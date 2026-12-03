@@ -1,4 +1,4 @@
-"""Speculative coding must round-trip exactly, including for models whose
+"""Induction lookup coding must round-trip exactly, including for models whose
 rows depend on later (guessed) inputs: the proof does not assume causality."""
 
 import random
@@ -9,7 +9,7 @@ import torch
 from support import ByteTokenizer, TinyCache, TinyLM
 
 from logpile import ArithmeticCoder
-from logpile.speculative import Drafter
+from logpile.induction_lookup import Drafter
 
 
 class NonCausalLM(TinyLM):
@@ -38,7 +38,7 @@ def repetitive(n, seed):
 @pytest.mark.parametrize("k", [2, 5, 16])
 @pytest.mark.parametrize("seed", range(4))
 def test_round_trip(model_cls, k, seed):
-    codec = ArithmeticCoder(model_cls(), window=48, keep=24, speculate=k)
+    codec = ArithmeticCoder(model_cls(), window=48, keep=24, induction_lookup=k)
     for n in (0, 1, 2, 7, 300):
         tokens = repetitive(n, seed)
         assert codec.decompress_tokens(codec.compress_tokens(tokens)) == tokens
@@ -48,7 +48,7 @@ def test_random_tokens_and_fewer_forwards():
     tokens = repetitive(400, 9)
     plain, spec = TinyLM(), TinyLM()
     ArithmeticCoder(plain).compress_tokens(tokens)
-    codec = ArithmeticCoder(spec, speculate=8)
+    codec = ArithmeticCoder(spec, induction_lookup=8)
     data = codec.compress_tokens(tokens)
     assert spec.calls < 0.7 * plain.calls
     assert codec.decompress_tokens(data) == tokens
@@ -57,15 +57,15 @@ def test_random_tokens_and_fewer_forwards():
 
 
 def test_settings_are_checked():
-    data = ArithmeticCoder(TinyLM(), speculate=4).compress_tokens([1, 2, 3])
+    data = ArithmeticCoder(TinyLM(), induction_lookup=4).compress_tokens([1, 2, 3])
     with pytest.raises(ValueError):
-        ArithmeticCoder(TinyLM(), speculate=8).decompress_tokens(data)
+        ArithmeticCoder(TinyLM(), induction_lookup=8).decompress_tokens(data)
     with pytest.raises(ValueError):
         ArithmeticCoder(TinyLM()).decompress_tokens(data)
     with pytest.raises(ValueError):
-        ArithmeticCoder(TinyLM(), speculate=4).compress_tokens([1, 2], streams=2)
+        ArithmeticCoder(TinyLM(), induction_lookup=4).compress_tokens([1, 2], streams=2)
     with pytest.raises(ValueError):
-        ArithmeticCoder(TinyLM(), speculate=1)
+        ArithmeticCoder(TinyLM(), induction_lookup=1)
 
 
 def test_drafter_continues_latest_match():
@@ -76,7 +76,7 @@ def test_drafter_continues_latest_match():
 
 
 @pytest.mark.integration
-def test_gpt2_speculative_with_window():
+def test_gpt2_induction_lookup_with_window():
     transformers = pytest.importorskip("transformers")
     try:
         model = transformers.AutoModelForCausalLM.from_pretrained(
@@ -85,7 +85,7 @@ def test_gpt2_speculative_with_window():
         tok = transformers.AutoTokenizer.from_pretrained("gpt2", local_files_only=True)
     except OSError:
         pytest.skip("gpt2 weights not cached")
-    codec = ArithmeticCoder(model, tok, window=96, keep=48, speculate=8)
+    codec = ArithmeticCoder(model, tok, window=96, keep=48, induction_lookup=8)
     text = "".join(f"[notice] worker {i * 37 % 101} started in slot {i % 7}\n" for i in range(25))
     assert codec.decompress(codec.compress(text)) == text
 

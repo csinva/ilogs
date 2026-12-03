@@ -10,7 +10,7 @@ from support import TinyLM
 
 from logpile import ArithmeticCoder
 from logpile.parallel import Guesser
-from test_speculative import repetitive
+from test_induction_lookup import repetitive
 
 
 class PrefixLM(TinyLM):
@@ -48,10 +48,10 @@ def test_one_encoder_forward_per_chunk():
 
 def test_settings_are_checked():
     data = ArithmeticCoder(TinyLM(), chunk=8).compress_tokens(repetitive(50, 1))
-    for other in (dict(chunk=16), dict(), dict(speculate=8)):
+    for other in (dict(chunk=16), dict(), dict(induction_lookup=8)):
         with pytest.raises(ValueError):
             ArithmeticCoder(TinyLM(), **other).decompress_tokens(data)
-    for bad in (dict(chunk=1), dict(chunk=8, speculate=4), dict(chunk=8, match=True), dict(chunk=40, window=48, keep=24)):
+    for bad in (dict(chunk=1), dict(chunk=8, induction_lookup=4), dict(chunk=8, match=True), dict(chunk=40, window=48, keep=24)):
         with pytest.raises(ValueError):
             ArithmeticCoder(TinyLM(), **bad)
     with pytest.raises(ValueError):
@@ -109,7 +109,7 @@ def test_gpt2_chunked_with_window():
 
 def test_model_breaking_the_premise_is_refused():
     """Rows that see later inputs (as eager MoE dispatch does through its shapes) fail the construction check."""
-    from test_speculative import NonCausalLM
+    from test_induction_lookup import NonCausalLM
     with pytest.raises(ValueError, match="changes with later inputs"):
         ArithmeticCoder(NonCausalLM(), chunk=8)
 

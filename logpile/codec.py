@@ -7,7 +7,7 @@ import torch
 from ._batch import Context, steps
 from ._cache import PreallocCache
 from ._inference import inference_operation, prepare_model, select_quantized_engine
-from . import parallel, speculative
+from . import induction_lookup, parallel
 from ._range import Decoder, Encoder
 from .probability import PROFILE
 
@@ -33,15 +33,15 @@ class BatchCode:
 
 
 class ArithmeticCoder:
-    def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, speculate=0,
+    def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, induction_lookup=0,
                  chunk=0):
         """window: max cached tokens before the context is rebuilt (default: the
         model's position limit, if it declares one). keep: tokens retained when
         rebuilding (default: 3/4 of the window). match: mix in a token match
         model over the full history (helps repetitive data such as logs).
-        speculate: K >= 2 enables self-drafted speculative coding for
+        induction_lookup: K >= 2 enables induction lookup coding for
         compress()/decompress() with one stream: up to K-1 guessed tokens are
-        verified per model forward (see logpile/speculative.py for the
+        verified per model forward (see logpile/induction_lookup.py for the
         losslessness argument). chunk: C >= 2 enables fast zip: the encoder
         codes C tokens per model forward and the decoder re-runs that forward
         with guessed inputs (see logpile/parallel.py, including the premise it
@@ -76,13 +76,13 @@ class ArithmeticCoder:
             if not 2 <= keep < window:
                 raise ValueError("Need 2 <= keep < window")
         self.window, self.keep, self.match = window, keep, bool(match)
-        if speculate and (speculate < 2 or match):
-            raise ValueError("speculate must be 0 or >= 2, and is not combined with match")
-        if speculate and window is not None and keep - 1 + speculate > window:
-            raise ValueError("Need keep - 1 + speculate <= window")
-        self.speculate = int(speculate)
-        if chunk and (chunk < 2 or match or speculate):
-            raise ValueError("chunk must be 0 or >= 2, and is not combined with match or speculate")
+        if induction_lookup and (induction_lookup < 2 or match):
+            raise ValueError("induction_lookup must be 0 or >= 2, and is not combined with match")
+        if induction_lookup and window is not None and keep - 1 + induction_lookup > window:
+            raise ValueError("Need keep - 1 + induction_lookup <= window")
+        self.induction_lookup = int(induction_lookup)
+        if chunk and (chunk < 2 or match or induction_lookup):
+            raise ValueError("chunk must be 0 or >= 2, and is not combined with match or induction_lookup")
         if chunk and window is not None and keep - 1 + chunk > window:
             raise ValueError("Need keep - 1 + chunk <= window")
         self.chunk = int(chunk)
@@ -92,8 +92,8 @@ class ArithmeticCoder:
         if self.match:
             self.singleton_profile += "+match"
             self.batch_profile += "+match"
-        if self.speculate:
-            self.batch_profile += f"+spec{self.speculate}"
+        if self.induction_lookup:
+            self.batch_profile += f"+induction{self.induction_lookup}"
         if self.chunk:
             self.batch_profile += f"+chunk{self.chunk}"
 
@@ -267,10 +267,10 @@ class ArithmeticCoder:
         if streams < 1:
             raise ValueError("streams must be >= 1")
         streams = max(1, min(streams, len(tokens)))
-        if self.speculate or self.chunk:
+        if self.induction_lookup or self.chunk:
             if streams != 1:
-                raise ValueError("speculative and chunked coding use a single stream")
-            mode = parallel if self.chunk else speculative
+                raise ValueError("induction lookup and chunked coding use a single stream")
+            mode = parallel if self.chunk else induction_lookup
             data, padding = mode.encode(self, tokens)
             code = Code(data, padding, len(tokens), self.batch_profile)
             return self.to_bytes(BatchCode((code,), 1, PROFILE, self.batch_profile))
@@ -281,11 +281,11 @@ class ArithmeticCoder:
     @inference_operation
     def decompress_tokens(self, data):
         batch = self.from_bytes(data)
-        if self.speculate or self.chunk:
+        if self.induction_lookup or self.chunk:
             (code,) = batch.codes
             if code.token_count == 0:
                 return []
-            mode = parallel if self.chunk else speculative
+            mode = parallel if self.chunk else induction_lookup
             return mode.decode(self, code.data, code.padding, code.token_count)
         return [t for seg in self.decode_batch(self.from_bytes(data)) for t in seg]
 
@@ -306,13 +306,13 @@ class ArithmeticCoder:
 
     def to_bytes(self, batch):
         """Container: magic, flags (int8, match, chunked), window, keep,
-        speculation K (the chunk size C when chunked), stream count, then per
+        induction lookup K (the chunk size C when chunked), stream count, then per
         stream (tokens, 8 * bytes + padding) as varints, then the payloads."""
         if batch.inference != self.batch_profile or batch.profile != PROFILE:
             raise ValueError("Incompatible arithmetic or inference profile")
         out = bytearray(self._MAGIC)
         out.append(self._flags())
-        for value in (self.window or 0, self.keep or 0, self.chunk or self.speculate, len(batch.codes)):
+        for value in (self.window or 0, self.keep or 0, self.chunk or self.induction_lookup, len(batch.codes)):
             out += _varint(value)
         for code in batch.codes:
             out += _varint(code.token_count) + _varint(8 * len(code.data) + code.padding)
@@ -328,9 +328,9 @@ class ArithmeticCoder:
         pos = 4
         window, pos = _read_varint(data, pos)
         keep, pos = _read_varint(data, pos)
-        speculate, pos = _read_varint(data, pos)
-        if (window or None, keep or None, speculate) != (self.window, self.keep, self.chunk or self.speculate):
-            raise ValueError("Container was written with another window or speculation setting")
+        induction_lookup, pos = _read_varint(data, pos)
+        if (window or None, keep or None, induction_lookup) != (self.window, self.keep, self.chunk or self.induction_lookup):
+            raise ValueError("Container was written with another window or induction lookup setting")
         count, pos = _read_varint(data, pos)
         meta = []
         for _ in range(count):

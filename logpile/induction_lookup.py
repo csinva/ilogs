@@ -1,4 +1,4 @@
-"""Self-drafted speculative coding: fewer model forwards, provably lossless.
+"""Induction lookup coding: fewer model forwards, provably lossless.
 
 Protocol (identical on both sides). Let `coded` be the tokens coded so far,
 `prev` the last of them (BOS at the start), and the KV cache hold every
@@ -119,7 +119,7 @@ def _crop(cache, remove):
 def run(codec, count, code_symbol):
     """Drive the protocol for `count` tokens. code_symbol(pdf, index) codes
     token number `index` with `pdf` and returns it (encoder or decoder)."""
-    drafter = Drafter(codec.speculate - 1)
+    drafter = Drafter(codec.induction_lookup - 1)
     window, keep = codec.window, codec.keep
     fed, cache, prev = [], PreallocCache(), codec.bos
     while len(drafter.tokens) < count:

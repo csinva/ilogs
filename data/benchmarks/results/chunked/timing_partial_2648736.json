@@ -65,7 +65,7 @@
   },
   {
    "model": "GPT-2",
-   "method": "repeat lookup K=16",
+   "method": "induction lookup K=16",
    "file": "Apache_2k.log",
    "bytes": 530,
    "zip_s": 19.121463283896446,
@@ -77,7 +77,7 @@
   },
   {
    "model": "GPT-2",
-   "method": "repeat lookup K=16",
+   "method": "induction lookup K=16",
    "file": "HDFS_2k.log",
    "bytes": 1155,
    "zip_s": 32.454739715904,
@@ -89,7 +89,7 @@
   },
   {
    "model": "GPT-2",
-   "method": "repeat lookup K=16",
+   "method": "induction lookup K=16",
    "file": "Linux_2k.log",
    "bytes": 496,
    "zip_s": 17.61470391601324,
@@ -101,7 +101,7 @@
   },
   {
    "model": "GPT-2",
-   "method": "repeat lookup K=16",
+   "method": "induction lookup K=16",
    "file": "OpenSSH_2k.log",
    "bytes": 624,
    "zip_s": 20.953592848032713,
@@ -113,7 +113,7 @@
   },
   {
    "model": "GPT-2",
-   "method": "repeat lookup K=16",
+   "method": "induction lookup K=16",
    "file": "gptzip_README.md",
    "bytes": 526,
    "zip_s": 12.622815290465951,

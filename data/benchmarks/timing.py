@@ -4,7 +4,7 @@ For each file (first 8,000 bytes of each Loghub sample, the README) and method: 
 round-trip check. In-process compressors (gzip, xz, brotli, PPMd) report the median of 5 runs; command-line ones (zstd, paq8px)
 and the llm-zip coders one run, process start included for the CLIs. llm-zip times exclude model loading (recorded separately)
 and follow one warm-up compress; they are sequential, one stream, CPU (the codec is CPU-only), torch threads = --threads.
---set fastzip times only llm-zip on the same inputs: sequential, speculative K=16 and fast zip (chunk=16/32/64,
+--set fastzip times only llm-zip on the same inputs: sequential, induction lookup K=16 and fast zip (chunk=16/32/64,
 logpile/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards per zip and unzip.
 Usage: .venv/bin/python data/benchmarks/timing.py [--only classical|llm] [--set table1|fastzip] [--threads 4] [--out ...]
 """
@@ -17,7 +17,7 @@ GPT2, SMOL = "openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M"
 LLM = [("GPT-2", GPT2, {}), ("GPT-2 + match", GPT2, dict(match=True)),
        ("SmolLM2-135M", SMOL, {}), ("SmolLM2-135M + match", SMOL, dict(match=True))]
 FASTZIP = [(f"{name} {label}", repo, kw) for name, repo in (("GPT-2", GPT2), ("SmolLM2-135M", SMOL))
-           for label, kw in (("sequential", {}), ("speculative K=16", dict(speculate=16)), ("chunk=16", dict(chunk=16)),
+           for label, kw in (("sequential", {}), ("induction lookup K=16", dict(induction_lookup=16)), ("chunk=16", dict(chunk=16)),
                              ("chunk=32", dict(chunk=32)), ("chunk=64", dict(chunk=64)))]
 
 

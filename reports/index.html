@@ -14,7 +14,7 @@
 <a class="card" href="01_basic_benchmarking.html">
   <div class="t">2026-12-03 &middot; 01. logpile: review, fixes, and benchmarks</div>
   <div class="f">reports/01_basic_benchmarking.html</div>
-  <div class="d">Review of the coder: numerical safety of the coder, sliding context window, match model, speculative coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.</div>
+  <div class="d">Review of the coder: numerical safety of the coder, sliding context window, match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.</div>
   <div class="h"><b>Highlight:</b> logpile, which started from gptzip, was reviewed and extended. The arithmetic coder is numerically safe and adds almost nothing over the ideal code length (716 bits emitted for 716.8 bits of GPT-2 cross-entropy on 712 tokens). With SmolLM2-135M, logpile output is 2x to 4.4x smaller than gzip -9 and 1.2x to 2.8x ...</div>
 </a>
 <a class="card" href="00_algorithm.html">

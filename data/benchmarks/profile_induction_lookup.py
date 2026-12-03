@@ -1,4 +1,4 @@
-"""Where does speculative coding spend its time? cProfile over one encode."""
+"""Where does induction lookup coding spend its time? cProfile over one encode."""
 import cProfile, pstats, sys, time
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -8,7 +8,7 @@ torch.set_num_threads(4)
 name = sys.argv[1] if len(sys.argv) > 1 else "gpt2"
 model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32).eval()
 tok = AutoTokenizer.from_pretrained(name)
-coder = ArithmeticCoder(model, tok, speculate=16)
+coder = ArithmeticCoder(model, tok, induction_lookup=16)
 text = open("data/sample_texts/Apache_2k.log").read()[:8000]
 coder.compress(text[:500])  # warm up
 pr = cProfile.Profile(); t = time.perf_counter(); pr.enable()

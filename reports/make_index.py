@@ -11,7 +11,7 @@ CARDS = {
     "00_algorithm.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
         "change logpile made to it, with the measured effect of each on size and zip / unzip time.",
     "01_basic_benchmarking.html": "Review of the coder: numerical safety of the coder, sliding context window, "
-        "match model, speculative coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
+        "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
     "02_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",
 }

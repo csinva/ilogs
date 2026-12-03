@@ -17,7 +17,7 @@
     "dec_s": 8.61,
     "roundtrip": true
    },
-   "logpile speculative K=16": {
+   "logpile induction lookup K=16": {
     "size": 183,
     "enc_s": 2.02,
     "dec_s": 2.11,
@@ -40,7 +40,7 @@
     "dec_s": 6.05,
     "roundtrip": true
    },
-   "logpile speculative K=16": {
+   "logpile induction lookup K=16": {
     "size": 358,
     "enc_s": 3.57,
     "dec_s": 3.74,
@@ -63,7 +63,7 @@
     "dec_s": 6.96,
     "roundtrip": true
    },
-   "logpile speculative K=16": {
+   "logpile induction lookup K=16": {
     "size": 167,
     "enc_s": 1.93,
     "dec_s": 1.97,
@@ -86,7 +86,7 @@
     "dec_s": 6.09,
     "roundtrip": true
    },
-   "logpile speculative K=16": {
+   "logpile induction lookup K=16": {
     "size": 264,
     "enc_s": 2.61,
     "dec_s": 2.64,
@@ -109,7 +109,7 @@
     "dec_s": 4.6,
     "roundtrip": true
    },
-   "logpile speculative K=16": {
+   "logpile induction lookup K=16": {
     "size": 334,
     "enc_s": 3.77,
     "dec_s": 3.81,

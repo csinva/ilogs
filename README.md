@@ -18,15 +18,15 @@ reasoning, tool calls, observations) quickly outgrow ordinary log storage. logpi
 import logpile, transformers
 lm = transformers.AutoModelForCausalLM.from_pretrained("HuggingFaceTB/SmolLM2-135M").eval()
 tok = transformers.AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM2-135M")
-coder = logpile.ArithmeticCoder(lm, tok, speculate=16)
+coder = logpile.ArithmeticCoder(lm, tok, induction_lookup=16)
 data = coder.compress(open("agent.log").read())
 assert coder.decompress(data) == open("agent.log").read()
 ```
 
 - `compress()` returns self-describing bytes (token count, padding, window and flags travel with the data).
 - Inputs of any length: the KV cache is rebuilt deterministically when it fills (`window`, `keep`).
-- `speculate=16` (repeat lookup coding): guesses the next tokens by looking up earlier repeats and checks them in one model
-  forward, up to 4.8x faster on repetitive logs and provably lossless (`logpile/speculative.py`).
+- `induction_lookup=16` (induction lookup coding): guesses the next tokens by looking up earlier repeats and checks them in one model
+  forward, up to 4.8x faster on repetitive logs and provably lossless (`logpile/induction_lookup.py`).
 - `chunk=C` (experimental): parallel zip with fixed-shape chunks; GPT-2 zip is 7x to 14x faster but unzip pays per wrong guess
   ([report 01, Sec. 5.3](reports/01_basic_benchmarking.html#sec-5-3)). The main line is a single-forward zip with
   bit-identical prefill and decode ([Sec. 4](reports/01_basic_benchmarking.html#sec-4)).
@@ -40,7 +40,7 @@ Install with `uv pip install -e .` (the C range coder builds with it); run the t
 
 | path | what |
 |---|---|
-| `logpile/` | the package: coder (`codec.py`, `speculative.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`), `reference/` (unmodified upstream implementation, for comparison only) |
+| `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`), `reference/` (unmodified upstream implementation, for comparison only) |
 | `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
 | `data/sample_texts/` | benchmark inputs: Loghub log samples and a prose sample |
 | `data/benchmarks/` | benchmark scripts (run from the repo root, e.g. `python data/benchmarks/timing.py`) and their `results/` |

@@ -15,7 +15,7 @@ format additionally relies on it holding bitwise for a call of fixed shape: with
 and threads, every kernel picks the same blocking and reduction order, and inputs after i reach row i only through
 attention weights that are exactly 0 (masked) and through other rows of matrix products, which never enter row i's
 dot products. So the decoder's row i equals the encoder's whenever inputs 0..i agree, whatever the later guesses
-were. This is stronger than the premise of speculative.py (identical calls give identical bits), so it is checked
+were. This is stronger than the premise of induction_lookup.py (identical calls give identical bits), so it is checked
 empirically: tests/test_parallel.py randomizes every input after row r and requires rows 0..r to be bitwise equal
 (GPT-2 and SmolLM2, sdpa attention, several cache lengths, 0 mismatches). It does not hold for models with
 cross-position operations other than causal attention (e.g. MoE token capacity limits, chunked linear-attention
@@ -35,7 +35,7 @@ import random
 import torch
 
 from ._range import Decoder, Encoder
-from .speculative import _crop
+from .induction_lookup import _crop
 
 
 class Guesser:
