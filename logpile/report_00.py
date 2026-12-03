@@ -52,7 +52,7 @@ CHANGES = [
     ("Token match model (<code>match=True</code>)", "<code>_batch.py: MatchModel</code>",
      "Adds probability to the token that followed the last earlier repeat. Helps short-context models only.", "off"),
     ("sep", "Speed"),
-    ("Repeat lookup coding (<code>speculate=K</code>)", "<code>speculative.py</code>",
+    ("Induction lookup coding (<code>induction_lookup=K</code>)", "<code>induction_lookup.py</code>",
      "Guess up to K&minus;1 tokens from earlier repeats and check them in one forward (<a href=\"#sec-2-1\">Sec. 2.1</a>).",
      "default K=16"),
     ("Preallocated KV cache", "<code>_cache.py</code>", "In-place writes instead of <code>torch.cat</code> per forward; same bits.",
@@ -117,7 +117,7 @@ deterministic, and the exact form would change the format.</p></details>
 
 <h2 id=sec-2>2. What logpile changes</h2>
 {tab_changes()}
-<h3 id=sec-2-1>2.1 Repeat lookup coding</h3>
+<h3 id=sec-2-1>2.1 Induction lookup coding</h3>
 <p>A forward over a few tokens costs little more than over one, because time goes to reading the weights. Both sides guess the next
 K&minus;1 tokens by finding the latest earlier occurrence of the last few coded tokens and copying what followed; one forward checks
 all guesses; tokens are coded while the guesses hold. The guesses depend only on tokens already coded, so both sides make identical
@@ -139,7 +139,7 @@ version with fixed-shape chunks is an ablation (<a href="{R01}#sec-5-3">Sec. 5.3
 cost are in <a href="{R01}">report 01</a>.</p></details>
 <details><summary>Reproducibility</summary>
 <p>Regenerate: <code>.venv/bin/python -m logpile.report_00</code> (no inputs).</p>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile, write reports/00_algorithm.html with a generator logpile/report_00.py: a compact overview, no results. Describe the gptzip coding loop (jxmorris12/gptzip @ 1c3a8e7, copy in logpile/reference/gptzip: one CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and at least 2 counts per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, the determinism requirement, numerical safety in a collapsed note), then a table of logpile's changes (sliding window, container, int8 engine, model choice, match model, repeat lookup coding = speculate=K in logpile/speculative.py, preallocated KV cache, parallel-forward zip, multi-stream batching) and two short subsections on repeat lookup coding and parallel-forward zip, linking to reports/01_basic_benchmarking.html for every measurement. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile, write reports/00_algorithm.html with a generator logpile/report_00.py: a compact overview, no results. Describe the gptzip coding loop (jxmorris12/gptzip @ 1c3a8e7, copy in logpile/reference/gptzip: one CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and at least 2 counts per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, the determinism requirement, numerical safety in a collapsed note), then a table of logpile's changes (sliding window, container, int8 engine, model choice, match model, induction lookup coding = induction_lookup=K in logpile/induction_lookup.py, preallocated KV cache, parallel-forward zip, multi-stream batching) and two short subsections on induction lookup coding and parallel-forward zip, linking to reports/01_basic_benchmarking.html for every measurement. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>
