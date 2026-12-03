@@ -4,15 +4,21 @@ For each file (first 8,000 bytes of each Loghub sample, the README) and method: 
 round-trip check. In-process compressors (gzip, xz, brotli, PPMd) report the median of 5 runs; command-line ones (zstd, paq8px)
 and the llm-zip coders one run, process start included for the CLIs. llm-zip times exclude model loading (recorded separately)
 and follow one warm-up compress; they are sequential, one stream, CPU (the codec is CPU-only), torch threads = --threads.
-Usage: .venv/bin/python data/benchmarks/timing.py [--only classical|llm] [--threads 4] [--out data/benchmarks/results/timing.json]
+--set fastzip times only llm-zip on the same inputs: sequential, speculative K=16 and fast zip (chunk=16/32/64,
+logpile/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards per zip and unzip.
+Usage: .venv/bin/python data/benchmarks/timing.py [--only classical|llm] [--set table1|fastzip] [--threads 4] [--out ...]
 """
 import argparse, gzip, json, lzma, os, platform, statistics, subprocess, tempfile, time
 from pathlib import Path
 
 N = 8000
 PAQ = os.environ.get("PAQ8PX", "/data20/chandan.singh/tools/paq8px/build/paq8px")  # v217, built from hxim/paq8px
-LLM = [("GPT-2", "openai-community/gpt2", False), ("GPT-2 + match", "openai-community/gpt2", True),
-       ("SmolLM2-135M", "HuggingFaceTB/SmolLM2-135M", False), ("SmolLM2-135M + match", "HuggingFaceTB/SmolLM2-135M", True)]
+GPT2, SMOL = "openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M"
+LLM = [("GPT-2", GPT2, {}), ("GPT-2 + match", GPT2, dict(match=True)),
+       ("SmolLM2-135M", SMOL, {}), ("SmolLM2-135M + match", SMOL, dict(match=True))]
+FASTZIP = [(f"{name} {label}", repo, kw) for name, repo in (("GPT-2", GPT2), ("SmolLM2-135M", SMOL))
+           for label, kw in (("sequential", {}), ("speculative K=16", dict(speculate=16)), ("chunk=16", dict(chunk=16)),
+                             ("chunk=32", dict(chunk=32)), ("chunk=64", dict(chunk=64)))]
 
 
 def files():
@@ -76,40 +82,45 @@ def classical(f, raw):
     return r
 
 
-def llm(rows, threads):
+def llm(rows, threads, methods=LLM):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from logpile import ArithmeticCoder
     torch.set_num_threads(threads)
     load = {}
-    for name, repo, match in LLM:
+    for name, repo, kw in methods:
         t = time.perf_counter()
         model = AutoModelForCausalLM.from_pretrained(repo, dtype=torch.float32).eval()
-        coder = ArithmeticCoder(model, AutoTokenizer.from_pretrained(repo), match=match)
+        coder = ArithmeticCoder(model, AutoTokenizer.from_pretrained(repo), **kw)
         coder.compress("warm-up line 1\nwarm-up line 2\n")
         load[name] = time.perf_counter() - t
+        calls = [0]
+        model.register_forward_hook(lambda *_: calls.__setitem__(0, calls[0] + 1))
         for f, raw, row in rows:
             text = raw.decode()
-            t = time.perf_counter(); data = coder.compress(text); tz = time.perf_counter() - t
-            t = time.perf_counter(); ok = coder.decompress(data) == text; tu = time.perf_counter() - t
-            row[name] = {"bytes": len(data), "zip_s": tz, "unzip_s": tu, "roundtrip": ok}
+            calls[0] = 0; t = time.perf_counter(); data = coder.compress(text); tz = time.perf_counter() - t; fz = calls[0]
+            calls[0] = 0; t = time.perf_counter(); ok = coder.decompress(data) == text; tu = time.perf_counter() - t; fu = calls[0]
+            row[name] = {"bytes": len(data), "zip_s": tz, "unzip_s": tu, "roundtrip": ok, "zip_forwards": fz,
+                         "unzip_forwards": fu, "tokens": len(coder.tokenizer.encode(text, add_special_tokens=False))}
             print(name, f.name, row[name], flush=True)
     return load
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["classical", "llm"]); ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--only", choices=["classical", "llm"]); ap.add_argument("--set", choices=["table1", "fastzip"], default="table1"); ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="data/benchmarks/results/timing.json")
     a = ap.parse_args()
     rows = [(f, raw, {}) for f, raw in files()]
+    if a.set == "fastzip":
+        a.only = "llm"
     if a.only != "llm":
         for f, raw, row in rows:
             row.update(classical(f, raw)); print(f.name, json.dumps(row), flush=True)
-    load = llm(rows, a.threads) if a.only != "classical" else {}
+    load = llm(rows, a.threads, FASTZIP if a.set == "fastzip" else LLM) if a.only != "classical" else {}
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
     out = {"env": {"host": platform.node(), "cpu": cpu, "cores_allowed": len(os.sched_getaffinity(0)), "torch_threads": a.threads,
-                   "slurm_job": os.environ.get("SLURM_JOB_ID"), "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+                   "slurm_job": os.environ.get("SLURM_JOB_ID"), "set": a.set, "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
            "llm_load_s": load, "rows": [{"file": f.name, "bytes": len(raw), **row} for f, raw, row in rows]}
     Path(a.out).write_text(json.dumps(out, indent=1))
     bad = [(r["file"], k) for r in out["rows"] for k, v in r.items() if isinstance(v, dict) and not v["roundtrip"]]

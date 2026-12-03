@@ -7,7 +7,7 @@ import torch
 from ._batch import Context, steps
 from ._cache import PreallocCache
 from ._inference import inference_operation, prepare_model, select_quantized_engine
-from . import speculative
+from . import parallel, speculative
 from ._range import Decoder, Encoder
 from .probability import PROFILE
 
@@ -33,7 +33,8 @@ class BatchCode:
 
 
 class ArithmeticCoder:
-    def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, speculate=0):
+    def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, speculate=0,
+                 chunk=0):
         """window: max cached tokens before the context is rebuilt (default: the
         model's position limit, if it declares one). keep: tokens retained when
         rebuilding (default: 3/4 of the window). match: mix in a token match
@@ -41,7 +42,10 @@ class ArithmeticCoder:
         speculate: K >= 2 enables self-drafted speculative coding for
         compress()/decompress() with one stream: up to K-1 guessed tokens are
         verified per model forward (see logpile/speculative.py for the
-        losslessness argument). All four are part of the format."""
+        losslessness argument). chunk: C >= 2 enables fast zip: the encoder
+        codes C tokens per model forward and the decoder re-runs that forward
+        with guessed inputs (see logpile/parallel.py, including the premise it
+        adds). All five are part of the format."""
         if precision not in {"fp32", "int8"}:
             raise ValueError("precision must be fp32 or int8")
         self.precision = precision
@@ -77,19 +81,34 @@ class ArithmeticCoder:
         if speculate and window is not None and keep - 1 + speculate > window:
             raise ValueError("Need keep - 1 + speculate <= window")
         self.speculate = int(speculate)
+        if chunk and (chunk < 2 or match or speculate):
+            raise ValueError("chunk must be 0 or >= 2, and is not combined with match or speculate")
+        if chunk and window is not None and keep - 1 + chunk > window:
+            raise ValueError("Need keep - 1 + chunk <= window")
+        self.chunk = int(chunk)
+        self.plain_cache = _plain_cache(self.lm)
+        if self.chunk:
+            parallel.prepare(self)  # row-invariant MoE experts, then the premise check (raises if it fails)
         if self.match:
             self.singleton_profile += "+match"
             self.batch_profile += "+match"
         if self.speculate:
             self.batch_profile += f"+spec{self.speculate}"
+        if self.chunk:
+            self.batch_profile += f"+chunk{self.chunk}"
 
     def _prefill(self, histories):
         """Build a fresh cache from equal-length token histories (one forward)."""
         with torch.inference_mode():
             out = self.lm(
-                input_ids=torch.tensor(histories), past_key_values=PreallocCache(), use_cache=True
+                input_ids=torch.tensor(histories), past_key_values=self._new_cache(), use_cache=True
             )
         return out.past_key_values
+
+    def _new_cache(self):
+        """PreallocCache for models whose cache is plain key/value layers; otherwise None (the model builds its own
+        cache, e.g. recurrent state for linear attention or Mamba layers)."""
+        return PreallocCache() if self.plain_cache else None
 
     def _probs(self, token, cache):
         pdfs, cache = self._probs_batch([token], cache)
@@ -248,10 +267,11 @@ class ArithmeticCoder:
         if streams < 1:
             raise ValueError("streams must be >= 1")
         streams = max(1, min(streams, len(tokens)))
-        if self.speculate:
+        if self.speculate or self.chunk:
             if streams != 1:
-                raise ValueError("speculative coding uses a single stream")
-            data, padding = speculative.encode(self, tokens)
+                raise ValueError("speculative and chunked coding use a single stream")
+            mode = parallel if self.chunk else speculative
+            data, padding = mode.encode(self, tokens)
             code = Code(data, padding, len(tokens), self.batch_profile)
             return self.to_bytes(BatchCode((code,), 1, PROFILE, self.batch_profile))
         size = -(-len(tokens) // streams) if tokens else 0
@@ -261,11 +281,12 @@ class ArithmeticCoder:
     @inference_operation
     def decompress_tokens(self, data):
         batch = self.from_bytes(data)
-        if self.speculate:
+        if self.speculate or self.chunk:
             (code,) = batch.codes
             if code.token_count == 0:
                 return []
-            return speculative.decode(self, code.data, code.padding, code.token_count)
+            mode = parallel if self.chunk else speculative
+            return mode.decode(self, code.data, code.padding, code.token_count)
         return [t for seg in self.decode_batch(self.from_bytes(data)) for t in seg]
 
     def compress(self, text, streams=1):
@@ -281,16 +302,17 @@ class ArithmeticCoder:
     _MAGIC = b"LC\x03"
 
     def _flags(self):
-        return (self.precision != "fp32") | (self.match << 1)
+        return (self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2)
 
     def to_bytes(self, batch):
-        """Container: magic, precision, window, keep, stream count, then per
+        """Container: magic, flags (int8, match, chunked), window, keep,
+        speculation K (the chunk size C when chunked), stream count, then per
         stream (tokens, 8 * bytes + padding) as varints, then the payloads."""
         if batch.inference != self.batch_profile or batch.profile != PROFILE:
             raise ValueError("Incompatible arithmetic or inference profile")
         out = bytearray(self._MAGIC)
         out.append(self._flags())
-        for value in (self.window or 0, self.keep or 0, self.speculate, len(batch.codes)):
+        for value in (self.window or 0, self.keep or 0, self.chunk or self.speculate, len(batch.codes)):
             out += _varint(value)
         for code in batch.codes:
             out += _varint(code.token_count) + _varint(8 * len(code.data) + code.padding)
@@ -302,12 +324,12 @@ class ArithmeticCoder:
         if data[:3] != self._MAGIC:
             raise ValueError("Not a logpile container")
         if data[3] != self._flags():
-            raise ValueError("Container was written with another precision or match setting")
+            raise ValueError("Container was written with another precision, match or chunk setting")
         pos = 4
         window, pos = _read_varint(data, pos)
         keep, pos = _read_varint(data, pos)
         speculate, pos = _read_varint(data, pos)
-        if (window or None, keep or None, speculate) != (self.window, self.keep, self.speculate):
+        if (window or None, keep or None, speculate) != (self.window, self.keep, self.chunk or self.speculate):
             raise ValueError("Container was written with another window or speculation setting")
         count, pos = _read_varint(data, pos)
         meta = []
@@ -322,6 +344,18 @@ class ArithmeticCoder:
         if pos != len(data):
             raise ValueError("Trailing or missing container bytes")
         return BatchCode(tuple(codes), count, PROFILE, self.batch_profile)
+
+
+def _plain_cache(lm):
+    """True if every cache layer is key/value attention (full or sliding): PreallocCache keeps the full history
+    (the model's mask applies any sliding window) and can be cropped. False for recurrent state (linear attention,
+    Mamba), which the model's own cache holds."""
+    try:
+        from transformers.cache_utils import DynamicCache, DynamicLayer, DynamicSlidingWindowLayer
+        cache = DynamicCache(config=lm.config)
+    except Exception:  # not a transformers config (test models)
+        return True
+    return all(type(layer) in (DynamicLayer, DynamicSlidingWindowLayer) for layer in cache.layers)
 
 
 def _varint(value):
