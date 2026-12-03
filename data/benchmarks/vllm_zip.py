@@ -26,7 +26,7 @@ def sets(names, extra):
             out[s] = {f: (DATA / f).read_bytes().decode("utf-8", "ignore") for f in FILES}  # raw bytes (CRLF kept)
     for d in extra or []:
         d = Path(d)
-        out[d.name] = {p.name: p.read_bytes().decode("utf-8", "ignore") for p in sorted(d.iterdir()) if p.is_file() and p.suffix in (".txt", ".jsonl", ".md", ".log")}
+        out[d.parent.name if d.name == "sample" else d.name] = {p.name: p.read_bytes().decode("utf-8", "ignore") for p in sorted(d.iterdir()) if p.is_file() and p.suffix in (".txt", ".jsonl", ".md", ".log")}
     return out
 
 
@@ -35,6 +35,7 @@ def main():
     ap.add_argument("--model", required=True); ap.add_argument("--name", required=True)
     ap.add_argument("--segment", type=int, default=8192); ap.add_argument("--budget", type=int, default=8192)
     ap.add_argument("--sets", default="8k,full"); ap.add_argument("--extra", nargs="*")
+    ap.add_argument("--tag", default="", help="suffix for the results file name")
     ap.add_argument("--out", default=str(ROOT / "data/benchmarks/results/vllm_zip"))
     a = ap.parse_args()
     import torch
@@ -51,24 +52,30 @@ def main():
     for sname, texts in sets(a.sets.split(","), a.extra).items():
         rows = []
         for f, text in texts.items():
-            ntok = len(coder.encode_text(text))
+            try:
+                ntok = len(coder.encode_text(text))
+            except ValueError as e:  # text that does not survive tokenization: recorded, not coded
+                rows.append(dict(file=f, bytes=len(text.encode()), error=str(e), roundtrip=False)); print(sname, rows[-1], flush=True)
+                continue
             torch.cuda.synchronize(); t = time.time(); blob = coder.compress_many([text])[0]; zs = time.time() - t
             t = time.time(); back = coder.decompress_many([blob])[0]; us = time.time() - t
             rows.append(dict(file=f, bytes=len(text.encode()), tokens=ntok, zipped=len(blob), zip_s=zs, unzip_s=us,
                              roundtrip=back == text, bits_per_byte=8 * len(blob) / max(1, len(text.encode()))))
             print(sname, rows[-1], flush=True)
-        names = list(texts)
+        names = [r["file"] for r in rows if "error" not in r]
         t = time.time(); blobs = coder.compress_many([texts[f] for f in names]); zs = time.time() - t
         t = time.time(); backs = coder.decompress_many(blobs); us = time.time() - t
-        batch = dict(files=len(names), bytes=sum(r["bytes"] for r in rows), tokens=sum(r["tokens"] for r in rows),
+        ok = [r for r in rows if "error" not in r]
+        batch = dict(files=len(names), bytes=sum(r["bytes"] for r in ok), tokens=sum(r["tokens"] for r in ok),
                      zipped=sum(map(len, blobs)), zip_s=zs, unzip_s=us,
                      roundtrip=all(b == texts[f] for b, f in zip(backs, names)))
         batch.update(zip_tok_per_s=batch["tokens"] / zs, unzip_tok_per_s=batch["tokens"] / us)
         print(sname, "batch", batch, flush=True)
         res["sets"][sname] = dict(files=rows, batch=batch)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    (out / f"{a.name}_seg{a.segment}.json").write_text(json.dumps(res, indent=1))
-    print("wrote", out / f"{a.name}_seg{a.segment}.json")
+    fn = out / f"{a.name}_seg{a.segment}{'_' + a.tag if a.tag else ''}.json"
+    fn.write_text(json.dumps(res, indent=1))
+    print("wrote", fn)
 
 
 if __name__ == "__main__":

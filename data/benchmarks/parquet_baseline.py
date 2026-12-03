@@ -6,7 +6,9 @@ columns are stored as int64 when every value round-trips through int. Variants: 
 `line` table, each with zstd (level 22), brotli (11), gzip (9) and snappy compression and dictionary encoding on.
 Classical whole-file compressors (gzip -9, xz -9e, zstd --ultra -22 --long) are measured on the same inputs.
 Zip / unzip times: CPU, in memory, single thread, median of 5, process start excluded. Unzip rebuilds the text.
-Sets: 8k = first 8,000 bytes of each Loghub sample (report 01 Table 1), full = whole 2k-line files.
+Sets: 8k = first 8,000 bytes of each Loghub sample (report 01 Table 1), full = whole 2k-line files; swe_chat and pairlogs =
+the 20-session chat samples (data/<ds>/sample/*.jsonl), each session as its own table with typed columns (data/chat_jsonl.py
+to_table / rebuild), plus all 20 sessions in one table against the classical compressors on the concatenated files.
 Usage: python data/benchmarks/parquet_baseline.py   (writes data/benchmarks/results/parquet_baseline.json)
 """
 import gzip, io, json, lzma, re, statistics, subprocess, time
@@ -125,6 +127,26 @@ def run_file(name, text):
     return res
 
 
+def run_chat(ds):
+    import sys
+    sys.path.insert(0, "data")
+    from chat_jsonl import rebuild as chat_rebuild, to_table as chat_table
+    files = {f.name: f.read_bytes().decode() for f in sorted(Path(f"data/{ds}/sample").glob("*.jsonl"))}
+    rows = []
+    groups = [(name, {name: text}) for name, text in files.items()] + [("all 20 sessions", files)]
+    for name, texts in groups:
+        raw = "".join(texts[k] for k in sorted(texts)).encode()
+        res = dict(file=name, bytes=len(raw), lines=raw.count(b"\n"), classical=classical(raw), parquet={})
+        for codec, level in CODECS:
+            z = lambda: pq_bytes(chat_table(texts), codec, level)
+            u = lambda b: chat_rebuild(pq.read_table(io.BytesIO(b)))
+            zs, blob = median_time(z)
+            us, back = median_time(lambda: u(blob))
+            res["parquet"][f"columns {codec}"] = dict(bytes=len(blob), zip_s=zs, unzip_s=us, roundtrip=back == texts)
+        rows.append(res)
+    return rows
+
+
 def main():
     out = dict(cpu=subprocess.run("lscpu | grep 'Model name'", shell=True, capture_output=True, text=True).stdout.split(":")[1].strip(),
                pyarrow=pa.__version__, sets={})
@@ -139,6 +161,12 @@ def main():
                   "zstd-22", rows[-1]["classical"]["zstd --ultra -22 --long"]["bytes"],
                   "all roundtrip", all(v["roundtrip"] for v in {**rows[-1]["parquet"], **rows[-1]["classical"]}.values()))
         out["sets"][sname] = rows
+    for ds in ("swe_chat", "pairlogs"):
+        out["sets"][ds] = rows = run_chat(ds)
+        r = rows[-1]
+        print(ds, r["bytes"], "best parquet", min((v["bytes"], k) for k, v in r["parquet"].items()), "zstd-22",
+              r["classical"]["zstd --ultra -22 --long"]["bytes"], "all roundtrip",
+              all(v["roundtrip"] for x in rows for v in {**x["parquet"], **x["classical"]}.values()))
     OUT.write_text(json.dumps(out, indent=1))
     print("wrote", OUT)
 

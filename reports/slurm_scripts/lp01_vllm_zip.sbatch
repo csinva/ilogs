@@ -3,7 +3,8 @@
 # decoding; size, zip / unzip time and round trip (data/benchmarks/vllm_zip.py). Qwen3-0.6B, one H100, vLLM 0.31.0
 # enroot image. Submit from the repo root:
 #   SETS=8k sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch           # smoke test
-#   SETS=8k,full EXTRA="data/swe_chat/sample data/pairlogs/sample" sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch
+#   SETS=8k,full sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch                       # Loghub (report 01 Table 4)
+#   SETS=none TAG=chat EXTRA="data/swe_chat/sample data/pairlogs/sample" sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch
 #SBATCH --job-name=lp01-vllm-zip
 #SBATCH --partition=P4
 #SBATCH --nodes=1
@@ -38,8 +39,8 @@ for d in ${EXTRA:-}; do EXTRA_ARGS+=("$LC/$d"); done
 enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --env NVIDIA_VISIBLE_DEVICES=all --env HF_HOME=$HF --env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1 \
   --env VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0 --env VLLM_BATCH_INVARIANT=1 \
-  --env VLLM_ENABLE_V1_MULTIPROCESSING=0 --env PYTHONPATH=$LC \
+  --env VLLM_ENABLE_V1_MULTIPROCESSING=0 --env PYTHONPATH=$LC --env SLURM_JOB_ID=$SLURM_JOB_ID \
   --mount /data20:/data20 --mount /data19:/data19 --mount $LC:$LC --mount /dev/shm:/dev/shm \
   "$CONT" python3 $LC/data/benchmarks/vllm_zip.py --model "$MODEL" --name qwen3-0.6b --segment ${SEGMENT:-8192} \
-  --sets ${SETS:-8k,full} ${EXTRA_ARGS:+--extra "${EXTRA_ARGS[@]}"}
+  --sets ${SETS:-8k,full} ${TAG:+--tag $TAG} ${EXTRA_ARGS:+--extra "${EXTRA_ARGS[@]}"}
 echo "end $(TZ=America/New_York date)"

@@ -13,6 +13,9 @@ from pathlib import Path
 REPORT = Path("reports/01_basic_benchmarking.html")
 RES = Path("data/benchmarks/results")
 Z = json.loads((RES / "vllm_zip/qwen3-0.6b_seg8192.json").read_text())
+ZC = json.loads((RES / "vllm_zip/qwen3-0.6b_seg8192_chat.json").read_text())
+CHAT = {"swe_chat": ('<a href="https://huggingface.co/datasets/SALT-NLP/SWE-chat">SWE-chat</a>', "data/swe_chat/sample"),
+        "pairlogs": ('<a href="https://huggingface.co/datasets/zanwenfu/PairLogs">PairLogs</a> (no Aider)', "data/pairlogs/sample")}
 PQ = json.loads((RES / "parquet_baseline.json").read_text())
 TM = {r["file"]: r for r in json.loads((RES / "timing.json").read_text())["rows"]}
 ZSTD, GZ = "zstd --ultra -22 --long", "gzip -9"
@@ -60,6 +63,37 @@ def main():
                     f"<td>{bt['zipped']:,}</td><td>{t(bt['zip_s'])}</td><td>{t(bt['unzip_s'])}</td>"
                     f"<td colspan=2></td><td>mean {g:.2f}x</td><td></td></tr>")
         notes[sname] = bt
+    chat_rows, chat_detail, chat = [], [], {}
+    for ds, (label, path) in CHAT.items():
+        sd = ZC["sets"][ds]
+        pq = {r["file"]: r for r in PQ["sets"][ds]}
+        files = sd["files"]
+        if not all(r["roundtrip"] for r in files) or not sd["batch"]["roundtrip"]:
+            raise SystemExit(f"round trip failed: {ds}")
+        z_alone = sum(pq[r["file"]]["classical"][ZSTD]["bytes"] for r in files)
+        pq_alone = sum(min(v["bytes"] for v in pq[r["file"]]["parquet"].values()) for r in files)
+        allp = pq["all 20 sessions"]
+        z_all, pq_all = allp["classical"][ZSTD]["bytes"], min(allp["parquet"].items(), key=lambda kv: kv[1]["bytes"])
+        b, n, zb = sum(r["bytes"] for r in files), sum(r["tokens"] for r in files), sum(r["zipped"] for r in files)
+        gains = [pq[r["file"]]["classical"][ZSTD]["bytes"] / r["zipped"] for r in files]
+        g = math.exp(sum(map(math.log, gains)) / len(gains))
+        bt = sd["batch"]
+        chat[ds] = dict(gain_alone=z_alone / zb, gain_all=z_all / bt["zipped"], pq_vs_zstd=pq_all[1]["bytes"] / z_all,
+                        unzip_tps=bt["unzip_tok_per_s"], zip_tps=bt["zip_tok_per_s"], bpb=8 * bt["zipped"] / bt["bytes"])
+        chat_rows.append(f"<tr class=sep><td colspan=10>{label}: 20 sessions of stored agent chat (<code>{path}</code>, JSONL)</td></tr>")
+        chat_rows.append(f"<tr><td>20 alone (sum)</td><td>{b:,}</td><td>{n:,}</td><td><b>{zb:,}</b> ({8 * zb / b:.3f})</td>"
+                         f"<td>{t(sum(r['zip_s'] for r in files))}</td><td>{t(sum(r['unzip_s'] for r in files))}</td><td>&ndash;</td><td>&ndash;</td>"
+                         f"<td>{z_alone:,} {ratio(zb, z_alone)}</td><td>{pq_alone:,}</td></tr>")
+        chat_rows.append(f"<tr class=mean><td>20 in one batch</td><td>{bt['bytes']:,}</td><td>{bt['tokens']:,}</td>"
+                         f"<td><b>{bt['zipped']:,}</b> ({8 * bt['zipped'] / bt['bytes']:.3f})</td><td>{t(bt['zip_s'])}</td><td>{t(bt['unzip_s'])}</td>"
+                         f"<td>&ndash;</td><td>&ndash;</td><td>{z_all:,} {ratio(bt['zipped'], z_all)}</td>"
+                         f"<td>{pq_all[1]['bytes']:,} <span class=sub>{pq_all[0].replace('columns ', '')}</span></td></tr>")
+        for r in sorted(files, key=lambda r: r["bytes"]):
+            zz = pq[r["file"]]["classical"][ZSTD]["bytes"]
+            chat_detail.append(f"<tr><td>{ds}</td><td>{r['file'][:13]}</td><td>{r['bytes']:,}</td><td>{r['tokens']:,}</td>"
+                               f"<td>{r['zipped']:,} ({r['bits_per_byte']:.3f})</td><td>{t(r['zip_s'])}</td><td>{t(r['unzip_s'])}</td>"
+                               f"<td>{zz:,} {ratio(r['zipped'], zz)}</td><td>{min(v['bytes'] for v in pq[r['file']]['parquet'].values()):,}</td></tr>")
+        chat[ds]["geo"] = g
     full, k8 = notes["full"], notes["8k"]
     zip_tps = full["zip_tok_per_s"]
     mfu = zip_tps * 2 * 0.6e9 / 989e12
@@ -92,17 +126,34 @@ load ({Z["load_s"]:.0f} s) and include tokenization, the vLLM calls and the codi
 References on the same bytes: SmolLM2-135M llm-zip on CPU (size, zip / unzip s; <a href="#tab-2">Table 2</a>, 8 KB only),
 paq8px -8LT (8 KB only), zstd --ultra -22 --long with Qwen3-0.6B&rsquo;s gain over it (blue: smaller), and
 the smallest Parquet file (the log lines parsed into typed columns, or one <code>line</code> column, with zstd, brotli, gzip or
-snappy; <code>data/benchmarks/parquet_baseline.py</code>). Mean row: totals; gain is the geometric mean over the four logs.</caption>
+snappy; <code>data/benchmarks/parquet_baseline.py</code>). Mean row: totals; gain is the geometric mean over the four logs.
+Chat rows: 20 stored agent sessions per dataset, coded each alone (20 alone: sums) and all in one batch; zstd&rsquo;s archive compresses the
+20 files concatenated and Parquet stores them as one table with typed columns (per-session rows in the notes below).</caption>
 <tr><th>file</th><th>bytes</th><th>tokens</th><th>Qwen3-0.6B<br>(bits/byte)</th><th>zip s</th><th>unzip s</th>
 <th>SmolLM2 CPU<br>(zip / unzip s)</th><th>paq8px</th><th>zstd -22</th><th>best Parquet</th></tr>
 {"".join(rows)}
+{"".join(chat_rows)}
 </table></div>
+<details><summary>Table 4 notes: the 40 chat sessions one by one</summary>
+<p>Chat samples: 20 sessions per dataset converted to one JSONL file per session (one line per message, reasoning block,
+tool call or tool result; <code>data/chat_jsonl.py</code>), picked by size from 3 KB to 206 KB (<code>data/swe_chat/README.md</code>,
+<code>data/pairlogs/README.md</code>); for them, Parquet stores each session (or all 20) as a table with typed columns that rebuilds the
+JSONL byte for byte, and zstd&rsquo;s archive row compresses the 20 files concatenated. Chat run: job {ZC.get("slurm_job")}.
+Gain over zstd per session: geometric mean {chat["swe_chat"]["geo"]:.2f}x (SWE-chat) and {chat["pairlogs"]["geo"]:.2f}x (PairLogs).</p>
+<div style="max-height:26em;overflow:auto"><table class=tim style="white-space:nowrap"><tr><th>dataset</th><th>session</th><th>bytes</th><th>tokens</th><th>Qwen3-0.6B (bits/byte)</th>
+<th>zip s</th><th>unzip s</th><th>zstd -22</th><th>best Parquet</th></tr>{"".join(chat_detail)}</table></div></details>
 <ul>
 <li><b>Size.</b> Qwen3-0.6B is {min(ratios["8k"]):.1f}x to {max(ratios["8k"]):.1f}x smaller than zstd -22 on the 8 KB logs and
 {min(ratios["full"]):.1f}x to {max(ratios["full"]):.1f}x on the whole files, about the size SmolLM2-135M reaches on CPU at 8 KB (from
 {-100 * min(vs_sm):.0f}% smaller to {100 * max(vs_sm):.0f}% larger per file). Parquet is the weakest here: its best variant is {min(pq_8k):.1f}x to {max(pq_8k):.1f}x the size of
 zstd at 8 KB (fixed footer and column metadata) and {min(pq_full):.2f}x to {max(pq_full):.2f}x on whole files; parsing the lines into
 columns gives the smallest Parquet file only for {", ".join(parsed_wins) or "none of the logs"} (whole files).</li>
+<li><b>Chat sessions.</b> On 20 stored agent sessions per dataset, Qwen3-0.6B is {chat["swe_chat"]["gain_all"]:.2f}x (SWE-chat) and
+{chat["pairlogs"]["gain_all"]:.2f}x (PairLogs) smaller than zstd -22 over the whole sample ({chat["swe_chat"]["bpb"]:.2f} and
+{chat["pairlogs"]["bpb"]:.2f} bits per byte), zipping at about {chat["swe_chat"]["zip_tps"]:,.0f} tokens/s. Parquet with typed
+columns comes within {100 * (chat["swe_chat"]["pq_vs_zstd"] - 1):.0f}% and {100 * (chat["pairlogs"]["pq_vs_zstd"] - 1):.0f}% of zstd
+here but does not beat it, since nearly all the bytes are free text (messages, tool output) that Parquet compresses with the same
+general-purpose codecs.</li>
 <li><b>Zip is a single forward.</b> The five whole files ({full["tokens"] / 1e3:,.0f}k tokens) zip in {t(full["zip_s"])} s, {zip_tps:,.0f} tokens/s, about
 {100 * mfu:.0f}% MFU (2 &times; 0.6B FLOPs per token against 989 TFLOP/s bf16). Per 8 KB file zip takes at most {zip8:.2f} s, about
 {min(sm_zip):,.0f}x to {max(sm_zip):,.0f}x faster than SmolLM2-135M on CPU.</li>
