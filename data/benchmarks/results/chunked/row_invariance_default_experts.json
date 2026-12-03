@@ -1,0 +1,434 @@
+{
+ "torch": "2.15.0+cu132",
+ "threads": 4,
+ "results": {
+  "gpt2": {
+   "arch": "GPT2LMHeadModel",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "gpt_neox": {
+   "arch": "GPTNeoXForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "llama": {
+   "arch": "LlamaForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "mistral": {
+   "arch": "MistralForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen2": {
+   "arch": "Qwen2ForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3": {
+   "arch": "Qwen3ForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "smollm3": {
+   "error": "AssertionError: Padding_idx must be within num_embeddings",
+   "tb": "^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/models/smollm3/modeling_smollm3.py\", line 349, in __init__\n    self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size, self.padding_idx)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/torch/nn/modules/sparse.py\", line 155, in __init__\n    raise AssertionError(\"Padding_idx must be within num_embeddings\")\nAssertionError: Padding_idx must be within num_embeddings\n"
+  },
+  "phi3": {
+   "error": "AssertionError: Padding_idx must be within num_embeddings",
+   "tb": "^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/models/phi3/modeling_phi3.py\", line 347, in __init__\n    self.embed_tokens = nn.Embedding(config.vocab_size, config.hidden_size, self.padding_idx)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/torch/nn/modules/sparse.py\", line 155, in __init__\n    raise AssertionError(\"Padding_idx must be within num_embeddings\")\nAssertionError: Padding_idx must be within num_embeddings\n"
+  },
+  "gemma2": {
+   "arch": "Gemma2ForCausalLM",
+   "attn": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "gemma3_text": {
+   "arch": "Gemma3ForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "mixtral": {
+   "arch": "MixtralForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 2.086162567138672e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 19,
+     "trials": 24,
+     "max_abs_diff": 2.384185791015625e-07,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_moe": {
+   "arch": "Qwen3MoeForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 1.7881393432617188e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 9,
+     "trials": 24,
+     "max_abs_diff": 1.7881393432617188e-07,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "olmoe": {
+   "arch": "OlmoeForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 2.384185791015625e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 18,
+     "trials": 24,
+     "max_abs_diff": 2.086162567138672e-07,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "deepseek_v3": {
+   "error": "RuntimeError: The size of tensor a (4) must match the size of tensor b (8) at non-singleton dimension 3",
+   "tb": "epseek_v3/modeling_deepseek_v3.py\", line 438, in forward\n    q_rot, k_rot = apply_rotary_pos_emb_interleave(q_rot, k_rot, cos, sin)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/models/deepseek_v3/modeling_deepseek_v3.py\", line 328, in apply_rotary_pos_emb_interleave\n    q_embed = torch.cat([q1 * cos - q2 * sin, q2 * cos + q1 * sin], dim=-1)\n                         ~~~^~~~~\nRuntimeError: The size of tensor a (4) must match the size of tensor b (8) at non-singleton dimension 3\n"
+  },
+  "gpt_oss": {
+   "arch": "GptOssForCausalLM",
+   "attn": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 17,
+     "trials": 24,
+     "max_abs_diff": 2.384185791015625e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 1,
+     "trials": 24,
+     "max_abs_diff": 1.1920928955078125e-07,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "glm4_moe": {
+   "arch": "Glm4MoeForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 23,
+     "trials": 24,
+     "max_abs_diff": 1.7881393432617188e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 7,
+     "trials": 24,
+     "max_abs_diff": 4.470348358154297e-08,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "ernie4_5_moe": {
+   "arch": "Ernie4_5_MoeForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 19,
+     "trials": 24,
+     "max_abs_diff": 1.7881393432617188e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 4,
+     "trials": 24,
+     "max_abs_diff": 1.4901161193847656e-07,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_next": {
+   "arch": "Qwen3NextForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 2.384185791015625e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_5": {
+   "arch": "Qwen3_5ForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_5_moe": {
+   "arch": "Qwen3_5MoeForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 1.5616416931152344e-05,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 1.704692840576172e-05,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "mamba": {
+   "arch": "MambaForCausalLM",
+   "attn": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "mamba2": {
+   "error": "StrictDataclassClassValidationError: Class validation error for validator 'validate_architecture':\n    ValueError: Inconsistent configuration: hidden_size * expand (128) must equal num_heads * head_dim (2048).",
+   "tb": "s/huggingface_hub/dataclasses.py\", line 276, in init_with_validate\n    cls.validate(self)  # type: ignore [attr-defined]\n    ^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/huggingface_hub/dataclasses.py\", line 253, in validate\n    raise StrictDataclassClassValidationError(validator=validator.__name__, cause=e) from e\nhuggingface_hub.errors.StrictDataclassClassValidationError: Class validation error for validator 'validate_architecture':\n    ValueError: Inconsistent configuration: hidden_size * expand (128) must equal num_heads * head_dim (2048).\n"
+  },
+  "falcon_h1": {
+   "error": "StrictDataclassClassValidationError: Class validation error for validator 'validate_architecture':\n    ValueError: The dimensions for the Mamba head state do not match the model intermediate_size",
+   "tb": "2/site-packages/huggingface_hub/dataclasses.py\", line 276, in init_with_validate\n    cls.validate(self)  # type: ignore [attr-defined]\n    ^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/huggingface_hub/dataclasses.py\", line 253, in validate\n    raise StrictDataclassClassValidationError(validator=validator.__name__, cause=e) from e\nhuggingface_hub.errors.StrictDataclassClassValidationError: Class validation error for validator 'validate_architecture':\n    ValueError: The dimensions for the Mamba head state do not match the model intermediate_size\n"
+  },
+  "bamba": {
+   "error": "ValueError: `get_mask_sizes` can only be called on Attention layers, and the current Cache seem to only contain LinearAttention layers.",
+   "tb": "tion_ids, layer_idx)\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/masking_utils.py\", line 844, in _preprocess_mask_arguments\n    kv_length, kv_offset = cache.get_mask_sizes(q_length, layer_idx)\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/cache_utils.py\", line 1886, in get_mask_sizes\n    raise ValueError(\nValueError: `get_mask_sizes` can only be called on Attention layers, and the current Cache seem to only contain LinearAttention layers.\n"
+  },
+  "jamba": {
+   "arch": "JambaForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 24,
+     "trials": 24,
+     "max_abs_diff": 2.086162567138672e-07,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 10,
+     "trials": 24,
+     "max_abs_diff": 1.4901161193847656e-07,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "lfm2": {
+   "arch": "Lfm2ForCausalLM",
+   "attn": "sdpa",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "granitemoehybrid": {
+   "error": "ValueError: `get_mask_sizes` can only be called on Attention layers, and the current Cache seem to only contain LinearAttention layers.",
+   "tb": "tion_ids, layer_idx)\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/masking_utils.py\", line 844, in _preprocess_mask_arguments\n    kv_length, kv_offset = cache.get_mask_sizes(q_length, layer_idx)\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/cache_utils.py\", line 1886, in get_mask_sizes\n    raise ValueError(\nValueError: `get_mask_sizes` can only be called on Attention layers, and the current Cache seem to only contain LinearAttention layers.\n"
+  }
+ }
+}

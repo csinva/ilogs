@@ -25,8 +25,11 @@ assert coder.decompress(data) == open("agent.log").read()
 
 - `compress()` returns self-describing bytes (token count, padding, window and flags travel with the data).
 - Inputs of any length: the KV cache is rebuilt deterministically when it fills (`window`, `keep`).
-- `speculate=16`: drafts guesses from earlier tokens and checks them in one model forward, up to 4.8x faster on repetitive logs and
-  provably lossless (`logpile/speculative.py`).
+- `speculate=16` (repeat lookup coding): guesses the next tokens by looking up earlier repeats and checks them in one model
+  forward, up to 4.8x faster on repetitive logs and provably lossless (`logpile/speculative.py`).
+- `chunk=C` (experimental): parallel zip with fixed-shape chunks; GPT-2 zip is 7x to 14x faster but unzip pays per wrong guess
+  ([report 01, Sec. 5.3](reports/01_basic_benchmarking.html#sec-5-3)). The main line is a single-forward zip with
+  bit-identical prefill and decode ([Sec. 4](reports/01_basic_benchmarking.html#sec-4)).
 - `streams=N` codes N segments in lockstep batches: faster, but larger, since each segment starts with no context.
 - `match=True` mixes in a long-range token match model (helps short-context models on repetitive logs).
 - Decoding needs the same model, software and hardware type as encoding, since it must reproduce the encoder's probabilities bit for bit.

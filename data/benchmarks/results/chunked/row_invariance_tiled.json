@@ -1,0 +1,300 @@
+{
+ "experts": "logpile_tiled",
+ "note": "merged from two local CPU runs (4 threads); qwen3_5_moe not run with tiled experts",
+ "results": {
+  "mixtral": {
+   "arch": "MixtralForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_moe": {
+   "arch": "Qwen3MoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "olmoe": {
+   "arch": "OlmoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "deepseek_v3": {
+   "arch": "DeepseekV3ForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "gpt_oss": {
+   "arch": "GptOssForCausalLM",
+   "attn": "eager",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "glm4_moe": {
+   "arch": "Glm4MoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "ernie4_5_moe": {
+   "arch": "Ernie4_5_MoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_next": {
+   "arch": "Qwen3NextForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "llama": {
+   "arch": "LlamaForCausalLM",
+   "attn": "sdpa",
+   "experts": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "mamba2": {
+   "arch": "Mamba2ForCausalLM",
+   "attn": "eager",
+   "experts": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "falcon_h1": {
+   "arch": "FalconH1ForCausalLM",
+   "attn": "sdpa",
+   "experts": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "bamba": {
+   "arch": "BambaForCausalLM",
+   "attn": "sdpa",
+   "experts": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "granitemoehybrid": {
+   "arch": "GraniteMoeHybridForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "jamba": {
+   "arch": "JambaForCausalLM",
+   "attn": "sdpa",
+   "experts": "logpile_tiled",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  }
+ }
+}

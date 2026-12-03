@@ -1,0 +1,200 @@
+{
+ "torch": "2.15.0+cu132",
+ "threads": 4,
+ "experts": "batched_mm",
+ "results": {
+  "smollm3": {
+   "arch": "SmolLM3ForCausalLM",
+   "attn": "sdpa",
+   "experts": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "phi3": {
+   "arch": "Phi3ForCausalLM",
+   "attn": "sdpa",
+   "experts": "eager",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "deepseek_v3": {
+   "error": "RuntimeError: The size of tensor a (4) must match the size of tensor b (8) at non-singleton dimension 1",
+   "tb": "12/site-packages/transformers/models/deepseek_v3/modeling_deepseek_v3.py\", line 454, in forward\n    attn_output, attn_weights = attention_interface(\n                                ^^^^^^^^^^^^^^^^^^^^\n  File \"/data/chandan.singh/misc/logpile/.venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py\", line 183, in sdpa_attention_forward\n    attn_output = torch.nn.functional.scaled_dot_product_attention(\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: The size of tensor a (4) must match the size of tensor b (8) at non-singleton dimension 1\n"
+  },
+  "mixtral": {
+   "arch": "MixtralForCausalLM",
+   "attn": "sdpa",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_moe": {
+   "arch": "Qwen3MoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "olmoe": {
+   "arch": "OlmoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "gpt_oss": {
+   "arch": "GptOssForCausalLM",
+   "attn": "eager",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "glm4_moe": {
+   "arch": "Glm4MoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "ernie4_5_moe": {
+   "arch": "Ernie4_5_MoeForCausalLM",
+   "attn": "sdpa",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  },
+  "qwen3_next": {
+   "arch": "Qwen3NextForCausalLM",
+   "attn": "sdpa",
+   "experts": "batched_mm",
+   "runs": [
+    {
+     "chunk": 16,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    },
+    {
+     "chunk": 64,
+     "mismatches": 0,
+     "trials": 24,
+     "max_abs_diff": 0.0,
+     "repeat_identical": true
+    }
+   ]
+  }
+ }
+}
