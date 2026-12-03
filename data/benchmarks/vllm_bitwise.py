@@ -40,10 +40,11 @@ def run(a):
         os.environ["VLLM_BATCH_INVARIANT"] = "1"
     from vllm import LLM, SamplingParams
     from vllm.inputs import TokensPrompt
+    PROMPT = a.prompt
     kw = dict(model=a.model, enable_prefix_caching=False, max_model_len=4096, gpu_memory_utilization=0.6, seed=0,
-              max_logprobs=K + 1)
+              max_logprobs=K + 1, max_num_batched_tokens=a.budget or a.chunk or 8192)
     if a.chunk:
-        kw.update(max_num_batched_tokens=a.chunk, enable_chunked_prefill=True)
+        kw.update(enable_chunked_prefill=True)
     t0 = time.time()
     llm = LLM(**kw)
     load_s = time.time() - t0
@@ -54,7 +55,8 @@ def run(a):
     score = SamplingParams(temperature=0.0, max_tokens=1, prompt_logprobs=K)
 
     # decode (batched), then each prompt alone
-    prompts = [TokensPrompt(prompt_token_ids=x[:PROMPT]) for x in ids]
+    plen = [min(PROMPT, len(x)) for x in ids]  # the README sample is shorter than long prompts
+    prompts = [TokensPrompt(prompt_token_ids=x[:n]) for x, n in zip(ids, plen)]
     llm.generate(prompts[:1], SamplingParams(max_tokens=8))  # warm-up
     t = time.time(); outs = llm.generate(prompts, greedy, use_tqdm=False); dec_s = time.time() - t
     gens = [o.outputs[0] for o in outs]
@@ -63,15 +65,24 @@ def run(a):
     t = time.time(); llm.generate(prompts[:1], greedy, use_tqdm=False); dec1_s = time.time() - t
 
     # rescore prompt + generated in one prefill
-    full = [TokensPrompt(prompt_token_ids=x[:PROMPT] + list(g.token_ids)) for x, g in zip(ids, gens)]
+    full = [TokensPrompt(prompt_token_ids=x[:n] + list(g.token_ids)) for x, n, g in zip(ids, plen, gens)]
     resc = llm.generate(full, score, use_tqdm=False)
-    res = {"decode_vs_prefill": [], "batch": []}
-    for f, g, al, r in zip(FILES, gens, alone, resc):
-        eq, worst, n = 0, 0.0, len(g.token_ids)
-        for j in range(n):
-            ok, d = cmp(lp_dict(g.logprobs[j]), lp_dict(r.prompt_logprobs[PROMPT + j]))
-            eq += ok; worst = max(worst, d)
-        res["decode_vs_prefill"].append(dict(file=f, positions=n, bitwise_equal=eq, max_abs_diff=worst))
+    resc1 = [llm.generate([p], score, use_tqdm=False)[0] for p in full]  # each sequence prefilled alone
+    res = {"decode_vs_prefill": [], "decode_vs_prefill_alone": [], "prefill_alone_vs_batched": [], "batch": []}
+    for f, g, al, r, r1, P0 in zip(FILES, gens, alone, resc, resc1, plen):
+        n = len(g.token_ids)
+        for key, other in (("decode_vs_prefill", r), ("decode_vs_prefill_alone", r1)):
+            eq, worst = 0, 0.0
+            for j in range(n):
+                ok, d = cmp(lp_dict(g.logprobs[j]), lp_dict(other.prompt_logprobs[P0 + j]))
+                eq += ok; worst = max(worst, d)
+            res[key].append(dict(file=f, prompt_len=P0, positions=n, bitwise_equal=eq, max_abs_diff=worst))
+        eq, worst, m = 0, 0.0, 0
+        for x, y in zip(r.prompt_logprobs, r1.prompt_logprobs):
+            if x is None:
+                continue
+            ok, d = cmp(lp_dict(x), lp_dict(y)); eq += ok; worst = max(worst, d); m += 1
+        res["prefill_alone_vs_batched"].append(dict(file=f, positions=m, bitwise_equal=eq, max_abs_diff=worst))
         same_tokens = list(al.token_ids) == list(g.token_ids)
         beq = sum(cmp(lp_dict(x), lp_dict(y))[0] for x, y in zip(al.logprobs, g.logprobs))
         res["batch"].append(dict(file=f, same_tokens=same_tokens, bitwise_equal=beq, positions=len(al.logprobs)))
@@ -83,14 +94,15 @@ def run(a):
     rescore = {f: [lp_dict(d) if d else None for d in o.prompt_logprobs] for f, o in zip(FILES, lo)}
 
     import torch, vllm
-    out = dict(model=a.model, name=a.name, config=a.config, chunk=a.chunk, vllm=vllm.__version__,
+    out = dict(model=a.model, name=a.name, config=a.config, chunk=a.chunk, budget=kw["max_num_batched_tokens"], prompt_len=PROMPT, vllm=vllm.__version__,
                gpu=torch.cuda.get_device_name(0), load_s=load_s,
                timing=dict(prefill_tokens=n_pre, prefill_s=pre_s, prefill_tok_per_s=n_pre / pre_s,
                            decode_batch5_s=dec_s, decode_batch5_tok_per_s=5 * GEN / dec_s,
                            decode_batch1_s=dec1_s, decode_batch1_ms_per_tok=1e3 * dec1_s / GEN),
                **res)
     d = Path(a.out); d.mkdir(parents=True, exist_ok=True)
-    tag = f"{a.name}_{a.config}" + (f"_chunk{a.chunk}" if a.chunk else "")
+    tag = f"{a.name}_{a.config}" + (f"_chunk{a.chunk}" if a.chunk else "") + (f"_budget{a.budget}" if a.budget else "") + \
+        (f"_p{PROMPT}" if PROMPT != 256 else "")
     (d / f"{tag}.json").write_text(json.dumps(out, indent=1))
     rd = Path(a.rescore_dir or a.out); rd.mkdir(parents=True, exist_ok=True)
     (rd / f"{tag}_rescore.json").write_text(json.dumps(rescore))  # a few MB: keep out of the repo
@@ -105,6 +117,8 @@ def compare(d, rescore_dir=None):
         dvp = r["decode_vs_prefill"]
         summary["runs"][tag] = dict(
             decode_vs_prefill_equal=f'{sum(x["bitwise_equal"] for x in dvp)}/{sum(x["positions"] for x in dvp)}',
+            **{k + "_equal": f'{sum(x["bitwise_equal"] for x in r[k])}/{sum(x["positions"] for x in r[k])}'
+               for k in ("decode_vs_prefill_alone", "prefill_alone_vs_batched") if k in r},
             max_abs_diff=max(x["max_abs_diff"] for x in dvp),
             batch_equal=f'{sum(x["bitwise_equal"] for x in r["batch"])}/{sum(x["positions"] for x in r["batch"])}',
             **r["timing"])
@@ -112,7 +126,7 @@ def compare(d, rescore_dir=None):
     tags = sorted(resc)
     for i, x in enumerate(tags):
         for y in tags[i + 1:]:
-            if x.split("_")[0] != y.split("_")[0]:
+            if x.split("_")[0] != y.split("_")[0] or ("_p" in x) != ("_p" in y):
                 continue  # same model only
             eq = tot = 0; worst = 0.0
             for f in FILES:
@@ -129,6 +143,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--model"); ap.add_argument("--name"); ap.add_argument("--config", choices=["bi", "default"], default="bi")
     ap.add_argument("--chunk", type=int, default=0); ap.add_argument("--out"); ap.add_argument("--compare")
+    ap.add_argument("--prompt", type=int, default=PROMPT, help="prompt tokens before the decoded ones")
+    ap.add_argument("--budget", type=int, default=0, help="max_num_batched_tokens without forcing chunked prefill")
     ap.add_argument("--rescore-dir", help="where the per-position rescore logprobs go (default: --out)")
     a = ap.parse_args()
     compare(a.compare, a.rescore_dir) if a.compare else run(a)

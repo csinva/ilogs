@@ -46,13 +46,22 @@ run() {  # name model-dir args...
     "$CONT" python3 $LC/data/benchmarks/vllm_bitwise.py --model "$model" --name "$name" --out "$OUT" --rescore-dir "$RUN_DIR" "$@" \
     > "$RUN_DIR/${name}_$(echo "$*" | tr ' -' '__').log" 2>&1 || echo "FAILED: $name $* (log in $RUN_DIR)"
 }
-for m in Qwen3-0.6B Qwen3.5-0.8B; do
-  name=$(echo $m | tr 'A-Z' 'a-z')
-  dir=$(snap $m)
-  run $name "$dir" --config bi
-  run $name "$dir" --config bi --chunk 256
-  run $name "$dir" --config default
-done
+# STAGE=1 (job 2648808): short prompts, both models. STAGE=2: Qwen3-0.6B only (vLLM 0.31 refuses batch invariance for
+# Qwen3.5's Gated DeltaNet layers), 1,500-token prompts, prefill alone vs batched, three token budgets.
+if [ "${STAGE:-2}" = 1 ]; then
+  for m in Qwen3-0.6B Qwen3.5-0.8B; do
+    name=$(echo $m | tr 'A-Z' 'a-z'); dir=$(snap $m)
+    run $name "$dir" --config bi
+    run $name "$dir" --config bi --chunk 256
+    run $name "$dir" --config default
+  done
+else
+  dir=$(snap Qwen3-0.6B)
+  run qwen3-0.6b "$dir" --config bi --prompt 1500 --budget 16384
+  run qwen3-0.6b "$dir" --config bi --prompt 1500 --chunk 1024
+  run qwen3-0.6b "$dir" --config bi --prompt 1500 --chunk 256
+  run qwen3-0.6b "$dir" --config default --prompt 1500 --budget 16384
+fi
 enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc --mount $LC:$LC --mount /data20:/data20 "$CONT" \
   python3 $LC/data/benchmarks/vllm_bitwise.py --compare "$OUT" --rescore-dir "$RUN_DIR" || true
 echo "end $(TZ=America/New_York date)"
