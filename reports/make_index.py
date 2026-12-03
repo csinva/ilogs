@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """reports/index.html, generated: one card per numbered report (newest number first). Title = the report's <h1>,
-description = CARDS below, highlight = the sentences of its summary box (<p class=box>) after "Summary.", date = the
+a report may also live in its own folder (reports/NN_name/NN_name.html); description = CARDS below, highlight = the sentences of its summary box (<p class=box>) after "Summary.", date = the
 report file's last git commit (its modification time if uncommitted). Every report generator calls this; run it after
 any other report change:  python3 reports/make_index.py
 """
@@ -12,6 +12,8 @@ CARDS = {
         "change logpile made to it, with the measured effect of each on size and zip / unzip time.",
     "01_basic_benchmarking.html": "Review of the coder: numerical safety of the coder, sliding context window, "
         "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
+    "03_hutter/03_hutter.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
+        "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",
     "02_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",
 }
@@ -23,7 +25,7 @@ def date(path):
 
 
 def card(path):
-    name = os.path.basename(path)
+    name = os.path.relpath(path, REP)
     s = open(path, encoding="utf-8").read()
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", s, re.S)
     title = re.sub(r"<[^>]+>", "", h1.group(1)).strip() if h1 else name
@@ -39,7 +41,7 @@ def card(path):
 
 
 def main():
-    reps = sorted((p for p in glob.glob(os.path.join(REP, "[0-9]*.html"))), reverse=True)
+    reps = sorted((p for p in glob.glob(os.path.join(REP, "[0-9]*.html")) + glob.glob(os.path.join(REP, "[0-9]*", "[0-9]*.html"))), reverse=True)
     now = subprocess.run(["date", "+%Y-%m-%d %H:%M"], capture_output=True, text=True,
                          env={**os.environ, "TZ": "America/New_York"}).stdout.strip()
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
