@@ -1,0 +1,61 @@
+{
+ "script": "data/benchmarks/invariant_ops_probe.py",
+ "results": [
+  {
+   "threads": 4,
+   "D": 128,
+   "T": 640,
+   "op": "silu",
+   "rows_differ": 1,
+   "blocks16_differ": 1
+  },
+  {
+   "threads": 4,
+   "D": 128,
+   "T": 640,
+   "op": "sigmoid",
+   "rows_differ": 1,
+   "blocks16_differ": 1
+  },
+  {
+   "threads": 4,
+   "D": 128,
+   "T": 640,
+   "op": "softplus",
+   "rows_differ": 3,
+   "blocks16_differ": 3
+  },
+  {
+   "threads": 8,
+   "D": 128,
+   "T": 640,
+   "op": "silu",
+   "rows_differ": 1,
+   "blocks16_differ": 1
+  },
+  {
+   "threads": 8,
+   "D": 128,
+   "T": 640,
+   "op": "sigmoid",
+   "rows_differ": 1,
+   "blocks16_differ": 1
+  },
+  {
+   "threads": 8,
+   "D": 128,
+   "T": 640,
+   "op": "softplus",
+   "rows_differ": 3,
+   "blocks16_differ": 3
+  },
+  {
+   "threads": 8,
+   "D": 1024,
+   "T": 200,
+   "op": "softplus",
+   "rows_differ": 4,
+   "blocks16_differ": 3
+  }
+ ]
+}

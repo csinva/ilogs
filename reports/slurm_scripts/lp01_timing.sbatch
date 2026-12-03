@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Zip / unzip wall time for every report-01 Table 3 method on its inputs (data/benchmarks/timing.py), one CPU job so all
+# methods run on the same node, one at a time. No GPU: the logpile codec is CPU-only. Submit from the repo root:
+#   sbatch reports/slurm_scripts/lp01_timing.sbatch
+#SBATCH --job-name=lp01-timing
+#SBATCH --partition=P4
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=03:00:00
+#SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-41
+#SBATCH --output=/data/chandan.singh/misc/logpile/reports/slurm_scripts/slurm_logs/%x_%j.out
+set -euo pipefail
+cd /data/chandan.singh/misc/logpile
+export HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+unset HF_HUB_CACHE
+echo "start $(TZ=America/New_York date) on $(hostname)"
+.venv/bin/python data/benchmarks/timing.py --threads 4 --out data/benchmarks/results/timing.json
+echo "end $(TZ=America/New_York date)"

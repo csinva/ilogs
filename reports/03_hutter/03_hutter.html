@@ -1,0 +1,100 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Hutter Prize: fx2-cmix-T reproduction and looped transformer</title><link rel=stylesheet href="../theme.css">
+<style>.dd{font-size:.68rem;color:var(--text-2);font-weight:400} .dd.pos{color:var(--accent)} .dd.neg{color:var(--bad)}
+td.r{text-align:right;font-variant-numeric:tabular-nums} td.note{color:var(--text-3)}</style></head><body>
+<nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
+<h1>03. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
+<p class=box><b>Summary.</b> The record Hutter Prize entry, fx2-cmix-T (S = 100,424,672 bytes), was rebuilt from source with its pinned toolchain (compressor executable 3,415,746 bytes, 2,930,652 of them int4 transformer weights). On data-5, the first 5% of its token stream (29,312,643 predicted tokens, 9,286 articles), the shipped transformer alone scores 0.9357 nats/token (writeup: 0.911 on the whole stream; the early articles are harder). GPU parallel scoring matches the compressor's own sequential C++ inference to +0.025% on 256 articles, so data-5 experiments can be scored on the GPU. Training runs 1.44M tokens/s on 1 H100 (5.6% MFU), 1.82x upstream's loop, with the same math. Looped transformer: see Sec. 4. Generated 2026-12-03 18:56 ET.</p>
+<ul class=lead>
+<li><b>Goal</b>: reproduce the current Hutter Prize record within the rules, make its offline transformer training fast on H100s, then improve the transformer; this report covers the record fx2-cmix-T only.</li>
+<li><b>Data</b>: enwik9 (md5 e206c345...), turned into fx2-cmix-T's training stream by the compressor itself (<code>--ppmd-only</code>: dictionary-transformed bytes, reordered articles, 205 PPMd next-byte probabilities per token). data-5 = the first 9,286 articles, 29,321,929 tokens (5.0% of 586,459,020).</li>
+<li><b>Model</b>: upstream's 6M-parameter transformer (12 layers, d_model 192, KDA linear attention and sliding-window attention, window 1024, PPMd prior embedding), int4 weights and 8-bit activations, as shipped (<a href="https://github.com/astOwOlfo/fx2-cmix-transformer-v1/tree/83f2603f3f7751da5f429fd32669807eb8510494">fx2-cmix-transformer-v1 @ 83f2603f</a>).</li>
+<li><b>Metric</b>: cross entropy of the transformer alone, nats per predicted token (the first token of each article is not predicted; it is coded by cmix's other models). Lower is better; 0.01 nats/token over the whole stream is about 1.06 MB of archive.</li>
+</ul>
+
+<h2 id=sec-1>1. Reproduction of the record build</h2>
+<p>fx2-cmix-T is fx2-cmix (cmix with PPMd and about 460 models) with its online LSTM replaced by a transformer trained offline on enwik9; the
+quantized weights are embedded in the executable, so they count in S. <code>hutter/scripts/setup.sh</code> pins the sources and toolchain
+(LLVM 17.0.6, UPX 3.96) and <code>build_fx2_cmix_T.sh</code> runs upstream's <code>build_and_construct_comp.sh</code> unchanged
+(x86-64-v3, PGO). The rules allow one CPU core, under 10 GB RAM and no GPU; the full compress and decompress take about 37 h each on the
+prize machine and an estimated 57 h each on our Xeon 8468V, longer than our 24 h slurm limit, so the full round trip was not run
+(<a href="#sec-5">Sec. 5</a>).</p>
+<table id=tab-1><caption><b>Table 1.</b> Our build of the fx2-cmix-T compressor (bytes). The record's S = 100,424,672 = archive 96,996,198 +
+compressor 3,428,474. md5 of our <code>run/cmix</code>: 60a9a5352f74758fc5747d6b2d71dc4c.</caption>
+<tr><th>part</th><th>bytes</th></tr><tr><td>cmix_orig (UPX-packed executable)</td><td class=r>183,940</td></tr><tr><td>comp_dict</td><td class=r>100,096</td></tr><tr><td>comp_order</td><td class=r>201,042</td></tr><tr><td>comp_tfweights (int4 transformer)</td><td class=r>2,930,652</td></tr><tr><td>header</td><td class=r>16</td></tr><tr class=mean><td>run/cmix (concatenated)</td><td class=r>3,415,746</td></tr></table>
+
+<h2 id=sec-2>2. data-5 checks</h2>
+<p>Encoding and decoding with cmix run the transformer one token at a time on one core. Our experiments score it on the GPU with one parallel
+forward per packed micro batch, as in training. <a href="#tab-2">Table 2</a> checks that this measures what the compressor computes: on 256
+random data-5 articles the compressor's own C++ inference (<code>cpp_infer</code>, built with the compressor's flags, 3,767 tokens/s
+on one core) gives a loss +0.025% from the GPU's (upstream's budget is 0.1%). Per-token distributions differ slightly
+(mean row L1 0.031): upstream's <code>cpp_infer/REPORT.md</code> traces this to 8-bit activation rounding that flips at knife edges and
+does not change the loss on average.</p>
+<table id=tab-2><caption><b>Table 2.</b> Cross entropy of the shipped transformer (models/6m-q4-fp32, int4 weights, 8-bit activations) on fx2-cmix-T's
+token stream. Code MB = transformer-only ideal code length. Diffs in parentheses are against the writeup's 0.911 (first block) or the GPU
+scoring of the same 256 articles (last row); blue = lower loss.</caption>
+<tr><th>scoring</th><th>predicted tokens</th><th>nats/token</th><th>bits/token</th><th>code MB</th></tr>
+<tr class=ref><td>writeup.md: shipped model, whole stream (training loss)</td><td class=r>586,215,593</td><td class=r>0.911</td><td class=r>1.3143</td><td class=r>96.31</td></tr>
+<tr><td>data-5, GPU parallel scoring (eval_model.py)</td><td class=r>29,312,643</td><td class=r>0.9357 <span class="dd neg">(+0.0247)</span></td><td class=r>1.3499</td><td class=r>4.95</td></tr>
+<tr><td>full stream (all 243,427 articles), GPU</td><td colspan=4 class=note>pending: needs the PPMd priors of the whole stream (job 2649137, then eval job 2649802)</td></tr>
+<tr class=sep><td colspan=5>256 random data-5 articles: GPU parallel vs the compressor's C++ inference</td></tr>
+<tr><td>GPU parallel (packed micro batches, export_cpp_check.py)</td><td class=r>736,991</td><td class=r>0.950307</td><td class=r>1.371003</td><td></td></tr>
+<tr><td>C++ sequential, 1 core, token by token (test_e2e_opt)</td><td class=r>736,991</td><td class=r>0.950546 <span class="dd neg">(+0.000240)</span></td><td class=r>1.371349</td><td></td></tr></table>
+<p>The data-5 loss is +0.025 nats/token above the whole-stream figure: its first half (the first
+15.56M tokens) scores 0.879 and its second half about 1.000, so the
+gap comes from which articles come first in cmix's article order, not from the scoring. For reference, the record archive is
+1.3231 bits per token of the stream, with all of cmix's models mixed.</p>
+
+<h2 id=sec-3>3. Training speed on 1 H100</h2>
+<p>Upstream trains on 8 RTX 5090s, 2<sup>20</sup> tokens per step as 8 micro batches of 131,072 positions. On one H100 the same step is 8
+accumulated micro batches. The model is small (d_model 192), so its kernels are short and memory bound, and the step is limited by Python and
+kernel launches: MFU stays in single digits and tokens/s is the target. Each change keeps the math the same: packing two micro batches into one
+forward (rope table tiled, documents kept separate by cu_seqlens), Muon's Newton-Schulz batched over matrices of the same shape
+(bit-identical to torch.optim.Muon), and batches built in worker processes into pinned shared memory (identical batches).</p>
+<table id=tab-3><caption><b>Table 3.</b> Training throughput of upstream's 6M recipe (train_6m, bf16, torch.compile) on data-5 from /dev/shm,
+1 H100, 25 steps of 2<sup>20</sup> tokens after 6 warmup steps (job 2649888). MFU counts 6 x matmul parameters + attention per token against
+989 TFLOPS. Diffs are against the upstream loop (shaded).</caption>
+<tr><th>variant</th><th>s/step</th><th>M tokens/s</th><th>MFU %</th><th>peak GiB</th></tr><tr class=ref><td>upstream loader and optimizer</td><td class=r>1.320</td><td class=r>0.794</td><td class=r>3.11</td><td class=r>15.8</td></tr><tr><td>pack 2, batched Muon</td><td class=r>1.017</td><td class=r>1.031 <span class="dd pos">(+29.7%)</span></td><td class=r>4.03</td><td class=r>30.2</td></tr><tr><td>pack 2, batched Muon, 3 loader processes</td><td class=r>0.794</td><td class=r>1.320 <span class="dd pos">(+66.2%)</span></td><td class=r>5.16</td><td class=r>28.8</td></tr><tr><td>pack 2, batched Muon, 6 loader processes</td><td class=r>0.790</td><td class=r>1.327 <span class="dd pos">(+67.1%)</span></td><td class=r>5.19</td><td class=r>28.8</td></tr><tr><td>pack 4, batched Muon, 6 loader processes</td><td class=r>0.726</td><td class=r>1.444 <span class="dd pos">(+81.7%)</span></td><td class=r>5.64</td><td class=r>57.9</td></tr><tr><td>pack 2, batched Muon, same batch every step (no loader, upper bound)</td><td class=r>0.784</td><td class=r>1.338 <span class="dd pos">(+68.4%)</span></td><td class=r>5.23</td><td class=r>30.0</td></tr></table>
+
+<h2 id=sec-4>4. Looped transformer on data-5</h2>
+<p>A looped transformer reuses its blocks: after the normal 12-layer pass, a chosen set of the same blocks runs again. Each second-pass
+block is gated per channel, x &larr; x + g &#8857; (block(x) - x), with g initialised to 0, so the looped model starts exactly at the shipped model
+(checked on the first batch). The only new parameters are the gates, 192 per looped layer (4.6 KB in fp32 for all 12, against
+2.93 MB of weights). Each run fine-tunes the shipped model for 4 epochs of data-5 with upstream's
+quantization-aware recipe (Muon + AdamW, lr 2.5e-5, warmup 5% then cosine to 0); the gates get a larger learning rate (multiplier column)
+since at 2.5e-5 they could not move in ~110 steps. A control fine-tunes the same way without a loop, which separates the gain from the loop from the gain of training on data-5.
+Training on the data to be compressed is how the record itself was made (the model was trained on enwik9); the weights' size is in S.</p>
+<table id=tab-4><caption><b>Table 4.</b> Fine-tuned models on data-5, scored as in <a href="#tab-2">Table 2</a> (fp32 inference config, int4 weights).
+Loop = second-pass layers; CPU cost = transformer evaluations per token relative to the shipped model. Diffs: against the shipped model
+(0.9357), and against the no-loop control; blue = lower loss.</caption>
+<tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>CPU cost</th><th>nats/token</th><th>vs control</th><th>mean |g|</th><th>train M tok/s</th><th>train min</th></tr>
+<tr><td colspan=9 class=note>pending (jobs 2649775, 2649776)</td></tr></table>
+
+<h2 id=sec-5>5. Next steps</h2>
+<ul>
+<li>Score the whole stream once the PPMd pass finishes (job 2649137, then 2649802) and compare with the writeup's 0.911.</li>
+<li>A real encode and decode of enwik9 takes about 57 h each on our CPU; it needs a slurm allowance above 24 h, or a checkpointed run.</li>
+<li>Any change to the transformer must stay inside the time limit: a full second pass roughly doubles transformer time, which is about half of cmix's run time.</li>
+</ul>
+
+<details><summary>Computational cost</summary>
+<p>All GPU work on 1 H100 (P4). Scoring: 234k tokens/s (125 s for data-5). Fine-tunes: listed in
+<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: 0.07 GPU-hours = 0.009 H100 node-hours (plus
+compilation and the speed benchmarks, under 0.5 GPU-hours). CPU: the PPMd pass over enwik9 (about 6 h on one core), the C++ check
+(196 s on one core), the build (minutes).</p></details>
+
+<details><summary>Reproducibility</summary><pre>
+Goal: reproduce report 03 (logpile, reports/03_hutter/03_hutter.html).
+1. hutter/scripts/setup.sh (enwik9, fx2-cmix-T @83f2603f3f7751da5f429fd32669807eb8510494, LLVM 17.0.6, UPX 3.96, all under /data20/chandan.singh/hutter);
+   hutter/scripts/build_fx2_cmix_T.sh (Table 1).
+2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass, writes train_data/); data-5:
+   python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929  (cuts at an article boundary, 9,286 articles).
+3. Table 2: sbatch hutter/scripts/lp03_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
+   sbatch hutter/scripts/lp03_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
+4. Table 3: sbatch hutter/scripts/lp03_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
+5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lp03_loop_sweep.sbatch and GLR=40 VARIANTS="0-11 9-11"
+   (finetune.py, looped.py, eval_model.py); runs in /data20/chandan.singh/hutter/runs/data-5/.
+6. python3 hutter/report_03.py
+Python env: uv, /data20/chandan.singh/venvs/hutter-fx2-uvpy (upstream uv.lock, Python 3.11, torch 2.12.1+cu130).
+</pre></details>
+</body></html>
