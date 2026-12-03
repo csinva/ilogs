@@ -1,0 +1,74 @@
+{
+ "base": {
+  "lm_gpt2_continuation_bytes_mean": 90.9,
+  "lm_gpt2_ratio": 9.13971397139714,
+  "raw_bytes_mean": 830.8,
+  "roundtrip_ok": true,
+  "concat_raw_bytes": 338373,
+  "gzip9": 115595,
+  "bzip2": 100576,
+  "xz9e": 99664,
+  "zstd19": 103056,
+  "brotli11": 93528
+ },
+ "poe1": {
+  "lm_gpt2_continuation_bytes_mean": 16.0,
+  "lm_gpt2_ratio": 57.5,
+  "raw_bytes_mean": 920.0,
+  "roundtrip_ok": true,
+  "concat_raw_bytes": 368907,
+  "gzip9": 37642,
+  "bzip2": 38513,
+  "xz9e": 31652,
+  "zstd19": 32952,
+  "brotli11": 29036
+ },
+ "poe2": {
+  "lm_gpt2_continuation_bytes_mean": 12.0,
+  "lm_gpt2_ratio": 70.64166666666667,
+  "raw_bytes_mean": 847.7,
+  "roundtrip_ok": true,
+  "concat_raw_bytes": 333657,
+  "gzip9": 29314,
+  "bzip2": 31700,
+  "xz9e": 24356,
+  "zstd19": 25356,
+  "brotli11": 22040
+ },
+ "poe4": {
+  "lm_gpt2_continuation_bytes_mean": 10.2,
+  "lm_gpt2_ratio": 67.09803921568627,
+  "raw_bytes_mean": 684.4,
+  "roundtrip_ok": true,
+  "concat_raw_bytes": 363253,
+  "gzip9": 26490,
+  "bzip2": 28198,
+  "xz9e": 21300,
+  "zstd19": 22590,
+  "brotli11": 19404
+ },
+ "argmax": {
+  "lm_gpt2_continuation_bytes_mean": 12.0,
+  "lm_gpt2_ratio": 121.85833333333333,
+  "raw_bytes_mean": 1462.3,
+  "roundtrip_ok": true,
+  "concat_raw_bytes": 387247,
+  "gzip9": 25549,
+  "bzip2": 27273,
+  "xz9e": 20588,
+  "zstd19": 21697,
+  "brotli11": 18734
+ },
+ "small": {
+  "lm_gpt2_continuation_bytes_mean": 89.0,
+  "lm_gpt2_ratio": 13.264044943820224,
+  "raw_bytes_mean": 1180.5,
+  "roundtrip_ok": true,
+  "concat_raw_bytes": 395659,
+  "gzip9": 109842,
+  "bzip2": 94242,
+  "xz9e": 94656,
+  "zstd19": 97023,
+  "brotli11": 89551
+ }
+}

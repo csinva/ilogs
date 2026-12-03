@@ -1,0 +1,50 @@
+# logpile
+
+Storage for large-scale LLM agent logs. When a swarm of open-source agents runs at scale, the trajectories it writes (prompts,
+reasoning, tool calls, observations) quickly outgrow ordinary log storage. logpile keeps them lossless and much smaller in two ways:
+
+- **llm-zip compression**: a small language model's next-token probabilities drive an arithmetic coder, so text the model finds
+  likely costs few bits. On 8 KB log samples, SmolLM2-135M output is 2x to 4.4x smaller than gzip -9 and 1.67x smaller (geometric mean over the five samples)
+  than the best classical compressor (paq8px, zstd with a trained dictionary, PPMd, xz, brotli); see [report 01](reports/01_basic_benchmarking.html).
+- **Congruent decoding**: while the agent (a large model) generates, a small model with the same tokenizer chooses among the tokens
+  the large model's nucleus already allows, so the logs come out cheap to code with the small model. At GPT-2 scale this cuts the
+  coding cost from 2.79 to 0.30-0.57 bits per token, but mostly by making text repeat; see [report 02](reports/02_congruent_gpt2.html).
+  The next step runs it with Qwen3.8-2.4T-A95B (FP8, 5 H100 nodes under vLLM) as the agent and Qwen3.5-0.8B as the small model
+  ([plan](logpile/congruent/README.md)).
+
+## Use
+
+```python
+import logpile, transformers
+lm = transformers.AutoModelForCausalLM.from_pretrained("HuggingFaceTB/SmolLM2-135M").eval()
+tok = transformers.AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM2-135M")
+coder = logpile.ArithmeticCoder(lm, tok, speculate=16)
+data = coder.compress(open("agent.log").read())
+assert coder.decompress(data) == open("agent.log").read()
+```
+
+- `compress()` returns self-describing bytes (token count, padding, window and flags travel with the data).
+- Inputs of any length: the KV cache is rebuilt deterministically when it fills (`window`, `keep`).
+- `speculate=16`: drafts guesses from earlier tokens and checks them in one model forward, up to 4.8x faster on repetitive logs and
+  provably lossless (`logpile/speculative.py`).
+- `streams=N` codes N segments in lockstep batches: faster, but larger, since each segment starts with no context.
+- `match=True` mixes in a long-range token match model (helps short-context models on repetitive logs).
+- Decoding needs the same model, software and hardware type as encoding, since it must reproduce the encoder's probabilities bit for bit.
+
+Install with `uv pip install -e .` (the C range coder builds with it); run the tests with `python -m pytest`.
+
+## Layout
+
+| path | what |
+|---|---|
+| `logpile/` | the package: coder (`codec.py`, `speculative.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`), `reference/` (unmodified upstream implementation, for comparison only) |
+| `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
+| `data/sample_texts/` | benchmark inputs: Loghub log samples and a prose sample |
+| `data/benchmarks/` | benchmark scripts (run from the repo root, e.g. `python data/benchmarks/timing.py`) and their `results/` |
+| `data/congruent/results/` | result JSON of the congruent decoding experiments |
+| `reports/` | HTML reports and their index (`reports/index.html`); `reports/slurm_scripts/` holds the slurm jobs |
+
+## Acknowledgements
+
+- logpile started from [gptzip](https://github.com/jxmorris12/gptzip) by John X. Morris (commit `1c3a8e7`, Apache-2.0 license), which
+  first paired Hugging Face models with arithmetic coding; an unmodified copy is kept in `logpile/reference/` for comparison.

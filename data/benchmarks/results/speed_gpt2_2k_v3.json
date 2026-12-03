@@ -1,0 +1,120 @@
+{
+ "model": "gpt2",
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 2000,
+   "tokens": 725,
+   "gptzip (orig)": {
+    "size": 169,
+    "enc_s": 7.7,
+    "dec_s": 7.53,
+    "roundtrip": true
+   },
+   "logpile sequential": {
+    "size": 183,
+    "enc_s": 6.8,
+    "dec_s": 8.61,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 183,
+    "enc_s": 2.02,
+    "dec_s": 2.11,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 2000,
+   "tokens": 744,
+   "gptzip (orig)": {
+    "size": 345,
+    "enc_s": 6.6,
+    "dec_s": 7.08,
+    "roundtrip": true
+   },
+   "logpile sequential": {
+    "size": 359,
+    "enc_s": 6.07,
+    "dec_s": 6.05,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 358,
+    "enc_s": 3.57,
+    "dec_s": 3.74,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 2000,
+   "tokens": 863,
+   "gptzip (orig)": {
+    "size": 153,
+    "enc_s": 7.4,
+    "dec_s": 7.4,
+    "roundtrip": true
+   },
+   "logpile sequential": {
+    "size": 167,
+    "enc_s": 6.82,
+    "dec_s": 6.96,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 167,
+    "enc_s": 1.93,
+    "dec_s": 1.97,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 2000,
+   "tokens": 769,
+   "gptzip (orig)": {
+    "size": 250,
+    "enc_s": 6.48,
+    "dec_s": 6.5,
+    "roundtrip": true
+   },
+   "logpile sequential": {
+    "size": 264,
+    "enc_s": 6.06,
+    "dec_s": 6.09,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 264,
+    "enc_s": 2.61,
+    "dec_s": 2.64,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "gptzip_README.md",
+   "bytes": 2000,
+   "tokens": 589,
+   "gptzip (orig)": {
+    "size": 320,
+    "enc_s": 4.88,
+    "dec_s": 4.91,
+    "roundtrip": true
+   },
+   "logpile sequential": {
+    "size": 334,
+    "enc_s": 4.59,
+    "dec_s": 4.6,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 334,
+    "enc_s": 3.77,
+    "dec_s": 3.81,
+    "roundtrip": true
+   }
+  }
+ ]
+}

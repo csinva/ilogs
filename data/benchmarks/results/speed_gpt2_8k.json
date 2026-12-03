@@ -1,0 +1,90 @@
+{
+ "model": "gpt2",
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 8000,
+   "tokens": 2908,
+   "logpile sequential": {
+    "size": 529,
+    "enc_s": 29.32,
+    "dec_s": 29.61,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 531,
+    "enc_s": 9.55,
+    "dec_s": 9.67,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 8000,
+   "tokens": 3023,
+   "logpile sequential": {
+    "size": 1156,
+    "enc_s": 30.62,
+    "dec_s": 30.71,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 1156,
+    "enc_s": 19.65,
+    "dec_s": 19.75,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 8000,
+   "tokens": 3294,
+   "logpile sequential": {
+    "size": 497,
+    "enc_s": 32.45,
+    "dec_s": 32.66,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 495,
+    "enc_s": 10.2,
+    "dec_s": 10.35,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 8000,
+   "tokens": 3116,
+   "logpile sequential": {
+    "size": 623,
+    "enc_s": 31.69,
+    "dec_s": 31.82,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 624,
+    "enc_s": 11.17,
+    "dec_s": 11.07,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "gptzip_README.md",
+   "bytes": 3313,
+   "tokens": 948,
+   "logpile sequential": {
+    "size": 526,
+    "enc_s": 8.53,
+    "dec_s": 8.57,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 526,
+    "enc_s": 7.6,
+    "dec_s": 7.6,
+    "roundtrip": true
+   }
+  }
+ ]
+}

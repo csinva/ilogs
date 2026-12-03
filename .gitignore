@@ -1,0 +1,8 @@
+__pycache__/
+*.so
+build/
+*.egg-info/
+.pytest_cache/
+dist/
+.venv
+reports/slurm_scripts/slurm_logs/

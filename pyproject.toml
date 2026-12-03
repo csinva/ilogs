@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "logpile"
+version = "0.1.0"
+description = "Lossless log and text compression with language models and arithmetic coding"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2", "torch>=2.5", "transformers>=4.51"]
+
+[tool.setuptools.packages.find]
+include = ["logpile", "logpile.*"]
+exclude = ["logpile.reference*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: local model weights required; never downloads weights"]
+
+[tool.setuptools.package-data]
+logpile = ["native/*.c", "native/*.h"]

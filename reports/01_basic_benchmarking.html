@@ -1,0 +1,409 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>logpile review and benchmarks</title><link rel=stylesheet href="theme.css"><style>.wide{overflow-x:auto}
+table.cmp th.lz, table.cmp td.lz{background:var(--callout)} table.cmp .lz0{border-left:2px solid var(--accent)}
+table.cmp tr.grp th{text-align:center;font-size:.74rem;letter-spacing:.02em;border-bottom:2px solid var(--border)}
+table.cmp tr.grp th.glz{color:var(--accent);border-bottom-color:var(--accent)} table.cmp tr.grp th.glz span{font-weight:400;color:var(--text-2)}
+table.cmp .sub2{font-weight:400;color:var(--text-3)} table.cmp td.gain{color:var(--accent);border-left:1px solid var(--border)}
+table.cmp tr.mean td{border-top:2px solid var(--text-3);font-weight:600} table.cmp th.gain{border-left:1px solid var(--border);text-align:right} table.cmp tr:not(.grp) th.lz{white-space:nowrap}</style></head><body>
+<nav class=topnav><a href="index.html">&larr; All reports</a></nav>
+<h1>01. logpile: review, fixes, and benchmarks</h1>
+<p class=box><b>Summary.</b> logpile, which started from gptzip, was reviewed and extended. The arithmetic coder is numerically safe and adds almost nothing over the ideal code length (716 bits emitted for 716.8 bits of GPT-2 cross-entropy on 712 tokens). With SmolLM2-135M, logpile output is 2x to 4.4x smaller than gzip -9 and 1.2x to 2.8x smaller than paq8px -8LT on 8 KB Loghub samples. Speculative coding is provably lossless and up to 4.8x faster on repetitive logs (SmolLM2, Apache), 1.2x on prose. Measured on an Apple silicon Mac, CPU only (2026, before this repo moved to the H100 machine).</p>
+<ul class=lead>
+<li><b>Goal:</b> check that gptzip's arithmetic coding is correct and numerically safe, fix what breaks on logs, and measure size and speed against classical compressors.</li>
+<li><b>Code:</b> package <code>logpile</code> (<code>pip install -e .</code>), copied from <a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> at commit <code>1c3a8e7</code> (git history not copied); the unmodified original is in <code>logpile/reference/gptzip</code> (<code>pip install -e logpile/reference/gptzip</code>, imports as <code>gptzip</code>).</li>
+<li><b>Data:</b> the first 8,000 bytes of four <a href="https://github.com/logpai/loghub">Loghub</a> logs (Apache, HDFS, Linux, OpenSSH) and the 3,313-byte gptzip README (prose).</li>
+<li><b>Machine:</b> Apple silicon Mac, 16 GB RAM, CPU only, torch 2.15, transformers 5.25, Python 3.11.</li>
+<li><b>Layout:</b> correctness in <a href="#sec-1">Sec. 1</a>-<a href="#sec-2">2</a>, changes in <a href="#tab-1">Table 1</a>, size against classical compressors in <a href="#tab-3">Table 3</a>, speed in <a href="#tab-6">Tables 6</a>-<a href="#tab-9">9</a>.</li>
+</ul>
+<h2 id=sec-1>1. Does it work with GPT-2?</h2>
+<p>Yes. <code>python tests/roundtrip_cli.py "The quick brown fox jumps over the lazy dog. Sailing on the seven seas!"</code> round-trips 71 characters (17 tokens) into 125 bits (16 bytes).
+The upstream test suite gave 68 passed and 1 failed. The failure (int8 test) came from torch on Apple silicon shipping with no quantized engine selected; now fixed (<a href="#tab-1">Table 1</a>).</p>
+<h2 id=sec-2>2. Is rescaling done carefully enough to avoid numerical issues?</h2>
+<p>Yes. The arithmetic-coding side is careful:</p>
+<ul>
+<li><strong>Probability to integer CDF</strong> (<code>logpile/native/cdf.c</code>): the float32 softmax is summed in float64 in fixed vocabulary order, normalized into a total of 2^30, and every token keeps a floor of 2 counts. No symbol ever gets zero width, even when float32 softmax underflows to 0. The floor reserves 2V/2^30 of the mass (about 1e-4 for GPT-2, 3e-4 for a 150k vocabulary), which costs well under 0.001 bits per token.</li>
+<li><strong>Range coder</strong> (<code>logpile/native/range.c</code>): it uses 32-bit low/high bounds held in uint64, with E1/E2 (bit output) and E3 (underflow, pending carry bits) renormalization. After renormalization the range width is always above 2^30, so a symbol with at least 2 of 2^30 counts maps to an interval of at least 2 integers. An explicit <code>Quantized interval collapsed</code> check guards the invariant anyway. No overflow is possible: bounds are at most 30 bits, width at most 32 bits.</li>
+<li><strong>Scaling in double:</strong> <code>floor(cdf / 2^30 * width)</code> is done in float64 rather than exact integer <code>(cdf * width) &gt;&gt; 30</code>. The product can carry up to 62 significant bits, so double rounding can move a boundary by 1 in rare cases. Encoder and decoder call the same function, so this is deterministic and lossless, just not bit-exact with the integer formula. The integer form would be exact and slightly faster, but it changes the format, so I left it alone.</li>
+<li><strong>Empirical cost:</strong> on 712 tokens of Apache log, GPT-2's cross-entropy (ideal code length) is 716.8 bits and the coder emits 716 bits. Coder overhead is essentially zero, so better compression can only come from better probabilities.</li>
+<li><strong>The real numerical risk is model determinism, not rescaling.</strong> The decoder must reproduce the encoder's logits bit for bit. A full-sequence forward pass and incremental KV-cache decoding differ by up to 3.7e-5 in probability, so encoding cannot use one parallel forward pass. The repo handles this well: it records an inference profile, disables autocast, and keeps batch shapes reproducible through deterministic compaction. Decoding on different hardware, a different torch build, or a different thread count is still not guaranteed to work.</li>
+</ul>
+<h2 id=sec-3>3. Changes made</h2>
+<div class=wide><table id=tab-1 class=text><caption><b>Table 1.</b> Changes made to gptzip, and why.</caption>
+<thead>
+<tr>
+<th>Change</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sliding context window (<code>logpile/_batch.py: Context</code>)</td>
+<td>Any input longer than the model context (1024 tokens for GPT-2, about 2.8 KB of log text) crashed with <code>IndexError</code>. When the KV cache fills, it is now rebuilt from the last <code>keep - 1</code> tokens in one batched prefill (default keep = 3/4 of the window). Encoder and decoder make identical calls, so it stays lossless. Inputs that fit the window are coded bit-identically to before.</td>
+</tr>
+<tr>
+<td><code>compress(text, streams=N)</code> / <code>decompress(bytes)</code> with a varint container</td>
+<td>Self-describing bytes (token counts, padding, window, flags) so sizes are honest. <code>streams</code> splits the text into N contiguous segments coded in lockstep model batches.</td>
+</tr>
+<tr>
+<td>Optional token match model (<code>match=True</code>)</td>
+<td>lpaq/cmix-style long-range repetition model over the full unwindowed history. All integer state plus one float32 add, so it stays deterministic.</td>
+</tr>
+<tr>
+<td>int8 engine selection</td>
+<td>Picks <code>qnnpack</code> when torch ships with no quantized engine (fixes the failing upstream test).</td>
+</tr>
+<tr>
+<td>Tests (<code>tests/test_window.py</code>)</td>
+<td>Window rebuild round-trips, unchanged format for short inputs, container round-trips and corruption checks, match model, GPT-2 integration test beyond context. Suite: 77 passed, 7 skipped (Qwen weights not present locally).</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id=sec-4>4. Where the time goes (GPT-2 small, CPU)</h2>
+<div class=wide><table id=tab-2><caption><b>Table 2.</b> Where the time goes: GPT-2 small on the Mac CPU, per component and per coded token.</caption>
+<thead>
+<tr>
+<th>Component</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model forward, batch 1, one token</td>
+<td>about 8 ms (flat for 1, 2, 4 or 8 threads: overhead and memory-bandwidth bound)</td>
+</tr>
+<tr>
+<td>Native encode step (<code>encode_pdf</code>)</td>
+<td>0.03 ms</td>
+</tr>
+<tr>
+<td>Native decode CDF build</td>
+<td>0.06 ms</td>
+</tr>
+<tr>
+<td>Model forward, batch 16</td>
+<td>1.8 ms per token</td>
+</tr>
+<tr>
+<td>Model forward, batch 64</td>
+<td>1.5 ms per token</td>
+</tr>
+</tbody>
+</table></div>
+<p>The C coder is under 1% of runtime, so there's nothing left to optimize there. The only real speed lever is batching. <code>streams=N</code> provides it, but each stream restarts with no context, which is costly for logs (next section).</p>
+<h2 id=sec-5>5. Benchmark against gzip and state-of-the-art classical compressors</h2>
+<div class=wide><table id=tab-3 class=cmp><caption><b>Table 3.</b> Classical compressors against <b>llm-zip</b> (shaded: a language model&rsquo;s next-token probabilities driving an arithmetic coder, the gptzip approach implemented by logpile). Compressed size in bytes (lower is better) of the first 8,000 bytes of each Loghub log and of the README. LM sizes are complete <code>compress()</code> outputs, headers included; every LM and external result (PPMd, 7-Zip, zpaq, paq8px) was checked by a full decompress round trip. *: zstd uses a 16 KB dictionary trained on lines of the same log outside the benchmarked 8 KB, not counted in its size, which favours zstd. <i>llm-zip gain</i>: best classical size divided by best llm-zip size for that file (higher is better). Mean row: mean bytes over the five files (&dagger;: zstd has no README dictionary, so its mean is over the four logs only) and the geometric mean of the gains. Bold: smallest in the row. How each compressor was run is in the notes below.</caption>
+<thead><tr class=grp><th rowspan=2>file</th>
+<th colspan=7 class=gcl>classical compressors</th>
+<th colspan=4 class="lz lz0 glz">llm-zip <span>LM + arithmetic coding</span></th>
+<th rowspan=2 class="lz gain"><span style="white-space:nowrap">llm-zip</span><br>gain</th></tr><tr>
+<th>gzip -9</th>
+<th>xz -9e</th>
+<th>brotli -q11</th>
+<th>PPMd o32</th>
+<th>zstd -19 + dict*</th>
+<th>paq8px -8L</th>
+<th>paq8px -8LT</th>
+<th class="lz lz0">GPT-2<br><span class=sub2>124M</span></th>
+<th class="lz">GPT-2<br><span class=sub2>124M + match</span></th>
+<th class="lz">SmolLM2<br><span class=sub2>135M</span></th>
+<th class="lz">SmolLM2<br><span class=sub2>135M + match</span></th>
+</tr></thead><tbody>
+<tr><td>Apache</td><td>596</td><td>608</td><td>513</td><td>444</td><td>385</td><td>280</td><td>264</td><td class="lz lz0">528</td><td class="lz">287</td><td class="lz"><b>171</b></td><td class="lz">263</td><td class="lz gain"><b>1.54x</b></td></tr>
+<tr><td>HDFS</td><td>1813</td><td>1652</td><td>1460</td><td>1473</td><td>1270</td><td>1107</td><td>1068</td><td class="lz lz0">1155</td><td class="lz">1196</td><td class="lz"><b>921</b></td><td class="lz">1060</td><td class="lz gain"><b>1.16x</b></td></tr>
+<tr><td>Linux</td><td>655</td><td>628</td><td>545</td><td>552</td><td>372</td><td>370</td><td>341</td><td class="lz lz0">496</td><td class="lz">336</td><td class="lz"><b>213</b></td><td class="lz">296</td><td class="lz gain"><b>1.60x</b></td></tr>
+<tr><td>OpenSSH</td><td>1101</td><td>1060</td><td>899</td><td>928</td><td>642</td><td>633</td><td>572</td><td class="lz lz0">622</td><td class="lz">536</td><td class="lz"><b>351</b></td><td class="lz">453</td><td class="lz gain"><b>1.63x</b></td></tr>
+<tr><td>README</td><td>1464</td><td>1556</td><td>1165</td><td>1318</td><td>n/a</td><td>1181</td><td>926</td><td class="lz lz0">525</td><td class="lz">515</td><td class="lz"><b>334</b></td><td class="lz">338</td><td class="lz gain"><b>2.77x</b></td></tr>
+<tr class=mean><td>mean</td><td>1126</td><td>1101</td><td>916</td><td>943</td><td>667&dagger;</td><td>714</td><td>634</td><td class="lz lz0">665</td><td class=lz>574</td><td class=lz><b>398</b></td><td class=lz>482</td><td class="lz gain"><b>1.67x</b></td></tr>
+</tbody>
+</table></div>
+<details class=more><summary>Table 3 notes: how each compressor was run</summary><ul><li><strong>PPMd:</strong> raw stream via <code>pyppmd</code> at order 32 with 192 MB (the 7-Zip <code>-mx9</code> setting).</li><li><strong>paq8px:</strong> v217 built from source (<code>hxim/paq8px</code>). <code>-8L</code> is level 8 with the LSTM model; <code>T</code> also pre-trains its text models on paq8px's bundled English dictionary.</li><li><strong>Also measured</strong> (in <code>data/benchmarks/results/classical.json</code>): bzip2 -9, zstd --ultra -22 --long, and 7-Zip PPMd and zpaq -m5 as archives. The 7-Zip and zpaq archives carry roughly 300 to 1000 bytes of container and model headers, which dominates at 8 KB.</li><li><strong>Not run:</strong> cmix needs about 30 GB of RAM (this machine has 16 GB).</li></ul></details>
+<!-- timing-table:start (generated by data/benchmarks/timing_table.py) -->
+<!-- timing-table:end -->
+<p>What this shows:</p>
+<ul><li>paq8px <code>-8LT</code> is the strongest classical compressor. It beats plain GPT-2 on every log, mainly because GPT-2 sees only 1024 tokens of context.</li><li>SmolLM2-135M beats paq8px by 1.2x (HDFS) to 2.8x (README, prose) and beats gzip by 2x to 4.4x.</li></ul>
+<details class="more fail"><summary>Unsuccessful: splitting into streams (6x faster but 2x to 3x larger on logs; Table 5)</summary>
+<div class=wide><table id=tab-5><caption><b>Table 5.</b> GPT-2 split into N streams (speed trade-off): compressed bytes and approximate encode time. Timings are rough (the CPU was shared for some runs; the same configuration varied between about 30 and 70 s); encode and decode cost the same, about 100 GPT-2 tokens/s for one stream.</caption>
+<thead>
+<tr>
+<th>file</th>
+<th>1 stream</th>
+<th>4 streams</th>
+<th>16 streams</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apache</td>
+<td>528 (30 s)</td>
+<td>722 (16 s)</td>
+<td>1450 (5 s)</td>
+</tr>
+<tr>
+<td>HDFS</td>
+<td>1155 (32 s)</td>
+<td>1484 (16 s)</td>
+<td>2452 (9 s)</td>
+</tr>
+<tr>
+<td>README</td>
+<td>525 (15 s)</td>
+<td>617 (6 s)</td>
+<td>814 (1.5 s)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every stream starts with no context, and logs compress through repetition, so the cold starts cost more than the batching saves.</p></details>
+<h2 id=sec-6>6. Takeaways</h2>
+<ol>
+<li><strong>The coder is near-optimal; the model is what matters.</strong> Upgrading GPT-2 to SmolLM2-135M (similar size, 8192-token context, newer training data) shrank every file by 20% to 68%, despite SmolLM2 needing 30% to 60% more tokens (it splits digits individually).</li>
+<li><strong>Context length matters most for logs.</strong> GPT-2 sees only about 2.8 KB of log at a time. The match model recovers much of that (Apache 528 to 287 bytes) but slightly hurts high-entropy HDFS. With SmolLM2's 8k context the match model is redundant and hurts (171 to 263 bytes): my mixer adds mass by hit-rate odds without considering how confident the LM already is. A logistic mixer that conditions on the LM's probability of the predicted token, as in cmix, would fix this. <code>match</code> stays off by default.</li>
+<li><strong>Splitting into streams is a bad trade for logs:</strong> 16 streams is 6x faster but roughly 2x to 3x larger, because logs compress through repetition and every stream starts cold.</li>
+<li><strong>Speed is the cost:</strong> about 100 tokens/s (around 300 bytes/s of log) on CPU, against microseconds for zstd or brotli. paq8px -8LT takes about 12 s per 8 KB file (mostly text pre-training at start-up), comparable to SmolLM2 with speculative coding (<a href="#sec-7">Sec. 7</a>). zstd with a dictionary gets within 1.4x to 2.3x of the best LM in milliseconds.</li>
+</ol>
+<h2 id=sec-7>7. Faster coding that stays provably lossless</h2>
+<p>The upstream code is kept unmodified in <code>logpile/reference/gptzip</code> (importable as <code>gptzip</code>) ("gptzip (orig)" below). The new path is <code>ArithmeticCoder(..., speculate=K)</code> in <code>logpile/speculative.py</code>.</p>
+<p><strong>Idea.</strong> A GPT-2 forward over 2 to 16 tokens costs about 13 to 15 ms, against 8.8 ms for one token, because the time goes to reading the weights. So each round:</p>
+<ol><li>Both sides guess up to K-1 next tokens with a deterministic n-gram lookup over the tokens decoded so far (prompt-lookup drafting; logs repeat a lot).</li><li>One forward runs over <code>[last token] + guesses</code>.</li><li>Tokens are coded from rows 0, 1, ... while the guesses keep matching.</li><li>The KV cache is cropped back to the accepted prefix.</li></ol>
+<p>Drafting is enabled per match order only while an integer hit-rate estimate says it pays.</p>
+<p><strong>Why it is provably lossless.</strong> The encoder simulates the decoder's decisions, so both sides issue the identical sequence of model calls: same input ids (guesses included), same shapes, same cache. The proof is an induction over rounds, written out in the module docstring. It needs only the premise the original already uses, that an identical torch call on the same software and hardware returns identical bits. It does not assume causality, that rows are independent of later wrong guesses, or invariance to batch shape. A test with a deliberately non-causal model, where every row depends on all guessed inputs and on cache length, still round-trips exactly. Sizes match sequential coding within 2 bytes, since every used pdf is the true conditional up to float noise.</p>
+<div class=wide><table id=tab-6><caption><b>Table 6.</b> Encode time on short inputs (first 2,000 bytes, under GPT-2&rsquo;s 1,024-token limit so gptzip (orig) can run), GPT-2; decode is the same within 2%. The gptzip (orig) payload is 14 bytes smaller on every file because it stores only the arithmetic code (token count and padding live outside its bytes), while the logpile container stores them with its settings.</caption>
+<thead>
+<tr>
+<th>file</th>
+<th>tokens</th>
+<th>gptzip (orig)</th>
+<th>sequential</th>
+<th>speculative K=8</th>
+<th>speculative K=16</th>
+<th>speedup vs orig</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apache</td>
+<td>725</td>
+<td>6.18 s</td>
+<td>6.10 s</td>
+<td>2.34 s</td>
+<td>2.01 s</td>
+<td>3.1x</td>
+</tr>
+<tr>
+<td>HDFS</td>
+<td>744</td>
+<td>6.24 s</td>
+<td>6.21 s</td>
+<td>4.14 s</td>
+<td>4.04 s</td>
+<td>1.5x</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>863</td>
+<td>7.36 s</td>
+<td>7.30 s</td>
+<td>2.59 s</td>
+<td>2.11 s</td>
+<td>3.5x</td>
+</tr>
+<tr>
+<td>OpenSSH</td>
+<td>769</td>
+<td>6.44 s</td>
+<td>6.45 s</td>
+<td>3.09 s</td>
+<td>2.73 s</td>
+<td>2.4x</td>
+</tr>
+<tr>
+<td>README</td>
+<td>589</td>
+<td>4.84 s</td>
+<td>4.85 s</td>
+<td>4.08 s</td>
+<td>4.00 s</td>
+<td>1.2x</td>
+</tr>
+</tbody>
+</table></div>
+<div class=wide><table id=tab-7><caption><b>Table 7.</b> Encode time and size on 8 KB inputs (gptzip (orig) crashes here), sequential against speculative K=16; decode is the same within 2%. All runs round-trip verified and alone on the machine.</caption>
+<thead>
+<tr>
+<th>file</th>
+<th>GPT-2 sequential</th>
+<th>GPT-2 K=16</th>
+<th>speedup</th>
+<th>SmolLM2 sequential</th>
+<th>SmolLM2 K=16</th>
+<th>speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apache</td>
+<td>29.3 s, 529 B</td>
+<td>9.6 s, 531 B</td>
+<td>3.1x</td>
+<td>53.0 s, 172 B</td>
+<td>12.2 s, 172 B</td>
+<td>4.3x</td>
+</tr>
+<tr>
+<td>HDFS</td>
+<td>30.6 s, 1156 B</td>
+<td>19.7 s, 1156 B</td>
+<td>1.6x</td>
+<td>68.7 s, 922 B</td>
+<td>62.9 s, 922 B</td>
+<td>1.1x</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>32.5 s, 497 B</td>
+<td>10.2 s, 495 B</td>
+<td>3.2x</td>
+<td>55.3 s, 214 B</td>
+<td>13.1 s, 214 B</td>
+<td>4.2x</td>
+</tr>
+<tr>
+<td>OpenSSH</td>
+<td>31.7 s, 623 B</td>
+<td>11.2 s, 624 B</td>
+<td>2.8x</td>
+<td>57.6 s, 352 B</td>
+<td>18.1 s, 352 B</td>
+<td>3.2x</td>
+</tr>
+<tr>
+<td>README</td>
+<td>8.5 s, 526 B</td>
+<td>7.6 s, 526 B</td>
+<td>1.1x</td>
+<td>9.4 s, 335 B</td>
+<td>9.5 s, 335 B</td>
+<td>1.0x</td>
+</tr>
+</tbody>
+</table></div>
+<p>Gains are largest on repetitive logs and vanish on prose or on HDFS, whose block IDs are random. The rate-gated drafter keeps the worst case at about the sequential speed. Results: <code>data/benchmarks/results/speed_*.json</code>. Reproduce: <code>python data/benchmarks/speed.py --bytes 2000 --orig --out ...</code> and <code>python data/benchmarks/speed.py --bytes 8000 --spec 16 [--model HuggingFaceTB/SmolLM2-135M] --out ...</code>.</p>
+<h2 id=sec-8>8. Further speedups (v3): the drafter and the KV cache</h2>
+<p>The model forward dominates the time, so v3 targets the two terms that can shrink, the number of forwards and the per-forward cache copy (the unsuccessful Cython and lower-precision checks are collapsed below):</p>
+<details class="more fail"><summary>Unsuccessful: Cython and lower precision (Table 8)</summary>
+<p><strong>Is Cython worth it?</strong> No. A cProfile of a speculative encode shows where the time goes (<a href="#tab-8">Table 8</a>):</p>
+<div class=wide><table id=tab-8><caption><b>Table 8.</b> Share of time per part in a cProfile of one speculative encode (8 KB Apache log); total time in the header.</caption>
+<thead>
+<tr>
+<th>part</th>
+<th>GPT-2 (9.65 s)</th>
+<th>SmolLM2 (13.3 s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>linear layers incl. lm_head</td>
+<td>59%</td>
+<td>51%</td>
+</tr>
+<tr>
+<td>attention (SDPA)</td>
+<td>10%</td>
+<td>20%</td>
+</tr>
+<tr>
+<td>KV cache <code>torch.cat</code></td>
+<td>6%</td>
+<td>10%</td>
+</tr>
+<tr>
+<td>GELU (GPT-2 only, about 6 small ops)</td>
+<td>12%</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>softmax + native arithmetic coder</td>
+<td>2%</td>
+<td>2%</td>
+</tr>
+<tr>
+<td>drafter and all other Python glue</td>
+<td>about 3%</td>
+<td>about 3%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The coder is already C, and the Python glue Cython could speed up is about 3%. The model is memory-bandwidth bound: about 500 MB of fp32 weights read per forward. Lower precision does not help on this CPU. Per layer at 16 rows, fp32 through Accelerate takes 0.17 ms against 0.30 ms for fp16 and 0.51 ms for bf16; int8 wins only on the 16-row lm_head (2.96 against 3.20 ms).</p></details>
+<ol>
+<li><strong>Draft gate that cannot lock shut.</strong> The v2 gate stopped drafting for an order once its hit rate fell below 2/5. With no more tries, its statistics never changed, so it stayed closed forever. On SmolLM2/HDFS, where digits are tokenized singly, that left 4312 forwards for 4951 tokens. v3 still drafts on every 8th opportunity while closed, and halves the counts every 64 tries. Policies were chosen with a model-free simulator of the exact protocol (<code>data/benchmarks/sim_drafter.py</code>), which matches real forward counts (Apache: 635 simulated, 635 measured).</li>
+<li><strong>Preallocated KV cache</strong> (<code>logpile/_cache.py</code>): in-place writes into buffers that grow by doubling, and crop by moving a length counter. Per forward it is 17% faster for GPT-2 at 1000 cached tokens and 12% for SmolLM2 at 4000, with logits bitwise identical to transformers' <code>DynamicCache</code> (tested).</li>
+</ol>
+<details class="more fail"><summary>Unsuccessful: other drafter variants</summary><p>Tried in the drafter simulator and dropped, since none reduced the number of forwards: resyncing after a substituted token, order-1 matches, and wider drafts (K=32, or 31 after a fully accepted round).</p></details>
+<p>Both changes apply identically on both sides, so the losslessness proof of <a href="#sec-7">Sec. 7</a> is unchanged. The drafter state is still a function of coded tokens only.</p>
+<div class=wide><table id=tab-9><caption><b>Table 9.</b> Encode time, 8 KB, K=16, speculative coding v2 against v3 (decode within 2%; all round-trip verified; sizes unchanged within 2 bytes).</caption>
+<thead>
+<tr>
+<th>file</th>
+<th>SmolLM2 v2</th>
+<th>SmolLM2 v3</th>
+<th>GPT-2 v2</th>
+<th>GPT-2 v3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apache</td>
+<td>12.2 s</td>
+<td>11.1 s</td>
+<td>9.6 s</td>
+<td>8.9 s</td>
+</tr>
+<tr>
+<td>HDFS</td>
+<td>62.9 s</td>
+<td>38.4 s</td>
+<td>19.7 s</td>
+<td>16.4 s</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>13.1 s</td>
+<td>12.0 s</td>
+<td>10.2 s</td>
+<td>8.7 s</td>
+</tr>
+<tr>
+<td>OpenSSH</td>
+<td>18.1 s</td>
+<td>16.7 s</td>
+<td>11.2 s</td>
+<td>10.3 s</td>
+</tr>
+<tr>
+<td>README</td>
+<td>9.5 s</td>
+<td>8.1 s</td>
+<td>7.6 s</td>
+<td>6.9 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Overall speedup on 8 KB, SmolLM2, against the original-style sequential path (53.0, 68.7, 55.3, 57.6 and 9.4 s): Apache 4.8x, HDFS 1.8x, Linux 4.6x, OpenSSH 3.4x, README 1.2x.</p>
+<p>Against gptzip (orig) in the same run (2 KB, GPT-2, encode): Apache 7.70 to 2.02 s (3.8x), HDFS 6.60 to 3.57 s (1.8x), Linux 7.40 to 1.93 s (3.8x), OpenSSH 6.48 to 2.61 s (2.5x), README 4.88 to 3.77 s (1.3x). Results: <code>data/benchmarks/results/speed_*_v3.json</code>.</p>
+<p>What would help next, roughly in order: a hand-written fused model forward (removes HF module overhead and lets GPT-2 use a fused GELU), drafting from a tiny draft LM where n-gram lookup fails (prose, HDFS), and speculation in the multi-stream batch path. A GPU removes the bandwidth limit entirely, but encoder and decoder must then share the GPU type and software.</p>
+<h2 id=sec-next-steps>Next steps</h2>
+<ul>
+<li>Switch the default model to SmolLM2-135M, or try a larger long-context model (Qwen2.5-0.5B, SmolLM2-360M).</li>
+<li>Replace the additive match boost with LM-confidence-aware logistic mixing.</li>
+<li>Log-aware streams: split by log field or by template instead of by contiguous segments, or prime each stream with a shared header, to recover speed without cold starts.</li>
+<li>Exact integer scaling in <code>range.c</code> (a format change, slightly faster and exact).</li>
+<li>Better drafters where n-gram lookup fails (prose, HDFS): a tiny draft LM, or field-aware drafts for timestamps and counters.</li>
+<li>Speculation inside the multi-stream batch path.</li>
+<li>Benchmark cmix on a machine with at least 32 GB of RAM.</li>
+</ul>
+
+<details><summary>Computational cost</summary><ul><li>All runs on one Apple silicon Mac CPU (16 GB RAM), no GPU. GPT-2 codes about 100 tokens/s with one stream; SmolLM2-135M sequential coding of 8 KB took 53 to 69 s per file, speculative K=16 took 8 to 38 s (<a href="#sec-8">Sec. 8</a>). MFU was not measured: the CPU runs are memory-bandwidth bound (about 500 MB of fp32 weights read per forward).</li></ul></details>
+<details><summary>Reproducibility</summary><p>Reproduce: <code>python data/benchmarks/vs_gzip.py [--model HuggingFaceTB/SmolLM2-135M] [--match] [--streams 1 4 16]</code> and <code>python data/benchmarks/classical.py</code>. Results JSON lives in <code>data/benchmarks/results/</code>.</p><p>Prompt for a coding agent: "In /data/chandan.singh/misc/logpile (pip install -e .; the unmodified upstream is in logpile/reference/gptzip), run the test suite, then data/benchmarks/vs_gzip.py with GPT-2 and HuggingFaceTB/SmolLM2-135M (with and without --match, streams 1, 4 and 16), data/benchmarks/classical.py, and data/benchmarks/speed.py --bytes 2000 --orig and --bytes 8000 --spec 16 for both models on the first 8000 bytes of data/sample_texts/{Apache,HDFS,Linux,OpenSSH}_2k.log and data/sample_texts/gptzip_README.md, round-trip verifying every result. Report sizes against gzip, xz, brotli, PPMd, zstd with a dictionary and paq8px, and encode times; results JSON go to data/benchmarks/results/."</p></details>
+<script>function openTo(h){const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}
+addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
+document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);});</script>
+</body></html>

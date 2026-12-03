@@ -1,0 +1,68 @@
+{
+ "model": "gpt2",
+ "window": 1024,
+ "keep": 768,
+ "match": true,
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 8000,
+   "tokens": 2908,
+   "gzip": 596,
+   "bz2": 654,
+   "xz": 608,
+   "lm_s1": 287,
+   "lm_s1_enc_s": 54.43,
+   "lm_s1_dec_s": 53.84,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 8000,
+   "tokens": 3023,
+   "gzip": 1813,
+   "bz2": 1760,
+   "xz": 1652,
+   "lm_s1": 1196,
+   "lm_s1_enc_s": 53.61,
+   "lm_s1_dec_s": 57.9,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 8000,
+   "tokens": 3294,
+   "gzip": 655,
+   "bz2": 819,
+   "xz": 628,
+   "lm_s1": 336,
+   "lm_s1_enc_s": 60.08,
+   "lm_s1_dec_s": 58.24,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 8000,
+   "tokens": 3116,
+   "gzip": 1101,
+   "bz2": 1294,
+   "xz": 1060,
+   "lm_s1": 536,
+   "lm_s1_enc_s": 44.72,
+   "lm_s1_dec_s": 33.93,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "README.md",
+   "bytes": 3313,
+   "tokens": 948,
+   "gzip": 1464,
+   "bz2": 1630,
+   "xz": 1556,
+   "lm_s1": 515,
+   "lm_s1_enc_s": 9.13,
+   "lm_s1_dec_s": 9.16,
+   "lm_s1_roundtrip": true
+  }
+ ]
+}

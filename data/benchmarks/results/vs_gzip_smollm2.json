@@ -1,0 +1,68 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "window": 8192,
+ "keep": 6144,
+ "match": false,
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 8000,
+   "tokens": 4036,
+   "gzip": 596,
+   "bz2": 654,
+   "xz": 608,
+   "lm_s1": 171,
+   "lm_s1_enc_s": 61.16,
+   "lm_s1_dec_s": 57.03,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 8000,
+   "tokens": 4951,
+   "gzip": 1813,
+   "bz2": 1760,
+   "xz": 1652,
+   "lm_s1": 921,
+   "lm_s1_enc_s": 75.4,
+   "lm_s1_dec_s": 73.24,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 8000,
+   "tokens": 4193,
+   "gzip": 655,
+   "bz2": 819,
+   "xz": 628,
+   "lm_s1": 213,
+   "lm_s1_enc_s": 57.89,
+   "lm_s1_dec_s": 59.21,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 8000,
+   "tokens": 4331,
+   "gzip": 1101,
+   "bz2": 1294,
+   "xz": 1060,
+   "lm_s1": 351,
+   "lm_s1_enc_s": 59.4,
+   "lm_s1_dec_s": 62.33,
+   "lm_s1_roundtrip": true
+  },
+  {
+   "file": "README.md",
+   "bytes": 3313,
+   "tokens": 900,
+   "gzip": 1464,
+   "bz2": 1630,
+   "xz": 1556,
+   "lm_s1": 334,
+   "lm_s1_enc_s": 9.79,
+   "lm_s1_dec_s": 10.84,
+   "lm_s1_roundtrip": true
+  }
+ ]
+}

@@ -1,0 +1,90 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 8000,
+   "tokens": 4036,
+   "logpile sequential": {
+    "size": 172,
+    "enc_s": 46.44,
+    "dec_s": 46.44,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 172,
+    "enc_s": 11.13,
+    "dec_s": 11.28,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 8000,
+   "tokens": 4951,
+   "logpile sequential": {
+    "size": 922,
+    "enc_s": 59.28,
+    "dec_s": 59.46,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 922,
+    "enc_s": 38.4,
+    "dec_s": 38.68,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 8000,
+   "tokens": 4193,
+   "logpile sequential": {
+    "size": 214,
+    "enc_s": 48.47,
+    "dec_s": 48.61,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 214,
+    "enc_s": 11.99,
+    "dec_s": 12.16,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 8000,
+   "tokens": 4331,
+   "logpile sequential": {
+    "size": 352,
+    "enc_s": 50.41,
+    "dec_s": 50.65,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 352,
+    "enc_s": 16.69,
+    "dec_s": 16.66,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "gptzip_README.md",
+   "bytes": 3313,
+   "tokens": 900,
+   "logpile sequential": {
+    "size": 335,
+    "enc_s": 8.79,
+    "dec_s": 8.83,
+    "roundtrip": true
+   },
+   "logpile speculative K=16": {
+    "size": 335,
+    "enc_s": 8.08,
+    "dec_s": 8.11,
+    "roundtrip": true
+   }
+  }
+ ]
+}
