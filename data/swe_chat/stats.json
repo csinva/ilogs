@@ -1,0 +1,194 @@
+{
+ "transcripts": 300,
+ "formats": {
+  "format:claude": 204,
+  "format:codex": 36,
+  "format:gemini": 6,
+  "format:opencode": 32,
+  "format:other": 22
+ },
+ "converted_sessions": 278,
+ "converted_bytes": 44208668,
+ "source_bytes": 108837105,
+ "converted_lines": 26110,
+ "bytes_quantiles": {
+  "0": 514,
+  "0.1": 23290,
+  "0.25": 69105,
+  "0.5": 128754,
+  "0.75": 219242,
+  "0.9": 337140,
+  "1": 836721
+ },
+ "dropped_events": {
+  "claude:progress": 8319,
+  "claude:file-history-snapshot": 1057,
+  "codex:event_msg/token_count": 956,
+  "claude:system": 781,
+  "codex:reasoning(encrypted only)": 751,
+  "claude:last-prompt": 478,
+  "opencode:step-start": 440,
+  "opencode:step-finish": 439,
+  "codex:event_msg/exec_command_end": 348,
+  "codex:event_msg/agent_message": 340,
+  "claude:permission-mode": 312,
+  "claude:queue-operation": 232,
+  "claude:ai-title": 232,
+  "claude:mode": 221,
+  "codex:event_msg/agent_reasoning": 92,
+  "codex:event_msg/task_started": 84,
+  "codex:turn_context": 84,
+  "codex:event_msg/user_message": 78,
+  "claude:pr-link": 76,
+  "codex:event_msg/task_complete": 60,
+  "opencode:patch": 60,
+  "codex:event_msg/patch_apply_end": 59,
+  "claude:custom-title": 35,
+  "claude:agent-name": 34,
+  "claude:atis-latch": 33,
+  "claude:bridge-session": 23,
+  "codex:inter_agent_communication_metadata": 21,
+  "codex:event_msg/web_search_end": 17,
+  "codex:event_msg/thread_goal_updated": 14,
+  "claude:agent-setting": 13,
+  "codex:world_state": 11,
+  "codex:event_msg/sub_agent_activity": 10,
+  "codex:event_msg/thread_settings_applied": 10,
+  "codex:response_item/ghost_snapshot": 9,
+  "codex:event_msg/turn_aborted": 8,
+  "codex:event_msg/mcp_tool_call_end": 5,
+  "codex:event_msg/collab_agent_spawn_end": 2,
+  "codex:event_msg/item_completed": 2,
+  "claude:file-history-delta": 2,
+  "codex:event_msg/thread_name_updated": 1,
+  "codex:event_msg/collab_waiting_end": 1
+ },
+ "secret_flagged": {
+  "abc0b1d7-b597-47f5-8c2a-fbffce4d853a": [
+   "aws access key",
+   "private key"
+  ]
+ },
+ "sample": [
+  {
+   "file": "9265dc4e-fa94-4c08-9932-fca495724501.jsonl",
+   "format": "claude",
+   "bytes": 4064,
+   "lines": 14
+  },
+  {
+   "file": "019ef099-3063-7763-85d7-45426dd61ce3.jsonl",
+   "format": "codex",
+   "bytes": 41517,
+   "lines": 20
+  },
+  {
+   "file": "d9b09c8f-9f72-4f35-986e-fb422e1b4064.jsonl",
+   "format": "claude",
+   "bytes": 7157,
+   "lines": 17
+  },
+  {
+   "file": "ses_33eb076deffebLLhaeQ80OY7ML.jsonl",
+   "format": "opencode",
+   "bytes": 3110,
+   "lines": 6
+  },
+  {
+   "file": "5accf971-6542-4c24-940e-3790534641ed.jsonl",
+   "format": "claude",
+   "bytes": 11536,
+   "lines": 18
+  },
+  {
+   "file": "4347891d-4adf-48ef-b273-248ecf221ca6.jsonl",
+   "format": "gemini",
+   "bytes": 5532,
+   "lines": 17
+  },
+  {
+   "file": "e898dbae-8a37-422a-89ab-1c7e2f6f383a.jsonl",
+   "format": "claude",
+   "bytes": 15568,
+   "lines": 26
+  },
+  {
+   "file": "019d6381-405f-7fd2-bccd-e7ee2dc83fd8.jsonl",
+   "format": "codex",
+   "bytes": 85015,
+   "lines": 10
+  },
+  {
+   "file": "f6f9fa88-f1bd-4604-9690-d134ed55cfc5.jsonl",
+   "format": "claude",
+   "bytes": 24432,
+   "lines": 41
+  },
+  {
+   "file": "ses_3188b7ffcffeWafmZLcVZNInrn.jsonl",
+   "format": "opencode",
+   "bytes": 28161,
+   "lines": 21
+  },
+  {
+   "file": "66a75a73-185d-421f-a3ab-9f1430f4367d.jsonl",
+   "format": "claude",
+   "bytes": 35450,
+   "lines": 68
+  },
+  {
+   "file": "aa343231-2fc6-4b56-bbc6-c10c8d01c32a.jsonl",
+   "format": "gemini",
+   "bytes": 3580,
+   "lines": 6
+  },
+  {
+   "file": "a607abf7-581b-4c9d-973d-efef7ee37134.jsonl",
+   "format": "claude",
+   "bytes": 52507,
+   "lines": 39
+  },
+  {
+   "file": "019d6966-ea6a-7291-935e-e0ff22a19502.jsonl",
+   "format": "codex",
+   "bytes": 86357,
+   "lines": 10
+  },
+  {
+   "file": "0eb870a0-1960-40c0-9b84-719f1088a4ce.jsonl",
+   "format": "claude",
+   "bytes": 75666,
+   "lines": 63
+  },
+  {
+   "file": "ses_20b5413bcffeU9tjYsYXWYC3zL.jsonl",
+   "format": "opencode",
+   "bytes": 86488,
+   "lines": 25
+  },
+  {
+   "file": "055625d7-96ce-4967-acf7-123d755e902f.jsonl",
+   "format": "claude",
+   "bytes": 111000,
+   "lines": 97
+  },
+  {
+   "file": "d3c029a9-e149-4ea7-be95-6b5487a2303e.jsonl",
+   "format": "claude",
+   "bytes": 136172,
+   "lines": 67
+  },
+  {
+   "file": "0d9384c7-4265-4ef6-a37c-bd0b3ff6dbec.jsonl",
+   "format": "claude",
+   "bytes": 163908,
+   "lines": 106
+  },
+  {
+   "file": "019daa6b-c04e-7f53-be69-e2532b570c94.jsonl",
+   "format": "codex",
+   "bytes": 205592,
+   "lines": 17
+  }
+ ]
+}
