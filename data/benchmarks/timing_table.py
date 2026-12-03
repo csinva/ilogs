@@ -86,11 +86,12 @@ def main():
              "\n</tbody></table></div>\n<!-- timing-table:end -->")
     a, b = html.index("<!-- timing-table:start"), html.index("<!-- timing-table:end -->") + len("<!-- timing-table:end -->")
     html = html[:a] + block + html[b:]
-    css = ("table.tim td{white-space:nowrap} table.tim tr.lz td{background:var(--callout)} table.tim tr.sep.lzsep td{color:var(--accent)} "
-           "table.tim tr.grp th{text-align:center;border-bottom:2px solid var(--border)} table.tim th.gmean, table.tim td:nth-last-child(-n+2)"
-           "{border-left:1px solid var(--border)} table.tim tr.sep td{border-left:none}")
-    if "table.tim td{" not in html:
-        html = html.replace("</style>", " " + css + "</style>", 1)
+    css = ("table.tim td{white-space:nowrap} table.tim td,table.tim th{padding:.2rem .32rem} table.tim tr.lz td{background:var(--callout)} "
+           "table.tim tr.sep.lzsep td{color:var(--accent)} table.tim tr.grp th{text-align:center;border-bottom:2px solid var(--border)} "
+           "table.tim th.gmean,table.tim tr:not(.sep):not(.grp) > :nth-last-child(2){border-left:1px solid var(--border)}")
+    html = re.sub(r" ?/\* timing-table css \*/.*?/\* end timing-table css \*/", "", html, flags=re.S)
+    html = re.sub(r" table\.tim td\{white-space:nowrap\}[^<]*?(?=</style>)", "", html, count=1)  # css from the first version
+    html = html.replace("</style>", " /* timing-table css */ " + css + " /* end timing-table css */</style>", 1)
     REPORT.write_text(html)
     print("wrote Table 4;", "max size diff vs Table 3:", max(diffs), "bytes; round-trip failures:", fails)
 
