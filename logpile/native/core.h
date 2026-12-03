@@ -19,5 +19,6 @@ int lp_build_cdf(const float *pdf, Py_ssize_t size, uint32_t *cdf);
 int lp_encode_bounds(const float *pdf, Py_ssize_t size, Py_ssize_t symbol, uint32_t *bounds);
 PyObject *lp_py_encode_pdf(PyObject *module, PyObject *args);
 PyObject *lp_py_decode_pdf(PyObject *module, PyObject *args);
+PyObject *lp_py_decoder_window(PyObject *module, PyObject *capsule);
 
 #endif

@@ -27,6 +27,9 @@ assert coder.decompress(data) == open("agent.log").read()
 - Inputs of any length: the KV cache is rebuilt deterministically when it fills (`window`, `keep`).
 - `induction_lookup=16` (induction lookup coding): guesses the next tokens by looking up earlier repeats and checks them in one model
   forward, up to 4.8x faster on repetitive logs and provably lossless (`logpile/induction_lookup.py`).
+- GPU, parallel-forward zip (`logpile/vllm_coder.py`, needs vLLM with `VLLM_BATCH_INVARIANT=1`): `VllmCoder(model_dir).compress_many(texts)`
+  scores each segment in one prefill; unzip decodes at normal decoding speed. Qwen3-0.6B on one H100 zips the Loghub files at
+  52,000 tokens/s, 1.4x to 2.7x smaller than zstd -22 ([report 01, Sec. 4](reports/01_basic_benchmarking.html#sec-4)).
 - `chunk=C` (experimental): parallel zip with fixed-shape chunks; GPT-2 zip is 7x to 14x faster but unzip pays per wrong guess
   ([report 01, Sec. 5.3](reports/01_basic_benchmarking.html#sec-5-3)). The main line is a single-forward zip with
   bit-identical prefill and decode ([Sec. 4](reports/01_basic_benchmarking.html#sec-4)).

@@ -10,6 +10,7 @@ static PyMethodDef methods[] = {
     {"encode_pdf", lp_py_encode_pdf, METH_VARARGS, "Encode directly from float32 probabilities."},
     {"decode_pdf", lp_py_decode_pdf, METH_VARARGS, "Decode using reusable CDF storage."},
     {"terminate", lp_py_terminate, METH_O, "Terminate the encoder."},
+    {"decoder_window", lp_py_decoder_window, METH_O, "Decoder (width, position) for an external CDF search."},
     {NULL, NULL, 0, NULL}
 };
 

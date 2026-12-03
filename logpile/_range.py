@@ -27,3 +27,7 @@ class Decoder:
 
     def decode_pdf(self, pdf):
         return _native.decode_pdf(self._state, pdf)
+
+    def window(self):
+        """(width, position) of the current interval, for a CDF search done elsewhere (logpile/vllm_coder.py)."""
+        return _native.decoder_window(self._state)

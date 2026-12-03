@@ -297,3 +297,17 @@ PyObject *lp_py_decode_pdf(PyObject *module, PyObject *args) {
     (void)module;
     return step_pdf(args, 1);
 }
+
+/* Read-only view of a decoder's interval for callers that search the CDF themselves (logpile/vllm_coder.py searches
+   on the GPU with the same float64 scaling as process()): (width, position) = (high - low + 1, code - low). */
+PyObject *lp_py_decoder_window(PyObject *module, PyObject *capsule) {
+    (void)module;
+    Range *state = PyCapsule_GetPointer(capsule, CAPSULE);
+    if (state == NULL) return NULL;
+    if (!state->decoding) {
+        PyErr_SetString(PyExc_ValueError, "State is an encoder");
+        return NULL;
+    }
+    return Py_BuildValue("KK", (unsigned long long)(state->high - state->low + 1),
+                         (unsigned long long)(state->code - state->low));
+}
