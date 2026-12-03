@@ -1,4 +1,4 @@
-"""Compression (zip) and decompression (unzip) wall time for every Table 3 method of report 01, on the same inputs.
+"""Compression (zip) and decompression (unzip) wall time for every Table 1 method of report 01, on the same inputs.
 
 For each file (first 8,000 bytes of each Loghub sample, the README) and method: compressed size, zip seconds, unzip seconds and a
 round-trip check. In-process compressors (gzip, xz, brotli, PPMd) report the median of 5 runs; command-line ones (zstd, paq8px)

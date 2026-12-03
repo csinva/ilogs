@@ -46,7 +46,7 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
     - Also include throughput / MFU (e.g. tokens / s / H100 node and MFU for generation and scoring)
 
 # Experiments
-- **Always record zip (compression) and unzip (decompression) wall time** for every method and dataset in every experiment, next to the compressed size and a round-trip check, and report them in a table under the size table (as report 01 Table 4). Time zip and unzip separately; state the hardware (CPU model or GPU, threads), what is included (process start, model load excluded or not) and how many repeats were taken (e.g. median of 5 for millisecond-scale methods). Use or extend `data/benchmarks/timing.py`; it writes `data/benchmarks/results/timing.json`
+- **Always record zip (compression) and unzip (decompression) wall time** for every method and dataset in every experiment, next to the compressed size and a round-trip check, and report them in a table under the size table (as report 01 Table 2). Time zip and unzip separately; state the hardware (CPU model or GPU, threads), what is included (process start, model load excluded or not) and how many repeats were taken (e.g. median of 5 for millisecond-scale methods). Use or extend `data/benchmarks/timing.py`; it writes `data/benchmarks/results/timing.json`
 - Compare methods only on times measured on the same machine in the same job
 
 # Layout

@@ -119,10 +119,13 @@ def tab_changes():
          "Token count, padding, window, keep, flags and stream lengths travel in the bytes (varints), so sizes are complete. Costs 14 bytes on a 2 KB file.",
          "default"),
         ("int8 engine selection", "<code>_inference.py</code>",
-         "Fixes the one failing upstream test (no quantized engine selected on Apple silicon torch).", "default"),
+         "Picks <code>qnnpack</code> when torch ships with no quantized engine selected (Apple silicon), which fixed the one failing upstream test.", "default"),
+        ("Tests", "<code>tests/</code>",
+         "Window rebuild round trips, unchanged format for short inputs, container round trips and corruption checks, match model, GPT-2 beyond its context, speculative coding with a non-causal model. 106 tests pass; 10 more need local Qwen weights.",
+         "&mdash;"),
         ("sep", "Compression"),
         ("Model choice: SmolLM2-135M", "(any HF causal LM)",
-         "8,192-token context. 20% to 67% smaller than GPT-2 on every file (<a href=\"#tab-3\">Table 3</a>).", "recommended"),
+         "8,192-token context. 20% to 67% smaller than GPT-2 on every file (<a href=\"#tab-5\">Table 5</a>).", "recommended"),
         ("Token match model (<code>match=True</code>)", "<code>_batch.py: MatchModel</code>",
          "Recovers long-range repeats for GPT-2 (Apache 528 to 287 bytes) but hurts SmolLM2 (171 to 263 bytes): the additive boost ignores how sure the LM already is.",
          "off"),
@@ -143,7 +146,7 @@ def tab_changes():
     o = ['<div class=wide><table id=tab-1 class=text><caption><b>Table 1.</b> Every change logpile made to gptzip, grouped by '
          'purpose. <i>Where</i>: file under <code>logpile/</code>. <i>Status</i>: <b>default</b> = on in '
          '<code>ArithmeticCoder</code> defaults or the recommended setup, <b>off</b> = available but not recommended, '
-         '<b>kept</b> = unchanged from gptzip. Numbers come from <a href="#tab-2">Tables 2</a>-<a href="#tab-4">4</a>.</caption>'
+         '<b>kept</b> = unchanged from gptzip. Numbers come from <a href="#tab-2">Tables 2</a>-<a href="#tab-6">6</a>.</caption>'
          '<tr><th>change</th><th>where</th><th>why and effect</th><th>status</th></tr>']
     for r in R:
         if r[0] == "sep":
@@ -156,7 +159,7 @@ def tab_changes():
 def tab_short(d):
     """2 KB, GPT-2: gptzip (orig) vs logpile sequential vs speculative; size, zip and unzip time."""
     C = [("gptzip (orig)", "gptzip (orig)"), ("logpile sequential", "logpile sequential"), ("logpile speculative K=16", "logpile K=16")]
-    o = ['<div class=wide><table id=tab-2><caption><b>Table 2.</b> gptzip against logpile where gptzip still runs: the first '
+    o = ['<div class=wide><table id=tab-4><caption><b>Table 4.</b> gptzip against logpile where gptzip still runs: the first '
          '2,000 bytes of each file (under GPT-2&rsquo;s 1,024-token limit), GPT-2, Apple silicon Mac CPU, 4 torch threads, '
          'all methods in one process with the model loaded once (load excluded), one run each, all round-trip verified. Size in bytes; zip and unzip wall time in '
          'seconds. logpile is 14 bytes larger because its container stores the token count, padding and settings that '
@@ -185,7 +188,7 @@ def tab_short(d):
 
 
 def tab_size(d):
-    o = ['<div class=wide><table id=tab-3><caption><b>Table 3.</b> Compressed size in bytes (lower is better) of the first 8,000 '
+    o = ['<div class=wide><table id=tab-5><caption><b>Table 5.</b> Compressed size in bytes (lower is better) of the first 8,000 '
          'bytes of each file, which gptzip cannot code (it crashes past 1,024 tokens). <i>gzip -9</i> and <i>paq8px -8LT</i> '
          '(the strongest classical compressor measured) are references. LM columns are complete logpile '
          '<code>compress()</code> outputs, round-trip verified, sequential coding (speculative coding gives the same sizes within 2 '
@@ -218,8 +221,8 @@ def tab_size(d):
 
 
 def tab_time(d):
-    o = ['<div class=wide><table id=tab-4><caption><b>Table 4.</b> Zip and unzip wall time in seconds for the 8 KB inputs of '
-         '<a href="#tab-3">Table 3</a>, SmolLM2-135M, Apple silicon Mac CPU, 4 torch threads, model load excluded, one run each, all round-trip '
+    o = ['<div class=wide><table id=tab-6><caption><b>Table 6.</b> Zip and unzip wall time in seconds for the 8 KB inputs of '
+         '<a href="#tab-5">Table 5</a>, SmolLM2-135M, Apple silicon Mac CPU, 4 torch threads, model load excluded, one run each, all round-trip '
          'verified, sizes identical across the three methods. <i>sequential</i> is gptzip&rsquo;s one-forward-per-token loop '
          '(with logpile&rsquo;s window and cache); <i>v2</i> and <i>v3</i> are speculative coding with K=16 before and after '
          'the reopening gate and preallocated cache. Sequential and v3 are from the same run; v2 from an earlier run. '
@@ -242,7 +245,7 @@ def tab_time(d):
 
 
 def tab_streams(d):
-    o = ['<div class=wide><table id=tab-5><caption><b>Table 5.</b> Multi-stream batching, GPT-2, 8 KB inputs: bytes and zip time '
+    o = ['<div class=wide><table id=tab-3><caption><b>Table 3.</b> Multi-stream batching, GPT-2, 8 KB inputs: bytes and zip time '
          'in seconds for 1, 4 and 16 streams (Apple silicon Mac CPU; timings are rough, the CPU was shared for some runs). In '
          'parentheses: size change against 1 stream.</caption><tr><th>file</th><th>1 stream</th><th>4 streams</th><th>16 streams</th></tr>']
     for f in FILES:
@@ -287,9 +290,10 @@ Linux, OpenSSH) and of the gptzip README (prose), in <code>data/sample_texts/</c
 <li><b>Models:</b> <a href="https://huggingface.co/openai-community/gpt2">GPT-2</a> (124M, 1,024-token context) and
 <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M">SmolLM2-135M</a> (8,192-token context).</li>
 <li><b>Measurements:</b> reused from <a href="01_basic_benchmarking.html">report 01</a> (Apple silicon Mac, CPU only); no new runs.</li>
-<li><b>Layout:</b> the original algorithm in <a href="#sec-1">Sec. 1</a>, the changes in <a href="#sec-2">Sec. 2</a>, measured
-effects in <a href="#sec-3">Sec. 3</a>.</li>
+<li><b>Layout:</b> every change at a glance in <a href="#tab-1">Table 1</a>; the original algorithm in <a href="#sec-1">Sec. 1</a> (numerical
+safety in <a href="#sec-1-1">Sec. 1.1</a>, where the time goes in <a href="#sec-1-2">Sec. 1.2</a>), the changes in <a href="#sec-2">Sec. 2</a>, measured effects in <a href="#sec-3">Sec. 3</a>.</li>
 </ul>
+{tab_changes()}
 
 <h2 id=sec-1>1. The original algorithm (gptzip)</h2>
 <p>A language model assigns a probability to every possible next token. An arithmetic coder turns a sequence of symbols into a
@@ -306,24 +310,49 @@ logits for the next token.</li>
 <li><b>Softmax</b> in float32.</li>
 <li><b>Integer CDF</b> (<code>native/cdf.c</code>): the probabilities are summed in float64 in vocabulary order and scaled into a
 total of 2<sup>30</sup> counts, and every token gets at least 2 counts, so no token has zero width even when its float32
-probability underflows. The floor costs well under 0.001 bits per token.</li>
+probability underflows. The floor reserves 2V/2<sup>30</sup> of the mass (about 1e-4 for GPT-2, 3e-4 for a 150k vocabulary), well
+under 0.001 bits per token.</li>
 <li><b>Range coder</b> (<code>native/range.c</code>): 32-bit low/high bounds in uint64; E1/E2 renormalization emits bits and E3
-handles underflow with pending bits. The encoder narrows the interval to the true token&rsquo;s slice; the decoder finds which
-slice holds the code value, which gives the token.</li>
+handles underflow with pending bits. After renormalization the width stays above 2<sup>30</sup>, so a token with 2 counts still
+gets an interval of at least 2 integers (an explicit <code>Quantized interval collapsed</code> check guards this), and nothing can
+overflow (bounds at most 30 bits, width at most 32). The encoder narrows the interval to the true token&rsquo;s slice; the decoder
+finds which slice holds the code value, which gives the token.</li>
 <li><b>Repeat</b> with the coded token as the next input. At the end the encoder flushes the interval; the result is
 <code>Code(data, padding, token_count)</code>, where padding and token count live outside the bytes.</li>
 </ol>
 <p><b>Determinism contract.</b> Decoding works only if the decoder&rsquo;s probabilities equal the encoder&rsquo;s bit for bit.
 gptzip records an inference profile string with each code, disables autocast, refuses GPU models and models in training mode, and
 keeps batch shapes reproducible by deterministic batch compaction (<code>_batch.py</code>). A full-sequence forward and
-incremental decoding differ by up to 3.7e-5 in probability, so the encoder cannot use one parallel forward over the known text.</p>
+incremental decoding differ by up to 3.7e-5 in probability, so the encoder cannot use one parallel forward over the known text.
+Decoding on different hardware, another torch build or another thread count is not guaranteed to reproduce them.</p>
 <p><b>Limits that logpile addressed.</b> (1) Inputs longer than the model context crash. (2) One model forward per token: about
 100 GPT-2 tokens/s, or 300 bytes/s of log, on CPU. (3) The bytes alone are not a complete file (token count and padding are
 separate). (4) The int8 path failed on Apple silicon torch. The coder itself needed no change: on 712 tokens of Apache log it emits
-716 bits for 716.8 bits of GPT-2 cross-entropy and takes under 1% of run time.</p>
+716 bits for 716.8 bits of GPT-2 cross-entropy and takes under 1% of run time (<a href="#sec-1-2">Sec. 1.2</a>).</p>
+
+<h3 id=sec-1-1>1.1 Is the coder numerically safe?</h3>
+<p>Yes. Steps 4 and 5 keep every token&rsquo;s interval at least 2 integers wide and cannot overflow, and the coder emits within 1 bit of
+the model&rsquo;s cross-entropy, so better compression can only come from better probabilities. The real numerical risk is the model&rsquo;s
+determinism (above), not the rescaling. One subtlety remains: <code>floor(cdf / 2^30 * width)</code> is computed in float64 rather than as the
+exact integer <code>(cdf * width) &gt;&gt; 30</code>. The product can carry up to 62 significant bits, so double rounding can move a
+boundary by 1 in rare cases. Encoder and decoder call the same function, so this is deterministic and lossless, just not bit-exact with
+the integer formula. The integer form would be exact and slightly faster but changes the format, so it was left alone.</p>
+
+<h3 id=sec-1-2>1.2 Where the time goes</h3>
+<p>The model forward dominates; the C coder is under 1% of run time (<a href="#tab-2">Table 2</a>). The levers are fewer forwards per
+token (speculative coding, <a href="#sec-2-3">Sec. 2.3</a>) and larger batches, which <code>streams=N</code> provides at the cost of
+cold starts (<a href="#sec-2-6">Sec. 2.6</a>).</p>
+<div class=wide><table id=tab-2><caption><b>Table 2.</b> Time per coded token by component, GPT-2 small, Apple silicon Mac CPU (from
+report 01).</caption><tr><th>component</th><th>time</th></tr>
+<tr><td>Model forward, batch 1, one token</td><td>about 8 ms (flat for 1, 2, 4 or 8 threads: overhead and memory-bandwidth bound)</td></tr>
+<tr><td>Native encode step (<code>encode_pdf</code>)</td><td>0.03 ms</td></tr>
+<tr><td>Native decode CDF build</td><td>0.06 ms</td></tr>
+<tr><td>Model forward, batch 16</td><td>1.8 ms per token</td></tr>
+<tr><td>Model forward, batch 64</td><td>1.5 ms per token</td></tr>
+</table></div>
 
 <h2 id=sec-2>2. What logpile changed</h2>
-{tab_changes()}
+<p>Each change is listed in <a href="#tab-1">Table 1</a>; this section explains the ones that need more than a row.</p>
 
 <h3 id=sec-2-1>2.1 Sliding context window</h3>
 <p>The codec keeps the fed-token history next to the KV cache. When the cache holds <code>window</code> tokens (default: the
@@ -368,28 +397,28 @@ faster per forward for GPT-2 at 1,000 cached tokens and 12% for SmolLM2 at 4,000
 <h3 id=sec-2-5>2.5 Model choice</h3>
 <p>The coder adds almost nothing over the model&rsquo;s cross-entropy, so the model sets the size. SmolLM2-135M is about GPT-2&rsquo;s
 size but sees 8,192 tokens instead of 1,024, and logs compress mostly through repetition. It needs 30% to 60% more tokens (it
-splits digits) and is still smaller on every file (<a href="#tab-3">Table 3</a>).</p>
+splits digits) and is still smaller on every file (<a href="#tab-5">Table 5</a>).</p>
 
-<details class="more fail" id=sec-2-6><summary>Unsuccessful: token match model and multi-stream batching (both off by default; <a href="#tab-5">Table 5</a>)</summary>
+<details class="more fail" id=sec-2-6><summary>Unsuccessful: token match model and multi-stream batching (both off by default; <a href="#tab-3">Table 3</a>)</summary>
 <p><b>Match model</b> (<code>match=True</code>): an lpaq/cmix-style model over the full, unwindowed history. If the last 3 tokens
 occurred before, it predicts the token that followed and adds probability mass equal to the hit odds of its match-length bucket
 (16 buckets, integer counts, one float32 addition). It helps GPT-2, whose window is short, and hurts SmolLM2, whose context already
-covers the repeats (<a href="#tab-3">Table 3</a>), because the boost ignores how confident the LM is. A logistic mixer that
+covers the repeats (<a href="#tab-5">Table 5</a>), because the boost ignores how confident the LM is. A logistic mixer that
 conditions on the LM&rsquo;s probability, as in cmix, would be the fix. It cannot be combined with speculative coding.</p>
 <p><b>Multi-stream batching</b> (<code>streams=N</code>): split the tokens into N contiguous segments and code them in lockstep
-model batches (batch 16 costs about 1.8 ms per token against 8 ms at batch 1). Each segment starts with no context, which costs more
+model batches (cheaper per token, <a href="#tab-2">Table 2</a>). Each segment starts with no context, which costs more
 than batching saves on logs:</p>
 {tab_streams(d)}
 </details>
 
 <h2 id=sec-3>3. Measured effect</h2>
-<p>gptzip can be run only on inputs under its context limit, so <a href="#tab-2">Table 2</a> compares it with logpile on 2 KB
-inputs; <a href="#tab-3">Tables 3</a> and <a href="#tab-4">4</a> use 8 KB inputs, where only logpile runs.</p>
+<p>gptzip can be run only on inputs under its context limit, so <a href="#tab-4">Table 4</a> compares it with logpile on 2 KB
+inputs; <a href="#tab-5">Tables 5</a> and <a href="#tab-6">6</a> use 8 KB inputs, where only logpile runs.</p>
 {tab_short(d)}
 {tab_size(d)}
 {tab_time(d)}
 <figure id=fig-2><figcaption>Fig. 2. Zip time per file on 8 KB inputs with SmolLM2-135M: sequential coding against speculative
-coding v2 and v3.</figcaption><div class=sub>Bar length: zip wall time in seconds (data of <a href="#tab-4">Table 4</a>); label:
+coding v2 and v3.</figcaption><div class=sub>Bar length: zip wall time in seconds (data of <a href="#tab-6">Table 6</a>); label:
 speedup of v3 over sequential. Hover a bar for its value. Unzip times are within 2% of zip times.</div>{fig_speed(d)}</figure>
 
 <h2 id=sec-4>4. Analysis</h2>
@@ -422,7 +451,7 @@ of fp32 weights read per forward).</p></details>
 <code>speed_gpt2_8k_v3.json</code>, <code>speed_smollm2_8k.json</code>, <code>speed_smollm2_8k_v3.json</code>,
 <code>vs_gzip.json</code>, <code>vs_gzip_gpt2_match.json</code>, <code>vs_gzip_smollm2_match.json</code>,
 <code>classical.json</code>).</p>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile (uv pip install -e . and -e logpile/reference/gptzip), write reports/00_algorithm.html with a generator script logpile/report_00.py. Describe the original gptzip algorithm (jxmorris12/gptzip @ 1c3a8e7, the copy in logpile/reference/gptzip: tokenize, one fp32 CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and 2 counts minimum per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, determinism contract), then every logpile change (sliding context window, container, int8 engine fix, SmolLM2-135M, match model, multi-stream batching, speculative coding with prompt-lookup drafts and its losslessness argument, the v3 draft gate, the preallocated KV cache), with sizes and zip / unzip times from data/benchmarks/results/ (speed.py --bytes 2000 --orig, speed.py --bytes 8000 --spec 16 for GPT-2 and HuggingFaceTB/SmolLM2-135M, vs_gzip.py with and without --match and --streams 1 4 16, classical.py) on the first 2,000 and 8,000 bytes of data/sample_texts/*. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile (uv pip install -e . and -e logpile/reference/gptzip), write reports/00_algorithm.html with a generator script logpile/report_00.py. Describe the original gptzip algorithm (jxmorris12/gptzip @ 1c3a8e7, the copy in logpile/reference/gptzip: tokenize, one fp32 CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and 2 counts minimum per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, determinism contract), including its numerical safety and per-component time, then every logpile change (sliding context window, container, int8 engine fix, SmolLM2-135M, match model, multi-stream batching, speculative coding with prompt-lookup drafts and its losslessness argument, the v3 draft gate, the preallocated KV cache), with sizes and zip / unzip times from data/benchmarks/results/ (speed.py --bytes 2000 --orig, speed.py --bytes 8000 --spec 16 for GPT-2 and HuggingFaceTB/SmolLM2-135M, vs_gzip.py with and without --match and --streams 1 4 16, classical.py) on the first 2,000 and 8,000 bytes of data/sample_texts/*. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>
