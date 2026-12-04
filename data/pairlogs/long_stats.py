@@ -1,4 +1,4 @@
-"""Describe the PairLogsLong sessions (data/benchmarks/datasets.py, dataset pairlogs_long; report 01 Sec. 2): per session the agent,
+"""Describe the PairLogsLong sessions (data/benchmarks/datasets.py, dataset pairlogs_long; report 01 Sec. 1): per session the agent,
 repository, bytes, JSONL lines, SmolLM2-135M tokens, user messages, wall-clock span, models, line kinds and their byte shares, and
 the top tools. Writes data/pairlogs/long_stats.json.
 Run: env -u HF_HUB_CACHE HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 .venv/bin/python data/pairlogs/long_stats.py

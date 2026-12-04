@@ -1,7 +1,7 @@
 """Which small LMs work with the GPU coder (logpile/vllm_coder.py: vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100)?
 
 For each model, in a fresh process (one engine per process): start the engine, run a warm-up round trip, then for each dataset
-set of data/benchmarks/datasets.py (default: the three 10k sets of report 01 Table 1) zip all its files in one batch, unzip them,
+set of data/benchmarks/datasets.py (default: the three 10k sets of report 01 Table 3) zip all its files in one batch, unzip them,
 and record whether every file round-trips, the zipped size and the zip / unzip wall time (model load excluded). A model "works"
 on a set when every file round-trips; otherwise the error (engine refusal, missing weights, tokenizer that does not round-trip,
 decode mismatch) is recorded.

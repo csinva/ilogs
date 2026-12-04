@@ -1,4 +1,4 @@
-"""Diagnostic for report 01 Table 3: what one vLLM decode step of Qwen3-0.6B costs with and without batch-invariant mode,
+"""Diagnostic for report 01 Table 1: what one vLLM decode step of Qwen3-0.6B costs with and without batch-invariant mode,
 with no logpile coder attached. Greedy decoding of --seqs sequences of --tokens tokens each from the start token (the unzip
 workload of 512-token segments: 414 segments for enwik8), ignore_eos, same engine settings as vllm_long_bench.py.
 Writes data/benchmarks/results/vllm_step_cost/bi<0|1>_seqs<N>_tok<T>.json. Run in the vLLM container with

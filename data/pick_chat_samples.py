@@ -1,4 +1,4 @@
-"""Pick the chat sessions of report 01 Tables 1-2 (the 10k sets of data/benchmarks/datasets.py): from each dataset's 20-session
+"""Pick the chat sessions of report 01 Tables 3-4 (the 10k sets of data/benchmarks/datasets.py): from each dataset's 20-session
 sample (data/{swe_chat,pairlogs}/sample, built by convert.py from that dataset's SAMPLE_AGENTS only), one session per sample
 agent, the one closest to 24 KB among those of at least 20,000 bytes (the benchmark codes the first 10,000 bytes; zstd's
 dictionary is trained on the bytes after them). Writes data/sample_texts/<dataset>_<agent>.jsonl and removes that dataset's

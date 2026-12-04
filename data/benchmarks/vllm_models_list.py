@@ -121,9 +121,9 @@ def table_html():
                   ". <i>Hybrid with mamba or short-convolution layers</i>, expected to be refused at engine start like Qwen3.5: " +
                   ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == HYB) + ".</li>")
     cap = ("<b>Table 1.</b> Language models tested with logpile on CPU and on GPU. &#x2705; N: every input round-trips, at ratio N ("
-           "original bytes / compressed bytes, geometric mean over the eight 10 KB log and chat inputs of <a href=\"01_basic_benchmarking.html#tab-1\">report 01, Table 1</a>); &#x274C;: fails (reason in the last column); context: window in tokens. "
+           "original bytes / compressed bytes, geometric mean over the eight 10 KB log and chat inputs of <a href=\"01_basic_benchmarking.html#tab-3\">report 01, Table 3</a>); &#x274C;: fails (reason in the last column); context: window in tokens. "
            "CPU: fp32 with the shape-invariant kernels of <code>logpile/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads "
-           "(<a href=\"01_basic_benchmarking.html#tab-1\">report 01, Tables 1</a>-<a href=\"01_basic_benchmarking.html#tab-2\">2</a>). GPU: the vLLM coder (<a href=\"#tab-2\">Table 2</a>; <a href=\"01_basic_benchmarking.html#sec-3\">report 01, Sec. 3</a>; vLLM 0.31, "
+           "(<a href=\"01_basic_benchmarking.html#tab-3\">report 01, Tables 3</a>-<a href=\"01_basic_benchmarking.html#tab-4\">4</a>). GPU: the vLLM coder (<a href=\"#tab-2\">Table 2</a>; <a href=\"01_basic_benchmarking.html#sec-3\">report 01, Sec. 3</a>; vLLM 0.31, "
            "<code>VLLM_BATCH_INVARIANT=1</code>, bf16, one H100; <code>data/benchmarks/vllm_models.py</code>, slurm job"
            f"{'s' if len(jobs) > 1 else ''} {', '.join(jobs) or '&ndash;'}). " + TOGGLE.replace("NOTES", "Models not yet run"))
     block = (f"<div class=wide><table id=tab-1 class=cmp style=\"width:100%\"><caption>{cap}<details id=tab-1-notes style=\"font-size:.9em;"

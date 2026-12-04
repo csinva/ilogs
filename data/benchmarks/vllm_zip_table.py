@@ -1,7 +1,7 @@
 """Render report 01 Sec. 3.1 (parallel-forward zip on GPU, Table 5) from the per-dataset results
 data/benchmarks/results/vllm_zip/qwen3-0.6b_seg8192/<set>.json (sets of data/benchmarks/datasets.py; a missing set is left out),
 with references from data/benchmarks/results/parquet/<set>.json (zstd, gzip, Parquet; same raw bytes) and
-results/timing/<set>.json (SmolLM2-135M on CPU and paq8px, 10 KB sets, report 01 Table 2).
+results/timing/<set>.json (SmolLM2-135M on CPU and paq8px, 10 KB sets, report 01 Table 4).
 
 Replaces the block between the vllm-zip markers in reports/01_basic_benchmarking.html (inserted after the Sec. 3 heading
 on the first run). Rerun after reports/slurm_scripts/lp01_vllm_zip.sbatch.
@@ -141,7 +141,7 @@ def main():
 {cfg["vllm"]}, <code>VLLM_BATCH_INVARIANT=1</code>, token budget {cfg["budget"]:,}, segments of {cfg["segment"]:,} tokens): compression ratio
 (input bytes / compressed bytes), zip and unzip wall time in seconds, per file alone and for all files of a set in one batch. Times exclude model
 load ({ZS["loghub-full"]["load_s"]:.0f} s) and include tokenization, the vLLM calls and the coding; one run after a warm-up (job {jobs(MAIN)}).
-References on the same bytes, as ratios: SmolLM2-135M logpile on CPU (zip / unzip s; <a href="#tab-2">Table 2</a>, 10 KB only),
+References on the same bytes, as ratios: SmolLM2-135M logpile on CPU (zip / unzip s; <a href="#tab-4">Table 4</a>, 10 KB only),
 paq8px -8LT (10 KB only), zstd --ultra -22 --long with Qwen3-0.6B&rsquo;s gain over it (its ratio / zstd&rsquo;s; blue: higher), and
 the best Parquet file (the log lines parsed into typed columns, or one <code>line</code> column, with zstd, brotli, gzip or
 snappy; <code>data/benchmarks/parquet_baseline.py</code>). Batch rows: all files of one dataset in one batch, totals; gain is the geometric mean over that dataset's files.

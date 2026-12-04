@@ -97,7 +97,7 @@ issue for it. A CPU route that handles these layers is being explored separately
         a, b = html.index("<!-- vllm-bitwise:start"), html.index("<!-- vllm-bitwise:end -->") + len("<!-- vllm-bitwise:end -->")
     else:  # first run: replace the placeholder paragraph after the Sec. 3 heading
         a = html.index("<h2 id=sec-3>"); a = html.index("</h2>", a) + len("</h2>\n")
-        b = html.index("<h2 id=sec-2>")
+        b = html.index("<h2 id=sec-next-steps>")
         body += "\n\n"
     html = html[:a] + body + html[b:]
     REPORT.write_text(html)

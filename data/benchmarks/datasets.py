@@ -3,7 +3,7 @@
 
 A set id is "<dataset>-<cut>":
   cut <n>k/<n>m: the first n thousand / million bytes of each sample file (invalid UTF-8 at the cut dropped); 10k is the cut
-                of report 01 Tables 1-2
+                of report 01 Tables 3-4
   cut full:     the whole sample files (raw bytes)
   cut sessions: every session of the dataset's 20-session sample directory (stored agent chat, JSONL)
 A dataset "<base>_min" is <base> with each JSONL line minified (minify(): compact separators; unminify() restores the stored
@@ -38,16 +38,16 @@ DATASETS = {
                       None),
     # enwik8 (data/enwik8/make_sample.py): 8 slices of about 100 KB, each starting at an article, spread evenly over enwik8
     "enwik8": ('<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a> (Wikipedia XML)', "enwik8_*.xml", None),
-    # the same 8 slice starts, 1 MB each (data/enwik8/make_sample.py --long), kept on /data20; report 01 Sec. 2 at 1 MB
+    # the same 8 slice starts, 1 MB each (data/enwik8/make_sample.py --long), kept on /data20; report 01 Sec. 1 at 1 MB
     "enwik8_long": ('<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a> (Wikipedia XML, 1 MB slices)',
                     [f"/data20/chandan.singh/data/enwik8/enwik8_{k}.xml" for k in range(8)], None),
 }
 MINIFIED = {f"{d}_min": d for d in ("swe_chat", "pairlogs", "pairlogs_long")}
 for _m, _d in MINIFIED.items():
     DATASETS[_m] = (DATASETS[_d][0] + ", minified", *DATASETS[_d][1:])
-SHORT_SETS = ["loghub", "swe_chat", "pairlogs"]  # the datasets of report 01 Sec. 1
+SHORT_SETS = ["loghub", "swe_chat", "pairlogs"]  # the datasets of report 01 Sec. 2
 SETS_10K = [f"{d}-10k" for d in SHORT_SETS]
-# report 01 Sec. 1 datasets run with only some methods (classical and GPT-2): shown as their own rows, not in the means
+# report 01 Sec. 2 datasets run with only some methods (classical and GPT-2): shown as their own rows, not in the means
 EXTRA_SETS_10K = ["enwik8-10k"]
 CUT = re.compile(r"^(\d+)([km])$")
 

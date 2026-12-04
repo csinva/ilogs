@@ -29,10 +29,10 @@ assert coder.decompress(data) == open("agent.log").read()
   forward, up to 4.8x faster on repetitive logs and provably lossless (`logpile/induction_lookup.py`).
 - GPU, parallel-forward zip (`logpile/vllm_coder.py`, needs vLLM with `VLLM_BATCH_INVARIANT=1`): `VllmCoder(model_dir).compress_many(texts)`
   scores each segment in one prefill; unzip decodes at normal decoding speed. Qwen3-0.6B on one H100 zips the Loghub files at
-  52,000 tokens/s, 1.4x to 2.7x smaller than zstd -22 ([report 01, Sec. 2](reports/01_basic_benchmarking.html#sec-2)).
+  52,000 tokens/s, 1.4x to 2.7x smaller than zstd -22 ([report 01, Sec. 3](reports/01_basic_benchmarking.html#sec-3)).
 - `chunk=C` (experimental): parallel zip with fixed-shape chunks; GPT-2 zip is 7x to 14x faster but unzip pays per wrong guess
-  ([report 01, Sec. 3.3](reports/01_basic_benchmarking.html#sec-3-3)). The main line is a single-forward zip with
-  bit-identical prefill and decode ([Sec. 2](reports/01_basic_benchmarking.html#sec-2)).
+  ([report 01, Sec. 1.2](reports/01_basic_benchmarking.html#sec-1-2)). The main line is a single-forward zip with
+  bit-identical prefill and decode ([Sec. 3](reports/01_basic_benchmarking.html#sec-3)).
 - `streams=N` codes N segments in lockstep batches: faster, but larger, since each segment starts with no context.
 - `match=True` mixes in a long-range token match model (helps short-context models on repetitive logs).
 - Decoding needs the same model, software and hardware type as encoding, since it must reproduce the encoder's probabilities bit for bit.

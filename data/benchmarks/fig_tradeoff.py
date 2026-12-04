@@ -1,4 +1,4 @@
-"""Render report 01's Fig. 1: mean compression ratio against mean zip time and against mean unzip time for every Table 1
+"""Render report 01's Fig. 2: mean compression ratio against mean zip time and against mean unzip time for every Table 3
 method: classical compressors, logpile on CPU and logpile on GPU in three colours. Reads the data of data/benchmarks/sec1_data.py
 (the CPU timing job, sizes and times measured together, plus the GPU vLLM run) and replaces the block between the tradeoff-fig
 markers in reports/01_basic_benchmarking.html.
@@ -22,7 +22,7 @@ def stats():
         vs = [(R[f]["bytes"], R[f][m]) for f in files() if R[f].get(m)]
         ratio = math.exp(sum(math.log(b / v["bytes"]) for b, v in vs) / len(vs))
         kind = "classical" if m in CLASSICAL else "logpile, GPU" if m == GPU else "logpile, CPU"
-        es = [PM[(d, m)] for d in DSS if (d, m) in PM]  # time per GB (Table 2), mean over the datasets
+        es = [PM[(d, m)] for d in DSS if (d, m) in PM]  # time per GB (Table 4), mean over the datasets
         out.append(dict(m=m, kind=kind, ratio=ratio, n=len(vs), lossless=all(v["roundtrip"] for _, v in vs),
                         zip=sum(e["zip"] for e in es) / len(es), unzip=sum(e["unzip"] for e in es) / len(es)))
     return out
@@ -137,16 +137,16 @@ def main():
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in COL.items())
-    fig = (f'{START}\n<figure id=fig-1><figcaption>Fig. 1. Compression ratio against zip time (left) and unzip time (right) for '
-           f'every method of <a href="#tab-1">Table 1</a>. CPU methods: one {E(env["cpu"])} CPU job with {env["cores_allowed"]} cores, '
+    fig = (f'{START}\n<figure id=fig-2><figcaption>Fig. 2. Compression ratio against zip time (left) and unzip time (right) for '
+           f'every method of <a href="#tab-3">Table 3</a>. CPU methods: one {E(env["cpu"])} CPU job with {env["cores_allowed"]} cores, '
            f'{env["torch_threads"]} torch threads for the language models (fp32); GPU: one {E(Z["config"]["gpu"])}, vLLM {Z["config"]["vllm"]} '
            f'in batch-invariant mode, bf16.</figcaption>'
-           '<div class=sub>Each point is one method: a dot if it is lossless (every round trip of <a href="#tab-1">Table 1</a> '
+           '<div class=sub>Each point is one method: a dot if it is lossless (every round trip of <a href="#tab-3">Table 3</a> '
            'restores the input byte for byte), an X if any round trip failed'
            + (f' ({", ".join(p["m"] for p in pts if not p["lossless"])})' if any(not p["lossless"] for p in pts) else '; every method here is lossless')
            + '. y: compression ratio (original bytes / compressed bytes), geometric mean over '
-           f'the {n_inputs()} 10 KB inputs (<a href="#tab-1">Table 1</a>). x: time per GB of input, mean over the datasets, log scale, '
-           f'from <a href="#tab-2">Table 2</a> (fixed cost such as model load counted once, plus the fitted per-byte cost): CPU methods '
+           f'the {n_inputs()} 10 KB inputs (<a href="#tab-3">Table 3</a>). x: time per GB of input, mean over the datasets, log scale, '
+           f'from <a href="#tab-4">Table 4</a> (fixed cost such as model load counted once, plus the fitted per-byte cost): CPU methods '
            f'on {E(env["cpu"])}, the GPU dot on {E(Z["config"]["gpu"])} with vLLM. Hover a point for its values.</div><div style="margin:.2rem 0">{leg}</div>'
            f'<div style="display:flex;gap:12px"><div style="flex:1 1 0;min-width:0">{panel(pts, "zip", "Zip (compress)")}</div>'
            f'<div style="flex:1 1 0;min-width:0">{panel(pts, "unzip", "Unzip (decompress)")}</div></div></figure>\n{END}')
@@ -155,7 +155,7 @@ def main():
         a, b = h.index(START), h.index(END) + len(END)
         h = h[:a] + fig + h[b:]
     else:
-        i = h.index("\n", h.index("<h2 id=sec-1>")) + 1  # first thing in Sec. 1, above the tables
+        i = h.index("\n", h.index("<h2 id=sec-2>")) + 1  # first thing in Sec. 2, above the tables
         h = h[:i] + fig + "\n" + h[i:]
     REPORT.write_text(h)
     for p in pts:

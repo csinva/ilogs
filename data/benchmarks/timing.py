@@ -13,7 +13,7 @@ Preemption: results are checkpointed to OUT.partial.json after every run; a requ
 it, so every result still comes from one job (env.hosts lists the nodes it ran on). A checkpoint of another job is ignored.
 Usage: .venv/bin/python data/benchmarks/timing.py [--data loghub-10k swe_chat-10k ...] [--force] [--only classical|llm]
        [--set table1|fastzip] [--threads 4] [--files NAME ...] [--llm GPT-2 ...] [--outdir DIR]   (--set fastzip: Loghub only, written to --out)
-Per-MB estimates for report 01 Table 2 use two more runs (reports/slurm_scripts/lp01_timing.sbatch with ONLY / OUTDIR / FILES):
+Per-MB estimates for report 01 Table 4 use two more runs (reports/slurm_scripts/lp01_timing.sbatch with ONLY / OUTDIR / FILES):
   classical on the whole sample files, --only classical --data loghub-full swe_chat-full pairlogs-full --outdir results/timing_full
   (times only: the zstd dictionary is trained on bytes after the first 10,000, which are part of these inputs), and
   the LLMs past their context window, --only llm on one 100 KB input per dataset --outdir results/timing_long.

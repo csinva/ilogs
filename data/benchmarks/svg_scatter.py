@@ -1,6 +1,6 @@
 """Inline SVG scatter panel for the report generators: log-scale x, linear y, one coloured dot per point with a hover title,
 labels placed next to their dots (touching dots share one label, "name +k") without overlapping each other or other dots (leader lines when a label has to move away).
-Used by data/benchmarks/long_bench_table.py (report 01 Fig. 2); same look as Fig. 1 (data/benchmarks/fig_tradeoff.py).
+Used by data/benchmarks/long_bench_table.py (report 01 Fig. 1); same look as Fig. 2 (data/benchmarks/fig_tradeoff.py).
 """
 import html
 import math

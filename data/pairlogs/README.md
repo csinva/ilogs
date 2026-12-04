@@ -44,7 +44,7 @@ Agents among the kept sessions: OpenHands 229, Claude Code 179, Codex 61, unknow
 `file_id` is `<source>-<first 16 hex of sha1(session_key)>`. In `sample_table.parquet` the columns are `file_id`, `line` and one column per key, with `tool_input` as JSON text. `rebuild(table)` in `convert.py` returns the exact JSONL text.
 
 ## Sample selection
-`choose_sample` in `../chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the closest-sized unused session from the agents in the cycle OpenCode, Cursor (`SAMPLE_AGENTS` in `convert.py`). Ties are broken by id. Sessions that match an obvious credential pattern are excluded. The result is 3,166 to 217,790 bytes; 11 of the 20 are under 32 KB. `data/pick_chat_samples.py` copies one per agent (the one closest to 24 KB) to `data/sample_texts/` for report 01 Tables 1-2. PairLogsLong (`data/benchmarks/datasets.py`) is separate: the two longest OpenCode, Claude Code and Codex sessions (1.3 to 3.4 MB).
+`choose_sample` in `../chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the closest-sized unused session from the agents in the cycle OpenCode, Cursor (`SAMPLE_AGENTS` in `convert.py`). Ties are broken by id. Sessions that match an obvious credential pattern are excluded. The result is 3,166 to 217,790 bytes; 11 of the 20 are under 32 KB. `data/pick_chat_samples.py` copies one per agent (the one closest to 24 KB) to `data/sample_texts/` for report 01 Tables 3-4. PairLogsLong (`data/benchmarks/datasets.py`) is separate: the two longest OpenCode, Claude Code and Codex sessions (1.3 to 3.4 MB).
 
 | file | source | bytes | lines |
 |---|---|--:|--:|

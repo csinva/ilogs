@@ -1,8 +1,8 @@
-"""Render report 01 Sec. 2.1-2.5: induction lookup, chunked zip, attention sinks (Table 4), minified JSON and the token match
-model, each with its result on the long-context benchmark of Table 3 (data/benchmarks/long_bench_table.py) as the change
+"""Render report 01 Sec. 1.1-1.5: induction lookup, chunked zip, attention sinks (Table 2), minified JSON and the token match
+model, each with its result on the long-context benchmark of Table 1 (data/benchmarks/long_bench_table.py) as the change
 against the one-forward zip baseline.
 
-Reads data/benchmarks/results/long_bench/ (via long_bench_table.load) and, for Table 4,
+Reads data/benchmarks/results/long_bench/ (via long_bench_table.load) and, for Table 2,
 data/benchmarks/results/sink/<set>__w<window>_s<sink>.json (data/benchmarks/sink_ablation.py). Replaces the block between the
 ablations-extra markers in reports/01_basic_benchmarking.html.
 Usage: python data/benchmarks/ablations_table.py
@@ -89,18 +89,18 @@ def sink_section():
                      + "".join(f"<td>{v[k]:.3f}</td>" if k in v else "<td>&ndash;</td>" for k in sinks) + "</tr>"
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
-    html = f'''<div class=wide><table id=tab-4><caption><b>Table 4.</b> Attention sinks (<a href="#sec-2-3">Sec. 2.3</a>): compression ratio
+    html = f'''<div class=wide><table id=tab-2><caption><b>Table 2.</b> Attention sinks (<a href="#sec-1-3">Sec. 1.3</a>): compression ratio
 (input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
 {DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
 against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
 ({tok / us:.0f} tokens/s; 1 MB not unzipped, about 3 h per file). CPU jobs {jobs_range}: {cost_txt}.</caption>
 <tr><th>input</th><th>window / keep</th>{th}</tr>{''.join(rows)}</table></div>
-<details><summary>Table 4 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
+<details><summary>Table 2 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
 <tr><th>input</th><th>window</th><th>agent</th><th>session</th>{th}</tr>{detail}</table></div></details>'''
     if ch and small:
         html += (f"<ul><li><b>No gain:</b> keeping the first 4 tokens changes the compression ratio by at most "
                  f"{max(small):.2f}% in every setting, and keeping 256 raises it by at most {max(x for *_, k, x in ch if k == 256):.2f}% and lowers it by up to "
-                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> a rebuild runs a fresh prefill over the kept tokens, so whatever token comes first serves as the attention sink, and kept early tokens only take room from recent text. The KV cache shift keeps entries computed mid-sequence instead, and there 4 sink tokens are needed (<a href=\"#sec-2-6\">Sec. 2.6</a>).</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
+                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> a rebuild runs a fresh prefill over the kept tokens, so whatever token comes first serves as the attention sink, and kept early tokens only take room from recent text. The KV cache shift keeps entries computed mid-sequence instead, and there 4 sink tokens are needed (<a href=\"#sec-1-6\">Sec. 1.6</a>).</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
                  f"{done[(SETS1M, 2048, 0)]['ratio']:.2f} with 2,048 tokens against {done[(SETS1M, 8192, 0)]['ratio']:.2f} with 8,192 at 1 MB), "
                  f"at 2.6x the zip time.</li></ul>") if (SETS1M, 2048, 0) in done and (SETS1M, 8192, 0) in done else ""
     return html, f"attention-sink ablation: {cost_txt} (jobs {jobs})"
@@ -111,7 +111,7 @@ def gm(xs):
 
 
 def effect(S, c):
-    """'ratio X, zip Y, unzip Z' changes of config c against the baseline, per part (Table 3 numbers)."""
+    """'ratio X, zip Y, unzip Z' changes of config c against the baseline, per part (Table 1 numbers)."""
     out = []
     for part, name in (("enwik8", "enwik8"), ("pairlogs", "PairLogsLong")):
         x, b = S.get((part, c)), S.get((part, "baseline"))
@@ -127,45 +127,46 @@ def effect(S, c):
 
 
 def main():
-    from long_bench_table import load, stats
+    from long_bench_table import collapse_h3, load, stats
     S = {k: stats(v) for k, v in load().items()}
     sink, sink_cost = sink_section()
     body = f'''{START}
-<h3 id=sec-2-1>2.1 Induction lookup coding</h3>
+<h3 id=sec-1-1>1.1 Induction lookup coding</h3>
 <ul>
 <li><b>Idea:</b> a forward over a few tokens costs little more than over one, so both sides guess the next K&minus;1 tokens from the latest earlier occurrence of the last few coded tokens, check them in one forward and code tokens while the guesses hold. Both sides issue identical model calls, so it is lossless by construction (<code>induction_lookup=K</code>, <code>logpile/induction_lookup.py</code>; <a href="00_algorithm.html#sec-2-1">report 00</a>).</li>
-<li><b>Result</b> (K=16, <a href="#tab-3">Table 3</a>; change against the one-forward zip): {effect(S, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it.</li>
+<li><b>Result</b> (K=16, <a href="#tab-1">Table 1</a>; change against the one-forward zip): {effect(S, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it.</li>
 </ul>
-<h3 id=sec-2-2>2.2 Chunked parallel zip</h3>
+<h3 id=sec-1-2>1.2 Chunked parallel zip</h3>
 <ul>
 <li><b>Idea:</b> zip scores C tokens per forward in fixed-shape chunks, so every forward has a shape unzip can reproduce; unzip guesses a chunk by induction lookup and re-runs it after a wrong guess (<code>chunk=C</code>, <code>logpile/parallel.py</code>).</li>
-<li><b>Result</b> (C=32, <a href="#tab-3">Table 3</a>): {effect(S, "chunk")}. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
+<li><b>Result</b> (C=32, <a href="#tab-1">Table 1</a>): {effect(S, "chunk")}. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
 </ul>
-<h3 id=sec-2-3>2.3 Attention sinks</h3>
+<h3 id=sec-1-3>1.3 Attention sinks</h3>
 <ul>
 <li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content; <code>sink=S</code> keeps the first S tokens in every rebuilt window (S is stored in the header).</li>
-<li><b>Result</b> (S=4, <a href="#tab-3">Table 3</a>): {effect(S, "sink")}; <a href="#tab-4">Table 4</a> adds sink 256, window 2,048 and the first 1 MB.</li>
+<li><b>Result</b> (S=4, <a href="#tab-1">Table 1</a>): {effect(S, "sink")}; <a href="#tab-2">Table 2</a> adds sink 256, window 2,048 and the first 1 MB.</li>
 </ul>
 {sink}
-<h3 id=sec-2-4>2.4 Minified JSON</h3>
+<h3 id=sec-1-4>1.4 Minified JSON</h3>
 <ul>
 <li><b>Idea:</b> the sessions are JSON Lines written with the <code>json.dumps</code> default separators (<code>", "</code>, <code>": "</code>), which can be removed before compression and restored byte for byte (<code>datasets.minify</code> / <code>unminify</code>; JSON nested inside strings is left alone).</li>
-<li><b>Result</b> (PairLogsLong, <a href="#tab-3">Table 3</a>; ratio against the stored bytes): {effect(S, "minify")}.</li>
+<li><b>Result</b> (PairLogsLong, <a href="#tab-1">Table 1</a>; ratio against the stored bytes): {effect(S, "minify")}.</li>
 </ul>
-<h3 id=sec-2-5>2.5 Token match model</h3>
+<h3 id=sec-1-5>1.5 Token match model</h3>
 <ul>
 <li><b>Idea:</b> as in lpaq and cmix, look up the last 3 tokens in the whole coded history, beyond the context window, and add probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (<code>match=True</code>, <code>MatchModel</code> in <code>logpile/_batch.py</code>; integer state and one float32 addition, so zip and unzip stay identical).</li>
-<li><b>Result</b> (<a href="#tab-3">Table 3</a>): {effect(S, "match")}. SmolLM2&rsquo;s window already holds the recent repeats, and the boost takes probability mass from its better guesses; off.</li>
+<li><b>Result</b> (<a href="#tab-1">Table 1</a>): {effect(S, "match")}. SmolLM2&rsquo;s window already holds the recent repeats, and the boost takes probability mass from its better guesses; off.</li>
 </ul>
 {END}
 '''
+    body = collapse_h3(body[:-len(END) - 2]) + END + "\n"  # each subsection collapsed (the END marker stays outside)
     html = REPORT.read_text()
     if START in html:
         a, b = html.index(START), html.index(END) + len(END) + 1
     else:
         a = b = html.index("<h2 id=sec-next-steps>")
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 2.1-2.5;", sink_cost)
+    print("wrote Sec. 1.1-1.5;", sink_cost)
 
 
 if __name__ == "__main__":

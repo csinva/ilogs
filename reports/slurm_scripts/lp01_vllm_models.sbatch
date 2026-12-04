@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Which small LMs work with the GPU coder (vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100): data/benchmarks/vllm_models.py,
-# one engine per model, nine 8 KB inputs of report 01 Table 1. Submit from the repo root:
+# one engine per model, the 10 KB inputs of report 01 Table 3. Submit from the repo root:
 #   MODELS="Qwen/Qwen3-0.6B HuggingFaceTB/SmolLM2-135M" sbatch reports/slurm_scripts/lp01_vllm_models.sbatch
 # One results file per model, one entry per dataset set; recorded sets are skipped unless FORCE=1 (SETS="loghub-8k ..." to pick).
 #SBATCH --job-name=lp01-vllm-models

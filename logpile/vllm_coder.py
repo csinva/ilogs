@@ -1,7 +1,7 @@
 """Parallel-forward zip on GPU with vLLM: zip scores each segment in one prefill, unzip is ordinary token-by-token decoding.
 
 Lossless only if prefill and decode give bit-identical logits. vLLM's batch-invariant mode (VLLM_BATCH_INVARIANT=1)
-gives that for Qwen3 (report 01, Sec. 4), within one vLLM version, GPU type, model and engine config. So the engine
+gives that for Qwen3 (report 01, Sec. 3.2), within one vLLM version, GPU type, model and engine config. So the engine
 config is part of the format: `fingerprint()` hashes it into the header and unzip refuses a mismatch.
 
 Format: text -> tokens (the model's tokenizer, no special tokens), cut into independent segments of at most `segment`

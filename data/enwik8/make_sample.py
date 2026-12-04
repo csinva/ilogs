@@ -6,7 +6,7 @@ checked). The sample is N slices of SLICE bytes, slice k starting at the first "
 to a line end, written to data/sample_texts/enwik8_<k>.xml. Set ids: enwik8-10k (first 10,000 bytes of each slice, report 01
 Sec. 1), enwik8-full (the whole slices), enwik8-100k.
 --long: the same N slice starts, SLICE_LONG bytes each (1 MB, cut back to a line end), written to LONG_DIR on /data20
-(set enwik8_long-1m, report 01 Sec. 2 at 1 MB).
+(set enwik8_long-1m, report 01 Sec. 1 at 1 MB).
 Run: .venv/bin/python data/enwik8/make_sample.py [--long]
 """
 import hashlib, sys
