@@ -94,7 +94,7 @@ def main():
              "<li><strong>logpile on CPU:</strong> fp32 weights with the shape-invariant kernels of <code>logpile/invariant</code>, which make one "
              "forward over N tokens give the bitwise logits of N one-token steps; <code>tests/test_prefill_zip.py</code> checks that the one-forward "
              "zip writes exactly the bytes of the sequential encoder. GPT-2 rebuilds its 1,024-token context as it fills; the others see "
-             "all 10 KB at once. The token match model (<code>match=True</code>) is an ablation, <a href=\"#sec-2-6\">Sec. 2.6</a>.</li>"
+             "all 10 KB at once. The token match model (<code>match=True</code>) is an ablation, <a href=\"#sec-2-5\">Sec. 2.5</a>.</li>"
              f"<li><strong>logpile on GPU:</strong> {cfg['gpu']}, vLLM {cfg['vllm']} with <code>VLLM_BATCH_INVARIANT=1</code>, bf16 weights "
              "(<a href=\"#sec-3\">Sec. 3</a>).</li>"
              "<li><strong>Chat sessions:</strong> one session per agent (SWE-chat: Claude Code, Codex; PairLogs: OpenCode, Cursor), for each "

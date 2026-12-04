@@ -1,4 +1,4 @@
-"""Render report 01's Sec. 3.2 (bit-identical prefill and decode in vLLM: Table 14) from data/benchmarks/results/vllm_bitwise/*.json.
+"""Render report 01's Sec. 3.2 (bit-identical prefill and decode in vLLM: Table 6) from data/benchmarks/results/vllm_bitwise/*.json.
 
 Replaces the block between the vllm-bitwise markers in reports/01_basic_benchmarking.html; rerun after
 reports/slurm_scripts/lp01_vllm_bitwise.sbatch (STAGE=1: 256-token prompts, both models; STAGE=2: 1,500-token prompts).
@@ -63,9 +63,9 @@ def main():
 <ul>
 <li><b>Requirement:</b> parallel-forward zip is lossless only if prefill and decoding give bit-identical next-token probabilities. Stock kernels pick different reduction orders for different shapes (on CPU, MKL switches matrix-product kernel at 8 rows or fewer; GPT-2 probabilities differ by up to 3.7e-5).</li>
 <li><b>Fix:</b> vLLM&rsquo;s batch-invariant mode (<code>VLLM_BATCH_INVARIANT=1</code>) fixes the reduction order.</li>
-<li><b>Test (<a href="#tab-14">Table 14</a>):</b> decode 128 tokens after a prompt, score the same tokens in one prefill, and require the top-20 logprobs of every decoded position to match exactly.</li>
+<li><b>Test (<a href="#tab-6">Table 6</a>):</b> decode 128 tokens after a prompt, score the same tokens in one prefill, and require the top-20 logprobs of every decoded position to match exactly.</li>
 </ul>
-<div class=wide><table id=tab-14><caption><b>Table 14.</b> Prefill against decode logprobs in vLLM, one GPU ({env}, bf16 weights,
+<div class=wide><table id=tab-6><caption><b>Table 6.</b> Prefill against decode logprobs in vLLM, one GPU ({env}, bf16 weights,
 prefix caching off). Per Loghub sample file (the four logs) the prompt is its first 256 or 1,500 tokens;
 128 tokens are decoded greedily. Bitwise columns: positions whose top-20 logprobs are exactly equal (any logit difference moves the
 normaliser and so every logprob), red where not all are. <i>decode = prefill</i>: the decoded tokens against one prefill of prompt +
@@ -101,7 +101,7 @@ issue for it. A CPU route that handles these layers is being explored separately
         body += "\n\n"
     html = html[:a] + body + html[b:]
     REPORT.write_text(html)
-    print("wrote Sec. 3 / Table 14; zip speedups:", {k: round(v, 1) for k, v in speed.items()})
+    print("wrote Sec. 3 / Table 6; zip speedups:", {k: round(v, 1) for k, v in speed.items()})
 
 
 if __name__ == "__main__":

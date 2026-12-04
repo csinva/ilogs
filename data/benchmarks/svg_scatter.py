@@ -1,5 +1,5 @@
 """Inline SVG scatter panel for the report generators: log-scale x, linear y, one coloured dot per point with a hover title,
-labels placed next to their dots without overlapping each other or other dots (leader lines when a label has to move away).
+labels placed next to their dots (touching dots share one label, "name +k") without overlapping each other or other dots (leader lines when a label has to move away).
 Used by data/benchmarks/long_bench_table.py (report 01 Fig. 2); same look as Fig. 1 (data/benchmarks/fig_tradeoff.py).
 """
 import html
@@ -12,9 +12,9 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
     """pts: [dict(label, x, y, color, tip)]; xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines."""
     L, R, Tp, B = 46, 18, 26, 40
     lo = math.floor(math.log10(min(p["x"] for p in pts)))
-    hi = math.ceil(math.log10(max(p["x"] for p in pts)))
+    hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3)  # room for labels right of the slowest dot
     ylo = math.floor(min(p["y"] for p in pts) / ystep) * ystep
-    yhi = math.ceil(max(p["y"] for p in pts) / ystep) * ystep
+    yhi = math.ceil(max(p["y"] for p in pts) / ystep + 0.4) * ystep  # room for labels above the best dot
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - (v - ylo) / (yhi - ylo)) * (H - Tp - B)  # noqa: E731
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
@@ -32,6 +32,18 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              f'{E(ylabel)}</text>')
     xy = [(X(p["x"]), Y(p["y"])) for p in pts]
+    # dots that touch (centres under 10 px apart, chained) share one label: the first point's, with "+k" for the others
+    grp = list(range(len(pts)))
+    find = lambda i: i if grp[i] == i else find(grp[i])  # noqa: E731
+    for i in range(len(pts)):
+        for k in range(i):
+            if math.hypot(xy[i][0] - xy[k][0], xy[i][1] - xy[k][1]) < 10:
+                a, b = sorted((find(i), find(k)))
+                grp[b] = a  # the root stays the earliest point
+    size = {}
+    for i in range(len(pts)):
+        size[find(i)] = size.get(find(i), 0) + 1
+    text = {i: pts[i]["label"] + (f" +{size[i] - 1}" if size[i] > 1 else "") for i in range(len(pts)) if find(i) == i}
     dots = [(x - 7, y - 7, x + 7, y + 7) for x, y in xy]
     labels, leaders, place = [], [], {}
     inside = lambda q, b: b[0] < q[0] < b[2] and b[1] < q[1] < b[3]  # noqa: E731
@@ -54,15 +66,18 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
                 return False
         return True
 
-    for i in sorted(range(len(pts)), key=lambda i: -pts[i]["y"]):
+    for i in sorted(text, key=lambda i: -pts[i]["y"]):
         x, y = xy[i]
-        w = 6.6 * len(pts[i]["label"]) + 6
+        w = 6.1 * len(text[i]) + 6
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - w / 2, y - 11), (x - w / 2, y + 19)]
-        far = [(x + dx, y + dy) for dy in range(-130, 131, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w)]
+        far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
         cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
         ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly <= H - B - 2]
-        lx, ly = next(((lx, ly) for lx, ly in ok if free(i, (lx - 1, ly - 11, lx + w + 1, ly + 3))), ok[0] if ok else cands[0])
+        def clash(c):  # fallback when no spot is free: least label area overlapped
+            b = (c[0] - 1, c[1] - 11, c[0] + w + 1, c[1] + 3)
+            return sum(max(0, min(b[2], q[2]) - max(b[0], q[0])) * max(0, min(b[3], q[3]) - max(b[1], q[1])) for q in labels + dots)
+        lx, ly = next(((lx, ly) for lx, ly in ok if free(i, (lx - 1, ly - 11, lx + w + 1, ly + 3))), min(ok, key=clash) if ok else cands[0])
         box = (lx - 1, ly - 11, lx + w + 1, ly + 3)
         labels.append(box)
         end = leader(x, y, box)
@@ -71,13 +86,16 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
         place[i] = (lx, ly, w)
     for i, p in enumerate(pts):
         x, y = xy[i]
+        dot = (f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
+               f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{p["color"]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>')
+        if i not in place:
+            o.append(dot)
+            continue
         lx, ly, w = place[i]
         ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10), ly + 2)
         crowded = any(math.hypot(x - u, y - v) < 14 for k, (u, v) in enumerate(xy) if k != i)  # say which dot a label belongs to
         if math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6):
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
-        o.append(f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
-                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{p["color"]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>'
-                 f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{E(p["label"])}</text>')
+        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{E(text[i])}</text>')
     o.append("</svg>")
     return "".join(o)

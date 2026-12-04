@@ -2,12 +2,14 @@
 changes). No results: measurements live in report 01. Then rebuilds reports/index.html.
   .venv/bin/python -m logpile.report_00
 """
-import html, os, subprocess
+import html, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "reports", "00_algorithm.html")
 E = html.escape
 R01 = "01_basic_benchmarking.html"
+sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
+from vllm_models_list import table_html  # noqa: E402  (Table 1: models tested on CPU and GPU)
 
 
 def fig_pipeline():
@@ -48,30 +50,42 @@ CHANGES = [
     ("sep", "Compression"),
     ("Model choice", "(any HF causal LM)",
      "The coder adds almost nothing over the model&rsquo;s cross-entropy, so the model sets the size; a long context matters most "
-     "for logs (SmolLM2-135M: 8,192 tokens).", "SmolLM2-135M"),
+     "for logs (SmolLM2-135M: 8,192 tokens). Only Qwen3-0.6B round-trips on the GPU coder "
+     f'(<a href="#tab-1">Table 1</a>).', "benchmarks: SmolLM2-135M (CPU), Qwen3-0.6B (GPU)"),
     ("Token match model (<code>match=True</code>)", "<code>_batch.py: MatchModel</code>",
      "Adds probability to the token that followed the last earlier repeat. Helps short-context models only.", "off"),
+    ("Attention sinks (<code>sink=S</code>)", "<code>_batch.py: Context</code>",
+     "Keep the first S tokens in every rebuilt window (StreamingLLM). Alone it leaves the ratio unchanged; it matters with the "
+     f'cache shift (<a href="{R01}#sec-2-3">report 01, Sec. 2.3</a>).', "off"),
     ("sep", "Speed"),
     ("Induction lookup coding (<code>induction_lookup=K</code>)", "<code>induction_lookup.py</code>",
      "Guess up to K&minus;1 tokens from earlier repeats and check them in one forward (<a href=\"#sec-2-1\">Sec. 2.1</a>).",
-     "default K=16"),
+     "off"),
+    ("Chunked zip (<code>chunk=C</code>)", "<code>parallel.py</code>",
+     "Zip C tokens per forward; unzip re-runs each forward with guessed inputs. Replaced by the parallel-forward zip "
+     f'(<a href="{R01}#sec-2-2">report 01, Sec. 2.2</a>).', "off"),
     ("Preallocated KV cache", "<code>_cache.py</code>", "In-place writes instead of <code>torch.cat</code> per forward; same bits.",
      "default"),
-    ("Parallel-forward zip", "(in progress)",
-     "Zip in one forward over the whole input, unzip by ordinary decoding (<a href=\"#sec-2-2\">Sec. 2.2</a>).", "main line"),
+    ("Parallel-forward zip, CPU (<code>parallel_zip=True</code>)", "<code>prefill.py</code>, <code>invariant/</code>",
+     "Zip scores each context window in one forward, unzip decodes token by token; fixed-order kernels make the two bitwise "
+     "equal (<a href=\"#sec-2-2\">Sec. 2.2</a>).", "off; on in every benchmark"),
+    ("Parallel-forward zip, GPU", "<code>vllm_coder.py: VllmCoder</code>",
+     "The same on one GPU with vLLM&rsquo;s batch-invariant mode: independent segments of up to 8,192 tokens, all zipped in one "
+     "batch and unzipped in one batch (<a href=\"#sec-2-2\">Sec. 2.2</a>).", "separate coder"),
     ("KV cache shift (<code>shift=True</code>)", "<code>_cache.py: PreallocLayer.shift</code>",
      "When the window fills, drop the oldest cache entries and rotate the kept keys back to their new positions instead of "
      "re-prefilling the kept tokens; rotary-position models only (not GPT-2). With 4 sink tokens kept, zip is 43% to 49% faster "
      "on 100 KB inputs for a ratio at most 0.3% lower; with no sink the ratio drops by about 30% "
-     f'(<a href="{R01}#sec-2-7">report 01, Sec. 2.7</a>).', "off"),
+     f'(<a href="{R01}#sec-2-6">report 01, Sec. 2.6</a>).', "off"),
     ("Multi-stream batching (<code>streams=N</code>)", "<code>codec.py</code>",
      "Code N segments in lockstep batches; each starts with no context, so logs get larger.", "off"),
 ]
 
 
 def tab_changes():
-    o = ['<div class=wide><table id=tab-1 class=text><caption><b>Table 1.</b> What logpile changes in gptzip. <i>Where</i>: file '
-         'under <code>logpile/</code>. <i>Status</i>: <b>default</b> = on by default, <b>off</b> = available, not recommended. '
+    o = ['<div class=wide><table id=tab-3 class=text><caption><b>Table 3.</b> What logpile changes in gptzip. <i>Where</i>: file '
+         'under <code>logpile/</code>. <i>Status</i>: <b>default</b> = on by default, <b>off</b> = an option of <code>ArithmeticCoder</code>, '
+         'off by default. Nothing else aids compression by default: no dictionary, no text transform, no second compressor. '
          f'Sizes and zip / unzip times for each are in <a href="{R01}">report 01</a>.</caption>'
          '<tr><th>change</th><th>where</th><th>what it does</th><th>status</th></tr>']
     for r in CHANGES:
@@ -80,25 +94,58 @@ def tab_changes():
     return "".join(o) + "</table></div>"
 
 
+CPU_GPU = [  # (aspect, CPU: ArithmeticCoder(parallel_zip=True), GPU: VllmCoder)
+    ("Code", "<code>codec.py</code>, <code>prefill.py</code>, <code>invariant/</code>", "<code>vllm_coder.py</code>"),
+    ("Weights and kernels", "fp32; fixed-order kernels make one forward over N tokens equal N one-token steps bitwise",
+     "bf16; vLLM 0.31 with <code>VLLM_BATCH_INVARIANT=1</code>, so prefill and decode logits are bitwise equal"),
+    ("Context on long inputs", "One window as long as the model allows (SmolLM2-135M: 8,192 tokens); when full it is rebuilt "
+     "from the last 3/4 and coding goes on", "Independent segments of at most 8,192 tokens, each coded with only its own earlier "
+     "tokens as context: context is lost at every boundary"),
+    ("Probabilities to integers", "float32 softmax, float64 cumulative sum; at least 2 counts per token, total 2<sup>30</sup>",
+     "Integer counts <code>floor(exp(logit &minus; max) &times; 2<sup>24</sup>)</code>, summed exactly on the GPU; at least 2 "
+     "counts per token, total 2<sup>30</sup>; only the coded token&rsquo;s two bounds go to the host"),
+    ("Unzip token search", "Binary search over the full CDF on the host (<code>native/range.c</code>)", "On the GPU, two levels: every 512th cumulative count, then the "
+     "512 entries of that block"),
+    ("Container", "<code>LC\\x03</code>, a flags byte, window, keep and stream lengths (about 10 bytes)",
+     "<code>LPV1</code>, an 8-byte hash of the engine config (unzip refuses another model, vLLM version, GPU type or segment "
+     "length), then about 4 bytes per segment"),
+    ("Batching in the benchmarks", "One input at a time", "Every segment of every input of a dataset in one batch"),
+    ("Models that round-trip", "GPT-2, SmolLM2-135M, Qwen3-0.6B", "Qwen3-0.6B only"),
+]
+
+
+def tab_cpu_gpu():
+    o = ['<div class=wide><table id=tab-2 class=text><caption><b>Table 2.</b> The two parallel-forward coders: CPU '
+         '(<code>ArithmeticCoder(parallel_zip=True)</code>) and GPU (<code>VllmCoder</code>). Both zip in one forward per window '
+         'or segment, unzip one token per step, and use the same 32-bit range coder. On inputs that fit one window or segment '
+         f'(the 10 KB inputs of <a href="{R01}#tab-1">report 01, Table 1</a>) they differ only by precision and rounding: '
+         'Qwen3-0.6B ratio 15.8 on CPU, 15.7 on GPU.</caption><tr><th>aspect</th><th>CPU</th><th>GPU</th></tr>']
+    o += [f"<tr><td>{a}</td><td>{c}</td><td>{g}</td></tr>" for a, c, g in CPU_GPU]
+    return "".join(o) + "</table></div>"
+
+
 def page():
     now = subprocess.run(["date", "+%Y-%m-%d %H:%M"], capture_output=True, text=True,
                          env={**os.environ, "TZ": "America/New_York"}).stdout.strip()
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>logpile algorithm</title><link rel=stylesheet href="theme.css"><style>
-table.text td:nth-child(3){{min-width:30ch;max-width:62ch}} ol.steps li{{margin:.15rem 0}}</style></head><body>
+table.text td:nth-child(3){{min-width:30ch;max-width:62ch}} #tab-2 td:nth-child(2){{max-width:48ch}} ol.steps li{{margin:.15rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
 <h1>00. The algorithm: an overview</h1>
 <p class=box><b>Summary.</b> logpile compresses text losslessly by letting a language model predict each next token and coding
 the actual token with an arithmetic coder, so likely text costs few bits. It starts from gptzip, whose coder is already within
 1 bit of the model&rsquo;s cross-entropy, and changes what surrounds it: any input length, a self-contained file format, a
-long-context model, and fewer model forwards per token (<a href="#tab-1">Table 1</a>). The main open problem is speed: coding needs
+long-context model, and fewer model forwards per token (<a href="#tab-3">Table 3</a>). The main open problem is speed: coding needs
 one forward per token, on both zip and unzip. Results are in <a href="{R01}">report 01</a>. Generated {now} ET.</p>
 <ul class=lead>
 <li><b>Code:</b> logpile in <code>logpile/</code>; upstream <a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a>
 (commit <code>1c3a8e7</code>, Apache-2.0) unmodified in <code>logpile/reference/gptzip</code>.</li>
-<li><b>Layout:</b> the coding loop in <a href="#sec-1">Sec. 1</a>; logpile&rsquo;s changes in <a href="#sec-2">Sec. 2</a>
-(<a href="#tab-1">Table 1</a>).</li>
+<li><b>Layout:</b> below, the models tested on CPU and GPU (<a href="#tab-1">Table 1</a>) and how the two coders differ
+(<a href="#tab-2">Table 2</a>); the coding loop in <a href="#sec-1">Sec. 1</a>; logpile&rsquo;s changes in <a href="#sec-2">Sec. 2</a>
+(<a href="#tab-3">Table 3</a>).</li>
 </ul>
+{table_html()}
+{tab_cpu_gpu()}
 
 <h2 id=sec-1>1. The coding loop (gptzip)</h2>
 <figure id=fig-1><figcaption>Fig. 1. One iteration per token; encoder and decoder run the same loop.</figcaption>
@@ -112,8 +159,9 @@ token, so no token gets zero width.</li>
 the token&rsquo;s slice; the decoder finds the slice that holds the code value, which gives the token.</li>
 </ol>
 <p><b>Determinism.</b> The decoder must compute the encoder&rsquo;s probabilities bit for bit, so both run the same calls on the same
-software and hardware type. That is also why zip cannot simply score the known text in one forward: a full-sequence forward and
-one-token steps use different kernels and differ by up to 3.7e-5 in probability.</p>
+software and hardware type. That is also why zip cannot simply score the known text in one forward with stock kernels: a
+full-sequence forward and one-token steps use different kernels and differ by up to 3.7e-5 in probability
+(<a href="#sec-2-2">Sec. 2.2</a> fixes this).</p>
 <details class=more><summary>Numerical safety of the coder</summary>
 <p>Every token keeps an interval of at least 2 integers and the bounds cannot overflow, so the coder is lossless; it emits 716 bits
 for 716.8 bits of GPT-2 cross-entropy on 712 tokens and takes under 1% of run time. The 2-count floor costs under 0.001 bits per
@@ -126,26 +174,29 @@ deterministic, and the exact form would change the format.</p></details>
 <p>A forward over a few tokens costs little more than over one, because time goes to reading the weights. Both sides guess the next
 K&minus;1 tokens by finding the latest earlier occurrence of the last few coded tokens and copying what followed; one forward checks
 all guesses; tokens are coded while the guesses hold. The guesses depend only on tokens already coded, so both sides make identical
-calls and the scheme is lossless under gptzip&rsquo;s own premise. It pays on repetitive logs and is described in
-<a href="{R01}#sec-2-1">report 01, Sec. 2.1</a>.</p>
+calls and the scheme is lossless under gptzip&rsquo;s own premise. Against the sequential coder it pays on repetitive logs, but
+the parallel-forward zip is faster still (zip about 4.5x slower than it on 100 KB agent sessions;
+<a href="{R01}#sec-2-1">report 01, Sec. 2.1</a>), so it is off.</p>
 <h3 id=sec-2-2>2.2 Parallel-forward zip</h3>
 <p>The encoder knows every token, so zip could score the whole input in one forward while unzip keeps decoding one token at a time.
-This needs a model whose full-sequence forward and one-token steps give identical bits, which stock kernels do not. The current
-attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="{R01}#sec-3">report 01, Sec. 3</a>); a first
-version with fixed-shape chunks is an ablation (<a href="{R01}#sec-2-3">Sec. 2.3</a>).</p>
+This needs a model whose full-sequence forward and one-token steps give identical bits, which stock kernels do not. Two
+implementations do it (<a href="#tab-2">Table 2</a>); a first version with fixed-shape chunks is an ablation (<a href="{R01}#sec-2-2">report 01, Sec. 2.2</a>).</p>
 
 <h2 id=sec-3>3. Next steps</h2>
 <ul>
-<li>Bitwise-equal prefill and decode, first on GPU, then the parallel-forward zip on the models of the congruent decoding plan.</li>
+<li>The GPU coder on more models: of five tried, only Qwen3-0.6B round-trips (<a href="#tab-1">Table 1</a>).</li>
 <li>Confidence-aware mixing for the match model; exact integer scaling in <code>range.c</code> (a format change).</li>
 <li><b>Window rebuild cost.</b> Each rebuild re-prefills 3/4 of the window, about 3 rows per new token. That is 9% to 18% of
 unzip time (a batched prefill row costs 20x to 40x less than a decode step) but 53% to 74% of one-forward zip time, by the
-fitted costs of <a href="{R01}#tab-2">report 01, Table 2</a>. The cache shift (<a href="#tab-1">Table 1</a>; with 4 sink
+fitted costs of <a href="{R01}#tab-2">report 01, Table 2</a>. The cache shift (<a href="#tab-3">Table 3</a>; with 4 sink
 tokens) removes most of that zip cost; two other options to measure:
 <ul><li>keep less at each rebuild (<code>keep</code> = window / 2: about 1 rebuilt row per new token instead of 3, at the cost of
 a shorter context right after each rebuild);</li>
 <li>a longer window: fewer rebuilds, but every decode step attends over a longer cache (Qwen3-0.6B&rsquo;s 40,960 tokens is
 part of why it is the slowest model on CPU).</li></ul></li>
+<li><b>Cache shift on GPU.</b> The vLLM coder never slides a window (segments of at most 8,192 tokens fit Qwen3-0.6B&rsquo;s
+context), so the shift does not speed it up; a GPU sliding-window mode with the shift and 4 sinks would let segments run longer
+than the context, which raises the ratio rather than the speed.</li>
 <li><b>GPU unzip throughput.</b> On the vLLM coder, unzip reaches at most 3.5% MFU (<a href="{R01}#tab-3">report 01, Table 3</a>):
 each decode step waits for the range decoder on the host before the next token is known, so it costs about twice a plain vLLM
 decode step of the same batch, and only about 60 segments of 8,192 tokens fit in KV memory at once. Options: run the range decoder
@@ -157,7 +208,7 @@ on the GPU (per-sequence integer state, no host round trip per step), and choose
 cost are in <a href="{R01}">report 01</a>.</p></details>
 <details><summary>Reproducibility</summary>
 <p>Regenerate: <code>.venv/bin/python -m logpile.report_00</code> (no inputs).</p>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile, write reports/00_algorithm.html with a generator logpile/report_00.py: a compact overview, no results. Describe the gptzip coding loop (jxmorris12/gptzip @ 1c3a8e7, copy in logpile/reference/gptzip: one CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and at least 2 counts per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, the determinism requirement, numerical safety in a collapsed note), then a table of logpile's changes (sliding window, container, int8 engine, model choice, match model, induction lookup coding = induction_lookup=K in logpile/induction_lookup.py, preallocated KV cache, KV cache shift = shift=True, parallel-forward zip, multi-stream batching) and two short subsections on induction lookup coding and parallel-forward zip, linking to reports/01_basic_benchmarking.html for every measurement; end with next steps, including the window rebuild cost and the options keep = window / 2 and a longer window, and GPU unzip throughput (a range decoder on the GPU; segment length). Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile, write reports/00_algorithm.html with a generator logpile/report_00.py: a compact overview, no results. At the top, after the lead bullets: Table 1, the LMs tested (GPT-2, gpt2-xl, SmolLM2-135M, Qwen3-0.6B, Qwen3.5-0.8B) with parameters, context, CPU and GPU status (works with the ratio of report 01 Table 1, or fails / not run) and a one-line reason for each failure, rendered by table_html() in data/benchmarks/vllm_models_list.py from data/benchmarks/results/vllm_models/ and data/benchmarks/sec1_data.py, models not yet run in collapsed notes; right below it Table 2, how the CPU coder (parallel_zip=True) and the GPU coder (logpile/vllm_coder.py) differ: weights and kernels, context on long inputs (sliding window vs independent 8,192-token segments), probabilities to integers, unzip token search, container, batching, models that round-trip. Then Describe the gptzip coding loop (jxmorris12/gptzip @ 1c3a8e7, copy in logpile/reference/gptzip: one CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and at least 2 counts per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, the determinism requirement, numerical safety in a collapsed note), then a table of logpile's changes (sliding window, container, int8 engine, model choice, match model, attention sinks = sink=S, induction lookup coding = induction_lookup=K in logpile/induction_lookup.py, chunked zip = chunk=C, preallocated KV cache, KV cache shift = shift=True, parallel-forward zip on CPU = parallel_zip=True and on GPU = logpile/vllm_coder.py, multi-stream batching; say nothing else aids compression by default) and two short subsections on induction lookup coding and parallel-forward zip (CPU invariant kernels; GPU segments, on-GPU integer CDF, two-level search, config fingerprint), linking to reports/01_basic_benchmarking.html for every measurement; end with next steps, including the window rebuild cost and the options keep = window / 2 and a longer window, and GPU unzip throughput (a range decoder on the GPU; segment length). Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>

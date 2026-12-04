@@ -7,13 +7,16 @@ Parts (data/benchmarks/datasets.py):
 Configs (CONFIGS; all lossless, all part of the container format):
   baseline   parallel_zip=True: zip scores each context window in one forward, unzip decodes token by token
   induction  induction_lookup=16 (Sec. 2.1-2.2): sequential zip and unzip, up to 15 guessed tokens checked per forward
-  chunk      chunk=32 (Sec. 2.3): zip codes 32 tokens per forward, unzip re-runs a chunk after a wrong guess
-  sink       parallel_zip=True, sink=4 (Sec. 2.4): keep the first 4 tokens in every rebuilt context
-  minify     parallel_zip=True on the minified JSON (Sec. 2.5; pairlogs only), restored exactly by datasets.unminify
-  match      parallel_zip=True, match=True (Sec. 2.6): token match model over the whole history
+  chunk      chunk=32 (Sec. 2.2): zip codes 32 tokens per forward, unzip re-runs a chunk after a wrong guess
+  sink       parallel_zip=True, sink=4 (Sec. 2.3): keep the first 4 tokens in every rebuilt context
+  minify     parallel_zip=True on the minified JSON (Sec. 2.4; pairlogs only), restored exactly by datasets.unminify
+  match      parallel_zip=True, match=True (Sec. 2.5): token match model over the whole history
   shift      parallel_zip=True, shift=True: when the window fills, drop old entries from the KV cache and rotate the kept keys
              to their new positions instead of re-prefilling the kept tokens (logpile/_cache.py PreallocLayer.shift)
   shift_sink the same with sink=4; shift_sink_k7: also keep 7/8 of the window (7,168 tokens) instead of 3/4
+  classical  the classical compressors of report 01 Table 1 with timing.py's settings (gzip -9, xz -9e, brotli -q11, PPMd o32,
+             paq8px -8L / -8LT), and zstd -19 --long without a dictionary (Table 1 trains one on the same file after the first
+             10 KB, which here would overlap the input); in-process ones median of 5, CLIs one run with process start
 Every input is zipped (ratio = stored bytes / compressed bytes, zip time); the first --unzip inputs of each part are also
 unzipped (round-trip check and unzip time). One result file per part and config,
 data/benchmarks/results/long_bench/<part>__<config>.json, saved after each input (a requeued job resumes; --force reruns).
@@ -43,7 +46,8 @@ def inputs(part):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--part", choices=PARTS, required=True); ap.add_argument("--config", choices=CONFIGS, required=True)
+    ap.add_argument("--part", choices=PARTS, required=True)
+    ap.add_argument("--config", choices=list(CONFIGS) + ["classical"], required=True)
     ap.add_argument("--threads", type=int, default=8); ap.add_argument("--unzip", type=int, default=1)
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
@@ -53,6 +57,8 @@ def main():
     res = json.loads(out.read_text()) if out.exists() and not a.force else {}
     if res.get("done"):
         print("skip", out.name); return
+    if a.config == "classical":
+        return run_classical(a.part, out)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from logpile import ArithmeticCoder
@@ -89,6 +95,26 @@ def main():
     res.update(done=True, bytes=sum(x["bytes"] for x in f), zipped=sum(x["zipped"] for x in f))
     out.write_text(json.dumps(res, indent=1))
     print("wrote", out.name, flush=True)
+
+
+def run_classical(part, out):
+    """Every classical compressor on every input of the part, zip and unzip timed, round trip checked: one result file."""
+    import tempfile
+    from timing import PAQ, classical, cli
+    cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
+    res = dict(part=part, set=PARTS[part], config="classical", cpu=cpu, host=platform.node(),
+               slurm_jobs=[os.environ.get("SLURM_JOB_ID", "local")], files={})
+    for name, raw in inputs(part).items():
+        r = {k: v for k, v in classical(Path("none.txt"), raw).items() if v is not None}  # .txt: no zstd dictionary
+        with tempfile.TemporaryDirectory() as d:
+            r["zstd -19 --long"] = cli(lambda i, o: ["zstd", "-q", "-19", "--long=27", "--no-check", str(i), "-o", str(o)],
+                                       lambda o, b: ["zstd", "-q", "-d", "--long=27", str(o), "-o", str(b)], raw, ".zst", d)
+        res["files"][name] = dict(bytes=len(raw), methods=r)
+        print(time.strftime("%H:%M:%S"), name, {m: round(len(raw) / v["bytes"], 2) for m, v in r.items()}, flush=True)
+        OUT.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(res, indent=1))
+    res["done"] = True
+    out.write_text(json.dumps(res, indent=1))
+    print("wrote", out.name, "paq8px", PAQ, flush=True)
 
 
 if __name__ == "__main__":

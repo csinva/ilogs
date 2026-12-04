@@ -1,11 +1,10 @@
-"""Render report 01 Sec. 2.4 (attention-sink ablation, Table 10), Sec. 2.5 (JSON minify ablation, Table 11) and Sec. 2.6
-(token match model, Table 12: GPT-2 and SmolLM2-135M with and without match=True on the Sec. 1 inputs, from the timing runs
-read by data/benchmarks/sec1_data.py).
+"""Render report 01 Sec. 2.1-2.5: induction lookup, chunked zip, attention sinks (Table 4), minified JSON and the token match
+model, each with its result on the long-context benchmark of Table 3 (data/benchmarks/long_bench_table.py) as the change
+against the one-forward zip baseline.
 
-Reads data/benchmarks/results/sink/<set>__w<window>_s<sink>.json (data/benchmarks/sink_ablation.py), results/minify/<set>.json
-(data/benchmarks/minify_ablation.py) and the Qwen3-0.6B GPU runs of the chat sessions and their minified twins
-(results/vllm_zip/qwen3-0.6b_seg8192/<set>.json). Whatever result files exist are shown. Replaces the block between the
-ablations-extra markers in reports/01_basic_benchmarking.html (inserted before the Next steps heading on the first run).
+Reads data/benchmarks/results/long_bench/ (via long_bench_table.load) and, for Table 4,
+data/benchmarks/results/sink/<set>__w<window>_s<sink>.json (data/benchmarks/sink_ablation.py). Replaces the block between the
+ablations-extra markers in reports/01_basic_benchmarking.html.
 Usage: python data/benchmarks/ablations_table.py
 """
 import json, math, re, sys
@@ -90,144 +89,74 @@ def sink_section():
                      + "".join(f"<td>{v[k]:.3f}</td>" if k in v else "<td>&ndash;</td>" for k in sinks) + "</tr>"
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
-    html = f'''<div class=wide><table id=tab-10><caption><b>Table 10.</b> Attention sinks (<a href="#sec-2-4">Sec. 2.4</a>): compression ratio
+    html = f'''<div class=wide><table id=tab-4><caption><b>Table 4.</b> Attention sinks (<a href="#sec-2-3">Sec. 2.3</a>): compression ratio
 (input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
 {DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
 against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
 ({tok / us:.0f} tokens/s; 1 MB not unzipped, about 3 h per file). CPU jobs {jobs_range}: {cost_txt}.</caption>
 <tr><th>input</th><th>window / keep</th>{th}</tr>{''.join(rows)}</table></div>
-<details><summary>Table 10 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
+<details><summary>Table 4 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
 <tr><th>input</th><th>window</th><th>agent</th><th>session</th>{th}</tr>{detail}</table></div></details>'''
     if ch and small:
         html += (f"<ul><li><b>No gain:</b> keeping the first 4 tokens changes the compression ratio by at most "
                  f"{max(small):.2f}% in every setting, and keeping 256 raises it by at most {max(x for *_, k, x in ch if k == 256):.2f}% and lowers it by up to "
-                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> StreamingLLM keeps sinks so that "
-                 f"attention stays stable when keys and values are evicted from a running cache. The codec instead rebuilds its cache with a fresh "
-                 f"prefill over the kept tokens (positions renumbered from 0, no start token unless a sink keeps it), which is the paper&rsquo;s "
-                 f"&ldquo;sliding window with re-computation&rdquo; baseline, already stable without sinks; the kept early tokens then only take room "
-                 f"from recent text.</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
+                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> a rebuild runs a fresh prefill over the kept tokens, so whatever token comes first serves as the attention sink, and kept early tokens only take room from recent text. The KV cache shift keeps entries computed mid-sequence instead, and there 4 sink tokens are needed (<a href=\"#sec-2-6\">Sec. 2.6</a>).</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
                  f"{done[(SETS1M, 2048, 0)]['ratio']:.2f} with 2,048 tokens against {done[(SETS1M, 8192, 0)]['ratio']:.2f} with 8,192 at 1 MB), "
                  f"at 2.6x the zip time.</li></ul>") if (SETS1M, 2048, 0) in done and (SETS1M, 8192, 0) in done else ""
     return html, f"attention-sink ablation: {cost_txt} (jobs {jobs})"
-
-
-def minify_section():
-    M = {p.stem: json.loads(p.read_text()) for p in (RES / "minify").glob("*.json")}
-    Z = {s: json.loads(p.read_text()) for s in M if (p := RES / "vllm_zip/qwen3-0.6b_seg8192" / f"{s}.json").exists()}
-    rows, notes = [], []
-    for base, lab in (("swe_chat", "SWE-chat (Claude Code, Codex)"), ("pairlogs", "PairLogs (OpenCode, Cursor)")):
-        o, m = M.get(f"{base}-sessions"), M.get(f"{base}_min-sessions")
-        if not (o and m):
-            continue
-        if not all(r["restored"] for r in m["rows"]):
-            raise SystemExit(f"unminify did not restore {base}")
-        ob, mb = sum(r["bytes"] for r in o["rows"]), sum(r["bytes"] for r in m["rows"])
-        cells_o, cells_m = [f"<td>{ob:,}</td>"], [f"<td>{mb:,} {dd(mb, ob)}</td>"]
-        for k in CLASSICAL:
-            a, b = sum(r[k]["bytes"] for r in o["rows"]), sum(r[k]["bytes"] for r in m["rows"])
-            cells_o.append(f"<td>{ob / a:.3f}</td>"); cells_m.append(f"<td>{ob / b:.3f} {dd(a, b, smaller_good=False)}</td>")
-        zo, zm = Z.get(f"{base}-sessions"), Z.get(f"{base}_min-sessions")
-        if zo and zm:
-            a, b = sum(r["zipped"] for r in zo["files"]), sum(r["zipped"] for r in zm["files"])
-            ok = all(r["roundtrip"] for r in zm["files"])
-            cells_o.append(f"<td>{ob / a:.3f}</td>"); cells_m.append(f"<td>{ob / b:.3f} {dd(a, b, smaller_good=False)}{'' if ok else ' <b>round trip failed</b>'}</td>")
-            notes.append(f"{lab.split()[0]}: zip {zo['batch']['zip_s']:.1f} / {zm['batch']['zip_s']:.1f} s, unzip {zo['batch']['unzip_s']:.0f} / "
-                         f"{zm['batch']['unzip_s']:.0f} s (original / minified, 20 sessions in one batch, job {zm['slurm_job']})")
-        else:
-            cells_o.append("<td>&ndash;</td>"); cells_m.append("<td>&ndash;</td>")
-        mt, ut = sum(r["minify_s"] for r in m["rows"]), sum(r["unminify_s"] for r in m["rows"])
-        rows.append(f"<tr class=sep><td colspan={len(CLASSICAL) + 3}>{lab}: 20 sessions; minify {mt * 1e3:.0f} ms, unminify (restore) {ut * 1e3:.0f} ms in all</td></tr>")
-        rows.append(f"<tr class=ref><td>stored</td>{''.join(cells_o)}</tr><tr><td>minified</td>{''.join(cells_m)}</tr>")
-    if not rows:
-        return "<p>Not run yet.</p>", ""
-    th = "".join(f"<th>{k}</th>" for k in CLASSICAL)
-    host = next(iter(M.values()))["host"]
-    html = f'''<div class=wide><table id=tab-11><caption><b>Table 11.</b> JSON minify ablation (<a href="#sec-2-5">Sec. 2.5</a>): compression
-ratio against the stored bytes (stored input bytes / compressed bytes, sum over the 20 sessions of each chat sample, each session
-compressed alone) for the stored JSONL and for the same lines minified (compact separators, restored byte for byte by
-re-serializing). In parentheses: change against the stored row, of the input size (blue: smaller) or of the compression ratio (blue: higher). Classical compressors
-in process (zstd -19 without a dictionary), median of 5, on {host.split(".")[0]}; Qwen3-0.6B is the GPU coder of <a href="#tab-13">Table 13</a>.
-Every file restores exactly and every round trip passes. {"; ".join(notes)}.</caption>
-<tr><th></th><th>input bytes</th>{th}<th>Qwen3-0.6B GPU</th></tr>{''.join(rows)}</table></div>'''
-    return html, ""
 
 
 def gm(xs):
     return math.exp(sum(map(math.log, xs)) / len(xs))
 
 
-def match_section():
-    from sec1_data import GROUPS, MATCH, SETS, SHORT, T, _dataset_of, per_gb, rows
-    from timing_table import fmt
-    R, E = rows(), per_gb()
-    pairs = [(m.removesuffix(" + match"), m) for m in MATCH]
-    allf = [f for _, fs in GROUPS for f in fs]
-    if not all(R[f].get(m) for f in allf for _, m in pairs):
-        return "<p>Not run yet.</p>", {}
-    ratio = lambda f, m: R[f]["bytes"] / R[f][m]["bytes"]  # noqa: E731
-    body = []
-    for gname, fs in GROUPS:
-        body.append(f"<tr class=sep><td colspan={1 + 2 * len(pairs)}>{gname}</td></tr>")
-        for f in fs:
-            cells = "".join(f"<td>{ratio(f, b):.1f}</td><td>{ratio(f, m):.1f} {dd(ratio(f, m), ratio(f, b), smaller_good=False, fmt='{:+.0f}%')}</td>"
-                            for b, m in pairs)
-            body.append(f"<tr><td>{SHORT[f]}</td>{cells}</tr>")
-    means = {m: gm([ratio(f, m) for f in allf]) for p in pairs for m in p}
-    body.append("<tr class=mean><td>geo. mean</td>" + "".join(
-        f"<td>{means[b]:.1f}</td><td>{means[m]:.1f} {dd(means[m], means[b], smaller_good=False, fmt='{:+.0f}%')}</td>" for b, m in pairs) + "</tr>")
-    dss = [_dataset_of(x) for x in SETS]
-    tm = {(m, k): sum(E[(d, m)][k] for d in dss) / len(dss) for p in pairs for m in p for k in ("zip", "unzip")}
-    body.append(f"<tr class=sep><td colspan={1 + 2 * len(pairs)}>time per GB (mean over the datasets, as <a href=\"#tab-2\">Table 2</a>)</td></tr>")
-    for k in ("zip", "unzip"):
-        body.append(f"<tr><td>{k}</td>" + "".join(
-            f"<td>{fmt(tm[(b, k)])}</td><td>{fmt(tm[(m, k)])} {dd(tm[(m, k)], tm[(b, k)], fmt='{:+.0f}%')}</td>" for b, m in pairs) + "</tr>")
-    ok = all(R[f][m]["roundtrip"] for f in allf for _, m in pairs)
-    th = "".join(f"<th>{b}</th><th>{b} + match</th>" for b, _ in pairs)
-    html = f'''<div class=wide><table id=tab-12 class=cmp><caption><b>Table 12.</b> Token match model (<a href="#sec-2-6">Sec. 2.6</a>):
-compression ratio (input bytes / compressed bytes) of the 10,000-byte inputs of <a href="#tab-1">Table 1</a>, each model without and with
-<code>match=True</code>; last rows: zip and unzip time per GB estimated as in <a href="#tab-2">Table 2</a>. In parentheses: change of the
-<code>+ match</code> ratio (blue: higher) or time (blue: faster) against the same model without it. Same CPU job(s) as Table 1
-({T["env"]["slurm_job"]}); {"every result round-trips" if ok else "<b>some round trips failed</b>"}.</caption>
-<thead><tr><th>input</th>{th}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'''
-    return html, {"means": means, "apache": {m: ratio("Apache_2k.log", m) for p in pairs for m in p}}
+def effect(S, c):
+    """'ratio X, zip Y, unzip Z' changes of config c against the baseline, per part (Table 3 numbers)."""
+    out = []
+    for part, name in (("enwik8", "enwik8"), ("pairlogs", "PairLogsLong")):
+        x, b = S.get((part, c)), S.get((part, "baseline"))
+        if x is None or b is None:
+            if not (c == "minify" and part != "pairlogs"):
+                out.append(f"{name}: running")
+            continue
+        def pc(k, better_high=False):
+            v = round(100 * (x[k] / b[k] - 1), 1 if k == "ratio" else 0)
+            return "0%" if v == 0 else (f"{v:+.1f}%" if k == "ratio" else f"{v:+.0f}%")
+        out.append(f"{name}: ratio {pc('ratio')}, zip {pc('zip')}, unzip {pc('unzip')}")
+    return "; ".join(out)
 
 
 def main():
+    from long_bench_table import load, stats
+    S = {k: stats(v) for k, v in load().items()}
     sink, sink_cost = sink_section()
-    mini, _ = minify_section()
-    match, mv = match_section()
-    if mv:
-        g, gm_, s_, sm = (mv["means"][k] for k in ("GPT-2", "GPT-2 + match", "SmolLM2-135M", "SmolLM2-135M + match"))
-        a = mv["apache"]
-        match_result = (f"<li><b>Result:</b> the match model helps GPT-2 (geometric mean {g:.1f} to {gm_:.1f}; Apache {a['GPT-2']:.1f} to "
-                        f"{a['GPT-2 + match']:.1f}), whose 1,024-token window holds about 2.8 KB, since it sees repeats the window has dropped. It hurts "
-                        f"SmolLM2-135M ({s_:.1f} to {sm:.1f}; Apache {a['SmolLM2-135M']:.1f} to {a['SmolLM2-135M + match']:.1f}), whose 8,192-token "
-                        "window holds all 10 KB: the model already predicts the repeats, and the additive boost takes probability mass from its "
-                        "better guesses. So <code>match</code> stays off, and Sec. 1 shows the models without it.</li>")
-    else:
-        match_result = ""
     body = f'''{START}
-<h3 id=sec-2-4>2.4 Attention sinks for long inputs</h3>
+<h3 id=sec-2-1>2.1 Induction lookup coding</h3>
 <ul>
-<li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content, so keeping a few of them makes a sliding window stable.</li>
-<li><b>Change:</b> when the window fills, the codec rebuilds it from the last <i>keep</i> &minus; 1 tokens; <code>ArithmeticCoder(..., sink=S)</code> keeps the first S tokens (start token and session header) plus the last <i>keep</i> &minus; 1 &minus; S. S is stored in the header.</li>
-<li><b>Test:</b> long sessions only, since the 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window (<a href="#tab-10">Table 10</a>; <code>data/benchmarks/sink_ablation.py</code>).</li>
+<li><b>Idea:</b> a forward over a few tokens costs little more than over one, so both sides guess the next K&minus;1 tokens from the latest earlier occurrence of the last few coded tokens, check them in one forward and code tokens while the guesses hold. Both sides issue identical model calls, so it is lossless by construction (<code>induction_lookup=K</code>, <code>logpile/induction_lookup.py</code>; <a href="00_algorithm.html#sec-2-1">report 00</a>).</li>
+<li><b>Result</b> (K=16, <a href="#tab-3">Table 3</a>; change against the one-forward zip): {effect(S, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it.</li>
+</ul>
+<h3 id=sec-2-2>2.2 Chunked parallel zip</h3>
+<ul>
+<li><b>Idea:</b> zip scores C tokens per forward in fixed-shape chunks, so every forward has a shape unzip can reproduce; unzip guesses a chunk by induction lookup and re-runs it after a wrong guess (<code>chunk=C</code>, <code>logpile/parallel.py</code>).</li>
+<li><b>Result</b> (C=32, <a href="#tab-3">Table 3</a>): {effect(S, "chunk")}. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
+</ul>
+<h3 id=sec-2-3>2.3 Attention sinks</h3>
+<ul>
+<li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content; <code>sink=S</code> keeps the first S tokens in every rebuilt window (S is stored in the header).</li>
+<li><b>Result</b> (S=4, <a href="#tab-3">Table 3</a>): {effect(S, "sink")}; <a href="#tab-4">Table 4</a> adds sink 256, window 2,048 and the first 1 MB.</li>
 </ul>
 {sink}
-<h3 id=sec-2-5>2.5 Minifying the JSON before compression</h3>
+<h3 id=sec-2-4>2.4 Minified JSON</h3>
 <ul>
-<li><b>Idea:</b> the chat samples are JSON Lines written with the <code>json.dumps</code> defaults (<code>", "</code> and <code>": "</code> separators), so that formatting can be removed before compression and restored exactly.</li>
-<li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-11">Table 11</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
+<li><b>Idea:</b> the sessions are JSON Lines written with the <code>json.dumps</code> default separators (<code>", "</code>, <code>": "</code>), which can be removed before compression and restored byte for byte (<code>datasets.minify</code> / <code>unminify</code>; JSON nested inside strings is left alone).</li>
+<li><b>Result</b> (PairLogsLong, <a href="#tab-3">Table 3</a>; ratio against the stored bytes): {effect(S, "minify")}.</li>
 </ul>
-{mini}
-<h3 id=sec-2-6>2.6 Token match model</h3>
+<h3 id=sec-2-5>2.5 Token match model</h3>
 <ul>
-<li><b>Idea:</b> lpaq and cmix mix a match model into their predictions: if the last few symbols occurred before, predict the symbol that followed them.</li>
-<li><b>Change:</b> <code>ArithmeticCoder(..., match=True)</code> (<code>logpile/_batch.py</code>, <code>MatchModel</code>) looks up the last 3 tokens in the whole coded history, beyond the context window, and adds probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (integer state, one float32 addition, so zip and unzip stay identical). It costs no model forwards.</li>
-<li><b>Unlike Sec. 2.1-2.3</b>, which use the same kind of lookup only to save forwards and leave the probabilities unchanged, this changes the probabilities and so the ratio; the codec does not combine it with <code>induction_lookup</code>.</li>
-{match_result}
+<li><b>Idea:</b> as in lpaq and cmix, look up the last 3 tokens in the whole coded history, beyond the context window, and add probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (<code>match=True</code>, <code>MatchModel</code> in <code>logpile/_batch.py</code>; integer state and one float32 addition, so zip and unzip stay identical).</li>
+<li><b>Result</b> (<a href="#tab-3">Table 3</a>): {effect(S, "match")}. SmolLM2&rsquo;s window already holds the recent repeats, and the boost takes probability mass from its better guesses; off.</li>
 </ul>
-{match}
 {END}
 '''
     html = REPORT.read_text()
@@ -236,7 +165,7 @@ def main():
     else:
         a = b = html.index("<h2 id=sec-next-steps>")
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 2.4-2.6;", sink_cost, mv)
+    print("wrote Sec. 2.1-2.5;", sink_cost)
 
 
 if __name__ == "__main__":

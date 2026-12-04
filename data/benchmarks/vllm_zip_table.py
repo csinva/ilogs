@@ -1,4 +1,4 @@
-"""Render report 01 Sec. 3.1 (parallel-forward zip on GPU, Table 13) from the per-dataset results
+"""Render report 01 Sec. 3.1 (parallel-forward zip on GPU, Table 5) from the per-dataset results
 data/benchmarks/results/vllm_zip/qwen3-0.6b_seg8192/<set>.json (sets of data/benchmarks/datasets.py; a missing set is left out),
 with references from data/benchmarks/results/parquet/<set>.json (zstd, gzip, Parquet; same raw bytes) and
 results/timing/<set>.json (SmolLM2-135M on CPU and paq8px, 10 KB sets, report 01 Table 2).
@@ -137,7 +137,7 @@ def main():
 <li><b>Unzip:</b> one decoding request per segment; a logits processor decodes each step&rsquo;s token from the code and masks all others, so greedy sampling emits it.</li>
 <li><b>Exactness:</b> the integer CDF is built on the GPU from exact operations only (elementwise IEEE arithmetic, int64 cumulative sum); two bounds per token cross to the host, and the C decoder checks every step.</li>
 </ul>
-<div class=wide><table id=tab-13 style="white-space:nowrap"><caption style="white-space:normal"><b>Table 13.</b> Parallel-forward zip with Qwen3-0.6B on one GPU ({cfg["gpu"]}, vLLM
+<div class=wide><table id=tab-5 style="white-space:nowrap"><caption style="white-space:normal"><b>Table 5.</b> Parallel-forward zip with Qwen3-0.6B on one GPU ({cfg["gpu"]}, vLLM
 {cfg["vllm"]}, <code>VLLM_BATCH_INVARIANT=1</code>, token budget {cfg["budget"]:,}, segments of {cfg["segment"]:,} tokens): compression ratio
 (input bytes / compressed bytes), zip and unzip wall time in seconds, per file alone and for all files of a set in one batch. Times exclude model
 load ({ZS["loghub-full"]["load_s"]:.0f} s) and include tokenization, the vLLM calls and the coding; one run after a warm-up (job {jobs(MAIN)}).
@@ -152,7 +152,7 @@ Chat rows: 20 stored agent sessions per dataset, coded each alone (20 alone: sum
 {"".join(rows)}
 {"".join(chat_rows)}
 </table></div>
-<details><summary>Table 13 notes: the 40 chat sessions one by one</summary>
+<details><summary>Table 5 notes: the 40 chat sessions one by one</summary>
 <p>Chat samples: 20 sessions per dataset converted to one JSONL file per session (one line per message, reasoning block,
 tool call or tool result; <code>data/chat_jsonl.py</code>), from SWE-chat&rsquo;s Claude Code and Codex sessions and PairLogs&rsquo; OpenCode and Cursor sessions only, picked by size from
 {min(sess) / 1e3:.0f} KB to {max(sess) / 1e3:.0f} KB (<code>data/swe_chat/README.md</code>,
@@ -179,7 +179,7 @@ Gain over zstd per session: geometric mean {chat["swe_chat"]["geo"]:.2f}x (SWE-c
         a = html.index("<h2 id=sec-3>"); a = b = html.index("</h2>", a) + len("</h2>\n")
         body += "\n"
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 3.1 / Table 13; zstd gains", {k: [round(x, 2) for x in v] for k, v in ratios.items()})
+    print("wrote Sec. 3.1 / Table 5; zstd gains", {k: [round(x, 2) for x in v] for k, v in ratios.items()})
 
 
 if __name__ == "__main__":
