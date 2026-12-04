@@ -83,7 +83,7 @@ def cpu(r, b):
 
 def rng(vals, fmt):
     lo, hi = min(vals), max(vals)
-    return fmt.format(lo) if abs(hi - lo) < 1e-12 else f"{fmt.format(lo)} to {fmt.format(hi)}"
+    return fmt.format(lo) if fmt.format(lo) == fmt.format(hi) else f"{fmt.format(lo)} to {fmt.format(hi)}"
 
 
 def build_info():
@@ -149,8 +149,18 @@ def render():
         over = ' <span class="dd neg">over limit</span>' if any(c > CPU_LIMIT + 1e-9 for c in cs) else ""
         lo, hi = min(n[3] for n in ns), max(n[3] for n in ns)
         s_txt = col(lo) if len(rs) == 1 else f"{col(lo)} to {col(hi)}"
+        tr = [r["train_wall_s"] / 60 for r in rs if r.get("train_wall_s")]
+        es = [r["eval_s"] for r in rs if r.get("eval_s")]
         t1 += (f"<tr><td>{label}</td><td class=r>{rng(cs, '{:.2f}x')}{over}</td>"
-               f"<td class=r>{rng([n[0] for n in ns], '{:+.4f}')}</td><td class=r>{s_txt}</td></tr>")
+               f"<td class=r>{rng([n[0] for n in ns], '{:+.4f}')}</td><td class=r>{s_txt}</td>"
+               f"<td class=r>{rng(tr, '{:.0f}') if tr else '&ndash;'}</td><td class=r>{rng(es, '{:.0f}') if es else '&ndash;'}</td></tr>")
+    # contest thresholds: award = Z*(L-S)/L with L the record S, so a p% prize needs S to shrink by p% of L
+    # (rules and record fetched from prize.hutter1.net into results/prize_rules.json)
+    pr = json.load(open(f"{RES}/prize_rules.json"))
+    L, Zp = pr["record"]["S"], pr["Z_eur"]
+    t1 += f"<tr class=sep><td colspan=6>Contest thresholds against the record (S = {L:,} B): a p% prize needs S &le; (1 &minus; p) &times; record</td></tr>"
+    t1 += "".join(f"<tr><td>{pct}% prize ({pct * Zp // 100:,} &euro;; S &le; {int(L * (1 - pct / 100)):,} B)</td><td></td><td></td>"
+                  f"<td class=r><b>{-pct / 100 * L / 1e6:+.2f}</b></td><td></td><td></td></tr>" for pct in (1, 2, 3))
 
     # ---- Table 2: all runs
     def row(n, r, ref=False):
@@ -241,8 +251,11 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <table id=tab-1><caption><b>Table 1.</b> Changes to fx2-cmix-T's transformer, each trained from scratch on data-5 (64 epochs, bf16) and compared
 with the record's 12-layer layout ({b['nats_per_token']:.4f} nats/token). <b>Change of S: negative = smaller S = better</b> (blue), converted to the
 contest's scale (code bytes of the whole stream + 2 int4 copies of the weights). CPU = transformer time per token, limit about {CPU_LIMIT}x.
+Train / eval: wall time on one H100 for training (min) and for the eval pass over data-5 (s); the record&rsquo;s layout takes
+{b['train_wall_s'] / 60:.0f} min / {b.get('eval_s', float('nan')):.0f} s. Last rows: the change of S that reaches each prize under the
+<a href="http://prize.hutter1.net/hrules.htm">contest rules</a> (award = 500,000 &euro; &times; (record &minus; S) / record, minimum 1%).
 Per-run numbers: <a href="#tab-2">Table 2</a>.</caption>
-<tr><th>change</th><th>CPU</th><th>&Delta; nats/token</th><th>change of S (MB)</th></tr>{t1}</table>
+<tr><th>change</th><th>CPU</th><th>&Delta; nats/token</th><th>change of S (MB)</th><th>train min</th><th>eval s</th></tr>{t1}</table>
 <ul>
 <li><b>Looping does not pay</b>: reusing blocks to save weights loses 3-7 MB; extra passes over the same blocks gain at most {-nb[3]:.2f} MB; for the same 1.33x CPU, new layers gain {-n16[3]:.2f} MB.</li>
 <li><b>Adapters help on their own</b>: per-pass adapters give about the same gain with or without a loop, so the loop adds no capacity.</li>
