@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Looped-transformer sweep on data-5: fine-tune the shipped model (QAT recipe) without a loop (control) and with gated
 # second passes over several layer sets, then score each with the shipped fp32 cooldown config (eval_model.py).
-# usage: VARIANTS="none 0-11 6-11 9-11" EPOCHS=4 LR=2.5e-5 sbatch lp03_loop_sweep.sbatch
-#SBATCH --job-name=lp03-hutter-loop
+# usage: VARIANTS="none 0-11 6-11 9-11" EPOCHS=4 LR=2.5e-5 sbatch lphp01_loop_sweep.sbatch
+#SBATCH --job-name=lphp01-loop
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=16

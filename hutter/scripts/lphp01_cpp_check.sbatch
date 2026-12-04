@@ -2,7 +2,7 @@
 # data-5 correctness check: GPU parallel scoring of the shipped model vs the compressor's own sequential C++ inference.
 # 1) export K random data-5 articles + GPU reference probabilities/loss (scripts/export_cpp_check.py)
 # 2) build cpp_infer's test_e2e_opt with the compressor's transformer flags (main makefile CPPFLAGS_TRANSFORMER) and stream the articles token by token on 1 core
-#SBATCH --job-name=lp03-hutter-cppcheck
+#SBATCH --job-name=lphp01-cppcheck
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8

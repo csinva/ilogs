@@ -5,7 +5,7 @@ activations, fp32, flex attention) built by fxmodel.load_recipe_model with --che
 <checkpoint dir>/model.json lists loop_layers (finetune.py output), the gated second pass is added first.
 Scoring: every article in file order (CollatedArticlesDataLoader.iter_ordered_micro_batches, micro batches of 131,072
 positions packed as in training). Every article is its own document, so this parallel forward gives the per-token
-predictions the compressor's sequential transformer computes (checked against cpp_infer, scripts/lp03_cpp_check.sbatch).
+predictions the compressor's sequential transformer computes (checked against cpp_infer, scripts/lphp01_cpp_check.sbatch).
 Prints/appends one JSON line: predicted tokens, nats, nats/token, bits/token and the implied transformer-only code size.
 Run from the upstream work dir:  python eval_model.py --data DIR [--checkpoint PATH] [--out results.jsonl] [--tag NAME]
 """

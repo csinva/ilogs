@@ -94,7 +94,11 @@ def main():
         a = h.index("<div class=wide><table id=tab-1")
         b = max(h.index("</table></div>", a) + len("</table></div>"),
                 h.index("</details>", h.index("<details id=tab-1-notes")) + len("</details>"))
-    REPORT.write_text(h[:a] + block + h[b:])
+    h = h[:a] + block + h[b:]
+    css = "table.cmp{font-size:.8rem} table.cmp td,table.cmp th{padding:.2rem .26rem}"
+    h = re.sub(r" ?/\* size-table css \*/.*?/\* end size-table css \*/", "", h, flags=re.S)
+    h = h.replace("</style>", " /* size-table css */ " + css + " /* end size-table css */</style>", 1)
+    REPORT.write_text(h)
     print("wrote Table 1; gains", [round(x, 2) for x in gains], "geo mean", round(g, 2), "round-trip failures", fails)
 
 

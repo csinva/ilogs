@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GPU scoring (nats/token of the transformer alone) of a checkpoint on a data dir; appends to results/eval.jsonl.
-# usage: CKPT=models/6m-q4-fp32.tch DATA=/data20/chandan.singh/hutter/data-5 TAG=base sbatch lp03_eval.sbatch
-#SBATCH --job-name=lp03-hutter-eval
+# usage: CKPT=models/6m-q4-fp32.tch DATA=/data20/chandan.singh/hutter/data-5 TAG=base sbatch lphp01_eval.sbatch
+#SBATCH --job-name=lphp01-eval
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8

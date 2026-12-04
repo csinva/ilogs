@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Throughput / MFU of fx2-cmix-T's train_6m recipe on one H100 on data-5 (scripts/train_bench.py): upstream loop vs the
 # exact-math fast path (fastpath.py packing + batched Muon, fastloader.py worker processes), priors in node RAM (/dev/shm).
-#SBATCH --job-name=lp03-hutter-bench
+#SBATCH --job-name=lphp01-bench
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=16

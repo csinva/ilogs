@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Generate reports/03_hutter/03_hutter.html from the results of hutter/ (never hand-edit the HTML).
+"""Generate reports/hutter_prize/01_fx2_cmix_t.html from the results of hutter/ (never hand-edit the HTML).
 
 Inputs: hutter/results/bench.jsonl (train_bench.py), hutter/results/eval.jsonl (eval_model.py),
-hutter/results/cpp_check.json (lp03_cpp_check.sbatch log, parsed), the fine-tune run dirs
+hutter/results/cpp_check.json (lphp01_cpp_check.sbatch log, parsed), the fine-tune run dirs
 /data20/chandan.singh/hutter/runs/data-5/*/model.json + train.jsonl (finetune.py), and the build in
 /data20/chandan.singh/hutter/build/fx2-cmix-T/run. Reruns reports/make_index.py.
-Run:  python3 hutter/report_03.py
+Run:  python3 hutter/report_01.py
 """
 import glob, hashlib, html, json, math, os, subprocess
 
@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RES = os.path.join(HERE, "results")
 H = "/data20/chandan.singh/hutter"
-OUT = os.path.join(ROOT, "reports/03_hutter/03_hutter.html")
+OUT = os.path.join(ROOT, "reports/hutter_prize/01_fx2_cmix_t.html")
 BENCH_JOB = "2649888"
 UP = ""  # upstream repo url, read from the clone
 UP_COMMIT = "83f2603f3f7751da5f429fd32669807eb8510494"
@@ -165,7 +165,7 @@ def render():
 <style>.dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
 td.r{{text-align:right;font-variant-numeric:tabular-nums}} td.note{{color:var(--text-3)}}</style></head><body>
 <nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
-<h1>03. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
+<h1>01. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
 <p class=box><b>Summary.</b> {summary}</p>
 <ul class=lead>
 <li><b>Goal</b>: reproduce the current Hutter Prize record within the rules, make its offline transformer training fast on H100s, then improve the transformer; this report covers the record fx2-cmix-T only.</li>
@@ -241,17 +241,17 @@ compilation and the speed benchmarks, under 0.5 GPU-hours). CPU: the PPMd pass o
 ({cpp['cpp_seconds']:.0f} s on one core), the build (minutes).</p></details>
 
 <details><summary>Reproducibility</summary><pre>
-Goal: reproduce report 03 (logpile, reports/03_hutter/03_hutter.html).
+Goal: reproduce Hutter Prize report 01 (logpile, reports/hutter_prize/01_fx2_cmix_t.html).
 1. hutter/scripts/setup.sh (enwik9, fx2-cmix-T @{UP_COMMIT}, LLVM 17.0.6, UPX 3.96, all under /data20/chandan.singh/hutter);
    hutter/scripts/build_fx2_cmix_T.sh (Table 1).
 2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass, writes train_data/); data-5:
    python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929  (cuts at an article boundary, 9,286 articles).
-3. Table 2: sbatch hutter/scripts/lp03_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
-   sbatch hutter/scripts/lp03_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
-4. Table 3: sbatch hutter/scripts/lp03_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
-5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lp03_loop_sweep.sbatch (jobs 2650064, 2650065) and GLR=40 VARIANTS="0-11 9-11"
+3. Table 2: sbatch hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
+   sbatch hutter/scripts/lphp01_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
+4. Table 3: sbatch hutter/scripts/lphp01_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
+5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lphp01_loop_sweep.sbatch (jobs 2650064, 2650065) and GLR=40 VARIANTS="0-11 9-11"
    (finetune.py, looped.py, eval_model.py); runs in /data20/chandan.singh/hutter/runs/data-5/.
-6. python3 hutter/report_03.py
+6. python3 hutter/report_01.py
 Python env: uv, /data20/chandan.singh/venvs/hutter-fx2-uvpy (upstream uv.lock, Python 3.11, torch 2.12.1+cu130).
 </pre></details>
 </body></html>

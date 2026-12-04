@@ -2,7 +2,7 @@
 # Is fx2-cmix-T's encode slowed by its mmap'd PPMd state (ppm.temp, ~15 GB) living on NFS? Two encodes of enwik9 side by
 # side on one node, one core each, for 50 min: run dir on node-local disk (/tmp, /dev/vda1) vs on NFS (/data20).
 # Compares the progress reached and cmix's own ETA. Killed at the end (no archive is produced).
-#SBATCH --job-name=lp03-hutter-disktest
+#SBATCH --job-name=lphp01-disktest
 #SBATCH --partition=P4
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=40G
