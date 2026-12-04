@@ -55,7 +55,7 @@ def sink_section():
                     cells.append("<td>&ndash;</td>"); continue
                 n = len(r["files"]); full = r.get("done")
                 ratio = r["bytes"] / r["zipped"] if full else sum(f["bytes"] for f in r["files"].values()) / sum(f["zipped"] for f in r["files"].values())
-                diff = "" if k == 0 or not ref or not ref.get("done") or not full else " " + dd(r["zipped"], ref["zipped"])
+                diff = "" if k == 0 or not ref or not ref.get("done") or not full else " " + dd(ref["zipped"], r["zipped"], smaller_good=False)
                 zs = sum(f["zip_s"] for f in r["files"].values())
                 rt = [f for f in r["files"].values() if "roundtrip" in f]
                 ok = "" if not rt else (" &#10003;" if all(f["roundtrip"] for f in rt) else " <b>round trip failed</b>")
@@ -70,12 +70,14 @@ def sink_section():
     cost_txt = ", ".join(f"{v / 3600:.1f} h on {k} cores" for k, v in sorted(by_thr.items()))
     thr = " / ".join(f"{k} threads" for k in sorted(by_thr))
     done = {k: r for k, r in runs.items() if r.get("done")}
-    ch = [(s, w, k, 100 * (done[(s, w, k)]["zipped"] / done[(s, w, 0)]["zipped"] - 1)) for (s, w, k) in done if k and (s, w, 0) in done]
+    ch = [(s, w, k, 100 * (done[(s, w, k)]["ratio"] / done[(s, w, 0)]["ratio"] - 1)) for (s, w, k) in done if k and (s, w, 0) in done]
     small = [abs(x) for s, w, k, x in ch if k <= 4]
-    worst = max(ch, key=lambda c: c[3]) if ch else None
+    worst = min(ch, key=lambda c: c[3]) if ch else None
     unz = [(r, f) for r in runs.values() for f in r["files"].values() if "unzip_s" in f]
     tok = sum(f["tokens"] for _, f in unz); us = sum(f["unzip_s"] for _, f in unz)
     jobs = ", ".join(sorted({j for r in runs.values() for j in r["slurm_jobs"]}))
+    js = sorted({int(j) for r in runs.values() for j in r["slurm_jobs"] if j.isdigit()})
+    jobs_range = f"{js[0]}-{js[-1]}" if js and js[-1] - js[0] + 1 == len(js) else jobs
     per = {}
     for (s, w, k), r in runs.items():
         for f, x in r["files"].items():
@@ -84,27 +86,24 @@ def sink_section():
                      + "".join(f"<td>{v[k]:.3f}</td>" if k in v else "<td>&ndash;</td>" for k in sinks) + "</tr>"
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
-    html = f'''<div class=wide><table id=tab-12><caption><b>Table 12.</b> Attention-sink ablation (<a href="#sec-4-4">Sec. 4.4</a>):
-compression ratio (input bytes / compressed bytes, all files of the set) of SmolLM2-135M logpile on CPU (fp32, parallel zip, {thr} for the 100 KB / 1 MB cuts)
-on {DATASETS["pairlogs_long"][0]}: the two longest PairLogs sessions of each of OpenCode, Claude Code and Codex (1.3 to 3.4 MB),
-cut to the first 100 KB or 1 MB. Rows: context window / tokens kept at each rebuild. Columns: the number of first tokens kept in
-every rebuilt context (StreamingLLM&rsquo;s attention sinks); in parentheses the change in compressed size against no sink (blue:
-smaller). Below each ratio: total zip seconds for the set (model load excluded) and &#10003; when the unzip round trip of the first
-100 KB snippet passed (unzip is not run at 1 MB, about 3 h per file). Unzip runs at {tok / us:.0f} tokens/s ({len(unz)} snippets).
-CPU jobs {jobs}: {cost_txt} of coding time (model load included).</caption>
+    html = f'''<div class=wide><table id=tab-12><caption><b>Table 12.</b> Attention sinks (<a href="#sec-4-4">Sec. 4.4</a>): compression ratio
+(input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
+{DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
+against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
+({tok / us:.0f} tokens/s; 1 MB not unzipped, about 3 h per file). CPU jobs {jobs_range}: {cost_txt}.</caption>
 <tr><th>input</th><th>window / keep</th>{th}</tr>{''.join(rows)}</table></div>
 <details><summary>Table 12 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
 <tr><th>input</th><th>window</th><th>agent</th><th>session</th>{th}</tr>{detail}</table></div></details>'''
     if ch and small:
-        html += (f"<p>Attention sinks do not help logpile here: keeping the first 4 tokens changes the compressed size by at most "
-                 f"{max(small):.2f}% in every setting, and keeping 256 is at best {-min(x for *_, k, x in ch if k == 256):.2f}% smaller and at worst "
-                 f"{worst[3]:.2f}% larger ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}). StreamingLLM keeps sinks so that "
+        html += (f"<ul><li><b>No gain:</b> keeping the first 4 tokens changes the compression ratio by at most "
+                 f"{max(small):.2f}% in every setting, and keeping 256 raises it by at most {max(x for *_, k, x in ch if k == 256):.2f}% and lowers it by up to "
+                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> StreamingLLM keeps sinks so that "
                  f"attention stays stable when keys and values are evicted from a running cache. The codec instead rebuilds its cache with a fresh "
                  f"prefill over the kept tokens (positions renumbered from 0, no start token unless a sink keeps it), which is the paper&rsquo;s "
                  f"&ldquo;sliding window with re-computation&rdquo; baseline, already stable without sinks; the kept early tokens then only take room "
-                 f"from recent text. A larger window helps far more (ratio "
+                 f"from recent text.</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
                  f"{done[(SETS1M, 2048, 0)]['ratio']:.2f} with 2,048 tokens against {done[(SETS1M, 8192, 0)]['ratio']:.2f} with 8,192 at 1 MB), "
-                 f"at 2.6x the zip time.</p>") if (SETS1M, 2048, 0) in done and (SETS1M, 8192, 0) in done else ""
+                 f"at 2.6x the zip time.</li></ul>") if (SETS1M, 2048, 0) in done and (SETS1M, 8192, 0) in done else ""
     return html, f"attention-sink ablation: {cost_txt} (jobs {jobs})"
 
 
@@ -122,12 +121,12 @@ def minify_section():
         cells_o, cells_m = [f"<td>{ob:,}</td>"], [f"<td>{mb:,} {dd(mb, ob)}</td>"]
         for k in CLASSICAL:
             a, b = sum(r[k]["bytes"] for r in o["rows"]), sum(r[k]["bytes"] for r in m["rows"])
-            cells_o.append(f"<td>{ob / a:.3f}</td>"); cells_m.append(f"<td>{ob / b:.3f} {dd(b, a)}</td>")
+            cells_o.append(f"<td>{ob / a:.3f}</td>"); cells_m.append(f"<td>{ob / b:.3f} {dd(a, b, smaller_good=False)}</td>")
         zo, zm = Z.get(f"{base}-sessions"), Z.get(f"{base}_min-sessions")
         if zo and zm:
             a, b = sum(r["zipped"] for r in zo["files"]), sum(r["zipped"] for r in zm["files"])
             ok = all(r["roundtrip"] for r in zm["files"])
-            cells_o.append(f"<td>{ob / a:.3f}</td>"); cells_m.append(f"<td>{ob / b:.3f} {dd(b, a)}{'' if ok else ' <b>round trip failed</b>'}</td>")
+            cells_o.append(f"<td>{ob / a:.3f}</td>"); cells_m.append(f"<td>{ob / b:.3f} {dd(a, b, smaller_good=False)}{'' if ok else ' <b>round trip failed</b>'}</td>")
             notes.append(f"{lab.split()[0]}: zip {zo['batch']['zip_s']:.1f} / {zm['batch']['zip_s']:.1f} s, unzip {zo['batch']['unzip_s']:.0f} / "
                          f"{zm['batch']['unzip_s']:.0f} s (original / minified, 20 sessions in one batch, job {zm['slurm_job']})")
         else:
@@ -142,7 +141,7 @@ def minify_section():
     html = f'''<div class=wide><table id=tab-13><caption><b>Table 13.</b> JSON minify ablation (<a href="#sec-4-5">Sec. 4.5</a>): compression
 ratio against the stored bytes (stored input bytes / compressed bytes, sum over the 20 sessions of each chat sample, each session
 compressed alone) for the stored JSONL and for the same lines minified (compact separators, restored byte for byte by
-re-serializing). In parentheses: change in input or compressed size against the stored row (blue: smaller). Classical compressors
+re-serializing). In parentheses: change against the stored row, of the input size (blue: smaller) or of the compression ratio (blue: higher). Classical compressors
 in process (zstd -19 without a dictionary), median of 5, on {host.split(".")[0]}; Qwen3-0.6B is the GPU coder of <a href="#tab-4">Table 4</a>.
 Every file restores exactly and every round trip passes. {"; ".join(notes)}.</caption>
 <tr><th></th><th>input bytes</th>{th}<th>Qwen3-0.6B GPU</th></tr>{''.join(rows)}</table></div>'''
@@ -154,18 +153,17 @@ def main():
     mini, _ = minify_section()
     body = f'''{START}
 <h3 id=sec-4-4>4.4 Attention sinks for long inputs</h3>
-<p>When the context window fills, the codec rebuilds it from the last <i>keep</i> &minus; 1 tokens. StreamingLLM
-(<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens
-whatever their content, and that keeping a few of them makes a sliding window stable. <code>ArithmeticCoder(..., sink=S)</code> keeps
-the first S tokens (the start token and the session header) in every rebuilt context, followed by the last <i>keep</i> &minus; 1 &minus; S
-tokens; S is stored in the header. The 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window, so
-this is tested on long sessions only (<a href="#tab-12">Table 12</a>; <code>data/benchmarks/sink_ablation.py</code>).</p>
+<ul>
+<li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content, so keeping a few of them makes a sliding window stable.</li>
+<li><b>Change:</b> when the window fills, the codec rebuilds it from the last <i>keep</i> &minus; 1 tokens; <code>ArithmeticCoder(..., sink=S)</code> keeps the first S tokens (start token and session header) plus the last <i>keep</i> &minus; 1 &minus; S. S is stored in the header.</li>
+<li><b>Test:</b> long sessions only, since the 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window (<a href="#tab-12">Table 12</a>; <code>data/benchmarks/sink_ablation.py</code>).</li>
+</ul>
 {sink}
 <h3 id=sec-4-5>4.5 Minifying the JSON before compression</h3>
-<p>The chat samples are stored as JSON Lines written with the <code>json.dumps</code> defaults (<code>", "</code> and <code>": "</code>
-separators), so the formatting can be removed and restored exactly. Minifying shrinks the input by about 1%; JSON nested inside string
-fields (tool arguments) is under 0.1% of the bytes and is left alone. <a href="#tab-13">Table 13</a> compares compressing the stored and the
-minified sessions (<code>data/benchmarks/minify_ablation.py</code>).</p>
+<ul>
+<li><b>Idea:</b> the chat samples are JSON Lines written with the <code>json.dumps</code> defaults (<code>", "</code> and <code>": "</code> separators), so that formatting can be removed before compression and restored exactly.</li>
+<li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-13">Table 13</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
+</ul>
 {mini}
 {END}
 '''

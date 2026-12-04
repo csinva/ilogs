@@ -58,6 +58,9 @@ def main():
                       for m in CLASSICAL + LOGPILE) + "</tr></thead><tbody>")
     notes = ('<details id=tab-1-notes style="font-size:.9em;color:var(--text-2);margin:.3em 0 0;text-align:left"><summary style="display:none">'
              "Table 1 notes</summary><ul>"
+             "<li><strong>logpile:</strong> a language model&rsquo;s next-token probabilities driving an arithmetic coder. The five CPU models zip in one "
+             "forward per context window and unzip token by token (<code>parallel_zip=True</code>); Qwen3-0.6B, GPU is the vLLM coder of "
+             "<a href=\"#sec-3\">Sec. 3</a>. Ratios count complete outputs, headers included, measured with the times of <a href=\"#tab-2\">Table 2</a>.</li>"
              "<li><strong>PPMd:</strong> raw stream via <code>pyppmd</code> at order 32 with 192 MB (the 7-Zip <code>-mx9</code> setting).</li>"
              "<li><strong>paq8px:</strong> v217 built from source (<code>hxim/paq8px</code>). <code>-8L</code> is level 8 with the LSTM model; "
              "<code>T</code> also pre-trains its text models on paq8px's bundled English dictionary.</li>"
@@ -76,13 +79,10 @@ def main():
     cap = (f"<b>Table 1.</b> Compression ratio (original bytes / compressed bytes; higher is better; bold: best classical and best logpile ratio per input; hover a cell for "
            f"the compressed size in bytes) of the first 10,000 bytes of each input: "
            f"four <a href=\"https://github.com/logpai/loghub\">Loghub</a> logs and four "
-           f"stored agent chat sessions in JSONL, one per agent: SWE-chat Claude Code and Codex, PairLogs OpenCode and Cursor (<a href=\"#sec-3-1\">Sec. 3.1</a>). Shaded: "
-           f"<b>logpile</b>, a language model&rsquo;s next-token probabilities driving an arithmetic coder. The five CPU models zip in one "
-           f"forward per context window and unzip token by token (<code>parallel_zip=True</code>); Qwen3-0.6B, GPU is the vLLM coder of "
-           f"<a href=\"#sec-3\">Sec. 3</a>. Compressed sizes are complete outputs, headers included, measured with the times of <a href=\"#tab-2\">Table 2</a> "
-           f"(CPU job {env['slurm_job']}; GPU job {Z.get('slurm_job') or '&ndash;'}); every result was checked by a full round trip"
+           f"stored agent chat sessions in JSONL, one per agent: SWE-chat Claude Code and Codex, PairLogs OpenCode and Cursor. Shaded: "
+           f"<b>logpile</b> (LM + arithmetic coder). Jobs: CPU {env['slurm_job']}; GPU job {Z.get('slurm_job') or '&ndash;'}); every result round-trips"
            f"{'' if not fails else ' except ' + ', '.join(f'{m} on {f}' for f, m in fails)}. *: zstd uses a 16 KB dictionary trained on "
-           f"the same file after the benchmarked 10 KB, not counted in its size, which favours zstd. <i>logpile gain</i>: best logpile ratio "
+           f"the same file after the benchmarked 10 KB, not counted, which favours zstd. <i>logpile gain</i>: best logpile ratio "
            f"divided by best classical ratio for that file. Last row: geometric means over the {n_inputs()} inputs"
            f"{' (&dagger;: over fewer inputs)' if any(len([f for f in allf if R[f].get(m)]) < len(allf) for m in CLASSICAL + LOGPILE) else ''}. " + TOGGLE + notes + "</caption>")
     block = f"{START}\n<div class=wide><table id=tab-1 class=cmp><caption>{cap}</caption>\n{head}\n" + "\n".join(body) + \

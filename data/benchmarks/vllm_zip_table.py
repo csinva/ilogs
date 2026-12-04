@@ -68,16 +68,16 @@ def main():
                 raise SystemExit(f"round trip failed: {sname} {f}")
             rows.append(
                 f"<tr><td>{f.replace('_2k.log', '').replace('gptzip_', '')}</td><td>{b:,}</td><td>{r['tokens']:,}</td>"
-                f"<td><b>{r['zipped']:,}</b> ({r['bits_per_byte']:.3f})</td><td>{t(r['zip_s'])}</td><td>{t(r['unzip_s'])}</td>"
-                + (f"<td>{sm['bytes']:,} ({t(sm['zip_s'])} / {t(sm['unzip_s'])})</td>" if sm else "<td>&ndash;</td>")
-                + (f"<td>{paq['bytes']:,}</td>" if paq else "<td>&ndash;</td>")
-                + (f"<td>{zstd:,} {ratio(r['zipped'], zstd)}</td>" if zstd else "<td>&ndash;</td>")
-                + (f"<td>{best[1]['bytes']:,} <span class=sub>{best[0]}</span></td>" if best else "<td>&ndash;</td>")
+                f"<td><b>{b / r['zipped']:.1f}</b></td><td>{t(r['zip_s'])}</td><td>{t(r['unzip_s'])}</td>"
+                + (f"<td>{b / sm['bytes']:.1f} ({t(sm['zip_s'])} / {t(sm['unzip_s'])})</td>" if sm else "<td>&ndash;</td>")
+                + (f"<td>{b / paq['bytes']:.1f}</td>" if paq else "<td>&ndash;</td>")
+                + (f"<td>{b / zstd:.1f} {ratio(r['zipped'], zstd)}</td>" if zstd else "<td>&ndash;</td>")
+                + (f"<td>{b / best[1]['bytes']:.1f} <span class=sub>{best[0]}</span></td>" if best else "<td>&ndash;</td>")
                 + "</tr>")
         bt = sd["batch"]
         g = math.exp(sum(map(math.log, ratios[sname])) / len(ratios[sname])) if ratios.get(sname) else float("nan")
         rows.append(f"<tr class=mean><td>all {bt['files']}, one batch</td><td>{bt['bytes']:,}</td><td>{bt['tokens']:,}</td>"
-                    f"<td>{bt['zipped']:,}</td><td>{t(bt['zip_s'])}</td><td>{t(bt['unzip_s'])}</td>"
+                    f"<td>{bt['bytes'] / bt['zipped']:.1f}</td><td>{t(bt['zip_s'])}</td><td>{t(bt['unzip_s'])}</td>"
                     f"<td colspan=2></td><td>mean {g:.2f}x</td><td></td></tr>")
         notes[sname] = bt
     chat_rows, chat_detail, chat = [], [], {}
@@ -98,18 +98,18 @@ def main():
         chat[ds] = dict(gain_alone=z_alone / zb, gain_all=z_all / bt["zipped"], pq_vs_zstd=pq_all[1]["bytes"] / z_all,
                         unzip_tps=bt["unzip_tok_per_s"], zip_tps=bt["zip_tok_per_s"], bpb=8 * bt["zipped"] / bt["bytes"])
         chat_rows.append(f"<tr class=sep><td colspan=10>{lab}: 20 sessions of stored agent chat (<code>{path}</code>, JSONL)</td></tr>")
-        chat_rows.append(f"<tr><td>20 alone (sum)</td><td>{b:,}</td><td>{n:,}</td><td><b>{zb:,}</b> ({8 * zb / b:.3f})</td>"
+        chat_rows.append(f"<tr><td>20 alone (sum)</td><td>{b:,}</td><td>{n:,}</td><td><b>{b / zb:.1f}</b></td>"
                          f"<td>{t(sum(r['zip_s'] for r in files))}</td><td>{t(sum(r['unzip_s'] for r in files))}</td><td>&ndash;</td><td>&ndash;</td>"
-                         f"<td>{z_alone:,} {ratio(zb, z_alone)}</td><td>{pq_alone:,}</td></tr>")
+                         f"<td>{b / z_alone:.1f} {ratio(zb, z_alone)}</td><td>{b / pq_alone:.1f}</td></tr>")
         chat_rows.append(f"<tr class=mean><td>20 in one batch</td><td>{bt['bytes']:,}</td><td>{bt['tokens']:,}</td>"
-                         f"<td><b>{bt['zipped']:,}</b> ({8 * bt['zipped'] / bt['bytes']:.3f})</td><td>{t(bt['zip_s'])}</td><td>{t(bt['unzip_s'])}</td>"
-                         f"<td>&ndash;</td><td>&ndash;</td><td>{z_all:,} {ratio(bt['zipped'], z_all)}</td>"
-                         f"<td>{pq_all[1]['bytes']:,} <span class=sub>{pq_all[0].replace('columns ', '')}</span></td></tr>")
+                         f"<td><b>{bt['bytes'] / bt['zipped']:.1f}</b></td><td>{t(bt['zip_s'])}</td><td>{t(bt['unzip_s'])}</td>"
+                         f"<td>&ndash;</td><td>&ndash;</td><td>{bt['bytes'] / z_all:.1f} {ratio(bt['zipped'], z_all)}</td>"
+                         f"<td>{bt['bytes'] / pq_all[1]['bytes']:.1f} <span class=sub>{pq_all[0].replace('columns ', '')}</span></td></tr>")
         for r in sorted(files, key=lambda r: r["bytes"]):
             zz = pq[r["file"]]["classical"][ZSTD]["bytes"]
             chat_detail.append(f"<tr><td>{ds}</td><td>{r['file'][:13]}</td><td>{r['bytes']:,}</td><td>{r['tokens']:,}</td>"
-                               f"<td>{r['zipped']:,} ({r['bits_per_byte']:.3f})</td><td>{t(r['zip_s'])}</td><td>{t(r['unzip_s'])}</td>"
-                               f"<td>{zz:,} {ratio(r['zipped'], zz)}</td><td>{min(v['bytes'] for v in pq[r['file']]['parquet'].values()):,}</td></tr>")
+                               f"<td>{r['bytes'] / r['zipped']:.1f}</td><td>{t(r['zip_s'])}</td><td>{t(r['unzip_s'])}</td>"
+                               f"<td>{r['bytes'] / zz:.1f} {ratio(r['zipped'], zz)}</td><td>{r['bytes'] / min(v['bytes'] for v in pq[r['file']]['parquet'].values()):.1f}</td></tr>")
         chat[ds]["geo"] = g
     full = notes["loghub-full"]
     files8 = [r for x in SETS_10K if x in ZS for r in ZS[x]["files"]]
@@ -128,28 +128,27 @@ def main():
                    if min(r["parquet"].items(), key=lambda kv: kv[1]["bytes"])[0].startswith("parsed")]
     zip8 = max(r["zip_s"] for r in files8)
     vs_sm = [one[f]["zipped"] / TM[f]["SmolLM2-135M"]["bytes"] - 1 for f in one if f in TM]
+    rr_sm = [TM[f]["SmolLM2-135M"]["bytes"] / one[f]["zipped"] - 1 for f in one if f in TM]
     body = f'''{START}
 <h3 id=sec-3-1>3.1 Results: size, zip and unzip time</h3>
-<p>The coder is connected to vLLM (<code>logpile/vllm_coder.py</code>). Text is cut into independent segments of at most
-{cfg["segment"]:,} tokens, each coded after a start token. Zip sends every segment of every file as one prefill request
-(<code>max_tokens=1</code>); a hook on the model runner&rsquo;s prompt-logprob step computes each row&rsquo;s logits with the
-model&rsquo;s own <code>compute_logits</code> and arithmetic-codes it. Unzip sends one decoding request per segment; a custom
-logits processor decodes each step&rsquo;s token from the code and masks all others, so greedy sampling emits it. The integer CDF is
-built on the GPU from exact operations only (elementwise IEEE arithmetic and an int64 cumulative sum), so only two bounds per
-token cross to the host; the unzip search on the GPU uses the range coder&rsquo;s own float64 scaling, and the C decoder checks
-every step. <a href="#tab-4">Table 4</a> has the results; every file round-trips.</p>
+<ul>
+<li><b>Coder:</b> <code>logpile/vllm_coder.py</code>. Text is cut into independent segments of at most {cfg["segment"]:,} tokens, each coded after a start token.</li>
+<li><b>Zip:</b> every segment of every file in one prefill request (<code>max_tokens=1</code>); a hook on the prompt-logprob step computes each row&rsquo;s logits with the model&rsquo;s own <code>compute_logits</code> and arithmetic-codes it.</li>
+<li><b>Unzip:</b> one decoding request per segment; a logits processor decodes each step&rsquo;s token from the code and masks all others, so greedy sampling emits it.</li>
+<li><b>Exactness:</b> the integer CDF is built on the GPU from exact operations only (elementwise IEEE arithmetic, int64 cumulative sum); two bounds per token cross to the host, and the C decoder checks every step.</li>
+</ul>
 <div class=wide><table id=tab-4 style="white-space:nowrap"><caption style="white-space:normal"><b>Table 4.</b> Parallel-forward zip with Qwen3-0.6B on one GPU ({cfg["gpu"]}, vLLM
-{cfg["vllm"]}, <code>VLLM_BATCH_INVARIANT=1</code>, token budget {cfg["budget"]:,}, segments of {cfg["segment"]:,} tokens): compressed bytes
-(bits per input byte), zip and unzip wall time in seconds, per file alone and for all files of a set in one batch. Times exclude model
+{cfg["vllm"]}, <code>VLLM_BATCH_INVARIANT=1</code>, token budget {cfg["budget"]:,}, segments of {cfg["segment"]:,} tokens): compression ratio
+(input bytes / compressed bytes), zip and unzip wall time in seconds, per file alone and for all files of a set in one batch. Times exclude model
 load ({ZS["loghub-full"]["load_s"]:.0f} s) and include tokenization, the vLLM calls and the coding; one run after a warm-up (job {jobs(MAIN)}).
-References on the same bytes: SmolLM2-135M logpile on CPU (size, zip / unzip s; <a href="#tab-2">Table 2</a>, 10 KB only),
-paq8px -8LT (10 KB only), zstd --ultra -22 --long with Qwen3-0.6B&rsquo;s gain over it (blue: smaller), and
-the smallest Parquet file (the log lines parsed into typed columns, or one <code>line</code> column, with zstd, brotli, gzip or
+References on the same bytes, as ratios: SmolLM2-135M logpile on CPU (zip / unzip s; <a href="#tab-2">Table 2</a>, 10 KB only),
+paq8px -8LT (10 KB only), zstd --ultra -22 --long with Qwen3-0.6B&rsquo;s gain over it (its ratio / zstd&rsquo;s; blue: higher), and
+the best Parquet file (the log lines parsed into typed columns, or one <code>line</code> column, with zstd, brotli, gzip or
 snappy; <code>data/benchmarks/parquet_baseline.py</code>). Batch rows: all files of one dataset in one batch, totals; gain is the geometric mean over that dataset's files.
 Chat rows: 20 stored agent sessions per dataset, coded each alone (20 alone: sums) and all in one batch; zstd&rsquo;s archive compresses the
 20 files concatenated and Parquet stores them as one table with typed columns (per-session rows in the notes below).</caption>
-<tr><th>file</th><th>bytes</th><th>tokens</th><th>Qwen3-0.6B<br>(bits/byte)</th><th>zip s</th><th>unzip s</th>
-<th>SmolLM2 CPU<br>(zip / unzip s)</th><th>paq8px</th><th>zstd -22</th><th>best Parquet</th></tr>
+<tr><th>file</th><th>bytes</th><th>tokens</th><th>Qwen3-0.6B</th><th>zip s</th><th>unzip s</th>
+<th>SmolLM2 CPU<br>(zip / unzip s)</th><th>paq8px</th><th>zstd -22<br>(Qwen gain)</th><th>best Parquet</th></tr>
 {"".join(rows)}
 {"".join(chat_rows)}
 </table></div>
@@ -160,30 +159,17 @@ tool call or tool result; <code>data/chat_jsonl.py</code>), from SWE-chat&rsquo;
 <code>data/pairlogs/README.md</code>); for them, Parquet stores each session (or all 20) as a table with typed columns that rebuilds the
 JSONL byte for byte, and zstd&rsquo;s archive row compresses the 20 files concatenated. Chat run: job {jobs(CHAT)}.
 Gain over zstd per session: geometric mean {chat["swe_chat"]["geo"]:.2f}x (SWE-chat) and {chat["pairlogs"]["geo"]:.2f}x (PairLogs).</p>
-<div style="max-height:26em;overflow:auto"><table class=tim style="white-space:nowrap"><tr><th>dataset</th><th>session</th><th>bytes</th><th>tokens</th><th>Qwen3-0.6B (bits/byte)</th>
+<div style="max-height:26em;overflow:auto"><table class=tim style="white-space:nowrap"><tr><th>dataset</th><th>session</th><th>bytes</th><th>tokens</th><th>Qwen3-0.6B</th>
 <th>zip s</th><th>unzip s</th><th>zstd -22</th><th>best Parquet</th></tr>{"".join(chat_detail)}</table></div></details>
 <ul>
-<li><b>Size.</b> Qwen3-0.6B is {min(ratios["loghub-10k"]):.1f}x to {max(ratios["loghub-10k"]):.1f}x smaller than zstd -22 on the 10 KB logs and
-{min(ratios["loghub-full"]):.1f}x to {max(ratios["loghub-full"]):.1f}x on the whole files, about the size SmolLM2-135M reaches on CPU at 10 KB (from
-{-100 * min(vs_sm):.0f}% smaller to {100 * max(vs_sm):.0f}% larger per file). Parquet is the weakest here: its best variant is {min(pq_8k):.1f}x to {max(pq_8k):.1f}x the size of
-zstd at 10 KB (fixed footer and column metadata) and {min(pq_full):.2f}x to {max(pq_full):.2f}x on whole files; parsing the lines into
-columns gives the smallest Parquet file only for {", ".join(parsed_wins) or "none of the logs"} (whole files).</li>
-<li><b>Chat sessions.</b> On 20 stored agent sessions per dataset, Qwen3-0.6B is {chat["swe_chat"]["gain_all"]:.2f}x (SWE-chat) and
-{chat["pairlogs"]["gain_all"]:.2f}x (PairLogs) smaller than zstd -22 over the whole sample ({chat["swe_chat"]["bpb"]:.2f} and
-{chat["pairlogs"]["bpb"]:.2f} bits per byte), zipping at about {chat["swe_chat"]["zip_tps"]:,.0f} tokens/s. Parquet with typed
-columns comes within {100 * (chat["swe_chat"]["pq_vs_zstd"] - 1):.0f}% and {100 * (chat["pairlogs"]["pq_vs_zstd"] - 1):.0f}% of zstd
-here but does not beat it, since nearly all the bytes are free text (messages, tool output) that Parquet compresses with the same
-general-purpose codecs.</li>
-<li><b>Zip is a single forward.</b> The four whole logs ({full["tokens"] / 1e3:,.0f}k tokens) zip in {t(full["zip_s"])} s, {zip_tps:,.0f} tokens/s, about
-{100 * mfu:.0f}% MFU (2 &times; 0.6B FLOPs per token against 989 TFLOP/s bf16). Per 10 KB file zip takes at most {zip8:.2f} s, about
-{min(sm_zip):,.0f}x to {max(sm_zip):,.0f}x faster than SmolLM2-135M on CPU.</li>
-<li><b>Unzip runs at decoding speed.</b> One segment decodes at {ms_tok[0]:.1f} to {ms_tok[-1]:.1f} ms per token (batch-invariant
-decoding alone is 4.3 ms, <a href="#tab-5">Table 5</a>), {min(sm_unzip):.0f}x to {max(sm_unzip):.0f}x faster than SmolLM2 on CPU.
-Segments decode in parallel, so the four whole logs ({full["tokens"]:,} tokens in {nseg}
-segments) unzip in {t(full["unzip_s"])} s, {full["unzip_tok_per_s"]:,.0f} tokens/s; zip is {full["unzip_s"] / full["zip_s"]:.0f}x faster
-than unzip.</li>
-<li><b>The format is tied to the engine.</b> The header carries a hash of the model, vLLM version, GPU type and engine settings, and
-unzip refuses a mismatch (<a href="#sec-3-2">Sec. 3.2</a>).</li>
+<li><b>Ratio:</b> Qwen3-0.6B&rsquo;s ratio is {min(ratios["loghub-10k"]):.1f}x to {max(ratios["loghub-10k"]):.1f}x zstd -22&rsquo;s on the 10 KB logs and
+{min(ratios["loghub-full"]):.1f}x to {max(ratios["loghub-full"]):.1f}x on the whole files; per 10 KB file it is {100 * min(rr_sm):+.0f}% to {100 * max(rr_sm):+.0f}% against SmolLM2-135M&rsquo;s ratio on CPU.</li>
+<li><b>Parquet is weakest:</b> its best ratio is {100 / max(pq_8k):.0f}% to {100 / min(pq_8k):.0f}% of zstd&rsquo;s at 10 KB (fixed footer and column metadata) and {100 / max(pq_full):.0f}% to {100 / min(pq_full):.0f}% on whole files; typed columns win only for {", ".join(parsed_wins) or "none of the logs"}.</li>
+<li><b>Chat sessions (20 per dataset, one batch):</b> ratio {8 / chat["swe_chat"]["bpb"]:.1f} (SWE-chat) and {8 / chat["pairlogs"]["bpb"]:.1f} (PairLogs), {chat["swe_chat"]["gain_all"]:.2f}x and
+{chat["pairlogs"]["gain_all"]:.2f}x zstd -22&rsquo;s archive of the whole sample. Parquet with typed columns stays {100 * (1 - 1 / chat["swe_chat"]["pq_vs_zstd"]):.0f}% and {100 * (1 - 1 / chat["pairlogs"]["pq_vs_zstd"]):.0f}% below zstd&rsquo;s ratio: nearly all bytes are free text.</li>
+<li><b>Zip is one forward:</b> the four whole logs ({full["tokens"] / 1e3:,.0f}k tokens) zip in {t(full["zip_s"])} s ({zip_tps:,.0f} tokens/s, about {100 * mfu:.0f}% MFU); at most {zip8:.2f} s per 10 KB file, {min(sm_zip):,.0f}x to {max(sm_zip):,.0f}x faster than SmolLM2-135M on CPU.</li>
+<li><b>Unzip at decoding speed:</b> {ms_tok[0]:.1f} to {ms_tok[-1]:.1f} ms per token per segment ({min(sm_unzip):.0f}x to {max(sm_unzip):.0f}x faster than SmolLM2 on CPU); segments decode in parallel, so the whole logs ({nseg} segments) unzip in {t(full["unzip_s"])} s ({full["unzip_tok_per_s"]:,.0f} tokens/s), {full["unzip_s"] / full["zip_s"]:.0f}x slower than zip.</li>
+<li><b>Tied to the engine:</b> the header hashes model, vLLM version, GPU type and engine settings; unzip refuses a mismatch (<a href="#sec-3-2">Sec. 3.2</a>).</li>
 </ul>
 {END}'''
     html = REPORT.read_text()

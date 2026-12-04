@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """reports/index.html, generated: one card per numbered report (newest number first). Title = the report's <h1>,
-a project may keep its own numbered series in a folder (reports/<project>/NN_name.html, listed under its own heading, see SERIES); description = CARDS below, highlight = the sentences of its summary box (<p class=box>) after "Summary.", date = the
+a project may keep its own numbered series in a folder (reports/<project>/NN_name.html, listed under its own heading, see SERIES); description = CARDS below, highlight = the sentences of its summary box (<p class=box> or <div class=box>) after "Summary.", date = the
 report file's last git commit (its modification time if uncommitted). Every report generator calls this; run it after
 any other report change:  python3 reports/make_index.py
 """
@@ -30,9 +30,11 @@ def card(path):
     s = open(path, encoding="utf-8").read()
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", s, re.S)
     title = re.sub(r"<[^>]+>", "", h1.group(1)).strip() if h1 else name
-    box = re.search(r'<p class=box><b>Summary\.</b>(.*?)</p>', s, re.S)
-    hl = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", box.group(1))).strip() if box else ""
-    hl = re.sub(r"\s*Generated [^.]*ET\.?$", "", hl)
+    box = re.search(r'<(p|div) class=box><b>Summary\.</b>(.*?)</\1>', s, re.S)  # a <div> box may hold a bullet list
+    hl = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", box.group(2))).strip() if box else ""
+    hl = re.sub(r"\s+([.,;:)])", r"\1", hl)
+    hl = re.sub(r"\s*Generated [^.]*ET\.?", "", hl).strip()
+    hl = re.sub(r"\(\s+", "(", hl)
     if len(hl) > 320:
         hl = hl[:320].rsplit(" ", 1)[0] + " ..."
     d = f'<div class="d">{CARDS[name]}</div>' if name in CARDS else ""

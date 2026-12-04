@@ -37,9 +37,10 @@ BITWISE = {"HuggingFaceTB/SmolLM2-135M": "smollm2-135m_bi"}  # runs in data/benc
 
 def bitwise(repo):
     p = Path("data/benchmarks/results/vllm_bitwise/summary.json")
-    run = json.loads(p.read_text())["runs"].get(BITWISE.get(repo)) if p.exists() else None
+    runs = json.loads(p.read_text())["runs"] if p.exists() else {}
+    run, q = runs.get(BITWISE.get(repo)), runs.get("qwen3-0.6b_bi", {}).get("decode_vs_prefill_equal", "?")
     return (f"; in the bitwise check of <a href=\"#tab-5\">Table 5</a> (job 2650595) its decode and prefill logprobs agree at "
-            f"{run['decode_vs_prefill_equal']} positions (Qwen3-0.6B: 640/640) and batched and single decodes at {run['batch_equal']}") if run else ""
+            f"{run['decode_vs_prefill_equal']} positions (Qwen3-0.6B: {q}) and batched and single decodes at {run['batch_equal']}") if run else ""
 
 
 def why(r):
@@ -65,31 +66,37 @@ def main():
             r.update({k: sum(v[k] for v in sets.values()) for k in ("zipped", "bytes", "tokens", "zip_s", "unzip_s")}, nsets=len(sets))
         r["jobs"] = {str(r.get("slurm_job"))} | {str(v.get("slurm_job")) for v in sets.values()}
         R[r["model"]] = r
-    works = sorted((r for r in R.values() if r.get("works")), key=lambda r: r["zipped"])
+    works = sorted((r for r in R.values() if r.get("works")), key=lambda r: r["zipped"] / r["bytes"])
     fails = [r for r in R.values() if not r.get("works")]
     jobs = sorted({j for r in R.values() for j in r["jobs"] if j and j != "None"})
     w = []
     for r in works:
-        bpb = 8 * r["zipped"] / r["bytes"]
-        w.append(f"{link(r['model'])} ({r['zipped']:,} bytes, {r['bytes'] / r['zipped']:.1f}x, {bpb:.3f} bits/byte; "
+        w.append(f"{link(r['model'])} (ratio {r['bytes'] / r['zipped']:.1f}; "
                  f"zip {r['zip_s']:.2f} s, unzip {r['unzip_s']:.1f} s)")
     f = [f"{link(r['model'])}: {why(r)}" for r in fails]
     f += [f"{link(m)}: {why}" for m, why in KNOWN_FAIL.items() if m not in R]
+    groups = {}
+    for r in fails:
+        groups.setdefault("unzip diverges from zip" if "diverges" in why(r) else "refused at engine start", []).append(link(r["model"]))
+    for m in KNOWN_FAIL:
+        if m not in R:
+            groups.setdefault("refused at engine start", []).append(link(m))
+    short = [", ".join(v) + f" ({k})" for k, v in groups.items()]
     todo = [(m, gb, why) for m, (gb, why) in CANDIDATES.items() if m not in R]
     gb = sum(x[1] for x in todo)
-    items = [f"<li><b>Works</b> ({len(works)}; smallest output first): " + "; ".join(w) + ".</li>" if w else "",
-             f"<li><b>Does not work</b> ({len(f)}): " + "; ".join(f) + ". A divergence means zip&rsquo;s prefill and unzip&rsquo;s decode gave different logits somewhere, although GPT-2 and SmolLM2-135M round-trip on CPU (<a href=\"#tab-1\">Table 1</a>).</li>" if f else "",
-             (f"<li><b>Not yet run</b> ({len(todo)}, {gb:.0f} GB of weights to download), with what the vLLM 0.31 source "
+    items = [f"<li><b>Works</b> ({len(works)}; highest ratio first): " + "; ".join(w) + ".</li>" if w else "",
+             (f"<li><details><summary><b>Does not work</b> ({len(f)}): " + "; ".join(short) + "</summary>" + "; ".join(f)
+              + ". A divergence means zip&rsquo;s prefill and unzip&rsquo;s decode gave different logits somewhere, although GPT-2 and SmolLM2-135M round-trip on CPU (<a href=\"#tab-1\">Table 1</a>).</details></li>") if f else "",
+             (f"<li><details><summary><b>Not yet run</b> ({len(todo)}, {gb:.0f} GB of weights to download)</summary>With what the vLLM 0.31 source "
               "predicts (only its attention backends report batch invariance). <i>Attention only</i>, so the engine should start "
               "but the round trip needs a run (SmolLM2-135M is attention only too and fails): " +
               ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == ATTN) +
               ". <i>Hybrid with mamba or short-convolution layers</i>, expected to be refused at engine start like Qwen3.5: " +
-              ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == HYB) + ".</li>") if todo else ""]
+              ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == HYB) + ".</details></li>") if todo else ""]
     block = (f"{START}\n<div class=box id=gpu-models><b>Small LMs on the GPU coder.</b> Which models run with the vLLM coder of "
              "<a href=\"#sec-3\">Sec. 3</a> (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, bf16, one H100): <i>works</i> means "
-             "the engine starts and every 10 KB input of <a href=\"#tab-1\">Table 1</a> round-trips. Numbers are the total "
-             "zipped size of those inputs, the compression ratio, and the zip and unzip wall time summed over the datasets, each "
-             f"dataset&rsquo;s files in one batch, model load excluded (<code>data/benchmarks/vllm_models.py</code>, slurm job{'s' if len(jobs) > 1 else ''} "
+             "every 10 KB input of <a href=\"#tab-1\">Table 1</a> round-trips; ratio over those inputs, zip and unzip s summed over the datasets"
+             f", each dataset in one batch, model load excluded (<code>data/benchmarks/vllm_models.py</code>, slurm job{'s' if len(jobs) > 1 else ''} "
              f"{', '.join(jobs) or '&ndash;'}).<ul>" + "".join(items) + f"</ul></div>\n{END}")
     h = REPORT.read_text()
     if START in h:
