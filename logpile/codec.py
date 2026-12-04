@@ -7,7 +7,7 @@ import torch
 from ._batch import Context, steps
 from ._cache import PreallocCache
 from ._inference import inference_operation, prepare_model, select_quantized_engine
-from . import induction_lookup, parallel
+from . import induction_lookup, parallel, prefill
 from ._range import Decoder, Encoder
 from .probability import PROFILE
 
@@ -34,7 +34,7 @@ class BatchCode:
 
 class ArithmeticCoder:
     def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, induction_lookup=0,
-                 chunk=0):
+                 chunk=0, parallel_zip=False):
         """window: max cached tokens before the context is rebuilt (default: the
         model's position limit, if it declares one). keep: tokens retained when
         rebuilding (default: 3/4 of the window). match: mix in a token match
@@ -45,7 +45,10 @@ class ArithmeticCoder:
         losslessness argument). chunk: C >= 2 enables fast zip: the encoder
         codes C tokens per model forward and the decoder re-runs that forward
         with guessed inputs (see logpile/parallel.py, including the premise it
-        adds). All five are part of the format."""
+        adds). parallel_zip: patch the model with logpile.invariant (fixed-order
+        CPU kernels, prefill == decode bitwise) so compress() scores each context
+        window in one forward; decompress() is the ordinary sequential decode
+        (see logpile/prefill.py). All six are part of the format."""
         if precision not in {"fp32", "int8"}:
             raise ValueError("precision must be fp32 or int8")
         self.precision = precision
@@ -86,6 +89,12 @@ class ArithmeticCoder:
         if chunk and window is not None and keep - 1 + chunk > window:
             raise ValueError("Need keep - 1 + chunk <= window")
         self.chunk = int(chunk)
+        if parallel_zip and (induction_lookup or chunk or precision != "fp32"):
+            raise ValueError("parallel_zip is fp32 only and not combined with induction_lookup or chunk")
+        self.parallel_zip = bool(parallel_zip)
+        if self.parallel_zip:
+            from .invariant import make_shape_invariant
+            make_shape_invariant(self.lm)
         self.plain_cache = _plain_cache(self.lm)
         if self.chunk:
             parallel.prepare(self)  # row-invariant MoE experts, then the premise check (raises if it fails)
@@ -96,6 +105,8 @@ class ArithmeticCoder:
             self.batch_profile += f"+induction{self.induction_lookup}"
         if self.chunk:
             self.batch_profile += f"+chunk{self.chunk}"
+        if self.parallel_zip:
+            self.batch_profile += "+invariant"
 
     def _prefill(self, histories):
         """Build a fresh cache from equal-length token histories (one forward)."""
@@ -274,6 +285,12 @@ class ArithmeticCoder:
             data, padding = mode.encode(self, tokens)
             code = Code(data, padding, len(tokens), self.batch_profile)
             return self.to_bytes(BatchCode((code,), 1, PROFILE, self.batch_profile))
+        if self.parallel_zip:
+            if streams != 1:
+                raise ValueError("parallel_zip uses a single stream")
+            data, padding = prefill.encode(self, tokens)
+            code = Code(data, padding, len(tokens), self.batch_profile)
+            return self.to_bytes(BatchCode((code,), 1, PROFILE, self.batch_profile))
         size = -(-len(tokens) // streams) if tokens else 0
         segments = [tokens[i * size:(i + 1) * size] for i in range(streams)]
         return self.to_bytes(self.encode_batch(segments))
@@ -302,10 +319,10 @@ class ArithmeticCoder:
     _MAGIC = b"LC\x03"
 
     def _flags(self):
-        return (self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2)
+        return (self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2) | (self.parallel_zip << 3)
 
     def to_bytes(self, batch):
-        """Container: magic, flags (int8, match, chunked), window, keep,
+        """Container: magic, flags (int8, match, chunked, parallel_zip), window, keep,
         induction lookup K (the chunk size C when chunked), stream count, then per
         stream (tokens, 8 * bytes + padding) as varints, then the payloads."""
         if batch.inference != self.batch_profile or batch.profile != PROFILE:
@@ -324,7 +341,7 @@ class ArithmeticCoder:
         if data[:3] != self._MAGIC:
             raise ValueError("Not a logpile container")
         if data[3] != self._flags():
-            raise ValueError("Container was written with another precision, match or chunk setting")
+            raise ValueError("Container was written with another precision, match, chunk or parallel_zip setting")
         pos = 4
         window, pos = _read_varint(data, pos)
         keep, pos = _read_varint(data, pos)

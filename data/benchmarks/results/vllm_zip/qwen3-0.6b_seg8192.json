@@ -10,7 +10,8 @@
   "batch_invariant": "1",
   "start": 151643
  },
- "load_s": 41.21177816390991,
+ "load_s": 48.30655527114868,
+ "slurm_job": "2649541",
  "sets": {
   "8k": {
    "files": [
@@ -19,8 +20,8 @@
      "bytes": 8000,
      "tokens": 3688,
      "zipped": 195,
-     "zip_s": 0.0698692798614502,
-     "unzip_s": 20.34138822555542,
+     "zip_s": 0.07023191452026367,
+     "unzip_s": 20.054142475128174,
      "roundtrip": true,
      "bits_per_byte": 0.195
     },
@@ -29,8 +30,8 @@
      "bytes": 8000,
      "tokens": 4463,
      "zipped": 905,
-     "zip_s": 0.08446311950683594,
-     "unzip_s": 24.91975712776184,
+     "zip_s": 0.08461761474609375,
+     "unzip_s": 24.43872356414795,
      "roundtrip": true,
      "bits_per_byte": 0.905
     },
@@ -39,8 +40,8 @@
      "bytes": 8000,
      "tokens": 3668,
      "zipped": 227,
-     "zip_s": 0.06940245628356934,
-     "unzip_s": 20.132580995559692,
+     "zip_s": 0.06929898262023926,
+     "unzip_s": 19.754616260528564,
      "roundtrip": true,
      "bits_per_byte": 0.227
     },
@@ -49,8 +50,8 @@
      "bytes": 8000,
      "tokens": 3933,
      "zipped": 317,
-     "zip_s": 0.07402205467224121,
-     "unzip_s": 21.70683526992798,
+     "zip_s": 0.07408308982849121,
+     "unzip_s": 21.319802284240723,
      "roundtrip": true,
      "bits_per_byte": 0.317
     },
@@ -59,22 +60,62 @@
      "bytes": 3313,
      "tokens": 769,
      "zipped": 324,
-     "zip_s": 0.021228551864624023,
-     "unzip_s": 3.9580254554748535,
+     "zip_s": 0.02120041847229004,
+     "unzip_s": 3.873171329498291,
      "roundtrip": true,
      "bits_per_byte": 0.7823724720796861
+    },
+    {
+     "file": "swe_chat_claude_code.jsonl",
+     "bytes": 8000,
+     "tokens": 3146,
+     "zipped": 935,
+     "zip_s": 0.061093807220458984,
+     "unzip_s": 16.737736701965332,
+     "roundtrip": true,
+     "bits_per_byte": 0.935
+    },
+    {
+     "file": "swe_chat_opencode.jsonl",
+     "bytes": 8000,
+     "tokens": 2960,
+     "zipped": 698,
+     "zip_s": 0.058630943298339844,
+     "unzip_s": 15.66937255859375,
+     "roundtrip": true,
+     "bits_per_byte": 0.698
+    },
+    {
+     "file": "pairlogs_dataclaw.jsonl",
+     "bytes": 8000,
+     "tokens": 2319,
+     "zipped": 686,
+     "zip_s": 0.047568559646606445,
+     "unzip_s": 12.101050853729248,
+     "roundtrip": true,
+     "bits_per_byte": 0.686
+    },
+    {
+     "file": "pairlogs_entire.jsonl",
+     "bytes": 8000,
+     "tokens": 2755,
+     "zipped": 586,
+     "zip_s": 0.05426359176635742,
+     "unzip_s": 14.52301812171936,
+     "roundtrip": true,
+     "bits_per_byte": 0.586
     }
    ],
    "batch": {
-    "files": 5,
-    "bytes": 35313,
-    "tokens": 16521,
-    "zipped": 1968,
-    "zip_s": 0.30952000617980957,
-    "unzip_s": 25.79949688911438,
+    "files": 9,
+    "bytes": 67313,
+    "tokens": 27701,
+    "zipped": 4873,
+    "zip_s": 0.5152721405029297,
+    "unzip_s": 25.594095945358276,
     "roundtrip": true,
-    "zip_tok_per_s": 53376.1943336304,
-    "unzip_tok_per_s": 640.3613245253139
+    "zip_tok_per_s": 53759.9412476726,
+    "unzip_tok_per_s": 1082.3199248428164
    }
   },
   "full": {
@@ -84,8 +125,8 @@
      "bytes": 171239,
      "tokens": 79542,
      "zipped": 3425,
-     "zip_s": 1.5053515434265137,
-     "unzip_s": 55.770883083343506,
+     "zip_s": 1.516585350036621,
+     "unzip_s": 54.843024492263794,
      "roundtrip": true,
      "bits_per_byte": 0.16001027803245757
     },
@@ -94,8 +135,8 @@
      "bytes": 287848,
      "tokens": 165589,
      "zipped": 30458,
-     "zip_s": 3.1663336753845215,
-     "unzip_s": 74.19562482833862,
+     "zip_s": 3.1823151111602783,
+     "unzip_s": 73.32260727882385,
      "roundtrip": true,
      "bits_per_byte": 0.8465023206692421
     },
@@ -104,8 +145,8 @@
      "bytes": 216485,
      "tokens": 114044,
      "zipped": 5435,
-     "zip_s": 2.183154344558716,
-     "unzip_s": 63.862406969070435,
+     "zip_s": 2.1853394508361816,
+     "unzip_s": 63.074230670928955,
      "roundtrip": true,
      "bits_per_byte": 0.20084532415640807
     },
@@ -114,8 +155,8 @@
      "bytes": 225216,
      "tokens": 112576,
      "zipped": 4024,
-     "zip_s": 2.134831190109253,
-     "unzip_s": 62.19599986076355,
+     "zip_s": 2.203890323638916,
+     "unzip_s": 61.53548240661621,
      "roundtrip": true,
      "bits_per_byte": 0.14293833475419154
     },
@@ -124,8 +165,8 @@
      "bytes": 3313,
      "tokens": 769,
      "zipped": 324,
-     "zip_s": 0.02157449722290039,
-     "unzip_s": 3.9600319862365723,
+     "zip_s": 0.021645069122314453,
+     "unzip_s": 3.883165121078491,
      "roundtrip": true,
      "bits_per_byte": 0.7823724720796861
     }
@@ -135,13 +176,12 @@
     "bytes": 904101,
     "tokens": 472520,
     "zipped": 43666,
-    "zip_s": 9.068487405776978,
-    "unzip_s": 122.6757378578186,
+    "zip_s": 9.155417203903198,
+    "unzip_s": 121.86179399490356,
     "roundtrip": true,
-    "zip_tok_per_s": 52105.71276737799,
-    "unzip_tok_per_s": 3851.780378510146
+    "zip_tok_per_s": 51610.974079755986,
+    "unzip_tok_per_s": 3877.50733441329
    }
   }
- },
- "slurm_job": "2649007"
+ }
 }

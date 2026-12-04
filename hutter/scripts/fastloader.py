@@ -92,7 +92,11 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent):
                 cus.append(cu)
             msg_q.put((index - 1, slot, epoch + b_in_epoch / n_epoch, done / ds._total_batches,
                        done == ds._total_batches, cus))
-    shm.close()
+    del buf
+    try:
+        shm.close()
+    except BufferError:  # numpy views of the ring may still be referenced; the process exits next anyway
+        pass
 
 
 class ProcessLoader:

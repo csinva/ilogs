@@ -120,14 +120,32 @@ def render():
         ref = ctrl and ev.get(ctrl["name"])
         L = m["loop_layers"]
         lname = "none (control)" if not L else (", ".join(map(str, L)) if len(L) < 5 else f"{L[0]}-{L[-1]}")
-        vs = "" if m is ctrl or not ref else dd(e["nats_per_token"], ref["nats_per_token"]).strip()
+        vs = "" if m is ctrl or not ref else dd(e["nats_per_token"], ref["nats_per_token"], "{:+.5f}").strip()
         gate = "" if m["gate"] is None else f"{m['gate']:.3f}"
         t4 += (f"<tr{' class=ref' if m is ctrl else ''}><td>{lname}</td>"
-               f"<td class=r>{m['gate_lr_mult']:g}</td><td class=r>{extra:,}</td><td class=r>{1 + len(L)/12:.2f}x</td>"
+               f"<td class=r>{'' if not L else format(m['gate_lr_mult'], 'g')}</td><td class=r>{extra:,}</td><td class=r>{1 + len(L)/12:.2f}x</td>"
                f"<td class=r>{e['nats_per_token']:.4f}{dd(e['nats_per_token'], base['nats_per_token'])}</td>"
                f"<td class=r>{vs}</td><td class=r>{gate}</td><td class=r>{m['tokens_per_s']/1e6:.2f}</td>"
                f"<td class=r>{m['wall_s']/60:.1f}</td></tr>")
     loop_done = bool(t4)
+    loop_txt = loop_an = ""
+    if loop_done and ctrl:
+        c = ev[ctrl["name"]]["nats_per_token"]
+        lr = [(ev[m["name"]]["nats_per_token"], m) for m in runs if m["loop_layers"] and m["name"] in ev]
+        bl, bm = min(lr, key=lambda t: t[0])
+        gmax = max(m["gate"] for _, m in lr)
+        L = bm["loop_layers"]
+        loop_txt = (f"Fine-tuning on data-5 alone lowers its loss to {c:.4f} ({c - base['nats_per_token']:+.4f}); adding a gated second pass "
+                    f"helps at most {bl - c:+.5f} nats/token more (layers {L[0]}-{L[-1]}, {len(L)*192:,} extra parameters, "
+                    f"{1 + len(L)/12:.1f}x transformer CPU time): the gates stay near 0 (mean |g| at most {gmax:.3f}), so reusing the "
+                    f"trained blocks as they are does not help. ")
+        loop_an = (f"<p id=sec-4-1><b>Analysis.</b> Most of the gain in <a href=\"#tab-4\">Table 4</a> comes from fine-tuning on data-5 "
+                   f"({c - base['nats_per_token']:+.4f} nats/token for the control); the loop adds at most {bl - c:+.5f}, which is within what a "
+                   f"second seed could change. The gates had enough learning rate to move far (AdamW at 1e-2 per step over 114 steps), "
+                   f"yet their mean |g| ends at {gmax:.3f} or less: the loss gradient on the gates has no consistent sign, so the second pass "
+                   f"through blocks trained for one position adds no useful signal. The loop also doubles fine-tuning time for all 12 layers "
+                   f"(7.8 s against 3.9 s per step). A loop that can help needs its own capacity, e.g. per-pass low-rank adapters or "
+                   f"norm gains, or training with the loop from the start rather than bolting it on to a converged model.</p>")
 
     # ---- cost
     gpu_h = (sum(r["seconds"] for r in ev.values() if r.get("seconds")) + sum(m["wall_s"] for m in runs)) / 3600
@@ -141,7 +159,7 @@ def render():
                f"{100*cpp['rel_delta']:+.3f}% on 256 articles, so data-5 experiments can be scored on the GPU. "
                + (f"Training runs {best['tokens_per_s']/1e6:.2f}M tokens/s on 1 H100 ({100*best['mfu']:.1f}% MFU), "
                   f"{best['tokens_per_s']/b0['tokens_per_s']:.2f}x upstream's loop, with the same math. " if bench else "")
-               + "Looped transformer: see Sec. 4. Generated " + now() + " ET.")
+               + loop_txt + "Generated " + now() + " ET.")
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Hutter Prize: fx2-cmix-T reproduction and looped transformer</title><link rel=stylesheet href="../theme.css">
 <style>.dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
@@ -206,7 +224,8 @@ Training on the data to be compressed is how the record itself was made (the mod
 Loop = second-pass layers; CPU cost = transformer evaluations per token relative to the shipped model. Diffs: against the shipped model
 ({base['nats_per_token']:.4f}), and against the no-loop control; blue = lower loss.</caption>
 <tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>CPU cost</th><th>nats/token</th><th>vs control</th><th>mean |g|</th><th>train M tok/s</th><th>train min</th></tr>
-{t4 if loop_done else '<tr><td colspan=9 class=note>pending (jobs 2649775, 2649776)</td></tr>'}</table>
+{t4 if loop_done else '<tr><td colspan=9 class=note>pending</td></tr>'}</table>
+{loop_an}
 
 <h2 id=sec-5>5. Next steps</h2>
 <ul>
@@ -230,7 +249,7 @@ Goal: reproduce report 03 (logpile, reports/03_hutter/03_hutter.html).
 3. Table 2: sbatch hutter/scripts/lp03_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
    sbatch hutter/scripts/lp03_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
 4. Table 3: sbatch hutter/scripts/lp03_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
-5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lp03_loop_sweep.sbatch and GLR=40 VARIANTS="0-11 9-11"
+5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lp03_loop_sweep.sbatch (jobs 2650064, 2650065) and GLR=40 VARIANTS="0-11 9-11"
    (finetune.py, looped.py, eval_model.py); runs in /data20/chandan.singh/hutter/runs/data-5/.
 6. python3 hutter/report_03.py
 Python env: uv, /data20/chandan.singh/venvs/hutter-fx2-uvpy (upstream uv.lock, Python 3.11, torch 2.12.1+cu130).

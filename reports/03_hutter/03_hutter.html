@@ -4,7 +4,7 @@
 td.r{text-align:right;font-variant-numeric:tabular-nums} td.note{color:var(--text-3)}</style></head><body>
 <nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
 <h1>03. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
-<p class=box><b>Summary.</b> The record Hutter Prize entry, fx2-cmix-T (S = 100,424,672 bytes), was rebuilt from source with its pinned toolchain (compressor executable 3,415,746 bytes, 2,930,652 of them int4 transformer weights). On data-5, the first 5% of its token stream (29,312,643 predicted tokens, 9,286 articles), the shipped transformer alone scores 0.9357 nats/token (writeup: 0.911 on the whole stream; the early articles are harder). GPU parallel scoring matches the compressor's own sequential C++ inference to +0.025% on 256 articles, so data-5 experiments can be scored on the GPU. Training runs 1.44M tokens/s on 1 H100 (5.6% MFU), 1.82x upstream's loop, with the same math. Looped transformer: see Sec. 4. Generated 2026-12-03 18:56 ET.</p>
+<p class=box><b>Summary.</b> The record Hutter Prize entry, fx2-cmix-T (S = 100,424,672 bytes), was rebuilt from source with its pinned toolchain (compressor executable 3,415,746 bytes, 2,930,652 of them int4 transformer weights). On data-5, the first 5% of its token stream (29,312,643 predicted tokens, 9,286 articles), the shipped transformer alone scores 0.9357 nats/token (writeup: 0.911 on the whole stream; the early articles are harder). GPU parallel scoring matches the compressor's own sequential C++ inference to +0.025% on 256 articles, so data-5 experiments can be scored on the GPU. Training runs 1.44M tokens/s on 1 H100 (5.6% MFU), 1.82x upstream's loop, with the same math. Fine-tuning on data-5 alone lowers its loss to 0.9163 (-0.0194); adding a gated second pass helps at most -0.00025 nats/token more (layers 0-11, 2,304 extra parameters, 2.0x transformer CPU time): the gates stay near 0 (mean |g| at most 0.015), so reusing the trained blocks as they are does not help. Generated 2026-12-03 20:12 ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: reproduce the current Hutter Prize record within the rules, make its offline transformer training fast on H100s, then improve the transformer; this report covers the record fx2-cmix-T only.</li>
 <li><b>Data</b>: enwik9 (md5 e206c345...), turned into fx2-cmix-T's training stream by the compressor itself (<code>--ppmd-only</code>: dictionary-transformed bytes, reordered articles, 205 PPMd next-byte probabilities per token). data-5 = the first 9,286 articles, 29,321,929 tokens (5.0% of 586,459,020).</li>
@@ -68,7 +68,8 @@ Training on the data to be compressed is how the record itself was made (the mod
 Loop = second-pass layers; CPU cost = transformer evaluations per token relative to the shipped model. Diffs: against the shipped model
 (0.9357), and against the no-loop control; blue = lower loss.</caption>
 <tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>CPU cost</th><th>nats/token</th><th>vs control</th><th>mean |g|</th><th>train M tok/s</th><th>train min</th></tr>
-<tr><td colspan=9 class=note>pending (jobs 2649775, 2649776)</td></tr></table>
+<tr class=ref><td>none (control)</td><td class=r></td><td class=r>0</td><td class=r>1.00x</td><td class=r>0.9163 <span class="dd pos">(-0.0194)</span></td><td class=r></td><td class=r></td><td class=r>0.27</td><td class=r>7.5</td></tr><tr><td>0-11</td><td class=r>40</td><td class=r>2,304</td><td class=r>2.00x</td><td class=r>0.9163 <span class="dd pos">(-0.0194)</span></td><td class=r><span class="dd neg">(+0.00002)</span></td><td class=r>0.003</td><td class=r>0.13</td><td class=r>14.8</td></tr><tr><td>9, 10, 11</td><td class=r>40</td><td class=r>576</td><td class=r>1.25x</td><td class=r>0.9164 <span class="dd pos">(-0.0193)</span></td><td class=r><span class="dd neg">(+0.00018)</span></td><td class=r>0.004</td><td class=r>0.22</td><td class=r>9.3</td></tr><tr><td>0-11</td><td class=r>400</td><td class=r>2,304</td><td class=r>2.00x</td><td class=r>0.9160 <span class="dd pos">(-0.0197)</span></td><td class=r><span class="dd pos">(-0.00025)</span></td><td class=r>0.009</td><td class=r>0.13</td><td class=r>14.8</td></tr><tr><td>6-11</td><td class=r>400</td><td class=r>1,152</td><td class=r>1.50x</td><td class=r>0.9161 <span class="dd pos">(-0.0196)</span></td><td class=r><span class="dd pos">(-0.00013)</span></td><td class=r>0.011</td><td class=r>0.18</td><td class=r>11.1</td></tr><tr><td>9, 10, 11</td><td class=r>400</td><td class=r>576</td><td class=r>1.25x</td><td class=r>0.9164 <span class="dd pos">(-0.0193)</span></td><td class=r><span class="dd neg">(+0.00011)</span></td><td class=r>0.015</td><td class=r>0.22</td><td class=r>9.2</td></tr></table>
+<p id=sec-4-1><b>Analysis.</b> Most of the gain in <a href="#tab-4">Table 4</a> comes from fine-tuning on data-5 (-0.0194 nats/token for the control); the loop adds at most -0.00025, which is within what a second seed could change. The gates had enough learning rate to move far (AdamW at 1e-2 per step over 114 steps), yet their mean |g| ends at 0.015 or less: the loss gradient on the gates has no consistent sign, so the second pass through blocks trained for one position adds no useful signal. The loop also doubles fine-tuning time for all 12 layers (7.8 s against 3.9 s per step). A loop that can help needs its own capacity, e.g. per-pass low-rank adapters or norm gains, or training with the loop from the start rather than bolting it on to a converged model.</p>
 
 <h2 id=sec-5>5. Next steps</h2>
 <ul>
@@ -79,7 +80,7 @@ Loop = second-pass layers; CPU cost = transformer evaluations per token relative
 
 <details><summary>Computational cost</summary>
 <p>All GPU work on 1 H100 (P4). Scoring: 234k tokens/s (125 s for data-5). Fine-tunes: listed in
-<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: 0.07 GPU-hours = 0.009 H100 node-hours (plus
+<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: 1.30 GPU-hours = 0.162 H100 node-hours (plus
 compilation and the speed benchmarks, under 0.5 GPU-hours). CPU: the PPMd pass over enwik9 (about 6 h on one core), the C++ check
 (196 s on one core), the build (minutes).</p></details>
 
@@ -92,7 +93,7 @@ Goal: reproduce report 03 (logpile, reports/03_hutter/03_hutter.html).
 3. Table 2: sbatch hutter/scripts/lp03_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
    sbatch hutter/scripts/lp03_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
 4. Table 3: sbatch hutter/scripts/lp03_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
-5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lp03_loop_sweep.sbatch and GLR=40 VARIANTS="0-11 9-11"
+5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lp03_loop_sweep.sbatch (jobs 2650064, 2650065) and GLR=40 VARIANTS="0-11 9-11"
    (finetune.py, looped.py, eval_model.py); runs in /data20/chandan.singh/hutter/runs/data-5/.
 6. python3 hutter/report_03.py
 Python env: uv, /data20/chandan.singh/venvs/hutter-fx2-uvpy (upstream uv.lock, Python 3.11, torch 2.12.1+cu130).

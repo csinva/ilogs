@@ -35,7 +35,7 @@ cleanup() { enroot remove -f "$CONT" >/dev/null 2>&1 || true; rm -rf -- "$ENROOT
 trap cleanup EXIT
 echo "start $(TZ=America/New_York date) on $(hostname)"
 enroot create -n "$CONT" "$SQSH"
-snap() { ls -d $HF/hub/models--Qwen--$1/snapshots/*/ | head -1; }
+snap() { ls -d $HF/hub/models--${2:-Qwen}--$1/snapshots/*/ | head -1; }
 run() {  # name model-dir args...
   local name=$1 model=$2; shift 2
   echo "=== $name $* $(TZ=America/New_York date +%T)"
@@ -48,6 +48,7 @@ run() {  # name model-dir args...
 }
 # STAGE=1 (job 2648808): short prompts, both models. STAGE=2: Qwen3-0.6B only (vLLM 0.31 refuses batch invariance for
 # Qwen3.5's Gated DeltaNet layers), 1,500-token prompts, prefill alone vs batched, three token budgets.
+# STAGE=3: SmolLM2-135M and gpt2, batch-invariant, short prompts (why their GPU-coder round trip fails).
 if [ "${STAGE:-2}" = 1 ]; then
   for m in Qwen3-0.6B Qwen3.5-0.8B; do
     name=$(echo $m | tr 'A-Z' 'a-z'); dir=$(snap $m)
@@ -55,6 +56,9 @@ if [ "${STAGE:-2}" = 1 ]; then
     run $name "$dir" --config bi --chunk 256
     run $name "$dir" --config default
   done
+elif [ "$STAGE" = 3 ]; then  # models whose GPU-coder round trip failed (data/benchmarks/vllm_models.py)
+  run smollm2-135m "$(snap SmolLM2-135M HuggingFaceTB)" --config bi
+  run gpt2 "$(snap gpt2 openai-community)" --config bi
 else
   dir=$(snap Qwen3-0.6B)
   run qwen3-0.6b "$dir" --config bi --prompt 1500 --budget 16384

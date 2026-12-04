@@ -16,8 +16,7 @@ S=/data/chandan.singh/misc/logpile/hutter/scripts; RES=/data/chandan.singh/misc/
 VARIANTS=${VARIANTS:-"none 0-11 6-11 9-11"}; EPOCHS=${EPOCHS:-4}; LR=${LR:-2.5e-5}; GLR=${GLR:-1}
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date)"
-D=/dev/shm/$USER-hutter-data-5; mkdir -p $D; cp $R/data-5/* $D/
-trap 'rm -f $D/*; rmdir $D' EXIT
+D=$R/data-5  # read in place (page cache); a /dev/shm copy made the loader workers die with SIGBUS (job 2649775)
 cd $W
 for v in $VARIANTS; do
   name=loop_${v}_e${EPOCHS}_lr${LR}_g${GLR}; OUT=$R/runs/data-5/$name
