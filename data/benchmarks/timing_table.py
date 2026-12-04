@@ -1,19 +1,16 @@
-"""Render report 01's Table 2 (zip / unzip time per method and file) from data/benchmarks/results/timing.json.
+"""Render report 01's Table 2 (zip / unzip wall time per method, mean per input group) from the data of
+data/benchmarks/sec1_data.py (CPU timing job data/benchmarks/results/timing.json; Qwen3-0.6B on GPU from the vLLM run).
 
 Replaces the block between the timing-table markers in reports/01_basic_benchmarking.html, so it can be rerun whenever
-data/benchmarks/timing.py is rerun. Also checks the sizes measured with the times against Table 1's.
+data/benchmarks/timing.py or data/benchmarks/vllm_zip.py is rerun.
 Usage: python data/benchmarks/timing_table.py
 """
-import json, math, re
+import re
 from pathlib import Path
 
+from sec1_data import CLASSICAL, CPU, GPU, GROUP_SHORT, GROUPS, T, Z, rows
+
 REPORT = Path("reports/01_basic_benchmarking.html")
-T = json.loads(Path("data/benchmarks/results/timing.json").read_text())
-CLASSICAL = ["gzip -9", "xz -9e", "brotli -q11", "PPMd o32", "zstd -19 + dict", "paq8px -8L", "paq8px -8LT"]
-LLM = ["GPT-2", "GPT-2 + match", "SmolLM2-135M", "SmolLM2-135M + match"]
-# Table 1 column of each method (for the size check)
-T3COL = dict(zip(CLASSICAL + LLM, range(1, 12)))
-SHORT = {"Apache_2k.log": "Apache", "HDFS_2k.log": "HDFS", "Linux_2k.log": "Linux", "OpenSSH_2k.log": "OpenSSH", "gptzip_README.md": "README"}
 
 
 def fmt(s):
@@ -26,61 +23,41 @@ def fmt(s):
     return f"{s:.1f} s" if s < 100 else f"{s:.0f} s"
 
 
-def table3_sizes(html):
-    t = html[html.index("<table id=tab-1"):]
-    t = t[:t.index("</table>")]
-    out = {}
-    for r in re.findall(r"<tr>(.*?)</tr>", t.split("<tbody>")[1], re.S):
-        c = [re.sub(r"<[^>]+>|&dagger;", "", x) for x in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)]
-        out[c[0]] = c
-    return out
-
-
 def main():
     html = REPORT.read_text()
-    t3 = table3_sizes(html)
-    rows = T["rows"]
-    files = [SHORT[r["file"]] for r in rows]
-    diffs, fails = [], []
-    for r in rows:
-        for m in CLASSICAL + LLM:
-            v = r.get(m)
-            if not v:
-                continue
-            if not v["roundtrip"]:
-                fails.append((r["file"], m))
-            ref = t3[SHORT[r["file"]]][T3COL[m]]
-            if ref not in ("n/a", ""):
-                diffs.append(abs(v["bytes"] - int(ref)))
-    head = ["<thead><tr class=grp><th rowspan=2>method</th>"] + [f"<th colspan=2>{f}</th>" for f in files] + \
-           ["<th colspan=2 class=gmean>mean</th></tr><tr>"] + ["<th>zip</th><th>unzip</th>"] * (len(files) + 1) + ["</tr></thead><tbody>"]
+    R = rows()
+    groups = [(n, fs) for n, (_, fs) in zip(GROUP_SHORT, GROUPS)] + [("all nine", [f for _, fs in GROUPS for f in fs])]
+    fails = [(f, m) for f, r in R.items() for m in CLASSICAL + CPU + [GPU] if r.get(m) and not r[m]["roundtrip"]]
+    head = ["<thead><tr class=grp><th rowspan=2>method</th>"] + \
+           [f"<th colspan=2{' class=gmean' if n == 'all nine' else ''}>{n}</th>" for n, _ in groups] + \
+           ["</tr><tr>"] + ["<th>zip</th><th>unzip</th>"] * len(groups) + ["</tr></thead><tbody>"]
     body = []
-    for group, methods in (("classical compressors", CLASSICAL), ("llm-zip (LM + arithmetic coding, CPU)", LLM)):
-        lz = methods is LLM
-        body.append(f'<tr class="sep{" lzsep" if lz else ""}"><td colspan={2 * len(files) + 3}>{group}</td></tr>')
+    sections = (("classical compressors (CPU)", CLASSICAL, ""),
+                ("logpile on CPU: zip in one forward per context window, unzip token by token", CPU, "lz"),
+                (f"logpile on one GPU ({Z['config']['gpu']}, vLLM, job {Z.get('slurm_job') or '&ndash;'}; another machine than the rows above)", [GPU], "lz"))
+    for title, methods, cls in sections:
+        body.append(f'<tr class="sep{" lzsep" if cls else ""}"><td colspan={2 * len(groups) + 1}>{title}</td></tr>')
         for m in methods:
-            cells, zs, us = [], [], []
-            for r in rows:
-                v = r.get(m)
-                cells += [fmt(v and v["zip_s"]), fmt(v and v["unzip_s"])]
-                if v:
-                    zs.append(v["zip_s"]); us.append(v["unzip_s"])
-            mark = "&dagger;" if len(zs) < len(rows) else ""
-            cells += [f"<b>{fmt(sum(zs) / len(zs))}{mark}</b>", f"<b>{fmt(sum(us) / len(us))}{mark}</b>"]
-            cls = ' class=lz' if lz else ''
-            body.append(f"<tr{cls}><td>{m}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
+            cells = []
+            for n, fs in groups:
+                vs = [R[f][m] for f in fs if R[f].get(m)]
+                mark = "&dagger;" if 0 < len(vs) < len(fs) else ""
+                for k in ("zip_s", "unzip_s"):
+                    v = fmt(sum(x[k] for x in vs) / len(vs)) + mark if vs else "n/a"
+                    cells.append(f"<b>{v}</b>" if n == "all nine" else v)
+            body.append(f"<tr{' class=lz' if cls else ''}><td>{m}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
     env = T["env"]
     load = ", ".join(f"{k} {v:.1f} s" for k, v in T["llm_load_s"].items())
-    cap = (f"<b>Table 2.</b> Zip (compress) and unzip (decompress) wall time for every <a href='#tab-1'>Table 1</a> method and file "
-           f"(first 8,000 bytes each), all measured in one slurm job (job {env['slurm_job']}) on one node, one method at a time: "
-           f"{env['cpu']}, {env['cores_allowed']} cores allowed, CPU only (the logpile codec is CPU-only). gzip, xz, brotli and PPMd run "
-           f"in process (median of 5 runs); zstd and paq8px are command-line tools timed once, process start included; llm-zip runs "
-           f"sequentially with one stream and {env['torch_threads']} torch threads, timed once after a warm-up, model loading excluded "
-           f"({load}). Mean: arithmetic mean over the files (&dagger;: zstd over the four logs, as in <a href='#tab-1'>Table 1</a>). "
-           f"Every run round-tripped{'' if not fails else ' except ' + ', '.join(f'{m} on {f}' for f, m in fails)}; the sizes measured "
-           f"alongside differ from <a href='#tab-1'>Table 1</a> (an earlier run on an Apple silicon Mac) by at most {max(diffs)} bytes "
-           f"(median {sorted(diffs)[len(diffs) // 2]}). Induction lookup coding (ablation, <a href='#tab-7'>Table 7</a>, <a href='#tab-9'>Table 9</a>) "
-           f"cuts llm-zip time 1.0x to 4.8x.")
+    cap = (f"<b>Table 2.</b> Zip (compress) and unzip (decompress) wall time for every <a href='#tab-1'>Table 1</a> method, arithmetic "
+           f"mean per input group (first 8,000 bytes of each file; Loghub: the four logs, SWE-chat and PairLogs: two sessions each). "
+           f"Classical compressors and logpile on CPU were measured in one slurm job (job {env['slurm_job']}) on one node, one method at a "
+           f"time: {env['cpu']}, {env['cores_allowed']} cores allowed. gzip, xz, brotli and PPMd run in process (median of 5 runs); zstd "
+           f"and paq8px are command-line tools timed once, process start included; logpile on CPU uses {env['torch_threads']} torch threads, "
+           f"one run after a warm-up, model loading and kernel weight packing excluded ({load}). The GPU row comes from the vLLM run of "
+           f"<a href='#tab-4'>Table 4</a> on another machine, one run per file, model load excluded. &dagger;: zstd has no README dictionary, "
+           f"so its mean is over the other eight files. Every run round-tripped"
+           f"{'' if not fails else ' except ' + ', '.join(f'{m} on {f}' for f, m in fails)}. Per-file times are in "
+           f"<code>data/benchmarks/results/timing.json</code>.")
     block = ("<!-- timing-table:start (generated by data/benchmarks/timing_table.py) -->\n"
              f"<div class=wide><table id=tab-2 class=tim><caption>{cap}</caption>\n" + "".join(head) + "\n" + "\n".join(body) +
              "\n</tbody></table></div>\n<!-- timing-table:end -->")
@@ -90,10 +67,9 @@ def main():
            "table.tim tr.sep.lzsep td{color:var(--accent)} table.tim tr.grp th{text-align:center;border-bottom:2px solid var(--border)} "
            "table.tim th.gmean,table.tim tr:not(.sep):not(.grp) > :nth-last-child(2){border-left:1px solid var(--border)}")
     html = re.sub(r" ?/\* timing-table css \*/.*?/\* end timing-table css \*/", "", html, flags=re.S)
-    html = re.sub(r" table\.tim td\{white-space:nowrap\}[^<]*?(?=</style>)", "", html, count=1)  # css from the first version
     html = html.replace("</style>", " /* timing-table css */ " + css + " /* end timing-table css */</style>", 1)
     REPORT.write_text(html)
-    print("wrote Table 2;", "max size diff vs Table 1:", max(diffs), "bytes; round-trip failures:", fails)
+    print("wrote Table 2; round-trip failures:", fails)
 
 
 if __name__ == "__main__":

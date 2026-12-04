@@ -111,6 +111,8 @@ def classical(raw):
 def run_file(name, text):
     raw = text.encode()
     res = dict(file=name, bytes=len(raw), lines=text.count("\n"), classical=classical(raw), parquet={})
+    if name not in FORMATS:  # chat prefixes: the cut last line is not valid JSON, so no table; classical only
+        return res
     cols, _ = parse(name, text)
     res["unparsed_lines"] = sum(x is not None for x in cols["raw"]) - (1 if text.endswith("\n") else 0)
     for variant in ("parsed", "lines"):
@@ -152,10 +154,14 @@ def main():
                pyarrow=pa.__version__, sets={})
     for sname in ("8k", "full"):
         rows = []
-        for name in FORMATS:
+        names = list(FORMATS) + (sorted(p.name for p in DATA.glob("swe_chat_*.jsonl")) + sorted(p.name for p in DATA.glob("pairlogs_*.jsonl"))
+                                 if sname == "8k" else [])
+        for name in names:
             b = (DATA / name).read_bytes()
             text = (b[:8000] if sname == "8k" else b).decode("utf-8", "ignore")
             rows.append(run_file(name, text))
+            if not rows[-1]["parquet"]:
+                continue
             best = min(rows[-1]["parquet"].items(), key=lambda kv: kv[1]["bytes"])
             print(sname, name, rows[-1]["bytes"], "unparsed", rows[-1]["unparsed_lines"], "best parquet", best[0], best[1]["bytes"],
                   "zstd-22", rows[-1]["classical"]["zstd --ultra -22 --long"]["bytes"],

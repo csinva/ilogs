@@ -2,7 +2,7 @@
 
 Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_zip.sbatch):
   python data/benchmarks/vllm_zip.py --model PATH --name qwen3-0.6b [--segment 8192] [--sets 8k,full]
-Sets: 8k = first 8,000 bytes of each sample file (as report 01 Table 1), full = the whole files (Loghub 2k-line logs,
+Sets: 8k = first 8,000 bytes of each sample file, including the four chat sessions (as report 01 Tables 1-2), full = the whole files (Loghub 2k-line logs,
 README); extra sets come from --extra DIR (every file in DIR, e.g. the chat-session samples).
 For each set: every file alone (zip, then unzip), then all files of the set in one batch. Wall times exclude model load
 and include tokenization, the vLLM calls and the arithmetic coding. One repeat (the runs take seconds) after a warm-up.
@@ -14,14 +14,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 DATA = ROOT / "data" / "sample_texts"
-FILES = ["Apache_2k.log", "HDFS_2k.log", "Linux_2k.log", "OpenSSH_2k.log", "gptzip_README.md"]
+FILES = ["Apache_2k.log", "HDFS_2k.log", "Linux_2k.log", "OpenSSH_2k.log", "gptzip_README.md"]  # whole-file set
+CHAT8K = sorted(p.name for p in DATA.glob("swe_chat_*.jsonl")) + sorted(p.name for p in DATA.glob("pairlogs_*.jsonl"))
 
 
 def sets(names, extra):
     out = {}
     for s in names:
         if s == "8k":
-            out[s] = {f: (DATA / f).read_bytes()[:8000].decode("utf-8", "ignore") for f in FILES}
+            out[s] = {f: (DATA / f).read_bytes()[:8000].decode("utf-8", "ignore") for f in FILES + CHAT8K}  # as timing.py
         elif s == "full":
             out[s] = {f: (DATA / f).read_bytes().decode("utf-8", "ignore") for f in FILES}  # raw bytes (CRLF kept)
     for d in extra or []:

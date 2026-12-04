@@ -103,44 +103,21 @@
    "decode_batch5_tok_per_s": 1016.727025913267,
    "decode_batch1_s": 0.26905345916748047,
    "decode_batch1_ms_per_tok": 2.101980149745941
+  },
+  "smollm2-135m_bi": {
+   "decode_vs_prefill_equal": "9/640",
+   "decode_vs_prefill_alone_equal": "9/640",
+   "prefill_alone_vs_batched_equal": "1915/1915",
+   "max_abs_diff": 0.3749971389770508,
+   "batch_equal": "132/640",
+   "prefill_tokens": 8900,
+   "prefill_s": 1.2525033950805664,
+   "prefill_tok_per_s": 7105.769161949069,
+   "decode_batch5_s": 0.38490748405456543,
+   "decode_batch5_tok_per_s": 1662.7372200153739,
+   "decode_batch1_s": 0.25921130180358887,
+   "decode_batch1_ms_per_tok": 2.025088295340538
   }
  },
- "rescore_pairs": [
-  {
-   "a": "qwen3-0.6b_bi_budget16384_p1500",
-   "b": "qwen3-0.6b_bi_chunk1024_p1500",
-   "bitwise_equal": "85/8764",
-   "max_abs_diff": 1.1874980926513672
-  },
-  {
-   "a": "qwen3-0.6b_bi_budget16384_p1500",
-   "b": "qwen3-0.6b_bi_chunk256_p1500",
-   "bitwise_equal": "13/8764",
-   "max_abs_diff": 2.1249961853027344
-  },
-  {
-   "a": "qwen3-0.6b_bi_budget16384_p1500",
-   "b": "qwen3-0.6b_default_budget16384_p1500",
-   "bitwise_equal": "8764/8764",
-   "max_abs_diff": 0.0
-  },
-  {
-   "a": "qwen3-0.6b_bi_chunk1024_p1500",
-   "b": "qwen3-0.6b_bi_chunk256_p1500",
-   "bitwise_equal": "12/8764",
-   "max_abs_diff": 3.1874942779541016
-  },
-  {
-   "a": "qwen3-0.6b_bi_chunk1024_p1500",
-   "b": "qwen3-0.6b_default_budget16384_p1500",
-   "bitwise_equal": "85/8764",
-   "max_abs_diff": 1.1874980926513672
-  },
-  {
-   "a": "qwen3-0.6b_bi_chunk256_p1500",
-   "b": "qwen3-0.6b_default_budget16384_p1500",
-   "bitwise_equal": "13/8764",
-   "max_abs_diff": 2.1249961853027344
-  }
- ]
+ "rescore_pairs": []
 }

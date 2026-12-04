@@ -1,8 +1,8 @@
-"""Render report 01 Sec. 4.1 (parallel-forward zip on GPU, Table 4) from data/benchmarks/results/vllm_zip/*.json, with
+"""Render report 01 Sec. 3.1 (parallel-forward zip on GPU, Table 4) from data/benchmarks/results/vllm_zip/*.json, with
 references from data/benchmarks/results/parquet_baseline.json (zstd, gzip, Parquet; same raw bytes) and timing.json
 (SmolLM2-135M on CPU and paq8px, 8 KB set, report 01 Table 2).
 
-Replaces the block between the vllm-zip markers in reports/01_basic_benchmarking.html (inserted after the Sec. 4 heading
+Replaces the block between the vllm-zip markers in reports/01_basic_benchmarking.html (inserted after the Sec. 3 heading
 on the first run). Rerun after reports/slurm_scripts/lp01_vllm_zip.sbatch.
 Usage: python data/benchmarks/vllm_zip_table.py
 """
@@ -42,10 +42,10 @@ def main():
             f, b = r["file"], r["bytes"]
             p = pq.get(f)
             zstd = p["classical"][ZSTD]["bytes"] if p else None
-            best = min(p["parquet"].items(), key=lambda kv: kv[1]["bytes"]) if p else None
+            best = min(p["parquet"].items(), key=lambda kv: kv[1]["bytes"]) if p and p["parquet"] else None
             sm = TM.get(f, {}).get("SmolLM2-135M") if sname == "8k" else None
             paq = TM.get(f, {}).get("paq8px -8LT") if sname == "8k" else None
-            if zstd:
+            if zstd and f.endswith(".log"):  # gain mean and range: the four Loghub logs
                 ratios.setdefault(sname, []).append(zstd / r["zipped"])
             if not r["roundtrip"]:
                 raise SystemExit(f"round trip failed: {sname} {f}")
@@ -102,7 +102,7 @@ def main():
     sm_zip = [TM[f]["SmolLM2-135M"]["zip_s"] / one[f]["zip_s"] for f in one if f in TM]
     sm_unzip = [TM[f]["SmolLM2-135M"]["unzip_s"] / one[f]["unzip_s"] for f in one if f in TM]
     pq_full = [min(v["bytes"] for v in r["parquet"].values()) / r["classical"][ZSTD]["bytes"] for r in PQ["sets"]["full"]]
-    pq_8k = [min(v["bytes"] for v in r["parquet"].values()) / r["classical"][ZSTD]["bytes"] for r in PQ["sets"]["8k"]]
+    pq_8k = [min(v["bytes"] for v in r["parquet"].values()) / r["classical"][ZSTD]["bytes"] for r in PQ["sets"]["8k"] if r["parquet"]]
     cfg = Z["config"]
     nseg = sum(math.ceil(r["tokens"] / cfg["segment"]) for r in Z["sets"]["full"]["files"])
     parsed_wins = [r["file"].split("_")[0] for r in PQ["sets"]["full"]
@@ -110,7 +110,7 @@ def main():
     zip8 = max(r["zip_s"] for r in Z["sets"]["8k"]["files"])
     vs_sm = [one[f]["zipped"] / TM[f]["SmolLM2-135M"]["bytes"] - 1 for f in one if f in TM]
     body = f'''{START}
-<h3 id=sec-4-1>4.1 Results: size, zip and unzip time</h3>
+<h3 id=sec-3-1>3.1 Results: size, zip and unzip time</h3>
 <p>The coder is connected to vLLM (<code>logpile/vllm_coder.py</code>). Text is cut into independent segments of at most
 {cfg["segment"]:,} tokens, each coded after a start token. Zip sends every segment of every file as one prefill request
 (<code>max_tokens=1</code>); a hook on the model runner&rsquo;s prompt-logprob step computes each row&rsquo;s logits with the
@@ -123,7 +123,7 @@ every step. <a href="#tab-4">Table 4</a> has the results; every file round-trips
 {cfg["vllm"]}, <code>VLLM_BATCH_INVARIANT=1</code>, token budget {cfg["budget"]:,}, segments of {cfg["segment"]:,} tokens): compressed bytes
 (bits per input byte), zip and unzip wall time in seconds, per file alone and for all five files in one batch. Times exclude model
 load ({Z["load_s"]:.0f} s) and include tokenization, the vLLM calls and the coding; one run after a warm-up (job {Z.get("slurm_job") or "&ndash;"}).
-References on the same bytes: SmolLM2-135M llm-zip on CPU (size, zip / unzip s; <a href="#tab-2">Table 2</a>, 8 KB only),
+References on the same bytes: SmolLM2-135M logpile on CPU (size, zip / unzip s; <a href="#tab-2">Table 2</a>, 8 KB only),
 paq8px -8LT (8 KB only), zstd --ultra -22 --long with Qwen3-0.6B&rsquo;s gain over it (blue: smaller), and
 the smallest Parquet file (the log lines parsed into typed columns, or one <code>line</code> column, with zstd, brotli, gzip or
 snappy; <code>data/benchmarks/parquet_baseline.py</code>). Mean row: totals; gain is the geometric mean over the four logs.
@@ -163,17 +163,17 @@ Segments decode in parallel, so the five whole files ({full["tokens"]:,} tokens 
 segments) unzip in {t(full["unzip_s"])} s, {full["unzip_tok_per_s"]:,.0f} tokens/s; zip is {full["unzip_s"] / full["zip_s"]:.0f}x faster
 than unzip.</li>
 <li><b>The format is tied to the engine.</b> The header carries a hash of the model, vLLM version, GPU type and engine settings, and
-unzip refuses a mismatch (<a href="#sec-4-2">Sec. 4.2</a>).</li>
+unzip refuses a mismatch (<a href="#sec-3-2">Sec. 3.2</a>).</li>
 </ul>
 {END}'''
     html = REPORT.read_text()
     if START in html:
         a, b = html.index(START), html.index(END) + len(END)
     else:
-        a = html.index("<h2 id=sec-4>"); a = b = html.index("</h2>", a) + len("</h2>\n")
+        a = html.index("<h2 id=sec-3>"); a = b = html.index("</h2>", a) + len("</h2>\n")
         body += "\n"
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 4.1 / Table 4; zstd gains", {k: [round(x, 2) for x in v] for k, v in ratios.items()})
+    print("wrote Sec. 3.1 / Table 4; zstd gains", {k: [round(x, 2) for x in v] for k, v in ratios.items()})
 
 
 if __name__ == "__main__":

@@ -1,11 +1,15 @@
 """Compression (zip) and decompression (unzip) wall time for every Table 1 method of report 01, on the same inputs.
 
-For each file (first 8,000 bytes of each Loghub sample, the README) and method: compressed size, zip seconds, unzip seconds and a
+For each file (first 8,000 bytes of each Loghub sample, the README and four stored agent chat sessions, two each from SWE-chat
+and PairLogs) and method: compressed size, zip seconds, unzip seconds and a
 round-trip check. In-process compressors (gzip, xz, brotli, PPMd) report the median of 5 runs; command-line ones (zstd, paq8px)
-and the llm-zip coders one run, process start included for the CLIs. llm-zip times exclude model loading (recorded separately)
-and follow one warm-up compress; they are sequential, one stream, CPU (the codec is CPU-only), torch threads = --threads.
---set fastzip times only llm-zip on the same inputs: sequential, induction lookup K=16 and fast zip (chunk=16/32/64,
+and the logpile coders one run, process start included for the CLIs. logpile times exclude model loading (recorded separately)
+and follow one warm-up compress; they run with parallel_zip=True (zip: one forward per context window with the shape-invariant
+kernels of logpile/invariant; unzip: sequential decoding), one stream, CPU, torch threads = --threads.
+--set fastzip times only logpile on the same inputs: sequential, induction lookup K=16 and fast zip (chunk=16/32/64,
 logpile/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards per zip and unzip.
+Preemption: results are checkpointed to OUT.partial.json after every run; a requeued slurm job (same job id) resumes from
+it, so every result still comes from one job (env.hosts lists the nodes it ran on). A checkpoint of another job is ignored.
 Usage: .venv/bin/python data/benchmarks/timing.py [--only classical|llm] [--set table1|fastzip] [--threads 4] [--out ...]
 """
 import argparse, gzip, json, lzma, os, platform, statistics, subprocess, tempfile, time
@@ -14,15 +18,18 @@ from pathlib import Path
 N = 8000
 PAQ = os.environ.get("PAQ8PX", "/data20/chandan.singh/tools/paq8px/build/paq8px")  # v217, built from hxim/paq8px
 GPT2, SMOL = "openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M"
-LLM = [("GPT-2", GPT2, {}), ("GPT-2 + match", GPT2, dict(match=True)),
-       ("SmolLM2-135M", SMOL, {}), ("SmolLM2-135M + match", SMOL, dict(match=True))]
+QWEN = "Qwen/Qwen3-0.6B"
+LLM = [("GPT-2", GPT2, dict(parallel_zip=True)), ("GPT-2 + match", GPT2, dict(parallel_zip=True, match=True)),
+       ("SmolLM2-135M", SMOL, dict(parallel_zip=True)), ("SmolLM2-135M + match", SMOL, dict(parallel_zip=True, match=True)),
+       ("Qwen3-0.6B", QWEN, dict(parallel_zip=True))]
 FASTZIP = [(f"{name} {label}", repo, kw) for name, repo in (("GPT-2", GPT2), ("SmolLM2-135M", SMOL))
            for label, kw in (("sequential", {}), ("induction lookup K=16", dict(induction_lookup=16)), ("chunk=16", dict(chunk=16)),
                              ("chunk=32", dict(chunk=32)), ("chunk=64", dict(chunk=64)))]
 
 
 def files():
-    fs = sorted(Path("data/sample_texts").glob("*.log")) + [Path("data/sample_texts/gptzip_README.md")]
+    fs = (sorted(Path("data/sample_texts").glob("*.log")) + [Path("data/sample_texts/gptzip_README.md")]
+          + sorted(Path("data/sample_texts").glob("swe_chat_*.jsonl")) + sorted(Path("data/sample_texts").glob("pairlogs_*.jsonl")))
     return [(f, f.read_bytes()[:N].decode("utf-8", "ignore").encode()) for f in fs]
 
 
@@ -53,14 +60,18 @@ def cli(comp, decomp, raw, suffix, d):
 def zstd_dict(f, d):
     """16 KB dictionary trained on the same log after the benchmarked prefix (as data/benchmarks/classical.py); not timed."""
     held = f.read_bytes()[N:]
-    if f.suffix != ".log" or len(held) <= 20000:
+    if f.suffix not in (".log", ".jsonl") or len(held) < 8000:
         return None
     lines = held.splitlines(keepends=True)
+    step = 1 if f.suffix == ".jsonl" else 20  # chat lines are long: one line per training sample
     paths = []
-    for i in range(0, len(lines), 20):
-        p = Path(d, f"s{i}"); p.write_bytes(b"".join(lines[i:i + 20])); paths.append(str(p))
+    for i in range(0, len(lines), step):
+        p = Path(d, f"s{i}"); p.write_bytes(b"".join(lines[i:i + step])); paths.append(str(p))
     dic = Path(d, "dict")
-    subprocess.run(["zstd", "-q", "--train", *paths, "-o", str(dic), "--maxdict=16384"], check=True, capture_output=True)
+    try:
+        subprocess.run(["zstd", "-q", "--train", *paths, "-o", str(dic), "--maxdict=16384"], check=True, capture_output=True)
+    except subprocess.CalledProcessError:
+        return None  # too little held-out text to train a dictionary
     return dic
 
 
@@ -82,27 +93,51 @@ def classical(f, raw):
     return r
 
 
-def llm(rows, threads, methods=LLM):
+class Ckpt:
+    """Per-job checkpoint: {slurm_job, hosts, load, rows: {file: row}}."""
+    def __init__(self, out):
+        self.path, job = Path(out).with_suffix(".partial.json"), os.environ.get("SLURM_JOB_ID")
+        st = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.st = st if st.get("slurm_job") == job and job else {"slurm_job": job, "hosts": [], "load": {}, "rows": {}}
+        if platform.node() not in self.st["hosts"]:
+            self.st["hosts"].append(platform.node())
+        if self.st["rows"]:
+            print("resuming from", self.path, "with", sum(len(r) for r in self.st["rows"].values()), "results", flush=True)
+
+    def save(self):
+        self.path.write_text(json.dumps(self.st))
+
+
+def llm(rows, threads, methods=LLM, ck=None):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from logpile import ArithmeticCoder
     torch.set_num_threads(threads)
     load = {}
     for name, repo, kw in methods:
+        if all(name in row for _, _, row in rows):
+            load[name] = ck.st["load"].get(name) if ck else None
+            continue
         t = time.perf_counter()
         model = AutoModelForCausalLM.from_pretrained(repo, dtype=torch.float32).eval()
         coder = ArithmeticCoder(model, AutoTokenizer.from_pretrained(repo), **kw)
         coder.compress("warm-up line 1\nwarm-up line 2\n")
         load[name] = time.perf_counter() - t
+        if ck:
+            ck.st["load"][name] = load[name]
         calls = [0]
         model.register_forward_hook(lambda *_: calls.__setitem__(0, calls[0] + 1))
         for f, raw, row in rows:
+            if name in row:
+                continue
             text = raw.decode()
             calls[0] = 0; t = time.perf_counter(); data = coder.compress(text); tz = time.perf_counter() - t; fz = calls[0]
             calls[0] = 0; t = time.perf_counter(); ok = coder.decompress(data) == text; tu = time.perf_counter() - t; fu = calls[0]
             row[name] = {"bytes": len(data), "zip_s": tz, "unzip_s": tu, "roundtrip": ok, "zip_forwards": fz,
                          "unzip_forwards": fu, "tokens": len(coder.tokenizer.encode(text, add_special_tokens=False))}
             print(name, f.name, row[name], flush=True)
+            if ck:
+                ck.save()
     return load
 
 
@@ -111,18 +146,22 @@ def main():
     ap.add_argument("--only", choices=["classical", "llm"]); ap.add_argument("--set", choices=["table1", "fastzip"], default="table1"); ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="data/benchmarks/results/timing.json")
     a = ap.parse_args()
-    rows = [(f, raw, {}) for f, raw in files()]
+    ck = Ckpt(a.out)
+    rows = [(f, raw, ck.st["rows"].setdefault(f.name, {})) for f, raw in files()]
     if a.set == "fastzip":
         a.only = "llm"
     if a.only != "llm":
         for f, raw, row in rows:
-            row.update(classical(f, raw)); print(f.name, json.dumps(row), flush=True)
-    load = llm(rows, a.threads, FASTZIP if a.set == "fastzip" else LLM) if a.only != "classical" else {}
+            if "gzip -9" in row:
+                continue
+            row.update(classical(f, raw)); print(f.name, json.dumps(row), flush=True); ck.save()
+    load = llm(rows, a.threads, FASTZIP if a.set == "fastzip" else LLM, ck) if a.only != "classical" else {}
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
-    out = {"env": {"host": platform.node(), "cpu": cpu, "cores_allowed": len(os.sched_getaffinity(0)), "torch_threads": a.threads,
+    out = {"env": {"host": platform.node(), "cpu": cpu, "cores_allowed": len(os.sched_getaffinity(0)), "torch_threads": a.threads, "hosts": ck.st["hosts"],
                    "slurm_job": os.environ.get("SLURM_JOB_ID"), "set": a.set, "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
            "llm_load_s": load, "rows": [{"file": f.name, "bytes": len(raw), **row} for f, raw, row in rows]}
     Path(a.out).write_text(json.dumps(out, indent=1))
+    ck.path.unlink(missing_ok=True)
     bad = [(r["file"], k) for r in out["rows"] for k, v in r.items() if isinstance(v, dict) and not v["roundtrip"]]
     print("wrote", a.out, "round-trip failures:", bad)
 
