@@ -5,4 +5,4 @@ build/
 .pytest_cache/
 dist/
 .venv
-reports/slurm_scripts/slurm_logs/
+reports/slurm_scripts/slurm_logs
