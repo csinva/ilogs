@@ -57,7 +57,7 @@ def panel(pts, key, title, W=470, H=290):
     place = {}
     for p in sorted(pts, key=lambda p: -p["ratio"]):
         x, y = xy[p["m"]]
-        w = 6.0 * len(p["m"]) + 6
+        w = 6.5 * len(p["m"]) + 6
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - w / 2, y - 11), (x - w / 2, y + 19), (x + 9, y - 21), (x - 9 - w, y - 21), (x + 9, y + 28), (x - 9 - w, y + 28)]
         ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly <= H - B - 2]
