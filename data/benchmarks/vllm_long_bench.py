@@ -1,4 +1,4 @@
-"""Long-context benchmark on GPU (report 01 Sec. 2, Table 3): Qwen3-0.6B with the vLLM coder (logpile/vllm_coder.py) on the two
+"""Long-context benchmark on GPU (report 01 Sec. 1, Table 1): Qwen3-0.6B with the vLLM coder (logpile/vllm_coder.py) on the two
 parts of data/benchmarks/long_bench.py (enwik8 slices, PairLogsLong cut to whole lines), sweeping the segment length.
 
 Each input is cut into independent segments of at most --segment tokens, and every segment of every input of a part is zipped in
@@ -10,7 +10,8 @@ and arithmetic coding; model load excluded; one run after a warm-up), tokens/s, 
 TFLOP/s bf16) and the round trip of every input.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
-One result file per part, segment length and primer: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>].json
+One result file per part, segment length, primer and model: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>][__<model>].json
+(no model suffix for Qwen3-0.6B)
 (--force reruns); --size 1m: the 1 MB inputs, in results/vllm_long_1m/.
 Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_long.sbatch):
   python data/benchmarks/vllm_long_bench.py --model PATH --segment 2048 [--budget 16384] [--max-seqs 1024]
@@ -47,7 +48,10 @@ def main():
     assert coder.decompress_many(coder.compress_many(warm)) == warm
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     for part in a.parts:
-        fn = out / f"{part}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}.json"
+        name = os.path.basename(os.path.normpath(a.model))  # model directory name; snapshot paths: the repo dir two levels up
+        name = Path(a.model).parents[1].name.split("--", 2)[-1] if name and len(name) == 40 and "snapshots" in a.model else name
+        tag = "" if name in ("Qwen3-0.6B", "") else f"__{name}"  # Qwen3-0.6B (the default) keeps the plain file names
+        fn = out / f"{part}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}{tag}.json"
         if fn.exists() and not a.force:
             print("skip", fn.name, flush=True); continue
         x = {k: v.decode("utf-8") for k, v in inputs(part, a.size).items()}

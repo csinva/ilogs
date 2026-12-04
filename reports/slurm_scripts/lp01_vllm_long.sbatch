@@ -32,7 +32,7 @@ cleanup() { enroot remove -f "$CONT" >/dev/null 2>&1 || true; rm -rf -- "$ENROOT
 trap cleanup EXIT
 echo "start $(TZ=America/New_York date) on $(hostname), $(lscpu | grep 'Model name' | sed 's/ \+/ /g')"
 enroot create -n "$CONT" "$SQSH"
-MODEL=$(ls -d $HF/hub/models--Qwen--Qwen3-0.6B/snapshots/*/ | head -1)
+MODEL=$(ls -d $HF/hub/models--$(echo ${MODEL_ID:-Qwen/Qwen3-0.6B} | sed "s#/#--#")/snapshots/*/ | head -1)
 enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --env NVIDIA_VISIBLE_DEVICES=all --env HF_HOME=$HF --env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1 \
   --env VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0 --env VLLM_BATCH_INVARIANT=${BI:-1} \

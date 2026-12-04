@@ -1,5 +1,6 @@
 """Render report 01's long-context benchmark table (top of Sec. 1): every Sec. 1 ablation on enwik8 and PairLogsLong, from
 data/benchmarks/results/long_bench/<part>__<config>.json (data/benchmarks/long_bench.py). Whatever result files exist are shown.
+Shows the SIZE inputs (1 MB: results/long_bench_1m/ and results/vllm_long_1m/); the 100 KB results feed Sec. 1.1-1.2 and the notes.
 Replaces the block between the long-bench markers in reports/01_basic_benchmarking.html (inserted right after the Sec. 1 heading on the first run).
 Usage: .venv/bin/python data/benchmarks/long_bench_table.py
 """
@@ -7,13 +8,17 @@ import json, math, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from long_bench import CONFIGS, PARTS, WINDOW  # noqa: E402
+from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
 from svg_scatter import scatter  # noqa: E402
 from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 2's time formats and per-GB axis ticks)
 
 REPORT = Path("reports/01_basic_benchmarking.html")
-RES = Path("data/benchmarks/results/long_bench")
-GRES = Path("data/benchmarks/results/vllm_long")  # Qwen3-0.6B on GPU (data/benchmarks/vllm_long_bench.py)
+SIZE = "1m"  # input length shown in Table 1 / Fig. 1 (long_bench.SIZES); the 100 KB results remain for Sec. 1.1-1.2 and the notes
+RES, RES100 = OUTS[SIZE], OUTS["100k"]
+GRES = Path("data/benchmarks/results/vllm_long_1m")  # Qwen3-0.6B on GPU (data/benchmarks/vllm_long_bench.py --size 1m)
+GRES100 = Path("data/benchmarks/results/vllm_long")   # the same at 100 KB (the primer comparison of the Table 1 notes)
+SHOWN = [c for c in CONFIGS if c not in SKIP.get(SIZE, ())]  # induction lookup and chunked zip: 100 KB only (Sec. 1.1-1.2)
+KB = {"1m": "1 MB", "100k": "100 KB"}[SIZE]
 PRIME = Path("data/benchmarks/results/vllm_long_prime")  # unsuccessful: segments with a primer (VllmCoder prime=K)
 STEP = Path("data/benchmarks/results/vllm_step_cost")    # plain vLLM decode, batch-invariant mode off and on
 PROF = Path("data/benchmarks/results/vllm_long_profile")  # LOGPILE_PROFILE=1 runs, one subdirectory per coder version
@@ -47,9 +52,9 @@ def t(s):
     return f"{s:.0f} s" if s < 600 else f"{s / 60:.0f} min"
 
 
-def load():
+def load(res=None):
     out = {}
-    for p in RES.glob("*.json"):
+    for p in (res or RES).glob("*.json"):
         r = json.loads(p.read_text())
         if r.get("done") and r["config"] != "classical":
             out[(r["part"], r["config"])] = r
@@ -80,14 +85,15 @@ def load_classical():
         if not r.get("done"):
             continue
         fs = list(r["files"].values()); nb = sum(f["bytes"] for f in fs)
+        w = r.get("workers", 1)  # a GB split into w parts, one per core, each compressor single-threaded
         for m in CLASSICAL:
             v = [(f["bytes"], f["methods"][m]) for f in fs if m in f["methods"]]
             if len(v) != len(fs):
                 continue
             out[(r["part"], m)] = {"ratio": gm([b / x["bytes"] for b, x in v]), "zip": sum(x["zip_s"] for _, x in v) / len(v),
                                    "unzip": sum(x["unzip_s"] for _, x in v) / len(v), "ok": all(x["roundtrip"] for _, x in v),
-                                   "zip_gb": sum(x["zip_s"] for _, x in v) / nb * 1e9, "unzip_gb": sum(x["unzip_s"] for _, x in v) / nb * 1e9,
-                                   "job": r["slurm_jobs"], "cpu": r["cpu"]}
+                                   "zip_gb": sum(x["zip_s"] for _, x in v) / nb * 1e9 / w, "unzip_gb": sum(x["unzip_s"] for _, x in v) / nb * 1e9 / w,
+                                   "job": r["slurm_jobs"], "cpu": r["cpu"], "workers": w}
     return out
 
 
@@ -113,7 +119,7 @@ def figure(S):
             x = C.get((part, m))
             if x:
                 per.setdefault(("classical", m), {})[part] = (x["ratio"], x["zip_gb"], x["unzip_gb"], x["ok"])
-        for c in CONFIGS:
+        for c in SHOWN:
             x = S.get((part, c))
             if x:
                 per.setdefault(("cpu", SHORT[c]), {})[part] = (x["ratio"], x["zip_gb"], x["unzip_gb"], x["ok"])
@@ -123,7 +129,7 @@ def figure(S):
                 per.setdefault(("gpu", f"{sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
-    what = {"classical": "classical, one CPU core", "cpu": "SmolLM2-135M on CPU", "gpu": "Qwen3-0.6B on one H100"}
+    what = {"classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": "Qwen3-0.6B on one H100"}
     pts = []
     for (kind, label), d in per.items():
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
@@ -135,23 +141,26 @@ def figure(S):
         pts.append(dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL[kind], tip=tip))
     if not pts:
         return ""
+    nseg = [g["batch"]["segments"] for g in G.values()] or [0]
+    segs_lo, segs_hi = min(nseg), max(nseg)
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"estimated {k} time per GB (log scale)",
                       "compression ratio (higher is better)", tick, 1) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
-                  for k, c in (("classical, one CPU core", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
+                  for k, c in (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
                                ("Qwen3-0.6B on one H100, segments in one batch", COL["gpu"])))
     one = [PART_NAME[p] for p in PARTS]
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
-            f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong. Classical: one Intel Xeon Platinum 8468V '
-            'core; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: Qwen3-0.6B on one H100, vLLM '
+            f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
+            '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: Qwen3-0.6B on one H100, vLLM '
             '0.31.0 in batch-invariant mode, bf16, one batch per part.</figcaption>'
             '<div class=sub>Each dot is one row of Table 1 run on both parts (so not minified JSON, PairLogsLong only); every round trip '
             'passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two parts&rsquo; geometric means over '
             'their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB of such input, log scale: the model load '
             '(CPU: weights and a warm-up; GPU: vLLM engine start) counted once, plus the measured time per byte scaled to 10<sup>9</sup> '
-            'bytes (zip: all inputs; CPU unzip: the first input; GPU: the whole batch; classical: all inputs). GPU unzip estimates are '
-            'upper bounds: 1 GB has far more segments to run at once than these 24 to 824. A label &ldquo;name +k&rdquo; covers k more '
+            'bytes (zip: all inputs; CPU unzip: the first input; GPU: the whole batch; classical: the summed time over all inputs, divided by '
+            'the 8 cores, as for a GB split into 8 parts). GPU unzip estimates are upper bounds: 1 GB has more segments to run at once '
+            f'than these {segs_lo:,} to {segs_hi:,}. A label &ldquo;name +k&rdquo; covers k more '
             f'dots under it; hover a dot for its values and per-part ratios.</div><div style="margin:.2rem 0">{leg}</div>'
             '<div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
 
@@ -221,7 +230,7 @@ def profile_notes():
     if pr:
         bits = []
         for g in pr:
-            b = json.loads((GRES / f"{g['part']}__seg{g['segment']}.json").read_text())
+            b = json.loads((GRES100 / f"{g['part']}__seg{g['segment']}.json").read_text())
             gr, br = (gm([f["ratio"] for f in x["files"].values()]) for x in (g, b))
             bits.append(f"{PART_NAME[g['part']].split(' (')[0]} ratio {br:.2f} to {gr:.2f} ({100 * (gr / br - 1):+.1f}%), unzip "
                         f"{b['batch']['unzip_s']:.1f} to {g['batch']['unzip_s']:.1f} s")
@@ -232,7 +241,7 @@ def profile_notes():
                   "from losing the nearby text, not the format, so a fixed primer does not recover it; off. Getting it to round-trip "
                   "found a bug that also affected preempted requests: a request still in chunked prefill gets a logits row whose "
                   "sample is discarded, and the unzip processor now skips it.</li>")
-    return ("<details id=tab-1-notes><summary>Table 1 notes: where the GPU time goes</summary><ul>"
+    return ("<details id=tab-1-notes><summary>Table 1 notes: where the GPU time goes (measured on the 100 KB inputs)</summary><ul>"
             "<li><b>Coder changes</b> (<code>logpile/vllm_coder.py</code>), both giving exactly the bounds of the full CDF, so the format "
             "is unchanged (<code>tests/test_vllm_coder.py</code>): zip computes only the two bounds of the coded token from the integer "
             "prefix sums (<code>bounds_rows</code>) instead of the whole 151,937-entry CDF in float64; unzip finds the token with a "
@@ -256,11 +265,9 @@ def tg(s):
 
 def table():
     R = load()
-    if not R:
-        return "<p>Long-context benchmark: running.</p>", None
-    S = {k: stats(v) for k, v in R.items()}
+    S = {k: stats(v) for k, v in R.items()}  # CPU rows not yet finished show "running"
     body = []
-    for c in CONFIGS:
+    for c in SHOWN:
         cells = []
         for p in PARTS:
             s, b = S.get((p, c)), S.get((p, "baseline"))
@@ -298,36 +305,41 @@ def table():
                        f"<td>{fmt(x['unzip'])}{'' if x['ok'] else ' <b>round trip failed</b>'}</td>"])
         crows.append(f"<tr><td>{m}</td>{''.join(cells)}</tr>")
     if crows:
-        crows.insert(0, f"<tr class=sep><td colspan={1 + 3 * len(PARTS)}>Classical compressors on one CPU core (absolute values)</td></tr>")
+        crows.insert(0, f"<tr class=sep><td colspan={1 + 3 * len(PARTS)}>Classical compressors, one CPU job with 8 cores, up to 8 inputs at once (absolute values)</td></tr>")
     body = crows + [f"<tr class=sep><td colspan={1 + 3 * len(PARTS)}>SmolLM2-135M on CPU, one input at a time</td></tr>"] + body + grows
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
-    r0 = next(iter(R.values()))
+    r0 = next(iter(R.values()), None)
     head = ("<thead><tr class=grp><th rowspan=2>configuration</th>" + "".join(f"<th colspan=3>{PART_NAME[p]}</th>" for p in PARTS) +
             "</tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th>" * len(PARTS) + "</tr></thead>")
     ok = "every round trip passes" if all(x["ok"] for x in S.values()) else "<b>some round trips failed</b>"
     li = [
         f"<b>Inputs and metrics:</b> the two parts described below. Ratio: original bytes / compressed bytes, geometric mean over "
-        "the part&rsquo;s inputs. Zip: mean wall time per input (about 100 KB). Unzip: the first input of each part (enwik8 slice 0; "
+        f"the part&rsquo;s inputs. Zip: mean wall time per input (about {KB}). Unzip: the first input of each part (enwik8 slice 0; "
         f"the first OpenCode session), which is also the round-trip check; {ok}. Model load excluded.",
         "<b>Cells:</b> ratio columns tinted; classical and shaded rows give absolute values; every other cell is the change against the shaded row of its block (blue: "
         "higher ratio or faster; red: lower or slower; hover for the absolute value).",
         f"<b>CPU rows:</b> every <a href=\"#sec-1\">Sec. 1</a> ablation with SmolLM2-135M (fp32, {WINDOW:,}-token window, rebuilt keeping "
         "3/4 when full), one input at a time. Baseline: zip scores each context window in one forward (<code>parallel_zip</code>), "
-        "unzip decodes token by token; induction lookup and chunked zip replace both, the other rows keep them. "
-        f"{r0['threads']} torch threads on {r0['cpu']}; one slurm job per part and row, {len(jobs)} jobs.",
+        "unzip decodes token by token; every row keeps both. Induction lookup and chunked zip, both slower than the baseline at 100 KB "
+        "(<a href=\"#sec-1-1\">Sec. 1.1</a>-<a href=\"#sec-1-2\">1.2</a>), are not run here. " +
+        (f"{r0['threads']} torch threads on {r0['cpu']}; one slurm job per part and row, {len(jobs)} jobs." if r0 else
+         "8 torch threads, one CPU job with 8 cores per part and row (running)."),
     ]
     if C:
         cj = sorted({j for x in C.values() for j in x["job"]})
         li.insert(2, "<b>Classical rows:</b> the compressors of <a href=\"#tab-3\">Table 3</a> at their strongest settings, no "
-                  "dictionary, zstd with <code>--long=27</code>; every input zipped and unzipped (unzip: mean over all inputs); gzip, xz, "
-                  "brotli and PPMd in process, median of 5 runs; zstd and paq8px as command-line tools, one run, process start included; "
+                  "dictionary, zstd with <code>--long=27 -T8</code>; every input zipped and unzipped (unzip: mean over all inputs), up to 8 "
+                  "inputs at once, one process each (only zstd can use threads, and it splits only inputs of several MB, so the cores serve "
+                  "whole inputs); gzip, xz, brotli and PPMd in process, median of 5 runs; zstd and paq8px as command-line tools, one run, "
+                  "process start included. PPMd: pyppmd&rsquo;s var. H stream (as in 7-Zip) with a 4-byte length header, because its "
+                  "var. I stream used at 10 and 100 KB fails to decode 3 of the 8 enwik8 slices at 1 MB. "
                   f"{next(iter(C.values()))['cpu']}, slurm jobs {', '.join(map(str, cj))}.")
     if gjobs:
         li.append(f"<b>GPU rows:</b> Qwen3-0.6B with the vLLM coder of <a href=\"#sec-3\">Sec. 3</a> on one H100. Each input is cut into "
                   "independent segments (each coded with only its own earlier tokens as context); all segments of a part are zipped in one "
                   "batch and unzipped in one batch, so shorter segments mean more parallel sequences. The coder computes only the coded "
                   "token&rsquo;s CDF bounds and searches the CDF in two levels: the same bytes as before, zip 1.5x faster "
-                  f"(<a href=\"#tab-1-notes\">Table 1 notes</a>). Hover for tokens/s and MFU (2 &times; 0.6B FLOPs per token against 989 "
+                  f"(<a href=\"#tab-1-notes\">Table 1 notes</a>, measured at 100 KB). Hover for tokens/s and MFU (2 &times; 0.6B FLOPs per token against 989 "
                   f"TFLOP/s bf16); {len(gjobs)} jobs. Job ids and node-hours: <a href=\"#cost\">Computational cost</a>.")
     cap = ("<b>Table 1.</b> Long-context benchmark: ratio, zip and unzip time of the Sec. 1 ablations on CPU and of segment lengths "
            "on GPU.<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul>")

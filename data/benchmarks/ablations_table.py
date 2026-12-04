@@ -127,19 +127,20 @@ def effect(S, c):
 
 
 def main():
-    from long_bench_table import collapse_h3, load, stats
-    S = {k: stats(v) for k, v in load().items()}
+    from long_bench_table import RES100, collapse_h3, load, stats
+    S = {k: stats(v) for k, v in load().items()}            # Table 1 (1 MB inputs)
+    S100 = {k: stats(v) for k, v in load(RES100).items()}   # 100 KB inputs: induction lookup and chunked zip, not run at 1 MB
     sink, sink_cost = sink_section()
     body = f'''{START}
 <h3 id=sec-1-1>1.1 Induction lookup coding</h3>
 <ul>
 <li><b>Idea:</b> a forward over a few tokens costs little more than over one, so both sides guess the next K&minus;1 tokens from the latest earlier occurrence of the last few coded tokens, check them in one forward and code tokens while the guesses hold. Both sides issue identical model calls, so it is lossless by construction (<code>induction_lookup=K</code>, <code>logpile/induction_lookup.py</code>; <a href="00_algorithm.html#sec-2-1">report 00</a>).</li>
-<li><b>Result</b> (K=16, <a href="#tab-1">Table 1</a>; change against the one-forward zip): {effect(S, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it.</li>
+<li><b>Result: did not work</b> (K=16, on the 100 KB inputs of the earlier benchmark, change against the one-forward zip): {effect(S100, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it; not run on the 1 MB inputs of <a href="#tab-1">Table 1</a>.</li>
 </ul>
 <h3 id=sec-1-2>1.2 Chunked parallel zip</h3>
 <ul>
 <li><b>Idea:</b> zip scores C tokens per forward in fixed-shape chunks, so every forward has a shape unzip can reproduce; unzip guesses a chunk by induction lookup and re-runs it after a wrong guess (<code>chunk=C</code>, <code>logpile/parallel.py</code>).</li>
-<li><b>Result</b> (C=32, <a href="#tab-1">Table 1</a>): {effect(S, "chunk")}. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
+<li><b>Result: did not work</b> (C=32, on the 100 KB inputs, change against the one-forward zip): {effect(S100, "chunk")}; not run at 1 MB. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
 </ul>
 <h3 id=sec-1-3>1.3 Attention sinks</h3>
 <ul>
