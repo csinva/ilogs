@@ -29,8 +29,12 @@ p.add_argument('--quant-eager', action='store_true', help='run the fake-quantiza
 p.add_argument('--backend', default='inductor', help='torch.compile backend (eager, aot_eager, inductor)')
 p.add_argument('--steps', type=int, default=8)
 p.add_argument('--warmup', type=int, default=4)
+p.add_argument('--fix', default='', help='qat_compile_fix patches, e.g. bits (needed for compiled QAT to match eager)')
 p.add_argument('--out', default='')
 args = p.parse_args()
+if args.fix:
+    import qat_compile_fix
+    qat_compile_fix.apply(args.fix.split(','))
 
 dev = torch.device('cuda'); torch.cuda.set_device(0)
 fastpath.tile_rope()
@@ -95,7 +99,7 @@ for step, batch in enumerate(data):
         times.append(time.perf_counter() - t0)
     if step + 1 >= args.warmup + args.steps:
         break
-r = dict(variant=dict(no_ckpt=args.no_ckpt, compile=args.compile, backend=args.backend if args.compile else None, quant_eager=args.quant_eager, pack=args.pack), ref_loss=ref[0], ref_gradnorm=ref[1],
+r = dict(variant=dict(no_ckpt=args.no_ckpt, compile=args.compile, backend=args.backend if args.compile else None, quant_eager=args.quant_eager, pack=args.pack, fix=args.fix), ref_loss=ref[0], ref_gradnorm=ref[1],
          loss=var[0], gradnorm=var[1], rel_loss_diff=(var[0] - ref[0]) / ref[0], rel_grad_diff=(var[1] - ref[1]) / ref[1],
          step_s=sum(times) / len(times), tokens_per_s=toks / sum(times), peak_mem_gib=torch.cuda.max_memory_allocated() / 2**30,
          gpu=torch.cuda.get_device_name(), job=os.environ.get('SLURM_JOB_ID', ''))
