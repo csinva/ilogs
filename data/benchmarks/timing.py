@@ -85,13 +85,15 @@ def zstd_dict(f, d):
     return dic
 
 
-def classical(f, raw):
+def classical(f, raw, skip=()):
+    """skip: method names not to run (long_bench.py replaces "PPMd o32" at 1 MB, where this Ppmd8 stream fails to decode)."""
     import brotli, pyppmd
-    r = {"gzip -9": inproc(lambda x: gzip.compress(x, 9, mtime=0), gzip.decompress, raw),
-         "xz -9e": inproc(lambda x: lzma.compress(x, preset=9 | lzma.PRESET_EXTREME), lzma.decompress, raw),
-         "brotli -q11": inproc(lambda x: brotli.compress(x, quality=11, lgwin=24), brotli.decompress, raw),
-         "PPMd o32": inproc(lambda x: pyppmd.compress(x, max_order=32, mem_size=192 << 20),
-                            lambda x: pyppmd.decompress(x, max_order=32, mem_size=192 << 20), raw)}
+    fns = {"gzip -9": (lambda x: gzip.compress(x, 9, mtime=0), gzip.decompress),
+           "xz -9e": (lambda x: lzma.compress(x, preset=9 | lzma.PRESET_EXTREME), lzma.decompress),
+           "brotli -q11": (lambda x: brotli.compress(x, quality=11, lgwin=24), brotli.decompress),
+           "PPMd o32": (lambda x: pyppmd.compress(x, max_order=32, mem_size=192 << 20),
+                        lambda x: pyppmd.decompress(x, max_order=32, mem_size=192 << 20))}
+    r = {k: inproc(c, d, raw) for k, (c, d) in fns.items() if k not in skip}
     with tempfile.TemporaryDirectory() as d:
         dic = zstd_dict(f, d)
         r["zstd -19 + dict"] = None if dic is None else cli(

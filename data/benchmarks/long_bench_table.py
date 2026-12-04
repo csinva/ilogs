@@ -87,6 +87,8 @@ def load_classical():
         fs = list(r["files"].values()); nb = sum(f["bytes"] for f in fs)
         w = r.get("workers", 1)  # a GB split into w parts, one per core, each compressor single-threaded
         for m in CLASSICAL:
+            if m == "PPMd o32" and r.get("size") == "1m":
+                continue  # pyppmd cannot round-trip 1 MB inputs (long_bench._classical_one); a PairLogsLong file still holds it
             v = [(f["bytes"], f["methods"][m]) for f in fs if m in f["methods"]]
             if len(v) != len(fs):
                 continue
@@ -102,10 +104,15 @@ SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip
 COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a"}  # Fig. 2's colours
 
 
+DEFAULT_GPU = "Qwen3-0.6B"
+
+
 def load_gpu():
+    """{(part, (segment, prime, model)): result}; the model is the file-name suffix (none: Qwen3-0.6B)."""
     G = {}
     for p in GRES.glob("*.json"):
-        r = json.loads(p.read_text()); G[(r["part"], (r["segment"], r.get("prime", 0)))] = r
+        r = json.loads(p.read_text()); parts = p.stem.split("__")
+        G[(r["part"], (r["segment"], r.get("prime", 0), parts[2] if len(parts) > 2 else DEFAULT_GPU))] = r
     return G
 
 
@@ -123,10 +130,10 @@ def figure(S):
             x = S.get((part, c))
             if x:
                 per.setdefault(("cpu", SHORT[c]), {})[part] = (x["ratio"], x["zip_gb"], x["unzip_gb"], x["ok"])
-        for (pp, (sg, pr)), g in sorted(G.items(), key=lambda kv: -kv[0][1][0]):
+        for (pp, (sg, pr, mdl)), g in sorted(G.items(), key=lambda kv: (kv[0][1][2] != DEFAULT_GPU, -kv[0][1][0])):
             if pp == part and not pr:
                 nb = sum(f["bytes"] for f in g["files"].values())
-                per.setdefault(("gpu", f"{sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
+                per.setdefault(("gpu", f"{sg:,} seg." if mdl == DEFAULT_GPU else f"{mdl}, {sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
     what = {"classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": "Qwen3-0.6B on one H100"}
@@ -148,7 +155,7 @@ def figure(S):
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
-                               ("Qwen3-0.6B on one H100, segments in one batch", COL["gpu"])))
+                               ("Qwen3-0.6B (and -Base) on one H100, segments in one batch", COL["gpu"])))
     one = [PART_NAME[p] for p in PARTS]
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
@@ -171,16 +178,20 @@ def gpu_rows(ncol_part):
     G = load_gpu()
     if not G:
         return [], []
-    segs = sorted({k[1] for k in G}, key=lambda v: (v[1] > 0, -v[0], v[1]))
+    segs = sorted({k[1] for k in G}, key=lambda v: (v[2] != DEFAULT_GPU, v[1] > 0, -v[0], v[1], v[2]))
+    REF = (GREF, 0, DEFAULT_GPU)
     rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}>Qwen3-0.6B on one H100 (vLLM coder), one batch per part; time per input = batch / inputs</td></tr>"]
     for sg in segs:
+        if sg[2] != DEFAULT_GPU and not any("Other models" in x for x in rows):  # model ablation, against the same reference row
+            rows.append(f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}>Other models on the same coder and GPU "
+                        f"(change against Qwen3-0.6B, {GREF:,}-token segments)</td></tr>")
         cells = []
         for p in PARTS:
-            g, b = G.get((p, sg)), G.get((p, (GREF, 0)))
+            g, b = G.get((p, sg)), G.get((p, REF))
             if g is None:
                 cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2; continue
             ratio = gm([f["ratio"] for f in g["files"].values()]); n = g["batch"]["inputs"]
-            ref = sg == (GREF, 0) or b is None
+            ref = sg == REF or b is None
             bratio = None if b is None else gm([f["ratio"] for f in b["files"].values()])
             z, u = g["batch"]["zip_s"] / n, g["batch"]["unzip_s"] / n
             tip = (f' title="{g["batch"]["segments"]} segments; zip {g["batch"]["zip_tok_per_s"]:,.0f} tokens/s ({100 * g["batch"]["zip_mfu"]:.1f}% MFU), '
@@ -196,8 +207,9 @@ def gpu_rows(ncol_part):
                           pc(u, b["batch"]["unzip_s"] / bn, val=f"unzip {tg(u)} per input; {info}")]
                 if fail:
                     cells[-1] = cells[-1][:-5] + fail + "</td>"
-        lab = f"segments of {sg[0]:,} tokens" + (f", {sg[1]:,}-token primer" if sg[1] else "")
-        rows.append(f"<tr{' class=ref' if sg == (GREF, 0) else ''}><td>{lab}</td>{''.join(cells)}</tr>")
+        lab = (f"segments of {sg[0]:,} tokens" if sg[2] == DEFAULT_GPU else f"{sg[2]}, segments of {sg[0]:,} tokens") + \
+            (f", {sg[1]:,}-token primer" if sg[1] else "")
+        rows.append(f"<tr{' class=ref' if sg == REF else ''}><td>{lab}</td>{''.join(cells)}</tr>")
     return rows, sorted({str(g["slurm_job"]) for g in G.values()})
 
 
@@ -331,8 +343,8 @@ def table():
                   "dictionary, zstd with <code>--long=27 -T8</code>; every input zipped and unzipped (unzip: mean over all inputs), up to 8 "
                   "inputs at once, one process each (only zstd can use threads, and it splits only inputs of several MB, so the cores serve "
                   "whole inputs); gzip, xz, brotli and PPMd in process, median of 5 runs; zstd and paq8px as command-line tools, one run, "
-                  "process start included. PPMd: pyppmd&rsquo;s var. H stream (as in 7-Zip) with a 4-byte length header, because its "
-                  "var. I stream used at 10 and 100 KB fails to decode 3 of the 8 enwik8 slices at 1 MB. "
+                  "process start included. PPMd (used at 10 and 100 KB) is left out: pyppmd&rsquo;s var. I stream fails to decode 3 of the 8 "
+                  "enwik8 slices at 1 MB, and its var. H decoder returns partial output and crashes when asked for the rest. "
                   f"{next(iter(C.values()))['cpu']}, slurm jobs {', '.join(map(str, cj))}.")
     if gjobs:
         li.append(f"<b>GPU rows:</b> Qwen3-0.6B with the vLLM coder of <a href=\"#sec-3\">Sec. 3</a> on one H100. Each input is cut into "

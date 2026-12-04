@@ -113,21 +113,10 @@ def _classical_one(raw):
     """All classical compressors on one input (in a worker process): {method: {bytes, zip_s, unzip_s, roundtrip}}."""
     import tempfile
     from timing import classical, cli
-    import pyppmd
-    from timing import inproc
-    r = {k: v for k, v in classical(Path("none.txt"), raw).items() if v is not None}  # .txt: no zstd dictionary
-    # PPMd: pyppmd's raw Ppmd8 stream fails to decode some 1 MB inputs ("Corrupted input data" on 3 of the 8 enwik8 slices,
-    # also with the length given), so use Ppmd7 (PPMd var. H, 7-Zip's PPMd) at the same order and memory, with a 4-byte
-    # length header (counted). The 100 KB results (results/long_bench/) were run with Ppmd8, which round-tripped there.
-    M = 192 << 20
-
-    def ppmd7_zip(x):
-        e = pyppmd.Ppmd7Encoder(32, M)
-        return len(x).to_bytes(4, "little") + e.encode(x) + e.flush()
-
-    def ppmd7_unzip(c):
-        return pyppmd.Ppmd7Decoder(32, M).decode(c[4:], int.from_bytes(c[:4], "little"))
-    r["PPMd o32"] = inproc(ppmd7_zip, ppmd7_unzip, raw)
+    # PPMd is left out: pyppmd's raw Ppmd8 stream fails to decode some 1 MB inputs ("Corrupted input data" on 3 of the 8 enwik8
+    # slices, also with the length given), and its Ppmd7 decoder returns only part of the output per call and segfaults when
+    # called again; no other PPMd is installed here. The 100 KB results (results/long_bench/) include Ppmd8, which round-tripped.
+    r = {k: v for k, v in classical(Path("none.txt"), raw, skip=("PPMd o32",)).items() if v is not None}  # .txt: no zstd dictionary
     with tempfile.TemporaryDirectory() as d:
         # -T8: zstd may use the job's 8 cores (it splits only inputs of several MB into parallel jobs)
         r["zstd -19 --long"] = cli(lambda i, o: ["zstd", "-q", "-19", "--long=27", "-T8", "--no-check", str(i), "-o", str(o)],

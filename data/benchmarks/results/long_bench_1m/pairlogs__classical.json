@@ -1,0 +1,299 @@
+{
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "config": "classical",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-26",
+ "workers": 8,
+ "cores": 8,
+ "slurm_jobs": [
+  "2653597"
+ ],
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "methods": {
+    "gzip -9": {
+     "bytes": 199932,
+     "zip_s": 0.039009496569633484,
+     "unzip_s": 0.003466164693236351,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 131096,
+     "zip_s": 0.41051516495645046,
+     "unzip_s": 0.007301494479179382,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 127872,
+     "zip_s": 1.7288426719605923,
+     "unzip_s": 0.0020064804702997208,
+     "roundtrip": true
+    },
+    "PPMd o32": {
+     "bytes": 109753,
+     "zip_s": 0.12142417021095753,
+     "unzip_s": 0.037536367774009705,
+     "roundtrip": false
+    },
+    "paq8px -8L": {
+     "bytes": 72610,
+     "zip_s": 618.4896848145872,
+     "unzip_s": 615.7323620375246,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 70631,
+     "zip_s": 620.6287880390882,
+     "unzip_s": 379.5324843581766,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 136139,
+     "zip_s": 0.23069370165467262,
+     "unzip_s": 0.005215831100940704,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "methods": {
+    "gzip -9": {
+     "bytes": 237385,
+     "zip_s": 0.05828910879790783,
+     "unzip_s": 0.004008982330560684,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 140912,
+     "zip_s": 0.4525541104376316,
+     "unzip_s": 0.007689228281378746,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 137608,
+     "zip_s": 1.9383863024413586,
+     "unzip_s": 0.0021075792610645294,
+     "roundtrip": true
+    },
+    "PPMd o32": {
+     "bytes": 122937,
+     "zip_s": 0.15530302003026009,
+     "unzip_s": 0.16286413557827473,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 78279,
+     "zip_s": 386.30899523198605,
+     "unzip_s": 481.967065025121,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 76415,
+     "zip_s": 609.1267816796899,
+     "unzip_s": 562.3841028437018,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 147401,
+     "zip_s": 0.2854044996201992,
+     "unzip_s": 0.004826053977012634,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "methods": {
+    "gzip -9": {
+     "bytes": 256138,
+     "zip_s": 0.03986123204231262,
+     "unzip_s": 0.004103349521756172,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 167496,
+     "zip_s": 0.45394477620720863,
+     "unzip_s": 0.009305639192461967,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 164079,
+     "zip_s": 2.1508785374462605,
+     "unzip_s": 0.00218203105032444,
+     "roundtrip": true
+    },
+    "PPMd o32": {
+     "bytes": 142006,
+     "zip_s": 0.29699091985821724,
+     "unzip_s": 0.25828778371214867,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 100088,
+     "zip_s": 396.75165481865406,
+     "unzip_s": 513.474489685148,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 98298,
+     "zip_s": 448.56540049239993,
+     "unzip_s": 479.1877754647285,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 173440,
+     "zip_s": 0.612796975299716,
+     "unzip_s": 0.009424617514014244,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "methods": {
+    "gzip -9": {
+     "bytes": 235888,
+     "zip_s": 0.04132583178579807,
+     "unzip_s": 0.0038077551871538162,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 158116,
+     "zip_s": 0.4112282656133175,
+     "unzip_s": 0.00885915569961071,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 155100,
+     "zip_s": 1.8276897612959146,
+     "unzip_s": 0.0023072753101587296,
+     "roundtrip": true
+    },
+    "PPMd o32": {
+     "bytes": 137287,
+     "zip_s": 0.14372695796191692,
+     "unzip_s": 0.1333021353930235,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 94756,
+     "zip_s": 621.8226247746497,
+     "unzip_s": 406.2064705323428,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 92195,
+     "zip_s": 574.5409996919334,
+     "unzip_s": 495.60936891660094,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 165917,
+     "zip_s": 0.22821106016635895,
+     "unzip_s": 0.005258450284600258,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "methods": {
+    "gzip -9": {
+     "bytes": 218811,
+     "zip_s": 0.11443797126412392,
+     "unzip_s": 0.0033510196954011917,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 167816,
+     "zip_s": 0.44243217073380947,
+     "unzip_s": 0.008844135329127312,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 164665,
+     "zip_s": 1.9112916551530361,
+     "unzip_s": 0.0020120274275541306,
+     "roundtrip": true
+    },
+    "PPMd o32": {
+     "bytes": 139088,
+     "zip_s": 0.13812121003866196,
+     "unzip_s": 0.1277332454919815,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 99596,
+     "zip_s": 617.1397932320833,
+     "unzip_s": 501.0781465228647,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 97140,
+     "zip_s": 593.0428241547197,
+     "unzip_s": 495.1757776532322,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 172160,
+     "zip_s": 0.25086085870862007,
+     "unzip_s": 0.005209712311625481,
+     "roundtrip": true
+    }
+   }
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "methods": {
+    "gzip -9": {
+     "bytes": 251461,
+     "zip_s": 0.07530285976827145,
+     "unzip_s": 0.004114013165235519,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 190888,
+     "zip_s": 0.44073386304080486,
+     "unzip_s": 0.010340526700019836,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 185979,
+     "zip_s": 2.0577206630259752,
+     "unzip_s": 0.0021077003329992294,
+     "roundtrip": true
+    },
+    "PPMd o32": {
+     "bytes": 164569,
+     "zip_s": 0.149857671931386,
+     "unzip_s": 0.1647168416529894,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 121744,
+     "zip_s": 630.0944978967309,
+     "unzip_s": 374.5617593396455,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 119371,
+     "zip_s": 583.145332146436,
+     "unzip_s": 412.67527981102467,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 196959,
+     "zip_s": 0.27371811494231224,
+     "unzip_s": 0.005180651322007179,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "wall_s": 2247.578653516248,
+ "done": true
+}

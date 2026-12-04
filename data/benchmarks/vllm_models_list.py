@@ -24,7 +24,8 @@ CANDIDATES = {
 }
 # models tested (CPU and/or GPU): parameters, context window in tokens
 MODELS = {"openai-community/gpt2": ("124M", "1,024"), "openai-community/gpt2-xl": ("1.5B", "1,024"),
-          "HuggingFaceTB/SmolLM2-135M": ("135M", "8,192"), "Qwen/Qwen3-0.6B": ("0.6B", "40,960"), "Qwen/Qwen3.5-0.8B": ("0.8B", "")}
+          "HuggingFaceTB/SmolLM2-135M": ("135M", "8,192"), "Qwen/Qwen3-0.6B": ("0.6B", "40,960"), "Qwen/Qwen3-0.6B-Base": ("0.6B", "32,768"),
+          "ibm-granite/granite-4.0-350m": ("350M", "32,768"), "Qwen/Qwen3.5-0.8B": ("0.8B", "")}
 CPU_REPO = {"GPT-2": "openai-community/gpt2", "SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "Qwen3-0.6B": "Qwen/Qwen3-0.6B"}
 TOGGLE = ('<a href="#tab-1-notes" style="white-space:nowrap" onclick="event.preventDefault();event.stopPropagation();'
           "const d=document.getElementById('tab-1-notes');d.open=!d.open;this.lastChild.textContent=d.open?' \u25b4':' \u25be'\">"
@@ -96,7 +97,10 @@ def table_html():
         r = R.get(repo)
         if r and r.get("works"):
             g = gpu_t1 if repo == "Qwen/Qwen3-0.6B" and gpu_t1 else None
-            gcell = f"<td style=\"white-space:nowrap\">&#x2705; {(g[0] if g else r['bytes'] / r['zipped']):.1f}</td>"
+            if not g:  # geometric mean over the same 8 inputs, from this model's per-file sizes
+                v = [x["bytes"] / x["zipped"] for st in r.get("sets", {}).values() for k, x in st.get("files", {}).items() if k in files]
+                g = (math.exp(sum(map(math.log, v)) / len(v)),) if len(v) == len(files) else (r["bytes"] / r["zipped"],)
+            gcell = f"<td style=\"white-space:nowrap\">&#x2705; {g[0]:.1f}</td>"
         expl = ""
         if r and not r.get("works"):
             w = why(r); notes.append(repo)
