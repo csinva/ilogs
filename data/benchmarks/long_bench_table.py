@@ -8,6 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from long_bench import CONFIGS, PARTS, WINDOW  # noqa: E402
+from svg_scatter import scatter  # noqa: E402
+from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 1's time formats and per-GB axis ticks)
 
 REPORT = Path("reports/01_basic_benchmarking.html")
 RES = Path("data/benchmarks/results/long_bench")
@@ -59,15 +61,72 @@ def stats(r):
     u = [x for x in f if "unzip_s" in x]
     return {"ratio": gm([x["ratio"] for x in f]), "zip": sum(x["zip_s"] for x in f) / len(f),
             "unzip": sum(x["unzip_s"] for x in u) / len(u) if u else None, "ok": all(x["roundtrip"] for x in u), "n": len(f),
-            "tokens": [x["tokens"] for x in f]}
+            "tokens": [x["tokens"] for x in f],
+            # estimated zip time for 1 GB: model load (with warm-up) once, plus the measured zip time per byte scaled to 1e9 bytes
+            "zip_gb": r["load_s"] + sum(x["zip_s"] for x in f) / sum(x["bytes"] for x in f) * 1e9}
+
+
+SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
+         "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8"}
+COL = {"cpu": "#f47230", "gpu": "#16a34a"}  # Fig. 1's colours for logpile on CPU and on GPU
+
+
+def load_gpu():
+    G = {}
+    for p in GRES.glob("*.json"):
+        r = json.loads(p.read_text()); G[(r["part"], (r["segment"], r.get("prime", 0)))] = r
+    return G
+
+
+def figure(S):
+    """Fig. 2: ratio against mean zip time per input, one panel per part, one dot per Table 3 row."""
+    G = load_gpu()
+    panels = []
+    for part in PARTS:
+        pts = []
+        for c in CONFIGS:
+            x = S.get((part, c))
+            if x:
+                fail = "" if x["ok"] else " (round trip failed)"
+                pts.append(dict(label=SHORT[c] + fail, x=x["zip_gb"], y=x["ratio"], color=COL["cpu"],
+                                tip=f"SmolLM2-135M on CPU, {SHORT[c]}: ratio {x['ratio']:.2f}, zip about {fmt(x['zip_gb'])} per GB "
+                                    f"({t(x['zip'])} per 100 KB input)"
+                                    + ("" if x["unzip"] is None else f", unzip {t(x['unzip'])} (first input)")))
+        for (pp, (sg, pr)), g in sorted(G.items(), key=lambda kv: -kv[0][1][0]):
+            if pp != part or pr:
+                continue
+            n = g["batch"]["inputs"]; ratio = gm([f["ratio"] for f in g["files"].values()])
+            zgb = g["load_s"] + g["batch"]["zip_s"] / sum(f["bytes"] for f in g["files"].values()) * 1e9
+            pts.append(dict(label=f"{sg:,} seg." + ("" if g["batch"]["roundtrip"] else " (round trip failed)"), x=zgb,
+                            y=ratio, color=COL["gpu"],
+                            tip=f"Qwen3-0.6B on one H100, {sg:,}-token segments: ratio {ratio:.2f}, zip about {fmt(zgb)} per GB; "
+                                f"zip {tg(g['batch']['zip_s'] / n)} and "
+                                f"unzip {tg(g['batch']['unzip_s'] / n)} per input"))
+        if pts:
+            panels.append(scatter(pts, PART_NAME[part], "estimated zip time per GB (log scale)",
+                                  "compression ratio (higher is better)", tick, 1))
+    if not panels:
+        return ""
+    leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
+                  f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
+                  for k, c in (("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
+                               ("Qwen3-0.6B on one H100, segments in one batch", COL["gpu"])))
+    return ('<figure id=fig-2><figcaption>Fig. 2. Compression ratio against zip time for every row of <a href="#tab-3">Table 3</a>, '
+            'enwik8 (left) and PairLogsLong (right). On CPU, the cache shift with 4 sink tokens roughly halves zip time at almost no loss '
+            'in ratio; on GPU, zip time hardly depends on the segment length, while the ratio falls as segments get shorter.</figcaption>'
+            '<div class=sub>Each dot is one row of Table 3; every round trip passes. y: compression ratio (original bytes / compressed '
+            'bytes), geometric mean over the part&rsquo;s inputs. x: estimated zip wall time for 1 GB of such input, log scale: the model '
+            'load (CPU: weights and a warm-up; GPU: vLLM engine start) counted once, plus the measured zip time per byte on the '
+            'part&rsquo;s inputs (CPU: summed over the inputs, one at a time; GPU: the whole batch) scaled to 10<sup>9</sup> bytes. '
+            'Unzip times are in Table 3. Hover a dot for its values.</div>'
+            f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">'
+            + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
 
 
 def gpu_rows(ncol_part):
     """Rows for Qwen3-0.6B on one GPU, one per segment length: ratio (geometric mean), zip / unzip time per input (whole-part
     batch time / inputs), against the GREF-token segment row."""
-    G = {}
-    for p in GRES.glob("*.json"):
-        r = json.loads(p.read_text()); G[(r["part"], (r["segment"], r.get("prime", 0)))] = r
+    G = load_gpu()
     if not G:
         return [], []
     segs = sorted({k[1] for k in G}, key=lambda v: (v[1] > 0, -v[0], v[1]))
@@ -219,7 +278,7 @@ def table():
                   f"TFLOP/s bf16); {len(gjobs)} jobs. Job ids and node-hours: <a href=\"#cost\">Computational cost</a>.")
     cap = ("<b>Table 3.</b> Long-context benchmark: ratio, zip and unzip time of the Sec. 2 ablations on CPU and of segment lengths "
            "on GPU.<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul>")
-    html = (f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
+    html = (figure(S) + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + profile_notes())
     return html, S
 
