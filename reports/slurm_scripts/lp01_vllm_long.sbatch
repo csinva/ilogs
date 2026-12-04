@@ -38,6 +38,6 @@ enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --env VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0 --env VLLM_BATCH_INVARIANT=${BI:-1} \
   --env VLLM_ENABLE_V1_MULTIPROCESSING=0 --env LOGPILE_PROFILE=${LOGPILE_PROFILE:-0} --env LOGPILE_DEBUG=${LOGPILE_DEBUG:-0} --env PYTHONPATH=$LC --env SLURM_JOB_ID=$SLURM_JOB_ID \
   --mount /data20:/data20 --mount /data19:/data19 --mount $LC:$LC --mount /dev/shm:/dev/shm \
-  "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} \
+  "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} ${SIZE:+--size $SIZE} \
   ${FORCE:+--force}
 echo "end $(TZ=America/New_York date)"

@@ -11,7 +11,7 @@ TFLOP/s bf16) and the round trip of every input.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
 One result file per part, segment length and primer: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>].json
-(--force reruns).
+(--force reruns); --size 1m: the 1 MB inputs, in results/vllm_long_1m/.
 Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_long.sbatch):
   python data/benchmarks/vllm_long_bench.py --model PATH --segment 2048 [--budget 16384] [--max-seqs 1024]
 """
@@ -20,9 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-from long_bench import PARTS, inputs  # noqa: E402
+from long_bench import PARTS, SIZES, inputs  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/vllm_long"
+OUTS = {"100k": OUT, "1m": ROOT / "data/benchmarks/results/vllm_long_1m"}  # --size: input length (long_bench.SIZES)
 FLOPS_PER_TOKEN, PEAK = 2 * 0.6e9, 989e12
 
 
@@ -32,8 +33,10 @@ def main():
     ap.add_argument("--budget", type=int, default=16384); ap.add_argument("--max-seqs", type=int, default=1024)
     ap.add_argument("--parts", nargs="+", default=list(PARTS)); ap.add_argument("--force", action="store_true")
     ap.add_argument("--prime", type=int, default=0, help="primer tokens per input (VllmCoder prime=K)")
-    ap.add_argument("--out", default=str(OUT), help="results directory (profiling runs: results/vllm_long_profile)")
+    ap.add_argument("--out", default=None, help="results directory (default by --size; profiling runs: results/vllm_long_profile)")
+    ap.add_argument("--size", choices=SIZES, default="100k", help="input length: 100k (default) or 1m (10x)")
     a = ap.parse_args()
+    a.out = a.out or str(OUTS[a.size])
     import torch
     from logpile import vllm_coder
     from logpile.vllm_coder import VllmCoder
@@ -47,7 +50,7 @@ def main():
         fn = out / f"{part}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}.json"
         if fn.exists() and not a.force:
             print("skip", fn.name, flush=True); continue
-        x = {k: v.decode("utf-8") for k, v in inputs(part).items()}
+        x = {k: v.decode("utf-8") for k, v in inputs(part, a.size).items()}
         names = list(x)
         ids = [coder.encode_text(x[k]) for k in names]
         toks = [len(t) for t in ids]
@@ -59,7 +62,7 @@ def main():
                          ratio=len(x[k].encode()) / len(b), roundtrip=bk == x[k])
                  for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}
         prof = dict(vllm_coder.PROF) if vllm_coder.PROFILE else None
-        res = dict(profile=prof, part=part, set=PARTS[part], model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
+        res = dict(profile=prof, part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
                    slurm_job=os.environ.get("SLURM_JOB_ID"), files=files,
                    batch=dict(inputs=len(names), tokens=n, segments=sum(f["segments"] for f in files.values()), zip_s=zs, unzip_s=us,
                               zip_tok_per_s=n / zs, unzip_tok_per_s=n / us, zip_mfu=n / zs * FLOPS_PER_TOKEN / PEAK,

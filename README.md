@@ -43,7 +43,7 @@ Install with `uv pip install -e .` (the C range coder builds with it); run the t
 
 | path | what |
 |---|---|
-| `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`), `reference/` (unmodified upstream implementation, for comparison only) |
+| `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`) |
 | `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
 | `data/sample_texts/` | benchmark inputs: Loghub log samples and stored agent chat-session samples |
 | `data/benchmarks/` | benchmark scripts (run from the repo root, e.g. `python data/benchmarks/timing.py`) and their `results/` |
@@ -53,4 +53,4 @@ Install with `uv pip install -e .` (the C range coder builds with it); run the t
 ## Acknowledgements
 
 - logpile started from [gptzip](https://github.com/jxmorris12/gptzip) by John X. Morris (commit `1c3a8e7`, Apache-2.0 license), which
-  first paired Hugging Face models with arithmetic coding; an unmodified copy is kept in `logpile/reference/` for comparison.
+  first paired Hugging Face models with arithmetic coding; logpile builds on its coder.

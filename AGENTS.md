@@ -52,7 +52,7 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - **Keep datasets separate** so adding or dropping one never forces a rerun: define inputs in `data/benchmarks/datasets.py` (set ids like `loghub-10k`), write one result file per dataset and cut (`results/<experiment>/<set>.json`), never batch or time files of different datasets together, skip sets whose result exists, and have table generators read whichever set files exist
 
 # Layout
-- `logpile/`: the package (`congruent/` holds the congruent decoding code and report generators); `logpile/reference/gptzip/`: the unmodified upstream gptzip (excluded from the package in `pyproject.toml`)
+- `logpile/`: the package (`congruent/` holds the congruent decoding code and report generators)
 - `reports/`: HTML reports, `theme.css`, `make_index.py`; `reports/slurm_scripts/`: slurm jobs (`slurm_logs` is a symlink into `/data20`)
 - `data/`: sample texts and benchmark scripts/results
 

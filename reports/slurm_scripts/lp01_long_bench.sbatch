@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Long-context benchmark (data/benchmarks/long_bench.py): one (part, config) per job, SmolLM2-135M on CPU. Submit from the repo root:
-#   PART=enwik8 CONFIG=baseline sbatch --job-name=lp01-long-enwik8-baseline reports/slurm_scripts/lp01_long_bench.sbatch
+#   [SIZE=1m] PART=enwik8 CONFIG=baseline sbatch --job-name=lp01-long-enwik8-baseline reports/slurm_scripts/lp01_long_bench.sbatch
 #SBATCH --job-name=lp01-long
 #SBATCH --partition=P4
 #SBATCH --nodes=1
@@ -17,5 +17,5 @@ cd /data/chandan.singh/misc/logpile
 export HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 unset HF_HUB_CACHE
 echo "start $(TZ=America/New_York date) on $(hostname)"
-.venv/bin/python data/benchmarks/long_bench.py --part $PART --config $CONFIG --threads ${THREADS:-8} ${FORCE:+--force}
+.venv/bin/python data/benchmarks/long_bench.py --part $PART --config $CONFIG --threads ${THREADS:-8} --size ${SIZE:-100k} ${FORCE:+--force}
 echo "end $(TZ=America/New_York date)"

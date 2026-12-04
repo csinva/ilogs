@@ -20,7 +20,9 @@ Configs (CONFIGS; all lossless, all part of the container format):
 Every input is zipped (ratio = stored bytes / compressed bytes, zip time); the first --unzip inputs of each part are also
 unzipped (round-trip check and unzip time). One result file per part and config,
 data/benchmarks/results/long_bench/<part>__<config>.json, saved after each input (a requeued job resumes; --force reruns).
-Run: .venv/bin/python data/benchmarks/long_bench.py --part enwik8 --config baseline [--threads 8] [--unzip 1]
+--size 1m: the same parts at 1 MB per input (sets enwik8_long-1m, pairlogs_long-1m), results in results/long_bench_1m/;
+induction and chunk are not run there. classical --workers 8: up to 8 inputs at once, one process each; wall_s = part wall time.
+Run: .venv/bin/python data/benchmarks/long_bench.py --part enwik8 --config baseline [--threads 8] [--unzip 1] [--size 1m]
 """
 import argparse, json, os, platform, sys, time
 from pathlib import Path
@@ -33,15 +35,20 @@ REPO = "HuggingFaceTB/SmolLM2-135M"
 WINDOW = 8192
 OUT = ROOT / "data/benchmarks/results/long_bench"
 PARTS = {"enwik8": "enwik8-100k", "pairlogs": "pairlogs_long-100k"}
+# --size: the input length of the benchmark; 1m: the same parts at 10x (enwik8: 1 MB slices from the same starts)
+SIZES = {"100k": PARTS, "1m": {"enwik8": "enwik8_long-1m", "pairlogs": "pairlogs_long-1m"}}
+OUTS = {"100k": OUT, "1m": ROOT / "data/benchmarks/results/long_bench_1m"}
+# configs not run at 1 MB: induction lookup and chunked zip were already slower than the one-forward zip at 100 KB
+SKIP = {"1m": {"induction", "chunk"}}
 CONFIGS = {"baseline": dict(parallel_zip=True), "induction": dict(induction_lookup=16), "chunk": dict(chunk=32),
            "sink": dict(parallel_zip=True, sink=4), "minify": dict(parallel_zip=True), "match": dict(parallel_zip=True, match=True),
            "shift": dict(parallel_zip=True, shift=True), "shift_sink": dict(parallel_zip=True, shift=True, sink=4),
            "shift_sink_k7": dict(parallel_zip=True, shift=True, sink=4, keep=7 * WINDOW // 8)}
 
 
-def inputs(part):
-    """{name: stored bytes}: the part's set, each input cut back to its last whole line."""
-    return {k: v[:v.rindex(b"\n") + 1] for k, v in texts(PARTS[part]).items()}
+def inputs(part, size="100k"):
+    """{name: stored bytes}: the part's set at the given size, each input cut back to its last whole line."""
+    return {k: v[:v.rindex(b"\n") + 1] for k, v in texts(SIZES[size][part]).items()}
 
 
 def main():
@@ -50,7 +57,12 @@ def main():
     ap.add_argument("--config", choices=list(CONFIGS) + ["classical"], required=True)
     ap.add_argument("--threads", type=int, default=8); ap.add_argument("--unzip", type=int, default=1)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--size", choices=SIZES, default="100k", help="input length: 100k (default) or 1m (10x)")
+    ap.add_argument("--workers", type=int, default=8, help="classical: inputs compressed at once, one process each")
     a = ap.parse_args()
+    if a.config in SKIP.get(a.size, ()):
+        raise SystemExit(f"{a.config} is not run at {a.size} (slower than the one-forward zip at 100 KB)")
+    OUT = OUTS[a.size]
     if a.config == "minify" and a.part != "pairlogs":
         raise SystemExit("minify applies to the JSONL part only")
     out = OUT / f"{a.part}__{a.config}.json"
@@ -58,7 +70,7 @@ def main():
     if res.get("done"):
         print("skip", out.name); return
     if a.config == "classical":
-        return run_classical(a.part, out)
+        return run_classical(a.part, out, a.size, a.workers)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from logpile import ArithmeticCoder
@@ -70,12 +82,12 @@ def main():
     coder.compress("warm-up " * 50)
     load_s = time.perf_counter() - t
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
-    res.update(part=a.part, set=PARTS[a.part], config=a.config, codec=dict(CONFIGS[a.config], window=WINDOW), model=REPO,
+    res.update(part=a.part, set=SIZES[a.size][a.part], size=a.size, config=a.config, codec=dict(CONFIGS[a.config], window=WINDOW), model=REPO,
                threads=a.threads, load_s=load_s, cpu=cpu, host=platform.node(),
                slurm_jobs=sorted(set(res.get("slurm_jobs", [])) | {os.environ.get("SLURM_JOB_ID", "local")}))
     res.setdefault("files", {})
     OUT.mkdir(parents=True, exist_ok=True)
-    for i, (name, raw) in enumerate(inputs(a.part).items()):
+    for i, (name, raw) in enumerate(inputs(a.part, a.size).items()):
         if name in res["files"]:
             continue
         coded = minify(raw) if a.config == "minify" else raw
@@ -97,24 +109,38 @@ def main():
     print("wrote", out.name, flush=True)
 
 
-def run_classical(part, out):
-    """Every classical compressor on every input of the part, zip and unzip timed, round trip checked: one result file."""
+def _classical_one(raw):
+    """All classical compressors on one input (in a worker process): {method: {bytes, zip_s, unzip_s, roundtrip}}."""
     import tempfile
-    from timing import PAQ, classical, cli
+    from timing import classical, cli
+    r = {k: v for k, v in classical(Path("none.txt"), raw).items() if v is not None}  # .txt: no zstd dictionary
+    with tempfile.TemporaryDirectory() as d:
+        # -T8: zstd may use the job's 8 cores (it splits only inputs of several MB into parallel jobs)
+        r["zstd -19 --long"] = cli(lambda i, o: ["zstd", "-q", "-19", "--long=27", "-T8", "--no-check", str(i), "-o", str(o)],
+                                   lambda o, b: ["zstd", "-q", "-d", "--long=27", str(o), "-o", str(b)], raw, ".zst", d)
+    return r
+
+
+def run_classical(part, out, size="100k", workers=1):
+    """Every classical compressor on every input of the part, zip and unzip timed, round trip checked: one result file.
+    workers > 1: up to that many inputs are compressed at once, one process each (the job's cores; the in-process
+    compressors and paq8px are single-threaded), and wall_s records the wall time of the whole part."""
+    from concurrent.futures import ProcessPoolExecutor
+    from timing import PAQ
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
-    res = dict(part=part, set=PARTS[part], config="classical", cpu=cpu, host=platform.node(),
-               slurm_jobs=[os.environ.get("SLURM_JOB_ID", "local")], files={})
-    for name, raw in inputs(part).items():
-        r = {k: v for k, v in classical(Path("none.txt"), raw).items() if v is not None}  # .txt: no zstd dictionary
-        with tempfile.TemporaryDirectory() as d:
-            r["zstd -19 --long"] = cli(lambda i, o: ["zstd", "-q", "-19", "--long=27", "--no-check", str(i), "-o", str(o)],
-                                       lambda o, b: ["zstd", "-q", "-d", "--long=27", str(o), "-o", str(b)], raw, ".zst", d)
-        res["files"][name] = dict(bytes=len(raw), methods=r)
-        print(time.strftime("%H:%M:%S"), name, {m: round(len(raw) / v["bytes"], 2) for m, v in r.items()}, flush=True)
-        OUT.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(res, indent=1))
-    res["done"] = True
+    res = dict(part=part, set=SIZES[size][part], size=size, config="classical", cpu=cpu, host=platform.node(), workers=workers,
+               cores=len(os.sched_getaffinity(0)), slurm_jobs=[os.environ.get("SLURM_JOB_ID", "local")], files={})
+    x = inputs(part, size)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    t = time.perf_counter()
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        for name, r in zip(x, ex.map(_classical_one, x.values())):
+            res["files"][name] = dict(bytes=len(x[name]), methods=r)
+            print(time.strftime("%H:%M:%S"), name, {m: round(len(x[name]) / v["bytes"], 2) for m, v in r.items()}, flush=True)
+            out.write_text(json.dumps(res, indent=1))
+    res.update(wall_s=time.perf_counter() - t, done=True)
     out.write_text(json.dumps(res, indent=1))
-    print("wrote", out.name, "paq8px", PAQ, flush=True)
+    print("wrote", out.name, "wall", round(res["wall_s"]), "s, paq8px", PAQ, flush=True)
 
 
 if __name__ == "__main__":

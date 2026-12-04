@@ -38,6 +38,9 @@ DATASETS = {
                       None),
     # enwik8 (data/enwik8/make_sample.py): 8 slices of about 100 KB, each starting at an article, spread evenly over enwik8
     "enwik8": ('<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a> (Wikipedia XML)', "enwik8_*.xml", None),
+    # the same 8 slice starts, 1 MB each (data/enwik8/make_sample.py --long), kept on /data20; report 01 Sec. 2 at 1 MB
+    "enwik8_long": ('<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a> (Wikipedia XML, 1 MB slices)',
+                    [f"/data20/chandan.singh/data/enwik8/enwik8_{k}.xml" for k in range(8)], None),
 }
 MINIFIED = {f"{d}_min": d for d in ("swe_chat", "pairlogs", "pairlogs_long")}
 for _m, _d in MINIFIED.items():

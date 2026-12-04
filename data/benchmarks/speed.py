@@ -12,7 +12,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 import logpile
 
-try:  # the original, from logpile/reference/gptzip (pip install -e logpile/reference/gptzip)
+try:  # the original: pip install git+https://github.com/jxmorris12/gptzip@1c3a8e7
     import gptzip
 except ImportError:
     gptzip = None

@@ -11,7 +11,6 @@ dependencies = ["numpy>=2", "torch>=2.5", "transformers>=4.51"]
 
 [tool.setuptools.packages.find]
 include = ["logpile", "logpile.*"]
-exclude = ["logpile.reference*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
