@@ -111,9 +111,9 @@ def figure(S):
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
                                ("Qwen3-0.6B on one H100, segments in one batch", COL["gpu"])))
-    return ('<figure id=fig-2><figcaption>Fig. 2. Compression ratio against zip time for every row of <a href="#tab-3">Table 3</a>, '
-            'enwik8 (left) and PairLogsLong (right). On CPU, the cache shift with 4 sink tokens roughly halves zip time at almost no loss '
-            'in ratio; on GPU, zip time hardly depends on the segment length, while the ratio falls as segments get shorter.</figcaption>'
+    return ('<figure id=fig-2><figcaption>Fig. 2. Compression ratio against estimated zip time per GB for every row of <a href="#tab-3">Table 3</a>, '
+            'enwik8 (left) and PairLogsLong (right). CPU: SmolLM2-135M in fp32, one Intel Xeon Platinum 8468V CPU job with 8 torch '
+            'threads, one input at a time; GPU: Qwen3-0.6B on one H100, vLLM 0.31.0 in batch-invariant mode, bf16, one batch per part.</figcaption>'
             '<div class=sub>Each dot is one row of Table 3; every round trip passes. y: compression ratio (original bytes / compressed '
             'bytes), geometric mean over the part&rsquo;s inputs. x: estimated zip wall time for 1 GB of such input, log scale: the model '
             'load (CPU: weights and a warm-up; GPU: vLLM engine start) counted once, plus the measured zip time per byte on the '

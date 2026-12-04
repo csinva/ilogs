@@ -137,15 +137,10 @@ def main():
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in COL.items())
-    cl = [p for p in pts if p["kind"] == "classical"]; lz = [p for p in pts if p["kind"] != "classical"]
-    best_c, best_l = max(cl, key=lambda p: p["ratio"]), max(lz, key=lambda p: p["ratio"])
-    paq = next(p for p in cl if p["m"] == "paq8px -8LT")
     fig = (f'{START}\n<figure id=fig-1><figcaption>Fig. 1. Compression ratio against zip time (left) and unzip time (right) for '
-           f'every method of <a href="#tab-1">Table 1</a>. The best logpile model ({best_l["m"]}, {best_l["ratio"]:.1f}x) compresses '
-           f'{best_l["ratio"] / best_c["ratio"]:.2f}x further than the best classical compressor ({best_c["m"]}, {best_c["ratio"]:.1f}x). '
-           f'Per GB, logpile zips in {fmt(min(p["zip"] for p in lz))} (one GPU) to {fmt(max(p["zip"] for p in lz))}, against '
-           f'{fmt(paq["zip"])} for paq8px -8LT and {fmt(next(p for p in cl if p["m"] == "gzip -9")["zip"])} for gzip; unzip decodes '
-           f'token by token, {fmt(min(p["unzip"] for p in lz))} to {fmt(max(p["unzip"] for p in lz))}.</figcaption>'
+           f'every method of <a href="#tab-1">Table 1</a>. CPU methods: one {E(env["cpu"])} CPU job with {env["cores_allowed"]} cores, '
+           f'{env["torch_threads"]} torch threads for the language models (fp32); GPU: one {E(Z["config"]["gpu"])}, vLLM {Z["config"]["vllm"]} '
+           f'in batch-invariant mode, bf16.</figcaption>'
            '<div class=sub>Each point is one method: a dot if it is lossless (every round trip of <a href="#tab-1">Table 1</a> '
            'restores the input byte for byte), an X if any round trip failed'
            + (f' ({", ".join(p["m"] for p in pts if not p["lossless"])})' if any(not p["lossless"] for p in pts) else '; every method here is lossless')
