@@ -1,100 +1,92 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Hutter Prize: fx2-cmix-T reproduction and looped transformer</title><link rel=stylesheet href="../theme.css">
+<title>Hutter Prize 01: fx2-cmix-T reproduction and looped transformers</title><link rel=stylesheet href="../theme.css">
 <style>.dd{font-size:.68rem;color:var(--text-2);font-weight:400} .dd.pos{color:var(--accent)} .dd.neg{color:var(--bad)}
-td.r{text-align:right;font-variant-numeric:tabular-nums} td.note{color:var(--text-3)}</style></head><body>
+td.r{text-align:right;font-variant-numeric:tabular-nums} .posb{color:var(--accent)} .negb{color:var(--bad)}
+ul{margin:.3em 0 .6em} li{margin:.1em 0} h2{margin-top:1.1em}</style>
+<script>addEventListener('DOMContentLoaded',()=>{const o=()=>{const t=document.getElementById(location.hash.slice(1));
+if(t){let d=t.closest('details');while(d){d.open=true;d=d.parentElement.closest('details');}}};o();addEventListener('hashchange',o);});</script>
+</head><body>
 <nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
-<h1>01. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
-<p class=box><b>Summary.</b> The record Hutter Prize entry, fx2-cmix-T (S = 100,424,672 bytes), was rebuilt from source with its pinned toolchain (compressor executable 3,415,746 bytes, 2,930,652 of them int4 transformer weights). On data-5, the first 5% of its token stream (29,312,643 predicted tokens, 9,286 articles), the shipped transformer alone scores 0.9357 nats/token (writeup: 0.911 on the whole stream; the early articles are harder; on the whole stream it scores 0.9116, matching the writeup). GPU parallel scoring matches the compressor's own sequential C++ inference to +0.025% on 256 articles, so data-5 experiments can be scored on the GPU. Training runs 1.44M tokens/s on 1 H100 (5.6% MFU), 1.82x upstream's loop, with the same math. Fine-tuning on data-5 alone lowers its loss to 0.9163 (-0.0194); adding a gated second pass helps at most -0.00025 nats/token more (layers 0-11, 2,304 extra parameters, 2.0x transformer CPU time): the gates stay near 0 (mean |g| at most 0.015), so reusing the trained blocks as they are does not help. Generated 2026-12-04 01:35 ET.</p>
-<ul class=lead>
-<li><b>Goal</b>: reproduce the current Hutter Prize record within the rules, make its offline transformer training fast on H100s, then improve the transformer; this report covers the record fx2-cmix-T only.</li>
-<li><b>Data</b>: enwik9 (md5 e206c345...), turned into fx2-cmix-T's training stream by the compressor itself (<code>--ppmd-only</code>: dictionary-transformed bytes, reordered articles, 205 PPMd next-byte probabilities per token). data-5 = the first 9,286 articles, 29,321,929 tokens (5.0% of 586,459,020).</li>
-<li><b>Model</b>: upstream's 6M-parameter transformer (12 layers, d_model 192, KDA linear attention and sliding-window attention, window 1024, PPMd prior embedding), int4 weights and 8-bit activations, as shipped (<a href="https://github.com/astOwOlfo/fx2-cmix-transformer-v1/tree/83f2603f3f7751da5f429fd32669807eb8510494">fx2-cmix-transformer-v1 @ 83f2603f</a>).</li>
-<li><b>Metric</b>: cross entropy of the transformer alone, nats per predicted token (the first token of each article is not predicted; it is coded by cmix's other models). Lower is better; 0.01 nats/token over the whole stream is about 1.06 MB of archive.</li>
-</ul>
+<h1>01. Hutter Prize: fx2-cmix-T reproduced, faster training, looped transformers</h1>
+<p class=box><b>Summary.</b> We rebuilt the Hutter Prize record fx2-cmix-T (S = 100,424,672 B) and confirmed its transformer on the GPU: 0.9116 nats/token on the whole stream (writeup 0.911), and +0.025% from the compressor's own C++ inference. Looped transformers trained from scratch on data-5 (first 5%) do not pay: the best one within the CPU limit saves 0.45 MB of S, while 16 distinct layers save 2.33 MB and twice the training saves 22.5 MB. Training runs 1.58M tokens/s on one H100, 1.99x upstream. Generated 2026-12-04 09:30 ET.</p>
 
-<h2 id=sec-1>1. Reproduction of the record build</h2>
-<p>fx2-cmix-T is fx2-cmix (cmix with PPMd and about 460 models) with its online LSTM replaced by a transformer trained offline on enwik9; the
-quantized weights are embedded in the executable, so they count in S. <code>hutter/scripts/setup.sh</code> pins the sources and toolchain
-(LLVM 17.0.6, UPX 3.96) and <code>build_fx2_cmix_T.sh</code> runs upstream's <code>build_and_construct_comp.sh</code> unchanged
-(x86-64-v3, PGO). The rules allow one CPU core, under 10 GB RAM and no GPU; the full compress and decompress take about 37 h each on the
-prize machine and an estimated 57 h each on our Xeon 8468V, longer than our 24 h slurm limit, so the full round trip was not run
-(<a href="#sec-5">Sec. 5</a>).</p>
-<table id=tab-1><caption><b>Table 1.</b> Our build of the fx2-cmix-T compressor (bytes). The record's S = 100,424,672 = archive 96,996,198 +
-compressor 3,428,474. md5 of our <code>run/cmix</code>: 60a9a5352f74758fc5747d6b2d71dc4c.</caption>
-<tr><th>part</th><th>bytes</th></tr><tr><td>cmix_orig (UPX-packed executable)</td><td class=r>183,940</td></tr><tr><td>comp_dict</td><td class=r>100,096</td></tr><tr><td>comp_order</td><td class=r>201,042</td></tr><tr><td>comp_tfweights (int4 transformer)</td><td class=r>2,930,652</td></tr><tr><td>header</td><td class=r>16</td></tr><tr class=mean><td>run/cmix (concatenated)</td><td class=r>3,415,746</td></tr></table>
-
-<h2 id=sec-2>2. data-5 checks</h2>
-<p>Encoding and decoding with cmix run the transformer one token at a time on one core. Our experiments score it on the GPU with one parallel
-forward per packed micro batch, as in training. <a href="#tab-2">Table 2</a> checks that this measures what the compressor computes: on 256
-random data-5 articles the compressor's own C++ inference (<code>cpp_infer</code>, built with the compressor's flags, 3,767 tokens/s
-on one core) gives a loss +0.025% from the GPU's (upstream's budget is 0.1%). Per-token distributions differ slightly
-(mean row L1 0.031): upstream's <code>cpp_infer/REPORT.md</code> traces this to 8-bit activation rounding that flips at knife edges and
-does not change the loss on average.</p>
-<table id=tab-2><caption><b>Table 2.</b> Cross entropy of the shipped transformer (models/6m-q4-fp32, int4 weights, 8-bit activations) on fx2-cmix-T's
-token stream. Code MB = transformer-only ideal code length. Diffs in parentheses are against the writeup's 0.911 (first block) or the GPU
-scoring of the same 256 articles (last row); blue = lower loss.</caption>
-<tr><th>scoring</th><th>predicted tokens</th><th>nats/token</th><th>bits/token</th><th>code MB</th></tr>
-<tr class=ref><td>writeup.md: shipped model, whole stream (training loss)</td><td class=r>586,215,593</td><td class=r>0.911</td><td class=r>1.3143</td><td class=r>96.31</td></tr>
-<tr><td>data-5, GPU parallel scoring (eval_model.py)</td><td class=r>29,312,643</td><td class=r>0.9357 <span class="dd neg">(+0.0247)</span></td><td class=r>1.3499</td><td class=r>4.95</td></tr>
-<tr><td>full stream (all 243,427 articles), GPU</td><td class=r>586,215,331</td><td class=r>0.9116 <span class="dd neg">(+0.0006)</span></td><td class=r>1.3152</td><td class=r>96.37</td></tr>
-<tr class=sep><td colspan=5>256 random data-5 articles: GPU parallel vs the compressor's C++ inference</td></tr>
-<tr><td>GPU parallel (packed micro batches, export_cpp_check.py)</td><td class=r>736,991</td><td class=r>0.950307</td><td class=r>1.371003</td><td></td></tr>
-<tr><td>C++ sequential, 1 core, token by token (test_e2e_opt)</td><td class=r>736,991</td><td class=r>0.950546 <span class="dd neg">(+0.000240)</span></td><td class=r>1.371349</td><td></td></tr></table>
-<p>The data-5 loss is +0.025 nats/token above the whole-stream figure: its first half (the first
-15.56M tokens) scores 0.879 and its second half about 1.000, so the
-gap comes from which articles come first in cmix's article order, not from the scoring. For reference, the record archive is
-1.3231 bits per token of the stream, with all of cmix's models mixed.</p>
-
-<h2 id=sec-3>3. Training speed on 1 H100</h2>
-<p>Upstream trains on 8 RTX 5090s, 2<sup>20</sup> tokens per step as 8 micro batches of 131,072 positions. On one H100 the same step is 8
-accumulated micro batches. The model is small (d_model 192), so its kernels are short and memory bound, and the step is limited by Python and
-kernel launches: MFU stays in single digits and tokens/s is the target. Each change keeps the math the same: packing two micro batches into one
-forward (rope table tiled, documents kept separate by cu_seqlens), Muon's Newton-Schulz batched over matrices of the same shape
-(bit-identical to torch.optim.Muon), and batches built in worker processes into pinned shared memory (identical batches).</p>
-<table id=tab-3><caption><b>Table 3.</b> Training throughput of upstream's 6M recipe (train_6m, bf16, torch.compile) on data-5 from /dev/shm,
-1 H100, 25 steps of 2<sup>20</sup> tokens after 6 warmup steps (job 2649888). MFU counts 6 x matmul parameters + attention per token against
-989 TFLOPS. Diffs are against the upstream loop (shaded).</caption>
-<tr><th>variant</th><th>s/step</th><th>M tokens/s</th><th>MFU %</th><th>peak GiB</th></tr><tr class=ref><td>upstream loader and optimizer</td><td class=r>1.320</td><td class=r>0.794</td><td class=r>3.11</td><td class=r>15.8</td></tr><tr><td>pack 2, batched Muon</td><td class=r>1.017</td><td class=r>1.031 <span class="dd pos">(+29.7%)</span></td><td class=r>4.03</td><td class=r>30.2</td></tr><tr><td>pack 2, batched Muon, 3 loader processes</td><td class=r>0.794</td><td class=r>1.320 <span class="dd pos">(+66.2%)</span></td><td class=r>5.16</td><td class=r>28.8</td></tr><tr><td>pack 2, batched Muon, 6 loader processes</td><td class=r>0.790</td><td class=r>1.327 <span class="dd pos">(+67.1%)</span></td><td class=r>5.19</td><td class=r>28.8</td></tr><tr><td>pack 4, batched Muon, 6 loader processes</td><td class=r>0.726</td><td class=r>1.444 <span class="dd pos">(+81.7%)</span></td><td class=r>5.64</td><td class=r>57.9</td></tr><tr><td>pack 2, batched Muon, same batch every step (no loader, upper bound)</td><td class=r>0.784</td><td class=r>1.338 <span class="dd pos">(+68.4%)</span></td><td class=r>5.23</td><td class=r>30.0</td></tr></table>
-
-<h2 id=sec-4>4. Looped transformer on data-5</h2>
-<p>A looped transformer reuses its blocks: after the normal 12-layer pass, a chosen set of the same blocks runs again. Each second-pass
-block is gated per channel, x &larr; x + g &#8857; (block(x) - x), with g initialised to 0, so the looped model starts exactly at the shipped model
-(checked on the first batch). The only new parameters are the gates, 192 per looped layer (4.6 KB in fp32 for all 12, against
-2.93 MB of weights). Each run fine-tunes the shipped model for 4 epochs of data-5 with upstream's
-quantization-aware recipe (Muon + AdamW, lr 2.5e-5, warmup 5% then cosine to 0); the gates get a larger learning rate (multiplier column)
-since at 2.5e-5 they could not move in ~110 steps. A control fine-tunes the same way without a loop, which separates the gain from the loop from the gain of training on data-5.
-Training on the data to be compressed is how the record itself was made (the model was trained on enwik9); the weights' size is in S.</p>
-<table id=tab-4><caption><b>Table 4.</b> Fine-tuned models on data-5, scored as in <a href="#tab-2">Table 2</a> (fp32 inference config, int4 weights).
-Loop = second-pass layers; CPU cost = transformer evaluations per token relative to the shipped model. Diffs: against the shipped model
-(0.9357), and against the no-loop control; blue = lower loss.</caption>
-<tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>CPU cost</th><th>nats/token</th><th>vs control</th><th>mean |g|</th><th>train M tok/s</th><th>train min</th></tr>
-<tr class=ref><td>none (control)</td><td class=r></td><td class=r>0</td><td class=r>1.00x</td><td class=r>0.9163 <span class="dd pos">(-0.0194)</span></td><td class=r></td><td class=r></td><td class=r>0.27</td><td class=r>7.5</td></tr><tr><td>0-11</td><td class=r>40</td><td class=r>2,304</td><td class=r>2.00x</td><td class=r>0.9163 <span class="dd pos">(-0.0194)</span></td><td class=r><span class="dd neg">(+0.00002)</span></td><td class=r>0.003</td><td class=r>0.13</td><td class=r>14.8</td></tr><tr><td>9, 10, 11</td><td class=r>40</td><td class=r>576</td><td class=r>1.25x</td><td class=r>0.9164 <span class="dd pos">(-0.0193)</span></td><td class=r><span class="dd neg">(+0.00018)</span></td><td class=r>0.004</td><td class=r>0.22</td><td class=r>9.3</td></tr><tr><td>0-11</td><td class=r>400</td><td class=r>2,304</td><td class=r>2.00x</td><td class=r>0.9160 <span class="dd pos">(-0.0197)</span></td><td class=r><span class="dd pos">(-0.00025)</span></td><td class=r>0.009</td><td class=r>0.13</td><td class=r>14.8</td></tr><tr><td>6-11</td><td class=r>400</td><td class=r>1,152</td><td class=r>1.50x</td><td class=r>0.9161 <span class="dd pos">(-0.0196)</span></td><td class=r><span class="dd pos">(-0.00013)</span></td><td class=r>0.011</td><td class=r>0.18</td><td class=r>11.1</td></tr><tr><td>9, 10, 11</td><td class=r>400</td><td class=r>576</td><td class=r>1.25x</td><td class=r>0.9164 <span class="dd pos">(-0.0193)</span></td><td class=r><span class="dd neg">(+0.00011)</span></td><td class=r>0.015</td><td class=r>0.22</td><td class=r>9.2</td></tr></table>
-<p id=sec-4-1><b>Analysis.</b> Most of the gain in <a href="#tab-4">Table 4</a> comes from fine-tuning on data-5 (-0.0194 nats/token for the control); the loop adds at most -0.00025, which is within what a second seed could change. The gates had enough learning rate to move far (AdamW at 1e-2 per step over 114 steps), yet their mean |g| ends at 0.015 or less: the loss gradient on the gates has no consistent sign, so the second pass through blocks trained for one position adds no useful signal. The loop also doubles fine-tuning time for all 12 layers (7.8 s against 3.9 s per step). A loop that can help needs its own capacity, e.g. per-pass low-rank adapters or norm gains, or training with the loop from the start rather than bolting it on to a converged model.</p>
-
-<h2 id=sec-5>5. Next steps</h2>
+<table id=tab-1><caption><b>Table 1.</b> Changes to fx2-cmix-T's transformer, each trained from scratch on data-5 (64 epochs, bf16) and compared
+with the record's 12-layer layout (1.0414 nats/token). <b>Change of S: negative = smaller S = better</b> (blue), converted to the
+contest's scale (code bytes of the whole stream + 2 int4 copies of the weights). CPU = transformer time per token, limit about 1.4x.
+Per-run numbers: <a href="#tab-2">Table 2</a>.</caption>
+<tr><th>change</th><th>CPU</th><th>&Delta; nats/token</th><th>change of S (MB)</th></tr><tr><td>Share blocks to save weights (6x2, 6x2 interleaved, 4x3, 8x2)</td><td class=r>1.00x to 1.33x</td><td class=r>+0.0467 to +0.1053</td><td class=r><b class="negb">+3.01</b> to <b class="negb">+7.28</b></td></tr><tr><td>Repeat the last 2 layers, no new weights</td><td class=r>1.16x</td><td class=r>-0.0002</td><td class=r><b class="posb">-0.02</b></td></tr><tr><td>Repeat the last 4 layers, no new weights</td><td class=r>1.33x</td><td class=r>-0.0030</td><td class=r><b class="posb">-0.32</b></td></tr><tr><td>Repeat the first or middle 4 layers</td><td class=r>1.33x</td><td class=r>+0.0054 to +0.0062</td><td class=r><b class="negb">+0.58</b> to <b class="negb">+0.65</b></td></tr><tr><td>Full second pass over all 12 layers</td><td class=r>1.99x <span class="dd neg">over limit</span></td><td class=r>-0.0048</td><td class=r><b class="posb">-0.51</b></td></tr><tr><td>Repeat the last 4 + rank-256 adapter per repeated pass</td><td class=r>1.40x</td><td class=r>-0.0080</td><td class=r><b class="posb">-0.45</b></td></tr><tr><td>Rank-64 adapters on the plain 12 layers (no loop)</td><td class=r>1.05x</td><td class=r>-0.0043</td><td class=r><b class="posb">-0.16</b></td></tr><tr><td>16 distinct layers (+1.93M params)</td><td class=r>1.33x</td><td class=r>-0.0403</td><td class=r><b class="posb">-2.33</b></td></tr><tr><td>Train 128 epochs instead of 64 (record's layout)</td><td class=r>1.00x</td><td class=r>-0.2128</td><td class=r><b class="posb">-22.50</b></td></tr></table>
 <ul>
-<li>A real encode and decode of enwik9 takes about 57 h each on our CPU; it needs a slurm allowance above 24 h, or a checkpointed run.</li>
-<li>Any change to the transformer must stay inside the time limit: a full second pass roughly doubles transformer time, which is about half of cmix's run time.</li>
+<li><b>Looping does not pay</b>: reusing blocks to save weights loses 3-7 MB; extra passes over the same blocks gain at most 0.45 MB; for the same 1.33x CPU, new layers gain 2.33 MB.</li>
+<li><b>Adapters help on their own</b>: per-pass adapters give about the same gain with or without a loop, so the loop adds no capacity.</li>
+<li><b>Training length is the largest lever</b> (32 / 64 / 128 / 256 epochs: 1.222 / 1.041 / 0.829 / 0.688 nats/token), but at 128 epochs data-5 is partly memorised (below the shipped model's 0.936); it needs checking on the whole stream.</li>
 </ul>
 
-<details><summary>Computational cost</summary>
-<p>All GPU work on 1 H100 (P4). Scoring: 234k tokens/s (125 s for data-5). Fine-tunes: listed in
-<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: 2.22 GPU-hours = 0.278 H100 node-hours (plus
-compilation and the speed benchmarks, under 0.5 GPU-hours). CPU: the PPMd pass over enwik9 (about 6 h on one core), the C++ check
-(196 s on one core), the build (minutes).</p></details>
+<h2 id=sec-1>1. Setup</h2>
+<ul>
+<li><b>Contest</b>: S = compressor + self-extracting archive of enwik9; 1 CPU core, &lt;10 GB RAM, about 50 h, no GPU. Record fx2-cmix-T: S = 100,424,672 B, archive 96,996,198 B, about 37 h each way.</li>
+<li><b>Model</b>: cmix (PPMd + about 460 models) with a 6M-parameter transformer (12 layers, d_model 192, KDA + sliding-window attention, PPMd prior embedding), int4 weights embedded in the binary (<a href="https://github.com/astOwOlfo/fx2-cmix-transformer-v1/tree/83f2603f3f7751da5f429fd32669807eb8510494">upstream @ 83f2603f</a>).</li>
+<li><b>Data</b>: the compressor's own token stream of enwik9 (586,459,020 tokens, 243,427 articles, 205 PPMd probabilities per token). data-5 = the first 9,286 articles (29.3M tokens). Training and scoring on the same data, as in the contest.</li>
+<li><b>From-scratch runs</b> (<code>train_scratch.py</code>): record config with overrides, record schedule (Muon + AdamW, lr 5e-4) scaled to 64 epochs, 2<sup>20</sup> tokens per step, one H100 each. Loops use the config's weight sharing patterns; adapters are <code>pass_adapters.py</code> (rank-r MLP per evaluation, zero init).</li>
+<li><b>Cost model</b>: code MB = &Delta;nats x 586,215,331 / ln 2 / 8 / 10<sup>6</sup>; weight MB = &Delta;params x 0.5 B x 2 copies; CPU = matrix weights used per token relative to the record (the transformer is about 75% of the record's 37 h, so about 1.4x fits in 50 h).</li>
+</ul>
+
+<h2 id=sec-2>2. Reproduction and checks</h2>
+<ul>
+<li><b>Build</b>: <code>setup.sh</code> + <code>build_fx2_cmix_T.sh</code> (LLVM 17.0.6, UPX 3.96, upstream script unchanged): run/cmix 3,415,746 B (2,930,652 B of int4 weights), md5 60a9a5352f74...; record compressor = S - archive = 3,428,474 B.</li>
+<li><b>Not run</b>: a full encode + decode of enwik9 (about 57 h each on our Xeon 8468V, over the 24 h slurm limit).</li>
+<li><b>Scoring</b>: the GPU scores the transformer in one parallel pass per packed micro batch; <a href="#tab-3">Table 3</a> shows it matches the writeup and the compressor's sequential C++ inference (3,767 tokens/s on one core). Per-token differences (mean row L1 0.031) are 8-bit rounding flips, documented upstream as loss-neutral.</li>
+<li><b>data-5 is harder</b> than the whole stream (0.9357 vs 0.9116): its first half scores 0.879, its second about 1.0.</li>
+</ul>
+<table id=tab-3><caption><b>Table 3.</b> Shipped transformer (int4 weights, 8-bit activations), nats per predicted token. Diffs against the writeup, or against the GPU for the C++ row.</caption>
+<tr><th>scoring</th><th>predicted tokens</th><th>nats/token</th></tr><tr class=ref><td>writeup: whole stream (training loss)</td><td class=r>586,215,331</td><td class=r>0.911</td></tr><tr><td>GPU, whole stream (eval_model.py)</td><td class=r>586,215,331</td><td class=r>0.9116 <span class="dd neg">(+0.0006)</span></td></tr><tr><td>GPU, data-5 (first 5%)</td><td class=r>29,312,643</td><td class=r>0.9357 <span class="dd neg">(+0.0247)</span></td></tr><tr class=sep><td colspan=3>256 random data-5 articles: GPU parallel vs the compressor's own C++ inference</td></tr><tr><td>GPU parallel (packed micro batches)</td><td class=r>736,991</td><td class=r>0.950307</td></tr><tr><td>C++ sequential, 1 core (test_e2e_opt)</td><td class=r>736,991</td><td class=r>0.950546 <span class="dd neg">(+0.000240)</span></td></tr></table>
+
+<h2 id=sec-3>3. Training speed on one H100</h2>
+<ul>
+<li><b>Changes</b> (all keep the math): 2-4 micro batches per forward, Muon's Newton-Schulz batched by shape (bit-identical), batches built in worker processes into pinned shared memory, fla 0.6.1 (<code>make_venv_fla061.sh</code>; data-5 score within 3e-5 nats/token).</li>
+<li><b>Kernel time</b> (fla 0.6.1, pack 4): KDA 42%, matmuls 21%, conv1d 11%, flash-attn 10%, elementwise 11%, other 4%. The GPU is kernel-bound; MFU is low because d_model 192 makes every op memory-bound.</li>
+<li><b>QAT</b>: without checkpointing 1.35x faster; torch.compile would give 4.8x but changes the loss (traced to the quantized linear layers, not fixed), so QAT runs eager.</li>
+</ul>
+<table id=tab-4><caption><b>Table 4.</b> Training throughput, M tokens/s, one H100, data-5 (diffs against the first row of each block). MFU counts 6 x matrix
+parameters + softmax attention (with KDA's matmuls, base12 is at 6.8%). "Same math" = same loss as upstream on a fixed batch.</caption>
+<tr><th>setup</th><th>M tokens/s</th><th>MFU %</th><th>same math</th></tr><tr class=sep><td colspan=4>bf16 training (train_6m recipe)</td></tr><tr class=ref><td>upstream loop (fla 0.5.1)</td><td class=r>0.794</td><td class=r>3.1</td><td>yes</td></tr><tr><td>pack 4 + batched Muon + 6 loader processes</td><td class=r>1.448 <span class="dd pos">(+82%)</span></td><td class=r>5.7</td><td>yes</td></tr><tr><td>+ fla 0.6.1</td><td class=r>1.580 <span class="dd pos">(+99%)</span></td><td class=r>6.2</td><td>yes</td></tr><tr><td>+ inductor autotuning</td><td class=r>1.606 <span class="dd pos">(+102%)</span></td><td class=r>6.3</td><td>yes</td></tr><tr class=sep><td colspan=4>quantization-aware training (quantize recipe)</td></tr><tr class=ref><td>checkpointing (upstream)</td><td class=r>0.251</td><td></td><td>yes</td></tr><tr><td>no checkpointing</td><td class=r>0.315 <span class="dd pos">(+25%)</span></td><td></td><td>yes</td></tr><tr><td>no checkpointing, pack 2</td><td class=r>0.340 <span class="dd pos">(+36%)</span></td><td></td><td>yes</td></tr><tr><td>no checkpointing, compile inductor</td><td class=r>1.055 <span class="dd pos">(+321%)</span></td><td></td><td><b class=negb>no</b> (loss +2.4%)</td></tr><tr><td>no checkpointing, compile inductor, pack 2</td><td class=r>1.202 <span class="dd pos">(+379%)</span></td><td></td><td><b class=negb>no</b> (loss +2.4%)</td></tr><tr><td>no checkpointing, compile aot_eager</td><td class=r>0.305 <span class="dd pos">(+21%)</span></td><td></td><td>yes</td></tr><tr><td>no checkpointing, compile inductor, quantizer eager</td><td class=r>1.034 <span class="dd pos">(+312%)</span></td><td></td><td><b class=negb>no</b> (loss +2.4%)</td></tr><tr><td>no checkpointing, compile inductor, quantizer eager, pack 2</td><td class=r>1.198 <span class="dd pos">(+378%)</span></td><td></td><td><b class=negb>no</b> (loss +2.4%)</td></tr></table>
+
+<h2 id=sec-4>4. Next steps</h2>
+<ul>
+<li>Check the two levers on the whole stream: longer training of the record's model, and 14-16 distinct layers (multi-GPU, more than 4 node-hours).</li>
+<li>Fix compiled QAT (4.8x on upstream's longest phase).</li>
+<li>Port a deeper model to the C++ inference and measure its CPU time.</li>
+</ul>
+
+<details id=sec-a><summary>All from-scratch runs (Table 2)</summary>
+<table id=tab-2><caption><b>Table 2.</b> Every from-scratch run on data-5 (64 epochs unless in the last block). Diffs against base12 (shaded); code, weight
+and net = change of S in MB at the contest's scale, negative = better (blue).</caption>
+<tr><th>run</th><th>layout</th><th>params</th><th>CPU</th><th>nats/token</th><th>code</th><th>weight</th><th>net</th><th>M tok/s</th><th>min</th></tr><tr class=ref><td>base12</td><td>12 blocks (record)</td><td class=r>5.90M</td><td class=r>1.00x</td><td class=r>1.0414</td><td></td><td></td><td></td><td class=r>1.64</td><td class=r>20</td></tr><tr class=sep><td colspan=10>Weight sharing</td></tr><tr><td>u6x2</td><td>6 blocks x2 (0-5, 0-5)</td><td class=r>3.03M</td><td class=r>1.01x</td><td class=r>1.1101 <span class="dd neg">(+0.0687)</span></td><td class=r>+7.26</td><td class=r>-2.86</td><td class=r><b class="negb">+4.40</b></td><td class=r>1.58</td><td class=r>21</td></tr><tr><td>u6x2i</td><td>6 blocks, each twice (0,0,1,1,..)</td><td class=r>3.03M</td><td class=r>1.01x</td><td class=r>1.1151 <span class="dd neg">(+0.0737)</span></td><td class=r>+7.79</td><td class=r>-2.86</td><td class=r><b class="negb">+4.93</b></td><td class=r>1.58</td><td class=r>21</td></tr><tr><td>u4x3</td><td>4 blocks x3</td><td class=r>2.04M</td><td class=r>1.00x</td><td class=r>1.1467 <span class="dd neg">(+0.1053)</span></td><td class=r>+11.13</td><td class=r>-3.85</td><td class=r><b class="negb">+7.28</b></td><td class=r>1.63</td><td class=r>20</td></tr><tr><td>u8x2</td><td>8 blocks x2</td><td class=r>3.97M</td><td class=r>1.33x</td><td class=r>1.0880 <span class="dd neg">(+0.0467)</span></td><td class=r>+4.93</td><td class=r>-1.93</td><td class=r><b class="negb">+3.01</b></td><td class=r>1.10</td><td class=r>29</td></tr><tr class=sep><td colspan=10>Extra loop compute, no new weights</td></tr><tr><td>u12p2</td><td>12, then 10-11 again</td><td class=r>5.90M</td><td class=r>1.16x</td><td class=r>1.0412 <span class="dd pos">(-0.0002)</span></td><td class=r>-0.02</td><td class=r>+0.00</td><td class=r><b class="posb">-0.02</b></td><td class=r>1.28</td><td class=r>25</td></tr><tr><td>u12p4</td><td>12, then 8-11 again</td><td class=r>5.90M</td><td class=r>1.33x</td><td class=r>1.0384 <span class="dd pos">(-0.0030)</span></td><td class=r>-0.32</td><td class=r>+0.00</td><td class=r><b class="posb">-0.32</b></td><td class=r>1.10</td><td class=r>29</td></tr><tr><td>u12p4m</td><td>0-7, 4-7 again, 8-11</td><td class=r>5.90M</td><td class=r>1.33x</td><td class=r>1.0468 <span class="dd neg">(+0.0054)</span></td><td class=r>+0.58</td><td class=r>+0.00</td><td class=r><b class="negb">+0.58</b></td><td class=r>1.10</td><td class=r>29</td></tr><tr><td>u12p4f</td><td>0-3, then all 12</td><td class=r>5.90M</td><td class=r>1.33x</td><td class=r>1.0476 <span class="dd neg">(+0.0062)</span></td><td class=r>+0.65</td><td class=r>+0.00</td><td class=r><b class="negb">+0.65</b></td><td class=r>1.10</td><td class=r>29</td></tr><tr><td>u12x2</td><td>12 blocks x2</td><td class=r>5.90M</td><td class=r>1.99x</td><td class=r>1.0365 <span class="dd pos">(-0.0048)</span></td><td class=r>-0.51</td><td class=r>+0.00</td><td class=r><b class="posb">-0.51</b></td><td class=r>0.74</td><td class=r>44</td></tr><tr class=sep><td colspan=10>Per-pass adapters</td></tr><tr><td>u12p4_a64</td><td>u12p4 + rank-64 adapters</td><td class=r>6.00M</td><td class=r>1.35x</td><td class=r>1.0373 <span class="dd pos">(-0.0041)</span></td><td class=r>-0.43</td><td class=r>+0.10</td><td class=r><b class="posb">-0.33</b></td><td class=r>1.09</td><td class=r>30</td></tr><tr><td>u12p4_a256</td><td>u12p4 + rank-256 adapters</td><td class=r>6.29M</td><td class=r>1.40x</td><td class=r>1.0334 <span class="dd pos">(-0.0080)</span></td><td class=r>-0.85</td><td class=r>+0.39</td><td class=r><b class="posb">-0.45</b></td><td class=r>1.07</td><td class=r>30</td></tr><tr><td>u12x2_a64</td><td>u12x2 + rank-64 adapters</td><td class=r>6.19M</td><td class=r>2.04x</td><td class=r>1.0343 <span class="dd pos">(-0.0071)</span></td><td class=r>-0.75</td><td class=r>+0.29</td><td class=r><b class="posb">-0.45</b></td><td class=r>0.72</td><td class=r>45</td></tr><tr><td>base12_a64</td><td>12 blocks + rank-64 adapters</td><td class=r>6.19M</td><td class=r>1.05x</td><td class=r>1.0370 <span class="dd pos">(-0.0043)</span></td><td class=r>-0.46</td><td class=r>+0.29</td><td class=r><b class="posb">-0.16</b></td><td class=r>1.55</td><td class=r>21</td></tr><tr class=sep><td colspan=10>More distinct layers</td></tr><tr><td>base16</td><td>16 blocks</td><td class=r>7.82M</td><td class=r>1.33x</td><td class=r>1.0011 <span class="dd pos">(-0.0403)</span></td><td class=r>-4.26</td><td class=r>+1.93</td><td class=r><b class="posb">-2.33</b></td><td class=r>1.10</td><td class=r>29</td></tr><tr class=sep><td colspan=10>Training length (record's layout)</td></tr><tr><td>base12_e32</td><td>12 blocks, 32 epochs</td><td class=r>5.90M</td><td class=r>1.00x</td><td class=r>1.2223 <span class="dd neg">(+0.1809)</span></td><td class=r>+19.13</td><td class=r>+0.00</td><td class=r><b class="negb">+19.13</b></td><td class=r>1.64</td><td class=r>10</td></tr><tr><td>base12_e128</td><td>12 blocks, 128 epochs</td><td class=r>5.90M</td><td class=r>1.00x</td><td class=r>0.8286 <span class="dd pos">(-0.2128)</span></td><td class=r>-22.50</td><td class=r>+0.00</td><td class=r><b class="posb">-22.50</b></td><td class=r>1.63</td><td class=r>40</td></tr><tr><td>base12_e256</td><td>12 blocks, 256 epochs</td><td class=r>5.90M</td><td class=r>1.00x</td><td class=r>0.6882 <span class="dd pos">(-0.3532)</span></td><td class=r>-37.34</td><td class=r>+0.00</td><td class=r><b class="posb">-37.34</b></td><td class=r>1.64</td><td class=r>79</td></tr></table>
+</details>
+
+<details class="more fail" id=sec-b><summary>Unsuccessful: gated second pass fine-tuned onto the shipped model (at most -0.00025 nats/token vs the control; Table 5)</summary>
+<ul><li>Shipped model + a second pass over chosen layers, x &larr; x + g (block(x) - x), g per channel and zero-initialised; 4 epochs of QAT fine-tuning on data-5, with a no-loop control.</li>
+<li>The gates stay near 0, so a converged model does not learn to use the extra pass; from-scratch looping (<a href="#tab-1">Table 1</a>) replaced this.</li></ul>
+<table id=tab-5><caption><b>Table 5.</b> Fine-tuned models scored on data-5. Diffs: against the shipped model (0.9357) and against the no-loop control.</caption>
+<tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>nats/token</th><th>vs control</th><th>mean |g|</th></tr><tr class=ref><td>none (control)</td><td class=r></td><td class=r>0</td><td class=r>0.9163 <span class="dd pos">(-0.0194)</span></td><td class=r></td><td class=r></td></tr><tr><td>0-11</td><td class=r>40</td><td class=r>2,304</td><td class=r>0.9163 <span class="dd pos">(-0.0194)</span></td><td class=r><span class="dd neg">(+0.00002)</span></td><td class=r>0.003</td></tr><tr><td>9-11</td><td class=r>40</td><td class=r>576</td><td class=r>0.9164 <span class="dd pos">(-0.0193)</span></td><td class=r><span class="dd neg">(+0.00018)</span></td><td class=r>0.004</td></tr><tr><td>0-11</td><td class=r>400</td><td class=r>2,304</td><td class=r>0.9160 <span class="dd pos">(-0.0197)</span></td><td class=r><span class="dd pos">(-0.00025)</span></td><td class=r>0.009</td></tr><tr><td>6-11</td><td class=r>400</td><td class=r>1,152</td><td class=r>0.9161 <span class="dd pos">(-0.0196)</span></td><td class=r><span class="dd pos">(-0.00013)</span></td><td class=r>0.011</td></tr><tr><td>9-11</td><td class=r>400</td><td class=r>576</td><td class=r>0.9164 <span class="dd pos">(-0.0193)</span></td><td class=r><span class="dd neg">(+0.00011)</span></td><td class=r>0.015</td></tr></table>
+</details>
+
+<details><summary>Computational cost</summary><ul>
+<li>Training: 19 from-scratch runs and 6 fine-tunes, 10.6 H100-hours (1.33 node-hours), each on one H100 (P4); base12 trains at 1.64M tokens/s (6.8% MFU with KDA matmuls), 64 epochs in 20 min.</li>
+<li>Scoring: whole stream 53 min on one H100 (185k tokens/s); C++ check 196 s on one core.</li>
+<li>CPU: the PPMd pass over enwik9, about 8 h on one core. Speed and QAT benchmarks: under 2 H100-hours.</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
 Goal: reproduce Hutter Prize report 01 (logpile, reports/hutter_prize/01_fx2_cmix_t.html).
-1. hutter/scripts/setup.sh (enwik9, fx2-cmix-T @83f2603f3f7751da5f429fd32669807eb8510494, LLVM 17.0.6, UPX 3.96, all under /data20/chandan.singh/hutter);
-   hutter/scripts/build_fx2_cmix_T.sh (Table 1).
-2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass, writes train_data/); data-5:
-   python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929  (cuts at an article boundary, 9,286 articles).
-3. Table 2: sbatch hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
-   sbatch hutter/scripts/lphp01_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
-4. Table 3: sbatch hutter/scripts/lphp01_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
-5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lphp01_loop_sweep.sbatch (jobs 2650064, 2650065) and GLR=40 VARIANTS="0-11 9-11"
-   (finetune.py, looped.py, eval_model.py); runs in /data20/chandan.singh/hutter/runs/data-5/.
-6. python3 hutter/report_01.py
-Python env: uv, /data20/chandan.singh/venvs/hutter-fx2-uvpy (upstream uv.lock, Python 3.11, torch 2.12.1+cu130).
+1. hutter/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @83f2603f3f7751da5f429fd32669807eb8510494; all large files under /data20/chandan.singh/hutter).
+2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
+   python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
+3. Table 3: sbatch hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
+   sbatch hutter/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into hutter/results/cpp_check.json).
+4. Env for training: hutter/scripts/make_venv_fla061.sh.
+5. Tables 1-2: hutter/scripts/lphp02_submit.sh hutter/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
+   results in hutter/results/scratch.jsonl; quick look: hutter/scripts/score_scratch.py --ref base12).
+6. Table 4: lphp01_bench.sbatch, lphp02_profile.sbatch (train_bench.py), lphp02_qat_bench.sbatch (qat_bench.py), lphp02_qat_diag.sbatch.
+7. Table 5: sbatch --export=ALL,GLR=400 hutter/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
+8. python3 hutter/report_01.py
 </pre></details>
 </body></html>

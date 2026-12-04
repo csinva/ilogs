@@ -1,25 +1,52 @@
 #!/usr/bin/env python3
-"""Generate reports/hutter_prize/01_fx2_cmix_t.html from the results of hutter/ (never hand-edit the HTML).
+"""Generate reports/hutter_prize/01_fx2_cmix_t.html (never hand-edit the HTML): reproduction of the Hutter Prize record
+fx2-cmix-T, checks of GPU scoring on data-5, training speed on one H100, and looped transformers trained from scratch.
 
-Inputs: hutter/results/bench.jsonl (train_bench.py), hutter/results/eval.jsonl (eval_model.py),
-hutter/results/cpp_check.json (lphp01_cpp_check.sbatch log, parsed), the fine-tune run dirs
-/data20/chandan.singh/hutter/runs/data-5/*/model.json + train.jsonl (finetune.py), and the build in
-/data20/chandan.singh/hutter/build/fx2-cmix-T/run. Reruns reports/make_index.py.
-Run:  python3 hutter/report_01.py
+Inputs (all in hutter/results/ unless noted): scratch.jsonl (train_scratch.py runs, last line per run name wins),
+eval.jsonl (eval_model.py), cpp_check.json (lphp01_cpp_check.sbatch, parsed), bench.jsonl (train_bench.py),
+qat_bench.jsonl (qat_bench.py), profile_*.txt (torch.profiler); the fine-tune runs in
+/data20/chandan.singh/hutter/runs/data-5/*/ (finetune.py) and the build in /data20/chandan.singh/hutter/build/fx2-cmix-T/run.
+Reruns reports/make_index.py.   Run:  python3 hutter/report_01.py
 """
-import glob, hashlib, html, json, math, os, subprocess
+import glob, hashlib, json, math, os, re, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RES = os.path.join(HERE, "results")
 H = "/data20/chandan.singh/hutter"
 OUT = os.path.join(ROOT, "reports/hutter_prize/01_fx2_cmix_t.html")
-BENCH_JOB = "2649888"
-UP = ""  # upstream repo url, read from the clone
 UP_COMMIT = "83f2603f3f7751da5f429fd32669807eb8510494"
-REC = dict(S=100_424_672, archive=96_996_198, hours=37, writeup_loss=0.911)  # prize.hutter1.net record table, writeup.md
-FULL_TOKENS, FULL_ARTICLES = 586_459_020, 243_427
+REC = dict(S=100_424_672, archive=96_996_198, hours=37, writeup_loss=0.911)
+FULL_TOKENS, FULL_ARTICLES, FULL_PRED = 586_459_020, 243_427, 586_215_331
 LN2 = math.log(2)
+CPU_LIMIT = 1.4
+
+# Table 1 rows: (label, run names); a row with several runs shows the range
+HEADLINE = [
+    ("Share blocks to save weights (6x2, 6x2 interleaved, 4x3, 8x2)", ["u6x2", "u6x2i", "u4x3", "u8x2"]),
+    ("Repeat the last 2 layers, no new weights", ["u12p2"]),
+    ("Repeat the last 4 layers, no new weights", ["u12p4"]),
+    ("Repeat the first or middle 4 layers", ["u12p4f", "u12p4m"]),
+    ("Full second pass over all 12 layers", ["u12x2"]),
+    ("Repeat the last 4 + rank-256 adapter per repeated pass", ["u12p4_a256"]),
+    ("Rank-64 adapters on the plain 12 layers (no loop)", ["base12_a64"]),
+    ("16 distinct layers (+1.93M params)", ["base16"]),
+    ("Train 128 epochs instead of 64 (record's layout)", ["base12_e128"]),
+]
+GROUPS = [
+    ("Weight sharing", ["u6x2", "u6x2i", "u4x3", "u8x2"]),
+    ("Extra loop compute, no new weights", ["u12p2", "u12p4", "u12p4m", "u12p4f", "u12x2"]),
+    ("Per-pass adapters", ["u12p4_a64", "u12p4_a256", "u12x2_a64", "base12_a64"]),
+    ("More distinct layers", ["base16"]),
+]
+DESC = {
+    "base12": "12 blocks (record)", "u6x2": "6 blocks x2 (0-5, 0-5)", "u6x2i": "6 blocks, each twice (0,0,1,1,..)",
+    "u4x3": "4 blocks x3", "u8x2": "8 blocks x2", "u12p2": "12, then 10-11 again", "u12p4": "12, then 8-11 again",
+    "u12p4m": "0-7, 4-7 again, 8-11", "u12p4f": "0-3, then all 12", "u12x2": "12 blocks x2",
+    "u12p4_a64": "u12p4 + rank-64 adapters", "u12p4_a256": "u12p4 + rank-256 adapters",
+    "u12x2_a64": "u12x2 + rank-64 adapters", "base12_a64": "12 blocks + rank-64 adapters", "base16": "16 blocks",
+    "base12_e32": "12 blocks, 32 epochs", "base12_e128": "12 blocks, 128 epochs", "base12_e256": "12 blocks, 256 epochs",
+}
 
 
 def jl(p):
@@ -31,227 +58,264 @@ def now():
                           env={**os.environ, "TZ": "America/New_York"}).stdout.strip()
 
 
-def dd(x, ref, fmt="{:+.4f}", good_low=True, pct=False):
-    d = (x - ref) / ref * 100 if pct else x - ref
-    s = (fmt + ("%" if pct else "")).format(d)
-    cls = "pos" if (d < 0) == good_low and d != 0 else ("neg" if d != 0 else "")
-    return f' <span class="dd {cls}">({s})</span>'
+def dd(x, fmt="{:+.4f}", good_low=True):
+    cls = "pos" if (x < 0) == good_low and x != 0 else ("neg" if x != 0 else "")
+    return f'<span class="dd {cls}">({fmt.format(x)})</span>'
 
 
-def upstream_url():
-    r = subprocess.run(["git", "-C", f"{H}/upstream/fx2-cmix-T", "remote", "get-url", "origin"], capture_output=True, text=True)
-    return r.stdout.strip().removesuffix(".git") or UP
+def col(x, fmt="{:+.2f}", good_low=True):
+    cls = "posb" if (x < 0) == good_low and x != 0 else ("negb" if x != 0 else "")
+    return f'<b class="{cls}">{fmt.format(x)}</b>'
+
+
+def net(r, b):
+    """change of S at the contest's scale (MB): code + weights (int4 = 0.5 B per parameter, in compressor and archive)"""
+    dn = r["nats_per_token"] - b["nats_per_token"]
+    code = dn * FULL_PRED / LN2 / 8 / 1e6
+    w = (r["params_total"] - b["params_total"]) / 1e6
+    return dn, code, w, code + w
+
+
+def cpu(r, b):
+    """transformer CPU time relative to the record: matrix weights used per token (every layer evaluation)"""
+    return r["matmul_weights_used_per_token"] / b["matmul_weights_used_per_token"]
+
+
+def rng(vals, fmt):
+    lo, hi = min(vals), max(vals)
+    return fmt.format(lo) if abs(hi - lo) < 1e-12 else f"{fmt.format(lo)} to {fmt.format(hi)}"
 
 
 def build_info():
     d = f"{H}/build/fx2-cmix-T/run"
-    parts = {k: os.path.getsize(f"{d}/{f}") for k, f in [("cmix_orig (UPX-packed executable)", "cmix_orig"),
-             ("comp_dict", "comp_dict"), ("comp_order", "comp_order"), ("comp_tfweights (int4 transformer)", "comp_tfweights"),
-             ("header", "header.dat")]}
-    md5 = hashlib.md5(open(f"{d}/cmix", "rb").read()).hexdigest()
-    return os.path.getsize(f"{d}/cmix"), md5, parts
+    parts = {f: os.path.getsize(f"{d}/{f}") for f in ["cmix_orig", "comp_dict", "comp_order", "comp_tfweights", "header.dat"]}
+    return os.path.getsize(f"{d}/cmix"), hashlib.md5(open(f"{d}/cmix", "rb").read()).hexdigest(), parts
 
 
-def loop_runs():
+def profile_breakdown(path):
+    cats = {"KDA": r"chunk_kda|chunk_gated_delta|recompute_w_u|l2norm|chunk_gla|kda", "matmuls": r"nvjet|gemm|cutlass|xmma|splitK",
+            "conv1d": r"causal_conv1d", "flash-attn": r"flash::|flash_fwd|flash_bwd",
+            "elementwise": r"triton_|elementwise|vectorized|reduce"}
+    tot = {k: 0.0 for k in cats}; allk = 0.0
+    for line in open(path):
+        if line.startswith("CPU self time"):
+            break
+        p = re.split(r"\s{2,}", line.strip())
+        if len(p) < 10 or p[2] != "0.000us" or re.search(r"DistributedDataParallel|Compiled Region|ProfilerStep", p[0]):
+            continue
+        t = p[6]
+        v = float(re.sub(r"[a-z]+$", "", t)) * (1e-3 if t.endswith("us") else 1.0 if t.endswith("ms") else 1e3)
+        allk += v
+        for k, rx in cats.items():
+            if re.search(rx, p[0]):
+                tot[k] += v; break
+    tot["other"] = allk - sum(tot.values())
+    return allk / 2, {k: v / 2 for k, v in tot.items()}
+
+
+def finetune_runs():
     out = []
     for mj in sorted(glob.glob(f"{H}/runs/data-5/*/model.json")):
         m = json.load(open(mj))
         tr = jl(os.path.join(os.path.dirname(mj), "train.jsonl"))
         m["name"] = os.path.basename(os.path.dirname(mj))
-        m["first_loss"] = sum(r["loss"] for r in tr[:5]) / max(1, len(tr[:5]))
-        m["last_loss"] = sum(r["loss"] for r in tr[-5:]) / max(1, len(tr[-5:]))
         m["gate"] = tr[-1].get("gate_abs_mean") if tr else None
         out.append(m)
     return out
 
 
+def same_math(r):
+    d = r["rel_loss_diff"]
+    return "yes" if abs(d) < 1e-4 else f"<b class=negb>no</b> (loss {100*d:+.1f}%)"
+
+
 def render():
-    url = upstream_url()
-    size, md5, parts = build_info()
+    R = {os.path.basename(r["out"]): r for r in jl(f"{RES}/scratch.jsonl")}
+    R = {k: v for k, v in R.items() if not k.startswith("smoke")}
+    b = R["base12"]
+    ev = {r.get("tag"): r for r in jl(f"{RES}/eval.jsonl")}
+    d5, full = ev["base-data5"], ev["base-full"]
     cpp = json.load(open(f"{RES}/cpp_check.json"))
-    ev = {r.get("tag", ""): r for r in jl(f"{RES}/eval.jsonl")}
-    base = ev["base-data5"]
-    full = ev.get("base-full")
-    bench = [r for r in jl(f"{RES}/bench.jsonl") if r.get("job") == BENCH_JOB]
-    runs = loop_runs()
-    rec_comp = REC["S"] - REC["archive"]
-    arch_bpt = REC["archive"] * 8 / FULL_TOKENS
-    wl_bpt = REC["writeup_loss"] / LN2
-    b0 = bench[0] if bench else None
-    best = max(bench, key=lambda r: r["tokens_per_s"] if not r.get("reuse_batch") else 0) if bench else None
+    size, md5, parts = build_info()
 
-    # ---- Table 1: build
-    t1 = "".join(f"<tr><td>{k}</td><td class=r>{v:,}</td></tr>" for k, v in parts.items())
-    # ---- Table 2: verification
-    full_row = (f"<tr><td>full stream (all {FULL_ARTICLES:,} articles), GPU</td><td class=r>{full['predicted_tokens']:,}</td>"
-                f"<td class=r>{full['nats_per_token']:.4f}{dd(full['nats_per_token'], REC['writeup_loss'])}</td>"
-                f"<td class=r>{full['bits_per_token']:.4f}</td><td class=r>{full['transformer_only_code_bytes']/1e6:,.2f}</td></tr>"
-                if full else
-                f"<tr><td>full stream (all {FULL_ARTICLES:,} articles), GPU</td><td colspan=4 class=note>pending: "
-                f"needs the PPMd priors of the whole stream (job 2649137, then eval job 2649802)</td></tr>")
-    t2 = f"""
-<tr class=ref><td>writeup.md: shipped model, whole stream (training loss)</td><td class=r>{FULL_TOKENS - FULL_ARTICLES:,}</td><td class=r>{REC['writeup_loss']:.3f}</td><td class=r>{wl_bpt:.4f}</td><td class=r>{REC['writeup_loss']*(FULL_TOKENS-FULL_ARTICLES)/LN2/8/1e6:,.2f}</td></tr>
-<tr><td>data-5, GPU parallel scoring (eval_model.py)</td><td class=r>{base['predicted_tokens']:,}</td><td class=r>{base['nats_per_token']:.4f}{dd(base['nats_per_token'], REC['writeup_loss'])}</td><td class=r>{base['bits_per_token']:.4f}</td><td class=r>{base['transformer_only_code_bytes']/1e6:,.2f}</td></tr>
-{full_row}
-<tr class=sep><td colspan=5>256 random data-5 articles: GPU parallel vs the compressor's C++ inference</td></tr>
-<tr><td>GPU parallel (packed micro batches, export_cpp_check.py)</td><td class=r>{cpp['predicted_tokens']:,}</td><td class=r>{cpp['gpu_nats_per_token']:.6f}</td><td class=r>{cpp['gpu_nats_per_token']/LN2:.6f}</td><td></td></tr>
-<tr><td>C++ sequential, 1 core, token by token (test_e2e_opt)</td><td class=r>{cpp['predicted_tokens']:,}</td><td class=r>{cpp['cpp_nats_per_token']:.6f}{dd(cpp['cpp_nats_per_token'], cpp['gpu_nats_per_token'], '{:+.6f}')}</td><td class=r>{cpp['cpp_nats_per_token']/LN2:.6f}</td><td></td></tr>"""
-
-    # ---- Table 3: speed
-    def bname(r):
-        s = ["upstream loader and optimizer" if r["pack"] == 1 and not r["batched_muon"] and not r["proc_loader"] else None,
-             f"pack {r['pack']}" if r["pack"] > 1 else None, "batched Muon" if r["batched_muon"] else None,
-             f"{r['proc_loader']} loader processes" if r["proc_loader"] else None,
-             "same batch every step (no loader, upper bound)" if r.get("reuse_batch") else None]
-        return ", ".join(x for x in s if x)
-    t3 = "".join(
-        f"<tr{' class=ref' if r is b0 else ''}><td>{bname(r)}</td><td class=r>{r['step_s']:.3f}</td>"
-        f"<td class=r>{r['tokens_per_s']/1e6:.3f}{'' if r is b0 else dd(r['tokens_per_s'], b0['tokens_per_s'], '{:+.1f}', good_low=False, pct=True)}</td>"
-        f"<td class=r>{100*r['mfu']:.2f}</td><td class=r>{r['peak_mem_gib']:.1f}</td></tr>" for r in bench)
-
-    # ---- Table 4: looped
-    ctrl = next((m for m in runs if not m["loop_layers"]), None)
-    t4 = ""
-    for m in sorted(runs, key=lambda m: (len(m["loop_layers"]) > 0, m["gate_lr_mult"], -len(m["loop_layers"]))):
-        e = ev.get(m["name"])
-        if e is None:
+    # ---- Table 1: headline
+    t1 = ""
+    for label, names in HEADLINE:
+        rs = [R[n] for n in names if n in R]
+        if not rs:
             continue
-        extra = len(m["loop_layers"]) * 192
-        ref = ctrl and ev.get(ctrl["name"])
+        ns = [net(r, b) for r in rs]
+        cs = [cpu(r, b) for r in rs]
+        over = ' <span class="dd neg">over limit</span>' if any(c > CPU_LIMIT + 1e-9 for c in cs) else ""
+        lo, hi = min(n[3] for n in ns), max(n[3] for n in ns)
+        s_txt = col(lo) if len(rs) == 1 else f"{col(lo)} to {col(hi)}"
+        t1 += (f"<tr><td>{label}</td><td class=r>{rng(cs, '{:.2f}x')}{over}</td>"
+               f"<td class=r>{rng([n[0] for n in ns], '{:+.4f}')}</td><td class=r>{s_txt}</td></tr>")
+
+    # ---- Table 2: all runs
+    def row(n, r, ref=False):
+        dn, code, w, tot = net(r, b)
+        cells = "<td></td>" * 3 if ref else f"<td class=r>{code:+.2f}</td><td class=r>{w:+.2f}</td><td class=r>{col(tot)}</td>"
+        return (f"<tr{' class=ref' if ref else ''}><td>{n}</td><td>{DESC.get(n, '')}</td><td class=r>{r['params_total']/1e6:.2f}M</td>"
+                f"<td class=r>{cpu(r, b):.2f}x</td><td class=r>{r['nats_per_token']:.4f}{'' if ref else ' ' + dd(dn)}</td>{cells}"
+                f"<td class=r>{r['tokens_per_s']/1e6:.2f}</td><td class=r>{r['train_wall_s']/60:.0f}</td></tr>")
+    t2 = row("base12", b, ref=True)
+    for title, names in GROUPS:
+        t2 += f"<tr class=sep><td colspan=10>{title}</td></tr>" + "".join(row(n, R[n]) for n in names if n in R)
+    t2 += "<tr class=sep><td colspan=10>Training length (record's layout)</td></tr>" + "".join(
+        row(n, R[n]) for n in ["base12_e32", "base12_e128", "base12_e256"] if n in R)
+    ep = {R[n]["epochs"]: R[n]["nats_per_token"] for n in ["base12_e32", "base12", "base12_e128", "base12_e256"] if n in R}
+
+    # ---- Table 3: checks
+    t3 = (f"<tr class=ref><td>writeup: whole stream (training loss)</td><td class=r>{FULL_PRED:,}</td><td class=r>{REC['writeup_loss']:.3f}</td></tr>"
+          f"<tr><td>GPU, whole stream (eval_model.py)</td><td class=r>{full['predicted_tokens']:,}</td><td class=r>{full['nats_per_token']:.4f} {dd(full['nats_per_token'] - REC['writeup_loss'])}</td></tr>"
+          f"<tr><td>GPU, data-5 (first 5%)</td><td class=r>{d5['predicted_tokens']:,}</td><td class=r>{d5['nats_per_token']:.4f} {dd(d5['nats_per_token'] - REC['writeup_loss'])}</td></tr>"
+          f"<tr class=sep><td colspan=3>256 random data-5 articles: GPU parallel vs the compressor's own C++ inference</td></tr>"
+          f"<tr><td>GPU parallel (packed micro batches)</td><td class=r>{cpp['predicted_tokens']:,}</td><td class=r>{cpp['gpu_nats_per_token']:.6f}</td></tr>"
+          f"<tr><td>C++ sequential, 1 core (test_e2e_opt)</td><td class=r>{cpp['predicted_tokens']:,}</td><td class=r>{cpp['cpp_nats_per_token']:.6f} {dd(cpp['cpp_nats_per_token'] - cpp['gpu_nats_per_token'], '{:+.6f}')}</td></tr>")
+
+    # ---- Table 4: speed
+    B = {r.get("job"): r for r in jl(f"{RES}/bench.jsonl") if r.get("job")}
+    up = [r for r in jl(f"{RES}/bench.jsonl") if r.get("job") == "2649888" and r["pack"] == 1][0]
+    bf = [("upstream loop (fla 0.5.1)", up), ("pack 4 + batched Muon + 6 loader processes", B["2650639"]),
+          ("+ fla 0.6.1", B["2650692"]), ("+ inductor autotuning", B["2650773"])]
+    q = jl(f"{RES}/qat_bench.jsonl")
+
+    def qn(v):
+        s = ["checkpointing (upstream)" if not v["no_ckpt"] else "no checkpointing"]
+        if v["compile"]:
+            s.append("compile " + (v.get("backend") or "inductor") + (", quantizer eager" if v.get("quant_eager") else ""))
+        if v["pack"] > 1:
+            s.append(f"pack {v['pack']}")
+        return ", ".join(s)
+    t4 = "<tr class=sep><td colspan=4>bf16 training (train_6m recipe)</td></tr>"
+    t4 += "".join(f"<tr{' class=ref' if i == 0 else ''}><td>{n}</td><td class=r>{r['tokens_per_s']/1e6:.3f}"
+                  f"{'' if i == 0 else ' ' + dd(100*(r['tokens_per_s']/up['tokens_per_s']-1), '{:+.0f}%', good_low=False)}</td>"
+                  f"<td class=r>{100*r['mfu']:.1f}</td><td>yes</td></tr>" for i, (n, r) in enumerate(bf))
+    t4 += "<tr class=sep><td colspan=4>quantization-aware training (quantize recipe)</td></tr>"
+    t4 += "".join(f"<tr{' class=ref' if r is q[0] else ''}><td>{qn(r['variant'])}</td><td class=r>{r['tokens_per_s']/1e6:.3f}"
+                  f"{'' if r is q[0] else ' ' + dd(100*(r['tokens_per_s']/q[0]['tokens_per_s']-1), '{:+.0f}%', good_low=False)}</td><td></td>"
+                  f"<td>{same_math(r)}</td></tr>" for r in q)
+    kern, cats = profile_breakdown(f"{RES}/profile_pack4_bm_proc6_fla061.txt")
+    prof = ", ".join(f"{k} {100*v/kern:.0f}%" for k, v in cats.items())
+
+    # ---- Table 5: gated fine-tune (unsuccessful)
+    F = finetune_runs()
+    ctrl = next((m for m in F if not m["loop_layers"]), None)
+    c_n = ev[ctrl["name"]]["nats_per_token"]
+    t5 = ""
+    for m in sorted(F, key=lambda m: (len(m["loop_layers"]) > 0, m["gate_lr_mult"], -len(m["loop_layers"]))):
+        e = ev.get(m["name"])
+        if not e:
+            continue
         L = m["loop_layers"]
-        lname = "none (control)" if not L else (", ".join(map(str, L)) if len(L) < 5 else f"{L[0]}-{L[-1]}")
-        vs = "" if m is ctrl or not ref else dd(e["nats_per_token"], ref["nats_per_token"], "{:+.5f}").strip()
-        gate = "" if m["gate"] is None else f"{m['gate']:.3f}"
-        t4 += (f"<tr{' class=ref' if m is ctrl else ''}><td>{lname}</td>"
-               f"<td class=r>{'' if not L else format(m['gate_lr_mult'], 'g')}</td><td class=r>{extra:,}</td><td class=r>{1 + len(L)/12:.2f}x</td>"
-               f"<td class=r>{e['nats_per_token']:.4f}{dd(e['nats_per_token'], base['nats_per_token'])}</td>"
-               f"<td class=r>{vs}</td><td class=r>{gate}</td><td class=r>{m['tokens_per_s']/1e6:.2f}</td>"
-               f"<td class=r>{m['wall_s']/60:.1f}</td></tr>")
-    loop_done = bool(t4)
-    loop_txt = loop_an = ""
-    if loop_done and ctrl:
-        c = ev[ctrl["name"]]["nats_per_token"]
-        lr = [(ev[m["name"]]["nats_per_token"], m) for m in runs if m["loop_layers"] and m["name"] in ev]
-        bl, bm = min(lr, key=lambda t: t[0])
-        gmax = max(m["gate"] for _, m in lr)
-        L = bm["loop_layers"]
-        loop_txt = (f"Fine-tuning on data-5 alone lowers its loss to {c:.4f} ({c - base['nats_per_token']:+.4f}); adding a gated second pass "
-                    f"helps at most {bl - c:+.5f} nats/token more (layers {L[0]}-{L[-1]}, {len(L)*192:,} extra parameters, "
-                    f"{1 + len(L)/12:.1f}x transformer CPU time): the gates stay near 0 (mean |g| at most {gmax:.3f}), so reusing the "
-                    f"trained blocks as they are does not help. ")
-        loop_an = (f"<p id=sec-4-1><b>Analysis.</b> Most of the gain in <a href=\"#tab-4\">Table 4</a> comes from fine-tuning on data-5 "
-                   f"({c - base['nats_per_token']:+.4f} nats/token for the control); the loop adds at most {bl - c:+.5f}, which is within what a "
-                   f"second seed could change. The gates had enough learning rate to move far (AdamW at 1e-2 per step over 114 steps), "
-                   f"yet their mean |g| ends at {gmax:.3f} or less: the loss gradient on the gates has no consistent sign, so the second pass "
-                   f"through blocks trained for one position adds no useful signal. The loop also doubles fine-tuning time for all 12 layers "
-                   f"(7.8 s against 3.9 s per step). A loop that can help needs its own capacity, e.g. per-pass low-rank adapters or "
-                   f"norm gains, or training with the loop from the start rather than bolting it on to a converged model.</p>")
+        ln = "none (control)" if not L else f"{L[0]}-{L[-1]}"
+        vs = "" if m is ctrl else dd(e["nats_per_token"] - c_n, "{:+.5f}")
+        t5 += (f"<tr{' class=ref' if m is ctrl else ''}><td>{ln}</td><td class=r>{'' if not L else format(m['gate_lr_mult'], 'g')}</td>"
+               f"<td class=r>{len(L)*192:,}</td><td class=r>{e['nats_per_token']:.4f} {dd(e['nats_per_token'] - d5['nats_per_token'])}</td>"
+               f"<td class=r>{vs}</td><td class=r>{'' if m['gate'] is None else format(m['gate'], '.3f')}</td></tr>")
+    ft_best = min(ev[m["name"]]["nats_per_token"] - c_n for m in F if m["loop_layers"] and m["name"] in ev)
 
-    # ---- cost
-    gpu_h = (sum(r["seconds"] for r in ev.values() if r.get("seconds")) + sum(m["wall_s"] for m in runs)) / 3600
-    tot_node_h = gpu_h / 8
+    best = min((R[n] for n in ["u12p2", "u12p4", "u12p4_a64", "u12p4_a256"] if n in R), key=lambda r: net(r, b)[3])
+    nb, n16, n128 = net(best, b), net(R["base16"], b), net(R["base12_e128"], b)
+    gpu_h = (sum(r["train_wall_s"] + r["eval_s"] for r in R.values()) + sum(m["wall_s"] for m in F)) / 3600
+    summary = (f"We rebuilt the Hutter Prize record fx2-cmix-T (S = {REC['S']:,} B) and confirmed its transformer on the GPU: "
+               f"{full['nats_per_token']:.4f} nats/token on the whole stream (writeup 0.911), and {100*cpp['rel_delta']:+.3f}% from the "
+               f"compressor's own C++ inference. Looped transformers trained from scratch on data-5 (first 5%) do not pay: the best one "
+               f"within the CPU limit saves {-nb[3]:.2f} MB of S, while 16 distinct layers save {-n16[3]:.2f} MB and twice the training "
+               f"saves {-n128[3]:.1f} MB. Training runs {bf[2][1]['tokens_per_s']/1e6:.2f}M tokens/s on one H100, "
+               f"{bf[2][1]['tokens_per_s']/up['tokens_per_s']:.2f}x upstream. Generated {now()} ET.")
 
-    summary = (f"The record Hutter Prize entry, fx2-cmix-T (S = {REC['S']:,} bytes), was rebuilt from source with its pinned toolchain "
-               f"(compressor executable {size:,} bytes, {parts['comp_tfweights (int4 transformer)']:,} of them int4 transformer weights). "
-               f"On data-5, the first 5% of its token stream ({base['predicted_tokens']:,} predicted tokens, 9,286 articles), the shipped "
-               f"transformer alone scores {base['nats_per_token']:.4f} nats/token (writeup: {REC['writeup_loss']} on the whole stream; the early "
-               f"articles are harder; on the whole stream it scores {full['nats_per_token']:.4f}, matching the writeup). GPU parallel scoring matches the compressor's own sequential C++ inference to "
-               f"{100*cpp['rel_delta']:+.3f}% on 256 articles, so data-5 experiments can be scored on the GPU. "
-               + (f"Training runs {best['tokens_per_s']/1e6:.2f}M tokens/s on 1 H100 ({100*best['mfu']:.1f}% MFU), "
-                  f"{best['tokens_per_s']/b0['tokens_per_s']:.2f}x upstream's loop, with the same math. " if bench else "")
-               + loop_txt + "Generated " + now() + " ET.")
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Hutter Prize: fx2-cmix-T reproduction and looped transformer</title><link rel=stylesheet href="../theme.css">
+<title>Hutter Prize 01: fx2-cmix-T reproduction and looped transformers</title><link rel=stylesheet href="../theme.css">
 <style>.dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
-td.r{{text-align:right;font-variant-numeric:tabular-nums}} td.note{{color:var(--text-3)}}</style></head><body>
+td.r{{text-align:right;font-variant-numeric:tabular-nums}} .posb{{color:var(--accent)}} .negb{{color:var(--bad)}}
+ul{{margin:.3em 0 .6em}} li{{margin:.1em 0}} h2{{margin-top:1.1em}}</style>
+<script>addEventListener('DOMContentLoaded',()=>{{const o=()=>{{const t=document.getElementById(location.hash.slice(1));
+if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closest('details');}}}}}};o();addEventListener('hashchange',o);}});</script>
+</head><body>
 <nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
-<h1>01. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
+<h1>01. Hutter Prize: fx2-cmix-T reproduced, faster training, looped transformers</h1>
 <p class=box><b>Summary.</b> {summary}</p>
-<ul class=lead>
-<li><b>Goal</b>: reproduce the current Hutter Prize record within the rules, make its offline transformer training fast on H100s, then improve the transformer; this report covers the record fx2-cmix-T only.</li>
-<li><b>Data</b>: enwik9 (md5 e206c345...), turned into fx2-cmix-T's training stream by the compressor itself (<code>--ppmd-only</code>: dictionary-transformed bytes, reordered articles, 205 PPMd next-byte probabilities per token). data-5 = the first {9286:,} articles, {base['predicted_tokens'] + 9286:,} tokens (5.0% of {FULL_TOKENS:,}).</li>
-<li><b>Model</b>: upstream's 6M-parameter transformer (12 layers, d_model 192, KDA linear attention and sliding-window attention, window 1024, PPMd prior embedding), int4 weights and 8-bit activations, as shipped (<a href="{url}/tree/{UP_COMMIT}">{url.split('/')[-1]} @ {UP_COMMIT[:8]}</a>).</li>
-<li><b>Metric</b>: cross entropy of the transformer alone, nats per predicted token (the first token of each article is not predicted; it is coded by cmix's other models). Lower is better; 0.01 nats/token over the whole stream is about {0.01*FULL_TOKENS/LN2/8/1e6:.2f} MB of archive.</li>
-</ul>
 
-<h2 id=sec-1>1. Reproduction of the record build</h2>
-<p>fx2-cmix-T is fx2-cmix (cmix with PPMd and about 460 models) with its online LSTM replaced by a transformer trained offline on enwik9; the
-quantized weights are embedded in the executable, so they count in S. <code>hutter/scripts/setup.sh</code> pins the sources and toolchain
-(LLVM 17.0.6, UPX 3.96) and <code>build_fx2_cmix_T.sh</code> runs upstream's <code>build_and_construct_comp.sh</code> unchanged
-(x86-64-v3, PGO). The rules allow one CPU core, under 10 GB RAM and no GPU; the full compress and decompress take about {REC['hours']} h each on the
-prize machine and an estimated 57 h each on our Xeon 8468V, longer than our 24 h slurm limit, so the full round trip was not run
-(<a href="#sec-5">Sec. 5</a>).</p>
-<table id=tab-1><caption><b>Table 1.</b> Our build of the fx2-cmix-T compressor (bytes). The record's S = {REC['S']:,} = archive {REC['archive']:,} +
-compressor {rec_comp:,}. md5 of our <code>run/cmix</code>: {md5}.</caption>
-<tr><th>part</th><th>bytes</th></tr>{t1}<tr class=mean><td>run/cmix (concatenated)</td><td class=r>{size:,}</td></tr></table>
-
-<h2 id=sec-2>2. data-5 checks</h2>
-<p>Encoding and decoding with cmix run the transformer one token at a time on one core. Our experiments score it on the GPU with one parallel
-forward per packed micro batch, as in training. <a href="#tab-2">Table 2</a> checks that this measures what the compressor computes: on 256
-random data-5 articles the compressor's own C++ inference (<code>cpp_infer</code>, built with the compressor's flags, {cpp['cpp_tokens_per_s']:,.0f} tokens/s
-on one core) gives a loss {100*cpp['rel_delta']:+.3f}% from the GPU's (upstream's budget is 0.1%). Per-token distributions differ slightly
-(mean row L1 {cpp['mean_row_l1']:.3f}): upstream's <code>cpp_infer/REPORT.md</code> traces this to 8-bit activation rounding that flips at knife edges and
-does not change the loss on average.</p>
-<table id=tab-2><caption><b>Table 2.</b> Cross entropy of the shipped transformer (models/6m-q4-fp32, int4 weights, 8-bit activations) on fx2-cmix-T's
-token stream. Code MB = transformer-only ideal code length. Diffs in parentheses are against the writeup's 0.911 (first block) or the GPU
-scoring of the same 256 articles (last row); blue = lower loss.</caption>
-<tr><th>scoring</th><th>predicted tokens</th><th>nats/token</th><th>bits/token</th><th>code MB</th></tr>{t2}</table>
-<p>The data-5 loss is {base['nats_per_token'] - REC['writeup_loss']:+.3f} nats/token above the whole-stream figure: its first half (the first
-15.56M tokens) scores 0.879 and its second half about {(base['nats'] - 13_671_444.17) / (base['predicted_tokens'] - 15_558_457):.3f}, so the
-gap comes from which articles come first in cmix's article order, not from the scoring. For reference, the record archive is
-{arch_bpt:.4f} bits per token of the stream, with all of cmix's models mixed.</p>
-
-<h2 id=sec-3>3. Training speed on 1 H100</h2>
-<p>Upstream trains on 8 RTX 5090s, 2<sup>20</sup> tokens per step as 8 micro batches of 131,072 positions. On one H100 the same step is 8
-accumulated micro batches. The model is small (d_model 192), so its kernels are short and memory bound, and the step is limited by Python and
-kernel launches: MFU stays in single digits and tokens/s is the target. Each change keeps the math the same: packing two micro batches into one
-forward (rope table tiled, documents kept separate by cu_seqlens), Muon's Newton-Schulz batched over matrices of the same shape
-(bit-identical to torch.optim.Muon), and batches built in worker processes into pinned shared memory (identical batches).</p>
-<table id=tab-3><caption><b>Table 3.</b> Training throughput of upstream's 6M recipe (train_6m, bf16, torch.compile) on data-5 from /dev/shm,
-1 H100, 25 steps of 2<sup>20</sup> tokens after 6 warmup steps (job {BENCH_JOB}). MFU counts 6 x matmul parameters + attention per token against
-989 TFLOPS. Diffs are against the upstream loop (shaded).</caption>
-<tr><th>variant</th><th>s/step</th><th>M tokens/s</th><th>MFU %</th><th>peak GiB</th></tr>{t3 or '<tr><td colspan=5 class=note>pending (job ' + BENCH_JOB + ')</td></tr>'}</table>
-
-<h2 id=sec-4>4. Looped transformer on data-5</h2>
-<p>A looped transformer reuses its blocks: after the normal 12-layer pass, a chosen set of the same blocks runs again. Each second-pass
-block is gated per channel, x &larr; x + g &#8857; (block(x) - x), with g initialised to 0, so the looped model starts exactly at the shipped model
-(checked on the first batch). The only new parameters are the gates, 192 per looped layer (4.6 KB in fp32 for all 12, against
-{parts['comp_tfweights (int4 transformer)']/1e6:.2f} MB of weights). Each run fine-tunes the shipped model for 4 epochs of data-5 with upstream's
-quantization-aware recipe (Muon + AdamW, lr 2.5e-5, warmup 5% then cosine to 0); the gates get a larger learning rate (multiplier column)
-since at 2.5e-5 they could not move in ~110 steps. A control fine-tunes the same way without a loop, which separates the gain from the loop from the gain of training on data-5.
-Training on the data to be compressed is how the record itself was made (the model was trained on enwik9); the weights' size is in S.</p>
-<table id=tab-4><caption><b>Table 4.</b> Fine-tuned models on data-5, scored as in <a href="#tab-2">Table 2</a> (fp32 inference config, int4 weights).
-Loop = second-pass layers; CPU cost = transformer evaluations per token relative to the shipped model. Diffs: against the shipped model
-({base['nats_per_token']:.4f}), and against the no-loop control; blue = lower loss.</caption>
-<tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>CPU cost</th><th>nats/token</th><th>vs control</th><th>mean |g|</th><th>train M tok/s</th><th>train min</th></tr>
-{t4 if loop_done else '<tr><td colspan=9 class=note>pending</td></tr>'}</table>
-{loop_an}
-
-<h2 id=sec-5>5. Next steps</h2>
+<table id=tab-1><caption><b>Table 1.</b> Changes to fx2-cmix-T's transformer, each trained from scratch on data-5 (64 epochs, bf16) and compared
+with the record's 12-layer layout ({b['nats_per_token']:.4f} nats/token). <b>Change of S: negative = smaller S = better</b> (blue), converted to the
+contest's scale (code bytes of the whole stream + 2 int4 copies of the weights). CPU = transformer time per token, limit about {CPU_LIMIT}x.
+Per-run numbers: <a href="#tab-2">Table 2</a>.</caption>
+<tr><th>change</th><th>CPU</th><th>&Delta; nats/token</th><th>change of S (MB)</th></tr>{t1}</table>
 <ul>
-<li>A real encode and decode of enwik9 takes about 57 h each on our CPU; it needs a slurm allowance above 24 h, or a checkpointed run.</li>
-<li>Any change to the transformer must stay inside the time limit: a full second pass roughly doubles transformer time, which is about half of cmix's run time.</li>
+<li><b>Looping does not pay</b>: reusing blocks to save weights loses 3-7 MB; extra passes over the same blocks gain at most {-nb[3]:.2f} MB; for the same 1.33x CPU, new layers gain {-n16[3]:.2f} MB.</li>
+<li><b>Adapters help on their own</b>: per-pass adapters give about the same gain with or without a loop, so the loop adds no capacity.</li>
+<li><b>Training length is the largest lever</b> (32 / 64 / 128 / 256 epochs: {' / '.join(f'{v:.3f}' for k, v in sorted(ep.items()))} nats/token), but at 128 epochs data-5 is partly memorised (below the shipped model's {d5['nats_per_token']:.3f}); it needs checking on the whole stream.</li>
 </ul>
 
-<details><summary>Computational cost</summary>
-<p>All GPU work on 1 H100 (P4). Scoring: {base['tokens_per_s']/1e3:,.0f}k tokens/s ({base['seconds']:.0f} s for data-5). Fine-tunes: listed in
-<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: {gpu_h:.2f} GPU-hours = {tot_node_h:.3f} H100 node-hours (plus
-compilation and the speed benchmarks, under 0.5 GPU-hours). CPU: the PPMd pass over enwik9 (about 6 h on one core), the C++ check
-({cpp['cpp_seconds']:.0f} s on one core), the build (minutes).</p></details>
+<h2 id=sec-1>1. Setup</h2>
+<ul>
+<li><b>Contest</b>: S = compressor + self-extracting archive of enwik9; 1 CPU core, &lt;10 GB RAM, about 50 h, no GPU. Record fx2-cmix-T: S = {REC['S']:,} B, archive {REC['archive']:,} B, about {REC['hours']} h each way.</li>
+<li><b>Model</b>: cmix (PPMd + about 460 models) with a 6M-parameter transformer (12 layers, d_model 192, KDA + sliding-window attention, PPMd prior embedding), int4 weights embedded in the binary (<a href="https://github.com/astOwOlfo/fx2-cmix-transformer-v1/tree/{UP_COMMIT}">upstream @ {UP_COMMIT[:8]}</a>).</li>
+<li><b>Data</b>: the compressor's own token stream of enwik9 ({FULL_TOKENS:,} tokens, {FULL_ARTICLES:,} articles, 205 PPMd probabilities per token). data-5 = the first 9,286 articles (29.3M tokens). Training and scoring on the same data, as in the contest.</li>
+<li><b>From-scratch runs</b> (<code>train_scratch.py</code>): record config with overrides, record schedule (Muon + AdamW, lr 5e-4) scaled to 64 epochs, 2<sup>20</sup> tokens per step, one H100 each. Loops use the config's weight sharing patterns; adapters are <code>pass_adapters.py</code> (rank-r MLP per evaluation, zero init).</li>
+<li><b>Cost model</b>: code MB = &Delta;nats x {FULL_PRED:,} / ln 2 / 8 / 10<sup>6</sup>; weight MB = &Delta;params x 0.5 B x 2 copies; CPU = matrix weights used per token relative to the record (the transformer is about 75% of the record's 37 h, so about {CPU_LIMIT}x fits in 50 h).</li>
+</ul>
+
+<h2 id=sec-2>2. Reproduction and checks</h2>
+<ul>
+<li><b>Build</b>: <code>setup.sh</code> + <code>build_fx2_cmix_T.sh</code> (LLVM 17.0.6, UPX 3.96, upstream script unchanged): run/cmix {size:,} B ({parts['comp_tfweights']:,} B of int4 weights), md5 {md5[:12]}...; record compressor = S - archive = {REC['S'] - REC['archive']:,} B.</li>
+<li><b>Not run</b>: a full encode + decode of enwik9 (about 57 h each on our Xeon 8468V, over the 24 h slurm limit).</li>
+<li><b>Scoring</b>: the GPU scores the transformer in one parallel pass per packed micro batch; <a href="#tab-3">Table 3</a> shows it matches the writeup and the compressor's sequential C++ inference ({cpp['cpp_tokens_per_s']:,.0f} tokens/s on one core). Per-token differences (mean row L1 {cpp['mean_row_l1']:.3f}) are 8-bit rounding flips, documented upstream as loss-neutral.</li>
+<li><b>data-5 is harder</b> than the whole stream ({d5['nats_per_token']:.4f} vs {full['nats_per_token']:.4f}): its first half scores 0.879, its second about 1.0.</li>
+</ul>
+<table id=tab-3><caption><b>Table 3.</b> Shipped transformer (int4 weights, 8-bit activations), nats per predicted token. Diffs against the writeup, or against the GPU for the C++ row.</caption>
+<tr><th>scoring</th><th>predicted tokens</th><th>nats/token</th></tr>{t3}</table>
+
+<h2 id=sec-3>3. Training speed on one H100</h2>
+<ul>
+<li><b>Changes</b> (all keep the math): 2-4 micro batches per forward, Muon's Newton-Schulz batched by shape (bit-identical), batches built in worker processes into pinned shared memory, fla 0.6.1 (<code>make_venv_fla061.sh</code>; data-5 score within 3e-5 nats/token).</li>
+<li><b>Kernel time</b> (fla 0.6.1, pack 4): {prof}. The GPU is kernel-bound; MFU is low because d_model 192 makes every op memory-bound.</li>
+<li><b>QAT</b>: without checkpointing 1.35x faster; torch.compile would give 4.8x but changes the loss (traced to the quantized linear layers, not fixed), so QAT runs eager.</li>
+</ul>
+<table id=tab-4><caption><b>Table 4.</b> Training throughput, M tokens/s, one H100, data-5 (diffs against the first row of each block). MFU counts 6 x matrix
+parameters + softmax attention (with KDA's matmuls, base12 is at {100*b['mfu']:.1f}%). "Same math" = same loss as upstream on a fixed batch.</caption>
+<tr><th>setup</th><th>M tokens/s</th><th>MFU %</th><th>same math</th></tr>{t4}</table>
+
+<h2 id=sec-4>4. Next steps</h2>
+<ul>
+<li>Check the two levers on the whole stream: longer training of the record's model, and 14-16 distinct layers (multi-GPU, more than 4 node-hours).</li>
+<li>Fix compiled QAT (4.8x on upstream's longest phase).</li>
+<li>Port a deeper model to the C++ inference and measure its CPU time.</li>
+</ul>
+
+<details id=sec-a><summary>All from-scratch runs (Table 2)</summary>
+<table id=tab-2><caption><b>Table 2.</b> Every from-scratch run on data-5 (64 epochs unless in the last block). Diffs against base12 (shaded); code, weight
+and net = change of S in MB at the contest's scale, negative = better (blue).</caption>
+<tr><th>run</th><th>layout</th><th>params</th><th>CPU</th><th>nats/token</th><th>code</th><th>weight</th><th>net</th><th>M tok/s</th><th>min</th></tr>{t2}</table>
+</details>
+
+<details class="more fail" id=sec-b><summary>Unsuccessful: gated second pass fine-tuned onto the shipped model (at most {ft_best:+.5f} nats/token vs the control; Table 5)</summary>
+<ul><li>Shipped model + a second pass over chosen layers, x &larr; x + g (block(x) - x), g per channel and zero-initialised; 4 epochs of QAT fine-tuning on data-5, with a no-loop control.</li>
+<li>The gates stay near 0, so a converged model does not learn to use the extra pass; from-scratch looping (<a href="#tab-1">Table 1</a>) replaced this.</li></ul>
+<table id=tab-5><caption><b>Table 5.</b> Fine-tuned models scored on data-5. Diffs: against the shipped model ({d5['nats_per_token']:.4f}) and against the no-loop control.</caption>
+<tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>nats/token</th><th>vs control</th><th>mean |g|</th></tr>{t5}</table>
+</details>
+
+<details><summary>Computational cost</summary><ul>
+<li>Training: {len(R)} from-scratch runs and {len(F)} fine-tunes, {gpu_h:.1f} H100-hours ({gpu_h/8:.2f} node-hours), each on one H100 (P4); base12 trains at {b['tokens_per_s']/1e6:.2f}M tokens/s ({100*b['mfu']:.1f}% MFU with KDA matmuls), 64 epochs in {b['train_wall_s']/60:.0f} min.</li>
+<li>Scoring: whole stream {full['seconds']/60:.0f} min on one H100 ({full['tokens_per_s']/1e3:.0f}k tokens/s); C++ check {cpp['cpp_seconds']:.0f} s on one core.</li>
+<li>CPU: the PPMd pass over enwik9, about 8 h on one core. Speed and QAT benchmarks: under 2 H100-hours.</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
 Goal: reproduce Hutter Prize report 01 (logpile, reports/hutter_prize/01_fx2_cmix_t.html).
-1. hutter/scripts/setup.sh (enwik9, fx2-cmix-T @{UP_COMMIT}, LLVM 17.0.6, UPX 3.96, all under /data20/chandan.singh/hutter);
-   hutter/scripts/build_fx2_cmix_T.sh (Table 1).
-2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass, writes train_data/); data-5:
-   python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929  (cuts at an article boundary, 9,286 articles).
-3. Table 2: sbatch hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full for the whole stream),
-   sbatch hutter/scripts/lphp01_cpp_check.sbatch (K=256), log parsed into hutter/results/cpp_check.json.
-4. Table 3: sbatch hutter/scripts/lphp01_bench.sbatch (train_bench.py, fastpath.py, fastloader.py).
-5. Table 4: sbatch --export=ALL,GLR=400 hutter/scripts/lphp01_loop_sweep.sbatch (jobs 2650064, 2650065) and GLR=40 VARIANTS="0-11 9-11"
-   (finetune.py, looped.py, eval_model.py); runs in /data20/chandan.singh/hutter/runs/data-5/.
-6. python3 hutter/report_01.py
-Python env: uv, /data20/chandan.singh/venvs/hutter-fx2-uvpy (upstream uv.lock, Python 3.11, torch 2.12.1+cu130).
+1. hutter/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @{UP_COMMIT}; all large files under /data20/chandan.singh/hutter).
+2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
+   python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
+3. Table 3: sbatch hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
+   sbatch hutter/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into hutter/results/cpp_check.json).
+4. Env for training: hutter/scripts/make_venv_fla061.sh.
+5. Tables 1-2: hutter/scripts/lphp02_submit.sh hutter/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
+   results in hutter/results/scratch.jsonl; quick look: hutter/scripts/score_scratch.py --ref base12).
+6. Table 4: lphp01_bench.sbatch, lphp02_profile.sbatch (train_bench.py), lphp02_qat_bench.sbatch (qat_bench.py), lphp02_qat_diag.sbatch.
+7. Table 5: sbatch --export=ALL,GLR=400 hutter/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
+8. python3 hutter/report_01.py
 </pre></details>
 </body></html>
 """
