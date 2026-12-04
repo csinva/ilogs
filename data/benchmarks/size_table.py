@@ -74,7 +74,7 @@ def main():
                 return f"<td{c}>{'<b>' if best else ''}{x:.1f}{'&dagger;' if few else ''}{'</b>' if best else ''}</td>"
             gg = math.exp(sum(map(math.log, fg)) / len(fg))
             tip = ", ".join(SHORT[f] for f in fs)
-            body.append(f"<tr><td title=\"{tip}\">{cname} ({len(fs)})</td>" + "".join(cell(m) for m in CLASSICAL + LOGPILE)
+            body.append(f"<tr><td title=\"{tip}\">{cname}</td>" + "".join(cell(m) for m in CLASSICAL + LOGPILE)
                         + f"<td class=\"lz gain\"><b>{gg:.2f}x</b></td></tr>")
     env, cfg = T["env"], Z["config"]
     head = ("<thead><tr class=grp><th rowspan=2>file</th>"
@@ -87,16 +87,16 @@ def main():
              "Table 1 notes</summary><ul>"
              "<li><strong>logpile:</strong> a language model&rsquo;s next-token probabilities driving an arithmetic coder. The three CPU models zip in one "
              "forward per context window and unzip token by token (<code>parallel_zip=True</code>); Qwen3-0.6B, GPU is the vLLM coder of "
-             "<a href=\"#sec-3\">Sec. 3</a>. Ratios count complete outputs, headers included, measured with the times of <a href=\"#tab-2\">Table 2</a>.</li>"
+             "<a href=\"#sec-2\">Sec. 2</a>. Ratios count complete outputs, headers included, measured with the times of <a href=\"#tab-2\">Table 2</a>.</li>"
              "<li><strong>PPMd:</strong> raw stream via <code>pyppmd</code> at order 32 with 192 MB (the 7-Zip <code>-mx9</code> setting).</li>"
              "<li><strong>paq8px:</strong> v217 built from source (<code>hxim/paq8px</code>). <code>-8L</code> is level 8 with the LSTM model; "
              "<code>T</code> also pre-trains its text models on paq8px's bundled English dictionary.</li>"
              "<li><strong>logpile on CPU:</strong> fp32 weights with the shape-invariant kernels of <code>logpile/invariant</code>, which make one "
              "forward over N tokens give the bitwise logits of N one-token steps; <code>tests/test_prefill_zip.py</code> checks that the one-forward "
              "zip writes exactly the bytes of the sequential encoder. GPT-2 rebuilds its 1,024-token context as it fills; the others see "
-             "all 10 KB at once. The token match model (<code>match=True</code>) is an ablation, <a href=\"#sec-4-6\">Sec. 4.6</a>.</li>"
+             "all 10 KB at once. The token match model (<code>match=True</code>) is an ablation, <a href=\"#sec-3-6\">Sec. 3.6</a>.</li>"
              f"<li><strong>logpile on GPU:</strong> {cfg['gpu']}, vLLM {cfg['vllm']} with <code>VLLM_BATCH_INVARIANT=1</code>, bf16 weights "
-             "(<a href=\"#sec-3\">Sec. 3</a>).</li>"
+             "(<a href=\"#sec-2\">Sec. 2</a>).</li>"
              "<li><strong>Chat sessions:</strong> one session per agent (SWE-chat: Claude Code, Codex; PairLogs: OpenCode, Cursor), for each "
              "agent the session closest to 24 KB among those of at least 20,000 bytes in the dataset's 20-session sample "
              "(<code>data/pick_chat_samples.py</code>; files <code>data/sample_texts/swe_chat_*.jsonl</code>, <code>pairlogs_*.jsonl</code>).</li>"

@@ -122,12 +122,12 @@ deterministic, and the exact form would change the format.</p></details>
 K&minus;1 tokens by finding the latest earlier occurrence of the last few coded tokens and copying what followed; one forward checks
 all guesses; tokens are coded while the guesses hold. The guesses depend only on tokens already coded, so both sides make identical
 calls and the scheme is lossless under gptzip&rsquo;s own premise. It pays on repetitive logs and is described in
-<a href="{R01}#sec-4-1">report 01, Sec. 4.1</a>.</p>
+<a href="{R01}#sec-3-1">report 01, Sec. 3.1</a>.</p>
 <h3 id=sec-2-2>2.2 Parallel-forward zip</h3>
 <p>The encoder knows every token, so zip could score the whole input in one forward while unzip keeps decoding one token at a time.
 This needs a model whose full-sequence forward and one-token steps give identical bits, which stock kernels do not. The current
-attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="{R01}#sec-3">report 01, Sec. 3</a>); a first
-version with fixed-shape chunks is an ablation (<a href="{R01}#sec-4-3">Sec. 4.3</a>).</p>
+attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="{R01}#sec-2">report 01, Sec. 2</a>); a first
+version with fixed-shape chunks is an ablation (<a href="{R01}#sec-3-3">Sec. 3.3</a>).</p>
 
 <h2 id=sec-3>3. Next steps</h2>
 <ul>

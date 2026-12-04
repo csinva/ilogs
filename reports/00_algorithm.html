@@ -7,7 +7,7 @@ table.text td:nth-child(3){min-width:30ch;max-width:62ch} ol.steps li{margin:.15
 the actual token with an arithmetic coder, so likely text costs few bits. It starts from gptzip, whose coder is already within
 1 bit of the model&rsquo;s cross-entropy, and changes what surrounds it: any input length, a self-contained file format, a
 long-context model, and fewer model forwards per token (<a href="#tab-1">Table 1</a>). The main open problem is speed: coding needs
-one forward per token, on both zip and unzip. Results are in <a href="01_basic_benchmarking.html">report 01</a>. Generated 2026-12-03 18:01 ET.</p>
+one forward per token, on both zip and unzip. Results are in <a href="01_basic_benchmarking.html">report 01</a>. Generated 2026-12-04 10:47 ET.</p>
 <ul class=lead>
 <li><b>Code:</b> logpile in <code>logpile/</code>; upstream <a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a>
 (commit <code>1c3a8e7</code>, Apache-2.0) unmodified in <code>logpile/reference/gptzip</code>.</li>
@@ -42,12 +42,12 @@ deterministic, and the exact form would change the format.</p></details>
 K&minus;1 tokens by finding the latest earlier occurrence of the last few coded tokens and copying what followed; one forward checks
 all guesses; tokens are coded while the guesses hold. The guesses depend only on tokens already coded, so both sides make identical
 calls and the scheme is lossless under gptzip&rsquo;s own premise. It pays on repetitive logs and is described in
-<a href="01_basic_benchmarking.html#sec-4-1">report 01, Sec. 4.1</a>.</p>
+<a href="01_basic_benchmarking.html#sec-3-1">report 01, Sec. 3.1</a>.</p>
 <h3 id=sec-2-2>2.2 Parallel-forward zip</h3>
 <p>The encoder knows every token, so zip could score the whole input in one forward while unzip keeps decoding one token at a time.
 This needs a model whose full-sequence forward and one-token steps give identical bits, which stock kernels do not. The current
-attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="01_basic_benchmarking.html#sec-3">report 01, Sec. 3</a>); a first
-version with fixed-shape chunks is an ablation (<a href="01_basic_benchmarking.html#sec-4-3">Sec. 4.3</a>).</p>
+attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="01_basic_benchmarking.html#sec-2">report 01, Sec. 2</a>); a first
+version with fixed-shape chunks is an ablation (<a href="01_basic_benchmarking.html#sec-3-3">Sec. 3.3</a>).</p>
 
 <h2 id=sec-3>3. Next steps</h2>
 <ul>

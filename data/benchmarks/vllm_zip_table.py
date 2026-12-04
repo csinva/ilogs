@@ -1,9 +1,9 @@
-"""Render report 01 Sec. 3.1 (parallel-forward zip on GPU, Table 4) from the per-dataset results
+"""Render report 01 Sec. 2.1 (parallel-forward zip on GPU, Table 4) from the per-dataset results
 data/benchmarks/results/vllm_zip/qwen3-0.6b_seg8192/<set>.json (sets of data/benchmarks/datasets.py; a missing set is left out),
 with references from data/benchmarks/results/parquet/<set>.json (zstd, gzip, Parquet; same raw bytes) and
 results/timing/<set>.json (SmolLM2-135M on CPU and paq8px, 10 KB sets, report 01 Table 2).
 
-Replaces the block between the vllm-zip markers in reports/01_basic_benchmarking.html (inserted after the Sec. 3 heading
+Replaces the block between the vllm-zip markers in reports/01_basic_benchmarking.html (inserted after the Sec. 2 heading
 on the first run). Rerun after reports/slurm_scripts/lp01_vllm_zip.sbatch.
 Usage: python data/benchmarks/vllm_zip_table.py
 """
@@ -130,7 +130,7 @@ def main():
     vs_sm = [one[f]["zipped"] / TM[f]["SmolLM2-135M"]["bytes"] - 1 for f in one if f in TM]
     rr_sm = [TM[f]["SmolLM2-135M"]["bytes"] / one[f]["zipped"] - 1 for f in one if f in TM]
     body = f'''{START}
-<h3 id=sec-3-1>3.1 Results: size, zip and unzip time</h3>
+<h3 id=sec-2-1>2.1 Results: size, zip and unzip time</h3>
 <ul>
 <li><b>Coder:</b> <code>logpile/vllm_coder.py</code>. Text is cut into independent segments of at most {cfg["segment"]:,} tokens, each coded after a start token.</li>
 <li><b>Zip:</b> every segment of every file in one prefill request (<code>max_tokens=1</code>); a hook on the prompt-logprob step computes each row&rsquo;s logits with the model&rsquo;s own <code>compute_logits</code> and arithmetic-codes it.</li>
@@ -169,17 +169,17 @@ Gain over zstd per session: geometric mean {chat["swe_chat"]["geo"]:.2f}x (SWE-c
 {chat["pairlogs"]["gain_all"]:.2f}x zstd -22&rsquo;s archive of the whole sample. Parquet with typed columns stays {100 * (1 - 1 / chat["swe_chat"]["pq_vs_zstd"]):.0f}% and {100 * (1 - 1 / chat["pairlogs"]["pq_vs_zstd"]):.0f}% below zstd&rsquo;s ratio: nearly all bytes are free text.</li>
 <li><b>Zip is one forward:</b> the four whole logs ({full["tokens"] / 1e3:,.0f}k tokens) zip in {t(full["zip_s"])} s ({zip_tps:,.0f} tokens/s, about {100 * mfu:.0f}% MFU); at most {zip8:.2f} s per 10 KB file, {min(sm_zip):,.0f}x to {max(sm_zip):,.0f}x faster than SmolLM2-135M on CPU.</li>
 <li><b>Unzip at decoding speed:</b> {ms_tok[0]:.1f} to {ms_tok[-1]:.1f} ms per token per segment ({min(sm_unzip):.0f}x to {max(sm_unzip):.0f}x faster than SmolLM2 on CPU); segments decode in parallel, so the whole logs ({nseg} segments) unzip in {t(full["unzip_s"])} s ({full["unzip_tok_per_s"]:,.0f} tokens/s), {full["unzip_s"] / full["zip_s"]:.0f}x slower than zip.</li>
-<li><b>Tied to the engine:</b> the header hashes model, vLLM version, GPU type and engine settings; unzip refuses a mismatch (<a href="#sec-3-2">Sec. 3.2</a>).</li>
+<li><b>Tied to the engine:</b> the header hashes model, vLLM version, GPU type and engine settings; unzip refuses a mismatch (<a href="#sec-2-2">Sec. 2.2</a>).</li>
 </ul>
 {END}'''
     html = REPORT.read_text()
     if START in html:
         a, b = html.index(START), html.index(END) + len(END)
     else:
-        a = html.index("<h2 id=sec-3>"); a = b = html.index("</h2>", a) + len("</h2>\n")
+        a = html.index("<h2 id=sec-2>"); a = b = html.index("</h2>", a) + len("</h2>\n")
         body += "\n"
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 3.1 / Table 4; zstd gains", {k: [round(x, 2) for x in v] for k, v in ratios.items()})
+    print("wrote Sec. 2.1 / Table 4; zstd gains", {k: [round(x, 2) for x in v] for k, v in ratios.items()})
 
 
 if __name__ == "__main__":
