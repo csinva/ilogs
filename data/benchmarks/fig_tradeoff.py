@@ -7,7 +7,7 @@ Usage: python data/benchmarks/fig_tradeoff.py
 import html, math
 from pathlib import Path
 
-from sec1_data import CLASSICAL, CPU, GPU, LOGPILE, SETS, T, Z, _dataset_of, files, n_inputs, per_mb, rows
+from sec1_data import CLASSICAL, CPU, GPU, LOGPILE, SETS, T, Z, _dataset_of, files, n_inputs, per_gb, rows
 
 REPORT = Path("reports/01_basic_benchmarking.html")
 COL = {"classical": "#257de0", "logpile, CPU": "#f47230", "logpile, GPU": "#16a34a"}  # categorical slots 1-3 of the dataviz palette
@@ -22,28 +22,39 @@ def stats():
         vs = [(R[f]["bytes"], R[f][m]) for f in files() if R[f].get(m)]
         ratio = math.exp(sum(math.log(b / v["bytes"]) for b, v in vs) / len(vs))
         kind = "classical" if m in CLASSICAL else "logpile, GPU" if m == GPU else "logpile, CPU"
-        es = [PM[(d, m)] for d in DSS if (d, m) in PM]  # time per MB (Table 2), mean over the datasets
+        es = [PM[(d, m)] for d in DSS if (d, m) in PM]  # time per GB (Table 2), mean over the datasets
         out.append(dict(m=m, kind=kind, ratio=ratio, n=len(vs),
                         zip=sum(e["zip"] for e in es) / len(es), unzip=sum(e["unzip"] for e in es) / len(es)))
     return out
 
 
-PM, DSS = per_mb(), [_dataset_of(s) for s in SETS]
+PM, DSS = per_gb(), [_dataset_of(s) for s in SETS]
 
 
 def fmt(s):
-    return (f"{s * 1e3:.2g} ms" if s < 0.01 else f"{s * 1e3:.0f} ms" if s < 1 else f"{s:.1f} s" if s < 100
-            else f"{s / 60:.0f} min" if s < 3600 else f"{s / 3600:.1f} h")
+    if s is None:
+        return "n/a"
+    if s < 1:
+        return f"{s * 1e3:.2g} ms" if s < 0.01 else f"{s * 1e3:.0f} ms"
+    if s < 100:
+        return f"{s:.1f} s"
+    if s < 3600:
+        return f"{s / 60:.0f} min" if s >= 600 else f"{s:.0f} s"
+    if s < 2 * 86400:
+        return f"{s / 3600:.1f} h"
+    if s < 365 * 86400:
+        return f"{s / 86400:.0f} d" if s >= 10 * 86400 else f"{s / 86400:.1f} d"
+    return f"{s / (365 * 86400):.1f} y"
 
 
 def tick(e):
     return {-4: "0.1 ms", -3: "1 ms", -2: "10 ms", -1: "0.1 s", 0: "1 s", 1: "10 s", 2: "100 s", 3: "17 min", 4: "2.8 h",
-            5: "28 h", 6: "12 d"}.get(e) or f"1e{e} s"
+            5: "28 h", 6: "12 d", 7: "116 d", 8: "3.2 y", 9: "32 y"}.get(e) or f"1e{e} s"
 
 
 def panel(pts, key, title, W=470, H=290):
     L, R, Tp, B = 46, 26, 26, 40
-    lo = math.floor(math.log10(min(min(p["zip"], p["unzip"]) for p in pts)))  # log10 seconds per MB, whole decades
+    lo = math.floor(math.log10(min(min(p["zip"], p["unzip"]) for p in pts)))  # log10 seconds per GB, whole decades
     hi = math.ceil(math.log10(max(max(p["zip"], p["unzip"]) for p in pts)))
     ymax = math.ceil(max(p["ratio"] for p in pts) / 5) * 5
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
@@ -58,7 +69,7 @@ def panel(pts, key, title, W=470, H=290):
     for v in range(0, ymax + 1, 5):
         o.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v}x</text>')
-    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">mean {key} time per MB (log scale)</text>'
+    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">mean {key} time per GB (log scale)</text>'
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              'compression ratio (higher is better)</text>')
     # label placement: dots, placed labels and their leader lines are obstacles; try positions around the dot, nearest first
@@ -107,7 +118,7 @@ def panel(pts, key, title, W=470, H=290):
         if math.hypot(ax - x, ay - y) > 14:  # label not next to its dot: draw a leader line
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         name = p["m"] + ("&dagger;" if p["n"] < NFILES else "")
-        tip = f'{p["m"]} ({p["kind"]}): {p["ratio"]:.2f}x, zip {fmt(p["zip"])}/MB, unzip {fmt(p["unzip"])}/MB'
+        tip = f'{p["m"]} ({p["kind"]}): {p["ratio"]:.2f}x, zip {fmt(p["zip"])}/GB, unzip {fmt(p["unzip"])}/GB'
         o.append(f'<g><title>{E(tip)}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
                  f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{COL[p["kind"]]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>'
                  f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{name}</text>')
@@ -127,11 +138,11 @@ def main():
     fig = (f'{START}\n<figure id=fig-1><figcaption>Fig. 1. Compression ratio against zip time (left) and unzip time (right) for '
            f'every method of <a href="#tab-1">Table 1</a>. The best logpile model ({best_l["m"]}, {best_l["ratio"]:.1f}x) compresses '
            f'{best_l["ratio"] / best_c["ratio"]:.2f}x further than the best classical compressor ({best_c["m"]}, {best_c["ratio"]:.1f}x). '
-           f'Per MB, logpile zips in {fmt(min(p["zip"] for p in lz))} (one GPU) to {fmt(max(p["zip"] for p in lz))}, against '
+           f'Per GB, logpile zips in {fmt(min(p["zip"] for p in lz))} (one GPU) to {fmt(max(p["zip"] for p in lz))}, against '
            f'{fmt(paq["zip"])} for paq8px -8LT and {fmt(next(p for p in cl if p["m"] == "gzip -9")["zip"])} for gzip; unzip decodes '
            f'token by token, {fmt(min(p["unzip"] for p in lz))} to {fmt(max(p["unzip"] for p in lz))}.</figcaption>'
            '<div class=sub>Each dot is one method. y: compression ratio (original bytes / compressed bytes), geometric mean over '
-           f'the {n_inputs()} 10 KB inputs (<a href="#tab-1">Table 1</a>). x: time per MB of input, mean over the datasets, log scale, '
+           f'the {n_inputs()} 10 KB inputs (<a href="#tab-1">Table 1</a>). x: time per GB of input, mean over the datasets, log scale, '
            f'from <a href="#tab-2">Table 2</a> (fixed cost such as model load counted once, plus the fitted per-byte cost): CPU methods '
            f'on {E(env["cpu"])}, the GPU dot on {E(Z["config"]["gpu"])} with vLLM. Hover a dot for its values.</div><div style="margin:.2rem 0">{leg}</div>'
            f'<div style="display:flex;gap:12px"><div style="flex:1 1 0;min-width:0">{panel(pts, "zip", "Zip (compress)")}</div>'

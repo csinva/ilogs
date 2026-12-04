@@ -53,7 +53,7 @@ def n_inputs():
     return NUM.get(len(files()), str(len(files())))
 
 
-# ---- time per MB (report 01 Table 2, Fig. 1) ----------------------------------------------------------------------------
+# ---- time per MB / GB (report 01 Table 2, Fig. 1 use per GB) ----------------------------------------------------------------------------
 # Each method's time for 1 MB is estimated as a fixed cost paid once plus a per-byte (classical) or per-row (logpile) cost
 # fitted on two input sizes measured in the same kind of job:
 #   classical: per file, the 10 KB cut (results/timing/<set>-10k.json) and the whole sample file (results/timing_full/,
@@ -67,7 +67,7 @@ def n_inputs():
 #     t(1 MB) = model load (once) + the replayed cost for 1e6 bytes at the 100 KB input's tokens per byte.
 #   logpile on GPU: throughput of the longest vLLM run per dataset (Loghub whole files, chat sessions: 0.9 MB to 1.6 MB,
 #     segments batched), scaled to 1 MB, plus engine load once.
-MB = 1_000_000
+MB, GB = 1_000_000, 1_000_000_000
 WINDOW = {"GPT-2": 1024, "SmolLM2-135M": 8192, "Qwen3-0.6B": 40960}  # the codec default: the model's position limit
 BASE = {"GPT-2 + match": "GPT-2", "SmolLM2-135M + match": "SmolLM2-135M"}
 
@@ -126,8 +126,8 @@ def _dataset_of(set_id, mapping=None):
     return (mapping or {d: d for d in ("loghub", "swe_chat", "pairlogs")}).get(ds)
 
 
-def per_mb():
-    """{(dataset, method): {"zip": s, "unzip": s, "fixed": s, "how": str}} for each 10k set in Sec. 1."""
+def per_size(nbytes=MB):
+    """{(dataset, method): {"zip": s, "unzip": s, "fixed": s, "how": str}} for an input of nbytes, each 10k set in Sec. 1."""
     full, long = _load_dir("timing_full"), _load_dir("timing_long")
     out = {}
     for s in SETS:
@@ -149,7 +149,7 @@ def per_mb():
                             F, rate = 0.0, t2 / n2
                     else:  # no second size yet: no fixed cost separated (upper bound)
                         F, rate = 0.0, t1 / n1
-                    ests[k].append(F + rate * MB)
+                    ests[k].append(F + rate * nbytes)
                     if k == "zip":
                         ests["fixed"].append(F)
             if ests["zip"]:
@@ -166,7 +166,7 @@ def per_mb():
             ures = [p[2] - (az * (f[2]) + bz * f[3]) for p, f in zip(pts, fz)]
             au, bu = _nnls2([[f[0], f[1]] for f in fz], [max(u, 1e-9) for u in ures])
             ref = max(pts, key=lambda p: p[3])  # tokens per byte of the longest input
-            n = round(ref[0] / ref[3] * MB)
+            n = round(ref[0] / ref[3] * nbytes)
             new, cnew, reb, creb = schedule(n, W)
             L = lload or T["llm_load_s"]
             load = max(L.get(m) or 0.0, L.get(BASE.get(m, m)) or 0.0)  # the cold load (a "+ match" run reuses cached weights)
@@ -178,6 +178,15 @@ def per_mb():
         big = gz.get(GPU_SETS[ds]) or gz.get(s)  # the ~1 MB run; the 10 KB run (latency bound) only until it exists
         if big:
             b = big["batch"]
-            out[(ds, GPU)] = {"zip": big["load_s"] + b["zip_s"] * MB / b["bytes"], "unzip": big["load_s"] + b["unzip_s"] * MB / b["bytes"],
+            out[(ds, GPU)] = {"zip": big["load_s"] + b["zip_s"] * nbytes / b["bytes"], "unzip": big["load_s"] + b["unzip_s"] * nbytes / b["bytes"],
                               "fixed": big["load_s"], "how": f"{big['data']} ({b['bytes'] / MB:.2f} MB)"}
     return out
+
+
+def per_mb():
+    return per_size(MB)
+
+
+def per_gb():
+    """Time per GB (report 01 Table 2, Fig. 1): the same estimate for 1e9 bytes (fixed cost still paid once)."""
+    return per_size(GB)
