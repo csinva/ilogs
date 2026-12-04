@@ -8,7 +8,7 @@ max_num_batched_tokens so long prefills are split into chunks of N tokens (chunk
 
 Tests, all with greedy decoding and the top-20 logprobs per position (any logit difference changes the normalizer and
 so every logprob, so equal top-20 logprobs is strong evidence the rows are bitwise equal):
-  decode_vs_prefill: for each of the 5 sample files, prompt = first 256 tokens, decode 128 tokens (all 5 prompts in one
+  decode_vs_prefill: for each of the 4 Loghub sample files, prompt = first 256 tokens, decode 128 tokens (all 4 prompts in one
     batch), then rescore prompt + generated tokens in one prefill (prompt_logprobs) and compare each generated position.
   batch: the same decode with each prompt alone, compared with the batched decode.
   rescore: one prefill over the first 2,000 tokens of each file; its logprobs are saved so runs with different --chunk
@@ -19,7 +19,7 @@ Compare: python data/benchmarks/vllm_bitwise.py --compare DIR [--rescore-dir RDI
 import argparse, json, os, sys, time
 from pathlib import Path
 
-FILES = ["Apache_2k.log", "HDFS_2k.log", "Linux_2k.log", "OpenSSH_2k.log", "gptzip_README.md"]
+FILES = ["Apache_2k.log", "HDFS_2k.log", "Linux_2k.log", "OpenSSH_2k.log"]
 DATA = Path(__file__).resolve().parents[1] / "sample_texts"
 K, PROMPT, GEN, RESCORE = 20, 256, 128, 2000
 
@@ -55,7 +55,7 @@ def run(a):
     score = SamplingParams(temperature=0.0, max_tokens=1, prompt_logprobs=K)
 
     # decode (batched), then each prompt alone
-    plen = [min(PROMPT, len(x)) for x in ids]  # the README sample is shorter than long prompts
+    plen = [min(PROMPT, len(x)) for x in ids]  # guard for samples shorter than the prompt
     prompts = [TokensPrompt(prompt_token_ids=x[:n]) for x, n in zip(ids, plen)]
     llm.generate(prompts[:1], SamplingParams(max_tokens=8))  # warm-up
     t = time.time(); outs = llm.generate(prompts, greedy, use_tqdm=False); dec_s = time.time() - t

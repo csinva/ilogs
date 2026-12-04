@@ -82,26 +82,6 @@
    "lm_s16_enc_s": 8.06,
    "lm_s16_dec_s": 8.32,
    "lm_s16_roundtrip": true
-  },
-  {
-   "file": "README.md",
-   "bytes": 3313,
-   "tokens": 948,
-   "gzip": 1464,
-   "bz2": 1630,
-   "xz": 1556,
-   "lm_s1": 525,
-   "lm_s1_enc_s": 15.47,
-   "lm_s1_dec_s": 15.26,
-   "lm_s1_roundtrip": true,
-   "lm_s4": 617,
-   "lm_s4_enc_s": 5.79,
-   "lm_s4_dec_s": 5.7,
-   "lm_s4_roundtrip": true,
-   "lm_s16": 814,
-   "lm_s16_enc_s": 1.5,
-   "lm_s16_dec_s": 1.24,
-   "lm_s16_roundtrip": true
   }
  ]
 }

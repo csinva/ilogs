@@ -2,6 +2,7 @@
 # Which small LMs work with the GPU coder (vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100): data/benchmarks/vllm_models.py,
 # one engine per model, nine 8 KB inputs of report 01 Table 1. Submit from the repo root:
 #   MODELS="Qwen/Qwen3-0.6B HuggingFaceTB/SmolLM2-135M" sbatch reports/slurm_scripts/lp01_vllm_models.sbatch
+# One results file per model, one entry per dataset set; recorded sets are skipped unless FORCE=1 (SETS="loghub-8k ..." to pick).
 #SBATCH --job-name=lp01-vllm-models
 #SBATCH --partition=P4
 #SBATCH --nodes=1
@@ -35,5 +36,5 @@ enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --env VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0 --env VLLM_BATCH_INVARIANT=1 \
   --env VLLM_ENABLE_V1_MULTIPROCESSING=0 --env PYTHONPATH=$LC --env SLURM_JOB_ID=$SLURM_JOB_ID \
   --mount /data20:/data20 --mount /data19:/data19 --mount $LC:$LC --mount /dev/shm:/dev/shm \
-  "$CONT" python3 $LC/data/benchmarks/vllm_models.py $MODELS
+  "$CONT" python3 $LC/data/benchmarks/vllm_models.py ${SETS:+--sets $SETS} ${FORCE:+--force} $MODELS
 echo "end $(TZ=America/New_York date)"

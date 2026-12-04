@@ -1,0 +1,206 @@
+{
+ "data": "swe_chat-10k",
+ "env": {
+  "host": "voyage-gpu-9.eu-iceland1-a.compute.internal",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+  "cores_allowed": 8,
+  "torch_threads": 4,
+  "hosts": [
+   "voyage-gpu-9.eu-iceland1-a.compute.internal"
+  ],
+  "slurm_job": "2650608",
+  "set": "table1",
+  "date_utc": "2026-12-04T04:27:02Z"
+ },
+ "llm_load_s": {
+  "GPT-2": 6.436203649267554,
+  "GPT-2 + match": 0.42582437954843044,
+  "SmolLM2-135M": 0.7926212623715401,
+  "SmolLM2-135M + match": 0.47151058726012707,
+  "Qwen3-0.6B": 2.875943211838603
+ },
+ "rows": [
+  {
+   "file": "swe_chat_claude_code.jsonl",
+   "bytes": 10000,
+   "gzip -9": {
+    "bytes": 3436,
+    "zip_s": 0.00020955875515937805,
+    "unzip_s": 3.501772880554199e-05,
+    "roundtrip": true
+   },
+   "xz -9e": {
+    "bytes": 3316,
+    "zip_s": 0.03754569962620735,
+    "unzip_s": 0.0001682918518781662,
+    "roundtrip": true
+   },
+   "brotli -q11": {
+    "bytes": 2942,
+    "zip_s": 0.01275896467268467,
+    "unzip_s": 4.1227787733078e-05,
+    "roundtrip": true
+   },
+   "PPMd o32": {
+    "bytes": 2989,
+    "zip_s": 0.0014881975948810577,
+    "unzip_s": 0.0016393475234508514,
+    "roundtrip": true
+   },
+   "zstd -19 + dict": {
+    "bytes": 2541,
+    "zip_s": 0.005122629925608635,
+    "unzip_s": 0.0021643638610839844,
+    "roundtrip": true
+   },
+   "paq8px -8L": {
+    "bytes": 2402,
+    "zip_s": 5.123618476092815,
+    "unzip_s": 5.027051996439695,
+    "roundtrip": true
+   },
+   "paq8px -8LT": {
+    "bytes": 2146,
+    "zip_s": 38.11121657118201,
+    "unzip_s": 38.21899951994419,
+    "roundtrip": true
+   },
+   "GPT-2": {
+    "bytes": 1605,
+    "zip_s": 13.619268445298076,
+    "unzip_s": 70.22725072875619,
+    "roundtrip": true,
+    "zip_forwards": 28,
+    "unzip_forwards": 4161,
+    "tokens": 4148
+   },
+   "GPT-2 + match": {
+    "bytes": 1561,
+    "zip_s": 12.750059738755226,
+    "unzip_s": 69.2688529342413,
+    "roundtrip": true,
+    "zip_forwards": 28,
+    "unzip_forwards": 4161,
+    "tokens": 4148
+   },
+   "SmolLM2-135M": {
+    "bytes": 1226,
+    "zip_s": 9.691992165520787,
+    "unzip_s": 113.49441378191113,
+    "roundtrip": true,
+    "zip_forwards": 9,
+    "unzip_forwards": 4349,
+    "tokens": 4349
+   },
+   "SmolLM2-135M + match": {
+    "bytes": 1338,
+    "zip_s": 8.595278974622488,
+    "unzip_s": 114.52787075936794,
+    "roundtrip": true,
+    "zip_forwards": 9,
+    "unzip_forwards": 4349,
+    "tokens": 4349
+   },
+   "Qwen3-0.6B": {
+    "bytes": 1059,
+    "zip_s": 34.303416322916746,
+    "unzip_s": 310.5000870283693,
+    "roundtrip": true,
+    "zip_forwards": 8,
+    "unzip_forwards": 3939,
+    "tokens": 3939
+   }
+  },
+  {
+   "file": "swe_chat_codex.jsonl",
+   "bytes": 10000,
+   "gzip -9": {
+    "bytes": 4470,
+    "zip_s": 0.000299038365483284,
+    "unzip_s": 4.894472658634186e-05,
+    "roundtrip": true
+   },
+   "xz -9e": {
+    "bytes": 4420,
+    "zip_s": 0.03806295804679394,
+    "unzip_s": 0.0002235155552625656,
+    "roundtrip": true
+   },
+   "brotli -q11": {
+    "bytes": 3474,
+    "zip_s": 0.013454465195536613,
+    "unzip_s": 4.771724343299866e-05,
+    "roundtrip": true
+   },
+   "PPMd o32": {
+    "bytes": 3738,
+    "zip_s": 0.001716041937470436,
+    "unzip_s": 0.001781625673174858,
+    "roundtrip": true
+   },
+   "zstd -19 + dict": {
+    "bytes": 3774,
+    "zip_s": 0.005224524065852165,
+    "unzip_s": 0.0022387877106666565,
+    "roundtrip": true
+   },
+   "paq8px -8L": {
+    "bytes": 3396,
+    "zip_s": 5.030696015805006,
+    "unzip_s": 5.108586078509688,
+    "roundtrip": true
+   },
+   "paq8px -8LT": {
+    "bytes": 2680,
+    "zip_s": 38.282876966521144,
+    "unzip_s": 38.114695163443685,
+    "roundtrip": true
+   },
+   "GPT-2": {
+    "bytes": 1582,
+    "zip_s": 6.209140583872795,
+    "unzip_s": 34.64688507653773,
+    "roundtrip": true,
+    "zip_forwards": 12,
+    "unzip_forwards": 2238,
+    "tokens": 2233
+   },
+   "GPT-2 + match": {
+    "bytes": 1591,
+    "zip_s": 6.448423715308309,
+    "unzip_s": 35.79139635898173,
+    "roundtrip": true,
+    "zip_forwards": 12,
+    "unzip_forwards": 2238,
+    "tokens": 2233
+   },
+   "SmolLM2-135M": {
+    "bytes": 1441,
+    "zip_s": 3.1750685945153236,
+    "unzip_s": 51.59211636148393,
+    "roundtrip": true,
+    "zip_forwards": 5,
+    "unzip_forwards": 2219,
+    "tokens": 2219
+   },
+   "SmolLM2-135M + match": {
+    "bytes": 1448,
+    "zip_s": 3.3355763033032417,
+    "unzip_s": 51.60466439090669,
+    "roundtrip": true,
+    "zip_forwards": 5,
+    "unzip_forwards": 2219,
+    "tokens": 2219
+   },
+   "Qwen3-0.6B": {
+    "bytes": 1451,
+    "zip_s": 13.419473005458713,
+    "unzip_s": 153.45193427987397,
+    "roundtrip": true,
+    "zip_forwards": 5,
+    "unzip_forwards": 2133,
+    "tokens": 2133
+   }
+  }
+ ]
+}

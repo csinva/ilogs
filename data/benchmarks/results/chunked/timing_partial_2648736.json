@@ -53,18 +53,6 @@
   },
   {
    "model": "GPT-2",
-   "method": "sequential",
-   "file": "gptzip_README.md",
-   "bytes": 526,
-   "zip_s": 13.623418083414435,
-   "unzip_s": 13.71417568065226,
-   "roundtrip": true,
-   "zip_forwards": 948,
-   "unzip_forwards": 948,
-   "tokens": 948
-  },
-  {
-   "model": "GPT-2",
    "method": "induction lookup K=16",
    "file": "Apache_2k.log",
    "bytes": 530,
@@ -110,18 +98,6 @@
    "zip_forwards": 744,
    "unzip_forwards": 744,
    "tokens": 3116
-  },
-  {
-   "model": "GPT-2",
-   "method": "induction lookup K=16",
-   "file": "gptzip_README.md",
-   "bytes": 526,
-   "zip_s": 12.622815290465951,
-   "unzip_s": 12.80091998167336,
-   "roundtrip": true,
-   "zip_forwards": 802,
-   "unzip_forwards": 802,
-   "tokens": 948
   },
   {
    "model": "GPT-2",
@@ -173,18 +149,6 @@
   },
   {
    "model": "GPT-2",
-   "method": "chunk=16",
-   "file": "gptzip_README.md",
-   "bytes": 526,
-   "zip_s": 2.0398604553192854,
-   "unzip_s": 23.720103088766336,
-   "roundtrip": true,
-   "zip_forwards": 60,
-   "unzip_forwards": 712,
-   "tokens": 948
-  },
-  {
-   "model": "GPT-2",
    "method": "chunk=32",
    "file": "Apache_2k.log",
    "bytes": 530,
@@ -233,18 +197,6 @@
   },
   {
    "model": "GPT-2",
-   "method": "chunk=32",
-   "file": "gptzip_README.md",
-   "bytes": 526,
-   "zip_s": 1.4257385842502117,
-   "unzip_s": 31.675394086167216,
-   "roundtrip": true,
-   "zip_forwards": 30,
-   "unzip_forwards": 706,
-   "tokens": 948
-  },
-  {
-   "model": "GPT-2",
    "method": "chunk=64",
    "file": "Apache_2k.log",
    "bytes": 530,
@@ -290,18 +242,6 @@
    "zip_forwards": 58,
    "unzip_forwards": 643,
    "tokens": 3116
-  },
-  {
-   "model": "GPT-2",
-   "method": "chunk=64",
-   "file": "gptzip_README.md",
-   "bytes": 526,
-   "zip_s": 0.9903625603765249,
-   "unzip_s": 42.617931170389056,
-   "roundtrip": true,
-   "zip_forwards": 15,
-   "unzip_forwards": 703,
-   "tokens": 948
   }
  ]
 }

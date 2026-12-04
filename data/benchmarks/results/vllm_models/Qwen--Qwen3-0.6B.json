@@ -1,0 +1,105 @@
+{
+ "model": "Qwen/Qwen3-0.6B",
+ "slurm_job": "2650611",
+ "arch": "Qwen3ForCausalLM",
+ "model_type": "qwen3",
+ "stage": "ready",
+ "segment": 8192,
+ "load_s": 28.149596214294434,
+ "config": {
+  "model": "Qwen3-0.6B",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 8192,
+  "batch_invariant": "1",
+  "start": 151643
+ },
+ "works": true,
+ "sets": {
+  "loghub-10k": {
+   "slurm_job": "2650611",
+   "stage": "done",
+   "works": true,
+   "files": {
+    "Apache_2k.log": {
+     "bytes": 10000,
+     "tokens": 4627,
+     "zipped": 226,
+     "roundtrip": true
+    },
+    "HDFS_2k.log": {
+     "bytes": 10000,
+     "tokens": 5603,
+     "zipped": 1091,
+     "roundtrip": true
+    },
+    "Linux_2k.log": {
+     "bytes": 10000,
+     "tokens": 4726,
+     "zipped": 300,
+     "roundtrip": true
+    },
+    "OpenSSH_2k.log": {
+     "bytes": 10000,
+     "tokens": 4944,
+     "zipped": 333,
+     "roundtrip": true
+    }
+   },
+   "zipped": 1950,
+   "bytes": 40000,
+   "tokens": 19900,
+   "zip_s": 0.3697364330291748,
+   "unzip_s": 33.258891344070435
+  },
+  "swe_chat-10k": {
+   "slurm_job": "2650611",
+   "stage": "done",
+   "works": true,
+   "files": {
+    "swe_chat_claude_code.jsonl": {
+     "bytes": 10000,
+     "tokens": 3939,
+     "zipped": 1063,
+     "roundtrip": true
+    },
+    "swe_chat_codex.jsonl": {
+     "bytes": 10000,
+     "tokens": 2133,
+     "zipped": 1455,
+     "roundtrip": true
+    }
+   },
+   "zipped": 2518,
+   "bytes": 20000,
+   "tokens": 6072,
+   "zip_s": 0.11470723152160645,
+   "unzip_s": 22.025728464126587
+  },
+  "pairlogs-10k": {
+   "slurm_job": "2650611",
+   "stage": "done",
+   "works": true,
+   "files": {
+    "pairlogs_cursor.jsonl": {
+     "bytes": 10000,
+     "tokens": 2979,
+     "zipped": 619,
+     "roundtrip": true
+    },
+    "pairlogs_opencode.jsonl": {
+     "bytes": 10000,
+     "tokens": 3257,
+     "zipped": 1148,
+     "roundtrip": true
+    }
+   },
+   "zipped": 1767,
+   "bytes": 20000,
+   "tokens": 6236,
+   "zip_s": 0.11713385581970215,
+   "unzip_s": 18.05989098548889
+  }
+ }
+}

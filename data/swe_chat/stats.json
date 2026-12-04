@@ -69,124 +69,148 @@
    "private key"
   ]
  },
+ "sample_agents": [
+  "Claude Code",
+  "Codex"
+ ],
  "sample": [
   {
    "file": "9265dc4e-fa94-4c08-9932-fca495724501.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 4064,
    "lines": 14
   },
   {
    "file": "019ef099-3063-7763-85d7-45426dd61ce3.jsonl",
    "format": "codex",
+   "agent": "Codex",
    "bytes": 41517,
    "lines": 20
   },
   {
    "file": "d9b09c8f-9f72-4f35-986e-fb422e1b4064.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 7157,
    "lines": 17
   },
   {
-   "file": "ses_33eb076deffebLLhaeQ80OY7ML.jsonl",
-   "format": "opencode",
-   "bytes": 3110,
-   "lines": 6
+   "file": "019d6381-405f-7fd2-bccd-e7ee2dc83fd8.jsonl",
+   "format": "codex",
+   "agent": "Codex",
+   "bytes": 85015,
+   "lines": 10
   },
   {
    "file": "5accf971-6542-4c24-940e-3790534641ed.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 11536,
    "lines": 18
   },
   {
-   "file": "4347891d-4adf-48ef-b273-248ecf221ca6.jsonl",
-   "format": "gemini",
-   "bytes": 5532,
-   "lines": 17
+   "file": "019d6966-ea6a-7291-935e-e0ff22a19502.jsonl",
+   "format": "codex",
+   "agent": "Codex",
+   "bytes": 86357,
+   "lines": 10
   },
   {
    "file": "e898dbae-8a37-422a-89ab-1c7e2f6f383a.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 15568,
    "lines": 26
   },
   {
-   "file": "019d6381-405f-7fd2-bccd-e7ee2dc83fd8.jsonl",
+   "file": "019d695f-8b51-7ac1-bb29-68e782733c83.jsonl",
    "format": "codex",
-   "bytes": 85015,
+   "agent": "Codex",
+   "bytes": 91275,
    "lines": 10
   },
   {
    "file": "f6f9fa88-f1bd-4604-9690-d134ed55cfc5.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 24432,
    "lines": 41
   },
   {
-   "file": "ses_3188b7ffcffeWafmZLcVZNInrn.jsonl",
-   "format": "opencode",
-   "bytes": 28161,
-   "lines": 21
+   "file": "019d6626-5c4b-72d0-9a76-065ac351d92c.jsonl",
+   "format": "codex",
+   "agent": "Codex",
+   "bytes": 91318,
+   "lines": 10
   },
   {
    "file": "66a75a73-185d-421f-a3ab-9f1430f4367d.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 35450,
    "lines": 68
   },
   {
-   "file": "aa343231-2fc6-4b56-bbc6-c10c8d01c32a.jsonl",
-   "format": "gemini",
-   "bytes": 3580,
-   "lines": 6
+   "file": "019edc22-c7f6-74a2-a47e-014b6139d230.jsonl",
+   "format": "codex",
+   "agent": "Codex",
+   "bytes": 104379,
+   "lines": 48
   },
   {
    "file": "a607abf7-581b-4c9d-973d-efef7ee37134.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 52507,
    "lines": 39
   },
   {
-   "file": "019d6966-ea6a-7291-935e-e0ff22a19502.jsonl",
+   "file": "019d7e89-d291-7582-a5fc-59f124258e4f.jsonl",
    "format": "codex",
-   "bytes": 86357,
-   "lines": 10
+   "agent": "Codex",
+   "bytes": 112414,
+   "lines": 11
   },
   {
    "file": "0eb870a0-1960-40c0-9b84-719f1088a4ce.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 75666,
    "lines": 63
   },
   {
-   "file": "ses_20b5413bcffeU9tjYsYXWYC3zL.jsonl",
-   "format": "opencode",
-   "bytes": 86488,
-   "lines": 25
+   "file": "019d8e61-04a6-72e1-8ad1-6066e8b2aa81.jsonl",
+   "format": "codex",
+   "agent": "Codex",
+   "bytes": 132956,
+   "lines": 67
   },
   {
    "file": "055625d7-96ce-4967-acf7-123d755e902f.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 111000,
    "lines": 97
   },
   {
-   "file": "d3c029a9-e149-4ea7-be95-6b5487a2303e.jsonl",
-   "format": "claude",
-   "bytes": 136172,
-   "lines": 67
+   "file": "019f069e-1356-7c90-baa1-a1f6fe614a37.jsonl",
+   "format": "codex",
+   "agent": "Codex",
+   "bytes": 161908,
+   "lines": 252
   },
   {
    "file": "0d9384c7-4265-4ef6-a37c-bd0b3ff6dbec.jsonl",
    "format": "claude",
+   "agent": "Claude Code",
    "bytes": 163908,
    "lines": 106
   },
   {
    "file": "019daa6b-c04e-7f53-be69-e2532b570c94.jsonl",
    "format": "codex",
+   "agent": "Codex",
    "bytes": 205592,
    "lines": 17
   }

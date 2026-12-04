@@ -1,0 +1,59 @@
+{
+ "data": "pairlogs-10k",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "pyarrow": "26.0.1",
+ "rows": [
+  {
+   "file": "pairlogs_cursor.jsonl",
+   "bytes": 10000,
+   "lines": 20,
+   "classical": {
+    "gzip -9": {
+     "bytes": 2362,
+     "zip_s": 0.00022814981639385223,
+     "unzip_s": 4.1427090764045715e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 2376,
+     "zip_s": 0.060911037027835846,
+     "unzip_s": 0.00014341063797473907,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 2338,
+     "zip_s": 0.5339825358241796,
+     "unzip_s": 0.003848608583211899,
+     "roundtrip": true
+    }
+   },
+   "parquet": {}
+  },
+  {
+   "file": "pairlogs_opencode.jsonl",
+   "bytes": 10000,
+   "lines": 6,
+   "classical": {
+    "gzip -9": {
+     "bytes": 3532,
+     "zip_s": 0.00032229162752628326,
+     "unzip_s": 5.4759904742240906e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 3520,
+     "zip_s": 0.05877879075706005,
+     "unzip_s": 0.00022864341735839844,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 3489,
+     "zip_s": 0.517203276976943,
+     "unzip_s": 0.003958540037274361,
+     "roundtrip": true
+    }
+   },
+   "parquet": {}
+  }
+ ]
+}

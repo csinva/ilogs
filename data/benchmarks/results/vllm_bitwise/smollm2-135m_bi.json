@@ -7,51 +7,44 @@
  "prompt_len": 256,
  "vllm": "0.31.0",
  "gpu": "NVIDIA H100 80GB HBM3",
- "load_s": 56.252254486083984,
+ "load_s": 31.82161831855774,
  "timing": {
-  "prefill_tokens": 8900,
-  "prefill_s": 1.2525033950805664,
-  "prefill_tok_per_s": 7105.769161949069,
-  "decode_batch5_s": 0.38490748405456543,
-  "decode_batch5_tok_per_s": 1662.7372200153739,
-  "decode_batch1_s": 0.25921130180358887,
-  "decode_batch1_ms_per_tok": 2.025088295340538
+  "prefill_tokens": 8000,
+  "prefill_s": 1.1824398040771484,
+  "prefill_tok_per_s": 6765.672106449183,
+  "decode_batch5_s": 0.38437652587890625,
+  "decode_batch5_tok_per_s": 1665.0340406105477,
+  "decode_batch1_s": 0.26178741455078125,
+  "decode_batch1_ms_per_tok": 2.0452141761779785
  },
  "decode_vs_prefill": [
   {
    "file": "Apache_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.3749971389770508
+   "bitwise_equal": 1,
+   "max_abs_diff": 0.4999704360961914
   },
   {
    "file": "HDFS_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.3743276596069336
+   "bitwise_equal": 1,
+   "max_abs_diff": 0.3567991256713867
   },
   {
    "file": "Linux_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.37354469299316406
+   "bitwise_equal": 1,
+   "max_abs_diff": 0.37370967864990234
   },
   {
    "file": "OpenSSH_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.3747529983520508
-  },
-  {
-   "file": "gptzip_README.md",
-   "prompt_len": 256,
-   "positions": 128,
    "bitwise_equal": 1,
-   "max_abs_diff": 0.37136268615722656
+   "max_abs_diff": 0.3749113082885742
   }
  ],
  "decode_vs_prefill_alone": [
@@ -59,36 +52,29 @@
    "file": "Apache_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.3749971389770508
+   "bitwise_equal": 1,
+   "max_abs_diff": 0.4999704360961914
   },
   {
    "file": "HDFS_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.3743276596069336
+   "bitwise_equal": 1,
+   "max_abs_diff": 0.3567991256713867
   },
   {
    "file": "Linux_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.37354469299316406
+   "bitwise_equal": 1,
+   "max_abs_diff": 0.37370967864990234
   },
   {
    "file": "OpenSSH_2k.log",
    "prompt_len": 256,
    "positions": 128,
-   "bitwise_equal": 2,
-   "max_abs_diff": 0.3747529983520508
-  },
-  {
-   "file": "gptzip_README.md",
-   "prompt_len": 256,
-   "positions": 128,
    "bitwise_equal": 1,
-   "max_abs_diff": 0.37136268615722656
+   "max_abs_diff": 0.3749113082885742
   }
  ],
  "prefill_alone_vs_batched": [
@@ -115,41 +101,29 @@
    "positions": 383,
    "bitwise_equal": 383,
    "max_abs_diff": 0.0
-  },
-  {
-   "file": "gptzip_README.md",
-   "positions": 383,
-   "bitwise_equal": 383,
-   "max_abs_diff": 0.0
   }
  ],
  "batch": [
   {
    "file": "Apache_2k.log",
    "same_tokens": true,
-   "bitwise_equal": 1,
+   "bitwise_equal": 128,
    "positions": 128
   },
   {
    "file": "HDFS_2k.log",
    "same_tokens": true,
-   "bitwise_equal": 1,
+   "bitwise_equal": 128,
    "positions": 128
   },
   {
    "file": "Linux_2k.log",
    "same_tokens": true,
-   "bitwise_equal": 1,
+   "bitwise_equal": 128,
    "positions": 128
   },
   {
    "file": "OpenSSH_2k.log",
-   "same_tokens": true,
-   "bitwise_equal": 1,
-   "positions": 128
-  },
-  {
-   "file": "gptzip_README.md",
    "same_tokens": true,
    "bitwise_equal": 128,
    "positions": 128

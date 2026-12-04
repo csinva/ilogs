@@ -1,6 +1,6 @@
 # SWE-chat benchmark sample
 
-The 20 real coding-agent sessions in `sample/` are 1,182,812 bytes and 688 lines in total. They are stored as JSON Lines, the way a coding agent logs a chat. `sample_table.parquet` holds the same sessions with one typed row per line.
+The 20 real coding-agent sessions in `sample/` (10 Claude Code, 10 Codex) are 1,614,019 bytes and 944 lines in total. They are stored as JSON Lines, the way a coding agent logs a chat. `sample_table.parquet` holds the same sessions with one typed row per line.
 
 ## Source and licence
 - Dataset: [SALT-NLP/SWE-chat](https://huggingface.co/datasets/SALT-NLP/SWE-chat). Licence: ODC-By (attribution required). Access is gated: you accept the terms on the Hugging Face page.
@@ -32,7 +32,7 @@ Mapping per harness. All text is copied verbatim from the source; nothing is par
 `sample_table.parquet` has one row per line. Its columns are `file_id`, `line` and one column per key; `tool_input` holds JSON text and `is_error` is a bool. `rebuild(table)` (in `convert.py`, from `chat_jsonl.py`) returns `{file_id: jsonl_text}`, byte-identical to `sample/`.
 
 ## Sample selection
-`choose_sample` in `chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the unused session whose size is closest to it, from the harness in the cycle claude, codex, claude, opencode, claude, gemini. If that harness has no session within 2.5 to 250 KB, it takes one from any harness. Ties are broken by file id. Sessions that match an obvious credential pattern (`SECRET_PATTERNS`) are excluded rather than redacted. One session was excluded this way (AWS key and private key patterns). The result is 11 Claude Code, 4 Codex, 3 OpenCode and 2 Gemini CLI sessions; 9 of them are under 32 KB.
+`choose_sample` in `chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the unused session whose size is closest to it, from the agents in the cycle Claude Code, Codex (`SAMPLE_AGENTS` in `convert.py`). Ties are broken by file id. Sessions that match an obvious credential pattern (`SECRET_PATTERNS`) are excluded rather than redacted. The result is 10 Claude Code and 10 Codex sessions, 4,064 to 205,592 bytes; 5 of them are under 32 KB. `data/pick_chat_samples.py` copies one per agent (the one closest to 24 KB) to `data/sample_texts/` for report 01 Tables 1-2.
 
 | file | format | bytes | lines |
 |---|---|--:|--:|

@@ -45,7 +45,7 @@ Install with `uv pip install -e .` (the C range coder builds with it); run the t
 |---|---|
 | `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`), `reference/` (unmodified upstream implementation, for comparison only) |
 | `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
-| `data/sample_texts/` | benchmark inputs: Loghub log samples and a prose sample |
+| `data/sample_texts/` | benchmark inputs: Loghub log samples and stored agent chat-session samples |
 | `data/benchmarks/` | benchmark scripts (run from the repo root, e.g. `python data/benchmarks/timing.py`) and their `results/` |
 | `data/congruent/results/` | result JSON of the congruent decoding experiments |
 | `reports/` | HTML reports and their index (`reports/index.html`); `reports/slurm_scripts/` holds the slurm jobs |

@@ -1,0 +1,1078 @@
+{
+ "data": "swe_chat-sessions",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "pyarrow": "26.0.1",
+ "rows": [
+  {
+   "file": "019d6381-405f-7fd2-bccd-e7ee2dc83fd8.jsonl",
+   "bytes": 85015,
+   "lines": 10,
+   "classical": {
+    "gzip -9": {
+     "bytes": 30588,
+     "zip_s": 0.0060605574399232864,
+     "unzip_s": 0.0006023962050676346,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 28188,
+     "zip_s": 0.08924459852278233,
+     "unzip_s": 0.0018214769661426544,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 28825,
+     "zip_s": 0.5990147273987532,
+     "unzip_s": 0.004774278029799461,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 35012,
+     "zip_s": 0.04401719942688942,
+     "unzip_s": 0.010882487520575523,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 31861,
+     "zip_s": 0.21468359790742397,
+     "unzip_s": 0.010657979175448418,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 37122,
+     "zip_s": 0.008870188146829605,
+     "unzip_s": 0.00572231225669384,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 52342,
+     "zip_s": 0.0024069957435131073,
+     "unzip_s": 0.006962930783629417,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019d6626-5c4b-72d0-9a76-065ac351d92c.jsonl",
+   "bytes": 91318,
+   "lines": 10,
+   "classical": {
+    "gzip -9": {
+     "bytes": 31558,
+     "zip_s": 0.0066223833709955215,
+     "unzip_s": 0.0006435271352529526,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 28992,
+     "zip_s": 0.08886395208537579,
+     "unzip_s": 0.0017548557370901108,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 29590,
+     "zip_s": 0.601552264764905,
+     "unzip_s": 0.004297273233532906,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 36018,
+     "zip_s": 0.05554882436990738,
+     "unzip_s": 0.006550142541527748,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 33016,
+     "zip_s": 0.22593733482062817,
+     "unzip_s": 0.01038365438580513,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 38310,
+     "zip_s": 0.009464111179113388,
+     "unzip_s": 0.006198832765221596,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 54910,
+     "zip_s": 0.0026953015476465225,
+     "unzip_s": 0.004274236038327217,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019d695f-8b51-7ac1-bb29-68e782733c83.jsonl",
+   "bytes": 91275,
+   "lines": 10,
+   "classical": {
+    "gzip -9": {
+     "bytes": 30786,
+     "zip_s": 0.0060226041823625565,
+     "unzip_s": 0.0005660243332386017,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 28392,
+     "zip_s": 0.08636582642793655,
+     "unzip_s": 0.0015709120780229568,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 29021,
+     "zip_s": 0.603284876793623,
+     "unzip_s": 0.0038970448076725006,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 33898,
+     "zip_s": 0.06423843093216419,
+     "unzip_s": 0.004517054185271263,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 30793,
+     "zip_s": 0.21786793880164623,
+     "unzip_s": 0.00481560081243515,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 35950,
+     "zip_s": 0.008730154484510422,
+     "unzip_s": 0.0044613610953092575,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 51089,
+     "zip_s": 0.0023915451020002365,
+     "unzip_s": 0.0038703102618455887,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019d6966-ea6a-7291-935e-e0ff22a19502.jsonl",
+   "bytes": 86357,
+   "lines": 10,
+   "classical": {
+    "gzip -9": {
+     "bytes": 30145,
+     "zip_s": 0.005878793075680733,
+     "unzip_s": 0.0005634129047393799,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 27780,
+     "zip_s": 0.08424141444265842,
+     "unzip_s": 0.0016077123582363129,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 28420,
+     "zip_s": 0.586632264778018,
+     "unzip_s": 0.004208466038107872,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 33279,
+     "zip_s": 0.06486471183598042,
+     "unzip_s": 0.0035331863909959793,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 30230,
+     "zip_s": 0.20708157308399677,
+     "unzip_s": 0.006475178524851799,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 35351,
+     "zip_s": 0.008962307125329971,
+     "unzip_s": 0.005761319771409035,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 50003,
+     "zip_s": 0.0023698993027210236,
+     "unzip_s": 0.0040572453290224075,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019d7e89-d291-7582-a5fc-59f124258e4f.jsonl",
+   "bytes": 112414,
+   "lines": 11,
+   "classical": {
+    "gzip -9": {
+     "bytes": 39670,
+     "zip_s": 0.007684221491217613,
+     "unzip_s": 0.0005698055028915405,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 27368,
+     "zip_s": 0.09058214351534843,
+     "unzip_s": 0.0014966130256652832,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 27954,
+     "zip_s": 0.5950129348784685,
+     "unzip_s": 0.004848212003707886,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 33607,
+     "zip_s": 0.05575031787157059,
+     "unzip_s": 0.005714885890483856,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 30636,
+     "zip_s": 0.20205975137650967,
+     "unzip_s": 0.0049505457282066345,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 45562,
+     "zip_s": 0.010660693049430847,
+     "unzip_s": 0.005875041708350182,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 65185,
+     "zip_s": 0.002590259537100792,
+     "unzip_s": 0.008649628609418869,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019d8e61-04a6-72e1-8ad1-6066e8b2aa81.jsonl",
+   "bytes": 132956,
+   "lines": 67,
+   "classical": {
+    "gzip -9": {
+     "bytes": 43359,
+     "zip_s": 0.008346403017640114,
+     "unzip_s": 0.0008167624473571777,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 29728,
+     "zip_s": 0.09581845253705978,
+     "unzip_s": 0.0018149428069591522,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 30629,
+     "zip_s": 0.6067989189177752,
+     "unzip_s": 0.005094829946756363,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 37767,
+     "zip_s": 0.05516798608005047,
+     "unzip_s": 0.011754104867577553,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 34609,
+     "zip_s": 0.21423757635056973,
+     "unzip_s": 0.011828286573290825,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 50688,
+     "zip_s": 0.012445691972970963,
+     "unzip_s": 0.00662107951939106,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 72160,
+     "zip_s": 0.003742501139640808,
+     "unzip_s": 0.005965903401374817,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019daa6b-c04e-7f53-be69-e2532b570c94.jsonl",
+   "bytes": 205592,
+   "lines": 17,
+   "classical": {
+    "gzip -9": {
+     "bytes": 51947,
+     "zip_s": 0.010213980451226234,
+     "unzip_s": 0.0008683204650878906,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 33832,
+     "zip_s": 0.11530043371021748,
+     "unzip_s": 0.002057749778032303,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 34708,
+     "zip_s": 0.6389805655926466,
+     "unzip_s": 0.005037656053900719,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 41061,
+     "zip_s": 0.08610954880714417,
+     "unzip_s": 0.011335469782352448,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 37770,
+     "zip_s": 0.2877266872674227,
+     "unzip_s": 0.012250715866684914,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 58332,
+     "zip_s": 0.016377585008740425,
+     "unzip_s": 0.010943880304694176,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 91558,
+     "zip_s": 0.0038134902715682983,
+     "unzip_s": 0.010261140763759613,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019edc22-c7f6-74a2-a47e-014b6139d230.jsonl",
+   "bytes": 104379,
+   "lines": 48,
+   "classical": {
+    "gzip -9": {
+     "bytes": 34635,
+     "zip_s": 0.007238224148750305,
+     "unzip_s": 0.0006971638649702072,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 22564,
+     "zip_s": 0.08703240379691124,
+     "unzip_s": 0.0014822930097579956,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 22995,
+     "zip_s": 0.5790027435868979,
+     "unzip_s": 0.00418572872877121,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 29377,
+     "zip_s": 0.039116017520427704,
+     "unzip_s": 0.00640794076025486,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 26658,
+     "zip_s": 0.17391339130699635,
+     "unzip_s": 0.005780147388577461,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 30806,
+     "zip_s": 0.007654773071408272,
+     "unzip_s": 0.006423627957701683,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 41807,
+     "zip_s": 0.0028421077877283096,
+     "unzip_s": 0.011193739250302315,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019ef099-3063-7763-85d7-45426dd61ce3.jsonl",
+   "bytes": 41517,
+   "lines": 20,
+   "classical": {
+    "gzip -9": {
+     "bytes": 15082,
+     "zip_s": 0.002667296677827835,
+     "unzip_s": 0.0002772584557533264,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 14068,
+     "zip_s": 0.068088224157691,
+     "unzip_s": 0.0008724257349967957,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 14453,
+     "zip_s": 0.5418233256787062,
+     "unzip_s": 0.00398765504360199,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 25049,
+     "zip_s": 0.027976691722869873,
+     "unzip_s": 0.003980828449130058,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 22165,
+     "zip_s": 0.1015761848539114,
+     "unzip_s": 0.006855988875031471,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 25951,
+     "zip_s": 0.004691766574978828,
+     "unzip_s": 0.004687216132879257,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 32245,
+     "zip_s": 0.002017458900809288,
+     "unzip_s": 0.011204659938812256,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "019f069e-1356-7c90-baa1-a1f6fe614a37.jsonl",
+   "bytes": 161908,
+   "lines": 252,
+   "classical": {
+    "gzip -9": {
+     "bytes": 24358,
+     "zip_s": 0.005159096792340279,
+     "unzip_s": 0.0005438309162855148,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 20904,
+     "zip_s": 0.12008846364915371,
+     "unzip_s": 0.0014828816056251526,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 21602,
+     "zip_s": 0.737560885027051,
+     "unzip_s": 0.004385493695735931,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 27961,
+     "zip_s": 0.1691845767199993,
+     "unzip_s": 0.01036873459815979,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 25472,
+     "zip_s": 0.28092147782444954,
+     "unzip_s": 0.008272219449281693,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 30846,
+     "zip_s": 0.010186826810240746,
+     "unzip_s": 0.008180944249033928,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 46862,
+     "zip_s": 0.004682064056396484,
+     "unzip_s": 0.007893281057476997,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "055625d7-96ce-4967-acf7-123d755e902f.jsonl",
+   "bytes": 111000,
+   "lines": 97,
+   "classical": {
+    "gzip -9": {
+     "bytes": 29092,
+     "zip_s": 0.006263483315706253,
+     "unzip_s": 0.000559808686375618,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 22840,
+     "zip_s": 0.09887326508760452,
+     "unzip_s": 0.0015766527503728867,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 23681,
+     "zip_s": 0.622890854254365,
+     "unzip_s": 0.004734482616186142,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 36667,
+     "zip_s": 0.06639471836388111,
+     "unzip_s": 0.006208363920450211,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 33495,
+     "zip_s": 0.22538899257779121,
+     "unzip_s": 0.00644969567656517,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 38432,
+     "zip_s": 0.011222375556826591,
+     "unzip_s": 0.00691644661128521,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 52503,
+     "zip_s": 0.0042099729180336,
+     "unzip_s": 0.00610421784222126,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "0d9384c7-4265-4ef6-a37c-bd0b3ff6dbec.jsonl",
+   "bytes": 163908,
+   "lines": 106,
+   "classical": {
+    "gzip -9": {
+     "bytes": 32354,
+     "zip_s": 0.007911371067166328,
+     "unzip_s": 0.0007372070103883743,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 27648,
+     "zip_s": 0.12048229575157166,
+     "unzip_s": 0.0020240843296051025,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 28902,
+     "zip_s": 0.6902653016149998,
+     "unzip_s": 0.004899505525827408,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 38426,
+     "zip_s": 0.1497531644999981,
+     "unzip_s": 0.011287881061434746,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 35058,
+     "zip_s": 0.31606671400368214,
+     "unzip_s": 0.0072990357875823975,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 41165,
+     "zip_s": 0.010997235774993896,
+     "unzip_s": 0.007821129634976387,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 57959,
+     "zip_s": 0.004631219431757927,
+     "unzip_s": 0.008880067616701126,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "0eb870a0-1960-40c0-9b84-719f1088a4ce.jsonl",
+   "bytes": 75666,
+   "lines": 63,
+   "classical": {
+    "gzip -9": {
+     "bytes": 23120,
+     "zip_s": 0.0043768566101789474,
+     "unzip_s": 0.00040458887815475464,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 20904,
+     "zip_s": 0.07942276261746883,
+     "unzip_s": 0.001292351633310318,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 21451,
+     "zip_s": 0.5935328155755997,
+     "unzip_s": 0.0042410679161548615,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 35271,
+     "zip_s": 0.03925023414194584,
+     "unzip_s": 0.005255991593003273,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 32609,
+     "zip_s": 0.17146214470267296,
+     "unzip_s": 0.006357315927743912,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 36651,
+     "zip_s": 0.007516000419855118,
+     "unzip_s": 0.005986165255308151,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 47290,
+     "zip_s": 0.003154207020998001,
+     "unzip_s": 0.0060080233961343765,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "5accf971-6542-4c24-940e-3790534641ed.jsonl",
+   "bytes": 11536,
+   "lines": 18,
+   "classical": {
+    "gzip -9": {
+     "bytes": 3325,
+     "zip_s": 0.0003154631704092026,
+     "unzip_s": 5.504675209522247e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 3296,
+     "zip_s": 0.05792654864490032,
+     "unzip_s": 0.00024538300931453705,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 3261,
+     "zip_s": 0.5405135564506054,
+     "unzip_s": 0.004465939477086067,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 20172,
+     "zip_s": 0.00461885891854763,
+     "unzip_s": 0.004336856305599213,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 19419,
+     "zip_s": 0.038446689024567604,
+     "unzip_s": 0.0038510002195835114,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 20535,
+     "zip_s": 0.002309083938598633,
+     "unzip_s": 0.003664715215563774,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 21317,
+     "zip_s": 0.0014518555253744125,
+     "unzip_s": 0.0032246634364128113,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "66a75a73-185d-421f-a3ab-9f1430f4367d.jsonl",
+   "bytes": 35450,
+   "lines": 68,
+   "classical": {
+    "gzip -9": {
+     "bytes": 6268,
+     "zip_s": 0.0009736660867929459,
+     "unzip_s": 0.00013448111712932587,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 5824,
+     "zip_s": 0.06377515383064747,
+     "unzip_s": 0.0003934800624847412,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 5946,
+     "zip_s": 0.5763437934219837,
+     "unzip_s": 0.004165001213550568,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 14169,
+     "zip_s": 0.02600390464067459,
+     "unzip_s": 0.006096988916397095,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 13232,
+     "zip_s": 0.07567248679697514,
+     "unzip_s": 0.005528196692466736,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 14720,
+     "zip_s": 0.0031272973865270615,
+     "unzip_s": 0.004940548911690712,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 17166,
+     "zip_s": 0.0021014120429754257,
+     "unzip_s": 0.008588772267103195,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "9265dc4e-fa94-4c08-9932-fca495724501.jsonl",
+   "bytes": 4064,
+   "lines": 14,
+   "classical": {
+    "gzip -9": {
+     "bytes": 1229,
+     "zip_s": 0.00015909597277641296,
+     "unzip_s": 2.5464221835136414e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 1272,
+     "zip_s": 0.06089969538152218,
+     "unzip_s": 6.635114550590515e-05,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 1228,
+     "zip_s": 0.526592168956995,
+     "unzip_s": 0.004060443490743637,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 9032,
+     "zip_s": 0.0026997849345207214,
+     "unzip_s": 0.005164617672562599,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 8656,
+     "zip_s": 0.02346750721335411,
+     "unzip_s": 0.006094722077250481,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 9371,
+     "zip_s": 0.0017499662935733795,
+     "unzip_s": 0.003658618777990341,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 9171,
+     "zip_s": 0.00118359737098217,
+     "unzip_s": 0.0030679237097501755,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "a607abf7-581b-4c9d-973d-efef7ee37134.jsonl",
+   "bytes": 52507,
+   "lines": 39,
+   "classical": {
+    "gzip -9": {
+     "bytes": 15866,
+     "zip_s": 0.0024201739579439163,
+     "unzip_s": 0.00027008354663848877,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 14732,
+     "zip_s": 0.07747221179306507,
+     "unzip_s": 0.0010646674782037735,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 15131,
+     "zip_s": 0.5770575646311045,
+     "unzip_s": 0.003976119682192802,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 26551,
+     "zip_s": 0.021716587245464325,
+     "unzip_s": 0.008500151336193085,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 24402,
+     "zip_s": 0.1183325108140707,
+     "unzip_s": 0.004112010821700096,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 27414,
+     "zip_s": 0.004599941894412041,
+     "unzip_s": 0.004155578091740608,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 34471,
+     "zip_s": 0.0020731408149003983,
+     "unzip_s": 0.00418522022664547,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "d9b09c8f-9f72-4f35-986e-fb422e1b4064.jsonl",
+   "bytes": 7157,
+   "lines": 17,
+   "classical": {
+    "gzip -9": {
+     "bytes": 2170,
+     "zip_s": 0.00019400380551815033,
+     "unzip_s": 3.257580101490021e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 2176,
+     "zip_s": 0.05399954132735729,
+     "unzip_s": 0.00012323074042797089,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 2146,
+     "zip_s": 0.5326971970498562,
+     "unzip_s": 0.00376756489276886,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 12078,
+     "zip_s": 0.004652706906199455,
+     "unzip_s": 0.00562199205160141,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 11495,
+     "zip_s": 0.033543430268764496,
+     "unzip_s": 0.003497304394841194,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 12417,
+     "zip_s": 0.002236863598227501,
+     "unzip_s": 0.004127508029341698,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 12656,
+     "zip_s": 0.0015894807875156403,
+     "unzip_s": 0.0032254233956336975,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "e898dbae-8a37-422a-89ab-1c7e2f6f383a.jsonl",
+   "bytes": 15568,
+   "lines": 26,
+   "classical": {
+    "gzip -9": {
+     "bytes": 3878,
+     "zip_s": 0.0004690047353506088,
+     "unzip_s": 6.385147571563721e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 3784,
+     "zip_s": 0.05756020359694958,
+     "unzip_s": 0.00020864792168140411,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 3803,
+     "zip_s": 0.5640301220119,
+     "unzip_s": 0.004349762573838234,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 14258,
+     "zip_s": 0.007191848009824753,
+     "unzip_s": 0.005343221127986908,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 13348,
+     "zip_s": 0.04686335660517216,
+     "unzip_s": 0.004109703004360199,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 14622,
+     "zip_s": 0.00248696468770504,
+     "unzip_s": 0.0035325996577739716,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 15837,
+     "zip_s": 0.0016319844871759415,
+     "unzip_s": 0.00357220321893692,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "f6f9fa88-f1bd-4604-9690-d134ed55cfc5.jsonl",
+   "bytes": 24432,
+   "lines": 41,
+   "classical": {
+    "gzip -9": {
+     "bytes": 6834,
+     "zip_s": 0.0007279179990291595,
+     "unzip_s": 0.00010900571942329407,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 6360,
+     "zip_s": 0.06518792733550072,
+     "unzip_s": 0.0003944896161556244,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 6564,
+     "zip_s": 0.5283030644059181,
+     "unzip_s": 0.003636842593550682,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 16493,
+     "zip_s": 0.011616073548793793,
+     "unzip_s": 0.004637075588107109,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 15232,
+     "zip_s": 0.0657800491899252,
+     "unzip_s": 0.004631958901882172,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 17011,
+     "zip_s": 0.0032385922968387604,
+     "unzip_s": 0.009977119043469429,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 19451,
+     "zip_s": 0.002024475485086441,
+     "unzip_s": 0.003738030791282654,
+     "roundtrip": true
+    }
+   }
+  },
+  {
+   "file": "all 20 sessions",
+   "bytes": 1614019,
+   "lines": 944,
+   "classical": {
+    "gzip -9": {
+     "bytes": 434073,
+     "zip_s": 0.09504474699497223,
+     "unzip_s": 0.00833032839000225,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 192068,
+     "zip_s": 0.7512481287121773,
+     "unzip_s": 0.014018921181559563,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 199828,
+     "zip_s": 1.5011060684919357,
+     "unzip_s": 0.009482448920607567,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "columns zstd": {
+     "bytes": 220976,
+     "zip_s": 0.7394022736698389,
+     "unzip_s": 0.035608602687716484,
+     "roundtrip": true
+    },
+    "columns brotli": {
+     "bytes": 207189,
+     "zip_s": 2.399502359330654,
+     "unzip_s": 0.03736824542284012,
+     "roundtrip": true
+    },
+    "columns gzip": {
+     "bytes": 372640,
+     "zip_s": 0.11261086910963058,
+     "unzip_s": 0.03919050842523575,
+     "roundtrip": true
+    },
+    "columns snappy": {
+     "bytes": 576937,
+     "zip_s": 0.030710995197296143,
+     "unzip_s": 0.04205363616347313,
+     "roundtrip": true
+    }
+   }
+  }
+ ]
+}

@@ -28,7 +28,7 @@ if __name__ == "__main__":
     variants = importlib.import_module(sys.argv[1]).VARIANTS if len(sys.argv) > 1 else {"current K=16": lambda: Drafter(15)}
     for model in ["gpt2", "HuggingFaceTB/SmolLM2-135M"]:
         tok = AutoTokenizer.from_pretrained(model)
-        for f in ["Apache_2k.log", "HDFS_2k.log", "Linux_2k.log", "OpenSSH_2k.log", "gptzip_README.md"]:
+        for f in ["Apache_2k.log", "HDFS_2k.log", "Linux_2k.log", "OpenSSH_2k.log"]:
             ids = tok.encode(open("data/sample_texts/" + f).read()[:8000])
             res = " | ".join(f"{name}: {fw} fwd {s:.1f}s" for name, mk in variants.items() for fw, s in [simulate(ids, mk)])
             print(model.split("/")[-1], f, len(ids), res, flush=True)

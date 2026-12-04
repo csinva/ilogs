@@ -1,7 +1,8 @@
 """Convert SWE-chat transcripts (native agent logs) to the shared stored-chat JSONL format (data/chat_jsonl.py).
 
 Input:  RAW/sessions.parquet and RAW/transcripts/<id>.jsonl (downloaded by data/swe_chat/download.py).
-Output: OUT/<id>.jsonl (all convertible sessions), data/swe_chat/sample/<id>.jsonl (20-session sample),
+Output: OUT/<id>.jsonl (all convertible sessions), data/swe_chat/sample/<id>.jsonl (20-session sample of Claude Code and
+        Codex sessions only, SAMPLE_AGENTS),
         data/swe_chat/sample_table.parquet (the sample, one row per line), data/swe_chat/stats.json.
 
 Run: .venv/bin/python data/swe_chat/convert.py [RAW] [OUT]
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
+SAMPLE_AGENTS = ("Claude Code", "Codex")  # the sample uses only these agents (the PairLogs sample: Cursor, OpenCode)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from chat_jsonl import choose_sample, find_secrets, rebuild, session_text, to_table  # noqa: E402,F401
@@ -213,7 +215,7 @@ def main():
     sess = pq.read_table(RAW / "sessions.parquet", columns=["session_id", "transcript_path", "agent", "model", "repo_id"]).to_pylist()
     by_path = {r["transcript_path"]: r for r in sess}
     OUT.mkdir(parents=True, exist_ok=True)
-    texts, fmt_of, stats = {}, {}, collections.Counter()
+    texts, fmt_of, agent_of, stats = {}, {}, {}, collections.Counter()
     src_chars = {}
     for path in sorted((RAW / "transcripts").glob("*.jsonl")):
         fid = path.stem
@@ -229,14 +231,14 @@ def main():
                    timestamp=next((r["timestamp"] for r in recs if r.get("timestamp")), None))
         text = session_text([header] + recs)
         (OUT / f"{fid}.jsonl").write_text(text, encoding="utf-8")
-        texts[fid], fmt_of[fid] = text, fmt
+        texts[fid], fmt_of[fid], agent_of[fid] = text, fmt, agent
         src_chars[fid] = path.stat().st_size
     # sample: secrets-free, size-stratified, cycling over harness formats
     sizes = {f: len(t.encode()) for f, t in texts.items()}
     flagged = {f: find_secrets(t) for f, t in texts.items()}
     flagged = {f: v for f, v in flagged.items() if v}
-    pick = choose_sample({f: s for f, s in sizes.items() if f not in flagged}, fmt_of,
-                         cycle=["claude", "codex", "claude", "opencode", "claude", "gemini"])
+    pick = choose_sample({f: s for f, s in sizes.items() if f not in flagged and agent_of[f] in SAMPLE_AGENTS}, agent_of,
+                         cycle=list(SAMPLE_AGENTS))
     sample_dir = HERE / "sample"
     sample_dir.mkdir(exist_ok=True)
     for old in sample_dir.glob("*.jsonl"):
@@ -254,7 +256,8 @@ def main():
         bytes_quantiles={q: lens[min(len(lens) - 1, int(q * len(lens)))] for q in (0, 0.1, 0.25, 0.5, 0.75, 0.9)} | {1: lens[-1]},
         dropped_events={f"{a}:{b}": n for (a, b), n in sorted(DROPPED.items(), key=lambda x: -x[1])},
         secret_flagged={f: v for f, v in sorted(flagged.items())},
-        sample=[dict(file=f"{f}.jsonl", format=fmt_of[f], bytes=sizes[f], lines=texts[f].count("\n")) for f in pick],
+        sample_agents=list(SAMPLE_AGENTS),
+        sample=[dict(file=f"{f}.jsonl", format=fmt_of[f], agent=agent_of[f], bytes=sizes[f], lines=texts[f].count("\n")) for f in pick],
     )
     (HERE / "stats.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "secret_flagged"}, indent=1)[:4000])

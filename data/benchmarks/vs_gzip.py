@@ -27,7 +27,7 @@ model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).ev
 tok = AutoTokenizer.from_pretrained(args.model)
 coder = ArithmeticCoder(model, tok, keep=args.keep, match=args.match)
 
-files = [Path(f) for f in args.files] if args.files else sorted(Path("data/sample_texts").glob("*.log")) + [Path("data/sample_texts/gptzip_README.md")]
+files = [Path(f) for f in args.files] if args.files else sorted(Path("data/sample_texts").glob("*.log"))
 rows = []
 for f in files:
     raw = f.read_bytes()[: args.bytes]

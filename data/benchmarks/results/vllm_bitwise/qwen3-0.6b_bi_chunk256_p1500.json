@@ -7,15 +7,15 @@
  "prompt_len": 1500,
  "vllm": "0.31.0",
  "gpu": "NVIDIA H100 80GB HBM3",
- "load_s": 23.323731422424316,
+ "load_s": 24.507462739944458,
  "timing": {
-  "prefill_tokens": 8769,
-  "prefill_s": 1.2932825088500977,
-  "prefill_tok_per_s": 6780.4210912871795,
-  "decode_batch5_s": 0.7842159271240234,
-  "decode_batch5_tok_per_s": 816.1017621091802,
-  "decode_batch1_s": 0.5782012939453125,
-  "decode_batch1_ms_per_tok": 4.517197608947754
+  "prefill_tokens": 8000,
+  "prefill_s": 0.8685166835784912,
+  "prefill_tok_per_s": 9211.10688057037,
+  "decode_batch5_s": 0.7929708957672119,
+  "decode_batch5_tok_per_s": 807.0914120760887,
+  "decode_batch1_s": 0.5806512832641602,
+  "decode_batch1_ms_per_tok": 4.536338150501251
  },
  "decode_vs_prefill": [
   {
@@ -42,13 +42,6 @@
   {
    "file": "OpenSSH_2k.log",
    "prompt_len": 1500,
-   "positions": 128,
-   "bitwise_equal": 128,
-   "max_abs_diff": 0.0
-  },
-  {
-   "file": "gptzip_README.md",
-   "prompt_len": 769,
    "positions": 128,
    "bitwise_equal": 128,
    "max_abs_diff": 0.0
@@ -82,13 +75,6 @@
    "positions": 128,
    "bitwise_equal": 128,
    "max_abs_diff": 0.0
-  },
-  {
-   "file": "gptzip_README.md",
-   "prompt_len": 769,
-   "positions": 128,
-   "bitwise_equal": 128,
-   "max_abs_diff": 0.0
   }
  ],
  "prefill_alone_vs_batched": [
@@ -115,12 +101,6 @@
    "positions": 1627,
    "bitwise_equal": 1627,
    "max_abs_diff": 0.0
-  },
-  {
-   "file": "gptzip_README.md",
-   "positions": 896,
-   "bitwise_equal": 896,
-   "max_abs_diff": 0.0
   }
  ],
  "batch": [
@@ -144,12 +124,6 @@
   },
   {
    "file": "OpenSSH_2k.log",
-   "same_tokens": true,
-   "bitwise_equal": 128,
-   "positions": 128
-  },
-  {
-   "file": "gptzip_README.md",
    "same_tokens": true,
    "bitwise_equal": 128,
    "positions": 128

@@ -1,0 +1,202 @@
+{
+ "data": "loghub-full",
+ "env": {
+  "host": "voyage-gpu-9.eu-iceland1-a.compute.internal",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+  "cores_allowed": 8,
+  "torch_threads": 4,
+  "hosts": [
+   "voyage-gpu-9.eu-iceland1-a.compute.internal"
+  ],
+  "slurm_job": "2650684",
+  "set": "table1",
+  "date_utc": "2026-12-04T04:57:35Z"
+ },
+ "llm_load_s": {},
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 171239,
+   "gzip -9": {
+    "bytes": 9182,
+    "zip_s": 0.005045048892498016,
+    "unzip_s": 0.00019105523824691772,
+    "roundtrip": true
+   },
+   "xz -9e": {
+    "bytes": 6744,
+    "zip_s": 0.12433904781937599,
+    "unzip_s": 0.0005184747278690338,
+    "roundtrip": true
+   },
+   "brotli -q11": {
+    "bytes": 6705,
+    "zip_s": 0.26863398402929306,
+    "unzip_s": 0.00015095993876457214,
+    "roundtrip": true
+   },
+   "PPMd o32": {
+    "bytes": 5809,
+    "zip_s": 0.009103603661060333,
+    "unzip_s": 0.006725301966071129,
+    "roundtrip": true
+   },
+   "zstd -19 + dict": {
+    "bytes": 6325,
+    "zip_s": 0.05044865049421787,
+    "unzip_s": 0.0035362988710403442,
+    "roundtrip": true
+   },
+   "paq8px -8L": {
+    "bytes": 2482,
+    "zip_s": 66.88464112952352,
+    "unzip_s": 69.1883468516171,
+    "roundtrip": true
+   },
+   "paq8px -8LT": {
+    "bytes": 2466,
+    "zip_s": 104.36579079926014,
+    "unzip_s": 103.16608489863575,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 287848,
+   "gzip -9": {
+    "bytes": 53886,
+    "zip_s": 0.009933428838849068,
+    "unzip_s": 0.0007534101605415344,
+    "roundtrip": true
+   },
+   "xz -9e": {
+    "bytes": 42348,
+    "zip_s": 0.11502251401543617,
+    "unzip_s": 0.002722654491662979,
+    "roundtrip": true
+   },
+   "brotli -q11": {
+    "bytes": 41027,
+    "zip_s": 0.4438464529812336,
+    "unzip_s": 0.0007631108164787292,
+    "roundtrip": true
+   },
+   "PPMd o32": {
+    "bytes": 39211,
+    "zip_s": 0.032450417056679726,
+    "unzip_s": 0.025185476988554,
+    "roundtrip": true
+   },
+   "zstd -19 + dict": {
+    "bytes": 40551,
+    "zip_s": 0.06917054206132889,
+    "unzip_s": 0.004626307636499405,
+    "roundtrip": true
+   },
+   "paq8px -8L": {
+    "bytes": 25755,
+    "zip_s": 116.52727803587914,
+    "unzip_s": 120.10399823077023,
+    "roundtrip": true
+   },
+   "paq8px -8LT": {
+    "bytes": 25703,
+    "zip_s": 149.8380377087742,
+    "unzip_s": 150.15703949145973,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 216485,
+   "gzip -9": {
+    "bytes": 14744,
+    "zip_s": 0.005448067560791969,
+    "unzip_s": 0.0002639051526784897,
+    "roundtrip": true
+   },
+   "xz -9e": {
+    "bytes": 10004,
+    "zip_s": 0.0941505879163742,
+    "unzip_s": 0.0006921980530023575,
+    "roundtrip": true
+   },
+   "brotli -q11": {
+    "bytes": 10253,
+    "zip_s": 0.37321319244802,
+    "unzip_s": 0.00019415654242038727,
+    "roundtrip": true
+   },
+   "PPMd o32": {
+    "bytes": 11156,
+    "zip_s": 0.0187124814838171,
+    "unzip_s": 0.010824417695403099,
+    "roundtrip": true
+   },
+   "zstd -19 + dict": {
+    "bytes": 9671,
+    "zip_s": 0.07030246593058109,
+    "unzip_s": 0.004415616393089294,
+    "roundtrip": true
+   },
+   "paq8px -8L": {
+    "bytes": 5224,
+    "zip_s": 91.16709458082914,
+    "unzip_s": 86.00171821191907,
+    "roundtrip": true
+   },
+   "paq8px -8LT": {
+    "bytes": 4965,
+    "zip_s": 119.80224337615073,
+    "unzip_s": 119.95133246295154,
+    "roundtrip": true
+   }
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 225216,
+   "gzip -9": {
+    "bytes": 15557,
+    "zip_s": 0.006858328357338905,
+    "unzip_s": 0.00026473961770534515,
+    "roundtrip": true
+   },
+   "xz -9e": {
+    "bytes": 9740,
+    "zip_s": 0.10533508844673634,
+    "unzip_s": 0.0007025599479675293,
+    "roundtrip": true
+   },
+   "brotli -q11": {
+    "bytes": 10112,
+    "zip_s": 0.35948970541357994,
+    "unzip_s": 0.00018144398927688599,
+    "roundtrip": true
+   },
+   "PPMd o32": {
+    "bytes": 10529,
+    "zip_s": 0.01904473640024662,
+    "unzip_s": 0.011068940162658691,
+    "roundtrip": true
+   },
+   "zstd -19 + dict": {
+    "bytes": 9210,
+    "zip_s": 0.06670862436294556,
+    "unzip_s": 0.0045361705124378204,
+    "roundtrip": true
+   },
+   "paq8px -8L": {
+    "bytes": 3090,
+    "zip_s": 89.7691090144217,
+    "unzip_s": 91.47454793937504,
+    "roundtrip": true
+   },
+   "paq8px -8LT": {
+    "bytes": 2986,
+    "zip_s": 123.08456628769636,
+    "unzip_s": 123.71814416348934,
+    "roundtrip": true
+   }
+  }
+ ]
+}

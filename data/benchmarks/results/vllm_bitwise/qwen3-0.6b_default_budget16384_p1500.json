@@ -7,15 +7,15 @@
  "prompt_len": 1500,
  "vllm": "0.31.0",
  "gpu": "NVIDIA H100 80GB HBM3",
- "load_s": 16.420263051986694,
+ "load_s": 18.219468593597412,
  "timing": {
-  "prefill_tokens": 8769,
-  "prefill_s": 1.1871681213378906,
-  "prefill_tok_per_s": 7386.485403699765,
-  "decode_batch5_s": 0.3524010181427002,
-  "decode_batch5_tok_per_s": 1816.1128006186416,
-  "decode_batch1_s": 0.2354564666748047,
-  "decode_batch1_ms_per_tok": 1.8395036458969116
+  "prefill_tokens": 8000,
+  "prefill_s": 0.8566548824310303,
+  "prefill_tok_per_s": 9338.649862471406,
+  "decode_batch5_s": 0.32306742668151855,
+  "decode_batch5_tok_per_s": 1981.0106099954023,
+  "decode_batch1_s": 0.236497163772583,
+  "decode_batch1_ms_per_tok": 1.8476340919733047
  },
  "decode_vs_prefill": [
   {
@@ -29,8 +29,8 @@
    "file": "HDFS_2k.log",
    "prompt_len": 1500,
    "positions": 128,
-   "bitwise_equal": 1,
-   "max_abs_diff": 0.3749971389770508
+   "bitwise_equal": 2,
+   "max_abs_diff": 0.5623531341552734
   },
   {
    "file": "Linux_2k.log",
@@ -45,13 +45,6 @@
    "positions": 128,
    "bitwise_equal": 1,
    "max_abs_diff": 0.7471404075622559
-  },
-  {
-   "file": "gptzip_README.md",
-   "prompt_len": 769,
-   "positions": 128,
-   "bitwise_equal": 1,
-   "max_abs_diff": 0.4985780715942383
   }
  ],
  "decode_vs_prefill_alone": [
@@ -66,8 +59,8 @@
    "file": "HDFS_2k.log",
    "prompt_len": 1500,
    "positions": 128,
-   "bitwise_equal": 1,
-   "max_abs_diff": 0.3749971389770508
+   "bitwise_equal": 2,
+   "max_abs_diff": 0.5623531341552734
   },
   {
    "file": "Linux_2k.log",
@@ -82,13 +75,6 @@
    "positions": 128,
    "bitwise_equal": 1,
    "max_abs_diff": 0.7471404075622559
-  },
-  {
-   "file": "gptzip_README.md",
-   "prompt_len": 769,
-   "positions": 128,
-   "bitwise_equal": 1,
-   "max_abs_diff": 0.4985780715942383
   }
  ],
  "prefill_alone_vs_batched": [
@@ -115,12 +101,6 @@
    "positions": 1627,
    "bitwise_equal": 1627,
    "max_abs_diff": 0.0
-  },
-  {
-   "file": "gptzip_README.md",
-   "positions": 896,
-   "bitwise_equal": 896,
-   "max_abs_diff": 0.0
   }
  ],
  "batch": [
@@ -145,12 +125,6 @@
   {
    "file": "OpenSSH_2k.log",
    "same_tokens": true,
-   "bitwise_equal": 1,
-   "positions": 128
-  },
-  {
-   "file": "gptzip_README.md",
-   "same_tokens": false,
    "bitwise_equal": 1,
    "positions": 128
   }

@@ -1,0 +1,73 @@
+{
+ "data": "pairlogs_long-100k",
+ "env": {
+  "host": "voyage-gpu-9.eu-iceland1-a.compute.internal",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+  "cores_allowed": 8,
+  "torch_threads": 4,
+  "hosts": [
+   "voyage-gpu-9.eu-iceland1-a.compute.internal"
+  ],
+  "slurm_job": "2650689",
+  "set": "table1",
+  "date_utc": "2026-12-04T08:27:39Z"
+ },
+ "llm_load_s": {
+  "GPT-2": 3.032756408676505,
+  "GPT-2 + match": 0.5853414498269558,
+  "SmolLM2-135M": 0.5916331317275763,
+  "SmolLM2-135M + match": 0.48894811049103737,
+  "Qwen3-0.6B": 2.0984951723366976
+ },
+ "rows": [
+  {
+   "file": "entire-97a8457ea218b225.jsonl",
+   "bytes": 100000,
+   "GPT-2": {
+    "bytes": 15666,
+    "zip_s": 152.7977286465466,
+    "unzip_s": 747.0712837763131,
+    "roundtrip": true,
+    "zip_forwards": 258,
+    "unzip_forwards": 33920,
+    "tokens": 33792
+   },
+   "GPT-2 + match": {
+    "bytes": 15129,
+    "zip_s": 152.66463598795235,
+    "unzip_s": 930.0511582735926,
+    "roundtrip": true,
+    "zip_forwards": 258,
+    "unzip_forwards": 33920,
+    "tokens": 33792
+   },
+   "SmolLM2-135M": {
+    "bytes": 11515,
+    "zip_s": 462.0015562437475,
+    "unzip_s": 1832.1136611923575,
+    "roundtrip": true,
+    "zip_forwards": 93,
+    "unzip_forwards": 34424,
+    "tokens": 34411
+   },
+   "SmolLM2-135M + match": {
+    "bytes": 12221,
+    "zip_s": 462.8916042316705,
+    "unzip_s": 1563.7384759671986,
+    "roundtrip": true,
+    "zip_forwards": 93,
+    "unzip_forwards": 34424,
+    "tokens": 34411
+   },
+   "Qwen3-0.6B": {
+    "bytes": 9309,
+    "zip_s": 1677.5067123640329,
+    "unzip_s": 6346.281464686617,
+    "roundtrip": true,
+    "zip_forwards": 61,
+    "unzip_forwards": 31148,
+    "tokens": 31148
+   }
+  }
+ ]
+}

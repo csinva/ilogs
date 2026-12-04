@@ -1,0 +1,49 @@
+{
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca/",
+ "name": "qwen3-0.6b",
+ "data": "swe_chat-10k",
+ "config": {
+  "model": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 8192,
+  "batch_invariant": "1",
+  "start": 151643
+ },
+ "load_s": 43.239864110946655,
+ "slurm_job": "2650610",
+ "files": [
+  {
+   "file": "swe_chat_claude_code.jsonl",
+   "bytes": 10000,
+   "tokens": 3939,
+   "zipped": 1063,
+   "zip_s": 0.07543516159057617,
+   "unzip_s": 21.510295867919922,
+   "roundtrip": true,
+   "bits_per_byte": 0.8504
+  },
+  {
+   "file": "swe_chat_codex.jsonl",
+   "bytes": 10000,
+   "tokens": 2133,
+   "zipped": 1455,
+   "zip_s": 0.04436373710632324,
+   "unzip_s": 11.218570947647095,
+   "roundtrip": true,
+   "bits_per_byte": 1.164
+  }
+ ],
+ "batch": {
+  "files": 2,
+  "bytes": 20000,
+  "tokens": 6072,
+  "zipped": 2518,
+  "zip_s": 0.11774897575378418,
+  "unzip_s": 21.962611198425293,
+  "roundtrip": true,
+  "zip_tok_per_s": 51567.327538344725,
+  "unzip_tok_per_s": 276.46985803014894
+ }
+}

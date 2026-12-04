@@ -6,19 +6,24 @@ columns are stored as int64 when every value round-trips through int. Variants: 
 `line` table, each with zstd (level 22), brotli (11), gzip (9) and snappy compression and dictionary encoding on.
 Classical whole-file compressors (gzip -9, xz -9e, zstd --ultra -22 --long) are measured on the same inputs.
 Zip / unzip times: CPU, in memory, single thread, median of 5, process start excluded. Unzip rebuilds the text.
-Sets: 8k = first 8,000 bytes of each Loghub sample (report 01 Table 1), full = whole 2k-line files; swe_chat and pairlogs =
-the 20-session chat samples (data/<ds>/sample/*.jsonl), each session as its own table with typed columns (data/chat_jsonl.py
-to_table / rebuild), plus all 20 sessions in one table against the classical compressors on the concatenated files.
-Usage: python data/benchmarks/parquet_baseline.py   (writes data/benchmarks/results/parquet_baseline.json)
+Sets (data/benchmarks/datasets.py), one result file each, data/benchmarks/results/parquet/<set>.json (existing sets are skipped
+unless --force): <dataset>-10k = first 10,000 bytes of each sample file (report 01 Table 1; chat prefixes get the classical
+compressors only), loghub-full = whole 2k-line files; swe_chat-sessions and pairlogs-sessions = the 20-session chat samples, each
+session as its own table with typed columns (data/chat_jsonl.py to_table / rebuild), plus all 20 sessions in one table against
+the classical compressors on the concatenated files.
+Usage: python data/benchmarks/parquet_baseline.py [--sets ...] [--force]
 """
-import gzip, io, json, lzma, re, statistics, subprocess, time
+import argparse, gzip, io, json, lzma, re, statistics, subprocess, sys, time
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-DATA = Path("data/sample_texts")
-OUT = Path("data/benchmarks/results/parquet_baseline.json")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from datasets import SETS_10K, split, texts  # noqa: E402
+
+OUT = Path("data/benchmarks/results/parquet")
+SETS = SETS_10K + ["loghub-full", "swe_chat-sessions", "pairlogs-sessions"]
 SYSLOG = (r"^(?P<month>\w{3}) (?P<day>[ \d]\d) (?P<time>\d\d:\d\d:\d\d) (?P<host>\S+) (?P<component>[^\[:]+)"
           r"(?:\[(?P<pid>\d+)\])?: (?P<content>.*)$", "{month} {day} {time} {host} {component}{pidpart}: {content}")
 FORMATS = {
@@ -150,31 +155,22 @@ def run_chat(ds):
 
 
 def main():
-    out = dict(cpu=subprocess.run("lscpu | grep 'Model name'", shell=True, capture_output=True, text=True).stdout.split(":")[1].strip(),
-               pyarrow=pa.__version__, sets={})
-    for sname in ("8k", "full"):
-        rows = []
-        names = list(FORMATS) + (sorted(p.name for p in DATA.glob("swe_chat_*.jsonl")) + sorted(p.name for p in DATA.glob("pairlogs_*.jsonl"))
-                                 if sname == "8k" else [])
-        for name in names:
-            b = (DATA / name).read_bytes()
-            text = (b[:8000] if sname == "8k" else b).decode("utf-8", "ignore")
-            rows.append(run_file(name, text))
-            if not rows[-1]["parquet"]:
-                continue
-            best = min(rows[-1]["parquet"].items(), key=lambda kv: kv[1]["bytes"])
-            print(sname, name, rows[-1]["bytes"], "unparsed", rows[-1]["unparsed_lines"], "best parquet", best[0], best[1]["bytes"],
-                  "zstd-22", rows[-1]["classical"]["zstd --ultra -22 --long"]["bytes"],
-                  "all roundtrip", all(v["roundtrip"] for v in {**rows[-1]["parquet"], **rows[-1]["classical"]}.values()))
-        out["sets"][sname] = rows
-    for ds in ("swe_chat", "pairlogs"):
-        out["sets"][ds] = rows = run_chat(ds)
-        r = rows[-1]
-        print(ds, r["bytes"], "best parquet", min((v["bytes"], k) for k, v in r["parquet"].items()), "zstd-22",
-              r["classical"]["zstd --ultra -22 --long"]["bytes"], "all roundtrip",
-              all(v["roundtrip"] for x in rows for v in {**x["parquet"], **x["classical"]}.values()))
-    OUT.write_text(json.dumps(out, indent=1))
-    print("wrote", OUT)
+    ap = argparse.ArgumentParser(); ap.add_argument("--sets", nargs="+", default=SETS); ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    cpu = subprocess.run("lscpu | grep 'Model name'", shell=True, capture_output=True, text=True).stdout.split(":")[1].strip()
+    OUT.mkdir(parents=True, exist_ok=True)
+    for sname in a.sets:
+        fn = OUT / f"{sname}.json"
+        if fn.exists() and not a.force:
+            print("skip", sname); continue
+        ds, cut = split(sname)
+        if cut == "sessions":
+            rows = run_chat(ds)
+        else:
+            rows = [run_file(name, b.decode("utf-8", "ignore")) for name, b in texts(sname).items()]
+        ok = all(v["roundtrip"] for x in rows for v in {**x["parquet"], **x["classical"]}.values())
+        fn.write_text(json.dumps(dict(data=sname, cpu=cpu, pyarrow=pa.__version__, rows=rows), indent=1))
+        print("wrote", fn, len(rows), "rows; all round trips:", ok)
 
 
 if __name__ == "__main__":
