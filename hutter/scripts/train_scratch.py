@@ -9,6 +9,8 @@ from 8 to 1 (cosine), then cosine to 0.025; Muon (wd 0.1, momentum 0.95) on bloc
 Batches: upstream's (2^20 tokens per step as 8 micro batches of 131,072 positions, articles never split).
 Speed (same math as upstream): torch.compile, fastloader.ProcessLoader with pack micro batches per forward,
 batched Muon. Throughput and MFU are logged; FLOPs count every layer evaluation (shared weights counted per use).
+Resumable: every --ckpt-every steps <out>/ckpt.pt (model, both optimizers, step, elapsed time) is written atomically,
+and a rerun with the same --out continues from it (the loader skips the batches already trained on).
 At the end: cross entropy on the whole data dir in eval mode (eval_model.py's ordered pass), saved with the config.
 Run from the upstream work dir:  python train_scratch.py --data DIR --out DIR [--epochs E] [--set k=v ...]
 """
@@ -39,6 +41,7 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--seed', type=int, default=0)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--log-every', type=int, default=50)
+p.add_argument('--ckpt-every', type=int, default=500, help='steps between resumable checkpoints (<out>/ckpt.pt); 0 = none')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
 
@@ -116,7 +119,10 @@ kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{ar
           max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1)
 if not args.pack:
     args.pack = 4 if cfg.n_layers <= 12 else 2 if cfg.n_layers <= 24 else 1
-data = fastloader.ProcessLoader(kw, dev, pack=args.pack, workers=args.workers, slots=2 * args.workers)
+CK = f'{args.out}/ckpt.pt'
+ck = torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK) else None
+start_step = ck['step'] if ck else 0
+data = fastloader.ProcessLoader(kw, dev, pack=args.pack, workers=args.workers, slots=2 * args.workers, start=start_step)
 stop_frac = args.epochs / math.ceil(args.epochs)
 
 
@@ -136,10 +142,20 @@ ocfg = OptimizerConfig(learning_rate_multiplier_schedule=sched,
                        adamw_config=AdamWConfig(base_learning_rate=args.lr, weight_decay=0.01, betas=(0.95, 0.99)))
 opt = O.make_optimizers(model, ocfg)
 fastpath.use_batched_muon(opt)
+if ck:
+    model.load_state_dict(ck['model']); opt.second_order.load_state_dict(ck['muon']); opt.adamw.load_state_dict(ck['adamw'])
+    print(f'resumed from step {start_step} ({ck["elapsed_s"] / 60:.1f} min trained)', flush=True)
 
-log = open(f'{args.out}/train.jsonl', 'w')
+
+def save_ckpt(step):
+    torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
+                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1), CK + '.tmp')
+    os.replace(CK + '.tmp', CK)
+
+log = open(f'{args.out}/train.jsonl', 'a' if ck else 'w')
 model.train()
-step, toks_total, t_start, t_meas, toks_meas = 0, 0, time.perf_counter(), None, 0
+step, toks_total, t_start, t_meas, toks_meas = start_step, 0, time.perf_counter(), None, 0
+prev_elapsed, segments = (ck['elapsed_s'], ck['segments']) if ck else (0.0, 0)
 it = iter(data)
 for batch in it:
     if batch.fraction_done > stop_frac + 1e-9:
@@ -154,7 +170,7 @@ for batch in it:
         total += loss.detach(); unmasked += mb.loss_mask.sum(); toks += mb.input_tokens.numel()
     opt.step(); opt.zero_grad()
     toks_total += toks
-    if step == 20:  # measure throughput after compilation / warmup
+    if step == start_step + 20:  # measure throughput after compilation / warmup (of this segment)
         torch.cuda.synchronize(); t_meas, toks_meas = time.perf_counter(), toks_total
     if step % args.log_every == 0 or batch.is_last:
         rec = dict(step=step, frac=batch.fraction_done / stop_frac, lr_mult=lrs.multiplier, loss=float(total / unmasked),
@@ -162,6 +178,8 @@ for batch in it:
         log.write(json.dumps(rec) + '\n'); log.flush()
         print(json.dumps(rec), flush=True)
     step += 1
+    if args.ckpt_every and step % args.ckpt_every == 0 and not batch.is_last:
+        save_ckpt(step)
 torch.cuda.synchronize()
 t_end = time.perf_counter()
 tps = (toks_total - toks_meas) / (t_end - t_meas) if t_meas else float('nan')
@@ -181,7 +199,8 @@ with torch.inference_mode():
                             output_tokens=mb.output_tokens, cumulative_sequence_lengths=mb.cumulative_sequence_lengths,
                             override_window_size=None))
         n_pred += int(mb.loss_mask.sum())
-res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=t_end - t_start,
+res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=prev_elapsed + t_end - t_start,
+           segments=segments + 1, resumed_from_step=start_step,
            tokens_per_s=tps, flops_per_token=fpt, mfu=tps * fpt / 989.4e12, matmul_weights_used_per_token=n_used,
            params_total=n_total, adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
            eval_predicted_tokens=n_pred, eval_nats=nats, nats_per_token=nats / n_pred, eval_s=time.perf_counter() - te,

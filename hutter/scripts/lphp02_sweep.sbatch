@@ -25,11 +25,12 @@ if [ -n "${WARM:-}" ]; then echo "warming page cache for ${DATA}"; cat ${DATA}/p
 while IFS=$'\t' read -r name a; do
   [ -z "$name" ] || [[ "$name" == \#* ]] && continue
   [ -n "${ONLY:-}" ] && [ "$name" != "$ONLY" ] && continue
+  [ -f $R/runs/scratch/$name/result.json ] && { echo "skip $name (done)"; continue; }  # resubmission resumes the rest
   i=$((i + 1))
   if [ $i -gt $NG ]; then wait -n; fi
   g=0; until mkdir $LOCK/$g 2>/dev/null; do g=$(((g + 1) % NG)); done
   OUT=$R/runs/scratch/$name; mkdir -p $OUT
-  ( CUDA_VISIBLE_DEVICES=$g eval "$PY $S/train_scratch.py --data \${DATA:-$R/data-5} --out $OUT $a" > $OUT/log.txt 2>&1
+  ( CUDA_VISIBLE_DEVICES=$g eval "$PY $S/train_scratch.py --data \${DATA:-$R/data-5} --out $OUT $a" >> $OUT/log.txt 2>&1
     grep -h '^RESULT ' $OUT/log.txt | cut -c8- >> $RES
     echo "$(TZ=America/New_York date +%H:%M) done $name (gpu $g): $(grep -o '"nats_per_token": [0-9.]*' $OUT/result.json 2>/dev/null || tail -2 $OUT/log.txt)"
     rmdir $LOCK/$g ) &

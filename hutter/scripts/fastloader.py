@@ -40,7 +40,7 @@ def _wait(sem, parent):
             os._exit(1)
 
 
-def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent):
+def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, start=0):
     kw = dict(kw, device=torch.device('cpu'), rank=0, world_size=1)
     ds = CollatedArticlesDataLoader(**kw)
     L, V = ds.micro_batch_tokens, ds.vocabulary_size
@@ -58,7 +58,7 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent):
             done += 1
             mine = index % W == w
             index += 1
-            if not mine:
+            if not mine or index - 1 < start:  # batches before `start` (resume) are skipped without reading them
                 continue
             slot = (index - 1) % n_slots
             _wait(free_sems[slot], parent)
@@ -102,7 +102,8 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent):
 
 
 class ProcessLoader:
-    def __init__(self, loader_kwargs: dict, device, pack: int = 1, workers: int = 3, slots: int = 6):
+    def __init__(self, loader_kwargs: dict, device, pack: int = 1, workers: int = 3, slots: int = 6, start: int = 0):
+        self.start = start  # first batch index to yield (resume after `start` optimizer steps)
         self.kw = dict(loader_kwargs)
         self.device = device
         self.pack = pack
@@ -134,7 +135,7 @@ class ProcessLoader:
         torch.cuda.cudart().cudaHostRegister(host.data_ptr(), host.numel(), 0)
         free = [ctx.Semaphore(1) for _ in range(self.S)]
         q = ctx.Queue()
-        procs = [ctx.Process(target=_worker, args=(w, self.W, self.kw, shm.name, self.S, free, q, self.M, self.pack, os.getpid()),
+        procs = [ctx.Process(target=_worker, args=(w, self.W, self.kw, shm.name, self.S, free, q, self.M, self.pack, os.getpid(), self.start),
                              daemon=True) for w in range(self.W)]
         # spawned children re-import the parent's __main__ unless it is hidden (train_bench.py and the recipes run their
         # work at import time); the worker only needs this module
@@ -152,7 +153,7 @@ class ProcessLoader:
         pending, prev = {}, None
         L, V, M, G = self.L, self.V, self.M, self.pack
         try:
-            for i in range(self.total):
+            for i in range(self.start, self.total):
                 while i not in pending:
                     try:
                         msg = q.get(timeout=30)
