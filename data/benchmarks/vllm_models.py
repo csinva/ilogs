@@ -12,6 +12,7 @@ warm-up failed is skipped, so adding a dataset runs only that dataset.
 
 Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_models.sbatch):
   python data/benchmarks/vllm_models.py [--sets loghub-10k ...] [--force] Qwen/Qwen3-0.6B HuggingFaceTB/SmolLM2-135M ...
+A model "repo@fp8" loads the bf16 weights quantized by vLLM (quantization="fp8"; the result file keeps the suffix).
 """
 import argparse, json, os, subprocess, sys, time, traceback
 from pathlib import Path
@@ -25,7 +26,7 @@ TIMEOUT = 1800
 
 
 def path(repo):
-    return OUT / (repo.replace("/", "--") + ".json")
+    return OUT / (repo.replace("/", "--") + ".json")  # repo@fp8 (online quantization) -> Qwen--Qwen3-0.6B-Base@fp8.json
 
 
 def err(e):
@@ -36,6 +37,8 @@ def one(repo, sets):
     """Run one model on the given sets; print one JSON line prefixed with RESULT."""
     job = os.environ.get("SLURM_JOB_ID")
     res = dict(model=repo, slurm_job=job, sets={})
+    repo, _, quant = repo.partition("@")  # "repo@fp8": vLLM quantizes the bf16 weights when loading (quantization="fp8")
+    kw = dict(quantization=quant) if quant else {}
     try:
         import torch
         from transformers import AutoConfig
@@ -46,7 +49,7 @@ def one(repo, sets):
         segment = min(8192, ctx - 2)
         t = time.time()
         res["stage"] = "engine"
-        coder = VllmCoder(repo, segment=segment, budget=8192)
+        coder = VllmCoder(repo, segment=segment, budget=8192, **kw)
         res.update(segment=segment, load_s=time.time() - t, config=coder.config, stage="warm-up round trip")
         warm = ["", "a", "Dec 10 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186\n" * 20]
         if coder.decompress_many(coder.compress_many(warm)) != warm:

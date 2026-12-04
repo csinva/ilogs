@@ -1,4 +1,4 @@
-"""Render report 01 Sec. 1.1-1.5: induction lookup, chunked zip, attention sinks (Table 2), minified JSON and the token match
+"""Render report 01 Sec. 1.1-1.6: GPU models, induction lookup, chunked zip, attention sinks (Table 2), minified JSON and the token match
 model, each with its result on the long-context benchmark of Table 1 (data/benchmarks/long_bench_table.py) as the change
 against the one-forward zip baseline.
 
@@ -89,7 +89,7 @@ def sink_section():
                      + "".join(f"<td>{v[k]:.3f}</td>" if k in v else "<td>&ndash;</td>" for k in sinks) + "</tr>"
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
-    html = f'''<div class=wide><table id=tab-2><caption><b>Table 2.</b> Attention sinks (<a href="#sec-1-3">Sec. 1.3</a>): compression ratio
+    html = f'''<div class=wide><table id=tab-2><caption><b>Table 2.</b> Attention sinks (<a href="#sec-1-4">Sec. 1.4</a>): compression ratio
 (input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
 {DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
 against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
@@ -100,10 +100,66 @@ against no sink (blue: higher). Second line: total zip s (model load excluded); 
     if ch and small:
         html += (f"<ul><li><b>No gain:</b> keeping the first 4 tokens changes the compression ratio by at most "
                  f"{max(small):.2f}% in every setting, and keeping 256 raises it by at most {max(x for *_, k, x in ch if k == 256):.2f}% and lowers it by up to "
-                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> a rebuild runs a fresh prefill over the kept tokens, so whatever token comes first serves as the attention sink, and kept early tokens only take room from recent text. The KV cache shift keeps entries computed mid-sequence instead, and there 4 sink tokens are needed (<a href=\"#sec-1-6\">Sec. 1.6</a>).</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
+                 f"{-worst[3]:.2f}% ({'1 MB' if worst[0].endswith('1m') else '100 KB'}, window {worst[1]:,}).</li><li><b>Why:</b> a rebuild runs a fresh prefill over the kept tokens, so whatever token comes first serves as the attention sink, and kept early tokens only take room from recent text. The KV cache shift keeps entries computed mid-sequence instead, and there 4 sink tokens are needed (<a href=\"#sec-1-7\">Sec. 1.7</a>).</li><li><b>Window size matters more:</b> a larger window helps far more (ratio "
                  f"{done[(SETS1M, 2048, 0)]['ratio']:.2f} with 2,048 tokens against {done[(SETS1M, 8192, 0)]['ratio']:.2f} with 8,192 at 1 MB), "
                  f"at 2.6x the zip time.</li></ul>") if (SETS1M, 2048, 0) in done and (SETS1M, 8192, 0) in done else ""
     return html, f"attention-sink ablation: {cost_txt} (jobs {jobs})"
+
+
+def gpu_models_section():
+    """Sec. 1.1: the GPU models; Qwen3-0.6B against Qwen3-0.6B-Base on the 1 MB inputs (Table 1's 8,192-token segments) and on
+    the 10 KB inputs of Sec. 2 (data/benchmarks/results/vllm_models/), the failures from report 00 Table 1."""
+    from long_bench_table import DEFAULT_GPU, GREF, PARTS, PLAIN_GPU, load_gpu
+    from sec1_data import GROUPS
+    G = load_gpu()
+    def one(model):
+        return {p: G.get((p, (GREF, 0, model))) for p in PARTS}
+    a, b = one(PLAIN_GPU), one(DEFAULT_GPU)
+    if any(v is None for v in list(a.values()) + list(b.values())):
+        return "<h3 id=sec-1-1>1.1 GPU models</h3>\n<p>Running.</p>\n"
+    def r(g):
+        return gm([f["ratio"] for f in g["files"].values()])
+    NM = {"enwik8": "enwik8", "pairlogs": "PairLogsLong"}
+    mb = "; ".join(f"{NM[p]} {r(a[p]):.2f} to {r(b[p]):.2f} {dd(r(b[p]), r(a[p]), False, '{:+.1f}%')}" for p in PARTS)
+    zt = "; ".join(f"{NM[p]}: zip {dd(b[p]['batch']['zip_s'], a[p]['batch']['zip_s'], True, '{:+.0f}%')}, "
+                   f"unzip {dd(b[p]['batch']['unzip_s'], a[p]['batch']['unzip_s'], True, '{:+.0f}%')}" for p in PARTS)
+    files = [f for _, fs in GROUPS for f in fs]
+    def small(repo, full=False):
+        x = json.loads((Path("data/benchmarks/results/vllm_models") / f"{repo.replace('/', '--')}.json").read_text())
+        r = gm([v["bytes"] / v["zipped"] for st in x["sets"].values() for k, v in st.get("files", {}).items() if k in files])
+        return (r, x["slurm_job"], sum(st["unzip_s"] for st in x["sets"].values())) if full else (r, x["slurm_job"])
+    (sa, ja), (sb, jb) = small(f"Qwen/{PLAIN_GPU}"), small(f"Qwen/{DEFAULT_GPU}")
+    jobs = {str(g["slurm_job"]) for g in list(a.values()) + list(b.values())} | {str(ja), str(jb)}
+    # quantization: FP8 (vLLM online on the base model; Qwen's FP8 checkpoint of the instruct model) against its bf16 model
+    qs = []
+    for q, ref, name in ((f"Qwen/{DEFAULT_GPU}@fp8", f"Qwen/{DEFAULT_GPU}", f"{DEFAULT_GPU} quantized to FP8 by vLLM (<code>quantization=\"fp8\"</code>)"),
+                         ("Qwen/Qwen3-0.6B-FP8", f"Qwen/{PLAIN_GPU}", f'Qwen&rsquo;s <a href="https://huggingface.co/Qwen/Qwen3-0.6B-FP8">Qwen3-0.6B-FP8</a> (against {PLAIN_GPU})')):
+        (rq, jq, uq), (rr, _, ur) = small(q, True), small(ref, True)
+        jobs.add(str(jq))
+        qs.append(f"{name}: ratio {rr:.2f} to {rq:.2f} {dd(rq, rr, False, '{:+.1f}%')}, unzip {dd(uq, ur, True, '{:+.0f}%')}")
+    fp8 = DEFAULT_GPU + "@fp8"
+    mbq = []
+    for sg in sorted({k[1][0] for k in G if k[1][2] == fp8}, reverse=True):
+        q = {p: G.get((p, (sg, 0, fp8))) for p in PARTS}; ref = {p: G.get((p, (sg, 0, DEFAULT_GPU))) for p in PARTS}
+        if any(v is None for v in list(q.values()) + list(ref.values())):
+            continue
+        jobs |= {str(g["slurm_job"]) for g in q.values()}
+        mbq.append(f"{sg:,}-token segments: " + "; ".join(
+            f"{NM[p]} ratio {dd(r(q[p]), r(ref[p]), False, '{:+.1f}%')}, zip {dd(q[p]['batch']['zip_s'], ref[p]['batch']['zip_s'], True, '{:+.0f}%')}, "
+            f"unzip {dd(q[p]['batch']['unzip_s'], ref[p]['batch']['unzip_s'], True, '{:+.0f}%')}" for p in PARTS))
+    mbtxt = (f" On the 1 MB inputs of <a href=\"#tab-1\">Table 1</a>, FP8 against bf16 {DEFAULT_GPU} at the same segment length: " + "; ".join(mbq)
+             + ". So bf16 stays the default: at this scale FP8 costs 0.5% of ratio and is not faster, likely because a 0.6B model in large batches is limited by "
+             "other work than reading weights, and FP8 adds a quantization step for the activations of every matrix multiply.") if mbq else ""
+    jobs = sorted(jobs)
+    return f'''<h3 id=sec-1-1>1.1 GPU models</h3>
+<ul>
+<li><b>Question:</b> which language model to run in the vLLM coder of <a href="#sec-3">Sec. 3</a>. A model qualifies only if unzip reproduces zip&rsquo;s probabilities bit for bit on the GPU; <a href="00_algorithm.html#tab-1">report 00, Table 1</a> lists every model tried and why the others fail (GPT-2, GPT-2 XL, SmolLM2-135M, granite-4.0-350m and the integer quantizations of Qwen3-0.6B: unzip diverges from zip; Qwen3.5-0.8B: the engine refuses batch-invariant mode).</li>
+<li><b>Instruct against base:</b> <a href="https://huggingface.co/Qwen/{PLAIN_GPU}">{PLAIN_GPU}</a> (instruction tuned) and <a href="https://huggingface.co/Qwen/{DEFAULT_GPU}">{DEFAULT_GPU}</a> (the same architecture and tokenizer before instruction tuning), the same coder and settings on one H100.</li>
+<li><b>Result:</b> the base model compresses better on every set. Ratio on the 1 MB inputs of <a href="#tab-1">Table 1</a> (8,192-token segments): {mb}. On the eight 10 KB log and chat inputs of <a href="#sec-2">Sec. 2</a>: {sa:.1f} to {sb:.1f} {dd(sb, sa, False, '{:+.1f}%')}, geometric means. Time changes little ({zt}). The likely reason: instruction tuning moves probability toward chat replies and away from plain text, and logs and wiki text are plain text.</li>
+<li><b>Quantization</b> (10 KB inputs; unzip: summed over the three sets, bf16 and FP8 timed in separate jobs on H100s): FP8 weights and activations round-trip and cost almost no ratio. {"; ".join(qs)}.{mbtxt} Integer weight-only quantization (Qwen&rsquo;s GPTQ int8, RedHat&rsquo;s w4a16 int4) does not round-trip: unzip diverges in the warm-up (<a href="00_algorithm.html#tab-1">report 00, Table 1</a>).</li>
+<li><b>Status:</b> {DEFAULT_GPU} is the GPU model of <a href="#tab-1">Table 1</a> and <a href="#fig-1">Fig. 1</a>; slurm jobs {", ".join(jobs)}.</li>
+</ul>
+'''
 
 
 def gm(xs):
@@ -132,28 +188,28 @@ def main():
     S100 = {k: stats(v) for k, v in load(RES100).items()}   # 100 KB inputs: induction lookup and chunked zip, not run at 1 MB
     sink, sink_cost = sink_section()
     body = f'''{START}
-<h3 id=sec-1-1>1.1 Induction lookup coding</h3>
+{gpu_models_section()}<h3 id=sec-1-2>1.2 Induction lookup coding</h3>
 <ul>
 <li><b>Idea:</b> a forward over a few tokens costs little more than over one, so both sides guess the next K&minus;1 tokens from the latest earlier occurrence of the last few coded tokens, check them in one forward and code tokens while the guesses hold. Both sides issue identical model calls, so it is lossless by construction (<code>induction_lookup=K</code>, <code>logpile/induction_lookup.py</code>; <a href="00_algorithm.html#sec-2-1">report 00</a>).</li>
 <li><b>Result: did not work</b> (K=16, on the 100 KB inputs of the earlier benchmark, change against the one-forward zip): {effect(S100, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it; not run on the 1 MB inputs of <a href="#tab-1">Table 1</a>.</li>
 </ul>
-<h3 id=sec-1-2>1.2 Chunked parallel zip</h3>
+<h3 id=sec-1-3>1.3 Chunked parallel zip</h3>
 <ul>
 <li><b>Idea:</b> zip scores C tokens per forward in fixed-shape chunks, so every forward has a shape unzip can reproduce; unzip guesses a chunk by induction lookup and re-runs it after a wrong guess (<code>chunk=C</code>, <code>logpile/parallel.py</code>).</li>
 <li><b>Result: did not work</b> (C=32, on the 100 KB inputs, change against the one-forward zip): {effect(S100, "chunk")}; not run at 1 MB. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
 </ul>
-<h3 id=sec-1-3>1.3 Attention sinks</h3>
+<h3 id=sec-1-4>1.4 Attention sinks</h3>
 <ul>
 <li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content; <code>sink=S</code> keeps the first S tokens in every rebuilt window (S is stored in the header).</li>
 <li><b>Result</b> (S=4, <a href="#tab-1">Table 1</a>): {effect(S, "sink")}; <a href="#tab-2">Table 2</a> adds sink 256, window 2,048 and the first 1 MB.</li>
 </ul>
 {sink}
-<h3 id=sec-1-4>1.4 Minified JSON</h3>
+<h3 id=sec-1-5>1.5 Minified JSON</h3>
 <ul>
 <li><b>Idea:</b> the sessions are JSON Lines written with the <code>json.dumps</code> default separators (<code>", "</code>, <code>": "</code>), which can be removed before compression and restored byte for byte (<code>datasets.minify</code> / <code>unminify</code>; JSON nested inside strings is left alone).</li>
 <li><b>Result</b> (PairLogsLong, <a href="#tab-1">Table 1</a>; ratio against the stored bytes): {effect(S, "minify")}.</li>
 </ul>
-<h3 id=sec-1-5>1.5 Token match model</h3>
+<h3 id=sec-1-6>1.6 Token match model</h3>
 <ul>
 <li><b>Idea:</b> as in lpaq and cmix, look up the last 3 tokens in the whole coded history, beyond the context window, and add probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (<code>match=True</code>, <code>MatchModel</code> in <code>logpile/_batch.py</code>; integer state and one float32 addition, so zip and unzip stay identical).</li>
 <li><b>Result</b> (<a href="#tab-1">Table 1</a>): {effect(S, "match")}. SmolLM2&rsquo;s window already holds the recent repeats, and the boost takes probability mass from its better guesses; off.</li>
@@ -167,7 +223,7 @@ def main():
     else:
         a = b = html.index("<h2 id=sec-next-steps>")
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 1.1-1.5;", sink_cost)
+    print("wrote Sec. 1.1-1.6;", sink_cost)
 
 
 if __name__ == "__main__":

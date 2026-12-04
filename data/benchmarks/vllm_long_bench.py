@@ -11,7 +11,7 @@ TFLOP/s bf16) and the round trip of every input.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
 One result file per part, segment length, primer and model: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>][__<model>].json
-(no model suffix for Qwen3-0.6B)
+(no model suffix for Qwen3-0.6B; --quantization fp8 adds @fp8 to the model)
 (--force reruns); --size 1m: the 1 MB inputs, in results/vllm_long_1m/.
 Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_long.sbatch):
   python data/benchmarks/vllm_long_bench.py --model PATH --segment 2048 [--budget 16384] [--max-seqs 1024]
@@ -36,13 +36,15 @@ def main():
     ap.add_argument("--prime", type=int, default=0, help="primer tokens per input (VllmCoder prime=K)")
     ap.add_argument("--out", default=None, help="results directory (default by --size; profiling runs: results/vllm_long_profile)")
     ap.add_argument("--size", choices=SIZES, default="100k", help="input length: 100k (default) or 1m (10x)")
+    ap.add_argument("--quantization", default=None, help="vLLM online quantization of the bf16 weights (e.g. fp8); file suffix @<q>")
     a = ap.parse_args()
     a.out = a.out or str(OUTS[a.size])
     import torch
     from logpile import vllm_coder
     from logpile.vllm_coder import VllmCoder
     t = time.time()
-    coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime)
+    coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime,
+                      **(dict(quantization=a.quantization) if a.quantization else {}))
     load_s = time.time() - t
     warm = ["", "a", "Dec 10 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186\n" * 20]
     assert coder.decompress_many(coder.compress_many(warm)) == warm
@@ -50,6 +52,7 @@ def main():
     for part in a.parts:
         name = os.path.basename(os.path.normpath(a.model))  # model directory name; snapshot paths: the repo dir two levels up
         name = Path(a.model).parents[1].name.split("--", 2)[-1] if name and len(name) == 40 and "snapshots" in a.model else name
+        name += f"@{a.quantization}" if a.quantization else ""
         tag = "" if name in ("Qwen3-0.6B", "") else f"__{name}"  # Qwen3-0.6B (the default) keeps the plain file names
         fn = out / f"{part}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}{tag}.json"
         if fn.exists() and not a.force:

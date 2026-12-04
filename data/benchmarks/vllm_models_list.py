@@ -25,6 +25,8 @@ CANDIDATES = {
 # models tested (CPU and/or GPU): parameters, context window in tokens
 MODELS = {"openai-community/gpt2": ("124M", "1,024"), "openai-community/gpt2-xl": ("1.5B", "1,024"),
           "HuggingFaceTB/SmolLM2-135M": ("135M", "8,192"), "Qwen/Qwen3-0.6B": ("0.6B", "40,960"), "Qwen/Qwen3-0.6B-Base": ("0.6B", "32,768"),
+          "Qwen/Qwen3-0.6B-Base@fp8": ("0.6B", "32,768"), "Qwen/Qwen3-0.6B-FP8": ("0.6B", "40,960"),
+          "Qwen/Qwen3-0.6B-GPTQ-Int8": ("0.6B", "40,960"), "RedHatAI/Qwen3-0.6B-quantized.w4a16": ("0.6B", "40,960"),
           "ibm-granite/granite-4.0-350m": ("350M", "32,768"), "Qwen/Qwen3.5-0.8B": ("0.8B", "")}
 CPU_REPO = {"GPT-2": "openai-community/gpt2", "SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "Qwen3-0.6B": "Qwen/Qwen3-0.6B"}
 TOGGLE = ('<a href="#tab-1-notes" style="white-space:nowrap" onclick="event.preventDefault();event.stopPropagation();'
@@ -33,11 +35,13 @@ TOGGLE = ('<a href="#tab-1-notes" style="white-space:nowrap" onclick="event.prev
 # known without a run in vllm_models.py
 KNOWN_FAIL = {"Qwen/Qwen3.5-0.8B": "engine refuses to start: no batch-invariant Gated DeltaNet kernels "
                                     "(<a href=\"01_basic_benchmarking.html#sec-3-2\">report 01, Sec. 3.2</a>)"}
-EXPLAIN = {}  # extra per-model detail after the divergence explanation
+EXPLAIN = {m: "; likely its integer weight-only matrix-multiply kernels are not batch-invariant"
+           for m in ("Qwen/Qwen3-0.6B-GPTQ-Int8", "RedHatAI/Qwen3-0.6B-quantized.w4a16")}  # extra detail after the divergence explanation
 
 
 def link(repo):
-    return f'<a href="https://huggingface.co/{repo}">{repo.split("/")[1]}</a>'
+    repo, _, q = repo.partition("@")  # repo@fp8: the bf16 checkpoint quantized by vLLM when loading
+    return f'<a href="https://huggingface.co/{repo}">{repo.split("/")[1]}</a>' + (f" ({q.upper()} by vLLM)" if q else "")
 
 
 BITWISE = {"HuggingFaceTB/SmolLM2-135M": "smollm2-135m_bi"}  # runs in data/benchmarks/results/vllm_bitwise/summary.json
