@@ -98,8 +98,8 @@ def fig1(R, b):
             continue
         _, _, _, tot = net(r, b)
         pts.append((n, cpu_cost(r, b), tot))
-    W, H, L, T, Rm, Bm = 680, 320, 60, 16, 70, 40
-    xs = [1.0, 2.0]; ys = [min(p[2] for p in pts + [("", 0, 0)]) - 0.5, max(p[2] for p in pts) + 0.5]
+    W, H, L, T, Rm, Bm = 720, 330, 60, 16, 80, 40
+    xs = [0.95, 2.15]; ys = [min(p[2] for p in pts + [("", 0, 0)]) - 0.5, max(p[2] for p in pts) + 0.5]
     X = lambda v: L + (v - xs[0]) / (xs[1] - xs[0]) * (W - L - Rm)
     Y = lambda v: T + (ys[1] - v) / (ys[1] - ys[0]) * (H - T - Bm)
     g = []
@@ -154,7 +154,7 @@ def profile_breakdown(path):
 
 
 def render():
-    R = runs()
+    R = {k: v for k, v in runs().items() if not k.startswith("smoke")}
     b = R["base12"]
     ev = {r.get("tag"): r for r in jl(f"{RES}/eval.jsonl")}
     full = ev["base-full"]
@@ -212,7 +212,7 @@ def render():
     e128 = net(R["base12_e128"], b)
     gpu_h = sum(r["train_wall_s"] + r["eval_s"] for r in R.values()) / 3600
     summary = (
-        f"On data-5, 15 from-scratch training runs of fx2-cmix-T's 6M-parameter transformer (64 epochs, the record's schedule "
+        f"On data-5, {sum(1 for n in R if not n.startswith('smoke'))} from-scratch training runs of fx2-cmix-T's 6M-parameter transformer (64 epochs, the record's schedule "
         f"scaled down) compare looped variants with the record's architecture (base12, {b['nats_per_token']:.4f} nats/token). "
         f"Reusing blocks to save weights costs far more in loss than it saves in bytes (+3.0 to +7.3 MB of S at the contest's scale). "
         f"Running blocks again for extra compute helps little: the best looped model within the CPU limit, {best_loop['out'].split('/')[-1]}, "
@@ -249,9 +249,11 @@ below 0 is better than the record's architecture. Hover a point for its layout.<
 <p>Three results. (1) Sharing blocks to save weights loses: halving the distinct blocks saves 2.9 MB of weights but costs about 7 MB of
 code. (2) A second pass over the same blocks adds little: the full second pass (u12x2, 2x CPU) gains only
 {net(R['u12x2'], b)[0]:+.4f} nats/token, and repeating early or middle layers hurts. (3) For the same 1.33x CPU, four new layers (base16) gain
-{b16[0]:+.4f}, more than 10x the loop's gain, and stay ahead after paying {b16[2]:.2f} MB for their weights. The loop lacks capacity, not
-compute; per-pass adapters (<code>hutter/scripts/pass_adapters.py</code>: a rank-r MLP per repeated evaluation, zero-initialised) give each
-repeated pass its own parameters; their effect on their own is the base12_a64 control.</p>
+{b16[0]:+.4f}, more than 10x the loop's gain, and stay ahead after paying {b16[2]:.2f} MB for their weights. (4) Giving each repeated pass its own parameters (<code>hutter/scripts/pass_adapters.py</code>: a rank-r
+MLP next to each repeated evaluation, zero-initialised) helps a little: u12p4 with rank-256 adapters gains {net(R['u12p4_a256'], b)[0]:+.4f}
+({net(R['u12p4_a256'], b)[3]:+.2f} MB), but the same rank-64 adapters on the plain 12-layer model (base12_a64, no loop) already gain
+{net(R['base12_a64'], b)[0]:+.4f}, so the loop and the adapters add up rather than help each other. Within the CPU limit, no looped model
+comes close to spending the same CPU time on distinct layers.</p>
 
 <h2 id=sec-2>2. Training length</h2>
 <table id=tab-2><caption><b>Table 2.</b> base12 trained for more epochs of data-5 (same schedule shape). Diffs and code MB against 64 epochs (shaded).</caption>
@@ -280,8 +282,10 @@ differ by about 0.4% from nondeterministic kernels).</caption>
 <tr><th>variant</th><th>M tokens/s</th><th>GiB</th><th>&Delta; loss</th><th>&Delta; grad norm</th><th>same math</th></tr>{t4}</table>
 <p>Upstream checkpoints activations to fit 32 GB GPUs; without it QAT runs 1.35x faster with pack 2. torch.compile would give 4.8x,
 but the compiled QAT model computes a 2.4% higher loss and 3.4x larger gradients, even with emulate_precision_casts and with the
-fake-quantization function kept outside the graph; aot_eager (no inductor) matches. The cause is in inductor's code for some other part of the
-quantized model and is still open.</p>
+fake-quantization function kept outside the graph; aot_eager (no inductor) matches. Compiling one kind of module at a time
+(<code>hutter/scripts/qat_compile_diag.py</code>) reproduces the whole offset with the quantized linear layers alone (+2.5%) and +0.9% with the
+quantizer modules alone; rounding the bf16 scales through a bit-level view (<code>qat_compile_fix.py</code>) does not remove it. The cause is
+still open, so QAT runs eager.</p>
 
 <h2 id=sec-4>4. Next steps</h2>
 <ul>
