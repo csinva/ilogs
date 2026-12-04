@@ -193,126 +193,150 @@
   "1": 3387904
  },
  "secret_flagged": {},
+ "sample_agents": [
+  "OpenCode",
+  "Cursor"
+ ],
  "sample": [
   {
-   "file": "entire-da28f0eefe9489ef.jsonl",
+   "file": "entire-9e4bc802946a1899.jsonl",
    "source": "entire",
-   "bytes": 5137,
-   "lines": 5
-  },
-  {
-   "file": "openhands-feedback-9f2e8ce61376fd6b.jsonl",
-   "source": "openhands-feedback",
-   "bytes": 6335,
-   "lines": 29
+   "agent": "OpenCode",
+   "bytes": 4123,
+   "lines": 9
   },
   {
    "file": "specstory-8b5f9ffc56815d26.jsonl",
    "source": "specstory",
+   "agent": "Cursor",
    "bytes": 7790,
    "lines": 23
   },
   {
-   "file": "dataclaw-1e4de37f863d3f1d.jsonl",
-   "source": "dataclaw",
-   "bytes": 10138,
-   "lines": 15
+   "file": "entire-1caf517eb27b4f15.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 3166,
+   "lines": 7
+  },
+  {
+   "file": "specstory-80c21586b011a1b7.jsonl",
+   "source": "specstory",
+   "agent": "Cursor",
+   "bytes": 8291,
+   "lines": 11
+  },
+  {
+   "file": "entire-2e5a66df1a2345f9.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 12536,
+   "lines": 39
   },
   {
    "file": "entire-1b1bc4f39761f40f.jsonl",
    "source": "entire",
+   "agent": "Cursor",
    "bytes": 10885,
    "lines": 26
   },
   {
-   "file": "openhands-feedback-7defe3c1ee6976cf.jsonl",
-   "source": "openhands-feedback",
-   "bytes": 13190,
-   "lines": 47
-  },
-  {
-   "file": "specstory-3ed5848a5f1775f0.jsonl",
-   "source": "specstory",
-   "bytes": 16505,
-   "lines": 16
-  },
-  {
-   "file": "dataclaw-77bdb4efa0270b15.jsonl",
-   "source": "dataclaw",
-   "bytes": 20610,
-   "lines": 24
-  },
-  {
-   "file": "entire-d6ed43c8176cd728.jsonl",
+   "file": "entire-9b32651fb4686ccf.jsonl",
    "source": "entire",
-   "bytes": 24620,
-   "lines": 50
+   "agent": "OpenCode",
+   "bytes": 15671,
+   "lines": 12
   },
   {
-   "file": "openhands-feedback-b6f4ef24475f1305.jsonl",
-   "source": "openhands-feedback",
-   "bytes": 28682,
-   "lines": 41
+   "file": "entire-a8dadd39d7c974f4.jsonl",
+   "source": "entire",
+   "agent": "Cursor",
+   "bytes": 17295,
+   "lines": 70
   },
   {
-   "file": "specstory-ef84a06fd7bccdd7.jsonl",
+   "file": "entire-803423aa82ed06be.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 17865,
+   "lines": 53
+  },
+  {
+   "file": "specstory-76548984c7f3b05c.jsonl",
    "source": "specstory",
-   "bytes": 35719,
-   "lines": 48
-  },
-  {
-   "file": "dataclaw-48d14018ee7df0b6.jsonl",
-   "source": "dataclaw",
-   "bytes": 39792,
-   "lines": 41
+   "agent": "Cursor",
+   "bytes": 28935,
+   "lines": 46
   },
   {
    "file": "entire-f3d4f6062337cb0b.jsonl",
    "source": "entire",
+   "agent": "OpenCode",
    "bytes": 53665,
    "lines": 32
   },
   {
-   "file": "openhands-feedback-5df441c6d2aa1153.jsonl",
-   "source": "openhands-feedback",
-   "bytes": 61334,
-   "lines": 84
-  },
-  {
-   "file": "specstory-8c9ed96430a4f543.jsonl",
+   "file": "specstory-ef84a06fd7bccdd7.jsonl",
    "source": "specstory",
-   "bytes": 76605,
-   "lines": 156
+   "agent": "Cursor",
+   "bytes": 35719,
+   "lines": 48
   },
   {
-   "file": "dataclaw-6894cb6ca83202fc.jsonl",
-   "source": "dataclaw",
-   "bytes": 93179,
-   "lines": 4
+   "file": "entire-be071aee7bc4590d.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 67970,
+   "lines": 78
+  },
+  {
+   "file": "specstory-ce1717e021ad6e84.jsonl",
+   "source": "specstory",
+   "agent": "Cursor",
+   "bytes": 30807,
+   "lines": 57
+  },
+  {
+   "file": "entire-2bfd188bb0b27aec.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 75851,
+   "lines": 31
   },
   {
    "file": "entire-836daf376cb2ac6f.jsonl",
    "source": "entire",
+   "agent": "Cursor",
    "bytes": 110972,
    "lines": 314
   },
   {
-   "file": "openhands-feedback-e007803679d0d851.jsonl",
-   "source": "openhands-feedback",
-   "bytes": 134451,
-   "lines": 216
+   "file": "entire-4a33c03198bea68b.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 120401,
+   "lines": 78
   },
   {
-   "file": "specstory-07872668ebdac16d.jsonl",
+   "file": "specstory-f245a980da6bc51f.jsonl",
    "source": "specstory",
-   "bytes": 163251,
-   "lines": 19
+   "agent": "Cursor",
+   "bytes": 123514,
+   "lines": 66
   },
   {
-   "file": "dataclaw-8e879d88d00c1210.jsonl",
-   "source": "dataclaw",
-   "bytes": 205226,
-   "lines": 62
+   "file": "entire-d56c425382d81003.jsonl",
+   "source": "entire",
+   "agent": "OpenCode",
+   "bytes": 166357,
+   "lines": 54
+  },
+  {
+   "file": "entire-16081664a17650a2.jsonl",
+   "source": "entire",
+   "agent": "Cursor",
+   "bytes": 217790,
+   "lines": 115
   }
  ]
 }

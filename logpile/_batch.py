@@ -77,7 +77,8 @@ class Context:
     def probs(self, tokens):
         window, keep = self.codec.window, self.codec.keep
         if window is not None and self.history and len(self.history[0]) >= window:
-            self.history = [h[len(h) - (keep - 1):] for h in self.history]
+            s = self.codec.sink  # attention sink: the first s fed tokens stay in every rebuilt context
+            self.history = [h[:s] + h[len(h) - (keep - 1 - s):] for h in self.history]
             self.cache = self.codec._prefill(self.history)
         if self.cache is None:
             self.cache = PreallocCache()

@@ -68,23 +68,6 @@
     "dec_s": 11.07,
     "roundtrip": true
    }
-  },
-  {
-   "file": "gptzip_README.md",
-   "bytes": 3313,
-   "tokens": 948,
-   "logpile sequential": {
-    "size": 526,
-    "enc_s": 8.53,
-    "dec_s": 8.57,
-    "roundtrip": true
-   },
-   "logpile induction lookup K=16": {
-    "size": 526,
-    "enc_s": 7.6,
-    "dec_s": 7.6,
-    "roundtrip": true
-   }
   }
  ]
 }

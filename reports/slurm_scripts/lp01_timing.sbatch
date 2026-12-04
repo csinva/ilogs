@@ -18,5 +18,5 @@ cd /data/chandan.singh/misc/logpile
 export HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 unset HF_HUB_CACHE
 echo "start $(TZ=America/New_York date) on $(hostname)"
-.venv/bin/python data/benchmarks/timing.py --threads 4 --out data/benchmarks/results/timing.json
+.venv/bin/python data/benchmarks/timing.py --threads 4 ${DATA:+--data $DATA} ${FORCE:+--force} ${ONLY:+--only $ONLY} ${OUTDIR:+--outdir $OUTDIR} ${FILES:+--files $FILES}  # one results/timing/<set>.json per dataset; DATA="loghub-8k ..." to pick sets
 echo "end $(TZ=America/New_York date)"

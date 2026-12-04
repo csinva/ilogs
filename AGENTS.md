@@ -46,8 +46,9 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
     - Also include throughput / MFU (e.g. tokens / s / H100 node and MFU for generation and scoring)
 
 # Experiments
-- **Always record zip (compression) and unzip (decompression) wall time** for every method and dataset in every experiment, next to the compressed size and a round-trip check, and report them in a table under the size table (as report 01 Table 2). Time zip and unzip separately; state the hardware (CPU model or GPU, threads), what is included (process start, model load excluded or not) and how many repeats were taken (e.g. median of 5 for millisecond-scale methods). Use or extend `data/benchmarks/timing.py`; it writes `data/benchmarks/results/timing.json`
+- **Always record zip (compression) and unzip (decompression) wall time** for every method and dataset in every experiment, next to the compressed size and a round-trip check, and report them in a table under the size table (as report 01 Table 2). Time zip and unzip separately; state the hardware (CPU model or GPU, threads), what is included (process start, model load excluded or not) and how many repeats were taken (e.g. median of 5 for millisecond-scale methods). Use or extend `data/benchmarks/timing.py`; it writes one `data/benchmarks/results/timing/<set>.json` per dataset
 - Compare methods only on times measured on the same machine in the same job
+- **Keep datasets separate** so adding or dropping one never forces a rerun: define inputs in `data/benchmarks/datasets.py` (set ids like `loghub-10k`), write one result file per dataset and cut (`results/<experiment>/<set>.json`), never batch or time files of different datasets together, skip sets whose result exists, and have table generators read whichever set files exist
 
 # Layout
 - `logpile/`: the package (`congruent/` holds the congruent decoding code and report generators); `logpile/reference/gptzip/`: the unmodified upstream gptzip (excluded from the package in `pyproject.toml`)

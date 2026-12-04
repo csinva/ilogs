@@ -21,7 +21,8 @@ TEXT = open("data/sample_texts/OpenSSH_2k.log", encoding="utf-8", errors="ignore
 
 @pytest.mark.integration
 @pytest.mark.parametrize("repo", ["openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M"])
-@pytest.mark.parametrize("kw", [dict(window=160, keep=64), dict(window=160, keep=64, match=True), dict()])
+@pytest.mark.parametrize("kw", [dict(window=160, keep=64), dict(window=160, keep=64, match=True), dict(window=160, keep=64, sink=4),
+                                dict(window=160, keep=64, sink=4, match=True), dict()])
 def test_parallel_zip_equals_sequential_and_round_trips(repo, kw):
     model, tok = _load(repo)
     coder = ArithmeticCoder(model, tok, parallel_zip=True, **kw)

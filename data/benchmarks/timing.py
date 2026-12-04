@@ -1,7 +1,8 @@
 """Compression (zip) and decompression (unzip) wall time for every Table 1 method of report 01, on the same inputs.
 
-For each file (first 8,000 bytes of each Loghub sample, the README and four stored agent chat sessions, two each from SWE-chat
-and PairLogs) and method: compressed size, zip seconds, unzip seconds and a
+Inputs come per dataset from data/benchmarks/datasets.py (sets loghub-10k, swe_chat-10k, pairlogs-10k: the first 10,000 bytes of
+each sample file), and each set is written to its own file, data/benchmarks/results/timing/<set>.json; a set whose file exists
+is skipped (--force reruns it), so adding a dataset runs only that dataset. For each file and method: compressed size, zip seconds, unzip seconds and a
 round-trip check. In-process compressors (gzip, xz, brotli, PPMd) report the median of 5 runs; command-line ones (zstd, paq8px)
 and the logpile coders one run, process start included for the CLIs. logpile times exclude model loading (recorded separately)
 and follow one warm-up compress; they run with parallel_zip=True (zip: one forward per context window with the shape-invariant
@@ -10,12 +11,20 @@ kernels of logpile/invariant; unzip: sequential decoding), one stream, CPU, torc
 logpile/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards per zip and unzip.
 Preemption: results are checkpointed to OUT.partial.json after every run; a requeued slurm job (same job id) resumes from
 it, so every result still comes from one job (env.hosts lists the nodes it ran on). A checkpoint of another job is ignored.
-Usage: .venv/bin/python data/benchmarks/timing.py [--only classical|llm] [--set table1|fastzip] [--threads 4] [--out ...]
+Usage: .venv/bin/python data/benchmarks/timing.py [--data loghub-10k swe_chat-10k ...] [--force] [--only classical|llm]
+       [--set table1|fastzip] [--threads 4] [--files NAME ...] [--outdir DIR]   (--set fastzip: Loghub only, written to --out)
+Per-MB estimates for report 01 Table 2 use two more runs (reports/slurm_scripts/lp01_timing.sbatch with ONLY / OUTDIR / FILES):
+  classical on the whole sample files, --only classical --data loghub-full swe_chat-full pairlogs-full --outdir results/timing_full
+  (times only: the zstd dictionary is trained on bytes after the first 10,000, which are part of these inputs), and
+  the LLMs past their context window, --only llm on one 100 KB input per dataset --outdir results/timing_long.
 """
-import argparse, gzip, json, lzma, os, platform, statistics, subprocess, tempfile, time
+import argparse, gzip, json, lzma, os, platform, statistics, subprocess, sys, tempfile, time
 from pathlib import Path
 
-N = 8000
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from datasets import N10K, SETS_10K, paths, texts  # noqa: E402
+
+N = N10K  # the benchmarked prefix; zstd's dictionary is trained on the bytes after it
 PAQ = os.environ.get("PAQ8PX", "/data20/chandan.singh/tools/paq8px/build/paq8px")  # v217, built from hxim/paq8px
 GPT2, SMOL = "openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M"
 QWEN = "Qwen/Qwen3-0.6B"
@@ -27,10 +36,9 @@ FASTZIP = [(f"{name} {label}", repo, kw) for name, repo in (("GPT-2", GPT2), ("S
                              ("chunk=32", dict(chunk=32)), ("chunk=64", dict(chunk=64)))]
 
 
-def files():
-    fs = (sorted(Path("data/sample_texts").glob("*.log")) + [Path("data/sample_texts/gptzip_README.md")]
-          + sorted(Path("data/sample_texts").glob("swe_chat_*.jsonl")) + sorted(Path("data/sample_texts").glob("pairlogs_*.jsonl")))
-    return [(f, f.read_bytes()[:N].decode("utf-8", "ignore").encode()) for f in fs]
+def files(set_id, only=None):
+    t = texts(set_id)
+    return [(f, t[f.name]) for f in paths(set_id) if not only or f.name in only]
 
 
 def timed(fn, reps):
@@ -97,6 +105,7 @@ class Ckpt:
     """Per-job checkpoint: {slurm_job, hosts, load, rows: {file: row}}."""
     def __init__(self, out):
         self.path, job = Path(out).with_suffix(".partial.json"), os.environ.get("SLURM_JOB_ID")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         st = json.loads(self.path.read_text()) if self.path.exists() else {}
         self.st = st if st.get("slurm_job") == job and job else {"slurm_job": job, "hosts": [], "load": {}, "rows": {}}
         if platform.node() not in self.st["hosts"]:
@@ -141,15 +150,9 @@ def llm(rows, threads, methods=LLM, ck=None):
     return load
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["classical", "llm"]); ap.add_argument("--set", choices=["table1", "fastzip"], default="table1"); ap.add_argument("--threads", type=int, default=4)
-    ap.add_argument("--out", default="data/benchmarks/results/timing.json")
-    a = ap.parse_args()
-    ck = Ckpt(a.out)
-    rows = [(f, raw, ck.st["rows"].setdefault(f.name, {})) for f, raw in files()]
-    if a.set == "fastzip":
-        a.only = "llm"
+def run_set(set_id, out, a):
+    ck = Ckpt(out)
+    rows = [(f, raw, ck.st["rows"].setdefault(f.name, {})) for f, raw in files(set_id, a.files)]
     if a.only != "llm":
         for f, raw, row in rows:
             if "gzip -9" in row:
@@ -157,13 +160,34 @@ def main():
             row.update(classical(f, raw)); print(f.name, json.dumps(row), flush=True); ck.save()
     load = llm(rows, a.threads, FASTZIP if a.set == "fastzip" else LLM, ck) if a.only != "classical" else {}
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
-    out = {"env": {"host": platform.node(), "cpu": cpu, "cores_allowed": len(os.sched_getaffinity(0)), "torch_threads": a.threads, "hosts": ck.st["hosts"],
+    res = {"data": set_id,
+           "env": {"host": platform.node(), "cpu": cpu, "cores_allowed": len(os.sched_getaffinity(0)), "torch_threads": a.threads, "hosts": ck.st["hosts"],
                    "slurm_job": os.environ.get("SLURM_JOB_ID"), "set": a.set, "date_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
            "llm_load_s": load, "rows": [{"file": f.name, "bytes": len(raw), **row} for f, raw, row in rows]}
-    Path(a.out).write_text(json.dumps(out, indent=1))
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(res, indent=1))
     ck.path.unlink(missing_ok=True)
-    bad = [(r["file"], k) for r in out["rows"] for k, v in r.items() if isinstance(v, dict) and not v["roundtrip"]]
-    print("wrote", a.out, "round-trip failures:", bad)
+    bad = [(r["file"], k) for r in res["rows"] for k, v in r.items() if isinstance(v, dict) and not v["roundtrip"]]
+    print("wrote", out, "round-trip failures:", bad)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", choices=["classical", "llm"]); ap.add_argument("--set", choices=["table1", "fastzip"], default="table1"); ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--data", nargs="+", default=SETS_10K, help="set ids from data/benchmarks/datasets.py")
+    ap.add_argument("--force", action="store_true", help="rerun sets whose result file exists")
+    ap.add_argument("--outdir", default="data/benchmarks/results/timing")
+    ap.add_argument("--files", nargs="+", help="time only these file names of each set")
+    ap.add_argument("--out", default="data/benchmarks/results/chunked/timing.json", help="output of --set fastzip")
+    a = ap.parse_args()
+    if a.set == "fastzip":
+        a.only = "llm"
+        return run_set("loghub-10k", a.out, a)
+    for s in a.data:
+        out = Path(a.outdir) / f"{s}.json"
+        if out.exists() and not a.force:
+            print("skip", s, "(", out, "exists; --force reruns it)"); continue
+        run_set(s, out, a)
 
 
 if __name__ == "__main__":

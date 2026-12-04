@@ -155,7 +155,7 @@ def render():
                f"(compressor executable {size:,} bytes, {parts['comp_tfweights (int4 transformer)']:,} of them int4 transformer weights). "
                f"On data-5, the first 5% of its token stream ({base['predicted_tokens']:,} predicted tokens, 9,286 articles), the shipped "
                f"transformer alone scores {base['nats_per_token']:.4f} nats/token (writeup: {REC['writeup_loss']} on the whole stream; the early "
-               f"articles are harder). GPU parallel scoring matches the compressor's own sequential C++ inference to "
+               f"articles are harder; on the whole stream it scores {full['nats_per_token']:.4f}, matching the writeup). GPU parallel scoring matches the compressor's own sequential C++ inference to "
                f"{100*cpp['rel_delta']:+.3f}% on 256 articles, so data-5 experiments can be scored on the GPU. "
                + (f"Training runs {best['tokens_per_s']/1e6:.2f}M tokens/s on 1 H100 ({100*best['mfu']:.1f}% MFU), "
                   f"{best['tokens_per_s']/b0['tokens_per_s']:.2f}x upstream's loop, with the same math. " if bench else "")
@@ -229,7 +229,6 @@ Loop = second-pass layers; CPU cost = transformer evaluations per token relative
 
 <h2 id=sec-5>5. Next steps</h2>
 <ul>
-<li>Score the whole stream once the PPMd pass finishes (job 2649137, then 2649802) and compare with the writeup's 0.911.</li>
 <li>A real encode and decode of enwik9 takes about 57 h each on our CPU; it needs a slurm allowance above 24 h, or a checkpointed run.</li>
 <li>Any change to the transformer must stay inside the time limit: a full second pass roughly doubles transformer time, which is about half of cmix's run time.</li>
 </ul>

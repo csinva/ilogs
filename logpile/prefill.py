@@ -28,7 +28,8 @@ def encode(codec, tokens):
     history, cache, j = [], None, 0
     while j < len(fed):
         if window is not None and len(history) >= window:
-            history = history[len(history) - (keep - 1):]
+            s = codec.sink
+            history = history[:s] + history[len(history) - (keep - 1 - s):]
             cache = codec._prefill([history])
         if cache is None:
             cache = PreallocCache()

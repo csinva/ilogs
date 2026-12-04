@@ -7,7 +7,7 @@ Usage: python data/benchmarks/fig_tradeoff.py
 import html, math
 from pathlib import Path
 
-from sec1_data import CLASSICAL, CPU, GPU, LOGPILE, T, Z, files, rows
+from sec1_data import CLASSICAL, CPU, GPU, LOGPILE, SETS, T, Z, _dataset_of, files, n_inputs, per_mb, rows
 
 REPORT = Path("reports/01_basic_benchmarking.html")
 COL = {"classical": "#257de0", "logpile, CPU": "#f47230", "logpile, GPU": "#16a34a"}  # categorical slots 1-3 of the dataviz palette
@@ -22,18 +22,29 @@ def stats():
         vs = [(R[f]["bytes"], R[f][m]) for f in files() if R[f].get(m)]
         ratio = math.exp(sum(math.log(b / v["bytes"]) for b, v in vs) / len(vs))
         kind = "classical" if m in CLASSICAL else "logpile, GPU" if m == GPU else "logpile, CPU"
+        es = [PM[(d, m)] for d in DSS if (d, m) in PM]  # time per MB (Table 2), mean over the datasets
         out.append(dict(m=m, kind=kind, ratio=ratio, n=len(vs),
-                        zip=sum(v["zip_s"] for _, v in vs) / len(vs), unzip=sum(v["unzip_s"] for _, v in vs) / len(vs)))
+                        zip=sum(e["zip"] for e in es) / len(es), unzip=sum(e["unzip"] for e in es) / len(es)))
     return out
 
 
+PM, DSS = per_mb(), [_dataset_of(s) for s in SETS]
+
+
 def fmt(s):
-    return f"{s * 1e3:.2f} ms" if s < 0.01 else f"{s * 1e3:.0f} ms" if s < 1 else f"{s:.1f} s"
+    return (f"{s * 1e3:.2g} ms" if s < 0.01 else f"{s * 1e3:.0f} ms" if s < 1 else f"{s:.1f} s" if s < 100
+            else f"{s / 60:.0f} min" if s < 3600 else f"{s / 3600:.1f} h")
+
+
+def tick(e):
+    return {-4: "0.1 ms", -3: "1 ms", -2: "10 ms", -1: "0.1 s", 0: "1 s", 1: "10 s", 2: "100 s", 3: "17 min", 4: "2.8 h",
+            5: "28 h", 6: "12 d"}.get(e) or f"1e{e} s"
 
 
 def panel(pts, key, title, W=470, H=290):
     L, R, Tp, B = 46, 26, 26, 40
-    lo, hi = -5, 3  # log10 seconds: 10 us .. 1000 s
+    lo = math.floor(math.log10(min(min(p["zip"], p["unzip"]) for p in pts)))  # log10 seconds per MB, whole decades
+    hi = math.ceil(math.log10(max(max(p["zip"], p["unzip"]) for p in pts)))
     ymax = math.ceil(max(p["ratio"] for p in pts) / 5) * 5
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - v / ymax) * (H - Tp - B)  # noqa: E731
@@ -41,28 +52,53 @@ def panel(pts, key, title, W=470, H=290):
          f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>']
     for e in range(lo, hi + 1):
         x = X(10 ** e)
-        lab = {-5: "10 µs", -4: "0.1 ms", -3: "1 ms", -2: "10 ms", -1: "0.1 s", 0: "1 s", 1: "10 s", 2: "100 s", 3: "1000 s"}[e]
+        lab = tick(e)
         o.append(f'<line x1="{x:.1f}" y1="{Tp}" x2="{x:.1f}" y2="{H - B}" stroke="var(--track)"/>'
                  f'<text x="{x:.1f}" y="{H - B + 14}" text-anchor="middle" fill="var(--text-3)">{lab}</text>')
     for v in range(0, ymax + 1, 5):
         o.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v}x</text>')
-    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">mean {key} time per 8 KB input (log scale)</text>'
+    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">mean {key} time per MB (log scale)</text>'
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              'compression ratio (higher is better)</text>')
-    # label placement: dots and placed labels are obstacles; try positions around the dot, nearest first
+    # label placement: dots, placed labels and their leader lines are obstacles; try positions around the dot, nearest first
     xy = {p["m"]: (X(p[key]), Y(p["ratio"])) for p in pts}
-    boxes = [(x - 7, y - 7, x + 7, y + 7) for x, y in xy.values()]
-    hit = lambda bx: any(bx[0] < b[2] and b[0] < bx[2] and bx[1] < b[3] and b[1] < bx[3] for b in boxes)  # noqa: E731
+    dots = {m: (x - 7, y - 7, x + 7, y + 7) for m, (x, y) in xy.items()}
+    labels, leaders = [], []  # placed label boxes; leader lines as sampled points
+    inside = lambda q, b: b[0] < q[0] < b[2] and b[1] < q[1] < b[3]  # noqa: E731
+    overlap = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]  # noqa: E731
+
+    def leader(x, y, box):
+        ax, ay = min(max(x, box[0]), box[2]), min(max(y, box[1]), box[3])  # nearest point of the label box
+        return (ax, ay) if math.hypot(ax - x, ay - y) > 14 else None
+
+    def free(m, box):
+        x, y = xy[m]
+        if any(overlap(box, b) for b in labels) or any(overlap(box, b) for k, b in dots.items()):
+            return False
+        if any(inside(q, box) for seg in leaders for q in seg):
+            return False
+        end = leader(x, y, box)
+        if end:
+            seg = [(x + (end[0] - x) * t / 12, y + (end[1] - y) * t / 12) for t in range(2, 12)]
+            if any(inside(q, b) for q in seg for b in labels + [d for k, d in dots.items() if k != m]):
+                return False
+        return True
+
     place = {}
     for p in sorted(pts, key=lambda p: -p["ratio"]):
         x, y = xy[p["m"]]
         w = 6.5 * len(p["m"]) + 6
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
-                 (x - w / 2, y - 11), (x - w / 2, y + 19), (x + 9, y - 21), (x - 9 - w, y - 21), (x + 9, y + 28), (x - 9 - w, y + 28)]
+                 (x - w / 2, y - 11), (x - w / 2, y + 19)]
+        cands += [(cx, y + dy) for dy in (-21, 28, -33, 40, -45, 52, -57, 64) for cx in (x + 9, x - 9 - w, x - w / 2)]
         ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly <= H - B - 2]
-        lx, ly = next(((lx, ly) for lx, ly in ok if not hit((lx, ly - 10, lx + w, ly + 2))), ok[0] if ok else cands[0])
-        boxes.append((lx, ly - 10, lx + w, ly + 2))
+        lx, ly = next(((lx, ly) for lx, ly in ok if free(p["m"], (lx, ly - 10, lx + w, ly + 2))), ok[0] if ok else cands[0])
+        box = (lx, ly - 10, lx + w, ly + 2)
+        labels.append(box)
+        end = leader(x, y, box)
+        if end:
+            leaders.append([(x + (end[0] - x) * t / 12, y + (end[1] - y) * t / 12) for t in range(13)])
         place[p["m"]] = (lx, ly, w)
     for p in pts:
         x, y = xy[p["m"]]
@@ -71,7 +107,7 @@ def panel(pts, key, title, W=470, H=290):
         if math.hypot(ax - x, ay - y) > 14:  # label not next to its dot: draw a leader line
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         name = p["m"] + ("&dagger;" if p["n"] < NFILES else "")
-        tip = f'{p["m"]} ({p["kind"]}): {p["ratio"]:.2f}x, mean zip {fmt(p["zip"])}, mean unzip {fmt(p["unzip"])}'
+        tip = f'{p["m"]} ({p["kind"]}): {p["ratio"]:.2f}x, zip {fmt(p["zip"])}/MB, unzip {fmt(p["unzip"])}/MB'
         o.append(f'<g><title>{E(tip)}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
                  f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{COL[p["kind"]]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>'
                  f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{name}</text>')
@@ -91,14 +127,13 @@ def main():
     fig = (f'{START}\n<figure id=fig-1><figcaption>Fig. 1. Compression ratio against zip time (left) and unzip time (right) for '
            f'every method of <a href="#tab-1">Table 1</a>. The best logpile model ({best_l["m"]}, {best_l["ratio"]:.1f}x) compresses '
            f'{best_l["ratio"] / best_c["ratio"]:.2f}x further than the best classical compressor ({best_c["m"]}, {best_c["ratio"]:.1f}x). '
-           f'With one forward per context window, logpile zips an 8 KB input in {fmt(min(p["zip"] for p in lz))} to '
-           f'{fmt(max(p["zip"] for p in lz))}, against {fmt(paq["zip"])} for paq8px -8LT; unzip still decodes token by token, '
-           f'{fmt(min(p["unzip"] for p in lz))} to {fmt(max(p["unzip"] for p in lz))}.</figcaption>'
+           f'Per MB, logpile zips in {fmt(min(p["zip"] for p in lz))} (one GPU) to {fmt(max(p["zip"] for p in lz))}, against '
+           f'{fmt(paq["zip"])} for paq8px -8LT and {fmt(next(p for p in cl if p["m"] == "gzip -9")["zip"])} for gzip; unzip decodes '
+           f'token by token, {fmt(min(p["unzip"] for p in lz))} to {fmt(max(p["unzip"] for p in lz))}.</figcaption>'
            '<div class=sub>Each dot is one method. y: compression ratio (original bytes / compressed bytes), geometric mean over '
-           f'the nine 8 KB inputs (&dagger;: zstd over the eight with a dictionary). x: arithmetic mean wall time over the inputs, log '
-           f'scale, from <a href="#tab-2">Table 2</a>: CPU methods from slurm job {env["slurm_job"]} ({E(env["cpu"])}), the GPU dot from '
-           f'job {Z.get("slurm_job") or "&ndash;"} ({E(Z["config"]["gpu"])}, vLLM); model load excluded. Sizes are the ones measured '
-           f'with the times. Hover a dot for its values.</div><div style="margin:.2rem 0">{leg}</div>'
+           f'the {n_inputs()} 10 KB inputs (<a href="#tab-1">Table 1</a>). x: time per MB of input, mean over the datasets, log scale, '
+           f'from <a href="#tab-2">Table 2</a> (fixed cost such as model load counted once, plus the fitted per-byte cost): CPU methods '
+           f'on {E(env["cpu"])}, the GPU dot on {E(Z["config"]["gpu"])} with vLLM. Hover a dot for its values.</div><div style="margin:.2rem 0">{leg}</div>'
            f'<div style="display:flex;gap:12px"><div style="flex:1 1 0;min-width:0">{panel(pts, "zip", "Zip (compress)")}</div>'
            f'<div style="flex:1 1 0;min-width:0">{panel(pts, "unzip", "Unzip (decompress)")}</div></div></figure>\n{END}')
     h = REPORT.read_text()

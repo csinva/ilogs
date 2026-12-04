@@ -1,0 +1,229 @@
+{
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca/",
+ "name": "qwen3-0.6b",
+ "data": "swe_chat-sessions",
+ "config": {
+  "model": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 8192,
+  "batch_invariant": "1",
+  "start": 151643
+ },
+ "load_s": 43.239864110946655,
+ "slurm_job": "2650610",
+ "files": [
+  {
+   "file": "019d6381-405f-7fd2-bccd-e7ee2dc83fd8.jsonl",
+   "bytes": 85015,
+   "tokens": 20790,
+   "zipped": 10913,
+   "zip_s": 0.4063868522644043,
+   "unzip_s": 50.084176778793335,
+   "roundtrip": true,
+   "bits_per_byte": 1.0269246603540552
+  },
+  {
+   "file": "019d6626-5c4b-72d0-9a76-065ac351d92c.jsonl",
+   "bytes": 91318,
+   "tokens": 22088,
+   "zipped": 11586,
+   "zip_s": 0.4296560287475586,
+   "unzip_s": 50.33956742286682,
+   "roundtrip": true,
+   "bits_per_byte": 1.0150025186710179
+  },
+  {
+   "file": "019d695f-8b51-7ac1-bb29-68e782733c83.jsonl",
+   "bytes": 91275,
+   "tokens": 23079,
+   "zipped": 11055,
+   "zip_s": 0.44951581954956055,
+   "unzip_s": 50.838926553726196,
+   "roundtrip": true,
+   "bits_per_byte": 0.9689400164338537
+  },
+  {
+   "file": "019d6966-ea6a-7291-935e-e0ff22a19502.jsonl",
+   "bytes": 86357,
+   "tokens": 21170,
+   "zipped": 10891,
+   "zip_s": 0.4361577033996582,
+   "unzip_s": 50.33678412437439,
+   "roundtrip": true,
+   "bits_per_byte": 1.0089280544715542
+  },
+  {
+   "file": "019d7e89-d291-7582-a5fc-59f124258e4f.jsonl",
+   "bytes": 112414,
+   "tokens": 28145,
+   "zipped": 14845,
+   "zip_s": 0.5469496250152588,
+   "unzip_s": 51.17029523849487,
+   "roundtrip": true,
+   "bits_per_byte": 1.0564520433397975
+  },
+  {
+   "file": "019d8e61-04a6-72e1-8ad1-6066e8b2aa81.jsonl",
+   "bytes": 132956,
+   "tokens": 35523,
+   "zipped": 16470,
+   "zip_s": 0.6982033252716064,
+   "unzip_s": 50.90530562400818,
+   "roundtrip": true,
+   "bits_per_byte": 0.9910045428562833
+  },
+  {
+   "file": "019daa6b-c04e-7f53-be69-e2532b570c94.jsonl",
+   "bytes": 205592,
+   "tokens": 50204,
+   "zipped": 25350,
+   "zip_s": 0.9828245639801025,
+   "unzip_s": 51.38830351829529,
+   "roundtrip": true,
+   "bits_per_byte": 0.986419705046889
+  },
+  {
+   "file": "019edc22-c7f6-74a2-a47e-014b6139d230.jsonl",
+   "bytes": 104379,
+   "tokens": 26207,
+   "zipped": 12285,
+   "zip_s": 0.5140416622161865,
+   "unzip_s": 51.07493233680725,
+   "roundtrip": true,
+   "bits_per_byte": 0.9415687063489783
+  },
+  {
+   "file": "019ef099-3063-7763-85d7-45426dd61ce3.jsonl",
+   "bytes": 41517,
+   "tokens": 9980,
+   "zipped": 4978,
+   "zip_s": 0.1982710361480713,
+   "unzip_s": 48.653950691223145,
+   "roundtrip": true,
+   "bits_per_byte": 0.9592215237131777
+  },
+  {
+   "file": "019f069e-1356-7c90-baa1-a1f6fe614a37.jsonl",
+   "bytes": 161908,
+   "tokens": 50580,
+   "zipped": 11871,
+   "zip_s": 0.9782066345214844,
+   "unzip_s": 51.41845774650574,
+   "roundtrip": true,
+   "bits_per_byte": 0.586555327716975
+  },
+  {
+   "file": "055625d7-96ce-4967-acf7-123d755e902f.jsonl",
+   "bytes": 111000,
+   "tokens": 36079,
+   "zipped": 10125,
+   "zip_s": 0.6985788345336914,
+   "unzip_s": 50.599719524383545,
+   "roundtrip": true,
+   "bits_per_byte": 0.7297297297297297
+  },
+  {
+   "file": "0d9384c7-4265-4ef6-a37c-bd0b3ff6dbec.jsonl",
+   "bytes": 163908,
+   "tokens": 57129,
+   "zipped": 11286,
+   "zip_s": 1.0996894836425781,
+   "unzip_s": 52.41592025756836,
+   "roundtrip": true,
+   "bits_per_byte": 0.5508455963101252
+  },
+  {
+   "file": "0eb870a0-1960-40c0-9b84-719f1088a4ce.jsonl",
+   "bytes": 75666,
+   "tokens": 21647,
+   "zipped": 9000,
+   "zip_s": 0.4212915897369385,
+   "unzip_s": 50.14315438270569,
+   "roundtrip": true,
+   "bits_per_byte": 0.9515502339227658
+  },
+  {
+   "file": "5accf971-6542-4c24-940e-3790534641ed.jsonl",
+   "bytes": 11536,
+   "tokens": 3699,
+   "zipped": 1010,
+   "zip_s": 0.07202744483947754,
+   "unzip_s": 19.963475942611694,
+   "roundtrip": true,
+   "bits_per_byte": 0.7004160887656034
+  },
+  {
+   "file": "66a75a73-185d-421f-a3ab-9f1430f4367d.jsonl",
+   "bytes": 35450,
+   "tokens": 13610,
+   "zipped": 2104,
+   "zip_s": 0.2621886730194092,
+   "unzip_s": 49.14491367340088,
+   "roundtrip": true,
+   "bits_per_byte": 0.4748095909732017
+  },
+  {
+   "file": "9265dc4e-fa94-4c08-9932-fca495724501.jsonl",
+   "bytes": 4064,
+   "tokens": 1577,
+   "zipped": 352,
+   "zip_s": 0.03379368782043457,
+   "unzip_s": 8.121499061584473,
+   "roundtrip": true,
+   "bits_per_byte": 0.6929133858267716
+  },
+  {
+   "file": "a607abf7-581b-4c9d-973d-efef7ee37134.jsonl",
+   "bytes": 52507,
+   "tokens": 15492,
+   "zipped": 5098,
+   "zip_s": 0.3020486831665039,
+   "unzip_s": 49.39728927612305,
+   "roundtrip": true,
+   "bits_per_byte": 0.7767345306340107
+  },
+  {
+   "file": "d9b09c8f-9f72-4f35-986e-fb422e1b4064.jsonl",
+   "bytes": 7157,
+   "tokens": 2734,
+   "zipped": 695,
+   "zip_s": 0.05485272407531738,
+   "unzip_s": 14.455203294754028,
+   "roundtrip": true,
+   "bits_per_byte": 0.776861813609054
+  },
+  {
+   "file": "e898dbae-8a37-422a-89ab-1c7e2f6f383a.jsonl",
+   "bytes": 15568,
+   "tokens": 5030,
+   "zipped": 1259,
+   "zip_s": 0.0986030101776123,
+   "unzip_s": 27.927228689193726,
+   "roundtrip": true,
+   "bits_per_byte": 0.6469681397738952
+  },
+  {
+   "file": "f6f9fa88-f1bd-4604-9690-d134ed55cfc5.jsonl",
+   "bytes": 24432,
+   "tokens": 9239,
+   "zipped": 2251,
+   "zip_s": 0.18484258651733398,
+   "unzip_s": 48.62466835975647,
+   "roundtrip": true,
+   "bits_per_byte": 0.7370661427635887
+  }
+ ],
+ "batch": {
+  "files": 20,
+  "bytes": 1614019,
+  "tokens": 454002,
+  "zipped": 173424,
+  "zip_s": 8.84069037437439,
+  "unzip_s": 115.72618317604065,
+  "roundtrip": true,
+  "zip_tok_per_s": 51353.681757249346,
+  "unzip_tok_per_s": 3923.0707134735453
+ }
+}

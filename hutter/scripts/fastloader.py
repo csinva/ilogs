@@ -46,6 +46,8 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent):
     L, V = ds.micro_batch_tokens, ds.vocabulary_size
     off, slot_bytes = _layout(L, V, M)
     shm = shared_memory.SharedMemory(name=shm_name)
+    from multiprocessing import resource_tracker  # the parent owns the segment: do not let this process unlink it
+    resource_tracker.unregister(shm._name, 'shared_memory')
     buf = np.frombuffer(shm.buf, dtype=np.uint8)
     tokens, priors_src, starts = ds._tokens, ds._priors, ds._article_starts
     index = 0
@@ -191,4 +193,7 @@ class ProcessLoader:
                 shm.close()
             except BufferError:
                 pass
-            shm.unlink()
+            try:
+                shm.unlink()
+            except FileNotFoundError:
+                pass

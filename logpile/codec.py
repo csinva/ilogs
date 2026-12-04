@@ -34,7 +34,7 @@ class BatchCode:
 
 class ArithmeticCoder:
     def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, induction_lookup=0,
-                 chunk=0, parallel_zip=False):
+                 chunk=0, parallel_zip=False, sink=0):
         """window: max cached tokens before the context is rebuilt (default: the
         model's position limit, if it declares one). keep: tokens retained when
         rebuilding (default: 3/4 of the window). match: mix in a token match
@@ -48,7 +48,11 @@ class ArithmeticCoder:
         adds). parallel_zip: patch the model with logpile.invariant (fixed-order
         CPU kernels, prefill == decode bitwise) so compress() scores each context
         window in one forward; decompress() is the ordinary sequential decode
-        (see logpile/prefill.py). All six are part of the format."""
+        (see logpile/prefill.py). sink: S >= 1 keeps the first S fed tokens (the
+        start token and the beginning of the text) in every rebuilt context, as
+        the attention sinks of StreamingLLM (arXiv 2309.17453): a rebuild keeps
+        those S plus the last keep - 1 - S fed tokens. All seven are part of the
+        format."""
         if precision not in {"fp32", "int8"}:
             raise ValueError("precision must be fp32 or int8")
         self.precision = precision
@@ -79,6 +83,9 @@ class ArithmeticCoder:
             if not 2 <= keep < window:
                 raise ValueError("Need 2 <= keep < window")
         self.window, self.keep, self.match = window, keep, bool(match)
+        if sink and (window is None or not 1 <= sink < keep - 1 or induction_lookup or chunk):
+            raise ValueError("sink needs a window, 1 <= sink < keep - 1, and no induction_lookup or chunk")
+        self.sink = int(sink)
         if induction_lookup and (induction_lookup < 2 or match):
             raise ValueError("induction_lookup must be 0 or >= 2, and is not combined with match")
         if induction_lookup and window is not None and keep - 1 + induction_lookup > window:
@@ -319,17 +326,19 @@ class ArithmeticCoder:
     _MAGIC = b"LC\x03"
 
     def _flags(self):
-        return (self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2) | (self.parallel_zip << 3)
+        return ((self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2) | (self.parallel_zip << 3)
+                | (bool(self.sink) << 4))
 
     def to_bytes(self, batch):
-        """Container: magic, flags (int8, match, chunked, parallel_zip), window, keep,
-        induction lookup K (the chunk size C when chunked), stream count, then per
+        """Container: magic, flags (int8, match, chunked, parallel_zip, sink), window, keep,
+        induction lookup K (the chunk size C when chunked), the sink size S (only when
+        the sink flag is set), stream count, then per
         stream (tokens, 8 * bytes + padding) as varints, then the payloads."""
         if batch.inference != self.batch_profile or batch.profile != PROFILE:
             raise ValueError("Incompatible arithmetic or inference profile")
         out = bytearray(self._MAGIC)
         out.append(self._flags())
-        for value in (self.window or 0, self.keep or 0, self.chunk or self.induction_lookup, len(batch.codes)):
+        for value in (self.window or 0, self.keep or 0, self.chunk or self.induction_lookup) + ((self.sink,) if self.sink else ()) + (len(batch.codes),):
             out += _varint(value)
         for code in batch.codes:
             out += _varint(code.token_count) + _varint(8 * len(code.data) + code.padding)
@@ -341,13 +350,17 @@ class ArithmeticCoder:
         if data[:3] != self._MAGIC:
             raise ValueError("Not a logpile container")
         if data[3] != self._flags():
-            raise ValueError("Container was written with another precision, match, chunk or parallel_zip setting")
+            raise ValueError("Container was written with another precision, match, chunk, parallel_zip or sink setting")
         pos = 4
         window, pos = _read_varint(data, pos)
         keep, pos = _read_varint(data, pos)
         induction_lookup, pos = _read_varint(data, pos)
         if (window or None, keep or None, induction_lookup) != (self.window, self.keep, self.chunk or self.induction_lookup):
             raise ValueError("Container was written with another window or induction lookup setting")
+        if self.sink:
+            sink, pos = _read_varint(data, pos)
+            if sink != self.sink:
+                raise ValueError("Container was written with another sink size")
         count, pos = _read_varint(data, pos)
         meta = []
         for _ in range(count):

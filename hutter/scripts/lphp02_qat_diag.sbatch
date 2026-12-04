@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# which module of the QAT model does torch.compile change (qat_compile_diag.py)
+#SBATCH --job-name=lphp02-qatdiag
+#SBATCH --partition=P4
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=96G
+#SBATCH --time=00:45:00
+#SBATCH --exclude=voyage-gpu-41
+#SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
+R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=${PY:-/data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python}
+export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
+cd $W; $PY /data/chandan.singh/misc/logpile/hutter/scripts/qat_compile_diag.py --data $R/data-5 --fix "${FIX:-}" 2>&1 | grep -E "loss|error|module types"

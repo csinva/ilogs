@@ -30,9 +30,7 @@ GROUPS = [("Qwen3-0.6B, 256-token prompts", [("qwen3-0.6b_bi", "batch-invariant,
           ("Qwen3-0.6B, 1,500-token prompts", [("qwen3-0.6b_bi_budget16384_p1500", "batch-invariant, budget 16,384"),
                                                 ("qwen3-0.6b_bi_chunk1024_p1500", "batch-invariant, chunks of 1,024"),
                                                 ("qwen3-0.6b_bi_chunk256_p1500", "batch-invariant, chunks of 256"),
-                                                ("qwen3-0.6b_default_budget16384_p1500", "stock vLLM, budget 16,384")]),
-          ("Qwen3.5-0.8B (Gated DeltaNet hybrid), 256-token prompts", [("qwen3.5-0.8b_bi", "batch-invariant"),
-                                                                       ("qwen3.5-0.8b_default", "stock vLLM, budget 8,192")])]
+                                                ("qwen3-0.6b_default_budget16384_p1500", "stock vLLM, budget 16,384")])]
 
 
 def main():
@@ -55,6 +53,7 @@ def main():
     cross = [pairs[k] for k in pairs if k[0].startswith("qwen3-0.6b_bi") and k[1].startswith("qwen3-0.6b_bi") and "_p1500" in k[0]]
     n = sorted(int(p["bitwise_equal"].split("/")[0]) for p in cross)
     cross_eq = ", ".join(map(str, n[:-1])) + f" and {n[-1]}"
+    cross_tot = int(cross[0]["bitwise_equal"].split("/")[1])
     r0 = run("qwen3-0.6b_bi_budget16384_p1500")
     env = f'{r0["gpu"]}, vLLM {r0["vllm"]}'
     bi_dec, st_dec = r0["timing"]["decode_batch1_ms_per_tok"], run("qwen3-0.6b_default_budget16384_p1500")["timing"]["decode_batch1_ms_per_tok"]
@@ -68,14 +67,14 @@ probabilities differ by up to 3.7e-5). vLLM&rsquo;s batch-invariant mode (<code>
 reduction order. <a href="#tab-5">Table 5</a> tests it: decode 128 tokens after a prompt, then score the same tokens in one
 prefill, and require the top-20 logprobs of every decoded position to match exactly.</p>
 <div class=wide><table id=tab-5><caption><b>Table 5.</b> Prefill against decode logprobs in vLLM, one GPU ({env}, bf16 weights,
-prefix caching off). Per sample file (the five 8 KB inputs) the prompt is its first 256 or 1,500 tokens (the README has 948);
+prefix caching off). Per Loghub sample file (the four logs) the prompt is its first 256 or 1,500 tokens;
 128 tokens are decoded greedily. Bitwise columns: positions whose top-20 logprobs are exactly equal (any logit difference moves the
 normaliser and so every logprob), red where not all are. <i>decode = prefill</i>: the decoded tokens against one prefill of prompt +
-decoded tokens, with the five sequences batched or each <i>alone</i>; <i>prefill alone = batched</i>: every prompt position;
-<i>decode alone = batched</i>: each prompt decoded alone against the batch of five. Budget: vLLM&rsquo;s tokens per step
+decoded tokens, with the four sequences batched or each <i>alone</i>; <i>prefill alone = batched</i>: every prompt position;
+<i>decode alone = batched</i>: each prompt decoded alone against the batch of four. Budget: vLLM&rsquo;s tokens per step
 (<code>max_num_batched_tokens</code>); chunks: chunked prefill at that size. Prefill: tokens/s for the first 2,000 tokens of each
-file in one call (8,769 tokens); decode: ms per token at batch 1. Zip speedup: time to decode a text token by token over time to
-prefill it (prefill tokens/s &times; decode s/token). Jobs 2648808 (256) and 2648859 (1,500), model load excluded.</caption>
+file in one call ({r0['timing']['prefill_tokens']:,} tokens); decode: ms per token at batch 1. Zip speedup: time to decode a text token by token over time to
+prefill it (prefill tokens/s &times; decode s/token). Jobs 2650593 (256) and 2650594 (1,500), model load excluded.</caption>
 <tr><th>setting</th><th>decode = prefill</th><th>alone</th><th>prefill alone = batched</th><th>decode alone = batched</th>
 <th>prefill tok/s</th><th>decode ms/token</th><th>zip speedup</th></tr>
 {"".join(rows)}
@@ -84,7 +83,7 @@ prefill it (prefill tokens/s &times; decode s/token). Jobs 2648808 (256) and 264
 <li><b>Batch-invariant mode makes prefill and decode bit-identical</b> for Qwen3-0.6B, at both prompt lengths, every prefill budget,
 batched or alone. Stock vLLM matches at almost no decoded position.</li>
 <li><b>The engine settings are part of the format.</b> Within one setting everything matches, but the 2,000-token prefills of
-different budgets agree at only {cross_eq} of 8,764 positions (from the first few tokens on), so zip and unzip must use the same
+different budgets agree at only {cross_eq} of {cross_tot:,} positions (from the first few tokens on), so zip and unzip must use the same
 vLLM version, GPU type, model files and engine settings.</li>
 <li><b>Cost.</b> Prefill at about {r0["timing"]["prefill_tok_per_s"]:,.0f} tokens/s makes zip about {speed["qwen3-0.6b_bi_budget16384_p1500"]:.0f}x
 faster than decoding the same text at batch 1; batch-invariant decode is {bi_dec / st_dec:.1f}x slower than stock decode

@@ -1,0 +1,69 @@
+{
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca/",
+ "name": "qwen3-0.6b",
+ "data": "loghub-10k",
+ "config": {
+  "model": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 8192,
+  "batch_invariant": "1",
+  "start": 151643
+ },
+ "load_s": 43.239864110946655,
+ "slurm_job": "2650610",
+ "files": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 10000,
+   "tokens": 4627,
+   "zipped": 226,
+   "zip_s": 0.09058570861816406,
+   "unzip_s": 26.04611897468567,
+   "roundtrip": true,
+   "bits_per_byte": 0.1808
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 10000,
+   "tokens": 5603,
+   "zipped": 1091,
+   "zip_s": 0.10554194450378418,
+   "unzip_s": 31.85819125175476,
+   "roundtrip": true,
+   "bits_per_byte": 0.8728
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 10000,
+   "tokens": 4726,
+   "zipped": 300,
+   "zip_s": 0.08960437774658203,
+   "unzip_s": 26.4010329246521,
+   "roundtrip": true,
+   "bits_per_byte": 0.24
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 10000,
+   "tokens": 4944,
+   "zipped": 333,
+   "zip_s": 0.09406352043151855,
+   "unzip_s": 27.71250057220459,
+   "roundtrip": true,
+   "bits_per_byte": 0.2664
+  }
+ ],
+ "batch": {
+  "files": 4,
+  "bytes": 40000,
+  "tokens": 19900,
+  "zipped": 1950,
+  "zip_s": 0.37466955184936523,
+  "unzip_s": 32.88141107559204,
+  "roundtrip": true,
+  "zip_tok_per_s": 53113.46999448926,
+  "unzip_tok_per_s": 605.2051706130039
+ }
+}

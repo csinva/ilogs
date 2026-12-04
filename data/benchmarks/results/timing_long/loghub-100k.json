@@ -1,0 +1,67 @@
+{
+ "data": "loghub-100k",
+ "env": {
+  "host": "voyage-gpu-9.eu-iceland1-a.compute.internal",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+  "cores_allowed": 8,
+  "torch_threads": 4,
+  "hosts": [
+   "voyage-gpu-9.eu-iceland1-a.compute.internal"
+  ],
+  "slurm_job": "2650687",
+  "set": "table1",
+  "date_utc": "2026-12-04T08:27:39Z"
+ },
+ "llm_load_s": {
+  "GPT-2": 3.047667233273387,
+  "GPT-2 + match": 0.45765611343085766,
+  "SmolLM2-135M": 0.5492478609085083,
+  "SmolLM2-135M + match": 0.5456726830452681
+ },
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 100000,
+   "GPT-2": {
+    "bytes": 6097,
+    "zip_s": 156.88208788633347,
+    "unzip_s": 840.3453453481197,
+    "roundtrip": true,
+    "zip_forwards": 276,
+    "unzip_forwards": 36210,
+    "tokens": 36073
+   },
+   "GPT-2 + match": {
+    "bytes": 2728,
+    "zip_s": 158.0828774906695,
+    "unzip_s": 906.3284234590828,
+    "roundtrip": true,
+    "zip_forwards": 276,
+    "unzip_forwards": 36210,
+    "tokens": 36073
+   },
+   "SmolLM2-135M": {
+    "bytes": 1495,
+    "zip_s": 822.7943699974567,
+    "unzip_s": 2552.7989384122193,
+    "roundtrip": true,
+    "zip_forwards": 141,
+    "unzip_forwards": 50916,
+    "tokens": 50895
+   },
+   "SmolLM2-135M + match": {
+    "bytes": 2831,
+    "zip_s": 788.2792345676571,
+    "unzip_s": 2324.892619330436,
+    "roundtrip": true,
+    "zip_forwards": 141,
+    "unzip_forwards": 50916,
+    "tokens": 50895
+   }
+  }
+ ],
+ "missing": [
+  "Qwen3-0.6B"
+ ],
+ "note": "job 2650687 hit its 4 h limit during Qwen3-0.6B; the other methods are complete. Qwen3-0.6B at 100 KB is in pairlogs_long-100k.json"
+}

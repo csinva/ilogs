@@ -1,75 +1,80 @@
-"""Render report 01's Table 2 (zip / unzip wall time per method, mean per input group) from the data of
-data/benchmarks/sec1_data.py (CPU timing job data/benchmarks/results/timing.json; Qwen3-0.6B on GPU from the vLLM run).
-
-Replaces the block between the timing-table markers in reports/01_basic_benchmarking.html, so it can be rerun whenever
-data/benchmarks/timing.py or data/benchmarks/vllm_zip.py is rerun.
+"""Render report 01's Table 2: zip and unzip time per MB of input for every Table 1 method, laid out like Table 1 (methods as
+columns), rows per dataset. Times per MB come from sec1_data.per_mb() (fixed cost paid once plus a fitted per-byte / per-row
+cost; see the comment there), from the CPU timing runs (results/timing/, results/timing_full/, results/timing_long/) and the
+GPU vLLM runs (results/vllm_zip/qwen3-0.6b_seg8192/). Replaces the block between the timing-table markers in
+reports/01_basic_benchmarking.html.
 Usage: python data/benchmarks/timing_table.py
 """
 import re
 from pathlib import Path
 
-from sec1_data import CLASSICAL, CPU, GPU, GROUP_SHORT, GROUPS, T, Z, rows
+from sec1_data import CLASSICAL, CPU, GPU, LOGPILE, SETS, T, Z, _dataset_of, per_mb
+from size_table import HEAD
 
 REPORT = Path("reports/01_basic_benchmarking.html")
+NAME = {"loghub": "Loghub", "swe_chat": "SWE-chat", "pairlogs": "PairLogs"}
 
 
 def fmt(s):
     if s is None:
         return "n/a"
-    if s < 0.01:
-        return f"{s * 1e3:.2f} ms"
     if s < 1:
-        return f"{s * 1e3:.0f} ms"
-    return f"{s:.1f} s" if s < 100 else f"{s:.0f} s"
+        return f"{s * 1e3:.2g} ms" if s < 0.01 else f"{s * 1e3:.0f} ms"
+    if s < 100:
+        return f"{s:.1f} s"
+    if s < 3600:
+        return f"{s / 60:.0f} min" if s >= 600 else f"{s:.0f} s"
+    return f"{s / 3600:.1f} h"
 
 
 def main():
-    html = REPORT.read_text()
-    R = rows()
-    groups = [(n, fs) for n, (_, fs) in zip(GROUP_SHORT, GROUPS)] + [("all nine", [f for _, fs in GROUPS for f in fs])]
-    fails = [(f, m) for f, r in R.items() for m in CLASSICAL + CPU + [GPU] if r.get(m) and not r[m]["roundtrip"]]
-    head = ["<thead><tr class=grp><th rowspan=2>method</th>"] + \
-           [f"<th colspan=2{' class=gmean' if n == 'all nine' else ''}>{n}</th>" for n, _ in groups] + \
-           ["</tr><tr>"] + ["<th>zip</th><th>unzip</th>"] * len(groups) + ["</tr></thead><tbody>"]
+    E = per_mb()
+    dss = [_dataset_of(s) for s in SETS]
+    methods = CLASSICAL + LOGPILE
+    cls = lambda m: "" if m in CLASSICAL else f' class="lz{" lz0" if m == LOGPILE[0] else ""}"'  # noqa: E731
+    pending = {m for (d, m), v in E.items() if v["how"].endswith("only") or "-10k" in v["how"]}
+    head = ("<thead><tr class=grp><th rowspan=2>dataset</th>"
+            f"<th colspan={len(CLASSICAL)} class=gcl>classical compressors</th>"
+            f"<th colspan={len(LOGPILE)} class=\"lz lz0 glz\">logpile <span>LM + arithmetic coding</span></th></tr><tr>"
+            + "".join(f"<th{cls(m)}>{HEAD[m]}{'&Dagger;' if m in pending else ''}</th>" for m in methods) + "</tr></thead><tbody>")
     body = []
-    sections = (("classical compressors (CPU)", CLASSICAL, ""),
-                ("logpile on CPU: zip in one forward per context window, unzip token by token", CPU, "lz"),
-                (f"logpile on one GPU ({Z['config']['gpu']}, vLLM, job {Z.get('slurm_job') or '&ndash;'}; another machine than the rows above)", [GPU], "lz"))
-    for title, methods, cls in sections:
-        body.append(f'<tr class="sep{" lzsep" if cls else ""}"><td colspan={2 * len(groups) + 1}>{title}</td></tr>')
-        for m in methods:
-            cells = []
-            for n, fs in groups:
-                vs = [R[f][m] for f in fs if R[f].get(m)]
-                mark = "&dagger;" if 0 < len(vs) < len(fs) else ""
-                for k in ("zip_s", "unzip_s"):
-                    v = fmt(sum(x[k] for x in vs) / len(vs)) + mark if vs else "n/a"
-                    cells.append(f"<b>{v}</b>" if n == "all nine" else v)
-            body.append(f"<tr{' class=lz' if cls else ''}><td>{m}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
+    for k, title in (("zip", "zip (compress), time per MB"), ("unzip", "unzip (decompress), time per MB")):
+        body.append(f"<tr class=sep><td colspan={len(methods) + 1}>{title}</td></tr>")
+        for d in dss:
+            vals = {m: E[(d, m)][k] for m in methods if (d, m) in E}
+            body.append(f"<tr><td>{NAME[d]}</td>" + "".join(
+                f"<td{cls(m)}>{fmt(vals.get(m))}</td>" for m in methods) + "</tr>")
+        mean = [fmt(sum(E[(d, m)][k] for d in dss) / len(dss)) if all((d, m) in E for d in dss) else "n/a" for m in methods]
+        body.append("<tr class=mean><td>mean</td>" + "".join(f"<td{cls(m)}><b>{v}</b></td>" for m, v in zip(methods, mean)) + "</tr>")
+    body.append(f"<tr class=sep><td colspan={len(methods) + 1}>fixed cost per input, included once in every time above</td></tr>")
+    fixed = [fmt(sum(E[(d, m)]["fixed"] for d in dss) / len(dss)) if all((d, m) in E for d in dss) else "n/a" for m in methods]
+    body.append("<tr><td>start / load</td>" + "".join(f"<td{cls(m)}>{v}</td>" for m, v in zip(methods, fixed)) + "</tr>")
     env = T["env"]
-    load = ", ".join(f"{k} {v:.1f} s" for k, v in T["llm_load_s"].items())
-    cap = (f"<b>Table 2.</b> Zip (compress) and unzip (decompress) wall time for every <a href='#tab-1'>Table 1</a> method, arithmetic "
-           f"mean per input group (first 8,000 bytes of each file; Loghub: the four logs, SWE-chat and PairLogs: two sessions each). "
-           f"Classical compressors and logpile on CPU were measured in one slurm job (job {env['slurm_job']}) on one node, one method at a "
-           f"time: {env['cpu']}, {env['cores_allowed']} cores allowed. gzip, xz, brotli and PPMd run in process (median of 5 runs); zstd "
-           f"and paq8px are command-line tools timed once, process start included; logpile on CPU uses {env['torch_threads']} torch threads, "
-           f"one run after a warm-up, model loading and kernel weight packing excluded ({load}). The GPU row comes from the vLLM run of "
-           f"<a href='#tab-4'>Table 4</a> on another machine, one run per file, model load excluded. &dagger;: zstd has no README dictionary, "
-           f"so its mean is over the other eight files. Every run round-tripped"
-           f"{'' if not fails else ' except ' + ', '.join(f'{m} on {f}' for f, m in fails)}. Per-file times are in "
-           f"<code>data/benchmarks/results/timing.json</code>.")
+    cap = (f"<b>Table 2.</b> Zip (compress) and unzip (decompress) wall time per MB (10<sup>6</sup> bytes) of input for every "
+           f"<a href='#tab-1'>Table 1</a> method, columns as in Table 1; rows: mean over each dataset's inputs, then the mean over the datasets. "
+           "Each time is a fixed cost paid once per input (last row: process start, paq8px <code>-8LT</code>'s dictionary pre-training, "
+           "model load) plus a per-byte cost fitted on two input sizes, so the fixed cost is never scaled up. Classical compressors: "
+           "each file timed on its first 10,000 bytes and on the whole sample file (24 KB to 288 KB); t = F + r&middot;bytes, F &ge; 0. "
+           "logpile on CPU: the 10,000-byte inputs plus one 100 KB input per dataset; the coder's work for 1 MB is replayed with its "
+           "context window and rebuild schedule (GPT-2 1,024, SmolLM2 8,192, Qwen3 40,960 tokens, keeping 3/4 at each rebuild), "
+           "each row costing a + b&middot;context, fitted per dataset; zip runs one forward per window, unzip decodes token by token. "
+           "logpile on GPU: measured throughput of the longest vLLM run per dataset (0.9 to 1.6 MB, segments of 8,192 tokens batched) "
+           "plus engine load. "
+           f"CPU times from slurm job(s) {env['slurm_job']}: {env['cpu']}, {env['cores_allowed']} cores allowed, "
+           f"{env['torch_threads']} torch threads; GPU: {Z['config']['gpu']}, vLLM {Z['config']['vllm']} (another machine). "
+           + ("&Dagger;: provisional, from the 10 KB runs only (no fixed cost separated), until the second input size is measured. " if pending else "")
+           + "Fitted parameters and per-file times: <code>data/benchmarks/sec1_data.py</code> (<code>per_mb()</code>), results in "
+           "<code>data/benchmarks/results/timing*/</code>.")
     block = ("<!-- timing-table:start (generated by data/benchmarks/timing_table.py) -->\n"
-             f"<div class=wide><table id=tab-2 class=tim><caption>{cap}</caption>\n" + "".join(head) + "\n" + "\n".join(body) +
+             f"<div class=wide><table id=tab-2 class=cmp><caption>{cap}</caption>\n{head}\n" + "\n".join(body) +
              "\n</tbody></table></div>\n<!-- timing-table:end -->")
+    html = REPORT.read_text()
     a, b = html.index("<!-- timing-table:start"), html.index("<!-- timing-table:end -->") + len("<!-- timing-table:end -->")
     html = html[:a] + block + html[b:]
-    css = ("table.tim td{white-space:nowrap} table.tim td,table.tim th{padding:.2rem .32rem} table.tim tr.lz td{background:var(--callout)} "
-           "table.tim tr.sep.lzsep td{color:var(--accent)} table.tim tr.grp th{text-align:center;border-bottom:2px solid var(--border)} "
-           "table.tim th.gmean,table.tim tr:not(.sep):not(.grp) > :nth-last-child(2){border-left:1px solid var(--border)}")
     html = re.sub(r" ?/\* timing-table css \*/.*?/\* end timing-table css \*/", "", html, flags=re.S)
-    html = html.replace("</style>", " /* timing-table css */ " + css + " /* end timing-table css */</style>", 1)
+    html = html.replace("</style>", " /* timing-table css */ table#tab-2 td{white-space:nowrap} /* end timing-table css */</style>", 1)
     REPORT.write_text(html)
-    print("wrote Table 2; round-trip failures:", fails)
+    print("wrote Table 2; provisional:", sorted(pending))
 
 
 if __name__ == "__main__":

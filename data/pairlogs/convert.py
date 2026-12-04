@@ -1,7 +1,8 @@
 """Convert PairLogs tier-A `conversations` rows to the shared stored-chat JSONL format (data/chat_jsonl.py).
 
 Input:  RAW/conversations/<source>/part-*.parquet (downloaded by data/pairlogs/download.py).
-Output: OUT/<file_id>.jsonl (all kept sessions), data/pairlogs/sample/<file_id>.jsonl (20-session sample),
+Output: OUT/<file_id>.jsonl (all kept sessions), data/pairlogs/sample/<file_id>.jsonl (20-session sample of Cursor and
+        OpenCode sessions only, SAMPLE_AGENTS),
         data/pairlogs/sample_table.parquet (the sample, one row per line), data/pairlogs/stats.json.
 file_id = <source>-<first 16 hex of sha1(session_key)>; the full session_key is on the header line.
 
@@ -15,6 +16,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+SAMPLE_AGENTS = ("OpenCode", "Cursor")  # the sample uses only these agents (the SWE-chat sample: Claude Code, Codex)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from chat_jsonl import choose_sample, find_secrets, rebuild, session_text, to_table  # noqa: E402,F401
@@ -73,7 +75,7 @@ def main():
     counts = collections.defaultdict(collections.Counter)
     empty = collections.Counter()
     OUT.mkdir(parents=True, exist_ok=True)
-    texts, src_of = {}, {}
+    texts, src_of, agent_of = {}, {}, {}
     for key in sorted(by_sess):
         rs = by_sess[key]
         src = rs[0]["source"]
@@ -86,11 +88,11 @@ def main():
         fid = f"{src}-{hashlib.sha1(key.encode()).hexdigest()[:16]}"
         text = session_text(convert_session(rs, empty))
         (OUT / f"{fid}.jsonl").write_text(text, encoding="utf-8")
-        texts[fid], src_of[fid] = text, src
+        texts[fid], src_of[fid], agent_of[fid] = text, src, rs[0]["agent"]
     sizes = {f: len(x.encode()) for f, x in texts.items()}
     flagged = {f: v for f, x in texts.items() if (v := find_secrets(x))}
-    pick = choose_sample({f: s for f, s in sizes.items() if f not in flagged}, src_of,
-                         cycle=["entire", "openhands-feedback", "specstory", "dataclaw"])
+    pick = choose_sample({f: s for f, s in sizes.items() if f not in flagged and agent_of[f] in SAMPLE_AGENTS}, agent_of,
+                         cycle=list(SAMPLE_AGENTS))
     sample_dir = HERE / "sample"
     sample_dir.mkdir(exist_ok=True)
     for old in sample_dir.glob("*.jsonl"):
@@ -108,7 +110,8 @@ def main():
         converted_lines=sum(x.count("\n") for x in texts.values()),
         bytes_quantiles={q: lens[min(len(lens) - 1, int(q * len(lens)))] for q in (0, 0.1, 0.25, 0.5, 0.75, 0.9)} | {1: lens[-1]},
         secret_flagged=dict(sorted(flagged.items())),
-        sample=[dict(file=f"{f}.jsonl", source=src_of[f], bytes=sizes[f], lines=texts[f].count("\n")) for f in pick],
+        sample_agents=list(SAMPLE_AGENTS),
+        sample=[dict(file=f"{f}.jsonl", source=src_of[f], agent=agent_of[f], bytes=sizes[f], lines=texts[f].count("\n")) for f in pick],
     )
     (HERE / "stats.json").write_text(json.dumps(out, indent=1, ensure_ascii=False, default=str) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k not in ("sample", "secret_flagged", "shards")}, indent=1, default=str))

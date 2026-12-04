@@ -51,18 +51,6 @@
    "lm_s1_enc_s": 44.72,
    "lm_s1_dec_s": 33.93,
    "lm_s1_roundtrip": true
-  },
-  {
-   "file": "README.md",
-   "bytes": 3313,
-   "tokens": 948,
-   "gzip": 1464,
-   "bz2": 1630,
-   "xz": 1556,
-   "lm_s1": 515,
-   "lm_s1_enc_s": 9.13,
-   "lm_s1_dec_s": 9.16,
-   "lm_s1_roundtrip": true
   }
  ]
 }

@@ -1,6 +1,6 @@
 # PairLogs benchmark sample
 
-The 20 real developer and coding-agent sessions in `sample/` are 1,118,086 bytes and 1,252 lines in total, 5 from each of the four non-Aider sources. They are in the same stored-chat JSONL format as `../swe_chat` (defined in `../chat_jsonl.py`). `sample_table.parquet` holds the same sessions with one typed row per line.
+The 20 real developer and coding-agent sessions in `sample/` are 1,129,603 bytes and 1,169 lines in total: 10 OpenCode sessions (from the entire source) and 10 Cursor sessions (entire and specstory). They are in the same stored-chat JSONL format as `../swe_chat` (defined in `../chat_jsonl.py`). `sample_table.parquet` holds the same sessions with one typed row per line.
 
 ## Source and licence
 - Dataset: [zanwenfu/PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs), version 2026-11-02. Access is gated: you accept the terms on the Hugging Face page. The terms say: use the data for research, do not try to identify or contact the people in the sessions, and respect each session's source licence.
@@ -44,7 +44,7 @@ Agents among the kept sessions: OpenHands 229, Claude Code 179, Codex 61, unknow
 `file_id` is `<source>-<first 16 hex of sha1(session_key)>`. In `sample_table.parquet` the columns are `file_id`, `line` and one column per key, with `tool_input` as JSON text. `rebuild(table)` in `convert.py` returns the exact JSONL text.
 
 ## Sample selection
-`choose_sample` in `../chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the closest-sized unused session from the source in the cycle entire, openhands-feedback, specstory, dataclaw. Ties are broken by id. Sessions that match an obvious credential pattern are excluded (none matched). 10 of the 20 are under 32 KB.
+`choose_sample` in `../chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the closest-sized unused session from the agents in the cycle OpenCode, Cursor (`SAMPLE_AGENTS` in `convert.py`). Ties are broken by id. Sessions that match an obvious credential pattern are excluded. The result is 3,166 to 217,790 bytes; 11 of the 20 are under 32 KB. `data/pick_chat_samples.py` copies one per agent (the one closest to 24 KB) to `data/sample_texts/` for report 01 Tables 1-2. PairLogsLong (`data/benchmarks/datasets.py`) is separate: the two longest OpenCode, Claude Code and Codex sessions (1.3 to 3.4 MB).
 
 | file | source | bytes | lines |
 |---|---|--:|--:|
@@ -69,7 +69,7 @@ Agents among the kept sessions: OpenHands 229, Claude Code 179, Codex 61, unknow
 | specstory-07872668ebdac16d.jsonl | specstory | 163,251 | 19 |
 | dataclaw-8e879d88d00c1210.jsonl | dataclaw | 205,226 | 62 |
 
-`sample_table.parquet` (zstd) is 251,301 bytes.
+`sample_table.parquet` (zstd) is 278,919 bytes.
 
 ## Full converted subset
 All 591 kept sessions are in `/data20/chandan.singh/data/pairlogs/sessions/`. They total 104.5 MB and 75,292 lines. Bytes per session: min 218, p10 4,634, p25 18,236, median 76,605, p75 212,163, p90 435,217, max 3,387,904. These figures are in `stats.json`.
