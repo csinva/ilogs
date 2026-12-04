@@ -15,6 +15,8 @@ L=/data/chandan.singh/misc/logpile; S=$L/hutter/scripts; RES=$L/hutter/results/s
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date) list $LIST"; cd $W
 NG=$(nvidia-smi -L | wc -l); LOCK=$(mktemp -d); i=0
+# WARM=<data dir>: read its priors once into the page cache (shared by all lines; needs --mem above the file size)
+if [ -n "${WARM:-}" ]; then cat $WARM/ppmd-* > /dev/null; echo "warm $(TZ=America/New_York date)"; fi
 while IFS=$'\t' read -r tag a; do
   [ -z "$tag" ] || [[ "$tag" == \#* ]] && continue
   [ -n "${ONLY:-}" ] && [ "$tag" != "$ONLY" ] && continue

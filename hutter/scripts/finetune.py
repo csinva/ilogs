@@ -7,7 +7,7 @@ the base model; checked on the first batch). Optimizer: upstream's (pysrc.optimi
 0.2 sqrt(max dim), wd 0.1, momentum 0.95; AdamW lr, wd 0.01, betas (0.95, 0.99) on embeddings / head / scalars /
 loop gates), learning-rate multiplier: linear warmup over --warmup of training then cosine to --final-mult.
 Speed: fastloader.ProcessLoader (exact upstream batches: 8 micro batches of 131,072 positions per step, 2^20 tokens),
-pack=2 (fastpath), batched Muon (bit-identical). No torch.compile (the quantize recipe forbids it).
+pack=2 (fastpath), batched Muon (bit-identical). --compile: torch.compile, exact once qat_compile_fix 'pre' rounds the weight scales to bf16 outside QuantizeFunction.
 Writes <out>/train.jsonl (one line per step), <out>/model.tch (state dict), <out>/model.json (loop layers, args).
 Run from the upstream work dir:  python finetune.py --data DIR --out DIR [--loop 0-11] [--epochs E] [--lr LR]
 """
@@ -32,6 +32,9 @@ p.add_argument('--gate-lr-mult', type=float, default=1.0, help='extra multiplier
 p.add_argument('--warmup', type=float, default=0.05)
 p.add_argument('--final-mult', type=float, default=0.0)
 p.add_argument('--pack', type=int, default=2)
+p.add_argument('--compile', action='store_true', help='torch.compile (inductor) with --fix applied; no checkpointing')
+p.add_argument('--no-ckpt', action='store_true', help='no gradient checkpointing (more memory, faster)')
+p.add_argument('--fix', default='pre', help='qat_compile_fix patches applied before building the model (pre: exact under compile)')
 p.add_argument('--workers', type=int, default=4)
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -48,6 +51,15 @@ def parse_layers(s):
 dev = torch.device('cuda'); torch.cuda.set_device(0)
 torch.manual_seed(0)
 fastpath.tile_rope()
+if args.fix:
+    import qat_compile_fix
+    qat_compile_fix.apply(args.fix.split(','))
+if args.compile or args.no_ckpt:
+    import pysrc.model as _M
+    _M.Transformer.maybe_checkpoint = lambda self, f, *a, **k: f(*a, **k)
+if args.compile:
+    import torch._inductor.config as _ic
+    _ic.emulate_precision_casts = True
 model = load_recipe_model(args.recipe, args.init, dev, force_strict=True)
 layers = parse_layers(args.loop)
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
@@ -94,6 +106,7 @@ if layers and args.gate_lr_mult != 1:
 else:
     gate_group = None
 
+cmodel = torch.compile(model) if args.compile else model
 log = open(f'{args.out}/train.jsonl', 'w')
 t_start = time.perf_counter(); toks_total = 0
 batch = first
@@ -105,7 +118,7 @@ while True:
         gate_group['lr'] = lrs.adamw_lr * args.gate_lr_mult
     total, unmasked, toks = 0.0, 0, 0
     for mb in batch.micro_batches:
-        loss = model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask,
+        loss = cmodel(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask,
                      output_tokens=mb.output_tokens, cumulative_sequence_lengths=mb.cumulative_sequence_lengths,
                      override_window_size=None)
         (loss / data.gradient_accumulation_steps).backward()
