@@ -1,0 +1,318 @@
+{
+ "shards": [
+  "conversations/dataclaw/part-004.parquet",
+  "conversations/dataclaw/part-006.parquet",
+  "conversations/dataclaw/part-011.parquet",
+  "conversations/entire/part-002.parquet",
+  "conversations/entire/part-011.parquet",
+  "conversations/entire/part-095.parquet",
+  "conversations/openhands-feedback/part-000.parquet",
+  "conversations/openhands-feedback/part-001.parquet",
+  "conversations/openhands-feedback/part-002.parquet",
+  "conversations/openhands-feedback/part-003.parquet",
+  "conversations/openhands-feedback/part-004.parquet",
+  "conversations/openhands-feedback/part-005.parquet",
+  "conversations/openhands-feedback/part-006.parquet",
+  "conversations/openhands-feedback/part-007.parquet",
+  "conversations/openhands-feedback/part-008.parquet",
+  "conversations/openhands-feedback/part-009.parquet",
+  "conversations/openhands-feedback/part-010.parquet",
+  "conversations/openhands-feedback/part-011.parquet",
+  "conversations/openhands-feedback/part-012.parquet",
+  "conversations/openhands-feedback/part-013.parquet",
+  "conversations/openhands-feedback/part-014.parquet",
+  "conversations/openhands-feedback/part-015.parquet",
+  "conversations/openhands-feedback/part-016.parquet",
+  "conversations/openhands-feedback/part-017.parquet",
+  "conversations/openhands-feedback/part-018.parquet",
+  "conversations/openhands-feedback/part-019.parquet",
+  "conversations/openhands-feedback/part-020.parquet",
+  "conversations/openhands-feedback/part-021.parquet",
+  "conversations/openhands-feedback/part-022.parquet",
+  "conversations/openhands-feedback/part-023.parquet",
+  "conversations/openhands-feedback/part-024.parquet",
+  "conversations/openhands-feedback/part-025.parquet",
+  "conversations/openhands-feedback/part-026.parquet",
+  "conversations/openhands-feedback/part-027.parquet",
+  "conversations/openhands-feedback/part-028.parquet",
+  "conversations/openhands-feedback/part-029.parquet",
+  "conversations/openhands-feedback/part-030.parquet",
+  "conversations/openhands-feedback/part-031.parquet",
+  "conversations/openhands-feedback/part-032.parquet",
+  "conversations/openhands-feedback/part-033.parquet",
+  "conversations/openhands-feedback/part-034.parquet",
+  "conversations/openhands-feedback/part-035.parquet",
+  "conversations/openhands-feedback/part-036.parquet",
+  "conversations/openhands-feedback/part-037.parquet",
+  "conversations/openhands-feedback/part-038.parquet",
+  "conversations/openhands-feedback/part-039.parquet",
+  "conversations/openhands-feedback/part-040.parquet",
+  "conversations/openhands-feedback/part-041.parquet",
+  "conversations/openhands-feedback/part-042.parquet",
+  "conversations/openhands-feedback/part-043.parquet",
+  "conversations/openhands-feedback/part-044.parquet",
+  "conversations/openhands-feedback/part-045.parquet",
+  "conversations/openhands-feedback/part-046.parquet",
+  "conversations/openhands-feedback/part-047.parquet",
+  "conversations/openhands-feedback/part-048.parquet",
+  "conversations/openhands-feedback/part-049.parquet",
+  "conversations/openhands-feedback/part-050.parquet",
+  "conversations/openhands-feedback/part-051.parquet",
+  "conversations/openhands-feedback/part-052.parquet",
+  "conversations/openhands-feedback/part-053.parquet",
+  "conversations/openhands-feedback/part-054.parquet",
+  "conversations/openhands-feedback/part-055.parquet",
+  "conversations/openhands-feedback/part-056.parquet",
+  "conversations/openhands-feedback/part-057.parquet",
+  "conversations/openhands-feedback/part-058.parquet",
+  "conversations/openhands-feedback/part-059.parquet",
+  "conversations/openhands-feedback/part-060.parquet",
+  "conversations/openhands-feedback/part-061.parquet",
+  "conversations/openhands-feedback/part-062.parquet",
+  "conversations/openhands-feedback/part-063.parquet",
+  "conversations/openhands-feedback/part-064.parquet",
+  "conversations/openhands-feedback/part-065.parquet",
+  "conversations/openhands-feedback/part-066.parquet",
+  "conversations/openhands-feedback/part-067.parquet",
+  "conversations/openhands-feedback/part-068.parquet",
+  "conversations/openhands-feedback/part-069.parquet",
+  "conversations/openhands-feedback/part-070.parquet",
+  "conversations/openhands-feedback/part-071.parquet",
+  "conversations/openhands-feedback/part-072.parquet",
+  "conversations/openhands-feedback/part-073.parquet",
+  "conversations/openhands-feedback/part-074.parquet",
+  "conversations/openhands-feedback/part-075.parquet",
+  "conversations/openhands-feedback/part-076.parquet",
+  "conversations/openhands-feedback/part-077.parquet",
+  "conversations/openhands-feedback/part-078.parquet",
+  "conversations/openhands-feedback/part-079.parquet",
+  "conversations/openhands-feedback/part-080.parquet",
+  "conversations/openhands-feedback/part-081.parquet",
+  "conversations/openhands-feedback/part-082.parquet",
+  "conversations/openhands-feedback/part-083.parquet",
+  "conversations/openhands-feedback/part-084.parquet",
+  "conversations/openhands-feedback/part-085.parquet",
+  "conversations/openhands-feedback/part-086.parquet",
+  "conversations/openhands-feedback/part-087.parquet",
+  "conversations/openhands-feedback/part-088.parquet",
+  "conversations/openhands-feedback/part-089.parquet",
+  "conversations/openhands-feedback/part-090.parquet",
+  "conversations/openhands-feedback/part-091.parquet",
+  "conversations/openhands-feedback/part-092.parquet",
+  "conversations/openhands-feedback/part-093.parquet",
+  "conversations/openhands-feedback/part-094.parquet",
+  "conversations/openhands-feedback/part-095.parquet",
+  "conversations/openhands-feedback/part-096.parquet",
+  "conversations/openhands-feedback/part-097.parquet",
+  "conversations/openhands-feedback/part-098.parquet",
+  "conversations/openhands-feedback/part-099.parquet",
+  "conversations/openhands-feedback/part-100.parquet",
+  "conversations/openhands-feedback/part-101.parquet",
+  "conversations/openhands-feedback/part-102.parquet",
+  "conversations/openhands-feedback/part-103.parquet",
+  "conversations/openhands-feedback/part-104.parquet",
+  "conversations/openhands-feedback/part-105.parquet",
+  "conversations/openhands-feedback/part-106.parquet",
+  "conversations/openhands-feedback/part-107.parquet",
+  "conversations/openhands-feedback/part-108.parquet",
+  "conversations/openhands-feedback/part-109.parquet",
+  "conversations/openhands-feedback/part-110.parquet",
+  "conversations/openhands-feedback/part-111.parquet",
+  "conversations/openhands-feedback/part-112.parquet",
+  "conversations/openhands-feedback/part-113.parquet",
+  "conversations/openhands-feedback/part-114.parquet",
+  "conversations/openhands-feedback/part-115.parquet",
+  "conversations/openhands-feedback/part-116.parquet",
+  "conversations/openhands-feedback/part-117.parquet",
+  "conversations/openhands-feedback/part-118.parquet",
+  "conversations/openhands-feedback/part-119.parquet",
+  "conversations/openhands-feedback/part-120.parquet",
+  "conversations/openhands-feedback/part-121.parquet",
+  "conversations/openhands-feedback/part-122.parquet",
+  "conversations/openhands-feedback/part-123.parquet",
+  "conversations/openhands-feedback/part-124.parquet",
+  "conversations/openhands-feedback/part-125.parquet",
+  "conversations/openhands-feedback/part-126.parquet",
+  "conversations/openhands-feedback/part-127.parquet",
+  "conversations/specstory/part-005.parquet",
+  "conversations/specstory/part-006.parquet",
+  "conversations/specstory/part-008.parquet"
+ ],
+ "source_rows": 99359,
+ "per_source": {
+  "dataclaw": {
+   "sessions_kept": 45,
+   "rows_kept": 4301
+  },
+  "entire": {
+   "sessions_kept": 245,
+   "rows_kept": 71918
+  },
+  "openhands-feedback": {
+   "sessions_kept": 229,
+   "rows_kept": 20240
+  },
+  "specstory": {
+   "sessions_kept": 72,
+   "rows_kept": 2900
+  }
+ },
+ "agents": {
+  "OpenHands": 229,
+  "Claude Code": 179,
+  "Codex": 61,
+  "null": 50,
+  "OpenCode": 25,
+  "Cursor": 14,
+  "Copilot CLI": 11,
+  "Pi": 7,
+  "VS Code Copilot": 7,
+  "Factory AI Droid": 3,
+  "Antigravity": 2,
+  "copilotide": 2,
+  "Gemini CLI": 1
+ },
+ "empty_rows_dropped": {
+  "queued": 613,
+  "snapshot": 1680,
+  "notice": 5487,
+  "progress": 15041,
+  "thinking": 1831,
+  "compaction": 6
+ },
+ "converted_sessions": 591,
+ "converted_bytes": 104494788,
+ "converted_lines": 75292,
+ "bytes_quantiles": {
+  "0": 218,
+  "0.1": 4634,
+  "0.25": 18236,
+  "0.5": 76605,
+  "0.75": 212163,
+  "0.9": 435217,
+  "1": 3387904
+ },
+ "secret_flagged": {},
+ "sample": [
+  {
+   "file": "entire-da28f0eefe9489ef.jsonl",
+   "source": "entire",
+   "bytes": 5137,
+   "lines": 5
+  },
+  {
+   "file": "openhands-feedback-9f2e8ce61376fd6b.jsonl",
+   "source": "openhands-feedback",
+   "bytes": 6335,
+   "lines": 29
+  },
+  {
+   "file": "specstory-8b5f9ffc56815d26.jsonl",
+   "source": "specstory",
+   "bytes": 7790,
+   "lines": 23
+  },
+  {
+   "file": "dataclaw-1e4de37f863d3f1d.jsonl",
+   "source": "dataclaw",
+   "bytes": 10138,
+   "lines": 15
+  },
+  {
+   "file": "entire-1b1bc4f39761f40f.jsonl",
+   "source": "entire",
+   "bytes": 10885,
+   "lines": 26
+  },
+  {
+   "file": "openhands-feedback-7defe3c1ee6976cf.jsonl",
+   "source": "openhands-feedback",
+   "bytes": 13190,
+   "lines": 47
+  },
+  {
+   "file": "specstory-3ed5848a5f1775f0.jsonl",
+   "source": "specstory",
+   "bytes": 16505,
+   "lines": 16
+  },
+  {
+   "file": "dataclaw-77bdb4efa0270b15.jsonl",
+   "source": "dataclaw",
+   "bytes": 20610,
+   "lines": 24
+  },
+  {
+   "file": "entire-d6ed43c8176cd728.jsonl",
+   "source": "entire",
+   "bytes": 24620,
+   "lines": 50
+  },
+  {
+   "file": "openhands-feedback-b6f4ef24475f1305.jsonl",
+   "source": "openhands-feedback",
+   "bytes": 28682,
+   "lines": 41
+  },
+  {
+   "file": "specstory-ef84a06fd7bccdd7.jsonl",
+   "source": "specstory",
+   "bytes": 35719,
+   "lines": 48
+  },
+  {
+   "file": "dataclaw-48d14018ee7df0b6.jsonl",
+   "source": "dataclaw",
+   "bytes": 39792,
+   "lines": 41
+  },
+  {
+   "file": "entire-f3d4f6062337cb0b.jsonl",
+   "source": "entire",
+   "bytes": 53665,
+   "lines": 32
+  },
+  {
+   "file": "openhands-feedback-5df441c6d2aa1153.jsonl",
+   "source": "openhands-feedback",
+   "bytes": 61334,
+   "lines": 84
+  },
+  {
+   "file": "specstory-8c9ed96430a4f543.jsonl",
+   "source": "specstory",
+   "bytes": 76605,
+   "lines": 156
+  },
+  {
+   "file": "dataclaw-6894cb6ca83202fc.jsonl",
+   "source": "dataclaw",
+   "bytes": 93179,
+   "lines": 4
+  },
+  {
+   "file": "entire-836daf376cb2ac6f.jsonl",
+   "source": "entire",
+   "bytes": 110972,
+   "lines": 314
+  },
+  {
+   "file": "openhands-feedback-e007803679d0d851.jsonl",
+   "source": "openhands-feedback",
+   "bytes": 134451,
+   "lines": 216
+  },
+  {
+   "file": "specstory-07872668ebdac16d.jsonl",
+   "source": "specstory",
+   "bytes": 163251,
+   "lines": 19
+  },
+  {
+   "file": "dataclaw-8e879d88d00c1210.jsonl",
+   "source": "dataclaw",
+   "bytes": 205226,
+   "lines": 62
+  }
+ ]
+}

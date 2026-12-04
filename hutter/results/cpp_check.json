@@ -1,0 +1,17 @@
+{
+ "job": 2649752,
+ "data": "/data20/chandan.singh/hutter/data-5",
+ "articles": 256,
+ "predicted_tokens": 736991,
+ "cpp_seconds": 195.7,
+ "cpp_tokens_per_s": 3767.0,
+ "gpu_nats_per_token": 0.9503065188,
+ "cpp_nats_per_token": 0.9505464219,
+ "rel_delta": 0.0002524481,
+ "verdict": "PASS",
+ "mean_row_l1": 0.03061404,
+ "max_row_l1": 1.115751,
+ "rows_l1_gt_1e2": 371542,
+ "cpu": "Intel Xeon Platinum 8468V, 1 core (taskset)",
+ "binary": "cpp_infer bin/test_e2e_opt, compressor flags (-O3 -march=x86-64-v3 -mtune=generic -mrecip=none)"
+}
