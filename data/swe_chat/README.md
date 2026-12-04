@@ -32,7 +32,7 @@ Mapping per harness. All text is copied verbatim from the source; nothing is par
 `sample_table.parquet` has one row per line. Its columns are `file_id`, `line` and one column per key; `tool_input` holds JSON text and `is_error` is a bool. `rebuild(table)` (in `convert.py`, from `chat_jsonl.py`) returns `{file_id: jsonl_text}`, byte-identical to `sample/`.
 
 ## Sample selection
-`choose_sample` in `chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the unused session whose size is closest to it, from the agents in the cycle Claude Code, Codex (`SAMPLE_AGENTS` in `convert.py`). Ties are broken by file id. Sessions that match an obvious credential pattern (`SECRET_PATTERNS`) are excluded rather than redacted. The result is 10 Claude Code and 10 Codex sessions, 4,064 to 205,592 bytes; 5 of them are under 32 KB. `data/pick_chat_samples.py` copies one per agent (the one closest to 24 KB) to `data/sample_texts/` for report 01 Tables 3-4.
+`choose_sample` in `chat_jsonl.py` takes 20 byte targets, spaced logarithmically from 5 KB to 200 KB. Target i takes the unused session whose size is closest to it, from the agents in the cycle Claude Code, Codex (`SAMPLE_AGENTS` in `convert.py`). Ties are broken by file id. Sessions that match an obvious credential pattern (`SECRET_PATTERNS`) are excluded rather than redacted. The result is 10 Claude Code and 10 Codex sessions, 4,064 to 205,592 bytes; 5 of them are under 32 KB. `data/pick_chat_samples.py` copies one per agent (the one closest to 24 KB) to `data/sample_texts/` for report 01 Tables 5-6.
 
 | file | format | bytes | lines |
 |---|---|--:|--:|

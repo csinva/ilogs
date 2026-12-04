@@ -3,7 +3,7 @@
 
 A set id is "<dataset>-<cut>":
   cut <n>k/<n>m: the first n thousand / million bytes of each sample file (invalid UTF-8 at the cut dropped); 10k is the cut
-                of report 01 Tables 3-4
+                of report 01 Tables 5-6
   cut full:     the whole sample files (raw bytes)
   cut sessions: every session of the dataset's 20-session sample directory (stored agent chat, JSONL)
 A dataset "<base>_min" is <base> with each JSONL line minified (minify(): compact separators; unminify() restores the stored

@@ -337,7 +337,7 @@ def table():
     ]
     if C:
         cj = sorted({j for x in C.values() for j in x["job"]})
-        li.insert(2, "<b>Classical rows:</b> the compressors of <a href=\"#tab-3\">Table 3</a> at their strongest settings, no "
+        li.insert(2, "<b>Classical rows:</b> the compressors of <a href=\"#tab-5\">Table 5</a> at their strongest settings, no "
                   "dictionary, zstd with <code>--long=27 -T8</code>; every input zipped and unzipped (unzip: mean over all inputs), up to 8 "
                   "inputs at once, one process each (only zstd can use threads, and it splits only inputs of several MB, so the cores serve "
                   "whole inputs); gzip, xz, brotli and PPMd in process, median of 5 runs; zstd and paq8px as command-line tools, one run, "

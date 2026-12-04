@@ -1,9 +1,8 @@
-"""Render report 00 Table 1 (top of reports/00_algorithm.html, included by logpile/report_00.py): the LMs tested with logpile, whether each works on CPU (Table 1's logpile columns,
-data/benchmarks/sec1_data.py) and on the GPU coder, from
-data/benchmarks/results/vllm_models/<model>.json (data/benchmarks/vllm_models.py: one entry per dataset set; sizes and
-times are summed over the sets present, each set coded in one batch). Candidates not yet run are listed with the
-outcome the vLLM 0.31 source predicts for their layer types.
-Usage: .venv/bin/python -m logpile.report_00 (this file alone only prints the start of the table)
+"""Report 01 Sec. 1.1 tables, included by data/benchmarks/ablations_table.py: Table 2, every LM tried with logpile, on CPU
+(Table 5's logpile columns, data/benchmarks/sec1_data.py) and on the GPU coder (data/benchmarks/results/vllm_models/<model>.json
+from data/benchmarks/vllm_models.py, the 10 KB inputs; data/benchmarks/results/vllm_long_1m/, the 1 MB inputs), with candidates
+not yet run and the outcome the vLLM 0.31 source predicts; Table 3, how the CPU and GPU coders differ.
+Usage: python data/benchmarks/ablations_table.py (this file alone only prints the start of Table 2)
 """
 import json, math
 from pathlib import Path
@@ -34,9 +33,7 @@ TOGGLE = ('<a href="#tab-1-notes" style="white-space:nowrap" onclick="event.prev
           "NOTES<span> \u25be</span></a>")
 # known without a run in vllm_models.py
 KNOWN_FAIL = {"Qwen/Qwen3.5-0.8B": "engine refuses to start: no batch-invariant Gated DeltaNet kernels "
-                                    "(<a href=\"01_basic_benchmarking.html#sec-3-2\">report 01, Sec. 3.2</a>)"}
-EXPLAIN = {m: "; likely its integer weight-only matrix-multiply kernels are not batch-invariant"
-           for m in ("Qwen/Qwen3-0.6B-GPTQ-Int8", "RedHatAI/Qwen3-0.6B-quantized.w4a16")}  # extra detail after the divergence explanation
+                                    "(<a href=\"#sec-3-2\">Sec. 3.2</a>)"}
 
 
 def link(repo):
@@ -54,7 +51,7 @@ def bitwise(repo):
     if not run:
         return ""
     a, n = run["decode_vs_prefill_equal"].split("/")
-    return f" at {int(n) - int(a)} of {n} positions (<a href=\"01_basic_benchmarking.html#tab-6\">report 01, Table 6</a>)"
+    return f" at {int(n) - int(a)} of {n} positions (<a href=\"#tab-8\">Table 8</a>)"
 
 
 def why(r):
@@ -68,78 +65,163 @@ def why(r):
     return e[:160]
 
 
-def table_html():
-    """Report 00 Table 1 (logpile/report_00.py includes it)."""
+def dd(new, ref, smaller_good=True, fmt="{:+.1f}%"):
+    """Percent change of new against ref in parentheses; blue when it is an improvement."""
+    x = 100 * (new / ref - 1)
+    txt = fmt.format(x)
+    if txt.lstrip("+-").rstrip("%").strip("0.") == "":
+        return '<span class=sub>(0)</span>'
+    return f'<span class="dd {"pos" if (x < 0 if smaller_good else x > 0) else "neg"}">({txt})</span>'
+
+
+def gm(xs):
+    return math.exp(sum(map(math.log, xs)) / len(xs))
+
+
+WEIGHTS = {"@fp8": "FP8, vLLM", "@mxfp4": "MXFP4, vLLM", "-FP8": "FP8 block", "GPTQ-Int8": "int8 GPTQ", "w4a16": "int4 w4a16"}
+
+
+def results():
+    """{repo: dict(ok, ratio (10 KB geometric mean over the 8 inputs), unzip (s, summed over the sets), err, job)} for every
+    model run with vllm_models.py, plus the models refused without a run (KNOWN_FAIL)."""
+    import sys
+    sys.path.insert(0, str(ROOT / "data/benchmarks"))
+    from sec1_data import GROUPS
+    files = [f for _, fs in GROUPS for f in fs]
     R = {}
     for f in sorted(RES.glob("*.json")):
-        r = json.loads(f.read_text())
-        sets = r.get("sets", {})
-        bad = [(k, v) for k, v in sets.items() if not v["works"]]
-        if not r.get("error") and bad:  # failed on a dataset: report the first failing set
-            r.update(error=bad[0][1].get("error", ""), stage=bad[0][1].get("stage", ""))
-        if r.get("works"):
-            r.update({k: sum(v[k] for v in sets.values()) for k in ("zipped", "bytes", "tokens", "zip_s", "unzip_s")}, nsets=len(sets))
-        r["jobs"] = {str(r.get("slurm_job"))} | {str(v.get("slurm_job")) for v in sets.values()}
-        R[r["model"]] = r
-    jobs = sorted({j for r in R.values() for j in r["jobs"] if j and j != "None"})
-    # CPU: Table 1's logpile columns (data/benchmarks/sec1_data.py), geometric mean over the 8 log and chat inputs
-    from sec1_data import CPU, GPU, GROUPS, rows
-    T1 = rows()
+        x = json.loads(f.read_text())
+        sets = x.get("sets", {})
+        ok = bool(x.get("works")) and all(v["works"] for v in sets.values())
+        bad = [st for st in sets.values() if not st["works"]]
+        if not x.get("error") and bad:  # failed on a dataset: the first failing set's error
+            x = dict(x, error=bad[0].get("error", ""), stage=bad[0].get("stage", ""))
+        v = [y["bytes"] / y["zipped"] for st in sets.values() for k, y in st.get("files", {}).items() if k in files] if ok else []
+        R[x["model"]] = dict(ok=ok, ratio=gm(v) if len(v) == len(files) else None, err="" if ok else why(x),
+                             unzip=sum(st["unzip_s"] for st in sets.values()) if ok else None,
+                             jobs={str(x.get("slurm_job"))} | {str(st.get("slurm_job")) for st in sets.values()})
+    for m, e in KNOWN_FAIL.items():
+        R.setdefault(m, dict(ok=False, err=e, jobs=set()))
+    return R
+
+
+def cpu_ratios():
+    """{repo: (ratio, round trip ok)} of the CPU coder: Table 5's logpile columns, geometric mean over the 8 inputs."""
+    from sec1_data import CPU, GROUPS, rows
+    T = rows()
     files = [f for _, fs in GROUPS for f in fs]
+    out = {}
+    for m in CPU:
+        v = [T[f]["bytes"] / T[f][m]["bytes"] for f in files if T[f].get(m)]
+        if v:
+            out[CPU_REPO[m]] = (gm(v), all(T[f][m]["roundtrip"] for f in files if T[f].get(m)))
+    return out
 
-    def gmean(m):
-        v = [T1[f]["bytes"] / T1[f][m]["bytes"] for f in files if T1[f].get(m)]
-        return (math.exp(sum(map(math.log, v)) / len(v)), all(T1[f][m]["roundtrip"] for f in files if T1[f].get(m)), len(v)) if v else None
-    cpu = {CPU_REPO[m]: gmean(m) for m in CPU}
-    gpu_t1 = gmean(GPU)
-    names = list(dict.fromkeys(list(MODELS) + list(R) + list(KNOWN_FAIL)))
-    body, notes = [], []
-    for repo in names:
-        params, ctx = MODELS.get(repo, ("", ""))
-        c = cpu.get(repo)
-        ccell = (f"<td style=\"white-space:nowrap\">&#x2705; {c[0]:.1f}</td>" if c[1] else "<td>&#x274C;</td>") if c else "<td class=sub style=\"white-space:nowrap\">not run</td>"
-        r = R.get(repo)
-        if r and r.get("works"):
-            g = gpu_t1 if repo == "Qwen/Qwen3-0.6B" and gpu_t1 else None
-            if not g:  # geometric mean over the same 8 inputs, from this model's per-file sizes
-                v = [x["bytes"] / x["zipped"] for st in r.get("sets", {}).values() for k, x in st.get("files", {}).items() if k in files]
-                g = (math.exp(sum(map(math.log, v)) / len(v)),) if len(v) == len(files) else (r["bytes"] / r["zipped"],)
-            gcell = f"<td style=\"white-space:nowrap\">&#x2705; {g[0]:.1f}</td>"
-        expl = ""
-        if r and not r.get("works"):
-            w = why(r); notes.append(repo)
-            gcell = "<td>&#x274C;</td>"
-            expl = (EXPLAIN.get(repo, "") + bitwise(repo)) if "diverges" in w else w
-            if "diverges" in w:
-                expl = "unzip diverges from zip: prefill and decode logits differ" + expl
-        elif repo in KNOWN_FAIL:
-            notes.append(repo)
-            gcell, expl = "<td>&#x274C;</td>", KNOWN_FAIL[repo]
-        elif not r:
-            gcell = "<td class=sub style=\"white-space:nowrap\">not run</td>"
-        body.append(f"<tr><td>{link(repo)}</td><td>{params}</td><td>{ctx}</td>{ccell}{gcell}<td style=\"color:var(--text-2);text-align:left\">{expl}</td></tr>")
+
+def table_html():
+    """Report 01 Table 2 (Sec. 1.1): every model tried, on CPU (10 KB) and on the GPU coder (10 KB and, where run, the 1 MB
+    inputs with 8,192-token segments), against bf16 Qwen3-0.6B-Base on GPU; then collapsed notes with candidates not yet run."""
+    from long_bench_table import DEFAULT_GPU, GREF, PARTS, load_gpu
+    G, R, C = load_gpu(), results(), cpu_ratios()
+    REF = f"Qwen/{DEFAULT_GPU}"
+    if REF not in R:
+        return "<p>Running.</p>"
+    def mb(repo):  # {part: result} with GREF-token segments on the 1 MB inputs, or None
+        d = {p: G.get((p, (GREF, 0, repo.split("/")[1]))) for p in PARTS}
+        return d if all(d.values()) else None
+    def r(g):
+        return gm([f["ratio"] for f in g["files"].values()])
+    def group(m):
+        return 0 if m.startswith(REF) else 1 if "Qwen3-0.6B" in m else 2
+    GN = [f"{DEFAULT_GPU} (pretrained): the GPU model of <a href=\"#tab-1\">Table 1</a>", "Qwen3-0.6B (instruction tuned)", "Other models"]
+    order = sorted(set(R) | set(C), key=lambda m: (group(m), m != REF, list(MODELS).index(m.split("@")[0]) if m.split("@")[0] in MODELS else 99, m))
+    ref, refmb = R[REF], mb(REF)
+    ncol = 4 + 2 + 2 * len(PARTS)
+    body, last, jobs = [], None, set()
+    for m in order:
+        x = R.get(m, dict(ok=None, jobs=set()))
+        if group(m) != last:
+            last = group(m); body.append(f"<tr class=sep><td colspan={ncol}>{GN[last]}</td></tr>")
+        jobs |= x["jobs"]
+        base = m.split("@")[0]
+        params, ctx = MODELS.get(base, ("", ""))
+        w = next((v for k, v in WEIGHTS.items() if k in m), "bf16")
+        c = C.get(m)
+        ccell = ("<td>&ndash;</td>" if c is None else f"<td>{c[0]:.1f}</td>" if c[1] else "<td>&#x274C;</td>")
+        cells = [f"<td title=\"context window: {ctx or '?'} tokens\">{link(base)}</td>", f"<td>{params}</td>", f"<td style=\"white-space:nowrap\">{w}</td>", ccell]
+        if x["ok"] is None:
+            body.append(f"<tr>{''.join(cells)}<td colspan={ncol - 4} class=sub style=\"text-align:left\">not run</td></tr>"); continue
+        if not x["ok"]:
+            body.append(f"<tr>{''.join(cells)}<td colspan={ncol - 4} style=\"text-align:left;color:var(--text-2)\">&#x274C; {x['err']}</td></tr>"); continue
+        isref = m == REF
+        def cell(v, rv, small_good, f):
+            return f"<td>{f(v)}</td>" if isref else f"<td style=\"white-space:nowrap\">{f(v)} {dd(v, rv, small_good, '{:+.0f}%' if small_good else '{:+.1f}%')}</td>"
+        ratio_f, time_f = (lambda v: f"{v:.2f}"), (lambda v: f"{v:.0f} s")
+        cells += [cell(x["ratio"], ref["ratio"], False, ratio_f), cell(x["unzip"], ref["unzip"], True, time_f)]
+        g = mb(m)
+        for p in PARTS:
+            if g is None or refmb is None:
+                cells += ["<td class=sub>&ndash;</td>"] * 2; continue
+            jobs.add(str(g[p]["slurm_job"]))
+            cells += [cell(r(g[p]), r(refmb[p]), False, ratio_f), cell(g[p]["batch"]["unzip_s"], refmb[p]["batch"]["unzip_s"], True, time_f)]
+        body.append(f"<tr{' class=ref' if isref else ''}>{''.join(cells)}</tr>")
+    pn = {"enwik8": "enwik8", "pairlogs": "PairLogsLong"}
+    head = ("<thead><tr class=grp><th rowspan=2>model</th><th rowspan=2>params</th><th rowspan=2>weights</th>"
+            "<th>CPU</th><th colspan=2>GPU, 10 KB</th>" + "".join(f"<th colspan=2>GPU, 1 MB {pn[p]}</th>" for p in PARTS) +
+            "</tr><tr><th>ratio</th>" + "<th>ratio</th><th>unzip</th>" * (1 + len(PARTS)) + "</tr></thead>")
+    jobs = sorted(j for j in jobs if j and j != "None")
+    cap = ("<b>Table 2.</b> Every language model tried with logpile: compression ratio (original bytes / compressed bytes, geometric "
+           "mean over the inputs) and GPU unzip wall time. CPU: the parallel-forward CPU coder (fp32, the fixed-order kernels of "
+           "<code>logpile/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads) on the eight 10 KB log and chat inputs of "
+           "<a href=\"#tab-5\">Table 5</a>. GPU: the vLLM coder (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, one H100; "
+           "<a href=\"#tab-3\">Table 3</a>), 10 KB: the same inputs, unzip summed over the three sets; 1 MB: the inputs of "
+           f"<a href=\"#tab-1\">Table 1</a> with {GREF:,}-token segments, unzip of the whole part in one batch. Shaded: the reference "
+           "(bf16 Qwen3-0.6B-Base on GPU); parentheses: change against it (blue: higher ratio or faster, red: lower or slower). "
+           "&#x274C;: no round trip, with the reason; &ndash;: not run; vLLM: quantized by vLLM when loading the bf16 weights. Hover a model for its context window. GPU times come from separate jobs, so "
+           f"small time changes are noise. <code>data/benchmarks/vllm_models.py</code>, slurm jobs {', '.join(jobs)}; "
+           "candidates not yet run: <a href=\"#tab-2-notes\">Table 2 notes</a>.")
     todo = [(m, gb, k) for m, (gb, k) in CANDIDATES.items() if m not in R]
-    gb = sum(x[1] for x in todo)
-    li = []
+    notes = ""
     if todo:
-        li.append(f"<li><b>Not yet run on GPU</b> ({len(todo)}, {gb:.0f} GB of weights to download), with what the vLLM 0.31 source predicts "
-                  "(only its attention backends report batch invariance). <i>Attention only</i>, so the engine should start but the round "
-                  "trip needs a run (SmolLM2-135M is attention only too and fails): " +
-                  ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == ATTN) +
-                  ". <i>Hybrid with mamba or short-convolution layers</i>, expected to be refused at engine start like Qwen3.5: " +
-                  ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == HYB) + ".</li>")
-    cap = ("<b>Table 1.</b> Language models tested with logpile on CPU and on GPU. &#x2705; N: every input round-trips, at ratio N ("
-           "original bytes / compressed bytes, geometric mean over the eight 10 KB log and chat inputs of <a href=\"01_basic_benchmarking.html#tab-3\">report 01, Table 3</a>); &#x274C;: fails (reason in the last column); context: window in tokens. "
-           "CPU: fp32 with the shape-invariant kernels of <code>logpile/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads "
-           "(<a href=\"01_basic_benchmarking.html#tab-3\">report 01, Tables 3</a>-<a href=\"01_basic_benchmarking.html#tab-4\">4</a>). GPU: the vLLM coder (<a href=\"#tab-2\">Table 2</a>; <a href=\"01_basic_benchmarking.html#sec-3\">report 01, Sec. 3</a>; vLLM 0.31, "
-           "<code>VLLM_BATCH_INVARIANT=1</code>, bf16, one H100; <code>data/benchmarks/vllm_models.py</code>, slurm job"
-           f"{'s' if len(jobs) > 1 else ''} {', '.join(jobs) or '&ndash;'}). " + TOGGLE.replace("NOTES", "Models not yet run"))
-    block = (f"<div class=wide><table id=tab-1 class=cmp style=\"width:100%\"><caption>{cap}<details id=tab-1-notes style=\"font-size:.9em;"
-             "color:var(--text-2);margin:.3em 0 0;text-align:left\"><summary style=\"display:none\">Table 1 notes</summary><ul>"
-             + "".join(li) + "</ul></details></caption>\n<thead><tr><th>model</th><th>params</th><th>context</th>"
-             "<th>CPU</th><th>GPU</th><th style=\"text-align:left\">why it fails</th></tr></thead><tbody>" + "".join(body) + "</tbody></table></div>")
-    return block
+        notes = (f"<details id=tab-2-notes><summary>Table 2 notes: {len(todo)} models not yet run on GPU</summary><ul><li>"
+                 f"{sum(x[1] for x in todo):.0f} GB of weights to download, with what the vLLM 0.31 source predicts (only its attention "
+                 "backends report batch invariance). <i>Attention only</i>, so the engine should start but the round trip needs a run "
+                 "(SmolLM2-135M is attention only too and fails): " + ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == ATTN) +
+                 ".</li><li><i>Hybrid with mamba or short-convolution layers</i>, expected to be refused at engine start like Qwen3.5: " +
+                 ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == HYB) + ".</li></ul></details>")
+    return (f"<div class=wide><table id=tab-2 class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body)
+            + "</tbody></table></div>" + notes)
 
+
+CPU_GPU = [  # (aspect, CPU: ArithmeticCoder(parallel_zip=True), GPU: VllmCoder); Table 3
+    ("Code", "<code>codec.py</code>, <code>prefill.py</code>, <code>invariant/</code>", "<code>vllm_coder.py</code>"),
+    ("Weights and kernels", "fp32; fixed-order kernels make one forward over N tokens equal N one-token steps bitwise",
+     "bf16 (or FP8); vLLM 0.31 with <code>VLLM_BATCH_INVARIANT=1</code>, so prefill and decode logits are bitwise equal"),
+    ("Context on long inputs", "One window as long as the model allows (SmolLM2-135M: 8,192 tokens); when full it is rebuilt "
+     "from the last 3/4 and coding goes on", "Independent segments of at most 8,192 tokens, each coded with only its own earlier "
+     "tokens as context: context is lost at every boundary"),
+    ("Probabilities to integers", "float32 softmax, float64 cumulative sum; at least 2 counts per token, total 2<sup>30</sup>",
+     "Integer counts <code>floor(exp(logit &minus; max) &times; 2<sup>24</sup>)</code>, summed exactly on the GPU; at least 2 "
+     "counts per token, total 2<sup>30</sup>; only the coded token&rsquo;s two bounds go to the host"),
+    ("Unzip token search", "Binary search over the full CDF on the host (<code>native/range.c</code>)", "On the GPU, two levels: every 512th cumulative count, then the "
+     "512 entries of that block"),
+    ("Container", "<code>LC\\x03</code>, a flags byte, window, keep and stream lengths (about 10 bytes)",
+     "<code>LPV1</code>, an 8-byte hash of the engine config (unzip refuses another model, vLLM version, GPU type or segment "
+     "length), then about 4 bytes per segment"),
+    ("Batching in the benchmarks", "One input at a time", "Every segment of every input of a dataset in one batch"),
+]
+
+
+def tab_cpu_gpu():
+    """Report 01 Table 3 (Sec. 1.1): how the CPU and GPU parallel-forward coders differ."""
+    o = ['<div class=wide><table id=tab-3 class=text><caption><b>Table 3.</b> The two parallel-forward coders: CPU '
+         '(<code>ArithmeticCoder(parallel_zip=True)</code>) and GPU (<code>VllmCoder</code>). Both zip in one forward per window '
+         'or segment, unzip one token per step, and use the same 32-bit range coder. On inputs that fit one window or segment '
+         '(the 10 KB inputs of <a href="#tab-2">Table 2</a>) they differ only by precision and rounding: Qwen3-0.6B ratio 15.8 on '
+         'CPU, 15.7 on GPU. Which models round-trip on each: <a href="#tab-2">Table 2</a>.</caption>'
+         '<tr><th>aspect</th><th>CPU</th><th>GPU</th></tr>']
+    o += [f"<tr><td>{a}</td><td>{c}</td><td>{g}</td></tr>" for a, c, g in CPU_GPU]
+    return "".join(o) + "</table></div>"
 
 def main():
     print(table_html()[:200])

@@ -7,7 +7,7 @@ columns are stored as int64 when every value round-trips through int. Variants: 
 Classical whole-file compressors (gzip -9, xz -9e, zstd --ultra -22 --long) are measured on the same inputs.
 Zip / unzip times: CPU, in memory, single thread, median of 5, process start excluded. Unzip rebuilds the text.
 Sets (data/benchmarks/datasets.py), one result file each, data/benchmarks/results/parquet/<set>.json (existing sets are skipped
-unless --force): <dataset>-10k = first 10,000 bytes of each sample file (report 01 Table 3; chat prefixes get the classical
+unless --force): <dataset>-10k = first 10,000 bytes of each sample file (report 01 Table 5; chat prefixes get the classical
 compressors only), loghub-full = whole 2k-line files; swe_chat-sessions and pairlogs-sessions = the 20-session chat samples, each
 session as its own table with typed columns (data/chat_jsonl.py to_table / rebuild), plus all 20 sessions in one table against
 the classical compressors on the concatenated files.

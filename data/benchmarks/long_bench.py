@@ -14,8 +14,8 @@ Configs (CONFIGS; all lossless, all part of the container format):
   shift      parallel_zip=True, shift=True: when the window fills, drop old entries from the KV cache and rotate the kept keys
              to their new positions instead of re-prefilling the kept tokens (logpile/_cache.py PreallocLayer.shift)
   shift_sink the same with sink=4; shift_sink_k7: also keep 7/8 of the window (7,168 tokens) instead of 3/4
-  classical  the classical compressors of report 01 Table 3 with timing.py's settings (gzip -9, xz -9e, brotli -q11, PPMd o32,
-             paq8px -8L / -8LT), and zstd -19 --long without a dictionary (Table 3 trains one on the same file after the first
+  classical  the classical compressors of report 01 Table 5 with timing.py's settings (gzip -9, xz -9e, brotli -q11, PPMd o32,
+             paq8px -8L / -8LT), and zstd -19 --long without a dictionary (Table 5 trains one on the same file after the first
              10 KB, which here would overlap the input); in-process ones median of 5, CLIs one run with process start
 Every input is zipped (ratio = stored bytes / compressed bytes, zip time); the first --unzip inputs of each part are also
 unzipped (round-trip check and unzip time). One result file per part and config,
