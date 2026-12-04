@@ -92,10 +92,13 @@ def main():
            f"the same file after the benchmarked 10 KB, not counted, which favours zstd. <i>logpile gain</i>: best logpile ratio "
            f"divided by best classical ratio for that file. "
            f"Geo. mean rows: geometric means over the {n_inputs()} log and chat inputs"
-           f"{' (&dagger;: over fewer inputs)' if any(len([f for f in allf if R[f].get(m)]) < len(allf) for m in CLASSICAL + LOGPILE) else ''}"
+           ""
            + (f" and, separately, over the {len(xfiles)} <a href=\"https://www.mongodb.com/docs/manual/sample-data/\">MongoDB sample data</a> "
               "inputs (the first documents of the main collection of 8 sample databases, as <code>mongoexport</code> JSONL), "
-              "run with the classical compressors and GPT-2 only (n/a: not run)" if xfiles else "") + ". " + TOGGLE + notes + "</caption>")
+              "run with the classical compressors and GPT-2 only (n/a: not run; zstd n/a on airbnb: too few lines after the first 10 KB to train "
+              "its dictionary)" if xfiles else "")
+           + ("; &dagger;: over fewer inputs" if any(0 < len([f for f in fs if R[f].get(m)]) < len(fs) for fs in (allf, xfiles)
+                                                    for m in CLASSICAL + LOGPILE) else "") + ". " + TOGGLE + notes + "</caption>")
     block = f"{START}\n<div class=wide><table id=tab-1 class=cmp><caption>{cap}</caption>\n{head}\n" + "\n".join(body) + \
             f"\n</tbody>\n</table></div>\n{END}"
     h = REPORT.read_text()

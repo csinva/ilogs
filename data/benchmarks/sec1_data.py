@@ -32,10 +32,10 @@ XGROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in EXTRA
 SHORT = {"Apache_2k.log": "Apache", "HDFS_2k.log": "HDFS", "Linux_2k.log": "Linux", "OpenSSH_2k.log": "OpenSSH",
          "swe_chat_claude_code.jsonl": "Claude Code", "swe_chat_codex.jsonl": "Codex",
          "pairlogs_opencode.jsonl": "OpenCode", "pairlogs_cursor.jsonl": "Cursor",
-         "mongodb_airbnb_listingsAndReviews.jsonl": "airbnb listings", "mongodb_analytics_transactions.jsonl": "analytics transactions",
-         "mongodb_geospatial_shipwrecks.jsonl": "shipwrecks", "mongodb_mflix_movies.jsonl": "mflix movies",
-         "mongodb_restaurants_restaurants.jsonl": "restaurants", "mongodb_supplies_sales.jsonl": "supplies sales",
-         "mongodb_training_inspections.jsonl": "inspections", "mongodb_weatherdata_data.jsonl": "weather data"}
+         "mongodb_airbnb_listingsAndReviews.jsonl": "airbnb", "mongodb_analytics_transactions.jsonl": "transactions",
+         "mongodb_geospatial_shipwrecks.jsonl": "shipwrecks", "mongodb_mflix_movies.jsonl": "movies",
+         "mongodb_restaurants_restaurants.jsonl": "restaurants", "mongodb_supplies_sales.jsonl": "sales",
+         "mongodb_training_inspections.jsonl": "inspections", "mongodb_weatherdata_data.jsonl": "weather"}
 NAME = {"loghub": "Loghub", "swe_chat": "SWE-chat", "pairlogs": "PairLogs", "mongodb": "MongoDB"}
 GROUP_SHORT = [NAME[split(s)[0]] for s in SETS]
 NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
