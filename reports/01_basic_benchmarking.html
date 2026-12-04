@@ -154,7 +154,11 @@ issue for it. A CPU route that handles these layers is being explored separately
 </details>
 
 <h2 id=sec-3>3. Ablations</h2>
-<ul><li>Speedups that are not the main line (induction lookup coding, <a href="#sec-3-1">Sec. 3.1</a>-<a href="#sec-3-2">3.2</a>; chunked parallel zip, <a href="#sec-3-3">Sec. 3.3</a>, collapsed), then attention sinks, JSON minification and a token match model (<a href="#sec-3-4">Sec. 3.4</a>-<a href="#sec-3-6">3.6</a>).</li></ul>
+<ul class=lead><li><b>Long inputs, PairLogsLong</b> (<a href="#sec-3-4">Sec. 3.4</a>): the two longest sessions of each of OpenCode, Claude Code and Codex among the 591 converted <a href="https://huggingface.co/datasets/zanwenfu/PairLogs">PairLogs</a> sessions (12 are over 1 MB; Cursor&rsquo;s longest is 0.22 MB), stored chat JSONL as in <a href="#sec-1">Sec. 1</a>.
+<ul><li><b>Size:</b> 1.30 to 3.39 MB per session (11.7 MB in all), 0.52M to 1.19M SmolLM2-135M tokens, 654 to 1,922 lines; each is one session in one repository, with 7 to 64 user messages over 1.8 to 25 hours of wall-clock time.</li>
+<li><b>Content:</b> mostly tool traffic: tool calls and results are 75% to 96% of the bytes (Codex highest, almost all <code>exec</code> output); model reasoning is up to 16% (OpenCode with qwen3.6-plus).</li>
+<li><b>Cuts used:</b> the first 100 KB (29k to 42k tokens, 3.6 to 5.2 windows of 8,192 tokens) and the first 1 MB (321k to 399k tokens, 39 to 49 windows; 30% to 77% of each session). Per-session statistics: <code>data/pairlogs/long_stats.json</code> (<code>long_stats.py</code>).</li></ul></li>
+<li>Speedups that are not the main line (induction lookup coding, <a href="#sec-3-1">Sec. 3.1</a>-<a href="#sec-3-2">3.2</a>; chunked parallel zip, <a href="#sec-3-3">Sec. 3.3</a>, collapsed), then attention sinks, JSON minification and a token match model (<a href="#sec-3-4">Sec. 3.4</a>-<a href="#sec-3-6">3.6</a>).</li></ul>
 <h3 id=sec-3-1>3.1 Induction lookup coding: fewer forwards, provably lossless</h3>
 <ul>
 <li><b>Code:</b> <code>ArithmeticCoder(..., induction_lookup=K)</code> in <code>logpile/induction_lookup.py</code>; &ldquo;gptzip (orig)&rdquo; is the unmodified upstream in <code>logpile/reference/gptzip</code>.</li>
