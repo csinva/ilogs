@@ -12,7 +12,7 @@ logpile/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards 
 Preemption: results are checkpointed to OUT.partial.json after every run; a requeued slurm job (same job id) resumes from
 it, so every result still comes from one job (env.hosts lists the nodes it ran on). A checkpoint of another job is ignored.
 Usage: .venv/bin/python data/benchmarks/timing.py [--data loghub-10k swe_chat-10k ...] [--force] [--only classical|llm]
-       [--set table1|fastzip] [--threads 4] [--files NAME ...] [--outdir DIR]   (--set fastzip: Loghub only, written to --out)
+       [--set table1|fastzip] [--threads 4] [--files NAME ...] [--llm GPT-2 ...] [--outdir DIR]   (--set fastzip: Loghub only, written to --out)
 Per-MB estimates for report 01 Table 2 use two more runs (reports/slurm_scripts/lp01_timing.sbatch with ONLY / OUTDIR / FILES):
   classical on the whole sample files, --only classical --data loghub-full swe_chat-full pairlogs-full --outdir results/timing_full
   (times only: the zstd dictionary is trained on bytes after the first 10,000, which are part of these inputs), and
@@ -158,7 +158,8 @@ def run_set(set_id, out, a):
             if "gzip -9" in row:
                 continue
             row.update(classical(f, raw)); print(f.name, json.dumps(row), flush=True); ck.save()
-    load = llm(rows, a.threads, FASTZIP if a.set == "fastzip" else LLM, ck) if a.only != "classical" else {}
+    methods = FASTZIP if a.set == "fastzip" else [m for m in LLM if not a.llm or m[0] in a.llm]
+    load = llm(rows, a.threads, methods, ck) if a.only != "classical" else {}
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
     res = {"data": set_id,
            "env": {"host": platform.node(), "cpu": cpu, "cores_allowed": len(os.sched_getaffinity(0)), "torch_threads": a.threads, "hosts": ck.st["hosts"],
@@ -178,6 +179,7 @@ def main():
     ap.add_argument("--force", action="store_true", help="rerun sets whose result file exists")
     ap.add_argument("--outdir", default="data/benchmarks/results/timing")
     ap.add_argument("--files", nargs="+", help="time only these file names of each set")
+    ap.add_argument("--llm", nargs="+", help="run only these logpile methods (names as in LLM, e.g. GPT-2)")
     ap.add_argument("--out", default="data/benchmarks/results/chunked/timing.json", help="output of --set fastzip")
     a = ap.parse_args()
     if a.set == "fastzip":

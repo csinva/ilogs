@@ -47,6 +47,8 @@ for _m, _d in MINIFIED.items():
     DATASETS[_m] = (DATASETS[_d][0] + ", minified", *DATASETS[_d][1:])
 SHORT_SETS = ["loghub", "swe_chat", "pairlogs"]  # the datasets of report 01 Sec. 1
 SETS_10K = [f"{d}-10k" for d in SHORT_SETS]
+# report 01 Sec. 1 datasets run with only some methods (classical and GPT-2): shown as their own row group, not in the means
+EXTRA_SETS_10K = ["mongodb-10k"]
 CUT = re.compile(r"^(\d+)([km])$")
 
 

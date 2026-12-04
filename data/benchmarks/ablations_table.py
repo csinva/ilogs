@@ -1,4 +1,6 @@
-"""Render report 01 Sec. 4.4 (attention-sink ablation, Table 12) and Sec. 4.5 (JSON minify ablation, Table 13).
+"""Render report 01 Sec. 4.4 (attention-sink ablation, Table 12), Sec. 4.5 (JSON minify ablation, Table 13) and Sec. 4.6
+(token match model, Table 14: GPT-2 and SmolLM2-135M with and without match=True on the Sec. 1 inputs, from the timing runs
+read by data/benchmarks/sec1_data.py).
 
 Reads data/benchmarks/results/sink/<set>__w<window>_s<sink>.json (data/benchmarks/sink_ablation.py), results/minify/<set>.json
 (data/benchmarks/minify_ablation.py) and the Qwen3-0.6B GPU runs of the chat sessions and their minified twins
@@ -26,7 +28,9 @@ def dd(new, ref, smaller_good=True, fmt="{:+.2f}%"):
     """Percent change of new against ref; blue when it is an improvement."""
     x = 100 * (new / ref - 1)
     good = x < 0 if smaller_good else x > 0
-    return f'<span class="dd {"pos" if good else "neg"}">({fmt.format(x)})</span>' if abs(x) >= 0.005 else '<span class=sub>(0)</span>'
+    txt = fmt.format(x)
+    zero = txt.lstrip("+-").rstrip("%").strip("0.") == ""  # rounds to zero at this precision
+    return '<span class=sub>(0)</span>' if zero else f'<span class="dd {"pos" if good else "neg"}">({txt})</span>'
 
 
 def t(s):
@@ -148,9 +152,60 @@ Every file restores exactly and every round trip passes. {"; ".join(notes)}.</ca
     return html, ""
 
 
+def gm(xs):
+    return math.exp(sum(map(math.log, xs)) / len(xs))
+
+
+def match_section():
+    from sec1_data import GROUPS, MATCH, SETS, SHORT, T, _dataset_of, per_gb, rows
+    from timing_table import fmt
+    R, E = rows(), per_gb()
+    pairs = [(m.removesuffix(" + match"), m) for m in MATCH]
+    allf = [f for _, fs in GROUPS for f in fs]
+    if not all(R[f].get(m) for f in allf for _, m in pairs):
+        return "<p>Not run yet.</p>", {}
+    ratio = lambda f, m: R[f]["bytes"] / R[f][m]["bytes"]  # noqa: E731
+    body = []
+    for gname, fs in GROUPS:
+        body.append(f"<tr class=sep><td colspan={1 + 2 * len(pairs)}>{gname}</td></tr>")
+        for f in fs:
+            cells = "".join(f"<td>{ratio(f, b):.1f}</td><td>{ratio(f, m):.1f} {dd(ratio(f, m), ratio(f, b), smaller_good=False, fmt='{:+.0f}%')}</td>"
+                            for b, m in pairs)
+            body.append(f"<tr><td>{SHORT[f]}</td>{cells}</tr>")
+    means = {m: gm([ratio(f, m) for f in allf]) for p in pairs for m in p}
+    body.append("<tr class=mean><td>geo. mean</td>" + "".join(
+        f"<td>{means[b]:.1f}</td><td>{means[m]:.1f} {dd(means[m], means[b], smaller_good=False, fmt='{:+.0f}%')}</td>" for b, m in pairs) + "</tr>")
+    dss = [_dataset_of(x) for x in SETS]
+    tm = {(m, k): sum(E[(d, m)][k] for d in dss) / len(dss) for p in pairs for m in p for k in ("zip", "unzip")}
+    body.append(f"<tr class=sep><td colspan={1 + 2 * len(pairs)}>time per GB (mean over the datasets, as <a href=\"#tab-2\">Table 2</a>)</td></tr>")
+    for k in ("zip", "unzip"):
+        body.append(f"<tr><td>{k}</td>" + "".join(
+            f"<td>{fmt(tm[(b, k)])}</td><td>{fmt(tm[(m, k)])} {dd(tm[(m, k)], tm[(b, k)], fmt='{:+.0f}%')}</td>" for b, m in pairs) + "</tr>")
+    ok = all(R[f][m]["roundtrip"] for f in allf for _, m in pairs)
+    th = "".join(f"<th>{b}</th><th>{b} + match</th>" for b, _ in pairs)
+    html = f'''<div class=wide><table id=tab-14 class=cmp><caption><b>Table 14.</b> Token match model (<a href="#sec-4-6">Sec. 4.6</a>):
+compression ratio (input bytes / compressed bytes) of the 10,000-byte inputs of <a href="#tab-1">Table 1</a>, each model without and with
+<code>match=True</code>; last rows: zip and unzip time per GB estimated as in <a href="#tab-2">Table 2</a>. In parentheses: change of the
+<code>+ match</code> ratio (blue: higher) or time (blue: faster) against the same model without it. Same CPU job(s) as Table 1
+({T["env"]["slurm_job"]}); {"every result round-trips" if ok else "<b>some round trips failed</b>"}.</caption>
+<thead><tr><th>input</th>{th}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'''
+    return html, {"means": means, "apache": {m: ratio("Apache_2k.log", m) for p in pairs for m in p}}
+
+
 def main():
     sink, sink_cost = sink_section()
     mini, _ = minify_section()
+    match, mv = match_section()
+    if mv:
+        g, gm_, s_, sm = (mv["means"][k] for k in ("GPT-2", "GPT-2 + match", "SmolLM2-135M", "SmolLM2-135M + match"))
+        a = mv["apache"]
+        match_result = (f"<li><b>Result:</b> the match model helps GPT-2 (geometric mean {g:.1f} to {gm_:.1f}; Apache {a['GPT-2']:.1f} to "
+                        f"{a['GPT-2 + match']:.1f}), whose 1,024-token window holds about 2.8 KB, since it sees repeats the window has dropped. It hurts "
+                        f"SmolLM2-135M ({s_:.1f} to {sm:.1f}; Apache {a['SmolLM2-135M']:.1f} to {a['SmolLM2-135M + match']:.1f}), whose 8,192-token "
+                        "window holds all 10 KB: the model already predicts the repeats, and the additive boost takes probability mass from its "
+                        "better guesses. So <code>match</code> stays off, and Sec. 1 shows the models without it.</li>")
+    else:
+        match_result = ""
     body = f'''{START}
 <h3 id=sec-4-4>4.4 Attention sinks for long inputs</h3>
 <ul>
@@ -165,6 +220,14 @@ def main():
 <li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-13">Table 13</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
 </ul>
 {mini}
+<h3 id=sec-4-6>4.6 Token match model</h3>
+<ul>
+<li><b>Idea:</b> lpaq and cmix mix a match model into their predictions: if the last few symbols occurred before, predict the symbol that followed them.</li>
+<li><b>Change:</b> <code>ArithmeticCoder(..., match=True)</code> (<code>logpile/_batch.py</code>, <code>MatchModel</code>) looks up the last 3 tokens in the whole coded history, beyond the context window, and adds probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (integer state, one float32 addition, so zip and unzip stay identical). It costs no model forwards.</li>
+<li><b>Unlike Sec. 4.1-4.3</b>, which use the same kind of lookup only to save forwards and leave the probabilities unchanged, this changes the probabilities and so the ratio; the codec does not combine it with <code>induction_lookup</code>.</li>
+{match_result}
+</ul>
+{match}
 {END}
 '''
     html = REPORT.read_text()
@@ -173,7 +236,7 @@ def main():
     else:
         a = b = html.index("<h2 id=sec-next-steps>")
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 4.4-4.5;", sink_cost)
+    print("wrote Sec. 4.4-4.6;", sink_cost, mv)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,12 @@
 """Shared data for report 01 Sec. 1 (Tables 1-2, Fig. 1), read per dataset (data/benchmarks/datasets.py, sets SETS_10K): the CPU
 timing results (data/benchmarks/results/timing/<set>.json) plus Qwen3-0.6B on one GPU from the vLLM coder
 (results/vllm_zip/qwen3-0.6b_seg8192/<set>.json), merged per file as method GPU. A dataset is in Sec. 1 when its timing file
-exists; drop or add a dataset in datasets.py without rerunning the others."""
+exists; drop or add a dataset in datasets.py without rerunning the others. EXTRA_SETS (datasets.EXTRA_SETS_10K, e.g. MongoDB with
+classical and GPT-2 only) are loaded as well and shown as their own row group (XGROUPS), outside the means and Fig. 1."""
 import json
 from pathlib import Path
 
-from datasets import DATASETS, SETS_10K, paths, split
+from datasets import DATASETS, EXTRA_SETS_10K, SETS_10K, paths, split
 
 RES = Path("data/benchmarks/results")
 
@@ -15,20 +16,28 @@ def _jobs(ids):
 
 
 SETS = [s for s in SETS_10K if (RES / "timing" / f"{s}.json").exists()]
-TS = {s: json.loads((RES / "timing" / f"{s}.json").read_text()) for s in SETS}
+EXTRA_SETS = [s for s in EXTRA_SETS_10K if (RES / "timing" / f"{s}.json").exists()]
+TS = {s: json.loads((RES / "timing" / f"{s}.json").read_text()) for s in SETS + EXTRA_SETS}
 ZS = {s: json.loads(p.read_text()) for s in SETS if (p := RES / "vllm_zip/qwen3-0.6b_seg8192" / f"{s}.json").exists()}
 T = {"env": {**TS[SETS[0]]["env"], "slurm_job": _jobs(t["env"]["slurm_job"] for t in TS.values())}, "llm_load_s": TS[SETS[0]]["llm_load_s"],
-     "rows": [r for s in SETS for r in TS[s]["rows"]]}
+     "rows": [r for s in SETS + EXTRA_SETS for r in TS[s]["rows"]]}
 Z = {"config": next(iter(ZS.values()))["config"] if ZS else {"gpu": "&ndash;", "vllm": "&ndash;"}, "slurm_job": _jobs(z["slurm_job"] for z in ZS.values()) or None}
 CLASSICAL = ["gzip -9", "xz -9e", "brotli -q11", "PPMd o32", "zstd -19 + dict", "paq8px -8L", "paq8px -8LT"]
-CPU = ["GPT-2", "GPT-2 + match", "SmolLM2-135M", "SmolLM2-135M + match", "Qwen3-0.6B"]
+CPU = ["GPT-2", "SmolLM2-135M", "Qwen3-0.6B"]
+MATCH = ["GPT-2 + match", "SmolLM2-135M + match"]  # the token match model (match=True): report 01 Sec. 4.6 ablation, not in Sec. 1
 GPU = "Qwen3-0.6B, GPU"
 LOGPILE = CPU + [GPU]
 GROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in SETS]
+XGROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in EXTRA_SETS]
 SHORT = {"Apache_2k.log": "Apache", "HDFS_2k.log": "HDFS", "Linux_2k.log": "Linux", "OpenSSH_2k.log": "OpenSSH",
          "swe_chat_claude_code.jsonl": "Claude Code", "swe_chat_codex.jsonl": "Codex",
-         "pairlogs_opencode.jsonl": "OpenCode", "pairlogs_cursor.jsonl": "Cursor"}
-GROUP_SHORT = [{"loghub": "Loghub", "swe_chat": "SWE-chat", "pairlogs": "PairLogs"}[split(s)[0]] for s in SETS]
+         "pairlogs_opencode.jsonl": "OpenCode", "pairlogs_cursor.jsonl": "Cursor",
+         "mongodb_airbnb_listingsAndReviews.jsonl": "airbnb listings", "mongodb_analytics_transactions.jsonl": "analytics transactions",
+         "mongodb_geospatial_shipwrecks.jsonl": "shipwrecks", "mongodb_mflix_movies.jsonl": "mflix movies",
+         "mongodb_restaurants_restaurants.jsonl": "restaurants", "mongodb_supplies_sales.jsonl": "supplies sales",
+         "mongodb_training_inspections.jsonl": "inspections", "mongodb_weatherdata_data.jsonl": "weather data"}
+NAME = {"loghub": "Loghub", "swe_chat": "SWE-chat", "pairlogs": "PairLogs", "mongodb": "MongoDB"}
+GROUP_SHORT = [NAME[split(s)[0]] for s in SETS]
 NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
 
@@ -113,7 +122,7 @@ def _load_dir(sub):
     return {p.stem: json.loads(p.read_text()) for p in sorted(d.glob("*.json")) if not p.stem.endswith(".partial")} if d.exists() else {}
 
 
-LONG_OF = {"loghub": "loghub", "swe_chat_long": "swe_chat", "pairlogs_long": "pairlogs"}  # timing_long dataset -> Sec. 1 dataset
+LONG_OF = {"loghub": "loghub", "swe_chat_long": "swe_chat", "pairlogs_long": "pairlogs", "mongodb": "mongodb"}  # timing_long dataset -> Sec. 1 dataset
 GPU_SETS = {"loghub": "loghub-full", "swe_chat": "swe_chat-sessions", "pairlogs": "pairlogs-sessions"}  # vLLM runs of ~1 MB
 
 
@@ -123,14 +132,14 @@ def _dataset_of(set_id, mapping=None):
         ds = split(set_id)[0]
     except (ValueError, KeyError):
         return None
-    return (mapping or {d: d for d in ("loghub", "swe_chat", "pairlogs")}).get(ds)
+    return (mapping or {d: d for d in ("loghub", "swe_chat", "pairlogs", "mongodb")}).get(ds)
 
 
 def per_size(nbytes=MB):
     """{(dataset, method): {"zip": s, "unzip": s, "fixed": s, "how": str}} for an input of nbytes, each 10k set in Sec. 1."""
     full, long = _load_dir("timing_full"), _load_dir("timing_long")
     out = {}
-    for s in SETS:
+    for s in SETS + EXTRA_SETS:
         ds = _dataset_of(s)
         rows10 = TS[s]["rows"]
         fullrows = {r["file"]: r for k, t in full.items() if _dataset_of(k) == ds for r in t["rows"]}
@@ -156,7 +165,7 @@ def per_size(nbytes=MB):
                 out[(ds, m)] = {k: sum(v) / len(v) for k, v in ests.items()} | {"how": "two sizes" if fullrows else "10 KB only"}
         lrows = [r for k, t in long.items() if _dataset_of(k, LONG_OF) == ds for r in t["rows"]]
         lload = next((t["llm_load_s"] for k, t in long.items() if _dataset_of(k, LONG_OF) == ds), {})
-        for m in CPU:
+        for m in CPU + MATCH:
             W = WINDOW[BASE.get(m, m)]
             pts = [(r[m]["tokens"], r[m]["zip_s"], r[m]["unzip_s"], r["bytes"]) for r in rows10 + lrows if r.get(m)]
             if not pts:
@@ -175,7 +184,7 @@ def per_size(nbytes=MB):
                             "fixed": load, "tokens": n, "fit": (az, bz, au, bu),
                             "how": "10 KB + 100 KB" if lrows else "10 KB only"}
         gz = _load_dir("vllm_zip/qwen3-0.6b_seg8192")
-        big = gz.get(GPU_SETS[ds]) or gz.get(s)  # the ~1 MB run; the 10 KB run (latency bound) only until it exists
+        big = gz.get(GPU_SETS.get(ds)) or gz.get(s)  # the ~1 MB run; the 10 KB run (latency bound) only until it exists
         if big:
             b = big["batch"]
             out[(ds, GPU)] = {"zip": big["load_s"] + b["zip_s"] * nbytes / b["bytes"], "unzip": big["load_s"] + b["unzip_s"] * nbytes / b["bytes"],
