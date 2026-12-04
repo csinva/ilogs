@@ -4,7 +4,7 @@
 td.r{text-align:right;font-variant-numeric:tabular-nums} td.note{color:var(--text-3)}</style></head><body>
 <nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
 <h1>01. Hutter Prize: fx2-cmix-T on 1 H100, data-5 checks and a looped transformer</h1>
-<p class=box><b>Summary.</b> The record Hutter Prize entry, fx2-cmix-T (S = 100,424,672 bytes), was rebuilt from source with its pinned toolchain (compressor executable 3,415,746 bytes, 2,930,652 of them int4 transformer weights). On data-5, the first 5% of its token stream (29,312,643 predicted tokens, 9,286 articles), the shipped transformer alone scores 0.9357 nats/token (writeup: 0.911 on the whole stream; the early articles are harder). GPU parallel scoring matches the compressor's own sequential C++ inference to +0.025% on 256 articles, so data-5 experiments can be scored on the GPU. Training runs 1.44M tokens/s on 1 H100 (5.6% MFU), 1.82x upstream's loop, with the same math. Fine-tuning on data-5 alone lowers its loss to 0.9163 (-0.0194); adding a gated second pass helps at most -0.00025 nats/token more (layers 0-11, 2,304 extra parameters, 2.0x transformer CPU time): the gates stay near 0 (mean |g| at most 0.015), so reusing the trained blocks as they are does not help. Generated 2026-12-03 22:58 ET.</p>
+<p class=box><b>Summary.</b> The record Hutter Prize entry, fx2-cmix-T (S = 100,424,672 bytes), was rebuilt from source with its pinned toolchain (compressor executable 3,415,746 bytes, 2,930,652 of them int4 transformer weights). On data-5, the first 5% of its token stream (29,312,643 predicted tokens, 9,286 articles), the shipped transformer alone scores 0.9357 nats/token (writeup: 0.911 on the whole stream; the early articles are harder; on the whole stream it scores 0.9116, matching the writeup). GPU parallel scoring matches the compressor's own sequential C++ inference to +0.025% on 256 articles, so data-5 experiments can be scored on the GPU. Training runs 1.44M tokens/s on 1 H100 (5.6% MFU), 1.82x upstream's loop, with the same math. Fine-tuning on data-5 alone lowers its loss to 0.9163 (-0.0194); adding a gated second pass helps at most -0.00025 nats/token more (layers 0-11, 2,304 extra parameters, 2.0x transformer CPU time): the gates stay near 0 (mean |g| at most 0.015), so reusing the trained blocks as they are does not help. Generated 2026-12-04 01:35 ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: reproduce the current Hutter Prize record within the rules, make its offline transformer training fast on H100s, then improve the transformer; this report covers the record fx2-cmix-T only.</li>
 <li><b>Data</b>: enwik9 (md5 e206c345...), turned into fx2-cmix-T's training stream by the compressor itself (<code>--ppmd-only</code>: dictionary-transformed bytes, reordered articles, 205 PPMd next-byte probabilities per token). data-5 = the first 9,286 articles, 29,321,929 tokens (5.0% of 586,459,020).</li>
@@ -36,7 +36,7 @@ scoring of the same 256 articles (last row); blue = lower loss.</caption>
 <tr><th>scoring</th><th>predicted tokens</th><th>nats/token</th><th>bits/token</th><th>code MB</th></tr>
 <tr class=ref><td>writeup.md: shipped model, whole stream (training loss)</td><td class=r>586,215,593</td><td class=r>0.911</td><td class=r>1.3143</td><td class=r>96.31</td></tr>
 <tr><td>data-5, GPU parallel scoring (eval_model.py)</td><td class=r>29,312,643</td><td class=r>0.9357 <span class="dd neg">(+0.0247)</span></td><td class=r>1.3499</td><td class=r>4.95</td></tr>
-<tr><td>full stream (all 243,427 articles), GPU</td><td colspan=4 class=note>pending: needs the PPMd priors of the whole stream (job 2649137, then eval job 2649802)</td></tr>
+<tr><td>full stream (all 243,427 articles), GPU</td><td class=r>586,215,331</td><td class=r>0.9116 <span class="dd neg">(+0.0006)</span></td><td class=r>1.3152</td><td class=r>96.37</td></tr>
 <tr class=sep><td colspan=5>256 random data-5 articles: GPU parallel vs the compressor's C++ inference</td></tr>
 <tr><td>GPU parallel (packed micro batches, export_cpp_check.py)</td><td class=r>736,991</td><td class=r>0.950307</td><td class=r>1.371003</td><td></td></tr>
 <tr><td>C++ sequential, 1 core, token by token (test_e2e_opt)</td><td class=r>736,991</td><td class=r>0.950546 <span class="dd neg">(+0.000240)</span></td><td class=r>1.371349</td><td></td></tr></table>
@@ -73,14 +73,13 @@ Loop = second-pass layers; CPU cost = transformer evaluations per token relative
 
 <h2 id=sec-5>5. Next steps</h2>
 <ul>
-<li>Score the whole stream once the PPMd pass finishes (job 2649137, then 2649802) and compare with the writeup's 0.911.</li>
 <li>A real encode and decode of enwik9 takes about 57 h each on our CPU; it needs a slurm allowance above 24 h, or a checkpointed run.</li>
 <li>Any change to the transformer must stay inside the time limit: a full second pass roughly doubles transformer time, which is about half of cmix's run time.</li>
 </ul>
 
 <details><summary>Computational cost</summary>
 <p>All GPU work on 1 H100 (P4). Scoring: 234k tokens/s (125 s for data-5). Fine-tunes: listed in
-<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: 1.30 GPU-hours = 0.162 H100 node-hours (plus
+<a href="#tab-4">Table 4</a>. Total GPU time recorded in this report's results: 2.22 GPU-hours = 0.278 H100 node-hours (plus
 compilation and the speed benchmarks, under 0.5 GPU-hours). CPU: the PPMd pass over enwik9 (about 6 h on one core), the C++ check
 (196 s on one core), the build (minutes).</p></details>
 
