@@ -1,5 +1,5 @@
-"""Render report 01 Sec. 3.4 (attention-sink ablation, Table 12), Sec. 3.5 (JSON minify ablation, Table 13) and Sec. 3.6
-(token match model, Table 14: GPT-2 and SmolLM2-135M with and without match=True on the Sec. 1 inputs, from the timing runs
+"""Render report 01 Sec. 3.4 (attention-sink ablation, Table 13), Sec. 3.5 (JSON minify ablation, Table 14) and Sec. 3.6
+(token match model, Table 15: GPT-2 and SmolLM2-135M with and without match=True on the Sec. 1 inputs, from the timing runs
 read by data/benchmarks/sec1_data.py).
 
 Reads data/benchmarks/results/sink/<set>__w<window>_s<sink>.json (data/benchmarks/sink_ablation.py), results/minify/<set>.json
@@ -90,13 +90,13 @@ def sink_section():
                      + "".join(f"<td>{v[k]:.3f}</td>" if k in v else "<td>&ndash;</td>" for k in sinks) + "</tr>"
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
-    html = f'''<div class=wide><table id=tab-12><caption><b>Table 12.</b> Attention sinks (<a href="#sec-3-4">Sec. 3.4</a>): compression ratio
+    html = f'''<div class=wide><table id=tab-13><caption><b>Table 13.</b> Attention sinks (<a href="#sec-3-4">Sec. 3.4</a>): compression ratio
 (input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
 {DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
 against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
 ({tok / us:.0f} tokens/s; 1 MB not unzipped, about 3 h per file). CPU jobs {jobs_range}: {cost_txt}.</caption>
 <tr><th>input</th><th>window / keep</th>{th}</tr>{''.join(rows)}</table></div>
-<details><summary>Table 12 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
+<details><summary>Table 13 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
 <tr><th>input</th><th>window</th><th>agent</th><th>session</th>{th}</tr>{detail}</table></div></details>'''
     if ch and small:
         html += (f"<ul><li><b>No gain:</b> keeping the first 4 tokens changes the compression ratio by at most "
@@ -142,7 +142,7 @@ def minify_section():
         return "<p>Not run yet.</p>", ""
     th = "".join(f"<th>{k}</th>" for k in CLASSICAL)
     host = next(iter(M.values()))["host"]
-    html = f'''<div class=wide><table id=tab-13><caption><b>Table 13.</b> JSON minify ablation (<a href="#sec-3-5">Sec. 3.5</a>): compression
+    html = f'''<div class=wide><table id=tab-14><caption><b>Table 14.</b> JSON minify ablation (<a href="#sec-3-5">Sec. 3.5</a>): compression
 ratio against the stored bytes (stored input bytes / compressed bytes, sum over the 20 sessions of each chat sample, each session
 compressed alone) for the stored JSONL and for the same lines minified (compact separators, restored byte for byte by
 re-serializing). In parentheses: change against the stored row, of the input size (blue: smaller) or of the compression ratio (blue: higher). Classical compressors
@@ -183,7 +183,7 @@ def match_section():
             f"<td>{fmt(tm[(b, k)])}</td><td>{fmt(tm[(m, k)])} {dd(tm[(m, k)], tm[(b, k)], fmt='{:+.0f}%')}</td>" for b, m in pairs) + "</tr>")
     ok = all(R[f][m]["roundtrip"] for f in allf for _, m in pairs)
     th = "".join(f"<th>{b}</th><th>{b} + match</th>" for b, _ in pairs)
-    html = f'''<div class=wide><table id=tab-14 class=cmp><caption><b>Table 14.</b> Token match model (<a href="#sec-3-6">Sec. 3.6</a>):
+    html = f'''<div class=wide><table id=tab-15 class=cmp><caption><b>Table 15.</b> Token match model (<a href="#sec-3-6">Sec. 3.6</a>):
 compression ratio (input bytes / compressed bytes) of the 10,000-byte inputs of <a href="#tab-1">Table 1</a>, each model without and with
 <code>match=True</code>; last rows: zip and unzip time per GB estimated as in <a href="#tab-2">Table 2</a>. In parentheses: change of the
 <code>+ match</code> ratio (blue: higher) or time (blue: faster) against the same model without it. Same CPU job(s) as Table 1
@@ -211,13 +211,13 @@ def main():
 <ul>
 <li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content, so keeping a few of them makes a sliding window stable.</li>
 <li><b>Change:</b> when the window fills, the codec rebuilds it from the last <i>keep</i> &minus; 1 tokens; <code>ArithmeticCoder(..., sink=S)</code> keeps the first S tokens (start token and session header) plus the last <i>keep</i> &minus; 1 &minus; S. S is stored in the header.</li>
-<li><b>Test:</b> long sessions only, since the 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window (<a href="#tab-12">Table 12</a>; <code>data/benchmarks/sink_ablation.py</code>).</li>
+<li><b>Test:</b> long sessions only, since the 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window (<a href="#tab-13">Table 13</a>; <code>data/benchmarks/sink_ablation.py</code>).</li>
 </ul>
 {sink}
 <h3 id=sec-3-5>3.5 Minifying the JSON before compression</h3>
 <ul>
 <li><b>Idea:</b> the chat samples are JSON Lines written with the <code>json.dumps</code> defaults (<code>", "</code> and <code>": "</code> separators), so that formatting can be removed before compression and restored exactly.</li>
-<li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-13">Table 13</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
+<li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-14">Table 14</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
 </ul>
 {mini}
 <h3 id=sec-3-6>3.6 Token match model</h3>

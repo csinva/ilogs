@@ -1,0 +1,72 @@
+"""Long-context benchmark on GPU (report 01 Sec. 3, Table 6): Qwen3-0.6B with the vLLM coder (logpile/vllm_coder.py) on the two
+parts of data/benchmarks/long_bench.py (enwik8 slices, PairLogsLong cut to whole lines), sweeping the segment length.
+
+Each input is cut into independent segments of at most --segment tokens, and every segment of every input of a part is zipped in
+one vLLM batch and unzipped in one batch, so shorter segments give more parallel sequences (a fuller GPU) at the cost of more cold
+starts (each segment is coded with only its own earlier tokens as context). Engine: batch-invariant mode, prefix caching off,
+--budget tokens per step, --max-seqs sequences at once; the config is part of the format (fingerprint in the header).
+Per part: ratio per input (original bytes / compressed bytes), zip and unzip wall time of the whole batch (tokenization, vLLM calls
+and arithmetic coding; model load excluded; one run after a warm-up), tokens/s, MFU (2 x 0.6e9 FLOPs per token against 989
+TFLOP/s bf16) and the round trip of every input.
+--prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
+batches: primers, then the rest).
+One result file per part, segment length and primer: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>].json
+(--force reruns).
+Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_long.sbatch):
+  python data/benchmarks/vllm_long_bench.py --model PATH --segment 2048 [--budget 16384] [--max-seqs 1024]
+"""
+import argparse, json, os, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
+from long_bench import PARTS, inputs  # noqa: E402
+
+OUT = ROOT / "data/benchmarks/results/vllm_long"
+FLOPS_PER_TOKEN, PEAK = 2 * 0.6e9, 989e12
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True); ap.add_argument("--segment", type=int, required=True)
+    ap.add_argument("--budget", type=int, default=16384); ap.add_argument("--max-seqs", type=int, default=1024)
+    ap.add_argument("--parts", nargs="+", default=list(PARTS)); ap.add_argument("--force", action="store_true")
+    ap.add_argument("--prime", type=int, default=0, help="primer tokens per input (VllmCoder prime=K)")
+    ap.add_argument("--out", default=str(OUT), help="results directory (profiling runs: results/vllm_long_profile)")
+    a = ap.parse_args()
+    import torch
+    from logpile import vllm_coder
+    from logpile.vllm_coder import VllmCoder
+    t = time.time()
+    coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime)
+    load_s = time.time() - t
+    warm = ["", "a", "Dec 10 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186\n" * 20]
+    assert coder.decompress_many(coder.compress_many(warm)) == warm
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    for part in a.parts:
+        fn = out / f"{part}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}.json"
+        if fn.exists() and not a.force:
+            print("skip", fn.name, flush=True); continue
+        x = {k: v.decode("utf-8") for k, v in inputs(part).items()}
+        names = list(x)
+        ids = [coder.encode_text(x[k]) for k in names]
+        toks = [len(t) for t in ids]
+        vllm_coder.PROF.clear()
+        torch.cuda.synchronize(); t = time.time(); blobs = coder.compress_many([x[k] for k in names]); zs = time.time() - t
+        torch.cuda.synchronize(); t = time.time(); backs = coder.decompress_many(blobs); us = time.time() - t
+        n = sum(toks)
+        files = {k: dict(bytes=len(x[k].encode()), tokens=nt, segments=len(coder._segments(t)), zipped=len(b),
+                         ratio=len(x[k].encode()) / len(b), roundtrip=bk == x[k])
+                 for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}
+        prof = dict(vllm_coder.PROF) if vllm_coder.PROFILE else None
+        res = dict(profile=prof, part=part, set=PARTS[part], model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
+                   slurm_job=os.environ.get("SLURM_JOB_ID"), files=files,
+                   batch=dict(inputs=len(names), tokens=n, segments=sum(f["segments"] for f in files.values()), zip_s=zs, unzip_s=us,
+                              zip_tok_per_s=n / zs, unzip_tok_per_s=n / us, zip_mfu=n / zs * FLOPS_PER_TOKEN / PEAK,
+                              unzip_mfu=n / us * FLOPS_PER_TOKEN / PEAK, roundtrip=all(f["roundtrip"] for f in files.values())))
+        fn.write_text(json.dumps(res, indent=1))
+        print("wrote", fn.name, res["batch"], flush=True)
+
+
+if __name__ == "__main__":
+    main()

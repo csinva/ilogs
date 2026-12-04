@@ -67,7 +67,7 @@ def main():
              "<li><b>Classical:</b> each file timed on its first 10,000 bytes and on the whole sample file (24 KB to 288 KB); t = F + r&middot;bytes, F &ge; 0.</li>"
              "<li><b>logpile on CPU:</b> the 10,000-byte inputs plus one 100 KB input per dataset; the work for 1 GB is replayed with the context "
              "window and rebuild schedule (GPT-2 1,024, SmolLM2 8,192, Qwen3 40,960 tokens, keeping 3/4 at each rebuild), each row costing "
-             "a + b&middot;context, fitted per dataset. Qwen3-0.6B&rsquo;s 100 KB run finished on PairLogs only; Loghub and SWE-chat use its fit.</li>"
+             "a + b&middot;context, fitted per dataset. Qwen3-0.6B&rsquo;s 100 KB run finished on PairLogs only; Loghub and SWE-chat use its fit. enwik8&rsquo;s 100 KB input is its first slice (99,578 bytes).</li>"
              "<li><b>logpile on GPU:</b> measured throughput of the longest vLLM run per dataset (0.9 to 1.6 MB, 8,192-token segments batched), scaled to 1 GB, plus engine load once.</li>"
              f"<li><b>Hardware:</b> CPU slurm job(s) {env['slurm_job']}: {env['cpu']}, {env['cores_allowed']} cores, {env['torch_threads']} torch threads; "
              f"GPU: {Z['config']['gpu']}, vLLM {Z['config']['vllm']}. Fitted parameters: <code>data/benchmarks/sec1_data.py</code> (<code>per_gb()</code>), "

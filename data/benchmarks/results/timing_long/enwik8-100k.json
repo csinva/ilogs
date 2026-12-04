@@ -1,0 +1,33 @@
+{
+ "data": "enwik8-100k",
+ "env": {
+  "host": "voyage-gpu-49",
+  "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+  "cores_allowed": 8,
+  "torch_threads": 4,
+  "hosts": [
+   "voyage-gpu-49"
+  ],
+  "slurm_job": "2652721",
+  "set": "table1",
+  "date_utc": "2026-12-04T16:08:03Z"
+ },
+ "llm_load_s": {
+  "GPT-2": 3.833972232416272
+ },
+ "rows": [
+  {
+   "file": "enwik8_0.xml",
+   "bytes": 99578,
+   "GPT-2": {
+    "bytes": 13359,
+    "zip_s": 72.09231411293149,
+    "unzip_s": 589.5859703253955,
+    "roundtrip": true,
+    "zip_forwards": 200,
+    "unzip_forwards": 26375,
+    "tokens": 26276
+   }
+  }
+ ]
+}

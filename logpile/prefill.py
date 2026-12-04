@@ -5,7 +5,8 @@ Lossless because the model is patched by logpile.invariant.make_shape_invariant,
 row for row, the bitwise logits of N one-token steps with a KV cache, at any thread count (tests/test_invariant.py).
 
 The zip replays exactly what the decoder's Context does. The decoder feeds [bos, t0, t1, ...] one token at a time and, before
-a feed that would find `window` tokens in the cache, rebuilds the cache from the last keep - 1 fed tokens with one prefill.
+a feed that would find `window` tokens in the cache, rebuilds the cache from the last keep - 1 fed tokens with one prefill
+(or, with shift=True, drops the others from the cache and re-positions the kept keys; codec._slide).
 So zip runs, per context window, one forward over the rebuilt history plus every token fed until the next rebuild (in
 chunks of CHUNK rows to bound memory; the rows do not depend on the chunking either). Each row's probabilities are formed with
 the same call as the decoder's (softmax of a [1, vocab] fp32 row) and pass through the match model in the same order.
@@ -24,13 +25,11 @@ def encode(codec, tokens):
     encoder = Encoder()
     fed = [codec.bos] + list(tokens[:-1]) if tokens else []
     matcher = MatchModel() if codec.match else None
-    window, keep = codec.window, codec.keep
+    window = codec.window
     history, cache, j = [], None, 0
     while j < len(fed):
         if window is not None and len(history) >= window:
-            s = codec.sink
-            history = history[:s] + history[len(history) - (keep - 1 - s):]
-            cache = codec._prefill([history])
+            (history,), cache = codec._slide([history], cache)
         if cache is None:
             cache = PreallocCache()
         n = len(fed) - j if window is None else min(len(fed) - j, window - len(history))

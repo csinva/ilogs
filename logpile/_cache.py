@@ -58,6 +58,24 @@ class PreallocLayer(DynamicLayer):
         self.keys = self._k[..., : self.length, :]
         self.values = self._v[..., : self.length, :]
 
+    def shift(self, sink, start, cos, sin):
+        """Keep entries [0, sink) and [start, length), the latter moved down to [sink, ...), their keys rotated back by
+        start - sink positions: k cos - rotate_half(k) sin with the float64 cos / sin of that angle (RoPE, as HF applies it:
+        k cos + rotate_half(k) sin). Separate elementwise ops in float64, cast back, so encoder and decoder get the same bits."""
+        if not self.is_initialized or self.length == 0:
+            return
+        n = self.length - start
+        k = self._k[..., start:self.length, :].double()
+        half = k.shape[-1] // 2
+        rot = torch.cat((-k[..., half:], k[..., :half]), dim=-1)
+        k = (k * cos - rot * sin).to(self._k.dtype)
+        v = self._v[..., start:self.length, :].clone()
+        self._k[..., sink:sink + n, :] = k
+        self._v[..., sink:sink + n, :] = v
+        self.length = sink + n
+        self.keys = self._k[..., : self.length, :]
+        self.values = self._v[..., : self.length, :]
+
     def batch_select_indices(self, indices):
         if self.get_seq_length() > 0:
             self._k = self._k[indices, ...]
@@ -69,3 +87,8 @@ class PreallocLayer(DynamicLayer):
 class PreallocCache(DynamicCache):
     def __init__(self):
         Cache.__init__(self, layer_class_to_replicate=PreallocLayer)
+
+    def shift(self, sink, start, cos, sin):
+        """Drop entries [sink, start) of every layer and re-position the rest (PreallocLayer.shift)."""
+        for layer in self.layers:
+            layer.shift(sink, start, cos, sin)

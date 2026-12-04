@@ -68,7 +68,7 @@ def cli(comp, decomp, raw, suffix, d):
 def zstd_dict(f, d):
     """16 KB dictionary trained on the same log after the benchmarked prefix (as data/benchmarks/classical.py); not timed."""
     held = f.read_bytes()[N:]
-    if f.suffix not in (".log", ".jsonl") or len(held) < 8000:
+    if f.suffix not in (".log", ".jsonl", ".xml") or len(held) < 8000:
         return None
     lines = held.splitlines(keepends=True)
     step = 1 if f.suffix == ".jsonl" else 20  # chat lines are long: one line per training sample

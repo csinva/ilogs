@@ -1,0 +1,91 @@
+{
+ "profile": {
+  "zip_logits": 0.2111347415484488,
+  "zip_cdf": 0.9693952719680965,
+  "zip_host": 0.14875698182731867,
+  "unzip_window": 0.16725564980879426,
+  "unzip_search": 2.366610906086862,
+  "unzip_host": 0.18100998410955071,
+  "unzip_mask": 0.13767238287255168,
+  "unzip_steps": 512.0,
+  "unzip_rows": 166348.0
+ },
+ "part": "pairlogs",
+ "set": "pairlogs_long-100k",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca/",
+ "segment": 512,
+ "config": {
+  "model": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 512,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024
+ },
+ "load_s": 48.18711876869202,
+ "slurm_job": "2653096",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 82810,
+   "tokens": 25602,
+   "segments": 51,
+   "zipped": 13249,
+   "ratio": 6.250283040229451,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 82669,
+   "tokens": 24647,
+   "segments": 49,
+   "zipped": 9163,
+   "ratio": 9.022045181709048,
+   "roundtrip": true
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 99568,
+   "tokens": 35985,
+   "segments": 71,
+   "zipped": 14089,
+   "ratio": 7.067073603520477,
+   "roundtrip": true
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 97283,
+   "tokens": 38092,
+   "segments": 75,
+   "zipped": 15783,
+   "ratio": 6.163783818032059,
+   "roundtrip": true
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 89410,
+   "tokens": 22860,
+   "segments": 45,
+   "zipped": 12272,
+   "ratio": 7.285691003911343,
+   "roundtrip": true
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 72387,
+   "tokens": 19162,
+   "segments": 38,
+   "zipped": 11354,
+   "ratio": 6.375462392108508,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 6,
+  "tokens": 166348,
+  "segments": 329,
+  "zip_s": 2.208651304244995,
+  "unzip_s": 9.006718397140503,
+  "zip_tok_per_s": 75316.55163505512,
+  "unzip_tok_per_s": 18469.323971848946,
+  "zip_mfu": 0.09138509804051177,
+  "unzip_mfu": 0.022409695415792453,
+  "roundtrip": true
+ }
+}

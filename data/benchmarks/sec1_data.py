@@ -1,7 +1,7 @@
 """Shared data for report 01 Sec. 1 (Tables 1-2, Fig. 1), read per dataset (data/benchmarks/datasets.py, sets SETS_10K): the CPU
 timing results (data/benchmarks/results/timing/<set>.json) plus Qwen3-0.6B on one GPU from the vLLM coder
 (results/vllm_zip/qwen3-0.6b_seg8192/<set>.json), merged per file as method GPU. A dataset is in Sec. 1 when its timing file
-exists; drop or add a dataset in datasets.py without rerunning the others. EXTRA_SETS (datasets.EXTRA_SETS_10K, e.g. MongoDB with
+exists; drop or add a dataset in datasets.py without rerunning the others. EXTRA_SETS (datasets.EXTRA_SETS_10K, e.g. enwik8 with
 classical and GPT-2 only) are loaded as well and shown as their own row group (XGROUPS), outside the means and Fig. 1."""
 import json
 from pathlib import Path
@@ -30,19 +30,13 @@ LOGPILE = CPU + [GPU]
 GROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in SETS]
 XGROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in EXTRA_SETS]
 # Table 1 shows each extra dataset as category rows (geometric means over the category's inputs), not one row per input
-XCATS = {"mongodb": [("text documents", ["mongodb_airbnb_listingsAndReviews.jsonl", "mongodb_mflix_movies.jsonl"]),
-                     ("records", ["mongodb_analytics_transactions.jsonl", "mongodb_geospatial_shipwrecks.jsonl",
-                                  "mongodb_restaurants_restaurants.jsonl", "mongodb_supplies_sales.jsonl",
-                                  "mongodb_training_inspections.jsonl", "mongodb_weatherdata_data.jsonl"])]}
+XCATS = {"enwik8": [("enwik8", [f"enwik8_{k}.xml" for k in range(8)])]}
 XCAT_GROUPS = [(DATASETS[split(s)[0]][0], XCATS[split(s)[0]]) for s in EXTRA_SETS]
 SHORT = {"Apache_2k.log": "Apache", "HDFS_2k.log": "HDFS", "Linux_2k.log": "Linux", "OpenSSH_2k.log": "OpenSSH",
          "swe_chat_claude_code.jsonl": "Claude Code", "swe_chat_codex.jsonl": "Codex",
          "pairlogs_opencode.jsonl": "OpenCode", "pairlogs_cursor.jsonl": "Cursor",
-         "mongodb_airbnb_listingsAndReviews.jsonl": "airbnb", "mongodb_analytics_transactions.jsonl": "transactions",
-         "mongodb_geospatial_shipwrecks.jsonl": "shipwrecks", "mongodb_mflix_movies.jsonl": "movies",
-         "mongodb_restaurants_restaurants.jsonl": "restaurants", "mongodb_supplies_sales.jsonl": "sales",
-         "mongodb_training_inspections.jsonl": "inspections", "mongodb_weatherdata_data.jsonl": "weather"}
-NAME = {"loghub": "Loghub", "swe_chat": "SWE-chat", "pairlogs": "PairLogs", "mongodb": "MongoDB"}
+         **{f"enwik8_{k}.xml": f"slice {k}" for k in range(8)}}
+NAME = {"loghub": "Loghub", "swe_chat": "SWE-chat", "pairlogs": "PairLogs", "enwik8": "enwik8"}
 GROUP_SHORT = [NAME[split(s)[0]] for s in SETS]
 NUM = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
@@ -128,7 +122,7 @@ def _load_dir(sub):
     return {p.stem: json.loads(p.read_text()) for p in sorted(d.glob("*.json")) if not p.stem.endswith(".partial")} if d.exists() else {}
 
 
-LONG_OF = {"loghub": "loghub", "swe_chat_long": "swe_chat", "pairlogs_long": "pairlogs", "mongodb": "mongodb"}  # timing_long dataset -> Sec. 1 dataset
+LONG_OF = {"loghub": "loghub", "swe_chat_long": "swe_chat", "pairlogs_long": "pairlogs", "enwik8": "enwik8"}  # timing_long dataset -> Sec. 1 dataset
 GPU_SETS = {"loghub": "loghub-full", "swe_chat": "swe_chat-sessions", "pairlogs": "pairlogs-sessions"}  # vLLM runs of ~1 MB
 
 
@@ -138,7 +132,7 @@ def _dataset_of(set_id, mapping=None):
         ds = split(set_id)[0]
     except (ValueError, KeyError):
         return None
-    return (mapping or {d: d for d in ("loghub", "swe_chat", "pairlogs", "mongodb")}).get(ds)
+    return (mapping or {d: d for d in ("loghub", "swe_chat", "pairlogs", "enwik8")}).get(ds)
 
 
 def per_size(nbytes=MB):

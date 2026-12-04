@@ -1,0 +1,10 @@
+{
+ "batch_invariant": "0",
+ "seqs": 414,
+ "tokens": 512,
+ "generated": 211968,
+ "seconds": 3.9435951709747314,
+ "tok_per_s": 53749.939030280395,
+ "ms_per_step": 7.702334318310022,
+ "slurm_job": "2653147"
+}

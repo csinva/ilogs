@@ -1,0 +1,95 @@
+"""Long-context benchmark for report 01 Sec. 3: every Sec. 3 ablation on two parts, SmolLM2-135M on CPU (fp32, window 8,192).
+
+Parts (data/benchmarks/datasets.py):
+  enwik8:     the 8 article-aligned slices of enwik8 (data/enwik8/make_sample.py), 99 to 100 KB each (set enwik8-100k)
+  pairlogs:   PairLogsLong, the first 100,000 bytes of each of its 6 sessions (set pairlogs_long-100k), cut back to the last
+              whole line so the JSON can be minified
+Configs (CONFIGS; all lossless, all part of the container format):
+  baseline   parallel_zip=True: zip scores each context window in one forward, unzip decodes token by token
+  induction  induction_lookup=16 (Sec. 3.1-3.2): sequential zip and unzip, up to 15 guessed tokens checked per forward
+  chunk      chunk=32 (Sec. 3.3): zip codes 32 tokens per forward, unzip re-runs a chunk after a wrong guess
+  sink       parallel_zip=True, sink=4 (Sec. 3.4): keep the first 4 tokens in every rebuilt context
+  minify     parallel_zip=True on the minified JSON (Sec. 3.5; pairlogs only), restored exactly by datasets.unminify
+  match      parallel_zip=True, match=True (Sec. 3.6): token match model over the whole history
+  shift      parallel_zip=True, shift=True: when the window fills, drop old entries from the KV cache and rotate the kept keys
+             to their new positions instead of re-prefilling the kept tokens (logpile/_cache.py PreallocLayer.shift)
+  shift_sink the same with sink=4; shift_sink_k7: also keep 7/8 of the window (7,168 tokens) instead of 3/4
+Every input is zipped (ratio = stored bytes / compressed bytes, zip time); the first --unzip inputs of each part are also
+unzipped (round-trip check and unzip time). One result file per part and config,
+data/benchmarks/results/long_bench/<part>__<config>.json, saved after each input (a requeued job resumes; --force reruns).
+Run: .venv/bin/python data/benchmarks/long_bench.py --part enwik8 --config baseline [--threads 8] [--unzip 1]
+"""
+import argparse, json, os, platform, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
+from datasets import minify, texts, unminify  # noqa: E402
+
+REPO = "HuggingFaceTB/SmolLM2-135M"
+WINDOW = 8192
+OUT = ROOT / "data/benchmarks/results/long_bench"
+PARTS = {"enwik8": "enwik8-100k", "pairlogs": "pairlogs_long-100k"}
+CONFIGS = {"baseline": dict(parallel_zip=True), "induction": dict(induction_lookup=16), "chunk": dict(chunk=32),
+           "sink": dict(parallel_zip=True, sink=4), "minify": dict(parallel_zip=True), "match": dict(parallel_zip=True, match=True),
+           "shift": dict(parallel_zip=True, shift=True), "shift_sink": dict(parallel_zip=True, shift=True, sink=4),
+           "shift_sink_k7": dict(parallel_zip=True, shift=True, sink=4, keep=7 * WINDOW // 8)}
+
+
+def inputs(part):
+    """{name: stored bytes}: the part's set, each input cut back to its last whole line."""
+    return {k: v[:v.rindex(b"\n") + 1] for k, v in texts(PARTS[part]).items()}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--part", choices=PARTS, required=True); ap.add_argument("--config", choices=CONFIGS, required=True)
+    ap.add_argument("--threads", type=int, default=8); ap.add_argument("--unzip", type=int, default=1)
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    if a.config == "minify" and a.part != "pairlogs":
+        raise SystemExit("minify applies to the JSONL part only")
+    out = OUT / f"{a.part}__{a.config}.json"
+    res = json.loads(out.read_text()) if out.exists() and not a.force else {}
+    if res.get("done"):
+        print("skip", out.name); return
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from logpile import ArithmeticCoder
+    torch.set_num_threads(a.threads)
+    t = time.perf_counter()
+    model = AutoModelForCausalLM.from_pretrained(REPO, dtype=torch.float32).eval()
+    tok = AutoTokenizer.from_pretrained(REPO)
+    coder = ArithmeticCoder(model, tok, window=WINDOW, **CONFIGS[a.config])
+    coder.compress("warm-up " * 50)
+    load_s = time.perf_counter() - t
+    cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor())
+    res.update(part=a.part, set=PARTS[a.part], config=a.config, codec=dict(CONFIGS[a.config], window=WINDOW), model=REPO,
+               threads=a.threads, load_s=load_s, cpu=cpu, host=platform.node(),
+               slurm_jobs=sorted(set(res.get("slurm_jobs", [])) | {os.environ.get("SLURM_JOB_ID", "local")}))
+    res.setdefault("files", {})
+    OUT.mkdir(parents=True, exist_ok=True)
+    for i, (name, raw) in enumerate(inputs(a.part).items()):
+        if name in res["files"]:
+            continue
+        coded = minify(raw) if a.config == "minify" else raw
+        if a.config == "minify":
+            assert unminify(coded) == raw, "unminify does not restore the stored bytes"
+        text = coded.decode("utf-8")
+        n_tok = len(tok(text, add_special_tokens=False)["input_ids"])
+        t = time.perf_counter(); blob = coder.compress(text); zs = time.perf_counter() - t
+        r = dict(bytes=len(raw), coded_bytes=len(coded), tokens=n_tok, zipped=len(blob), ratio=len(raw) / len(blob), zip_s=zs)
+        if i < a.unzip:
+            t = time.perf_counter(); back = coder.decompress(blob); r["unzip_s"] = time.perf_counter() - t
+            r["roundtrip"] = back == text and (unminify(back.encode()) == raw if a.config == "minify" else True)
+        res["files"][name] = r
+        out.write_text(json.dumps(res, indent=1))
+        print(time.strftime("%H:%M:%S"), out.name, name, {k: round(v, 3) if isinstance(v, float) else v for k, v in r.items()}, flush=True)
+    f = res["files"].values()
+    res.update(done=True, bytes=sum(x["bytes"] for x in f), zipped=sum(x["zipped"] for x in f))
+    out.write_text(json.dumps(res, indent=1))
+    print("wrote", out.name, flush=True)
+
+
+if __name__ == "__main__":
+    main()

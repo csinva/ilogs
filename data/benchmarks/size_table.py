@@ -113,11 +113,9 @@ def main():
            f"divided by best classical ratio for that file. "
            f"Geo. mean rows: geometric means over the {n_inputs()} log and chat inputs"
            ""
-           + (f". <a href=\"https://www.mongodb.com/docs/manual/sample-data/\">MongoDB sample data</a>: the first 10,000 bytes of the main "
-              f"collection of {len(xfiles)} sample databases as <code>mongoexport</code> JSONL, run with the classical compressors and GPT-2 only "
-              "(n/a: not run), as geometric means over <i>text documents</i> (airbnb listings, mflix movies) and <i>records</i> (the other six: short "
-              "fields, ids, numbers, dates; hover for the list); zstd has no dictionary for airbnb (too few lines after its first 10 KB)"
-              if xfiles else "")
+           + (f". <a href=\"https://mattmahoney.net/dc/textdata.html\">enwik8</a> (the first 10<sup>8</sup> bytes of English Wikipedia XML): "
+              f"geometric means over the first 10,000 bytes of {len(xfiles)} slices spread evenly over the file, each starting at an article, run with "
+              "the classical compressors and GPT-2 only (n/a: not run; hover for the slices)" if xfiles else "")
            + ("; &dagger;: over fewer inputs" if any(0 < len([f for f in fs if R[f].get(m)]) < len(fs) for fs in (allf, xfiles)
                                                     for m in CLASSICAL + LOGPILE) else "") + ". " + TOGGLE + notes + "</caption>")
     block = f"{START}\n<div class=wide><table id=tab-1 class=cmp><caption>{cap}</caption>\n{head}\n" + "\n".join(body) + \

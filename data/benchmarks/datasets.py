@@ -36,19 +36,16 @@ DATASETS = {
                       ["/data20/chandan.singh/data/swe_chat/sessions/b87fd1f8-04af-4031-bfeb-2a57d393cf9e.jsonl",   # Claude Code
                        "/data20/chandan.singh/data/swe_chat/sessions/019ed936-c4f5-7a21-ad41-d1eed95dc4df.jsonl"],  # Codex
                       None),
-    # MongoDB sample data (data/mongodb_sample/convert.py): the first ~100 KB of whole documents of the main collection of 8 of
-    # the 9 sample databases (sample_guides holds 1.5 KB), as mongoexport JSONL; mongodb_all is every collection in full
-    "mongodb": ('<a href="https://www.mongodb.com/docs/manual/sample-data/">MongoDB sample data</a>', "mongodb_*.jsonl", None),
-    "mongodb_all": ('<a href="https://www.mongodb.com/docs/manual/sample-data/">MongoDB sample data</a>, all 23 collections',
-                    sorted(str(p) for p in Path("/data20/chandan.singh/data/mongodb_sample/collections").glob("*.jsonl")), None),
+    # enwik8 (data/enwik8/make_sample.py): 8 slices of about 100 KB, each starting at an article, spread evenly over enwik8
+    "enwik8": ('<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a> (Wikipedia XML)', "enwik8_*.xml", None),
 }
 MINIFIED = {f"{d}_min": d for d in ("swe_chat", "pairlogs", "pairlogs_long")}
 for _m, _d in MINIFIED.items():
     DATASETS[_m] = (DATASETS[_d][0] + ", minified", *DATASETS[_d][1:])
 SHORT_SETS = ["loghub", "swe_chat", "pairlogs"]  # the datasets of report 01 Sec. 1
 SETS_10K = [f"{d}-10k" for d in SHORT_SETS]
-# report 01 Sec. 1 datasets run with only some methods (classical and GPT-2): shown as their own row group, not in the means
-EXTRA_SETS_10K = ["mongodb-10k"]
+# report 01 Sec. 1 datasets run with only some methods (classical and GPT-2): shown as their own rows, not in the means
+EXTRA_SETS_10K = ["enwik8-10k"]
 CUT = re.compile(r"^(\d+)([km])$")
 
 

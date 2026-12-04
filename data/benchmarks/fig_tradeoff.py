@@ -23,7 +23,7 @@ def stats():
         ratio = math.exp(sum(math.log(b / v["bytes"]) for b, v in vs) / len(vs))
         kind = "classical" if m in CLASSICAL else "logpile, GPU" if m == GPU else "logpile, CPU"
         es = [PM[(d, m)] for d in DSS if (d, m) in PM]  # time per GB (Table 2), mean over the datasets
-        out.append(dict(m=m, kind=kind, ratio=ratio, n=len(vs),
+        out.append(dict(m=m, kind=kind, ratio=ratio, n=len(vs), lossless=all(v["roundtrip"] for _, v in vs),
                         zip=sum(e["zip"] for e in es) / len(es), unzip=sum(e["unzip"] for e in es) / len(es)))
     return out
 
@@ -119,8 +119,13 @@ def panel(pts, key, title, W=470, H=290):
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         name = p["m"] + ("&dagger;" if p["n"] < NFILES else "")
         tip = f'{p["m"]} ({p["kind"]}): {p["ratio"]:.2f}x, zip {fmt(p["zip"])}/GB, unzip {fmt(p["unzip"])}/GB'
-        o.append(f'<g><title>{E(tip)}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
-                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{COL[p["kind"]]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>'
+        if p["lossless"]:
+            mark = f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{COL[p["kind"]]}" stroke="var(--surface-1, #fff)" stroke-width="2"/>'
+        else:  # some round trip failed: an X instead of a dot
+            tip += "; NOT lossless: some round trips failed"
+            mark = "".join(f'<line x1="{x - 5:.1f}" y1="{y + d:.1f}" x2="{x + 5:.1f}" y2="{y - d:.1f}" stroke="{COL[p["kind"]]}" '
+                           'stroke-width="2.5" stroke-linecap="round"/>' for d in (-5, 5))
+        o.append(f'<g><title>{E(tip)}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>{mark}</g>'
                  f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{name}</text>')
     o.append("</svg>")
     return "".join(o)
@@ -141,10 +146,13 @@ def main():
            f'Per GB, logpile zips in {fmt(min(p["zip"] for p in lz))} (one GPU) to {fmt(max(p["zip"] for p in lz))}, against '
            f'{fmt(paq["zip"])} for paq8px -8LT and {fmt(next(p for p in cl if p["m"] == "gzip -9")["zip"])} for gzip; unzip decodes '
            f'token by token, {fmt(min(p["unzip"] for p in lz))} to {fmt(max(p["unzip"] for p in lz))}.</figcaption>'
-           '<div class=sub>Each dot is one method. y: compression ratio (original bytes / compressed bytes), geometric mean over '
+           '<div class=sub>Each point is one method: a dot if it is lossless (every round trip of <a href="#tab-1">Table 1</a> '
+           'restores the input byte for byte), an X if any round trip failed'
+           + (f' ({", ".join(p["m"] for p in pts if not p["lossless"])})' if any(not p["lossless"] for p in pts) else '; every method here is lossless')
+           + '. y: compression ratio (original bytes / compressed bytes), geometric mean over '
            f'the {n_inputs()} 10 KB inputs (<a href="#tab-1">Table 1</a>). x: time per GB of input, mean over the datasets, log scale, '
            f'from <a href="#tab-2">Table 2</a> (fixed cost such as model load counted once, plus the fitted per-byte cost): CPU methods '
-           f'on {E(env["cpu"])}, the GPU dot on {E(Z["config"]["gpu"])} with vLLM. Hover a dot for its values.</div><div style="margin:.2rem 0">{leg}</div>'
+           f'on {E(env["cpu"])}, the GPU dot on {E(Z["config"]["gpu"])} with vLLM. Hover a point for its values.</div><div style="margin:.2rem 0">{leg}</div>'
            f'<div style="display:flex;gap:12px"><div style="flex:1 1 0;min-width:0">{panel(pts, "zip", "Zip (compress)")}</div>'
            f'<div style="flex:1 1 0;min-width:0">{panel(pts, "unzip", "Unzip (decompress)")}</div></div></figure>\n{END}')
     h = REPORT.read_text()
