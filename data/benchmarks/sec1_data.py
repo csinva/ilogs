@@ -29,6 +29,12 @@ GPU = "Qwen3-0.6B, GPU"
 LOGPILE = CPU + [GPU]
 GROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in SETS]
 XGROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in EXTRA_SETS]
+# Table 1 shows each extra dataset as category rows (geometric means over the category's inputs), not one row per input
+XCATS = {"mongodb": [("text documents", ["mongodb_airbnb_listingsAndReviews.jsonl", "mongodb_mflix_movies.jsonl"]),
+                     ("records", ["mongodb_analytics_transactions.jsonl", "mongodb_geospatial_shipwrecks.jsonl",
+                                  "mongodb_restaurants_restaurants.jsonl", "mongodb_supplies_sales.jsonl",
+                                  "mongodb_training_inspections.jsonl", "mongodb_weatherdata_data.jsonl"])]}
+XCAT_GROUPS = [(DATASETS[split(s)[0]][0], XCATS[split(s)[0]]) for s in EXTRA_SETS]
 SHORT = {"Apache_2k.log": "Apache", "HDFS_2k.log": "HDFS", "Linux_2k.log": "Linux", "OpenSSH_2k.log": "OpenSSH",
          "swe_chat_claude_code.jsonl": "Claude Code", "swe_chat_codex.jsonl": "Codex",
          "pairlogs_opencode.jsonl": "OpenCode", "pairlogs_cursor.jsonl": "Cursor",
