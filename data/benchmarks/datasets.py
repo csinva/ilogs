@@ -36,6 +36,11 @@ DATASETS = {
                       ["/data20/chandan.singh/data/swe_chat/sessions/b87fd1f8-04af-4031-bfeb-2a57d393cf9e.jsonl",   # Claude Code
                        "/data20/chandan.singh/data/swe_chat/sessions/019ed936-c4f5-7a21-ad41-d1eed95dc4df.jsonl"],  # Codex
                       None),
+    # MongoDB sample data (data/mongodb_sample/convert.py): the first ~100 KB of whole documents of the main collection of 8 of
+    # the 9 sample databases (sample_guides holds 1.5 KB), as mongoexport JSONL; mongodb_all is every collection in full
+    "mongodb": ('<a href="https://www.mongodb.com/docs/manual/sample-data/">MongoDB sample data</a>', "mongodb_*.jsonl", None),
+    "mongodb_all": ('<a href="https://www.mongodb.com/docs/manual/sample-data/">MongoDB sample data</a>, all 23 collections',
+                    sorted(str(p) for p in Path("/data20/chandan.singh/data/mongodb_sample/collections").glob("*.jsonl")), None),
 }
 MINIFIED = {f"{d}_min": d for d in ("swe_chat", "pairlogs", "pairlogs_long")}
 for _m, _d in MINIFIED.items():
