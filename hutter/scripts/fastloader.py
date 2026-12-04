@@ -40,7 +40,16 @@ def _wait(sem, parent):
             os._exit(1)
 
 
-def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, start=0):
+def ordered_groups(ds, M):
+    """file-order micro batches of ds (as CollatedArticlesDataLoader.iter_ordered_micro_batches: trailing incomplete
+    micro batch kept), in groups of M; the last group is padded with empty micro batches"""
+    mbs = list(ds._iter_micro_batch_articles(range(ds.n_articles), drop_last=False))
+    groups = [mbs[i:i + M] for i in range(0, len(mbs), M)]
+    groups[-1] = groups[-1] + [[] for _ in range(M - len(groups[-1]))]
+    return groups
+
+
+def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, start=0, ordered=False):
     kw = dict(kw, device=torch.device('cpu'), rank=0, world_size=1)
     ds = CollatedArticlesDataLoader(**kw)
     L, V = ds.micro_batch_tokens, ds.vocabulary_size
@@ -52,9 +61,15 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, star
     tokens, priors_src, starts = ds._tokens, ds._priors, ds._article_starts
     index = 0
     done = 0
-    for epoch in range(ds.epochs):
-        n_epoch = ds._batches_per_epoch[epoch]
-        for b_in_epoch, groups in enumerate(ds._iter_batch_article_groups(ds._permutations[epoch]), start=1):
+    if ordered:
+        og = ordered_groups(ds, M)
+        plan = [(0, len(og), og)]
+        total = len(og)
+    else:
+        plan = [(e, ds._batches_per_epoch[e], ds._iter_batch_article_groups(ds._permutations[e])) for e in range(ds.epochs)]
+        total = ds._total_batches
+    for epoch, n_epoch, it_groups in plan:
+        for b_in_epoch, groups in enumerate(it_groups, start=1):
             done += 1
             mine = index % W == w
             index += 1
@@ -92,8 +107,7 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, star
                         cu.append((j + 1) * L)
                 assert len(cu) <= MAX_DOCS
                 cus.append(cu)
-            msg_q.put((index - 1, slot, epoch + b_in_epoch / n_epoch, done / ds._total_batches,
-                       done == ds._total_batches, cus))
+            msg_q.put((index - 1, slot, epoch + b_in_epoch / n_epoch, done / total, done == total, cus))
     del buf
     try:
         shm.close()
@@ -102,8 +116,13 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, star
 
 
 class ProcessLoader:
-    def __init__(self, loader_kwargs: dict, device, pack: int = 1, workers: int = 3, slots: int = 6, start: int = 0):
+    def __init__(self, loader_kwargs: dict, device, pack: int = 1, workers: int = 3, slots: int = 6, start: int = 0,
+                 ordered: bool = False):
+        """ordered=True: one pass over the articles in file order (the micro batches of iter_ordered_micro_batches, in
+        groups of gradient_accumulation_steps, the last group padded with empty micro batches) for evaluation;
+        self.groups lists each batch's micro batch articles"""
         self.start = start  # first batch index to yield (resume after `start` optimizer steps)
+        self.ordered = ordered
         self.kw = dict(loader_kwargs)
         self.device = device
         self.pack = pack
@@ -113,6 +132,9 @@ class ProcessLoader:
         self.M = probe.gradient_accumulation_steps
         assert self.M % pack == 0
         self.total = probe._total_batches
+        if ordered:
+            self.groups = ordered_groups(probe, probe.gradient_accumulation_steps)
+            self.total = len(self.groups)
         self.gradient_accumulation_steps = self.M
         self.rank, self.world_size = 0, 1
         self.epochs = probe.epochs
@@ -135,7 +157,7 @@ class ProcessLoader:
         torch.cuda.cudart().cudaHostRegister(host.data_ptr(), host.numel(), 0)
         free = [ctx.Semaphore(1) for _ in range(self.S)]
         q = ctx.Queue()
-        procs = [ctx.Process(target=_worker, args=(w, self.W, self.kw, shm.name, self.S, free, q, self.M, self.pack, os.getpid(), self.start),
+        procs = [ctx.Process(target=_worker, args=(w, self.W, self.kw, shm.name, self.S, free, q, self.M, self.pack, os.getpid(), self.start, self.ordered),
                              daemon=True) for w in range(self.W)]
         # spawned children re-import the parent's __main__ unless it is hidden (train_bench.py and the recipes run their
         # work at import time); the worker only needs this module

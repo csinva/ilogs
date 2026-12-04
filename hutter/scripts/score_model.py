@@ -32,6 +32,8 @@ p.add_argument('--recipe', default='')
 p.add_argument('--config', default='')
 p.add_argument('--set', action='append', default=[])
 p.add_argument('--micro-tokens', type=int, default=131072)
+p.add_argument('--pack', type=int, default=4, help='micro batches per forward (fastloader ordered mode)')
+p.add_argument('--workers', type=int, default=6, help='processes building micro batches (the eval is loader-bound otherwise)')
 p.add_argument('--save-token-nats', default='')
 p.add_argument('--save-probs', default='', help='float16 [n_tokens, vocab] file for cmix --load-transformer-probs')
 p.add_argument('--out', default='')
@@ -82,6 +84,12 @@ data = CollatedArticlesDataLoader(
     micro_batch_tokens=args.micro_tokens, gradient_accumulation_steps=1, max_article_tokens=2**17,
     max_merge_tokens=None, device=dev, rank=0, world_size=1)
 starts = np.asarray(data.article_starts)
+import fastloader
+loader = fastloader.ProcessLoader(dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
+    article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True, epochs=1, micro_batch_tokens=args.micro_tokens,
+    gradient_accumulation_steps=8, max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1),
+    dev, pack=args.pack, workers=args.workers, slots=2 * args.workers, ordered=True)
+it = iter(loader)
 tok_nats = np.zeros(data.n_tokens, np.float32) if args.save_token_nats else None
 probs_out = None
 if args.save_probs:
@@ -94,7 +102,10 @@ pe = torch.tensor(POS_EDGES, device=dev)
 pos_n = torch.zeros(len(POS_EDGES) - 1, dtype=torch.float64, device=dev); pos_c = torch.zeros_like(pos_n)
 art_nats = np.zeros(data.n_articles); mism = 0; nats, toks, t0 = 0.0, 0, time.perf_counter()
 with torch.inference_mode():
-    for ids, mb in data.iter_ordered_micro_batches():
+    for bi, batch in enumerate(it):
+      G = args.pack
+      for k, mb in enumerate(batch.micro_batches):
+        ids = [a for g in loader.groups[bi][k * G:(k + 1) * G] for a in g]
         act = model.compute_last_activation(input_tokens=mb.input_tokens, priors=mb.priors,
                                             cumulative_sequence_lengths=mb.cumulative_sequence_lengths, override_window_size=None)
         logits = model.last_activation_to_logits(act, priors=mb.priors)
@@ -119,11 +130,12 @@ with torch.inference_mode():
         pos_n.index_add_(0, bk[m], l[m].double()); pos_c.index_add_(0, bk[m], torch.ones_like(l[m], dtype=torch.float64))
         lr = l.view(mb.input_tokens.shape).cpu().numpy()
         pr = torch.softmax(logits.float(), -1).half().view(*mb.input_tokens.shape, -1).cpu().numpy() if probs_out is not None else None
-        real = [d for d in docs if d[2] - d[1] >= 1]
-        assert len(real) >= len(ids), (len(real), len(ids))
+        mk = mb.loss_mask.cpu().numpy()
+        real = [d for d in docs if mk[d[0], d[1]]]  # article segments (padding segments have no loss positions)
+        assert len(real) == len(ids), (len(real), len(ids))
         for aid, (row, a, b) in zip(ids, real):
             s = lr[row, a:b]
-            mism += int(b - a != starts[aid + 1] - starts[aid])
+            mism += int(b - a != starts[aid + 1] - starts[aid] - 1)
             art_nats[aid] += float(s.sum())
             if tok_nats is not None:
                 n = min(b - a, starts[aid + 1] - starts[aid] - 1)
@@ -133,6 +145,7 @@ with torch.inference_mode():
                 probs_out[starts[aid] + 1: starts[aid] + 1 + n] = pr[row, a:a + n]
         nats += float(l.sum()); toks += int(m.sum())
 dt = time.perf_counter() - t0
+it.close()
 lens = np.diff(starts)
 lb = np.clip(np.searchsorted(LEN_EDGES, lens, side='right') - 1, 0, len(LEN_EDGES) - 2)
 by_len = [dict(lo=LEN_EDGES[i], hi=LEN_EDGES[i + 1], articles=int((lb == i).sum()), tokens=int((lens - 1)[lb == i].sum()),

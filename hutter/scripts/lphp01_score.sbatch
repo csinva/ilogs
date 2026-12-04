@@ -22,7 +22,9 @@ while IFS=$'\t' read -r tag a; do
   [ -n "${ONLY:-}" ] && [ "$tag" != "$ONLY" ] && continue
   i=$((i + 1)); if [ $i -gt $NG ]; then wait -n; fi
   g=0; until mkdir $LOCK/$g 2>/dev/null; do g=$(((g + 1) % NG)); done
+  echo "dev/shm: $(df -h /dev/shm | tail -1)"
   ( CUDA_VISIBLE_DEVICES=$g eval "$PY $S/score_model.py --tag $tag --out $RES $a" > $R/logs/score_$tag.log 2>&1
+    grep -q '^SCORE ' $R/logs/score_$tag.log || { echo "retry $tag"; CUDA_VISIBLE_DEVICES=$g eval "$PY $S/score_model.py --tag $tag --out $RES $a" >> $R/logs/score_$tag.log 2>&1; }
     echo "$(TZ=America/New_York date +%H:%M) done $tag: $(grep -o '"nats_per_token": [0-9.]*' $R/logs/score_$tag.log | head -1 || tail -2 $R/logs/score_$tag.log)"
     rmdir $LOCK/$g ) &
   sleep 5

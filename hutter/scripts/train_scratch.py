@@ -191,14 +191,44 @@ except Exception as e:
 
 # evaluation: every article in file order, eval mode, same model (bf16 activations as trained)
 model.eval()
-ev = CollatedArticlesDataLoader(**dict(kw, epochs=1, gradient_accumulation_steps=1))
-nats, n_pred, te = 0.0, 0, time.perf_counter()
-with torch.inference_mode():
-    for _, mb in ev.iter_ordered_micro_batches():
-        nats += float(model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask,
-                            output_tokens=mb.output_tokens, cumulative_sequence_lengths=mb.cumulative_sequence_lengths,
-                            override_window_size=None))
-        n_pred += int(mb.loss_mask.sum())
+# micro batches built in worker processes (fastloader ordered mode: same file-order micro batches as
+# iter_ordered_micro_batches), packed like training; the single-threaded loader made the whole-stream eval loader-bound
+def eval_parallel():
+    ev = fastloader.ProcessLoader(dict(kw, epochs=1), dev, pack=args.pack, workers=max(args.workers, 6),
+                                  slots=2 * max(args.workers, 6), ordered=True)
+    nats, n_pred = 0.0, 0
+    ev_it = iter(ev)
+    try:
+        with torch.inference_mode():
+            for batch in ev_it:
+                for mb in batch.micro_batches:
+                    nats += float(model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask,
+                                        output_tokens=mb.output_tokens, cumulative_sequence_lengths=mb.cumulative_sequence_lengths,
+                                        override_window_size=None))
+                    n_pred += int(mb.loss_mask.sum())
+    finally:
+        ev_it.close()
+    return nats, n_pred
+
+
+def eval_serial():  # upstream's single-threaded ordered loader (slow on the whole stream; fallback only)
+    ev = CollatedArticlesDataLoader(**dict(kw, epochs=1, gradient_accumulation_steps=1))
+    nats, n_pred = 0.0, 0
+    with torch.inference_mode():
+        for _, mb in ev.iter_ordered_micro_batches():
+            nats += float(model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask,
+                                output_tokens=mb.output_tokens, cumulative_sequence_lengths=mb.cumulative_sequence_lengths,
+                                override_window_size=None))
+            n_pred += int(mb.loss_mask.sum())
+    return nats, n_pred
+
+
+te = time.perf_counter()
+try:
+    nats, n_pred = eval_parallel()
+except Exception as e:
+    print('parallel eval failed, falling back to the serial loader:', repr(e), flush=True)
+    nats, n_pred = eval_serial()
 res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            segments=segments + 1, resumed_from_step=start_step,
            tokens_per_s=tps, flops_per_token=fpt, mfu=tps * fpt / 989.4e12, matmul_weights_used_per_token=n_used,
