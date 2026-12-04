@@ -1,0 +1,9 @@
+# q01: QAT continued from the shipped QAT checkpoint on the whole stream (lr cosine 1 -> 0), scored with the cooldown recipe
+q01_ctrl_e8	--epochs 8 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q01_ctrl	--epochs 4 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q01_lr4x	--epochs 4 --lr 1e-5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q01_d05	--epochs 4 --distill 0.5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q01_d10	--epochs 4 --distill 1.0 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q01_d05_lr4x	--epochs 4 --distill 0.5 --lr 1e-5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q01_emb8	--epochs 4 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --cfg-set "embedding_quantization=W8" --cfg-set "prior_embedding_quantization=MQ(weight=W8, activation=A8)" --cfg-set "unembedding_quantization=MQ(weight=W8, activation=A8)"
+q01_emb8_d05	--epochs 4 --distill 0.5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --cfg-set "embedding_quantization=W8" --cfg-set "prior_embedding_quantization=MQ(weight=W8, activation=A8)" --cfg-set "unembedding_quantization=MQ(weight=W8, activation=A8)"

@@ -1,0 +1,3 @@
+# smoke of q01 flow on data-5
+smokeq_ctrl	--epochs 0.25 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --score --init-steps 16 --log-every 5
+smokeq_emb8_d05	--epochs 0.25 --distill 0.5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --score --init-steps 16 --log-every 5 --cfg-set "embedding_quantization=W8" --cfg-set "prior_embedding_quantization=MQ(weight=W8, activation=A8)" --cfg-set "unembedding_quantization=MQ(weight=W8, activation=A8)"
