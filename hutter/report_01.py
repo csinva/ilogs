@@ -251,13 +251,13 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <table id=tab-1><caption><b>Table 1.</b> Changes to fx2-cmix-T's transformer, each trained from scratch on data-5 (64 epochs, bf16) and compared
 with the record's 12-layer layout ({b['nats_per_token']:.4f} nats/token). <b>Change of S: negative = smaller S = better</b> (blue), converted to the
 contest's scale (code bytes of the whole stream + 2 int4 copies of the weights). CPU = transformer time per token, limit about {CPU_LIMIT}x.
-H100 train / H100 score: GPU wall time for training (min) and for scoring data-5 once after training (s, a parallel GPU pass).
+H100 train / H100 forward pass: GPU wall time for training (min) and for one forward pass over data-5 after training that computes the loss (s; no coding).
 Neither is the contest's zip time: compressing enwik9 runs on one CPU core (about {REC['hours']} h for the record), and the CPU column gives
 its change. The record&rsquo;s layout takes
 {b['train_wall_s'] / 60:.0f} min / {b.get('eval_s', float('nan')):.0f} s. Last rows: the change of S that reaches each prize under the
 <a href="http://prize.hutter1.net/hrules.htm">contest rules</a> (award = 500,000 &euro; &times; (record &minus; S) / record, minimum 1%).
 Per-run numbers: <a href="#tab-2">Table 2</a>.</caption>
-<tr><th>change</th><th>CPU</th><th>&Delta; nats/token</th><th>change of S (MB)</th><th>H100 train (min)</th><th>H100 score data-5 (s)</th></tr>{t1}</table>
+<tr><th>change</th><th>CPU</th><th>&Delta; nats/token</th><th>change of S (MB)</th><th>H100 train (min)</th><th>H100 forward pass, data-5 (s)</th></tr>{t1}</table>
 <ul>
 <li><b>Looping does not pay</b>: reusing blocks to save weights loses 3-7 MB; extra passes over the same blocks gain at most {-nb[3]:.2f} MB; for the same 1.33x CPU, new layers gain {-n16[3]:.2f} MB.</li>
 <li><b>Adapters help on their own</b>: per-pass adapters give about the same gain with or without a loop, so the loop adds no capacity.</li>
