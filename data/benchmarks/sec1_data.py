@@ -24,7 +24,7 @@ T = {"env": {**TS[SETS[0]]["env"], "slurm_job": _jobs(t["env"]["slurm_job"] for 
 Z = {"config": next(iter(ZS.values()))["config"] if ZS else {"gpu": "&ndash;", "vllm": "&ndash;"}, "slurm_job": _jobs(z["slurm_job"] for z in ZS.values()) or None}
 CLASSICAL = ["gzip -9", "xz -9e", "brotli -q11", "PPMd o32", "zstd -19 + dict", "paq8px -8L", "paq8px -8LT"]
 CPU = ["GPT-2", "SmolLM2-135M", "Qwen3-0.6B"]
-MATCH = ["GPT-2 + match", "SmolLM2-135M + match"]  # the token match model (match=True): report 01 Sec. 3.6 ablation, not in Sec. 1
+MATCH = ["GPT-2 + match", "SmolLM2-135M + match"]  # the token match model (match=True): report 01 Sec. 2.6 ablation, not in Sec. 1
 GPU = "Qwen3-0.6B, GPU"
 LOGPILE = CPU + [GPU]
 GROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in SETS]

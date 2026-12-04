@@ -48,6 +48,25 @@
    "zipped": 11397,
    "ratio": 8.53584276564008,
    "zip_s": 1642.3158132070675
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 89410,
+   "coded_bytes": 89410,
+   "tokens": 25781,
+   "zipped": 10525,
+   "ratio": 8.495011876484561,
+   "zip_s": 930.3223571679555
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 72387,
+   "coded_bytes": 72387,
+   "tokens": 21804,
+   "zipped": 9632,
+   "ratio": 7.515261627906977,
+   "zip_s": 839.0838180559222
   }
- }
+ },
+ "done": true,
+ "bytes": 524127,
+ "zipped": 57341
 }

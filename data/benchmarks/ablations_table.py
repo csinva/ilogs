@@ -1,5 +1,5 @@
-"""Render report 01 Sec. 3.4 (attention-sink ablation, Table 13), Sec. 3.5 (JSON minify ablation, Table 14) and Sec. 3.6
-(token match model, Table 15: GPT-2 and SmolLM2-135M with and without match=True on the Sec. 1 inputs, from the timing runs
+"""Render report 01 Sec. 2.4 (attention-sink ablation, Table 10), Sec. 2.5 (JSON minify ablation, Table 11) and Sec. 2.6
+(token match model, Table 12: GPT-2 and SmolLM2-135M with and without match=True on the Sec. 1 inputs, from the timing runs
 read by data/benchmarks/sec1_data.py).
 
 Reads data/benchmarks/results/sink/<set>__w<window>_s<sink>.json (data/benchmarks/sink_ablation.py), results/minify/<set>.json
@@ -90,13 +90,13 @@ def sink_section():
                      + "".join(f"<td>{v[k]:.3f}</td>" if k in v else "<td>&ndash;</td>" for k in sinks) + "</tr>"
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
-    html = f'''<div class=wide><table id=tab-13><caption><b>Table 13.</b> Attention sinks (<a href="#sec-3-4">Sec. 3.4</a>): compression ratio
+    html = f'''<div class=wide><table id=tab-10><caption><b>Table 10.</b> Attention sinks (<a href="#sec-2-4">Sec. 2.4</a>): compression ratio
 (input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
 {DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
 against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
 ({tok / us:.0f} tokens/s; 1 MB not unzipped, about 3 h per file). CPU jobs {jobs_range}: {cost_txt}.</caption>
 <tr><th>input</th><th>window / keep</th>{th}</tr>{''.join(rows)}</table></div>
-<details><summary>Table 13 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
+<details><summary>Table 10 notes: ratio per session</summary><div style="max-height:22em;overflow:auto"><table class=tim style="white-space:nowrap">
 <tr><th>input</th><th>window</th><th>agent</th><th>session</th>{th}</tr>{detail}</table></div></details>'''
     if ch and small:
         html += (f"<ul><li><b>No gain:</b> keeping the first 4 tokens changes the compression ratio by at most "
@@ -142,11 +142,11 @@ def minify_section():
         return "<p>Not run yet.</p>", ""
     th = "".join(f"<th>{k}</th>" for k in CLASSICAL)
     host = next(iter(M.values()))["host"]
-    html = f'''<div class=wide><table id=tab-14><caption><b>Table 14.</b> JSON minify ablation (<a href="#sec-3-5">Sec. 3.5</a>): compression
+    html = f'''<div class=wide><table id=tab-11><caption><b>Table 11.</b> JSON minify ablation (<a href="#sec-2-5">Sec. 2.5</a>): compression
 ratio against the stored bytes (stored input bytes / compressed bytes, sum over the 20 sessions of each chat sample, each session
 compressed alone) for the stored JSONL and for the same lines minified (compact separators, restored byte for byte by
 re-serializing). In parentheses: change against the stored row, of the input size (blue: smaller) or of the compression ratio (blue: higher). Classical compressors
-in process (zstd -19 without a dictionary), median of 5, on {host.split(".")[0]}; Qwen3-0.6B is the GPU coder of <a href="#tab-4">Table 4</a>.
+in process (zstd -19 without a dictionary), median of 5, on {host.split(".")[0]}; Qwen3-0.6B is the GPU coder of <a href="#tab-13">Table 13</a>.
 Every file restores exactly and every round trip passes. {"; ".join(notes)}.</caption>
 <tr><th></th><th>input bytes</th>{th}<th>Qwen3-0.6B GPU</th></tr>{''.join(rows)}</table></div>'''
     return html, ""
@@ -183,7 +183,7 @@ def match_section():
             f"<td>{fmt(tm[(b, k)])}</td><td>{fmt(tm[(m, k)])} {dd(tm[(m, k)], tm[(b, k)], fmt='{:+.0f}%')}</td>" for b, m in pairs) + "</tr>")
     ok = all(R[f][m]["roundtrip"] for f in allf for _, m in pairs)
     th = "".join(f"<th>{b}</th><th>{b} + match</th>" for b, _ in pairs)
-    html = f'''<div class=wide><table id=tab-15 class=cmp><caption><b>Table 15.</b> Token match model (<a href="#sec-3-6">Sec. 3.6</a>):
+    html = f'''<div class=wide><table id=tab-12 class=cmp><caption><b>Table 12.</b> Token match model (<a href="#sec-2-6">Sec. 2.6</a>):
 compression ratio (input bytes / compressed bytes) of the 10,000-byte inputs of <a href="#tab-1">Table 1</a>, each model without and with
 <code>match=True</code>; last rows: zip and unzip time per GB estimated as in <a href="#tab-2">Table 2</a>. In parentheses: change of the
 <code>+ match</code> ratio (blue: higher) or time (blue: faster) against the same model without it. Same CPU job(s) as Table 1
@@ -207,24 +207,24 @@ def main():
     else:
         match_result = ""
     body = f'''{START}
-<h3 id=sec-3-4>3.4 Attention sinks for long inputs</h3>
+<h3 id=sec-2-4>2.4 Attention sinks for long inputs</h3>
 <ul>
 <li><b>Idea:</b> StreamingLLM (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>) found that models put large attention weight on the first tokens whatever their content, so keeping a few of them makes a sliding window stable.</li>
 <li><b>Change:</b> when the window fills, the codec rebuilds it from the last <i>keep</i> &minus; 1 tokens; <code>ArithmeticCoder(..., sink=S)</code> keeps the first S tokens (start token and session header) plus the last <i>keep</i> &minus; 1 &minus; S. S is stored in the header.</li>
-<li><b>Test:</b> long sessions only, since the 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window (<a href="#tab-13">Table 13</a>; <code>data/benchmarks/sink_ablation.py</code>).</li>
+<li><b>Test:</b> long sessions only, since the 10 KB inputs of <a href="#sec-1">Sec. 1</a> never fill SmolLM2&rsquo;s 8,192-token window (<a href="#tab-10">Table 10</a>; <code>data/benchmarks/sink_ablation.py</code>).</li>
 </ul>
 {sink}
-<h3 id=sec-3-5>3.5 Minifying the JSON before compression</h3>
+<h3 id=sec-2-5>2.5 Minifying the JSON before compression</h3>
 <ul>
 <li><b>Idea:</b> the chat samples are JSON Lines written with the <code>json.dumps</code> defaults (<code>", "</code> and <code>": "</code> separators), so that formatting can be removed before compression and restored exactly.</li>
-<li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-14">Table 14</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
+<li><b>Scope:</b> minifying shrinks the input by about 1%; JSON nested inside string fields (tool arguments) is under 0.1% of the bytes and is left alone (<a href="#tab-11">Table 11</a>; <code>data/benchmarks/minify_ablation.py</code>).</li>
 </ul>
 {mini}
-<h3 id=sec-3-6>3.6 Token match model</h3>
+<h3 id=sec-2-6>2.6 Token match model</h3>
 <ul>
 <li><b>Idea:</b> lpaq and cmix mix a match model into their predictions: if the last few symbols occurred before, predict the symbol that followed them.</li>
 <li><b>Change:</b> <code>ArithmeticCoder(..., match=True)</code> (<code>logpile/_batch.py</code>, <code>MatchModel</code>) looks up the last 3 tokens in the whole coded history, beyond the context window, and adds probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (integer state, one float32 addition, so zip and unzip stay identical). It costs no model forwards.</li>
-<li><b>Unlike Sec. 3.1-3.3</b>, which use the same kind of lookup only to save forwards and leave the probabilities unchanged, this changes the probabilities and so the ratio; the codec does not combine it with <code>induction_lookup</code>.</li>
+<li><b>Unlike Sec. 2.1-2.3</b>, which use the same kind of lookup only to save forwards and leave the probabilities unchanged, this changes the probabilities and so the ratio; the codec does not combine it with <code>induction_lookup</code>.</li>
 {match_result}
 </ul>
 {match}
@@ -236,7 +236,7 @@ def main():
     else:
         a = b = html.index("<h2 id=sec-next-steps>")
     REPORT.write_text(html[:a] + body + html[b:])
-    print("wrote Sec. 3.4-3.6;", sink_cost, mv)
+    print("wrote Sec. 2.4-2.6;", sink_cost, mv)
 
 
 if __name__ == "__main__":

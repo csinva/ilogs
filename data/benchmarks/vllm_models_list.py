@@ -25,7 +25,7 @@ CANDIDATES = {
 }
 # known without a run in vllm_models.py
 KNOWN_FAIL = {"Qwen/Qwen3.5-0.8B": "refused: vLLM 0.31 has no batch-invariant backend for its Gated DeltaNet layers "
-                                    "(engine start fails; <a href=\"#sec-2-2\">Sec. 2.2</a>)"}
+                                    "(engine start fails; <a href=\"#sec-3-2\">Sec. 3.2</a>)"}
 
 
 def link(repo):
@@ -39,7 +39,7 @@ def bitwise(repo):
     p = Path("data/benchmarks/results/vllm_bitwise/summary.json")
     runs = json.loads(p.read_text())["runs"] if p.exists() else {}
     run, q = runs.get(BITWISE.get(repo)), runs.get("qwen3-0.6b_bi", {}).get("decode_vs_prefill_equal", "?")
-    return (f"; in the bitwise check of <a href=\"#tab-5\">Table 5</a> (job 2650595) its decode and prefill logprobs agree at "
+    return (f"; in the bitwise check of <a href=\"#tab-14\">Table 14</a> (job 2650595) its decode and prefill logprobs agree at "
             f"{run['decode_vs_prefill_equal']} positions (Qwen3-0.6B: {q}) and batched and single decodes at {run['batch_equal']}") if run else ""
 
 
@@ -94,7 +94,7 @@ def main():
               ". <i>Hybrid with mamba or short-convolution layers</i>, expected to be refused at engine start like Qwen3.5: " +
               ", ".join(f"{link(m)} ({g} GB)" for m, g, k in todo if k == HYB) + ".</details></li>") if todo else ""]
     block = (f"{START}\n<div class=box id=gpu-models><b>Small LMs on the GPU coder.</b> Which models run with the vLLM coder of "
-             "<a href=\"#sec-2\">Sec. 2</a> (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, bf16, one H100): <i>works</i> means "
+             "<a href=\"#sec-3\">Sec. 3</a> (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, bf16, one H100): <i>works</i> means "
              "every 10 KB input of <a href=\"#tab-1\">Table 1</a> round-trips; ratio over those inputs, zip and unzip s summed over the datasets"
              f", each dataset in one batch, model load excluded (<code>data/benchmarks/vllm_models.py</code>, slurm job{'s' if len(jobs) > 1 else ''} "
              f"{', '.join(jobs) or '&ndash;'}).<ul>" + "".join(items) + f"</ul></div>\n{END}")

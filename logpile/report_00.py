@@ -63,7 +63,7 @@ CHANGES = [
      "When the window fills, drop the oldest cache entries and rotate the kept keys back to their new positions instead of "
      "re-prefilling the kept tokens; rotary-position models only (not GPT-2). With 4 sink tokens kept, zip is 43% to 49% faster "
      "on 100 KB inputs for a ratio at most 0.3% lower; with no sink the ratio drops by about 30% "
-     f'(<a href="{R01}#sec-3-7">report 01, Sec. 3.7</a>).', "off"),
+     f'(<a href="{R01}#sec-2-7">report 01, Sec. 2.7</a>).', "off"),
     ("Multi-stream batching (<code>streams=N</code>)", "<code>codec.py</code>",
      "Code N segments in lockstep batches; each starts with no context, so logs get larger.", "off"),
 ]
@@ -127,12 +127,12 @@ deterministic, and the exact form would change the format.</p></details>
 K&minus;1 tokens by finding the latest earlier occurrence of the last few coded tokens and copying what followed; one forward checks
 all guesses; tokens are coded while the guesses hold. The guesses depend only on tokens already coded, so both sides make identical
 calls and the scheme is lossless under gptzip&rsquo;s own premise. It pays on repetitive logs and is described in
-<a href="{R01}#sec-3-1">report 01, Sec. 3.1</a>.</p>
+<a href="{R01}#sec-2-1">report 01, Sec. 2.1</a>.</p>
 <h3 id=sec-2-2>2.2 Parallel-forward zip</h3>
 <p>The encoder knows every token, so zip could score the whole input in one forward while unzip keeps decoding one token at a time.
 This needs a model whose full-sequence forward and one-token steps give identical bits, which stock kernels do not. The current
-attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="{R01}#sec-2">report 01, Sec. 2</a>); a first
-version with fixed-shape chunks is an ablation (<a href="{R01}#sec-3-3">Sec. 3.3</a>).</p>
+attempt uses batch-invariant GPU kernels (vLLM) and fixed-order CPU kernels (<a href="{R01}#sec-3">report 01, Sec. 3</a>); a first
+version with fixed-shape chunks is an ablation (<a href="{R01}#sec-2-3">Sec. 2.3</a>).</p>
 
 <h2 id=sec-3>3. Next steps</h2>
 <ul>
@@ -146,7 +146,7 @@ tokens) removes most of that zip cost; two other options to measure:
 a shorter context right after each rebuild);</li>
 <li>a longer window: fewer rebuilds, but every decode step attends over a longer cache (Qwen3-0.6B&rsquo;s 40,960 tokens is
 part of why it is the slowest model on CPU).</li></ul></li>
-<li><b>GPU unzip throughput.</b> On the vLLM coder, unzip reaches at most 3.5% MFU (<a href="{R01}#tab-6">report 01, Table 6</a>):
+<li><b>GPU unzip throughput.</b> On the vLLM coder, unzip reaches at most 3.5% MFU (<a href="{R01}#tab-3">report 01, Table 3</a>):
 each decode step waits for the range decoder on the host before the next token is known, so it costs about twice a plain vLLM
 decode step of the same batch, and only about 60 segments of 8,192 tokens fit in KV memory at once. Options: run the range decoder
 on the GPU (per-sequence integer state, no host round trip per step), and choose the segment length per use (2,048 tokens: unzip

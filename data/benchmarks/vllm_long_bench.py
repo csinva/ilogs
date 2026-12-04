@@ -1,4 +1,4 @@
-"""Long-context benchmark on GPU (report 01 Sec. 3, Table 6): Qwen3-0.6B with the vLLM coder (logpile/vllm_coder.py) on the two
+"""Long-context benchmark on GPU (report 01 Sec. 2, Table 3): Qwen3-0.6B with the vLLM coder (logpile/vllm_coder.py) on the two
 parts of data/benchmarks/long_bench.py (enwik8 slices, PairLogsLong cut to whole lines), sweeping the segment length.
 
 Each input is cut into independent segments of at most --segment tokens, and every segment of every input of a part is zipped in

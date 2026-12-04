@@ -1,4 +1,4 @@
-"""Long-context benchmark for report 01 Sec. 3: every Sec. 3 ablation on two parts, SmolLM2-135M on CPU (fp32, window 8,192).
+"""Long-context benchmark for report 01 Sec. 2: every Sec. 2 ablation on two parts, SmolLM2-135M on CPU (fp32, window 8,192).
 
 Parts (data/benchmarks/datasets.py):
   enwik8:     the 8 article-aligned slices of enwik8 (data/enwik8/make_sample.py), 99 to 100 KB each (set enwik8-100k)
@@ -6,11 +6,11 @@ Parts (data/benchmarks/datasets.py):
               whole line so the JSON can be minified
 Configs (CONFIGS; all lossless, all part of the container format):
   baseline   parallel_zip=True: zip scores each context window in one forward, unzip decodes token by token
-  induction  induction_lookup=16 (Sec. 3.1-3.2): sequential zip and unzip, up to 15 guessed tokens checked per forward
-  chunk      chunk=32 (Sec. 3.3): zip codes 32 tokens per forward, unzip re-runs a chunk after a wrong guess
-  sink       parallel_zip=True, sink=4 (Sec. 3.4): keep the first 4 tokens in every rebuilt context
-  minify     parallel_zip=True on the minified JSON (Sec. 3.5; pairlogs only), restored exactly by datasets.unminify
-  match      parallel_zip=True, match=True (Sec. 3.6): token match model over the whole history
+  induction  induction_lookup=16 (Sec. 2.1-2.2): sequential zip and unzip, up to 15 guessed tokens checked per forward
+  chunk      chunk=32 (Sec. 2.3): zip codes 32 tokens per forward, unzip re-runs a chunk after a wrong guess
+  sink       parallel_zip=True, sink=4 (Sec. 2.4): keep the first 4 tokens in every rebuilt context
+  minify     parallel_zip=True on the minified JSON (Sec. 2.5; pairlogs only), restored exactly by datasets.unminify
+  match      parallel_zip=True, match=True (Sec. 2.6): token match model over the whole history
   shift      parallel_zip=True, shift=True: when the window fills, drop old entries from the KV cache and rotate the kept keys
              to their new positions instead of re-prefilling the kept tokens (logpile/_cache.py PreallocLayer.shift)
   shift_sink the same with sink=4; shift_sink_k7: also keep 7/8 of the window (7,168 tokens) instead of 3/4
