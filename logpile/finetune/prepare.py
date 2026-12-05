@@ -8,7 +8,7 @@ Duplicates (same sha1 across all sources) and secret-flagged documents are dropp
 Run: .venv/bin/python -m logpile.finetune.prepare [--sources a b] [--procs 64] [--model DIR]
 """
 import argparse, glob, hashlib, os
-from multiprocessing import Pool
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -48,21 +48,21 @@ def work(args):
     if os.path.exists(out_base + ".docs.npy") and os.path.getmtime(out_base + ".docs.npy") > os.path.getmtime(src_file):
         return out_base, 0  # up to date (a rebuilt session shard is newer and gets re-tokenized)
     tok = tokenizer(model)
-    t = pq.read_table(src_file, columns=["text", "secrets", "n_bytes"])
-    texts, secrets, nbytes = t.column("text").to_pylist(), t.column("secrets").to_pylist(), t.column("n_bytes").to_pylist()
-    docs = np.zeros(len(texts), DOC)
-    chunks, off = [], 0
-    for i, text in enumerate(texts):
-        ps = pieces(text)
-        ids = [x for p in tok(ps, add_special_tokens=False)["input_ids"] for x in p] if len(ps) > 1 else \
-            tok(text, add_special_tokens=False)["input_ids"]
-        a = np.asarray(ids, dtype=np.uint32)
-        h = hashlib.sha1(text.encode("utf-8", "replace")).digest()
-        docs[i] = (off, len(a), nbytes[i], int.from_bytes(h[:8], "little", signed=True), bool(secrets[i]),
-                   1 if int.from_bytes(h[8:12], "little") % 1000 < 5 else 0, i)
-        chunks.append(a); off += len(a)
+    f = pq.ParquetFile(src_file)
+    docs = np.zeros(f.metadata.num_rows, DOC)
     os.makedirs(os.path.dirname(out_base), exist_ok=True)
-    (np.concatenate(chunks) if chunks else np.zeros(0, np.uint32)).tofile(out_base + ".bin.part")
+    off, i = 0, 0
+    with open(out_base + ".bin.part", "wb") as out:  # streamed: memory ~ one row batch + one piece
+        for b in f.iter_batches(batch_size=16, columns=["text", "secrets", "n_bytes"]):
+            for text, sec, nb in zip(b.column("text").to_pylist(), b.column("secrets").to_pylist(), b.column("n_bytes").to_pylist()):
+                n = 0
+                for piece in pieces(text):
+                    a = np.asarray(tok(piece, add_special_tokens=False)["input_ids"], dtype=np.uint32)
+                    a.tofile(out); n += len(a)
+                h = hashlib.sha1(text.encode("utf-8", "replace")).digest()
+                docs[i] = (off, n, nb, int.from_bytes(h[:8], "little", signed=True), bool(sec),
+                           1 if int.from_bytes(h[8:12], "little") % 1000 < 5 else 0, i)
+                off += n; i += 1
     os.replace(out_base + ".bin.part", out_base + ".bin")
     np.save(out_base + ".docs.tmp.npy", docs)
     os.replace(out_base + ".docs.tmp.npy", out_base + ".docs.npy")
@@ -83,8 +83,11 @@ def main():
         for f in sorted((ROOT / "sessions" / s).glob("part-*.parquet")):
             jobs.append((str(f), str(ROOT / "tokens" / name / s / f.stem), model))
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-    with Pool(min(a.procs, len(jobs))) as p:
-        for base, n in p.imap_unordered(work, jobs):
+    # ProcessPoolExecutor raises BrokenProcessPool if a worker dies (multiprocessing.Pool would hang forever)
+    with ProcessPoolExecutor(min(a.procs, len(jobs)), max_tasks_per_child=1) as ex:
+        futs = [ex.submit(work, j) for j in sorted(jobs, key=lambda j: -os.path.getsize(j[0]))]  # largest first
+        for fu in as_completed(futs):
+            base, n = fu.result()
             if n:
                 print(f"{base}: {n:,} tokens", flush=True)
 

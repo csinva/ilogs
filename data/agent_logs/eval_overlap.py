@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3")
 SESS = Path("/data20/chandan.singh/data/agent_logs/sessions")
 N, SAMPLE, BOILER, MIN_HITS, MIN_FRAC = 32, 16, 20, 8, 0.02
+CHUNK = 1 << 24  # tokens hashed at a time per worker (memory)
 K = np.random.default_rng(12345).integers(1, 2**63, size=N, dtype=np.uint64) | np.uint64(1)
 
 
@@ -45,14 +46,16 @@ def fingerprints(t):
 
 def eval_files():
     import datasets as B
-    files = set()
+    files = {}  # path -> report 01 dataset
     for ds, (_, pat, sess) in B.DATASETS.items():
         if ds in B.MINIFIED:
             continue  # same content as the unminified set
-        files.update(str(p) for p in (pat if isinstance(pat, list) else sorted(B.SAMPLE.glob(pat))))
+        for f in (pat if isinstance(pat, list) else sorted(B.SAMPLE.glob(pat))):
+            files.setdefault(str(f), ds)
         if sess:
-            files.update(str(p) for p in (ROOT / sess).glob("*.jsonl"))
-    return sorted(f for f in files if Path(f).exists())
+            for f in sorted((ROOT / sess).glob("*.jsonl")):
+                files.setdefault(str(f), ds + " (sessions)")
+    return {f: d for f, d in sorted(files.items()) if Path(f).exists()}
 
 
 _E = None
@@ -66,9 +69,12 @@ def scan(args):
         _E = np.load(efp)
     docs = np.load(base + ".docs.npy")
     t = np.memmap(base + ".bin", dtype=np.uint32, mode="r")
-    pos, h = fingerprints(np.asarray(t))
-    hit = np.isin(h, _E)
-    pos, h = pos[hit], h[hit]
+    P, H = [], []
+    for s in range(0, max(1, len(t) - N + 1), CHUNK):  # chunks overlapping by N - 1 tokens: each window seen once
+        p, h = fingerprints(np.asarray(t[s:s + CHUNK + N - 1]))
+        hit = np.isin(h, _E)
+        P.append(p[hit] + s); H.append(h[hit])
+    pos, h = np.concatenate(P), np.concatenate(H)
     ends = docs["offset"] + docs["ntok"]
     d = np.searchsorted(ends, pos, side="right")
     ok = (d < len(docs)) & (pos + N <= ends[np.minimum(d, len(docs) - 1)])  # window inside one document
@@ -78,6 +84,7 @@ def scan(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--procs", type=int, default=64)
+    ap.add_argument("--sources", nargs="*", help="only these corpus sources (test; output goes to eval_overlap_test.json)")
     a = ap.parse_args()
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(sorted(glob.glob(
@@ -91,7 +98,8 @@ def main():
     efp = str(HERE / ".eval_fp.npy")
     np.save(efp, allfp)
     shards = sorted(p[:-len(".docs.npy")] for p in glob.glob(str(TOK / "*" / "part-*.docs.npy"))
-                    if (SESS / Path(p).parent.name / (Path(p).name[:-len(".docs.npy")] + ".parquet")).exists())
+                    if (SESS / Path(p).parent.name / (Path(p).name[:-len(".docs.npy")] + ".parquet")).exists()
+                    and (not a.sources or Path(p).parent.name in a.sources))
     with Pool(a.procs) as p:
         res = p.map(scan, [(s, efp) for s in shards], chunksize=1)
     Path(efp).unlink()
@@ -115,10 +123,9 @@ def main():
         bad = {k: v for k, v in hits.items() if v >= MIN_HITS or v >= MIN_FRAC * max(1, nonboiler)}
         for k, v in bad.items():
             flagged.setdefault(k, []).append((f, v))
-        per_eval[str(Path(f).relative_to(ROOT)) if f.startswith(str(ROOT)) else f] = dict(
+        per_eval[str(Path(f).relative_to(ROOT)) if f.startswith(str(ROOT)) else f] = dict(set=files[f],
             fingerprints=len(fps), boilerplate=boiler, rare_found=found,
-            rare_found_share=found / max(1, nonboiler), sessions_flagged=len(bad),
-            rare_found_after=sum(1 for h in r if any(k not in bad and k not in flagged for k in pairs[h])))
+            rare_found_share=found / max(1, nonboiler), sessions_flagged=len(bad))
     out_flag = []
     for (base, di), evs in sorted(flagged.items()):
         d = np.load(base + ".docs.npy")[di]
@@ -132,7 +139,7 @@ def main():
     res = dict(params=dict(window=N, sample=SAMPLE, boilerplate_sessions=BOILER, min_hits=MIN_HITS, min_frac=MIN_FRAC),
                eval_files=per_eval, flagged=out_flag, exclude_sha1=sorted({x["sha1"] for x in out_flag}),
                corpus_shards=len(shards))
-    (HERE / "eval_overlap.json").write_text(json.dumps(res, indent=1) + "\n")
+    (HERE / ("eval_overlap_test.json" if a.sources else "eval_overlap.json")).write_text(json.dumps(res, indent=1) + "\n")
     print(f"{len(files)} eval files, {len(shards)} shards, {len(out_flag)} sessions flagged")
     for k, v in per_eval.items():
         print(f"  {k}: {v['fingerprints']} fps, boiler {v['boilerplate']}, rare found {v['rare_found']} "

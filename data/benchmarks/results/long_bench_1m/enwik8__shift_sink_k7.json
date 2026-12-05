@@ -1,0 +1,92 @@
+{
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "config": "shift_sink_k7",
+ "codec": {
+  "parallel_zip": true,
+  "shift": true,
+  "sink": 4,
+  "keep": 7168,
+  "window": 8192
+ },
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "threads": 8,
+ "load_s": 4.376544271130115,
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-5.eu-iceland1-a.compute.internal",
+ "slurm_jobs": [
+  "2653515"
+ ],
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "tokens": 286081,
+   "zipped": 102436,
+   "ratio": 9.759283845523058,
+   "zip_s": 2030.657320621889,
+   "unzip_s": 13612.66924436693,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "tokens": 294496,
+   "zipped": 112659,
+   "ratio": 8.872207280377067,
+   "zip_s": 1901.1367857640143
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "tokens": 284447,
+   "zipped": 113414,
+   "ratio": 8.814899395136402,
+   "zip_s": 1952.728292373009
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "tokens": 288950,
+   "zipped": 106932,
+   "ratio": 9.350624696068529,
+   "zip_s": 1942.799554198049
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "tokens": 307190,
+   "zipped": 110667,
+   "ratio": 9.034093270803401,
+   "zip_s": 2033.6161587410606
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "tokens": 284551,
+   "zipped": 109820,
+   "ratio": 9.094582043343653,
+   "zip_s": 1968.3665190509055
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "tokens": 297193,
+   "zipped": 106860,
+   "ratio": 9.353415684072619,
+   "zip_s": 2064.003746981034
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "tokens": 285402,
+   "zipped": 109842,
+   "ratio": 9.103985724950384,
+   "zip_s": 1986.1426129098982
+  }
+ },
+ "done": true,
+ "bytes": 7996899,
+ "zipped": 872630
+}

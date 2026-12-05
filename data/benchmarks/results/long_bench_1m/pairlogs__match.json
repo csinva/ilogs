@@ -1,0 +1,74 @@
+{
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "config": "match",
+ "codec": {
+  "parallel_zip": true,
+  "match": true,
+  "window": 8192
+ },
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "threads": 8,
+ "load_s": 4.339915780117735,
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-5.eu-iceland1-a.compute.internal",
+ "slurm_jobs": [
+  "2653519"
+ ],
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 993366,
+   "tokens": 377178,
+   "zipped": 63918,
+   "ratio": 15.541255984229794,
+   "zip_s": 4940.885569286067,
+   "unzip_s": 18381.29821373499,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 994056,
+   "tokens": 368655,
+   "zipped": 67695,
+   "ratio": 14.684334145801019,
+   "zip_s": 4695.963280376978
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "coded_bytes": 995311,
+   "tokens": 393313,
+   "zipped": 91846,
+   "ratio": 10.836737582475013,
+   "zip_s": 4555.126011105953
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "coded_bytes": 995940,
+   "tokens": 397925,
+   "zipped": 84927,
+   "ratio": 11.727012610830478,
+   "zip_s": 4036.010760538047
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "coded_bytes": 984919,
+   "tokens": 316614,
+   "zipped": 91476,
+   "ratio": 10.766966198784381,
+   "zip_s": 3202.234045766061
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "coded_bytes": 997450,
+   "tokens": 384057,
+   "zipped": 107809,
+   "ratio": 9.252010500051016,
+   "zip_s": 3917.9226022369694
+  }
+ },
+ "done": true,
+ "bytes": 5961042,
+ "zipped": 507671
+}

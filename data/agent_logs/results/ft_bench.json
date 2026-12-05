@@ -1,0 +1,374 @@
+{
+ "runs": {
+  "bench_2654695/flex_B2": {
+   "tok_s_gpu": 57544.469591912115,
+   "mfu": 0.31256383727110365,
+   "mem_gb": 47.43135488,
+   "loss_last": 1.2630588083945897,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 47517,
+    "tokens_per_step": 33024,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/flex_B3": {
+   "tok_s_gpu": 59186.75283567782,
+   "mfu": 0.31868968834396766,
+   "mem_gb": 68.822721024,
+   "loss_last": 1.1751910139567296,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/flex_B3_mat": {
+   "tok_s_gpu": 59825.156114742706,
+   "mfu": 0.3221220303404048,
+   "mem_gb": 68.822721024,
+   "loss_last": 1.1748989028175587,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/varlen_B2": {
+   "tok_s_gpu": 66344.30204852432,
+   "mfu": 0.36035590846089616,
+   "mem_gb": 47.430829056,
+   "loss_last": 1.2631122309552403,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 47517,
+    "tokens_per_step": 33024,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/varlen_B3": {
+   "tok_s_gpu": 68712.82132291306,
+   "mfu": 0.3699928151221661,
+   "mem_gb": 68.93155584,
+   "loss_last": 1.1750799431149783,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/varlen_B3_mat": {
+   "tok_s_gpu": 69023.36130848285,
+   "mfu": 0.37166122356329734,
+   "mem_gb": 68.93090048,
+   "loss_last": 1.1748430267498657,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654730/fa4_B3": {
+   "tok_s_gpu": 69300.55249386322,
+   "mfu": 0.3731563512033324,
+   "mem_gb": 68.93155584,
+   "loss_last": 1.1747742660409688,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 22:25:25"
+   }
+  },
+  "bench_2654695/varlen_B3_r16": {
+   "tok_s_gpu": 69839.45174901822,
+   "mfu": 0.3632290595617525,
+   "mem_gb": 67.297239552,
+   "loss_last": 1.2138010151075365,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/varlen_B3_r128": {
+   "tok_s_gpu": 67701.71920074409,
+   "mfu": 0.38112466941221446,
+   "mem_gb": 71.110644224,
+   "loss_last": 1.1530569305743805,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 31678,
+    "tokens_per_step": 49536,
+    "time_et": "2026-12-04 21:43:33"
+   }
+  },
+  "bench_2654695/flex_B3_8gpu": {
+   "tok_s_gpu": 56895.48142361507,
+   "mfu": 0.30527572459008057,
+   "mem_gb": 68.822721024,
+   "loss_last": 1.1737140228119873,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 3959,
+    "tokens_per_step": 396288,
+    "time_et": "2026-12-04 21:51:19"
+   }
+  },
+  "bench_2654695/varlen_B3_8gpu": {
+   "tok_s_gpu": 66655.47160701072,
+   "mfu": 0.3576427594220768,
+   "mem_gb": 68.93155584,
+   "loss_last": 1.173325165788431,
+   "data": {
+    "event": "data",
+    "sources": [
+     "hermes_traces",
+     "swarmeval",
+     "nemotron_search",
+     "bcp_search"
+    ],
+    "train_docs": 52516,
+    "units": 218718,
+    "rows": 95035,
+    "fill": 0.9875859090367768,
+    "train_tokens": 1549518788,
+    "tokens_per_source": {
+     "hermes_traces": 436525726,
+     "swarmeval": 355371326,
+     "nemotron_search": 164038470,
+     "bcp_search": 593583266
+    },
+    "dup_docs_dropped": 0,
+    "secret_docs_dropped": 142,
+    "steps": 60,
+    "steps_per_pass": 3959,
+    "tokens_per_step": 396288,
+    "time_et": "2026-12-04 21:49:11"
+   }
+  }
+ },
+ "check": {
+  "nll_hf": 2.8784072265625,
+  "nll_flex": 2.879087890625,
+  "nll_rel_diff_flex": 0.00023647246859958304,
+  "nll_varlen": 2.8786142578125,
+  "nll_rel_diff_varlen": 7.192562889971399e-05,
+  "ce_grad_rel_err": 0.0009791397023946047,
+  "nll_lora": 2.881791341145833,
+  "nll_merged": 2.8806513671875,
+  "merge_nll_rel_diff": 0.00039557824400987036,
+  "ok": true
+ },
+ "profile": {
+  "attention": 0.469,
+  "matmul": 0.316,
+  "triton (fused elementwise / norm / CE)": 0.20800000000000002,
+  "other": 0.006
+ }
+}
