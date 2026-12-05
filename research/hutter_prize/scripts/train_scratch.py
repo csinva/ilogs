@@ -41,6 +41,8 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--seed', type=int, default=0)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--log-every', type=int, default=50)
+p.add_argument('--prune-mlp', type=int, default=0, help='prune every block\'s MLP hidden units down to this many (0 = off)')
+p.add_argument('--prune-at', default='0.5', help="training fraction of the prune: 'F' one shot, or 'F0:F1:R' R equal rounds at fractions spread from F0 to F1")
 p.add_argument('--ckpt-every', type=int, default=500, help='steps between resumable checkpoints (<out>/ckpt.pt); 0 = none')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -142,14 +144,70 @@ ocfg = OptimizerConfig(learning_rate_multiplier_schedule=sched,
                        adamw_config=AdamWConfig(base_learning_rate=args.lr, weight_decay=0.01, betas=(0.95, 0.99)))
 opt = O.make_optimizers(model, ocfg)
 fastpath.use_batched_muon(opt)
+# MLP pruning (train larger, prune to --prune-mlp hidden units): unit importance = ||down[:, i]|| * RMS of its activation
+# relu(up_i x)^2 on one training batch; up rows (and bias), down columns and their optimizer state are sliced in place
+d_mlp0 = cfg.d_mlp
+prune_events = []
+if args.prune_mlp:
+    pa = [float(x) for x in args.prune_at.split(':')]
+    fr = [pa[0]] if len(pa) == 1 else [pa[0] + (pa[1] - pa[0]) * i / (int(pa[2]) - 1) for i in range(int(pa[2]))]
+    sizes = [round(d_mlp0 - (d_mlp0 - args.prune_mlp) * (i + 1) / len(fr)) for i in range(len(fr))]
+    prune_events = list(zip(fr, sizes))
+
+
+def slice_mlp(keep_per_block):
+    """replace up rows (and bias) / down columns by new Parameters holding the kept units (autograd keeps the old shape of
+    a leaf, so in-place .data slicing breaks backward) and move their optimizer state and param_group slots over"""
+    for b, keep in zip(model.blocks, keep_per_block):
+        for mod, name, dim in ((b.mlp.up, 'weight', 0), (b.mlp.down, 'weight', 1), (b.mlp.up, 'bias', 0)):
+            old = getattr(mod, name)
+            if old is None:
+                continue
+            new = torch.nn.Parameter(old.detach().index_select(dim, keep).contiguous(), requires_grad=old.requires_grad)
+            for o in (opt.second_order, opt.adamw):
+                for g in o.param_groups:
+                    g['params'] = [new if q is old else q for q in g['params']]
+                if old in o.state:
+                    st = o.state.pop(old)
+                    o.state[new] = {k: (v.index_select(dim, keep).contiguous() if torch.is_tensor(v) and v.shape == old.shape else v)
+                                    for k, v in st.items()}
+            setattr(mod, name, new)
+
+
+def cur_d_mlp():
+    return model.blocks[0].mlp.up.weight.shape[0]
+
+
+def prune_to(k, batch):
+    acts = {}
+    hooks = [b.mlp.down.register_forward_pre_hook(
+        lambda m, a, i=i: acts.__setitem__(i, acts.get(i, 0) + a[0].float().pow(2).flatten(0, -2).mean(0)))
+        for i, b in enumerate(model.blocks)]
+    with torch.no_grad():
+        for mb in batch.micro_batches:
+            model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask, output_tokens=mb.output_tokens,
+                  cumulative_sequence_lengths=mb.cumulative_sequence_lengths, override_window_size=None)
+    for h in hooks:
+        h.remove()
+    keep = []
+    for i, b in enumerate(model.blocks):
+        score = b.mlp.down.weight.float().norm(dim=0) * acts[i].sqrt()
+        keep.append(score.topk(k).indices.sort().values)
+    slice_mlp(keep)
+    torch._dynamo.reset()
+    print(f'pruned MLP to {k} hidden units', flush=True)
+
+
 if ck:
+    if ck.get('d_mlp', d_mlp0) != d_mlp0:  # resume a pruned run: shrink to the saved width before loading
+        slice_mlp([torch.arange(ck['d_mlp'], device=dev)] * len(model.blocks))
     model.load_state_dict(ck['model']); opt.second_order.load_state_dict(ck['muon']); opt.adamw.load_state_dict(ck['adamw'])
     print(f'resumed from step {start_step} ({ck["elapsed_s"] / 60:.1f} min trained)', flush=True)
 
 
 def save_ckpt(step):
     torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
-                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1), CK + '.tmp')
+                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1, d_mlp=cur_d_mlp()), CK + '.tmp')
     os.replace(CK + '.tmp', CK)
 
 log = open(f'{args.out}/train.jsonl', 'a' if ck else 'w')
@@ -160,6 +218,10 @@ it = iter(data)
 for batch in it:
     if batch.fraction_done > stop_frac + 1e-9:
         break
+    for fe, ke in prune_events:
+        if batch.fraction_done / stop_frac >= fe and cur_d_mlp() > ke:
+            prune_to(ke, batch)
+            cmodel = model if args.no_compile else torch.compile(model)
     t0 = time.perf_counter()
     lrs = opt.update_learning_rate_schedule(fraction_done=batch.fraction_done)
     total, unmasked, toks = 0.0, 0, 0
@@ -232,7 +294,7 @@ except Exception as e:
 res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            segments=segments + 1, resumed_from_step=start_step,
            tokens_per_s=tps, flops_per_token=fpt, mfu=tps * fpt / 989.4e12, matmul_weights_used_per_token=n_used,
-           params_total=n_total, adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
+           params_total=n_total, d_mlp_final=cur_d_mlp(), params_total_final=unique_params(model)[0], adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
            eval_predicted_tokens=n_pred, eval_nats=nats, nats_per_token=nats / n_pred, eval_s=time.perf_counter() - te,
            peak_mem_gib=torch.cuda.max_memory_allocated() / 2**30, gpu=torch.cuda.get_device_name(),
            job=os.environ.get('SLURM_JOB_ID', ''))

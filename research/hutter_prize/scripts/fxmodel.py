@@ -79,7 +79,7 @@ def recipe_config(recipe: str):
 
 def quant_cfg_fn(sets):
     """cfg_fn for load_recipe_model from 'field=expr' strings, evaluated with Q (Quantization), MQ (MatmulQuantization),
-    W4 / W8 (15 / 255-level weights), A8 (256-level activations), torch and cfg (the recipe's config) in scope"""
+    W4 / W8 (15 / 255-level weights), WL(L) (L-level weights, e.g. WL(7) = 3-bit codes -3..3), A8 (256-level activations), torch and cfg (the recipe's config) in scope"""
     import dataclasses
     from pysrc.model import MatmulQuantization
     from pysrc.quantization import Quantization
@@ -90,6 +90,7 @@ def quant_cfg_fn(sets):
                       scale_init='scaled_mean', epsilon=None)
 
     def fn(cfg):
-        env = dict(Q=Quantization, MQ=MatmulQuantization, W4=W4, W8=W8, A8=A8, torch=torch, cfg=cfg)
+        env = dict(Q=Quantization, MQ=MatmulQuantization, W4=W4, W8=W8, A8=A8, torch=torch, cfg=cfg,
+                   WL=lambda L: dataclasses.replace(W4, buckets=L))
         return dataclasses.replace(cfg, **{k: eval(v, env) for k, _, v in (kv.partition('=') for kv in sets)})
     return fn

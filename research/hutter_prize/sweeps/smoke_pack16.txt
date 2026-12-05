@@ -1,5 +1,0 @@
-# pack benchmark for 16-layer configs (1 epoch of data-5; throughput measured from step 20)
-smoke_p4_base16	--epochs 1 --pack 4 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(16))" --set "mlp_weight_sharing_pattern=list(range(16))" --set "kimi_linear=[True,True,True,False]*4"
-smoke_p2_base16	--epochs 1 --pack 2 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(16))" --set "mlp_weight_sharing_pattern=list(range(16))" --set "kimi_linear=[True,True,True,False]*4"
-smoke_p4_u12p4a256	--epochs 1 --pack 4 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --adapters repeats:256
-smoke_p2_u12p4a256	--epochs 1 --pack 2 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --adapters repeats:256

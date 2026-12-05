@@ -12,7 +12,7 @@ Configs (CONFIGS; all lossless, all part of the container format):
   minify     parallel_zip=True on the minified JSON (Sec. 2.4; pairlogs only), restored exactly by datasets.unminify
   match      parallel_zip=True, match=True (Sec. 2.5): token match model over the whole history
   shift      parallel_zip=True, shift=True: when the window fills, drop old entries from the KV cache and rotate the kept keys
-             to their new positions instead of re-prefilling the kept tokens (logpile/_cache.py PreallocLayer.shift)
+             to their new positions instead of re-prefilling the kept tokens (ilogs/_cache.py PreallocLayer.shift)
   shift_sink the same with sink=4; shift_sink_k7: also keep 7/8 of the window (7,168 tokens) instead of 3/4
   classical  the classical compressors of report 01 Table 5 with timing.py's settings (gzip -9, xz -9e, brotli -q11, PPMd o32,
              paq8px -8L / -8LT), and zstd -19 --long without a dictionary (Table 5 trains one on the same file after the first
@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
 from datasets import minify, texts, unminify  # noqa: E402
+from ilogs.minify import minify_exact  # noqa: E402
 
 REPO = "HuggingFaceTB/SmolLM2-135M"
 WINDOW = 8192
@@ -43,7 +44,9 @@ SKIP = {"1m": {"induction", "chunk"}}
 CONFIGS = {"baseline": dict(parallel_zip=True), "induction": dict(induction_lookup=16), "chunk": dict(chunk=32),
            "sink": dict(parallel_zip=True, sink=4), "minify": dict(parallel_zip=True), "match": dict(parallel_zip=True, match=True),
            "shift": dict(parallel_zip=True, shift=True), "shift_sink": dict(parallel_zip=True, shift=True, sink=4),
-           "shift_sink_k7": dict(parallel_zip=True, shift=True, sink=4, keep=7 * WINDOW // 8)}
+           "shift_sink_k7": dict(parallel_zip=True, shift=True, sink=4, keep=7 * WINDOW // 8),
+           "cpu_v1": dict(parallel_zip=True, shift=True, sink=4)}  # ilogs-cpu-v1 (ilogs/versions.py): shift_sink + minify_exact
+AUTO_MINIFY = {"cpu_v1"}  # configs that code ilogs.minify.minify_exact(raw): JSONL minified when exactly reversible, else raw
 
 
 def inputs(part, size="100k"):
@@ -73,7 +76,7 @@ def main():
         return run_classical(a.part, out, a.size, a.workers)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from logpile import ArithmeticCoder
+    from ilogs import ArithmeticCoder
     torch.set_num_threads(a.threads)
     t = time.perf_counter()
     model = AutoModelForCausalLM.from_pretrained(REPO, dtype=torch.float32).eval()
@@ -90,16 +93,16 @@ def main():
     for i, (name, raw) in enumerate(inputs(a.part, a.size).items()):
         if name in res["files"]:
             continue
-        coded = minify(raw) if a.config == "minify" else raw
+        coded, mini = (minify(raw), True) if a.config == "minify" else minify_exact(raw) if a.config in AUTO_MINIFY else (raw, False)
         if a.config == "minify":
             assert unminify(coded) == raw, "unminify does not restore the stored bytes"
         text = coded.decode("utf-8")
         n_tok = len(tok(text, add_special_tokens=False)["input_ids"])
         t = time.perf_counter(); blob = coder.compress(text); zs = time.perf_counter() - t
-        r = dict(bytes=len(raw), coded_bytes=len(coded), tokens=n_tok, zipped=len(blob), ratio=len(raw) / len(blob), zip_s=zs)
+        r = dict(bytes=len(raw), coded_bytes=len(coded), minified=mini, tokens=n_tok, zipped=len(blob), ratio=len(raw) / len(blob), zip_s=zs)
         if i < a.unzip:
             t = time.perf_counter(); back = coder.decompress(blob); r["unzip_s"] = time.perf_counter() - t
-            r["roundtrip"] = back == text and (unminify(back.encode()) == raw if a.config == "minify" else True)
+            r["roundtrip"] = back == text and (unminify(back.encode()) == raw if mini else True)
         res["files"][name] = r
         out.write_text(json.dumps(res, indent=1))
         print(time.strftime("%H:%M:%S"), out.name, name, {k: round(v, 3) if isinstance(v, float) else v for k, v in r.items()}, flush=True)

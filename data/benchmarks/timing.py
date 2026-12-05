@@ -4,16 +4,16 @@ Inputs come per dataset from data/benchmarks/datasets.py (sets loghub-10k, swe_c
 each sample file), and each set is written to its own file, data/benchmarks/results/timing/<set>.json; a set whose file exists
 is skipped (--force reruns it), so adding a dataset runs only that dataset. For each file and method: compressed size, zip seconds, unzip seconds and a
 round-trip check. In-process compressors (gzip, xz, brotli, PPMd) report the median of 5 runs; command-line ones (zstd, paq8px)
-and the logpile coders one run, process start included for the CLIs. logpile times exclude model loading (recorded separately)
+and the ilogs coders one run, process start included for the CLIs. ilogs times exclude model loading (recorded separately)
 and follow one warm-up compress; they run with parallel_zip=True (zip: one forward per context window with the shape-invariant
-kernels of logpile/invariant; unzip: sequential decoding), one stream, CPU, torch threads = --threads.
---set fastzip times only logpile on the same inputs: sequential, induction lookup K=16 and fast zip (chunk=16/32/64,
-logpile/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards per zip and unzip.
+kernels of ilogs/invariant; unzip: sequential decoding), one stream, CPU, torch threads = --threads.
+--set fastzip times only ilogs on the same inputs: sequential, induction lookup K=16 and fast zip (chunk=16/32/64,
+ilogs/parallel.py) for GPT-2 and SmolLM2-135M, and also counts model forwards per zip and unzip.
 Preemption: results are checkpointed to OUT.partial.json after every run; a requeued slurm job (same job id) resumes from
 it, so every result still comes from one job (env.hosts lists the nodes it ran on). A checkpoint of another job is ignored.
 Usage: .venv/bin/python data/benchmarks/timing.py [--data loghub-10k swe_chat-10k ...] [--force] [--only classical|llm]
        [--set table1|fastzip] [--threads 4] [--files NAME ...] [--llm GPT-2 ...] [--outdir DIR]   (--set fastzip: Loghub only, written to --out)
-Per-MB estimates for report 01 Table 6 use two more runs (reports/slurm_scripts/lp01_timing.sbatch with ONLY / OUTDIR / FILES):
+Per-MB estimates for report 01 Table 6 use two more runs (reports/slurm_scripts/il01_timing.sbatch with ONLY / OUTDIR / FILES):
   classical on the whole sample files, --only classical --data loghub-full swe_chat-full pairlogs-full --outdir results/timing_full
   (times only: the zstd dictionary is trained on bytes after the first 10,000, which are part of these inputs), and
   the LLMs past their context window, --only llm on one 100 KB input per dataset --outdir results/timing_long.
@@ -124,7 +124,7 @@ class Ckpt:
 def llm(rows, threads, methods=LLM, ck=None):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from logpile import ArithmeticCoder
+    from ilogs import ArithmeticCoder
     torch.set_num_threads(threads)
     load = {}
     for name, repo, kw in methods:
@@ -183,7 +183,7 @@ def main():
     ap.add_argument("--force", action="store_true", help="rerun sets whose result file exists")
     ap.add_argument("--outdir", default="data/benchmarks/results/timing")
     ap.add_argument("--files", nargs="+", help="time only these file names of each set")
-    ap.add_argument("--llm", nargs="+", help="run only these logpile methods (names as in LLM, e.g. GPT-2)")
+    ap.add_argument("--llm", nargs="+", help="run only these ilogs methods (names as in LLM, e.g. GPT-2)")
     ap.add_argument("--out", default="data/benchmarks/results/chunked/timing.json", help="output of --set fastzip")
     a = ap.parse_args()
     if a.set == "fastzip":

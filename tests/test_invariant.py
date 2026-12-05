@@ -1,9 +1,9 @@
-"""Shape-invariant forward (logpile/invariant): full prefill logits == one-token decode logits, bitwise.
+"""Shape-invariant forward (ilogs/invariant): full prefill logits == one-token decode logits, bitwise.
 
 Kernel tests run anywhere with AVX-512. Model tests need the four models in the local Hugging Face cache (no downloads):
   env -u HF_HUB_CACHE HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 \
       .venv/bin/python -m pytest tests/test_invariant.py -v
-LOGPILE_INVARIANT_TOKENS sets the sequence length (default 256 tokens of data/sample_texts/Apache_2k.log).
+ILOGS_INVARIANT_TOKENS sets the sequence length (default 256 tokens of data/sample_texts/Apache_2k.log).
 """
 import os
 from pathlib import Path
@@ -12,12 +12,12 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from logpile.invariant import make_shape_invariant, ops
+from ilogs.invariant import make_shape_invariant, ops
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ["openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M", "Qwen/Qwen3-0.6B", "Qwen/Qwen3.5-0.8B"]
 THREADS = (1, 4)
-N_TOKENS = int(os.environ.get("LOGPILE_INVARIANT_TOKENS", "256"))
+N_TOKENS = int(os.environ.get("ILOGS_INVARIANT_TOKENS", "256"))
 
 
 @pytest.fixture(autouse=True)

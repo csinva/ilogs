@@ -1,4 +1,4 @@
-"""Check that the report 01 evaluation data does not overlap the agent-log fine-tuning corpus (report 03), and write the
+"""Check that the report 01 evaluation data does not overlap the agent-log fine-tuning corpus (report 02), and write the
 corpus sessions to exclude. Eval files: every file of every set in data/benchmarks/datasets.py (Loghub, SWE-chat and
 PairLogs samples and sessions, PairLogsLong, SWE-chat long, enwik8 at 100 KB and 1 MB).
 
@@ -8,7 +8,7 @@ session's fingerprints are matched against the eval fingerprints. A fingerprint 
 is boilerplate (agent system prompts, tool schemas, licence headers) and ignored. A corpus session is flagged when it shares
 at least MIN_HITS rare fingerprints with one eval file, or at least MIN_FRAC of that eval file's rare fingerprints.
 Writes data/agent_logs/eval_overlap.json: per eval file (fingerprints, share found in the corpus before and after the
-exclusion) and the flagged sessions (source, sha1, eval file, hits); logpile/finetune/data.py and profile.py drop them.
+exclusion) and the flagged sessions (source, sha1, eval file, hits); ilogs/finetune/data.py and profile.py drop them.
 Run: .venv/bin/python data/agent_logs/eval_overlap.py [--procs 64]
 """
 import argparse, glob, json, sys
@@ -20,7 +20,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3")
+TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")
+sys.path.insert(0, str(HERE))
+import catalog  # noqa: E402
 SESS = Path("/data20/chandan.singh/data/agent_logs/sessions")
 N, SAMPLE, BOILER, MIN_HITS, MIN_FRAC = 32, 16, 20, 8, 0.02
 CHUNK = 1 << 24  # tokens hashed at a time per worker (memory)
@@ -99,7 +101,7 @@ def main():
     np.save(efp, allfp)
     shards = sorted(p[:-len(".docs.npy")] for p in glob.glob(str(TOK / "*" / "part-*.docs.npy"))
                     if (SESS / Path(p).parent.name / (Path(p).name[:-len(".docs.npy")] + ".parquet")).exists()
-                    and (not a.sources or Path(p).parent.name in a.sources))
+                    and Path(p).parent.name in catalog.SOURCES and (not a.sources or Path(p).parent.name in a.sources))
     with Pool(a.procs) as p:
         res = p.map(scan, [(s, efp) for s in shards], chunksize=1)
     Path(efp).unlink()

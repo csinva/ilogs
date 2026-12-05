@@ -3,12 +3,13 @@ from setuptools import Extension, setup
 setup(
     ext_modules=[
         Extension(
-            "logpile._native",
+            "ilogs._native",
             sources=[
-                "logpile/native/module.c",
-                "logpile/native/cdf.c",
-                "logpile/native/range.c",
-                "logpile/native/bits.c",
+                "ilogs/native/module.c",
+                "ilogs/native/cdf.c",
+                "ilogs/native/range.c",
+                "ilogs/native/bits.c",
+                "ilogs/native/draft.c",
             ],
             extra_compile_args=[
                 "-O3",

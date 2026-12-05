@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from reference_probability import normalize as reference_normalize
 
-from logpile.probability import TOTAL, build_cdf, normalize
+from ilogs.probability import TOTAL, build_cdf, normalize
 
 
 @pytest.mark.parametrize("size", [1, 2, 256, 151936])

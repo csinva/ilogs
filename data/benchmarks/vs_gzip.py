@@ -1,4 +1,4 @@
-"""Compare logpile (GPT-2 + arithmetic coding) with gzip, bz2 and xz.
+"""Compare ilogs (GPT-2 + arithmetic coding) with gzip, bz2 and xz.
 
 Sizes are full serialized outputs (container headers included), and every
 LM result is verified by a full decompress round trip.
@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--bytes", type=int, default=8000)

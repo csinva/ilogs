@@ -7,7 +7,7 @@ is under 0.1% of the bytes, so only the outer lines are minified.
 
 For each chat session set (swe_chat-sessions, pairlogs-sessions) and its minified twin (*_min-sessions), per file: the input
 size, the classical compressors' sizes and zip / unzip times (in process, median of 5; zstd -19 through the python binding),
-the minify / unminify times, and the byte-exact restore check unminify(minify(x)) == x. logpile (Qwen3-0.6B on one H100) comes
+the minify / unminify times, and the byte-exact restore check unminify(minify(x)) == x. ilogs (Qwen3-0.6B on one H100) comes
 from the vLLM coder run of the same sets, data/benchmarks/results/vllm_zip/qwen3-0.6b_seg8192/<set>.json.
 One result file per set: data/benchmarks/results/minify/<set>.json (existing ones are skipped; --force reruns).
 Run: .venv/bin/python data/benchmarks/minify_ablation.py

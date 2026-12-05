@@ -1,3 +1,0 @@
-# check of the parallel ordered loader in score_model.py (must match d5_6mq4 0.93568 / d5_6m 0.90603, 0 length mismatches)
-t5_6mq4	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown
-t5_6m	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/6m.tch --config training_recipes.train_6m

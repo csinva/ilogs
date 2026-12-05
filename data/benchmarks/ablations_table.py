@@ -90,7 +90,7 @@ def sink_section():
                      for (s, w, f), v in sorted(per.items(), key=lambda kv: ("1m" in kv[0][0], -kv[0][1], AGENT.get(kv[0][2], ""))))
     th = "".join(f"<th>sink {k}</th>" if k else "<th>no sink</th>" for k in sinks)
     html = f'''<div class=wide><table id=tab-4><caption><b>Table 4.</b> Attention sinks (<a href="#sec-1-4">Sec. 1.4</a>): compression ratio
-(input bytes / compressed bytes, all six files) of SmolLM2-135M logpile on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
+(input bytes / compressed bytes, all six files) of SmolLM2-135M ilogs on CPU (fp32, parallel zip; {thr} for 100 KB / 1 MB) on
 {DATASETS["pairlogs_long"][0]} cut to the first 100 KB or 1 MB. Columns: first tokens kept in every rebuilt context; parentheses: ratio change
 against no sink (blue: higher). Second line: total zip s (model load excluded); &#10003;: the first 100 KB snippet unzipped exactly
 ({tok / us:.0f} tokens/s; 1 MB not unzipped, about 3 h per file). CPU jobs {jobs_range}: {cost_txt}.</caption>
@@ -167,12 +167,12 @@ def main():
     body = f'''{START}
 {gpu_models_section()}<h3 id=sec-1-2>1.2 Induction lookup coding</h3>
 <ul>
-<li><b>Idea:</b> a forward over a few tokens costs little more than over one, so both sides guess the next K&minus;1 tokens from the latest earlier occurrence of the last few coded tokens, check them in one forward and code tokens while the guesses hold. Both sides issue identical model calls, so it is lossless by construction (<code>induction_lookup=K</code>, <code>logpile/induction_lookup.py</code>; <a href="00_overview.html#sec-2-1">report 00</a>).</li>
+<li><b>Idea:</b> a forward over a few tokens costs little more than over one, so both sides guess the next K&minus;1 tokens from the latest earlier occurrence of the last few coded tokens, check them in one forward and code tokens while the guesses hold. Both sides issue identical model calls, so it is lossless by construction (<code>induction_lookup=K</code>, <code>ilogs/induction_lookup.py</code>; <a href="00_overview.html#sec-2-1">report 00</a>).</li>
 <li><b>Result: did not work</b> (K=16, on the 100 KB inputs of the earlier benchmark, change against the one-forward zip): {effect(S100, "induction")}. Its zip is sequential, so the one-forward zip of the baseline beats it; not run on the 1 MB inputs of <a href="#tab-1">Table 1</a>.</li>
 </ul>
 <h3 id=sec-1-3>1.3 Chunked parallel zip</h3>
 <ul>
-<li><b>Idea:</b> zip scores C tokens per forward in fixed-shape chunks, so every forward has a shape unzip can reproduce; unzip guesses a chunk by induction lookup and re-runs it after a wrong guess (<code>chunk=C</code>, <code>logpile/parallel.py</code>).</li>
+<li><b>Idea:</b> zip scores C tokens per forward in fixed-shape chunks, so every forward has a shape unzip can reproduce; unzip guesses a chunk by induction lookup and re-runs it after a wrong guess (<code>chunk=C</code>, <code>ilogs/parallel.py</code>).</li>
 <li><b>Result: did not work</b> (C=32, on the 100 KB inputs, change against the one-forward zip): {effect(S100, "chunk")}; not run at 1 MB. The one-forward zip of the baseline (bit-identical prefill and decode, <a href="#sec-3-2">Sec. 3.2</a>) replaces it.</li>
 </ul>
 <h3 id=sec-1-4>1.4 Attention sinks</h3>
@@ -188,7 +188,7 @@ def main():
 </ul>
 <h3 id=sec-1-6>1.6 Token match model</h3>
 <ul>
-<li><b>Idea:</b> as in lpaq and cmix, look up the last 3 tokens in the whole coded history, beyond the context window, and add probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (<code>match=True</code>, <code>MatchModel</code> in <code>logpile/_batch.py</code>; integer state and one float32 addition, so zip and unzip stay identical).</li>
+<li><b>Idea:</b> as in lpaq and cmix, look up the last 3 tokens in the whole coded history, beyond the context window, and add probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (<code>match=True</code>, <code>MatchModel</code> in <code>ilogs/_batch.py</code>; integer state and one float32 addition, so zip and unzip stay identical).</li>
 <li><b>Result</b> (<a href="#tab-1">Table 1</a>): {effect(S, "match")}. On enwik8 SmolLM2&rsquo;s window already holds the useful repeats, and the boost takes probability mass from its better guesses. In the 1 MB agent sessions much of the text (file contents and tool output read again, repeated commands) recurs beyond the 8,192-token window, which only the match model can see. Off by default; a candidate for logs longer than the window.</li>
 </ul>
 {END}

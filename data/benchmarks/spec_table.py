@@ -20,6 +20,25 @@ BASE = "pairlogs_1m_first2__seg8192"
 SIMSET = "pairlogs_long-1m_first2"
 
 
+
+def full_set():
+    """Paragraph: speculative unzip on the full 1 MB benchmark of Table 1 (results/vllm_long_1m, spec and plain run of one job)."""
+    d = Path("data/benchmarks/results/vllm_long_1m"); rows = []
+    for f in sorted(d.glob("*_spec8batch__Qwen3-0.6B-Base@fp8.json"), key=lambda f: (f.name.split("__")[0], int(f.name.split("seg")[1].split("_")[0]))):
+        r = json.loads(f.read_text()); b = d / f.name.replace("_spec8batch", "")
+        if b.exists():
+            b = json.loads(b.read_text())
+            rows.append(f"{r['part'].replace('pairlogs', 'PairLogsLong')} {r['segment']:,}: {b['batch']['unzip_s'] / r['batch']['unzip_s']:.2f}x "
+                        f"({r['batch']['segments']:,} segments)")
+    if not rows:
+        return ""
+    return ("<p><b>Full benchmark.</b> On all inputs of both 1 MB parts (<a href=\"#tab-1\">Table 1</a>), with k = 8 and each spec run "
+            "timed against the plain run of its own job, unzip changes by " + "; ".join(rows) + ". With about 1,000 or more segments in "
+            "one batch each step is throughput-bound and the extra verify rows cost more than the accepted drafts save; only with a "
+            "few hundred long segments, where the slowest segment sets the step count, does speculation pay, and on enwik8 (prose and "
+            "markup, few repeats for n-gram drafts) not even then. So speculation should be switched on per run, or only for "
+            "the tail of a batch when few segments are left.</p>")
+
 def load(p):
     return json.loads(p.read_text()) if p.exists() else None
 
@@ -150,7 +169,7 @@ must give the same logits as zip&rsquo;s prefill, which batch-invariant mode gua
 every round trip in <a href="#tab-9">Table 9</a> passes.</li>
 <li><b>Draft:</b> n-gram lookup, infini-gram style but over what unzip has decoded so far: the longest earlier occurrence
 (orders 32, 16, 8, 4, 2, 1) of the segment&rsquo;s last tokens in any segment of the batch, and the up to k tokens that
-followed it (<code>_NgramDrafter</code> in <code>logpile/vllm_coder.py</code>).</li>
+followed it (<code>_NgramDrafter</code> in <code>ilogs/vllm_coder.py</code>).</li>
 <li><b>How it runs in vLLM 0.31:</b> its n-gram and suffix speculators exist only in the older V1 runner, where the
 coder&rsquo;s hooks do not apply, so <code>VllmCoder(spec=k)</code> uses the V2 <code>draft_model</code> route with a
 one-layer random stub as draft model and replaces its <code>propose</code> with the n-gram drafts. Each segment then gets
@@ -169,7 +188,7 @@ and the round-trip check. All rows in one slurm job (2655898), no profiling, mod
 {gpu}
 </tbody></table>
 <details id=tab-9-notes><summary>Table 9 notes: where the step time goes, and the implementations that were slower (profiled runs)</summary>
-<table class=cmp><caption>Profiled runs (<code>LOGPILE_PROFILE=1</code>, which adds GPU syncs, so times are a little higher
+<table class=cmp><caption>Profiled runs (<code>ILOGS_PROFILE=1</code>, which adds GPU syncs, so times are a little higher
 than in <a href="#tab-9">Table 9</a>), one slurm job per group: unzip time, GPU steps, wall ms per step, of which the
 coder&rsquo;s own work (drafting, CDF bounds, host decoding, masking), the n-gram drafter, the draft-interval bounds, and
 search waves per step (ms per step).</caption>
@@ -192,6 +211,7 @@ slowest segment, not the mean: all segments are decoded together, and the hardes
 for its 8,192 tokens (1.55 tokens per step) while the median segment needs about 3,000 (<a href="#tab-10">Table 10</a>,
 slowest-segment column). The target model&rsquo;s own top-1 matches the next token {100 * top1["top1"]:.1f}% of the time
 (mean correct run {top1["mean_run"]:.2f} tokens; job 2654875), which bounds any model-based draft.</p>
+{full_set()}
 <table id=tab-10 class=cmp><caption><b>Table 10.</b> Draft quality without a GPU (<code>data/benchmarks/spec_sim.py</code>,
 same tokens and segments as <a href="#tab-9">Table 9</a>): tokens advanced per segment and step (mean over rounds) and the
 slowest segment&rsquo;s rounds, which set the step count, for drafts of up to k = 8 and 32 tokens. Shaded: the batch
@@ -224,9 +244,9 @@ def cost():
 
 def repro():
     return (' Sec. 3.3: <code>SIZE=1m SEGMENT=8192 QUANT=fp8 MODEL_ID=Qwen/Qwen3-0.6B-Base OUT=$PWD/data/benchmarks/results/vllm_spec '
-            'EXTRA="--parts pairlogs --inputs 2" RUNS="--spec 0|--spec 8|--spec 16" sbatch reports/slurm_scripts/lp01_vllm_long.sbatch</code> '
+            'EXTRA="--parts pairlogs --inputs 2" RUNS="--spec 0|--spec 8|--spec 16" sbatch reports/slurm_scripts/il01_vllm_long.sbatch</code> '
             '(the stub draft model: a random one-layer Qwen3 at <code>/data20/chandan.singh/models/qwen3-spec-stub</code>, '
-            '<code>SPEC_STUB</code> in <code>logpile/vllm_coder.py</code>; add <code>LOGPILE_PROFILE=1</code> and '
+            '<code>SPEC_STUB</code> in <code>ilogs/vllm_coder.py</code>; add <code>ILOGS_PROFILE=1</code> and '
             '<code>OUT=.../vllm_spec_profile</code> for the step breakdown), <code>SCRIPT=spec_top1.py</code> for the top-1 '
             'agreement, and <code>.venv/bin/python data/benchmarks/spec_sim.py --draft local batch batch-vote batch-chain batch-ig '
             'batch-oracle model hybrid --ks 8 32</code> (corpus drafts: <code>--draft corpus batch+corpus --corpus 20</code>; '

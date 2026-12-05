@@ -1,3 +1,0 @@
-# loader test: bf16 alone, then again in the same job
-t5b_6m	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/6m.tch --config training_recipes.train_6m
-t5c_6m	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/6m.tch --config training_recipes.train_6m

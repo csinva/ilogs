@@ -3,7 +3,7 @@ time for drafter variants. Cost model (GPT-2, measured): 8.8 ms for a
 1-token forward, 13.5 ms for 2..16 tokens, 20.6 ms for 17..32."""
 import sys
 from transformers import AutoTokenizer
-from logpile.induction_lookup import Drafter
+from ilogs.induction_lookup import Drafter
 
 def cost(rows):
     return 8.8 if rows == 1 else 13.5 if rows <= 16 else 20.6
