@@ -43,7 +43,30 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2654730, "lp03-ft-bench", 250, 8, "FA4 flag variants"),
         (2654801, "lp03-ft-profile", 63, 2, "CUDA-time profile, 2 GPUs"),
         (2655927, "lp03-ft-pilot", 60, 8, "pilot, crashed at start (bad --caps quoting in the sbatch)"),
-        (2655940, "lp03-ft-pilot", 6510, 8, "first pilot, on the corpus before the licence and trace audits and minification (superseded)")]
+        (2655940, "lp03-ft-pilot", 6510, 8, "first pilot, on the corpus before the licence and trace audits and minification (superseded)"),
+        (2656142, "il02-ft-mfu", 235, 8, "MFU round 2, crashed (inductor compile worker pool)"),
+        (2656144, "il02-ft-mfu", 165, 8, "MFU round 2, crashed (same)"),
+        (2656151, "il02-ft-mfu", 424, 8, "MFU round 2: FA4, epilogues, RoPE, FP8, 8 GPUs"),
+        (2656154, "il02-ft-mfu", 272, 8, "MFU round 2: flat gradient buffer"),
+        (2656156, "il02-ft-mfu", 279, 8, "MFU round 2: quack CE, CUDA graphs"),
+        (0, "il02-attn-bench / ft-check / ce-bench / ft-dbg", 621, 1, "kernel micro-benchmarks and parity checks, 1-2 GPUs (srun)")]
+# MFU round 2 (reports/slurm_scripts/il02_ft_mfu.sbatch; forum_swarm + openresearcher, each capped at 300M tokens, 60 steps):
+# (job, run, label, GPUs). Throughput is the steps 21-40 window (before any profiler window, after compilation).
+MFU_RUNS = [(2656151, "varlen_B3_old", "cuDNN varlen, B 3 (round 1 best; reference)", 1),
+            (2656151, "varlen_B3", "+ LoRA adds in matmul epilogues, RoPE tables outside the graph", 1),
+            (2656151, "fa4_B3_old", "FA4 attention (without the two changes above)", 1),
+            (2656151, "fa4_B3", "FA4 + epilogues + RoPE", 1),
+            (2656151, "fa4_B3_fp8bwd", "  + FP8 dL/dx matmuls (frozen weights)", 1),
+            (2656151, "fa4_B3_fp8all", "  + FP8 forward and dL/dx matmuls", 1),
+            (2656151, "fa4_B3_mat", "  + max-autotune", 1),
+            (2656151, "fa4_B3_8gpu", "FA4 + epilogues + RoPE, 8 GPUs", 8),
+            (2656154, "fa4_B3_8gpu", "  + flat gradient buffer, one all-reduce, no host syncs, 8 GPUs", 8),
+            (2656156, "fa4_B3_fusedce", "FA4 + epilogues + RoPE + flat grads (1 GPU)", 1),
+            (2656156, "fa4_B3", "  + quack fused linear cross-entropy", 1),
+            (2656156, "fa4_B3_cg", "  + CUDA graphs (reduce-overhead)", 1),
+            (2656156, "fa4_B2", "  with B 2", 1),
+            (2656156, "fa4_B3_8gpu", "  + quack CE, 8 GPUs (pilot configuration)", 8)]
+MFU_PROFILE = (2656156, "fa4_B3_8gpu")
 PILOT_JOB = 2655940  # pilot fine-tune (reports/slurm_scripts/il02_ft_pilot.sbatch); its elapsed time is read from sacct
 
 
@@ -83,6 +106,16 @@ def collect():
             "/data20/chandan.singh/data/swe_chat/sessions/019ed936-c4f5-7a21-ad41-d1eed95dc4df.jsonl")]),
         "val_pi_sessions": share([t for f in sorted(glob.glob("/data20/chandan.singh/data/agent_logs/sessions/pi_sessions/*.parquet"))
                                   for t in pq.read_table(f, columns=["text"]).column("text").to_pylist()])}
+    out["mfu"] = {}
+    for job, run, *_ in MFU_RUNS:
+        f = RUNS / f"mfu_{job}" / run / "log.jsonl"
+        if f.exists():
+            rec = next((r for r in map(json.loads, open(f)) if r.get("event") == "train" and r["step"] == 40), None)
+            if rec:
+                out["mfu"][f"{job}/{run}"] = dict(tok_s_gpu=rec["tok_s_gpu"], mfu=rec["mfu"], mem_gb=rec["mem_gb"], loss=rec["loss"])
+    pf = RUNS / f"mfu_{MFU_PROFILE[0]}" / MFU_PROFILE[1] / "profile.txt"
+    if pf.exists():
+        out["profile2"] = {l.split(": ")[0]: float(l.split(": ")[1].rstrip("%")) / 100 for l in open(pf).read().split("\n\n")[0].splitlines() if l.endswith("%")}
     BENCH.parent.mkdir(parents=True, exist_ok=True)
     BENCH.write_text(json.dumps(out, indent=1) + "\n")
 
@@ -208,10 +241,25 @@ def render(st, b):
     prof = b["profile"] or {}
     fam = {"attention": "attention (cuDNN SM90 flash, forward + backward)", "matmul": "matmuls (cuBLAS nvjet)",
            "triton (fused elementwise / norm / CE)": "Triton (compiled elementwise: norms, RoPE, SiLU, residuals, CE softmax)", "other": "other"}
-    rows5 = "".join(f"<tr><td>{fam.get(k, k)}</td><td class=num>{v:.1%}</td></tr>" for k, v in prof.items())
+    prof2 = b.get("profile2") or {}
+    fam["nccl"] = "NCCL all-reduce (and waiting for other ranks)"
+    rows5 = "".join(f"<tr><td>{fam.get(k, k)}</td><td class=num>{prof.get(k, 0):.1%}</td><td class=num>{prof2.get(k, 0):.1%}</td></tr>"
+                    for k in sorted(set(prof) | set(prof2), key=lambda k: -max(prof.get(k, 0), prof2.get(k, 0))))
+    M = b.get("mfu", {})
+    mref = M.get("2656151/varlen_B3_old")
+    rowsM = []
+    for job, run, label, g in MFU_RUNS:
+        v = M.get(f"{job}/{run}")
+        if not v or not mref:
+            continue
+        cls = " class=ref" if run == "varlen_B3_old" else ""
+        rowsM.append(f'<tr{cls}><td>{html.escape(label).replace("  + ", "&nbsp;&nbsp;+ ")}</td><td class=num>{g}</td><td class=num>{job}</td>'
+                     f'<td class=num>{v["tok_s_gpu"] / 1e3:.1f}{"" if cls else dd(v["tok_s_gpu"] / 1e3, mref["tok_s_gpu"] / 1e3)}</td>'
+                     f'<td class=num>{v["mfu"] * 100:.1f}{"" if cls else dd(v["mfu"] * 100, mref["mfu"] * 100)}</td><td class=num>{v["mem_gb"]:.0f}</td></tr>')
+    m8 = M.get("2656156/fa4_B3_8gpu"); m1 = M.get("2656156/fa4_B3")
     tokens_per_node_h = best8["tok_s_gpu"] * 8 * 3600
 
-    # Table 9: pilot fine-tune, bits per byte at step 0 and at the last eval
+    # Table 10: pilot fine-tune, bits per byte at step 0 and at the last eval
     rows7, pil_txt, pil_sum, pil_ana = [], "", "", ""
     if pil and len(pil["evals"]) > 1:
         e0, e1 = pil["evals"][0], pil["evals"][-1]
@@ -229,7 +277,7 @@ def render(st, b):
         import statistics
         pil_sum = (f" A pilot LoRA fine-tune ({pil['data']['train_tokens'] / 1e9:.2f}B tokens, {pil['elapsed_s'] / 3600:.1f} node-hours{'' if pil['done'] else ', in progress at step ' + str(e1['step'])})"
                    f" raises the compression ratio of the report 01 agent-log benchmarks by {min(gain[k] for k in agent):.0%} to {max(gain[k] for k in agent):.0%}"
-                   f" (median over validation sources {statistics.median(gain[k] for k in vals):+.0%}), while the ratio on Loghub ({gain['bench_loghub']:+.1%}) and enwik8 ({gain['bench_enwik8']:+.1%}), which are not agent logs, drops slightly (<a href=\"#tab-9\">Table 9</a>).")
+                   f" (median over validation sources {statistics.median(gain[k] for k in vals):+.0%}), while the ratio on Loghub ({gain['bench_loghub']:+.1%}) and enwik8 ({gain['bench_enwik8']:+.1%}), which are not agent logs, drops slightly (<a href=\"#tab-10\">Table 10</a>).")
         top = sorted(vals, key=lambda k: -gain[k])
         ep = pil["evals"][-2]
         late = statistics.mean(ep[k] / e1[k] - 1 for k in agent)
@@ -248,8 +296,8 @@ def render(st, b):
                    f"({gain['bench_loghub']:+.1%}, {gain['bench_enwik8']:+.1%}). "
                    f"{hi_txt} "
                    f"stay above 1.5 bits per byte before and after: base64 is close to incompressible for a text model (6 bits per character at best), "
-                   f"so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-9\">Table 9</a>).</li>")
-        pil_txt = f"""<h3 id=sec-4-1>4.1 Pilot fine-tune</h3>
+                   f"so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-10\">Table 10</a>).</li>")
+        pil_txt = f"""<h3 id=sec-4-2>4.2 Pilot fine-tune</h3>
 <p>Job {PILOT_JOB} (<code>reports/slurm_scripts/il02_ft_pilot.sbatch</code>): one pass over {pil['data']['train_tokens'] / 1e9:.2f}B tokens from all
 {len(pil['data']['sources'])} sources, each capped at 150M tokens (whole sessions, seeded), {pil['data']['steps']:,} steps of {pil['data']['tokens_per_step']:,} token slots
 (row fill {pil['data']['fill']:.1%}), rank 64, lr 2e-4 with 200 warmup steps and cosine decay to 10%. It ran at {pil['tok_s_gpu'] / 1e3:.1f}K tokens/s per GPU
@@ -257,7 +305,7 @@ def render(st, b):
 benchmark files, which <a href="#sec-3-5">Sec. 3.5</a> keeps out of the training data. Bits per byte here is the model's cross-entropy over the UTF-8 bytes,
 coded in 8,192-token segments as ilogs's coder does, so ratio = 8 / bits per byte is the compression ratio ilogs's arithmetic coder would reach up to
 its small overhead.</p>
-<div class="wide scroll"><table id=tab-9><caption><b>Table 9.</b> Pilot fine-tune: bits per byte and compression ratio before training (step 0) and after step {e1['step']:,}, for the report 01 benchmark files and each source's validation split. Diffs against step 0 in parentheses (blue = higher; for bits per byte lower is better); the last column is the relative change of the ratio.</caption>
+<div class="wide scroll"><table id=tab-10><caption><b>Table 10.</b> Pilot fine-tune: bits per byte and compression ratio before training (step 0) and after step {e1['step']:,}, for the report 01 benchmark files and each source's validation split. Diffs against step 0 in parentheses (blue = higher; for bits per byte lower is better); the last column is the relative change of the ratio.</caption>
 <tr><th>evaluation data</th><th>bits/byte step 0</th><th>bits/byte step {e1['step']:,}</th><th>ratio step 0</th><th>ratio step {e1['step']:,}</th><th>ratio change</th></tr>{''.join(rows7)}</table></div>"""
 
     # Table 6: overlap with the report 01 evaluation data, per eval set
@@ -301,8 +349,9 @@ A trace audit confirms tool calls in the sampled sessions of {sum(1 for r in qua
 Lossless JSON minification removes {1 - tot["bytes"] / tot["bytes_raw"]:.1%} of the bytes.
 Swarm logs make up {swarm_tok / 1e9:.1f}B tokens ({swarm_tok / tot["tokens"]:.0%}) from {len(swarm_src)} sources, and real user sessions
 {real_tok / 1e9:.1f}B ({real_tok / tot["tokens"]:.0%}). The P vs NP and GTA port swarms published no agent logs. A LoRA fine-tune of
-Qwen3-0.6B-Base on this corpus runs at {best8["tok_s_gpu"] / 1e3:.1f}K tokens/s per H100 on 8 GPUs ({best8["mfu"]:.1%} MFU;
-{best["mfu"]:.1%} on 1 GPU), {best["tok_s_gpu"] / ref["tok_s_gpu"] - 1:.0%} faster than the first working version, and matches transformers'
+Qwen3-0.6B-Base on this corpus runs at {m8["tok_s_gpu"] / 1e3:.1f}K tokens/s per H100 on 8 GPUs ({m8["mfu"]:.1%} MFU;
+{m1["mfu"]:.1%} on 1 GPU) after a second round of profiling and kernel work (FlashAttention 4, LoRA adds in matmul epilogues, a fused
+cross-entropy, one all-reduce per step; <a href="#tab-8">Table 8</a>), {m8["tok_s_gpu"] / best8["tok_s_gpu"] - 1:.0%} faster per GPU than round 1 on 8 GPUs, and matches transformers'
 Qwen3 to {ck["nll_rel_diff_varlen"]:.3%} in NLL. All {len([1 for v in sets.get("pairlogs_long", []) + sets.get("swe_chat_long", [])])} long evaluation sessions of report 01 were in the raw corpus verbatim; after the
 exclusion, at most {max_left:.1%} of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>).{pil_sum} Generated {now} ET.</p>
 <ul class=lead>
@@ -317,7 +366,7 @@ exclusion, at most {max_left:.1%} of any evaluation set's rare 32-token windows 
 <p>ilogs codes a text with a small language model and an arithmetic coder, so the compressed size is the model's cross-entropy on the text.
 Qwen3-0.6B-Base was trained on general web text, while ilogs is meant for agent logs: JSON lines with prompts, reasoning, tool calls and long tool
 outputs. Fine-tuning on such logs should lower the bits per byte and raise the compression ratio. This report collects the training data and builds
-the training pipeline, and runs a first fine-tune (<a href="#sec-4-1">Sec. 4.1</a>).</p>
+the training pipeline, and runs a first fine-tune (<a href="#sec-4-2">Sec. 4.2</a>).</p>
 
 <h2 id=sec-2>2. Search and processing</h2>
 <ul>
@@ -388,38 +437,53 @@ What stays (left after) is shared snippets in sessions below the thresholds, at 
 <ul>
 <li><b>Training unit</b>: [EOS] + one coder segment (a session's tokens cut every 8,192 tokens from its start), exactly what <code>ilogs/vllm_coder.py</code> codes: the EOS token is the only context and positions start at 0. Units are packed into rows of 16,512 tokens (two full units fit); positions restart and attention is masked per unit, so a packed row trains the coder's own conditionals. Every segment token is a target.</li>
 <li><b>Model</b> (<code>ilogs/finetune/qwen3.py</code>): Qwen3-0.6B-Base re-implemented in 200 lines, frozen bf16 weights, LoRA (rank 64, &alpha; 64) on q, k, v, o, gate, up and down of all 28 layers (40.4M parameters, fp32 master, fused AdamW). q/k/v and gate/up run as one matmul each, LoRA included (a block-diagonal B keeps one update per projection, so merging is exact). <code>merge_and_save</code> writes a plain HF checkpoint for the vLLM coder.</li>
-<li><b>Speed</b> (<code>ilogs/finetune/train.py</code>): torch.compile of the decoder stack with static shapes, torch's varlen attention (cuDNN SM90 flash kernels) over the flattened rows, a chunked fused cross-entropy that computes dL/dh in the forward pass and never stores the [tokens, 151,936] logits, one flat all-reduce of the LoRA gradients per step, and a background data thread.</li>
+<li><b>Speed</b> (<code>ilogs/finetune/train.py</code>; round 2 changes in <a href="#sec-4-1">Sec. 4.1</a>): torch.compile of the decoder stack with static shapes, varlen attention over the flattened rows (round 1: torch's cuDNN SM90 flash kernels; round 2: FlashAttention 4), a chunked fused cross-entropy that computes dL/dh in the forward pass and never stores the [tokens, 151,936] logits, one flat all-reduce of the LoRA gradients per step, and a background data thread.</li>
 <li><b>Checks</b> (<code>ilogs/finetune/check_model.py</code>, 2 swe_chat sample segments of 3,000 tokens packed in one row): NLL per token {ck["nll_varlen"]:.4f} (varlen) and {ck["nll_flex"]:.4f} (flex) against {ck["nll_hf"]:.4f} for transformers run on each segment alone ({ck["nll_rel_diff_varlen"]:.3%} and {ck["nll_rel_diff_flex"]:.3%}); fused CE gradient within {ck["ce_grad_rel_err"]:.2%} of autograd through full logits; merged checkpoint within {ck["merge_nll_rel_diff"]:.2%} of the LoRA model in NLL.</li>
 </ul>
 <div class=wide><table id=tab-7><caption><b>Table 7.</b> Training throughput on H100s, 60 steps on 4 corpus sources, rows of 16,512 tokens, mean over steps 21-60 (after compilation). Tokens/s counts real tokens (padding excluded); MFU = model FLOPs / (time &times; 989 TFLOP/s) with model FLOPs = 4 N<sub>linear</sub> + 4 V d + 6 r (in + out) per LoRA linear per token, plus 12 n<sub>heads</sub> d<sub>head</sub> per causal (q, kv) pair per layer. Diffs against the first working version (flex attention, B 2, shaded) in parentheses (blue higher). B = rows per GPU per step. The first varlen sweep crashed (backward buffer of 259 GiB, fixed by tight cu_seqlens); the FA4 flag routes nothing to FA4, since torch's varlen call keeps dispatching to cuDNN.</caption>
 <tr><th>variant</th><th>attention</th><th>B</th><th>GPUs</th><th>rank</th><th>compile</th><th>K tokens/s per GPU</th><th>MFU %</th><th>memory GB</th></tr>
 {''.join(rows4)}</table></div>
-<div class=wide><table id=tab-8><caption><b>Table 8.</b> Share of CUDA time per kernel family over 3 training steps (varlen, B 3, 1 GPU; job 2654801, <code>train.py --profile</code>).</caption>
-<tr><th>kernel family</th><th>share</th></tr>{rows5}</table></div>
+<h3 id=sec-4-1>4.1 Raising MFU</h3>
+<p>Each change was profiled (<code>train.py --profile</code>, CUDA time per kernel family) and the next change aimed at the largest family
+(<a href="#tab-9">Table 9</a>), with all variants of a round run side by side on one node (<code>reports/slurm_scripts/il02_ft_mfu.sbatch</code>,
+<a href="#tab-8">Table 8</a>). Kernel choices were timed alone first (<code>ilogs/finetune/bench_attn.py</code>, <code>bench_ce.py</code>) and checked
+against transformers and against each other (<code>check_model.py</code>).</p>
+<ul>
+<li><b>Attention</b>: FlashAttention 4's SM90 kernels (flash-attn-4, wrapped as torch custom ops in <code>ilogs/finetune/kernels.py</code> so torch.compile keeps the graph) are 14% faster than cuDNN in the forward and 7% in the backward on the training shapes. NLL matches transformers within 0.05%; LoRA gradients differ from cuDNN's by 3.3%, the same as cuDNN against flex attention (3.2%), so this is the bf16 spread between correct kernels.</li>
+<li><b>LoRA adds</b>: the adapter output is added in the base matmul's epilogue (addmm) in the forward and in dL/dx, which removes two elementwise passes over every projection's input and output per layer.</li>
+<li><b>RoPE</b>: inductor had fused cos() and sin() into every layer's q / k norm + RoPE kernel, recomputing the tables per head and per layer; computing them once outside the compiled graph made those kernels memory bound again.</li>
+<li><b>Gradients</b>: on 8 GPUs, 5% of the step was spent in NCCL waiting for other ranks. The LoRA gradients now live in one flat buffer (no copy kernels, no per-parameter memsets), the token count rides in the same all-reduce, and the loss stays on the GPU until a log step, so the step has no host syncs: the 8-GPU penalty fell from 9.5% to {1 - m8["tok_s_gpu"] / m1["tok_s_gpu"]:.1%}.</li>
+<li><b>Cross-entropy</b>: quack's scaled-exp linear cross-entropy (GEMM with a fused log-sum-exp epilogue) is 23% faster than the compiled chunked CE (loss within 4e-7, dL/dh within 0.3%).</li>
+<li><b>Rejected</b>: FP8 matmuls for the frozen weights (dL/dx only: slower, the per-row quantization costs more than the matmul saves at hidden size 1,024; forward too: no faster, NLL +0.27% and LoRA gradients 23% off), max-autotune, CUDA graphs, B 2 (no gain) and FA4's V-in-registers backward.</li>
+</ul>
+<div class=wide><table id=tab-8><caption><b>Table 8.</b> MFU round 2: throughput per GPU over steps 21-40 of 60 (forum_swarm and openresearcher, 300M tokens each, rows of 16,512 tokens, rank 64). Indented rows add one change to the row above. Diffs against the round 1 best (cuDNN varlen, B 3, shaded) in parentheses (blue higher). The pilot (<a href="#sec-4-2">Sec. 4.2</a>) uses the last row's configuration.</caption>
+<tr><th>variant</th><th>GPUs</th><th>job</th><th>K tokens/s per GPU</th><th>MFU %</th><th>memory GB</th></tr>{''.join(rowsM)}</table></div>
+<div class=wide><table id=tab-9><caption><b>Table 9.</b> Share of CUDA time per kernel family over 3 training steps: round 1 (cuDNN varlen, B 3, 1 GPU; job 2654801) and round 2 (FA4, epilogues, RoPE outside the graph, flat gradients, quack CE, B 3, rank 0 of 8 GPUs; job {MFU_PROFILE[0]}).</caption>
+<tr><th>kernel family</th><th>round 1</th><th>round 2</th></tr>{rows5}</table></div>
 {pil_txt}
 
 <h2 id=sec-5>5. Analysis</h2>
 <ol>
 <li><b>Long, raw logs are plentiful; swarm logs are rare.</b> Real coding sessions and long benchmark runs give most of the long documents (<a href="#fig-1">Fig. 1</a>). Public swarm logs exist mainly from research runs (pybot, the autoresearch forums, Claude societies); the large public swarms (P vs NP, the GTA port) kept their transcripts on contributors' machines.</li>
 <li><b>Mixture matters more than size.</b> A few sources dominate the tokens (<a href="#tab-1">Table 1</a>). For training, per-source caps (<code>train.py --caps</code>) can balance real sessions, swarms and synthetic rollouts; JSON-heavy sources such as agentlogs repeat structure and may need lower weight, and the quality ranking (<a href="#tab-3">Table 3</a>) suggests giving the frontier, product-harness sources more weight.</li>
-<li><b>Throughput is near the ceiling for this model size.</b> Attention runs on cuDNN's SM90 flash kernels and the matmuls on cuBLAS, both close to their practical peaks; the rest of the time is compiled elementwise work (norms, RoPE, SiLU, the softmax of the 151,936-entry vocabulary), which is memory-bound and large relative to compute at hidden size 1,024 (<a href="#tab-8">Table 8</a>). The LoRA rank barely matters (rank 16 to 128 within 3%). One 8-GPU node trains about {tokens_per_node_h / 1e9:.1f}B tokens per hour, so one pass over the {tot["tokens"] / 1e9:.0f}B-token corpus would take about {tot["tokens"] / tokens_per_node_h:.0f} node-hours.</li>
+<li><b>Attention now bounds the step.</b> After round 2, attention is {prof2.get("attention", 0):.0%} of CUDA time at about 550 TFLOP/s (forward and backward), close to what FA3-class kernels reach on H100 at head dimension 128, and matmuls are {prof2.get("matmul", 0):.0%}; the compiled elementwise share fell from {prof.get("triton (fused elementwise / norm / CE)", 0):.0%} to {prof2.get("triton (fused elementwise / norm / CE)", 0):.0%} (<a href="#tab-9">Table 9</a>). Attention is over half the model FLOPs at 8,192-token segments, so further gains need a faster attention backward. One 8-GPU node trains about {m8["tok_s_gpu"] * 8 * 3600 / 1e9:.1f}B tokens per hour, so one pass over the {tot["tokens"] / 1e9:.0f}B-token corpus would take about {tot["tokens"] / (m8["tok_s_gpu"] * 8 * 3600):.0f} node-hours.</li>
 {pil_ana}
 <li><b>Caveats.</b> The licence audit trusts the licence each publisher states; the outputs of closed models may also fall under their providers' terms (<a href="#sec-3-1">Sec. 3.1</a>). The trace audit samples 60 sessions per source, so its shares are within about 13 points at 95%. Some sessions in real-user sources contain personal paths and names masked imperfectly by their publishers. Exact deduplication does not catch the same session stored in two formats (for example dataclaw sessions inside PairLogs and in the dataclaw sources).</li>
 </ol>
 
 <h2 id=sec-6>6. Next steps</h2>
 <ul>
-<li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_{PILOT_JOB}/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-9">Table 9</a>.</li>
+<li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_{PILOT_JOB}/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-10">Table 10</a>.</li>
 <li><b>Longer runs and the mixture</b>: the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus and flattened by its end at the decayed learning rate; next, 10-20B tokens (5-10 node-hours, needs approval), and caps tuned per source (fewer tokens for the sources the model already codes well, more real sessions and swarms).</li>
 <li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), then Open-SWE-Traces or CoderForge for scale; write to AI Digest for permission to use AI Village. (The full forum swarm and pybot runs were downloaded after the user approved going over the 100 GB budget.)</li>
-<li><b>Speed</b>: the remaining gains are in the elementwise share: a fused cross-entropy kernel (e.g. from quack-kernels, installed with flash-attn-4) and fused norm + RoPE kernels.</li>
+<li><b>Speed</b>: the LoRA rank-64 matmuls run at low efficiency (skinny shapes); folding A into the base weight's matmul ([W; A] in one GEMM) and a fused norm + RoPE kernel are the next candidates; every training run profiles 3 steps (<code>--profile</code>, written to the run's profile.txt) to pick the next change.</li>
 </ul>
 
 <details><summary>Computational cost</summary>
 <ul>
 <li>Downloads ({tot["raw_gb"]:.0f} GB from Hugging Face and GitHub), conversion (<code>build.py</code>, up to 96 processes), the licence and trace audits (minutes) and minification plus tokenization (<code>prepare.py</code>, 80 processes, about 1.5 hours) ran on the login node's CPUs (176 cores), no GPU.</li>
 <li>GPU jobs, all at P4: {''.join(f"{j} {n} ({sec / 60:.1f} min, {g} GPUs: {w}); " for j, n, sec, g, w in jobs)}total {node_h:.2f} H100 node-hours.</li>
-<li>Training throughput: {best["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({best["mfu"]:.1%} MFU), {best8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({best8["mfu"]:.1%} MFU), {tokens_per_node_h / 1e9:.2f}B tokens per node-hour.</li>
+<li>Training throughput, round 1: {best["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({best["mfu"]:.1%} MFU), {best8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({best8["mfu"]:.1%} MFU), {tokens_per_node_h / 1e9:.2f}B tokens per node-hour. Round 2: {m1["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({m1["mfu"]:.1%} MFU), {m8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({m8["mfu"]:.1%} MFU), {m8["tok_s_gpu"] * 8 * 3600 / 1e9:.2f}B tokens per node-hour.</li>
 </ul></details>
 
 <details><summary>Reproducibility</summary>
@@ -436,8 +500,10 @@ tar --zstd -xf .../raw/subagent_study/subagent_study_v56_supplement.tar.zst -C .
 .venv/bin/python -m ilogs.finetune.prepare --procs 80              # minify (minify.py) + tokens/qwen3_min/&lt;source&gt;/part-*.{{bin,docs.npy}}
 .venv/bin/python data/agent_logs/eval_overlap.py --procs 64         # data/agent_logs/eval_overlap.json (sessions overlapping report 01 evals)
 .venv/bin/python data/agent_logs/profile.py                          # data/agent_logs/stats.json
-sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # parity check + throughput variants; il02_ft_profile.sbatch for Table 8
-CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 9); set PILOT_JOB in ilogs/report_02.py
+sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # round 1: parity check + throughput variants (Table 7); il02_ft_profile.sbatch for Table 9
+.venv/bin/python -m ilogs.finetune.bench_attn; .venv/bin/python -m ilogs.finetune.bench_ce      # kernel micro-benchmarks (1 GPU)
+sbatch reports/slurm_scripts/il02_ft_mfu.sbatch                      # round 2: check_model (FA4, FP8 parity) + variants side by side (Tables 8, 9)
+CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.2, Table 10); set PILOT_JOB in ilogs/report_02.py
 .venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
@@ -454,7 +520,11 @@ without tool calls or outputs (except mast, societysim, rh_swarm), and
 drop every session that overlaps a report 01 evaluation file (data/agent_logs/eval_overlap.py: sampled 32-token window fingerprints, boilerplate ignored), and compute per-source statistics after exact deduplication and dropping credential-flagged and overlapping sessions with data/agent_logs/profile.py. Then build a LoRA
 fine-tuning pipeline for Qwen3-0.6B-Base (ilogs/finetune): [EOS] + 8,192-token segments packed into 16,512-token rows with per-unit positions and
 attention, LoRA on all linears, torch.compile, varlen attention, chunked fused cross-entropy, torchrun DDP; check parity against transformers
-(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/il02_ft_bench.sbatch). Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
+(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/il02_ft_bench.sbatch).
+Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profile), attack the largest family, time kernels alone (bench_attn.py,
+bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
+as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
+syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
 reports/02_agent_log_data.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>

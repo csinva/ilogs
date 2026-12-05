@@ -19,6 +19,7 @@ from torch.nn.attention.flex_attention import create_block_mask, flex_attention
 
 GROUPS = {"qkv": ("q_proj", "k_proj", "v_proj"), "o": ("o_proj",), "gate_up": ("gate_proj", "up_proj"), "down": ("down_proj",)}
 ATTN = {"q_proj", "k_proj", "v_proj", "o_proj"}
+LORA_EPILOGUE = os.environ.get("ILOGS_LORA_EPILOGUE", "1") == "1"  # kernels.lora_linear (adds in the matmul epilogue); 0 = autograd path
 
 
 class LoRALinear(nn.Module):
@@ -28,6 +29,7 @@ class LoRALinear(nn.Module):
     def __init__(self, in_f, outs, r, alpha):
         super().__init__()
         self.outs, self.r, self.scale = list(outs), r, alpha / max(r, 1)
+        self.fp8 = None  # (w8, sw, wt8, swt) after enable_fp8(): FP8 base matmul (kernels.fp8_linear)
         self.weight = nn.Parameter(torch.empty(sum(outs), in_f, dtype=torch.bfloat16), requires_grad=False)
         if r:
             self.lora_A = nn.Parameter(torch.empty(len(outs) * r, in_f))
@@ -43,8 +45,19 @@ class LoRALinear(nn.Module):
         Bs = self.lora_B.split(self.outs)
         return torch.block_diag(*Bs) if len(Bs) > 1 else Bs[0]
 
+    def enable_fp8(self, mode="all"):
+        from .kernels import quant_weight
+        self.fp8, self.fp8_mode = quant_weight(self.weight.data), mode
+
     def forward(self, x):
-        y = F.linear(x, self.weight)
+        if self.r and self.fp8 is None and LORA_EPILOGUE:
+            from .kernels import lora_linear
+            return lora_linear(x, self.weight, self.lora_A, self._bd(), self.scale)
+        if self.fp8 is not None:
+            from .kernels import fp8_linear
+            y = fp8_linear(x, self.weight, *self.fp8, mode=self.fp8_mode)
+        else:
+            y = F.linear(x, self.weight)
         if self.r:
             y = y + F.linear(F.linear(x, self.lora_A.to(x.dtype)), (self._bd() * self.scale).to(x.dtype))
         return y
@@ -67,6 +80,21 @@ class RMSNorm(nn.Module):
     def forward(self, x):
         xf = x.float()
         return (xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + self.eps)).to(x.dtype) * self.weight
+
+
+ROPE_OUTSIDE = os.environ.get("ILOGS_ROPE_OUTSIDE", "1") == "1"
+
+
+def _rope_tables(pos, inv_freq, dtype):
+    f = pos[:, :, None, None].float() * inv_freq  # [B, T, 1, D/2]
+    emb = torch.cat((f, f), dim=-1)
+    return emb.cos().to(dtype), emb.sin().to(dtype)
+
+
+# cos / sin tables computed once per step outside the compiled graph: inside it, inductor fused cos() and sin() into every
+# layer's q / k norm + RoPE kernels, recomputing them per head and per layer (those kernels ran 4x slower than their bytes)
+rope_tables = torch.compiler.disable(_rope_tables)
+rope_tables.__wrapped__ = _rope_tables
 
 
 def rope(x, cos, sin):  # x [..., T, H, D] layout given by caller; cos/sin broadcast
@@ -93,7 +121,12 @@ class Layer(nn.Module):
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
         k = rope(self.k_norm(k.view(B, T, self.nkv, self.hd)), cos, sin)
         v = v.view(B, T, self.nkv, self.hd)
-        if self.attn == "flex":
+        if self.attn == "fa4":
+            from .kernels import fa4_varlen
+            cu, maxlen = mask
+            a = fa4_varlen(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
+                           cu, maxlen, self.hd ** -0.5).view(B, T, self.nh, self.hd)
+        elif self.attn == "flex":
             a = flex_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=mask, enable_gqa=True,
                                scale=self.hd ** -0.5).transpose(1, 2)
         else:
@@ -122,15 +155,19 @@ class Qwen3LoRA(nn.Module):
     def hidden(self, ids, pos, mask):
         """ids/pos [B, T]; mask = make_mask(doc) -> final normed hidden states [B, T, d] (bf16)."""
         x = F.embedding(ids, self.embed)
-        f = pos[:, :, None, None].float() * self.inv_freq  # [B, T, 1, D/2]
-        emb = torch.cat((f, f), dim=-1)
-        cos, sin = emb.cos().to(x.dtype), emb.sin().to(x.dtype)
+        cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
         for layer in self.layers:
             x = layer(x, cos, sin, mask)
         return self.norm(x)
 
     def make_mask(self, doc, T):
         return doc_block_mask(doc, T) if self.attn == "flex" else doc_cu_seqlens(doc)
+
+    def enable_fp8(self, mode="all"):
+        """FP8 tensor-core matmuls for every frozen base linear (LoRA stays bf16; the LM head / CE stays bf16); mode: kernels._FP8Linear."""
+        for mod in self.modules():
+            if isinstance(mod, LoRALinear):
+                mod.enable_fp8(mode)
 
     def lora_parameters(self):
         return [p for n, p in self.named_parameters() if "lora_" in n]
@@ -246,5 +283,16 @@ class FusedCE(torch.autograd.Function):
         return grad * go.to(grad.dtype), None, None, None
 
 
+CE_IMPL = os.environ.get("ILOGS_CE", "quack")  # quack: scaled-exp linear CE (fused LSE epilogue, SM90); else FusedCE above
+
+
 def fused_ce(h, W, y, chunk=4096):
-    return FusedCE.apply(h.reshape(-1, h.shape[-1]), W, y.reshape(-1), chunk)
+    """Sum of token NLLs of h [.., d] against the tied embedding W [V, d], labels y (-100 = ignore). quack's kernel is 23%
+    faster than FusedCE on a training step (ilogs/finetune/bench_ce.py; loss within 4e-7, dL/dh within 0.3%)."""
+    h2, y2 = h.reshape(-1, h.shape[-1]), y.reshape(-1)
+    if CE_IMPL == "quack":
+        from quack.linear_cross_entropy import scaled_exp_linear_cross_entropy, scaled_exp_lce_supported
+        c = 4096  # chunks must be multiples of 128
+        if scaled_exp_lce_supported(h2, W, c, "sum"):
+            return scaled_exp_linear_cross_entropy(h2, W, y2, c, reduction="sum")
+    return FusedCE.apply(h2, W, y2, chunk)

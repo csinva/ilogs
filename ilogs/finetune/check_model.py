@@ -1,7 +1,7 @@
 """Parity of ilogs/finetune/qwen3.py with transformers' Qwen3ForCausalLM (report 02 Sec. 4): two benchmark texts are
 cut into [EOS]+segment units, packed into one row (positions restart per unit, attention masked per unit), and the
 packed model's NLL per token is compared with HF run on each unit separately (sdpa, bf16), for both attention paths
-(flex, varlen). Also: the fused CE gradient against autograd through full logits, and merge_and_save() of a random LoRA
+(flex, varlen, FA4, and FA4 with FP8 base matmuls; plus LoRA gradients of FA4 and FP8 against varlen). Also: the fused CE gradient against autograd through full logits, and merge_and_save() of a random LoRA
 against the LoRA model (NLL per token).
 Run on one GPU: python -m ilogs.finetune.check_model
 """
@@ -40,11 +40,32 @@ def main():
         if os.environ.get("LP_FA4") == "1":  # varlen through FA4 (after the HF reference, which stays on stock SDPA)
             from torch.nn.attention import activate_flash_attention_impl
             activate_flash_attention_impl("FA4")
-        for attn in ("flex", "varlen"):
-            m = load(MODEL, r=8, alpha=8, device=dev, attn=attn)
+        for attn in ("flex", "varlen", "fa4", "fa4_fp8"):
+            m = load(MODEL, r=8, alpha=8, device=dev, attn=attn.split("_")[0])
+            if attn.endswith("fp8"):
+                m.enable_fp8()
             h = m.hidden(ids, pos, m.make_mask(doc, T))
             res[f"nll_{attn}"] = fused_ce(h, m.embed, lab, 2048).item() / n_lab
             res[f"nll_rel_diff_{attn}"] = abs(res[f"nll_{attn}"] - res["nll_hf"]) / res["nll_hf"]
+        # gradients of the LoRA parameters (random B so they are non-zero): fa4 and fa4_fp8 against varlen
+        grads = {}
+        import ilogs.finetune.qwen3 as Q
+        for attn in ("varlen", "varlen_again", "flex", "fa4", "fa4_fp8", "fa4_fp8fwd", "fa4_fp8bwd", "varlen_autograd"):
+            Q.LORA_EPILOGUE = attn != "varlen_autograd"  # varlen_autograd: LoRA through plain autograd (no addmm epilogues)
+            torch.manual_seed(0)
+            m = load(MODEL, r=8, alpha=8, device=dev, attn=attn.split("_")[0])
+            for p in m.lora_parameters():
+                if p.dim() == 2 and p.shape[1] == 8:
+                    torch.nn.init.normal_(p, 0, 0.01)
+            if "fp8" in attn:
+                m.enable_fp8({"fp8": "all", "fp8fwd": "fwd", "fp8bwd": "bwd"}[attn.split("_")[1]])
+            with torch.enable_grad():
+                (fused_ce(m.hidden(ids, pos, m.make_mask(doc, T)), m.embed, lab, 2048) / n_lab).backward()
+            grads[attn] = torch.cat([p.grad.flatten().float() for p in m.lora_parameters()])
+        Q.LORA_EPILOGUE = True
+        for attn in ("varlen_again", "flex", "fa4", "fa4_fp8", "fa4_fp8fwd", "fa4_fp8bwd", "varlen_autograd"):  # varlen_again: run-to-run noise floor
+            res[f"lora_grad_rel_err_{attn}"] = ((grads[attn] - grads["varlen"]).norm() / grads["varlen"].norm()).item()
+        res["lora_grad_rel_err_fa4_vs_flex"] = ((grads["fa4"] - grads["flex"]).norm() / grads["flex"].norm()).item()
     # fused CE gradient vs autograd through full logits
     hh = torch.randn(4096, m.config["hidden_size"], device=dev, dtype=torch.bfloat16, requires_grad=True)
     y = torch.randint(0, m.config["vocab_size"], (4096,), device=dev); y[::7] = -100
@@ -62,7 +83,7 @@ def main():
             l2 = fused_ce(m2.hidden(ids, pos, m2.make_mask(doc, T)), m2.embed, lab, 2048).item() / n_lab
         res["nll_lora"], res["nll_merged"] = l1, l2
         res["merge_nll_rel_diff"] = abs(l1 - l2) / l1
-    res["ok"] = (max(res["nll_rel_diff_flex"], res["nll_rel_diff_varlen"]) < 3e-3 and res["ce_grad_rel_err"] < 2e-2
+    res["ok"] = (max(res["nll_rel_diff_flex"], res["nll_rel_diff_varlen"], res["nll_rel_diff_fa4"]) < 3e-3 and res["ce_grad_rel_err"] < 2e-2
                  and res["merge_nll_rel_diff"] < 3e-3)
     print("CHECK", json.dumps(res))
 

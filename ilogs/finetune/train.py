@@ -79,7 +79,9 @@ def main():
     ap.add_argument("--save-every", type=int, default=1000)
     ap.add_argument("--log-every", type=int, default=10)
     ap.add_argument("--no-compile", action="store_true")
-    ap.add_argument("--attn", default="varlen", choices=["varlen", "flex"])
+    ap.add_argument("--attn", default="varlen", choices=["varlen", "flex", "fa4"], help="fa4: FlashAttention 4 varlen (kernels.py)")
+    ap.add_argument("--fp8", default="none", choices=["none", "all", "fwd", "bwd"],
+                    help="FP8 matmuls for the frozen base linears (kernels.fp8_linear): forward and dL/dx, forward only, or dL/dx only")
     ap.add_argument("--compile-mode", default=None)
     ap.add_argument("--profile", type=int, default=0, help="profile 3 steps starting at this step; CUDA time by kernel -> OUT/profile.txt")
     ap.add_argument("--fa4", action="store_true", help="varlen attention through FlashAttention-4 (flash-attn-4, CuTe DSL)")
@@ -149,6 +151,8 @@ def main():
 
     # ---------------------------------------------------------------- model
     model = load(a.model, a.rank, a.alpha, dev, attn=a.attn)
+    if a.fp8 != "none":
+        model.enable_fp8(a.fp8)
     params = model.lora_parameters()
     n_lora = sum(p.numel() for p in params)
     fpt, fpp = flops_per_token(model.config, a.rank)
@@ -204,60 +208,62 @@ def main():
     loader = iter(D.Loader(corpus, units, my_rows[start * a.B * a.accum:], a.B, a.T, eos))
     if start == 0 and a.eval_every:
         evaluate(0)
-    flat = torch.zeros(n_lora, device=dev, dtype=torch.float32)
-    t0, tok_win, flop_win, loss_win, n_win = time.time(), 0, 0.0, 0.0, 0
+    # LoRA grads live in one flat fp32 buffer (p.grad are views into it; autograd accumulates in place), with the step's
+    # token count in its last slot: one all-reduce per step, no copy kernels, no per-parameter memsets, no host syncs
+    flat = torch.zeros(n_lora + 1, device=dev, dtype=torch.float32)
+    off = 0
+    for p in params:
+        p.grad = flat[off:off + p.numel()].view_as(p); off += p.numel()
+    t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
+    loss_win = torch.zeros((), device=dev)
     prof = None
     for step in range(start, steps):
         if a.profile and step == a.profile and rank == 0:
-            prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA]); prof.__enter__()
+            prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA, torch.profiler.ProfilerActivity.CPU]); prof.__enter__()
         if prof is not None and step == a.profile + 3:
             torch.cuda.synchronize(); prof.__exit__(None, None, None)
             ka = prof.key_averages()
-            tot = sum(k.device_time_total for k in ka)
+            kern = [k for k in ka if k.device_type == torch.autograd.DeviceType.CUDA]  # GPU kernels and memcpy / memset
+            tot = sum(k.self_device_time_total for k in kern)
+            cpu = sum(k.self_cpu_time_total for k in ka if k.device_type == torch.autograd.DeviceType.CPU)
             fam = {}
-            for k in ka:
+            for k in kern:
                 n = k.key.lower()
                 f = ("attention" if any(x in n for x in ("flash", "fmha", "attn", "cudnn")) else
                      "matmul" if any(x in n for x in ("gemm", "sm90_xmma", "cutlass", "nvjet", "matmul")) else
                      "nccl" if "nccl" in n else "triton (fused elementwise / norm / CE)" if "triton" in n else "other")
-                fam[f] = fam.get(f, 0) + k.device_time_total
+                fam[f] = fam.get(f, 0) + k.self_device_time_total
             lines = [f"{f}: {v / tot:.1%}" for f, v in sorted(fam.items(), key=lambda x: -x[1])]
+            lines += [f"GPU kernel time per step: {tot / 3e6:.3f} s; host CPU time per step (profiled ops): {cpu / 3e6:.3f} s"]
             lines += ["", ka.table(sort_by="device_time_total", row_limit=40)]
             (out / "profile.txt").write_text("\n".join(lines))
-            emit(dict(event="profile", **{f: round(v / tot, 4) for f, v in fam.items()}))
+            emit(dict(event="profile", gpu_s_step=tot / 3e6, cpu_s_step=cpu / 3e6, **{f: round(v / tot, 4) for f, v in fam.items()}))
             prof = None
-        cnt = torch.zeros((), device=dev)
-        micro = []
+        cnt = 0
         for _ in range(a.accum):
-            b = next(loader)
-            micro.append(b)
-            cnt += (b[0][3] >= 0).sum().to(dev)
-        dist.all_reduce(cnt)
-        loss_sum = torch.zeros((), device=dev)
-        for (batch, real, pairs) in micro:
+            batch, real, pairs = next(loader)
+            cnt += int((batch[3] >= 0).sum())
             ids, pos, doc, lab = to_dev(batch)
             h = hidden(ids, pos, model.make_mask(doc, a.T))
             loss = fused_ce(h, model.embed, lab, a.T // 4)
-            (loss / cnt * world).backward()  # grads are averaged over ranks below: global mean NLL per token
-            loss_sum += loss.detach()
+            loss.backward()  # sum of token NLLs; divided by the global token count after the all-reduce
+            loss_win += loss.detach()
             tok_win += real; flop_win += real * fpt + pairs * fpp
-        off = 0
-        for p in params:
-            n = p.numel(); flat[off:off + n].copy_(p.grad.reshape(-1)); off += n
-        dist.all_reduce(flat, op=dist.ReduceOp.AVG)
-        off = 0
-        for p in params:
-            n = p.numel(); p.grad.copy_(flat[off:off + n].view_as(p)); off += n
-        torch.nn.utils.clip_grad_norm_(params, 1.0)
-        opt.step(); sched.step(); opt.zero_grad(set_to_none=False)
-        loss_win += loss_sum.item(); n_win += cnt.item() / world
+        flat[-1] = cnt
+        dist.all_reduce(flat)
+        g = flat[:-1]
+        g.div_(flat[-1])  # global mean NLL per token
+        g.mul_(torch.clamp(1.0 / (g.norm() + 1e-6), max=1.0))  # clip the global grad norm to 1
+        opt.step(); sched.step(); flat.zero_()
+        n_win += cnt
         if (step + 1) % a.log_every == 0 or step + 1 == steps:
             torch.cuda.synchronize()
             dt = time.time() - t0
-            emit(dict(event="train", step=step + 1, loss=loss_win / max(1, n_win) / 1, lr=sched.get_last_lr()[0],
+            emit(dict(event="train", step=step + 1, loss=loss_win.item() / max(1, n_win), lr=sched.get_last_lr()[0],
                       tok_s_gpu=tok_win / dt, mfu=flop_win / dt / PEAK, mem_gb=torch.cuda.max_memory_allocated() / 1e9,
                       tokens_seen=(step + 1) * a.B * a.accum * world * a.T))
-            t0, tok_win, flop_win, loss_win, n_win = time.time(), 0, 0.0, 0.0, 0
+            t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
+            loss_win.zero_()
         if a.eval_every and (step + 1) % a.eval_every == 0 and step + 1 < steps:
             evaluate(step + 1); t0 = time.time()
         if a.save_every and (step + 1) % a.save_every == 0:
