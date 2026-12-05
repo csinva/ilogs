@@ -1,0 +1,6 @@
+# s_tok (lightweight tokenizer probe, Fable 5.2 design): data-5, 64 epochs from scratch, byte model vs a 48-merge BPE of the preprocessed stream (scripts/make_tok_data.py; 29.32M symbols -> 22.89M tokens, vocab 253; merges never cross articles). Compare eval_nats / 29,312,643 (nats per original symbol). Third control seed: base12 (s01). Pass: tok48 mean better by >= 0.0124 and > 2 seed sd.
+d5tok_ctrl_s1	--epochs 64 --seed 1 --pack 2
+d5tok_ctrl_s2	--epochs 64 --seed 2 --pack 2
+d5tok48_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-5-tok48 --set vocabulary_size=253
+d5tok48_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-5-tok48 --set vocabulary_size=253
+d5tok48_s2	--epochs 64 --seed 2 --pack 2 --data /data20/chandan.singh/hutter/data-5-tok48 --set vocabulary_size=253

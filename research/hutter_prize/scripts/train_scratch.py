@@ -41,6 +41,7 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--seed', type=int, default=0)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--log-every', type=int, default=50)
+p.add_argument('--init', default='', help='start from this bf16 state dict (e.g. models/6m.tch; a _orig_mod. prefix is stripped) instead of a fresh init')
 p.add_argument('--prune-mlp', type=int, default=0, help='prune every block\'s MLP hidden units down to this many (0 = off)')
 p.add_argument('--prune-at', default='0.5', help="training fraction of the prune: 'F' one shot, or 'F0:F1:R' R equal rounds at fractions spread from F0 to F1")
 p.add_argument('--ckpt-every', type=int, default=500, help='steps between resumable checkpoints (<out>/ckpt.pt); 0 = none')
@@ -107,6 +108,9 @@ for kv in args.set:
 cfg = dataclasses.replace(cfg, **over)
 fastpath.tile_rope()
 model = Transformer(cfg).to(dev)
+if args.init:
+    model.load_state_dict({k.removeprefix('_orig_mod.'): v for k, v in torch.load(args.init, map_location=dev).items()})
+    print(f'initialised from {args.init}', flush=True)
 adapter_layers = []
 if args.adapters:
     import pass_adapters
