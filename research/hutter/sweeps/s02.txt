@@ -1,0 +1,3 @@
+# s02: epoch scaling of the base architecture (does more GPU compute alone help?)
+base12_e128	--epochs 128
+base12_e256	--epochs 256

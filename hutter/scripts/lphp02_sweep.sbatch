@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run the lines of a sweep file (hutter/sweeps/<name>.txt: "run_name<TAB>train_scratch.py args"), one run per GPU,
+# Run the lines of a sweep file (research/hutter/sweeps/<name>.txt: "run_name<TAB>train_scratch.py args"), one run per GPU,
 # up to 8 at a time on one node. Runs land in /data20/chandan.singh/hutter/runs/scratch/<run_name>/ (result.json),
-# and each result line is appended to hutter/results/scratch.jsonl.
+# and each result line is appended to research/hutter/results/scratch.jsonl.
 # SCRIPT=qat_train.py RUNS=qat RESULTS=qat runs QAT sweeps instead (same line format).
 # WARM=1 reads $DATA once first (page cache shared by all runs on the node; needs --mem above the data size).
-# usage: SWEEP=hutter/sweeps/s01.txt sbatch --gres=gpu:N lphp02_sweep.sbatch   (ONLY=<run_name> runs one line)
+# usage: SWEEP=research/hutter/sweeps/s01.txt sbatch --gres=gpu:N lphp02_sweep.sbatch   (ONLY=<run_name> runs one line)
 # lphp02_submit.sh <sweep file> submits one 1-GPU job per line (schedules sooner than a whole node)
 #SBATCH --job-name=lphp02-sweep
 #SBATCH --partition=P4
@@ -16,7 +16,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -uo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=${PY:-/data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python}
-L=/data/chandan.singh/misc/logpile; S=$L/hutter/scripts; RES=$L/hutter/results/${RESULTS:-scratch}.jsonl
+L=/data/chandan.singh/misc/logpile; S=$L/research/hutter/scripts; RES=$L/research/hutter/results/${RESULTS:-scratch}.jsonl
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date) sweep $SWEEP"
 cd $W

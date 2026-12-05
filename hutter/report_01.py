@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Generate reports/hutter_prize/01_fx2_cmix_t.html (never hand-edit the HTML): reproduction of the Hutter Prize record
+"""Generate research/hutter/reports/01_fx2_cmix_t.html (never hand-edit the HTML): reproduction of the Hutter Prize record
 fx2-cmix-T, checks of GPU scoring on data-5, training speed on one H100, and looped transformers trained from scratch.
 
-Inputs (all in hutter/results/ unless noted): scratch.jsonl (train_scratch.py runs, last line per run name wins),
+Inputs (all in research/hutter/results/ unless noted): scratch.jsonl (train_scratch.py runs, last line per run name wins),
 eval.jsonl (eval_model.py), cpp_check.json (lphp01_cpp_check.sbatch, parsed), bench.jsonl (train_bench.py),
 qat_bench.jsonl (qat_bench.py), profile_*.txt (torch.profiler); the fine-tune runs in
 /data20/chandan.singh/hutter/runs/data-5/*/ (finetune.py) and the build in /data20/chandan.singh/hutter/build/fx2-cmix-T/run.
-Reruns reports/make_index.py.   Run:  python3 hutter/report_01.py
+Reruns reports/make_index.py.   Run:  python3 research/hutter/report_01.py
 """
 import glob, hashlib, json, math, os, re, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root
 RES = os.path.join(HERE, "results")
 H = "/data20/chandan.singh/hutter"
-OUT = os.path.join(ROOT, "reports/hutter_prize/01_fx2_cmix_t.html")
+OUT = os.path.join(HERE, "reports/01_fx2_cmix_t.html")
 UP_COMMIT = "83f2603f3f7751da5f429fd32669807eb8510494"
 REC = dict(S=100_424_672, archive=96_996_198, hours=37, writeup_loss=0.911)
 FULL_TOKENS, FULL_ARTICLES, FULL_PRED = 586_459_020, 243_427, 586_215_331
@@ -237,14 +237,14 @@ def render():
                f"{bf[2][1]['tokens_per_s']/up['tokens_per_s']:.2f}x upstream. Generated {now()} ET.")
 
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Hutter Prize 01: fx2-cmix-T reproduction and looped transformers</title><link rel=stylesheet href="../theme.css">
+<title>Hutter Prize 01: fx2-cmix-T reproduction and looped transformers</title><link rel=stylesheet href="../../../reports/theme.css">
 <style>.dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
 td.r{{text-align:right;font-variant-numeric:tabular-nums}} .posb{{color:var(--accent)}} .negb{{color:var(--bad)}}
 ul{{margin:.3em 0 .6em}} li{{margin:.1em 0}} h2{{margin-top:1.1em}}</style>
 <script>addEventListener('DOMContentLoaded',()=>{{const o=()=>{{const t=document.getElementById(location.hash.slice(1));
 if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closest('details');}}}}}};o();addEventListener('hashchange',o);}});</script>
 </head><body>
-<nav class=topnav><a href="../index.html">&larr; All reports</a></nav>
+<nav class=topnav><a href="../../../reports/index.html">&larr; All reports</a></nav>
 <h1>01. Hutter Prize: fx2-cmix-T reproduced, faster training, looped transformers</h1>
 <p class=box><b>Summary.</b> {summary}</p>
 
@@ -319,18 +319,18 @@ and net = change of S in MB at the contest's scale, negative = better (blue).</c
 <li>CPU: the PPMd pass over enwik9, about 8 h on one core. Speed and QAT benchmarks: under 2 H100-hours.</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
-Goal: reproduce Hutter Prize report 01 (logpile, reports/hutter_prize/01_fx2_cmix_t.html).
-1. hutter/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @{UP_COMMIT}; all large files under /data20/chandan.singh/hutter).
-2. hutter/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
-   python hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
-3. Table 3: sbatch hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
-   sbatch hutter/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into hutter/results/cpp_check.json).
-4. Env for training: hutter/scripts/make_venv_fla061.sh.
-5. Tables 1-2: hutter/scripts/lphp02_submit.sh hutter/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
-   results in hutter/results/scratch.jsonl; quick look: hutter/scripts/score_scratch.py --ref base12).
+Goal: reproduce Hutter Prize report 01 (logpile, research/hutter/reports/01_fx2_cmix_t.html).
+1. research/hutter/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @{UP_COMMIT}; all large files under /data20/chandan.singh/hutter).
+2. research/hutter/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
+   python research/hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
+3. Table 3: sbatch research/hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
+   sbatch research/hutter/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into research/hutter/results/cpp_check.json).
+4. Env for training: research/hutter/scripts/make_venv_fla061.sh.
+5. Tables 1-2: research/hutter/scripts/lphp02_submit.sh research/hutter/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
+   results in research/hutter/results/scratch.jsonl; quick look: research/hutter/scripts/score_scratch.py --ref base12).
 6. Table 4: lphp01_bench.sbatch, lphp02_profile.sbatch (train_bench.py), lphp02_qat_bench.sbatch (qat_bench.py), lphp02_qat_diag.sbatch.
-7. Table 5: sbatch --export=ALL,GLR=400 hutter/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
-8. python3 hutter/report_01.py
+7. Table 5: sbatch --export=ALL,GLR=400 research/hutter/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
+8. python3 research/hutter/report_01.py
 </pre></details>
 </body></html>
 """

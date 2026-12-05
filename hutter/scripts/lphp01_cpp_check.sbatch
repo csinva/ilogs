@@ -15,6 +15,6 @@ R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=/data20/chandan.singh/
 K=${K:-256}; OUT=$R/cpp_check/data-5_k${K}
 export PATH=$R/toolchain/bin:$PATH WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date)"
-cd $W && $PY /data/chandan.singh/misc/logpile/hutter/scripts/export_cpp_check.py $R/data-5 $OUT $K 0 2>&1 | grep -vE 'Warn|warn\(|it/s'
+cd $W && $PY /data/chandan.singh/misc/logpile/research/hutter/scripts/export_cpp_check.py $R/data-5 $OUT $K 0 2>&1 | grep -vE 'Warn|warn\(|it/s'
 cd $R/build/fx2-cmix-T/cpp_infer && make -j8 bin/test_e2e_opt CXXFLAGS='-O3 -march=x86-64-v3 -mtune=generic -std=c++17 -Wall -Wextra -fno-math-errno -fdata-sections -ffunction-sections -mrecip=none' > $R/logs/cpp_infer_build.log 2>&1 || { tail $R/logs/cpp_infer_build.log; exit 1; }
 taskset -c $(grep Cpus_allowed_list /proc/self/status | cut -f2 | cut -d, -f1 | cut -d- -f1) ./bin/test_e2e_opt --data $OUT 2>&1 | grep -vE '^\s+\.\.\.'

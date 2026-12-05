@@ -1,0 +1,3 @@
+# lr-0 checks of qat_train.py (score must equal the shipped 0.93568)
+smokeq_lr0	--init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --score --log-every 1 --epochs 0.1 --lr 0
+smokeq_lr0_eager	--init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --score --log-every 1 --epochs 0.1 --lr 0 --no-compile

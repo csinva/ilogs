@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """reports/index.html, generated: one card per numbered report (newest number first). Title = the report's <h1>,
-a project may keep its own numbered series in a folder (reports/<project>/NN_name.html, listed under its own heading, see SERIES); description = CARDS below, highlight = the sentences of its summary box (<p class=box> or <div class=box>) after "Summary.", date = the
+a project may keep its own numbered series in a folder (e.g. research/hutter/reports/NN_name.html, listed under its own heading, see SERIES); description = CARDS below, highlight = the sentences of its summary box (<p class=box> or <div class=box>) after "Summary.", date = the
 report file's last git commit (its modification time if uncommitted). Every report generator calls this; run it after
 any other report change:  python3 reports/make_index.py
 """
@@ -12,12 +12,12 @@ CARDS = {
         "change logpile made to it, with the measured effect of each on size and zip / unzip time.",
     "01_basic_benchmarking.html": "Review of the coder: numerical safety of the coder, sliding context window, "
         "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
-    "hutter_prize/01_fx2_cmix_t.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
+    "../research/hutter/reports/01_fx2_cmix_t.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
         "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",
     "02_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",
 }
-SERIES = {"hutter_prize": "Hutter Prize"}  # folder -> heading on the index
+SERIES = {"../research/hutter/reports": "Hutter Prize"}  # folder (relative to reports/) -> heading on the index
 
 
 def date(path):
@@ -40,7 +40,7 @@ def card(path):
     d = f'<div class="d">{CARDS[name]}</div>' if name in CARDS else ""
     h = f'<div class="h"><b>Highlight:</b> {hl}</div>' if hl else ""
     return (f'<a class="card" href="{name}">\n  <div class="t">{date(path)} &middot; {html.escape(title)}</div>\n'
-            f'  <div class="f">reports/{name}</div>\n  {d}\n  {h}\n</a>\n')
+            f'  <div class="f">{os.path.relpath(path, os.path.dirname(REP))}</div>\n  {d}\n  {h}\n</a>\n')
 
 
 def main():

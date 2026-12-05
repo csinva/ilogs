@@ -11,8 +11,8 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -euo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=${PY:-/data20/chandan.singh/venvs/hutter-fx2-uvpy/bin/python}
-S=/data/chandan.singh/misc/logpile/hutter/scripts
+S=/data/chandan.singh/misc/logpile/research/hutter/scripts
 CKPT=${CKPT:-models/6m-q4-fp32.tch}; DATA=${DATA:-$R/data-5}; TAG=${TAG:-base}
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date)"
-cd $W && $PY $S/eval_model.py --data $DATA --checkpoint $CKPT --tag $TAG --out /data/chandan.singh/misc/logpile/hutter/results/eval.jsonl 2>&1 | grep -vE 'Warn|warn\(|it/s'
+cd $W && $PY $S/eval_model.py --data $DATA --checkpoint $CKPT --tag $TAG --out /data/chandan.singh/misc/logpile/research/hutter/results/eval.jsonl 2>&1 | grep -vE 'Warn|warn\(|it/s'

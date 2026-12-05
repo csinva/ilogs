@@ -11,7 +11,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -uo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=/data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python
-S=/data/chandan.singh/misc/logpile/hutter/scripts; EV=/data/chandan.singh/misc/logpile/hutter/results/eval.jsonl
+S=/data/chandan.singh/misc/logpile/research/hutter/scripts; EV=/data/chandan.singh/misc/logpile/research/hutter/results/eval.jsonl
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 cd $W
 for v in eager compiled; do

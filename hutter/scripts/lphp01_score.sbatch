@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GPU scoring with score_model.py of every line of a list file ("tag<TAB>score_model.py args"), one per GPU;
-# results appended to hutter/results/score.jsonl.  usage: LIST=hutter/sweeps/score01.txt sbatch --gres=gpu:N lphp01_score.sbatch
+# results appended to research/hutter/results/score.jsonl.  usage: LIST=research/hutter/sweeps/score01.txt sbatch --gres=gpu:N lphp01_score.sbatch
 #SBATCH --job-name=lphp01-score
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:4
@@ -11,7 +11,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -uo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=${PY:-/data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python}
-L=/data/chandan.singh/misc/logpile; S=$L/hutter/scripts; RES=$L/hutter/results/score.jsonl
+L=/data/chandan.singh/misc/logpile; S=$L/research/hutter/scripts; RES=$L/research/hutter/results/score.jsonl
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date) list $LIST"; cd $W
 NG=$(nvidia-smi -L | wc -l); LOCK=$(mktemp -d); i=0

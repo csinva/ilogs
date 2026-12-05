@@ -10,7 +10,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -uo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=/data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python
-S=/data/chandan.singh/misc/logpile/hutter/scripts; export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
+S=/data/chandan.singh/misc/logpile/research/hutter/scripts; export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 cd $W
 H8="unembedding_quantization=MQ(weight=W8, activation=A8)"
 for v in plain distill head8; do
