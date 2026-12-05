@@ -40,7 +40,8 @@ DESC = {
     "base12_e32": "12 blocks, 32 epochs", "base12_e128": "12 blocks, 128 epochs", "base12_e256": "12 blocks, 256 epochs",
     "W16_u12p4": "12, then 8-11 again", "W16_u12p4_a256": "12, then 8-11 again + rank-256 adapters",
     "W16_u12p3k_a64": "12, then 8-10 again + rank-64 adapters (15 evaluations)", "W16_base12_a64": "12 blocks + rank-64 adapters",
-    "W16_base16": "16 blocks",
+    "W16_base16": "16 blocks", "W16_mlp1536": "MLP 1536 hidden units (no pruning)",
+    "W16_mlp1536_p1": "MLP 1536, pruned to 768 at 50% of training", "W16_mlp1536_p8": "MLP 1536, pruned to 768 in 8 rounds (25% to 62.5%)",
 }
 QAT_DESC = {
     "q03_ctrl": "from q02_e16_lrh, 4 epochs, 15 levels (control)", "q03_mlp11": "MLP 11 levels", "q03_mlp9": "MLP 9 levels",
@@ -80,7 +81,7 @@ def col(x, fmt="{:+.2f}", good_low=True):
 def net(r, b):
     """change of S at the contest's scale (MB): code + weights (int4 = 0.5 B per parameter, in compressor and archive)"""
     dn = r["nats_per_token"] - b["nats_per_token"]
-    w = (r["params_total"] - b["params_total"]) / 1e6
+    w = (r.get("params_total_final", r["params_total"]) - b.get("params_total_final", b["params_total"])) / 1e6  # pruned runs: final size
     return dn, dn * MB, w, dn * MB + w
 
 
@@ -217,6 +218,10 @@ def render():
          s06["W16_u12p4_a256"][3], "code gain cancelled by adapter bytes", "sec-3-1"),
         ("16 distinct layers (+1.93M params)", "plain extra capacity, the comparison for looping", "whole stream (16 ep) / whole stream",
          s06["W16_base16"][1], s06["W16_base16"][2], s06["W16_base16"][3], "code gain cancelled by weight bytes (and 1.33x CPU)", "sec-3-3"),
+        ("Train with 1536 MLP units, prune to 768", "a larger model may find better features, then be cut to the shipped size",
+         "whole stream (16 ep) / whole stream", min(s06["W16_mlp1536_p1"][1], s06["W16_mlp1536_p8"][1]), 0.0, min(s06["W16_mlp1536_p1"][3], s06["W16_mlp1536_p8"][3]),
+         f"<b>fails</b>: pruned models code worse than training at 768 directly (one shot {s06['W16_mlp1536_p1'][3]:+.2f}, 8 rounds {s06['W16_mlp1536_p8'][3]:+.2f} MB; seed sd {sd * MB:.2f}); "
+         f"unpruned 1536 is {s06['W16_mlp1536'][3]:+.2f} MB net", "tab-3"),
         ("Upstream's 10M checkpoint instead of 6M", "the record's authors trained larger models", "upstream's training / whole stream (bf16)",
          big["10m"][0] * MB, big["10m"][1], big["10m"][0] * MB + big["10m"][1], "weights cost 10x the code gain", "sec-3-3"),
         ("Share blocks to save weights (6x2, 4x3, 8x2)", "halve weight bytes", "data-5 (64 ep) / data-5", None, None, share[0],
@@ -249,9 +254,11 @@ def render():
     # ---- Table 3: whole-stream s06
     t3 = "".join(f"<tr class=ref><td>{n}</td><td>12 blocks, seed {i}</td><td class=r>{W[n]['params_total']/1e6:.2f}M</td><td class=r>1.00x</td>"
                  f"<td class=r>{W[n]['nats_per_token']:.4f}</td><td></td><td></td><td></td></tr>" for i, n in enumerate(f"W16_base12_s{j}" for j in range(3)))
-    for n in ["W16_u12p4", "W16_u12p3k_a64", "W16_u12p4_a256", "W16_base12_a64", "W16_base16"]:
+    for n in ["W16_u12p4", "W16_u12p3k_a64", "W16_u12p4_a256", "W16_base12_a64", "W16_base16", "W16_mlp1536", "W16_mlp1536_p1", "W16_mlp1536_p8"]:
         dn, code, w, tot = s06[n]
-        t3 += (f"<tr><td>{n}</td><td>{DESC[n]}</td><td class=r>{W[n]['params_total']/1e6:.2f}M</td><td class=r>{cpu(W[n], wb):.2f}x</td>"
+        pf = W[n].get("params_total_final", W[n]["params_total"])  # pruned runs: size and CPU after pruning (same as the 12-block baseline)
+        cp = cpu(W[n], wb) if pf == W[n]["params_total"] else 1.0
+        t3 += (f"<tr><td>{n}</td><td>{DESC[n]}</td><td class=r>{pf/1e6:.2f}M</td><td class=r>{cp:.2f}x</td>"
                f"<td class=r>{W[n]['nats_per_token']:.4f} {dd(dn)}</td><td class=r>{code:+.2f}</td><td class=r>{w:+.2f}</td><td class=r>{col(tot)}</td></tr>")
 
     # ---- Table 4: QAT
@@ -482,6 +489,7 @@ parameters + softmax attention. "Same math" = same loss as upstream on a fixed b
 <li><b>4. Fewer q/k dims in softmax blocks 3, 7, 11</b> with a group penalty on (q_i, k_i) pairs: 101-105 of 192 dims carry 99% of the |q_i||k_i| product in blocks 3 and 11. At most -0.07 to -0.1 MB; only if idea 1 does not already zero them.</li>
 <li><b>5. Not recommended: cross-layer deltas, low-rank or sparse adapters on a shared base.</b> Coding a delta saves -0.5·log2(1-ρ²) bits per weight; the measured correlation ρ is 0.000, and reaching 0.5 bit needs ρ about 0.8, i.e. layers sharing most of their energy, which is close to the hard sharing that lost 3-7 MB on data-5 (Table A1). A soft pull toward W_l-1 is a rate penalty with an arbitrary prior mean; idea 2 (zero mean, optimizer chooses where to drop bits) dominates it. Shared codebooks, tensor-train or Kronecker factors fail for the same reason given full-rank MLPs, vector or trellis quantization is bounded at about 0.25 bit (0.37 MB) at equal MSE, and a learned context model for the codes has nothing to model.</li>
 <li><b>Not worth it: exact weight symmetries.</b> A second Fable 5.2 review (<code>scripts/weight_sym/</code>, using an emulation of the weight coder that reproduces the shipped file to 17 B) asked whether rewriting the weights by output-preserving symmetries (unit permutations, sign flips, rescalings, rotations) makes them cheaper to code. Activations are int8 before every int4 matmul, so permutations are bit-exact but relu&sup2; rescalings and rotations are not (rotations need requantization and QAT; transform coding gain 0.008 bit/weight, about 12 KB of S). On i.i.d. codes a canonical order saves only log2(n!) per group: 12 MLPs &times; 768! = 75,113 bits, and all discrete symmetries together at most 24 KB of S. Measured, cumulative: folding the KDA q/k/v row scales into the fp32 conv and setting embedding scales to 1 saves 8.6 KB of S (exporter only); sorting MLP units by up-row scale another 6.0 KB (bit-exact); a delta coder for the sorted scales with a tie-break another 11.5 KB (about 30 lines in the C++ decoder). Total about 26 KB of S, 2.6% of the 1% threshold. <b>Done for the exact part</b> on the best QAT checkpoint (<code>scripts/weight_sym/rewrite/</code>, outputs in <code>{H}/rewrite/</code>): sorting the 12 MLPs and 18 KDA gate low-rank pairs and the extended coder take the real weight file from {rw['base_bytes']:,} to {rw['c2_bytes']:,} B; minus {rw['decoder_growth_upx_bytes']} B of decoder code that is {rw_mb:+.3f} MB of S (Table 1). The C++ transformer inference (TransformerOpt, as linked into cmix) gives byte-identical probabilities and logits for the original and rewritten weights on {rw['infer_tokens']:,} tokens (256 articles, same SHA-256). The scale folds were left out because they move predictions at 1e-7 (another {rw['excluded_fold_per_copy_bytes'] * 2 / 1e3:.1f} KB of S).</li>
+<li><b>Measured since (s07, <a href="#tab-3">Table 3</a>): training larger and pruning fails.</b> 16 epochs from scratch with 1536 MLP hidden units, pruned to 768 by ||down column|| &times; RMS activation, one shot at 50% or in 8 rounds from 25% to 62.5% (<code>train_scratch.py --prune-mlp</code>, slices weights and optimizer state): both end {s06["W16_mlp1536_p1"][0]:+.4f} / {s06["W16_mlp1536_p8"][0]:+.4f} nats/token against training at 768 directly, about 6 seed sd worse. The unpruned 1536 model gains {-s06["W16_mlp1536"][1]:.2f} MB of code for {s06["W16_mlp1536"][2]:.2f} MB of weights (net {s06["W16_mlp1536"][3]:+.2f}), the same break-even as 16 layers. Fable rated this idea as likely null before the run; no follow-up.</li>
 <li><b>Outlook.</b> Fable's estimate for the stack (QAT -0.49, ideas 1+2 -0.3 to -1.0, idea 3 -0.13) is -0.9 to -1.6 MB: about 60% chance of the 1% threshold, about 15% of 2% (needs cheaper bits to make the 16-layer model net positive), and 3% needs a modelling gain (a longer or better bf16 recipe) or the cmix side. Two cheap diagnostics it suggested: a 1-epoch continued-QAT run (if it gives most of the -0.38 MB of 4 epochs, the gain is a numerics or scale mismatch being repaired), and checking the claim that the gap sits in the weights by QAT with activation quantization off from the start.</li>
 </ul></li>
 <li><b>CPU-side changes with no weight cost</b>: an online-adapted output bias or small head for the transformer during compression, or changes to how cmix mixes the transformer (needs C++ work and replays to measure).</li>
