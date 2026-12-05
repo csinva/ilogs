@@ -4,7 +4,7 @@ import pytest
 import torch
 from support import ByteTokenizer, TinyLM
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 
 @pytest.fixture

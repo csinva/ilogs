@@ -12,7 +12,7 @@ Configs (CONFIGS; all lossless, all part of the container format):
   minify     parallel_zip=True on the minified JSON (Sec. 2.4; pairlogs only), restored exactly by datasets.unminify
   match      parallel_zip=True, match=True (Sec. 2.5): token match model over the whole history
   shift      parallel_zip=True, shift=True: when the window fills, drop old entries from the KV cache and rotate the kept keys
-             to their new positions instead of re-prefilling the kept tokens (logpile/_cache.py PreallocLayer.shift)
+             to their new positions instead of re-prefilling the kept tokens (ilogs/_cache.py PreallocLayer.shift)
   shift_sink the same with sink=4; shift_sink_k7: also keep 7/8 of the window (7,168 tokens) instead of 3/4
   classical  the classical compressors of report 01 Table 5 with timing.py's settings (gzip -9, xz -9e, brotli -q11, PPMd o32,
              paq8px -8L / -8LT), and zstd -19 --long without a dictionary (Table 5 trains one on the same file after the first
@@ -73,7 +73,7 @@ def main():
         return run_classical(a.part, out, a.size, a.workers)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from logpile import ArithmeticCoder
+    from ilogs import ArithmeticCoder
     torch.set_num_threads(a.threads)
     t = time.perf_counter()
     model = AutoModelForCausalLM.from_pretrained(REPO, dtype=torch.float32).eval()

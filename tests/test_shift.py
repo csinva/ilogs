@@ -5,8 +5,8 @@ and position), the losslessness of one-forward zip and of the sequential coder, 
 import pytest
 import torch
 
-from logpile import ArithmeticCoder
-from logpile._cache import PreallocCache
+from ilogs import ArithmeticCoder
+from ilogs._cache import PreallocCache
 
 TEXT = open("data/sample_texts/OpenSSH_2k.log", encoding="utf-8", errors="ignore").read()[:2500]
 

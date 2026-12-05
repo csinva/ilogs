@@ -1,10 +1,10 @@
-"""Parallel-forward zip on CPU (parallel_zip=True, logpile/prefill.py): one forward per context window must give exactly the
+"""Parallel-forward zip on CPU (parallel_zip=True, ilogs/prefill.py): one forward per context window must give exactly the
 bytes of the sequential encoder on the same patched model, and round-trip through the ordinary sequential decoder."""
 
 import pytest
 import torch
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 
 def _load(repo):

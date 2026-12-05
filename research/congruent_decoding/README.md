@@ -1,6 +1,6 @@
 # Congruent decoding: notes and plan
 
-Working notes for the first logpile feature beyond the gptzip fork. Status: **planning**. Nothing here has been run yet. The "Findings so far" section records what was checked on this machine (2026-12-03).
+Working notes for the first ilogs feature beyond the gptzip fork. Status: **planning**. Nothing here has been run yet. The "Findings so far" section records what was checked on this machine (2026-12-03).
 
 ## Goal
 
@@ -8,7 +8,7 @@ Store large-scale text logs from AI agents efficiently. The first question: can 
 
 ## Idea
 
-logpile already compresses text with a language model plus arithmetic coding (forked from gptzip, see `reports/01_runs.html`). The cost of a token is about `-log2 p_small(token | context)` bits under the coding model. A small model makes coding cheap, so the target is text the small model finds likely.
+ilogs already compresses text with a language model plus arithmetic coding (forked from gptzip, see `reports/01_runs.html`). The cost of a token is about `-log2 p_small(token | context)` bits under the coding model. A small model makes coding cheap, so the target is text the small model finds likely.
 
 **Congruent decoding** shapes the text when it is generated, so the logs are cheap to compress later:
 
@@ -32,7 +32,7 @@ The coding model for compression is the small model, because decoding must stay 
 
 1. **Models and tokenizer check.** Large: see the open questions. Small: Qwen3.5-0.8B. Confirm that the tokenizers match id for id.
 2. **Benchmark: SWE-bench Verified** (`princeton-nlp/SWE-bench_Verified`, 500 human-validated GitHub issues; chosen 2026-12-03, replacing "CWE-bench"). Sample a couple of tasks and run an agent scaffold on them with the large model, using standard nucleus sampling. Save the full trajectories (prompts, tool calls, observations, model outputs).
-3. **Baseline compression.** Compress the trajectories with logpile/gptzip arithmetic coding under several coders: Qwen3.5-0.8B, plus reference points (gzip, xz, zstd, brotli, PPMd, paq8px, SmolLM2-135M, and the large model itself as an upper bound). Report bytes, bits per token and the compression ratio. Separate model-generated text from environment observations: congruent decoding can only change the former. **Expectation:** Qwen3.5-0.8B arithmetic coding should do very well. Flag it if it does not.
+3. **Baseline compression.** Compress the trajectories with ilogs/gptzip arithmetic coding under several coders: Qwen3.5-0.8B, plus reference points (gzip, xz, zstd, brotli, PPMd, paq8px, SmolLM2-135M, and the large model itself as an upper bound). Report bytes, bits per token and the compression ratio. Separate model-generated text from environment observations: congruent decoding can only change the former. **Expectation:** Qwen3.5-0.8B arithmetic coding should do very well. Flag it if it does not.
 4. **Congruent decoding.** Regenerate trajectories on the same tasks under each variant above (and a sweep of α), then repeat step 3.
 5. **Performance.** Score every run with the SWE-bench Verified harness (resolved or not: the patch must pass the FAIL_TO_PASS and PASS_TO_PASS tests in the task's Docker image) and track trajectory length, the number of turns, and the per-token KL / acceptance statistics between the large and small models.
 
@@ -43,7 +43,7 @@ The coding model for compression is the small model, because decoding must stay 
   (a) Reuse vLLM's speculative-decoding plumbing: the draft model already runs on the same tokens in the same engine, and we replace the sampler / rejection step with the congruent rule.
   (b) A custom model wrapper that runs both models and returns combined logits.
   Avoid (c), a second engine queried every token: one round trip per token kills throughput.
-- **Determinism.** Bit estimates can come from vLLM logprobs. An actual lossless round trip needs bit-reproducible small-model logits on both sides. Use the logpile deterministic path (or vLLM batch-invariant mode) for the verified sizes.
+- **Determinism.** Bit estimates can come from vLLM logprobs. An actual lossless round trip needs bit-reproducible small-model logits on both sides. Use the ilogs deterministic path (or vLLM batch-invariant mode) for the verified sizes.
 - **Mask the extra special tokens.** Qwen3.8 has 7 extra audio/TTS special tokens (see below). Mask them out of `S` so every chosen token is valid for the small model.
 
 ## Findings so far (2026-12-03)
@@ -68,7 +68,7 @@ The coding model for compression is the small model, because decoding must stay 
 | FP8 | 6 (comfortable) | 52.0 GB | 16.0 GB | about 4.1M tokens |
 | BF16 | 10 | 61.2 GB | 6.8 GB | about 2.9M tokens |
 
-- Status (2026-12-03): job 2646303 failed at startup (no KV room on the 19-layer stages; 1 node-hour). The fixed job 2647166 (GPU memory 0.95, 8,192 batched tokens, fp8-KV fallback) was cancelled before it started, at the user's request. Resubmit from the repo root with `sbatch research/congruent_decoding/scripts/lpcd01_a95b_smoke.sbatch`.
+- Status (2026-12-03): job 2646303 failed at startup (no KV room on the 19-layer stages; 1 node-hour). The fixed job 2647166 (GPU memory 0.95, 8,192 batched tokens, fp8-KV fallback) was cancelled before it started, at the user's request. Resubmit from the repo root with `sbatch research/congruent_decoding/scripts/ilcd01_a95b_smoke.sbatch`.
 - Plan: FP8 on 5 nodes, TP8 x PP5 with EP8 inside each stage. This follows the tested Kimi-K3 4-node recipe (`/data/agaut/perf-study/configs/kimi-k3/`: holder job plus an overlapping `srun`, vLLM `--nnodes/--node-rank`, NCCL over IB). For MFU, keep hundreds of sequences in flight so the 5 pipeline stages stay full, then compare against DP+EP across nodes.
 - Download: a single HTTP stream from the login node got about 1 MB/s, so the 2.5 TB checkpoint needs a parallel downloader (hf_xet / many connections). `/data2` has 3.3 TB free; `/data`, `/data18` and `/data19` are each about 100% full.
 

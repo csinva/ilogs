@@ -5,7 +5,7 @@ import pytest
 import torch
 from support import TinyLM
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 
 def test_compaction_shapes_and_forward_count():

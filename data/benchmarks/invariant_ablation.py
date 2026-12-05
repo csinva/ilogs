@@ -1,4 +1,4 @@
-"""Which ops break prefill == decode: patch everything with logpile.invariant except one group, then count the rows of
+"""Which ops break prefill == decode: patch everything with ilogs.invariant except one group, then count the rows of
 an N-token prefill that are bitwise equal to the one-token decode logits (and the max |diff|). Also stock (nothing
 patched) and all patched. Writes --out (data/benchmarks/results/invariant_ablation.json).
 Usage: .venv/bin/python data/benchmarks/invariant_ablation.py --threads 4 --tokens 256
@@ -9,7 +9,7 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from logpile.invariant import PATCHES, make_shape_invariant
+from ilogs.invariant import PATCHES, make_shape_invariant
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ["openai-community/gpt2", "HuggingFaceTB/SmolLM2-135M", "Qwen/Qwen3-0.6B", "Qwen/Qwen3.5-0.8B"]

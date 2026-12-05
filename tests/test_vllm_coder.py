@@ -1,9 +1,9 @@
-"""The gpu-int CDF profile and the zip / unzip streams of logpile/vllm_coder.py, on CPU tensors (no vLLM needed).
+"""The gpu-int CDF profile and the zip / unzip streams of ilogs/vllm_coder.py, on CPU tensors (no vLLM needed).
 The GPU end-to-end round trip runs in data/benchmarks/vllm_zip.py."""
 
 import torch
 
-from logpile.vllm_coder import TOTAL, _UnzipStream, _ZipStream, bounds_rows, cdf_rows, decode_rows, search
+from ilogs.vllm_coder import TOTAL, _UnzipStream, _ZipStream, bounds_rows, cdf_rows, decode_rows, search
 
 
 def logits(rows, vocab=3000, seed=0):

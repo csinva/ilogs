@@ -1,6 +1,6 @@
 """Stock torch CPU ops vs row count: for each op and shape [T, D], how many single rows (x[i:i+1]) and 16-row slices
 give a result different from the same rows of the full [T, D] call (exactness of the elementwise / row-reduction ops
-that logpile.invariant replaces). Writes data/benchmarks/results/invariant_ops_probe.json.
+that ilogs.invariant replaces). Writes data/benchmarks/results/invariant_ops_probe.json.
 Usage: .venv/bin/python data/benchmarks/invariant_ops_probe.py
 """
 import json

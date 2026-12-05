@@ -1,4 +1,4 @@
-"""Speed: gptzip (orig) vs logpile sequential vs induction lookup coding.
+"""Speed: gptzip (orig) vs ilogs sequential vs induction lookup coding.
 
 Every result is round-trip verified. gptzip (orig) cannot exceed the model
 context (it crashes past 1024 GPT-2 tokens), so it only runs on --short.
@@ -10,7 +10,7 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-import logpile
+import ilogs
 
 try:  # the original: pip install git+https://github.com/jxmorris12/gptzip@1c3a8e7
     import gptzip
@@ -37,8 +37,8 @@ if args.orig:
     c = gptzip.ArithmeticCoder(model, tok)
     configs.append(("gptzip (orig)", lambda s, c=c: c.encode(s), lambda d, c=c: c.decode(d), lambda d: len(d.data)))
 for k in [0] + args.induction_lookup:
-    c = logpile.ArithmeticCoder(model, tok, induction_lookup=k)
-    name = "logpile sequential" if k == 0 else f"logpile induction lookup K={k}"
+    c = ilogs.ArithmeticCoder(model, tok, induction_lookup=k)
+    name = "ilogs sequential" if k == 0 else f"ilogs induction lookup K={k}"
     configs.append((name, c.compress, c.decompress, len))
 
 rows = []

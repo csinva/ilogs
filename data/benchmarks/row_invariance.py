@@ -1,9 +1,9 @@
-"""Premise check for fast zip (logpile/parallel.py) across Hugging Face architectures, CPU fp32.
+"""Premise check for fast zip (ilogs/parallel.py) across Hugging Face architectures, CPU fp32.
 
 For each architecture: a small random-weight model built from its config (no downloads), a cached prefix of P tokens,
 then one forward over C tokens. The premise holds if rows 0..r are bitwise equal when every input after r is replaced
 by random tokens (same shapes, same cache prefix). Also checks that an identical call repeats bitwise (the premise
-plain coding already relies on). Writes the --out JSON (data/benchmarks/results/row_invariance_{eager,tiled}.json in reports/slurm_scripts/lp00_fastzip.sbatch).
+plain coding already relies on). Writes the --out JSON (data/benchmarks/results/row_invariance_{eager,tiled}.json in reports/slurm_scripts/il00_fastzip.sbatch).
 Usage: .venv/bin/python data/benchmarks/row_invariance.py [--types llama qwen3_moe ...] [--trials 8] [--experts batched_mm]
 """
 import argparse, json, random, time, traceback
@@ -36,8 +36,8 @@ def build(t, experts=None):
         cfg.layer_types = (cfg.layer_types * cfg.num_hidden_layers)[:cfg.num_hidden_layers]
     torch.manual_seed(0)
     model = AutoModelForCausalLM.from_config(cfg, dtype=torch.float32).eval()
-    if experts == "logpile_tiled":
-        from logpile._experts import make_row_invariant
+    if experts == "ilogs_tiled":
+        from ilogs._experts import make_row_invariant
         make_row_invariant(model)
     elif experts:  # e.g. batched_mm: one fixed-shape product per (token, expert) pair
         try:

@@ -26,7 +26,7 @@ CLASSICAL = ["gzip -9", "xz -9e", "brotli -q11", "PPMd o32", "zstd -19 + dict", 
 CPU = ["GPT-2", "SmolLM2-135M", "Qwen3-0.6B"]
 MATCH = ["GPT-2 + match", "SmolLM2-135M + match"]  # the token match model (match=True): report 01 Sec. 1.6 ablation, not in Sec. 2
 GPU = "Qwen3-0.6B, GPU"
-LOGPILE = CPU + [GPU]
+ILOGS = CPU + [GPU]
 GROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in SETS]
 XGROUPS = [(DATASETS[split(s)[0]][0], [p.name for p in paths(s)]) for s in EXTRA_SETS]
 # Table 5 shows each extra dataset as category rows (geometric means over the category's inputs), not one row per input
@@ -63,18 +63,18 @@ def n_inputs():
 
 
 # ---- time per MB / GB (report 01 Table 6, Fig. 2 use per GB) ----------------------------------------------------------------------------
-# Each method's time for 1 MB is estimated as a fixed cost paid once plus a per-byte (classical) or per-row (logpile) cost
+# Each method's time for 1 MB is estimated as a fixed cost paid once plus a per-byte (classical) or per-row (ilogs) cost
 # fitted on two input sizes measured in the same kind of job:
 #   classical: per file, the 10 KB cut (results/timing/<set>-10k.json) and the whole sample file (results/timing_full/,
 #     24 KB to 288 KB): t(n) = F + r n with F >= 0 (process start, paq8px -8LT's dictionary pre-training), so
 #     t(1 MB) = F + r 1e6; F is paid once, never scaled up.
-#   logpile on CPU: the 10 KB cuts plus one 100 KB input per dataset (results/timing_long/). The coder's work is replayed
-#     for the input's token count with its window / keep rebuild schedule (logpile/prefill.py): zip runs every fed row
+#   ilogs on CPU: the 10 KB cuts plus one 100 KB input per dataset (results/timing_long/). The coder's work is replayed
+#     for the input's token count with its window / keep rebuild schedule (ilogs/prefill.py): zip runs every fed row
 #     through a forward, rebuilt history included; unzip decodes the fed rows one at a time and prefills the rebuilt history.
 #     A row at context length c costs a + b c (attention grows with c), fitted per dataset (non-negative least squares on
 #     relative error). Unzip's rebuild prefills are priced with zip's (a, b) since they are the same batched forward.
 #     t(1 MB) = model load (once) + the replayed cost for 1e6 bytes at the 100 KB input's tokens per byte.
-#   logpile on GPU: throughput of the longest vLLM run per dataset (Loghub whole files, chat sessions: 0.9 MB to 1.6 MB,
+#   ilogs on GPU: throughput of the longest vLLM run per dataset (Loghub whole files, chat sessions: 0.9 MB to 1.6 MB,
 #     segments batched), scaled to 1 MB, plus engine load once.
 MB, GB = 1_000_000, 1_000_000_000
 WINDOW = {"GPT-2": 1024, "SmolLM2-135M": 8192, "Qwen3-0.6B": 40960}  # the codec default: the model's position limit

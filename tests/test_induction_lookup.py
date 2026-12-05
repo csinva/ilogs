@@ -8,8 +8,8 @@ import pytest
 import torch
 from support import ByteTokenizer, TinyCache, TinyLM
 
-from logpile import ArithmeticCoder
-from logpile.induction_lookup import Drafter
+from ilogs import ArithmeticCoder
+from ilogs.induction_lookup import Drafter
 
 
 class NonCausalLM(TinyLM):
@@ -107,7 +107,7 @@ def test_closed_gate_reopens():
 
 
 def test_prealloc_cache_semantics():
-    from logpile._cache import PreallocLayer
+    from ilogs._cache import PreallocLayer
 
     layer = PreallocLayer()
     k = torch.arange(2 * 3 * 5 * 4, dtype=torch.float32).reshape(2, 3, 5, 4)
@@ -127,7 +127,7 @@ def test_prealloc_cache_semantics():
 @pytest.mark.integration
 def test_prealloc_cache_matches_dynamic_bitwise():
     transformers = pytest.importorskip("transformers")
-    from logpile._cache import PreallocCache
+    from ilogs._cache import PreallocCache
 
     try:
         model = transformers.AutoModelForCausalLM.from_pretrained(

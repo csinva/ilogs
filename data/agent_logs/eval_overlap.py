@@ -8,7 +8,7 @@ session's fingerprints are matched against the eval fingerprints. A fingerprint 
 is boilerplate (agent system prompts, tool schemas, licence headers) and ignored. A corpus session is flagged when it shares
 at least MIN_HITS rare fingerprints with one eval file, or at least MIN_FRAC of that eval file's rare fingerprints.
 Writes data/agent_logs/eval_overlap.json: per eval file (fingerprints, share found in the corpus before and after the
-exclusion) and the flagged sessions (source, sha1, eval file, hits); logpile/finetune/data.py and profile.py drop them.
+exclusion) and the flagged sessions (source, sha1, eval file, hits); ilogs/finetune/data.py and profile.py drop them.
 Run: .venv/bin/python data/agent_logs/eval_overlap.py [--procs 64]
 """
 import argparse, glob, json, sys

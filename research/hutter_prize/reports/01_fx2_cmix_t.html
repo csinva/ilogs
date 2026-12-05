@@ -81,17 +81,17 @@ and net = change of S in MB at the contest's scale, negative = better (blue).</c
 <li>CPU: the PPMd pass over enwik9, about 8 h on one core. Speed and QAT benchmarks: under 2 H100-hours.</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
-Goal: reproduce Hutter Prize report 01 (logpile, research/hutter_prize/reports/01_fx2_cmix_t.html).
+Goal: reproduce Hutter Prize report 01 (ilogs, research/hutter_prize/reports/01_fx2_cmix_t.html).
 1. research/hutter_prize/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @83f2603f3f7751da5f429fd32669807eb8510494; all large files under /data20/chandan.singh/hutter).
 2. research/hutter_prize/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
    python research/hutter_prize/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
-3. Table 3: sbatch research/hutter_prize/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
-   sbatch research/hutter_prize/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into research/hutter_prize/results/cpp_check.json).
+3. Table 3: sbatch research/hutter_prize/scripts/ilhp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
+   sbatch research/hutter_prize/scripts/ilhp01_cpp_check.sbatch (K=256; log parsed into research/hutter_prize/results/cpp_check.json).
 4. Env for training: research/hutter_prize/scripts/make_venv_fla061.sh.
-5. Tables 1-2: research/hutter_prize/scripts/lphp02_submit.sh research/hutter_prize/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
+5. Tables 1-2: research/hutter_prize/scripts/ilhp02_submit.sh research/hutter_prize/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
    results in research/hutter_prize/results/scratch.jsonl; quick look: research/hutter_prize/scripts/score_scratch.py --ref base12).
-6. Table 4: lphp01_bench.sbatch, lphp02_profile.sbatch (train_bench.py), lphp02_qat_bench.sbatch (qat_bench.py), lphp02_qat_diag.sbatch.
-7. Table 5: sbatch --export=ALL,GLR=400 research/hutter_prize/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
+6. Table 4: ilhp01_bench.sbatch, ilhp02_profile.sbatch (train_bench.py), ilhp02_qat_bench.sbatch (qat_bench.py), ilhp02_qat_diag.sbatch.
+7. Table 5: sbatch --export=ALL,GLR=400 research/hutter_prize/scripts/ilhp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
 8. python3 research/hutter_prize/report_01.py
 </pre></details>
 </body></html>

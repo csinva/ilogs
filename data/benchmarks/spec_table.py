@@ -150,7 +150,7 @@ must give the same logits as zip&rsquo;s prefill, which batch-invariant mode gua
 every round trip in <a href="#tab-9">Table 9</a> passes.</li>
 <li><b>Draft:</b> n-gram lookup, infini-gram style but over what unzip has decoded so far: the longest earlier occurrence
 (orders 32, 16, 8, 4, 2, 1) of the segment&rsquo;s last tokens in any segment of the batch, and the up to k tokens that
-followed it (<code>_NgramDrafter</code> in <code>logpile/vllm_coder.py</code>).</li>
+followed it (<code>_NgramDrafter</code> in <code>ilogs/vllm_coder.py</code>).</li>
 <li><b>How it runs in vLLM 0.31:</b> its n-gram and suffix speculators exist only in the older V1 runner, where the
 coder&rsquo;s hooks do not apply, so <code>VllmCoder(spec=k)</code> uses the V2 <code>draft_model</code> route with a
 one-layer random stub as draft model and replaces its <code>propose</code> with the n-gram drafts. Each segment then gets
@@ -169,7 +169,7 @@ and the round-trip check. All rows in one slurm job (2655898), no profiling, mod
 {gpu}
 </tbody></table>
 <details id=tab-9-notes><summary>Table 9 notes: where the step time goes, and the implementations that were slower (profiled runs)</summary>
-<table class=cmp><caption>Profiled runs (<code>LOGPILE_PROFILE=1</code>, which adds GPU syncs, so times are a little higher
+<table class=cmp><caption>Profiled runs (<code>ILOGS_PROFILE=1</code>, which adds GPU syncs, so times are a little higher
 than in <a href="#tab-9">Table 9</a>), one slurm job per group: unzip time, GPU steps, wall ms per step, of which the
 coder&rsquo;s own work (drafting, CDF bounds, host decoding, masking), the n-gram drafter, the draft-interval bounds, and
 search waves per step (ms per step).</caption>
@@ -224,9 +224,9 @@ def cost():
 
 def repro():
     return (' Sec. 3.3: <code>SIZE=1m SEGMENT=8192 QUANT=fp8 MODEL_ID=Qwen/Qwen3-0.6B-Base OUT=$PWD/data/benchmarks/results/vllm_spec '
-            'EXTRA="--parts pairlogs --inputs 2" RUNS="--spec 0|--spec 8|--spec 16" sbatch reports/slurm_scripts/lp01_vllm_long.sbatch</code> '
+            'EXTRA="--parts pairlogs --inputs 2" RUNS="--spec 0|--spec 8|--spec 16" sbatch reports/slurm_scripts/il01_vllm_long.sbatch</code> '
             '(the stub draft model: a random one-layer Qwen3 at <code>/data20/chandan.singh/models/qwen3-spec-stub</code>, '
-            '<code>SPEC_STUB</code> in <code>logpile/vllm_coder.py</code>; add <code>LOGPILE_PROFILE=1</code> and '
+            '<code>SPEC_STUB</code> in <code>ilogs/vllm_coder.py</code>; add <code>ILOGS_PROFILE=1</code> and '
             '<code>OUT=.../vllm_spec_profile</code> for the step breakdown), <code>SCRIPT=spec_top1.py</code> for the top-1 '
             'agreement, and <code>.venv/bin/python data/benchmarks/spec_sim.py --draft local batch batch-vote batch-chain batch-ig '
             'batch-oracle model hybrid --ks 8 32</code> (corpus drafts: <code>--draft corpus batch+corpus --corpus 20</code>; '

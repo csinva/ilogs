@@ -1,4 +1,4 @@
-"""Fast zip (chunk=C, logpile/parallel.py): round trips, one encoder forward per chunk, and the bitwise row-invariance
+"""Fast zip (chunk=C, ilogs/parallel.py): round trips, one encoder forward per chunk, and the bitwise row-invariance
 premise on real models (rows 0..r of a fixed-shape forward must not depend on inputs after r)."""
 
 import random
@@ -8,8 +8,8 @@ import pytest
 import torch
 from support import TinyLM
 
-from logpile import ArithmeticCoder
-from logpile.parallel import Guesser
+from ilogs import ArithmeticCoder
+from ilogs.parallel import Guesser
 from test_induction_lookup import repetitive
 
 
@@ -80,7 +80,7 @@ def _load(repo):
 @pytest.mark.parametrize("chunk", [16, 64])
 def test_rows_ignore_later_inputs_bitwise(repo, chunk):
     """The premise of parallel.py: same shape and cache, inputs after row r randomized -> rows 0..r bitwise equal."""
-    from logpile._cache import PreallocCache
+    from ilogs._cache import PreallocCache
     model, tok = _load(repo)
     ids = tok.encode(open("data/sample_texts/Apache_2k.log").read()[:6000])
     rng = random.Random(0)
@@ -122,7 +122,7 @@ ARCHS = ["gpt2", "llama", "gemma2", "mixtral", "qwen3_moe", "gpt_oss", "deepseek
 @pytest.mark.parametrize("arch", ARCHS)
 def test_round_trip_across_architectures(arch):
     """Small random-weight models built from each config (data/benchmarks/row_invariance.py): dense, sliding window,
-    MoE (experts switched to logpile_tiled), hybrid linear attention and Mamba (cache snapshots instead of crops)."""
+    MoE (experts switched to ilogs_tiled), hybrid linear attention and Mamba (cache snapshots instead of crops)."""
     pytest.importorskip("transformers")
     import sys
     from pathlib import Path

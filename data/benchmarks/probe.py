@@ -2,7 +2,7 @@
 import time, math, sys
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 torch.set_num_threads(8)
 m = AutoModelForCausalLM.from_pretrained("gpt2", dtype=torch.float32).eval()

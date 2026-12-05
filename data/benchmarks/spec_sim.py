@@ -5,7 +5,7 @@ still decodes every token from the target model's exact distribution; the draft 
 forward verifies). So a draft's value is its accuracy on the real token stream, which can be simulated from the text
 alone. The draft never has to match anything at zip time: it may use anything unzip has at that moment.
 
-Setup as in logpile/vllm_coder.py: the model's tokenizer (no special tokens), independent segments of --segment tokens,
+Setup as in ilogs/vllm_coder.py: the model's tokenizer (no special tokens), independent segments of --segment tokens,
 all segments decoded together; each GPU step runs one round per active segment: draft up to k tokens, verify them in one
 forward (1 + k rows), advance by 1 + the length of the matching draft prefix.
 
@@ -25,7 +25,7 @@ source; the most recent occurrence wins unless "oracle" is in the name.
 Per set: tokens, segments, rounds (one per active segment per step), tokens per round, verify rows per round, acceptance,
 for each k in --ks. Default inputs: the first 2 PairLogsLong sessions (--inputs 0: all).
 Writes data/benchmarks/results/spec_sim/<set>[_first<N>]__<draft>[_corpus<M>].json. Token ids are cached in
-/data20/chandan.singh/cache/logpile_spec/.
+/data20/chandan.singh/cache/ilogs_spec/.
   .venv/bin/python data/benchmarks/spec_sim.py [--set pairlogs_long-1m] [--inputs 2] --draft local batch corpus batch+corpus
 """
 import argparse, hashlib, json, sys, time
@@ -36,7 +36,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
 OUT = ROOT / "data/benchmarks/results/spec_sim"
-CACHE = Path("/data20/chandan.singh/cache/logpile_spec")
+CACHE = Path("/data20/chandan.singh/cache/ilogs_spec")
 ORDERS = (32, 24, 16, 12, 8, 6, 4, 3, 2, 1)
 CORPUS_ORDERS = (32, 16, 8, 6, 4, 3, 2)
 MASK, B = (1 << 64) - 1, 1_000_003  # rolling hash mod 2^64 (numpy uint64 wraps the same way)

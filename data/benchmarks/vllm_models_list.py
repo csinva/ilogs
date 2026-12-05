@@ -1,5 +1,5 @@
-"""Report 01 Sec. 1.1 tables, included by data/benchmarks/ablations_table.py: Table 2, every LM tried with logpile, on CPU
-(Table 5's logpile columns, data/benchmarks/sec1_data.py) and on the GPU coder (data/benchmarks/results/vllm_models/<model>.json
+"""Report 01 Sec. 1.1 tables, included by data/benchmarks/ablations_table.py: Table 2, every LM tried with ilogs, on CPU
+(Table 5's ilogs columns, data/benchmarks/sec1_data.py) and on the GPU coder (data/benchmarks/results/vllm_models/<model>.json
 from data/benchmarks/vllm_models.py, the 10 KB inputs; data/benchmarks/results/vllm_long_1m/, the 1 MB inputs), with candidates
 not yet run and the outcome the vLLM 0.31 source predicts; Table 3, how the CPU and GPU coders differ.
 Usage: python data/benchmarks/ablations_table.py (this file alone only prints the start of Table 2)
@@ -106,7 +106,7 @@ def results():
 
 
 def cpu_ratios():
-    """{repo: (ratio, round trip ok)} of the CPU coder: Table 5's logpile columns, geometric mean over the 8 inputs."""
+    """{repo: (ratio, round trip ok)} of the CPU coder: Table 5's ilogs columns, geometric mean over the 8 inputs."""
     from sec1_data import CPU, GROUPS, rows
     T = rows()
     files = [f for _, fs in GROUPS for f in fs]
@@ -170,9 +170,9 @@ def table_html():
             "<th>CPU</th><th colspan=2>GPU, 10 KB</th>" + "".join(f"<th colspan=2>GPU, 1 MB {pn[p]}</th>" for p in PARTS) +
             "</tr><tr><th>ratio</th>" + "<th>ratio</th><th>unzip</th>" * (1 + len(PARTS)) + "</tr></thead>")
     jobs = sorted(j for j in jobs if j and j != "None")
-    cap = ("<b>Table 2.</b> Every language model tried with logpile: compression ratio (original bytes / compressed bytes, geometric "
+    cap = ("<b>Table 2.</b> Every language model tried with ilogs: compression ratio (original bytes / compressed bytes, geometric "
            "mean over the inputs) and GPU unzip wall time. CPU: the parallel-forward CPU coder (fp32, the fixed-order kernels of "
-           "<code>logpile/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads) on the eight 10 KB log and chat inputs of "
+           "<code>ilogs/invariant</code>, Intel Xeon Platinum 8468V, 4 torch threads) on the eight 10 KB log and chat inputs of "
            "<a href=\"#tab-5\">Table 5</a>. GPU: the vLLM coder (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, one H100; "
            "<a href=\"#tab-3\">Table 3</a>), 10 KB: the same inputs, unzip summed over the three sets; 1 MB: the inputs of "
            f"<a href=\"#tab-1\">Table 1</a> with {GREF:,}-token segments, unzip of the whole part in one batch. Shaded: the reference "

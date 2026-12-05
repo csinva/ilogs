@@ -3,10 +3,10 @@
 With teacher forcing, a draft model's accepted run is the number of consecutive positions where its top-1 equals the true
 token (while it is right, its context is the true text). So the target model's own top-1 agreement bounds what a
 model-based draft (EAGLE-style heads, which approach the target's top-1) can accept, and mixes with the n-gram drafts.
-Segments as in logpile/vllm_coder.py: prompt [start] + segment, one prefill each (prompt_logprobs=1), all in one batch.
-Writes, per set, /data20/chandan.singh/cache/logpile_spec/top1__<set>__<model>.npz (per segment: correct bits and top-1
+Segments as in ilogs/vllm_coder.py: prompt [start] + segment, one prefill each (prompt_logprobs=1), all in one batch.
+Writes, per set, /data20/chandan.singh/cache/ilogs_spec/top1__<set>__<model>.npz (per segment: correct bits and top-1
 probabilities) and data/benchmarks/results/spec_sim/top1__<set>__<model>.json (agreement rate, mean run length).
-Run in the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_long.sbatch with SCRIPT=spec_top1.py):
+Run in the vLLM 0.31 container (reports/slurm_scripts/il01_vllm_long.sbatch with SCRIPT=spec_top1.py):
   python data/benchmarks/spec_top1.py --model PATH --segment 8192 [--quantization fp8] [--set pairlogs_long-1m] [--inputs 2]
 """
 import argparse, json, math, os, sys, time
@@ -17,7 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data/benchmarks"))
 OUT = ROOT / "data/benchmarks/results/spec_sim"
-CACHE = Path("/data20/chandan.singh/cache/logpile_spec")
+CACHE = Path("/data20/chandan.singh/cache/ilogs_spec")
 
 
 def main():

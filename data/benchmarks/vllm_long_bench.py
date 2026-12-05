@@ -1,4 +1,4 @@
-"""Long-context benchmark on GPU (report 01 Sec. 1, Table 1): Qwen3-0.6B with the vLLM coder (logpile/vllm_coder.py) on the two
+"""Long-context benchmark on GPU (report 01 Sec. 1, Table 1): Qwen3-0.6B with the vLLM coder (ilogs/vllm_coder.py) on the two
 parts of data/benchmarks/long_bench.py (enwik8 slices, PairLogsLong cut to whole lines), sweeping the segment length.
 
 Each input is cut into independent segments of at most --segment tokens, and every segment of every input of a part is zipped in
@@ -8,13 +8,13 @@ starts (each segment is coded with only its own earlier tokens as context). Engi
 Per part: ratio per input (original bytes / compressed bytes), zip and unzip wall time of the whole batch (tokenization, vLLM calls
 and arithmetic coding; model load excluded; one run after a warm-up), tokens/s, MFU (2 x 0.6e9 FLOPs per token against 989
 TFLOP/s bf16) and the round trip of every input.
---spec k: speculative unzip with n-gram drafts (logpile/vllm_coder.py _NgramDrafter); --inputs N: first N inputs.
+--spec k: speculative unzip with n-gram drafts (ilogs/vllm_coder.py _NgramDrafter); --inputs N: first N inputs.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
 One result file per part, segment length, primer and model: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>][__<model>].json
 (no model suffix for Qwen3-0.6B; --quantization fp8 adds @fp8 to the model)
 (--force reruns); --size 1m: the 1 MB inputs, in results/vllm_long_1m/.
-Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_long.sbatch):
+Run inside the vLLM 0.31 container (reports/slurm_scripts/il01_vllm_long.sbatch):
   python data/benchmarks/vllm_long_bench.py --model PATH --segment 2048 [--budget 16384] [--max-seqs 1024]
 """
 import argparse, json, os, sys, time
@@ -44,8 +44,8 @@ def main():
     a = ap.parse_args()
     a.out = a.out or str(OUTS[a.size])
     import torch
-    from logpile import vllm_coder
-    from logpile.vllm_coder import VllmCoder
+    from ilogs import vllm_coder
+    from ilogs.vllm_coder import VllmCoder
     t = time.time()
     coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime, spec=a.spec, spec_scope=a.spec_scope,
                       **(dict(quantization=a.quantization) if a.quantization else {}))

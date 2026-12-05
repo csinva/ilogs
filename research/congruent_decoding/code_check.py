@@ -1,6 +1,6 @@
 """Real (not ideal) compression of the gpt2_small.py generations.
 
-1. logpile arithmetic coding with GPT-2 (CPU, lossless): for N samples per variant, bytes(prompt + continuation)
+1. ilogs arithmetic coding with GPT-2 (CPU, lossless): for N samples per variant, bytes(prompt + continuation)
    minus bytes(prompt) = what the continuation costs given the prompt; every full text is round-trip verified.
 2. Classical compressors on each variant's continuations concatenated as one file (a "log" of 389 agent outputs).
 
@@ -18,10 +18,10 @@ def _init():
     import torch
     torch.set_num_threads(1)
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    import logpile
+    import ilogs
     tok = AutoTokenizer.from_pretrained("openai-community/gpt2")
     lm = AutoModelForCausalLM.from_pretrained("openai-community/gpt2", dtype=torch.float32).eval()
-    _coder = logpile.ArithmeticCoder(lm, tok)
+    _coder = ilogs.ArithmeticCoder(lm, tok)
 
 
 def _code(job):

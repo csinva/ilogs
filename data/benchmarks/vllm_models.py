@@ -1,4 +1,4 @@
-"""Which small LMs work with the GPU coder (logpile/vllm_coder.py: vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100)?
+"""Which small LMs work with the GPU coder (ilogs/vllm_coder.py: vLLM 0.31, VLLM_BATCH_INVARIANT=1, one H100)?
 
 For each model, in a fresh process (one engine per process): start the engine, run a warm-up round trip, then for each dataset
 set of data/benchmarks/datasets.py (default: the three 10k sets of report 01 Table 5) zip all its files in one batch, unzip them,
@@ -10,7 +10,7 @@ Results: one file per model, data/benchmarks/results/vllm_models/<org>--<name>.j
 and one entry per set under "sets". Sets already in the file are skipped (--force reruns them), and a model whose engine or
 warm-up failed is skipped, so adding a dataset runs only that dataset.
 
-Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_models.sbatch):
+Run inside the vLLM 0.31 container (reports/slurm_scripts/il01_vllm_models.sbatch):
   python data/benchmarks/vllm_models.py [--sets loghub-10k ...] [--force] Qwen/Qwen3-0.6B HuggingFaceTB/SmolLM2-135M ...
 A model "repo@fp8" loads the bf16 weights quantized by vLLM (quantization="fp8"; the result file keeps the suffix).
 """
@@ -42,7 +42,7 @@ def one(repo, sets):
     try:
         import torch
         from transformers import AutoConfig
-        from logpile.vllm_coder import VllmCoder
+        from ilogs.vllm_coder import VllmCoder
         cfg = AutoConfig.from_pretrained(repo)
         ctx = getattr(cfg, "max_position_embeddings", None) or getattr(cfg, "n_positions", None) or 8194
         res.update(arch=(cfg.architectures or ["?"])[0], model_type=cfg.model_type)

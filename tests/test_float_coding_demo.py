@@ -1,6 +1,6 @@
 import math
 
-from logpile.float_coding_demo import PROBABILITIES, decode, encode
+from ilogs.float_coding_demo import PROBABILITIES, decode, encode
 
 
 def test_short_messages_round_trip():
