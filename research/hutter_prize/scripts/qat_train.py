@@ -53,6 +53,7 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--ckpt-every', type=int, default=500)
 p.add_argument('--log-every', type=int, default=50)
 p.add_argument('--no-compile', action='store_true')
+p.add_argument('--scale-mult', action='append', default=[], help="REGEX=F: on a fresh start, multiply every *.quantize_weight.scale whose name matches REGEX by F (re-fit the kept 15-level steps to fewer levels)")
 p.add_argument('--score', action='store_true', help='at the end, score <out>/model.tch on --data with the cooldown recipe (score_model.py)')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -109,6 +110,16 @@ if not ck and len(loaded_scales) < n_scales:  # quantization scales: pysrc.train
             if n in loaded_scales:
                 q.copy_(init_sd[n])
     print(f'scales initialised in {time.perf_counter() - t0:.0f} s ({len(loaded_scales)} kept from --init)', flush=True)
+if not ck and args.scale_mult:
+    import re
+    with torch.no_grad():
+        for spec in args.scale_mult:
+            rx, _, f = spec.rpartition('=')
+            hit = [n for n, q in model.named_parameters() if n.endswith('quantize_weight.scale') and re.search(rx, n)]
+            for n, q in model.named_parameters():
+                if n in hit:
+                    q.mul_(float(f))
+            print(f'scale-mult {rx!r} x{f}: {len(hit)} weight scales', flush=True)
 
 
 def sched(f):

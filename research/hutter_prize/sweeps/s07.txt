@@ -1,0 +1,4 @@
+# s07: train larger then prune (Fable 5.2 plan): whole stream (DATA=$R/train_data), 16 epochs bf16 from scratch like s06 (control W16_base12_s0-s2, mean 0.98281, sd 0.0016). d_mlp 1536 unpruned (ceiling), pruned to 768 one shot at 50%, and in 8 rounds from 25% to 62.5%.
+W16_mlp1536	--epochs 16 --set d_mlp=1536
+W16_mlp1536_p1	--epochs 16 --set d_mlp=1536 --prune-mlp 768 --prune-at 0.5
+W16_mlp1536_p8	--epochs 16 --set d_mlp=1536 --prune-mlp 768 --prune-at 0.25:0.625:8

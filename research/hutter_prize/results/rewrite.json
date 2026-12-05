@@ -1,0 +1,4 @@
+{"checkpoint": "runs/qat/q02_e16_lrh/model.tch", "base_bytes": 2933415, "c1_bytes": 2930420, "c2_bytes": 2923658, "c2_mlp_only_bytes": 2924417,
+ "decoder_growth_upx_bytes": 672, "net_per_copy_bytes": -9085, "infer_tokens": 736991, "infer_sha256": "c456124708e9eeb9e7620806f29071d58b7ce4619a3f8b1c8758c2d68740a84e",
+ "infer_mean_loss": 0.9456551176, "excluded_fold_per_copy_bytes": -4269,
+ "note": "C1 = MLP and KDA gate low-rank units sorted by up-row scale (ties by codes), upstream coder; C2 = plus delta-coded sorted scales and tied-row code deltas (weights_io_compressed.cpp, about 45 lines). Predictions bit-identical (TransformerOpt, cpp_check data-5_k256)."}
