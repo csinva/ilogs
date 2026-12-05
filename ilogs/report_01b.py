@@ -399,7 +399,14 @@ def v2_section(n_tab):
             'Qwen3-0.6B-Base in FP8, <code>gpu_memory_utilization</code> 0.92, minified JSON): ratio (original / compressed bytes, '
             'geometric mean), zip and unzip wall time of the 2-input batch, and unzip MFU (2 &times; 0.6B FLOPs per token against '
             '989 TFLOP/s). Shaded rows: the reference of each job, absolute values; other rows: change against it (blue: higher '
-            f'ratio or faster). Jobs {", ".join(jobs)}.</caption>{head}<tbody>{"".join(body)}</tbody></table>')
+            f'ratio or faster). Jobs {", ".join(jobs)}.</caption>{head}<tbody>{"".join(body)}</tbody></table>' +
+            '<p><b>Full benchmark</b> (all 8 enwik8 slices and 6 PairLogsLong sessions at 1 MB, segments of 512 to 8,192 tokens; '
+            f'<a href="{R01}#tab-1">report 01 Table 1</a>, ilogs-gpu-v2 block): every v2 run round-trips and, with N3 off, writes '
+            'byte-identical files to v1 (sha256). Against v1 in the same job, v2 without drafts zips 1.06x to 1.10x and unzips 1.03x '
+            'to 1.08x faster at every length. With drafts, unzip is 1.59x (8,192) and 1.27x (4,096) faster on PairLogsLong, but slower '
+            'with a thousand or more segments and on enwik8 (0.42x to 0.97x), so v2 turns speculation on per run. N3 raises PairLogsLong '
+            'at 8,192 to 1.91x for a 1.7% lower ratio, but its zip-time simulation slows zip at short segments (0.44x at 512), so it '
+            'suits long segments only. The ZN2 estimate of 1.35x faster zip was too high: zip gains 5% to 10%.</p>')
 
 
 def page():
@@ -463,7 +470,10 @@ batched encoding, skipping padded rows; zip about 1.35x); 3) platform classes de
 MacBook prototype; 4) model-free format work (segments balanced by predicted rounds, deduplication of long repeats); 5) modest
 layer pruning and vLLM&rsquo;s own MTP drafting, each only if measured. Custom kernels, a custom decode loop, FP8 KV and a
 factorized head are dropped. Bit-identical decoding across devices is only possible with an integer-exact model outside
-vLLM, so files stay tied to a platform class for now. All speedups are estimates. Generated {now} ET.</p>
+vLLM, so files stay tied to a platform class for now. <b>Measured since (<a href="#sec-7">Sec. 7</a>):</b> ilogs-gpu-v2 combines
+N1, N2, N3 and ZN2 and writes v1&rsquo;s bytes; on the full 1 MB benchmark it zips 1.03x to 1.10x and unzips 1.03x to 1.08x faster
+than v1 at every segment length, and 1.27x to 1.59x on PairLogsLong at 4,096 and 8,192 tokens with drafts (1.42x to 1.91x with N3,
+for a 1.7% to 2.6% lower ratio); ZN2 gave 5% to 10% faster zip, not 1.35x. The other speedups above are estimates. Generated {now} ET.</p>
 <ul class=lead>
 <li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio, and zip at fewer node-hours per TB, with changes that also work on other GPUs and MacBooks and stay within what vLLM supports.</li>
 <li><b>Reference:</b> {QWEN} in FP8 on one H100 (vLLM 0.31.0, batch-invariant), segments of 8,192 tokens, the first 2
@@ -561,7 +571,11 @@ tokens used (<a href="#idea-zn4">ZN4</a>). This confirms ZN2 and sizes <a href="
 </ol>
 
 {v2_section(7)}
-<details><summary>Computational cost</summary><p>None: no jobs were run for this report. The numbers come from report 01
+<details><summary>Computational cost</summary><p>Sec. 7 (one H100 each, P4): per-change timings 2656096 and
+2656102-2656106 (2 to 26 min, 1.6 GPU-hours) and the full benchmark 2656146-2656150 and 2656180-2656184 (17 to 48 min, 4.7
+GPU-hours; the first five ran out of memory in the speculative variants), about 6.3 GPU-hours, 0.8 node-hours; unzip at 0.5% to
+2.1% MFU, zip at 8% to 9%. Two Claude Fable 5.2 agent sessions designed and audited the changes (CPU only). Sections 1 to 6: none:
+no jobs were run for them. The numbers come from report 01
 (its Computational cost section lists the jobs) and report 02 (the pilot fine-tune, 1.8 node-hours). The review used one
 Claude Fable 5.2 agent session (read-only, no GPU).</p></details>
 <details><summary>Reproducibility</summary>
