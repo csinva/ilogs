@@ -37,6 +37,45 @@
    "zipped": 78116,
    "ratio": 12.725382764094423,
    "zip_s": 1851.5981697700918
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "coded_bytes": 981937,
+   "minified": true,
+   "tokens": 381634,
+   "zipped": 105323,
+   "ratio": 9.450082128310056,
+   "zip_s": 1953.0621660556644
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "coded_bytes": 985035,
+   "minified": true,
+   "tokens": 388094,
+   "zipped": 94231,
+   "ratio": 10.569133300081715,
+   "zip_s": 1976.0047562588006
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "coded_bytes": 984325,
+   "minified": true,
+   "tokens": 316045,
+   "zipped": 94105,
+   "ratio": 10.466170766696775,
+   "zip_s": 1620.145141337067
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "coded_bytes": 993607,
+   "minified": true,
+   "tokens": 380373,
+   "zipped": 112094,
+   "ratio": 8.89833532570878,
+   "zip_s": 1946.1369454786181
   }
- }
+ },
+ "done": true,
+ "bytes": 5961042,
+ "zipped": 554084
 }
