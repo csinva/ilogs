@@ -1,4 +1,4 @@
-"""Check that the report 01 evaluation data does not overlap the agent-log fine-tuning corpus (report 03), and write the
+"""Check that the report 01 evaluation data does not overlap the agent-log fine-tuning corpus (report 02), and write the
 corpus sessions to exclude. Eval files: every file of every set in data/benchmarks/datasets.py (Loghub, SWE-chat and
 PairLogs samples and sessions, PairLogsLong, SWE-chat long, enwik8 at 100 KB and 1 MB).
 

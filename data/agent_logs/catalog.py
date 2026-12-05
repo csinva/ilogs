@@ -1,7 +1,7 @@
-"""What was found for the agent-log fine-tuning corpus (report 03): metadata of every downloaded source and of the
+"""What was found for the agent-log fine-tuning corpus (report 02): metadata of every downloaded source and of the
 candidates that were found but not downloaded, from the searches of 2026-12-05 (Hugging Face API sweeps of about 85
 keywords, 45 organisations and the 1,064-repo `agent-traces` tag; web and GitHub searches for swarm projects).
-Read by ilogs/report_03.py.
+Read by ilogs/report_02.py.
 """
 
 HF = "https://huggingface.co/datasets/"

@@ -1,4 +1,4 @@
-"""Tokenize the agent-log corpus (report 03) for fine-tuning: /data20/chandan.singh/data/agent_logs/sessions/<source>/part-*.parquet
+"""Tokenize the agent-log corpus (report 02) for fine-tuning: /data20/chandan.singh/data/agent_logs/sessions/<source>/part-*.parquet
 -> /data20/chandan.singh/data/agent_logs/tokens/<tokenizer>/<source>/part-NNNNN.{bin,docs.npy}
   .bin       uint32 token ids of every document of the shard, concatenated (tokenizer.encode(text, add_special_tokens=False),
              exactly as ilogs/vllm_coder.py encodes a text; documents over 4 MB are encoded in newline-aligned pieces)

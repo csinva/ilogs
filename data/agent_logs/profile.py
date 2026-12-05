@@ -1,4 +1,4 @@
-"""Per-source statistics of the agent-log corpus (report 03) from the token indexes written by ilogs/finetune/prepare.py:
+"""Per-source statistics of the agent-log corpus (report 02) from the token indexes written by ilogs/finetune/prepare.py:
 sessions, bytes, tokens before / after removing exact duplicates (sha1 across all sources, first source in SOURCE_ORDER
 wins) and credential-flagged sessions, bytes per token, session-length quantiles, the share of bytes in long sessions,
 and the train / val split. Writes data/agent_logs/stats.json.

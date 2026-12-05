@@ -1,4 +1,4 @@
-"""LoRA fine-tune of Qwen3-0.6B-Base on the agent-log corpus (report 03 Sec. 5), built for throughput:
+"""LoRA fine-tune of Qwen3-0.6B-Base on the agent-log corpus (report 02 Sec. 4), built for throughput:
 packed [EOS]+segment units in fixed T-token rows (data.py), flex_attention with a per-unit mask, torch.compile of the
 decoder stack (static shapes), chunked fused cross-entropy (no [tokens, vocab] logits kept), frozen bf16 base, fp32 LoRA
 master weights with fused AdamW, one flat all-reduce of the LoRA grads per step (torchrun, any number of GPUs).

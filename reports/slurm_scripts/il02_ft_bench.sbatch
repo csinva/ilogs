@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Report 03 Sec. 5: parity check, then throughput / MFU variants of the LoRA fine-tune (ilogs/finetune/train.py),
+# Report 02 Sec. 4: parity check, then throughput / MFU variants of the LoRA fine-tune (ilogs/finetune/train.py),
 # eight 1-GPU variants side by side (one per GPU), 60 steps each on real data, then the default on all 8 GPUs.
-# Submit from the repo root:  sbatch reports/slurm_scripts/il03_ft_bench.sbatch
-#SBATCH --job-name=il03-ft-bench
+# Submit from the repo root:  sbatch reports/slurm_scripts/il02_ft_bench.sbatch
+#SBATCH --job-name=il02-ft-bench
 #SBATCH --partition=P4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:8

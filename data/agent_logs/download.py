@@ -1,4 +1,4 @@
-"""Download the agent-log fine-tuning sources (report 03) into /data20/chandan.singh/data/agent_logs/raw/<name>/.
+"""Download the agent-log fine-tuning sources (report 02) into /data20/chandan.singh/data/agent_logs/raw/<name>/.
 Each source in SOURCES is a Hugging Face dataset repo plus allow/ignore patterns (or a custom fetch function for
 non-HF sources). Skips files already present (snapshot_download resumes). Uses HF_TOKEN for gated repos.
 Run: env -u HF_HUB_CACHE HF_HOME=/data20/chandan.singh/.cache/huggingface .venv/bin/python data/agent_logs/download.py NAME [NAME ...]

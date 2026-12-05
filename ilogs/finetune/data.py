@@ -1,4 +1,4 @@
-"""Training units, packing and batches for the agent-log fine-tune (report 03 Sec. 5).
+"""Training units, packing and batches for the agent-log fine-tune (report 02 Sec. 4).
 
 Unit = [EOS] + one coder segment: a document's tokens cut every SEG (8192) tokens from its start, which is what
 ilogs/vllm_coder.py codes (prompt = start token + the segment's own earlier tokens, positions from 0). Units are packed

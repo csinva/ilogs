@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Report 03 Sec. 5: smoke test and throughput / MFU of the LoRA fine-tune of Qwen3-0.6B-Base (ilogs/finetune).
+# Report 02 Sec. 4: smoke test and throughput / MFU of the LoRA fine-tune of Qwen3-0.6B-Base (ilogs/finetune).
 # 1) parity check vs transformers (check_model.py), 2) short training runs on 1 GPU and on all GPUs of the node.
-# Submit from the repo root:  sbatch reports/slurm_scripts/il03_ft_smoke.sbatch   (GPUS=8 by default via --gres)
-#SBATCH --job-name=il03-ft-smoke
+# Submit from the repo root:  sbatch reports/slurm_scripts/il02_ft_smoke.sbatch   (GPUS=8 by default via --gres)
+#SBATCH --job-name=il02-ft-smoke
 #SBATCH --partition=P4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:8

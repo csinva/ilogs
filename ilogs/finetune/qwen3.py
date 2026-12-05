@@ -1,4 +1,4 @@
-"""Compact Qwen3 dense decoder for fast LoRA fine-tuning (report 03 Sec. 5): frozen bf16 base weights loaded from the HF
+"""Compact Qwen3 dense decoder for fast LoRA fine-tuning (report 02 Sec. 4): frozen bf16 base weights loaded from the HF
 safetensors, LoRA adapters on every linear of every layer (q, k, v, o, gate, up, down), packed rows with positions
 restarting per unit and attention masked per unit, and a chunked fused cross-entropy that never stores [tokens, vocab]
 logits.

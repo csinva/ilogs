@@ -4,7 +4,7 @@
 td.note{color:var(--text-3);font-size:.72rem;max-width:16em} td.num{text-align:right;white-space:nowrap} .sub{font-size:.75rem;color:var(--text-3)}
 .scroll{max-height:34em;overflow:auto} .scroll th{position:sticky;top:0;background:var(--bg,#fff)}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>03. Agent-log training data for ilogs, and a LoRA fine-tuning pipeline</h1>
+<h1>02. Agent-log training data for ilogs, and a LoRA fine-tuning pipeline</h1>
 <p class=box><b>Summary.</b> We searched Hugging Face, GitHub and the web for long, raw AI-agent logs and downloaded 22 sources
 (188 GB raw) to <code>/data20/chandan.singh/data/agent_logs</code>. After converting each session to one document, removing
 678 exact duplicates, 3,452 sessions with credential patterns and 1,245 sessions that overlap the report 01 evaluation data, the corpus has 455,611 sessions,
@@ -14,7 +14,7 @@ Swarm logs make up 78.3B tokens (56%) from 5 sources, and real user sessions
 Qwen3-0.6B-Base on this corpus runs at 66.7K tokens/s per H100 on 8 GPUs (35.8% MFU;
 37.0% on 1 GPU), 19% faster than the first working version, and matches transformers'
 Qwen3 to 0.007% in NLL. All 8 long evaluation sessions of report 01 were in the raw corpus verbatim; after the
-exclusion, at most 3.3% of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>). A pilot LoRA fine-tune (2.94B tokens, 1.8 node-hours) raises the compression ratio of the report 01 agent-log benchmarks by 3% to 26% (median over validation sources +25%), while the ratio on Loghub (-4.0%) and enwik8 (-5.7%), which are not agent logs, drops slightly (<a href="#tab-7">Table 7</a>). Generated 2026-12-05 06:24 ET.</p>
+exclusion, at most 3.3% of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>). A pilot LoRA fine-tune (2.94B tokens, 1.8 node-hours) raises the compression ratio of the report 01 agent-log benchmarks by 3% to 26% (median over validation sources +25%), while the ratio on Loghub (-4.0%) and enwik8 (-5.7%), which are not agent logs, drops slightly (<a href="#tab-7">Table 7</a>). Generated 2026-12-05 07:51 ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: data to fine-tune the small coder model of ilogs on AI agent logs, ideally long sessions and logs from agent swarms, and a fast training pipeline for it.</li>
 <li><b>Data</b>: 7 sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), 5 swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-1">Table 1</a>). Sources found but not downloaded are in <a href="#tab-3">Table 3</a>.</li>
@@ -81,7 +81,7 @@ What stays (left after) is shared snippets in sessions below the thresholds, at 
 <div class=wide><table id=tab-5><caption><b>Table 5.</b> Share of CUDA time per kernel family over 3 training steps (varlen, B 3, 1 GPU; job 2654801, <code>train.py --profile</code>).</caption>
 <tr><th>kernel family</th><th>share</th></tr><tr><td>attention (cuDNN SM90 flash, forward + backward)</td><td class=num>46.9%</td></tr><tr><td>matmuls (cuBLAS nvjet)</td><td class=num>31.6%</td></tr><tr><td>Triton (compiled elementwise: norms, RoPE, SiLU, residuals, CE softmax)</td><td class=num>20.8%</td></tr><tr><td>other</td><td class=num>0.6%</td></tr></table></div>
 <h3 id=sec-4-1>4.1 Pilot fine-tune</h3>
-<p>Job 2655940 (<code>reports/slurm_scripts/il03_ft_pilot.sbatch</code>): one pass over 2.94B tokens from all
+<p>Job 2655940 (<code>reports/slurm_scripts/il02_ft_pilot.sbatch</code>): one pass over 2.94B tokens from all
 22 sources, each capped at 150M tokens (whole sessions, seeded), 7,502 steps of 396,288 token slots
 (row fill 99.1%), rank 64, lr 2e-4 with 200 warmup steps and cosine decay to 10%. It ran at 64.6K tokens/s per GPU
 (35.3% MFU). Evaluation every 1,000 steps on 2M held-out tokens per source (the 0.5% validation split, never trained on) and on the report 01
@@ -125,9 +125,9 @@ tar --zstd -xf .../raw/subagent_study/subagent_study_v56_supplement.tar.zst -C .
 .venv/bin/python -m ilogs.finetune.prepare --procs 96              # tokens/qwen3/&lt;source&gt;/part-*.{bin,docs.npy}
 .venv/bin/python data/agent_logs/eval_overlap.py --procs 64         # data/agent_logs/eval_overlap.json (sessions overlapping report 01 evals)
 .venv/bin/python data/agent_logs/profile.py                          # data/agent_logs/stats.json
-sbatch reports/slurm_scripts/il03_ft_bench.sbatch                    # parity check + throughput variants; il03_ft_profile.sbatch for Table 5
-CAPS='{"*": 150000000}' STEPS=0 sbatch reports/slurm_scripts/il03_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 7); set PILOT_JOB in ilogs/report_03.py
-.venv/bin/python -m ilogs.report_03 --collect                      # this report + reports/index.html
+sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # parity check + throughput variants; il02_ft_profile.sbatch for Table 5
+CAPS='{"*": 150000000}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 7); set PILOT_JOB in ilogs/report_02.py
+.venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
 Search Hugging Face (API keyword, organisation and tag sweeps), GitHub and the web for long multi-turn agent trajectories with tool outputs, especially
@@ -138,8 +138,8 @@ lines, the 48 report 01 benchmark sessions excluded), tokenize with ilogs/finetu
 drop every session that overlaps a report 01 evaluation file (data/agent_logs/eval_overlap.py: sampled 32-token window fingerprints, boilerplate ignored), and compute per-source statistics after exact deduplication and dropping credential-flagged and overlapping sessions with data/agent_logs/profile.py. Then build a LoRA
 fine-tuning pipeline for Qwen3-0.6B-Base (ilogs/finetune): [EOS] + 8,192-token segments packed into 16,512-token rows with per-unit positions and
 attention, LoRA on all linears, torch.compile, varlen attention, chunked fused cross-entropy, torchrun DDP; check parity against transformers
-(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/il03_ft_bench.sbatch). Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il03_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
-reports/03_agent_log_data.html with python -m ilogs.report_03 --collect."</p>
+(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/il02_ft_bench.sbatch). Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
+reports/02_agent_log_data.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>
 function openTarget(){const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}t.scrollIntoView();}

@@ -1,4 +1,4 @@
-"""Parity of ilogs/finetune/qwen3.py with transformers' Qwen3ForCausalLM (report 03 Sec. 5): two benchmark texts are
+"""Parity of ilogs/finetune/qwen3.py with transformers' Qwen3ForCausalLM (report 02 Sec. 4): two benchmark texts are
 cut into [EOS]+segment units, packed into one row (positions restart per unit, attention masked per unit), and the
 packed model's NLL per token is compared with HF run on each unit separately (sdpa, bf16), for both attention paths
 (flex, varlen). Also: the fused CE gradient against autograd through full logits, and merge_and_save() of a random LoRA

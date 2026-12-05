@@ -1,8 +1,8 @@
-"""Generate reports/03_agent_log_data.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
+"""Generate reports/02_agent_log_data.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
 statistics, swarm data) and the LoRA fine-tuning pipeline for Qwen3-0.6B-Base (parity checks, throughput / MFU).
 Inputs: data/agent_logs/stats.json (data/agent_logs/profile.py), data/agent_logs/catalog.py, and the fine-tune benchmark
 runs under /data20/chandan.singh/runs/lp03_ft (collected once into data/agent_logs/results/ft_bench.json).
-Run: .venv/bin/python -m ilogs.report_03 [--collect]
+Run: .venv/bin/python -m ilogs.report_02 [--collect]
 """
 import datetime, glob, html, json, math, os, subprocess, sys
 from pathlib import Path
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "data" / "agent_logs"))
 import catalog as C  # noqa: E402
 
-OUT = ROOT / "reports" / "03_agent_log_data.html"
+OUT = ROOT / "reports" / "02_agent_log_data.html"
 STATS = ROOT / "data" / "agent_logs" / "stats.json"
 BENCH = ROOT / "data" / "agent_logs" / "results" / "ft_bench.json"
 OVERLAP = ROOT / "data" / "agent_logs" / "eval_overlap.json"  # data/agent_logs/eval_overlap.py
@@ -37,7 +37,7 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2654730, "lp03-ft-bench", 250, 8, "FA4 flag variants"),
         (2654801, "lp03-ft-profile", 63, 2, "CUDA-time profile, 2 GPUs"),
         (2655927, "lp03-ft-pilot", 60, 8, "pilot, crashed at start (bad --caps quoting in the sbatch)")]
-PILOT_JOB = 2655940  # pilot fine-tune (reports/slurm_scripts/il03_ft_pilot.sbatch); its elapsed time is read from sacct
+PILOT_JOB = 2655940  # pilot fine-tune (reports/slurm_scripts/il02_ft_pilot.sbatch); its elapsed time is read from sacct
 
 
 def collect():
@@ -212,7 +212,7 @@ def render(st, b):
                    f"stay above 1.5 bits per byte before and after: base64 is close to incompressible for a text model (6 bits per character at best), "
                    f"so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-7\">Table 7</a>).</li>")
         pil_txt = f"""<h3 id=sec-4-1>4.1 Pilot fine-tune</h3>
-<p>Job {PILOT_JOB} (<code>reports/slurm_scripts/il03_ft_pilot.sbatch</code>): one pass over {pil['data']['train_tokens'] / 1e9:.2f}B tokens from all
+<p>Job {PILOT_JOB} (<code>reports/slurm_scripts/il02_ft_pilot.sbatch</code>): one pass over {pil['data']['train_tokens'] / 1e9:.2f}B tokens from all
 {len(pil['data']['sources'])} sources, each capped at 150M tokens (whole sessions, seeded), {pil['data']['steps']:,} steps of {pil['data']['tokens_per_step']:,} token slots
 (row fill {pil['data']['fill']:.1%}), rank 64, lr 2e-4 with 200 warmup steps and cosine decay to 10%. It ran at {pil['tok_s_gpu'] / 1e3:.1f}K tokens/s per GPU
 ({pil['mfu']:.1%} MFU). Evaluation every 1,000 steps on 2M held-out tokens per source (the 0.5% validation split, never trained on) and on the report 01
@@ -253,7 +253,7 @@ its small overhead.</p>
 td.note{{color:var(--text-3);font-size:.72rem;max-width:16em}} td.num{{text-align:right;white-space:nowrap}} .sub{{font-size:.75rem;color:var(--text-3)}}
 .scroll{{max-height:34em;overflow:auto}} .scroll th{{position:sticky;top:0;background:var(--bg,#fff)}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>03. Agent-log training data for ilogs, and a LoRA fine-tuning pipeline</h1>
+<h1>02. Agent-log training data for ilogs, and a LoRA fine-tuning pipeline</h1>
 <p class=box><b>Summary.</b> We searched Hugging Face, GitHub and the web for long, raw AI-agent logs and downloaded {len(per)} sources
 ({tot["raw_gb"]:.0f} GB raw) to <code>/data20/chandan.singh/data/agent_logs</code>. After converting each session to one document, removing
 {tot["dup_sessions"]:,} exact duplicates, {tot["secret_sessions"]:,} sessions with credential patterns and {tot["eval_overlap_sessions"]:,} sessions that overlap the report 01 evaluation data, the corpus has {tot["sessions"]:,} sessions,
@@ -365,9 +365,9 @@ tar --zstd -xf .../raw/subagent_study/subagent_study_v56_supplement.tar.zst -C .
 .venv/bin/python -m ilogs.finetune.prepare --procs 96              # tokens/qwen3/&lt;source&gt;/part-*.{{bin,docs.npy}}
 .venv/bin/python data/agent_logs/eval_overlap.py --procs 64         # data/agent_logs/eval_overlap.json (sessions overlapping report 01 evals)
 .venv/bin/python data/agent_logs/profile.py                          # data/agent_logs/stats.json
-sbatch reports/slurm_scripts/il03_ft_bench.sbatch                    # parity check + throughput variants; il03_ft_profile.sbatch for Table 5
-CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il03_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 7); set PILOT_JOB in ilogs/report_03.py
-.venv/bin/python -m ilogs.report_03 --collect                      # this report + reports/index.html
+sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # parity check + throughput variants; il02_ft_profile.sbatch for Table 5
+CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 7); set PILOT_JOB in ilogs/report_02.py
+.venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
 Search Hugging Face (API keyword, organisation and tag sweeps), GitHub and the web for long multi-turn agent trajectories with tool outputs, especially
@@ -378,8 +378,8 @@ lines, the 48 report 01 benchmark sessions excluded), tokenize with ilogs/finetu
 drop every session that overlaps a report 01 evaluation file (data/agent_logs/eval_overlap.py: sampled 32-token window fingerprints, boilerplate ignored), and compute per-source statistics after exact deduplication and dropping credential-flagged and overlapping sessions with data/agent_logs/profile.py. Then build a LoRA
 fine-tuning pipeline for Qwen3-0.6B-Base (ilogs/finetune): [EOS] + 8,192-token segments packed into 16,512-token rows with per-unit positions and
 attention, LoRA on all linears, torch.compile, varlen attention, chunked fused cross-entropy, torchrun DDP; check parity against transformers
-(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/il03_ft_bench.sbatch). Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il03_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
-reports/03_agent_log_data.html with python -m ilogs.report_03 --collect."</p>
+(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/il02_ft_bench.sbatch). Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
+reports/02_agent_log_data.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>
 function openTarget(){{const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){{if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}}t.scrollIntoView();}}

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Report 03 Sec. 6: pilot LoRA fine-tune of Qwen3-0.6B-Base on the agent-log corpus (ilogs/finetune/train.py), 1 node (8 H100),
+# Report 02 Sec. 4.1: pilot LoRA fine-tune of Qwen3-0.6B-Base on the agent-log corpus (ilogs/finetune/train.py), 1 node (8 H100),
 # per-source token caps (CAPS, JSON) so no source dominates; eval on the val split of every source and on the report 01 benchmark
 # sets (bench_*) every EVAL_EVERY steps; merged HF checkpoint at the end for the vLLM coder.
-# Submit from the repo root:  CAPS='{"*": 150000000}' STEPS=8000 sbatch reports/slurm_scripts/il03_ft_pilot.sbatch
-#SBATCH --job-name=il03-ft-pilot
+# Submit from the repo root:  CAPS='{"*": 150000000}' STEPS=8000 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch
+#SBATCH --job-name=il02-ft-pilot
 #SBATCH --partition=P4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:8

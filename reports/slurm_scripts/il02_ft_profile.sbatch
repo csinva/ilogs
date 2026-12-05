@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Report 03 Sec. 5: CUDA-time breakdown of the LoRA fine-tune step (train.py --profile), stock varlen and FA4, 1 GPU each.
-#SBATCH --job-name=il03-ft-profile
+# Report 02 Sec. 4: CUDA-time breakdown of the LoRA fine-tune step (train.py --profile), stock varlen and FA4, 1 GPU each.
+#SBATCH --job-name=il02-ft-profile
 #SBATCH --partition=P4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:2

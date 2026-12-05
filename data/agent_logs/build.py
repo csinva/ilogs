@@ -1,4 +1,4 @@
-"""Build the agent-log fine-tuning corpus (report 03): one text document per agent session, from the raw downloads in
+"""Build the agent-log fine-tuning corpus (report 02): one text document per agent session, from the raw downloads in
 /data20/chandan.singh/data/agent_logs/raw/<source>/ (data/agent_logs/download.py) to
 /data20/chandan.singh/data/agent_logs/sessions/<source>/part-NNNNN.parquet with columns
   source, session_id, text, n_bytes, secrets (credential-pattern names found, comma-joined; '' if none), meta (JSON).
