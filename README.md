@@ -1,5 +1,10 @@
 # logpile
 
+<!-- user-written:start (the user's own text: agents must not edit, reword, move or delete anything up to user-written:end) -->
+We will soon be swamped with agent logs, e.g. agent traces recording how swarms coded & secured our software or the mistakes they made along the way (e.g. the HF incident produced [petabytes](https://x.com/sama/status/2103567198690349362) of logs). This project aims to help (1) store, (2) screen, and (3) monitor those logs. We are pretty early in this project, so far we have focused on step 1: compressing massive text logs.
+
+## Step 1: Compression
+<!-- user-written:end -->
 Storage for large-scale LLM agent logs. When a swarm of open-source agents runs at scale, the trajectories it writes (prompts,
 reasoning, tool calls, observations) quickly outgrow ordinary log storage. logpile keeps them lossless and much smaller in two ways:
 

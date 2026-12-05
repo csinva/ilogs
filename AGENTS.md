@@ -2,6 +2,9 @@
 
 Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only sections (NDCG, customer data, `$V45_DATA_ROOT`, report backups) are left out, and the job rules are stricter (see "Running jobs").
 
+# User-written text
+- Text between `<!-- user-written:start -->` and `<!-- user-written:end -->` markers (e.g. the top of `README.md`) is the user's own: never edit, reword, move or delete it or its markers, even when updating the surrounding text; suggest changes to the user instead
+
 # Coding
 - As you work in this directory, maintain and update the reports on what you have done and why
     - Update and save code files when possible rather than just saving final output reports
