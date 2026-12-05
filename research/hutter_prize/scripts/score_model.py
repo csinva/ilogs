@@ -33,6 +33,7 @@ p.add_argument('--config', default='')
 p.add_argument('--set', action='append', default=[])
 p.add_argument('--non-strict', action='store_true', help='load the checkpoint non-strictly (e.g. a variant without activation scales)')
 p.add_argument('--cfg-set', action='append', default=[], help='with --recipe: fxmodel.quant_cfg_fn overrides (QAT variants)')
+p.add_argument('--levels', action='append', default=[], help="with --recipe: qat_levels 'REGEX=L[:opts]' weight levels of the matching sites (the last level of a schedule)")
 p.add_argument('--micro-tokens', type=int, default=131072)
 p.add_argument('--pack', type=int, default=4, help='micro batches per forward (fastloader ordered mode)')
 p.add_argument('--workers', type=int, default=6, help='processes building micro batches (the eval is loader-bound otherwise)')
@@ -72,8 +73,12 @@ def recipe_config(recipe):
 dev = torch.device('cuda'); torch.cuda.set_device(0)
 if args.recipe:
     from fxmodel import quant_cfg_fn
+    on_build = None
+    if args.levels:
+        import qat_levels
+        on_build = lambda m: qat_levels.apply_final(m, args.levels)
     model = load_recipe_model(args.recipe, args.checkpoint, dev, force_strict=not args.non_strict,
-                              cfg_fn=quant_cfg_fn(args.cfg_set) if args.cfg_set else None)
+                              cfg_fn=quant_cfg_fn(args.cfg_set) if args.cfg_set else None, on_build=on_build)
 else:
     cfg = recipe_config(args.config)
     cfg = dataclasses.replace(cfg, **{k: eval(v) for k, v in (kv.partition('=')[::2] for kv in args.set)})

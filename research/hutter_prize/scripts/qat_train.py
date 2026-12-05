@@ -62,6 +62,8 @@ p.add_argument('--freeze-bias', type=float, default=0.0, help='qat_extras: shift
 p.add_argument('--osc-damp', type=float, default=0.0, help='qat_extras: oscillation damping, final RMS relative to the loss gradient per tensor')
 p.add_argument('--osc-log', action='store_true', help='qat_extras: only log oscillation statistics')
 p.add_argument('--swa-frac', type=float, default=0.0, help='qat_extras: save the average of the parameters over this last fraction of the steps')
+p.add_argument('--levels', action='append', default=[], help="qat_levels: 'REGEX=L' or 'REGEX=L0@F0,L1@F1[:opts]' weight levels (3 = ternary) of the matching sites, with a schedule over the run")
+p.add_argument('--level-blend', type=float, default=0.0, help='qat_levels: after each level switch, blend from the old to the new quantizer over this fraction of the run')
 p.add_argument('--score', action='store_true', help='at the end, score <out>/model.tch on --data with the cooldown recipe (score_model.py)')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -163,9 +165,18 @@ if ck:
     model.load_state_dict(ck['model']); opt.second_order.load_state_dict(ck['muon']); opt.adamw.load_state_dict(ck['adamw'])
     start_step, prev_elapsed = ck['step'], ck['elapsed_s']
     print(f'resumed from step {start_step}', flush=True)
+lv = None
+if args.levels:  # level schedule (qat_levels): switches due at fraction 0 are applied here, before the first step
+    import qat_levels
+    lv = qat_levels.Levels(model, args.levels, args.level_blend)
+    if ck:
+        lv.load_state_dict(ck['levels'])
+    else:
+        lv.step(0.0)
 ex = None
 if args.rate_lambda or args.osc_freeze or args.osc_damp or args.osc_log or args.swa_frac:
     import qat_extras
+    assert not (lv and lv.has_off), 'qat_extras options need every site quantized for the whole run (no 0 in --levels)'
     ex = qat_extras.Extras(model, args)
     if ck:
         ex.load_state_dict(ck['extras'])
@@ -196,6 +207,8 @@ it = iter(data)
 for batch in it:
     if batch.fraction_done > stop_frac + 1e-9:
         break
+    if lv and lv.step(batch.fraction_done / stop_frac) and not args.no_compile:
+        torch._dynamo.reset(); step_fn = torch.compile(loss_fn)  # the quantizers changed
     lrs = opt.update_learning_rate_schedule(fraction_done=batch.fraction_done)
     tot_ce, unmasked = 0.0, 0
     for mb in batch.micro_batches:
@@ -214,15 +227,22 @@ for batch in it:
         rec = dict(step=step, frac=batch.fraction_done / stop_frac, lr_mult=lrs.multiplier, loss=float(tot_ce / unmasked))
         if ex:
             rec.update(ex.log())
+        if lv:
+            rec.update(lv.log())
         log.write(json.dumps(rec) + '\n'); log.flush(); print(json.dumps(rec), flush=True)
     step += 1
     if args.ckpt_every and step % args.ckpt_every == 0 and not batch.is_last:
         torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
-                        elapsed_s=prev_elapsed + time.perf_counter() - t_start, **(dict(extras=ex.state_dict()) if ex else {})), CK + '.tmp')
+                        elapsed_s=prev_elapsed + time.perf_counter() - t_start, **(dict(extras=ex.state_dict()) if ex else {}),
+                        **(dict(levels=lv.state_dict()) if lv else {})), CK + '.tmp')
         os.replace(CK + '.tmp', CK)
 torch.cuda.synchronize()
 t_end = time.perf_counter()
 ex_res = ex.finalize() if ex else {}
+if lv:
+    lv.finish(model)
+elif 'qat_levels' in sys.modules:
+    sys.modules['qat_levels'].sync_scales(model)  # WT(...) sites from --cfg-set
 torch.save(model.state_dict(), f'{args.out}/model.tch')
 try:
     it.close()
@@ -236,6 +256,8 @@ res = dict(vars(args), steps=step, train_wall_s=prev_elapsed + t_end - t_start,
 try:  # weight_bytes is nominal (log2(levels) bits per weight); int4_code_bytes is the entropy of the deployed codes
     import qat_extras
     res.update(qat_extras.int4_code_stats(model), **ex_res)
+    if 'qat_levels' in sys.modules:  # one code model per level count (int4_code_bytes pools all sites in one)
+        res.update(sys.modules['qat_levels'].level_code_stats(model))
 except Exception as e:
     print('int4_code_stats:', repr(e), flush=True)
 print('RESULT ' + json.dumps(res, default=str), flush=True)
@@ -248,6 +270,8 @@ if args.score:
            '--out', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results', 'score.jsonl')]
     for c in args.cfg_set:
         cmd += ['--cfg-set', c]
+    for c in args.levels:
+        cmd += ['--levels', c]
     log.close()
     del opt, data, it, step_fn, model, teacher
     import gc; gc.collect(); torch.cuda.empty_cache()

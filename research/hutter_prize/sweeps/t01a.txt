@@ -1,0 +1,11 @@
+# t01a (ternary stage 1, train_scratch.py on data-5; Fable 5.2 plan, user request 2026-12-05): bf16 parents and references, and QAT from step 0 with weight-only MLP quantizers (the BitNet way). Everything here is 96 epochs of compute per final model: t01b's arms are 64 bf16 epochs (parents mrg_ctrl_s0 / s1, and the wide parents below) + 32 QAT epochs.
+# launch (one node, 8 GPUs, about 0.6 node-hours):  cd /data/chandan.singh/misc/ilogs && SWEEP=research/hutter_prize/sweeps/t01a.txt sbatch --job-name=ilhp01-t01a --time=02:30:00 research/hutter_prize/scripts/ilhp02_sweep.sbatch
+# read: python research/hutter_prize/scripts/score_levels.py --ref t01_fs_i4mlp_s0 't01_fs_*' 't01_bf96_*'   (fs arms have no activation quantization: compare them with each other only)
+t01_bf_m1152_s0	--epochs 64 --seed 0 --pack 2 --set d_mlp=1152
+t01_bf_m1536_s0	--epochs 64 --seed 0 --pack 2 --set d_mlp=1536
+t01_bf96_s0	--epochs 96 --seed 0 --pack 2
+t01_bf96_s1	--epochs 96 --seed 1 --pack 2
+t01_fs_i4mlp_s0	--epochs 96 --seed 0 --pack 2 --set 'mlp_quantization=MQ(weight=W4, activation=None)'
+t01_fs_m3_s0	--epochs 96 --seed 0 --pack 2 --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=3:margin=0.485'
+t01_fs_m3_bitnet_s0	--epochs 96 --seed 0 --pack 2 --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=3:scale_mode=absmean,ste=identity'
+t01_fs_m3_late_s0	--epochs 96 --seed 0 --pack 2 --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=0@0,3@0.33:margin=0.485' --level-blend 0.1

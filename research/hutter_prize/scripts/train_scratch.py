@@ -12,6 +12,13 @@ batched Muon. Throughput and MFU are logged; FLOPs count every layer evaluation 
 Resumable: every --ckpt-every steps <out>/ckpt.pt (model, both optimizers, step, elapsed time) is written atomically,
 and a rerun with the same --out continues from it (the loader skips the batches already trained on).
 At the end: cross entropy on the whole data dir in eval mode (eval_model.py's ordered pass), saved with the config.
+QAT from scratch (off by default; sweeps/t01.txt): a --set that gives a site a quantizer, e.g.
+  --set 'mlp_quantization=MQ(weight=WT(3), activation=None)'      (ternary MLP weights from step 0; names as in --cfg-set
+  of qat_train.py: Q, MQ, W4, W8, A8, WL(L), and qat_levels' WT(L, **opts) / TQ)
+trains with that quantizer in the loop (qat_compile_fix 'pre', weight scales initialised on the first batch, activation
+scales, if any, on --init-steps batches), and --levels / --level-blend (qat_levels) schedule the level count of the
+quantized sites over the run, e.g. --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=0@0,3@0.5'
+(bf16 MLP weights for the first half, ternary after). result.json then also holds the code entropy (code_bytes).
 Run from the upstream work dir:  python train_scratch.py --data DIR --out DIR [--epochs E] [--set k=v ...]
 """
 import argparse, dataclasses, importlib, json, math, os, sys, time
@@ -46,6 +53,9 @@ p.add_argument('--init', default='', help='start from this bf16 state dict (e.g.
 p.add_argument('--prune-mlp', type=int, default=0, help='prune every block\'s MLP hidden units down to this many (0 = off)')
 p.add_argument('--prune-at', default='0.5', help="training fraction of the prune: 'F' one shot, or 'F0:F1:R' R equal rounds at fractions spread from F0 to F1")
 p.add_argument('--ckpt-every', type=int, default=500, help='steps between resumable checkpoints (<out>/ckpt.pt); 0 = none')
+p.add_argument('--levels', action='append', default=[], help="qat_levels: 'REGEX=L0@F0,L1@F1[:opts]' weight levels of the matching quantized sites over the run (0 = not quantized, 3 = ternary)")
+p.add_argument('--level-blend', type=float, default=0.0, help='qat_levels: blend from the old to the new quantizer over this fraction of the run after each level switch')
+p.add_argument('--init-steps', type=int, default=64, help='batches of activation statistics for activation quantizer scales (only if --set adds activation quantizers)')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
 
@@ -103,14 +113,28 @@ torch.manual_seed(args.seed)
 dev = torch.device('cuda'); torch.cuda.set_device(0)
 cfg = recipe_config(args.recipe)
 over = {}
+import re
+_QNAMES = re.compile(r'\b(Q|MQ|WL|WT|TQ)\(|\b(W4|W8|A8)\b')
 for kv in args.set:
     k, _, v = kv.partition('=')
-    over[k] = eval(v)
+    if _QNAMES.search(v):  # quantizer expressions (QAT from scratch): the names of qat_train.py's --cfg-set
+        import qat_levels
+        over[k] = eval(v, qat_levels.set_env())
+    else:
+        over[k] = eval(v)
 cfg = dataclasses.replace(cfg, **over)
 fastpath.tile_rope()
 model = Transformer(cfg).to(dev)
+has_q = any(type(m).__name__ == 'Quantize' for m in model.modules())  # QAT from scratch (a --set gave a site a quantizer)
+if has_q:
+    import qat_compile_fix, qat_levels
+    qat_compile_fix.apply(['pre']); qat_levels.install()
+    import torch._inductor.config as ic
+    ic.emulate_precision_casts = True
+init_sd = {}
 if args.init:
-    model.load_state_dict({k.removeprefix('_orig_mod.'): v for k, v in torch.load(args.init, map_location=dev).items()})
+    init_sd = {k.removeprefix('_orig_mod.'): v for k, v in torch.load(args.init, map_location=dev).items()}
+    model.load_state_dict(init_sd, strict=not has_q)
     print(f'initialised from {args.init}', flush=True)
 adapter_layers = []
 if args.adapters:
@@ -203,6 +227,31 @@ def prune_to(k, batch):
     print(f'pruned MLP to {k} hidden units', flush=True)
 
 
+if has_q and not ck:  # quantization scales, as pysrc.train.initialize_scales: weights on one micro batch, then activations
+    from pysrc.model import InitializeScales
+    ifw = lambda mb, isc: model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask, output_tokens=mb.output_tokens,
+                                cumulative_sequence_lengths=mb.cumulative_sequence_lengths, override_window_size=None, initialize_scales=isc)
+    init_it = iter(fastloader.ProcessLoader(kw, dev, pack=1, workers=args.workers, slots=2 * args.workers))
+    with torch.no_grad():
+        ifw(next(init_it).micro_batches[0], InitializeScales(weight_steps=1, activation_steps=None))
+        if any(type(m).__name__ == 'Quantize' and m.batched for m in model.modules()):
+            for _ in range(args.init_steps):
+                for mb in next(init_it).micro_batches:
+                    ifw(mb, InitializeScales(weight_steps=None, activation_steps=args.init_steps * 8))
+        kept = 0
+        for n, q in model.named_parameters():  # scales the --init checkpoint already has are kept
+            if n.endswith('.scale') and n in init_sd and init_sd[n].shape == q.shape:
+                q.copy_(init_sd[n]); kept += 1
+    init_it.close()
+    print(f'quantization scales initialised ({kept} kept from --init)', flush=True)
+lv = None
+if args.levels:
+    assert has_q, '--levels needs quantized sites: give them a quantizer with --set'
+    lv = qat_levels.Levels(model, args.levels, args.level_blend)
+    if ck:
+        lv.load_state_dict(ck['levels'])
+    else:
+        lv.step(0.0)
 if ck:
     if ck.get('d_mlp', d_mlp0) != d_mlp0:  # resume a pruned run: shrink to the saved width before loading
         slice_mlp([torch.arange(ck['d_mlp'], device=dev)] * len(model.blocks))
@@ -212,7 +261,8 @@ if ck:
 
 def save_ckpt(step):
     torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
-                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1, d_mlp=cur_d_mlp()), CK + '.tmp')
+                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1, d_mlp=cur_d_mlp(),
+                    **(dict(levels=lv.state_dict()) if lv else {})), CK + '.tmp')
     os.replace(CK + '.tmp', CK)
 
 log = open(f'{args.out}/train.jsonl', 'a' if ck else 'w')
@@ -227,6 +277,8 @@ for batch in it:
         if batch.fraction_done / stop_frac >= fe and cur_d_mlp() > ke:
             prune_to(ke, batch)
             cmodel = model if args.no_compile else torch.compile(model)
+    if lv and lv.step(batch.fraction_done / stop_frac) and not args.no_compile:
+        torch._dynamo.reset(); cmodel = torch.compile(model)  # the quantizers changed
     t0 = time.perf_counter()
     lrs = opt.update_learning_rate_schedule(fraction_done=batch.fraction_done)
     total, unmasked, toks = 0.0, 0, 0
@@ -242,6 +294,8 @@ for batch in it:
     if step % args.log_every == 0 or batch.is_last:
         rec = dict(step=step, frac=batch.fraction_done / stop_frac, lr_mult=lrs.multiplier, loss=float(total / unmasked),
                    step_s=time.perf_counter() - t0)
+        if lv:
+            rec.update(lv.log())
         log.write(json.dumps(rec) + '\n'); log.flush()
         print(json.dumps(rec), flush=True)
     step += 1
@@ -250,6 +304,10 @@ for batch in it:
 torch.cuda.synchronize()
 t_end = time.perf_counter()
 tps = (toks_total - toks_meas) / (t_end - t_meas) if t_meas else float('nan')
+if lv:
+    lv.finish(model)
+elif has_q:
+    qat_levels.sync_scales(model)
 torch.save(model.state_dict(), f'{args.out}/model.tch')
 try:
     it.close()  # stop the loader workers
@@ -303,6 +361,8 @@ res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=st
            eval_predicted_tokens=n_pred, eval_nats=nats, nats_per_token=nats / n_pred, eval_s=time.perf_counter() - te,
            peak_mem_gib=torch.cuda.max_memory_allocated() / 2**30, gpu=torch.cuda.get_device_name(),
            job=os.environ.get('SLURM_JOB_ID', ''))
+if has_q:  # entropy of the deployed weight codes (one code model per level count)
+    res.update(qat_levels.level_code_stats(model))
 json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1)
 print('RESULT ' + json.dumps(res), flush=True)
 os._exit(0)

@@ -44,6 +44,9 @@ def scaled(m, qw):
     """w / s as QuantizeFunction.forward computes it: [n_blocks, block_size] and the bf16-rounded scale [n_blocks, 1]"""
     assert qw.quant.epsilon is None
     b = qw.reshape_input(m.weight.data)[0].to(qw.quant.arithmetic_dtype)
+    if getattr(qw.quant, 'scale_mode', 'lsq') != 'lsq' or (qw.quant.buckets in (3, 4) and not hasattr(qw.quant, 'ste')):
+        import qat_levels  # computed scales (TQ 'absmean') and upstream's 3-level StretchedElasticQuant codes
+        return qat_levels.scaled(qw, b)
     s = qw.scale.data.view(-1, 1).to(qw.quant.scale_dtype).type_as(b)
     return b / s, s
 

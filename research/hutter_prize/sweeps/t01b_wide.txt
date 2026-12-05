@@ -1,0 +1,5 @@
+# t01b_wide: the 4 wide-model lines of t01b (parents t01_bf_m1152_s0 / t01_bf_m1536_s0 from t01a); launch after t01a finishes, same command as t01b
+t01_w1152_i4_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/t01_bf_m1152_s0/model.tch --cfg-set d_mlp=1152
+t01_w1152_m3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/t01_bf_m1152_s0/model.tch --cfg-set d_mlp=1152 --levels '\.mlp\.=3:margin=0.485' --level-blend 0.25
+t01_w1536_i4_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/t01_bf_m1536_s0/model.tch --cfg-set d_mlp=1536
+t01_w1536_m3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/t01_bf_m1536_s0/model.tch --cfg-set d_mlp=1536 --levels '\.mlp\.=3:margin=0.485' --level-blend 0.25
