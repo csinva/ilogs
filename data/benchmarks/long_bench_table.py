@@ -221,8 +221,9 @@ def figure(S):
             continue
         r, z, u = gm([v[0] for v in d.values()]), sum(v[1] for v in d.values()) / len(d), sum(v[2] for v in d.values()) / len(d)
         ok = all(v[3] for v in d.values())
-        star = (kind == "cpu" and label == SHORT["cpu_v1"]) or (kind == "gpu" and label[0].isdigit()) or kind == "v2"  # named versions
-        tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: " if kind == "gpu" else "") * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
+        v1 = (kind == "cpu" and label == SHORT["cpu_v1"]) or (kind == "gpu" and label[0].isdigit())
+        star = kind == "v2"  # only the latest version is a star
+        tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + "ilogs-gpu-v2: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
         pts.append(dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star))
     if not pts:
@@ -239,7 +240,7 @@ def figure(S):
     if any(p.get("star") for p in pts):
         leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 '<svg width="13" height="13" viewBox="-6.5 -6.5 13 13"><polygon points="' + STAR + '" fill="var(--text-2)" fill-opacity="0.6"/></svg>'
-                'star: ilogs v1 (<a href="#v1-notes">Table 1 notes</a>)</span>')
+                'star: latest version, ilogs-gpu-v2 (<a href="#v2-notes">v2 notes</a>)</span>')
     if any(p.get("hollow") for p in pts):
         leg += (f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 f'<i style="width:7px;height:7px;border-radius:50%;border:2.5px solid {COL["gpu"]};display:inline-block"></i>'
@@ -438,15 +439,15 @@ def v1_notes():
            "batch budget, batch-invariant flag, start token, engine options), the token count, then per segment its token count and "
            "bit length as varints and the payload. Unzip refuses a different config hash: it needs the same GPU type, vLLM "
            "version, model and config.</li></ul></li>")
-    return ("<details id=v1-notes><summary>ilogs v1: everything that goes into ilogs-cpu-v1 and ilogs-gpu-v1 (the stars of "
-            '<a href="#fig-1">Fig. 1</a>)</summary><p>Defined in <code>ilogs/versions.py</code> (<code>VERSIONS</code>, <code>build(name)</code>); '
+    return ("<details id=v1-notes><summary>ilogs v1: everything that goes into ilogs-cpu-v1 and ilogs-gpu-v1</summary>"
+            '<p>Defined in <code>ilogs/versions.py</code> (<code>VERSIONS</code>, <code>build(name)</code>); '
             "a change makes a new version (v2), never an edit of v1, so these rows stay a fixed reference.</p><ul>"
             + common + cpu + gpu + "</ul></details>")
 
 
 def v2_notes():
     """Collapsed block under Table 1: what ilogs-gpu-v2 adds to v1 (ilogs/versions.py; report 01b Sec. 7)."""
-    return ("<details id=v2-notes><summary>ilogs v2: what ilogs-gpu-v2 adds to ilogs-gpu-v1 (violet stars of "
+    return ("<details id=v2-notes><summary>ilogs v2: what ilogs-gpu-v2 adds to ilogs-gpu-v1 (the stars of "
             '<a href="#fig-1">Fig. 1</a>)</summary><p>Defined in <code>ilogs/versions.py</code>; each change was timed alone first '
             '(<a href="01b_improvements.html#sec-7">report 01b Sec. 7</a>). With N3 off, v2 writes the same bytes as v1 (sha256 checked on '
             "every input), so either version decodes the other&rsquo;s files.</p><ul>"
@@ -588,9 +589,9 @@ def table():
         f"<b>Inputs and metrics:</b> the two parts described below. Ratio: original bytes / compressed bytes, geometric mean over "
         f"the part&rsquo;s inputs. Zip: mean wall time per input (about {KB}). Unzip: the first input of each part (enwik8 slice 0; "
         f"the first OpenCode session), which is also the round-trip check; {ok}. Model load excluded.",
-        "<b>Versions</b> (stars in <a href=\"#fig-1\">Fig. 1</a>; exact definitions in <a href=\"#v1-notes\">the v1 notes</a> under the table): <b>ilogs-cpu-v1</b> is SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; every segment row of the GPU block is <b>ilogs-gpu-v1</b> "
+        "<b>Versions</b> (exact definitions in <a href=\"#v1-notes\">the v1 notes</a> under the table): <b>ilogs-cpu-v1</b> is SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; every segment row of the GPU block is <b>ilogs-gpu-v1</b> "
         f"({GPU_NAME}, minified JSON, no speculative unzip), whose segment length is a hyperparameter (default {GREF:,}). Minification changes only PairLogsLong; "
-        "the other rows of the CPU block code the stored JSON as it is. <b>ilogs-gpu-v2</b> (violet stars; <a href=\"#v2-notes\">v2 notes</a>) "
+        "the other rows of the CPU block code the stored JSON as it is. <b>ilogs-gpu-v2</b>, the latest version (violet stars in <a href=\"#fig-1\">Fig. 1</a>; <a href=\"#v2-notes\">v2 notes</a>) "
         "adds faster unzip and zip with the same bytes; its rows give the change against v1 at the same segment length, from the same job.",
         "<b>Cells:</b> ratio columns tinted; classical and shaded rows give absolute values; every other cell is the change against the shaded row of its block (blue: "
         "higher ratio or faster; red: lower or slower; hover for the absolute value). The classical and CPU groups are collapsed: "

@@ -1,0 +1,42 @@
+{
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "config": "cpu_v1",
+ "codec": {
+  "parallel_zip": true,
+  "shift": true,
+  "sink": 4,
+  "window": 8192
+ },
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "threads": 8,
+ "load_s": 11.651157423853874,
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-24.eu-iceland1-a.compute.internal",
+ "slurm_jobs": [
+  "2656099"
+ ],
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 365625,
+   "zipped": 70215,
+   "ratio": 14.1474898525956,
+   "zip_s": 1867.8604991603643,
+   "unzip_s": 13371.796234790236,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 360711,
+   "zipped": 78116,
+   "ratio": 12.725382764094423,
+   "zip_s": 1851.5981697700918
+  }
+ }
+}
