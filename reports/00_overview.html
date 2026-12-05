@@ -7,7 +7,7 @@ table.text td:nth-child(3){min-width:30ch;max-width:62ch} ol.steps li{margin:.15
 the actual token with an arithmetic coder, so likely text costs few bits. It starts from gptzip, whose coder is already within
 1 bit of the model&rsquo;s cross-entropy, and changes what surrounds it: any input length, a self-contained file format, a
 long-context model, and fewer model forwards per token (<a href="#tab-1">Table 1</a>). The main open problem is speed: coding needs
-one forward per token, on both zip and unzip. Results are in <a href="01_runs.html">report 01</a>. Generated 2026-12-04 19:59 ET.</p>
+one forward per token, on both zip and unzip. Results are in <a href="01_runs.html">report 01</a>. Generated 2026-12-05 03:31 ET.</p>
 <ul class=lead>
 <li><b>Code:</b> logpile in <code>logpile/</code>; upstream <a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a>
 (commit <code>1c3a8e7</code>, Apache-2.0), which logpile builds on.</li>

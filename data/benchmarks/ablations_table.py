@@ -189,7 +189,7 @@ def main():
 <h3 id=sec-1-6>1.6 Token match model</h3>
 <ul>
 <li><b>Idea:</b> as in lpaq and cmix, look up the last 3 tokens in the whole coded history, beyond the context window, and add probability mass to the token that followed their latest occurrence, weighted by the hit rate per match length (<code>match=True</code>, <code>MatchModel</code> in <code>logpile/_batch.py</code>; integer state and one float32 addition, so zip and unzip stay identical).</li>
-<li><b>Result</b> (<a href="#tab-1">Table 1</a>): {effect(S, "match")}. SmolLM2&rsquo;s window already holds the recent repeats, and the boost takes probability mass from its better guesses; off.</li>
+<li><b>Result</b> (<a href="#tab-1">Table 1</a>): {effect(S, "match")}. On enwik8 SmolLM2&rsquo;s window already holds the useful repeats, and the boost takes probability mass from its better guesses. In the 1 MB agent sessions much of the text (file contents and tool output read again, repeated commands) recurs beyond the 8,192-token window, which only the match model can see. Off by default; a candidate for logs longer than the window.</li>
 </ul>
 {END}
 '''
