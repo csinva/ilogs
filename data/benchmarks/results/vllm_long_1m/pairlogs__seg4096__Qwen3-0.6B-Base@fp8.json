@@ -1,5 +1,16 @@
 {
  "profile": null,
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl",
+  "entire-962c011007c81d7c.jsonl",
+  "entire-f509303d3b318fe5.jsonl",
+  "entire-9eb064acd0634165.jsonl",
+  "entire-5e823f0d2fde4dff.jsonl"
+ ],
  "part": "pairlogs",
  "set": "pairlogs_long-1m",
  "size": "1m",
@@ -17,8 +28,8 @@
   "max_num_seqs": 1024,
   "quantization": "fp8"
  },
- "load_s": 69.60330200195312,
- "slurm_job": "2654507",
+ "load_s": 46.7138307094574,
+ "slurm_job": "2656075",
  "files": {
   "entire-97a8457ea218b225.jsonl": {
    "bytes": 993366,
@@ -73,12 +84,12 @@
   "inputs": 6,
   "tokens": 1929982,
   "segments": 473,
-  "zip_s": 27.10063123703003,
-  "unzip_s": 226.52019357681274,
-  "zip_tok_per_s": 71215.3891590131,
-  "unzip_tok_per_s": 8520.132220995763,
-  "zip_mfu": 0.08640896561255382,
-  "unzip_mfu": 0.010337875293422564,
+  "zip_s": 27.123555898666382,
+  "unzip_s": 226.1257836818695,
+  "zip_tok_per_s": 71155.19835269438,
+  "unzip_tok_per_s": 8534.993084712716,
+  "zip_mfu": 0.08633593328941684,
+  "unzip_mfu": 0.010355906675081152,
   "roundtrip": true
  }
 }

@@ -1,5 +1,18 @@
 {
  "profile": null,
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
  "part": "enwik8",
  "set": "enwik8_long-1m",
  "size": "1m",
@@ -17,8 +30,8 @@
   "max_num_seqs": 1024,
   "quantization": "fp8"
  },
- "load_s": 70.15972471237183,
- "slurm_job": "2654509",
+ "load_s": 46.65106797218323,
+ "slurm_job": "2656077",
  "files": {
   "enwik8_0.xml": {
    "bytes": 999702,
@@ -89,12 +102,12 @@
   "inputs": 8,
   "tokens": 2144375,
   "segments": 2097,
-  "zip_s": 29.758176565170288,
-  "unzip_s": 106.27552676200867,
-  "zip_tok_per_s": 72060.02677293844,
-  "unzip_tok_per_s": 20177.505257650442,
-  "zip_mfu": 0.08743380397120942,
-  "unzip_mfu": 0.024482311738301853,
+  "zip_s": 29.683187246322632,
+  "unzip_s": 105.66446447372437,
+  "zip_tok_per_s": 72242.0736764264,
+  "unzip_tok_per_s": 20294.192666194253,
+  "zip_mfu": 0.08765469000173072,
+  "unzip_mfu": 0.024623894033804956,
   "roundtrip": true
  }
 }
