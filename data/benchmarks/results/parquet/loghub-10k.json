@@ -1,0 +1,311 @@
+{
+ "data": "loghub-10k",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "pyarrow": "26.0.1",
+ "rows": [
+  {
+   "file": "Apache_2k.log",
+   "bytes": 10000,
+   "lines": 117,
+   "classical": {
+    "gzip -9": {
+     "bytes": 683,
+     "zip_s": 0.00012935325503349304,
+     "unzip_s": 2.786889672279358e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 680,
+     "zip_s": 0.05372125282883644,
+     "unzip_s": 5.328468978404999e-05,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 620,
+     "zip_s": 0.4968345854431391,
+     "unzip_s": 0.0036551430821418762,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "parsed zstd": {
+     "bytes": 2222,
+     "zip_s": 0.0035906359553337097,
+     "unzip_s": 0.0018038693815469742,
+     "roundtrip": true
+    },
+    "parsed brotli": {
+     "bytes": 2132,
+     "zip_s": 0.016646603122353554,
+     "unzip_s": 0.0026557836681604385,
+     "roundtrip": true
+    },
+    "parsed gzip": {
+     "bytes": 2363,
+     "zip_s": 0.001362040638923645,
+     "unzip_s": 0.0017593670636415482,
+     "roundtrip": true
+    },
+    "parsed snappy": {
+     "bytes": 2592,
+     "zip_s": 0.0010675359517335892,
+     "unzip_s": 0.0016404557973146439,
+     "roundtrip": true
+    },
+    "lines zstd": {
+     "bytes": 1476,
+     "zip_s": 0.0069626569747924805,
+     "unzip_s": 0.004403667524456978,
+     "roundtrip": true
+    },
+    "lines brotli": {
+     "bytes": 1421,
+     "zip_s": 0.0218820720911026,
+     "unzip_s": 0.002135086804628372,
+     "roundtrip": true
+    },
+    "lines gzip": {
+     "bytes": 1573,
+     "zip_s": 0.00039668381214141846,
+     "unzip_s": 0.0030577201396226883,
+     "roundtrip": true
+    },
+    "lines snappy": {
+     "bytes": 2076,
+     "zip_s": 0.00016310997307300568,
+     "unzip_s": 0.006160218268632889,
+     "roundtrip": true
+    }
+   },
+   "unparsed_lines": 1
+  },
+  {
+   "file": "HDFS_2k.log",
+   "bytes": 10000,
+   "lines": 71,
+   "classical": {
+    "gzip -9": {
+     "bytes": 2181,
+     "zip_s": 0.00022936053574085236,
+     "unzip_s": 3.938935697078705e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 1964,
+     "zip_s": 0.05324997007846832,
+     "unzip_s": 0.00013007409870624542,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 1928,
+     "zip_s": 0.5060888305306435,
+     "unzip_s": 0.003430565819144249,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "parsed zstd": {
+     "bytes": 4558,
+     "zip_s": 0.0060430411249399185,
+     "unzip_s": 0.00423240102827549,
+     "roundtrip": true
+    },
+    "parsed brotli": {
+     "bytes": 4446,
+     "zip_s": 0.02534639649093151,
+     "unzip_s": 0.0019229929894208908,
+     "roundtrip": true
+    },
+    "parsed gzip": {
+     "bytes": 4977,
+     "zip_s": 0.0017025284469127655,
+     "unzip_s": 0.002005079761147499,
+     "roundtrip": true
+    },
+    "parsed snappy": {
+     "bytes": 5934,
+     "zip_s": 0.0012276433408260345,
+     "unzip_s": 0.001976635307073593,
+     "roundtrip": true
+    },
+    "lines zstd": {
+     "bytes": 2806,
+     "zip_s": 0.006648331880569458,
+     "unzip_s": 0.0012011900544166565,
+     "roundtrip": true
+    },
+    "lines brotli": {
+     "bytes": 2619,
+     "zip_s": 0.023647885769605637,
+     "unzip_s": 0.0014625675976276398,
+     "roundtrip": true
+    },
+    "lines gzip": {
+     "bytes": 3117,
+     "zip_s": 0.0005602501332759857,
+     "unzip_s": 0.0033891145139932632,
+     "roundtrip": true
+    },
+    "lines snappy": {
+     "bytes": 4484,
+     "zip_s": 0.00022497400641441345,
+     "unzip_s": 0.001332877203822136,
+     "roundtrip": true
+    }
+   },
+   "unparsed_lines": 1
+  },
+  {
+   "file": "Linux_2k.log",
+   "bytes": 10000,
+   "lines": 91,
+   "classical": {
+    "gzip -9": {
+     "bytes": 892,
+     "zip_s": 0.0001349877566099167,
+     "unzip_s": 2.1552667021751404e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 820,
+     "zip_s": 0.05465627275407314,
+     "unzip_s": 6.897933781147003e-05,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 798,
+     "zip_s": 0.516091575846076,
+     "unzip_s": 0.0037091411650180817,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "parsed zstd": {
+     "bytes": 3453,
+     "zip_s": 0.003206932917237282,
+     "unzip_s": 0.002367893233895302,
+     "roundtrip": true
+    },
+    "parsed brotli": {
+     "bytes": 3365,
+     "zip_s": 0.017021525651216507,
+     "unzip_s": 0.0024081263691186905,
+     "roundtrip": true
+    },
+    "parsed gzip": {
+     "bytes": 3637,
+     "zip_s": 0.0020071398466825485,
+     "unzip_s": 0.002393953502178192,
+     "roundtrip": true
+    },
+    "parsed snappy": {
+     "bytes": 3721,
+     "zip_s": 0.0016281716525554657,
+     "unzip_s": 0.0021363776177167892,
+     "roundtrip": true
+    },
+    "lines zstd": {
+     "bytes": 1691,
+     "zip_s": 0.011500118300318718,
+     "unzip_s": 0.001124303787946701,
+     "roundtrip": true
+    },
+    "lines brotli": {
+     "bytes": 1611,
+     "zip_s": 0.03597382642328739,
+     "unzip_s": 0.001176564022898674,
+     "roundtrip": true
+    },
+    "lines gzip": {
+     "bytes": 1812,
+     "zip_s": 0.0004687327891588211,
+     "unzip_s": 0.0010278038680553436,
+     "roundtrip": true
+    },
+    "lines snappy": {
+     "bytes": 2483,
+     "zip_s": 0.00020216964185237885,
+     "unzip_s": 0.0009015239775180817,
+     "roundtrip": true
+    }
+   },
+   "unparsed_lines": 1
+  },
+  {
+   "file": "OpenSSH_2k.log",
+   "bytes": 10000,
+   "lines": 91,
+   "classical": {
+    "gzip -9": {
+     "bytes": 1238,
+     "zip_s": 0.0001668892800807953,
+     "unzip_s": 2.6425346732139587e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 1156,
+     "zip_s": 0.05844775214791298,
+     "unzip_s": 8.261390030384064e-05,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 1127,
+     "zip_s": 0.5424381159245968,
+     "unzip_s": 0.0038555506616830826,
+     "roundtrip": true
+    }
+   },
+   "parquet": {
+    "parsed zstd": {
+     "bytes": 3949,
+     "zip_s": 0.0044239591807127,
+     "unzip_s": 0.0028240755200386047,
+     "roundtrip": true
+    },
+    "parsed brotli": {
+     "bytes": 3759,
+     "zip_s": 0.02168288454413414,
+     "unzip_s": 0.0022317152470350266,
+     "roundtrip": true
+    },
+    "parsed gzip": {
+     "bytes": 4135,
+     "zip_s": 0.0019979439675807953,
+     "unzip_s": 0.003063475713133812,
+     "roundtrip": true
+    },
+    "parsed snappy": {
+     "bytes": 4358,
+     "zip_s": 0.00186992809176445,
+     "unzip_s": 0.003176068887114525,
+     "roundtrip": true
+    },
+    "lines zstd": {
+     "bytes": 1931,
+     "zip_s": 0.010036256164312363,
+     "unzip_s": 0.0014246180653572083,
+     "roundtrip": true
+    },
+    "lines brotli": {
+     "bytes": 1780,
+     "zip_s": 0.02910556271672249,
+     "unzip_s": 0.003016836941242218,
+     "roundtrip": true
+    },
+    "lines gzip": {
+     "bytes": 2072,
+     "zip_s": 0.00041578151285648346,
+     "unzip_s": 0.002307262271642685,
+     "roundtrip": true
+    },
+    "lines snappy": {
+     "bytes": 2794,
+     "zip_s": 0.00024542026221752167,
+     "unzip_s": 0.0010926518589258194,
+     "roundtrip": true
+    }
+   },
+   "unparsed_lines": 1
+  }
+ ]
+}

@@ -35,7 +35,7 @@ def cli(cmd, raw):
     return len(subprocess.run(cmd, input=raw, capture_output=True, check=True).stdout)
 
 rows = []
-files = sorted(Path("data/sample_texts").glob("*.log")) + [Path("data/sample_texts/gptzip_README.md")]
+files = sorted(Path("data/sample_texts").glob("*.log"))
 for f in files:
     raw = f.read_bytes()[:N].decode("utf-8", "ignore").encode()
     r = {"file": f.name, "bytes": len(raw),

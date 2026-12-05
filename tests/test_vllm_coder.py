@@ -3,7 +3,7 @@ The GPU end-to-end round trip runs in data/benchmarks/vllm_zip.py."""
 
 import torch
 
-from logpile.vllm_coder import TOTAL, _UnzipStream, _ZipStream, cdf_rows, search
+from logpile.vllm_coder import TOTAL, _UnzipStream, _ZipStream, bounds_rows, cdf_rows, decode_rows, search
 
 
 def logits(rows, vocab=3000, seed=0):
@@ -39,3 +39,25 @@ def test_round_trip_through_streams():
         t = search(cdf, w[:, 0], w[:, 1])
         u.step(int(t), int(cdf[0, t]), int(cdf[0, t + 1]))
     assert u.tokens == tokens
+
+
+def test_fast_paths_match_the_full_cdf():
+    """bounds_rows / decode_rows (used by the zip hook and the unzip processor) give exactly the full CDF's values, so the
+    format is unchanged: every token, including the first, last and extremely unlikely ones, and searches at real
+    decoder windows plus the edges of the interval."""
+    for vocab, seed in ((3000, 3), (151936, 4)):
+        x = logits(40, vocab, seed)
+        x[1] = 0.0  # all ties
+        cdf = cdf_rows(x)
+        t = torch.randint(0, vocab, (40,), generator=torch.Generator().manual_seed(seed))
+        t[:4] = torch.tensor([0, vocab - 1, 11, 7])
+        lo, hi = bounds_rows(x, t)
+        assert torch.equal(lo, cdf.gather(1, t[:, None])[:, 0]) and torch.equal(hi, cdf.gather(1, t[:, None] + 1)[:, 0])
+        g = torch.Generator().manual_seed(seed + 10)
+        width = torch.randint(1 << 30, (1 << 32) - 1, (40,), generator=g).double()
+        for position in (torch.zeros(40), width - 1, torch.floor(torch.rand(40, generator=g, dtype=torch.float64) * width),
+                         torch.floor(cdf.gather(1, t[:, None])[:, 0].double() / TOTAL * width)):  # exactly on a bound
+            ref = search(cdf, width, position)
+            tok, a, b = decode_rows(x, width, position)
+            assert torch.equal(tok, ref)
+            assert torch.equal(a, cdf.gather(1, ref[:, None])[:, 0]) and torch.equal(b, cdf.gather(1, ref[:, None] + 1)[:, 0])

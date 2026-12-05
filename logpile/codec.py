@@ -34,7 +34,7 @@ class BatchCode:
 
 class ArithmeticCoder:
     def __init__(self, lm, tokenizer=None, precision="fp32", window=None, keep=None, match=False, induction_lookup=0,
-                 chunk=0, parallel_zip=False):
+                 chunk=0, parallel_zip=False, sink=0, shift=False):
         """window: max cached tokens before the context is rebuilt (default: the
         model's position limit, if it declares one). keep: tokens retained when
         rebuilding (default: 3/4 of the window). match: mix in a token match
@@ -48,7 +48,14 @@ class ArithmeticCoder:
         adds). parallel_zip: patch the model with logpile.invariant (fixed-order
         CPU kernels, prefill == decode bitwise) so compress() scores each context
         window in one forward; decompress() is the ordinary sequential decode
-        (see logpile/prefill.py). All six are part of the format."""
+        (see logpile/prefill.py). sink: S >= 1 keeps the first S fed tokens (the
+        start token and the beginning of the text) in every rebuilt context, as
+        the attention sinks of StreamingLLM (arXiv 2309.17453): a rebuild keeps
+        those S plus the last keep - 1 - S fed tokens. shift: instead of rebuilding the
+        cache with a prefill of the kept tokens, drop the others from it and rotate the
+        kept keys back to their new positions (rotary-position models only; see
+        PreallocLayer.shift), so a full window costs no forward. All eight are part of
+        the format."""
         if precision not in {"fp32", "int8"}:
             raise ValueError("precision must be fp32 or int8")
         self.precision = precision
@@ -79,6 +86,15 @@ class ArithmeticCoder:
             if not 2 <= keep < window:
                 raise ValueError("Need 2 <= keep < window")
         self.window, self.keep, self.match = window, keep, bool(match)
+        if sink and (window is None or not 1 <= sink < keep - 1 or induction_lookup or chunk):
+            raise ValueError("sink needs a window, 1 <= sink < keep - 1, and no induction_lookup or chunk")
+        self.sink = int(sink)
+        self.shift = bool(shift)
+        self._inv_freq = None
+        if self.shift:
+            if window is None or induction_lookup or chunk:
+                raise ValueError("shift needs a window and no induction_lookup or chunk")
+            self._inv_freq = _rope_inv_freq(lm)
         if induction_lookup and (induction_lookup < 2 or match):
             raise ValueError("induction_lookup must be 0 or >= 2, and is not combined with match")
         if induction_lookup and window is not None and keep - 1 + induction_lookup > window:
@@ -107,6 +123,10 @@ class ArithmeticCoder:
             self.batch_profile += f"+chunk{self.chunk}"
         if self.parallel_zip:
             self.batch_profile += "+invariant"
+        if self.shift:
+            if not self.plain_cache:
+                raise ValueError("shift needs a plain key/value cache")
+            self.batch_profile += "+shift"
 
     def _prefill(self, histories):
         """Build a fresh cache from equal-length token histories (one forward)."""
@@ -115,6 +135,19 @@ class ArithmeticCoder:
                 input_ids=torch.tensor(histories), past_key_values=self._new_cache(), use_cache=True
             )
         return out.past_key_values
+
+    def _slide(self, histories, cache):
+        """The window is full: keep the first `sink` and the last keep - 1 - sink fed tokens. Returns the new histories and
+        cache: a prefill of them, or (shift) the same cache with the others dropped and the kept keys re-positioned."""
+        s, n = self.sink, len(histories[0])
+        start = n - (self.keep - 1 - s)
+        histories = [h[:s] + h[start:] for h in histories]
+        if not self.shift:
+            return histories, self._prefill(histories)
+        angle = (start - s) * self._inv_freq
+        emb = torch.cat((angle, angle))
+        cache.shift(s, start, emb.cos(), emb.sin())
+        return histories, cache
 
     def _new_cache(self):
         """PreallocCache for models whose cache is plain key/value layers; otherwise None (the model builds its own
@@ -319,17 +352,19 @@ class ArithmeticCoder:
     _MAGIC = b"LC\x03"
 
     def _flags(self):
-        return (self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2) | (self.parallel_zip << 3)
+        return ((self.precision != "fp32") | (self.match << 1) | (bool(self.chunk) << 2) | (self.parallel_zip << 3)
+                | (bool(self.sink) << 4) | (self.shift << 5))
 
     def to_bytes(self, batch):
-        """Container: magic, flags (int8, match, chunked, parallel_zip), window, keep,
-        induction lookup K (the chunk size C when chunked), stream count, then per
+        """Container: magic, flags (int8, match, chunked, parallel_zip, sink, shift), window, keep,
+        induction lookup K (the chunk size C when chunked), the sink size S (only when
+        the sink flag is set), stream count, then per
         stream (tokens, 8 * bytes + padding) as varints, then the payloads."""
         if batch.inference != self.batch_profile or batch.profile != PROFILE:
             raise ValueError("Incompatible arithmetic or inference profile")
         out = bytearray(self._MAGIC)
         out.append(self._flags())
-        for value in (self.window or 0, self.keep or 0, self.chunk or self.induction_lookup, len(batch.codes)):
+        for value in (self.window or 0, self.keep or 0, self.chunk or self.induction_lookup) + ((self.sink,) if self.sink else ()) + (len(batch.codes),):
             out += _varint(value)
         for code in batch.codes:
             out += _varint(code.token_count) + _varint(8 * len(code.data) + code.padding)
@@ -341,13 +376,17 @@ class ArithmeticCoder:
         if data[:3] != self._MAGIC:
             raise ValueError("Not a logpile container")
         if data[3] != self._flags():
-            raise ValueError("Container was written with another precision, match, chunk or parallel_zip setting")
+            raise ValueError("Container was written with another precision, match, chunk, parallel_zip, sink or shift setting")
         pos = 4
         window, pos = _read_varint(data, pos)
         keep, pos = _read_varint(data, pos)
         induction_lookup, pos = _read_varint(data, pos)
         if (window or None, keep or None, induction_lookup) != (self.window, self.keep, self.chunk or self.induction_lookup):
             raise ValueError("Container was written with another window or induction lookup setting")
+        if self.sink:
+            sink, pos = _read_varint(data, pos)
+            if sink != self.sink:
+                raise ValueError("Container was written with another sink size")
         count, pos = _read_varint(data, pos)
         meta = []
         for _ in range(count):
@@ -361,6 +400,21 @@ class ArithmeticCoder:
         if pos != len(data):
             raise ValueError("Trailing or missing container bytes")
         return BatchCode(tuple(codes), count, PROFILE, self.batch_profile)
+
+
+def _rope_inv_freq(lm):
+    """float64 inverse frequencies of the model's plain rotary embedding (rope_type default, no attention scaling, full head
+    dimension), for re-positioning cached keys; ValueError for other position schemes (e.g. GPT-2's learned positions)."""
+    mods = [m for m in lm.modules() if hasattr(m, "inv_freq")]
+    if len(mods) != 1:
+        raise ValueError("shift needs exactly one rotary embedding (rotary-position models only)")
+    m = mods[0]
+    if getattr(m, "rope_type", "default") != "default" or getattr(m, "attention_scaling", 1.0) != 1.0:
+        raise ValueError("shift supports plain rotary embeddings only")
+    head_dim = getattr(lm.config, "head_dim", None) or lm.config.hidden_size // lm.config.num_attention_heads
+    if 2 * m.inv_freq.numel() != head_dim:
+        raise ValueError("shift needs rotary embeddings over the full head dimension")
+    return m.inv_freq.detach().to(torch.float64).cpu()
 
 
 def _plain_cache(lm):

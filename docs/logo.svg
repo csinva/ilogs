@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" role="img" aria-label="logpile">
+  <title>logpile</title>
+  <!-- a pile of three logs seen end-on; the growth rings double as lines of text -->
+  <g transform="translate(18 10)">
+    <g>
+      <circle cx="46" cy="98" r="40" fill="#f47230"/>
+      <circle cx="46" cy="98" r="29" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+      <circle cx="46" cy="98" r="17" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+      <circle cx="46" cy="98" r="5" fill="#fff" fill-opacity=".75"/>
+    </g>
+    <g>
+      <circle cx="130" cy="98" r="40" fill="#257de0"/>
+      <circle cx="130" cy="98" r="29" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+      <circle cx="130" cy="98" r="17" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+      <circle cx="130" cy="98" r="5" fill="#fff" fill-opacity=".75"/>
+    </g>
+    <g>
+      <circle cx="88" cy="40" r="40" fill="#1b3a5c"/>
+      <circle cx="88" cy="40" r="29" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
+      <circle cx="88" cy="40" r="17" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
+      <circle cx="88" cy="40" r="5" fill="#fff" fill-opacity=".75"/>
+    </g>
+  </g>
+  <text x="208" y="108" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="84" font-weight="700" letter-spacing="-2"><tspan fill="#1b3a5c">log</tspan><tspan fill="#f47230">pile</tspan></text>
+</svg>

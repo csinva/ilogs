@@ -12,7 +12,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 import logpile
 
-try:  # the original, from logpile/reference/gptzip (pip install -e logpile/reference/gptzip)
+try:  # the original: pip install git+https://github.com/jxmorris12/gptzip@1c3a8e7
     import gptzip
 except ImportError:
     gptzip = None
@@ -42,7 +42,7 @@ for k in [0] + args.induction_lookup:
     configs.append((name, c.compress, c.decompress, len))
 
 rows = []
-files = sorted(Path("data/sample_texts").glob("*.log")) + [Path("data/sample_texts/gptzip_README.md")]
+files = sorted(Path("data/sample_texts").glob("*.log"))
 for f in files:
     text = f.read_bytes()[: args.bytes].decode("utf-8", "ignore")
     row = {"file": f.name, "bytes": len(text.encode()), "tokens": len(tok.encode(text))}

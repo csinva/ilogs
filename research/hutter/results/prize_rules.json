@@ -1,0 +1,7 @@
+{
+ "source": ["http://prize.hutter1.net/hrules.htm", "http://prize.hutter1.net/"],
+ "fetched_et": "2026-12-04",
+ "rule": "Award = Z*(L-S)/L; S = size of the decompressor + archive (see hrules.htm); L = previous record; Z = 500000 EUR; minimum award 1% of Z (the 5000/day increase of L is commented out on the rules page). A p% prize needs S <= (1-p/100)*L.",
+ "Z_eur": 500000,
+ "record": {"name": "fx2-cmix-T", "author": "Vladimir Ivanov", "date": "2026-07-24", "S": 100424672}
+}

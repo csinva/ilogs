@@ -116,35 +116,6 @@
     "dec_s": 2.76,
     "roundtrip": true
    }
-  },
-  {
-   "file": "gptzip_README.md",
-   "bytes": 2000,
-   "tokens": 589,
-   "gptzip (orig)": {
-    "size": 320,
-    "enc_s": 4.84,
-    "dec_s": 4.87,
-    "roundtrip": true
-   },
-   "logpile sequential": {
-    "size": 334,
-    "enc_s": 4.85,
-    "dec_s": 4.87,
-    "roundtrip": true
-   },
-   "logpile induction lookup K=8": {
-    "size": 335,
-    "enc_s": 4.08,
-    "dec_s": 4.11,
-    "roundtrip": true
-   },
-   "logpile induction lookup K=16": {
-    "size": 335,
-    "enc_s": 4.0,
-    "dec_s": 4.02,
-    "roundtrip": true
-   }
   }
  ]
 }

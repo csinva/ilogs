@@ -286,3 +286,5 @@ table tr.modelsep > td {
 /* numeric diffs against a reference: blue up, red down (report 16 section 8) */
 .pos { color:var(--accent); }
 .neg { color:var(--bad); }
+/* a tinted column (e.g. the ratio columns of report 01 Table 3): td class=rc */
+td.rc { background:#eef3fa; } tr.ref td.rc { background:#dfe7f1; }

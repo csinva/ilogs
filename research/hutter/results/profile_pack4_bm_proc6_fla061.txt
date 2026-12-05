@@ -1,0 +1,86 @@
+wall 1.345 s for 2 steps, summed GPU kernel time 2.915 s (GPU busy <= 216.7%)
+----------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                                  Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+----------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                       DistributedDataParallel.forward         0.00%       0.000us         0.00%       0.000us       0.000us     449.944ms        36.64%     449.944ms     112.486ms             4  
+                                              ChunkKDAFunctionBackward         2.30%      34.859ms         3.38%      51.329ms       1.426ms     327.065ms        26.64%     329.812ms       9.161ms            36  
+                                                              aten::mm         1.61%      24.449ms         4.01%      60.855ms      42.736us     247.416ms        20.15%     247.416ms     173.747us          1424  
+                                                      ChunkKDAFunction         2.03%      30.789ms         3.53%      53.555ms       1.488ms     141.143ms        11.49%     145.075ms       4.030ms            36  
+                                            chunk_kda_bwd_kernel_intra         0.00%       0.000us         0.00%       0.000us       0.000us     132.190ms        10.77%     132.190ms       3.672ms            36  
+                                          CausalConv1dFunctionBackward         1.86%      28.220ms         2.59%      39.315ms     364.027us      99.571ms         8.11%     102.316ms     947.372us           108  
+                               flash_attn::_flash_attn_varlen_backward         0.07%       1.110ms         0.10%       1.499ms     124.886us      86.171ms         7.02%      86.171ms       7.181ms            12  
+                                              causal_conv1d_bwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      82.335ms         6.71%      82.335ms     762.363us           108  
+void flash::flash_bwd_dq_dk_dv_loop_seqk_parallel_kernel<Flash_bwd_...         0.00%       0.000us         0.00%       0.000us       0.000us      76.747ms         6.25%      76.747ms       6.396ms            12  
+                                          chunk_kda_bwd_kernel_wy_dqkg         0.00%       0.000us         0.00%       0.000us       0.000us      72.655ms         5.92%      72.655ms       2.018ms            36  
+                        nvjet_sm90_tst_192x192_64x3_1x2_h_bz_coopB_NNN         0.00%       0.000us         0.00%       0.000us       0.000us      71.159ms         5.80%      71.159ms     176.137us           404  
+                                               chunk_kda_fwd_kernel_wy         0.00%       0.000us         0.00%       0.000us       0.000us      51.526ms         4.20%      51.526ms     715.635us            72  
+                        nvjet_sm90_tst_192x192_64x4_1x2_h_bz_coopB_TNN         0.00%       0.000us         0.00%       0.000us       0.000us      51.123ms         4.16%      51.123ms     163.854us           312  
+triton_poi_fused__unsafe_view_mul_pow_relu_threshold_backward_view_...         0.02%     281.339us         0.03%     526.881us      10.977us      37.890ms         3.09%      37.890ms     789.377us            48  
+triton_poi_fused__unsafe_view_mul_pow_relu_threshold_backward_view_...         0.00%       0.000us         0.00%       0.000us       0.000us      37.890ms         3.09%      37.890ms     789.377us            48  
+                                              causal_conv1d_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      35.742ms         2.91%      35.742ms     165.470us           216  
+                                              chunk_kda_fwd_kernel_h_o         0.00%       0.000us         0.00%       0.000us       0.000us      34.616ms         2.82%      34.616ms     961.555us            36  
+                                           chunk_kda_bwd_kernel_dhu_dv         0.00%       0.000us         0.00%       0.000us       0.000us      34.489ms         2.81%      34.489ms     958.040us            36  
+                         nvjet_sm90_tst_96x64_64x8_2x1_v_bz_splitK_NTN         0.00%       0.000us         0.00%       0.000us       0.000us      31.996ms         2.61%      31.996ms     166.647us           192  
+                             chunk_kda_fwd_kernel_intra_token_parallel         0.00%       0.000us         0.00%       0.000us       0.000us      31.628ms         2.58%      31.628ms     878.542us            36  
+                                flash_attn::_flash_attn_varlen_forward         0.07%       1.012ms         0.09%       1.379ms     114.901us      31.108ms         2.53%      31.108ms       2.592ms            12  
+void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, ...         0.00%       0.000us         0.00%       0.000us       0.000us      31.108ms         2.53%      31.108ms       2.592ms            12  
+void at::native::vectorized_elementwise_kernel<8, at::native::CUDAF...         0.00%       0.000us         0.00%       0.000us       0.000us      26.612ms         2.17%      26.612ms     170.589us           156  
+                        chunk_gated_delta_rule_fwd_kernel_h_blockdim64         0.00%       0.000us         0.00%       0.000us       0.000us      24.830ms         2.02%      24.830ms     689.709us            36  
+                                                            aten::add_         0.21%       3.151ms         1.38%      21.002ms      31.068us      22.184ms         1.81%      22.184ms      32.816us           676  
+                                                           aten::copy_         0.35%       5.270ms         8.02%     121.770ms      81.397us      19.556ms         1.59%      19.574ms      13.084us          1496  
+                              triton_poi_fused__unsafe_view_pow_relu_2         0.01%     219.405us         0.03%     386.897us      10.747us      19.165ms         1.56%      19.165ms     532.361us            36  
+                              triton_poi_fused__unsafe_view_pow_relu_2         0.00%       0.000us         0.00%       0.000us       0.000us      19.165ms         1.56%      19.165ms     532.361us            36  
+                                                     l2norm_bwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      18.704ms         1.52%      18.704ms     259.779us            72  
+                                           Torch-Compiled Region: 27/1         1.07%      16.297ms         1.21%      18.342ms     169.834us      18.506ms         1.51%      18.506ms     171.349us           108  
+                                  chunk_kda_fwd_kernel_intra_sub_chunk         0.00%       0.000us         0.00%       0.000us       0.000us      18.354ms         1.49%      18.354ms     509.845us            36  
+                 nvjet_sm90_tst_192x128_64x5_1x2_h_bz_coopB_splitK_NTT         0.00%       0.000us         0.00%       0.000us       0.000us      17.670ms         1.44%      17.670ms     368.117us            48  
+                                                             aten::mul         0.32%       4.846ms         1.34%      20.279ms      23.363us      17.644ms         1.44%      17.644ms      20.327us           868  
+                 nvjet_sm90_tst_128x192_64x5_2x1_v_bz_coopB_splitK_NTN         0.00%       0.000us         0.00%       0.000us       0.000us      17.492ms         1.42%      17.492ms     364.412us            48  
+                        nvjet_sm90_tst_192x192_64x4_2x1_v_bz_coopB_TNN         0.00%       0.000us         0.00%       0.000us       0.000us      17.119ms         1.39%      17.119ms     356.651us            48  
+triton_per_fused__fused_rms_norm__fused_rms_norm_backward__to_copy_...         0.05%     686.828us         0.10%       1.574ms      43.719us      16.631ms         1.35%      16.631ms     461.974us            36  
+triton_per_fused__fused_rms_norm__fused_rms_norm_backward__to_copy_...         0.00%       0.000us         0.00%       0.000us       0.000us      16.631ms         1.35%      16.631ms     461.974us            36  
+                                        Memcpy HtoD (Pinned -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us      15.621ms         1.27%      15.621ms       1.953ms             8  
+                                   chunk_gate_cumsum_fwd_vector_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      15.000ms         1.22%      15.000ms     208.333us            72  
+                        nvjet_sm90_tst_64x64_64x13_1x1_h_bz_splitK_NTT         0.00%       0.000us         0.00%       0.000us       0.000us      14.941ms         1.22%      14.941ms     103.760us           144  
+                                      chunk_kda_fwd_kernel_inter_solve         0.00%       0.000us         0.00%       0.000us       0.000us      13.592ms         1.11%      13.592ms     377.560us            36  
+                                        LayerNormGatedFunctionBackward         0.40%       6.096ms         0.91%      13.744ms     381.788us      13.078ms         1.07%      13.274ms     368.729us            36  
+                                           layer_norm_gated_bwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      13.078ms         1.07%      13.078ms     363.282us            36  
+                   triton_per_fused__fused_rms_norm__to_copy_add_mul_0         0.05%     756.104us         0.07%       1.067ms      22.228us      12.171ms         0.99%      12.171ms     253.556us            48  
+                   triton_per_fused__fused_rms_norm__to_copy_add_mul_0         0.00%       0.000us         0.00%       0.000us       0.000us      12.171ms         0.99%      12.171ms     253.556us            48  
+----------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 1.518s
+Self CUDA time total: 1.228s
+
+
+CPU self time
+----------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                                  Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+----------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                 cudaStreamSynchronize        41.26%     626.066ms        41.26%     626.131ms       4.231ms       0.000us         0.00%       8.795ms      59.425us           148  
+                                                   Command Buffer Full        13.31%     201.927ms        13.31%     201.942ms     405.506us      64.160us         0.01%      64.160us       0.129us           498  
+                                                       cudaMemcpyAsync         7.22%     109.536ms         7.22%     109.537ms      92.358us       0.000us         0.00%       0.000us       0.000us          1186  
+                                                      cudaLaunchKernel         3.49%      53.038ms         3.89%      58.964ms      15.582us       0.000us         0.00%      57.696us       0.015us          3784  
+                                                        cuLaunchKernel         2.66%      40.427ms         2.66%      40.427ms      18.613us       0.000us         0.00%       0.000us       0.000us          2172  
+                                              ChunkKDAFunctionBackward         2.30%      34.859ms         3.38%      51.329ms       1.426ms     327.065ms        26.64%     329.812ms       9.161ms            36  
+                                                      ChunkKDAFunction         2.03%      30.789ms         3.53%      53.555ms       1.488ms     141.143ms        11.49%     145.075ms       4.030ms            36  
+                                                      cuLaunchKernelEx         1.93%      29.351ms         1.93%      29.351ms      11.385us       0.000us         0.00%       0.000us       0.000us          2578  
+                                          CausalConv1dFunctionBackward         1.86%      28.220ms         2.59%      39.315ms     364.027us      99.571ms         8.11%     102.316ms     947.372us           108  
+                                                              aten::mm         1.61%      24.449ms         4.01%      60.855ms      42.736us     247.416ms        20.15%     247.416ms     173.747us          1424  
+                                              TorchDynamo Cache Lookup         1.35%      20.473ms         1.35%      20.473ms      12.423us       0.000us         0.00%       0.000us       0.000us          1648  
+                                              CompiledFunctionBackward         1.29%      19.576ms         8.81%     133.714ms     393.278us       0.000us         0.00%     363.000ms       1.068ms           340  
+                                           Torch-Compiled Region: 27/1         1.07%      16.297ms         1.21%      18.342ms     169.834us      18.506ms         1.51%      18.506ms     171.349us           108  
+                                                      CompiledFunction         0.90%      13.677ms         4.32%      65.489ms     192.615us       0.000us         0.00%     180.239ms     530.116us           340  
+                                                       cudaMemsetAsync         0.70%      10.691ms         1.19%      17.993ms      16.008us       0.000us         0.00%      13.184us       0.012us          1124  
+## Call CompiledFxGraph frz7fjctiyg7dy53uywzugtivnzamki3uriflxyeie4...         0.47%       7.200ms         1.69%      25.708ms     714.110us       0.000us         0.00%      45.783ms       1.272ms            36  
+                                AOTDispatcher Runtime Wrapper Prologue         0.42%       6.299ms         0.47%       7.150ms       7.208us       0.000us         0.00%       0.000us       0.000us           992  
+                                                   cudaLaunchKernelExC         0.41%       6.205ms         0.41%       6.205ms      13.036us       0.000us         0.00%       0.000us       0.000us           476  
+                                        LayerNormGatedFunctionBackward         0.40%       6.096ms         0.91%      13.744ms     381.788us      13.078ms         1.07%      13.274ms     368.729us            36  
+autograd::engine::evaluate_function: torch::autograd::AccumulateGra...         0.40%       6.034ms         3.35%      50.807ms      63.828us       0.000us         0.00%       1.745ms       2.193us           796  
+                                           Torch-Compiled Region: 19/1         0.39%       5.952ms        14.85%     225.295ms       2.086ms       0.000us         0.00%      19.780ms     183.151us           108  
+                                                           aten::empty         0.38%       5.719ms         0.38%       5.719ms       3.704us       0.000us         0.00%       0.000us       0.000us          1544  
+                                                   aten::empty_strided         0.37%       5.632ms         0.37%       5.632ms       3.629us       0.000us         0.00%       0.000us       0.000us          1552  
+## Call CompiledFxGraph f5yxsbr3eiwor5tolm6p7zgkymxim5jpjwzblw2ielu...         0.36%       5.466ms         0.93%      14.060ms     390.560us       0.000us         0.00%      17.130ms     475.833us            36  
+                                           Torch-Compiled Region: 37/0         0.35%       5.276ms         0.60%       9.154ms     254.291us       6.999ms         0.57%       6.999ms     194.406us            36  
+----------------------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 1.518s
+Self CUDA time total: 1.228s

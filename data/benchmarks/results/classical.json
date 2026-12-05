@@ -58,19 +58,5 @@
   "paq8px -8L": 633,
   "paq8px -8LT": 572,
   "zstd -19 + 16KB dict (held-out)": 642
- },
- {
-  "file": "gptzip_README.md",
-  "bytes": 3313,
-  "gzip -9": 1464,
-  "bzip2 -9": 1630,
-  "xz -9e": 1556,
-  "zstd --ultra -22 --long": 1459,
-  "brotli -q 11 -w 24": 1165,
-  "PPMd o32 (raw stream)": 1318,
-  "7z PPMd -mx9 (archive)": 1671,
-  "zpaq -m5 (archive)": 2370,
-  "paq8px -8L": 1181,
-  "paq8px -8LT": 926
  }
 ]

@@ -2,9 +2,9 @@
 # Parallel-forward zip on GPU (logpile/vllm_coder.py): zip in one batch-invariant prefill per segment, unzip by forced
 # decoding; size, zip / unzip time and round trip (data/benchmarks/vllm_zip.py). Qwen3-0.6B, one H100, vLLM 0.31.0
 # enroot image. Submit from the repo root:
-#   SETS=8k sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch           # smoke test
-#   SETS=8k,full sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch                       # Loghub (report 01 Table 4)
-#   SETS=none TAG=chat EXTRA="data/swe_chat/sample data/pairlogs/sample" sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch
+#   sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch            # default sets: loghub-8k swe_chat-8k pairlogs-8k loghub-full
+#   SETS="swe_chat-sessions pairlogs-sessions" sbatch reports/slurm_scripts/lp01_vllm_zip.sbatch   # 20-session chat samples
+# One results file per set (data/benchmarks/datasets.py); existing sets are skipped unless FORCE=1.
 #SBATCH --job-name=lp01-vllm-zip
 #SBATCH --partition=P4
 #SBATCH --nodes=1
@@ -34,13 +34,11 @@ trap cleanup EXIT
 echo "start $(TZ=America/New_York date) on $(hostname), $(lscpu | grep 'Model name' | sed 's/ \+/ /g')"
 enroot create -n "$CONT" "$SQSH"
 MODEL=$(ls -d $HF/hub/models--Qwen--Qwen3-0.6B/snapshots/*/ | head -1)
-EXTRA_ARGS=()
-for d in ${EXTRA:-}; do EXTRA_ARGS+=("$LC/$d"); done
 enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --env NVIDIA_VISIBLE_DEVICES=all --env HF_HOME=$HF --env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1 \
   --env VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0 --env VLLM_BATCH_INVARIANT=1 \
   --env VLLM_ENABLE_V1_MULTIPROCESSING=0 --env PYTHONPATH=$LC --env SLURM_JOB_ID=$SLURM_JOB_ID \
   --mount /data20:/data20 --mount /data19:/data19 --mount $LC:$LC --mount /dev/shm:/dev/shm \
   "$CONT" python3 $LC/data/benchmarks/vllm_zip.py --model "$MODEL" --name qwen3-0.6b --segment ${SEGMENT:-8192} \
-  --sets ${SETS:-8k,full} ${TAG:+--tag $TAG} ${EXTRA_ARGS:+--extra "${EXTRA_ARGS[@]}"}
+  ${SETS:+--sets $SETS} ${FORCE:+--force}
 echo "end $(TZ=America/New_York date)"

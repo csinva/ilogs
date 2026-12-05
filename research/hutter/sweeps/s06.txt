@@ -1,0 +1,12 @@
+# s06: whole stream (DATA=$R/train_data), 16 epochs of the train_6m schedule scaled, bf16, one 8-GPU node (WARM=1).
+# Noise floor: base12 with 3 init seeds. Careful looping vs the same budget: repeat the last 4 blocks (with / without
+# rank-256 per-pass adapters), repeat only the 3 KDA blocks 8-10 (cheaper on CPU than softmax layers) with rank-64
+# adapters, adapters alone, and 16 distinct layers (the parameter-for-parameter alternative).
+W16_base16	--epochs 16 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(16))" --set "mlp_weight_sharing_pattern=list(range(16))" --set "kimi_linear=[True,True,True,False]*4"
+W16_u12p4_a256	--epochs 16 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --adapters repeats:256
+W16_u12p4	--epochs 16 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[8,9,10,11]"
+W16_u12p3k_a64	--epochs 16 --set n_layers=15 --set "attention_weight_sharing_pattern=list(range(11))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(11))+[8,9,10,11]" --adapters repeats:64
+W16_base12_a64	--epochs 16 --adapters all:64
+W16_base12_s0	--epochs 16 --seed 0
+W16_base12_s1	--epochs 16 --seed 1
+W16_base12_s2	--epochs 16 --seed 2

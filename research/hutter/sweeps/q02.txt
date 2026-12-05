@@ -1,0 +1,9 @@
+# q02: longer continued QAT (q01: 4 ep -0.378 MB, 8 ep -0.447 MB, distill 0.5 adds ~0.02 MB at 4 ep); 16-epoch arms vs 8-epoch arms with distillation / lower lr
+q02_e16	--epochs 16 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e16_d05	--epochs 16 --distill 0.5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e16_d025	--epochs 16 --distill 0.25 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e16_lrh	--epochs 16 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e8_d05	--epochs 8 --distill 0.5 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e8_d025	--epochs 8 --distill 0.25 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e8_lrh	--epochs 8 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q02_e8_lr2x	--epochs 8 --lr 5e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score

@@ -1,5 +1,5 @@
 """Teaching demo of arithmetic coding with a fixed character model and a single float (from upstream gptzip's other/,
-jxm 2024-06-24; the original scripts are kept unchanged in logpile/reference/gptzip/other/).
+jxm 2024-06-24; github.com/jxmorris12/gptzip at commit 1c3a8e7).
 
 The whole message maps to one number in [0, 1): each character narrows the interval in proportion to its probability.
 A Python float holds about 53 bits, so this only round-trips short messages; logpile.ArithmeticCoder does the same with

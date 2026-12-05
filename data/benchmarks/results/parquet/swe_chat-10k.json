@@ -1,0 +1,59 @@
+{
+ "data": "swe_chat-10k",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "pyarrow": "26.0.1",
+ "rows": [
+  {
+   "file": "swe_chat_claude_code.jsonl",
+   "bytes": 10000,
+   "lines": 18,
+   "classical": {
+    "gzip -9": {
+     "bytes": 3436,
+     "zip_s": 0.00027779117226600647,
+     "unzip_s": 6.630271673202515e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 3316,
+     "zip_s": 0.05666990019381046,
+     "unzip_s": 0.00018037483096122742,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 3353,
+     "zip_s": 0.5179859530180693,
+     "unzip_s": 0.00991419330239296,
+     "roundtrip": true
+    }
+   },
+   "parquet": {}
+  },
+  {
+   "file": "swe_chat_codex.jsonl",
+   "bytes": 10000,
+   "lines": 1,
+   "classical": {
+    "gzip -9": {
+     "bytes": 4470,
+     "zip_s": 0.0004565976560115814,
+     "unzip_s": 7.553026080131531e-05,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 4420,
+     "zip_s": 0.05758778005838394,
+     "unzip_s": 0.00030484050512313843,
+     "roundtrip": true
+    },
+    "zstd --ultra -22 --long": {
+     "bytes": 4324,
+     "zip_s": 0.5338061358779669,
+     "unzip_s": 0.0040388889610767365,
+     "roundtrip": true
+    }
+   },
+   "parquet": {}
+  }
+ ]
+}

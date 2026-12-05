@@ -248,6 +248,8 @@ def make_shape_invariant(model, skip=()):
     `skip` names patch groups (keys of PATCHES) to leave stock, for ablations only."""
     if next(model.parameters()).dtype != torch.float32:
         raise ValueError("shape-invariant kernels are fp32 only")
+    if hasattr(model, "_logpile_shape_invariant"):  # already patched (e.g. a second codec on the same model)
+        return model._logpile_shape_invariant
     counts = {k: f(model) for k, f in PATCHES.items() if f is not None and k not in skip}
     if "attention" not in skip:
         _set_attention(model)

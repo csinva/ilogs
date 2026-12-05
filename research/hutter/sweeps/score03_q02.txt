@@ -1,0 +1,2 @@
+# score a QAT run whose in-job scoring was preempted
+qat_q02_e8_d025	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/qat/q02_e8_d025/model.tch --recipe training_recipes.cooldown
