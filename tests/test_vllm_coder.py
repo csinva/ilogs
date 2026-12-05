@@ -95,9 +95,9 @@ def test_v2_c_drafter_and_simulator():
             self.tokens = tokens
     a = S([1, 2, 3, 4, 5, 6, 7, 8, 9])
     b = S([2, 3, 4])
-    d = _CDrafter(4)
+    d = _CDrafter(4, pad=99)
     out, n = d.step([a, b])
-    assert n.tolist() == [0, 4] and out[1].tolist() == [5, 6, 7, 8]  # b's suffix "2 3 4" matches a; a has no earlier match
+    assert n.tolist() == [0, 4] and out[1].tolist() == [5, 6, 7, 8] and out[0].tolist() == [99] * 4  # b's suffix "2 3 4" matches a; a has no earlier match
     orders = np.array(_NgramDrafter.ORDERS, dtype=np.int32)
     toks = np.array([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3], dtype=np.int32)
     r, m = np.zeros(1, np.int32), np.zeros(len(toks), np.uint8)

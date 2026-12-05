@@ -325,6 +325,83 @@ DETERMINISM = [
      "the only sound cross-device route, but outside vLLM", "only if cross-device unzip becomes a requirement"),
 ]
 
+V2 = os.path.join(ROOT, "data/benchmarks/results/v2_profile")
+V2_WHAT = {"base": "v1 coder, drafts of up to 8 tokens (reference of its job)", "zn2": "ZN2: block-sum bounds (zip and unzip)",
+           "host": "N2: batched range-decoder calls", "sparse": "N2: force one logit per row", "cdraft": "N1/N2: drafter in C",
+           "skippad": "N1: drafter in C, skip padded rows", "plainbase": "no drafts (reference for the row below)",
+           "plainall": "no drafts, ZN2 + batched calls + one-logit forcing", "all": "all of the above (no N3)",
+           "allN3": "all + N3 (25% more segments, equal simulated rounds)", "allCG": "all + CUDA graphs up to 2,304 rows",
+           "allN3CG": "all + N3 + CUDA graphs up to 2,304 rows"}
+
+
+def v2_rows():
+    """{job letter: [(tag, {part: result})]} of results/v2_profile/*_<letter><i><name>__*.json (first 2 inputs, seg 8192)."""
+    import glob, re
+    out = {}
+    for f in sorted(glob.glob(os.path.join(V2, "*first2__seg8192*_[ABC][0-9]*__*.json"))):
+        m = re.search(r"_([ABC])(\d)([A-Za-z0-9]+)__", os.path.basename(f))
+        r = json.load(open(f))
+        out.setdefault(m.group(1), {}).setdefault((int(m.group(2)), m.group(3)), {})[r["part"]] = r
+    return {j: sorted(v.items()) for j, v in out.items()}
+
+
+def v2_section(n_tab):
+    """Sec. 7: each v2 change against the reference run of its own job."""
+    R = v2_rows()
+    if not R:
+        return ""
+    def gm(xs):
+        import math
+        return math.exp(sum(map(math.log, xs)) / len(xs))
+    def cell(new, ref, smaller=True, nd=0):
+        x = 100 * (new / ref - 1)
+        if abs(x) < 0.5 * 10 ** -nd:
+            return '<td class=sub>0%</td>'
+        good = x < 0 if smaller else x > 0
+        return f'<td class="dd {"pos" if good else "neg"}">{x:+.{nd}f}%</td>'
+    parts = ("enwik8", "pairlogs")
+    body = []
+    jobs = []
+    for j, rows in sorted(R.items()):
+        jobs.append(str(next(iter(rows[0][1].values())).get("slurm_job")))
+        body.append(f'<tr class=sep><td colspan=9>Job {j} (slurm {jobs[-1]})</td></tr>')
+        base = {}
+        for (i, name), d in rows:
+            ref_name = "plainbase" if name == "plainall" else ("base" if name != "plainbase" else None)
+            if name in ("base", "plainbase"):
+                base[name] = d
+            cells = []
+            for p in parts:
+                r = d.get(p)
+                if r is None:
+                    cells += ["<td class=sub>running</td>"] * 4; continue
+                b, ratio = r["batch"], gm([f["ratio"] for f in r["files"].values()])
+                ok = "" if b["roundtrip"] else " <b>round trip failed</b>"
+                ref = base.get(ref_name, {}).get(p) if ref_name else None
+                if ref is None or name in ("base", "plainbase"):
+                    cells += [f"<td>{ratio:.3f}</td>", f"<td>{b['zip_s']:.1f} s</td>", f"<td>{b['unzip_s']:.1f} s{ok}</td>",
+                              f"<td>{100 * b['unzip_mfu']:.2f}%</td>"]
+                else:
+                    rr = gm([f["ratio"] for f in ref["files"].values()])
+                    cells += [cell(ratio, rr, False, 1), cell(b["zip_s"], ref["batch"]["zip_s"]),
+                              cell(b["unzip_s"], ref["batch"]["unzip_s"]).replace("</td>", ok + "</td>"),
+                              f"<td>{100 * b['unzip_mfu']:.2f}%</td>"]
+            cls = " class=ref" if name in ("base", "plainbase") else ""
+            body.append(f"<tr{cls}><td>{V2_WHAT.get(name, name)}</td>{''.join(cells)}</tr>")
+    head = ("<thead><tr class=grp><th rowspan=2>change</th><th colspan=4>enwik8 (2 slices)</th><th colspan=4>PairLogsLong "
+            "(2 sessions)</th></tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th><th>unzip MFU</th>" * 2 + "</tr></thead>")
+    return (f'<h2 id=sec-7>7. ilogs v2 results</h2>'
+            f'<p>Each change of the plan (<a href="#sec-5-1">Sec. 5.1</a>: <a href="#idea-n1">N1</a>, <a href="#idea-n2">N2</a>, '
+            f'<a href="#idea-n3">N3</a> and <a href="#idea-zn2">ZN2</a>; not <a href="#idea-zn1">ZN1</a>) was implemented as a '
+            'switch of <code>ilogs.vllm_coder.VllmCoder</code> and timed on the first 2 inputs of each 1 MB part at 8,192-token '
+            'segments, against a reference run in the same job. Every change except N3 writes the same bytes; all round trips are checked.</p>'
+            f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> ilogs v2 changes, one H100 (vLLM 0.31.0, batch-invariant, '
+            'Qwen3-0.6B-Base in FP8, <code>gpu_memory_utilization</code> 0.92, minified JSON): ratio (original / compressed bytes, '
+            'geometric mean), zip and unzip wall time of the 2-input batch, and unzip MFU (2 &times; 0.6B FLOPs per token against '
+            '989 TFLOP/s). Shaded rows: the reference of each job, absolute values; other rows: change against it (blue: higher '
+            f'ratio or faster). Jobs {", ".join(jobs)}.</caption>{head}<tbody>{"".join(body)}</tbody></table>')
+
+
 def page():
     n = numbers()
     I = sorted(ideas(n), key=lambda x: x[6])  # by rank
@@ -483,6 +560,7 @@ host and engine seconds; repeat speed-only with batch invariance off, in bf16 an
 tokens used (<a href="#idea-zn4">ZN4</a>). This confirms ZN2 and sizes <a href="#idea-zn3">ZN3</a> and ZN4.</li>
 </ol>
 
+{v2_section(7)}
 <details><summary>Computational cost</summary><p>None: no jobs were run for this report. The numbers come from report 01
 (its Computational cost section lists the jobs) and report 02 (the pilot fine-tune, 1.8 node-hours). The review used one
 Claude Fable 5.2 agent session (read-only, no GPU).</p></details>

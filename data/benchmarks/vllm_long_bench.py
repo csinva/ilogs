@@ -18,7 +18,7 @@ One result file per part, segment length, primer and model: data/benchmarks/resu
 Run inside the vLLM 0.31 container (reports/slurm_scripts/il01_vllm_long.sbatch):
   python data/benchmarks/vllm_long_bench.py --model PATH --segment 2048 [--budget 16384] [--max-seqs 1024]
 """
-import argparse, json, os, sys, time
+import argparse, hashlib, json, os, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,6 +81,7 @@ def main():
         torch.cuda.synchronize(); t = time.time(); backs = coder.decompress_many(blobs); us = time.time() - t
         n = sum(toks)
         files = {k: dict(bytes=len(raw[k]), coded_bytes=len(x[k].encode()), minified=coded[k][1], tokens=nt,
+                         sha256=hashlib.sha256(b).hexdigest(),
                          segments=len(coder._segments(t)), zipped=len(b), ratio=len(raw[k]) / len(b),
                          roundtrip=bk == x[k] and (unminify(bk.encode()) if coded[k][1] else bk.encode()) == raw[k])
                  for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}

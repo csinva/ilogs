@@ -383,8 +383,10 @@ class _CDrafter:
     """_NgramDrafter in C (ilogs/native/draft.c): the same hash, orders and longest-match rule; one native call per step
     appends every request's new tokens, then drafts for each (the Python drafter interleaves the two per request)."""
 
-    def __init__(self, k):
-        self.k, self.cap = k, _native.drafter_new(k, np.array(_NgramDrafter.ORDERS, dtype=np.int32))
+    def __init__(self, k, pad):
+        """pad: the id that fills rows without a real draft (the start token, which unzip never decodes, so a padded row
+        never matches by chance and costs no extra search wave)."""
+        self.k, self.pad, self.cap = k, pad, _native.drafter_new(k, np.array(_NgramDrafter.ORDERS, dtype=np.int32))
         self.sid, self.pushed = {}, {}
 
     def step(self, streams):
@@ -400,6 +402,7 @@ class _CDrafter:
         toks = np.fromiter((x for t in new for x in t), dtype=np.int32, count=int(offs[-1]))
         out = np.empty((n, self.k), dtype=np.int64); nreal = np.empty(n, dtype=np.int32)
         _native.drafter_step(self.cap, sids, toks, offs, out, nreal)
+        out[np.arange(self.k)[None, :] >= nreal[:, None]] = self.pad
         return out, nreal
 
     @property
@@ -804,11 +807,12 @@ class VllmCoder:
             if DEBUG and dbg and dbg[0] in _REF:
                 _UNZIP[key].ref, _UNZIP[key].ctx = _REF[dbg[0]], len(ctx)
             prompts.append(TokensPrompt(prompt_token_ids=[self.start] + list(ctx)))
+            # temperature 0 (greedy, no logprobs) is required: sparse_mask forces a row only through its argmax
             params.append(self.SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True, detokenize=False,
                                               skip_special_tokens=False, extra_args={"ilogs_unzip": key}))
             owners.append((i, key))
         _NREAL.clear()
-        _SPEC["drafter"] = (None if not self.spec else _CDrafter(self.spec) if _OPT.get("drafter") == "c"
+        _SPEC["drafter"] = (None if not self.spec else _CDrafter(self.spec, self.start) if _OPT.get("drafter") == "c"
                             else _NgramDrafter(self.spec, self.spec_scope))
         outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
         if _SPEC["drafter"] is not None:
