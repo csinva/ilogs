@@ -55,6 +55,13 @@ p.add_argument('--log-every', type=int, default=50)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--clamp-latent', type=float, default=0, help='on a fresh start, clamp every quantized weight to +-K steps of its kept scale (K=7 with a wider grid keeps the 15-level function exactly)')
 p.add_argument('--scale-mult', action='append', default=[], help="REGEX=F: on a fresh start, multiply every *.quantize_weight.scale whose name matches REGEX by F (re-fit the kept 15-level steps to fewer levels)")
+p.add_argument('--rate-lambda', type=float, default=0.0, help='qat_extras: rate term, nats/token per int4 weight bit (true exchange rate 3.1e-9)')
+p.add_argument('--osc-freeze', default='', help="qat_extras: 'A:B' freeze weights whose oscillation frequency exceeds a threshold annealed from A to B")
+p.add_argument('--osc-ema', type=float, default=0.02, help='qat_extras: EMA momentum of the oscillation frequency and of the codes')
+p.add_argument('--freeze-bias', type=float, default=0.0, help='qat_extras: shift the rounding threshold of a frozen weight by this much toward the cheaper code')
+p.add_argument('--osc-damp', type=float, default=0.0, help='qat_extras: oscillation damping, final RMS relative to the loss gradient per tensor')
+p.add_argument('--osc-log', action='store_true', help='qat_extras: only log oscillation statistics')
+p.add_argument('--swa-frac', type=float, default=0.0, help='qat_extras: save the average of the parameters over this last fraction of the steps')
 p.add_argument('--score', action='store_true', help='at the end, score <out>/model.tch on --data with the cooldown recipe (score_model.py)')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -156,6 +163,12 @@ if ck:
     model.load_state_dict(ck['model']); opt.second_order.load_state_dict(ck['muon']); opt.adamw.load_state_dict(ck['adamw'])
     start_step, prev_elapsed = ck['step'], ck['elapsed_s']
     print(f'resumed from step {start_step}', flush=True)
+ex = None
+if args.rate_lambda or args.osc_freeze or args.osc_damp or args.osc_log or args.swa_frac:
+    import qat_extras
+    ex = qat_extras.Extras(model, args)
+    if ck:
+        ex.load_state_dict(ck['extras'])
 
 
 def loss_fn(m, mb):
@@ -190,19 +203,26 @@ for batch in it:
         loss, ce = (out, out.detach()) if teacher is None else out
         (loss / data.gradient_accumulation_steps).backward()
         tot_ce += ce; unmasked += mb.loss_mask.sum(); toks += mb.input_tokens.numel()
+    if ex:
+        ex.pre_step(batch.fraction_done / stop_frac, float(unmasked), data.gradient_accumulation_steps)
     opt.step(); opt.zero_grad()
+    if ex:
+        ex.post_step(batch.fraction_done / stop_frac)
     if step == start_step + 20:
         torch.cuda.synchronize(); t_meas, toks_meas = time.perf_counter(), toks
     if step % args.log_every == 0 or batch.is_last:
         rec = dict(step=step, frac=batch.fraction_done / stop_frac, lr_mult=lrs.multiplier, loss=float(tot_ce / unmasked))
+        if ex:
+            rec.update(ex.log())
         log.write(json.dumps(rec) + '\n'); log.flush(); print(json.dumps(rec), flush=True)
     step += 1
     if args.ckpt_every and step % args.ckpt_every == 0 and not batch.is_last:
         torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
-                        elapsed_s=prev_elapsed + time.perf_counter() - t_start), CK + '.tmp')
+                        elapsed_s=prev_elapsed + time.perf_counter() - t_start, **(dict(extras=ex.state_dict()) if ex else {})), CK + '.tmp')
         os.replace(CK + '.tmp', CK)
 torch.cuda.synchronize()
 t_end = time.perf_counter()
+ex_res = ex.finalize() if ex else {}
 torch.save(model.state_dict(), f'{args.out}/model.tch')
 try:
     it.close()
@@ -213,6 +233,11 @@ res = dict(vars(args), steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            tokens_per_s=(toks - toks_meas) / (t_end - t_meas) if t_meas else float('nan'),
            weight_bytes=counts.total.bytes, weight_bits_hist={str(c.bits_per_parameter): c.n_parameters for c in counts.total.counts}, params=sum(q.numel() for q in model.parameters()),
            job=os.environ.get('SLURM_JOB_ID', ''))
+try:  # weight_bytes is nominal (log2(levels) bits per weight); int4_code_bytes is the entropy of the deployed codes
+    import qat_extras
+    res.update(qat_extras.int4_code_stats(model), **ex_res)
+except Exception as e:
+    print('int4_code_stats:', repr(e), flush=True)
 print('RESULT ' + json.dumps(res, default=str), flush=True)
 # result.json marks the run done for the sweep launcher: written after scoring, so a preemption during scoring reruns it
 write_result = lambda: json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1, default=str)
