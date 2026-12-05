@@ -1,8 +1,8 @@
-"""Aggregate gpt2_small.py runs (+ code_check.py) into data/congruent/results/gpt2_small_summary.{json,md}."""
+"""Aggregate gpt2_small.py runs (+ code_check.py) into research/congruent_decoding/results/gpt2_small_summary.{json,md}."""
 import glob, json, os, statistics as st, sys
 
 RUNS = sys.argv[1] if len(sys.argv) > 1 else "/data20/chandan.singh/runs/gpt2_small"
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "congruent", "results")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 V = ["base", "poe1", "poe2", "poe4", "argmax", "small"]
 KEYS = ["bits_per_token_gpt2", "bits_per_token_gpt2xl", "bits_per_byte_gpt2", "ppl_gpt2xl", "rep4", "nucleus_size",
         "pick_is_big_argmax", "tokens_per_s"]

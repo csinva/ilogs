@@ -1,16 +1,16 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Congruent decoding, GPT-2 scale</title><link rel=stylesheet href="theme.css">
+<title>Congruent decoding, GPT-2 scale</title><link rel=stylesheet href="../../../reports/theme.css">
 <style>.wide{overflow-x:auto} .dd{font-size:.68rem;color:var(--text-2);font-weight:400} .dd.pos{color:var(--accent)} .dd.neg{color:var(--bad)}
 td.note{color:var(--text-3)} pre.ex{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;max-height:14em;overflow:auto}</style></head><body>
-<nav class=topnav><a href="index.html">&larr; All reports</a> &middot; <a href="https://github.com/csinva/logpile/blob/main/logpile/congruent/README.md">congruent decoding plan</a></nav>
-<h1>02. Congruent decoding at GPT-2 scale: GPT-2-XL regularized by GPT-2</h1>
+<nav class=topnav><a href="../../../reports/index.html">&larr; All reports</a> &middot; <a href="https://github.com/csinva/logpile/blob/main/research/congruent_decoding/README.md">congruent decoding plan</a></nav>
+<h1>01. Congruent decoding at GPT-2 scale: GPT-2-XL regularized by GPT-2</h1>
 <p class=box><b>Summary.</b> Congruent decoding lets GPT-2 choose among GPT-2-XL's nucleus tokens. It cuts the cost of coding the generated text
 with GPT-2 from 2.79 to 0.30-0.57 bits per token
 (5x to 9x smaller), but 88% to 96% of its continuations collapse into
 repetition loops, against 21% for plain nucleus sampling, so most of the gain comes from degenerate text. LAMBADA accuracy does not drop
 (33.1% for nucleus sampling, 33.3% to 38.9% congruent).
 Plain arithmetic coding with GPT-2 already works well: 9.1x on GPT-2-XL text, against 2.9x for gzip
-and 3.6x for brotli. Generated 2026-12-03 11:53 ET.</p>
+and 3.6x for brotli. Generated 2026-12-04 22:43 ET.</p>
 <ul class=lead>
 <li><b>Arithmetic coding with the small model works</b>: real logpile output matches the ideal code length within 2 bytes per continuation, and all 60 round trips decode exactly (<a href="#tab-2">Table 2</a>).</li>
 <li><b>Congruent decoding compresses by degenerating</b> at this scale (<a href="#fig-1">Fig. 1</a>, <a href="#tab-1">Table 1</a>). gzip also shrinks its output about 4x more than nucleus samples, which points to repetition and not to text that is only easier for GPT-2.</li>
@@ -83,17 +83,17 @@ reweighting makes sampling more mode-seeking. On 256-token continuations they mo
 <pre>
 cd /data/chandan.singh/misc/logpile    # venv .venv -> /data20/chandan.singh/venvs/logpile (uv; torch, transformers, datasets, zstandard, brotli, pip install -e .)
 export HF_HOME=/data20/chandan.singh/.cache/huggingface
-bash logpile/congruent/run_gpt2_grid.sh                                   # 12 gen + 7 LAMBADA runs on 8 GPUs -> /data20/chandan.singh/runs/gpt2_small
-.venv/bin/python -m logpile.congruent.code_check --runs /data20/chandan.singh/runs/gpt2_small --n 10 --procs 32 --out data/congruent/results/gpt2_small_code_check.json
-.venv/bin/python -m logpile.congruent.summarize_gpt2 && .venv/bin/python -m logpile.congruent.report_02   # this report + reports/index.html
+bash research/congruent_decoding/run_gpt2_grid.sh                                   # 12 gen + 7 LAMBADA runs on 8 GPUs -> /data20/chandan.singh/runs/gpt2_small
+.venv/bin/python research/congruent_decoding/code_check.py --runs /data20/chandan.singh/runs/gpt2_small --n 10 --procs 32 --out research/congruent_decoding/results/gpt2_small_code_check.json
+.venv/bin/python research/congruent_decoding/summarize_gpt2.py && .venv/bin/python research/congruent_decoding/report_01.py   # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/logpile, test congruent decoding at small scale: GPT-2-XL is the large model and GPT-2 the small
 model. At each step take GPT-2-XL's top-k 50 ∩ top-p 0.95 set and pick the token by (a) sampling GPT-2-XL within it, (b) sampling
 &prop; p_xl &middot; p_gpt2^&alpha; for &alpha; = 1, 2, 4, (c) GPT-2's argmax within it; also sample GPT-2 alone. Prompts: the first 192 GPT-2
 tokens of each princeton-nlp/SWE-bench_Verified problem statement with at least that many tokens; generate 256 tokens, seeds 0 and 1
-(logpile/congruent/gpt2_small.py, logpile/congruent/run_gpt2_grid.sh). Report bits per token under GPT-2 and GPT-2-XL coders, GPT-2-XL perplexity,
+(research/congruent_decoding/gpt2_small.py, research/congruent_decoding/run_gpt2_grid.sh). Report bits per token under GPT-2 and GPT-2-XL coders, GPT-2-XL perplexity,
 repeated 4-grams and the share of continuations above 50% repeats, LAMBADA (EleutherAI/lambada_openai) last-word accuracy per sampler,
 and real logpile GPT-2 bytes for 10 continuations per variant with round-trip checks, against gzip, xz, zstd and brotli on the
-concatenated continuations (logpile/congruent/code_check.py). Render reports/02_congruent_gpt2.html with python -m logpile.congruent.report_02."</p>
+concatenated continuations (research/congruent_decoding/code_check.py). Render research/congruent_decoding/reports/01_congruent_gpt2.html with .venv/bin/python research/congruent_decoding/report_01.py."</p>
 </details>
 </body></html>

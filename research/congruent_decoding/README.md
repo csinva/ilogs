@@ -68,7 +68,7 @@ The coding model for compression is the small model, because decoding must stay 
 | FP8 | 6 (comfortable) | 52.0 GB | 16.0 GB | about 4.1M tokens |
 | BF16 | 10 | 61.2 GB | 6.8 GB | about 2.9M tokens |
 
-- Status (2026-12-03): job 2646303 failed at startup (no KV room on the 19-layer stages; 1 node-hour). The fixed job 2647166 (GPU memory 0.95, 8,192 batched tokens, fp8-KV fallback) was cancelled before it started, at the user's request. Resubmit with `sbatch slurm_scripts/lp02_a95b_smoke.sbatch`.
+- Status (2026-12-03): job 2646303 failed at startup (no KV room on the 19-layer stages; 1 node-hour). The fixed job 2647166 (GPU memory 0.95, 8,192 batched tokens, fp8-KV fallback) was cancelled before it started, at the user's request. Resubmit from the repo root with `sbatch research/congruent_decoding/scripts/lpcd01_a95b_smoke.sbatch`.
 - Plan: FP8 on 5 nodes, TP8 x PP5 with EP8 inside each stage. This follows the tested Kimi-K3 4-node recipe (`/data/agaut/perf-study/configs/kimi-k3/`: holder job plus an overlapping `srun`, vLLM `--nnodes/--node-rank`, NCCL over IB). For MFU, keep hundreds of sequences in flight so the 5 pipeline stages stay full, then compare against DP+EP across nodes.
 - Download: a single HTTP stream from the login node got about 1 MB/s, so the 2.5 TB checkpoint needs a parallel downloader (hf_xet / many connections). `/data2` has 3.3 TB free; `/data`, `/data18` and `/data19` are each about 100% full.
 
@@ -95,4 +95,4 @@ The coding model for compression is the small model, because decoding must stay 
 ## Results
 
 Reported in HTML under `reports/` (index: `reports/index.html`):
-- [Report 02](../../reports/02_congruent_gpt2.html): congruent decoding at GPT-2 scale (GPT-2-XL large, GPT-2 small), 2026-12-03. Congruent decoding codes 5x to 9x smaller, but 89% to 96% of its continuations collapse into repetition loops. A repetition guard is needed before the large runs.
+- [Report 01](reports/01_congruent_gpt2.html): congruent decoding at GPT-2 scale (GPT-2-XL large, GPT-2 small), 2026-12-03. Congruent decoding codes 5x to 9x smaller, but 89% to 96% of its continuations collapse into repetition loops. A repetition guard is needed before the large runs.

@@ -4,7 +4,7 @@
    minus bytes(prompt) = what the continuation costs given the prompt; every full text is round-trip verified.
 2. Classical compressors on each variant's continuations concatenated as one file (a "log" of 389 agent outputs).
 
-Usage: python -m logpile.congruent.code_check --runs /data20/chandan.singh/runs/gpt2_small --n 10 --procs 32 --out results/x.json
+Usage: python research/congruent_decoding/code_check.py --runs /data20/chandan.singh/runs/gpt2_small --n 10 --procs 32 --out results/x.json
 """
 import argparse, bz2, gzip, json, lzma, os
 from concurrent.futures import ProcessPoolExecutor

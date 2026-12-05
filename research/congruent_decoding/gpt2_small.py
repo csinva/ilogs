@@ -13,7 +13,7 @@ Two tasks per run:
            continuation's ideal code length (bits) under GPT-2 and GPT-2-XL, gpt2-xl perplexity, repetition
   lambada  LAMBADA (OpenAI version, 5153 passages) last-word accuracy when the word is produced by the variant's sampler
 
-Usage: python -m logpile.congruent.gpt2_small --variant poe2 --seed 0 --task gen --out results/x.json  (one GPU per process)
+Usage: python research/congruent_decoding/gpt2_small.py --variant poe2 --seed 0 --task gen --out results/x.json  (one GPU per process)
 """
 import argparse, json, math, re, time
 import torch

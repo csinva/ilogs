@@ -1,14 +1,14 @@
-"""Render reports/02_congruent_gpt2.html from the GPT-2 / GPT-2-XL congruent-decoding results.
+"""Render research/congruent_decoding/reports/01_congruent_gpt2.html from the GPT-2 / GPT-2-XL congruent-decoding results.
 
-Inputs: /data20/chandan.singh/runs/gpt2_small/{gen_*_s[01].json, lambada_*_s0.json} (from logpile/congruent/gpt2_small.py) and
-data/congruent/results/gpt2_small_code_check.json (from logpile/congruent/code_check.py). Then rebuilds reports/index.html.
-  .venv/bin/python -m logpile.congruent.report_02
+Inputs: /data20/chandan.singh/runs/gpt2_small/{gen_*_s[01].json, lambada_*_s0.json} (from research/congruent_decoding/gpt2_small.py) and
+research/congruent_decoding/results/gpt2_small_code_check.json (from research/congruent_decoding/code_check.py). Then rebuilds reports/index.html.
+  .venv/bin/python research/congruent_decoding/report_01.py
 """
 import glob, html, json, os, re, statistics as st, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RUNS = "/data20/chandan.singh/runs/gpt2_small"
-OUT = os.path.join(ROOT, "reports", "02_congruent_gpt2.html")
+OUT = os.path.join(ROOT, "research", "congruent_decoding", "reports", "01_congruent_gpt2.html")
 V = ["base", "poe1", "poe2", "poe4", "argmax", "small"]
 NAME = {"greedy": "greedy (GPT-2-XL argmax)", "base": "base: nucleus sampling", "poe1": "congruent, &alpha; = 1",
         "poe2": "congruent, &alpha; = 2", "poe4": "congruent, &alpha; = 4", "argmax": "congruent, small argmax",
@@ -38,7 +38,7 @@ def load():
         gen[v]["samples"] = runs[0]["samples"]
     for v in ["greedy"] + V:
         lam[v] = json.load(open(f"{RUNS}/lambada_{v}_s0.json"))
-    cc = json.load(open(os.path.join(ROOT, "data/congruent/results/gpt2_small_code_check.json")))
+    cc = json.load(open(os.path.join(ROOT, "research/congruent_decoding/results/gpt2_small_code_check.json")))
     return gen, lam, cc
 
 
@@ -133,11 +133,11 @@ def render(gen, lam, cc):
     mfu = 2 * (1.558e9 + 0.124e9) * tps / 989.4e12
     ratio_base = cc["base"]["lm_gpt2_ratio"]
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Congruent decoding, GPT-2 scale</title><link rel=stylesheet href="theme.css">
+<title>Congruent decoding, GPT-2 scale</title><link rel=stylesheet href="../../../reports/theme.css">
 <style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
 td.note{{color:var(--text-3)}} pre.ex{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;max-height:14em;overflow:auto}}</style></head><body>
-<nav class=topnav><a href="index.html">&larr; All reports</a> &middot; <a href="https://github.com/csinva/logpile/blob/main/logpile/congruent/README.md">congruent decoding plan</a></nav>
-<h1>02. Congruent decoding at GPT-2 scale: GPT-2-XL regularized by GPT-2</h1>
+<nav class=topnav><a href="../../../reports/index.html">&larr; All reports</a> &middot; <a href="https://github.com/csinva/logpile/blob/main/research/congruent_decoding/README.md">congruent decoding plan</a></nav>
+<h1>01. Congruent decoding at GPT-2 scale: GPT-2-XL regularized by GPT-2</h1>
 <p class=box><b>Summary.</b> Congruent decoding lets GPT-2 choose among GPT-2-XL's nucleus tokens. It cuts the cost of coding the generated text
 with GPT-2 from {b['bits_per_token_gpt2']:.2f} to {gen[best]['bits_per_token_gpt2']:.2f}-{gen['poe1']['bits_per_token_gpt2']:.2f} bits per token
 (5x to 9x smaller), but {min(gen[v]['collapsed'] for v in V[1:5]):.0%} to {max(gen[v]['collapsed'] for v in V[1:5]):.0%} of its continuations collapse into
@@ -217,18 +217,18 @@ reweighting makes sampling more mode-seeking. On 256-token continuations they mo
 <pre>
 cd /data/chandan.singh/misc/logpile    # venv .venv -> /data20/chandan.singh/venvs/logpile (uv; torch, transformers, datasets, zstandard, brotli, pip install -e .)
 export HF_HOME=/data20/chandan.singh/.cache/huggingface
-bash logpile/congruent/run_gpt2_grid.sh                                   # 12 gen + 7 LAMBADA runs on 8 GPUs -> /data20/chandan.singh/runs/gpt2_small
-.venv/bin/python -m logpile.congruent.code_check --runs /data20/chandan.singh/runs/gpt2_small --n 10 --procs 32 --out data/congruent/results/gpt2_small_code_check.json
-.venv/bin/python -m logpile.congruent.summarize_gpt2 && .venv/bin/python -m logpile.congruent.report_02   # this report + reports/index.html
+bash research/congruent_decoding/run_gpt2_grid.sh                                   # 12 gen + 7 LAMBADA runs on 8 GPUs -> /data20/chandan.singh/runs/gpt2_small
+.venv/bin/python research/congruent_decoding/code_check.py --runs /data20/chandan.singh/runs/gpt2_small --n 10 --procs 32 --out research/congruent_decoding/results/gpt2_small_code_check.json
+.venv/bin/python research/congruent_decoding/summarize_gpt2.py && .venv/bin/python research/congruent_decoding/report_01.py   # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/logpile, test congruent decoding at small scale: GPT-2-XL is the large model and GPT-2 the small
 model. At each step take GPT-2-XL's top-k 50 ∩ top-p 0.95 set and pick the token by (a) sampling GPT-2-XL within it, (b) sampling
 &prop; p_xl &middot; p_gpt2^&alpha; for &alpha; = 1, 2, 4, (c) GPT-2's argmax within it; also sample GPT-2 alone. Prompts: the first 192 GPT-2
 tokens of each princeton-nlp/SWE-bench_Verified problem statement with at least that many tokens; generate 256 tokens, seeds 0 and 1
-(logpile/congruent/gpt2_small.py, logpile/congruent/run_gpt2_grid.sh). Report bits per token under GPT-2 and GPT-2-XL coders, GPT-2-XL perplexity,
+(research/congruent_decoding/gpt2_small.py, research/congruent_decoding/run_gpt2_grid.sh). Report bits per token under GPT-2 and GPT-2-XL coders, GPT-2-XL perplexity,
 repeated 4-grams and the share of continuations above 50% repeats, LAMBADA (EleutherAI/lambada_openai) last-word accuracy per sampler,
 and real logpile GPT-2 bytes for 10 continuations per variant with round-trip checks, against gzip, xz, zstd and brotli on the
-concatenated continuations (logpile/congruent/code_check.py). Render reports/02_congruent_gpt2.html with python -m logpile.congruent.report_02."</p>
+concatenated continuations (research/congruent_decoding/code_check.py). Render research/congruent_decoding/reports/01_congruent_gpt2.html with .venv/bin/python research/congruent_decoding/report_01.py."</p>
 </details>
 </body></html>
 """
@@ -236,6 +236,7 @@ concatenated continuations (logpile/congruent/code_check.py). Render reports/02_
 
 def main():
     gen, lam, cc = load()
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w").write(render(gen, lam, cc))
     print("wrote", OUT)
     subprocess.run([sys.executable, os.path.join(ROOT, "reports", "make_index.py")], check=True)

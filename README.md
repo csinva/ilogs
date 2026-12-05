@@ -8,9 +8,9 @@ reasoning, tool calls, observations) quickly outgrow ordinary log storage. logpi
   than the best classical compressor (paq8px, zstd with a trained dictionary, PPMd, xz, brotli); see [report 01](reports/01_basic_benchmarking.html).
 - **Congruent decoding**: while the agent (a large model) generates, a small model with the same tokenizer chooses among the tokens
   the large model's nucleus already allows, so the logs come out cheap to code with the small model. At GPT-2 scale this cuts the
-  coding cost from 2.79 to 0.30-0.57 bits per token, but mostly by making text repeat; see [report 02](reports/02_congruent_gpt2.html).
+  coding cost from 2.79 to 0.30-0.57 bits per token, but mostly by making text repeat; see [congruent decoding report 01](research/congruent_decoding/reports/01_congruent_gpt2.html).
   The next step runs it with Qwen3.8-2.4T-A95B (FP8, 5 H100 nodes under vLLM) as the agent and Qwen3.5-0.8B as the small model
-  ([plan](logpile/congruent/README.md)).
+  ([plan](research/congruent_decoding/README.md)).
 
 ## Use
 
@@ -43,12 +43,12 @@ Install with `uv pip install -e .` (the C range coder builds with it); run the t
 
 | path | what |
 |---|---|
-| `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder), `congruent/` (congruent decoding experiments and report generators, run as `python -m logpile.congruent.<script>`) |
+| `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder) |
 | `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
 | `data/sample_texts/` | benchmark inputs: Loghub log samples and stored agent chat-session samples |
 | `data/benchmarks/` | benchmark scripts (run from the repo root, e.g. `python data/benchmarks/timing.py`) and their `results/` |
-| `data/congruent/results/` | result JSON of the congruent decoding experiments |
 | `reports/` | HTML reports and their index (`reports/index.html`); `reports/slurm_scripts/` holds the slurm jobs |
+| `research/` | side projects, each with its own code, `results/`, `scripts/` (slurm) and numbered `reports/` (listed on the index under their own heading): `hutter/` (Hutter Prize), `congruent_decoding/` (congruent decoding; run its scripts from the repo root, e.g. `python research/congruent_decoding/report_01.py`) |
 
 ## Acknowledgements
 

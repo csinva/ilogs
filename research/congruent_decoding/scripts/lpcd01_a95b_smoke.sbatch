@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Smoke test + throughput/MFU probe for Qwen3.8-2.4T-A95B-FP8 on 5 H100 nodes (TP8 x PP5, EP8 inside each stage).
-# Starts the multi-node vLLM server as a background srun step, waits for /health, runs logpile/congruent/bench_server.py
+# Starts the multi-node vLLM server as a background srun step, waits for /health, runs research/congruent_decoding/bench_server.py
 # (one logprob check, then a short concurrency sweep), samples GPU utilization on every node, then exits so the
-# nodes are released right away. Submit from logpile/:  sbatch reports/slurm_scripts/lp02_a95b_smoke.sbatch
-#SBATCH --job-name=lp02-a95b-smoke
+# nodes are released right away. Submit from logpile/:  sbatch research/congruent_decoding/scripts/lpcd01_a95b_smoke.sbatch
+#SBATCH --job-name=lpcd01-a95b-smoke
 #SBATCH --partition=P4
 #SBATCH --nodes=5
 #SBATCH --ntasks-per-node=1
@@ -20,7 +20,7 @@ export SQSH="${SQSH:-/data19/chengchengpei/vllm-openai-v0.31.0.sqsh}"
 export MODEL_PATH="${MODEL_PATH:-/data20/chandan.singh/models/Qwen3.8-2.4T-A95B-FP8}"
 export HF_HOME=/data20/chandan.singh/.cache/huggingface VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0
 export IFACE_NAME="${IFACE_NAME:-ens7}" PORT="${PORT:-8000}" LOAD_THREADS="${LOAD_THREADS:-16}"
-export RUN_DIR="${RUN_DIR:-/data20/chandan.singh/runs/lp02_a95b_smoke/${SLURM_JOB_ID}}"
+export RUN_DIR="${RUN_DIR:-/data20/chandan.singh/runs/lpcd01_a95b_smoke/${SLURM_JOB_ID}}"
 # Job 2646303 (GMU 0.90, MBT 16384) failed: the 19-layer stages had -0.5 GiB for KV (59.8 GiB weights + ~11.5 GiB overhead).
 # Now GMU 0.95 + MBT 8192; if the engine still dies during startup, retry in the same allocation with each FALLBACKS entry
 # appended (fp8 KV doubles KV capacity), so a config failure does not cost another multi-hour queue wait.
@@ -50,7 +50,7 @@ for i in "${!FALLBACKS[@]}"; do
   export VLLM_ARGS="$BASE_ARGS ${FALLBACKS[$i]}"
   echo "attempt $i: VLLM_ARGS=$VLLM_ARGS at $(TZ=America/New_York date)" | tee -a "$RUN_DIR/server.txt"
   srun --overlap --kill-on-bad-exit=1 --export=ALL --nodes="$SLURM_NNODES" --ntasks="$SLURM_NNODES" --ntasks-per-node=1 \
-    --gres=gpu:8 --cpus-per-task=40 --mem=0 bash "$LC/reports/slurm_scripts/lp_serve_node.sh" "$SQSH" "$HEAD_IP" \
+    --gres=gpu:8 --cpus-per-task=40 --mem=0 bash "$LC/research/congruent_decoding/scripts/lp_serve_node.sh" "$SQSH" "$HEAD_IP" \
     > "$RUN_DIR/server_attempt$i.log" 2>&1 &
   SERVER_PID=$!
   T0=$(date +%s)
@@ -67,7 +67,7 @@ done
 [ "$READY" = 1 ] || { echo "all attempts failed"; exit 1; }
 echo "server ready after $(( $(date +%s) - T0 )) s at $(TZ=America/New_York date)" | tee -a "$RUN_DIR/server.txt"
 
-python3 "$LC/logpile/congruent/bench_server.py" --url "$URL" --model qwen3.8-a95b --nodes "$SLURM_NNODES" --active-params 95e9 \
+python3 "$LC/research/congruent_decoding/bench_server.py" --url "$URL" --model qwen3.8-a95b --nodes "$SLURM_NNODES" --active-params 95e9 \
   --out "$RUN_DIR/bench.json" ${BENCH_ARGS:-}
-cp "$RUN_DIR/bench.json" "$LC/data/congruent/results/lp02_a95b_smoke_${SLURM_JOB_ID}.json"
+cp "$RUN_DIR/bench.json" "$LC/research/congruent_decoding/results/lpcd01_a95b_smoke_${SLURM_JOB_ID}.json"
 echo "done at $(TZ=America/New_York date)"

@@ -14,10 +14,10 @@ CARDS = {
         "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
     "../research/hutter/reports/01_fx2_cmix_t.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
         "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",
-    "02_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
+    "../research/congruent_decoding/reports/01_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",
 }
-SERIES = {"../research/hutter/reports": "Hutter Prize"}  # folder (relative to reports/) -> heading on the index
+SERIES = {"../research/hutter/reports": "Hutter Prize", "../research/congruent_decoding/reports": "Congruent decoding"}  # folder (relative to reports/) -> heading on the index
 
 
 def date(path):
