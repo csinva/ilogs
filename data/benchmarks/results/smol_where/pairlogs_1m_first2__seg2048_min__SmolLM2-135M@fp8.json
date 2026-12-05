@@ -1,0 +1,87 @@
+{
+ "profile": {
+  "zip_logits": 0.46937442012131214,
+  "zip_cdf": 2.1511874683201313,
+  "zip_host": 0.7439771648496389,
+  "unzip_window": 0.7482586428523064,
+  "unzip_search": 2.781145893037319,
+  "unzip_host": 0.9395808558911085,
+  "unzip_mask": 0.3615912217646837,
+  "unzip_steps": 2048.0,
+  "unzip_rows": 726336.0
+ },
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  }
+ },
+ "tag": "",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--HuggingFaceTB--SmolLM2-135M/snapshots/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 0,
+  "max_num_seqs": 1024,
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  },
+  "quantization": "fp8"
+ },
+ "load_s": 38.281835317611694,
+ "slurm_job": "2656335",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 365625,
+   "sha256": "d12821a27ee3e9ee34c68ee4921b3c52d496b650da0622913efad7f5b1540837",
+   "segments": 179,
+   "zipped": 109221,
+   "ratio": 9.095009201527178,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 360711,
+   "sha256": "679ac74800b3fb1232a36b8b56bc408640d0841671707987fb9bd7a141e622e1",
+   "segments": 177,
+   "zipped": 104997,
+   "ratio": 9.467470499157118,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 726336,
+  "segments": 356,
+  "zip_s": 7.934119462966919,
+  "unzip_s": 28.751763820648193,
+  "zip_tok_per_s": 91545.88652089576,
+  "unzip_tok_per_s": 25262.311019624434,
+  "zip_mfu": 0.11107690983324055,
+  "unzip_mfu": 0.030651944614306693,
+  "roundtrip": true
+ }
+}
