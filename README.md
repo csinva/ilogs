@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/logo.svg" width="46%" alt="ilogs"><br/>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo_dark.svg">
+  <img src="docs/logo.svg" width="239" alt="ilogs">
+</picture>
 </p>
 <p align="center">
   <a href="https://csinva.io/ilogs/reports/index.html">📊 reports</a> •
