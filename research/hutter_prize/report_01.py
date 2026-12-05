@@ -11,8 +11,8 @@ Run:  python3 research/hutter_prize/report_01.py
 """
 import glob, hashlib, json, math, os, re, statistics, subprocess, sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import arch_figure  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports"))
+import arch_figure  # noqa: E402  (reports/arch_figure.py)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root
