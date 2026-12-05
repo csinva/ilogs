@@ -10,7 +10,7 @@ Scoring: every article in file order, eval mode, packed micro batches (same per-
 inference). Output JSON line: nats/token overall and per position bucket (position = index of the predicted token in its
 article), and per article length bucket. --save-token-nats PATH writes float32 nats per token of the stream (0 where the
 transformer predicts nothing: the first token of every article) for later analyses. --save-probs PATH writes the
-distribution cmix would receive for every token (row k = distribution of token k+1; files written before 2026-12-05 used row k = token k and need fix_probs_shift.py) (float16, the format of --save-ppmd-probs): the transformer's softmax,
+distribution cmix would receive for every token (row k = distribution of token k+1, cmix's convention; files written before 2026-12-05 were off by one row, see report 01 Sec. 3.6) (float16, the format of --save-ppmd-probs): the transformer's softmax,
 and PPMd's row at the first token of every article (piece), for cmix -e --load-transformer-probs PATH.
 Run from the upstream work dir:  python score_model.py --data DIR --checkpoint PATH (--recipe R | --config R) [--tag T]
 """

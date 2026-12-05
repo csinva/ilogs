@@ -6,7 +6,7 @@
         (straight through, like the eager .to(bf16) round trip): same values as eager, gradients kept, no graph break
   bits: round the scale to bf16 with integer ops on its fp32 bits (round to nearest even), which inductor cannot fold:
         under torch.compile the plain .to(bf16).type_as(fp32) round trip is dropped, so compiled QAT quantized with the
-        fp32 scale (every element off the shipped grid; loss +2.4%), found by qat_compile_diag4.py
+        fp32 scale (every element off the shipped grid; loss +2.4%), found by a per-module diagnostic (qat_compile_diag4.py, removed; see git history)
   div:  compute blocks / scale as a true division kept by an explicit float64-free formulation (x / s, not x * (1/s))
 """
 import inspect, textwrap
