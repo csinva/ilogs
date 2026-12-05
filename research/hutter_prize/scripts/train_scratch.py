@@ -41,6 +41,7 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--seed', type=int, default=0)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--log-every', type=int, default=50)
+p.add_argument('--max-merge', type=int, default=0, help='join consecutive articles into documents of up to N tokens (upstream max_merge_tokens; <= 131072): context carries across article boundaries')
 p.add_argument('--init', default='', help='start from this bf16 state dict (e.g. models/6m.tch; a _orig_mod. prefix is stripped) instead of a fresh init')
 p.add_argument('--prune-mlp', type=int, default=0, help='prune every block\'s MLP hidden units down to this many (0 = off)')
 p.add_argument('--prune-at', default='0.5', help="training fraction of the prune: 'F' one shot, or 'F0:F1:R' R equal rounds at fractions spread from F0 to F1")
@@ -122,7 +123,7 @@ fpt, n_used = layer_flops_per_token(model)
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
           epochs=int(math.ceil(args.epochs)), micro_batch_tokens=131072, gradient_accumulation_steps=8,
-          max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1)
+          max_article_tokens=2**17, max_merge_tokens=args.max_merge or None, device=dev, rank=0, world_size=1)
 if not args.pack:
     args.pack = 4 if cfg.n_layers <= 12 else 2 if cfg.n_layers <= 24 else 1
 CK = f'{args.out}/ckpt.pt'
