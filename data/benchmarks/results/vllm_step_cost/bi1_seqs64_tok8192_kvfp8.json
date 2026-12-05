@@ -1,0 +1,13 @@
+{
+ "batch_invariant": "1",
+ "kv_dtype": "fp8",
+ "quantization": "fp8",
+ "gpu_mem": 0.92,
+ "seqs": 64,
+ "tokens": 8192,
+ "generated": 524288,
+ "seconds": 65.0596444606781,
+ "tok_per_s": 8058.574625578817,
+ "ms_per_step": 7.94185113045387,
+ "slurm_job": "2656259"
+}
