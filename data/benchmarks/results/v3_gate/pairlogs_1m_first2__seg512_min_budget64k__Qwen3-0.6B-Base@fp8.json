@@ -1,0 +1,82 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  }
+ },
+ "tag": "budget64k",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 512,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 512,
+  "budget": 65536,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8"
+ },
+ "load_s": 86.60124206542969,
+ "slurm_job": "2656418",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "ffa2dc88f4b9ff9555080046a12010a99cefa15cece852b62cb4f6984680752a",
+   "segments": 620,
+   "zipped": 116179,
+   "ratio": 8.550305993337867,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "4a1cf4d09ed3daba827ae84b892f16ee058aae76e26dd7c9baebf62f77eedbe8",
+   "segments": 612,
+   "zipped": 109477,
+   "ratio": 9.080044210199402,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 1232,
+  "zip_s": 8.493711471557617,
+  "unzip_s": 25.696068286895752,
+  "zip_tok_per_s": 74188.29826161296,
+  "unzip_tok_per_s": 24522.584271047803,
+  "zip_mfu": 0.09001613540337265,
+  "unzip_mfu": 0.02975439951997711,
+  "roundtrip": true
+ }
+}

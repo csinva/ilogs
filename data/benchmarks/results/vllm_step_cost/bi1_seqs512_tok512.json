@@ -1,0 +1,15 @@
+{
+ "proc": "none",
+ "async_sched": -1,
+ "batch_invariant": "1",
+ "kv_dtype": "auto",
+ "quantization": "fp8",
+ "gpu_mem": 0.92,
+ "seqs": 512,
+ "tokens": 512,
+ "generated": 262144,
+ "seconds": 5.090319871902466,
+ "tok_per_s": 51498.53184020551,
+ "ms_per_step": 9.942030999809504,
+ "slurm_job": "2656437"
+}

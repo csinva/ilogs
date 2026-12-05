@@ -1,0 +1,49 @@
+{
+ "runs": [
+  {
+   "dtype": "torch.bfloat16",
+   "scale": 3.0,
+   "rows": 2304,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 9.634511545300484,
+   "bounds_ms_fused": 2.065751701593399,
+   "decode_ms_torch": 9.926574304699898,
+   "decode_ms_fused": 2.393484115600586
+  },
+  {
+   "dtype": "torch.bfloat16",
+   "scale": 12.0,
+   "rows": 2304,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 9.637819603085518,
+   "bounds_ms_fused": 2.06926092505455,
+   "decode_ms_torch": 9.921608492732048,
+   "decode_ms_fused": 2.3928824812173843
+  },
+  {
+   "dtype": "torch.float32",
+   "scale": 3.0,
+   "rows": 2304,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 8.582981303334236,
+   "bounds_ms_fused": 1.074083149433136,
+   "decode_ms_torch": 8.86804424226284,
+   "decode_ms_fused": 1.3987068086862564
+  },
+  {
+   "dtype": "torch.float32",
+   "scale": 12.0,
+   "rows": 2304,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 8.59110988676548,
+   "bounds_ms_fused": 1.0738559067249298,
+   "decode_ms_torch": 8.87264497578144,
+   "decode_ms_fused": 1.401042565703392
+  }
+ ],
+ "slurm_job": "2656438"
+}

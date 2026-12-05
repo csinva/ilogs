@@ -1,0 +1,49 @@
+{
+ "runs": [
+  {
+   "dtype": "torch.bfloat16",
+   "scale": 3.0,
+   "rows": 512,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 2.3170970380306244,
+   "bounds_ms_fused": 0.577196478843689,
+   "decode_ms_torch": 2.488207072019577,
+   "decode_ms_fused": 0.9816791862249374
+  },
+  {
+   "dtype": "torch.bfloat16",
+   "scale": 12.0,
+   "rows": 512,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 2.311745658516884,
+   "bounds_ms_fused": 0.5775094032287598,
+   "decode_ms_torch": 2.4889688938856125,
+   "decode_ms_fused": 0.9832270443439484
+  },
+  {
+   "dtype": "torch.float32",
+   "scale": 3.0,
+   "rows": 512,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 2.0780321210622787,
+   "bounds_ms_fused": 0.41410140693187714,
+   "decode_ms_torch": 2.2578462958335876,
+   "decode_ms_fused": 0.9771157056093216
+  },
+  {
+   "dtype": "torch.float32",
+   "scale": 12.0,
+   "rows": 512,
+   "bounds_mismatch": 0,
+   "decode_mismatch": 0,
+   "bounds_ms_torch": 2.079624682664871,
+   "bounds_ms_fused": 0.4115365445613861,
+   "decode_ms_torch": 2.2592879831790924,
+   "decode_ms_fused": 0.9543616324663162
+  }
+ ],
+ "slurm_job": "2656438"
+}

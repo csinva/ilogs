@@ -1,0 +1,15 @@
+{
+ "proc": "gpuval",
+ "async_sched": -1,
+ "batch_invariant": "1",
+ "kv_dtype": "auto",
+ "quantization": "fp8",
+ "gpu_mem": 0.92,
+ "seqs": 512,
+ "tokens": 512,
+ "generated": 262144,
+ "seconds": 5.564099311828613,
+ "tok_per_s": 47113.46532631311,
+ "ms_per_step": 10.86738146841526,
+ "slurm_job": "2656441"
+}
