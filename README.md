@@ -1,61 +1,85 @@
-# logpile
+<p align="center">
+  <img src="docs/logo.svg" width="46%" alt="logpile"><br/>
+  Lossless storage for large-scale AI-agent logs: a small language model plus an arithmetic coder.
+</p>
+<p align="center">
+  <a href="https://csinva.io/logpile/reports/index.html">📊 reports</a> •
+  <a href="#quickstart">🚀 quickstart</a> •
+  <a href="#research-side-projects">🧪 research</a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">
+  <img src="https://img.shields.io/badge/python-%E2%89%A53.11-blue">
+  <img src="https://img.shields.io/badge/torch-%E2%89%A52.5-blue">
+  <img src="https://img.shields.io/badge/GPU-vLLM%200.31-orange">
+  <img src="https://img.shields.io/badge/status-early%20research-orange">
+</p>
 
 <!-- user-written:start (the user's own text: agents must not edit, reword, move or delete anything up to user-written:end) -->
 We will soon be swamped with agent logs, e.g. agent traces recording how swarms coded & secured our software or the mistakes they made along the way (e.g. the HF incident produced [petabytes](https://x.com/sama/status/2103567198690349362) of logs). This project aims to help (1) store, (2) screen, and (3) monitor those logs. We are pretty early in this project, so far we have focused on step 1: compressing massive text logs.
 
-## Step 1: Compression
+# Step 1: Compression
 <!-- user-written:end -->
-Storage for large-scale LLM agent logs. When a swarm of open-source agents runs at scale, the trajectories it writes (prompts,
-reasoning, tool calls, observations) quickly outgrow ordinary log storage. logpile keeps them lossless and much smaller in two ways:
 
-- **logpile compression**: a small language model's next-token probabilities drive an arithmetic coder, so text the model finds
-  likely costs few bits. On 8 KB log samples, SmolLM2-135M output is 2x to 4.4x smaller than gzip -9 and 1.67x smaller (geometric mean over the five samples)
-  than the best classical compressor (paq8px, zstd with a trained dictionary, PPMd, xz, brotli); see [report 01](reports/01_runs.html).
-- **Congruent decoding**: while the agent (a large model) generates, a small model with the same tokenizer chooses among the tokens
-  the large model's nucleus already allows, so the logs come out cheap to code with the small model. At GPT-2 scale this cuts the
-  coding cost from 2.79 to 0.30-0.57 bits per token, but mostly by making text repeat; see [congruent decoding report 01](research/congruent_decoding/reports/01_congruent_gpt2.html).
-  The next step runs it with Qwen3.8-2.4T-A95B (FP8, 5 H100 nodes under vLLM) as the agent and Qwen3.5-0.8B as the small model
-  ([plan](research/congruent_decoding/README.md)).
+logpile codes text losslessly by letting a small language model predict each next token: an arithmetic coder spends few bits
+on likely tokens, so the more predictable the logs, the smaller the file. Results so far ([report 01](https://csinva.io/logpile/reports/01_runs.html)):
 
-## Use
+- **Ratio:** on eight 10 KB inputs (four [Loghub](https://github.com/logpai/loghub) logs and four stored agent sessions from
+  SWE-chat and PairLogs), the best logpile ratio is 1.16x to 2.54x that of the best classical compressor (paq8px, zstd with a
+  trained dictionary, PPMd, xz, brotli, gzip), 1.68x on geometric mean.
+- **Speed:** on one H100, Qwen3-0.6B with vLLM zips 1 GB in 2.0 h and unzips it in 27 h; on the whole Loghub files it reaches
+  ratio 20.8, 1.4x to 2.7x zstd -22's. On CPU logpile takes days per GB, so speed is the main open problem.
+- **How it works:** [report 00](https://csinva.io/logpile/reports/00_overview.html) describes the coding loop and what logpile changes from
+  [gptzip](https://github.com/jxmorris12/gptzip).
+
+## Quickstart
+
+Install with `uv pip install -e .` (the C range coder builds with it) and run the tests with `python -m pytest`.
 
 ```python
 import logpile, transformers
 lm = transformers.AutoModelForCausalLM.from_pretrained("HuggingFaceTB/SmolLM2-135M").eval()
 tok = transformers.AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM2-135M")
-coder = logpile.ArithmeticCoder(lm, tok, induction_lookup=16)
+coder = logpile.ArithmeticCoder(lm, tok, parallel_zip=True)
 data = coder.compress(open("agent.log").read())
 assert coder.decompress(data) == open("agent.log").read()
 ```
 
-- `compress()` returns self-describing bytes (token count, padding, window and flags travel with the data).
-- Inputs of any length: the KV cache is rebuilt deterministically when it fills (`window`, `keep`).
-- `induction_lookup=16` (induction lookup coding): guesses the next tokens by looking up earlier repeats and checks them in one model
-  forward, up to 4.8x faster on repetitive logs and provably lossless (`logpile/induction_lookup.py`).
-- GPU, parallel-forward zip (`logpile/vllm_coder.py`, needs vLLM with `VLLM_BATCH_INVARIANT=1`): `VllmCoder(model_dir).compress_many(texts)`
-  scores each segment in one prefill; unzip decodes at normal decoding speed. Qwen3-0.6B on one H100 zips the Loghub files at
-  52,000 tokens/s, 1.4x to 2.7x smaller than zstd -22 ([report 01, Sec. 3](reports/01_runs.html#sec-3)).
-- `chunk=C` (experimental): parallel zip with fixed-shape chunks; GPT-2 zip is 7x to 14x faster but unzip pays per wrong guess
-  ([report 01, Sec. 1.3](reports/01_runs.html#sec-1-3)). The main line is a single-forward zip with
-  bit-identical prefill and decode ([Sec. 3](reports/01_runs.html#sec-3)).
-- `streams=N` codes N segments in lockstep batches: faster, but larger, since each segment starts with no context.
-- `match=True` mixes in a long-range token match model (helps short-context models on repetitive logs).
-- Decoding needs the same model, software and hardware type as encoding, since it must reproduce the encoder's probabilities bit for bit.
+- `compress()` returns self-describing bytes: token count, padding, window and flags travel with the data.
+- Inputs of any length: the context is rebuilt deterministically when it fills (`window`, `keep`).
+- `parallel_zip=True`: zip scores each context window in one forward; unzip decodes token by token.
+- Decoding needs the same model, software and hardware type as encoding, since it must reproduce the encoder's probabilities
+  bit for bit.
 
-Install with `uv pip install -e .` (the C range coder builds with it); run the tests with `python -m pytest`.
+**GPU.** `logpile.vllm_coder.VllmCoder(model_dir).compress_many(texts)` (needs vLLM with `VLLM_BATCH_INVARIANT=1`) scores each
+segment in one prefill and unzips at normal decoding speed ([report 01, Sec. 3](https://csinva.io/logpile/reports/01_runs.html#sec-3)).
 
-## Layout
+**Other options**, all ablations in [report 01, Sec. 1](https://csinva.io/logpile/reports/01_runs.html#sec-1): `induction_lookup=K` (guess the next
+tokens from earlier repeats), `chunk=C` (fixed-shape parallel zip), `sink=S` and `shift=True` (attention sinks, KV cache shift),
+`match=True` (token match model), and `streams=N` in `compress_tokens` (faster but larger, since each stream starts cold).
+
+## Repository layout
 
 | path | what |
 |---|---|
-| `logpile/` | the package: coder (`codec.py`, `induction_lookup.py`, `native/` C range coder) |
+| `logpile/` | the package: coder (`codec.py`, `prefill.py`, `induction_lookup.py`, `vllm_coder.py`, `native/` C range coder) |
 | `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
-| `data/sample_texts/` | benchmark inputs: Loghub log samples and stored agent chat-session samples |
-| `data/benchmarks/` | benchmark scripts (run from the repo root, e.g. `python data/benchmarks/timing.py`) and their `results/` |
-| `reports/` | HTML reports and their index (`reports/index.html`); `reports/slurm_scripts/` holds the slurm jobs |
-| `research/` | side projects, each with its own code, `results/`, `scripts/` (slurm) and numbered `reports/` (listed on the index under their own heading): `hutter/` (Hutter Prize), `congruent_decoding/` (congruent decoding; run its scripts from the repo root, e.g. `python research/congruent_decoding/report_01.py`) |
+| `data/` | benchmark inputs (`sample_texts/`) and benchmark scripts with their results (`benchmarks/`; run from the repo root) |
+| `reports/` | HTML reports and their index ([rendered](https://csinva.io/logpile/reports/index.html)); `slurm_scripts/` holds the slurm jobs |
+| `research/` | side projects, each with its code, `results/`, `scripts/` and numbered `reports/` |
 
-## Acknowledgements
+## Research side projects
 
-- logpile started from [gptzip](https://github.com/jxmorris12/gptzip) by John X. Morris (commit `1c3a8e7`, Apache-2.0 license), which
-  first paired Hugging Face models with arithmetic coding; logpile builds on its coder.
+- **Congruent decoding** (`research/congruent_decoding/`): while an agent generates, a small model with the same tokenizer picks
+  among the tokens the large model's nucleus allows, so the logs come out cheap to code. At GPT-2 scale it cuts the coding cost
+  from 2.79 to 0.30-0.57 bits per token, but mostly by making the text repeat
+  ([report](https://csinva.io/logpile/research/congruent_decoding/reports/01_congruent_gpt2.html), [plan](research/congruent_decoding/README.md)).
+- **Hutter Prize** (`research/hutter/`): a reproduction of the record fx2-cmix-T on one H100, with faster training and looped
+  transformers ([report](https://csinva.io/logpile/research/hutter/reports/01_fx2_cmix_t.html)).
+
+# ⏳ Step 2 & 3 (Screening & Monitoring) coming soon!
+
+# Acknowledgements
+
+- logpile started from [gptzip](https://github.com/jxmorris12/gptzip) by John X. Morris (Apache-2.0 license), which first paired
+  Hugging Face models with arithmetic coding; logpile builds on its coder.
