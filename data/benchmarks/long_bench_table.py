@@ -266,7 +266,7 @@ V2RES = Path("data/benchmarks/results/v2_full")  # ilogs-gpu-v2 against v1 in th
 
 def load_v2():
     """{(part, segment, tag): result} of the full-benchmark v2 runs. Tags: v1 / v2plain (one job per segment length), v1b /
-    v2 / v2n3 (a second job per segment length: speculative unzip, N3 at 25% more segments)."""
+    v2 / v2n3 (a second job per segment length: spec8, eq-rounds at 25% more segments)."""
     out = {}
     for f in V2RES.glob("*.json"):
         r = json.loads(f.read_text())
@@ -290,21 +290,23 @@ def v2_best(V, part, seg):
 
 def v2_rows(ncol_part):
     """Table 1 block for ilogs-gpu-v2: per segment length, the expected best run with v1's bytes against v1 in its own job,
-    and an N3 sub-row where N3 (25% more segments) unzips faster still."""
+    and an eq-rounds sub-row where eq-rounds (25% more segments) unzips faster still."""
     V = load_v2()
     segs = sorted({k[1] for k in V}, reverse=True)
     if not segs:
         return [], []
-    rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}><b>ilogs-gpu-v2</b> (<a href='#v2-notes'>notes</a>): "
-            "change against ilogs-gpu-v1 at the same segment length, measured in the same job</td></tr>"]
+    rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}><b>ilogs-gpu-v2</b> = v1 + <code>block-cdf</code>, "
+            "<code>batch-dec</code>, <code>force-1</code>, <code>graphs</code>; + <code>spec8</code> where the row says "
+            "(<a href='#v2-notes'>notes</a>); change against v1 in the same job</td></tr>"]
     for sg in segs:
-        cells, n3cells, n3_wins = [], [], False
+        cells, n3cells, n3_wins, on = [], [], False, []
         for p in PARTS:
             best = v2_best(V, p, sg)
             if best is None:
                 cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2
                 n3cells += ["<td class=sub></td>"] * 3; continue
             r, b, mode = best
+            on += [PART_NAME[p].split(" (")[0]] * (mode == "speculation on")
             n = r["batch"]["inputs"]
             same = all(r["files"][k].get("sha256") == b["files"][k].get("sha256") for k in r["files"])
             info = f"{mode}; {r['batch']['segments']} segments"
@@ -324,9 +326,10 @@ def v2_rows(ncol_part):
                                val=f"unzip {sp:.2f}x v1; {st.get('n3_segments', '?')} segments, simulated steps {st.get('uniform_steps', '?')} to {st.get('n3_steps', '?')}")]
             else:
                 n3cells += ["<td class=sub></td>"] * 3
-        rows.append(f"<tr><td>segments of {sg:,} tokens</td>{''.join(cells)}</tr>")
+        sp = f", <code>spec8</code> on {' and '.join(on)}" if on else ""
+        rows.append(f"<tr><td>{sg:,}-token segments{sp}</td>{''.join(cells)}</tr>")
         if n3_wins:
-            rows.append(f"<tr><td>&nbsp;&nbsp;+ N3, 25% more segments</td>{''.join(n3cells)}</tr>")
+            rows.append(f"<tr><td>&nbsp;&nbsp;+ <code>spec8</code>, <code>eq-rounds</code> (25% more segments)</td>{''.join(n3cells)}</tr>")
     jobs = sorted({str(r["slurm_job"]) for r in V.values()})
     return rows, jobs
 
@@ -446,25 +449,49 @@ def v1_notes():
 
 
 def v2_notes():
-    """Collapsed block under Table 1: what ilogs-gpu-v2 adds to v1 (ilogs/versions.py; report 01b Sec. 7)."""
-    return ("<details id=v2-notes><summary>ilogs v2: what ilogs-gpu-v2 adds to ilogs-gpu-v1 (the stars of "
-            '<a href="#fig-1">Fig. 1</a>)</summary><p>Defined in <code>ilogs/versions.py</code>; each change was timed alone first '
-            '(<a href="01b_improvements.html#sec-7">report 01b Sec. 7</a>). With N3 off, v2 writes the same bytes as v1 (sha256 checked on '
-            "every input), so either version decodes the other&rsquo;s files.</p><ul>"
-            "<li><b>Speculative unzip</b> with n-gram drafts of up to 8 tokens (<a href=\"#sec-3-3\">Sec. 3.3</a>), drafted by a C "
-            "drafter (<code>ilogs/native/draft.c</code>) that checks only the real drafts of each segment (padded rows skipped). "
-            "It is turned on per run only where it is faster: with a few hundred long segments (PairLogsLong at 4,096 and 8,192 "
-            "tokens), not with a thousand or more short ones, and not on enwik8.</li>"
-            "<li><b>Exact block-sum bounds</b> (idea ZN2): zip and unzip compute each token&rsquo;s CDF bounds from 297 block sums and "
-            "one in-block sum instead of a 151,936-entry int64 prefix sum (exact because every weight is an integer of at most "
-            "2<sup>24</sup>), and zip encodes a chunk of tokens per native call.</li>"
-            "<li><b>Less host work per unzip step</b> (N2): one native call for all decoders of a step, a token forced by setting "
-            "its logit to the float maximum instead of masking the row, CUDA graphs captured up to 2,304 rows "
-            "(<code>max_cudagraph_capture_size</code>), <code>gpu_memory_utilization</code> 0.92 (N1).</li>"
-            "<li><b>N3 (hyperparameter, off by default in the table rows):</b> zip places segment boundaries so that every segment needs "
-            "about the same simulated unzip rounds, with 25% more segments; faster unzip of long segments for a 0.6% to 4% lower "
-            "ratio, and slower zip at short segments (the simulation runs at zip time).</li>"
-            "<li><b>Not included:</b> ZN1 (several GPUs per node): v2 targets one GPU and later a MacBook.</li></ul></details>")
+    """Collapsed block under Table 1: what ilogs-gpu-v2 adds to v1, one shorthand per change (ilogs/versions.py)."""
+    li = lambda name, text: f"<li><b><code>{name}</code></b>: {text}</li>"
+    return ("<details id=v2-notes><summary>ilogs v2: what ilogs-gpu-v2 adds to ilogs-gpu-v1, and the shorthands used in "
+            '<a href="#tab-1">Table 1</a></summary><p>Defined in <code>ilogs/versions.py</code> (code in '
+            "<code>ilogs/vllm_coder.py</code>, <code>ilogs/native/range.c</code>, <code>ilogs/native/draft.c</code>). Same model, "
+            "precision, vLLM version, segment lengths and minification as ilogs-gpu-v1. Every change except <code>eq-rounds</code> "
+            "keeps the compressed bytes identical to v1 (sha256 checked on every input), so v1 and v2 decode each other&rsquo;s files. "
+            "Each change was first timed alone on the first 2 inputs of each part at 8,192-token segments, against a base run in the "
+            'same job (<a href="01b_improvements.html#sec-2">report 01b Sec. 2</a>).</p><ul>'
+            + li("block-cdf", "exact CDF bounds from block sums. The coder turns each row of logits into integer weights "
+                 "w = floor(exp(logit &minus; max) &middot; 2<sup>24</sup>) and needs, for a token t, the sums of the weights below "
+                 "t and up to t. v1 took a 151,936-entry int64 prefix sum of every row; v2 sums the vocabulary in 297 blocks of 512 "
+                 "entries and adds one partial block, on GPU. The sums stay exact in float64 because every weight is at most "
+                 "2<sup>24</sup> and a row totals less than 2<sup>42</sup>. Unzip searches the 297 block sums first and then one "
+                 "block. Zip also hands the bounds of a chunk of tokens to the range encoder in one native call "
+                 "(<code>encode_bounds</code>), and rows are processed 256 at a time to bound GPU memory. "
+                 "Zip 5% faster, unzip 0.5% to 2%.")
+            + li("batch-dec", "one native call per unzip step for all range decoders of the batch "
+                 "(<code>decoders_window</code>, <code>decoders_accept</code>) instead of one Python call per segment. About 1%.")
+            + li("force-1", "the decoded token is forced by setting its logit to the largest float, instead of writing a "
+                 "full row mask; correct because unzip samples greedily (temperature 0). About 1%.")
+            + li("graphs", "vLLM captures CUDA graphs for batches of up to 2,304 rows (<code>max_cudagraph_capture_size</code>; "
+                 "the default stops at 512, so verify steps with drafts fell back to eager kernels), and "
+                 "<code>gpu_memory_utilization</code> is 0.92 instead of 0.7. About 5% with <code>spec8</code>. The extra KV memory "
+                 "alone gave 1.05x without drafts and nothing with them: KV space is not what limits unzip.")
+            + li("spec8", "speculative unzip. Before each unzip step, an n-gram model of the segment&rsquo;s own decoded tokens "
+                 "proposes up to 8 next tokens (longest match among contexts of 32, 16, 8, 4, 2 and 1 tokens); one forward pass "
+                 "scores the segment with the draft appended, the range decoder reads tokens from those logits as long as they match "
+                 "the draft, and the first mismatch ends the round. The drafter is in C (<code>c-draft</code>, "
+                 "<code>ilogs/native/draft.c</code>) and the coder computes bounds only for real draft tokens, not for padding "
+                 "(6% to 7% faster than the Python drafter). Drafts never change the bytes. It pays with a few hundred long segments "
+                 "and repetitive text (PairLogsLong at 4,096 and 8,192 tokens: 1.27x and 1.59x) and loses with about 1,000 or more "
+                 "segments or on prose (enwik8: 0.42x to 0.97x), so in Table 1 it is on per part only where it is faster; each "
+                 "row label names those parts.")
+            + li("eq-rounds", "hyperparameter, changes the bytes (shown only in the indented rows). Zip cuts each input "
+                 "into 25% more segments, at boundaries chosen so that every segment needs about the same number of "
+                 "<code>spec8</code> unzip rounds: a C simulator replays the drafter on the known tokens to count rounds per "
+                 "token, and a shared threshold sets the cuts. Unzip then ends nearly together for all segments instead of "
+                 "waiting on the slowest. Faster unzip of long segments (PairLogsLong 1.91x at 8,192 tokens) for a 0.6% to 3.2% "
+                 "lower ratio; zip slows at short segments, where the simulation dominates (0.44x at 512 tokens). The cuts are "
+                 "stored as the per-segment token counts the format already has.")
+            + "<li><b>Not included:</b> spreading one input over several GPUs; v2 targets one GPU and later a MacBook GPU.</li>"
+            "</ul></details>")
 
 
 def profile_notes():
