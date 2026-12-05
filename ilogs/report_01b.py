@@ -1,6 +1,7 @@
 """Render reports/01b_improvements.html: where GPU unzip and zip time goes after ilogs-gpu-v2, what v2 changed (each change
 timed alone), and a ranked list of next speedups brainstormed with a Claude Fable 5.2 agent, with the experiments that test
-them. Reads data/benchmarks/results/{v2_where, vllm_step_cost, v2_profile, v2_full, spec_sim}. Then rebuilds
+them, and what ilogs-gpu-v3 changed. Reads data/benchmarks/results/{v2_where, vllm_step_cost, v2_profile, v2_full, v3_gate,
+v3_full}. Then rebuilds
 reports/index.html.
   python -m ilogs.report_01b
 """
@@ -60,8 +61,172 @@ def step_cost():
     out = {}
     for f in glob.glob(os.path.join(RES, "vllm_step_cost", "bi1_*.json")):
         r = json.load(open(f))
-        out[(r["seqs"], r["tokens"], r.get("kv_dtype") or "auto")] = r
+        if r.get("proc", "none") == "none" and r.get("async_sched", -1) == -1:  # the logits-processor probes: probe_rows()
+            out[(r["seqs"], r["tokens"], r.get("kv_dtype") or "auto")] = r
     return out
+
+
+# ---------------------------------------------------------------- Sec. 2: ilogs-gpu-v3
+PROBES = [("none", -1, "no logits processor (reference)"), ("none", 0, "no processor, vLLM async scheduling off"),
+          ("noop", -1, "processor registered, returns the logits untouched"),
+          ("write", -1, "writes one logit per row: <code>logits[idx, tok] = max</code> with a Python float and a row index "
+           "built on the host (v2&rsquo;s <code>force-1</code>)"),
+          ("gpuonly", -1, "the same write with the row index built on the GPU"),
+          ("pinned", -1, "the same write, row index sent from pinned memory without blocking"),
+          ("sync", -1, "the write plus a copy of a small tensor to the host each step"),
+          ("gpuval", -1, "the write with the value a GPU tensor instead of a Python float (v3)")]
+
+
+def probe_rows():
+    out = {}
+    for f in glob.glob(os.path.join(RES, "vllm_step_cost", "bi1_seqs512_tok512*.json")):
+        r = json.load(open(f))
+        if r.get("kv_dtype", "auto") == "auto":
+            out[(r.get("proc", "none"), r.get("async_sched", -1))] = r
+    return out
+
+
+def tab_probe(n_tab):
+    P = probe_rows()
+    ref = P[("none", -1)]["ms_per_step"]
+    rows, jobs = [], set()
+    for proc, asy, what in PROBES:
+        r = P.get((proc, asy))
+        if r is None:
+            continue
+        jobs.add(str(r["slurm_job"]))
+        ms = r["ms_per_step"]
+        d = "" if (proc, asy) == ("none", -1) else f" (+{ms - ref:.1f})"
+        rows.append(f"<tr{' class=ref' if d == '' else ''}><td><code>{proc}</code>{'' if asy < 0 else ', async off'}</td>"
+                    f"<td>{what}</td><td>{ms:.1f}{d}</td></tr>")
+    return (f'<table id=tab-{n_tab} class="cmp ideas"><caption><b>Table {n_tab}.</b> Why the v2 coder lost vLLM&rsquo;s '
+            f'overlap: plain greedy decoding of 512 sequences of 512 tokens ({QWEN} in FP8, batch-invariant, one H100, '
+            'memory 0.92) with a probe logits processor on every row, in ms per step (difference to the reference in '
+            'parentheses). A probe that writes a Python float into the logits costs 8 ms per step, the same as switching '
+            'vLLM&rsquo;s asynchronous scheduling off: PyTorch copies the float to the GPU with a blocking copy, which waits '
+            'for the forward pass, so vLLM can no longer prepare the next step while the GPU runs this one. Written as a '
+            f'GPU tensor, the probe costs 0.9 ms. Jobs {", ".join(sorted(jobs))}.</caption>'
+            '<thead><tr><th>probe</th><th>what it does each step</th><th>ms per step</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+GATE = [  # (segment, spec, tag, label): runs of results/v3_gate on the first 2 inputs of each part
+    (512, 0, "base", "v2 (reference)"), (512, 0, "budget64k", "+ zip budget 65,536 tokens"),
+    (512, 0, "kvfp8tri", "+ FP8 KV cache, Triton attention"), (512, 0, "fused", "+ <code>fused-cdf</code>"),
+    (512, 0, "fusedzd", "+ <code>fused-cdf</code>, <code>zip-defer</code>"),
+    (512, 0, "fusedgpu", "+ <code>fused-cdf</code>, <code>gpu-range</code>"),
+    (512, 0, "v3a", "+ <code>fused-cdf</code>, <code>zip-defer</code>, <code>gpu-range</code>, zip budget 65,536"),
+    (8192, 8, "base", "v2 with <code>spec8</code> (reference)"), (8192, 8, "kvfp8tri", "+ FP8 KV cache, Triton attention"),
+    (8192, 8, "fused", "+ <code>fused-cdf</code>"),
+    (8192, 8, "fusedgpu", "+ <code>fused-cdf</code>, <code>zip-defer</code>, <code>gpu-range</code> (host drafter)"),
+    (8192, 0, "fusedgpu", "the same without <code>spec8</code>"),
+    (8192, 8, "gpudraft", "+ <code>fused-cdf</code>, <code>zip-defer</code>, <code>gpu-range</code>, <code>gpu-draft</code> (v3)")]
+
+
+def gate_rows():
+    out = {}
+    for f in glob.glob(os.path.join(RES, "v3_gate", "*__seg*__*.json")):
+        r = json.load(open(f))
+        if "batch" in r:
+            out[(r["segment"], int(r.get("spec") or 0), r["tag"], r["part"])] = r
+    return out
+
+
+def tab_gate(n_tab):
+    G = gate_rows()
+    body, jobs = [], set()
+    for seg in (512, 8192):
+        body.append(f"<tr class=sep><td colspan=7>{seg:,}-token segments</td></tr>")
+        ref = {p: G.get((seg, 8 if seg == 8192 else 0, "base", p)) for p in PART}
+        for sg, sp, tag, label in GATE:
+            if sg != seg or not all((sg, sp, tag, p) in G for p in PART):
+                continue
+            cells = []
+            for p in PART:
+                r, b = G[(sg, sp, tag, p)], ref[p]
+                jobs.add(str(r["slurm_job"]))
+                ratio, rb = gm([f["ratio"] for f in r["files"].values()]), gm([f["ratio"] for f in b["files"].values()])
+                ok = "" if r["batch"]["roundtrip"] else " <b>round trip failed</b>"
+                if tag == "base" and sp == (8 if seg == 8192 else 0):
+                    cells += [f"<td>{ratio:.3f}</td>", f"<td>{r['batch']['zip_s']:.1f} s</td>", f"<td>{r['batch']['unzip_s']:.1f} s</td>"]
+                else:
+                    cells += [cell(ratio, rb, False, 1), cell(r["batch"]["zip_s"], b["batch"]["zip_s"]),
+                              cell(r["batch"]["unzip_s"], b["batch"]["unzip_s"]).replace("</td>", ok + "</td>")]
+            cls = " class=ref" if "reference" in label else ""
+            body.append(f"<tr{cls}><td>{label}</td>{''.join(cells)}</tr>")
+    head = ("<thead><tr class=grp><th rowspan=2>change</th>" + "".join(f"<th colspan=3>{PART[p]} (2 inputs)</th>" for p in PART)
+            + "</tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th>" * 2 + "</tr></thead>")
+    return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> Development runs of the v3 changes on the first 2 '
+            f'inputs of each part ({QWEN} in FP8, one H100, minified JSON, memory 0.92): ratio and zip and unzip wall time of the '
+            '2-input batch. Shaded rows: v2 at that segment length, absolute values; other rows: change against it (blue: '
+            'higher ratio or faster). The rows ran in different jobs on the same GPU type, so differences of a few percent are '
+            'within run-to-run spread; <a href="#tab-3">Table 3</a> has the same-job comparison. Every round trip passes and '
+            'every change except the FP8 KV cache keeps the bytes. '
+            f'Jobs {", ".join(sorted(jobs))}.</caption>{head}<tbody>{"".join(body)}</tbody></table>')
+
+
+def load_v3full():
+    out = {}
+    for f in glob.glob(os.path.join(RES, "v3_full", "*.json")):
+        r = json.load(open(f))
+        out[(r["part"], r["segment"], r["tag"])] = r
+    return out
+
+
+def v3_summary():
+    """Per (part, segment): the faster of v3 / v3plain against v1 and v2 of the same job (None if not finished)."""
+    V, out = load_v3full(), {}
+    for (p, sg, tag) in list(V):
+        if tag != "v1":
+            continue
+        b, w = V[(p, sg, "v1")], V.get((p, sg, "v2"))
+        c = [(V[(p, sg, t)], m) for t, m in (("v3", "on"), ("v3plain", "off")) if (p, sg, t) in V
+             and V[(p, sg, t)]["slurm_job"] == b["slurm_job"] and V[(p, sg, t)]["batch"]["roundtrip"]]
+        if not c or w is None:
+            continue
+        r, mode = min(c, key=lambda x: x[0]["batch"]["unzip_s"])
+        n3 = V.get((p, sg, "v3n3"))
+        sp = V.get((p, sg, "v3"))  # v3 with spec8, against v2 with spec8 (the same mode; the job has no v2 run without it)
+        same = all(r["files"][k].get("sha256") == b["files"][k].get("sha256") for k in r["files"])
+        out[(p, sg)] = dict(r=r, b=b, w=w, mode=mode, n3=n3, same=same,
+                            zu1=b["batch"]["zip_s"] / r["batch"]["zip_s"], uu1=b["batch"]["unzip_s"] / r["batch"]["unzip_s"],
+                            zu2=w["batch"]["zip_s"] / r["batch"]["zip_s"],
+                            uu2=w["batch"]["unzip_s"] / sp["batch"]["unzip_s"] if sp and sp["batch"]["roundtrip"] else float("nan"),
+                            v2u1=b["batch"]["unzip_s"] / w["batch"]["unzip_s"])
+    return out
+
+
+def tab_v3full(n_tab):
+    S = v3_summary()
+    if not S:
+        return f'<p id=tab-{n_tab}><b>Table {n_tab}.</b> The full benchmark of v3 against v1 and v2 is running.</p>'
+    segs = sorted({k[1] for k in S}, reverse=True)
+    x = lambda v: f"<td>{v:.2f}x</td>"  # noqa: E731
+    body = []
+    for sg in segs:
+        cells = []
+        for p in PART:
+            d = S.get((p, sg))
+            if d is None:
+                cells += ["<td class=sub>running</td>"] * 5; continue
+            n3 = d["n3"]
+            n3u = f"<td>{d['b']['batch']['unzip_s'] / n3['batch']['unzip_s']:.2f}x</td>" if n3 and n3["batch"]["roundtrip"] else "<td class=sub>n/a</td>"
+            cells += [x(d["zu1"]), f"<td>{d['uu1']:.2f}x <span class=sub>({d['mode']})</span></td>",
+                      f"<td style='white-space:nowrap'>{d['b']['batch']['unzip_s']:.0f} &rarr; {d['r']['batch']['unzip_s']:.0f}&nbsp;s</td>",
+                      x(d["uu2"]), n3u]
+        body.append(f"<tr><td>{sg:,}</td>{''.join(cells)}</tr>")
+    jobs = sorted({str(d["r"]["slurm_job"]) for d in S.values()})
+    same = all(d["same"] for d in S.values())
+    head = ("<thead><tr class=grp><th rowspan=2>segment</th>" + "".join(f"<th colspan=5>{PART[p]}</th>" for p in PART) + "</tr><tr>"
+            + "<th>zip vs v1</th><th>unzip vs v1 (spec8)</th><th>unzip v1 &rarr; v3</th><th>unzip vs v2, both spec8</th><th>+ eq-rounds vs v1</th>" * 2
+            + "</tr></thead>")
+    return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> ilogs-gpu-v3 on the full 1 MB benchmark (8 enwik8 '
+            'slices, 6 PairLogsLong sessions, minified JSON), speed-up factors against v1 and v2 measured in the same slurm job on '
+            f'one H100 (higher is faster). Against v1, v3 uses <code>spec8</code> or not per part, whichever unzips faster (on or off '
+            'in parentheses); against v2, both use <code>spec8</code> (the job has no v2 run without it; v2 without '
+            '<code>spec8</code> is 1.03x to 1.08x faster than v1, <a href="#sec-3">Sec. 3</a>). Bytes are ' + ("identical to v1 on every input (sha256)" if same else "<b>not identical</b> to v1")
+            + '; the last column is v3 with <code>eq-rounds</code> (25% more segments, a lower ratio as in <a href="'
+            f'{R01}#v2-notes">report 01</a>). Jobs {", ".join(jobs)}.</caption>{head}<tbody>{"".join(body)}</tbody></table>')
 
 
 def tab_where(n_tab):
@@ -169,7 +334,7 @@ def tab_v2(n_tab):
             'segments, first 2 inputs of each part): ratio (original / compressed bytes, geometric mean), zip and unzip wall time '
             'of the 2-input batch, and unzip MFU (2 &times; 0.6B FLOPs per token against 989 TFLOP/s). Shaded rows: the '
             'reference of each job, absolute values; other rows: change against it (blue: higher ratio or faster). Shorthands '
-            f'as in <a href="#sec-2">Sec. 2</a>. Jobs {", ".join(jobs)}.</caption>{head}<tbody>{"".join(body)}</tbody></table>')
+            f'as in <a href="#sec-3">Sec. 3</a>. Jobs {", ".join(jobs)}.</caption>{head}<tbody>{"".join(body)}</tbody></table>')
 
 
 SHORT = [
@@ -188,7 +353,25 @@ SHORT = [
 ]
 
 
-# ---------------------------------------------------------------- Sec. 3: next ideas
+SHORT3 = [
+    ("fused-cdf", "the block sums of <code>block-cdf</code> in three Triton kernels that read each row of logits once instead of "
+     "a dozen elementwise passes; bit-identical (exact float64 sums of integer weights; checked on GPU). 4x faster CDF work: "
+     "2.3 to 0.6 ms per 512 rows for zip bounds, 2.5 to 1.0 ms for the unzip search (<code>data/benchmarks/fused_cdf_check.py</code>)."),
+    ("zip-defer", "zip computes the rows of all segments of a step in one pass (1,024 rows per LM-head call instead of 256 per "
+     "segment) and keeps the CDF bounds on the GPU; the range encoders run once after the batch."),
+    ("gpu-range", "the range decoder on the GPU (<code>ilogs/gpu_range.py</code>): each segment&rsquo;s interval, code value "
+     "and bit position live in GPU memory, a Triton kernel narrows them with the C decoder&rsquo;s float64 arithmetic "
+     "(windows identical at every step, <code>data/benchmarks/gpu_range_check.py</code>), and the token is forced with a GPU "
+     "tensor. Each forced token is logged on the GPU and compared with vLLM&rsquo;s output after the batch."),
+    ("gpu-draft", "the n-gram drafter of <code>spec8</code> on the GPU (<code>ilogs/gpu_draft.py</code>: same orders and "
+     "longest-match rule, direct-mapped hash tables), reading decoded tokens from the GPU log; draft verification checks every "
+     "draft in one GPU pass. Drafts never change the bytes."),
+    ("fast-cuts", "the <code>eq-rounds</code> cut search as a bisection over integer thresholds with a greedy pass in Python "
+     "lists (identical cuts; 36 s to 0.14 s for 1,048 segments)."),
+]
+
+
+# ---------------------------------------------------------------- Sec. 4: next ideas
 # (shorthand, what, expected gain, bytes, single GPU / MacBook, effort and risk, cheapest test, details)
 IDEAS = [
     ("draft-head", "a small head on the model&rsquo;s last hidden state, trained to predict the next few tokens (MTP or "
@@ -203,45 +386,11 @@ IDEAS = [
      "tokens (report 01 simulation), so a head that matches it gives up to about 1.5x fewer rounds there. enwik8&rsquo;s top-1 "
      "rate is not measured; prose is where a learned draft gains most over n-grams. A separate tiny draft model is worse: it "
      "runs k sequential passes with their own KV reads."),
-    ("kv-fp8", "store the KV cache in FP8 (<code>kv_cache_dtype=\"fp8\"</code>), halving the bytes attention reads; zip "
-     "must use it too",
-     "1.27x without drafts and 1.21x with <code>spec8</code> at 8,192 tokens; about 1.08x at 512", "format change; ratio cost "
-     "unmeasured", "yes / needs its own int8 KV",
-     "1 to 2 days; prefill and decode must stay bitwise equal with an FP8 cache",
-     "round trip and ratio on the 2-input subset with <code>kv_cache_dtype=\"fp8\"</code>",
-     "Plain decoding of 64 sequences of 8,192 tokens goes from 11.2 to 7.9 ms per step with an FP8 KV cache (1.41x, "
-     "<a href=\"#tab-2\">Table 2</a>). In a coder step about 9.3 of 15.2 ms is KV reading at 8,192 tokens, so the step "
-     "drops to about 11.9 ms (1.27x); with <code>spec8</code> 19.1 to about 15.8 ms (1.21x). FP8 KV saves 3.3 ms on 30 GB, "
-     "less than half the traffic time, so it is not a 2x. It also doubles the segments that fit in memory. Files would be "
-     "tied to FP8 KV (the config fingerprint already pins the GPU type)."),
-    ("fused-cdf", "one custom GPU pass (exp, floor, block sums, in-block sum) replaces about 20 torch kernels over "
-     "[rows, 151,936]; the same kernel in zip and unzip",
-     "zip 1.2x; unzip 1.08x to 1.1x", "same (elementwise exp, exact integer sums)", "yes / needs a Metal twin",
-     "2 to 3 days; zip and unzip must call the same kernel",
-     "time the fused pass against <code>block-cdf</code> on saved logits, asserting equal bounds",
-     "Zip spends 3.1 to 3.9 s of 9 to 10.6 s on CDF bounds (2 inputs). Unzip spends 2.4 + 1.6 ms of a 19 to 21 ms "
-     "<code>spec8</code> step on bounds and decode waves, and 3.6 ms of a 23 to 26 ms step on the search at 512 tokens "
-     "(<a href=\"#tab-1\">Table 1</a>). Halving these gives the estimates."),
-    ("async-host", "keep the GPU busy while the host decodes: two groups of segments alternate, so group B&rsquo;s forward "
-     "runs while group A&rsquo;s tokens are range-decoded",
-     "up to 1.4x at 512 tokens if the gap is lost overlap; 1.1x at 8,192", "same", "needs a custom loop in vLLM / natural "
-     "on a MacBook loop", "days to weeks; vLLM&rsquo;s scheduler does not overlap steps whose next token depends on the host",
-     "plain 512 &times; 512 decoding with no-op logits processors: none, one that writes a logit, one that copies to the host",
-     "At 512 tokens a coder step takes 23 to 27 ms with 520 to 615 rows. Plain decoding of a similar shape is 9 to 13 ms and "
-     "the coder&rsquo;s own work 4.6 ms, so about 7 to 8 ms per step (30%) is unexplained. If it is the lost overlap between "
-     "host and GPU (the next step cannot be scheduled before the host knows the token), alternating two groups recovers most "
-     "of it. The gate test separates that from the cost of the logits-processor path itself. Part of the gap may also be the "
-     "profiler&rsquo;s own syncs."),
     ("vocab-prune", "drop vocabulary entries the data never uses and renormalize over the rest, with an escape for unseen "
      "tokens", "zip 1.3x; unzip about 1.1x", "format change; ratio unchanged or slightly higher", "yes / helps most",
      "days", "count distinct tokens in the agent-log corpus and time the LM head and CDF at 64k entries",
      "The LM head and the CDF work grow with the vocabulary (151,936 entries). At about 64,000, zip&rsquo;s CDF plus logits "
      "time drops from about 4.3 to 1.8 s of 10 s. Overlaps with <code>fused-cdf</code> (together about 1.4x zip)."),
-    ("fast-cuts", "move <code>eq-rounds</code>&rsquo; cut search (a Python greedy loop inside 40 bisection rounds) into C",
-     "zip with <code>eq-rounds</code> from 0.44x to about 0.9x at 512 tokens", "same as <code>eq-rounds</code>", "yes / yes",
-     "half a day; none (assert identical cuts)", "assert identical cuts and time zip at 512 tokens",
-     "Measured by the Fable agent on CPU for 8 enwik8 inputs at 512 tokens: the cut search takes 38.6 s, of which the two "
-     "simulator calls are about 3 s."),
     ("traffic-cuts", "change <code>eq-rounds</code>&rsquo; objective from equal rounds to the predicted unzip time: about "
      "10 ms per step plus the KV bytes each round reads", "about 1.1x over <code>eq-rounds</code> at the same ratio loss",
      "as <code>eq-rounds</code>", "yes / yes", "1 to 2 days; none",
@@ -260,9 +409,11 @@ IDEAS = [
     ("dedup", "a CPU pass replaces long repeats from beyond the segment with references before the model",
      "zip and unzip faster in proportion to tokens removed", "format change; ratio about the same or higher", "yes / yes",
      "about a week", "count the share of tokens in repeats of 64 or more tokens (no model needed)", ""),
-    ("zip-budget", "raise zip&rsquo;s token budget per forward from 16,384 to 65,536", "zip up to 1.5x (a guess)",
-     "same if batch invariance holds (the budget is in the fingerprint)", "yes / n.a.", "hours",
-     "zip the 2-input subset at budgets 16k, 32k, 64k and compare bytes", "Zip runs at 8% to 9% MFU."),
+    ("step-graph", "capture the coder&rsquo;s GPU work of a step (about 40 small kernels: windows, search, narrow, force, "
+     "drafts) in one CUDA graph", "a few % at short segments (a guess)", "same", "yes / n.a.", "2 to 3 days; the graph needs "
+     "fixed shapes per batch size", "count kernel launches per step and time the coder with and without a captured graph",
+     "With nothing waiting for the host, a step&rsquo;s host time (vLLM&rsquo;s own plus about 40 kernel launches by the "
+     "coder) must stay under the GPU time for the overlap to hold; at 512-token segments the GPU step is about 10 ms."),
     ("admit-control", "start only as many segments as fit in KV memory, instead of letting vLLM preempt and re-prefill",
      "up to 5% where segments overflow memory", "same", "yes / n.a.", "1 day",
      "count steps against the longest segment", "v1 took 9,847 steps for 8,192-token segments at memory 0.7."),
@@ -278,25 +429,27 @@ NOT_PAY = [
      "attends, so borrowed context buys ratio at the price of a longer segment."),
     ("longer drafts, suffix-array drafter", "rounds are ended by misses, not by short matches; drafts already draw on every "
      "segment of the batch."),
-    ("gpu-range-decode", "range decoding on the GPU: host decoding plus its window copy take 0.8 ms of a 23 ms step (3%)."),
+    ("kv-fp8", "an FP8 KV cache: with FlashAttention the round trip fails (prefill attends fresh bf16 keys, decode reads the "
+     "FP8 cache); with Triton attention it round-trips but zip is 1.7x and unzip 1.4x slower at 8,192 tokens and the ratio "
+     "0.5% lower (<a href=\"#tab-5\">Table 5</a>)."),
+    ("zip-budget", "65,536 zip tokens per step instead of 16,384: same bytes, zip within 3% (<a href=\"#tab-5\">Table 5</a>)."),
     ("tree verification, Jacobi decoding", "unchanged from the earlier round: little gain over a draft head."),
 ]
 
 EARLIER = [
     ("KV headroom, skip padded rows, faster drafter", "done", "<code>graphs</code> (memory 0.92) and <code>spec8</code>&rsquo;s "
      "C drafter; KV headroom alone gave 1.05x without drafts and nothing with them"),
-    ("Cut the fixed cost of each vLLM step (inside vLLM)", "done in part", "<code>batch-dec</code>, <code>force-1</code>, "
-     "<code>graphs</code>: about 7%; the custom decode loop is now <code>async-host</code>"),
-    ("Equal-rounds segmentation at zip", "done", "<code>eq-rounds</code>; not ratio-neutral (0.6% to 3.2% lower); next: "
-     "<code>fast-cuts</code>, <code>traffic-cuts</code>"),
-    ("Exact CDF bounds from block sums, batched encoding", "done", "<code>block-cdf</code>: zip 5% to 10% faster, not the "
-     "estimated 1.35x; next: <code>fused-cdf</code>"),
+    ("Cut the fixed cost of each vLLM step (inside vLLM)", "done", "<code>batch-dec</code>, <code>force-1</code>, "
+     "<code>graphs</code> (v2); v3 removes every host wait per step instead of a custom loop"),
+    ("Equal-rounds segmentation at zip", "done", "<code>eq-rounds</code> (v2) with <code>fast-cuts</code> (v3); next: "
+     "<code>traffic-cuts</code>"),
+    ("Exact CDF bounds from block sums, batched encoding", "done", "<code>block-cdf</code> (v2), then <code>fused-cdf</code> (v3)"),
     ("One coder process per GPU", "dropped", "ilogs targets one GPU and a MacBook"),
     ("Draft head trained with the fine-tune", "promoted", "<code>draft-head</code>, now first"),
     ("Fine-tune, then spend the ratio gain on shorter segments", "open", "unchanged; stronger now that step cost follows "
      "context length"),
-    ("FP8 KV cache", "revived", "<code>kv-fp8</code>; was dropped as tying files to hardware, which the fingerprint already does"),
-    ("Faster model body, larger zip budget", "open", "<code>zip-budget</code>"),
+    ("FP8 KV cache", "failed", "round trip fails with FlashAttention, slower with Triton attention (<a href=\"#tab-5\">Table 5</a>)"),
+    ("Faster model body, larger zip budget", "tried", "larger zip budget: no gain (<a href=\"#tab-5\">Table 5</a>)"),
     ("Vocabulary pruning, revised vocabulary", "open", "<code>vocab-prune</code>"),
     ("Long-range deduplication", "open", "<code>dedup</code>"),
     ("Layer pruning, distilled student", "open", "<code>thin-model</code>; now an unzip lever too"),
@@ -309,9 +462,9 @@ def tab_ideas(n_tab):
     rows = "".join(f'<tr><td>{i + 1}</td><td><a href="#idea-{x[0]}"><code>{x[0]}</code></a></td><td>{x[1]}</td><td>{x[2]}</td>'
                    f'<td>{x[3]}</td><td>{x[4]}</td><td>{x[5]}</td></tr>' for i, x in enumerate(IDEAS))
     return (f'<table id=tab-{n_tab} class="cmp ideas"><caption><b>Table {n_tab}.</b> Next speedups, ranked by expected gain '
-            'per effort. Gain: estimated factor on wall time against ilogs-gpu-v2, from the measurements of <a href="#sec-1">'
-            'Sec. 1</a> (factors of different ideas roughly multiply; none is measured end to end). Bytes: whether the '
-            'compressed files stay identical to v2. Single GPU / MacBook: whether the idea fits one H100 and a MacBook GPU '
+            'per effort, after v3. Gain: estimated factor on wall time, from the measurements of <a href="#sec-1">'
+            'Sec. 1</a> against v2 (v3 removed the host waits, so ideas that cut GPU work, such as a draft head, now count in '
+            'full; none is measured end to end). Bytes: whether the compressed files stay identical to v2 and v3. Single GPU / MacBook: whether the idea fits one H100 and a MacBook GPU '
             '(no vLLM there). Each shorthand links to its details and cheapest test below.</caption>'
             '<thead><tr><th>#</th><th>idea</th><th>what</th><th>expected gain</th><th>bytes</th><th>single GPU / MacBook</th>'
             f'<th>effort, risk</th></tr></thead><tbody>{rows}</tbody></table>')
@@ -334,15 +487,36 @@ def page():
     e512 = W[("enwik8", 512, "v1")]
     now = time.strftime("%Y-%m-%d", time.localtime())
     short = "".join(f"<li><b><code>{a}</code></b>: {b}</li>" for a, b in SHORT)
+    v3short = "".join(f"<li><b><code>{a}</code></b>: {b}</li>" for a, b in SHORT3)
     notpay = "".join(f"<li><b>{a}</b>: {b}</li>" for a, b in NOT_PAY)
     earlier = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in EARLIER)
+    V3 = v3_summary()
+    rng = lambda k, ps=PART: (min(V3[x][k] for x in V3 if x[0] in ps), max(V3[x][k] for x in V3 if x[0] in ps))  # noqa: E731
+    if V3:
+        u1, z1 = rng("uu1"), rng("zu1")
+        u2 = (min(V3[x]["uu2"] for x in V3 if V3[x]["uu2"] == V3[x]["uu2"]), max(V3[x]["uu2"] for x in V3 if V3[x]["uu2"] == V3[x]["uu2"]))
+        pl = V3.get(("pairlogs", 8192)); e5 = V3.get(("enwik8", 512))
+        v3sum = (f"ilogs-gpu-v3 (<a href=\"#sec-2\">Sec. 2</a>) writes the same bytes as v1 and v2 and, on the full 1 MB benchmark, "
+                 f"unzips {u1[0]:.2f}x to {u1[1]:.2f}x faster than v1 at every segment length (speculative unzip on or off, whichever is "
+                 f"faster), {u2[0]:.2f}x to {u2[1]:.2f}x faster than v2 with speculative unzip in both, and zips {z1[0]:.2f}x to "
+                 f"{z1[1]:.2f}x faster than v1, all measured in the same jobs "
+                 f"(<a href=\"#tab-3\">Table 3</a>)" + (f"; PairLogsLong at 8,192 tokens unzips in {pl['r']['batch']['unzip_s']:.0f} "
+                 f"instead of {pl['b']['batch']['unzip_s']:.0f} s (v1) and {pl['w']['batch']['unzip_s']:.0f} s (v2)" if pl else "") + ". ")
+    else:
+        v3sum = ("ilogs-gpu-v3 (<a href=\"#sec-2\">Sec. 2</a>) writes the same bytes as v1 and v2; on the first 2 inputs of each part "
+                 "it unzips 1.7x faster than v2 at 512 tokens and 1.35x to 1.39x at 8,192 (<a href=\"#tab-5\">Table 5</a>); the full "
+                 "benchmark is running. ")
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster unzip and zip: ilogs v2 and next steps</title><link rel=stylesheet href="theme.css"><style>
+<title>01b. Faster unzip and zip: ilogs v2, v3 and next steps</title><link rel=stylesheet href="theme.css"><style>
 table.ideas td,table.ideas th{{text-align:left}} table.ideas td{{white-space:normal}} table.ideas td:nth-child(3){{min-width:24ch}} #tab-4 td:nth-child(2){{white-space:nowrap}}
 details.more{{margin:.35rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster unzip and zip: ilogs v2 and next steps</h1>
-<p class=box><b>Summary.</b> ilogs-gpu-v2 (<a href="#sec-2">Sec. 2</a>) writes ilogs-gpu-v1&rsquo;s bytes and, on the full
+<h1>01b. Faster unzip and zip: ilogs v2, v3 and next steps</h1>
+<p class=box><b>Summary.</b> {v3sum}The cause of most of v2&rsquo;s remaining unzip time was waiting: every step copied
+the decoded tokens to the host and back, and a single write of a Python float into the logits made PyTorch block for the
+whole forward pass (it added 8 ms to a 10 ms step, <a href="#tab-4">Table 4</a>). v3 moves the range decoder and the n-gram drafter
+onto the GPU, fuses the CDF kernels and defers zip&rsquo;s host work, so no step waits for the host and vLLM overlaps the
+next step&rsquo;s preparation with the GPU work. Earlier: ilogs-gpu-v2 (<a href="#sec-3">Sec. 3</a>) writes ilogs-gpu-v1&rsquo;s bytes and, on the full
 1 MB benchmark, zips 1.03x to 1.10x and unzips 1.03x to 1.08x faster at every segment length, 1.59x on PairLogsLong at 8,192
 tokens with speculative unzip, and 1.91x with equal-rounds segments for a 1.7% lower ratio
 (<a href="{R01}#tab-1">report 01 Table 1</a>). New profiles (<a href="#sec-1">Sec. 1</a>) show that unzip of long
@@ -350,25 +524,26 @@ segments is bound by attention reading the KV cache, not by host work: plain dec
 tokens of context and {s8k:.1f} ms at 8,192 (64 sequences), about 3.2 TB/s of KV reads, and the coder is only
 {pv1['coder']:.1f} of {pv1['step']:.1f} ms of a v1 step at 8,192 tokens. An FP8 KV cache cuts the 8,192-token step to
 {s8kf:.1f} ms ({s8k / s8kf:.2f}x). With speculative unzip a step costs about the same whatever the drafts, so time follows
-rounds. Twelve next ideas, brainstormed with a Claude Fable 5.2 agent and ranked (<a href="#sec-3">Sec. 3</a>), start with a trained draft head
-(1.2x to 2x, same bytes), an FP8 KV cache (about 1.2x to 1.27x at long segments), a fused CDF kernel (zip 1.2x) and
-overlapping host and GPU work at short segments (up to 1.4x if a gate test confirms the gap). Generated {now} ET.</p>
+rounds. Of the ideas brainstormed with a Claude Fable 5.2 agent, v3 took the fused CDF kernel, overlapping host and GPU
+work and the fast cut search; an FP8 KV cache and a larger zip budget did not pay. The next ideas (<a href="#sec-4">Sec. 4</a>)
+start with a trained draft head (training left for later). Generated {now} ET.</p>
 <ul class=lead>
 <li><b>Goal:</b> faster unzip (the main cost) and zip on one GPU, with changes that can later run on a MacBook GPU.</li>
 <li><b>Reference:</b> ilogs-gpu-v1, {QWEN} in FP8 on one H100, vLLM 0.31.0 in batch-invariant mode, minified JSON
 (<a href="{R01}#v1-notes">report 01, v1 notes</a>); ilogs-gpu-v2 as defined in <code>ilogs/versions.py</code>.</li>
 <li><b>Data:</b> the 1 MB benchmark of report 01 (8 enwik8 slices, 6 PairLogsLong agent sessions); profiles and
 per-change timings on the first 2 inputs of each part.</li>
-<li><b>Method:</b> each v2 change timed alone against a reference in the same job; a profile of v1 and v2 with the
+<li><b>Method:</b> each v2 and v3 change timed on the first 2 inputs, then each version against v1 (and v3 against v2) in
+the same job on the full benchmark; probe logits processors on plain decoding to find what blocks vLLM&rsquo;s overlap; a profile of v1 and v2 with the
 coder&rsquo;s per-stage timers; plain vLLM decoding at several context lengths with and without an FP8 KV cache; the
 Fable agent read the code and these numbers and proposed and re-ranked the ideas (read-only, no jobs).</li>
-<li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where the time goes (<a href="#tab-1">Tables 1</a>-<a href="#tab-2">2</a>),
-<a href="#sec-2">Sec. 2</a> what v2 changed (<a href="#tab-3">Table 3</a>), <a href="#sec-3">Sec. 3</a> next ideas
-(<a href="#tab-4">Table 4</a>), <a href="#sec-4">Sec. 4</a> the earlier ideas (<a href="#tab-5">Table 5</a>),
-<a href="#sec-5">Sec. 5</a> next experiments.</li>
+<li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where the time went in v2 (<a href="#tab-1">Tables 1</a>-<a href="#tab-2">2</a>),
+<a href="#sec-2">Sec. 2</a> what v3 changed (<a href="#tab-3">Tables 3</a>-<a href="#tab-5">5</a>), <a href="#sec-3">Sec. 3</a>
+what v2 changed (<a href="#tab-6">Table 6</a>), <a href="#sec-4">Sec. 4</a> next ideas (<a href="#tab-7">Table 7</a>),
+<a href="#sec-5">Sec. 5</a> the earlier ideas (<a href="#tab-8">Table 8</a>), <a href="#sec-6">Sec. 6</a> next experiments.</li>
 </ul>
 
-<h2 id=sec-1>1. Where the time goes</h2>
+<h2 id=sec-1>1. Where the time went in v2</h2>
 <ul>
 <li><b>Long segments are bound by KV reads:</b> plain decoding grows from {s512:.1f} to {s8k:.1f} ms per step from 512 to
 8,192 tokens of context (<a href="#tab-2">Table 2</a>), and 256 sequences of 2,048 tokens cost about the same as 64 of 8,192,
@@ -381,9 +556,9 @@ FLOPs, stays at 0.5% to 3% at unzip.</li>
 {pv2['coder']:.1f} ms (bounds and decode waves 4 ms), but {pv1['steps'] / pv2['steps']:.1f}x fewer steps on PairLogsLong.
 Since a step costs about the same whatever the drafts, unzip time follows rounds: 2.45 tokens per round on PairLogsLong and
 1.36 on enwik8, where it loses.</li>
-<li><b>Short segments have an unexplained gap:</b> at 512 tokens a step takes {e512['step']:.0f} to 27 ms with 520 to 615 rows,
-about 7 to 8 ms more than plain decoding of that shape plus the coder. Lost overlap between host and GPU is the likely cause
-(idea <a href="#idea-async-host"><code>async-host</code></a>).</li>
+<li><b>Short segments had an unexplained gap:</b> at 512 tokens a step took {e512['step']:.0f} to 27 ms with 520 to 615 rows,
+about 7 to 8 ms more than plain decoding of that shape plus the coder. It was lost overlap between host and GPU
+(<a href="#sec-2">Sec. 2</a>, <a href="#tab-4">Table 4</a>).</li>
 <li><b>Zip:</b> of 9 to 10.6 s for 2 inputs, CDF bounds take 3.1 to 3.9 s, the LM head 0.7 to 0.8 s and host range coding 0.3 to
 0.65 s; the rest is the model body and engine.</li>
 <li><b>Preemption:</b> v1 at memory 0.7 ran 8,738 and 9,847 steps for 8,192-token segments, so vLLM preempted and re-ran
@@ -392,53 +567,80 @@ segments; v2&rsquo;s memory 0.92 avoids it on this subset.</li>
 {tab_where(1)}
 {tab_step(2)}
 
-<h2 id=sec-2>2. What ilogs-gpu-v2 changed</h2>
+<h2 id=sec-2>2. What ilogs-gpu-v3 changed</h2>
+<p>ilogs-gpu-v3 (<code>ilogs/versions.py</code>) is v2 with five more switches of <code>ilogs.vllm_coder.VllmCoder</code>,
+none of which changes the bytes or the number of GPUs, and no training. Shorthands (also in <a href="{R01}#v3-notes">report
+01&rsquo;s v3 notes</a>):</p>
+<ul>{v3short}</ul>
+{tab_v3full(3)}
+<p><b>Why v2 waited.</b> With asynchronous scheduling vLLM prepares step t + 1 on the host while the GPU runs step t. A logits
+processor that makes the host wait for the GPU breaks this. v2&rsquo;s unzip processor did so twice per step: it copied the
+decoded bounds to the host for the C range decoders, and it forced the token with <code>logits[rows, tokens] = max</code>, a
+Python float that PyTorch copies to the GPU with a blocking copy. <a href="#tab-4">Table 4</a> isolates the second: the probe
+that writes a float costs as much as turning asynchronous scheduling off; the same write with a GPU tensor costs 0.9 ms.</p>
+{tab_probe(4)}
+<p><b>The changes, one at a time</b> (<a href="#tab-5">Table 5</a>, first 2 inputs). <code>fused-cdf</code> alone speeds zip 1.27x
+and barely moves unzip, because unzip waited for the host anyway. <code>gpu-range</code> then gives 1.7x at 512 tokens.
+At 8,192 tokens with <code>spec8</code> the host drafter still needed the tokens each step (1.14x over v2 on enwik8);
+<code>gpu-draft</code> removes that last wait (1.35x on enwik8, 1.39x on PairLogsLong). Without <code>spec8</code>, v3 unzips
+enwik8 at 8,192 tokens nearly as fast as with it, so speculation now pays mainly on repetitive text.</p>
+{tab_gate(5)}
+<details class="more fail"><summary>Unsuccessful: FP8 KV cache and a larger zip budget (no gain; <a href="#tab-5">Table 5</a>)</summary>
+<ul><li><b>FP8 KV cache</b> (<code>kv_cache_dtype="fp8"</code>): with FlashAttention the round trip fails, because prefill
+attends the fresh bf16 keys and values while decode reads them back from the FP8 cache, so zip and unzip see different
+logits. With vLLM&rsquo;s Triton attention it round-trips, but Triton attention is slower than FlashAttention (zip 1.7x and
+unzip 1.4x slower at 8,192 tokens), and the ratio drops 0.5%.</li>
+<li><b>Zip budget 65,536</b> tokens per step instead of 16,384: same bytes, zip 3% faster alone and no faster with
+<code>zip-defer</code>.</li></ul></details>
+
+<h2 id=sec-3>3. What ilogs-gpu-v2 changed</h2>
 <p>Each change is a switch of <code>ilogs.vllm_coder.VllmCoder</code>; ilogs-gpu-v2 (<code>ilogs/versions.py</code>) turns
 them all on, with <code>spec8</code> used only where it is faster and <code>eq-rounds</code> as a hyperparameter. Every change
 except <code>eq-rounds</code> writes the same bytes as v1 (sha256 checked on every input of the full benchmark). Shorthands
 (also used in <a href="{R01}#v2-notes">report 01&rsquo;s v2 notes</a>):</p>
 <ul>{short}</ul>
-{tab_v2(3)}
+{tab_v2(6)}
 <p><b>Full benchmark</b> (<a href="{R01}#tab-1">report 01 Table 1</a>): without drafts v2 zips 1.06x to 1.10x and unzips 1.03x to
 1.08x faster than v1 in the same job at every length. With <code>spec8</code>, unzip is 1.59x (8,192) and 1.27x (4,096) faster
 on PairLogsLong, but slower with about 1,000 or more segments and on enwik8 (0.42x to 0.97x). <code>eq-rounds</code> raises
 PairLogsLong at 8,192 to 1.91x for a 1.7% lower ratio, but its zip-time simulation slows zip at short segments (0.44x at 512).
 <code>block-cdf</code> gained 5% to 10% at zip, far below the earlier estimate of 1.35x.</p>
 
-<h2 id=sec-3>3. Next speedups</h2>
+<h2 id=sec-4>4. Next speedups</h2>
 <p>Brainstormed with a Claude Fable 5.2 agent given the code, the v2 results and then the profiles of <a href="#sec-1">Sec.
 1</a>; the profiles reordered its first list (the draft head and overlapping host work moved up, more rows per step moved
 down). Constraints: one GPU and later a MacBook GPU; ratio losses only as a labelled hyperparameter.</p>
-{tab_ideas(4)}
+{tab_ideas(7)}
 {idea_blocks()}
-<details class="more fail"><summary>Unsuccessful or not expected to pay (6 ideas)</summary><ul>{notpay}</ul></details>
+<details class="more fail"><summary>Unsuccessful or not expected to pay ({len(NOT_PAY)} ideas)</summary><ul>{notpay}</ul></details>
 
-<h2 id=sec-4>4. The earlier ideas</h2>
-<details class=more><summary>What became of each idea of the earlier version of this report (<a href="#tab-5">Table 5</a>)</summary>
-<table id=tab-5 class="cmp ideas"><caption><b>Table 5.</b> Ideas from the earlier version of this report (before v2), by
+<h2 id=sec-5>5. The earlier ideas</h2>
+<details class=more><summary>What became of each idea of the earlier version of this report (<a href="#tab-8">Table 8</a>)</summary>
+<table id=tab-8 class="cmp ideas"><caption><b>Table 8.</b> Ideas from the earlier version of this report (before v2), by
 name: status and where each went.</caption><thead><tr><th>earlier idea</th><th>status</th><th>now</th></tr></thead>
 <tbody>{earlier}</tbody></table></details>
 
-<h2 id=sec-5>5. Next experiments</h2>
+<h2 id=sec-6>6. Next experiments</h2>
 <ol>
-<li><b><code>async-host</code> gate (one short job):</b> plain decoding of 512 sequences of 512 tokens with three no-op logits
-processors (none; one that writes one logit per row; one that copies a small tensor to the host), and unzip at 512 tokens
-with profiling off. This tells whether the 7 to 8 ms gap is lost overlap.</li>
-<li><b><code>kv-fp8</code> round trip (one short job):</b> zip and unzip the 2-input subset with an FP8 KV cache; check
-the bytes decode, the ratio change and the speed at 8,192 tokens with and without <code>spec8</code>.</li>
+<li><b>Profile v3 without syncs:</b> a step-time breakdown that does not itself synchronize (CUDA events or Nsight),
+to see whether the host or the GPU now limits a step at 512 and 8,192 tokens, and so whether
+<a href="#idea-step-graph"><code>step-graph</code></a> pays.</li>
 <li><b><code>draft-head</code> ceiling (one short job plus CPU):</b> the model&rsquo;s top-1 runs from zip logits on both parts
 through <code>spec_sim.py</code>, for the slowest tenth of segments, before any training.</li>
-<li><b><code>fast-cuts</code> and <code>spec-hint</code> (CPU only):</b> the cut search in C with identical cuts; the predicted
-faster mode against every measured run of report 01 Table 1.</li>
+<li><b><code>spec-hint</code> (CPU only):</b> the predicted faster mode against every measured run of report 01 Table 1;
+with v3 the choice is closer on enwik8 (<a href="#tab-3">Table 3</a>).</li>
 </ol>
 
 <details><summary>Computational cost</summary><p>All on one H100 per job, P4. Sec. 1: profiles 2656253 and 2656254 (16 and 8
 min) and plain decoding 2656259 (8 min), 0.53 GPU-hours; unzip at 0.5% to 3% MFU (weight FLOPs only; the KV reads run near
 the memory bandwidth), zip at 8% to 9%. Sec. 2: per-change timings 2656096 and 2656102-2656106 (1.6 GPU-hours) and the full
 benchmark 2656146-2656150 and 2656180-2656184 (4.7 GPU-hours; the first five ran out of memory in the speculative variants),
-about 6.3 GPU-hours. In total about 6.8 GPU-hours, 0.85 node-hours. The Claude Fable 5.2 agent sessions used no GPU.</p></details>
+about 6.3 GPU-hours. Sec. 2 (v3): development and probe jobs 2656389-2656480 (21 jobs, 1.55 GPU-hours) and the full
+benchmark 2656488-2656492 (v1, v2, v3 with and without <code>spec8</code>, v3 with <code>eq-rounds</code>; 32 to 67 min each,
+3.68 GPU-hours), 5.23 GPU-hours; v3 unzip without drafts runs at 5% MFU at 512 tokens (v1: 3%), zip at 13% (v1: 8%). In
+total about 12 GPU-hours, 1.5 node-hours. The Claude Fable 5.2 agent sessions (brainstorm, code audit of v3) used no GPU.</p></details>
 <details><summary>Reproducibility</summary>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with the generator ilogs/report_01b.py (python -m ilogs.report_01b, then it runs reports/make_index.py). Content: (1) where GPU unzip and zip time goes for ilogs-gpu-v1 and ilogs-gpu-v2 (ilogs/versions.py): run data/benchmarks/vllm_long_bench.py with ILOGS_PROFILE=1 on the first 2 inputs of each 1 MB part (--size 1m --inputs 2 --minify --quantization fp8, Qwen/Qwen3-0.6B-Base) at segment 8192 (v1; v2 with --spec 8 --gpu-mem 0.92 --opts with all v2 switches) and 512 (v1; v2 without spec), OUT=data/benchmarks/results/v2_where, via reports/slurm_scripts/il01_vllm_long.sbatch; and plain vLLM decoding with data/benchmarks/vllm_step_cost.py (--seqs 64 --gpu-mem 0.92 --quantization fp8; --tokens 512, 2048, 8192, 8192 with --kv-dtype fp8; --seqs 256 --tokens 2048) into data/benchmarks/results/vllm_step_cost. Tabulate ms per step, the coder's split and the KV read rate. (2) what v2 changed: each VllmCoder switch timed alone (results/v2_profile, jobs A/B/C) with shorthands block-cdf, batch-dec, force-1, graphs, spec8, eq-rounds, and the full benchmark summary (results/v2_full; report 01 Table 1). (3) Give the code and these numbers to a strong model (Claude Fable 5.2, read-only) to brainstorm next speedups for one GPU and a MacBook: mechanism, estimated gain with arithmetic, bytes, portability, effort, cheapest test; rank them and list ideas that do not pay. (4) The status of the earlier ideas, by name. (5) Next experiments. Follow AGENTS.md report rules.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with the generator ilogs/report_01b.py (python -m ilogs.report_01b, then it runs reports/make_index.py). Content: (1) where GPU unzip and zip time goes for ilogs-gpu-v1 and ilogs-gpu-v2 (ilogs/versions.py): run data/benchmarks/vllm_long_bench.py with ILOGS_PROFILE=1 on the first 2 inputs of each 1 MB part (--size 1m --inputs 2 --minify --quantization fp8, Qwen/Qwen3-0.6B-Base) at segment 8192 (v1; v2 with --spec 8 --gpu-mem 0.92 --opts with all v2 switches) and 512 (v1; v2 without spec), OUT=data/benchmarks/results/v2_where, via reports/slurm_scripts/il01_vllm_long.sbatch; and plain vLLM decoding with data/benchmarks/vllm_step_cost.py (--seqs 64 --gpu-mem 0.92 --quantization fp8; --tokens 512, 2048, 8192, 8192 with --kv-dtype fp8; --seqs 256 --tokens 2048) into data/benchmarks/results/vllm_step_cost. Tabulate ms per step, the coder's split and the KV read rate. (2) what v2 changed: each VllmCoder switch timed alone (results/v2_profile, jobs A/B/C) with shorthands block-cdf, batch-dec, force-1, graphs, spec8, eq-rounds, and the full benchmark summary (results/v2_full; report 01 Table 1). (3) Give the code and these numbers to a strong model (Claude Fable 5.2, read-only) to brainstorm next speedups for one GPU and a MacBook: mechanism, estimated gain with arithmetic, bytes, portability, effort, cheapest test; rank them and list ideas that do not pay. (4) ilogs-gpu-v3 (ilogs/versions.py; switches fused_cdf, zip_defer, gpu_range, gpu_draft of ilogs/vllm_coder.py with ilogs/fused_cdf.py, ilogs/gpu_range.py, ilogs/gpu_draft.py): find what blocks vLLM's async scheduling with data/benchmarks/vllm_step_cost.py --seqs 512 --tokens 512 --proc {{none,noop,write,gpuonly,pinned,sync,gpuval}} (and --async-sched 0); check data/benchmarks/fused_cdf_check.py and data/benchmarks/gpu_range_check.py on GPU; time each change on the 2-input subset into results/v3_gate; then, per segment length 512 to 8192, one job with RUNS "--gpu-mem 0.7 --tag v1 | --spec 8 --gpu-mem 0.92 --tag v2 --opts {{v2 switches}} | --spec 8 --tag v3 --opts {{v2 + v3 switches}} | --tag v3plain (no spec) | --spec 8 --tag v3n3 (n3 0.25)" with SIZE=1m, --minify, OUT=data/benchmarks/results/v3_full; tabulate speed-ups against v1 and v2 in the same job and check sha256 against v1. Have a Fable agent audit the GPU decoder before the long job. (5) The status of the earlier ideas, by name. (6) Next experiments. Follow AGENTS.md report rules.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>

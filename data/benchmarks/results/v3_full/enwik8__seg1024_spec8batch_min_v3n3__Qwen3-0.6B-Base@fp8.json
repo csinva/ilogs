@@ -1,0 +1,168 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "n3": 0.25
+ },
+ "tag": "v3n3",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "n3_stats": {
+  "uniform_steps": 936,
+  "n3_steps": 700,
+  "uniform_segments": 2097,
+  "n3_segments": 2620,
+  "used": true
+ },
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 1024,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 1024,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8"
+ },
+ "load_s": 63.78356194496155,
+ "slurm_job": "2656491",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "5de29e4c02046bf64dff0586da29895d2c91cc5487f14099069671bf3212686e",
+   "segments": 258,
+   "zipped": 107396,
+   "ratio": 9.308558977988007,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "7b0f5acd058d188080b093bed36a530927fed0d65d59c337a65897b93df49faf",
+   "segments": 267,
+   "zipped": 115176,
+   "ratio": 8.678318399666598,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "8d32a3bd077ac58a87df1dcc6b0037d5a14ec333807a708c9cbb586468e62698",
+   "segments": 258,
+   "zipped": 117822,
+   "ratio": 8.48511313676563,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "189a8dd8c12acf7f32efd20ee5cee468e516f33f38989b9a129b8674fc1b6141",
+   "segments": 260,
+   "zipped": 109242,
+   "ratio": 9.15289906812398,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "662b3159ff5523dcf0294a3fbacff7bd71442285e871f93fbf8e87a4bf46c24f",
+   "segments": 272,
+   "zipped": 113585,
+   "ratio": 8.802007307302901,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "c2058cc08b8961020d3df694034da0c559a744728c8da433a2a22df02d3a0c85",
+   "segments": 257,
+   "zipped": 114383,
+   "ratio": 8.731778323701949,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "8ac2437c1b196d6755ef3a504c178b494e4b4bc43fd429e2f1f68c81a49bea0f",
+   "segments": 266,
+   "zipped": 110776,
+   "ratio": 9.022766664259406,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "0b28cf66085c715279a53d1275423ee4d19aa18f255f97a4cd976b67eb688275",
+   "segments": 259,
+   "zipped": 114675,
+   "ratio": 8.720296490080663,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 2097,
+  "zip_s": 22.343106985092163,
+  "unzip_s": 156.95039892196655,
+  "zip_tok_per_s": 95974.78996232603,
+  "unzip_tok_per_s": 13662.755970860271,
+  "zip_mfu": 0.11645070571768577,
+  "unzip_mfu": 0.01657766144088203,
+  "roundtrip": true
+ }
+}

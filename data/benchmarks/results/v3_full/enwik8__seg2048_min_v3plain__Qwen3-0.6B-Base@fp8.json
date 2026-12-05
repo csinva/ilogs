@@ -1,0 +1,158 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true
+ },
+ "tag": "v3plain",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8"
+ },
+ "load_s": 52.816691398620605,
+ "slurm_job": "2656490",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "0e1007e1ecefc1dee2046524f838741e63eed1a7b783fe9b528bb1d3bb88de19",
+   "segments": 129,
+   "zipped": 101403,
+   "ratio": 9.858702405254283,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "4101ece187e63ac278df71966258cbfcbf59cc2cc3ce442a9b5735c375c16e8f",
+   "segments": 134,
+   "zipped": 108983,
+   "ratio": 9.171467109549196,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "8f7c9892300fdb4984f9a570d9c8d0c1f80bf54f48ced8cf8dc46b0f65bf81c9",
+   "segments": 129,
+   "zipped": 111487,
+   "ratio": 8.967260756859543,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "2ac90fd30c34003c4691f80d2f4f392e0b950149906e6e42ef75be966c9175b2",
+   "segments": 130,
+   "zipped": 103058,
+   "ratio": 9.7021191950164,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "6d565b91db491f26db8cb9abe1318496e29183afebd4cf4bbb8435a2ed640991",
+   "segments": 136,
+   "zipped": 107606,
+   "ratio": 9.291080423024738,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "f535baadec09c37bd93c576c00a6d4d6cadc3f684bba4b5b145a9833b16bef53",
+   "segments": 129,
+   "zipped": 108066,
+   "ratio": 9.242194584790775,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "181de699597cbddff35fcbacc9b119077232dcb8843f3577bf75bbe5b86bb2a6",
+   "segments": 133,
+   "zipped": 104616,
+   "ratio": 9.55404527032194,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "fa7af5cb1448d147f1a85e76a14ec4113675f09dec1391e9c21a5ec514696456",
+   "segments": 130,
+   "zipped": 107900,
+   "ratio": 9.267840593141798,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 1050,
+  "zip_s": 19.654962062835693,
+  "unzip_s": 112.63443303108215,
+  "zip_tok_per_s": 109100.94830733156,
+  "unzip_tok_per_s": 19038.3610259595,
+  "zip_mfu": 0.1323772881383194,
+  "unzip_mfu": 0.02310013471299434,
+  "roundtrip": true
+ }
+}
