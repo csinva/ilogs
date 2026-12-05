@@ -29,7 +29,7 @@ TAB = "tab-1"  # first table of Sec. 1
 LABEL = {"baseline": "baseline (one-forward zip)", "induction": 'induction lookup, K=16 (<a href="#sec-1-2">1.2</a>)',
          "chunk": 'chunked zip, C=32 (<a href="#sec-1-3">1.3</a>)', "sink": 'attention sink, S=4 (<a href="#sec-1-4">1.4</a>)',
          "minify": 'minified JSON (<a href="#sec-1-5">1.5</a>)', "match": 'token match model (<a href="#sec-1-6">1.6</a>)',
-         "shift": 'cache shift (<a href="#sec-1-7">1.7</a>)', "shift_sink": "cache shift, S=4", "shift_sink_k7": "cache shift, S=4, keep 7/8"}
+         "shift": 'cache shift (<a href="#sec-1-7">1.7</a>)', "shift_sink": "<b>ilogs-cpu-v1</b>: cache shift, S=4", "shift_sink_k7": "cache shift, S=4, keep 7/8"}
 PART_NAME = {"enwik8": "enwik8 (8 slices)", "pairlogs": "PairLogsLong (6 sessions)"}
 
 
@@ -100,7 +100,7 @@ def load_classical():
 
 
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
-         "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8"}
+         "match": "match model", "shift": "shift", "shift_sink": "ilogs-cpu-v1", "shift_sink_k7": "shift S=4, 7/8"}
 COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a"}  # Fig. 2's colours
 
 
@@ -128,7 +128,35 @@ def load_spec(k=8):
         r = json.loads(p.read_text())
         if not r.get("prime"):
             out[(r["part"], r["segment"])] = r
+    # expected best only: an adaptive policy speculates only where it is faster, so keep a segment length only when its spec
+    # run beats the plain run of the same job on every part (all spec runs stay in Sec. 3.3)
+    G = load_gpu(DEFAULT_GPU)
+    keep = {sg for (_, sg) in out if all((p, sg) in out and (p, (sg, 0, DEFAULT_GPU)) in G and out[(p, sg)]["batch"]["roundtrip"]
+                                         and out[(p, sg)]["batch"]["unzip_s"] < G[(p, (sg, 0, DEFAULT_GPU))]["batch"]["unzip_s"] for p in PARTS)}
+    return {k: v for k, v in out.items() if k[1] in keep}
+
+
+def load_spec_all(k=8):
+    """{(part, segment): unzip speed-up of speculation} for every finished spec run (for the caption)."""
+    out = {}
+    G = load_gpu(DEFAULT_GPU)
+    for p in GRES.glob(f"*_spec{k}batch__{DEFAULT_GPU}.json"):
+        r = json.loads(p.read_text()); b = G.get((r["part"], (r["segment"], 0, DEFAULT_GPU)))
+        if not r.get("prime") and b:
+            out[(r["part"], r["segment"])] = b["batch"]["unzip_s"] / r["batch"]["unzip_s"]
     return out
+
+
+def spec_sentence():
+    """Caption sentence with every measured spec speed-up, so the table can show only the expected best."""
+    A = load_spec_all()
+    if not A:
+        return ""
+    segs = sorted({sg for _, sg in A})
+    per = "; ".join(f"{sg:,}: " + ", ".join(f"{A[(p, sg)]:.2f}x" if (p, sg) in A else "pending" for p in PARTS) for sg in segs)
+    return (f"Measured unzip speed-ups of speculation by segment length ({', '.join(PART_NAME[p] for p in PARTS)}): {per}. "
+            "With 1,000 or more segments in a batch, each step is bound by throughput and the extra verify rows cost more than the "
+            "accepted drafts save; with a few hundred long segments, the slowest segment sets the step count and drafts shorten it.")
 
 
 def figure(S):
@@ -148,7 +176,7 @@ def figure(S):
         for (pp, (sg, pr, mdl)), g in sorted(G.items(), key=lambda kv: (kv[0][1][2] != DEFAULT_GPU, -kv[0][1][0])):
             if pp == part and not pr:
                 nb = sum(f["bytes"] for f in g["files"].values())
-                per.setdefault(("gpu", f"{sg:,} seg." if mdl == DEFAULT_GPU else f"{mdl}, {sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
+                per.setdefault(("gpu", ("ilogs-gpu-v1" if sg == GREF else f"{sg:,} seg.") if mdl == DEFAULT_GPU else f"{mdl}, {sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
         for (pp, sg), g in sorted(load_spec().items(), key=lambda kv: -kv[0][1]):
@@ -231,7 +259,7 @@ def gpu_rows(ncol_part):
                           pc(u, b["batch"]["unzip_s"] / bn, val=f"unzip {tg(u)} per input; {info}")]
                 if fail:
                     cells[-1] = cells[-1][:-5] + fail + "</td>"
-        lab = f"segments of {sg[0]:,} tokens" + \
+        lab = ("<b>ilogs-gpu-v1</b>: " if sg == REF else "") + f"segments of {sg[0]:,} tokens" + \
             (f", {sg[1]:,}-token primer" if sg[1] else "")
         rows.append(f"<tr{' class=ref' if sg == REF else ''}><td>{lab}</td>{''.join(cells)}</tr>")
         if sg[1] == 0 and sg[2] == DEFAULT_GPU and any((p, sg[0]) in SP for p in PARTS):
@@ -247,7 +275,7 @@ def gpu_rows(ncol_part):
                 fail = "" if g["batch"]["roundtrip"] else " <b>round trip failed</b>"
                 cells += ["<td class='rc sub' title='same compressed bytes as the row above'>same</td>", "<td class=sub>same</td>",
                           pc(u, bu, val=f"unzip {tg(u)} per input, {bu / u:.2f}x faster than the row above{tpr}")[:-5] + fail + "</td>"]
-            rows.append(f"<tr><td>&nbsp;&nbsp;+ speculative unzip, k = 8</td>{''.join(cells)}</tr>")
+            rows.append(f"<tr><td>&nbsp;&nbsp;+ speculative unzip, k = 8 (expected best)</td>{''.join(cells)}</tr>")
     jobs = {str(g["slurm_job"]) for g in G.values()} | {str(g["slurm_job"]) for g in SP.values()}
     return rows, sorted(jobs)
 
@@ -372,11 +400,15 @@ def table():
         f"<b>Inputs and metrics:</b> the two parts described below. Ratio: original bytes / compressed bytes, geometric mean over "
         f"the part&rsquo;s inputs. Zip: mean wall time per input (about {KB}). Unzip: the first input of each part (enwik8 slice 0; "
         f"the first OpenCode session), which is also the round-trip check; {ok}. Model load excluded.",
+        "<b>Versions:</b> named coder versions to iterate against, defined in <code>ilogs/versions.py</code> (a change makes a new "
+        "version, never an edit): <b>ilogs-cpu-v1</b> is SmolLM2-135M on CPU with cache shift and S=4; <b>ilogs-gpu-v1</b> is "
+        f"{GPU_NAME} with independent {GREF:,}-token segments and no speculative unzip.",
         "<b>Cells:</b> ratio columns tinted; classical and shaded rows give absolute values; every other cell is the change against the shaded row of its block (blue: "
         "higher ratio or faster; red: lower or slower; hover for the absolute value). The classical and CPU groups are collapsed: "
-        "click their header row to show them. A &ldquo;+ speculative unzip&rdquo; row is the same coder and segment length with "
+        "click their header row to show them. A &ldquo;+ speculative unzip (expected best)&rdquo; row is the same coder and segment length with "
         "n-gram drafts of up to 8 tokens verified per step (<a href=\"#sec-3-3\">Sec. 3.3</a>), run in the same job as the row "
-        "above: the same compressed bytes and zip, and its unzip change is against that row.",
+        "above: the same compressed bytes and zip, and its unzip change is against that row. It is shown only where speculation "
+        "was faster on both parts, which is what a policy that turns speculation on per run would pick. " + spec_sentence(),
         f"<b>CPU rows:</b> every <a href=\"#sec-1\">Sec. 1</a> ablation with SmolLM2-135M (fp32, {WINDOW:,}-token window, rebuilt keeping "
         "3/4 when full), one input at a time. Baseline: zip scores each context window in one forward (<code>parallel_zip</code>), "
         "unzip decodes token by token; every row keeps both. Induction lookup and chunked zip, both slower than the baseline at 100 KB "

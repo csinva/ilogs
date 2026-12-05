@@ -1,0 +1,34 @@
+"""Named ilogs coder versions, so experiments compare against a fixed reference and report rows can be labelled by name.
+
+A version pins everything that changes the compressed bytes or the speed: model, precision, coder settings. Add a new
+version (ilogs-gpu-v2, ...) instead of editing an old one, so earlier results stay comparable.
+
+    from ilogs.versions import VERSIONS, build
+    coder = build("ilogs-cpu-v1")
+"""
+
+VERSIONS = {
+    # SmolLM2-135M in fp32 on CPU, one input at a time: one-forward zip, cache shift instead of rebuilds, first 4 tokens kept
+    # as an attention sink, 8,192-token window (report 01 Sec. 1.7; result config "shift_sink" of data/benchmarks/long_bench.py)
+    "ilogs-cpu-v1": dict(kind="cpu", model="HuggingFaceTB/SmolLM2-135M", precision="fp32",
+                         codec=dict(window=8192, parallel_zip=True, shift=True, sink=4), bench_config="shift_sink"),
+    # Qwen3-0.6B-Base, weights and activations quantized to FP8 by vLLM at load, vLLM 0.31.0 batch-invariant, independent
+    # segments of 8,192 tokens in one batch, no speculative unzip (report 01 Table 1 reference GPU row)
+    "ilogs-gpu-v1": dict(kind="gpu", model="Qwen/Qwen3-0.6B-Base", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=0),
+                         bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+}
+
+
+def build(name, model_path=None):
+    """The coder of a version. model_path: a local copy of the model (default: the Hugging Face id)."""
+    v = VERSIONS[name]
+    if v["kind"] == "cpu":
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from .codec import ArithmeticCoder
+        path = model_path or v["model"]
+        lm = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, {"fp32": "float32"}[v["precision"]])).eval()
+        return ArithmeticCoder(lm, AutoTokenizer.from_pretrained(path), **v["codec"])
+    from .vllm_coder import VllmCoder
+    return VllmCoder(model_path or v["model"], quantization=v["quantization"], **v["coder"])
