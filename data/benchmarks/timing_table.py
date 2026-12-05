@@ -2,7 +2,7 @@
 columns), rows per dataset. Times per GB come from sec1_data.per_gb() (fixed cost paid once plus a fitted per-byte / per-row
 cost; see the comment there), from the CPU timing runs (results/timing/, results/timing_full/, results/timing_long/) and the
 GPU vLLM runs (results/vllm_zip/qwen3-0.6b_seg8192/). Replaces the block between the timing-table markers in
-reports/01_basic_benchmarking.html.
+reports/01_runs.html.
 Usage: python data/benchmarks/timing_table.py
 """
 import re
@@ -11,7 +11,7 @@ from pathlib import Path
 from sec1_data import CLASSICAL, CPU, EXTRA_SETS, GPU, LOGPILE, NAME, SETS, T, Z, _dataset_of, per_gb
 from size_table import HEAD
 
-REPORT = Path("reports/01_basic_benchmarking.html")
+REPORT = Path("reports/01_runs.html")
 
 
 def fmt(s):

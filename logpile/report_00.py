@@ -1,13 +1,13 @@
-"""Render reports/00_algorithm.html: a compact overview of the algorithm (the original gptzip coder and what logpile
+"""Render reports/00_overview.html: a compact overview of the algorithm (the original gptzip coder and what logpile
 changes). No results: measurements live in report 01. Then rebuilds reports/index.html.
   .venv/bin/python -m logpile.report_00
 """
 import html, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "reports", "00_algorithm.html")
+OUT = os.path.join(ROOT, "reports", "00_overview.html")
 E = html.escape
-R01 = "01_basic_benchmarking.html"
+R01 = "01_runs.html"
 sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
 
 
@@ -175,7 +175,7 @@ on the GPU (per-sequence integer state, no host round trip per step), and choose
 cost are in <a href="{R01}">report 01</a>.</p></details>
 <details><summary>Reproducibility</summary>
 <p>Regenerate: <code>.venv/bin/python -m logpile.report_00</code> (no inputs).</p>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile, write reports/00_algorithm.html with a generator logpile/report_00.py: a compact overview, no results. The models tested and the CPU / GPU coder comparison live in report 01 Sec. 1.1 (Tables 2-3, data/benchmarks/vllm_models_list.py); link there. Describe the gptzip coding loop (jxmorris12/gptzip @ 1c3a8e7: one CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and at least 2 counts per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, the determinism requirement, numerical safety in a collapsed note), then Table 1, logpile's changes (sliding window, container, int8 engine, model choice, match model, attention sinks = sink=S, induction lookup coding = induction_lookup=K in logpile/induction_lookup.py, chunked zip = chunk=C, preallocated KV cache, KV cache shift = shift=True, parallel-forward zip on CPU = parallel_zip=True and on GPU = logpile/vllm_coder.py, multi-stream batching; say nothing else aids compression by default) and two short subsections on induction lookup coding and parallel-forward zip (CPU invariant kernels; GPU segments, on-GPU integer CDF, two-level search, config fingerprint), linking to reports/01_basic_benchmarking.html for every measurement; end with next steps, including the window rebuild cost and the options keep = window / 2 and a longer window, and GPU unzip throughput (a range decoder on the GPU; segment length). Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/logpile, write reports/00_overview.html with a generator logpile/report_00.py: a compact overview, no results. The models tested and the CPU / GPU coder comparison live in report 01 Sec. 1.1 (Tables 2-3, data/benchmarks/vllm_models_list.py); link there. Describe the gptzip coding loop (jxmorris12/gptzip @ 1c3a8e7: one CPU forward per token with KV cache, float32 softmax, integer CDF with total 2^30 and at least 2 counts per token in native/cdf.c, 32-bit range coder with E1/E2/E3 in native/range.c, the determinism requirement, numerical safety in a collapsed note), then Table 1, logpile's changes (sliding window, container, int8 engine, model choice, match model, attention sinks = sink=S, induction lookup coding = induction_lookup=K in logpile/induction_lookup.py, chunked zip = chunk=C, preallocated KV cache, KV cache shift = shift=True, parallel-forward zip on CPU = parallel_zip=True and on GPU = logpile/vllm_coder.py, multi-stream batching; say nothing else aids compression by default) and two short subsections on induction lookup coding and parallel-forward zip (CPU invariant kernels; GPU segments, on-GPU integer CDF, two-level search, config fingerprint), linking to reports/01_runs.html for every measurement; end with next steps, including the window rebuild cost and the options keep = window / 2 and a longer window, and GPU unzip throughput (a range decoder on the GPU; segment length). Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>

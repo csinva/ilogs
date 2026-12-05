@@ -1,7 +1,7 @@
 """Render report 01's long-context benchmark table (top of Sec. 1): every Sec. 1 ablation on enwik8 and PairLogsLong, from
 data/benchmarks/results/long_bench/<part>__<config>.json (data/benchmarks/long_bench.py). Whatever result files exist are shown.
 Shows the SIZE inputs (1 MB: results/long_bench_1m/ and results/vllm_long_1m/); the 100 KB results feed Sec. 1.2-1.3 and the notes.
-Replaces the block between the long-bench markers in reports/01_basic_benchmarking.html (inserted right after the Sec. 1 heading on the first run).
+Replaces the block between the long-bench markers in reports/01_runs.html (inserted right after the Sec. 1 heading on the first run).
 Usage: .venv/bin/python data/benchmarks/long_bench_table.py
 """
 import json, math, re, sys
@@ -12,7 +12,7 @@ from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
 from svg_scatter import scatter  # noqa: E402
 from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 2's time formats and per-GB axis ticks)
 
-REPORT = Path("reports/01_basic_benchmarking.html")
+REPORT = Path("reports/01_runs.html")
 SIZE = "1m"  # input length shown in Table 1 / Fig. 1 (long_bench.SIZES); the 100 KB results remain for Sec. 1.2-1.3 and the notes
 RES, RES100 = OUTS[SIZE], OUTS["100k"]
 GRES = Path("data/benchmarks/results/vllm_long_1m")  # Qwen3-0.6B on GPU (data/benchmarks/vllm_long_bench.py --size 1m)
@@ -391,7 +391,7 @@ def shift_section(S):
     keep = 3 * WINDOW // 4
     return collapse_h3(f'''<h3 id=sec-1-7>1.7 KV cache shift</h3>
 <ul>
-<li><b>Idea:</b> when the window fills, the codec rebuilds the cache by running the model again over the last {keep - 1:,} tokens it keeps; that rebuild is 53% to 74% of zip time on these inputs (<a href="00_algorithm.html">report 00</a>, next steps). With RoPE a key&rsquo;s position enters only as a rotation, so the kept entries can instead be moved to the front of the cache and rotated back by the number of dropped positions, as StreamingLLM does (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>).</li>
+<li><b>Idea:</b> when the window fills, the codec rebuilds the cache by running the model again over the last {keep - 1:,} tokens it keeps; that rebuild is 53% to 74% of zip time on these inputs (<a href="00_overview.html">report 00</a>, next steps). With RoPE a key&rsquo;s position enters only as a rotation, so the kept entries can instead be moved to the front of the cache and rotated back by the number of dropped positions, as StreamingLLM does (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>).</li>
 <li><b>Change:</b> <code>ArithmeticCoder(..., shift=True)</code> (<code>PreallocCache.shift</code> in <code>logpile/_cache.py</code>; header flag bit 5) drops cache entries [S, start), moves the rest down and rotates their keys by &minus;(start &minus; S) positions; values are unchanged. The rotation runs in float64 with separate elementwise operations, so zip and unzip compute the same bits (<code>tests/test_shift.py</code>: one-forward zip equals the sequential encoder and every round trip passes). RoPE models only; GPT-2 is refused.</li>
 <li><b>Not the same model:</b> a kept token&rsquo;s cache entries above layer 0 were computed while it attended to the tokens now dropped, so the shifted cache differs from a fresh rebuild and the probabilities change.</li>
 <li><b>Result (<a href="#tab-1">Table 1</a>):</b> with no sink the ratio falls ({both("shift", 0)}). The likely cause: after a rebuild, whatever token comes first serves as the model&rsquo;s attention sink (<a href="#sec-1-4">Sec. 1.4</a>), while after a shift the first entry is a token computed mid-sequence. Keeping the first 4 tokens (S=4) fixes this: ratio {both("shift_sink", 0)}, zip time {both("shift_sink", 1)}. Unzip gains less ({both("shift_sink", 2)}) because its time is spent on the token-by-token forwards, not on rebuilds.</li>

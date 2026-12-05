@@ -8,9 +8,9 @@ import glob, html, os, re, subprocess, time
 
 REP = os.path.dirname(os.path.abspath(__file__))
 CARDS = {
-    "00_algorithm.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
+    "00_overview.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
         "change logpile made to it, with the measured effect of each on size and zip / unzip time.",
-    "01_basic_benchmarking.html": "Review of the coder: numerical safety of the coder, sliding context window, "
+    "01_runs.html": "Review of the coder: numerical safety of the coder, sliding context window, "
         "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
     "../research/hutter/reports/01_fx2_cmix_t.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
         "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",

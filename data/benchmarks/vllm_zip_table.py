@@ -3,7 +3,7 @@ data/benchmarks/results/vllm_zip/qwen3-0.6b_seg8192/<set>.json (sets of data/ben
 with references from data/benchmarks/results/parquet/<set>.json (zstd, gzip, Parquet; same raw bytes) and
 results/timing/<set>.json (SmolLM2-135M on CPU and paq8px, 10 KB sets, report 01 Table 6).
 
-Replaces the block between the vllm-zip markers in reports/01_basic_benchmarking.html (inserted after the Sec. 3 heading
+Replaces the block between the vllm-zip markers in reports/01_runs.html (inserted after the Sec. 3 heading
 on the first run). Rerun after reports/slurm_scripts/lp01_vllm_zip.sbatch.
 Usage: python data/benchmarks/vllm_zip_table.py
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from datasets import DATASETS, SETS_10K, split  # noqa: E402
 
-REPORT = Path("reports/01_basic_benchmarking.html")
+REPORT = Path("reports/01_runs.html")
 RES = Path("data/benchmarks/results")
 MAIN = SETS_10K + ["loghub-full"]
 CHAT = {"swe_chat-sessions": ('<a href="https://huggingface.co/datasets/SALT-NLP/SWE-chat">SWE-chat</a> (Claude Code, Codex)', "data/swe_chat/sample"),

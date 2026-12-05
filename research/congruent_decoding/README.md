@@ -8,7 +8,7 @@ Store large-scale text logs from AI agents efficiently. The first question: can 
 
 ## Idea
 
-logpile already compresses text with a language model plus arithmetic coding (forked from gptzip, see `reports/01_basic_benchmarking.html`). The cost of a token is about `-log2 p_small(token | context)` bits under the coding model. A small model makes coding cheap, so the target is text the small model finds likely.
+logpile already compresses text with a language model plus arithmetic coding (forked from gptzip, see `reports/01_runs.html`). The cost of a token is about `-log2 p_small(token | context)` bits under the coding model. A small model makes coding cheap, so the target is text the small model finds likely.
 
 **Congruent decoding** shapes the text when it is generated, so the logs are cheap to compress later:
 
