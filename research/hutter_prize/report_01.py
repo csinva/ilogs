@@ -192,6 +192,12 @@ def render():
     rw = json.load(open(f"{RES}/rewrite.json"))
     rw_mb = rw["net_per_copy_bytes"] * 2 / 1e6  # two copies of the weights in S, decoder growth included
 
+    # ---- throughput of concurrent runs on one H100 (results/conc_bench.jsonl)
+    cb = jl(f"{RES}/conc_bench.jsonl")
+    cb1 = {r["kind"]: r["agg_tokens_per_s"] for r in cb if r["n"] == 1}
+    t8 = "".join(f"<tr><td>{r['kind']}</td><td class=r>{r['n']}</td><td class=r>{r['pack']}</td><td>{'yes' if r['mps'] else 'no'}</td>"
+                 f"<td class=r>{r['agg_tokens_per_s'] / 1e6:.2f}M</td><td class=r>{col(100 * (r['agg_tokens_per_s'] / cb1[r['kind']] - 1), good_low=False) if r['n'] > 1 else ''}</td></tr>" for r in cb)
+
     # ---- Table 1: every idea, one line each
     def t1row(idea, why, where, code, w, tot, verdict, ref):
         f = (lambda x: "&ndash;" if x is None else f"{x:+.2f}")
@@ -497,6 +503,20 @@ parameters + softmax attention. "Same math" = same loss as upstream on a fixed b
 <li><b>Before any submission</b>: port changes to the C++ inference, check CPU time on one core, and run <code>roundtrip.sh</code> end to end (needs a partition with a longer time limit than P4's 24 h).</li>
 </ul>
 
+<h3 id=sec-5-4>5.4 Discussion log and experiments in flight (2026-12-05)</h3>
+<p>Notes on the ideas discussed with the user and Fable 5.2 on 2026-12-05 after the closes in <a href="#sec-5-3">Sec. 5.3</a>. Rows marked pending are filled in as runs finish.</p>
+<ul>
+<li><b>Fable brainstorm, CPU measurements.</b> (a) Pass-through read from the two running replays at 27% of the stream: archive gap / transformer code gap = 0.76 (0.72 to 0.81 per 10M-token window); if it holds, 1 MB of S = 0.0124 nats/token, continued QAT is worth about -0.37 MB and extra parameters look worse (final number in <a href="#sec-3-6">Sec. 3.6</a>). (b) Output-side online corrections of the shipped model's distribution (temperature, bias, order-1/2 bias, a dense 205x205 head, mixing with PPMd) save at most 0.0013 nats/token on a 36M-token sample: the model is calibrated (mean entropy 0.861 against loss 0.859). (c) Match, cache and cross-article inputs save at most 0.0014 nats/token: the transformer already memorises repeats from earlier articles. (d) One bf16 epoch is 6.2 H100-minutes, so the record's 320 epochs are about 4 node-hours. Ranked ideas: longer bf16 training (s08), QAT at a higher learning rate (q04), cmix-side mixing changes in C++ (CPU-only prefix replays), free bytes (score03), window 2048 (score03, q04).</li>
+<li><b>Throughput / MFU</b> (<a href="#tab-8">Table 8</a>): one run per H100 already gets nearly all the throughput; 2 to 4 runs per GPU under CUDA MPS add 4-5%, without MPS they lose 13-15%. MFU stays at 6-9% because the model is small (d_model 192) and its kernels are bound by memory bandwidth, not by idle time. The sweep launcher now has <code>PER_GPU=k MPS=1</code>; short runs share a GPU two at a time, long runs keep their own GPU.</li>
+<li><b>Lightweight tokenizer</b> (user idea; Fable critique): a K-merge BPE of the preprocessed stream removes 13-36% of positions (K = 16-256), but the merged continuation symbols hold 6-28% of the loss and only half are predicted with p &gt; 0.99; exact per-symbol decoding for cmix needs about 0.96-0.99 transformer passes per symbol, so the CPU saving mostly disappears, and CPU is not the binding constraint (about 13 h of slack under the 50 h limit). Fable expects a null. Probe running (s_tok): data-5, 64 epochs, 48 merges (22% fewer positions) against byte controls, compared in nats per original symbol; pass only if better by 0.0124 nats/symbol and 2 seed sd.</li>
+<li><b>Phrase replacement</b> (user idea): replace frequent long substrings by unused short code words with an invertible find/replace before compression, like the record's word dictionary but for phrases. Being measured by Fable on the whole stream: nats the shipped model spends inside such phrases after their first symbol (the most a code could save) against the size of the phrase table. Pending.</li>
+<li><b>cmix mixing changes</b> (Fable, C++): mixer weight sets keyed by transformer entropy or rank, a final APM keyed by the transformer's bit probability, a separate learning rate for the transformer input, and an ablation of the certainty override; tested by 5% prefix replays on CPU. Pending.</li>
+<li><b>Runs in flight</b>: s08 (whole stream bf16 for 32 and 64 epochs, and 64 more epochs on upstream's 320-epoch 6m.tch at 1/4 of the peak lr; go if the gain per doubling holds or the continuation gains 0.004 nats/token); q04 (QAT from a 16-epoch bf16 model at peak lr 2.5e-5, 2.5e-4 and 1e-3, measured by the gap to bf16; and 4 QAT epochs at window 2048 against the q03 control); score03 (the shipped model scored with window 512 and 2048; q02_e16_lrh with fp32 tensors rounded to bf16 and weight scales on an 8-bit log grid, <code>scripts/free_bytes.py</code>). Pending.</li>
+<li><b>Replays are not checkpointed.</b> cmix has no save/restore; the user decided to leave the two replays at P4 without process checkpointing (DMTCP was considered).</li>
+</ul>
+<table id=tab-8><caption><b>Table 8.</b> Total training throughput of 1 to 4 concurrent runs on one H100 (<code>scripts/ilhp01_conc_bench.sh</code>). <b>Data:</b> trained on data-5 (4 epochs each); throughput measured after compilation. Diff in % against one run of the same kind.</caption>
+<tr><th>kind</th><th>runs</th><th>pack</th><th>MPS</th><th>tokens/s (sum)</th><th>vs 1 run (%)</th></tr>{t8}</table>
+
 <h2 id=sec-6>6. How the record works, and the size of every part of its transformer</h2>
 <p>Sources: upstream's <code>README.md</code> and <code>writeup.md</code>, <code>src/predictor.cpp</code> and the training recipes in <code>{H}/build/fx2-cmix-T</code>. Sec. 6.1 is the short version; each later subsection adds detail.</p>
 <h3 id=sec-6-1>6.1 The idea in one paragraph</h3>
@@ -569,7 +589,8 @@ from research/hutter_prize/results/*.jsonl; large files under /data20/chandan.si
 9. Table A2: sbatch --export=ALL,GLR=400 scripts/ilhp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
 10. Fig. 1 and Table 7: cd $R/train/fx2-cmix-T and run scripts/arch_sizes.py with the fla061 venv (writes results/arch_6m_q4.json).
 11. Sec. 5.3 weight statistics: in the same dir, run scripts/weight_stats_1.py ... weight_stats_4.py with the fla061 venv (CPU, prints the numbers quoted). Symmetries: PYTHONPATH=scripts/weight_sym, run s1_baseline.py, s2_exact.py, s3_alt.py, s4_rot.py. Exact rewrite row of Table 1: follow scripts/weight_sym/rewrite/README.md (rewrite.py, make in cpp_infer, run_infer.sh), numbers in results/rewrite.json.
-12. python3 research/hutter_prize/report_01.py
+12. Sec. 5.4 (2026-12-05 batch): Table 8 = sbatch scripts/ilhp01_conc_bench.sh; sweeps s08.txt, s_tok.txt (data from scripts/make_tok_data.py --k 48) via scripts/ilhp02_sweep.sbatch (PER_GPU=2 MPS=1 for the shared runs), q04.txt with SCRIPT=qat_train.py, score03.txt via scripts/ilhp01_score.sbatch after scripts/free_bytes.py; q03.txt for the level tests.
+13. python3 research/hutter_prize/report_01.py
 </pre></details>
 </body></html>
 """
