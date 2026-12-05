@@ -52,8 +52,8 @@ def pieces(text):
 
 
 def work(args):
-    src_file, out_base, model, do_min = args
-    if os.path.exists(out_base + ".docs.npy") and os.path.getmtime(out_base + ".docs.npy") > os.path.getmtime(src_file):
+    src_file, out_base, model, do_min, force = args
+    if not force and os.path.exists(out_base + ".docs.npy") and os.path.getmtime(out_base + ".docs.npy") > os.path.getmtime(src_file):
         return out_base, 0  # up to date (a rebuilt session shard is newer and gets re-tokenized)
     tok = tokenizer(model)
     f = pq.ParquetFile(src_file)
@@ -86,6 +86,7 @@ def main():
     ap.add_argument("--sources", nargs="*")
     ap.add_argument("--procs", type=int, default=64)
     ap.add_argument("--model", default=None)
+    ap.add_argument("--force", action="store_true", help="re-tokenize shards that are up to date (e.g. after a change to the trace markers)")
     ap.add_argument("--no-minify", action="store_true", help="tokenize the stored text as is (tokens/qwen3)")
     a = ap.parse_args()
     model = a.model or sorted(glob.glob(MODEL + "/*/"))[0]
@@ -94,7 +95,7 @@ def main():
     jobs = []
     for s in sources:
         for f in sorted((ROOT / "sessions" / s).glob("part-*.parquet")):
-            jobs.append((str(f), str(ROOT / "tokens" / name / s / f.stem), model, not a.no_minify))
+            jobs.append((str(f), str(ROOT / "tokens" / name / s / f.stem), model, not a.no_minify, a.force))
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     # ProcessPoolExecutor raises BrokenProcessPool if a worker dies (multiprocessing.Pool would hang forever)
     with ProcessPoolExecutor(min(a.procs, len(jobs)), max_tasks_per_child=1) as ex:

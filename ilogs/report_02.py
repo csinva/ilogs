@@ -67,7 +67,7 @@ MFU_RUNS = [(2656151, "varlen_B3_old", "cuDNN varlen, B 3 (round 1 best; referen
             (2656156, "fa4_B2", "  with B 2", 1),
             (2656156, "fa4_B3_8gpu", "  + quack CE, 8 GPUs (pilot configuration)", 8)]
 MFU_PROFILE = (2656156, "fa4_B3_8gpu")
-PILOT_JOB = 2655940  # pilot fine-tune (reports/slurm_scripts/il02_ft_pilot.sbatch); its elapsed time is read from sacct
+PILOT_JOB = 2656179  # pilot fine-tune (reports/slurm_scripts/il02_ft_pilot.sbatch); its elapsed time is read from sacct
 
 
 def collect():
