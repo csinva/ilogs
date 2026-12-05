@@ -26,9 +26,9 @@ SOURCES = {
                        "CLI stdout; longest single logs (median 1.7 MB)"),
     "forum_swarm": ("swarm", HF + "junlinw/autoresearch-solo-vs-forum", "CC-BY-4.0",
                     "2-100 agents on a shared forum; Claude Code CLI (Qwen3.8-27B, DeepSeek-V4.1-Flash, GLM-5.2), Codex (GPT-5.6-sol)",
-                    "every 10th forum run, all planner + 9 worker runs, all 120 h chains (whole runs)", "full set 42.7 GB gz needs approval"),
+                    "all runs: forum, planner + 9 workers, 120 h chains and solo (transcripts, forum posts, orchestrator messages)", "full set downloaded after approval (44.5 GB gz)"),
     "pybot_swarm": ("swarm", HF + "HuggingFaceSwarms/pybot-traces", "Apache-2.0", "1,000 DeepSeek-V4.1-Flash agents",
-                    "every 5th agent file (200 of 1,000; 6.6 of 33.5 GB)", "one 30-90 MB trace per agent"),
+                    "all 1,000 agent files (32.7 GB)", "one 30-90 MB trace per agent"),
     "charter_societies": ("swarm", HF + "zachmacsmith/charter-runs", "CC-BY-4.0", "3-29 Claude agents (Haiku/Sonnet/Opus 4.5-5.5)",
                           "all raw run tarballs (per-agent transcript.md, calls.jsonl, messages.md)", "societies that trade and write laws"),
     "rh_swarm": ("swarm", HF + "BurnyCoder/agent-swarm-reward-hacking-epidemiology", "CC-BY-4.0", "local LLM swarm on a shared board",
@@ -56,8 +56,6 @@ SOURCES = {
 # found but not downloaded: (name, URL, size, licence, reason)
 CANDIDATES = [
     ("risenlab/agentlogs (other 345 shards)", HF + "risenlab/agentlogs", "44 GB", "CC-BY-4.0", "100 GB download budget; first to add"),
-    ("autoresearch-solo-vs-forum (rest)", HF + "junlinw/autoresearch-solo-vs-forum", "37 GB gz", "CC-BY-4.0", "budget; 90% of forum runs and all solo runs left"),
-    ("pybot-traces (other 800 agents)", HF + "HuggingFaceSwarms/pybot-traces", "27 GB", "Apache-2.0", "budget"),
     ("nvidia/Open-SWE-Traces", HF + "nvidia/Open-SWE-Traces", "98 GB", "CC-BY-4.0", "budget; synthetic benchmark rollouts, 5 harness formats"),
     ("togethercomputer/CoderForge-Preview", HF + "togethercomputer/CoderForge-Preview", "73 GB", "per-row permissive", "budget; OpenHands only"),
     ("nanoswe/nanoswe-trajs-261002", HF + "nanoswe/nanoswe-trajs-261002", "15.5 GB", "MIT", "budget"),

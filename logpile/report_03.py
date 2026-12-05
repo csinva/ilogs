@@ -15,6 +15,7 @@ import catalog as C  # noqa: E402
 OUT = ROOT / "reports" / "03_agent_log_data.html"
 STATS = ROOT / "data" / "agent_logs" / "stats.json"
 BENCH = ROOT / "data" / "agent_logs" / "results" / "ft_bench.json"
+OVERLAP = ROOT / "data" / "agent_logs" / "eval_overlap.json"  # data/agent_logs/eval_overlap.py
 RUNS = Path("/data20/chandan.singh/runs/lp03_ft")
 # benchmark runs shown in Table 4: (run dir, label, attention, rows per GPU, GPUs, rank, compile mode)
 BENCH_RUNS = [
@@ -123,10 +124,10 @@ def render(st, b):
         rows1.append(f'<tr><td><a href="{url}">{s}</a></td><td>{kind}</td><td class=note>{html.escape(agents)}</td><td>{html.escape(lic)}</td>'
                      f'<td class=num>{v["raw_gb"]:.1f}</td><td class=num>{v["sessions"]:,}</td><td class=num>{v["bytes"] / 1e9:.2f}</td>'
                      f'<td class=num>{v["tokens"] / 1e9:.2f}</td><td class=num>{kb(v["q_bytes"]["p50"])}</td><td class=num>{kb(v["q_bytes"]["p90"])}</td>'
-                     f'<td class=num>{v["share_bytes_ge_100k"]:.0%}</td><td class=num>{v["dup_sessions"]:,}</td><td class=num>{v["secret_sessions"]:,}</td></tr>')
+                     f'<td class=num>{v["share_bytes_ge_100k"]:.0%}</td><td class=num>{v["dup_sessions"]:,}</td><td class=num>{v["secret_sessions"]:,}</td><td class=num>{v["eval_overlap_sessions"]:,}</td></tr>')
     rows1.append(f'<tr class=mean><td>total</td><td></td><td></td><td></td><td class=num>{tot["raw_gb"]:.1f}</td><td class=num>{tot["sessions"]:,}</td>'
                  f'<td class=num>{tot["bytes"] / 1e9:.1f}</td><td class=num>{tot["tokens"] / 1e9:.1f}</td><td></td><td></td>'
-                 f'<td class=num>{long_share:.0%}</td><td class=num>{tot["dup_sessions"]:,}</td><td class=num>{tot["secret_sessions"]:,}</td></tr>')
+                 f'<td class=num>{long_share:.0%}</td><td class=num>{tot["dup_sessions"]:,}</td><td class=num>{tot["secret_sessions"]:,}</td><td class=num>{tot["eval_overlap_sessions"]:,}</td></tr>')
     notes1 = "".join(f"<li><b>{s}</b>: {html.escape(C.SOURCES[s][4])}{'; ' + html.escape(C.SOURCES[s][5]) if C.SOURCES[s][5] else ''}</li>" for s in order)
 
     rows2 = "".join(f"<tr><td>{html.escape(n)}</td><td>{html.escape(w)}</td></tr>" for n, w in C.SWARM_PROJECTS)
@@ -149,6 +150,31 @@ def render(st, b):
     rows5 = "".join(f"<tr><td>{fam.get(k, k)}</td><td class=num>{v:.1%}</td></tr>" for k, v in prof.items())
     tokens_per_node_h = best8["tok_s_gpu"] * 8 * 3600
 
+    # Table 6: overlap with the report 01 evaluation data, per eval set
+    ov = json.loads(OVERLAP.read_text())
+    sets = {}
+    for f, v in ov["eval_files"].items():
+        sets.setdefault(v["set"], []).append(v)
+    flag_by_set = {}
+    for x in ov["flagged"]:
+        for f, _ in x["eval"]:
+            k = next(v["set"] for g, v in ov["eval_files"].items() if Path(g).name == f)
+            flag_by_set.setdefault(k, set()).add(x["sha1"])
+    rows6, max_left = [], 0.0
+    order6 = ["swe_chat", "swe_chat (sessions)", "swe_chat_long", "pairlogs", "pairlogs (sessions)", "pairlogs_long", "loghub", "enwik8", "enwik8_long"]
+    for k in sorted(sets, key=lambda k: order6.index(k) if k in order6 else 99):
+        vs = sets[k]
+        max_left = max(max_left, sum(v["rare_found_after"] for v in vs) / max(1, sum(v["fingerprints"] - v["boilerplate"] for v in vs)))
+        nb = sum(v["fingerprints"] - v["boilerplate"] for v in vs)
+        rows6.append(f'<tr><td>{html.escape(k)}</td><td class=num>{len(vs)}</td><td class=num>{sum(v["fingerprints"] for v in vs):,}</td>'
+                     f'<td class=num>{sum(v["boilerplate"] for v in vs) / max(1, sum(v["fingerprints"] for v in vs)):.0%}</td>'
+                     f'<td class=num>{sum(v["rare_found"] for v in vs) / max(1, nb):.1%}</td><td class=num>{len(flag_by_set.get(k, ())):,}</td>'
+                     f'<td class=num>{sum(v["rare_found_after"] for v in vs) / max(1, nb):.1%}</td></tr>')
+    n_flag, gb_flag = len(ov["exclude_sha1"]), sum(x["nbytes"] for x in ov["flagged"]) / 1e9
+    exact = sum(1 for x in ov["flagged"] for f, h in x["eval"]
+                if h >= 0.9 * next(v["fingerprints"] - v["boilerplate"] for g, v in ov["eval_files"].items() if Path(g).name == f))
+    P = ov["params"]
+
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Agent-log training data</title><link rel=stylesheet href="theme.css">
 <style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
@@ -158,19 +184,20 @@ td.note{{color:var(--text-3);font-size:.72rem;max-width:16em}} td.num{{text-alig
 <h1>03. Agent-log training data for logpile, and a LoRA fine-tuning pipeline</h1>
 <p class=box><b>Summary.</b> We searched Hugging Face, GitHub and the web for long, raw AI-agent logs and downloaded {len(per)} sources
 ({tot["raw_gb"]:.0f} GB raw) to <code>/data20/chandan.singh/data/agent_logs</code>. After converting each session to one document, removing
-{tot["dup_sessions"]:,} exact duplicates and {tot["secret_sessions"]:,} sessions with credential patterns, the corpus has {tot["sessions"]:,} sessions,
+{tot["dup_sessions"]:,} exact duplicates, {tot["secret_sessions"]:,} sessions with credential patterns and {tot["eval_overlap_sessions"]:,} sessions that overlap the report 01 evaluation data, the corpus has {tot["sessions"]:,} sessions,
 {tot["bytes"] / 1e9:.0f} GB of text and {tot["tokens"] / 1e9:.1f}B Qwen3 tokens; {long_share:.0%} of its bytes are in sessions of 100 KB or more.
 Swarm logs make up {swarm_tok / 1e9:.1f}B tokens ({swarm_tok / tot["tokens"]:.0%}) from {len(swarm_src)} sources, and real user sessions
 {real_tok / 1e9:.1f}B ({real_tok / tot["tokens"]:.0%}). The P vs NP and GTA port swarms published no agent logs. A LoRA fine-tune of
 Qwen3-0.6B-Base on this corpus runs at {best8["tok_s_gpu"] / 1e3:.1f}K tokens/s per H100 on 8 GPUs ({best8["mfu"]:.1%} MFU;
 {best["mfu"]:.1%} on 1 GPU), {best["tok_s_gpu"] / ref["tok_s_gpu"] - 1:.0%} faster than the first working version, and matches transformers'
-Qwen3 to {ck["nll_rel_diff_varlen"]:.3%} in NLL. Generated {now} ET.</p>
+Qwen3 to {ck["nll_rel_diff_varlen"]:.3%} in NLL. All {len([1 for v in sets.get("pairlogs_long", []) + sets.get("swe_chat_long", [])])} long evaluation sessions of report 01 were in the raw corpus verbatim; after the
+exclusion, at most {max_left:.1%} of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>). Generated {now} ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: data to fine-tune the small coder model of logpile on AI agent logs, ideally long sessions and logs from agent swarms, and a fast training pipeline for it.</li>
 <li><b>Data</b>: {len(real_src)} sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), {len(swarm_src)} swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-1">Table 1</a>). Sources found but not downloaded are in <a href="#tab-3">Table 3</a>.</li>
 <li><b>Swarms</b>: the largest public swarm logs are a 1,000-agent DeepSeek swarm (pybot) and forums of up to 100 Claude Code / Codex agents. Most named swarm projects published code, not logs (<a href="#tab-2">Table 2</a>).</li>
 <li><b>Pipeline</b>: packed [EOS] + 8,192-token segments (what the coder codes), LoRA on all linears, torch.compile, cuDNN varlen attention, fused cross-entropy; parity and throughput in <a href="#sec-4">Sec. 4</a>.</li>
-<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
+<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus and its overlap with the evaluation data, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
 </ul>
 
 <h2 id=sec-1>1. Background</h2>
@@ -182,14 +209,14 @@ the training pipeline; the fine-tuning run itself is the next step.</p>
 <h2 id=sec-2>2. Search and processing</h2>
 <ul>
 <li><b>Search</b> (2026-12-05): Hugging Face API sweeps (about 85 keywords, 45 organisations, the 1,064 repos with the <code>agent-traces</code> tag, swarm and multi-agent tags), two rounds of web and GitHub searches for swarm projects, and a search for non-coding agents (deep research, browsing, games). Parallel search agents sampled rows of each candidate to measure length and to check that tool outputs are present.</li>
-<li><b>Selection</b>: raw multi-turn logs with tool outputs, long sessions first, licences that allow training (CC-BY, MIT, Apache, ODC-By), real users and swarms preferred over synthetic rollouts, and a 100 GB download budget (the logpile rule; the final total is {tot["raw_gb"]:.0f} GB). Datasets whose authors ask to stay out of training corpora (canary strings) were left out.</li>
-<li><b>Conversion</b> (<code>data/agent_logs/build.py</code>): one document per session. Native log files (Claude Code, Codex, pi and CLI stdout) are kept byte for byte. A dataset row holding one trajectory becomes one JSON line for the row's other fields, then one JSON line per message, span or turn. PairLogs uses the stored-chat JSONL of report 01. agentlogs becomes one JSON line per raw API event. The 40 benchmark sessions of report 01 (SWE-chat and PairLogs samples) are excluded.</li>
+<li><b>Selection</b>: raw multi-turn logs with tool outputs, long sessions first, licences that allow training (CC-BY, MIT, Apache, ODC-By), real users and swarms preferred over synthetic rollouts, and a 100 GB download budget (the logpile rule; the user later approved going over it for the full swarm runs, so the total is {tot["raw_gb"]:.0f} GB). Datasets whose authors ask to stay out of training corpora (canary strings) were left out.</li>
+<li><b>Conversion</b> (<code>data/agent_logs/build.py</code>): one document per session. Native log files (Claude Code, Codex, pi and CLI stdout) are kept byte for byte. A dataset row holding one trajectory becomes one JSON line for the row's other fields, then one JSON line per message, span or turn. PairLogs uses the stored-chat JSONL of report 01. agentlogs becomes one JSON line per raw API event. The 40 sample sessions and 8 long sessions of report 01 are excluded by id, and every session overlapping a report 01 evaluation file is dropped (<a href="#sec-3-3">Sec. 3.3</a>).</li>
 <li><b>Tokens and filters</b> (<code>logpile/finetune/prepare.py</code>, <code>data/agent_logs/profile.py</code>): the Qwen3 tokenizer without special tokens, as the coder encodes text. Exact duplicates (SHA-1 of the text) are dropped across sources, keeping the copy in the source listed first (real sessions first). Sessions with a credential pattern (API keys, tokens, private keys) are dropped. 0.5% of sessions (by hash) form the validation split.</li>
 </ul>
 
 <h2 id=sec-3>3. The corpus</h2>
-<div class="wide scroll"><table id=tab-1><caption><b>Table 1.</b> Downloaded sources, grouped by kind. Raw GB is the download on disk; sessions, text GB and tokens (Qwen3, billions) are after removing exact duplicates and credential-flagged sessions (counts of both in the last two columns). Median and p90 are session sizes in UTF-8 bytes; "&ge; 100 KB" is the share of the source's bytes in sessions of at least 100 KB. Source names link to the dataset pages; what was taken from each source is in the notes below.</caption>
-<tr><th>source</th><th>kind</th><th>agents / models</th><th>licence</th><th>raw GB</th><th>sessions</th><th>text GB</th><th>tokens (B)</th><th>median</th><th>p90</th><th>&ge; 100 KB</th><th>dups</th><th>credentials</th></tr>
+<div class="wide scroll"><table id=tab-1><caption><b>Table 1.</b> Downloaded sources, grouped by kind. Raw GB is the download on disk; sessions, text GB and tokens (Qwen3, billions) are after removing exact duplicates, credential-flagged sessions and sessions overlapping the report 01 evaluation data (counts in the last three columns; <a href="#sec-3-3">Sec. 3.3</a>). Median and p90 are session sizes in UTF-8 bytes; "&ge; 100 KB" is the share of the source's bytes in sessions of at least 100 KB. Source names link to the dataset pages; what was taken from each source is in the notes below.</caption>
+<tr><th>source</th><th>kind</th><th>agents / models</th><th>licence</th><th>raw GB</th><th>sessions</th><th>text GB</th><th>tokens (B)</th><th>median</th><th>p90</th><th>&ge; 100 KB</th><th>dups</th><th>credentials</th><th>eval overlap</th></tr>
 {''.join(rows1)}</table></div>
 <details><summary>Table 1 notes: what was taken from each source</summary><ul>{notes1}</ul></details>
 
@@ -201,9 +228,22 @@ the training pipeline; the fine-tuning run itself is the next step.</p>
 <tr><th>project</th><th>what is public</th></tr>{rows2}</table></div>
 
 <h3 id=sec-3-2>3.2 Found but not downloaded</h3>
-<div class="wide scroll"><table id=tab-3><caption><b>Table 3.</b> Candidates found but not downloaded, with size, licence and the reason. Most were left out for the 100 GB budget; the first three are the remaining parts of sources in Table 1.</caption>
+<div class="wide scroll"><table id=tab-3><caption><b>Table 3.</b> Candidates found but not downloaded, with size, licence and the reason. Most were left out for the 100 GB budget; the first is the remaining part of a source in Table 1.</caption>
 <tr><th>dataset</th><th>size</th><th>licence</th><th>reason</th></tr>{rows3}</table></div>
 <details><summary>Excluded on purpose (authors ask to stay out of training corpora, or unlawful material)</summary><ul>{excl}</ul></details>
+
+<h3 id=sec-3-3>3.3 Overlap with the report 01 evaluation data</h3>
+<p>SWE-chat and PairLogs are both report 01 benchmarks and training sources here, so the corpus is checked against every report 01 evaluation file
+(<code>data/agent_logs/eval_overlap.py</code>). The check works on Qwen3 tokens, so it ignores format: it hashes every {P["window"]}-token window and keeps
+1 in {P["sample"]} by hash value, so the same text gives the same fingerprints wherever it occurs. A fingerprint found in more than
+{P["boilerplate_sessions"]} corpus sessions is boilerplate (system prompts, tool schemas) and ignored; the others are rare. A corpus session is excluded when
+it shares at least {P["min_hits"]} rare fingerprints with one evaluation file (about {P["min_hits"] * P["sample"]} shared windows), or {P["min_frac"]:.0%} of that file's.
+This removes {n_flag:,} sessions ({gb_flag:.1f} GB) before training (<code>logpile/finetune/data.py</code> and <code>profile.py</code> drop them by SHA-1).
+{exact} of them hold at least 90% of an evaluation file's rare fingerprints, that is a copy of it (the report 01 long sessions: the PairLogs and SWE-chat
+shards were built before their ids joined the build's exclusion list); the rest are other sessions on the same repositories that read the same files.
+What stays (left after) is shared snippets in sessions below the thresholds, at most {max_left:.1%} per evaluation set.</p>
+<div class=wide><table id=tab-6><caption><b>Table 6.</b> Report 01 evaluation files against the corpus, per evaluation set. Fingerprints: sampled 32-token windows of the files; boilerplate: share found in more than {P["boilerplate_sessions"]} corpus sessions. Found before: share of the rare fingerprints present anywhere in the corpus; sessions excluded: corpus sessions flagged for the set; left after: share of rare fingerprints still present in sessions that are kept (shared snippets below the thresholds).</caption>
+<tr><th>evaluation set</th><th>files</th><th>fingerprints</th><th>boilerplate</th><th>found before</th><th>sessions excluded</th><th>left after</th></tr>{''.join(rows6)}</table></div>
 
 <h2 id=sec-4>4. Fine-tuning pipeline</h2>
 <ul>
@@ -229,7 +269,7 @@ the training pipeline; the fine-tuning run itself is the next step.</p>
 <h2 id=sec-6>6. Next steps</h2>
 <ul>
 <li><b>First fine-tune</b>: about 1-2B tokens with per-source caps, 1 node at P4 (2-4 node-hours, within the logpile limit), evaluated by bits per byte on the validation split and on the report 01 benchmark samples, then by real compression with the merged model in the vLLM coder.</li>
-<li><b>More data, if wanted</b> (needs approval: over the 100 GB budget): the rest of agentlogs (44 GB), the forum swarm (37 GB gz) and pybot (27 GB), then Open-SWE-Traces or CoderForge for scale; write to AI Digest for permission to use AI Village.</li>
+<li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), then Open-SWE-Traces or CoderForge for scale; write to AI Digest for permission to use AI Village. (The full forum swarm and pybot runs were downloaded after the user approved going over the 100 GB budget.)</li>
 <li><b>Speed</b>: the remaining gains are in the elementwise share: a fused cross-entropy kernel (e.g. from quack-kernels, installed with flash-attn-4) and fused norm + RoPE kernels.</li>
 </ul>
 
@@ -248,6 +288,7 @@ export HF_HOME=/data20/chandan.singh/.cache/huggingface    # HF_TOKEN with acces
 tar --zstd -xf .../raw/subagent_study/subagent_study_v56_supplement.tar.zst -C .../raw/subagent_study/extracted
 .venv/bin/python data/agent_logs/build.py SOURCE ... --procs 96      # sessions/&lt;source&gt;/part-*.parquet
 .venv/bin/python -m logpile.finetune.prepare --procs 96              # tokens/qwen3/&lt;source&gt;/part-*.{{bin,docs.npy}}
+.venv/bin/python data/agent_logs/eval_overlap.py --procs 64         # data/agent_logs/eval_overlap.json (sessions overlapping report 01 evals)
 .venv/bin/python data/agent_logs/profile.py                          # data/agent_logs/stats.json
 sbatch reports/slurm_scripts/lp03_ft_bench.sbatch                    # parity check + throughput variants; lp03_ft_profile.sbatch for Table 5
 .venv/bin/python -m logpile.report_03 --collect                      # this report + reports/index.html
@@ -257,8 +298,8 @@ Search Hugging Face (API keyword, organisation and tag sweeps), GitHub and the w
 logs of agent swarms; prefer real user sessions and permissive licences, skip datasets with training canaries, and stay within 100 GB of downloads.
 Download with data/agent_logs/download.py (sources and subsets listed there; metadata in data/agent_logs/catalog.py) to
 /data20/chandan.singh/data/agent_logs/raw, convert each session to one document with data/agent_logs/build.py (native files verbatim, rows as JSON
-lines, the 40 report 01 benchmark sessions excluded), tokenize with logpile/finetune/prepare.py (Qwen3 tokenizer, no special tokens), and compute
-per-source statistics after exact deduplication and dropping credential-flagged sessions with data/agent_logs/profile.py. Then build a LoRA
+lines, the 48 report 01 benchmark sessions excluded), tokenize with logpile/finetune/prepare.py (Qwen3 tokenizer, no special tokens), and compute
+drop every session that overlaps a report 01 evaluation file (data/agent_logs/eval_overlap.py: sampled 32-token window fingerprints, boilerplate ignored), and compute per-source statistics after exact deduplication and dropping credential-flagged and overlapping sessions with data/agent_logs/profile.py. Then build a LoRA
 fine-tuning pipeline for Qwen3-0.6B-Base (logpile/finetune): [EOS] + 8,192-token segments packed into 16,512-token rows with per-unit positions and
 attention, LoRA on all linears, torch.compile, varlen attention, chunked fused cross-entropy, torchrun DDP; check parity against transformers
 (check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/lp03_ft_bench.sbatch). Render
