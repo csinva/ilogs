@@ -130,7 +130,7 @@ def load_classical():
 
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
          "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8", "cpu_v1": "ilogs-cpu-v1"}
-COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2"}  # Fig. 2's colours; v2: palette violet
+COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "smol": "#ee7fac"}  # Fig. 2's colours; v2: palette violet; smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -235,7 +235,14 @@ def figure(S):
                 per.setdefault(("v2", f"v2 {sg:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                 g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                 g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
-    what = {"v2": f"ilogs-gpu-v2 ({GPU_NAME}, one H100; speculation on per part where faster)",
+    for part in PARTS:
+        for (pp, sg), g in load_model(SMOL).items():
+            if pp == part:
+                nb = sum(f["bytes"] for f in g["files"].values())
+                per.setdefault(("smol", f"SmolLM2 {sg:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
+                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
+                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
+    what = {"smol": f"{SMOL_NAME} on one H100 (vLLM batch-invariant, Triton attention)", "v2": f"ilogs-gpu-v2 ({GPU_NAME}, one H100; speculation on per part where faster)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     pts = []
@@ -259,7 +266,8 @@ def figure(S):
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
                                (f"{GPU_NAME} on one H100, segments in one batch", COL["gpu"]),
-                               ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])))
+                               ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])) +
+                               (((f"{SMOL_NAME} on one H100", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("star") for p in pts):
         leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 '<svg width="13" height="13" viewBox="-6.5 -6.5 13 13"><polygon points="' + STAR + '" fill="var(--text-2)" fill-opacity="0.6"/></svg>'
@@ -272,7 +280,8 @@ def figure(S):
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
-            '0.31.0 in batch-invariant mode, one batch per part.</figcaption>'
+            '0.31.0 in batch-invariant mode, one batch per part; SmolLM2 on GPU (magenta): SmolLM2-135M in bf16 on one H100, same coder, '
+            'Triton attention (<a href="#smol-notes">notes</a>).</figcaption>'
             '<div class=sub>Each dot is one row of Table 1 run on both parts (so not minified JSON, PairLogsLong only); every round trip '
             'passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two parts&rsquo; geometric means over '
             'their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB of such input, log scale: the model load '
@@ -354,6 +363,74 @@ def v2_rows(ncol_part):
             rows.append(f"<tr><td>&nbsp;&nbsp;+ <code>spec8</code>, <code>eq-rounds</code> (25% more segments)</td>{''.join(n3cells)}</tr>")
     jobs = sorted({str(r["slurm_job"]) for r in V.values()})
     return rows, jobs
+
+
+SMOL = "SmolLM2-135M"  # SmolLM2-135M on GPU: bf16, vLLM batch-invariant with the Triton attention backend
+SMOL_NAME = "SmolLM2-135M in bf16"
+
+
+def load_model(tag):
+    """{(part, segment): result} of the minified full-benchmark GPU runs of one other model (file tag), e.g. SMOL; the longest
+    segment is 8,190 tokens for SmolLM2 (8,192 positions)."""
+    out = {}
+    for p in GRES.glob(f"*__seg*_min__{tag}.json"):
+        r = json.loads(p.read_text())
+        if not r.get("spec") and "_first" not in p.stem:
+            out[(r["part"], r["segment"])] = r
+    return out
+
+
+def smol_rows(ncol_part):
+    """Table 1 block: SmolLM2-135M on one H100 per segment length, against the top row."""
+    M = load_model(SMOL)
+    if not M:
+        return [], []
+    rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}><b>{SMOL_NAME} on GPU</b> (<a href='#smol-notes'>notes</a>): "
+            "one H100, vLLM batch-invariant, Triton attention, minified JSON; rows: segment length</td></tr>"]
+    for sg in sorted({k[1] for k in M}, reverse=True):
+        cells = []
+        for p in PARTS:
+            g = M.get((p, sg))
+            if g is None:
+                cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2; continue
+            a = v1row(g)
+            cells += rel3(p, a["ratio"], a["zip"], a["unzip"], "; " + a["info"], a["fail"])
+        rows.append(f"<tr><td>segments of {sg:,} tokens</td>{''.join(cells)}</tr>")
+    return rows, sorted({str(g["slurm_job"]) for g in M.values()})
+
+
+def smol_notes():
+    """Collapsed block under Table 1: how SmolLM2-135M runs on GPU."""
+    return ("<details id=smol-notes><summary>SmolLM2-135M on GPU: how it is made to round-trip</summary><ul>"
+            "<li><b>Model:</b> <a href=\"https://huggingface.co/HuggingFaceTB/SmolLM2-135M\">SmolLM2-135M</a> in bf16 (no "
+            "quantization), the same coder as ilogs-gpu-v1 (<code>ilogs/vllm_coder.py</code>, vLLM 0.31.0 in batch-invariant mode, "
+            "independent segments in one batch per part, budget 16,384 tokens, up to 1,024 segments at once, minified JSON).</li>"
+            "<li><b>Attention backend:</b> with vLLM&rsquo;s default FlashAttention backend, unzip&rsquo;s decode logits first "
+            "differ from zip&rsquo;s prefill logits at 128 tokens of context (every head-dim-64 model of the earlier vLLM model "
+            "sweep failed the same way; Qwen3 has head dim 128). With <code>attention_config={\"backend\": \"TRITON_ATTN\"}</code> "
+            "zip and unzip agree bit for bit (debug check of every token&rsquo;s bounds). FlexAttention also agrees but unzips "
+            "14x slower. The backend is part of the config fingerprint.</li>"
+            "<li><b>Segment length:</b> at most 8,190 tokens (the model has 8,192 positions; each segment adds a start token).</li>"
+            + smol_result() + "</ul></details>")
+
+
+def smol_result():
+    """One sentence: SmolLM2 on GPU against ilogs-gpu-v1 on PairLogsLong (ratio and unzip time per part)."""
+    M, G = load_model(SMOL), load_gpu(DEFAULT_GPU)
+    lo, hi = min((k[1] for k in M), default=0), max((k[1] for k in M), default=0)
+    a, b = M.get(("pairlogs", hi)), G.get(("pairlogs", (GREF, 0, DEFAULT_GPU)))
+    if not (a and b):
+        return ""
+    r = lambda g: gm([f["ratio"] for f in g["files"].values()])
+    # the cheapest v1 row that unzips PairLogsLong as fast as SmolLM2 at its longest segment
+    faster = [(sg, g) for (p, (sg, pr, m)), g in G.items() if p == "pairlogs" and not pr and g["batch"]["unzip_s"] <= a["batch"]["unzip_s"] * 1.05]
+    best = max(faster, key=lambda x: r(x[1]), default=None)
+    dom = (f" ilogs-gpu-v1 at {best[0]:,}-token segments unzips about as fast ({best[1]['batch']['unzip_s']:.0f} s) at ratio "
+           f"{r(best[1]):.2f}, so on GPU SmolLM2-135M is not on the frontier: the per-step cost, not the model size, sets unzip time "
+           "at short segments, and zip time is the same.") if best else ""
+    return (f"<li><b>Result:</b> every round trip passes. On PairLogsLong at {hi:,} tokens SmolLM2-135M reaches ratio {r(a):.2f} "
+            f"against {r(b):.2f} for ilogs-gpu-v1 at {GREF:,}, and unzips the part in {a['batch']['unzip_s']:.0f} s against "
+            f"{b['batch']['unzip_s']:.0f} s; zip {a['batch']['zip_s']:.0f} s against {b['batch']['zip_s']:.0f} s." + dom + "</li>")
 
 
 def v1row(g):
@@ -600,7 +677,8 @@ def table():
         body.append(f"<tr><td>{LABEL[c]}</td>{''.join(cells)}</tr>")
     grows, gjobs = gpu_rows(3)
     vrows, vjobs = v2_rows(3)
-    grows = grows + vrows
+    srows, sjobs = smol_rows(3)
+    grows = grows + vrows + srows
     C = load_classical()
     crows = []
     for m in CLASSICAL:
@@ -667,7 +745,7 @@ def table():
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + profile_notes())
+            "</tbody></table></div>" + v1_notes() + v2_notes() + smol_notes() + profile_notes())
     return html, S
 
 
