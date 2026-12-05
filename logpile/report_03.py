@@ -35,7 +35,9 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2654632, "lp03-ft-bench", 366, 8, "first variant sweep (varlen crashed: backward buffer of 259 GiB)"),
         (2654695, "lp03-ft-bench", 629, 8, "variant sweep after the varlen fix, 8-GPU runs"),
         (2654730, "lp03-ft-bench", 250, 8, "FA4 flag variants"),
-        (2654801, "lp03-ft-profile", 63, 2, "CUDA-time profile, 2 GPUs")]
+        (2654801, "lp03-ft-profile", 63, 2, "CUDA-time profile, 2 GPUs"),
+        (2655927, "lp03-ft-pilot", 60, 8, "pilot, crashed at start (bad --caps quoting in the sbatch)")]
+PILOT_JOB = 2655940  # pilot fine-tune (reports/slurm_scripts/lp03_ft_pilot.sbatch); its elapsed time is read from sacct
 
 
 def collect():
@@ -55,6 +57,25 @@ def collect():
     prof = RUNS / "profile_2654801/varlen/profile.txt"
     if prof.exists():
         out["profile"] = {l.split(": ")[0]: float(l.split(": ")[1].rstrip("%")) / 100 for l in open(prof).read().split("\n\n")[0].splitlines()}
+    pl = RUNS / f"pilot_{PILOT_JOB}" / "log.jsonl"
+    if pl.exists():
+        recs = [json.loads(l) for l in open(pl)]
+        tr = [r for r in recs if r.get("event") == "train" and r["step"] > 100]
+        ela = subprocess.run(["sacct", "-j", str(PILOT_JOB), "-X", "-n", "-o", "ElapsedRaw"], capture_output=True, text=True).stdout.split()
+        out["pilot"] = dict(data=next(r for r in recs if r.get("event") == "data"), evals=[r for r in recs if r.get("event") == "eval"],
+                            tok_s_gpu=sum(r["tok_s_gpu"] for r in tr) / max(1, len(tr)), mfu=sum(r["mfu"] for r in tr) / max(1, len(tr)),
+                            loss_last=tr[-1]["loss"] if tr else None, last_step=tr[-1]["step"] if tr else 0,
+                            elapsed_s=int(ela[0]) if ela else 0, done=any(r.get("event") == "done" for r in recs) or (RUNS / f"pilot_{PILOT_JOB}" / "merged").exists())
+    # share of characters in base64-like runs (>= 200 chars of [A-Za-z0-9+/=]) for the evaluation data that stays above 1.5 bits/byte
+    import re, pyarrow.parquet as pq
+    b64 = re.compile(r"[A-Za-z0-9+/=]{200,}")
+    share = lambda ts: sum(len(x) for t in ts for x in b64.findall(t)) / max(1, sum(map(len, ts)))
+    out["base64_share"] = {
+        "bench_swe_chat_long": share([open(f, encoding="utf-8").read() for f in (
+            "/data20/chandan.singh/data/swe_chat/sessions/b87fd1f8-04af-4031-bfeb-2a57d393cf9e.jsonl",
+            "/data20/chandan.singh/data/swe_chat/sessions/019ed936-c4f5-7a21-ad41-d1eed95dc4df.jsonl")]),
+        "val_pi_sessions": share([t for f in sorted(glob.glob("/data20/chandan.singh/data/agent_logs/sessions/pi_sessions/*.parquet"))
+                                  for t in pq.read_table(f, columns=["text"]).column("text").to_pylist()])}
     BENCH.parent.mkdir(parents=True, exist_ok=True)
     BENCH.write_text(json.dumps(out, indent=1) + "\n")
 
@@ -114,7 +135,9 @@ def render(st, b):
     best = R["bench_2654695/varlen_B3"]
     best8 = R["bench_2654695/varlen_B3_8gpu"]
     ck = b["check"]
-    node_h = sum(sec * g / 8 for _, _, sec, g, _ in JOBS) / 3600
+    pil = b.get("pilot")
+    jobs = JOBS + ([(PILOT_JOB, "lp03-ft-pilot", pil["elapsed_s"], 8, f"pilot fine-tune, {pil['last_step']:,} steps, {pil['data']['train_tokens'] / 1e9:.2f}B tokens, evals every 1,000 steps")] if pil else [])
+    node_h = sum(sec * g / 8 for _, _, sec, g, _ in jobs) / 3600
 
     # Table 1: corpus per source
     order = sorted(per, key=lambda s: (C.SOURCES[s][0], -per[s]["tokens"]))
@@ -149,6 +172,55 @@ def render(st, b):
            "triton (fused elementwise / norm / CE)": "Triton (compiled elementwise: norms, RoPE, SiLU, residuals, CE softmax)", "other": "other"}
     rows5 = "".join(f"<tr><td>{fam.get(k, k)}</td><td class=num>{v:.1%}</td></tr>" for k, v in prof.items())
     tokens_per_node_h = best8["tok_s_gpu"] * 8 * 3600
+
+    # Table 7: pilot fine-tune, bits per byte at step 0 and at the last eval
+    rows7, pil_txt, pil_sum, pil_ana = [], "", "", ""
+    if pil and len(pil["evals"]) > 1:
+        e0, e1 = pil["evals"][0], pil["evals"][-1]
+        names = {"bench_swe_chat": "SWE-chat samples", "bench_pairlogs": "PairLogs samples", "bench_pairlogs_long": "PairLogsLong",
+                 "bench_swe_chat_long": "SWE-chat long", "bench_loghub": "Loghub (4 logs)", "bench_enwik8": "enwik8 (8 x 100 KB)"}
+        keys = [k for k in names if k in e0] + sorted(k for k in e0 if k.startswith("val_"))
+        for k in keys:
+            lab = f"report 01: {names[k]}" if k in names else f"val: {k[4:]}"
+            rows7.append(f'<tr><td>{lab}</td><td class=num>{e0[k]:.4f}</td><td class=num>{e1[k]:.4f}{dd(e1[k], e0[k], "{:+.4f}")}</td>'
+                         f'<td class=num>{8 / e0[k]:.2f}</td><td class=num>{8 / e1[k]:.2f}{dd(8 / e1[k], 8 / e0[k], "{:+.2f}")}</td>'
+                         f'<td class=num>{(e0[k] / e1[k] - 1):+.1%}</td></tr>')
+        agent = ["bench_swe_chat", "bench_pairlogs", "bench_pairlogs_long", "bench_swe_chat_long"]
+        gain = {k: e0[k] / e1[k] - 1 for k in keys}
+        vals = [k for k in keys if k.startswith("val_")]
+        import statistics
+        pil_sum = (f" A pilot LoRA fine-tune ({pil['data']['train_tokens'] / 1e9:.2f}B tokens, {pil['elapsed_s'] / 3600:.1f} node-hours{'' if pil['done'] else ', in progress at step ' + str(e1['step'])})"
+                   f" raises the compression ratio of the report 01 agent-log benchmarks by {min(gain[k] for k in agent):.0%} to {max(gain[k] for k in agent):.0%}"
+                   f" (median over validation sources {statistics.median(gain[k] for k in vals):+.0%}), while the ratio on Loghub ({gain['bench_loghub']:+.1%}) and enwik8 ({gain['bench_enwik8']:+.1%}), which are not agent logs, drops slightly (<a href=\"#tab-7\">Table 7</a>).")
+        top = sorted(vals, key=lambda k: -gain[k])
+        ep = pil["evals"][-2]
+        late = statistics.mean(ep[k] / e1[k] - 1 for k in agent)
+        e1k = next(e for e in pil["evals"] if e["step"] >= 1000)
+        early = statistics.mean((e0[k] / e1k[k] - 1) / (e0[k] / e1[k] - 1) for k in agent if e0[k] / e1[k] - 1 > 0.05)
+        hi = [k for k in keys if e1[k] > 1.5]
+        b64s = b.get("base64_share", {})
+        hi_txt = " and ".join(k.replace("bench_", "report 01 ").replace("val_", "val ")
+                              + (f" ({b64s[k]:.0%} of characters in base64 runs of 200+ characters)" if k in b64s else "") for k in hi)
+        pil_ana = (f"<li><b>The pilot fine-tune helps most where the base model knew the format least.</b> The largest gains are on "
+                   f"{', '.join(f'{k[4:]} ({gain[k]:+.0%})' for k in top[:3])}, structured agent logs with repeated templates; the smallest on "
+                   f"{', '.join(f'{k[4:]} ({gain[k]:+.0%})' for k in top[-3:])}. The report 01 agent-log benchmarks gain "
+                   f"{min(gain[k] for k in agent):.0%} to {max(gain[k] for k in agent):.0%} in ratio; on average {early:.0%} of their final gain was reached by step {e1k['step']:,}, "
+                   f"and the last {e1['step'] - ep['step']:,} steps (learning rate decayed to 10%) changed them by {late:+.1%}. Whether more data helps needs a longer run "
+                   f"with a fresh schedule. Loghub and enwik8 are not agent logs and get worse "
+                   f"({gain['bench_loghub']:+.1%}, {gain['bench_enwik8']:+.1%}). "
+                   f"{hi_txt} "
+                   f"stay above 1.5 bits per byte before and after: base64 is close to incompressible for a text model (6 bits per character at best), "
+                   f"so logpile could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-7\">Table 7</a>).</li>")
+        pil_txt = f"""<h3 id=sec-4-1>4.1 Pilot fine-tune</h3>
+<p>Job {PILOT_JOB} (<code>reports/slurm_scripts/lp03_ft_pilot.sbatch</code>): one pass over {pil['data']['train_tokens'] / 1e9:.2f}B tokens from all
+{len(pil['data']['sources'])} sources, each capped at 150M tokens (whole sessions, seeded), {pil['data']['steps']:,} steps of {pil['data']['tokens_per_step']:,} token slots
+(row fill {pil['data']['fill']:.1%}), rank 64, lr 2e-4 with 200 warmup steps and cosine decay to 10%. It ran at {pil['tok_s_gpu'] / 1e3:.1f}K tokens/s per GPU
+({pil['mfu']:.1%} MFU). Evaluation every 1,000 steps on 2M held-out tokens per source (the 0.5% validation split, never trained on) and on the report 01
+benchmark files, which <a href="#sec-3-3">Sec. 3.3</a> keeps out of the training data. Bits per byte here is the model's cross-entropy over the UTF-8 bytes,
+coded in 8,192-token segments as logpile's coder does, so ratio = 8 / bits per byte is the compression ratio logpile's arithmetic coder would reach up to
+its small overhead.</p>
+<div class="wide scroll"><table id=tab-7><caption><b>Table 7.</b> Pilot fine-tune: bits per byte and compression ratio before training (step 0) and after step {e1['step']:,}, for the report 01 benchmark files and each source's validation split. Diffs against step 0 in parentheses (blue = higher; for bits per byte lower is better); the last column is the relative change of the ratio.</caption>
+<tr><th>evaluation data</th><th>bits/byte step 0</th><th>bits/byte step {e1['step']:,}</th><th>ratio step 0</th><th>ratio step {e1['step']:,}</th><th>ratio change</th></tr>{''.join(rows7)}</table></div>"""
 
     # Table 6: overlap with the report 01 evaluation data, per eval set
     ov = json.loads(OVERLAP.read_text())
@@ -191,20 +263,20 @@ Swarm logs make up {swarm_tok / 1e9:.1f}B tokens ({swarm_tok / tot["tokens"]:.0%
 Qwen3-0.6B-Base on this corpus runs at {best8["tok_s_gpu"] / 1e3:.1f}K tokens/s per H100 on 8 GPUs ({best8["mfu"]:.1%} MFU;
 {best["mfu"]:.1%} on 1 GPU), {best["tok_s_gpu"] / ref["tok_s_gpu"] - 1:.0%} faster than the first working version, and matches transformers'
 Qwen3 to {ck["nll_rel_diff_varlen"]:.3%} in NLL. All {len([1 for v in sets.get("pairlogs_long", []) + sets.get("swe_chat_long", [])])} long evaluation sessions of report 01 were in the raw corpus verbatim; after the
-exclusion, at most {max_left:.1%} of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>). Generated {now} ET.</p>
+exclusion, at most {max_left:.1%} of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>).{pil_sum} Generated {now} ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: data to fine-tune the small coder model of logpile on AI agent logs, ideally long sessions and logs from agent swarms, and a fast training pipeline for it.</li>
 <li><b>Data</b>: {len(real_src)} sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), {len(swarm_src)} swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-1">Table 1</a>). Sources found but not downloaded are in <a href="#tab-3">Table 3</a>.</li>
 <li><b>Swarms</b>: the largest public swarm logs are a 1,000-agent DeepSeek swarm (pybot) and forums of up to 100 Claude Code / Codex agents. Most named swarm projects published code, not logs (<a href="#tab-2">Table 2</a>).</li>
 <li><b>Pipeline</b>: packed [EOS] + 8,192-token segments (what the coder codes), LoRA on all linears, torch.compile, cuDNN varlen attention, fused cross-entropy; parity and throughput in <a href="#sec-4">Sec. 4</a>.</li>
-<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus and its overlap with the evaluation data, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
+<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus and its overlap with the evaluation data, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline and a pilot run, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
 </ul>
 
 <h2 id=sec-1>1. Background</h2>
 <p>logpile codes a text with a small language model and an arithmetic coder, so the compressed size is the model's cross-entropy on the text.
 Qwen3-0.6B-Base was trained on general web text, while logpile is meant for agent logs: JSON lines with prompts, reasoning, tool calls and long tool
 outputs. Fine-tuning on such logs should lower the bits per byte and raise the compression ratio. This report collects the training data and builds
-the training pipeline; the fine-tuning run itself is the next step.</p>
+the training pipeline, and runs a first fine-tune (<a href="#sec-4-1">Sec. 4.1</a>).</p>
 
 <h2 id=sec-2>2. Search and processing</h2>
 <ul>
@@ -257,18 +329,21 @@ What stays (left after) is shared snippets in sessions below the thresholds, at 
 {''.join(rows4)}</table></div>
 <div class=wide><table id=tab-5><caption><b>Table 5.</b> Share of CUDA time per kernel family over 3 training steps (varlen, B 3, 1 GPU; job 2654801, <code>train.py --profile</code>).</caption>
 <tr><th>kernel family</th><th>share</th></tr>{rows5}</table></div>
+{pil_txt}
 
 <h2 id=sec-5>5. Analysis</h2>
 <ol>
 <li><b>Long, raw logs are plentiful; swarm logs are rare.</b> Real coding sessions and long benchmark runs give most of the long documents (<a href="#fig-1">Fig. 1</a>). Public swarm logs exist mainly from research runs (pybot, the autoresearch forums, Claude societies); the large public swarms (P vs NP, the GTA port) kept their transcripts on contributors' machines.</li>
 <li><b>Mixture matters more than size.</b> A few sources dominate the tokens (<a href="#tab-1">Table 1</a>). For training, per-source caps (<code>train.py --caps</code>) can balance real sessions, swarms and synthetic rollouts; JSON-heavy sources such as agentlogs and the OTel spans repeat structure and may need lower weight.</li>
 <li><b>Throughput is near the ceiling for this model size.</b> Attention runs on cuDNN's SM90 flash kernels and the matmuls on cuBLAS, both close to their practical peaks; the rest of the time is compiled elementwise work (norms, RoPE, SiLU, the softmax of the 151,936-entry vocabulary), which is memory-bound and large relative to compute at hidden size 1,024 (<a href="#tab-5">Table 5</a>). The LoRA rank barely matters (rank 16 to 128 within 3%). One 8-GPU node trains about {tokens_per_node_h / 1e9:.1f}B tokens per hour, so one pass over the {tot["tokens"] / 1e9:.0f}B-token corpus would take about {tot["tokens"] / tokens_per_node_h:.0f} node-hours.</li>
+{pil_ana}
 <li><b>Caveats.</b> Licences differ per source (Table 1); pi_sessions is "other" and exgentic_otel has none. Some sessions in real-user sources contain personal paths and names masked imperfectly by their publishers. Exact deduplication does not catch the same session stored in two formats (for example dataclaw sessions inside PairLogs and in the dataclaw sources).</li>
 </ol>
 
 <h2 id=sec-6>6. Next steps</h2>
 <ul>
-<li><b>First fine-tune</b>: about 1-2B tokens with per-source caps, 1 node at P4 (2-4 node-hours, within the logpile limit), evaluated by bits per byte on the validation split and on the report 01 benchmark samples, then by real compression with the merged model in the vLLM coder.</li>
+<li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_{PILOT_JOB}/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-7">Table 7</a>.</li>
+<li><b>Longer runs and the mixture</b>: the pilot saw 2% of the corpus and flattened by its end at the decayed learning rate; next, 10-20B tokens (5-10 node-hours, needs approval), and caps tuned per source (fewer tokens for the sources the model already codes well, more real sessions and swarms).</li>
 <li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), then Open-SWE-Traces or CoderForge for scale; write to AI Digest for permission to use AI Village. (The full forum swarm and pybot runs were downloaded after the user approved going over the 100 GB budget.)</li>
 <li><b>Speed</b>: the remaining gains are in the elementwise share: a fused cross-entropy kernel (e.g. from quack-kernels, installed with flash-attn-4) and fused norm + RoPE kernels.</li>
 </ul>
@@ -276,7 +351,7 @@ What stays (left after) is shared snippets in sessions below the thresholds, at 
 <details><summary>Computational cost</summary>
 <ul>
 <li>Downloads ({tot["raw_gb"]:.0f} GB from Hugging Face), conversion (<code>build.py</code>, up to 96 processes) and tokenization (<code>prepare.py</code>, 96 processes) ran on the login node's CPUs (176 cores), no GPU.</li>
-<li>GPU jobs, all at P4: {''.join(f"{j} {n} ({sec / 60:.1f} min, {g} GPUs: {w}); " for j, n, sec, g, w in JOBS)}total {node_h:.2f} H100 node-hours.</li>
+<li>GPU jobs, all at P4: {''.join(f"{j} {n} ({sec / 60:.1f} min, {g} GPUs: {w}); " for j, n, sec, g, w in jobs)}total {node_h:.2f} H100 node-hours.</li>
 <li>Training throughput: {best["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({best["mfu"]:.1%} MFU), {best8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({best8["mfu"]:.1%} MFU), {tokens_per_node_h / 1e9:.2f}B tokens per node-hour.</li>
 </ul></details>
 
@@ -291,6 +366,7 @@ tar --zstd -xf .../raw/subagent_study/subagent_study_v56_supplement.tar.zst -C .
 .venv/bin/python data/agent_logs/eval_overlap.py --procs 64         # data/agent_logs/eval_overlap.json (sessions overlapping report 01 evals)
 .venv/bin/python data/agent_logs/profile.py                          # data/agent_logs/stats.json
 sbatch reports/slurm_scripts/lp03_ft_bench.sbatch                    # parity check + throughput variants; lp03_ft_profile.sbatch for Table 5
+CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/lp03_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 7); set PILOT_JOB in logpile/report_03.py
 .venv/bin/python -m logpile.report_03 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/logpile, build a fine-tuning corpus of raw AI agent logs for logpile's coder model.
@@ -302,7 +378,7 @@ lines, the 48 report 01 benchmark sessions excluded), tokenize with logpile/fine
 drop every session that overlaps a report 01 evaluation file (data/agent_logs/eval_overlap.py: sampled 32-token window fingerprints, boilerplate ignored), and compute per-source statistics after exact deduplication and dropping credential-flagged and overlapping sessions with data/agent_logs/profile.py. Then build a LoRA
 fine-tuning pipeline for Qwen3-0.6B-Base (logpile/finetune): [EOS] + 8,192-token segments packed into 16,512-token rows with per-unit positions and
 attention, LoRA on all linears, torch.compile, varlen attention, chunked fused cross-entropy, torchrun DDP; check parity against transformers
-(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/lp03_ft_bench.sbatch). Render
+(check_model.py) and measure tokens/s and MFU for attention, batch, rank and compile variants (reports/slurm_scripts/lp03_ft_bench.sbatch). Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/lp03_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
 reports/03_agent_log_data.html with python -m logpile.report_03 --collect."</p>
 </details>
 <script>
