@@ -188,28 +188,28 @@ def render():
                 f"<td class=r>{'&ndash;' if tot is None else col(tot)}</td><td>{verdict} <a href='#{ref}'>&rarr;</a></td></tr>")
     rows = [
         ("Continue QAT from the shipped int4 checkpoint", "the int4 model codes 0.029 nats/token (3.0 MB) worse than its bf16 parent",
-         "whole stream", qn[qbest][1], qn[qbest][2], qn[qbest][3], f"<b>works</b>: best is {QAT_DESC[qbest]}; gains flatten (4 / 8 / 16 epochs: "
+         "whole stream / whole stream", qn[qbest][1], qn[qbest][2], qn[qbest][3], f"<b>works</b>: best is {QAT_DESC[qbest]}; gains flatten (4 / 8 / 16 epochs: "
          f"{qn['q01_ctrl'][3]:+.2f} / {qn['q01_ctrl_e8'][3]:+.2f} / {qn['q02_e16'][3]:+.2f} MB)", "sec-3-4"),
-        ("+ distillation from the bf16 model", "a teacher with the unquantized function", "whole stream", qn[qd][1], 0.0, qn[qd][3],
+        ("+ distillation from the bf16 model", "a teacher with the unquantized function", "whole stream / whole stream", qn[qd][1], 0.0, qn[qd][3],
          f"no gain over plain QAT at 8-16 epochs ({qn['q02_e16'][3]:+.2f} MB at 16)", "sec-3-4"),
-        ("8-bit embedding and unembedding", "most of the quantization error might sit in the embeddings", "whole stream",
+        ("8-bit embedding and unembedding", "most of the quantization error might sit in the embeddings", "whole stream / whole stream",
          qn["q01_emb8"][1], qn["q01_emb8"][2], qn["q01_emb8"][3], f"worse than plain QAT for the same 4 epochs ({qn['q01_ctrl'][3]:+.2f} MB)", "sec-3-4"),
-        ("Loop the last 4 layers (no new weights)", "more compute per token for free weights", "whole stream",
+        ("Loop the last 4 layers (no new weights)", "more compute per token for free weights", "whole stream (16 ep) / whole stream",
          s06["W16_u12p4"][1], s06["W16_u12p4"][2], s06["W16_u12p4"][3], f"no effect (seed sd {sd * MB:.2f} MB)", "sec-3-1"),
-        ("Loop + per-pass rank-256 adapters", "let each pass specialise", "whole stream", s06["W16_u12p4_a256"][1], s06["W16_u12p4_a256"][2],
+        ("Loop + per-pass rank-256 adapters", "let each pass specialise", "whole stream (16 ep) / whole stream", s06["W16_u12p4_a256"][1], s06["W16_u12p4_a256"][2],
          s06["W16_u12p4_a256"][3], "code gain cancelled by adapter bytes", "sec-3-1"),
-        ("16 distinct layers (+1.93M params)", "plain extra capacity, the comparison for looping", "whole stream",
+        ("16 distinct layers (+1.93M params)", "plain extra capacity, the comparison for looping", "whole stream (16 ep) / whole stream",
          s06["W16_base16"][1], s06["W16_base16"][2], s06["W16_base16"][3], "code gain cancelled by weight bytes (and 1.33x CPU)", "sec-3-3"),
-        ("Upstream's 10M checkpoint instead of 6M", "the record's authors trained larger models", "whole stream (bf16)",
+        ("Upstream's 10M checkpoint instead of 6M", "the record's authors trained larger models", "upstream's training / whole stream (bf16)",
          big["10m"][0] * MB, big["10m"][1], big["10m"][0] * MB + big["10m"][1], "weights cost 10x the code gain", "sec-3-3"),
-        ("Share blocks to save weights (6x2, 4x3, 8x2)", "halve weight bytes", "data-5, 64 ep", None, None, share[0],
+        ("Share blocks to save weights (6x2, 4x3, 8x2)", "halve weight bytes", "data-5 (64 ep) / data-5", None, None, share[0],
          f"loses {share[0]:.1f} to {share[1]:.1f} MB", "sec-3-1"),
-        ("Gated second pass fine-tuned onto the shipped model", "cheapest way to test looping", "data-5",
+        ("Gated second pass fine-tuned onto the shipped model", "cheapest way to test looping", "data-5 (4 ep fine-tune) / data-5",
          ft_best * MB, None, None, "gates stay near 0; no gain", "sec-3-2"),
-        ("Train the record's model 2x longer (128 epochs)", "training length was the largest lever on data-5", "data-5, from scratch",
+        ("Train the record's model 2x longer (128 epochs)", "training length was the largest lever on data-5", "data-5 (128 ep) / data-5",
          None, 0.0, None, f"data-5 loss {e128[0]:+.3f} nats/token, but data-5 is memorised (scores below the shipped model); "
          "not checked on the whole stream", "sec-3-3"),
-        ("Longer context across articles", "articles are independent sequences in the record", "whole-stream loss by position",
+        ("Longer context across articles", "articles are independent sequences in the record", "no training / whole stream (loss by position)",
          None, None, None, "not run: early positions are already the easiest", "sec-3-5"),
     ]
     t1 = "".join(t1row(*r) for r in rows)
@@ -328,11 +328,11 @@ def render():
 
     summary = (f"<ul><li><b>Goal</b>: cut the Hutter Prize record fx2-cmix-T (S = {REC['S']:,} B) by 2-3% (&minus;2.0 to &minus;3.0 MB). "
                f"<b>Status: not reached.</b> The best measured change is <b>{qn[qbest][3]:+.2f} MB</b> of transformer code ({100 * qn[qbest][3] * 1e6 / L:+.2f}% of S), "
-               f"from continuing the record's quantization-aware training for {QAT_DESC[qbest]}; that is below the 1% minimum award "
+               f"from continuing the record's quantization-aware training for {QAT_DESC[qbest]} (trained and scored on the whole stream, all {FULL_TOKENS:,} tokens; a full cmix compression with it was not run); that is below the 1% minimum award "
                f"({-L / 1e8:.2f} MB), and {pt_sum}.</li>"
                f"<li><b>Reproduced</b>: the shipped transformer scores {ship:.4f} nats/token on the whole stream (writeup 0.911) on one H100, "
                f"and the GPU scorer agrees with the compressor's C++ inference to {100*cpp['rel_delta']:+.3f}%.</li>"
-               f"<li><b>Did not work</b>: looped layers, per-pass adapters, more layers and larger upstream checkpoints all net "
+               f"<li><b>Did not work</b> (whole stream unless noted in <a href='#tab-1'>Table 1</a>): looped layers, per-pass adapters, more layers and larger upstream checkpoints all net "
                f"between {min(s06['W16_base16'][3], s06['W16_u12p4_a256'][3]):+.2f} and {big['10m'][0] * MB + big['10m'][1]:+.1f} MB, because the "
                f"int4 weights count twice in S; distillation and 8-bit embeddings did not improve QAT.</li>"
                f"<li><b>Tooling left behind</b>: exact compiled QAT ({pre2['tokens_per_s']/keep[0]['tokens_per_s']:.1f}x upstream), "
@@ -354,8 +354,9 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <table id=tab-1><caption><b>Table 1.</b> Every idea tried, one line each. Change of S in MB at the contest's scale, <b>negative = smaller S = better</b> (blue):
 code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transformer's coding cost; how much of it reaches the archive is
 <a href="#sec-3-6">Sec. 3.6</a>), weights = &Delta;params &times; 0.5 B &times; 2 copies (int4 weights sit in the compressor and count again in S).
-"Whole stream" rows are measured on all of enwik9's token stream; data-5 rows on its first 5%, which overstate gains. &rarr; links to the section.</caption>
-<tr><th>idea</th><th>why</th><th>measured on</th><th>code MB</th><th>weights MB</th><th>change of S (MB)</th><th>verdict</th></tr>{t1}</table>
+<b>Data</b> (column 3, training / scoring): "whole stream" = all {FULL_TOKENS:,} tokens of enwik9's token stream; "data-5" = its first 5% (29.3M tokens), whose differences are scaled to the whole stream's token count and overstate gains.
+Scores are the transformer's loss on an H100; no row is a full cmix compression of enwik9 (<a href="#sec-3-6">Sec. 3.6</a>). &rarr; links to the section.</caption>
+<tr><th>idea</th><th>why</th><th>trained / scored on</th><th>code MB</th><th>weights MB</th><th>change of S (MB)</th><th>verdict</th></tr>{t1}</table>
 <ul>
 <li><b>The quantization gap is the one pocket that paid</b>: the int4 model codes {gap:.4f} nats/token ({gap * MB:.1f} MB) worse than its bf16 parent; continued QAT recovered {100 * qn[qbest][0] / -gap:.0f}% of it.</li>
 <li><b>Capacity does not pay at this size</b>: every extra parameter costs 1 B of S, and a model that is better by 1 MB of code needs no more than 1M extra parameters to win; none came close.</li>
@@ -377,7 +378,7 @@ code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transforme
 <li><b>Scoring</b>: the GPU scores the transformer in one parallel pass; it matches the writeup and the compressor's sequential C++ inference (<a href="#tab-2">Table 2</a>). data-5 is harder than the whole stream ({d5['nats_per_token']:.4f} vs {ship:.4f}).</li>
 <li><b>Quantization gap</b>: switching the shipped weights' activation quantization off makes data-5 worse, so the gap to bf16 sits in the int4 weights, not the 8-bit activations.</li>
 </ul>
-<table id=tab-2><caption><b>Table 2.</b> Shipped and upstream transformers, nats per predicted token. Diffs against the writeup, the shipped model, or the GPU (C++ row).</caption>
+<table id=tab-2><caption><b>Table 2.</b> Shipped and upstream transformers, nats per predicted token. <b>Data:</b> no training (upstream's checkpoints); each row names its scoring data: whole stream = all of enwik9's token stream, data-5 = its first 5%, C++ rows = 256 random data-5 articles. Diffs against the writeup, the shipped model, or the GPU (C++ row).</caption>
 <tr><th>model and data</th><th>predicted tokens</th><th>nats/token</th><th>params</th></tr>{t2}</table>
 
 <h2 id=sec-3>3. What we tried, why, and what happened</h2>
@@ -389,7 +390,7 @@ code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transforme
 <li><b>Step 2, whole stream with seeds</b> (s06, 16 epochs each, <a href="#tab-3">Table 3</a>): with three seeds of the baseline, the loop alone is within noise and the adapters' code gain is paid back in adapter bytes.</li>
 <li><b>Verdict</b>: looping does not help this model. The loop adds no capacity that a few more distinct layers or adapters would not add, and the CPU budget (about {CPU_LIMIT}x the record's transformer time) caps the number of extra passes.</li>
 </ul>
-<table id=tab-3><caption><b>Table 3.</b> Whole-stream runs from scratch, 16 epochs, bf16, one H100 each. Diffs and change of S against the mean of the three baseline seeds ({wb['nats_per_token']:.4f}, sd {sd:.4f}).</caption>
+<table id=tab-3><caption><b>Table 3.</b> Runs from scratch, 16 epochs, bf16, one H100 each. <b>Data:</b> trained and scored on the whole stream (all {FULL_TOKENS:,} tokens). Diffs and change of S against the mean of the three baseline seeds ({wb['nats_per_token']:.4f}, sd {sd:.4f}).</caption>
 <tr><th>run</th><th>layout</th><th>params</th><th>CPU</th><th>nats/token</th><th>code MB</th><th>weights MB</th><th>change of S (MB)</th></tr>{t3}</table>
 
 <h3 id=sec-3-2>3.2 Gated second pass on the shipped model</h3>
@@ -406,13 +407,13 @@ code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transforme
 <li><b>Prerequisite, exact compiled QAT</b>: upstream's QAT runs eager at {keep[0]['tokens_per_s']/1e6:.2f}M tokens/s because torch.compile drops the bf16 rounding of the weight scales (loss +2.4%). Making that rounding an opaque custom op (<code>qat_compile_fix.py</code>, fix "pre") keeps the loss within 1e-4 of eager at {pre2['tokens_per_s']/1e6:.2f}M tokens/s (<a href="#tab-6">Table 6</a>). Check: 4 epochs of QAT fine-tuning on data-5 give {qc['nats_per_token']:.4f} compiled vs {qe['nats_per_token']:.4f} eager.</li>
 <li><b>Method</b> (<code>qat_train.py</code>): start from the shipped QAT checkpoint (6m-q4-fp32.tch, keeping its learned scales), warm up 5% then cosine lr to 0, score the whole stream with the cooldown numerics. Starting QAT from bf16 6m.tch instead is a poor proxy: its scale initialisation starts at loss 2.2 (weight scales 1.6x and activation scales about 5x the trained ones).</li>
 <li><b>Result</b> (<a href="#tab-4">Table 4</a>): more epochs help with diminishing returns; lr / 2 is slightly better at 16 epochs; distillation from the bf16 model helps at 4 epochs (0.02 MB) but not at 8-16; 8-bit embeddings code worse and add bytes. Best: {QAT_DESC[qbest]}, {qn[qbest][3]:+.3f} MB, {100 * qn[qbest][0] / -gap:.0f}% of the gap. Checkpoint: <code>{H}/runs/qat/{qbest}/model.tch</code>.</li></ul>
-<table id=tab-4><caption><b>Table 4.</b> QAT continued from the shipped checkpoint, whole stream, cooldown numerics. Diffs against the shipped model; weights = extra weight bytes x 2.</caption>
+<table id=tab-4><caption><b>Table 4.</b> QAT continued from the shipped checkpoint, scored with the cooldown numerics. <b>Data:</b> trained and scored on the whole stream (all {FULL_TOKENS:,} tokens). Diffs against the shipped model; weights = extra weight bytes x 2.</caption>
 <tr><th>run</th><th>nats/token</th><th>code MB</th><th>weights MB</th><th>change of S (MB)</th><th>H100 h</th></tr>{t4}</table>
 
 <h3 id=sec-3-5>3.5 Context across articles (not run)</h3>
 <ul><li><b>Why considered</b>: the record codes each article as an independent sequence; giving the model context from earlier articles could help if early positions were starved of context.</li>
 <li><b>Check</b>: the shipped model's whole-stream loss by position (<a href="#tab-5">Table 5</a>) is lowest in the first 128 tokens of each article (article headers are formulaic), so there is no sign of context starvation. Dropped.</li></ul>
-<table id=tab-5><caption><b>Table 5.</b> Shipped model, whole stream, nats/token by position of the predicted token inside its article.</caption>
+<table id=tab-5><caption><b>Table 5.</b> Shipped model, nats/token by position of the predicted token inside its article. <b>Data:</b> no training; scored on the whole stream.</caption>
 <tr><th>position</th><th>tokens</th><th>nats/token</th></tr>{t5}</table>
 
 <h3 id=sec-3-6>3.6 Pass-through: how much of a transformer gain reaches the archive</h3>
@@ -428,7 +429,7 @@ code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transforme
 <li><b>Sweeps</b>: <code>ilhp02_sweep.sbatch</code> runs one sweep line per GPU (SCRIPT = train_scratch.py or qat_train.py), skips finished runs, and every run checkpoints every 500 steps and resumes after preemption (resume checked to 5e-5 of an uninterrupted run).</li>
 <li><b>Scoring</b>: <code>score_model.py</code> scores any checkpoint on the whole stream with a parallel ordered loader ({sc['w_6mq4']['seconds']/60:.0f} min for an int4 model, {sc['w_6m_probs']['seconds']/60:.0f} min for bf16), with loss by position and article length, per-token nats and cmix probability files.</li>
 </ul>
-<table id=tab-6><caption><b>Table 6.</b> Training throughput, M tokens/s, one H100, data-5 (diffs against the first row of each block). MFU counts 6 x matrix
+<table id=tab-6><caption><b>Table 6.</b> Training throughput, M tokens/s, one H100 (diffs against the first row of each block). <b>Data:</b> short benchmark runs on data-5 (speed does not depend on the data). MFU counts 6 x matrix
 parameters + softmax attention. "Same math" = same loss as upstream on a fixed batch (within 2e-4).</caption>
 <tr><th>setup</th><th>M tokens/s</th><th>MFU %</th><th>same math</th></tr>{t6}</table>
 
@@ -459,13 +460,13 @@ parameters + softmax attention. "Same math" = same loss as upstream on a fixed b
 </ul>
 
 <details id=sec-a><summary>All from-scratch runs on data-5 (Table A1)</summary>
-<table id=tab-a1><caption><b>Table A1.</b> Every from-scratch run on data-5 (64 epochs unless in the last block). Diffs against base12 (shaded); code, weight
+<table id=tab-a1><caption><b>Table A1.</b> Every early from-scratch run (64 epochs unless in the last block). <b>Data:</b> trained and scored on data-5 only (first 5%); net = data-5 differences scaled to the whole stream's token count. Diffs against base12 (shaded); code, weight
 and net = change of S in MB at the contest's scale, negative = better (blue).</caption>
 <tr><th>run</th><th>layout</th><th>params</th><th>CPU</th><th>nats/token</th><th>code</th><th>weight</th><th>net</th><th>M tok/s</th><th>min</th></tr>{ta1}</table>
 </details>
 
 <details id=sec-b><summary>Gated second pass fine-tunes (Table A2)</summary>
-<table id=tab-a2><caption><b>Table A2.</b> Fine-tuned models scored on data-5. Diffs: against the shipped model ({d5['nats_per_token']:.4f}) and against the no-loop control.</caption>
+<table id=tab-a2><caption><b>Table A2.</b> Gated second pass fine-tunes, 4 epochs of QAT. <b>Data:</b> trained and scored on data-5 only. Diffs: against the shipped model ({d5['nats_per_token']:.4f}) and against the no-loop control.</caption>
 <tr><th>loop layers</th><th>gate lr mult</th><th>extra params</th><th>nats/token</th><th>vs control</th><th>mean |g|</th></tr>{ta2}</table>
 </details>
 
