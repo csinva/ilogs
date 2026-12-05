@@ -20,7 +20,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
-TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3")
+TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")
+sys.path.insert(0, str(HERE))
+import catalog  # noqa: E402
 SESS = Path("/data20/chandan.singh/data/agent_logs/sessions")
 N, SAMPLE, BOILER, MIN_HITS, MIN_FRAC = 32, 16, 20, 8, 0.02
 CHUNK = 1 << 24  # tokens hashed at a time per worker (memory)
@@ -99,7 +101,7 @@ def main():
     np.save(efp, allfp)
     shards = sorted(p[:-len(".docs.npy")] for p in glob.glob(str(TOK / "*" / "part-*.docs.npy"))
                     if (SESS / Path(p).parent.name / (Path(p).name[:-len(".docs.npy")] + ".parquet")).exists()
-                    and (not a.sources or Path(p).parent.name in a.sources))
+                    and Path(p).parent.name in catalog.SOURCES and (not a.sources or Path(p).parent.name in a.sources))
     with Pool(a.procs) as p:
         res = p.map(scan, [(s, efp) for s in shards], chunksize=1)
     Path(efp).unlink()

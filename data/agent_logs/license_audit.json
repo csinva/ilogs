@@ -1,0 +1,59 @@
+{
+ "pairlogs": {
+  "metadata_rows": 35794,
+  "metadata": {
+   "keep": 32733,
+   "drop:AGPL-3.0": 2272,
+   "drop:GPL-3.0": 674,
+   "drop:MPL-2.0": 69,
+   "drop:LGPL-2.1": 24,
+   "drop:GPL-2.0": 11,
+   "drop:LGPL-3.0": 6,
+   "drop:CC-BY-SA-4.0": 5
+  },
+  "built_sessions": 23757,
+  "dropped_sessions": 2002
+ },
+ "swe_chat": {
+  "metadata_rows": 17968,
+  "metadata": {
+   "keep": 14957,
+   "drop:AGPL-3.0": 1253,
+   "drop:GPL-3.0": 623,
+   "drop:MPL-2.0": 485,
+   "drop:Human-Scale Source License": 126,
+   "drop:YYOIT": 107,
+   "drop:PolyForm-Noncommercial-1.0.0": 98,
+   "drop:NONE": 95,
+   "drop:FSL-1.1-Apache-2.0": 72,
+   "drop:Open Source": 39,
+   "drop:FSL-1.1-ALv2": 27,
+   "drop:Elastic-2.0": 24,
+   "drop:Open framework": 10,
+   "drop:Elastic License 2.0": 9,
+   "drop:GPL-3.0-only": 9,
+   "drop:open": 6,
+   "drop:CC BY-NC 4.0": 6,
+   "drop:GPL-3.0-or-later": 6,
+   "drop:AGPLv3": 6,
+   "drop:MkSaaS": 4,
+   "drop:CC BY 4.0": 2,
+   "drop:O'Saasy": 1,
+   "drop:GPL-2.0": 1,
+   "drop:AGPL": 1,
+   "drop:CC BY-SA 4.0": 1
+  },
+  "built_sessions": 14794,
+  "dropped_sessions": 3086
+ },
+ "pi_sessions": {
+  "metadata_rows": 1291,
+  "metadata": {
+   "drop:other": 706,
+   "keep": 565,
+   "drop:unknown (repository not found)": 20
+  },
+  "built_sessions": 565,
+  "dropped_sessions": 727
+ }
+}

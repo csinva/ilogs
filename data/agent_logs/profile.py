@@ -4,20 +4,23 @@ wins) and credential-flagged sessions, bytes per token, session-length quantiles
 and the train / val split. Writes data/agent_logs/stats.json.
 Run: .venv/bin/python data/agent_logs/profile.py
 """
-import glob, json
+import glob, json, sys
 from pathlib import Path
 
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3")
+sys.path.insert(0, str(HERE))
+TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")  # minified text
+NO_TOOLS_OK = {"rh_swarm", "mast", "societysim"}  # as in ilogs/finetune/data.py
 SESS = Path("/data20/chandan.singh/data/agent_logs/sessions")
 RAW = Path("/data20/chandan.singh/data/agent_logs/raw")
 # real user sessions first, so a duplicate is attributed to its most original source
 SOURCE_ORDER = ["swe_chat", "pairlogs", "dataclaw_pom", "dataclaw_woc", "trace_commons", "pi_sessions", "agentlogs",
-                "posttrainbench", "forum_swarm", "pybot_swarm", "charter_societies", "rh_swarm", "subagent_study",
-                "swarmeval", "ccbench", "swe_rebench_lb", "longtail_swe", "openresearcher", "bcp_search", "hermes_traces",
-                "nemotron_search", "exgentic_otel"]
+                "posttrainbench", "tidyup_tango", "worldcup_claude", "forum_swarm", "pybot_swarm", "moltbook", "widesearch_swarm", "sealed_swarm",
+                "charter_societies", "rh_swarm", "subagent_study", "mast", "societysim",
+                "ccbench", "swe_rebench_lb", "longtail_swe", "openresearcher", "bcp_search", "hermes_traces",
+                "nemotron_search"]
 
 
 def du(p):
@@ -25,8 +28,8 @@ def du(p):
 
 
 def main():
-    srcs = [s for s in SOURCE_ORDER if (TOK / s).is_dir()] + sorted(p.name for p in TOK.iterdir()
-                                                                       if p.is_dir() and p.name not in SOURCE_ORDER)
+    import catalog
+    srcs = [s for s in SOURCE_ORDER if (TOK / s).is_dir() and s in catalog.SOURCES]
     docs = {}
     for s in srcs:
         ds = [np.load(f) for f in sorted(glob.glob(str(TOK / s / "part-*.docs.npy")))
@@ -45,7 +48,8 @@ def main():
         keep_dup = first & new
         seen.update(d["sha1"].tolist())
         is_ov = np.array([h in excl for h in d["sha1"].tolist()], bool)
-        keep = keep_dup & ~d["secret"] & ~is_ov
+        na = ~d["agentic"] if s not in NO_TOOLS_OK else np.zeros(len(d), bool)
+        keep = keep_dup & ~d["secret"] & ~is_ov & ~na
         k = d[keep]
         b = np.sort(k["nbytes"])
         q = lambda x: int(b[min(len(b) - 1, int(x * len(b)))]) if len(b) else 0
@@ -54,6 +58,8 @@ def main():
             sessions_all=int(len(d)), bytes_all=int(d["nbytes"].sum()), tokens_all=int(d["ntok"].sum()),
             dup_sessions=int((~keep_dup).sum()), secret_sessions=int((keep_dup & d["secret"]).sum()),
             eval_overlap_sessions=int((keep_dup & ~d["secret"] & is_ov).sum()),
+            nonagentic_sessions=int((keep_dup & ~d["secret"] & ~is_ov & na).sum()),
+            bytes_raw=int(k["nbytes_raw"].sum()), minify_saving=float(1 - k["nbytes"].sum() / max(1, k["nbytes_raw"].sum())),
             sessions=int(len(k)), bytes=int(k["nbytes"].sum()), tokens=int(k["ntok"].sum()),
             bytes_per_token=float(k["nbytes"].sum() / max(1, k["ntok"].sum())),
             q_bytes={"p10": q(.1), "p50": q(.5), "p90": q(.9), "max": int(b[-1]) if len(b) else 0},
@@ -63,7 +69,7 @@ def main():
             val_sessions=int((k["split"] == 1).sum()), val_tokens=int(k["ntok"][k["split"] == 1].sum()),
         )
     tot = {key: sum(v[key] for v in out.values()) for key in ("sessions_all", "bytes_all", "tokens_all", "dup_sessions",
-                                                             "secret_sessions", "eval_overlap_sessions", "sessions", "bytes", "tokens", "val_tokens")}
+                                                             "secret_sessions", "eval_overlap_sessions", "nonagentic_sessions", "sessions", "bytes", "bytes_raw", "tokens", "val_tokens")}
     tot["raw_gb"] = sum(v["raw_gb"] or 0 for v in out.values())
     (HERE / "stats.json").write_text(json.dumps(dict(per_source=out, total=tot), indent=1) + "\n")
     print(json.dumps(tot, indent=1))

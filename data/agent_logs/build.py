@@ -24,6 +24,8 @@ import pyarrow as pa, pyarrow.parquet as pq
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from chat_jsonl import find_secrets, session_text  # noqa: E402
+sys.path.insert(0, str(HERE))
+import licenses as L  # noqa: E402  (per-session licence filter of pairlogs, swe_chat, pi_sessions)
 
 ROOT = Path("/data20/chandan.singh/data/agent_logs")
 RAW, OUT = ROOT / "raw", ROOT / "sessions"
@@ -78,6 +80,8 @@ def decode(b):
 def native_file(src, f):
     rel = str(Path(f).relative_to(RAW / src))
     sid = Path(f).stem if src in ("swe_chat", "pi_sessions", "trace_commons", "dataclaw_woc") else rel
+    if src == "tidyup_tango":  # file names hold the author's e-mail address: keep only a hash of the path
+        sid = rel = "tidyup-" + hashlib.sha1(rel.encode()).hexdigest()[:16]
     if f.endswith(".gz"):
         import gzip
         text = decode(gzip.open(f).read())
@@ -157,23 +161,36 @@ def pairlogs_shard(src, f):
     for key, rs in by.items():
         fid = f"{rs[0]['source']}-{hashlib.sha1(key.encode()).hexdigest()[:16]}"
         yield fid, session_text(_pl.convert_session(rs, empty)), {"file": str(Path(f).relative_to(RAW / src)),
-                                                                   "agent": rs[0]["agent"], "pl_source": rs[0]["source"]}
+                                                                   "agent": rs[0]["agent"], "pl_source": rs[0]["source"], "session_key": key}
 
 
-def swarmeval_file(src, f):
-    yield from jsonl_rows(src, f)
+def zip_members(src, f, keep=("sessions/", "responses/")):
+    """widesearch_swarm: every session / response log inside the trajectory zip is one document."""
+    import zipfile
+    rel = str(Path(f).relative_to(RAW / src))
+    with zipfile.ZipFile(f) as z:
+        for m in z.infolist():
+            if not m.is_dir() and m.filename.startswith(keep):
+                yield f"{rel}:{m.filename}", decode(z.read(m)), {"file": rel, "member": m.filename}
+
+
+def mast_rows(src, f):
+    """MAST: one document per multi-agent trace: a header line (framework, model, benchmark), then the raw trajectory."""
+    for x in json.load(open(f)):
+        tr = x["trace"].get("trajectory") if isinstance(x["trace"], dict) else x["trace"]
+        head = dumps({k: x[k] for k in ("mas_name", "llm_name", "benchmark_name", "trace_id")})
+        yield f"{x['mas_name']}-{x['benchmark_name']}-{x['llm_name']}-{x['trace_id']}", head + "\n" + (tr if isinstance(tr, str) else dumps(tr)), \
+            {"mas": x["mas_name"], "model": x["llm_name"]}
 
 
 SOURCES = {  # source -> (file globs, handler)
     "swe_chat": (["transcripts/*", "transcripts1/*", "transcripts_subagent/**/*"], native_file),
     "pairlogs": (["conversations/*/*.parquet", "conversations_subagents/**/*.parquet"], pairlogs_shard),
     "agentlogs": (["agent_session_logs/*.parquet"], agentlogs_shard),
-    "swarmeval": (["runs/*/episodes.jsonl"], swarmeval_file),
     "bcp_search": (["*/*.jsonl"], jsonl_rows),
     "openresearcher": (["**/*.parquet"], parquet_rows),
     "hermes_traces": (["data/*/*.parquet"], parquet_rows),
     "nemotron_search": (["data/search.jsonl"], jsonl_rows),
-    "exgentic_otel": (["data/**/*.parquet"], parquet_rows),
     "pybot_swarm": (["traces/*/*.jsonl"], native_file),
     "posttrainbench": (["*/*/solve_out.txt"], native_file),
     "dataclaw_pom": (["claude/*.jsonl", "codex/*.jsonl", "*/*.jsonl"], jsonl_rows),
@@ -189,6 +206,13 @@ SOURCES = {  # source -> (file globs, handler)
     "rh_swarm": (["raw/logs/*_llm_calls.jsonl", "raw/logs/*stdout*.log", "raw/**/board.jsonl", "raw/**/rounds.jsonl"], native_file),
     # Codex rollouts (rollout-*.jsonl, 4.0 GB) and Claude Code sessions (<uuid>.jsonl); the 15 GB of eval JSON is skipped
     "subagent_study": (["extracted/**/rollout-*.jsonl", "extracted/**/????????-????-????-????-????????????.jsonl"], native_file),
+    "worldcup_claude": (["data/**/*.jsonl"], native_file),
+    "widesearch_swarm": (["*.zip"], zip_members),
+    "mast": (["MAD_full_dataset.json"], mast_rows),
+    "societysim": (["data/jsonl/*-g[0-9][0-9][0-9][0-9].jsonl"], native_file),
+    "sealed_swarm": (["transcripts/world-*/**/*.md"], native_file),  # _superseded/ holds older copies
+    "tidyup_tango": ([".claude-sessions/**/*.jsonl"], native_file),  # native Claude Code files (lead, teammates, subagents)
+    "moltbook": (["**/agent-*.log"], native_file),  # one OpenClaw gateway log per agent (board posts, DB dumps skipped)
 }
 
 
@@ -202,13 +226,16 @@ def work(args):
     fn = SOURCES[src][1] or by_ext
     tmp = OUT / src / "_tmp" / f"{i:06d}.parquet"
     if tmp.exists():
-        return pq.read_metadata(tmp).num_rows, 0, 0
+        return pq.read_metadata(tmp).num_rows, 0, 0, 0
     cols = collections.defaultdict(list)
-    excl = err = 0
+    excl = err = lic = 0
     try:
         for sid, text, meta in fn(src, f):
             if sid in EXCLUDE or Path(str(sid)).stem in EXCLUDE:
                 excl += 1
+                continue
+            if not L.keep(src, sid, meta):  # licence does not allow commercial use (licenses.py)
+                lic += 1
                 continue
             cols["source"].append(src); cols["session_id"].append(str(sid)); cols["text"].append(text)
             cols["n_bytes"].append(len(text.encode("utf-8"))); cols["secrets"].append(",".join(sorted(set(find_secrets(text)))))
@@ -221,7 +248,7 @@ def work(args):
                    ["source", "session_id", "text", "secrets", "meta"]} | {"n_bytes": pa.array([], pa.int64())}),
                    str(tmp) + ".part", compression="zstd")
     os.replace(str(tmp) + ".part", tmp)
-    return len(cols["text"]), excl, err
+    return len(cols["text"]), excl, err, lic
 
 
 def pack(src):
@@ -259,16 +286,16 @@ def main():
     files = {src: files_under(src, SOURCES[src][0]) for src in a.sources}
     jobs = sorted(((src, i, f) for src in a.sources for i, f in enumerate(files[src])), key=lambda j: -os.path.getsize(j[2]))
     left = collections.Counter(src for src, _, _ in jobs)
-    tot = collections.defaultdict(lambda: [0, 0, 0])
+    tot = collections.defaultdict(lambda: [0, 0, 0, 0])
     with Pool(a.procs) as p:
         for (src, _, _), r in zip(jobs, p.imap(work, jobs, chunksize=1)):
-            for j in range(3):
+            for j in range(4):
                 tot[src][j] += r[j]
             left[src] -= 1
             if left[src] == 0:
-                n, excl, err = tot[src]
+                n, excl, err, lic = tot[src]
                 k = pack(src)
-                print(f"{src}: {len(files[src])} files -> {n} sessions in {k} shards; {excl} benchmark sessions excluded; "
+                print(f"{src}: {len(files[src])} files -> {n} sessions in {k} shards; {excl} benchmark sessions excluded; {lic} dropped for their licence; "
                       f"{err} file errors", flush=True)
 
 

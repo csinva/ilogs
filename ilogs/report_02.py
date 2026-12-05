@@ -1,6 +1,7 @@
 """Generate reports/02_agent_log_data.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
 statistics, swarm data) and the LoRA fine-tuning pipeline for Qwen3-0.6B-Base (parity checks, throughput / MFU).
-Inputs: data/agent_logs/stats.json (data/agent_logs/profile.py), data/agent_logs/catalog.py, and the fine-tune benchmark
+Inputs: data/agent_logs/stats.json (data/agent_logs/profile.py), data/agent_logs/catalog.py, the licence, trace and quality
+audits (license_audit.json, license_audit_raw.json, trace_audit.json, quality_rank.json), and the fine-tune benchmark
 runs under /data20/chandan.singh/runs/lp03_ft (collected once into data/agent_logs/results/ft_bench.json).
 Run: .venv/bin/python -m ilogs.report_02 [--collect]
 """
@@ -16,8 +17,13 @@ OUT = ROOT / "reports" / "02_agent_log_data.html"
 STATS = ROOT / "data" / "agent_logs" / "stats.json"
 BENCH = ROOT / "data" / "agent_logs" / "results" / "ft_bench.json"
 OVERLAP = ROOT / "data" / "agent_logs" / "eval_overlap.json"  # data/agent_logs/eval_overlap.py
+AL = ROOT / "data" / "agent_logs"
+LIC = AL / "license_audit.json"       # licenses.py: per-session licence filter of the mixed sources
+LIC_RAW = AL / "license_audit_raw.json"  # audit_licenses.py: Hugging Face licence tags and card lines
+QUAL = AL / "quality_rank.json"       # rank_quality.py
+TRACE = AL / "trace_audit.json"       # audit_traces.py
 RUNS = Path("/data20/chandan.singh/runs/lp03_ft")
-# benchmark runs shown in Table 4: (run dir, label, attention, rows per GPU, GPUs, rank, compile mode)
+# benchmark runs shown in Table 7: (run dir, label, attention, rows per GPU, GPUs, rank, compile mode)
 BENCH_RUNS = [
     ("bench_2654695/flex_B2", "flex, B 2 (reference)", "flex", 2, 1, 64, "default"),
     ("bench_2654695/flex_B3", "flex, B 3", "flex", 3, 1, 64, "default"),
@@ -36,7 +42,8 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2654695, "lp03-ft-bench", 629, 8, "variant sweep after the varlen fix, 8-GPU runs"),
         (2654730, "lp03-ft-bench", 250, 8, "FA4 flag variants"),
         (2654801, "lp03-ft-profile", 63, 2, "CUDA-time profile, 2 GPUs"),
-        (2655927, "lp03-ft-pilot", 60, 8, "pilot, crashed at start (bad --caps quoting in the sbatch)")]
+        (2655927, "lp03-ft-pilot", 60, 8, "pilot, crashed at start (bad --caps quoting in the sbatch)"),
+        (2655940, "lp03-ft-pilot", 6510, 8, "first pilot, on the corpus before the licence and trace audits and minification (superseded)")]
 PILOT_JOB = 2655940  # pilot fine-tune (reports/slurm_scripts/il02_ft_pilot.sbatch); its elapsed time is read from sacct
 
 
@@ -136,7 +143,7 @@ def render(st, b):
     best8 = R["bench_2654695/varlen_B3_8gpu"]
     ck = b["check"]
     pil = b.get("pilot")
-    jobs = JOBS + ([(PILOT_JOB, "lp03-ft-pilot", pil["elapsed_s"], 8, f"pilot fine-tune, {pil['last_step']:,} steps, {pil['data']['train_tokens'] / 1e9:.2f}B tokens, evals every 1,000 steps")] if pil else [])
+    jobs = JOBS + ([(PILOT_JOB, "il02-ft-pilot", pil["elapsed_s"], 8, f"pilot fine-tune, {pil['last_step']:,} steps, {pil['data']['train_tokens'] / 1e9:.2f}B tokens, evals every 1,000 steps")] if pil else [])
     node_h = sum(sec * g / 8 for _, _, sec, g, _ in jobs) / 3600
 
     # Table 1: corpus per source
@@ -147,12 +154,43 @@ def render(st, b):
         rows1.append(f'<tr><td><a href="{url}">{s}</a></td><td>{kind}</td><td class=note>{html.escape(agents)}</td><td>{html.escape(lic)}</td>'
                      f'<td class=num>{v["raw_gb"]:.1f}</td><td class=num>{v["sessions"]:,}</td><td class=num>{v["bytes"] / 1e9:.2f}</td>'
                      f'<td class=num>{v["tokens"] / 1e9:.2f}</td><td class=num>{kb(v["q_bytes"]["p50"])}</td><td class=num>{kb(v["q_bytes"]["p90"])}</td>'
-                     f'<td class=num>{v["share_bytes_ge_100k"]:.0%}</td><td class=num>{v["dup_sessions"]:,}</td><td class=num>{v["secret_sessions"]:,}</td><td class=num>{v["eval_overlap_sessions"]:,}</td></tr>')
+                     f'<td class=num>{v["share_bytes_ge_100k"]:.0%}</td><td class=num>{v["minify_saving"]:.1%}</td><td class=num>{v["dup_sessions"]:,}</td><td class=num>{v["secret_sessions"]:,}</td><td class=num>{v["eval_overlap_sessions"]:,}</td><td class=num>{v["nonagentic_sessions"]:,}</td></tr>')
     rows1.append(f'<tr class=mean><td>total</td><td></td><td></td><td></td><td class=num>{tot["raw_gb"]:.1f}</td><td class=num>{tot["sessions"]:,}</td>'
                  f'<td class=num>{tot["bytes"] / 1e9:.1f}</td><td class=num>{tot["tokens"] / 1e9:.1f}</td><td></td><td></td>'
-                 f'<td class=num>{long_share:.0%}</td><td class=num>{tot["dup_sessions"]:,}</td><td class=num>{tot["secret_sessions"]:,}</td><td class=num>{tot["eval_overlap_sessions"]:,}</td></tr>')
+                 f'<td class=num>{long_share:.0%}</td><td class=num>{1 - tot["bytes"] / tot["bytes_raw"]:.1%}</td><td class=num>{tot["dup_sessions"]:,}</td><td class=num>{tot["secret_sessions"]:,}</td><td class=num>{tot["eval_overlap_sessions"]:,}</td><td class=num>{tot["nonagentic_sessions"]:,}</td></tr>')
     notes1 = "".join(f"<li><b>{s}</b>: {html.escape(C.SOURCES[s][4])}{'; ' + html.escape(C.SOURCES[s][5]) if C.SOURCES[s][5] else ''}</li>" for s in order)
 
+    # Table 2: licence audit per source
+    lic, lraw = json.loads(LIC.read_text()), json.loads(LIC_RAW.read_text())
+    rowsL = []
+    for s in order:
+        hf = lraw.get(s, {}).get("hf_license")
+        hf = ", ".join(hf) if isinstance(hf, list) else (hf or "")
+        if s in lic:
+            d = lic[s]
+            drops = sorted(((k[5:], n) for k, n in d["metadata"].items() if k.startswith("drop:")), key=lambda x: -x[1])
+            verdict = "per session: kept " + ("MIT, Apache, BSD, ISC, CC0, CC-BY" if s != "pi_sessions" else "sessions from MIT and CC-BY upstream datasets")
+            why = ", ".join(f"{html.escape(k)} {n:,}" for k, n in drops[:5]) + (f", {len(drops) - 5} more" if len(drops) > 5 else "")
+            rowsL.append(f'<tr><td>{s}</td><td>{html.escape(C.SOURCES[s][2])}</td><td>{html.escape(hf)}</td><td>{verdict}</td>'
+                         f'<td class=num>{d["built_sessions"]:,}</td><td class=num>{d["dropped_sessions"]:,}</td><td class=note>{why}</td></tr>')
+        else:
+            rowsL.append(f'<tr><td>{s}</td><td>{html.escape(C.SOURCES[s][2])}</td><td>{html.escape(hf)}</td><td>kept (whole source)</td>'
+                         f'<td class=num>{per[s]["sessions_all"]:,}</td><td class=num>0</td><td></td></tr>')
+    lic_drop = sum(d["dropped_sessions"] for d in lic.values())
+    # Table 3: trace audit and quality ranking
+    qual, trace = json.loads(QUAL.read_text()), json.loads(TRACE.read_text())
+    tier_name = {3: "product", 2: "research scaffold", 1: "simulated world"}
+    rowsQ = []
+    for i, r in enumerate(qual, 1):
+        s, a = r["source"], trace.get(r["source"], {})
+        mods = ", ".join(m for m, _ in r["models"][:3])
+        rowsQ.append(f'<tr><td class=num>{i}</td><td>{s}</td><td>{C.SOURCES[s][0]}</td><td>{r["harness"]} ({tier_name[r["harness"]]})</td><td class=note>{html.escape(r["harness_what"])}</td>'
+                     f'<td class=num>{r["frontier"]:.0%}{"" if r["frontier_from"] == "sample" else "*"}</td><td class=note>{html.escape(mods)}</td>'
+                     f'<td class=num>{a.get("tool_call_share", 0):.0%}</td><td class=num>{a.get("agentic_share", 0):.0%}</td>'
+                     f'<td class=num>{per[s]["tokens"] / 1e9:.2f}</td><td class=num>{r["score"]:.2f}</td></tr>')
+    top_tok = sum(per[r["source"]]["tokens"] for r in qual if r["score"] >= 1.5)
+    n_top = sum(1 for r in qual if r["score"] >= 1.5)
+    n_na = tot["nonagentic_sessions"]
     rows2 = "".join(f"<tr><td>{html.escape(n)}</td><td>{html.escape(w)}</td></tr>" for n, w in C.SWARM_PROJECTS)
     rows3 = "".join(f'<tr><td><a href="{u}">{html.escape(n)}</a></td><td class=num>{html.escape(sz)}</td><td>{html.escape(l)}</td><td>{html.escape(r)}</td></tr>'
                     for n, u, sz, l, r in C.CANDIDATES)
@@ -173,7 +211,7 @@ def render(st, b):
     rows5 = "".join(f"<tr><td>{fam.get(k, k)}</td><td class=num>{v:.1%}</td></tr>" for k, v in prof.items())
     tokens_per_node_h = best8["tok_s_gpu"] * 8 * 3600
 
-    # Table 7: pilot fine-tune, bits per byte at step 0 and at the last eval
+    # Table 9: pilot fine-tune, bits per byte at step 0 and at the last eval
     rows7, pil_txt, pil_sum, pil_ana = [], "", "", ""
     if pil and len(pil["evals"]) > 1:
         e0, e1 = pil["evals"][0], pil["evals"][-1]
@@ -191,7 +229,7 @@ def render(st, b):
         import statistics
         pil_sum = (f" A pilot LoRA fine-tune ({pil['data']['train_tokens'] / 1e9:.2f}B tokens, {pil['elapsed_s'] / 3600:.1f} node-hours{'' if pil['done'] else ', in progress at step ' + str(e1['step'])})"
                    f" raises the compression ratio of the report 01 agent-log benchmarks by {min(gain[k] for k in agent):.0%} to {max(gain[k] for k in agent):.0%}"
-                   f" (median over validation sources {statistics.median(gain[k] for k in vals):+.0%}), while the ratio on Loghub ({gain['bench_loghub']:+.1%}) and enwik8 ({gain['bench_enwik8']:+.1%}), which are not agent logs, drops slightly (<a href=\"#tab-7\">Table 7</a>).")
+                   f" (median over validation sources {statistics.median(gain[k] for k in vals):+.0%}), while the ratio on Loghub ({gain['bench_loghub']:+.1%}) and enwik8 ({gain['bench_enwik8']:+.1%}), which are not agent logs, drops slightly (<a href=\"#tab-9\">Table 9</a>).")
         top = sorted(vals, key=lambda k: -gain[k])
         ep = pil["evals"][-2]
         late = statistics.mean(ep[k] / e1[k] - 1 for k in agent)
@@ -210,16 +248,16 @@ def render(st, b):
                    f"({gain['bench_loghub']:+.1%}, {gain['bench_enwik8']:+.1%}). "
                    f"{hi_txt} "
                    f"stay above 1.5 bits per byte before and after: base64 is close to incompressible for a text model (6 bits per character at best), "
-                   f"so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-7\">Table 7</a>).</li>")
+                   f"so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-9\">Table 9</a>).</li>")
         pil_txt = f"""<h3 id=sec-4-1>4.1 Pilot fine-tune</h3>
 <p>Job {PILOT_JOB} (<code>reports/slurm_scripts/il02_ft_pilot.sbatch</code>): one pass over {pil['data']['train_tokens'] / 1e9:.2f}B tokens from all
 {len(pil['data']['sources'])} sources, each capped at 150M tokens (whole sessions, seeded), {pil['data']['steps']:,} steps of {pil['data']['tokens_per_step']:,} token slots
 (row fill {pil['data']['fill']:.1%}), rank 64, lr 2e-4 with 200 warmup steps and cosine decay to 10%. It ran at {pil['tok_s_gpu'] / 1e3:.1f}K tokens/s per GPU
 ({pil['mfu']:.1%} MFU). Evaluation every 1,000 steps on 2M held-out tokens per source (the 0.5% validation split, never trained on) and on the report 01
-benchmark files, which <a href="#sec-3-3">Sec. 3.3</a> keeps out of the training data. Bits per byte here is the model's cross-entropy over the UTF-8 bytes,
+benchmark files, which <a href="#sec-3-5">Sec. 3.5</a> keeps out of the training data. Bits per byte here is the model's cross-entropy over the UTF-8 bytes,
 coded in 8,192-token segments as ilogs's coder does, so ratio = 8 / bits per byte is the compression ratio ilogs's arithmetic coder would reach up to
 its small overhead.</p>
-<div class="wide scroll"><table id=tab-7><caption><b>Table 7.</b> Pilot fine-tune: bits per byte and compression ratio before training (step 0) and after step {e1['step']:,}, for the report 01 benchmark files and each source's validation split. Diffs against step 0 in parentheses (blue = higher; for bits per byte lower is better); the last column is the relative change of the ratio.</caption>
+<div class="wide scroll"><table id=tab-9><caption><b>Table 9.</b> Pilot fine-tune: bits per byte and compression ratio before training (step 0) and after step {e1['step']:,}, for the report 01 benchmark files and each source's validation split. Diffs against step 0 in parentheses (blue = higher; for bits per byte lower is better); the last column is the relative change of the ratio.</caption>
 <tr><th>evaluation data</th><th>bits/byte step 0</th><th>bits/byte step {e1['step']:,}</th><th>ratio step 0</th><th>ratio step {e1['step']:,}</th><th>ratio change</th></tr>{''.join(rows7)}</table></div>"""
 
     # Table 6: overlap with the report 01 evaluation data, per eval set
@@ -258,6 +296,9 @@ td.note{{color:var(--text-3);font-size:.72rem;max-width:16em}} td.num{{text-alig
 ({tot["raw_gb"]:.0f} GB raw) to <code>/data20/chandan.singh/data/agent_logs</code>. After converting each session to one document, removing
 {tot["dup_sessions"]:,} exact duplicates, {tot["secret_sessions"]:,} sessions with credential patterns and {tot["eval_overlap_sessions"]:,} sessions that overlap the report 01 evaluation data, the corpus has {tot["sessions"]:,} sessions,
 {tot["bytes"] / 1e9:.0f} GB of text and {tot["tokens"] / 1e9:.1f}B Qwen3 tokens; {long_share:.0%} of its bytes are in sessions of 100 KB or more.
+A licence audit keeps only text that allows commercial use: {lic_drop:,} copyleft, non-commercial or unlicensed sessions and one whole source were removed (<a href="#tab-2">Table 2</a>).
+A trace audit confirms tool calls in the sampled sessions of {sum(1 for r in qual if trace.get(r["source"], {}).get("tool_call_share", 0) >= 0.5)} of {len(qual)} sources and drops {n_na:,} sessions without tool use; {n_top} sources with frontier models in shipped agent harnesses rank highest and hold {top_tok / tot["tokens"]:.0%} of the tokens (<a href="#tab-3">Table 3</a>).
+Lossless JSON minification removes {1 - tot["bytes"] / tot["bytes_raw"]:.1%} of the bytes.
 Swarm logs make up {swarm_tok / 1e9:.1f}B tokens ({swarm_tok / tot["tokens"]:.0%}) from {len(swarm_src)} sources, and real user sessions
 {real_tok / 1e9:.1f}B ({real_tok / tot["tokens"]:.0%}). The P vs NP and GTA port swarms published no agent logs. A LoRA fine-tune of
 Qwen3-0.6B-Base on this corpus runs at {best8["tok_s_gpu"] / 1e3:.1f}K tokens/s per H100 on 8 GPUs ({best8["mfu"]:.1%} MFU;
@@ -266,10 +307,10 @@ Qwen3 to {ck["nll_rel_diff_varlen"]:.3%} in NLL. All {len([1 for v in sets.get("
 exclusion, at most {max_left:.1%} of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>).{pil_sum} Generated {now} ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: data to fine-tune the small coder model of ilogs on AI agent logs, ideally long sessions and logs from agent swarms, and a fast training pipeline for it.</li>
-<li><b>Data</b>: {len(real_src)} sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), {len(swarm_src)} swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-1">Table 1</a>). Sources found but not downloaded are in <a href="#tab-3">Table 3</a>.</li>
-<li><b>Swarms</b>: the largest public swarm logs are a 1,000-agent DeepSeek swarm (pybot) and forums of up to 100 Claude Code / Codex agents. Most named swarm projects published code, not logs (<a href="#tab-2">Table 2</a>).</li>
+<li><b>Data</b>: {len(real_src)} sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), {len(swarm_src)} swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-1">Table 1</a>). Sources found but not downloaded are in <a href="#tab-5">Table 5</a>.</li>
+<li><b>Swarms</b>: the largest public swarm logs are a 1,000-agent DeepSeek swarm (pybot) and forums of up to 100 Claude Code / Codex agents. A second search added 7 swarm sources: Claude Code agent teams (tidyup_tango) and a Claude Code workflow (worldcup_claude), both with frontier models, OpenClaw agent societies (moltbook), DeepSeek Harness agent teams (widesearch_swarm), a sealed multi-agent world (sealed_swarm), multi-agent framework traces (mast) and Werewolf games (societysim). Most named swarm projects published code, not logs (<a href="#tab-4">Table 4</a>).</li>
 <li><b>Pipeline</b>: packed [EOS] + 8,192-token segments (what the coder codes), LoRA on all linears, torch.compile, cuDNN varlen attention, fused cross-entropy; parity and throughput in <a href="#sec-4">Sec. 4</a>.</li>
-<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus and its overlap with the evaluation data, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline and a pilot run, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
+<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus, its licence and trace audits, and its overlap with the evaluation data, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline and a pilot run, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
 </ul>
 
 <h2 id=sec-1>1. Background</h2>
@@ -282,29 +323,55 @@ the training pipeline, and runs a first fine-tune (<a href="#sec-4-1">Sec. 4.1</
 <ul>
 <li><b>Search</b> (2026-12-05): Hugging Face API sweeps (about 85 keywords, 45 organisations, the 1,064 repos with the <code>agent-traces</code> tag, swarm and multi-agent tags), two rounds of web and GitHub searches for swarm projects, and a search for non-coding agents (deep research, browsing, games). Parallel search agents sampled rows of each candidate to measure length and to check that tool outputs are present.</li>
 <li><b>Selection</b>: raw multi-turn logs with tool outputs, long sessions first, licences that allow training (CC-BY, MIT, Apache, ODC-By), real users and swarms preferred over synthetic rollouts, and a 100 GB download budget (the ilogs rule; the user later approved going over it for the full swarm runs, so the total is {tot["raw_gb"]:.0f} GB). Datasets whose authors ask to stay out of training corpora (canary strings) were left out.</li>
-<li><b>Conversion</b> (<code>data/agent_logs/build.py</code>): one document per session. Native log files (Claude Code, Codex, pi and CLI stdout) are kept byte for byte. A dataset row holding one trajectory becomes one JSON line for the row's other fields, then one JSON line per message, span or turn. PairLogs uses the stored-chat JSONL of report 01. agentlogs becomes one JSON line per raw API event. The 40 sample sessions and 8 long sessions of report 01 are excluded by id, and every session overlapping a report 01 evaluation file is dropped (<a href="#sec-3-3">Sec. 3.3</a>).</li>
+<li><b>Conversion</b> (<code>data/agent_logs/build.py</code>): one document per session. Native log files (Claude Code, Codex, pi and CLI stdout) are kept byte for byte. A dataset row holding one trajectory becomes one JSON line for the row's other fields, then one JSON line per message, span or turn. PairLogs uses the stored-chat JSONL of report 01. agentlogs becomes one JSON line per raw API event. The 40 sample sessions and 8 long sessions of report 01 are excluded by id, and every session overlapping a report 01 evaluation file is dropped (<a href="#sec-3-5">Sec. 3.5</a>).</li>
 <li><b>Tokens and filters</b> (<code>ilogs/finetune/prepare.py</code>, <code>data/agent_logs/profile.py</code>): the Qwen3 tokenizer without special tokens, as the coder encodes text. Exact duplicates (SHA-1 of the text) are dropped across sources, keeping the copy in the source listed first (real sessions first). Sessions with a credential pattern (API keys, tokens, private keys) are dropped. 0.5% of sessions (by hash) form the validation split.</li>
+<li><b>Licence filter</b> (<code>data/agent_logs/licenses.py</code>): only text that allows commercial use without copyleft (<a href="#sec-3-1">Sec. 3.1</a>).</li>
+<li><b>Trace filter</b>: sessions with no tool call and no tool output are dropped, except in three multi-agent sources without a tool protocol (<a href="#sec-3-2">Sec. 3.2</a>).</li>
+<li><b>Minification</b> (<code>data/agent_logs/minify.py</code>, applied in <code>prepare.py</code>): every line that parses as JSON, and every document that is one JSON value, loses the whitespace outside its string literals; strings, numbers, escapes and key order stay byte for byte, so the parsed values are identical and no information is lost. Other text is unchanged. This removes {1 - tot["bytes"] / tot["bytes_raw"]:.1%} of the bytes overall (<a href="#tab-1">Table 1</a>). Report 01's benchmark files are not minified, so the evaluation data stays as published.</li>
 </ul>
 
 <h2 id=sec-3>3. The corpus</h2>
-<div class="wide scroll"><table id=tab-1><caption><b>Table 1.</b> Downloaded sources, grouped by kind. Raw GB is the download on disk; sessions, text GB and tokens (Qwen3, billions) are after removing exact duplicates, credential-flagged sessions and sessions overlapping the report 01 evaluation data (counts in the last three columns; <a href="#sec-3-3">Sec. 3.3</a>). Median and p90 are session sizes in UTF-8 bytes; "&ge; 100 KB" is the share of the source's bytes in sessions of at least 100 KB. Source names link to the dataset pages; what was taken from each source is in the notes below.</caption>
-<tr><th>source</th><th>kind</th><th>agents / models</th><th>licence</th><th>raw GB</th><th>sessions</th><th>text GB</th><th>tokens (B)</th><th>median</th><th>p90</th><th>&ge; 100 KB</th><th>dups</th><th>credentials</th><th>eval overlap</th></tr>
+<div class="wide scroll"><table id=tab-1><caption><b>Table 1.</b> Downloaded sources, grouped by kind. Raw GB is the download on disk; sessions, text GB and tokens (Qwen3, billions) are after the licence filter (<a href="#sec-3-1">Sec. 3.1</a>), minification, and removing exact duplicates, credential-flagged sessions, sessions overlapping the report 01 evaluation data (<a href="#sec-3-5">Sec. 3.5</a>) and sessions without tool calls or tool outputs (<a href="#sec-3-2">Sec. 3.2</a>); counts of the removed sessions are in the last four columns. Minify saving: bytes removed by lossless JSON minification. Median and p90 are session sizes in UTF-8 bytes; "&ge; 100 KB" is the share of the source's bytes in sessions of at least 100 KB. Source names link to the dataset pages; what was taken from each source is in the notes below.</caption>
+<tr><th>source</th><th>kind</th><th>agents / models</th><th>licence</th><th>raw GB</th><th>sessions</th><th>text GB</th><th>tokens (B)</th><th>median</th><th>p90</th><th>&ge; 100 KB</th><th>minify saving</th><th>dups</th><th>credentials</th><th>eval overlap</th><th>no tool use</th></tr>
 {''.join(rows1)}</table></div>
 <details><summary>Table 1 notes: what was taken from each source</summary><ul>{notes1}</ul></details>
 
 <figure id=fig-1><figcaption><b>Fig. 1.</b> Session sizes per source (after filtering), sorted by median. Bar: 10th to 90th percentile; tick: median; dot: largest session. Log scale; hover a row for its numbers.</figcaption>
 {fig_lengths(per)}</figure>
 
-<h3 id=sec-3-1>3.1 Swarm data</h3>
-<div class=wide><table id=tab-2><caption><b>Table 2.</b> Agent swarm projects and what each published (searched 2026-12-05). Only the last two rows and AI Village have full agent logs; AI Village needs written permission for training.</caption>
+<h3 id=sec-3-1>3.1 Licence audit</h3>
+<p>Every source must allow commercial use without copyleft: MIT, Apache, BSD, ISC, CC0, CC-BY and ODC-By pass; GPL, AGPL, LGPL, MPL,
+CC-BY-SA, non-commercial (PolyForm-NC, Elastic, FSL), custom terms, "other" with no stated grant and no licence fail. The licence of each Hugging Face
+source was read from its card, licence files and gating terms (<code>data/agent_logs/audit_licenses.py</code>), of each GitHub source from the repository,
+and of moltbook from each of its {len(lraw.get("moltbook", {}).get("repos", {})) or 30} repositories. Two sources were removed whole: Exgentic traces (no licence) and swarmeval (not agent traces, <a href="#sec-3-2">Sec. 3.2</a>).
+Three sources mix licences per session and are filtered by their own metadata (<code>data/agent_logs/licenses.py</code>, applied in <code>build.py</code>):
+PairLogs and SWE-chat sessions keep the licence of the repository they worked on, and pi_sessions copies sessions from {len([1 for v in lic["pi_sessions"]["metadata"]])} kinds of upstream licence.
+This drops {lic_drop:,} sessions (<a href="#tab-2">Table 2</a>). Model providers' terms of service can restrict training on their outputs; they are not licences of the data and are not checked here.</p>
+<div class="wide scroll"><table id=tab-2><caption><b>Table 2.</b> Licence audit per source. Catalog licence: what the dataset page states; tag: the Hugging Face licence tag (GitHub: the repository's licence). Sessions: converted sessions kept after the licence filter (before deduplication); dropped: sessions removed for their licence, with the licences found in the source's metadata (counts over all metadata rows, including sessions that build.py skips for other reasons).</caption>
+<tr><th>source</th><th>catalog licence</th><th>tag</th><th>verdict</th><th>sessions</th><th>dropped</th><th>dropped licences</th></tr>{''.join(rowsL)}</table></div>
+
+<h3 id=sec-3-2>3.2 Trace audit and quality ranking</h3>
+<p><code>data/agent_logs/audit_traces.py</code> reads 60 seeded sessions per source and counts tool calls, tool outputs and turns with patterns for each log
+format (JSON tool_use / function_call / toolCall fields, harmony recipients, OpenClaw gateway lines, markdown tool calls), and reads the model names in the
+sessions' metadata. A session counts as agentic with a tool call, a tool output and at least 4 turns. For training, a session without any tool call or
+tool output is dropped ({n_na:,} sessions; <a href="#tab-1">Table 1</a>, last column), except in mast, societysim and rh_swarm, whose agents act through messages, game moves and
+unit-tested answers rather than a tool protocol. The quality score (<code>data/agent_logs/rank_quality.py</code>) is the share of frontier models
+(Claude Sonnet / Opus / Fable 4+, GPT-5+ without mini / nano / oss, o3 / o4, Gemini 2.5 / 3 Pro) plus the harness tier / 3, where tier 3 is a shipped agent
+product recording its native log, 2 a research scaffold with tools, and 1 a simulated world without a tool protocol; a frontier model in a product scores 2.
+{n_top} sources score 1.5 or more and hold {top_tok / 1e9:.1f}B tokens ({top_tok / tot["tokens"]:.0%} of the corpus; <a href="#tab-3">Table 3</a>).</p>
+<div class="wide scroll"><table id=tab-3><caption><b>Table 3.</b> Sources ranked by quality score = frontier share + harness tier / 3. Frontier: share of sampled sessions naming a frontier model, among those that name a model (* from the dataset card or the run configuration when the logs do not name one). Tool calls: share of sampled sessions with a tool call; agentic: with a tool call, a tool output and 4+ turns. Tokens: after all filters (<a href="#tab-1">Table 1</a>).</caption>
+<tr><th>#</th><th>source</th><th>kind</th><th>harness tier</th><th>harness</th><th>frontier</th><th>top models</th><th>tool calls</th><th>agentic</th><th>tokens (B)</th><th>score</th></tr>{''.join(rowsQ)}</table></div>
+
+<h3 id=sec-3-3>3.3 Swarm data</h3>
+<div class=wide><table id=tab-4><caption><b>Table 4.</b> Agent swarm projects and what each published (searched 2026-12-05). Rows marked "taken" are in the corpus; AI Village needs written permission for training, and the last three published logs that cannot be used.</caption>
 <tr><th>project</th><th>what is public</th></tr>{rows2}</table></div>
 
-<h3 id=sec-3-2>3.2 Found but not downloaded</h3>
-<div class="wide scroll"><table id=tab-3><caption><b>Table 3.</b> Candidates found but not downloaded, with size, licence and the reason. Most were left out for the 100 GB budget; the first is the remaining part of a source in Table 1.</caption>
+<h3 id=sec-3-4>3.4 Found but not downloaded</h3>
+<div class="wide scroll"><table id=tab-5><caption><b>Table 5.</b> Candidates found but not downloaded, with size, licence and the reason. Most were left out for the 100 GB budget; the first is the remaining part of a source in <a href="#tab-1">Table 1</a>.</caption>
 <tr><th>dataset</th><th>size</th><th>licence</th><th>reason</th></tr>{rows3}</table></div>
 <details><summary>Excluded on purpose (authors ask to stay out of training corpora, or unlawful material)</summary><ul>{excl}</ul></details>
 
-<h3 id=sec-3-3>3.3 Overlap with the report 01 evaluation data</h3>
+<h3 id=sec-3-5>3.5 Overlap with the report 01 evaluation data</h3>
 <p>SWE-chat and PairLogs are both report 01 benchmarks and training sources here, so the corpus is checked against every report 01 evaluation file
 (<code>data/agent_logs/eval_overlap.py</code>). The check works on Qwen3 tokens, so it ignores format: it hashes every {P["window"]}-token window and keeps
 1 in {P["sample"]} by hash value, so the same text gives the same fingerprints wherever it occurs. A fingerprint found in more than
@@ -324,33 +391,33 @@ What stays (left after) is shared snippets in sessions below the thresholds, at 
 <li><b>Speed</b> (<code>ilogs/finetune/train.py</code>): torch.compile of the decoder stack with static shapes, torch's varlen attention (cuDNN SM90 flash kernels) over the flattened rows, a chunked fused cross-entropy that computes dL/dh in the forward pass and never stores the [tokens, 151,936] logits, one flat all-reduce of the LoRA gradients per step, and a background data thread.</li>
 <li><b>Checks</b> (<code>ilogs/finetune/check_model.py</code>, 2 swe_chat sample segments of 3,000 tokens packed in one row): NLL per token {ck["nll_varlen"]:.4f} (varlen) and {ck["nll_flex"]:.4f} (flex) against {ck["nll_hf"]:.4f} for transformers run on each segment alone ({ck["nll_rel_diff_varlen"]:.3%} and {ck["nll_rel_diff_flex"]:.3%}); fused CE gradient within {ck["ce_grad_rel_err"]:.2%} of autograd through full logits; merged checkpoint within {ck["merge_nll_rel_diff"]:.2%} of the LoRA model in NLL.</li>
 </ul>
-<div class=wide><table id=tab-4><caption><b>Table 4.</b> Training throughput on H100s, 60 steps on 4 corpus sources, rows of 16,512 tokens, mean over steps 21-60 (after compilation). Tokens/s counts real tokens (padding excluded); MFU = model FLOPs / (time &times; 989 TFLOP/s) with model FLOPs = 4 N<sub>linear</sub> + 4 V d + 6 r (in + out) per LoRA linear per token, plus 12 n<sub>heads</sub> d<sub>head</sub> per causal (q, kv) pair per layer. Diffs against the first working version (flex attention, B 2, shaded) in parentheses (blue higher). B = rows per GPU per step. The first varlen sweep crashed (backward buffer of 259 GiB, fixed by tight cu_seqlens); the FA4 flag routes nothing to FA4, since torch's varlen call keeps dispatching to cuDNN.</caption>
+<div class=wide><table id=tab-7><caption><b>Table 7.</b> Training throughput on H100s, 60 steps on 4 corpus sources, rows of 16,512 tokens, mean over steps 21-60 (after compilation). Tokens/s counts real tokens (padding excluded); MFU = model FLOPs / (time &times; 989 TFLOP/s) with model FLOPs = 4 N<sub>linear</sub> + 4 V d + 6 r (in + out) per LoRA linear per token, plus 12 n<sub>heads</sub> d<sub>head</sub> per causal (q, kv) pair per layer. Diffs against the first working version (flex attention, B 2, shaded) in parentheses (blue higher). B = rows per GPU per step. The first varlen sweep crashed (backward buffer of 259 GiB, fixed by tight cu_seqlens); the FA4 flag routes nothing to FA4, since torch's varlen call keeps dispatching to cuDNN.</caption>
 <tr><th>variant</th><th>attention</th><th>B</th><th>GPUs</th><th>rank</th><th>compile</th><th>K tokens/s per GPU</th><th>MFU %</th><th>memory GB</th></tr>
 {''.join(rows4)}</table></div>
-<div class=wide><table id=tab-5><caption><b>Table 5.</b> Share of CUDA time per kernel family over 3 training steps (varlen, B 3, 1 GPU; job 2654801, <code>train.py --profile</code>).</caption>
+<div class=wide><table id=tab-8><caption><b>Table 8.</b> Share of CUDA time per kernel family over 3 training steps (varlen, B 3, 1 GPU; job 2654801, <code>train.py --profile</code>).</caption>
 <tr><th>kernel family</th><th>share</th></tr>{rows5}</table></div>
 {pil_txt}
 
 <h2 id=sec-5>5. Analysis</h2>
 <ol>
 <li><b>Long, raw logs are plentiful; swarm logs are rare.</b> Real coding sessions and long benchmark runs give most of the long documents (<a href="#fig-1">Fig. 1</a>). Public swarm logs exist mainly from research runs (pybot, the autoresearch forums, Claude societies); the large public swarms (P vs NP, the GTA port) kept their transcripts on contributors' machines.</li>
-<li><b>Mixture matters more than size.</b> A few sources dominate the tokens (<a href="#tab-1">Table 1</a>). For training, per-source caps (<code>train.py --caps</code>) can balance real sessions, swarms and synthetic rollouts; JSON-heavy sources such as agentlogs and the OTel spans repeat structure and may need lower weight.</li>
-<li><b>Throughput is near the ceiling for this model size.</b> Attention runs on cuDNN's SM90 flash kernels and the matmuls on cuBLAS, both close to their practical peaks; the rest of the time is compiled elementwise work (norms, RoPE, SiLU, the softmax of the 151,936-entry vocabulary), which is memory-bound and large relative to compute at hidden size 1,024 (<a href="#tab-5">Table 5</a>). The LoRA rank barely matters (rank 16 to 128 within 3%). One 8-GPU node trains about {tokens_per_node_h / 1e9:.1f}B tokens per hour, so one pass over the {tot["tokens"] / 1e9:.0f}B-token corpus would take about {tot["tokens"] / tokens_per_node_h:.0f} node-hours.</li>
+<li><b>Mixture matters more than size.</b> A few sources dominate the tokens (<a href="#tab-1">Table 1</a>). For training, per-source caps (<code>train.py --caps</code>) can balance real sessions, swarms and synthetic rollouts; JSON-heavy sources such as agentlogs repeat structure and may need lower weight, and the quality ranking (<a href="#tab-3">Table 3</a>) suggests giving the frontier, product-harness sources more weight.</li>
+<li><b>Throughput is near the ceiling for this model size.</b> Attention runs on cuDNN's SM90 flash kernels and the matmuls on cuBLAS, both close to their practical peaks; the rest of the time is compiled elementwise work (norms, RoPE, SiLU, the softmax of the 151,936-entry vocabulary), which is memory-bound and large relative to compute at hidden size 1,024 (<a href="#tab-8">Table 8</a>). The LoRA rank barely matters (rank 16 to 128 within 3%). One 8-GPU node trains about {tokens_per_node_h / 1e9:.1f}B tokens per hour, so one pass over the {tot["tokens"] / 1e9:.0f}B-token corpus would take about {tot["tokens"] / tokens_per_node_h:.0f} node-hours.</li>
 {pil_ana}
-<li><b>Caveats.</b> Licences differ per source (Table 1); pi_sessions is "other" and exgentic_otel has none. Some sessions in real-user sources contain personal paths and names masked imperfectly by their publishers. Exact deduplication does not catch the same session stored in two formats (for example dataclaw sessions inside PairLogs and in the dataclaw sources).</li>
+<li><b>Caveats.</b> The licence audit trusts the licence each publisher states; the outputs of closed models may also fall under their providers' terms (<a href="#sec-3-1">Sec. 3.1</a>). The trace audit samples 60 sessions per source, so its shares are within about 13 points at 95%. Some sessions in real-user sources contain personal paths and names masked imperfectly by their publishers. Exact deduplication does not catch the same session stored in two formats (for example dataclaw sessions inside PairLogs and in the dataclaw sources).</li>
 </ol>
 
 <h2 id=sec-6>6. Next steps</h2>
 <ul>
-<li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_{PILOT_JOB}/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-7">Table 7</a>.</li>
-<li><b>Longer runs and the mixture</b>: the pilot saw 2% of the corpus and flattened by its end at the decayed learning rate; next, 10-20B tokens (5-10 node-hours, needs approval), and caps tuned per source (fewer tokens for the sources the model already codes well, more real sessions and swarms).</li>
+<li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_{PILOT_JOB}/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-9">Table 9</a>.</li>
+<li><b>Longer runs and the mixture</b>: the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus and flattened by its end at the decayed learning rate; next, 10-20B tokens (5-10 node-hours, needs approval), and caps tuned per source (fewer tokens for the sources the model already codes well, more real sessions and swarms).</li>
 <li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), then Open-SWE-Traces or CoderForge for scale; write to AI Digest for permission to use AI Village. (The full forum swarm and pybot runs were downloaded after the user approved going over the 100 GB budget.)</li>
 <li><b>Speed</b>: the remaining gains are in the elementwise share: a fused cross-entropy kernel (e.g. from quack-kernels, installed with flash-attn-4) and fused norm + RoPE kernels.</li>
 </ul>
 
 <details><summary>Computational cost</summary>
 <ul>
-<li>Downloads ({tot["raw_gb"]:.0f} GB from Hugging Face), conversion (<code>build.py</code>, up to 96 processes) and tokenization (<code>prepare.py</code>, 96 processes) ran on the login node's CPUs (176 cores), no GPU.</li>
+<li>Downloads ({tot["raw_gb"]:.0f} GB from Hugging Face and GitHub), conversion (<code>build.py</code>, up to 96 processes), the licence and trace audits (minutes) and minification plus tokenization (<code>prepare.py</code>, 80 processes, about 1.5 hours) ran on the login node's CPUs (176 cores), no GPU.</li>
 <li>GPU jobs, all at P4: {''.join(f"{j} {n} ({sec / 60:.1f} min, {g} GPUs: {w}); " for j, n, sec, g, w in jobs)}total {node_h:.2f} H100 node-hours.</li>
 <li>Training throughput: {best["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({best["mfu"]:.1%} MFU), {best8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({best8["mfu"]:.1%} MFU), {tokens_per_node_h / 1e9:.2f}B tokens per node-hour.</li>
 </ul></details>
@@ -361,12 +428,16 @@ cd /data/chandan.singh/misc/ilogs     # venv .venv -> /data20/chandan.singh/venv
 export HF_HOME=/data20/chandan.singh/.cache/huggingface    # HF_TOKEN with access to the gated SWE-chat and PairLogs
 .venv/bin/python data/agent_logs/download.py --list        # sources and subsets; then download.py NAME ... (raw/ under /data20/chandan.singh/data/agent_logs)
 tar --zstd -xf .../raw/subagent_study/subagent_study_v56_supplement.tar.zst -C .../raw/subagent_study/extracted
-.venv/bin/python data/agent_logs/build.py SOURCE ... --procs 96      # sessions/&lt;source&gt;/part-*.parquet
-.venv/bin/python -m ilogs.finetune.prepare --procs 96              # tokens/qwen3/&lt;source&gt;/part-*.{{bin,docs.npy}}
+.venv/bin/python data/agent_logs/audit_licenses.py                  # license_audit_raw.json (HF tags, card lines, GitHub licences)
+.venv/bin/python data/agent_logs/build.py SOURCE ... --procs 96      # sessions/&lt;source&gt;/part-*.parquet (licenses.py drops copyleft / non-commercial sessions)
+.venv/bin/python data/agent_logs/licenses.py                         # license_audit.json (Table 2), reads the build log for kept / dropped counts
+.venv/bin/python data/agent_logs/audit_traces.py --n 60              # trace_audit.json (tool calls, turns, models per source)
+.venv/bin/python data/agent_logs/rank_quality.py                     # quality_rank.json (Table 3)
+.venv/bin/python -m ilogs.finetune.prepare --procs 80              # minify (minify.py) + tokens/qwen3_min/&lt;source&gt;/part-*.{{bin,docs.npy}}
 .venv/bin/python data/agent_logs/eval_overlap.py --procs 64         # data/agent_logs/eval_overlap.json (sessions overlapping report 01 evals)
 .venv/bin/python data/agent_logs/profile.py                          # data/agent_logs/stats.json
-sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # parity check + throughput variants; il02_ft_profile.sbatch for Table 5
-CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 7); set PILOT_JOB in ilogs/report_02.py
+sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # parity check + throughput variants; il02_ft_profile.sbatch for Table 8
+CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # pilot fine-tune (Sec. 4.1, Table 9); set PILOT_JOB in ilogs/report_02.py
 .venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
@@ -374,7 +445,12 @@ Search Hugging Face (API keyword, organisation and tag sweeps), GitHub and the w
 logs of agent swarms; prefer real user sessions and permissive licences, skip datasets with training canaries, and stay within 100 GB of downloads.
 Download with data/agent_logs/download.py (sources and subsets listed there; metadata in data/agent_logs/catalog.py) to
 /data20/chandan.singh/data/agent_logs/raw, convert each session to one document with data/agent_logs/build.py (native files verbatim, rows as JSON
-lines, the 48 report 01 benchmark sessions excluded), tokenize with ilogs/finetune/prepare.py (Qwen3 tokenizer, no special tokens), and compute
+lines, the 48 report 01 benchmark sessions excluded). Keep only text whose licence allows commercial use without copyleft: audit every source's licence
+(data/agent_logs/audit_licenses.py) and filter the mixed sources per session by their repository or upstream licence (data/agent_logs/licenses.py).
+Check that each source holds agent traces (data/agent_logs/audit_traces.py: tool calls, tool outputs, turns, model names in 60 sampled sessions) and rank
+the sources by frontier share + harness tier / 3 (data/agent_logs/rank_quality.py). Minify every JSON line and JSON document losslessly
+(data/agent_logs/minify.py: whitespace outside strings only), tokenize with ilogs/finetune/prepare.py (Qwen3 tokenizer, no special tokens), drop sessions
+without tool calls or outputs (except mast, societysim, rh_swarm), and
 drop every session that overlaps a report 01 evaluation file (data/agent_logs/eval_overlap.py: sampled 32-token window fingerprints, boilerplate ignored), and compute per-source statistics after exact deduplication and dropping credential-flagged and overlapping sessions with data/agent_logs/profile.py. Then build a LoRA
 fine-tuning pipeline for Qwen3-0.6B-Base (ilogs/finetune): [EOS] + 8,192-token segments packed into 16,512-token rows with per-unit positions and
 attention, LoRA on all linears, torch.compile, varlen attention, chunked fused cross-entropy, torchrun DDP; check parity against transformers

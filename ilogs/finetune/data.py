@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-TOK_ROOT = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3")
+TOK_ROOT = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")  # minified text (data/agent_logs/minify.py)
+NO_TOOLS_OK = {"rh_swarm", "mast", "societysim"}  # multi-agent conversations, games and unit-test graders with no tool protocol: keep sessions without tool markers
 SESS_ROOT = Path("/data20/chandan.singh/data/agent_logs/sessions")
 SEG = 8192
 
@@ -36,6 +37,11 @@ class Corpus:
         keep = np.zeros(len(d), bool); keep[first] = True
         self.n_dup, self.n_secret = int((~keep).sum()), int((keep & d["secret"]).sum())
         keep &= ~d["secret"] & (d["ntok"] > 0)
+        if "agentic" in d.dtype.names:  # drop sessions with no tool call and no tool output (not agent traces)
+            na = ~d["agentic"] & ~np.isin(self.src, list(NO_TOOLS_OK))
+            self.n_nonagentic = int((keep & na).sum()); keep &= ~na
+        else:
+            self.n_nonagentic = 0
         ov = Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "eval_overlap.json"  # report 01 eval overlap
         excl = np.array(json.loads(ov.read_text())["exclude_sha1"], np.int64) if ov.exists() else np.zeros(0, np.int64)
         self.n_eval_overlap = int((keep & np.isin(d["sha1"], excl)).sum())

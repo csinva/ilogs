@@ -22,14 +22,12 @@ SOURCES = {
                       allow=["agent_session_logs/part_000[0-9][0-9]_*", "agent_session_logs/part_001[0-5][0-9]_*",
                              "agent_sessions/*", "agent_tasks/*", "README.md", "DATA_LICENSE", "docs/*"]),
     # multi-agent debate / coordination episodes (2-16 agents, open models), MIT
-    "swarmeval": dict(repo="burtenshaw/swarmeval-results", allow=["runs/*/episodes.jsonl*", "README.md"]),
     # deep-research / search agents with full search + page-visit tool outputs
     "bcp_search": dict(repo="liuqi6777/bcp_search_agent_trajectory"),                       # apache-2.0, 6 agents x 830 q
     "openresearcher": dict(repo="OpenResearcher/OpenResearcher-Dataset"),                   # MIT, 97,630 rows
     "hermes_traces": dict(repo="lambda/hermes-agent-reasoning-traces"),                     # apache-2.0, Kimi-K2.5 / GLM-5.1
     "nemotron_search": dict(repo="nvidia/Nemotron-SFT-Agentic-v2", allow=["data/search.jsonl", "README.md"]),  # cc-by-4.0
     # OpenTelemetry GenAI spans (observability log format); no licence stated
-    "exgentic_otel": dict(repo="Exgentic/traces-v2"),
     # swarm of 1,000 DeepSeek-V4.1-Flash agents, one trace file per agent; every 5th agent file (200, ~6.7 GB of 33.5 GB)
     "pybot_swarm": dict(repo="HuggingFaceSwarms/pybot-traces", every=5, prefix="traces/",
                         allow=["traces/_manifest.jsonl", "README.md", "LICENSE"]),
@@ -59,6 +57,18 @@ SOURCES = {
     "charter_societies": dict(repo="zachmacsmith/charter-runs", allow=["raw/*", "catalog.*", "README.md"]),  # CC-BY
     "rh_swarm": dict(repo="BurnyCoder/agent-swarm-reward-hacking-epidemiology", allow=["raw/*", "rounds/*", "README.md"]),
     "subagent_study": dict(repo="cogito233/subagent-study-data", allow=["subagent_study_v56_supplement.tar.zst", "README.md"]),
+    # swarm search round 2 (2026-12-05); licences checked on each card / repo
+    # MoltBook: 10-30 OpenClaw agents on a Reddit-like board, one gateway log per agent (GPT-5, frontier-mixed, Kimi, GLM, Gemini,
+    # base models); Apache-2.0 / MIT; the 2.3 GB "reanalysis" repo re-bundles the others
+    "moltbook": dict(fetch=lambda n, s: fetch_multi(n, s), author_search=("Ayushnangia", "moltbook"),
+                     skip=["Ayushnangia/moltbook-ayush-reanalysis-20260505"], repos=["agokrani/moltbook-entropy-collapse-canonical-48"]),
+    "worldcup_claude": dict(repo="victor/claude-worldcup-2026-wallchart-traces"),  # CC-BY-4.0; Claude Code orchestrator + ~54 workers
+    "widesearch_swarm": dict(repo="StevenKaseiyo/widesearch-dsh-swarm-trajectories"),  # MIT; DeepSeek Harness agent teams
+    "mast": dict(repo="mcemri/MAST-Data"),  # CC-BY-4.0; 1,642 traces of 7 multi-agent frameworks (AG2, MetaGPT, ChatDev, ...)
+    "societysim": dict(repo="polter-dev/societysim-games"),  # CC-BY-4.0; 10-player Werewolf games, mixed models
+    "tidyup_tango": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/jwilger/tidyup-tango",
+                         paths=[".claude-sessions"]),  # MIT; Claude Code agent teams (Opus 4.6)
+    "sealed_swarm": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/killy-netsphere/sealed-swarm-transcripts"),  # CC0
 }
 
 
@@ -94,6 +104,29 @@ def fetch_hf(name, spec):
     return out
 
 
+def fetch_multi(name, spec):
+    """Several Hugging Face dataset repos into raw/<name>/<repo name>/ (MoltBook family)."""
+    from huggingface_hub import HfApi, snapshot_download
+    repos = list(spec.get("repos", []))
+    if "author_search" in spec:
+        author, q = spec["author_search"]
+        repos += sorted(r.id for r in HfApi().list_datasets(author=author, search=q) if r.id not in spec.get("skip", []))
+    for r in repos:
+        snapshot_download(r, repo_type="dataset", local_dir=RAW / name / r.replace("/", "__"), max_workers=16)
+    return RAW / name
+
+
+def fetch_git(name, spec):
+    """A public GitHub repo (sparse checkout of spec['paths'] when given) into raw/<name>/."""
+    out = RAW / name
+    if not out.exists():
+        cmd = ["git", "clone", "--depth", "1", "--filter=blob:none"] + (["--sparse"] if spec.get("paths") else []) + [spec["url"], str(out)]
+        subprocess.run(cmd, check=True)
+        if spec.get("paths"):
+            subprocess.run(["git", "-C", str(out), "sparse-checkout", "set"] + spec["paths"], check=True)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*")
@@ -101,7 +134,7 @@ def main():
     a = ap.parse_args()
     if a.list:
         for k, v in SOURCES.items():
-            print(k, json.dumps(v))
+            print(k, json.dumps({a: b for a, b in v.items() if a != "fetch"}))
         return
     for n in a.names:
         spec = SOURCES[n]

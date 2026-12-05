@@ -10,7 +10,7 @@ Eval: bits per byte (sum of token NLL in bits / UTF-8 bytes) on held-out docs of
 samples of report 01 (8 / bpb approximates the coder's compression ratio for that set).
 Run (1 node): torchrun --standalone --nproc_per_node 8 -m ilogs.finetune.train --out RUN_DIR [options]
 """
-import argparse, datetime, glob, json, math, os, time
+import argparse, datetime, glob, json, math, os, sys, time
 from zoneinfo import ZoneInfo
 from pathlib import Path
 
@@ -112,7 +112,9 @@ def main():
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(a.model)
     eos = tok.eos_token_id
-    sources = a.sources or sorted(p.name for p in D.TOK_ROOT.iterdir() if p.is_dir())
+    sys.path.insert(0, str(REPO / "data" / "agent_logs"))
+    import catalog  # only the sources kept in the catalog (licence and trace audits, report 02 Sec. 2)
+    sources = a.sources or sorted(s for s in catalog.SOURCES if (D.TOK_ROOT / s).is_dir())
     corpus = D.Corpus(sources)
     caps = json.loads(a.caps) if a.caps else None
     train_docs = corpus.select(0, caps, seed=a.seed)
@@ -124,7 +126,7 @@ def main():
     steps = a.steps or steps_pass
     emit(dict(event="data", sources=sources, train_docs=len(train_docs), units=len(units), rows=len(rows), fill=fill,
               train_tokens=int(units[:, 2].sum()), tokens_per_source=per_src, dup_docs_dropped=corpus.n_dup,
-              secret_docs_dropped=corpus.n_secret, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
+              secret_docs_dropped=corpus.n_secret, nonagentic_docs_dropped=corpus.n_nonagentic, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
               tokens_per_step=a.B * a.accum * world * a.T))
     my_rows = [rows[i] for i in range(rank, len(rows), world)]
     if steps > steps_pass:  # more than one pass: repeat (re-shuffled) rows
