@@ -1,10 +1,10 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Agent-log training data</title><link rel=stylesheet href="theme.css">
+<title>Qwen fine-tune for log compression</title><link rel=stylesheet href="theme.css">
 <style>.wide{overflow-x:auto} .dd{font-size:.68rem;color:var(--text-2);font-weight:400} .dd.pos{color:var(--accent)} .dd.neg{color:var(--bad)}
 td.note{color:var(--text-3);font-size:.72rem;max-width:16em} td.num{text-align:right;white-space:nowrap} .sub{font-size:.75rem;color:var(--text-3)}
 .scroll{max-height:34em;overflow:auto} .scroll th{position:sticky;top:0;background:var(--bg,#fff)}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>02. Agent-log training data for ilogs, and a LoRA fine-tuning pipeline</h1>
+<h1>02. Qwen fine-tune for log compression: agent-log training data and a LoRA pipeline</h1>
 <p class=box><b>Summary.</b> We searched Hugging Face, GitHub and the web for long, raw AI-agent logs and downloaded 27 sources
 (189 GB raw) to <code>/data20/chandan.singh/data/agent_logs</code>. After converting each session to one document, removing
 952 exact duplicates, 1,717 sessions with credential patterns and 937 sessions that overlap the report 01 evaluation data, the corpus has 417,975 sessions,
@@ -18,7 +18,7 @@ Qwen3-0.6B-Base on this corpus runs at 77.1K tokens/s per H100 on 8 GPUs (42.3% 
 43.3% on 1 GPU) after a second round of profiling and kernel work (FlashAttention 4, LoRA adds in matmul epilogues, a fused
 cross-entropy, one all-reduce per step; <a href="#tab-8">Table 8</a>), 16% faster per GPU than round 1 on 8 GPUs, and matches transformers'
 Qwen3 to 0.007% in NLL. All 8 long evaluation sessions of report 01 were in the raw corpus verbatim; after the
-exclusion, at most 2.4% of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>). A pilot LoRA fine-tune (3.07B tokens, 1.6 node-hours) raises the compression ratio of the report 01 agent-log benchmarks by 2% to 28% (median over validation sources +42%), while the ratio on Loghub (-3.5%) and enwik8 (-4.6%), which are not agent logs, drops slightly (<a href="#tab-10">Table 10</a>). Generated 2026-12-05 13:15 ET.</p>
+exclusion, at most 2.4% of any evaluation set's rare 32-token windows remain in the corpus (none for Loghub and enwik8) (<a href="#tab-6">Table 6</a>). A pilot LoRA fine-tune (3.07B tokens, 1.6 node-hours) raises the compression ratio of the report 01 agent-log benchmarks by 2% to 28% (median over validation sources +42%), while the ratio on Loghub (-3.5%) and enwik8 (-4.6%), which are not agent logs, drops slightly (<a href="#tab-10">Table 10</a>). Generated 2026-12-05 14:28 ET.</p>
 <ul class=lead>
 <li><b>Goal</b>: data to fine-tune the small coder model of ilogs on AI agent logs, ideally long sessions and logs from agent swarms, and a fast training pipeline for it.</li>
 <li><b>Data</b>: 7 sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), 10 swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-1">Table 1</a>). Sources found but not downloaded are in <a href="#tab-5">Table 5</a>.</li>
@@ -199,7 +199,7 @@ Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profil
 bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
 as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
 syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
-reports/02_agent_log_data.html with python -m ilogs.report_02 --collect."</p>
+reports/02_qwen_finetune_for_log_compression.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>
 function openTarget(){const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}t.scrollIntoView();}

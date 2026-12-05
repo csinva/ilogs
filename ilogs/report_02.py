@@ -1,4 +1,4 @@
-"""Generate reports/02_agent_log_data.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
+"""Generate reports/02_qwen_finetune_for_log_compression.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
 statistics, swarm data) and the LoRA fine-tuning pipeline for Qwen3-0.6B-Base (parity checks, throughput / MFU).
 Inputs: data/agent_logs/stats.json (data/agent_logs/profile.py), data/agent_logs/catalog.py, the licence, trace and quality
 audits (license_audit.json, license_audit_raw.json, trace_audit.json, quality_rank.json), and the fine-tune benchmark
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "data" / "agent_logs"))
 import catalog as C  # noqa: E402
 
-OUT = ROOT / "reports" / "02_agent_log_data.html"
+OUT = ROOT / "reports" / "02_qwen_finetune_for_log_compression.html"
 STATS = ROOT / "data" / "agent_logs" / "stats.json"
 BENCH = ROOT / "data" / "agent_logs" / "results" / "ft_bench.json"
 OVERLAP = ROOT / "data" / "agent_logs" / "eval_overlap.json"  # data/agent_logs/eval_overlap.py
@@ -334,12 +334,12 @@ its small overhead.</p>
     P = ov["params"]
 
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Agent-log training data</title><link rel=stylesheet href="theme.css">
+<title>Qwen fine-tune for log compression</title><link rel=stylesheet href="theme.css">
 <style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
 td.note{{color:var(--text-3);font-size:.72rem;max-width:16em}} td.num{{text-align:right;white-space:nowrap}} .sub{{font-size:.75rem;color:var(--text-3)}}
 .scroll{{max-height:34em;overflow:auto}} .scroll th{{position:sticky;top:0;background:var(--bg,#fff)}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>02. Agent-log training data for ilogs, and a LoRA fine-tuning pipeline</h1>
+<h1>02. Qwen fine-tune for log compression: agent-log training data and a LoRA pipeline</h1>
 <p class=box><b>Summary.</b> We searched Hugging Face, GitHub and the web for long, raw AI-agent logs and downloaded {len(per)} sources
 ({tot["raw_gb"]:.0f} GB raw) to <code>/data20/chandan.singh/data/agent_logs</code>. After converting each session to one document, removing
 {tot["dup_sessions"]:,} exact duplicates, {tot["secret_sessions"]:,} sessions with credential patterns and {tot["eval_overlap_sessions"]:,} sessions that overlap the report 01 evaluation data, the corpus has {tot["sessions"]:,} sessions,
@@ -525,7 +525,7 @@ Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profil
 bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
 as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
 syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
-reports/02_agent_log_data.html with python -m ilogs.report_02 --collect."</p>
+reports/02_qwen_finetune_for_log_compression.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>
 function openTarget(){{const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){{if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}}t.scrollIntoView();}}
