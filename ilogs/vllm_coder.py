@@ -171,8 +171,23 @@ def _block_prefix(c):
     return cp, torch.cat([Pb.new_zeros(rows, 1), Pb], -1)
 
 
+_CHUNK = 256  # rows per block-sum call: bounds GPU temporaries (a few float32 [rows, V] tensors) to about 0.2 GB
+
+
+def _chunked(fn, n, *args):
+    """fn over rows in chunks of _CHUNK (every argument is row-indexed), results concatenated per output."""
+    if n <= _CHUNK:
+        return fn(*args)
+    parts = [fn(*(a[i:i + _CHUNK] for a in args)) for i in range(0, n, _CHUNK)]
+    return tuple(torch.cat(x) for x in zip(*parts))
+
+
 def bounds_rows_block(logits, tokens):
     """bounds_rows without the vocabulary-wide cumsum: block sums, then a sum within the token's block. Bit-identical."""
+    return _chunked(_bounds_rows_block, len(logits), logits, tokens)
+
+
+def _bounds_rows_block(logits, tokens):
     c = _weights(logits)
     V = c.shape[1]
     cp, Pc = _block_prefix(c)
@@ -189,6 +204,10 @@ def bounds_rows_block(logits, tokens):
 def decode_rows_block(logits, width, position):
     """decode_rows from block sums: the coarse test at every _BLOCK-th j uses the block prefix sums, the fine test a
     cumsum over the chosen block only. Bit-identical to decode_rows."""
+    return _chunked(_decode_rows_block, len(logits), logits, width, position)
+
+
+def _decode_rows_block(logits, width, position):
     c = _weights(logits)
     rows, V = c.shape
     cp, Pc = _block_prefix(c)

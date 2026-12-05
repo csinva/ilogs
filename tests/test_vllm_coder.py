@@ -103,3 +103,17 @@ def test_v2_c_drafter_and_simulator():
     r, m = np.zeros(1, np.int32), np.zeros(len(toks), np.uint8)
     steps = _native.simulate(toks, np.array([0, len(toks)], np.int64), 8, orders, r, m)
     assert steps == r[0] and r[0] < len(toks) and m.sum() == r[0] and m[0] == 1
+
+
+def test_v2_block_paths_in_chunks():
+    """More rows than one chunk: the chunked block paths still equal the cumsum paths."""
+    from ilogs import vllm_coder as vc
+    g = torch.Generator().manual_seed(7)
+    x = torch.randn(vc._CHUNK * 2 + 5, 2000, generator=g) * 6
+    t = torch.randint(0, 2000, (len(x),), generator=g)
+    a, b = bounds_rows(x, t), vc.bounds_rows_block(x, t)
+    assert torch.equal(a[0], b[0]) and torch.equal(a[1], b[1])
+    w = torch.randint(1 << 30, 1 << 32, (len(x),), generator=g).double()
+    p = torch.floor(torch.rand(len(x), generator=g, dtype=torch.float64) * w)
+    for u, v in zip(decode_rows(x, w, p), vc.decode_rows_block(x, w, p)):
+        assert torch.equal(u, v)
