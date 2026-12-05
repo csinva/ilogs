@@ -1,0 +1,1355 @@
+  <page>
+    <title>ALU</title>
+    <id>2266</id>
+    <revision>
+      <id>20274181</id>
+      <timestamp>2005-08-04T17:22:17Z</timestamp>
+      <contributor>
+        <username>Ceyockey</username>
+        <id>150564</id>
+      </contributor>
+      <minor />
+      <comment>qualified redirect</comment>
+      <text xml:space="preserve">#REDIRECT [[Arithmetic logic unit]] {{R from abbreviation}}</text>
+    </revision>
+  </page>
+  <page>
+    <title>Ascorbic acid</title>
+    <id>2268</id>
+    <revision>
+      <id>41945430</id>
+      <timestamp>2006-03-02T20:23:44Z</timestamp>
+      <contributor>
+        <username>KlaudiuMihaila</username>
+        <id>934064</id>
+      </contributor>
+      <minor />
+      <comment>interwiki ro</comment>
+      <text xml:space="preserve">&lt;!-- Here is a table of data; skip past it to edit the text. --&gt;
+{| border=&quot;1&quot; cellpadding=&quot;2&quot; cellspacing=&quot;0&quot; align=&quot;right&quot; style=&quot;margin-left:1em&quot;
+|-
+! colspan=&quot;2&quot; align=center bgcolor=&quot;#cccccc&quot; |Ascorbic acid
+|-
+| [[IUPAC nomenclature|Chemical name]]
+| align=&quot;center&quot; | &lt;small&gt;2-oxo-L-threo-hexono-&lt;br&gt;1,4-lactone-2,3-enediol &lt;br&gt;or&lt;br&gt;(''R'')-3,4-dihydroxy-&lt;br&gt;5-((''S'')-1,2-dihydroxyethyl)&lt;br&gt;furan-2(5''H'')-one&lt;/small&gt;
+|-
+| [[Chemical formula]]
+| C&lt;sub&gt;6&lt;/sub&gt;H&lt;sub&gt;8&lt;/sub&gt;O&lt;sub&gt;6&lt;/sub&gt;
+|-
+| [[Molecular mass]]
+| 176.12 g/mol
+|-
+| [[Melting point]]
+| 190 - 192 °C (decomposes)
+|-
+| [[Specific gravity]]
+| 1.65 
+|-
+| [[CAS registry number|CAS number]]
+| 50-81-7
+|-
+| [[EC-No|EC number]]
+| 200-066-2 
+|-
+| [[Simplified molecular input line entry specification|SMILES]]
+| &lt;small&gt;OC1=C(C(O[C@@H]1&lt;br&gt;[C@H](CO)O)=O)O&lt;/small&gt;
+|-
+| colspan=&quot;2&quot; align=&quot;center&quot; | [[Image:Ascorbic acid.png|chemical structure of L-Ascorbic acid]]
+|} 
+
+:''This article deals with the molecule ascorbic acid in General, for the nutrient see [[Vitamin C]]''
+
+'''Ascorbic acid''' is an [[organic_chemistry| organic]] acid with [[antioxidant]] properties. Its appearance is  white to light yellow crystals or powder. It is water soluble. The L-[[enantiomer]] of ascorbic acid is commonly known as [[vitamin C]]. In [[1937]] the [[Nobel Prize]] for chemistry was awarded to [[Walter Haworth]] for his work in determining the structure of ascorbic acid (shared with [[Paul Karrer]], who received his award for work on vitamins), and the prize for Physiology or medicine that year went to [[Albert Szent-Györgyi]] for his studies of the biological functions of L-ascorbic acid. 
+__NOTOC__
+== Chemistry ==
+===Acidity===
+The hydroxyls (OH) next to the bottom [[double bond]] are [[enol]]s. One enol loses an [[Lone pair|electron pair]], becoming an [[oxonium]] group (=OH&lt;sup&gt;+&lt;/sup&gt;), by creating a [[double bond]] to the carbon. Simultaneously, the carbon-carbon double bond (between the enols) transfers its electrons to form a double bond to the next (two-oxygen) carbon. To give way, the double bond electrons of the [[carbonyl]] are received by the carbonyl's oxygen, to produce an [[enolate]]. The oxonium promptly [[deprotonation|deprotonate]]s to produce a carbonyl, and this loss of protons gives ascorbic acid its [[acidity]]. The overall reaction is enol deprotonation to produce an [[enolate]], where the negative charge of the resulting enolate [[counterion]] is delocalized over the system of carbonyl (C=O) and the double bond (C=C). This delocalization makes the counterion more stable and less likely to regain the proton.
+[[Image:Ascorbic acidity3.png|thumb|left|500px|Movement of electron pairs in deprotonation]]&lt;br style=&quot;clear:left;&quot;&gt;
+
+===Tautomerism===
+[[Image:Ascorbic diketone.png|frame|left|Attack of ascorbic enol on proton to give 1,3-diketone]]
+
+Ascorbic acid also rapidly interconverts into two unstable [[diketone]] [[tautomer]]s by [[proton transfer]], although it is the most stable in the enol form. The proton of the enol is lost, and reacquired by electrons from the double bond, to produce a diketone. This is an [[enol]] reaction. There are two possible forms, 1,2-diketone and 1,3-diketone.&lt;br style=&quot;clear:both;&quot;&gt;
+
+===Determination===
+The concerntration of a solution of ascorbic acid can be determined in many ways, the most common ways involve [[titration]] with an [[oxidising agent]]. 
+====Titrative Methods====
+=====DCPIP=====
+A commonly used oxidising agent is the dye 2,6-dichlorophenol-indophenol, or [[DCPIP]] for short. The blue dye is run into the ascorbic acid [[solution]] until a faint pink colour persists for 15 seconds.
+=====Iodine=====
+Another method involves using [[iodine]] and a [[starch]] [[indicator]], iodine reacts with ascorbic acid and when all the ascorbic acid has reacted the iodine is then in excess, forming a blue/black [[complex]] with the starch indicator. this indicates the end point of the titration.
+=====Iodate and Iodine Ions=====
+The above method involving iodine requires making up and standardising the iodine solution. One way round this is to generate the iodine in the presence of the ascorbic acid by the reaction of [[iodate]] and iodine ion in [[acid]] solution.
+=====N-Bromosuccinimide=====
+A much less common oxidising agent is [[N-bromosuccinimide]], (NBS). In this titration the NBS oxidises the ascorbic acid (in the presence of [[potassium iodide]] and starch). When the NBS is in excess (i.e. the reaction is complete) the NBS liberates the iodine from the potassium iodide which then form the blue/black complex with starch, indicating the end point of the titration.
+
+== Uses ==
+
+Ascorbic acid is easily oxidized and so is used as a reductant in photographic developer solutions (among others) and as a [[preservative]]. 
+
+Exposure to oxygen, metals, light and heat destroy ascorbic acid, so it must be stored in dark and cold and not in a metal containment.  
+
+The oxidized form of ascorbic acid is known as [[dehydroascorbic acid]].
+
+The [[Optical isomerism|L-enantiomer]] of ascorbic acid is also known as [[vitamin C]] (the name &quot;ascorbic&quot; comes from its property of preventing and curing [[scurvy]]). [[Primate]]s (including humans) and a few other species in all divisions of the animal kingdom, notably the [[guinea pig]], have lost the ability to synthesise vitamin C and must obtain it in their food. 
+
+Ascorbic acid and its sodium, potassium, and calcium [[salts]] are commonly used as [[antioxidant]] [[food additive]]s. These compounds are water soluble and thus cannot protect [[fats]] from oxidation: for this purpose, the fat-[[soluble]] [[ester]]s of ascorbic acid with long-chain [[fatty acid]]s (ascorbyl palmitate or ascorbyl stearate) can be used as food antioxidants.
+
+The relevant European food additive [[E number]]s are:
+E300 ascorbic acid,
+E301 sodium ascorbate, E302 calcium ascorbate,
+E303 potassium ascorbate, 
+E304 fatty acid esters of ascorbic acid (i) [[ascorbyl palmitate]] (ii) [[ascorbyl stearate]].
+
+==Antioxidant mechanism==
+
+Ascorbate acts as an antioxidant by being itself available for energeticaly favourable oxidation. Oxidants (scientifically referred to as [[reactive oxygen species]]) such as the hydroxyl radical (formed from [[hydrogen peroxide]]), contain an unpaired electron and thus are highly reactive and damaging to humans and plants at the molecular level. This is due to their interaction with [[nucleic acid]], proteins and lipids. Reactive oxygen species can 'abstract' a hydrogen from ascorbate, which becomes monodehydroascorbate and soon gains another electron to become dehydroascorbate. The reactive oxygen species are reduced to water while the oxidized forms of ascorbate are relatively stable and unreactive, and do not cause cellular damage.
+
+==Reference==
+* Clayden, Greeves, Warren, Wothers. ''Organic Chemistry.'' Oxford University Press (2001), ISBN 0198503466.
+
+* Derek Denby ''Chemistry Review'', May 1996
+
+== See also ==
+* [[Vitamin C]] for a discussion of the medical properties of ascorbic acid as well as its historic and social role.
+* [[Mineral ascorbates]]
+
+==External links==
+* [http://ptcl.chem.ox.ac.uk/MSDS/AS/ascorbic_acid.html Safety data] University of Oxford
+
+* [http://www.drpagel.de/Vitamin-C/Diss/EN/mydoc106sum_eng.html Investigations of the oxidation and reduction of the ascorbic acid / dehydroascorbic acid redox system as well as of the hydrolytic saponification from dehydroascorbic acid to diketogulonic acid] Dissertation Giessen 1992
+
+* ''Vitamin C: Its Chemistry and Biochemistry'' Michael B. Davies, John Austin, David A. Partridge. Royal Society of Chemistry. ISBN: 0-85186-333-7
+
+* ''Food: The Chemistry of Its Components; Third Edition'' T.P. Coultate. Royal Society of Chemistry. ISBN: 0-85404-513-9
+
+{{vitamin}}
+[[Category:Organic acids]]
+[[Category:Antioxidants]]
+
+[[ca:Vitamina C]]
+[[de:Ascorbinsäure]]
+[[et:C-vitamiin]]
+[[es:Vitamina C]]
+[[eo:Askorbata acido]]
+[[fa:ویتامین ث]]
+[[fr:acide ascorbique]]
+[[ko:비타민 C]]
+[[it:Acido ascorbico]]
+[[he:ויטמין C]]
+[[lt:Askorbo rūgštis]]
+[[lu:Ascorbinsaier]]
+[[nl:Ascorbinezuur]]
+[[ja:アスコルビン酸]]
+[[pl:Kwas askorbinowy]]
+[[pt:Vitamina C]]
+[[ro:Acid ascorbic]]
+[[ru:Витамин C]]
+[[simple:Vitamin C]]
+[[fi:C-vitamiini]]
+[[sv:Askorbinsyra]]
+[[sk:Kyselina askorbová]]
+[[tr:C Vitamini]]
+[[zh:维生素C]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Asyncronous Transfer Mode</title>
+    <id>2269</id>
+    <revision>
+      <id>15900699</id>
+      <timestamp>2002-02-25T15:51:15Z</timestamp>
+      <contributor>
+        <ip>Conversion script</ip>
+      </contributor>
+      <minor />
+      <comment>Automated conversion</comment>
+      <text xml:space="preserve">#REDIRECT [[Asynchronous_Transfer_Mode]]
+
+</text>
+    </revision>
+  </page>
+  <page>
+    <title>Asymmetric Digital Subscriber Line</title>
+    <id>2270</id>
+    <revision>
+      <id>41851643</id>
+      <timestamp>2006-03-02T03:43:52Z</timestamp>
+      <contributor>
+        <username>Mg-</username>
+        <id>1015033</id>
+      </contributor>
+      <text xml:space="preserve">{{ADSL standards}}
+'''Asymmetric Digital Subscriber Line''' ('''ADSL''') is a form of [[Digital Subscriber Line|DSL]], a data communications technology that enables faster data transmission over [[copper]] [[telephone]] lines than a conventional [[modem]] can provide. 
+
+The distinguishing characteristic of ADSL over [[xDSL]] is that the volume of data flow is greater in one direction than the other, i.e. it is [[asymmetric]]. Providers usually market ADSL as a service for people to connect to the [[Internet]] in a relatively passive mode: able to use the higher speed direction for the &quot;[[download]]&quot; from the Internet but not needing to run servers that would require bandwidth in the other direction.
+
+There are both technical and marketing reasons why ADSL is in many places the most common type offered to home users.  On the technical side, there is likely to be more [[crosstalk]] from other circuits at the [[Digital subscriber line access multiplexer|DSLAM]] end (where the wires from many local loops are close together) than at the customer premises.  Thus the upload signal is weakest at the noisiest part of the local loop, while the download signal is strongest at the noisiest part of the local loop.  It therefore makes technical sense to have the DSLAM transmit at a higher bit rate than does the modem on the customer end.  Since the typical home user in fact does prefer a higher download speed, the telephone companies chose to make a virtue out of necessity, hence ADSL.
+
+For conventional ADSL, downstream rates start at 256 [[kbit/s]] and typically reach 8 [[Mbit/s]] within 1.5 km (5000 ft) of the DSLAM equipped central office or remote terminal. 
+Upstream rates start at 64 kbit/s and typically reach 256 kbit/s but can go as high as 1024 kbit/s. The name [[ADSL Lite]] is sometimes used for the slower versions.
+
+Note that distances are only approximations aimed at consumers of ADSL services. Signal [[attenuation]] and [[signal-to-noise ratio|Signal to Noise Ratio]] are defining characteristics, and can vary completely independently of distance (e.g., non-copper cabling, cable diameter). Real world performance is also dependent to the line impedance, which can change dynamically either dependent on weather conditions (very common for old overhead lines) or on the number and quality of joints or junctions in a particular cable length.
+
+A newer variant called ADSL2 provides higher downstream rates of up to 12 Mbit/s for spans of less than 2.5 km (8000 ft). Higher [[symbol rate]]s and more advanced [[noise shaping]] are responsible for these increased speeds. ADSL2+, also referred to as [[ITU G.992.5]], boosts these rates to up to 24 Mbit/s for spans of less than 1.5 km (5000 feet). ADSL2+ also offers seamless bonding options, allowing lines with higher attenuation or lower signal to noise (SNR) ratios to be bonded together to achieve theoretically the sum total of the number of lines (i.e., up to 50 Mbit/s for two lines, etc.), as well as options in power management and seamless rate adaptation - changing the data rate used without requiring to resynchronize.
+
+Because of the relatively low data-rate (compared to optical backbone networks), [[Asynchronous Transfer Mode|ATM]] is an appropriate technology for [[multiplexer|multiplexing]] time-critical data such as digital voice with less time-critical data such as [[web traffic]]; ADSL is commonly deployed  with ATM to ensure that this remains a possibility. In a [[triple play]] scenario, different ATM [[virtual circuit]]s (VCs) may be allocated for different services.
+
+More recently, network operators are increasingly moving away from ATM, and towards [[Ethernet]]-based solutions, where [[IEEE 802.1Q|802.1Q]] and/or [[Virtual Private LAN Service|VPLS]] offer multiplexing solutions. The main reason for this switch is cost savings and the possibility of removing the older and more expensive ATM network.
+
+ADSL service providers may offer either static or dynamic [[IP address]]ing. Static addressing is preferable for people who may wish to connect to their office via a [[virtual private network]], for some [[Internet]] gaming, and for those wishing to use ADSL to host a [[Web server]].
+
+== How ADSL works ==
+
+=== On the wire ===
+ADSL uses two separate frequency bands. With standard ADSL, the band from 25.875 [[kHz]] to 138 kHz is used for upstream communication, while 138 kHz - 1104 kHz is used for downstream communication.
+
+[[Image:ADSL_frequency_plan.svg|frame|Frequency plan for ADSL]]
+
+Each of these is further divided into smaller chunks of 4.3125 kHz. During initial training, the ADSL modem tests which of the available chunks have an acceptable [[signal-to-noise ratio]]. The distance from the [[telephone exchange]], or noise on the copper wire, may introduce errors on some frequencies. By keeping the chunks small, an error on one frequency thus need not render the line unusable: the chunk will not be used, merely resulting in reduced throughput on an otherwise functional ADSL connection.
+
+Vendors may support usage of higher frequencies as a proprietary extension to the standard. However, this requires matching vendor-supplied equipment on both ends of the line, and will likely result in crosstalk issues that affect other lines in the same bundle.
+
+There is a direct relationship between the number of chunks available and the throughput capacity of the ADSL connection. The exact data capacity per chunk depends on the [[modulation]] method used.
+
+A common error is to attribute the ''A'' in ''ADSL'' to the word [[asynchronous]]. ADSL technologies use a [[synchronous]] framed protocol for data transmission on the wire.
+
+=== Modulation ===
+ADSL initially existed in two flavors (similar to [[VDSL]]), namely [[Carrierless Amplitude Phase Modulation|CAP]] and [[Orthogonal frequency-division multiplexing|DMT]]. CAP was the ''de facto'' standard for ADSL deployments up until [[1996]], deployed in 90 percent of ADSL installs at the time. However, DMT was chosen for the first ITU-T ADSL standards, G.992.1 and G.992.2 (also called ''G.dmt'' and ''G.lite'' respectively). Therefore, all modern installations of ADSL are based on the DMT modulation scheme.
+
+==See also==
+* [[DSL around the world]]
+* [[Digital Subscriber Line]] for further details and other varieties
+* [[Digital subscriber line access multiplexer]]
+* [[Low-pass filter|Filter]] and [[ADSL splitter|splitter]].
+
+==External links==
+* [http://www.iol.unh.edu/training/dsl/ The UNH-IOL DSL Knowledge Base (advanced tutorials)]
+* [http://www.dslforum.org DSL Forum] - Promotional trade organization for the ADSL industry
+* [http://www.internode.on.net/adsl2/graph/ ADSL, ADSL2 and ADSL2+ Speeds and Reach Compared]
+* [http://www.usr.com/support/8550/8550-ug/two.html ADSL installation].
+* [http://www.esatclear.ie/~aodhoh/adsl/report.html ADSL Research Report]
+
+[[Category:ITU-T recommendations]]
+[[Category:Digital Subscriber Line]]
+[[bg:ADSL]]
+[[bs:ADSL]]
+[[ca:ADSL]]
+[[da:Asymmetric Digital Subscriber Line]]
+[[de:Asymmetric Digital Subscriber Line]]
+[[es:Asymmetric Digital Subscriber Line]]
+[[eo:ADSL]]
+[[fr:Asymmetric Digital Subscriber Line]]
+[[gl:ADSL]]
+[[id:ADSL]]
+[[is:Asymmetric Digital Subscriber Line]]
+[[it:ADSL]]
+[[he:ADSL]]
+[[nl:ADSL]]
+[[ja:ADSL]]
+[[no:Asymmetric Digital Subscriber Line]]
+[[pl:Asymmetric Digital Subscriber Line]]
+[[pt:Asymmetric Digital Subscriber Line]]
+[[ru:ADSL]]
+[[sr:АДСЛ]]
+[[sl:ADSL]]
+[[fi:ADSL]]
+[[sv:ADSL]]
+[[tr:ADSL]]
+[[uk:ADSL]]
+[[zh:ADSL]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Asynchronous Digital Subscriber Line</title>
+    <id>2271</id>
+    <revision>
+      <id>15900701</id>
+      <timestamp>2003-11-08T10:36:46Z</timestamp>
+      <contributor>
+        <username>Minesweeper</username>
+        <id>7279</id>
+      </contributor>
+      <minor />
+      <comment>fix double redir</comment>
+      <text xml:space="preserve">#REDIRECT [[Asymmetric Digital Subscriber Line]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Ajax Amsterdam</title>
+    <id>2273</id>
+    <revision>
+      <id>41307685</id>
+      <timestamp>2006-02-26T12:37:10Z</timestamp>
+      <contributor>
+        <ip>217.199.103.21</ip>
+      </contributor>
+      <comment>/* External links */</comment>
+      <text xml:space="preserve">{{Football club infobox |
+  clubname = Ajax |
+  image    = [[Image:Ajax Amsterdam.png|100px|logo]]|
+  fullname = Amsterdamsche Football&lt;br/ &gt;Club Ajax [[Naamloze Vennootschap|N.V.]]|
+  nickname = ''Superjoden (SuperJews)'', &lt;br&gt; ''Godenzonen (GodSons)'', &lt;br&gt; ''Joden(Jews)''|
+  founded  = [[March 18]], [[1900]] |
+  ground   = [[Amsterdam Arena]],&lt;br /&gt;[[Amsterdam]] |
+  capacity = 51,859[http://www.amsterdamarena.nl/index.php?pointer=1-2-2131-2136-2155] |
+  chairman = [[John C. Jaakke]] |
+  manager  = [[Danny Blind]] |
+  league   = [[Eredivisie]] |
+  season   = 2004-05 |
+  position = [[Eredivisie]], 2nd |
+  shirtsupplier= |
+  shirtsponsors= |
+  pattern_la1=|pattern_b1=_whitesides|pattern_ra1=|
+  leftarm1=FFFFFF|body1=FF2020|rightarm1=FFFFFF|shorts1=FFFFFF|socks1=FFFFFF|
+  pattern_la2=|pattern_b2=_thinwhitesides|pattern_ra2=|
+  leftarm2=000080|body2=000080|rightarm2=000080|shorts2=000080|socks2=000080|
+}} 
+'''Amsterdamsche Football Club Ajax''' ({{Euronext|AJAX}}) also referred to as '''Ajax Amsterdam''', '''AFC Ajax''', or simply '''Ajax''' (pronounced ''Ah-yahx''), is a [[football (soccer)|football]] club from [[Amsterdam]], [[Netherlands]]. The club is historically one of the top-10 football clubs in the world, and one of the 'Big Three' clubs that dominate Dutch football, the other two being [[Feyenoord Rotterdam]] and [[PSV Eindhoven]]. Ajax is one of only four clubs to have won all three major European trophies at least once (the European Champions Cup, the European Cup Winners Cup and the UEFA Cup). They were the first team to win what has become the [[UEFA Intertoto Cup]].
+
+==History==
+The club was founded in Amsterdam on [[March 18]], [[1900]] by Floris Stempel, Carel Reeser and the brothers Han and Johan Dade. Ajax originally played in an all black uniform with a red sash tied around the players' waists, but that uniform was soon replaced by a red/white striped shirt and black shorts. Red, black and white are the three colours of the flag of [[Amsterdam]]. However, when the club got promoted to the top flight of Dutch football in 1911 (then the Eerste Klasse or First Class, later named the [[Eredivisie]]), Ajax were forced to change their colours, because [[Sparta Rotterdam]] already had the exact same outfit. Special kits for away fixtures did not exist at the time and according to football association regulations, the newcomers had to change their colours if two teams in the same league had identical uniforms. Loosely inspired by the kit of [[Arsenal F.C.|Arsenal]], Ajax opted for white shorts and white shirt with a broad, vertical red stripe over chest and back, which still is Ajax's outfit. Today, it is one of the most recognised football jerseys in the world. 
+
+Ajax dominated European club football during the early 1970's by winning the European Champion Club's Cup in 1971, 1972 and 1973. The success had two main causes: the highly disciplined coaching by [[Rinus Michels]] and the genius of [[Johan Cruijff]]. From the 1960's onwards Ajax had developed the concept of [[total football]], ending the traditional division of labour between defenders, midfielders and attackers. All players were to participate in all aspects of the game, in an organization that would fill gaps when a player moved to a different position.
+
+The club is also famous for its excellent youth program and has introduced a many great footballers - Cruijff being the best example. Its satellite club is the [[Ajax Cape Town]] of [[South Africa]] from where youth players have been drafted into the [[Eredivisie]] squad, such as [[Steven Pienaar]] and [[Aaron Mokoena]]. In 1995, the year that they won the [[UEFA Champions League]], Ajax was the team that could best represent the [[Netherlands national football team|Dutch national team]] in all departments, with [[goalkeeper]] [[Edwin van der Sar]], players such as [[Michael Reiziger]], [[Frank de Boer]] and [[Danny Blind]] in defense, [[Ronald de Boer]], [[Edgar Davids]] and [[Clarence Seedorf]] in midfield, and [[Patrick Kluivert]] and [[Marc Overmars]] in attack. The team was coached by [[Louis van Gaal]], and also featured foreign stars such as [[Jari Litmanen]], [[Nwankwo Kanu]] and [[Finidi George]]. Its current successes are mostly domestic, notwithstanding some minor successes in the 2002-03 Champions League. Its youth team continues to develop fairly talented individuals like [[Rafael van der Vaart]], [[Wesley Sneijder]], [[Nigel de Jong]], [[Johnny Heitinga]], [[Hedwiges Maduro]] and [[Ryan Babel]] who regularly represent their nation.
+
+After their success with the 1995 Champions League, Ajax has since struggled to rediscover its European form but first they will need to dominate the Eredivisie. Players such as [[Shota Arveladze]] and [[Brian Laudrup]] have won over the fans in the late 1990s but have yet to make their abundance of talents count in major tournaments. Most recently in 2005, popular coach, [[Ronald Koeman]] resigned after Ajax's defeat to [[AJ Auxerre]] in the [[UEFA Cup]] tournament despite having a squad packed with international experience, declaring himself drained of any inspiration to further guide the team to any success. This resignation was also the aftermath of Koeman's long-standing spat with then football director [[Louis van Gaal]] who had questioned Koeman's managerial abilities after Ajax's dry spell in the domestic league which even saw them languishing in fifth position at the beginning of 2005. Koeman's replacement was widely tipped to be as of a manager with vast experience, so it may come as a surprise when former Ajax-player [[Danny Blind]] was unveiled as their new coach, with virtually no top-level manager experience although he had worked with Koeman as a technical coach and advisor. The season may also witness the restructuring of the club with key players [[Rafael van der Vaart]] and [[Nigel de Jong]] joining [[Hamburger SV]], while four others ([[Hatem Trabelsi]], [[Tomas Galasek]], [[Steven Pienaar]] and Maxwell) have already revealed that they will leave the club at the end of the 2005-2006 season. The recent addition of [[Klaas-Jan Huntelaar]] from [[SC Heerenveen]],as well as the improved play of [[Markus Rosenberg]] are reasons that the fans still have hope for success in the coming years.
+
+==Stadium==
+Ajax's first stadium was built in 1911 out of wood and was simply called The Stadium. Ajax later played in the stadium that was built for the [[1928 Summer Olympics]], held in Amsterdam. This stadium, designed by Jan Wils, is simply known as the [[Olympisch Stadion (Amsterdam)|Olympic Stadium]]. In 1934, Ajax moved to [[De Meer Stadion]] in east Amsterdam, where they would play until 1996.  De Meer stadium was an unusually small stadium for such a large club, but the small stadium also created a cozy atmosphere.  During big European fixtures the club would often play at the Olympic Stadium, where the capacity was higher.
+
+In 1996, Ajax moved to a new home ground in the southeast of the city known as the [[Amsterdam ArenA]], that was built at the cost of $134 million.  The stadium is capable of holding approximately 52,000 people. The average attendance in 2004/05 was 48,600 people. The Arena has a retractable roof and was the example for other modern stadiums built in Europe in the following years. In the Netherlands, the Arena has earned a reputation for having a terrible grass pitch. The condition of the grass is caused by the roof that, even when open, takes away too much sunlight and ventilation from the ground. 
+
+The much loved De Meer stadium was torn down and the land was sold to the city council.
+
+==Jewish influence==
+
+
+''Reference: [http://www.ajax-usa.com/desk/ajax-and-the-jewish-issue.html Ajax and the Jewish issue]''
+
+The Ajax fans have the very remarkable tradition of using [[Jewish]] and [[Israeli]] symbols to express their allegiance. Regularly, the supporters wave large [[Star of David]] flags and scream ''Joden! Joden!'' (&quot;Jews! Jews!&quot;) to fire up their team.  Die-hard Ajax supporters call themselves &quot;Joden&quot; or &quot;Super-Joden&quot; -- Dutch for &quot;Super Jews&quot; -- a nickname that reflects the team's and Amsterdam's Jewish roots. The nickname for Ajax fans dates back to before World War II, when Amsterdam was home to many of the Netherlands' 140,000 Jews and the Ajax stadium was located near a Jewish neighborhood. Most Dutch Jews were killed in the Holocaust, and little remains of Amsterdam's old Jewish quarter. But the tradition survived.
+
+The problem is that in an increasingly bizarre way, opposing supporters use [[anti-semitism]] to express their antipathy towards Ajax. When playing Ajax, opposing fans have been spotted to to imitate the whistling sound of [[gas chambers]] and to sing the extremely racist chant ''[[Hamas]], Hamas, alle Joden aan het gas'' (&quot;Hamas, Hamas, all the Jews [Ajax supporters] on the gas&quot;). On the other side, the hardcore Ajax fans are proud of their outsider image as &quot;Jews&quot; and feel encouraged to show more Israeli/ Jewish signs. The ''real'' Jews who support Ajax are split on this matter.
+
+As of 2006, an evaluation on this matter is still highly debatable.
+
+==Rivalry==
+
+Although Ajax has fought with [[PSV]] for the championship in recent years, its main rivalry is with [[Feyenoord]], culminating  every year in the &quot;[[Klassieker (Ajax-Feyenoord)|Klassieker]]&quot;. It is a match between the two largest cities of the Netherlands, one of which identifies with artists and creativity (Amsterdam) and one with hard work. There have been many clashes between the supporters of both clubs, of which the Beverwijk clash in 1997 was the most infamous, leading to the death of [[Ajax Amsterdam|Ajax]]-supporter Carlo Picornie. 
+
+Fans of [[FC Utrecht]] think of Ajax as its most hated opponent as well. Ajax fans didn't really care about this rivalry, although recently, following a few defeats, Utrecht has become more hated by Ajax fans as well.
+
+==Honours==  
+===International===
+*'''[[European/South American Cup|European/South American Cup (Intercontinental Cup)]]: 2'''
+** 1972, 1995 
+
+*'''[[UEFA Champions League|European Champion Club's Cup / Champions League]]: 4'''   
+**1971, 1972, 1973, 1995.
+   
+*'''[[European Cup Winners' Cup]]: 1'''   
+**1987.
+  
+*'''[[UEFA Cup]]: 1'''   
+**1992.
+    
+*'''[[European Super Cup]]: 3'''   
+**1972, 1973, 1995.   
+   
+*'''[[Intertoto Cup]]: 1'''   
+**1962.
+
+===National===
+    
+*'''Dutch championship: 29'''   
+**1918, 1919, 1931, 1932, 1934, 1937, 1939, 1947, 1957, 1960, 1966, 1967, 1968, 1970, 1972, 1973, 1977, 1979, 1980, 1982, 1983, 1985, 1990, 1994, 1995, 1996, 1998, 2002, 2004
+    
+*'''[[KNVB Cup|Dutch cup]]: 15'''   
+**1917, 1943, 1961, 1967, 1970, 1971, 1972, 1979, 1983, 1986, 1987, 1993, 1998, 1999, 2002.
+    
+*'''Dutch supercup (from 1996  ''Johan Cruijff-schaal'' ([[Johan Cruijff]] Shield)): 5'''   
+**1993, 1994, 1995, 2002, 2005.
+    
+'''Private Tournaments:'''   
+
+*'''[[Amsterdam Tournament]]: 4'''
+**2001, 2002, 2003, 2004
+
+==Current squad==
+{{Fs start}}
+{{Fs player|no=1|nat=Netherlands|name=[[Maarten Stekelenburg]]|pos=GK}}
+{{Fs player|no=2|nat=Tunisia|name=[[Hatem Trabelsi]]|pos=DF}}
+{{Fs player|no=3|nat=Czech Republic|name=[[Zdeněk Grygera]]|pos=DF}}
+{{Fs player|no=4|nat=Netherlands|name=[[Johnny Heitinga]]|pos=DF}}
+{{Fs player|no=6|nat=Czech Republic|name=[[Tomás Galásek]]|pos=MF}}
+{{Fs player|no=7|nat=Argentina|name=[[Mauro Rosales]]|pos=FW}}
+{{Fs player|no=8|nat=Netherlands|name=[[Hedwiges Maduro]]|pos=MF}}
+{{Fs player|no=9|nat=Greece|name=[[Angelos Charisteas]]|pos=FW}}
+{{Fs player|no=10|nat=South Africa|name=[[Steven Pienaar]]|pos=MF}}
+{{Fs player|no=11|nat=Netherlands|name=[[Ryan Babel]]|pos=FW}}
+{{Fs player|no=12|nat=South Africa|name=[[Hans Vonk (footballer)|Hans Vonk]]|pos=GK}}
+{{Fs player|no=15|nat=Belgium|name=[[Thomas Vermaelen]]|pos=DF}}
+{{Fs player|no=17|nat=Greece|name=[[Yannis Anastasiou]]|pos=FW}}
+{{Fs mid}}
+{{Fs player|no=18|nat=Netherlands|name=[[Wesley Sneijder]]|pos=MF}}
+{{Fs player|no=19|nat=Netherlands|name=[[Urby Emanuelson]]|pos=DF}}
+{{Fs player|no=21|nat=Netherlands|name=[[Olaf Lindenbergh]]|pos=MF}}
+{{Fs player|no=22|nat=Spain|name=[[Juan Francisco García|Juanfran]]|pos=DF|other=On loan from Besiktas}}
+{{Fs player|no=24|nat=Sweden|name=[[Markus Rosenberg]]|pos=FW}}
+{{Fs player|no=25|nat=Netherlands|name=[[Klaas-Jan Huntelaar]]|pos=FW}}
+{{Fs player|no=27|nat=Armenia|name=[[Edgar Manucharyan]]|pos=FW}}
+{{Fs player|no=28|nat=Morocco|name=[[Nourdin Boukhari]]|pos=MF}}
+{{Fs player|no=29|nat=Romania|name=[[Nicolae Mitea]]|pos=FW}}
+{{Fs player|no=30|nat=Netherlands|name=[[Kenneth Vermeer]]|pos=GK}}
+{{Fs player|no=31|nat=Ghana|name=[[Emmanuel Boakye]]|pos=DF}}
+{{Fs player|no=33|nat=Netherlands|name=[[Robbert Schilder]]|pos=DF}}
+{{Fs player|no=38|nat=Netherlands|name=[[Jeffrey Sarpong]]|pos=MF}}
+{{Fs end}}
+
+'''Players on loan'''
+{|
+{{Fs player|no=|nat=Belgium|name=[[Tom De Mul]]|pos=|other=on loan to [[Vitesse Arnhem]]}}
+{{Fs player|no=|nat=Netherlands|name=[[Victor Sikora]]|pos=FW|other=on loan to [[NAC Breda]]}}
+|}
+
+==Famous players who once played for Ajax==
+{|
+|-
+|valign=&quot;top&quot; width=&quot;25%&quot;|
+*[[Frank Arnesen]]
+*[[Shota Arveladze]]
+*[[Marco van Basten]]
+*[[Dennis Bergkamp]]
+*[[Horst Blankenburg]]
+*[[Danny Blind]]
+*[[Cristian Chivu]]
+*[[Johan Cruijff|Johan Cruyff]]
+*[[Edgar Davids]]
+*[[Frank de Boer]]
+*[[Ronald de Boer]]
+*[[Dick van Dijk]]
+*[[Arie Haan]]
+|valign=&quot;top&quot; width=&quot;25%&quot;|
+*[[Barry Hulshoff]]
+*[[Zlatan Ibrahimović]]
+*[[Wim Jonk]]
+*[[Piet Keizer]]
+*[[Wim Kieft]]
+*[[Patrick Kluivert]]
+*[[Ronald Koeman]]
+*[[Ruud Krol]]
+*[[Brian Laudrup]]
+*[[Michael Laudrup]]
+*[[Søren Lerby]]
+*[[Tscheu la Ling]]
+|valign=&quot;top&quot; width=&quot;25%&quot;|
+*[[Jari Litmanen]]
+*[[Rinus Michels]]
+*[[Ahmed Hossam|Mido]]
+*[[Arnold Mühren]]
+*[[Gerrie Mühren]]
+*[[Jan Mølby]]
+*[[Johan Neeskens]]
+*[[Jesper Olsen]]
+*[[Marc Overmars]]
+*[[Petri Pasanen]]
+*[[Stefan Petterson]]
+*[[Johnny Rep]]
+|valign=&quot;top&quot; width=&quot;25%&quot;|
+*[[Frank Rijkaard]]
+*[[Edwin van der Sar]]
+*[[Clarence Seedorf]]
+*[[Wesley Sneijder]]
+*[[Wim Suurbier]]
+*[[Sjaak Swart]]
+*[[Rafael van der Vaart]]
+*[[Gerald Vanenburg]]
+*[[Velibor Vasovic]]
+*[[Aron Winter]]
+*[[Richard Witschge]]
+*[[Jan Wouters]]
+|}
+
+==See also==
+*[[Dutch Football League teams]]
+
+==External links==
+;Official
+*[http://www.ajax.nl/ Ajax.nl - Official website of AFC Ajax] (Dutch)
+*[http://english.ajax.nl/ Ajax.nl - Official website of AFC Ajax] (English)
+
+;Unofficial
+*[http://www.ajaxusa.com/ Ajax USA - American fansite of AFC Ajax] (English)
+*[http://www.ajaxamsterdam.de/ AjaxSupporters.de - German fansite of AFC Ajax] (German)
+*[http://www.ajaxenfrance.com/ Ajax en France - French fansite of AFC Ajax] (French)
+* [http://www.epitch.co.uk/eredivisie/ajax/ Ajax News] (English)
+* [http://www.ajaxpoland.com/ Polish Ajax info site] (Polish)
+* [http://www.ajaxportal.com/ Ajax Portal] (Hungarian)
+*[http://www.superajax.com/ Superajax.com - Russian fansite of AFC Ajax] (Russian)
+
+{{Champions League 2005/06}}
+{{Eredivisie}}
+
+[[Category:Dutch football clubs]]
+[[Category:Sport in Amsterdam]]
+[[Category:Companies listed on the Euronext exchanges]]
+[[Category:Companies of the Netherlands]]
+[[Category:1900 establishments]]
+[[Category:G-14 clubs]]
+
+[[ar:أياكس أمستردام]]
+[[bg:Аякс Амстердам]]
+[[cs:AFC Ajax]]
+[[da:Ajax Amsterdam]]
+[[de:Ajax Amsterdam]]
+[[es:Ajax Amsterdam]]
+[[fr:Ajax Amsterdam]]
+[[ko:아약스 암스테르담]]
+[[it:AFC Ajax]]
+[[he:אייאקס אמסטרדם]]
+[[hu:Ajax Amsterdam]]
+[[nl:AFC Ajax]]
+[[ja:アヤックス・アムステルダム]]
+[[no:Ajax Amsterdam]]
+[[pl:Ajax Amsterdam]]
+[[pt:Ajax de Amsterdão]]
+[[ru:Аякс Амстердам (футбольный клуб)]]
+[[fi:AFC Ajax]]
+[[sv:AFC Ajax]]
+[[zh:阿積士]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Arthur Stanley Eddington</title>
+    <id>2274</id>
+    <revision>
+      <id>40071290</id>
+      <timestamp>2006-02-17T22:49:42Z</timestamp>
+      <contributor>
+        <username>DonSiano</username>
+        <id>215548</id>
+      </contributor>
+      <comment>/* Fundamental theory */ PAM Dirac on numbers</comment>
+      <text xml:space="preserve">[[Image:Eddington 2.jpeg|thumb|200px|One of Sir Arthur Stanley Eddington's papers announced [[Albert Einstein|Einstein]]'s theory of [[general relativity]] to the English-speaking world.]]
+Sir '''Arthur Stanley Eddington''', [[Order of Merit|OM]] ([[December 28]], [[1882]] &amp;ndash; [[November 22]], [[1944]]) was arguably the most important [[astrophysics|astrophysicist]] from the early [[20th century]]. The [[Eddington limit]], the natural limit to the [[luminosity]] that can be radiated by accretion onto a compact object, is named in his honour. 
+
+He is famous for his work regarding the [[Theory of relativity|Theory of Relativity]]. Eddington wrote an article in 1919, ''Report on the relativity theory of gravitation'', which announced [[Albert Einstein|Einstein]]'s theory of [[general relativity]] to the English-speaking world. Because of [[World War I]], new developments in German science were not well known in England.
+
+==Biography==
+===Early years===
+
+Eddington was born in [[Kendal]], [[England]], son of [[Religious Society of Friends|Quaker]] parents. His father, Arthur Henry Eddington, taught at a Quaker training college in Lancashire before moving to Kendal to become headmaster of Stramongate School. He died in the [[typhoid]] epidemic which swept England in 1884. His mother, Sarah Ann Stout, came from Darlington and was also from a Quaker family. When his father died, she was left to bring up Arthur and his older sister with relatively little income. The family moved to [[Weston-super-Mare]] where at first Arthur was educated at home before spending three years at a preparatory school.
+
+In 1893 Arthur entered Brymelyn School. He proved to be a brilliant scholar and excelled in mathematics and English literature. His records won him a 60 pounds scholarship in 1898, and was able to attend [[Victoria University of Manchester|Owens College]] in [[Manchester]] once he turned 16 later that year. He spent the first year in a general course, but turned to [[physics]] for the next three years. Eddington was greatly influenced by one of his mathematics teachers, [[Horace Lamb]]. His progress continued to be rapid, winning him several additional scholarships and allowing him to graduate with a B.Sc. with First Class Honours in 1902.
+
+Based on his performance at Owens, he was awarded a 75 pound scholarship at [[Trinity College, Cambridge|Trinity College]], [[University of Cambridge|Cambridge]], which he entered in 1903. He graduated with a masters in 1905, and entered the [[Cavendish Laboratory]] researching [[thermionic emission]]. This did not go well so he returned to mathematics, but appeared to not enjoy this very much.
+
+===Astronomy===
+[[Image:Eddington 5.jpeg|thumb|250px|Eddington helped to experimentally verify the theory of general relativity by observing the appearance of stars around the region of a solar eclipse.]]
+
+After leaving university later in 1905, Eddington's first full-time position was as the chief assistant to the Astronomer Royal at the [[Royal Greenwich Observatory]]. He was put to work on the detailed analysis [[parallax]] of [[Eros]] on [[photographic plate]]s that had started in 1900. He developed a new statistical method based on the apparent drift of two background stars, winning him the Smith's Prize in 1907.
+
+The prize won him a Trinity College Fellowship. In December 1912 [[George Darwin]], son of [[Charles Darwin]], died suddenly and Eddington was promoted to his chair as the [[Plumian Professor of Astronomy and Experimental Philosophy]] in early 1913. Later that year, [[Robert Ball]], holder of the theoretical [[Lowndean Professor of Astronomy and Geometry|Lowndean chair]] also died, and Eddington was named the director of the entire [[Cambridge Observatory]] the next year. He was elected a Fellow of the [[Royal Society]] shortly thereafter.
+
+During [[World War I]], Eddington was called up for [[military service]]. Being a member of the Religious Society of Friends (Quakers) and a [[pacifism|pacifist]], he refused to serve in the army as a [[conscientious objector]], and wanted to be allowed to do alternative service instead. Scientific friends of his solved the problem by successfully arguing to relieve him from military duty because of his importance for science.
+
+[[Image:1919 eclipse negative.jpg|250px|thumb|right|One of Eddington's photographs of the 1919 eclipse, presented in his 1920 paper announcing its success.]]
+
+After the war, Eddington travelled to the island of [[Príncipe]] near Africa to watch the [[solar eclipse]] of [[May 29]] [[1919]]. During the eclipse, he took pictures of the stars in the region around the Sun. According to the theory of [[general relativity]], stars near the Sun would appear to have been slightly shifted because their light had been curved by its gravitational field. This effect is noticeable only during an eclipse, since otherwise the Sun's brightness obscures the stars. Newtonian gravitation predicted half the shift of general relativity.
+
+Eddington's observations confirmed Einstein's theory, and were hailed at the time as a conclusive proof of general relativity over the Newtonian model; the news was reported in newspapers all over the world as a major story. It is also the source of the [[urban rumor]] that only three people understand relativity; when asked by a reporter who suggested this, Eddington jokingly replied &quot;Oh, who's the third?&quot;
+
+However, recent historical examinations of the case have shown that the raw data was inconclusive, and that Eddington was arbitrarily selective in choosing which results to use. For a detailed account, see [[Predictive power#Relativity and the 1919 eclipse|predictive power]].
+
+Eddington also investigated the interior of [[star]]s through theory, and developed the first true understanding of stellar processes. He modelled stars as gas in radiative equilibrium; the star was stabilized by gravity pulling in, and gas pressure (temperature) and radiation pressure pushing out. Noting that the temperatures meant that the atoms in stars would be almost entirely [[ion]]ized, he theorized that they would behave as almost-[[ideal gas]]es, thereby making the mathematics much more tractable.
+
+With these assumptions, he demonstrated that the interior temperature of stars must be millions of degrees. He discovered the mass-luminosity relationship for [[star]]s, he calculated the abundance of hydrogen and he produced a theory to explain the pulsation of [[Cepheid variable]] stars.
+
+In [[1920]],  Eddington, on the basis of the precise measurements of atomic weights by [[Francis William Aston|F. W. Aston]], was the first to suggest that stars obtained their energy from [[nuclear fusion]] of [[hydrogen]] to [[helium]]. This was the first suggestion that stars obtained their energy from nuclear fusion, over which he had a long running argument with [[James Jeans]]. Later, in 1938 and 1939, [[Hans Bethe]] introduced the theory for the fusion, which made the process seem rather &quot;natural&quot; and the debate generally ended.
+
+Throughout this period Eddington lectured on relativity, and was particularly well known for his ability to explain the concepts in lay terms as well as scientific. He collected many of these into the ''Mathematical Theory of Relativity'' in 1923, which [[Albert Einstein]] suggested was ''the finest presentation of the subject in any language.''
+
+===Fundamental theory===
+During [[1920s]] until his death, he increasingly concentrated on what he called &quot;[[Theory of everything|fundamental theory]]&quot; which was intended to be a unification of [[quantum theory]], [[theory of relativity|relativity]] and [[gravitation]]. At first he progressed along &quot;traditional&quot; lines, but turned increasingly to an almost [[numerology|numerological]] analysis of the dimensionless ratios of fundamental constants. His work was increasingly seen as &quot;crankish&quot;, and he became something of a science pariah in his later years.
+
+His basic approach was to combine several fundamental constants in order to produce a dimensionless number. In many cases these would result in numbers close to 10&lt;sup&gt;&lt;small&gt;40&lt;/small&gt;&lt;/sup&gt;, its square, or its cube root. He was convinced that the mass of the [[proton]] and the charge of the [[electron]], were a ''natural and complete specification for constructing a Universe'' and that their values were not accidental. One of the discoverers of quantum mechanics, [[P. A. M. Dirac]], also pursued this line of investigation, which has become known as the [[Dirac large numbers hypothesis]], and some scientists even today believe it has something to it.
+
+A particularly damaging statement in his defence of these concepts involved the  [[fine structure constant]] α. At the time it was measured to be very close to 1/136, and he argued that the value should in fact be ''exactly'' 1/136 for various reasons. Later measurements placed the value much closer to 1/137, at which point he switched his line of reasoning and claimed that the value should in fact be exactly 1/137, the [[Eddington number]]. At this point most other researchers stopped taking his concepts very seriously. The current measured value is estimated at 1/137.03599911.
+
+He did not complete this line of research before his death in 1944, and his book entitled ''Fundamental Theory'' was published posthumously in 1946. Eddington died in [[Cambridge]], [[England]].
+
+It was rather unfortunate that he vehemently opposed the budding Indian scientist [[Subrahmanyan Chandrasekhar]] about his theory on the maximum mass of stars known as white dwarfs, the mass above which the star collapses and becomes a [[neutron star]], quark star or [[black hole]]. Chandrasekhar was proven to be right, and went on to win the Nobel Prize in Physics in 1983.
+
+==Honours==
+'''Awards'''
+*[[Bruce Medal]] ([[1924]])
+*[[Henry Draper Medal]] (1924)
+*[[Gold Medal of the Royal Astronomical Society]] (1924)
+*[[Royal Medal]] of the [[Royal Society]] ([[1928]])
+*Knighted ([[1930]])
+*[[Order of Merit]] ([[1938]])
+'''Named after him'''
+*[[Eddington (crater)|Eddington Crater]] on the [[Moon]]
+*[[Asteroid]] [[2761 Eddington]]
+*[[Royal Astronomical Society]]'s [[Eddington Medal]]
+
+==Writer==
+
+Eddington was a superb populariser of science, writing many books aimed at the layman. He is also attributed with introducing the [[Infinite Monkey Theorem]] with the [[1929]] phrase &quot;If an army of monkeys were strumming on typewriters, they might write all the books in the [[British Museum]]&quot;.
+
+===Publications===
+
+* Eddington, Arthur S., &quot;''[http://www.bibliomania.com/NonFiction/Eddington/Stars/index.html Stars and Atoms]''&quot;. British Association,  Oxford. August 1926.
+* Eddington, Arthur S., &quot;''The internal Constitution of Stars''&quot;. [[Cambridge University Press]], Cambridge. 1926. ISBN 0521337089
+* Eddington, Arthur S., &quot;''Fundamental Theory''&quot; Cambridge University Press, London. 1928.
+* Eddington, Arthur S., &quot;''Science and the Unseen World''&quot;. New York: Macmillan, 1929. ISBN 0849514266
+* Eddington, Arthur S., &quot;''Expanding Universe: Astronomy's 'Great Debate', 1900-1931''&quot;. Cambridge University Press. ISBN 0521349761
+* Eddington, Arthur S., &quot;''The Nature of the Physical World''&quot;. The MacMillan Company. November 1928. ISBN 0841438854
+* Eddington, Arthur S., &quot;''New Pathways in Science''&quot;. Cambridge University Press, Cambridge. 1935.
+* Eddington, Arthur S., &quot;''Space, Time and Gravitation: An Outline of the General Relativity Theory''&quot;. Cambridge University Press. ISBN 0521337097
+* Eddington, Arthur S., &quot;''Philosophy of Physical Science''&quot;. Textbook Publishers. ISBN 0758120540
+* Eddington, Arthur S., &quot;''The Domain of Physical Science''&quot;.
+
+==See also==
+
+* '''[[Astronomy]]''': [[Eddington limit]], [[Chandrasekhar limit]], [[Gravitational lens]], [[Stellar nucleosynthesis]], [[Timeline of stellar astronomy]], [[List of astronomers|Astronomers]], [[List of astrophysicists|Astrophysicists]]
+* '''[[Science]]''': [[Pathological science]], [[Fundamental physical constant]], [[Timeline of gravitational physics and relativity]], [[General relativity]], [[Special relativity]], [[Luminiferous aether]], [[List of famous experiments|Experiments]], [[Fundamental theory]], [[Eddington number]]. [[Eddington-Dirac number]]
+* '''Organizations''': [[Trinity College, Cambridge]], [[Religious Society of Friends]], [[Royal Astronomical Society]]
+* '''Other''': [[Georges Lemaître]], [[Infinite monkey theorem]], [[One hundred thirty-seven]], [[Numerology]], [[Eddington]] (locations), [[List of English people]], [[List of astronomical topics]]
+
+==External links and references==
+{{commons|Arthur Stanley Eddington}}
+{{wikiquote}}
+* O'Connor, J. J., and E. F. Robertson, &quot;''[http://www-gap.dcs.st-and.ac.uk/~history/Mathematicians/Eddington.html Arthur Stanley Eddington]''&quot;. School of Mathematics and Statistics, University of St Andrews, Scotland.
+** Eddington [http://www-gap.dcs.st-and.ac.uk/~history/Quotations/Eddington.html Quotations]
+* Bennett, Clark, &quot;''[http://www.usd.edu/phys/courses/phys300/gallery/clark/edd.html Sir Arthur Eddington] (1882-1944)''&quot;. Founding Fathers of Relativity.
+* Tenn, Joseph S.,&quot;[http://phys-astro.sonoma.edu/brucemedalists/eddington/ Arthur Stanley Eddington]&quot;. The Bruce Medalists.
+* Clausen, Ben, &quot;''[http://www.grisda.org/bclausen/papers/co46.htm Men of Science and of Faith in God], Sir Arthur Stanley Eddington (1882&amp;ndash;1944)''&quot;.
+* Russell, Henry Norris, &quot;''[http://adsbit.harvard.edu/cgi-bin/nph-iarticle_query?bibcode=1928ApJ....67...83R Review of The Internal Constitution of the Stars] by A.S. Eddington''&quot;. Ap.J. 67, 83 (1928).
+* Durham, Ian T.,  &quot;''[http://org/abs/physics/0204057 Eddington &amp; Uncertainty]''&quot;. Physics in Perspective (Sept. &amp;ndash; Dec.). Arxiv, History of Physics.
+* [http://ads.nao.ac.jp//full/seri/PASP./0036//0000002.000.html Awarding of Bruce Medal: PASP '''36''' (1924) 2]
+* [http://ads.nao.ac.jp//full/seri/MNRAS/0084//0000548.000.html Awarding of RAS gold medal: MNRAS '''84''' (1924) 548]
+* Waller, John, &quot;''Einstein's Luck: The Truth Behind Some of the Greatest Scientific Discoveries''&quot;. Oxford University Press, 2003. ISBN 0198607199
+* {{MacTutor Biography|id=Eddington}}
+
+===Obituaries===
+* [http://adsabs.harvard.edu//full/seri/ApJ../0101//0000133.000.html ApJ '''101''' (1943-46) 133]
+* [http://adsabs.harvard.edu//full/seri/JRASC/0039//0000001.000.html JRASC '''39''' (1943-46) 1]
+* [http://adsabs.harvard.edu//full/seri/MNRAS/0105//0000068.000.html MNRAS '''105''' (1943-46) 68]
+* [http://adsabs.harvard.edu//full/seri/Obs../0066//0000001.000.html Obs '''66''' (1943-46) 1]
+
+[[Category:1882 births|Eddington, Arthur Stanley]]
+[[Category:1944 deaths|Eddington, Arthur Stanley]]
+[[Category:Alumni of Trinity College, Cambridge|Eddington, Arthur Stanley]]
+[[Category:Astrophysicists|Eddington, Arthur Stanley]]
+[[Category:British astronomers|Eddington, Arthur Stanley]]
+[[Category:Christians in science|Edd]]
+[[Category:Contributors to general relativity|Eddington, Arthur Stanley]]
+[[Category:Fellows of the Royal Society|Eddington, Arthur Stanley]]
+[[Category:Quakers|Eddington, Arthur Stanley]]
+[[Category:Conscientious objectors|Eddington, Arthur Stanley]]
+
+[[de:Arthur Stanley Eddington]]
+[[eo:Arthur EDDINGTON]]
+[[fr:Arthur Eddington]]
+[[it:Arthur Eddington]]
+[[nl:Arthur Eddington]]
+[[ja:アーサー・エディントン]]
+[[pl:Arthur Stanley Eddington]]
+[[sl:Arthur Stanley Eddington]]
+[[sv:Arthur Eddington]]
+[[zh:亚瑟&amp;#183;埃丁顿]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Apple II</title>
+    <id>2275</id>
+    <revision>
+      <id>41734583</id>
+      <timestamp>2006-03-01T10:45:14Z</timestamp>
+      <contributor>
+        <username>Mirror Vax</username>
+        <id>231030</id>
+      </contributor>
+      <comment>rv</comment>
+      <text xml:space="preserve">#REDIRECT [[Apple II family]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>American Revolutionary War/Article from the 1911 Encyclopedia</title>
+    <id>2277</id>
+    <revision>
+      <id>15900707</id>
+      <timestamp>2004-02-25T18:34:04Z</timestamp>
+      <contributor>
+        <username>Dante Alighieri</username>
+        <id>5455</id>
+      </contributor>
+      <minor />
+      <text xml:space="preserve">#REDIRECT [[American Revolutionary War]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Anteater</title>
+    <id>2278</id>
+    <revision>
+      <id>41360280</id>
+      <timestamp>2006-02-26T21:16:49Z</timestamp>
+      <contributor>
+        <username>Eugene van der Pijll</username>
+        <id>22016</id>
+      </contributor>
+      <minor />
+      <comment>color taxobox = pink</comment>
+      <text xml:space="preserve">{{Taxobox
+| color = pink
+| name = Anteater
+| image = anteater.png
+| image_width = 200px
+| image_caption = [[Giant Anteater]]
+| regnum = [[Animal]]ia
+| phylum = [[Chordate|Chordata]]
+| classis = [[Mammal]]ia
+| ordo = [[Xenarthra]]
+| familia = '''Myrmecophagidae'''
+| familia_authority = [[John Edward Gray|Gray]], 1825
+| subdivision_ranks = [[Genus|Genera]]
+| subdivision = 
+[[Myrmecophaga]]&lt;br /&gt;
+[[Tamandua]]&lt;br /&gt;
+[[Cyclopes (genus)|Cyclopes]]
+}}
+[[Image:Tamandua_anteater_Costa_Rica.jpg|thumb|250px|A Tamandua anteater in [[Costa Rica]] &lt;br&gt;&lt;br&gt;Photograph by Dirk van der Made]]
+'''Anteaters''' are [[mammal]]s  of 4 species of the order [[Xenarthra]] and the [[family (biology)|family]] '''Myrmecophagidae''', commonly known for eating [[ant]]s and [[termite]]s. 
+==Physiology==
+The largest representative of the group is the Giant Anteater or Ant-bear (''Myrmecophaga tridactyla'' or ''jubata''), an animal measuring 4 feet (1.2 m) in length without the tail, and 2 feet (60 cm) in height at the shoulder. It has a long, thin head and a large, bushy tail.  Its prevailing color is grey, with a broad black band, bordered with white, starting on the chest, and passing obliquely over the shoulder, diminishing gradually in breadth as it approaches the loins, where it ends in a point.
+
+It is extensively distributed in the tropical parts of [[South America|South]] and [[Central America]], frequenting low swampy savannas, along the banks of rivers, and the depths of the humid forests, but is nowhere abundant.
+
+Its food consists mainly of [[termite]]s, which it obtains by opening their nests with its powerful sharp anterior (front) claws.  As the insects swarm to the damaged part of their dwelling, it draws them into its mouth by means of its long, flexible, rapidly moving tongue covered with sticky saliva. 
+
+The Giant Anteater lives above ground, not burrowing underground like [[armadillo]]s. Though generally an inoffensive animal, when attacked it can defend itself with its sabre-like anterior claws. The female produces one offspring per birth.
+
+The two tamandua anteaters, as typified by ''Tamandua'' (or ''Uroleptes'') ''tetradactyla'', are much smaller than the Giant Anteater, and differ essentially from it in their habits, being mainly arboreal. They inhabit the dense primeval forests of South and Central America. The usual colour is yellowish-white, with a broad black lateral band, covering nearly the whole of the side of the body.
+
+The little or two-toed or Silky Anteater (''Cyclopes'' or ''Cyclotorus didactylus'') is a native of the hottest parts of South and Central America, and about the size of a [[rat]], of a general yellowish color, and exclusively arboreal in its habits.
+==Family order==
+* '''ORDER XENARTHRA'''
+** '''Family Myrmecophagidae'''
+*** Silky Anteater, ''[[Cyclopes didactylus]]''
+*** Giant Anteater, ''[[Myrmecophaga tridactyla]]''
+*** Northern Tamandua, ''[[Tamandua mexicana]]''
+*** Southern Tamandua, ''[[Tamandua tetradactyla]]''
+** Family [[Megalonychidae]]: two toed sloths
+** Family [[Bradypodidae]]: three toed sloths
+** Family [[Dasypodidae]]: armadillos
+
+=== Similar animals ===
+* [[Pangolin]]s are also called ''scaly anteaters''. 
+* The [[Numbat]] (''Myrmecobius fasciatus''), a [[marsupial]], formerly called the ''Banded Anteater''.
+* [[Echidna]]s, a family of [[monotreme]]s, are still sometimes called ''spiny anteaters''.
+* [[Aardvark]]s are African animals with similar habits.
+
+== Anteaters as Mascots ==
+The Anteater is the mascot of the [[University of California, Irvine]].
+
+== References ==
+* {{1911}}
+
+{{Commons|Tamandua}}
+
+
+[[Category:Mammals]]
+[[Category:Xenarthrans]]
+[[Category:Argentine fauna]]
+==External links==
+*[http://www.maiaw.com/anteater The Online Anteater: information, images, fun facts, and other stuff about the giant anteater]
+*[http://www.junglephotos.com/amazon/amanimals/ammammals/anteater.shtml Giant anteater photo and natural history]
+*[http://animals.mongabay.com/featured/Giant_Anteater.html Giant Anteater - links]
+
+
+[[de:Ameisenbären]]
+[[es:Oso hormiguero]]
+[[eo:Formikomanĝuloj]]
+[[fr:Myrmecophagidae]]
+[[it:Myrmecophagidae]]
+[[he:דובי נמלים]]
+[[lt:Skruzdėdiniai]]
+[[nl:Echte miereneters]]
+[[no:Maurslukere]]
+[[pl:Mrówkojady]]
+[[pt:Tamanduá]]
+[[ru:Муравьеды]]
+[[simple:Anteater]]
+[[sv:Myrslokar]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>April 3</title>
+    <id>2279</id>
+    <revision>
+      <id>42114454</id>
+      <timestamp>2006-03-03T22:39:39Z</timestamp>
+      <contributor>
+        <username>Angr</username>
+        <id>157842</id>
+      </contributor>
+      <minor />
+      <comment>/* Births */ remove link to deleted article</comment>
+      <text xml:space="preserve">&lt;!-- Language links at bottom --&gt;
+{| style=&quot;float:right;&quot;
+|-
+|{{AprilCalendar}}
+|-
+|{{ThisDateInRecentYears|Month=April|Day=3}}
+|}
+
+'''April 3''' is the 93rd day of the year (94th in [[leap year]]s) in the [[Gregorian calendar]], with 272 days remaining.
+==Events==
+*[[33]] - [[Crucifixion]] of [[Jesus]] (traditional date)
+*[[1077]] - Creation of the first [[Parliament]] of [[Friuli]]
+*[[1559]] - The treaty, [[Peace of Cateau-Cambrésis]], is signed, ending the [[Italian Wars]].
+*[[1860]] - The first successful [[Pony Express]] run from [[Saint Joseph, Missouri]] to [[Sacramento, California]] begins, and is completed on [[April 13]].
+*[[1865]] - [[American Civil War]]: [[United States|Union]] forces capture [[Richmond, Virginia]], the capital of the break-away [[Confederate States of America]].
+*[[1882]] - [[American Old West]] outlaw [[Jesse James 1847|Jesse James]] is shot in the back and killed in [[Saint Joseph, Missouri]] by Robert Ford for a $5,000 reward.  
+*[[1885]] - [[Gottlieb Daimler]] is granted a [[Germany|German]] [[patent]] for his [[engine]] design.
+*[[1895]] - The [[libel]] trial instigated by [[Oscar Wilde]] against the [[John Sholto Douglas, 9th Marquess of Queensberry|Marquess of Queensbury]] begins, eventually resulting in Wilde's arrest, trial and imprisonment on charges of [[homosexuality]].
+*[[1896]] - The first publication of ''[[La Gazzetta dello Sport]]'' [[newspaper]] in [[Italy]].
+*[[1917]] - [[Vladimir Lenin]] arrives at Petrograd Station in Russia from exile, marking the beginning of Bolshevik leadership in the Russian Revolution.
+*[[1922]] - [[Joseph Stalin]] succeeds [[Vladimir Lenin|Vladimir Lenin]] as leader of the [[Soviet Union]].
+*[[1936]] - [[Richard Bruno Hauptmann]] is executed for the kidnapping and death of [[Lindbergh kidnapping|Charles Augustus Lindbergh III]], the baby son of Anne and world-famous pilot [[Charles Lindbergh]].
+*[[1941]] - [[Hungary|Hungarian]] and [[Germany|German]] troops march into [[Kingdom of Yugoslavia|Yugoslavia]].  
+*[[1942]] - [[World War II]]: [[Japan]]ese forces begin an all-out assault on the [[United States]] and [[Philippines | Filipino]] troops on the [[Bataan Peninsula]]. Bataan falls on [[April 9]] and the [[Bataan Death March]] began.
+*[[1946]] - [[Japan]]ese Lt. General [[Masaharu Homma]] is executed outside [[Manila]] in the [[Philippines]] for leading the [[Bataan Death March]].  
+*[[1948]] - [[President of the United States|President]] [[Harry Truman]] signs the [[Marshall Plan]] which authorizes $5 billion in aid for 16 countries.  
+*1948 - In [[Jeju]], [[South Korea]], locals simultaneously raid the island's police stations, marking the start of a civil-war-like period of violence and [[human rights abuses]] known as the [[Jeju massacre]].
+*[[1953]] - ''[[TV Guide]]'' debuts.  
+*[[1955]] - The [[American Civil Liberties Union]] announces it will defend [[Allen Ginsberg]]'s book ''[[Howl]]'' against [[obscenity]] charges.
+*[[1956]] - [[Elvis Presley]] sings &quot;[[Heartbreak Hotel]]&quot; on the ''Milton Berle Show'', with an estimated 25% of the [[United States]] population viewing.
+*[[1968]] - [[Simon and Garfunkel]] release the critically acclaimed album ''[[Bookends]]''.
+*1968 - [[Martin Luther King Jr.]] delivers his &quot;mountaintop&quot; speech.  
+*[[1969]] - [[Vietnam War]]: [[Vietnamization]] - U.S. Secretary of Defense [[Melvin Laird]] announces that the [[United States]] will start to &quot;Vietnamize&quot; the war effort.
+*[[1971]] - In [[Dublin]], [[Ireland]], [[Séverine (singer)|Séverine]] wins the [[Eurovision Song Contest]] for [[Monaco]] singing &quot;Un banc, un arbre, une rue&quot; (A bench, a tree, a street).
+*[[1972]] - The first ever [[mobile phone]] call is placed in [[New York City]]
+*[[1974]] - [[The Super Outbreak]] occurs, with 148 tornadoes affecting 13 states and 1 Canadian province in 18 hours, the biggest tornado outbreak in recorded history. The death toll is 315, with nearly 5,500 injured.
+*1974 - An [[F4]] class tornado rips through [[Monticello, Indiana]], killing 8 and causing $100 million in damage (the cornerstone of the city hall is later found in rural Maine), while another tornado strikes [[Brandenburg, Kentucky]], killing over 30 individuals.  
+*[[1975]] - [[Bobby Fischer]] refuses to play in a [[chess]] match against [[Anatoly Karpov]], giving Karpov the title.
+*[[1976]] - In [[The Hague]], [[Netherlands]], [[Brotherhood of Man]] wins the twenty-first [[Eurovision Song Contest]] for the [[United Kingdom]] singing &quot;Save Your Kisses For Me&quot;.
+*[[1986]] - [[International Business Machines|IBM]] unveils the [[PC Convertible]], their first [[laptop computer]].
+*[[1996]] - Suspected &quot;Unabomber&quot; [[Theodore Kaczynski]] is arrested at his [[Montana]] cabin.
+*1996 - An [[Air Force]] 737 carrying [[United States Secretary of Commerce]] [[Ron Brown (U.S. politician)|Ron Brown]] crashes in [[Croatia]], killing all 35 on-board, including Brown.
+*[[1997]] - [[Thalit massacre]] begins in [[Algeria]]; all but 1 of the 53 inhabitants of Thalit are killed by guerrillas.
+*[[2000]] - [[United States v. Microsoft]]: [[Microsoft]] is ruled to have violated [[United States]] [[antitrust]] laws by keeping &quot;an oppressive thumb&quot; on its competitors.
+*[[2004]] - [[Islamist]] [[terrorists]] involved in the [[11 March 2004 Madrid attacks]] are trapped by the police in their apartment and kill themselves with explosives.
+
+==Births==
+*[[1151]] - [[Igor Svyatoslavich]], Russian prince (d. [[1202]])
+*[[1245]] - King [[Philip III of France]] (d. [[1285]])
+*[[1367]] - King [[Henry IV of England]] (d. [[1413]])
+*[[1529]] - [[Michael Neander]], German mathematician and astronomer (d. [[1581]])
+*[[1593]] - [[George Herbert]], English poet and orator (d. [[1633]])
+*[[1643]] - [[Charles IV, Duke of Lorraine]], general of the Holy Roman Empire (d. [[1690]])
+*[[1683]] - [[Mark Catesby]], English naturalist (d. [[1749]])
+*[[1693]] - [[George Edwards]], English naturalist (d. [[1773]])
+*[[1715]] - [[John Hanson]], American delegate to the Continental Congress (d. [[1783]])
+*1715 - [[William Watson (scientist)|William Watson]], English physician and scientist (d. [[1787]])
+*[[1764]] - [[John Abernethy (surgeon)|John Abernathy]], English surgeon (d. [[1831]])
+*[[1769]] - [[Christian Gunther von Bernstorff]], Danish and Prussian statesman and diplomat (d. [[1835]])
+*[[1781]] - [[Swaminarayan]], The Supreme God (d. [[1830]])
+*[[1783]] - [[Washington Irving]], American author (d. [[1859]])
+*[[1814]] - [[Lorenzo Snow]], 5th president of [[Church of Jesus Christ of Latter-day Saints|The Church of Jesus Christ of Latter-day Saints]] (d. [[1901]])
+*[[1822]] - [[Edward Everett Hale]], American writer, (d. [[1909]])
+*[[1823]] - [[William Marcy Tweed]], American political boss (d. [[1878]])
+*[[1880]] - [[Otto Weininger]], Austrian philosopher (d. [[1903]])
+*[[1881]] - [[Alcide De Gasperi]], [[Prime Minister of Italy]] (d. [[1954]])
+*[[1885]] - [[Allan Dwan]], Canadian-born American film director (d. [[1981]])
+*[[1889]] - [[Grigoraş Dinicu]], Romanian composer and violinist (d. [[1949]])
+*[[1893]] - [[Leslie Howard]], English actor (d. [[1943]])
+*[[1895]] - [[Mario Castelnuovo-Tedesco]], Italian composer (d. [[1968]])
+*[[1898]] - [[George Jessel (actor)|George Jessel]], American comedian (d. [[1981]])
+*1898 - [[Henry Luce]], American publisher (d. [[1967]])
+*[[1904]] - [[Iron Eyes Cody]], American actor (d. [[1999]])
+*[[1913]] - [[Per Borten]], Premier of Norway (d. [[2005]])
+*[[1916]] - [[Herb Caen]], American newspaper columnist (d. [[1997]])
+*[[1921]] - [[Jan Sterling]], American actress (d. [[2004]])
+*[[1924]] - [[Marlon Brando]], American actor (d. [[2004]])
+*1924 - [[Doris Day]], American actress
+*[[1925]] - [[Tony Benn]], British politician
+*[[1926]] - [[Gus Grissom]], astronaut (d. [[1967]])
+*[[1928]] - [[Don Gibson]], American country musician (d. [[2003]])
+*1928 - [[Kevin Hagen]], American actor  (d. [[2005]])
+*[[1929]] - [[Miyoshi Umeki]], Japanese actress
+*[[1930]] - [[Lawton Chiles]], U.S. Senator from Florida and Governor of Florida (d. [[1998]])
+*1930 - [[Helmut Kohl]], [[Chancellor of Germany]]
+*[[1934]] - [[Jane Goodall]], English zoologist
+*[[1936]] - [[Scott LaFaro]], American musician (d. [[1961]])
+*[[1938]] - [[Jeff Barry]], American songwriter and record producer
+*[[1941]] - [[Eric Braeden]], German-born actor
+*1941 - [[Philippe Wynne]], American musician (d. [[1984]])
+*1941 - [[Jan Berry]], American musician ([[Jan and Dean]]) (d. [[2004]])
+*[[1942]] - [[Marek Perepeczko]], Polish actor (d. [[2005]])
+*1942 - [[Marsha Mason]], American actress
+*1942 - [[Wayne Newton]], American singer
+*1942 - [[Billy Joe Royal]], American singer
+*[[1943]] - [[Jonathan Lynn]], British actor and comedy writer
+*1943 - [[Richard Manuel]], Canadian musician and songwriter (d. [[1986]])
+*[[1944]] - [[Tony Orlando]], American musician
+*[[1948]] - [[Carlos Salinas]], [[President of Mexico]]
+*[[1949]] - [[Richard Thompson]], British musician and songwriter
+*1949 - [[Lyle Alzado]], American football player
+*[[1954]] - [[Elisabetta Brusa]], Italian composer
+*[[1956]] - [[Ray Combs]], American game show host and comedian (d. [[1996]])
+*[[1958]] - [[Alec Baldwin]], American actor
+*[[1959]] - [[David Hyde Pierce]], American actor
+*[[1961]] - [[Eddie Murphy]], American actor and comedian
+*[[1962]] - [[Mike Ness]], American musician ([[Social Distortion]])
+*[[1964]] - [[Bjarne Riis]], Danish cyclist
+*[[1968]] - [[Sebastian Bach]], Canadian musician ([[Skid Row (heavy metal band)|Skid Row]])
+*1968 - [[Charlotte Coleman]], British actress (d. [[2001]])
+*[[1972]] - [[Jennie Garth]], American actress
+*[[1973]] - [[Matthew Ferguson]], Canadian actor
+*[[1975]] - [[Michael Olowokandi]], Nigerian basketball player
+*[[1976]] - [[Drew Shirley]], American musician ([[Switchfoot]])
+*1976 - [[Will Mellor]], British actor
+*[[1978]] - [[G. M. Palmer]], American poet and editor
+*[[1979]] - [[Daniel Lane]], British music journalist
+*[[1982]] - [[Fler]], German rapper
+*[[1986]] - [[Amanda Bynes]], American actress and show host
+
+==Deaths==
+*[[33]] - [[Jesus]] (b. [[1]]), [[Christian]] icon, believed to have conquered death on [[5 April]], [[33]] ([[Easter Sunday]])
+*[[963]] - [[William III of Aquitaine|William III, Duke of Aquitaine]] (b. [[915]])
+*[[1287]] - [[Pope Honorius IV]]
+*[[1350]] - [[Eudes IV, Duke of Burgundy]] (b. [[1295]])
+*[[1606]] - [[Charles Blount, 1st Earl of Devon]], English politician (b. [[1563]])
+*[[1680]] - [[Shivaji]], founder of the Maratha Empire (b. [[1630]])
+*[[1682]] - [[Bartolomé Estéban Murillo]], Spanish painter (b. [[1618]])
+*[[1691]] - [[Jean Petitot]], Swiss enamel painter (b. [[1608]])
+*[[1695]] - [[Melchior d'Hondecoeter]], Dutch painter
+*[[1717]] - [[Jacques Ozanam]], French mathematician (b. [[1640]])
+*[[1728]] - [[James Anderson (lawyer)|James Anderson]], Scottish lawyer (b. [[1662]])
+*[[1792]] - [[George Pocock]], British admiral (b. [[1706]])
+*1792 - [[John Montagu, 4th Earl of Sandwich]], English statesman (b. [[1718]])
+*[[1827]] - [[Ernst Chladni]], German physicist (b. [[1856]])
+*[[1849]] - [[Juliusz Słowacki]], Polish poet (b. [[1809]])
+*[[1868]] - [[Franz Berwald]], Swedish composer and inventor (b. [[1796]])
+*[[1882]] - [[Jesse James 1847|Jesse James]], American outlaw (b. [[1847]])
+*[[1897]] - [[Johannes Brahms]], German composer (b. [[1833]])
+*[[1901]] - [[Richard D'Oyly Carte]], British impresario (b. [[1844]])
+*[[1932]] - [[Wilhelm Ostwald]], German chemist, [[Nobel Prize]] laureate (b. [[1853]])
+*[[1936]] - [[Bruno Hauptmann]], German killer of Charles Lindbergh III (b. [[1899]])
+*[[1950]] - [[Kurt Weill]], German composer (b. [[1900]])
+*[[1965]] - [[Ernst Kirchweger]], Austrian communist and resistance fighter
+*[[1971]] - [[Joseph Valachi]], American gangster (b. [[1904]])
+*[[1972]] - [[Ferde Grofé]], American composer (b. [[1882]])
+*[[1982]] - [[Warren Oates]], American character actor (b. [[1928]])
+*[[1986]] - [[Richard Manuel]], Canadian musician ([[The Band]]) (b. [[1943]])
+*1986 - [[Peter Pears]], English tenor (b. [[1910]])
+*[[1987]] - [[Tom Sestak]], American football player (b. [[1936]])
+*[[1990]] - [[Sarah Vaughn]], American singer (b. [[1924]])
+*[[1991]] - [[Graham Greene]], English writer (b. [[1904]])
+*1991 - [[Charles Goren]], American bridge player, writer, and columnist (b. [[1901]])
+*[[1993]] - [[Pinky Lee]], American children's television host (b. [[1907]])
+*[[1996]] - [[Ron Brown (U.S. politician)|Ron Brown]], U.S. Secretary of Commerce (b. [[1941]])
+*1996 - [[Carl Stokes]], Mayor of Cleveland, Ohio (b. [[1927]])
+*[[1998]] - [[Rob Pilatus]], American entertainer and criminal ([[Milli Vanilli]]) (b. [[1965]])
+*[[2000]] - [[Terence McKenna]], American writer and philosopher (b. [[1946]])
+*[[2002]] - [[Frank Tovey]] (aka [[Fad Gadget]]), British singer and musician (b. [[1956]])
+*[[2005]] - [[Tony Croatto]], Italian-born singer (b. [[1940]])
+
+==Holidays and observances==
+In [[Iran]], people play jokes on each other on April 3, the 13th day of the [[Persian calendar]] new year ([[Norooz]]). This day is called &quot;Sizdah bedar&quot; (Out-door thirteen).  It is believed that people should go out on this date in order to escape the [[unlucky number|bad luck of number]] [[13 (number)#As lucky, unlucky, or significant number|13]].
+
+==External links==
+* [http://news.bbc.co.uk/onthisday/hi/dates/stories/april/3 BBC: On This Day]
+* [http://www.tnl.net/when/4/3 Today in History: April 3]
+
+----
+
+[[April 2]] - [[April 4]] - [[March 3]] - [[May 3]] -- [[historical anniversaries|listing of all days]]
+
+{{months}}
+
+[[af:3 April]]
+[[ar:3 إبريل]]
+[[an:3 d'abril]]
+[[ast:3 d'abril]]
+[[bg:3 април]]
+[[be:3 красавіка]]
+[[bs:3. april]]
+[[ca:3 d'abril]]
+[[ceb:Abril 3]]
+[[cv:Ака, 3]]
+[[co:3 d'aprile]]
+[[cs:3. duben]]
+[[cy:3 Ebrill]]
+[[da:3. april]]
+[[de:3. April]]
+[[et:3. aprill]]
+[[el:3 Απριλίου]]
+[[es:3 de abril]]
+[[eo:3-a de aprilo]]
+[[eu:Apirilaren 3]]
+[[fo:3. apríl]]
+[[fr:3 avril]]
+[[fy:3 april]]
+[[fur:3 di Avrîl]]
+[[ga:3 Aibreán]]
+[[gl:3 de abril]]
+[[ko:4월 3일]]
+[[hr:3. travnja]]
+[[io:3 di aprilo]]
+[[id:3 April]]
+[[ia:3 de april]]
+[[ie:3 april]]
+[[is:3. apríl]]
+[[it:3 aprile]]
+[[he:3 באפריל]]
+[[jv:3 April]]
+[[ka:3 აპრილი]]
+[[csb:3 łżëkwiôta]]
+[[ku:3'ê avrêlê]]
+[[lt:Balandžio 3]]
+[[lb:3. Abrëll]]
+[[li:3 april]]
+[[hu:Április 3]]
+[[mk:3 април]]
+[[ms:3 April]]
+[[nap:3 'e abbrile]]
+[[nl:3 april]]
+[[ja:4月3日]]
+[[no:3. april]]
+[[nn:3. april]]
+[[oc:3 d'abril]]
+[[pl:3 kwietnia]]
+[[pt:3 de Abril]]
+[[ro:3 aprilie]]
+[[ru:3 апреля]]
+[[se:Cuoŋománu 3.]]
+[[sq:3 Prill]]
+[[scn:3 di aprili]]
+[[simple:April 3]]
+[[sk:3. apríl]]
+[[sl:3. april]]
+[[sr:3. април]]
+[[fi:3. huhtikuuta]]
+[[sv:3 april]]
+[[tl:Abril 3]]
+[[tt:3. Äpril]]
+[[te:ఏప్రిల్ 3]]
+[[th:3 เมษายน]]
+[[vi:3 tháng 4]]
+[[tr:3 Nisan]]
+[[uk:3 квітня]]
+[[ur:3 اپریل]]
+[[wa:3 d' avri]]
+[[war:Abril 3]]
+[[zh:4月3日]]
+[[pam:Abril 3]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Ailuropoda melanoleuca</title>
+    <id>2280</id>
+    <revision>
+      <id>15900710</id>
+      <timestamp>2003-06-02T08:17:09Z</timestamp>
+      <contributor>
+        <username>Tannin</username>
+        <id>6169</id>
+      </contributor>
+      <comment>revert to point at the entry - recovering from clumsy and unwarranted cut &amp; paste move</comment>
+      <text xml:space="preserve">#REDIRECT [[Giant Panda]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Alopex lagopus</title>
+    <id>2281</id>
+    <revision>
+      <id>17753454</id>
+      <timestamp>2005-06-28T11:37:01Z</timestamp>
+      <contributor>
+        <username>Tannin</username>
+        <id>6169</id>
+      </contributor>
+      <minor />
+      <text xml:space="preserve">#REDIRECT [[Arctic Fox]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Alexis Korner</title>
+    <id>2282</id>
+    <revision>
+      <id>41007352</id>
+      <timestamp>2006-02-24T12:58:22Z</timestamp>
+      <contributor>
+        <username>DabMachine</username>
+        <id>922466</id>
+      </contributor>
+      <minor />
+      <comment>disambiguation from [[Radio 1]] to [[BBC Radio 1]] - ([[WP:DPL|You can help!]])</comment>
+      <text xml:space="preserve">'''Alexis Korner''' ([[April 19]], [[1928]] Paris - [[January 1]], [[1984]] London), was an English [[blues music]]ian. 
+
+Korner is probably better remembered as a networker and blues historian alhough he was a proficient guitarist and singer himself. Often referred to as &quot;the father of British blues&quot;, Korner was instrumental in bringing together various English blues musicians, such as [[John Mayall]] as well as [[Brian Jones]], [[Mick Jagger]] and [[Keith Richards]], who went on to form the [[Rolling Stones]].  
+
+He also brought previously unknown American blues artists to England to perform. There is an apocryphal story that the Rolling Stones went to stay at Korner's house late one night, in the early '60s, after a performance. They entered in the accepted way, by climbing in through the kitchen window, to find [[Muddy Waters]]'s band sleeping on the kitchen floor.
+
+Always a blues purist, Korner criticised better-known British blues musicians, during the blues boom of the late '60s, for their blind adherence to [[Chicago blues]], as if the music came in no other form.  
+
+Ironically, he would have his greatest commercial success in the early [[1970s]] with a [[jazz-rock]] band
+called [[C. C. S. (pop group)|C. C. S.]] - short for ''The Collective Consciousness Society'', formed with musical director [[John Cameron]], singer [[Peter Thorup]] and record producer [[Mickie Most]].  They had hits with &quot;[[Walkin']]&quot;, &quot;[[Tap Turns on the Water]]&quot;, &quot;[[Brother (song)|Brother]]&quot; which later became the theme tune to the Top 20 (later Top 40) on [[BBC]] [[BBC Radio 1|Radio 1]], &quot;[[The Band Played the Boogie]]&quot;, and the best-remembered, an instrumental version of [[Led Zeppelin]]'s &quot;[[Whole Lotta Love]]&quot;. This version was used for many years as the theme music for the [[television]] show &quot;[[Top Of The Pops]]&quot;.  
+
+After they disbanded in 1974 he formed another group, [[Snape (group)|Snape]].  In his last years, he turned more to broadcasting, and presented a weekly blues and soul show for [[BBC]] [[BBC Radio 1|Radio 1]].
+
+{{Listen|filename=CCS - Whole Lotta Love excerpt.ogg|title=CCS - Whole Lotta Love excerpt|description=An excerpt from the C. C. S. version of ''Whole Lotta Love''}}
+
+==External links==
+*[http://alexis-korner.net Alexis Korner website] 
+*[http://www.radiorewind.co.uk/Alexis_Korner_page.htm Alexis Korner page at Radio Rewind]
+
+[[Category:1928 births|Korner, Alexis]]
+[[Category:1984 deaths|Korner, Alexis]]
+[[Category:English musicians|Korner, Alexis]]
+
+[[de:Alexis Korner]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Armoured personnel carrier</title>
+    <id>2283</id>
+    <revision>
+      <id>40563908</id>
+      <timestamp>2006-02-21T13:28:40Z</timestamp>
+      <contributor>
+        <username>Bastin8</username>
+        <id>154626</id>
+      </contributor>
+      <minor />
+      <comment>United Kingdom</comment>
+      <text xml:space="preserve">[[Image:M113.jpg|thumb|right|The [[M113]], one of the most common tracked APCs, on duty during the [[Vietnam War]].]]
+
+'''Armoured personnel carriers''' (APCs) are light [[armoured fighting vehicle]]s for the transport of [[infantry]].  They usually have only a [[machine gun]] although variants carry [[recoilless rifle]]s, [[anti-tank guided missile]]s (ATGMs), or [[mortar (weapon)|mortar]]s.  They are not really designed to take part in a direct-fire battle, but to carry the troops to the battlefield safe from [[shrapnel]] and [[ambush]]. They may have [[wheel]]s or [[Caterpillar track|tracks]]. Examples include the American [[M113]] (tracked), the [[United Kingdom|British]] [[FV 432 AFV|FV 432]] (tracked), the [[France|French]] [[Véhicule de l'Avant Blindé|VAB]] (wheeled), the [[Germany|German]] [[Boxer MRAV]] (wheeled) and the Soviet [[BTR-60 |BTR]] (wheeled).
+
+==History==
+[[Image:Bt7 6.jpg|thumb|right|Before the advent of APCs, some forces practised very dangerous [[tank desant]] tactics]]
+
+During [[World War I]], when the [[tank]] was developed, the British [[Mark I (tank)|Mark V]] tank was designed with a small passenger compartment to carry troops.  By some definitions this can be considered the first armoured personnel carrier.  The first specialised APC was the [[Mark IX tank|Mark IX]] of [[1918]].
+
+Often, APCs were simply armoured cars with the capacity for carrying troops, but they evolved into purpose-built vehicles to suit the demands of motorised warfare from [[World War II]]. 
+
+In [[1944]], the commander of [[2nd Canadian Corps]], General [[Guy Simonds]], ordered the conversion of 72 [[United States|US]]-produced [[M7 Priest]] self-propelled [[howitzer]]s to personnel carriers.  They were due for replacement anyway, as the howitzer barrels were worn out.  The howitzer was removed, and the resulting hole was plugged with whatever steel was available.  The vehicle was called [[Kangaroo (armoured personnel carrier)|Kangaroo]], after the workshop which did the conversion. Later in the war Canadian-built [[Ram tank|Ram]] tanks were used as a basis for the majority of conversions, as they were then obsolete and the original Kangaroos were worn out.
+
+After the war different specialised APCs were developed.  The United States developed a series of tracked vehicles, culminating in the M113 &quot;box on tracks&quot;, of which 80,000 were made.  The [[Soviet Union]] developed the wartime [[BTR-40]] into a series of 8-wheeled APC.
+
+At the end of the [[1980s]], [[Israel]] converted captured [[T-55]] tanks to APCs, reminiscent of WWII conversions.  The result is one of the best protected APCs in the world, called [[IDF Achzarit]].
+
+==Technology==
+[[Image:VAB armoured personnel carrier DSC00846.jpg|right|thumb|A French VAB, one of the most common wheeled APCs]]
+
+Most armoured personnel carriers use a [[diesel engine]] comparable to that used in a large [[truck]] or in a typical city [[bus]] (APCs are often known to troops as 'Battle Taxis' or 'Battle Buses').  The M113 for instance used the same engine as the standard [[General Motors]] urban bus.  A single M113 moving at top speed generates as much noise as a General Motors urban bus moving at top speed.  However, the typical armoured personnel carrier can carry only six to ten soldiers while a typical urban bus can carry thirty to fifty seated passengers, and hundreds when standing passengers are included.
+
+Most APCs are amphibious.  Usually tracked APCs are powered by their tracks in the water, and wheeled APCs have propellors or [[water jet]]s.  Preparations for amphibious operations usually comprises checking the integrity of the hull and folding down a trim wane in front.  Swimming required fairly still waters, and good entry and exit points.  Speed in water is typically 3-6 km/h.
+
+Armour on APCs are usually simple steel or [[aluminium]] armour, sufficient for protection against small arms fire and most shell fragments.  Just about any type of anti-tank weapon can defeat the armour of an APC.
+
+The usual armament for an APC is a 12.7 (.50) or 14.5 mm heavy [[machine gun]].  This is mounted on top of the vehicle, either on a simple [[pintle mount]], sometimes with a gun shield, or a small turret.  Sometimes an automatic [[grenade launcher]] is used instead.
+
+==The APC in action==
+[[Image:BTR-80 and Bradley.jpg|right|thumb|APC vs. IFV: [[United States|US]] [[M2 Bradley]] IFV on the left and [[Russia|Russian]] [[BTR-80]] APC on the right]]
+[[Image:Stryker deployment.jpg|right|thumb|US infantrymen de-bussing from a [[Stryker]] wheeled APC.  Note the lowered ramp for easy access.]]
+
+[[Romania]]n Transporter Auto Blindat APCs that made infamous front-line news in 1989 were mostly eight-wheeled, massive Romanian clones of the Soviet [[BTR-60]] APC. Soldiers hated this machine, with uncomfortable access from above and heavy latches that seemed designed to snap one's fingers off. Limited visibility and clumsy manoeuvrability in an urban environment might have contributed (along with bad will, of course) to the numbers of deaths through crushing during the [[Romanian Revolution]].
+
+The idea of the APC has arrived in the modern era to become the [[IFV]], from which troops can fight, firing their weapons from ports in the vehicle, instead of just being transported by it; examples being the US [[M2 Bradley]] or Russian [[BMP-1|BMP]] series. 
+
+Actual combat experience has however shown that infantry cannot fight effectively from their vehicle and a mounted attack is practically suicidal. As a result, most infantry vehicles no longer have firing ports; most of those on the M2 Bradley for example have been covered over by additional armour protection. They have been omitted completely from newer designs. As a result the main distinction between an APC and IFV is now simply that an IFV mounts an automatic cannon of 20-40mm calibre for heavier fire support and anti armour capability, while an APC is armed only with machine guns. 
+
+Many APC designs have been converted to IFVs by the addition of such an automatic cannon, and many chassis’s are produced in both machine gun and grenade launcher armed APC and cannon armed IFV form. The reason for doing this may be cost, or the need for more interior space on some vehicles, as automatic cannon and their ammunition supply may reduce the number of infantry that can be carried.
+
+== See also==
+*[[Infantry fighting vehicle]]
+
+[[Category:Armored fighting vehicles by type]]
+[[Category:Armoured personnel carriers|*]]
+
+[[da:Pansret mandskabsvogn]]
+[[de:Transportpanzer]]
+[[he:נגמ&quot;ש]]
+[[nl:Armoured personnel carrier]]
+[[ja:装甲兵員輸送車]]
+[[no:Pansret personellkjøretøy]]
+[[pl:Transporter opancerzony]]
+[[pt:Veículo blindado de transporte de pessoal]]
+[[sl:Oklepni transporter]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Assault gun</title>
+    <id>2284</id>
+    <revision>
+      <id>40549573</id>
+      <timestamp>2006-02-21T10:11:17Z</timestamp>
+      <contributor>
+        <username>Bukvoed</username>
+        <id>126931</id>
+      </contributor>
+      <comment>/* World War II */ some minor additions and rephrasing; and BTW SU-85 was a tank destroyer, not an assault gun</comment>
+      <text xml:space="preserve">An '''assault gun''' is a [[gun]] or [[howitzer]] mounted on a motor vehicle or armored chassis, designed for use in the [[direct fire]] role in support of [[infantry]] when attacking other infantry or fortified positions.
+
+Historically the custom-built fully armored assault guns usually mounted the gun or howitzer in a fully enclosed casemate on a tank chassis. The use of a casemate instead of a turret limited these weapons' field of fire, but provided a simpler construction that was cheaper to build and less prone to mechanical breakdowns. The increased space and reduced weight of the turretless design also allowed mounting a larger weapon and providing heavier frontal armor on any given chassis, and in most cases these turretless vehicles also presented a lower profile as a target for the enemy.
+
+==History==
+
+===World War II===
+[[Image:KW-2 1940.jpg|thumb|left|250px|Soviet [[KV-2]] &quot;Heavy Assault Tank&quot; was really an assault gun, 1940.]]
+
+Assault guns were primarily used during [[World War II]], in the hands of the [[Germany|Germans]] and [[Soviet Union|Soviets]]. Early in the war the Germans began to create makeshift assault guns by mounting their infantry support weapons on the bed of a truck or on obsolete [[tank]]s with the turret removed. Later in the war both the Germans and the Soviets introduced fully armored purpose-built assault guns into their arsenals.
+
+Early on the Soviets built the KV-2, a variant of the [[KV-1]] heavy tank with a short-barreled 152mm howitzer mounted in an oversized turret. They later produced a very successful series of increasingly powerful turretless assault guns on the KV, the [[SU-76]], [[SU-122]], and the heavy [[SU-152]], which were followed by the [[ISU-122]] and [[ISU-152]] on the newer [[Iosif Stalin tank|IS]] heavy tank chassis.
+
+[[Image:StugIII at Kursk.jpg|thumb|right|250px|German [[StuG III]] with high-velocity 75mm gun, 1943.]]
+
+The primary German assault gun was the [[Sturmgeschütz III]] (StuG III). Armed with a high-velocity dual-purpose 75mm gun, late production StuG III variants blurred the line between assault guns and [[tank destroyer]]s. The Germans also built a number of other fully armored turretless assault guns, including the [[StuG IV]], [[Sturmgeschütz_III#Variants|StuH 42]], [[Brummbär]], [[Sturmtiger]]. The latter two were very heavy vehicles, built only in small quantities.
+
+Battalions of assault guns, usually StuG IIIs, commonly replaced the intended panzer battalion in the German [[Panzergrenadier|panzergrenadier divisions]] due to the chronic shortage of tanks, and were sometimes used as makeshifts even in the [[panzer division]]s. Independent battalions were also deployed as 'stiffeners' for infantry divisions, and the StuG III's anti-tank capabilities contributed much to the German's ability to draw out the war long after they had lost the strategic initiative.
+
+=== Postwar use ===
+
+In the post-[[World War II|WWII]] era a second use was envisioned for the assault gun, as a light-weight air-deployable direct fire weapon for use with airborne troops. Current weapons were either based on [[jeep]]s or small [[Caterpillar track|tracked]] vehicles and the airborne troops thus always fought at a distinct disadvantage in terms of heavy weapons.
+
+The US was the first to build an assault gun in this category, the 152mm armed [[M551 Sheridan]]. The Sheridan's gun was a low-velocity weapon suitable in the assault role, but with the addition of the [[Shillelagh missile]] could double in the anti-tank role as well. The Sheridan was generally considered a failure however, and largely detested by its crews.
+
+An attempt to address the Sheridan's problems and provide the airborne divisions with a modern weapon system developed into the [[M8 Armored Gun System]] (or ''AGS''). However the AGS was continually stung with budget cuts and program changes, and was never produced. Instead a wheeled vehicle based on the standard LAV III wheeled chassis is being deployed with the 105mm gun as the [[Stryker]], with similar characteristics as the [[Centauro]] Wheeled Tank Destroyer of the [[Italian army|Italian Army]] and the French [[AMX 10 RC]].
+
+Another country to 'retry' the assault gun after [[World War II]] was Sweden with the [[Stridsvagn_103|Stridsvagn 103]], developped in the 50's. After minor modifications, it came into service in 1966 and was used untill phased it in 1997 with the arrival of the [[Leopard II]].
+
+== See also ==
+
+* [[Tank destroyer]]
+* [[Armored fighting vehicle]]
+
+[[Category:Assault guns]]
+
+[[de:Sturmgeschütz]]
+[[nl:Gemechaniseerd geschut]]
+[[ja:突撃砲]]
+[[no:Stormkanon]]
+[[pl:Sturmgeschütz]]
+[[sk:Útočné delo]]
+[[fi:Rynnäkkötykki]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Anti-tank vehicles</title>
+    <id>2285</id>
+    <revision>
+      <id>15900715</id>
+      <timestamp>2004-12-12T02:25:13Z</timestamp>
+      <contributor>
+        <username>Aranel</username>
+        <id>90651</id>
+      </contributor>
+      <minor />
+      <comment>Fix Double Redirect - [[WP:WS|Please return the favour by clicking here to fix someone else's Wiki syntax]].</comment>
+      <text xml:space="preserve">#REDIRECT [[Tank destroyer]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Tank destroyer</title>
+    <id>2286</id>
+    <revision>
+      <id>41984953</id>
+      <timestamp>2006-03-03T01:20:23Z</timestamp>
+      <contributor>
+        <ip>68.121.241.72</ip>
+      </contributor>
+      <comment>changed the sentence: &quot;...which shared component with the IS-2 heavy tank&quot; to components instead of component</comment>
+      <text xml:space="preserve">A self-propelled anti-tank gun, or '''tank destroyer''', is a type of [[armoured fighting vehicle]].  Tank destroyers are used primarily to provide [[antitank]] support for [[infantry]] or [[tank]] units, in [[defence (military) | defensive]] or [[withdrawal (military) |withdrawal]] operations. They may mount a high-velocity anti-tank gun or sometimes an [[antitank guided missile]] launcher, or ATGM.
+
+Tank destroyers cannot fulfil the many roles of tanks; they are much less flexible, and usually lack a strong anti-infantry capability.  But they are much less expensive to manufacture, maintain, and resupply than tanks.
+
+Gun-armed tank destroyers have been largely supplanted by the more general-purpose tanks since Second World War, but lightly-armoured ATGM carriers are used for supplementary long-range antitank capabilities.
+
+== World War II ==
+
+[[Image:ISU-122 skos RB.jpg|thumb|350px|Soviet [[ISU-122]] tank destroyer with Polish Army markings]]
+
+Dedicated antitank vehicles made their first major appearance in [[the Second World War]], as combatants developed effective armoured vehicles and tactics.
+
+These tank destroyers fell broadly into two categories. Some were designed to be faster and cheaper than medium tanks while still able to destroy heavy armour at long range. Some of these designs were clearly expedients rushed into production. The second design strategy was to create heavily-armoured vehicles that were more effective tank destroyers than enemy tanks.
+
+[[Nazi Germany|German]] and [[Soviet Union|Soviet]] designs mounted anti-tank guns, with limited traverse in turretless hulls.  The results were smaller, lighter, and simpler to build than tanks, but could carry larger guns.   This design methodology was used by both forces to provide heavier anti-tank capability at lower cost, during the rapid up-armoring of all AFVs that took place during the war.
+
+For instance, the German [[Panzer I]] light tank was obsolete before the war even started, with thin armor and only machine guns for armament. Yet it was forced into battle during the invasion of [[Poland]], where it was found to be a death trap. Before the invasion of [[France]], 202 were rebuilt as [[Panzerjäger I]] self-propelled 47mm anti-tank guns. Soon the same sort of thing happened to [[Panzer II]] tanks during [[Operation Barbarossa]]: captured Soviet 76.2mm anti-tank guns were mounted on [[Panzer II]] chassis, producing [[Marder II]] anti-tank guns. The most common mounting was a German 75mm antitiank gun on the Czech [[Panzer 38(t)]] chassis to produce the [[Marder III]]. 
+
+Whereas the [[Panzerjäger]]s (&quot;tank hunters&quot;) were based on the rebuilt chassis of obsolescent tanks, dedicated [[Jagdpanzer]] (&quot;hunting tank&quot;) versions of tanks were developed later in the war.  The [[Jagdpanther]] on the [[Panther tank]]'s chassis is considered the best of the Jagdpanzers. This vehicle mounted the L/71 version of the [[88mm gun]] on a reliable, highly mobile, well-armored chassis. The Soviets produced the 85mm [[SU-85]] and 100mm [[SU-100]] self-propelled guns based on the same chassis as the [[T-34]] medium tank, as well as the 122mm [[ISU-122]] and 152mm [[ISU-152]] which shared components with the [[IS-2]] heavy tank.  In 1943, the Soviets also shifted all production of light tanks like the [[T-70]] to much simpler and better-armed [[SU-76]] self-propelled guns, which used the same drive train.
+
+The Germans became side-tracked into production of large numbers of tank-destroyers because they could be produced more cheaply than full tanks.   
+
+=== US Army tank destroyer doctrine ===
+
+[[U.S.]] and derivative [[United Kingdom|British]] designs were very different in conception. U.S. doctrine was based on the need to defeat German [[blitzkrieg]] tactics. U.S. units expected to be faced with large numbers of German tanks attacking on relatively narrow fronts. In actual practice, such attacks rarely happened. In pre–Second World War planning, U.S. tanks were not intended to fight enemy tanks directly. Instead they were dedicated to the roles of infantry support and exploitation in a fast moving battle. In order to deal with the enemy tanks U.S. forces would instead rely on separate tank destroyer units, which could deal with armor at long range.
+
+The U.S. tank destroyer designs were intended to be very mobile and heavily armed. Most retained a turret, but left it open on top both to save weight and to accommodate a larger gun. The earliest expedient design was an [[M3 Half-track|M3 half-track]] mounting an M1897 75mm gun in a limited-traverse mount. The larger guns required a counterweight at rear of the turret, which can be seen on designs like the 3-inch gun [[M10 Wolverine]] and the 90 mm gun [[M36 Jackson]]. The [[M18 Hellcat|M18]] came closer to the U.S. ideal; the vehicle was very fast, small, and mounted a 76mm gun in a turret. The open top made these particularly vulnerable to artillery, air, and infantry assault, and the very idea of independent anti-tank groups was found unworkable. 
+
+By [[1944]], a number of the &quot;basic&quot; [[Sherman tank|Sherman]]s in British use were being converted to [[Sherman Fireflies]] by adding [[17 pounder]] guns—giving each platoon of Shermans a dedicated anti-tank gun. In British service, 17-pounders were also mounted M10 Wolverine (&quot;Achilles&quot;) and [[Archer (tank destroyer)|Archer]] tank destroyers in the [[Comet tank|Comet]], the [[Cruiser Mk VIII Challenger|Challenger]] and the experimental [[Black Prince (tank)|Black Prince]] tanks.
+
+Virtually every U.S. Infantry Division had an attached battalion of tank destroyers, and frequently also a tank battalion. In practice the two types of units were used interchangeably. In effect, the U.S. Army had a mix of vehicles that were either under-armed (the tanks) or under-armored (the tank destroyers). At the end of the war, the arrival of the more balanced [[M26 Pershing]] heavy tank design showed that the lesson had been learnt.
+
+== Post–World War II development ==
+
+In the face of the Warsaw Pact, a general need for extra firepower was identified. In the 1950s, the UK produced the Charioteer to beef up the tank regiments, mounting a 20 pounder gun in an oversize turret on the Cromwell tank hull - it lacked the all round capability of the Centurion tank.
+
+With the development of flexible ATGMs which can be installed on almost any vehicle in the [[1960s]], the concept of the tank destroyer has waned.  
+With the weight of main battle tanks growing to the forty to seventy-tonne range, airborne forces were unable to deploy reasonable antitank forces. The result was a number of attempts to make a light vehicle, including the conventional [[ASU-85]], the recoilless rifle–armed [[Ontos]], and missile-armed [[Malkara missile#FV1620 Humber Hornet|Hornet Malkara]] armoured car and [[M551 Sheridan|Sheridan]] light tank.
+
+==Modern tank destroyers==
+Many forces' [[IFV]]s carry ATGMs in every infantry platoon, and attack [[helicopter]]s have also added antitank capability to the modern battlefield.  But there are still dedicated antitank vehicles with very heavy long-range missiles, and ones intended for airborne use. 
+
+[[Image:NM142 x 3.jpg|thumb|250px|A Norwegian antitank platoon equipped with [[NM142]] TOW missile launchers]]
+
+There have also been dedicated antitank vehicles built on ordinary [[armoured personnel carrier]] or [[armoured car]] chassis. Examples include the U.S. M901 &quot;Improved TOW Vehicle&quot; and the [[Norway|Norwegian]] [[NM142]], both on an [[M113]] chassis, several [[Soviet]] ATGM launchers based on the [[BRDM]] reconnaissance car, and the [[Germany|German]] [[Raketenjagdpanzer]] series built on the chassis of the [[HS 30]] and [[Marder (IFV)|Marder]] IFV.
+
+A [[United States Army|US Army]] mechanized infantry battalion has four infantry companies with TOW missile–armed [[M2 Bradley |Bradley IFVs]] and can bring a large concentration of accurate and lethal fire to bear on an attacking enemy unit that uses AFVs.
+
+Some gun-armed tank destroyers continue to be used.  The German army had specialized [[Kanonenjagdpanzer]], similar in design to the WWII tank destroyers, from the mid-1960s until the 1980s.  [[China]] has developed the [[PTL02]] tank destroyer. This wheeled assault tank destroyer armed with a 100mm rifled gun was developed by NORINCO for the PLA new light (rapid reaction) mechanised infantry divisions. The vehicle has a three-man turret derived from the [[Type 96  |Type 88]] MBT, and a 6×6 wheeled chassis based on the [[WZ551]] APC. 
+
+== References ==
+* Harry Yeide, (2005) ''The Tank Killers: A History of America's World War II Tank Destroyer Force.'' Havertown, PA: Casemate. ISBN 1-9320-3326-2
+
+[[Category:Tank destroyers|*]]
+
+[[cs:St%C3%ADha%C4%8D tank%C5%AF]]
+[[de:Panzerjäger]]
+[[nl:tankjager]]
+[[no:Panserjager]]
+[[ja:駆逐戦車]]
+[[pl:Niszczyciel czołgów]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Armored car</title>
+    <id>2287</id>
+    <revision>
+      <id>41466744</id>
+      <timestamp>2006-02-27T15:15:13Z</timestamp>
+      <contributor>
+        <ip>85.103.141.195</ip>
+      </contributor>
+      <text xml:space="preserve">An '''armored car''' ( or '''armoured car''' in [[British English]]) is one of several types of wheeled armoured vehicles: a civilian bullet-proof limousine, a military wheeled armored vehicle, or a special-purpose armored vehicle, for example for transporting valuables.
+
+==Military armoured cars==
+[[Image:French VBL DSC00823.jpg|thumb|right|A [[France|French]] [[VBL]] reconnaissance vehicle.]]
+A military '''armoured car''' is a type of [[armoured fighting vehicle]] having [[wheel]]s (from four to eight large off-road wheels) instead of [[Caterpillar track|tracks]], and usually light [[vehicle armour|armor]]. Armoured cars are typically inexpensive and have superior speed and range compared to more heavily armoured military vehicles.  Their normal use is for [[reconnaissance]], command, control, and communications (liaison between forward units). They may have a [[machine gun]], an [[autocannon]], a small gun, or may even be unarmed. 
+[[Image:Oconnell-street-fighting-1.jpg|thumb|left|150px|A Rolls Royce armoured car in action in street fighting on [[Dublin]]'s [[O'Connell Street]] during the [[Irish Civil War]].]]
+
+At the beginning of the twentieth century a number of military armoured vehicles were manufactured by adding armour and weapons to existing vehicles: [[tractor|armoured tractors]], armoured cars, and [[armoured train]]s are known.  Most of the early designs were a large car chassis to which an body made of steel plates had been added.  A spectacularly impractical early armoured ‘car’ was the [[Russia]]n [[Tsar Tank]] of 1915, a sort of tricycle with nine-metre wheels.
+
+Armoured cars have their use in peacekeeping or internal security duties where their appearance is less confrontational or threatening than tanks, their size and mobility fits better with an urban environment with good roads. 
+
+[[Image:Armoured_Car_Korfanty_1920.jpg|thumb|300px|right|Polish armoured car ''[[Korfanty]]'' in 1920]]
+
+See also [[List of armoured cars]].
+
+==Civilian armoured cars==

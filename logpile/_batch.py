@@ -75,11 +75,10 @@ class Context:
         self.matchers = [MatchModel() for _ in range(rows)] if codec.match else None
 
     def probs(self, tokens):
-        window, keep = self.codec.window, self.codec.keep
+        window = self.codec.window
         if window is not None and self.history and len(self.history[0]) >= window:
-            s = self.codec.sink  # attention sink: the first s fed tokens stay in every rebuilt context
-            self.history = [h[:s] + h[len(h) - (keep - 1 - s):] for h in self.history]
-            self.cache = self.codec._prefill(self.history)
+            # keep the first `sink` (attention sink) and the last keep - 1 - sink fed tokens: prefill or shift (codec._slide)
+            self.history, self.cache = self.codec._slide(self.history, self.cache)
         if self.cache is None:
             self.cache = PreallocCache()
         pdfs, self.cache = self.codec._probs_batch(tokens, self.cache)

@@ -1,0 +1,2 @@
+# eval check of train_scratch.py with the parallel ordered loader
+smoke_evalcheck2	--epochs 1
