@@ -1,5 +1,0 @@
-# score01: upstream checkpoints on data-5 (check) and the whole stream, loss by position in the article
-d5_6mq4	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown
-d5_6m	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/6m.tch --config training_recipes.train_6m
-d5_8m	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/8m.tch --config training_recipes.train_6m --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(16))" --set "mlp_weight_sharing_pattern=list(range(16))" --set "kimi_linear=[True,True,True,False]*4"
-d5_10m	--data /data20/chandan.singh/hutter/data-5 --checkpoint models/10m.tch --config training_recipes.train_6m --set d_model=256 --set n_query_heads=4 --set n_key_value_heads=4 --set kimi_linear_n_heads=4 --set d_mlp=1024

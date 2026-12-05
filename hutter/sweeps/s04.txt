@@ -1,5 +1,0 @@
-# s04: per-pass adapters (pass_adapters.py) on looped models, and the same adapters without a loop (control)
-u12p4_a64	--epochs 64 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --adapters repeats:64
-u12p4_a256	--epochs 64 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[8,9,10,11]" --adapters repeats:256
-u12x2_a64	--epochs 64 --set n_layers=24 --set "attention_weight_sharing_pattern=list(range(12))*2" --set "mlp_weight_sharing_pattern=list(range(12))*2" --adapters repeats:64
-base12_a64	--epochs 64 --adapters all:64

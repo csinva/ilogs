@@ -1,4 +1,0 @@
-# score01: upstream checkpoints on the whole stream, loss by position in the article; per-token nats saved
-w_6m	--data /data20/chandan.singh/hutter/train_data --checkpoint models/6m.tch --config training_recipes.train_6m --save-token-nats /data20/chandan.singh/hutter/token_nats/6m.f32
-w_8m	--data /data20/chandan.singh/hutter/train_data --checkpoint models/8m.tch --config training_recipes.train_6m --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(16))" --set "mlp_weight_sharing_pattern=list(range(16))" --set "kimi_linear=[True,True,True,False]*4" --save-token-nats /data20/chandan.singh/hutter/token_nats/8m.f32
-w_10m	--data /data20/chandan.singh/hutter/train_data --checkpoint models/10m.tch --config training_recipes.train_6m --set d_model=256 --set n_query_heads=4 --set n_key_value_heads=4 --set kimi_linear_n_heads=4 --set d_mlp=1024 --save-token-nats /data20/chandan.singh/hutter/token_nats/10m.f32

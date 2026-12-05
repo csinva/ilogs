@@ -1,2 +1,0 @@
-# score01: bf16 6m on the whole stream, probabilities for cmix --load-transformer-probs (pass-through test)
-w_6m_probs	--data /data20/chandan.singh/hutter/train_data --checkpoint models/6m.tch --config training_recipes.train_6m --save-probs /data20/chandan.singh/hutter/probs/6m.f16

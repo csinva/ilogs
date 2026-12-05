@@ -1,5 +1,0 @@
-# s03: is loop compute worth new parameters? 16 unique layers vs 12 unique + 4 repeated (which ones), 12+2
-base16	--epochs 64 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(16))" --set "mlp_weight_sharing_pattern=list(range(16))" --set "kimi_linear=[True,True,True,False]*4"
-u12p4m	--epochs 64 --set n_layers=16 --set "attention_weight_sharing_pattern=list(range(8))+[4,5,6,7]+list(range(8,12))" --set "mlp_weight_sharing_pattern=list(range(8))+[4,5,6,7]+list(range(8,12))"
-u12p4f	--epochs 64 --set n_layers=16 --set "attention_weight_sharing_pattern=[0,1,2,3]+list(range(12))" --set "mlp_weight_sharing_pattern=[0,1,2,3]+list(range(12))"
-u12p2	--epochs 64 --set n_layers=14 --set "attention_weight_sharing_pattern=list(range(12))+[10,11]" --set "mlp_weight_sharing_pattern=list(range(12))+[10,11]"
