@@ -12,7 +12,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -euo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=/data20/chandan.singh/venvs/hutter-fx2-uvpy/bin/python
-S=/data/chandan.singh/misc/logpile/research/hutter/scripts; RES=/data/chandan.singh/misc/logpile/research/hutter/results/eval.jsonl
+S=/data/chandan.singh/misc/logpile/research/hutter_prize/scripts; RES=/data/chandan.singh/misc/logpile/research/hutter_prize/results/eval.jsonl
 VARIANTS=${VARIANTS:-"none 0-11 6-11 9-11"}; EPOCHS=${EPOCHS:-4}; LR=${LR:-2.5e-5}; GLR=${GLR:-1}
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 echo "host $(hostname) $(TZ=America/New_York date)"

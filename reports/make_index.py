@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """reports/index.html, generated: one card per numbered report (newest number first). Title = the report's <h1>,
-a project may keep its own numbered series in a folder (e.g. research/hutter/reports/NN_name.html, listed under its own heading, see SERIES); description = CARDS below, highlight = the sentences of its summary box (<p class=box> or <div class=box>) after "Summary.", date = the
+a project may keep its own numbered series in a folder (e.g. research/hutter_prize/reports/NN_name.html, listed under its own heading, see SERIES); description = CARDS below, highlight = the sentences of its summary box (<p class=box> or <div class=box>) after "Summary.", date = the
 report file's last git commit (its modification time if uncommitted). Every report generator calls this; run it after
 any other report change:  python3 reports/make_index.py
 """
@@ -12,14 +12,14 @@ CARDS = {
         "change logpile made to it, with the measured effect of each on size and zip / unzip time.",
     "01_runs.html": "Review of the coder: numerical safety of the coder, sliding context window, "
         "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
-    "../research/hutter/reports/01_fx2_cmix_t.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
+    "../research/hutter_prize/reports/01_fx2_cmix_t.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
         "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",
     "03_agent_log_data.html": "Training data for the coder model: long raw AI-agent logs (real coding sessions, agent swarms, long benchmark "
         "runs, deep-research agents) found on Hugging Face and GitHub, and a fast LoRA fine-tuning pipeline for Qwen3-0.6B-Base.",
     "../research/congruent_decoding/reports/01_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",
 }
-SERIES = {"../research/hutter/reports": "Hutter Prize", "../research/congruent_decoding/reports": "Congruent decoding"}  # folder (relative to reports/) -> heading on the index
+SERIES = {"../research/hutter_prize/reports": "Hutter Prize", "../research/congruent_decoding/reports": "Congruent decoding"}  # folder (relative to reports/) -> heading on the index
 
 
 def date(path):

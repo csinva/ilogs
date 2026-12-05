@@ -17,5 +17,5 @@ cp $R/build/fx2-cmix-T/run/cmix .
 echo "host $(hostname) $(TZ=America/New_York date) probs $PROBS"; lscpu | grep 'Model name'
 /usr/bin/time -v -o time.txt ./cmix -e $R/enwik9/enwik9 enwik9.comp --load-transformer-probs $PROBS > log.txt 2>&1
 B=$(stat -c %s enwik9.comp)
-echo "{\"tag\": \"$TAG\", \"probs\": \"$PROBS\", \"archive_bytes\": $B, \"wall\": \"$(grep Elapsed time.txt | awk '{print $NF}')\", \"max_rss_kb\": $(grep 'Maximum resident' time.txt | awk '{print $NF}'), \"job\": \"$SLURM_JOB_ID\"}" | tee -a /data/chandan.singh/misc/logpile/research/hutter/results/replay.jsonl
+echo "{\"tag\": \"$TAG\", \"probs\": \"$PROBS\", \"archive_bytes\": $B, \"wall\": \"$(grep Elapsed time.txt | awk '{print $NF}')\", \"max_rss_kb\": $(grep 'Maximum resident' time.txt | awk '{print $NF}'), \"job\": \"$SLURM_JOB_ID\"}" | tee -a /data/chandan.singh/misc/logpile/research/hutter_prize/results/replay.jsonl
 echo "end $(TZ=America/New_York date)"

@@ -8,7 +8,7 @@ if(t){let d=t.closest('details');while(d){d.open=true;d=d.parentElement.closest(
 </head><body>
 <nav class=topnav><a href="../../../reports/index.html">&larr; All reports</a></nav>
 <h1>01. Hutter Prize: fx2-cmix-T reproduced, faster training, looped transformers</h1>
-<p class=box><b>Summary.</b> We rebuilt the Hutter Prize record fx2-cmix-T (S = 100,424,672 B) and confirmed its transformer on the GPU: 0.9116 nats/token on the whole stream (writeup 0.911), and +0.025% from the compressor's own C++ inference. Looped transformers trained from scratch on data-5 (first 5%) do not pay: the best one within the CPU limit saves 0.45 MB of S, while 16 distinct layers save 2.33 MB and twice the training saves 22.5 MB. Training runs 1.58M tokens/s on one H100, 1.99x upstream. Generated 2026-12-04 19:55 ET.</p>
+<p class=box><b>Summary.</b> We rebuilt the Hutter Prize record fx2-cmix-T (S = 100,424,672 B) and confirmed its transformer on the GPU: 0.9116 nats/token on the whole stream (writeup 0.911), and +0.025% from the compressor's own C++ inference. Looped transformers trained from scratch on data-5 (first 5%) do not pay: the best one within the CPU limit saves 0.45 MB of S, while 16 distinct layers save 2.33 MB and twice the training saves 22.5 MB. Training runs 1.58M tokens/s on one H100, 1.99x upstream. Generated 2026-12-05 00:05 ET.</p>
 
 <table id=tab-1><caption><b>Table 1.</b> Changes to fx2-cmix-T's transformer, each trained from scratch on data-5 (64 epochs, bf16) and compared
 with the record's 12-layer layout (1.0414 nats/token). <b>Change of S: negative = smaller S = better</b> (blue), converted to the
@@ -76,22 +76,22 @@ and net = change of S in MB at the contest's scale, negative = better (blue).</c
 </details>
 
 <details><summary>Computational cost</summary><ul>
-<li>Training: 23 from-scratch runs and 8 fine-tunes, 18.3 H100-hours (2.29 node-hours), each on one H100 (P4); base12 trains at 1.64M tokens/s (6.8% MFU with KDA matmuls), 64 epochs in 20 min.</li>
+<li>Training: 27 from-scratch runs and 8 fine-tunes, 29.4 H100-hours (3.68 node-hours), each on one H100 (P4); base12 trains at 1.64M tokens/s (6.8% MFU with KDA matmuls), 64 epochs in 20 min.</li>
 <li>Scoring: whole stream 53 min on one H100 (185k tokens/s); C++ check 196 s on one core.</li>
 <li>CPU: the PPMd pass over enwik9, about 8 h on one core. Speed and QAT benchmarks: under 2 H100-hours.</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
-Goal: reproduce Hutter Prize report 01 (logpile, research/hutter/reports/01_fx2_cmix_t.html).
-1. research/hutter/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @83f2603f3f7751da5f429fd32669807eb8510494; all large files under /data20/chandan.singh/hutter).
-2. research/hutter/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
-   python research/hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
-3. Table 3: sbatch research/hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
-   sbatch research/hutter/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into research/hutter/results/cpp_check.json).
-4. Env for training: research/hutter/scripts/make_venv_fla061.sh.
-5. Tables 1-2: research/hutter/scripts/lphp02_submit.sh research/hutter/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
-   results in research/hutter/results/scratch.jsonl; quick look: research/hutter/scripts/score_scratch.py --ref base12).
+Goal: reproduce Hutter Prize report 01 (logpile, research/hutter_prize/reports/01_fx2_cmix_t.html).
+1. research/hutter_prize/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @83f2603f3f7751da5f429fd32669807eb8510494; all large files under /data20/chandan.singh/hutter).
+2. research/hutter_prize/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
+   python research/hutter_prize/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
+3. Table 3: sbatch research/hutter_prize/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
+   sbatch research/hutter_prize/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into research/hutter_prize/results/cpp_check.json).
+4. Env for training: research/hutter_prize/scripts/make_venv_fla061.sh.
+5. Tables 1-2: research/hutter_prize/scripts/lphp02_submit.sh research/hutter_prize/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
+   results in research/hutter_prize/results/scratch.jsonl; quick look: research/hutter_prize/scripts/score_scratch.py --ref base12).
 6. Table 4: lphp01_bench.sbatch, lphp02_profile.sbatch (train_bench.py), lphp02_qat_bench.sbatch (qat_bench.py), lphp02_qat_diag.sbatch.
-7. Table 5: sbatch --export=ALL,GLR=400 research/hutter/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
-8. python3 research/hutter/report_01.py
+7. Table 5: sbatch --export=ALL,GLR=400 research/hutter_prize/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
+8. python3 research/hutter_prize/report_01.py
 </pre></details>
 </body></html>

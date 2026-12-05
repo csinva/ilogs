@@ -10,7 +10,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -uo pipefail
 R=/data20/chandan.singh/hutter; W=$R/train/fx2-cmix-T; PY=/data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python
-S=/data/chandan.singh/misc/logpile/research/hutter/scripts; export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
+S=/data/chandan.singh/misc/logpile/research/hutter_prize/scripts; export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 cd $W; A=$R/runs/scratch/smoke_resume_A; B=$R/runs/scratch/smoke_resume_B
 mkdir -p $A $B; rm -f $A/ckpt.pt $B/ckpt.pt $A/result.json $B/result.json
 $PY $S/train_scratch.py --data $R/data-5 --out $A --epochs 1 --ckpt-every 10 --log-every 1 > $A/log.txt 2>&1

@@ -11,7 +11,7 @@
 #SBATCH --output=/data20/chandan.singh/hutter/logs/%x_%j.out
 set -euo pipefail
 W=/data20/chandan.singh/hutter/train/fx2-cmix-T; PY=/data20/chandan.singh/venvs/hutter-fx2-uvpy/bin/python
-S=/data/chandan.singh/misc/logpile/research/hutter/scripts; OUT=/data/chandan.singh/misc/logpile/research/hutter/results/bench.jsonl
+S=/data/chandan.singh/misc/logpile/research/hutter_prize/scripts; OUT=/data/chandan.singh/misc/logpile/research/hutter_prize/results/bench.jsonl
 NFS=/data20/chandan.singh/hutter/data-5; SHM=/dev/shm/$USER-hutter-data-5
 export WANDB_MODE=disabled TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton
 cd $W; echo "host $(hostname) $(TZ=America/New_York date)"

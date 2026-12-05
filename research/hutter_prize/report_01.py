@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Generate research/hutter/reports/01_fx2_cmix_t.html (never hand-edit the HTML): reproduction of the Hutter Prize record
+"""Generate research/hutter_prize/reports/01_fx2_cmix_t.html (never hand-edit the HTML): reproduction of the Hutter Prize record
 fx2-cmix-T, checks of GPU scoring on data-5, training speed on one H100, and looped transformers trained from scratch.
 
-Inputs (all in research/hutter/results/ unless noted): scratch.jsonl (train_scratch.py runs, last line per run name wins),
+Inputs (all in research/hutter_prize/results/ unless noted): scratch.jsonl (train_scratch.py runs, last line per run name wins),
 eval.jsonl (eval_model.py), cpp_check.json (lphp01_cpp_check.sbatch, parsed), bench.jsonl (train_bench.py),
 qat_bench.jsonl (qat_bench.py), profile_*.txt (torch.profiler); the fine-tune runs in
 /data20/chandan.singh/hutter/runs/data-5/*/ (finetune.py) and the build in /data20/chandan.singh/hutter/build/fx2-cmix-T/run.
-Reruns reports/make_index.py.   Run:  python3 research/hutter/report_01.py
+Reruns reports/make_index.py.   Run:  python3 research/hutter_prize/report_01.py
 """
 import glob, hashlib, json, math, os, re, subprocess
 
@@ -319,18 +319,18 @@ and net = change of S in MB at the contest's scale, negative = better (blue).</c
 <li>CPU: the PPMd pass over enwik9, about 8 h on one core. Speed and QAT benchmarks: under 2 H100-hours.</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
-Goal: reproduce Hutter Prize report 01 (logpile, research/hutter/reports/01_fx2_cmix_t.html).
-1. research/hutter/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @{UP_COMMIT}; all large files under /data20/chandan.singh/hutter).
-2. research/hutter/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
-   python research/hutter/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
-3. Table 3: sbatch research/hutter/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
-   sbatch research/hutter/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into research/hutter/results/cpp_check.json).
-4. Env for training: research/hutter/scripts/make_venv_fla061.sh.
-5. Tables 1-2: research/hutter/scripts/lphp02_submit.sh research/hutter/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
-   results in research/hutter/results/scratch.jsonl; quick look: research/hutter/scripts/score_scratch.py --ref base12).
+Goal: reproduce Hutter Prize report 01 (logpile, research/hutter_prize/reports/01_fx2_cmix_t.html).
+1. research/hutter_prize/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @{UP_COMMIT}; all large files under /data20/chandan.singh/hutter).
+2. research/hutter_prize/scripts/make_training_data.sh (compressor --ppmd-only pass -> train_data/);
+   python research/hutter_prize/scripts/make_prefix_data.py $R/train_data $R/data-5 29321929   (data-5, 9,286 articles).
+3. Table 3: sbatch research/hutter_prize/scripts/lphp01_eval.sbatch (TAG=base-data5; DATA=$R/train_data TAG=base-full),
+   sbatch research/hutter_prize/scripts/lphp01_cpp_check.sbatch (K=256; log parsed into research/hutter_prize/results/cpp_check.json).
+4. Env for training: research/hutter_prize/scripts/make_venv_fla061.sh.
+5. Tables 1-2: research/hutter_prize/scripts/lphp02_submit.sh research/hutter_prize/sweeps/s0N.txt for N = 1..4 (one 1-GPU job per line, train_scratch.py,
+   results in research/hutter_prize/results/scratch.jsonl; quick look: research/hutter_prize/scripts/score_scratch.py --ref base12).
 6. Table 4: lphp01_bench.sbatch, lphp02_profile.sbatch (train_bench.py), lphp02_qat_bench.sbatch (qat_bench.py), lphp02_qat_diag.sbatch.
-7. Table 5: sbatch --export=ALL,GLR=400 research/hutter/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
-8. python3 research/hutter/report_01.py
+7. Table 5: sbatch --export=ALL,GLR=400 research/hutter_prize/scripts/lphp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
+8. python3 research/hutter_prize/report_01.py
 </pre></details>
 </body></html>
 """
