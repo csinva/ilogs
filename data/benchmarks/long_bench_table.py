@@ -105,7 +105,9 @@ COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a"}  # Fig. 2's c
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
-DEFAULT_GPU = "Qwen3-0.6B-Base"  # the GPU model of Table 1 / Fig. 1 (Sec. 1.1 compares the models)
+DEFAULT_GPU = "Qwen3-0.6B-Base@fp8"  # the GPU model of Table 1 / Fig. 1: result-file model tag (Sec. 1.1 compares the models)
+GPU_BASE = DEFAULT_GPU.split("@")[0]  # its checkpoint (Qwen/<GPU_BASE> on Hugging Face)
+GPU_NAME = GPU_BASE + (f" in {DEFAULT_GPU.split('@')[1].upper()}" if "@" in DEFAULT_GPU else "")  # display name
 
 
 def load_gpu(only=None):
@@ -137,7 +139,7 @@ def figure(S):
                 per.setdefault(("gpu", f"{sg:,} seg." if mdl == DEFAULT_GPU else f"{mdl}, {sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
-    what = {"classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{DEFAULT_GPU} on one H100"}
+    what = {"classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100"}
     pts = []
     for (kind, label), d in per.items():
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
@@ -156,12 +158,12 @@ def figure(S):
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
-                               (f"{DEFAULT_GPU} on one H100, segments in one batch", COL["gpu"])))
+                               (f"{GPU_NAME} on one H100, segments in one batch", COL["gpu"])))
     one = [PART_NAME[p] for p in PARTS]
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
-            '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + DEFAULT_GPU + ' on one H100, vLLM '
-            '0.31.0 in batch-invariant mode, bf16, one batch per part.</figcaption>'
+            '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
+            '0.31.0 in batch-invariant mode, one batch per part.</figcaption>'
             '<div class=sub>Each dot is one row of Table 1 run on both parts (so not minified JSON, PairLogsLong only); every round trip '
             'passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two parts&rsquo; geometric means over '
             'their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB of such input, log scale: the model load '
@@ -181,7 +183,7 @@ def gpu_rows(ncol_part):
         return [], []
     segs = sorted({k[1] for k in G}, key=lambda v: (v[2] != DEFAULT_GPU, v[1] > 0, -v[0], v[1], v[2]))
     REF = (GREF, 0, DEFAULT_GPU)
-    rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}>{DEFAULT_GPU} on one H100 (vLLM coder), one batch per part; time per input = batch / inputs</td></tr>"]
+    rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}>{GPU_NAME} on one H100 (vLLM coder), one batch per part; time per input = batch / inputs</td></tr>"]
     for sg in segs:
         cells = []
         for p in PARTS:
@@ -345,7 +347,7 @@ def table():
                   "enwik8 slices at 1 MB, and its var. H decoder returns partial output and crashes when asked for the rest. "
                   f"{next(iter(C.values()))['cpu']}, slurm jobs {', '.join(map(str, cj))}.")
     if gjobs:
-        li.append(f"<b>GPU rows:</b> <a href=\"https://huggingface.co/Qwen/{DEFAULT_GPU}\">{DEFAULT_GPU}</a> (the pretrained model, before instruction tuning; <a href=\"#sec-1-1\">Sec. 1.1</a>) with the vLLM coder of <a href=\"#sec-3\">Sec. 3</a> on one H100. Each input is cut into "
+        li.append(f"<b>GPU rows:</b> <a href=\"https://huggingface.co/Qwen/{GPU_BASE}\">{GPU_BASE}</a> (the pretrained model, before instruction tuning), its weights and activations quantized to FP8 by vLLM when loading (<code>quantization=\"fp8\"</code>; <a href=\"#sec-1-1\">Sec. 1.1</a>) with the vLLM coder of <a href=\"#sec-3\">Sec. 3</a> on one H100. Each input is cut into "
                   "independent segments (each coded with only its own earlier tokens as context); all segments of a part are zipped in one "
                   "batch and unzipped in one batch, so shorter segments mean more parallel sequences. The coder computes only the coded "
                   "token&rsquo;s CDF bounds and searches the CDF in two levels: the same bytes as before, zip 1.5x faster "

@@ -121,7 +121,7 @@ def cpu_ratios():
 def table_html():
     """Report 01 Table 2 (Sec. 1.1): every model tried, on CPU (10 KB) and on the GPU coder (10 KB and, where run, the 1 MB
     inputs with 8,192-token segments), against bf16 Qwen3-0.6B-Base on GPU; then collapsed notes with candidates not yet run."""
-    from long_bench_table import DEFAULT_GPU, GREF, PARTS, load_gpu
+    from long_bench_table import DEFAULT_GPU, GPU_BASE, GPU_NAME, GREF, PARTS, load_gpu
     G, R, C = load_gpu(), results(), cpu_ratios()
     REF = f"Qwen/{DEFAULT_GPU}"
     if REF not in R:
@@ -132,8 +132,8 @@ def table_html():
     def r(g):
         return gm([f["ratio"] for f in g["files"].values()])
     def group(m):
-        return 0 if m.startswith(REF) else 1 if "Qwen3-0.6B" in m else 2
-    GN = [f"{DEFAULT_GPU} (pretrained): the GPU model of <a href=\"#tab-1\">Table 1</a>", "Qwen3-0.6B (instruction tuned)", "Other models"]
+        return 0 if m.startswith(f"Qwen/{GPU_BASE}") else 1 if "Qwen3-0.6B" in m else 2
+    GN = [f"{GPU_BASE} (pretrained); {GPU_NAME} is the GPU model of <a href=\"#tab-1\">Table 1</a>", "Qwen3-0.6B (instruction tuned)", "Other models"]
     order = sorted(set(R) | set(C), key=lambda m: (group(m), m != REF, list(MODELS).index(m.split("@")[0]) if m.split("@")[0] in MODELS else 99, m))
     ref, refmb = R[REF], mb(REF)
     ncol = 4 + 2 + 2 * len(PARTS)
@@ -176,7 +176,7 @@ def table_html():
            "<a href=\"#tab-5\">Table 5</a>. GPU: the vLLM coder (vLLM 0.31, <code>VLLM_BATCH_INVARIANT=1</code>, one H100; "
            "<a href=\"#tab-3\">Table 3</a>), 10 KB: the same inputs, unzip summed over the three sets; 1 MB: the inputs of "
            f"<a href=\"#tab-1\">Table 1</a> with {GREF:,}-token segments, unzip of the whole part in one batch. Shaded: the reference "
-           "(bf16 Qwen3-0.6B-Base on GPU); parentheses: change against it (blue: higher ratio or faster, red: lower or slower). "
+           "(the GPU default, " + GPU_NAME + "); parentheses: change against it (blue: higher ratio or faster, red: lower or slower). "
            "&#x274C;: no round trip, with the reason; &ndash;: not run; vLLM: quantized by vLLM when loading the bf16 weights. Hover a model for its context window. GPU times come from separate jobs, so "
            f"small time changes are noise. <code>data/benchmarks/vllm_models.py</code>, slurm jobs {', '.join(jobs)}; "
            "candidates not yet run: <a href=\"#tab-2-notes\">Table 2 notes</a>.")

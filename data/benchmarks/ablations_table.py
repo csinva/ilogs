@@ -109,27 +109,29 @@ against no sink (blue: higher). Second line: total zip s (model load excluded); 
 def gpu_models_section():
     """Sec. 1.1: which models work, with Tables 2-3 (data/benchmarks/vllm_models_list.py); the text keeps only what the
     tables do not show (why, and what follows)."""
-    from long_bench_table import DEFAULT_GPU, GREF, PARTS, load_gpu
+    from long_bench_table import DEFAULT_GPU, GPU_BASE, GPU_NAME, PARTS, load_gpu
     from vllm_models_list import results, tab_cpu_gpu, table_html
     R, G = results(), load_gpu()
-    REF = f"Qwen/{DEFAULT_GPU}"
-    if REF not in R:
+    BF, FP = f"Qwen/{GPU_BASE}", f"Qwen/{GPU_BASE}@fp8"
+    if BF not in R or FP not in R:
         return "<h3 id=sec-1-1>1.1 Models</h3>\n<p>Running.</p>\n"
-    def ch(m):
-        return dd(R[m]["ratio"], R[REF]["ratio"], False, "{:+.1f}%") if R.get(m, {}).get("ok") else "&ndash;"
-    seg512 = ""
-    q = {p: G.get((p, (512, 0, DEFAULT_GPU + "@fp8"))) for p in PARTS}; b = {p: G.get((p, (512, 0, DEFAULT_GPU))) for p in PARTS}
-    if all(q.values()) and all(b.values()):
-        seg512 = (" At 512-token segments, where unzip runs many more sequences at once, FP8 unzip is slower (" + ", ".join(
-            f"{'enwik8' if p == 'enwik8' else 'PairLogsLong'} {dd(q[p]['batch']['unzip_s'], b[p]['batch']['unzip_s'], True, '{:+.0f}%')}"
-            for p in PARTS) + f"; jobs {', '.join(sorted({str(g['slurm_job']) for g in q.values()}))}).")
-    mx = R.get(REF + "@mxfp4")
-    mxt = ("is running" if mx is None else f"round-trips at ratio {ch(REF + '@mxfp4')}" if mx["ok"] else "does not round-trip either")
+    def ch(m, ref):
+        return dd(R[m]["ratio"], R[ref]["ratio"], False, "{:+.1f}%") if R.get(m, {}).get("ok") else "&ndash;"
+    NM = {"enwik8": "enwik8", "pairlogs": "PairLogsLong"}
+    segs = sorted({k[1][0] for k in G if k[1][2] == GPU_BASE + "@fp8" and not k[1][1]}, reverse=True)
+    mb = []  # FP8 against bf16 on the 1 MB inputs, per segment length run with both
+    for sg in segs:
+        q = {p: G.get((p, (sg, 0, GPU_BASE + "@fp8"))) for p in PARTS}; b = {p: G.get((p, (sg, 0, GPU_BASE))) for p in PARTS}
+        if all(q.values()) and all(b.values()):
+            mb.append(f"{sg:,}: " + ", ".join(f"{NM[p]} {dd(q[p]['batch']['unzip_s'], b[p]['batch']['unzip_s'], True, '{:+.0f}%')}" for p in PARTS))
+    mbt = f" On the 1 MB inputs, FP8 unzip time against bf16, by segment length: {'; '.join(mb)}." if mb else ""
+    mx = R.get(BF + "@mxfp4")
+    mxt = ("is running" if mx is None else f"round-trips at ratio {ch(BF + '@mxfp4', BF)}" if mx["ok"] else "does not round-trip either")
     return f'''<h3 id=sec-1-1>1.1 Models</h3>
 <ul>
 <li><b>Question:</b> which language model and weight format each coder can run (<a href="#tab-2">Table 2</a>; the two coders: <a href="#tab-3">Table 3</a>). A model qualifies only if unzip reproduces zip&rsquo;s probabilities bit for bit. On CPU, the fixed-order kernels give that for every model tried; on GPU it depends on vLLM&rsquo;s batch-invariant kernels covering every layer.</li>
-<li><b>Base against instruct:</b> <a href="https://huggingface.co/Qwen/{DEFAULT_GPU}">{DEFAULT_GPU}</a> is Qwen3-0.6B before instruction tuning, with the same architecture and tokenizer. It compresses better on every set (Qwen3-0.6B: {ch("Qwen/Qwen3-0.6B")} at 10 KB), likely because instruction tuning moves probability toward chat replies and away from plain text such as logs and wiki text. It is the GPU model of <a href="#tab-1">Table 1</a> and <a href="#fig-1">Fig. 1</a>; the CPU rows of <a href="#tab-1">Table 1</a> keep SmolLM2-135M, as running Qwen3-0.6B-Base on CPU would cost several hundred job-hours.</li>
-<li><b>FP8</b> round-trips: vLLM&rsquo;s FP8 layer has a batch-invariant path in 0.31 (a direct FP8 matmul, or dequantizing to bf16 for the batch-invariant matmul). It lowers the ratio about 0.5% and is not faster on the 1 MB inputs: a 0.6B model in large batches is not limited by reading its weights, and FP8 adds a quantization step for the activations of every matrix multiply.{seg512} The 10 KB unzip times favour FP8 but come from separate jobs. So bf16 stays the default.</li>
+<li><b>Base against instruct:</b> <a href="https://huggingface.co/{BF}">{GPU_BASE}</a> is Qwen3-0.6B before instruction tuning, with the same architecture and tokenizer. It compresses better on every set (bf16 Qwen3-0.6B against bf16 {GPU_BASE}: {ch("Qwen/Qwen3-0.6B", BF)} at 10 KB), likely because instruction tuning moves probability toward chat replies and away from plain text such as logs and wiki text. The CPU rows of <a href="#tab-1">Table 1</a> keep SmolLM2-135M, as running {GPU_BASE} on CPU would cost several hundred job-hours.</li>
+<li><b>FP8</b> round-trips: vLLM&rsquo;s FP8 layer has a batch-invariant path in 0.31 (a direct FP8 matmul, or dequantizing to bf16 for the batch-invariant matmul). {GPU_NAME} (weights and activations quantized by vLLM when loading, <code>quantization="fp8"</code>) is the GPU model of <a href="#tab-1">Table 1</a> and <a href="#fig-1">Fig. 1</a>. Against bf16 its ratio changes {ch(FP, BF)} at 10 KB. Its speed effect is mixed: unzip is faster at 10 KB, but those times come from separate jobs, and on larger batches a 0.6B model is not limited by reading its weights while FP8 adds a quantization step for the activations of every matrix multiply.{mbt}</li>
 <li><b>Integer weights</b> (GPTQ int8, w4a16 int4 checkpoints) do not round-trip: their mixed-precision kernels (such as Marlin) have no batch-invariant path, so prefill and decode can add in a different order. At load time, vLLM 0.31 can quantize dense layers to FP8, MXFP8 or MXFP4 (4-bit; MXFP4 {mxt}); its int8 weight-only and NVFP4 methods quantize only MoE layers.</li>
 </ul>
 {table_html()}

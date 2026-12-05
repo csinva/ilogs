@@ -50,7 +50,7 @@ CHANGES = [
     ("Model choice", "(any HF causal LM)",
      "The coder adds almost nothing over the model&rsquo;s cross-entropy, so the model sets the size; a long context matters most "
      "for logs (SmolLM2-135M: 8,192 tokens). On the GPU coder only Qwen3-0.6B and Qwen3-0.6B-Base round-trip, in bf16 or FP8 (integer quantization does not) "
-     f'(<a href="{R01}#tab-2">report 01, Table 2</a>); the base model compresses 16% to 21% better (<a href="{R01}#sec-1-1">Sec. 1.1</a>).', "benchmarks: SmolLM2-135M (CPU), Qwen3-0.6B-Base (GPU)"),
+     f'(<a href="{R01}#tab-2">report 01, Table 2</a>); the base model compresses 16% to 21% better (<a href="{R01}#sec-1-1">Sec. 1.1</a>).', "benchmarks: SmolLM2-135M (CPU), Qwen3-0.6B-Base in FP8 (GPU)"),
     ("Token match model (<code>match=True</code>)", "<code>_batch.py: MatchModel</code>",
      "Adds probability to the token that followed the last earlier repeat. Helps short-context models only.", "off"),
     ("Attention sinks (<code>sink=S</code>)", "<code>_batch.py: Context</code>",
@@ -151,7 +151,7 @@ implementations do it (<a href="{R01}#tab-3">report 01, Table 3</a>); a first ve
 
 <h2 id=sec-3>3. Next steps</h2>
 <ul>
-<li>The GPU coder on more models: of seven models tried, only Qwen3-0.6B and Qwen3-0.6B-Base round-trip (<a href="{R01}#tab-2">report 01, Table 2</a>), also in FP8 but not with integer weight-only quantization; the bf16 base model is the GPU default.</li>
+<li>The GPU coder on more models: of seven models tried, only Qwen3-0.6B and Qwen3-0.6B-Base round-trip (<a href="{R01}#tab-2">report 01, Table 2</a>), also in FP8 but not with integer or 4-bit quantization; the base model in FP8 is the GPU default.</li>
 <li>Confidence-aware mixing for the match model; exact integer scaling in <code>range.c</code> (a format change).</li>
 <li><b>Window rebuild cost.</b> Each rebuild re-prefills 3/4 of the window, about 3 rows per new token. That is 9% to 18% of
 unzip time (a batched prefill row costs 20x to 40x less than a decode step) but 53% to 74% of one-forward zip time, by the
