@@ -189,8 +189,9 @@ res = dict(vars(args), steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            tokens_per_s=(toks - toks_meas) / (t_end - t_meas) if t_meas else float('nan'),
            weight_bytes=counts.total.bytes, weight_bits_hist={str(c.bits_per_parameter): c.n_parameters for c in counts.total.counts}, params=sum(q.numel() for q in model.parameters()),
            job=os.environ.get('SLURM_JOB_ID', ''))
-json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1, default=str)
 print('RESULT ' + json.dumps(res, default=str), flush=True)
+# result.json marks the run done for the sweep launcher: written after scoring, so a preemption during scoring reruns it
+write_result = lambda: json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1, default=str)
 if args.score:
     import subprocess
     cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'score_model.py'), '--data', args.data,
@@ -202,4 +203,5 @@ if args.score:
     del opt, data, it, step_fn, model, teacher
     import gc; gc.collect(); torch.cuda.empty_cache()
     subprocess.run(cmd, check=False)
+write_result()
 os._exit(0)
