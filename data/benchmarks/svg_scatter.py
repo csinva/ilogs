@@ -9,7 +9,7 @@ E = html.escape
 
 
 def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
-    """pts: [dict(label, x, y, color, tip)]; xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines."""
+    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines."""
     L, R, Tp, B = 46, 18, 26, 40
     lo = math.floor(math.log10(min(p["x"] for p in pts)))
     hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3)  # room for labels right of the slowest dot
@@ -87,7 +87,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
     for i, p in enumerate(pts):
         x, y = xy[i]
         dot = (f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
-               f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{p["color"]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>')
+               + (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="var(--surface-1, #fff)" stroke="{p["color"]}" stroke-width="2.5"/></g>' if p.get("hollow") else
+               f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{p["color"]}" stroke="var(--surface-1, #fff)" stroke-width="2"/></g>'))
         if i not in place:
             o.append(dot)
             continue

@@ -115,8 +115,20 @@ def load_gpu(only=None):
     G = {}
     for p in GRES.glob("*.json"):
         r = json.loads(p.read_text()); parts = p.stem.split("__")
+        if r.get("spec"):
+            continue  # speculative unzip runs: load_spec
         G[(r["part"], (r["segment"], r.get("prime", 0), parts[2] if len(parts) > 2 else PLAIN_GPU))] = r
     return {k: v for k, v in G.items() if only is None or k[1][2] == only}
+
+
+def load_spec(k=8):
+    """{(part, segment): result} of DEFAULT_GPU runs with speculative unzip (n-gram drafts of up to k tokens, batch scope)."""
+    out = {}
+    for p in GRES.glob(f"*_spec{k}batch__{DEFAULT_GPU}.json"):
+        r = json.loads(p.read_text())
+        if not r.get("prime"):
+            out[(r["part"], r["segment"])] = r
+    return out
 
 
 def figure(S):
@@ -139,7 +151,14 @@ def figure(S):
                 per.setdefault(("gpu", f"{sg:,} seg." if mdl == DEFAULT_GPU else f"{mdl}, {sg:,} seg."), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
-    what = {"classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100"}
+        for (pp, sg), g in sorted(load_spec().items(), key=lambda kv: -kv[0][1]):
+            if pp == part:
+                nb = sum(f["bytes"] for f in g["files"].values())
+                per.setdefault(("spec", f"{sg:,} seg. + spec"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
+                                                                       g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
+                                                                       g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
+    what = {"classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
+            "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens)"}
     pts = []
     for (kind, label), d in per.items():
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
@@ -148,7 +167,7 @@ def figure(S):
         ok = all(v[3] for v in d.values())
         tip = (f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
-        pts.append(dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL[kind], tip=tip))
+        pts.append(dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec"))
     if not pts:
         return ""
     nseg = [g["batch"]["segments"] for g in G.values()] or [0]
@@ -159,6 +178,10 @@ def figure(S):
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
                                (f"{GPU_NAME} on one H100, segments in one batch", COL["gpu"])))
+    if any(p.get("hollow") for p in pts):
+        leg += (f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
+                f'<i style="width:7px;height:7px;border-radius:50%;border:2.5px solid {COL["gpu"]};display:inline-block"></i>'
+                'same, with speculative unzip (n-gram drafts of up to 8 tokens)</span>')
     one = [PART_NAME[p] for p in PARTS]
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
@@ -181,6 +204,7 @@ def gpu_rows(ncol_part):
     G = load_gpu(DEFAULT_GPU)
     if not G:
         return [], []
+    SP = load_spec()
     segs = sorted({k[1] for k in G}, key=lambda v: (v[2] != DEFAULT_GPU, v[1] > 0, -v[0], v[1], v[2]))
     REF = (GREF, 0, DEFAULT_GPU)
     rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}>{GPU_NAME} on one H100 (vLLM coder), one batch per part; time per input = batch / inputs</td></tr>"]
@@ -210,7 +234,22 @@ def gpu_rows(ncol_part):
         lab = f"segments of {sg[0]:,} tokens" + \
             (f", {sg[1]:,}-token primer" if sg[1] else "")
         rows.append(f"<tr{' class=ref' if sg == REF else ''}><td>{lab}</td>{''.join(cells)}</tr>")
-    return rows, sorted({str(g["slurm_job"]) for g in G.values()})
+        if sg[1] == 0 and sg[2] == DEFAULT_GPU and any((p, sg[0]) in SP for p in PARTS):
+            cells = []
+            for p in PARTS:
+                g, b = SP.get((p, sg[0])), G.get((p, sg))
+                if g is None or b is None:
+                    cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2; continue
+                n, bn = g["batch"]["inputs"], b["batch"]["inputs"]
+                u, bu = g["batch"]["unzip_s"] / n, b["batch"]["unzip_s"] / bn
+                st = g.get("spec_stats") or {}
+                tpr = f"; {g['batch']['tokens'] / st['rounds']:.2f} tokens per segment and step" if st.get("rounds") else ""
+                fail = "" if g["batch"]["roundtrip"] else " <b>round trip failed</b>"
+                cells += ["<td class='rc sub' title='same compressed bytes as the row above'>same</td>", "<td class=sub>same</td>",
+                          pc(u, bu, val=f"unzip {tg(u)} per input, {bu / u:.2f}x faster than the row above{tpr}")[:-5] + fail + "</td>"]
+            rows.append(f"<tr><td>&nbsp;&nbsp;+ speculative unzip, k = 8</td>{''.join(cells)}</tr>")
+    jobs = {str(g["slurm_job"]) for g in G.values()} | {str(g["slurm_job"]) for g in SP.values()}
+    return rows, sorted(jobs)
 
 
 def profile_notes():
@@ -316,9 +355,14 @@ def table():
                       [f"<td class=rc>{x['ratio']:.2f}</td>", f"<td>{fmt(x['zip'])}</td>",
                        f"<td>{fmt(x['unzip'])}{'' if x['ok'] else ' <b>round trip failed</b>'}</td>"])
         crows.append(f"<tr><td>{m}</td>{''.join(cells)}</tr>")
-    if crows:
-        crows.insert(0, f"<tr class=sep><td colspan={1 + 3 * len(PARTS)}>Classical compressors, one CPU job with 8 cores, up to 8 inputs at once (absolute values)</td></tr>")
-    body = crows + [f"<tr class=sep><td colspan={1 + 3 * len(PARTS)}>SmolLM2-135M on CPU, one input at a time</td></tr>"] + body + grows
+    def fold(title, rows):
+        """A collapsed group: a clickable separator row (its own tbody) that shows or hides the next tbody."""
+        tog = ("const b=this.parentElement.nextElementSibling;b.classList.toggle('shut');"
+               "this.querySelector('i').innerHTML=b.classList.contains('shut')?'&#9656;':'&#9662;'")
+        return (f"</tbody><tbody><tr class='sep tog' onclick=\"{tog}\" title='click to show or hide'><td colspan={1 + 3 * len(PARTS)}>"
+                f"<i style='font-style:normal'>&#9656;</i> {title} ({len(rows)} rows)</td></tr></tbody><tbody class=shut>" + "".join(rows) + "</tbody><tbody>")
+    body = ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once (absolute values)", crows)] if crows else []) + \
+        [fold("SmolLM2-135M on CPU, one input at a time", body)] + grows
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
     r0 = next(iter(R.values()), None)
     head = ("<thead><tr class=grp><th rowspan=2>configuration</th>" + "".join(f"<th colspan=3>{PART_NAME[p]}</th>" for p in PARTS) +
@@ -329,7 +373,10 @@ def table():
         f"the part&rsquo;s inputs. Zip: mean wall time per input (about {KB}). Unzip: the first input of each part (enwik8 slice 0; "
         f"the first OpenCode session), which is also the round-trip check; {ok}. Model load excluded.",
         "<b>Cells:</b> ratio columns tinted; classical and shaded rows give absolute values; every other cell is the change against the shaded row of its block (blue: "
-        "higher ratio or faster; red: lower or slower; hover for the absolute value).",
+        "higher ratio or faster; red: lower or slower; hover for the absolute value). The classical and CPU groups are collapsed: "
+        "click their header row to show them. A &ldquo;+ speculative unzip&rdquo; row is the same coder and segment length with "
+        "n-gram drafts of up to 8 tokens verified per step (<a href=\"#sec-3-3\">Sec. 3.3</a>), run in the same job as the row "
+        "above: the same compressed bytes and zip, and its unzip change is against that row.",
         f"<b>CPU rows:</b> every <a href=\"#sec-1\">Sec. 1</a> ablation with SmolLM2-135M (fp32, {WINDOW:,}-token window, rebuilt keeping "
         "3/4 when full), one input at a time. Baseline: zip scores each context window in one forward (<code>parallel_zip</code>), "
         "unzip decodes token by token; every row keeps both. Induction lookup and chunked zip, both slower than the baseline at 100 KB "
@@ -355,7 +402,8 @@ def table():
                   f"TFLOP/s bf16); {len(gjobs)} jobs. Job ids and node-hours: <a href=\"#cost\">Computational cost</a>.")
     cap = ("<b>Table 1.</b> Long-context benchmark: ratio, zip and unzip time of the Sec. 1 ablations on CPU and of segment lengths "
            "on GPU.<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul>")
-    html = (figure(S) + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
+    css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
+    html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + profile_notes())
     return html, S
 

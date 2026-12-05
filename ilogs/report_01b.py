@@ -29,7 +29,14 @@ def numbers():
     top1 = load("spec_sim", f"top1__pairlogs_long-1m_first2__{m}.json")
     ratio = {s: load("vllm_long_1m", f"pairlogs__seg{s}__{m}.json")["batch"] for s in (512, 1024, 2048, 4096, 8192)}
     gm = lambda b: b.get("ratio_gmean") or b.get("ratio")
-    return dict(u0=sp(0)["unzip_s"], u8=sp(8)["unzip_s"], u16=sp(16)["unzip_s"],
+    zr = load("vllm_spec_profile", f"pairlogs_1m_first2__seg8192__{m}.json")
+    zp, zb = zr["profile"], zr["batch"]
+    nbytes = sum(f["bytes"] for f in zr["files"].values())
+    bpt = nbytes / zb["tokens"]
+    zx = dict(zip_tps=zb["zip_tok_per_s"], bpt=bpt, tok_per_tb=1e12 / bpt, tok_per_gb=1e9 / bpt,
+              nh_tb=1e12 / bpt / zb["zip_tok_per_s"] / 3600 / 8, zs=zb["zip_s"], zcdf=zp["zip_cdf"], zlog=zp["zip_logits"],
+              zhost=zp["zip_host"], zbody=zb["zip_s"] - zp["zip_cdf"] - zp["zip_logits"] - zp["zip_host"])
+    return dict(**zx, u0=sp(0)["unzip_s"], u8=sp(8)["unzip_s"], u16=sp(16)["unzip_s"],
                 st0=pr0["profile"]["unzip_steps"], st8=pr8["profile"]["unzip_steps"],
                 ms0=1000 * pr0["batch"]["unzip_s"] / pr0["profile"]["unzip_steps"],
                 ms8=1000 * pr8["batch"]["unzip_s"] / pr8["profile"]["unzip_steps"],
@@ -152,6 +159,80 @@ segments) may be worth a zip-only check.</li>"""),
     ]
 
 
+
+# zip ideas: same tuple layout as ideas()
+def zip_ideas(n):
+    return [
+("ZN1", "One coder process per GPU, files sharded across the 8 GPUs of a node",
+ "8x per node", "none", "none (same GPU type, which the config fingerprint enforces)", "trivial", 1, f"""
+<li><b>Mechanism:</b> every measurement so far uses one H100; zip has no cross-file state, so one process per GPU with the
+files split between them scales linearly per node.</li>
+<li><b>Scale:</b> today about {n["zip_tps"]:,.0f} tokens/s per GPU, so 1 TB of agent logs (about {n["tok_per_tb"] / 1e9:,.0f}B
+tokens at {n["bpt"]:.1f} bytes per token) takes about {8 * n["nh_tb"]:,.0f} GPU-hours of zip: {8 * n["nh_tb"]:,.0f} node-hours
+with one GPU per node, {n["nh_tb"]:,.0f} with all 8. GB/s throughput is out of reach
+for this model: 1 GB/s is about {n["tok_per_gb"] / 1e6:,.0f}M tokens/s, and one H100 at 100% MFU does about 820,000.</li>"""),
+("ZN2", "Exact CDF bounds from two reductions instead of a vocabulary-wide cumsum; one native encoder call per chunk",
+ "about 1.35x", "none: the same bytes", "none: integer arithmetic, provably equal", "hours", 2, f"""
+<li><b>Mechanism:</b> zip needs three numbers per row: the sum of the integer weights c below the coded token, c at the
+token, and the total. <code>_cumulative</code> / <code>bounds_rows</code> build a full int64 prefix sum over 151,936
+entries for that. Each c = floor(exp(&middot;) &times; 2<sup>24</sup>) is an integer of at most 2<sup>24</sup>, so a float64
+sum of any subset is exact in any order (the total stays under 2<sup>41</sup>): one total and one masked sum give the same
+bounds bit for bit; a fused kernel can do both in one pass.</li>
+<li><b>Estimate:</b> CDF work {n["zcdf"]:.1f} s of the {n["zs"]:.1f} s zip of the 2 sessions to about 1.2 to 1.5 s (0.6 s
+fused), and host encoding {n["zhost"]:.1f} s to about 0.05 s by encoding a chunk per native call instead of one Python call
+per token: zip about 1.35x faster.</li>
+<li><b>Also helps unzip:</b> the same reductions replace the verify-row bounds of speculative unzip (2.5 ms per step).</li>
+<li><b>Check:</b> assert equality with the current bounds on every token (debug mode).</li>"""),
+("ZN3", "Raise the throughput of the model body",
+ "up to about 1.5x to 2x", "none", "the budget is part of the config fingerprint: re-test the round trip", "hours to measure, days to fix", 3, f"""
+<li><b>Mechanism:</b> after the CDF ({n["zcdf"]:.1f} s), LM head ({n["zlog"]:.1f} s) and host ({n["zhost"]:.1f} s), about
+{n["zbody"]:.1f} s of the zip is the model body and the engine, about 130,000 tokens/s or 16% MFU; the fine-tuning pipeline
+of report 02 reaches 37% MFU forward and backward, so there is room.</li>
+<li><b>Steps:</b> a larger prefill budget (<code>max_num_batched_tokens</code> 16,384 to 64k to 128k), higher memory
+utilization, and speed-only zips with batch invariance off and in bf16 to price the batch-invariant kernels and FP8
+quantization.</li>
+<li><b>Exactness:</b> batch invariance cannot be dropped for zip alone (unzip decodes with other shapes); the timing only says
+what a faster invariant kernel would be worth.</li>
+<li><b>Check the profile first:</b> whether the timers synchronize the GPU (otherwise LM head time is counted under the CDF),
+and whether tokenization (about 1 to 2 MB/s per core) is inside the zip time.</li>"""),
+("ZN4", "Prune the vocabulary to the tokens agent logs use",
+ "about 1.3x on top of ZN2", "zero or slightly positive", "a format change with today&rsquo;s requirements", "days", 4, f"""
+<li><b>Mechanism:</b> keep only tokens seen in the agent-log corpus plus all byte tokens; tokenize pruned tokens into their BPE
+parts; save a plain Hugging Face checkpoint with a smaller embedding and LM head, so vLLM needs no changes. The LM head is
+about 26% of the FLOPs per token, and CDF work is linear in the vocabulary.</li>
+<li><b>Estimate:</b> at 64k tokens both shrink 2.4x: about 1.3x on zip after ZN2, and less coder time per unzip row.</li>
+<li><b>Ratio:</b> no probability mass is left on tokens that never occur, so zero or a small gain.</li>
+<li><b>Measure first:</b> how many of the 151,936 tokens occur in the agent-log corpus (64k is a guess).</li>"""),
+("ZN5", "Long-range deduplication before the model",
+ "1.3x to 2x (a guess), zip and unzip", "probably a gain", "none: preprocessing", "about a week", 5, f"""
+<li><b>Mechanism:</b> a CPU pass replaces long exact repeats (system prompts, files read again, replayed context) with
+references across segments and files, so the model never codes them; today repeats beyond the 8,192-token context are coded at
+full price.</li>
+<li><b>Measure first (model-free):</b> the share of tokens in repeats of 64 or more tokens beyond the segment context.</li>"""),
+("ZN6", "Zip ideas that do not pay",
+ "&ndash;", "&ndash;", "&ndash;", "&ndash;", 6, """
+<li><b>CUDA graphs:</b> launch overhead is negligible at 16,384 tokens per step.</li>
+<li><b>FP8 attention or KV cache:</b> no gain for prefill at these lengths.</li>
+<li><b>Shorter segments:</b> zip time is already nearly independent of segment length (-1% to -7% from 8,192 to 512).</li>"""),
+("ZF1", "Distill a shallower student in-domain",
+ "about 2x on the body; 2x to 2.5x with ZN2 and ZN4", "unknown: the fine-tune gain may offset the lost depth",
+ "none beyond today&rsquo;s", "high; 12 to 30 node-hours of training", 1, f"""
+<li><b>Mechanism:</b> for example 14 of the 28 layers, distilled on agent logs; the pilot fine-tune&rsquo;s median +25% ratio
+should roughly offset the depth loss.</li>
+<li><b>Unzip:</b> barely faster, since unzip is bound by host work per step, not by the forward.</li>
+<li><b>Cost:</b> about 20B to 50B training tokens, 12 to 30 node-hours at the pilot&rsquo;s rate (above the 4 node-hour
+threshold, so it needs approval).</li>"""),
+("ZF2", "A factorized (two-level class) output head trained during the fine-tune",
+ "about 1.8x", "a few percent lower, typically", "a new CDF definition, shared by zip and unzip", "high: a custom vLLM model class", 2, f"""
+<li><b>Mechanism:</b> about 390 classes of about 390 tokens replace the 151,936-way softmax, removing the LM head GEMM and
+nearly all CDF work (about 45% of zip) and most of unzip&rsquo;s coder work per row.</li>
+<li>ZN4 gets about half of this for a tenth of the effort.</li>"""),
+("ZF3", "A tokenizer fitted to logs",
+ "about 1.2x, zip and unzip", "unknown", "a format change", "high: a full fine-tune to retrain embeddings", 3, f"""
+<li><b>Mechanism:</b> about {n["bpt"]:.1f} bytes per token today on PairLogsLong; at about 3.8, 20% fewer tokens to code.</li>
+<li>Lowest priority: it needs a full fine-tune, not LoRA.</li>"""),
+    ]
+
 def page():
     n = numbers()
     I = sorted(ideas(n), key=lambda x: x[6])  # by rank
@@ -170,31 +251,46 @@ def page():
     NOFT, FT = ("N1", "N2", "N3", "N4", "N5"), ("F1", "F2")
     tab1 = table(NOFT[:4], 1, "Improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; N5 lists ideas that do not pay.")
     tab2 = table(FT, 2, "Improvements that fine-tune the model, ranked by expected speedup per effort.")
+    Z = sorted(zip_ideas(n), key=lambda x: (x[0][1], x[6]))
+    ZNO, ZFT = tuple(z[0] for z in Z if z[0][1] == "N"), tuple(z[0] for z in Z if z[0][1] == "F")
+    def ztable(ids, n_tab, title):
+        rows = "".join(f'<tr><td><a href="#idea-{i[0].lower()}">{i[0]}</a></td><td>{i[1]}</td><td>{i[2]}</td><td>{i[3]}</td>'
+                       f'<td>{i[4]}</td><td>{i[5]}</td></tr>' for i in Z if i[0] in ids)
+        return (f'<table id=tab-{n_tab} class="cmp ideas"><caption><b>Table {n_tab}.</b> {title} Speedup: estimated factor on zip '
+                f'throughput against today ({n["zip_tps"]:,.0f} tokens/s on one H100, {n["zs"]:.1f} s for the 2 sessions); factors '
+                'roughly multiply but are unmeasured. Ratio cost, exactness risk and effort as in <a href="#tab-1">Table 1</a>.</caption>'
+                '<thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th>'
+                f'</tr></thead><tbody>{rows}</tbody></table>')
+    zblk = lambda ids: "".join(f'<details class=more id=idea-{i[0].lower()}><summary><b>{i[0]}. {i[1]}</b>'
+                               f'{f" ({i[2]})" if i[2] != "&ndash;" else ""}</summary><ul>{i[7]}</ul></details>\n' for i in Z if i[0] in ids)
+    tab3 = ztable(ZNO[:-1], 3, "Zip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; ZN6 lists ideas that do not pay.")
+    tab4 = ztable(ZFT, 4, "Zip improvements that fine-tune or distill the model, ranked by expected speedup per effort.")
     now = time.strftime("%Y-%m-%d", time.localtime())
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster GPU unzip: ideas</title><link rel=stylesheet href="theme.css"><style>
+<title>01b. Faster GPU unzip and zip: ideas</title><link rel=stylesheet href="theme.css"><style>
 table.ideas td,table.ideas th{{text-align:left}} table.ideas td:nth-child(2){{min-width:26ch}} details.more{{margin:.35rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster GPU unzip: ideas</h1>
+<h1>01b. Faster GPU unzip and zip: ideas</h1>
 <p class=box><b>Summary.</b> Speculative unzip with n-gram drafts makes GPU unzip of the first 2 PairLogsLong 1 MB sessions
 {n["u0"] / n["u8"]:.2f}x faster ({n["u0"]:.1f} s to {n["u8"]:.1f} s, <a href="{R01}#sec-3-3">report 01 Sec. 3.3</a>).
 Without fine-tuning, quick fixes to KV memory and padded verify rows (1.2x to 1.4x)
 and cutting the fixed cost of each vLLM step (1.5x to 2.3x, up to 4x to 5x with a custom decode loop) are the main levers;
 segment boundaries balanced by predicted rounds add up to 1.67x for one file. With fine-tuning, a model fine-tuned on agent
 logs can spend its ratio gain on shorter segments (about 2.9x at today&rsquo;s ratio), and a draft head trained with it adds
-1.2x to 1.5x. Together, about 6x to 8x at a ratio near 13 is plausible but unmeasured. Generated {now} ET.</p>
+1.2x to 1.5x. Together, about 6x to 8x at a ratio near 13 is plausible but unmeasured. For zip, using all 8 GPUs of a node gives 8x per node, exact CDF bounds from two reductions about 1.35x per GPU, and body throughput, vocabulary pruning and a distilled student more (about 3x per GPU without fine-tuning, 5x to 7x with). Generated {now} ET.</p>
 <ul class=lead>
-<li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio.</li>
+<li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio, and zip at fewer node-hours per TB.</li>
 <li><b>Reference:</b> {QWEN} in FP8 on one H100 (vLLM 0.31.0, batch-invariant), segments of 8,192 tokens, the first 2
 PairLogsLong 1 MB sessions (650,845 tokens, 81 segments): unzip {n["u0"]:.1f} s without drafts, {n["u8"]:.1f} s with
 n-gram drafts of up to 8 tokens.</li>
 <li><b>Method:</b> no new runs. The estimates are back-of-envelope from report 01 (<a href="{R01}#tab-1">Table 1</a>,
 <a href="{R01}#tab-9">Tables 9</a>-<a href="{R01}#tab-10">10</a>) and <a href="{R02}">report 02</a>. The ideas were
 reviewed and extended by a Claude Fable 5.2 agent given these numbers and the code (read-only). Each needs a measurement
-before it is trusted (<a href="#sec-4">Sec. 4</a>).</li>
-<li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where unzip time goes, <a href="#sec-2">Sec. 2</a> improvements without fine-tuning
-(<a href="#tab-1">Table 1</a>), <a href="#sec-3">Sec. 3</a> improvements with fine-tuning (<a href="#tab-2">Table 2</a>),
-each idea with an expandable description, <a href="#sec-4">Sec. 4</a> next experiments.</li>
+before it is trusted (<a href="#sec-5">Sec. 5</a>).</li>
+<li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where unzip time goes, <a href="#sec-2">Sec. 2</a> faster unzip without fine-tuning
+(<a href="#tab-1">Table 1</a>), <a href="#sec-3">Sec. 3</a> faster unzip with fine-tuning (<a href="#tab-2">Table 2</a>),
+each idea with an expandable description, <a href="#sec-4">Sec. 4</a> faster zip (<a href="#tab-3">Tables 3</a>-<a
+href="#tab-4">4</a>), <a href="#sec-5">Sec. 5</a> next experiments.</li>
 </ul>
 
 <h2 id=sec-1>1. Where unzip time goes</h2>
@@ -210,17 +306,30 @@ forward is a small part of it (0.6% MFU).</li>
 idea <a href="#idea-n1">N1</a>).</li>
 </ul>
 
-<h2 id=sec-2>2. Improvements without fine-tuning</h2>
+<h2 id=sec-2>2. Faster unzip without fine-tuning</h2>
 <p>These keep {QWEN} as it is, so the compressed format and ratio stay as today (except <a href="#idea-n3">N3</a>, which
 moves segment boundaries at about no ratio cost).</p>
 {tab1}
 {blk(NOFT)}
-<h2 id=sec-3>3. Improvements with fine-tuning</h2>
+<h2 id=sec-3>3. Faster unzip with fine-tuning</h2>
 <p>These fine-tune the model on agent logs (as the pilot of <a href="{R02}">report 02</a>, 1.8 node-hours per 2.94B tokens),
 optionally with an extra head for drafting. Zip and unzip must then use the same fine-tuned weights.</p>
 {tab2}
 {blk(FT)}
-<h2 id=sec-4>4. Next experiments</h2>
+<h2 id=sec-4>4. Faster zip</h2>
+<p>Zip is one prefill per segment, all segments in one batch: {n["zip_tps"]:,.0f} tokens/s on one H100 (about 8% MFU). Of the
+{n["zs"]:.1f} s zip of the 2 sessions, the CDF bounds take {n["zcdf"]:.1f} s, the LM head {n["zlog"]:.1f} s, host range
+encoding {n["zhost"]:.1f} s, and the model body and engine about {n["zbody"]:.1f} s (profiled run). At scale the target is
+node-hours per TB of logs, not the latency of one file: today about {8 * n["nh_tb"]:,.0f} GPU-hours per TB, or
+{n["nh_tb"]:,.0f} node-hours with all 8 GPUs of a node in use (<a href="#idea-zn1">ZN1</a>). Ideas reviewed by the same Fable 5.2 agent; about 3x per GPU looks reachable without fine-tuning and 5x to 7x
+with it, on top of 8x per node from using every GPU.</p>
+<h3 id=sec-4-1>4.1 Without fine-tuning</h3>
+{tab3}
+{zblk(ZNO)}
+<h3 id=sec-4-2>4.2 With fine-tuning</h3>
+{tab4}
+{zblk(ZFT)}
+<h2 id=sec-5>5. Next experiments</h2>
 <ol>
 <li><b>Fine-tuned segment sweep (zip only, minutes of GPU):</b> zip PairLogsLong with the pilot fine-tuned checkpoint in FP8
 at segments of 1,024, 2,048, 4,096 and 8,192 tokens. Measure the ratio per length, the target&rsquo;s top-1 agreement
@@ -230,6 +339,10 @@ reach a ratio of 12.5 or more, idea <a href="#idea-f1">F1</a>&rsquo;s 3x to 4x i
 <li><b>Step-cost fit (no new code):</b> ms per step against requests and rows over 9, 27 and 81 segments, with and without
 drafts, with py-spy on the engine core, and one run at <code>gpu_memory_utilization</code> 0.92. This sizes idea
 <a href="#idea-n2">N2</a> and confirms or rules out the preemption in idea <a href="#idea-n1">N1</a>.</li>
+<li><b>Zip profile (one short job):</b> zip the 2 sessions with GPU-synced timers and the reduction bounds of
+<a href="#idea-zn2">ZN2</a>, asserting equality with today&rsquo;s bounds on every token; report tokenize, body, LM head, CDF,
+host and engine seconds; repeat speed-only with batch invariance off, in bf16 and with a 64k prefill budget; count the distinct
+tokens used (<a href="#idea-zn4">ZN4</a>). This confirms ZN2 and sizes <a href="#idea-zn3">ZN3</a> and ZN4.</li>
 </ol>
 
 <details><summary>Computational cost</summary><p>None: no jobs were run for this report. The numbers come from report 01
