@@ -10,7 +10,7 @@ import json, os, subprocess, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "reports", "01b_improvements.html")
 RES = os.path.join(ROOT, "data", "benchmarks", "results")
-R01, R02 = "01_runs.html", "02_qwen_finetune_for_log_compression.html"
+R01, R02 = "01_runs.html", "02_finetune_qwen_log_compression.html"
 QWEN = '<a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>'
 
 

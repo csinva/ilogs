@@ -22,7 +22,7 @@ for a 1.7% to 2.6% lower ratio); ZN2 gave 5% to 10% faster zip, not 1.35x. The o
 PairLogsLong 1 MB sessions (650,845 tokens, 81 segments): unzip 148.5 s without drafts, 98.8 s with
 n-gram drafts of up to 8 tokens.</li>
 <li><b>Method:</b> no new runs. The estimates are back-of-envelope from report 01 (<a href="01_runs.html#tab-1">Table 1</a>,
-<a href="01_runs.html#tab-9">Tables 9</a>-<a href="01_runs.html#tab-10">10</a>) and <a href="02_qwen_finetune_for_log_compression.html">report 02</a>. The ideas were
+<a href="01_runs.html#tab-9">Tables 9</a>-<a href="01_runs.html#tab-10">10</a>) and <a href="02_finetune_qwen_log_compression.html">report 02</a>. The ideas were
 reviewed and extended by a Claude Fable 5.2 agent given these numbers and the code (read-only). Each needs a measurement
 before it is trusted (<a href="#sec-6">Sec. 6</a>).</li>
 <li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where unzip time goes, <a href="#sec-2">Sec. 2</a> faster unzip without fine-tuning
@@ -101,13 +101,13 @@ conditioned on them average the ratio of 2L at the latency of 2L.</li>
 segments) may be worth a zip-only check.</li></ul></details>
 
 <h2 id=sec-3>3. Faster unzip with fine-tuning</h2>
-<p>These fine-tune the model on agent logs (as the pilot of <a href="02_qwen_finetune_for_log_compression.html">report 02</a>, 1.8 node-hours per 2.94B tokens),
+<p>These fine-tune the model on agent logs (as the pilot of <a href="02_finetune_qwen_log_compression.html">report 02</a>, 1.8 node-hours per 2.94B tokens),
 optionally with an extra head for drafting. Zip and unzip must then use the same fine-tuned weights.</p>
 <table id=tab-2 class="cmp ideas"><caption><b>Table 2.</b> Unzip improvements that fine-tune the model, ranked by expected speedup per effort. Speedup: estimated factor on unzip wall time against the 148.5 s reference (factors of different ideas roughly multiply, but are unmeasured). Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason is in each description). Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th><th>plan</th></tr></thead><tbody><tr><td><a href="#idea-f1">F1</a></td><td>Fine-tune the model on agent logs, then spend the ratio gain on shorter segments</td><td>2.9x at seg 2,048; 4.2x at seg 1,024</td><td>none against today (the gain is spent)</td><td>low: FP8 round trip of the merged weights</td><td>low: the fine-tuning code exists</td><td>keep</td></tr><tr><td><a href="#idea-f2">F2</a></td><td>A draft head trained with the fine-tune (MTP or EAGLE), combined with the n-gram drafts</td><td>1.2x to 1.5x</td><td>none (a joint loss needs a ratio check)</td><td>low: heads only propose drafts</td><td>high (weeks)</td><td>later</td></tr></tbody></table>
 <details class=more id=idea-f1><summary><b>F1. Fine-tune the model on agent logs, then spend the ratio gain on shorter segments</b> (2.9x at seg 2,048; 4.2x at seg 1,024) <span class=sub>[keep]</span></summary><ul><li><b>Plan (keep):</b> top: a plain Hugging Face checkpoint plus a segment length; 2,048-token segments also suit a MacBook (KV about 0.23 GB per segment against 0.94 GB at 8,192).</li>
 <li><b>Mechanism:</b> shorter segments mean more segments decoded in parallel and fewer steps per segment, at a lower
 ratio. A model fine-tuned on agent logs raises the ratio, and that gain can buy shorter segments at today&rsquo;s
-ratio. The pilot LoRA fine-tune of <a href="02_qwen_finetune_for_log_compression.html">report 02</a> (2.94B tokens, 1.8 node-hours) raised the ratio of the
+ratio. The pilot LoRA fine-tune of <a href="02_finetune_qwen_log_compression.html">report 02</a> (2.94B tokens, 1.8 node-hours) raised the ratio of the
 report 01 agent-log benchmarks by 3% to 26% (median +25%).</li>
 <li><b>Estimate:</b> today on PairLogsLong (<a href="01_runs.html#tab-1">report 01 Table 1</a>), ratio by segment length is
 7.86 / 9.12 / 10.46 / 11.82 / 13.12 at 512 / 1,024 / 2,048 / 4,096 / 8,192 tokens, and unzip at 2,048 is 2.9x faster than

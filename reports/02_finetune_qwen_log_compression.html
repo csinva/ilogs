@@ -199,7 +199,7 @@ Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profil
 bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
 as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
 syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
-reports/02_qwen_finetune_for_log_compression.html with python -m ilogs.report_02 --collect."</p>
+reports/02_finetune_qwen_log_compression.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>
 function openTarget(){const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}t.scrollIntoView();}

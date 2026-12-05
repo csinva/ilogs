@@ -14,7 +14,7 @@ CARDS = {
         "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
     "../research/hutter_prize/reports/01_runs_hutter.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
         "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",
-    "02_qwen_finetune_for_log_compression.html": "Training data for the coder model: long raw AI-agent logs (real coding sessions, agent swarms, long benchmark "
+    "02_finetune_qwen_log_compression.html": "Training data for the coder model: long raw AI-agent logs (real coding sessions, agent swarms, long benchmark "
         "runs, deep-research agents) found on Hugging Face and GitHub, and a fast LoRA fine-tuning pipeline for Qwen3-0.6B-Base.",
     "../research/congruent_decoding/reports/01_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",

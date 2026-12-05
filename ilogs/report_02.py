@@ -1,4 +1,4 @@
-"""Generate reports/02_qwen_finetune_for_log_compression.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
+"""Generate reports/02_finetune_qwen_log_compression.html: the agent-log fine-tuning corpus (sources found, what was downloaded, corpus
 statistics, swarm data) and the LoRA fine-tuning pipeline for Qwen3-0.6B-Base (parity checks, throughput / MFU).
 Inputs: data/agent_logs/stats.json (data/agent_logs/profile.py), data/agent_logs/catalog.py, the licence, trace and quality
 audits (license_audit.json, license_audit_raw.json, trace_audit.json, quality_rank.json), and the fine-tune benchmark
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "data" / "agent_logs"))
 import catalog as C  # noqa: E402
 
-OUT = ROOT / "reports" / "02_qwen_finetune_for_log_compression.html"
+OUT = ROOT / "reports" / "02_finetune_qwen_log_compression.html"
 STATS = ROOT / "data" / "agent_logs" / "stats.json"
 BENCH = ROOT / "data" / "agent_logs" / "results" / "ft_bench.json"
 OVERLAP = ROOT / "data" / "agent_logs" / "eval_overlap.json"  # data/agent_logs/eval_overlap.py
@@ -525,7 +525,7 @@ Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profil
 bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
 as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
 syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Run a pilot: one pass over all sources capped at 150M tokens each (reports/slurm_scripts/il02_ft_pilot.sbatch), evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Render
-reports/02_qwen_finetune_for_log_compression.html with python -m ilogs.report_02 --collect."</p>
+reports/02_finetune_qwen_log_compression.html with python -m ilogs.report_02 --collect."</p>
 </details>
 <script>
 function openTarget(){{const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){{if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}}t.scrollIntoView();}}
