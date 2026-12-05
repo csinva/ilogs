@@ -7,12 +7,10 @@ Read by ilogs/report_02.py.
 HF = "https://huggingface.co/datasets/"
 
 # source -> (kind, repo URL, licence, agents / models, what was taken, note)
+# PairLogs was a source until 2026-12-05 and is now excluded (EXCLUDED); its build / download entries stay for reproducibility
 SOURCES = {
     "swe_chat": ("real coding sessions", HF + "SALT-NLP/SWE-chat", "ODC-By (gated); sessions kept only from permissively licensed repositories", "Claude Code, Codex, Gemini CLI, OpenCode, others",
                  "all 17,902 native transcripts (transcripts/, transcripts1/, subagent)", "real developers; benchmark sessions of report 01 excluded"),
-    "pairlogs": ("real coding sessions", HF + "zanwenfu/PairLogs", "per session (repository licence; DataClaw / OpenHands copies MIT); copyleft sessions dropped",
-                 "OpenHands, Claude Code, Codex, Cursor, Aider, others", "all tier-A conversations/, Aider included",
-                 "stored-chat JSONL of data/pairlogs/convert.py; benchmark sessions excluded"),
     "agentlogs": ("real cloud-agent sessions", HF + "risenlab/agentlogs", "CC-BY-4.0", "GitHub Copilot cloud agent (44 models), Claude, Codex",
                   "first 160 of 505 log shards (18.6 of 63 GB)", "raw API event stream; GitHub logins present"),
     "dataclaw_pom": ("real coding sessions", HF + "peteromallet/my-dataclaw-data", "MIT", "Claude Code, Codex (one developer)",
@@ -101,6 +99,7 @@ CANDIDATES = [
 
 # never use: the authors ask to keep them out of training corpora (canary strings) or the material is unlawful
 EXCLUDED = [
+    ("zanwenfu/PairLogs (downloaded, then removed from training)", "a report 01 benchmark source (PairLogs samples, PairLogsLong): removed whole so no PairLogs text reaches training or validation"),
     ("Exgentic/traces-v2 (downloaded, then removed)", "no licence stated, so no right to use it commercially; also observability spans rather than raw transcripts"),
     ("burtenshaw/swarmeval-results (downloaded, then removed)", "not agent traces: debate answers and messages between agents, no tools or environment"),
     ("copyleft or non-commercial sessions of pairlogs, swe_chat and pi_sessions (removed)", "GPL / AGPL / LGPL / MPL / CC-BY-SA, PolyForm-Noncommercial, Elastic, FSL, custom or missing licences, and pi upstreams with licence 'other' (data/agent_logs/licenses.py)"),

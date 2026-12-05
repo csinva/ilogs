@@ -8,7 +8,7 @@
   "harness_what": "Claude Code, Codex, pi, Cursor, OpenCode session files",
   "agentic": 0.9,
   "score": 2.0,
-  "tokens": 26174474,
+  "tokens": 16346290,
   "models": [
    [
     "claude-sonnet-4-6",
@@ -33,7 +33,7 @@
   "harness_what": "Codex CLI and Claude Code with parallel subagents",
   "agentic": 1.0,
   "score": 2.0,
-  "tokens": 1389869282,
+  "tokens": 1354485747,
   "models": [
    [
     "gpt-5.6-sol",
@@ -66,7 +66,7 @@
   "harness_what": "Claude Code agent teams (native session files)",
   "agentic": 0.7333333333333333,
   "score": 2.0,
-  "tokens": null,
+  "tokens": 87275987,
   "models": [
    [
     "claude-opus-4-6",
@@ -87,7 +87,7 @@
   "harness_what": "Claude Code orchestrator with subagent workers",
   "agentic": 0.9622641509433962,
   "score": 2.0,
-  "tokens": null,
+  "tokens": 305181,
   "models": [
    [
     "claude-sonnet-4-6",
@@ -116,7 +116,7 @@
   "harness_what": "Claude Code, OpenCode, Gemini CLI sessions (DataClaw export)",
   "agentic": 0.9166666666666666,
   "score": 1.95,
-  "tokens": 142276759,
+  "tokens": 141143241,
   "models": [
    [
     "gemini-3-pro-preview",
@@ -149,7 +149,7 @@
   "harness_what": "Claude Code, Codex, Cursor, Copilot, Gemini CLI native session files",
   "agentic": 0.9666666666666667,
   "score": 1.9215686274509804,
-  "tokens": 12198063892,
+  "tokens": 8374699017,
   "models": [
    [
     "claude-opus-4-6",
@@ -182,7 +182,7 @@
   "harness_what": "pi coding agent session files",
   "agentic": 0.7333333333333333,
   "score": 1.9166666666666665,
-  "tokens": 290128854,
+  "tokens": 144821704,
   "models": [
    [
     "gpt-5.2-codex",
@@ -207,39 +207,6 @@
   ]
  },
  {
-  "source": "pairlogs",
-  "frontier": 0.8333333333333333,
-  "frontier_from": "sample",
-  "open": 0.016666666666666666,
-  "harness": 3,
-  "harness_what": "Claude Code, Codex, Cursor, OpenCode, OpenHands, Aider sessions",
-  "agentic": 0.75,
-  "score": 1.8333333333333333,
-  "tokens": 2883719476,
-  "models": [
-   [
-    "claude-opus-4-6",
-    7
-   ],
-   [
-    "claude-opus-5-5",
-    5
-   ],
-   [
-    "gpt-5.4",
-    4
-   ],
-   [
-    "claude-haiku-4-5-20251001",
-    4
-   ],
-   [
-    "gpt-5.5",
-    4
-   ]
-  ]
- },
- {
   "source": "dataclaw_pom",
   "frontier": 0.75,
   "frontier_from": "sample",
@@ -248,7 +215,7 @@
   "harness_what": "Claude Code and Codex sessions (DataClaw export)",
   "agentic": 0.7,
   "score": 1.75,
-  "tokens": 652612376,
+  "tokens": 580607689,
   "models": [
    [
     "gpt-5.4",
@@ -281,7 +248,7 @@
   "harness_what": "GitHub Copilot cloud agent (and Claude / Codex agents) event logs",
   "agentic": 0.8166666666666667,
   "score": 1.6896551724137931,
-  "tokens": 19735569161,
+  "tokens": 19188722726,
   "models": [
    [
     "unknown",
@@ -314,7 +281,7 @@
   "harness_what": "Claude Code, Codex CLI, Gemini CLI, OpenCode stdout of 10 h runs",
   "agentic": 0.7833333333333333,
   "score": 1.68,
-  "tokens": 3575600753,
+  "tokens": 3572632354,
   "models": [
    [
     "claude-opus-4-7",
@@ -347,7 +314,7 @@
   "harness_what": "Claude Code harness with several models",
   "agentic": 1.0,
   "score": 1.6,
-  "tokens": 41817700,
+  "tokens": 40028237,
   "models": [
    [
     "claude-sonnet-4-20250514",
@@ -380,7 +347,7 @@
   "harness_what": "OpenClaw agents, one gateway log per agent",
   "agentic": 1.0,
   "score": 1.3,
-  "tokens": null,
+  "tokens": 510755429,
   "models": []
  },
  {
@@ -392,7 +359,7 @@
   "harness_what": "SWE-agent-like scaffold (some Claude Code / Codex CLI configs)",
   "agentic": 0.9166666666666666,
   "score": 1.0833333333333333,
-  "tokens": 2772159326,
+  "tokens": 2768798113,
   "models": [
    [
     "claude-opus-4-8",
@@ -425,7 +392,7 @@
   "harness_what": "SWE-agent-like scaffold",
   "agentic": 1.0,
   "score": 1.05,
-  "tokens": 1446948546,
+  "tokens": 1446669099,
   "models": [
    [
     "gpt-5.6-luna",
@@ -458,7 +425,7 @@
   "harness_what": "Claude Code CLI / Codex CLI agents on a shared forum (open models behind Claude Code)",
   "agentic": 0.9166666666666666,
   "score": 1.0,
-  "tokens": 63482708837,
+  "tokens": 59712215123,
   "models": [
    [
     "Qwen/Qwen3.8-27B",
@@ -487,7 +454,7 @@
   "harness_what": "pi harness workers (1,000 agents)",
   "agentic": 1.0,
   "score": 1.0,
-  "tokens": 12820666314,
+  "tokens": 11275950399,
   "models": [
    [
     "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -508,7 +475,7 @@
   "harness_what": "Hermes agent (Nous) tool-calling traces",
   "agentic": 1.0,
   "score": 1.0,
-  "tokens": 438285303,
+  "tokens": 437179940,
   "models": []
  },
  {
@@ -520,7 +487,7 @@
   "harness_what": "DeepSeek Harness agent teams",
   "agentic": 0.7833333333333333,
   "score": 1.0,
-  "tokens": null,
+  "tokens": 34508230,
   "models": [
    [
     "deepseek/deepseek-v4.1-flash",
@@ -541,7 +508,7 @@
   "harness_what": "society game: agents invoke actions and laws each round",
   "agentic": 0.31666666666666665,
   "score": 0.9333333333333333,
-  "tokens": 422626959,
+  "tokens": 241761502,
   "models": [
    [
     "claude-haiku-5-5",
@@ -562,7 +529,7 @@
   "harness_what": "deep-research browse scaffold (harmony tool calls)",
   "agentic": 1.0,
   "score": 0.6666666666666666,
-  "tokens": 6824578500,
+  "tokens": 6519468225,
   "models": []
  },
  {
@@ -574,7 +541,7 @@
   "harness_what": "search agent scaffold (search / open / find tools)",
   "agentic": 1.0,
   "score": 0.6666666666666666,
-  "tokens": 597354116,
+  "tokens": 589927543,
   "models": [
    [
     "deepseek-v4-pro",
@@ -607,7 +574,7 @@
   "harness_what": "search agent scaffold (tool calls, search results)",
   "agentic": 1.0,
   "score": 0.6666666666666666,
-  "tokens": 165361386,
+  "tokens": 162837936,
   "models": []
  },
  {
@@ -619,7 +586,7 @@
   "harness_what": "custom harness with look / board / submit tools",
   "agentic": 0.6833333333333333,
   "score": 0.6666666666666666,
-  "tokens": null,
+  "tokens": 29735965,
   "models": []
  },
  {
@@ -631,7 +598,7 @@
   "harness_what": "multi-agent frameworks: AG2, MetaGPT, ChatDev, Magentic-One, HyperAgent, OpenManus",
   "agentic": 0.0,
   "score": 0.6666666666666666,
-  "tokens": null,
+  "tokens": 46090986,
   "models": [
    [
     "GPT-4o",
@@ -664,7 +631,7 @@
   "harness_what": "coding tasks graded by unit tests, shared board; prompt / response only",
   "agentic": 0.0,
   "score": 0.3333333333333333,
-  "tokens": 227760283,
+  "tokens": 216728887,
   "models": []
  },
  {
@@ -676,7 +643,7 @@
   "harness_what": "Werewolf game engine: private scratchpads and public actions",
   "agentic": 0.0,
   "score": 0.3333333333333333,
-  "tokens": null,
+  "tokens": 4562770,
   "models": [
    [
     "qwen3-235b",

@@ -18,7 +18,7 @@ export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHI
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false TRITON_DEFAULT_FP_FUSION=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
        TORCHINDUCTOR_COMPILE_THREADS=1  # inductor's compile worker pool exits uncleanly on these nodes since 2026-12-05 ("Attempting to use a closed pool")
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
-OUT=/data20/chandan.singh/runs/lp03_ft/pilot_$SLURM_JOB_ID; mkdir -p $OUT
+OUT=${OUT:-/data20/chandan.singh/runs/lp03_ft/pilot_$SLURM_JOB_ID}; mkdir -p $OUT   # OUT=<earlier run dir> resumes from its lora_last.pt (after a preemption)
 DEFCAPS='{"*": 150000000}'; CAPS=${CAPS:-$DEFCAPS}; echo "caps $CAPS"
 $PY -m torch.distributed.run --standalone --nproc_per_node 8 -m ilogs.finetune.train --out $OUT \
   --caps "$CAPS" --steps ${STEPS:-8000} --warmup 200 --lr ${LR:-2e-4} \
