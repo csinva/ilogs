@@ -1,0 +1,9 @@
+# s_lbpe2 (corpus-tuned regrouping of english.dic, scripts/lbpe/dict_cluster.py; Fable plan, 2026-12-05): control = lbpe_wrt_s0-2 of s_lbpe
+lbpe_wcl1_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl1 --set vocabulary_size=205
+lbpe_wcl1_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl1 --set vocabulary_size=205
+lbpe_wcl1_s2	--epochs 64 --seed 2 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl1 --set vocabulary_size=205
+lbpe_wcl2_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2 --set vocabulary_size=205
+lbpe_wcl2_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2 --set vocabulary_size=205
+lbpe_wcl2_s2	--epochs 64 --seed 2 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2 --set vocabulary_size=205
+lbpe_wshuf_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wshuf --set vocabulary_size=205
+lbpe_wshuf_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wshuf --set vocabulary_size=205

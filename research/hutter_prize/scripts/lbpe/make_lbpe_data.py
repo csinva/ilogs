@@ -33,8 +33,8 @@ MAIN, PREFIX, SEP = 894937174, 43674797, b'  <page>\n    <title>'
 N_REF, FULL = 29321929, 586459020  # data-5 symbols, whole-stream symbols
 B1, B2, B3 = 80, 3920, 44880
 N_EVICT = 4000
-ARMS = ['wrt', 'raw', 'wfreq', 'wsub', 'wphr', 'lsub', 'bpe']
-MODE = dict(wrt='wrt', wfreq='wrt', wphr='wrt', wsub='sub', lsub='sub', bpe='bpe', raw='raw')
+ARMS = ['wrt', 'raw', 'wfreq', 'wsub', 'wphr', 'lsub', 'bpe', 'wshuf', 'wcl1', 'wcl2', 'wcl2a', 'wcl2f', 'wcl2n', 'wcl2t']
+MODE = dict(wshuf='wrt', wcl1='wrt', wcl2='wrt', wcl2a='wrt', wcl2f='wrt', wcl2n='wrt', wcl2t='wrt', wrt='wrt', wfreq='wrt', wphr='wrt', wsub='sub', lsub='sub', bpe='bpe', raw='raw')
 TOK = re.compile(rb'[A-Za-z]+|[^A-Za-z]+')
 WORD = re.compile(rb'[A-Z]{2,}|[A-Z]?[a-z]+|[A-Z]')  # WRT's words inside a letter run (ignores the length cap; counts only)
 SIMPLE = re.compile(rb'[A-Z]?[a-z]+')
