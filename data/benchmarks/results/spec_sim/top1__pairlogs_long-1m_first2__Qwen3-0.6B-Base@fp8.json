@@ -1,0 +1,11 @@
+{
+ "set": "pairlogs_long-1m_first2",
+ "model": "Qwen3-0.6B-Base@fp8",
+ "segment": 8192,
+ "segments": 81,
+ "tokens": 650845,
+ "top1": 0.7822062088515699,
+ "mean_run": 3.5914737814900777,
+ "prefill_s": 9.976099729537964,
+ "slurm_job": "2654875"
+}

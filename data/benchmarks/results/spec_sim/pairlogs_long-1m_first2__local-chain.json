@@ -1,0 +1,58 @@
+{
+ "set": "pairlogs_long-1m",
+ "inputs": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "draft": "local-chain",
+ "model": "Qwen/Qwen3-0.6B-Base",
+ "segment": 8192,
+ "tokens": 650845,
+ "segments": 81,
+ "orders": [
+  32,
+  24,
+  16,
+  12,
+  8,
+  6,
+  4,
+  3,
+  2,
+  1
+ ],
+ "corpus_sessions": 0,
+ "corpus_tokens": 0,
+ "by_k": {
+  "8": {
+   "rounds": 317733,
+   "tokens_per_round": 2.048402274866004,
+   "rows_per_round": 7.017845171889605,
+   "accepted": 333112,
+   "proposed": 1912068,
+   "acceptance": 0.1742155613712483,
+   "max_rounds": 5908,
+   "sim_s": 17.159984350204468
+  },
+  "16": {
+   "rounds": 305577,
+   "tokens_per_round": 2.1298887023565256,
+   "rows_per_round": 12.872703115744967,
+   "accepted": 345268,
+   "proposed": 3628025,
+   "acceptance": 0.0951669296655894,
+   "max_rounds": 5855,
+   "sim_s": 14.869831562042236
+  },
+  "32": {
+   "rounds": 300024,
+   "tokens_per_round": 2.1693097885502493,
+   "rows_per_round": 24.570671012985628,
+   "accepted": 350821,
+   "proposed": 7071767,
+   "acceptance": 0.04960867630395628,
+   "max_rounds": 5824,
+   "sim_s": 17.99800682067871
+  }
+ }
+}
