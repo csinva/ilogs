@@ -1,0 +1,78 @@
+{
+ "profile": {
+  "zip_logits": 0.7820127736777067,
+  "zip_cdf": 3.7684761490672827,
+  "zip_host": 0.5429813638329506,
+  "unzip_window": 0.00017762556672096252,
+  "unzip_search": 0.0011045243591070175,
+  "unzip_host": 0.00013307295739650726,
+  "unzip_mask": 1.9430805388838053,
+  "unzip_steps": 5308.0,
+  "unzip_rows": 2287452.0,
+  "spec_draft": 13.002708805724978,
+  "spec_layout": 0.9927679467946291,
+  "spec_bounds": 13.19811399653554,
+  "spec_accept": 1.196859734132886,
+  "spec_waves": 5.737111233174801,
+  "spec_wave_count": 5306.0
+ },
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 254380,
+  "proposed": 1832750
+ },
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8"
+ },
+ "load_s": 40.58585739135742,
+ "slurm_job": "2654931",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "tokens": 329248,
+   "segments": 41,
+   "zipped": 59109,
+   "ratio": 16.805664112064154,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "tokens": 321597,
+   "segments": 40,
+   "zipped": 64645,
+   "ratio": 15.37715213860314,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 650845,
+  "segments": 81,
+  "zip_s": 10.1571044921875,
+  "unzip_s": 108.8987226486206,
+  "zip_tok_per_s": 64077.80883819871,
+  "unzip_tok_per_s": 5976.608211466878,
+  "zip_mfu": 0.07774860526373958,
+  "unzip_mfu": 0.007251698537674676,
+  "roundtrip": true
+ }
+}

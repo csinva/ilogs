@@ -8,7 +8,7 @@ Usage: python data/benchmarks/timing_table.py
 import re
 from pathlib import Path
 
-from sec1_data import CLASSICAL, CPU, EXTRA_SETS, GPU, LOGPILE, NAME, SETS, T, Z, _dataset_of, per_gb
+from sec1_data import CLASSICAL, CPU, EXTRA_SETS, GPU, ILOGS, NAME, SETS, T, Z, _dataset_of, per_gb
 from size_table import HEAD
 
 REPORT = Path("reports/01_runs.html")
@@ -33,13 +33,13 @@ def fmt(s):
 def main():
     E = per_gb()
     dss, xdss = [_dataset_of(s) for s in SETS], [_dataset_of(s) for s in EXTRA_SETS]
-    methods = CLASSICAL + LOGPILE
-    cls = lambda m: "" if m in CLASSICAL else f' class="lz{" lz0" if m == LOGPILE[0] else ""}"'  # noqa: E731
+    methods = CLASSICAL + ILOGS
+    cls = lambda m: "" if m in CLASSICAL else f' class="lz{" lz0" if m == ILOGS[0] else ""}"'  # noqa: E731
     pending = {m for (d, m), v in E.items() if d in dss and (v["how"].endswith("only") or "-10k" in v["how"])}
     xpending = {d for (d, m), v in E.items() if d in xdss and v["how"].endswith("only")}
     head = ("<thead><tr class=grp><th rowspan=2>dataset</th>"
             f"<th colspan={len(CLASSICAL)} class=gcl>classical compressors</th>"
-            f"<th colspan={len(LOGPILE)} class=\"lz lz0 glz\">logpile <span>LM + arithmetic coding</span></th></tr><tr>"
+            f"<th colspan={len(ILOGS)} class=\"lz lz0 glz\">ilogs <span>LM + arithmetic coding</span></th></tr><tr>"
             + "".join(f"<th{cls(m)}>{HEAD[m]}{'&Dagger;' if m in pending else ''}</th>" for m in methods) + "</tr></thead><tbody>")
     body = []
     for k, title in (("zip", "zip (compress), time per GB"), ("unzip", "unzip (decompress), time per GB")):
@@ -65,10 +65,10 @@ def main():
              "<li><b>Fixed plus per-byte cost:</b> each time is a fixed cost paid once per input (last row: process start, paq8px <code>-8LT</code>&rsquo;s "
              "dictionary pre-training, model load) plus a per-byte cost fitted on two input sizes, so the fixed cost is never scaled up.</li>"
              "<li><b>Classical:</b> each file timed on its first 10,000 bytes and on the whole sample file (24 KB to 288 KB); t = F + r&middot;bytes, F &ge; 0.</li>"
-             "<li><b>logpile on CPU:</b> the 10,000-byte inputs plus one 100 KB input per dataset; the work for 1 GB is replayed with the context "
+             "<li><b>ilogs on CPU:</b> the 10,000-byte inputs plus one 100 KB input per dataset; the work for 1 GB is replayed with the context "
              "window and rebuild schedule (GPT-2 1,024, SmolLM2 8,192, Qwen3 40,960 tokens, keeping 3/4 at each rebuild), each row costing "
              "a + b&middot;context, fitted per dataset. Qwen3-0.6B&rsquo;s 100 KB run finished on PairLogs only; Loghub and SWE-chat use its fit. enwik8&rsquo;s 100 KB input is its first slice (99,578 bytes).</li>"
-             "<li><b>logpile on GPU:</b> measured throughput of the longest vLLM run per dataset (0.9 to 1.6 MB, 8,192-token segments batched), scaled to 1 GB, plus engine load once.</li>"
+             "<li><b>ilogs on GPU:</b> measured throughput of the longest vLLM run per dataset (0.9 to 1.6 MB, 8,192-token segments batched), scaled to 1 GB, plus engine load once.</li>"
              f"<li><b>Hardware:</b> CPU slurm job(s) {env['slurm_job']}: {env['cpu']}, {env['cores_allowed']} cores, {env['torch_threads']} torch threads; "
              f"GPU: {Z['config']['gpu']}, vLLM {Z['config']['vllm']}. Fitted parameters: <code>data/benchmarks/sec1_data.py</code> (<code>per_gb()</code>), "
              "results in <code>data/benchmarks/results/timing*/</code>.</li></ul></details>")

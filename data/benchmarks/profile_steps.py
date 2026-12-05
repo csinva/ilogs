@@ -1,7 +1,7 @@
 import time, torch, numpy as np
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from logpile import _native
-from logpile._range import Encoder
+from ilogs import _native
+from ilogs._range import Encoder
 m = AutoModelForCausalLM.from_pretrained("gpt2", dtype=torch.float32).eval()
 tok = AutoTokenizer.from_pretrained("gpt2")
 ids = tok.encode(open("data/sample_texts/Apache_2k.log").read()[:1500])[:300]

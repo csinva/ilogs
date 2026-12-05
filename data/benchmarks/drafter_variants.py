@@ -1,5 +1,5 @@
 """Drafter policies evaluated with data/benchmarks/sim_drafter.py."""
-from logpile.induction_lookup import Drafter
+from ilogs.induction_lookup import Drafter
 
 
 class LockingGate(Drafter):
@@ -53,7 +53,7 @@ class Resync(Drafter):
 
 
 
-class Probe(Drafter):  # prototype of the v3 policy now in logpile.induction_lookup
+class Probe(Drafter):  # prototype of the v3 policy now in ilogs.induction_lookup
     """Gate that cannot lock shut: when closed, still draft on every
     PROBE-th opportunity, and halve the counts every DECAY tries so the
     estimate follows recent data. Optionally widen the draft after a fully

@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from support import TinyLM
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 
 def test_model_only_receives_uncached_tokens():

@@ -1,4 +1,4 @@
-# Agent instructions for logpile
+# Agent instructions for ilogs
 
 Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only sections (NDCG, customer data, `$V45_DATA_ROOT`, report backups) are left out, and the job rules are stricter (see "Running jobs").
 
@@ -55,8 +55,8 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - **Keep datasets separate** so adding or dropping one never forces a rerun: define inputs in `data/benchmarks/datasets.py` (set ids like `loghub-10k`), write one result file per dataset and cut (`results/<experiment>/<set>.json`), never batch or time files of different datasets together, skip sets whose result exists, and have table generators read whichever set files exist
 
 # Layout
-- `logpile/`: the package
-- `research/<project>/`: side projects (`hutter/`, `congruent_decoding/`), each with its code, `results/`, `scripts/` (slurm) and its own numbered `reports/` series, listed on the index by `reports/make_index.py` (`SERIES`)
+- `ilogs/`: the package
+- `research/<project>/`: side projects (`hutter_prize/`, `congruent_decoding/`), each with its code, `results/`, `scripts/` (slurm) and its own numbered `reports/` series, listed on the index by `reports/make_index.py` (`SERIES`)
 - `reports/`: HTML reports, `theme.css`, `make_index.py`; `reports/slurm_scripts/`: slurm jobs (`slurm_logs` is a symlink into `/data20`)
 - `data/`: sample texts and benchmark scripts/results
 
@@ -64,14 +64,14 @@ Copied from `~/voyage-4.5/AGENTS.md` (2026-12-03) and adapted: voyage-only secti
 - Report all times and timezones in ET (America/New_York), in reports, status updates and job checks. Prefix shell commands that print times with `TZ=America/New_York` (e.g. `date`, `squeue`, `sacct`) since the machines run on UTC
 
 # Running jobs
-- **Be conservative (logpile rule, stricter than voyage-4.5): avoid large jobs.** Prefer the smallest run that answers the question (a few tasks, short generations, smoke tests first). Ask the user before any job over 1 node or over about 4 node hours, and before downloading more than about 100 GB.
+- **Be conservative (ilogs rule, stricter than voyage-4.5): avoid large jobs.** Prefer the smallest run that answers the question (a few tasks, short generations, smoke tests first). Ask the user before any job over 1 node or over about 4 node hours, and before downloading more than about 100 GB.
 - **Maximize MFU and GPU utilization**: use vLLM for all GPU runs, batch many requests/rollouts at once so the server stays saturated, and measure throughput and MFU for every run. Release held nodes as soon as a run ends; never leave allocated GPUs idle.
 - Check queued/running jobs at least once an hour (and update the user each time) to make sure they didn't crash based on an error. If they did crash, try to fix and relaunch.
 - In general, use `--exclude=voyage-gpu-[1-2]` in slurm jobs unless running very short jobs for testing (other scripts also exclude known-bad nodes, e.g. voyage-gpu-41)
 - Launch jobs with priority `P4` by default
     - Use `P2` only when the user names a job as top priority. `P2` is capped by slurm (`p2_qos`) at 4 nodes per user at once, shared with the user's voyage-4.5 jobs
     - **Never launch jobs at P1 or any priority above P2**
-    - Start job names with `lp` plus the report number they correspond to (e.g. `lp01-timing`); a `research/` series adds its own prefix (`lphp01-...` for the Hutter Prize, `lpcd01-a95b-smoke` for congruent decoding)
+    - Start job names with `il` plus the report number they correspond to (e.g. `il01-timing`); a `research/` series adds its own prefix (`ilhp01-...` for the Hutter Prize, `ilcd01-a95b-smoke` for congruent decoding)
 - Each node has 8 80GB H100 GPUs
 - Do not use more than 16 nodes at the same time without explicit permission, counting the user's voyage-4.5 jobs
 - When you are quite confident how long a job will take, pass `--time` to slurm so it can start sooner. Set it to about 1.5x the longest comparable past run (sacct Elapsed), never below the longest one

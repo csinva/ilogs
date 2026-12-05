@@ -4,7 +4,7 @@ with references from data/benchmarks/results/parquet/<set>.json (zstd, gzip, Par
 results/timing/<set>.json (SmolLM2-135M on CPU and paq8px, 10 KB sets, report 01 Table 6).
 
 Replaces the block between the vllm-zip markers in reports/01_runs.html (inserted after the Sec. 3 heading
-on the first run). Rerun after reports/slurm_scripts/lp01_vllm_zip.sbatch.
+on the first run). Rerun after reports/slurm_scripts/il01_vllm_zip.sbatch.
 Usage: python data/benchmarks/vllm_zip_table.py
 """
 import json
@@ -132,7 +132,7 @@ def main():
     body = f'''{START}
 <h3 id=sec-3-1>3.1 Results: size, zip and unzip time</h3>
 <ul>
-<li><b>Coder:</b> <code>logpile/vllm_coder.py</code>. Text is cut into independent segments of at most {cfg["segment"]:,} tokens, each coded after a start token.</li>
+<li><b>Coder:</b> <code>ilogs/vllm_coder.py</code>. Text is cut into independent segments of at most {cfg["segment"]:,} tokens, each coded after a start token.</li>
 <li><b>Zip:</b> every segment of every file in one prefill request (<code>max_tokens=1</code>); a hook on the prompt-logprob step computes each row&rsquo;s logits with the model&rsquo;s own <code>compute_logits</code> and arithmetic-codes it.</li>
 <li><b>Unzip:</b> one decoding request per segment; a logits processor decodes each step&rsquo;s token from the code and masks all others, so greedy sampling emits it.</li>
 <li><b>Exactness:</b> the integer CDF is built on the GPU from exact operations only (elementwise IEEE arithmetic, int64 cumulative sum); two bounds per token cross to the host, and the C decoder checks every step.</li>
@@ -141,7 +141,7 @@ def main():
 {cfg["vllm"]}, <code>VLLM_BATCH_INVARIANT=1</code>, token budget {cfg["budget"]:,}, segments of {cfg["segment"]:,} tokens): compression ratio
 (input bytes / compressed bytes), zip and unzip wall time in seconds, per file alone and for all files of a set in one batch. Times exclude model
 load ({ZS["loghub-full"]["load_s"]:.0f} s) and include tokenization, the vLLM calls and the coding; one run after a warm-up (job {jobs(MAIN)}).
-References on the same bytes, as ratios: SmolLM2-135M logpile on CPU (zip / unzip s; <a href="#tab-6">Table 6</a>, 10 KB only),
+References on the same bytes, as ratios: SmolLM2-135M ilogs on CPU (zip / unzip s; <a href="#tab-6">Table 6</a>, 10 KB only),
 paq8px -8LT (10 KB only), zstd --ultra -22 --long with Qwen3-0.6B&rsquo;s gain over it (its ratio / zstd&rsquo;s; blue: higher), and
 the best Parquet file (the log lines parsed into typed columns, or one <code>line</code> column, with zstd, brotli, gzip or
 snappy; <code>data/benchmarks/parquet_baseline.py</code>). Batch rows: all files of one dataset in one batch, totals; gain is the geometric mean over that dataset's files.

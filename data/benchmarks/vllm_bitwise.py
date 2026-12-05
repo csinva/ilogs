@@ -1,7 +1,7 @@
 """Does vLLM give bitwise-identical next-token logprobs for prefill (one forward over the whole text) and decode (one token
 at a time)? Parallel zip needs exactly this: zip scores the whole text in one prefill, unzip decodes token by token.
 
-Run inside the vLLM 0.31 container (reports/slurm_scripts/lp01_vllm_bitwise.sbatch), one engine config per process:
+Run inside the vLLM 0.31 container (reports/slurm_scripts/il01_vllm_bitwise.sbatch), one engine config per process:
   python data/benchmarks/vllm_bitwise.py --model PATH --name qwen3-0.6b --config bi [--chunk 256] --out DIR
 --config bi sets VLLM_BATCH_INVARIANT=1 before vLLM is imported; --config default leaves it off. --chunk N caps
 max_num_batched_tokens so long prefills are split into chunks of N tokens (chunked prefill). Prefix caching is off.

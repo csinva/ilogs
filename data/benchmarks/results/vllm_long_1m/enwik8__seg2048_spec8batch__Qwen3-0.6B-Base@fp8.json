@@ -1,0 +1,116 @@
+{
+ "profile": null,
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 1589588,
+  "proposed": 10109102
+ },
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8"
+ },
+ "load_s": 57.691367864608765,
+ "slurm_job": "2656076",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "tokens": 263549,
+   "segments": 129,
+   "zipped": 101403,
+   "ratio": 9.858702405254283,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "tokens": 272884,
+   "segments": 134,
+   "zipped": 108983,
+   "ratio": 9.171467109549196,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "tokens": 264173,
+   "segments": 129,
+   "zipped": 111487,
+   "ratio": 8.967260756859543,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "tokens": 266025,
+   "segments": 130,
+   "zipped": 103058,
+   "ratio": 9.7021191950164,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "tokens": 277719,
+   "segments": 136,
+   "zipped": 107606,
+   "ratio": 9.291080423024738,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "tokens": 263047,
+   "segments": 129,
+   "zipped": 108066,
+   "ratio": 9.242194584790775,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "tokens": 271822,
+   "segments": 133,
+   "zipped": 104616,
+   "ratio": 9.55404527032194,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "tokens": 265156,
+   "segments": 130,
+   "zipped": 107900,
+   "ratio": 9.267840593141798,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 1050,
+  "zip_s": 30.034603118896484,
+  "unzip_s": 302.2476077079773,
+  "zip_tok_per_s": 71396.814917486,
+  "unzip_tok_per_s": 7094.762523552648,
+  "zip_mfu": 0.08662909797874944,
+  "unzip_mfu": 0.00860840751088289,
+  "roundtrip": true
+ }
+}

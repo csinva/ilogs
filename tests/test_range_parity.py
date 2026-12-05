@@ -8,8 +8,8 @@ from reference_bits import bits_to_bytes
 from reference_probability import normalize as reference_normalize
 from reference_range import Encoder as ReferenceEncoder
 
-from logpile._range import Decoder, Encoder
-from logpile.probability import build_cdf
+from ilogs._range import Decoder, Encoder
+from ilogs.probability import build_cdf
 
 
 @pytest.mark.parametrize("vocab", [2, 256, 151936])

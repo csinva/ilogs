@@ -1,0 +1,46 @@
+"""Named ilogs coder versions, so experiments compare against a fixed reference and report rows can be labelled by name.
+
+A version pins everything that changes the compressed bytes or the speed: model, precision, coder settings. Add a new
+version (ilogs-gpu-v2, ...) instead of editing an old one, so earlier results stay comparable.
+
+    from ilogs.versions import VERSIONS, build
+    coder = build("ilogs-cpu-v1")
+"""
+
+# Every v1 version first applies ilogs.minify.minify_exact: JSONL inputs are minified when unminify restores them exactly (one
+# flag bit tells unzip to unminify); other inputs are coded as they are.
+VERSIONS = {
+    # SmolLM2-135M in fp32 on CPU, one input at a time: one-forward zip, cache shift instead of rebuilds, first 4 tokens kept
+    # as an attention sink, 8,192-token window (report 01 Sec. 1.7; result config "cpu_v1" of data/benchmarks/long_bench.py)
+    "ilogs-cpu-v1": dict(kind="cpu", model="HuggingFaceTB/SmolLM2-135M", precision="fp32",
+                         codec=dict(window=8192, parallel_zip=True, shift=True, sink=4), minify=True, bench_config="cpu_v1"),
+    # Qwen3-0.6B-Base, weights and activations quantized to FP8 by vLLM at load, vLLM 0.31.0 batch-invariant, independent
+    # segments of 8,192 tokens in one batch, no speculative unzip (report 01 Table 1 reference GPU row)
+    "ilogs-gpu-v1": dict(kind="gpu", model="Qwen/Qwen3-0.6B-Base", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=0), minify=True,
+                         bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192, bench_flags="--minify"),
+    # ilogs-gpu-v1 plus faster unzip and zip (report 01b Sec. 7: ideas N1, N2, N3 and ZN2; not ZN1). Same bytes as v1 when
+    # n3 = 0 (v1 decodes them and v2 decodes v1's); hyperparameters: segment length and n3, the extra fraction of segments
+    # that zip spends on equal simulated unzip rounds (0.25: faster unzip of long segments for a lower ratio).
+    "ilogs-gpu-v2": dict(kind="gpu", model="Qwen/Qwen3-0.6B-Base", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.25,
+                                    gpu_memory_utilization=0.92,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+}
+
+
+def build(name, model_path=None):
+    """The coder of a version (without the minify step: apply ilogs.minify.minify_exact to the input first when
+    VERSIONS[name]["minify"]). model_path: a local copy of the model (default: the Hugging Face id)."""
+    v = VERSIONS[name]
+    if v["kind"] == "cpu":
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from .codec import ArithmeticCoder
+        path = model_path or v["model"]
+        lm = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, {"fp32": "float32"}[v["precision"]])).eval()
+        return ArithmeticCoder(lm, AutoTokenizer.from_pretrained(path), **v["codec"])
+    from .vllm_coder import VllmCoder
+    return VllmCoder(model_path or v["model"], quantization=v["quantization"], **v["coder"])

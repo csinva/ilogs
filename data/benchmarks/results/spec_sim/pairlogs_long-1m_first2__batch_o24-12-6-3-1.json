@@ -1,0 +1,33 @@
+{
+ "set": "pairlogs_long-1m",
+ "inputs": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "draft": "batch",
+ "model": "Qwen/Qwen3-0.6B-Base",
+ "segment": 8192,
+ "tokens": 650845,
+ "segments": 81,
+ "orders": [
+  24,
+  12,
+  6,
+  3,
+  1
+ ],
+ "corpus_sessions": 0,
+ "corpus_tokens": 0,
+ "by_k": {
+  "8": {
+   "rounds": 262942,
+   "tokens_per_round": 2.475241688281066,
+   "rows_per_round": 7.8681154018756985,
+   "accepted": 387903,
+   "proposed": 1805916,
+   "acceptance": 0.2147957047836112,
+   "max_rounds": 5395,
+   "sim_s": 5.929792881011963
+  }
+ }
+}

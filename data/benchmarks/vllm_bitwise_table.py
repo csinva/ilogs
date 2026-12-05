@@ -1,7 +1,7 @@
 """Render report 01's Sec. 3.2 (bit-identical prefill and decode in vLLM: Table 8) from data/benchmarks/results/vllm_bitwise/*.json.
 
 Replaces the block between the vllm-bitwise markers in reports/01_runs.html; rerun after
-reports/slurm_scripts/lp01_vllm_bitwise.sbatch (STAGE=1: 256-token prompts, both models; STAGE=2: 1,500-token prompts).
+reports/slurm_scripts/il01_vllm_bitwise.sbatch (STAGE=1: 256-token prompts, both models; STAGE=2: 1,500-token prompts).
 Usage: python data/benchmarks/vllm_bitwise_table.py
 """
 import json

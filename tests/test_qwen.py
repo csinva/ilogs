@@ -6,16 +6,16 @@ import pytest
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures/qwen3_cpu.json").read_text())
 
 
 @pytest.fixture(scope="module")
 def qwen():
-    path = os.environ.get("LOGPILE_QWEN_PATH")
+    path = os.environ.get("ILOGS_QWEN_PATH")
     if path is None:
-        pytest.skip("Set LOGPILE_QWEN_PATH to a local Qwen3-0.6B snapshot")
+        pytest.skip("Set ILOGS_QWEN_PATH to a local Qwen3-0.6B snapshot")
     torch.set_num_threads(4)
     model = (
         AutoModelForCausalLM.from_pretrained(

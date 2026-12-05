@@ -5,7 +5,7 @@ import argparse
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from logpile import ArithmeticCoder
+from ilogs import ArithmeticCoder
 
 
 def main():
