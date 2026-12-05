@@ -9,7 +9,10 @@ replay.jsonl (cmix replays); plus the data-5 fine-tunes in /data20/chandan.singh
 /data20/chandan.singh/hutter/build/fx2-cmix-T/run.  Reruns reports/make_index.py.
 Run:  python3 research/hutter_prize/report_01.py
 """
-import glob, hashlib, json, math, os, re, statistics, subprocess
+import glob, hashlib, json, math, os, re, statistics, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arch_figure  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root
@@ -280,6 +283,7 @@ def render():
     kern, cats = profile_breakdown(f"{RES}/profile_pack4_bm_proc6_fla061.txt")
     prof = ", ".join(f"{k} {100*v/kern:.0f}%" for k, v in cats.items())
     qc, qe = ev["qatcheck_compiled"], ev["qatcheck_eager"]
+    arch_svg, t7, arch = arch_figure.render(arch_figure.load(RES))
 
     # ---- Table A1: all data-5 runs; Table A2: gated fine-tune
     def row(n, r, ref=False):
@@ -366,7 +370,7 @@ Scores are the transformer's loss on an H100; no row is a full cmix compression 
 <h2 id=sec-1>1. Setup</h2>
 <ul>
 <li><b>Contest</b>: S = compressor + self-extracting archive of enwik9; 1 CPU core, &lt;10 GB RAM, about 50 h, no GPU. Record fx2-cmix-T: S = {REC['S']:,} B, archive {REC['archive']:,} B, about {REC['hours']} h each way.</li>
-<li><b>Model</b>: cmix (PPMd + about 460 models) with a 6M-parameter transformer (12 layers, d_model 192, KDA + sliding-window attention, PPMd prior embedding), int4 weights and 8-bit activations, weights embedded in the binary (<a href="https://github.com/astOwOlfo/fx2-cmix-transformer-v1/tree/{UP_COMMIT}">upstream @ {UP_COMMIT[:8]}</a>). The transformer alone codes about {ship * MB:.1f} MB; the rest of cmix brings the archive to {REC['archive']/1e6:.1f} MB.</li>
+<li><b>Model</b>: cmix (PPMd + about 460 models) with a 6M-parameter transformer (12 layers, d_model 192, KDA + sliding-window attention, PPMd prior embedding), int4 weights and 8-bit activations, weights embedded in the binary; every part and its size: <a href="#fig-1">Fig. 1</a>, <a href="#tab-7">Table 7</a> (<a href="https://github.com/astOwOlfo/fx2-cmix-transformer-v1/tree/{UP_COMMIT}">upstream @ {UP_COMMIT[:8]}</a>). The transformer alone codes about {ship * MB:.1f} MB; the rest of cmix brings the archive to {REC['archive']/1e6:.1f} MB.</li>
 <li><b>Data</b>: the compressor's own token stream of enwik9 ({FULL_TOKENS:,} tokens, {FULL_ARTICLES:,} articles, 205 PPMd probabilities per token). data-5 = the first 9,286 articles (29.3M tokens). Training and scoring use the same data, as in the contest.</li>
 <li><b>Upstream recipes</b>: train_6m (320 epochs bf16, lr 5e-4), then quantize (QAT from 6m.tch, lr 2.5e-6, 128 epochs), then cooldown (fp32 numerics with flex attention, the deployed numerics). All scores here use the cooldown numerics for int4 models.</li>
 </ul>
@@ -459,6 +463,17 @@ parameters + softmax attention. "Same math" = same loss as upstream on a fixed b
 <li><b>Before any submission</b>: port changes to the C++ inference, check CPU time on one core, and run <code>roundtrip.sh</code> end to end (needs a partition with a longer time limit than P4's 24 h).</li>
 </ul>
 
+<h2 id=sec-6>6. Architecture of the shipped transformer, with the size of every part</h2>
+<figure id=fig-1>{arch_svg}
+<figcaption><b>Fig. 1.</b> The shipped transformer (models/6m-q4-fp32.tch), drawn from its checkpoint by <code>scripts/arch_sizes.py</code>. Left: the data flow for one
+byte (the model runs over each article as a sequence); grey blocks use KDA linear attention, orange blocks sliding-window softmax attention, and dashed blue
+arcs are the U-Net skips. Right: every tensor of each block type with its shape, parameter count and storage format (blue int4, red fp32); every
+block also has the same MLP. Totals: {arch['total']:,} parameters, {arch['int4']:,} of them int4.</figcaption></figure>
+<table id=tab-7><caption><b>Table 7.</b> Parameter and byte budget of the shipped transformer by part. Stored bytes estimate each part at upstream's coding rates
+(int4 at {arch_figure.INT4_BITS} bits per weight, fp32 at 4 B); the scales, names and coding overhead row is the remainder of the actual {arch['file']:,}-byte file.
+Share of S counts both copies (compressor and self-extracting archive).</caption>
+<tr><th>part</th><th>params</th><th>% of params</th><th>format</th><th>stored KB</th><th>% of S (2 copies)</th></tr>{t7}</table>
+
 <details id=sec-a><summary>All from-scratch runs on data-5 (Table A1)</summary>
 <table id=tab-a1><caption><b>Table A1.</b> Every early from-scratch run (64 epochs unless in the last block). <b>Data:</b> trained and scored on data-5 only (first 5%); net = data-5 differences scaled to the whole stream's token count. Diffs against base12 (shaded); code, weight
 and net = change of S in MB at the contest's scale, negative = better (blue).</caption>
@@ -491,7 +506,8 @@ from research/hutter_prize/results/*.jsonl; large files under /data20/chandan.si
    PROBS=$R/probs/&lt;tag&gt;.f16 TAG=&lt;tag&gt; sbatch --requeue scripts/ilhp01_replay.sbatch (results/replay.jsonl).
 8. Table 6: ilhp01_bench.sbatch, ilhp02_profile.sbatch (train_bench.py), ilhp02_qat_bench.sbatch (qat_bench.py); QAT check ilhp01_qat_check.sbatch.
 9. Table A2: sbatch --export=ALL,GLR=400 scripts/ilhp01_loop_sweep.sbatch, and GLR=40 VARIANTS="0-11 9-11".
-10. python3 research/hutter_prize/report_01.py
+10. Fig. 1 and Table 7: cd $R/train/fx2-cmix-T and run scripts/arch_sizes.py with the fla061 venv (writes results/arch_6m_q4.json).
+11. python3 research/hutter_prize/report_01.py
 </pre></details>
 </body></html>
 """
