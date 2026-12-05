@@ -67,7 +67,7 @@ tokens from earlier repeats), `chunk=C` (fixed-shape parallel zip), `sink=S` and
   from 2.79 to 0.30-0.57 bits per token, but mostly by making the text repeat
   ([report](https://csinva.io/ilogs/research/congruent_decoding/reports/01_congruent_gpt2.html), [plan](research/congruent_decoding/README.md)).
 - **Hutter Prize** (`research/hutter/`): a reproduction of the record fx2-cmix-T on one H100, with faster training and looped
-  transformers ([report](https://csinva.io/ilogs/research/hutter/reports/01_fx2_cmix_t.html)).
+  transformers ([report](https://csinva.io/ilogs/research/hutter_prize/reports/01_runs_hutter.html)).
 
 # ⏳ Step 2 & 3 (Screening & Monitoring) coming soon!
 

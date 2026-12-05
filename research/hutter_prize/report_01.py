@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate research/hutter_prize/reports/01_fx2_cmix_t.html (never hand-edit the HTML): handoff writeup of the Hutter Prize
+"""Generate research/hutter_prize/reports/01_runs_hutter.html (never hand-edit the HTML): handoff writeup of the Hutter Prize
 work on fx2-cmix-T (reproduction, every idea tried to shrink S and its measured effect, the tooling, and what to do next).
 
 Inputs, all in research/hutter_prize/results/: scratch.jsonl (train_scratch.py; data-5 runs and the whole-stream s06 runs W16_*),
@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root
 RES = os.path.join(HERE, "results")
 H = "/data20/chandan.singh/hutter"
-OUT = os.path.join(HERE, "reports/01_fx2_cmix_t.html")
+OUT = os.path.join(HERE, "reports/01_runs_hutter.html")
 UP_COMMIT = "83f2603f3f7751da5f429fd32669807eb8510494"
 REC = dict(S=100_424_672, archive=96_996_198, hours=37, writeup_loss=0.911)
 FULL_TOKENS, FULL_ARTICLES, FULL_PRED = 586_459_020, 243_427, 586_215_331
@@ -507,7 +507,7 @@ and net = change of S in MB at the contest's scale, negative = better (blue).</c
 <li>CPU: about {cpu_h:.0f} core-hours of cmix (the PPMd pass over enwik9, one invalid and one preempted replay), plus the two replays in progress (about 15-21 h each).</li></ul></details>
 
 <details><summary>Reproducibility</summary><pre>
-Goal: reproduce Hutter Prize report 01 (ilogs repo, research/hutter_prize/reports/01_fx2_cmix_t.html): every number comes
+Goal: reproduce Hutter Prize report 01 (ilogs repo, research/hutter_prize/reports/01_runs_hutter.html): every number comes
 from research/hutter_prize/results/*.jsonl; large files under /data20/chandan.singh/hutter ($R). All jobs: P4, one H100 per run.
 1. Build: research/hutter_prize/scripts/setup.sh, build_fx2_cmix_T.sh (fx2-cmix-T @{UP_COMMIT}).
 2. Data: scripts/make_training_data.sh (compressor --ppmd-only pass -> $R/train_data, about 8 h on one core);
