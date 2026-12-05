@@ -233,64 +233,174 @@ nearly all CDF work (about 45% of zip) and most of unzip&rsquo;s coder work per 
 <li>Lowest priority: it needs a full fine-tune, not LoRA.</li>"""),
     ]
 
+
+# Plan after the portability review (other GPUs and MacBooks, mostly what vLLM supports): id -> (verdict, why)
+KEEP, CHG, LATER, DROP = "keep", "keep, changed", "later", "drop"
+PLAN = {
+    "N1": (CHG, "keep the memory flag (vLLM-native); drop FP8 KV, which changes logits per hardware"),
+    "N2": (CHG, "keep skipping padded rows and a faster drafter (portable); drop the custom decode loop and GPU range decoder"),
+    "N3": (KEEP, "portable: boundaries are data, the drafter is not part of the format"),
+    "N4": (DROP, "needs engine surgery (tree attention, KV forking)"),
+    "N5": (DROP, "&ndash;"),
+    "F1": (KEEP, "top: a plain Hugging Face checkpoint plus a segment length; 2,048-token segments also suit a MacBook "
+                 "(KV about 0.23 GB per segment against 0.94 GB at 8,192)"),
+    "F2": (LATER, "only through vLLM&rsquo;s own <code>mtp</code> or <code>eagle</code>; could replace the propose() "
+                  "patch if measured at least as fast (an 80% head alone simulates 2.57 tokens per step, the n-gram drafter 2.56)"),
+    "ZN1": (KEEP, "operational, no code"),
+    "ZN2": (KEEP, "portable if the sums run on the device and the final float64 scaling on the host (MPS has no float64)"),
+    "ZN3": (CHG, "configuration flags only, no kernel work"),
+    "ZN4": (CHG, "merged into one vocabulary revision with added tokens (<a href=\"#idea-f3\">F3</a>)"),
+    "ZN5": (KEEP, "raised: model-free CPU preprocessing that speeds every platform"),
+    "ZN6": (DROP, "&ndash;"),
+    "ZF1": (CHG, "as modest layer pruning (<a href=\"#idea-f4\">F4</a>)"),
+    "ZF2": (DROP, "needs a custom vLLM model class"),
+    "ZF3": (CHG, "replaced by added tokens on the existing tokenizer (<a href=\"#idea-f3\">F3</a>), which keeps the pretrained embeddings"),
+}
+
+
+def new_ideas(n):
+    """Ideas added by the portability review; same tuple layout as ideas()."""
+    return [
+("F3", "One vocabulary revision: prune unused tokens, add digit/hex pair tokens and log wrapper tokens",
+ "zip 1.3x to 1.5x with F1; fewer unzip rounds on hashes and ids", "+1% to +3% (a guess)",
+ "a format change; tokenization must stay deterministic", "the pilot&rsquo;s cost, 2 to 4 node-hours", 1, f"""
+<li><b>Mechanism:</b> one tokenizer and checkpoint revision, trained in the same fine-tune as F1 (new embedding and LM head rows
+unfrozen), so the format breaks once. Three parts: drop tokens agent logs never use (the LM head is 156M of the 600M
+parameters, which matters most on a MacBook); add about 356 digit-pair and hex-pair tokens; add wrapper tokens for long
+recurring strings (JSON keys, tool-call envelopes, system-prompt chunks).</li>
+<li><b>Where the gain is:</b> wrapper tokens cut the token count (a guess: 10% to 20%), so zip and MacBook decoding get 1.1x to
+1.25x faster, but the ratio moves only +1% to +3% because those tokens already cost almost nothing, and H100 unzip steps barely
+move because the n-gram drafter already copies them. Pair tokens aim at the misses: hashes, UUIDs and timestamps are
+high-entropy runs no drafter can guess, likely the slow rounds of the slowest segments, and pair tokens would halve both tokens
+and rounds there at about the same ratio. This assumes Qwen splits such runs into single characters (not checked).</li>
+<li><b>Determinism:</b> add them as ordinary (non-special) added tokens with normalization and stripping off, or as continued
+BPE merges; either stays a plain <code>tokenizer.json</code> that vLLM loads unchanged. Define the format on Hugging Face token
+ids and use the Hugging Face tokenizer on every platform (not llama.cpp&rsquo;s).</li>
+<li><b>Interactions:</b> segment lengths in tokens, bytes per token and the drafter&rsquo;s statistics all shift: rerun
+<code>spec_sim.py</code> on the new token stream.</li>
+<li><b>Go only if</b> a CPU-only vocabulary study (<a href="#sec-6">Sec. 6</a>) shows at least 15% fewer tokens or fewer
+rounds in the slowest segments.</li>"""),
+("F4", "Modest layer pruning (28 to about 20 layers), then a recovery fine-tune",
+ "about 1.3x on a MacBook, 1.15x H100 zip, about 1x H100 unzip", "-3% to -6% at 25% of layers (a guess)",
+ "none beyond today&rsquo;s", "a full fine-tune, 10 to 30 node-hours (needs approval)", 2, """
+<li><b>Mechanism:</b> drop about a quarter of the layers and recover with a full fine-tune; the result is a plain Hugging Face
+config that vLLM loads and that converts to MLX or GGUF.</li>
+<li><b>Ratio:</b> a guessed loss of 3% to 6% at 25% of the layers (10% to 15% at half), against the fine-tune&rsquo;s median +25%.</li>
+<li><b>Speed:</b> roughly linear in depth where the forward dominates (a MacBook); little for H100 unzip, which is bound by host
+work per step.</li>
+<li><b>Skip</b> head and width pruning: more work for less.</li>"""),
+("P1", "Declare platform classes in the format; golden-file tests; a transcode tool",
+ "&ndash;", "none", "makes today&rsquo;s implicit rule explicit", "days", 3, """
+<li><b>Why:</b> decoding needs bit-identical logits, and vLLM gives that only on the same vLLM version and GPU type (the config
+fingerprint already pins them). Files are therefore tied to a platform class, an archival risk even without MacBooks.</li>
+<li><b>What:</b> a platform class in the header (for example <code>vllm-0.31/H100/FP8</code>, later
+<code>mac-replay/&lt;backend&gt;</code>); a pinned environment image per class; a golden-file round-trip test on every vLLM
+upgrade and on any other GPU type available, to learn how wide a class really is; a transcode tool (unzip on one class,
+zip again on another).</li>"""),
+("P2", "A MacBook &ldquo;replay&rdquo; profile",
+ "unknown (no MacBook measurements)", "none", "needs only run-to-run determinism", "a prototype: days", 4, """
+<li><b>Mechanism:</b> no MacBook backend (MLX, llama.cpp, PyTorch MPS) guarantees that prefill and step-by-step decoding give the
+same logits. So zip runs exactly the forward calls unzip will run (same shapes, same order): that needs only run-to-run
+determinism, not batch-invariant kernels. Zip becomes as slow as unzip, which is acceptable at laptop scale.</li>
+<li><b>First:</b> a small prototype to measure tokens per second and run-to-run determinism on one MacBook.</li>"""),
+("T1", "Training choices for compression",
+ "&ndash;", "&ndash;", "&ndash;", "&ndash;", 5, """
+<li><b>Train on the deployed segment length</b> (2,048, not the pilot&rsquo;s 8,192) or a mix, so the cold start of each segment
+is trained for: keep, free.</li>
+<li><b>Measure ratio at two training-set sizes:</b> the pilot used 2.94B of the 140B corpus tokens; check before anything fancier.</li>
+<li><b>A loss weighted toward costly tokens:</b> drop. The code length is the cross-entropy; reweighting optimizes something else.</li>
+<li><b>Longer context:</b> drop. About +11% ratio per doubling, but it doubles unzip latency and MacBook memory.</li>"""),
+    ]
+
+
+DETERMINISM = [
+    ("Same platform class (today, made explicit by <a href=\"#idea-p1\">P1</a>)", "none in speed or ratio",
+     "files tied to a vLLM version and GPU type", "<b>recommended now</b>"),
+    ("Coarse probability quantization with a safety margin", "ratio loss plus side information",
+     "unsound: no worst-case bound on logit drift across backends, and one flipped boundary corrupts the rest of a segment", "no"),
+    ("A CPU reference model (as SmolLM2 on CPU, report 01)", "about 1000x slower", "sound but too slow", "no"),
+    ("An integer-exact model: integer weights and activations with every accumulator below 2<sup>24</sup>, so fp32 matmuls are "
+     "exact on any IEEE backend; lookup tables for nonlinearities and for the CDF&rsquo;s exp",
+     "custom model code, a quantization-aware fine-tune, a guessed 5% to 15% lower ratio, slower zip",
+     "the only sound cross-device route, but outside vLLM", "only if cross-device unzip becomes a requirement"),
+]
+
 def page():
     n = numbers()
     I = sorted(ideas(n), key=lambda x: x[6])  # by rank
-    def table(ids, n_tab, title):
-        rows = "".join(
-            f'<tr><td><a href="#idea-{i[0].lower()}">{i[0]}</a></td><td>{i[1]}</td><td>{i[2]}</td><td>{i[3]}</td><td>{i[4]}</td>'
-            f'<td>{i[5]}</td></tr>' for i in I if i[0] in ids)
-        return (f'<table id=tab-{n_tab} class="cmp ideas"><caption><b>Table {n_tab}.</b> {title} Speedup: estimated factor on '
-                f'unzip wall time against the {n["u0"]:.1f} s reference (factors of different ideas roughly multiply, but are '
-                'unmeasured). Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking '
-                'bit-identical logits between zip and unzip. Each idea links to its description below the table.</caption>'
+    def gtable(items, ids, n_tab, title, metric):
+        rows = "".join(f'<tr><td><a href="#idea-{i[0].lower()}">{i[0]}</a></td><td>{i[1]}</td><td>{i[2]}</td><td>{i[3]}</td>'
+                       f'<td>{i[4]}</td><td>{i[5]}</td><td>{PLAN[i[0]][0] if i[0] in PLAN else "new"}</td></tr>'
+                       for i in items if i[0] in ids)
+        return (f'<table id=tab-{n_tab} class="cmp ideas"><caption><b>Table {n_tab}.</b> {title} {metric} Ratio cost: compression '
+                'ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: '
+                'the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason '
+                'is in each description). Each idea links to its description below the table.</caption>'
                 '<thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th>'
-                f'</tr></thead><tbody>{rows}</tbody></table>')
-    blk = lambda ids: "".join(f'<details class=more id=idea-{i[0].lower()}><summary><b>{i[0]}. {i[1]}</b>{f" ({i[2]})" if i[2] != "&ndash;" else ""}</summary>'
-                              f'<ul>{i[7]}</ul></details>\n' for i in I if i[0] in ids)
+                f'<th>plan</th></tr></thead><tbody>{rows}</tbody></table>')
+    def gblk(items, ids):
+        out = []
+        for i in items:
+            if i[0] not in ids:
+                continue
+            pl = PLAN.get(i[0])
+            tag = f' <span class=sub>[{pl[0]}]</span>' if pl else ""
+            pli = f'<li><b>Plan ({pl[0]}):</b> {pl[1]}.</li>' if pl and pl[1] != "&ndash;" else ""
+            out.append(f'<details class=more id=idea-{i[0].lower()}><summary><b>{i[0]}. {i[1]}</b>'
+                       f'{f" ({i[2]})" if i[2] != "&ndash;" else ""}{tag}</summary><ul>{pli}{i[7]}</ul></details>\n')
+        return "".join(out)
+    UM = (f'Speedup: estimated factor on unzip wall time against the {n["u0"]:.1f} s reference (factors of different ideas '
+          'roughly multiply, but are unmeasured).')
     NOFT, FT = ("N1", "N2", "N3", "N4", "N5"), ("F1", "F2")
-    tab1 = table(NOFT[:4], 1, "Improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; N5 lists ideas that do not pay.")
-    tab2 = table(FT, 2, "Improvements that fine-tune the model, ranked by expected speedup per effort.")
+    tab1 = gtable(I, NOFT[:4], 1, "Unzip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; N5 lists ideas that do not pay.", UM)
+    tab2 = gtable(I, FT, 2, "Unzip improvements that fine-tune the model, ranked by expected speedup per effort.", UM)
+    blk = lambda ids: gblk(I, ids)
     Z = sorted(zip_ideas(n), key=lambda x: (x[0][1], x[6]))
     ZNO, ZFT = tuple(z[0] for z in Z if z[0][1] == "N"), tuple(z[0] for z in Z if z[0][1] == "F")
-    def ztable(ids, n_tab, title):
-        rows = "".join(f'<tr><td><a href="#idea-{i[0].lower()}">{i[0]}</a></td><td>{i[1]}</td><td>{i[2]}</td><td>{i[3]}</td>'
-                       f'<td>{i[4]}</td><td>{i[5]}</td></tr>' for i in Z if i[0] in ids)
-        return (f'<table id=tab-{n_tab} class="cmp ideas"><caption><b>Table {n_tab}.</b> {title} Speedup: estimated factor on zip '
-                f'throughput against today ({n["zip_tps"]:,.0f} tokens/s on one H100, {n["zs"]:.1f} s for the 2 sessions); factors '
-                'roughly multiply but are unmeasured. Ratio cost, exactness risk and effort as in <a href="#tab-1">Table 1</a>.</caption>'
-                '<thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th>'
-                f'</tr></thead><tbody>{rows}</tbody></table>')
-    zblk = lambda ids: "".join(f'<details class=more id=idea-{i[0].lower()}><summary><b>{i[0]}. {i[1]}</b>'
-                               f'{f" ({i[2]})" if i[2] != "&ndash;" else ""}</summary><ul>{i[7]}</ul></details>\n' for i in Z if i[0] in ids)
-    tab3 = ztable(ZNO[:-1], 3, "Zip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; ZN6 lists ideas that do not pay.")
-    tab4 = ztable(ZFT, 4, "Zip improvements that fine-tune or distill the model, ranked by expected speedup per effort.")
+    ZM = (f'Speedup: estimated factor on zip throughput against today ({n["zip_tps"]:,.0f} tokens/s on one H100, {n["zs"]:.1f} s '
+          'for the 2 sessions); factors roughly multiply but are unmeasured.')
+    tab3 = gtable(Z, ZNO[:-1], 3, "Zip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; ZN6 lists ideas that do not pay.", ZM)
+    tab4 = gtable(Z, ZFT, 4, "Zip improvements that fine-tune or distill the model, ranked by expected speedup per effort.", ZM)
+    zblk = lambda ids: gblk(Z, ids)
+    NW = new_ideas(n)
+    NWI = tuple(x[0] for x in NW)
+    tab5 = gtable(NW, NWI[:-1], 5, "Ideas added by the portability review, in plan order; T1 lists training choices.",
+                  "Speedup: estimated, against today on the platform named.")
+    nblk = gblk(NW, NWI)
+    det = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d}</td></tr>" for a, b, c, d in DETERMINISM)
+    tab6 = ('<table id=tab-6 class="cmp ideas"><caption><b>Table 6.</b> Ways to make a file zipped on one platform decodable on '
+            'another (zip and unzip must compute bit-identical logits): cost, assessment and recommendation.</caption>'
+            '<thead><tr><th>option</th><th>cost</th><th>assessment</th><th>use</th></tr></thead><tbody>' + det + '</tbody></table>')
     now = time.strftime("%Y-%m-%d", time.localtime())
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster GPU unzip and zip: ideas</title><link rel=stylesheet href="theme.css"><style>
-table.ideas td,table.ideas th{{text-align:left}} table.ideas td:nth-child(2){{min-width:26ch}} details.more{{margin:.35rem 0}}</style></head><body>
+<title>01b. Faster unzip and zip: ideas and plan</title><link rel=stylesheet href="theme.css"><style>
+table.ideas td,table.ideas th{{text-align:left}} table.ideas td:nth-child(2){{min-width:26ch}} details.more{{margin:.35rem 0}} table.ideas td{{white-space:normal}} #tab-6 td:first-child{{max-width:52ch}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster GPU unzip and zip: ideas</h1>
+<h1>01b. Faster unzip and zip: ideas and plan</h1>
 <p class=box><b>Summary.</b> Speculative unzip with n-gram drafts makes GPU unzip of the first 2 PairLogsLong 1 MB sessions
-{n["u0"] / n["u8"]:.2f}x faster ({n["u0"]:.1f} s to {n["u8"]:.1f} s, <a href="{R01}#sec-3-3">report 01 Sec. 3.3</a>).
-Without fine-tuning, quick fixes to KV memory and padded verify rows (1.2x to 1.4x)
-and cutting the fixed cost of each vLLM step (1.5x to 2.3x, up to 4x to 5x with a custom decode loop) are the main levers;
-segment boundaries balanced by predicted rounds add up to 1.67x for one file. With fine-tuning, a model fine-tuned on agent
-logs can spend its ratio gain on shorter segments (about 2.9x at today&rsquo;s ratio), and a draft head trained with it adds
-1.2x to 1.5x. Together, about 6x to 8x at a ratio near 13 is plausible but unmeasured. For zip, using all 8 GPUs of a node gives 8x per node, exact CDF bounds from two reductions about 1.35x per GPU, and body throughput, vocabulary pruning and a distilled student more (about 3x per GPU without fine-tuning, 5x to 7x with). Generated {now} ET.</p>
+{n["u0"] / n["u8"]:.2f}x faster ({n["u0"]:.1f} s to {n["u8"]:.1f} s, <a href="{R01}#sec-3-3">report 01 Sec. 3.3</a>). The plan
+below favours changes that work on other GPUs and MacBooks and stay within what vLLM supports (<a href="#sec-5">Sec. 5</a>):
+1) one fine-tuned checkpoint with a revised vocabulary, deployed with 2,048-token segments (unzip about 3x at today&rsquo;s
+ratio if the pilot&rsquo;s +25% ratio gain holds, zip 1.3x to 1.5x); 2) portable coder fixes (exact CDF bounds from two sums,
+batched encoding, skipping padded rows; zip about 1.35x); 3) platform classes declared in the format, golden-file tests and a
+MacBook prototype; 4) model-free format work (segments balanced by predicted rounds, deduplication of long repeats); 5) modest
+layer pruning and vLLM&rsquo;s own MTP drafting, each only if measured. Custom kernels, a custom decode loop, FP8 KV and a
+factorized head are dropped. Bit-identical decoding across devices is only possible with an integer-exact model outside
+vLLM, so files stay tied to a platform class for now. All speedups are estimates. Generated {now} ET.</p>
 <ul class=lead>
-<li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio, and zip at fewer node-hours per TB.</li>
+<li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio, and zip at fewer node-hours per TB, with changes that also work on other GPUs and MacBooks and stay within what vLLM supports.</li>
 <li><b>Reference:</b> {QWEN} in FP8 on one H100 (vLLM 0.31.0, batch-invariant), segments of 8,192 tokens, the first 2
 PairLogsLong 1 MB sessions (650,845 tokens, 81 segments): unzip {n["u0"]:.1f} s without drafts, {n["u8"]:.1f} s with
 n-gram drafts of up to 8 tokens.</li>
 <li><b>Method:</b> no new runs. The estimates are back-of-envelope from report 01 (<a href="{R01}#tab-1">Table 1</a>,
 <a href="{R01}#tab-9">Tables 9</a>-<a href="{R01}#tab-10">10</a>) and <a href="{R02}">report 02</a>. The ideas were
 reviewed and extended by a Claude Fable 5.2 agent given these numbers and the code (read-only). Each needs a measurement
-before it is trusted (<a href="#sec-5">Sec. 5</a>).</li>
+before it is trusted (<a href="#sec-6">Sec. 6</a>).</li>
 <li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where unzip time goes, <a href="#sec-2">Sec. 2</a> faster unzip without fine-tuning
 (<a href="#tab-1">Table 1</a>), <a href="#sec-3">Sec. 3</a> faster unzip with fine-tuning (<a href="#tab-2">Table 2</a>),
 each idea with an expandable description, <a href="#sec-4">Sec. 4</a> faster zip (<a href="#tab-3">Tables 3</a>-<a
-href="#tab-4">4</a>), <a href="#sec-5">Sec. 5</a> next experiments.</li>
+href="#tab-4">4</a>), <a href="#sec-5">Sec. 5</a> portability and the updated plan (<a href="#tab-5">Tables 5</a>-<a href="#tab-6">6</a>),
+<a href="#sec-6">Sec. 6</a> next experiments.</li>
 </ul>
 
 <h2 id=sec-1>1. Where unzip time goes</h2>
@@ -329,13 +439,41 @@ with it, on top of 8x per node from using every GPU.</p>
 <h3 id=sec-4-2>4.2 With fine-tuning</h3>
 {tab4}
 {zblk(ZFT)}
-<h2 id=sec-5>5. Next experiments</h2>
+<h2 id=sec-5>5. Portability and the updated plan</h2>
+<p>Constraints: tune for the H100 a little, not much, since ilogs should run on other GPUs and on MacBooks (Apple silicon, no
+CUDA; vLLM there is CPU-only or experimental), and stay mostly within what vLLM supports (no custom kernels, model classes or
+deep patches). The same Fable 5.2 agent re-reviewed every idea against these; its verdicts are the plan column of
+<a href="#tab-1">Tables 1</a>-<a href="#tab-4">4</a>, and the ideas it added are in <a href="#tab-5">Table 5</a>. The two
+constraints conflict in one place: vLLM cannot give decoding across devices, and nothing that can is vLLM-native
+(<a href="#tab-6">Table 6</a>).</p>
+{tab5}
+{nblk}
+{tab6}
+<h3 id=sec-5-1>5.1 Updated plan</h3>
+<ol>
+<li><b>One new checkpoint, one format revision:</b> a pruned vocabulary plus pair and wrapper tokens
+(<a href="#idea-f3">F3</a>), fine-tuned on 2,048-token units (<a href="#idea-t1">T1</a>), deployed with 2,048-token segments
+(<a href="#idea-f1">F1</a>): unzip about 3x at today&rsquo;s ratio, zip 1.3x to 1.5x.</li>
+<li><b>Portable coder fixes:</b> exact CDF bounds from two sums (<a href="#idea-zn2">ZN2</a>), batched encoding, skipping
+padded verify rows (<a href="#idea-n2">N2</a>): hours, zip about 1.35x.</li>
+<li><b>Platform classes, golden-file tests and a MacBook replay prototype</b> (<a href="#idea-p1">P1</a>,
+<a href="#idea-p2">P2</a>).</li>
+<li><b>Model-free format work:</b> segments balanced by predicted rounds (<a href="#idea-n3">N3</a>) and deduplication of long
+repeats (<a href="#idea-zn5">ZN5</a>).</li>
+<li><b>Layer pruning to about 20 layers (<a href="#idea-f4">F4</a>), then vLLM&rsquo;s own MTP drafting
+(<a href="#idea-f2">F2</a>),</b> each only if measured.</li>
+</ol>
+<h2 id=sec-6>6. Next experiments</h2>
 <ol>
 <li><b>Fine-tuned segment sweep (zip only, minutes of GPU):</b> zip PairLogsLong with the pilot fine-tuned checkpoint in FP8
 at segments of 1,024, 2,048, 4,096 and 8,192 tokens. Measure the ratio per length, the target&rsquo;s top-1 agreement
 (overall and in the slowest tenth of segments), and the simulated rounds per length (<code>spec_sim.py</code>); then one
 round trip at 2,048 with drafts of up to 8 tokens, for exactness and ms per step with 4x the rows. If segments of 2,048
 reach a ratio of 12.5 or more, idea <a href="#idea-f1">F1</a>&rsquo;s 3x to 4x is real.</li>
+<li><b>Vocabulary study (CPU only, before the next fine-tune):</b> distinct Qwen tokens used in the agent-log corpus; token
+count reduction from 256, 1,000 and 4,000 added tokens; the share of digit and hex runs in the slowest segments; and
+<code>spec_sim.py</code> rounds on the re-tokenized stream. Add tokens (<a href="#idea-f3">F3</a>) only if they cut tokens by 15%
+or more, or cut the slowest segments&rsquo; rounds.</li>
 <li><b>Step-cost fit (no new code):</b> ms per step against requests and rows over 9, 27 and 81 segments, with and without
 drafts, with py-spy on the engine core, and one run at <code>gpu_memory_utilization</code> 0.92. This sizes idea
 <a href="#idea-n2">N2</a> and confirms or rules out the preemption in idea <a href="#idea-n1">N1</a>.</li>
@@ -349,7 +487,7 @@ tokens used (<a href="#idea-zn4">ZN4</a>). This confirms ZN2 and sizes <a href="
 (its Computational cost section lists the jobs) and report 02 (the pilot fine-tune, 1.8 node-hours). The review used one
 Claude Fable 5.2 agent session (read-only, no GPU).</p></details>
 <details><summary>Reproducibility</summary>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with a generator ilogs/report_01b.py: ideas to make GPU unzip of the vLLM coder (ilogs/vllm_coder.py) much faster, speculative decoding or otherwise. Start from report 01 Sec. 3.3 (speculative unzip with n-gram drafts, Tables 9-10; results in data/benchmarks/results/vllm_spec, vllm_spec_profile, spec_sim) and report 01 Table 1 (ratio by segment length, results/vllm_long_1m), and report 02 (pilot LoRA fine-tune: median +25% ratio on agent-log sets). Have a strong model critique the analysis and brainstorm (mechanism, back-of-envelope speedup, ratio cost, exactness risk given that unzip logits must be bit-identical to zip's, effort), rank by speedup per effort, and propose the smallest informative next experiment. Read the numbers from the result JSONs; put a ranked table first, then one expandable details block per idea (include Medusa, MTP, EAGLE and DFlash head styles), then next experiments. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with a generator ilogs/report_01b.py: ideas to make GPU unzip of the vLLM coder (ilogs/vllm_coder.py) much faster, speculative decoding or otherwise. Start from report 01 Sec. 3.3 (speculative unzip with n-gram drafts, Tables 9-10; results in data/benchmarks/results/vllm_spec, vllm_spec_profile, spec_sim) and report 01 Table 1 (ratio by segment length, results/vllm_long_1m), and report 02 (pilot LoRA fine-tune: median +25% ratio on agent-log sets). Have a strong model critique the analysis and brainstorm (mechanism, back-of-envelope speedup, ratio cost, exactness risk given that unzip logits must be bit-identical to zip's, effort), rank by speedup per effort, and propose the smallest informative next experiment. Read the numbers from the result JSONs; put a ranked table first, then one expandable details block per idea (include Medusa, MTP, EAGLE and DFlash head styles), then a portability review (other GPUs and MacBooks, vLLM-native only: a verdict per idea, new ideas such as a vocabulary revision with added tokens, layer pruning, platform classes and a MacBook replay profile, and the options for decoding across devices), an updated plan, then next experiments. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>

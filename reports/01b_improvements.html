@@ -1,28 +1,32 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster GPU unzip and zip: ideas</title><link rel=stylesheet href="theme.css"><style>
-table.ideas td,table.ideas th{text-align:left} table.ideas td:nth-child(2){min-width:26ch} details.more{margin:.35rem 0}</style></head><body>
+<title>01b. Faster unzip and zip: ideas and plan</title><link rel=stylesheet href="theme.css"><style>
+table.ideas td,table.ideas th{text-align:left} table.ideas td:nth-child(2){min-width:26ch} details.more{margin:.35rem 0} table.ideas td{white-space:normal} #tab-6 td:first-child{max-width:52ch}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster GPU unzip and zip: ideas</h1>
+<h1>01b. Faster unzip and zip: ideas and plan</h1>
 <p class=box><b>Summary.</b> Speculative unzip with n-gram drafts makes GPU unzip of the first 2 PairLogsLong 1 MB sessions
-1.50x faster (148.5 s to 98.8 s, <a href="01_runs.html#sec-3-3">report 01 Sec. 3.3</a>).
-Without fine-tuning, quick fixes to KV memory and padded verify rows (1.2x to 1.4x)
-and cutting the fixed cost of each vLLM step (1.5x to 2.3x, up to 4x to 5x with a custom decode loop) are the main levers;
-segment boundaries balanced by predicted rounds add up to 1.67x for one file. With fine-tuning, a model fine-tuned on agent
-logs can spend its ratio gain on shorter segments (about 2.9x at today&rsquo;s ratio), and a draft head trained with it adds
-1.2x to 1.5x. Together, about 6x to 8x at a ratio near 13 is plausible but unmeasured. For zip, using all 8 GPUs of a node gives 8x per node, exact CDF bounds from two reductions about 1.35x per GPU, and body throughput, vocabulary pruning and a distilled student more (about 3x per GPU without fine-tuning, 5x to 7x with). Generated 2026-12-05 ET.</p>
+1.50x faster (148.5 s to 98.8 s, <a href="01_runs.html#sec-3-3">report 01 Sec. 3.3</a>). The plan
+below favours changes that work on other GPUs and MacBooks and stay within what vLLM supports (<a href="#sec-5">Sec. 5</a>):
+1) one fine-tuned checkpoint with a revised vocabulary, deployed with 2,048-token segments (unzip about 3x at today&rsquo;s
+ratio if the pilot&rsquo;s +25% ratio gain holds, zip 1.3x to 1.5x); 2) portable coder fixes (exact CDF bounds from two sums,
+batched encoding, skipping padded rows; zip about 1.35x); 3) platform classes declared in the format, golden-file tests and a
+MacBook prototype; 4) model-free format work (segments balanced by predicted rounds, deduplication of long repeats); 5) modest
+layer pruning and vLLM&rsquo;s own MTP drafting, each only if measured. Custom kernels, a custom decode loop, FP8 KV and a
+factorized head are dropped. Bit-identical decoding across devices is only possible with an integer-exact model outside
+vLLM, so files stay tied to a platform class for now. All speedups are estimates. Generated 2026-12-05 ET.</p>
 <ul class=lead>
-<li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio, and zip at fewer node-hours per TB.</li>
+<li><b>Goal:</b> unzip 3x to 10x faster than today at about the same ratio, and zip at fewer node-hours per TB, with changes that also work on other GPUs and MacBooks and stay within what vLLM supports.</li>
 <li><b>Reference:</b> <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> in FP8 on one H100 (vLLM 0.31.0, batch-invariant), segments of 8,192 tokens, the first 2
 PairLogsLong 1 MB sessions (650,845 tokens, 81 segments): unzip 148.5 s without drafts, 98.8 s with
 n-gram drafts of up to 8 tokens.</li>
 <li><b>Method:</b> no new runs. The estimates are back-of-envelope from report 01 (<a href="01_runs.html#tab-1">Table 1</a>,
 <a href="01_runs.html#tab-9">Tables 9</a>-<a href="01_runs.html#tab-10">10</a>) and <a href="02_agent_log_data.html">report 02</a>. The ideas were
 reviewed and extended by a Claude Fable 5.2 agent given these numbers and the code (read-only). Each needs a measurement
-before it is trusted (<a href="#sec-5">Sec. 5</a>).</li>
+before it is trusted (<a href="#sec-6">Sec. 6</a>).</li>
 <li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where unzip time goes, <a href="#sec-2">Sec. 2</a> faster unzip without fine-tuning
 (<a href="#tab-1">Table 1</a>), <a href="#sec-3">Sec. 3</a> faster unzip with fine-tuning (<a href="#tab-2">Table 2</a>),
 each idea with an expandable description, <a href="#sec-4">Sec. 4</a> faster zip (<a href="#tab-3">Tables 3</a>-<a
-href="#tab-4">4</a>), <a href="#sec-5">Sec. 5</a> next experiments.</li>
+href="#tab-4">4</a>), <a href="#sec-5">Sec. 5</a> portability and the updated plan (<a href="#tab-5">Tables 5</a>-<a href="#tab-6">6</a>),
+<a href="#sec-6">Sec. 6</a> next experiments.</li>
 </ul>
 
 <h2 id=sec-1>1. Where unzip time goes</h2>
@@ -41,8 +45,8 @@ idea <a href="#idea-n1">N1</a>).</li>
 <h2 id=sec-2>2. Faster unzip without fine-tuning</h2>
 <p>These keep <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> as it is, so the compressed format and ratio stay as today (except <a href="#idea-n3">N3</a>, which
 moves segment boundaries at about no ratio cost).</p>
-<table id=tab-1 class="cmp ideas"><caption><b>Table 1.</b> Improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; N5 lists ideas that do not pay. Speedup: estimated factor on unzip wall time against the 148.5 s reference (factors of different ideas roughly multiply, but are unmeasured). Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th></tr></thead><tbody><tr><td><a href="#idea-n1">N1</a></td><td>Quick fixes: KV headroom, skip padded rows, faster drafter</td><td>1.2x to 1.4x</td><td>none</td><td>none (FP8 KV: zip must match)</td><td>hours (FP8 KV: medium)</td></tr><tr><td><a href="#idea-n2">N2</a></td><td>Cut the fixed cost of each vLLM step</td><td>1.5x to 2.3x inside vLLM; 4x to 5x with a custom decode loop</td><td>none</td><td>none inside vLLM; high for a custom loop</td><td>medium (inside vLLM) to high (custom loop)</td></tr><tr><td><a href="#idea-n3">N3</a></td><td>Equal-rounds segmentation at zip time</td><td>up to 1.67x for one file; about 1x at scale</td><td>about neutral</td><td>none</td><td>low to medium</td></tr><tr><td><a href="#idea-n4">N4</a></td><td>Tree or multi-candidate verification</td><td>about 1.15x over F2</td><td>none</td><td>medium</td><td>very high: no tree attention or KV forking in vLLM</td></tr></tbody></table>
-<details class=more id=idea-n1><summary><b>N1. Quick fixes: KV headroom, skip padded rows, faster drafter</b> (1.2x to 1.4x)</summary><ul>
+<table id=tab-1 class="cmp ideas"><caption><b>Table 1.</b> Unzip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; N5 lists ideas that do not pay. Speedup: estimated factor on unzip wall time against the 148.5 s reference (factors of different ideas roughly multiply, but are unmeasured). Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason is in each description). Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th><th>plan</th></tr></thead><tbody><tr><td><a href="#idea-n1">N1</a></td><td>Quick fixes: KV headroom, skip padded rows, faster drafter</td><td>1.2x to 1.4x</td><td>none</td><td>none (FP8 KV: zip must match)</td><td>hours (FP8 KV: medium)</td><td>keep, changed</td></tr><tr><td><a href="#idea-n2">N2</a></td><td>Cut the fixed cost of each vLLM step</td><td>1.5x to 2.3x inside vLLM; 4x to 5x with a custom decode loop</td><td>none</td><td>none inside vLLM; high for a custom loop</td><td>medium (inside vLLM) to high (custom loop)</td><td>keep, changed</td></tr><tr><td><a href="#idea-n3">N3</a></td><td>Equal-rounds segmentation at zip time</td><td>up to 1.67x for one file; about 1x at scale</td><td>about neutral</td><td>none</td><td>low to medium</td><td>keep</td></tr><tr><td><a href="#idea-n4">N4</a></td><td>Tree or multi-candidate verification</td><td>about 1.15x over F2</td><td>none</td><td>medium</td><td>very high: no tree attention or KV forking in vLLM</td><td>drop</td></tr></tbody></table>
+<details class=more id=idea-n1><summary><b>N1. Quick fixes: KV headroom, skip padded rows, faster drafter</b> (1.2x to 1.4x) <span class=sub>[keep, changed]</span></summary><ul><li><b>Plan (keep, changed):</b> keep the memory flag (vLLM-native); drop FP8 KV, which changes logits per hardware.</li>
 <li><b>KV headroom:</b> the run without drafts took 10,104 steps although a segment needs at most 8,192. The 81
 segments hold 651k tokens against 494k of KV memory, so memory likely filled at about step 6,100 and about 20 segments
 were preempted and rerun. This is inferred from the step count, not measured. If right, a baseline that fits in memory
@@ -52,7 +56,7 @@ use it too, and batch invariance needs re-checking).</li>
 <li><b>Padded rows:</b> the drafter pads every segment to k rows even with no match, and the coder still computes CDF
 bounds for those rows (about 5.4 ms per step per 648 rows at k = 8 to 16); they can be skipped.</li>
 <li><b>Drafter in C:</b> see <a href="#idea-n2">N2</a>.</li></ul></details>
-<details class=more id=idea-n2><summary><b>N2. Cut the fixed cost of each vLLM step</b> (1.5x to 2.3x inside vLLM; 4x to 5x with a custom decode loop)</summary><ul>
+<details class=more id=idea-n2><summary><b>N2. Cut the fixed cost of each vLLM step</b> (1.5x to 2.3x inside vLLM; 4x to 5x with a custom decode loop) <span class=sub>[keep, changed]</span></summary><ul><li><b>Plan (keep, changed):</b> keep skipping padded rows and a faster drafter (portable); drop the custom decode loop and GPU range decoder.</li>
 <li><b>Mechanism:</b> a step costs about 13.6 ms outside the coder, whether it has 81 rows (no drafts) or
 729 (k = 8; <a href="01_runs.html#tab-9-notes">report 01 Table 9 notes</a>). A decode forward of a 0.6B model over these rows
 should take 2 to 3 ms, so the step is bound by host work (presumably the vLLM scheduler and its per-request Python), not
@@ -64,7 +68,7 @@ rows (below).</li>
 range decoder on the GPU (no host sync per step, about 4 ms per step) would give 4x to 5x.</li>
 <li><b>Exactness:</b> none inside vLLM. A custom loop must keep prefill and decode logits bit-identical
 (<a href="01_runs.html#sec-3-2">report 01 Sec. 3.2</a>), which is the main risk.</li></ul></details>
-<details class=more id=idea-n3><summary><b>N3. Equal-rounds segmentation at zip time</b> (up to 1.67x for one file; about 1x at scale)</summary><ul>
+<details class=more id=idea-n3><summary><b>N3. Equal-rounds segmentation at zip time</b> (up to 1.67x for one file; about 1x at scale) <span class=sub>[keep]</span></summary><ul><li><b>Plan (keep):</b> portable: boundaries are data, the drafter is not part of the format.</li>
 <li><b>Mechanism:</b> the simulator predicts unzip rounds exactly (<a href="01_runs.html#tab-9">report 01 Table 9</a>), and zip
 has the whole text, so zip can place segment boundaries so that every segment needs the same simulated rounds: easy
 segments grow (ratio up), hard ones shrink (ratio down). Boundaries are already stored per segment.</li>
@@ -74,11 +78,11 @@ total rounds, which balancing does not change.</li>
 <li><b>Also free:</b> admit the hardest segments first, and admit by segment length.</li>
 <li>An earlier version of this idea split only the hardest segments, for about 1.5x at about 4% lower ratio; equal rounds
 should do as well at about no ratio cost.</li></ul></details>
-<details class=more id=idea-n4><summary><b>N4. Tree or multi-candidate verification</b> (about 1.15x over F2)</summary><ul>
+<details class=more id=idea-n4><summary><b>N4. Tree or multi-candidate verification</b> (about 1.15x over F2) <span class=sub>[drop]</span></summary><ul><li><b>Plan (drop):</b> needs engine surgery (tree attention, KV forking).</li>
 <li><b>Mechanism:</b> verify the top m candidates at the first draft position (a draft tree) instead of one chain.</li>
 <li><b>Estimate:</b> in a geometric model of acceptance, 3.7 to 4.3 tokens per step with the draft head of <a href="#idea-f2">F2</a>.</li>
 <li><b>Why not now:</b> vLLM 0.31 has neither tree attention masks nor KV forking for this path.</li></ul></details>
-<details class=more id=idea-n5><summary><b>N5. Ideas that do not pay</b></summary><ul>
+<details class=more id=idea-n5><summary><b>N5. Ideas that do not pay</b> <span class=sub>[drop]</span></summary><ul>
 <li><b>Hints in the stream</b> (which occurrence to copy, where drafts fail): the stream is about 1.9 bits per token, so
 1 bit per round (about 0.4 bit per token) costs about 20% of ratio; <a href="#idea-n3">N3</a> gets more speed for less.</li>
 <li><b>Longer drafts or better copy rules:</b> k = 32 gives 2.82 tokens per step against 2.56 at
@@ -96,8 +100,8 @@ segments) may be worth a zip-only check.</li></ul></details>
 <h2 id=sec-3>3. Faster unzip with fine-tuning</h2>
 <p>These fine-tune the model on agent logs (as the pilot of <a href="02_agent_log_data.html">report 02</a>, 1.8 node-hours per 2.94B tokens),
 optionally with an extra head for drafting. Zip and unzip must then use the same fine-tuned weights.</p>
-<table id=tab-2 class="cmp ideas"><caption><b>Table 2.</b> Improvements that fine-tune the model, ranked by expected speedup per effort. Speedup: estimated factor on unzip wall time against the 148.5 s reference (factors of different ideas roughly multiply, but are unmeasured). Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th></tr></thead><tbody><tr><td><a href="#idea-f1">F1</a></td><td>Fine-tune the model on agent logs, then spend the ratio gain on shorter segments</td><td>2.9x at seg 2,048; 4.2x at seg 1,024</td><td>none against today (the gain is spent)</td><td>low: FP8 round trip of the merged weights</td><td>low: the fine-tuning code exists</td></tr><tr><td><a href="#idea-f2">F2</a></td><td>A draft head trained with the fine-tune (MTP or EAGLE), combined with the n-gram drafts</td><td>1.2x to 1.5x</td><td>none (a joint loss needs a ratio check)</td><td>low: heads only propose drafts</td><td>high (weeks)</td></tr></tbody></table>
-<details class=more id=idea-f1><summary><b>F1. Fine-tune the model on agent logs, then spend the ratio gain on shorter segments</b> (2.9x at seg 2,048; 4.2x at seg 1,024)</summary><ul>
+<table id=tab-2 class="cmp ideas"><caption><b>Table 2.</b> Unzip improvements that fine-tune the model, ranked by expected speedup per effort. Speedup: estimated factor on unzip wall time against the 148.5 s reference (factors of different ideas roughly multiply, but are unmeasured). Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason is in each description). Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th><th>plan</th></tr></thead><tbody><tr><td><a href="#idea-f1">F1</a></td><td>Fine-tune the model on agent logs, then spend the ratio gain on shorter segments</td><td>2.9x at seg 2,048; 4.2x at seg 1,024</td><td>none against today (the gain is spent)</td><td>low: FP8 round trip of the merged weights</td><td>low: the fine-tuning code exists</td><td>keep</td></tr><tr><td><a href="#idea-f2">F2</a></td><td>A draft head trained with the fine-tune (MTP or EAGLE), combined with the n-gram drafts</td><td>1.2x to 1.5x</td><td>none (a joint loss needs a ratio check)</td><td>low: heads only propose drafts</td><td>high (weeks)</td><td>later</td></tr></tbody></table>
+<details class=more id=idea-f1><summary><b>F1. Fine-tune the model on agent logs, then spend the ratio gain on shorter segments</b> (2.9x at seg 2,048; 4.2x at seg 1,024) <span class=sub>[keep]</span></summary><ul><li><b>Plan (keep):</b> top: a plain Hugging Face checkpoint plus a segment length; 2,048-token segments also suit a MacBook (KV about 0.23 GB per segment against 0.94 GB at 8,192).</li>
 <li><b>Mechanism:</b> shorter segments mean more segments decoded in parallel and fewer steps per segment, at a lower
 ratio. A model fine-tuned on agent logs raises the ratio, and that gain can buy shorter segments at today&rsquo;s
 ratio. The pilot LoRA fine-tune of <a href="02_agent_log_data.html">report 02</a> (2.94B tokens, 1.8 node-hours) raised the ratio of the
@@ -111,7 +115,7 @@ rows cost more).</li>
 <li><b>Exactness:</b> the merged checkpoint is a plain Hugging Face model; only the FP8 round trip needs a re-test.</li>
 <li><b>Measure first:</b> the gain on PairLogsLong itself and how it changes with segment length (fine-tuning may help
 short segments, which have little context, more than long ones).</li></ul></details>
-<details class=more id=idea-f2><summary><b>F2. A draft head trained with the fine-tune (MTP or EAGLE), combined with the n-gram drafts</b> (1.2x to 1.5x)</summary><ul>
+<details class=more id=idea-f2><summary><b>F2. A draft head trained with the fine-tune (MTP or EAGLE), combined with the n-gram drafts</b> (1.2x to 1.5x) <span class=sub>[later]</span></summary><ul><li><b>Plan (later):</b> only through vLLM&rsquo;s own <code>mtp</code> or <code>eagle</code>; could replace the propose() patch if measured at least as fast (an 80% head alone simulates 2.57 tokens per step, the n-gram drafter 2.56).</li>
 <li><b>Mechanism:</b> the n-gram drafter copies repeats; it cannot guess predictable text it has not seen. A small head
 on the model&rsquo;s hidden states guesses the next few tokens. The best simulated draft is a hybrid: n-gram when its match
 is long (8 or more tokens), the model draft otherwise (<a href="01_runs.html#tab-10">report 01 Table 10</a>).</li>
@@ -155,15 +159,15 @@ node-hours per TB of logs, not the latency of one file: today about 1,397 GPU-ho
 175 node-hours with all 8 GPUs of a node in use (<a href="#idea-zn1">ZN1</a>). Ideas reviewed by the same Fable 5.2 agent; about 3x per GPU looks reachable without fine-tuning and 5x to 7x
 with it, on top of 8x per node from using every GPU.</p>
 <h3 id=sec-4-1>4.1 Without fine-tuning</h3>
-<table id=tab-3 class="cmp ideas"><caption><b>Table 3.</b> Zip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; ZN6 lists ideas that do not pay. Speedup: estimated factor on zip throughput against today (65,109 tokens/s on one H100, 10.0 s for the 2 sessions); factors roughly multiply but are unmeasured. Ratio cost, exactness risk and effort as in <a href="#tab-1">Table 1</a>.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th></tr></thead><tbody><tr><td><a href="#idea-zn1">ZN1</a></td><td>One coder process per GPU, files sharded across the 8 GPUs of a node</td><td>8x per node</td><td>none</td><td>none (same GPU type, which the config fingerprint enforces)</td><td>trivial</td></tr><tr><td><a href="#idea-zn2">ZN2</a></td><td>Exact CDF bounds from two reductions instead of a vocabulary-wide cumsum; one native encoder call per chunk</td><td>about 1.35x</td><td>none: the same bytes</td><td>none: integer arithmetic, provably equal</td><td>hours</td></tr><tr><td><a href="#idea-zn3">ZN3</a></td><td>Raise the throughput of the model body</td><td>up to about 1.5x to 2x</td><td>none</td><td>the budget is part of the config fingerprint: re-test the round trip</td><td>hours to measure, days to fix</td></tr><tr><td><a href="#idea-zn4">ZN4</a></td><td>Prune the vocabulary to the tokens agent logs use</td><td>about 1.3x on top of ZN2</td><td>zero or slightly positive</td><td>a format change with today&rsquo;s requirements</td><td>days</td></tr><tr><td><a href="#idea-zn5">ZN5</a></td><td>Long-range deduplication before the model</td><td>1.3x to 2x (a guess), zip and unzip</td><td>probably a gain</td><td>none: preprocessing</td><td>about a week</td></tr></tbody></table>
-<details class=more id=idea-zn1><summary><b>ZN1. One coder process per GPU, files sharded across the 8 GPUs of a node</b> (8x per node)</summary><ul>
+<table id=tab-3 class="cmp ideas"><caption><b>Table 3.</b> Zip improvements that keep today&rsquo;s model weights, ranked by expected speedup per effort; ZN6 lists ideas that do not pay. Speedup: estimated factor on zip throughput against today (65,109 tokens/s on one H100, 10.0 s for the 2 sessions); factors roughly multiply but are unmeasured. Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason is in each description). Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th><th>plan</th></tr></thead><tbody><tr><td><a href="#idea-zn1">ZN1</a></td><td>One coder process per GPU, files sharded across the 8 GPUs of a node</td><td>8x per node</td><td>none</td><td>none (same GPU type, which the config fingerprint enforces)</td><td>trivial</td><td>keep</td></tr><tr><td><a href="#idea-zn2">ZN2</a></td><td>Exact CDF bounds from two reductions instead of a vocabulary-wide cumsum; one native encoder call per chunk</td><td>about 1.35x</td><td>none: the same bytes</td><td>none: integer arithmetic, provably equal</td><td>hours</td><td>keep</td></tr><tr><td><a href="#idea-zn3">ZN3</a></td><td>Raise the throughput of the model body</td><td>up to about 1.5x to 2x</td><td>none</td><td>the budget is part of the config fingerprint: re-test the round trip</td><td>hours to measure, days to fix</td><td>keep, changed</td></tr><tr><td><a href="#idea-zn4">ZN4</a></td><td>Prune the vocabulary to the tokens agent logs use</td><td>about 1.3x on top of ZN2</td><td>zero or slightly positive</td><td>a format change with today&rsquo;s requirements</td><td>days</td><td>keep, changed</td></tr><tr><td><a href="#idea-zn5">ZN5</a></td><td>Long-range deduplication before the model</td><td>1.3x to 2x (a guess), zip and unzip</td><td>probably a gain</td><td>none: preprocessing</td><td>about a week</td><td>keep</td></tr></tbody></table>
+<details class=more id=idea-zn1><summary><b>ZN1. One coder process per GPU, files sharded across the 8 GPUs of a node</b> (8x per node) <span class=sub>[keep]</span></summary><ul><li><b>Plan (keep):</b> operational, no code.</li>
 <li><b>Mechanism:</b> every measurement so far uses one H100; zip has no cross-file state, so one process per GPU with the
 files split between them scales linearly per node.</li>
 <li><b>Scale:</b> today about 65,109 tokens/s per GPU, so 1 TB of agent logs (about 327B
 tokens at 3.1 bytes per token) takes about 1,397 GPU-hours of zip: 1,397 node-hours
 with one GPU per node, 175 with all 8. GB/s throughput is out of reach
 for this model: 1 GB/s is about 327M tokens/s, and one H100 at 100% MFU does about 820,000.</li></ul></details>
-<details class=more id=idea-zn2><summary><b>ZN2. Exact CDF bounds from two reductions instead of a vocabulary-wide cumsum; one native encoder call per chunk</b> (about 1.35x)</summary><ul>
+<details class=more id=idea-zn2><summary><b>ZN2. Exact CDF bounds from two reductions instead of a vocabulary-wide cumsum; one native encoder call per chunk</b> (about 1.35x) <span class=sub>[keep]</span></summary><ul><li><b>Plan (keep):</b> portable if the sums run on the device and the final float64 scaling on the host (MPS has no float64).</li>
 <li><b>Mechanism:</b> zip needs three numbers per row: the sum of the integer weights c below the coded token, c at the
 token, and the total. <code>_cumulative</code> / <code>bounds_rows</code> build a full int64 prefix sum over 151,936
 entries for that. Each c = floor(exp(&middot;) &times; 2<sup>24</sup>) is an integer of at most 2<sup>24</sup>, so a float64
@@ -174,7 +178,7 @@ fused), and host encoding 0.5 s to about 0.05 s by encoding a chunk per native c
 per token: zip about 1.35x faster.</li>
 <li><b>Also helps unzip:</b> the same reductions replace the verify-row bounds of speculative unzip (2.5 ms per step).</li>
 <li><b>Check:</b> assert equality with the current bounds on every token (debug mode).</li></ul></details>
-<details class=more id=idea-zn3><summary><b>ZN3. Raise the throughput of the model body</b> (up to about 1.5x to 2x)</summary><ul>
+<details class=more id=idea-zn3><summary><b>ZN3. Raise the throughput of the model body</b> (up to about 1.5x to 2x) <span class=sub>[keep, changed]</span></summary><ul><li><b>Plan (keep, changed):</b> configuration flags only, no kernel work.</li>
 <li><b>Mechanism:</b> after the CDF (3.7 s), LM head (0.8 s) and host (0.5 s), about
 5.0 s of the zip is the model body and the engine, about 130,000 tokens/s or 16% MFU; the fine-tuning pipeline
 of report 02 reaches 37% MFU forward and backward, so there is room.</li>
@@ -185,46 +189,116 @@ quantization.</li>
 what a faster invariant kernel would be worth.</li>
 <li><b>Check the profile first:</b> whether the timers synchronize the GPU (otherwise LM head time is counted under the CDF),
 and whether tokenization (about 1 to 2 MB/s per core) is inside the zip time.</li></ul></details>
-<details class=more id=idea-zn4><summary><b>ZN4. Prune the vocabulary to the tokens agent logs use</b> (about 1.3x on top of ZN2)</summary><ul>
+<details class=more id=idea-zn4><summary><b>ZN4. Prune the vocabulary to the tokens agent logs use</b> (about 1.3x on top of ZN2) <span class=sub>[keep, changed]</span></summary><ul><li><b>Plan (keep, changed):</b> merged into one vocabulary revision with added tokens (<a href="#idea-f3">F3</a>).</li>
 <li><b>Mechanism:</b> keep only tokens seen in the agent-log corpus plus all byte tokens; tokenize pruned tokens into their BPE
 parts; save a plain Hugging Face checkpoint with a smaller embedding and LM head, so vLLM needs no changes. The LM head is
 about 26% of the FLOPs per token, and CDF work is linear in the vocabulary.</li>
 <li><b>Estimate:</b> at 64k tokens both shrink 2.4x: about 1.3x on zip after ZN2, and less coder time per unzip row.</li>
 <li><b>Ratio:</b> no probability mass is left on tokens that never occur, so zero or a small gain.</li>
 <li><b>Measure first:</b> how many of the 151,936 tokens occur in the agent-log corpus (64k is a guess).</li></ul></details>
-<details class=more id=idea-zn5><summary><b>ZN5. Long-range deduplication before the model</b> (1.3x to 2x (a guess), zip and unzip)</summary><ul>
+<details class=more id=idea-zn5><summary><b>ZN5. Long-range deduplication before the model</b> (1.3x to 2x (a guess), zip and unzip) <span class=sub>[keep]</span></summary><ul><li><b>Plan (keep):</b> raised: model-free CPU preprocessing that speeds every platform.</li>
 <li><b>Mechanism:</b> a CPU pass replaces long exact repeats (system prompts, files read again, replayed context) with
 references across segments and files, so the model never codes them; today repeats beyond the 8,192-token context are coded at
 full price.</li>
 <li><b>Measure first (model-free):</b> the share of tokens in repeats of 64 or more tokens beyond the segment context.</li></ul></details>
-<details class=more id=idea-zn6><summary><b>ZN6. Zip ideas that do not pay</b></summary><ul>
+<details class=more id=idea-zn6><summary><b>ZN6. Zip ideas that do not pay</b> <span class=sub>[drop]</span></summary><ul>
 <li><b>CUDA graphs:</b> launch overhead is negligible at 16,384 tokens per step.</li>
 <li><b>FP8 attention or KV cache:</b> no gain for prefill at these lengths.</li>
 <li><b>Shorter segments:</b> zip time is already nearly independent of segment length (-1% to -7% from 8,192 to 512).</li></ul></details>
 
 <h3 id=sec-4-2>4.2 With fine-tuning</h3>
-<table id=tab-4 class="cmp ideas"><caption><b>Table 4.</b> Zip improvements that fine-tune or distill the model, ranked by expected speedup per effort. Speedup: estimated factor on zip throughput against today (65,109 tokens/s on one H100, 10.0 s for the 2 sessions); factors roughly multiply but are unmeasured. Ratio cost, exactness risk and effort as in <a href="#tab-1">Table 1</a>.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th></tr></thead><tbody><tr><td><a href="#idea-zf1">ZF1</a></td><td>Distill a shallower student in-domain</td><td>about 2x on the body; 2x to 2.5x with ZN2 and ZN4</td><td>unknown: the fine-tune gain may offset the lost depth</td><td>none beyond today&rsquo;s</td><td>high; 12 to 30 node-hours of training</td></tr><tr><td><a href="#idea-zf2">ZF2</a></td><td>A factorized (two-level class) output head trained during the fine-tune</td><td>about 1.8x</td><td>a few percent lower, typically</td><td>a new CDF definition, shared by zip and unzip</td><td>high: a custom vLLM model class</td></tr><tr><td><a href="#idea-zf3">ZF3</a></td><td>A tokenizer fitted to logs</td><td>about 1.2x, zip and unzip</td><td>unknown</td><td>a format change</td><td>high: a full fine-tune to retrain embeddings</td></tr></tbody></table>
-<details class=more id=idea-zf1><summary><b>ZF1. Distill a shallower student in-domain</b> (about 2x on the body; 2x to 2.5x with ZN2 and ZN4)</summary><ul>
+<table id=tab-4 class="cmp ideas"><caption><b>Table 4.</b> Zip improvements that fine-tune or distill the model, ranked by expected speedup per effort. Speedup: estimated factor on zip throughput against today (65,109 tokens/s on one H100, 10.0 s for the 2 sessions); factors roughly multiply but are unmeasured. Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason is in each description). Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th><th>plan</th></tr></thead><tbody><tr><td><a href="#idea-zf1">ZF1</a></td><td>Distill a shallower student in-domain</td><td>about 2x on the body; 2x to 2.5x with ZN2 and ZN4</td><td>unknown: the fine-tune gain may offset the lost depth</td><td>none beyond today&rsquo;s</td><td>high; 12 to 30 node-hours of training</td><td>keep, changed</td></tr><tr><td><a href="#idea-zf2">ZF2</a></td><td>A factorized (two-level class) output head trained during the fine-tune</td><td>about 1.8x</td><td>a few percent lower, typically</td><td>a new CDF definition, shared by zip and unzip</td><td>high: a custom vLLM model class</td><td>drop</td></tr><tr><td><a href="#idea-zf3">ZF3</a></td><td>A tokenizer fitted to logs</td><td>about 1.2x, zip and unzip</td><td>unknown</td><td>a format change</td><td>high: a full fine-tune to retrain embeddings</td><td>keep, changed</td></tr></tbody></table>
+<details class=more id=idea-zf1><summary><b>ZF1. Distill a shallower student in-domain</b> (about 2x on the body; 2x to 2.5x with ZN2 and ZN4) <span class=sub>[keep, changed]</span></summary><ul><li><b>Plan (keep, changed):</b> as modest layer pruning (<a href="#idea-f4">F4</a>).</li>
 <li><b>Mechanism:</b> for example 14 of the 28 layers, distilled on agent logs; the pilot fine-tune&rsquo;s median +25% ratio
 should roughly offset the depth loss.</li>
 <li><b>Unzip:</b> barely faster, since unzip is bound by host work per step, not by the forward.</li>
 <li><b>Cost:</b> about 20B to 50B training tokens, 12 to 30 node-hours at the pilot&rsquo;s rate (above the 4 node-hour
 threshold, so it needs approval).</li></ul></details>
-<details class=more id=idea-zf2><summary><b>ZF2. A factorized (two-level class) output head trained during the fine-tune</b> (about 1.8x)</summary><ul>
+<details class=more id=idea-zf2><summary><b>ZF2. A factorized (two-level class) output head trained during the fine-tune</b> (about 1.8x) <span class=sub>[drop]</span></summary><ul><li><b>Plan (drop):</b> needs a custom vLLM model class.</li>
 <li><b>Mechanism:</b> about 390 classes of about 390 tokens replace the 151,936-way softmax, removing the LM head GEMM and
 nearly all CDF work (about 45% of zip) and most of unzip&rsquo;s coder work per row.</li>
 <li>ZN4 gets about half of this for a tenth of the effort.</li></ul></details>
-<details class=more id=idea-zf3><summary><b>ZF3. A tokenizer fitted to logs</b> (about 1.2x, zip and unzip)</summary><ul>
+<details class=more id=idea-zf3><summary><b>ZF3. A tokenizer fitted to logs</b> (about 1.2x, zip and unzip) <span class=sub>[keep, changed]</span></summary><ul><li><b>Plan (keep, changed):</b> replaced by added tokens on the existing tokenizer (<a href="#idea-f3">F3</a>), which keeps the pretrained embeddings.</li>
 <li><b>Mechanism:</b> about 3.1 bytes per token today on PairLogsLong; at about 3.8, 20% fewer tokens to code.</li>
 <li>Lowest priority: it needs a full fine-tune, not LoRA.</li></ul></details>
 
-<h2 id=sec-5>5. Next experiments</h2>
+<h2 id=sec-5>5. Portability and the updated plan</h2>
+<p>Constraints: tune for the H100 a little, not much, since ilogs should run on other GPUs and on MacBooks (Apple silicon, no
+CUDA; vLLM there is CPU-only or experimental), and stay mostly within what vLLM supports (no custom kernels, model classes or
+deep patches). The same Fable 5.2 agent re-reviewed every idea against these; its verdicts are the plan column of
+<a href="#tab-1">Tables 1</a>-<a href="#tab-4">4</a>, and the ideas it added are in <a href="#tab-5">Table 5</a>. The two
+constraints conflict in one place: vLLM cannot give decoding across devices, and nothing that can is vLLM-native
+(<a href="#tab-6">Table 6</a>).</p>
+<table id=tab-5 class="cmp ideas"><caption><b>Table 5.</b> Ideas added by the portability review, in plan order; T1 lists training choices. Speedup: estimated, against today on the platform named. Ratio cost: compression ratio change against today. Exactness risk: the risk of breaking bit-identical logits between zip and unzip. Plan: the verdict after the portability review of <a href="#sec-5">Sec. 5</a> (keep, keep changed, later, drop; the reason is in each description). Each idea links to its description below the table.</caption><thead><tr><th>idea</th><th>what</th><th>speedup</th><th>ratio cost</th><th>exactness risk</th><th>effort</th><th>plan</th></tr></thead><tbody><tr><td><a href="#idea-f3">F3</a></td><td>One vocabulary revision: prune unused tokens, add digit/hex pair tokens and log wrapper tokens</td><td>zip 1.3x to 1.5x with F1; fewer unzip rounds on hashes and ids</td><td>+1% to +3% (a guess)</td><td>a format change; tokenization must stay deterministic</td><td>the pilot&rsquo;s cost, 2 to 4 node-hours</td><td>new</td></tr><tr><td><a href="#idea-f4">F4</a></td><td>Modest layer pruning (28 to about 20 layers), then a recovery fine-tune</td><td>about 1.3x on a MacBook, 1.15x H100 zip, about 1x H100 unzip</td><td>-3% to -6% at 25% of layers (a guess)</td><td>none beyond today&rsquo;s</td><td>a full fine-tune, 10 to 30 node-hours (needs approval)</td><td>new</td></tr><tr><td><a href="#idea-p1">P1</a></td><td>Declare platform classes in the format; golden-file tests; a transcode tool</td><td>&ndash;</td><td>none</td><td>makes today&rsquo;s implicit rule explicit</td><td>days</td><td>new</td></tr><tr><td><a href="#idea-p2">P2</a></td><td>A MacBook &ldquo;replay&rdquo; profile</td><td>unknown (no MacBook measurements)</td><td>none</td><td>needs only run-to-run determinism</td><td>a prototype: days</td><td>new</td></tr></tbody></table>
+<details class=more id=idea-f3><summary><b>F3. One vocabulary revision: prune unused tokens, add digit/hex pair tokens and log wrapper tokens</b> (zip 1.3x to 1.5x with F1; fewer unzip rounds on hashes and ids)</summary><ul>
+<li><b>Mechanism:</b> one tokenizer and checkpoint revision, trained in the same fine-tune as F1 (new embedding and LM head rows
+unfrozen), so the format breaks once. Three parts: drop tokens agent logs never use (the LM head is 156M of the 600M
+parameters, which matters most on a MacBook); add about 356 digit-pair and hex-pair tokens; add wrapper tokens for long
+recurring strings (JSON keys, tool-call envelopes, system-prompt chunks).</li>
+<li><b>Where the gain is:</b> wrapper tokens cut the token count (a guess: 10% to 20%), so zip and MacBook decoding get 1.1x to
+1.25x faster, but the ratio moves only +1% to +3% because those tokens already cost almost nothing, and H100 unzip steps barely
+move because the n-gram drafter already copies them. Pair tokens aim at the misses: hashes, UUIDs and timestamps are
+high-entropy runs no drafter can guess, likely the slow rounds of the slowest segments, and pair tokens would halve both tokens
+and rounds there at about the same ratio. This assumes Qwen splits such runs into single characters (not checked).</li>
+<li><b>Determinism:</b> add them as ordinary (non-special) added tokens with normalization and stripping off, or as continued
+BPE merges; either stays a plain <code>tokenizer.json</code> that vLLM loads unchanged. Define the format on Hugging Face token
+ids and use the Hugging Face tokenizer on every platform (not llama.cpp&rsquo;s).</li>
+<li><b>Interactions:</b> segment lengths in tokens, bytes per token and the drafter&rsquo;s statistics all shift: rerun
+<code>spec_sim.py</code> on the new token stream.</li>
+<li><b>Go only if</b> a CPU-only vocabulary study (<a href="#sec-6">Sec. 6</a>) shows at least 15% fewer tokens or fewer
+rounds in the slowest segments.</li></ul></details>
+<details class=more id=idea-f4><summary><b>F4. Modest layer pruning (28 to about 20 layers), then a recovery fine-tune</b> (about 1.3x on a MacBook, 1.15x H100 zip, about 1x H100 unzip)</summary><ul>
+<li><b>Mechanism:</b> drop about a quarter of the layers and recover with a full fine-tune; the result is a plain Hugging Face
+config that vLLM loads and that converts to MLX or GGUF.</li>
+<li><b>Ratio:</b> a guessed loss of 3% to 6% at 25% of the layers (10% to 15% at half), against the fine-tune&rsquo;s median +25%.</li>
+<li><b>Speed:</b> roughly linear in depth where the forward dominates (a MacBook); little for H100 unzip, which is bound by host
+work per step.</li>
+<li><b>Skip</b> head and width pruning: more work for less.</li></ul></details>
+<details class=more id=idea-p1><summary><b>P1. Declare platform classes in the format; golden-file tests; a transcode tool</b></summary><ul>
+<li><b>Why:</b> decoding needs bit-identical logits, and vLLM gives that only on the same vLLM version and GPU type (the config
+fingerprint already pins them). Files are therefore tied to a platform class, an archival risk even without MacBooks.</li>
+<li><b>What:</b> a platform class in the header (for example <code>vllm-0.31/H100/FP8</code>, later
+<code>mac-replay/&lt;backend&gt;</code>); a pinned environment image per class; a golden-file round-trip test on every vLLM
+upgrade and on any other GPU type available, to learn how wide a class really is; a transcode tool (unzip on one class,
+zip again on another).</li></ul></details>
+<details class=more id=idea-p2><summary><b>P2. A MacBook &ldquo;replay&rdquo; profile</b> (unknown (no MacBook measurements))</summary><ul>
+<li><b>Mechanism:</b> no MacBook backend (MLX, llama.cpp, PyTorch MPS) guarantees that prefill and step-by-step decoding give the
+same logits. So zip runs exactly the forward calls unzip will run (same shapes, same order): that needs only run-to-run
+determinism, not batch-invariant kernels. Zip becomes as slow as unzip, which is acceptable at laptop scale.</li>
+<li><b>First:</b> a small prototype to measure tokens per second and run-to-run determinism on one MacBook.</li></ul></details>
+<details class=more id=idea-t1><summary><b>T1. Training choices for compression</b></summary><ul>
+<li><b>Train on the deployed segment length</b> (2,048, not the pilot&rsquo;s 8,192) or a mix, so the cold start of each segment
+is trained for: keep, free.</li>
+<li><b>Measure ratio at two training-set sizes:</b> the pilot used 2.94B of the 140B corpus tokens; check before anything fancier.</li>
+<li><b>A loss weighted toward costly tokens:</b> drop. The code length is the cross-entropy; reweighting optimizes something else.</li>
+<li><b>Longer context:</b> drop. About +11% ratio per doubling, but it doubles unzip latency and MacBook memory.</li></ul></details>
+
+<table id=tab-6 class="cmp ideas"><caption><b>Table 6.</b> Ways to make a file zipped on one platform decodable on another (zip and unzip must compute bit-identical logits): cost, assessment and recommendation.</caption><thead><tr><th>option</th><th>cost</th><th>assessment</th><th>use</th></tr></thead><tbody><tr><td>Same platform class (today, made explicit by <a href="#idea-p1">P1</a>)</td><td>none in speed or ratio</td><td>files tied to a vLLM version and GPU type</td><td><b>recommended now</b></td></tr><tr><td>Coarse probability quantization with a safety margin</td><td>ratio loss plus side information</td><td>unsound: no worst-case bound on logit drift across backends, and one flipped boundary corrupts the rest of a segment</td><td>no</td></tr><tr><td>A CPU reference model (as SmolLM2 on CPU, report 01)</td><td>about 1000x slower</td><td>sound but too slow</td><td>no</td></tr><tr><td>An integer-exact model: integer weights and activations with every accumulator below 2<sup>24</sup>, so fp32 matmuls are exact on any IEEE backend; lookup tables for nonlinearities and for the CDF&rsquo;s exp</td><td>custom model code, a quantization-aware fine-tune, a guessed 5% to 15% lower ratio, slower zip</td><td>the only sound cross-device route, but outside vLLM</td><td>only if cross-device unzip becomes a requirement</td></tr></tbody></table>
+<h3 id=sec-5-1>5.1 Updated plan</h3>
+<ol>
+<li><b>One new checkpoint, one format revision:</b> a pruned vocabulary plus pair and wrapper tokens
+(<a href="#idea-f3">F3</a>), fine-tuned on 2,048-token units (<a href="#idea-t1">T1</a>), deployed with 2,048-token segments
+(<a href="#idea-f1">F1</a>): unzip about 3x at today&rsquo;s ratio, zip 1.3x to 1.5x.</li>
+<li><b>Portable coder fixes:</b> exact CDF bounds from two sums (<a href="#idea-zn2">ZN2</a>), batched encoding, skipping
+padded verify rows (<a href="#idea-n2">N2</a>): hours, zip about 1.35x.</li>
+<li><b>Platform classes, golden-file tests and a MacBook replay prototype</b> (<a href="#idea-p1">P1</a>,
+<a href="#idea-p2">P2</a>).</li>
+<li><b>Model-free format work:</b> segments balanced by predicted rounds (<a href="#idea-n3">N3</a>) and deduplication of long
+repeats (<a href="#idea-zn5">ZN5</a>).</li>
+<li><b>Layer pruning to about 20 layers (<a href="#idea-f4">F4</a>), then vLLM&rsquo;s own MTP drafting
+(<a href="#idea-f2">F2</a>),</b> each only if measured.</li>
+</ol>
+<h2 id=sec-6>6. Next experiments</h2>
 <ol>
 <li><b>Fine-tuned segment sweep (zip only, minutes of GPU):</b> zip PairLogsLong with the pilot fine-tuned checkpoint in FP8
 at segments of 1,024, 2,048, 4,096 and 8,192 tokens. Measure the ratio per length, the target&rsquo;s top-1 agreement
 (overall and in the slowest tenth of segments), and the simulated rounds per length (<code>spec_sim.py</code>); then one
 round trip at 2,048 with drafts of up to 8 tokens, for exactness and ms per step with 4x the rows. If segments of 2,048
 reach a ratio of 12.5 or more, idea <a href="#idea-f1">F1</a>&rsquo;s 3x to 4x is real.</li>
+<li><b>Vocabulary study (CPU only, before the next fine-tune):</b> distinct Qwen tokens used in the agent-log corpus; token
+count reduction from 256, 1,000 and 4,000 added tokens; the share of digit and hex runs in the slowest segments; and
+<code>spec_sim.py</code> rounds on the re-tokenized stream. Add tokens (<a href="#idea-f3">F3</a>) only if they cut tokens by 15%
+or more, or cut the slowest segments&rsquo; rounds.</li>
 <li><b>Step-cost fit (no new code):</b> ms per step against requests and rows over 9, 27 and 81 segments, with and without
 drafts, with py-spy on the engine core, and one run at <code>gpu_memory_utilization</code> 0.92. This sizes idea
 <a href="#idea-n2">N2</a> and confirms or rules out the preemption in idea <a href="#idea-n1">N1</a>.</li>
@@ -238,7 +312,7 @@ tokens used (<a href="#idea-zn4">ZN4</a>). This confirms ZN2 and sizes <a href="
 (its Computational cost section lists the jobs) and report 02 (the pilot fine-tune, 1.8 node-hours). The review used one
 Claude Fable 5.2 agent session (read-only, no GPU).</p></details>
 <details><summary>Reproducibility</summary>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with a generator ilogs/report_01b.py: ideas to make GPU unzip of the vLLM coder (ilogs/vllm_coder.py) much faster, speculative decoding or otherwise. Start from report 01 Sec. 3.3 (speculative unzip with n-gram drafts, Tables 9-10; results in data/benchmarks/results/vllm_spec, vllm_spec_profile, spec_sim) and report 01 Table 1 (ratio by segment length, results/vllm_long_1m), and report 02 (pilot LoRA fine-tune: median +25% ratio on agent-log sets). Have a strong model critique the analysis and brainstorm (mechanism, back-of-envelope speedup, ratio cost, exactness risk given that unzip logits must be bit-identical to zip's, effort), rank by speedup per effort, and propose the smallest informative next experiment. Read the numbers from the result JSONs; put a ranked table first, then one expandable details block per idea (include Medusa, MTP, EAGLE and DFlash head styles), then next experiments. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with a generator ilogs/report_01b.py: ideas to make GPU unzip of the vLLM coder (ilogs/vllm_coder.py) much faster, speculative decoding or otherwise. Start from report 01 Sec. 3.3 (speculative unzip with n-gram drafts, Tables 9-10; results in data/benchmarks/results/vllm_spec, vllm_spec_profile, spec_sim) and report 01 Table 1 (ratio by segment length, results/vllm_long_1m), and report 02 (pilot LoRA fine-tune: median +25% ratio on agent-log sets). Have a strong model critique the analysis and brainstorm (mechanism, back-of-envelope speedup, ratio cost, exactness risk given that unzip logits must be bit-identical to zip's, effort), rank by speedup per effort, and propose the smallest informative next experiment. Read the numbers from the result JSONs; put a ranked table first, then one expandable details block per idea (include Medusa, MTP, EAGLE and DFlash head styles), then a portability review (other GPUs and MacBooks, vLLM-native only: a verdict per idea, new ideas such as a vocabulary revision with added tokens, layer pruning, platform classes and a MacBook replay profile, and the options for decoding across devices), an updated plan, then next experiments. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);});</script>
