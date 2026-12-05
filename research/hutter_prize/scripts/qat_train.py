@@ -53,6 +53,7 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--ckpt-every', type=int, default=500)
 p.add_argument('--log-every', type=int, default=50)
 p.add_argument('--no-compile', action='store_true')
+p.add_argument('--clamp-latent', type=float, default=0, help='on a fresh start, clamp every quantized weight to +-K steps of its kept scale (K=7 with a wider grid keeps the 15-level function exactly)')
 p.add_argument('--scale-mult', action='append', default=[], help="REGEX=F: on a fresh start, multiply every *.quantize_weight.scale whose name matches REGEX by F (re-fit the kept 15-level steps to fewer levels)")
 p.add_argument('--score', action='store_true', help='at the end, score <out>/model.tch on --data with the cooldown recipe (score_model.py)')
 args = p.parse_args()
@@ -110,6 +111,18 @@ if not ck and len(loaded_scales) < n_scales:  # quantization scales: pysrc.train
             if n in loaded_scales:
                 q.copy_(init_sd[n])
     print(f'scales initialised in {time.perf_counter() - t0:.0f} s ({len(loaded_scales)} kept from --init)', flush=True)
+if not ck and args.clamp_latent:
+    with torch.no_grad():
+        nq = 0
+        for mn, m in model.named_modules():
+            qw = getattr(m, 'quantize_weight', None)
+            if qw is None or not hasattr(m, 'weight'):
+                continue
+            blocks = qw.reshape_input(m.weight.data)
+            sc = qw.scale.view(1, -1, 1).to(qw.quant.scale_dtype).type_as(blocks)
+            m.weight.data.copy_(((blocks / sc).clamp(-args.clamp_latent, args.clamp_latent) * sc).view(m.weight.shape))
+            nq += 1
+        print(f'clamp-latent +-{args.clamp_latent}: {nq} weight tensors', flush=True)
 if not ck and args.scale_mult:
     import re
     with torch.no_grad():
