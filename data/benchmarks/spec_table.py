@@ -20,6 +20,25 @@ BASE = "pairlogs_1m_first2__seg8192"
 SIMSET = "pairlogs_long-1m_first2"
 
 
+
+def full_set():
+    """Paragraph: speculative unzip on the full 1 MB benchmark of Table 1 (results/vllm_long_1m, spec and plain run of one job)."""
+    d = Path("data/benchmarks/results/vllm_long_1m"); rows = []
+    for f in sorted(d.glob("*_spec8batch__Qwen3-0.6B-Base@fp8.json"), key=lambda f: (f.name.split("__")[0], int(f.name.split("seg")[1].split("_")[0]))):
+        r = json.loads(f.read_text()); b = d / f.name.replace("_spec8batch", "")
+        if b.exists():
+            b = json.loads(b.read_text())
+            rows.append(f"{r['part'].replace('pairlogs', 'PairLogsLong')} {r['segment']:,}: {b['batch']['unzip_s'] / r['batch']['unzip_s']:.2f}x "
+                        f"({r['batch']['segments']:,} segments)")
+    if not rows:
+        return ""
+    return ("<p><b>Full benchmark.</b> On all inputs of both 1 MB parts (<a href=\"#tab-1\">Table 1</a>), with k = 8 and each spec run "
+            "timed against the plain run of its own job, unzip changes by " + "; ".join(rows) + ". With about 1,000 or more segments in "
+            "one batch each step is throughput-bound and the extra verify rows cost more than the accepted drafts save; only with a "
+            "few hundred long segments, where the slowest segment sets the step count, does speculation pay, and on enwik8 (prose and "
+            "markup, few repeats for n-gram drafts) not even then. So speculation should be switched on per run, or only for "
+            "the tail of a batch when few segments are left.</p>")
+
 def load(p):
     return json.loads(p.read_text()) if p.exists() else None
 
@@ -192,6 +211,7 @@ slowest segment, not the mean: all segments are decoded together, and the hardes
 for its 8,192 tokens (1.55 tokens per step) while the median segment needs about 3,000 (<a href="#tab-10">Table 10</a>,
 slowest-segment column). The target model&rsquo;s own top-1 matches the next token {100 * top1["top1"]:.1f}% of the time
 (mean correct run {top1["mean_run"]:.2f} tokens; job 2654875), which bounds any model-based draft.</p>
+{full_set()}
 <table id=tab-10 class=cmp><caption><b>Table 10.</b> Draft quality without a GPU (<code>data/benchmarks/spec_sim.py</code>,
 same tokens and segments as <a href="#tab-9">Table 9</a>): tokens advanced per segment and step (mean over rounds) and the
 slowest segment&rsquo;s rounds, which set the step count, for drafts of up to k = 8 and 32 tokens. Shaded: the batch

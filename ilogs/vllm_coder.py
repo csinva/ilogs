@@ -319,9 +319,13 @@ def _force_processor():
         def apply(self, logits, ctx):
             # A request still in chunked prefill (prompt longer than this step's share of the token budget) gets a logits
             # row whose sample is discarded: skip it, or the decoder would advance on it (seq_len < prefill_len).
+            # A stream that already holds all its tokens is skipped too: with speculation, vLLM can schedule a request once
+            # more after its last token (a step with no draft rows comes here, not to apply_spec), and decoding there
+            # would read a token past the segment (job 2656093: 4,097 decoded tokens for a 4,096-token segment).
             seq = ctx.seq_lens_upper_bound_np
             rows = [(r, self.slots[int(s)]) for r, s in enumerate(ctx.idx_mapping_np)
-                    if int(s) in self.slots and seq[r] >= self.prefill_len[int(s)]]
+                    if int(s) in self.slots and seq[r] >= self.prefill_len[int(s)]
+                    and len(self.slots[int(s)].tokens) < self.slots[int(s)].count]
             if not rows:
                 return logits
             if logits.shape[0] != len(ctx.idx_mapping_np):
@@ -561,8 +565,12 @@ class VllmCoder:
         out = {}
         for (i, key), o in zip(owners, outs):
             st = _UNZIP.pop(key)
-            if list(o.outputs[0].token_ids) != st.tokens or len(st.tokens) != st.count:
-                raise RuntimeError("vLLM did not emit the forced tokens")
+            got = list(o.outputs[0].token_ids)
+            if got != st.tokens or len(st.tokens) != st.count:
+                bad = next((j for j, (x, y) in enumerate(zip(got, st.tokens)) if x != y), min(len(got), len(st.tokens)))
+                raise RuntimeError(f"vLLM did not emit the forced tokens: segment of {st.count} tokens, vLLM emitted {len(got)}, "
+                                   f"decoder has {len(st.tokens)}, first difference at {bad} (vLLM {got[bad:bad + 4]}, "
+                                   f"decoder {st.tokens[bad:bad + 4]}), finish {o.outputs[0].finish_reason}")
             out.setdefault(i, []).append(st.tokens)
         return out
 

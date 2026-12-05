@@ -6,10 +6,12 @@ import html
 import math
 
 E = html.escape
+# 5-point star around (0, 0): outer radius 7, inner 3 (points "x,y ..."), drawn for named versions (pts[i]["star"])
+STAR = " ".join(f"{r * math.sin(math.pi * k / 5):.2f},{-r * math.cos(math.pi * k / 5):.2f}" for k, r in ((k, 7 if k % 2 == 0 else 3) for k in range(10)))
 
 
 def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
-    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines."""
+    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; star: a star); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines."""
     L, R, Tp, B = 46, 18, 26, 40
     lo = math.floor(math.log10(min(p["x"] for p in pts)))
     hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3)  # room for labels right of the slowest dot
@@ -86,9 +88,14 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
         place[i] = (lx, ly, w)
     for i, p in enumerate(pts):
         x, y = xy[i]
-        dot = (f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
-               + (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="none" stroke="{p["color"]}" stroke-opacity="0.75" stroke-width="2.5"/></g>' if p.get("hollow") else
-               f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{p["color"]}" fill-opacity="0.55" stroke="{p["color"]}" stroke-width="1.5"/></g>'))
+        hit = f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
+        if p.get("star"):  # named versions (ilogs v1): a 5-point star
+            sp = " ".join(f"{x + float(u):.1f},{y + float(v):.1f}" for u, v in (q.split(",") for q in STAR.split()))
+            dot = hit + f'<polygon points="{sp}" fill="{p["color"]}" fill-opacity="0.55" stroke="{p["color"]}" stroke-width="1.2" stroke-linejoin="round"/></g>'
+        elif p.get("hollow"):
+            dot = hit + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="none" stroke="{p["color"]}" stroke-opacity="0.75" stroke-width="2.5"/></g>'
+        else:
+            dot = hit + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{p["color"]}" fill-opacity="0.55" stroke="{p["color"]}" stroke-width="1.5"/></g>'
         if i not in place:
             o.append(dot)
             continue

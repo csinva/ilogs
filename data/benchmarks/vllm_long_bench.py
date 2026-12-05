@@ -8,6 +8,7 @@ starts (each segment is coded with only its own earlier tokens as context). Engi
 Per part: ratio per input (original bytes / compressed bytes), zip and unzip wall time of the whole batch (tokenization, vLLM calls
 and arithmetic coding; model load excluded; one run after a warm-up), tokens/s, MFU (2 x 0.6e9 FLOPs per token against 989
 TFLOP/s bf16) and the round trip of every input.
+--minify: code ilogs.minify.minify_exact(input) (lossless JSONL minification, part of ilogs-*-v1).
 --spec k: speculative unzip with n-gram drafts (ilogs/vllm_coder.py _NgramDrafter); --inputs N: first N inputs.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
@@ -23,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
 from long_bench import PARTS, SIZES, inputs  # noqa: E402
+from ilogs.minify import minify_exact, unminify  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/vllm_long"
 OUTS = {"100k": OUT, "1m": ROOT / "data/benchmarks/results/vllm_long_1m"}  # --size: input length (long_bench.SIZES)
@@ -40,6 +42,10 @@ def main():
     ap.add_argument("--spec", type=int, default=0, help="speculative unzip: n-gram drafts of up to k tokens (VllmCoder spec=k)")
     ap.add_argument("--spec-scope", default="batch", choices=["batch", "local"])
     ap.add_argument("--inputs", type=int, default=0, help="first N inputs of each part (0: all); file names get _first<N>")
+    ap.add_argument("--gpu-mem", type=float, default=0.7, help="vLLM gpu_memory_utilization (KV headroom; not in the format)")
+    ap.add_argument("--opts", default="{}", help="extra VllmCoder options as JSON (v2 experiments, e.g. '{\"zip_bounds\": \"twosum\"}')")
+    ap.add_argument("--tag", default="", help="suffix of the result file name (variants of one experiment)")
+    ap.add_argument("--minify", action="store_true", help="code ilogs.minify.minify_exact(input) (ilogs-*-v1); file tag _min")
     ap.add_argument("--quantization", default=None, help="vLLM online quantization of the bf16 weights (e.g. fp8); file suffix @<q>")
     a = ap.parse_args()
     a.out = a.out or str(OUTS[a.size])
@@ -48,6 +54,7 @@ def main():
     from ilogs.vllm_coder import VllmCoder
     t = time.time()
     coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime, spec=a.spec, spec_scope=a.spec_scope,
+                      gpu_memory_utilization=a.gpu_mem, **json.loads(a.opts),
                       **(dict(quantization=a.quantization) if a.quantization else {}))
     load_s = time.time() - t
     warm = ["", "a", "Dec 10 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186\n" * 20]
@@ -58,12 +65,14 @@ def main():
         name = Path(a.model).parents[1].name.split("--", 2)[-1] if name and len(name) == 40 and "snapshots" in a.model else name
         name += f"@{a.quantization}" if a.quantization else ""
         tag = "" if name in ("Qwen3-0.6B", "") else f"__{name}"  # Qwen3-0.6B (the default) keeps the plain file names
-        stag = f"_spec{a.spec}{a.spec_scope}" if a.spec else ""
+        stag = (f"_spec{a.spec}{a.spec_scope}" if a.spec else "") + ("_min" if a.minify else "") + (f"_{a.tag}" if a.tag else "")
         ptag = f"{part}_{a.size}_first{a.inputs}" if a.inputs else part  # subsets: the size in the name
         fn = out / f"{ptag}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}{stag}{tag}.json"
         if fn.exists() and not a.force:
             print("skip", fn.name, flush=True); continue
-        x = {k: v.decode("utf-8") for k, v in list(inputs(part, a.size).items())[:a.inputs or None]}
+        raw = dict(list(inputs(part, a.size).items())[:a.inputs or None])
+        coded = {k: minify_exact(v) if a.minify else (v, False) for k, v in raw.items()}
+        x = {k: c.decode("utf-8") for k, (c, _) in coded.items()}
         names = list(x)
         ids = [coder.encode_text(x[k]) for k in names]
         toks = [len(t) for t in ids]
@@ -71,11 +80,12 @@ def main():
         torch.cuda.synchronize(); t = time.time(); blobs = coder.compress_many([x[k] for k in names]); zs = time.time() - t
         torch.cuda.synchronize(); t = time.time(); backs = coder.decompress_many(blobs); us = time.time() - t
         n = sum(toks)
-        files = {k: dict(bytes=len(x[k].encode()), tokens=nt, segments=len(coder._segments(t)), zipped=len(b),
-                         ratio=len(x[k].encode()) / len(b), roundtrip=bk == x[k])
+        files = {k: dict(bytes=len(raw[k]), coded_bytes=len(x[k].encode()), minified=coded[k][1], tokens=nt,
+                         segments=len(coder._segments(t)), zipped=len(b), ratio=len(raw[k]) / len(b),
+                         roundtrip=bk == x[k] and (unminify(bk.encode()) if coded[k][1] else bk.encode()) == raw[k])
                  for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}
         prof = dict(vllm_coder.PROF) if vllm_coder.PROFILE else None
-        res = dict(profile=prof, spec=a.spec, spec_scope=a.spec_scope if a.spec else None,
+        res = dict(profile=prof, minify=a.minify, gpu_mem=a.gpu_mem, opts=json.loads(a.opts), tag=a.tag, spec=a.spec, spec_scope=a.spec_scope if a.spec else None,
                    spec_stats=getattr(coder, "spec_stats", None), inputs_used=list(x), part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
                    slurm_job=os.environ.get("SLURM_JOB_ID"), files=files,
                    batch=dict(inputs=len(names), tokens=n, segments=sum(f["segments"] for f in files.values()), zip_s=zs, unzip_s=us,
