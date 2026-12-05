@@ -36,11 +36,16 @@ NO_MINIFY = {"enwik8"}  # parts where ilogs.minify.minify_exact codes every inpu
 PART_NAME = {"enwik8": "enwik8 (8 slices)", "pairlogs": "PairLogsLong (6 sessions)"}
 
 
-def pc(new, ref, smaller_good=True, fmt="{:+.0f}%", val="", rc=False):
+def pc(new, ref, smaller_good=True, fmt=None, val="", rc=False):
     """A non-reference cell: only the percent change against the reference (blue: better, red: worse, grey: rounds to 0);
-    the absolute value goes in the hover title."""
+    the absolute value goes in the hover title. fmt None (times): whole percents, or a factor (&times;N slower, &divide;N
+    faster) for changes of 10x or more."""
     x = 100 * (new / ref - 1)
-    txt = fmt.format(x)
+    if fmt is None and (new / ref >= 10 or new / ref <= 0.1):  # 10x or more: a factor, since -99.9% and +84,388% read badly
+        f = new / ref
+        txt = f"&times;{f:,.0f}" if f >= 10 else f"&divide;{1 / f:,.0f}"
+        return f'<td class="dd {"neg" if (f > 1) == smaller_good else "pos"}{" rc" if rc else ""}" title="{val}">{txt}</td>'
+    txt = (fmt or "{:+.0f}%").format(x)
     if txt.lstrip("+-").rstrip("%").strip("0.") == "":
         return f'<td class="sub{" rc" if rc else ""}" title="{val}">0%</td>'
     good = x < 0 if smaller_good else x > 0
@@ -49,6 +54,24 @@ def pc(new, ref, smaller_good=True, fmt="{:+.0f}%", val="", rc=False):
 
 def gm(xs):
     return math.exp(sum(map(math.log, xs)) / len(xs))
+
+
+TOP = {}  # part -> {"ratio", "zip", "unzip"} of Table 1's top row (ilogs-gpu-v1, GREF-token segments); filled by table()
+
+
+def rel3(p, ratio, z, u, tip="", fail="", rtip=None):
+    """Ratio, zip and unzip cells of one part as the change against Table 1's top row (absolute when it is missing).
+    tip is appended to every hover title; rtip replaces the ratio cell's hover title."""
+    T = TOP.get(p)
+    if T is None:
+        cells = [f"<td class=rc>{ratio:.2f}</td>", f"<td>{fmt(z)}</td>", "<td>&ndash;</td>" if u is None else f"<td>{fmt(u)}</td>"]
+    else:
+        cells = [pc(ratio, T["ratio"], False, "{:+.1f}%", rtip or f"ratio {ratio:.2f}{tip}", rc=True),
+                 pc(z, T["zip"], val=f"zip {fmt(z)} per input{tip}"),
+                 "<td>&ndash;</td>" if u is None else pc(u, T["unzip"], val=f"unzip {fmt(u)} per input{tip}")]
+    if fail:
+        cells[-1] = cells[-1][:-5] + fail + "</td>"
+    return cells
 
 
 def t(s):
@@ -297,33 +320,32 @@ def v2_rows(ncol_part):
         return [], []
     rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}><b>ilogs-gpu-v2</b> = v1 + <code>block-cdf</code>, "
             "<code>batch-dec</code>, <code>force-1</code>, <code>graphs</code>; + <code>spec8</code> where the row says "
-            "(<a href='#v2-notes'>notes</a>); change against v1 in the same job</td></tr>"]
+            "(<a href='#v2-notes'>notes</a>)</td></tr>"]
+    G = {k: v1row(v) for k, v in load_gpu(DEFAULT_GPU).items()}
     for sg in segs:
         cells, n3cells, n3_wins, on = [], [], False, []
         for p in PARTS:
-            best = v2_best(V, p, sg)
-            if best is None:
+            best, a = v2_best(V, p, sg), G.get((p, (sg, 0, DEFAULT_GPU)))
+            if best is None or a is None:
                 cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2
                 n3cells += ["<td class=sub></td>"] * 3; continue
             r, b, mode = best
             on += [PART_NAME[p].split(" (")[0]] * (mode == "speculation on")
-            n = r["batch"]["inputs"]
             same = all(r["files"][k].get("sha256") == b["files"][k].get("sha256") for k in r["files"])
-            info = f"{mode}; {r['batch']['segments']} segments"
-            cells += [f"<td class='rc sub' title='{'byte-identical to v1 (sha256)' if same else 'bytes differ from v1'}'>{'same' if same else 'differs'}</td>",
-                      pc(r["batch"]["zip_s"] / n, b["batch"]["zip_s"] / n, val=f"zip {tg(r['batch']['zip_s'] / n)} per input; {info}"),
-                      pc(r["batch"]["unzip_s"] / n, b["batch"]["unzip_s"] / n,
-                         val=f"unzip {tg(r['batch']['unzip_s'] / n)} per input, {b['batch']['unzip_s'] / r['batch']['unzip_s']:.2f}x v1; {info}")]
+            fz, fu = r["batch"]["zip_s"] / b["batch"]["zip_s"], r["batch"]["unzip_s"] / b["batch"]["unzip_s"]  # same job
+            ratio = a["ratio"] * gm([f["ratio"] for f in r["files"].values()]) / gm([f["ratio"] for f in b["files"].values()])
+            info = f"; {1 / fz:.2f}x zip and {1 / fu:.2f}x unzip speed of v1 in the same job; {mode}; {r['batch']['segments']} segments"
+            cells += rel3(p, ratio, a["zip"] * fz, a["unzip"] * fu, info,
+                          rtip=f"ratio {ratio:.2f}; " + ("byte-identical to v1 (sha256)" if same else "bytes differ from v1"))
             q, qb = V.get((p, sg, "v2n3")), V.get((p, sg, "v1b"))
             if q and qb and q["slurm_job"] == qb["slurm_job"] and q["batch"]["roundtrip"]:
-                rq = gm([f["ratio"] for f in q["files"].values()]); rb = gm([f["ratio"] for f in qb["files"].values()])
-                sp = qb["batch"]["unzip_s"] / q["batch"]["unzip_s"]
-                n3_wins |= sp > b["batch"]["unzip_s"] / r["batch"]["unzip_s"]
+                rq = a["ratio"] * gm([f["ratio"] for f in q["files"].values()]) / gm([f["ratio"] for f in qb["files"].values()])
+                gz, gu = q["batch"]["zip_s"] / qb["batch"]["zip_s"], q["batch"]["unzip_s"] / qb["batch"]["unzip_s"]
+                n3_wins |= gu < fu
                 st = q.get("n3_stats") or {}
-                n3cells += [pc(rq, rb, False, "{:+.1f}%", f"ratio {rq:.2f}", rc=True),
-                            pc(q["batch"]["zip_s"], qb["batch"]["zip_s"], val=f"zip {tg(q['batch']['zip_s'] / n)} per input"),
-                            pc(q["batch"]["unzip_s"], qb["batch"]["unzip_s"],
-                               val=f"unzip {sp:.2f}x v1; {st.get('n3_segments', '?')} segments, simulated steps {st.get('uniform_steps', '?')} to {st.get('n3_steps', '?')}")]
+                n3cells += rel3(p, rq, a["zip"] * gz, a["unzip"] * gu,
+                                f"; {1 / gu:.2f}x unzip speed of v1 in the same job; {st.get('n3_segments', '?')} segments, "
+                                f"simulated steps {st.get('uniform_steps', '?')} to {st.get('n3_steps', '?')}")
             else:
                 n3cells += ["<td class=sub></td>"] * 3
         sp = f", <code>spec8</code> on {' and '.join(on)}" if on else ""
@@ -332,6 +354,22 @@ def v2_rows(ncol_part):
             rows.append(f"<tr><td>&nbsp;&nbsp;+ <code>spec8</code>, <code>eq-rounds</code> (25% more segments)</td>{''.join(n3cells)}</tr>")
     jobs = sorted({str(r["slurm_job"]) for r in V.values()})
     return rows, jobs
+
+
+def v1row(g):
+    """Ratio (geometric mean), zip and unzip time per input (batch time / inputs), hover info and round-trip mark of one GPU run."""
+    b, n = g["batch"], g["batch"]["inputs"]
+    return {"ratio": gm([f["ratio"] for f in g["files"].values()]), "zip": b["zip_s"] / n, "unzip": b["unzip_s"] / n,
+            "info": f'{b["segments"]} segments; zip {b["zip_tok_per_s"]:,.0f} tokens/s ({100 * b["zip_mfu"]:.1f}% MFU), '
+                    f'unzip {b["unzip_tok_per_s"]:,.0f} tokens/s ({100 * b["unzip_mfu"]:.2f}% MFU)',
+            "fail": "" if b["roundtrip"] else " <b>round trip failed</b>"}
+
+
+def set_top():
+    """Fill TOP from the ilogs-gpu-v1 GREF-token run of each part (Table 1's top row)."""
+    G = load_gpu(DEFAULT_GPU)
+    TOP.clear()
+    TOP.update({p: v1row(G[(p, (GREF, 0, DEFAULT_GPU))]) for p in PARTS if (p, (GREF, 0, DEFAULT_GPU)) in G})
 
 
 def gpu_rows(ncol_part):
@@ -347,45 +385,34 @@ def gpu_rows(ncol_part):
     for sg in segs:
         cells = []
         for p in PARTS:
-            g, b = G.get((p, sg)), G.get((p, REF))
+            g = G.get((p, sg))
             if g is None:
                 cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2; continue
-            ratio = gm([f["ratio"] for f in g["files"].values()]); n = g["batch"]["inputs"]
-            ref = sg == REF or b is None
-            bratio = None if b is None else gm([f["ratio"] for f in b["files"].values()])
-            z, u = g["batch"]["zip_s"] / n, g["batch"]["unzip_s"] / n
-            tip = (f' title="{g["batch"]["segments"]} segments; zip {g["batch"]["zip_tok_per_s"]:,.0f} tokens/s ({100 * g["batch"]["zip_mfu"]:.1f}% MFU), '
-                   f'unzip {g["batch"]["unzip_tok_per_s"]:,.0f} tokens/s ({100 * g["batch"]["unzip_mfu"]:.2f}% MFU)"')
-            info = tip[8:-1]
-            fail = "" if g["batch"]["roundtrip"] else " <b>round trip failed</b>"
-            if ref:
-                cells += [f"<td class=rc{tip}>{ratio:.2f}</td>", f"<td{tip}>{tg(z)}</td>", f"<td{tip}>{tg(u)}{fail}</td>"]
+            a = v1row(g)
+            if sg == REF or p not in TOP:  # the top row: absolute values
+                tip = f' title="{a["info"]}"'
+                cells += [f"<td class=rc{tip}>{a['ratio']:.2f}</td>", f"<td{tip}>{tg(a['zip'])}</td>", f"<td{tip}>{tg(a['unzip'])}{a['fail']}</td>"]
             else:
-                bn = b["batch"]["inputs"]
-                cells += [pc(ratio, bratio, False, "{:+.1f}%", f"ratio {ratio:.2f}; {info}", rc=True),
-                          pc(z, b["batch"]["zip_s"] / bn, val=f"zip {tg(z)} per input; {info}"),
-                          pc(u, b["batch"]["unzip_s"] / bn, val=f"unzip {tg(u)} per input; {info}")]
-                if fail:
-                    cells[-1] = cells[-1][:-5] + fail + "</td>"
+                cells += rel3(p, a["ratio"], a["zip"], a["unzip"], "; " + a["info"], a["fail"])
         lab = f"segments of {sg[0]:,} tokens" + \
             (f", {sg[1]:,}-token primer" if sg[1] else "")
-        rows.append(f"<tr{' class=ref' if sg == REF else ''}><td>{lab}</td>{''.join(cells)}</tr>")
+        rows.append(f"<tr{' class=ref' if sg == REF else ''}><td>{lab}{' (reference)' if sg == REF else ''}</td>{''.join(cells)}</tr>")
         if sg[1] == 0 and sg[2] == DEFAULT_GPU and any((p, sg[0]) in SP for p in PARTS):
             cells = []
             for p in PARTS:
-                g = SP.get((p, sg[0])); b = g and g["plain"]
-                if g is None or b is None:
+                g = SP.get((p, sg[0])); b = g and g["plain"]; a = G.get((p, sg)) and v1row(G[(p, sg)])
+                if g is None or b is None or a is None:
                     cells += ["<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2; continue
-                n, bn = g["batch"]["inputs"], b["batch"]["inputs"]
-                u, bu = g["batch"]["unzip_s"] / n, b["batch"]["unzip_s"] / bn
+                f = g["batch"]["unzip_s"] / b["batch"]["unzip_s"]  # speculation against the plain run of its own job
                 st = g.get("spec_stats") or {}
                 tpr = f"; {g['batch']['tokens'] / st['rounds']:.2f} tokens per segment and step" if st.get("rounds") else ""
                 fail = "" if g["batch"]["roundtrip"] else " <b>round trip failed</b>"
-                same = "<td class='rc sub' title='the compressed bytes of its own plain run'>same</td>", "<td class=sub>same</td>"
-                if not g["faster"]:
-                    cells += [*same, f"<td class=sub title='speculation measured {bu / u:.2f}x (slower), so it stays off here'>off</td>"]
+                if not g["faster"]:  # stays off: the v1 row above
+                    cells += rel3(p, a["ratio"], a["zip"], a["unzip"], "; speculation off here")[:2] + \
+                        [f"<td class=sub title='speculation measured {1 / f:.2f}x (slower), so it stays off here'>off</td>"]
                     continue
-                cells += [*same, pc(u, bu, val=f"unzip {tg(u)} per input, {bu / u:.2f}x faster than the plain run of its job{tpr}")[:-5] + fail + "</td>"]
+                cells += rel3(p, a["ratio"], a["zip"], a["unzip"] * f,
+                              f"; speculation {1 / f:.2f}x faster than the plain run of its job (stored JSON), applied to the row above{tpr}", fail)
             rows.append(f"<tr><td>&nbsp;&nbsp;+ speculative unzip, k = 8 (expected best)</td>{''.join(cells)}</tr>")
     jobs = {str(g["slurm_job"]) for g in G.values()} | {str(g["slurm_job"]) for g in SP.values()}
     return rows, sorted(jobs)
@@ -559,31 +586,18 @@ def tg(s):
 def table():
     R = load()
     S = {k: stats(v) for k, v in R.items()}  # CPU rows not yet finished show "running"
+    set_top()
     body = []
     for c in SHOWN:
         cells = []
         for p in PARTS:
-            s, b = S.get((p, c)), S.get((p, "baseline"))
+            s = S.get((p, c))
             if s is None:
                 na = "n/a" if (c == "minify" and p != "pairlogs") else "running"
                 cells += [f"<td class='sub rc'>{na}</td>"] + [f"<td class=sub>{na}</td>"] * 2
                 continue
-            ref = c == "baseline" or b is None
-            u = s["unzip"]
-            fail = "" if s["ok"] else " <b>round trip failed</b>"
-            if ref:
-                cells += [f"<td class=rc>{s['ratio']:.2f}</td>", f"<td>{t(s['zip'])}</td>",
-                          "<td>&ndash;</td>" if u is None else f"<td>{t(u)}{fail}</td>"]
-            else:
-                cells += [pc(s["ratio"], b["ratio"], False, "{:+.1f}%", f"ratio {s['ratio']:.2f}", rc=True),
-                          pc(s["zip"], b["zip"], val=f"zip {t(s['zip'])} per input")]
-                if u is None or b["unzip"] is None:
-                    cells.append("<td>&ndash;</td>" if u is None else f"<td>{t(u)}{fail}</td>")
-                else:
-                    cells.append(pc(u, b["unzip"], val=f"unzip {t(u)}"))
-                    if fail:
-                        cells[-1] = cells[-1][:-5] + fail + "</td>"
-        body.append(f"<tr{' class=ref' if c == 'baseline' else ''}><td>{LABEL[c]}</td>{''.join(cells)}</tr>")
+            cells += rel3(p, s["ratio"], s["zip"], s["unzip"], fail="" if s["ok"] else " <b>round trip failed</b>")
+        body.append(f"<tr><td>{LABEL[c]}</td>{''.join(cells)}</tr>")
     grows, gjobs = gpu_rows(3)
     vrows, vjobs = v2_rows(3)
     grows = grows + vrows
@@ -596,8 +610,7 @@ def table():
         for p in PARTS:
             x = C.get((p, m))
             cells += ([f"<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2 if x is None else
-                      [f"<td class=rc>{x['ratio']:.2f}</td>", f"<td>{fmt(x['zip'])}</td>",
-                       f"<td>{fmt(x['unzip'])}{'' if x['ok'] else ' <b>round trip failed</b>'}</td>"])
+                      rel3(p, x["ratio"], x["zip"], x["unzip"], fail="" if x["ok"] else " <b>round trip failed</b>"))
         crows.append(f"<tr><td>{m}</td>{''.join(cells)}</tr>")
     def fold(title, rows):
         """A collapsed group: a clickable separator row (its own tbody) that shows or hides the next tbody."""
@@ -605,30 +618,23 @@ def table():
                "this.querySelector('i').innerHTML=b.classList.contains('shut')?'&#9656;':'&#9662;'")
         return (f"</tbody><tbody><tr class='sep tog' onclick=\"{tog}\" title='click to show or hide'><td colspan={1 + 3 * len(PARTS)}>"
                 f"<i style='font-style:normal'>&#9656;</i> {title} ({len(rows)} rows)</td></tr></tbody><tbody class=shut>" + "".join(rows) + "</tbody><tbody>")
-    body = ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once (absolute values)", crows)] if crows else []) + \
-        [fold("SmolLM2-135M on CPU, one input at a time", body)] + grows
+    body = grows + ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once", crows)] if crows else []) + \
+        [fold("SmolLM2-135M on CPU, one input at a time", body)]
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
     r0 = next(iter(R.values()), None)
     head = ("<thead><tr class=grp><th rowspan=2>configuration</th>" + "".join(f"<th colspan=3>{PART_NAME[p]}</th>" for p in PARTS) +
             "</tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th>" * len(PARTS) + "</tr></thead>")
     ok = "every round trip passes" if all(x["ok"] for x in S.values()) else "<b>some round trips failed</b>"
     li = [
-        f"<b>Inputs and metrics:</b> the two parts described below. Ratio: original bytes / compressed bytes, geometric mean over "
-        f"the part&rsquo;s inputs. Zip: mean wall time per input (about {KB}). Unzip: the first input of each part (enwik8 slice 0; "
-        f"the first OpenCode session), which is also the round-trip check; {ok}. Model load excluded.",
-        "<b>Versions</b> (exact definitions in <a href=\"#v1-notes\">the v1 notes</a> under the table): <b>ilogs-cpu-v1</b> is SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; every segment row of the GPU block is <b>ilogs-gpu-v1</b> "
-        f"({GPU_NAME}, minified JSON, no speculative unzip), whose segment length is a hyperparameter (default {GREF:,}). Minification changes only PairLogsLong; "
-        "the other rows of the CPU block code the stored JSON as it is. <b>ilogs-gpu-v2</b>, the latest version (violet stars in <a href=\"#fig-1\">Fig. 1</a>; <a href=\"#v2-notes\">v2 notes</a>) "
-        "adds faster unzip and zip with the same bytes; its rows give the change against v1 at the same segment length, from the same job.",
-        "<b>Cells:</b> ratio columns tinted; classical and shaded rows give absolute values; every other cell is the change against the shaded row of its block (blue: "
-        "higher ratio or faster; red: lower or slower; hover for the absolute value). The classical and CPU groups are collapsed: "
-        "click their header row to show them. A &ldquo;+ speculative unzip (expected best)&rdquo; row adds n-gram drafts of up to 8 tokens "
-        "verified per unzip step (<a href=\"#sec-3-3\">Sec. 3.3</a>) to the row above; it is not part of ilogs-gpu-v1. It was run on the stored "
-        "(not minified) JSON, so its unzip change is against the plain run of its own job, and the compressed bytes and zip are those of that run. "
-        "It is the expected best: speculation is turned on only for the parts where it was faster (&ldquo;off&rdquo; elsewhere), "
-        "and the row appears only at segment lengths where that holds for some part. "+ spec_sentence(),
+        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>): <b>ilogs-gpu-v1</b> is "
+        f"{GPU_NAME} with minified JSON and no speculative unzip, segment length {GREF:,} by default; <b>ilogs-cpu-v1</b> is "
+        "SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; <b>ilogs-gpu-v2</b> (violet stars in <a href=\"#fig-1\">Fig. 1</a>) "
+        "has v1&rsquo;s bytes with faster zip and unzip. Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
+        "<b>Speculative unzip rows</b> add n-gram drafts of up to 8 tokens verified per unzip step (<a href=\"#sec-3-3\">Sec. 3.3</a>), "
+        "measured on the stored JSON against the plain run of the same job; that speed-up is applied to the v1 row above (bytes and zip "
+        "unchanged). Shown only where speculation was faster for some part (&ldquo;off&rdquo; elsewhere). " + spec_sentence(),
         f"<b>CPU rows:</b> every <a href=\"#sec-1\">Sec. 1</a> ablation with SmolLM2-135M (fp32, {WINDOW:,}-token window, rebuilt keeping "
-        "3/4 when full), one input at a time. Baseline: zip scores each context window in one forward (<code>parallel_zip</code>), "
+        "3/4 when full), one input at a time; unzip times the first input of each part (enwik8 slice 0, the first OpenCode session). Baseline: zip scores each context window in one forward (<code>parallel_zip</code>), "
         "unzip decodes token by token; every row keeps both. Induction lookup and chunked zip, both slower than the baseline at 100 KB "
         "(<a href=\"#sec-1-2\">Sec. 1.2</a>-<a href=\"#sec-1-3\">1.3</a>), are not run here. " +
         (f"{r0['threads']} torch threads on {r0['cpu']}; one slurm job per part and row, {len(jobs)} jobs." if r0 else
@@ -650,8 +656,15 @@ def table():
                   "token&rsquo;s CDF bounds and searches the CDF in two levels: the same bytes as before, zip 1.5x faster "
                   f"(<a href=\"#tab-1-notes\">Table 1 notes</a>, measured at 100 KB). Hover for tokens/s and MFU (2 &times; 0.6B FLOPs per token against 989 "
                   f"TFLOP/s bf16); {len(gjobs)} jobs. Job ids and node-hours: <a href=\"#cost\">Computational cost</a>.")
-    cap = ("<b>Table 1.</b> Long-context benchmark: ratio, zip and unzip time of the Sec. 1 ablations on CPU and of segment lengths "
-           "on GPU.<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul>")
+    cap = (f"<b>Table 1.</b> Compression ratio (original / compressed bytes, geometric mean) and zip and unzip time per {KB} input "
+           "on enwik8 and PairLogsLong; model load excluded, " + ok + ". "
+           f"The top row (ilogs-gpu-v1, {GREF:,}-token segments) gives absolute values; every other cell is the change against it "
+           "(blue: higher ratio or faster, red: lower or slower, gray 0%: unchanged; times change by 10x or more as &times;N slower or "
+           "&divide;N faster; hover for the absolute value). "
+           "v2, speculation and <code>eq-rounds</code> rows apply their speed-up over v1 in the same slurm job to the v1 row of their "
+           "segment length. Click a collapsed group to show it. "
+           "<details style=\"display:inline\"><summary style=\"display:inline;cursor:pointer;color:var(--link,#257de0)\">Setup of each group</summary>"
+           "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + profile_notes())
