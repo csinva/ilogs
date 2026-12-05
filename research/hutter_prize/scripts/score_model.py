@@ -10,7 +10,7 @@ Scoring: every article in file order, eval mode, packed micro batches (same per-
 inference). Output JSON line: nats/token overall and per position bucket (position = index of the predicted token in its
 article), and per article length bucket. --save-token-nats PATH writes float32 nats per token of the stream (0 where the
 transformer predicts nothing: the first token of every article) for later analyses. --save-probs PATH writes the
-distribution cmix would receive for every token (float16, the format of --save-ppmd-probs): the transformer's softmax,
+distribution cmix would receive for every token (row k = distribution of token k+1; files written before 2026-12-05 used row k = token k and need fix_probs_shift.py) (float16, the format of --save-ppmd-probs): the transformer's softmax,
 and PPMd's row at the first token of every article (piece), for cmix -e --load-transformer-probs PATH.
 Run from the upstream work dir:  python score_model.py --data DIR --checkpoint PATH (--recipe R | --config R) [--tag T]
 """
@@ -100,8 +100,11 @@ if args.save_probs:
     V = data.vocabulary_size
     probs_out = np.memmap(args.save_probs, np.float16, 'w+', shape=(data.n_tokens, V))
     pri = np.memmap(f'{args.data}/ppmd-probs.float16', np.float16, 'r', shape=(data.n_tokens, V))
-    for a in starts[:-1]:
-        probs_out[a] = pri[a]
+    # cmix convention (--save-ppmd-probs / --load-transformer-probs): row k = the distribution of token k+1. Rows whose
+    # next token starts an article (or loader piece) get the ppmd row, like cmix's transformer path; so does the last row.
+    for a in starts[1:-1]:
+        probs_out[a - 1] = pri[a - 1]
+    probs_out[data.n_tokens - 1] = pri[data.n_tokens - 1]
 pe = torch.tensor(POS_EDGES, device=dev)
 pos_n = torch.zeros(len(POS_EDGES) - 1, dtype=torch.float64, device=dev); pos_c = torch.zeros_like(pos_n)
 art_nats = np.zeros(data.n_articles); mism = 0; nats, toks, t0 = 0.0, 0, time.perf_counter()
@@ -146,7 +149,7 @@ with torch.inference_mode():
                 tok_nats[starts[aid] + 1: starts[aid] + 1 + n] = s[:n]
             if pr is not None:
                 n = min(b - a, starts[aid + 1] - starts[aid] - 1)
-                probs_out[starts[aid] + 1: starts[aid] + 1 + n] = pr[row, a:a + n]
+                probs_out[starts[aid]: starts[aid] + n] = pr[row, a:a + n]  # row k predicts token k+1
         nats += float(l.sum()); toks += int(m.sum())
 dt = time.perf_counter() - t0
 it.close()

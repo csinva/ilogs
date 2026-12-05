@@ -1,0 +1,1 @@
+{"tag": "6mq4", "probs": "/data20/chandan.singh/hutter/probs/6mq4.f16", "archive_bytes": 113254196, "wall": "15:22:40", "max_rss_kb": 5984072, "job": "2653091", "invalid": "probs rows off by one (row k held token k, cmix reads row k as token k+1); cmix transformer loss 10.305 nats/token; fixed by fix_probs_shift.py"}
