@@ -33,11 +33,16 @@ trap cleanup EXIT
 echo "start $(TZ=America/New_York date) on $(hostname), $(lscpu | grep 'Model name' | sed 's/ \+/ /g')"
 enroot create -n "$CONT" "$SQSH"
 MODEL=$(ls -d $HF/hub/models--$(echo ${MODEL_ID:-Qwen/Qwen3-0.6B} | sed "s#/#--#")/snapshots/*/ | head -1)
+# RUNS: several variants in one job (same GPU), separated by "|"; each is appended to EXTRA, e.g.
+#   RUNS="--spec 0|--spec 8|--spec 8 --spec-scope local"
+IFS="|" read -ra VARIANTS <<< "${RUNS:- }"
+for V in "${VARIANTS[@]}"; do
 enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --env NVIDIA_VISIBLE_DEVICES=all --env HF_HOME=$HF --env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1 \
   --env VLLM_CACHE_ROOT=/data20/chandan.singh/.cache/vllm-0.31.0 --env VLLM_BATCH_INVARIANT=${BI:-1} \
   --env VLLM_ENABLE_V1_MULTIPROCESSING=0 --env LOGPILE_PROFILE=${LOGPILE_PROFILE:-0} --env LOGPILE_DEBUG=${LOGPILE_DEBUG:-0} --env PYTHONPATH=$LC --env SLURM_JOB_ID=$SLURM_JOB_ID \
   --mount /data20:/data20 --mount /data19:/data19 --mount $LC:$LC --mount /dev/shm:/dev/shm \
-  "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} ${SIZE:+--size $SIZE} ${QUANT:+--quantization $QUANT} \
+  "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} ${SIZE:+--size $SIZE} ${QUANT:+--quantization $QUANT} ${EXTRA:-} $V \
   ${FORCE:+--force}
+done
 echo "end $(TZ=America/New_York date)"

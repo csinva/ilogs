@@ -28,6 +28,7 @@ Needs VLLM_ENABLE_V1_MULTIPROCESSING=0 and one GPU, so the engine and worker sha
 import collections
 import hashlib
 import itertools
+import math
 import os
 import struct
 import time
@@ -113,7 +114,11 @@ def decode_rows(logits, width, position):
     floor(cdf[j] / 2^30 * width) <= position. That test is monotone in j and holds at j = 0, so a two-level count finds
     it: over every _BLOCK-th j, then over the _BLOCK entries of the chosen block (about 20 GPU kernels, not 6 passes over
     the vocabulary)."""
-    P = _cumulative(logits)
+    return decode_cumulative(_cumulative(logits), width, position)
+
+
+def decode_cumulative(P, width, position):
+    """decode_rows from the prefix sums P = _cumulative(logits)."""
     rows, V = P.shape
     width, position = width.double()[:, None], position.double()[:, None]
     dev = P.device
@@ -214,6 +219,85 @@ def _install_zip_hook():
     W._logpile = True
 
 
+# Speculative unzip (spec=k): vLLM's draft_model speculator verifies k drafted tokens per segment in one forward, but its
+# propose() is replaced by _NgramDrafter, which copies the continuation of the longest earlier n-gram match from the
+# decoded tokens (scope "batch": every segment's; "local": the segment's own). The draft model (SPEC_STUB, a tiny random
+# model with the same vocabulary) is loaded only because vLLM requires one; it never runs. Drafts change only how many
+# positions one forward verifies, never the decoded tokens, so they are not part of the format.
+SPEC_STUB = "/data20/chandan.singh/models/qwen3-spec-stub"
+_SLOT_STREAM = {}  # runner request slot -> _UnzipStream (kept by the unzip processor)
+_SPEC = {"drafter": None}
+_MASK, _B = (1 << 64) - 1, 1_000_003
+
+
+class _NgramDrafter:
+    ORDERS = (32, 16, 8, 4, 2, 1)  # spec_sim.py: 1% fewer tokens per round than 10 orders, 40% less indexing
+
+    def __init__(self, k, scope="batch"):
+        self.k, self.scope, self.state = k, scope, {}
+        self.shared = {n: {} for n in self.ORDERS}
+        self.pw = [pow(_B, n, 1 << 64) for n in range(max(self.ORDERS) + 1)]
+        self.proposed = self.rounds = 0
+
+    def _st(self, st):
+        s = self.state.get(id(st))
+        if s is None:
+            s = self.state[id(st)] = [[0], 0, {n: {} for n in self.ORDERS}, st]  # prefix hashes, positions indexed, local table, stream (kept alive)
+        return s
+
+    def draft(self, st):
+        """Index the stream's new tokens, then the continuation (up to k) after the longest earlier match of its last tokens."""
+        H, done, loc, _ = s = self._st(st)
+        toks = st.tokens
+        for x in toks[len(H) - 1:]:
+            H.append((H[-1] * _B + x + 1) & _MASK)
+        tab = loc if self.scope == "local" else self.shared
+        pw = self.pw
+        for n in self.ORDERS:  # the window ending at q is followed by token q
+            t, p = tab[n], pw[n]
+            for q in range(max(done, n), len(toks)):
+                t[(H[q] - H[q - n] * p) & _MASK] = (st, q)
+        s[1] = i = len(toks)
+        for n in self.ORDERS:
+            if n <= i:
+                hit = tab[n].get((H[i] - H[i - n] * pw[n]) & _MASK)
+                if hit is not None:
+                    src, q = hit
+                    d = src.tokens[q:q + self.k]
+                    if d:
+                        self.rounds += 1; self.proposed += len(d)
+                        return d
+        self.rounds += 1
+        return []
+
+
+def _install_spec_hook():
+    from vllm.v1.worker.gpu.spec_decode.draft_model import speculator as sp
+    C = sp.PlainDraftModelSpeculator
+    if getattr(C, "_logpile", False):
+        return
+
+    def propose(self, input_batch, *args, dummy_run=False, **kwargs):
+        n, k = input_batch.num_reqs, self.num_speculative_steps
+        out = self.draft_tokens[:n]
+        if dummy_run or _SPEC["drafter"] is None:
+            return out.zero_()
+        t0 = _tick()
+        arr = np.zeros((n, k), dtype=np.int64)
+        for r, slot in enumerate(input_batch.idx_mapping_np):
+            st = _SLOT_STREAM.get(int(slot))
+            if st is None or not st.tokens:
+                continue
+            d = _SPEC["drafter"].draft(st)[:k]
+            arr[r, :len(d)] = d
+            arr[r, len(d):] = d[-1] if d else st.tokens[-1]  # always valid ids (they are fed as inputs)
+        out.copy_(torch.from_numpy(arr).to(out.dtype))
+        _tick("spec_draft", t0)
+        return out
+
+    C.propose, C._logpile = propose, True
+
+
 def _force_processor():
     from vllm.v1.worker.gpu.sample.logits_processor.interface import LogitsProcessor
 
@@ -227,9 +311,9 @@ def _force_processor():
         def add_request(self, req_idx, sampling_params):
             key = (sampling_params.extra_args or {}).get("logpile_unzip")
             if key is None:
-                self.slots.pop(req_idx, None)
+                self.slots.pop(req_idx, None); _SLOT_STREAM.pop(req_idx, None)
                 return False
-            self.slots[req_idx] = _UNZIP[key]
+            self.slots[req_idx] = _SLOT_STREAM[req_idx] = _UNZIP[key]
             return True
 
         def apply(self, logits, ctx):
@@ -241,7 +325,7 @@ def _force_processor():
             if not rows:
                 return logits
             if logits.shape[0] != len(ctx.idx_mapping_np):
-                raise RuntimeError("speculative decoding is not supported")
+                return self.apply_spec(logits, ctx, {r for r, _ in rows})
             t0 = _tick()
             idx = torch.tensor([r for r, _ in rows], device=logits.device)
             win = torch.tensor([st.decoder.window() for _, st in rows], dtype=torch.float64).to(logits.device)
@@ -257,6 +341,80 @@ def _force_processor():
             _tick("unzip_mask", t)
             if PROFILE:
                 PROF["unzip_steps"] += 1; PROF["unzip_rows"] += len(rows)
+            return logits
+
+        def apply_spec(self, logits, ctx, live):
+            """Speculative verify step: request b owns rows [r0, r0 + m) (row j fed draft j - 1). Decode in waves: wave j
+            decodes row j of every request whose drafts 0..j-1 all equal its decoded tokens, then keeps it only if the
+            token equals draft j. Those rows are exactly the ones greedy acceptance keeps (the accepted drafts and the one
+            bonus / correction row), so the decoder advances only on them. Every row of an unzip request is forced to its
+            decoded token (undecoded rows, after a mismatch, to token 0: they are rejected anyway)."""
+            t0 = _tick()
+            em = ctx.expanded_idx_mapping.cpu().numpy(); lp = ctx.expanded_local_pos.cpu().numpy()
+            inp = ctx.input_ids.cpu().numpy()
+            starts = np.flatnonzero(lp == 0)
+            ends = np.append(starts[1:], len(lp))
+            req = []  # (stream, first row, rows) for unzip requests past prefill
+            for b, (r0, r1) in enumerate(zip(starts, ends)):
+                if b in live:
+                    req.append((self.slots[int(em[r0])], int(r0), int(r1 - r0)))
+            forced = np.zeros(len(lp), dtype=np.int64)
+            uz = np.zeros(len(lp), dtype=bool)
+            for st, r0, m in req:
+                uz[r0:r0 + m] = True
+            t = _tick("spec_layout", t0)
+            if not req:
+                return logits
+            # 1) GPU: prefix sums and the draft token's interval for every row that has a draft (row j of a request is
+            # checked against draft j = the input of row j + 1). Gating rows by the draft's logit (only drafts near the
+            # row maximum) was slower: correct n-gram drafts of tokens the model finds unlikely (copied ids) are common,
+            # and each one then costs an extra search wave (results/vllm_spec_profile/v3_argmax_gate, v4_gap_gate)
+            dev = logits.device
+            chk = [m - 1 for _, _, m in req]
+            crow = np.array([r0 + j for (st, r0, m), L in zip(req, chk) for j in range(L)], dtype=np.int64)
+            blo = bhi = np.zeros(0, dtype=np.int64)
+            if len(crow):
+                P = _cumulative(logits[torch.from_numpy(crow).to(dev)])
+                dt = torch.from_numpy(inp[crow + 1]).to(dev)
+                blo, bhi = _cdf_at(P, dt).cpu().numpy(), _cdf_at(P, dt + 1).cpu().numpy()
+            t = _tick("spec_bounds", t)
+            # 2) host: accept drafts while the code value falls in the draft token's interval (the same float64 test as
+            # decode_rows; the range decoder re-checks every step and raises if they ever disagree)
+            pending = []  # (stream, first row, rows, row to decode)
+            c = 0
+            for (st, r0, m), L in zip(req, chk):
+                j = 0
+                while j < L and len(st.tokens) < st.count:
+                    w, q = st.decoder.window(); lo, hi = int(blo[c + j]), int(bhi[c + j])
+                    if not (math.floor(lo / TOTAL * w) <= q < math.floor(hi / TOTAL * w)):
+                        break
+                    st.step(int(inp[r0 + j + 1]), lo, hi); forced[r0 + j] = inp[r0 + j + 1]; j += 1
+                c += L
+                if len(st.tokens) < st.count:
+                    pending.append((st, r0, m, j))
+            t = _tick("spec_accept", t)
+            # 3) one batched search for each request's first unaccepted row (mismatch or bonus row); repeat only if
+            # the decoded token equals the next draft anyway (the host test said no), which keeps rows and greedy
+            # acceptance in step
+            waves = 0
+            while pending:
+                idx = torch.tensor([r0 + j for _, r0, _, j in pending], device=dev)
+                win = torch.tensor([st.decoder.window() for st, _, _, _ in pending], dtype=torch.float64).to(dev)
+                tokens, lo, hi = decode_rows(logits[idx], win[:, 0], win[:, 1])
+                nxt = []
+                for (st, r0, m, j), tk, a, bb in zip(pending, tokens.tolist(), lo.tolist(), hi.tolist()):
+                    st.step(tk, a, bb)
+                    forced[r0 + j] = tk
+                    if j + 1 < m and tk == inp[r0 + j + 1] and len(st.tokens) < st.count:
+                        nxt.append((st, r0, m, j + 1))
+                pending = nxt; waves += 1
+            t = _tick("spec_waves", t)
+            rows_all = torch.from_numpy(np.flatnonzero(uz)).to(logits.device)
+            logits[rows_all] = float("-inf")
+            logits[rows_all, torch.from_numpy(forced[uz]).to(logits.device)] = 0.0
+            _tick("unzip_mask", t)
+            if PROFILE:
+                PROF["unzip_steps"] += 1; PROF["spec_wave_count"] += waves; PROF["unzip_rows"] += int(uz.sum())
             return logits
 
     return ArithmeticDecodeProcessor
@@ -283,20 +441,26 @@ def _read_varint(data, pos):
 class VllmCoder:
     """compress_many / decompress_many code a list of texts in one vLLM batch each (all segments of all texts)."""
 
-    def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, **engine_kwargs):
+    def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
+                 **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
-        every other segment. K = 0: independent segments with only the start token as context."""
+        every other segment. K = 0: independent segments with only the start token as context. spec=k: unzip verifies k
+        n-gram drafted tokens per segment and step (_NgramDrafter, scope 'batch' or 'local'); not part of the format."""
         os.environ.setdefault("VLLM_BATCH_INVARIANT", "1")
         os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
         from vllm import LLM, SamplingParams
         import vllm
         self.SamplingParams = SamplingParams
         _install_zip_hook()
-        self.segment, self.budget, self.prime = segment, budget, prime
+        self.segment, self.budget, self.prime, self.spec, self.spec_scope = segment, budget, prime, spec, spec_scope
+        spec_kw = {}
+        if spec:
+            _install_spec_hook()
+            spec_kw = dict(speculative_config={"method": "draft_model", "model": SPEC_STUB, "num_speculative_tokens": spec})
         self.llm = LLM(model=model, enable_prefix_caching=False, max_model_len=segment + prime + 2, max_num_batched_tokens=budget,
                        gpu_memory_utilization=gpu_memory_utilization, seed=0, logits_processors=[_force_processor()],
-                       **engine_kwargs)
+                       **engine_kwargs, **spec_kw)
         self.tok = self.llm.get_tokenizer()
         self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
         if not isinstance(self.start, int) or self.start < 0:
@@ -389,7 +553,11 @@ class VllmCoder:
             params.append(self.SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True, detokenize=False,
                                               skip_special_tokens=False, extra_args={"logpile_unzip": key}))
             owners.append((i, key))
+        _SPEC["drafter"] = _NgramDrafter(self.spec, self.spec_scope) if self.spec else None
         outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
+        if _SPEC["drafter"] is not None:
+            self.spec_stats = dict(rounds=_SPEC["drafter"].rounds, proposed=_SPEC["drafter"].proposed)
+        _SPEC["drafter"] = None
         out = {}
         for (i, key), o in zip(owners, outs):
             st = _UNZIP.pop(key)

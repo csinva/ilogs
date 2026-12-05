@@ -8,6 +8,7 @@ starts (each segment is coded with only its own earlier tokens as context). Engi
 Per part: ratio per input (original bytes / compressed bytes), zip and unzip wall time of the whole batch (tokenization, vLLM calls
 and arithmetic coding; model load excluded; one run after a warm-up), tokens/s, MFU (2 x 0.6e9 FLOPs per token against 989
 TFLOP/s bf16) and the round trip of every input.
+--spec k: speculative unzip with n-gram drafts (logpile/vllm_coder.py _NgramDrafter); --inputs N: first N inputs.
 --prime K: each input's first K tokens are coded first and are the uncoded context of all its other segments (unzip in two
 batches: primers, then the rest).
 One result file per part, segment length, primer and model: data/benchmarks/results/vllm_long/<part>__seg<segment>[_prime<K>][__<model>].json
@@ -36,6 +37,9 @@ def main():
     ap.add_argument("--prime", type=int, default=0, help="primer tokens per input (VllmCoder prime=K)")
     ap.add_argument("--out", default=None, help="results directory (default by --size; profiling runs: results/vllm_long_profile)")
     ap.add_argument("--size", choices=SIZES, default="100k", help="input length: 100k (default) or 1m (10x)")
+    ap.add_argument("--spec", type=int, default=0, help="speculative unzip: n-gram drafts of up to k tokens (VllmCoder spec=k)")
+    ap.add_argument("--spec-scope", default="batch", choices=["batch", "local"])
+    ap.add_argument("--inputs", type=int, default=0, help="first N inputs of each part (0: all); file names get _first<N>")
     ap.add_argument("--quantization", default=None, help="vLLM online quantization of the bf16 weights (e.g. fp8); file suffix @<q>")
     a = ap.parse_args()
     a.out = a.out or str(OUTS[a.size])
@@ -43,7 +47,7 @@ def main():
     from logpile import vllm_coder
     from logpile.vllm_coder import VllmCoder
     t = time.time()
-    coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime,
+    coder = VllmCoder(a.model, segment=a.segment, budget=max(a.budget, a.segment + 2), max_num_seqs=a.max_seqs, prime=a.prime, spec=a.spec, spec_scope=a.spec_scope,
                       **(dict(quantization=a.quantization) if a.quantization else {}))
     load_s = time.time() - t
     warm = ["", "a", "Dec 10 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186\n" * 20]
@@ -54,10 +58,12 @@ def main():
         name = Path(a.model).parents[1].name.split("--", 2)[-1] if name and len(name) == 40 and "snapshots" in a.model else name
         name += f"@{a.quantization}" if a.quantization else ""
         tag = "" if name in ("Qwen3-0.6B", "") else f"__{name}"  # Qwen3-0.6B (the default) keeps the plain file names
-        fn = out / f"{part}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}{tag}.json"
+        stag = f"_spec{a.spec}{a.spec_scope}" if a.spec else ""
+        ptag = f"{part}_{a.size}_first{a.inputs}" if a.inputs else part  # subsets: the size in the name
+        fn = out / f"{ptag}__seg{a.segment}{f'_prime{a.prime}' if a.prime else ''}{stag}{tag}.json"
         if fn.exists() and not a.force:
             print("skip", fn.name, flush=True); continue
-        x = {k: v.decode("utf-8") for k, v in inputs(part, a.size).items()}
+        x = {k: v.decode("utf-8") for k, v in list(inputs(part, a.size).items())[:a.inputs or None]}
         names = list(x)
         ids = [coder.encode_text(x[k]) for k in names]
         toks = [len(t) for t in ids]
@@ -69,7 +75,8 @@ def main():
                          ratio=len(x[k].encode()) / len(b), roundtrip=bk == x[k])
                  for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}
         prof = dict(vllm_coder.PROF) if vllm_coder.PROFILE else None
-        res = dict(profile=prof, part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
+        res = dict(profile=prof, spec=a.spec, spec_scope=a.spec_scope if a.spec else None,
+                   spec_stats=getattr(coder, "spec_stats", None), inputs_used=list(x), part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
                    slurm_job=os.environ.get("SLURM_JOB_ID"), files=files,
                    batch=dict(inputs=len(names), tokens=n, segments=sum(f["segments"] for f in files.values()), zip_s=zs, unzip_s=us,
                               zip_tok_per_s=n / zs, unzip_tok_per_s=n / us, zip_mfu=n / zs * FLOPS_PER_TOKEN / PEAK,
