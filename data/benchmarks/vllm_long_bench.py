@@ -86,7 +86,7 @@ def main():
                  for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}
         prof = dict(vllm_coder.PROF) if vllm_coder.PROFILE else None
         res = dict(profile=prof, minify=a.minify, gpu_mem=a.gpu_mem, opts=json.loads(a.opts), tag=a.tag, spec=a.spec, spec_scope=a.spec_scope if a.spec else None,
-                   spec_stats=getattr(coder, "spec_stats", None), inputs_used=list(x), part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
+                   spec_stats=getattr(coder, "spec_stats", None), n3_stats=getattr(coder, "n3_stats", None), inputs_used=list(x), part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
                    slurm_job=os.environ.get("SLURM_JOB_ID"), files=files,
                    batch=dict(inputs=len(names), tokens=n, segments=sum(f["segments"] for f in files.values()), zip_s=zs, unzip_s=us,
                               zip_tok_per_s=n / zs, unzip_tok_per_s=n / us, zip_mfu=n / zs * FLOPS_PER_TOKEN / PEAK,

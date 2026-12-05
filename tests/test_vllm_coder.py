@@ -61,3 +61,45 @@ def test_fast_paths_match_the_full_cdf():
             tok, a, b = decode_rows(x, width, position)
             assert torch.equal(tok, ref)
             assert torch.equal(a, cdf.gather(1, ref[:, None])[:, 0]) and torch.equal(b, cdf.gather(1, ref[:, None] + 1)[:, 0])
+
+
+def test_v2_block_paths_match_the_cumsum_paths():
+    """ZN2: bounds and the decode search from block sums equal the int64 cumsum versions bit for bit (any vocabulary size,
+    tokens at block edges and at both ends, peaked and flat rows, float16 logits)."""
+    from ilogs.vllm_coder import bounds_rows_block, decode_rows_block
+    for vocab, seed, scale in ((3000, 3, 4.0), (151936, 4, 20.0), (1025, 5, 0.01), (151936, 6, 1.0)):
+        g = torch.Generator().manual_seed(seed)
+        x = torch.randn(24, vocab, generator=g) * scale
+        x[:4, :5] += 60
+        if seed == 6:
+            x = x.half()
+        t = torch.randint(0, vocab, (24,), generator=g)
+        t[:6] = torch.tensor([0, vocab - 1, 511, 512, vocab - 2, 1])
+        a, b = bounds_rows(x, t), bounds_rows_block(x, t)
+        assert torch.equal(a[0], b[0]) and torch.equal(a[1], b[1])
+        w = torch.randint(1 << 30, 1 << 32, (24,), generator=g).double()
+        p = torch.floor(torch.rand(24, generator=g, dtype=torch.float64) * w)
+        p[0], p[1] = 0, w[1] - 1
+        for u, v in zip(decode_rows(x, w, p), decode_rows_block(x, w, p)):
+            assert torch.equal(u, v)
+
+
+def test_v2_c_drafter_and_simulator():
+    """The C drafter proposes the continuation of the longest earlier match (as _NgramDrafter); simulate counts rounds."""
+    import numpy as np
+    from ilogs import _native
+    from ilogs.vllm_coder import _CDrafter, _NgramDrafter
+
+    class S:
+        def __init__(self, tokens):
+            self.tokens = tokens
+    a = S([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    b = S([2, 3, 4])
+    d = _CDrafter(4)
+    out, n = d.step([a, b])
+    assert n.tolist() == [0, 4] and out[1].tolist() == [5, 6, 7, 8]  # b's suffix "2 3 4" matches a; a has no earlier match
+    orders = np.array(_NgramDrafter.ORDERS, dtype=np.int32)
+    toks = np.array([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3], dtype=np.int32)
+    r, m = np.zeros(1, np.int32), np.zeros(len(toks), np.uint8)
+    steps = _native.simulate(toks, np.array([0, len(toks)], np.int64), 8, orders, r, m)
+    assert steps == r[0] and r[0] < len(toks) and m.sum() == r[0] and m[0] == 1

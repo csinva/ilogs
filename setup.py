@@ -9,6 +9,7 @@ setup(
                 "ilogs/native/cdf.c",
                 "ilogs/native/range.c",
                 "ilogs/native/bits.c",
+                "ilogs/native/draft.c",
             ],
             extra_compile_args=[
                 "-O3",

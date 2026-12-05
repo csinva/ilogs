@@ -36,6 +36,7 @@ import time
 import numpy as np
 import torch
 
+from . import _native
 from ._range import Decoder, Encoder
 
 MAGIC = b"LPV1"
@@ -136,6 +137,100 @@ def search(cdf, width, position):
     return (s <= position.double()[:, None]).sum(-1) - 1
 
 
+# ilogs v2 options (process-wide, set by VllmCoder; none changes the compressed bytes):
+#   zn2_zip:    zip bounds from exact block sums instead of a vocabulary-wide int64 cumsum, one native call per chunk
+#   zn2_unzip:  the same block sums for the unzip search and the speculative verify bounds
+#   host_batch: one native call for the decoders of a step (windows, then the intervals) instead of one per segment
+#   drafter:    "py" (_NgramDrafter) or "c" (ilogs/native/draft.c)
+#   skip_pad:   check only the real drafts of a request (padding rows go to the search waves)
+#   sparse_mask: force a row by setting its token's logit to the float maximum instead of masking the row to -inf
+_OPT = {}
+
+
+def _weights(logits):
+    """c = floor(exp(l - max l) * 2^24) as float32: integers in [0, 2^24] (the same expression as _cumulative)."""
+    logits = logits.float()
+    return torch.floor(torch.exp(logits - logits.amax(-1, keepdim=True)) * float(1 << 24))
+
+
+def _q(Pm1, C, j, V):
+    """cdf[j] from P[j - 1] (float64) and the total C, with the same float64 steps as _cdf_at (j = 0: 0; j >= V: 2^30)."""
+    B = TOTAL - 2 * V
+    v = torch.floor(Pm1 * float(B) / C).clamp_(max=B).to(torch.int64) + 2 * j
+    return torch.where(j <= 0, torch.zeros_like(v), torch.where(j >= V, torch.full_like(v, TOTAL), v))
+
+
+def _block_prefix(c):
+    """c [rows, V] -> (cp [rows, nb, _BLOCK] zero-padded, Pc [rows, nb + 1] float64, Pc[:, b] = sum of c[:, :b * _BLOCK]).
+    Each c is an integer <= 2^24 and V * 2^24 < 2^42, so every float64 partial sum is exact in any order: Pc equals the
+    int64 prefix sums of _cumulative at the block edges."""
+    rows, V = c.shape
+    nb = -(-V // _BLOCK)
+    cp = torch.nn.functional.pad(c, (0, nb * _BLOCK - V)).view(rows, nb, _BLOCK)
+    Pb = torch.cumsum(cp.sum(-1, dtype=torch.float64), -1)
+    return cp, torch.cat([Pb.new_zeros(rows, 1), Pb], -1)
+
+
+def bounds_rows_block(logits, tokens):
+    """bounds_rows without the vocabulary-wide cumsum: block sums, then a sum within the token's block. Bit-identical."""
+    c = _weights(logits)
+    V = c.shape[1]
+    cp, Pc = _block_prefix(c)
+    t = tokens.clamp(0, V - 1)
+    k, off = (t // _BLOCK)[:, None], (t % _BLOCK)[:, None]
+    blk = cp.gather(1, k[:, :, None].expand(-1, 1, _BLOCK))[:, 0]
+    ar = torch.arange(_BLOCK, device=c.device)
+    lo = Pc.gather(1, k)[:, 0] + torch.where(ar < off, blk, blk.new_zeros(())).sum(-1, dtype=torch.float64)
+    hi = lo + blk.gather(1, off)[:, 0].double()
+    C = Pc[:, -1]
+    return _q(lo, C, tokens, V), _q(hi, C, tokens + 1, V)
+
+
+def decode_rows_block(logits, width, position):
+    """decode_rows from block sums: the coarse test at every _BLOCK-th j uses the block prefix sums, the fine test a
+    cumsum over the chosen block only. Bit-identical to decode_rows."""
+    c = _weights(logits)
+    rows, V = c.shape
+    cp, Pc = _block_prefix(c)
+    C = Pc[:, -1:]
+    w, p = width.double()[:, None], position.double()[:, None]
+    sc = lambda b: torch.floor(b.double() / float(TOTAL) * w)  # noqa: E731
+    nb = cp.shape[1]
+    jc = (torch.arange(nb, device=c.device) * _BLOCK).expand(rows, -1)
+    k = (sc(_q(Pc[:, :-1], C, jc, V)) <= p).sum(-1, keepdim=True) - 1
+    base = Pc.gather(1, k)
+    inner = torch.cumsum(cp.gather(1, k[:, :, None].expand(-1, 1, _BLOCK))[:, 0].double(), -1)
+    jf = k * _BLOCK + torch.arange(_BLOCK, device=c.device)
+    Pf = base + torch.cat([inner.new_zeros(rows, 1), inner[:, :-1]], -1)
+    ok = (jf < V) & (sc(_q(Pf, C, jf.clamp(max=V), V)) <= p)
+    off = ok.sum(-1, keepdim=True) - 1
+    tok = (k * _BLOCK + off)[:, 0]
+    return tok, _q(Pf.gather(1, off), C, tok[:, None], V)[:, 0], _q(base + inner.gather(1, off), C, tok[:, None] + 1, V)[:, 0]
+
+
+def _decode_fn():
+    return decode_rows_block if _OPT.get("zn2_unzip") else decode_rows
+
+
+def _accept_one(streams, tokens, lo, hi):
+    """host_batch: every stream takes one decoded token with its bounds (one native call; raises on a disagreement)."""
+    cnt = np.ones(len(streams), dtype=np.int32)
+    _native.decoders_accept([st.decoder._state for st in streams], cnt, np.ascontiguousarray(lo, dtype=np.int64),
+                            np.ascontiguousarray(hi, dtype=np.int64))
+    if not cnt.all():
+        raise RuntimeError("GPU CDF search disagrees with the range decoder")
+    for st, tk in zip(streams, tokens):
+        st.tokens.append(tk)
+
+
+def _windows(streams, device):
+    if _OPT.get("host_batch"):
+        w = np.empty((len(streams), 2), dtype=np.float64)
+        _native.decoders_window([st.decoder._state for st in streams], w)
+        return torch.from_numpy(w).to(device)
+    return torch.tensor([st.decoder.window() for st in streams], dtype=torch.float64).to(device)
+
+
 def _bounds(lo, hi):
     return np.array([0, lo, hi, TOTAL], dtype=np.uint32)
 
@@ -152,6 +247,19 @@ class _ZipStream:
         n = min(len(logits), len(self.tokens) - pos0)
         t = _tick()
         tok = torch.tensor(self.tokens[pos0:pos0 + n], device=logits.device)
+        if _OPT.get("zn2_zip"):
+            lo, hi = bounds_rows_block(logits[:n], tok)
+            b = torch.stack([lo, hi]).cpu().numpy()
+            t = _tick("zip_cdf", t)
+            if DEBUG:
+                ref = torch.stack(bounds_rows(logits[:n], tok)).cpu().numpy()
+                if not (ref == b).all():
+                    raise RuntimeError("zn2 bounds differ from the cumsum bounds")
+                self.bounds = getattr(self, "bounds", []) + list(zip(b[0].tolist(), b[1].tolist()))
+            _native.encode_bounds(self.encoder._state, np.ascontiguousarray(b[0]), np.ascontiguousarray(b[1]))
+            _tick("zip_host", t)
+            self.done += n
+            return
         lo, hi = bounds_rows(logits[:n], tok)
         lo, hi = lo.tolist(), hi.tolist()
         t = _tick("zip_cdf", t)
@@ -271,6 +379,41 @@ class _NgramDrafter:
         return []
 
 
+class _CDrafter:
+    """_NgramDrafter in C (ilogs/native/draft.c): the same hash, orders and longest-match rule; one native call per step
+    appends every request's new tokens, then drafts for each (the Python drafter interleaves the two per request)."""
+
+    def __init__(self, k):
+        self.k, self.cap = k, _native.drafter_new(k, np.array(_NgramDrafter.ORDERS, dtype=np.int32))
+        self.sid, self.pushed = {}, {}
+
+    def step(self, streams):
+        """streams: [_UnzipStream] -> (drafts int64 [n, k] padded with valid ids, number of real drafts int32 [n])."""
+        n = len(streams)
+        sids = np.empty(n, dtype=np.int32); offs = np.zeros(n + 1, dtype=np.int64); new = []
+        for r, st in enumerate(streams):
+            i = self.sid.setdefault(id(st), len(self.sid))
+            sids[r] = i
+            done = self.pushed.get(i, 0)
+            new.append(st.tokens[done:]); self.pushed[i] = len(st.tokens)
+            offs[r + 1] = offs[r] + len(st.tokens) - done
+        toks = np.fromiter((x for t in new for x in t), dtype=np.int32, count=int(offs[-1]))
+        out = np.empty((n, self.k), dtype=np.int64); nreal = np.empty(n, dtype=np.int32)
+        _native.drafter_step(self.cap, sids, toks, offs, out, nreal)
+        return out, nreal
+
+    @property
+    def rounds(self):
+        return _native.drafter_stats(self.cap)[0]
+
+    @property
+    def proposed(self):
+        return _native.drafter_stats(self.cap)[1]
+
+
+_NREAL = {}  # skip_pad: request slot -> (stream, its token count at propose time, real drafts)
+
+
 def _install_spec_hook():
     from vllm.v1.worker.gpu.spec_decode.draft_model import speculator as sp
     C = sp.PlainDraftModelSpeculator
@@ -284,6 +427,18 @@ def _install_spec_hook():
             return out.zero_()
         t0 = _tick()
         arr = np.zeros((n, k), dtype=np.int64)
+        if isinstance(_SPEC["drafter"], _CDrafter):
+            rows = [(r, int(slot), _SLOT_STREAM.get(int(slot))) for r, slot in enumerate(input_batch.idx_mapping_np)]
+            rows = [(r, slot, st) for r, slot, st in rows if st is not None]
+            if rows:
+                d, nreal = _SPEC["drafter"].step([st for _, _, st in rows])
+                idx = np.array([r for r, _, _ in rows])
+                arr[idx] = d[:, :k]
+                for (r, slot, st), m in zip(rows, nreal.tolist()):
+                    _NREAL[slot] = (st, len(st.tokens), min(m, k))
+            out.copy_(torch.from_numpy(arr).to(out.dtype))
+            _tick("spec_draft", t0)
+            return out
         for r, slot in enumerate(input_batch.idx_mapping_np):
             st = _SLOT_STREAM.get(int(slot))
             if st is None or not st.tokens:
@@ -332,16 +487,24 @@ def _force_processor():
                 return self.apply_spec(logits, ctx, {r for r, _ in rows})
             t0 = _tick()
             idx = torch.tensor([r for r, _ in rows], device=logits.device)
-            win = torch.tensor([st.decoder.window() for _, st in rows], dtype=torch.float64).to(logits.device)
+            win = _windows([st for _, st in rows], logits.device)
             t = _tick("unzip_window", t0)
-            tokens, lo, hi = decode_rows(logits[idx], win[:, 0], win[:, 1])
-            tl, ll, hl = tokens.tolist(), lo.tolist(), hi.tolist()
-            t = _tick("unzip_search", t)
-            for (_, st), tk, a, b in zip(rows, tl, ll, hl):
-                st.step(tk, a, b)
+            tokens, lo, hi = _decode_fn()(logits[idx], win[:, 0], win[:, 1])
+            if _OPT.get("host_batch") and not DEBUG:
+                h = torch.stack([tokens, lo, hi]).cpu().numpy()
+                t = _tick("unzip_search", t)
+                _accept_one([st for _, st in rows], h[0].tolist(), h[1], h[2])
+            else:
+                tl, ll, hl = tokens.tolist(), lo.tolist(), hi.tolist()
+                t = _tick("unzip_search", t)
+                for (_, st), tk, a, b in zip(rows, tl, ll, hl):
+                    st.step(tk, a, b)
             t = _tick("unzip_host", t)
-            logits[idx] = float("-inf")
-            logits[idx, tokens] = 0.0
+            if _OPT.get("sparse_mask"):
+                logits[idx, tokens] = torch.finfo(logits.dtype).max
+            else:
+                logits[idx] = float("-inf")
+                logits[idx, tokens] = 0.0
             _tick("unzip_mask", t)
             if PROFILE:
                 PROF["unzip_steps"] += 1; PROF["unzip_rows"] += len(rows)
@@ -374,18 +537,42 @@ def _force_processor():
             # row maximum) was slower: correct n-gram drafts of tokens the model finds unlikely (copied ids) are common,
             # and each one then costs an extra search wave (results/vllm_spec_profile/v3_argmax_gate, v4_gap_gate)
             dev = logits.device
-            chk = [m - 1 for _, _, m in req]
+            if _OPT.get("skip_pad"):  # only the real drafts (known from propose) and never past the segment's end
+                chk = []
+                for st, r0, m in req:
+                    e = _NREAL.get(int(em[r0]))
+                    nr = e[2] if e is not None and e[0] is st and e[1] == len(st.tokens) else m - 1
+                    chk.append(max(0, min(m - 1, nr, st.count - len(st.tokens))))
+            elif _OPT.get("host_batch"):
+                chk = [max(0, min(m - 1, st.count - len(st.tokens))) for st, _, m in req]
+            else:
+                chk = [m - 1 for _, _, m in req]
             crow = np.array([r0 + j for (st, r0, m), L in zip(req, chk) for j in range(L)], dtype=np.int64)
             blo = bhi = np.zeros(0, dtype=np.int64)
             if len(crow):
-                P = _cumulative(logits[torch.from_numpy(crow).to(dev)])
                 dt = torch.from_numpy(inp[crow + 1]).to(dev)
-                blo, bhi = _cdf_at(P, dt).cpu().numpy(), _cdf_at(P, dt + 1).cpu().numpy()
+                if _OPT.get("zn2_unzip"):
+                    b = torch.stack(bounds_rows_block(logits[torch.from_numpy(crow).to(dev)], dt)).cpu().numpy()
+                    blo, bhi = b[0], b[1]
+                else:
+                    P = _cumulative(logits[torch.from_numpy(crow).to(dev)])
+                    blo, bhi = _cdf_at(P, dt).cpu().numpy(), _cdf_at(P, dt + 1).cpu().numpy()
             t = _tick("spec_bounds", t)
             # 2) host: accept drafts while the code value falls in the draft token's interval (the same float64 test as
             # decode_rows; the range decoder re-checks every step and raises if they ever disagree)
             pending = []  # (stream, first row, rows, row to decode)
             c = 0
+            if _OPT.get("host_batch") and not DEBUG:  # one native call: each decoder takes its drafts while they fit
+                cnt = np.array(chk, dtype=np.int32)
+                _native.decoders_accept([st.decoder._state for st, _, _ in req], cnt, np.ascontiguousarray(blo, dtype=np.int64),
+                                        np.ascontiguousarray(bhi, dtype=np.int64))
+                for (st, r0, m), j in zip(req, cnt.tolist()):
+                    if j:
+                        acc = inp[r0 + 1:r0 + 1 + j]
+                        st.tokens.extend(acc.tolist()); forced[r0:r0 + j] = acc
+                    if len(st.tokens) < st.count:
+                        pending.append((st, r0, m, j))
+                chk = []  # done: skip the per-request loop below
             for (st, r0, m), L in zip(req, chk):
                 j = 0
                 while j < L and len(st.tokens) < st.count:
@@ -403,19 +590,26 @@ def _force_processor():
             waves = 0
             while pending:
                 idx = torch.tensor([r0 + j for _, r0, _, j in pending], device=dev)
-                win = torch.tensor([st.decoder.window() for st, _, _, _ in pending], dtype=torch.float64).to(dev)
-                tokens, lo, hi = decode_rows(logits[idx], win[:, 0], win[:, 1])
+                win = _windows([st for st, _, _, _ in pending], dev)
+                tokens, lo, hi = _decode_fn()(logits[idx], win[:, 0], win[:, 1])
                 nxt = []
-                for (st, r0, m, j), tk, a, bb in zip(pending, tokens.tolist(), lo.tolist(), hi.tolist()):
-                    st.step(tk, a, bb)
+                h = torch.stack([tokens, lo, hi]).cpu().numpy()
+                if _OPT.get("host_batch") and not DEBUG:
+                    _accept_one([st for st, _, _, _ in pending], h[0].tolist(), h[1], h[2])
+                for (st, r0, m, j), tk, a, bb in zip(pending, h[0].tolist(), h[1].tolist(), h[2].tolist()):
+                    if not (_OPT.get("host_batch") and not DEBUG):
+                        st.step(tk, a, bb)
                     forced[r0 + j] = tk
                     if j + 1 < m and tk == inp[r0 + j + 1] and len(st.tokens) < st.count:
                         nxt.append((st, r0, m, j + 1))
                 pending = nxt; waves += 1
             t = _tick("spec_waves", t)
             rows_all = torch.from_numpy(np.flatnonzero(uz)).to(logits.device)
-            logits[rows_all] = float("-inf")
-            logits[rows_all, torch.from_numpy(forced[uz]).to(logits.device)] = 0.0
+            if _OPT.get("sparse_mask"):  # greedy verification reads only each row's argmax
+                logits[rows_all, torch.from_numpy(forced[uz]).to(logits.device)] = torch.finfo(logits.dtype).max
+            else:
+                logits[rows_all] = float("-inf")
+                logits[rows_all, torch.from_numpy(forced[uz]).to(logits.device)] = 0.0
             _tick("unzip_mask", t)
             if PROFILE:
                 PROF["unzip_steps"] += 1; PROF["spec_wave_count"] += waves; PROF["unzip_rows"] += int(uz.sum())
@@ -446,11 +640,17 @@ class VllmCoder:
     """compress_many / decompress_many code a list of texts in one vLLM batch each (all segments of all texts)."""
 
     def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
-                 **engine_kwargs):
+                 zn2_zip=False, zn2_unzip=False, host_batch=False, drafter="py", skip_pad=False, sparse_mask=False,
+                 n3=0.0, n3_k=8, runtime=None, **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
         every other segment. K = 0: independent segments with only the start token as context. spec=k: unzip verifies k
-        n-gram drafted tokens per segment and step (_NgramDrafter, scope 'batch' or 'local'); not part of the format."""
+        n-gram drafted tokens per segment and step (_NgramDrafter, scope 'batch' or 'local'); not part of the format.
+        v2 options (see _OPT; same bytes): zn2_zip, zn2_unzip, host_batch, drafter ("py" or "c"), skip_pad, sparse_mask.
+        n3 = f > 0: zip places segment boundaries (at most `segment` tokens each, about (1 + f) times as many segments) so
+        that every segment needs about the same simulated speculative-unzip rounds with k = n3_k (N3); the boundaries are
+        stored as segment token counts, so any decoder of this config reads them. runtime: extra vLLM engine options that
+        are not hashed into the format (e.g. compilation_config), each to be checked for identical bytes first."""
         os.environ.setdefault("VLLM_BATCH_INVARIANT", "1")
         os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
         from vllm import LLM, SamplingParams
@@ -458,13 +658,16 @@ class VllmCoder:
         self.SamplingParams = SamplingParams
         _install_zip_hook()
         self.segment, self.budget, self.prime, self.spec, self.spec_scope = segment, budget, prime, spec, spec_scope
+        _OPT.clear(); _OPT.update(zn2_zip=zn2_zip, zn2_unzip=zn2_unzip, host_batch=host_batch, drafter=drafter,
+                                  skip_pad=skip_pad, sparse_mask=sparse_mask)
+        self.n3, self.n3_k, self.n3_stats = n3, n3_k, None
         spec_kw = {}
         if spec:
             _install_spec_hook()
             spec_kw = dict(speculative_config={"method": "draft_model", "model": SPEC_STUB, "num_speculative_tokens": spec})
         self.llm = LLM(model=model, enable_prefix_caching=False, max_model_len=segment + prime + 2, max_num_batched_tokens=budget,
                        gpu_memory_utilization=gpu_memory_utilization, seed=0, logits_processors=[_force_processor()],
-                       **engine_kwargs, **spec_kw)
+                       **engine_kwargs, **spec_kw, **(runtime or {}))
         self.tok = self.llm.get_tokenizer()
         self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
         if not isinstance(self.start, int) or self.start < 0:
@@ -489,11 +692,58 @@ class VllmCoder:
         out = [([], head)] if head else []
         return out + [(head, rest[s:s + self.segment]) for s in range(0, len(rest), self.segment)]
 
+    def _n3_cuts(self, token_lists):
+        """N3: per text, segment boundaries [0, ..., len] with about equal simulated unzip rounds (ilogs/native/draft.c
+        simulate, lockstep over all segments of the batch). Start from uniform `segment`-token cuts; mark the first token of
+        every simulated round; choose one threshold tau for all texts by binary search so that greedy cuts (a new segment
+        when its marked tokens reach tau or its length reaches `segment`) give about (1 + n3) times as many segments; keep
+        whichever of uniform and the new cuts has fewer steps (the slowest segment's rounds)."""
+        orders = np.array(_NgramDrafter.ORDERS, dtype=np.int32)
+        lens = [len(t) for t in token_lists]
+        allt = np.fromiter((x for t in token_lists for x in t), dtype=np.int32, count=sum(lens))
+        offs = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
+
+        def sim(cuts):
+            starts = np.array([offs[i] + a for i, c in enumerate(cuts) for a in c[:-1]] + [offs[-1]], dtype=np.int64)
+            r = np.zeros(len(starts) - 1, dtype=np.int32); m = np.zeros(len(allt), dtype=np.uint8)
+            return _native.simulate(allt, starts, self.n3_k, orders, r, m), m
+
+        uni = [list(range(0, n, self.segment)) + [n] for n in lens]
+        s0, marks = sim(uni)
+        target = round(sum(len(c) - 1 for c in uni) * (1 + self.n3))
+        cs = [np.concatenate([[0], np.cumsum(marks[offs[i]:offs[i + 1]], dtype=np.int64)]) for i in range(len(lens))]
+
+        def greedy(tau):
+            out = []
+            for c, n in zip(cs, lens):
+                b = [0]
+                while b[-1] < n:
+                    a = b[-1]
+                    e = int(np.searchsorted(c, c[a] + tau, "right")) - 1
+                    b.append(max(a + 1, min(e, a + self.segment, n)))
+                out.append(b)
+            return out
+
+        lo, hi = 0.0, float(max(c[-1] for c in cs) + 1)
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if sum(len(b) - 1 for b in greedy(mid)) <= target:
+                hi = mid
+            else:
+                lo = mid
+        cand = greedy(hi)
+        s1, _ = sim(cand)
+        self.n3_stats = dict(uniform_steps=int(s0), n3_steps=int(s1), uniform_segments=sum(len(c) - 1 for c in uni),
+                             n3_segments=sum(len(c) - 1 for c in cand), used=bool(s1 < s0))
+        return cand if s1 < s0 else uni
+
     def compress_tokens_many(self, token_lists):
         from vllm.inputs import TokensPrompt
         prompts, params, owners = [], [], []
+        cuts = self._n3_cuts(token_lists) if self.n3 and not self.prime else None
         for i, tokens in enumerate(token_lists):
-            for k, (ctx, seg) in enumerate(self._segments(tokens)):
+            parts = self._segments(tokens) if cuts is None else [([], tokens[a:b]) for a, b in zip(cuts[i][:-1], cuts[i][1:])]
+            for k, (ctx, seg) in enumerate(parts):
                 key = next(_keys)
                 _ZIP[key] = _ZipStream(seg, len(ctx))
                 _ZIP[key].compressed_key = (i, k)
@@ -557,7 +807,9 @@ class VllmCoder:
             params.append(self.SamplingParams(max_tokens=n, temperature=0.0, ignore_eos=True, detokenize=False,
                                               skip_special_tokens=False, extra_args={"ilogs_unzip": key}))
             owners.append((i, key))
-        _SPEC["drafter"] = _NgramDrafter(self.spec, self.spec_scope) if self.spec else None
+        _NREAL.clear()
+        _SPEC["drafter"] = (None if not self.spec else _CDrafter(self.spec) if _OPT.get("drafter") == "c"
+                            else _NgramDrafter(self.spec, self.spec_scope))
         outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
         if _SPEC["drafter"] is not None:
             self.spec_stats = dict(rounds=_SPEC["drafter"].rounds, proposed=_SPEC["drafter"].proposed)

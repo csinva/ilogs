@@ -11,6 +11,13 @@ static PyMethodDef methods[] = {
     {"decode_pdf", lp_py_decode_pdf, METH_VARARGS, "Decode using reusable CDF storage."},
     {"terminate", lp_py_terminate, METH_O, "Terminate the encoder."},
     {"decoder_window", lp_py_decoder_window, METH_O, "Decoder (width, position) for an external CDF search."},
+    {"encode_bounds", lp_py_encode_bounds, METH_VARARGS, "Encode many [lo, hi) intervals (int64 buffers) in one call."},
+    {"decoders_window", lp_py_decoders_window, METH_VARARGS, "(width, position) of many decoders into a float64 [n, 2] buffer."},
+    {"decoders_accept", lp_py_decoders_accept, METH_VARARGS, "Each decoder takes its intervals while the code lies inside."},
+    {"drafter_new", lp_py_drafter_new, METH_VARARGS, "N-gram drafter for speculative unzip (k, int32 orders)."},
+    {"drafter_step", lp_py_drafter_step, METH_VARARGS, "Append new tokens to streams, then draft for each."},
+    {"drafter_stats", lp_py_drafter_stats, METH_O, "(rounds, proposed) of a drafter."},
+    {"simulate", lp_py_simulate, METH_VARARGS, "Lockstep speculative-unzip rounds per segment with the drafter."},
     {NULL, NULL, 0, NULL}
 };
 

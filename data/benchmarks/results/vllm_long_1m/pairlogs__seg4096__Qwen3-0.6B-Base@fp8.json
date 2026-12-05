@@ -1,5 +1,9 @@
 {
  "profile": null,
+ "minify": false,
+ "gpu_mem": 0.7,
+ "opts": {},
+ "tag": "",
  "spec": 0,
  "spec_scope": null,
  "spec_stats": null,
@@ -28,11 +32,13 @@
   "max_num_seqs": 1024,
   "quantization": "fp8"
  },
- "load_s": 46.7138307094574,
- "slurm_job": "2656075",
+ "load_s": 43.368693351745605,
+ "slurm_job": "2656098",
  "files": {
   "entire-97a8457ea218b225.jsonl": {
    "bytes": 993366,
+   "coded_bytes": 993366,
+   "minified": false,
    "tokens": 329248,
    "segments": 81,
    "zipped": 68335,
@@ -41,6 +47,8 @@
   },
   "entire-e389a4297c937e50.jsonl": {
    "bytes": 994056,
+   "coded_bytes": 994056,
+   "minified": false,
    "tokens": 321597,
    "segments": 79,
    "zipped": 71494,
@@ -49,6 +57,8 @@
   },
   "entire-962c011007c81d7c.jsonl": {
    "bytes": 995311,
+   "coded_bytes": 995311,
+   "minified": false,
    "tokens": 343418,
    "segments": 84,
    "zipped": 96919,
@@ -57,6 +67,8 @@
   },
   "entire-f509303d3b318fe5.jsonl": {
    "bytes": 995940,
+   "coded_bytes": 995940,
+   "minified": false,
    "tokens": 363893,
    "segments": 89,
    "zipped": 91738,
@@ -65,6 +77,8 @@
   },
   "entire-9eb064acd0634165.jsonl": {
    "bytes": 984919,
+   "coded_bytes": 984919,
+   "minified": false,
    "tokens": 253749,
    "segments": 62,
    "zipped": 79883,
@@ -73,6 +87,8 @@
   },
   "entire-5e823f0d2fde4dff.jsonl": {
    "bytes": 997450,
+   "coded_bytes": 997450,
+   "minified": false,
    "tokens": 318077,
    "segments": 78,
    "zipped": 101760,
@@ -84,12 +100,12 @@
   "inputs": 6,
   "tokens": 1929982,
   "segments": 473,
-  "zip_s": 27.123555898666382,
-  "unzip_s": 226.1257836818695,
-  "zip_tok_per_s": 71155.19835269438,
-  "unzip_tok_per_s": 8534.993084712716,
-  "zip_mfu": 0.08633593328941684,
-  "unzip_mfu": 0.010355906675081152,
+  "zip_s": 26.981831073760986,
+  "unzip_s": 226.37513875961304,
+  "zip_tok_per_s": 71528.94830317314,
+  "unzip_tok_per_s": 8525.591681909209,
+  "zip_mfu": 0.08678942160142342,
+  "unzip_mfu": 0.010344499512933317,
   "roundtrip": true
  }
 }

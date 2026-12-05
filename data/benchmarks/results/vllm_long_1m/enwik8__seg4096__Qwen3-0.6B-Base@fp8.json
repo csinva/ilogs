@@ -1,5 +1,9 @@
 {
  "profile": null,
+ "minify": false,
+ "gpu_mem": 0.7,
+ "opts": {},
+ "tag": "",
  "spec": 0,
  "spec_scope": null,
  "spec_stats": null,
@@ -30,11 +34,13 @@
   "max_num_seqs": 1024,
   "quantization": "fp8"
  },
- "load_s": 46.7138307094574,
- "slurm_job": "2656075",
+ "load_s": 43.368693351745605,
+ "slurm_job": "2656098",
  "files": {
   "enwik8_0.xml": {
    "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
    "tokens": 263549,
    "segments": 65,
    "zipped": 98604,
@@ -43,6 +49,8 @@
   },
   "enwik8_1.xml": {
    "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
    "tokens": 272884,
    "segments": 67,
    "zipped": 105621,
@@ -51,6 +59,8 @@
   },
   "enwik8_2.xml": {
    "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
    "tokens": 264173,
    "segments": 65,
    "zipped": 108546,
@@ -59,6 +69,8 @@
   },
   "enwik8_3.xml": {
    "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
    "tokens": 266025,
    "segments": 65,
    "zipped": 100108,
@@ -67,6 +79,8 @@
   },
   "enwik8_4.xml": {
    "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
    "tokens": 277719,
    "segments": 68,
    "zipped": 104749,
@@ -75,6 +89,8 @@
   },
   "enwik8_5.xml": {
    "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
    "tokens": 263047,
    "segments": 65,
    "zipped": 105106,
@@ -83,6 +99,8 @@
   },
   "enwik8_6.xml": {
    "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
    "tokens": 271822,
    "segments": 67,
    "zipped": 101487,
@@ -91,6 +109,8 @@
   },
   "enwik8_7.xml": {
    "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
    "tokens": 265156,
    "segments": 65,
    "zipped": 104903,
@@ -102,12 +122,12 @@
   "inputs": 8,
   "tokens": 2144375,
   "segments": 527,
-  "zip_s": 30.633506059646606,
-  "unzip_s": 255.74008417129517,
-  "zip_tok_per_s": 70000.96547305686,
-  "unzip_tok_per_s": 8384.978080181181,
-  "zip_mfu": 0.08493544850118123,
-  "unzip_mfu": 0.010173886447135913,
+  "zip_s": 30.314354419708252,
+  "unzip_s": 254.99500060081482,
+  "zip_tok_per_s": 70737.94052516186,
+  "unzip_tok_per_s": 8409.478597413521,
+  "zip_mfu": 0.0858296548333612,
+  "unzip_mfu": 0.010203614071684757,
   "roundtrip": true
  }
 }

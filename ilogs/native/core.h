@@ -20,5 +20,12 @@ int lp_encode_bounds(const float *pdf, Py_ssize_t size, Py_ssize_t symbol, uint3
 PyObject *lp_py_encode_pdf(PyObject *module, PyObject *args);
 PyObject *lp_py_decode_pdf(PyObject *module, PyObject *args);
 PyObject *lp_py_decoder_window(PyObject *module, PyObject *capsule);
+PyObject *lp_py_encode_bounds(PyObject *module, PyObject *args);
+PyObject *lp_py_decoders_window(PyObject *module, PyObject *args);
+PyObject *lp_py_decoders_accept(PyObject *module, PyObject *args);
+PyObject *lp_py_drafter_new(PyObject *module, PyObject *args);
+PyObject *lp_py_drafter_step(PyObject *module, PyObject *args);
+PyObject *lp_py_drafter_stats(PyObject *module, PyObject *capsule);
+PyObject *lp_py_simulate(PyObject *module, PyObject *args);
 
 #endif
