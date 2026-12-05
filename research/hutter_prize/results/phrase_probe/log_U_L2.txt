@@ -1,0 +1,16 @@
+heap 11279084
+K=1 evals=48 score=1255482
+K=2 evals=96 score=1004101
+K=4 evals=192 score=708593
+K=8 evals=384 score=579655
+K=16 evals=768 score=434398
+K=32 evals=1536 score=271031
+K=64 evals=3072 score=151428
+K=128 evals=6144 score=57137
+K=256 evals=12288 score=22973
+K=512 evals=24576 score=7562
+K=1024 evals=50496 score=2923
+K=2048 evals=100666 score=1585
+K=4096 evals=204154 score=868
+K=8192 evals=2969455 score=63
+selected 12030 evals 11375568

@@ -1,0 +1,19 @@
+heap 6793888
+K=1 evals=48 score=36256
+K=2 evals=96 score=20512
+K=4 evals=192 score=17466
+K=8 evals=384 score=14215
+K=16 evals=768 score=10615
+K=32 evals=1536 score=7349
+K=64 evals=3072 score=5252
+K=128 evals=6144 score=3583
+K=256 evals=12288 score=2374
+K=512 evals=24576 score=1729
+K=1024 evals=49152 score=1131
+K=2048 evals=98304 score=761
+K=4096 evals=196608 score=472
+K=8192 evals=393216 score=284
+K=16384 evals=786432 score=166
+K=32768 evals=1572864 score=97
+K=65536 evals=3145728 score=55
+selected 100000 evals 4800000
