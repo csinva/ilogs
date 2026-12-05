@@ -28,7 +28,27 @@
    "proposed": 1811864,
    "acceptance": 0.21775751380898345,
    "max_rounds": 5337,
-   "sim_s": 6.944695949554443
+   "sim_s": 10.903810739517212
+  },
+  "16": {
+   "rounds": 240410,
+   "tokens_per_round": 2.7072293165841685,
+   "rows_per_round": 14.17382804375858,
+   "accepted": 410435,
+   "proposed": 3167120,
+   "acceptance": 0.12959250044204199,
+   "max_rounds": 5246,
+   "sim_s": 9.731929540634155
+  },
+  "32": {
+   "rounds": 232429,
+   "tokens_per_round": 2.8001884446433105,
+   "rows_per_round": 24.99740996175176,
+   "accepted": 418416,
+   "proposed": 5577694,
+   "acceptance": 0.07501594745068482,
+   "max_rounds": 5200,
+   "sim_s": 10.663196325302124
   }
  }
 }
