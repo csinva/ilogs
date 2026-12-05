@@ -43,6 +43,8 @@ DESC = {
     "W16_base16": "16 blocks",
 }
 QAT_DESC = {
+    "q03_ctrl": "from q02_e16_lrh, 4 epochs, 15 levels (control)", "q03_mlp11": "MLP 11 levels", "q03_mlp9": "MLP 9 levels",
+    "q03_mlp7": "MLP 7 levels (3-bit)", "q03_all11": "all 11 levels", "q03_all9": "all 9 levels", "q03_all7": "all 7 levels (3-bit)",
     "q01_ctrl": "4 epochs", "q01_ctrl_e8": "8 epochs", "q02_e16": "16 epochs", "q02_e8_lrh": "8 epochs, lr / 2",
     "q02_e16_lrh": "16 epochs, lr / 2", "q01_lr4x": "4 epochs, lr x 4", "q02_e8_lr2x": "8 epochs, lr x 2",
     "q01_d05": "4 epochs, distill 0.5", "q01_d10": "4 epochs, distill 1.0", "q01_d05_lr4x": "4 epochs, distill 0.5, lr x 4",
@@ -51,7 +53,9 @@ QAT_DESC = {
 }
 QAT_GROUPS = [("Training length and learning rate", ["q01_ctrl", "q01_ctrl_e8", "q02_e16", "q02_e8_lrh", "q02_e16_lrh", "q01_lr4x", "q02_e8_lr2x"]),
               ("Distillation from the bf16 model (loss = (1 - a) CE + a KL)", ["q01_d05", "q01_d10", "q01_d05_lr4x", "q02_e8_d025", "q02_e8_d05", "q02_e16_d025", "q02_e16_d05"]),
-              ("8-bit embedding and unembedding (more weight bytes)", ["q01_emb8", "q01_emb8_d05"])]
+              ("8-bit embedding and unembedding (more weight bytes)", ["q01_emb8", "q01_emb8_d05"]),
+              ("Fewer weight levels: 4 more epochs from the best checkpoint (q02_e16_lrh) with 11, 9 or 7 levels, MLP only or all int4 sites",
+               ["q03_ctrl", "q03_mlp11", "q03_mlp9", "q03_mlp7", "q03_all11", "q03_all9", "q03_all7"])]
 
 
 def jl(p):
@@ -201,6 +205,10 @@ def render():
         ("+ exact weight rewrite (sort units, delta-code scales)", "hidden-unit order is arbitrary, so a canonical order need not be stored",
          "no training / C++ inference on 737k tokens", qn[qbest][1], qn[qbest][2] + rw_mb, qn[qbest][3] + rw_mb,
          f"<b>works, small</b>: {-rw['net_per_copy_bytes']:,} B per copy, {rw_mb:+.3f} MB of S; predictions bit-identical", "sec-5-3"),
+        ("Fewer weight levels (11, 9 or 7 = 3-bit), MLP only or all", "an entropy-coded grid with fewer levels saves 0.4-1.6 MB of weights",
+         "whole stream (4 ep from the best) / whole stream", qn["q03_mlp11"][1] - qn["q03_ctrl"][1], qn["q03_mlp11"][2] - qn["q03_ctrl"][2],
+         qn["q03_mlp11"][3] - qn["q03_ctrl"][3], f"<b>fails</b>: best arm (MLP 11 levels, shown, against its 15-level control) loses {qn['q03_mlp11'][3] - qn['q03_ctrl'][3]:+.2f} MB; "
+         f"3-bit MLP {qn['q03_mlp7'][3] - qn['q03_ctrl'][3]:+.2f}, 3-bit all {qn['q03_all7'][3] - qn['q03_ctrl'][3]:+.2f} MB", "tab-4"),
         ("8-bit embedding and unembedding", "most of the quantization error might sit in the embeddings", "whole stream / whole stream",
          qn["q01_emb8"][1], qn["q01_emb8"][2], qn["q01_emb8"][3], f"worse than plain QAT for the same 4 epochs ({qn['q01_ctrl'][3]:+.2f} MB)", "sec-3-4"),
         ("Loop the last 4 layers (no new weights)", "more compute per token for free weights", "whole stream (16 ep) / whole stream",
