@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
 from svg_scatter import STAR, scatter  # noqa: E402
-from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 2's time formats and per-GB axis ticks)
+from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 3's time formats and per-GB axis ticks)
 
 REPORT = Path("reports/01_runs.html")
 SIZE = "1m"  # input length shown in Table 1 / Fig. 1 (long_bench.SIZES); the 100 KB results remain for Sec. 1.2-1.3 and the notes
@@ -130,7 +130,7 @@ def load_classical():
 
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
          "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8", "cpu_v1": "ilogs-cpu-v1"}
-COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "smol": "#ee7fac"}  # Fig. 2's colours; v2: palette violet; smol: palette magenta
+COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "smol": "#ee7fac"}  # Fig. 3's colours; v2: palette violet; smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -199,7 +199,7 @@ def spec_sentence():
             "accepted drafts save; with a few hundred long segments, the slowest segment sets the step count and drafts shorten it.")
 
 
-def figure(S):
+def figure(S, gpu_only=False):
     """Fig. 1: ratio against estimated zip and unzip time per GB, averaged over the two parts (ratio: geometric mean of the parts'
     ratios; time: mean of the parts' per-GB estimates); one dot per Table 1 row run on both parts."""
     G, C = load_gpu(DEFAULT_GPU), load_classical()
@@ -247,6 +247,8 @@ def figure(S):
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     pts = []
     for (kind, label), d in per.items():
+        if gpu_only and kind in ("classical", "cpu"):
+            continue
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
             continue
         r, z, u = gm([v[0] for v in d.values()]), sum(v[1] for v in d.values()) / len(d), sum(v[2] for v in d.values()) / len(d)
@@ -261,10 +263,10 @@ def figure(S):
     nseg = [g["batch"]["segments"] for g in G.values()] or [0]
     segs_lo, segs_hi = min(nseg), max(nseg)
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"estimated {k} time per GB (log scale)",
-                      "compression ratio (higher is better)", tick, 1) for k in ("zip", "unzip")]
+                      "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
-                  for k, c in (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]),
+                  for k, c in (() if gpu_only else (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
                                (f"{GPU_NAME} on one H100, segments in one batch", COL["gpu"]),
                                ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])) +
                                ((("SmolLM2-135M on one H100 (bf16; FP8 where labelled)", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
@@ -276,7 +278,17 @@ def figure(S):
         leg += (f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 f'<i style="width:7px;height:7px;border-radius:50%;border:2.5px solid {COL["gpu"]};display:inline-block"></i>'
                 'expected best: speculative unzip (n-gram drafts of up to 8 tokens) on the parts where it is faster</span>')
-    one = [PART_NAME[p] for p in PARTS]
+    body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
+            "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
+    if gpu_only:
+        return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
+                'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
+                f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
+                'ilogs-gpu-v2; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
+                'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
+                f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
+                'Labels name the segment length; &ldquo;+k&rdquo; covers k more dots under a label; hover for values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
@@ -289,8 +301,8 @@ def figure(S):
             'bytes (zip: all inputs; CPU unzip: the first input; GPU: the whole batch; classical: the summed time over all inputs, divided by '
             'the 8 cores, as for a GB split into 8 parts). GPU unzip estimates are upper bounds: 1 GB has more segments to run at once '
             f'than these {segs_lo:,} to {segs_hi:,}. A label &ldquo;name +k&rdquo; covers k more '
-            f'dots under it; hover a dot for its values and per-part ratios.</div><div style="margin:.2rem 0">{leg}</div>'
-            '<div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
+            f'dots under it; hover a dot for its values and per-part ratios. <a href="#fig-2">Fig. 2</a> (under Table 1) shows '
+            'the GPU rows alone, with a wider time axis.</div>' + body)
 
 
 V2RES = Path("data/benchmarks/results/v2_full")  # ilogs-gpu-v2 against v1 in the same job (data/benchmarks/vllm_long_bench.py)
@@ -773,7 +785,7 @@ def table():
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + smol_notes() + profile_notes())
+            "</tbody></table></div>" + v1_notes() + v2_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True))
     return html, S
 
 

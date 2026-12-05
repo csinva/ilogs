@@ -1,4 +1,4 @@
-"""Render report 01's Fig. 2: mean compression ratio against mean zip time and against mean unzip time for every Table 5
+"""Render report 01's Fig. 3: mean compression ratio against mean zip time and against mean unzip time for every Table 5
 method: classical compressors, ilogs on CPU and ilogs on GPU in three colours. Reads the data of data/benchmarks/sec1_data.py
 (the CPU timing job, sizes and times measured together, plus the GPU vLLM run) and replaces the block between the tradeoff-fig
 markers in reports/01_runs.html.
@@ -137,7 +137,7 @@ def main():
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in COL.items())
-    fig = (f'{START}\n<figure id=fig-2><figcaption>Fig. 2. Compression ratio against zip time (left) and unzip time (right) for '
+    fig = (f'{START}\n<figure id=fig-3><figcaption>Fig. 3. Compression ratio against zip time (left) and unzip time (right) for '
            f'every method of <a href="#tab-5">Table 5</a>. CPU methods: one {E(env["cpu"])} CPU job with {env["cores_allowed"]} cores, '
            f'{env["torch_threads"]} torch threads for the language models (fp32); GPU: one {E(Z["config"]["gpu"])}, vLLM {Z["config"]["vllm"]} '
            f'in batch-invariant mode, bf16.</figcaption>'

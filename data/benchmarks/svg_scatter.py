@@ -1,6 +1,6 @@
 """Inline SVG scatter panel for the report generators: log-scale x, linear y, one coloured dot per point with a hover title,
 labels placed next to their dots (touching dots share one label, "name +k") without overlapping each other or other dots (leader lines when a label has to move away).
-Used by data/benchmarks/long_bench_table.py (report 01 Fig. 1); same look as Fig. 2 (data/benchmarks/fig_tradeoff.py).
+Used by data/benchmarks/long_bench_table.py (report 01 Fig. 1); same look as Fig. 3 (data/benchmarks/fig_tradeoff.py).
 """
 import html
 import math
@@ -10,21 +10,40 @@ E = html.escape
 STAR = " ".join(f"{r * math.sin(math.pi * k / 5):.2f},{-r * math.cos(math.pi * k / 5):.2f}" for k, r in ((k, 7 if k % 2 == 0 else 3) for k in range(10)))
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380):
-    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; star: a star); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines."""
+def _time_grid(lo, hi, gap=0.1):
+    """Round times (seconds) between 10^lo and 10^hi for a tight log axis, at least `gap` decades apart: [(seconds, label)]."""
+    cand = sorted({(m * u, f"{m:g} {n}") for n, u, ms in (("s", 1, (1, 2, 5, 10, 20, 30)), ("min", 60, (1, 2, 5, 10, 15, 20, 30, 45)),
+                                                          ("h", 3600, (1, 1.5, 2, 3, 4, 6, 8, 12, 16)),
+                                                          ("d", 86400, (1, 2, 3, 5, 7, 10, 14, 20, 30, 50, 100, 200)))
+                   for m in ms})
+    out = []
+    for v, lab in cand:
+        if lo <= math.log10(v) <= hi and (not out or math.log10(v) - math.log10(out[-1][0]) >= gap):
+            out.append((v, lab))
+    return out
+
+
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
+    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; star: a star); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
+    xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
     L, R, Tp, B = 46, 18, 26, 40
-    lo = math.floor(math.log10(min(p["x"] for p in pts)))
-    hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3)  # room for labels right of the slowest dot
+    if xfmt:
+        lo = math.log10(min(p["x"] for p in pts)) - 0.08
+        hi = math.log10(max(p["x"] for p in pts)) + 0.25  # room for labels right of the slowest dot
+    else:
+        lo = math.floor(math.log10(min(p["x"] for p in pts)))
+        hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3)  # room for labels right of the slowest dot
     ylo = math.floor(min(p["y"] for p in pts) / ystep) * ystep
     yhi = math.ceil(max(p["y"] for p in pts) / ystep + 0.4) * ystep  # room for labels above the best dot
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - (v - ylo) / (yhi - ylo)) * (H - Tp - B)  # noqa: E731
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
          f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>']
-    for e in range(lo, hi + 1):
-        x = X(10 ** e)
+    grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
+    for v_, lab in grid:
+        x = X(v_)
         o.append(f'<line x1="{x:.1f}" y1="{Tp}" x2="{x:.1f}" y2="{H - B}" stroke="var(--track)"/>'
-                 f'<text x="{x:.1f}" y="{H - B + 14}" text-anchor="middle" fill="var(--text-3)">{xtick(e)}</text>')
+                 f'<text x="{x:.1f}" y="{H - B + 14}" text-anchor="middle" fill="var(--text-3)">{lab}</text>')
     v = ylo
     while v <= yhi + 1e-9:
         o.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
