@@ -170,3 +170,36 @@ QAT buys a smaller container on top of the better loss, so the rate term (C1) ea
   K=100 dB +0.000003, K=1000 +0.00035, K=5000 +0.0017 (K=20000 cancelled). The diagonal quadratic model of the
   strict objective does not hold for single-code flips, and flips add order-0 code bits (+162 to +49,038 bits).
   Gate threshold was a gain of 0.0005 bits/token.
+
+### 2.8 Distillation and looping arms (`nt_ext.py`, 2026-12-06)
+Both arms use t1a_e8's schedule: continued QAT from the shipped weights, 8 epochs, cosine lr multiplier 0.2 -> 0.025,
+no checkpointing, full package. The code is opt-in. `nt_ext.py` is installed by `launch_x.py` / `score_x.py`, and
+`run_one_x.sh` and `nt_sweep_x.sbatch` are copies of `run_one.sh` and `nt_sweep.sbatch` that call them. Configs
+without `nt_distill` or `arch.nt_loop` run unchanged. Sweep: `sweeps/nt_x_full.txt` (smoke: `sweeps/nt_x_smoke.txt`).
+- **kd_e8**: loss = CE + alpha x KL(teacher || student) on the scored positions, with alpha 0.5 -> 0 linear in
+  fraction_done. Teacher = `runs/l4_cool8/model.tch`: bf16, frozen, same architecture, forward under no_grad on the
+  same micro-batch. Check: on the first step the KD path's CE equals the stock forward's loss exactly. During training,
+  KL is about 0.06 nats/token and the teacher's CE is 0.045 nats/token below the student's. Cost: +30 % per epoch on
+  the full stream (1780 s vs 1366 s; the contig1 smoke showed less).
+- **loop_e8**: 17 layers. KDA layer 8 runs twice with shared weights (sharing pattern [0..8,8,9..15]). The repeat
+  block has its own AttnRes queries (q_mix, q_mlp) and two output gains (gain = 10 x parameter, init 0), i.e. 386
+  extra floats. AttnRes blocks follow the original layer index, so the warm start computes the shipped function
+  exactly. Check: on contig1, `ckpt/loop8_init.tch` (from `nt_loop_init.py`) scores 1.1115563 vs shipped 1.111551
+  nats/token. End gains: attention -0.153, MLP +0.013. Cost: +5 % per epoch. Decode cost (`decode_flops.py`): +4.5 %
+  transformer FLOPs, +3.1 % decode CPU. The C++ engine hard-codes NL=16, so this is a GPU-only test.
+
+| run | strict bits/token | dS loss (x0.75) | order-0 code bytes (d) | dS container x2 | dS total |
+|---|---:|---:|---:|---:|---:|
+| t1a_e8 (reference) | 1.403258 | -82.9 KB | 3,637,156 (-36,173) | -72.3 KB | -155.2 KB |
+| kd_e8 | 1.403612 | -66.7 KB | 3,676,504 (+3,175) | +6.4 KB | -60.4 KB |
+| loop_e8 | 1.403471 | -73.1 KB | 3,636,656 (-36,673) | -71.8 KB (+1.5 KB of floats incl.) | -144.9 KB |
+
+Both arms do worse than t1a_e8.
+- **kd_e8**: loss is worse by 0.00035 bits/token. The codes also no longer shrink (+3 KB vs t1a's -36 KB), so
+  distillation from the cooled bf16 teacher costs about 95 KB against plain continued QAT. This agrees with fx2's
+  negative KD result.
+- **loop_e8**: loss is worse by 0.00021 bits/token and decode CPU rises by 3.1 %, so looping one KDA layer buys
+  nothing in 8 epochs. Not pursued.
+
+Cost: kd_e8 4.44 H100-h (4.10 training + 0.34 scoring), loop_e8 3.73 H100-h (3.39 + 0.35), smokes and the init
+check about 0.15 h. Total 8.3 H100-h (1.04 node-h). All runs were single-GPU P3 jobs.
