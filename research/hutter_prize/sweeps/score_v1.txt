@@ -1,0 +1,2 @@
+# score_v1: v1 checkpoint on the whole stream, with the cmix replay distributions (240 GB float16)
+w_v1	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/v1/model.tch --recipe training_recipes.cooldown --save-probs /data20/chandan.singh/hutter/probs/v1.f16

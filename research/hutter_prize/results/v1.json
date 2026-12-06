@@ -1,0 +1,109 @@
+{
+ "what": "v1 = q02_e16_lrh + fp32 tensors rounded to bf16 + exact unit-sort rewrite + int4 code model with 16-bit probabilities, shift 9",
+ "checkpoint": "/data20/chandan.singh/hutter/runs/v1/model.tch",
+ "build": "/data20/chandan.singh/hutter/build/v1/src_tree",
+ "compressor": "/data20/chandan.singh/hutter/build/v1/src_tree/run/cmix",
+ "compressor_md5": "f9b1cea8e7295f7f9427ec3dac44e2d1",
+ "weights_file": "/data20/chandan.singh/hutter/build/v1/weights/v1.tfwc2",
+ "weights_md5": "e99ec36526517c81f7ce473747e60443",
+ "parts": {
+  "record_build": {
+   "cmix_orig": 183940,
+   "comp_dict": 100096,
+   "comp_order": 201042,
+   "comp_tfweights": 2930652,
+   "header.dat": 16,
+   "cmix": 3415746
+  },
+  "q02_no_changes": {
+   "cmix_orig": 183940,
+   "comp_dict": 100096,
+   "comp_order": 201042,
+   "comp_tfweights": 2933415,
+   "header.dat": 16,
+   "cmix": 3418509
+  },
+  "v1": {
+   "cmix_orig": 184744,
+   "comp_dict": 100096,
+   "comp_order": 201042,
+   "comp_tfweights": 2838179,
+   "header.dat": 16,
+   "cmix": 3324077
+  }
+ },
+ "nats_per_token": {
+  "record": 0.9116055946587085,
+  "q02": 0.9070139128768221,
+  "v1": 0.907004742322677
+ },
+ "predicted_tokens": 586215331,
+ "v1_vs_record": {
+  "compressor_bytes": -91669,
+  "weights_per_copy_bytes": -92473,
+  "decoder_code_per_copy_bytes": 804,
+  "S_exact_part_bytes": -183338,
+  "transformer_code_bytes_at_passthrough_1": -486385,
+  "S_total_estimate_bytes_at_passthrough_1": -669723,
+  "S_total_estimate_pct_of_record": -0.667
+ },
+ "v1_vs_q02_no_changes": {
+  "compressor_bytes": -94432,
+  "weights_per_copy_bytes": -95236,
+  "decoder_code_per_copy_bytes": 804,
+  "S_exact_part_bytes": -188864,
+  "transformer_code_bytes_at_passthrough_1": -969,
+  "S_total_estimate_bytes_at_passthrough_1": -189833,
+  "S_total_estimate_pct_of_record": -0.189
+ },
+ "weights_steps_per_copy_bytes": {
+  "q02_base (stock coder)": 2933415,
+  "+ fp32 as bf16, stock coder (ENC_PLANE4)": -55910,
+  "+ exact rewrite (wc3 coder)": -9757,
+  "+ int4 model 16-bit shift 9": -27966,
+  "+ ENC_F32_BF16 (bf16 byte trees for the fp32 tensors)": -1603,
+  "v1": 2838179,
+  "v1 - q02_base": -95236
+ },
+ "coder_alternatives_v1_bytes": {
+  "v1_p16_s8.tfwc2": 2839339,
+  "v1_p16_s10.tfwc2": 2838218,
+  "v1_p15_s9.tfwc2": 2838530,
+  "v1_p15_s8.tfwc2": 2839484,
+  "v1_p14_s8.tfwc2": 2839804,
+  "v1_p12_s6.tfwc2": 2850240
+ },
+ "decoder_code": {
+  "cmix_orig_record": 183940,
+  "cmix_orig_v1": 184744,
+  "growth_upx_bytes": 804,
+  "note": "upx-ucl -9 packed binary, PGO build; the unmodified source rebuilt in build/v1/ref_tree is md5-identical to the record build"
+ },
+ "verification": {
+  "cpp_decode": "check/bin/test_weights_compressed_v1 weights/v1_ref.bin weights/v1.tfwc2: OK, 434 tensors, 39,588,806 payload bytes bit-identical to the export of runs/v1/model.tch",
+  "python_checks": "export(v1 checkpoint) == export(fp32bf16.tch) with units sorted; un-permuting gives export(fp32bf16.tch) bit for bit; python decode of v1.tfwc2 == export",
+  "cpp_inference": {
+   "tokens": 736991,
+   "pass_": true,
+   "sha256": {
+    "orig_bf16_base": "0e4947f56d26dc5d2b1a9d8b6675c821d00a8cf3f7c45c1dbf888a89a9f539c3",
+    "orig_q02_base": "c456124708e9eeb9e7620806f29071d58b7ce4619a3f8b1c8758c2d68740a84e",
+    "v1": "0e4947f56d26dc5d2b1a9d8b6675c821d00a8cf3f7c45c1dbf888a89a9f539c3"
+   },
+   "mean_loss": {
+    "bf16_base.tfwc2": 0.9454465789,
+    "q02_base.tfwc2": 0.9456551176,
+    "v1.tfwc2": 0.9454465789
+   }
+  },
+  "roundtrip_small": {
+   "input_bytes": 798768,
+   "input": "first 798,564 bytes of the stream -e feeds the predictor + 204 vocabulary bytes; cmix -n / -d --transformer, token indices as in enwik9",
+   "roundtrip_pass": true,
+   "compressed_bytes_v1": 60920,
+   "compressed_bytes_record_binary_shipped_weights": 61223,
+   "embedded_weights": "run/cmix -e extracts .tfweights byte-identical to weights/v1.tfwc2 and .decomp_bin == cmix_orig (checked on a run that then failed: -e segfaults on an enwik9 prefix, record build too)"
+  }
+ },
+ "not_measured": "archive size of enwik9 with v1 (needs the replay: sweeps/score_v1.txt then ilhp01_replay.sbatch TAG=v1); python GPU vs C++ probabilities are not bit-comparable (GPU numerics), the whole-stream GPU score of runs/v1/model.tch should reproduce fb_fp32bf16"
+}
