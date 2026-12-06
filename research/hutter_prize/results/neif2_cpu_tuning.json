@@ -1,0 +1,331 @@
+{
+ "note": "delta bytes vs control from exact per-byte coder cost; full_file_KB = slice pct x 82.549 MB; tune_* control ko_ctl (run alone per node), m_* control m_ctl (4 arms concurrently on one node, voyage-gpu-17); cpu_pct = user-time delta over the whole 0-28.5M run",
+ "arms": {
+  "tune_g0lo": {
+   "knob": "layer-0 gain x0.8",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514912,
+    "delta": 162,
+    "pct": 0.006,
+    "full_file_KB": 5.3
+   },
+   "slice1": {
+    "coded": 522293,
+    "delta": 41,
+    "pct": 0.008,
+    "full_file_KB": 6.4
+   },
+   "slice2": {
+    "coded": 648249,
+    "delta": 23,
+    "pct": 0.003,
+    "full_file_KB": 2.9
+   },
+   "cpu_user_pct": 0.31,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_g0hi": {
+   "knob": "layer-0 gain x1.25",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514981,
+    "delta": 232,
+    "pct": 0.009,
+    "full_file_KB": 7.6
+   },
+   "slice1": {
+    "coded": 522337,
+    "delta": 84,
+    "pct": 0.016,
+    "full_file_KB": 13.3
+   },
+   "slice2": {
+    "coded": 648315,
+    "delta": 89,
+    "pct": 0.014,
+    "full_file_KB": 11.3
+   },
+   "cpu_user_pct": -2.66,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_g1lo": {
+   "knob": "layer-1 gain x0.8",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514747,
+    "delta": -2,
+    "pct": -0.0,
+    "full_file_KB": -0.1
+   },
+   "slice1": {
+    "coded": 522290,
+    "delta": 38,
+    "pct": 0.007,
+    "full_file_KB": 6.0
+   },
+   "slice2": {
+    "coded": 648247,
+    "delta": 21,
+    "pct": 0.003,
+    "full_file_KB": 2.6
+   },
+   "cpu_user_pct": -2.64,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_g1hi": {
+   "knob": "layer-1 gain x1.25",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2515100,
+    "delta": 351,
+    "pct": 0.014,
+    "full_file_KB": 11.5
+   },
+   "slice1": {
+    "coded": 522287,
+    "delta": 35,
+    "pct": 0.007,
+    "full_file_KB": 5.5
+   },
+   "slice2": {
+    "coded": 648305,
+    "delta": 79,
+    "pct": 0.012,
+    "full_file_KB": 10.1
+   },
+   "cpu_user_pct": -3.16,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_elo": {
+   "knob": "end-learn lr x0.7",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2515538,
+    "delta": 789,
+    "pct": 0.031,
+    "full_file_KB": 25.9
+   },
+   "slice1": {
+    "coded": 522916,
+    "delta": 664,
+    "pct": 0.127,
+    "full_file_KB": 104.9
+   },
+   "slice2": {
+    "coded": 649022,
+    "delta": 795,
+    "pct": 0.123,
+    "full_file_KB": 101.3
+   },
+   "cpu_user_pct": -2.26,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_ehi": {
+   "knob": "end-learn lr x1.4",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514855,
+    "delta": 106,
+    "pct": 0.004,
+    "full_file_KB": 3.5
+   },
+   "slice1": {
+    "coded": 522278,
+    "delta": 26,
+    "pct": 0.005,
+    "full_file_KB": 4.1
+   },
+   "slice2": {
+    "coded": 648233,
+    "delta": 6,
+    "pct": 0.001,
+    "full_file_KB": 0.8
+   },
+   "cpu_user_pct": -2.98,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_dlo": {
+   "knob": "0.3 decay step x0.7",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514749,
+    "delta": 0,
+    "pct": 0.0,
+    "full_file_KB": 0.0
+   },
+   "slice1": {
+    "coded": 522252,
+    "delta": 0,
+    "pct": 0.0,
+    "full_file_KB": 0.0
+   },
+   "slice2": {
+    "coded": 648226,
+    "delta": 0,
+    "pct": 0.0,
+    "full_file_KB": 0.0
+   },
+   "cpu_user_pct": -1.52,
+   "code_bytes_unpacked": 0,
+   "verdict": "no effect"
+  },
+  "tune_dhi": {
+   "knob": "0.3 decay step x1.4",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514749,
+    "delta": 0,
+    "pct": 0.0,
+    "full_file_KB": 0.0
+   },
+   "slice1": {
+    "coded": 522252,
+    "delta": 0,
+    "pct": 0.0,
+    "full_file_KB": 0.0
+   },
+   "slice2": {
+    "coded": 648226,
+    "delta": 0,
+    "pct": 0.0,
+    "full_file_KB": 0.0
+   },
+   "cpu_user_pct": -4.08,
+   "code_bytes_unpacked": 0,
+   "verdict": "no effect"
+  },
+  "tune_tflr2": {
+   "knob": "tf column lr x2",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514846,
+    "delta": 97,
+    "pct": 0.004,
+    "full_file_KB": 3.2
+   },
+   "slice1": {
+    "coded": 522285,
+    "delta": 32,
+    "pct": 0.006,
+    "full_file_KB": 5.1
+   },
+   "slice2": {
+    "coded": 648263,
+    "delta": 37,
+    "pct": 0.006,
+    "full_file_KB": 4.7
+   },
+   "cpu_user_pct": -0.99,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "tune_tflr4": {
+   "knob": "tf column lr x4",
+   "control": "ko_ctl",
+   "head_0_13M": {
+    "coded": 2514903,
+    "delta": 154,
+    "pct": 0.006,
+    "full_file_KB": 5.1
+   },
+   "slice1": {
+    "coded": 522311,
+    "delta": 58,
+    "pct": 0.011,
+    "full_file_KB": 9.2
+   },
+   "slice2": {
+    "coded": 648306,
+    "delta": 80,
+    "pct": 0.012,
+    "full_file_KB": 10.1
+   },
+   "cpu_user_pct": -0.95,
+   "code_bytes_unpacked": 0,
+   "verdict": "worse on both slices"
+  },
+  "m_rma": {
+   "knob": "fxcm 560 per-context inputs removed",
+   "control": "m_ctl",
+   "head_0_13M": {
+    "coded": 2524867,
+    "delta": 10118,
+    "pct": 0.402,
+    "full_file_KB": 332.1
+   },
+   "slice1": {
+    "coded": 523679,
+    "delta": 1426,
+    "pct": 0.273,
+    "full_file_KB": 225.5
+   },
+   "slice2": {
+    "coded": 650023,
+    "delta": 1797,
+    "pct": 0.277,
+    "full_file_KB": 228.8
+   },
+   "cpu_user_pct": -2.14,
+   "code_bytes_unpacked": -576,
+   "verdict": "worse on both slices"
+  },
+  "m_rmc": {
+   "knob": "rma + direct, indirect models and SSE removed (match kept)",
+   "control": "m_ctl",
+   "head_0_13M": {
+    "coded": 2527940,
+    "delta": 13190,
+    "pct": 0.525,
+    "full_file_KB": 433.0
+   },
+   "slice1": {
+    "coded": 523795,
+    "delta": 1543,
+    "pct": 0.295,
+    "full_file_KB": 243.9
+   },
+   "slice2": {
+    "coded": 650186,
+    "delta": 1960,
+    "pct": 0.302,
+    "full_file_KB": 249.6
+   },
+   "cpu_user_pct": -3.86,
+   "code_bytes_unpacked": -2368,
+   "verdict": "worse on both slices"
+  },
+  "m_fxoff": {
+   "knob": "rma + fxcm final mix out of layer 1 from 21M",
+   "control": "m_ctl",
+   "head_0_13M": {
+    "coded": 2524867,
+    "delta": 10118,
+    "pct": 0.402,
+    "full_file_KB": 332.1
+   },
+   "slice1": {
+    "coded": 527525,
+    "delta": 5272,
+    "pct": 1.01,
+    "full_file_KB": 833.3
+   },
+   "slice2": {
+    "coded": 653009,
+    "delta": 4783,
+    "pct": 0.738,
+    "full_file_KB": 609.1
+   },
+   "cpu_user_pct": -2.48,
+   "code_bytes_unpacked": -576,
+   "verdict": "worse on both slices"
+  }
+ },
+ "timing_noise": "tune_* arms do the same work as ko_ctl, yet their user time differs by -4.1..+0.3% (different nodes/load): CPU deltas under ~4% are noise. m_* arms shared one node (comparable to each other, ~1.6x slower than solo)."
+}
