@@ -72,7 +72,7 @@ MFU_RUNS = [(2656151, "varlen_B3_old", "cuDNN varlen, B 3 (round 1 best; referen
 MFU_PROFILE = (2656156, "fa4_B3_8gpu")
 PREV_PILOT = 2656179  # second pilot (with PairLogs, looser overlap filter): its gains are quoted in the summary
 R2_PILOT = 2656298  # round 2 pilot: the 26 agent-log sources of round 2, no general text (compared with the round 3 pilot in Table 1)
-PILOT_RESUMES = [2656818]  # jobs that resumed the pilot after a P4 preemption (same run dir)
+PILOT_RESUMES = [2656818, 2657639, 2657958]  # jobs that resumed the pilot after a P4 preemption (same run dir)
 PILOT_JOB = 2656665  # round 3 pilot (reports/slurm_scripts/il02_ft_pilot.sbatch): 40 agent-log sources + 20% FineWeb-Edu; elapsed time from sacct
 GEN_CAP = 1124012077  # FineWeb-Edu training-token cap: 0.25 x the agent-log training tokens, so general text is 20% of the mix
 
@@ -197,7 +197,7 @@ def render(st, b):
     best8 = R["bench_2654695/varlen_B3_8gpu"]
     ck = b["check"]
     pil = b.get("pilot")
-    jobs = JOBS + ([(PILOT_JOB, "il02-ft-pilot", pil["elapsed_s"], 8, f"pilot fine-tune, {pil['last_step']:,} steps, {pil['data']['train_tokens'] / 1e9:.2f}B tokens, evals every 1,000 steps")] if pil else [])
+    jobs = JOBS + ([(PILOT_JOB, "il02-ft-pilot", pil["elapsed_s"], 8, f"round 3 pilot fine-tune, {pil['last_step']:,} steps, {pil['data']['train_tokens'] / 1e9:.2f}B tokens, evals every 1,000 steps; time of {1 + len(PILOT_RESUMES)} parts (jobs {', '.join(map(str, PILOT_RESUMES))} resumed it after P4 preemptions)")] if pil else [])
     node_h = sum(sec * g / 8 for _, _, sec, g, _ in jobs) / 3600
 
     # Table 2: corpus per source
@@ -344,18 +344,29 @@ def render(st, b):
         early = statistics.mean((e0[k] / e1k[k] - 1) / (e0[k] / e1[k] - 1) for k in agent if e0[k] / e1[k] - 1 > 0.05)
         hi = [k for k in keys if e1[k] > 1.5]
         b64s = b.get("base64_share", {})
-        hi_txt = " and ".join(k.replace("bench_", "report 01 ").replace("val_", "val ")
-                              + (f" ({b64s[k]:.0%} of characters in base64 runs of 200+ characters)" if k in b64s else "") for k in hi)
+        nm = lambda k: k.replace("bench_", "Report 01 ").replace("val_", "val ")
+        hi_b64 = [k for k in hi if b64s.get(k, 0) > 0.1]
+        hi_oth = [k for k in hi if k not in hi_b64]
+        hi_txt = (" and ".join(f"{nm(k)} ({b64s[k]:.0%} of characters in base64 runs of 200+ characters)" for k in hi_b64)
+                  + (" stays" if len(hi_b64) == 1 else " stay") + " above 1.5 bits per byte before and after: base64 is close to incompressible for a text model"
+                  " (6 bits per character at best), so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead."
+                  if hi_b64 else "")
+        if hi_oth:
+            hi_txt += f" {', '.join(nm(k) for k in hi_oth)} also stay above 1.5 bits per byte."
+        topa = [k for k in top if k[4:] in C.SOURCES]
+        g2a = b.get("r2_pilot", {}).get("evals", [])
+        gen_txt = ""
+        if len(g2a) > 1 and "val_fineweb_edu" in gain:
+            q = {k: g2a[0][k] / g2a[-1][k] - 1 for k in ("bench_loghub", "bench_enwik8")}
+            gen_txt = (f" With FineWeb-Edu at {gen:.0%} of the tokens, the drop on Loghub and enwik8 is about half that of the round 2 pilot ({q['bench_loghub']:+.1%}, {q['bench_enwik8']:+.1%}),"
+                       f" the FineWeb-Edu validation split itself stays at {gain['val_fineweb_edu']:+.1%}, and the agent-log gains are not reduced.")
         pil_ana = (f"<li><b>The pilot fine-tune helps most where the base model knew the format least.</b> The largest gains are on "
-                   f"{', '.join(f'{k[4:]} ({gain[k]:+.0%})' for k in top[:3])}, structured agent logs with repeated templates; the smallest on "
-                   f"{', '.join(f'{k[4:]} ({gain[k]:+.0%})' for k in top[-3:])}. The report 01 agent-log benchmarks gain "
+                   f"{', '.join(f'{k[4:]} ({gain[k]:+.0%})' for k in topa[:3])}, structured agent logs with repeated templates; the smallest on "
+                   f"{', '.join(f'{k[4:]} ({gain[k]:+.0%})' for k in topa[-3:])}. The report 01 agent-log benchmarks gain "
                    f"{min(gain[k] for k in agent):.0%} to {max(gain[k] for k in agent):.0%} in ratio; on average {early:.0%} of their final gain was reached by step {e1k['step']:,}, "
                    f"and the last {e1['step'] - ep['step']:,} steps (learning rate decayed to 10%) changed them by {late:+.1%}. Whether more data helps needs a longer run "
                    f"with a fresh schedule. Loghub and enwik8 are not agent logs and get worse "
-                   f"({gain['bench_loghub']:+.1%}, {gain['bench_enwik8']:+.1%}). "
-                   f"{hi_txt} "
-                   f"stay above 1.5 bits per byte before and after: base64 is close to incompressible for a text model (6 bits per character at best), "
-                   f"so ilogs could detect such runs and store them with a plain base64 decoder plus a byte coder instead (<a href=\"#tab-11\">Table 11</a>).</li>")
+                   f"({gain['bench_loghub']:+.1%}, {gain['bench_enwik8']:+.1%}).{gen_txt} {hi_txt} (<a href=\"#tab-11\">Table 11</a>)</li>")
         pil_txt = f"""<h3 id=sec-4-2>4.2 Pilot fine-tune</h3>
 <p>Job {PILOT_JOB} (<code>reports/slurm_scripts/il02_ft_pilot.sbatch</code>): one pass over {pil['data']['train_tokens'] / 1e9:.2f}B tokens from
 {len(pil['data']['sources']) - ('fineweb_edu' in pil['data']['sources'])} agent-log sources, each capped at 150M tokens (whole sessions, seeded), plus
@@ -547,7 +558,8 @@ against transformers and against each other (<code>check_model.py</code>).</p>
 </ol>
 
 <h2 id=sec-6>6. Next steps</h2>
-<ul>
+<ul><li><b>Speed through the next fine-tune</b>: a design written with a Claude Fable 5.2 agent (<code>research/spec_finetune/design.md</code>, with probes and a round simulator) ranks a confidence-based stop rule for speculative unzip (no training, same bytes), local/global attention trained from step 0, and 4,096 log-specific token merges above a learned draft head, whose first probes reached only 36% to 44% top-1. It proposes 6 small experiments (about 2.3 node-hours) before a 15B-token run.</li>
+
 <li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_{PILOT_JOB}/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-11">Table 11</a>.</li>
 <li><b>Longer runs and the mixture</b>: the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus and flattened by its end at the decayed learning rate; next, 10-20B tokens (5-10 node-hours, needs approval), and caps tuned per source (fewer tokens for the sources the model already codes well, more real sessions and swarms).</li>
 <li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), then Open-SWE-Traces or CoderForge for scale; write to AI Digest for permission to use AI Village. (The full forum swarm and pybot runs were downloaded after the user approved going over the 100 GB budget.)</li>
