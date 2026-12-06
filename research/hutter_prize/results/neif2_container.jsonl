@@ -2,3 +2,4 @@
 {"run": "t1a_e8", "code_bytes_order0": 3637156, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -36173, "dS_container_x2": -72346, "dS_loss_pt075": -82872, "dS_total_est": -155218}
 {"run": "t1a_hi_e8", "code_bytes_order0": 3685305, "shipped_code_bytes_order0": 3673329, "d_code_bytes": 11976, "dS_container_x2": 23952, "dS_loss_pt075": -49228, "dS_total_est": -25276}
 {"run": "t2_e8", "code_bytes_order0": 3557397, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -115932, "dS_container_x2": -231864, "dS_loss_pt075": -20935, "dS_total_est": -252799}
+{"run": "win3072_e4", "code_bytes_order0": 3656757, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -16572, "dS_container_x2": -33144, "dS_loss_pt075": -217208, "dS_total_est": -250352, "decode_cpu_est_pct": 8.4}
