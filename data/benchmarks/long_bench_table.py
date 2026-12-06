@@ -130,7 +130,7 @@ def load_classical():
 
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
          "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8", "cpu_v1": "ilogs-cpu-v1"}
-COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "v3": "#f2a600", "smol": "#ee7fac"}  # Fig. 3's colours; v2: palette violet; v3: palette yellow; smol: palette magenta
+COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "v3": "#f2a600", "v4": "#ec4647", "v5": "#00b894", "smol": "#ee7fac"}  # Fig. 3's colours; v2: palette violet; v3: palette yellow; v4: palette red; smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -244,7 +244,25 @@ def figure(S, gpu_only=False):
                 per.setdefault(("v3", f"v3 {sg:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                 g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                 g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
-    latest = "v3" if any(k[0] == "v3" for k in per) else "v2"
+    V4 = load_v4()
+    for part in PARTS:
+        for sg in sorted({k[1] for k in V4}, reverse=True):
+            best = v4_best(V4, part, sg)
+            if best:
+                g = best[0]; nb = sum(f["bytes"] for f in g["files"].values())
+                per.setdefault(("v4", f"v4 {sg:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
+                                                                g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
+                                                                g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
+    V5 = load_v5()
+    for part in PARTS:
+        for sg in sorted({k[1] for k in V5}, reverse=True):
+            best = v5_best(V5, part, sg)
+            if best:
+                g = best[0]; nb = sum(f["bytes"] for f in g["files"].values())
+                per.setdefault(("v5", f"v5 {sg:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
+                                                                g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
+                                                                g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
+    latest = next((v for v in ("v5", "v4", "v3") if any(k[0] == v and len(d) == len(PARTS) for k, d in per.items())), "v2")
     for part in PARTS:
         for (pp, sg), g, prec in [(k, v, prec) for tag, prec in SMOLS for k, v in load_model(tag).items()]:
             if pp == part:
@@ -254,6 +272,8 @@ def figure(S, gpu_only=False):
                                                                        g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
     what = {"smol": "SmolLM2-135M on one H100 (vLLM batch-invariant, Triton attention; bf16 unless the label says FP8)", "v2": f"ilogs-gpu-v2 ({GPU_NAME}, one H100; speculation on per part where faster)",
             "v3": f"ilogs-gpu-v3 ({GPU_NAME}, one H100; speculation on per part where faster)",
+            "v4": f"ilogs-gpu-v4 ({GPU_NAME}, one H100, dedup; speculation on per part where faster)",
+            "v5": f"ilogs-gpu-v5 ({GPU_NAME}, one H100, dedup, hoist; speculation on per part where faster)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     pts = []
@@ -268,7 +288,14 @@ def figure(S, gpu_only=False):
         star = kind == latest  # only the latest version is a star
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
-        pts.append(dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star))
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star)
+        if gpu_only:  # Fig. 2: one line per segment length through the versions, labelled once with the length
+            sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
+            smol = kind == "smol"
+            order = (1 if "FP8" in label else 0) if smol else {"gpu": 0, "spec": 1, "v2": 2, "v3": 3, "v4": 4, "v5": 5}[kind]
+            pt.update(gord=order, group=("smol" if smol else "qwen", sg), glabel=f"{sg:,}" + ("" if ok else " (round trip failed)"),
+                      gcolor=COL["smol"] if smol else "var(--text-3)", gdash=smol)
+        pts.append(pt)
     if not pts:
         return ""
     nseg = [g["batch"]["segments"] for g in G.values()] or [0]
@@ -280,7 +307,9 @@ def figure(S, gpu_only=False):
                   for k, c in (() if gpu_only else (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
                                (f"{GPU_NAME} on one H100, segments in one batch", COL["gpu"]),
                                ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])) +
-                               ((("ilogs-gpu-v3 (same model and bytes)", COL["v3"]),) if latest == "v3" else ()) +
+                               ((("ilogs-gpu-v3 (same model and bytes)", COL["v3"]),) if any(p["color"] == COL["v3"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v4 (v3 + dedup, same model)", COL["v4"]),) if any(p["color"] == COL["v4"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v5 (v4 + hoist, same model)", COL["v5"]),) if any(p["color"] == COL["v5"] for p in pts) else ()) +
                                ((("SmolLM2-135M on one H100 (bf16; FP8 where labelled)", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("star") for p in pts):
         leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
@@ -296,11 +325,11 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 and ilogs-gpu-v3; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2, ilogs-gpu-v3, ilogs-gpu-v4 and ilogs-gpu-v5; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
-                'Labels name the segment length; &ldquo;+k&rdquo; covers k more dots under a label; hover for values.</div>' + body)
+                'Lines join the rows of one segment length, from ilogs-gpu-v1 (labelled with the segment length) through v2, v3, v4 and v5 (gray, Qwen3-0.6B-Base) or from bf16 to FP8 (dashed magenta, SmolLM2-135M); hover for values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
@@ -352,7 +381,7 @@ def v2_rows(ncol_part):
     return ver_rows(ncol_part, load_v2(), v2_best, head, "v2n3", "v1b")
 
 
-def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None):
+def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None, ref="v1 in the same job"):
     """Table 1 block of one version (v2_rows, v3_rows). cmp: (tag, name) of an earlier version run in the same job, whose
     unzip speed the hover text compares with."""
     segs = sorted({k[1] for k in V}, reverse=True)
@@ -372,7 +401,7 @@ def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None):
             same = all(r["files"][k].get("sha256") == b["files"][k].get("sha256") for k in r["files"])
             fz, fu = r["batch"]["zip_s"] / b["batch"]["zip_s"], r["batch"]["unzip_s"] / b["batch"]["unzip_s"]  # same job
             ratio = a["ratio"] * gm([f["ratio"] for f in r["files"].values()]) / gm([f["ratio"] for f in b["files"].values()])
-            info = f"; {1 / fz:.2f}x zip and {1 / fu:.2f}x unzip speed of v1 in the same job; {mode}; {r['batch']['segments']} segments"
+            info = f"; {1 / fz:.2f}x zip and {1 / fu:.2f}x unzip speed of {ref}; {mode}; {r['batch']['segments']} segments"
             c = V.get((p, sg, cmp[0])) if cmp else None
             cs = V.get((p, sg, cmp[2])) if cmp else None  # this version with spec8, as the earlier one
             if c and cs and c["slurm_job"] == cs["slurm_job"]:
@@ -387,7 +416,7 @@ def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None):
                 n3_wins |= gu < fu
                 st = q.get("n3_stats") or {}
                 n3cells += rel3(p, rq, a["zip"] * gz, a["unzip"] * gu,
-                                f"; {1 / gu:.2f}x unzip speed of v1 in the same job; {st.get('n3_segments', '?')} segments, "
+                                f"; {1 / gu:.2f}x unzip speed of {ref}; {st.get('n3_segments', '?')} segments, "
                                 f"simulated steps {st.get('uniform_steps', '?')} to {st.get('n3_steps', '?')}")
             else:
                 n3cells += ["<td class=sub></td>"] * 3
@@ -424,6 +453,88 @@ def v3_best(V, part, seg):
         return None
     _, r, b, mode = max(cand, key=lambda c: c[0])
     return r, b, mode
+
+
+V4RES = Path("data/benchmarks/results/v4_full")  # ilogs-gpu-v4 against v1 and v3 in the same job (data/benchmarks/vllm_long_bench.py)
+
+
+def load_v4():
+    """{(part, segment, tag): result} of the full-benchmark v4 runs, one job per segment length with tags v1, v3 (spec8),
+    v3plain, v3n3, v4 (spec8, dedup), v4plain (dedup, no speculation) and v4n3 (spec8, dedup, eq-rounds)."""
+    out = {}
+    for f in V4RES.glob("*.json"):
+        r = json.loads(f.read_text())
+        out[(r["part"], r["segment"], r["tag"])] = r
+    return out
+
+
+def v4_best(V, part, seg):
+    """The expected best ilogs-gpu-v4 run (speculation on or off, whichever unzips faster against v1 in the same job)."""
+    cand = []
+    for tag, mode in (("v4plain", "speculation off"), ("v4", "speculation on")):
+        r, b = V.get((part, seg, tag)), V.get((part, seg, "v1"))
+        if r and b and r["slurm_job"] == b["slurm_job"] and r["batch"]["roundtrip"]:
+            cand.append((b["batch"]["unzip_s"] / r["batch"]["unzip_s"], r, b, mode))
+    if not cand:
+        return None
+    _, r, b, mode = max(cand, key=lambda c: c[0])
+    return r, b, mode
+
+
+def v4_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v4</b> = v3 + <code>dedup</code> (long repeats become copies before the model; new bytes); + "
+            "<code>spec8</code> where the row says (<a href='#v4-notes'>notes</a>)")
+    return ver_rows(ncol_part, load_v4(), v4_best, head, "v4n3", "v1", cmp=("v3", "v3", "v4"))
+
+
+V5RES = Path("data/benchmarks/results/v5_full")  # ilogs-gpu-v5 against v4 in the same job (data/benchmarks/vllm_long_bench.py)
+
+
+def _v1_via_v4(V4, Vn, part, seg, tag):
+    """A v1 reference for a run of the v5 jobs, which have no v1 run: v4_full's v1 run with its times scaled by v4 (tag)
+    in the v5 job over v4 (tag) in the v4 job, so the v5 rows chain v5/v4 (same job) onto v4/v1 (same job)."""
+    b, o, n = V4.get((part, seg, "v1")), V4.get((part, seg, tag)), Vn.get((part, seg, tag))
+    if not (b and o and n and b["slurm_job"] == o["slurm_job"] and o["batch"]["roundtrip"] and n["batch"]["roundtrip"]):
+        return None
+    bt = dict(b["batch"], zip_s=b["batch"]["zip_s"] * n["batch"]["zip_s"] / o["batch"]["zip_s"],
+              unzip_s=b["batch"]["unzip_s"] * n["batch"]["unzip_s"] / o["batch"]["unzip_s"])
+    return dict(b, batch=bt, slurm_job=n["slurm_job"])
+
+
+def load_v5():
+    """{(part, segment, tag): result} of the full-benchmark v5 runs, one job per segment length with tags v4 (spec8),
+    v4n3, v4plain, v5 (spec8, spec_chunk), v5n3 and v5plain, plus derived v1 references (tags v1, v1n3; _v1_via_v4)."""
+    out = {}
+    for f in V5RES.glob("*.json"):
+        r = json.loads(f.read_text())
+        out[(r["part"], r["segment"], r["tag"])] = r
+    V4 = load_v4()
+    for (p, sg) in {(k[0], k[1]) for k in out}:
+        for ref, tag in (("v1", "v4"), ("v1plain", "v4plain"), ("v1n3", "v4n3")):
+            b = _v1_via_v4(V4, out, p, sg, tag)
+            if b:
+                out[(p, sg, ref)] = b
+    return out
+
+
+def v5_best(V, part, seg):
+    """The expected best ilogs-gpu-v5 run (speculation on or off, whichever unzips faster against the derived v1)."""
+    cand = []
+    for tag, ref, mode in (("v5plain", "v1plain", "speculation off"), ("v5", "v1", "speculation on")):
+        r, b = V.get((part, seg, tag)), V.get((part, seg, ref))
+        if r and b and r["slurm_job"] == b["slurm_job"] and r["batch"]["roundtrip"]:
+            cand.append((b["batch"]["unzip_s"] / r["batch"]["unzip_s"], r, b, mode))
+    if not cand:
+        return None
+    _, r, b, mode = max(cand, key=lambda c: c[0])
+    return r, b, mode
+
+
+def v5_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v5</b> = v4 + <code>hoist</code>, columnar copies, lighter framing and one logits chunk per "
+            "speculative step (new bytes); + <code>spec8</code> where the row says (<a href='#v5-notes'>notes</a>)")
+    return ver_rows(ncol_part, load_v5(), v5_best, head, "v5n3", "v1n3", cmp=("v4", "v4", "v5"),
+                    ref="v1 (v5 over v4 in the same job, times v4 over v1 in the v4 job)")
 
 
 def v3_rows(ncol_part):
@@ -647,6 +758,36 @@ def v1_notes():
             + common + cpu + gpu + "</ul></details>")
 
 
+def v5_notes():
+    """Collapsed block under Table 1: what ilogs-gpu-v5 adds to v4 (ilogs/versions.py)."""
+    return ("<details id=v5-notes><summary>ilogs v5: what ilogs-gpu-v5 adds to ilogs-gpu-v4</summary><p>Defined in "
+            "<code>ilogs/versions.py</code> (code in <code>ilogs/hoist.py</code>, <code>ilogs/dedup.py</code> and "
+            "<code>ilogs/vllm_coder.py</code>). Same model, GPU count and engine as v4, no fine-tuning; the bytes change. "
+            "<b><code>hoist</code></b>: in text whose non-empty lines are all JSON, every string value of at least 64 characters "
+            "is replaced by a marker and coded after the structure in decoded form (no JSON escapes); other text is unchanged and "
+            "the transform is checked to invert exactly. <b>Columnar copies</b>: the gaps, distances and lengths of "
+            "<code>dedup</code>&rsquo;s copies are LZMA2 streams of their own. <b>frame2</b>: segment token counts are not "
+            "stored when every segment but the last is full. <b>spec_chunk</b>: vLLM&rsquo;s rejection sampler normally splits "
+            "a speculative step&rsquo;s logits into chunks of 2<sup>30</sup> bytes (1,766 rows of Qwen3&rsquo;s vocabulary), "
+            "and the coder ran once per chunk; one chunk per step gives the same bytes faster, with GPU memory utilization 0.85 for "
+            "the extra copy. v5 rows are measured against v4 in the same jobs (no v1 run), so their times chain v5/v4 onto "
+            "v4/v1 of the v4 jobs (<a href=\"01b_improvements.html#sec-7\">report 01b Sec. 7</a>).</p></details>")
+
+
+def v4_notes():
+    """Collapsed block under Table 1: what ilogs-gpu-v4 adds to v3 (ilogs/versions.py)."""
+    return ("<details id=v4-notes><summary>ilogs v4: what ilogs-gpu-v4 adds to ilogs-gpu-v3</summary><p>Defined in "
+            "<code>ilogs/versions.py</code> (code in <code>ilogs/dedup.py</code>, <code>ilogs/native/dedup.c</code> and "
+            "<code>ilogs/vllm_coder.py</code>). Same model, GPU count and engine as v3, no fine-tuning; the bytes change. "
+            "<b><code>dedup</code></b>: before segmentation every repeat of at least M tokens (24 at segments of up to 2,048 tokens; "
+            "32 at longer ones, or 128 when the source is already in the segment&rsquo;s context) becomes a copy (gap, distance, "
+            "length; varints compressed with LZMA2, stored after the input&rsquo;s token count), so the LLM codes fewer tokens. Unzip "
+            "decodes the remaining segments in one batch as before and expands the copies on the CPU. An input where "
+            "<code>dedup</code> would remove less than 5% of its tokens keeps them all. Measured against v1 and v3 in the same jobs, "
+            'with the experiments that were not integrated (<code>traffic-cuts</code>, <code>match-mix</code>, '
+            '<code>kv-snap</code>, <code>slide-evict</code>) in <a href="01b_improvements.html#sec-6">report 01b Sec. 6</a>.</p></details>')
+
+
 def v3_notes():
     """Collapsed block under Table 1: what ilogs-gpu-v3 adds to v2 (ilogs/versions.py), one shorthand per change."""
     li = lambda name, text: f"<li><b><code>{name}</code></b>: {text}</li>"
@@ -809,8 +950,10 @@ def table():
     grows, gjobs = gpu_rows(3)
     vrows, vjobs = v2_rows(3)
     v3rows, v3jobs = v3_rows(3)
+    v4rows, v4jobs = v4_rows(3)
+    v5rows, v5jobs = v5_rows(3)
     srows, sjobs = smol_rows(3)
-    grows = grows + v3rows + vrows + srows
+    grows = grows + v5rows + v4rows + v3rows + vrows + srows
     C = load_classical()
     crows = []
     for m in CLASSICAL:
@@ -832,7 +975,7 @@ def table():
                 f"<tbody{' class=shut' if shut else ''}>" + "".join(rows) + "</tbody><tbody>")
 
     def groups(rows):
-        """Split rows at their separator rows (<tr class=sep><td ...>title</td></tr>) into open collapsible groups."""
+        """Split rows at their separator rows (<tr class=sep><td ...>title</td></tr>) into collapsed groups."""
         out, cur = [], None
         for r in rows:
             if r.startswith("<tr class=sep>"):
@@ -842,7 +985,7 @@ def table():
                 out.append([None, [r]])
             else:
                 cur[1].append(r)
-        return [fold(t, rs, shut=False) if t is not None else "".join(rs) for t, rs in out]
+        return [fold(t, rs) if t is not None else "".join(rs) for t, rs in out]
     body = groups(grows) + ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once", crows)] if crows else []) + \
         [fold("SmolLM2-135M on CPU, one input at a time", body)]
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
@@ -851,10 +994,10 @@ def table():
             "</tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th>" * len(PARTS) + "</tr></thead>")
     ok = "every round trip passes" if all(x["ok"] for x in S.values()) else "<b>some round trips failed</b>"
     li = [
-        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>): <b>ilogs-gpu-v1</b> is "
+        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>, <a href=\"#v4-notes\">v4 notes</a>, <a href=\"#v5-notes\">v5 notes</a>): <b>ilogs-gpu-v1</b> is "
         f"{GPU_NAME} with minified JSON and no speculative unzip, segment length {GREF:,} by default; <b>ilogs-cpu-v1</b> is "
         "SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; <b>ilogs-gpu-v2</b> (violet) and <b>ilogs-gpu-v3</b> "
-        "(yellow stars in <a href=\"#fig-1\">Fig. 1</a>) have v1&rsquo;s bytes with faster zip and unzip. Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
+        "(yellow) have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> (red stars in <a href=\"#fig-1\">Fig. 1</a>) adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> (aqua) adds <code>hoist</code> and lighter copies and framing. Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
         "<b>Speculative unzip rows</b> add n-gram drafts of up to 8 tokens verified per unzip step (<a href=\"#sec-3-3\">Sec. 3.3</a>), "
         "measured on the stored JSON against the plain run of the same job; that speed-up is applied to the v1 row above (bytes and zip "
         "unchanged). Shown only where speculation was faster for some part (&ldquo;off&rdquo; elsewhere). " + spec_sentence(),
@@ -886,13 +1029,13 @@ def table():
            f"The top row (ilogs-gpu-v1, {GREF:,}-token segments) gives absolute values; every other cell is the change against it "
            "(blue: higher ratio or faster, red: lower or slower, gray 0%: unchanged; times change by 10x or more as &times;N slower or "
            "&divide;N faster; hover for the absolute value). "
-           "v2, v3, speculation and <code>eq-rounds</code> rows apply their speed-up over v1 in the same slurm job to the v1 row of their "
+           "v2 to v5, speculation and <code>eq-rounds</code> rows apply their speed-up over v1 in the same slurm job to the v1 row of their "
            "segment length. Click a group&rsquo;s gray header row to show or hide it. "
            "<details style=\"display:inline\"><summary style=\"display:inline;cursor:pointer;color:var(--link,#257de0)\">Setup of each group</summary>"
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True))
+            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True))
     return html, S
 
 

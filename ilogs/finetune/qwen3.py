@@ -57,7 +57,7 @@ class LoRALinear(nn.Module):
             from .kernels import fp8_linear
             y = fp8_linear(x, self.weight, *self.fp8, mode=self.fp8_mode)
         else:
-            y = F.linear(x, self.weight)
+            y = F.linear(x, self.weight.to(x.dtype))
         if self.r:
             y = y + F.linear(F.linear(x, self.lora_A.to(x.dtype)), (self._bd() * self.scale).to(x.dtype))
         return y
@@ -66,7 +66,7 @@ class LoRALinear(nn.Module):
         """[W_i + scale B_i A_i for each projection] in bf16."""
         Ws = self.weight.split(self.outs)
         if not self.r:
-            return list(Ws)
+            return [W.to(torch.bfloat16) for W in Ws]
         As, Bs = self.lora_A.split(self.r), self.lora_B.split(self.outs)
         return [(W.float() + self.scale * B.float() @ A.float()).to(torch.bfloat16) for W, A, B in zip(Ws, As, Bs)]
 
@@ -79,7 +79,7 @@ class RMSNorm(nn.Module):
 
     def forward(self, x):
         xf = x.float()
-        return (xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + self.eps)).to(x.dtype) * self.weight
+        return (xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + self.eps)).to(x.dtype) * self.weight.to(x.dtype)
 
 
 ROPE_OUTSIDE = os.environ.get("ILOGS_ROPE_OUTSIDE", "1") == "1"
@@ -172,11 +172,26 @@ class Qwen3LoRA(nn.Module):
     def lora_parameters(self):
         return [p for n, p in self.named_parameters() if "lora_" in n]
 
+    def enable_full_ft(self):
+        """Train every layer weight and norm (fp32 master copies, bf16 compute); the tied embedding / LM head stays frozen.
+        Used to heal a pruned model (keep= in load), where low-rank adapters cannot replace whole layers."""
+        for layer in self.layers:
+            for mod in layer.modules():
+                if isinstance(mod, (LoRALinear, RMSNorm)):
+                    mod.weight = nn.Parameter(mod.weight.data.float(), requires_grad=True)
+        self.norm.weight = nn.Parameter(self.norm.weight.data.float(), requires_grad=True)
 
-def load(model_dir, r=64, alpha=64, device="cuda", attn="flex"):
+    def trainable_parameters(self):
+        return [p for p in self.parameters() if p.requires_grad]
+
+
+def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
+    """keep: original layer indices to keep (layer pruning); None = all."""
     from safetensors.torch import load_file
     model_dir = Path(model_dir)
     config = json.loads((model_dir / "config.json").read_text())
+    keep = list(range(config["num_hidden_layers"])) if keep is None else sorted(keep)
+    config = dict(config, num_hidden_layers=len(keep), kept_layers=keep)
     with torch.device("meta"):
         m = Qwen3LoRA(config, r, alpha, attn)
     m = m.to_empty(device=device)
@@ -186,7 +201,7 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex"):
     with torch.no_grad():
         m.embed.copy_(sd["model.embed_tokens.weight"]); m.norm.weight.copy_(sd["model.norm.weight"])
         for i, layer in enumerate(m.layers):
-            p = f"model.layers.{i}."
+            p = f"model.layers.{keep[i]}."
             for g, names in GROUPS.items():
                 getattr(layer, g).weight.copy_(torch.cat([sd[p + ("self_attn." if n in ATTN else "mlp.") + n + ".weight"]
                                                          for n in names]))
@@ -216,10 +231,20 @@ def merge_and_save(m, src_dir, out_dir):
             sd[p + "post_attention_layernorm.weight"] = layer.post_attention_layernorm.weight.data
             sd[p + "self_attn.q_norm.weight"] = layer.q_norm.weight.data
             sd[p + "self_attn.k_norm.weight"] = layer.k_norm.weight.data
+    sd = {k: (v.to(torch.bfloat16) if v.dtype == torch.float32 else v) for k, v in sd.items()}
     save_file({k: v.detach().contiguous().cpu() for k, v in sd.items()}, str(out / "model.safetensors"), metadata={"format": "pt"})
     for f in os.listdir(src_dir):
         if not f.endswith(".safetensors") and os.path.isfile(os.path.join(src_dir, f)):
             shutil.copy(os.path.join(src_dir, f), out / f)
+    cfg = json.loads((out / "config.json").read_text())  # pruned model: layer count (and per-layer lists) of the kept stack
+    n = len(m.layers)
+    cfg["num_hidden_layers"] = n
+    cfg["max_window_layers"] = min(cfg.get("max_window_layers", n), n)
+    if isinstance(cfg.get("layer_types"), list):
+        cfg["layer_types"] = cfg["layer_types"][:n]
+    if m.config.get("kept_layers") is not None and len(m.config["kept_layers"]) != json.loads(open(os.path.join(src_dir, "config.json")).read())["num_hidden_layers"]:
+        cfg["ilogs_kept_layers"] = m.config["kept_layers"]
+    (out / "config.json").write_text(json.dumps(cfg, indent=2))
 
 
 # ------------------------------------------------------------------ attention masks
@@ -296,3 +321,47 @@ def fused_ce(h, W, y, chunk=4096):
         if scaled_exp_lce_supported(h2, W, c, "sum"):
             return scaled_exp_linear_cross_entropy(h2, W, y2, c, reduction="sum")
     return FusedCE.apply(h2, W, y2, chunk)
+
+
+# ------------------------------------------------------------------ fused chunked distillation loss (pruned-model healing)
+@torch.compile(dynamic=False)
+def _kd_chunk(h, ht, W, y, alpha):
+    """Student h, teacher ht [n, d] bf16, tied W [V, d], labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
+    Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16). dL/dlogits = p - q."""
+    logits = (h @ W.t()).float()
+    lse = torch.logsumexp(logits, dim=-1)
+    lp = logits - lse[:, None]
+    pt = torch.softmax((ht @ W.t()).float(), dim=-1)
+    valid = (y >= 0)
+    yc = y.clamp(min=0)
+    oh = F.one_hot(yc, logits.shape[1]).to(lp.dtype)
+    q = (1 - alpha) * oh + alpha * pt
+    loss = (-(q * lp).sum(-1) * valid).sum()
+    nll = (-lp.gather(1, yc[:, None]).squeeze(1) * valid).sum()
+    g = (torch.exp(lp) - q) * valid[:, None]
+    return loss, nll, (g.to(h.dtype) @ W)
+
+
+class FusedKD(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, h, ht, W, y, alpha, chunk):
+        loss = torch.zeros((), device=h.device, dtype=torch.float32); nll = torch.zeros_like(loss)
+        grad = torch.empty_like(h)
+        for s in range(0, h.shape[0], chunk):
+            l, n, g = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, y[s:s + chunk], alpha)
+            loss += l; nll += n
+            grad[s:s + chunk] = g
+        ctx.save_for_backward(grad)
+        ctx.mark_non_differentiable(nll)
+        return loss, nll
+
+    @staticmethod
+    def backward(ctx, go, gn):
+        (grad,) = ctx.saved_tensors
+        return grad * go.to(grad.dtype), None, None, None, None, None
+
+
+def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048):
+    """(distillation loss, hard-label NLL), both summed over tokens; teacher hidden ht carries no gradient."""
+    d = h.shape[-1]
+    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, d).detach(), W, y.reshape(-1), float(alpha), chunk)

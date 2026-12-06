@@ -1,0 +1,1415 @@
+{
+ "source": "/data20/chandan.singh/hutter/build/neif2/cpu/runs/base_ts",
+ "stream_bytes": 15282095,
+ "coded_bytes_total": 2870138.3,
+ "unlabelled": 0,
+ "groups": {
+  "metadata block (part A+B+head)": 1120577.1,
+  "census line": 1394804.2,
+  "text start": 354757.2
+ },
+ "census_values_total": 1327838.0,
+ "info": {
+  "census": {
+   "records": 36148,
+   "token_count_mismatch": 0,
+   "start": 3743139,
+   "end": 13023914
+  },
+  "text_start_end": 15282095
+ },
+ "fields": [
+  {
+   "field": "A.revid_fixed",
+   "bytes": 622448,
+   "coded_bytes": 448837.9,
+   "bits_per_byte": 5.769
+  },
+  {
+   "field": "T.slot2",
+   "bytes": 1685372,
+   "coded_bytes": 230963.5,
+   "bits_per_byte": 1.096
+  },
+  {
+   "field": "A.pageid_delta",
+   "bytes": 679975,
+   "coded_bytes": 192564.2,
+   "bits_per_byte": 2.266
+  },
+  {
+   "field": "B.ts_fixed_sec",
+   "bytes": 263439,
+   "coded_bytes": 139376.7,
+   "bits_per_byte": 4.233
+  },
+  {
+   "field": "T.slot1",
+   "bytes": 490362,
+   "coded_bytes": 121528.1,
+   "bits_per_byte": 1.983
+  },
+  {
+   "field": "B.author_x04",
+   "bytes": 320535,
+   "coded_bytes": 117082.0,
+   "bits_per_byte": 2.922
+  },
+  {
+   "field": "B.ts_delta",
+   "bytes": 305947,
+   "coded_bytes": 88837.4,
+   "bits_per_byte": 2.323
+  },
+  {
+   "field": "C.v.INC_PC",
+   "bytes": 152186,
+   "coded_bytes": 59296.3,
+   "bits_per_byte": 3.117
+  },
+  {
+   "field": "C.v.INC_HH",
+   "bytes": 208808,
+   "coded_bytes": 53182.6,
+   "bits_per_byte": 2.038
+  },
+  {
+   "field": "C.v.DENS_MI",
+   "bytes": 134664,
+   "coded_bytes": 52879.3,
+   "bits_per_byte": 3.141
+  },
+  {
+   "field": "C.v.LON",
+   "bytes": 131303,
+   "coded_bytes": 52800.5,
+   "bits_per_byte": 3.217
+  },
+  {
+   "field": "C.v.INC_M",
+   "bytes": 211431,
+   "coded_bytes": 52796.3,
+   "bits_per_byte": 1.998
+  },
+  {
+   "field": "C.v.LAT",
+   "bytes": 128743,
+   "coded_bytes": 52082.0,
+   "bits_per_byte": 3.236
+  },
+  {
+   "field": "C.v.INC_FAM",
+   "bytes": 209184,
+   "coded_bytes": 51111.3,
+   "bits_per_byte": 1.955
+  },
+  {
+   "field": "C.v.INC_F",
+   "bytes": 210852,
+   "coded_bytes": 50861.1,
+   "bits_per_byte": 1.93
+  },
+  {
+   "field": "C.v.POP_I",
+   "bytes": 126227,
+   "coded_bytes": 48958.6,
+   "bits_per_byte": 3.103
+  },
+  {
+   "field": "B.uid",
+   "bytes": 131915,
+   "coded_bytes": 45355.9,
+   "bits_per_byte": 2.751
+  },
+  {
+   "field": "C.flags",
+   "bytes": 2616992,
+   "coded_bytes": 43964.7,
+   "bits_per_byte": 0.134
+  },
+  {
+   "field": "B.ts_fixed_daymonth",
+   "bytes": 175626,
+   "coded_bytes": 39634.7,
+   "bits_per_byte": 1.805
+  },
+  {
+   "field": "C.v.R0",
+   "bytes": 118202,
+   "coded_bytes": 35619.3,
+   "bits_per_byte": 2.411
+  },
+  {
+   "field": "C.v.HH",
+   "bytes": 92217,
+   "coded_bytes": 35556.4,
+   "bits_per_byte": 3.085
+  },
+  {
+   "field": "C.v.HU",
+   "bytes": 88495,
+   "coded_bytes": 34097.6,
+   "bits_per_byte": 3.082
+  },
+  {
+   "field": "C.v.POV_65",
+   "bytes": 83072,
+   "coded_bytes": 31543.6,
+   "bits_per_byte": 3.038
+  },
+  {
+   "field": "C.v.FAM",
+   "bytes": 82430,
+   "coded_bytes": 31257.5,
+   "bits_per_byte": 3.034
+  },
+  {
+   "field": "C.v.POV",
+   "bytes": 80785,
+   "coded_bytes": 30323.7,
+   "bits_per_byte": 3.003
+  },
+  {
+   "field": "C.v.POV_U18",
+   "bytes": 78779,
+   "coded_bytes": 29358.0,
+   "bits_per_byte": 2.981
+  },
+  {
+   "field": "C.v.M100",
+   "bytes": 103517,
+   "coded_bytes": 29234.5,
+   "bits_per_byte": 2.259
+  },
+  {
+   "field": "C.v.HH_KID",
+   "bytes": 93177,
+   "coded_bytes": 27664.3,
+   "bits_per_byte": 2.375
+  },
+  {
+   "field": "C.v.A2",
+   "bytes": 87327,
+   "coded_bytes": 26732.9,
+   "bits_per_byte": 2.449
+  },
+  {
+   "field": "C.v.M18",
+   "bytes": 92501,
+   "coded_bytes": 26359.8,
+   "bits_per_byte": 2.28
+  },
+  {
+   "field": "C.v.HH_MAR",
+   "bytes": 92697,
+   "coded_bytes": 25791.0,
+   "bits_per_byte": 2.226
+  },
+  {
+   "field": "C.v.POV_FAM",
+   "bytes": 70107,
+   "coded_bytes": 25729.4,
+   "bits_per_byte": 2.936
+  },
+  {
+   "field": "C.v.A3",
+   "bytes": 84668,
+   "coded_bytes": 25653.4,
+   "bits_per_byte": 2.424
+  },
+  {
+   "field": "C.v.HISP",
+   "bytes": 100181,
+   "coded_bytes": 25039.2,
+   "bits_per_byte": 2.0
+  },
+  {
+   "field": "C.v.A0",
+   "bytes": 79070,
+   "coded_bytes": 24515.6,
+   "bits_per_byte": 2.48
+  },
+  {
+   "field": "C.v.R1",
+   "bytes": 102083,
+   "coded_bytes": 24014.0,
+   "bits_per_byte": 1.882
+  },
+  {
+   "field": "C.v.A1",
+   "bytes": 82238,
+   "coded_bytes": 24013.9,
+   "bits_per_byte": 2.336
+  },
+  {
+   "field": "C.v.HH_65",
+   "bytes": 86387,
+   "coded_bytes": 23062.8,
+   "bits_per_byte": 2.136
+  },
+  {
+   "field": "C.v.R5",
+   "bytes": 95678,
+   "coded_bytes": 21828.8,
+   "bits_per_byte": 1.825
+  },
+  {
+   "field": "C.v.WAT_PCT",
+   "bytes": 55698,
+   "coded_bytes": 21324.8,
+   "bits_per_byte": 3.063
+  },
+  {
+   "field": "C.v.HH_IND",
+   "bytes": 82264,
+   "coded_bytes": 21202.0,
+   "bits_per_byte": 2.062
+  },
+  {
+   "field": "C.v.HH_FEM",
+   "bytes": 81386,
+   "coded_bytes": 20565.9,
+   "bits_per_byte": 2.022
+  },
+  {
+   "field": "C.v.R3",
+   "bytes": 92206,
+   "coded_bytes": 19377.1,
+   "bits_per_byte": 1.681
+  },
+  {
+   "field": "C.v.R2",
+   "bytes": 88777,
+   "coded_bytes": 19228.0,
+   "bits_per_byte": 1.733
+  },
+  {
+   "field": "C.v.FS",
+   "bytes": 59923,
+   "coded_bytes": 18102.0,
+   "bits_per_byte": 2.417
+  },
+  {
+   "field": "A.revid_resid",
+   "bytes": 192252,
+   "coded_bytes": 16296.7,
+   "bits_per_byte": 0.678
+  },
+  {
+   "field": "C.v.HHS",
+   "bytes": 54037,
+   "coded_bytes": 14752.0,
+   "bits_per_byte": 2.184
+  },
+  {
+   "field": "C.gaps",
+   "bytes": 192254,
+   "coded_bytes": 14017.7,
+   "bits_per_byte": 0.583
+  },
+  {
+   "field": "C.v.X",
+   "bytes": 101472,
+   "coded_bytes": 13956.5,
+   "bits_per_byte": 1.1
+  },
+  {
+   "field": "B.ts_fixed_yy",
+   "bytes": 87813,
+   "coded_bytes": 13594.4,
+   "bits_per_byte": 1.238
+  },
+  {
+   "field": "C.v.MED",
+   "bytes": 46115,
+   "coded_bytes": 9356.9,
+   "bits_per_byte": 1.623
+  },
+  {
+   "field": "C.v.R4",
+   "bytes": 73722,
+   "coded_bytes": 8577.9,
+   "bits_per_byte": 0.931
+  },
+  {
+   "field": "C.v.MLON",
+   "bytes": 21117,
+   "coded_bytes": 8411.6,
+   "bits_per_byte": 3.187
+  },
+  {
+   "field": "B.author_mark_repeat",
+   "bytes": 185891,
+   "coded_bytes": 8268.2,
+   "bits_per_byte": 0.356
+  },
+  {
+   "field": "C.v.MLAT",
+   "bytes": 20411,
+   "coded_bytes": 8162.0,
+   "bits_per_byte": 3.199
+  },
+  {
+   "field": "B.author_mark_new",
+   "bytes": 19506,
+   "coded_bytes": 7903.4,
+   "bits_per_byte": 3.241
+  },
+  {
+   "field": "C.v.POP",
+   "bytes": 18569,
+   "coded_bytes": 7616.3,
+   "bits_per_byte": 3.281
+  },
+  {
+   "field": "C.v.HH_NF",
+   "bytes": 52547,
+   "coded_bytes": 7066.6,
+   "bits_per_byte": 1.076
+  },
+  {
+   "field": "C.v.TOT_KM",
+   "bytes": 20390,
+   "coded_bytes": 6523.6,
+   "bits_per_byte": 2.56
+  },
+  {
+   "field": "C.page_symbols",
+   "bytes": 55931,
+   "coded_bytes": 5761.9,
+   "bits_per_byte": 0.824
+  },
+  {
+   "field": "C.v.KREIS",
+   "bytes": 25782,
+   "coded_bytes": 5201.0,
+   "bits_per_byte": 1.614
+  },
+  {
+   "field": "C.v.LAND_MI",
+   "bytes": 9224,
+   "coded_bytes": 3053.9,
+   "bits_per_byte": 2.649
+  },
+  {
+   "field": "C.v.HUD_MI",
+   "bytes": 8655,
+   "coded_bytes": 2984.2,
+   "bits_per_byte": 2.758
+  },
+  {
+   "field": "C.v.LAND_KM",
+   "bytes": 11740,
+   "coded_bytes": 2926.7,
+   "bits_per_byte": 1.994
+  },
+  {
+   "field": "C.v.A4",
+   "bytes": 12989,
+   "coded_bytes": 2919.5,
+   "bits_per_byte": 1.798
+  },
+  {
+   "field": "C.tab.DENS_MI",
+   "bytes": 35945,
+   "coded_bytes": 2462.1,
+   "bits_per_byte": 0.548
+  },
+  {
+   "field": "C.tab.POP_I",
+   "bytes": 31790,
+   "coded_bytes": 2386.5,
+   "bits_per_byte": 0.601
+  },
+  {
+   "field": "C.tab.INC_PC",
+   "bytes": 35536,
+   "coded_bytes": 2381.4,
+   "bits_per_byte": 0.536
+  },
+  {
+   "field": "C.tab.HU",
+   "bytes": 35949,
+   "coded_bytes": 2369.8,
+   "bits_per_byte": 0.527
+  },
+  {
+   "field": "C.v.PV",
+   "bytes": 5658,
+   "coded_bytes": 2272.9,
+   "bits_per_byte": 3.214
+  },
+  {
+   "field": "T.slot3",
+   "bytes": 82447,
+   "coded_bytes": 2265.6,
+   "bits_per_byte": 0.22
+  },
+  {
+   "field": "C.tab.R0",
+   "bytes": 34964,
+   "coded_bytes": 2208.3,
+   "bits_per_byte": 0.505
+  },
+  {
+   "field": "C.tab.HH",
+   "bytes": 35677,
+   "coded_bytes": 2135.4,
+   "bits_per_byte": 0.479
+  },
+  {
+   "field": "C.v.TOT_MI",
+   "bytes": 8671,
+   "coded_bytes": 2108.0,
+   "bits_per_byte": 1.945
+  },
+  {
+   "field": "C.tab.POV",
+   "bytes": 35256,
+   "coded_bytes": 1945.1,
+   "bits_per_byte": 0.441
+  },
+  {
+   "field": "C.tab.X",
+   "bytes": 45052,
+   "coded_bytes": 1871.6,
+   "bits_per_byte": 0.332
+  },
+  {
+   "field": "C.v.WAT_PCT2",
+   "bytes": 7018,
+   "coded_bytes": 1852.1,
+   "bits_per_byte": 2.111
+  },
+  {
+   "field": "C.v.DENS_KM",
+   "bytes": 3472,
+   "coded_bytes": 1763.3,
+   "bits_per_byte": 4.063
+  },
+  {
+   "field": "C.tab.POV_65",
+   "bytes": 34623,
+   "coded_bytes": 1751.5,
+   "bits_per_byte": 0.405
+  },
+  {
+   "field": "C.tab.FAM",
+   "bytes": 35677,
+   "coded_bytes": 1732.8,
+   "bits_per_byte": 0.389
+  },
+  {
+   "field": "C.tab.LAT",
+   "bytes": 20079,
+   "coded_bytes": 1706.2,
+   "bits_per_byte": 0.68
+  },
+  {
+   "field": "C.tab.LON",
+   "bytes": 20079,
+   "coded_bytes": 1683.9,
+   "bits_per_byte": 0.671
+  },
+  {
+   "field": "C.tab.POV_U18",
+   "bytes": 34623,
+   "coded_bytes": 1679.2,
+   "bits_per_byte": 0.388
+  },
+  {
+   "field": "C.v.WAT_MI",
+   "bytes": 12668,
+   "coded_bytes": 1643.5,
+   "bits_per_byte": 1.038
+  },
+  {
+   "field": "C.tab.POV_FAM",
+   "bytes": 35256,
+   "coded_bytes": 1568.6,
+   "bits_per_byte": 0.356
+  },
+  {
+   "field": "C.tab.M100",
+   "bytes": 36076,
+   "coded_bytes": 1529.7,
+   "bits_per_byte": 0.339
+  },
+  {
+   "field": "C.tab.HH_KID",
+   "bytes": 35665,
+   "coded_bytes": 1467.3,
+   "bits_per_byte": 0.329
+  },
+  {
+   "field": "C.tab.A3",
+   "bytes": 35626,
+   "coded_bytes": 1381.8,
+   "bits_per_byte": 0.31
+  },
+  {
+   "field": "C.tab.HH_MAR",
+   "bytes": 35665,
+   "coded_bytes": 1375.9,
+   "bits_per_byte": 0.309
+  },
+  {
+   "field": "C.tab.A2",
+   "bytes": 35626,
+   "coded_bytes": 1372.8,
+   "bits_per_byte": 0.308
+  },
+  {
+   "field": "C.tab.M18",
+   "bytes": 36056,
+   "coded_bytes": 1281.0,
+   "bits_per_byte": 0.284
+  },
+  {
+   "field": "C.v.HUD_KM",
+   "bytes": 3460,
+   "coded_bytes": 1274.0,
+   "bits_per_byte": 2.946
+  },
+  {
+   "field": "C.v.R6",
+   "bytes": 4772,
+   "coded_bytes": 1259.4,
+   "bits_per_byte": 2.111
+  },
+  {
+   "field": "C.tab.HISP",
+   "bytes": 35530,
+   "coded_bytes": 1209.5,
+   "bits_per_byte": 0.272
+  },
+  {
+   "field": "C.tab.A0",
+   "bytes": 35626,
+   "coded_bytes": 1195.0,
+   "bits_per_byte": 0.268
+  },
+  {
+   "field": "C.tab.A1",
+   "bytes": 35626,
+   "coded_bytes": 1159.1,
+   "bits_per_byte": 0.26
+  },
+  {
+   "field": "C.state",
+   "bytes": 36148,
+   "coded_bytes": 1153.9,
+   "bits_per_byte": 0.255
+  },
+  {
+   "field": "C.tab.A4",
+   "bytes": 35626,
+   "coded_bytes": 1149.6,
+   "bits_per_byte": 0.258
+  },
+  {
+   "field": "C.tab.WAT_PCT",
+   "bytes": 17253,
+   "coded_bytes": 1105.1,
+   "bits_per_byte": 0.512
+  },
+  {
+   "field": "C.tab.INC_HH",
+   "bytes": 35637,
+   "coded_bytes": 1096.7,
+   "bits_per_byte": 0.246
+  },
+  {
+   "field": "C.tab.R1",
+   "bytes": 34964,
+   "coded_bytes": 1048.5,
+   "bits_per_byte": 0.24
+  },
+  {
+   "field": "C.tab.KREIS",
+   "bytes": 33176,
+   "coded_bytes": 1048.0,
+   "bits_per_byte": 0.253
+  },
+  {
+   "field": "C.title_code",
+   "bytes": 36148,
+   "coded_bytes": 1029.3,
+   "bits_per_byte": 0.228
+  },
+  {
+   "field": "B.nl",
+   "bytes": 243425,
+   "coded_bytes": 1014.6,
+   "bits_per_byte": 0.033
+  },
+  {
+   "field": "C.tab.INC_FAM",
+   "bytes": 35637,
+   "coded_bytes": 1010.2,
+   "bits_per_byte": 0.227
+  },
+  {
+   "field": "C.tab.HH_65",
+   "bytes": 36022,
+   "coded_bytes": 978.0,
+   "bits_per_byte": 0.217
+  },
+  {
+   "field": "A.restrictions",
+   "bytes": 8973,
+   "coded_bytes": 973.0,
+   "bits_per_byte": 0.868
+  },
+  {
+   "field": "C.tab.INC_M",
+   "bytes": 35798,
+   "coded_bytes": 962.7,
+   "bits_per_byte": 0.215
+  },
+  {
+   "field": "C.tab.INC_F",
+   "bytes": 35798,
+   "coded_bytes": 935.0,
+   "bits_per_byte": 0.209
+  },
+  {
+   "field": "C.tab.HH_IND",
+   "bytes": 36022,
+   "coded_bytes": 913.9,
+   "bits_per_byte": 0.203
+  },
+  {
+   "field": "C.tab.R5",
+   "bytes": 34934,
+   "coded_bytes": 913.3,
+   "bits_per_byte": 0.209
+  },
+  {
+   "field": "C.v.HH2",
+   "bytes": 2472,
+   "coded_bytes": 879.0,
+   "bits_per_byte": 2.845
+  },
+  {
+   "field": "C.tab.HH_FEM",
+   "bytes": 35665,
+   "coded_bytes": 876.5,
+   "bits_per_byte": 0.197
+  },
+  {
+   "field": "C.v.WAT_KM",
+   "bytes": 2966,
+   "coded_bytes": 829.4,
+   "bits_per_byte": 2.237
+  },
+  {
+   "field": "C.tab.R2",
+   "bytes": 34964,
+   "coded_bytes": 803.4,
+   "bits_per_byte": 0.184
+  },
+  {
+   "field": "C.tab.R3",
+   "bytes": 34934,
+   "coded_bytes": 779.1,
+   "bits_per_byte": 0.178
+  },
+  {
+   "field": "C.tab.TOT_KM",
+   "bytes": 34340,
+   "coded_bytes": 768.2,
+   "bits_per_byte": 0.179
+  },
+  {
+   "field": "C.tab.HUD_MI",
+   "bytes": 35949,
+   "coded_bytes": 755.3,
+   "bits_per_byte": 0.168
+  },
+  {
+   "field": "C.head",
+   "bytes": 5438,
+   "coded_bytes": 754.2,
+   "bits_per_byte": 1.11
+  },
+  {
+   "field": "C.tab.HHS",
+   "bytes": 36050,
+   "coded_bytes": 628.5,
+   "bits_per_byte": 0.139
+  },
+  {
+   "field": "C.tab.LAND_MI",
+   "bytes": 34637,
+   "coded_bytes": 589.2,
+   "bits_per_byte": 0.136
+  },
+  {
+   "field": "C.tab.LAND_KM",
+   "bytes": 34637,
+   "coded_bytes": 490.9,
+   "bits_per_byte": 0.113
+  },
+  {
+   "field": "C.tab.TOT_MI",
+   "bytes": 34340,
+   "coded_bytes": 444.8,
+   "bits_per_byte": 0.104
+  },
+  {
+   "field": "C.tab.R6",
+   "bytes": 34964,
+   "coded_bytes": 408.4,
+   "bits_per_byte": 0.093
+  },
+  {
+   "field": "C.tab.WAT_MI",
+   "bytes": 17241,
+   "coded_bytes": 401.1,
+   "bits_per_byte": 0.186
+  },
+  {
+   "field": "C.tab.DENS_KM",
+   "bytes": 35945,
+   "coded_bytes": 399.1,
+   "bits_per_byte": 0.089
+  },
+  {
+   "field": "C.v.LAT_S",
+   "bytes": 1099,
+   "coded_bytes": 394.5,
+   "bits_per_byte": 2.872
+  },
+  {
+   "field": "C.tab.POP",
+   "bytes": 35677,
+   "coded_bytes": 356.2,
+   "bits_per_byte": 0.08
+  },
+  {
+   "field": "C.v.LON_S",
+   "bytes": 1096,
+   "coded_bytes": 354.8,
+   "bits_per_byte": 2.59
+  },
+  {
+   "field": "C.tab.MLAT",
+   "bytes": 22909,
+   "coded_bytes": 327.5,
+   "bits_per_byte": 0.114
+  },
+  {
+   "field": "C.tab.MLON",
+   "bytes": 22909,
+   "coded_bytes": 304.6,
+   "bits_per_byte": 0.106
+  },
+  {
+   "field": "A.nl",
+   "bytes": 243425,
+   "coded_bytes": 295.6,
+   "bits_per_byte": 0.01
+  },
+  {
+   "field": "C.rec_end",
+   "bytes": 36148,
+   "coded_bytes": 281.5,
+   "bits_per_byte": 0.062
+  },
+  {
+   "field": "C.tab.FS",
+   "bytes": 36050,
+   "coded_bytes": 231.8,
+   "bits_per_byte": 0.051
+  },
+  {
+   "field": "B.tab1",
+   "bytes": 243425,
+   "coded_bytes": 231.4,
+   "bits_per_byte": 0.008
+  },
+  {
+   "field": "C.tab.HUD_KM",
+   "bytes": 35949,
+   "coded_bytes": 180.7,
+   "bits_per_byte": 0.04
+  },
+  {
+   "field": "B.author_at",
+   "bytes": 17673,
+   "coded_bytes": 175.6,
+   "bits_per_byte": 0.079
+  },
+  {
+   "field": "C.tab.WAT_KM",
+   "bytes": 17241,
+   "coded_bytes": 160.1,
+   "bits_per_byte": 0.074
+  },
+  {
+   "field": "C.tab.R4",
+   "bytes": 34964,
+   "coded_bytes": 138.9,
+   "bits_per_byte": 0.032
+  },
+  {
+   "field": "B.author_ip",
+   "bytes": 832,
+   "coded_bytes": 109.1,
+   "bits_per_byte": 1.049
+  },
+  {
+   "field": "C.tab.PV",
+   "bytes": 2120,
+   "coded_bytes": 94.2,
+   "bits_per_byte": 0.355
+  },
+  {
+   "field": "C.tab.HH_NF",
+   "bytes": 35665,
+   "coded_bytes": 88.2,
+   "bits_per_byte": 0.02
+  },
+  {
+   "field": "C.tab.LAT_S",
+   "bytes": 20079,
+   "coded_bytes": 66.2,
+   "bits_per_byte": 0.026
+  },
+  {
+   "field": "C.tab.LON_S",
+   "bytes": 20079,
+   "coded_bytes": 52.7,
+   "bits_per_byte": 0.021
+  },
+  {
+   "field": "C.tab.HH2",
+   "bytes": 35665,
+   "coded_bytes": 51.6,
+   "bits_per_byte": 0.012
+  },
+  {
+   "field": "C.tab.WAT_PCT2",
+   "bytes": 2017,
+   "coded_bytes": 43.5,
+   "bits_per_byte": 0.173
+  },
+  {
+   "field": "head",
+   "bytes": 39,
+   "coded_bytes": 26.3,
+   "bits_per_byte": 5.398
+  },
+  {
+   "field": "C.tab.MED",
+   "bytes": 36073,
+   "coded_bytes": 20.4,
+   "bits_per_byte": 0.005
+  },
+  {
+   "field": "C.v.LAT_M",
+   "bytes": 25,
+   "coded_bytes": 15.2,
+   "bits_per_byte": 4.85
+  },
+  {
+   "field": "C.v.LAT_D",
+   "bytes": 26,
+   "coded_bytes": 11.6,
+   "bits_per_byte": 3.555
+  },
+  {
+   "field": "C.tab.LAT_M",
+   "bytes": 20079,
+   "coded_bytes": 10.6,
+   "bits_per_byte": 0.004
+  },
+  {
+   "field": "C.tab.LAT_D",
+   "bytes": 20079,
+   "coded_bytes": 6.5,
+   "bits_per_byte": 0.003
+  },
+  {
+   "field": "C.v.LON_D",
+   "bytes": 17,
+   "coded_bytes": 5.0,
+   "bits_per_byte": 2.356
+  },
+  {
+   "field": "C.tab.LON_M",
+   "bytes": 20079,
+   "coded_bytes": 3.3,
+   "bits_per_byte": 0.001
+  },
+  {
+   "field": "C.tab.LON_D",
+   "bytes": 20079,
+   "coded_bytes": 3.2,
+   "bits_per_byte": 0.001
+  },
+  {
+   "field": "C.nl",
+   "bytes": 1,
+   "coded_bytes": 3.0,
+   "bits_per_byte": 24.198
+  },
+  {
+   "field": "C.v.LON_M",
+   "bytes": 14,
+   "coded_bytes": 2.9,
+   "bits_per_byte": 1.638
+  }
+ ],
+ "census_fields": [
+  {
+   "field": "INC_PC",
+   "tokens": 35536,
+   "value_bytes": 152186,
+   "coded_bytes": 61677.7,
+   "bits_per_token": 13.89
+  },
+  {
+   "field": "DENS_MI",
+   "tokens": 35945,
+   "value_bytes": 134664,
+   "coded_bytes": 55341.4,
+   "bits_per_token": 12.32
+  },
+  {
+   "field": "LON",
+   "tokens": 20079,
+   "value_bytes": 131303,
+   "coded_bytes": 54484.4,
+   "bits_per_token": 21.71
+  },
+  {
+   "field": "INC_HH",
+   "tokens": 35637,
+   "value_bytes": 208808,
+   "coded_bytes": 54279.3,
+   "bits_per_token": 12.18
+  },
+  {
+   "field": "LAT",
+   "tokens": 20079,
+   "value_bytes": 128743,
+   "coded_bytes": 53788.2,
+   "bits_per_token": 21.43
+  },
+  {
+   "field": "INC_M",
+   "tokens": 35798,
+   "value_bytes": 211431,
+   "coded_bytes": 53759.0,
+   "bits_per_token": 12.01
+  },
+  {
+   "field": "INC_FAM",
+   "tokens": 35637,
+   "value_bytes": 209184,
+   "coded_bytes": 52121.5,
+   "bits_per_token": 11.7
+  },
+  {
+   "field": "INC_F",
+   "tokens": 35798,
+   "value_bytes": 210852,
+   "coded_bytes": 51796.1,
+   "bits_per_token": 11.58
+  },
+  {
+   "field": "POP_I",
+   "tokens": 31790,
+   "value_bytes": 126227,
+   "coded_bytes": 51345.1,
+   "bits_per_token": 12.92
+  },
+  {
+   "field": "R0",
+   "tokens": 34964,
+   "value_bytes": 118202,
+   "coded_bytes": 37827.6,
+   "bits_per_token": 8.66
+  },
+  {
+   "field": "HH",
+   "tokens": 35677,
+   "value_bytes": 92217,
+   "coded_bytes": 37691.8,
+   "bits_per_token": 8.45
+  },
+  {
+   "field": "HU",
+   "tokens": 35949,
+   "value_bytes": 88495,
+   "coded_bytes": 36467.4,
+   "bits_per_token": 8.12
+  },
+  {
+   "field": "POV_65",
+   "tokens": 34623,
+   "value_bytes": 83072,
+   "coded_bytes": 33295.1,
+   "bits_per_token": 7.69
+  },
+  {
+   "field": "FAM",
+   "tokens": 35677,
+   "value_bytes": 82430,
+   "coded_bytes": 32990.3,
+   "bits_per_token": 7.4
+  },
+  {
+   "field": "POV",
+   "tokens": 35256,
+   "value_bytes": 80785,
+   "coded_bytes": 32268.8,
+   "bits_per_token": 7.32
+  },
+  {
+   "field": "POV_U18",
+   "tokens": 34623,
+   "value_bytes": 78779,
+   "coded_bytes": 31037.2,
+   "bits_per_token": 7.17
+  },
+  {
+   "field": "M100",
+   "tokens": 36076,
+   "value_bytes": 103517,
+   "coded_bytes": 30764.2,
+   "bits_per_token": 6.82
+  },
+  {
+   "field": "HH_KID",
+   "tokens": 35665,
+   "value_bytes": 93177,
+   "coded_bytes": 29131.6,
+   "bits_per_token": 6.53
+  },
+  {
+   "field": "A2",
+   "tokens": 35626,
+   "value_bytes": 87327,
+   "coded_bytes": 28105.7,
+   "bits_per_token": 6.31
+  },
+  {
+   "field": "M18",
+   "tokens": 36056,
+   "value_bytes": 92501,
+   "coded_bytes": 27640.8,
+   "bits_per_token": 6.13
+  },
+  {
+   "field": "POV_FAM",
+   "tokens": 35256,
+   "value_bytes": 70107,
+   "coded_bytes": 27298.0,
+   "bits_per_token": 6.19
+  },
+  {
+   "field": "HH_MAR",
+   "tokens": 35665,
+   "value_bytes": 92697,
+   "coded_bytes": 27166.9,
+   "bits_per_token": 6.09
+  },
+  {
+   "field": "A3",
+   "tokens": 35626,
+   "value_bytes": 84668,
+   "coded_bytes": 27035.2,
+   "bits_per_token": 6.07
+  },
+  {
+   "field": "HISP",
+   "tokens": 35530,
+   "value_bytes": 100181,
+   "coded_bytes": 26248.7,
+   "bits_per_token": 5.91
+  },
+  {
+   "field": "A0",
+   "tokens": 35626,
+   "value_bytes": 79070,
+   "coded_bytes": 25710.6,
+   "bits_per_token": 5.77
+  },
+  {
+   "field": "A1",
+   "tokens": 35626,
+   "value_bytes": 82238,
+   "coded_bytes": 25173.0,
+   "bits_per_token": 5.65
+  },
+  {
+   "field": "R1",
+   "tokens": 34964,
+   "value_bytes": 102083,
+   "coded_bytes": 25062.5,
+   "bits_per_token": 5.73
+  },
+  {
+   "field": "HH_65",
+   "tokens": 36022,
+   "value_bytes": 86387,
+   "coded_bytes": 24040.8,
+   "bits_per_token": 5.34
+  },
+  {
+   "field": "R5",
+   "tokens": 34934,
+   "value_bytes": 95678,
+   "coded_bytes": 22742.1,
+   "bits_per_token": 5.21
+  },
+  {
+   "field": "WAT_PCT",
+   "tokens": 17253,
+   "value_bytes": 55698,
+   "coded_bytes": 22429.9,
+   "bits_per_token": 10.4
+  },
+  {
+   "field": "HH_IND",
+   "tokens": 36022,
+   "value_bytes": 82264,
+   "coded_bytes": 22115.9,
+   "bits_per_token": 4.91
+  },
+  {
+   "field": "HH_FEM",
+   "tokens": 35665,
+   "value_bytes": 81386,
+   "coded_bytes": 21442.4,
+   "bits_per_token": 4.81
+  },
+  {
+   "field": "R3",
+   "tokens": 34934,
+   "value_bytes": 92206,
+   "coded_bytes": 20156.2,
+   "bits_per_token": 4.62
+  },
+  {
+   "field": "R2",
+   "tokens": 34964,
+   "value_bytes": 88777,
+   "coded_bytes": 20031.4,
+   "bits_per_token": 4.58
+  },
+  {
+   "field": "FS",
+   "tokens": 36050,
+   "value_bytes": 59923,
+   "coded_bytes": 18333.8,
+   "bits_per_token": 4.07
+  },
+  {
+   "field": "X",
+   "tokens": 45052,
+   "value_bytes": 101472,
+   "coded_bytes": 15828.1,
+   "bits_per_token": 2.81
+  },
+  {
+   "field": "HHS",
+   "tokens": 36050,
+   "value_bytes": 54037,
+   "coded_bytes": 15380.5,
+   "bits_per_token": 3.41
+  },
+  {
+   "field": "MED",
+   "tokens": 36073,
+   "value_bytes": 46115,
+   "coded_bytes": 9377.3,
+   "bits_per_token": 2.08
+  },
+  {
+   "field": "R4",
+   "tokens": 34964,
+   "value_bytes": 73722,
+   "coded_bytes": 8716.8,
+   "bits_per_token": 1.99
+  },
+  {
+   "field": "MLON",
+   "tokens": 22909,
+   "value_bytes": 21117,
+   "coded_bytes": 8716.2,
+   "bits_per_token": 3.04
+  },
+  {
+   "field": "MLAT",
+   "tokens": 22909,
+   "value_bytes": 20411,
+   "coded_bytes": 8489.5,
+   "bits_per_token": 2.96
+  },
+  {
+   "field": "POP",
+   "tokens": 35677,
+   "value_bytes": 18569,
+   "coded_bytes": 7972.5,
+   "bits_per_token": 1.79
+  },
+  {
+   "field": "TOT_KM",
+   "tokens": 34340,
+   "value_bytes": 20390,
+   "coded_bytes": 7291.8,
+   "bits_per_token": 1.7
+  },
+  {
+   "field": "HH_NF",
+   "tokens": 35665,
+   "value_bytes": 52547,
+   "coded_bytes": 7154.8,
+   "bits_per_token": 1.6
+  },
+  {
+   "field": "KREIS",
+   "tokens": 33176,
+   "value_bytes": 25782,
+   "coded_bytes": 6249.0,
+   "bits_per_token": 1.51
+  },
+  {
+   "field": "A4",
+   "tokens": 35626,
+   "value_bytes": 12989,
+   "coded_bytes": 4069.1,
+   "bits_per_token": 0.91
+  },
+  {
+   "field": "HUD_MI",
+   "tokens": 35949,
+   "value_bytes": 8655,
+   "coded_bytes": 3739.5,
+   "bits_per_token": 0.83
+  },
+  {
+   "field": "LAND_MI",
+   "tokens": 34637,
+   "value_bytes": 9224,
+   "coded_bytes": 3643.1,
+   "bits_per_token": 0.84
+  },
+  {
+   "field": "LAND_KM",
+   "tokens": 34637,
+   "value_bytes": 11740,
+   "coded_bytes": 3417.6,
+   "bits_per_token": 0.79
+  },
+  {
+   "field": "TOT_MI",
+   "tokens": 34340,
+   "value_bytes": 8671,
+   "coded_bytes": 2552.8,
+   "bits_per_token": 0.59
+  },
+  {
+   "field": "PV",
+   "tokens": 2120,
+   "value_bytes": 5658,
+   "coded_bytes": 2367.1,
+   "bits_per_token": 8.93
+  },
+  {
+   "field": "DENS_KM",
+   "tokens": 35945,
+   "value_bytes": 3472,
+   "coded_bytes": 2162.4,
+   "bits_per_token": 0.48
+  },
+  {
+   "field": "WAT_MI",
+   "tokens": 17241,
+   "value_bytes": 12668,
+   "coded_bytes": 2044.6,
+   "bits_per_token": 0.95
+  },
+  {
+   "field": "WAT_PCT2",
+   "tokens": 2017,
+   "value_bytes": 7018,
+   "coded_bytes": 1895.6,
+   "bits_per_token": 7.52
+  },
+  {
+   "field": "R6",
+   "tokens": 34964,
+   "value_bytes": 4772,
+   "coded_bytes": 1667.8,
+   "bits_per_token": 0.38
+  },
+  {
+   "field": "HUD_KM",
+   "tokens": 35949,
+   "value_bytes": 3460,
+   "coded_bytes": 1454.7,
+   "bits_per_token": 0.32
+  },
+  {
+   "field": "WAT_KM",
+   "tokens": 17241,
+   "value_bytes": 2966,
+   "coded_bytes": 989.5,
+   "bits_per_token": 0.46
+  },
+  {
+   "field": "HH2",
+   "tokens": 35665,
+   "value_bytes": 2472,
+   "coded_bytes": 930.6,
+   "bits_per_token": 0.21
+  },
+  {
+   "field": "LAT_S",
+   "tokens": 20079,
+   "value_bytes": 1099,
+   "coded_bytes": 460.7,
+   "bits_per_token": 0.18
+  },
+  {
+   "field": "LON_S",
+   "tokens": 20079,
+   "value_bytes": 1096,
+   "coded_bytes": 407.5,
+   "bits_per_token": 0.16
+  },
+  {
+   "field": "LAT_M",
+   "tokens": 20079,
+   "value_bytes": 25,
+   "coded_bytes": 25.8,
+   "bits_per_token": 0.01
+  },
+  {
+   "field": "LAT_D",
+   "tokens": 20079,
+   "value_bytes": 26,
+   "coded_bytes": 18.1,
+   "bits_per_token": 0.01
+  },
+  {
+   "field": "LON_D",
+   "tokens": 20079,
+   "value_bytes": 17,
+   "coded_bytes": 8.2,
+   "bits_per_token": 0.0
+  },
+  {
+   "field": "LON_M",
+   "tokens": 20079,
+   "value_bytes": 14,
+   "coded_bytes": 6.2,
+   "bits_per_token": 0.0
+  }
+ ]
+}

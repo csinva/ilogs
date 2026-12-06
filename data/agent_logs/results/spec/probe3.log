@@ -1,0 +1,7 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 9931.74it/s]
+[  14.1s] pairlogs_long2 ngram 6.9
+[  22.2s] pairlogs_long2 events 10080 ctrl agree 0.9635416666666666 jacobi acc by depth (ngram-miss) [0.19  0.159 0.123 0.126 0.112 0.1   0.1   0.096] ngram redraft acc [0.375 0.404 0.437 0.445 0.474 0.497 0.502 0.495]
+[  26.0s] valmix ngram 3.7
+[  30.4s] valmix events 6048 ctrl agree 0.9405381944444444 jacobi acc by depth (ngram-miss) [0.122 0.097 0.072 0.063 0.059 0.049 0.052 0.045] ngram redraft acc [0.26  0.295 0.316 0.333 0.361 0.361 0.367 0.366]
+[  33.3s] enwik8_long2 ngram 2.7
+[  35.0s] enwik8_long2 events 3024 ctrl agree 0.9539930555555556 jacobi acc by depth (ngram-miss) [0.071 0.043 0.034 0.025 0.024 0.018 0.02  0.019] ngram redraft acc [0.147 0.192 0.186 0.198 0.196 0.195 0.196 0.193]

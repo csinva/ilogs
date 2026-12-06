@@ -4,8 +4,11 @@ non-HF sources). Skips files already present (snapshot_download resumes). Uses H
 Run: env -u HF_HUB_CACHE HF_HOME=/data20/chandan.singh/.cache/huggingface .venv/bin/python data/agent_logs/download.py NAME [NAME ...]
      .venv/bin/python data/agent_logs/download.py --list
 """
-import argparse, json, os, subprocess, sys
+import argparse, json, os, re, subprocess, sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalog  # noqa: E402  (round 5 sources: catalog.R5)
 
 RAW = Path("/data20/chandan.singh/data/agent_logs/raw")
 
@@ -87,6 +90,28 @@ SOURCES = {
     "tidyup_tango": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/jwilger/tidyup-tango",
                          paths=[".claude-sessions"]),  # MIT; Claude Code agent teams (Opus 4.6)
     "sealed_swarm": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/killy-netsphere/sealed-swarm-transcripts"),  # CC0
+    # ---- tokenizer-only sources (user, 2026-12-06): more openly licensed logs, tokenized for tokenizer / vocabulary pruning decisions,
+    # NOT in the training mix (catalog.TOKENIZER_ONLY); smaller ones first. Licences and cards checked 2026-12-06 (no canaries)
+    "chatdev": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/OpenBMB/ChatDev", branch="chatdev1.0", paths=["WareHouse"]),  # Apache-2.0
+    "swarmworld_repl": dict(repo="apexfusion/swarmworld-replication-data", allow=["studies/**", "metadata/*", "README.md"]),  # Apache-2.0, 0.9 GB
+    "swe_smith": dict(repo="SWE-bench/SWE-smith-trajectories"),                                   # MIT, 4.2 GB
+    "swarmworld": dict(repo="lamm-mit/swarmworld-data", allow=["studies/**", "README.md"]),      # Apache-2.0, 7.8 GB
+    "cybertron2": dict(repo="zachmacsmith/cybertron2-runs", allow=["runs/**/*.json", "runs/**/*.jsonl", "runs/**/*.md", "README.md"]),  # CC-BY-4.0; parquet state snapshots skipped
+    "nemotron_swe": dict(repo="nvidia/Nemotron-SFT-SWE-v3"),                                      # CC-BY-4.0 (+ code licences), 11.7 GB
+    "nanoswe": dict(repo="nanoswe/nanoswe-trajs-261002"),                                         # MIT, 15.5 GB
+    "agenttrove": dict(repo="open-thoughts/AgentTrove"),                                          # Apache-2.0, 19.6 GB
+    "mas_sys": dict(repo="MAS-Sys/MAS-Sys-Traces", allow=["raw/**", "README.md"]),               # Apache-2.0, raw traces 8.4 GB of 21
+    "toucan": dict(repo="Agent-Ark/Toucan-1.5M"),                                                 # Apache-2.0, 21.8 GB
+    "coderforge": dict(repo="togethercomputer/CoderForge-Preview", allow=["trajectories/*", "README.md"]),  # per-row licences, 22.8 GB untokenized
+    "agentlogs_rest": dict(repo="risenlab/agentlogs", revision="1.0-20261008",                    # CC-BY-4.0, shards 160-504 (44 GB)
+                           allow=["agent_session_logs/part_001[6-9][0-9]_*", "agent_session_logs/part_00[2-4][0-9][0-9]_*",
+                                  "agent_session_logs/part_005[0-9][0-9]_*", "README.md", "DATA_LICENSE"]),
+    "ultradata_agent": dict(repo="openbmb/UltraData-SFT-Agent-2609"),                             # Apache-2.0, 54 GB
+    "open_swe": dict(repo="nvidia/Open-SWE-Traces"),                                              # CC-BY-4.0, 98 GB
+    # round 5 (user, 2026-12-06 evening): remaining permissive candidates, also tokenizer-only
+    "mas_sys_supp": dict(repo="MAS-Sys/MAS-Sys-Traces", allow=["supplementary/**"], dir="mas_sys"),  # Apache-2.0, rest of mas_sys (12.7 GB)
+    "amongus_x": dict(repo="Among-us-X/AmongUs-X"),  # CC-BY-4.0, 18.6 GB; card asks not to train deception-capable agents: tokenizer statistics only
+    # epoch.ai/data/benchmark_data.zip now holds only benchmark score tables (2.4 MB of CSV, checked 2026-12-06), not the Inspect logs: not taken
 }
 
 
@@ -134,14 +159,94 @@ def fetch_multi(name, spec):
     return RAW / name
 
 
+def fetch_url(name, spec):
+    """One public file into raw/<name>/ (resumable wget)."""
+    out = RAW / name; out.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["wget", "-c", "-q", "-O", str(out / spec["url"].rsplit("/", 1)[-1]), spec["url"]], check=True)
+    return out
+
+
 def fetch_git(name, spec):
     """A public GitHub repo (sparse checkout of spec['paths'] when given) into raw/<name>/."""
     out = RAW / name
     if not out.exists():
-        cmd = ["git", "clone", "--depth", "1", "--filter=blob:none"] + (["--sparse"] if spec.get("paths") else []) + [spec["url"], str(out)]
+        cmd = (["git", "clone", "--depth", "1", "--filter=blob:none"] + (["--sparse"] if spec.get("paths") else [])
+               + (["--branch", spec["branch"]] if spec.get("branch") else []) + [spec["url"], str(out)])
         subprocess.run(cmd, check=True)
         if spec.get("paths"):
             subprocess.run(["git", "-C", str(out), "sparse-checkout", "set"] + spec["paths"], check=True)
+    return out
+
+
+# ---------------------------------------------------------------- round 5 (catalog.R5): checked, image-free downloads
+PERMISSIVE = {"mit", "apache-2.0", "bsd", "bsd-2-clause", "bsd-3-clause", "isc", "cc0-1.0", "cc-by-4.0", "cc-by-3.0", "cc-by-2.0",
+              "odc-by", "pddl", "unlicense", "cdla-permissive-2.0", "mit-0"}
+NO_IMAGES = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.mp4", "*.webm", "*.mov", "*.avi", "*.npy", "*.npz", "*.pt",
+             "*.safetensors", "*.bin", "*.ckpt", "*.pdf"]
+CANARY = re.compile(r"canary[^\n]{0,40}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}|do not (use|train)[^\n]{0,40}train|"
+                    r"not be used (for|in) (training|a training)", re.I)
+
+
+def r5_check(api, repo):
+    """(ok, reason, size bytes): licence tag permissive and no canary / no-training text on the card."""
+    from huggingface_hub import hf_hub_download
+    try:
+        info = api.dataset_info(repo, files_metadata=True)
+    except Exception as e:
+        return False, f"info: {type(e).__name__}", 0
+    lic = {t.split(":", 1)[1].lower() for t in (info.tags or []) if t.startswith("license:")}
+    size = sum((x.size or 0) for x in info.siblings if not any(Path(x.rfilename).match(p) for p in NO_IMAGES))
+    if not lic or not lic <= PERMISSIVE:
+        return False, f"licence {sorted(lic) or 'none'}", size
+    try:
+        card = open(hf_hub_download(repo, "README.md", repo_type="dataset")).read()
+        if CANARY.search(card) and "mcphunt" not in repo:  # mcphunt's "canary" tokens are planted data-flow markers
+            return False, "canary / no-training text on the card", size
+    except Exception:
+        pass
+    return True, "", size
+
+
+def r5_size(name):
+    from huggingface_hub import HfApi
+    src = catalog.R5[name][0]
+    if not isinstance(src, list):
+        return 0
+    api = HfApi()
+    return sum(r5_check(api, r)[2] for r in src)
+
+
+def fetch_r5(name, spec):
+    from huggingface_hub import HfApi, snapshot_download
+    src, out = catalog.R5[name][0], RAW / name
+    if "git" in src if isinstance(src, dict) else False:  # fetch_git clones only into a missing directory
+        fetch_git(name, dict(url=src["git"], paths=src.get("paths")))
+        (out / "_download_log.json").write_text(json.dumps({src["git"]: dict(ok=True)}))
+        return out
+    out.mkdir(parents=True, exist_ok=True)
+    log = {}
+    if isinstance(src, list):
+        api = HfApi()
+        for r in src:
+            ok, why, size = r5_check(api, r)
+            log[r] = dict(ok=ok, reason=why, gb=round(size / 1e9, 3))
+            if ok:
+                try:
+                    snapshot_download(r, repo_type="dataset", local_dir=out / r.replace("/", "__"), ignore_patterns=NO_IMAGES, max_workers=16)
+                except Exception as e:
+                    log[r].update(ok=False, reason=f"download: {type(e).__name__}: {str(e)[:120]}")
+    elif "git" in src:
+        fetch_git(name, dict(url=src["git"], paths=src.get("paths")))
+        log[src["git"]] = dict(ok=True)
+    else:  # Zenodo records: every file of the record
+        import urllib.request
+        for rec in src["url"]:
+            meta = json.loads(urllib.request.urlopen(rec).read())
+            for f in meta.get("files", []):
+                link = f["links"].get("self") or f["links"].get("content")
+                subprocess.run(["wget", "-c", "-q", "-O", str(out / f["key"]), link], check=True)
+            log[rec] = dict(ok=True, licence=meta.get("metadata", {}).get("license", {}))
+    (out / "_download_log.json").write_text(json.dumps(log, indent=1))
     return out
 
 
@@ -149,14 +254,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--r5", action="store_true", help="all round 5 sources (catalog.R5), smallest first; failures are logged and skipped")
     a = ap.parse_args()
+    if a.r5:
+        sizes = {n: r5_size(n) for n in catalog.R5}
+        print("round 5 sizes (GB):", json.dumps({n: round(v / 1e9, 2) for n, v in sorted(sizes.items(), key=lambda x: x[1])}), flush=True)
+        a.names = sorted(catalog.R5, key=lambda n: sizes[n])
     if a.list:
         for k, v in SOURCES.items():
             print(k, json.dumps({a: b for a, b in v.items() if a != "fetch"}))
         return
     for n in a.names:
-        spec = SOURCES[n]
-        out = spec["fetch"](n, spec) if "fetch" in spec else fetch_hf(n, spec)
+        spec = SOURCES.get(n) or dict(fetch=fetch_r5)
+        try:
+            out = spec["fetch"](n, spec) if "fetch" in spec else fetch_hf(n, spec)
+        except Exception as e:
+            print(f"{n}: FAILED {type(e).__name__}: {str(e)[:200]}", flush=True)
+            continue
         size = subprocess.run(["du", "-sb", "--exclude=.cache", str(out)], capture_output=True, text=True).stdout.split()[0]
         print(f"{n}: {int(size)/1e9:.2f} GB in {out}", flush=True)
 

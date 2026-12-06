@@ -1,0 +1,2 @@
+# smoke: continued QAT 1 epoch on contig1 (parser test with and without the subset column)
+smoke_qat_contig1	qat_cont	{"epochs": 1, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.gradient_checkpointing": false}	/data20/chandan.singh/hutter/neif2/scores/full_sub/contig1.npy	/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check

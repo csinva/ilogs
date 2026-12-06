@@ -12,6 +12,7 @@ import numpy as np
 import torch
 
 TOK_ROOT = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")  # minified text (data/agent_logs/minify.py)
+TOKONLY_ROOT = TOK_ROOT.parent / "qwen3_min_tokonly"  # catalog.TOKENIZER_ONLY sources (tokenizer decisions only, never trained on)
 NO_TOOLS_OK = {"rh_swarm", "mast", "societysim", "termgrade", "fineweb_edu"}  # multi-agent conversations, games, unit-test graders and Terminus-2 (commands as assistant JSON, terminal output in user turns) with no tool protocol; fineweb_edu is general text: keep sessions without tool markers
 SESS_ROOT = Path("/data20/chandan.singh/data/agent_logs/sessions")
 SEG = 8192

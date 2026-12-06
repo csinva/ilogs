@@ -13,3 +13,4 @@ q07_s4	--epochs 4 --horizon 16 --data-seed 4 --lr 1.25e-6 --init models/6m-q4-fp
 q07_s5	--epochs 4 --horizon 16 --data-seed 5 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
 q07_s6	--epochs 4 --horizon 16 --data-seed 6 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
 q07_s7	--epochs 4 --horizon 16 --data-seed 7 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_full_s2	--epochs 16 --data-seed 2 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
