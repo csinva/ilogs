@@ -278,7 +278,14 @@ def figure(S, gpu_only=False):
         star = kind == latest  # only the latest version is a star
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
-        pts.append(dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star))
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star)
+        if gpu_only:  # Fig. 2: one line per segment length through the versions, labelled once with the length
+            sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
+            smol = kind == "smol"
+            order = (1 if "FP8" in label else 0) if smol else {"gpu": 0, "spec": 1, "v2": 2, "v3": 3, "v4": 4}[kind]
+            pt.update(gord=order, group=("smol" if smol else "qwen", sg), glabel=f"{sg:,}" + ("" if ok else " (round trip failed)"),
+                      gcolor=COL["smol"] if smol else "var(--text-3)", gdash=smol)
+        pts.append(pt)
     if not pts:
         return ""
     nseg = [g["batch"]["segments"] for g in G.values()] or [0]
@@ -311,7 +318,7 @@ def figure(S, gpu_only=False):
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
-                'Labels name the segment length; &ldquo;+k&rdquo; covers k more dots under a label; hover for values.</div>' + body)
+                'Lines join the rows of one segment length, from ilogs-gpu-v1 (labelled with the segment length) through v2, v3 and v4 (gray, Qwen3-0.6B-Base) or from bf16 to FP8 (dashed magenta, SmolLM2-135M); hover for values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '

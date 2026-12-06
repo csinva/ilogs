@@ -25,6 +25,9 @@ def _time_grid(lo, hi, gap=0.1):
 
 def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; star: a star); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
+    Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
+    `gdash`), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
+    touching dots are not merged.
     xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
     L, R, Tp, B = 46, 18, 26, 40
     if xfmt:
@@ -53,18 +56,34 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              f'{E(ylabel)}</text>')
     xy = [(X(p["x"]), Y(p["y"])) for p in pts]
+    grouped = any("group" in p for p in pts)
+    if grouped:
+        G = {}
+        for i, p in enumerate(pts):
+            if "group" in p:
+                G.setdefault(p["group"], []).append(i)
+        for g, ix in G.items():
+            ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
+            if len(ix) > 1:
+                p0 = pts[ix[0]]
+                o.append(f'<polyline points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
+                         f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="1.5" stroke-opacity="0.7"'
+                         + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
+        named = {G[g][0] for g in G}
+        pts = [dict(p, label=p["glabel"]) if i in named else (p if "group" not in p else dict(p, label=None)) for i, p in enumerate(pts)]
     # dots that touch (centres under 10 px apart, chained) share one label: the first point's, with "+k" for the others
     grp = list(range(len(pts)))
     find = lambda i: i if grp[i] == i else find(grp[i])  # noqa: E731
     for i in range(len(pts)):
         for k in range(i):
-            if math.hypot(xy[i][0] - xy[k][0], xy[i][1] - xy[k][1]) < 10:
+            if not grouped and math.hypot(xy[i][0] - xy[k][0], xy[i][1] - xy[k][1]) < 10:
                 a, b = sorted((find(i), find(k)))
                 grp[b] = a  # the root stays the earliest point
     size = {}
     for i in range(len(pts)):
         size[find(i)] = size.get(find(i), 0) + 1
-    text = {i: pts[i]["label"] + (f" +{size[i] - 1}" if size[i] > 1 else "") for i in range(len(pts)) if find(i) == i}
+    text = {i: pts[i]["label"] + (f" +{size[i] - 1}" if size[i] > 1 else "") for i in range(len(pts))
+            if find(i) == i and pts[i]["label"] is not None}
     dots = [(x - 7, y - 7, x + 7, y + 7) for x, y in xy]
     labels, leaders, place = [], [], {}
     inside = lambda q, b: b[0] < q[0] < b[2] and b[1] < q[1] < b[3]  # noqa: E731
