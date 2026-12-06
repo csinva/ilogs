@@ -157,3 +157,10 @@ QAT buys a smaller container on top of the better loss, so the rate term (C1) ea
 - Smoke: continued QAT 1 epoch (5 steps) on contig1, 55 s training, strict contig1 1.60271 bits/token.
 - First sweep array failed in 15 s: bash `read` with IFS=tab merged the empty subset column, so the package path
   became the subset. Fixed in nt_sweep.sbatch (cut -f).
+- H1 passed: shipped strict on the full package 1.405072 bits/token (0.973921 nats, 487,298,491 positions, 28.5 min),
+  documented 1.4051. Noquant (int4 weights, no weight/activation fake-quant): 1.408620 (+0.00355, dS +162 KB).
+- Subset baselines, shipped strict (nats/token): contig1 1.111551, rand1 0.970207, contig5 1.132972, rand5 0.967237
+  (1.39543 bits). Window probe vs w2048 on rand5: 2560 +0.00745, 3072 +0.04409, 4096 +0.04182 bits/token, so a
+  longer window needs training; no window arm added (rule: only if 2560 wins without retraining).
+- Smoke on contig1: 1.60363 before, 1.60271 after 5 QAT steps (-0.00091 bits/token).
+- dS conversion (`ds.py`): dS = d(bits/token) x 487,298,491 / 8 x 0.75 vs S = 93,388,956.
