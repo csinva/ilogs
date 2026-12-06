@@ -13,6 +13,8 @@ import glob, hashlib, json, math, os, re, statistics, subprocess, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports"))
 import arch_figure  # noqa: E402  (reports/arch_figure.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import neif2_table  # noqa: E402  (cmix-neif 2.0 section, Table N1)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))  # repo root
@@ -426,7 +428,8 @@ def render():
     gpu_h = gpu_s / 3600
     cpu_h = 15.4 + 15.9 + 8  # replays (one finished invalid, one preempted) + PPMd pass
 
-    summary = (f"<ul><li><b>Goal</b>: cut the Hutter Prize record fx2-cmix-T (S = {REC['S']:,} B) by 2-3% (&minus;2.0 to &minus;3.0 MB). "
+    n_bullet, n_html = neif2_table.section()
+    summary = (f"<ul>{n_bullet}<li><b>Previous goal</b>: cut the Hutter Prize record fx2-cmix-T (S = {REC['S']:,} B) by 2-3% (&minus;2.0 to &minus;3.0 MB). "
                f"<b>Status: not reached.</b> The best combination, v1 (the record's QAT continued 16 epochs at lr / 2, plus exact weight-coding changes), is estimated at "
                f"<b>{(v1r['S_exact_part_bytes'] + PT * v1r['transformer_code_bytes_at_passthrough_1']) / 1e6:+.2f} MB</b> "
                f"({100 * (v1r['S_exact_part_bytes'] + PT * v1r['transformer_code_bytes_at_passthrough_1']) / L:+.2f}% of S): {v1r['S_exact_part_bytes'] / 1e6:+.3f} MB exact (real build) plus "
@@ -456,6 +459,7 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <nav class=topnav><a href="../../../reports/index.html">&larr; All reports</a></nav>
 <h1>01. Hutter Prize: fx2-cmix-T reproduced, every idea we tried, and what to do next</h1>
 <div class=box><b>Summary.</b> {summary}</div>
+{n_html}
 
 <table id=tab-1><caption><b>Table 1.</b> Every idea tried, one line each, sorted best to worst by change of S (rows without one by code MB; rows with no number last). Change of S in MB at the contest's scale, <b>negative = smaller S = better</b> (blue):
 code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 &times; pass-through {PT_TXT} (the share of a transformer gain that reaches the archive after cmix's mixing, Sec. <a href="#sec-3-10">3.10</a>;
@@ -706,6 +710,7 @@ and net = change of S in MB at the contest's scale, negative = better (blue).</c
 </details>
 
 <details><summary>Computational cost</summary><ul>
+<li><b>cmix-neif 2.0 (Table <a href="#tab-n1">N1</a>), to 2026-12-06 08:45 ET</b>: about 30 H100-hours (3.7 node-hours) as single-GPU P3 jobs; continued QAT runs at 397K positions/s per H100 (23 min per full-stream epoch, about 3% MFU at 94% SM utilization; the model is 9.3M parameters at d_model 192), bf16 at 589K positions/s (about 5% MFU), strict full-stream eval 28 to 47 min. CPU track about 110 core-hours (knock-outs 34, tuning 35, profile 32, training-package build about 5 h on 16 cores).</li>
 <li>GPU: about {gpu_h:.0f} H100-hours ({gpu_h/8:.1f} node-hours) in total, all jobs on single H100s at P4: {len(R)} data-5 runs, {len(W)} whole-stream runs (16 epochs: {W['W16_base12_s0']['train_wall_s']/3600:.1f} h each for 12 layers at {W['W16_base12_s0']['tokens_per_s']/1e6:.2f}M tokens/s), {len(Q)} QAT runs (16 epochs: {Q['q02_e16']['train_wall_s']/3600:.1f} h at {Q['q02_e16']['tokens_per_s']/1e6:.2f}M tokens/s), {len(F)} fine-tunes and the scoring passes.</li>
 <li>CPU: about {cpu_h:.0f} core-hours of cmix (the PPMd pass over enwik9, one invalid and one preempted replay), plus the two replays in progress (about 15-21 h each).</li></ul></details>
 
@@ -733,6 +738,7 @@ from research/hutter_prize/results/*.jsonl; large files under /data20/chandan.si
     for q*, mp*, sens*), s_merge.txt, s_lbpe*.txt, s_cap.txt via scripts/ilhp02_sweep.sbatch; data for preprocessing arms from scripts/lbpe/build_all.sh
     and scripts/cap/; tables from scripts/lbpe/lbpe_collect.py, scripts/score_levels.py, scripts/sens_bytes.py + sens_table.py.
 14. python3 research/hutter_prize/report_01.py
+Sec. N / Table N1 (cmix-neif 2.0): neif2_table.py reads results/neif2_runs.jsonl (GPU arms: scripts/neif2/nt/run_one.sh via submit.sh sweeps/nt_full*.txt; dS via scripts/neif2/nt/ds.py), results/neif2_container.jsonl (scripts/neif2/nt/step0_entropy.py <run>/model.tch /data20/chandan.singh/hutter/neif2/ckpt/shipped_qrow.npz - out.json) and the CPU-track notes (notes/neif2_cpu_track.md, notes/neif2_training.md, notes/neif2_plan.md).
 Layout: Sec. 3 has one collapsible per idea family (summary, method, numbers, caveats); Table 1's last column links to it;
 Sec. 6 (tooling) is a collapsible at the end.
 </pre></details>
