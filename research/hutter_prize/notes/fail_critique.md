@@ -63,6 +63,47 @@ the final cmix mix. Checks were CPU only, inline python, no files written.
    expected gain is about 1 KB, below anything measurable.
 3. Legacy revision ids in page order, page ids: <= 20 KB each, low priority.
 
+## 4. Follow-up: timestamp column implemented and measured (fx2 stream), and the neif 2.0 check
+
+Summary: the transform is exact (whole text round trip byte-identical, 155,612 timestamps moved, side column
+89,396 B = 4.60 bits each), but with frozen weights the edited tail is worse, not better: net -243 KB (shipped 6m-q4)
+and -187 KB (v1). The frozen models pay 16 nats on every record without a timestamp line. A gain needs retraining;
+the expected value then is about +105 KB in transformer nats (about +58 KB at the 0.76 pass-through). cmix-neif 2.0
+already has this transform in causal form, and the two-sided column does not beat it (89.4 vs 88.9 KB).
+
+Files: `scripts/fail/ts_transform.py` (forward, inverse, coder, `test` and `build`), `scripts/fail/ts_column.cpp`
+(C++ decoder, 93 lines, restores the header block byte-identically from the Python column), `scripts/fail/ts_tail_data.py`,
+`scripts/ilhp01_ts_ppmd.sbatch`, `sweeps/s_ts.txt`, data in `/data20/chandan.singh/hutter/fail/ts/{true,none,del,const}`
+(13 GB each), rows `ts_*` of `results/score.jsonl`.
+
+Tail piece (header + interlanguage blocks, 31.59M symbols), transformer bytes = nats / (8 ln 2):
+
+| arm | priors | 6m-q4 | v1 |
+|---|---|---|---|
+| true: unedited | full history (train_data) | 2,990,146 | 2,972,078 |
+| none: unedited | PPMd started 60M symbols before the tail | 3,094,551 | 3,076,669 |
+| del: timestamp lines deleted | same | 3,243,918 | 3,170,424 |
+| const: lines replaced by a fixed legacy time | same | 3,398,283 | 3,374,257 |
+
+Net with frozen weights (del): none - del - 89,396 (column) - about 3,900 (decoder code, UPX -9 delta of a static test
+binary, an upper bound) = -242,663 B (6m-q4), -187,051 B (v1).
+
+By field, KB (6m-q4; none / del): modern timestamps 209.8 / 0; the line after a modern revision id 0 / 346.8;
+contributor lines of modern records 357.7 / 368.8; everything else within 0.6. So after retraining the old cost of
+209.8 KB goes away, up to 11 KB may stay (contributor lines lose the time as context), and the column costs 89.4 KB.
+
+The full-stream PPMd rerun was not done: it takes about 7 h per stream (14.7 GB page file on NFS). `none` vs `true`
+shows what the short history costs (+3.5%), equally for all arms.
+
+cmix-neif 2.0 (`/data20/chandan.singh/hutter/ext/neif2/src`, `src/readalike_prepr/header_sort.h`, `src/metablock.h`,
+`src/timestamp_algebra.h`, README 4.7): part A keeps page id delta and revision id in stream order (legacy ids as a
+remainder against an interpolation over page ids); part B (timestamp, contributor) is sorted by revision id; a modern
+timestamp is written as the decimal delta to the previous one, with a forecast (slope of the last 9 records) fed to
+the models as known bytes. With my coder, causal prediction costs: plain delta 139.1 KB, delta with the revision step
+as context 109.1 KB, slope of the last 9 records as predictor 88.9 KB, two-sided 89.4 KB. So the residual idea is
+already in neif 2.0 and the two-sided variant adds nothing. What neif 2.0 actually pays for these deltas was not
+measured (no build yet); if it is well above 89 KB, a dedicated coder for the delta would be the remaining lever.
+
 ## Reproducibility
 Parse the tail of `/data20/chandan.singh/hutter/train_data/ppmd_run/.ready4cmix` from `make_lbpe_data.MAIN`: two
 length lines, header block, interlanguage block. Encode each line with `make_lbpe_data.Codec(english(), 'wrt')`,

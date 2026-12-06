@@ -1,0 +1,9 @@
+# report 02: timestamp transform (scripts/fail/ts_transform.py), tail-only data dirs, shipped weights and v1
+ts_none_6mq4	--data /data20/chandan.singh/hutter/fail/ts/none/data --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/none/nats_6mq4.f32
+ts_none_v1	--data /data20/chandan.singh/hutter/fail/ts/none/data --checkpoint /data20/chandan.singh/hutter/runs/v1/model.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/none/nats_v1.f32
+ts_del_6mq4	--data /data20/chandan.singh/hutter/fail/ts/del/data --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/del/nats_6mq4.f32
+ts_del_v1	--data /data20/chandan.singh/hutter/fail/ts/del/data --checkpoint /data20/chandan.singh/hutter/runs/v1/model.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/del/nats_v1.f32
+ts_const_6mq4	--data /data20/chandan.singh/hutter/fail/ts/const/data --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/const/nats_6mq4.f32
+ts_const_v1	--data /data20/chandan.singh/hutter/fail/ts/const/data --checkpoint /data20/chandan.singh/hutter/runs/v1/model.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/const/nats_v1.f32
+#done 2657485 ts_true_6mq4	--data /data20/chandan.singh/hutter/fail/ts/true/data --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/true/nats_6mq4.f32
+#done 2657485 ts_true_v1	--data /data20/chandan.singh/hutter/fail/ts/true/data --checkpoint /data20/chandan.singh/hutter/runs/v1/model.tch --recipe training_recipes.cooldown --save-token-nats /data20/chandan.singh/hutter/fail/ts/true/nats_v1.f32
