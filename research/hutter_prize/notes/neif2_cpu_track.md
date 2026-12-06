@@ -14,8 +14,8 @@ Summary.
   per-context inputs (+0.39%), SEMCACHE (+0.26%) and PPMd as a mixer input (+0.12%).
 - **Code size.** The decompressor holds no large block of code that could be cut. Code cuts are worth a few KB of S.
 - **Tuning ([Sec. 4](#sec-4)).** Ten exact arms: layer-0/1 gain, end-learn lr, decay step, tf column lr. None gains on either
-  article slice; the best arm costs +0.8 KB over the full file. The current settings stay.
-- **fxcm removal ([Sec. 5](#sec-5)).** Removing fxcm's 560 per-context mixer inputs costs about +230 KB over the full file
+  article slice; each arm with any effect costs +3 to +105 KB over the full file (mean of the two slices). The current settings stay.
+- **fxcm removal ([Sec. 5](#sec-5)).** Removing fxcm's 531 per-context mixer inputs costs about +230 KB over the full file
   (+250 KB if the direct, indirect and SSE stages are also dropped). It frees only 2 to 4% of CPU time, which is within
   timing noise and far from the 10% goal. Dropped.
 - **Harness.** `notes/neif2_fieldcost.md` Sec. 1.
@@ -155,7 +155,7 @@ The decay-step arms could only be scored past byte 50M. That needs a run of more
 ## 5. Removing fxcm's per-context mixer inputs <a id="sec-5"></a>
 
 Builds (`build/neif2/cpu/rma`, `rmc`, from `ko` with `-DRM_FXCM`, `-DRM_EXTRA`). The inputs are removed, not zeroed:
-- **rma**: the 560 per-context fxcm inputs are removed from layer 0, which drops from 563 to 34 inputs (fxcm keeps 2 of its 531). fxcm's own final mix stays as a layer-0 input and as the layer-1 input.
+- **rma**: the per-context fxcm inputs are removed from layer 0, which drops from 563 to 34 inputs (fxcm keeps 2 of its 531). fxcm's own final mix stays as a layer-0 input and as the layer-1 input.
 - **rmc**: rma, plus the direct and indirect models removed and SSE removed (SSE keeps context updates only). Match was kept: it costs +0.013% and under 0.3% of CPU.
 - **fxoff**: rma, plus fxcm's final mix taken out of layer 1 from byte 21M (`NEIF_KO=8194`).
 

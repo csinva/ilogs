@@ -252,7 +252,7 @@
    "verdict": "worse on both slices"
   },
   "m_rma": {
-   "knob": "fxcm 560 per-context inputs removed",
+   "knob": "fxcm per-context inputs removed (563 -> 34 layer-0 inputs)",
    "control": "m_ctl",
    "head_0_13M": {
     "coded": 2524867,
