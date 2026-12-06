@@ -1,0 +1,2 @@
+# neif2 final lead 3 (2026-12-06): regrouped dictionary english_wcl2_pin1.dic (327 hard-coded words pinned), continued QAT from shipped, 8 epochs; control t1a_e8
+dict_e8	qat_cont	{"epochs": 8, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/dict/pkg/pkg_check

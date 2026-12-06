@@ -1,0 +1,337 @@
+{
+ "pages": 2884912,
+ "flagged_pages": 45173,
+ "counts": {
+  "host": 38117,
+  "licence_note": 177,
+  "wiki_link": 4944,
+  "from_wikipedia": 1846,
+  "uses_material": 486,
+  "retrieved_from": 112
+ },
+ "status_by_kind": {
+  "host": {
+   "train": 37924,
+   "validation": 175,
+   "dropped_eval_overlap": 18
+  },
+  "licence_note": {
+   "train": 176,
+   "validation": 1
+  },
+  "wiki_link": {
+   "train": 4913,
+   "validation": 29,
+   "dropped_eval_overlap": 2
+  },
+  "from_wikipedia": {
+   "train": 1835,
+   "validation": 9,
+   "dropped_eval_overlap": 2
+  },
+  "uses_material": {
+   "train": 482,
+   "validation": 3,
+   "dropped_eval_overlap": 1
+  },
+  "retrieved_from": {
+   "train": 112
+  }
+ },
+ "wiki_hosts_top": [
+  [
+   "en.wikisource.org",
+   3232
+  ],
+  [
+   "en.wikibooks.org",
+   1401
+  ],
+  [
+   "psychology.wikia.com",
+   1211
+  ],
+  [
+   "www.conservapedia.com",
+   1053
+  ],
+  [
+   "www.encyclopedia.com",
+   896
+  ],
+  [
+   "www.techopedia.com",
+   771
+  ],
+  [
+   "en.m.wikibooks.org",
+   754
+  ],
+  [
+   "www.wikihow.com",
+   737
+  ],
+  [
+   "www.investopedia.com",
+   449
+  ],
+  [
+   "www.nationsencyclopedia.com",
+   445
+  ],
+  [
+   "en.wikiquote.org",
+   376
+  ],
+  [
+   "www.jewishencyclopedia.com",
+   311
+  ],
+  [
+   "wikitravel.org",
+   305
+  ],
+  [
+   "uncyclopedia.wikia.com",
+   304
+  ],
+  [
+   "www.ncpedia.org",
+   276
+  ],
+  [
+   "orthodoxwiki.org",
+   265
+  ],
+  [
+   "starwars.wikia.com",
+   260
+  ],
+  [
+   "www.thefullwiki.org",
+   254
+  ],
+  [
+   "wiki-offline.jakearchibald.com",
+   249
+  ],
+  [
+   "en.wikiversity.org",
+   238
+  ],
+  [
+   "rationalwiki.org",
+   230
+  ],
+  [
+   "www.mashpedia.com",
+   229
+  ],
+  [
+   "www.webopedia.com",
+   225
+  ],
+  [
+   "ncpedia.org",
+   224
+  ],
+  [
+   "en.m.wikisource.org",
+   223
+  ],
+  [
+   "www.thecanadianencyclopedia.ca",
+   221
+  ],
+  [
+   "religion.wikia.com",
+   212
+  ],
+  [
+   "althistory.wikia.com",
+   211
+  ],
+  [
+   "en.m.wikiquote.org",
+   207
+  ],
+  [
+   "www.rxwiki.com",
+   197
+  ],
+  [
+   "wikivisually.com",
+   191
+  ],
+  [
+   "www.corrosionpedia.com",
+   181
+  ],
+  [
+   "www.archaeology.wiki",
+   169
+  ],
+  [
+   "en.wikivoyage.org",
+   161
+  ],
+  [
+   "wiki.kidzsearch.com",
+   157
+  ],
+  [
+   "www.encyclopediaofarkansas.net",
+   145
+  ],
+  [
+   "nativeamericanencyclopedia.com",
+   141
+  ],
+  [
+   "encyclopedia.uia.org",
+   140
+  ],
+  [
+   "de.zxc.wiki",
+   140
+  ],
+  [
+   "www.safeopedia.com",
+   136
+  ]
+ ],
+ "examples_in_training": {
+  "host": [
+   "https://www.appropedia.org/Solar_and_Energy_Conserving_Food_Technologies_6",
+   "https://prosperopedia.com/why-finlands-education-system-leads-world/",
+   "https://www.hindupedia.com/en/Ekabhavika_doctrine",
+   "https://irantripedia.com/badrouzi-festival/",
+   "https://en.m.wikinews.org/wiki/Wolfram_Research%E2%80%99s_new_product_Alpha_to_compete_with_Google_and_Wikipedia",
+   "https://infowikiz.com/health/hot-chips-and-stomach/",
+   "https://hindupedia.com/en/Muddusv%C4%81mi_Diksitar_(",
+   "https://www.techopedia.com/definition/30125/offsite-data-protection",
+   "https://www.wikiwax.com/almost-70-of-internet-users-in-assam-have-reported-cyber-attacks/",
+   "https://www.survivopedia.com/how-to-make-briquettes-from-daily-wastes/",
+   "https://www.contemporarypediatrics.com/view/how-the-pandemic-impacts-suicidal-behavior",
+   "https://safernicotine.wiki/mediawiki/index.php/ENDS_History",
+   "https://wikitechy.com/tutorials/python/python-object-serialization-yaml-json",
+   "https://wikimodel.org/technology-news/what-exactly-is-a-hydraulic-power-pack/",
+   "https://wiki.mises.org/wiki/Action_axiom",
+   "http://encyclopedia.uia.org/en/strategy/194025",
+   "https://www.monaconatureencyclopedia.com/dictyosperma-album/?lang=en",
+   "https://www.techopedia.com/definition/12632/virtual-device",
+   "https://www.encyclopedia.com/social-sciences/applied-and-social-sciences-magazines/production-frontier",
+   "http://thecanadianencyclopedia.ca/en/article/whitefish"
+  ],
+  "licence_note": [
+   "https://www.hdb22.fr/assassin-s-ozgnaui/0c165d-auberge-du-tetras-lyre-vassieux-en-vercors",
+   "http://poemhunter.com/henry-howard/biography/",
+   "https://thereaderwiki.com/en/Weather_station",
+   "http://pizzamanfundraising.com/v2xw9/45c31b-mozart-paris-symphony-program-notes",
+   "http://www.babylon.com/definition/Buriganga%20River/?uil=English&uris=!!ARV6FUJ2JP&tid=Definition",
+   "https://thereaderwiki.com/en/Eat_crow",
+   "https://www.outlived.org/person/samuel-j-kirkwood-43496",
+   "http://www.poemhunter.com/william-dunbar/biography/",
+   "http://www.liverpancreas.org/foreshadowing-definition-gugt/how-christianity-started-in-east-and-south-africa-5dc7ed",
+   "http://www.corife.at/7ut01/e7cd57-toni-brunner-restaurant-speisekarte",
+   "https://thereaderwiki.com/en/Amnesty_Act",
+   "https://thereaderwiki.com/en/Near-threatened_species",
+   "http://www.babylon.com/definition/Xenotarsosaurus/English",
+   "https://thereaderwiki.com/en/Quelccaya_Ice_Cap",
+   "https://thereaderwiki.com/en/Royal_Society_of_Canada",
+   "http://www.carsandracingstuff.com/library/u/unitedautoworkers.php",
+   "https://fallout.gamepedia.com/Developer",
+   "https://www.wikiart.org/en/guercino",
+   "http://awoiaf.westeros.org/index.php/War_of_the_Five_Kings",
+   "https://www.wikiart.org/en/marie-bracquemond"
+  ],
+  "wiki_link": [
+   "https://onthewarmemorialtrail.com/2021/10/07/on-the-war-memorial-trail-remembering-ww2-soldier-thomas-big-canoe/",
+   "https://history.stackexchange.com/questions/41272/what-was-the-relationship-between-slaves-and-poor-romans-needing-jobs-in-romes?noredirect=1",
+   "https://www.360cities.net/fr/image/giraffe-grazing-crescent-island-lake-naivasha-kenya-africa",
+   "http://www.studymode.com/essays/M1-Assess-The-Effects-On-Those-1786826.html",
+   "https://sites.google.com/site/biologybfinalproject/animalia/fancy-dumbo-rat-rattus-norvegicus",
+   "http://dhammawheel.com/viewtopic.php?p=46840",
+   "https://dudleydreamscape.wordpress.com/tag/social-media/",
+   "https://blog.genealogybank.com/researching-your-family-heirlooms-gaudy-dutch-pottery.html",
+   "https://earthpages.wordpress.com/2013/01/30/copernicus-nicolas/",
+   "http://qltyctrl.com/live-it-like-parrots/",
+   "https://www.chowhound.com/post/science-cooking-oil-827996",
+   "https://www.physicsforums.com/threads/light-go-through-the-medium.692884/",
+   "http://balkhandshambhala.blogspot.com/2013/04/orphism-bacchic-gold-tablets.html",
+   "https://familysearch.org/wiki/en/index.php?title=Dona_Ana_County,_New_Mexico&oldid=1115723",
+   "http://www.foxesperiodcostumes.com/blog/category/continuing-education-research/",
+   "https://www.gardensall.com/hugelkultur-best-raised-garden/",
+   "https://wildforbooks.com/2019/09/26/greek-mythology-an-introduction/",
+   "https://www.lesswrong.com/users/leggi",
+   "https://psychology.fas.harvard.edu/people/richard-j-herrnstein",
+   "https://recoveryteam.tv/the-odd-chance-that-growing-up-black-in-nazi-germany-was-safer-than-growing-up-black-in-america-part-two-america/"
+  ],
+  "from_wikipedia": [
+   "https://ru-facts.com/is-tone-a-poetic-device/",
+   "https://slife.org/pastoral-care/",
+   "http://blekko.com/wiki/Much_Ado_About_Nothing?source=672620ff",
+   "http://blekko.com/wiki/Chatham_Strait?source=672620ff",
+   "http://blekko.com/wiki/Elephant_in_the_room?source=672620ff",
+   "http://blekko.com/wiki/Flour_Bluff,_Corpus_Christi,_Texas?source=672620ff",
+   "http://suisk3.blogspot.com/",
+   "http://blekko.com/wiki/Doffer?source=672620ff",
+   "http://blekko.com/wiki/Johne's_disease?source=672620ff",
+   "http://www.vegtalk.org/archive/water-chestnut-eleocharis-dulcis-27-1936.htm",
+   "http://blekko.com/wiki/Rogue_wave?source=672620ff",
+   "http://blekko.com/wiki/Federal_jurisdiction_(United_States)?source=672620ff",
+   "http://blekko.com/wiki/IPv6_address?source=672620ff",
+   "http://hcshakespeare.blogspot.com/2012/12/",
+   "https://zeitgeist77.wordpress.com/category/resources/oil/opec/qatar-opec/",
+   "https://www.360cities.net/cs/image/madeira-pico-do-arieiro?pano_detail=true&portfolio_view=false",
+   "https://ahmadforussenate.info/beattie-bridgeman-11/",
+   "https://luminous-landscape.com/star-trails-and-exposure-times-for-landscape-astrophotographers/",
+   "http://www.bazpedia.com/en/r/e/l/Religion_in_the_United_States_abec.html",
+   "http://blekko.com/wiki/Ernest_Shackleton?source=672620ff"
+  ],
+  "uses_material": [
+   "https://www.chemeurope.com/en/encyclopedia/Lysergic_acid_diethylamide.html",
+   "https://virtualpiano.net/chopin/",
+   "https://www.chemeurope.com/en/encyclopedia/Transition_metal_carbene_complex.html",
+   "http://www.news-medical.net/health/Scoliosis-Treatment.aspx",
+   "http://www.youpet.com/mona-ground-iguana/",
+   "https://www.chemeurope.com/en/encyclopedia/Acetylene.html",
+   "https://www.bionity.com/en/encyclopedia/Escherichia.html",
+   "https://www.bionity.com/en/encyclopedia/Panic_attack.html",
+   "https://www.bionity.com/en/encyclopedia/Olfactory_bulb.html",
+   "http://speedydeletion.wikia.com/wiki/Kopp%C5%8Djutsu",
+   "https://www.bionity.com/en/encyclopedia/Nerve_agent.html",
+   "https://www.chemeurope.com/en/encyclopedia/Quantum_solvent.html",
+   "http://www.mundoandino.com/Peru/Japanese-embassy-hostage-crisis",
+   "http://www.classiccat.net/genres/overture.info.php",
+   "http://wateralkalinemachine.com/acid-base-homeostasis/",
+   "http://www.roseberycentre.org.uk/dementia/",
+   "https://www.chemeurope.com/en/encyclopedia/Isobutylene.html",
+   "https://www.bionity.com/en/encyclopedia/Encopresis.html",
+   "http://www.mundoandino.com/Peru/Huancabamba-River",
+   "https://www.bionity.com/en/encyclopedia/Serum_protein_electrophoresis.html"
+  ],
+  "retrieved_from": [
+   "https://sites.google.com/site/biologybfinalproject/animalia/fancy-dumbo-rat-rattus-norvegicus",
+   "https://studymoose.com/mobile-computing-essay",
+   "http://www.lawyersnjurists.com/articles-reports-journals/law-and-ethics/the-agency-relationship-terminated-reasons-cancellation-contract-act-invalid-discuss/",
+   "http://www.pittwateronlinenews.com/australianwaterdragonsandestuaryedgeflowers2013.php",
+   "http://judahlicious.com/nutrition/",
+   "http://www.mlahanas.de/Greece/Cities/KaminiaLimnos.html",
+   "https://essayshark.com/blog/analysis-essay-example-philosophers-stone/",
+   "https://blog.acereader.com/general/authors-developing-words-philip-k-dick/",
+   "http://lifeissofun.blogspot.com/2007/05/weishenmezhemeai-is-unit-of-time.html",
+   "http://www.pittwateronlinenews.com/mothers-day-2012-flowers.php",
+   "http://www.pittwateronlinenews.com/fledglings-of-summer-january-2012.php",
+   "https://purelifescience.com/blogs/blog/the-rise-of-arthritis-of-the-knee-and-why-it-s-getting-worse",
+   "http://www.mlahanas.de/Physics/Bios/WilhelmConradRoentgen.html",
+   "https://webagent99.com/2014/08/11/propaganda-tactics-used-in-the-dancer-upstairs/",
+   "https://bolesbooksblog.wordpress.com/2016/01/27/21-the-power-of-convergence-part-2-o-brother-where-art-thou/",
+   "https://www.thedigestible.com/blog/our-food-choices-and-moralitycorin-luckhardt",
+   "http://globalbelai7.blogspot.com/2008/06/joint-commission-and-internatinal.html",
+   "https://opentextbc.ca/strategicmanagement/chapter/creating-an-organizational-structure/",
+   "http://scientificlib.com/en/Astronomy/Constellation/Bootes.html",
+   "http://www.scientificlib.com/en/Astronomy/Constellation/Vela.html"
+  ]
+ }
+}

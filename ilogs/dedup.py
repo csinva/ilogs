@@ -113,6 +113,78 @@ def encode_copies(copies):
     return lzma.compress(bytes(out), format=lzma.FORMAT_RAW, filters=_FILTERS) if out else b""
 
 
+def _lz(b):
+    return lzma.compress(bytes(b), format=lzma.FORMAT_RAW, filters=_FILTERS) if b else b""
+
+
+def _unlz(blob):
+    if not blob:
+        return b""
+    d = lzma.LZMADecompressor(format=lzma.FORMAT_RAW, filters=_FILTERS)
+    try:
+        data = d.decompress(blob)
+    except lzma.LZMAError as e:
+        raise ValueError(f"bad dedup copy stream: {e}") from None
+    if not d.eof or d.unused_data:
+        raise ValueError("bad dedup copy stream (truncated or trailing bytes)")
+    return data
+
+
+def _varints(data):
+    vals, v, sh = [], 0, 0
+    for b in data:
+        v |= (b & 127) << sh
+        if b < 128:
+            vals.append(v); v, sh = 0, 0
+        else:
+            sh += 7
+    if v or sh:
+        raise ValueError("bad dedup copy stream")
+    return vals
+
+
+def encode_copies_cols(copies):
+    """v5 (dedup_cols): the gaps, distances and lengths as three varint streams, each compressed with raw LZMA2 and
+    prefixed by its byte length (about 8% smaller than encode_copies on PairLogsLong, report 01b)."""
+    c = np.asarray(copies, dtype=np.int64).reshape(-1, 3)
+    if not len(c):
+        return b""
+    i, j, L = c[:, 0], c[:, 1], c[:, 2]
+    gap = i - np.concatenate([[0], i[:-1] + L[:-1]])
+    out = bytearray()
+    for col in (gap, i - j, L):
+        b = bytearray()
+        for v in col.tolist():
+            _put(v, b)
+        z = _lz(b)
+        _put(len(z), out)
+        out += z
+    return bytes(out)
+
+
+def decode_copies_cols(blob):
+    if not blob:
+        return np.zeros((0, 3), dtype=np.int64)
+    cols, pos = [], 0
+    for _ in range(3):
+        n, sh = 0, 0
+        while True:
+            if pos >= len(blob):
+                raise ValueError("bad dedup copy stream")
+            b = blob[pos]; pos += 1; n |= (b & 127) << sh; sh += 7
+            if b < 128:
+                break
+        if pos + n > len(blob):
+            raise ValueError("bad dedup copy stream")
+        cols.append(_varints(_unlz(blob[pos:pos + n]))); pos += n
+    if pos != len(blob) or not len(cols[0]) == len(cols[1]) == len(cols[2]):
+        raise ValueError("bad dedup copy stream")
+    out, prev = [], 0
+    for g, d, L in zip(*cols):
+        i = prev + g; out.append((i, i - d, L)); prev = i + L
+    return np.array(out, dtype=np.int64).reshape(-1, 3)
+
+
 def decode_copies(blob):
     if not blob:
         return np.zeros((0, 3), dtype=np.int64)

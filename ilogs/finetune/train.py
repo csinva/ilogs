@@ -19,7 +19,7 @@ import torch
 import torch.distributed as dist
 
 from ilogs.finetune import data as D
-from ilogs.finetune.qwen3 import fused_ce, load, merge_and_save
+from ilogs.finetune.qwen3 import fused_ce, fused_kd, load, merge_and_save
 
 PEAK = 989e12
 MODEL = sorted(glob.glob("/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/*/"))[0]
@@ -37,13 +37,17 @@ BENCH = {  # report 01 eval sets (data/benchmarks/datasets.py); kept out of the 
 }
 
 
-def flops_per_token(c, r):
+def flops_per_token(c, r, full=False, teacher_layers=0):
+    """Executed model FLOPs per real token and per causal (q, kv) pair. Frozen weights: forward + dL/dx (4 N); full
+    fine-tuning adds dL/dW (6 N). A distillation teacher adds its forward (2 N_teacher, its logits 2 V d, attention 4 per pair)."""
     d, ff, nh, nkv, hd, V, nl = (c[k] for k in ("hidden_size", "intermediate_size", "num_attention_heads",
                                                 "num_key_value_heads", "head_dim", "vocab_size", "num_hidden_layers"))
     shapes = [(d, nh * hd), (d, nkv * hd), (d, nkv * hd), (nh * hd, d), (d, ff), (d, ff), (ff, d)]
-    lin = nl * sum(i * o for i, o in shapes)
+    per_layer = sum(i * o for i, o in shapes)
+    lin = nl * per_layer
     lora = nl * sum(r * (i + o) for i, o in shapes)
-    return 4 * lin + 6 * lora + 4 * V * d, 12 * nh * hd * nl  # per token, per causal pair
+    fpt = (6 if full else 4) * lin + 6 * lora + 4 * V * d + (2 * teacher_layers * per_layer + 2 * V * d if teacher_layers else 0)
+    return fpt, 12 * nh * hd * nl + 4 * nh * hd * teacher_layers
 
 
 def seg_rows(segs, T):
@@ -86,6 +90,10 @@ def main():
     ap.add_argument("--profile", type=int, default=0, help="profile 3 steps starting at this step; CUDA time by kernel -> OUT/profile.txt")
     ap.add_argument("--fa4", action="store_true", help="varlen attention through FlashAttention-4 (flash-attn-4, CuTe DSL)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
+    ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
+    ap.add_argument("--teacher", default=None, help="HF checkpoint to distill from (frozen; fused KD loss against its softmax)")
+    ap.add_argument("--kd-alpha", type=float, default=0.5, help="weight of the teacher distribution in the soft target")
     a = ap.parse_args()
 
     dist.init_process_group("nccl")
@@ -150,12 +158,23 @@ def main():
             evals[name] = (SegCorpus(segs), u, r, nb)
 
     # ---------------------------------------------------------------- model
-    model = load(a.model, a.rank, a.alpha, dev, attn=a.attn)
+    keep = None
+    if a.keep_layers:
+        keep = json.loads(Path(a.keep_layers).read_text())["keep"] if a.keep_layers.endswith(".json") else [int(x) for x in a.keep_layers.split(",")]
+    model = load(a.model, a.rank, a.alpha, dev, attn=a.attn, keep=keep)
     if a.fp8 != "none":
         model.enable_fp8(a.fp8)
-    params = model.lora_parameters()
+    if a.full_ft:
+        model.enable_full_ft()
+        params = model.trainable_parameters()
+    else:
+        params = model.lora_parameters()
     n_lora = sum(p.numel() for p in params)
-    fpt, fpp = flops_per_token(model.config, a.rank)
+    teacher, t_hidden = None, None
+    if a.teacher:
+        teacher = load(a.teacher, 0, 0, dev, attn=a.attn)
+        t_hidden = teacher.hidden if a.no_compile else torch.compile(teacher.hidden, dynamic=False, mode=a.compile_mode)
+    fpt, fpp = flops_per_token(model.config, a.rank, a.full_ft, teacher.config["num_hidden_layers"] if teacher else 0)
     hidden = model.hidden if a.no_compile else torch.compile(model.hidden, dynamic=False, mode=a.compile_mode)
     opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=0.0, fused=True)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / a.warmup) *
@@ -167,8 +186,9 @@ def main():
         for p, v in zip(params, st["lora"]):
             p.data.copy_(v)
         opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"]); start = st["step"]
-    emit(dict(event="model", lora_params=n_lora, rank=a.rank, alpha=a.alpha, flops_per_token=fpt, flops_per_pair=fpp,
-              world=world, start_step=start))
+    emit(dict(event="model", lora_params=n_lora, trainable_params=n_lora, layers=model.config["num_hidden_layers"], kept_layers=model.config.get("kept_layers"),
+              full_ft=a.full_ft, teacher=a.teacher, kd_alpha=a.kd_alpha if a.teacher else None, rank=a.rank, alpha=a.alpha,
+              flops_per_token=fpt, flops_per_pair=fpp, world=world, start_step=start))
 
     def to_dev(batch):
         ids, pos, doc, lab = (x.to(dev, non_blocking=True) for x in batch)
@@ -244,10 +264,18 @@ def main():
             batch, real, pairs = next(loader)
             cnt += int((batch[3] >= 0).sum())
             ids, pos, doc, lab = to_dev(batch)
-            h = hidden(ids, pos, model.make_mask(doc, a.T))
-            loss = fused_ce(h, model.embed, lab, a.T // 4)
-            loss.backward()  # sum of token NLLs; divided by the global token count after the all-reduce
-            loss_win += loss.detach()
+            mask = model.make_mask(doc, a.T)
+            h = hidden(ids, pos, mask)
+            if teacher is not None:
+                with torch.no_grad():
+                    ht = t_hidden(ids, pos, mask)
+                loss, nll = fused_kd(h, ht, model.embed, lab, a.kd_alpha)
+                loss.backward()
+                loss_win += nll  # logged loss stays the hard-label NLL per token
+            else:
+                loss = fused_ce(h, model.embed, lab, a.T // 4)
+                loss.backward()  # sum of token NLLs; divided by the global token count after the all-reduce
+                loss_win += loss.detach()
             tok_win += real; flop_win += real * fpt + pairs * fpp
         flat[-1] = cnt
         dist.all_reduce(flat)

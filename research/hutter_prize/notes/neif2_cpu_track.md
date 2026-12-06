@@ -1,4 +1,4 @@
-# cmix-neif 2.0 CPU track: time profile, size map, component knock-outs, tuning (2026-12-06)
+# cmix-neif 2.0 CPU track: time profile, size map, knock-outs, tuning, fxcm removal (2026-12-06)
 
 Summary.
 - **Time.** In the text body the transformer engine takes 71.4% of the CPU time, fast-weight head included (3.6%).
@@ -13,6 +13,11 @@ Summary.
 - **What carries weight.** The transformer slot (+3.18%), BITLSTM (+0.89%), the fast-weight head (+0.80%), fxcm's
   per-context inputs (+0.39%), SEMCACHE (+0.26%) and PPMd as a mixer input (+0.12%).
 - **Code size.** The decompressor holds no large block of code that could be cut. Code cuts are worth a few KB of S.
+- **Tuning ([Sec. 4](#sec-4)).** Ten exact arms: layer-0/1 gain, end-learn lr, decay step, tf column lr. None gains on either
+  article slice; each arm with any effect costs +3 to +105 KB over the full file (mean of the two slices). The current settings stay.
+- **fxcm removal ([Sec. 5](#sec-5)).** Removing fxcm's 531 per-context mixer inputs costs about +230 KB over the full file
+  (+250 KB if the direct, indirect and SSE stages are also dropped). It frees only 2 to 4% of CPU time, which is within
+  timing noise and far from the 10% goal. Dropped.
 - **Harness.** `notes/neif2_fieldcost.md` Sec. 1.
 - **Data.** `results/neif2_knockout.json`, `results/neif2_prof_body.txt`, `results/neif2_prof_head.txt`,
   `results/neif2_sizemap.json`.
@@ -87,7 +92,7 @@ Candidates for cuts:
 - **Near-redundant models (Sec. 3):** direct and indirect models are a few KB of code. Removing them saves about
   2 to 4 KB of S, together with a 0.2 to 0.5% time gain.
 
-## 3. Component knock-outs in the text body
+## 3. Component knock-outs in the text body <a id="sec-3"></a>
 
 Method:
 - **Build.** `build/neif2/cpu/ko` adds env switches to the cost-dump build:
@@ -125,17 +130,45 @@ How to read the table:
   Removing all four would save at most the 0.9% of CPU time they use (0.45 h on the test machine) and a few KB of
   code, at a cost of about 0 to 15 KB.
 
-## 4. Parameter tuning (running)
+## 4. Parameter tuning <a id="sec-4"></a>
 
-Each arm is scored on both slices (21.0 to 24.75M and 24.75 to 28.5M) and on the head:
+All ten arms are worse than the control on both article slices, or have no effect. The current settings are a local optimum
+for every knob tried, so there is no gain to claim. Data: `results/neif2_cpu_tuning.json`.
 
-| knob | arms |
-|---|---|
-| layer-0 mixer gain | ×0.8, ×1.25 |
-| layer-1 mixer gain | ×0.8, ×1.25 |
-| end-learn lr | ×0.7, ×1.4 |
-| the 0.3 decay step of the layer mixers | ×0.7, ×1.4 |
-| learning-rate factor for the transformer column in the layer-0 bank mixers (`build/neif2/cpu/tflr`, `NEIF_TFLR`) | ×2, ×4 |
+Delta coded bytes vs `ko_ctl` (exact coder cost; full file = slice % x 82.549 MB):
 
-Caveat: the layer mixers stay on the 0.3 step until stream byte 50M (10% of the stream). Gains from the gain and decay
-knobs measured here may not carry over to the final phase (0.1), which covers 90% of the file.
+| knob | head 0-13.02M | slice 21-24.75M | slice 24.75-28.5M | full file (KB, slice 1 / 2) | verdict |
+|---|---:|---:|---:|---:|---|
+| layer-0 gain x0.8 | +162 | +41 | +23 | +6.4 / +2.9 | worse |
+| layer-0 gain x1.25 | +232 | +84 | +89 | +13.3 / +11.3 | worse |
+| layer-1 gain x0.8 | -2 | +38 | +21 | +6.0 / +2.6 | worse |
+| layer-1 gain x1.25 | +351 | +35 | +79 | +5.5 / +10.1 | worse |
+| end-learn lr x0.7 | +789 | +664 | +795 | +104.9 / +101.3 | worse |
+| end-learn lr x1.4 | +106 | +26 | +6 | +4.1 / +0.8 | worse |
+| 0.3 decay step x0.7 | 0 | 0 | 0 | 0 | no effect (step lies outside 0-28.5M) |
+| 0.3 decay step x1.4 | 0 | 0 | 0 | 0 | no effect (same) |
+| tf column lr x2 | +97 | +32 | +37 | +5.1 / +4.7 | worse |
+| tf column lr x4 | +154 | +58 | +80 | +9.2 / +10.1 | worse |
+
+The decay-step arms could only be scored past byte 50M. That needs a run of more than 7 h per arm, which this round did not include.
+
+## 5. Removing fxcm's per-context mixer inputs <a id="sec-5"></a>
+
+Builds (`build/neif2/cpu/rma`, `rmc`, from `ko` with `-DRM_FXCM`, `-DRM_EXTRA`). The inputs are removed, not zeroed:
+- **rma**: the per-context fxcm inputs are removed from layer 0, which drops from 563 to 34 inputs (fxcm keeps 2 of its 531). fxcm's own final mix stays as a layer-0 input and as the layer-1 input.
+- **rmc**: rma, plus the direct and indirect models removed and SSE removed (SSE keeps context updates only). Match was kept: it costs +0.013% and under 0.3% of CPU.
+- **fxoff**: rma, plus fxcm's final mix taken out of layer 1 from byte 21M (`NEIF_KO=8194`).
+
+The four arms ran at the same time on one node (voyage-gpu-17, job 2658390, 0-28.5M). Code bytes are unpacked; packed they are about 0.31x.
+
+| arm | head | slice 1 | slice 2 | full file (KB) | user CPU vs m_ctl | code bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| rma | +10,118 | +1,426 | +1,797 | +226 / +229 | -2.1% | -576 |
+| rmc | +13,190 | +1,543 | +1,960 | +244 / +250 | -3.9% | -2,368 |
+| fxoff | +10,118 | +5,272 | +4,783 | +833 / +609 | -2.5% | -576 |
+
+- **Cost.** Removing fxcm's per-context inputs costs about 230 KB over the full file. The 0.39% zeroing knock-out ([Sec. 3](#sec-3)) gave about the same, so zeroing was a fair proxy.
+- **Time.** The CPU saved is 2 to 4% of the 0-28.5M run. That is at the noise level: the tuning arms do the same work as `ko_ctl`, yet their user time varies from -4.1% to +0.3%. The goal of freeing at least 10% is not reached.
+- **Why.** Most of fxcm's 14.8% CPU share goes to computing its context models. Those still have to run to feed fxcm's own final mix, which carries most of fxcm's value (fxoff: +0.74 to +1.0%).
+- **Verdict.** Drop it. Variant (b), keeping the top 25% of inputs, was not built: removing all of the inputs frees under 4%, so keeping a quarter of them cannot reach 10%.
+

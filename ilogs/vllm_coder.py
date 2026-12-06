@@ -37,6 +37,7 @@ import numpy as np
 import torch
 
 from . import dedup as dedup_mod
+from . import hoist as hoist_mod
 from . import fused_cdf, gpu_draft, gpu_range, step_trace
 
 from . import _native
@@ -904,7 +905,7 @@ class VllmCoder:
 
     def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
                  zn2_zip=False, zn2_unzip=False, host_batch=False, drafter="py", skip_pad=False, sparse_mask=False,
-                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, dedup=0, dedup_near=None, dedup_min=0.05,
+                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, dedup=0, dedup_near=None, dedup_min=0.05, hoist=0, dedup_cols=False, frame2=False, spec_chunk=0, attn_sink=0,
                  runtime=None, **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
@@ -924,6 +925,13 @@ class VllmCoder:
         os.environ.setdefault("VLLM_BATCH_INVARIANT", "1")
         os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
         from vllm import LLM, SamplingParams
+        if spec_chunk:  # v5: vLLM splits a speculative step's logits into chunks of 2^30 bytes (1,766 rows of Qwen3), and
+            # each chunk calls the logits processor; a larger chunk runs the coder once per step (same bytes; report 01b)
+            import vllm.v1.worker.gpu.spec_decode.rejection_sampler as _rs
+            _rs.MAX_CHUNK_BYTES = int(spec_chunk)
+        if attn_sink:  # sink experiment: sliding-window layers also attend to the first attn_sink positions (Triton backend)
+            from . import attn_sink as _sink
+            _sink.install(attn_sink)
         import vllm
         self.SamplingParams = SamplingParams
         _install_zip_hook()
@@ -946,6 +954,8 @@ class VllmCoder:
         self.config = dict(model=os.path.basename(os.path.normpath(model)), vllm=vllm.__version__,
                            gpu=torch.cuda.get_device_name(0), segment=segment, budget=budget,
                            batch_invariant=os.environ.get("VLLM_BATCH_INVARIANT"), start=self.start, **engine_kwargs)
+        if attn_sink:
+            self.config["attn_sink"] = int(attn_sink)
         if prime:
             self.config["prime"] = prime  # absent when 0, so files written before the option keep their fingerprint
         if dedup == "auto":
@@ -957,6 +967,14 @@ class VllmCoder:
         self.dedup, self.dedup_near, self.dedup_min = dedup, dedup_near, dedup_min
         if dedup:
             self.config["dedup"] = (dedup, dedup_near)
+        self.dedup_cols, self.frame2 = bool(dedup and dedup_cols), bool(frame2)
+        if self.dedup_cols:
+            self.config["copies"] = "cols"  # v5: columnar copy streams (ilogs.dedup.encode_copies_cols)
+        if self.frame2:
+            self.config["frame"] = 2  # v5: uniform segments store the residual token count once, not a count per segment
+        self.hoist, self._hflags = int(hoist), None
+        if hoist:
+            self.config["hoist"] = 1  # one flag byte per input after the token count; the threshold is zip-only
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
 
     # tokens <-> text
@@ -1003,19 +1021,26 @@ class VllmCoder:
         from vllm.inputs import TokensPrompt
         prompts, params, owners = [], [], []
         heads = [MAGIC + self.fp + _varint(len(t)) for t in token_lists]
+        if self.hoist:
+            flags = self._hflags or [False] * len(token_lists)
+            heads = [h + bytes([int(f)]) for h, f in zip(heads, flags)]
+            self._hflags = None
         if self.dedup:
             dd = [dedup_mod.dedup(t, self.segment, self.dedup, self.dedup_near) for t in token_lists]
             # an input where dedup removes few tokens (prose: enwik8 2%) loses a little ratio, so it keeps every token (no
             # copies: the same format, nothing to expand)
             dd = [(r, c) if len(r) <= (1 - self.dedup_min) * len(t) else (np.asarray(t, dtype=np.int32), c[:0])
                   for (r, c), t in zip(dd, token_lists)]
-            blobs = [dedup_mod.encode_copies(c) for _, c in dd]
+            blobs = [(dedup_mod.encode_copies_cols if self.dedup_cols else dedup_mod.encode_copies)(c) for _, c in dd]
             heads = [h + _varint(len(b)) + b for h, b in zip(heads, blobs)]
             token_lists = [r.tolist() for r, _ in dd]
             self.dedup_stats = dict(tokens_kept=sum(len(r) for r, _ in dd), copies=sum(len(c) for _, c in dd),
                                     copy_bytes=sum(len(b) for b in blobs))
         self.seg_counts = [0] * len(token_lists)
         cuts = self._n3_cuts(token_lists) if self.n3 and not self.prime else None
+        uniform = self.frame2 and cuts is None and not self.prime
+        if self.frame2:  # one flag: segment counts implied by the residual token count (uniform cuts) or stored
+            heads = [h + (_varint(len(t) + 1) if uniform else b"\x00") for h, t in zip(heads, token_lists)]
         for i, tokens in enumerate(token_lists):
             parts = self._segments(tokens) if cuts is None else [([], tokens[a:b]) for a, b in zip(cuts[i][:-1], cuts[i][1:])]
             for k, (ctx, seg) in enumerate(parts):
@@ -1045,26 +1070,39 @@ class VllmCoder:
             if st.done != len(st.tokens):
                 raise RuntimeError(f"zip hook saw {st.done} of {len(st.tokens)} rows")
             data, padding = st.encoder.finish()
-            out[i] += _varint(len(st.tokens)) + _varint(8 * len(data) + padding) + data
+            out[i] += (b"" if uniform else _varint(len(st.tokens))) + _varint(8 * len(data) + padding) + data
         return [bytes(b) for b in out]
 
     def decompress_tokens_many(self, blobs):
-        segs, counts, copies = [], [], []  # segs[i] = [(n, data, padding)] per text; copies: dedup
+        segs, counts, copies, hflags = [], [], [], []  # segs[i] = [(n, data, padding)] per text; copies: dedup; hflags: hoist
+        self._hflags_dec = hflags
         for data in blobs:
             if data[:4] != MAGIC or data[4:12] != self.fp:
                 raise ValueError("written by another model, vLLM version, GPU type or engine config")
             total, pos = _read_varint(data, 12)
             counts.append(total)
+            if self.hoist:
+                hflags.append(data[pos] == 1); pos += 1
             if self.dedup:
                 nb, pos = _read_varint(data, pos)
                 if pos + nb > len(data):
                     raise ValueError("truncated dedup copies")
-                c = dedup_mod.decode_copies(bytes(data[pos:pos + nb])); pos += nb
+                c = (dedup_mod.decode_copies_cols if self.dedup_cols else dedup_mod.decode_copies)(bytes(data[pos:pos + nb])); pos += nb
                 dedup_mod.check_copies(c, total)  # before the GPU decode: a damaged copy list fails fast
                 copies.append(c)
             segs.append([])
+            ns = None
+            if self.frame2:
+                r, pos = _read_varint(data, pos)
+                if r:  # uniform segments of the residual tokens: the counts are implied
+                    ns = [min(self.segment, r - 1 - s) for s in range(0, r - 1, self.segment)]
             while pos < len(data):
-                n, pos = _read_varint(data, pos)
+                if ns is not None:
+                    if len(segs[-1]) >= len(ns):
+                        raise ValueError("trailing data")
+                    n = ns[len(segs[-1])]
+                else:
+                    n, pos = _read_varint(data, pos)
                 bits, pos = _read_varint(data, pos)
                 nbytes, padding = bits // 8, bits % 8
                 segs[-1].append((n, bytes(data[pos:pos + nbytes]), padding))
@@ -1144,7 +1182,18 @@ class VllmCoder:
         return out
 
     def compress_many(self, texts):
+        if self.hoist:  # v5: JSON lines text -> skeleton + decoded long strings (ilogs/hoist.py); flag per input
+            hs = [hoist_mod.hoist(t, self.hoist) for t in texts]
+            texts = [o for o, _ in hs]
+            self.hoist_stats = dict(hoisted=sum(f for _, f in hs), inputs=len(hs))
+            ids = [self.encode_text(t) for t in texts]
+            self._hflags = [f for _, f in hs]
+            self.hoist_stats["tokens"] = sum(map(len, ids))
+            return self.compress_tokens_many(ids)
         return self.compress_tokens_many([self.encode_text(t) for t in texts])
 
     def decompress_many(self, blobs):
-        return [self.tok.decode(t, clean_up_tokenization_spaces=False) for t in self.decompress_tokens_many(blobs)]
+        out = [self.tok.decode(t, clean_up_tokenization_spaces=False) for t in self.decompress_tokens_many(blobs)]
+        if self.hoist:
+            out = [hoist_mod.unhoist(t) if f else t for t, f in zip(out, self._hflags_dec)]
+        return out

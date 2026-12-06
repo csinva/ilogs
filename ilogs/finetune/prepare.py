@@ -1,5 +1,6 @@
 """Tokenize the agent-log corpus (report 02) for fine-tuning: /data20/chandan.singh/data/agent_logs/sessions/<source>/part-*.parquet
 -> /data20/chandan.singh/data/agent_logs/tokens/qwen3_min/<source>/part-NNNNN.{bin,docs.npy}
+   (catalog.TOKENIZER_ONLY sources: tokens/qwen3_min_tokonly/<source>/, kept out of every training script's source list)
   Each session is first minified losslessly (data/agent_logs/minify.py: whitespace outside JSON strings removed; --no-minify
   keeps the stored text and writes tokens/qwen3), and flagged agentic if it has a tool call or a tool output (audit_traces.py).
   .bin       uint32 token ids of every document of the shard, concatenated (tokenizer.encode(text, add_special_tokens=False),
@@ -95,7 +96,8 @@ def main():
     jobs = []
     for s in sources:
         for f in sorted((ROOT / "sessions" / s).glob("part-*.parquet")):
-            jobs.append((str(f), str(ROOT / "tokens" / name / s / f.stem), model, not a.no_minify, a.force))
+            sub = name + ("_tokonly" if s in catalog.TOKENIZER_ONLY else "")  # tokenizer-only sources live apart so no training code lists them
+            jobs.append((str(f), str(ROOT / "tokens" / sub / s / f.stem), model, not a.no_minify, a.force))
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     # ProcessPoolExecutor raises BrokenProcessPool if a worker dies (multiprocessing.Pool would hang forever)
     with ProcessPoolExecutor(min(a.procs, len(jobs)), max_tasks_per_child=1) as ex:
