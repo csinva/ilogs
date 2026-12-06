@@ -82,10 +82,10 @@ Measured (pinned, same node, 2 runs each; all archives identical):
 | full `-d` decompress, 0.8 MB prefix, us/token | 430.3 | 407.0 (-5.4%) | 394.9 (-8.2%, first variant) |
 
 "First variant" of the fxcm prefetch also prefetched at `set()` time; it measured 91.5 us/token in replay mode (-10.4%)
-and +2,704 B packed. That variant is the one in `build/speed/src_tree`. The smaller variant (`src_tree_fx2`, binary `bin/cmix_mixfx2`) was
-only timed in a run whose inputs were corrupted (`ab/replay8M_fx2`: a transient read error on the rows file, all six
-runs including v1 read garbage rows from about row 4 to 5M on, archives differ, timings unusable). The rerun is
-`ab/replay8M_fx2b` (job 2657110); take the smaller variant if it is within about 1% of the first.
+and +2,704 B packed. That variant is the one in `build/speed/src_tree`. The smaller variant (`src_tree_fx2`, binary `bin/cmix_mixfx2`,
++1,592 B) is slower: in `ab/replay8M_fx2b` (job 2657110, archives identical) v1 102.1, first variant 92.6 (-9.3%),
+smaller variant 95.5 (-6.4%) us/token. So the extra 1,112 B packed buys about 3% of the cmix part (about 1% of the full
+run). `ab/replay8M_fx2` is an earlier run of the same A/B that was corrupted by a read error (Sec. 4); ignore it.
 
 Projection: about 5 to 8% of the full run, i.e. 57.5 h -> about 54 h on our Xeon. On the test machine the cmix share is
 larger, so the relative gain should be at least as large, but it is not measured there.
@@ -128,10 +128,10 @@ the compressed stream must then have exactly the size it has inside the record's
 Caution (found 2026-12-05 22:36 ET): `HalfFileReader::Read` does not check `ferror`. A transient read error on NFS
 makes `fread` return short, after which every row is misaligned and the run continues with garbage probabilities
 (visible only as a jump of the "transformer loss" lines in the log, 0.6 -> 5 nats/token). This affects the stock
-replay too. The track B tree now retries from the same offset and fails after 100 tries (in `track_b.patch`; build
-`bin/cmix_eval_new`, jobs 2657130 / 2657131, not verified at the time of writing; `bin/cmix_eval` is the verified
-3-stage build without this guard, `bin/cmix_eval_2stage` the older 2-stage one). Always check the transformer loss
-line of a replay against the known value.
+replay too. The track B tree now retries from the same offset and fails after 100 tries (in `track_b.patch`);
+`bin/cmix_eval` is this build (3-stage pipeline + guard), verified exact in `speed_eval/test8_0p8M` (job 2657131:
+1 core 70.6 s, 3 cores 42.8 s for 800,000 tokens); `bin/cmix_eval_2stage` is the older 2-stage build. Always check
+the transformer loss line of a replay against the known value.
 
 ## 5. Remaining ideas (not done)
 
