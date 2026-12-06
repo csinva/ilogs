@@ -1,0 +1,19 @@
+# n01_smoke: GPU smoke test of the n01 arms that use new code or untested config paths. data-5 (the sbatch default), 2 epochs (56 steps), checkpoint every 10 steps. Not a result: data-5 numbers do not transfer.
+# Run (from /data/chandan.singh/misc/ilogs; results go to results/nas_smoke.jsonl, not scratch.jsonl):
+#   SWEEP=research/hutter_prize/sweeps/n01_smoke.txt RESULTS=nas_smoke sbatch --export=ALL --job-name=ilhp01-n01-smoke --time=00:40:00 research/hutter_prize/scripts/ilhp02_sweep.sbatch
+# Check: (1) all 9 runs end with a RESULT line and a finite nats_per_token close to NS_base12's (same data and steps; an arm far above it, or NaN, is broken);
+#   (2) params_total of each run equals results/nas_cost.json (N16 name) and NS_mlp_up logs "MLP widths per layer: [384, 384, 384, 384, 768, ...]" and mlp_widths_final;
+#   (3) peak_mem_gib and tokens_per_s: NS_mlp_up runs at pack 4 like the real arms (base12 56 GiB; the 1152 / 1280 arms should stay under about 65 GiB); a deep arm below 0.9M tokens/s needs a longer --time;
+#   (4) resume: rm $R/runs/scratch/NS_mlp_up/result.json, submit again with ONLY=NS_mlp_up: the log must say "resumed from step N" (N = the last multiple of 10 before the end) and end within 0.01 nats/token of the first run;
+#   (5) scoring: cd $R/train/fx2-cmix-T && $PY $S/score_model.py --data $R/data-5 --config training_recipes.train_6m --mlp-widths auto --checkpoint $R/runs/scratch/NS_mlp_up/model.tch
+#       must print the nats_per_token of NS_mlp_up's result.json (to about 1e-4);
+#   (6) delete $R/runs/scratch/NS_* afterwards.
+NS_base12	--epochs 2 --ckpt-every 10
+NS_mlp_up	--epochs 2 --ckpt-every 10 --mlp-widths '[384]*4+[768]*4+[1152]*4'
+NS_L16_m448	--epochs 2 --ckpt-every 10 --set n_layers=16 --set 'attention_weight_sharing_pattern=list(range(16))' --set 'mlp_weight_sharing_pattern=list(range(16))' --set 'kimi_linear=[True,True,True,False]*4' --set d_mlp=448
+NS_d160_L18	--epochs 2 --ckpt-every 10 --set n_layers=18 --set 'attention_weight_sharing_pattern=list(range(18))' --set 'mlp_weight_sharing_pattern=list(range(18))' --set 'kimi_linear=[True,True,True,False]*4+[True,False]' --set d_model=160 --set d_mlp=640 --set n_query_heads=5 --set n_key_value_heads=5 --set d_head=32 --set kimi_linear_n_heads=5 --set kimi_linear_d_head=32
+NS_hq6	--epochs 2 --ckpt-every 10 --set n_query_heads=6 --set n_key_value_heads=6 --set d_head=32
+NS_kh6	--epochs 2 --ckpt-every 10 --set kimi_linear_n_heads=6 --set kimi_linear_d_head=32
+NS_swa6	--epochs 2 --ckpt-every 10 --set 'kimi_linear=[True,False]*6'
+NS_vemb	--epochs 2 --ckpt-every 10 --set 'value_embedding_pattern=[None,None,None,0,None,None,None,1,None,None,None,2]'
+NS_priorconn	--epochs 2 --ckpt-every 10 --set prior_embedding_connections=True

@@ -1,0 +1,15 @@
+# b01d (2026-12-06 night, Fable brainstorm; notes/brainstorm_2026-12-06.md direction g): dynamic evaluation = part of the transformer keeps learning
+# during compression (exact on both sides, costs CPU time and no bytes). SCRIPT=dyneval.py (new), bf16 6m.tch, whole stream in file order, one Adam step
+# per micro batch of 131,072 tokens, static and online nats paired per micro batch (result.json: gain_nats_per_token, gain_mb_076).
+# Already measured on voyage-gpu-1 (2026-12-06, no slurm job, bf16 6m.tch):
+#   99.1M tokens (17% of the stream, micro batches 800 to 1600, static 1.0724): all parameters lr 3e-7 +0.00020 nats/token, lr 1e-6 +0.00020,
+#   lr 1e-6 with decay 0.01 +0.00027, lr 3e-6 with one step per 4 micro batches -0.00009; the gain is flat over the run (no build-up).
+#   12.6M tokens (micro batches 2000 to 2096, static 1.1956): all lr 1e-6 +0.00018, lr 3e-6 +0.00004, unembedding only +0.00002 to +0.00003,
+#   last block + unembedding +0.00002, all MLPs + unembedding +0.00017; plain SGD lr 1e-3 diverges.
+#   Best arm = 0.00027 nats/token = 0.022 MB at 0.76 for adapting all 5.9M parameters (not affordable on one core anyway): direction (g) is closed at this
+#   update granularity. The two lines below are optional (they only repeat the best arms on the whole stream, 1.5 h each); do not spend a P3 slot on them.
+# Launch (2 GPUs):  cd /data/chandan.singh/misc/ilogs && SWEEP=research/hutter_prize/sweeps/b01d.txt DATA=/data20/chandan.singh/hutter/train_data SCRIPT=dyneval.py RUNS=dyneval RESULTS=dyneval sbatch --gres=gpu:2 --cpus-per-task=24 --mem=200G --time=03:00:00 --job-name=ilhp02-b01d research/hutter_prize/scripts/ilhp02_sweep.sbatch
+# Decision rule: gain of the ceiling arm (all parameters) < 0.004 nats/token (0.25 MB at 0.76) closes direction (g) for updates per 131k tokens; a per-token
+#   C++ version is then only worth building if a later probe with finer updates (smaller --micro-tokens needs shorter article pieces) shows >= 0.006.
+b01d_all_1e6_d	--adapt . --lr 1e-6 --decay 0.01
+b01d_mlp_1e6	--adapt 'mlp|^unembedding' --lr 1e-6

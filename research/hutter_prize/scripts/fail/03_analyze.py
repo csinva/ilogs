@@ -25,7 +25,10 @@ TOT = sum(r[1] for r in U.values()); NU = sum(r[0] for r in U.values())
 P = np.uint64(1000003)
 
 
-def lab_text(l):
+def lab_text(l, cls=False):
+    """readable unit; with cls=True a unit outside the n-gram vocabulary (count < 50) is shown as its hash class,
+    since the n-gram tables merge all such units of one kind (e.g. every rare spelled-out word)"""
+    if cls and l not in VOC: return f'<rare {pf.kind(l)}>'
     c = l[0]
     if c == 0x40: return '<Cap>'
     if c == 0x07: return '<CAPS>'
@@ -86,7 +89,7 @@ for i in sel:
     rows.append([ex, c3, c2, g3['last'][i] / c3, -math.log(c3 / c2), labs, int(g3['pos'][i]), end])
 rows.sort(key=lambda r: -r[0])
 out['excess_total_top5000'] = float(sum(r[0] for r in rows[:5000])); out['excess_total_all'] = float(sum(r[0] for r in rows))
-out['excess'] = [dict(ctx=' '.join(lab_text(l) for l in r[5][:2]), next=lab_text(r[5][2]), count=int(r[1]), ctx_count=int(r[2]),
+out['excess'] = [dict(ctx=' '.join(lab_text(l, True) for l in r[5][:2]), next=lab_text(r[5][2], True), count=int(r[1]), ctx_count=int(r[2]),
                       model=r[3], oracle=r[4], excess=r[0], text=text_at(max(0, r[6] - 40), r[7])[-60:]) for r in rows[:60]]
 # phrase candidates
 WS = lambda l: l[0] in (0x40, 0x07) or (l[0] >= 0x80 and l[0] != 0x0C) or 97 <= l[0] <= 122
@@ -105,7 +108,7 @@ for n in range(2, 7):
         B = {}
         for thr in (0.99, 0.95):
             B[thr] = c * sum(lastj[j - 2] for j in range(2, n + 1) if c / cp[j - 2] >= thr)
-        ph.append(dict(n=n, text=text_at(int(g['pos'][i]), end), units=' '.join(lab_text(l) for l in labs), count=int(c),
+        ph.append(dict(n=n, text=text_at(int(g['pos'][i]), end), units=' '.join(lab_text(l, True) for l in labs), count=int(c),
                        inner=float(g['inner'][i]), inner_per=float(g['inner'][i] / c), B99=float(B[0.99]), B95=float(B[0.95]),
                        forced=[round(c / x, 4) for x in cp]))
 ph.sort(key=lambda r: -r['B99'])
