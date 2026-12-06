@@ -822,13 +822,28 @@ def table():
             cells += ([f"<td class='sub rc'>running</td>"] + ["<td class=sub>running</td>"] * 2 if x is None else
                       rel3(p, x["ratio"], x["zip"], x["unzip"], fail="" if x["ok"] else " <b>round trip failed</b>"))
         crows.append(f"<tr><td>{m}</td>{''.join(cells)}</tr>")
-    def fold(title, rows):
-        """A collapsed group: a clickable separator row (its own tbody) that shows or hides the next tbody."""
-        tog = ("const b=this.parentElement.nextElementSibling;b.classList.toggle('shut');"
+    def fold(title, rows, shut=True):
+        """A collapsible group: a clickable separator row (its own tbody) that shows or hides the next tbody (links in the
+        separator row keep working without toggling)."""
+        tog = ("if(event.target.closest('a'))return;const b=this.parentElement.nextElementSibling;b.classList.toggle('shut');"
                "this.querySelector('i').innerHTML=b.classList.contains('shut')?'&#9656;':'&#9662;'")
         return (f"</tbody><tbody><tr class='sep tog' onclick=\"{tog}\" title='click to show or hide'><td colspan={1 + 3 * len(PARTS)}>"
-                f"<i style='font-style:normal'>&#9656;</i> {title} ({len(rows)} rows)</td></tr></tbody><tbody class=shut>" + "".join(rows) + "</tbody><tbody>")
-    body = grows + ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once", crows)] if crows else []) + \
+                f"<i style='font-style:normal'>{'&#9656;' if shut else '&#9662;'}</i> {title} ({len(rows)} rows)</td></tr></tbody>"
+                f"<tbody{' class=shut' if shut else ''}>" + "".join(rows) + "</tbody><tbody>")
+
+    def groups(rows):
+        """Split rows at their separator rows (<tr class=sep><td ...>title</td></tr>) into open collapsible groups."""
+        out, cur = [], None
+        for r in rows:
+            if r.startswith("<tr class=sep>"):
+                cur = [r[r.index(">", r.index("<td")) + 1:r.rindex("</td>")], []]
+                out.append(cur)
+            elif cur is None:
+                out.append([None, [r]])
+            else:
+                cur[1].append(r)
+        return [fold(t, rs, shut=False) if t is not None else "".join(rs) for t, rs in out]
+    body = groups(grows) + ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once", crows)] if crows else []) + \
         [fold("SmolLM2-135M on CPU, one input at a time", body)]
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
     r0 = next(iter(R.values()), None)
@@ -872,7 +887,7 @@ def table():
            "(blue: higher ratio or faster, red: lower or slower, gray 0%: unchanged; times change by 10x or more as &times;N slower or "
            "&divide;N faster; hover for the absolute value). "
            "v2, v3, speculation and <code>eq-rounds</code> rows apply their speed-up over v1 in the same slurm job to the v1 row of their "
-           "segment length. Click a collapsed group to show it. "
+           "segment length. Click a group&rsquo;s gray header row to show or hide it. "
            "<details style=\"display:inline\"><summary style=\"display:inline;cursor:pointer;color:var(--link,#257de0)\">Setup of each group</summary>"
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
