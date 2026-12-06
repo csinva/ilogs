@@ -1,0 +1,67 @@
+{
+ "slice": "21.0-24.75M stream bytes (articles; 0.75% of the stream)",
+ "control_coded_B": 522252,
+ "note": "knock-out = layer-0 (and copied layer-1) mixer input set to 0 from stream byte 21.0M; the component still runs and still feeds other stages (e.g. transformer -> SEMCACHE/BITLSTM/FW; fxcm final prediction -> layer 1). full_file_KB = pct * 82.55 MB",
+ "arms": {
+  "fxcm": {
+   "what": "fxcm per-context inputs (its own final mix stays in layer 1)",
+   "delta_B": 2009,
+   "pct": 0.385,
+   "full_file_KB": 317.6
+  },
+  "direct": {
+   "what": "direct models",
+   "delta_B": -9,
+   "pct": -0.002,
+   "full_file_KB": -1.4
+  },
+  "match": {
+   "what": "match models + grammar match",
+   "delta_B": 66,
+   "pct": 0.013,
+   "full_file_KB": 10.4
+  },
+  "indirect": {
+   "what": "indirect models",
+   "delta_B": -6,
+   "pct": -0.001,
+   "full_file_KB": -1.0
+  },
+  "ppmd": {
+   "what": "PPMd mixer input (PPMd still feeds the transformer)",
+   "delta_B": 633,
+   "pct": 0.121,
+   "full_file_KB": 100.0
+  },
+  "tf": {
+   "what": "transformer slot (layer 0 + layer 1)",
+   "delta_B": 16601,
+   "pct": 3.179,
+   "full_file_KB": 2623.9
+  },
+  "fw": {
+   "what": "fast-weight head input",
+   "delta_B": 4158,
+   "pct": 0.796,
+   "full_file_KB": 657.3
+  },
+  "sem": {
+   "what": "SEMCACHE input + end stages",
+   "delta_B": 1358,
+   "pct": 0.26,
+   "full_file_KB": 214.6
+  },
+  "bitl": {
+   "what": "BITLSTM adjust",
+   "delta_B": 4622,
+   "pct": 0.885,
+   "full_file_KB": 730.5
+  },
+  "sse": {
+   "what": "SSE stage (sse + SseMix)",
+   "delta_B": 20,
+   "pct": 0.004,
+   "full_file_KB": 3.2
+  }
+ }
+}

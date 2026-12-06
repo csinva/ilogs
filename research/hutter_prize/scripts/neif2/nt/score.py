@@ -62,10 +62,18 @@ def prefetch(it, n=3):
         yield x
 
 
-def build(cfg_path, phase, ckpt, mixed, device):
+NOQUANT = ["mlp_quantization", "attention_full_rank_quantization", "attention_low_rank_quantization",
+           "qkv_quantization", "kimi_linear_full_rank_quantization", "kimi_linear_low_rank_quantization",
+           "embedding_quantization", "prior_embedding_quantization", "unembedding_quantization"]
+
+
+def build(cfg_path, phase, ckpt, mixed, device, ov=None, noquant=False):
     cfgj = json.load(open(cfg_path))
+    cfgj["overrides"].update(ov or {})
+    if noquant:   # no fake quantization at all: weights as stored (q*s for a strict checkpoint), fp32 activations
+        cfgj["overrides"].update({k: None for k in NOQUANT})
     raw, cfg = rx3a.build_model(cfgj, phase, device, True)
-    rx3a.load_init(raw, ckpt, strict=(phase == "fp32"), device=device, main=True)
+    rx3a.load_init(raw, ckpt, strict=(phase == "fp32" and not noquant and not ov), device=device, main=True)
     if mixed and phase in ("qat", "fp32"):
         rx3a.install_mixed(raw, mixed, True)
     raw.eval()
@@ -84,6 +92,8 @@ def main():
     ap.add_argument("--compile", action="store_true", help="torch.compile compute_logits (bf16/qat phases)")
     ap.add_argument("--dump-docs", type=int, default=0)
     ap.add_argument("--dump-dir", default="")
+    ap.add_argument("--ov", default="", help="JSON of TransformerConfig overrides")
+    ap.add_argument("--noquant", action="store_true", help="fp32 phase without weight/activation fake-quant (gap anatomy)")
     ap.add_argument("--max-groups", type=int, default=0, help="debug: stop after this many micro-batches")
     a = ap.parse_args()
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -91,7 +101,7 @@ def main():
     device = torch.device("cuda", 0)
     torch.cuda.set_device(device)
     t0 = time.time()
-    raw, cfg = build(a.cfg, a.phase, a.ckpt, a.mixed, device)
+    raw, cfg = build(a.cfg, a.phase, a.ckpt, "" if a.noquant else a.mixed, device, json.loads(a.ov) if a.ov else None, a.noquant)
     data = tftrun.make_data_loader(1, device, 0, 1)
     n_docs = data.n_articles
     docs = np.arange(n_docs) if not a.only else np.sort(np.load(a.only).astype(np.int64))

@@ -10,6 +10,9 @@
 set -uo pipefail
 HERE=/data/chandan.singh/misc/ilogs/research/hutter_prize/scripts/neif2/nt
 LINE=$(grep -v '^\s*#' "$SWEEP" | grep -v '^\s*$' | sed -n "$((SLURM_ARRAY_TASK_ID + 1))p")
-IFS=$'\t' read -r NAME BASE OV SUBSET PKGD <<< "$LINE"
+# split on single tabs with cut (bash read with IFS=tab merges empty fields)
+F() { printf '%s' "$LINE" | cut -f"$1"; }
+NAME=$(F 1); BASE=$(F 2); OV=$(F 3); SUBSET=$(F 4); PKGD=$(F 5)
+[ "$(printf '%s' "$LINE" | awk -F'\t' '{print NF}')" -lt 4 ] && SUBSET="" PKGD=""
 [ -n "${OV:-}" ] || OV="{}"
 bash "$HERE/run_one.sh" "$NAME" "$BASE" "$OV" "${SUBSET:-}" "${PKGD:-}"

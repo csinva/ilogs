@@ -35,7 +35,10 @@ def main():
             fh.write(rows.tobytes())
             fh.write(np.ascontiguousarray(d["priors"].astype(np.float16)).view(np.uint16).tobytes())
     outp = os.path.join(ddir, "harness_out.f32")
-    r = subprocess.run([harness, cont, inp, outp], capture_output=True, text=True)
+    if os.environ.get("REUSE") and os.path.exists(outp):   # harness output of an earlier call on the same dump
+        r = subprocess.CompletedProcess([], 0, "", "(reused %s)" % outp)
+    else:
+        r = subprocess.run([harness, cont, inp, outp], capture_output=True, text=True)
     print(r.stderr.strip())
     assert r.returncode == 0, r.stderr
     cp = np.fromfile(outp, dtype=np.float32)
@@ -63,8 +66,8 @@ def main():
                     "cpp_nats": float(nc.mean())})
     assert off == len(cp)
     dn = np.concatenate(dn)
-    res = {"docs": len(docs), "scored": n, "gpu_nats_per_tok": tot_g / n, "cpp_nats_per_tok": tot_c / n,
-           "rel_diff_total": (tot_c - tot_g) / tot_g, "mean_abs_dnll": float(np.abs(dn).mean()),
+    res = {"docs": len(docs), "scored": n, "gpu_nats_per_tok": float(tot_g / n), "cpp_nats_per_tok": float(tot_c / n),
+           "rel_diff_total": float((tot_c - tot_g) / tot_g), "mean_abs_dnll": float(np.abs(dn).mean()),
            "max_abs_dnll": float(np.abs(dn).max()), "max_abs_dp": maxdp, "harness": r.stderr.strip(), "per_doc": per}
     json.dump(res, open(out, "w"), indent=1)
     print(json.dumps({k: v for k, v in res.items() if k != "per_doc"}, indent=1))
