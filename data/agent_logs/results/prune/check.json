@@ -1,0 +1,55 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pilot_2656665/merged",
+ "tokens_per_set": 200000,
+ "job": 2659812,
+ "results": [
+  {
+   "dropped": "none",
+   "n_dropped": 0,
+   "load": "plain",
+   "agentlogs": 1.405,
+   "fineweb_edu": 0.78,
+   "ccbench": 0.213
+  },
+  {
+   "dropped": "layer 25",
+   "n_dropped": 1,
+   "load": "plain",
+   "agentlogs": 1.45,
+   "fineweb_edu": 0.843,
+   "ccbench": 0.263
+  },
+  {
+   "dropped": "layers 20-26",
+   "n_dropped": 7,
+   "load": "plain",
+   "agentlogs": 4.615,
+   "fineweb_edu": 3.021,
+   "ccbench": 3.973
+  },
+  {
+   "dropped": "none",
+   "n_dropped": 0,
+   "load": "full_ft",
+   "agentlogs": 1.405,
+   "fineweb_edu": 0.78,
+   "ccbench": 0.213
+  },
+  {
+   "dropped": "layer 25",
+   "n_dropped": 1,
+   "load": "full_ft",
+   "agentlogs": 1.45,
+   "fineweb_edu": 0.843,
+   "ccbench": 0.263
+  },
+  {
+   "dropped": "layers 20-26",
+   "n_dropped": 7,
+   "load": "full_ft",
+   "agentlogs": 4.615,
+   "fineweb_edu": 3.021,
+   "ccbench": 3.973
+  }
+ ]
+}

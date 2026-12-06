@@ -565,15 +565,16 @@ jobs (0.07 node-hours) on the round 2 pilot model. Tags: [M] measured here (HF b
 <code>ilogs/finetune/spec/</code>; results: <code>data/agent_logs/results/spec/</code>.</p>
 <ul>
 <li><b>No training, sure gain</b>: stop drafting when the calibrated confidence of the draft falls below a threshold and allow up to 16 draft tokens: 1.17x faster unzip in simulation, same bytes (<a href="#tab-14">Table 14</a>).</li>
-<li><b>Through the fine-tune</b>: local/global attention (every second layer sees 512 tokens plus 4 sink tokens; about 1.4x per step at 8,192 tokens [E]) and 4,096 log-specific token merges (28% to 30% fewer tokens [M]) are the best bets; dropping layers costs far more bits (<a href="#sec-6-3">Sec. 6.3</a>).</li>
+<li><b>Through the fine-tune</b>: local/global attention (every second layer sees 512 tokens plus 4 sink tokens; about 1.4x per step at 8,192 tokens [E]) and 4,096 log-specific token merges (28% to 30% fewer tokens [M]) are the best bets without retraining. Dropping whole layers costs many bits unhealed; round 4 heals 8 and 14 removed layers with distillation (<a href="#sec-6-10">Sec. 6.10</a>).</li>
 <li><b>Learned draft head</b>: the first probes reached 36% to 44% top-1 against about 60% needed for 1.3x, so it is gated on a 0.4 node-hour bake-off (<a href="#tab-15">Table 15</a>).</li>
 <li><b>Co-design</b>: writing the accepted draft length into the stream costs 0.9 to 1.6 bits per round, more than it saves; keep exact acceptance and add only zero-bit hints chosen by zip (<a href="#sec-6-5">Sec. 6.5</a>).</li>
 </ul>
 {collapse_secs(spec_summary_collapsed(SPEC_HTML), ["sec-6-3", "sec-6-5", "sec-6-6", "sec-6-7", "sec-6-9"])}
+{prune_section()}
 
 <h2 id=sec-7>7. Next steps</h2>
 <ul>
-<li><b>Speed</b>: run the experiments of <a href="#tab-22">Table 22</a> in order, starting with E0 and E1, which need no training run (about 0.1 node-hours).</li>
+<li><b>Speed</b>: finish the layer pruning runs (<a href="#tab-24">Table 24</a>), then train a general draft head on the healed model with the same 40% FineWeb-Edu mix, and run E0 and E1 of <a href="#tab-22">Table 22</a>.</li>
 <li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint in the vLLM coder and check the sizes against <a href="#tab-11">Table 11</a>.</li>
 <li><b>Longer run</b>: 10 to 20B tokens with per-source caps tuned (5 to 10 node-hours, needs approval); the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus.</li>
 <li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), Open-SWE-Traces or CoderForge for scale, AI Village with permission.</li>
@@ -640,6 +641,69 @@ window.addEventListener("hashchange",openTarget);document.addEventListener("DOMC
 
 
 # compact layout: detail tables (and Fig. 1) collapsed under a one-line summary; long design subsections collapsed
+PRUNE = AL / "results" / "prune"  # prune_check.py output (check.json); scan and healing runs live in RUNS
+PRUNE_SCAN_JOB = 2659827  # relaunch (2659815 was cancelled: its validation set was 54M tokens); output dir keeps the first id
+PRUNE_SCAN_DIR = RUNS / "prune_scan_2659815"
+HEAL_RUNS = [("heal_drop8_kd", 8, "KD", 2659817), ("heal_drop8_ce", 8, "CE only", 2659818), ("heal_drop14_kd", 14, "KD", 2659819)]
+
+
+def _last_eval(f):
+    ev, tr = None, None
+    if f.exists():
+        for l in open(f, errors="replace"):
+            if l.startswith('{"event": "eval"'):
+                ev = json.loads(l)
+            elif l.startswith('{"event": "train"'):
+                tr = json.loads(l)
+    return ev, tr
+
+
+def prune_section():
+    """Sec. 6.10: whole-layer pruning healed by full fine-tuning and distillation (round 4)."""
+    chk = json.loads((PRUNE / "check.json").read_text())
+    rows = [r for r in chk["results"] if r["load"] == "plain"]
+    ref = rows[0]
+    t23 = "".join(f"<tr><td>{r['dropped']}</td><td>{28 - r['n_dropped']}</td>" + "".join(
+        f"<td>{r[k]:.3f}{dd(r[k], ref[k], '{:+.3f}') if r is not ref else ''}</td>" for k in ("agentlogs", "fineweb_edu", "ccbench")) + "</tr>" for r in rows)
+    same = all(abs(a[k] - b[k]) < 1e-6 for a, b in zip(rows, [r for r in chk["results"] if r["load"] == "full_ft"]) for k in ("agentlogs", "fineweb_edu", "ccbench"))
+    scan_f = PRUNE_SCAN_DIR / "prune_scan.json"
+    if scan_f.exists():
+        sc = json.loads(scan_f.read_text())
+        scan_txt = (f"The greedy scan (job {PRUNE_SCAN_JOB}) dropped layers in the order {', '.join(map(str, sc['order']))}; bits per byte on its held-out mix "
+                    f"go from {sc['base_bpb']:.3f} to " + ", ".join(f"{r['bpb']:.3f} ({r['round']} dropped)" for r in sc["rounds"] if r["round"] in (1, 4, 8, 14)) + ".")
+    else:
+        scan_txt = f"The greedy scan (job {PRUNE_SCAN_JOB}) is queued."
+    hr = []
+    for name, k, loss, job in HEAL_RUNS:
+        ev, tr = _last_eval(RUNS / name / "train.out")
+        if ev is None:
+            hr.append(f"<tr><td>{k}</td><td>{28 - k}</td><td>{loss}</td><td>{job}</td><td colspan=4>queued</td></tr>"); continue
+        ag = [v for kk, v in ev.items() if kk.startswith("val_") and kk != "val_fineweb_edu"]
+        hr.append(f"<tr><td>{k}</td><td>{28 - k}</td><td>{loss}</td><td>{job}</td><td>{ev['step']}</td><td>{sum(ag) / len(ag):.3f}</td>"
+                  f"<td>{ev.get('val_fineweb_edu', float('nan')):.3f}</td><td>{tr['mfu'] if tr else 0:.1%}</td></tr>")
+    return f"""<h3 id=sec-6-10>6.10 Layer pruning (round 4, running)</h3>
+<p>Goal: a much faster coder by removing whole decoder layers. Each layer costs the same matmul FLOPs and KV reads per token and only the
+LM head is shared, so 20 layers would make a step about 1.4x faster and 14 layers about 2x [E]. <a href="#sec-6-3-1">Sec. 6.3.1</a> advised against this because
+of the unhealed cost; the runs below test whether healing removes it.</p>
+<div class=wide><table id=tab-23><caption><b>Table 23.</b> Bits per byte of the round 3 pilot with layers removed and no retraining
+({chk['tokens_per_set'] // 1000}K validation tokens per set; job {chk.get('job', '')}) [M]. Removing one late layer costs little; removing the contiguous block 20-26 makes the
+model useless, so which layers go matters.</caption>
+<thead><tr><th>layers removed</th><th>layers left</th><th>agentlogs</th><th>FineWeb-Edu</th><th>ccbench</th></tr></thead><tbody>{t23}</tbody></table></div>
+<ul>
+<li><b>Which layers</b>: a greedy scan removes, in each round, the layer whose removal raises bits per byte the least on a held-out mix of all
+agent-log sources (150K tokens each) and FineWeb-Edu (1.5M tokens), without retraining (<code>ilogs/finetune/prune_scan.py</code>, 8 GPUs, 16 rounds). {scan_txt}</li>
+<li><b>Healing</b>: full fine-tuning of the pruned model (fp32 master weights, bf16 compute, frozen tied embedding), lr 3e-5, 4,000 steps of
+8 x 3 rows (1.6B tokens), with the soft target 0.5 one-hot plus 0.5 teacher softmax from the unpruned pilot (fused chunked loss; "KD") or the
+plain next-token loss ("CE only"). The mix is 25M tokens per agent-log source plus 600M FineWeb-Edu tokens, about 40% general text, so
+the pruned model, and a draft head trained on its states, stays general.</li>
+<li><b>Speed of the healing runs</b>: 68K to 70K tokens/s per H100 at 47% MFU (teacher forward included) on the 1-GPU smoke test, 57 GB per GPU.
+Both load paths (bf16 and the fp32 copy used for training) give {"identical" if same else "different"} bits per byte in <a href="#tab-23">Table 23</a>.</li>
+</ul>
+<div class=wide><table id=tab-24><caption><b>Table 24.</b> Healing runs (1 node each). "agent logs": mean bits per byte over the agent-log validation sets at the last evaluation.</caption>
+<thead><tr><th>layers removed</th><th>layers left</th><th>loss</th><th>job</th><th>step</th><th>agent logs</th><th>FineWeb-Edu</th><th>MFU</th></tr></thead><tbody>{''.join(hr)}</tbody></table></div>
+"""
+
+
 COLLAPSE_TABLES = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
 
 
