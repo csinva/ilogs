@@ -1,0 +1,11 @@
+# a01 (2026-12-06, user: byte-matched ternary with more weights; one more layer). Whole stream (DATA=$R/train_data), 16 epochs of the train_6m schedule, from scratch, like s06 (base12 seeds W16_base12_s0-s2: mean 0.98281, sd 0.0016; W16_base16 0.96308).
+# (a) 13 layers: one more KDA layer (about 0.44M params = +0.44 MB of S at int4 x 2 copies); break-even needs about -0.0055 nats/token of code at pass-through 0.76. 3 seeds with the extra KDA layer in the last group, 1 seed with it appended after the last SWA layer.
+W16_base13_s0	--epochs 16 --seed 0 --set n_layers=13 --set 'attention_weight_sharing_pattern=list(range(13))' --set 'mlp_weight_sharing_pattern=list(range(13))' --set 'kimi_linear=[True,True,True,False]*2+[True,True,True,True,False]'
+W16_base13_s1	--epochs 16 --seed 1 --set n_layers=13 --set 'attention_weight_sharing_pattern=list(range(13))' --set 'mlp_weight_sharing_pattern=list(range(13))' --set 'kimi_linear=[True,True,True,False]*2+[True,True,True,True,False]'
+W16_base13_s2	--epochs 16 --seed 2 --set n_layers=13 --set 'attention_weight_sharing_pattern=list(range(13))' --set 'mlp_weight_sharing_pattern=list(range(13))' --set 'kimi_linear=[True,True,True,False]*2+[True,True,True,True,False]'
+W16_base13e_s0	--epochs 16 --seed 0 --set n_layers=13 --set 'attention_weight_sharing_pattern=list(range(13))' --set 'mlp_weight_sharing_pattern=list(range(13))' --set 'kimi_linear=[True,True,True,False]*3+[True]'
+# (b) byte-matched ternary MLP, QAT from step 0 (t01a's BitNet recipe: weight-only MLP quantizers, absmean ternary). Ternary codes cost 1.58 bits/weight vs 3.82 for int4 (t01a), so a ternary MLP of 1792 units costs slightly fewer bytes than an int4 MLP of 768. Compare within (b) only (no activation quantization); i4 d1792 separates the width effect.
+W16_fs_i4mlp_s0	--epochs 16 --seed 0 --pack 2 --set 'mlp_quantization=MQ(weight=W4, activation=None)'
+W16_fs_m3_s0	--epochs 16 --seed 0 --pack 2 --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=3:scale_mode=absmean,ste=identity'
+W16_fs_m3_d1792_s0	--epochs 16 --seed 0 --pack 1 --set d_mlp=1792 --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=3:scale_mode=absmean,ste=identity'
+W16_fs_i4mlp_d1792_s0	--epochs 16 --seed 0 --pack 1 --set d_mlp=1792 --set 'mlp_quantization=MQ(weight=W4, activation=None)'
