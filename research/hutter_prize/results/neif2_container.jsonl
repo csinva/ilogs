@@ -16,3 +16,4 @@
 {"run": "w2560_t2d_e8", "code_bytes_order0": 3431418, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -241911, "dS_container_x2": -483822, "dS_loss_pt075": 29681, "dS_total_est": -454141, "qrow": "shipped_qrow.npz"}
 {"run": "t1c_e16", "code_bytes_order0": 4305677, "shipped_code_bytes_order0": 3673329, "d_code_bytes": 632348, "dS_container_x2": 1264696, "dS_loss_pt075": -156536, "dS_total_est": 1108160, "qrow": "alloc_1.000.npz"}
 {"run": "t2_e16", "code_bytes_order0": 3505666, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -167663, "dS_container_x2": -335326, "dS_loss_pt075": 67735, "dS_total_est": -267591, "qrow": "shipped_qrow.npz"}
+{"run": "w2560_t2_e16", "code_bytes_order0": 3508995, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -164334, "dS_container_x2": -328668, "dS_loss_pt075": 43121, "dS_total_est": -285547, "qrow": "shipped_qrow.npz"}
