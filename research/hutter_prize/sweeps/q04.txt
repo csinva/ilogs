@@ -1,0 +1,5 @@
+# q04 (Fable brainstorm idea 2): QAT from a bf16 model (W16_base12_s0, 0.9847 bf16) for 16 epochs at peak lr 2.5e-5 (upstream's), 2.5e-4 and 1e-3 (qat_train peak = 10 x --lr); gap to bf16 is the measure. Plus idea 5: 4 more QAT epochs from q02_e16_lrh with window 2048 (control q03_ctrl).
+q04_lr1x	--epochs 16 --init /data20/chandan.singh/hutter/runs/scratch/W16_base12_s0/model.tch --score --lr 2.5e-6 --pack 1
+q04_lr10x	--epochs 16 --init /data20/chandan.singh/hutter/runs/scratch/W16_base12_s0/model.tch --score --lr 2.5e-5 --pack 1
+q04_lr40x	--epochs 16 --init /data20/chandan.singh/hutter/runs/scratch/W16_base12_s0/model.tch --score --lr 1e-4 --pack 1
+q04_win2048	--epochs 4 --lr 2.5e-6 --init /data20/chandan.singh/hutter/runs/qat/q02_e16_lrh/model.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --cfg-set 'window_size=2048' --pack 1

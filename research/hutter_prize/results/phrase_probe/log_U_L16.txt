@@ -1,0 +1,19 @@
+heap 2351282
+K=1 evals=48 score=13682
+K=2 evals=96 score=13014
+K=4 evals=192 score=10592
+K=8 evals=384 score=5616
+K=16 evals=1104 score=2548
+K=32 evals=2208 score=1712
+K=64 evals=3984 score=1051
+K=128 evals=7056 score=979
+K=256 evals=13985 score=638
+K=512 evals=30643 score=320
+K=1024 evals=64732 score=172
+K=2048 evals=126800 score=109
+K=4096 evals=254982 score=67
+K=8192 evals=475760 score=41
+K=16384 evals=869168 score=24
+K=32768 evals=1655600 score=13
+K=65536 evals=3228752 score=2
+selected 73376 evals 3605545

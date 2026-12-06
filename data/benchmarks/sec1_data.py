@@ -1,8 +1,8 @@
-"""Shared data for report 01 Sec. 2 (Tables 5-6, Fig. 2), read per dataset (data/benchmarks/datasets.py, sets SETS_10K): the CPU
+"""Shared data for report 01 Sec. 2 (Tables 5-6, Fig. 3), read per dataset (data/benchmarks/datasets.py, sets SETS_10K): the CPU
 timing results (data/benchmarks/results/timing/<set>.json) plus Qwen3-0.6B on one GPU from the vLLM coder
 (results/vllm_zip/qwen3-0.6b_seg8192/<set>.json), merged per file as method GPU. A dataset is in Sec. 2 when its timing file
 exists; drop or add a dataset in datasets.py without rerunning the others. EXTRA_SETS (datasets.EXTRA_SETS_10K, e.g. enwik8 with
-classical and GPT-2 only) are loaded as well and shown as their own row group (XGROUPS), outside the means and Fig. 2."""
+classical and GPT-2 only) are loaded as well and shown as their own row group (XGROUPS), outside the means and Fig. 3."""
 import json
 from pathlib import Path
 
@@ -62,7 +62,7 @@ def n_inputs():
     return NUM.get(len(files()), str(len(files())))
 
 
-# ---- time per MB / GB (report 01 Table 6, Fig. 2 use per GB) ----------------------------------------------------------------------------
+# ---- time per MB / GB (report 01 Table 6, Fig. 3 use per GB) ----------------------------------------------------------------------------
 # Each method's time for 1 MB is estimated as a fixed cost paid once plus a per-byte (classical) or per-row (ilogs) cost
 # fitted on two input sizes measured in the same kind of job:
 #   classical: per file, the 10 KB cut (results/timing/<set>-10k.json) and the whole sample file (results/timing_full/,
@@ -197,5 +197,5 @@ def per_mb():
 
 
 def per_gb():
-    """Time per GB (report 01 Table 6, Fig. 2): the same estimate for 1e9 bytes (fixed cost still paid once)."""
+    """Time per GB (report 01 Table 6, Fig. 3): the same estimate for 1e9 bytes (fixed cost still paid once)."""
     return per_size(GB)

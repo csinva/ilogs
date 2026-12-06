@@ -1,0 +1,7 @@
+# s_lbpe3: wcl2f / wcl2a variants of the regrouped english.dic (dict_cluster.py variants); control = lbpe_wrt_s0-2 of s_lbpe
+lbpe_wcl2f_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2f --set vocabulary_size=205
+lbpe_wcl2f_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2f --set vocabulary_size=205
+lbpe_wcl2f_s2	--epochs 64 --seed 2 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2f --set vocabulary_size=205
+lbpe_wcl2a_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2a --set vocabulary_size=205
+lbpe_wcl2a_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2a --set vocabulary_size=205
+lbpe_wcl2a_s2	--epochs 64 --seed 2 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wcl2a --set vocabulary_size=205

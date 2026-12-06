@@ -12,6 +12,18 @@ batched Muon. Throughput and MFU are logged; FLOPs count every layer evaluation 
 Resumable: every --ckpt-every steps <out>/ckpt.pt (model, both optimizers, step, elapsed time) is written atomically,
 and a rerun with the same --out continues from it (the loader skips the batches already trained on).
 At the end: cross entropy on the whole data dir in eval mode (eval_model.py's ordered pass), saved with the config.
+QAT from scratch (off by default; sweeps/t01.txt): a --set that gives a site a quantizer, e.g.
+  --set 'mlp_quantization=MQ(weight=WT(3), activation=None)'      (ternary MLP weights from step 0; names as in --cfg-set
+  of qat_train.py: Q, MQ, W4, W8, A8, WL(L), and qat_levels' WT(L, **opts) / TQ)
+trains with that quantizer in the loop (qat_compile_fix 'pre', weight scales initialised on the first batch, activation
+scales, if any, on --init-steps batches), and --levels / --level-blend (qat_levels) schedule the level count of the
+quantized sites over the run, e.g. --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=0@0,3@0.5'
+(bf16 MLP weights for the first half, ternary after). result.json then also holds the code entropy (code_bytes).
+Cluster experiments (off by default; clus_delta.py, sweeps/c01*.txt): --articles FILE trains on a subset of the
+articles (.npy of article indices, from clus_make.py; read from --data in place by fastloader.make_ds), --delta adds
+LoRA / bias deltas, --train-only REGEX freezes every other parameter, --eval-articles sets the article sets of the
+final evaluation (default: the training subset) and --eval-init also scores them before training, so result.json
+holds the paired gain per set, the bytes of the trained parameters and net_mb_tiled.
 Run from the upstream work dir:  python train_scratch.py --data DIR --out DIR [--epochs E] [--set k=v ...]
 """
 import argparse, dataclasses, importlib, json, math, os, sys, time
@@ -31,6 +43,9 @@ p.add_argument('--out', required=True)
 p.add_argument('--recipe', default='training_recipes.train_6m')
 p.add_argument('--set', action='append', default=[], help='TransformerConfig override k=python_expr')
 p.add_argument('--adapters', default='', help="pass_adapters spec, e.g. 'repeats:64', 'all:64' or '12,13:32'")
+p.add_argument('--horizon', type=float, default=0, help='schedule and data length in epochs (default ceil(--epochs)); with --epochs < --horizon the run stops early inside the longer schedule and another run can resume it with --resume-from (seed screens)')
+p.add_argument('--data-seed', type=int, default=0, help='seed of the epoch permutations (0 = upstream order)')
+p.add_argument('--resume-from', default='', help='start from this ckpt.pt (another run stopped early with the same --horizon) when --out has none')
 p.add_argument('--epochs', type=float, default=64)
 p.add_argument('--lr', type=float, default=5e-4)
 p.add_argument('--warmup-frac', type=float, default=0.2)
@@ -41,11 +56,23 @@ p.add_argument('--workers', type=int, default=4)
 p.add_argument('--seed', type=int, default=0)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--log-every', type=int, default=50)
+p.add_argument('--max-merge', type=int, default=0, help='join consecutive articles into documents of up to N tokens (upstream max_merge_tokens; <= 131072): context carries across article boundaries')
+p.add_argument('--init', default='', help='start from this bf16 state dict (e.g. models/6m.tch; a _orig_mod. prefix is stripped) instead of a fresh init')
 p.add_argument('--prune-mlp', type=int, default=0, help='prune every block\'s MLP hidden units down to this many (0 = off)')
 p.add_argument('--prune-at', default='0.5', help="training fraction of the prune: 'F' one shot, or 'F0:F1:R' R equal rounds at fractions spread from F0 to F1")
 p.add_argument('--ckpt-every', type=int, default=500, help='steps between resumable checkpoints (<out>/ckpt.pt); 0 = none')
+p.add_argument('--levels', action='append', default=[], help="qat_levels: 'REGEX=L0@F0,L1@F1[:opts]' weight levels of the matching quantized sites over the run (0 = not quantized, 3 = ternary)")
+p.add_argument('--level-blend', type=float, default=0.0, help='qat_levels: blend from the old to the new quantizer over this fraction of the run after each level switch')
+p.add_argument('--init-steps', type=int, default=64, help='batches of activation statistics for activation quantizer scales (only if --set adds activation quantizers)')
+p.add_argument('--articles', default='', help='clusters: train on these articles only (.npy of indices into article-boundaries.int32)')
+p.add_argument('--eval-articles', action='append', default=[], help="clusters: final evaluation on these article sets, 'FILE', 'NAME=FILE' or 'all' (repeatable; default the training set)")
+p.add_argument('--eval-init', action='store_true', help='clusters: also evaluate the sets before training (paired gain in result.json)')
+p.add_argument('--delta', action='append', default=[], help="clus_delta: 'REGEX:lora=R' or 'REGEX:bias' on the matching linear / embedding modules")
+p.add_argument('--train-only', default='', help='clus_delta: only parameters whose name matches this regex are trained')
 args = p.parse_args()
+HZ = int(math.ceil(args.horizon or args.epochs)); assert args.epochs <= HZ
 os.makedirs(args.out, exist_ok=True)
+clus = bool(args.articles or args.eval_articles or args.eval_init or args.delta or args.train_only)
 
 
 class _Cfg(Exception):
@@ -101,35 +128,61 @@ torch.manual_seed(args.seed)
 dev = torch.device('cuda'); torch.cuda.set_device(0)
 cfg = recipe_config(args.recipe)
 over = {}
+import re
+_QNAMES = re.compile(r'\b(Q|MQ|WL|WT|TQ)\(|\b(W4|W8|A8)\b')
 for kv in args.set:
     k, _, v = kv.partition('=')
-    over[k] = eval(v)
+    if _QNAMES.search(v):  # quantizer expressions (QAT from scratch): the names of qat_train.py's --cfg-set
+        import qat_levels
+        over[k] = eval(v, qat_levels.set_env())
+    else:
+        over[k] = eval(v)
 cfg = dataclasses.replace(cfg, **over)
 fastpath.tile_rope()
 model = Transformer(cfg).to(dev)
+has_q = any(type(m).__name__ == 'Quantize' for m in model.modules())  # QAT from scratch (a --set gave a site a quantizer)
+if has_q:
+    import qat_compile_fix, qat_levels
+    qat_compile_fix.apply(['pre']); qat_levels.install()
+    import torch._inductor.config as ic
+    ic.emulate_precision_casts = True
+init_sd = {}
+if args.init:
+    init_sd = {k.removeprefix('_orig_mod.'): v for k, v in torch.load(args.init, map_location=dev).items()}
+    model.load_state_dict(init_sd, strict=not has_q)
+    print(f'initialised from {args.init}', flush=True)
 adapter_layers = []
 if args.adapters:
     import pass_adapters
     adapter_layers = pass_adapters.add(model, args.adapters)
+delta_list = []
+if clus:
+    import clus_delta
+    delta_list = clus_delta.add(model, args.delta, args.seed) if args.delta else []
+    if args.train_only:
+        print(f'training only {len(clus_delta.freeze(model, args.train_only))} parameter tensors', flush=True)
 cmodel = model if args.no_compile else torch.compile(model)
 n_total, n_block = unique_params(model)
 fpt, n_used = layer_flops_per_token(model)
 
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
-          epochs=int(math.ceil(args.epochs)), micro_batch_tokens=131072, gradient_accumulation_steps=8,
-          max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1)
+          epochs=HZ, data_seed=args.data_seed, micro_batch_tokens=131072, gradient_accumulation_steps=8,
+          max_article_tokens=2**17, max_merge_tokens=args.max_merge or None, device=dev, rank=0, world_size=1)
+if args.articles:
+    kw['articles_file'] = args.articles
 if not args.pack:
     args.pack = 4 if cfg.n_layers <= 12 else 2 if cfg.n_layers <= 24 else 1
 CK = f'{args.out}/ckpt.pt'
-ck = torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK) else None
+ck = (torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK)
+      else torch.load(args.resume_from, map_location=dev) if args.resume_from else None)
 start_step = ck['step'] if ck else 0
 data = fastloader.ProcessLoader(kw, dev, pack=args.pack, workers=args.workers, slots=2 * args.workers, start=start_step)
-stop_frac = args.epochs / math.ceil(args.epochs)
+stop_frac = args.epochs / HZ
 
 
 def sched(f):
-    f = min(f / stop_frac, 1.0)
+    f = min(f / (1.0 if args.horizon else stop_frac), 1.0)  # --horizon: the schedule spans the horizon
     if f < args.warmup_frac:
         t = (math.cos(f / args.warmup_frac * math.pi) + 1) / 2
         return t * args.warmup_mult + (1 - t)
@@ -144,6 +197,17 @@ ocfg = OptimizerConfig(learning_rate_multiplier_schedule=sched,
                        adamw_config=AdamWConfig(base_learning_rate=args.lr, weight_decay=0.01, betas=(0.95, 0.99)))
 opt = O.make_optimizers(model, ocfg)
 fastpath.use_batched_muon(opt)
+evals_init = None
+if clus:
+    clus_delta.trim(opt)
+    eval_names = clus_delta.parse_sets(args.articles, args.eval_articles)
+    EI = f'{args.out}/eval_init.json'
+    if args.eval_init:  # the loaded model on the eval sets, same code path as the final evaluation (kept across resumes)
+        if os.path.exists(EI):
+            evals_init = json.load(open(EI))
+        else:
+            evals_init = clus_delta.eval_sets(model, kw, eval_names, dev, args.pack, max(args.workers, 6))
+            json.dump(evals_init, open(EI, 'w'))
 # MLP pruning (train larger, prune to --prune-mlp hidden units): unit importance = ||down[:, i]|| * RMS of its activation
 # relu(up_i x)^2 on one training batch; up rows (and bias), down columns and their optimizer state are sliced in place
 d_mlp0 = cfg.d_mlp
@@ -198,6 +262,31 @@ def prune_to(k, batch):
     print(f'pruned MLP to {k} hidden units', flush=True)
 
 
+if has_q and not ck:  # quantization scales, as pysrc.train.initialize_scales: weights on one micro batch, then activations
+    from pysrc.model import InitializeScales
+    ifw = lambda mb, isc: model(input_tokens=mb.input_tokens, priors=mb.priors, loss_mask=mb.loss_mask, output_tokens=mb.output_tokens,
+                                cumulative_sequence_lengths=mb.cumulative_sequence_lengths, override_window_size=None, initialize_scales=isc)
+    init_it = iter(fastloader.ProcessLoader(kw, dev, pack=1, workers=args.workers, slots=2 * args.workers))
+    with torch.no_grad():
+        ifw(next(init_it).micro_batches[0], InitializeScales(weight_steps=1, activation_steps=None))
+        if any(type(m).__name__ == 'Quantize' and m.batched for m in model.modules()):
+            for _ in range(args.init_steps):
+                for mb in next(init_it).micro_batches:
+                    ifw(mb, InitializeScales(weight_steps=None, activation_steps=args.init_steps * 8))
+        kept = 0
+        for n, q in model.named_parameters():  # scales the --init checkpoint already has are kept
+            if n.endswith('.scale') and n in init_sd and init_sd[n].shape == q.shape:
+                q.copy_(init_sd[n]); kept += 1
+    init_it.close()
+    print(f'quantization scales initialised ({kept} kept from --init)', flush=True)
+lv = None
+if args.levels:
+    assert has_q, '--levels needs quantized sites: give them a quantizer with --set'
+    lv = qat_levels.Levels(model, args.levels, args.level_blend)
+    if ck:
+        lv.load_state_dict(ck['levels'])
+    else:
+        lv.step(0.0)
 if ck:
     if ck.get('d_mlp', d_mlp0) != d_mlp0:  # resume a pruned run: shrink to the saved width before loading
         slice_mlp([torch.arange(ck['d_mlp'], device=dev)] * len(model.blocks))
@@ -207,7 +296,8 @@ if ck:
 
 def save_ckpt(step):
     torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
-                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1, d_mlp=cur_d_mlp()), CK + '.tmp')
+                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, segments=segments + 1, d_mlp=cur_d_mlp(),
+                    **(dict(levels=lv.state_dict()) if lv else {})), CK + '.tmp')
     os.replace(CK + '.tmp', CK)
 
 log = open(f'{args.out}/train.jsonl', 'a' if ck else 'w')
@@ -222,6 +312,8 @@ for batch in it:
         if batch.fraction_done / stop_frac >= fe and cur_d_mlp() > ke:
             prune_to(ke, batch)
             cmodel = model if args.no_compile else torch.compile(model)
+    if lv and lv.step(batch.fraction_done / stop_frac) and not args.no_compile:
+        torch._dynamo.reset(); cmodel = torch.compile(model)  # the quantizers changed
     t0 = time.perf_counter()
     lrs = opt.update_learning_rate_schedule(fraction_done=batch.fraction_done)
     total, unmasked, toks = 0.0, 0, 0
@@ -237,6 +329,8 @@ for batch in it:
     if step % args.log_every == 0 or batch.is_last:
         rec = dict(step=step, frac=batch.fraction_done / stop_frac, lr_mult=lrs.multiplier, loss=float(total / unmasked),
                    step_s=time.perf_counter() - t0)
+        if lv:
+            rec.update(lv.log())
         log.write(json.dumps(rec) + '\n'); log.flush()
         print(json.dumps(rec), flush=True)
     step += 1
@@ -245,6 +339,12 @@ for batch in it:
 torch.cuda.synchronize()
 t_end = time.perf_counter()
 tps = (toks_total - toks_meas) / (t_end - t_meas) if t_meas else float('nan')
+if args.epochs < HZ:  # stopped early inside --horizon: keep the exact state for --resume-from
+    save_ckpt(step)
+if lv:
+    lv.finish(model)
+elif has_q:
+    qat_levels.sync_scales(model)
 torch.save(model.state_dict(), f'{args.out}/model.tch')
 try:
     it.close()  # stop the loader workers
@@ -286,18 +386,26 @@ def eval_serial():  # upstream's single-threaded ordered loader (slow on the who
 
 
 te = time.perf_counter()
-try:
-    nats, n_pred = eval_parallel()
-except Exception as e:
-    print('parallel eval failed, falling back to the serial loader:', repr(e), flush=True)
-    nats, n_pred = eval_serial()
+clus_res = {}
+if clus:  # article sets (clus_delta); the headline nats_per_token is the first set
+    evals = clus_delta.eval_sets(model, kw, eval_names, dev, args.pack, max(args.workers, 6))
+    nats, n_pred = next(iter(evals.values()))['nats'], next(iter(evals.values()))['tokens']
+    clus_res = dict(clus_delta.summary(evals, evals_init, clus_delta.delta_stats(model)), deltas=delta_list)
+else:
+    try:
+        nats, n_pred = eval_parallel()
+    except Exception as e:
+        print('parallel eval failed, falling back to the serial loader:', repr(e), flush=True)
+        nats, n_pred = eval_serial()
 res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            segments=segments + 1, resumed_from_step=start_step,
            tokens_per_s=tps, flops_per_token=fpt, mfu=tps * fpt / 989.4e12, matmul_weights_used_per_token=n_used,
            params_total=n_total, d_mlp_final=cur_d_mlp(), params_total_final=unique_params(model)[0], adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
            eval_predicted_tokens=n_pred, eval_nats=nats, nats_per_token=nats / n_pred, eval_s=time.perf_counter() - te,
            peak_mem_gib=torch.cuda.max_memory_allocated() / 2**30, gpu=torch.cuda.get_device_name(),
-           job=os.environ.get('SLURM_JOB_ID', ''))
+           job=os.environ.get('SLURM_JOB_ID', ''), **clus_res)
+if has_q:  # entropy of the deployed weight codes (one code model per level count)
+    res.update(qat_levels.level_code_stats(model))
 json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1)
 print('RESULT ' + json.dumps(res), flush=True)
 os._exit(0)

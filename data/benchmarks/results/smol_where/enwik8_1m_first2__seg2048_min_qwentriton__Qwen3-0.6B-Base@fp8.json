@@ -1,0 +1,87 @@
+{
+ "profile": {
+  "zip_logits": 0.6690635327249765,
+  "zip_cdf": 3.111570941284299,
+  "zip_host": 0.5565016493201256,
+  "unzip_window": 0.6760945860296488,
+  "unzip_search": 3.6890497505664825,
+  "unzip_host": 0.7645503226667643,
+  "unzip_mask": 0.5336392130702734,
+  "unzip_steps": 2194.0,
+  "unzip_rows": 536433.0
+ },
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  }
+ },
+ "tag": "qwentriton",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  },
+  "quantization": "fp8"
+ },
+ "load_s": 63.49740147590637,
+ "slurm_job": "2656356",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "6758eb65184c627751c7987ff482c669ab09ae3a41d0e2527fb8b56534bccf41",
+   "segments": 129,
+   "zipped": 101410,
+   "ratio": 9.858021891332216,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "07b12041aff8f9044290fe10fabd5bb0e2b7752a0a3e7e140cda168dc9acd8f8",
+   "segments": 134,
+   "zipped": 109002,
+   "ratio": 9.169868442780867,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 263,
+  "zip_s": 9.627326965332031,
+  "unzip_s": 44.58819890022278,
+  "zip_tok_per_s": 55719.82772909794,
+  "unzip_tok_per_s": 12030.82908104009,
+  "zip_mfu": 0.06760747550547778,
+  "unzip_mfu": 0.01459756814686361,
+  "roundtrip": true
+ }
+}

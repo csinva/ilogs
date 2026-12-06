@@ -1,4 +1,4 @@
-"""Render report 01's Fig. 2: mean compression ratio against mean zip time and against mean unzip time for every Table 5
+"""Render report 01's Fig. 3: mean compression ratio against mean zip time and against mean unzip time for every Table 5
 method: classical compressors, ilogs on CPU and ilogs on GPU in three colours. Reads the data of data/benchmarks/sec1_data.py
 (the CPU timing job, sizes and times measured together, plus the GPU vLLM run) and replaces the block between the tradeoff-fig
 markers in reports/01_runs.html.
@@ -69,7 +69,7 @@ def panel(pts, key, title, W=470, H=290):
     for v in range(0, ymax + 1, 5):
         o.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v}x</text>')
-    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">mean {key} time per GB (log scale)</text>'
+    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">{key.capitalize()} time per GB (estimated)</text>'
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              'compression ratio (higher is better)</text>')
     # label placement: dots, placed labels and their leader lines are obstacles; try positions around the dot, nearest first
@@ -137,7 +137,7 @@ def main():
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in COL.items())
-    fig = (f'{START}\n<figure id=fig-2><figcaption>Fig. 2. Compression ratio against zip time (left) and unzip time (right) for '
+    fig = (f'{START}\n<figure id=fig-3><figcaption>Fig. 3. Compression ratio against zip time (left) and unzip time (right) for '
            f'every method of <a href="#tab-5">Table 5</a>. CPU methods: one {E(env["cpu"])} CPU job with {env["cores_allowed"]} cores, '
            f'{env["torch_threads"]} torch threads for the language models (fp32); GPU: one {E(Z["config"]["gpu"])}, vLLM {Z["config"]["vllm"]} '
            f'in batch-invariant mode, bf16.</figcaption>'

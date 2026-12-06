@@ -1,6 +1,8 @@
 """The gpu-int CDF profile and the zip / unzip streams of ilogs/vllm_coder.py, on CPU tensors (no vLLM needed).
 The GPU end-to-end round trip runs in data/benchmarks/vllm_zip.py."""
 
+from pathlib import Path
+
 import torch
 
 from ilogs.vllm_coder import TOTAL, _UnzipStream, _ZipStream, bounds_rows, cdf_rows, decode_rows, search
@@ -117,3 +119,49 @@ def test_v2_block_paths_in_chunks():
     p = torch.floor(torch.rand(len(x), generator=g, dtype=torch.float64) * w)
     for u, v in zip(decode_rows(x, w, p), vc.decode_rows_block(x, w, p)):
         assert torch.equal(u, v)
+
+
+def test_v3_fast_cuts_match_the_real_bisection():
+    """fast-cuts: the integer-threshold search gives the same eq-rounds cuts as bisecting a real threshold 40 times."""
+    import numpy as np
+    from ilogs.vllm_coder import _n3_greedy_search
+
+    def old(cs, lens, segment, target):
+        def greedy(tau):
+            out = []
+            for c, n in zip(cs, lens):
+                b = [0]
+                while b[-1] < n:
+                    a = b[-1]
+                    e = int(np.searchsorted(c, c[a] + tau, "right")) - 1
+                    b.append(max(a + 1, min(e, a + segment, n)))
+                out.append(b)
+            return out
+        lo, hi = 0.0, float(max(c[-1] for c in cs) + 1)
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if sum(len(b) - 1 for b in greedy(mid)) <= target:
+                hi = mid
+            else:
+                lo = mid
+        return greedy(hi)
+
+    rng = np.random.default_rng(1)
+    for seg, n_in, size in ((64, 4, 3000), (256, 3, 5000), (1024, 2, 9000)):
+        lens = [int(size * rng.uniform(0.7, 1.3)) for _ in range(n_in)]
+        cs = [np.concatenate([[0], np.cumsum((rng.random(n) < rng.uniform(0.1, 0.9)).astype(np.int64))]) for n in lens]
+        for extra in (0.1, 0.25, 0.5):
+            target = round(sum(-(-n // seg) for n in lens) * (1 + extra))
+            assert _n3_greedy_search(cs, lens, seg, target) == old(cs, lens, seg, target)
+
+
+def test_v3_gpu_range_matches_the_c_decoder():
+    """gpu-range: windows identical to the C range decoder at every step, error flag on a wrong interval (GPU only)."""
+    import pytest
+    import torch
+    if not torch.cuda.is_available():
+        pytest.skip("needs a GPU (data/benchmarks/gpu_range_check.py runs it in the vLLM container)")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("grc", Path(__file__).resolve().parents[1] / "data/benchmarks/gpu_range_check.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    assert m.run(streams=60) is None

@@ -1,0 +1,89 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true
+ },
+ "tag": "v3mid48",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 512,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 512,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 48,
+  "quantization": "fp8"
+ },
+ "load_s": 98.54323220252991,
+ "slurm_job": "2656480",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "d9a6b5a452002aa96eabc028ab7808ce68cfd8be9faf77e76f1cbea831f7c548",
+   "segments": 515,
+   "zipped": 112927,
+   "ratio": 8.852639315664101,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "8a2a36de30dddea4365d146103f4979d4fca7df6660c24380edd0caeda74c540",
+   "segments": 533,
+   "zipped": 120181,
+   "ratio": 8.316905334453866,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 1048,
+  "zip_s": 4.944368124008179,
+  "unzip_s": 74.53107237815857,
+  "zip_tok_per_s": 108493.74208106853,
+  "unzip_tok_per_s": 7197.441052212774,
+  "zip_mfu": 0.13164053639765647,
+  "unzip_mfu": 0.008732992176597905,
+  "roundtrip": true
+ }
+}

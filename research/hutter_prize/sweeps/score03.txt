@@ -1,0 +1,6 @@
+# score03 (Fable brainstorm batch, 2026-12-05): attention window of the shipped model at scoring time (512 / 2048), and the free-bytes variants of q02_e16_lrh (scripts/free_bytes.py); whole stream
+w_6mq4_win512	--data /data20/chandan.singh/hutter/train_data --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown --cfg-set 'window_size=512'
+w_6mq4_win2048	--data /data20/chandan.singh/hutter/train_data --checkpoint models/6m-q4-fp32.tch --recipe training_recipes.cooldown --cfg-set 'window_size=2048'
+fb_fp32bf16	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/freebytes/fp32bf16.tch --recipe training_recipes.cooldown
+fb_scale8	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/freebytes/scale8.tch --recipe training_recipes.cooldown
+fb_both	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/freebytes/both.tch --recipe training_recipes.cooldown
