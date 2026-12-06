@@ -38,6 +38,16 @@ VERSIONS = {
                                     gpu_memory_utilization=0.92,
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+    # ilogs-gpu-v3 plus dedup (report 01b): every long repeat (M = 24 tokens at segments of at most 2,048 tokens, else 32,
+    # or 128 when its source is already in the segment's context) becomes a copy (gap, distance, length; LZMA2) and is
+    # removed before segmentation, so the LLM codes fewer tokens. Not the same bytes as v3; no change to the model.
+    "ilogs-gpu-v4": dict(kind="gpu", model="Qwen/Qwen3-0.6B-Base", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.25,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True, dedup="auto",
+                                    gpu_memory_utilization=0.92,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
 }
 
 

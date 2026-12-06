@@ -1,0 +1,165 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  }
+ },
+ "tag": "tri_bf16",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  },
+  "quantization": "fp8"
+ },
+ "load_s": 66.17684268951416,
+ "slurm_job": "2657096",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "6758eb65184c627751c7987ff482c669ab09ae3a41d0e2527fb8b56534bccf41",
+   "segments": 129,
+   "zipped": 101410,
+   "ratio": 9.858021891332216,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "07b12041aff8f9044290fe10fabd5bb0e2b7752a0a3e7e140cda168dc9acd8f8",
+   "segments": 134,
+   "zipped": 109002,
+   "ratio": 9.169868442780867,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "ba74c8c21020da0d2d05f4076e8b5164081b6c283fd9119d1f6a05c24c3f835d",
+   "segments": 129,
+   "zipped": 111470,
+   "ratio": 8.968628330492509,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "4816dafa0edc0da2c00677d2f992ec4c8acba72ea3aa7a72b3fb7b4f313181fb",
+   "segments": 130,
+   "zipped": 103066,
+   "ratio": 9.701366114916656,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "a2b55549ff3bbb6f278e8dfffb572942afe17955ad93f76f5779f76fbbe68587",
+   "segments": 136,
+   "zipped": 107598,
+   "ratio": 9.291771222513429,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "9a0f4bf01f2d94449a16409b93571abe765d584f9c8ef2efd0d6efcb51e39033",
+   "segments": 129,
+   "zipped": 108057,
+   "ratio": 9.242964361401853,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "e83b61d5b20614011e3f6123f9c6f000645650492e4c00204ff378896a79c96d",
+   "segments": 133,
+   "zipped": 104649,
+   "ratio": 9.551032499116094,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "54dfce122dc1cd25e8925058d3dacde7cfe9a19311617010de2c53c7e44804c3",
+   "segments": 130,
+   "zipped": 107907,
+   "ratio": 9.267239382060477,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 1050,
+  "zip_s": 25.612133264541626,
+  "unzip_s": 118.2685694694519,
+  "zip_tok_per_s": 83724.96651689499,
+  "unzip_tok_per_s": 18131.402194341073,
+  "zip_mfu": 0.10158742145629321,
+  "unzip_mfu": 0.021999679103346097,
+  "roundtrip": true
+ }
+}

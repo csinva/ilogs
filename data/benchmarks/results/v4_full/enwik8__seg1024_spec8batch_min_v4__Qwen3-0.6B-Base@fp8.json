@@ -1,0 +1,171 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": "auto"
+ },
+ "tag": "v4",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "dedup_stats": {
+  "tokens_kept": 2144375,
+  "copies": 0,
+  "copy_bytes": 0
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 1024,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 1024,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8",
+  "dedup": [
+   24,
+   24
+  ]
+ },
+ "load_s": 53.47525143623352,
+ "slurm_job": "2657106",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "fbb17e77aa3202a6142151674d57201f88bf0b44ca1816afd754df8444b43ff3",
+   "segments": 258,
+   "zipped": 105797,
+   "ratio": 9.449247143113698,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "87c7b16fed1a6181401c7b3e99cc2d258d0bc397105acdf5fde1e2ba54a2284b",
+   "segments": 267,
+   "zipped": 113655,
+   "ratio": 8.794456909066913,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "c096906453092562d992080bb55ef34fde644f78571d87bb0c4e4cdcc5f012f0",
+   "segments": 258,
+   "zipped": 115958,
+   "ratio": 8.621509512064714,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "ab728ad62f92359ef59ceb69ac55fd75388faa26c1fa9f62e37144271d02059d",
+   "segments": 260,
+   "zipped": 107284,
+   "ratio": 9.31994519220014,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "ef7317c2265eddb43761ae3c6ac2650a765620f5293bfb2ad1c9c28af1e39926",
+   "segments": 272,
+   "zipped": 112018,
+   "ratio": 8.925137031548502,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "b948ff0c85a5a0510062a7b45eb8aacec4e5f92474ecb0d926e482f8b4ddccc5",
+   "segments": 257,
+   "zipped": 112473,
+   "ratio": 8.880060103313685,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "727aff2c5fb7f61b7ddad2ada7f16d99a728ec51cd6a1af8030aec74b75fe5e7",
+   "segments": 266,
+   "zipped": 108809,
+   "ratio": 9.185876168331664,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "70a5c8fc92e63f3984b05d31cabeb089dc610a6d23cbfbd766514c0b4b2117e6",
+   "segments": 259,
+   "zipped": 112626,
+   "ratio": 8.878944471081278,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 2097,
+  "zip_s": 18.723058938980103,
+  "unzip_s": 157.36751294136047,
+  "zip_tok_per_s": 114531.23162132235,
+  "unzip_tok_per_s": 13626.541844116542,
+  "zip_mfu": 0.1389661051017056,
+  "unzip_mfu": 0.0165337211455408,
+  "roundtrip": true
+ }
+}

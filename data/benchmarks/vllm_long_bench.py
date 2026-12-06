@@ -45,10 +45,11 @@ def main():
     ap.add_argument("--gpu-mem", type=float, default=0.7, help="vLLM gpu_memory_utilization (KV headroom; not in the format)")
     ap.add_argument("--opts", default="{}", help="extra VllmCoder options as JSON (v2 experiments, e.g. '{\"zip_bounds\": \"twosum\"}')")
     ap.add_argument("--tag", default="", help="suffix of the result file name (variants of one experiment)")
+    ap.add_argument("--no-unzip", action="store_true", help="zip only, write no result file (ILOGS_DUMP_BITS runs)")
     ap.add_argument("--minify", action="store_true", help="code ilogs.minify.minify_exact(input) (ilogs-*-v1); file tag _min")
     ap.add_argument("--quantization", default=None, help="vLLM online quantization of the bf16 weights (e.g. fp8); file suffix @<q>")
     a = ap.parse_args()
-    a.out = a.out or str(OUTS[a.size])
+    a.out = str(ROOT / a.out) if a.out else str(OUTS[a.size])  # a relative --out is under the repo root, not the cwd
     import torch
     from ilogs import vllm_coder
     from ilogs.vllm_coder import VllmCoder
@@ -76,22 +77,26 @@ def main():
         names = list(x)
         ids = [coder.encode_text(x[k]) for k in names]
         toks = [len(t) for t in ids]
+        os.environ["ILOGS_TRACE_TAG"] = fn.stem.split("__Qwen")[0]  # ilogs/step_trace.py output names (ILOGS_TRACE runs)
         vllm_coder.PROF.clear()
         torch.cuda.synchronize(); t = time.time(); blobs = coder.compress_many([x[k] for k in names]); zs = time.time() - t
-        torch.cuda.synchronize(); t = time.time(); backs = coder.decompress_many(blobs); us = time.time() - t
+        if a.no_unzip:  # zip only (ratio sweeps, ILOGS_DUMP_BITS runs): unzip fields and round trip are None
+            backs, us = [None] * len(names), None
+        else:
+            torch.cuda.synchronize(); t = time.time(); backs = coder.decompress_many(blobs); us = time.time() - t
         n = sum(toks)
         files = {k: dict(bytes=len(raw[k]), coded_bytes=len(x[k].encode()), minified=coded[k][1], tokens=nt,
                          sha256=hashlib.sha256(b).hexdigest(),
-                         segments=len(coder._segments(t)), zipped=len(b), ratio=len(raw[k]) / len(b),
-                         roundtrip=bk == x[k] and (unminify(bk.encode()) if coded[k][1] else bk.encode()) == raw[k])
+                         segments=coder.seg_counts[names.index(k)] if getattr(coder, "seg_counts", None) else len(coder._segments(t)), zipped=len(b), ratio=len(raw[k]) / len(b),
+                         roundtrip=None if bk is None else bk == x[k] and (unminify(bk.encode()) if coded[k][1] else bk.encode()) == raw[k])
                  for k, nt, t, b, bk in zip(names, toks, ids, blobs, backs)}
         prof = dict(vllm_coder.PROF) if vllm_coder.PROFILE else None
         res = dict(profile=prof, minify=a.minify, gpu_mem=a.gpu_mem, opts=json.loads(a.opts), tag=a.tag, spec=a.spec, spec_scope=a.spec_scope if a.spec else None,
-                   spec_stats=getattr(coder, "spec_stats", None), n3_stats=getattr(coder, "n3_stats", None), inputs_used=list(x), part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
+                   spec_stats=getattr(coder, "spec_stats", None), dedup_stats=getattr(coder, "dedup_stats", None), n3_stats=getattr(coder, "n3_stats", None), inputs_used=list(x), part=part, set=SIZES[a.size][part], size=a.size, model=a.model, segment=a.segment, prime=a.prime, config=coder.config, load_s=load_s,
                    slurm_job=os.environ.get("SLURM_JOB_ID"), files=files,
                    batch=dict(inputs=len(names), tokens=n, segments=sum(f["segments"] for f in files.values()), zip_s=zs, unzip_s=us,
-                              zip_tok_per_s=n / zs, unzip_tok_per_s=n / us, zip_mfu=n / zs * FLOPS_PER_TOKEN / PEAK,
-                              unzip_mfu=n / us * FLOPS_PER_TOKEN / PEAK, roundtrip=all(f["roundtrip"] for f in files.values())))
+                              zip_tok_per_s=n / zs, unzip_tok_per_s=n / us if us else None, zip_mfu=n / zs * FLOPS_PER_TOKEN / PEAK,
+                              unzip_mfu=n / us * FLOPS_PER_TOKEN / PEAK if us else None, roundtrip=None if us is None else all(f["roundtrip"] for f in files.values())))
         fn.write_text(json.dumps(res, indent=1))
         print("wrote", fn.name, res["batch"], flush=True)
 

@@ -36,7 +36,8 @@ import time
 import numpy as np
 import torch
 
-from . import fused_cdf, gpu_draft, gpu_range
+from . import dedup as dedup_mod
+from . import fused_cdf, gpu_draft, gpu_range, step_trace
 
 from . import _native
 from ._range import Decoder, Encoder
@@ -51,6 +52,7 @@ _ZQ = []        # zip_defer: per step, ([2, rows] GPU bounds, [(stream, first to
 _keys = itertools.count()
 PROFILE = os.environ.get("ILOGS_PROFILE") == "1"  # time the coder's own steps (adds a GPU sync per step)
 PROF = collections.defaultdict(float)
+DUMP_BITS = os.environ.get("ILOGS_DUMP_BITS")  # zip writes every token's code length (analysis of dedup / match-mix)
 DEBUG = os.environ.get("ILOGS_DEBUG") == "1"  # zip records each token's bounds; unzip reports the first mismatch
 _REF = {}  # with DEBUG: segment token tuple -> [(lo, hi)] from zip
 
@@ -351,6 +353,8 @@ def _install_zip_hook():
         return remove(self, req_id)
 
     def compute_prompt_logprobs(self, logits_fn, hidden_states, input_batch, *args, **kwargs):
+        if _REQKEY:
+            step_trace.step("zip", len(input_batch.req_ids), hidden_states.shape[0])
         if _REQKEY and _OPT.get("zip_defer") and not DEBUG:
             _zip_rows_deferred(logits_fn, hidden_states, input_batch)
         elif _REQKEY:
@@ -411,6 +415,20 @@ def _zip_rows_deferred(logits_fn, hidden_states, input_batch):
     _tick("zip_defer", t)
 
 
+def _dump_bits(streams):
+    """ILOGS_DUMP_BITS=dir: one npz per compress call: tok (int32), bits (float32, log2(2^30 / interval width)), input
+    and seg (int32) per token, in input and segment order (zip_defer only). Name: ILOGS_TRACE_TAG plus a call counter."""
+    tok, bits, inp, seg = [], [], [], []
+    for k, (i, st) in enumerate(streams):
+        w = np.concatenate(getattr(st, "dump", [np.zeros(0)])).astype(np.float64)
+        tok.append(st.tok_np.astype(np.int32)); bits.append((30 - np.log2(np.maximum(w, 1))).astype(np.float32))
+        inp.append(np.full(len(w), i, np.int32)); seg.append(np.full(len(w), k, np.int32))
+    os.makedirs(DUMP_BITS, exist_ok=True)
+    _dump_bits.n = getattr(_dump_bits, "n", 0) + 1
+    np.savez_compressed(os.path.join(DUMP_BITS, f"{os.environ.get('ILOGS_TRACE_TAG', 'run')}_{_dump_bits.n}.npz"),
+                        tok=np.concatenate(tok), bits=np.concatenate(bits), input=np.concatenate(inp), seg=np.concatenate(seg))
+
+
 def _zip_flush():
     """zip_defer: encode every queued step's bounds, in step order (each stream's rows arrive in order)."""
     if not _ZQ:
@@ -421,6 +439,8 @@ def _zip_flush():
         for stream, p, n in meta:
             _native.encode_bounds(stream.encoder._state, np.ascontiguousarray(B[0, off:off + n]),
                                   np.ascontiguousarray(B[1, off:off + n]))
+            if DUMP_BITS:
+                stream.dump = getattr(stream, "dump", []) + [B[1, off:off + n] - B[0, off:off + n]]
             off += n
     _ZQ.clear()
 
@@ -687,6 +707,7 @@ def _force_processor():
             # A stream that already holds all its tokens is skipped too: with speculation, vLLM can schedule a request once
             # more after its last token (a step with no draft rows comes here, not to apply_spec), and decoding there
             # would read a token past the segment (job 2656093: 4,097 decoded tokens for a 4,096-token segment).
+            step_trace.step("unzip", len(ctx.idx_mapping_np), logits.shape[0])
             g = _GPU["g"]
             if g is not None:
                 return self.apply_gpu(logits, ctx, g) if logits.shape[0] == len(ctx.idx_mapping_np) else \
@@ -883,7 +904,8 @@ class VllmCoder:
 
     def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
                  zn2_zip=False, zn2_unzip=False, host_batch=False, drafter="py", skip_pad=False, sparse_mask=False,
-                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, runtime=None, **engine_kwargs):
+                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, dedup=0, dedup_near=None, dedup_min=0.05,
+                 runtime=None, **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
         every other segment. K = 0: independent segments with only the start token as context. spec=k: unzip verifies k
@@ -893,7 +915,12 @@ class VllmCoder:
         n3 = f > 0: zip places segment boundaries (at most `segment` tokens each, about (1 + f) times as many segments) so
         that every segment needs about the same simulated speculative-unzip rounds with k = n3_k (N3); the boundaries are
         stored as segment token counts, so any decoder of this config reads them. runtime: extra vLLM engine options that
-        are not hashed into the format (e.g. compilation_config), each to be checked for identical bytes first."""
+        are not hashed into the format (e.g. compilation_config), each to be checked for identical bytes first.
+        dedup = M > 0 (v4, ilogs/dedup.py): before segmentation, every repeat of at least M tokens (dedup_near, default M,
+        when its source is in the residual segment the copy would start in) becomes a copy stored after the text's token
+        count; segments are cut from the residual tokens, and unzip expands the copies after decoding them. dedup="auto"
+        (ilogs-gpu-v4): M = 24 for segments of at most 2,048 tokens, else M = 32 with dedup_near = 128 (report 01b). An input
+        keeps all its tokens when dedup would remove less than dedup_min of them (zip only: not part of the format)."""
         os.environ.setdefault("VLLM_BATCH_INVARIANT", "1")
         os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
         from vllm import LLM, SamplingParams
@@ -921,6 +948,15 @@ class VllmCoder:
                            batch_invariant=os.environ.get("VLLM_BATCH_INVARIANT"), start=self.start, **engine_kwargs)
         if prime:
             self.config["prime"] = prime  # absent when 0, so files written before the option keep their fingerprint
+        if dedup == "auto":
+            dedup, dedup_near = (24, 24) if segment <= 2048 else (32, 128)
+        if dedup:
+            dedup = int(dedup); dedup_near = int(dedup_near or dedup)
+            if not 1 <= dedup <= dedup_near:
+                raise ValueError("dedup needs 1 <= dedup <= dedup_near")
+        self.dedup, self.dedup_near, self.dedup_min = dedup, dedup_near, dedup_min
+        if dedup:
+            self.config["dedup"] = (dedup, dedup_near)
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
 
     # tokens <-> text
@@ -966,6 +1002,19 @@ class VllmCoder:
     def compress_tokens_many(self, token_lists):
         from vllm.inputs import TokensPrompt
         prompts, params, owners = [], [], []
+        heads = [MAGIC + self.fp + _varint(len(t)) for t in token_lists]
+        if self.dedup:
+            dd = [dedup_mod.dedup(t, self.segment, self.dedup, self.dedup_near) for t in token_lists]
+            # an input where dedup removes few tokens (prose: enwik8 2%) loses a little ratio, so it keeps every token (no
+            # copies: the same format, nothing to expand)
+            dd = [(r, c) if len(r) <= (1 - self.dedup_min) * len(t) else (np.asarray(t, dtype=np.int32), c[:0])
+                  for (r, c), t in zip(dd, token_lists)]
+            blobs = [dedup_mod.encode_copies(c) for _, c in dd]
+            heads = [h + _varint(len(b)) + b for h, b in zip(heads, blobs)]
+            token_lists = [r.tolist() for r, _ in dd]
+            self.dedup_stats = dict(tokens_kept=sum(len(r) for r, _ in dd), copies=sum(len(c) for _, c in dd),
+                                    copy_bytes=sum(len(b) for b in blobs))
+        self.seg_counts = [0] * len(token_lists)
         cuts = self._n3_cuts(token_lists) if self.n3 and not self.prime else None
         for i, tokens in enumerate(token_lists):
             parts = self._segments(tokens) if cuts is None else [([], tokens[a:b]) for a, b in zip(cuts[i][:-1], cuts[i][1:])]
@@ -973,17 +1022,22 @@ class VllmCoder:
                 key = next(_keys)
                 _ZIP[key] = _ZipStream(seg, len(ctx))
                 _ZIP[key].compressed_key = (i, k)
+                self.seg_counts[i] += 1
                 prompts.append(TokensPrompt(prompt_token_ids=[self.start] + ctx + seg))
                 params.append(self.SamplingParams(max_tokens=1, temperature=0.0, detokenize=False,
                                                   extra_args={"ilogs_zip": key}))
                 owners.append((i, key))
         _ZQ.clear()
         if prompts:
+            step_trace.begin("zip")
             self.llm.generate(prompts, params, use_tqdm=False)
+            step_trace.end("zip")
         t = _tick()
         _zip_flush()
         _tick("zip_flush", t)
-        out = [bytearray(MAGIC + self.fp + _varint(len(t))) for t in token_lists]
+        out = [bytearray(h) for h in heads]
+        if DUMP_BITS:
+            _dump_bits([(i, _ZIP[key]) for i, key in owners])
         for i, key in owners:
             st = _ZIP.pop(key)
             if DEBUG:
@@ -995,12 +1049,19 @@ class VllmCoder:
         return [bytes(b) for b in out]
 
     def decompress_tokens_many(self, blobs):
-        segs, counts = [], []  # segs[i] = [(n, data, padding)] per text
+        segs, counts, copies = [], [], []  # segs[i] = [(n, data, padding)] per text; copies: dedup
         for data in blobs:
             if data[:4] != MAGIC or data[4:12] != self.fp:
                 raise ValueError("written by another model, vLLM version, GPU type or engine config")
             total, pos = _read_varint(data, 12)
             counts.append(total)
+            if self.dedup:
+                nb, pos = _read_varint(data, pos)
+                if pos + nb > len(data):
+                    raise ValueError("truncated dedup copies")
+                c = dedup_mod.decode_copies(bytes(data[pos:pos + nb])); pos += nb
+                dedup_mod.check_copies(c, total)  # before the GPU decode: a damaged copy list fails fast
+                copies.append(c)
             segs.append([])
             while pos < len(data):
                 n, pos = _read_varint(data, pos)
@@ -1019,6 +1080,8 @@ class VllmCoder:
         for i, ts in self._decode(rest).items():
             for t in ts:
                 result[i] += t
+        if self.dedup:
+            result = [dedup_mod.expand(r, c, total=n) for r, c, n in zip(result, copies, counts)]
         for r, c in zip(result, counts):
             if len(r) != c:
                 raise ValueError("token count mismatch")
@@ -1052,7 +1115,9 @@ class VllmCoder:
         _SPEC["drafter"] = (None if not self.spec else _CDrafter(self.spec, self.start) if _OPT.get("drafter") == "c"
                             else _NgramDrafter(self.spec, self.spec_scope))
         try:
+            step_trace.begin("unzip")
             outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
+            step_trace.end("unzip")
         finally:
             _GPU["g"] = _GPU["d"] = None
         if g is not None:

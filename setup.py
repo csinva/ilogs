@@ -10,6 +10,7 @@ setup(
                 "ilogs/native/range.c",
                 "ilogs/native/bits.c",
                 "ilogs/native/draft.c",
+                "ilogs/native/dedup.c",
             ],
             extra_compile_args=[
                 "-O3",
