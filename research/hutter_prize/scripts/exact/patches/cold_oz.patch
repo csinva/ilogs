@@ -1,0 +1,22 @@
+--- a/makefile	2026-12-06 04:36:35.537777712 +0000
++++ b/makefile	2026-12-06 04:36:35.576096936 +0000
+@@ -67,13 +67,17 @@
+ 
+ TRANSFORMER_OBJS := tf_weights_io.o tf_weights_io_compressed.o tf_qmat_dense.o tf_qmat_sparse.o tf_attn.o tf_kda.o tf_glue.o tf_arena_build.o tf_model_opt.o
+ 
++# load-time only (run once at startup): size over speed. No fast-math in these flags, so -Oz gives the same IEEE results as -O3.
+ tf_weights_io.o: cpp_infer/src/weights_io.cpp cpp_infer/src/weights_io.h
+-	$(CC) $(CPPFLAGS_TRANSFORMER) -c cpp_infer/src/weights_io.cpp -o $@
++	$(CC) $(filter-out -O3,$(CPPFLAGS_TRANSFORMER)) -Oz -c cpp_infer/src/weights_io.cpp -o $@
++
++tf_arena_build.o: cpp_infer/src/opt/arena_build.cpp $(wildcard cpp_infer/src/opt/*.h) cpp_infer/src/weights_io.h
++	$(CC) $(filter-out -O3,$(CPPFLAGS_TRANSFORMER)) -Oz -c $< -o $@
+ 
+ # load-time only: -Os keeps the range decoder at ~5KB of code (see
+ # cpp_infer/Makefile)
+ tf_weights_io_compressed.o: cpp_infer/src/weights_io_compressed.cpp cpp_infer/src/weights_io.h
+-	$(CC) $(filter-out -O3,$(CPPFLAGS_TRANSFORMER)) -Os -c cpp_infer/src/weights_io_compressed.cpp -o $@
++	$(CC) $(filter-out -O3,$(CPPFLAGS_TRANSFORMER)) -Oz -c cpp_infer/src/weights_io_compressed.cpp -o $@
+ 
+ tf_%.o: cpp_infer/src/opt/%.cpp $(wildcard cpp_infer/src/opt/*.h) cpp_infer/src/weights_io.h
+ 	$(CC) $(CPPFLAGS_TRANSFORMER) -c $< -o $@
