@@ -285,6 +285,8 @@ def render():
         ("Longer context across articles (position check)", "articles are independent sequences in the record", "no training / whole stream (loss by position)",
          None, None, None, "early positions are already the easiest", "sec-3-8"),
     ]
+    # best to worst by change of S (rows without it: by code MB, then rows with no number last)
+    rows.sort(key=lambda r: r[5] if r[5] is not None else r[3] if r[3] is not None else float("inf"))
     t1 = "".join(t1row(*r) for r in rows)
     t1 += f"<tr class=sep><td colspan=8>Contest thresholds (record S = {L:,} B; award = {Zp:,} &euro; &times; (record &minus; S) / record, minimum 1%)</td></tr>"
     t1 += "".join(f"<tr><td>{p}% prize ({p * Zp // 100:,} &euro;)</td><td></td><td></td><td></td><td></td><td class=r><b>{-p / 100 * L / 1e6:+.2f}</b></td><td>S &le; {int(L * (1 - p / 100)):,} B</td><td></td></tr>" for p in (1, 2, 3))
@@ -431,7 +433,7 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <h1>01. Hutter Prize: fx2-cmix-T reproduced, every idea we tried, and what to do next</h1>
 <div class=box><b>Summary.</b> {summary}</div>
 
-<table id=tab-1><caption><b>Table 1.</b> Every idea tried, one line each. Change of S in MB at the contest's scale, <b>negative = smaller S = better</b> (blue):
+<table id=tab-1><caption><b>Table 1.</b> Every idea tried, one line each, sorted best to worst by change of S (rows without one by code MB; rows with no number last). Change of S in MB at the contest's scale, <b>negative = smaller S = better</b> (blue):
 code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transformer's coding cost; how much of it reaches the archive is
 Sec. <a href="#sec-3-10">3.10</a>), weights = &Delta;params &times; 0.5 B &times; 2 copies (int4 weights sit in the compressor and count again in S).
 <b>Data</b> (column 3, training / scoring): "whole stream" = all {FULL_TOKENS:,} tokens of enwik9's token stream; "data-5" = its first 5% (29.3M tokens), whose differences are scaled to the whole stream's token count and overstate gains.
