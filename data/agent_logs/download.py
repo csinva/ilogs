@@ -22,6 +22,24 @@ SOURCES = {
                       allow=["agent_session_logs/part_000[0-9][0-9]_*", "agent_session_logs/part_001[0-5][0-9]_*",
                              "agent_sessions/*", "agent_tasks/*", "README.md", "DATA_LICENSE", "docs/*"]),
     # multi-agent debate / coordination episodes (2-16 agents, open models), MIT
+    # round 3 (search of 2026-12-05 evening): licences and canaries checked on the cards (catalog.py)
+    "terminal_trials": dict(repo="VettoAI/terminal-tasks-open-trials", allow=["trials/*/*/agent/trajectory.json", "README.md"]),  # apache-2.0, ATIF
+    "oneshot3d": dict(repo="cfahlgren1/oneshot-3d-bench-traces"),                                         # cc-by-4.0, 28 long native sessions
+    "termgrade": dict(repo="ai-and/termgrade-trajectories", allow=["data/messages/*.parquet", "README.md"]),  # apache-2.0
+    "agent_collusion": dict(repo="SALT-NLP/agent-collusion", allow=["README.md", "LICENSE"], prefix="traces/", every=3),  # MIT, 1/3 of traces
+    "wildclaw_roller": dict(repo="Valen-Team/Roller-WildClawBench-Trajectories", allow=["README.md"], prefix="traces/", every=4),  # MIT, 1/4
+    "wildclaw": dict(repo="internlm/WildClawBench-Trajectories", allow=["traces/**", "README.md"]),       # MIT, 12 models on OpenClaw
+    "kernelbench_hard": dict(repo="Infatoshi/kernelbench-hard-traces", allow=["**/*.jsonl", "*.csv", "README.md"]),  # MIT
+    "kernelbench_mega": dict(repo="Infatoshi/kernelbench-mega-traces", allow=["**/*.jsonl", "*.csv", "README.md"]),  # MIT
+    "agent_waste": dict(repo="huiminz3/How_Do_AI_Agents_Waste_Your_Money"),                               # cc-by-4.0, 7 harnesses
+    "swebl_traces": dict(repo="melissapan/swe-bench-lite-agent-traces-v14", allow=["traces/*/*/trace.jsonl", "README.md", "LICENSE*"]),  # cc-by-4.0
+    "dataclaw_zw": dict(repo="zhiyaowang/dataclaw-zhiyaowang"),                                           # MIT, one developer
+    "hcompany_cu": dict(repo="Hcompany/trajectories", allow=["data/**/*.json", "README.md"]),             # apache-2.0, computer use (no images)
+    "codex_desktop": dict(repo="israellaguan/codex-tool-use-trajectories", allow=["traces/*.jsonl", "README.md"]),  # MIT, real Codex Desktop
+    "pi_glm_rebench": dict(repo="whitecircle/swe-rebench-v2-glm-5.1-pi-agent-successful-traces"),         # cc-by-4.0, pi harness
+    # general text (not agent logs) mixed in at ~20% of training tokens to limit forgetting (user, 2026-12-05); ODC-By;
+    # educational web pages, 4 of 14 shards of sample/10BT (8.6 GB); wikipedia.org rows are dropped in build.py (test data)
+    "fineweb_edu": dict(repo="HuggingFaceFW/fineweb-edu", allow=[f"sample/10BT/00{i}_00000.parquet" for i in range(4)] + ["README.md"]),
     # deep-research / search agents with full search + page-visit tool outputs
     "bcp_search": dict(repo="liuqi6777/bcp_search_agent_trajectory"),                       # apache-2.0, 6 agents x 830 q
     "openresearcher": dict(repo="OpenResearcher/OpenResearcher-Dataset"),                   # MIT, 97,630 rows

@@ -59,6 +59,34 @@ SOURCES = {
              "all 1,642 traces", "older models; failure-annotated"),
     "societysim": ("multi-agent", HF + "polter-dev/societysim-games", "CC-BY-4.0", "10-player Werewolf: gpt-5-mini / nano, Gemini Flash, DeepSeek-V3.1, Qwen3-235B, Llama 4, gpt-oss",
                    "event logs of all 100 games (private reasoning and public actions)", "game engine, no tool protocol"),
+    # round 3 (search of 2026-12-05 evening)
+    "terminal_trials": ("long benchmark runs", HF + "VettoAI/terminal-tasks-open-trials", "Apache-2.0", "Claude Code (Fable 5.2, Opus / Sonnet / Haiku 5.5), Codex CLI (GPT-6.x), Antigravity (Gemini 4), Terminus-2, mini-swe-agent",
+                        "trajectory.json of all 1,559 trials (terminal recordings skipped)", "frontier models on terminal tasks"),
+    "oneshot3d": ("long benchmark runs", HF + "cfahlgren1/oneshot-3d-bench-traces", "CC-BY-4.0", "Claude Code, Codex, pi (Kimi K3.1, DeepSeek V4.1, MiniMax)",
+                  "all 28 native sessions", "Blender modelling; 15-80 MB per session"),
+    "termgrade": ("long benchmark runs", HF + "ai-and/termgrade-trajectories", "Apache-2.0", "Terminus-2 with DeepSeek-V4-Pro, GLM, Kimi, Qwen, Gemma",
+                  "messages tables of the 6 main models", "terminal tasks with a 12 h cap"),
+    "agent_collusion": ("multi-agent", HF + "SALT-NLP/agent-collusion", "MIT", "Gemini 3.x Flash, Claude Opus / Sonnet 4.6, GPT-5.6, DeepSeek V4, Qwen 3.6 / 3.8",
+                        "every 3rd of 2,650 trace files (884)", "2 agents with tools over long horizons"),
+    "wildclaw_roller": ("benchmark runs", HF + "Valen-Team/Roller-WildClawBench-Trajectories", "MIT", "OpenClaw, Codex, Claude Code, OpenCode, DeepSeek harness (4 open models)",
+                        "every 4th of 1,680 traces (420)", "60 real-world agent tasks, many not coding"),
+    "wildclaw": ("benchmark runs", HF + "internlm/WildClawBench-Trajectories", "MIT", "OpenClaw with 12 models (Claude Fable 5, Opus 4.8, GLM-5.2, others)", "all 720 traces", ""),
+    "kernelbench_hard": ("benchmark runs", HF + "Infatoshi/kernelbench-hard-traces", "MIT", "Claude Code (Opus 4.8), Codex (GPT-5.5), OpenCode (open models)", "all", "GPU kernel writing"),
+    "kernelbench_mega": ("benchmark runs", HF + "Infatoshi/kernelbench-mega-traces", "MIT", "as kernelbench_hard", "all", ""),
+    "agent_waste": ("tool use", HF + "huiminz3/How_Do_AI_Agents_Waste_Your_Money", "CC-BY-4.0", "Kimi-K3 in 7 harnesses (opencode, kimicli, openclaw, hermes, openhands, mini-swe), Claude Fable 5.1, GPT-6",
+                    "all 5,763 trajectories", "tau2, MCP-Atlas, claw-eval, SWE-bench"),
+    "swebl_traces": ("benchmark runs", HF + "melissapan/swe-bench-lite-agent-traces-v14", "CC-BY-4.0", "Claude Code, Codex, pi (7 models)", "all 1,908 trace.jsonl", "native stream-json"),
+    "dataclaw_zw": ("real coding sessions", HF + "zhiyaowang/dataclaw-zhiyaowang", "MIT", "Codex (GPT-5.4 / 5.5), Claude Code (Opus 4.6 / 4.7), Cursor, OpenCode", "all", "one developer, some Chinese text"),
+    "hcompany_cu": ("computer use", HF + "Hcompany/trajectories", "Apache-2.0", "Holo4 27B / 35B", "all 7,366 task JSONs (screenshots skipped)", "short text per step"),
+    "codex_desktop": ("real coding sessions", HF + "israellaguan/codex-tool-use-trajectories", "MIT", "Codex Desktop (Windows)", "all 437 sessions", ""),
+    "pi_glm_rebench": ("benchmark runs", HF + "whitecircle/swe-rebench-v2-glm-5.1-pi-agent-successful-traces", "CC-BY-4.0", "pi harness, GLM-5.1", "all 3,889 rows", "successful SWE-rebench V2 runs"),
+}
+
+# general text (not agent logs), mixed into training at about 20% of tokens so the coder keeps its general text model
+# (user, 2026-12-05); not counted in the agent-log tables. No Wikipedia (enwik8 is a report 01 test set).
+GENERAL = {
+    "fineweb_edu": ("general text", HF + "HuggingFaceFW/fineweb-edu", "ODC-By-1.0", "web pages with educational score >= 3 (Llama-3-70B annotator)",
+                    "4 of 14 shards of sample/10BT (8.6 GB)", "Wikipedia and mirror URLs dropped in build.py; strict eval overlap filter"),
 }
 
 # found but not downloaded: (name, URL, size, licence, reason)

@@ -12,7 +12,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 TOK = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")  # minified text
-NO_TOOLS_OK = {"rh_swarm", "mast", "societysim"}  # as in ilogs/finetune/data.py
+NO_TOOLS_OK = {"rh_swarm", "mast", "societysim", "termgrade", "fineweb_edu"}  # as in ilogs/finetune/data.py
 SESS = Path("/data20/chandan.singh/data/agent_logs/sessions")
 RAW = Path("/data20/chandan.singh/data/agent_logs/raw")
 # real user sessions first, so a duplicate is attributed to its most original source
@@ -20,7 +20,10 @@ SOURCE_ORDER = ["swe_chat", "pairlogs", "dataclaw_pom", "dataclaw_woc", "trace_c
                 "posttrainbench", "tidyup_tango", "worldcup_claude", "forum_swarm", "pybot_swarm", "moltbook", "widesearch_swarm", "sealed_swarm",
                 "charter_societies", "rh_swarm", "subagent_study", "mast", "societysim",
                 "ccbench", "swe_rebench_lb", "longtail_swe", "openresearcher", "bcp_search", "hermes_traces",
-                "nemotron_search"]
+                "nemotron_search",
+                # round 3 (2026-12-05 evening)
+                "dataclaw_zw", "codex_desktop", "terminal_trials", "oneshot3d", "termgrade", "swebl_traces", "kernelbench_hard",
+                "kernelbench_mega", "pi_glm_rebench", "wildclaw", "wildclaw_roller", "agent_collusion", "agent_waste", "hcompany_cu"]
 
 
 def du(p):

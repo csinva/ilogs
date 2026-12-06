@@ -12,7 +12,7 @@ import numpy as np
 import torch
 
 TOK_ROOT = Path("/data20/chandan.singh/data/agent_logs/tokens/qwen3_min")  # minified text (data/agent_logs/minify.py)
-NO_TOOLS_OK = {"rh_swarm", "mast", "societysim"}  # multi-agent conversations, games and unit-test graders with no tool protocol: keep sessions without tool markers
+NO_TOOLS_OK = {"rh_swarm", "mast", "societysim", "termgrade", "fineweb_edu"}  # multi-agent conversations, games, unit-test graders and Terminus-2 (commands as assistant JSON, terminal output in user turns) with no tool protocol; fineweb_edu is general text: keep sessions without tool markers
 SESS_ROOT = Path("/data20/chandan.singh/data/agent_logs/sessions")
 SEG = 8192
 

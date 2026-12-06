@@ -183,6 +183,22 @@ def mast_rows(src, f):
             {"mas": x["mas_name"], "model": x["llm_name"]}
 
 
+def fineweb_rows(src, f):
+    """FineWeb-Edu (general text, not agent logs): one document per web page, the page text only. Pages from Wikipedia
+    and its mirrors are dropped (enwik8, a report 01 test set, is Wikipedia); eval_overlap.py removes any other overlap."""
+    rel = str(Path(f).relative_to(RAW / src))
+    for b in pq.ParquetFile(f).iter_batches(batch_size=4096, columns=["id", "url", "text", "score"]):
+        for row in b.to_pylist():
+            if WIKI_URL.search(row["url"] or ""):
+                continue
+            yield row["id"], row["text"], {"file": rel, "url": row["url"], "edu_score": round(row["score"], 2)}
+
+
+WIKI_URL = re.compile(r"^https?://[^/]*(wikipedia|wikiwand|wikimili|wikizero|wiki2\.org|dbpedia|infogalactic|everybodywiki|"
+                      r"justapedia|en-academic|enacademic|thefreedictionary|encyclopedia\.thefree|newworldencyclopedia|"
+                      r"wikiless|wikiredia|wiki\.edu\.vn|db0nus)", re.I)
+
+
 SOURCES = {  # source -> (file globs, handler)
     "swe_chat": (["transcripts/*", "transcripts1/*", "transcripts_subagent/**/*"], native_file),
     "pairlogs": (["conversations/*/*.parquet", "conversations_subagents/**/*.parquet"], pairlogs_shard),
@@ -213,6 +229,22 @@ SOURCES = {  # source -> (file globs, handler)
     "sealed_swarm": (["transcripts/world-*/**/*.md"], native_file),  # _superseded/ holds older copies
     "tidyup_tango": ([".claude-sessions/**/*.jsonl"], native_file),  # native Claude Code files (lead, teammates, subagents)
     "moltbook": (["**/agent-*.log"], native_file),  # one OpenClaw gateway log per agent (board posts, DB dumps skipped)
+    # round 3 (2026-12-05 evening)
+    "terminal_trials": (["trials/*/*/agent/trajectory.json"], native_file),  # ATIF trajectory per trial (18 harness / model configs)
+    "oneshot3d": (["**/*.jsonl"], native_file),
+    "termgrade": (["data/messages/*.parquet"], parquet_rows),
+    "agent_collusion": (["traces/**/*.json.gz"], native_file),
+    "wildclaw_roller": (["traces/**/*.jsonl"], native_file),
+    "wildclaw": (["traces/**/*.jsonl"], native_file),
+    "kernelbench_hard": (["**/*.jsonl"], native_file),
+    "kernelbench_mega": (["**/*.jsonl"], native_file),
+    "agent_waste": (["data/**/*.jsonl"], jsonl_rows),
+    "swebl_traces": (["traces/*/*/trace.jsonl"], native_file),
+    "dataclaw_zw": (["*.jsonl"], jsonl_rows),
+    "hcompany_cu": (["data/**/*.json"], native_file),
+    "codex_desktop": (["traces/**/*.jsonl"], native_file),
+    "pi_glm_rebench": (["data/*.parquet"], parquet_rows),
+    "fineweb_edu": (["sample/10BT/*.parquet"], fineweb_rows),  # general text, ~20% of training tokens
 }
 
 

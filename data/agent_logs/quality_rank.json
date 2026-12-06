@@ -108,6 +108,31 @@
   ]
  },
  {
+  "source": "codex_desktop",
+  "frontier": 0.9833333333333333,
+  "frontier_from": "sample",
+  "open": 0.0,
+  "harness": 3,
+  "harness_what": "Codex Desktop session files",
+  "agentic": 1.0,
+  "score": 1.9833333333333334,
+  "tokens": null,
+  "models": [
+   [
+    "gpt-5.5",
+    55
+   ],
+   [
+    "gpt-5.4",
+    4
+   ],
+   [
+    "gpt-5.4-mini",
+    1
+   ]
+  ]
+ },
+ {
   "source": "dataclaw_woc",
   "frontier": 0.95,
   "frontier_from": "sample",
@@ -203,6 +228,39 @@
    [
     "claude-opus-4-5",
     8
+   ]
+  ]
+ },
+ {
+  "source": "dataclaw_zw",
+  "frontier": 0.7666666666666667,
+  "frontier_from": "sample",
+  "open": 0.1,
+  "harness": 3,
+  "harness_what": "Codex, Claude Code, Cursor, OpenCode sessions (DataClaw export)",
+  "agentic": 0.6333333333333333,
+  "score": 1.7666666666666666,
+  "tokens": null,
+  "models": [
+   [
+    "gpt-5.5",
+    18
+   ],
+   [
+    "claude-opus-4-7",
+    13
+   ],
+   [
+    "gpt-5.4",
+    8
+   ],
+   [
+    "claude-haiku-4-5-20251001",
+    5
+   ],
+   [
+    "cursor-unknown",
+    3
    ]
   ]
  },
@@ -306,6 +364,39 @@
   ]
  },
  {
+  "source": "swebl_traces",
+  "frontier": 0.625,
+  "frontier_from": "sample",
+  "open": 0.1,
+  "harness": 3,
+  "harness_what": "Claude Code, Codex, pi stream-json",
+  "agentic": 0.5166666666666667,
+  "score": 1.625,
+  "tokens": null,
+  "models": [
+   [
+    "claude-fable-5",
+    6
+   ],
+   [
+    "claude-haiku-4-5-20251001",
+    6
+   ],
+   [
+    "kimi-k3",
+    6
+   ],
+   [
+    "claude-opus-4-8",
+    4
+   ],
+   [
+    "gpt-5.6-sol",
+    4
+   ]
+  ]
+ },
+ {
   "source": "ccbench",
   "frontier": 0.6,
   "frontier_from": "sample",
@@ -339,6 +430,72 @@
   ]
  },
  {
+  "source": "oneshot3d",
+  "frontier": 0.5714285714285714,
+  "frontier_from": "sample",
+  "open": 0.42857142857142855,
+  "harness": 3,
+  "harness_what": "Claude Code, Codex, pi native session files",
+  "agentic": 1.0,
+  "score": 1.5714285714285714,
+  "tokens": null,
+  "models": [
+   [
+    "moonshotai/Kimi-K2.7-Code",
+    12
+   ],
+   [
+    "claude-opus-5-5",
+    6
+   ],
+   [
+    "claude-fable-5-2",
+    2
+   ],
+   [
+    "claude-haiku-5-5",
+    2
+   ],
+   [
+    "claude-sonnet-5-5",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "kernelbench_hard",
+  "frontier": 0.35,
+  "frontier_from": "sample",
+  "open": 0.23333333333333334,
+  "harness": 3,
+  "harness_what": "Claude Code, Codex, OpenCode session files",
+  "agentic": 0.9,
+  "score": 1.35,
+  "tokens": null,
+  "models": [
+   [
+    "claude-opus-4-8",
+    6
+   ],
+   [
+    "grok-4.5",
+    6
+   ],
+   [
+    "kinetic-0715",
+    6
+   ],
+   [
+    "gemini-3.5-flash",
+    5
+   ],
+   [
+    "anthropic/claude-fable-5",
+    5
+   ]
+  ]
+ },
+ {
   "source": "moltbook",
   "frontier": 0.3,
   "frontier_from": "card",
@@ -348,6 +505,117 @@
   "agentic": 1.0,
   "score": 1.3,
   "tokens": 510755429,
+  "models": []
+ },
+ {
+  "source": "wildclaw",
+  "frontier": 0.2833333333333333,
+  "frontier_from": "sample",
+  "open": 0.48333333333333334,
+  "harness": 3,
+  "harness_what": "OpenClaw sessions",
+  "agentic": 1.0,
+  "score": 1.2833333333333332,
+  "tokens": null,
+  "models": [
+   [
+    "Claude Opus 4.8 Thinking",
+    7
+   ],
+   [
+    "claude-opus-4-8-thinking",
+    7
+   ],
+   [
+    "kimi-k3",
+    7
+   ],
+   [
+    "Kimi K3",
+    7
+   ],
+   [
+    "super_nova_ext",
+    7
+   ]
+  ]
+ },
+ {
+  "source": "kernelbench_mega",
+  "frontier": 0.25,
+  "frontier_from": "sample",
+  "open": 0.3055555555555556,
+  "harness": 3,
+  "harness_what": "Claude Code, Codex, OpenCode session files",
+  "agentic": 0.9444444444444444,
+  "score": 1.25,
+  "tokens": null,
+  "models": [
+   [
+    "kinetic-0715",
+    6
+   ],
+   [
+    "gemini-4-neon-xhigh",
+    3
+   ],
+   [
+    "gpt-5.5",
+    2
+   ],
+   [
+    "claude-opus-4-8",
+    2
+   ],
+   [
+    "glm-5.2",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "terminal_trials",
+  "frontier": 0.48333333333333334,
+  "frontier_from": "sample",
+  "open": 0.25,
+  "harness": 2,
+  "harness_what": "Claude Code, Codex CLI, Antigravity, Terminus-2 runs converted to ATIF trajectories",
+  "agentic": 0.0,
+  "score": 1.15,
+  "tokens": null,
+  "models": [
+   [
+    "anthropic/claude-opus-5-5",
+    6
+   ],
+   [
+    "gpt-6-luna",
+    5
+   ],
+   [
+    "moonshotai/kimi-k3.1-pro",
+    5
+   ],
+   [
+    "tencent/hy4",
+    5
+   ],
+   [
+    "z-ai/glm-5.3",
+    4
+   ]
+  ]
+ },
+ {
+  "source": "agent_collusion",
+  "frontier": 0.43,
+  "frontier_from": "card",
+  "open": 0.0,
+  "harness": 2,
+  "harness_what": "litellm two-agent scaffold with message / database / log tools",
+  "agentic": 1.0,
+  "score": 1.0966666666666667,
+  "tokens": null,
   "models": []
  },
  {
@@ -413,6 +681,39 @@
    [
     "qwen_3_6_27b",
     6
+   ]
+  ]
+ },
+ {
+  "source": "agent_waste",
+  "frontier": 0.38333333333333336,
+  "frontier_from": "sample",
+  "open": 0.6166666666666667,
+  "harness": 2,
+  "harness_what": "Kimi CLI, OpenCode, OpenClaw, Hermes, OpenHands, mini-swe traces (OTel-style turns)",
+  "agentic": 0.016666666666666666,
+  "score": 1.05,
+  "tokens": null,
+  "models": [
+   [
+    "kimi-k3-high",
+    24
+   ],
+   [
+    "claude-sonnet-5",
+    7
+   ],
+   [
+    "gpt-6-astra",
+    6
+   ],
+   [
+    "kimi-k3-none",
+    6
+   ],
+   [
+    "kimi-k3-low",
+    5
    ]
   ]
  },
@@ -498,6 +799,51 @@
     34
    ]
   ]
+ },
+ {
+  "source": "wildclaw_roller",
+  "frontier": 0.0,
+  "frontier_from": "sample",
+  "open": 1.0,
+  "harness": 3,
+  "harness_what": "OpenClaw, Codex, Claude Code, OpenCode, DeepSeek harness sessions",
+  "agentic": 1.0,
+  "score": 1.0,
+  "tokens": null,
+  "models": [
+   [
+    "deepseek-v4.1-flash-1017",
+    15
+   ],
+   [
+    "glm-5.3-flash",
+    13
+   ],
+   [
+    "kimi-k3.1-pro",
+    13
+   ],
+   [
+    "kimi-k3",
+    12
+   ],
+   [
+    "vllm/deepseek-v4.1-flash-1017",
+    5
+   ]
+  ]
+ },
+ {
+  "source": "pi_glm_rebench",
+  "frontier": 0.0,
+  "frontier_from": "card",
+  "open": 0.0,
+  "harness": 3,
+  "harness_what": "pi harness",
+  "agentic": 1.0,
+  "score": 1.0,
+  "tokens": null,
+  "models": []
  },
  {
   "source": "charter_societies",
@@ -619,6 +965,60 @@
    [
     "GPT-4o-mini",
     5
+   ]
+  ]
+ },
+ {
+  "source": "termgrade",
+  "frontier": 0.0,
+  "frontier_from": "sample",
+  "open": 1.0,
+  "harness": 2,
+  "harness_what": "Terminus-2 terminal scaffold",
+  "agentic": 0.016666666666666666,
+  "score": 0.6666666666666666,
+  "tokens": null,
+  "models": [
+   [
+    "qwen",
+    17
+   ],
+   [
+    "Qwen/Qwen3.6-27B",
+    17
+   ],
+   [
+    "gemma",
+    16
+   ],
+   [
+    "google/gemma-4-31B-it",
+    16
+   ],
+   [
+    "moonshotai/Kimi-K3",
+    12
+   ]
+  ]
+ },
+ {
+  "source": "hcompany_cu",
+  "frontier": 0.0,
+  "frontier_from": "sample",
+  "open": 0.0,
+  "harness": 2,
+  "harness_what": "computer-use agent (click / type actions, screenshots dropped)",
+  "agentic": 0.0,
+  "score": 0.6666666666666666,
+  "tokens": null,
+  "models": [
+   [
+    "Holo4 27B",
+    30
+   ],
+   [
+    "Holo4 35B A3B",
+    30
    ]
   ]
  },

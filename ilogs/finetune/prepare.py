@@ -91,7 +91,7 @@ def main():
     a = ap.parse_args()
     model = a.model or sorted(glob.glob(MODEL + "/*/"))[0]
     name = "qwen3" if a.no_minify else "qwen3_min"  # Qwen3 family shares one tokenizer; _min = minified text
-    sources = a.sources or sorted(s for s in catalog.SOURCES if (ROOT / "sessions" / s).is_dir())  # only sources kept in the catalog
+    sources = a.sources or sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL} if (ROOT / "sessions" / s).is_dir())  # only sources kept in the catalog
     jobs = []
     for s in sources:
         for f in sorted((ROOT / "sessions" / s).glob("part-*.parquet")):

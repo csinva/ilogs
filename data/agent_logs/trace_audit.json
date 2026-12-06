@@ -620,94 +620,6 @@
    ]
   ]
  },
- "pairlogs": {
-  "docs": 60,
-  "agentic_share": 0.75,
-  "tool_call_share": 0.9166666666666666,
-  "tool_result_share": 0.75,
-  "mean_calls": 360.23333333333335,
-  "mean_turns": 251.55,
-  "mean_kb": 346.7592166666667,
-  "model_named_share": 0.8,
-  "frontier_share": 0.6666666666666666,
-  "open_share": 0.016666666666666666,
-  "models": [
-   [
-    "claude-opus-4-6",
-    7
-   ],
-   [
-    "claude-opus-5-5",
-    5
-   ],
-   [
-    "gpt-5.4",
-    4
-   ],
-   [
-    "claude-haiku-4-5-20251001",
-    4
-   ],
-   [
-    "gpt-5.5",
-    4
-   ],
-   [
-    "claude-opus-5",
-    3
-   ],
-   [
-    "claude-sonnet-4-6",
-    3
-   ],
-   [
-    "gemini-2.5-pro",
-    2
-   ],
-   [
-    "google/gemini-3.1-pro-preview",
-    2
-   ],
-   [
-    "gemini-3-pro-preview",
-    2
-   ],
-   [
-    "sonnet",
-    2
-   ],
-   [
-    "opus",
-    2
-   ]
-  ],
-  "harness": [
-   [
-    "Claude Code",
-    35
-   ],
-   [
-    "Codex",
-    14
-   ],
-   [
-    "Cursor",
-    14
-   ],
-   [
-    "Copilot",
-    10
-   ],
-   [
-    "Gemini CLI",
-    7
-   ],
-   [
-    "OpenCode",
-    4
-   ]
-  ]
- },
  "pi_sessions": {
   "docs": 60,
   "agentic_share": 0.7333333333333333,
@@ -1441,5 +1353,869 @@
    ]
   ],
   "harness": []
+ },
+ "terminal_trials": {
+  "docs": 60,
+  "agentic_share": 0.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 288.1,
+  "mean_turns": 0.0,
+  "mean_kb": 1405.4365,
+  "model_named_share": 1.0,
+  "frontier_share": 0.48333333333333334,
+  "open_share": 0.25,
+  "models": [
+   [
+    "anthropic/claude-opus-5-5",
+    6
+   ],
+   [
+    "gpt-6-luna",
+    5
+   ],
+   [
+    "moonshotai/kimi-k3.1-pro",
+    5
+   ],
+   [
+    "tencent/hy4",
+    5
+   ],
+   [
+    "z-ai/glm-5.3",
+    4
+   ],
+   [
+    "gpt-6-astra",
+    4
+   ],
+   [
+    "gpt-6.2-sol",
+    4
+   ],
+   [
+    "x-ai/grok-4.7",
+    4
+   ],
+   [
+    "thinkingmachines/inkling-2-small",
+    4
+   ],
+   [
+    "gpt-6.1-sol",
+    3
+   ],
+   [
+    "gpt-6.2-astra",
+    3
+   ],
+   [
+    "nvidia/nemotron-3.5-super-vl",
+    3
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    35
+   ],
+   [
+    "Codex",
+    19
+   ],
+   [
+    "Cursor",
+    11
+   ],
+   [
+    "SWE-agent",
+    4
+   ],
+   [
+    "mini-swe-agent",
+    4
+   ]
+  ]
+ },
+ "oneshot3d": {
+  "docs": 28,
+  "agentic_share": 1.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 207.32142857142858,
+  "mean_turns": 291.4642857142857,
+  "mean_kb": 23684.484464285713,
+  "model_named_share": 1.0,
+  "frontier_share": 0.5714285714285714,
+  "open_share": 0.42857142857142855,
+  "models": [
+   [
+    "moonshotai/Kimi-K2.7-Code",
+    12
+   ],
+   [
+    "claude-opus-5-5",
+    6
+   ],
+   [
+    "claude-fable-5-2",
+    2
+   ],
+   [
+    "claude-haiku-5-5",
+    2
+   ],
+   [
+    "claude-sonnet-5-5",
+    2
+   ],
+   [
+    "gpt-6.1-terra",
+    2
+   ],
+   [
+    "gpt-6.2-astra",
+    2
+   ],
+   [
+    "gpt-6.2-sol",
+    2
+   ],
+   [
+    "gpt-6-luna",
+    2
+   ],
+   [
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    2
+   ],
+   [
+    "tencent/Hy4",
+    2
+   ],
+   [
+    "thinkingmachines/Inkling-2-Mini",
+    2
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    28
+   ],
+   [
+    "Cursor",
+    28
+   ],
+   [
+    "pi",
+    12
+   ],
+   [
+    "Codex",
+    8
+   ]
+  ]
+ },
+ "termgrade": {
+  "docs": 60,
+  "agentic_share": 0.016666666666666666,
+  "tool_call_share": 0.016666666666666666,
+  "tool_result_share": 0.016666666666666666,
+  "mean_calls": 0.03333333333333333,
+  "mean_turns": 14.9,
+  "mean_kb": 101.73713333333333,
+  "model_named_share": 1.0,
+  "frontier_share": 0.0,
+  "open_share": 1.0,
+  "models": [
+   [
+    "qwen",
+    17
+   ],
+   [
+    "Qwen/Qwen3.6-27B",
+    17
+   ],
+   [
+    "gemma",
+    16
+   ],
+   [
+    "google/gemma-4-31B-it",
+    16
+   ],
+   [
+    "moonshotai/Kimi-K3",
+    12
+   ],
+   [
+    "kimi",
+    12
+   ],
+   [
+    "google/gemma-4-31B-it (reasoning enabled)",
+    9
+   ],
+   [
+    "gemma_think",
+    9
+   ],
+   [
+    "zai-org/GLM-5.2-FP8",
+    4
+   ],
+   [
+    "glm",
+    4
+   ],
+   [
+    "deepseek-ai/DeepSeek-V4-Pro",
+    2
+   ],
+   [
+    "deepseek",
+    2
+   ]
+  ],
+  "harness": []
+ },
+ "agent_collusion": {
+  "docs": 60,
+  "agentic_share": 1.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 3490.4666666666667,
+  "mean_turns": 3831.5666666666666,
+  "mean_kb": 10967.152266666668,
+  "model_named_share": 0.0,
+  "frontier_share": 0.0,
+  "open_share": 0.0,
+  "models": [],
+  "harness": []
+ },
+ "wildclaw_roller": {
+  "docs": 60,
+  "agentic_share": 1.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 202.03333333333333,
+  "mean_turns": 215.65,
+  "mean_kb": 3789.0001333333335,
+  "model_named_share": 1.0,
+  "frontier_share": 0.0,
+  "open_share": 1.0,
+  "models": [
+   [
+    "deepseek-v4.1-flash-1017",
+    15
+   ],
+   [
+    "glm-5.3-flash",
+    13
+   ],
+   [
+    "kimi-k3.1-pro",
+    13
+   ],
+   [
+    "kimi-k3",
+    12
+   ],
+   [
+    "vllm/deepseek-v4.1-flash-1017",
+    5
+   ],
+   [
+    "vllm/roller-kimi-k3-dspark",
+    4
+   ],
+   [
+    "roller-kimi-k3-dspark",
+    4
+   ],
+   [
+    "vllm/glm-5.3-flash",
+    3
+   ],
+   [
+    "vllm/roller-kimi-k3.1-pro-dflash5",
+    3
+   ],
+   [
+    "roller-kimi-k3.1-pro-dflash5",
+    3
+   ],
+   [
+    "<synthetic>",
+    1
+   ],
+   [
+    "deepseek-v4-flash",
+    1
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    55
+   ],
+   [
+    "OpenCode",
+    12
+   ],
+   [
+    "Codex",
+    9
+   ]
+  ]
+ },
+ "wildclaw": {
+  "docs": 60,
+  "agentic_share": 1.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 26.483333333333334,
+  "mean_turns": 74.11666666666666,
+  "mean_kb": 336.74848333333335,
+  "model_named_share": 1.0,
+  "frontier_share": 0.2833333333333333,
+  "open_share": 0.48333333333333334,
+  "models": [
+   [
+    "Claude Opus 4.8 Thinking",
+    7
+   ],
+   [
+    "claude-opus-4-8-thinking",
+    7
+   ],
+   [
+    "kimi-k3",
+    7
+   ],
+   [
+    "Kimi K3",
+    7
+   ],
+   [
+    "super_nova_ext",
+    7
+   ],
+   [
+    "Muse Spark 1.1",
+    7
+   ],
+   [
+    "x-ai/grok-4.5",
+    6
+   ],
+   [
+    "Grok 4.5",
+    6
+   ],
+   [
+    "Hy3",
+    6
+   ],
+   [
+    "tencent/hy3:free",
+    6
+   ],
+   [
+    "Qwen3.8 27B",
+    6
+   ],
+   [
+    "vllm--Qwen3.8-27B",
+    6
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    60
+   ],
+   [
+    "Copilot",
+    3
+   ],
+   [
+    "Cursor",
+    2
+   ],
+   [
+    "Codex",
+    2
+   ],
+   [
+    "OpenCode",
+    1
+   ]
+  ]
+ },
+ "kernelbench_hard": {
+  "docs": 60,
+  "agentic_share": 0.9,
+  "tool_call_share": 0.9,
+  "tool_result_share": 0.9,
+  "mean_calls": 276.03333333333336,
+  "mean_turns": 1294.0,
+  "mean_kb": 864.0210833333334,
+  "model_named_share": 1.0,
+  "frontier_share": 0.35,
+  "open_share": 0.23333333333333334,
+  "models": [
+   [
+    "claude-opus-4-8",
+    6
+   ],
+   [
+    "grok-4.5",
+    6
+   ],
+   [
+    "kinetic-0715",
+    6
+   ],
+   [
+    "gemini-3.5-flash",
+    5
+   ],
+   [
+    "anthropic/claude-fable-5",
+    5
+   ],
+   [
+    "deepseek-v4-pro",
+    4
+   ],
+   [
+    "Composer 2.5 Fast",
+    3
+   ],
+   [
+    "claude-fable-5",
+    3
+   ],
+   [
+    "unknown",
+    3
+   ],
+   [
+    "MiniMax-M3",
+    3
+   ],
+   [
+    "deepseek/deepseek-v4-flash-0731",
+    3
+   ],
+   [
+    "gemini-3.1-pro-preview",
+    3
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    60
+   ],
+   [
+    "Codex",
+    5
+   ],
+   [
+    "Cursor",
+    5
+   ],
+   [
+    "OpenCode",
+    3
+   ]
+  ]
+ },
+ "kernelbench_mega": {
+  "docs": 36,
+  "agentic_share": 0.9444444444444444,
+  "tool_call_share": 0.9444444444444444,
+  "tool_result_share": 0.9444444444444444,
+  "mean_calls": 293.22222222222223,
+  "mean_turns": 1449.9166666666667,
+  "mean_kb": 1123.2877777777778,
+  "model_named_share": 1.0,
+  "frontier_share": 0.25,
+  "open_share": 0.3055555555555556,
+  "models": [
+   [
+    "kinetic-0715",
+    6
+   ],
+   [
+    "gemini-4-neon-xhigh",
+    3
+   ],
+   [
+    "gpt-5.5",
+    2
+   ],
+   [
+    "claude-opus-4-8",
+    2
+   ],
+   [
+    "glm-5.2",
+    2
+   ],
+   [
+    "MiniMax-M3",
+    2
+   ],
+   [
+    "kimi-k2.7-code",
+    2
+   ],
+   [
+    "Composer 2.5 Fast",
+    2
+   ],
+   [
+    "gemini-3.5-flash",
+    2
+   ],
+   [
+    "deepseek-v4-pro",
+    2
+   ],
+   [
+    "anthropic/claude-fable-5",
+    2
+   ],
+   [
+    "gpt-5.6-sol",
+    2
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    36
+   ],
+   [
+    "Codex",
+    4
+   ],
+   [
+    "Cursor",
+    3
+   ]
+  ]
+ },
+ "agent_waste": {
+  "docs": 60,
+  "agentic_share": 0.016666666666666666,
+  "tool_call_share": 0.016666666666666666,
+  "tool_result_share": 0.9666666666666667,
+  "mean_calls": 0.06666666666666667,
+  "mean_turns": 18.283333333333335,
+  "mean_kb": 56.54925,
+  "model_named_share": 1.0,
+  "frontier_share": 0.38333333333333336,
+  "open_share": 0.6166666666666667,
+  "models": [
+   [
+    "kimi-k3-high",
+    24
+   ],
+   [
+    "claude-sonnet-5",
+    7
+   ],
+   [
+    "gpt-6-astra",
+    6
+   ],
+   [
+    "kimi-k3-none",
+    6
+   ],
+   [
+    "kimi-k3-low",
+    5
+   ],
+   [
+    "gemini-3.1-pro-preview",
+    4
+   ],
+   [
+    "claude-fable-5-1",
+    3
+   ],
+   [
+    "gpt-5.6-terra",
+    3
+   ],
+   [
+    "kimi-k3",
+    2
+   ]
+  ],
+  "harness": [
+   [
+    "OTel",
+    60
+   ],
+   [
+    "OpenCode",
+    5
+   ],
+   [
+    "OpenHands",
+    4
+   ],
+   [
+    "Cursor",
+    2
+   ]
+  ]
+ },
+ "swebl_traces": {
+  "docs": 60,
+  "agentic_share": 0.5166666666666667,
+  "tool_call_share": 0.5166666666666667,
+  "tool_result_share": 1.0,
+  "mean_calls": 120.98333333333333,
+  "mean_turns": 121.85,
+  "mean_kb": 794.7040166666667,
+  "model_named_share": 0.5333333333333333,
+  "frontier_share": 0.3333333333333333,
+  "open_share": 0.1,
+  "models": [
+   [
+    "claude-fable-5",
+    6
+   ],
+   [
+    "claude-haiku-4-5-20251001",
+    6
+   ],
+   [
+    "kimi-k3",
+    6
+   ],
+   [
+    "claude-opus-4-8",
+    4
+   ],
+   [
+    "gpt-5.6-sol",
+    4
+   ],
+   [
+    "gpt-5.6-luna",
+    3
+   ],
+   [
+    "claude-sonnet-4-6",
+    3
+   ],
+   [
+    "accounts/fireworks/models/kimi-k3",
+    1
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    32
+   ],
+   [
+    "Cursor",
+    12
+   ]
+  ]
+ },
+ "dataclaw_zw": {
+  "docs": 60,
+  "agentic_share": 0.6333333333333333,
+  "tool_call_share": 1.0,
+  "tool_result_share": 0.75,
+  "mean_calls": 182.63333333333333,
+  "mean_turns": 111.35,
+  "mean_kb": 486.6391666666667,
+  "model_named_share": 1.0,
+  "frontier_share": 0.7666666666666667,
+  "open_share": 0.1,
+  "models": [
+   [
+    "gpt-5.5",
+    18
+   ],
+   [
+    "claude-opus-4-7",
+    13
+   ],
+   [
+    "gpt-5.4",
+    8
+   ],
+   [
+    "claude-haiku-4-5-20251001",
+    5
+   ],
+   [
+    "cursor-unknown",
+    3
+   ],
+   [
+    "claude-sonnet-4-6",
+    3
+   ],
+   [
+    "gpt-5.3-codex",
+    2
+   ],
+   [
+    "minimax-cn-coding-plan/MiniMax-M2.7-highspeed",
+    2
+   ],
+   [
+    "claude-4.6-opus-high-thinking",
+    1
+   ],
+   [
+    "zhipuai-coding-plan/glm-5",
+    1
+   ],
+   [
+    "minimax-cn-coding-plan/MiniMax-M2.7",
+    1
+   ],
+   [
+    "opencode-go/kimi-k2.6",
+    1
+   ]
+  ],
+  "harness": [
+   [
+    "Codex",
+    34
+   ],
+   [
+    "Cursor",
+    10
+   ],
+   [
+    "Claude Code",
+    9
+   ],
+   [
+    "OpenCode",
+    9
+   ],
+   [
+    "Copilot",
+    2
+   ]
+  ]
+ },
+ "hcompany_cu": {
+  "docs": 60,
+  "agentic_share": 0.0,
+  "tool_call_share": 0.31666666666666665,
+  "tool_result_share": 1.0,
+  "mean_calls": 5.55,
+  "mean_turns": 1.85,
+  "mean_kb": 86.00006666666667,
+  "model_named_share": 1.0,
+  "frontier_share": 0.0,
+  "open_share": 0.0,
+  "models": [
+   [
+    "Holo4 27B",
+    30
+   ],
+   [
+    "Holo4 35B A3B",
+    30
+   ]
+  ],
+  "harness": [
+   [
+    "Cursor",
+    28
+   ]
+  ]
+ },
+ "codex_desktop": {
+  "docs": 60,
+  "agentic_share": 1.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 79.2,
+  "mean_turns": 73.06666666666666,
+  "mean_kb": 107.1082,
+  "model_named_share": 1.0,
+  "frontier_share": 0.9833333333333333,
+  "open_share": 0.0,
+  "models": [
+   [
+    "gpt-5.5",
+    55
+   ],
+   [
+    "gpt-5.4",
+    4
+   ],
+   [
+    "gpt-5.4-mini",
+    1
+   ]
+  ],
+  "harness": [
+   [
+    "Claude Code",
+    60
+   ],
+   [
+    "Codex",
+    60
+   ],
+   [
+    "Cursor",
+    5
+   ],
+   [
+    "Gemini CLI",
+    1
+   ],
+   [
+    "Copilot",
+    1
+   ]
+  ]
+ },
+ "pi_glm_rebench": {
+  "docs": 60,
+  "agentic_share": 1.0,
+  "tool_call_share": 1.0,
+  "tool_result_share": 1.0,
+  "mean_calls": 103.71666666666667,
+  "mean_turns": 80.06666666666666,
+  "mean_kb": 127.99035,
+  "model_named_share": 0.0,
+  "frontier_share": 0.0,
+  "open_share": 0.0,
+  "models": [],
+  "harness": [
+   [
+    "pi",
+    60
+   ],
+   [
+    "Cursor",
+    2
+   ]
+  ]
  }
 }

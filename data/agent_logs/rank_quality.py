@@ -48,11 +48,27 @@ HARNESS = {
     "charter_societies": (1, "society game: agents invoke actions and laws each round"),
     "rh_swarm": (1, "coding tasks graded by unit tests, shared board; prompt / response only"),
     "societysim": (1, "Werewolf game engine: private scratchpads and public actions"),
+    # round 3 (2026-12-05 evening)
+    "dataclaw_zw": (3, "Codex, Claude Code, Cursor, OpenCode sessions (DataClaw export)"),
+    "codex_desktop": (3, "Codex Desktop session files"),
+    "oneshot3d": (3, "Claude Code, Codex, pi native session files"),
+    "swebl_traces": (3, "Claude Code, Codex, pi stream-json"),
+    "kernelbench_hard": (3, "Claude Code, Codex, OpenCode session files"),
+    "kernelbench_mega": (3, "Claude Code, Codex, OpenCode session files"),
+    "pi_glm_rebench": (3, "pi harness"),
+    "wildclaw": (3, "OpenClaw sessions"),
+    "wildclaw_roller": (3, "OpenClaw, Codex, Claude Code, OpenCode, DeepSeek harness sessions"),
+    "terminal_trials": (2, "Claude Code, Codex CLI, Antigravity, Terminus-2 runs converted to ATIF trajectories"),
+    "agent_waste": (2, "Kimi CLI, OpenCode, OpenClaw, Hermes, OpenHands, mini-swe traces (OTel-style turns)"),
+    "termgrade": (2, "Terminus-2 terminal scaffold"),
+    "agent_collusion": (2, "litellm two-agent scaffold with message / database / log tools"),
+    "hcompany_cu": (2, "computer-use agent (click / type actions, screenshots dropped)"),
 }
 # frontier share from the dataset card, for sources whose logs do not name the model in metadata
 CARD_FRONTIER = {"hermes_traces": 0.0, "nemotron_search": 0.0, "openresearcher": 0.0, "rh_swarm": 0.0, "pybot_swarm": 0.0,
                  "charter_societies": 0.6, "widesearch_swarm": 0.0, "sealed_swarm": 0.0,
                  "mast": 0.0, "societysim": 0.0,
+                 "pi_glm_rebench": 0.0, "agent_collusion": 0.43,  # agent_collusion: 3 of 7 model families on the card are frontier (Claude Opus / Sonnet 4.6, GPT-5.6)
                  "moltbook": 0.3}  # moltbook: 18 of 60 sampled gateway logs configure GPT-5 or Claude Sonnet 4.6 (the rest Gemini Flash Lite, Kimi, GLM)
 
 

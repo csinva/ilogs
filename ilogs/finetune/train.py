@@ -116,7 +116,7 @@ def main():
     eos = tok.eos_token_id
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog  # only the sources kept in the catalog (licence and trace audits, report 02 Sec. 2)
-    sources = a.sources or sorted(s for s in catalog.SOURCES if (D.TOK_ROOT / s).is_dir())
+    sources = a.sources or sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL} if (D.TOK_ROOT / s).is_dir())
     corpus = D.Corpus(sources)
     caps = json.loads(a.caps) if a.caps else None
     train_docs = corpus.select(0, caps, seed=a.seed)
