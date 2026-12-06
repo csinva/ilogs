@@ -7,7 +7,7 @@ ilogs/report_01b_v4.py. Then rebuilds reports/index.html.
 """
 import glob, json, math, os, re, subprocess, time
 
-from . import report_01b_v4
+from . import report_01b_v4, report_01b_v5
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "reports", "01b_improvements.html")
@@ -509,13 +509,14 @@ def page():
                  "it unzips 1.7x faster than v2 at 512 tokens and 1.35x to 1.39x at 8,192 (<a href=\"#tab-5\">Table 5</a>); the full "
                  "benchmark is running. ")
     v4sum, v4sec = report_01b_v4.section(9, R01)
+    v5sum, v5sec = report_01b_v5.section(14, R01)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster unzip and zip: ilogs v2, v3, v4 and next steps</title><link rel=stylesheet href="theme.css"><style>
+<title>01b. Faster unzip and zip: ilogs v2, v3, v4, v5 and next steps</title><link rel=stylesheet href="theme.css"><style>
 table.ideas td,table.ideas th{{text-align:left}} table.ideas td{{white-space:normal}} table.ideas td:nth-child(3){{min-width:24ch}} #tab-4 td:nth-child(2){{white-space:nowrap}}
 details.more{{margin:.35rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster unzip and zip: ilogs v2, v3, v4 and next steps</h1>
-<p class=box><b>Summary.</b> {v4sum}Earlier: {v3sum}v3 removed every host wait from zip and unzip steps
+<h1>01b. Faster unzip and zip: ilogs v2, v3, v4, v5 and next steps</h1>
+<p class=box><b>Summary.</b> {v5sum}{v4sum}Earlier: {v3sum}v3 removed every host wait from zip and unzip steps
 (<a href="#sec-2">Sec. 2</a>); ilogs-gpu-v2 (<a href="#sec-3">Sec. 3</a>) writes v1&rsquo;s bytes 1.03x to 1.10x faster.
 Unzip of long segments is bound by attention reading the KV cache (<a href="#sec-1">Sec. 1</a>, <a href="#sec-6-1">Sec. 6.1</a>).
 Generated {now} ET.</p>
@@ -530,12 +531,15 @@ the same job on the full benchmark; probe logits processors on plain decoding to
 coder&rsquo;s per-stage timers; plain vLLM decoding at several context lengths with and without an FP8 KV cache; the
 Fable agent read the code and these numbers and proposed and re-ranked the ideas (read-only, no jobs). v4: <code>dedup</code> checked on CPU against a Python reference and on the
 first 2 inputs, then v1, v3 and v4 in the same job per segment length on the full benchmark; <code>match-mix</code> simulated from
-per-token code lengths; <code>kv-snap</code> and <code>slide-evict</code> run on the full parts (Sec. 6).</li>
+per-token code lengths; <code>kv-snap</code> and <code>slide-evict</code> run on the full parts (Sec. 6). v5: the candidates proposed with the Fable
+agent (CPU estimates), each timed zip-only on the full parts and gated on unzip time on the first 2 inputs, then v4 and v5 in
+the same job per segment length; the sink patch checked for exact round trips on the first 2 inputs, then on all inputs (Sec. 7).</li>
 <li><b>Layout:</b> <a href="#sec-1">Sec. 1</a> where the time went in v2 (<a href="#tab-1">Tables 1</a>-<a href="#tab-2">2</a>),
 <a href="#sec-2">Sec. 2</a> what v3 changed (<a href="#tab-3">Tables 3</a>-<a href="#tab-5">5</a>), <a href="#sec-3">Sec. 3</a>
 what v2 changed (<a href="#tab-6">Table 6</a>), <a href="#sec-4">Sec. 4</a> next ideas (<a href="#tab-7">Table 7</a>),
 <a href="#sec-5">Sec. 5</a> the earlier ideas (<a href="#tab-8">Table 8</a>), <a href="#sec-6">Sec. 6</a> ilogs-gpu-v4 and
-the v4 experiments (<a href="#tab-9">Tables 9</a>-<a href="#tab-13">13</a>), <a href="#sec-7">Sec. 7</a> next experiments.</li>
+the v4 experiments (<a href="#tab-9">Tables 9</a>-<a href="#tab-13">13</a>), <a href="#sec-7">Sec. 7</a> ilogs-gpu-v5 and
+exact sliding-window attention with sinks (<a href="#tab-14">Tables 14</a>-<a href="#tab-17">17</a>), <a href="#sec-8">Sec. 8</a> next experiments.</li>
 </ul>
 
 <h2 id=sec-1>1. Where the time went in v2</h2>
@@ -616,15 +620,18 @@ name: status and where each went.</caption><thead><tr><th>earlier idea</th><th>s
 <tbody>{earlier}</tbody></table></details>
 
 {v4sec}
-<h2 id=sec-7>7. Next experiments</h2>
+{v5sec}
+<h2 id=sec-8>8. Next experiments</h2>
 <ol>
-<li><b>Speculative unzip&rsquo;s request cap</b> (<a href="#sec-6-1">Sec. 6.1</a>): find what holds a <code>spec8</code>
-step to about 229 requests when plain decoding runs 1,024; at short segments that cap, not the drafts, may decide whether
-speculation pays.</li>
+<li><b><code>vocab-prune</code></b>: code each input over the tokens it uses (a token set in the header, 4 to 6 KB per input),
+renormalizing the model&rsquo;s distribution over that set; 6.6% of the probability mass on PairLogsLong and 3.6% on enwik8
+falls on unused tokens (CPU estimate). Masking the logits is exact and changes only the ratio; computing the LM head over
+the subset would also speed up each step but risks exactness. To be weighed against pruning the model&rsquo;s vocabulary
+once.</li>
+<li><b>Sinks at scale</b> (<a href="#sec-7-4">Sec. 7.4</a>): time sliding window plus sinks on inputs large enough that many
+segments run at once, where the KV reads bound the step, and with an FP8 KV cache, which the bounded window makes cheaper.</li>
 <li><b>Lighter logits work at zip:</b> the coder&rsquo;s PyTorch copies, casts and reductions on the logits are most of the
 other kernels in <a href="#tab-9">Table 9</a>, more than its Triton kernels; fold them into <code>fused-cdf</code>.</li>
-<li><b>More preprocessing:</b> JSON unescaping (5.7% fewer tokens on PairLogsLong; bits not measured) and a side coder
-for hex ids (0.7% to 1.2% estimated), each checked with the bits dumps of <a href="#sec-6-3">Sec. 6.3</a> first.</li>
 <li><b><code>draft-head</code> and <code>spec-hint</code></b> (<a href="#tab-7">Table 7</a>): unchanged; the draft head
 needs training, left for later.</li>
 </ol>
@@ -641,10 +648,12 @@ first <code>kv-snap</code>, <code>slide-evict</code> and request-cap probes 2656
 gate 2657046 (0.21), <code>slide-evict</code> 2657047-2657049 and 2657094 (1.2), <code>kv-snap</code> 2657095-2657096 (1.01),
 three jobs that failed at container start (0.2) and the full benchmark 2657103-2657107 and 2657483 (v1, v3 and v4 with and
 without <code>spec8</code> and <code>eq-rounds</code>; 35 to 69 min each, about 5.3), about 11.7 GPU-hours; MFU counts weight
-FLOPs of the tokens the LLM codes, so v4&rsquo;s per-byte speed-up exceeds its MFU change. In total about 24 GPU-hours, 3
-node-hours. The Claude Fable 5.2 agent sessions (brainstorm, code audit of v3) used no GPU.</p></details>
+FLOPs of the tokens the LLM codes, so v4&rsquo;s per-byte speed-up exceeds its MFU change. Sec. 7 (v5): zip-only candidates and unzip gates 2660053-2660059 (1.05 GPU-hours), <code>spec_chunk</code> 2660076-2660078
+(0.91) and the full benchmark 2660105-2660109 (v4 and v5 with and without <code>spec8</code> and <code>eq-rounds</code>; 29 to
+67 min each, 3.44), 5.4 GPU-hours; sinks 2660095, 2660101, 2660104 and 2660127 (1.73 GPU-hours). In total about 31 GPU-hours,
+4 node-hours. The Claude Fable 5.2 agent sessions (brainstorm, code audit of v3) used no GPU.</p></details>
 <details><summary>Reproducibility</summary>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with the generator ilogs/report_01b.py (python -m ilogs.report_01b, then it runs reports/make_index.py). Content: (1) where GPU unzip and zip time goes for ilogs-gpu-v1 and ilogs-gpu-v2 (ilogs/versions.py): run data/benchmarks/vllm_long_bench.py with ILOGS_PROFILE=1 on the first 2 inputs of each 1 MB part (--size 1m --inputs 2 --minify --quantization fp8, Qwen/Qwen3-0.6B-Base) at segment 8192 (v1; v2 with --spec 8 --gpu-mem 0.92 --opts with all v2 switches) and 512 (v1; v2 without spec), OUT=data/benchmarks/results/v2_where, via reports/slurm_scripts/il01_vllm_long.sbatch; and plain vLLM decoding with data/benchmarks/vllm_step_cost.py (--seqs 64 --gpu-mem 0.92 --quantization fp8; --tokens 512, 2048, 8192, 8192 with --kv-dtype fp8; --seqs 256 --tokens 2048) into data/benchmarks/results/vllm_step_cost. Tabulate ms per step, the coder's split and the KV read rate. (2) what v2 changed: each VllmCoder switch timed alone (results/v2_profile, jobs A/B/C) with shorthands block-cdf, batch-dec, force-1, graphs, spec8, eq-rounds, and the full benchmark summary (results/v2_full; report 01 Table 1). (3) Give the code and these numbers to a strong model (Claude Fable 5.2, read-only) to brainstorm next speedups for one GPU and a MacBook: mechanism, estimated gain with arithmetic, bytes, portability, effort, cheapest test; rank them and list ideas that do not pay. (4) ilogs-gpu-v3 (ilogs/versions.py; switches fused_cdf, zip_defer, gpu_range, gpu_draft of ilogs/vllm_coder.py with ilogs/fused_cdf.py, ilogs/gpu_range.py, ilogs/gpu_draft.py): find what blocks vLLM's async scheduling with data/benchmarks/vllm_step_cost.py --seqs 512 --tokens 512 --proc {{none,noop,write,gpuonly,pinned,sync,gpuval}} (and --async-sched 0); check data/benchmarks/fused_cdf_check.py and data/benchmarks/gpu_range_check.py on GPU; time each change on the 2-input subset into results/v3_gate; then, per segment length 512 to 8192, one job with RUNS "--gpu-mem 0.7 --tag v1 | --spec 8 --gpu-mem 0.92 --tag v2 --opts {{v2 switches}} | --spec 8 --tag v3 --opts {{v2 + v3 switches}} | --tag v3plain (no spec) | --spec 8 --tag v3n3 (n3 0.25)" with SIZE=1m, --minify, OUT=data/benchmarks/results/v3_full; tabulate speed-ups against v1 and v2 in the same job and check sha256 against v1. Have a Fable agent audit the GPU decoder before the long job. (4b) ilogs-gpu-v4 = v3 + dedup="auto" (ilogs/dedup.py, ilogs/native/dedup.c, VllmCoder dedup/dedup_near/dedup_min): profile v3 with ILOGS_TRACE=dir (ilogs/step_trace.py; ILOGS_TRACE_AT steps, enforce_eager runs for unzip kernels), dump per-token bits with ILOGS_DUMP_BITS (zip only, --no-unzip) and simulate match-mix with data/benchmarks/matchmix_sim.py dump <dir> <part> <segment> [tag], simulate traffic-cuts with data/benchmarks/traffic_cuts_sim.py, then per segment length 512 to 8192 one job with RUNS "v1 | v3 (spec8) | v3n3 | v3plain | v4 (spec8, dedup auto) | v4n3 | v4plain" into results/v4_full; kv-snap: v3 with attention_config backend TRITON_ATTN and kv_cache_dtype fp8 at 2048 (no spec) and 8192 (spec8) into results/v4_kv; slide-evict: hf_overrides sliding_window W and layer_types ["sliding_attention"]*28, zip only (--no-unzip) at 8192 and 16384 into results/v4_slide_zip, and full runs into results/v4_slide. Sec. 6 is rendered by ilogs/report_01b_v4.py. (5) The status of the earlier ideas, by name. (6) Next experiments. Follow AGENTS.md report rules.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/01b_improvements.html with the generator ilogs/report_01b.py (python -m ilogs.report_01b, then it runs reports/make_index.py). Content: (1) where GPU unzip and zip time goes for ilogs-gpu-v1 and ilogs-gpu-v2 (ilogs/versions.py): run data/benchmarks/vllm_long_bench.py with ILOGS_PROFILE=1 on the first 2 inputs of each 1 MB part (--size 1m --inputs 2 --minify --quantization fp8, Qwen/Qwen3-0.6B-Base) at segment 8192 (v1; v2 with --spec 8 --gpu-mem 0.92 --opts with all v2 switches) and 512 (v1; v2 without spec), OUT=data/benchmarks/results/v2_where, via reports/slurm_scripts/il01_vllm_long.sbatch; and plain vLLM decoding with data/benchmarks/vllm_step_cost.py (--seqs 64 --gpu-mem 0.92 --quantization fp8; --tokens 512, 2048, 8192, 8192 with --kv-dtype fp8; --seqs 256 --tokens 2048) into data/benchmarks/results/vllm_step_cost. Tabulate ms per step, the coder's split and the KV read rate. (2) what v2 changed: each VllmCoder switch timed alone (results/v2_profile, jobs A/B/C) with shorthands block-cdf, batch-dec, force-1, graphs, spec8, eq-rounds, and the full benchmark summary (results/v2_full; report 01 Table 1). (3) Give the code and these numbers to a strong model (Claude Fable 5.2, read-only) to brainstorm next speedups for one GPU and a MacBook: mechanism, estimated gain with arithmetic, bytes, portability, effort, cheapest test; rank them and list ideas that do not pay. (4) ilogs-gpu-v3 (ilogs/versions.py; switches fused_cdf, zip_defer, gpu_range, gpu_draft of ilogs/vllm_coder.py with ilogs/fused_cdf.py, ilogs/gpu_range.py, ilogs/gpu_draft.py): find what blocks vLLM's async scheduling with data/benchmarks/vllm_step_cost.py --seqs 512 --tokens 512 --proc {{none,noop,write,gpuonly,pinned,sync,gpuval}} (and --async-sched 0); check data/benchmarks/fused_cdf_check.py and data/benchmarks/gpu_range_check.py on GPU; time each change on the 2-input subset into results/v3_gate; then, per segment length 512 to 8192, one job with RUNS "--gpu-mem 0.7 --tag v1 | --spec 8 --gpu-mem 0.92 --tag v2 --opts {{v2 switches}} | --spec 8 --tag v3 --opts {{v2 + v3 switches}} | --tag v3plain (no spec) | --spec 8 --tag v3n3 (n3 0.25)" with SIZE=1m, --minify, OUT=data/benchmarks/results/v3_full; tabulate speed-ups against v1 and v2 in the same job and check sha256 against v1. Have a Fable agent audit the GPU decoder before the long job. (4b) ilogs-gpu-v4 = v3 + dedup="auto" (ilogs/dedup.py, ilogs/native/dedup.c, VllmCoder dedup/dedup_near/dedup_min): profile v3 with ILOGS_TRACE=dir (ilogs/step_trace.py; ILOGS_TRACE_AT steps, enforce_eager runs for unzip kernels), dump per-token bits with ILOGS_DUMP_BITS (zip only, --no-unzip) and simulate match-mix with data/benchmarks/matchmix_sim.py dump <dir> <part> <segment> [tag], simulate traffic-cuts with data/benchmarks/traffic_cuts_sim.py, then per segment length 512 to 8192 one job with RUNS "v1 | v3 (spec8) | v3n3 | v3plain | v4 (spec8, dedup auto) | v4n3 | v4plain" into results/v4_full; kv-snap: v3 with attention_config backend TRITON_ATTN and kv_cache_dtype fp8 at 2048 (no spec) and 8192 (spec8) into results/v4_kv; slide-evict: hf_overrides sliding_window W and layer_types ["sliding_attention"]*28, zip only (--no-unzip) at 8192 and 16384 into results/v4_slide_zip, and full runs into results/v4_slide. Sec. 6 is rendered by ilogs/report_01b_v4.py. (5) The status of the earlier ideas, by name. (6) ilogs-gpu-v5 (ilogs/versions.py; Sec. 7 rendered by ilogs/report_01b_v5.py) = v4 + hoist=64 (ilogs/hoist.py), dedup_cols and frame2 (ilogs/dedup.py, VllmCoder) and spec_chunk=2**33 (vLLM rejection sampler MAX_CHUNK_BYTES) at --gpu-mem 0.85: zip-only candidates (v4, h32, h64, h128, cf, h64cf, dd16, h64dd16 via --opts, --no-unzip) per segment 512, 2048, 8192 into results/v5_zip; unzip gates on --inputs 2 into results/v5_gate; v4 spec8 at memory 0.85 with and without spec_chunk and v4plain at 512, 2048, 4096 into results/v5_chunk; then per segment 512 to 8192 one job with RUNS "v4 (spec8) | v4n3 | v4plain | v5 (spec8, spec_chunk, mem 0.85) | v5n3 | v5plain" into results/v5_full. Attention sinks (not in v5): ilogs/attn_sink.py patches vLLM's Triton attention (mask q-k<W or k<4, tile 0 first, first KV block kept); VllmCoder option attn_sink=4 with attention_config backend TRITON_ATTN and hf_overrides sliding_window W and layer_types ["sliding_attention"]*28; exactness check (Triton and FlashAttention sliding window without sinks), then v4's coder with full attention (FlashAttention and Triton) at 2048, 4096, 8192 and W = 2048 and 1024 with sinks at 8192 and 16384 (and spec8), on --inputs 2 (tags c_*) and all inputs (tags f_*) into results/gpu_sink. Report 01 Table 1 and Figs. 1-2 get a v5 block (data/benchmarks/long_bench_table.py; v5 times chained through v4 in both jobs). (7) Next experiments. Follow AGENTS.md report rules.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>

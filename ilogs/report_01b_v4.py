@@ -86,7 +86,7 @@ def tab_profile(n_tab):
             '<code>ilogs/step_trace.py</code>) on the full 1 MB parts, one H100. Zip: the 10th step (16,384 tokens per step). '
             'Unzip: speculative (<code>spec8</code>) with CUDA graphs off (<code>enforce_eager</code>; the profiler does not see '
             'kernels replayed from a graph), at the latest window of the run (step in column 4), when the segments still '
-            'running are long. Wall and GPU: ms per step, wall clock and summed kernel time. LM head: the batch-invariant '
+            'running are long. Wall and GPU: ms per step, wall clock and summed kernel time; for <code>spec8</code> unzip a &ldquo;step&rdquo; is one logits chunk of at most 1,766 rows, about a sixth of an engine step (<a href="#sec-7-1">Sec. 7.1</a>). LM head: the batch-invariant '
             'bf16 matmul; norm, quant, act: RMS norm, FP8 activation quantization, SiLU and rotary embedding, also when fused by '
             'torch.compile; other: copies, casts and reductions, most of them the coder&rsquo;s PyTorch work on the logits.'
             '</caption><thead><tr><th>phase</th><th>part</th><th>segment</th><th>step</th><th>wall</th><th>GPU</th>'
@@ -340,7 +340,7 @@ def section(n0, R01):
                f"<code>match-mix</code> adds only 2% to 4% on top of <code>dedup</code> in simulation and would need barriers "
                f"that slow unzip; an FP8 KV cache (only exact with Triton attention) unzips 2,048-token segments 1.1x faster for "
                f"0.6% less ratio but 8,192-token segments 1.4x slower; sliding-window attention loses 24% to 48% of the ratio and "
-               f"does not round-trip; <code>traffic-cuts</code> cannot beat <code>eq-rounds</code> "
+               f"does not round-trip without attention sinks (fixed in <a href=\"#sec-7-4\">Sec. 7.4</a>); <code>traffic-cuts</code> cannot beat <code>eq-rounds</code> "
                f"(<a href=\"#sec-6\">Sec. 6</a>). ")
     html = f"""
 <h2 id=sec-6>6. ilogs-gpu-v4: dedup, and the v4 experiments</h2>
@@ -370,9 +370,9 @@ batch is limited by total context, not by the number of segments. In steady stat
 KV once, so throughput is about 3.2 TB/s / (mean context &times; 114,688 bytes per token): the segment length still sets the
 speed. The per-GB estimates of <a href="{R01}#fig-2">report 01</a> extrapolate from 1 MB; they are at most about 1.3x
 pessimistic for long segments, where the tail weighs most.</li>
-<li><b>Speculative unzip runs fewer requests:</b> at most about 229 requests (1,760 rows) per step even at 512 tokens, where
-plain unzip runs 1,024; neither a larger CUDA-graph size (8,192) nor a larger token budget (32,768) changes it. The cause is
-open (<a href="#sec-7">Sec. 7</a>).</li>
+<li><b>Speculative unzip seemed to run fewer requests</b> (at most about 229, 1,760 rows, per step at 512 tokens, where plain
+unzip runs 1,024). Corrected in <a href="#sec-7-1">Sec. 7.1</a>: every step runs all requests, but vLLM&rsquo;s rejection sampler
+hands the logits to the coder in chunks of at most 1,766 rows, and the traces counted chunks as steps.</li>
 </ul>
 {tab_profile(n0)}
 
@@ -387,8 +387,8 @@ varints compressed with LZMA2 after the input&rsquo;s token count; the remaining
 Unzip decodes the segments in one batch as before and expands the copies on the CPU in one pass, so segments stay
 independent. An input where <code>dedup</code> would remove less than 5% of its tokens (prose) keeps them all, since it
 lost about 0.5% ratio on enwik8. The parse takes 0.3 s per MB on one core. M = 32 at 2,048 tokens gave 1.5% more ratio on
-PairLogsLong but coded 10% more tokens, a worse trade than a longer segment. JSON unescaping (5.7% fewer tokens) and a
-side coder for hex ids (0.7% to 1.2% estimated) are left for later (<a href="#sec-7">Sec. 7</a>).</p>
+PairLogsLong but coded 10% more tokens, a worse trade than a longer segment. JSON unescaping became v5&rsquo;s
+<code>hoist</code> (<a href="#sec-7-2">Sec. 7.2</a>); a side coder for hex ids gained too little on closer estimates and was dropped.</p>
 {tab_v4(n0 + 1)}
 
 <h3 id=sec-6-3>6.3 match-mix (simulated, not built)</h3>
@@ -420,7 +420,7 @@ segments differently from zip, so vLLM&rsquo;s sliding-window prefill and decode
 batch-invariant mode. The model was trained with full attention: once the first tokens of a
 segment (where Qwen3 parks attention, the attention sinks) leave the window, its predictions degrade. Keeping them needs a
 prefix plus window mask, which in vLLM 0.31 only FlashAttention 4 has, and batch-invariant mode disables it. Not
-integrated.</p>
+integrated; <a href="#sec-7-4">Sec. 7.4</a> finds why the round trip fails and makes the window exact with 4 sinks.</p>
 {tab_slide(n0 + 4)}
 
 <details class="more fail"><summary>Unsuccessful: traffic-cuts (eq-rounds already minimizes KV traffic; not integrated)</summary>

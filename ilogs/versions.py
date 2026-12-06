@@ -48,6 +48,19 @@ VERSIONS = {
                                     gpu_memory_utilization=0.92,
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+    # ilogs-gpu-v4 plus (report 01b): hoist (JSON lines text: long string values move after the structure, decoded, so
+    # escapes are not coded; ilogs/hoist.py, T = 64 characters; other text is unchanged), columnar copies (gap, distance
+    # and length streams coded apart) and frame2 (lighter segment framing), and spec_chunk (vLLM's rejection sampler
+    # keeps a speculative step's logits in one chunk, so the coder runs once per step; same bytes, needs gpu memory
+    # 0.85 for the extra logits copy). No change to the model.
+    "ilogs-gpu-v5": dict(kind="gpu", model="Qwen/Qwen3-0.6B-Base", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.25,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True, dedup="auto",
+                                    hoist=64, dedup_cols=True, frame2=True, spec_chunk=2 ** 33,
+                                    gpu_memory_utilization=0.85,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
 }
 
 
