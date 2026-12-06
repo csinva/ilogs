@@ -16,7 +16,7 @@ H1 = 1.405072            # shipped strict, bits/token (documented 1.4051)
 PT, PT2 = 0.75, 0.51
 GOAL = -0.02 * S0
 CPU = {"win2560_e4": 4.2, "win2560_e8": 4.2, "win3072_e4": 8.4, "w2304_e8": 2.0, "w2560_t2_e8": 4.2, "w2560_t2d_e8": 4.2,
-       "w2560_t2_e16": 4.2, "loop_e8": 3.1}
+       "w2560_t2_e16": 4.2, "loop_e8": 3.1, "w2560_t2e_e8": 4.2, "w2560_t2d_lo_e16": 4.2}
 
 G = "the int4 model codes 0.060 bits/token worse than the best cooled bf16 state"
 R = "the size term trades loss for smaller weight codes, which count twice in S"
@@ -38,6 +38,9 @@ ARMS = [  # name, idea, why, note
     ("w2560_t2_e8", "Window 2560 + &lambda; x1.33, 8 epochs", W + "; plus " + R, ""),
     ("w2560_t2d_e8", "Window 2560 + &lambda; x2.0, 8 epochs", W + "; plus " + R, "window and size term add"),
     ("w2560_t2_e16", "Window 2560 + &lambda; x1.33, 16 epochs", W + "; plus " + R, ""),
+    ("w2560_t2e_e8", "Window 2560 + &lambda; x3.0, 8 epochs", W + "; plus " + R, "final lead 1"),
+    ("w2560_t2d_lo_e16", "Window 2560 + &lambda; x2.0, 16 epochs, lr x0.05&rarr;0.0125", W + "; plus " + R, "final lead 2"),
+    ("dict_e8", "Regrouped word dictionary (corpus-tuned classes), new stream, 8 epochs", "the first code byte acts as a word class (&minus;0.2 MB on fx2)", "final lead 3"),
     ("kd_e8", "Distillation from the cooled bf16 model, 8 epochs", "a teacher 0.059 bits/token better than the student",
      "codes stop shrinking; +30% training time"),
     ("loop_e8", "One KDA layer repeated with shared weights, 8 epochs", "more compute without more weights",
