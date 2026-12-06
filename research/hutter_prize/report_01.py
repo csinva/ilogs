@@ -414,6 +414,13 @@ def render():
         rp_txt = (f"<li><b>Result</b>: archive {rp['6mq4_v2']['archive_bytes']:,} B with the int4 distributions vs {rp['6m_v2']['archive_bytes']:,} B with "
                   f"the bf16 ones: {da:+.2f} MB of archive for {dc:+.2f} MB of transformer code, a pass-through of <b>{ratio:.2f}</b>. "
                   f"Multiply the code columns of Table <a href='#tab-1'>1</a> by this to get archive bytes.</li>")
+        if "v1" in rp:
+            dv = rp["v1"]["archive_bytes"] - rp["6mq4_v2"]["archive_bytes"]
+            cv = v1r["transformer_code_bytes_at_passthrough_1"]
+            rp_txt += (f"<li><b>v1 replay</b> (2026-12-06): archive {rp['v1']['archive_bytes']:,} B, {dv:+,} B against the shipped int4 weights, for "
+                       f"{cv:+,} B of transformer code: a pass-through of <b>{dv / cv:.2f}</b> for a continued-QAT gain, lower than the quantization-gap pair. "
+                       f"With v1's exact part ({v1r['S_exact_part_bytes']:+,} B) v1 measures {(dv + v1r['S_exact_part_bytes']) / 1e6:+.3f} MB of S. "
+                       f"Gains of this kind may reach the archive at about half their code size.</li>")
         pt_sum = f"cmix passes {ratio:.2f} of a transformer gain into the archive"
     else:
         rp_txt = ("<li><b>Result</b>: pending. The two replays on the corrected files were submitted 2026-12-05 08:27 ET "
@@ -433,7 +440,7 @@ def render():
                f"<b>Status: not reached.</b> The best combination, v1 (the record's QAT continued 16 epochs at lr / 2, plus exact weight-coding changes), is estimated at "
                f"<b>{(v1r['S_exact_part_bytes'] + PT * v1r['transformer_code_bytes_at_passthrough_1']) / 1e6:+.2f} MB</b> "
                f"({100 * (v1r['S_exact_part_bytes'] + PT * v1r['transformer_code_bytes_at_passthrough_1']) / L:+.2f}% of S): {v1r['S_exact_part_bytes'] / 1e6:+.3f} MB exact (real build) plus "
-               f"{v1r['transformer_code_bytes_at_passthrough_1'] / 1e6:+.3f} MB of transformer code times a pass-through of {PT_TXT}. That is below the 1% minimum award ({-L / 1e8:.2f} MB). "
+               f"{v1r['transformer_code_bytes_at_passthrough_1'] / 1e6:+.3f} MB of transformer code times a pass-through of {PT_TXT}. That is below the 1% minimum award ({-L / 1e8:.2f} MB); the v1 cmix replay later measured about &minus;0.43 MB (Sec. <a href='#sec-3-10'>3.10</a>). "
                f"Earlier versions of this report counted transformer gains at pass-through 1, which overstated them by about 30%; Table <a href='#tab-1'>1</a> now applies the factor.</li>"
                f"<li><b>Reproduced</b>: the shipped transformer scores {ship:.4f} nats/token on the whole stream (writeup 0.911) on one H100, "
                f"and the GPU scorer agrees with the compressor's C++ inference to {100*cpp['rel_delta']:+.3f}%.</li>"
