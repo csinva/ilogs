@@ -189,6 +189,11 @@ def render():
         da = (rp["6mq4_v2"]["archive_bytes"] - rp["6m_v2"]["archive_bytes"]) / 1e6
         passthru = (da, gap * MB, da / (gap * MB))
 
+    # pass-through used for every transformer-code number in Table 1: the measured replay ratio once both replays finish,
+    # else 0.76 (read from the two replays at 27-69% of the stream: 0.72-0.81 per window)
+    PT = passthru[2] if passthru else 0.76
+    PT_TXT = f"{PT:.2f} (measured by the replays)" if passthru else "0.76 (provisional, from the replays at 27-69% of the stream)"
+    v1j = json.load(open(f"{RES}/v1.json")); v1r = v1j["v1_vs_record"]; v1s = v1j["weights_steps_per_copy_bytes"]
     rw = json.load(open(f"{RES}/rewrite.json"))
     rw_mb = rw["net_per_copy_bytes"] * 2 / 1e6  # two copies of the weights in S, decoder growth included
 
@@ -218,9 +223,13 @@ def render():
                  f"<td class=r>{r['agg_tokens_per_s'] / 1e6:.2f}M</td><td class=r>{col(100 * (r['agg_tokens_per_s'] / cb1[r['kind']] - 1), good_low=False) if r['n'] > 1 else ''}</td></tr>" for r in cb)
 
     # ---- Table 1: every idea, one line each
-    def t1row(idea, why, where, code, w, tot, verdict, ref):
+    def t1row(idea, why, where, code, w, tot, verdict, ref, cls=""):
         f = (lambda x: "&ndash;" if x is None else f"{x:+.2f}")
-        return (f"<tr><td>{idea}</td><td>{why}</td><td>{where}</td><td class=r>{f(code)}</td><td class=r>{f(w)}</td>"
+        if code is not None:  # rows given at pass-through 1: scale the code part (rows without a code split are given at 0.76 already)
+            if tot is not None:
+                tot = tot - code + code * PT
+            code = code * PT
+        return (f"<tr{f' class={cls}' if cls else ''}><td>{idea}</td><td>{why}</td><td>{where}</td><td class=r>{f(code)}</td><td class=r>{f(w)}</td>"
                 f"<td class=r>{'&ndash;' if tot is None else col(tot)}</td><td>{verdict}</td><td>Sec. <a href='#{ref}'>{ref[4:].replace('-', '.')}</a></td></tr>")
     rows = [
         ("Continue QAT from the shipped int4 checkpoint", "the int4 model codes 0.029 nats/token (3.0 MB) worse than its bf16 parent",
@@ -264,12 +273,18 @@ def render():
          None, None, 3.0, "<b>fails</b>: best arm about +3.0 MB against its int4 control (data-5, scaled); stopped", "sec-3-5"),
         ("Oscillation freezing / damping, rate-aware QAT, latent averaging", "51.6% of latents sit next to a rounding boundary",
          "whole stream (4 ep from the best) / whole stream", None, None, 0.20, "<b>fails</b>: every arm +0.20 to +5.46 MB against its control (best shown)", "sec-3-6"),
-        ("Slower-adapting int4 weight coder", "the coder's adaptation rate was not tuned", "no training / emulated coder", 0.0, -0.056, -0.056,
-         "<b>works, small</b>: 27.8 KB per copy; C++ decoder change pending", "sec-3-6"),
-        ("fp32 tensors stored as bf16", "97 KB per copy of fp32 parameters", "no training / whole stream", 0.0, -0.1, -0.1,
-         "<b>works, small</b>: no measurable loss change; byte saving estimated", "sec-3-7"),
+        ("Slower-adapting int4 weight coder", "the coder's adaptation rate was not tuned", "no training / real coder on the v1 export", 0.0,
+         2 * v1s["+ int4 model 16-bit shift 9"] / 1e6, 2 * v1s["+ int4 model 16-bit shift 9"] / 1e6,
+         f"<b>works, small</b>: {-v1s['+ int4 model 16-bit shift 9']:,} B per copy (16-bit probabilities, shift 9), measured with the C++ decoder", "sec-3-6"),
+        ("fp32 tensors stored as bf16", "97 KB per copy of fp32 parameters", "no training / whole stream", 0.0,
+         2 * (v1s["+ fp32 as bf16, stock coder (ENC_PLANE4)"] + v1s["+ ENC_F32_BF16 (bf16 byte trees for the fp32 tensors)"]) / 1e6,
+         2 * (v1s["+ fp32 as bf16, stock coder (ENC_PLANE4)"] + v1s["+ ENC_F32_BF16 (bf16 byte trees for the fp32 tensors)"]) / 1e6,
+         f"<b>works, small</b>: {-(v1s['+ fp32 as bf16, stock coder (ENC_PLANE4)'] + v1s['+ ENC_F32_BF16 (bf16 byte trees for the fp32 tensors)']):,} B per copy, exact; no measurable loss change", "sec-3-7"),
         ("v1 = best QAT + rewrite + bf16 tensors + slower coder", "everything that needs no retraining, as the new baseline", "whole stream / whole stream",
-         qn[qbest][1], qn[qbest][2] + rw_mb - 0.1 - 0.056, qn[qbest][3] + rw_mb - 0.1 - 0.056, "<b>baseline since 2026-12-06</b>; exact measurement in progress", "sec-3-7"),
+         v1r["transformer_code_bytes_at_passthrough_1"] / 1e6, v1r["S_exact_part_bytes"] / 1e6,
+        (v1r["transformer_code_bytes_at_passthrough_1"] + v1r["S_exact_part_bytes"]) / 1e6,
+        f"<b>baseline since 2026-12-06</b>: {v1r['S_exact_part_bytes']:,} B of S exact (weights and decoder, both copies, real build); "
+        f"whole stream {v1j['nats_per_token']['v1']:.6f} nats/token; cmix replay running", "sec-3-7"),
         ("Merge consecutive articles into one sequence", "articles sit in similarity order but start from an empty state", "data-5 (64 ep) / data-5",
          0.0244 * MB, 0.0, 0.0244 * MB, "<b>fails</b>: up to 131k tokens +0.0244 nats per symbol on all 3 seeds; 16k +0.0019", "sec-3-8"),
         ("Lightweight tokenizer (48 BPE merges)", "fewer positions per article", "data-5 (64 ep) / data-5", 0.0645 * MB, 0.0, 0.0645 * MB,
@@ -286,8 +301,15 @@ def render():
          None, None, None, "early positions are already the easiest", "sec-3-8"),
     ]
     # best to worst by change of S (rows without it: by code MB, then rows with no number last)
-    rows.sort(key=lambda r: r[5] if r[5] is not None else r[3] if r[3] is not None else float("inf"))
-    t1 = "".join(t1row(*r) for r in rows)
+    def sort_key(r):  # the change of S as displayed (code part scaled by PT)
+        code, tot = r[3], r[5]
+        if tot is not None:
+            return tot - code + code * PT if code is not None else tot
+        return code * PT if code is not None else float("inf")
+    rows.sort(key=sort_key)
+    V1_PARTS = ("Continue QAT from the shipped int4 checkpoint", "+ exact weight rewrite (sort units, delta-code scales)",
+                "Slower-adapting int4 weight coder", "fp32 tensors stored as bf16")
+    t1 = "".join(t1row(*r, cls="v1" if r[0].startswith("v1 =") else "inv1" if r[0] in V1_PARTS else "") for r in rows)
     t1 += f"<tr class=sep><td colspan=8>Contest thresholds (record S = {L:,} B; award = {Zp:,} &euro; &times; (record &minus; S) / record, minimum 1%)</td></tr>"
     t1 += "".join(f"<tr><td>{p}% prize ({p * Zp // 100:,} &euro;)</td><td></td><td></td><td></td><td></td><td class=r><b>{-p / 100 * L / 1e6:+.2f}</b></td><td>S &le; {int(L * (1 - p / 100)):,} B</td><td></td></tr>" for p in (1, 2, 3))
 
@@ -405,17 +427,19 @@ def render():
     cpu_h = 15.4 + 15.9 + 8  # replays (one finished invalid, one preempted) + PPMd pass
 
     summary = (f"<ul><li><b>Goal</b>: cut the Hutter Prize record fx2-cmix-T (S = {REC['S']:,} B) by 2-3% (&minus;2.0 to &minus;3.0 MB). "
-               f"<b>Status: not reached.</b> The best measured change is <b>{qn[qbest][3]:+.2f} MB</b> of transformer code ({100 * qn[qbest][3] * 1e6 / L:+.2f}% of S), "
-               f"from continuing the record's quantization-aware training for {QAT_DESC[qbest]} (trained and scored on the whole stream, all {FULL_TOKENS:,} tokens; a full cmix compression with it was not run); that is below the 1% minimum award "
-               f"({-L / 1e8:.2f} MB), and {pt_sum}.</li>"
+               f"<b>Status: not reached.</b> The best combination, v1 (the record's QAT continued 16 epochs at lr / 2, plus exact weight-coding changes), is estimated at "
+               f"<b>{(v1r['S_exact_part_bytes'] + PT * v1r['transformer_code_bytes_at_passthrough_1']) / 1e6:+.2f} MB</b> "
+               f"({100 * (v1r['S_exact_part_bytes'] + PT * v1r['transformer_code_bytes_at_passthrough_1']) / L:+.2f}% of S): {v1r['S_exact_part_bytes'] / 1e6:+.3f} MB exact (real build) plus "
+               f"{v1r['transformer_code_bytes_at_passthrough_1'] / 1e6:+.3f} MB of transformer code times a pass-through of {PT_TXT}. That is below the 1% minimum award ({-L / 1e8:.2f} MB). "
+               f"Earlier versions of this report counted transformer gains at pass-through 1, which overstated them by about 30%; Table <a href='#tab-1'>1</a> now applies the factor.</li>"
                f"<li><b>Reproduced</b>: the shipped transformer scores {ship:.4f} nats/token on the whole stream (writeup 0.911) on one H100, "
                f"and the GPU scorer agrees with the compressor's C++ inference to {100*cpp['rel_delta']:+.3f}%.</li>"
                f"<li><b>Did not work</b> (whole stream unless noted in Table <a href='#tab-1'>1</a>): looped layers, per-pass adapters, more layers and larger upstream checkpoints all net "
                f"between {min(s06['W16_base16'][3], s06['W16_u12p4_a256'][3]):+.2f} and {big['10m'][0] * MB + big['10m'][1]:+.1f} MB, because the "
                f"int4 weights count twice in S; distillation, 8-bit embeddings and a higher lr did not improve QAT; fewer weight levels, ternary, rounding-aware QAT, merged articles and "
                f"replacing the word dictionary all lose (<a href='#sec-3'>Sec. 3</a>).</li>"
-               f"<li><b>Small gains and the new baseline</b>: v1 (2026-12-06) = the best QAT checkpoint plus changes that need no retraining (exact rewrite {rw_mb:+.3f} MB, "
-               f"fp32 tensors as bf16 about &minus;0.1 MB, slower weight coder &minus;0.056 MB), about {qn[qbest][3] + rw_mb - 0.156:+.2f} MB in total (Sec. <a href='#sec-3-7'>3.7</a>); "
+               f"<li><b>Small gains and the new baseline</b>: v1 (2026-12-06) = the best QAT checkpoint plus changes that need no retraining: exact unit sort, fp32 tensors as bf16, "
+               f"a slower int4 weight coder ({v1r['weights_per_copy_bytes']:,} B per weight copy and {v1r['decoder_code_per_copy_bytes']:+,} B of decoder, both counted twice) (Sec. <a href='#sec-3-7'>3.7</a>); "
                f"a regrouped word dictionary adds about &minus;0.2 MB but needs a stream rebuild (Sec. <a href='#sec-3-9'>3.9</a>).</li>"
                f"<li><b>Tooling left behind</b>: exact compiled QAT ({pre2['tokens_per_s']/keep[0]['tokens_per_s']:.1f}x upstream), "
                f"bf16 training at {bfs[2][1]['tokens_per_s']/up['tokens_per_s']:.1f}x upstream, resumable sweeps, and a whole-stream scorer "
@@ -425,7 +449,7 @@ def render():
 <title>Hutter Prize 01: fx2-cmix-T, what we tried and what to do next</title><link rel=stylesheet href="../../../reports/theme.css">
 <style>.dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
 td,th{{text-align:left}} td.r{{text-align:right;font-variant-numeric:tabular-nums}} .posb{{color:var(--accent)}} .negb{{color:var(--bad)}}
-ul{{margin:.3em 0 .6em}} li{{margin:.1em 0}} h2{{margin-top:1.1em}} h3{{margin-top:.9em}}</style>
+tr.v1 td{{font-weight:700}} tr.inv1 td{{background:rgba(90,140,255,.13)}} ul{{margin:.3em 0 .6em}} li{{margin:.1em 0}} h2{{margin-top:1.1em}} h3{{margin-top:.9em}}</style>
 <script>addEventListener('DOMContentLoaded',()=>{{const o=()=>{{const t=document.getElementById(location.hash.slice(1));
 if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closest('details');}}}}}};o();addEventListener('hashchange',o);}});</script>
 </head><body>
@@ -434,8 +458,9 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <div class=box><b>Summary.</b> {summary}</div>
 
 <table id=tab-1><caption><b>Table 1.</b> Every idea tried, one line each, sorted best to worst by change of S (rows without one by code MB; rows with no number last). Change of S in MB at the contest's scale, <b>negative = smaller S = better</b> (blue):
-code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 (the transformer's coding cost; how much of it reaches the archive is
-Sec. <a href="#sec-3-10">3.10</a>), weights = &Delta;params &times; 0.5 B &times; 2 copies (int4 weights sit in the compressor and count again in S).
+code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 &times; pass-through {PT_TXT} (the share of a transformer gain that reaches the archive after cmix's mixing, Sec. <a href="#sec-3-10">3.10</a>;
+earlier versions of this table used 1, which overstated every transformer gain by about 30%), weights = &Delta;params &times; 0.5 B &times; 2 copies (int4 weights sit in the compressor and count again in S; exact bytes of the real build where measured).
+<b>v1</b> (the current baseline) is in bold; the shaded rows are the changes it combines.
 <b>Data</b> (column 3, training / scoring): "whole stream" = all {FULL_TOKENS:,} tokens of enwik9's token stream; "data-5" = its first 5% (29.3M tokens), whose differences are scaled to the whole stream's token count and overstate gains.
 Scores are the transformer's loss on an H100; no row is a full cmix compression of enwik9 (Sec. <a href="#sec-3-10">3.10</a>). The last column links to the Sec. 3 subsection with the method, the analysis and possible errors. Rows on data-5 overstate the whole-stream effect.</caption>
 <tr><th>idea</th><th>why</th><th>trained / scored on</th><th>code MB</th><th>weights MB</th><th>change of S (MB)</th><th>verdict</th><th>details</th></tr>{t1}</table>
