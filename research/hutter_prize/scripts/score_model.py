@@ -5,7 +5,9 @@ Model (one of):
                         training_recipes.cooldown for the shipped int4 model models/6m-q4-fp32.tch
   --config R [--set k=v ...]   build R's TransformerConfig (captured at Transformer construction, as train_scratch.py)
                         with overrides, then load a plain bf16 state dict (a '_orig_mod.' prefix is stripped), e.g.
-                        models/6m.tch (bf16 before QAT), models/8m.tch (--set n_layers=16 ...), models/10m.tch (d_model 256)
+                        models/6m.tch (bf16 before QAT), models/8m.tch (--set n_layers=16 ...), models/10m.tch (d_model 256);
+                        --mlp-widths SPEC (as train_scratch.py) or --mlp-widths auto (widths read from the checkpoint)
+                        for a model trained with per-layer MLP widths (nas_arch)
 Scoring: every article in file order, eval mode, packed micro batches (same per-token predictions as the sequential C++
 inference). Output JSON line: nats/token overall and per position bucket (position = index of the predicted token in its
 article), and per article length bucket. --save-token-nats PATH writes float32 nats per token of the stream (0 where the
@@ -36,6 +38,7 @@ p.add_argument('--checkpoint', required=True)
 p.add_argument('--recipe', default='')
 p.add_argument('--config', default='')
 p.add_argument('--set', action='append', default=[])
+p.add_argument('--mlp-widths', default='', help="with --config: per-layer MLP hidden units as train_scratch.py --mlp-widths, or 'auto' = the checkpoint's")
 p.add_argument('--non-strict', action='store_true', help='load the checkpoint non-strictly (e.g. a variant without activation scales)')
 p.add_argument('--cfg-set', action='append', default=[], help='with --recipe: fxmodel.quant_cfg_fn overrides (QAT variants)')
 p.add_argument('--levels', action='append', default=[], help="with --recipe: qat_levels 'REGEX=L[:opts]' weight levels of the matching sites (the last level of a schedule)")
@@ -101,6 +104,10 @@ else:
         import clus_delta
         clus_delta.add(model, args.delta)
     sd = torch.load(args.checkpoint, map_location=dev)
+    if args.mlp_widths:
+        import nas_arch
+        nas_arch.apply_mlp_widths(model, nas_arch.infer_mlp_widths(sd, cfg.n_layers) if args.mlp_widths == 'auto'
+                                  else nas_arch.parse_mlp_widths(args.mlp_widths, cfg.n_layers))
     model.load_state_dict({k.removeprefix('_orig_mod.'): v for k, v in sd.items()}, strict=True)
 model.eval()
 n_params = sum(q.numel() for q in model.parameters())

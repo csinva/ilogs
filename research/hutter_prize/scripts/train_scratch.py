@@ -24,6 +24,15 @@ articles (.npy of article indices, from clus_make.py; read from --data in place 
 LoRA / bias deltas, --train-only REGEX freezes every other parameter, --eval-articles sets the article sets of the
 final evaluation (default: the training subset) and --eval-init also scores them before training, so result.json
 holds the paired gain per set, the bytes of the trained parameters and net_mb_tiled.
+Per-layer MLP widths (architecture search, off by default; sweeps/n01.txt, notes/nas_plan.md): --mlp-widths
+'[384]*4+[768]*8' (a Python expression or a comma list, one width per layer) replaces the MLPs whose width differs from
+d_mlp by fresh ones of that width right after construction (nas_arch.apply_mlp_widths: upstream's init for that width),
+so parameter counts, FLOPs, checkpoints, resume and model.tch all carry the per-layer shapes; result.json gets
+mlp_widths_final, and score_model.py takes the same flag (or --mlp-widths auto). Not combined with --prune-mlp.
+Batch size (off by default; sweeps/b01.txt, notes/brainstorm_2026-12-06.md): --accum N = micro batches of 131,072
+positions per optimizer step (default 8 = upstream's 2^20 tokens per step). --accum 4 / 2 take 2x / 4x as many optimizer
+steps per epoch at the same tokens per epoch (the schedule is a function of the fraction of the data, so it is
+unchanged); --pack is lowered to a divisor of N. Steps, ckpt.pt and --resume-from count optimizer steps of that N.
 Run from the upstream work dir:  python train_scratch.py --data DIR --out DIR [--epochs E] [--set k=v ...]
 """
 import argparse, dataclasses, importlib, json, math, os, sys, time
@@ -51,6 +60,7 @@ p.add_argument('--lr', type=float, default=5e-4)
 p.add_argument('--warmup-frac', type=float, default=0.2)
 p.add_argument('--warmup-mult', type=float, default=8.0)
 p.add_argument('--final-mult', type=float, default=0.025)
+p.add_argument('--accum', type=int, default=8, help='micro batches (131,072 positions each) per optimizer step; 8 = upstream (2^20 tokens per step), 4 or 2 = smaller batches and more steps per epoch')
 p.add_argument('--pack', type=int, default=0, help='micro batches per forward; 0 = 4 up to 12 layers, 2 up to 24, else 1 (memory)')
 p.add_argument('--workers', type=int, default=4)
 p.add_argument('--seed', type=int, default=0)
@@ -58,6 +68,7 @@ p.add_argument('--no-compile', action='store_true')
 p.add_argument('--log-every', type=int, default=50)
 p.add_argument('--max-merge', type=int, default=0, help='join consecutive articles into documents of up to N tokens (upstream max_merge_tokens; <= 131072): context carries across article boundaries')
 p.add_argument('--init', default='', help='start from this bf16 state dict (e.g. models/6m.tch; a _orig_mod. prefix is stripped) instead of a fresh init')
+p.add_argument('--mlp-widths', default='', help="per-layer MLP hidden units, e.g. '[384]*4+[768]*8' or a comma list (nas_arch; default: d_mlp everywhere)")
 p.add_argument('--prune-mlp', type=int, default=0, help='prune every block\'s MLP hidden units down to this many (0 = off)')
 p.add_argument('--prune-at', default='0.5', help="training fraction of the prune: 'F' one shot, or 'F0:F1:R' R equal rounds at fractions spread from F0 to F1")
 p.add_argument('--ckpt-every', type=int, default=500, help='steps between resumable checkpoints (<out>/ckpt.pt); 0 = none')
@@ -140,6 +151,11 @@ for kv in args.set:
 cfg = dataclasses.replace(cfg, **over)
 fastpath.tile_rope()
 model = Transformer(cfg).to(dev)
+if args.mlp_widths:  # per-layer MLP widths (nas_arch): fresh MLPs of the given widths, before quantizer / optimizer setup
+    import nas_arch
+    assert not args.prune_mlp, '--mlp-widths is not combined with --prune-mlp'
+    nas_arch.apply_mlp_widths(model, nas_arch.parse_mlp_widths(args.mlp_widths, cfg.n_layers))
+    print('MLP widths per layer:', nas_arch.mlp_widths(model), flush=True)
 has_q = any(type(m).__name__ == 'Quantize' for m in model.modules())  # QAT from scratch (a --set gave a site a quantizer)
 if has_q:
     import qat_compile_fix, qat_levels
@@ -167,12 +183,13 @@ fpt, n_used = layer_flops_per_token(model)
 
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
-          epochs=HZ, data_seed=args.data_seed, micro_batch_tokens=131072, gradient_accumulation_steps=8,
+          epochs=HZ, data_seed=args.data_seed, micro_batch_tokens=131072, gradient_accumulation_steps=args.accum,
           max_article_tokens=2**17, max_merge_tokens=args.max_merge or None, device=dev, rank=0, world_size=1)
 if args.articles:
     kw['articles_file'] = args.articles
 if not args.pack:
     args.pack = 4 if cfg.n_layers <= 12 else 2 if cfg.n_layers <= 24 else 1
+args.pack = math.gcd(args.pack, args.accum)  # the loader needs pack | accum (no change at the default accum 8 with pack 1, 2, 4 or 8)
 CK = f'{args.out}/ckpt.pt'
 ck = (torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK)
       else torch.load(args.resume_from, map_location=dev) if args.resume_from else None)
@@ -210,7 +227,7 @@ if clus:
             json.dump(evals_init, open(EI, 'w'))
 # MLP pruning (train larger, prune to --prune-mlp hidden units): unit importance = ||down[:, i]|| * RMS of its activation
 # relu(up_i x)^2 on one training batch; up rows (and bias), down columns and their optimizer state are sliced in place
-d_mlp0 = cfg.d_mlp
+d_mlp0 = model.blocks[0].mlp.up.weight.shape[0]  # = cfg.d_mlp unless --mlp-widths (then the widths never change)
 prune_events = []
 if args.prune_mlp:
     pa = [float(x) for x in args.prune_at.split(':')]
@@ -400,7 +417,7 @@ else:
 res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            segments=segments + 1, resumed_from_step=start_step,
            tokens_per_s=tps, flops_per_token=fpt, mfu=tps * fpt / 989.4e12, matmul_weights_used_per_token=n_used,
-           params_total=n_total, d_mlp_final=cur_d_mlp(), params_total_final=unique_params(model)[0], adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
+           params_total=n_total, d_mlp_final=cur_d_mlp(), mlp_widths_final=[b.mlp.up.weight.shape[0] for b in model.blocks], params_total_final=unique_params(model)[0], adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
            eval_predicted_tokens=n_pred, eval_nats=nats, nats_per_token=nats / n_pred, eval_s=time.perf_counter() - te,
            peak_mem_gib=torch.cuda.max_memory_allocated() / 2**30, gpu=torch.cuda.get_device_name(),
            job=os.environ.get('SLURM_JOB_ID', ''), **clus_res)

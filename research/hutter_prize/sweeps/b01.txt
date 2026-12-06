@@ -1,0 +1,30 @@
+# b01 (2026-12-06 night, Fable brainstorm; plan and ranking: notes/brainstorm_2026-12-06.md). SCRIPT=train_scratch.py (default), whole stream (DATA=$R/train_data), bf16.
+# Purpose: direction (a), "is the record limited by optimizer steps / annealing?". The power law through 16 / 32 / 320 epochs (0.9828 / 0.9453 / 0.8828)
+#   is L = 0.8532 + 0.508 N^-0.493: it predicts W64_base12 = 0.9186, 640 epochs = 0.8742 (-0.0086 = -0.69 MB at 0.76), 1280 epochs = 0.8681 (-1.18 MB).
+#   Longer runs cost wall time on one GPU (640 epochs = 66 h), so gate A asks whether the same gain comes from smaller batches (more steps per epoch at
+#   the same tokens, --accum, new flag 2026-12-06, default 8 = upstream) and gate B whether 6m.tch is under-annealed (a low-lr tail without a restart).
+# Launch gates A + B (6 lines, one 8-GPU node or 6 one-GPU jobs, about 4 h; b01_e32_a2 runs at pack 2 and may take up to 6 h; runs resume if resubmitted):
+#   cd /data/chandan.singh/misc/ilogs && SWEEP=research/hutter_prize/sweeps/b01.txt DATA=/data20/chandan.singh/hutter/train_data WARM=1 sbatch --requeue --time=08:00:00 --job-name=ilhp02-b01 research/hutter_prize/scripts/ilhp02_sweep.sbatch
+#   (the two long lines at the bottom are commented out so this command does not start them)
+# Gate A, batch size at 32 epochs. References: W32_base12 0.94528 (accum 8), W64_base12 (accum 8, 64 epochs; finishing tonight), 16-epoch seed sd 0.0016.
+#   Let D = W32_base12 - W64_base12 (the gain of doubling epochs, about 0.027) and G = W32_base12 - b01_e32_a4.
+#   G >= 0.5 D: steps are the limit. Run the 320-epoch recipe at the best --accum (same 33 H100 h as the record) instead of, or on top of, more epochs,
+#     and start it tonight on 1 GPU:  b01_W320_a4<TAB>--epochs 320 --accum 4   (a2: 4x the steps if b01_e32_a2 gains again over a4).
+#   G <= 0.2 D: epochs are the limit; batch size is free, so use b01_e32_a16 to decide whether DDP / larger batches can buy wall time (a16 within 0.003 of
+#     W32_base12 means yes) and put the compute into W640 / W1280.
+#   In between: use accum 4 for the long runs only if it also beats W32_base12 with the lower lr line.
+b01_e32_a4	--epochs 32 --accum 4
+b01_e32_a4_lr07	--epochs 32 --accum 4 --lr 3.5e-4
+b01_e32_a2	--epochs 32 --accum 2
+b01_e32_a16	--epochs 32 --accum 16
+# Gate B, low-lr tail on the record's bf16 model (6m.tch 0.88284; the record ends at lr 1.25e-5 = 0.025 x 5e-4). 16 more epochs, no restart bump:
+#   cosine from the record's final lr (tail) or from 4x that (tail4) to 0. Reference: C64_6m (restart at lr 1e-3, 64 epochs) is tracking about -0.035
+#   against W64_base12 on the same batches, i.e. close to 6m.tch itself, so a restart buys little.
+#   Best tail <= 0.8798 (-0.003): the record is under-annealed; every long run gets a tail (final-mult 0.0025 over a longer last phase) and the tail model
+#     becomes the parent for the next QAT. > 0.8815 (-0.0013): annealing is not the lever; the gain of longer runs has to come from the high-lr phase.
+b01_C16_tail	--epochs 16 --init models/6m.tch --lr 1.25e-5 --warmup-mult 1 --warmup-frac 0.02 --final-mult 0
+b01_C16_tail4	--epochs 16 --init models/6m.tch --lr 5e-5 --warmup-mult 1 --warmup-frac 0.02 --final-mult 0
+# Long runs (not gates; uncomment or pass ONLY=<name>; 1 GPU each, resumable, submit with --requeue; 8.3 and 1.7 node-hours, so they need the user's standing
+# mandate). W128 (13 h) is the fifth point of the power law (prediction 0.8998); W640 (66 h) is the direct measurement (prediction 0.8742).
+#b01_W128	--epochs 128
+#b01_W640	--epochs 640

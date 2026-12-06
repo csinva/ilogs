@@ -1,0 +1,46 @@
+# n01 (2026-12-06, user: architecture search, layers of different sizes; plan: notes/nas_plan.md). Round 1 = one-factor probes of the architecture, 16 runs.
+# Each run: whole stream (DATA=$R/train_data), 16 epochs of the train_6m schedule, bf16, from scratch, one H100, exactly like s06.
+# Baselines: W16_base12_s0-s2 (s06: 0.98467 / 0.98189 / 0.98186, mean 0.98281, sd 0.0016 nats/token = 0.13 MB of S) plus N16_base12_s3 here (same code as the arms; a 4th seed).
+# Costs per arm against the record's architecture (scripts/nas_cost.py; weight MB = d params x 0.47 B x 2 copies; CPU = estimated transformer time, ceiling 1.33x; H100 h estimated from s06 / s07):
+#   arm            d params   wt MB  MACs   CPU   H100 h  what it tests
+#   base12_s3            +0   +0.00  1.00x 1.00x   1.9    control
+#   mlpE384        -589,824   -0.55  0.92x 0.95x   1.9    MLP 384 in layers 0-3 (pays if the loss rises by less than 0.0069 nats/token)
+#   mlpL384        -589,824   -0.55  0.92x 0.95x   1.9    MLP 384 in layers 8-11
+#   mlpE1152       +589,824   +0.55  1.08x 1.05x   2.0    MLP 1152 in layers 0-3 (pays if the loss falls by more than 0.0069)
+#   mlpL1152       +589,824   +0.55  1.08x 1.05x   2.0    MLP 1152 in layers 8-11
+#   mlp_up               +0   +0.00  1.00x 1.00x   1.9    MLP 384 / 768 / 1152 over layers 0-3 / 4-7 / 8-11, same parameters
+#   mlp_down             +0   +0.00  1.00x 1.00x   1.9    MLP 1152 / 768 / 384
+#   mlp_mid              +0   +0.00  1.00x 1.00x   1.9    MLP 512 / 1280 / 512
+#   L16_m448        -39,725   -0.04  1.07x 1.16x   2.8    16 layers with MLP 448: depth for MLP width at the same parameters
+#   d160_L18        +35,061   +0.03  1.04x 1.06x   3.0    d_model 160 (5 heads of 32, MLP 640), 18 layers: width for depth at the same parameters
+#   hq6                  +0   +0.00  1.00x 1.00x   1.9    softmax attention with 6 heads of 32 instead of 3 of 64
+#   kh6            -216,261   -0.20  0.94x 0.89x   1.9    KDA with 6 heads of 32 (also halves the gate rank and the KDA state)
+#   swa6           -156,873   -0.15  1.12x 1.22x   2.0    6 softmax layers (every second layer) instead of 3
+#   swa_late             +0   +0.00  1.00x 1.00x   1.9    the 3 softmax layers last (9, 10, 11) instead of 3, 7, 11
+#   vemb           +118,086   +0.11  1.00x 1.00x   1.9    token value embeddings in the 3 softmax layers
+#   priorconn           +13   +0.00  1.00x 1.00x   1.9    PPMd prior embedding fed to every block (one scalar per block)
+# Total about 33 H100 hours = 4.1 node hours on 2 nodes, about 3.3 h wall (the two deep arms sit on different nodes).
+# Check first (CPU): cd $R/train/fx2-cmix-T && CUDA_VISIBLE_DEVICES= $PY $S/test_nas_arch.py && CUDA_VISIBLE_DEVICES= $PY $S/nas_cost.py $L/research/hutter_prize/sweeps/n01.txt
+# GPU smoke test: sweeps/n01_smoke.txt (its header has the commands and what to check).
+# Launch (R=/data20/chandan.singh/hutter; from /data/chandan.singh/misc/ilogs; 2 nodes, 8 lines each):
+#   for k in 0 1; do SWEEP=research/hutter_prize/sweeps/n01.txt DATA=$R/train_data WARM=1 PART=$k/2 sbatch --export=ALL --job-name=ilhp01-n01-$k --time=05:00:00 research/hutter_prize/scripts/ilhp02_sweep.sbatch; done
+# Read: python research/hutter_prize/scripts/nas_table.py research/hutter_prize/sweeps/n01.txt   (net MB of S per arm against the base12 seed mean)
+# Decision rule: an arm goes to round 2 (2 more seeds, and combinations) if net <= -0.15 MB (one se of a single run against the seed mean) and CPU <= 1.33x.
+#   About 2 of 15 arms pass by chance, so nothing is claimed from one run; a change is accepted when 3 seeds average net <= -0.20 MB.
+#   Half-size probes also give the sensitivity: (d nats of mlpE384, mlpL384, mlpE1152, mlpL1152) / 0.59M parameters against the break-even 0.0117 nats/token per million parameters.
+N16_base12_s3	--epochs 16 --seed 3
+N16_mlpE384	--epochs 16 --mlp-widths '[384]*4+[768]*8'
+N16_mlpL384	--epochs 16 --mlp-widths '[768]*8+[384]*4'
+N16_mlpE1152	--epochs 16 --mlp-widths '[1152]*4+[768]*8'
+N16_mlpL1152	--epochs 16 --mlp-widths '[768]*8+[1152]*4'
+N16_mlp_up	--epochs 16 --mlp-widths '[384]*4+[768]*4+[1152]*4'
+N16_L16_m448	--epochs 16 --set n_layers=16 --set 'attention_weight_sharing_pattern=list(range(16))' --set 'mlp_weight_sharing_pattern=list(range(16))' --set 'kimi_linear=[True,True,True,False]*4' --set d_mlp=448
+N16_d160_L18	--epochs 16 --set n_layers=18 --set 'attention_weight_sharing_pattern=list(range(18))' --set 'mlp_weight_sharing_pattern=list(range(18))' --set 'kimi_linear=[True,True,True,False]*4+[True,False]' --set d_model=160 --set d_mlp=640 --set n_query_heads=5 --set n_key_value_heads=5 --set d_head=32 --set kimi_linear_n_heads=5 --set kimi_linear_d_head=32
+N16_mlp_down	--epochs 16 --mlp-widths '[1152]*4+[768]*4+[384]*4'
+N16_mlp_mid	--epochs 16 --mlp-widths '[512]*4+[1280]*4+[512]*4'
+N16_hq6	--epochs 16 --set n_query_heads=6 --set n_key_value_heads=6 --set d_head=32
+N16_kh6	--epochs 16 --set kimi_linear_n_heads=6 --set kimi_linear_d_head=32
+N16_swa6	--epochs 16 --set 'kimi_linear=[True,False]*6'
+N16_swa_late	--epochs 16 --set 'kimi_linear=[True]*9+[False]*3'
+N16_vemb	--epochs 16 --set 'value_embedding_pattern=[None,None,None,0,None,None,None,1,None,None,None,2]'
+N16_priorconn	--epochs 16 --set prior_embedding_connections=True
