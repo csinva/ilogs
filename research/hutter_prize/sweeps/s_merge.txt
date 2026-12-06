@@ -1,0 +1,9 @@
+# s_merge (context across articles, user request 2026-12-05): consecutive articles of data-5 (already in the record's similarity order) joined into documents of up to N tokens with upstream max_merge_tokens, so the KDA state and the 1024-token attention window carry across article boundaries in training and eval. Control = same code, no merging.
+mrg_ctrl_s0	--epochs 64 --seed 0 --pack 2
+mrg_ctrl_s1	--epochs 64 --seed 1 --pack 2
+mrg_ctrl_s2	--epochs 64 --seed 2 --pack 2
+mrg_131k_s0	--epochs 64 --seed 0 --pack 2 --max-merge 131072
+mrg_131k_s1	--epochs 64 --seed 1 --pack 2 --max-merge 131072
+mrg_131k_s2	--epochs 64 --seed 2 --pack 2 --max-merge 131072
+mrg_16k_s0	--epochs 64 --seed 0 --pack 2 --max-merge 16384
+mrg_16k_s1	--epochs 64 --seed 1 --pack 2 --max-merge 16384

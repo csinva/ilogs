@@ -25,7 +25,7 @@ coder's own float64 scaling (scaled(b) = floor(b / 2^30 * width), range.c) again
 Needs VLLM_ENABLE_V1_MULTIPROCESSING=0 and one GPU, so the engine and worker share this process and its registries.
 """
 
-import collections
+import bisect, collections
 import hashlib
 import itertools
 import math
@@ -36,6 +36,8 @@ import time
 import numpy as np
 import torch
 
+from . import fused_cdf, gpu_draft, gpu_range
+
 from . import _native
 from ._range import Decoder, Encoder
 
@@ -44,6 +46,8 @@ _ZIP = {}       # key -> _ZipStream
 _UNZIP = {}     # key -> _UnzipStream
 _REQKEY = {}    # runner request id -> zip key
 _ROWS = 256     # rows per compute_logits call in the zip hook (bounds GPU memory)
+_ZROWS = 1024   # zip_defer: rows per compute_logits call, over all streams of a step
+_ZQ = []        # zip_defer: per step, ([2, rows] GPU bounds, [(stream, first token, rows)], pinned staging kept alive)
 _keys = itertools.count()
 PROFILE = os.environ.get("ILOGS_PROFILE") == "1"  # time the coder's own steps (adds a GPU sync per step)
 PROF = collections.defaultdict(float)
@@ -144,6 +148,11 @@ def search(cdf, width, position):
 #   drafter:    "py" (_NgramDrafter) or "c" (ilogs/native/draft.c)
 #   skip_pad:   check only the real drafts of a request (padding rows go to the search waves)
 #   sparse_mask: force a row by setting its token's logit to the float maximum instead of masking the row to -inf
+# ilogs v3 options (same bytes):
+#   fused_cdf:  block sums and in-block sums by Triton kernels reading the logits once (ilogs/fused_cdf.py)
+#   gpu_range:  unzip without speculation decodes, narrows and forces on the GPU (ilogs/gpu_range.py): no host round trip
+#   gpu_draft:  with gpu_range and speculation, the n-gram drafter runs on the GPU too (ilogs/gpu_draft.py)
+#   zip_defer:  zip computes every stream's rows of a step together and keeps the bounds on the GPU until generate() ends
 _OPT = {}
 
 
@@ -188,6 +197,14 @@ def bounds_rows_block(logits, tokens):
 
 
 def _bounds_rows_block(logits, tokens):
+    if _OPT.get("fused_cdf") and fused_cdf.usable(logits):
+        logits, mx, Pc = fused_cdf.block_prefix(logits)
+        V = logits.shape[1]
+        below, at = fused_cdf.token_partial(logits, mx, tokens)
+        k = (tokens.clamp(0, V - 1) // _BLOCK)[:, None]
+        lo = Pc.gather(1, k)[:, 0] + below
+        C = Pc[:, -1]
+        return _q(lo, C, tokens, V), _q(lo + at, C, tokens + 1, V)
     c = _weights(logits)
     V = c.shape[1]
     cp, Pc = _block_prefix(c)
@@ -208,18 +225,26 @@ def decode_rows_block(logits, width, position):
 
 
 def _decode_rows_block(logits, width, position):
-    c = _weights(logits)
-    rows, V = c.shape
-    cp, Pc = _block_prefix(c)
+    fused = _OPT.get("fused_cdf") and fused_cdf.usable(logits)
+    if fused:
+        logits, mx, Pc = fused_cdf.block_prefix(logits)
+        rows, V = logits.shape
+        nb = Pc.shape[1] - 1
+    else:
+        c = _weights(logits)
+        rows, V = c.shape
+        cp, Pc = _block_prefix(c)
+        nb = cp.shape[1]
     C = Pc[:, -1:]
     w, p = width.double()[:, None], position.double()[:, None]
     sc = lambda b: torch.floor(b.double() / float(TOTAL) * w)  # noqa: E731
-    nb = cp.shape[1]
-    jc = (torch.arange(nb, device=c.device) * _BLOCK).expand(rows, -1)
+    dev = Pc.device
+    jc = (torch.arange(nb, device=dev) * _BLOCK).expand(rows, -1)
     k = (sc(_q(Pc[:, :-1], C, jc, V)) <= p).sum(-1, keepdim=True) - 1
     base = Pc.gather(1, k)
-    inner = torch.cumsum(cp.gather(1, k[:, :, None].expand(-1, 1, _BLOCK))[:, 0].double(), -1)
-    jf = k * _BLOCK + torch.arange(_BLOCK, device=c.device)
+    blk = fused_cdf.block_weights(logits, mx, k[:, 0]) if fused else cp.gather(1, k[:, :, None].expand(-1, 1, _BLOCK))[:, 0]
+    inner = torch.cumsum(blk.double(), -1)
+    jf = k * _BLOCK + torch.arange(_BLOCK, device=dev)
     Pf = base + torch.cat([inner.new_zeros(rows, 1), inner[:, :-1]], -1)
     ok = (jf < V) & (sc(_q(Pf, C, jf.clamp(max=V), V)) <= p)
     off = ok.sum(-1, keepdim=True) - 1
@@ -258,6 +283,7 @@ class _ZipStream:
     def __init__(self, tokens, offset=0):
         """offset: uncoded context tokens between the start token and the segment in the prompt (the primer)."""
         self.tokens, self.encoder, self.done, self.offset = tokens, Encoder(), 0, offset
+        self.tok_np = np.asarray(tokens, dtype=np.int64)
 
     def rows(self, pos0, logits):
         """logits[j] is the row at prompt position pos0 + j, which predicts tokens[pos0 + j]."""
@@ -293,6 +319,7 @@ class _ZipStream:
 class _UnzipStream:
     def __init__(self, data, padding, count):
         self.decoder, self.count, self.tokens = Decoder(data, padding), count, []
+        self.data, self.padding = data, padding  # gpu-range reads the bits itself
 
     def step(self, token, lo, hi):
         ref = getattr(self, "ref", None)
@@ -324,7 +351,9 @@ def _install_zip_hook():
         return remove(self, req_id)
 
     def compute_prompt_logprobs(self, logits_fn, hidden_states, input_batch, *args, **kwargs):
-        if _REQKEY:
+        if _REQKEY and _OPT.get("zip_defer") and not DEBUG:
+            _zip_rows_deferred(logits_fn, hidden_states, input_batch)
+        elif _REQKEY:
             q = input_batch.query_start_loc_np
             start = input_batch.num_computed_prefill_tokens_np
             for i, req_id in enumerate(input_batch.req_ids):
@@ -344,6 +373,56 @@ def _install_zip_hook():
 
     W.add_request, W.remove_request, W.compute_prompt_logprobs = add_request, remove_request, compute_prompt_logprobs
     W._ilogs = True
+
+
+def _zip_rows_deferred(logits_fn, hidden_states, input_batch):
+    """zip_defer (v3): the step's zip rows of every stream in one pass, in chunks of _ZROWS rows (batch-invariant
+    logits do not depend on which rows share a call), with the row indices and target tokens sent from pinned memory
+    without blocking and the bounds left on the GPU (_ZQ). compress_tokens_many encodes them after generate(), with
+    one copy to the host, so no zip step waits for the GPU."""
+    q = input_batch.query_start_loc_np
+    start = input_batch.num_computed_prefill_tokens_np
+    rows, toks, meta = [], [], []
+    for i, req_id in enumerate(input_batch.req_ids):
+        key = _REQKEY.get(req_id)
+        if key is None:
+            continue
+        stream, a, b = _ZIP[key], int(q[i]), int(q[i + 1])
+        pos0 = int(start[i]) - stream.offset
+        lo, hi = a + max(0, -pos0), min(b, a + len(stream.tokens) - pos0)
+        if hi <= lo:
+            continue
+        p = pos0 + lo - a
+        if p != stream.done:
+            raise RuntimeError(f"zip rows out of order: got position {p}, expected {stream.done}")
+        rows.append(np.arange(lo, hi, dtype=np.int64)); toks.append(stream.tok_np[p:hi - lo + p])
+        meta.append((stream, p, hi - lo)); stream.done += hi - lo
+    if not rows:
+        return
+    t = _tick()
+    dev = hidden_states.device
+    hr = torch.from_numpy(np.concatenate(rows)).pin_memory(); ht = torch.from_numpy(np.concatenate(toks)).pin_memory()
+    R, T = hr.to(dev, non_blocking=True), ht.to(dev, non_blocking=True)
+    out = []
+    for s in range(0, len(R), _ZROWS):
+        lg = logits_fn(hidden_states[R[s:s + _ZROWS]])
+        out.append(torch.stack(bounds_rows_block(lg, T[s:s + _ZROWS])))
+    _ZQ.append((torch.cat(out, 1) if len(out) > 1 else out[0], meta, (hr, ht)))
+    _tick("zip_defer", t)
+
+
+def _zip_flush():
+    """zip_defer: encode every queued step's bounds, in step order (each stream's rows arrive in order)."""
+    if not _ZQ:
+        return
+    B = torch.cat([b for b, _, _ in _ZQ], 1).cpu().numpy()
+    off = 0
+    for _, meta, _ in _ZQ:
+        for stream, p, n in meta:
+            _native.encode_bounds(stream.encoder._state, np.ascontiguousarray(B[0, off:off + n]),
+                                  np.ascontiguousarray(B[1, off:off + n]))
+            off += n
+    _ZQ.clear()
 
 
 # Speculative unzip (spec=k): vLLM's draft_model speculator verifies k drafted tokens per segment in one forward, but its
@@ -433,6 +512,7 @@ class _CDrafter:
         return _native.drafter_stats(self.cap)[1]
 
 
+_GPU = {"g": None, "d": None, "gslot": None}  # gpu-range: the batch's GpuRange (and GpuDrafter, request slot -> stream)
 _NREAL = {}  # skip_pad: request slot -> (stream, its token count at propose time, real drafts)
 
 
@@ -445,7 +525,12 @@ def _install_spec_hook():
     def propose(self, input_batch, *args, dummy_run=False, **kwargs):
         n, k = input_batch.num_reqs, self.num_speculative_steps
         out = self.draft_tokens[:n]
-        if dummy_run or _SPEC["drafter"] is None:
+        if dummy_run:
+            return out.zero_()
+        if _GPU["d"] is not None and _GPU["gslot"] is not None:  # gpu-draft: no host step
+            _GPU["d"].draft(_GPU["gslot"][input_batch.idx_mapping[:n]], out)
+            return out
+        if _SPEC["drafter"] is None:
             return out.zero_()
         t0 = _tick()
         arr = np.zeros((n, k), dtype=np.int64)
@@ -484,14 +569,117 @@ def _force_processor():
         def __init__(self, vllm_config, req_states):
             self.slots = {}
             self.prefill_len = req_states.prefill_len.np  # host copy, per request slot
+            # gpu-range: request slot -> stream index of _GPU["g"] (-1: none), edited on the host, sent when it changed
+            self.gslot = np.full(len(self.prefill_len), -1, dtype=np.int64)
+            self.gslot_gpu, self.gdirty, self.gkeep = None, True, []
 
         def add_request(self, req_idx, sampling_params):
             key = (sampling_params.extra_args or {}).get("ilogs_unzip")
             if key is None:
                 self.slots.pop(req_idx, None); _SLOT_STREAM.pop(req_idx, None)
+                if self.gslot[req_idx] != -1:
+                    self.gslot[req_idx] = -1; self.gdirty = True
                 return False
             self.slots[req_idx] = _SLOT_STREAM[req_idx] = _UNZIP[key]
+            self.gslot[req_idx] = getattr(_UNZIP[key], "gi", -1); self.gdirty = True
             return True
+
+        def _sync_gslot(self, dev):
+            if self.gdirty:  # pinned staging copy, kept alive for a few steps (adds happen only at admission)
+                h = torch.from_numpy(self.gslot.copy()).pin_memory()
+                if self.gslot_gpu is None:
+                    self.gslot_gpu = torch.empty(len(h), dtype=torch.int64, device=dev)
+                self.gslot_gpu.copy_(h, non_blocking=True); self.gkeep = self.gkeep[-7:] + [h]; self.gdirty = False
+            _GPU["gslot"] = self.gslot_gpu
+
+        def _live(self, ctx, dev):
+            """Per request: an unzip request past its prefill (the host test of apply, exact on the host arrays; the GPU
+            copy of prefill_len can lag for a request admitted this step), sent from pinned memory without blocking."""
+            im = ctx.idx_mapping_np
+            h = torch.from_numpy((self.gslot[im] >= 0) & (ctx.seq_lens_upper_bound_np[:len(im)] >= self.prefill_len[im])).pin_memory()
+            self.gkeep = self.gkeep[-7:] + [h]
+            return h.to(dev, non_blocking=True)
+
+        def apply_spec_gpu(self, logits, ctx, g):
+            """gpu-range with speculation: the verify step of apply_spec on the GPU. Draft j of a request is the input of
+            its row j + 1. One pass gives every row's draft interval, g.accept takes each request's drafts in order while
+            the code value lies inside (the exact decode test, so a draft is taken iff decoding the row would give it),
+            one search decodes each request's first untaken row (a mismatch or the bonus row), and every row of the
+            request is forced: taken rows to their drafts, the decoded row to its token, later rows to 0 (rejected).
+            One host copy per step remains: the host drafter needs the decoded tokens for its next proposal."""
+            t0 = _tick()
+            dev = logits.device
+            self._sync_gslot(dev)
+            em, lp, inp = ctx.expanded_idx_mapping, ctx.expanded_local_pos, ctx.input_ids
+            R, Q, V = logits.shape[0], len(ctx.idx_mapping_np), logits.shape[1]
+            r = torch.arange(R, device=dev)
+            s_row = self.gslot_gpu[em]
+            hasd = torch.zeros(R, dtype=torch.bool, device=dev)
+            hasd[:-1] = (em[1:] == em[:-1]) & (lp[1:] == lp[:-1] + 1)
+            d = torch.zeros_like(inp); d[:-1] = inp[1:]
+            # a draft row of a step that starts in the prefill holds the placeholder -1 (vLLM's rejection sampler):
+            # no draft there (the host path's interval for -1 is [0, 0), which never accepts)
+            hasd &= (s_row >= 0) & (d >= 0)
+            first = lp == 0
+            req = torch.cumsum(first, 0) - 1  # row -> its request
+            start = torch.zeros(Q + 1, dtype=torch.int64, device=dev).scatter_(0, torch.where(first, req, torch.full_like(req, Q)), r)[:Q]
+            s_req = s_row[start]
+            sc = s_req.clamp(min=0)
+            ok = self._live(ctx, dev) & (s_req >= 0) & (g.n[sc] < g.count[sc])
+            blo, bhi = bounds_rows_block(logits, d.clamp(0, V - 1))
+            nb = g.n[sc].clone()  # each stream's decoded tokens before this step
+            acc = g.accept(start, sc, ok, hasd, blo, bhi)
+            t = _tick("spec_bounds", t0)
+            ok2 = ok & (g.n[sc] < g.count[sc])
+            w, p = g.window(sc)
+            tokens, lo, hi = decode_rows_block(logits[start + acc], w, p)
+            g.narrow(sc, ok2, lo, hi)
+            a_row = acc[req]
+            forced = torch.where(lp < a_row, d, torch.where(lp == a_row, tokens[req], torch.zeros_like(d)))
+            cur = logits[r, forced]
+            logits[r, forced] = torch.where(ok[req], torch.full_like(cur, torch.finfo(logits.dtype).max), cur)
+            t = _tick("spec_waves", t)
+            g.record(s_row, nb[req] + lp, forced, ok[req] & (lp < a_row + ok2[req].long()))  # taken drafts + decoded token
+            if _GPU["d"] is not None:  # gpu-draft: no host copy
+                if PROFILE:
+                    PROF["unzip_steps"] += 1; PROF["spec_wave_count"] += 1
+                return logits
+            # the host drafter's view: each stream's taken drafts and decoded token
+            h = torch.cat([start, acc, ok2.long(), ok.long(), s_req, forced]).cpu().numpy()
+            hs, ha, hk2, hk, hq, hf = h[:Q], h[Q:2 * Q], h[2 * Q:3 * Q], h[3 * Q:4 * Q], h[4 * Q:5 * Q], h[5 * Q:]
+            for q in np.flatnonzero(hk):
+                st = g.streams[hq[q]]
+                st.tokens.extend(hf[hs[q]:hs[q] + ha[q] + int(hk2[q])].tolist())
+            _tick("spec_accept", t)
+            if PROFILE:
+                PROF["unzip_steps"] += 1; PROF["spec_wave_count"] += 1
+            return logits
+
+        def apply_gpu(self, logits, ctx, g):
+            """gpu-range: decode, narrow and force every row on the GPU; nothing here waits for the GPU. Rows of other
+            requests, rows still in chunked prefill (pos + 1 < prefill_len) and finished streams are left untouched."""
+            t0 = _tick()
+            self._sync_gslot(logits.device)
+            im = ctx.idx_mapping
+            s = self.gslot_gpu[im]
+            sc = s.clamp(min=0)
+            ok = self._live(ctx, logits.device) & (s >= 0) & (g.n[sc] < g.count[sc])
+            w, p = g.window(sc)
+            tokens, lo, hi = decode_rows_block(logits, w, p)
+            nb = g.n[sc].clone()
+            g.narrow(sc, ok, lo, hi)
+            g.record(sc, nb, tokens, ok)  # the forced-token log (checked against vLLM's output; gpu-draft reads it)
+            if g.spec and _GPU["d"] is None:  # a step where every request has one row (no drafts) under speculation: the drafter needs the tokens
+                h = torch.cat([ok.long(), sc, tokens]).cpu().numpy(); Q = len(tokens)
+                for q in np.flatnonzero(h[:Q]):
+                    g.streams[h[Q + q]].tokens.append(int(h[2 * Q + q]))
+            r = torch.arange(logits.shape[0], device=logits.device)
+            cur = logits[r, tokens]
+            logits[r, tokens] = torch.where(ok, torch.full_like(cur, torch.finfo(logits.dtype).max), cur)
+            _tick("unzip_gpu", t0)
+            if PROFILE:
+                PROF["unzip_steps"] += 1
+            return logits
 
         def apply(self, logits, ctx):
             # A request still in chunked prefill (prompt longer than this step's share of the token budget) gets a logits
@@ -499,6 +687,10 @@ def _force_processor():
             # A stream that already holds all its tokens is skipped too: with speculation, vLLM can schedule a request once
             # more after its last token (a step with no draft rows comes here, not to apply_spec), and decoding there
             # would read a token past the segment (job 2656093: 4,097 decoded tokens for a 4,096-token segment).
+            g = _GPU["g"]
+            if g is not None:
+                return self.apply_gpu(logits, ctx, g) if logits.shape[0] == len(ctx.idx_mapping_np) else \
+                    self.apply_spec_gpu(logits, ctx, g)
             seq = ctx.seq_lens_upper_bound_np
             rows = [(r, self.slots[int(s)]) for r, s in enumerate(ctx.idx_mapping_np)
                     if int(s) in self.slots and seq[r] >= self.prefill_len[int(s)]
@@ -658,17 +850,46 @@ def _read_varint(data, pos):
             return v, pos
 
 
+def _n3_greedy(cl, lens, segment, tau):
+    """Greedy eq-rounds cuts for one integer threshold tau: per text, a new segment starts when the marked tokens since
+    the last cut exceed tau or the segment reaches `segment` tokens. cl: per text, the cumulative marks as a list."""
+    out = []
+    for c, n in zip(cl, lens):
+        b, a = [0], 0
+        while a < n:
+            e = bisect.bisect_right(c, c[a] + tau) - 1
+            a = max(a + 1, min(e, a + segment, n))
+            b.append(a)
+        out.append(b)
+    return out
+
+
+def _n3_greedy_search(cs, lens, segment, target):
+    """The cuts of the smallest integer tau that gives at most `target` segments. The marks are integers, so greedy(tau)
+    equals greedy(floor(tau)) and this matches a bisection over real tau (fast-cuts, report 01b)."""
+    cl = [c.tolist() for c in cs]
+    lo, hi = -1, int(max(c[-1] for c in cl)) + 1  # count(hi) <= target always (one segment per `segment` tokens at most)
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if sum(len(b) - 1 for b in _n3_greedy(cl, lens, segment, mid)) <= target:
+            hi = mid
+        else:
+            lo = mid
+    return _n3_greedy(cl, lens, segment, hi)
+
+
 class VllmCoder:
     """compress_many / decompress_many code a list of texts in one vLLM batch each (all segments of all texts)."""
 
     def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
                  zn2_zip=False, zn2_unzip=False, host_batch=False, drafter="py", skip_pad=False, sparse_mask=False,
-                 n3=0.0, n3_k=8, runtime=None, **engine_kwargs):
+                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, runtime=None, **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
         every other segment. K = 0: independent segments with only the start token as context. spec=k: unzip verifies k
         n-gram drafted tokens per segment and step (_NgramDrafter, scope 'batch' or 'local'); not part of the format.
-        v2 options (see _OPT; same bytes): zn2_zip, zn2_unzip, host_batch, drafter ("py" or "c"), skip_pad, sparse_mask.
+        v2 options (see _OPT; same bytes): zn2_zip, zn2_unzip, host_batch, drafter ("py" or "c"), skip_pad, sparse_mask;
+        v3: fused_cdf (with zn2_zip / zn2_unzip: Triton block sums, ilogs/fused_cdf.py).
         n3 = f > 0: zip places segment boundaries (at most `segment` tokens each, about (1 + f) times as many segments) so
         that every segment needs about the same simulated speculative-unzip rounds with k = n3_k (N3); the boundaries are
         stored as segment token counts, so any decoder of this config reads them. runtime: extra vLLM engine options that
@@ -681,7 +902,8 @@ class VllmCoder:
         _install_zip_hook()
         self.segment, self.budget, self.prime, self.spec, self.spec_scope = segment, budget, prime, spec, spec_scope
         _OPT.clear(); _OPT.update(zn2_zip=zn2_zip, zn2_unzip=zn2_unzip, host_batch=host_batch, drafter=drafter,
-                                  skip_pad=skip_pad, sparse_mask=sparse_mask)
+                                  skip_pad=skip_pad, sparse_mask=sparse_mask, fused_cdf=fused_cdf, gpu_range=gpu_range,
+                                  zip_defer=zip_defer, gpu_draft=gpu_draft)
         self.n3, self.n3_k, self.n3_stats = n3, n3_k, None
         spec_kw = {}
         if spec:
@@ -735,25 +957,7 @@ class VllmCoder:
         target = round(sum(len(c) - 1 for c in uni) * (1 + self.n3))
         cs = [np.concatenate([[0], np.cumsum(marks[offs[i]:offs[i + 1]], dtype=np.int64)]) for i in range(len(lens))]
 
-        def greedy(tau):
-            out = []
-            for c, n in zip(cs, lens):
-                b = [0]
-                while b[-1] < n:
-                    a = b[-1]
-                    e = int(np.searchsorted(c, c[a] + tau, "right")) - 1
-                    b.append(max(a + 1, min(e, a + self.segment, n)))
-                out.append(b)
-            return out
-
-        lo, hi = 0.0, float(max(c[-1] for c in cs) + 1)
-        for _ in range(40):
-            mid = (lo + hi) / 2
-            if sum(len(b) - 1 for b in greedy(mid)) <= target:
-                hi = mid
-            else:
-                lo = mid
-        cand = greedy(hi)
+        cand = _n3_greedy_search(cs, lens, self.segment, target)
         s1, _ = sim(cand)
         self.n3_stats = dict(uniform_steps=int(s0), n3_steps=int(s1), uniform_segments=sum(len(c) - 1 for c in uni),
                              n3_segments=sum(len(c) - 1 for c in cand), used=bool(s1 < s0))
@@ -773,8 +977,12 @@ class VllmCoder:
                 params.append(self.SamplingParams(max_tokens=1, temperature=0.0, detokenize=False,
                                                   extra_args={"ilogs_zip": key}))
                 owners.append((i, key))
+        _ZQ.clear()
         if prompts:
             self.llm.generate(prompts, params, use_tqdm=False)
+        t = _tick()
+        _zip_flush()
+        _tick("zip_flush", t)
         out = [bytearray(MAGIC + self.fp + _varint(len(t))) for t in token_lists]
         for i, key in owners:
             st = _ZIP.pop(key)
@@ -831,9 +1039,30 @@ class VllmCoder:
                                               skip_special_tokens=False, extra_args={"ilogs_unzip": key}))
             owners.append((i, key))
         _NREAL.clear()
+        g = None
+        if _OPT.get("gpu_range") and not DEBUG and owners:
+            sts = [_UNZIP[key] for _, key in owners]
+            for gi, st in enumerate(sts):
+                st.gi = gi
+            g = gpu_range.GpuRange([(st.data, st.padding, st.count) for st in sts], "cuda")
+            g.streams, g.spec = sts, bool(self.spec)
+            if self.spec and _OPT.get("gpu_draft"):
+                _GPU["d"] = gpu_draft.GpuDrafter(g, self.spec, _NgramDrafter.ORDERS, self.start)
+        _GPU["g"] = g
         _SPEC["drafter"] = (None if not self.spec else _CDrafter(self.spec, self.start) if _OPT.get("drafter") == "c"
                             else _NgramDrafter(self.spec, self.spec_scope))
-        outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
+        try:
+            outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
+        finally:
+            _GPU["g"] = _GPU["d"] = None
+        if g is not None:
+            g.check()
+            logged = g.logged()  # every stream's forced tokens, from the GPU log
+            for (_, key), o in zip(owners, outs):
+                st = _UNZIP[key]
+                if self.spec and not _OPT.get("gpu_draft") and st.tokens != logged[st.gi]:
+                    raise RuntimeError("gpu-range: the host drafter's tokens differ from the GPU log")
+                st.tokens = logged[st.gi]  # compared with vLLM's output below
         if _SPEC["drafter"] is not None:
             self.spec_stats = dict(rounds=_SPEC["drafter"].rounds, proposed=_SPEC["drafter"].proposed)
         _SPEC["drafter"] = None

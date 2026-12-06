@@ -79,7 +79,9 @@ def recipe_config(recipe: str):
 
 def quant_cfg_fn(sets):
     """cfg_fn for load_recipe_model from 'field=expr' strings, evaluated with Q (Quantization), MQ (MatmulQuantization),
-    W4 / W8 (15 / 255-level weights), WL(L) (L-level weights, e.g. WL(7) = 3-bit codes -3..3), A8 (256-level activations), torch and cfg (the recipe's config) in scope"""
+    W4 / W8 (15 / 255-level weights), WL(L) (L-level weights, e.g. WL(7) = 3-bit codes -3..3), A8 (256-level activations), torch and cfg (the recipe's config) in scope.
+    An expression that uses WT(L, **opts) or TQ (qat_levels: L-level weights with code = round(w / s) for every L, incl.
+    ternary WT(3), and straight-through / scale options) also installs the qat_levels quantizer"""
     import dataclasses
     from pysrc.model import MatmulQuantization
     from pysrc.quantization import Quantization
@@ -92,5 +94,9 @@ def quant_cfg_fn(sets):
     def fn(cfg):
         env = dict(Q=Quantization, MQ=MatmulQuantization, W4=W4, W8=W8, A8=A8, torch=torch, cfg=cfg,
                    WL=lambda L: dataclasses.replace(W4, buckets=L))
+        if any('WT(' in kv or 'TQ(' in kv for kv in sets):
+            import qat_levels
+            qat_levels.install()
+            env.update(WT=qat_levels.WT, TQ=qat_levels.TQ)
         return dataclasses.replace(cfg, **{k: eval(v, env) for k, _, v in (kv.partition('=') for kv in sets)})
     return fn

@@ -1,0 +1,64 @@
+--- a/src/predictor.cpp	2026-12-06 04:34:42.231521173 +0000
++++ b/src/predictor.cpp	2026-12-06 04:34:42.298825529 +0000
+@@ -379,8 +379,7 @@
+   // allocated. Nothing after this point draws from rand(), so skipping the
+   // lstm's initialization does not shift any other model's random state.
+   byte_mixer_.emplace(1, manager_.bit_context_, vocab_,
+-      vocab_size, transformer_ ? nullptr :
+-      new Lstm(vocab_size, vocab_size, 200, 1, 128, 0.03, 10));
++      vocab_size, nullptr);  // no lstm: without the transformer the byte mixer carries the ppmd distribution
+ 
+   for (int i = 0; i < 2; ++i) {
+     layers_.emplace_back(sigmoid_,
+@@ -695,11 +694,12 @@
+         TransformerByteUpdate();
+       } else {
+         const std::valarray<float>& p = byte_model_->BytePredict();
++        float pv[256];
++        unsigned int k = 0;
+         for (unsigned int j = 0; j < 256; ++j) {
+-          byte_mixer_->SetInput(j,p[j]);
++          if (vocab_[j]) pv[k++] = p[j];
+         }
+-
+-        byte_mixer_->ByteUpdate();
++        byte_mixer_->SetProbs(pv);
+       }
+     } else {
+       // --load-transformer-probs: the ppmd and the transformer are not run;
+diff -ruN a/src/mixer/byte-mixer.cpp b/src/mixer/byte-mixer.cpp
+--- a/src/mixer/byte-mixer.cpp	2026-12-06 04:34:42.238043193 +0000
++++ b/src/mixer/byte-mixer.cpp	2026-12-06 04:34:42.302997683 +0000
+@@ -31,21 +31,3 @@
+   }
+   ByteModel::ByteUpdate();
+ }
+-
+-void ByteMixer::ByteUpdate() {
+-  inputs_ *= 2 / num_models_;
+-  lstm_->SetInput(inputs_);
+-  inputs_ = 0;
+-  const auto& output = lstm_->Perceive(byte_map_[byte_]);
+-  offset_ = 0;
+-  for (int i = 0; i < 256; ++i) {
+-    if (vocab_[i]) {
+-      probs_[i] = output[offset_];
+-      ++offset_;
+-    } else {
+-      probs_[i] = 0;
+-    }
+-  }
+-  offset_ = 0;
+-  ByteModel::ByteUpdate();
+-}
+diff -ruN a/src/mixer/byte-mixer.h b/src/mixer/byte-mixer.h
+--- a/src/mixer/byte-mixer.h	2026-12-06 04:34:42.241938891 +0000
++++ b/src/mixer/byte-mixer.h	2026-12-06 04:34:42.307418083 +0000
+@@ -12,7 +12,6 @@
+   ByteMixer(unsigned int num_models, const unsigned int& bit_context,
+       const std::vector<bool>& vocab, unsigned int vocab_size, Lstm* lstm);
+   void SetInput(int index, float val);
+-  void ByteUpdate();
+   // Sets the byte-level probability distribution directly (one float per
+   // vocabulary byte, in vocabulary order) instead of running the lstm.
+   void SetProbs(const float* vocab_probs);

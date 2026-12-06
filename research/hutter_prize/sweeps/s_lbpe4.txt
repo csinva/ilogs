@@ -1,0 +1,3 @@
+# s_lbpe4: raw (no dictionary) at the control's number of trained positions (64 x 29.32M / 43.67M = 43 epochs); lbpe_raw_s0 at 64 epochs beat lbpe_wrt by 0.045 but saw 49% more positions
+lbpe_raw43_s0	--epochs 43 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-raw --set vocabulary_size=199
+lbpe_raw43_s1	--epochs 43 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-raw --set vocabulary_size=199

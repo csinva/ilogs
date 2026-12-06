@@ -1,0 +1,2 @@
+# score04: rescore q04_win2048 at the window it was trained with (qat_train --score dropped --cfg-set)
+q04_win2048_w2048	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/qat/q04_win2048/model.tch --recipe training_recipes.cooldown --cfg-set 'window_size=2048'

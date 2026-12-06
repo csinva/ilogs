@@ -1,0 +1,53 @@
+--- a/src/readalike_prepr/self_extract.h	2026-12-06 04:45:47.409081971 +0000
++++ b/src/readalike_prepr/self_extract.h	2026-12-06 04:45:47.481631112 +0000
+@@ -4,6 +4,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <malloc.h>
++#include <unistd.h>
+ 
+ #include <string>
+ 
+@@ -175,7 +176,11 @@
+   RunSubprocess("./cmix -d .new_article_order.comp .new_article_order");
+ 
+ //  std::cout << "Decompressing dictionary..." << std::endl;
+-  RunSubprocess("./cmix -d .dict.comp .dict");
++  // The dictionary is coded like the enwik9 stream (cmix -n with the embedded
++  // transformer weights; the file is the dictionary followed by padding that
++  // gives it the enwik9 vocabulary), so the lstm is not needed anywhere.
++  RunSubprocess("./cmix -d .dict.comp .dict --transformer .tfweights");
++  if (truncate(".dict", kExpectedDictSize) != 0) exit(EXIT_FAILURE);
+   VerifyDictionary(".dict");
+   free(p1);
+   malloc_trim(0);
+@@ -215,13 +220,14 @@
+   fwrite(p1 + decmpressor_binary_size, header.dict_size, 1, fo);
+   fclose(fo);
+ 
+-  RunSubprocess("./archive9 -d .dict.comp_decomp .dict");//_decomp
+-  VerifyDictionary(".dict");
+-
+   fo = fopen(".tfweights", "wb");
+   fwrite(p1 + decmpressor_binary_size + header.dict_size, header.tf_weights_size, 1, fo);
+   fclose(fo);
+ 
++  RunSubprocess("./archive9 -d .dict.comp_decomp .dict --transformer .tfweights");
++  if (truncate(".dict", kExpectedDictSize) != 0) exit(EXIT_FAILURE);
++  VerifyDictionary(".dict");
++
+   fo = fopen(".ready4cmix_decomp", "wb");
+   fwrite(p1 + decmpressor_binary_size + header.dict_size + header.tf_weights_size, header.decomp_input_size, 1, fo);
+   fclose(fo);
+--- a/build_and_construct_comp.sh	2026-12-06 04:45:47.416447635 +0000
++++ b/build_and_construct_comp.sh	2026-12-06 04:45:47.485691756 +0000
+@@ -106,7 +106,8 @@
+ # building a selfextracting binary 
+ pushd $DIR
+ # creating a compressed version of dictionary
+-./cmix_orig -c $ROOT/dictionary/english.dic ./comp_dict
++# dictionary + padding (dictionary/english.dic.tfin, made by scripts/exact/make_dict_tfin.py), coded with the transformer
++./cmix_orig -n $ROOT/dictionary/english.dic.tfin ./comp_dict --transformer $ROOT/models/${TFWEIGHTS:-6m-q4-fp32.tfwc2}
+ # creating a compressed verions of a file with new order
+ ./cmix_orig -c $ROOT/src/readalike_prepr/data/new_article_order ./comp_order
+ # the transformer weights are already losslessly compressed (FX2TFWC2, made by

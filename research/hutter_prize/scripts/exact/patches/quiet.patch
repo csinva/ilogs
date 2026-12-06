@@ -1,0 +1,201 @@
+--- a/src/runner.cpp	2026-12-06 04:37:54.363838494 +0000
++++ b/src/runner.cpp	2026-12-06 04:37:54.535108964 +0000
+@@ -33,62 +33,7 @@
+ }
+ 
+ int Help() {
+-  printf("fx2-cmix\n");
+-  printf("Compress:\n");
+-  printf("    to compress enwik9: cmix -e enwik9 [output]\n");
+-  printf("    to create a header for hutter prize: cmix -h comp_dict_size comp_new_order_size decomp_input_size tf_weights_size\n");
+-  printf("    with dictionary:    cmix -c [dictionary] [input] [output]\n");
+-  printf("    without dictionary: cmix -c [input] [output]\n");
+-  printf("    no preprocessing:   cmix -n [input] [output]\n");
+-  printf("    only preprocessing: cmix -s [dictionary] [input] [output]\n");
+-  printf("                        cmix -s [input] [output]\n");
+-  printf("Decompress:\n");
+-  printf("    with dictionary:    cmix -d [dictionary] [input] [output]\n");
+-  printf("    without dictionary: cmix -d [input] [output]\n");
+-  printf("    to decompress enwik9: cmix (no arguments)\n");
+-  printf("Optional flags (compression modes -c, -n, -e, and argument-less\n");
+-  printf("enwik9 decompression, which must be given the same model-affecting\n");
+-  printf("flags as the -e run that produced the archive):\n");
+-  printf("    --ppmd-only                       run only the ppmd, no other model\n");
+-  printf("                                      (intended for --save-ppmd-probs)\n");
+-  printf("    --transformer-only                run only the ppmd and the transformer it\n");
+-  printf("                                      feeds, no other model (intended for\n");
+-  printf("                                      --save-transformer-probs); requires a mode\n");
+-  printf("                                      that runs the transformer: -e, argument-less\n");
+-  printf("                                      enwik9 decompression, or -c/-n with\n");
+-  printf("                                      --transformer\n");
+-  printf("    --bytes-only                      run no model at all; only preprocess and\n");
+-  printf("                                      write the --save-* files (compression only)\n");
+-  printf("    --save-ppmd-bytes <file>          write the lstm-vocabulary index of every\n");
+-  printf("                                      byte the ppmd processes (one byte each)\n");
+-  printf("                                      (compression only)\n");
+-  printf("    --save-article-boundaries <file>  write int32 offsets into the\n");
+-  printf("                                      --save-ppmd-bytes stream: 0, the offset of\n");
+-  printf("                                      the first byte after every article\n");
+-  printf("                                      separator, and the stream size (-e only)\n");
+-  printf("    --save-ppmd-probs <file>          write every probability distribution the\n");
+-  printf("                                      ppmd outputs, restricted to the lstm\n");
+-  printf("                                      vocabulary, as float16\n");
+-  printf("    --load-transformer-probs <file>   do not run the ppmd or the\n");
+-  printf("                                      transformer; replace the transformer's\n");
+-  printf("                                      distributions with the ones in <file> (same\n");
+-  printf("                                      format as --save-ppmd-probs); requires a mode\n");
+-  printf("                                      that runs the transformer: -e, argument-less\n");
+-  printf("                                      enwik9 decompression, or -c/-n with\n");
+-  printf("                                      --transformer\n");
+-  printf("    --save-transformer-probs <file>   write every distribution passed downstream\n");
+-  printf("                                      in place of the lstm's output (the\n");
+-  printf("                                      transformer's rows, and the ppmd's rows at\n");
+-  printf("                                      the article-start tokens the transformer\n");
+-  printf("                                      cannot predict) as float16, in the format of\n");
+-  printf("                                      --save-ppmd-probs; requires a mode that runs\n");
+-  printf("                                      the transformer: -e, argument-less enwik9\n");
+-  printf("                                      decompression, or -c/-n with --transformer\n");
+-  printf("    --transformer <weights>           (testing; -c, -n and -d only) replace the\n");
+-  printf("                                      lstm with the pretrained transformer, as -e\n");
+-  printf("                                      and argument-less decompression do with the\n");
+-  printf("                                      embedded weights; compression and\n");
+-  printf("                                      decompression must both use it or neither\n");
++  // usage text removed from the submission build (every packed byte counts twice in S)
+   return -1;
+ }
+ 
+@@ -117,13 +62,6 @@
+ };
+ 
+ [[noreturn]] void UsageError(const char* fmt, ...) {
+-  va_list args;
+-  va_start(args, fmt);
+-  fprintf(stderr, "cmix: invalid command line: ");
+-  vfprintf(stderr, fmt, args);
+-  fprintf(stderr, "\n\n");
+-  va_end(args);
+-  Help();
+   exit(1);
+ }
+ 
+@@ -199,119 +137,7 @@
+ // since the decompressor's models must match the compressor's); the ones that
+ // dump or replace the compressor's input have no counterpart there.
+ void ValidateExtractionOptions(const ExtractionOptions& options, char mode) {
+-  bool enwik9_decompression = mode == 0;
+-  // The options that name an existing file (the --save-* ones name files to be
+-  // created, so they are not checked here).
+-  if (!options.transformer.empty()) {
+-    RequireReadableFile("--transformer weights file", options.transformer);
+-  }
+-  if (!options.load_transformer_probs.empty()) {
+-    RequireReadableFile("--load-transformer-probs file",
+-        options.load_transformer_probs);
+-  }
+-  if (!options.transformer.empty()) {
+-    if (mode != 'c' && mode != 'n' && mode != 'd') {
+-      UsageError("--transformer can only be used with -c, -n or -d (-e and "
+-          "argument-less decompression use the embedded weights themselves)");
+-    }
+-    if (options.ppmd_only || options.bytes_only) {
+-      UsageError("--transformer cannot be combined with --ppmd-only or "
+-          "--bytes-only: those options do not run the model the transformer "
+-          "replaces");
+-    }
+-  }
+-  bool transformer_runs = mode == 'e' || enwik9_decompression ||
+-      (!options.transformer.empty() && (mode == 'c' || mode == 'n'));
+-  if (!options.save_transformer_probs.empty()) {
+-    if (!transformer_runs) {
+-      UsageError("--save-transformer-probs requires a mode that runs the "
+-          "transformer: -e, argument-less enwik9 decompression, or -c/-n with "
+-          "--transformer");
+-    }
+-    if (!options.load_transformer_probs.empty()) {
+-      UsageError("--save-transformer-probs cannot be used with "
+-          "--load-transformer-probs: the transformer is not run, so there are "
+-          "no distributions to save");
+-    }
+-  }
+-  if (!options.AnySet()) return;
+-  if (mode != 'c' && mode != 'n' && mode != 'e' && !enwik9_decompression) {
+-    UsageError("--ppmd-only, --transformer-only, --bytes-only, "
+-        "--save-ppmd-bytes, "
+-        "--save-article-boundaries, --save-ppmd-probs and "
+-        "--load-transformer-probs can only be used when compressing (-c, -n "
+-        "or -e) or when decompressing enwik9 (no arguments)");
+-  }
+-  if (enwik9_decompression) {
+-    if (options.bytes_only) {
+-      UsageError("--bytes-only cannot be used with argument-less enwik9 "
+-          "decompression: it runs no model, and without the models there is "
+-          "nothing to decode");
+-    }
+-    if (!options.save_ppmd_bytes.empty()) {
+-      UsageError("--save-ppmd-bytes can only be used when compressing (-c, -n "
+-          "or -e): it dumps the bytes the compressor feeds the ppmd");
+-    }
+-  }
+-  if (!options.save_article_boundaries.empty() && mode != 'e') {
+-    UsageError("--save-article-boundaries can only be used with -e: article "
+-        "boundaries are specific to the enwik9 preprocessing pipeline");
+-  }
+-  if (options.transformer_only && !transformer_runs) {
+-    UsageError("--transformer-only requires a mode that runs the "
+-        "transformer: -e, argument-less enwik9 decompression, or -c/-n with "
+-        "--transformer");
+-  }
+-  if (options.ppmd_only && options.bytes_only) {
+-    UsageError("--ppmd-only and --bytes-only cannot be used together");
+-  }
+-  if (options.transformer_only && options.ppmd_only) {
+-    UsageError("--transformer-only and --ppmd-only cannot be used together");
+-  }
+-  if (options.transformer_only && options.bytes_only) {
+-    UsageError("--transformer-only and --bytes-only cannot be used together");
+-  }
+-  if (!options.load_transformer_probs.empty()) {
+-    if (options.transformer_only) {
+-      UsageError("--load-transformer-probs cannot be used with "
+-          "--transformer-only: --load-transformer-probs replaces the "
+-          "transformer's output instead of running it");
+-    }
+-    if (options.ppmd_only) {
+-      UsageError("--load-transformer-probs cannot be used with --ppmd-only: "
+-          "--load-transformer-probs does not run the ppmd, while --ppmd-only "
+-          "runs only the ppmd");
+-    }
+-    if (options.bytes_only) {
+-      UsageError("--load-transformer-probs cannot be used with --bytes-only: "
+-          "--bytes-only runs no model, so there is nothing to feed the "
+-          "loaded probabilities to");
+-    }
+-    if (!options.save_ppmd_probs.empty()) {
+-      UsageError("--load-transformer-probs cannot be used with "
+-          "--save-ppmd-probs: the ppmd is not run when "
+-          "--load-transformer-probs is given, so there are no ppmd "
+-          "probabilities to save");
+-    }
+-    if (mode != 'e' && !enwik9_decompression && options.transformer.empty()) {
+-      UsageError("--load-transformer-probs replaces the transformer's output "
+-          "distributions, but this mode runs the lstm and not the "
+-          "transformer: use -e, argument-less enwik9 decompression, or -c/-n "
+-          "with --transformer");
+-    }
+-  }
+-  if (options.bytes_only) {
+-    if (!options.save_ppmd_probs.empty()) {
+-      UsageError("--save-ppmd-probs cannot be used with --bytes-only: the "
+-          "ppmd is not run with --bytes-only, so there are no probabilities "
+-          "to save");
+-    }
+-    if (options.save_ppmd_bytes.empty() &&
+-        options.save_article_boundaries.empty()) {
+-      UsageError("--bytes-only without --save-ppmd-bytes or "
+-          "--save-article-boundaries would produce no output at all");
+-    }
+-  }
++  // option cross-checks removed from the submission build; valid command lines behave the same
+ }
+ 
+ size_t getFileSize(const std::string& path) {

@@ -1,0 +1,15 @@
+# q07 (2026-12-06, user: try other lr schedules; pick the best of many seeds early). Whole stream (DATA=$R/train_data), continued QAT from the shipped checkpoint, 16 epochs like q02_e16_lrh (cosine, lr 1.25e-6: 0.90701).
+# (a) schedule shapes after the same 5% warmup: wsd = constant then 1-sqrt decay to 0 over the last 20% / 40%; linear = linear decay to 0.
+q07_wsd_lrh	--epochs 16 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --sched wsd --decay-frac 0.2
+q07_wsd_lr	--epochs 16 --lr 2.5e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --sched wsd --decay-frac 0.2
+q07_wsd40_lrh	--epochs 16 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --sched wsd --decay-frac 0.4
+q07_lin_lrh	--epochs 16 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --sched linear
+# (b) seed screen: q02_e16_lrh's exact schedule (horizon 16) with 8 data orders (seed 0 = q02_e16_lrh's order), stopped and scored at 4 epochs; the best is rerun for the full 16 epochs with its --data-seed (q07_full_s<k>; a QAT resume smoke test matched only to about 5e-4 per batch, while from-scratch resume matched to 3e-5)
+q07_s0	--epochs 4 --horizon 16 --data-seed 0 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s1	--epochs 4 --horizon 16 --data-seed 1 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s2	--epochs 4 --horizon 16 --data-seed 2 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s3	--epochs 4 --horizon 16 --data-seed 3 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s4	--epochs 4 --horizon 16 --data-seed 4 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s5	--epochs 4 --horizon 16 --data-seed 5 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s6	--epochs 4 --horizon 16 --data-seed 6 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score
+q07_s7	--epochs 4 --horizon 16 --data-seed 7 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score

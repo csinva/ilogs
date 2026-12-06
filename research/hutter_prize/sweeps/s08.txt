@@ -1,0 +1,4 @@
+# s08 (Fable brainstorm idea 1): is the record undertrained? whole stream (DATA=$R/train_data), bf16, train_6m schedule scaled to the epoch count. Baseline 16 epochs: W16_base12_s0-s2 (0.98281). Continuation: 64 more epochs from upstream's 320-epoch bf16 models/6m.tch at 1/4 of the peak lr (1e-3, cosine to 2.5%), against its own score 0.88284.
+W32_base12	--epochs 32
+W64_base12	--epochs 64
+C64_6m	--epochs 64 --init models/6m.tch --lr 1e-3 --warmup-mult 1 --warmup-frac 0.02

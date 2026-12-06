@@ -1,0 +1,5 @@
+# t01b_retry2: 4 lines of t01b_retry that ran out of GPU memory again at 2 per GPU; one run per GPU
+t01_m5_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '\.mlp\.=5' --level-blend 0.25
+t01_m7_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '\.mlp\.=7' --level-blend 0.25
+t01_mdn3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels 'mlp\.down=3:margin=0.485' --level-blend 0.25
+t01_mup3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels 'mlp\.up=3:margin=0.485' --level-blend 0.25

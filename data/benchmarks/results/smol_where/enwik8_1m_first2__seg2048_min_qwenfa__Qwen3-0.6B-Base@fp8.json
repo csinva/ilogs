@@ -1,0 +1,80 @@
+{
+ "profile": {
+  "zip_logits": 0.6835903525352478,
+  "zip_cdf": 3.127578806132078,
+  "zip_host": 0.5549016930162907,
+  "unzip_window": 0.6324763800948858,
+  "unzip_search": 3.6622613091021776,
+  "unzip_host": 0.7388057187199593,
+  "unzip_mask": 0.5294464081525803,
+  "unzip_steps": 2194.0,
+  "unzip_rows": 536433.0
+ },
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {},
+ "tag": "qwenfa",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8"
+ },
+ "load_s": 54.46115756034851,
+ "slurm_job": "2656356",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "0e1007e1ecefc1dee2046524f838741e63eed1a7b783fe9b528bb1d3bb88de19",
+   "segments": 129,
+   "zipped": 101403,
+   "ratio": 9.858702405254283,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "4101ece187e63ac278df71966258cbfcbf59cc2cc3ce442a9b5735c375c16e8f",
+   "segments": 134,
+   "zipped": 108983,
+   "ratio": 9.171467109549196,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 263,
+  "zip_s": 8.481766700744629,
+  "unzip_s": 42.87400221824646,
+  "zip_tok_per_s": 63245.432104717715,
+  "unzip_tok_per_s": 12511.848025508172,
+  "zip_mfu": 0.07673864360531976,
+  "unzip_mfu": 0.015181210951071594,
+  "roundtrip": true
+ }
+}

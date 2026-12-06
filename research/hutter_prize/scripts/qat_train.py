@@ -17,6 +17,10 @@ Speed: torch.compile with qat_compile_fix 'pre' (exact; upstream could not compi
 pack 2, no checkpointing, batched Muon. Resumable: <out>/ckpt.pt every --ckpt-every steps.
 Writes <out>/model.tch (state dict of the quantize config, loadable by the cooldown recipe with the same --cfg-set),
 <out>/train.jsonl, <out>/result.json (args, bytes of the deployed weights from pysrc.model.transformer_parameter_counts).
+Cluster experiments (off by default; clus_delta.py, sweeps/c01*.txt): --articles, --eval-articles, --eval-init, --delta
+and --train-only as in train_scratch.py. The article sets are scored in this process with the training config (bf16
+activations; the cooldown recipe that --score uses has fp32 activations), before and after training, so the gain is
+paired. Delta parameters are left unquantized here (their bytes are counted as int4).
 Run from the upstream work dir:  python qat_train.py --data DIR --out DIR [--epochs E] [--cfg-set k=expr ...]
 """
 import argparse, dataclasses, json, math, os, sys, time
@@ -40,10 +44,16 @@ p.add_argument('--data', required=True)
 p.add_argument('--out', required=True)
 p.add_argument('--init', default='models/6m.tch')
 p.add_argument('--cfg-set', action='append', default=[])
+p.add_argument('--horizon', type=float, default=0, help='schedule and data length in epochs (default ceil(--epochs)); with --epochs < --horizon the run stops early inside the longer schedule and another run can resume it with --resume-from (seed screens)')
+p.add_argument('--data-seed', type=int, default=0, help='seed of the epoch permutations (0 = upstream order)')
+p.add_argument('--resume-from', default='', help='start from this ckpt.pt (another run stopped early with the same --horizon) when --out has none')
 p.add_argument('--epochs', type=float, default=8)
 p.add_argument('--lr', type=float, default=2.5e-6)
 p.add_argument('--warmup-mult', type=float, default=10.0)
 p.add_argument('--final-mult', type=float, default=1.0)
+p.add_argument('--sched', default='cos', choices=['cos', 'wsd', 'linear'], help='after warmup: cos = cosine warmup-mult -> final-mult; linear = linear warmup-mult -> final-mult; wsd = hold warmup-mult, then decay to final-mult over the last --decay-frac')
+p.add_argument('--decay-frac', type=float, default=0.2, help='wsd: fraction of the run spent decaying')
+p.add_argument('--decay-shape', default='sqrt', choices=['sqrt', 'linear'], help='wsd decay: 1-sqrt (Hagele et al. 2024) or linear')
 p.add_argument('--warmup-frac', type=float, default=0.0, help='linear warmup from 0 over this fraction (continued QAT: fresh optimizer state)')
 p.add_argument('--init-steps', type=int, default=256)
 p.add_argument('--distill', type=float, default=0.0)
@@ -55,9 +65,27 @@ p.add_argument('--log-every', type=int, default=50)
 p.add_argument('--no-compile', action='store_true')
 p.add_argument('--clamp-latent', type=float, default=0, help='on a fresh start, clamp every quantized weight to +-K steps of its kept scale (K=7 with a wider grid keeps the 15-level function exactly)')
 p.add_argument('--scale-mult', action='append', default=[], help="REGEX=F: on a fresh start, multiply every *.quantize_weight.scale whose name matches REGEX by F (re-fit the kept 15-level steps to fewer levels)")
+p.add_argument('--rate-lambda', type=float, default=0.0, help='qat_extras: rate term, nats/token per int4 weight bit (true exchange rate 3.1e-9)')
+p.add_argument('--osc-freeze', default='', help="qat_extras: 'A:B' freeze weights whose oscillation frequency exceeds a threshold annealed from A to B")
+p.add_argument('--osc-ema', type=float, default=0.02, help='qat_extras: EMA momentum of the oscillation frequency and of the codes')
+p.add_argument('--freeze-bias', type=float, default=0.0, help='qat_extras: shift the rounding threshold of a frozen weight by this much toward the cheaper code')
+p.add_argument('--osc-damp', type=float, default=0.0, help='qat_extras: oscillation damping, final RMS relative to the loss gradient per tensor')
+p.add_argument('--osc-log', action='store_true', help='qat_extras: only log oscillation statistics')
+p.add_argument('--ema-decay', type=float, default=0.0, help='qat_extras: keep an EMA of the parameters (decay per step); saved as model_ema.tch and scored too')
+p.add_argument('--ema-start', type=float, default=0.5, help='fraction of the run where the EMA starts')
+p.add_argument('--swa-frac', type=float, default=0.0, help='qat_extras: save the average of the parameters over this last fraction of the steps')
+p.add_argument('--levels', action='append', default=[], help="qat_levels: 'REGEX=L' or 'REGEX=L0@F0,L1@F1[:opts]' weight levels (3 = ternary) of the matching sites, with a schedule over the run")
+p.add_argument('--level-blend', type=float, default=0.0, help='qat_levels: after each level switch, blend from the old to the new quantizer over this fraction of the run')
 p.add_argument('--score', action='store_true', help='at the end, score <out>/model.tch on --data with the cooldown recipe (score_model.py)')
+p.add_argument('--articles', default='', help='clusters: train on these articles only (.npy of indices into article-boundaries.int32)')
+p.add_argument('--eval-articles', action='append', default=[], help="clusters: final evaluation on these article sets, 'FILE', 'NAME=FILE' or 'all' (repeatable; default the training set)")
+p.add_argument('--eval-init', action='store_true', help='clusters: also evaluate the sets before training (paired gain in result.json)')
+p.add_argument('--delta', action='append', default=[], help="clus_delta: 'REGEX:lora=R' or 'REGEX:bias' on the matching linear / embedding modules")
+p.add_argument('--train-only', default='', help='clus_delta: only parameters whose name matches this regex are trained')
 args = p.parse_args()
+HZ = int(math.ceil(args.horizon or args.epochs)); assert args.epochs <= HZ
 os.makedirs(args.out, exist_ok=True)
+clus = bool(args.articles or args.eval_articles or args.eval_init or args.delta or args.train_only)
 torch.manual_seed(0)
 dev = torch.device('cuda'); torch.cuda.set_device(0)
 fastpath.tile_rope()
@@ -69,7 +97,8 @@ cfg_fn = quant_cfg_fn(args.cfg_set)
 
 
 CK = f'{args.out}/ckpt.pt'
-ck = torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK) else None
+ck = (torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK)
+      else torch.load(args.resume_from, map_location=dev) if args.resume_from else None)
 model = load_recipe_model('training_recipes.quantize', args.init, dev, cfg_fn=cfg_fn)  # non-strict, as the recipe
 model.train()
 teacher = None
@@ -80,9 +109,11 @@ if args.distill > 0:
 
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
-          epochs=int(math.ceil(args.epochs)), micro_batch_tokens=131072, gradient_accumulation_steps=8,
+          epochs=HZ, data_seed=args.data_seed, micro_batch_tokens=131072, gradient_accumulation_steps=8,
           max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1)
-stop_frac = args.epochs / math.ceil(args.epochs)
+if args.articles:
+    kw['articles_file'] = args.articles
+stop_frac = args.epochs / HZ
 
 
 def fwd(m, mb, **k):
@@ -136,11 +167,17 @@ if not ck and args.scale_mult:
 
 
 def sched(f):
-    f = min(f / stop_frac, 1.0)
+    f = min(f / (1.0 if args.horizon else stop_frac), 1.0)  # --horizon: the schedule spans the horizon
     if f < args.warmup_frac:
         return args.warmup_mult * f / args.warmup_frac
     f = (f - args.warmup_frac) / (1 - args.warmup_frac)
-    t = (math.cos(f * math.pi) + 1) / 2
+    if args.sched == 'linear':
+        t = 1 - f
+    elif args.sched == 'wsd':
+        d = max(0.0, (f - (1 - args.decay_frac)) / args.decay_frac)
+        t = 1 - (math.sqrt(d) if args.decay_shape == 'sqrt' else d)
+    else:
+        t = (math.cos(f * math.pi) + 1) / 2
     return t * args.warmup_mult + (1 - t) * args.final_mult
 
 
@@ -148,14 +185,47 @@ ocfg = OptimizerConfig(learning_rate_multiplier_schedule=sched,
                        second_order_config=MuonConfig(base_learning_rate=args.lr, weight_decay=0.1, momentum=0.95,
                                                       adjust_lr_fn='match_rms_adamw'),
                        adamw_config=AdamWConfig(base_learning_rate=args.lr, weight_decay=0.01, betas=(0.95, 0.99)))
+delta_list, evals_init = [], None
+if clus:  # deltas are added after the scales are initialised (the init passes run the plain model)
+    import clus_delta
+    delta_list = clus_delta.add(model, args.delta) if args.delta else []
+    model.to(dev)
+    if args.train_only:
+        print(f'training only {len(clus_delta.freeze(model, args.train_only))} parameter tensors', flush=True)
 opt = O.make_optimizers(model, ocfg)
 fastpath.use_batched_muon(opt)
+if clus:
+    clus_delta.trim(opt)
+    eval_names = clus_delta.parse_sets(args.articles, args.eval_articles)
+    EI = f'{args.out}/eval_init.json'
+    if args.eval_init:
+        if os.path.exists(EI):
+            evals_init = json.load(open(EI))
+        else:
+            evals_init = clus_delta.eval_sets(model, kw, eval_names, dev, args.pack, max(args.workers, 6), fwd=lambda mb: fwd(model, mb))
+            json.dump(evals_init, open(EI, 'w'))
+            model.train()
 start_step = 0
 prev_elapsed = 0.0
 if ck:
     model.load_state_dict(ck['model']); opt.second_order.load_state_dict(ck['muon']); opt.adamw.load_state_dict(ck['adamw'])
     start_step, prev_elapsed = ck['step'], ck['elapsed_s']
     print(f'resumed from step {start_step}', flush=True)
+lv = None
+if args.levels:  # level schedule (qat_levels): switches due at fraction 0 are applied here, before the first step
+    import qat_levels
+    lv = qat_levels.Levels(model, args.levels, args.level_blend)
+    if ck:
+        lv.load_state_dict(ck['levels'])
+    else:
+        lv.step(0.0)
+ex = None
+if args.rate_lambda or args.osc_freeze or args.osc_damp or args.osc_log or args.swa_frac or args.ema_decay:
+    import qat_extras
+    assert not (lv and lv.has_off), 'qat_extras options need every site quantized for the whole run (no 0 in --levels)'
+    ex = qat_extras.Extras(model, args)
+    if ck:
+        ex.load_state_dict(ck['extras'])
 
 
 def loss_fn(m, mb):
@@ -183,6 +253,8 @@ it = iter(data)
 for batch in it:
     if batch.fraction_done > stop_frac + 1e-9:
         break
+    if lv and lv.step(batch.fraction_done / stop_frac) and not args.no_compile:
+        torch._dynamo.reset(); step_fn = torch.compile(loss_fn)  # the quantizers changed
     lrs = opt.update_learning_rate_schedule(fraction_done=batch.fraction_done)
     tot_ce, unmasked = 0.0, 0
     for mb in batch.micro_batches:
@@ -190,20 +262,40 @@ for batch in it:
         loss, ce = (out, out.detach()) if teacher is None else out
         (loss / data.gradient_accumulation_steps).backward()
         tot_ce += ce; unmasked += mb.loss_mask.sum(); toks += mb.input_tokens.numel()
+    if ex:
+        ex.pre_step(batch.fraction_done / stop_frac, float(unmasked), data.gradient_accumulation_steps)
     opt.step(); opt.zero_grad()
+    if ex:
+        ex.post_step(batch.fraction_done / stop_frac)
     if step == start_step + 20:
         torch.cuda.synchronize(); t_meas, toks_meas = time.perf_counter(), toks
     if step % args.log_every == 0 or batch.is_last:
         rec = dict(step=step, frac=batch.fraction_done / stop_frac, lr_mult=lrs.multiplier, loss=float(tot_ce / unmasked))
+        if ex:
+            rec.update(ex.log())
+        if lv:
+            rec.update(lv.log())
         log.write(json.dumps(rec) + '\n'); log.flush(); print(json.dumps(rec), flush=True)
     step += 1
     if args.ckpt_every and step % args.ckpt_every == 0 and not batch.is_last:
         torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
-                        elapsed_s=prev_elapsed + time.perf_counter() - t_start), CK + '.tmp')
+                        elapsed_s=prev_elapsed + time.perf_counter() - t_start, **(dict(extras=ex.state_dict()) if ex else {}),
+                        **(dict(levels=lv.state_dict()) if lv else {})), CK + '.tmp')
         os.replace(CK + '.tmp', CK)
 torch.cuda.synchronize()
 t_end = time.perf_counter()
+if args.epochs < HZ:  # stopped early inside --horizon: keep the exact state for --resume-from
+    torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
+                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, **(dict(extras=ex.state_dict()) if ex else {}),
+                    **(dict(levels=lv.state_dict()) if lv else {})), CK)
+ex_res = ex.finalize() if ex else {}
+if lv:
+    lv.finish(model)
+elif 'qat_levels' in sys.modules:
+    sys.modules['qat_levels'].sync_scales(model)  # WT(...) sites from --cfg-set
 torch.save(model.state_dict(), f'{args.out}/model.tch')
+if ex is not None and ex.ema is not None:
+    torch.save(ex.ema_state_dict(), f'{args.out}/model_ema.tch')
 try:
     it.close()
 except Exception as e:
@@ -213,6 +305,17 @@ res = dict(vars(args), steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            tokens_per_s=(toks - toks_meas) / (t_end - t_meas) if t_meas else float('nan'),
            weight_bytes=counts.total.bytes, weight_bits_hist={str(c.bits_per_parameter): c.n_parameters for c in counts.total.counts}, params=sum(q.numel() for q in model.parameters()),
            job=os.environ.get('SLURM_JOB_ID', ''))
+try:  # weight_bytes is nominal (log2(levels) bits per weight); int4_code_bytes is the entropy of the deployed codes
+    import qat_extras
+    res.update(qat_extras.int4_code_stats(model), **ex_res)
+    if 'qat_levels' in sys.modules:  # one code model per level count (int4_code_bytes pools all sites in one)
+        res.update(sys.modules['qat_levels'].level_code_stats(model))
+except Exception as e:
+    print('int4_code_stats:', repr(e), flush=True)
+if clus:  # article sets, in this process (bf16 activations, as trained)
+    evals = clus_delta.eval_sets(model, kw, eval_names, dev, args.pack, max(args.workers, 6), fwd=lambda mb: fwd(model, mb))
+    res.update(clus_delta.summary(evals, evals_init, clus_delta.delta_stats(model)), deltas=delta_list)
+    res['nats_per_token'] = next(iter(evals.values()))['nats_per_token']
 print('RESULT ' + json.dumps(res, default=str), flush=True)
 # result.json marks the run done for the sweep launcher: written after scoring, so a preemption during scoring reruns it
 write_result = lambda: json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1, default=str)
@@ -223,9 +326,18 @@ if args.score:
            '--out', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'results', 'score.jsonl')]
     for c in args.cfg_set:
         cmd += ['--cfg-set', c]
+    for c in args.levels:
+        cmd += ['--levels', c]
+    for c in args.delta:
+        cmd += ['--delta', c]
+    if args.articles:
+        cmd += ['--articles', args.articles]
     log.close()
     del opt, data, it, step_fn, model, teacher
     import gc; gc.collect(); torch.cuda.empty_cache()
     subprocess.run(cmd, check=False)
+    if os.path.exists(f'{args.out}/model_ema.tch'):
+        ce = list(cmd); ce[ce.index('--checkpoint') + 1] = f'{args.out}/model_ema.tch'; ce[ce.index('--tag') + 1] += '_ema'
+        subprocess.run(ce, check=False)
 write_result()
 os._exit(0)

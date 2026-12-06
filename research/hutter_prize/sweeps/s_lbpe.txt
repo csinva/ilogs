@@ -1,0 +1,16 @@
+# s_lbpe (learned segmentation replacing WRT, Fable 5.2 design): the 9,286 articles of data-5 re-encoded from the cleaned text by scripts/make_lbpe_data.py, PPMd priors recomputed per arm by cmix -n --ppmd-only; 64 epochs from scratch. wrt = control rebuilt through the same pipeline (symbols identical to data-5), raw = no dictionary, wfreq = english.dic recoded by frequency, wsub = english.dic + 4,365 learned pieces, wphr = english.dic + 4,365 phrases, lsub = BPE over words (44,880 entries), bpe = GPT-style BPE of the raw text (bpe88 = same at the control's number of trained positions). Compare eval_nats / 29,321,929 + meta.json dict_nats_equiv (scripts/lbpe_collect.py). Pass: mean better than wrt by >= 0.0124 and > 2 seed sd.
+lbpe_wrt_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wrt --set vocabulary_size=205
+lbpe_wrt_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wrt --set vocabulary_size=205
+lbpe_wrt_s2	--epochs 64 --seed 2 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wrt --set vocabulary_size=205
+lbpe_raw_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-raw --set vocabulary_size=199
+lbpe_wfreq_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wfreq --set vocabulary_size=205
+lbpe_wfreq_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wfreq --set vocabulary_size=205
+lbpe_wsub_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wsub --set vocabulary_size=206
+lbpe_wsub_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wsub --set vocabulary_size=206
+lbpe_wphr_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wphr --set vocabulary_size=205
+lbpe_wphr_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-wphr --set vocabulary_size=205
+lbpe_lsub_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-lsub --set vocabulary_size=205
+lbpe_lsub_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-lsub --set vocabulary_size=205
+lbpe_bpe_s0	--epochs 64 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-bpe --set vocabulary_size=228
+lbpe_bpe_s1	--epochs 64 --seed 1 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-bpe --set vocabulary_size=228
+lbpe_bpe88_s0	--epochs 88 --seed 0 --pack 2 --data /data20/chandan.singh/hutter/data-lbpe-bpe --set vocabulary_size=228

@@ -1,0 +1,27 @@
+--- a/src/coder/encoder.cpp	2026-12-06 04:32:07.203830638 +0000
++++ b/src/coder/encoder.cpp	2026-12-06 04:32:14.985906700 +0000
+@@ -1,4 +1,8 @@
+ #include "encoder.h"
++#include <stdio.h>
++#include <stdlib.h>
++// measurement only: histogram of the discretized probability by coded bit
++static unsigned long long g_hist[65536][2];
+ 
+ Encoder::Encoder(std::ofstream* os, Predictor* p) : os_(os), x1_(0),
+     x2_(0xffffffff), p_(p) {}
+@@ -13,6 +17,7 @@
+ 
+ void Encoder::Encode(int bit) {
+   const unsigned int p = Discretize(p_->Predict());
++  ++g_hist[p & 65535][bit ? 1 : 0];
+   const unsigned int xmid = x1_ + ((x2_ - x1_) >> 16) * p +
+       (((x2_ - x1_) & 0xffff) * p >> 16);
+   if (bit) {
+@@ -36,6 +41,7 @@
+     x2_ = (x2_ << 8) + 255;
+   }
+   WriteByte(x2_ >> 24);
++  if (const char* hp = getenv("ENC_HIST")) { FILE* hf = fopen(hp, "wb"); fwrite(g_hist, sizeof(g_hist), 1, hf); fclose(hf); }
+ 
+   auto* data = reinterpret_cast<const char*>(out_.data());
+   os_->write(data, out_.size());

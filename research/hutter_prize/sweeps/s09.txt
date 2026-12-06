@@ -1,0 +1,10 @@
+# s09 (2026-12-06, user: train many seeds, pick the best after a short run, continue only that one). Whole stream (DATA=$R/train_data), bf16 from scratch with the record's train_6m schedule over 320 epochs (--horizon 320; warmup 20% from 8x, cosine to 0.025), init seed and data order = k (k = 0: upstream's order), stopped at 32 epochs (10%) and evaluated on the whole stream.
+# The best seed is resumed to 320 epochs (s09_cont_s<k>: --epochs 320 --horizon 320 --resume-from <run>/ckpt.pt), then quantized (upstream quantize recipe) and compared with 6m.tch (0.8828 bf16) and the shipped int4 model.
+s09_s0	--epochs 32 --horizon 320 --seed 0 --data-seed 0
+s09_s1	--epochs 32 --horizon 320 --seed 1 --data-seed 1
+s09_s2	--epochs 32 --horizon 320 --seed 2 --data-seed 2
+s09_s3	--epochs 32 --horizon 320 --seed 3 --data-seed 3
+s09_s4	--epochs 32 --horizon 320 --seed 4 --data-seed 4
+s09_s5	--epochs 32 --horizon 320 --seed 5 --data-seed 5
+s09_s6	--epochs 32 --horizon 320 --seed 6 --data-seed 6
+s09_s7	--epochs 32 --horizon 320 --seed 7 --data-seed 7

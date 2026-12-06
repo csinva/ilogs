@@ -28,6 +28,16 @@ VERSIONS = {
                                     gpu_memory_utilization=0.92,
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+    # ilogs-gpu-v2 with the same bytes, faster on the same GPU (report 01b): fused-cdf (Triton CDF kernels), zip-defer (zip
+    # bounds of all streams per step, kept on the GPU), gpu-range (the range decoder on the GPU) and gpu-draft (the n-gram
+    # drafter on the GPU), so no zip or unzip step waits for the host; fast-cuts (eq-rounds cuts in 0.1 s) is always on.
+    "ilogs-gpu-v3": dict(kind="gpu", model="Qwen/Qwen3-0.6B-Base", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.25,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True,
+                                    gpu_memory_utilization=0.92,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
 }
 
 

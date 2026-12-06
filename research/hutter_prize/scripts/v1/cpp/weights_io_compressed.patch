@@ -1,0 +1,161 @@
+--- /data20/chandan.singh/hutter/build/v1/src_tree/cpp_infer/src/weights_io_compressed.orig.cpp	2026-12-06 01:31:25.711143187 +0000
++++ /data20/chandan.singh/hutter/build/v1/src_tree/cpp_infer/src/weights_io_compressed.cpp	2026-12-06 01:31:25.750678442 +0000
+@@ -125,6 +125,9 @@
+   ENC_PLANE4 = 3,
+   ENC_ROPE_SIN = 4,
+   ENC_ROPE_COS = 5,
++  ENC_BF16_DELTA = 6,  // deltas of sorted bf16 bit patterns (wc3.py)
++  ENC_INT4_TIED = 7,   // int4 rows; rows with equal scale delta-coded while tied
++  ENC_F32_BF16 = 8,    // f32 tensor of bf16-representable values, upper 16 bits coded (v1, wc4.py)
+ };
+ 
+ // --- bit-exact host port of CUDA libdevice __nv_sinf/__nv_cosf --------------
+@@ -218,6 +221,8 @@
+ }
+ 
+ // --- adaptive binary range decoder (LZMA-style, 11-bit probs, shift-5) ------
++// v1: the int4 code model uses 16-bit probabilities and shift 9 (kInt4PB, kInt4SH)
++const int kInt4PB = 16, kInt4SH = 9;
+ 
+ struct BinDecoder {
+   const uint8_t* p;
+@@ -230,17 +235,17 @@
+     for (int i = 0; i < 4; i++) code = (code << 8) | byte();
+   }
+   uint8_t byte() { return p < end ? *p++ : 0; }
+-  int decode_bit(uint16_t* prob) {
+-    uint32_t bound = (range >> 11) * *prob;
++  int decode_bit(uint16_t* prob, int pb, int sh) {
++    uint32_t bound = (range >> pb) * *prob;
+     int bit;
+     if (code < bound) {
+       range = bound;
+-      *prob = uint16_t(*prob + ((2048 - *prob) >> 5));
++      *prob = uint16_t(*prob + (((1u << pb) - *prob) >> sh));
+       bit = 0;
+     } else {
+       code -= bound;
+       range -= bound;
+-      *prob = uint16_t(*prob - (*prob >> 5));
++      *prob = uint16_t(*prob - (*prob >> sh));
+       bit = 1;
+     }
+     while (range < (1u << 24)) {
+@@ -250,9 +255,11 @@
+     return bit;
+   }
+   // probs: (1 << nbits) entries, indices 1.. used
+-  uint32_t decode_tree(uint16_t* probs, int nbits) {
++  __attribute__((noinline)) uint32_t decode_tree(uint16_t* probs, int nbits,
++                                                 int pb = 11, int sh = 5) {
+     uint32_t node = 1;
+-    for (int k = 0; k < nbits; k++) node = (node << 1) | decode_bit(&probs[node]);
++    for (int k = 0; k < nbits; k++)
++      node = (node << 1) | decode_bit(&probs[node], pb, sh);
+     return node - (1u << nbits);
+   }
+ };
+@@ -267,15 +274,23 @@
+   std::vector<uint16_t> bf16_hi;  // byte tree
+   std::vector<uint16_t> bf16_lo;  // hi byte -> byte tree
+   std::vector<uint16_t> plane;    // 4 byte trees (byte position mod 4)
++  std::vector<uint16_t> f16;      // ENC_F32_BF16: hi byte tree, then hi byte -> lo byte tree
++  uint16_t delta[16];             // ENC_BF16_DELTA tree (15 = escape)
++  uint16_t tie[4][16];            // ENC_INT4_TIED trees, column 0, 1, 2, >=3
+ 
+   ModelsV2()
+       : meta(256 * 256, 1024),
+         name(size_t(65536) * 256, 1024),
+         raw(256, 1024),
+-        int4(16, 1024),
++        int4(16, 1u << (kInt4PB - 1)),
+         bf16_hi(256, 1024),
+         bf16_lo(256 * 256, 1024),
+-        plane(4 * 256, 1024) {}
++        plane(4 * 256, 1024),
++        f16(257 * 256, 1024) {
++    for (int i = 0; i < 16; i++) delta[i] = 1024;
++    for (int i = 0; i < 4; i++)
++      for (int j = 0; j < 16; j++) tie[i][j] = 1024;
++  }
+ };
+ 
+ WeightsFile load_v2(Reader& r, const char* path) {
+@@ -291,6 +306,7 @@
+ 
+   WeightsFile wf;
+   wf.tensors.reserve(n_tensors);
++  std::vector<uint16_t> tie_src, new_src;  // scales of the previous entry
+   for (uint32_t i = 0; i < n_tensors; i++) {
+     uint32_t name_len = get_meta();
+     std::string name(name_len, '\0');
+@@ -320,13 +336,59 @@
+     t.data.resize(bytes);
+     uint8_t encoding = get_meta();
+ 
++    new_src.clear();
+     switch (encoding) {
++      case ENC_BF16_DELTA: {
++        if (t.dtype != DT_BF16) die("%s: %s: bad delta tensor", path, name.c_str());
++        uint16_t* out = reinterpret_cast<uint16_t*>(t.data.data());
++        uint32_t prev = 0;
++        for (size_t k = 0; k < numel; k++) {
++          uint32_t d = dec.decode_tree(m.delta, 4);
++          if (d < 15) {
++            prev += d;
++          } else {
++            uint32_t hi = dec.decode_tree(m.bf16_hi.data(), 8);
++            prev = (hi << 8) | dec.decode_tree(&m.bf16_lo[hi * 256], 8);
++          }
++          out[k] = uint16_t(prev);
++        }
++        new_src.assign(out, out + numel);
++        break;
++      }
++      case ENC_F32_BF16: {
++        if (t.dtype != DT_F32) die("%s: %s: bad f32-bf16 tensor", path, name.c_str());
++        uint32_t* out = reinterpret_cast<uint32_t*>(t.data.data());
++        for (size_t k = 0; k < numel; k++) {
++          uint32_t hi = dec.decode_tree(m.f16.data(), 8);
++          out[k] = ((hi << 8) | dec.decode_tree(&m.f16[(hi + 1) * 256], 8)) << 16;
++        }
++        break;
++      }
++      case ENC_INT4_TIED: {
++        if (t.dtype != DT_I8 || ndim != 2 || tie_src.size() != t.shape[0])
++          die("%s: %s: bad tied tensor", path, name.c_str());
++        int8_t* out = reinterpret_cast<int8_t*>(t.data.data());
++        size_t cols = t.shape[1];
++        for (size_t r2 = 0; r2 < t.shape[0]; r2++) {
++          bool tied = r2 > 0 && tie_src[r2] == tie_src[r2 - 1];
++          for (size_t j = 0; j < cols; j++, out++) {
++            if (tied) {
++              int d = int(dec.decode_tree(m.tie[j < 3 ? j : 3], 4));
++              *out = int8_t(*(out - cols) + d);
++              tied = d == 0;
++            } else {
++              *out = int8_t(int(dec.decode_tree(m.int4.data(), 4, kInt4PB, kInt4SH)) - 7);
++            }
++          }
++        }
++        break;
++      }
+       case ENC_INT4: {
+         if (t.dtype != DT_I8) die("%s: %s: ENC_INT4 on dtype %u", path,
+                                   name.c_str(), unsigned(t.dtype));
+         int8_t* out = reinterpret_cast<int8_t*>(t.data.data());
+         for (size_t k = 0; k < numel; k++)
+-          out[k] = int8_t(int(dec.decode_tree(m.int4.data(), 4)) - 7);
++          out[k] = int8_t(int(dec.decode_tree(m.int4.data(), 4, kInt4PB, kInt4SH)) - 7);
+         break;
+       }
+       case ENC_BF16: {
+@@ -376,6 +438,8 @@
+             unsigned(encoding));
+     }
+ 
++    tie_src.swap(new_src);
++
+     if (!wf.tensors.emplace(name, std::move(t)).second)
+       die("%s: duplicate tensor %s", path, name.c_str());
+   }
