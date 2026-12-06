@@ -73,6 +73,7 @@ def section():
                          ("w2304_e8", "Window 2304, 8 epochs", W),
                          ("w2560_t2_e8", "Window 2560 + &lambda; x1.33, 8 epochs", W + "; plus " + R),
                          ("w2560_t2d_e8", "Window 2560 + &lambda; x2.0, 8 epochs", W + "; plus " + R),
+                         ("w2560_t2_e16", "Window 2560 + &lambda; x1.33, 16 epochs", W + "; plus " + R),
                          ("kd_e8", "Distillation from the cooled bf16 model during 8 epochs of QAT", "a teacher 0.059 bits/token better than the student"),
                          ("loop_e8", "One KDA layer repeated with shared weights, 8 epochs", "more compute without more weights"),
                          ("t1c", "QAT 16 epochs from the cooled bf16 state (L4)", G)]:
@@ -100,7 +101,7 @@ def section():
                    f"<td class=r>{_f(r[3])}</td><td class=r>{_f(r[4])}</td><td class=r>{_c(r[5])}</td><td>{r[6]}</td></tr>" for r in rows)
     v2 = [r for r in rows if "v2" in r[6]]
     v2b = sum(r[5] for r in v2) if v2 else 0.0
-    pending = [n for n in ["t1a_e16", "t1a_lo_e16", "t3_e16", "win2560_e8", "win3072_e4", "t2c_e8", "t2d_e8", "t2_e16", "w2304_e8", "w2560_t2_e8", "w2560_t2d_e8", "kd_e8", "loop_e8", "t1c"]
+    pending = [n for n in ["t1a_e16", "t1a_lo_e16", "t3_e16", "win2560_e8", "win3072_e4", "t2c_e8", "t2d_e8", "t2_e16", "w2304_e8", "w2560_t2_e8", "w2560_t2d_e8", "w2560_t2_e16", "kd_e8", "loop_e8", "t1c"]
                if n not in runs]
     bullet = (f"<li><b>Current goal (2026-12-06): cut cmix-neif 2.0 (S = {S0:,} B) by 2% (&le; {(S0 + GOAL) / 1e6:.2f} MB, "
               f"&minus;{-GOAL / 1e6:.2f} MB).</b> Status: v2 = neif2 + window 2560 with 4 epochs of QAT, estimated at "
