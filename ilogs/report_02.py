@@ -259,7 +259,8 @@ def render(st, b):
     n_na = tot["nonagentic_sessions"]
     rows2 = "".join(f"<tr><td>{html.escape(n)}</td><td>{html.escape(w)}</td></tr>" for n, w in C.SWARM_PROJECTS)
     rows3 = "".join(f'<tr><td><a href="{u}">{html.escape(n)}</a></td><td class=num>{html.escape(sz)}</td><td>{html.escape(l)}</td><td>{html.escape(r)}</td></tr>'
-                    for n, u, sz, l, r in C.CANDIDATES)
+                    for n, u, sz, l, r in C.CANDIDATES if u.rstrip("/") not in {v[1].rstrip("/") for v in C.TOKENIZER_ONLY.values()}
+                    and not n.startswith(("OpenBMB/ChatDev", "SwarmWorld replications", "risenlab/agentlogs")))  # downloaded later: Sec. 3.7
     excl = "".join(f"<li><b>{html.escape(n)}</b>: {html.escape(r)}</li>" for n, r in C.EXCLUDED)
 
     rows4 = []
@@ -526,6 +527,7 @@ overlap check of <a href="#sec-3-5">Sec. 3.5</a> runs on the rest without the bo
 would otherwise count as boilerplate); it drops {G_ov:,} more pages. {G["rows_kept"]:,} pages ({G["tokens"] / 1e9:.2f}B tokens) remain; the pilot samples
 {GEN_CAP / 1e9:.2f}B tokens of them, 0.25 times its agent-log tokens. FineWeb-Edu is not counted in the agent-log tables (<a href="#tab-2">Tables 2</a> to <a href="#tab-5">5</a>).</p></details>
 
+{tokonly_section()}
 <h2 id=sec-4>4. Fine-tuning pipeline</h2>
 <ul>
 <li><b>Training unit</b>: [EOS] + one coder segment (a session's tokens cut every 8,192 tokens from its start), exactly what <code>ilogs/vllm_coder.py</code> codes: the EOS token is the only context and positions start at 0. Units are packed into rows of 16,512 tokens (two full units fit); positions restart and attention is masked per unit, so a packed row trains the coder's own conditionals. Every segment token is a target.</li>
@@ -795,6 +797,34 @@ At step {h['step']:,} its depth-1 top-1 on agent logs is {h['valmix']['top1'][0]
 <div class=wide><table id=tab-25><caption><b>Table 25.</b> Draft head accuracy at step {h['step']:,} (teacher-forced, top-1 against the true token at draft depth 1, 4 and 8),
 mean accepted length of an 8-token draft, and the trunk's own next-token top-1 for reference.</caption>
 <thead><tr><th>evaluation data</th><th>depth 1</th><th>depth 4</th><th>depth 8</th><th>accepted of 8</th><th>trunk top-1</th></tr></thead><tbody>{rows}</tbody></table></div>
+"""
+
+
+TOKONLY_STATS = AL / "results" / "tokonly" / "stats.json"  # data/agent_logs/tokonly_stats.py
+
+
+def tokonly_section():
+    """Sec. 3.7: openly licensed logs downloaded and tokenized for tokenizer decisions only (catalog.TOKENIZER_ONLY)."""
+    st = json.loads(TOKONLY_STATS.read_text()) if TOKONLY_STATS.exists() else {}
+    rows, tot_t, tot_raw, done = "", 0, 0, 0
+    for name, (kind, url, lic, agents, taken, note) in C.TOKENIZER_ONLY.items():
+        x = st.get(name)
+        if x:
+            done += 1; tot_t += x["tokens"]; tot_raw += x["raw_bytes"]
+            rows += (f'<tr><td><a href="{url}">{name}</a></td><td style="text-align:left">{html.escape(kind)}</td><td style="text-align:left">{html.escape(lic)}</td><td class=num>{x["raw_bytes"] / 1e9:,.1f}</td>'
+                     f'<td class=num>{x["sessions"]:,}</td><td class=num>{x["dup_docs"] / max(1, x["docs"]):.0%}</td><td class=num>{x["tokens"] / 1e9:,.2f}</td>'
+                     f'<td class=num>{x["bytes"] / max(1, x["tokens"]):.2f}</td><td class=num>{x["ids_used"]:,}</td></tr>')
+        else:
+            rows += f'<tr><td><a href="{url}">{name}</a></td><td style="text-align:left">{html.escape(kind)}</td><td style="text-align:left">{html.escape(lic)}</td><td colspan=6>being tokenized</td></tr>'
+    return f"""<h3 id=sec-3-7>3.7 Logs for tokenizer decisions only</h3>
+<p>{len(C.TOKENIZER_ONLY)} more openly licensed log datasets from the candidate list, smallest first, were downloaded, converted with <code>build.py</code> and tokenized
+like the corpus, but they are <b>not in the training mix</b>: they live under <code>tokens/qwen3_min_tokonly/</code>, which no training script lists. They are meant for
+decisions on pruning and extending the vocabulary (<a href="#sec-6-3-2">Sec. 6.3.2</a>, <a href="#sec-6-3-3">6.3.3</a>); each source has a token-id frequency count
+(<code>counts.npy</code>, after exact deduplication). So far {done} of {len(C.TOKENIZER_ONLY)} are tokenized: {tot_raw / 1e9:,.0f} GB downloaded, {tot_t / 1e9:,.1f}B tokens (<a href="#tab-26">Table 26</a>).
+The simulation logs (swarmworld) are mostly numbers and take about 1.2 bytes per token, against 3 to 4 for the coding logs.</p>
+<div class="wide scroll"><table id=tab-26><caption><b>Table 26.</b> Tokenizer-only sources: download size (GB), sessions, share of exact duplicate documents, Qwen3 tokens (billions, after
+deduplication), bytes per token of the minified text and the number of distinct token ids used (<code>data/agent_logs/tokonly_stats.py</code>).</caption>
+<thead><tr><th>source</th><th>kind</th><th>licence</th><th>GB</th><th>sessions</th><th>dup</th><th>tokens (B)</th><th>bytes / token</th><th>ids used</th></tr></thead><tbody>{rows}</tbody></table></div>
 """
 
 

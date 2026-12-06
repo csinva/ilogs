@@ -1,0 +1,68 @@
+{
+ "chatdev": {
+  "group": "tokenizer_only",
+  "sessions": 62,
+  "raw_bytes": 29840728,
+  "docs": 62,
+  "dup_docs": 0,
+  "tokens": 7087236,
+  "bytes": 29840728,
+  "ids_used": 8704,
+  "shards": 1
+ },
+ "swarmworld_repl": {
+  "group": "tokenizer_only",
+  "sessions": 422,
+  "raw_bytes": 909412540,
+  "docs": 422,
+  "dup_docs": 0,
+  "tokens": 5117096401,
+  "bytes": 5901589644,
+  "ids_used": 16452,
+  "shards": 11
+ },
+ "swe_smith": {
+  "group": "tokenizer_only",
+  "sessions": 102078,
+  "raw_bytes": 4223841784,
+  "docs": 102078,
+  "dup_docs": 43310,
+  "tokens": 2715842390,
+  "bytes": 8582935326,
+  "ids_used": 90873,
+  "shards": 17
+ },
+ "swarmworld": {
+  "group": "tokenizer_only",
+  "sessions": 1844,
+  "raw_bytes": 7780903052,
+  "docs": 1844,
+  "dup_docs": 0,
+  "tokens": 46533580482,
+  "bytes": 54556576372,
+  "ids_used": 13127,
+  "shards": 95
+ },
+ "cybertron2": {
+  "group": "tokenizer_only",
+  "sessions": 369,
+  "raw_bytes": 185864417,
+  "docs": 369,
+  "dup_docs": 3,
+  "tokens": 53577496,
+  "bytes": 179388694,
+  "ids_used": 13377,
+  "shards": 1
+ },
+ "nemotron_swe": {
+  "group": "tokenizer_only",
+  "sessions": 237970,
+  "raw_bytes": 11677930655,
+  "docs": 237970,
+  "dup_docs": 15249,
+  "tokens": 11330334741,
+  "bytes": 39179653859,
+  "ids_used": 102090,
+  "shards": 50
+ }
+}

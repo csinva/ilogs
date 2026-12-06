@@ -103,7 +103,7 @@ TOKENIZER_ONLY = {
     "agenttrove": ("terminal agents", HF + "open-thoughts/AgentTrove", "Apache-2.0", "terminal agents, several models", "all", "30-37 KB each"),
     "mas_sys": ("multi-agent serving traces", HF + "MAS-Sys/MAS-Sys-Traces", "Apache-2.0", "multi-agent frameworks", "raw/ (8.4 of 21 GB)", ""),
     "toucan": ("MCP tool use", HF + "Agent-Ark/Toucan-1.5M", "Apache-2.0", "Kimi-K2, Qwen3, gpt-oss", "all", "short MCP tool-use chats"),
-    "coderforge": ("benchmark runs", HF + "togethercomputer/CoderForge-Preview", "per-row (permissive rows kept)", "OpenHands", "trajectories/ (untokenized copy)", ""),
+    "coderforge": ("benchmark runs", HF + "togethercomputer/CoderForge-Preview", "per-row: all rows MIT, BSD, Apache-2.0, ISC, PSF, HPND or CC0", "OpenHands", "trajectories/ (untokenized copy)", ""),
     "agentlogs_rest": ("real cloud-agent sessions", HF + "risenlab/agentlogs", "CC-BY-4.0", "GitHub Copilot cloud agent, Claude, Codex", "log shards 160-504", "rest of the training source agentlogs"),
     "ultradata_agent": ("agent SFT data", HF + "openbmb/UltraData-SFT-Agent-2609", "Apache-2.0", "mixed", "all", ""),
     "open_swe": ("synthetic SWE trajectories", HF + "nvidia/Open-SWE-Traces", "CC-BY-4.0", "5 harness formats", "all", ""),
