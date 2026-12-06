@@ -13,5 +13,5 @@ S=/data/chandan.singh/misc/ilogs/research/hutter_prize/scripts/neif2/dict
 W=/data20/chandan.singh/hutter/build/neif2/dict
 cd $W; TZ=America/New_York date
 [ -s $W/bigrams.npz ] || $PY $S/dict_regroup.py bigrams --work $W --procs 16
-$PY $S/dict_regroup.py dicts --work $W
+$PY $S/dict_regroup.py dicts --work $W ${PIN:+--pin $PIN} ${DTAG:+--tag $DTAG}
 TZ=America/New_York date

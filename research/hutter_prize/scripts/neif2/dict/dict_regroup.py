@@ -98,7 +98,13 @@ def code(r):
 def cmd_dicts(a):
     eng = english(); N, Btr, Bho = load_bigrams(a.work); assert N == len(eng)
     pos0 = np.arange(N); log = dict(n_words=N)
+    pinned = np.zeros(N, bool)  # words whose code the neif2 source hard-codes (find_hardcoded.py): keep their exact rank
+    if a.pin:
+        idx = {w: i for i, w in enumerate(eng)}
+        for w in json.load(open(a.pin)): pinned[idx[w.encode()]] = True
+    log['pinned'] = int(pinned.sum()); print('pinned words', int(pinned.sum()), flush=True)
     tiers = [(np.arange(N1, N2), N1, 80), (np.arange(N2, N3), N2, 2560), (np.arange(N3, N), N3, 1280)]  # (words, base, class size)
+    tiers = [(g[~pinned[g]], b, z) for g, b, z in tiers]  # only free words move
     # wcl1: learn the first byte inside each tier, english.dic order kept inside each class
     c = byte1(pos0).astype(np.int64)
     caps = [{k: int((c[g] == k).sum()) for k in np.unique(c[g])} for g, _, _ in tiers]
@@ -113,11 +119,13 @@ def cmd_dicts(a):
     pos1 = pos0.copy()
     for (g, base, size), cap in zip(tiers, caps):
         for k, n in cap.items():
-            ws = np.sort(g[c[g] == k]); assert len(ws) == n; pos1[ws] = base + (k - (0xD0 if base == N1 else 0xF0)) * size + np.arange(n)
-    assert len(np.unique(pos1)) == N
+            lo = base + (k - (0xD0 if base == N1 else 0xF0)) * size
+            slots = np.array([q for q in range(lo, min(lo + size, N)) if not pinned[q]])[:n]  # free slots of the class
+            ws = np.sort(g[c[g] == k]); assert len(ws) == n == len(slots); pos1[ws] = slots
+    assert len(np.unique(pos1)) == N and (pos1[pinned] == pos0[pinned]).all()
     # wcl2: learn the 3-byte sub-blocks inside each first-byte class of T3 and T4
     K2 = N1 + 48 + 512 + (N - N3 + 79) // 80; s = cls2(pos1).astype(np.int64)
-    g34 = np.arange(N2, N); capS = {k: int((s == k).sum()) for k in np.unique(s[g34])}
+    g34 = np.arange(N2, N); g34 = g34[~pinned[g34]]; capS = {k: int((s[g34] == k).sum()) for k in np.unique(s[g34])}
     groups = [g34[(pos1[g34] >= N2) & (pos1[g34] < N3) & ((pos1[g34] - N2) // 2560 == cl)] for cl in range(16)] + \
              [g34[(pos1[g34] >= N3) & ((pos1[g34] - N3) // 1280 == cl)] for cl in range(16)]
     groups = [g for g in groups if len(g)]
@@ -130,11 +138,12 @@ def cmd_dicts(a):
         if h > best[0]: best = (h, s.copy(), r)
     log['wcl2'] = dict(rounds=rounds, best_round=best[2], mi_held=best[0], mi_held_wcl1_start=mi(Bho, cls2(pos1), K2)); s = best[1]
     pos2 = pos1.copy()
-    for k, n in capS.items():  # alphabetical inside a sub-block (neif2's convention: one alphabetical run per sub-block)
-        ws = sorted(g34[s[g34] == k], key=lambda w: eng[w]); assert len(ws) == n
+    for k, n in capS.items():  # alphabetical inside a sub-block (neif2's convention), pinned words keep their slot
         start = N2 + (k - N1 - 48) * 80 if k < N1 + 48 + 512 else N3 + (k - N1 - 48 - 512) * 80
-        pos2[ws] = start + np.arange(n)
-    assert len(np.unique(pos2)) == N
+        slots = np.array([q for q in range(start, min(start + 80, N)) if not pinned[q]])[:n]
+        ws = sorted(g34[s[g34] == k], key=lambda w: eng[w]); assert len(ws) == n == len(slots)
+        pos2[ws] = slots
+    assert len(np.unique(pos2)) == N and (pos2[pinned] == pos0[pinned]).all()
     arms = dict(english=pos0, wcl1=pos1, wcl2=pos2)
     log['mi_byte1_held'] = {k: mi(Bho, byte1(v), 256) for k, v in arms.items()}
     log['mi_cls2_held'] = {k: mi(Bho, cls2(v), K2) for k, v in arms.items()}
@@ -147,9 +156,9 @@ def cmd_dicts(a):
         log[f'changed_{arm}'] = dict(words_code=int(ch.sum()), words_byte1=int(b1.sum()),
                                      pair_mass_code=float(cnt[ch].sum() / cnt.sum()), pair_mass_byte1=float(cnt[b1].sum() / cnt.sum()),
                                      alpha_breaks_after_3921=int(sum(1 for i in range(3921, N) if e[i] < e[i - 1])))
-        if arm != 'english': open(f'{a.work}/english_{arm}.dic', 'wb').write(ser)
+        if arm != 'english': open(f'{a.work}/english_{arm}{a.tag}.dic', 'wb').write(ser)
         print(arm, log[f'changed_{arm}'], flush=True)
-    json.dump(log, open(f'{a.work}/dict_regroup_log.json', 'w'), indent=1)
+    json.dump(log, open(f'{a.work}/dict_regroup_log{a.tag}.json', 'w'), indent=1)
     print(json.dumps(dict(mi_byte1_held=log['mi_byte1_held'], mi_cls2_held=log['mi_cls2_held'])))
 
 
@@ -157,5 +166,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('cmd', choices=['bigrams', 'dicts']); p.add_argument('--work', required=True)
     p.add_argument('--rounds1', type=int, default=12); p.add_argument('--rounds2', type=int, default=8)
     p.add_argument('--procs', type=int, default=16)
+    p.add_argument('--pin', default='', help='JSON list of words kept at their english.dic rank')
+    p.add_argument('--tag', default='', help='suffix of the output files')
     a = p.parse_args()
     dict(bigrams=cmd_bigrams, dicts=cmd_dicts)[a.cmd](a)
