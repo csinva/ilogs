@@ -20,7 +20,8 @@ or the existing nt/ scripts is edited.
    AttnRes queries (q_mix, q_mlp, as every block) plus two scalar output gains nt_g_mix, nt_g_mlp (init gain_init).
    AttnRes block boundaries follow the ORIGINAL layer index (pattern[l]), so the repeat pass joins its source's block;
    with gain 0 the model computes exactly the 16-layer function at the start (warm start from the shipped weights via
-   nt_loop_init.py).  Supports AttnRes replace mode with block > 0 only.
+   nt_loop_init.py).  "gain_scale" k (default 1): gain = k * parameter, so AdamW moves the gain k times faster
+   (the 15-step smoke moved the gains by only ~3e-4 at k = 1).  Supports AttnRes replace mode with block > 0 only.
 """
 from __future__ import annotations
 
@@ -50,7 +51,7 @@ def loop_overrides(p: int, n: int = 16, ve=(None, None, None, 0, None, None, Non
 # ----------------------------------------------------------------------------------------------------- looping
 def _install_loop(raw, cfg, a, main):
     import arch
-    from pysrc.model import rms_norm, make_rope_args, InitializeScales
+    from pysrc.model import rms_norm, make_rope_args, make_flex_attention_block_mask, InitializeScales
     lp = a["nt_loop"]
     at = a["attnres"]
     assert at.get("mode", "replace") == "replace" and int(at.get("block", 2)) > 0 and not at.get("hub"), \
@@ -60,12 +61,13 @@ def _install_loop(raw, cfg, a, main):
     assert pat == sorted(pat), "nt_loop: sharing pattern must be non-decreasing (repeats are adjacent)"
     block_size = int(at.get("block", 2))
     gain0 = float(lp.get("gain_init", 0.0))
+    gscale = float(lp.get("gain_scale", 1.0))   # gain = gscale * parameter: AdamW steps on the gain x gscale
     dev = next(raw.parameters()).device
     reps = [l for l in range(1, len(pat)) if pat[l] == pat[l - 1]]
     for l in reps:
         b = raw.blocks[l]
-        b.nt_g_mix = torch.nn.Parameter(torch.full((1,), gain0, device=dev))
-        b.nt_g_mlp = torch.nn.Parameter(torch.full((1,), gain0, device=dev))
+        b.nt_g_mix = torch.nn.Parameter(torch.full((1,), gain0 / gscale, device=dev))
+        b.nt_g_mlp = torch.nn.Parameter(torch.full((1,), gain0 / gscale, device=dev))
     if main:
         print("nt_loop: pattern %s, repeat blocks %s, gain_init %g, +%d per-pass params" %
               (pat, reps, gain0, len(reps) * (2 * cfg.d_model + 2)), flush=True)
@@ -75,7 +77,10 @@ def _install_loop(raw, cfg, a, main):
         cfg_ = self.cfg
         batch_size, sequence_length = input_tokens.shape
         window_size = override_window_size if override_window_size is not None else cfg_.window_size
-        assert cfg_.attention_implementation != "flex_attention"
+        fbm = (make_flex_attention_block_mask(cumulative_sequence_lengths=cumulative_sequence_lengths,
+                                              sequence_length=sequence_length, window_size=window_size,
+                                              device=input_tokens.device)
+               if cfg_.attention_implementation == "flex_attention" else None)
         if priors is not None:
             priors = priors.to(cfg_.activation_dtype)
         tok = self.embedding(input_tokens, initialize_scales=initialize_scales)
@@ -112,11 +117,11 @@ def _install_loop(raw, cfg, a, main):
             h = arch.depth_mix(done_blocks + ([partial] if partial is not None else []), block.q_mix)
             if ckpt:
                 out = arch._tckpt.checkpoint(arch._attention_call, block, h, cu, rope_args, ve_by_layer[layer],
-                                             window_size, None, initialize_scales, use_reentrant=False)
+                                             window_size, fbm, initialize_scales, use_reentrant=False)
             else:
-                out = arch._attention_call(block, h, cu, rope_args, ve_by_layer[layer], window_size, None, initialize_scales)
+                out = arch._attention_call(block, h, cu, rope_args, ve_by_layer[layer], window_size, fbm, initialize_scales)
             if g_mix is not None:
-                out = out * g_mix.to(out.dtype)
+                out = out * (gscale * g_mix).to(out.dtype)
             partial = out if partial is None else partial + out
             h = arch.depth_mix(done_blocks + [partial], block.q_mlp)
             if ckpt:
@@ -125,13 +130,13 @@ def _install_loop(raw, cfg, a, main):
             else:
                 out = block.mlp(rms_norm(h), initialize_scales=initialize_scales)
             if g_mlp is not None:
-                out = out * g_mlp.to(out.dtype)
+                out = out * (gscale * g_mlp).to(out.dtype)
             partial = partial + out
         h = arch.depth_mix(done_blocks + [partial], self.blocks[-1].q_final)
         return rms_norm(h)
 
     raw.compute_last_activation = types.MethodType(compute_last_activation, raw)
-    raw._v7_arch = dict(raw._v7_arch, nt_loop={"repeat_blocks": reps, "gain_init": gain0})
+    raw._v7_arch = dict(raw._v7_arch, nt_loop={"repeat_blocks": reps, "gain_init": gain0, "gain_scale": gscale})
     return raw._v7_arch
 
 
