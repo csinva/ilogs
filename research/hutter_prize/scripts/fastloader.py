@@ -50,8 +50,15 @@ def make_ds(kw):
     (else None); the loader's permutations and batch counts then cover the subset only"""
     kw = dict(kw)
     f = kw.pop('articles_file', None)
+    seed = kw.pop('data_seed', 0)
     ds = CollatedArticlesDataLoader(**kw)
     if not f:
+        if seed:  # data_seed != 0: other epoch permutations of all pieces (0 = upstream's batches exactly)
+            rng = np.random.default_rng(seed=seed); n = len(ds._article_starts) - 1
+            perms = [rng.permutation(n) for _ in range(ds.epochs)]
+            object.__setattr__(ds, '_permutations', perms)
+            bpe = [sum(1 for _ in ds._iter_batch_article_groups(q)) for q in perms]
+            object.__setattr__(ds, '_batches_per_epoch', bpe); object.__setattr__(ds, '_total_batches', sum(bpe))
         return ds, None
     assert kw.get('max_merge_tokens') is None, 'article subsets are not combined with merging'
     arts = np.unique(np.load(f).astype(np.int64))
@@ -59,7 +66,7 @@ def make_ds(kw):
     assert len(arts) and arts[0] >= 0 and arts[-1] < len(b) - 1, 'article index out of range'
     owner = np.searchsorted(b, np.asarray(ds._article_starts[:-1]), side='right') - 1  # file article of every piece
     pieces = np.nonzero(np.isin(owner, arts))[0]
-    rng = np.random.default_rng(seed=0)
+    rng = np.random.default_rng(seed=seed)
     perms = [pieces[rng.permutation(len(pieces))] for _ in range(ds.epochs)]
     object.__setattr__(ds, '_permutations', perms)
     bpe = [sum(1 for _ in ds._iter_batch_article_groups(q)) for q in perms]

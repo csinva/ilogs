@@ -44,10 +44,16 @@ p.add_argument('--data', required=True)
 p.add_argument('--out', required=True)
 p.add_argument('--init', default='models/6m.tch')
 p.add_argument('--cfg-set', action='append', default=[])
+p.add_argument('--horizon', type=float, default=0, help='schedule and data length in epochs (default ceil(--epochs)); with --epochs < --horizon the run stops early inside the longer schedule and another run can resume it with --resume-from (seed screens)')
+p.add_argument('--data-seed', type=int, default=0, help='seed of the epoch permutations (0 = upstream order)')
+p.add_argument('--resume-from', default='', help='start from this ckpt.pt (another run stopped early with the same --horizon) when --out has none')
 p.add_argument('--epochs', type=float, default=8)
 p.add_argument('--lr', type=float, default=2.5e-6)
 p.add_argument('--warmup-mult', type=float, default=10.0)
 p.add_argument('--final-mult', type=float, default=1.0)
+p.add_argument('--sched', default='cos', choices=['cos', 'wsd', 'linear'], help='after warmup: cos = cosine warmup-mult -> final-mult; linear = linear warmup-mult -> final-mult; wsd = hold warmup-mult, then decay to final-mult over the last --decay-frac')
+p.add_argument('--decay-frac', type=float, default=0.2, help='wsd: fraction of the run spent decaying')
+p.add_argument('--decay-shape', default='sqrt', choices=['sqrt', 'linear'], help='wsd decay: 1-sqrt (Hagele et al. 2024) or linear')
 p.add_argument('--warmup-frac', type=float, default=0.0, help='linear warmup from 0 over this fraction (continued QAT: fresh optimizer state)')
 p.add_argument('--init-steps', type=int, default=256)
 p.add_argument('--distill', type=float, default=0.0)
@@ -77,6 +83,7 @@ p.add_argument('--eval-init', action='store_true', help='clusters: also evaluate
 p.add_argument('--delta', action='append', default=[], help="clus_delta: 'REGEX:lora=R' or 'REGEX:bias' on the matching linear / embedding modules")
 p.add_argument('--train-only', default='', help='clus_delta: only parameters whose name matches this regex are trained')
 args = p.parse_args()
+HZ = int(math.ceil(args.horizon or args.epochs)); assert args.epochs <= HZ
 os.makedirs(args.out, exist_ok=True)
 clus = bool(args.articles or args.eval_articles or args.eval_init or args.delta or args.train_only)
 torch.manual_seed(0)
@@ -90,7 +97,8 @@ cfg_fn = quant_cfg_fn(args.cfg_set)
 
 
 CK = f'{args.out}/ckpt.pt'
-ck = torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK) else None
+ck = (torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK)
+      else torch.load(args.resume_from, map_location=dev) if args.resume_from else None)
 model = load_recipe_model('training_recipes.quantize', args.init, dev, cfg_fn=cfg_fn)  # non-strict, as the recipe
 model.train()
 teacher = None
@@ -101,11 +109,11 @@ if args.distill > 0:
 
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
-          epochs=int(math.ceil(args.epochs)), micro_batch_tokens=131072, gradient_accumulation_steps=8,
+          epochs=HZ, data_seed=args.data_seed, micro_batch_tokens=131072, gradient_accumulation_steps=8,
           max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1)
 if args.articles:
     kw['articles_file'] = args.articles
-stop_frac = args.epochs / math.ceil(args.epochs)
+stop_frac = args.epochs / HZ
 
 
 def fwd(m, mb, **k):
@@ -159,11 +167,17 @@ if not ck and args.scale_mult:
 
 
 def sched(f):
-    f = min(f / stop_frac, 1.0)
+    f = min(f / (1.0 if args.horizon else stop_frac), 1.0)  # --horizon: the schedule spans the horizon
     if f < args.warmup_frac:
         return args.warmup_mult * f / args.warmup_frac
     f = (f - args.warmup_frac) / (1 - args.warmup_frac)
-    t = (math.cos(f * math.pi) + 1) / 2
+    if args.sched == 'linear':
+        t = 1 - f
+    elif args.sched == 'wsd':
+        d = max(0.0, (f - (1 - args.decay_frac)) / args.decay_frac)
+        t = 1 - (math.sqrt(d) if args.decay_shape == 'sqrt' else d)
+    else:
+        t = (math.cos(f * math.pi) + 1) / 2
     return t * args.warmup_mult + (1 - t) * args.final_mult
 
 
@@ -270,6 +284,10 @@ for batch in it:
         os.replace(CK + '.tmp', CK)
 torch.cuda.synchronize()
 t_end = time.perf_counter()
+if args.epochs < HZ:  # stopped early inside --horizon: keep the exact state for --resume-from
+    torch.save(dict(model=model.state_dict(), muon=opt.second_order.state_dict(), adamw=opt.adamw.state_dict(), step=step,
+                    elapsed_s=prev_elapsed + time.perf_counter() - t_start, **(dict(extras=ex.state_dict()) if ex else {}),
+                    **(dict(levels=lv.state_dict()) if lv else {})), CK)
 ex_res = ex.finalize() if ex else {}
 if lv:
     lv.finish(model)

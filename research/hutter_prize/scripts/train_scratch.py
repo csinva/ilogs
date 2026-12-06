@@ -43,6 +43,9 @@ p.add_argument('--out', required=True)
 p.add_argument('--recipe', default='training_recipes.train_6m')
 p.add_argument('--set', action='append', default=[], help='TransformerConfig override k=python_expr')
 p.add_argument('--adapters', default='', help="pass_adapters spec, e.g. 'repeats:64', 'all:64' or '12,13:32'")
+p.add_argument('--horizon', type=float, default=0, help='schedule and data length in epochs (default ceil(--epochs)); with --epochs < --horizon the run stops early inside the longer schedule and another run can resume it with --resume-from (seed screens)')
+p.add_argument('--data-seed', type=int, default=0, help='seed of the epoch permutations (0 = upstream order)')
+p.add_argument('--resume-from', default='', help='start from this ckpt.pt (another run stopped early with the same --horizon) when --out has none')
 p.add_argument('--epochs', type=float, default=64)
 p.add_argument('--lr', type=float, default=5e-4)
 p.add_argument('--warmup-frac', type=float, default=0.2)
@@ -67,6 +70,7 @@ p.add_argument('--eval-init', action='store_true', help='clusters: also evaluate
 p.add_argument('--delta', action='append', default=[], help="clus_delta: 'REGEX:lora=R' or 'REGEX:bias' on the matching linear / embedding modules")
 p.add_argument('--train-only', default='', help='clus_delta: only parameters whose name matches this regex are trained')
 args = p.parse_args()
+HZ = int(math.ceil(args.horizon or args.epochs)); assert args.epochs <= HZ
 os.makedirs(args.out, exist_ok=True)
 clus = bool(args.articles or args.eval_articles or args.eval_init or args.delta or args.train_only)
 
@@ -163,21 +167,22 @@ fpt, n_used = layer_flops_per_token(model)
 
 kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
-          epochs=int(math.ceil(args.epochs)), micro_batch_tokens=131072, gradient_accumulation_steps=8,
+          epochs=HZ, data_seed=args.data_seed, micro_batch_tokens=131072, gradient_accumulation_steps=8,
           max_article_tokens=2**17, max_merge_tokens=args.max_merge or None, device=dev, rank=0, world_size=1)
 if args.articles:
     kw['articles_file'] = args.articles
 if not args.pack:
     args.pack = 4 if cfg.n_layers <= 12 else 2 if cfg.n_layers <= 24 else 1
 CK = f'{args.out}/ckpt.pt'
-ck = torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK) else None
+ck = (torch.load(CK, map_location=dev) if args.ckpt_every and os.path.exists(CK)
+      else torch.load(args.resume_from, map_location=dev) if args.resume_from else None)
 start_step = ck['step'] if ck else 0
 data = fastloader.ProcessLoader(kw, dev, pack=args.pack, workers=args.workers, slots=2 * args.workers, start=start_step)
-stop_frac = args.epochs / math.ceil(args.epochs)
+stop_frac = args.epochs / HZ
 
 
 def sched(f):
-    f = min(f / stop_frac, 1.0)
+    f = min(f / (1.0 if args.horizon else stop_frac), 1.0)  # --horizon: the schedule spans the horizon
     if f < args.warmup_frac:
         t = (math.cos(f / args.warmup_frac * math.pi) + 1) / 2
         return t * args.warmup_mult + (1 - t)
@@ -334,6 +339,8 @@ for batch in it:
 torch.cuda.synchronize()
 t_end = time.perf_counter()
 tps = (toks_total - toks_meas) / (t_end - t_meas) if t_meas else float('nan')
+if args.epochs < HZ:  # stopped early inside --horizon: keep the exact state for --resume-from
+    save_ckpt(step)
 if lv:
     lv.finish(model)
 elif has_q:
