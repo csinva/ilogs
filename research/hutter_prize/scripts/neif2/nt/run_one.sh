@@ -19,7 +19,7 @@ T0=$(date +%s)
 $NT_PY -m torch.distributed.run --nproc_per_node 1 --master_port $PORT "$HERE/launch.py" $SCRIPT "$RD/cfg.json" 2>&1 | tee -a "$RD/stdout.log"
 T1=$(date +%s)
 [ -s "$RD/model.tch" ] || { echo "no model.tch (stopped early?)"; exit 0; }
-SARGS=(--ckpt "$RD/model.tch" --out "$RD/score.json")
+SARGS=(--ckpt "$RD/model.tch" --out "$RD/score.json" --cfg "$RD/cfg.json")   # the run's architecture (e.g. window_size)
 [ -n "$SUBSET" ] && SARGS+=(--only "$SUBSET")
 if [ "$PHASE" = qat ]; then SARGS+=(--phase fp32 --mixed "$(python3 -c "import json;print(json.load(open('$RD/cfg.json'))['mixed'])" 2>/dev/null || $NT_PY -c "import json;print(json.load(open('$RD/cfg.json'))['mixed'])")"); else SARGS+=(--phase bf16); fi
 $NT_PY "$HERE/score.py" "${SARGS[@]}" 2>&1 | tee -a "$RD/stdout.log" | grep -E "RESULT|Error|error" || true
