@@ -262,7 +262,7 @@ Delta bytes count two copies. These runs are paired (same process, before and af
 <tr><th>subset</th><th>delta</th><th>params</th><th>KB of S</th><th>share</th><th>gain</th><th>control gain</th><th>net MB</th></tr>{t6}</table>
 <p>Every delta costs more bytes than it saves. The smallest loss is {clus_best['net']:+.2f} MB ({e(ARM[clus_best['arm']])} on a {e(SUBSET[clus_best['sub']])}).
 Small deltas on large subsets gain about what the shared model gains from more training ({max(ctrl.values()):.5f} nats/token); large deltas gain more but cost far more bytes.
-The int4 stage from v1 (sweep c01c) did not run (its job was cancelled before it started).</p>
+The int4 stage from v1 (sweep c01c) did not run (its job was cancelled before it started, when the base switched to cmix-neif 2.0 and all fx2 training jobs were stopped).</p>
 
 <h2 id=sec-6>6. Timestamp side column</h2>
 <p>The header block (after the body: one record per page with page id delta, revision id, timestamp, contributor) is 15.7M symbols and costs 1.55 MB. Table <a href="#tab-7">7</a> splits it by field.
