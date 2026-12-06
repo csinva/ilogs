@@ -245,6 +245,16 @@ SOURCES = {  # source -> (file globs, handler)
     "codex_desktop": (["traces/**/*.jsonl"], native_file),
     "pi_glm_rebench": (["data/*.parquet"], parquet_rows),
     "fineweb_edu": (["sample/10BT/*.parquet"], fineweb_rows),  # general text, ~20% of training tokens
+    # tokenizer-only sources (catalog.TOKENIZER_ONLY; not in the training mix)
+    "chatdev": (["WareHouse/*/*.log"], native_file),  # one multi-role run log per project
+    "swarmworld_repl": (["studies/**/*.jsonl.gz"], native_file),  # one simulation episode per file
+    "swe_smith": (["data/*.parquet"], parquet_rows),
+    "swarmworld": (["studies/**/*.jsonl.gz"], native_file),
+    "cybertron2": (["runs/**/turns.jsonl", "runs/**/perception.jsonl", "runs/**/memory.jsonl", "runs/**/days.jsonl"], native_file),  # agent text; per-tick state snapshots skipped
+    "nemotron_swe": (["data/*.parquet"], parquet_rows),  # every row cc-by-4.0 (license column)
+    "nanoswe": (["*.parquet"], parquet_rows),
+    "agenttrove": (["data/*.parquet"], parquet_rows),  # terminus-2 terminal-agent chats
+    "mas_sys": (["raw/**/jobs/*/trace.json", "raw/**/jobs/*/llm_calls.json", "raw/**/*_llm_calls.json"], native_file),  # per job: plan / agent trace and raw LLM calls
 }
 
 

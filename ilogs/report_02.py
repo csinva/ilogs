@@ -53,7 +53,13 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2656179, "il02-ft-pilot", 5624, 8, "second pilot, with PairLogs and the looser overlap filter (superseded)"),
         (2656298, "il02-ft-pilot", 4413, 8, "round 2 pilot, 26 agent-log sources, preempted at step 6,150 (P4)"),
         (2656435, "il02-ft-pilot", 1089, 8, "round 2 pilot, resumed to the end (step 7,332)"),
-        (0, "il02-fable-* (2657265, 2657383, 2657405, 2657479, 2657482)", 1998, 1, "Sec. 6 design probes: model statistics, draft heads, structure and Jacobi probes, 1 GPU each (srun)")]
+        (0, "il02-fable-* (2657265, 2657383, 2657405, 2657479, 2657482)", 1998, 1, "Sec. 6 design probes: model statistics, draft heads, structure and Jacobi probes, 1 GPU each (srun)"),
+        (0, "il02-smoke-scan / smoke-heal / chk-prune (2659800, 2659802, 2659812, 2659823, 2659825)", 1828 + 865 + 72 + 619 + 120, 1, "Sec. 6.10 smoke tests and the unhealed check, 1 GPU each"),
+        (2659815, "il02-prune-scan", 739, 8, "Sec. 6.10 first scan, cancelled (54M-token validation set)"),
+        (2659827, "il02-prune-scan", 1466, 8, "Sec. 6.10 greedy layer scan, 16 rounds"),
+        (2659817, "il02-heal-d8-kd", 3697, 8, "Sec. 6.10 healing, 8 layers removed, KD"),
+        (2659818, "il02-heal-d8-ce", 2587, 8, "Sec. 6.10 healing, 8 layers removed, CE only"),
+        (2659819, "il02-heal-d14-kd", 2878, 8, "Sec. 6.10 healing, 14 layers removed, KD")]
 # MFU round 2 (reports/slurm_scripts/il02_ft_mfu.sbatch; forum_swarm + openresearcher, each capped at 300M tokens, 60 steps):
 # (job, run, label, GPUs). Throughput is the steps 21-40 window (before any profiler window, after compilation).
 MFU_RUNS = [(2656151, "varlen_B3_old", "cuDNN varlen, B 3 (round 1 best; reference)", 1),
@@ -417,7 +423,7 @@ td.note{{color:var(--text-3);font-size:.72rem;max-width:26em}} td.num{{text-alig
 {long_share:.0%} of the bytes in sessions of 100 KB or more; <a href="#tab-2">Table 2</a>) whose licences allow commercial use (<a href="#sec-3-1">Sec. 3.1</a>),
 that hold tool-using agent traces (<a href="#sec-3-2">Sec. 3.2</a>) and that share no rare text window with the report 01 evaluation data (<a href="#sec-3-5">Sec. 3.5</a>),
 plus FineWeb-Edu general text without Wikipedia (<a href="#sec-3-6">Sec. 3.6</a>). A LoRA fine-tune of Qwen3-0.6B-Base on them runs at {m8["tok_s_gpu"] / 1e3:.1f}K tokens/s
-per H100 ({m8["mfu"]:.1%} MFU; <a href="#tab-9">Table 9</a>).{pil_sum} A design for the next fine-tune (<a href="#sec-6">Sec. 6</a>) ranks a confidence-based stop rule
+per H100 ({m8["mfu"]:.1%} MFU; <a href="#tab-9">Table 9</a>).{pil_sum}{heal_summary()} A design for the next fine-tune (<a href="#sec-6">Sec. 6</a>) ranks a confidence-based stop rule
 for speculative unzip (1.17x in simulation, no training), local/global attention and log-specific tokens above a learned draft head. Generated {now} ET.</p>
 {f"""<div class=wide><table id=tab-1><caption><b>Table 1.</b> Compression ratio (original bytes / coded bytes, from the model's bits per byte) of Qwen3-0.6B-Base before and after LoRA fine-tuning. Round 2 pilot: the 26 agent-log sources of round 2 ({r2['data']['train_tokens'] / 1e9 if r2 else 0:.2f}B tokens). Round 3 pilot: {len([x for x in pil['data']['sources'] if x in C.SOURCES])} agent-log sources plus FineWeb-Edu general text at {pil['data']['tokens_per_source'].get('fineweb_edu', 0) / pil['data']['train_tokens']:.0%} of the {pil['data']['train_tokens'] / 1e9:.2f}B training tokens (<a href="#sec-3-6">Sec. 3.6</a>, <a href="#sec-4-2">Sec. 4.2</a>; full breakdown in <a href="#tab-11">Table 11</a>). No training or validation document shares any rare text window with a report 01 evaluation file, and PairLogs is not a training source (<a href="#sec-3-5">Sec. 3.5</a>). Diffs and changes are against the base model, evaluated at each run's step 0 (blue = higher ratio, better); the base column is the round 3 run's step 0.</caption>
 <tr><th>evaluation data</th><th>what</th><th>Qwen3-0.6B-Base</th><th>round 2 pilot</th><th>change</th><th>round 3 pilot</th><th>change</th></tr>{rows0}</table></div>""" if rows0 else ""}
@@ -644,7 +650,32 @@ window.addEventListener("hashchange",openTarget);document.addEventListener("DOMC
 PRUNE = AL / "results" / "prune"  # prune_check.py output (check.json); scan and healing runs live in RUNS
 PRUNE_SCAN_JOB = 2659827  # relaunch (2659815 was cancelled: its validation set was 54M tokens); output dir keeps the first id
 PRUNE_SCAN_DIR = RUNS / "prune_scan_2659815"
-HEAL_RUNS = [("heal_drop8_kd", 8, "KD", 2659817), ("heal_drop8_ce", 8, "CE only", 2659818), ("heal_drop14_kd", 14, "KD", 2659819)]
+HEAL_RUNS = [("heal_drop8_kd", 8, "KD", 2659817), ("heal_drop8_ce", 8, "CE only", 2659818), ("heal_drop14_kd", 14, "KD", 2659819),
+             ("heal_iter14_kd", 14, "KD, iterative: 6 more removed from the healed 20-layer model", 2660124),
+             ("heal_drop14_kd_long", 14, "KD, 12,000 more steps from the 14-layer run", 2660125)]
+
+
+def heal_results():
+    """Mean agent-log bits per byte (sets of the pilot's last evaluation), FineWeb-Edu and enwik8 at the last evaluation of the pilot and each healing run."""
+    pev, _ = _last_eval(RUNS / f"pilot_{PILOT_JOB}" / "train.out")
+    keys = sorted(k for k in pev if k.startswith("val_") and k != "val_fineweb_edu")
+    f = lambda e: dict(agent=sum(e[k] for k in keys) / len(keys), web=e["val_fineweb_edu"], enwik8=e["bench_enwik8"], step=e["step"])
+    out = {"pilot": f(pev)}
+    for name, *_ in HEAL_RUNS:
+        ev, _ = _last_eval(RUNS / name / "train.out")
+        if ev:
+            out[name] = f(ev)
+    return out
+
+
+def heal_summary():
+    h = heal_results(); p = h["pilot"]
+    if "heal_drop8_kd" not in h or "heal_drop14_kd" not in h:
+        return ""
+    rel = lambda n: h[n]["agent"] / p["agent"] - 1
+    return (f" Removing whole layers and healing them by distillation from the pilot (1.6B tokens, 40% FineWeb-Edu) costs {rel('heal_drop8_kd'):+.1%} bits per byte"
+            f" on agent logs for 20 of 28 layers (about 1.4x faster per step [E]) and {rel('heal_drop14_kd'):+.1%} for 14 layers (about 2x [E]); unhealed, the same cuts cost"
+            f" far more (<a href=\"#sec-6-10\">Sec. 6.10</a>).")
 
 
 def _last_eval(f):
@@ -673,15 +704,33 @@ def prune_section():
                     f"go from {sc['base_bpb']:.3f} to " + ", ".join(f"{r['bpb']:.3f} ({r['round']} dropped)" for r in sc["rounds"] if r["round"] in (1, 4, 8, 14)) + ".")
     else:
         scan_txt = f"The greedy scan (job {PRUNE_SCAN_JOB}) is queued."
-    hr = []
+    def first_eval(f):
+        for l in open(f, errors="replace"):
+            if l.startswith('{"event": "eval"'):
+                return json.loads(l)
+
+    pev, _ = _last_eval(RUNS / f"pilot_{PILOT_JOB}" / "train.out")  # unpruned reference, same evaluation sets
+    keys = sorted(k for k in pev if k.startswith("val_") and k != "val_fineweb_edu")
+    agm = lambda e: sum(e[k] for k in keys) / len(keys)
+    cols = lambda e, ref: "".join(f"<td>{x:.3f}{dd(x, y, '{:+.3f}') if ref else ''}</td>" for x, y in
+                                  ((agm(e), agm(pev)), (e["val_fineweb_edu"], pev["val_fineweb_edu"]), (e["bench_enwik8"], pev["bench_enwik8"])))
+    hr = [f"<tr><td>0</td><td>28</td><td>round 3 pilot</td><td>{PILOT_JOB}</td><td></td><td></td>{cols(pev, False)}<td></td></tr>"]
     for name, k, loss, job in HEAL_RUNS:
-        ev, tr = _last_eval(RUNS / name / "train.out")
+        f = RUNS / name / "train.out"
+        ev, tr = _last_eval(f)
         if ev is None:
-            hr.append(f"<tr><td>{k}</td><td>{28 - k}</td><td>{loss}</td><td>{job}</td><td colspan=4>queued</td></tr>"); continue
-        ag = [v for kk, v in ev.items() if kk.startswith("val_") and kk != "val_fineweb_edu"]
-        hr.append(f"<tr><td>{k}</td><td>{28 - k}</td><td>{loss}</td><td>{job}</td><td>{ev['step']}</td><td>{sum(ag) / len(ag):.3f}</td>"
-                  f"<td>{ev.get('val_fineweb_edu', float('nan')):.3f}</td><td>{tr['mfu'] if tr else 0:.1%}</td></tr>")
-    return f"""<h3 id=sec-6-10>6.10 Layer pruning (round 4, running)</h3>
+            hr.append(f"<tr><td>{k}</td><td>{28 - k}</td><td>{loss}</td><td>{job}</td><td colspan=6>queued</td></tr>"); continue
+        hr.append(f"<tr><td>{k}</td><td>{28 - k}</td><td>{loss}</td><td>{job}</td><td>{ev['step']:,}</td><td>{agm(first_eval(f)):.3f}</td>"
+                  f"{cols(ev, True)}<td>{tr['mfu'] if tr else 0:.1%}</td></tr>")
+    h = heal_results(); p = h["pilot"]; rel = lambda n, k="agent": h[n][k] / p[k] - 1
+    res_txt = ""
+    if all(n in h for n in ("heal_drop8_kd", "heal_drop8_ce", "heal_drop14_kd")):
+        res_txt = (f"<li><b>Result</b> (<a href=\"#tab-24\">Table 24</a>): healing removes most of the cost. With 20 layers, agent logs cost {rel('heal_drop8_kd'):+.1%} bits per byte"
+                   f" (unhealed {agm(first_eval(RUNS / 'heal_drop8_kd' / 'train.out')) / p['agent'] - 1:+.0%}), FineWeb-Edu {rel('heal_drop8_kd', 'web'):+.1%} and enwik8 {rel('heal_drop8_kd', 'enwik8'):+.1%}."
+                   f" Distillation beats the plain loss by only {h['heal_drop8_ce']['agent'] - h['heal_drop8_kd']['agent']:.3f} bits per byte."
+                   f" With 14 layers the cost is {rel('heal_drop14_kd'):+.1%} on agent logs and {rel('heal_drop14_kd', 'enwik8'):+.1%} on enwik8. All runs were still improving at"
+                   f" step 4,000, so the two 14-layer follow-ups (iterative removal, 12,000 more steps) test how far the gap closes.</li>")
+    return f"""<h3 id=sec-6-10>6.10 Layer pruning (round 4)</h3>
 <p>Goal: a much faster coder by removing whole decoder layers. Each layer costs the same matmul FLOPs and KV reads per token and only the
 LM head is shared, so 20 layers would make a step about 1.4x faster and 14 layers about 2x [E]. <a href="#sec-6-3-1">Sec. 6.3.1</a> advised against this because
 of the unhealed cost; the runs below test whether healing removes it.</p>
@@ -698,9 +747,11 @@ plain next-token loss ("CE only"). The mix is 25M tokens per agent-log source pl
 the pruned model, and a draft head trained on its states, stays general.</li>
 <li><b>Speed of the healing runs</b>: 68K to 70K tokens/s per H100 at 47% MFU (teacher forward included) on the 1-GPU smoke test, 57 GB per GPU.
 Both load paths (bf16 and the fp32 copy used for training) give {"identical" if same else "different"} bits per byte in <a href="#tab-23">Table 23</a>.</li>
+{res_txt}
 </ul>
-<div class=wide><table id=tab-24><caption><b>Table 24.</b> Healing runs (1 node each). "agent logs": mean bits per byte over the agent-log validation sets at the last evaluation.</caption>
-<thead><tr><th>layers removed</th><th>layers left</th><th>loss</th><th>job</th><th>step</th><th>agent logs</th><th>FineWeb-Edu</th><th>MFU</th></tr></thead><tbody>{''.join(hr)}</tbody></table></div>
+<div class=wide><table id=tab-24><caption><b>Table 24.</b> Healing runs (1 node each), bits per byte at the last evaluation against the unpruned round 3 pilot. "agent logs": mean over the
+agent-log validation sets; "step 0": the same before healing; enwik8 is the report 01 general-text benchmark.</caption>
+<thead><tr><th>layers removed</th><th>layers left</th><th>loss</th><th>job</th><th>step</th><th>agent logs, step 0</th><th>agent logs</th><th>FineWeb-Edu</th><th>enwik8</th><th>MFU</th></tr></thead><tbody>{''.join(hr)}</tbody></table></div>
 """
 
 

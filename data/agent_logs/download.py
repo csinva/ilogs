@@ -87,6 +87,24 @@ SOURCES = {
     "tidyup_tango": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/jwilger/tidyup-tango",
                          paths=[".claude-sessions"]),  # MIT; Claude Code agent teams (Opus 4.6)
     "sealed_swarm": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/killy-netsphere/sealed-swarm-transcripts"),  # CC0
+    # ---- tokenizer-only sources (user, 2026-12-06): more openly licensed logs, tokenized for tokenizer / vocabulary pruning decisions,
+    # NOT in the training mix (catalog.TOKENIZER_ONLY); smaller ones first. Licences and cards checked 2026-12-06 (no canaries)
+    "chatdev": dict(fetch=lambda n, s: fetch_git(n, s), url="https://github.com/OpenBMB/ChatDev", branch="chatdev1.0", paths=["WareHouse"]),  # Apache-2.0
+    "swarmworld_repl": dict(repo="apexfusion/swarmworld-replication-data", allow=["studies/**", "metadata/*", "README.md"]),  # Apache-2.0, 0.9 GB
+    "swe_smith": dict(repo="SWE-bench/SWE-smith-trajectories"),                                   # MIT, 4.2 GB
+    "swarmworld": dict(repo="lamm-mit/swarmworld-data", allow=["studies/**", "README.md"]),      # Apache-2.0, 7.8 GB
+    "cybertron2": dict(repo="zachmacsmith/cybertron2-runs", allow=["runs/**/*.json", "runs/**/*.jsonl", "runs/**/*.md", "README.md"]),  # CC-BY-4.0; parquet state snapshots skipped
+    "nemotron_swe": dict(repo="nvidia/Nemotron-SFT-SWE-v3"),                                      # CC-BY-4.0 (+ code licences), 11.7 GB
+    "nanoswe": dict(repo="nanoswe/nanoswe-trajs-261002"),                                         # MIT, 15.5 GB
+    "agenttrove": dict(repo="open-thoughts/AgentTrove"),                                          # Apache-2.0, 19.6 GB
+    "mas_sys": dict(repo="MAS-Sys/MAS-Sys-Traces", allow=["raw/**", "README.md"]),               # Apache-2.0, raw traces 8.4 GB of 21
+    "toucan": dict(repo="Agent-Ark/Toucan-1.5M"),                                                 # Apache-2.0, 21.8 GB
+    "coderforge": dict(repo="togethercomputer/CoderForge-Preview", allow=["trajectories/*", "README.md"]),  # per-row licences, 22.8 GB untokenized
+    "agentlogs_rest": dict(repo="risenlab/agentlogs", revision="1.0-20261008",                    # CC-BY-4.0, shards 160-504 (44 GB)
+                           allow=["agent_session_logs/part_001[6-9][0-9]_*", "agent_session_logs/part_00[2-4][0-9][0-9]_*",
+                                  "agent_session_logs/part_005[0-9][0-9]_*", "README.md", "DATA_LICENSE"]),
+    "ultradata_agent": dict(repo="openbmb/UltraData-SFT-Agent-2609"),                             # Apache-2.0, 54 GB
+    "open_swe": dict(repo="nvidia/Open-SWE-Traces"),                                              # CC-BY-4.0, 98 GB
 }
 
 
@@ -138,7 +156,8 @@ def fetch_git(name, spec):
     """A public GitHub repo (sparse checkout of spec['paths'] when given) into raw/<name>/."""
     out = RAW / name
     if not out.exists():
-        cmd = ["git", "clone", "--depth", "1", "--filter=blob:none"] + (["--sparse"] if spec.get("paths") else []) + [spec["url"], str(out)]
+        cmd = (["git", "clone", "--depth", "1", "--filter=blob:none"] + (["--sparse"] if spec.get("paths") else [])
+               + (["--branch", spec["branch"]] if spec.get("branch") else []) + [spec["url"], str(out)])
         subprocess.run(cmd, check=True)
         if spec.get("paths"):
             subprocess.run(["git", "-C", str(out), "sparse-checkout", "set"] + spec["paths"], check=True)

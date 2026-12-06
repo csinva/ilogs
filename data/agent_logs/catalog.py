@@ -89,6 +89,26 @@ GENERAL = {
                     "4 of 14 shards of sample/10BT (8.6 GB)", "Wikipedia and mirror URLs dropped in build.py; strict eval overlap filter"),
 }
 
+# tokenizer-only sources (user, 2026-12-06): openly licensed logs downloaded and tokenized for tokenizer / vocabulary pruning
+# decisions, NOT part of the training mix (train.py, prepare.py and prune_scan.py read only SOURCES and GENERAL). Smallest first.
+# source -> (kind, repo URL, licence, agents / models, what was taken, note)
+TOKENIZER_ONLY = {
+    "chatdev": ("multi-agent software company", "https://github.com/OpenBMB/ChatDev/tree/chatdev1.0/WareHouse", "Apache-2.0", "ChatDev roles, GPT-3.5 / 4", "all WareHouse run logs", "one .log per project"),
+    "swarmworld_repl": ("agent society simulation", HF + "apexfusion/swarmworld-replication-data", "Apache-2.0", "open models in SwarmWorld", "studies/", "replication of swarmworld"),
+    "swe_smith": ("benchmark runs", HF + "SWE-bench/SWE-smith-trajectories", "MIT", "SWE-agent, Claude 3.7 and others", "all", "SWE-smith task rollouts"),
+    "swarmworld": ("agent society simulation", HF + "lamm-mit/swarmworld-data", "Apache-2.0", "50-200 agents, open models", "studies/", "templated JSON decisions"),
+    "cybertron2": ("agent society simulation", HF + "zachmacsmith/cybertron2-runs", "CC-BY-4.0", "LLM agents in a strategy world", "JSON / JSONL logs (parquet state snapshots skipped)", "mostly state, little text"),
+    "nemotron_swe": ("synthetic SWE trajectories", HF + "nvidia/Nemotron-SFT-SWE-v3", "CC-BY-4.0 (code under its own permissive licences)", "OpenHands / SWE-agent style, open models", "all", ""),
+    "nanoswe": ("benchmark runs", HF + "nanoswe/nanoswe-trajs-261002", "MIT", "nanoswe harness", "all", ""),
+    "agenttrove": ("terminal agents", HF + "open-thoughts/AgentTrove", "Apache-2.0", "terminal agents, several models", "all", "30-37 KB each"),
+    "mas_sys": ("multi-agent serving traces", HF + "MAS-Sys/MAS-Sys-Traces", "Apache-2.0", "multi-agent frameworks", "raw/ (8.4 of 21 GB)", ""),
+    "toucan": ("MCP tool use", HF + "Agent-Ark/Toucan-1.5M", "Apache-2.0", "Kimi-K2, Qwen3, gpt-oss", "all", "short MCP tool-use chats"),
+    "coderforge": ("benchmark runs", HF + "togethercomputer/CoderForge-Preview", "per-row (permissive rows kept)", "OpenHands", "trajectories/ (untokenized copy)", ""),
+    "agentlogs_rest": ("real cloud-agent sessions", HF + "risenlab/agentlogs", "CC-BY-4.0", "GitHub Copilot cloud agent, Claude, Codex", "log shards 160-504", "rest of the training source agentlogs"),
+    "ultradata_agent": ("agent SFT data", HF + "openbmb/UltraData-SFT-Agent-2609", "Apache-2.0", "mixed", "all", ""),
+    "open_swe": ("synthetic SWE trajectories", HF + "nvidia/Open-SWE-Traces", "CC-BY-4.0", "5 harness formats", "all", ""),
+}
+
 # found but not downloaded: (name, URL, size, licence, reason)
 CANDIDATES = [
     ("MAS-Sys/MAS-Sys-Traces", HF + "MAS-Sys/MAS-Sys-Traces", "21 GB", "Apache-2.0", "multi-agent serving traces; models not confirmed, check a sample first"),
