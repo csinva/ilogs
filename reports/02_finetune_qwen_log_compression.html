@@ -18,7 +18,7 @@ Qwen3-0.6B-Base on this corpus runs at 77.1K tokens/s per H100 on 8 GPUs (42.3% 
 43.3% on 1 GPU) after a second round of profiling and kernel work (FlashAttention 4, LoRA adds in matmul epilogues, a fused
 cross-entropy, one all-reduce per step; <a href="#tab-9">Table 9</a>), 16% faster per GPU than round 1 on 8 GPUs, and matches transformers'
 Qwen3 to 0.007% in NLL. All 8 long evaluation sessions of report 01 were in the raw corpus verbatim; after the
-exclusion, no rare 32-token window of any evaluation file remains in a kept session, and PairLogs is not a training source (<a href="#tab-7">Table 7</a>). A round 3 pilot LoRA fine-tune (5.62B tokens, 20% of them FineWeb-Edu general text, 3.6 node-hours) raises the mean compression ratio of the four report 01 agent-log sets from 10.44 to 11.59 (+11.0%; per set +3.1% to +15.1%; round 2 pilot on agent logs only: +10.6%) and the median ratio over held-out validation sources by +41%. On the two sets that are not agent logs the ratio changes by -1.5% (Loghub) and -2.2% (enwik8), against -3.7% and -4.5% for the round 2 pilot without general text (<a href="#tab-1">Table 1</a>). An earlier pilot (job 2656179), trained with PairLogs and a looser overlap filter, gained +28% on the SWE-chat samples and +15% on the PairLogs samples (round 2: +19% and +9%), so part of that gain came from overlap with the evaluation data. Generated 2026-12-06 03:10 ET.</p>
+exclusion, no rare 32-token window of any evaluation file remains in a kept session, and PairLogs is not a training source (<a href="#tab-7">Table 7</a>). A round 3 pilot LoRA fine-tune (5.62B tokens, 20% of them FineWeb-Edu general text, 3.6 node-hours) raises the mean compression ratio of the four report 01 agent-log sets from 10.44 to 11.59 (+11.0%; per set +3.1% to +15.1%; round 2 pilot on agent logs only: +10.6%) and the median ratio over held-out validation sources by +41%. On the two sets that are not agent logs the ratio changes by -1.5% (Loghub) and -2.2% (enwik8), against -3.7% and -4.5% for the round 2 pilot without general text (<a href="#tab-1">Table 1</a>). An earlier pilot (job 2656179), trained with PairLogs and a looser overlap filter, gained +28% on the SWE-chat samples and +15% on the PairLogs samples (round 2: +19% and +9%), so part of that gain came from overlap with the evaluation data. A design for the next fine-tune (<a href="#sec-6">Sec. 6</a>) finds that a confidence-based stop rule for speculative unzip (no training, same bytes; 1.17x in simulation), local/global attention and log-specific tokens are better bets than a learned draft head, whose first probes reached 36% to 44% top-1 against about 60% needed, and that writing the accepted draft length into the stream costs more bits than it saves. Generated 2026-12-06 09:32 ET.</p>
 <div class=wide><table id=tab-1><caption><b>Table 1.</b> Compression ratio (original bytes / coded bytes, from the model's bits per byte) of Qwen3-0.6B-Base before and after LoRA fine-tuning. Round 2 pilot: the 26 agent-log sources of round 2 (2.88B tokens). Round 3 pilot: 40 agent-log sources plus FineWeb-Edu general text at 20% of the 5.62B training tokens (<a href="#sec-3-6">Sec. 3.6</a>, <a href="#sec-4-2">Sec. 4.2</a>; full breakdown in <a href="#tab-11">Table 11</a>). No training or validation document shares any rare text window with a report 01 evaluation file, and PairLogs is not a training source (<a href="#sec-3-5">Sec. 3.5</a>). Diffs and changes are against the base model, evaluated at each run's step 0 (blue = higher ratio, better); the base column is the round 3 run's step 0.</caption>
 <tr><th>evaluation data</th><th>what</th><th>Qwen3-0.6B-Base</th><th>round 2 pilot</th><th>change</th><th>round 3 pilot</th><th>change</th></tr><tr><td>report 01: SWE-chat samples</td><td class=note>40 real Claude Code / Codex sessions</td><td class=num>10.67</td><td class=num>12.69 <span class="dd pos">(+2.02)</span></td><td class=num>+18.9%</td><td class=num>12.28 <span class="dd pos">(+1.61)</span></td><td class=num>+15.1%</td></tr><tr><td>report 01: SWE-chat long</td><td class=note>4 sessions of 1-3 MB, much of it base64</td><td class=num>3.98</td><td class=num>3.95 <span class="dd neg">(-0.03)</span></td><td class=num>-0.8%</td><td class=num>4.10 <span class="dd pos">(+0.12)</span></td><td class=num>+3.1%</td></tr><tr><td>report 01: PairLogs samples</td><td class=note>40 real coding-agent sessions (source not in training)</td><td class=num>13.77</td><td class=num>15.05 <span class="dd pos">(+1.28)</span></td><td class=num>+9.3%</td><td class=num>15.22 <span class="dd pos">(+1.45)</span></td><td class=num>+10.5%</td></tr><tr><td>report 01: PairLogsLong</td><td class=note>4 long sessions (source not in training)</td><td class=num>13.33</td><td class=num>14.48 <span class="dd pos">(+1.15)</span></td><td class=num>+8.6%</td><td class=num>14.76 <span class="dd pos">(+1.43)</span></td><td class=num>+10.8%</td></tr><tr class=mean><td><b>mean, report 01 agent logs</b></td><td class=note>mean ratio of the 4 sets above</td><td class=num>10.44</td><td class=num>11.54 <span class="dd pos">(+1.10)</span></td><td class=num>+10.6%</td><td class=num>11.59 <span class="dd pos">(+1.15)</span></td><td class=num>+11.0%</td></tr><tr class=mean><td><b>mean, validation: round 2 sources</b></td><td class=note>held-out 0.5% split of each of the 22 round 2 sources with one</td><td class=num>16.84</td><td class=num>30.97 <span class="dd pos">(+14.78)</span></td><td class=num>+91.3%</td><td class=num>31.75 <span class="dd pos">(+14.91)</span></td><td class=num>+88.5%</td></tr><tr class=mean><td><b>mean, validation: round 3 sources</b></td><td class=note>the same for the 12 round 3 sources with a validation split (not in the round 2 pilot)</td><td class=num>11.70</td><td></td><td></td><td class=num>17.03 <span class="dd pos">(+5.33)</span></td><td class=num>+45.5%</td></tr><tr><td>validation: FineWeb-Edu</td><td class=note>held-out web pages (general text; not in the round 2 pilot)</td><td class=num>10.08</td><td></td><td></td><td class=num>10.03 <span class="dd neg">(-0.05)</span></td><td class=num>-0.5%</td></tr><tr><td>report 01: Loghub</td><td class=note>4 system logs (not agent logs)</td><td class=num>23.53</td><td class=num>22.65 <span class="dd neg">(-0.87)</span></td><td class=num>-3.7%</td><td class=num>23.17 <span class="dd neg">(-0.35)</span></td><td class=num>-1.5%</td></tr><tr><td>report 01: enwik8</td><td class=note>8 x 100 KB of Wikipedia (not agent logs)</td><td class=num>9.75</td><td class=num>9.31 <span class="dd neg">(-0.44)</span></td><td class=num>-4.5%</td><td class=num>9.53 <span class="dd neg">(-0.22)</span></td><td class=num>-2.2%</td></tr></table></div>
 <ul class=lead>
@@ -26,7 +26,7 @@ exclusion, no rare 32-token window of any evaluation file remains in a kept sess
 <li><b>Data</b>: 8 sources of real user sessions (Claude Code, Codex, Copilot cloud agent and others), 10 swarm sources (up to 1,000 agents), long benchmark runs, deep-research agents, tool use, coding benchmarks and observability spans (<a href="#tab-2">Table 2</a>). Round 3 added 14 sources: frontier models on terminal tasks in Claude Code, Codex and Antigravity (terminal_trials), real Codex Desktop and DataClaw sessions, OpenClaw and multi-harness benchmark runs, a two-agent collusion study, GPU kernel runs and computer use. FineWeb-Edu general text makes up 20% of the round 3 pilot's training tokens (<a href="#sec-3-6">Sec. 3.6</a>). Sources found but not downloaded are in <a href="#tab-6">Table 6</a>.</li>
 <li><b>Swarms</b>: the largest public swarm logs are a 1,000-agent DeepSeek swarm (pybot) and forums of up to 100 Claude Code / Codex agents. A second search added 7 swarm sources: Claude Code agent teams (tidyup_tango) and a Claude Code workflow (worldcup_claude), both with frontier models, OpenClaw agent societies (moltbook), DeepSeek Harness agent teams (widesearch_swarm), a sealed multi-agent world (sealed_swarm), multi-agent framework traces (mast) and Werewolf games (societysim). Most named swarm projects published code, not logs (<a href="#tab-5">Table 5</a>).</li>
 <li><b>Pipeline</b>: packed [EOS] + 8,192-token segments (what the coder codes), LoRA on all linears, torch.compile, cuDNN varlen attention, fused cross-entropy; parity and throughput in <a href="#sec-4">Sec. 4</a>.</li>
-<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus, its licence and trace audits, its overlap with the evaluation data and the general text, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline and a pilot run, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> next steps.</li>
+<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">Sec. 2</a> search and processing, <a href="#sec-3">Sec. 3</a> the corpus, its licence and trace audits, its overlap with the evaluation data and the general text, <a href="#sec-4">Sec. 4</a> the fine-tuning pipeline and a pilot run, <a href="#sec-5">Sec. 5</a> analysis, <a href="#sec-6">Sec. 6</a> a design for a faster coder through the next fine-tune, <a href="#sec-7">Sec. 7</a> next steps.</li>
 </ul>
 
 <h2 id=sec-1>1. Background</h2>
@@ -159,8 +159,1047 @@ its small overhead.</p>
 <li><b>Caveats.</b> The licence audit trusts the licence each publisher states; the outputs of closed models may also fall under their providers' terms (<a href="#sec-3-1">Sec. 3.1</a>). The trace audit samples 60 sessions per source, so its shares are within about 13 points at 95%. Some sessions in real-user sources contain personal paths and names masked imperfectly by their publishers. Exact deduplication does not catch the same session stored in two formats (for example dataclaw sessions inside PairLogs and in the dataclaw sources).</li>
 </ol>
 
-<h2 id=sec-6>6. Next steps</h2>
-<ul><li><b>Speed through the next fine-tune</b>: a design written with a Claude Fable 5.2 agent (<code>research/spec_finetune/design.md</code>, with probes and a round simulator) ranks a confidence-based stop rule for speculative unzip (no training, same bytes), local/global attention trained from step 0, and 4,096 log-specific token merges above a learned draft head, whose first probes reached only 36% to 44% top-1. It proposes 6 small experiments (about 2.3 node-hours) before a 15B-token run.</li>
+<h2 id=sec-6>6. Speed through the next fine-tune</h2>
+<p>A design for the next fine-tuning run, written with a Claude Fable 5.2 agent that read report 01b, the coder and drafter code and this
+report's training code, and measured what it could in 5 single-GPU jobs (0.07 node-hours) on the round 2 pilot model. It covers inference speed-ups
+that a fine-tune can buy (attention reach, layers, tokens, vocabulary; <a href="#sec-6-3">Sec. 6.3</a>), learned speculative decoding
+(<a href="#sec-6-4">Sec. 6.4</a>, <a href="#tab-20">Table 20</a>), co-design of the bitstream and the drafter (<a href="#sec-6-5">Sec. 6.5</a>,
+<a href="#tab-19">Table 19</a>), how to train the speculative part (<a href="#sec-6-6">Sec. 6.6</a>), the training setup and budget
+(<a href="#sec-6-7">Sec. 6.7</a>, <a href="#tab-21">Table 21</a>), the experiments to run first (<a href="#tab-22">Table 22</a>) and the risks
+(<a href="#sec-6-9">Sec. 6.9</a>). Measurements are in <a href="#tab-12">Tables 12</a> to <a href="#tab-18">18</a>. Every number is tagged [M] measured
+for this design (HF bf16 statistics on the pilot model, not the vLLM coder), [R] from report 01b or this report, or [E] estimated.
+Code: <code>ilogs/finetune/spec/</code> (probe.py, probe2.py, probe3.py, probe4.py, sim.py, cpu_tok.py, bpe_rounds.py, profile_est.py);
+results and logs: <code>data/agent_logs/results/spec/</code>.</p>
+<ul>
+<li><strong>What was measured here</strong> (5 single-GPU srun jobs, 33 GPU-minutes in total, plus CPU analyses; <a href="#sec-6-2">Sec. 6.2</a>):
+  the base and pilot models' per-token probabilities on 2.5M tokens, the n-gram drafter replayed per position, three
+  draft heads trained for 8 to 10 minutes each, unhealed layer-drop and local-window probes, a Jacobi probe, log-specific
+  BPE merges and vocabulary coverage. A policy simulator (<code>sim.py</code>) turns these arrays into rounds, rows and side-info bits.</li>
+<li><strong>Rounds are bounded by surprises, and most surprises are intrinsic.</strong> On PairLogsLong the pilot model's top-1 is right
+  on 80.8% of tokens; the 19.2% it misses carry 89.8% of the bits [M]. With exact acceptance, the shipped n-gram drafter
+  advances 2.85 tokens per round (k = 8), a drafter equal to the model's own top-1 3.96, and an oracle choice between the
+  two 5.11 (6.53 at k = 16) [M]. So a learned drafter can cut rounds by at most 1.8x to 2.3x on agent logs.</li>
+<li><strong>An attention-free head on the last hidden state does not get there.</strong> A 30M-parameter recurrent MLP head (Hydra /
+  ReDrafter style, 34M training tokens) reaches 44% top-1 at depth 1 against the model's 81%, and adds only 5% to 8% tokens
+  per round on top of the n-gram [M]. A first probe of the same head with a slim attention memory reached 36.5% in 1,780
+  steps and was still improving, so it is inconclusive (<a href="#sec-6-2-4">Sec. 6.2.4</a>). About 60% at depth 1 is needed for 1.3x.
+  The head is therefore a gated bet: settle it with a 0.4 node-hour bake-off before any large run.</li>
+<li><strong>The largest sure win needs no training:</strong> stop drafting when the calibrated cumulative confidence falls below about
+  0.05 to 0.15 and raise k to 16. Rows per round fall from 8.3 to 5.6 at more tokens per round: 1.17x faster unzip with
+  the n-gram alone and 1.24x to 1.30x with even the weak head, bytes unchanged [M simulated, with the row cost measured
+  in job 2655898].</li>
+<li><strong>Side information is not near-free.</strong> An explicit accept length costs 31% to 45% of the stream as written, and still
+  2% to 6% (PairLogsLong) or 8% to 18% (validation mix) after conditioning the token code on it; it only saves rows, which
+  the free confidence rule already does [M]. Signalling a branch index or a correction is the same thing as coding that
+  token under the draft distribution q instead of the model's p, at an excess of log2 p(x)/q(x) bits; with the probed head
+  that is far too expensive (2x fewer rounds for +88% bytes) [M]. Recommendation: keep exact acceptance and a zero-bit
+  co-design (header hints, a cost-model stop rule, zip-side simulation for cuts), and re-evaluate q-coding ("bridging")
+  with the simulator once a head with q close to p exists (<a href="#sec-6-5">Sec. 6.5</a>).</li>
+<li><strong>For the KV-bound step, restrict attention rather than drop layers.</strong> Unhealed, on the pilot: dropping 4 layers costs
+  +32% bits at best and 8 layers +121%, while giving every second layer a 512-token window plus the 4 sink tokens costs
+  +15% and removes 44% of the KV reads at 8,192 tokens (1.41x per step [E from Table 9 of report 01b]) [M]. Healing is
+  untested; it is the second experiment.</li>
+<li><strong>Log-specific tokens:</strong> 4,096 BPE merges learned on the corpus on top of Qwen3 ids remove 28% of the tokens of
+  PairLogsLong (not a training source) and 30% of the validation mix [M]. Zip scales with tokens (1.40x [E]); speculative
+  unzip gains less (1.3x [E]) because the removed tokens were the easy ones: draft misses fall only 7% [M].</li>
+<li><strong>Budget:</strong> de-risking experiments 2.3 node-hours, main run 4 to 7, head 0.5 to 1, checks 0.3; about 8 to 11 node-hours
+  in total, above the 4 node-hour approval threshold of <code>AGENTS.md</code> (<a href="#sec-6-7">Sec. 6.7</a>, <a href="#sec-6-8">Sec. 6.8</a>).</li>
+</ul>
+<details><summary><b id=sec-6-1>6.1 Constraints checked in the code</b></summary>
+
+<ul>
+<li><strong>Exactness.</strong> <code>ilogs/vllm_coder.py</code>: compressed size is the model's cross-entropy; zip codes each segment from one
+  prefill, unzip decodes token by token. Losslessness needs bit-identical logits for a row whether it is computed in a
+  prefill, alone in a decode step, or as one of 1 + k verify rows. This comes from vLLM's batch-invariant mode
+  (<code>VLLM_BATCH_INVARIANT=1</code>), within one vLLM version, GPU type, model and engine config; <code>fingerprint()</code> hashes the
+  config into the header. The CDF is built from the logits with elementwise IEEE operations and exact integer sums
+  (<code>cdf_rows</code>, <code>fused_cdf.py</code>), and the GPU range decoder repeats the C decoder's float64 arithmetic (<code>gpu_range.py</code>).</li>
+<li><strong>Drafts are outside the format.</strong> <code>apply_spec_gpu</code> takes a draft only if the code value lies inside the draft token's
+  interval, which is the decode test itself. So the drafter may be non-deterministic (the GPU n-gram tables are direct
+  mapped and racy by design, <code>gpu_draft.py</code>). Consequence for every proposal below:</li>
+<li>a learned drafter under exact acceptance may use any kernels, FP8, its own small KV cache: <strong>no determinism needed</strong>;</li>
+<li>anything that puts drafter-dependent symbols into the stream (accept lengths that are obeyed, q-coded tokens) makes the
+    drafter, its kernels and the round boundaries part of the format. The batch-scope n-gram tables could then not be
+    used as they are (their content depends on scheduling across segments).</li>
+<li><strong>Which hidden state a head can read.</strong> A round's forward has rows 0..k; row a (after a accepted drafts) gives the
+  distribution from which the bonus token x_t is decoded. The newest valid hidden state is therefore h_{t-1}, and x_t is
+  known. A head must predict x_{t+1}, x_{t+2}, ... from (h_{t-1}, x_t): the EAGLE / Hydra / DeepSeek MTP setting, not
+  Medusa's (whose heads do not see x_t).</li>
+<li><strong>Where the time goes [R]</strong> (report 01b Tables 1, 2, 9): plain decoding costs 1.9 ms + 10 us per row + KV bytes / 3.2
+  TB/s per step. Late in an 8,192-token speculative run attention is 71% to 74% of kernel time, FP8 linears 11% to 13%,
+  the LM head 2% to 3%, norms 6% to 7%, the coder's own kernels 1%, other (mostly its PyTorch work on the logits) 6%. At
+  512 tokens: linears 35%, attention 17% to 20%, norms 18%, LM head 7%, other 18%, and 32% of the wall time is host time.
+  Zip: linears 50% to 60%, attention 7% to 22%, LM head 9% to 10%, other 13% to 15%.</li>
+<li><strong>Rows are not free.</strong> Job 2655898 (v1 coder, PairLogsLong, 8,192 tokens): spec8 0.386 ms per round at 7.1 draft rows,
+  spec16 0.474 ms at 13.2, plain 0.228 ms per token [R, recomputed]. So a round costs c0 (1 + 0.05 per draft row) with
+  c0 = 0.285 ms, and a plain step 0.80 c0. All "rel. time" columns below use this model [E]; v3 removed host waits, so
+  the per-row share should be re-measured (experiment E0).</li>
+<li><strong>Training</strong> (<code>ilogs/finetune/</code>): units of [EOS] + segment packed in 16,512-token rows, frozen bf16 trunk, LoRA rank 64,
+  FA4 varlen custom ops, quack fused CE, 77.1K tokens/s per GPU on 8 H100 (42.3% MFU), 2.2B tokens per node-hour [R].
+  From the model shape: 4 N_linear = 1.76 GFLOP, LM head and CE 0.62, attention about 2.8 (mean context 4,097), so about
+  5.3 GFLOP per token; attention is half of it.</li>
+</ul>
+</details>
+<details><summary><b id=sec-6-2>6.2 Measurements made for this design</b></summary>
+
+<p>Models: Qwen3-0.6B-Base and the round 2 pilot (<code>/data20/chandan.singh/runs/lp03_ft/pilot_2656298/merged</code>; the round 3
+pilot has no merged checkpoint yet). HF transformers in bf16, not the bit-exact vLLM path: statistics only. Data: the
+first 2 PairLogsLong sessions, whole and minified (1,267,164 tokens, 156 segments of 8,192; report 01b uses their first
+1 MB), the first 2 enwik8 1 MB slices (536,433 tokens), and "valmix": validation documents of 8 corpus sources (717,457
+tokens). Jobs 2657265, 2657405, 2657479, 2657482 (P4, 1 GPU each).</p>
+<div class=wide><table id=tab-12><caption><b>Table 12.</b> Base and pilot model, per token [M]. Ratio is 8 x bytes / model bits (HF bf16), not a coder run.</caption>
+<thead>
+<tr>
+<th>set</th>
+<th>model</th>
+<th>bits per token</th>
+<th>ratio</th>
+<th>top-1 right</th>
+<th>top-2 right</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PairLogsLong (2 sessions)</td>
+<td>base</td>
+<td class=num>1.415</td>
+<td class=num>17.41</td>
+<td class=num>79.6%</td>
+<td class=num>84.6%</td>
+</tr>
+<tr>
+<td></td>
+<td>pilot</td>
+<td class=num>1.285</td>
+<td class=num>19.17</td>
+<td class=num>80.8%</td>
+<td class=num>85.9%</td>
+</tr>
+<tr>
+<td>valmix</td>
+<td>base</td>
+<td class=num>2.010</td>
+<td class=num>11.99</td>
+<td class=num>71.0%</td>
+<td class=num>77.2%</td>
+</tr>
+<tr>
+<td></td>
+<td>pilot</td>
+<td class=num>1.572</td>
+<td class=num>15.34</td>
+<td class=num>75.8%</td>
+<td class=num>81.6%</td>
+</tr>
+<tr>
+<td>enwik8 (2 x 1 MB)</td>
+<td>base</td>
+<td class=num>2.964</td>
+<td class=num>10.06</td>
+<td class=num>56.8%</td>
+<td class=num>67.2%</td>
+</tr>
+<tr>
+<td></td>
+<td>pilot</td>
+<td class=num>3.107</td>
+<td class=num>9.59</td>
+<td class=num>55.3%</td>
+<td class=num>65.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Fine-tuning raises "draftability" with the ratio: top-1 +1.2 points on PairLogsLong, +4.8 on valmix. The pilot's top-1
+misses hold 89.8% (PairLogsLong), 89.5% (valmix) and 90.1% (enwik8) of the bits.</p>
+<h4 id=sec-6-2-1>6.2.1 Ceilings for exact acceptance</h4>
+
+<div class=wide><table id=tab-13><caption><b>Table 13.</b> Tokens per round under exact acceptance, simulated per position with teacher forcing (<code>sim.py</code>), pilot model
+[M]. n-gram: orders 32..1, lockstep batch scope, most recent occurrence, chained (3% to 10% above the shipped copy rule:
+2.85 here against 2.56 in <code>spec_sim</code> on the 1 MB cut). "model top-1": a drafter that always proposes the model's own
+top-1 (the limit of a head trained to imitate p). "oracle union": right when either is right (the limit of a perfect
+selector). Rel. time = rounds x (1 + 0.05 x draft rows) / tokens; plain decoding is 0.80.</caption>
+<thead>
+<tr>
+<th>drafter</th>
+<th>PairLogsLong tok/round</th>
+<th>rel. time</th>
+<th>valmix tok/round</th>
+<th>rel. time</th>
+<th>enwik8 tok/round</th>
+<th>rel. time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n-gram, k 8 (shipped rule)</td>
+<td class=num>2.85</td>
+<td class=num>0.479</td>
+<td class=num>2.19</td>
+<td class=num>0.607</td>
+<td class=num>1.36</td>
+<td class=num>0.966</td>
+</tr>
+<tr>
+<td>n-gram, k 16</td>
+<td class=num>3.11</td>
+<td class=num>0.542</td>
+<td class=num>2.30</td>
+<td class=num>0.690</td>
+<td class=num>1.36</td>
+<td class=num>1.121</td>
+</tr>
+<tr>
+<td>model top-1, k 8</td>
+<td class=num>3.96</td>
+<td class=num>0.353</td>
+<td class=num>3.40</td>
+<td class=num>0.412</td>
+<td class=num>2.18</td>
+<td class=num>0.643</td>
+</tr>
+<tr>
+<td>model top-1, k 16</td>
+<td class=num>4.61</td>
+<td class=num>0.390</td>
+<td class=num>3.79</td>
+<td class=num>0.475</td>
+<td class=num>2.22</td>
+<td class=num>0.809</td>
+</tr>
+<tr>
+<td>oracle union, k 8</td>
+<td class=num>5.11</td>
+<td class=num>0.274</td>
+<td class=num>3.94</td>
+<td class=num>0.355</td>
+<td class=num>2.30</td>
+<td class=num>0.607</td>
+</tr>
+<tr>
+<td>oracle union, k 16</td>
+<td class=num>6.53</td>
+<td class=num>0.276</td>
+<td class=num>4.57</td>
+<td class=num>0.394</td>
+<td class=num>2.37</td>
+<td class=num>0.760</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reading: the n-gram and the model are complementary (the union is 29% above the model alone on PairLogsLong); the
+ceiling for a learned drafter combined with the n-gram is 1.8x (k 8) to 2.1x (k 16 against n-gram k 16) fewer rounds on
+agent logs and 1.7x on enwik8. The round after a miss is the weak spot: after an n-gram miss the n-gram's next first
+draft is right 37.5% of the time, the model's top-1 68.4% (PairLogsLong; 26.0% and 60.3% on valmix) [M].</p>
+<h4 id=sec-6-2-2>6.2.2 Stop rule (no training, bytes unchanged)</h4>
+
+<div class=wide><table id=tab-14><caption><b>Table 14.</b> Drafting stops when the product of calibrated per-position confidences falls below a threshold (n-gram:
+accuracy of its match order; head: binned confidence). "hybrid": per position, whichever of n-gram and the MLP head of
+<a href="#sec-6-2-3">Sec. 6.2.3</a> has the higher calibrated confidence [M simulated; speed-up from the row-cost model, E].</caption>
+<thead>
+<tr>
+<th>policy</th>
+<th>PairLogsLong tok/round</th>
+<th>rows/round</th>
+<th>speed-up vs n-gram k 8</th>
+<th>valmix speed-up</th>
+<th>enwik8 speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n-gram k 8 (shipped)</td>
+<td class=num>2.85</td>
+<td class=num>8.31</td>
+<td class=num>1.00x</td>
+<td class=num>1.00x</td>
+<td>1.00x (0.83x of plain)</td>
+</tr>
+<tr>
+<td>n-gram k 16, stop &lt; 0.05</td>
+<td class=num>3.01</td>
+<td class=num>5.60</td>
+<td class=num>1.17x</td>
+<td class=num>1.17x</td>
+<td class=num>1.18x</td>
+</tr>
+<tr>
+<td>hybrid k 8, no stop</td>
+<td class=num>3.07</td>
+<td class=num>8.99</td>
+<td class=num>1.05x</td>
+<td class=num>1.07x</td>
+<td class=num>0.95x</td>
+</tr>
+<tr>
+<td>hybrid k 16, stop &lt; 0.05</td>
+<td class=num>3.29</td>
+<td class=num>6.47</td>
+<td class=num>1.24x</td>
+<td class=num>1.29x</td>
+<td class=num>1.20x</td>
+</tr>
+<tr>
+<td>hybrid k 16, stop &lt; 0.15</td>
+<td class=num>3.15</td>
+<td class=num>5.07</td>
+<td class=num>1.25x</td>
+<td class=num>1.30x</td>
+<td class=num>1.18x</td>
+</tr>
+</tbody>
+</table></div>
+<p>The threshold follows from the cost model: one more draft row costs 0.05 c0 and pays a round's share with the probability
+that the whole prefix is accepted, so drafting should continue while that probability exceeds about 0.05 x (tokens per
+round) = 0.05 to 0.15. On enwik8 the rule brings speculation from 0.83x to 1.0x of plain decoding, which is what
+spec-hint was meant to fix. Caveat: it needs vLLM to run a per-request number of draft rows (today padded rows are
+skipped by the coder; whether the forward skips them must be checked, E0).</p>
+<h4 id=sec-6-2-3>6.2.3 Attention-free draft head (negative result)</h4>
+
+<p>Head: state s0 = W h_{t-1}; per draft step s = s + W_e E(previous token), two residual MLP blocks (width 1,536, hidden
+4,096), output through the frozen tied LM head; 29.9M parameters; cross-entropy to the true token at depths 1 to 6 with
+the head's own states and true tokens as inputs (which is the inference condition under exact acceptance, so there is
+no exposure bias in the token inputs).</p>
+<div class=wide><table id=tab-15><caption><b>Table 15.</b> Draft head probes on the frozen pilot trunk [M]. Top-1 by depth is teacher-forced on PairLogsLong / valmix /
+enwik8; the model's own top-1 is 80.8% / 75.8% / 55.3%.</caption>
+<thead>
+<tr>
+<th>head</th>
+<th>training</th>
+<th>depth 1 top-1</th>
+<th>depth 2</th>
+<th>depth 4</th>
+<th>depth 8</th>
+<th>bits at depth 1 (model: 1.29 / 1.57 / 3.11)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>recurrent MLP, full vocabulary</td>
+<td>3.1M tokens reused 3.5x, 5 min (overfit: train loss 1.0 nat)</td>
+<td>41.1 / 42.1 / 15.0%</td>
+<td>30.4 / 34.9 / 10.7%</td>
+<td>26.8 / 31.6 / 8.7%</td>
+<td>23.6 / 27.1 / 7.3%</td>
+<td>5.92 / 5.80 / 10.5</td>
+</tr>
+<tr>
+<td>recurrent MLP, 32,768 tokens + escape</td>
+<td>stream of 33.8M fresh tokens, 8.5 min, 6,060 steps</td>
+<td>44.1 / 44.2 / 15.5%</td>
+<td>33.1 / 37.4 / 12.7%</td>
+<td>29.9 / 35.2 / 11.8%</td>
+<td>27.8 / 32.0 / 10.6%</td>
+<td>4.74 / 4.81 / 8.81</td>
+</tr>
+<tr>
+<td>+ slim attention memory (8 x 64), 34.1M parameters</td>
+<td>stream of 24.8M tokens, 8.3 min, 1,780 steps (undertrained: loss 3.3 to 3.9 nats and falling)</td>
+<td>36.5 / 36.2 / 11.8%</td>
+<td>29.0 / 31.3 / 9.8%</td>
+<td>26.7 / 29.3 / 8.2%</td>
+<td>20.2 / 20.2 / 5.4%</td>
+<td>5.40 / 5.61 / 9.47</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tenfold more data moved depth-1 accuracy by 3 points, so the limit is the architecture: h_{t-1} was computed to predict
+x_t, and what follows x_t (often a copy from the context keyed on x_t) needs attention with x_t in the query. Used alone
+the head gives 1.63 tokens per round on PairLogsLong; with the oracle union 3.51 against 2.85 for the n-gram, with a
+calibrated selector 3.07 [M].</p>
+<h4 id=sec-6-2-4>6.2.4 Slim attention memory (probe 4)</h4>
+
+<p>The MLP head cannot look anything up, so the same head was given one attention read per draft step over a memory of
+verified positions: key from (h_g, x_g), value from (h_g, x_g, x_{g+1}), 8 heads x 64 dimensions (2 KB of KV per token,
+1.8% of the trunk's 114.7 KB), chains started at every position (<code>probe4.py</code>). In the time available it ran 1,780
+optimizer steps against 6,060 for the MLP head (each step also recomputes the memory for 8 segments) and ended at 36.5%
+depth-1 top-1 on PairLogsLong with the training loss still falling (3.3 to 3.9 nats against 2.2 to 2.5 for the MLP head
+at its end) [M]. With the calibrated selector it gives 2.97 tokens per round at k = 8 (MLP head 3.07, n-gram 2.85). So
+this probe does not show that the memory helps, and it does not show that it cannot: at equal steps it was behind the
+MLP head, which may be the learning rate, the correlated batches (4 steps on the same 8 segments), or a real limit.
+What the three probes do establish is that a head fitted for minutes on a frozen trunk stays near 40%, far from the
+model's 81%, and that this number, not the code design, decides the speculative line. From <a href="#tab-13">Table 13</a> and
+<a href="#tab-14">Table 14</a>, tokens per round grow from +8% at 44% depth-1 accuracy to +79% at the model's own accuracy with a
+perfect selector, so roughly 60% is needed for a 1.3x gain over the n-gram [E].</p>
+<h4 id=sec-6-2-5>6.2.5 Jacobi carry (negative result)</h4>
+
+<p>Idea: after a miss, reuse the predictions of the rows behind the miss (already computed, with one wrong input token) as
+the next round's drafts. Measured with a tree-masked forward on 7,200 n-gram miss events of PairLogsLong (control rows
+with true tokens agree with the plain forward's top-1 on 96%): the carried draft is right 19% at depth 1 and 10% to 16%
+after, against 37.5% to 50% for a fresh n-gram draft; expected accepted length 0.44 against 1.28 [M]. Only an oracle
+choice between the two would help (1.69). Dropped.</p>
+<h4 id=sec-6-2-6>6.2.6 Structure probes, unhealed</h4>
+
+<div class=wide><table id=tab-16><caption><b>Table 16.</b> Pilot model with layers removed or attention restricted, no retraining, bits per token on 16 segments
+(8 PairLogsLong, 8 valmix; reference 1.543) [M]. "sink 4": the first 4 positions of the segment stay visible.</caption>
+<thead>
+<tr>
+<th>change</th>
+<th>bits per token</th>
+<th>change</th>
+<th>KV reads at 8,192 [E]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>drop 2 layers (best: 12-13)</td>
+<td class=num>1.731</td>
+<td class=num>+12%</td>
+<td class=num>-7%</td>
+</tr>
+<tr>
+<td>drop 4 layers (best: 12-15)</td>
+<td class=num>2.038</td>
+<td class=num>+32%</td>
+<td class=num>-14%</td>
+</tr>
+<tr>
+<td>drop 8 layers (best: 8-15)</td>
+<td class=num>3.411</td>
+<td class=num>+121%</td>
+<td class=num>-29%</td>
+</tr>
+<tr>
+<td>drop 14 (every second)</td>
+<td class=num>16.04</td>
+<td class=num>+940%</td>
+<td class=num>-50%</td>
+</tr>
+<tr>
+<td>all layers window 1,024, no sink</td>
+<td class=num>4.319</td>
+<td class=num>+180%</td>
+<td class=num>-75%</td>
+</tr>
+<tr>
+<td>all layers window 1,024, sink 4</td>
+<td class=num>1.861</td>
+<td class=num>+21%</td>
+<td class=num>-75%</td>
+</tr>
+<tr>
+<td>every second layer window 1,024, sink 4</td>
+<td class=num>1.698</td>
+<td class=num>+10%</td>
+<td class=num>-37%</td>
+</tr>
+<tr>
+<td>every second layer window 512, sink 4</td>
+<td class=num>1.777</td>
+<td class=num>+15%</td>
+<td class=num>-44%</td>
+</tr>
+<tr>
+<td>every second layer window 128, sink 4</td>
+<td class=num>2.023</td>
+<td class=num>+31%</td>
+<td class=num>-48%</td>
+</tr>
+<tr>
+<td>3 of 4 layers window 512, sink 4</td>
+<td class=num>1.942</td>
+<td class=num>+26%</td>
+<td class=num>-66%</td>
+</tr>
+<tr>
+<td>lower 14 layers window 512, sink 4</td>
+<td class=num>1.752</td>
+<td class=num>+14%</td>
+<td class=num>-44%</td>
+</tr>
+<tr>
+<td>upper 14 layers window 512, sink 4</td>
+<td class=num>2.062</td>
+<td class=num>+34%</td>
+<td class=num>-44%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two findings. (a) Keeping the sink tokens visible accounts for most of slide-evict's loss in report 01b (+180% to +21%).
+(b) At equal KV savings, local windows cost about a tenth of what dropping layers costs before healing, and the lower
+layers tolerate them best.</p>
+<h4 id=sec-6-2-7>6.2.7 Tokens and vocabulary (CPU)</h4>
+
+<div class=wide><table id=tab-17><caption><b>Table 17.</b> BPE merges learned on top of Qwen3 token ids on 17.6M training tokens of 41 sources (<code>cpu_tok.py</code>), applied
+in order to held-out text: tokens remaining [M].</caption>
+<thead>
+<tr>
+<th>merges added</th>
+<th>train sample</th>
+<th>valmix (41 sources)</th>
+<th>PairLogsLong (not a source)</th>
+<th>val swe_chat</th>
+<th>val terminal_trials</th>
+<th>FineWeb-Edu val</th>
+<th>enwik8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class=num>256</td>
+<td class=num>85.0%</td>
+<td class=num>84.9%</td>
+<td class=num>83.8%</td>
+<td class=num>90.9%</td>
+<td class=num>78.3%</td>
+<td class=num>94.8%</td>
+<td class=num>94.4%</td>
+</tr>
+<tr>
+<td class=num>1,024</td>
+<td class=num>77.0%</td>
+<td class=num>78.1%</td>
+<td class=num>77.8%</td>
+<td class=num>85.5%</td>
+<td class=num>72.7%</td>
+<td class=num>91.9%</td>
+<td class=num>92.4%</td>
+</tr>
+<tr>
+<td class=num>4,096</td>
+<td class=num>67.8%</td>
+<td class=num>70.5%</td>
+<td class=num>71.6%</td>
+<td class=num>80.2%</td>
+<td class=num>64.4%</td>
+<td class=num>88.3%</td>
+<td class=num>89.9%</td>
+</tr>
+</tbody>
+</table></div>
+<p>On PairLogsLong the tokens removed by 4,096 merges were top-1 right for the pilot 90.6% of the time and held 10.1% of the
+bits; counting a merged token as a miss when any part was, misses fall by 7.1% while tokens fall by 28.4% [M]. So merges
+shorten zip and every KV read in proportion to tokens, but not the number of speculative rounds.</p>
+<p>Vocabulary: 72,536 distinct tokens in the 17.6M-token sample; the 32,768 most frequent cover 98.86% of training tokens
+but miss 2.79% of validation tokens (65,536: 0.77%; never seen in the sample: 0.59%) [M]. A hard cut with a plain
+escape would cost about 0.4 bits per token, so vocabulary pruning needs the two-level head of <a href="#sec-6-3-3">Sec. 6.3.3</a>.</p>
+</details>
+<h3 id=sec-6-3>6.3 Inference speed-ups obtained through the fine-tune</h3>
+
+<p>Per-step factors come from the kernel shares of report 01b Table 9 (<code>profile_est.py</code>): linears, norms and attention scale
+with layers, attention with KV bytes, LM head + coder + 80% of "other" with vocabulary [E].</p>
+<div class=wide><table id=tab-18><caption><b>Table 18.</b> Estimated per-step speed-up by change (speculative unzip late in a run, and zip) [E], with what was measured
+on the ratio side.</caption>
+<thead>
+<tr>
+<th>change</th>
+<th>unzip 8,192</th>
+<th>unzip 2,048</th>
+<th>unzip 512</th>
+<th>zip 8,192</th>
+<th>zip 512</th>
+<th>ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>every second layer window 512 + sinks</td>
+<td class=num>1.41x</td>
+<td class=num>1.07x</td>
+<td class=num>1.00x</td>
+<td class=num>1.09x</td>
+<td class=num>1.01x</td>
+<td>unhealed +15% bits [M]; healed: unknown, target under 2%</td>
+</tr>
+<tr>
+<td>3 of 4 layers window 512 + sinks</td>
+<td class=num>1.79x</td>
+<td class=num>1.12x</td>
+<td class=num>1.00x</td>
+<td class=num>1.15x</td>
+<td class=num>1.01x</td>
+<td>unhealed +26% [M]</td>
+</tr>
+<tr>
+<td>KV heads 8 to 4 (GQA merge)</td>
+<td class=num>1.51x</td>
+<td class=num>1.16x</td>
+<td class=num>1.06x</td>
+<td class=num>1.11x</td>
+<td class=num>1.05x</td>
+<td>not measured</td>
+</tr>
+<tr>
+<td>4,096 merged tokens, per step (shorter context)</td>
+<td class=num>1.23x</td>
+<td class=num>1.09x</td>
+<td class=num>1.03x</td>
+<td class=num>1.05x</td>
+<td class=num>1.03x</td>
+<td>about 0 [E]</td>
+</tr>
+<tr>
+<td>... and fewer steps</td>
+<td>x1.08 (spec), x1.40 (plain)</td>
+<td>same</td>
+<td>same</td>
+<td>x1.40</td>
+<td>x1.40</td>
+<td></td>
+</tr>
+<tr>
+<td>two-level head, 32,768 + escape</td>
+<td class=num>1.06x</td>
+<td class=num>1.13x</td>
+<td class=num>1.14x</td>
+<td class=num>1.18x</td>
+<td class=num>1.24x</td>
+<td>-0.3% to 0 [E]</td>
+</tr>
+<tr>
+<td>drop 4 layers</td>
+<td class=num>1.13x</td>
+<td class=num>1.10x</td>
+<td class=num>1.07x</td>
+<td class=num>1.11x</td>
+<td class=num>1.12x</td>
+<td>unhealed +32% [M]; healed -3% to -6% [E]</td>
+</tr>
+<tr>
+<td>drop 8 layers</td>
+<td class=num>1.32x</td>
+<td class=num>1.22x</td>
+<td class=num>1.16x</td>
+<td class=num>1.25x</td>
+<td class=num>1.26x</td>
+<td>unhealed +121% [M]; healed -8% to -15% [E]</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id=sec-6-3-1>6.3.1 Layers: prune attention reach, not depth</h4>
+
+<ul>
+<li>Dropping layers is the expensive way to cut KV reads for this model: 28 narrow layers (d = 1,024) are all in use
+  (<a href="#tab-16">Table 16</a>). Report 01b's guess of -3% to -6% ratio for 20 layers looks optimistic; I would not spend the main
+  run on it. Keep one 4-layer configuration in the healing experiment as the reference point, and consider it later for
+  the MacBook target, where FLOPs rather than KV reads bind.</li>
+<li><strong>Local / global attention</strong> (as Gemma 3 interleaves local and global layers): global layers keep full attention and
+  the sink behaviour; local layers read a 512-token window plus the first 4 positions. This attacks the 72% of the
+  8,192-token step directly, shortens training (attention FLOPs per token fall from about 2.8 to 1.6 GFLOP, so the same
+  MFU gives about 1.25x tokens/s [E]), and it helps zip. Pattern to train: lower-biased, e.g. layers 0-13 local except
+  every fourth, upper layers global; choose among 3 patterns in the healing experiment (E3).
+  Engine: vLLM applies <code>sliding_window</code> per layer through <code>layer_types</code> (report 01b Sec. 6.5), but a window that keeps a
+  prefix exists only in FlashAttention 4, which batch-invariant mode disables. So either (a) train local layers without
+  sinks (the fine-tune may relearn where to park attention; a config in E3), or (b) put the 4 sink keys into the window
+  by construction (not available in vLLM 0.31). The engine gate E1 checks round trip and step time before any training.</li>
+<li><strong>KV heads 8 to 4</strong> (each KV head then serves 4 query heads): halves KV bytes in every layer and is a plain config
+  change for vLLM, so it has no engine risk; the ratio cost after healing is unknown. One configuration in E3.</li>
+<li>Early exit and self-speculative layer skipping (LayerSkip, Draft&amp;Verify, SWIFT, Kangaroo) do not fit: a draft token
+  through E layers reads E/28 of the KV bytes, sequentially per draft token, so k drafts cost k E/28 of a round (4 drafts
+  through 7 layers = one extra round), and per-token exits leave ragged KV state in a batched engine.</li>
+</ul>
+<h4 id=sec-6-3-2>6.3.2 Tokens: merges on top of the Qwen3 ids</h4>
+
+<ul>
+<li>Implement as a deterministic post-pass over token ids (apply the M merges in learned order; invert by expanding), so
+  the HF tokenizer is untouched and the merge table is hashed into the fingerprint. 4,096 merges at first; the curve is
+  still falling (2,048: 74.9%, 4,096: 71.6% on PairLogsLong).</li>
+<li>Effect: zip time and KV length fall with tokens (28% on agent logs, 10% on prose). Speculative unzip: rounds -7%,
+  KV per round -28%, about 1.3x at 8,192 tokens [E]. Plain unzip (short segments): 1.4x fewer steps. At a fixed
+  8,192-token segment the context covers 40% more bytes, which should raise the ratio slightly; or keep bytes per segment
+  and take the speed.</li>
+<li>dedup (v4) already removes long repeats; merges act on short frequent sequences, so the two overlap little, but the
+  28% should be re-measured on v4's residual tokens.</li>
+<li>Context / KV pruning by token (dropping "unimportant" tokens from the cache) is not proposed: the model reads far
+  context for copies, eviction must be decided identically by zip and unzip, and the local/global pattern gets the same
+  saving with a rule that is trivially identical on both sides.</li>
+</ul>
+<h4 id=sec-6-3-3>6.3.3 Vocabulary: two-level head with a trained escape row</h4>
+
+<ul>
+<li>Sort the vocabulary by corpus frequency and keep K = 32,768 (+ merged tokens) as the fast set. Add one output row
+  ("escape") trained with cross-entropy to carry the summed probability of all other tokens. A row is coded as a
+  (K + 1)-way symbol; on escape (2.8% of validation tokens) the remaining 119K logits are computed for that row only and
+  the token is coded under their renormalised distribution. The total probability of a token equals the full softmax's
+  up to the calibration of one scalar per row, so the ratio cost is small (target under 0.3%) [E].</li>
+<li>Effective width about 36K: LM head and CDF work fall 4.2x. Zip 1.18x to 1.24x, unzip 1.06x to 1.14x [E]; the draft
+  head's own output layer uses the same 32,768 rows (4.6x cheaper per draft step).</li>
+<li>Training cost: one 1,024-vector, trained in the main run with a (K + 1)-way CE on a 2% subsample of positions.</li>
+</ul>
+<details><summary><b id=sec-6-4>6.4 Learned speculation: what the literature offers and what fits</b></summary>
+
+<p>Fit is judged against three facts: the step is bound by KV reads shared by all rows of a request (a row costs 5% of a
+round); acceptance is exact match with the true token, so the draft should predict the data, not imitate the model's
+sampling distribution; the newest valid state is h_{t-1} plus the known token x_t.</p>
+<div class=wide><table id=tab-19><caption><b>Table 19.</b> Speculative decoding methods from the literature, how they draft, and how well they fit a 0.6B coder whose step is bound by KV reads and whose acceptance is exact.</caption>
+<thead>
+<tr>
+<th>method</th>
+<th>mechanism</th>
+<th>fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blockwise parallel decoding (Stern 2018), Medusa</td>
+<td>k independent heads on the last hidden state, tree verification</td>
+<td>no: heads do not condition on x_t or on earlier drafts; accuracy falls fastest exactly where rounds start</td>
+</tr>
+<tr>
+<td>Hydra, ReDrafter</td>
+<td>heads conditioned on the drafted tokens (Hydra: MLP; ReDrafter: RNN from the LLM state, beam)</td>
+<td>the right interface (state from h_{t-1}, one cheap step per token). Measured here without attention: 44% top-1 (<a href="#tab-15">Table 15</a>)</td>
+</tr>
+<tr>
+<td>EAGLE-1/2/3, HASS</td>
+<td>one transformer layer autoregressing on (feature, token) pairs; EAGLE-2 dynamic tree from calibrated confidence; EAGLE-3 / HASS train on the head's own multi-step states</td>
+<td>closest fit. Its attention reads a 1-layer KV over the context per draft step: k/28 of a round with the trunk's KV width. Use a slim KV (1 to 2 KB per token) so 8 steps cost about 1% to 2% of a round (<a href="#sec-6-6">Sec. 6.6</a>)</td>
+</tr>
+<tr>
+<td>MTP (DeepSeek-V3)</td>
+<td>sequential modules (previous module state + embedding of the next token, one block, shared head), trained jointly at weight 0.3 then 0.1</td>
+<td>take the joint-training recipe: the trunk can be made "draftable" through the LoRA; test the NTP cost (E5)</td>
+</tr>
+<tr>
+<td>Lookahead / Jacobi decoding, CLLM</td>
+<td>reuse parallel guesses across iterations</td>
+<td>measured: carried rows are right 19% after a miss, worse than the n-gram (<a href="#sec-6-2-5">Sec. 6.2.5</a>); dropped</td>
+</tr>
+<tr>
+<td>LayerSkip, Draft&amp;Verify, SWIFT, Kangaroo</td>
+<td>draft with a prefix of the layers</td>
+<td>no: every draft token reads KV sequentially (<a href="#sec-6-3-1">Sec. 6.3.1</a>)</td>
+</tr>
+<tr>
+<td>REST, prompt lookup, SuffixDecoding</td>
+<td>retrieval / suffix-tree drafts with frequency-based draft length</td>
+<td>this is the existing n-gram drafter; take the adaptive draft length (<a href="#tab-14">Table 14</a>) and feed its proposal to the head</td>
+</tr>
+<tr>
+<td>SpecDec++, AdaEAGLE</td>
+<td>learned stopping (predict acceptance)</td>
+<td>take: calibrated confidence and the cost-model threshold</td>
+</tr>
+<tr>
+<td>Sequoia, SpecInfer, EAGLE-2 trees</td>
+<td>verify several branches per position</td>
+<td>not now: needs tree masks, which batch-invariant vLLM does not offer, and the model's own top-2 adds only 5 points over top-1 (<a href="#tab-12">Table 12</a>); under exact acceptance a branch index in the stream is q-coding (<a href="#sec-6-5-3">Sec. 6.5.3</a>)</td>
+</tr>
+<tr>
+<td>DistillSpec</td>
+<td>distil the target into the draft (TVD)</td>
+<td>not the objective here: acceptance is against the true token, so train on the data; p is at most a soft-label regulariser</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choice: a <strong>recurrent draft head (state from h_{t-1}, one cheap step per drafted token), fed with the n-gram proposal,
+chain drafts, calibrated stop</strong>, combined with the n-gram drafter by confidence. Whether it also gets a slim attention
+memory, and whether the trunk must be trained jointly to make its hidden state "draftable" (the MTP route), is settled
+by the bake-off E2 and by E5: the attention-free head on a frozen trunk failed (44%), and the first memory probe is
+inconclusive. If neither reaches about 60% at depth 1, ship the stop rule and the n-gram only.</p>
+</details>
+<h3 id=sec-6-5>6.5 Co-design of the code and the speculative model</h3>
+
+<h4 id=sec-6-5-1>6.5.1 Cost model</h4>
+
+<p>Unzip time = sum over rounds of c0 (1 + 0.05 x draft rows) x (KV factor of the context). Exact acceptance gains
+1 + a tokens per round, a = accepted drafts. With per-position accept probabilities pi_j the expected gain is
+1 + sum_j prod_{i&lt;=j} pi_i. Bits: zero. The reference exchange rate of the existing knobs: eq-rounds buys 31% less unzip
+time for 3.7% ratio (8:1), segment length 4,096 to 2,048 buys 20% for 11% (2:1) [R]. A side-info scheme is interesting
+only above about 8:1.</p>
+<h4 id=sec-6-5-2>6.5.2 Writing the accept length (rejected)</h4>
+
+<p>Zip knows a for every round. Coding a under the drafter's calibrated confidences costs
+-sum_{j&lt;=a} log2 c_j - log2(1 - c_{a+1}) bits per round. Measured (<a href="#tab-20">Table 20</a>): 0.9 to 1.6 bits per round, 31% to
+45% of the stream on agent logs, because the stream itself is only about 4 bits per round. If the token code is then
+conditioned on the flags (an accepted draft needs no bits, a miss excludes the draft token) the net cost falls to 2% to 6%
+on PairLogsLong and 8% to 18% on valmix. What it buys is rows only (8.3 to 3.7 per round: at most 1.20x), and the
+drafter becomes part of the format. The confidence stop of <a href="#tab-14">Table 14</a> gets 1.17x for zero bits and no format
+change. An accept length obeyed by unzip is dominated.</p>
+<div class=wide><table id=tab-20><caption><b>Table 20.</b> Side information measured with the simulator, k = 8 [M]. "gross": accept-length bits as a share of the
+stream; "net": after conditioning the token code on it.</caption>
+<thead>
+<tr>
+<th>set</th>
+<th>drafter</th>
+<th>accept-length bits per round</th>
+<th>gross</th>
+<th>net</th>
+<th>rows saved per round</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PairLogsLong</td>
+<td>n-gram</td>
+<td class=num>1.63</td>
+<td class=num>44.5%</td>
+<td class=num>5.9%</td>
+<td>8.31 to 3.67</td>
+</tr>
+<tr>
+<td>PairLogsLong</td>
+<td>n-gram where order &gt;= 8, else MLP head</td>
+<td class=num>1.28</td>
+<td class=num>36.6%</td>
+<td class=num>2.2%</td>
+<td>8.99 to 3.60</td>
+</tr>
+<tr>
+<td>valmix</td>
+<td>n-gram</td>
+<td class=num>1.33</td>
+<td class=num>38.7%</td>
+<td class=num>17.5%</td>
+<td>7.60 to 3.04</td>
+</tr>
+<tr>
+<td>valmix</td>
+<td>n-gram where order &gt;= 8, else MLP head</td>
+<td class=num>1.08</td>
+<td class=num>30.8%</td>
+<td class=num>8.4%</td>
+<td>8.99 to 3.15</td>
+</tr>
+<tr>
+<td>enwik8</td>
+<td>n-gram</td>
+<td class=num>0.93</td>
+<td class=num>22.1%</td>
+<td class=num>14.8%</td>
+<td>7.19 to 2.27</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id=sec-6-5-3>6.5.3 Branch index, corrections, "stop here": all are q-coding</h4>
+
+<p>A round ends because the input of the next row is unknown. The only way to continue past a miss inside one forward is
+to give unzip the true token before the forward, from the stream. Whatever the syntax (a branch index in a draft tree, a
+rank, a correction), the cheapest code for it is the token coded under the drafter's distribution q, and the token is
+then not coded under p. So the general scheme is: <strong>each token is coded either under p (exact, known only after a
+forward) or under q (known before it)</strong>, and the price of q-coding token x is</p>
+<pre><code>Delta(x) = log2 p(x) - log2 q(x)   bits,
+</code></pre>
+<p>which zip can compute exactly. Bridging one miss saves about one round. With S bits and R rounds per file, bridging pays
+against an exchange rate rho when Delta &lt; S / (rho R): on PairLogsLong S/R = 1.285 x 3.1 = 4.0 bits, so Delta &lt; 0.5 bits
+at rho = 8 and &lt; 2 bits at rho = 2.</p>
+<p>Stream layout that needs no second coder: per round, unzip decodes the q-coded tokens speculatively before the forward
+(snapshotting the range decoder: interval, code value, bit position, which <code>gpu_range</code> already holds per segment),
+verifies, and rewinds to the snapshot after the last valid one if a verified draft missed earlier. Zip emits, per round,
+the valid q-coded tokens and then the p-coded ones.</p>
+<p>Which positions are bridged must be known to unzip:
+- <strong>Rule on the head's confidence</strong> (bridge when c_j &lt; tau): no flag bits. Measured with the MLP head: 5.16 tokens per
+  round for +88% bytes (tau 0.3); about 5.2 excess bits per bridged token. Useless with this head.
+- <strong>Flag chosen by zip</strong> (bridge the misses with Delta + flag cost below lambda), flags coded with contexts (depth,
+  confidence decile): zip picks cheap bridges (the excess is even negative, -2.7%), but the flags cost 6.0% of the stream
+  to bridge 1.2% of the tokens (about 6.7 bits per bridge), and 24% at lambda = 4 [M]. Rare events are expensive to flag.
+- <strong>Fixed stride</strong> (q-code K - 1 tokens of every K, no verification, batches always full, zip fully parallel):
+  +134% bytes at K = 2, +248% at K = 4 [M]. Rejected.</p>
+<p>The data do contain the opportunity: at the pilot's top-1 misses the model itself pays 6.0 bits on average and even the
+weak head is within 1 bit of it on 47% of them (median excess 1.29 bits) [M]. Exploiting it needs (a) a q close to p and
+(b) a flag-free rule that predicts Delta. Both are properties of the head, so the head gets a second scalar output
+trained to regress Delta (training has p and q at every position), and the rule becomes "bridge when the predicted
+Delta &lt; lambda and the draft would not be verified anyway". Decision rule after E2: adopt bridging only if <code>sim.py</code> on
+the new head's arrays shows at least 1.3x fewer rounds for at most 3% bytes (13:1).</p>
+<p>Cost of adopting it: the head, its kernels, the n-gram tables and the round boundaries enter the format (deterministic
+segment-local drafter, batch-invariant kernels for q, the CDF built by <code>fused_cdf</code>), and zip must replay the rounds:
+either the head at all positions and depths in parallel (about +45% zip compute at k = 8) or about 2,700 sequential waves
+across all segments (+10% to 20%) [E].</p>
+<h4 id=sec-6-5-4>6.5.4 Recommended scheme</h4>
+
+<ol>
+<li><strong>Exact acceptance stays the only rule that touches correctness.</strong> Bytes identical to v4.</li>
+<li><strong>Zero-bit co-design from zip's knowledge:</strong></li>
+<li>a 2-byte advisory header per file: speculation on or off, k, and the stop threshold, chosen by zip's simulator with
+     the cost model (replaces spec-hint; removes the enwik8 loss). Wrong hints cost time, never correctness.</li>
+<li>draft length per round from calibrated confidence and the threshold c_row/c0 x tokens per round (<a href="#tab-14">Table 14</a>).</li>
+<li>eq-rounds cuts computed with the hybrid drafter's simulated rounds, so batches stay full with the new drafter. Zip
+     has the hidden states; for the cuts a proxy is enough (the model's own top-1 correctness, which zip already has,
+     scaled by the head's measured agreement).</li>
+<li><strong>Train the head for the acceptance metric</strong> (<a href="#sec-6-6">Sec. 6.6</a>), including a calibrated confidence and a Delta
+   regressor, so that bridging can be switched on later as a labelled ratio-for-speed hyperparameter without retraining.</li>
+</ol>
+<h3 id=sec-6-6>6.6 How the speculative part should be trained</h3>
+
+<ul>
+<li><strong>Inputs.</strong> State s0 from h_{t-1} (final hidden after the norm, of the last verified row). Per draft step: embedding
+  of the previous token (true token in training; equal to the draft while the chain is still accepted), embedding of
+  the n-gram proposal for this position and of its match order (the head then learns when to trust the copy, and no
+  separate selector is needed), and one read of a slim memory.</li>
+<li><strong>Slim memory (if E2 confirms it).</strong> For every verified position g the head stores a key from (h_g, x_g) and a value from (h_g, x_g,
+  x_{g+1}), 8 heads x 64 dimensions = 2 KB per token against the trunk's 114.7 KB. A draft step attends over the
+  entries whose successor is decoded. Reading it for 8 draft steps costs about 14% of one trunk KV read at full length;
+  with a 2,048-entry window, 4% at 8,192-token segments. It may run FP8 and non-deterministic kernels.</li>
+<li><strong>Targets.</strong> The true tokens (hard labels), not the trunk's distribution: acceptance is equality with the truth.
+  Output over the 32,768 fast tokens + escape (a token outside is a miss).</li>
+<li><strong>Unroll.</strong> Chain started at every position of the packed row, D = 6 steps in training with the head's own states;
+  inference runs to k = 16 (measured decay beyond depth 3 is shallow: 31%, 30%, 29%, 28% for the MLP head).</li>
+<li><strong>Loss matched to the metric.</strong> Expected accepted length A = sum_j prod_{i&lt;=j} q_i(x_i). Its gradient puts the weight
+  w_i = sum_{j&gt;=i} prod_{l&lt;=j} q_l(x_l) on log q_i(x_i). Train with L = -sum_i (eps + sg[w_i]) log q_i(x_i), eps = 0.1
+  (plain CE keeps a signal where the prefix is unlikely). Depth 1 gets the largest weight, which is where rounds are lost.</li>
+<li><strong>Start positions matched to deployment.</strong> Rounds start after misses. Give half of the loss weight to chains that
+  start at positions following an n-gram miss (the loader replays the C drafter per unit on CPU and passes a mask) or
+  where the trunk's own token loss exceeds 1 bit.</li>
+<li><strong>Confidence and Delta.</strong> One temperature per depth fitted on validation; a scalar head regressing
+  Delta = log2 p(x)/q(x) (Huber loss), used only if bridging is adopted.</li>
+<li><strong>Chain, not tree.</strong> Rows cost 5% of a round each, tree masks are not available in batch-invariant mode, and a second
+  candidate at depth 1 is better spent as bits (bridging) if at all.</li>
+<li><strong>Draftable trunk.</strong> Add the head's loss to the trunk's LoRA gradient at weight 0.1 (DeepSeek's final MTP weight) in
+  the main run only if E5 shows it: at least +5 points of depth-1 accuracy for at most +0.2% NTP bits.</li>
+<li><strong>Combination with the n-gram at inference.</strong> Per position take the proposal with the higher calibrated confidence
+  (n-gram: by match order and source recency; head: its own), stop on the cumulative threshold, k up to 16.</li>
+</ul>
+<h3 id=sec-6-7>6.7 Training setup, MFU plan and budget</h3>
+
+<p>Reference: 5.3 GFLOP per token, 77.1K tokens/s per GPU, 2.2B tokens per node-hour at 42.3% MFU [R].</p>
+<p><strong>Stage 0. De-risking experiments</strong> (<a href="#sec-6-8">Sec. 6.8</a>), 2.3 node-hours.</p>
+<p><strong>Stage 1. Main run: trunk LoRA, one pass over 15B tokens</strong> (the 10 to 20B of report 02's next steps), with whichever of
+these passed Stage 0:
+- attention pattern (local / global masks from step 0; LoRA rank 64 everywhere, rank 128 on q, k, v, o of local layers);
+- merged tokens: new embedding rows as a small trainable matrix next to the frozen tied embedding. Input row initialised
+  to the mean of its parts, output logit computed as a second small GEMM; loss = -logit_true + logaddexp(lse_frozen,
+  lse_new), with the fused CE kernel returning its log-sum-exp (a 50-line extension of <code>kernels.py</code>). Rows trained at
+  10x the LoRA learning rate for the first 500 steps;
+- the escape row (K + 1)-way CE on 2% of positions;
+- the draft head's loss on 12.5% of positions (post-miss positions oversampled), weight 0.1 into the LoRA if E5 passed,
+  else head-only gradients.
+- FLOPs and MFU: the head adds per sampled chain step 0.15 GFLOP (MLP) + 0.13 (32,768-row output layer, forward and
+  backward) + a slim attention pass over the row (under 1% of the trunk's attention), so 6 steps on 12.5% of positions add
+  0.22 GFLOP per token (+4%), all dense GEMMs: MFU should not fall if the head's CE goes through the same quack kernel
+  in one call over [positions x depth] and the chain is unrolled inside the compiled graph with static shapes (shifted
+  views of the embedding tensor, no gathers). Local layers remove 1.2 GFLOP of attention per token; FA4 has the window +
+  prefix mask, so those layers stay on FA4. Count the true (q, kv) pairs and the head in the MFU formula. Target: at
+  least 42% MFU and 85K to 95K tokens/s per GPU [E]; profile 3 steps as every run does.
+- Cost: 15B Qwen3 tokens are 10.7B merged tokens; at 2.2B x 1.2 per node-hour about <strong>4.1 node-hours</strong>; without merges
+  and local layers 6.8.</p>
+<p><strong>Stage 2. Head on the frozen final trunk, 2 to 3B tokens.</strong> Trunk forward only (2.1 GFLOP per token, no activations kept,
+B 6 rows per GPU), head on 50% of positions x 6 steps (0.9 GFLOP per token): about 3.0 GFLOP per token, 135K tokens/s per
+GPU at 42% MFU, 3.9B tokens per node-hour [E]: <strong>0.5 to 0.8 node-hours</strong>. Staged after Stage 1 because the head must be
+fitted to the final hidden states; if joint training was used, this stage is a short polish.</p>
+<p><strong>Stage 3. Checks in the real coder</strong>, 0.3 node-hours: merged checkpoint in vLLM, round trip and sha256 on the 2-input
+subsets, unzip and zip timing at 512 / 2,048 / 8,192 with the new drafter against v4 in the same job (AGENTS.md rules),
+then the full 1 MB benchmark.</p>
+<p>Layer-drop distillation, if ever run: train the student on the data with plain CE (the target is the data's
+cross-entropy, and 128B tokens are available), optionally plus an MSE on the final hidden state against the full model on
+10% of positions (the LM head is shared, so matching hidden states matches logits without any vocabulary-sized op).
+Teacher forward adds 2.1 GFLOP per token; not in the budget.</p>
+<div class=wide><table id=tab-21><caption><b>Table 21.</b> Training stages of the proposed run and their cost in H100 node-hours (estimates).</caption>
+<thead>
+<tr>
+<th>stage</th>
+<th>what</th>
+<th>node-hours [E]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class=num>0</td>
+<td>experiments E0 to E5</td>
+<td class=num>2.3</td>
+</tr>
+<tr>
+<td class=num>1</td>
+<td>main run, 15B tokens</td>
+<td>4.1 to 6.8</td>
+</tr>
+<tr>
+<td class=num>2</td>
+<td>head, 2 to 3B tokens</td>
+<td>0.5 to 0.8</td>
+</tr>
+<tr>
+<td class=num>3</td>
+<td>coder checks and benchmark</td>
+<td class=num>0.3</td>
+</tr>
+<tr>
+<td></td>
+<td>total</td>
+<td>7.2 to 10.2</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id=sec-6-8>6.8 Experiments, ranked by information per node-hour</h3>
+
+<div class=wide><table id=tab-22><caption><b>Table 22.</b> De-risking experiments ranked by information per node-hour: cost, what each decides, and its pass criterion.</caption>
+<thead>
+<tr>
+<th>#</th>
+<th>experiment</th>
+<th>cost</th>
+<th>decides</th>
+<th>pass criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E0</td>
+<td>Confidence stop + k 16 in the real coder (n-gram only, order-based confidence), v4 at 8,192 and 2,048, 2-input subsets; also spec8 against spec16 for the v3 row cost</td>
+<td>1 GPU, 30 min (0.06 node-h)</td>
+<td>the row-cost model behind every estimate here; whether vLLM runs per-request draft lengths; ships a 1.1x to 1.17x gain with identical bytes</td>
+<td>measured speed-up within 5 points of <a href="#tab-14">Table 14</a></td>
+</tr>
+<tr>
+<td>E1</td>
+<td>Engine gate for local / global: pilot checkpoint with <code>layer_types</code> alternating (window 512), no training; round trip, ms per step at 8,192</td>
+<td>1 GPU, 20 min (0.04)</td>
+<td>whether windows reduce KV reads in batch-invariant vLLM and stay exact; with or without sinks</td>
+<td>round trip passes; step at least 1.3x faster</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>Head bake-off on the frozen pilot: (a) MLP (reference, 44%), (b) + slim memory with a tuned learning rate and shuffled batches, (c) + n-gram proposal input, (d) + accept-weighted loss and post-miss starts; 150M streamed tokens each (5x the probes here); evaluate with <code>sim.py</code> (tokens per round, rel. time, bridging curve) on PairLogsLong, SWE-chat, valmix, enwik8</td>
+<td>4 x 1 GPU x 45 min (0.4)</td>
+<td>the head architecture; whether a learned head is worth shipping; whether bridging is worth a format change</td>
+<td>depth-1 top-1 at least 60%, hybrid at least 1.3x over n-gram + stop; bridging: 1.3x fewer rounds for at most 3% bytes</td>
+</tr>
+<tr>
+<td>E3</td>
+<td>Healing: LoRA, 300M tokens each from the pilot: continue (reference), odd layers window 512 with sinks, the same without sinks, lower-biased local pattern, KV heads 8 to 4, drop layers 12-15</td>
+<td>6 x 1 GPU x 70 min (0.9)</td>
+<td>which structural change enters the main run</td>
+<td>at most 2% ratio loss on the report 01 agent-log sets for at least 1.4x per step</td>
+</tr>
+<tr>
+<td>E4</td>
+<td>Merged tokens: 4,096 merges, embedding init as in Stage 1, 300M-token equivalent against the reference of E3</td>
+<td>1 GPU x 70 min + CPU retokenisation (0.15)</td>
+<td>whether bits per byte hold with the new tokens; token count on v4's residual</td>
+<td>ratio change at least -0.5%</td>
+</tr>
+<tr>
+<td>E5</td>
+<td>Joint head loss into the LoRA: weight 0, 0.1, 0.3; 300M tokens each</td>
+<td>3 x 1 GPU x 80 min (0.5)</td>
+<td>joint or staged; the fallback if E2's best frozen-trunk head stays under 55%</td>
+<td>+5 points depth-1 accuracy for at most +0.2% bits</td>
+</tr>
+</tbody>
+</table></div>
+<p>E0 and E1 first (0.1 node-hours together, no training). E2 next: it is the gate for the whole speculative line. E3 and
+E4 can run on the same node side by side. E5 runs if E2 picks a head or if its best head is close (45% to 60%). Total
+2.05 node-hours plus slack.</p>
+<h3 id=sec-6-9>6.9 Risks</h3>
+
+<ul>
+<li><strong>Determinism.</strong></li>
+<li>Exact acceptance: none added; the head is outside the format. Keep it that way in the first version.</li>
+<li>Local windows: prefill and decode must apply the same window per layer bit-identically; report 01b ran sliding
+    windows in zip only. E1 is the gate. FP8 KV failed for exactly this kind of asymmetry.</li>
+<li>Two-level head: zip and unzip must slice the same rows and build the CDF from the same integers; the escape path
+    renormalises over the remaining rows with the same block sums; the slice must be a batch-invariant GEMM.</li>
+<li>Merges: a pure function of the token ids, applied before segmentation and dedup; the table goes into the fingerprint.</li>
+<li>Bridging (if adopted): the head, its kernels, the drafter's tables and the round boundaries become format. The
+    batch-scope n-gram tables are racy and scheduling dependent, so only a segment-local or strictly ordered scope can be
+    used, which costs draft quality; vLLM preemption or chunked prefill must not change a segment's round sequence.</li>
+<li>A fine-tuned model is a new format version in any case (FP8 quantisation at load is part of the fingerprint).</li>
+<li><strong>The head may not get close to the model's top-1.</strong> Three probes gave 36% to 44% at depth 1. If neither a longer
+  trained memory head nor joint training reaches about 60%, the learned head is worth about 1.05x to 1.1x over the stop
+  rule and should be dropped; the plan then rests on E0, E3 and E4, which do not depend on it.</li>
+<li><strong>Healing may not recover the local / global pattern</strong>, or only with sinks that the engine cannot provide. Fallbacks:
+  KV heads 8 to 4, or the lower-layers-only pattern.</li>
+<li><strong>Cost model.</strong> The 5% per row is from a v1 job; if rows are cheaper in v3 the stop rule gains less and longer drafts
+  gain more. E0 measures it.</li>
+<li><strong>Simulator approximations.</strong> HF bf16 instead of the exact engine; lockstep n-gram scope with chained one-step
+  predictions (10% above <code>spec_sim</code>'s copy rule on tokens per round); in-sample confidence calibration; 2 PairLogsLong
+  sessions. Relative comparisons are more reliable than absolute tokens per round.</li>
+<li><strong>General text.</strong> Merges and the fast vocabulary are fitted to agent logs: enwik8 keeps 90% of its tokens and would see
+  more escapes; check Loghub and enwik8 in E4 and keep FineWeb-Edu at 20%.</li>
+<li><strong>MFU.</strong> The head adds small kernels and a second CE; if it is not fused into the compiled graph, tokens/s can fall by
+  more than its 4% of FLOPs. Profile in E5 before the main run.</li>
+</ul>
+
+<h2 id=sec-7>7. Next steps</h2>
+<ul><li><b>Speed through the next fine-tune</b>: the experiments of <a href="#tab-22">Table 22</a>, in order, starting with the two that need no training run (E0, E1), then the main run of <a href="#sec-6-7">Sec. 6.7</a> if they pass.</li>
 
 <li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint (<code>/data20/chandan.singh/runs/lp03_ft/pilot_2656665/merged</code>) in the vLLM coder and check that the measured sizes follow the bits per byte of <a href="#tab-11">Table 11</a>.</li>
 <li><b>Longer runs and the mixture</b>: the pilot saw 4% of the corpus and flattened by its end at the decayed learning rate; next, 10-20B tokens (5-10 node-hours, needs approval), and caps tuned per source (fewer tokens for the sources the model already codes well, more real sessions and swarms).</li>
@@ -171,7 +1210,7 @@ its small overhead.</p>
 <details><summary>Computational cost</summary>
 <ul>
 <li>Downloads (193 GB from Hugging Face and GitHub), conversion (<code>build.py</code>, up to 96 processes), the licence and trace audits (minutes) and minification plus tokenization (<code>prepare.py</code>, 80 processes, about 1.5 hours) ran on the login node's CPUs (176 cores), no GPU.</li>
-<li>GPU jobs, all at P4: 2654616 lp03-ft-smoke (7.1 min, 8 GPUs: parity check (flex), 60-step runs on 1 and 8 GPUs); 2654632 lp03-ft-bench (6.1 min, 8 GPUs: first variant sweep (varlen crashed: backward buffer of 259 GiB)); 2654695 lp03-ft-bench (10.5 min, 8 GPUs: variant sweep after the varlen fix, 8-GPU runs); 2654730 lp03-ft-bench (4.2 min, 8 GPUs: FA4 flag variants); 2654801 lp03-ft-profile (1.1 min, 2 GPUs: CUDA-time profile, 2 GPUs); 2655927 lp03-ft-pilot (1.0 min, 8 GPUs: pilot, crashed at start (bad --caps quoting in the sbatch)); 2655940 lp03-ft-pilot (108.5 min, 8 GPUs: first pilot, on the corpus before the licence and trace audits and minification (superseded)); 2656142 il02-ft-mfu (3.9 min, 8 GPUs: MFU round 2, crashed (inductor compile worker pool)); 2656144 il02-ft-mfu (2.8 min, 8 GPUs: MFU round 2, crashed (same)); 2656151 il02-ft-mfu (7.1 min, 8 GPUs: MFU round 2: FA4, epilogues, RoPE, FP8, 8 GPUs); 2656154 il02-ft-mfu (4.5 min, 8 GPUs: MFU round 2: flat gradient buffer); 2656156 il02-ft-mfu (4.7 min, 8 GPUs: MFU round 2: quack CE, CUDA graphs); 0 il02-attn-bench / ft-check / ce-bench / ft-dbg (10.3 min, 1 GPUs: kernel micro-benchmarks and parity checks, 1-2 GPUs (srun)); 2656179 il02-ft-pilot (93.7 min, 8 GPUs: second pilot, with PairLogs and the looser overlap filter (superseded)); 2656298 il02-ft-pilot (73.5 min, 8 GPUs: round 2 pilot, 26 agent-log sources, preempted at step 6,150 (P4)); 2656435 il02-ft-pilot (18.1 min, 8 GPUs: round 2 pilot, resumed to the end (step 7,332)); 2656665 il02-ft-pilot (214.6 min, 8 GPUs: round 3 pilot fine-tune, 14,295 steps, 5.62B tokens, evals every 1,000 steps; time of 4 parts (jobs 2656818, 2657639, 2657958 resumed it after P4 preemptions)); total 9.36 H100 node-hours.</li>
+<li>GPU jobs, all at P4: 2654616 lp03-ft-smoke (7.1 min, 8 GPUs: parity check (flex), 60-step runs on 1 and 8 GPUs); 2654632 lp03-ft-bench (6.1 min, 8 GPUs: first variant sweep (varlen crashed: backward buffer of 259 GiB)); 2654695 lp03-ft-bench (10.5 min, 8 GPUs: variant sweep after the varlen fix, 8-GPU runs); 2654730 lp03-ft-bench (4.2 min, 8 GPUs: FA4 flag variants); 2654801 lp03-ft-profile (1.1 min, 2 GPUs: CUDA-time profile, 2 GPUs); 2655927 lp03-ft-pilot (1.0 min, 8 GPUs: pilot, crashed at start (bad --caps quoting in the sbatch)); 2655940 lp03-ft-pilot (108.5 min, 8 GPUs: first pilot, on the corpus before the licence and trace audits and minification (superseded)); 2656142 il02-ft-mfu (3.9 min, 8 GPUs: MFU round 2, crashed (inductor compile worker pool)); 2656144 il02-ft-mfu (2.8 min, 8 GPUs: MFU round 2, crashed (same)); 2656151 il02-ft-mfu (7.1 min, 8 GPUs: MFU round 2: FA4, epilogues, RoPE, FP8, 8 GPUs); 2656154 il02-ft-mfu (4.5 min, 8 GPUs: MFU round 2: flat gradient buffer); 2656156 il02-ft-mfu (4.7 min, 8 GPUs: MFU round 2: quack CE, CUDA graphs); 0 il02-attn-bench / ft-check / ce-bench / ft-dbg (10.3 min, 1 GPUs: kernel micro-benchmarks and parity checks, 1-2 GPUs (srun)); 2656179 il02-ft-pilot (93.7 min, 8 GPUs: second pilot, with PairLogs and the looser overlap filter (superseded)); 2656298 il02-ft-pilot (73.5 min, 8 GPUs: round 2 pilot, 26 agent-log sources, preempted at step 6,150 (P4)); 2656435 il02-ft-pilot (18.1 min, 8 GPUs: round 2 pilot, resumed to the end (step 7,332)); 0 il02-fable-* (2657265, 2657383, 2657405, 2657479, 2657482) (33.3 min, 1 GPUs: Sec. 6 design probes: model statistics, draft heads, structure and Jacobi probes, 1 GPU each (srun)); 2656665 il02-ft-pilot (214.6 min, 8 GPUs: round 3 pilot fine-tune, 14,295 steps, 5.62B tokens, evals every 1,000 steps; time of 4 parts (jobs 2656818, 2657639, 2657958 resumed it after P4 preemptions)); total 9.43 H100 node-hours.</li>
 <li>Training throughput, round 1: 68,713 tokens/s on 1 GPU (37.0% MFU), 66,655 tokens/s per GPU on 8 GPUs (35.8% MFU), 1.92B tokens per node-hour. Round 2: 79,376 tokens/s on 1 GPU (43.3% MFU), 77,144 tokens/s per GPU on 8 GPUs (42.3% MFU), 2.22B tokens per node-hour.</li>
 </ul></details>
 
@@ -194,6 +1233,8 @@ sbatch reports/slurm_scripts/il02_ft_bench.sbatch                    # round 1: 
 sbatch reports/slurm_scripts/il02_ft_mfu.sbatch                      # round 2: check_model (FA4, FP8 parity) + variants side by side (Tables 8, 9)
 CAPS='{"*": 150000000}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sbatch   # round 2 pilot (catalog of 26 sources, no fineweb_edu; R2_PILOT)
 CAPS='{"*": 150000000, "fineweb_edu": 1124012077}' STEPS=0 sbatch --job-name=il02-ft-pilot-r3 --time=04:30:00 reports/slurm_scripts/il02_ft_pilot.sbatch   # round 3 pilot (Sec. 4.2, Tables 1, 11); fineweb cap = 0.25 x agent tokens; set PILOT_JOB
+srun -p P4 --gres=gpu:1 --time=00:15:00 .venv/bin/python ilogs/finetune/spec/probe.py    # Sec. 6: per-token statistics, MLP head, structure probes (also probe2.py, probe3.py, probe4.py)
+.venv/bin/python ilogs/finetune/spec/sim.py; ONLY=cal .venv/bin/python ilogs/finetune/spec/sim.py   # round simulator (Tables 13, 14, 19); cpu_tok.py, bpe_rounds.py, profile_est.py for Sec. 6.3
 .venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
@@ -215,7 +1256,7 @@ Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profil
 bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
 as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
 syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Round 3: search again (14 new permissive sources, data/agent_logs/catalog.py) and add FineWeb-Edu (4 shards of sample/10BT, Wikipedia and mirror URLs dropped in build.py, no boilerplate exemption in eval_overlap.py; catalog.GENERAL) at 20% of training tokens (cap 0.25 x agent-log tokens). Run a pilot: one pass over all agent-log sources capped at 150M tokens each plus FineWeb-Edu (reports/slurm_scripts/il02_ft_pilot.sbatch), compared with the round 2 pilot on agent logs only, evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Start the report with a table of the compression ratio of the base model and the pilot on the key evaluation sets (report 01 agent-log sets and their mean, the mean over validation sources, Loghub, enwik8). Render
-reports/02_finetune_qwen_log_compression.html with python -m ilogs.report_02 --collect."</p>
+reports/02_finetune_qwen_log_compression.html with python -m ilogs.report_02 --collect. Finally, with a Claude Fable agent, design the next fine-tune for unzip speed (Sec. 6): measure per-token statistics, the n-gram drafter's accept lengths, small draft heads and unhealed structure changes on the pilot model in short single-GPU jobs (ilogs/finetune/spec/), simulate rounds under exact acceptance (sim.py), and rank inference speed-ups, speculative methods and bitstream co-design schemes by expected gain per node-hour."</p>
 </details>
 <script>
 function openTarget(){const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}t.scrollIntoView();}

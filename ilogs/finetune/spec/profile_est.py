@@ -22,4 +22,4 @@ for name, p in P.items():
         combo=f(p, vocab=(32768 + 0.028 * 119168) / 151936, kv=kv_local(c * 0.716, 0.5, 512) * 0.716))))
 import json
 for n, r in rows: print(n, {k: round(v, 2) for k, v in r.items()})
-json.dump(dict(rows), open("research/spec_finetune/out/profile_est.json", "w"), indent=1)
+json.dump(dict(rows), open("data/agent_logs/results/spec/out/profile_est.json", "w"), indent=1)

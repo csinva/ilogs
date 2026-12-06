@@ -6,7 +6,7 @@ import json, sys, math
 from pathlib import Path
 import numpy as np
 import os
-OUT = Path(os.environ.get("OUT", "research/spec_finetune/out"))
+OUT = Path(os.environ.get("OUT", "data/agent_logs/results/spec/out"))
 LN2 = math.log(2)
 ORDERS = (32, 16, 8, 4, 2, 1)
 Bh = np.uint64(1000003)

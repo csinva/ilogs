@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch, torch.nn as nn, torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).parent))
-os.environ["OUT"] = str(Path(__file__).parent / "out4")
+os.environ["OUT"] = str(Path(__file__).resolve().parents[3] / "data/agent_logs/results/spec" / "out4")
 import probe as P
 from probe import D, SEG, DEPTH, Head, log, RES, save, dev
 

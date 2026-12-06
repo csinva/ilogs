@@ -17,7 +17,7 @@ sys.path.insert(0, str(REPO))
 from ilogs.finetune import data as D
 from ilogs.minify import minify_exact
 
-OUT = Path(os.environ.get("OUT", "research/spec_finetune/out"))
+OUT = Path(os.environ.get("OUT", "data/agent_logs/results/spec/out"))
 OUT.mkdir(parents=True, exist_ok=True)
 BASE = sorted(glob.glob("/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/*/"))[0]
 PILOT = "/data20/chandan.singh/runs/lp03_ft/pilot_2656298/merged"

@@ -1,7 +1,7 @@
 """How added merges change tokens vs draft misses (rounds) on PairLogsLong: a merged token is a miss if any of its parts was."""
 import json, numpy as np
 from pathlib import Path
-O = Path("research/spec_finetune/out")
+O = Path("data/agent_logs/results/spec/out")
 A = np.load(O / "arrays_pairlogs_long2.npz"); grp = np.load(O / "grp_pairlogs_long2.npy")
 N = len(A["tok"]); assert grp.max() < N
 p_ok = A["pilot"][:, 1] > 0.5; bits = -A["pilot"][:, 0] / np.log(2)

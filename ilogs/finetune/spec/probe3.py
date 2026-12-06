@@ -5,7 +5,7 @@ import math, os, sys, time
 from pathlib import Path
 import numpy as np, torch, torch.nn.functional as F
 HERE = Path(__file__).parent; sys.path.insert(0, str(HERE))
-os.environ["OUT"] = str(HERE / "out3")
+os.environ["OUT"] = str(Path(__file__).resolve().parents[3] / "data/agent_logs/results/spec" / "out3")
 import probe as P
 from sim import ngram
 dev, M = "cuda", 8
@@ -25,7 +25,7 @@ def main():
     for l in m.model.layers: l.register_forward_pre_hook(hook, with_kwargs=True)
     rng = np.random.default_rng(0)
     for name, nseg, nev in (("pairlogs_long2", 20, 360), ("valmix", 12, 360), ("enwik8_long2", 6, 360)):
-        A = np.load(HERE / "out2" / f"arrays_{name}.npz")
+        A = np.load(Path(__file__).resolve().parents[3] / "data/agent_logs/results/spec" / "out2" / f"arrays_{name}.npz")
         tk, seglen = A["tok"], A["seglen"]; starts = np.concatenate([[0], np.cumsum(seglen)])
         p_top1, p_ok = A["pilot_top1"], A["pilot"][:, 1] > 0.5
         t0 = time.time(); ng_pred, ng_ord, ng_src = ngram(tk, seglen); log(name, "ngram", round(time.time() - t0, 1))

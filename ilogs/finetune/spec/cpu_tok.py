@@ -6,7 +6,7 @@ import numpy as np
 REPO = Path("/data/chandan.singh/misc/ilogs"); sys.path.insert(0, str(REPO))
 from ilogs.finetune import data as D
 from ilogs.minify import minify_exact
-OUT = Path("research/spec_finetune/out")
+OUT = Path("data/agent_logs/results/spec/out")
 V = 151936
 rng = np.random.default_rng(0)
 srcs = sorted(p.name for p in D.TOK_ROOT.iterdir() if p.name not in ("pairlogs",))
