@@ -1,0 +1,4332 @@
+{
+ "total_nats": 534390291.0597234,
+ "units": 413086248,
+ "kinds": [
+  [
+   "2-byte word code",
+   55815877,
+   166849577.14454532,
+   111631754.0
+  ],
+  [
+   "3-byte word code",
+   19837856,
+   103720804.95973381,
+   59513568.0
+  ],
+  [
+   "1-byte word code",
+   45784999,
+   74855706.36431973,
+   45784999.0
+  ],
+  [
+   "spelled-out letters",
+   13472193,
+   64103880.51217452,
+   57563860.0
+  ],
+  [
+   "punctuation, markup",
+   92651309,
+   48745934.92019513,
+   92651309.0
+  ],
+  [
+   "digits",
+   12320086,
+   35614464.9480683,
+   31906647.0
+  ],
+  [
+   "spaces",
+   120633368,
+   15564738.224551726,
+   127748395.0
+  ],
+  [
+   "capital flag",
+   34705122,
+   12985171.17652044,
+   34705122.0
+  ],
+  [
+   "escaped byte",
+   4861347,
+   4881328.889535164,
+   9722694.0
+  ],
+  [
+   "newlines",
+   10920453,
+   4643756.533260567,
+   13147028.0
+  ],
+  [
+   "all-caps flag",
+   1996422,
+   2361603.2258806326,
+   1996422.0
+  ],
+  [
+   "end-caps flag",
+   87216,
+   63324.16092404502,
+   87216.0
+  ]
+ ],
+ "top_total": [
+  [
+   " ",
+   "spaces",
+   117636140,
+   13849507.72769564,
+   0.11773174236842215
+  ],
+  [
+   "<Cap>",
+   "capital flag",
+   34705122,
+   12985171.17652044,
+   0.3741571972148791
+  ],
+  [
+   "[",
+   "punctuation, markup",
+   10742090,
+   9016922.738026313,
+   0.8394011535954654
+  ],
+  [
+   "the",
+   "1-byte word code",
+   7806395,
+   8868106.84755881,
+   1.1360053965446035
+  ],
+  [
+   ",",
+   "punctuation, markup",
+   7978922,
+   8527003.76775863,
+   1.0686912051225252
+  ],
+  [
+   ".",
+   "punctuation, markup",
+   9578832,
+   6220593.485380955,
+   0.6494104380764748
+  ],
+  [
+   "in",
+   "1-byte word code",
+   2636251,
+   4694468.101314944,
+   1.7807363947192223
+  ],
+  [
+   "and",
+   "1-byte word code",
+   3064796,
+   4611519.357193804,
+   1.504674163368069
+  ],
+  [
+   "a",
+   "1-byte word code",
+   2370927,
+   4518366.838097967,
+   1.9057384888265085
+  ],
+  [
+   "'",
+   "punctuation, markup",
+   8824782,
+   4364834.058421379,
+   0.49461097831327494
+  ],
+  [
+   "-",
+   "punctuation, markup",
+   3223916,
+   2881617.1193745844,
+   0.8938251242819554
+  ],
+  [
+   "of",
+   "1-byte word code",
+   4866094,
+   2817302.21396006,
+   0.578965842821791
+  ],
+  [
+   "(",
+   "punctuation, markup",
+   2521806,
+   2705490.663708024,
+   1.072838538614003
+  ],
+  [
+   "to",
+   "1-byte word code",
+   2148517,
+   2660608.925144567,
+   1.238346694554694
+  ],
+  [
+   "\\n\\n",
+   "newlines",
+   2142486,
+   2577753.1320309383,
+   1.2031598489002675
+  ],
+  [
+   "]",
+   "punctuation, markup",
+   10756900,
+   2546071.376963568,
+   0.2366919258302641
+  ],
+  [
+   "<CAPS>",
+   "all-caps flag",
+   1996422,
+   2361603.2258806326,
+   1.1829178529792963
+  ],
+  [
+   "\"",
+   "punctuation, markup",
+   2362204,
+   1901482.7814871303,
+   0.8049612910176811
+  ],
+  [
+   "\\n",
+   "newlines",
+   8739396,
+   1875836.654703328,
+   0.21464145287652922
+  ],
+  [
+   "for",
+   "1-byte word code",
+   994385,
+   1857467.3677145215,
+   1.867955940319415
+  ],
+  [
+   "on",
+   "1-byte word code",
+   632969,
+   1717266.6554600932,
+   2.713034375238113
+  ],
+  [
+   "as",
+   "1-byte word code",
+   861721,
+   1664589.5008456523,
+   1.9317035337953379
+  ],
+  [
+   "is",
+   "1-byte word code",
+   1639274,
+   1651188.6611650195,
+   1.0072682548280638
+  ],
+  [
+   "with",
+   "1-byte word code",
+   728873,
+   1511025.511323967,
+   2.073098483993737
+  ],
+  [
+   "an",
+   "1-byte word code",
+   414369,
+   1440482.7131622178,
+   3.476328376790295
+  ],
+  [
+   "  ",
+   "spaces",
+   1787764,
+   1428519.8164199786,
+   0.7990539111538092
+  ],
+  [
+   "by",
+   "1-byte word code",
+   740384,
+   1397316.7764217407,
+   1.8872865653792366
+  ],
+  [
+   "that",
+   "1-byte word code",
+   620034,
+   1390524.8051589362,
+   2.242658959281162
+  ],
+  [
+   "at",
+   "1-byte word code",
+   447413,
+   1384952.6960518227,
+   3.095468160406208
+  ],
+  [
+   "|",
+   "punctuation, markup",
+   4907106,
+   1346694.3236585385,
+   0.2744375857498368
+  ],
+  [
+   "was",
+   "1-byte word code",
+   817823,
+   1341227.1082215514,
+   1.6399968064257808
+  ],
+  [
+   "it",
+   "1-byte word code",
+   563237,
+   1336900.1263328241,
+   2.37360139041438
+  ],
+  [
+   "from",
+   "1-byte word code",
+   664655,
+   1230610.897814272,
+   1.851503257801825
+  ],
+  [
+   "or",
+   "1-byte word code",
+   535715,
+   1125849.978773396,
+   2.101583824931906
+  ],
+  [
+   "this",
+   "1-byte word code",
+   351090,
+   1113151.9880868804,
+   3.1705602212734068
+  ],
+  [
+   ":",
+   "punctuation, markup",
+   3293045,
+   1093227.9945201343,
+   0.3319808853265395
+  ],
+  [
+   "his",
+   "1-byte word code",
+   415001,
+   1042066.2314532497,
+   2.510996916762248
+  ],
+  [
+   "<",
+   "punctuation, markup",
+   3329166,
+   1037960.5076089299,
+   0.3117779370595909
+  ],
+  [
+   "one",
+   "1-byte word code",
+   232947,
+   972062.5293943258,
+   4.1728913847112254
+  ],
+  [
+   "=",
+   "punctuation, markup",
+   4252985,
+   936463.607596434,
+   0.22018972735535958
+  ]
+ ],
+ "top_mean": [
+  [
+   "almost",
+   "2-byte word code",
+   21672,
+   148026.0112644051,
+   6.830288448892816
+  ],
+  [
+   "various",
+   "2-byte word code",
+   29771,
+   181187.0433705249,
+   6.08602476808051
+  ],
+  [
+   "further",
+   "2-byte word code",
+   23975,
+   145120.11683761887,
+   6.052976718983061
+  ],
+  [
+   "just",
+   "2-byte word code",
+   34002,
+   205304.0454120143,
+   6.037999100406279
+  ],
+  [
+   "rather",
+   "2-byte word code",
+   25358,
+   152648.50543467124,
+   6.019737575308433
+  ],
+  [
+   "having",
+   "2-byte word code",
+   24820,
+   147571.11605993967,
+   5.945653346492332
+  ],
+  [
+   "either",
+   "2-byte word code",
+   24915,
+   147832.1205247906,
+   5.933458580164182
+  ],
+  [
+   "once",
+   "2-byte word code",
+   24736,
+   146291.63601519755,
+   5.914118532309086
+  ],
+  [
+   "full",
+   "2-byte word code",
+   25226,
+   147397.88370273635,
+   5.843093780335224
+  ],
+  [
+   "similar",
+   "2-byte word code",
+   28592,
+   163294.21502325882,
+   5.711185472274021
+  ],
+  [
+   "generally",
+   "2-byte word code",
+   25692,
+   146141.66271283652,
+   5.6882166710585595
+  ],
+  [
+   "local",
+   "2-byte word code",
+   32893,
+   186497.54713453626,
+   5.669824799639323
+  ],
+  [
+   "six",
+   "2-byte word code",
+   20105,
+   113850.84492601384,
+   5.662812480776615
+  ],
+  [
+   "even",
+   "2-byte word code",
+   52489,
+   295141.3957134366,
+   5.622919006142936
+  ],
+  [
+   "both",
+   "2-byte word code",
+   69785,
+   389328.0516268491,
+   5.578964700535202
+  ],
+  [
+   "real",
+   "2-byte word code",
+   24055,
+   134100.94343932648,
+   5.574763809574994
+  ],
+  [
+   "making",
+   "2-byte word code",
+   21891,
+   120884.5470614818,
+   5.52211169254405
+  ],
+  [
+   "without",
+   "2-byte word code",
+   32999,
+   182068.87556314387,
+   5.517405847545194
+  ],
+  [
+   "good",
+   "2-byte word code",
+   27107,
+   149490.07331645262,
+   5.5148143769673
+  ],
+  [
+   "due",
+   "2-byte word code",
+   36697,
+   202156.8079187895,
+   5.508810200255866
+  ],
+  [
+   "very",
+   "2-byte word code",
+   54880,
+   301584.9830418506,
+   5.495353189538094
+  ],
+  [
+   "low",
+   "2-byte word code",
+   20648,
+   112682.74474630557,
+   5.457320067139944
+  ],
+  [
+   "natural",
+   "2-byte word code",
+   21493,
+   116433.62491716957,
+   5.417281203981276
+  ],
+  [
+   "within",
+   "2-byte word code",
+   37829,
+   204822.8456265239,
+   5.414439864297864
+  ],
+  [
+   "current",
+   "2-byte word code",
+   26756,
+   144856.5288669985,
+   5.413982989497627
+  ],
+  [
+   "thus",
+   "2-byte word code",
+   27564,
+   149051.86755883187,
+   5.407483223002172
+  ],
+  [
+   "along",
+   "2-byte word code",
+   30240,
+   163207.67292779917,
+   5.39707913121029
+  ],
+  [
+   "among",
+   "2-byte word code",
+   34078,
+   183780.19148624665,
+   5.392927738900365
+  ],
+  [
+   "five",
+   "2-byte word code",
+   27419,
+   145918.7798229197,
+   5.3218126052343155
+  ],
+  [
+   "modern",
+   "2-byte word code",
+   39344,
+   208971.56743835035,
+   5.311396081698616
+  ]
+ ],
+ "excess_total_top5000": 28338120.35779687,
+ "excess_total_all": -336121394.9131157,
+ "excess": [
+  {
+   "ctx": "  <Cap>",
+   "next": "<rare spelled>",
+   "count": 1119929,
+   "ctx_count": 18545511,
+   "model": 8.81720653158452,
+   "oracle": 2.806962474718411,
+   "excess": 6731046.616362004,
+   "text": "  Don Giovanni, in the midst of merry dancing, leads Zerlina"
+  },
+  {
+   "ctx": "[ <Cap>",
+   "next": "<rare spelled>",
+   "count": 513949,
+   "ctx_count": 6377540,
+   "model": 12.139939674145179,
+   "oracle": 2.518413683303999,
+   "excess": 4944973.661466833,
+   "text": " of foreign works. \n\nThe opera is in the genre of [Singspiel"
+  },
+  {
+   "ctx": "id >",
+   "next": "<rare digits>",
+   "count": 316589,
+   "ctx_count": 448835,
+   "model": 9.154550531926825,
+   "oracle": 0.3490509342208523,
+   "excess": 2787724.312138136,
+   "text": "\n    <title>Hyperbaric oxygen therapy</title>\n    <id>326490"
+  },
+  {
+   "ctx": "www .",
+   "next": "<rare spelled>",
+   "count": 140044,
+   "ctx_count": 324933,
+   "model": 12.820381501270539,
+   "oracle": 0.8416623482847782,
+   "excess": 1677547.7450607377,
+   "text": "The Magic Flute].\n\n==External links==\n* [[http://www.dogstar"
+  },
+  {
+   "ctx": ": <Cap>",
+   "next": "<rare spelled>",
+   "count": 183838,
+   "ctx_count": 1108655,
+   "model": 9.19691906103099,
+   "oracle": 1.7968479128624333,
+   "excess": 1360414.279737011,
+   "text": "Entf\u00c3\u00bchrung aus dem Serail, Die]\n[Category:Singspiel"
+  },
+  {
+   "ctx": "> <Cap>",
+   "next": "<rare spelled>",
+   "count": 75138,
+   "ctx_count": 575677,
+   "model": 13.10489272581567,
+   "oracle": 2.036220316710179,
+   "excess": 831677.9074753684,
+   "text": "peras]\n\n    </revision>\n  </page>\n  <page>\n    <title>Ernani"
+  },
+  {
+   "ctx": "' <Cap>",
+   "next": "<rare spelled>",
+   "count": 129074,
+   "ctx_count": 930611,
+   "model": 8.324084012129008,
+   "oracle": 1.975455476369619,
+   "excess": 819442.8796246073,
+   "text": "na arrives and consoles Masetto. (Zerlina aria: \"''Vedrai"
+  },
+  {
+   "ctx": "  [",
+   "next": "<rare spelled>",
+   "count": 62742,
+   "ctx_count": 6988383,
+   "model": 13.047267219890495,
+   "oracle": 4.7129733981502255,
+   "excess": 522910.262963628,
+   "text": ":space=\"preserve\">'''''Cos\u00c3\u00ac fan tutte''''' is a [dramma"
+  },
+  {
+   "ctx": "> -",
+   "next": "<rare digits>",
+   "count": 51716,
+   "ctx_count": 175692,
+   "model": 10.756564620291309,
+   "oracle": 1.2229652506070385,
+   "excess": 493039.62500259175,
+   "text": "butor>\nusername>ApolloCreed\nid>611219\n/contributor>\n>-243150"
+  },
+  {
+   "ctx": "<rare spelled>  ",
+   "next": "<rare spelled>",
+   "count": 64184,
+   "ctx_count": 1253005,
+   "model": 10.555005984285192,
+   "oracle": 2.9715459868597365,
+   "excess": 486736.7964747554,
+   "text": "rrives and consoles Masetto. (Zerlina aria: \"''Vedrai carino"
+  },
+  {
+   "ctx": "isbn  ",
+   "next": "<rare digits>",
+   "count": 23668,
+   "ctx_count": 32869,
+   "model": 15.497720235250135,
+   "oracle": 0.328406039520891,
+   "excess": 359027.32838451973,
+   "text": " text is considered historically unreliable (ISBN 0940322358"
+  },
+  {
+   "ctx": "the  ",
+   "next": "<rare spelled>",
+   "count": 43939,
+   "ctx_count": 7780472,
+   "model": 12.19820832420454,
+   "oracle": 5.17656997532194,
+   "excess": 308523.76741155254,
+   "text": "awaits my murderer.\" The servant trembles, but the unabashed"
+  },
+  {
+   "ctx": "' '",
+   "next": "<rare spelled>",
+   "count": 46068,
+   "ctx_count": 4450898,
+   "model": 10.743043956287778,
+   "oracle": 4.570742586748006,
+   "excess": 284345.57949195825,
+   "text": "\u00a9nero chico]''.\n\nThe ''zarzuela'' (also known as ''zarzuelta"
+  },
+  {
+   "ctx": "/ /",
+   "next": "<rare spelled>",
+   "count": 24118,
+   "ctx_count": 415704,
+   "model": 14.44968088973551,
+   "oracle": 2.847015018854688,
+   "excess": 279833.09547390364,
+   "text": "ml Complete libretto of the opera]]\n* [[http://audiolunchbox"
+  },
+  {
+   "ctx": "\" <Cap>",
+   "next": "<rare spelled>",
+   "count": 26610,
+   "ctx_count": 323187,
+   "model": 12.83020868589966,
+   "oracle": 2.4969440180761078,
+   "excess": 274968.1728107847,
+   "text": "never performed.\n\n== Famous Arias ==\n\n'''Act I'''\n*\"Madamina"
+  },
+  {
+   "ctx": "- <Cap>",
+   "next": "<rare spelled>",
+   "count": 46584,
+   "ctx_count": 371989,
+   "model": 6.90442085267794,
+   "oracle": 2.0776071494086565,
+   "excess": 224852.28955309629,
+   "text": "'' (Trans:''The Marriage of Figaro ''), [K\u00c3\u00b6chel-Verzeichnis"
+  },
+  {
+   "ctx": ",  ",
+   "next": "<rare spelled>",
+   "count": 26080,
+   "ctx_count": 7380594,
+   "model": 13.351638058399429,
+   "oracle": 5.645440665101974,
+   "excess": 200977.62801719763,
+   "text": "of money (Duet:  \"''Eh via buffone'' -- come on, buffoon"
+  },
+  {
+   "ctx": "* <Cap>",
+   "next": "<rare spelled>",
+   "count": 17601,
+   "ctx_count": 172390,
+   "model": 13.405513149405481,
+   "oracle": 2.2818036332950546,
+   "excess": 195788.4111930596,
+   "text": "king actor\n*Belmonte, a Spanish nobleman; [tenor] \n*Pedrillo"
+  },
+  {
+   "ctx": "  <CAPS>",
+   "next": "<rare spelled>",
+   "count": 59616,
+   "ctx_count": 855731,
+   "model": 5.866307081314041,
+   "oracle": 2.664032079998503,
+   "excess": 190906.82647842707,
+   "text": "ckner-Ruggeberg]\n*''The Threepenny Opera'', 1997 CDJAY"
+  },
+  {
+   "ctx": "and  ",
+   "next": "<rare spelled>",
+   "count": 21637,
+   "ctx_count": 3031240,
+   "model": 13.519342092988955,
+   "oracle": 4.942322243505987,
+   "excess": 185580.978483263,
+   "text": " and Rosina makes sport of them.\n(Finale: \"Cold and unmoving"
+  },
+  {
+   "ctx": "a  ",
+   "next": "<rare spelled>",
+   "count": 21648,
+   "ctx_count": 2256524,
+   "model": 13.067509712626345,
+   "oracle": 4.646667783722679,
+   "excess": 182294.38607690655,
+   "text": " the statue of the Commendatore.  (\"''Don Giovanni! a cenar"
+  },
+  {
+   "ctx": "( <Cap>",
+   "next": "<rare spelled>",
+   "count": 23015,
+   "ctx_count": 623585,
+   "model": 10.89589365931098,
+   "oracle": 3.299338905744425,
+   "excess": 174834.70765333425,
+   "text": "th laughter.  Zerlina arrives and consoles Masetto. (Zerlina"
+  },
+  {
+   "ctx": "[ <CAPS>",
+   "next": "<rare spelled>",
+   "count": 35923,
+   "ctx_count": 207005,
+   "model": 6.183786275881436,
+   "oracle": 1.7513651886855788,
+   "excess": 159225.8627153368,
+   "text": "la'', including a popular series of programs offered by [TVE"
+  },
+  {
+   "ctx": "com /",
+   "next": "<rare spelled>",
+   "count": 14906,
+   "ctx_count": 142890,
+   "model": 11.80619127707246,
+   "oracle": 2.2603112870213766,
+   "excess": 142290.88713170146,
+   "text": " Melitz, [1921] version.\n*[[http://www.geocities.com/jrpsong"
+  },
+  {
+   "ctx": "<rare digits> :",
+   "next": "<rare digits>",
+   "count": 13843,
+   "ctx_count": 14838,
+   "model": 10.291502521519833,
+   "oracle": 0.06941176806173624,
+   "excess": 141504.40230012042,
+   "text": "nitial note. This [interval (music)|interval], 531441:524288"
+  },
+  {
+   "ctx": "( <CAPS>",
+   "next": "<rare spelled>",
+   "count": 22980,
+   "ctx_count": 126661,
+   "model": 7.136142655789917,
+   "oracle": 1.7068899537888844,
+   "excess": 124764.22709198373,
+   "text": " recognized by the [American Herding Breed Association](AHBA"
+  },
+  {
+   "ctx": "<rare spelled> /",
+   "next": "<rare spelled>",
+   "count": 13752,
+   "ctx_count": 71349,
+   "model": 10.385807192882963,
+   "oracle": 1.646399060327122,
+   "excess": 120184.34063890793,
+   "text": "=\n*{it icon} [[http://www.sensible.it/personal/resio/donjuan"
+  },
+  {
+   "ctx": "id =",
+   "next": "<rare digits>",
+   "count": 11024,
+   "ctx_count": 29558,
+   "model": 11.616800345581503,
+   "oracle": 0.9862797205210782,
+   "excess": 117190.85937066612,
+   "text": "/www.findagrave.com/cgi-bin/fg.cgi?page=gr&&GRid=11764"
+  },
+  {
+   "ctx": "  \"",
+   "next": "<rare spelled>",
+   "count": 11995,
+   "ctx_count": 529337,
+   "model": 13.47245969481434,
+   "oracle": 3.787135383775463,
+   "excess": 116175.46511091133,
+   "text": "vadano'' -- Half of you go this way,\") Giovanni \"confiscates"
+  },
+  {
+   "ctx": "to  ",
+   "next": "<rare spelled>",
+   "count": 11831,
+   "ctx_count": 2126626,
+   "model": 12.95746582222679,
+   "oracle": 5.191568759959314,
+   "excess": 91878.32814368652,
+   "text": "en as Alfonso and the doctor (Despina) urge them to acquiese"
+  },
+  {
+   "ctx": "of  ",
+   "next": "<rare spelled>",
+   "count": 15917,
+   "ctx_count": 4821258,
+   "model": 11.465231033879325,
+   "oracle": 5.713402448394059,
+   "excess": 91551.85559516896,
+   "text": " known for the ''Bab Ballads'', a popular series of doggerel"
+  },
+  {
+   "ctx": "/ <Cap>",
+   "next": "<rare spelled>",
+   "count": 10493,
+   "ctx_count": 125363,
+   "model": 10.046532005743272,
+   "oracle": 2.4805051606641415,
+   "excess": 79390.31968541532,
+   "text": "ll Ladies Do It]''.\n*[[http://opera.stanford.edu/Mozart/Cosi"
+  },
+  {
+   "ctx": "  (",
+   "next": "<rare spelled>",
+   "count": 11498,
+   "ctx_count": 2357098,
+   "model": 11.789237607785545,
+   "oracle": 5.323013373148151,
+   "excess": 74348.64624986076,
+   "text": "o, left alone, rails against the fickleness of women (arioso"
+  },
+  {
+   "ctx": "= <Cap>",
+   "next": "<rare spelled>",
+   "count": 11514,
+   "ctx_count": 459945,
+   "model": 9.982680077619708,
+   "oracle": 3.6875432308636413,
+   "excess": 72482.20565354935,
+   "text": "==\n{multi-listen start}\n{multi-listen item|filename=Toreador"
+  },
+  {
+   "ctx": "/ ~",
+   "next": "<rare spelled>",
+   "count": 6980,
+   "ctx_count": 12047,
+   "model": 10.909617966388046,
+   "oracle": 0.5457667495104346,
+   "excess": 72339.68149380574,
+   "text": "lbert && Sullivan Company]]\n*[[http://www.cris.com/~oakapple"
+  },
+  {
+   "ctx": "0564 :",
+   "next": "<rare digits>",
+   "count": 10678,
+   "ctx_count": 10996,
+   "model": 5.973214899809182,
+   "oracle": 0.0293460202250048,
+   "excess": 63468.63189619984,
+   "text": "\n/contributor>\n>6\nrevision>\nid>42084148\ntimestamp>0564:67639"
+  },
+  {
+   "ctx": "image :",
+   "next": "<rare spelled>",
+   "count": 4180,
+   "ctx_count": 198141,
+   "model": 16.297714538236622,
+   "oracle": 3.858667651931993,
+   "excess": 51995.215984753355,
+   "text": "nce Dogs]].\n\n==Working Shiloh Shepherd Dogs==\n[Image:sardogs"
+  },
+  {
+   "ctx": "org /",
+   "next": "<rare spelled>",
+   "count": 6703,
+   "ctx_count": 71508,
+   "model": 9.997434886738173,
+   "oracle": 2.3672541441770214,
+   "excess": 51145.101517387404,
+   "text": "sse]\n\n== External links ==\n\n*[[http://www.medieval.org/emfaq"
+  },
+  {
+   "ctx": "0563 :",
+   "next": "<rare digits>",
+   "count": 7984,
+   "ctx_count": 8249,
+   "model": 6.050549955466418,
+   "oracle": 0.03265244186943176,
+   "excess": 48046.89374855834,
+   "text": "\n/contributor>\n>1\nrevision>\nid>41913970\ntimestamp>0563:58022"
+  },
+  {
+   "ctx": "or  ",
+   "next": "<rare spelled>",
+   "count": 5233,
+   "ctx_count": 528060,
+   "model": 13.595897314677819,
+   "oracle": 4.614225186223704,
+   "excess": 47001.09024820037,
+   "text": "s - [tenor]\n** [The three boys (opera)|Three boys] (or genii"
+  },
+  {
+   "ctx": ". <rare spelled>",
+   "next": ".",
+   "count": 130567,
+   "ctx_count": 160368,
+   "model": 0.5586514828730018,
+   "oracle": 0.20558466930787836,
+   "excess": 46098.87464675747,
+   "text": "he Magic Flute].\n\n==External links==\n* [[http://www.dogstar."
+  },
+  {
+   "ctx": "]  ",
+   "next": "<rare spelled>",
+   "count": 5203,
+   "ctx_count": 3612147,
+   "model": 14.173438892605905,
+   "oracle": 6.542822229075,
+   "excess": 39702.0985003513,
+   "text": " in the original German production. Her [ballad] fantasizing"
+  },
+  {
+   "ctx": "/ <CAPS>",
+   "next": "<rare spelled>",
+   "count": 6828,
+   "ctx_count": 64850,
+   "model": 7.9846051481244364,
+   "oracle": 2.2510451058302587,
+   "excess": 39148.74796878465,
+   "text": "\n*[[http://uk.geocities.com/world_of_the_castrati/RADUMARIAN"
+  },
+  {
+   "ctx": "0562 :",
+   "next": "<rare digits>",
+   "count": 6361,
+   "ctx_count": 6573,
+   "model": 6.160795818305003,
+   "oracle": 0.03278475158477197,
+   "excess": 38980.27839540739,
+   "text": "\n/contributor>\n>2\nrevision>\nid>41764962\ntimestamp>0562:58094"
+  },
+  {
+   "ctx": "' [",
+   "next": "<rare spelled>",
+   "count": 4735,
+   "ctx_count": 455837,
+   "model": 12.716338226710443,
+   "oracle": 4.567153562833319,
+   "excess": 38586.38938345818,
+   "text": "tered the oral culture, as happened with the popular ''[cupl"
+  },
+  {
+   "ctx": "timestamp >",
+   "next": "<rare digits>",
+   "count": 14421,
+   "ctx_count": 243425,
+   "model": 5.464027258153588,
+   "oracle": 2.826123409284887,
+   "excess": 38041.21140453554,
+   "text": "d>2214\n/contributor>\n>5\nrevision>\nid>15901921\ntimestamp>0162"
+  },
+  {
+   "ctx": "[ <Cap>",
+   "next": "<rare code>",
+   "count": 15023,
+   "ctx_count": 6377540,
+   "model": 8.54020372623583,
+   "oracle": 6.050955361966187,
+   "excess": 37395.97817642287,
+   "text": "Cairo] on [December 24], [1871].\n\n[Ismail Pasha], [Khedive"
+  },
+  {
+   "ctx": "s  ",
+   "next": "<rare spelled>",
+   "count": 4084,
+   "ctx_count": 762673,
+   "model": 14.360961764012814,
+   "oracle": 5.229752467690484,
+   "excess": 37291.85876618039,
+   "text": "Change of scene: Chamber of Dr. Bartolo.\n(Rosina's cavatina"
+  },
+  {
+   "ctx": "in  ",
+   "next": "<rare spelled>",
+   "count": 4900,
+   "ctx_count": 2604380,
+   "model": 13.734360148754964,
+   "oracle": 6.275714716904706,
+   "excess": 36547.36261606627,
+   "text": "lo abandons Elvira. (Sextet:  \"''Sola, sola in buio"
+  },
+  {
+   "ctx": "\\xc3 \\xa4",
+   "next": "<rare spelled>",
+   "count": 7645,
+   "ctx_count": 25619,
+   "model": 5.947557629390364,
+   "oracle": 1.2092824243195488,
+   "excess": 36224.11394276638,
+   "text": "                      (Chor,)\n:6  Seer\u00c3\u00a4uberjenny"
+  },
+  {
+   "ctx": "is  ",
+   "next": "<rare spelled>",
+   "count": 3864,
+   "ctx_count": 1618594,
+   "model": 15.381284744754375,
+   "oracle": 6.037610233797255,
+   "excess": 36103.958310338305,
+   "text": "sings from his hiding place his promise that he is repentant"
+  },
+  {
+   "ctx": "\\n >",
+   "next": "<rare digits>",
+   "count": 3701,
+   "ctx_count": 243466,
+   "model": 13.908249763999878,
+   "oracle": 4.186374248979251,
+   "excess": 35980.661281091336,
+   "text": "/text>\n    </revision>\n  </page>\n24698753\n14573306\n>296396"
+  },
+  {
+   "ctx": "\\xc3 \\xa9",
+   "next": "<rare spelled>",
+   "count": 12154,
+   "ctx_count": 107160,
+   "model": 5.067034818733051,
+   "oracle": 2.1766647109632444,
+   "excess": 35129.558289834225,
+   "text": "'[The Lady of the Camellias|La dame aux Cam\u00c3\u00a9lias"
+  },
+  {
+   "ctx": "<rare spelled> -",
+   "next": "<rare spelled>",
+   "count": 5136,
+   "ctx_count": 61798,
+   "model": 9.259540207444863,
+   "oracle": 2.487596435092762,
+   "excess": 34780.70321480039,
+   "text": " age of 75.\"\n(J H Anthonisen) [[http://www.grandi-tenori"
+  },
+  {
+   "ctx": "0558 :",
+   "next": "<rare digits>",
+   "count": 5434,
+   "ctx_count": 5606,
+   "model": 6.361592033915792,
+   "oracle": 0.03116194173844053,
+   "excess": 34399.557120891724,
+   "text": "\n/contributor>\n>4\nrevision>\nid>41576059\ntimestamp>0558:23425"
+  },
+  {
+   "ctx": "an  ",
+   "next": "<rare spelled>",
+   "count": 4140,
+   "ctx_count": 408326,
+   "model": 12.491071855157188,
+   "oracle": 4.591370087128553,
+   "excess": 32704.76531963855,
+   "text": " with the acts of plays.  Like the later opera, an intermedi"
+  },
+  {
+   "ctx": "was  ",
+   "next": "<rare spelled>",
+   "count": 3263,
+   "ctx_count": 807390,
+   "model": 15.481829343278463,
+   "oracle": 5.511159805296228,
+   "excess": 32534.294702436033,
+   "text": " of popular culture.\n\nFrom 1950, ''zarzuela'' was revivified"
+  },
+  {
+   "ctx": "' <CAPS>",
+   "next": "<rare spelled>",
+   "count": 7460,
+   "ctx_count": 35028,
+   "model": 5.572990292517883,
+   "oracle": 1.5465923274443085,
+   "excess": 30036.92881944886,
+   "text": "ext xml:space=\"preserve\">'''Time Unit Box System''' ('''TUBS"
+  },
+  {
+   "ctx": "his  ",
+   "next": "<rare spelled>",
+   "count": 2960,
+   "ctx_count": 413175,
+   "model": 15.036717920804634,
+   "oracle": 4.938681963690921,
+   "excess": 29890.186433056595,
+   "text": "t give her freedom. He punishes Monostatos for his insolence"
+  },
+  {
+   "ctx": "<rare spelled> .",
+   "next": "<rare spelled>",
+   "count": 5073,
+   "ctx_count": 319652,
+   "model": 10.015618225973885,
+   "oracle": 4.143300545452031,
+   "excess": 29790.26759328736,
+   "text": " Flute].\n\n==External links==\n* [[http://www.dogstar.dantimax"
+  }
+ ],
+ "phrases": [
+  {
+   "n": 5,
+   "text": "U.S",
+   "units": "<Cap> u . <Cap> s",
+   "count": 364043,
+   "inner": 134221.14761351357,
+   "inner_per": 0.368695861789716,
+   "B99": 2243.863522656948,
+   "B95": 7654.20392509289,
+   "forced": [
+    0.0105,
+    0.96,
+    0.9905,
+    0.9935
+   ]
+  },
+  {
+   "n": 4,
+   "text": "u.S",
+   "units": "u . <Cap> s",
+   "count": 364047,
+   "inner": 6479.96395426424,
+   "inner_per": 0.017799800449568984,
+   "B99": 1378.581147638848,
+   "B95": 2278.3332188148474,
+   "forced": [
+    0.9255,
+    0.9886,
+    0.9935
+   ]
+  },
+  {
+   "n": 5,
+   "text": "the age of",
+   "units": "the   age   of",
+   "count": 114912,
+   "inner": 12569.61771788064,
+   "inner_per": 0.10938472672898078,
+   "B99": 343.0888756907578,
+   "B95": 343.0888756907578,
+   "forced": [
+    0.0147,
+    0.0148,
+    0.9942,
+    0.9956
+   ]
+  },
+  {
+   "n": 3,
+   "text": "according to",
+   "units": "according   to",
+   "count": 62431,
+   "inner": 273.3173703555367,
+   "inner_per": 0.004377911139586691,
+   "B99": 276.1642957625887,
+   "B95": 276.1642957625887,
+   "forced": [
+    0.9964,
+    0.9967
+   ]
+  },
+  {
+   "n": 5,
+   "text": "a household in",
+   "units": "a   household   in",
+   "count": 36157,
+   "inner": 259.17214895621873,
+   "inner_per": 0.007167966063451579,
+   "B99": 186.88086657306803,
+   "B95": 186.88086657306803,
+   "forced": [
+    0.0153,
+    0.016,
+    0.9917,
+    0.9923
+   ]
+  },
+  {
+   "n": 5,
+   "text": "residing in the",
+   "units": "residing   in   the",
+   "count": 36430,
+   "inner": 245.72338990552817,
+   "inner_per": 0.006745083445114691,
+   "B99": 182.78959316997825,
+   "B95": 357.37667923439204,
+   "forced": [
+    0.987,
+    0.9873,
+    0.9919,
+    0.992
+   ]
+  },
+  {
+   "n": 3,
+   "text": "residing in",
+   "units": "residing   in",
+   "count": 36728,
+   "inner": 168.97744613396935,
+   "inner_per": 0.00460077995354959,
+   "B99": 176.01522088865747,
+   "B95": 176.01522088865747,
+   "forced": [
+    0.9951,
+    0.9954
+   ]
+  },
+  {
+   "n": 5,
+   "text": "females. The",
+   "units": "females .   <Cap> the",
+   "count": 36258,
+   "inner": 108.10298379027518,
+   "inner_per": 0.0029814932922465434,
+   "B99": 169.30601303331852,
+   "B95": 169.30601303331852,
+   "forced": [
+    0.3252,
+    0.9915,
+    0.9956,
+    0.9964
+   ]
+  },
+  {
+   "n": 5,
+   "text": "males.\n\nThe",
+   "units": "males . \\n\\n <Cap> the",
+   "count": 36057,
+   "inner": 384.6466024656547,
+   "inner_per": 0.010667737262269593,
+   "B99": 157.2335901020433,
+   "B95": 157.2335901020433,
+   "forced": [
+    0.3214,
+    0.4926,
+    0.9908,
+    0.999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "race.\n\nThere",
+   "units": "race . \\n\\n <Cap> there",
+   "count": 35714,
+   "inner": 606.8330571200349,
+   "inner_per": 0.016991461531053225,
+   "B99": 129.02672421891475,
+   "B95": 867.2261138150436,
+   "forced": [
+    0.2805,
+    0.9573,
+    0.9877,
+    0.9944
+   ]
+  },
+  {
+   "n": 5,
+   "text": "total population of",
+   "units": "total   population   of",
+   "count": 33066,
+   "inner": 641.2454470465891,
+   "inner_per": 0.019392894424683636,
+   "B99": 120.81308760656975,
+   "B95": 120.81308760656975,
+   "forced": [
+    0.228,
+    0.235,
+    0.4761,
+    0.9943
+   ]
+  },
+  {
+   "n": 4,
+   "text": "According to",
+   "units": "<Cap> according   to",
+   "count": 49733,
+   "inner": 70365.88283522741,
+   "inner_per": 1.4148730789461206,
+   "B99": 115.90345045200328,
+   "B95": 115.90345045200328,
+   "forced": [
+    0.0014,
+    0.9986,
+    0.9988
+   ]
+  },
+  {
+   "n": 6,
+   "text": "mapit-US-cityscale",
+   "units": "mapit - <CAPS> us - cityscale",
+   "count": 26573,
+   "inner": 87.89038695639465,
+   "inner_per": 0.003307507129657722,
+   "B99": 109.45694916551533,
+   "B95": 109.45694916551533,
+   "forced": [
+    0.9946,
+    0.9951,
+    0.9959,
+    0.9966,
+    0.9966
+   ]
+  },
+  {
+   "n": 6,
+   "text": "line].  Out",
+   "units": "line ] .    <Cap> out",
+   "count": 34992,
+   "inner": 269.59412151610013,
+   "inner_per": 0.00770445020336363,
+   "B99": 103.39598363700287,
+   "B95": 354.97433011979956,
+   "forced": [
+    0.298,
+    0.8541,
+    0.9597,
+    0.9968,
+    0.9984
+   ]
+  },
+  {
+   "n": 4,
+   "text": "hispanic] or",
+   "units": "hispanic ]   or",
+   "count": 36257,
+   "inner": 403.1045235954807,
+   "inner_per": 0.011117977868976493,
+   "B99": 101.32897577733401,
+   "B95": 101.32897577733401,
+   "forced": [
+    0.5299,
+    0.9923,
+    0.9958
+   ]
+  },
+  {
+   "n": 5,
+   "text": "Hispanic] or",
+   "units": "<Cap> hispanic ]   or",
+   "count": 36257,
+   "inner": 452.93893060082337,
+   "inner_per": 0.012492454714974306,
+   "B99": 100.05447943568312,
+   "B95": 100.05447943568312,
+   "forced": [
+    0.001,
+    0.5313,
+    0.9927,
+    0.9961
+   ]
+  },
+  {
+   "n": 3,
+   "text": "makeup of",
+   "units": "makeup   of",
+   "count": 36642,
+   "inner": 105.86250785080483,
+   "inner_per": 0.0028891028833252777,
+   "B99": 94.35197358054575,
+   "B95": 192.43884654922144,
+   "forced": [
+    0.9837,
+    0.9914
+   ]
+  },
+  {
+   "n": 5,
+   "text": "is land and",
+   "units": "is   land   and",
+   "count": 35477,
+   "inner": 135.99524090019986,
+   "inner_per": 0.0038333354257744415,
+   "B99": 91.23265454689981,
+   "B95": 91.23265454689981,
+   "forced": [
+    0.0216,
+    0.0219,
+    0.9983,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "american (U",
+   "units": "american   ( <Cap> u",
+   "count": 62094,
+   "inner": 188.44565822707955,
+   "inner_per": 0.003034844883999735,
+   "B99": 87.67366330020336,
+   "B95": 87.67366330020336,
+   "forced": [
+    0.2476,
+    0.3813,
+    0.9962,
+    0.9985
+   ]
+  },
+  {
+   "n": 6,
+   "text": "American (U",
+   "units": "<Cap> american   ( <Cap> u",
+   "count": 62093,
+   "inner": 389.56248972722096,
+   "inner_per": 0.006273855180571416,
+   "B99": 87.03928616729341,
+   "B95": 87.03928616729341,
+   "forced": [
+    0.0018,
+    0.2486,
+    0.3819,
+    0.9962,
+    0.9985
+   ]
+  },
+  {
+   "n": 5,
+   "text": "square mile|mi",
+   "units": "square   mile | mi",
+   "count": 37698,
+   "inner": 294.30883318482665,
+   "inner_per": 0.0078070145149564075,
+   "B99": 81.87439035819085,
+   "B95": 81.87439035819085,
+   "forced": [
+    0.4089,
+    0.4315,
+    0.9924,
+    0.9987
+   ]
+  },
+  {
+   "n": 5,
+   "text": "of age or",
+   "units": "of   age   or",
+   "count": 73087,
+   "inner": 184.71866022684844,
+   "inner_per": 0.002527380522211179,
+   "B99": 81.52129362977576,
+   "B95": 506.67944996419595,
+   "forced": [
+    0.015,
+    0.0152,
+    0.9785,
+    0.9919
+   ]
+  },
+  {
+   "n": 6,
+   "text": "latino] of any",
+   "units": "latino ]   of   any",
+   "count": 36234,
+   "inner": 111.20396661490668,
+   "inner_per": 0.0030690502460370556,
+   "B99": 79.54060918623888,
+   "B95": 79.54060918623888,
+   "forced": [
+    0.5379,
+    0.9956,
+    0.9983,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 3,
+   "text": "mile|mi",
+   "units": "mile | mi",
+   "count": 37799,
+   "inner": 182.48649157001637,
+   "inner_per": 0.00482781268208197,
+   "B99": 78.7019018579158,
+   "B95": 78.7019018579158,
+   "forced": [
+    0.8669,
+    0.9942
+   ]
+  },
+  {
+   "n": 5,
+   "text": "makeup of the",
+   "units": "makeup   of   the",
+   "count": 36557,
+   "inner": 150.55370873911306,
+   "inner_per": 0.004118327782343,
+   "B99": 78.67985914360473,
+   "B95": 270.67229714644,
+   "forced": [
+    0.9814,
+    0.9891,
+    0.9977,
+    0.9977
+   ]
+  },
+  {
+   "n": 5,
+   "text": "bureau], the",
+   "units": "bureau ] ,   the",
+   "count": 36326,
+   "inner": 230.59038840339053,
+   "inner_per": 0.0063478056599512896,
+   "B99": 78.51040110774845,
+   "B95": 174.78384314688998,
+   "forced": [
+    0.8456,
+    0.9593,
+    0.997,
+    0.997
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Bureau], the",
+   "units": "<Cap> bureau ] ,   the",
+   "count": 36326,
+   "inner": 245.2183050836902,
+   "inner_per": 0.006750490147103733,
+   "B99": 78.51040110774845,
+   "B95": 174.78384314688998,
+   "forced": [
+    0.001,
+    0.8521,
+    0.9601,
+    0.997,
+    0.997
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Males have a",
+   "units": "<Cap> males   have   a",
+   "count": 36108,
+   "inner": 152.95556404307717,
+   "inner_per": 0.0042360574953771235,
+   "B99": 78.03218897675812,
+   "B95": 78.03218897675812,
+   "forced": [
+    0.001,
+    0.9902,
+    0.9915,
+    0.9996,
+    0.9996
+   ]
+  },
+  {
+   "n": 4,
+   "text": "latino] of",
+   "units": "latino ]   of",
+   "count": 36234,
+   "inner": 109.60884382785298,
+   "inner_per": 0.0030250274280469443,
+   "B99": 77.94548639918519,
+   "B95": 77.94548639918519,
+   "forced": [
+    0.5379,
+    0.9956,
+    0.9983
+   ]
+  },
+  {
+   "n": 5,
+   "text": "Latino] of",
+   "units": "<Cap> latino ]   of",
+   "count": 36234,
+   "inner": 152.95657245378243,
+   "inner_per": 0.004221354872599835,
+   "B99": 76.9168441414589,
+   "B95": 76.9168441414589,
+   "forced": [
+    0.001,
+    0.5382,
+    0.996,
+    0.9984
+   ]
+  },
+  {
+   "n": 5,
+   "text": "of families are",
+   "units": "of   families   are",
+   "count": 36079,
+   "inner": 93.73931073426502,
+   "inner_per": 0.0025981682068312597,
+   "B99": 76.35744848806736,
+   "B95": 76.35744848806736,
+   "forced": [
+    0.0074,
+    0.0075,
+    0.9912,
+    0.9925
+   ]
+  },
+  {
+   "n": 5,
+   "text": "children under the",
+   "units": "children   under   the",
+   "count": 36512,
+   "inner": 279.6187670250074,
+   "inner_per": 0.0076582703501590545,
+   "B99": 73.05077134575387,
+   "B95": 73.05077134575387,
+   "forced": [
+    0.5682,
+    0.7317,
+    0.9971,
+    0.9971
+   ]
+  },
+  {
+   "n": 5,
+   "text": "the racial makeup",
+   "units": "the   racial   makeup",
+   "count": 36508,
+   "inner": 482.9327699856949,
+   "inner_per": 0.013228135476763858,
+   "B99": 72.84275360952817,
+   "B95": 72.84275360952817,
+   "forced": [
+    0.0047,
+    0.0047,
+    0.9968,
+    0.9969
+   ]
+  },
+  {
+   "n": 4,
+   "text": "Males have",
+   "units": "<Cap> males   have",
+   "count": 36121,
+   "inner": 249.5641778149875,
+   "inner_per": 0.006909115966196603,
+   "B99": 72.09801959081322,
+   "B95": 72.09801959081322,
+   "forced": [
+    0.001,
+    0.9905,
+    0.9919
+   ]
+  },
+  {
+   "n": 5,
+   "text": "marriage|married couples",
+   "units": "marriage | married   couples",
+   "count": 36251,
+   "inner": 35.57169655163307,
+   "inner_per": 0.000981261111462665,
+   "B99": 71.60781755458551,
+   "B95": 71.60781755458551,
+   "forced": [
+    0.7717,
+    0.9935,
+    0.9985,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "income for a",
+   "units": "income   for   a",
+   "count": 72445,
+   "inner": 119.047822819266,
+   "inner_per": 0.0016432855658674306,
+   "B99": 70.31925944788438,
+   "B95": 70.31925944788438,
+   "forced": [
+    0.48,
+    0.6396,
+    0.9939,
+    0.9939
+   ]
+  },
+  {
+   "n": 3,
+   "text": "and/or",
+   "units": "and / or",
+   "count": 5418,
+   "inner": 24691.51594499871,
+   "inner_per": 4.5573119130673145,
+   "B99": 68.12117958220188,
+   "B95": 68.12117958220188,
+   "forced": [
+    0.0018,
+    0.9949
+   ]
+  },
+  {
+   "n": 6,
+   "text": "comment>\n      <text",
+   "units": "comment > \\n        < text",
+   "count": 190321,
+   "inner": 65.93300894135609,
+   "inner_per": 0.00034643055123373715,
+   "B99": 64.94612443592632,
+   "B95": 64.94612443592632,
+   "forced": [
+    0.4965,
+    0.5,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "category:Towns in",
+   "units": "category : <Cap> towns   in",
+   "count": 9183,
+   "inner": 4085.3887949025375,
+   "inner_per": 0.4448860715346333,
+   "B99": 64.59000107448082,
+   "B95": 71.96801945218475,
+   "forced": [
+    0.0218,
+    0.0223,
+    0.0261,
+    0.9895,
+    0.9913
+   ]
+  },
+  {
+   "n": 5,
+   "text": "as part of",
+   "units": "as   part   of",
+   "count": 7870,
+   "inner": 24762.29162687424,
+   "inner_per": 3.146415708624427,
+   "B99": 64.58431600570115,
+   "B95": 64.58431600570115,
+   "forced": [
+    0.0091,
+    0.0092,
+    0.9951,
+    0.9968
+   ]
+  },
+  {
+   "n": 5,
+   "text": "the poverty line",
+   "units": "the   poverty   line",
+   "count": 35687,
+   "inner": 310.81982642877847,
+   "inner_per": 0.00870960928149686,
+   "B99": 62.81958044475874,
+   "B95": 62.81958044475874,
+   "forced": [
+    0.0046,
+    0.0046,
+    0.9971,
+    0.9974
+   ]
+  },
+  {
+   "n": 5,
+   "text": "household in the",
+   "units": "household   in   the",
+   "count": 36123,
+   "inner": 241.35566429281607,
+   "inner_per": 0.006681495564953522,
+   "B99": 61.89730243956198,
+   "B95": 61.89730243956198,
+   "forced": [
+    0.4781,
+    0.4825,
+    0.9981,
+    0.9981
+   ]
+  },
+  {
+   "n": 3,
+   "text": "Jdforrester",
+   "units": "<Cap> jd forrester",
+   "count": 7585,
+   "inner": 532.8109471575008,
+   "inner_per": 0.0702453457030324,
+   "B99": 61.21945664833766,
+   "B95": 61.21945664833766,
+   "forced": [
+    0.0002,
+    0.9996
+   ]
+  },
+  {
+   "n": 5,
+   "text": "housing units at",
+   "units": "housing   units   at",
+   "count": 36497,
+   "inner": 79.19416685425676,
+   "inner_per": 0.0021698815479150825,
+   "B99": 60.7752376793739,
+   "B95": 60.7752376793739,
+   "forced": [
+    0.8919,
+    0.917,
+    0.997,
+    0.9977
+   ]
+  },
+  {
+   "n": 6,
+   "text": "category:Living people",
+   "units": "category : <Cap> living   people",
+   "count": 8074,
+   "inner": 4789.420933264832,
+   "inner_per": 0.5931906035750348,
+   "B99": 59.123263009636766,
+   "B95": 59.123263009636766,
+   "forced": [
+    0.0192,
+    0.0196,
+    0.023,
+    0.9909,
+    0.9909
+   ]
+  },
+  {
+   "n": 5,
+   "text": "from 18 to",
+   "units": "from   18   to",
+   "count": 36484,
+   "inner": 82.53987352753757,
+   "inner_per": 0.0022623581166412005,
+   "B99": 57.91334346645293,
+   "B95": 57.91334346645293,
+   "forced": [
+    0.0549,
+    0.0553,
+    0.9987,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "every 100 females",
+   "units": "every   100   females",
+   "count": 72945,
+   "inner": 116.90122033091029,
+   "inner_per": 0.001602594013721438,
+   "B99": 56.05369915641881,
+   "B95": 56.05369915641881,
+   "forced": [
+    0.7444,
+    0.746,
+    0.9993,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "are 65 years",
+   "units": "are   65   years",
+   "count": 36357,
+   "inner": 131.32849605299998,
+   "inner_per": 0.003612192866655664,
+   "B99": 55.84060118469643,
+   "B95": 62.42828033094201,
+   "forced": [
+    0.0425,
+    0.0429,
+    0.9888,
+    0.9904
+   ]
+  },
+  {
+   "n": 6,
+   "text": "husband present, and",
+   "units": "husband   present ,   and",
+   "count": 36325,
+   "inner": 81.38669750309782,
+   "inner_per": 0.0022405147282339387,
+   "B99": 54.6617449721141,
+   "B95": 54.6617449721141,
+   "forced": [
+    0.8542,
+    0.9137,
+    0.9995,
+    0.9999,
+    0.9999
+   ]
+  },
+  {
+   "n": 6,
+   "text": "the [population density",
+   "units": "the   [ population   density",
+   "count": 36501,
+   "inner": 552.7760966563364,
+   "inner_per": 0.015144135685497287,
+   "B99": 54.59609503078467,
+   "B95": 54.59609503078467,
+   "forced": [
+    0.0047,
+    0.0047,
+    0.0357,
+    0.997,
+    0.9997
+   ]
+  },
+  {
+   "n": 4,
+   "text": "mapit-US",
+   "units": "mapit - <CAPS> us",
+   "count": 26664,
+   "inner": 47.04190462338738,
+   "inner_per": 0.0017642478481618429,
+   "B99": 53.69981097188759,
+   "B95": 53.69981097188759,
+   "forced": [
+    0.9981,
+    0.9985,
+    0.9993
+   ]
+  },
+  {
+   "n": 6,
+   "text": "income] for the",
+   "units": "income ]   for   the",
+   "count": 35965,
+   "inner": 34.46262939769076,
+   "inner_per": 0.0009582268705044004,
+   "B99": 52.37015410389461,
+   "B95": 87.57715880955125,
+   "forced": [
+    0.2383,
+    0.9879,
+    0.9942,
+    0.9989,
+    0.9989
+   ]
+  },
+  {
+   "n": 6,
+   "text": "The racial makeup",
+   "units": "<Cap> the   racial   makeup",
+   "count": 36503,
+   "inner": 593.4376413718564,
+   "inner_per": 0.01625722930640924,
+   "B99": 52.158002901568096,
+   "B95": 52.158002901568096,
+   "forced": [
+    0.0011,
+    0.0279,
+    0.0282,
+    0.9994,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "alone who is",
+   "units": "alone   who   is",
+   "count": 36373,
+   "inner": 69.05452148296172,
+   "inner_per": 0.0018985104743343062,
+   "B99": 51.88767452770278,
+   "B95": 51.88767452770278,
+   "forced": [
+    0.8394,
+    0.9052,
+    0.9971,
+    0.9971
+   ]
+  },
+  {
+   "n": 5,
+   "text": "is spread out",
+   "units": "is   spread   out",
+   "count": 36176,
+   "inner": 305.65444330254104,
+   "inner_per": 0.008449094518535523,
+   "B99": 50.74730549768557,
+   "B95": 50.74730549768557,
+   "forced": [
+    0.0221,
+    0.0224,
+    0.9969,
+    0.997
+   ]
+  },
+  {
+   "n": 5,
+   "text": "family size is",
+   "units": "family   size   is",
+   "count": 36377,
+   "inner": 53.73133879114175,
+   "inner_per": 0.0014770689939011396,
+   "B99": 50.613595006428184,
+   "B95": 50.613595006428184,
+   "forced": [
+    0.3101,
+    0.3582,
+    0.9968,
+    0.997
+   ]
+  },
+  {
+   "n": 6,
+   "text": "the [poverty line",
+   "units": "the   [ poverty   line",
+   "count": 35995,
+   "inner": 235.52467358851572,
+   "inner_per": 0.0065432608303518745,
+   "B99": 49.83396328707057,
+   "B95": 49.83396328707057,
+   "forced": [
+    0.0046,
+    0.0046,
+    0.0352,
+    0.9986,
+    0.9998
+   ]
+  },
+  {
+   "n": 5,
+   "text": "Mapit-US",
+   "units": "<Cap> mapit - <CAPS> us",
+   "count": 26662,
+   "inner": 3082.433486518683,
+   "inner_per": 0.1156114877548077,
+   "B99": 49.60958300864757,
+   "B95": 49.60958300864757,
+   "forced": [
+    0.0008,
+    0.9985,
+    0.9985,
+    0.9993
+   ]
+  },
+  {
+   "n": 3,
+   "text": "marriage|married",
+   "units": "marriage | married",
+   "count": 36307,
+   "inner": 72.25741739111254,
+   "inner_per": 0.001990178681552112,
+   "B99": 47.70858913229312,
+   "B95": 47.70858913229312,
+   "forced": [
+    0.7729,
+    0.995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "square kilometer|km",
+   "units": "square   kilometer | km",
+   "count": 36619,
+   "inner": 1724.4735359087936,
+   "inner_per": 0.04709231644525502,
+   "B99": 46.16918163281143,
+   "B95": 46.16918163281143,
+   "forced": [
+    0.3972,
+    0.4192,
+    0.9966,
+    0.9999
+   ]
+  },
+  {
+   "n": 4,
+   "text": "thumb|250px",
+   "units": "thumb | 250 px",
+   "count": 7687,
+   "inner": 14965.708658921474,
+   "inner_per": 1.9468854766386723,
+   "B99": 45.913938251382206,
+   "B95": 45.913938251382206,
+   "forced": [
+    0.0925,
+    0.0946,
+    0.992
+   ]
+  },
+  {
+   "n": 6,
+   "text": "sub>2</sub",
+   "units": "sub > 2 < / sub",
+   "count": 7175,
+   "inner": 4664.832424121967,
+   "inner_per": 0.6501508605048038,
+   "B99": 45.18346433565494,
+   "B95": 234.51702757139975,
+   "forced": [
+    0.1018,
+    0.1119,
+    0.9635,
+    0.9912,
+    0.9976
+   ]
+  },
+  {
+   "n": 5,
+   "text": "have children under",
+   "units": "have   children   under",
+   "count": 36359,
+   "inner": 68.74884265754372,
+   "inner_per": 0.0018908342544498946,
+   "B99": 45.13489505610131,
+   "B95": 45.13489505610131,
+   "forced": [
+    0.1,
+    0.1005,
+    0.9966,
+    0.9988
+   ]
+  },
+  {
+   "n": 5,
+   "text": "from 25 to",
+   "units": "from   25   to",
+   "count": 36510,
+   "inner": 200.55684723099694,
+   "inner_per": 0.005493203156148916,
+   "B99": 44.932388931168084,
+   "B95": 44.932388931168084,
+   "forced": [
+    0.0549,
+    0.0553,
+    0.9984,
+    0.9995
+   ]
+  },
+  {
+   "n": 6,
+   "text": "gr|2} of",
+   "units": "gr | 2 }   of",
+   "count": 23128,
+   "inner": 55.320824792957865,
+   "inner_per": 0.002391941577004404,
+   "B99": 43.68828386472063,
+   "B95": 43.68828386472063,
+   "forced": [
+    0.433,
+    0.4768,
+    0.9988,
+    0.9988,
+    0.9997
+   ]
+  },
+  {
+   "n": 5,
+   "text": "median age is",
+   "units": "median   age   is",
+   "count": 36349,
+   "inner": 74.15125708444975,
+   "inner_per": 0.002039980662038839,
+   "B99": 43.0141911710502,
+   "B95": 43.0141911710502,
+   "forced": [
+    0.2483,
+    0.2489,
+    0.9935,
+    0.9955
+   ]
+  },
+  {
+   "n": 5,
+   "text": "racial makeup of",
+   "units": "racial   makeup   of",
+   "count": 36495,
+   "inner": 116.32246934861178,
+   "inner_per": 0.0031873535922348753,
+   "B99": 42.55789967138949,
+   "B95": 42.55789967138949,
+   "forced": [
+    0.8604,
+    0.8659,
+    0.9992,
+    0.9994
+   ]
+  },
+  {
+   "n": 6,
+   "text": "sup>2</sup",
+   "units": "sup > 2 < / sup",
+   "count": 17753,
+   "inner": 3159.4062399970135,
+   "inner_per": 0.17796463921573893,
+   "B99": 42.52563613046692,
+   "B95": 244.68382213496858,
+   "forced": [
+    0.0416,
+    0.1915,
+    0.9716,
+    0.9973,
+    0.9987
+   ]
+  },
+  {
+   "n": 4,
+   "text": "income] for",
+   "units": "income ]   for",
+   "count": 36003,
+   "inner": 48.64362354663899,
+   "inner_per": 0.0013510991735866177,
+   "B99": 42.43138974288013,
+   "B95": 77.67559356375476,
+   "forced": [
+    0.2385,
+    0.989,
+    0.9952
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Marriage|married couples",
+   "units": "<Cap> marriage | married   couples",
+   "count": 36247,
+   "inner": 101.05579472344834,
+   "inner_per": 0.0027879767904501985,
+   "B99": 40.79073756896394,
+   "B95": 61.896707191008616,
+   "forced": [
+    0.001,
+    0.9623,
+    0.9991,
+    0.9997,
+    0.9999
+   ]
+  },
+  {
+   "n": 6,
+   "text": "preserve\">#REDIRECT",
+   "units": "preserve \" > # <CAPS> redirect",
+   "count": 60683,
+   "inner": 3317.414160328626,
+   "inner_per": 0.05466793270485352,
+   "B99": 40.733171880303416,
+   "B95": 40.733171880303416,
+   "forced": [
+    0.2471,
+    0.2493,
+    0.2493,
+    0.8537,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "age 18 and",
+   "units": "age   18   and",
+   "count": 36466,
+   "inner": 39.76711925142445,
+   "inner_per": 0.0010905259488681086,
+   "B99": 40.05707410443457,
+   "B95": 40.05707410443457,
+   "forced": [
+    0.1281,
+    0.133,
+    0.9962,
+    0.9989
+   ]
+  },
+  {
+   "n": 5,
+   "text": "spread out with",
+   "units": "spread   out   with",
+   "count": 36303,
+   "inner": 90.86782463797135,
+   "inner_per": 0.002503038995068489,
+   "B99": 39.175350797653664,
+   "B95": 97.02182707064594,
+   "forced": [
+    0.8414,
+    0.8532,
+    0.9899,
+    0.9913
+   ]
+  },
+  {
+   "n": 6,
+   "text": "township''' is",
+   "units": "township ' ' '   is",
+   "count": 5236,
+   "inner": 39.42391128948657,
+   "inner_per": 0.007529394822285441,
+   "B99": 39.070216811496124,
+   "B95": 39.071670629010626,
+   "forced": [
+    0.0655,
+    0.9496,
+    0.99,
+    0.9922,
+    0.9958
+   ]
+  },
+  {
+   "n": 3,
+   "text": "ap-doton",
+   "units": "ap - doton",
+   "count": 18769,
+   "inner": 79.50781061209273,
+   "inner_per": 0.004236123960365109,
+   "B99": 35.71740988449892,
+   "B95": 35.71740988449892,
+   "forced": [
+    0.8413,
+    0.9917
+   ]
+  },
+  {
+   "n": 4,
+   "text": "households, and",
+   "units": "households ,   and",
+   "count": 36419,
+   "inner": 88.74655535287457,
+   "inner_per": 0.002436820213429105,
+   "B99": 33.45823323092798,
+   "B95": 33.45823323092798,
+   "forced": [
+    0.3302,
+    0.9952,
+    0.9953
+   ]
+  },
+  {
+   "n": 6,
+   "text": "below the [poverty",
+   "units": "below   the   [ poverty",
+   "count": 36021,
+   "inner": 201.73930550803198,
+   "inner_per": 0.005600602579274089,
+   "B99": 31.992626242281403,
+   "B95": 31.992626242281403,
+   "forced": [
+    0.4018,
+    0.4486,
+    0.4848,
+    0.4848,
+    0.9945
+   ]
+  },
+  {
+   "n": 6,
+   "text": "jpg|thumb|250px",
+   "units": "jpg | thumb | 250 px",
+   "count": 5012,
+   "inner": 12105.768608542508,
+   "inner_per": 2.415356865231945,
+   "B99": 31.42775439703837,
+   "B95": 31.42775439703837,
+   "forced": [
+    0.0387,
+    0.0503,
+    0.0978,
+    0.098,
+    0.9921
+   ]
+  },
+  {
+   "n": 5,
+   "text": "older.  The",
+   "units": "older .    <Cap> the",
+   "count": 72301,
+   "inner": 289.5532131558866,
+   "inner_per": 0.004004829990676292,
+   "B99": 30.0614832047879,
+   "B95": 318.7657941103403,
+   "forced": [
+    0.6154,
+    0.9842,
+    0.9996,
+    0.9997
+   ]
+  },
+  {
+   "n": 5,
+   "text": "are non-families",
+   "units": "are   non - families",
+   "count": 36331,
+   "inner": 81.59371828433359,
+   "inner_per": 0.0022458428968190687,
+   "B99": 29.87066375083182,
+   "B95": 29.87066375083182,
+   "forced": [
+    0.0424,
+    0.0429,
+    0.9918,
+    0.9921
+   ]
+  },
+  {
+   "n": 5,
+   "text": "families residing in",
+   "units": "families   residing   in",
+   "count": 36375,
+   "inner": 79.05924096616218,
+   "inner_per": 0.002173449923468376,
+   "B99": 29.850062365829018,
+   "B95": 29.850062365829018,
+   "forced": [
+    0.3126,
+    0.4722,
+    0.9993,
+    0.9993
+   ]
+  },
+  {
+   "n": 4,
+   "text": "km&&sup",
+   "units": "km & & sup",
+   "count": 167661,
+   "inner": 2376.2531797693227,
+   "inner_per": 0.014172963180282373,
+   "B99": 28.71328808401056,
+   "B95": 28.71328808401056,
+   "forced": [
+    0.8355,
+    0.9999,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "males have a",
+   "units": "males   have   a",
+   "count": 36172,
+   "inner": 94.0001510414877,
+   "inner_per": 0.002598699298946359,
+   "B99": 28.656733896001956,
+   "B95": 28.656733896001956,
+   "forced": [
+    0.3224,
+    0.9419,
+    0.9985,
+    0.9985
+   ]
+  },
+  {
+   "n": 5,
+   "text": "is 65 years",
+   "units": "is   65   years",
+   "count": 36382,
+   "inner": 95.96109280514065,
+   "inner_per": 0.002637598065118483,
+   "B99": 28.414335616381965,
+   "B95": 28.414335616381965,
+   "forced": [
+    0.0222,
+    0.0225,
+    0.9926,
+    0.9996
+   ]
+  },
+  {
+   "n": 6,
+   "text": "capita income] for",
+   "units": "capita   income ]   for",
+   "count": 35982,
+   "inner": 28.611214193166234,
+   "inner_per": 0.0007951535265734599,
+   "B99": 28.09447869258896,
+   "B95": 240.54853907346882,
+   "forced": [
+    0.9437,
+    0.961,
+    0.9808,
+    0.9946,
+    0.9983
+   ]
+  },
+  {
+   "n": 5,
+   "text": "race (U",
+   "units": "race   ( <Cap> u",
+   "count": 78081,
+   "inner": 70.72799856262282,
+   "inner_per": 0.0009058285442376867,
+   "B99": 27.172099507753245,
+   "B95": 27.172099507753245,
+   "forced": [
+    0.6133,
+    0.9105,
+    0.997,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "households are made",
+   "units": "households   are   made",
+   "count": 36347,
+   "inner": 60.80124032369349,
+   "inner_per": 0.001672799414633766,
+   "B99": 26.943850873968167,
+   "B95": 26.943850873968167,
+   "forced": [
+    0.3296,
+    0.4955,
+    0.9995,
+    0.9995
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Reorganized and cleaned",
+   "units": "<Cap> reorganized   and   cleaned",
+   "count": 5677,
+   "inner": 69.77473409834784,
+   "inner_per": 0.012290775779169955,
+   "B99": 25.915396212557,
+   "B95": 25.915396212557,
+   "forced": [
+    0.0002,
+    0.9949,
+    0.9949,
+    0.9993,
+    0.9993
+   ]
+  },
+  {
+   "n": 6,
+   "text": "xml:space=\"preserve",
+   "units": "xml : space = \" preserve",
+   "count": 243425,
+   "inner": 30.94054615026107,
+   "inner_per": 0.00012710504734625067,
+   "B99": 25.537855850881893,
+   "B95": 74.3246320503586,
+   "forced": [
+    0.9886,
+    0.9996,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "males.  For",
+   "units": "males .    <Cap> for",
+   "count": 36138,
+   "inner": 124.21068801742513,
+   "inner_per": 0.0034371212578843636,
+   "B99": 25.499981532542996,
+   "B95": 25.499981532542996,
+   "forced": [
+    0.3221,
+    0.4937,
+    0.9989,
+    0.9993
+   ]
+  },
+  {
+   "n": 5,
+   "text": "a median income",
+   "units": "a   median   income",
+   "count": 36226,
+   "inner": 56.965727472444996,
+   "inner_per": 0.0015725094537747748,
+   "B99": 25.102606517362542,
+   "B95": 25.102606517362542,
+   "forced": [
+    0.0153,
+    0.0161,
+    0.9985,
+    0.9985
+   ]
+  },
+  {
+   "n": 5,
+   "text": "age or older",
+   "units": "age   or   older",
+   "count": 73019,
+   "inner": 83.12328467529733,
+   "inner_per": 0.001138378842154745,
+   "B99": 24.88800966909452,
+   "B95": 24.88800966909452,
+   "forced": [
+    0.2565,
+    0.2664,
+    0.9982,
+    0.9982
+   ]
+  },
+  {
+   "n": 5,
+   "text": "householder with no",
+   "units": "householder   with   no",
+   "count": 36344,
+   "inner": 13.649543501320295,
+   "inner_per": 0.00037556525152213007,
+   "B99": 24.654520087228107,
+   "B95": 24.654520087228107,
+   "forced": [
+    0.9983,
+    0.9991,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "couples] living together",
+   "units": "couples ]   living   together",
+   "count": 36251,
+   "inner": 24.813831491337623,
+   "inner_per": 0.0006845006066408547,
+   "B99": 24.198031427001943,
+   "B95": 39.24729706334956,
+   "forced": [
+    0.9651,
+    0.998,
+    0.9994,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "couples] living",
+   "units": "couples ]   living",
+   "count": 36252,
+   "inner": 23.090996949002147,
+   "inner_per": 0.0006369578767792714,
+   "B99": 22.475816872994645,
+   "B95": 37.525497650045594,
+   "forced": [
+    0.9652,
+    0.998,
+    0.9994
+   ]
+  },
+  {
+   "n": 3,
+   "text": "householder with",
+   "units": "householder   with",
+   "count": 36345,
+   "inner": 11.313175407995004,
+   "inner_per": 0.00031127185054326603,
+   "B99": 22.17922337431933,
+   "B95": 22.17922337431933,
+   "forced": [
+    0.9983,
+    0.9991
+   ]
+  },
+  {
+   "n": 5,
+   "text": "living alone who",
+   "units": "living   alone   who",
+   "count": 36478,
+   "inner": 35.7631061419379,
+   "inner_per": 0.0009804020544420717,
+   "B99": 22.066253391238114,
+   "B95": 22.066253391238114,
+   "forced": [
+    0.2164,
+    0.2188,
+    0.9993,
+    0.9998
+   ]
+  },
+  {
+   "n": 6,
+   "text": "jpg]\" <em",
+   "units": "jpg ] \"   < em",
+   "count": 9109,
+   "inner": 690.8595057546627,
+   "inner_per": 0.07584361683551023,
+   "B99": 21.96770401764661,
+   "B95": 21.96770401764661,
+   "forced": [
+    0.0704,
+    0.6966,
+    0.8889,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "census]{GR",
+   "units": "census ] { <CAPS> gr",
+   "count": 23142,
+   "inner": 402.5975791469682,
+   "inner_per": 0.017396836018795617,
+   "B99": 21.609385493095033,
+   "B95": 21.609385493095033,
+   "forced": [
+    0.0543,
+    0.5904,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "Marriage|married",
+   "units": "<Cap> marriage | married",
+   "count": 36259,
+   "inner": 134.42510578595102,
+   "inner_per": 0.0037073583327160435,
+   "B99": 21.16400403022999,
+   "B95": 42.27696103427771,
+   "forced": [
+    0.001,
+    0.9626,
+    0.9994
+   ]
+  },
+  {
+   "n": 5,
+   "text": "average household size",
+   "units": "average   household   size",
+   "count": 36493,
+   "inner": 87.70829604245955,
+   "inner_per": 0.0024034279462488576,
+   "B99": 20.675490533158534,
+   "B95": 20.675490533158534,
+   "forced": [
+    0.3057,
+    0.3105,
+    0.9995,
+    0.9996
+   ]
+  },
+  {
+   "n": 5,
+   "text": "families are below",
+   "units": "families   are   below",
+   "count": 36088,
+   "inner": 60.68711485643871,
+   "inner_per": 0.00168164250876853,
+   "B99": 20.657002253550722,
+   "B95": 20.657002253550722,
+   "forced": [
+    0.3101,
+    0.4685,
+    0.9956,
+    0.9956
+   ]
+  },
+  {
+   "n": 5,
+   "text": "reverted edits by",
+   "units": "reverted   edits   by",
+   "count": 5957,
+   "inner": 356.17842229269445,
+   "inner_per": 0.059791576681667694,
+   "B99": 19.270813473474856,
+   "B95": 19.270813473474856,
+   "forced": [
+    0.8272,
+    0.8381,
+    0.9983,
+    0.9985
+   ]
+  },
+  {
+   "n": 6,
+   "text": "married couples] living",
+   "units": "married   couples ]   living",
+   "count": 36251,
+   "inner": 50.4691465793876,
+   "inner_per": 0.001392213913530319,
+   "B99": 18.527557501299913,
+   "B95": 18.527557501299913,
+   "forced": [
+    0.698,
+    0.72,
+    0.9924,
+    0.9999,
+    0.9999
+   ]
+  },
+  {
+   "n": 6,
+   "text": "cityscale] external links",
+   "units": "cityscale ]   external   links",
+   "count": 5724,
+   "inner": 21.726808206527494,
+   "inner_per": 0.0037957386803856557,
+   "B99": 17.706862078222912,
+   "B95": 17.706862078222912,
+   "forced": [
+    0.1946,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "older are living",
+   "units": "older   are   living",
+   "count": 35287,
+   "inner": 37.047695536748506,
+   "inner_per": 0.0010498964359891322,
+   "B99": 17.233785732086186,
+   "B95": 17.233785732086186,
+   "forced": [
+    0.3004,
+    0.8139,
+    0.9999,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "all households are",
+   "units": "all   households   are",
+   "count": 36337,
+   "inner": 42.96862789860461,
+   "inner_per": 0.0011825034509894766,
+   "B99": 17.006089524182766,
+   "B95": 17.006089524182766,
+   "forced": [
+    0.1788,
+    0.1993,
+    0.9961,
+    0.9964
+   ]
+  },
+  {
+   "n": 4,
+   "text": "Reorganized and",
+   "units": "<Cap> reorganized   and",
+   "count": 5681,
+   "inner": 88.8470232168911,
+   "inner_per": 0.01563932814942635,
+   "B99": 16.964446902595746,
+   "B95": 16.964446902595746,
+   "forced": [
+    0.0002,
+    0.9956,
+    0.9956
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Race (U",
+   "units": "<Cap> race   ( <Cap> u",
+   "count": 73282,
+   "inner": 1340.083480975707,
+   "inner_per": 0.018286666316089994,
+   "B99": 16.928585603874875,
+   "B95": 525.447061919647,
+   "forced": [
+    0.0021,
+    0.9669,
+    0.9829,
+    0.9992,
+    0.9999
+   ]
+  },
+  {
+   "n": 6,
+   "text": "references#2|<sup",
+   "units": "references # 2 | < sup",
+   "count": 12975,
+   "inner": 93.70258152653696,
+   "inner_per": 0.007221778923047165,
+   "B99": 16.762886237045603,
+   "B95": 16.762886237045603,
+   "forced": [
+    0.2376,
+    0.9975,
+    0.9998,
+    0.9998,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "right|Location of",
+   "units": "right | <Cap> location   of",
+   "count": 18404,
+   "inner": 229.879348043527,
+   "inner_per": 0.01249072745291931,
+   "B99": 16.715186232455086,
+   "B95": 16.715186232455086,
+   "forced": [
+    0.1218,
+    0.2636,
+    0.5425,
+    0.9995,
+    0.9997
+   ]
+  },
+  {
+   "n": 6,
+   "text": "to 64, and",
+   "units": "to   64 ,   and",
+   "count": 36528,
+   "inner": 52.65404121851316,
+   "inner_per": 0.001441470686008354,
+   "B99": 16.269470465374074,
+   "B95": 16.269470465374074,
+   "forced": [
+    0.017,
+    0.0172,
+    0.9964,
+    0.9999,
+    0.9999
+   ]
+  },
+  {
+   "n": 3,
+   "text": "kilometer|km",
+   "units": "kilometer | km",
+   "count": 36812,
+   "inner": 113.22587685345206,
+   "inner_per": 0.0030757871578140842,
+   "B99": 16.08548053726554,
+   "B95": 121.84026634559399,
+   "forced": [
+    0.9836,
+    0.9996
+   ]
+  },
+  {
+   "n": 6,
+   "text": "references]. Added",
+   "units": "references ] .   <Cap> added",
+   "count": 5724,
+   "inner": 24.4431869329419,
+   "inner_per": 0.004270298206314098,
+   "B99": 15.881694640673231,
+   "B95": 15.881694640673231,
+   "forced": [
+    0.1048,
+    0.9024,
+    0.9993,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "average density of",
+   "units": "average   density   of",
+   "count": 36515,
+   "inner": 90.302113095182,
+   "inner_per": 0.002473014188557634,
+   "B99": 15.748744599696387,
+   "B95": 15.748744599696387,
+   "forced": [
+    0.3059,
+    0.3107,
+    0.9996,
+    0.9997
+   ]
+  },
+  {
+   "n": 6,
+   "text": "category:Census-designated",
+   "units": "category : <Cap> census - designated",
+   "count": 5538,
+   "inner": 1783.0585812135832,
+   "inner_per": 0.3219679633827344,
+   "B99": 15.523931506606434,
+   "B95": 15.523931506606434,
+   "forced": [
+    0.0132,
+    0.0135,
+    0.0157,
+    0.998,
+    0.998
+   ]
+  },
+  {
+   "n": 6,
+   "text": "page>\n  <page",
+   "units": "page > \\n    < page",
+   "count": 243423,
+   "inner": 14.98960965697188,
+   "inner_per": 6.157844434162704e-05,
+   "B99": 14.72726184502244,
+   "B95": 14.72726184502244,
+   "forced": [
+    0.4589,
+    0.5,
+    0.5,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "space=\"preserve",
+   "units": "space = \" preserve",
+   "count": 243425,
+   "inner": 18.76688109425595,
+   "inner_per": 7.709512619597802e-05,
+   "B99": 14.563440954778343,
+   "B95": 14.563440954778343,
+   "forced": [
+    0.8764,
+    0.9997,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "cityscale] external",
+   "units": "cityscale ]   external",
+   "count": 5724,
+   "inner": 18.450137381150853,
+   "inner_per": 0.003223294441151442,
+   "B99": 14.430191252846269,
+   "B95": 14.430191252846269,
+   "forced": [
+    0.1946,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "us-cityscale] external",
+   "units": "us - cityscale ]   external",
+   "count": 5724,
+   "inner": 23.455972148512956,
+   "inner_per": 0.004097828817000866,
+   "B99": 14.430191252846269,
+   "B95": 14.430191252846269,
+   "forced": [
+    0.0611,
+    0.1762,
+    0.1948,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "page>\n    <title",
+   "units": "page > \\n      < title",
+   "count": 243425,
+   "inner": 20.96887858537957,
+   "inner_per": 8.614102325307414e-05,
+   "B99": 13.934710269095378,
+   "B95": 13.934710269095378,
+   "forced": [
+    0.4589,
+    0.5,
+    0.5,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "females there are",
+   "units": "females   there   are",
+   "count": 36337,
+   "inner": 57.0126282502315,
+   "inner_per": 0.001568996566866596,
+   "B99": 13.386048958839542,
+   "B95": 13.386048958839542,
+   "forced": [
+    0.3259,
+    0.4883,
+    0.9966,
+    0.9966
+   ]
+  },
+  {
+   "n": 5,
+   "text": "and older are",
+   "units": "and   older   are",
+   "count": 35289,
+   "inner": 51.51395201619016,
+   "inner_per": 0.0014597736409699951,
+   "B99": 13.282215046114288,
+   "B95": 47.7196421966736,
+   "forced": [
+    0.0115,
+    0.0116,
+    0.99,
+    0.9915
+   ]
+  },
+  {
+   "n": 5,
+   "text": "household size is",
+   "units": "household   size   is",
+   "count": 36374,
+   "inner": 22.81663478940027,
+   "inner_per": 0.0006272786822840564,
+   "B99": 12.985878440771721,
+   "B95": 12.985878440771721,
+   "forced": [
+    0.4814,
+    0.4859,
+    0.9963,
+    0.9963
+   ]
+  },
+  {
+   "n": 6,
+   "text": "id>269251\n/contributor",
+   "units": "id > <rare digits> \\n / contributor",
+   "count": 73161,
+   "inner": 253901.46569706,
+   "inner_per": 3.470448267479395,
+   "B99": 12.868003999697976,
+   "B95": 12.868003999697976,
+   "forced": [
+    0.1482,
+    0.163,
+    0.2311,
+    0.2311,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "races], and",
+   "units": "races ] ,   and",
+   "count": 35949,
+   "inner": 21.881111040420365,
+   "inner_per": 0.0006086709238204224,
+   "B99": 12.29678249063704,
+   "B95": 30.64033974596814,
+   "forced": [
+    0.4714,
+    0.9865,
+    0.9997,
+    0.9997
+   ]
+  },
+  {
+   "n": 5,
+   "text": "census][Geographic",
+   "units": "census ] [ <Cap> geographic",
+   "count": 13113,
+   "inner": 405.37937458162196,
+   "inner_per": 0.030914312101092196,
+   "B99": 12.267024853266776,
+   "B95": 12.267024853266776,
+   "forced": [
+    0.0308,
+    0.3346,
+    0.9998,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "text xml:space",
+   "units": "text   xml : space",
+   "count": 243425,
+   "inner": 42.75827510113595,
+   "inner_per": 0.00017565276820842538,
+   "B99": 12.17366505600512,
+   "B95": 42.46896473475499,
+   "forced": [
+    0.4716,
+    0.9509,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "those under the",
+   "units": "those   under   the",
+   "count": 35400,
+   "inner": 82.70335610408802,
+   "inner_per": 0.002336252997290622,
+   "B99": 12.112409464795386,
+   "B95": 12.112409464795386,
+   "forced": [
+    0.3123,
+    0.3131,
+    0.9989,
+    0.999
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Reverted edits by",
+   "units": "<Cap> reverted   edits   by",
+   "count": 5944,
+   "inner": 6450.1102955651,
+   "inner_per": 1.085146415808395,
+   "B99": 11.43902771376779,
+   "B95": 11.43902771376779,
+   "forced": [
+    0.0002,
+    0.9276,
+    0.9289,
+    0.9993,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "those 65 and",
+   "units": "those   65   and",
+   "count": 35399,
+   "inner": 81.57252459874144,
+   "inner_per": 0.0023043736997864755,
+   "B99": 10.526807891884621,
+   "B95": 10.526807891884621,
+   "forced": [
+    0.3123,
+    0.3131,
+    0.9999,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "are living below",
+   "units": "are   living   below",
+   "count": 35288,
+   "inner": 50.853578325302806,
+   "inner_per": 0.001441101176754217,
+   "B99": 10.403289397113035,
+   "B95": 10.403289397113035,
+   "forced": [
+    0.0412,
+    0.0417,
+    0.9975,
+    0.9977
+   ]
+  },
+  {
+   "n": 5,
+   "text": "from 45 to",
+   "units": "from   45   to",
+   "count": 36538,
+   "inner": 91.71179496921832,
+   "inner_per": 0.0025100387259625137,
+   "B99": 10.374093800235373,
+   "B95": 10.374093800235373,
+   "forced": [
+    0.055,
+    0.0553,
+    0.9995,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "are below the",
+   "units": "are   below   the",
+   "count": 36094,
+   "inner": 89.34877296700142,
+   "inner_per": 0.0024754466938272683,
+   "B99": 10.166819407067532,
+   "B95": 10.166819407067532,
+   "forced": [
+    0.0422,
+    0.0426,
+    0.9989,
+    0.9992
+   ]
+  },
+  {
+   "n": 6,
+   "text": "census)|other races",
+   "units": "census ) | other   races",
+   "count": 35990,
+   "inner": 53.086070853227284,
+   "inner_per": 0.0014750228078140395,
+   "B99": 10.021874962169736,
+   "B95": 10.021874962169736,
+   "forced": [
+    0.0845,
+    0.1221,
+    0.1223,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "username>Elfguy\nid",
+   "units": "username > <Cap> <rare spelled> \\n id",
+   "count": 30679,
+   "inner": 390146.39517414186,
+   "inner_per": 12.717050594026594,
+   "B99": 9.268681077344809,
+   "B95": 9.268681077344809,
+   "forced": [
+    0.1492,
+    0.1494,
+    0.1569,
+    0.8402,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "reorganized and cleaned",
+   "units": "reorganized   and   cleaned",
+   "count": 5677,
+   "inner": 16.179332769010216,
+   "inner_per": 0.0028499793498344577,
+   "B99": 9.033201559359838,
+   "B95": 9.033201559359838,
+   "forced": [
+    0.912,
+    0.9204,
+    0.997,
+    0.997
+   ]
+  },
+  {
+   "n": 5,
+   "text": "internal [Geographic",
+   "units": "internal   [ <Cap> geographic",
+   "count": 5725,
+   "inner": 48.36476051952923,
+   "inner_per": 0.0084479931038479,
+   "B99": 9.023094734584447,
+   "B95": 24.381699815260095,
+   "forced": [
+    0.4148,
+    0.427,
+    0.9607,
+    0.9983
+   ]
+  },
+  {
+   "n": 5,
+   "text": "and cleaned up",
+   "units": "and   cleaned   up",
+   "count": 5680,
+   "inner": 40.10308171680663,
+   "inner_per": 0.007060401710705392,
+   "B99": 7.966009329831858,
+   "B95": 7.966009329831858,
+   "forced": [
+    0.0019,
+    0.0019,
+    0.9986,
+    0.9996
+   ]
+  },
+  {
+   "n": 5,
+   "text": "no husband present",
+   "units": "no   husband   present",
+   "count": 36341,
+   "inner": 37.45785553124733,
+   "inner_per": 0.0010307326581890242,
+   "B99": 7.795227052707392,
+   "B95": 7.795227052707392,
+   "forced": [
+    0.2171,
+    0.2872,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "living below the",
+   "units": "living   below   the",
+   "count": 35420,
+   "inner": 78.34426838142099,
+   "inner_per": 0.0022118652846250986,
+   "B99": 7.70941596380144,
+   "B95": 7.70941596380144,
+   "forced": [
+    0.2101,
+    0.2125,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 3,
+   "text": "xml:space",
+   "units": "xml : space",
+   "count": 243425,
+   "inner": 12.17366505600512,
+   "inner_per": 5.000992115027265e-05,
+   "B99": 6.770974756625947,
+   "B95": 55.55775095610266,
+   "forced": [
+    0.9886,
+    0.9996
+   ]
+  },
+  {
+   "n": 5,
+   "text": "islander (U",
+   "units": "islander   ( <Cap> u",
+   "count": 30892,
+   "inner": 27.70847127592424,
+   "inner_per": 0.0008969464999328059,
+   "B99": 6.557091755983558,
+   "B95": 6.557091755983558,
+   "forced": [
+    0.4599,
+    0.9978,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Islander (U",
+   "units": "<Cap> islander   ( <Cap> u",
+   "count": 30892,
+   "inner": 54.60019162466051,
+   "inner_per": 0.0017674540859983331,
+   "B99": 6.557091755983558,
+   "B95": 6.557091755983558,
+   "forced": [
+    0.0009,
+    0.4606,
+    0.998,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "stub}\n\n[Category",
+   "units": "stub } \\n\\n [ <Cap> category",
+   "count": 6475,
+   "inner": 5619.404574243235,
+   "inner_per": 0.8678617103078355,
+   "B99": 6.227974896377418,
+   "B95": 141.94695886102153,
+   "forced": [
+    0.2503,
+    0.2876,
+    0.6421,
+    0.9848,
+    0.9986
+   ]
+  },
+  {
+   "n": 5,
+   "text": "white (U",
+   "units": "white   ( <Cap> u",
+   "count": 31196,
+   "inner": 103.83754024631344,
+   "inner_per": 0.0033285530275135736,
+   "B99": 6.05642150552012,
+   "B95": 93.54324924946884,
+   "forced": [
+    0.2862,
+    0.5329,
+    0.98,
+    0.9971
+   ]
+  },
+  {
+   "n": 6,
+   "text": "and over, there",
+   "units": "and   over ,   there",
+   "count": 36474,
+   "inner": 57.70441206463147,
+   "inner_per": 0.001582069750085855,
+   "B99": 5.974909292121295,
+   "B95": 5.974909292121295,
+   "forced": [
+    0.0119,
+    0.012,
+    0.9429,
+    0.9995,
+    0.9995
+   ]
+  },
+  {
+   "n": 5,
+   "text": "latino (U",
+   "units": "latino   ( <Cap> u",
+   "count": 30579,
+   "inner": 39.66303973516915,
+   "inner_per": 0.0012970679137698797,
+   "B99": 5.880715077566951,
+   "B95": 5.880715077566951,
+   "forced": [
+    0.454,
+    0.9917,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Latino (U",
+   "units": "<Cap> latino   ( <Cap> u",
+   "count": 30579,
+   "inner": 86.58168733306229,
+   "inner_per": 0.002831410030840194,
+   "B99": 5.880715077566951,
+   "B95": 5.880715077566951,
+   "forced": [
+    0.0009,
+    0.4542,
+    0.9922,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "have someone living",
+   "units": "have   someone   living",
+   "count": 36352,
+   "inner": 58.15322971739806,
+   "inner_per": 0.0015997257294618746,
+   "B99": 5.83610742144341,
+   "B95": 5.83610742144341,
+   "forced": [
+    0.1,
+    0.1005,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "jpg</title",
+   "units": "jpg < / title",
+   "count": 6992,
+   "inner": 34.434895402169786,
+   "inner_per": 0.004924899227999112,
+   "B99": 5.807238976942681,
+   "B95": 5.807238976942681,
+   "forced": [
+    0.054,
+    0.9936,
+    0.9943
+   ]
+  },
+  {
+   "n": 5,
+   "text": "bbc.co.uk",
+   "units": "bbc . co . uk",
+   "count": 5960,
+   "inner": 150.8180954089039,
+   "inner_per": 0.02530504956525233,
+   "B99": 5.433521646889858,
+   "B95": 36.80290876457003,
+   "forced": [
+    0.3469,
+    0.9742,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "White (U",
+   "units": "<Cap> white   ( <Cap> u",
+   "count": 31193,
+   "inner": 672.7986754266312,
+   "inner_per": 0.021568899285949773,
+   "B99": 5.117385661462322,
+   "B95": 69.09935088843493,
+   "forced": [
+    0.0009,
+    0.3542,
+    0.6964,
+    0.9852,
+    0.9973
+   ]
+  },
+  {
+   "n": 5,
+   "text": "town the population",
+   "units": "town   the   population",
+   "count": 7927,
+   "inner": 13.716649375332054,
+   "inner_per": 0.001730370805516848,
+   "B99": 4.7425070095233774,
+   "B95": 4.7425070095233774,
+   "forced": [
+    0.0611,
+    0.0818,
+    0.996,
+    0.996
+   ]
+  },
+  {
+   "n": 6,
+   "text": "over, there are",
+   "units": "over ,   there   are",
+   "count": 36350,
+   "inner": 33.69731639995007,
+   "inner_per": 0.0009270238349367282,
+   "B99": 4.104373949857392,
+   "B95": 28.344008673744735,
+   "forced": [
+    0.2741,
+    0.9716,
+    0.9723,
+    0.9965,
+    0.9965
+   ]
+  },
+  {
+   "n": 5,
+   "text": "female householder with",
+   "units": "female   householder   with",
+   "count": 36337,
+   "inner": 44.84319629520178,
+   "inner_per": 0.0012340918704131264,
+   "B99": 3.9460258112160838,
+   "B95": 3.9460258112160838,
+   "forced": [
+    0.7151,
+    0.7705,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "mi&&sup",
+   "units": "mi & & sup",
+   "count": 162468,
+   "inner": 169.00017172825756,
+   "inner_per": 0.001040205897335214,
+   "B99": 3.7680996307317494,
+   "B95": 3.7680996307317494,
+   "forced": [
+    0.933,
+    0.9996,
+    0.9999
+   ]
+  },
+  {
+   "n": 5,
+   "text": "em></li",
+   "units": "em > < / li",
+   "count": 7834,
+   "inner": 29.01409746380523,
+   "inner_per": 0.0037036121347721763,
+   "B99": 3.6640930577424347,
+   "B95": 3.6640930577424347,
+   "forced": [
+    0.092,
+    0.1164,
+    0.9973,
+    0.9981
+   ]
+  },
+  {
+   "n": 5,
+   "text": "someone living alone",
+   "units": "someone   living   alone",
+   "count": 36476,
+   "inner": 30.527262430172414,
+   "inner_per": 0.0008369136536399938,
+   "B99": 3.620259226018097,
+   "B95": 3.620259226018097,
+   "forced": [
+    0.8389,
+    0.8512,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "comment>#REDIRECT",
+   "units": "comment > # <CAPS> redirect",
+   "count": 10887,
+   "inner": 13766.413369785354,
+   "inner_per": 1.2644818012111099,
+   "B99": 3.4671905079158023,
+   "B95": 3.4671905079158023,
+   "forced": [
+    0.0284,
+    0.0286,
+    0.7966,
+    0.9999
+   ]
+  },
+  {
+   "n": 6,
+   "text": "username>Rambot\nid",
+   "units": "username > <Cap> rambot \\n id",
+   "count": 9898,
+   "inner": 431.90073657082394,
+   "inner_per": 0.043635152209620526,
+   "B99": 3.253134740050882,
+   "B95": 3.253134740050882,
+   "forced": [
+    0.0481,
+    0.0482,
+    0.0506,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "average family size",
+   "units": "average   family   size",
+   "count": 36486,
+   "inner": 54.192164140345994,
+   "inner_per": 0.0014852865247038862,
+   "B99": 3.213349844038021,
+   "B95": 3.213349844038021,
+   "forced": [
+    0.3057,
+    0.3104,
+    0.9999,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "units at an",
+   "units": "units   at   an",
+   "count": 36497,
+   "inner": 49.520442064036615,
+   "inner_per": 0.0013568359608744998,
+   "B99": 3.0944086918266245,
+   "B95": 3.0944086918266245,
+   "forced": [
+    0.7722,
+    0.8402,
+    0.9991,
+    0.9991
+   ]
+  },
+  {
+   "n": 6,
+   "text": "geographic References|references",
+   "units": "geographic   <Cap> references | references",
+   "count": 5725,
+   "inner": 27.248586727306247,
+   "inner_per": 0.004759578467651746,
+   "B99": 2.2873199889436364,
+   "B95": 2.2873199889436364,
+   "forced": [
+    0.2209,
+    0.226,
+    0.874,
+    0.9474,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "the [per capita",
+   "units": "the   [ per   capita",
+   "count": 36016,
+   "inner": 168.15341729763895,
+   "inner_per": 0.004668853212395573,
+   "B99": 2.1364774919929914,
+   "B95": 2.1364774919929914,
+   "forced": [
+    0.0046,
+    0.0046,
+    0.0352,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "id>6120\n/contributor",
+   "units": "id > 6120 \\n / contributor",
+   "count": 9898,
+   "inner": 15.555298618972301,
+   "inner_per": 0.0015715597715672157,
+   "B99": 2.1295599956065416,
+   "B95": 2.1295599956065416,
+   "forced": [
+    0.0201,
+    0.0221,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "redirect</comment",
+   "units": "redirect < / comment",
+   "count": 9259,
+   "inner": 3491.444685825205,
+   "inner_per": 0.377086584493488,
+   "B99": 1.8007869455756538,
+   "B95": 1.8007869455756538,
+   "forced": [
+    0.0895,
+    0.9989,
+    0.9992
+   ]
+  },
+  {
+   "n": 4,
+   "text": "png</title",
+   "units": "png < / title",
+   "count": 6282,
+   "inner": 15.298366958624683,
+   "inner_per": 0.0024352701303127482,
+   "B99": 1.246212543626398,
+   "B95": 1.246212543626398,
+   "forced": [
+    0.0788,
+    0.9976,
+    0.9976
+   ]
+  },
+  {
+   "n": 3,
+   "text": "bot\nid",
+   "units": "bot \\n id",
+   "count": 6219,
+   "inner": 4.134205466776621,
+   "inner_per": 0.0006647701345516354,
+   "B99": 0.8922744427109137,
+   "B95": 0.8922744427109137,
+   "forced": [
+    0.8446,
+    0.9994
+   ]
+  },
+  {
+   "n": 4,
+   "text": "Bot\nid",
+   "units": "<Cap> bot \\n id",
+   "count": 5312,
+   "inner": 163.2471497428487,
+   "inner_per": 0.030731767647373627,
+   "B99": 0.8854229552671314,
+   "B95": 0.8854229552671314,
+   "forced": [
+    0.0002,
+    0.8987,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "asian (U",
+   "units": "asian   ( <Cap> u",
+   "count": 30994,
+   "inner": 34.18644574447535,
+   "inner_per": 0.0011030020566714638,
+   "B99": 0.6117786181275733,
+   "B95": 0.6117786181275733,
+   "forced": [
+    0.4257,
+    0.8755,
+    0.9994,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Asian (U",
+   "units": "<Cap> asian   ( <Cap> u",
+   "count": 30994,
+   "inner": 656.1465530270943,
+   "inner_per": 0.021170115281251026,
+   "B99": 0.6117786181275733,
+   "B95": 0.6117786181275733,
+   "forced": [
+    0.0009,
+    0.4268,
+    0.8769,
+    0.9994,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "hispanic (U",
+   "units": "hispanic   ( <Cap> u",
+   "count": 30497,
+   "inner": 234.64455836318666,
+   "inner_per": 0.007694020997579653,
+   "B99": 0.4480771486996673,
+   "B95": 186.79190048684703,
+   "forced": [
+    0.4457,
+    0.9678,
+    0.9997,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "Hispanic (U",
+   "units": "<Cap> hispanic   ( <Cap> u",
+   "count": 30497,
+   "inner": 411.86343743588077,
+   "inner_per": 0.013505047625533029,
+   "B99": 0.4480771486996673,
+   "B95": 186.79190048684703,
+   "forced": [
+    0.0009,
+    0.4469,
+    0.9687,
+    0.9997,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "households out of",
+   "units": "households   out   of",
+   "count": 36322,
+   "inner": 99.96971465833485,
+   "inner_per": 0.00275231855785295,
+   "B99": 0.32308614428620785,
+   "B95": 0.32308614428620785,
+   "forced": [
+    0.3293,
+    0.4951,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "mile|mi&&sup",
+   "units": "mile | mi & & sup",
+   "count": 37025,
+   "inner": 83.28244766278658,
+   "inner_per": 0.002249357127961825,
+   "B99": 0.2960410592923084,
+   "B95": 117.6663324903551,
+   "forced": [
+    0.8491,
+    0.9738,
+    0.9795,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 6,
+   "text": "kilometer|km&&sup",
+   "units": "kilometer | km & & sup",
+   "count": 36097,
+   "inner": 348.0276924025384,
+   "inner_per": 0.009641457528396775,
+   "B99": 0.20154280371067232,
+   "B95": 432.21534456266994,
+   "forced": [
+    0.9645,
+    0.9802,
+    0.9806,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "n": 3,
+   "text": "rambot\nid",
+   "units": "rambot \\n id",
+   "count": 9898,
+   "inner": 3.253134740050882,
+   "inner_per": 0.00032866586583662176,
+   "B99": 0.16781132156029344,
+   "B95": 3.253134740050882,
+   "forced": [
+    0.9637,
+    1.0
+   ]
+  },
+  {
+   "n": 4,
+   "text": "Rambot\nid",
+   "units": "<Cap> rambot \\n id",
+   "count": 9898,
+   "inner": 411.57725231559016,
+   "inner_per": 0.04158186020565671,
+   "B99": 0.16781132156029344,
+   "B95": 3.253134740050882,
+   "forced": [
+    0.0003,
+    0.9668,
+    1.0
+   ]
+  },
+  {
+   "n": 5,
+   "text": "designated places in",
+   "units": "designated   places   in",
+   "count": 5545,
+   "inner": 15.017890312185045,
+   "inner_per": 0.0027083661518818836,
+   "B99": 0.1609491837443784,
+   "B95": 4.43035393707776,
+   "forced": [
+    0.3538,
+    0.3553,
+    0.9752,
+    0.9925
+   ]
+  },
+  {
+   "n": 5,
+   "text": "page.</comment",
+   "units": "page . < / comment",
+   "count": 5793,
+   "inner": 258.46932863403345,
+   "inner_per": 0.04461752608907879,
+   "B99": 0.10557504461307918,
+   "B95": 0.10557504461307918,
+   "forced": [
+    0.0109,
+    0.6777,
+    0.9966,
+    0.9986
+   ]
+  },
+  {
+   "n": 2,
+   "text": "The",
+   "units": "<Cap> the",
+   "count": 1306344,
+   "inner": 1679923.4331772637,
+   "inner_per": 1.285973245314606,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0376
+   ]
+  },
+  {
+   "n": 2,
+   "text": "Of",
+   "units": "<Cap> of",
+   "count": 15400,
+   "inner": 52022.56880658778,
+   "inner_per": 3.378088883544661,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0004
+   ]
+  },
+  {
+   "n": 2,
+   "text": "And",
+   "units": "<Cap> and",
+   "count": 12975,
+   "inner": 53832.87764323794,
+   "inner_per": 4.148969375201382,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0004
+   ]
+  },
+  {
+   "n": 2,
+   "text": "In",
+   "units": "<Cap> in",
+   "count": 346047,
+   "inner": 698299.5103229308,
+   "inner_per": 2.0179325650068654,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.01
+   ]
+  },
+  {
+   "n": 2,
+   "text": "A",
+   "units": "<Cap> a",
+   "count": 238636,
+   "inner": 600441.1743694018,
+   "inner_per": 2.5161382790920137,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0069
+   ]
+  },
+  {
+   "n": 2,
+   "text": "To",
+   "units": "<Cap> to",
+   "count": 25075,
+   "inner": 106722.21329560422,
+   "inner_per": 4.256120171310238,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0007
+   ]
+  },
+  {
+   "n": 2,
+   "text": "Is",
+   "units": "<Cap> is",
+   "count": 7863,
+   "inner": 25640.709299808426,
+   "inner_per": 3.2609321251187113,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0002
+   ]
+  },
+  {
+   "n": 2,
+   "text": "S",
+   "units": "<Cap> s",
+   "count": 413463,
+   "inner": 122142.12551141519,
+   "inner_per": 0.29541246861609183,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0119
+   ]
+  },
+  {
+   "n": 2,
+   "text": "For",
+   "units": "<Cap> for",
+   "count": 132837,
+   "inner": 192858.17966384563,
+   "inner_per": 1.4518408249497174,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0038
+   ]
+  },
+  {
+   "n": 2,
+   "text": "As",
+   "units": "<Cap> as",
+   "count": 119316,
+   "inner": 204127.41261582234,
+   "inner_per": 1.7108134082254043,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0034
+   ]
+  },
+  {
+   "n": 2,
+   "text": "By",
+   "units": "<Cap> by",
+   "count": 24930,
+   "inner": 109130.9323147281,
+   "inner_per": 4.377494276563501,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0007
+   ]
+  },
+  {
+   "n": 2,
+   "text": "With",
+   "units": "<Cap> with",
+   "count": 21060,
+   "inner": 93033.34309093258,
+   "inner_per": 4.417537658638774,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0006
+   ]
+  },
+  {
+   "n": 2,
+   "text": "From",
+   "units": "<Cap> from",
+   "count": 26404,
+   "inner": 93101.28119148873,
+   "inner_per": 3.526029434611753,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0008
+   ]
+  },
+  {
+   "n": 2,
+   "text": "On",
+   "units": "<Cap> on",
+   "count": 53173,
+   "inner": 185870.7397351255,
+   "inner_per": 3.4955849723567507,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0015
+   ]
+  },
+  {
+   "n": 2,
+   "text": "That",
+   "units": "<Cap> that",
+   "count": 13832,
+   "inner": 60161.63028904615,
+   "inner_per": 4.349452739231214,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0004
+   ]
+  },
+  {
+   "n": 2,
+   "text": "It",
+   "units": "<Cap> it",
+   "count": 152847,
+   "inner": 391301.63002560206,
+   "inner_per": 2.560087080712098,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0044
+   ]
+  },
+  {
+   "n": 2,
+   "text": "Page",
+   "units": "<Cap> page",
+   "count": 8001,
+   "inner": 19091.09241430083,
+   "inner_per": 2.38608829075126,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0002
+   ]
+  },
+  {
+   "n": 2,
+   "text": "At",
+   "units": "<Cap> at",
+   "count": 31391,
+   "inner": 143994.27530360315,
+   "inner_per": 4.587119725513783,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0009
+   ]
+  },
+  {
+   "n": 2,
+   "text": "Census",
+   "units": "<Cap> census",
+   "count": 301729,
+   "inner": 7765.423869385675,
+   "inner_per": 0.0257364186716745,
+   "B99": 0.0,
+   "B95": 0.0,
+   "forced": [
+    0.0087
+   ]
+  }
+ ],
+ "phrases_B99_total": 10814.52761875632,
+ "n_phrase_candidates": 2777
+}
