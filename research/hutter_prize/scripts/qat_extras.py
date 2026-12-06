@@ -16,6 +16,8 @@ Nagel et al. 2022 (Overcoming Oscillations in QAT). For such a weight the deploy
                      FX2TFWC2 coder reaches: one adaptive model for all int4 codes), linear between adjacent levels, so
                      d bits / d (w / s) = bits[ceil] - bits[floor]; gradients go to the latent weights and to the row scales
                      (with upstream's LSQ scale factor 1 / sqrt(numel x qmax)).
+  --ema-decay D      also keep an EMA (decay D per step) of every parameter from fraction --ema-start of the run;
+                     qat_train.py saves it as model_ema.tch next to model.tch and scores both (tag suffix _ema)
   --swa-frac F       average every parameter over the last fraction F of the steps and save the average (rounding the
                      averaged latent weight is a duty-cycle vote for a weight that sits on a boundary).
   --osc-log          only track and log the oscillation statistics (for a control).
@@ -100,6 +102,7 @@ class Extras:
                 self.st.append(dict(prev=c.to(torch.int8), dirn=torch.zeros_like(c, dtype=torch.int8), freq=torch.zeros_like(c),
                                     ema=c.clone(), frozen=torch.zeros_like(c, dtype=torch.bool), fval=torch.zeros_like(c)))
         self.swa, self.swa_n = None, 0
+        self.ema, self.ema_n = None, 0
         self.acc = dict(flip=0.0, osc=0.0, n=0)
         self.last = {}
         self.n_w = sum(m.weight.numel() for _, m, _ in self.S)
@@ -192,6 +195,14 @@ class Extras:
                 for avg, p in zip(self.swa, ps):
                     avg.add_((p - avg) / (self.swa_n + 1))
             self.swa_n += 1
+        if getattr(a, 'ema_decay', 0) and frac >= a.ema_start - 1e-9:
+            ps = [p.data for p in self.model.parameters()]
+            if self.ema is None:
+                self.ema = [p.detach().float().clone() for p in ps]
+            else:
+                for e, p in zip(self.ema, ps):
+                    e.lerp_(p.float(), 1 - a.ema_decay)
+            self.ema_n += 1
 
     def log(self):
         r = dict(self.last)
@@ -211,13 +222,22 @@ class Extras:
                 _, s = scaled(m, qw)
                 w = qw.reshape_input(m.weight.data)[0]
                 w.copy_(torch.where(st['frozen'], (st['fval'] * s).type_as(w), w))
-        return dict(swa_steps=self.swa_n, frozen_frac=self.last.get('frozen', 0.0))
+        return dict(swa_steps=self.swa_n, ema_steps=self.ema_n, frozen_frac=self.last.get('frozen', 0.0))
+
+    @torch.no_grad()
+    def ema_state_dict(self):
+        """state dict of the model with the EMA parameters in place of the final ones (buffers as in the model)"""
+        sd = {k: v.clone() for k, v in self.model.state_dict().items()}
+        for (n, p), e in zip(self.model.named_parameters(), self.ema):
+            sd[n] = e.to(p.dtype)
+        return sd
 
     def state_dict(self):
-        return dict(st=self.st, swa=self.swa, swa_n=self.swa_n, last=self.last)
+        return dict(st=self.st, swa=self.swa, swa_n=self.swa_n, last=self.last, ema=self.ema, ema_n=self.ema_n)
 
     def load_state_dict(self, d):
         self.st, self.swa, self.swa_n, self.last = d['st'], d['swa'], d['swa_n'], d['last']
+        self.ema, self.ema_n = d.get('ema'), d.get('ema_n', 0)
 
 
 if __name__ == '__main__':

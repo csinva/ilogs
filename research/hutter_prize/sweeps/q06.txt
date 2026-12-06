@@ -1,0 +1,3 @@
+# q06: much longer QAT from the shipped checkpoint (64 epochs, 4x q02_e16_lrh), lr/2 and lr/4, each also saving and scoring an EMA of the parameters over the second half (decay 0.9998 per step, about 5k steps of memory); compare with q02_e16_lrh 0.90701
+q06_e64_lrh	--epochs 64 --lr 1.25e-6 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --ema-decay 0.9998 --ema-start 0.5
+q06_e64_lrq	--epochs 64 --lr 6.25e-7 --init models/6m-q4-fp32.tch --warmup-mult 1 --final-mult 0 --warmup-frac 0.05 --score --ema-decay 0.9998 --ema-start 0.5

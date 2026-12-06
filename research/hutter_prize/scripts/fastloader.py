@@ -10,6 +10,11 @@ each worker with the same arguments), same article-to-micro-batch grouping (_ite
 order and zero padding, padding as its own document in cu_seqlens. With pack=G, G consecutive micro batches of a batch
 are laid out back to back and returned as one micro batch (fastpath.pack_micro_batches semantics). Tokens travel as
 uint8 and are widened to int64 on the GPU (same values).
+
+Article subsets (off by default; report 01 clusters, sweeps/c01*.txt): the loader kwargs may carry 'articles_file', a .npy
+of article indices into article-boundaries.int32. make_ds then restricts the loader to the pieces of those articles
+(an article above max_article_tokens is several pieces): the epoch permutations run over the subset only (seed 0) and
+the ordered pass visits the subset in file order. Nothing is copied; tokens and priors are read from the same files.
 """
 import multiprocessing as mp
 from multiprocessing import shared_memory
@@ -40,10 +45,34 @@ def _wait(sem, parent):
             os._exit(1)
 
 
-def ordered_groups(ds, M):
+def make_ds(kw):
+    """CollatedArticlesDataLoader(**kw) and, if kw has 'articles_file', the sorted loader pieces of that article subset
+    (else None); the loader's permutations and batch counts then cover the subset only"""
+    kw = dict(kw)
+    f = kw.pop('articles_file', None)
+    ds = CollatedArticlesDataLoader(**kw)
+    if not f:
+        return ds, None
+    assert kw.get('max_merge_tokens') is None, 'article subsets are not combined with merging'
+    arts = np.unique(np.load(f).astype(np.int64))
+    b = np.fromfile(kw['article_boundaries_filename'], dtype=np.int32).astype(np.int64)
+    assert len(arts) and arts[0] >= 0 and arts[-1] < len(b) - 1, 'article index out of range'
+    owner = np.searchsorted(b, np.asarray(ds._article_starts[:-1]), side='right') - 1  # file article of every piece
+    pieces = np.nonzero(np.isin(owner, arts))[0]
+    rng = np.random.default_rng(seed=0)
+    perms = [pieces[rng.permutation(len(pieces))] for _ in range(ds.epochs)]
+    object.__setattr__(ds, '_permutations', perms)
+    bpe = [sum(1 for _ in ds._iter_batch_article_groups(q)) for q in perms]
+    assert sum(bpe) > 0, 'article subset too small for one batch'
+    object.__setattr__(ds, '_batches_per_epoch', bpe)
+    object.__setattr__(ds, '_total_batches', sum(bpe))
+    return ds, pieces
+
+
+def ordered_groups(ds, M, pieces=None):
     """file-order micro batches of ds (as CollatedArticlesDataLoader.iter_ordered_micro_batches: trailing incomplete
-    micro batch kept), in groups of M; the last group is padded with empty micro batches"""
-    mbs = list(ds._iter_micro_batch_articles(range(ds.n_articles), drop_last=False))
+    micro batch kept), in groups of M; the last group is padded with empty micro batches. pieces: only these articles"""
+    mbs = list(ds._iter_micro_batch_articles(range(ds.n_articles) if pieces is None else pieces.tolist(), drop_last=False))
     groups = [mbs[i:i + M] for i in range(0, len(mbs), M)]
     groups[-1] = groups[-1] + [[] for _ in range(M - len(groups[-1]))]
     return groups
@@ -51,7 +80,7 @@ def ordered_groups(ds, M):
 
 def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, start=0, ordered=False):
     kw = dict(kw, device=torch.device('cpu'), rank=0, world_size=1)
-    ds = CollatedArticlesDataLoader(**kw)
+    ds, pieces = make_ds(kw)
     L, V = ds.micro_batch_tokens, ds.vocabulary_size
     off, slot_bytes = _layout(L, V, M)
     shm = shared_memory.SharedMemory(name=shm_name)
@@ -62,7 +91,7 @@ def _worker(w, W, kw, shm_name, n_slots, free_sems, msg_q, M, pack, parent, star
     index = 0
     done = 0
     if ordered:
-        og = ordered_groups(ds, M)
+        og = ordered_groups(ds, M, pieces)
         plan = [(0, len(og), og)]
         total = len(og)
     else:
@@ -126,14 +155,14 @@ class ProcessLoader:
         self.kw = dict(loader_kwargs)
         self.device = device
         self.pack = pack
-        probe = CollatedArticlesDataLoader(**dict(self.kw, device=torch.device('cpu'), rank=0, world_size=1))
+        probe, pieces = make_ds(dict(self.kw, device=torch.device('cpu'), rank=0, world_size=1))
         assert self.kw.get('world_size', 1) == 1
         self.L, self.V = probe.micro_batch_tokens, probe.vocabulary_size
         self.M = probe.gradient_accumulation_steps
         assert self.M % pack == 0
         self.total = probe._total_batches
         if ordered:
-            self.groups = ordered_groups(probe, probe.gradient_accumulation_steps)
+            self.groups = ordered_groups(probe, probe.gradient_accumulation_steps, pieces)
             self.total = len(self.groups)
         self.gradient_accumulation_steps = self.M
         self.rank, self.world_size = 0, 1

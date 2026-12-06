@@ -1,0 +1,4 @@
+# score06: model soups (uniform averages of QAT checkpoints from the shipped start, scripts/avg_ckpt.py); compare with q02_e16_lrh 0.90701
+soup_a	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/merge/soup_a.tch --recipe training_recipes.cooldown
+soup_b	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/merge/soup_b.tch --recipe training_recipes.cooldown
+soup_c	--data /data20/chandan.singh/hutter/train_data --checkpoint /data20/chandan.singh/hutter/runs/merge/soup_c.tch --recipe training_recipes.cooldown

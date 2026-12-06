@@ -19,6 +19,11 @@ trains with that quantizer in the loop (qat_compile_fix 'pre', weight scales ini
 scales, if any, on --init-steps batches), and --levels / --level-blend (qat_levels) schedule the level count of the
 quantized sites over the run, e.g. --set 'mlp_quantization=MQ(weight=W4, activation=None)' --levels '\.mlp\.=0@0,3@0.5'
 (bf16 MLP weights for the first half, ternary after). result.json then also holds the code entropy (code_bytes).
+Cluster experiments (off by default; clus_delta.py, sweeps/c01*.txt): --articles FILE trains on a subset of the
+articles (.npy of article indices, from clus_make.py; read from --data in place by fastloader.make_ds), --delta adds
+LoRA / bias deltas, --train-only REGEX freezes every other parameter, --eval-articles sets the article sets of the
+final evaluation (default: the training subset) and --eval-init also scores them before training, so result.json
+holds the paired gain per set, the bytes of the trained parameters and net_mb_tiled.
 Run from the upstream work dir:  python train_scratch.py --data DIR --out DIR [--epochs E] [--set k=v ...]
 """
 import argparse, dataclasses, importlib, json, math, os, sys, time
@@ -56,8 +61,14 @@ p.add_argument('--ckpt-every', type=int, default=500, help='steps between resuma
 p.add_argument('--levels', action='append', default=[], help="qat_levels: 'REGEX=L0@F0,L1@F1[:opts]' weight levels of the matching quantized sites over the run (0 = not quantized, 3 = ternary)")
 p.add_argument('--level-blend', type=float, default=0.0, help='qat_levels: blend from the old to the new quantizer over this fraction of the run after each level switch')
 p.add_argument('--init-steps', type=int, default=64, help='batches of activation statistics for activation quantizer scales (only if --set adds activation quantizers)')
+p.add_argument('--articles', default='', help='clusters: train on these articles only (.npy of indices into article-boundaries.int32)')
+p.add_argument('--eval-articles', action='append', default=[], help="clusters: final evaluation on these article sets, 'FILE', 'NAME=FILE' or 'all' (repeatable; default the training set)")
+p.add_argument('--eval-init', action='store_true', help='clusters: also evaluate the sets before training (paired gain in result.json)')
+p.add_argument('--delta', action='append', default=[], help="clus_delta: 'REGEX:lora=R' or 'REGEX:bias' on the matching linear / embedding modules")
+p.add_argument('--train-only', default='', help='clus_delta: only parameters whose name matches this regex are trained')
 args = p.parse_args()
 os.makedirs(args.out, exist_ok=True)
+clus = bool(args.articles or args.eval_articles or args.eval_init or args.delta or args.train_only)
 
 
 class _Cfg(Exception):
@@ -140,6 +151,12 @@ adapter_layers = []
 if args.adapters:
     import pass_adapters
     adapter_layers = pass_adapters.add(model, args.adapters)
+delta_list = []
+if clus:
+    import clus_delta
+    delta_list = clus_delta.add(model, args.delta, args.seed) if args.delta else []
+    if args.train_only:
+        print(f'training only {len(clus_delta.freeze(model, args.train_only))} parameter tensors', flush=True)
 cmodel = model if args.no_compile else torch.compile(model)
 n_total, n_block = unique_params(model)
 fpt, n_used = layer_flops_per_token(model)
@@ -148,6 +165,8 @@ kw = dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{ar
           article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True,
           epochs=int(math.ceil(args.epochs)), micro_batch_tokens=131072, gradient_accumulation_steps=8,
           max_article_tokens=2**17, max_merge_tokens=args.max_merge or None, device=dev, rank=0, world_size=1)
+if args.articles:
+    kw['articles_file'] = args.articles
 if not args.pack:
     args.pack = 4 if cfg.n_layers <= 12 else 2 if cfg.n_layers <= 24 else 1
 CK = f'{args.out}/ckpt.pt'
@@ -173,6 +192,17 @@ ocfg = OptimizerConfig(learning_rate_multiplier_schedule=sched,
                        adamw_config=AdamWConfig(base_learning_rate=args.lr, weight_decay=0.01, betas=(0.95, 0.99)))
 opt = O.make_optimizers(model, ocfg)
 fastpath.use_batched_muon(opt)
+evals_init = None
+if clus:
+    clus_delta.trim(opt)
+    eval_names = clus_delta.parse_sets(args.articles, args.eval_articles)
+    EI = f'{args.out}/eval_init.json'
+    if args.eval_init:  # the loaded model on the eval sets, same code path as the final evaluation (kept across resumes)
+        if os.path.exists(EI):
+            evals_init = json.load(open(EI))
+        else:
+            evals_init = clus_delta.eval_sets(model, kw, eval_names, dev, args.pack, max(args.workers, 6))
+            json.dump(evals_init, open(EI, 'w'))
 # MLP pruning (train larger, prune to --prune-mlp hidden units): unit importance = ||down[:, i]|| * RMS of its activation
 # relu(up_i x)^2 on one training batch; up rows (and bias), down columns and their optimizer state are sliced in place
 d_mlp0 = cfg.d_mlp
@@ -349,18 +379,24 @@ def eval_serial():  # upstream's single-threaded ordered loader (slow on the who
 
 
 te = time.perf_counter()
-try:
-    nats, n_pred = eval_parallel()
-except Exception as e:
-    print('parallel eval failed, falling back to the serial loader:', repr(e), flush=True)
-    nats, n_pred = eval_serial()
+clus_res = {}
+if clus:  # article sets (clus_delta); the headline nats_per_token is the first set
+    evals = clus_delta.eval_sets(model, kw, eval_names, dev, args.pack, max(args.workers, 6))
+    nats, n_pred = next(iter(evals.values()))['nats'], next(iter(evals.values()))['tokens']
+    clus_res = dict(clus_delta.summary(evals, evals_init, clus_delta.delta_stats(model)), deltas=delta_list)
+else:
+    try:
+        nats, n_pred = eval_parallel()
+    except Exception as e:
+        print('parallel eval failed, falling back to the serial loader:', repr(e), flush=True)
+        nats, n_pred = eval_serial()
 res = dict(vars(args), overrides={k: repr(v) for k, v in over.items()}, steps=step, train_wall_s=prev_elapsed + t_end - t_start,
            segments=segments + 1, resumed_from_step=start_step,
            tokens_per_s=tps, flops_per_token=fpt, mfu=tps * fpt / 989.4e12, matmul_weights_used_per_token=n_used,
            params_total=n_total, d_mlp_final=cur_d_mlp(), params_total_final=unique_params(model)[0], adapter_layers=adapter_layers, params_blocks_unique=n_block, layer_evals=cfg.n_layers,
            eval_predicted_tokens=n_pred, eval_nats=nats, nats_per_token=nats / n_pred, eval_s=time.perf_counter() - te,
            peak_mem_gib=torch.cuda.max_memory_allocated() / 2**30, gpu=torch.cuda.get_device_name(),
-           job=os.environ.get('SLURM_JOB_ID', ''))
+           job=os.environ.get('SLURM_JOB_ID', ''), **clus_res)
 if has_q:  # entropy of the deployed weight codes (one code model per level count)
     res.update(qat_levels.level_code_stats(model))
 json.dump(res, open(f'{args.out}/result.json', 'w'), indent=1)

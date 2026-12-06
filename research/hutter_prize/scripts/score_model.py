@@ -12,6 +12,11 @@ article), and per article length bucket. --save-token-nats PATH writes float32 n
 transformer predicts nothing: the first token of every article) for later analyses. --save-probs PATH writes the
 distribution cmix would receive for every token (row k = distribution of token k+1, cmix's convention; files written before 2026-12-05 were off by one row, see report 01 Sec. 3.6) (float16, the format of --save-ppmd-probs): the transformer's softmax,
 and PPMd's row at the first token of every article (piece), for cmix -e --load-transformer-probs PATH.
+Cluster experiments (off by default; report 01 clusters): --articles FILE scores only those articles (.npy of indices
+into article-boundaries.int32; the other tokens stay 0 in --save-token-nats), --delta SPEC adds clus_delta deltas before
+the checkpoint is loaded (for a model.tch trained with them), --save-article-feats PATH writes an .npz for clus_make.py:
+feats [articles, len(--feat-layers) x d_model] = mean over the article's positions of rms_norm(residual stream after
+block L), nats and tokens per article (rows follow article-boundaries.int32; pieces of a long article are pooled).
 Run from the upstream work dir:  python score_model.py --data DIR --checkpoint PATH (--recipe R | --config R) [--tag T]
 """
 import argparse, dataclasses, importlib, json, math, os, sys, time
@@ -41,6 +46,10 @@ p.add_argument('--save-token-nats', default='')
 p.add_argument('--save-probs', default='', help='float16 [n_tokens, vocab] file for cmix --load-transformer-probs')
 p.add_argument('--out', default='')
 p.add_argument('--tag', default='')
+p.add_argument('--articles', default='', help='clusters: score only these articles')
+p.add_argument('--delta', action='append', default=[], help='clus_delta spec(s) the checkpoint was trained with')
+p.add_argument('--save-article-feats', default='', help='clusters: .npz of mean-pooled activations, nats and tokens per article')
+p.add_argument('--feat-layers', default='5,11', help='blocks whose output is pooled for --save-article-feats')
 args = p.parse_args()
 assert bool(args.recipe) != bool(args.config), 'give exactly one of --recipe / --config'
 POS_EDGES = [1, 32, 128, 256, 512, 1024, 2048, 4096, 16384, 2**17 + 1]
@@ -74,15 +83,23 @@ dev = torch.device('cuda'); torch.cuda.set_device(0)
 if args.recipe:
     from fxmodel import quant_cfg_fn
     on_build = None
-    if args.levels:
-        import qat_levels
-        on_build = lambda m: qat_levels.apply_final(m, args.levels)
+    if args.levels or args.delta:
+        def on_build(m):
+            if args.levels:
+                import qat_levels
+                qat_levels.apply_final(m, args.levels)
+            if args.delta:
+                import clus_delta
+                clus_delta.add(m, args.delta)
     model = load_recipe_model(args.recipe, args.checkpoint, dev, force_strict=not args.non_strict,
                               cfg_fn=quant_cfg_fn(args.cfg_set) if args.cfg_set else None, on_build=on_build)
 else:
     cfg = recipe_config(args.config)
     cfg = dataclasses.replace(cfg, **{k: eval(v) for k, v in (kv.partition('=')[::2] for kv in args.set)})
     model = Transformer(cfg).to(dev)
+    if args.delta:
+        import clus_delta
+        clus_delta.add(model, args.delta)
     sd = torch.load(args.checkpoint, map_location=dev)
     model.load_state_dict({k.removeprefix('_orig_mod.'): v for k, v in sd.items()}, strict=True)
 model.eval()
@@ -96,9 +113,18 @@ starts = np.asarray(data.article_starts)
 import fastloader
 loader = fastloader.ProcessLoader(dict(tokens_filename=f'{args.data}/ppmd-bytes.uint8', priors_filename=f'{args.data}/ppmd-probs.float16',
     article_boundaries_filename=f'{args.data}/article-boundaries.int32', mmap=True, epochs=1, micro_batch_tokens=args.micro_tokens,
-    gradient_accumulation_steps=8, max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1),
+    gradient_accumulation_steps=8, max_article_tokens=2**17, max_merge_tokens=None, device=dev, rank=0, world_size=1,
+    **(dict(articles_file=args.articles) if args.articles else {})),
     dev, pack=args.pack, workers=args.workers, slots=2 * args.workers, ordered=True)
 it = iter(loader)
+feat_layers, feat_acts, feats = [int(x) for x in args.feat_layers.split(',')] if args.save_article_feats else [], {}, None
+if feat_layers:
+    from pysrc.model import rms_norm
+    file_b = np.fromfile(f'{args.data}/article-boundaries.int32', dtype=np.int32).astype(np.int64)
+    owner = torch.tensor(np.searchsorted(file_b, starts[:-1], side='right') - 1, device=dev)  # file article of every piece
+    feats = torch.zeros(len(file_b) - 1, len(feat_layers) * model.cfg.d_model, dtype=torch.float64, device=dev)
+    for l in feat_layers:
+        model.blocks[l].register_forward_hook(lambda mod, a, out, l=l: feat_acts.__setitem__(l, out))
 tok_nats = np.zeros(data.n_tokens, np.float32) if args.save_token_nats else None
 probs_out = None
 if args.save_probs:
@@ -145,6 +171,13 @@ with torch.inference_mode():
         mk = mb.loss_mask.cpu().numpy()
         real = [d for d in docs if mk[d[0], d[1]]]  # article segments (padding segments have no loss positions)
         assert len(real) == len(ids), (len(real), len(ids))
+        if feats is not None:  # sum of the normalised residual stream over each article's positions
+            assert mb.input_tokens.shape[0] == 1
+            seg = torch.full((P,), -1, dtype=torch.long, device=dev)
+            for aid, (row, a, b) in zip(ids, real):
+                seg[a:b] = owner[aid]
+            x = torch.cat([rms_norm(feat_acts[l][0].float()) for l in feat_layers], -1)
+            feats.index_add_(0, seg[seg >= 0], x[seg >= 0].double())
         for aid, (row, a, b) in zip(ids, real):
             s = lr[row, a:b]
             mism += int(b - a != starts[aid + 1] - starts[aid] - 1)
@@ -160,6 +193,8 @@ dt = time.perf_counter() - t0
 it.close()
 lens = np.diff(starts)
 lb = np.clip(np.searchsorted(LEN_EDGES, lens, side='right') - 1, 0, len(LEN_EDGES) - 2)
+if args.articles:  # the length buckets cover the scored pieces only
+    lb[~np.isin(np.arange(len(lens)), [a for g in loader.groups for mbg in g for a in mbg])] = -1
 by_len = [dict(lo=LEN_EDGES[i], hi=LEN_EDGES[i + 1], articles=int((lb == i).sum()), tokens=int((lens - 1)[lb == i].sum()),
                nats_per_token=float(art_nats[lb == i].sum() / max(1, (lens - 1)[lb == i].sum()))) for i in range(len(LEN_EDGES) - 1)]
 by_pos = [dict(lo=POS_EDGES[i], hi=POS_EDGES[i + 1], tokens=int(pos_c[i]), nats_per_token=float(pos_n[i] / max(1, pos_c[i])))
@@ -171,6 +206,13 @@ r = dict(tag=args.tag, checkpoint=args.checkpoint, recipe=args.recipe, config=ar
          job=os.environ.get('SLURM_JOB_ID', ''))
 if probs_out is not None:
     probs_out.flush(); r['probs_file'] = args.save_probs
+if feats is not None:
+    art_tokens = np.zeros(len(file_b) - 1); art_nats_file = np.zeros(len(file_b) - 1)
+    ow = owner.cpu().numpy()
+    np.add.at(art_tokens, ow, np.diff(starts) - 1); np.add.at(art_nats_file, ow, art_nats)
+    np.savez(args.save_article_feats, feats=(feats.cpu().numpy() / np.maximum(art_tokens, 1)[:, None]).astype(np.float32),
+             nats=art_nats_file, tokens=art_tokens.astype(np.int64), layers=np.array(feat_layers), checkpoint=args.checkpoint)
+    r['article_feats_file'] = args.save_article_feats
 if tok_nats is not None:
     tok_nats.tofile(args.save_token_nats)
     r['token_nats_file'] = args.save_token_nats
