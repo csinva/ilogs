@@ -1,0 +1,10 @@
+# t01b_retry: the 9 t01b lines that ran out of GPU memory at 3 runs per GPU (2026-12-05 19:00 ET); rerun at 2 per GPU
+t01_b3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '^blocks\.=3:margin=0.485' --level-blend 0.25
+t01_i4_lr4_s0	--epochs 32 --lr 1e-4 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch
+t01_i4_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch
+t01_m3_kd_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '\.mlp\.=3:margin=0.485' --level-blend 0.25 --distill 0.5 --teacher /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch
+t01_m3_lr4_s0	--epochs 32 --lr 1e-4 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '\.mlp\.=3:margin=0.485' --level-blend 0.25
+t01_m5_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '\.mlp\.=5' --level-blend 0.25
+t01_m7_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels '\.mlp\.=7' --level-blend 0.25
+t01_mdn3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels 'mlp\.down=3:margin=0.485' --level-blend 0.25
+t01_mup3_s0	--epochs 32 --lr 2.5e-5 --final-mult 0 --score --init /data20/chandan.singh/hutter/runs/scratch/mrg_ctrl_s0/model.tch --levels 'mlp\.up=3:margin=0.485' --level-blend 0.25
