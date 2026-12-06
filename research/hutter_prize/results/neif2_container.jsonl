@@ -1,0 +1,1 @@
+{"run": "win2560_e4", "code_bytes_order0": 3653505, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -19824, "dS_container_x2": -39648, "dS_loss_pt075": -221748, "dS_total_est": -261396, "decode_cpu_est_pct": 4.2, "note": "loss part mixes window 2560 with 4 epochs of continued QAT; separate via t1a_e8 (w2048)"}
