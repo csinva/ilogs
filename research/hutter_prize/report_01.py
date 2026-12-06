@@ -297,8 +297,8 @@ def render():
          0.0157 * MB, None, 0.0157 * MB, "<b>fails</b>: best arm shown; every arm +0.016 to +0.28 nats per symbol, and no dictionary at matched compute is worse too", "sec-3-9"),
         ("Regrouped dictionary (corpus-tuned word classes)", "the first code byte acts as a word class", "data-5 (64 ep) / data-5",
          -0.0028 * MB, 0.02, -0.0028 * MB + 0.02, "<b>works, small</b>: -0.0028 nats per symbol, paired over 3 seeds; needs a stream rebuild and retraining", "sec-3-9"),
-        ("Implied capitals after rule-based contexts", "a capital after a sentence end carries little information", "CPU (PPMd, cmix) / data-5",
-         None, None, None, "exact round trip, -1.2% symbols; PPMd and cmix slightly worse; GPU test running", "sec-3-9"),
+        ("Implied capitals after rule-based contexts", "a capital after a sentence end carries little information", "data-5 (64 ep) / data-5",
+         0.0076 * MB, None, 0.0076 * MB, "<b>fails</b>: exact round trip and -1.2% symbols, but +0.0076 nats per reference symbol against the plain dictionary (3 seeds; +0.0047 on top of the regrouped one); PPMd and cmix also slightly worse", "sec-3-9"),
         ("Longer context across articles (position check)", "articles are independent sequences in the record", "no training / whole stream (loss by position)",
          None, None, None, "early positions are already the easiest", "sec-3-8"),
     ]
@@ -461,6 +461,7 @@ if(t){{let d=t.closest('details');while(d){{d.open=true;d=d.parentElement.closes
 <div class=box><b>Summary.</b> {summary}</div>
 {n_html}
 
+<details id=sec-t1><summary><b>Table 1. fx2-cmix-T (previous base): every idea tried, one line each</b> (click to expand)</summary>
 <table id=tab-1><caption><b>Table 1.</b> Every idea tried, one line each, sorted best to worst by change of S (rows without one by code MB; rows with no number last). Change of S in MB at the contest's scale, <b>negative = smaller S = better</b> (blue):
 code = &Delta;nats/token &times; {FULL_PRED:,} tokens / ln 2 / 8 &times; pass-through {PT_TXT} (the share of a transformer gain that reaches the archive after cmix's mixing, Sec. <a href="#sec-3-10">3.10</a>;
 earlier versions of this table used 1, which overstated every transformer gain by about 30%), weights = &Delta;params &times; 0.5 B &times; 2 copies (int4 weights sit in the compressor and count again in S; exact bytes of the real build where measured).
@@ -468,6 +469,7 @@ earlier versions of this table used 1, which overstated every transformer gain b
 <b>Data</b> (column 3, training / scoring): "whole stream" = all {FULL_TOKENS:,} tokens of enwik9's token stream; "data-5" = its first 5% (29.3M tokens), whose differences are scaled to the whole stream's token count and overstate gains.
 Scores are the transformer's loss on an H100; no row is a full cmix compression of enwik9 (Sec. <a href="#sec-3-10">3.10</a>). The last column links to the Sec. 3 subsection with the method, the analysis and possible errors. Rows on data-5 overstate the whole-stream effect.</caption>
 <tr><th>idea</th><th>why</th><th>trained / scored on</th><th>code MB</th><th>weights MB</th><th>change of S (MB)</th><th>verdict</th><th>details</th></tr>{t1}</table>
+</details>
 <ul>
 <li><b>The quantization gap is the one pocket that paid</b>: the int4 model codes {gap:.4f} nats/token ({gap * MB:.1f} MB) worse than its bf16 parent; continued QAT recovered {100 * qn[qbest][0] / -gap:.0f}% of it.</li>
 <li><b>Capacity does not pay at this size</b>: every extra parameter costs 1 B of S, and a model that is better by 1 MB of code needs no more than 1M extra parameters to win; none came close.</li>
@@ -571,14 +573,14 @@ Scores are the transformer's loss on an H100; no row is a full cmix compression 
 <tr><th>position</th><th>tokens</th><th>nats/token</th></tr>{t5}</table>
 </details>
 
-<details id=sec-3-9><summary><b>3.9 Preprocessing: tokenizer, phrases, learned segmentation, dictionary, capitals</b>: only the regrouped dictionary gains (about &minus;0.2 MB, needs a rebuild)</summary>
+<details id=sec-3-9><summary><b>3.9 Preprocessing: tokenizer, phrases, learned segmentation, dictionary, capitals</b>: only the regrouped dictionary gains (about &minus;0.2 MB, needs a rebuild); implied capitals lose (+0.0076 nats per symbol)</summary>
 <p><b>In short.</b> The record's word dictionary (WRT) is hard to beat: replacing it with learned segmentations or a tokenizer is worse by 1.3 to 22 MB, and phrase codes cannot remove more than about 0.14 MB. Regrouping the same dictionary words by corpus statistics gains about 0.3 MB of code (about 0.2 MB of S), and the header-stream transforms about 0.15 MB; both change the stream and wait for one joint rebuild.</p>
 <ul><li><b>Lightweight tokenizer</b> (s_tok, data-5, 48 BPE merges, 22% fewer positions): 1.1029 nats/symbol against 1.0383 for byte controls (3 seeds each), <span style='color:#f66'>+0.0645</span>, 25 seed sd. Killed.</li>
 <li><b>Phrase replacement</b> (Fable, CPU, whole stream with the shipped model's per-symbol nats): a replace-all moves information but does not remove it; only nats spent after a phrase is already determined can go, and the model is calibrated. 628 phrases save +0.016 MB, 5,265 phrases +0.14 MB at best; not built. Scripts: <code>scripts/phrase_probe/</code>.</li>
 <li><b>Preprocessing rethink</b> (Fable, CPU): header-stream timestamps and ids (about &minus;0.10 MB) and interlanguage links equal to the title (about &minus;0.05 MB) are measured and low risk; article order, space stuffing and census-bot numbers are speculative. Scripts: <code>scripts/prep_probe/</code>.</li>
 <li><b>Learned segmentation replacing WRT</b> (s_lbpe, data-5, 64 epochs, 2-3 seeds per arm, nats per reference symbol plus dictionary cost against <code>wrt</code> 1.0394): <code>wsub</code> <span style='color:#f66'>+0.0157</span>, <code>wphr</code> <span style='color:#f66'>+0.0227</span>, <code>wfreq</code> <span style='color:#f66'>+0.0338</span>, <code>lsub</code> <span style='color:#f66'>+0.0533</span>, <code>bpe</code> <span style='color:#f66'>+0.278</span> (88 epochs to match positions: +0.170). PPMd and cmix without the transformer were also worse in every arm. The no-dictionary <code>raw</code> arm looked better at 64 epochs but trains on 49% more positions; at matched positions (43 epochs, s_lbpe4) it is {raw43_txt}. Scripts: <code>scripts/lbpe/</code>.</li>
 <li><b>Regrouped dictionary</b> (<code>scripts/lbpe/dict_cluster.py</code>): same words and code lengths, moved between code blocks by balanced exchange clustering on 75M word pairs, so the first code byte is a better word class (held-out mutual information 0.819 &rarr; 1.009). Paired by seed against <code>wrt</code> (3 seeds): <code>wcl2a</code> <span style='color:#4af'>&minus;0.0028</span> (paired sd 0.0009), <code>wcl2</code> &minus;0.0023, <code>wcl1</code> &minus;0.0021, frequency order inside blocks +0.0001, shuffled words <span style='color:#f66'>+0.0285</span>. The hand-made grouping is worth about 2.3 MB to the transformer and the learned one adds about 10%. With PPMd &minus;0.0015, cmix &minus;0.14% and a 9 KB larger dictionary, <code>wcl2a</code> is worth roughly &minus;0.2 MB of S.</li>
-<li><b>Implied capitals</b> (user request; Fable, <code>scripts/cap/</code>): after rule-based contexts such as a sentence end, the capital flag is implied and only its absence is coded. Exact round trip on the full 895 MB and 768k unit tests; &minus;1.21% symbols on data-5, &minus;1.39% on the main body. CPU: PPMd +0.0035 nats/symbol, cmix +0.21% (slightly worse); the GPU test (s_cap) is running. Even at no gain it saves decode time.</li>
+<li><b>Implied capitals</b> (user request; Fable, <code>scripts/cap/</code>): after rule-based contexts such as a sentence end, the capital flag is implied and only its absence is coded. Exact round trip on the full 895 MB and 768k unit tests; &minus;1.21% symbols on data-5, &minus;1.39% on the main body. CPU: PPMd +0.0035 nats/symbol, cmix +0.21% (slightly worse); transformer (s_cap, data-5, 64 epochs, 3 seeds, nats per reference symbol): <code>wcap</code> 1.0470 against <code>wrt</code> 1.0394, <span style='color:#f66'>+0.0076</span>; <code>wcl2acap</code> 1.0441 against <code>wcl2a</code> 1.0366, <span style='color:#f66'>+0.0075</span>. Fewer symbols, but each implied capital moves its cost to the next word. Killed.</li>
 <li><b>Caveats</b>: all data-5; every stream change needs new PPMd priors (7.5 h on one core) and a retrained transformer, so the gains here are not additive with QAT gains until one joint rebuild is trained and scored.</li></ul>
 </details>
 
