@@ -1,0 +1,83 @@
+2009708 samples (0.42-0.99 of 3565840)
+
+== by family (%) ==
+    71.40   71.4%  T: transformer engine (tf1/, fx2::opt)
+    14.76   14.8%  fxcm (paq-like models)
+     3.73    3.7%  SEMCACHE
+     3.10    3.1%  mixers (layer 0/1, bank, precond, final)
+     1.83    1.8%  PPMd
+     1.33    1.3%  libc / kernel / unknown
+     1.26    1.3%  predictor glue
+     1.02    1.0%  BITLSTM (bit_head)
+     0.90    0.9%  match / direct / indirect / bracket / grammar models
+     0.25    0.3%  word label
+     0.11    0.1%  fast-weight head
+     0.10    0.1%  preprocess / runner / io
+     0.08    0.1%  contexts / states / id_exclude
+     0.07    0.1%  adaptive depth
+     0.04    0.0%  SSE / floor / APM
+     0.02    0.0%  coder
+
+== by non-inlined function (%) ==
+    19.69   19.7%  fx2::opt::qgemv_relu2q(fx2::opt::QDense const&, unsigned char const*, float, unsigned char
+    12.48   12.5%  fx2::opt::qgemv_f32(fx2::opt::QDense const&, unsigned char const*, float*)
+     9.50    9.5%  fx2::opt::kda_layer_step(fx2::opt::KdaWeights const&, fx2::opt::KdaState&, float const*, f
+     5.45    5.4%  fxcmv1::ContextMap3::mix()
+     4.73    4.7%  fx2::opt::(anonymous namespace)::pv_int_pairs3(signed char const*, int, float const*, floa
+     4.23    4.2%  fx2::opt::qgemv_add(fx2::opt::QDense const&, unsigned char const*, float*)
+     3.50    3.5%  fx2::opt::attn_step_fixed(fx2::opt::AttnKV const&, signed char const*, float const*, float
+     2.97    3.0%  Predictor::Predict()
+     2.88    2.9%  Predictor::SemByteStart(int)
+     2.76    2.8%  int fx2::opt::(anonymous namespace)::sparse4_accum<true>(unsigned char const*, unsigned ch
+     1.94    1.9%  fx2::opt::TransformerOptImpl::fw_apply(int, int, float)
+     1.81    1.8%  FXCM::Perceive(int)
+     1.79    1.8%  Predictor::Perceive(int)
+     1.73    1.7%  float fx2::opt::(anonymous namespace)::exp_pass<true>(float const*, int, float, float, flo
+     1.73    1.7%  fx2::opt::qgemv_quant_bias(fx2::opt::QDense const&, unsigned char const*, float, unsigned 
+     1.65    1.7%  fx2::opt::TransformerOptImpl::fw_update(unsigned char)
+     1.55    1.6%  fxcmv1::Mixer1::p1()
+     1.26    1.3%  PPMD::ppmd_Model::ppmd_PrepareByte()
+     1.23    1.2%  fx2::opt::attn_step_var(fx2::opt::AttnKV const&, signed char const*, float const*, float c
+     1.07    1.1%  fxcmv1::DirectStateMap::set(unsigned int, int)
+     1.02    1.0%  bit_head::Adjust(unsigned int, float const*, int, float, int)
+     0.94    0.9%  fxcmv1::ContextMap4::mix()
+     0.84    0.8%  fxcmv1::modelPrediction()
+     0.78    0.8%  fx2::opt::ArRow::push_part(fx2::opt::OptModel const&)
+     0.70    0.7%  FXCM::PredictHalf()
+     0.67    0.7%  fx2::opt::rms_norm_quant192_multi(float const*, float*, float const*, int, unsigned char*)
+     0.66    0.7%  fx2::opt::qgemm(fx2::opt::QDense const&, unsigned char const*, long, float*, long, int, bo
+     0.63    0.6%  fxcmv1::ContextMap3::set(unsigned int)
+     0.61    0.6%  unsigned char* fxcmv1::cm_compact::EKMC6<11, 5>::get<1>(unsigned int, int)
+     0.61    0.6%  float fx2::opt::(anonymous namespace)::exp_pass<false>(float const*, int, float, float, fl
+
+== by innermost frame <file:line> (%) ==
+    15.74   15.7%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:122>
+     5.22    5.2%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:125>
+     3.75    3.8%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:110>
+     2.69    2.7%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:134>
+     1.46    1.5%  fx2::opt::(anonymous namespace)::pv_int_pairs3(signed char const*, int  <attn.cpp:609>
+     1.25    1.2%  fxcmv1::ContextMap3::mix()  <fxcmv1.cpp:1509>
+     1.23    1.2%  fx2::opt::(anonymous namespace)::pv_int_pairs3(signed char const*, int  <attn.cpp:622>
+     1.08    1.1%  int fx2::opt::(anonymous namespace)::sparse4_accum<true>(unsigned char  <qmat_sparse.cpp:293>
+     1.06    1.1%  fx2::opt::(anonymous namespace)::pv_int_pairs3(signed char const*, int  <attn.cpp:621>
+     0.83    0.8%  fx2::opt::TransformerOptImpl::fw_apply(int, int, float)  <model_opt.cpp:934>
+     0.81    0.8%  fx2::opt::kda_layer_step(fx2::opt::KdaWeights const&, fx2::opt::KdaSta  <kda.cpp:?>
+     0.81    0.8%  fxcmv1::ContextMap3::mix()  <fxcmv1.cpp:1541>
+     0.80    0.8%  fx2::opt::TransformerOptImpl::fw_update(unsigned char)  <model_opt.cpp:?>
+     0.75    0.7%  fx2::opt::qgemv_relu2q(fx2::opt::QDense const&, unsigned char const*,   <qmat_dense.cpp:?>
+     0.73    0.7%  void fx2::opt::(anonymous namespace)::pass1_15<0>(float*, float const*  <kda.cpp:107>
+     0.72    0.7%  (anonymous namespace)::SemPfBucket(semantic_cache::Slot const*)  <predictor.cpp:693>
+     0.72    0.7%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:127>
+     0.66    0.7%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:119>
+     0.65    0.6%  void fx2::opt::(anonymous namespace)::run_g8<2, 4, fx2::opt::(anonymou  <qmat_dense.cpp:122>
+     0.60    0.6%  fxcmv1::ContextMap3::mix3(int, int)  <fxcmv1.cpp:1480>
+     0.60    0.6%  void fx2::opt::(anonymous namespace)::pass1_15<0>(float*, float const*  <kda.cpp:108>
+     0.58    0.6%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:129>
+     0.57    0.6%  fxcmv1::ContextMap3::set(unsigned int)  <fxcmv1.cpp:1458>
+     0.56    0.6%  void mixbank::DotRows<4>(float const*, float const* const*, unsigned i  <mixer_bank.h:33>
+     0.55    0.5%  void fx2::opt::(anonymous namespace)::qk_scan3<true>(signed char const  <attn.cpp:547>
+     0.54    0.5%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:128>
+     0.53    0.5%  fx2::opt::(anonymous namespace)::EpiF32::operator()(int, long long __v  <qmat_dense.cpp:58>
+     0.53    0.5%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:132>
+     0.51    0.5%  void fx2::opt::(anonymous namespace)::pass2_15<0>(float*, float const*  <kda.cpp:181>
+     0.50    0.5%  void fx2::opt::(anonymous namespace)::pf_step<4>(char const*&, char co  <kda.cpp:70>

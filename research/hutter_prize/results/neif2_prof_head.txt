@@ -1,0 +1,47 @@
+363359 samples (0.03-0.13 of 3565840)
+
+== by family (%) ==
+    55.64   55.6%  fxcm (paq-like models)
+     9.40    9.4%  mixers (layer 0/1, bank, precond, final)
+     7.10    7.1%  PPMd
+     6.46    6.5%  T: transformer engine (tf1/, fx2::opt)
+     5.29    5.3%  libc / kernel / unknown
+     4.76    4.8%  predictor glue
+     3.48    3.5%  match / direct / indirect / bracket / grammar models
+     2.52    2.5%  BITLSTM (bit_head)
+     1.93    1.9%  word label
+     1.58    1.6%  preprocess / runner / io
+     0.52    0.5%  fast-weight head
+     0.47    0.5%  adaptive depth
+     0.42    0.4%  SEMCACHE
+     0.27    0.3%  contexts / states / id_exclude
+     0.10    0.1%  SSE / floor / APM
+     0.06    0.1%  coder
+
+== by non-inlined function (%) ==
+    17.63   17.6%  fxcmv1::ContextMap3::mix()
+    10.36   10.4%  Predictor::Predict()
+     6.63    6.6%  FXCM::Perceive(int)
+     6.28    6.3%  fxcmv1::Mixer1::p1()
+     6.16    6.2%  Predictor::Perceive(int)
+     5.38    5.4%  PPMD::ppmd_Model::ppmd_PrepareByte()
+     4.46    4.5%  fxcmv1::ContextMap4::mix()
+     4.17    4.2%  fxcmv1::DirectStateMap::set(unsigned int, int)
+     3.61    3.6%  fxcmv1::modelPrediction()
+     3.36    3.4%  unsigned char* fxcmv1::cm_compact::EKMC6<11, 5>::get<1>(unsigned int, int)
+     2.84    2.8%  FXCM::PredictHalf()
+     2.60    2.6%  ??
+
+== by innermost frame <file:line> (%) ==
+     2.60    2.6%  ??  <??:0>
+     2.47    2.5%  fxcmv1::clp(int)  <fxcmv1.cpp:222>
+     2.29    2.3%  fxcmv1::Inputs<544>::add(int)  <fxcmv1.cpp:267>
+     2.02    2.0%  fxcmv1::ContextMap3::set(unsigned int)  <fxcmv1.cpp:1458>
+     1.87    1.9%  fxcmv1::ContextMap3::pf25()  <fxcmv1.cpp:1472>
+     1.79    1.8%  fxcmv1::ContextMap3::mix()  <fxcmv1.cpp:1509>
+     1.62    1.6%  void mixbank::DotRows<4>(float const*, float const* const*, unsigned i  <mixer_bank.h:33>
+     1.50    1.5%  fxcmv1::StateMap::update()  <fxcmv1.cpp:847>
+     1.33    1.3%  void fx2::opt::(anonymous namespace)::run_g8<6, 4, fx2::opt::(anonymou  <qmat_dense.cpp:122>
+     1.32    1.3%  fxcmv1::ContextMap3::update(int)  <fxcmv1.cpp:1371>
+     1.12    1.1%  fxcmv1::ContextMap3::mix3(int, int)  <fxcmv1.cpp:1483>
+     1.11    1.1%  fxcmv1::cm_compact::EKMC6<11, 5>::tag(int) const  <context_map_compact.h:424>

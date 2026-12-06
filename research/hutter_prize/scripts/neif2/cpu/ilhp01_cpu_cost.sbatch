@@ -2,12 +2,12 @@
 #SBATCH -p P4
 #SBATCH --exclude=voyage-gpu-[1-2]
 #SBATCH --job-name=ilhp01-cpu-cost
-#SBATCH --cpus-per-task=2
-#SBATCH --mem=20G
-#SBATCH --time=04:00:00
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=14G
+#SBATCH --time=07:00:00
 #SBATCH --output=/data20/chandan.singh/hutter/build/neif2/cpu/logs/%x-%j.out
 # Run a plain neif2 build (with the costdump patch) on enwik9 with "-e" and stop after STOP coder-stream bytes.
-# usage: sbatch --export=ALL,BIN=<cmix>,TAG=<name>,STOP=<bytes>[,DUMP=1] ilhp01_cpu_cost.sbatch
+# usage: sbatch --export=ALL,BIN=<cmix>,TAG=<name>,STOP=<bytes>[,DUMP=1][,NEIF_KO=<mask>,NEIF_KO_FROM=<pos>][,TUNE=a:b:c:d] ilhp01_cpu_cost.sbatch
 # Output in /data20/chandan.singh/hutter/build/neif2/cpu/runs/$TAG: enc.log (last line: total coder cost in bits
 # and coder output bytes at STOP), cost.u8 / cost.f32 (per stream byte, if DUMP=1), time.txt
 set -u
@@ -23,6 +23,7 @@ python3 -c "import struct,sys; p=b'$R/comp9_payload'; open('cmix','wb').write(op
 chmod +x cmix
 [ "${DUMP:-0}" = 1 ] && export NEIF_COSTDUMP=$R/cost
 export NEIF_COSTSTOP=$STOP
+[ -n "${TUNE:-}" ] && export NEIF_TUNE=${TUNE//:/,}   # sbatch --export splits on commas: pass TUNE=a:b:c:d
 TZ=America/New_York date
 /usr/bin/time -v -o time.txt "$HERE/rootfs_exec.sh" ./cmix -e /data20/chandan.singh/hutter/enwik9/enwik9 out > enc.log 2>&1
 echo "rc=$?"; tr '\r' '\n' < enc.log | grep -v '^progress' | tail -3; grep -E "Elapsed|Maximum res" time.txt
