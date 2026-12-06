@@ -18,6 +18,7 @@ static PyMethodDef methods[] = {
     {"drafter_step", lp_py_drafter_step, METH_VARARGS, "Append new tokens to streams, then draft for each."},
     {"drafter_stats", lp_py_drafter_stats, METH_O, "(rounds, proposed) of a drafter."},
     {"simulate", lp_py_simulate, METH_VARARGS, "Lockstep speculative-unzip rounds per segment with the drafter."},
+    {"dedup_parse", lp_py_dedup_parse, METH_VARARGS, "Greedy token-level dedup parse (ilogs.dedup)."},
     {NULL, NULL, 0, NULL}
 };
 

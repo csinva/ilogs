@@ -1,0 +1,398 @@
+{
+ "phase": "unzip",
+ "call": 3,
+ "at": 1000,
+ "steps": 40,
+ "wall_ms_per_step": 12.951345462352037,
+ "gpu_busy_ms_per_step": 12.0912062,
+ "kernels": {
+  "void cutlass::device_kernel<flash::enable_sm90_or_later<flash::FlashAttnFwdSm90<flash::CollectiveMainloopFwdSm90<2, cute::tuple<cute::C<1>, cute::C<1>, cute::C<": {
+   "ms_per_step": 4.596191124999996,
+   "launches_per_step": 14.0
+  },
+  "void cutlass::device_kernel<vllm::cutlass_3x_gemm_sm90_fp8<cutlass::float_e4m3_t, cutlass::bfloat16_t, vllm::c3x::ScaledEpilogue, cute::tuple<cute::C<64>, cute:": {
+   "ms_per_step": 3.5748467499999963,
+   "launches_per_step": 56.0
+  },
+  "matmul_kernel_persistent": {
+   "ms_per_step": 0.758494475,
+   "launches_per_step": 0.5
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::opera": {
+   "ms_per_step": 0.490887825,
+   "launches_per_step": 1.0
+  },
+  "triton_red_fused__to_copy_abs_clamp_cutlass_scaled_mm_div_max_mul_reciprocal_silu_slice_unsqueeze_2": {
+   "ms_per_step": 0.3330018500000004,
+   "launches_per_step": 14.0
+  },
+  "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::MaxNanFunctor<float> >, unsigned int, float, 4,": {
+   "ms_per_step": 0.29679969999999983,
+   "launches_per_step": 5.5
+  },
+  "triton_red_fused_4": {
+   "ms_per_step": 0.2614091749999996,
+   "launches_per_step": 13.5
+  },
+  "_block_sums": {
+   "ms_per_step": 0.25959540000000003,
+   "launches_per_step": 5.5
+  },
+  "_compute_local_logits_stats_kernel": {
+   "ms_per_step": 0.19309512499999998,
+   "launches_per_step": 1.0
+  },
+  "void vllm::reshape_and_cache_flash_kernel<__nv_bfloat16, __nv_bfloat16, (vllm::Fp8KVCacheDataType)0>(__nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16*,": {
+   "ms_per_step": 0.18067482499999987,
+   "launches_per_step": 14.0
+  },
+  "triton_red_fused__to_copy_abs_clamp_cutlass_scaled_mm_div_max_mul_reciprocal_unsqueeze_view_0": {
+   "ms_per_step": 0.16078037499999942,
+   "launches_per_step": 14.0
+  },
+  "triton_per_fused__to_copy_abs_clamp_cutlass_scaled_mm_div_fused_add_rms_norm_max_mul_reciprocal_unsqueeze_3": {
+   "ms_per_step": 0.11156175000000015,
+   "launches_per_step": 13.5
+  },
+  "triton_per_fused__to_copy_abs_clamp_cutlass_scaled_mm_div_fused_add_rms_norm_max_mul_reciprocal_unsqueeze_1": {
+   "ms_per_step": 0.08884957500000037,
+   "launches_per_step": 14.0
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::opera": {
+   "ms_per_step": 0.05398200000000007,
+   "launches_per_step": 26.0
+  },
+  "void at::native::tensor_kernel_scan_innermost_dim<double, std::plus<double> >(double*, double const*, unsigned int, unsigned int, unsigned int, double, std::plu": {
+   "ms_per_step": 0.05347762500000004,
+   "launches_per_step": 6.5
+  },
+  "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)": {
+   "ms_per_step": 0.04787785000000001,
+   "launches_per_step": 2.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::where_kernel_impl(at::TensorIterator&)::{lambda()#1}::operator()() const::{": {
+   "ms_per_step": 0.043913499999999966,
+   "launches_per_step": 30.0
+  },
+  "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<at::native::OpaqueType<8> >(at::TensorIteratorBase&": {
+   "ms_per_step": 0.04119895,
+   "launches_per_step": 15.5
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::FillFunctor<long>, std::array<char*, 1ul> >(int, at::native::FillFunctor<long>, std::array<char*, ": {
+   "ms_per_step": 0.030771175,
+   "launches_per_step": 30.0
+  },
+  "void flash::prepare_varlen_num_blocks_kernel<8, false>(int, int, int, int const*, int const*, int const*, int const*, int const*, int const*, int, int, int, int": {
+   "ms_per_step": 0.030169124999999953,
+   "launches_per_step": 14.0
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<double, double, double, at::native::binary_internal::Di": {
+   "ms_per_step": 0.024395025000000008,
+   "launches_per_step": 13.0
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::compare_scalar_kernel<int>(at::TensorIteratorBase&, at::native::(anonymous namespace)::OpType, int": {
+   "ms_per_step": 0.024113424999999952,
+   "launches_per_step": 19.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::": {
+   "ms_per_step": 0.023401349999999984,
+   "launches_per_step": 16.0
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::CUDAFunctor_add<long>, std::array<char*, 3ul>, 4, TrivialOffsetCalculator<2, unsigned int>, TrivialOffs": {
+   "ms_per_step": 0.02067285000000003,
+   "launches_per_step": 10.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::floor_kernel_cuda(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#1}::operat": {
+   "ms_per_step": 0.02040122499999993,
+   "launches_per_step": 15.0
+  },
+  "_resample_kernel": {
+   "ms_per_step": 0.020221675,
+   "launches_per_step": 1.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<double, double, double, at::native::binary_internal::MulFunctor<double> >, std::arra": {
+   "ms_per_step": 0.014899100000000007,
+   "launches_per_step": 12.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<double>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<double>, std::a": {
+   "ms_per_step": 0.01387779999999999,
+   "launches_per_step": 10.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::launch_clamp_scalar(at::TensorIteratorBase&, c10::Scalar, c10::Scalar, at::": {
+   "ms_per_step": 0.01371200000000001,
+   "launches_per_step": 10.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<long>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<long>, std::array": {
+   "ms_per_step": 0.013608849999999988,
+   "launches_per_step": 10.0
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#6}::opera": {
+   "ms_per_step": 0.012363399999999995,
+   "launches_per_step": 5.0
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::BinaryFunctor<bool, bool, bool, at::native::BitwiseAndFunctor<bool> >, std::array<char*, 3ul> >(in": {
+   "ms_per_step": 0.012093800000000009,
+   "launches_per_step": 8.0
+  },
+  "_draft": {
+   "ms_per_step": 0.011973624999999998,
+   "launches_per_step": 0.5
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::compare_scalar_kernel<long>(at::TensorIteratorBase&, at::native::(anonymous namespace)::OpType, lo": {
+   "ms_per_step": 0.011963350000000018,
+   "launches_per_step": 9.0
+  },
+  "_rejection_kernel": {
+   "ms_per_step": 0.011463249999999998,
+   "launches_per_step": 1.0
+  },
+  "void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_scatter_gather_internal_kernel<false, at::native::OpaqueType<8>, int>::operator()<": {
+   "ms_per_step": 0.011042449999999999,
+   "launches_per_step": 4.5
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::native::(anonymous namespace)::OpaqueType<8u>, unsigned int, 2, 128, 1, 16>(at::": {
+   "ms_per_step": 0.010839875000000002,
+   "launches_per_step": 6.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<int, int, int, at::native::binary_internal::MulFunctor<int> >, std::array<char*, 2ul": {
+   "ms_per_step": 0.01077452500000001,
+   "launches_per_step": 9.0
+  },
+  "_partial": {
+   "ms_per_step": 0.010523324999999995,
+   "launches_per_step": 4.5
+  },
+  "triton_red_fused_1": {
+   "ms_per_step": 0.009512025000000002,
+   "launches_per_step": 0.5
+  },
+  "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<at::native::OpaqueType<1> >(at::TensorIteratorBase&": {
+   "ms_per_step": 0.009040675000000001,
+   "launches_per_step": 3.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<int>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<int>, ": {
+   "ms_per_step": 0.008483250000000001,
+   "launches_per_step": 6.5
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#3}::opera": {
+   "ms_per_step": 0.008463275000000003,
+   "launches_per_step": 4.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<long, long, long, at::native::binary_internal::MulFunctor<long> >, std::array<char*,": {
+   "ms_per_step": 0.007764774999999999,
+   "launches_per_step": 6.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::BUnaryFunctor<int, int, int, at::native::binary_internal::div_floor_kernel_cuda(at::TensorIterator": {
+   "ms_per_step": 0.007290324999999995,
+   "launches_per_step": 4.5
+  },
+  "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_impl<at::native::OpaqueType<4> >(at::TensorIterator&": {
+   "ms_per_step": 0.007161424999999997,
+   "launches_per_step": 2.0
+  },
+  "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::func_wrapper_t<long, at::native::sum_functor<long, long, long>::operator()(at::Ten": {
+   "ms_per_step": 0.006823974999999999,
+   "launches_per_step": 2.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::FillFunctor<double>, std::array<char*, 1ul> >(int, at::native::FillFunctor<double>, std::array<cha": {
+   "ms_per_step": 0.006815175,
+   "launches_per_step": 6.5
+  },
+  "_accept": {
+   "ms_per_step": 0.006556049999999999,
+   "launches_per_step": 1.0
+  },
+  "Memset (Device)": {
+   "ms_per_step": 0.00649284999999999,
+   "launches_per_step": 5.5
+  },
+  "Memcpy DtoD (Device -> Device)": {
+   "ms_per_step": 0.006417700000000001,
+   "launches_per_step": 4.0
+  },
+  "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<at::native::OpaqueType<4> >(at::TensorIteratorBase&": {
+   "ms_per_step": 0.0064048,
+   "launches_per_step": 1.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnSelf_add<long>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<long>": {
+   "ms_per_step": 0.006316024999999998,
+   "launches_per_step": 5.0
+  },
+  "void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_scatter_gather_internal_kernel<false, at::native::OpaqueType<8>, long>::operator()": {
+   "ms_per_step": 0.006255025000000003,
+   "launches_per_step": 3.0
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::(anonymous namespace)::CompareFunctor<long>, std::array<char*, 3ul>, 4, TrivialOffsetCalculator<2, unsi": {
+   "ms_per_step": 0.006156849999999998,
+   "launches_per_step": 2.0
+  },
+  "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::(anonymous namespace)::CompareFunctor<double> >(at::TensorIteratorBas": {
+   "ms_per_step": 0.005462400000000001,
+   "launches_per_step": 2.0
+  },
+  "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::compare_scalar_kernel<long>(at::TensorIteratorBase&, at::native::(ano": {
+   "ms_per_step": 0.004091999999999999,
+   "launches_per_step": 2.0
+  },
+  "_insert_resampled_kernel": {
+   "ms_per_step": 0.00404715,
+   "launches_per_step": 1.0
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<double, double, double, at::native::binary_internal::Mu": {
+   "ms_per_step": 0.003945725,
+   "launches_per_step": 2.0
+  },
+  "Memcpy HtoD (Pinned -> Device)": {
+   "ms_per_step": 0.0039055500000000007,
+   "launches_per_step": 3.0
+  },
+  "_narrow": {
+   "ms_per_step": 0.0037569750000000005,
+   "launches_per_step": 1.0
+  },
+  "void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_scatter_gather_internal_kernel<true, at::native::OpaqueType<8>, long>::operator()<": {
+   "ms_per_step": 0.003710425,
+   "launches_per_step": 1.0
+  },
+  "_post_update_kernel": {
+   "ms_per_step": 0.0034928,
+   "launches_per_step": 0.5
+  },
+  "triton_per_fused__to_copy_abs_clamp_cutlass_scaled_mm_div_embedding_max_mul_reciprocal_rms_norm_unsqueeze_0": {
+   "ms_per_step": 0.0029208750000000007,
+   "launches_per_step": 0.5
+  },
+  "triton_per_fused_fused_add_rms_norm_3": {
+   "ms_per_step": 0.0028967750000000003,
+   "launches_per_step": 0.5
+  },
+  "void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&, c10::Scalar const&, c10::Scalar const&, at::Tenso": {
+   "ms_per_step": 0.0028929249999999998,
+   "launches_per_step": 3.0
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::(anonymous namespace)::CompareFunctor<long>, std::array<char*, 3ul> >(int, at::native::(anonymous ": {
+   "ms_per_step": 0.0028152250000000032,
+   "launches_per_step": 2.0
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::BinaryFunctor<long, long, bool, at::native::(anonymous namespace)::CompareEqFunctor<long> >, std::array": {
+   "ms_per_step": 0.0027688749999999996,
+   "launches_per_step": 1.0
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<double, double, double, at::native::binary_internal::MulFunctor<double> >, std::arra": {
+   "ms_per_step": 0.002741749999999998,
+   "launches_per_step": 2.0
+  },
+  "_combine_sampled_and_draft_tokens_kernel": {
+   "ms_per_step": 0.0027288,
+   "launches_per_step": 0.5
+  },
+  "_get_num_sampled_and_rejected_kernel": {
+   "ms_per_step": 0.0026951749999999997,
+   "launches_per_step": 0.5
+  },
+  "Memcpy DtoH (Device -> Pinned)": {
+   "ms_per_step": 0.0026216500000000005,
+   "launches_per_step": 1.0
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::BinaryFunctor<int, int, bool, at::native::(anonymous namespace)::CompareEqFunctor<int> >, std::array<ch": {
+   "ms_per_step": 0.0025040250000000004,
+   "launches_per_step": 2.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<int>, std::array<char*, 1ul> >(int, at::native::FillFunctor<int>, std::array<char*, 1u": {
+   "ms_per_step": 0.002176900000000001,
+   "launches_per_step": 2.0
+  },
+  "_gather_draft_sampled_kernel": {
+   "ms_per_step": 0.002154425,
+   "launches_per_step": 0.5
+  },
+  "void at_cuda_detail::cub::detail::scan::DeviceScanKernel<at_cuda_detail::cub::detail::scan::policy_hub<long, long, long, unsigned int, std::plus<long> >::Policy": {
+   "ms_per_step": 0.0021519999999999994,
+   "launches_per_step": 1.0
+  },
+  "_apply_write_kernel": {
+   "ms_per_step": 0.0021463750000000003,
+   "launches_per_step": 0.5
+  },
+  "_gather_block_tables_kernel": {
+   "ms_per_step": 0.002120025,
+   "launches_per_step": 0.5
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespace)::OpaqueType<8u>, unsigned int, 2, 64, 64>(at::native::(anonymous n": {
+   "ms_per_step": 0.0020472,
+   "launches_per_step": 1.0
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<double> >(at::TensorIteratorBase&, at::native::CUDAFu": {
+   "ms_per_step": 0.002024025,
+   "launches_per_step": 1.0
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<long> >(at::TensorIteratorBase&, at::native::CUDAFunc": {
+   "ms_per_step": 0.0019648500000000006,
+   "launches_per_step": 1.0
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::AUnaryFunctor<double, double, double, at::native::binary_internal::Mu": {
+   "ms_per_step": 0.0019015000000000004,
+   "launches_per_step": 1.0
+  },
+  "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_impl<at::native::OpaqueType<8> >(at::TensorIterator&": {
+   "ms_per_step": 0.0018792500000000003,
+   "launches_per_step": 0.5
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::AUnaryFunctor<long, long, long, at::native::binary_internal::MulFunct": {
+   "ms_per_step": 0.00181695,
+   "launches_per_step": 1.0
+  },
+  "_compute_slot_mappings_kernel": {
+   "ms_per_step": 0.0017895500000000002,
+   "launches_per_step": 0.5
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::FillFunctor<bool>, std::array<char*, 1ul> >(int, at::native::FillFunctor<bool>, std::array<char*, ": {
+   "ms_per_step": 0.0017808000000000001,
+   "launches_per_step": 1.5
+  },
+  "_weights_of": {
+   "ms_per_step": 0.0017159750000000002,
+   "launches_per_step": 1.0
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::OpaqueType<8u>, unsigned int, 1, 128, 1, 16, 2>(char*,": {
+   "ms_per_step": 0.0015233249999999994,
+   "launches_per_step": 1.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::where_kernel_impl(at::TensorIterator&)::{lambda()#1}::operator()() const::{": {
+   "ms_per_step": 0.0015137,
+   "launches_per_step": 1.0
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::native::(anonymous namespace)::OpaqueType<8u>, unsigned int, 1, 128, 1, 16>(at::": {
+   "ms_per_step": 0.001475175,
+   "launches_per_step": 1.0
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<float>, std::array<char*, 1ul> >(int, at::native::FillFunctor<float>, std::array<char*": {
+   "ms_per_step": 0.0011000000000000003,
+   "launches_per_step": 1.0
+  },
+  "void at_cuda_detail::cub::detail::scan::DeviceScanInitKernel<at_cuda_detail::cub::ScanTileState<long, true> >(at_cuda_detail::cub::ScanTileState<long, true>, in": {
+   "ms_per_step": 0.0009824,
+   "launches_per_step": 1.0
+  },
+  "_prepare_pos_seq_lens_kernel": {
+   "ms_per_step": 0.0007648499999999999,
+   "launches_per_step": 0.5
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::native::(anonymous namespace)::OpaqueType<4u>, unsigned int, 1, 128, 1, 16>(at::": {
+   "ms_per_step": 0.0007400250000000003,
+   "launches_per_step": 0.5
+  },
+  "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<int, int, bool, at::native::(anonymous namespace)::CompareEqFunctor<int> >, std::arr": {
+   "ms_per_step": 0.0006768000000000002,
+   "launches_per_step": 0.5
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::AUnaryFunctor<int, int, bool, at::native::(anonymous namespace)::CompareEqFunctor<int> >, std::arr": {
+   "ms_per_step": 0.0006767250000000001,
+   "launches_per_step": 0.5
+  },
+  "_expand_idx_mapping_kernel": {
+   "ms_per_step": 0.0006704,
+   "launches_per_step": 0.5
+  }
+ }
+}

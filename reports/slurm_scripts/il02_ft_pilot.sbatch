@@ -22,5 +22,5 @@ OUT=${OUT:-/data20/chandan.singh/runs/lp03_ft/pilot_$SLURM_JOB_ID}; mkdir -p $OU
 DEFCAPS='{"*": 150000000}'; CAPS=${CAPS:-$DEFCAPS}; echo "caps $CAPS"
 $PY -m torch.distributed.run --standalone --nproc_per_node 8 -m ilogs.finetune.train --out $OUT \
   --caps "$CAPS" --steps ${STEPS:-8000} --warmup 200 --lr ${LR:-2e-4} \
-  --eval-every ${EVAL_EVERY:-1000} --save-every 1000 --log-every 50 --profile ${PROFILE:-300} --attn ${ATTN:-fa4} --B 3 2>&1 | tee $OUT/train.out | grep -E '"eval|Error|error|Traceback' | tail -40
+  --eval-every ${EVAL_EVERY:-1000} --save-every ${SAVE_EVERY:-1000} --log-every 50 --profile ${PROFILE:-300} --attn ${ATTN:-fa4} --B 3 2>&1 | tee $OUT/train.out | grep -E '"eval|Error|error|Traceback' | tail -40
 echo "end $(TZ=America/New_York date)"

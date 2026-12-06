@@ -1,0 +1,54 @@
+{
+ "overrides": {
+  "n_key_value_heads": 1,
+  "value_embedding_pattern": [
+   null,
+   null,
+   null,
+   0,
+   null,
+   null,
+   null,
+   1,
+   null,
+   null,
+   null,
+   2,
+   null,
+   null,
+   null,
+   3
+  ],
+  "d_mlp": 1024,
+  "skip_connections": false,
+  "token_embedding_connections": false,
+  "prior_logit_mixing": true,
+  "window_size": 2048
+ },
+ "arch": {
+  "attnres": {
+   "mode": "replace",
+   "block": 2,
+   "impl": "fused"
+  }
+ },
+ "seed": 1,
+ "ve_sentinel": "clamp",
+ "fastmuon": true,
+ "name": "bf16_scratch",
+ "out": "<W>",
+ "phase": "bf16",
+ "epochs": 20,
+ "lr": 0.0005,
+ "state_every": 1,
+ "keep_every": 0,
+ "eval_every": 0,
+ "eval_epochs": [],
+ "compile": true,
+ "rewarm": {
+  "start": 0.1,
+  "peak": 1.0,
+  "frac": 0.05,
+  "final": 0.025
+ }
+}

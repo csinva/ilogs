@@ -27,5 +27,6 @@ PyObject *lp_py_drafter_new(PyObject *module, PyObject *args);
 PyObject *lp_py_drafter_step(PyObject *module, PyObject *args);
 PyObject *lp_py_drafter_stats(PyObject *module, PyObject *capsule);
 PyObject *lp_py_simulate(PyObject *module, PyObject *args);
+PyObject *lp_py_dedup_parse(PyObject *module, PyObject *args);
 
 #endif

@@ -1,0 +1,178 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": "auto",
+  "n3": 0.25
+ },
+ "tag": "v4n3",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "dedup_stats": {
+  "tokens_kept": 2144375,
+  "copies": 0,
+  "copy_bytes": 0
+ },
+ "n3_stats": {
+  "uniform_steps": 489,
+  "n3_steps": 392,
+  "uniform_segments": 4190,
+  "n3_segments": 5235,
+  "used": true
+ },
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 512,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 512,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8",
+  "dedup": [
+   24,
+   24
+  ]
+ },
+ "load_s": 53.505003929138184,
+ "slurm_job": "2657107",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "608b3c7984c2c0c1ab505edfa7033bb52eac234f6d065e9943ee0df0d79d97a4",
+   "segments": 638,
+   "zipped": 115650,
+   "ratio": 8.64420233463035,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "010ee1bd8b30f758a7cd6cc92f41c17dbf84b34d3397b54d290ba2c6d1ac3a9d",
+   "segments": 665,
+   "zipped": 123132,
+   "ratio": 8.117581132443231,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "5c20a58bdee682f25b284e218fd6ba2b45ead733c0a5440552f7b9812a8de17e",
+   "segments": 658,
+   "zipped": 125814,
+   "ratio": 7.946118873893208,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "be56859bd492a9e0f8a904da81fef45562ea90cd8172d6d0a2b5295c8bbc00ad",
+   "segments": 645,
+   "zipped": 117286,
+   "ratio": 8.525152192077487,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "4487d483174f95f4dd2a23f501404cf3177068930e26b8daebc82e04af814559",
+   "segments": 670,
+   "zipped": 121849,
+   "ratio": 8.205040665085475,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "61c5d7116cb7cea4a8f24d15e178dcd8e1e0d37d00d05e9c17692eb24275655d",
+   "segments": 643,
+   "zipped": 122352,
+   "ratio": 8.163062312017784,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "719770c4e4e798b16a7395eea865a8775da80d521aeea55127031023a198ac4a",
+   "segments": 656,
+   "zipped": 118913,
+   "ratio": 8.405355175632605,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "b8a658903e0837c18390541eed423997b81b4330fd830ce86ca4f27747fc9386",
+   "segments": 660,
+   "zipped": 123040,
+   "ratio": 8.12743823146944,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 5235,
+  "zip_s": 21.04952907562256,
+  "unzip_s": 137.65109062194824,
+  "zip_tok_per_s": 101872.82538702487,
+  "unzip_tok_per_s": 15578.336432432761,
+  "zip_mfu": 0.12360706821479256,
+  "unzip_mfu": 0.018901924892739445,
+  "roundtrip": true
+ }
+}
