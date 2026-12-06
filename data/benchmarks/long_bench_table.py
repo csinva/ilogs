@@ -890,7 +890,7 @@ def table():
                 f"<tbody{' class=shut' if shut else ''}>" + "".join(rows) + "</tbody><tbody>")
 
     def groups(rows):
-        """Split rows at their separator rows (<tr class=sep><td ...>title</td></tr>) into open collapsible groups."""
+        """Split rows at their separator rows (<tr class=sep><td ...>title</td></tr>) into collapsed groups."""
         out, cur = [], None
         for r in rows:
             if r.startswith("<tr class=sep>"):
@@ -900,7 +900,7 @@ def table():
                 out.append([None, [r]])
             else:
                 cur[1].append(r)
-        return [fold(t, rs, shut=False) if t is not None else "".join(rs) for t, rs in out]
+        return [fold(t, rs) if t is not None else "".join(rs) for t, rs in out]
     body = groups(grows) + ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once", crows)] if crows else []) + \
         [fold("SmolLM2-135M on CPU, one input at a time", body)]
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
