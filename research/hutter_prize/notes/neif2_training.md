@@ -136,3 +136,24 @@ is measured against a cooled state: 1.4051 - 1.3450 = 0.0601 bits/token = 3.66 M
 scored positions, about 2.75 MB of S at a pass-through of 0.75. Against the hot b3 start the gap is 0.0277 bits =
 1.69 MB, about 1.27 MB of S. L4 (cool b3 for 8 epochs) tests whether a cooled b3 lands at or below 1.3450 and is a
 better QAT start.
+
+### 2.6 Step 0, entropy of the int codes (`step0_entropy.py`, CPU)
+Order-0 entropy per tensor of the codes of all 9,241,392 quantized weights, with the shipped per-row grids
+(qmax 1/3/7):
+| weights | bits/weight |
+|---|---:|
+| shipped (QAT end, shipped scales) | 3.180 |
+| b3_e0400 rounded, scale = row absmax / qmax | 3.253 |
+| b3_e0400 rounded, per-row MSE-optimal scale | 3.538 |
+| container, measured | 3.18 |
+The container codes at order-0 entropy (3.180 vs 3.18), so its coder gains nothing from context. Plain rounding of
+b3 gives codes 0.07 to 0.36 bits/weight more expensive than the QAT codes, i.e. +84 KB to +415 KB of container.
+QAT buys a smaller container on top of the better loss, so the rate term (C1) earns its keep.
+
+### 2.7 Wave 1 on the full package (started 2026-12-06 ~04:47 ET)
+- C++ check on 4 mid-stream documents (58319..58322, 17,781 scored): GPU 1.11300 vs C++ 1.11326 nats/token,
+  relative difference 2.3e-4.
+- Window probe, shipped strict weights, no retraining, rand5: w2560 1.40288, w3072 1.43952, w4096 1.43725 bits/token.
+- Smoke: continued QAT 1 epoch (5 steps) on contig1, 55 s training, strict contig1 1.60271 bits/token.
+- First sweep array failed in 15 s: bash `read` with IFS=tab merged the empty subset column, so the package path
+  became the subset. Fixed in nt_sweep.sbatch (cut -f).

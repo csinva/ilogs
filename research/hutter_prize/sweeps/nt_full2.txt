@@ -1,0 +1,2 @@
+# neif2 wave 1b: T3 (top 5 % Fisher rows of the 4-bit rows get a 5-bit grid, function-preserving start), 16 epochs continued QAT
+t3_e16	qat_cont	{"init": "/data20/chandan.singh/hutter/neif2/ckpt/t3_5pct_strict.tch", "mixed": "/data20/chandan.singh/hutter/neif2/ckpt/t3_5pct_qrow.npz", "epochs": 16, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check
