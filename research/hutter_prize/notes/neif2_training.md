@@ -164,3 +164,8 @@ QAT buys a smaller container on top of the better loss, so the rate term (C1) ea
   longer window needs training; no window arm added (rule: only if 2560 wins without retraining).
 - Smoke on contig1: 1.60363 before, 1.60271 after 5 QAT steps (-0.00091 bits/token).
 - dS conversion (`ds.py`): dS = d(bits/token) x 487,298,491 / 8 x 0.75 vs S = 93,388,956.
+- L3 (greedy +-1 int4 flips, layers 7 and 12 MLP, gradients and Fisher diagonal on pages A = d%16==0, eval on B =
+  d%16==8): killed. No K improves even page set A, where the gradients came from (predicted dA -0.00005 at K=100,
+  actual +0.000003 to +0.00004 nats/token; K=1000 +0.00027 to +0.0024; toward-zero K=20000 +0.038). The diagonal
+  quadratic model of the strict objective does not hold for single-code flips (activation fake-quant makes the
+  objective step-like), and flips add order-0 code bits. Gate threshold was a gain of 0.0005 bits/token.
