@@ -114,3 +114,10 @@ dict_e8 is pending. The plan:
 
 - CPU so far: regroup about 3 min x 16 CPUs, build 1 min x 8, round trip 1.5 min x 2. In all, well under 1 node-hour.
 - Pending: the package (about 5 h x 8 CPUs) and dict_e8 (about 4 H100-hours, 1 GPU on P3).
+
+## Pinning hard-coded words (2026-12-06)
+- First package (job 2660646) failed with "NO ANCHOR": the neif2 source hard-codes word codes (e.g. "page" = `df 98` in anchor `20204c2fdf984e0a`).
+- `find_hardcoded.py` found 327 words whose code bytes appear in the source; `dict_regroup.py --pin pin_v1.json` keeps them at their original codes -> `english_wcl2_pin1.dic`.
+- First-byte MI (held-out word pairs, bits): original 0.824, unpinned 1.030, pinned 1.015 (first byte + 3-byte sub-block: 1.062 / 1.204 / 1.193).
+- Still 54,407 words change code (52.7% of pair mass), 43,721 change first byte (29.4%).
+- Dry check (job 2660675): all 243,425 anchors found; canonical stream 508,139,578 B (unchanged); coder stream 501,059,505 B vs 501,062,281 B (-2,776 B, so a few code-dependent rules still fire differently). Package with the pinned dictionary resubmitted; its round-trip acceptance is the correctness gate.
