@@ -12,5 +12,5 @@
 set -eu
 HERE=/data/chandan.singh/misc/ilogs/research/hutter_prize/scripts/neif2
 cd "$D"; rm -f cmix
-"$HERE/in_rootfs.sh" "$D" bash -c 'make -j8 cmix CC=clang++-18' > build.log 2>&1 || { tail -30 build.log; exit 1; }
+"$HERE/in_rootfs.sh" "$D" bash -c "make -j8 cmix CC='clang++-18 ${DEFS:-}'" > build.log 2>&1 || { tail -30 build.log; exit 1; }
 grep -a "error" build.log | head; ls -la cmix; sha256sum cmix
