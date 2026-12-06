@@ -1,0 +1,3 @@
+#!/bin/bash
+# host-PATH shim: the pinned llvm-objcopy-18 of the noble tree (see ../rootfs_exec.sh)
+exec "$(dirname "$(readlink -f "$0")")/../rootfs_exec.sh" llvm-objcopy-18 "$@"
