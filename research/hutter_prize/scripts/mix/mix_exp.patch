@@ -1,0 +1,447 @@
+diff -ruN src_upstream/mix_exp.h src/mix_exp.h
+--- src_upstream/mix_exp.h	1970-01-01 00:00:00.000000000 +0000
++++ src/mix_exp.h	2026-12-05 19:26:06.453680727 +0000
+@@ -0,0 +1,145 @@
++// cmix_mix experiments: mixing changes for the transformer input.
++// Everything here is inactive unless CMIX_* environment flags are set, and
++// only when the transformer (or --load-transformer-probs) is in use.
++#ifndef MIX_EXP_H
++#define MIX_EXP_H
++
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <vector>
++
++namespace mixexp {
++
++inline double EnvF(const char* name, double def) {
++  const char* v = getenv(name);
++  return (v && *v) ? atof(v) : def;
++}
++inline int EnvI(const char* name, int def) {
++  const char* v = getenv(name);
++  return (v && *v) ? atoi(v) : def;
++}
++
++struct Flags {
++  bool active = false;
++  int no_override = 0;   // CMIX_NO_OVERRIDE: do not force p to 0/1 when the transformer bit prob is exactly 0/1
++  int tfx = 0;           // CMIX_TFX bitmask: 1 L0 += 0.5*st(1e-7 clamp); 2 L0 += clamp(st,+-3); 4 L1 += 0.5*st; 16 L0 tf input unclamped (+-12.2)
++  float tflr0 = 1;       // CMIX_TFLR0: update factor of the tf weight in layer-0 mixers
++  float tflr1 = 1;       // CMIX_TFLR1: same for the layer-1 mixer(s)
++  float tfinit = 0;      // CMIX_TFINIT: initial tf weight of new layer-0 weight sets
++  int l0ctx = 0;         // CMIX_L0CTX bitmask of extra layer-0 mixers: 1 tfq*bpos; 2 entropy*bpos; 4 top-state*bpos; 32 c0*tfq
++  float l0lr = 0.002f;   // CMIX_L0LR
++  int l1ctx = 0;         // CMIX_L1CTX bitmask of extra layer-1 mixers: as l0ctx plus 8 c0; 16 order-1 byte
++  int l1replace = 0;     // CMIX_L1REPLACE: drop the zero-context layer-1 mixer
++  int l1comb = 0;        // CMIX_L1COMB: 0 average of logits; 1 learned mixer
++  float l1lr = 0.0003f;  // CMIX_L1LR
++  float l1init = 0.04f;  // CMIX_L1INIT: initial weights of new weight sets of the extra layer-1 mixers
++  float l1comb_lr = 0.0005f;  // CMIX_L1COMB_LR
++  int apm = 0;           // CMIX_APM bitmask of final APMs: 1 tfq*bpos*cons; 2 tfq*order1; 4 c0*topbucket*cons; 8 lstmex*c0
++  float apm_w = 0.5f;    // CMIX_APM_W: weight of the APM average against the SSE output
++  int apm_lim = 255;     // CMIX_APM_LIM: count limit (adaptation rate floor 1/(lim+1.5))
++  int apm_dom = 0;       // CMIX_APM_DOM: 0 combine in the logit domain; 1 probability domain
++  int apm_mix = 0;       // CMIX_APM_MIX: 1 learn the combination weights
++  float apm_mix_lr = 0.0005f;  // CMIX_APM_MIX_LR
++
++  void Load() {
++    no_override = EnvI("CMIX_NO_OVERRIDE", 0);
++    tfx = EnvI("CMIX_TFX", 0);
++    tflr0 = EnvF("CMIX_TFLR0", 1);
++    tflr1 = EnvF("CMIX_TFLR1", 1);
++    tfinit = EnvF("CMIX_TFINIT", 0);
++    l0ctx = EnvI("CMIX_L0CTX", 0);
++    l0lr = EnvF("CMIX_L0LR", 0.002);
++    l1ctx = EnvI("CMIX_L1CTX", 0);
++    l1replace = EnvI("CMIX_L1REPLACE", 0);
++    l1comb = EnvI("CMIX_L1COMB", 0);
++    l1lr = EnvF("CMIX_L1LR", 0.0003);
++    l1init = EnvF("CMIX_L1INIT", 0.04);
++    l1comb_lr = EnvF("CMIX_L1COMB_LR", 0.0005);
++    apm = EnvI("CMIX_APM", 0);
++    apm_w = EnvF("CMIX_APM_W", 0.5);
++    apm_lim = EnvI("CMIX_APM_LIM", 255);
++    apm_dom = EnvI("CMIX_APM_DOM", 0);
++    apm_mix = EnvI("CMIX_APM_MIX", 0);
++    apm_mix_lr = EnvF("CMIX_APM_MIX_LR", 0.0005);
++    active = no_override || tfx || tflr0 != 1 || tflr1 != 1 || tfinit != 0 ||
++        l0ctx || l1ctx || apm;
++    if (active) {
++      printf("cmix_mix flags: no_override %d tfx %d tflr0 %g tflr1 %g tfinit %g "
++          "l0ctx %d l0lr %g l1ctx %d l1replace %d l1comb %d l1lr %g l1init %g "
++          "l1comb_lr %g apm %d apm_w %g apm_lim %d apm_dom %d apm_mix %d "
++          "apm_mix_lr %g\n", no_override, tfx, tflr0, tflr1, tfinit, l0ctx,
++          l0lr, l1ctx, l1replace, l1comb, l1lr, l1init, l1comb_lr, apm, apm_w,
++          apm_lim, apm_dom, apm_mix, apm_mix_lr);
++      fflush(stdout);
++    }
++  }
++};
++
++inline float Stretch(float p) {
++  if (p < 1e-7f) p = 1e-7f;
++  else if (p > 1 - 1e-7f) p = 1 - 1e-7f;
++  return logf(p / (1 - p));
++}
++inline float Squash(float x) { return 1 / (1 + expf(-x)); }
++
++// Small online logistic mixer over at most 8 stretched inputs.
++struct TinyMixer {
++  int n = 0;
++  float lr = 0, dot = 0;
++  std::vector<float> w;
++  float x[8];
++  float* cur = nullptr;
++  void Init(int n_, int nctx, const float* init, float lr_) {
++    n = n_; lr = lr_;
++    w.resize((size_t)n * nctx);
++    for (int c = 0; c < nctx; ++c) for (int i = 0; i < n; ++i) w[c * n + i] = init[i];
++  }
++  float Mix(const float* in, int ctx) {
++    cur = &w[(size_t)ctx * n];
++    dot = 0;
++    for (int i = 0; i < n; ++i) { x[i] = in[i]; dot += cur[i] * in[i]; }
++    return dot;
++  }
++  void Update(int bit) {
++    float err = Squash(dot) - bit;
++    for (int i = 0; i < n; ++i) cur[i] -= lr * err * x[i];
++  }
++};
++
++// Adaptive probability map: 33 knots over stretch(p) in [-12, 12], linear
++// interpolation, count-based adaptation rate.
++struct Apm {
++  static const int K = 33;
++  std::vector<float> t;
++  std::vector<unsigned short> n;
++  int lim = 255;
++  size_t idx = 0;
++  float wt = 0;
++  void Init(size_t nctx, int lim_) {
++    lim = lim_;
++    t.resize(nctx * K);
++    n.assign(nctx * K, 6);
++    for (size_t c = 0; c < nctx; ++c)
++      for (int j = 0; j < K; ++j) t[c * K + j] = Squash((j - 16) * 0.75f);
++  }
++  float Predict(float st, size_t ctx) {
++    if (st < -11.999f) st = -11.999f;
++    else if (st > 11.999f) st = 11.999f;
++    float pos = (st + 12.0f) / 0.75f;
++    int j = (int)pos;
++    wt = pos - j;
++    idx = ctx * K + j;
++    return t[idx] * (1 - wt) + t[idx + 1] * wt;
++  }
++  void Update(int bit) {
++    t[idx] += (bit - t[idx]) * (1 - wt) / (n[idx] + 1.5f);
++    t[idx + 1] += (bit - t[idx + 1]) * wt / (n[idx + 1] + 1.5f);
++    size_t near = wt < 0.5f ? idx : idx + 1;
++    if (n[near] < lim) ++n[near];
++  }
++};
++
++}  // namespace mixexp
++
++#endif
+diff -ruN src_upstream/mixer/mixer.cpp src/mixer/mixer.cpp
+--- src_upstream/mixer/mixer.cpp	2026-12-05 19:22:24.304860761 +0000
++++ src/mixer/mixer.cpp	2026-12-05 19:24:21.764287881 +0000
+@@ -34,6 +34,10 @@
+       //auto [it, success] = context_map_.emplace(std::piecewise_construct, std::make_tuple(context_), std::make_tuple(inputs_.size(), extra_inputs_.size()));
+       auto [it, success] = context_map_.insert({context_, ContextData(inputs_.size(), extra_inputs_size_)});
+       data = &it->second;
++      if (has_init_) {
++        if (init_index_ < 0) data->weights = init_val_;
++        else data->weights[init_index_] = init_val_;
++      }
+     }
+   }
+ 
+@@ -81,6 +85,9 @@
+   
+   data->weights -= update * inputs_;
+   data->extra_weights -= update * extra_inputs_vec_[std::slice(0,extra_inputs_size_,1)];
++  if (boost_index_ >= 0) {
++    data->weights[boost_index_] -= (boost_ - 1.0f) * update * inputs_[boost_index_];
++  }
+  /*if ((data->steps & 1023) == 0) {
+     data->weights *= 1.0f - 3.0e-6f;
+     data->extra_weights *= 1.0f - 3.0e-6f;
+diff -ruN src_upstream/mixer/mixer.h src/mixer/mixer.h
+--- src_upstream/mixer/mixer.h	2026-12-05 19:22:24.291364846 +0000
++++ src/mixer/mixer.h	2026-12-05 19:26:06.473016822 +0000
+@@ -24,8 +24,22 @@
+       float learning_rate, unsigned int extra_input_size);
+   float Mix();
+   void Perceive(int bit);
++  // cmix_mix experiment hooks (inactive by default).
++  // Multiplies the weight update of one input by `factor`.
++  void SetBoost(int index, float factor) { boost_index_ = index; boost_ = factor; }
++  // New weight sets start with weights[index] = value (index -1: all weights).
++  void SetInit(int index, float value) {
++    init_index_ = index; init_val_ = value; has_init_ = true;
++    if (index < 0) context_base_.weights = value;
++    else context_base_.weights[index] = value;
++  }
+ 
+  private:
++  int boost_index_ = -1;
++  float boost_ = 1.0f;
++  bool has_init_ = false;
++  int init_index_ = -1;
++  float init_val_ = 0.0f;
+   ContextData* GetContextData();
+   const std::valarray<float>& inputs_;
+   const std::valarray<float>& extra_inputs_vec_;
+diff -ruN src_upstream/predictor.cpp src/predictor.cpp
+--- src_upstream/predictor.cpp	2026-12-05 19:22:24.597431724 +0000
++++ src/predictor.cpp	2026-12-05 19:26:06.484006220 +0000
+@@ -248,6 +248,7 @@
+     AddPPMD();
+     return;
+   }
++  if (transformer_probs_reader_ || transformer_) mx_.Load();
+   AddBracket();
+   // With load_transformer_probs the ppmd is not run: its mixer input is a
+   // constant and the transformer's distributions come from the file.
+@@ -388,6 +389,10 @@
+   }
+ 
+   unsigned long long input_size = GetNumModels();
++  tf_index0_ = input_size - 1;
++  n_extra0_ = ((mx_.tfx & 1) ? 1 : 0) + ((mx_.tfx & 2) ? 1 : 0);
++  n_extra1_ = (mx_.tfx & 4) ? 1 : 0;
++  input_size += n_extra0_;
+   std::cout << "num models " << input_size << "\n";
+   layers_[0].SetNumModels(input_size);
+ 
+@@ -414,11 +419,51 @@
+   AddMixer(0, manager_.mx16, 0.005);
+   AddMixer(0, manager_.mx14, 0.005);
+   AddMixer(0, manager_.mx15, 0.005);
++  if (mx_.l0ctx & 1) AddMixer(0, ctx_tfq_, mx_.l0lr);
++  if (mx_.l0ctx & 2) AddMixer(0, ctx_ent_, mx_.l0lr);
++  if (mx_.l0ctx & 4) AddMixer(0, ctx_top_, mx_.l0lr);
++  if (mx_.l0ctx & 32) AddMixer(0, ctx_c0tfq_, mx_.l0lr);
++  for (auto& mixer : mixer_0_) {
++    if (mx_.tflr0 != 1) mixer.SetBoost(tf_index0_, mx_.tflr0);
++    if (mx_.tfinit != 0) mixer.SetInit(tf_index0_, mx_.tfinit);
++  }
+ 
+-  input_size = mixer_0_.size() + auxiliary_size_;
++  input_size = mixer_0_.size() + auxiliary_size_ + n_extra1_;
+   layers_[1].SetNumModels(input_size);
+ 
+-  AddMixer(1,manager_.zero_context_, 0.0003);
++  if (!(mx_.l1replace && mx_.l1ctx)) AddMixer(1,manager_.zero_context_, 0.0003);
++  {
++    const unsigned long long* extra[6] = {&ctx_tfq_, &ctx_ent_, &ctx_top_,
++        &ctx_c0_, &ctx_o1_, &ctx_c0tfq_};
++    for (int k = 0; k < 6; ++k) {
++      if (!(mx_.l1ctx & (1 << k))) continue;
++      mixer_1_.emplace_back(layers_[1].Inputs(), layers_[1].ExtraInputs(),
++          *extra[k], mx_.l1lr, 0);
++      if (mx_.l1init != 0) mixer_1_.back().SetInit(-1, mx_.l1init);
++    }
++    if (mixer_1_.size() > 8) Fail("too many layer-1 mixers");
++    if (mx_.tflr1 != 1) {
++      for (auto& mixer : mixer_1_) mixer.SetBoost(mixer_0_.size() + 1, mx_.tflr1);
++    }
++    if (mixer_1_.size() > 1 && mx_.l1comb == 1) {
++      float init[8];
++      for (int i = 0; i < 8; ++i) init[i] = 1.0f / mixer_1_.size();
++      l1comb_.Init(mixer_1_.size(), 1, init, mx_.l1comb_lr);
++    }
++    static const size_t apm_size[4] = {400, 25 * 256, 256 * 16, 65536};
++    for (int k = 0; k < 4; ++k) {
++      if (!(mx_.apm & (1 << k))) continue;
++      apms_.emplace_back();
++      apms_.back().Init(apm_size[k], mx_.apm_lim);
++      apm_kind_.push_back(k);
++    }
++    if (!apms_.empty() && mx_.apm_mix) {
++      float init[8];
++      init[0] = 1 - mx_.apm_w;
++      for (size_t i = 1; i < 8; ++i) init[i] = mx_.apm_w / apms_.size();
++      apm_mix_.Init(1 + apms_.size(), 1, init, mx_.apm_mix_lr);
++    }
++  }
+ 
+   layers_[0].SetExtraInputSize(mixer_0_.size());
+ 
+@@ -484,6 +529,15 @@
+   if (byte_mixer_output == 0 || byte_mixer_output == 1) byte_mixer_override = byte_mixer_output;
+   layers_[0].SetInput(input_index++, byte_mixer_output);
+   auto byte_mixer_index = input_index - 1;
++  if (mx_.active) {
++    ComputeTfBitFeatures();
++    if (mx_.tfx & 16) layers_[0].SetStretchedInput(byte_mixer_index, tf_st_);
++    if (mx_.tfx & 1) layers_[0].SetStretchedInput(input_index++, tf_st_ * 0.5f);
++    if (mx_.tfx & 2) {
++      layers_[0].SetStretchedInput(input_index++,
++          tf_st_ > 3 ? 3 : (tf_st_ < -3 ? -3 : tf_st_));
++    }
++  }
+ 
+   float auxiliary_average = Sigmoid::Logistic(layers_[0].Inputs()[fxcm_model_index]) + Sigmoid::Logistic(layers_[0].Inputs()[byte_mixer_index]);
+   auxiliary_average /= auxiliary_size_;
+@@ -497,14 +551,94 @@
+   layers_[1].SetStretchedInput(mixer_0_.size(), layers_[0].Inputs()[fxcm_model_index]);
+   layers_[1].SetStretchedInput(mixer_0_.size() + 1, layers_[0].Inputs()[byte_mixer_index]);
+ 
+-  float p = Sigmoid::Logistic(mixer_1_[0].Mix());
++  if (mx_.tfx & 4) {
++    layers_[1].SetStretchedInput(mixer_0_.size() + 2, tf_st_ * 0.5f);
++  }
++  float p;
++  if (mixer_1_.size() == 1) {
++    p = Sigmoid::Logistic(mixer_1_[0].Mix());
++  } else {
++    float in[8], sum = 0;
++    for (unsigned int i = 0; i < mixer_1_.size(); ++i) {
++      in[i] = mixer_1_[i].Mix();
++      sum += in[i];
++    }
++    if (mx_.l1comb == 1) p = Sigmoid::Logistic(l1comb_.Mix(in, 0));
++    else p = Sigmoid::Logistic(sum / mixer_1_.size());
++  }
+   p = sse_.Predict(p);
+-  if (byte_mixer_override >= 0) {
++  if (!apms_.empty()) {
++    float in[8];
++    in[0] = mixexp::Stretch(p);
++    float acc = 0;
++    for (size_t k = 0; k < apms_.size(); ++k) {
++      size_t ctx = 0;
++      switch (apm_kind_[k]) {
++        case 0: ctx = ctx_tfq_ * 2 + tf_cons_; break;
++        case 1: ctx = tf_q_ * 256 + (manager_.recent_bytes_[0] & 255); break;
++        case 2: ctx = manager_.bit_context_ * 16 + tf_top_bucket_ * 2 + tf_cons_; break;
++        default: ctx = ((size_t)(lstmex & 255) << 8) + manager_.bit_context_; break;
++      }
++      float pk = apms_[k].Predict(in[0], ctx);
++      in[1 + k] = mixexp::Stretch(pk);
++      acc += mx_.apm_dom ? pk : in[1 + k];
++    }
++    acc /= apms_.size();
++    if (mx_.apm_mix) {
++      p = mixexp::Squash(apm_mix_.Mix(in, 0));
++    } else if (mx_.apm_dom) {
++      p = (1 - mx_.apm_w) * p + mx_.apm_w * acc;
++    } else {
++      p = mixexp::Squash((1 - mx_.apm_w) * in[0] + mx_.apm_w * acc);
++    }
++  }
++  if (byte_mixer_override >= 0 && !mx_.no_override) {
+     return byte_mixer_override;
+   }
+   return p;
+ }
+ 
++void Predictor::UpdateTfFeatures() {
++  if (!mx_.active) return;
++  float sum = 0, best = -1;
++  int arg = 0;
++  for (unsigned int i = 0; i < vocab_size_; ++i) {
++    float v = probs_scratch_[i];
++    sum += v;
++    if (v > best) { best = v; arg = i; }
++  }
++  tf_top_ = vocab_bytes_[arg];
++  float top = best / sum;
++  static const float top_thr[7] = {0.15f, 0.3f, 0.5f, 0.8f, 0.95f, 0.99f, 0.999f};
++  tf_top_bucket_ = 0;
++  for (int i = 0; i < 7; ++i) if (top > top_thr[i]) tf_top_bucket_ = i + 1;
++  if ((mx_.l0ctx | mx_.l1ctx) & 2) {
++    float h = 0;
++    for (unsigned int i = 0; i < vocab_size_; ++i) {
++      float v = probs_scratch_[i] / sum;
++      h -= v * logf(v);
++    }
++    static const float ent_thr[7] = {0.01f, 0.05f, 0.15f, 0.4f, 0.8f, 1.5f, 2.5f};
++    tf_ent_bucket_ = 0;
++    for (int i = 0; i < 7; ++i) if (h > ent_thr[i]) tf_ent_bucket_ = i + 1;
++  }
++}
++
++void Predictor::ComputeTfBitFeatures() {
++  tf_st_ = mixexp::Stretch(byte_mixer_output);
++  float c = tf_st_ > 12 ? 12 : (tf_st_ < -12 ? -12 : tf_st_);
++  tf_q_ = (int)lroundf(c) + 12;  // 0..24
++  unsigned int c0 = manager_.bit_context_;
++  tf_bpos_ = 31 - __builtin_clz(c0);  // bits of the current byte already coded
++  tf_cons_ = (((unsigned int)tf_top_ | 256u) >> (8 - tf_bpos_)) == c0;
++  ctx_tfq_ = tf_q_ * 8 + tf_bpos_;
++  ctx_ent_ = tf_ent_bucket_ * 8 + tf_bpos_;
++  ctx_top_ = (tf_top_bucket_ * 2 + tf_cons_) * 8 + tf_bpos_;
++  ctx_c0_ = c0;
++  ctx_o1_ = manager_.recent_bytes_[0] & 255;
++  ctx_c0tfq_ = c0 * 32 + tf_q_;
++}
++
+ void Predictor::WritePpmdProbs() {
+   const std::valarray<float>& p = byte_model_->BytePredict();
+   for (unsigned int i = 0; i < vocab_size_; ++i) {
+@@ -522,6 +656,7 @@
+     if (!(probs_scratch_[i] >= 1e-6f)) probs_scratch_[i] = 1e-6f;
+   }
+   byte_mixer_->SetProbs(probs_scratch_.data());
++  UpdateTfFeatures();
+ }
+ 
+ // Replaces the lstm's byte-level update: feeds the completed byte and the
+@@ -585,6 +720,7 @@
+   // With --transformer-only there is no byte mixer: probs_scratch_ is the
+   // final destination of the distribution (and what the loss is measured on).
+   if (byte_mixer_) byte_mixer_->SetProbs(probs_scratch_.data());
++  UpdateTfFeatures();
+ }
+ 
+ // Accumulates -ln p(byte) for the byte that just completed, where p is the
+@@ -664,6 +800,9 @@
+   }
+ 
+   sse_.Perceive(bit);
++  if (mixer_1_.size() > 1 && mx_.l1comb == 1) l1comb_.Update(bit);
++  for (auto& apm : apms_) apm.Update(bit);
++  if (!apms_.empty() && mx_.apm_mix) apm_mix_.Update(bit);
+ 
+   bool byte_update = false;
+   if (manager_.bit_context_ >= 128) byte_update = true;
+diff -ruN src_upstream/predictor.h src/predictor.h
+--- src_upstream/predictor.h	2026-12-05 19:22:24.511115155 +0000
++++ src/predictor.h	2026-12-05 19:26:06.477870121 +0000
+@@ -6,6 +6,7 @@
+ #include "mixer/mixer.h"
+ #include "mixer/byte-mixer.h"
+ #include "mixer/sse.h"
++#include "mix_exp.h"
+ #include "models/model.h"
+ #include "models/byte-model.h"
+ #include "context-manager.h"
+@@ -186,6 +187,21 @@
+   // training data loader's split_article_lengths; each piece is a fresh
+   // transformer context.
+   unsigned long long article_tokens_ = 0;
++
++  // ---- cmix_mix experiments (see mix_exp.h) ----
++  void UpdateTfFeatures();      // once per byte, from probs_scratch_
++  void ComputeTfBitFeatures();  // once per bit, in Predict()
++  mixexp::Flags mx_;
++  int tf_top_ = 0;              // byte value of the transformer's top symbol
++  int tf_top_bucket_ = 0, tf_ent_bucket_ = 0;
++  float tf_st_ = 0;             // stretch of the transformer's bit probability
++  int tf_q_ = 12, tf_cons_ = 0, tf_bpos_ = 0;
++  unsigned long long ctx_tfq_ = 0, ctx_ent_ = 0, ctx_top_ = 0, ctx_c0_ = 0,
++      ctx_o1_ = 0, ctx_c0tfq_ = 0;
++  unsigned int tf_index0_ = 0, n_extra0_ = 0, n_extra1_ = 0;
++  mixexp::TinyMixer l1comb_, apm_mix_;
++  std::vector<mixexp::Apm> apms_;
++  std::vector<int> apm_kind_;
+ };
+ 
+ #endif
