@@ -255,6 +255,11 @@ SOURCES = {  # source -> (file globs, handler)
     "nanoswe": (["*.parquet"], parquet_rows),
     "agenttrove": (["data/*.parquet"], parquet_rows),  # terminus-2 terminal-agent chats
     "mas_sys": (["raw/**/jobs/*/trace.json", "raw/**/jobs/*/llm_calls.json", "raw/**/*_llm_calls.json"], native_file),  # per job: plan / agent trace and raw LLM calls
+    "toucan": (["Kimi-K2/*.parquet", "OSS/*.parquet", "Qwen3/*.parquet"], parquet_rows),  # MCP tool-use chats; SFT/ (a re-export) skipped
+    "coderforge": (["trajectories/*.parquet"], parquet_rows),  # every row MIT / BSD / Apache / ISC / PSF / HPND / CC0 (license column)
+    "agentlogs_rest": (["agent_session_logs/*.parquet"], agentlogs_shard),  # shards 160-504 of the training source agentlogs
+    "ultradata_agent": (["data/**/*.jsonl"], jsonl_rows),
+    "open_swe": (["data/**/*.parquet"], parquet_rows),  # 5 harnesses x teacher models
 }
 
 
