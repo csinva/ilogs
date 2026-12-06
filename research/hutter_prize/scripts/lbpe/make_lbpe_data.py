@@ -12,6 +12,11 @@ WRT's: entries 0..79 one byte (0x80+i), next 3,840 two bytes, next 40,960 three 
   wphr   english.dic with the same slots given to multi-word phrases ("United States"), chosen by symbols saved
   lsub   fully learned: BPE over all lowercase words of the corpus, 44,880 entries, codes by usage; WRT capital flags kept
   bpe    GPT-style BPE over the raw cleaned text (case, digits, punctuation, leading space inside tokens), no capital flags
+  wcap, wcl2acap  wrt / wcl2a with implied capitals: where the text before a letter run makes a capital near certain (CAP_RULES:
+         after ". ", at a paragraph start, in a heading, at a link start after markup, ...) the capital flag 0x40 of its first
+         word is not sent and the decoder capitalises by default; a lowercase word there gets the marker 0x08 (NOCAP) in front,
+         an all-caps word keeps 0x07. Both sides decide from the CAP_K = 8 text bytes before the run (the stream is taken to
+         follow an article separator). Rule choice and rates: scripts/cap/cap_contexts.py; round-trip tests: scripts/cap/verify_cap.py
 Vocabularies are learned on the WHOLE main body (895 MB), as a submission would, and applied to the prefix.
 
 Steps (CPU; PY = /data20/chandan.singh/venvs/hutter-fx2-fla061/bin/python):
@@ -33,14 +38,51 @@ MAIN, PREFIX, SEP = 894937174, 43674797, b'  <page>\n    <title>'
 N_REF, FULL = 29321929, 586459020  # data-5 symbols, whole-stream symbols
 B1, B2, B3 = 80, 3920, 44880
 N_EVICT = 4000
-ARMS = ['wrt', 'raw', 'wfreq', 'wsub', 'wphr', 'lsub', 'bpe', 'wshuf', 'wcl1', 'wcl2', 'wcl2a', 'wcl2f', 'wcl2n', 'wcl2t']
-MODE = dict(wshuf='wrt', wcl1='wrt', wcl2='wrt', wcl2a='wrt', wcl2f='wrt', wcl2n='wrt', wcl2t='wrt', wrt='wrt', wfreq='wrt', wphr='wrt', wsub='sub', lsub='sub', bpe='bpe', raw='raw')
+ARMS = ['wrt', 'raw', 'wfreq', 'wsub', 'wphr', 'lsub', 'bpe', 'wshuf', 'wcl1', 'wcl2', 'wcl2a', 'wcl2f', 'wcl2n', 'wcl2t', 'wcap', 'wcl2acap']
+CAP_BASE = dict(wcap='wrt', wcl2acap='wcl2a')  # implied-capital arms: dictionary of the base arm
+MODE = dict(wcap='wrt', wcl2acap='wrt', wshuf='wrt', wcl1='wrt', wcl2='wrt', wcl2a='wrt', wcl2f='wrt', wcl2n='wrt', wcl2t='wrt', wrt='wrt', wfreq='wrt', wphr='wrt', wsub='sub', lsub='sub', bpe='bpe', raw='raw')
 TOK = re.compile(rb'[A-Za-z]+|[^A-Za-z]+')
 WORD = re.compile(rb'[A-Z]{2,}|[A-Z]?[a-z]+|[A-Z]')  # WRT's words inside a letter run (ignores the length cap; counts only)
 SIMPLE = re.compile(rb'[A-Z]?[a-z]+')
 PRETOK = re.compile(rb' ?[A-Za-z]+| ?[0-9]+|[\x80-\xff]+|[^A-Za-z0-9 \x80-\xff]+| +')
 ESC = re.compile(rb'[\x06\x07\x0c\x40\x80-\xff]')
 STOK = re.compile(rb'\x0c.|[\xf0-\xff][\xd0-\xef][\x80-\xcf]|[\xd0-\xff][\x80-\xcf]|[\x80-\xcf]|[a-z]+|[\x40\x07\x06]|[^a-z\x0c\x40\x07\x06\x80-\xff]+', re.S)
+# implied capitals. NOCAP: a byte absent from .ready4cmix and fixed by PERM (escaped with 0x0C if it ever occurs in the text)
+NOCAP, CAP_K = 0x08, 8
+ESC_CAP = re.compile(rb'[\x06\x07\x08\x0c\x40\x80-\xff]')
+STOK_CAP = re.compile(rb'\x0c.|[\xf0-\xff][\xd0-\xef][\x80-\xcf]|[\xd0-\xff][\x80-\xcf]|[\x80-\xcf]|[a-z]+|[\x40\x07\x06\x08]|[^a-z\x0c\x40\x07\x06\x08\x80-\xff]+', re.S)
+GEN = bytes(97 if 97 <= c <= 122 else 65 if 65 <= c <= 90 else 48 if 48 <= c <= 57 else 120 if c >= 128 else c for c in range(256))
+# (name, regex on the END of the generalised tail (a-z -> a, A-Z -> A, 0-9 -> 0, >= 0x80 -> x), implied?, raw suffix also required).
+# First match wins. Capital rates on the whole main body are in scripts/cap/README.md (all implied rules >= 95%).
+CAP_RULES = [(n, re.compile(rx + rb'\Z'), imp, raw) for n, rx, imp, raw in [
+    ('x_abbrev', rb'\.[Aa]\. +', False, None),       # "U.S. policy", "e.g. foo": not implied
+    ('x_dots', rb'\.\. +', False, None),             # ".. foo", "... foo": not implied
+    ('period', rb'\. +', True, None),                # sentence end: period, then spaces
+    ('paragraph', rb'\n\n', True, None),             # first word after an empty line
+    ('line', rb'[=.\]}]\n', True, None),              # line start after a heading, a sentence, a link or a template
+    ('heading', rb'== ?', True, None),                # ==Heading / == Heading
+    ('title', rb'<aaaaa>', True, b'<title>'),         # article title (also the start of the stream)
+    ('text', rb'aaaaaa">', True, b'eserve">'),        # first word of an article text
+    ('bold', rb"[\n>]'''", True, None),               # '''Bold at a line or text start
+    ('link', rb'[\n*#|=:\]>]\[', True, None),         # link start right after markup
+    ('link_sp', rb'[*#|=%.&] \[', True, None),        # link start after markup and a space
+    ('initial', rb'A\.', True, None),                # "U.S", "J.R": letter right after capital + period
+    ('comment', rb'/\* ', True, None),                # /* Section */ of an edit comment
+    ('upload', rb'"\[:', True, None)]]               # uploaded "[:Image:...
+CAP_START = SEP[-CAP_K:]  # text assumed before the stream
+
+
+def cap_rule(tail, _c={}):
+    """index of the CAP_RULES entry for the (<= CAP_K) text bytes before a letter run, -1 if none"""
+    g = tail.translate(GEN); i = _c.get(g)
+    if i is None: i = _c[g] = next((j for j, r in enumerate(CAP_RULES) if r[1].search(g)), -1)
+    return -1 if i >= 0 and CAP_RULES[i][3] and not tail.endswith(CAP_RULES[i][3]) else i
+
+
+def cap_implied(tail):
+    i = cap_rule(tail); return i >= 0 and CAP_RULES[i][2]
+
+
 BTOK = re.compile(rb'\x0c.|[\xf0-\xff][\xd0-\xef][\x80-\xcf]|[\xd0-\xff][\x80-\xcf]|[\x80-\xcf]|[^\x0c\x80-\xff]+', re.S)
 
 
@@ -85,14 +127,15 @@ class Codec:
     """entries[i] gets code(i). mode wrt: exact WRT word path (+ optional verbatim phrase entries); sub: whole word, else
     min-bytes DP over entries of >= 2 letters, else letters; bpe: DP inside GPT-style pre-tokens, no flags; raw: identity."""
 
-    def __init__(self, entries, mode, longest=None):
-        self.entries, self.mode = entries, mode
+    def __init__(self, entries, mode, longest=None, cap=False):
+        self.entries, self.mode, self.cap = entries, mode, cap; self.cachei = {}; assert not cap or mode == 'wrt'
         self.longest = longest or max(len(w) for w in english())
         self.map = {e: code(i) for i, e in enumerate(entries)}
         assert len(self.map) == len(entries) <= B3
         self.phr = {e for e in entries if b' ' in e} if mode == 'wrt' else set()
         self.phr2 = {tuple(e.split(b' ')[:2]) for e in self.phr}
         self.maxlen = max((len(e) for e in entries), default=0)
+        assert not (cap and self.phr)
         self.cache = {}; self.use = collections.Counter()
 
     # ---------- encode
@@ -128,14 +171,17 @@ class Codec:
                 if c is not None: return c + w[k:]
         return w
 
-    def run(self, r):
-        """one maximal letter run -> stream bytes (port of the word state machine of Dictionary::Encode)"""
-        o = self.cache.get(r)
+    def run(self, r, imp=False):
+        """one maximal letter run -> stream bytes (port of the word state machine of Dictionary::Encode).
+        imp: implied-capital context; the first word then sends nothing if capitalised and NOCAP if lowercase"""
+        cache = self.cachei if imp else self.cache; o = cache.get(r)
         if o is not None: return o
-        out = []; word = bytearray(); nu = nl = 0; L = self.longest
+        out = []; word = bytearray(); nu = nl = 0; L = self.longest; first = [imp]
 
         def flush(next_lower):
-            out.append(b'\x07' if nu > 1 else b'\x40' if nu == 1 else b''); out.append(self.body(bytes(word)))
+            if first[0]: first[0] = False; out.append(b'\x07' if nu > 1 else b'' if nu == 1 else b'\x08')
+            else: out.append(b'\x07' if nu > 1 else b'\x40' if nu == 1 else b'')
+            out.append(self.body(bytes(word)))
             if nu > 1 and next_lower: out.append(b'\x06')
         for c in r:
             low = c >= 97
@@ -144,7 +190,7 @@ class Codec:
             if low: nl += 1; word.append(c)
             else: nu += 1; word.append(c + 32)
         flush(False)
-        o = self.cache[r] = b''.join(out)
+        o = cache[r] = b''.join(out)
         return o
 
     def pretok(self, t):
@@ -157,6 +203,7 @@ class Codec:
     def encode(self, text):
         if self.mode == 'raw': return text
         if self.mode == 'bpe': return b''.join(map(self.pretok, PRETOK.findall(text))).translate(PERM)
+        if self.cap: return self.encode_cap(text)
         toks = TOK.findall(text); out = []; i = 0; n = len(toks); run = self.run; phr, phr2, m = self.phr, self.phr2, self.map
         while i < n:
             t = toks[i]
@@ -174,9 +221,37 @@ class Codec:
             i += 1
         return b''.join(out).translate(PERM)
 
+    def encode_cap(self, text):
+        out = []; run = self.run; K = CAP_K; esc = lambda m: b'\x0c' + m.group()
+        for m in TOK.finditer(text):
+            t = m.group()
+            if t[0] | 32 in LETTERS:
+                s = m.start(); out.append(run(t, cap_implied(text[s - K:s] if s >= K else (CAP_START + text[:s])[-K:])))
+            else: out.append(ESC_CAP.sub(esc, t) if ESC_CAP.search(t) else t)
+        return b''.join(out).translate(PERM)
+
+    def decode_cap(self, s):
+        E = self.entries; out = []; tail = CAP_START; K = CAP_K; cap = up = nocap = False
+        for t in STOK_CAP.findall(s.translate(PERM)):
+            c = t[0]
+            if c == 0x0C: w = t[1:]; up = False
+            elif c == 0x40: cap, up = True, False; continue
+            elif c == 0x07: up = True; continue
+            elif c == 0x06: up = False; continue
+            elif c == NOCAP: nocap = True; continue
+            elif c >= 0x80 or 97 <= c <= 122:
+                w = E[uncode(t)] if c >= 0x80 else t
+                if up: w = w.upper()
+                elif cap or (not nocap and tail[-1] | 32 not in LETTERS and cap_implied(tail)): w = w[:1].upper() + w[1:]
+                cap = nocap = False
+            else: w = t; up = False
+            out.append(w); tail = w[-K:] if len(w) >= K else (tail + w)[-K:]
+        return b''.join(out)
+
     # ---------- decode
     def decode(self, s):
         if self.mode == 'raw': return s
+        if self.cap: return self.decode_cap(s)
         s = s.translate(PERM); E = self.entries; out = []
         if self.mode == 'bpe':
             for t in BTOK.findall(s):
@@ -324,8 +399,8 @@ def cmd_build(a):
     cuts = [0] + [m.end() for m in re.finditer(re.escape(SEP), text)]  # article boundaries in the source (cmix: end of every separator)
     if cuts[-1] != len(text): cuts.append(len(text))
     if arm == 'raw': D = dict(entries=[], mode='raw', xz_bytes=0, xz_delta=-xz(b'\n'.join(english())))
-    else: D = pickle.load(open(f'{a.work}/dict_{arm}.pkl', 'rb'))
-    cd = Codec(D['entries'], D['mode']); t0 = time.time()
+    else: D = pickle.load(open(f'{a.work}/dict_{CAP_BASE.get(arm, arm)}.pkl', 'rb'))
+    cd = Codec(D['entries'], D['mode'], cap=arm in CAP_BASE); t0 = time.time()
     parts = [cd.encode(text[s:e]) for s, e in zip(cuts, cuts[1:])]
     stream = b''.join(parts)
     assert D['mode'] == 'bpe' or cd.encode(text) == stream  # cutting at article boundaries does not change the encoding (bpe: pre-tokens end at a cut)
@@ -370,6 +445,7 @@ def cmd_build(a):
                 dict_entries=len(D['entries']), dict_xz_bytes=D['xz_bytes'], dict_xz_delta_bytes=D['xz_delta'],
                 dict_nats_equiv=dict_mb * 0.0124,  # nats per reference symbol that cost as much S as the dictionary change (1 MB = 0.0124)
                 stream_md5=__import__('hashlib').md5(stream).hexdigest(), n_ref=N_REF)
+    if arm in CAP_BASE: meta.update(base_arm=CAP_BASE[arm], nocap_marks=int(((x == NOCAP) & ~esc).sum()))
     json.dump(meta, open(f'{out}/meta.json', 'w'), indent=1); os.remove(f'{wd}/out.comp')
     print(json.dumps(meta))
 
