@@ -1,0 +1,12 @@
+{
+ "tokens_before": 1267164,
+ "tokens_after": 907653,
+ "token_ratio": 0.7162869210299535,
+ "misses_before": 242863,
+ "misses_after": 225569,
+ "miss_ratio": 0.9287911291551204,
+ "removed_tokens_p_top1_rate": 0.9064089833134452,
+ "removed_tokens_share_of_bits": 0.10059027328202023,
+ "mean_merged_len": 2.406042473307521,
+ "max_merged_len": 9
+}
