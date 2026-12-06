@@ -64,7 +64,8 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2660124, "il02-heal-iter14-kd", 2573, 8, "Sec. 6.10 iterative 14-layer healing"),
         (2660125, "il02-heal-d14-long", 7228, 8, "Sec. 6.10 14-layer healing, 12,000 more steps"),
         (0, "il02-draft-smoke / smoke2 (2660201, 2660203)", 274 + 153, 1, "Sec. 6.11 draft head smoke tests, 1 GPU"),
-        (2660204, "il02-draft-head", 5804, 8, "Sec. 6.11 general draft head, 7,000 steps")]
+        (2660204, "il02-draft-head", 5804, 8, "Sec. 6.11 general draft head, 7,000 steps"),
+        (2660259, "il02-draft-head-d14", 2048, 8, "Sec. 6.11 draft head on the 14-layer trunk, 7,000 steps")]
 # MFU round 2 (reports/slurm_scripts/il02_ft_mfu.sbatch; forum_swarm + openresearcher, each capped at 300M tokens, 60 steps):
 # (job, run, label, GPUs). Throughput is the steps 21-40 window (before any profiler window, after compilation).
 MFU_RUNS = [(2656151, "varlen_B3_old", "cuDNN varlen, B 3 (round 1 best; reference)", 1),
@@ -776,6 +777,7 @@ agent-log validation sets; "step 0": the same before healing; enwik8 is the repo
 
 
 DRAFT_JOB = 2660204  # general draft head (ilogs/finetune/draft_head.py) on the 20-layer healed trunk
+DRAFT_RUNS = [(2660204, "20 layers"), (2660259, "14 layers, long healing")]  # same recipe, 7,000 steps each
 DRAFT_SETS = [("valmix", "agent logs (8 validation sources)"), ("pairlogs_long2", "PairLogsLong (2 files)"), ("fineweb_edu", "FineWeb-Edu"), ("enwik8_long2", "enwik8 (2 MB)")]
 
 
@@ -784,8 +786,14 @@ def draft_section():
     if not f.exists():
         return ""
     r = json.loads(f.read_text()); h = r["history"][-1]; a = r["args"] if isinstance(r["args"], dict) else {}
-    rows = "".join(f"<tr><td>{lab}</td><td>{h[k]['top1'][0] * 100:.1f}%</td><td>{h[k]['top1'][3] * 100:.1f}%</td><td>{h[k]['top1'][7] * 100:.1f}%</td>"
-                   f"<td>{h[k]['accept_len']:.2f}</td><td>{h[k]['trunk_top1'] * 100:.1f}%</td></tr>" for k, lab in DRAFT_SETS if k in h)
+    rows = ""
+    for job, trunk in DRAFT_RUNS:
+        fj = RUNS / f"draft_head_{job}" / "results.json"
+        if not fj.exists():
+            continue
+        hj = json.loads(fj.read_text())["history"][-1]
+        rows += "".join(f"<tr><td>{trunk}</td><td>{lab}</td><td>{hj[k]['top1'][0] * 100:.1f}%</td><td>{hj[k]['top1'][3] * 100:.1f}%</td><td>{hj[k]['top1'][7] * 100:.1f}%</td>"
+                        f"<td>{hj[k]['accept_len']:.2f}</td><td>{hj[k]['trunk_top1'] * 100:.1f}%</td></tr>" for k, lab in DRAFT_SETS if k in hj)
     first = r["history"][0]
     return f"""<h3 id=sec-6-11>6.11 General draft head (round 4)</h3>
 <p>A draft head on the 20-layer healed trunk (<a href="#tab-24">Table 24</a>): probe 4's recurrent MLP with a slim attention memory over earlier positions of the
@@ -794,9 +802,11 @@ same 8,192-token unit (<a href="#sec-6-2-4">Sec. 6.2.4</a>), {int(r['head_params
 depth j = 1..8 (<code>ilogs/finetune/draft_head.py</code>, job {DRAFT_JOB}, 1 node, 171K tokens/s per H100, 42% MFU).
 At step {h['step']:,} its depth-1 top-1 on agent logs is {h['valmix']['top1'][0] * 100:.1f}%, against the 36% to 44% of the attention-free probes and the 60% that
 <a href="#tab-15">Table 15</a> asks for 1.3x; on general text it is {(h['valmix']['top1'][0] - h['fineweb_edu']['top1'][0]) * 100:.0f} points lower ({h['fineweb_edu']['top1'][0] * 100:.1f}% on FineWeb-Edu), where the trunk itself is also less sure.</p>
-<div class=wide><table id=tab-25><caption><b>Table 25.</b> Draft head accuracy at step {h['step']:,} (teacher-forced, top-1 against the true token at draft depth 1, 4 and 8),
+<div class=wide><table id=tab-25><caption><b>Table 25.</b> Draft head accuracy after 7,000 steps (teacher-forced, top-1 against the true token at draft depth 1, 4 and 8),
 mean accepted length of an 8-token draft, and the trunk's own next-token top-1 for reference.</caption>
-<thead><tr><th>evaluation data</th><th>depth 1</th><th>depth 4</th><th>depth 8</th><th>accepted of 8</th><th>trunk top-1</th></tr></thead><tbody>{rows}</tbody></table></div>
+<thead><tr><th>trunk</th><th>evaluation data</th><th>depth 1</th><th>depth 4</th><th>depth 8</th><th>accepted of 8</th><th>trunk top-1</th></tr></thead><tbody>{rows}</tbody></table></div>
+<p>The same recipe on the 14-layer trunk (job 2660259, 33 minutes at 275K tokens/s per H100, 40% MFU) loses about 1 point of depth-1 top-1, so the draft head keeps its
+accuracy on the faster model.</p>
 """
 
 
