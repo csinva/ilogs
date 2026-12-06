@@ -1,0 +1,4 @@
+# neif2 wave 1 on the full package (scripts/neif2/nt/submit.sh). Columns: run, base, overrides, subset, package
+t1a_e8	qat_cont	{"epochs": 8, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check
+t1a_e16	qat_cont	{"epochs": 16, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check
+t1a_lo_e16	qat_cont	{"epochs": 16, "cosine_exact": {"from": 0.05, "to": 0.0125}, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check

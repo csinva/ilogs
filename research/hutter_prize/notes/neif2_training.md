@@ -1,0 +1,138 @@
+# cmix-neif 2.0: transformer training, reproduced on our H100s
+
+Status 2026-12-06 (ET). Source read: `/data20/chandan.singh/hutter/ext/neif2/src/training/` (README.md, tf/1_dump,
+tf/2_package, tf/3_train). Our tooling: `scripts/neif2/nt/` (this note's code), data and runs under
+`/data20/chandan.singh/hutter/neif2/`.
+
+## 1. Recipe (as documented and shipped)
+
+### 1.1 Data: the coder stream and the training package
+- enwik9 -> the compressor's own preprocessing (dictionary `dictionary/english.dic`, article order residual
+  `src/readalike_prepr/data/new_article_order`) -> **coder stream** 501,062,281 B, 208 byte values.
+- The first 13,023,920 coded positions (metadata block + census metadata block) are a gated zone and never reach the
+  transformer. Training tokens: 488,038,367.
+- The transformer's input rows are dumped **by the coder itself** (the coder is the specification): builds of the
+  entry source with `tf/1_dump/trainmodes.patch` give 4 tools (`cmix_bed`, `cmix_stream`, `cmix_dump`,
+  `cmix_priors`, TRAIN_MODE 4/1/2/3).
+  - bed run (`-e enwik9`, ~6 min): canonical stream (bed of the `-n` runs) + coder stream.
+  - dump run (`-n` on the bed, 2 h 20 min, 1 core): `paket-zeilen.bin`, 12 B per fed row: token, prev1, prev2,
+    match byte, match length class, flags (inserted row, masked, doc start, redirect page, prior0 row,
+    contributor/alias bytes, metadata prompt). 543,832,786 rows = 487,865,904 stream rows + 55,966,882 rows the
+    coder inserts (titles, aliases, link context "z3", census values, sentinels).
+  - prior run (`-n`, PPMd only, 4 h 45 min, 1 core): **PPMd distribution over the 208 values per fed byte, float16,
+    416 B/row** = the `ppmd-probs.float16` file, 203,023,960,672 B. This is the only large artefact.
+  - package build (`tf/2_package/build_package.sh`): cut at the gate zone, `zeilen.dump` (6.5 GB), doc tables, trims
+    the priors to the coded rows, checks (loader against raw dump, loader probe over every micro-batch, acceptance).
+    Documents = pages cut at 2^17 coded positions by the coder; 487,298,491 scored positions.
+- Every row's target is the next stream token of the same document; masked rows (coder-forced bytes) are not scored.
+  The model gets per row: token embedding + "paket" channels (two predecessor tokens, match byte + length class)
+  + the PPMd prior row (as embedding input and as mixed-in logits).
+
+### 1.2 Model (architecture of cmix-neif-beehive)
+16 layers, d_model 192, pattern (KDA, KDA, KDA, sliding-window attention) x 4, window 2048, 3 query heads x 64,
+1 KV head, MLP width 1024 (relu^2), value embeddings on layers 3/7/11/15, prior-logit-mixing head, Attention
+Residuals ("replace" mode, block 2; no U-net skips, no token re-injection), logit softcap 15.
+9,285,596 parameters (9,325,119 with quantizer scales). Vocab 208 (+8 sentinel rows).
+
+### 1.3 Training chain (8 x RTX 5090 except b1 on 4), lr base 5e-4, Muon (wd 0.1, mom 0.95) + AdamW (wd 0.01)
+Optimizer batch 2^20 positions (8 micro-batches of 2^17), "epoch" = one pass over all documents (~544M rows).
+| stage | epochs | LR multiplier | time |
+|---|---:|---|---|
+| start: beehive container -> weights (102 pruned MLP neurons revived) | | | CPU |
+| b1 bf16 | 100 | 0.1 -> 1 over 2 %, cosine -> 0.025 (fresh moments) | 7.4 h on 4 cards |
+| b2 bf16 | 100 | cosine 1 -> 0.025 | 6.1 h |
+| b3 bf16 | 400 | cosine over 400 to epoch 29, then constant 1 (not cooled) | 18.7 h |
+| Fisher allocation | 48 batches | 2/3/4 bits per weight row at a 4-bit budget: 0.25 % rows 2-bit, rest 4-bit | min |
+| QAT (rx7r) | 96 | cosine_exact 1 -> 0.025; int4 rows (per-row qmax), int8 activations, 256 scale-init batches, moments of b3, plus a differentiable container-size term (c1_rate_v2, lambda 2.7e-9 nats/weight-bit, tau 0.25) | 12.2 h |
+| fp32 (rx3a) | 16 | lr 1e-7 -> 1e-15 (effectively an fp32 strict evaluation) | 4.6 h |
+In-sample cross-entropy (bits/token over the 487.3M scored positions): b1 1.3475, b2 1.3450, b3 1.3774 (hot LR),
+QAT end 1.4095, strict fp32 eval 1.4051.
+So the shipped model saw ~600 bf16 + 96 QAT epochs = ~380B row-passes; about 360 5090-GPU-hours in all.
+
+### 1.4 Export (stage e)
+fp32 checkpoint -> reference file FX2TFW01 (43,087,894 B) -> bf16 rounding of fp32 tensors -> container v3 ->
+dead-neuron pruning (none dead) -> zero collapsed attention rows (v4) -> v5 (entropy coding of weights) -> NP2
+(bits-back coding of the order of interchangeable neuron groups, dead KDA key dims zeroed): **3,744,629 B**,
+counted twice in S. The decoder checks an FNV-1a-64 fingerprint of the container (`src/transformer.h`, also in
+`src/tf1/weights_io_compressed.cpp`); a retrained container needs both constants changed.
+The container also holds "fast weight" tensors (fw): the coder runs a second head with online updates (after
+ex-girlfriend 1.0); not part of the GPU training.
+
+## 2. What we built (scripts/neif2/nt/)
+
+All paths: scripts `research/hutter_prize/scripts/neif2/nt/`, data/runs `/data20/chandan.singh/hutter/neif2/`.
+Python env `/data20/chandan.singh/venvs/hutter-fx2-fla061` (torch 2.12.1+cu130, triton 3.7.1, fla 0.6.1 incl.
+`fla.ops.attnres`, flash-attn 2.8.3, jaxtyping); no new venv needed. Training tree = upstream + overlay + patch_paket11
+in `neif2/train_tree`; a copy of `tf/3_train` (scripts + chain) in `neif2/train3` (unchanged; our patches are applied
+at run time by `launch.py`).
+
+| file | what it does |
+|---|---|
+| `env.sh` | the training-form environment of reproduce.sh (PKG, TFT_TREE, ZCTX_ARM=pkd, ...) |
+| `build_tools.sh` | builds cmix_{bed,stream,dump,priors} (clang 18 in the noble rootfs; binaries need glibc 2.38) |
+| `build_package.sh <work> [PREFIX]` | runs the author's `build_package.sh` (ENTRY form) with the prebuilt tools; coder runs go through the rootfs loader (`GATE`) |
+| `np2_to_tch.py`, `run_conv.sh` | shipped NP2 container -> `ckpt/shipped_strict.tch` (fp32 phase), `shipped_bf16.tch`, `shipped_qrow.npz` (per-row qmax: 101 rows 1, 4 rows 3, 39,250 rows 7); 155/155 quantized tensors int-equal, 9,325,119 params |
+| `score.py`, `score_job.sh` | one-GPU scorer: nats/token over scored positions, per-doc sums (`.perdoc.npz`), `--only docs.npy`, `--phase fp32/bf16/qat`, `--noquant`, `--dump-docs` for the C++ check |
+| `cpp_check/tf1_harness.cpp`, `build_harness.sh`, `cpp_check.py` | static harness over the entry's `src/tf1` engine (TransformerOpt, int8 KV, as in the coder), fed with the dumped rows; compares NLL with the GPU scorer |
+| `launch.py` | runs `rx7q.py` / `rx7r.py` / `fisher_alloc_a.py` unchanged with patches: `NT_SUBSET=docs.npy` (train/eval on a document subset), `NT_NO_SCALE_INIT=1` (continue QAT with the container's scales) |
+| `bases/*.json`, `mkcfg.py`, `run_one.sh` | config bases (qat_cont, bf16_cont, bf16_scratch, bf16_cool_b3, fisher) + JSON overrides -> one run + final score, line in `results/neif2_runs.jsonl`; resumes from `<run>/state` |
+| `nt_sweep.sbatch`, `submit.sh` | sweep file (name, base, overrides, [subset], [pkg]) -> slurm array of 1-GPU tasks, `%N` concurrency |
+| `subsets.py` | contig{1,5} / rand{1,5} document subsets (no data copy) and subset scores from `.perdoc.npz` |
+| `bench.sh` | throughput benchmarks (stop_step runs) |
+| `l3_polish.py` | L3 gate: greedy +-1 int4 code flips from gradient + Fisher on page set A, strict eval on B |
+| `t3_make5bit.py` | T3 start: top-Fisher rows to qmax 15 with half scale (function-preserving) |
+
+### 2.1 Data
+- Probe package C40 (first 40 MB of the canonical stream, the documented probe): `neif2/data/c40/pkg_check`
+  (package + priors, 10.2 GB priors). Every documented hash reproduced (bed c10b5f3d, coder stream c35d3073, dump
+  29,546,663 rows, prior0 97de4610, trimmed priors fb615d84), acceptance passed. 4,844 documents, 29.5M rows,
+  23,847,433 scored. Tools ran 10 min (dump) and 14 min (priors) on our CPUs.
+- Full package: Fable's job 2657578 (`build/neif2/trainwork/pkg_full/`); mine was cancelled to avoid a duplicate.
+- Subsets: `subsets.py make <pkg> <dir>` (contig5 from 45 % of the rows, rand5 seed 0).
+
+### 2.2 Scorer and C++ agreement (C40)
+| model / numerics | nats/token | bits/token |
+|---|---:|---:|
+| shipped, strict fp32 (as the engine runs it) | 0.88719 | 1.2799 |
+| shipped, no fake-quant (int4 weights, fp32 activations) | 0.88929 | 1.2830 |
+| shipped, bf16 numerics | 0.88947 | 1.2832 |
+| b3_e0400 (published pre-QAT state), bf16 | 0.87229 | 1.2585 |
+| b3_e0400, fp32 | 0.87211 | 1.2582 |
+C++ engine vs GPU scorer, 4 documents (490,359 scored rows): 1.444196 vs 1.444193 nats/token, relative difference
+of the summed NLL 2.8e-6, per document <= 1e-4. Individual rows differ more (mean |dNLL| 0.035, max |dp| 0.22),
+most likely from int8 activation/KV rounding flips in the engine; they average out.
+Strict scorer speed 273K positions/s (full stream about 35 min on one H100).
+
+### 2.3 Throughput, one H100 (C40, positions incl. inserted rows)
+| setup | positions/s | MFU |
+|---|---:|---:|
+| bf16, micro 2^17, compiled, fastmuon | 589K | 4.5 % |
+| bf16, micro 2^18 | 656K | 5.0 % |
+| bf16, micro 2^19 | OOM | |
+| QAT eager, gradient checkpointing (the chain's setting) | 305K | 2.3 % |
+| QAT eager, no checkpointing | 397K | 3.0 % |
+| QAT compiled (fakequant + emulate_precision_casts) | 354K | |
+MFU = (6 x 9.17M matmul params + window attention + KDA, about 76 MFLOP/position) / 989 TFLOP/s.
+Reference: b2 on 8 x RTX 5090 ran about 310K positions/s per card, so one H100 is about 2.1x a 5090 in bf16
+and about 2.7x in QAT (the chain's QAT: 1.02 card-h/epoch; H100: about 0.38 h/epoch). Compiling QAT does not help:
+the author's fakequant is already an opaque fused Triton kernel, so our fx2 qat_compile_fix has nothing to fix.
+Full-stream costs on one H100: bf16 epoch about 14 min, QAT epoch about 23 min, strict eval about 35 min.
+
+### 2.4 Packing several QAT arms on one GPU (C40, MPS, `pack_bench.sh`)
+| processes per GPU | setting | optimizer steps/s per process | total | SM util. |
+|---:|---|---:|---:|---:|
+| 1 | no checkpointing | 0.375 | 0.375 | 94 % |
+| 2 | checkpointing (2 x 40 GB does not fit without) | 0.191 | 0.382 (+2 %) | 98 % |
+| 3 | checkpointing | 0.148 | 0.444 (+18 %) | 100 % |
+One process already keeps the SMs busy (94 %), so packing gains little: 3 arms per GPU give +18 % total throughput
+but each arm runs 2.5x slower, which pushes a 16-epoch QAT arm past the 12 h P3 limit. We run 1 arm per GPU for
+the gating sweeps and pack 3 only for short or P4 arms. CUDA graphs were not tried: the step is dominated by
+large fused kernels (fakequant, KDA, attention), so launch overhead is small.
+
+### 2.5 Which bf16 state is the gap reference
+b2's end (1.3450 bits/token on the full stream) is a cooled state; b3_e0400 (1.3774) is the hot end of b3 (400
+epochs, no cool-down), which QAT then starts from. The shipped strict model is at 1.4051. The full quantization gap
+is measured against a cooled state: 1.4051 - 1.3450 = 0.0601 bits/token = 3.66 MB of transformer code over 487.3M
+scored positions, about 2.75 MB of S at a pass-through of 0.75. Against the hot b3 start the gap is 0.0277 bits =
+1.69 MB, about 1.27 MB of S. L4 (cool b3 for 8 epochs) tests whether a cooled b3 lands at or below 1.3450 and is a
+better QAT start.

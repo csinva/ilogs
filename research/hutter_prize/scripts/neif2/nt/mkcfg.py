@@ -27,7 +27,7 @@ for k, v in json.loads(ov or "{}").items():
         c[k] = v
 env = c.pop("nt_env", {})
 json.dump(c, open(rd + "/cfg.json", "w"), indent=1)
-print("SCRIPT=%s" % ("rx7r.py" if c.get("phase") == "qat" else "rx7q.py"))
+print("SCRIPT=%s" % {"qat": "rx7r.py", "fisher": "fisher_alloc_a.py"}.get(c.get("phase"), "rx7q.py"))
 print("PHASE=%s" % c.get("phase", "bf16"))
 for k, v in env.items():
     print("export %s=%s" % (k, v))
