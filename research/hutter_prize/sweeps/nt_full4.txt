@@ -1,0 +1,3 @@
+# neif2 wave 1d (coordinator 2026-12-06 07:50 ET): window curve after win2560_e4 gave -0.00485 bits/token
+win3072_e4	qat_cont	{"epochs": 4, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.window_size": 3072, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check
+win2560_e8	qat_cont	{"epochs": 8, "cosine_exact": {"from": 0.2, "to": 0.025}, "overrides.window_size": 2560, "overrides.gradient_checkpointing": false}		/data20/chandan.singh/hutter/build/neif2/trainwork/pkg_full/pkg_check
