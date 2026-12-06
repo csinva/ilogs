@@ -577,10 +577,11 @@ jobs (0.07 node-hours) on the round 2 pilot model. Tags: [M] measured here (HF b
 </ul>
 {collapse_secs(spec_summary_collapsed(SPEC_HTML), ["sec-6-3", "sec-6-5", "sec-6-6", "sec-6-7", "sec-6-9"])}
 {prune_section()}
+{draft_section()}
 
 <h2 id=sec-7>7. Next steps</h2>
 <ul>
-<li><b>Speed</b>: finish the layer pruning runs (<a href="#tab-24">Table 24</a>), then train a general draft head on the healed model with the same 40% FineWeb-Edu mix, and run E0 and E1 of <a href="#tab-22">Table 22</a>.</li>
+<li><b>Speed</b>: finish the layer pruning runs (<a href="#tab-24">Table 24</a>), measure the general draft head (<a href="#tab-25">Table 25</a>) in the simulator of <a href="#sec-6-5">Sec. 6.5</a> for its real speed-up, then retrain it on the final trunk, and run E0 and E1 of <a href="#tab-22">Table 22</a>.</li>
 <li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint in the vLLM coder and check the sizes against <a href="#tab-11">Table 11</a>.</li>
 <li><b>Longer run</b>: 10 to 20B tokens with per-source caps tuned (5 to 10 node-hours, needs approval); the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus.</li>
 <li><b>More data, if wanted</b>: the rest of agentlogs (44 GB), Open-SWE-Traces or CoderForge for scale, AI Village with permission.</li>
@@ -752,6 +753,31 @@ Both load paths (bf16 and the fp32 copy used for training) give {"identical" if 
 <div class=wide><table id=tab-24><caption><b>Table 24.</b> Healing runs (1 node each), bits per byte at the last evaluation against the unpruned round 3 pilot. "agent logs": mean over the
 agent-log validation sets; "step 0": the same before healing; enwik8 is the report 01 general-text benchmark.</caption>
 <thead><tr><th>layers removed</th><th>layers left</th><th>loss</th><th>job</th><th>step</th><th>agent logs, step 0</th><th>agent logs</th><th>FineWeb-Edu</th><th>enwik8</th><th>MFU</th></tr></thead><tbody>{''.join(hr)}</tbody></table></div>
+"""
+
+
+DRAFT_JOB = 2660204  # general draft head (ilogs/finetune/draft_head.py) on the 20-layer healed trunk
+DRAFT_SETS = [("valmix", "agent logs (8 validation sources)"), ("pairlogs_long2", "PairLogsLong (2 files)"), ("fineweb_edu", "FineWeb-Edu"), ("enwik8_long2", "enwik8 (2 MB)")]
+
+
+def draft_section():
+    f = RUNS / f"draft_head_{DRAFT_JOB}" / "results.json"
+    if not f.exists():
+        return ""
+    r = json.loads(f.read_text()); h = r["history"][-1]; a = r["args"] if isinstance(r["args"], dict) else {}
+    rows = "".join(f"<tr><td>{lab}</td><td>{h[k]['top1'][0] * 100:.1f}%</td><td>{h[k]['top1'][3] * 100:.1f}%</td><td>{h[k]['top1'][7] * 100:.1f}%</td>"
+                   f"<td>{h[k]['accept_len']:.2f}</td><td>{h[k]['trunk_top1'] * 100:.1f}%</td></tr>" for k, lab in DRAFT_SETS if k in h)
+    first = r["history"][0]
+    return f"""<h3 id=sec-6-11>6.11 General draft head (round 4)</h3>
+<p>A draft head on the 20-layer healed trunk (<a href="#tab-24">Table 24</a>): probe 4's recurrent MLP with a slim attention memory over earlier positions of the
+same 8,192-token unit (<a href="#sec-6-2-4">Sec. 6.2.4</a>), {int(r['head_params']) / 1e6:.1f}M parameters, frozen tied output rows of the 32,768 most frequent tokens plus an escape row,
+4 of its 8 memory heads with a recency bias. It is trained on a 7B-token mix with 40% FineWeb-Edu so that it drafts ordinary text too, loss weighted 0.8<sup>j-1</sup> by
+depth j = 1..8 (<code>ilogs/finetune/draft_head.py</code>, job {DRAFT_JOB}, 1 node, 171K tokens/s per H100, 42% MFU).
+At step {h['step']:,} its depth-1 top-1 on agent logs is {h['valmix']['top1'][0] * 100:.1f}%, against the 36% to 44% of the attention-free probes and the 60% that
+<a href="#tab-15">Table 15</a> asks for 1.3x; on general text it is {(h['valmix']['top1'][0] - h['fineweb_edu']['top1'][0]) * 100:.0f} points lower ({h['fineweb_edu']['top1'][0] * 100:.1f}% on FineWeb-Edu), where the trunk itself is also less sure.</p>
+<div class=wide><table id=tab-25><caption><b>Table 25.</b> Draft head accuracy at step {h['step']:,} (teacher-forced, top-1 against the true token at draft depth 1, 4 and 8),
+mean accepted length of an 8-token draft, and the trunk's own next-token top-1 for reference.</caption>
+<thead><tr><th>evaluation data</th><th>depth 1</th><th>depth 4</th><th>depth 8</th><th>accepted of 8</th><th>trunk top-1</th></tr></thead><tbody>{rows}</tbody></table></div>
 """
 
 
