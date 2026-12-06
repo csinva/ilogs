@@ -273,7 +273,7 @@ def figure(S, gpu_only=False):
         return ""
     nseg = [g["batch"]["segments"] for g in G.values()] or [0]
     segs_lo, segs_hi = min(nseg), max(nseg)
-    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"estimated {k} time per GB (log scale)",
+    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
