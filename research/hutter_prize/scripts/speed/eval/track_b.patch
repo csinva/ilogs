@@ -1,0 +1,600 @@
+diff -ruN -x '*.prepipe' -x '*.o' speed/src_tree/src/mixer/mixer-input.h speed_eval/src_tree/src/mixer/mixer-input.h
+--- speed/src_tree/src/mixer/mixer-input.h	2026-12-03 21:03:53.564393364 +0000
++++ speed_eval/src_tree/src/mixer/mixer-input.h	2026-12-06 02:50:49.883247189 +0000
+@@ -17,6 +17,7 @@
+   void SetExtraInputSize(size_t size) { extra_inputs_.resize(size);};
+   //void ClearExtraInputs() { extra_inputs_.clear(); }
+   const std::valarray<float>& Inputs() const { return inputs_; }
++  void CopyFrom(const float* p) { for (size_t i = 0; i < inputs_.size(); ++i) inputs_[i] = p[i]; }  // EVAL ONLY
+   //const std::vector<float>& ExtraInputs() const { return extra_inputs_; }
+   const auto& ExtraInputs() const { return extra_inputs_; }
+ 
+diff -ruN -x '*.prepipe' -x '*.o' speed/src_tree/src/models/fxcmv1.cpp speed_eval/src_tree/src/models/fxcmv1.cpp
+--- speed/src_tree/src/models/fxcmv1.cpp	2026-12-06 02:29:03.155331154 +0000
++++ speed_eval/src_tree/src/models/fxcmv1.cpp	2026-12-03 21:03:53.621278498 +0000
+@@ -991,7 +991,6 @@
+   cx=cx*987654323+i;  // permute (don't hash) cx to spread the distribution
+   cx=cx<<16|cx>>16;
+   cxt[i]=cx*123456791+i;
+-  __builtin_prefetch(&t[(cxt[i]+1)&tmask]);  // speed only: slot of the bpos-0 lookup (c0 == 1)
+   cxtMask=cxtMask*2;
+ }
+ inline void sets() {
+@@ -1037,8 +1036,6 @@
+ int mix1(const int cc,const int bp,const int c1) {
+   // Update model with y
+    result=0;
+-  if (bp==2 || bp==5)  // speed only: fetch the slots of this bit's lookups together
+-    for (int i=0; i<cn; ++i) if (!((cxtMask>>(cn-i))&1) && runp[i][0]) __builtin_prefetch(&t[(cxt[i]+cc)&tmask]);
+   for (int i=0; i<cn; ++i) {
+     if ((cxtMask>>(cn-i))&1) {
+         mix4(); // Skip
+@@ -1200,7 +1197,6 @@
+   cx=cx*987654323+i;  // permute (don't hash) cx to spread the distribution
+   cx=cx<<16|cx>>16;
+   cxt[i]=cx*123456791+i;
+-  __builtin_prefetch(&t[(cxt[i]+1)&tmask]);  // speed only: slot of the bpos-0 lookup (c0 == 1)
+   cxtMask=cxtMask*2;
+ }
+ 
+@@ -1245,8 +1241,6 @@
+ int __attribute__ ((noinline))  mix() {
+   // Update model with y
+    result=0;
+-  if (x.bpos==2 || x.bpos==5)  // speed only: fetch the slots of this bit's lookups together
+-    for (int i=0; i<cn; ++i) if (!((cxtMask>>(cn-i))&1) && runp[i][0]) { __builtin_prefetch(&t[(cxt[i]+x.c0)&tmask]); }
+   for (int i=0; i<cn; ++i) {
+       if ((cxtMask>>(cn-i))&1)  {
+         mix4();
+@@ -1437,7 +1431,6 @@
+   cx=cx*987654323+i;  // permute (don't hash) cx to spread the distribution
+   cx=cx<<16|cx>>16;
+   cxt[i]=cx*123456791+i;
+-  __builtin_prefetch(&t[(cxt[i]+1)&tmask]); __builtin_prefetch((const char*)&t[(cxt[i]+1)&tmask]+64);  // speed only: slot of the bpos-0 lookup (c0 == 1)
+   cxtMask=cxtMask*2;
+ }
+ 
+@@ -1482,8 +1475,6 @@
+ int __attribute__ ((noinline))  mix() {
+   // Update model with y
+    result=0;
+-  if (x.bpos==2 || x.bpos==5)  // speed only: fetch the slots of this bit's lookups together
+-    for (int i=0; i<cn; ++i) if (!((cxtMask>>(cn-i))&1) && runp[i][0]) { __builtin_prefetch(&t[(cxt[i]+x.c0)&tmask]); __builtin_prefetch((const char*)&t[(cxt[i]+x.c0)&tmask]+64); }
+   for (int i=0; i<cn; ++i) {
+       if ((cxtMask>>(cn-i))&1)  {
+         mix4();
+diff -ruN -x '*.prepipe' -x '*.o' speed/src_tree/src/models/ppmd.cpp speed_eval/src_tree/src/models/ppmd.cpp
+--- speed/src_tree/src/models/ppmd.cpp	2026-12-03 21:03:53.645272216 +0000
++++ speed_eval/src_tree/src/models/ppmd.cpp	2026-12-06 02:28:01.115488104 +0000
+@@ -30,7 +30,9 @@
+ // This will reduce RAM usage, but will be slower as well. *Warning*: this will
+ // write a *lot* of data to disk, so can reduce the lifespan of SSDs. Not
+ // recommended for normal usage.
+-bool mmap_to_disk = true;
++// EVAL ONLY (track B): FX2_PPMD_RAM=1 keeps the PPMd heap in RAM (same contents; no 14 GB file, no remap every
++// 20000 bytes, so no page-fault storms; needs about 20 GB RSS, over the contest limit).
++bool mmap_to_disk = getenv("FX2_PPMD_RAM") == nullptr;
+ qword mmap_size;
+ static constexpr char mmap_path[] = "ppm.temp";
+ 
+diff -ruN -x '*.prepipe' -x '*.o' speed/src_tree/src/predictor.cpp speed_eval/src_tree/src/predictor.cpp
+--- speed/src_tree/src/predictor.cpp	2026-12-06 02:22:37.876669243 +0000
++++ speed_eval/src_tree/src/predictor.cpp	2026-12-06 03:48:31.848278929 +0000
+@@ -1,4 +1,9 @@
++#include <unistd.h>
+ #include "predictor.h"
++#include <atomic>
++#include <thread>
++#include <immintrin.h>
++#include <sched.h>
+ #include <vector>
+ #include <stdlib.h>
+ #include <stdio.h>
+@@ -177,8 +182,24 @@
+     memmove(buffer_.data(), buffer_.data() + pos_,
+         available_ * sizeof(uint16_t));
+     pos_ = 0;
+-    available_ += fread(buffer_.data() + available_, sizeof(uint16_t),
+-        buffer_.size() - available_, file_);
++    // Eval only: a transient read error (seen on NFS) makes fread return a
++    // short count, possibly mid-value, after which every row is misaligned
++    // garbage and nothing fails. Retry from the same offset; give up loudly.
++    const off_t start = ftello(file_);
++    size_t got = 0;
++    for (int tries = 0;; ++tries) {
++      got = fread(buffer_.data() + available_, 1,
++          (buffer_.size() - available_) * sizeof(uint16_t), file_);
++      if (!ferror(file_)) break;
++      if (tries == 100) Fail("read error in %s", path_.c_str());
++      fprintf(stderr, "\nread error in %s at %lld, retrying\n", path_.c_str(),
++          (long long)start);
++      clearerr(file_);
++      sleep(5);
++      fseeko(file_, start, SEEK_SET);
++    }
++    if (got % sizeof(uint16_t)) Fail("odd read from %s", path_.c_str());
++    available_ += got / sizeof(uint16_t);
+     if (available_ < n) {
+       Fail("unexpected end of file while reading %s", path_.c_str());
+     }
+@@ -251,13 +272,19 @@
+   AddBracket();
+   // With load_transformer_probs the ppmd is not run: its mixer input is a
+   // constant and the transformer's distributions come from the file.
+-  if (!transformer_probs_reader_) AddPPMD();
++  // EVAL ONLY (track B): FX2_EVAL_REPLAY_PPMD=1 runs the PPMd next to the loaded transformer distributions, so the
++  // archive is the one a run with the transformer writes (given the file holds that transformer's exact outputs).
++  if (!transformer_probs_reader_ || getenv("FX2_EVAL_REPLAY_PPMD")) AddPPMD();
+   fxcm_model_.emplace();
+   AddWord();
+   AddMatch();
+   AddDoubleIndirect();
+   AddMixers();
+   auxiliary_size_ = 2;
++  for (size_t k = 0; k < mixctx_src_.size(); ++k) {
++    if (mixctx_src_[k] == &manager_.auxiliary_context_) aux_slot_ = k;
++    if (mixctx_src_[k] == &manager_.mx19cxt) mx19_slot_ = k;
++  }
+ }
+ 
+ unsigned long long Predictor::GetNumModels() {
+@@ -276,8 +303,10 @@
+   return num;
+ }
+ 
+-void Predictor::AddMixer(int layer, const unsigned long long& context,
++void Predictor::AddMixer(int layer, const unsigned long long& context_src,
+     float learning_rate) {
++  mixctx_src_.push_back(&context_src);
++  const unsigned long long& context = mixctx_[mixctx_src_.size() - 1];
+   if (layer == 0) {
+     mixer_0_.emplace_back(
+         layers_[layer].Inputs(), layers_[layer].ExtraInputs(), context,
+@@ -390,6 +419,8 @@
+   unsigned long long input_size = GetNumModels();
+   std::cout << "num models " << input_size << "\n";
+   layers_[0].SetNumModels(input_size);
++  s1_in_.emplace(sigmoid_, 1.0e-4);
++  s1_in_->SetNumModels(input_size);
+ 
+   AddMixer(0, manager_.mx9, 0.005); 
+   AddMixer(0, manager_.mx10, 0.0005); 
+@@ -424,70 +455,225 @@
+ 
+ }
+ int lstmpr=0, lstmex=0;
++// EVAL ONLY: the side half keeps the byte mixer values here; fxcm's globals above are set by the fxcm half
++static int s_lstmpr=0, s_lstmex=0;
++// fxcm sets this global and ContextManager::UpdateContexts copies it into the mixer context mx19cxt each bit (before
++// fxcm's update of that bit); in the pipeline the fxcm half supplies that context itself
++extern unsigned long long wrtcxt;
+ float byte_mixer_output=0.0f;
+-float Predictor::Predict() {
+-  if (ppmd_only_ || transformer_only_) {
+-    float p = byte_model_->Predict()[0];
+-    // Keep the prediction away from 0 and 1 for the arithmetic coder.
+-    if (p < 0.001f) p = 0.001f;
+-    if (p > 0.999f) p = 0.999f;
+-    return p;
+-  }
+-  unsigned int input_index = 0;
+-  auto bracket_model_output = bracket_model_->Predict()[0];
+-  layers_[0].SetInput(input_index++, bracket_model_output);
++// ---------------------------------------------------------------------------------------------------------------
++// EVAL ONLY (track B): Predict/Perceive split into three parts, so that a compression run (all bits known in advance)
++// can run them on three cores (FX2_EVAL_PIPE=1, runner.cpp Compress):
++//   side half   (SideOutputs + PerceiveSide): every model except fxcm, the context manager, the PPMd, the byte mixer,
++//               the transformer or its loaded rows. Needs only the bits.
++//   fxcm half   (Assemble + fxcm update): fxcm needs the bits and two byte-mixer values per bit (lstmpr, lstmex);
++//               this half also builds the mixer input vector, the auxiliary mixer context and the one mixer
++//               context fxcm sets (wrtcxt -> mx19cxt).
++//   mixer half  (rest of Predict + mixer/SSE Perceive): the 23 + 1 mixers and the SSE. Needs only those records.
++// No part reads state another part writes (the records are the only exchange), and each executes the same operations
++// in the same order as the sequential code, so every prediction is bit-identical (checked on archives). Without
++// FX2_EVAL_PIPE all parts run in the calling thread.
++struct Predictor::SideRec {  // what the fxcm half needs from the side half for one bit
++  float out[64];  // outputs of the bracket, direct, match, indirect models and the PPMd, in mixer-input order
++  int n;
++  float bm;            // byte mixer output
++  int lstmpr, lstmex;  // the byte mixer values fxcm reads in its update of the PREVIOUS bit
++  unsigned long long ctx[32];
++};
++
++struct Predictor::Pipe {
++  static constexpr unsigned long long kCap = 256;  // records in each ring
++  size_t n_in = 0, n_ctx = 0;
++  std::vector<SideRec> side;
++  std::vector<float> in, ovr;
++  std::vector<unsigned long long> ctx;
++  alignas(64) std::atomic<unsigned long long> head0{0};  // side ring: records produced
++  alignas(64) std::atomic<unsigned long long> tail0{0};  // side ring: records released
++  alignas(64) std::atomic<unsigned long long> head{0};   // mixer-input ring: records produced
++  alignas(64) std::atomic<unsigned long long> tail{0};   // mixer-input ring: records consumed
++  const unsigned char* data = nullptr;
++  unsigned long long n = 0;
++  std::thread th0, th;
++  unsigned long long spins_full = 0, spins_empty = 0, spins_side = 0;  // who waits for whom (printed at the end)
++};
+ 
+-  const auto& fxcm_model_outputs = fxcm_model_->Predict();
+-  for (unsigned int j = 0; j < fxcm_model_outputs.size(); ++j) {
+-    layers_[0].SetInput(input_index, fxcm_model_outputs[j]);
+-    ++input_index;
++Predictor::~Predictor() { FinishPipeline(); }
++
++namespace {
++// Logical CPUs of the allowed set on different physical cores (returns how many, up to `want`): the two
++// hyperthreads of one core share its caches and execution ports, which costs each thread about 40%.
++int DistinctCores(int* cpus, int want) {
++  cpu_set_t set;
++  int n = 0, cores[8];
++  if (sched_getaffinity(0, sizeof(set), &set) != 0) return 0;
++  for (int c = 0; c < CPU_SETSIZE && n < want; ++c) {
++    if (!CPU_ISSET(c, &set)) continue;
++    char path[96];
++    snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/topology/thread_siblings_list", c);
++    int core = c;
++    if (FILE* f = fopen(path, "r")) { if (fscanf(f, "%d", &core) != 1) core = c; fclose(f); }
++    bool seen = false;
++    for (int i = 0; i < n; ++i) seen |= cores[i] == core;
++    if (!seen) { cores[n] = core; cpus[n++] = c; }
++  }
++  return n;
++}
++void PinTo(int cpu) {
++  if (cpu < 0) return;
++  cpu_set_t set; CPU_ZERO(&set); CPU_SET(cpu, &set);
++  sched_setaffinity(0, sizeof(set), &set);
++}
++}  // namespace
++
++void Predictor::FinishPipeline() {
++  if (pipe_ && pipe_->th.joinable()) {
++    pipe_->th0.join();
++    pipe_->th.join();
++    fprintf(stderr, "\npipeline spins: fxcm half waited for the side half %llu, for the mixer half (ring full) %llu; mixer half waited (ring empty) %llu\n",
++        pipe_->spins_side, pipe_->spins_full, pipe_->spins_empty);
+   }
+-  auto fxcm_model_index = input_index - 1;
+-  
++}
++
++void Predictor::StartPipeline(const unsigned char* data, unsigned long long n) {
++  if (ppmd_only_ || transformer_only_) return;
++  pipe_.reset(new Pipe());
++  Pipe& q = *pipe_;
++  q.n_in = layers_[0].Inputs().size(); q.n_ctx = mixctx_src_.size();
++  q.side.resize(Pipe::kCap);
++  q.in.resize(Pipe::kCap * q.n_in); q.ovr.resize(Pipe::kCap); q.ctx.resize(Pipe::kCap * q.n_ctx);
++  q.data = data; q.n = n;
++  int cpus[3];
++  const int ncores = DistinctCores(cpus, 3);
++  if (ncores < 3) fprintf(stderr, "pipeline: %d physical core(s) allowed, 3 wanted (ask slurm for 6 CPUs)\n", ncores);
++  if (ncores >= 2) PinTo(cpus[0]);
++  // side half: every model except fxcm, the context manager, the PPMd, the byte mixer / loaded rows
++  q.th0 = std::thread([this, cpu = ncores >= 3 ? cpus[2] : -1]() {
++    PinTo(cpu);
++    Pipe& q = *pipe_;
++    unsigned long long h = 0;
++    auto wait_slot = [&]() { while (h - q.tail0.load(std::memory_order_acquire) >= Pipe::kCap) _mm_pause(); };
++    for (unsigned long long pos = 0; pos < q.n; ++pos) {
++      for (int j = 7; j >= 0; --j) {
++        wait_slot();
++        SideOutputs(q.side[h % Pipe::kCap]);
++        q.head0.store(++h, std::memory_order_release);
++        PerceiveSide((q.data[pos] >> j) & 1);
++      }
++    }
++    wait_slot();  // one more record: the byte mixer values for fxcm's update of the last bit
++    q.side[h % Pipe::kCap].lstmpr = s_lstmpr; q.side[h % Pipe::kCap].lstmex = s_lstmex;
++    q.head0.store(++h, std::memory_order_release);
++  });
++  // fxcm half: fxcm, and the assembly of the mixer input vector
++  q.th = std::thread([this, cpu = ncores >= 2 ? cpus[1] : -1, mx19_start = manager_.mx19cxt]() {
++    PinTo(cpu);
++    Pipe& q = *pipe_;
++    unsigned long long t = 0, mx19 = mx19_start;
++    for (unsigned long long pos = 0; pos < q.n; ++pos) {
++      for (int j = 7; j >= 0; --j, ++t) {
++        while (q.head0.load(std::memory_order_acquire) <= t) { _mm_pause(); ++q.spins_side; }
++        const SideRec& r = q.side[t % Pipe::kCap];
++        const unsigned long long h = q.head.load(std::memory_order_relaxed);
++        while (h - q.tail.load(std::memory_order_acquire) >= Pipe::kCap) { _mm_pause(); ++q.spins_full; }
++        const size_t rr = h % Pipe::kCap;
++        Assemble(r, *s1_in_, &q.ovr[rr]);
++        memcpy(&q.in[rr * q.n_in], &s1_in_->Inputs()[0], q.n_in * sizeof(float));
++        for (size_t k = 0; k < q.n_ctx; ++k)
++          q.ctx[rr * q.n_ctx + k] = k == aux_slot_ ? manager_.auxiliary_context_ : k == mx19_slot_ ? mx19 : r.ctx[k];
++        q.head.store(h + 1, std::memory_order_release);
++        mx19 = wrtcxt;  // what UpdateContexts of this bit copies: fxcm's value before its update of this bit
++        while (q.head0.load(std::memory_order_acquire) <= t + 1) { _mm_pause(); ++q.spins_side; }
++        const SideRec& nx = q.side[(t + 1) % Pipe::kCap];
++        lstmpr = nx.lstmpr; lstmex = nx.lstmex;
++        fxcm_model_->Perceive((q.data[pos] >> j) & 1);
++        q.tail0.store(t + 1, std::memory_order_release);
++      }
++    }
++  });
++}
+ 
++void Predictor::SideOutputs(SideRec& r) {
++  int n = 0;
++  r.out[n++] = bracket_model_->Predict()[0];
+   for (unsigned int i = 0; i < direct_models_.size(); ++i) {
+     const std::valarray<float>& outputs = direct_models_[i].Predict();
+     for (unsigned int j = 0; j < outputs.size(); ++j) {
+-      layers_[0].SetInput(input_index, outputs[j]);
+-      ++input_index;
++      r.out[n++] = outputs[j];
+     }
+   }
+ 
+   for (unsigned int i = 0; i < match_models_.size(); ++i) {
+     const std::valarray<float>& outputs = match_models_[i].Predict();
+     for (unsigned int j = 0; j < outputs.size(); ++j) {
+-      layers_[0].SetInput(input_index, outputs[j]);
+-      ++input_index;
++      r.out[n++] = outputs[j];
+     }
+   }
+  
+   for (unsigned int i = 0; i < indirect_ns_models_.size(); ++i) {
+     const std::valarray<float>& outputs = indirect_ns_models_[i].Predict();
+     for (unsigned int j = 0; j < outputs.size(); ++j) {
+-      layers_[0].SetInput(input_index, outputs[j]);
+-      ++input_index;
++      r.out[n++] = outputs[j];
+     }
+   }
+  
+  for (unsigned int i = 0; i < indirect_r_models_.size(); ++i) {
+     const std::valarray<float>& outputs = indirect_r_models_[i].Predict();
+     for (unsigned int j = 0; j < outputs.size(); ++j) {
+-      layers_[0].SetInput(input_index, outputs[j]);
+-      ++input_index;
++      r.out[n++] = outputs[j];
+     }
+   }
+-  layers_[0].SetInput(input_index++,
+-      byte_model_ ? byte_model_->Predict()[0] : 0.5f);
++  r.out[n++] = byte_model_ ? byte_model_->Predict()[0] : 0.5f;
++  r.n = n; r.bm = byte_mixer_output; r.lstmpr = s_lstmpr; r.lstmex = s_lstmex;
++  for (size_t k = 0; k < mixctx_src_.size(); ++k) if (k != aux_slot_ && k != mx19_slot_) r.ctx[k] = *mixctx_src_[k];
++}
+ 
++void Predictor::Assemble(const SideRec& r, MixerInput& in, float* override_out) {
++  unsigned int input_index = 0;
++  in.SetInput(input_index++, r.out[0]);
++  const auto& fxcm_model_outputs = fxcm_model_->Predict();
++  for (unsigned int j = 0; j < fxcm_model_outputs.size(); ++j) {
++    in.SetInput(input_index, fxcm_model_outputs[j]);
++    ++input_index;
++  }
++  auto fxcm_model_index = input_index - 1;
++  for (int j = 1; j < r.n; ++j) in.SetInput(input_index++, r.out[j]);
+   float byte_mixer_override = -1;
+-
+-  if (byte_mixer_output == 0 || byte_mixer_output == 1) byte_mixer_override = byte_mixer_output;
+-  layers_[0].SetInput(input_index++, byte_mixer_output);
++  if (r.bm == 0 || r.bm == 1) byte_mixer_override = r.bm;
++  in.SetInput(input_index++, r.bm);
+   auto byte_mixer_index = input_index - 1;
+-
+-  float auxiliary_average = Sigmoid::Logistic(layers_[0].Inputs()[fxcm_model_index]) + Sigmoid::Logistic(layers_[0].Inputs()[byte_mixer_index]);
++  float auxiliary_average = Sigmoid::Logistic(in.Inputs()[fxcm_model_index]) + Sigmoid::Logistic(in.Inputs()[byte_mixer_index]);
+   auxiliary_average /= auxiliary_size_;
+   manager_.auxiliary_context_ =auxiliary_average * 15;
++  fxcm_model_index_ = fxcm_model_index; byte_mixer_index_ = byte_mixer_index;
++  *override_out = byte_mixer_override;
++}
++
++float Predictor::Predict() {
++  if (ppmd_only_ || transformer_only_) {
++    float p = byte_model_->Predict()[0];
++    // Keep the prediction away from 0 and 1 for the arithmetic coder.
++    if (p < 0.001f) p = 0.001f;
++    if (p > 0.999f) p = 0.999f;
++    return p;
++  }
++  float byte_mixer_override;
++  if (!pipe_) {
++    SideRec r;
++    SideOutputs(r);
++    Assemble(r, layers_[0], &byte_mixer_override);
++    for (size_t k = 0; k < mixctx_src_.size(); ++k) mixctx_[k] = *mixctx_src_[k];
++  } else {
++    Pipe& q = *pipe_;
++    const unsigned long long t = q.tail.load(std::memory_order_relaxed);
++    while (q.head.load(std::memory_order_acquire) <= t) { _mm_pause(); ++q.spins_empty; }
++    const size_t r = t % Pipe::kCap;
++    // the record after this one is being written or was just written on the other core: start fetching it
++    for (size_t i = 0; i < q.n_in * sizeof(float); i += 64) __builtin_prefetch((const char*)&q.in[((t + 1) % Pipe::kCap) * q.n_in] + i);
++    layers_[0].CopyFrom(&q.in[r * q.n_in]);
++    for (size_t k = 0; k < q.n_ctx; ++k) mixctx_[k] = q.ctx[r * q.n_ctx + k];
++    byte_mixer_override = q.ovr[r];
++  }
++  const unsigned int fxcm_model_index = fxcm_model_index_, byte_mixer_index = byte_mixer_index_;
+ 
+   for (unsigned int i = 0; i < mixer_0_.size(); ++i) {
+     float p = mixer_0_[i].Mix();
+@@ -618,25 +804,7 @@
+   }
+ }
+ 
+-void Predictor::Perceive(int bit) {
+-  if (ppmd_only_ || transformer_only_) {
+-    byte_model_->Perceive(bit);
+-    // Mirrors how ContextManager::UpdateContexts maintains bit_context_,
+-    // which the ppmd reads the completed byte from.
+-    bool byte_update = manager_.bit_context_ >= 128;
+-    manager_.bit_context_ += manager_.bit_context_ + bit;
+-    if (byte_update) {
+-      manager_.bit_context_ -= 256;
+-      // Before WritePpmdProbs and TransformerByteUpdate overwrite the
+-      // distribution the completed byte was predicted with.
+-      if (print_transformer_loss_) AccumulateTransformerLoss();
+-      byte_model_->ByteUpdate();
+-      if (ppmd_probs_writer_) WritePpmdProbs();
+-      if (transformer_) TransformerByteUpdate();
+-      manager_.bit_context_ = 1;
+-    }
+-    return;
+-  }
++void Predictor::PerceiveSide(int bit) {
+   bracket_model_->Perceive(bit);
+ 
+   for (unsigned int i = 0; i < direct_models_.size(); ++i) {
+@@ -656,14 +824,6 @@
+ 
+   byte_mixer_->Perceive(bit);
+ 
+-  for (auto& mixer: mixer_0_) {
+-    mixer.Perceive(bit);
+-  }
+-  for (auto& mixer: mixer_1_) {
+-    mixer.Perceive(bit);
+-  }
+-
+-  sse_.Perceive(bit);
+ 
+   bool byte_update = false;
+   if (manager_.bit_context_ >= 128) byte_update = true;
+@@ -693,6 +853,8 @@
+ 
+       if (transformer_) {
+         TransformerByteUpdate();
++      } else if (transformer_probs_reader_) {  // EVAL ONLY: PPMd live, transformer row from the file
++        LoadTransformerProbs();
+       } else {
+         const std::valarray<float>& p = byte_model_->BytePredict();
+         for (unsigned int j = 0; j < 256; ++j) {
+@@ -708,11 +870,51 @@
+     }
+   }
+   byte_mixer_output = byte_mixer_->Predict()[0];
+-  lstmpr=Discretize(byte_mixer_output);
+-  lstmex=byte_mixer_->ex;
+-  fxcm_model_->Perceive(bit);
++  s_lstmpr=Discretize(byte_mixer_output);
++  s_lstmex=byte_mixer_->ex;
+   if (byte_update)manager_.bit_context_ = 1;
+-  // speed only: the mixer contexts of the next bit are final here (auxiliary_context_ is re-checked in Mix)
++}
++
++void Predictor::Perceive(int bit) {
++  if (ppmd_only_ || transformer_only_) {
++    byte_model_->Perceive(bit);
++    // Mirrors how ContextManager::UpdateContexts maintains bit_context_,
++    // which the ppmd reads the completed byte from.
++    bool byte_update = manager_.bit_context_ >= 128;
++    manager_.bit_context_ += manager_.bit_context_ + bit;
++    if (byte_update) {
++      manager_.bit_context_ -= 256;
++      // Before WritePpmdProbs and TransformerByteUpdate overwrite the
++      // distribution the completed byte was predicted with.
++      if (print_transformer_loss_) AccumulateTransformerLoss();
++      byte_model_->ByteUpdate();
++      if (ppmd_probs_writer_) WritePpmdProbs();
++      if (transformer_) TransformerByteUpdate();
++      manager_.bit_context_ = 1;
++    }
++    return;
++  }
++  for (auto& mixer: mixer_0_) {
++    mixer.Perceive(bit);
++  }
++  for (auto& mixer: mixer_1_) {
++    mixer.Perceive(bit);
++  }
++
++  sse_.Perceive(bit);
++  if (!pipe_) {
++    PerceiveSide(bit);
++    lstmpr = s_lstmpr; lstmex = s_lstmex;
++    fxcm_model_->Perceive(bit);
++    for (size_t k = 0; k < mixctx_src_.size(); ++k) mixctx_[k] = *mixctx_src_[k];
++  } else {
++    Pipe& q = *pipe_;
++    const unsigned long long t = q.tail.load(std::memory_order_relaxed) + 1;
++    q.tail.store(t, std::memory_order_release);
++    if (q.head.load(std::memory_order_acquire) <= t) return;  // next record not there yet: no prefetch
++    for (size_t k = 0; k < q.n_ctx; ++k) mixctx_[k] = q.ctx[(t % Pipe::kCap) * q.n_ctx + k];
++  }
++  // speed only: the mixer contexts of the next bit are known here (re-checked in Mix)
+   for (auto& mixer: mixer_0_) mixer.Prepare();
+   for (auto& mixer: mixer_1_) mixer.Prepare();
+ }
+diff -ruN -x '*.prepipe' -x '*.o' speed/src_tree/src/predictor.h speed_eval/src_tree/src/predictor.h
+--- speed/src_tree/src/predictor.h	2026-12-03 21:03:53.657588907 +0000
++++ speed_eval/src_tree/src/predictor.h	2026-12-06 03:36:11.702554906 +0000
+@@ -122,9 +122,18 @@
+       const PredictorOptions& options = PredictorOptions());
+   float Predict();
+   void Perceive(int bit);
++  // EVAL ONLY (track B), see predictor.cpp
++  ~Predictor();
++  void StartPipeline(const unsigned char* data, unsigned long long n);
++  void FinishPipeline();
+   void Pretrain(int bit);
+ 
+  private:
++  struct Pipe;
++  struct SideRec;
++  void SideOutputs(SideRec& r);
++  void Assemble(const SideRec& r, MixerInput& in, float* override_out);
++  void PerceiveSide(int bit);
+   unsigned long long GetNumModels();
+   void AddMixer(int layer, const unsigned long long& context,
+       float learning_rate);
+@@ -149,6 +158,12 @@
+   std::optional<Bracket> bracket_model_;
+   size_t auxiliary_size_ = 2; // 0 -> fxcm, 1 -> byte_mixer
+   SSE sse_;
++  std::unique_ptr<Pipe> pipe_;
++  std::vector<const unsigned long long*> mixctx_src_;
++  unsigned long long mixctx_[32] = {};
++  unsigned int fxcm_model_index_ = 0, byte_mixer_index_ = 0;
++  size_t aux_slot_ = ~size_t(0), mx19_slot_ = ~size_t(0);
++  std::optional<MixerInput> s1_in_;
+   llvm::SmallVector<MixerInput,2> layers_;
+   llvm::SmallVector<Mixer, 23> mixer_0_;
+   llvm::SmallVector<Mixer, 1> mixer_1_;
+diff -ruN -x '*.prepipe' -x '*.o' speed/src_tree/src/runner.cpp speed_eval/src_tree/src/runner.cpp
+--- speed/src_tree/src/runner.cpp	2026-12-03 21:03:53.721245761 +0000
++++ speed_eval/src_tree/src/runner.cpp	2026-12-06 02:51:05.333366695 +0000
+@@ -692,6 +692,16 @@
+ void Compress(unsigned long long input_bytes, std::ifstream* is,
+     std::ofstream* os, unsigned long long* output_bytes, Predictor* p) {
+   Encoder e(os, p);
++  // EVAL ONLY (track B): FX2_EVAL_PIPE=1 runs the models one core ahead of the mixers (predictor.cpp)
++  std::string pipe_data;
++  if (getenv("FX2_EVAL_PIPE")) {
++    std::streampos at = is->tellg();
++    pipe_data.resize(input_bytes);
++    is->read(&pipe_data[0], input_bytes);
++    is->clear();
++    is->seekg(at);
++    p->StartPipeline(reinterpret_cast<const unsigned char*>(pipe_data.data()), input_bytes);
++  }
+ 
+   FILE* progress = fopen("./progress.log", "w");
+   unsigned long long percent = 1 + (input_bytes / 10000);
+@@ -721,6 +731,7 @@
+     }
+   }
+   e.Flush();
++  p->FinishPipeline();
+   *output_bytes = os->tellp();
+   delete [] buffer;
+ }
+--- speed/src_tree/makefile	2026-12-03 21:03:51.616751433 +0000
++++ speed_eval/src_tree/makefile	2026-12-06 02:51:05.344383603 +0000
+@@ -53,7 +53,7 @@
+ CPPFLAGS_PART-THAT-CAN-BE-SLOW    += -Os -fdata-sections -ffunction-sections
+ CPPFLAGS_PART-THAT-SHOULD-BE-FAST += -O3 -fdata-sections -ffunction-sections
+ 
+-LFLAGS := -m64 -Wl,--gc-sections -std=c++17
++LFLAGS := -m64 -Wl,--gc-sections -std=c++17 -pthread
+ 
+ # Transformer inference objects (cpp_infer). Compiled with the exact flag set
+ # of cpp_infer/Makefile: NO -ffp-model=fast (bit-exact IEEE arithmetic keeps

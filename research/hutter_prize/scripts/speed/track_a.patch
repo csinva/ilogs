@@ -1,0 +1,131 @@
+diff -ruN -x '*.prepipe' -x '*.o' v1/src_tree/src/mixer/mixer.cpp speed/src_tree/src/mixer/mixer.cpp
+--- v1/src_tree/src/mixer/mixer.cpp	2026-12-03 21:03:53.567872285 +0000
++++ speed/src_tree/src/mixer/mixer.cpp	2026-12-06 02:23:02.417344349 +0000
+@@ -40,8 +40,22 @@
+   return data;
+ }
+ 
++void Mixer::Prepare() {
++  // find only: an insertion here could differ from the one Mix() does if the context still changed
++  data_ = nullptr;
++  auto it = context_map_.find(context_);
++  if (it == context_map_.end()) return;
++  data_ = &it->second;
++  data_context_ = context_;
++  const char* w = (const char*)&data_->weights[0];
++  for (size_t i = 0; i < inputs_.size() * sizeof(float); i += 64) __builtin_prefetch(w + i, 1);
++  if (extra_inputs_size_) __builtin_prefetch(&data_->extra_weights[0], 1);
++}
++
+ float Mixer::Mix() {
+-  ContextData* data = GetContextData();
++  // data_ from Prepare() is the entry GetContextData() would return: same key, and the map was not modified since
++  ContextData* data = (data_ && data_context_ == context_) ? data_ : GetContextData();
++  data_ = data;
+   float p = 0;
+   for (int i = 0; i < inputs_.size(); ++i) {
+     p += inputs_[i] * data->weights[i];
+@@ -72,12 +86,14 @@
+   ++steps_;
+    
+   float update =   learning_rate_ * (Sigmoid::Logistic(p_) - bit);
++  // the context and the map are unchanged since Mix(), so its entry is the one GetContextData() would return
++  ContextData* data = data_ ? data_ : GetContextData();
++  data_ = nullptr;
+   if(fabs(update)<0.000000000005f && extra_inputs_size_>0) {
+       return;
+   }
+    // ++data->steps;
+   update = decay * update;
+-  ContextData* data = GetContextData();
+   
+   data->weights -= update * inputs_;
+   data->extra_weights -= update * extra_inputs_vec_[std::slice(0,extra_inputs_size_,1)];
+diff -ruN -x '*.prepipe' -x '*.o' v1/src_tree/src/mixer/mixer.h speed/src_tree/src/mixer/mixer.h
+--- v1/src_tree/src/mixer/mixer.h	2026-12-03 21:03:53.571477021 +0000
++++ speed/src_tree/src/mixer/mixer.h	2026-12-06 02:22:37.866827247 +0000
+@@ -24,6 +24,8 @@
+       float learning_rate, unsigned int extra_input_size);
+   float Mix();
+   void Perceive(int bit);
++  // Speed only (exact): look up the weight set of the context the next Mix() will use and prefetch it.
++  void Prepare();
+ 
+  private:
+   ContextData* GetContextData();
+@@ -36,6 +38,8 @@
+   unsigned long long /*max_steps_,*/ steps_;
+   emhash6::HashMap<unsigned int, ContextData> context_map_;
+   ContextData context_base_;
++  ContextData* data_ = nullptr;  // weight set found by Prepare() / used by the last Mix()
++  unsigned long long data_context_ = 0;
+ };
+ 
+ #endif
+diff -ruN -x '*.prepipe' -x '*.o' v1/src_tree/src/models/fxcmv1.cpp speed/src_tree/src/models/fxcmv1.cpp
+--- v1/src_tree/src/models/fxcmv1.cpp	2026-12-03 21:03:53.621278498 +0000
++++ speed/src_tree/src/models/fxcmv1.cpp	2026-12-06 02:29:03.155331154 +0000
+@@ -991,6 +991,7 @@
+   cx=cx*987654323+i;  // permute (don't hash) cx to spread the distribution
+   cx=cx<<16|cx>>16;
+   cxt[i]=cx*123456791+i;
++  __builtin_prefetch(&t[(cxt[i]+1)&tmask]);  // speed only: slot of the bpos-0 lookup (c0 == 1)
+   cxtMask=cxtMask*2;
+ }
+ inline void sets() {
+@@ -1036,6 +1037,8 @@
+ int mix1(const int cc,const int bp,const int c1) {
+   // Update model with y
+    result=0;
++  if (bp==2 || bp==5)  // speed only: fetch the slots of this bit's lookups together
++    for (int i=0; i<cn; ++i) if (!((cxtMask>>(cn-i))&1) && runp[i][0]) __builtin_prefetch(&t[(cxt[i]+cc)&tmask]);
+   for (int i=0; i<cn; ++i) {
+     if ((cxtMask>>(cn-i))&1) {
+         mix4(); // Skip
+@@ -1197,6 +1200,7 @@
+   cx=cx*987654323+i;  // permute (don't hash) cx to spread the distribution
+   cx=cx<<16|cx>>16;
+   cxt[i]=cx*123456791+i;
++  __builtin_prefetch(&t[(cxt[i]+1)&tmask]);  // speed only: slot of the bpos-0 lookup (c0 == 1)
+   cxtMask=cxtMask*2;
+ }
+ 
+@@ -1241,6 +1245,8 @@
+ int __attribute__ ((noinline))  mix() {
+   // Update model with y
+    result=0;
++  if (x.bpos==2 || x.bpos==5)  // speed only: fetch the slots of this bit's lookups together
++    for (int i=0; i<cn; ++i) if (!((cxtMask>>(cn-i))&1) && runp[i][0]) { __builtin_prefetch(&t[(cxt[i]+x.c0)&tmask]); }
+   for (int i=0; i<cn; ++i) {
+       if ((cxtMask>>(cn-i))&1)  {
+         mix4();
+@@ -1431,6 +1437,7 @@
+   cx=cx*987654323+i;  // permute (don't hash) cx to spread the distribution
+   cx=cx<<16|cx>>16;
+   cxt[i]=cx*123456791+i;
++  __builtin_prefetch(&t[(cxt[i]+1)&tmask]); __builtin_prefetch((const char*)&t[(cxt[i]+1)&tmask]+64);  // speed only: slot of the bpos-0 lookup (c0 == 1)
+   cxtMask=cxtMask*2;
+ }
+ 
+@@ -1475,6 +1482,8 @@
+ int __attribute__ ((noinline))  mix() {
+   // Update model with y
+    result=0;
++  if (x.bpos==2 || x.bpos==5)  // speed only: fetch the slots of this bit's lookups together
++    for (int i=0; i<cn; ++i) if (!((cxtMask>>(cn-i))&1) && runp[i][0]) { __builtin_prefetch(&t[(cxt[i]+x.c0)&tmask]); __builtin_prefetch((const char*)&t[(cxt[i]+x.c0)&tmask]+64); }
+   for (int i=0; i<cn; ++i) {
+       if ((cxtMask>>(cn-i))&1)  {
+         mix4();
+diff -ruN -x '*.prepipe' -x '*.o' v1/src_tree/src/predictor.cpp speed/src_tree/src/predictor.cpp
+--- v1/src_tree/src/predictor.cpp	2026-12-03 21:03:53.653203163 +0000
++++ speed/src_tree/src/predictor.cpp	2026-12-06 02:22:37.876669243 +0000
+@@ -712,6 +712,9 @@
+   lstmex=byte_mixer_->ex;
+   fxcm_model_->Perceive(bit);
+   if (byte_update)manager_.bit_context_ = 1;
++  // speed only: the mixer contexts of the next bit are final here (auxiliary_context_ is re-checked in Mix)
++  for (auto& mixer: mixer_0_) mixer.Prepare();
++  for (auto& mixer: mixer_1_) mixer.Prepare();
+ }
+ 
+ void Predictor::Pretrain(int bit) {

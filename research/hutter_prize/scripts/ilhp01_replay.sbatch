@@ -25,5 +25,13 @@ if [ -n "$L1" ] && awk "BEGIN{exit !($L1 > 2.0)}"; then echo "replayed loss $L1 
 wait $CP
 B=$(stat -c %s enwik9.comp)
 LF=$(grep "transformer loss" log.txt | tail -1 | awk '{print $3}')
-echo "{\"tag\": \"$TAG\", \"probs\": \"$PROBS\", \"archive_bytes\": $B, \"transformer_loss\": $LF, \"wall\": \"$(grep Elapsed time.txt | awk '{print $NF}')\", \"max_rss_kb\": $(grep 'Maximum resident' time.txt | awk '{print $NF}'), \"job\": \"$SLURM_JOB_ID\"}" | tee -a /data/chandan.singh/misc/ilogs/research/hutter_prize/results/replay.jsonl
+# guard 2: a short read of the probs file (unchecked fread, seen 2026-12-05 by the speed work) misaligns every later row;
+# the logged losses are running means every 1M tokens, so recover each interval's loss and flag any above 2.5 nats
+MI=$(grep -ao "transformer loss: [0-9.]* nats/token over [0-9]*" log.txt | awk '{print $3, $6}' | python3 -c "
+import sys
+r = [tuple(map(float, l.split())) for l in sys.stdin]
+iv = [(r[i][0] * r[i][1] - r[i - 1][0] * r[i - 1][1]) / (r[i][1] - r[i - 1][1]) for i in range(1, len(r))]
+print(round(max(iv), 4) if iv else 0)")
+INV=$(awk "BEGIN{print ($MI > 2.5) ? \"true\" : \"false\"}")
+echo "{\"tag\": \"$TAG\", \"probs\": \"$PROBS\", \"archive_bytes\": $B, \"transformer_loss\": $LF, \"wall\": \"$(grep Elapsed time.txt | awk '{print $NF}')\", \"max_rss_kb\": $(grep 'Maximum resident' time.txt | awk '{print $NF}'), \"job\": \"$SLURM_JOB_ID\", \"max_interval_loss\": $MI, \"invalid\": $INV}" | tee -a /data/chandan.singh/misc/ilogs/research/hutter_prize/results/replay.jsonl
 echo "end $(TZ=America/New_York date)"
