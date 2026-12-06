@@ -56,16 +56,27 @@ def section():
     arm("win2560_e4", "Attention window 2048 &rarr; 2560, 4 epochs of continued QAT",
         "longer context; the shipped model never trained at 2560",
         "<b>candidate (v2)</b>: decode CPU +4.2% (half the 9.6% time margin); mixes window and extra QAT epochs, t1a_e8 separates them", "loses")
-    for n, idea in [("t1a_e8", "Continued QAT from shipped, 8 epochs, lr x0.2&rarr;0.025"),
-                    ("t1a_hi_e8", "Continued QAT, 8 epochs, lr x0.5&rarr;0.025"),
-                    ("t1a_e16", "Continued QAT, 16 epochs, lr x0.2&rarr;0.025"),
-                    ("t1a_lo_e16", "Continued QAT, 16 epochs, lr x0.05&rarr;0.0125"),
-                    ("t2_e8", "Size-term &lambda; x1.33, 8 epochs of QAT"),
-                    ("t3_e16", "Top 5% of rows by Fisher on a 5-bit grid, 16 epochs of QAT"),
-                    ("win2560_e8", "Window 2560, 8 epochs of continued QAT"),
-                    ("win3072_e4", "Window 3072, 4 epochs of continued QAT"),
-                    ("t1c", "QAT 16 epochs from the cooled bf16 state (L4)")]:
-        arm(n, idea, "the int4 model codes 0.060 bits/token worse than the best cooled bf16 state", "works", "loses")
+    G = "the int4 model codes 0.060 bits/token worse than the best cooled bf16 state"
+    R = "the size term trades loss for smaller weight codes, which count twice in S"
+    W = "longer context; costs decode CPU (2304: +2%, 2560: +4.2%, 3072: +8.4%)"
+    for n, idea, why in [("t1a_e8", "Continued QAT from shipped, 8 epochs, lr x0.2&rarr;0.025", G),
+                         ("t1a_hi_e8", "Continued QAT, 8 epochs, lr x0.5&rarr;0.025", G),
+                         ("t1a_e16", "Continued QAT, 16 epochs, lr x0.2&rarr;0.025", G),
+                         ("t1a_lo_e16", "Continued QAT, 16 epochs, lr x0.05&rarr;0.0125", G),
+                         ("t2_e8", "Size-term &lambda; x1.33, 8 epochs of QAT", R),
+                         ("t2c_e8", "Size-term &lambda; x1.66, 8 epochs", R),
+                         ("t2d_e8", "Size-term &lambda; x2.0, 8 epochs", R),
+                         ("t2_e16", "Size-term &lambda; x1.33, 16 epochs", R),
+                         ("t3_e16", "Top 5% of rows by Fisher on a 5-bit grid, 16 epochs of QAT", "sensitive rows get more levels"),
+                         ("win2560_e8", "Window 2560, 8 epochs", W),
+                         ("win3072_e4", "Window 3072, 4 epochs", W),
+                         ("w2304_e8", "Window 2304, 8 epochs", W),
+                         ("w2560_t2_e8", "Window 2560 + &lambda; x1.33, 8 epochs", W + "; plus " + R),
+                         ("w2560_t2d_e8", "Window 2560 + &lambda; x2.0, 8 epochs", W + "; plus " + R),
+                         ("kd_e8", "Distillation from the cooled bf16 model during 8 epochs of QAT", "a teacher 0.059 bits/token better than the student"),
+                         ("loop_e8", "One KDA layer repeated with shared weights, 8 epochs", "more compute without more weights"),
+                         ("t1c", "QAT 16 epochs from the cooled bf16 state (L4)", G)]:
+        arm(n, idea, why, "works", "loses")
 
     nq = (1.408620 - H1) * TOK / 8 * PT
     rows.append(("Turn off activation fake-quant (int8 activations)", "is part of the gap activation rounding?",
@@ -89,7 +100,7 @@ def section():
                    f"<td class=r>{_f(r[3])}</td><td class=r>{_f(r[4])}</td><td class=r>{_c(r[5])}</td><td>{r[6]}</td></tr>" for r in rows)
     v2 = [r for r in rows if "v2" in r[6]]
     v2b = sum(r[5] for r in v2) if v2 else 0.0
-    pending = [n for n in ["t1a_e8", "t1a_hi_e8", "t1a_e16", "t1a_lo_e16", "t2_e8", "t3_e16", "win2560_e8", "win3072_e4", "t1c"]
+    pending = [n for n in ["t1a_e16", "t1a_lo_e16", "t3_e16", "win2560_e8", "win3072_e4", "t2c_e8", "t2d_e8", "t2_e16", "w2304_e8", "w2560_t2_e8", "w2560_t2d_e8", "kd_e8", "loop_e8", "t1c"]
                if n not in runs]
     bullet = (f"<li><b>Current goal (2026-12-06): cut cmix-neif 2.0 (S = {S0:,} B) by 2% (&le; {(S0 + GOAL) / 1e6:.2f} MB, "
               f"&minus;{-GOAL / 1e6:.2f} MB).</b> Status: v2 = neif2 + window 2560 with 4 epochs of QAT, estimated at "
