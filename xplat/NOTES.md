@@ -288,6 +288,27 @@ Ideas next: fewer launches (fuse normalize into the preceding epilogue where a r
 for silu + normalize; logits GEMM + epilogue), Metal bounds kernel for zip (bounds_rows 0.7 s of 7.7), more segments
 per step for small inputs is impossible without shorter S (ratio cost), CPU path still cf32 (unchanged).
 
+## 7f. GPU round 4, 2026-12-07 (Mac MPS only; commits f8b0bc8 .. 112fad3, verified)
+
+Same hashes, `test_kernels.py --device mps` (now with test_gemm_h, test_attention_ph) and `test_int.py tests` pass.
+- f8b0bc8: the half split (HX: Xc half, clamped list, D pieces) is written by the normalize kernels
+  (`normalize_row_h`, `qkv_fused_h`, `lin_u_res_norm_h`, `gu_silu_norm_h`) and the clamp fix is done in the epilogues
+  (`acc_fix`), so a Linear is one GEMM launch. `IntModel._forward_half` (B*T > 1; a single row keeps MPS fp32 GEMV).
+- d561916: attn_decode v4: fp32 FMA on vh/vl (exact: same bound as prefill), a simdgroup per key, short4 loads.
+- 4d7922b: tile rule `_gemm_h`: tiny 8x16 if M <= 16 or (M <= 64 and N <= 1024), small 64x32/2 sg if M <= 256.
+- cefe821: `attention_ph` (prefill): q, k in 8-bit sign-magnitude pieces, one K=256 half GEMM with rows
+  [qh|0], [ql|qh], [0|ql] against [kh|kl] (every sum <= 256*255^2 < 2^24), `softmax_ch` writes P as half ph/pl,
+  batched `gemm_hb`, `pv_combine_h`. 48 -> 34.5 ms per layer (B=21, T=1024).
+- 779533c: `rc_step` Metal kernel = the whole range-decoder update per step (xfast `_unzip_mps`).
+- Bench mac_mps_v5 (tag v5 at 779533c): all 12 files identical to the first runs; zip 0.7-2.8 s, unzip 2.7-12.3 s
+  (v3: 1.6-9.4 / 4.4-20.5 s). prof_fast: B=64 15.6 ms (forward 13.3), B=128 22.0 ms (5,816 tok/s).
+- Rejected (no gain, reverted): more threads per row in normalize kernels; attn v5 (8 lanes per key); fused
+  qkv+attention decode kernel; int8 score GEMM with int32 cooperative output + softmax_ci; speculative decoding
+  (simulated lockstep on loghub: 589 of 1024 steps max at best, others worse; not worth the complexity).
+- Where the time goes now: B=21 step ~11 ms is mostly ~10 dependent launches per layer (~10 us bubbles each);
+  B=64/128 attention + GEMMs. Ideas: fewer launches per layer, exp table in threadgroup memory for softmax_ch,
+  logits from the last layer's HX directly.
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
