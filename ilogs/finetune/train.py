@@ -106,7 +106,7 @@ def main():
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
     ap.add_argument("--tokonly-sources", nargs="*", default=[], help="sources (also listed in --sources) read from tokens/qwen3_min_tokonly: "
                     "tokenizer-only sources cleared for training, e.g. heldout_eval.SYSLOG_TRAIN")
-    ap.add_argument("--qat", default=None, help="fake quantization (qwen3.set_qat), e.g. k=int8,v=fp8,w=int8; on from --qat-start")
+    ap.add_argument("--qat", default=None, help="fake quantization (qwen3.set_qat), e.g. k=fp8,v=fp8,w=int8; on from --qat-start")
     ap.add_argument("--qat-start", type=float, default=0.75, help="fraction of the steps after which --qat is switched on")
     ap.add_argument("--window-global", default=None, help="local/global hybrid: comma list of base-model layer indices that keep full "
                     "attention; every other kept layer sees 1,024 keys plus 4 sink positions (kernels.window_visible)")

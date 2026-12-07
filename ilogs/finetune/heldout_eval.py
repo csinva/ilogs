@@ -371,7 +371,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--T", type=int, default=16512)
     ap.add_argument("--B", type=int, default=2)
-    ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=int8,v=fp8,w=int8)")
+    ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=fp8,v=fp8,w=int8)")
     ap.add_argument("--kl-ref", default=None, help="also report KL(ref || model) in bits per token on the main view (ref: an HF model dir)")
     ap.add_argument("--main-only", action="store_true", help="only the main view of the frozen sets (no position buckets, secondary sets or sensitivity)")
     ap.add_argument("--table", nargs="*", help="only print the stored results of these model names side by side")
