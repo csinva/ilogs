@@ -38,9 +38,12 @@ def main():
     ap.add_argument("--model", default="/data20/chandan.singh/models/ilogs-lm-0.02")
     ap.add_argument("--B", type=int, default=4)
     ap.add_argument("--T", type=int, default=600)
-    ap.add_argument("--kv", default="bf16", choices=["bf16", "fp8"])
+    ap.add_argument("--kv", default="bf16", choices=["bf16", "fp8", "fp8v4"])
     ap.add_argument("--fuse", action="store_true")
     ap.add_argument("--split-gemm", action="store_true")
+    ap.add_argument("--window", type=int, default=0, help="sliding window W (plus 4 sinks) on every layer but --global-layers")
+    ap.add_argument("--global-layers", default="", help="comma-separated layer indices that stay global with --window")
+    ap.add_argument("--ring-rows", type=int, default=0, help="ring cache for windowed layers (Qwen3Engine ring_rows); zip layout a) then runs in chunks of this many positions")
     ap.add_argument("--zip-qt", type=int, default=8, help="positions per attention tile in the zip layout a) (16 = QZIP)")
     a = ap.parse_args()
     from ilogs.engine import Qwen3Engine, tiles_for, QPT
@@ -52,16 +55,26 @@ def main():
     B, T = a.B, a.T
     segs = [[START] + ids[b * T:(b + 1) * T] for b in range(B)]
     n = T + 1
-    KV = torch.float8_e4m3fn if a.kv == "fp8" else torch.bfloat16
-    eng = Qwen3Engine(a.model, slots=3 * B, max_len=n + 16, kv_dtype=KV, fuse=a.fuse, split_gemm=a.split_gemm)
-    res = dict(model=Path(a.model).name, B=B, T=T, QPT=QPT, zip_qt=a.zip_qt, kv=a.kv, fuse=a.fuse)
+    KV = torch.bfloat16 if a.kv == "bf16" else torch.float8_e4m3fn
+    import json as _j
+    L = _j.load(open(Path(a.model) / "config.json"))["num_hidden_layers"]
+    gl = {int(x) for x in a.global_layers.split(",") if x}
+    WIN = [0 if (not a.window or l in gl) else a.window for l in range(L)]
+    EXTRA = dict(v4=a.kv == "fp8v4", windows=WIN, ring_rows=a.ring_rows)
+    eng = Qwen3Engine(a.model, slots=3 * B, max_len=n + 16, kv_dtype=KV, fuse=a.fuse, split_gemm=a.split_gemm, **EXTRA)
+    res = dict(model=Path(a.model).name, B=B, T=T, QPT=QPT, zip_qt=a.zip_qt, kv=a.kv, fuse=a.fuse, window=a.window, global_layers=sorted(gl), ring_rows=a.ring_rows,
+               ring=eng.ring)
     dev = "cuda"
     # a) zip layout
-    toks = torch.tensor([t for s in segs for t in s], device=dev)
-    rs, rp, tl_ = tiles_for(list(range(B)), [0] * B, [n] * B, qt=a.zip_qt)
-    with torch.no_grad():
-        ref = eng.logits(eng.forward(toks, rs, rp, tl_, qt=a.zip_qt))
-    ref = ref.view(B, n, -1)
+    C = a.ring_rows or n
+    parts = []
+    for c0 in range(0, n, C):
+        c1 = min(n, c0 + C)
+        toks = torch.tensor([t for s in segs for t in s[c0:c1]], device=dev)
+        rs, rp, tl_ = tiles_for(list(range(B)), [c0] * B, [c1 - c0] * B, qt=a.zip_qt)
+        with torch.no_grad():
+            parts.append(eng.logits(eng.forward(toks, rs, rp, tl_, qt=a.zip_qt)).view(B, c1 - c0, -1))
+    ref = torch.cat(parts, 1)
     # b) plain decode in slots B..2B-1
     bad_b = 0
     for j in range(n):
@@ -108,10 +121,12 @@ def main():
     # 3) speed
     del eng; torch.cuda.empty_cache()
     sp = []
-    for S, P, ML in ((170, 1024, 2112), (170, 256, 2112), (64, 4096, 8224)):
-        e2 = Qwen3Engine(a.model, slots=S, max_len=ML, kv_dtype=KV, fuse=a.fuse, split_gemm=a.split_gemm)
+    for S, P, ML in ((170, 1024, 2112), (170, 256, 2112), (64, 4096, 8224), (32, 16384, 16448)):
+        e2 = Qwen3Engine(a.model, slots=S, max_len=ML, kv_dtype=KV, fuse=a.fuse, split_gemm=a.split_gemm, **EXTRA)
         for c in e2.kc + e2.vc:
-            c.copy_(torch.randn(c.shape, device=dev).to(c.dtype))
+            c.copy_((torch.randn(c.shape, device=dev) * (40 if c.dtype == torch.uint8 else 1)).abs().to(c.dtype) if c.dtype == torch.uint8 else torch.randn(c.shape, device=dev).to(c.dtype))
+        for c in (e2.vs or []):
+            c.fill_(0.05)
         for rows in (1, QPT):
             M = S * rows
             tk = torch.randint(0, 30000, (M,), device=dev)
@@ -129,13 +144,14 @@ def main():
             graph = timed(g.replay)
             # parts: attention only, gemms only (rough)
             sp.append(dict(S=S, P=P, rows_per_slot=rows, M=M, eager_ms=eager, graph_ms=graph,
-                           kv_read_gb=round(2 * e2.L * S * (P + rows) * e2.NKV * e2.D * e2.kc[0].element_size() / 1e9, 2)))
+                           kv_read_gb=round(2 * e2.L * S * (P + rows) * e2.NKV * e2.D * e2.kc[0].element_size() / 1e9, 2),
+                           kv_mb_per_slot=round(e2.kv_bytes() / S / 1e6, 1)))
             print(json.dumps(sp[-1]), flush=True)
             del g
         del e2; torch.cuda.empty_cache()
     res["speed"] = sp
     out = ROOT / "data/benchmarks/results/v8_engine"; out.mkdir(parents=True, exist_ok=True)
-    (out / f"engine_check_{res['model']}_{a.kv}{'_fuse' if a.fuse else ''}{'_split' if a.split_gemm else ''}{f'_zq{a.zip_qt}' if a.zip_qt != 8 else ''}.json").write_text(json.dumps(res, indent=1))
+    (out / f"engine_check_{res['model']}_{a.kv}{'_fuse' if a.fuse else ''}{'_split' if a.split_gemm else ''}{f'_zq{a.zip_qt}' if a.zip_qt != 8 else ''}{f'_w{a.window}' if a.window else ''}{f'_ring{a.ring_rows}' if a.ring_rows else ''}.json").write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,42 @@
+{
+ "w0": {
+  "zip_vs_unzip_rows_differing": 133,
+  "max_abs_err_vs_fp32": 0.02823,
+  "max_abs_err_old_v4": 0.02271
+ },
+ "w256": {
+  "zip_vs_unzip_rows_differing": 135,
+  "max_abs_err_vs_fp32": 0.02823,
+  "max_abs_err_old_v4": 0.02503
+ },
+ "S170_P1024_rows1": {
+  "fp8_attn_ms": 0.1899,
+  "v4_old_ms": 0.2884,
+  "v4_quarter_ms": 0.2607
+ },
+ "S170_P1024_rows8": {
+  "fp8_attn_ms": 0.1909,
+  "v4_old_ms": 0.2898,
+  "v4_quarter_ms": 0.2606
+ },
+ "S64_P4096_rows1": {
+  "fp8_attn_ms": 0.2577,
+  "v4_old_ms": 0.4021,
+  "v4_quarter_ms": 0.385
+ },
+ "S64_P4096_rows8": {
+  "fp8_attn_ms": 0.2539,
+  "v4_old_ms": 0.3997,
+  "v4_quarter_ms": 0.3852
+ },
+ "S32_P16384_rows1": {
+  "fp8_attn_ms": 0.5053,
+  "v4_old_ms": 0.9014,
+  "v4_quarter_ms": 0.7187
+ },
+ "S32_P16384_rows8": {
+  "fp8_attn_ms": 0.5155,
+  "v4_old_ms": 0.912,
+  "v4_quarter_ms": 0.7387
+ }
+}

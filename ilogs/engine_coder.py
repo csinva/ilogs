@@ -15,7 +15,7 @@ import torch
 from . import dedup as dedup_mod
 from . import gpu_range
 from . import vllm_coder as vc
-from .engine import Qwen3Engine, tiles_for, QPT, QZIP
+from .engine import BN_ATT, Qwen3Engine, layer_windows, ring_sizes, tiles_for, QPT, QZIP
 from .vllm_coder import MAGIC, _varint, _read_varint
 
 ENGINE = "ilogs-engine-0"
@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -50,16 +50,31 @@ class EngineCoder(vc.VllmCoder):
         per_tok = None
         import json as _j
         cfg = _j.load(open(os.path.join(model, "config.json")))
-        kvd = {"bf16": torch.bfloat16, "fp8": torch.float8_e4m3fn}[kv]  # fp8: k and v rounded to e4m3 in the cache (format)
-        per_tok = 2 * cfg["num_hidden_layers"] * cfg["num_key_value_heads"] * cfg["head_dim"] * torch.empty(0, dtype=kvd).element_size()
-        self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_tok * self.max_len))))
-        self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse,
-                               split_gemm=split_gemm)  # + a scratch slot for padding rows
+        # fp8: k and v rounded to e4m3 in the cache; fp8v4: k e4m3, v 4-bit with fp16 scales per 32 (format)
+        kvd = {"bf16": torch.bfloat16, "fp8": torch.float8_e4m3fn, "fp8v4": torch.float8_e4m3fn}[kv]
+        win, _ = layer_windows(cfg, windows)
+        # ring_rows (None: 256 when any layer is windowed): windowed layers keep a ring of W + ring_rows - 1 positions; zip
+        # then writes at most ring_rows positions of a slot per call (_zip_bounds); same bytes as a full cache
+        self.ring_rows = (256 if any(win) else 0) if ring_rows is None else int(ring_rows)
+        lens = [BN_ATT + r if r else self.max_len for r in ring_sizes(win, self.ring_rows, self.max_len)]
+        hd = cfg["num_key_value_heads"] * cfg["head_dim"]
+        per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
+        self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
+        self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
+                               v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows)  # + a scratch slot for padding rows
         self.zip_rows, self.graphs = int(zip_rows), bool(graphs)
+        # draft_head: a learned draft head checkpoint (ilogs/finetune/draft_head.py, trained on this trunk) instead of n-gram
+        # drafts in speculative unzip; drafts only choose which rows a step verifies, so the bytes do not change
+        self.head = None
+        if draft_head:
+            from .engine_head import EngineHead
+            self.head = EngineHead(draft_head, self.eng.embed, self.slots + 1)
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if kv != "bf16":
             self.config["kv"] = kv
+        if any(self.eng.windows):
+            self.config["windows"] = ",".join(map(str, self.eng.windows)) + f"/s{self.eng.nsink}"
         if fuse:
             self.config["fuse"] = 1
         if split_gemm:
@@ -131,23 +146,7 @@ class EngineCoder(vc.VllmCoder):
         tin = torch.from_numpy(np.concatenate(flat_in)).to(dev) if flat_in else torch.zeros(0, dtype=torch.int64, device=dev)
         ttg = torch.from_numpy(np.concatenate(flat_tg)).to(dev) if flat_tg else torch.zeros(0, dtype=torch.int64, device=dev)
         lens = [len(s) for s in segs]
-        # calls of at most zip_rows rows and S - 1 segments (slot = segment index mod S never repeats within a call)
-        calls, cur, rows, nseg = [], [], 0, 0
-        for k, n in enumerate(lens):
-            a = 0
-            while a < n:
-                take = min(n - a, self.zip_rows - rows)
-                if take <= 0 or nseg >= S - 1:
-                    calls.append(cur); cur, rows, nseg = [], 0, 0
-                    continue
-                cur.append((k, a, take)); rows += take; a += take
-                if a >= n:
-                    nseg += 1
-                elif rows >= self.zip_rows:
-                    pass
-            # a segment split across calls counts once in each
-        if cur:
-            calls.append(cur)
+        calls = self._zip_calls(lens, S)
         lo_all = torch.empty(len(tin), dtype=torch.int64, device=dev)
         hi_all = torch.empty_like(lo_all)
         offs = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
@@ -164,6 +163,34 @@ class EngineCoder(vc.VllmCoder):
             r0 += M
         lo_h, hi_h = lo_all.cpu().numpy(), hi_all.cpu().numpy()
         return [(lo_h[offs[k]:offs[k + 1]], hi_h[offs[k]:offs[k + 1]]) for k in range(len(segs))]
+
+    def _zip_calls(self, lens, S):
+        """Forward calls [[(segment, first position, rows), ..], ..] of at most zip_rows rows and S - 1 segments (slot =
+        segment index mod S never repeats within a call; a segment split across calls keeps its slot). With a ring cache
+        (ring_rows > 0) a call holds at most ring_rows positions of a segment: groups of segments advance together."""
+        C = self.ring_rows
+        if not C:
+            calls, cur, rows, nseg = [], [], 0, 0
+            for k, n in enumerate(lens):
+                a = 0
+                while a < n:
+                    take = min(n - a, self.zip_rows - rows)
+                    if take <= 0 or nseg >= S - 1:
+                        calls.append(cur); cur, rows, nseg = [], 0, 0
+                        continue
+                    cur.append((k, a, take)); rows += take; a += take
+                    if a >= n:
+                        nseg += 1
+            if cur:
+                calls.append(cur)
+            return calls
+        G = max(1, min(S - 1, self.zip_rows // C))
+        calls = []
+        for g0 in range(0, len(lens), G):
+            grp = [k for k in range(g0, min(g0 + G, len(lens))) if lens[k]]
+            for a in range(0, max([lens[k] for k in grp], default=0), C):
+                calls.append([(k, a, min(C, lens[k] - a)) for k in grp if lens[k] > a])
+        return calls
 
     # ------------------------------------------------------------ unzip
     def _decode(self, jobs):
@@ -244,7 +271,7 @@ class EngineCoder(vc.VllmCoder):
         dev = "cuda"
         out = {}
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
-        dr = gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
+        dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
         counts = [n for _, _, (n, _, _), *_ in jobs]
         S = self.slots
         st = self._state(S, dev)
@@ -268,6 +295,8 @@ class EngineCoder(vc.VllmCoder):
                 st["stream"][si] = torch.tensor(adm_g, device=dev)
                 st["pos"][si] = 0
                 st["tok"][si] = self.start
+                if self.head is not None:
+                    self.head.reset(si)
             if not active:
                 break
             act = sorted(active)
@@ -313,7 +342,7 @@ class EngineCoder(vc.VllmCoder):
         key = ("spec", R)
         if key in self._graphs:
             return self._graphs[key]
-        dev, eng, D = "cuda", self.eng, self.spec
+        dev, eng, D, head = "cuda", self.eng, self.spec, self.head
         E = D + 1
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
@@ -331,7 +360,10 @@ class EngineCoder(vc.VllmCoder):
             pos = st["pos"][rsl]
             tok = st["tok"][rsl]
             sc = s.clamp(min=0)
-            dr.draft(s, drafts)
+            if head is None:
+                dr.draft(s, drafts)
+            else:
+                drafts.copy_(head.propose(rsl, pos, tok, D))
             x = torch.cat([tok[:, None], drafts], 1).reshape(-1)  # [R * E]
             rpos = (pos[:, None].long() + jj[None]).clamp(max=maxp).to(torch.int32).reshape(-1)
             rslot = rsl.to(torch.int32).repeat_interleave(E)
@@ -350,6 +382,8 @@ class EngineCoder(vc.VllmCoder):
             forced = torch.where(jj[None] < acc[:, None], dnext.view(R, E), tokens[:, None])  # [R, E]
             keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
             g.record(sc.repeat_interleave(E), (nb[:, None] + jj[None]).reshape(-1), forced.reshape(-1), keep.reshape(-1))
+            if head is not None:
+                head.update(rsl, pos, ok, acc, h, tok, forced)
             st["tok"][rsl] = torch.where(ok2, tokens, tok)
             st["pos"][rsl] = torch.where(ok, (pos.long() + acc + ok2.long()).clamp(max=maxp).to(torch.int32), pos)
 

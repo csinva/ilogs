@@ -543,7 +543,7 @@ what v2 changed (<a href="#tab-6">Table 6</a>), <a href="#sec-4">Sec. 4</a> next
 the v4 experiments (<a href="#tab-9">Tables 9</a>-<a href="#tab-13">13</a>), <a href="#sec-7">Sec. 7</a> ilogs-gpu-v5 and
 exact sliding-window attention with sinks and its window sweep (<a href="#tab-14">Tables 14</a>-<a href="#tab-19">19</a>, <a href="#fig-1">Fig. 1</a>), <a href="#sec-8">Sec. 8</a> ilogs-gpu-v6 and v7 with fine-tuned
 models (<a href="#tab-20">Tables 20</a>-<a href="#tab-22">22</a>), <a href="#sec-9">Sec. 9</a> ilogs-gpu-v8, a coder without vLLM (<a href="#tab-23">Tables 23</a>-<a href="#tab-26">26</a>,
-<a href="#fig-2">Fig. 2</a>), <a href="#sec-10">Sec. 10</a> toward ilogs-gpu-v9: speedups that carry over to other data and GPUs (<a href="#tab-27">Tables 27</a>-<a href="#tab-31">31</a>), <a href="#sec-11">Sec. 11</a> next experiments.</li>
+<a href="#fig-2">Fig. 2</a>), <a href="#sec-10">Sec. 10</a> toward ilogs-gpu-v9: speedups that carry over to other data and GPUs (<a href="#tab-27">Tables 27</a>-<a href="#tab-33">33</a>), <a href="#sec-11">Sec. 11</a> next experiments.</li>
 </ul>
 
 <h2 id=sec-1>1. Where the time went in v2</h2>
@@ -632,12 +632,12 @@ name: status and where each went.</caption><thead><tr><th>earlier idea</th><th>s
 <li><b>Faster zip in v8</b> (<a href="#tab-26">Table 26</a>): prefill attention with tiles of more query positions, and one
 fused kernel per layer for the short GEMMs of unzip (about 20% of a step), each checked for exact rows as in
 <a href="#tab-23">Table 23</a>.</li>
-<li><b>ilogs-gpu-v9</b> (<a href="#tab-31">Table 31</a>): lm-0.03 (long segments, 4 KV heads, QAT) on the engine with the
+<li><b>ilogs-gpu-v9</b> (<a href="#tab-33">Table 33</a>): lm-0.03 (long segments, 4 KV heads, QAT) on the engine with the
 quantized KV cache, the per-input vocabulary head and then the learned draft head; measured on the benchmark and the
 held-out parts in the same jobs as v8.</li>
 <li><b>The engine on a MacBook:</b> its kernels are plain Triton with fixed tiles; a Metal or MLX port of the same tile order
 would keep the bytes exact across machines (<code>ilogs-xplat</code> work).</li>
-<li><b><code>vocab-prune</code></b> (<a href="#tab-28">Table 28</a>, <a href="#tab-31">Table 31</a>): code each input over the tokens it uses, with the
+<li><b><code>vocab-prune</code></b> (<a href="#tab-28">Table 28</a>, <a href="#tab-33">Table 33</a>): code each input over the tokens it uses, with the
 LM head and CDF computed over that list; in the engine both sides compute the same rows, so this is exact. Gains 2% to 4%
 ratio before a 4 to 6 KB header, so it pays on inputs larger than 1 MB; about 1.6x fewer matrix FLOPs per token.</li>
 <li><b>Sinks at scale</b> (<a href="#sec-7-4">Sec. 7.4</a>): time sliding window plus sinks on inputs large enough that many

@@ -1,0 +1,11 @@
+{
+ "steps": 300,
+ "slots": 16,
+ "D": 7,
+ "W": 2048,
+ "drafts_compared": 33488,
+ "drafts_equal": 32432,
+ "share_equal": 0.9685,
+ "propose_ms_R64_D7_eager": 2.832,
+ "propose_ms_R512_D7_eager": 6.772
+}

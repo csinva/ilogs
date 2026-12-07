@@ -197,6 +197,142 @@ def tab_zip(n_tab):
             f'<tbody>{rows}</tbody></table>')
 
 
+def _chk(name):
+    f = os.path.join(RES, "v8_engine", f"engine_check_ilogs-lm-0.02_{name}.json")
+    return json.load(open(f)) if os.path.exists(f) else None
+
+
+WIN_CFGS = [("fp8_fuse_split_zq16", "FP8 K and V, all layers global (v8&rsquo;s cache)"),
+            ("fp8_fuse_split_zq16_w1024", "FP8, window 1,024 + 4 sinks on 12 of 14 layers"),
+            ("fp8_fuse_split_zq16_w256", "FP8, window 256 + 4 sinks on 12 of 14 layers"),
+            ("fp8_fuse_split_zq16_w1024_ring256", "FP8, window 1,024, ring cache (T = 3,000, B = 2)"),
+            ("fp8_fuse_split_zq16_w256_ring256", "FP8, window 256, ring cache"),
+            ("fp8v4_fuse_split_zq16", "K FP8 + V 4-bit (scale per 32), all global"),
+            ("fp8v4_fuse_split_zq16_w1024", "K FP8 + V 4-bit, window 1,024")]
+
+
+def tab_win(n_tab):
+    """Engine kernels: windowed layers, ring cache and 4-bit V (engine_check, v4_attn_check)."""
+    ref = _chk(WIN_CFGS[0][0])
+    if ref is None:
+        return ""
+    keys = [(170, 1024), (64, 4096), (32, 16384)]
+    sp = lambda r: {(x["S"], x["P"]): x for x in r["speed"] if x["rows_per_slot"] == 1}  # noqa: E731
+    R = sp(ref)
+    rows = ""
+    for name, lab in WIN_CFGS:
+        r = _chk(name)
+        if r is None:
+            continue
+        S = sp(r)
+        cells = "".join(f"<td>{S[k]['graph_ms']:.2f}{'' if r is ref else dd(S[k]['graph_ms'], R[k]['graph_ms'], 0, higher=False)}</td>"
+                        for k in keys if k in S)
+        mb = S[keys[-1]].get("kv_mb_per_slot")
+        ok_ = r["plain_rows_differing"] == 0 and r["verify_rows_differing"] == 0
+        nll = f"{r['nll_engine']:.3f}" + ("" if r is ref or r["T"] != ref["T"] else dd(r["nll_engine"], ref["nll_engine"], 1, higher=False))
+        rows += (f"<tr{' class=ref' if r is ref else ''}><td>{lab}</td><td>{'0 of ' + format(r['rows_checked'], ',') if ok_ else '<b>differ</b>'}</td>"
+                 f"<td>{nll if r['T'] == ref['T'] else '&ndash;'}</td>{cells}<td>{mb if mb else '&ndash;'}</td></tr>")
+    A = os.path.join(RES, "v9_kv", "v4_attn_check.json")
+    note = ""
+    if os.path.exists(A):
+        a = json.load(open(A))
+        k = "S32_P16384_rows1"
+        note = (f" The 4-bit V kernel alone (<code>data/benchmarks/v4_attn_check.py</code>, one layer, 32 slots at 16,384) takes "
+                f"{a[k]['v4_old_ms']:.2f} ms against {a[k]['fp8_attn_ms']:.2f} ms for FP8 V; four 32-wide dots with the scale "
+                f"folded into p take {a[k]['v4_quarter_ms']:.2f} ms but change bits between zip and unzip tiles "
+                f"({a['w0']['zip_vs_unzip_rows_differing']} rows), so they were dropped.")
+    head = ("<tr><th>KV cache and attention</th><th>rows differing</th><th>NLL (nats)</th>" +
+            "".join(f"<th>{S} slots &times; {P:,}</th>" for S, P in keys) + "<th>MB / slot at 16k</th></tr>")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Engine kernels for the hybrid model, on ilogs-lm-0.02 (not trained '
+            'for windows, so its NLL only shows that the mask acts). Rows differing: zip-layout rows (16-position tiles) against plain '
+            'decode and speculative verify rows, which must be 0 (<code>data/benchmarks/engine_check.py</code>, 4 PairLogs segments of '
+            '600 tokens). NLL: mean teacher-forced loss on those segments; diff to the shaded FP8 row (red = higher). Step columns: one '
+            'decode step (forward + logits, CUDA graph, median of 20) in ms for that many slots at that context, diff in parentheses '
+            '(blue = faster). Windowed rows keep layers 0 and 7 global; the trained hybrid will pick its own global layers. '
+            'The ring cache stores block 0 and the last W + 255 positions of a windowed layer, so a slot needs less memory and more '
+            'slots fit; the same key values are read, so the bits do not change.' + note +
+            ' Jobs 2662942, 2662948 and 2662985 (one H100, about 0.3 GPU-hours).</caption>'
+            f'<thead>{head}</thead><tbody>{rows}</tbody></table>')
+
+
+def tab_win_e2e(n_tab):
+    """End to end: v8 settings with and without windowed layers (results/v9_win)."""
+    V = runs("v9_win")
+    if not V:
+        return ""
+    rows = ""
+    for seg in (8192, 16384, 32768):
+        for p, lab in [("pairlogs", "PairLogsLong"), ("enwik8", "enwik8")]:
+            f, w, g = V.get((p, seg, "v9full")), V.get((p, seg, "v9win1024")), V.get((p, seg, "v9win1024ring"))
+            if not (f and w):
+                continue
+            def cell(r):
+                b = r["batch"]
+                return (f"<td>{b['zip_s']:.1f}{dd(b['zip_s'], f['batch']['zip_s'], 0, higher=False) if r is not f else ''}</td>"
+                        f"<td>{b['unzip_s']:.1f}{dd(b['unzip_s'], f['batch']['unzip_s'], 0, higher=False) if r is not f else ''}</td>")
+            same = "" if not g else (" ring: same bytes" if ratio(g) == ratio(w) and g["batch"]["roundtrip"] else " ring: <b>differs</b>")
+            rows += (f"<tr><td>{lab}</td><td>{seg:,}</td><td>{ratio(f):.2f}</td>{cell(f)}<td>{ratio(w):.2f}</td>{cell(w)}"
+                     f"<td>{f['engine_stats']['slots']} / {w['engine_stats']['slots']}</td>"
+                     f"<td>{'ok' if f['batch']['roundtrip'] and w['batch']['roundtrip'] else '<b>fail</b>'}{same}</td></tr>")
+    rows2 = ""
+    for p, lab in [("code", "code (held out, 4 MB inputs)"), ("mongo", "MongoDB (held out, 4 MB inputs)")]:
+        f, a, b = V.get((p, 8192, "v9full")), V.get((p, 8192, "v9win1024r0")), V.get((p, 8192, "v9win1024r256"))
+        if not (f and a and b):
+            continue
+        rows2 += "<tr>" + f"<td>{lab}</td>" + "".join(
+            f"<td>{r['engine_stats']['slots']}</td><td>{r['batch']['unzip_s']:.1f}{dd(r['batch']['unzip_s'], f['batch']['unzip_s'], 0, higher=False) if r is not f else ''}</td>"
+            for r in (f, a, b)) + f"<td colspan=3>{'same bytes' if ratio(a) == ratio(b) else '<b>differs</b>'}, {'ok' if all(r['batch']['roundtrip'] for r in (f, a, b)) else '<b>fail</b>'}</td></tr>"
+    t2 = ""
+    if rows2:
+        t2 = ('<tr class=sep><td colspan=10></td></tr><tr><th>part, 8,192</th><th colspan=2>all global: slots, unzip s</th>'
+              '<th colspan=2>window, full cache</th><th colspan=2>window, ring cache</th><th colspan=3>ring vs full cache</th></tr>' +
+              rows2)
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> The coder end to end with windowed layers: v8&rsquo;s settings '
+            '(ilogs-lm-0.02, FP8 cache, 3 n-gram drafts, dedup 48/192, hoist 64, <code>--kv-gb 55</code>, one H100) with all 14 '
+            'layers global against windows of 1,024 keys + 4 sinks on 12 layers (0 and 7 global), on the 1 MB parts of report 01 '
+            '(minified). Zip and unzip in s, wall time of the whole part, model load excluded, one run each in the same job; diff '
+            'to all-global (blue = faster). The windowed ratio is lower because lm-0.02 was not trained for windows (the hybrid '
+            'heal is to fix that), so read only the times here. Slots: segments decoded at once (KV memory / per-slot cache). At '
+            '32,768 a 1 MB part has only 51 to 72 segments, so there are more slots than segments and the ring cache cannot help; '
+            'the lower rows use 4 MB held-out inputs, where segments outnumber slots. Jobs 2662951 and 2662985.</caption>'
+            '<thead><tr><th>part</th><th>segment</th><th>ratio</th><th>zip s</th><th>unzip s</th><th>ratio, window</th>'
+            '<th>zip s, window</th><th>unzip s, window</th><th>slots</th><th>round trip</th></tr></thead>'
+            f'<tbody>{rows}{t2}</tbody></table>')
+
+
+def _win_x():
+    """{segment: (min, max) unzip speed-up of windows over all-global} on the 1 MB parts, and the same for zip."""
+    V = runs("v9_win")
+    out = {}
+    for seg in (8192, 16384, 32768):
+        xs = [(V[(p, seg, "v9full")]["batch"]["unzip_s"] / V[(p, seg, "v9win1024")]["batch"]["unzip_s"],
+               V[(p, seg, "v9full")]["batch"]["zip_s"] / V[(p, seg, "v9win1024")]["batch"]["zip_s"])
+              for p in ("pairlogs", "enwik8") if (p, seg, "v9full") in V and (p, seg, "v9win1024") in V]
+        if xs:
+            out[seg] = ((min(u for u, _ in xs), max(u for u, _ in xs)), (min(z for _, z in xs), max(z for _, z in xs)))
+    return out
+
+
+def win_text(t_win, t_e2e):
+    X = _win_x()
+    if not X:
+        return ""
+    span = lambda a: f"{a[0]:.1f}x" if round(a[0], 1) == round(a[1], 1) else f"{a[0]:.1f}x to {a[1]:.1f}x"  # noqa: E731
+    parts = ", ".join(f"{span(u)} at {seg:,}" for seg, (u, _) in X.items())
+    zp = ", ".join(f"{span(z)} at {seg:,}" for seg, (_, z) in X.items())
+    return f"""<p id=sec-10-1><b>Engine side of the hybrid model</b> (<a href="#tab-{t_win}">Table {t_win}</a>,
+<a href="#tab-{t_e2e}">Table {t_e2e}</a>). The finetune session trains a local/global hybrid (most layers see the last 1,024
+keys and 4 sinks: the segment&rsquo;s [EOS] and first 3 tokens; a few layers stay global). The engine now runs such a model with
+the same bits in zip, decode and verify: a new attention kernel (<code>_attn2</code> in <code>ilogs/engine.py</code>) visits key
+block 0 and then only the blocks in the tile&rsquo;s window, and a ring cache keeps only those keys for windowed layers. On
+lm-0.02 as a stand-in (not trained for windows, so its ratio drops and only the times count), windows on 12 of 14 layers make
+unzip {parts} and zip {zp}, and the gap grows with the segment, which is what lets segments grow. A 4-bit V cache is exact
+but slower on the H100: the FP8 attention already runs near memory bandwidth, and unpacking the 4-bit values costs more than
+the bytes it saves, so it stays an option for devices with less bandwidth per FLOP. A bug found on the way and fixed: slot
+offsets in the kernels were 32-bit and overflowed past 256 slots of 8,192 tokens (v8 at 55 GB held 234 slots, so it never hit
+this), which broke the 4-bit runs.</p>"""
+
+
 def tab_plan(n_tab, n_prof, n_kv, n_ctx):
     R = [("<b>Model for long segments</b> (lm-0.03): one joint heal with segment lengths 512 to 32k, multi-domain data, "
           "distillation from long-context teachers, pruned from the base",
@@ -207,11 +343,11 @@ def tab_plan(n_tab, n_prof, n_kv, n_ctx):
           f"unzip attention time is set by layers &times; KV heads &times; key blocks per token, {_share():.0f}% of a step "
           f"(<a href=\"#tab-{n_prof}\">Table {n_prof}</a>)",
           "4 KV heads about 1.5x unzip at 8k; hybrid plus 4 KV heads about 2x at 8k and about equal time at 16k [Fable estimates]",
-          "4 KV heads approved inside lm-0.03. Hybrid: the finetune session measured the base at 32k (job 2662636): windowing all but 4 layers (base layers 1, 11, 16, 21) costs 0.1 to 0.35 nats/token on JSON, code and logs before healing, 6 to 8 global layers about half that, so it needs training; waits for the user&rsquo;s decision"),
+          "4 KV heads approved inside lm-0.03. Hybrid approved by the user (2026-12-07): untrained windowing of all but 4 layers costs 0.1 to 0.35 nats/token at 32k (job 2662636), so it is healed; the engine side runs exactly, with unzip 1.7x to 3.4x faster on the untrained stand-in (<a href=\"#sec-10-1\">Sec. 10.1</a>); the layer cut is being rescanned from the base weights on a multi-domain mix"),
          ("<b>Quantization-aware training</b> (the user&rsquo;s suggestion): K int8 and V int4 cache, int8 weights",
           f"without QAT, K int8 + V int4 costs 0.2% to 0.6% (<a href=\"#tab-{n_kv}\">Table {n_kv}</a>)",
           "22% fewer KV bytes, half the weight bytes (a MacBook reads weights every step); ratio cost expected near 0.1% to 0.3%",
-          "in the last 20% to 30% of the lm-0.03 heal; the integer cross-device model (xplat) is a separate later run"),
+          "K int8 / V FP8 first: the 4-bit V cache runs exactly but slower on the H100 (<a href=\"#sec-10-1\">Sec. 10.1</a>), so V int4 QAT is optional; int8 weights in the last 20% to 30% of the heal"),
          ("<b>Per-input vocabulary head</b>", "rows of the same GEMM, so exact; 7k to 23k of 151,936 tokens per input",
           "cuts each verified row&rsquo;s cost (LM head and CDF): zip GEMMs about -30%, and the prerequisite for drafts to pay",
           "engine work, next"),
@@ -242,12 +378,15 @@ def summary():
     return ("Toward v9 (<a href=\"#sec-10\">Sec. 10</a>): a v8 unzip step is "
             f"{_share():.0f}% attention; lm-0.02 cannot use context past 16k and loses to the base model on held-out code and JSON, "
             "so the next gains come from a model trained for long segments with fewer KV heads and quantization-aware training "
-            "(being trained); zip with 16-position attention tiles is 1.08x to 1.15x faster with the same bytes. ")
+            "(being trained); zip with 16-position attention tiles is 1.08x to 1.15x faster with the same bytes"
+            + (f"; the engine runs the planned local/global hybrid exactly, and windows on 12 of 14 layers make unzip "
+               f"{X[8192][0][0]:.1f}x faster at 8,192-token segments and {X[max(X)][0][0]:.1f}x at {max(X):,} (untrained stand-in, "
+               "times only)" if (X := _win_x()) else "") + ". ")
 
 
 def section(n0, R01):
-    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 4."""
-    t_prof, t_kv, t_ctx, t_zip, t_plan = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 6."""
+    t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_plan = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5, n0 + 6
     sh = _share()
     html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
 <p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
@@ -276,6 +415,9 @@ positions keep the bits and give zip 1.08x to 1.15x with the same bytes; larger 
 {tab_kv(t_kv)}
 {tab_ctx(t_ctx)}
 {tab_zip(t_zip)}
+{win_text(t_win, t_e2e)}
+{tab_win(t_win)}
+{tab_win_e2e(t_e2e)}
 {tab_plan(t_plan, t_prof, t_kv, t_ctx)}
 <p>The finetune session now trains for this plan (the user put it under this session&rsquo;s direction on 2026-12-07): first a
 2,000-step pilot heal of the 14-layer model with segments of 512 to 32k tokens, checked with the context probe of
