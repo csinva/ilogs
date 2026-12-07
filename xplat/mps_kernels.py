@@ -5,6 +5,8 @@ results equal intops.py's bit for bit; test_mps_kernels.py checks that. XPLAT_ME
 normalize_rows: intops.normalize on rows of length d (one threadgroup of 256 threads per row).
 qk_rope: IntModel.qk_norm (normalize to t, gain Q1.14, RoPE Q1.14) per head of 128, read in place from qkv.
 silu_mul: IntModel.silu_mul, read in place from gu.
+lin_n / lin_n32 / lin_u: the integer epilogues of IntModel.lin_n / lin_u, read from the fp32 GEMM output (exact
+  integers below 2^24), written as int64 (int32 for the LM head).
 attn_decode: IntModel.attention for one new token per segment (T = 1) from the int16 cache, in integers: |q|, |k| < 2^15
   and 0 <= P <= 2^16, |v| < 2^15, so every product fits int32 (q k < 2^30, P v <= 2^16 (2^15 - 1) < 2^31); sums are int64.
 """
@@ -185,6 +187,26 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
     out[b * 2048 + (hk * 2 + j) * 128 + i] = o;
 }
 
+// acc fp32 [R, N] -> floor((acc m + 2^(sh-1)) / 2^sh); m, sh [N]
+kernel void lin_n(device const float* acc [[buffer(0)]], device const long* m [[buffer(1)]], device const long* sh [[buffer(2)]],
+                  device long* out [[buffer(3)]], constant long& N [[buffer(4)]], uint k [[thread_position_in_grid]]) {
+    const long c = k % N, e = sh[c];
+    out[k] = fshr((long)acc[k] * m[c] + (1L << (e - 1)), e);
+}
+kernel void lin_n32(device const float* acc [[buffer(0)]], device const long* m [[buffer(1)]], device const long* sh [[buffer(2)]],
+                    device int* out [[buffer(3)]], constant long& N [[buffer(4)]], uint k [[thread_position_in_grid]]) {
+    const long c = k % N, e = sh[c];
+    out[k] = (int)fshr((long)acc[k] * m[c] + (1L << (e - 1)), e);
+}
+// acc fp32 [R, N], s, s0 [R], m, sh [N] -> requant(acc s m, sh - s0)
+kernel void lin_u(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
+                  device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device long* out [[buffer(5)]],
+                  constant long& N [[buffer(6)]], uint k [[thread_position_in_grid]]) {
+    const long r = k / N, c = k % N, e = sh[c] - s0[r];
+    const long p = (long)acc[k] * s[r] * m[c];
+    out[k] = e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e));
+}
+
 // gu [R, 2F] -> out [R, F]; prm = {F}
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
                      device const long* sig [[buffer(2)]], device const long* prm [[buffer(3)]],
@@ -280,4 +302,20 @@ def attn_decode(q, K, V, exp_att, Sx, M, S):
     q = q.contiguous()
     out = torch.empty((B, 1, 2048), dtype=torch.int64, device=q.device)
     lib().attn_decode(q, K, V, exp_att, out, K.shape[1], Sx, M, S, threads=B * 8 * 256, group_size=256)
+    return out
+
+
+def lin_n(acc, m, sh, int32=False):
+    """floor((acc m + 2^(sh - 1)) / 2^sh) for the fp32 GEMM output acc [..., N] (exact integers) on MPS."""
+    acc = acc.contiguous()
+    out = torch.empty(acc.shape, dtype=torch.int32 if int32 else torch.int64, device=acc.device)
+    (lib().lin_n32 if int32 else lib().lin_n)(acc, m, sh, out, acc.shape[-1], threads=acc.numel())
+    return out
+
+
+def lin_u(acc, s, s0, m, sh):
+    """intops.requant(acc * s * m, sh - s0) for the fp32 GEMM output acc [..., N], s, s0 [..., 1] on MPS."""
+    acc = acc.contiguous()
+    out = torch.empty(acc.shape, dtype=torch.int64, device=acc.device)
+    lib().lin_u(acc, s.contiguous(), s0.contiguous(), m, sh, out, acc.shape[-1], threads=acc.numel())
     return out

@@ -135,6 +135,30 @@ def test_attn_decode():
     print(f"ok attn_decode: {n} outputs equal")
 
 
+def test_lin_epilogues():
+    g = torch.Generator().manual_seed(5)
+    n = 0
+    for R, N in ((1, 7), (37, 1024), (130, 3072)):
+        acc = torch.randint(-(1 << 24) + 1, 1 << 24, (R, N), generator=g)
+        acc[0, :3] = torch.tensor([0, (1 << 24) - 1, -(1 << 24) + 1])
+        m = torch.randint(1 << 13, 1 << 30, (N,), generator=g)
+        sh = torch.randint(20, 40, (N,), generator=g)
+        half = torch.ones_like(sh) << (sh - 1)
+        ref = (acc * m + half) >> sh
+        a = MK.lin_n(acc.float().to("mps"), m.to("mps"), sh.to("mps")).cpu()
+        b = MK.lin_n(acc.float().to("mps"), m.to("mps"), sh.to("mps"), int32=True).cpu()
+        assert torch.equal(a, ref) and torch.equal(b, ref.to(torch.int32)), (R, N)
+        s_ = torch.randint(1, 1 << 20, (R, 1), generator=g)
+        s0 = torch.randint(0, 12, (R, 1), generator=g)
+        m2 = torch.randint(1 << 13, 1 << 14, (N,), generator=g)
+        sh2 = torch.randint(0, 50, (N,), generator=g)           # sh - s0 <= 0 on some entries (left shift)
+        ref = O.requant(acc * s_ * m2, sh2 - s0)
+        c = MK.lin_u(acc.float().to("mps"), s_.to("mps"), s0.to("mps"), m2.to("mps"), sh2.to("mps")).cpu()
+        assert torch.equal(c, ref), (R, N)
+        n += 3 * acc.numel()
+    print(f"ok lin_n / lin_n32 / lin_u: {n} values equal")
+
+
 def bench():
     x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
@@ -151,4 +175,5 @@ if __name__ == "__main__":
     test_qk_rope()
     test_silu_mul()
     test_attn_decode()
+    test_lin_epilogues()
     bench()

@@ -181,13 +181,18 @@ class IntModel:
         return out
 
     # ------------------------------------------------------------------ layers
-    def lin_n(self, X, lin):
+    def lin_n(self, X, lin, int32=False):
         """Linear after an RMSNorm: y_Q = floor(acc * m / 2^sh + 1/2)."""
-        return (self.gemm(X, lin.w) * lin.m + lin.half) >> lin.sh
+        if self.metal:
+            return MK.lin_n(torch.matmul(X.to(F32), lin.w.t()), lin.m, lin.sh, int32)
+        y = (self.gemm(X, lin.w) * lin.m + lin.half) >> lin.sh
+        return y.to(torch.int32) if int32 else y
 
     def lin_u(self, x, t, lin):
         """Linear of an un-normalized integer vector: normalize, GEMM, y_Q = round(acc * s * m * 2^(s0 - sh))."""
         X, s, s0 = O.normalize(x, t, self.generic)
+        if self.metal:
+            return MK.lin_u(torch.matmul(X.to(F32), lin.w.t()), s, s0, lin.m, lin.sh)
         return O.requant(self.gemm(X, lin.w) * s * lin.m, lin.sh - s0)
 
     def qk_norm(self, q, G, pos0):
@@ -359,7 +364,7 @@ class IntModel:
         """hid int64 [R, 1024] (forward output rows) -> int32 [R, V] logits in Q.10."""
         out = []
         for i in range(0, hid.shape[0], rows):
-            out.append(self.lin_n(hid[i:i + rows], self.head).to(torch.int32))
+            out.append(self.lin_n(hid[i:i + rows], self.head, int32=True))
         return torch.cat(out) if len(out) > 1 else out[0]
 
     def prefill(self, tokens, cache=None):
