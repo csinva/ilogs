@@ -17,7 +17,7 @@ import argparse, io, os, sys, time
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import intcdf  # noqa: E402
+import intcdf, xfast  # noqa: E402
 from intmodel import IntModel, file_sha256  # noqa: E402
 from xcoder import Encoder, Decoder, TOTAL_BITS  # noqa: E402
 
@@ -61,6 +61,14 @@ def segments(ids, S):
     return [ids[i:i + S] for i in range(0, len(ids), S)]
 
 
+def kv_batch(model, T, batch):
+    """Cap the batch so the KV cache of B segments of T tokens fits XPLAT_KV_GB (default 16) GB. The batch never
+    changes the bytes (segments are independent), only speed and memory."""
+    per_token = 28 * 1024 * (12 if model.attn == "cf32" else 4)
+    budget = float(os.environ.get("XPLAT_KV_GB", "16")) * (1 << 30)
+    return max(1, min(batch, int(budget // (max(T, 1) * per_token))))
+
+
 def zip_tokens(model, ids, S, batch=64):
     return zip_segments(model, segments(ids, S), batch)
 
@@ -68,6 +76,7 @@ def zip_tokens(model, ids, S, batch=64):
 @torch.no_grad()
 def zip_segments(model, segs, batch=64):
     streams = []
+    batch = kv_batch(model, max([len(s) for s in segs] + [1]), batch)
     for b0 in range(0, len(segs), batch):
         chunk = segs[b0:b0 + batch]
         T = max(len(s) for s in chunk)
@@ -93,8 +102,15 @@ def zip_segments(model, segs, batch=64):
     return streams
 
 
+def unzip_tokens(model, streams, lens, S, batch=128):
+    """Vectorized decoder (xfast.py: range decoder and symbol search as tensor ops on the device); same tokens as
+    unzip_tokens_ref."""
+    return xfast.unzip_tokens(model, streams, lens, S, kv_batch(model, max(lens + [1]), batch), START)
+
+
 @torch.no_grad()
-def unzip_tokens(model, streams, lens, S, batch=64):
+def unzip_tokens_ref(model, streams, lens, S, batch=64):
+    """The reference decoder: Python range decoder per segment, full CDF per step."""
     out = []
     for b0 in range(0, len(streams), batch):
         st, ln = streams[b0:b0 + batch], lens[b0:b0 + batch]
@@ -125,7 +141,7 @@ def compress(data, model, S=1024, batch=64):
     return compress_many([data], model, S, batch)[0]
 
 
-def decompress(blob, model, batch=64):
+def decompress(blob, model, batch=128):
     return decompress_many([blob], model, batch)[0]
 
 
@@ -164,7 +180,7 @@ def _parse(blob):
     return S, lens, [f.read(_read_varint(f)) for _ in lens]
 
 
-def decompress_many(blobs, model, batch=64):
+def decompress_many(blobs, model, batch=128):
     """Several containers -> their files; the segments of all of them are decoded in shared lockstep batches."""
     parsed = [_parse(b) for b in blobs]
     lens = [x for _, ln, _ in parsed for x in ln]
@@ -184,8 +200,9 @@ def main():
     ap.add_argument("src"); ap.add_argument("dst")
     ap.add_argument("--segment", type=int, default=1024)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
-    ap.add_argument("--batch", type=int, default=64)
+    ap.add_argument("--batch", type=int, default=None, help="segments per batch (default 64 zip, 128 unzip; capped by XPLAT_KV_GB)")
     a = ap.parse_args()
+    a.batch = a.batch or (64 if a.cmd == "zip" else 128)
     t0 = time.time()
     model = IntModel(a.device, path=os.path.join(model_dir(), "model.safetensors"))
     t1 = time.time()

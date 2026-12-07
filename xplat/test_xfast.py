@@ -87,7 +87,7 @@ def test_model(device, nbytes=1500, S=128):
     text = text.decode("utf-8", "ignore").encode()
     blob = xzip.compress(text, m, S)
     _, lens, streams = xzip._parse(blob)
-    t0 = time.time(); a = xzip.unzip_tokens(m, streams, lens, S); t1 = time.time()
+    t0 = time.time(); a = xzip.unzip_tokens_ref(m, streams, lens, S); t1 = time.time()
     b = xfast.unzip_tokens(m, streams, lens, S); t2 = time.time()
     assert a == b, "tokens differ"
     print(f"ok model: {sum(lens)} tokens, S={S}, {len(lens)} segments; reference unzip {t1 - t0:.1f}s, xfast {t2 - t1:.1f}s")

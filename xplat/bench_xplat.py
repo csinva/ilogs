@@ -49,10 +49,17 @@ def cpu_name():
     return platform.processor()
 
 
+def git_commit():
+    try:
+        return subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], text=True).strip()
+    except Exception:
+        return None
+
+
 def env_info(device):
     e = dict(host=platform.node(), os=f"{platform.system()} {platform.release()}", cpu=cpu_name(),
              cores=os.cpu_count(), torch_threads=torch.get_num_threads(), torch=torch.__version__,
-             python=platform.python_version(), device=device, date=now_et())
+             python=platform.python_version(), device=device, date=now_et(), commit=git_commit())
     if device == "cuda":
         e["gpu"] = torch.cuda.get_device_name(0)
     elif device == "mps":
@@ -70,7 +77,7 @@ def sync(device):
 
 
 def outdir(a):
-    d = os.path.join(RES, f"{a.machine}_{a.device}")
+    d = os.path.join(RES, f"{a.machine}_{a.device}" + (f"_{a.tag}" if a.tag else ""))
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -120,7 +127,7 @@ def cmd_run(a):
             sync(a.device); t0 = time.time()
             blobs = xzip.compress_many(datas, model, S, a.batch)
             sync(a.device); t1 = time.time()
-            outs = xzip.decompress_many(blobs, model, a.batch)
+            outs = xzip.decompress_many(blobs, model, a.unzip_batch)
             sync(a.device); t2 = time.time()
             files = []
             bd = os.path.join(d, "ilx", s, f"S{S}")
@@ -130,7 +137,7 @@ def cmd_run(a):
                 files.append(dict(file=n, bytes=len(x), compressed=len(b), tokens=sum(xzip._parse(b)[1]),
                                   sha256=sha(b), roundtrip=o == x))
             raw, comp = sum(f["bytes"] for f in files), sum(f["compressed"] for f in files)
-            res["rows"][str(S)] = dict(S=S, batch=a.batch, bytes=raw, compressed=comp, ratio=raw / comp,
+            res["rows"][str(S)] = dict(S=S, batch=a.batch, unzip_batch=a.unzip_batch, attn=model.attn, bytes=raw, compressed=comp, ratio=raw / comp,
                                        tokens=sum(f["tokens"] for f in files), zip_s=t1 - t0, unzip_s=t2 - t1,
                                        roundtrip=all(f["roundtrip"] for f in files),
                                        sha256=sha(b"".join(blobs)), files=files, env=env_info(a.device))
@@ -164,7 +171,7 @@ def cmd_cross(a):
                 if not identical or a.decode_all:
                     model = model or load_model(a.device)
                     t0 = time.time()
-                    outs = xzip.decompress_many(theirs, model, a.batch)
+                    outs = xzip.decompress_many(theirs, model, a.unzip_batch)
                     r.update(decoded_here=True, unzip_s=time.time() - t0,
                              roundtrip=all(o == texts[n] for n, o in zip(names, outs)))
                 res[key] = r
@@ -179,7 +186,9 @@ if __name__ == "__main__":
     ap.add_argument("--device", required=True, choices=["cpu", "cuda", "mps"])
     ap.add_argument("--sets", nargs="+", default=SETS)
     ap.add_argument("--S", nargs="+", type=int, default=[256, 512, 1024])
-    ap.add_argument("--batch", type=int, default=64)
+    ap.add_argument("--batch", type=int, default=64, help="zip: segments per prefill batch")
+    ap.add_argument("--unzip-batch", type=int, default=128, help="unzip: segments decoded in lockstep")
+    ap.add_argument("--tag", default="", help="result dir suffix: bench/<machine>_<device>_<tag>")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--decode-all", action="store_true", help="cross: also decode containers identical to ours")
     a = ap.parse_args()
