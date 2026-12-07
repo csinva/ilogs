@@ -1,0 +1,72 @@
+{
+ "model": "ilogs-lm-0.02",
+ "B": 4,
+ "T": 600,
+ "QPT": 8,
+ "kv": "bf16",
+ "plain_rows_differing": 0,
+ "verify_rows_differing": 0,
+ "verify_calls": 144,
+ "rows_checked": 2404,
+ "hf_max_abs_diff": 0.8281,
+ "hf_argmax_agree": 0.9717,
+ "nll_engine": 2.32195,
+ "nll_hf": 2.32177,
+ "nll_engine_all_segments": 2.07884,
+ "speed": [
+  {
+   "S": 170,
+   "P": 1024,
+   "rows_per_slot": 1,
+   "M": 170,
+   "eager_ms": 5.365,
+   "graph_ms": 5.053,
+   "kv_read_gb": 9.99
+  },
+  {
+   "S": 170,
+   "P": 1024,
+   "rows_per_slot": 8,
+   "M": 1360,
+   "eager_ms": 7.833,
+   "graph_ms": 7.465,
+   "kv_read_gb": 10.06
+  },
+  {
+   "S": 170,
+   "P": 256,
+   "rows_per_slot": 1,
+   "M": 170,
+   "eager_ms": 3.241,
+   "graph_ms": 2.579,
+   "kv_read_gb": 2.51
+  },
+  {
+   "S": 170,
+   "P": 256,
+   "rows_per_slot": 8,
+   "M": 1360,
+   "eager_ms": 5.324,
+   "graph_ms": 4.954,
+   "kv_read_gb": 2.57
+  },
+  {
+   "S": 64,
+   "P": 4096,
+   "rows_per_slot": 1,
+   "M": 64,
+   "eager_ms": 7.098,
+   "graph_ms": 6.782,
+   "kv_read_gb": 15.04
+  },
+  {
+   "S": 64,
+   "P": 4096,
+   "rows_per_slot": 8,
+   "M": 512,
+   "eager_ms": 7.964,
+   "graph_ms": 7.559,
+   "kv_read_gb": 15.06
+  }
+ ]
+}

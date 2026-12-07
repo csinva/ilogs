@@ -1,0 +1,98 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "n3": 0
+ },
+ "tag": "v8ffn3x0",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 2,
+  "inputs": 2,
+  "tokens": 597960
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.937586784362793,
+ "slurm_job": "2662509",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "116f1fae28cbb31cf5708e1451f4418700d32ca030e9f9da3dab454ca9bfdff4",
+   "segments": 30,
+   "zipped": 53159,
+   "ratio": 18.686694633081885,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "d4129383ffed656c0e7283098df8623a7432a8a2fb851935a43a0a68bf7866f6",
+   "segments": 31,
+   "zipped": 59205,
+   "ratio": 16.790068406384595,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 61,
+  "zip_s": 5.374017953872681,
+  "unzip_s": 32.765843868255615,
+  "zip_tok_per_s": 117255.65590005263,
+  "unzip_tok_per_s": 19231.429000688422,
+  "zip_mfu": 0.14227177662291524,
+  "unzip_mfu": 0.023334393125203343,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 4.141038179397583,
+  "unzip_gpu_s": 32.60813307762146,
+  "unzip_steps": 6128,
+  "syncs": 383,
+  "slots": 170,
+  "spec": 3
+ }
+}

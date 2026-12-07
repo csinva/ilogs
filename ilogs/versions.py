@@ -61,6 +61,33 @@ VERSIONS = {
                                     gpu_memory_utilization=0.85,
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+    # ilogs-gpu-v5 with the model replaced by ilogs-lm-0.01 (report 01b Sec. 8): a 12-layer prune of Qwen3-0.6B-Base
+    # fine-tuned on agent logs plus FineWeb-Edu and healed with distillation (finetune session; kept layers in its
+    # config.json), FP8 at load as before. Plain unzip is 1.8-2.1x faster than v5 at 2,048-16,384 tokens; the ratio is
+    # lower (PairLogsLong -4 to -10%, enwik8 -15%). Dedup thresholds move to M = 48, near = 192 (better than "auto" with
+    # this model: PairLogsLong +3-4%); hoist, columnar copies, frame2 and speculative unzip (spec 8, n-gram drafter)
+    # stay. n3 pays more here than with v5 (unzip is host-bound: vLLM's scheduler is about 42% of host time), so
+    # n3 = 0.5 is the default; hyperparameters: segment (at most 8,192, the model's training length) and n3. The draft
+    # head (ilogs/gpu_head.py, coder option draft_head) is not part of v6: it cuts rounds 1.25x but costs about 3 ms per
+    # round.
+    "ilogs-gpu-v6": dict(kind="gpu", model="/data20/chandan.singh/models/ilogs-lm-0.01", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.5,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True, dedup=48, dedup_near=192,
+                                    hoist=64, dedup_cols=True, frame2=True, spec_chunk=2 ** 33,
+                                    gpu_memory_utilization=0.85,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="ilogs-lm-0.01@fp8", bench_segment=8192),
+    # ilogs-gpu-v6 with ilogs-lm-0.02 (14 layers, same recipe as 0.01; finetune job 2661480). Being tested
+    # (results/v7_lm002); not final.
+    "ilogs-gpu-v7": dict(kind="gpu", model="/data20/chandan.singh/models/ilogs-lm-0.02", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.5,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True, dedup=48, dedup_near=192,
+                                    hoist=64, dedup_cols=True, frame2=True, spec_chunk=2 ** 33,
+                                    gpu_memory_utilization=0.85,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="ilogs-lm-0.02@fp8", bench_segment=8192),
 }
 
 

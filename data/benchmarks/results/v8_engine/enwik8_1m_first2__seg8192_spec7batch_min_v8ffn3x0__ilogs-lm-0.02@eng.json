@@ -1,0 +1,98 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "n3": 0
+ },
+ "tag": "v8ffn3x0",
+ "spec": 7,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 2,
+  "tokens": 536433
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.8009543418884277,
+ "slurm_job": "2662509",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "a77805158390544fdbf2a0a493c1e8500ea021b81d7a780b16ca843fdbaed6b3",
+   "segments": 33,
+   "zipped": 109959,
+   "ratio": 9.091588683054592,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "842a7e66e9f01dc0ffb0ccdbf8a429f35d612c0a2cbc027b68395385acfddc17",
+   "segments": 34,
+   "zipped": 119286,
+   "ratio": 8.379306875911675,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 67,
+  "zip_s": 6.07066535949707,
+  "unzip_s": 47.461933612823486,
+  "zip_tok_per_s": 88364.77852642519,
+  "unzip_tok_per_s": 11302.384019496922,
+  "zip_mfu": 0.10721712258009122,
+  "unzip_mfu": 0.013713711651563504,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 4.957240343093872,
+  "unzip_gpu_s": 47.31406044960022,
+  "unzip_steps": 6800,
+  "syncs": 425,
+  "slots": 170,
+  "spec": 7
+ }
+}

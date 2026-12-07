@@ -1,0 +1,167 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.85,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": 48,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "spec_chunk": 8589934592,
+  "dedup_near": 192,
+  "n3": 0.25
+ },
+ "tag": "v6n3x025",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "dedup_stats": {
+  "tokens_kept": 1563069,
+  "copies": 1553,
+  "copy_bytes": 7502
+ },
+ "hoist_stats": {
+  "hoisted": 6,
+  "inputs": 6,
+  "tokens": 1800426
+ },
+ "n3_stats": {
+  "uniform_steps": 6606,
+  "n3_steps": 4097,
+  "uniform_segments": 194,
+  "n3_segments": 242,
+  "used": true
+ },
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl",
+  "entire-962c011007c81d7c.jsonl",
+  "entire-f509303d3b318fe5.jsonl",
+  "entire-9eb064acd0634165.jsonl",
+  "entire-5e823f0d2fde4dff.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.01",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.01",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 47.54373598098755,
+ "slurm_job": "2662464",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "9acf8f5e711b95958511863fb0255cba2c37084093b57e4db8f444a21196c2f8",
+   "segments": 37,
+   "zipped": 56980,
+   "ratio": 17.433590733590734,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "20751459f212578b94d32ccf1e55931ba198d36388b3d85de1107ea50909a1a5",
+   "segments": 40,
+   "zipped": 62927,
+   "ratio": 15.796971093489281,
+   "roundtrip": true
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "coded_bytes": 981937,
+   "minified": true,
+   "tokens": 330786,
+   "sha256": "de732cdad1eb9d1f152b5ceeb83dec68bc1a6f297faae4f29d9b61c5917604dd",
+   "segments": 44,
+   "zipped": 91534,
+   "ratio": 10.873675355605567,
+   "roundtrip": true
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "coded_bytes": 985035,
+   "minified": true,
+   "tokens": 353565,
+   "sha256": "00391528e7494cf62a6bf4948e6a13f2cb4359a533aee5b400d317c90e49c14b",
+   "segments": 42,
+   "zipped": 75915,
+   "ratio": 13.119146413752222,
+   "roundtrip": true
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "coded_bytes": 984325,
+   "minified": true,
+   "tokens": 253198,
+   "sha256": "9e115652e4be3f5fd220d915636efc1aeb0f0484f6c8eb819bad8b3ecde22408",
+   "segments": 36,
+   "zipped": 72532,
+   "ratio": 13.579096123090498,
+   "roundtrip": true
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "coded_bytes": 993607,
+   "minified": true,
+   "tokens": 314394,
+   "sha256": "dbe596d455f80bce89d8770ea9bc4645176512d5cda053ab01d1fecb01207fbf",
+   "segments": 43,
+   "zipped": 90700,
+   "ratio": 10.997243660418963,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 6,
+  "tokens": 1882077,
+  "segments": 242,
+  "zip_s": 12.742852687835693,
+  "unzip_s": 75.66915941238403,
+  "zip_tok_per_s": 147696.67719667102,
+  "unzip_tok_per_s": 24872.444924926425,
+  "zip_mfu": 0.17920729285743703,
+  "unzip_mfu": 0.030178901830042175,
+  "roundtrip": true
+ }
+}

@@ -1,0 +1,97 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "v8sg",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 2,
+  "tokens": 536433
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.128563165664673,
+ "slurm_job": "2662531",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "ef1bfe92170d77f2c6db5ca1b651f1a62a8098690497925a7b99173b0d38d33c",
+   "segments": 33,
+   "zipped": 109959,
+   "ratio": 9.091588683054592,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "d8f6dcdb14dc6079fcf8b4f4cdcbe42cde425f516bd73835dd185f2faec89808",
+   "segments": 34,
+   "zipped": 119286,
+   "ratio": 8.379306875911675,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 67,
+  "zip_s": 5.579089403152466,
+  "unzip_s": 34.79881525039673,
+  "zip_tok_per_s": 96150.63700124405,
+  "unzip_tok_per_s": 15415.26618478439,
+  "zip_mfu": 0.11666406916227792,
+  "unzip_mfu": 0.01870406412713981,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 4.41600227355957,
+  "unzip_gpu_s": 34.65661311149597,
+  "unzip_steps": 8192,
+  "slots": 170
+ }
+}
