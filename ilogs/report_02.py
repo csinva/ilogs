@@ -68,6 +68,7 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (0, "il02-draft-smoke / smoke2 (2660201, 2660203)", 274 + 153, 1, "Sec. 6.11 draft head smoke tests, 1 GPU"),
         (2660204, "il02-draft-head", 5804, 8, "Sec. 6.11 general draft head, 7,000 steps"),
         (2660259, "il02-draft-head-d14", 2048, 8, "Sec. 6.11 draft head on the 14-layer trunk, 7,000 steps"),
+        (2661480, "il02-heal-d14-lr1e-4", 9758, 8, "Sec. 6.10 14-layer healing, full data, lr 1e-4"),
         (2661495, "il02-draft-head-lm001", 1841, 8, "Sec. 6.11 draft head on the 12-layer trunk (ilogs-lm-0.01), 7,000 steps"),
         (2661499, "il02-draft-infer-test (and 2661532)", 2 * 240, 1, "Sec. 6.11 draft_infer.py self-tests, 1 GPU")]
 # MFU round 2 (reports/slurm_scripts/il02_ft_mfu.sbatch; forum_swarm + openresearcher, each capped at 300M tokens, 60 steps):
@@ -679,7 +680,8 @@ HEAL_RUNS = [("heal_drop8_kd", 8, "KD", 2659817), ("heal_drop8_ce", 8, "CE only"
              ("heal_iter14_kd", 14, "KD, iterative: 6 more removed from the healed 20-layer model", 2660124),
              ("heal_drop14_kd_long", 14, "KD, 12,000 more steps from the 14-layer run", 2660125),
              ("heal_drop16_kd_big_nowiki_lr3e-5", 16, "KD, full data, lr 3e-5", 2660844),
-             ("heal_drop16_kd_big_nowiki_lr1e-4", 16, "KD, full data, lr 1e-4", 2660845)]
+             ("heal_drop16_kd_big_nowiki_lr1e-4", 16, "KD, full data, lr 1e-4", 2660845),
+             ("heal_drop14_kd_big_nowiki_lr1e-4", 14, "KD, full data, lr 1e-4", 2661480)]
 # per-token matmul weights of Qwen3-0.6B: 28 decoder layers of 15.73M (q 1024x2048, k and v 1024x1024, o 2048x1024, MLP 3 x 1024x3072) plus the 151,936 x 1,024 LM head
 LAYER_W, HEAD_W = 2 * 1024 * 2048 + 2 * 1024 * 1024 + 3 * 1024 * 3072, 151936 * 1024
 speedup = lambda left: (28 * LAYER_W + HEAD_W) / (left * LAYER_W + HEAD_W)  # weight-bound decode step, LM head included [E]
@@ -781,7 +783,12 @@ def prune_section():
                     f" 2.9B FineWeb-Edu tokens: {dv['train_tokens'] / 1e9:.1f}B tokens, of which {dv['steps'] * dv['tokens_per_step'] / 1e9:.1f}B are seen, {dv['steps'] / dv['steps_per_pass']:.2f} passes; FineWeb-Edu after the Wikipedia fix of <a href=\"#sec-3-6\">Sec. 3.6</a>)."
                     f" lr 1e-4 reaches {rel(b):+.1%} on agent logs ({rel(b, 'web'):+.1%} FineWeb-Edu, {rel(b, 'enwik8'):+.1%} enwik8) and beats lr 3e-5 ({rel(a):+.1%})."
                     f" Weight reads per decode step, LM head included, drop {speedup(12):.2f}x for 12 layers against {speedup(14):.2f}x for 14 and {speedup(20):.2f}x for 20 [E];"
-                    f" the 151,936-token LM head is {HEAD_W / (12 * LAYER_W + HEAD_W):.0%} of the weights left at 12 layers, so pruning the vocabulary is the next step for speed.</li>")
+                    f" the 151,936-token LM head is {HEAD_W / (12 * LAYER_W + HEAD_W):.0%} of the weights left at 12 layers, so pruning the vocabulary is the next step for speed.")
+        c = "heal_drop14_kd_big_nowiki_lr1e-4"
+        if c in h:
+            res_txt += (f" The same recipe with 14 layers reaches {rel(c):+.1%} on agent logs ({rel(c, 'web'):+.1%} FineWeb-Edu, {rel(c, 'enwik8'):+.1%} enwik8):"
+                        f" two more layers buy {(h[b]['agent'] - h[c]['agent']) / p['agent']:.1%} of the pilot's bits per byte for {speedup(12) / speedup(14):.2f}x less speed [E].")
+        res_txt += "</li>"
     return f"""<h3 id=sec-6-10>6.10 Layer pruning (round 4)</h3>
 <p>Goal: a much faster coder by removing whole decoder layers. Each layer costs the same matmul FLOPs and KV reads per token and only the
 LM head is shared, so with the LM head counted, a weight-bound decode step is about {speedup(20):.2f}x faster with 20 layers, {speedup(14):.2f}x with 14 and {speedup(12):.2f}x with 12 [E]
