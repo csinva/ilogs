@@ -7,6 +7,8 @@ qk_rope: IntModel.qk_norm (normalize to t, gain Q1.14, RoPE Q1.14) per head of 1
 silu_mul: IntModel.silu_mul, read in place from gu.
 lin_n / lin_n32 / lin_u: the integer epilogues of IntModel.lin_n / lin_u, read from the fp32 GEMM output (exact
   integers below 2^24), written as int64 (int32 for the LM head).
+cdf_search: xfast.search (symbol and CDF interval of one row), one threadgroup per row: the condition cdf[j] <= T is
+  monotone in j, so s = the number of j in [1, V - 1] that meet it, counted over chunks with a prefix scan of their sums.
 attn_decode: IntModel.attention for one new token per segment (T = 1) from the int16 cache, in integers: |q|, |k| < 2^15
   and 0 <= P <= 2^16, |v| < 2^15, so every product fits int32 (q k < 2^30, P v <= 2^16 (2^15 - 1) < 2^31); sums are int64.
 """
@@ -191,6 +193,69 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
     }
 }
 
+// lg int32 [R, V], tab [n], w, off [R] -> s, lo, hi [R]. 1024 threads per row, thread t owns j in [t C, t C + C).
+kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* tab [[buffer(1)]],
+                       device const long* w [[buffer(2)]], device const long* off [[buffer(3)]],
+                       device long* s_out [[buffer(4)]], device long* lo_out [[buffer(5)]], device long* hi_out [[buffer(6)]],
+                       constant long& V [[buffer(7)]], constant long& ntab [[buffer(8)]],
+                       uint row [[threadgroup_position_in_grid]], uint t [[thread_position_in_threadgroup]],
+                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long pre[1024];
+    threadgroup long red[32];
+    threadgroup long Pq[2];
+    device const int* l = lg + (long)row * V;
+    const long C = (V + 1023) / 1024, j0 = (long)t * C, j1 = min(j0 + C, V);
+    int mx = -2147483647 - 1;
+    for (long j = j0; j < j1; j++) mx = max(mx, l[j]);
+    mx = simd_max(mx);
+    if (ln == 0) red[sg] = mx;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) { int m = (int)red[0]; for (uint i = 1; i < 32; i++) m = max(m, (int)red[i]); red[0] = m; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long M = red[0];
+    long sum = 0;
+    for (long j = j0; j < j1; j++) { long d = M - l[j]; sum += tab[d < ntab - 1 ? d : ntab - 1]; }
+    pre[t] = sum;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint o = 1; o < 1024; o <<= 1) {          // inclusive scan
+        long v = t >= o ? pre[t - o] : 0;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        pre[t] += v;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    const long tot = pre[1023];
+    long k = (long)bitlen(tot) - 32; k = k > 0 ? k : 0;
+    const long Cs = tot >> k, Bq = (1L << 30) - 2 * V;
+    const long T = (((off[row] + 1) << 30) - 1) / w[row];
+    long run = t > 0 ? pre[t - 1] : 0; int cnt = 0;   // run = P[j] after adding e_j
+    for (long j = j0; j < j1; j++) {
+        long d = M - l[j]; run += tab[d < ntab - 1 ? d : ntab - 1];
+        const long i = j + 1, r = T - 2 * i + 1;
+        if (i <= V - 1 && r > 0 && (run >> k) * Bq < r * Cs) cnt++;
+    }
+    cnt = simd_sum(cnt);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = cnt;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) { long c = 0; for (uint i = 0; i < 32; i++) c += red[i]; red[0] = c; Pq[0] = 0; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long s = red[0];                            // need P[s - 1] (s >= 1) and P[s]
+    if ((s >= 1 && s - 1 >= j0 && s - 1 < j1) || (s >= j0 && s < j1)) {
+        long run2 = t > 0 ? pre[t - 1] : 0;
+        for (long j = j0; j < j1 && j <= s; j++) {
+            long d = M - l[j]; run2 += tab[d < ntab - 1 ? d : ntab - 1];
+            if (j == s - 1) Pq[0] = run2;
+            if (j == s) Pq[1] = run2;
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) {
+        s_out[row] = s;
+        lo_out[row] = s == 0 ? 0 : ((Pq[0] >> k) * Bq) / Cs + 2 * s;
+        hi_out[row] = ((Pq[1] >> k) * Bq) / Cs + 2 * (s + 1);
+    }
+}
+
 // acc fp32 [R, N] -> floor((acc m + 2^(sh-1)) / 2^sh); m, sh [N]
 kernel void lin_n(device const float* acc [[buffer(0)]], device const long* m [[buffer(1)]], device const long* sh [[buffer(2)]],
                   device long* out [[buffer(3)]], constant long& N [[buffer(4)]], uint k [[thread_position_in_grid]]) {
@@ -323,3 +388,12 @@ def lin_u(acc, s, s0, m, sh):
     out = torch.empty(acc.shape, dtype=torch.int64, device=acc.device)
     lib().lin_u(acc, s.contiguous(), s0.contiguous(), m, sh, out, acc.shape[-1], threads=acc.numel())
     return out
+
+
+def cdf_search(lg, tab, w, off):
+    """xfast.search(lg, tab, w, off) for int32 logits [R, V] on MPS -> (s, lo, hi) int64 [R]."""
+    lg = lg.contiguous()
+    R, V = lg.shape
+    s, lo, hi = (torch.empty(R, dtype=torch.int64, device=lg.device) for _ in range(3))
+    lib().cdf_search(lg, tab, w.contiguous(), off.contiguous(), s, lo, hi, V, tab.shape[0], threads=R * 1024, group_size=1024)
+    return s, lo, hi

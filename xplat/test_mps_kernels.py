@@ -161,6 +161,32 @@ def test_lin_epilogues():
     print(f"ok lin_n / lin_n32 / lin_u: {n} values equal")
 
 
+def test_cdf_search():
+    """Metal cdf_search against xfast.search on CPU, with real logits (one decode step of the model) and offsets at
+    the ends of the window, plus random logits."""
+    import intmodel as IM, xfast
+    m = IM.IntModel("cpu")
+    g = torch.Generator().manual_seed(6)
+    tok = torch.randint(0, 150000, (4, 9), generator=g)
+    hid, _ = m.prefill(tok)
+    lgs = [m.logits(hid.reshape(-1, 1024)),
+           torch.randint(-(1 << 20), 1 << 20, (16, 151669), generator=g, dtype=torch.int64).to(torch.int32)]
+    lgs[1][0] = 0; lgs[1][1, 77] = 1 << 22
+    tab = m.exp_cdf
+    n = 0
+    for lg in lgs:
+        R = lg.shape[0]
+        w = torch.randint(1 << 16, 1 << 32, (R,), generator=g) + 1
+        off = (torch.rand(R, generator=g, dtype=torch.float64) * w.double()).long().clamp(max=w - 1)
+        off[0] = 0; off[1] = w[1] - 1
+        ref = xfast.search(lg, tab, w, off, True)
+        dev = MK.cdf_search(lg.to("mps"), tab.to("mps"), w.to("mps"), off.to("mps"))
+        for a, b, name in zip(dev, ref, ("s", "lo", "hi")):
+            assert torch.equal(a.cpu(), b), name
+        n += R
+    print(f"ok cdf_search: {n} rows equal (s, lo, hi)")
+
+
 def bench():
     x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
@@ -178,4 +204,5 @@ if __name__ == "__main__":
     test_silu_mul()
     test_attn_decode()
     test_lin_epilogues()
+    test_cdf_search()
     bench()
