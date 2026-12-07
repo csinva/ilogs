@@ -131,7 +131,8 @@ def load_classical():
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
          "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8", "cpu_v1": "ilogs-cpu-v1"}
 SINK_COL = "var(--text-1)"  # the sliding-window line: dark and dashed, apart from the version colours (an experiment, not a version)
-COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "v3": "#f2a600", "v4": "#ec4647", "v5": "#00b894", "v6": "#0f4a96", "v7": "#7a2e00", "v8": "#b0127f", "smol": "#ee7fac"}  # Fig. 3's colours; v2: palette violet; v3: palette yellow; v4: palette red; smol: palette magenta; v6, v7: dark steps of blue and orange, v8 (engine): deep magenta (all slots used; validated against their neighbours)
+RAMP = ["#57c558", "#41b144", "#289d2f", "#048918", "#027413", "#015f0d", "#004c08"]  # ilogs-gpu-v1..v7: one green hue, light (old) to dark (new); OKLCH L 0.735 to 0.36 on the hue of palette green #008a17, passes the dataviz validator's ordinal checks on the report surface #f7f7f5
+COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": RAMP[0], **{f"v{k}": RAMP[k - 1] for k in range(2, 8)}, "v8": "#b0127f", "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: the green ramp (Fig. 3's GPU is green); v8 (engine, not a version): deep magenta; smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -319,13 +320,14 @@ def figure(S, gpu_only=False):
         if not gpu_only and kind not in ("classical", "cpu") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
-            pt.update(gord=u, group=("sink",), glabel=None if not gpu_only else "v5 + window", gcolor=SINK_COL, gdash=True)
-        elif gpu_only:  # Fig. 2: one line per segment length through the versions, labelled once with the length
+            pt.update(gord=u, group=("sink",), glabel=None, gcolor=SINK_COL, gdash=True)
+        elif gpu_only and kind == "spec":  # speculative unzip rings: v1's colour, no line, no label (legend)
+            pt["label"] = None if ok else pt["label"]
+        elif gpu_only:  # Fig. 2: one line per colour (version), through its segment lengths from longest to shortest, unlabelled (legend)
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
-            smol = kind == "smol"
-            order = (1 if "FP8" in label else 0) if smol else {"gpu": 0, "spec": 1, "v2": 2, "v3": 3, "v4": 4, "v5": 5, "v6": 6, "v7": 7, "v8": 8}[kind]
-            pt.update(gord=order, group=("smol" if smol else "qwen", sg), glabel=f"{sg:,}" + ("" if ok else " (round trip failed)"),
-                      gcolor=COL["smol"] if smol else "var(--text-3)", gdash=smol)
+            fp8 = kind == "smol" and "FP8" in label
+            pt.update(gord=-sg, group=(kind, fp8), glabel=None if ok else label + " (round trip failed)",
+                      gcolor=pt["color"], gdash=fp8)
         pts.append(pt)
     if not pts:
         return ""
@@ -336,7 +338,7 @@ def figure(S, gpu_only=False):
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (() if gpu_only else (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
-                               (f"{GPU_NAME} on one H100, segments in one batch", COL["gpu"]),
+                               (f"ilogs-gpu-v1 ({GPU_NAME} on one H100, segments in one batch)", COL["gpu"]),
                                ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])) +
                                ((("ilogs-gpu-v3 (same model and bytes)", COL["v3"]),) if any(p["color"] == COL["v3"] for p in pts) else ()) +
                                ((("ilogs-gpu-v4 (v3 + dedup, same model)", COL["v4"]),) if any(p["color"] == COL["v4"] for p in pts) else ()) +
@@ -345,7 +347,7 @@ def figure(S, gpu_only=False):
                                ((("ilogs-gpu-v7 (fine-tuned 14-layer model, under test)", COL["v7"]),) if any(p["color"] == COL["v7"] for p in pts) else ()) +
                                ((("engine: v7 without vLLM (not yet a version)", COL["v8"]),) if any(p["color"] == COL["v8"] for p in pts) else ()) +
                                ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
-                               ((("SmolLM2-135M on one H100 (bf16 and FP8)", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
+                               ((("SmolLM2-135M on one H100 (bf16" + ("; FP8: dashed line" if gpu_only else " and FP8") + ")", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("star") for p in pts):
         leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 '<svg width="13" height="13" viewBox="-6.5 -6.5 13 13"><polygon points="' + STAR + '" fill="var(--text-2)" fill-opacity="0.6"/></svg>'
@@ -364,7 +366,10 @@ def figure(S, gpu_only=False):
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
-                'Lines join the rows of one segment length, from ilogs-gpu-v1 (labelled with the segment length) through v2, v3, v4 and v5 (gray, Qwen3-0.6B-Base) and on to v6 and v7 (fine-tuned models), a dark dashed line (an experiment, not a version) through v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip time) or from bf16 to FP8 (dashed magenta, SmolLM2-135M); hover for values.</div>' + body)
+                'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
+                'unzip) to the shortest (512 tokens); the numbered versions go from light (ilogs-gpu-v1) to dark green (the newest). The dark dashed line '
+                '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
+                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
