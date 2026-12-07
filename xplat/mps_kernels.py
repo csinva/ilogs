@@ -1239,10 +1239,11 @@ def gemm_hx(hx):
 
 
 def _gemm_h(A, B, C, M, N, K):
-    """Tile choice: 8 x 16 on one simdgroup for M <= 16 (more threadgroups), 64 x 32 on 2 up to 256 rows, else on 1."""
+    """Tile choice (timed on the M5 Max): 8 x 16 on one simdgroup for M <= 16, or M <= 64 with N <= 1024 (more
+    threadgroups: o / down at M = 21 14 / 21 us vs 22 / 34), 64 x 32 on 2 simdgroups up to 256 rows, else on 1."""
     L = lib_t()
-    tm, tn, sg, f = (8, 16, 1, L.gemm_h_tiny) if M <= 16 else (64, 32, 2, L.gemm_h_small) if M <= 256 else \
-        (64, 32, 1, L.gemm_h_large)
+    tm, tn, sg, f = (8, 16, 1, L.gemm_h_tiny) if M <= 16 or (M <= 64 and N <= 1024) else \
+        (64, 32, 2, L.gemm_h_small) if M <= 256 else (64, 32, 1, L.gemm_h_large)
     f(A, B, C, M, N, K, threads=[N // tn * 32 * sg, (M + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
 
 
