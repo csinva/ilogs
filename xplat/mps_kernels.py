@@ -461,6 +461,103 @@ kernel void gemm_lin_n32(GEMM_ARGS, device int* out [[buffer(7)]], GEMM_IDS) {
     GEMM_I16(out[mm * N + n] = (int)fshr((long)a * mul[n] + (1L << (sh[n] - 1)), sh[n]))
 }
 // gu [R, 2F] -> out [R, F]; prm = {F}
+// ---- fused layer kernels (fewer launches per step; each is the composition of the kernels above, same integers)
+inline long lin_n_val(float a, long m, long sh) { return fshr((long)a * m + (1L << (sh - 1)), sh); }
+inline long silu_val(long g, long u, device const long* sig) {
+    const long a = g < 0 ? -g : g;
+    long idx = a >> 6;
+    if (idx > 1024) idx = 1024;
+    const long fr = idx >= 1024 ? 0 : (a & 63);
+    const long s0 = sig[idx];
+    long sg = s0 + fshr((sig[idx + 1] - s0) * fr + 32, 6);
+    if (g < 0) sg = 65536 - sg;
+    return fshr(fshr(g * sg + (1L << 15), 16) * u + (1L << 11), 12);
+}
+
+// qkv GEMM output acc fp32 [R, 4096] (R = B T rows) -> lin_n -> q heads: qk_rope -> q int64 [R, 16, 128];
+// k heads: qk_rope -> int16 cache Kc; v heads: clamp -> Vc. One threadgroup of 128 per (row, head of 32).
+kernel void qkv_fused(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
+                      device long* qout [[buffer(3)]], device short* Kc [[buffer(4)]], device short* Vc [[buffer(5)]],
+                      device const long* Gq [[buffer(6)]], device const long* Gk [[buffer(7)]],
+                      device const short* cs [[buffer(8)]], device const short* sn [[buffer(9)]],
+                      constant long& T [[buffer(10)]], constant long& pos0 [[buffer(11)]], constant long& t [[buffer(12)]],
+                      constant long& maxlen [[buffer(13)]], constant long& vlim [[buffer(14)]],
+                      uint g [[threadgroup_position_in_grid]], uint i [[thread_position_in_threadgroup]]) {
+    threadgroup long red[128];
+    threadgroup long Xs[128];
+    threadgroup long shv[2];
+    const long r = g / 32, hd = g % 32, c = hd * 128 + i;
+    const long x = lin_n_val(acc[r * 4096 + c], mul[c], shf[c]);
+    const long b = r / T, pos = pos0 + r % T;
+    if (hd >= 24) {                                   // v
+        Vc[((b * maxlen + pos) * 8 + (hd - 24)) * 128 + i] = (short)(x > vlim ? vlim : (x < -vlim ? -vlim : x));
+        return;
+    }
+    red[i] = x < 0 ? -x : x;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = 64; w > 0; w >>= 1) {
+        if (i < w) red[i] = red[i] > red[i + w] ? red[i] : red[i + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (i == 0) { long bb = bitlen(red[0]) - 18; shv[0] = bb > 0 ? bb : 0; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long xs = fshr(x, shv[0]);
+    red[i] = xs * xs;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = 64; w > 0; w >>= 1) {
+        if (i < w) red[i] += red[i + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (i == 0) shv[1] = (t << 30) / (isqrt(red[0]) + 1);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long X = fshr(xs * shv[1] + (1L << 29), 30);
+    Xs[i] = fshr(X * (hd < 16 ? Gq[i] : Gk[i]) + (1L << 13), 14);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const uint j = i & 63;
+    const long cc = cs[pos * 64 + j], sv = sn[pos * 64 + j];
+    const long a = Xs[j], bb = Xs[j + 64];
+    const long y = i < 64 ? fshr(a * cc - bb * sv + (1L << 13), 14) : fshr(bb * cc + a * sv + (1L << 13), 14);
+    if (hd < 16) qout[(r * 16 + hd) * 128 + i] = y;
+    else Kc[((b * maxlen + pos) * 8 + (hd - 16)) * 128 + i] = (short)y;
+}
+
+// lin_u_res then normalize the new residual row: xo = clamp(x + requant(acc s m, sh - s0)) [R, N], and
+// X fp32, sn, s0n = normalize(xo, t). One threadgroup of 256 per row.
+kernel void lin_u_res_norm(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
+                           device const long* mul [[buffer(3)]], device const long* shf [[buffer(4)]], device const long* x [[buffer(5)]],
+                           device long* xo [[buffer(6)]], device float* X [[buffer(7)]], device long* sn [[buffer(8)]],
+                           device long* s0n [[buffer(9)]], constant long& N [[buffer(10)]], constant long& sat [[buffer(11)]],
+                           constant long& t [[buffer(12)]],
+                           uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                           uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    for (long c = tid; c < N; c += 256) {
+        const long k = row * N + c, e = shf[c] - s0[row];
+        const long p = (long)acc[k] * s[row] * mul[c];
+        long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
+        xo[k] = y > sat ? sat : (y < -sat ? -sat : y);
+    }
+    threadgroup_barrier(mem_flags::mem_device);
+    normalize_row<float>(xo, X, sn, s0n, N, t, row, tid, sg, ln, red);
+}
+
+// gu GEMM output acc fp32 [R, 2F] -> lin_n -> silu_mul -> h [R, F] (scratch) -> X fp32, s, s0 = normalize(h, t).
+kernel void gu_silu_norm(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
+                         device const long* sig [[buffer(3)]], device long* h [[buffer(4)]], device float* X [[buffer(5)]],
+                         device long* s_out [[buffer(6)]], device long* s0_out [[buffer(7)]], constant long& F [[buffer(8)]],
+                         constant long& t [[buffer(9)]],
+                         uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                         uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    for (long c = tid; c < F; c += 256) {
+        const long gg = lin_n_val(acc[row * 2 * F + c], mul[c], shf[c]);
+        const long u = lin_n_val(acc[row * 2 * F + F + c], mul[F + c], shf[F + c]);
+        h[row * F + c] = silu_val(gg, u, sig);
+    }
+    threadgroup_barrier(mem_flags::mem_device);
+    normalize_row<float>(h, X, s_out, s0_out, F, t, row, tid, sg, ln, red);
+}
+
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
                      device const long* sig [[buffer(2)]], device const long* prm [[buffer(3)]],
                      uint k [[thread_position_in_grid]]) {
@@ -650,3 +747,42 @@ def gemm_lin_n(X, W16, mul, sh, int32=False):
     out = torch.empty((*X.shape[:-1], W16.shape[0]), dtype=torch.int32 if int32 else torch.int64, device=X.device)
     return _gemm(lib().gemm_lin_n32 if int32 else lib().gemm_lin_n, X, W16, mul, sh, out)
 
+
+
+def qkv_fused(acc, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim):
+    """acc fp32 [B, T, 4096] (qkv GEMM output) -> q int64 [B, T, 16, 128]; writes K, V into the int16 cache at pos0..
+    Same integers as lin_n + qk_rope + kv_put."""
+    B, T, _ = acc.shape
+    acc = acc.contiguous()
+    q = torch.empty((B, T, 16, 128), dtype=torch.int64, device=acc.device)
+    lib().qkv_fused(acc, mul, sh, q, Kc, Vc, Gq, Gk, cos, sin, T, pos0, t, Kc.shape[1], vlim,
+                    threads=B * T * 32 * 128, group_size=128)
+    return q
+
+
+def lin_u_res_norm(acc, s, s0, mul, sh, x, sat, t):
+    """(x_new, X fp32, s, s0): x_new = lin_u_res(acc, s, s0, mul, sh, x, sat), then normalize(x_new, t, f32=True)."""
+    acc = acc.contiguous()
+    shape, N = acc.shape, acc.shape[-1]
+    R = acc.numel() // N
+    xo = torch.empty(shape, dtype=torch.int64, device=acc.device)
+    X = torch.empty(shape, dtype=torch.float32, device=acc.device)
+    sn = torch.empty(R, dtype=torch.int64, device=acc.device)
+    s0n = torch.empty(R, dtype=torch.int64, device=acc.device)
+    lib().lin_u_res_norm(acc, s.contiguous(), s0.contiguous(), mul, sh, x.contiguous(), xo, X, sn, s0n, N, sat, t,
+                         threads=R * 256, group_size=256)
+    return xo, X, sn.view(*shape[:-1], 1), s0n.view(*shape[:-1], 1)
+
+
+def gu_silu_norm(acc, mul, sh, sig, t):
+    """(X fp32 [..., F], s, s0) = normalize(silu_mul(lin_n(acc)), t, f32=True) for the gu GEMM output acc [..., 2F]."""
+    acc = acc.contiguous()
+    F = acc.shape[-1] // 2
+    shape = (*acc.shape[:-1], F)
+    R = acc.numel() // (2 * F)
+    h = torch.empty(shape, dtype=torch.int64, device=acc.device)
+    X = torch.empty(shape, dtype=torch.float32, device=acc.device)
+    s = torch.empty(R, dtype=torch.int64, device=acc.device)
+    s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
+    lib().gu_silu_norm(acc, mul, sh, sig, h, X, s, s0, F, t, threads=R * 256, group_size=256)
+    return X, s.view(*shape[:-1], 1), s0.view(*shape[:-1], 1)

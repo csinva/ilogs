@@ -364,6 +364,8 @@ class IntModel:
         K = self.kern
         x = self.emb[tokens.to(self.dev)].to(I64)
         mm = lambda X, lin: torch.matmul(X, lin.w.t())
+        if self.metal and os.environ.get("XPLAT_LAYER_FUSE", "1") != "0":
+            return self._forward_metal(x, cache, pos0, T, mm)
         for l, p in enumerate(self.layers):
             X, _, _ = K.normalize(x, self.t_dm, f32=True)
             qkv = K.lin_n(mm(X, p["qkv"]), p["qkv"].m, p["qkv"].sh)
@@ -382,6 +384,25 @@ class IntModel:
         cache.len = pos0 + T
         X, _, _ = K.normalize(x, self.t_dm)
         return X
+
+    def _forward_metal(self, x, cache, pos0, T, mm):
+        """_forward_fused on MPS with the layer kernels of mps_kernels (qkv_fused, lin_u_res_norm, gu_silu_norm): 10
+        launches per layer (4 GEMMs, qkv epilogue + RoPE + cache write, attention, normalize, two residual epilogues
+        that also normalize the new row, gate/up epilogue + SiLU + normalize). Same integers."""
+        X, _, _ = MK.normalize(x, self.t_dm, f32=True)
+        for l, p in enumerate(self.layers):
+            q = MK.qkv_fused(mm(X, p["qkv"]), p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], self.cos, self.sin,
+                             cache.K[l], cache.V[l], pos0, self.TQ, self.VLIM)
+            if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
+                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+            else:
+                o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
+            Xo, s_, s0 = MK.normalize(o, self.t_o, f32=True)
+            x, X, _, _ = MK.lin_u_res_norm(mm(Xo, p["o"]), s_, s0, p["o"].m, p["o"].sh, x, SAT, self.t_dm)
+            Xh, s_, s0 = MK.gu_silu_norm(mm(X, p["gu"]), p["gu"].m, p["gu"].sh, self.sig, self.t_ff)
+            x, X, _, _ = MK.lin_u_res_norm(mm(Xh, p["down"]), s_, s0, p["down"].m, p["down"].sh, x, SAT, self.t_dm)
+        cache.len = pos0 + T
+        return X.to(I64)          # = normalize(x, t_dm): fp32 holds these integers exactly
 
     def _forward(self, tokens, cache):
         """tokens int64 [B, T] at positions cache.len .. cache.len + T - 1. Returns the final normalized hidden state
