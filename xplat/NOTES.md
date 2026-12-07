@@ -1,0 +1,189 @@
+# xplat handoff notes (cross-platform bit-exact ilogs coder for Qwen3-0.6B-Base)
+
+Written 2026-12-07 by the session "ilogs-main-mac" so another agent can continue. Read this whole file first.
+
+## 1. The ask (user's words, 2026-12-06)
+
+"I want a version of your compression that works perfectly across systems, including linux and mac just for this
+qwen model. This is hard I know, because of gpu determinism but I want you (in consultation with Fable) to solve this
+problem. ... It's okay to slightly sacrifice compression ratio in order to make this perfectly deterministic."
+
+Later (2026-12-07): "Yes, write this as 03_xcompatibility" -> the user approved a new report named
+`reports/03_xcompatibility.html` (generator script needed, see Sec. 7). It is NOT written yet.
+
+## 2. Rules and permissions specific to this work (on top of ilogs/AGENTS.md and ~/.claude/AGENTS.md)
+
+- **Worktree exception**: the global rule says never use git worktrees, but the user explicitly approved one for this
+  work: `/data20/chandan.singh/worktrees/ilogs-xplat`, branch `xplat` (of the repo `/data/chandan.singh/misc/ilogs`,
+  branched from main at 30d9da4). Keep ALL xplat code, results and the 03 report here. Do not merge into main unless
+  the user asks.
+- **Do not touch paths owned by the other session "ilogs-main"** (in the main checkout): the sink-window sweep
+  (slurm 2660669/2660670, `results/sink_sweep/job{1,2}`), report 01b Sec. 7 (`ilogs/report_01b_v5.py`), the
+  dedup_window change (`ilogs/dedup.py`, `native/dedup.c`, the rebuilt `_native` .so, `vllm_coder.py`
+  dedup_window/attn_sink), `ilogs/attn_sink.py`, `long_bench_table.py`'s v5 block. Slurm job names for this work:
+  start with `il03-` (report 03) and never `il01b-sweep*`; use your own OUT dirs.
+- **Mac**: `ssh -p 2222 home@localhost` (a tunnel to the user's MacBook Pro: Apple M5 Max, 18 cores, 48 GB,
+  macOS 27.2.1). The user's ~/.ssh/config has `Host mac` but reading ~/.ssh is permission-denied, so always use the
+  explicit form. `scp -P 2222 ... home@localhost:ilogs-xplat/...`. **Install / write only under `~/ilogs-xplat` on
+  the Mac** (user's rule).
+- Bash (incl. ssh/scp) is allowed without prompts (`"Bash"` in `permissions.allow` of ~/.claude/settings.json).
+- Job rules (ilogs AGENTS.md): ask before >1 node or >~4 node-hours; P4 priority; `--exclude=voyage-gpu-[1-2]`;
+  check running jobs hourly; times in ET.
+- `/data` is nearly full: big files go to `/data20/chandan.singh/`.
+
+## 3. Design (format "ilogs-int-v1", designed with Fable, agent af60579b0781f6577)
+
+Determinism problem: float GPU kernels differ across devices (reduction order, fused ops, exp/log libm). Solution:
+make the whole model integer-valued so every device computes the same integers.
+
+- **GEMMs**: weights and activations are integers stored in fp32; activations are L2-normalized (integer
+  normalize) and weight rows scaled so ||x||_2 * ||w_row||_2 <= 2^24. By Cauchy-Schwarz every partial sum of the
+  dot product is an integer of magnitude <= 2^24, hence exact in fp32 in ANY summation order. So cuBLAS, MPS,
+  Accelerate, MKL all give bit-identical results (TF32 must be off on CUDA; the model sets that).
+  Checked by `xplat/gemm_exact_check.py`: 10M outputs per backend at the bound, 0 mismatches on numpy, torch-cpu,
+  torch-cuda (H100), torch-mps, mlx-cpu; **mlx-gpu had 159 mismatches -> do not use MLX GPU**; a 2^27 control breaks
+  every backend (shows the test is sensitive).
+- **Everything else**: int64 torch ops only: add, multiply, arithmetic shift (rounding = add-half-then-shift),
+  floor division of non-negative by positive, table lookups. No float exp/sqrt/pow/log at run time; tables (RoPE
+  cos/sin Q1.14, sigmoid Q0.16, attention exp, CDF exp) are built once on Linux and shipped inside the model file.
+- **Attention**: QK^T and PV are integer matmuls; on CPU/CUDA done in fp64 (exact: bounds < 2^53), on MPS (no fp64)
+  split into 8-bit halves so each fp32 matmul stays under 2^24 (`mm_qk`, `mm_pv` "split" mode). Softmax:
+  e = exp table[(max - acc) * M >> S], P = (e * floor(2^44 / E) + 2^27) >> 28.
+- **Division on MPS**: int64 division is not trusted there, so `intops.idiv(generic=True)` takes an fp32 guess,
+  refines with integer residuals, corrects +-1, then VERIFIES with integers (fallback: a bitwise loop). A float guess
+  can never change a result, only cost time.
+- **KV cache** int16. **Logits** int32 in Q.10. **CDF** (`intcdf.py`): integer, total 2^30, 2-count floor for every
+  token, built from the exp_cdf table; `k = bitlen(C) - 32`.
+- **Range coder** (`xcoder.py`): pure Python, 32-bit, Witten-Neal-Cleary renormalization, interval scaled by
+  `(c * width) >> 30` (no float64 as in the main ilogs coder).
+- **Ratio cost vs fp32 HF model** (`xplat/results/ratio_int_v1.json`, 10,240 tokens each, `test_int.py ratio`):
+  enwik8 3.47784 vs 3.47772 bits/token (+0.004%); agent JSON 2.29339 vs 2.29273 (+0.029%); KL 0.00088
+  bits/token; argmax flips 1.5%.
+
+## 4. Files (all in /data20/chandan.singh/worktrees/ilogs-xplat/xplat/)
+
+| File | What |
+|---|---|
+| `gemm_exact_check.py` | fp32 GEMM exactness check under the 2^24 bound, all backends on the machine; prints mismatches (no JSON yet) |
+| `build_int_model.py` (Fable) | builds the integer model from HF Qwen3-0.6B-Base -> `/data20/chandan.singh/models/ilogs-int-v1/model.safetensors` (1.83 GB) + `.sha256` + `build_report.json`. Run on Linux only, once. |
+| `intops.py` (Fable, edited) | bitlen, rshift_round, requant, idiv, isqrt, normalize, selftest; **new: defer()/failed()/_bad() deferred checks; isqrt from an fp32 sqrt guess + 1 Newton step; idiv(qbits=) sets refinement rounds** |
+| `intmodel.py` (Fable, edited) | `IntModel(device, path=<file>, check=False, attn=None, generic=None, verify_sha=False)`; `new_cache(B, max_len)`, `forward(tokens[B,T], cache)` -> int64 hidden [B,T,1024], `logits(hid)` -> int32 [R,V], `prefill`, `step(tokens[B], cache)` -> logits [B,V]; attrs `exp_cdf`, `generic`, `dev`, `stat`. **new: forward() wraps _forward() with deferred checks + redo** |
+| `intcdf.py` (Fable) | `cdf_rows(logits, tab, generic)` -> int64 [R, V+1]; `bounds_rows(logits, tokens, tab, generic)` -> (lo, hi) |
+| `test_int.py` (Fable, edited) | `hash` / `tests` / `ratio` (`--device cpu|cuda|mps`); **new test_deferred_redo** |
+| `xcoder.py` (mine) | portable range coder (Encoder / Decoder.window / take / decode) |
+| `test_xcoder.py` (mine) | integer-only random CDF round trip; both platforms print `round trip ok 7562 bytes; sha256 d7724ade67ea8e55` |
+| `xzip.py` (mine) | the compressor CLI (Sec. 5) |
+| `prof_step.py` | per-step time split (forward / logits / cdf / search): `python xplat/prof_step.py <device> xplat` |
+| `scripts/int_cuda.sbatch` | slurm job: enroot vLLM 0.31 container, mounts /data20, runs gemm check + test_int hash + tests on cuda (job name ilx-int-cuda; **rename to il03-... for new jobs**; log dir /data/chandan.singh/misc/ilogs/reports/slurm_scripts/slurm_logs/) |
+| `results/ratio_int_v1.json` | ratio cost (Sec. 3) |
+| `results/t8k.txt` | the 8,000-byte test input (head of data/sample_texts/pairlogs_cursor.jsonl) |
+
+Model dir `/data20/chandan.singh/models/ilogs-int-v1/` also holds `tokenizer.json` (Qwen3 tokenizer, copied from the
+HF snapshot `/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/*/`).
+Env var `ILOGS_INT_MODEL` overrides the model dir (needed on the Mac).
+
+**Expected hashes (must match on every device)**:
+- model sha256 `db4acf6b5ee0b39603d86a9bf871a3acf3567ebc8c6d79d9fc529693e64704e3`
+- logits sha256 `87f026f511ccc79bae769d5b82a665d802fd2092548c2f5086bf3852b369586c`
+- bounds sha256 `fd5e02b4d8bbe1465675106966abe6f696b768682f8a9e3fff2261cbfe0c31d9`
+
+## 5. xzip (the compressor)
+
+Container `ILX1`: MAGIC b"ILX1" + model sha256[:8] + varint(S) + varint(n tokens) + per segment varint(len) + stream.
+Text -> tokens (tokenizer.json; zip refuses text whose tokenizer round trip fails) -> segments of S tokens, each coded
+independently with only the start token `<|endoftext|>` (151643) as context. Zip: one prefill per batch of up to 64
+segments (padding with START after the end; causal so no effect). Unzip: all segments of a batch in lockstep with
+`model.step`, CDF on device, search `s = ((cdf * w) >> 30 <= off).sum(1) - 1` on device, then `Decoder.take`.
+No minify / hoist / dedup (the ilogs v5 preprocessing) yet.
+
+```
+python xplat/xzip.py zip  IN OUT [--segment 1024] [--device cpu|cuda|mps] [--batch 64]
+python xplat/xzip.py unzip IN OUT [--device ...]
+```
+
+## 6. How to run things
+
+Linux (login node CPU; no project venv, use uv):
+```
+cd /data20/chandan.singh/worktrees/ilogs-xplat
+export ILOGS_INT_MODEL=/data20/chandan.singh/models/ilogs-int-v1
+uv run --no-project --with torch,numpy,safetensors,tokenizers python xplat/test_int.py hash --device cpu
+uv run --no-project --with torch,numpy,safetensors,tokenizers python xplat/test_int.py tests --device cpu
+uv run --no-project --with torch,numpy,safetensors,tokenizers python xplat/xzip.py zip xplat/results/t8k.txt $CLAUDE_JOB_DIR/tmp/t8k.ilx --segment 512 --device cpu
+```
+Linux H100: `sbatch xplat/scripts/int_cuda.sbatch` (edit the bash -c line; inside the container use `python3`, the
+container has torch 2.13 + tokenizers; GPU nodes cannot reach the Mac).
+
+Mac layout `~/ilogs-xplat/`: `bin/uv`, `python/`, `cache/`, `venv/` (Python 3.12, torch 2.15 with MPS, mlx 0.32.5,
+numpy, transformers, safetensors, tokenizers 0.23.3), `hf/` (Qwen3-0.6B-Base, for the ratio test), `repo/xplat/`
+(a COPY of the xplat code, not a git checkout: re-scp files after every edit), `models/ilogs-int-v1/`
+(model.safetensors, .sha256, build_report.json, tokenizer.json), test files `t8k.txt`, `t8k.ilx`, `t8k.mac.ilx` ...
+```
+scp -q -P 2222 xplat/*.py home@localhost:ilogs-xplat/repo/xplat/
+ssh -p 2222 home@localhost 'cd ~/ilogs-xplat && export ILOGS_INT_MODEL=$HOME/ilogs-xplat/models/ilogs-int-v1 && venv/bin/python repo/xplat/test_int.py hash --device mps'
+```
+Pitfall: `export` the env var in the ssh command; `VAR=x cmd1 && cmd2` only sets it for cmd1.
+
+## 7. Results so far (all verified in-session)
+
+Cross-device model check: identical logits/bounds hashes on Linux CPU (176 cores), H100 (slurm 2661195,
+torch 2.13), Mac CPU and Mac MPS (torch 2.15); `tests` pass on all four (prefill == decode, batch invariance,
+attention paths, CDF, and now deferred redo on Linux CPU, Mac CPU, Mac MPS; deferred redo not yet run on CUDA).
+
+xzip round trips on t8k.txt (8,000 bytes, 2,421 tokens), cmp identical every time:
+
+| zip on | S | ratio | unzip on | compressed sha256 |
+|---|---|---|---|---|
+| Linux CPU | 512 | 12.945 | Linux CPU, Mac CPU (52.7 s), Mac MPS (256 s, before the speedup) | 5825ec0d... |
+| Mac MPS (2.4 s), Mac CPU (5.4 s) | 512 | 12.945 | - | 5825ec0d... (identical to Linux) |
+| Mac MPS (3.4 s) | 1024 | 14.440 | Linux CPU (264.9 s) | 219b7460... |
+| Linux CPU (47.2 s) | 1024 | 14.440 | - | 219b7460... (identical to Mac) |
+
+(Times exclude model load; one run each; Linux = login node CPU, shared, noisy.)
+
+Decode speed work (2026-12-07, commit 5a57a1f), time per decode step, B = 1 / B = 4, from `prof_step.py`:
+- Mac MPS forward: 479 / 485 ms -> deferred checks 252 / 275 -> fp32-guess isqrt 109 / 128 -> qbits 91 / 114 ms.
+  Hash unchanged after each change.
+- Mac CPU before: 31 / 79 ms; Linux CPU before: 73 / 163 ms (not re-measured after the changes; the changes matter
+  mostly for MPS because CPU uses native int64 division and host syncs are cheap there).
+- Cause of the remaining 91 ms on MPS: ~79k tiny elementwise kernels per forward (torch profiler), GPU-execution
+  bound. `torch.compile` of normalize on MPS was 34x SLOWER (14.6 ms vs 0.43 ms) -> rejected.
+  Unzip time is about S * step time per batch (all segments in lockstep), so S = 1024 on MPS is ~95 s now.
+
+## 8. Next steps (in order)
+
+1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
+   run `test_int.py hash/tests` + an xzip round trip on H100 (`il03-` job, ~20 min, 1 GPU).
+2. **Benchmark script** `xplat/bench_xplat.py` (not written): per (machine, device), for each dataset set of
+   `data/benchmarks/datasets.py` (proposed: loghub-10k, swe_chat-10k, pairlogs-10k, enwik8-10k; per AGENTS.md one
+   result file per set: `xplat/results/bench/<machine>_<device>/<set>.json`, skip existing) and S in
+   {256, 512, 1024}: zip time, unzip time, ratio, compressed sha256, round-trip ok; plus the gemm check result and
+   the logits/bounds hashes (make gemm_exact_check.py and test_int.py hash emit JSON). Then cross-decode: unzip the
+   other machines' files (copied over scp) and record ok. The report checks that compressed sha256 agree across all
+   machines. Keep it small: unzip on Linux login CPU is ~0.07-0.16 s/step.
+   Compare ratios to ilogs-gpu-v5 / v1 numbers in report 01 Table 1 for the same sets if they exist (read
+   `data/benchmarks/results/`), noting xplat has no minify/hoist/dedup and uses shorter segments.
+3. **Report `reports/03_xcompatibility.html`** in the worktree, generated by `xplat/report_03.py` that reads the
+   results JSON and reruns `reports/make_index.py` (add a CARDS entry for 03 there). Follow ilogs/AGENTS.md report
+   rules exactly (summary box with numbers, ul.lead, numbered sections 1 Background / 2 Experiment design /
+   3 Results / 4 Analysis / 5 Next steps, numbered tables with captions, ratio not size, zip/unzip time table,
+   Computational cost and Reproducibility details at the bottom, theme.css, render with Playwright
+   `PLAYWRIGHT_BROWSERS_PATH=/data20/chandan.singh/cache/ms-playwright` and look at the screenshot). Content: design
+   (Sec. 3 here), GEMM exactness table per backend, hash agreement table per device, ratio cost table, round-trip
+   matrix, timing table, speedup history, limitations (pure-Python range coder, no preprocessing, MPS kernel count).
+   Also the user's memory rules: results also go in an HTML report; compression as ratio; expandables open next to
+   their arrow.
+4. **Speed** (after the report): fuse elementwise int ops on MPS (custom Metal kernel via
+   `torch.mps.compile_shader`, or fewer ops in normalize/silu/requant), vectorize the Python range coder (numpy or
+   a small C extension built per platform; must stay integer-only), batch more segments per lockstep step.
+5. Optional: add ilogs preprocessing (minify, hoist, dedup: deterministic CPU code) in front of xzip for the ratio.
+
+## 9. Lessons / pitfalls
+
+- numpy float pow/exp differ between Linux and Mac: test inputs and anything in the format must be integer-only.
+- mlx GPU matmul is not exact under the bound; use torch MPS.
+- Pass the model FILE path to IntModel (`.../model.safetensors`), not the dir ("OSError: No such device").
+- Compare files only at the same segment length (a 554 vs 618 byte "mismatch" was S = 1024 vs 512).
+- Fable's original output is in `/home/chandan.singh/.claude/jobs/2bfe386c/tmp/fable_xplat/` (job dirs get cleaned;
+  the worktree copies are authoritative).
+- Memory file: `~/.claude/projects/-data-chandan-singh/memory/ilogs-xplat.md`.
