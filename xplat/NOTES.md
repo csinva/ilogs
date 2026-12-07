@@ -197,6 +197,45 @@ Speed (all exact, same logits/bounds hash, all tests ok on Mac CPU + MPS); MPS s
 - t8k MPS unzip 64.1 -> 17.6 s (S = 512), 136.7 -> 36.7 s (S = 1024). CPU: step 654 -> 464 ms at B = 64.
 Next: fused Metal kernels for qk_norm + RoPE, silu_mul, requant / lin epilogues, softmax; time cf32 on CUDA.
 
+## 7d. MPS kernels round 2, 2026-12-07 (Mac only, verified; commits 0ed9f50 .. 0b105c8)
+
+All exact: same model/logits/bounds hashes, `test_int.py tests` and `test_xfast.py --model` pass on MPS, and
+`test_mps_kernels.py` compares every kernel with the torch / CPU reference (edge cases: zero rows, table knots,
+aligned q = k = 2895 so q.k = 128 * 2895^2 just under 2^30, Sx up to 1536, offsets at the window ends).
+`mps_kernels.py` now has: normalize_rows(_f) (fp32 output for GEMM inputs; simd reductions, int64 sums by 32-bit
+shuffles), qk_rope, kv_put (RoPE'd K + clamped V straight into the int16 cache), silu_mul, lin_n / lin_n32 / lin_u /
+lin_u_res (epilogues read the fp32 GEMM output; lin_u_res adds the residual and clamps), attn_decode, softmax_c,
+cdf_search, div_floor. New attention mode **`mtl`** (MPS default when Metal is on): int16 cache (1/3 of cf32),
+decode attention in one kernel (a simdgroup per key; q.k partial sums are over a subset of dims so
+|.| <= ||q|| ||k|| < 2^30 by Cauchy-Schwarz and int32 simd_sum is exact; P.v in int64), prefill attention with the
+cf32 fp32 GEMMs but scores -> P in one kernel (`attention_p`). `_forward_mtl` is the fused forward (~15 launches per
+layer). `cdf_search`: s = number of j in [1, V-1] with cdf[j] <= T (monotone), counted per chunk after a prefix scan
+of chunk sums; then two exact divisions. Memory: KV budget on MPS = min(16 GiB, 30% of
+`torch.mps.recommended_max_memory()`), allocator cache freed per batch (S = 1024 unzip at batch 128 hit Metal OOM).
+
+MPS step (prof_fast.py, 256 keys of context; measured while the Mac CPU bench ran, so noisy upper bounds):
+
+| commit | change | B=64 ms | B=128 ms |
+|---|---|---|---|
+| 47725d2 | (before) | 64.4 | - |
+| 0ed9f50 | qk_rope, silu_mul kernels | 61.1 | 142.9 |
+| 077e3af | mtl: int16 cache + Metal decode attention | 43.5 | 66.2 |
+| e567168 | lin epilogue kernels | 40.2 | 61.9 |
+| 033cc46 | attn_decode v2 (simdgroup per key) | 30.4 | 43.9 |
+| c261a18 | cdf_search kernel (4.7 -> 1.0 ms at B=128) | 28.3 | 40.4 |
+| 00f2027 | _forward_mtl fused forward (B=1 14.9 -> 11.3 ms) | 27.1 | 43.6 |
+
+Zip prefill (loghub S=1024, 19,900 tokens): 13.2 -> 5.9 s with attention_p. Bench rows (scratch run, files
+byte-identical to the first mac_mps run): loghub zip / unzip S=256 11.4/114.3 -> 6.2/7.6 s, S=512 13.7/171.2 ->
+6.6/12.2 s, S=1024 19.7/335.9 -> 7.7/22.7 s; swe_chat S=1024 6.7/187.3 -> 5.0/16.2 s.
+Small sets have few segments (loghub S=1024: 21), so unzip = S steps at small B: the per-step floor (~9-11 ms at
+B=1: ~420 launches, MPS matmul ~21 us each, normalize ~13 us) now matters most. The `mac_mps_v2` dir only has
+loghub S=256/512 (its S=1024 unzip hit the OOM) and is superseded; rerun as v3 when the Mac is quiet. The v2 CPU run
+overlapped this MPS work, so its times are not clean either.
+Ideas next: fewer launches (fuse normalize into the preceding epilogue where a row fits one threadgroup; one kernel
+for silu + normalize; logits GEMM + epilogue), Metal bounds kernel for zip (bounds_rows 0.7 s of 7.7), more segments
+per step for small inputs is impossible without shorter S (ratio cost), CPU path still cf32 (unchanged).
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
