@@ -366,7 +366,8 @@ def section(n0, n_fig, R01):
         sp = [x[2] for x in full]; dr = [100 * (x[3] - 1) for x in full]
         eng = (f"Without vLLM, the engine of <a href=\"#sec-9\">Sec. 9</a> unzips the full benchmark {min(sp):.2f}x to "
                f"{max(sp):.2f}x faster than vLLM with the same model in the same jobs, at {min(dr):+.1f}% to {max(dr):+.1f}% "
-               f"ratio (<a href=\"#tab-{t['full']}\">Table {t['full']}</a>)")
+               f"ratio; zip is {min(x[4] for x in full):.2f}x to {max(x[4] for x in full):.2f}x as fast, slowest at long segments "
+               f"(<a href=\"#tab-{t['full']}\">Table {t['full']}</a>)")
     else:
         eng = (f"Without vLLM, the engine of <a href=\"#sec-9\">Sec. 9</a> writes the same ratio as vLLM within 0.4% and, on the "
                f"first 2 inputs, unzips 1.36x to 1.70x faster at equal ratio (<a href=\"#tab-{t['sub']}\">Table {t['sub']}</a>); "
@@ -434,6 +435,10 @@ plain unzip 1.04x to 1.11x faster; speculative unzip 1.05x faster at 8,192 token
 1.7x faster unzip at each setting; the number of drafts changes only the speed (2 are best at 2,048 tokens, 2 or 3 at 8,192; 7 are slowest), and speculation
 pays mainly through eq-rounds, which costs ratio: at 2,048 tokens without eq-rounds it is slower than plain unzip. The full benchmark in the
 same jobs: <a href="#tab-{t['full']}">Table {t['full']}</a> and <a href="#fig-{n_fig}">Fig. {n_fig}</a>.</li>
+<li><b>Zip is slower at long segments:</b> the engine&rsquo;s zip attention reads every key once per tile of 8 query
+positions, about L / 8 times per segment of L tokens, and its large-M GEMMs use the slower chunked kernels; next step: prefill
+tiles of more positions, which should keep the bits (as larger GEMM tiles did) and must be checked like
+<a href="#tab-{t['check']}">Table {t['check']}</a>.</li>
 </ul>
 {tab_check(t['check'])}
 <details class=more><summary>GEMM kernels with the same bits for every row count (<a href="#tab-{t['gemm']}">Table {t['gemm']}</a>)</summary>
