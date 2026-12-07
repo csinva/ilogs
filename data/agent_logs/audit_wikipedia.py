@@ -27,6 +27,7 @@ MARKERS = {
     "uses_material": re.compile(r"(uses|contains) material from the Wikipedia article", re.I),
     "retrieved_from": re.compile(r"Retrieved from \"?https?://\w+\.wikipedia\.org", re.I),
     "wiki_link": re.compile(r"\bwikipedia\.org/wiki/", re.I),
+    "other_attribution": re.compile(r"content from Wikipedia|from the Wikipedia article|Wikipedia contributors", re.I),
     "licence_note": re.compile(r"Wikipedia[^.\n]{0,80}Creative Commons Attribution-ShareAlike|licensed under CC BY-SA[^.\n]{0,60}Wikipedia", re.I),
 }
 
