@@ -128,6 +128,8 @@ def test_attn_decode():
             V = torch.randint(-32767, 32768, (B, maxlen, 8, 128), generator=g).to(torch.int16)
             K[0, :Sx // 2] = K[0, 0]                     # ties in the max
             V[-1] = 32767
+            q[-1, 0, :2] = 2895; K[-1, :, :1] = 2895       # aligned: score 128 2895^2 just under 2^30
+            q[-1, 0, 2] = -2895; K[-1, 1::2, 1] = -2895
             ref = IM.IntModel.attention(ns, q, K[:, :Sx], V[:, :Sx], Sx - 1, M, S)
             dev = MK.attn_decode(q.to("mps"), K.to("mps"), V.to("mps"), expm, Sx, M, S)
             assert torch.equal(dev.cpu(), ref), (B, maxlen, Sx, M, S)

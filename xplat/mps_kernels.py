@@ -120,71 +120,75 @@ kernel void qk_rope(device const long* qkv [[buffer(0)]], device long* out [[buf
     out[(long)row * 128 + i] = i < 64 ? fshr(a * c - b * sv + (1L << 13), 14) : fshr(b * c + a * sv + (1L << 13), 14);
 }
 
-// Decode attention, one threadgroup of 256 threads per (b, kv head hk), query heads 2 hk + j (j = 0, 1).
+// Decode attention, one threadgroup of 512 threads (16 simdgroups) per (b, kv head hk), query heads 2 hk + j (j = 0, 1).
 // q [B, 16, 128] int64; K, V int16 [B, maxlen, 8, 128]; keys 0 .. Sx - 1 (Sx <= ATT_MAXS); out [B, 2048] int64.
+// Scores: a simdgroup per key, lane l holds dims 4l .. 4l + 3; every partial sum of q . k is a sum over a subset of
+// dims, so |.| <= ||q|| ||k|| < 2^30 (Cauchy-Schwarz) and int32 (simd_sum) is exact. P . V: 4 key slices x 128 dims,
+// int64 sums (sum P <= 2^16 + Sx/2 can exceed 2^31 / 2^15).
 #define ATT_MAXS 1536
 kernel void attn_decode(device const long* q [[buffer(0)]], device const short* K [[buffer(1)]],
                         device const short* V [[buffer(2)]], device const long* exp_att [[buffer(3)]],
                         device long* out [[buffer(4)]], constant long& maxlen [[buffer(5)]], constant long& Sx [[buffer(6)]],
                         constant long& M [[buffer(7)]], constant long& S [[buffer(8)]],
-                        uint g [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
-    threadgroup long sc[2][ATT_MAXS];
-    threadgroup int qs[2][128];
-    threadgroup long red[2][256];
+                        uint g [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                        uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int sc[2][ATT_MAXS];
+    threadgroup long red[2][512];
     const long b = g / 8, hk = g % 8;
-    qs[tid >> 7][tid & 127] = (int)q[(b * 16 + hk * 2 + (tid >> 7)) * 128 + (tid & 127)];
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    long m0 = -(1L << 62), m1 = -(1L << 62);
-    for (long s = tid; s < Sx; s += 256) {
-        device const short* kp = K + ((b * maxlen + s) * 8 + hk) * 128;
-        long a0 = 0, a1 = 0;
-        for (int i = 0; i < 128; i += 4) {
-            short4 k4 = *(device const short4*)(kp + i);
-            int4 k = int4(k4);
-            a0 += (long)(qs[0][i] * k.x) + (long)(qs[0][i + 1] * k.y) + (long)(qs[0][i + 2] * k.z) + (long)(qs[0][i + 3] * k.w);
-            a1 += (long)(qs[1][i] * k.x) + (long)(qs[1][i + 1] * k.y) + (long)(qs[1][i + 2] * k.z) + (long)(qs[1][i + 3] * k.w);
-        }
-        sc[0][s] = a0; sc[1][s] = a1;
-        m0 = a0 > m0 ? a0 : m0; m1 = a1 > m1 ? a1 : m1;
+    const int4 q0 = int4(q[(b * 16 + hk * 2) * 128 + 4 * ln], q[(b * 16 + hk * 2) * 128 + 4 * ln + 1],
+                         q[(b * 16 + hk * 2) * 128 + 4 * ln + 2], q[(b * 16 + hk * 2) * 128 + 4 * ln + 3]);
+    const int4 q1 = int4(q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln], q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln + 1],
+                         q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln + 2], q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln + 3]);
+    device const short* kb = K + (b * maxlen * 8 + hk) * 128 + 4 * ln;
+    for (long s = sg; s < Sx; s += 16) {
+        const int4 k = int4(*(device const short4*)(kb + s * 1024));
+        const int a0 = simd_sum(q0.x * k.x + q0.y * k.y + q0.z * k.z + q0.w * k.w);
+        const int a1 = simd_sum(q1.x * k.x + q1.y * k.y + q1.z * k.z + q1.w * k.w);
+        if (ln == 0) { sc[0][s] = a0; sc[1][s] = a1; }
     }
-    red[0][tid] = m0; red[1][tid] = m1;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint w = 128; w > 0; w >>= 1) {
-        if (tid < w) {
-            red[0][tid] = red[0][tid] > red[0][tid + w] ? red[0][tid] : red[0][tid + w];
-            red[1][tid] = red[1][tid] > red[1][tid + w] ? red[1][tid] : red[1][tid + w];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    m0 = red[0][0]; m1 = red[1][0];
+    int m0 = -(1 << 30) - 1, m1 = -(1 << 30) - 1;
+    for (long s = tid; s < Sx; s += 512) { m0 = max(m0, sc[0][s]); m1 = max(m1, sc[1][s]); }
+    m0 = simd_max(m0); m1 = simd_max(m1);
+    if (ln == 0) { red[0][sg] = m0; red[1][sg] = m1; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    long e0 = 0, e1 = 0;
-    for (long s = tid; s < Sx; s += 256) {
-        long d0 = m0 - sc[0][s], d1 = m1 - sc[1][s];
+    m0 = (int)red[0][0]; m1 = (int)red[1][0];
+    for (uint w = 1; w < 16; w++) { m0 = max(m0, (int)red[0][w]); m1 = max(m1, (int)red[1][w]); }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    int e0 = 0, e1 = 0;                          // sum of e <= Sx 2^15 < 2^31
+    for (long s = tid; s < Sx; s += 512) {
+        long d0 = (long)m0 - sc[0][s], d1 = (long)m1 - sc[1][s];
         d0 = d0 < 2147483647L ? d0 : 2147483647L; d1 = d1 < 2147483647L ? d1 : 2147483647L;
         long i0 = (d0 * M) >> S, i1 = (d1 * M) >> S;
-        long x0 = exp_att[i0 < 4095 ? i0 : 4095], x1 = exp_att[i1 < 4095 ? i1 : 4095];
+        const int x0 = (int)exp_att[i0 < 4095 ? i0 : 4095], x1 = (int)exp_att[i1 < 4095 ? i1 : 4095];
         sc[0][s] = x0; sc[1][s] = x1;
         e0 += x0; e1 += x1;
     }
-    red[0][tid] = e0; red[1][tid] = e1;
+    e0 = simd_sum(e0); e1 = simd_sum(e1);
+    if (ln == 0) { red[0][sg] = e0; red[1][sg] = e1; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint w = 128; w > 0; w >>= 1) {
-        if (tid < w) { red[0][tid] += red[0][tid + w]; red[1][tid] += red[1][tid + w]; }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
+    long E0 = 0, E1 = 0;
+    for (uint w = 0; w < 16; w++) { E0 += red[0][w]; E1 += red[1][w]; }
+    const long r0 = (1L << 44) / E0, r1 = (1L << 44) / E1;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (long s = tid; s < Sx; s += 512) {
+        sc[0][s] = (int)(((long)sc[0][s] * r0 + (1L << 27)) >> 28);
+        sc[1][s] = (int)(((long)sc[1][s] * r1 + (1L << 27)) >> 28);
     }
-    const long r0 = (1L << 44) / red[0][0], r1 = (1L << 44) / red[1][0];
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (long s = tid; s < Sx; s += 256) {
-        sc[0][s] = (sc[0][s] * r0 + (1L << 27)) >> 28;
-        sc[1][s] = (sc[1][s] * r1 + (1L << 27)) >> 28;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const uint j = tid >> 7, i = tid & 127;
+    const uint sl = tid >> 7, i = tid & 127;
     device const short* vp = V + (b * maxlen * 8 + hk) * 128 + i;
-    long o = 0;
-    for (long s = 0; s < Sx; s++) o += (long)((int)sc[j][s] * (int)vp[s * 1024]);
-    out[b * 2048 + (hk * 2 + j) * 128 + i] = o;
+    long o0 = 0, o1 = 0;
+    for (long s = sl; s < Sx; s += 4) {
+        const int v = vp[s * 1024];
+        o0 += (long)(sc[0][s] * v); o1 += (long)(sc[1][s] * v);
+    }
+    red[0][tid] = o0; red[1][tid] = o1;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid < 256) {
+        const uint j = tid >> 7;
+        out[b * 2048 + (hk * 2 + j) * 128 + i] = red[j][i] + red[j][128 + i] + red[j][256 + i] + red[j][384 + i];
+    }
 }
 
 // acc fp32 [R, N] -> floor((acc m + 2^(sh-1)) / 2^sh); m, sh [N]
@@ -301,7 +305,7 @@ def attn_decode(q, K, V, exp_att, Sx, M, S):
     B = q.shape[0]
     q = q.contiguous()
     out = torch.empty((B, 1, 2048), dtype=torch.int64, device=q.device)
-    lib().attn_decode(q, K, V, exp_att, out, K.shape[1], Sx, M, S, threads=B * 8 * 256, group_size=256)
+    lib().attn_decode(q, K, V, exp_att, out, K.shape[1], Sx, M, S, threads=B * 8 * 512, group_size=512)
     return out
 
 
