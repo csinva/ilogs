@@ -11,6 +11,13 @@ import torch
 
 I64 = torch.int64
 _THR = {}
+try:
+    try:
+        from . import mps_kernels as _mk
+    except ImportError:
+        import mps_kernels as _mk
+except Exception:  # no MPS support in this torch build: torch ops everywhere
+    _mk = None
 _DEFER = None  # when a list: verification failures are appended as device bool tensors instead of checked on the host
 
 
@@ -120,7 +127,10 @@ def normalize(x, t, generic=None):
     """Integer L2 normalization of the last axis. Returns X, s, s0 with
          x' = x >> s0  (s0 = max(0, bitlen(max|x|) - 18), so |x'| < 2^18),  s = isqrt(sum x'^2) + 1  (> ||x'||),
          X_i = floor(x'_i * floor(t 2^30 / s) / 2^30 + 1/2),   hence  ||X||_2 <= t + sqrt(d) / 2,
-       and x ~= X * s * 2^s0 / t."""
+       and x ~= X * s * 2^s0 / t.
+       On MPS this is one Metal kernel (mps_kernels.py, same integers) unless XPLAT_METAL=0."""
+    if _mk is not None and _mk.enabled(x.device):
+        return _mk.normalize(x, t)
     m = x.abs().amax(-1, keepdim=True)
     s0 = (bitlen(m) - 18).clamp(min=0)
     xs = x >> s0
