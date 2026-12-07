@@ -149,11 +149,12 @@ kernel void qk_rope(device const long* qkv [[buffer(0)]], device long* out [[buf
     out[(long)row * 128 + i] = i < 64 ? fshr(a * c - b * sv + (1L << 13), 14) : fshr(b * c + a * sv + (1L << 13), 14);
 }
 
-// Decode attention, one threadgroup of 512 threads (16 simdgroups) per (b, kv head hk), query heads 2 hk + j (j = 0, 1).
+// Decode attention, one threadgroup of 512 threads (16 simdgroups) per (b, kv head hk), query heads 2 hk + j.
 // q [B, 16, 128] int64; K, V int16 [B, maxlen, 8, 128]; keys 0 .. Sx - 1 (Sx <= ATT_MAXS); out [B, 2048] int64.
 // Scores: a simdgroup per key, lane l holds dims 4l .. 4l + 3; every partial sum of q . k is a sum over a subset of
-// dims, so |.| <= ||q|| ||k|| < 2^30 (Cauchy-Schwarz) and int32 (simd_sum) is exact. P . V: 4 key slices x 128 dims,
-// int64 sums (sum P <= 2^16 + Sx/2 can exceed 2^31 / 2^15).
+// dims, so |.| <= ||q|| ||k|| < 2^30 (Cauchy-Schwarz) and int32 (simd_sum) is exact. P . V: 4 key slices x 128 dims;
+// P = 256 ph + pl with ph = P >> 8 and pl = P & 255, summed in int32 over blocks of <= 256 keys per thread (sum ph v <
+// (2^8 + 1) 2^15 and |sum pl v| <= 255 (2^15 - 1) 256 < 2^31: exact), each block added to an int64 sum.
 #define ATT_MAXS 1536
 kernel void attn_decode(device const long* q [[buffer(0)]], device const short* K [[buffer(1)]],
                         device const short* V [[buffer(2)]], device const long* exp_att [[buffer(3)]],
@@ -164,10 +165,9 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
     threadgroup int sc[2][ATT_MAXS];
     threadgroup long red[2][512];
     const long b = g / 8, hk = g % 8;
-    const int4 q0 = int4(q[(b * 16 + hk * 2) * 128 + 4 * ln], q[(b * 16 + hk * 2) * 128 + 4 * ln + 1],
-                         q[(b * 16 + hk * 2) * 128 + 4 * ln + 2], q[(b * 16 + hk * 2) * 128 + 4 * ln + 3]);
-    const int4 q1 = int4(q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln], q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln + 1],
-                         q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln + 2], q[(b * 16 + hk * 2 + 1) * 128 + 4 * ln + 3]);
+    device const long* q0p = q + (b * 16 + hk * 2) * 128 + 4 * ln;
+    const int4 q0 = int4(q0p[0], q0p[1], q0p[2], q0p[3]);
+    const int4 q1 = int4(q0p[128], q0p[129], q0p[130], q0p[131]);
     device const short* kb = K + (b * maxlen * 8 + hk) * 128 + 4 * ln;
     for (long s = sg; s < Sx; s += 16) {
         const int4 k = int4(*(device const short4*)(kb + s * 1024));
@@ -208,15 +208,23 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
     const uint sl = tid >> 7, i = tid & 127;
     device const short* vp = V + (b * maxlen * 8 + hk) * 128 + i;
     long o0 = 0, o1 = 0;
-    for (long s = sl; s < Sx; s += 4) {
-        const int v = vp[s * 1024];
-        o0 += (long)(sc[0][s] * v); o1 += (long)(sc[1][s] * v);
+    for (long s0 = sl; s0 < Sx; s0 += 4 * 256) {   // <= 256 keys per thread per block: int32 sums exact
+        int h0 = 0, l0 = 0, h1 = 0, l1 = 0;
+        const long se = min(Sx, s0 + 4 * 256);
+        for (long s = s0; s < se; s += 4) {
+            const int v = vp[s * 1024], p0 = sc[0][s], p1 = sc[1][s];
+            h0 += (p0 >> 8) * v; l0 += (p0 & 255) * v;
+            h1 += (p1 >> 8) * v; l1 += (p1 & 255) * v;
+        }
+        o0 += (long)h0 * 256 + l0; o1 += (long)h1 * 256 + l1;
     }
     red[0][tid] = o0; red[1][tid] = o1;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (tid < 256) {
         const uint j = tid >> 7;
-        out[b * 2048 + (hk * 2 + j) * 128 + i] = red[j][i] + red[j][128 + i] + red[j][256 + i] + red[j][384 + i];
+        long o = 0;
+        for (uint k = 0; k < 4; k++) o += red[j][k * 128 + i];
+        out[b * 2048 + (hk * 2 + j) * 128 + i] = o;
     }
 }
 
