@@ -1,0 +1,133 @@
+{
+ "set": "pairlogs-10k",
+ "machine": "linux",
+ "device": "cuda",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "bytes": 20000,
+   "compressed": 2424,
+   "ratio": 8.250825082508252,
+   "tokens": 6236,
+   "zip_s": 0.8522911071777344,
+   "unzip_s": 37.56091117858887,
+   "roundtrip": true,
+   "sha256": "42c8b7cff77b2f9120c3e5aaea5c9eb555e74c9e3878df728bd18c7635ef972b",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 871,
+     "tokens": 2979,
+     "sha256": "4be20446ca5679864944c187302ab66d48c96176f664cd0a2c6aaaef2bb1da2e",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1553,
+     "tokens": 3257,
+     "sha256": "bbb2f6e924584c55f22ea2b9b8c8e27d9088d4fa52ce53ec81cf66405d2b5974",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-15.eu-iceland1-a.compute.internal",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 8,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cuda",
+    "date": "2026-12-07 12:44 ET",
+    "gpu": "NVIDIA H100 80GB HBM3"
+   }
+  },
+  "512": {
+   "S": 512,
+   "batch": 64,
+   "bytes": 20000,
+   "compressed": 2106,
+   "ratio": 9.49667616334283,
+   "tokens": 6236,
+   "zip_s": 0.9220595359802246,
+   "unzip_s": 74.67664813995361,
+   "roundtrip": true,
+   "sha256": "af8667f7d0a6d395ae0d3b2205a8407edcc52d2f8113180ab34065bc3a4f93be",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 673,
+     "tokens": 2979,
+     "sha256": "e9a40634139427fe7699632bf8b34f3332c900188ad9af75d481073a06c7d3aa",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1433,
+     "tokens": 3257,
+     "sha256": "885e45b370f8c0f6c35ad266b93e0aa789c3f77ac6422b9242b83dc8d86b962c",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-15.eu-iceland1-a.compute.internal",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 8,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cuda",
+    "date": "2026-12-07 12:45 ET",
+    "gpu": "NVIDIA H100 80GB HBM3"
+   }
+  },
+  "1024": {
+   "S": 1024,
+   "batch": 64,
+   "bytes": 20000,
+   "compressed": 1794,
+   "ratio": 11.148272017837236,
+   "tokens": 6236,
+   "zip_s": 1.1332712173461914,
+   "unzip_s": 141.79942417144775,
+   "roundtrip": true,
+   "sha256": "226c4238eca85742db3994c745726ce3fc7107046c5ba42dff832c019d1dcd3b",
+   "files": [
+    {
+     "file": "pairlogs_cursor.jsonl",
+     "bytes": 10000,
+     "compressed": 576,
+     "tokens": 2979,
+     "sha256": "56d26e9760ca4e3fc2c791633d69c417cb1772c707c8dc35278459e27ce4f0ca",
+     "roundtrip": true
+    },
+    {
+     "file": "pairlogs_opencode.jsonl",
+     "bytes": 10000,
+     "compressed": 1218,
+     "tokens": 3257,
+     "sha256": "f95d0e3010ce5b14f9db571871caf6253ddeff9ee47a1e0f0e7ccfa24dd6d043",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-15.eu-iceland1-a.compute.internal",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 8,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cuda",
+    "date": "2026-12-07 12:47 ET",
+    "gpu": "NVIDIA H100 80GB HBM3"
+   }
+  }
+ }
+}
