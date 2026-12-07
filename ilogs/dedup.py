@@ -23,20 +23,21 @@ from . import _native
 _FILTERS = [{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}]
 
 
-def dedup(ids, S, m_far=24, m_near=None):
+def dedup(ids, S, m_far=24, m_near=None, window=0):
     """(residual int32 tokens, copies int64 [k, 3] of (i, j, L)). m_near (default m_far): the minimum length of a copy
-    whose source is near (inside the residual segment of S tokens that the copy would start in)."""
+    whose source is near (inside the residual segment of S tokens that the copy would start in and, when window > 0,
+    within the last `window` residual tokens before it: what a sliding-window model still sees)."""
     ids = np.ascontiguousarray(ids, dtype=np.int32)
     m_near = m_far if m_near is None else m_near
     if not 1 <= m_far <= m_near:
         raise ValueError("dedup needs 1 <= m_far <= m_near")
     keep = np.zeros(len(ids), dtype=np.uint8)
     cp = np.zeros(3 * (len(ids) // m_far + 1), dtype=np.int64)
-    k = _native.dedup_parse(ids, int(S), int(m_far), int(m_near), keep, cp)
+    k = _native.dedup_parse(ids, int(S), int(m_far), int(m_near), keep, cp, int(window))
     return ids[keep.astype(bool)], cp[:3 * k].reshape(k, 3)
 
 
-def dedup_py(ids, S, m_far=24, m_near=None):
+def dedup_py(ids, S, m_far=24, m_near=None, window=0):
     """The same parse in Python (reference for tests; Fable's prototype)."""
     ids = list(map(int, ids)); n, M = len(ids), m_far
     m_near = m_far if m_near is None else m_near
@@ -58,6 +59,8 @@ def dedup_py(ids, S, m_far=24, m_near=None):
                 while i + L < n and ids[j + L] == ids[i + L]:
                     L += 1
                 seg0 = (len(res) // S) * S
+                if window > 0:
+                    seg0 = max(seg0, len(res) - window)
                 near = all(ridx[q] >= seg0 for q in range(j, j + M))
                 if L >= (m_near if near else m_far):
                     copies.append((i, j, L))

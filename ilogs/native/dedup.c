@@ -2,7 +2,8 @@
 
    A copy of ids[j:j + L] at i (j < i, original coordinates, overlap allowed) is removed when L >= m_far and the source is
    far, or L >= m_near and the source is near: near = the source's first m_far tokens are kept literals inside the residual
-   segment (uniform S residual tokens) that the target would start in. Candidates come from a table mapping the hash of
+   segment (uniform S residual tokens) that the target would start in and, when window W > 0, within the last W residual
+   tokens before the target (what a sliding-window model still sees). Candidates come from a table mapping the hash of
    every m_far-token window (polynomial, base 1000003, mod 2^64, as the drafter) to its latest position, verified against
    the tokens. Only zip runs this: the format stores the copies, so unzip never needs the parse rules. */
 #include "core.h"
@@ -18,13 +19,13 @@ static size_t dslot(DSlot *t, size_t mask, uint64_t key) {
     return s;
 }
 
-/* dedup_parse(ids int32[n], S, m_far, m_near, keep uint8[n] (out), copies int64[3 * cap] (out)) -> number of copies.
+/* dedup_parse(ids int32[n], S, m_far, m_near, keep uint8[n] (out), copies int64[3 * cap] (out)[, W]) -> number of copies.
    keep[i] = 1 for residual tokens; copies[3c:3c + 3] = (i, j, L). */
 PyObject *lp_py_dedup_parse(PyObject *module, PyObject *args) {
     (void)module;
     Py_buffer ib, kb, cb;
-    long long S, mf, mn;
-    if (!PyArg_ParseTuple(args, "y*LLLw*w*", &ib, &S, &mf, &mn, &kb, &cb)) return NULL;
+    long long S, mf, mn, W = 0;
+    if (!PyArg_ParseTuple(args, "y*LLLw*w*|L", &ib, &S, &mf, &mn, &kb, &cb, &W)) return NULL;
     PyObject *res = NULL;
     Py_ssize_t n = ib.len / 4, cap = cb.len / 24;
     const int32_t *ids = ib.buf;
@@ -59,6 +60,7 @@ PyObject *lp_py_dedup_parse(PyObject *module, PyObject *args) {
                 Py_ssize_t L = M;
                 while (i + L < n && ids[j + L] == ids[i + L]) L++;
                 int64_t seg0 = (r / S) * S;
+                if (W > 0 && r - W > seg0) seg0 = r - W;
                 int near = 1;
                 for (Py_ssize_t q = 0; q < M; q++) if (ridx[j + q] < seg0) { near = 0; break; }
                 if (L >= (near ? mn : mf)) {

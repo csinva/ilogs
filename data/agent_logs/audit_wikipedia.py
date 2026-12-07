@@ -27,6 +27,7 @@ MARKERS = {
     "uses_material": re.compile(r"(uses|contains) material from the Wikipedia article", re.I),
     "retrieved_from": re.compile(r"Retrieved from \"?https?://\w+\.wikipedia\.org", re.I),
     "wiki_link": re.compile(r"\bwikipedia\.org/wiki/", re.I),
+    "other_attribution": re.compile(r"content from Wikipedia|from the Wikipedia article|Wikipedia contributors", re.I),
     "licence_note": re.compile(r"Wikipedia[^.\n]{0,80}Creative Commons Attribution-ShareAlike|licensed under CC BY-SA[^.\n]{0,60}Wikipedia", re.I),
 }
 
@@ -81,7 +82,7 @@ def main():
             by_kind[k].append((key, url, st))
     res = dict(pages=n, flagged_pages=len(flagged), counts={k: len(v) for k, v in by_kind.items()},
                status_by_kind={k: dict(collections.Counter(st for _, _, st in v)) for k, v in by_kind.items()},
-               wiki_hosts_top=hosts.most_common(40),
+               wiki_hosts_top=hosts.most_common(300),
                examples_in_training={k: [u for _, u, st in v if st == "train"][:20] for k, v in by_kind.items()})
     OUT.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("pages", "flagged_pages", "counts", "status_by_kind")}, indent=1))

@@ -200,11 +200,19 @@ WIKI_URL = re.compile(r"^https?://[^/]*(wikipedia|wikiwand|wikimili|wikizero|wik
                       r"wikiless|wikiredia|wiki\.edu\.vn|db0nus|"
                       # mirrors found by audit_wikipedia.py (2026-12-06) and the Wikimedia sister projects, dropped to be safe
                       r"thefullwiki|wiki-offline|mashpedia|wikisource|wikibooks|wikiquote|wikiversity|wikinews|wiktionary|"
-                      r"wikivoyage|wikimedia|wikispecies|wikidata)", re.I)
+                      r"wikivoyage|wikimedia|wikispecies|wikidata|"
+                      # second audit (2026-12-07): mirrors carrying Wikipedia attribution text
+                      r"readtiger|digplanet|howlingpixel|"
+                      # Wikipedia mirrors and forks among the top 300 wiki-like hosts (2026-12-07)
+                      r"wikivisually|kidzsearch|zxc\.wiki|encyclopedia\.kids\.net\.au|wikien\d*\.appspot|unionpedia|justipedia|"
+                      r"enwiki\.academic|turkcewiki|wikiyy|encyclopedia4u|wiki\.rip|handwiki|everipedia|wikibedia|wikiamp|"
+                      r"gpedia\.com|wikiplanet\.click|wikidoc|wikimd)", re.I)
 # page text copied from Wikipedia on other hosts (audit_wikipedia.py): such pages are dropped too
 WIKI_TEXT = re.compile(r"From Wikipedia, the free encyclopedia|(uses|contains) material from the Wikipedia article|"
                        r"Retrieved from \"?https?://\w+\.wikipedia\.org|"
-                       r"Wikipedia[^.\n]{0,80}Creative Commons Attribution-ShareAlike|licensed under CC BY-SA[^.\n]{0,60}Wikipedia", re.I)
+                       r"Wikipedia[^.\n]{0,80}Creative Commons Attribution-ShareAlike|licensed under CC BY-SA[^.\n]{0,60}Wikipedia|"
+                       # second audit (2026-12-07): other attribution wordings (Wikia/Fandom imports, mirrors)
+                       r"content from Wikipedia|from the Wikipedia article|Wikipedia contributors", re.I)
 
 
 # ---------------------------------------------------------------- round 5 tokenizer-only sources: one generic handler

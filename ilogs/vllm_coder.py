@@ -905,7 +905,7 @@ class VllmCoder:
 
     def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
                  zn2_zip=False, zn2_unzip=False, host_batch=False, drafter="py", skip_pad=False, sparse_mask=False,
-                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, dedup=0, dedup_near=None, dedup_min=0.05, hoist=0, dedup_cols=False, frame2=False, spec_chunk=0, attn_sink=0,
+                 n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False, spec_chunk=0, attn_sink=0,
                  runtime=None, **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
@@ -965,6 +965,7 @@ class VllmCoder:
             if not 1 <= dedup <= dedup_near:
                 raise ValueError("dedup needs 1 <= dedup <= dedup_near")
         self.dedup, self.dedup_near, self.dedup_min = dedup, dedup_near, dedup_min
+        self.dedup_window = int(dedup_window)  # zip only: a near source must also be within this many residual tokens (sliding window)
         if dedup:
             self.config["dedup"] = (dedup, dedup_near)
         self.dedup_cols, self.frame2 = bool(dedup and dedup_cols), bool(frame2)
@@ -1026,7 +1027,7 @@ class VllmCoder:
             heads = [h + bytes([int(f)]) for h, f in zip(heads, flags)]
             self._hflags = None
         if self.dedup:
-            dd = [dedup_mod.dedup(t, self.segment, self.dedup, self.dedup_near) for t in token_lists]
+            dd = [dedup_mod.dedup(t, self.segment, self.dedup, self.dedup_near, self.dedup_window) for t in token_lists]
             # an input where dedup removes few tokens (prose: enwik8 2%) loses a little ratio, so it keeps every token (no
             # copies: the same format, nothing to expand)
             dd = [(r, c) if len(r) <= (1 - self.dedup_min) * len(t) else (np.asarray(t, dtype=np.int32), c[:0])

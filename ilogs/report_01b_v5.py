@@ -220,6 +220,13 @@ def section(n0, R01):
     summ += ("A separate experiment makes sliding-window attention exact by keeping 4 attention sinks, so a long segment "
              "can unzip at a short segment&rsquo;s cost per step" + (f": at the same unzip time it reaches up to {max(front):.1f}% more ratio "
              "than full attention" if front else "") + " (<a href=\"#sec-7-4\">Sec. 7.4</a>). ")
+    rows, _ = sweep_rows()
+    gs = [(x[3]["both"][2], x) for x in rows if not _cfg(x[2])[1] and _cfg(x[2])[2] and isinstance(x[3]["both"][2], float)]
+    if gs:
+        g, x = max(gs, key=lambda t: t[0])
+        summ += (f"Sweeping segment length and window (<a href=\"#sec-7-5\">Sec. 7.5</a>), the best configuration at every "
+                 f"unzip time below v5&rsquo;s 8,192-token point is a short window on a longer segment, by up to {g:+.1f}% ratio on both parts ({x[1]:,} tokens with W = "
+                 f"{_cfg(x[2])[0]:,}); {sum(1 for t in gs if t[0] > 0)} of {len(gs)} configurations in v5&rsquo;s range lie above its curve. ")
     html = f"""
 <h2 id=sec-7>7. ilogs-gpu-v5</h2>
 <p>v5 keeps the model, engine and GPU of v4 and changes only what is coded around it, with the rule that unzip must not get
@@ -276,5 +283,259 @@ with the Triton kernel (<a href="#sec-6-1">Sec. 6.1</a>).
 It also bounds the KV per segment, which leaves the LM head as the largest per-step cost and makes a smaller vocabulary
 (<code>vocab-prune</code>) worth more.</p>
 {tab_sink(n0 + 3)}
+
+<h3 id=sec-7-5>7.5 Window and segment length, swept</h3>
+<p>{sweep_text(n0 + 4)}</p>
+{fig_sweep(1, n0 + 4)}
+{tab_sweep(n0 + 4)}
+{tab_front(n0 + 5)}
 """
     return summ, html
+
+
+# ---------------------------------------------------------------- 7.5 window and segment sweep (sinks)
+import glob as _glob, json as _json, math as _math, os as _os, sys as _sys
+from collections import defaultdict as _dd
+from .report_01b_v4 import RES as _RES
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_RES)))
+from svg_scatter import scatter as _scatter  # noqa: E402
+from fig_tradeoff import fmt as _fmt  # noqa: E402
+
+COLW = {128: "#ee7fac", 256: "#00b894", 384: "#f47230", 512: "#257de0", 768: "#f2a600", 1024: "#6a4ce2", 2048: "#ec4647"}  # window -> colour (palette order)
+
+
+def sweep_jobs():
+    """{slurm job: {(part, segment, tag): run}} of results/sink_sweep/job*/ (each job: the v5 curve plus windowed runs)."""
+    J = _dd(dict)
+    for f in _glob.glob(_os.path.join(_RES, "sink_sweep", "job*", "*.json")):
+        r = _json.load(open(f))
+        J[r["slurm_job"]][(r["part"], r["segment"], r["tag"])] = r
+    return J
+
+
+def _nb(r):
+    return sum(v["bytes"] for v in r["files"].values())
+
+
+def _pt(rs):
+    """(unzip seconds per byte, mean over the runs; geometric mean ratio) of one run per part."""
+    return sum(_u(r) / _nb(r) for r in rs) / len(rs), _math.exp(sum(_math.log(ratio(r)) for r in rs) / len(rs))
+
+
+def _front(P):
+    out = []
+    for u, r in sorted(P):
+        if not out or r > out[-1][1]:
+            out.append((u, r))
+    return out
+
+
+def _gain(F, u, r):
+    """Ratio change (%) against the front at the same unzip time (linear in log time); None outside the front."""
+    if len(F) < 2 or u > F[-1][0]:
+        return None
+    if u < F[0][0]:  # faster than every v5 run: compare with the fastest (a dominating point if the ratio is higher)
+        return ("faster", 100 * (r / F[0][1] - 1))
+    for (u0, r0), (u1, r1) in zip(F, F[1:]):
+        if u0 <= u <= u1:
+            t = (_math.log(u) - _math.log(u0)) / (_math.log(u1) - _math.log(u0))
+            return 100 * (r / (r0 + t * (r1 - r0)) - 1)
+
+
+def _cfg(tag):
+    """(segment window, spec, dedup_window) from a sweep tag like s8192w1024, s8192w1024spec, s8192w1024nodw."""
+    import re
+    m = re.match(r"s(\d+)w(\d+)(spec|nodw)?$", tag)
+    return (int(m[2]), m[3] == "spec", m[3] != "nodw") if m else None
+
+
+def sweep_rows():
+    """[(job, segment, tag, {scope: (u, r, gain)})] for every windowed run whose parts all round-trip; scope = part or 'both'."""
+    out = []
+    for job, V in sorted(sweep_jobs().items()):
+        parts = sorted({k[0] for k in V})
+        scopes = [(p, [p]) for p in parts] + [("both", parts)]
+        fronts = {}
+        for sc, ps in scopes:
+            P = []
+            for s in sorted({k[1] for k in V if k[2] in ("v5plain", "v5")}):
+                for t in ("v5plain", "v5"):
+                    rs = [V.get((p, s, t)) for p in ps]
+                    if all(ok(x) for x in rs):
+                        P.append(_pt(rs))
+            fronts[sc] = _front(P)
+        for (p0, s, t) in sorted({k for k in V if _cfg(k[2]) and k[0] == parts[0]}, key=lambda k: (k[1], _cfg(k[2]))):
+            d = {}
+            for sc, ps in scopes:
+                rs = [V.get((p, s, t)) for p in ps]
+                if all(ok(x) for x in rs):
+                    u, r = _pt(rs)
+                    d[sc] = (u, r, _gain(fronts[sc], u, r))
+            if "both" in d:
+                out.append((job, s, t, d))
+    return out, fronts
+
+
+def _g(x):
+    if x is None:
+        return "<span class=sub>outside</span>"
+    if isinstance(x, tuple):
+        return f'<span class=sub title="faster than every v5 run; ratio against the fastest">faster, {x[1]:+.1f}%</span>'
+    return f'<span class="dd {"pos" if x > 0 else "neg"}">{x:+.1f}%</span>' if abs(x) >= 0.05 else "<span class=sub>0%</span>"
+
+
+def tab_sweep(n_tab):
+    rows, _ = sweep_rows()
+    if not rows:
+        return f'<p id=tab-{n_tab}><b>Table {n_tab}.</b> The sweep is running.</p>'
+    body = []
+    key = lambda g: -99 if g is None else (g[1] if isinstance(g, tuple) else g)  # noqa: E731
+    for job, s, t, d in sorted(rows, key=lambda x: (_cfg(x[2])[1], -key(x[3]["both"][2]))):
+        W, spec, dw = _cfg(t)
+        extra = (", <code>spec8</code>" if spec else "") + ("" if dw else ", no <code>dedup_window</code>")
+        cells = "".join(f"<td>{d[p][1]:.2f}</td><td>{d[p][0] * _nb_part(job, p, s, t):.0f}</td><td>{_g(d[p][2])}</td>"
+                        if p in d else "<td colspan=3 class=sub>-</td>" for p in PART)
+        body.append(f"<tr><td>{s:,}</td><td>{W:,}{extra}</td>{cells}<td>{_g(d['both'][2])}</td><td class=sub>{job}</td></tr>")
+    head = ("<thead><tr class=grp><th rowspan=2>segment</th><th rowspan=2>window W</th>" + "".join(f"<th colspan=3>{PART[p]}</th>" for p in PART)
+            + "<th rowspan=2>both parts</th><th rowspan=2>job</th></tr><tr>" + "<th>ratio</th><th>unzip s</th><th>vs v5</th>" * 2 + "</tr></thead>")
+    return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> Segment length and window swept with 4 attention sinks: '
+            'ilogs-gpu-v5&rsquo;s coder with every layer of Qwen3-0.6B-Base attending to the last W tokens and the first 4 '
+            '(Triton attention, <code>attn_sink=4</code>, <code>dedup_window</code> = W unless the row says), plain unzip unless '
+            'the row says, on the full 1 MB parts (minified JSON), one H100. Ratio: input bytes / compressed bytes; unzip: wall '
+            'seconds for the part, model load excluded. vs v5: ratio change against ilogs-gpu-v5 with full attention at the same '
+            'unzip time, measured in the same slurm job (each job runs v5 at 512 to 4,096 tokens without speculation and at 4,096 '
+            'and 8,192 with <code>spec8</code>, and the fastest of these per unzip time forms the curve; the ratio is interpolated '
+            'linearly in log time between its two neighbouring points; &ldquo;faster&rdquo;: faster than every v5 run, with the ratio '
+            'change against the fastest v5 run; &ldquo;outside&rdquo;: slower than every v5 run). '
+            'Both parts: geometric mean ratio against the mean unzip time per byte. Rows sorted by the gain on both parts; every '
+            'listed run round-trips exactly.</caption>' + head + "<tbody>" + "".join(body) + "</tbody></table>")
+
+
+def _nb_part(job, p, s, t):
+    return _nb(sweep_jobs()[job][(p, s, t)])
+
+
+def fig_sweep(n_fig, n_tab):
+    rows, _ = sweep_rows()
+    if not rows:
+        return ""
+    J = sweep_jobs()
+    v5 = _dd(list)  # (segment, tag) -> [(u, r)] over jobs
+    for job, V in J.items():
+        parts = sorted({k[0] for k in V})
+        for s in sorted({k[1] for k in V if k[2] in ("v5plain", "v5")}):
+            for t in ("v5plain", "v5"):
+                rs = [V.get((p, s, t)) for p in parts]
+                if all(ok(x) for x in rs):
+                    v5[(s, t)].append(_pt(rs))
+    best = {}
+    for (s, t), P in v5.items():
+        u = _math.exp(sum(_math.log(x[0]) for x in P) / len(P)); r = P[0][1]
+        if s not in best or u < best[s][0]:
+            best[s] = (u, r, t)
+    pts = [dict(label=f"{s:,}", x=u * 1e9, y=r, color="var(--text-2)", star=True, group=("v5",), gord=s, glabel="v5",
+                gcolor="var(--text-3)", gdash=False, tip=f"ilogs-gpu-v5, {s:,}-token segments ({'spec8' if t == 'v5' else 'no speculation'}): "
+                f"ratio {r:.2f}, unzip about {_fmt(u * 1e9)} per GB (mean over {len(v5[(s, t)])} jobs)") for s, (u, r, t) in best.items()]
+    for job, s, t, d in rows:
+        W, spec, dw = _cfg(t)
+        if spec or not dw:
+            continue
+        u, r, g = d["both"]
+        pts.append(dict(label=f"{s // 1024}k", x=u * 1e9, y=r, color=COLW.get(W, "#888"), group=("W", W), gord=s,
+                        glabel=f"W={W:,}", gcolor=COLW.get(W, "#888"), gdash=True,
+                        tip=f"{s:,}-token segments, W = {W:,} + 4 sinks: ratio {r:.2f}, unzip about {_fmt(u * 1e9)} per GB; "
+                        + ("outside v5's range" if g is None else f"faster than every v5 run, ratio {g[1]:+.1f}% against the fastest" if isinstance(g, tuple)
+                           else f"{g:+.1f}% ratio against v5 at the same unzip time (same job)")))
+    panel = _scatter(pts, "Unzip", "Unzip time per GB (1 GPU, estimated)", "compression ratio (higher is better)", None, 0.5, W=760, H=380, xfmt=_fmt)
+    leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:13px;color:var(--text-2)">'
+                  f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
+                  for k, c in [("ilogs-gpu-v5, full attention (stars)", "var(--text-2)")] + [(f"W = {w:,} + 4 sinks", c) for w, c in COLW.items()
+                                                                                          if any(_cfg(x[2])[0] == w for x in rows)])
+    return (f'<figure id=fig-{n_fig}><figcaption>Fig. {n_fig}. Compression ratio against estimated unzip time per GB for '
+            f'ilogs-gpu-v5 with full attention and with a sliding window of W tokens plus 4 attention sinks, both parts of the 1 MB '
+            f'benchmark (<a href="#tab-{n_tab}">Table {n_tab}</a>).</figcaption><div class=sub>y: geometric mean ratio of '
+            'enwik8 and PairLogsLong; x: the mean unzip time per byte of the two parts scaled to 10<sup>9</sup> bytes, model load '
+            'excluded, log scale. Stars: v5 at each segment length (solid gray line; spec8 at 4,096 and 8,192 tokens where faster; '
+            'time averaged over the sweep jobs); dots: windowed runs without speculation, one dashed line per window joining its '
+            'segment lengths (labels in k tokens). Hover for values.</div>'
+            f'<div style="margin:.2rem 0">{leg}</div>{panel}</figure>')
+
+
+def sweep_text(n_tab):
+    rows, _ = sweep_rows()
+    if not rows:
+        return "Runs in progress."
+    G = lambda x, sc="both": x[3].get(sc, (0, 0, None))[2]  # noqa: E731
+    pl = [x for x in rows if not _cfg(x[2])[1] and _cfg(x[2])[2] and isinstance(G(x), float)]
+    fast = [x for x in rows if not _cfg(x[2])[1] and isinstance(G(x), tuple)]
+    win = sorted([x for x in pl if G(x) > 0], key=lambda x: -G(x))
+    sp = [(x, y) for x in rows if _cfg(x[2])[1] for y in rows if y[0] == x[0] and y[1] == x[1] and y[2] == x[2][:-4]]
+    nd = [(x, y) for x in rows if not _cfg(x[2])[2] for y in rows if y[1] == x[1] and y[2] == x[2][:-4]]  # ratios do not depend on the job
+    lab = lambda x: f"{x[1]:,} tokens with W = {_cfg(x[2])[0]:,}"  # noqa: E731
+    txt = ("v5 picks one point on the ratio-time curve per segment length, and a longer segment costs more KV per step. With exact sinks "
+           "(<a href=\"#sec-7-4\">Sec. 7.4</a>) a long segment can read a short window instead, so segment length (how often the model "
+           "starts cold) and window (the KV each step reads) become separate knobs. "
+           f"Each configuration ran with the v5 curve in the same job (<a href=\"#tab-{n_tab}\">Table {n_tab}</a>, "
+           "<a href=\"#fig-1\">Fig. 1</a>). ")
+    if win:
+        txt += (f"{len(win)} of {len(pl)} windowed configurations inside v5&rsquo;s time range lie above its curve on both parts "
+                "together, the best " + ", ".join(f"{lab(x)} ({G(x):+.1f}%)" for x in win[:3]) + ". ")
+        e = [G(x, "enwik8") for x in win[:3] if isinstance(G(x, "enwik8"), float)]
+        q = [G(x, "pairlogs") for x in win[:3] if isinstance(G(x, "pairlogs"), float)]
+        if e and q:
+            txt += (f"Per part, the same three gain {min(e):+.1f}% to {max(e):+.1f}% on enwik8 and {min(q):+.1f}% to {max(q):+.1f}% "
+                    "on PairLogsLong (where the parts are in v5&rsquo;s range), whose long-range repeats need windows of at least "
+                    "512 to 1,024 tokens at segments of 4,096 tokens and more. ")
+    txt += (f"Pooled over the jobs, the best configuration for each unzip time is a windowed one everywhere below v5 at 8,192 "
+            f"tokens with <code>spec8</code> (<a href=\"#tab-{n_tab + 1}\">Table {n_tab + 1}</a>). ")
+    if fast:
+        txt += ("Faster than every v5 run: " + ", ".join(f"{lab(x)} ({x[3]['both'][0] * 1e9 / 3600:.2f} h per GB, ratio "
+                f"{G(x)[1]:+.1f}% against v5 at 512 tokens)" for x in sorted(fast, key=lambda x: x[3]["both"][0])) + ". ")
+    lo = [x for x in pl if G(x) <= 0]
+    if lo:
+        txt += "Below the curve: " + ", ".join(f"{lab(x)} ({G(x):+.1f}%)" for x in sorted(lo, key=G)) + ". "
+    if sp:
+        f = [y[3]["both"][0] / x[3]["both"][0] for x, y in sp]
+        txt += (f"Speculative unzip does not pay with a window: <code>spec8</code> unzips {min(f):.2f}x to {max(f):.2f}x as fast as "
+                "plain unzip of the same configuration, since the window already makes a step cheap and drafting adds work. ")
+    if nd:
+        x, y = nd[0]
+        txt += (f"<code>dedup_window</code> (a repeat whose source is more than W tokens back is a copy from {x[1] > 2048 and 32 or 24} "
+                f"tokens instead of {x[1] > 2048 and 128 or 24}) changes the ratio by {100 * (y[3]['both'][1] / x[3]['both'][1] - 1):+.2f}% "
+                f"at {lab(y)}. ")
+    return txt
+
+
+def front_rows():
+    """The pooled Pareto set over all sweep jobs (v5 and windowed plain runs; both parts): [(u, r, name, gain or None)]; a point
+    joins when its ratio beats the previous one by more than 0.5%."""
+    rows, _ = sweep_rows()
+    pool = [(x[3]["both"][0], x[3]["both"][1], f"{x[1]:,} tokens, W = {_cfg(x[2])[0]:,} + 4 sinks", x[3]["both"][2])
+            for x in rows if not _cfg(x[2])[1] and _cfg(x[2])[2]]
+    for job, V in sweep_jobs().items():
+        ps = sorted({k[0] for k in V})
+        for s_ in sorted({k[1] for k in V if k[2] in ("v5plain", "v5")}):
+            for t in ("v5plain", "v5"):
+                rs = [V.get((p, s_, t)) for p in ps]
+                if all(ok(x) for x in rs):
+                    pool.append(_pt(rs) + (f"ilogs-gpu-v5, {s_:,} tokens" + (", <code>spec8</code>" if t == "v5" else ""), None))
+    front, best = [], -1
+    for u, r, n, g in sorted(pool):
+        if r > 1.005 * best:
+            front.append((u, r, n, g)); best = r
+    return front
+
+
+def tab_front(n_tab):
+    F = front_rows()
+    if not F:
+        return ""
+    body = "".join(f"<tr><td>{u * 1e9 / 3600:.1f}</td><td style='text-align:left'>{n}</td><td>{r:.2f}</td><td>{_g(g) if g is not None else '-'}</td></tr>"
+                   for u, r, n, g in F)
+    return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> The best configuration for each unzip time: the Pareto '
+            f'set of every run of <a href="#tab-{n_tab - 1}">Table {n_tab - 1}</a> (without speculation and with '
+            '<code>dedup_window</code>) and of the v5 runs of the same jobs, pooled over the jobs, both parts (geometric mean ratio; '
+            'unzip hours per GB estimated from the mean time per byte, model load excluded); a row is listed when its ratio is more '
+            'than 0.5% above the previous row. vs v5: the gain against v5 in its own job, as in '
+            f'<a href="#tab-{n_tab - 1}">Table {n_tab - 1}</a>.</caption><thead><tr><th>unzip h per GB</th>'
+            '<th style="text-align:left">configuration</th><th>ratio</th><th>vs v5</th></tr></thead><tbody>' + body + "</tbody></table>")
