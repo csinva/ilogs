@@ -378,6 +378,7 @@ def doc_block_mask(doc, T):
     return create_block_mask(mask_mod, doc.shape[0], None, T, T, device=doc.device)
 
 
+CU_LEN = 0  # > 0: doc_cu_seqlens pads the unit boundaries to this length and passes max length 0 (kernels._tight)
 MAX_UNIT = 8193  # longest unit ([EOS] + 8192-token segment); data.make_row cuts padding into pieces no longer than this
 # train.py raises MAX_UNIT to 16385 / 32769 when a run has 16,384- / 32,768-token units (tokens/qwen3_zip, qwen3_zip32); a batch
 # without such a unit still gets 8193 (one of three static values), so its backward buffers stay as small as before
@@ -392,6 +393,11 @@ def doc_cu_seqlens(doc):
     flat = flat.reshape(-1)
     starts = torch.nonzero(torch.cat([flat.new_ones(1, dtype=torch.bool), flat[1:] != flat[:-1]])).squeeze(1)
     n = starts.numel() + 1
+    if CU_LEN:  # one compiled graph for every batch: a fixed length here, the tight arguments inside the kernel call
+        assert n <= CU_LEN, (n, CU_LEN)
+        cu = torch.full((CU_LEN,), B * T, dtype=torch.int32, device=doc.device)
+        cu[:n - 1] = starts.to(torch.int32)
+        return cu, 0
     cu = torch.full((max(16, 1 << (n - 1).bit_length()),), B * T, dtype=torch.int32, device=doc.device)
     cu[:n - 1] = starts.to(torch.int32)
     if MAX_UNIT > 8193:  # the smallest of a few static bounds that holds the batch's longest unit

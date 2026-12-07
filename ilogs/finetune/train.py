@@ -68,6 +68,19 @@ def seg_rows(segs, T):
     return units, D.pack(units, T, seed=0)
 
 
+class FileCorpus:
+    """What training needs of a data.Corpus once the units are fixed: token shards by file index (--data-cache)."""
+
+    def __init__(self, files, counts):
+        self.files, self.mm = files, {}
+        self.n_dup, self.n_secret, self.n_nonagentic, self.n_eval_overlap = counts
+
+    def tokens(self, fid, off, n):
+        if fid not in self.mm:
+            self.mm[fid] = np.memmap(self.files[fid][1] + ".bin", dtype=np.uint32, mode="r")
+        return self.mm[fid][off:off + n]
+
+
 class SegCorpus:
     def __init__(self, segs):
         self.segs = segs
@@ -104,6 +117,11 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
+    ap.add_argument("--one-layout", action="store_true", help="fa4: one compiled graph for every micro-batch (one row of B x T "
+                    "tokens, unit boundaries padded to a fixed length, tight kernel arguments chosen inside the kernel call)")
+    ap.add_argument("--no-warmup", action="store_true", help="skip compiling every batch layout before the first step")
+    ap.add_argument("--data-cache", default=None, help="directory: store / load the selected units, batches and validation units of this data spec")
+    ap.add_argument("--data-cache-only", action="store_true", help="write the --data-cache entry and exit (1 process is enough)")
     ap.add_argument("--cap-units", action="store_true", help="--caps limit each source's training units (a random sample of the units of "
                     "4x as many docs) instead of whole docs; needed for exact domain shares (mix.py)")
     ap.add_argument("--tokonly-sources", nargs="*", default=[], help="sources (also listed in --sources) read from tokens/qwen3_min_tokonly: "
@@ -164,10 +182,23 @@ def main():
             and not (a.general is not None and s in general and (D.TOK_ROOT / s).is_dir())]  # general text named with --general: tokens/qwen3_min
     if miss:
         raise SystemExit(f"sources not in {root}: {miss}")
-    corpus = D.Corpus(sources, root, general, tokonly=a.tokonly_sources)
+    # --data-cache DIR: the selected units, batches and validation units of this exact data spec are stored once (rank 0)
+    # and loaded by later runs, which skips the 15 minutes every rank spends on the doc tables of all sources
+    cache, cpath = None, None
+    if a.data_cache:
+        import hashlib, pickle
+        spec = [sources, str(root), general, a.tokonly_sources, a.caps, a.cuts, a.seed, a.cap_units, a.general_share, a.T, a.B,
+                a.eval_tokens, a.eval_only]
+        cpath = Path(a.data_cache) / (hashlib.sha1(json.dumps(spec).encode()).hexdigest()[:16] + ".pkl")
+        if cpath.exists():
+            cache = pickle.loads(cpath.read_bytes())
+            assert cache["spec"] == spec
+    corpus = FileCorpus(cache["files"], cache["counts"]) if cache else D.Corpus(sources, root, general, tokonly=a.tokonly_sources)
     caps = json.loads(a.caps) if a.caps else None
     max_unit, steps, my_batches = D.SEG, 0, []
-    if not a.eval_only:
+    if not a.eval_only and cache:
+        units, ugen, batches, per_src, caps, train_docs = (cache[k] for k in ("units", "ugen", "batches", "per_src", "caps", "train_docs"))
+    elif not a.eval_only:
         if a.general_share > 0:  # general sources: share of the selected training tokens (split evenly among them)
             td = corpus.select(0, caps, seed=a.seed)
             agent = int(corpus.docs["ntok"][td][~corpus.general[td]].sum())
@@ -191,6 +222,8 @@ def main():
         if a.cap_units:
             usrc = corpus.src[train_docs][udoc]
             per_src = {s: int(units[usrc == s, 2].sum()) for s in sources}
+    if not a.eval_only:
+        max_unit = int(units[:, 2].max())
         fill = float(units[:, 2].sum() + len(units)) / max(1, len(batches) * a.B * a.T)
         long_tokens = int(units[units[:, 2] + 1 > a.T, 2].sum())
         steps_pass = len(batches) // (a.accum * world)
@@ -211,14 +244,28 @@ def main():
                 my_batches += [my_batches[i] for i in rng.permutation(len(my_batches))]
 
     evals = {}  # name -> (corpus-like, units, rows, bytes, copy-list bytes)
-    val_docs = corpus.select(1, {"*": a.eval_tokens})
-    for s in sources:
-        di = val_docs[corpus.src[val_docs] == s]
-        if len(di):
-            u = corpus.units(di)
-            dd = corpus.docs[di]
-            evals[f"val_{s}"] = (corpus, u, D.pack(u, a.T, seed=0), int(dd["nbytes"].sum()),
-                                 int(dd["copy_bytes"].sum()) if "copy_bytes" in dd.dtype.names else 0)
+    if cache:
+        vals = cache["vals"]
+    else:
+        vals, val_docs = [], corpus.select(1, {"*": a.eval_tokens})
+        for s in sources:
+            di = val_docs[corpus.src[val_docs] == s]
+            if len(di):
+                dd = corpus.docs[di]
+                vals.append((s, corpus.units(di), int(dd["nbytes"].sum()), int(dd["copy_bytes"].sum()) if "copy_bytes" in dd.dtype.names else 0))
+    for s, u, nb, cb in vals:
+        evals[f"val_{s}"] = (corpus, u, D.pack(u, a.T, seed=0), nb, cb)
+    if a.data_cache and not cache and rank == 0:
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        blob = dict(spec=spec, files=corpus.files, counts=(corpus.n_dup, corpus.n_secret, corpus.n_nonagentic, corpus.n_eval_overlap), vals=vals)
+        if not a.eval_only:
+            blob.update(units=units, ugen=ugen, batches=batches, per_src=per_src, caps=caps, train_docs=train_docs)
+        tmp = cpath.with_suffix(f".tmp{os.getpid()}")
+        tmp.write_bytes(pickle.dumps(blob, protocol=4)); os.replace(tmp, cpath)
+        emit(dict(event="data_cache", written=str(cpath)))
+    if a.data_cache_only:
+        emit(dict(event="done", data_cache=str(cpath), cached=bool(cache)))
+        return
     zstats = {}
     for name, files in BENCH.items():
         if files:
@@ -360,6 +407,54 @@ def main():
     off = 0
     for p in params:
         p.grad = flat[off:off + p.numel()].view_as(p); off += p.numel()
+    # Warm-up: torch.compile builds one graph per batch layout (rows x row length, padded unit count, unit-length bucket).
+    # In the loop a rank that meets a new layout compiles for a minute while the other ranks wait at the all-reduce, so
+    # the stalls add up over ranks and layouts (2,000 steps took over two hours on 8 GPUs with the six-domain mix). Here
+    # every rank compiles all the layouts of its own batches first, all ranks at the same time, without any sync.
+    if a.one_layout:
+        assert a.attn == "fa4"
+        Q.CU_LEN = 1 << max(int(sum(len(r) + -(-((TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T)
+                                                    - int(units[r, 2].sum()) - len(r)) // (D.SEG + 1)) for r in rs))
+                            for _, rs in my_batches[:steps * a.accum]).bit_length()
+        emit(dict(event="one_layout", cu_len=Q.CU_LEN))
+
+    def one(ids, pos, doc, lab):  # --one-layout: every micro-batch as one row of B x T tokens (the units and masks do not change)
+        mask = model.make_mask(doc, a.T)
+        return ((ids.view(1, -1), pos.view(1, -1), lab.view(1, -1)) if a.one_layout else (ids, pos, lab)) + (mask,)
+
+    if not a.no_warmup and not a.no_compile:
+        def layout(rs):
+            if a.one_layout:
+                return 0
+            Tr = TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T
+            n, longest = 0, 0
+            for r in rs:
+                used = int(units[r, 2].sum()) + len(r)
+                n += len(r) + -(-(Tr - used) // (D.SEG + 1))
+                longest = max(longest, int(units[r, 2].max()) + 1, min(Tr - used, D.SEG + 1))
+            bucket = next((b for b in (8193, 16385, 32769) if longest <= b <= Q.MAX_UNIT), Q.MAX_UNIT) if Q.MAX_UNIT > 8193 else Q.MAX_UNIT
+            return len(rs), Tr, max(16, 1 << n.bit_length()), bucket
+        tw, first = time.time(), {}
+        for kind, rs in my_batches[start * a.accum:steps * a.accum]:
+            first.setdefault(layout(rs), (kind, rs))
+        for spec in ([None, a.qat] if a.qat else [None]):
+            Q.set_qat(spec)
+            for kind, rs in first.values():
+                Tr = TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T
+                arr = [D.make_row(corpus, units, r, Tr, eos) for r in rs]
+                ids, pos, lab, mask = one(*to_dev([torch.from_numpy(np.stack(x)) for x in zip(*arr)]))
+                h = hidden(ids, pos, mask)
+                if t_hid[kind] is not None:
+                    with torch.no_grad():
+                        ht = t_hid[kind](ids, pos, mask)
+                    fused_kd(h, ht, model.embed, lab, kd_a[kind])[0].backward()
+                else:
+                    fused_ce(h, model.embed, lab, a.T // 4).backward()
+        Q.set_qat(None)
+        flat.zero_()
+        mine = torch.tensor([len(first), time.time() - tw], device=dev, dtype=torch.float64)
+        dist.all_reduce(mine, op=dist.ReduceOp.MAX)
+        emit(dict(event="warmup", layouts_max_per_rank=int(mine[0]), seconds=round(float(mine[1]))))
     t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
     loss_win = torch.zeros((), device=dev)
     prof = None
@@ -392,8 +487,7 @@ def main():
         for _ in range(a.accum):
             batch, real, pairs, kind = next(loader)
             cnt += int((batch[3] >= 0).sum())
-            ids, pos, doc, lab = to_dev(batch)
-            mask = model.make_mask(doc, a.T)
+            ids, pos, lab, mask = one(*to_dev(batch))
             h = hidden(ids, pos, mask)
             if t_hid[kind] is not None:
                 with torch.no_grad():

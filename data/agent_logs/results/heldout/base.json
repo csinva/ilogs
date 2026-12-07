@@ -3,8 +3,8 @@
  "name": "base",
  "layers": 28,
  "kv_heads": 8,
- "evaluated": "2026-12-07 14:32:48 ET",
- "seconds": 282,
+ "evaluated": "2026-12-07 16:18:46 ET",
+ "seconds": 490,
  "sets_file": "data/agent_logs/results/heldout_sets.json",
  "sets_sha1": "e66fd2fdf207",
  "sets": {
@@ -165,6 +165,11 @@
      "copy_bytes": 2068,
      "docs": 4
     }
+   },
+   "by_segment": {
+    "8192": 0.64616,
+    "16384": 0.60653,
+    "32768": 0.57201
    }
   },
   "heldout_syslog": {
@@ -288,6 +293,11 @@
      "copy_bytes": 3565,
      "docs": 6
     }
+   },
+   "by_segment": {
+    "8192": 0.4221,
+    "16384": 0.39537,
+    "32768": 0.37418
    }
   },
   "heldout_code": {
@@ -375,6 +385,11 @@
      "copy_bytes": 0,
      "docs": 1
     }
+   },
+   "by_segment": {
+    "8192": 0.40198,
+    "16384": 0.38706,
+    "32768": 0.37765
    }
   },
   "heldout_json": {
@@ -606,6 +621,11 @@
      "copy_bytes": 2385,
      "docs": 1
     }
+   },
+   "by_segment": {
+    "8192": 0.818,
+    "16384": 0.79123,
+    "32768": 0.77368
    }
   },
   "fineweb_val": {
@@ -666,6 +686,11 @@
      "copy_bytes": 0,
      "docs": 1022
     }
+   },
+   "by_segment": {
+    "8192": 0.8128,
+    "16384": 0.81095,
+    "32768": 0.80987
    }
   }
  },

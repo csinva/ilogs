@@ -100,3 +100,45 @@ def test_kernel_ignores_keys_outside_the_rule():
         vis = window_visible(np.arange(n), key)
         assert not moved[~vis].any(), key          # hidden keys have no effect at all
         assert moved[vis].mean() > 0.5, key        # visible keys do (not every query puts measurable weight on it)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="FlashAttention 4 kernel needs a GPU")
+@pytest.mark.parametrize("lens", [[1, 3, 4, 5, 700, 1023, 1024, 1025, 1028, 1029, 2500, 5000, 9000],
+                                  [1024] * 3 + [1025] * 3 + [5] * 20,  # more than 16 units, boundaries at the window edge
+                                  [1, 300, 1024, 900]])
+def test_one_layout_matches_dense_reference_and_tight_arguments(lens):
+    """train.py --one-layout: boundaries padded to a fixed length and max length 0 (kernels._tight). Output and gradients
+    must equal those of the tight arguments (the output bit for bit), and the dense reference within bf16 rounding."""
+    from ilogs.finetune import qwen3 as Q
+    from ilogs.finetune.kernels import _tight, fa4_varlen, fa4_window
+    torch.manual_seed(0)
+    N, H, HKV, D = sum(lens), 4, 2, 64
+    dev = torch.device("cuda")
+    q, k, v = (torch.randn(N, h, D, device=dev, dtype=torch.float64) for h in (H, HKV, HKV))
+    q, k = 3 * torch.nn.functional.normalize(q, dim=-1), 3 * torch.nn.functional.normalize(k, dim=-1)
+    doc = torch.cat([torch.full((n,), i) for i, n in enumerate(lens)])[None].to(dev)  # one row, as make_row numbers its units
+    tight, bound = Q.doc_cu_seqlens(doc)
+    Q.CU_LEN = 256
+    try:
+        fixed, zero = Q.doc_cu_seqlens(doc)
+    finally:
+        Q.CU_LEN = 0
+    assert zero == 0 and fixed.numel() == 256 and torch.diff(fixed).tolist()[:len(lens)] == lens
+    cu2, bound2 = _tight(fixed, 0)
+    assert torch.equal(cu2, tight) and bound2 == next(b for b in (8193, 16385, 32769) if max(lens) <= b)
+    qb, kb, vb = (x.to(torch.bfloat16).requires_grad_() for x in (q, k, v))
+    qd, kd, vd = (x.detach().double().requires_grad_() for x in (qb, kb, vb))
+    ref = _dense_attention(qd, kd, vd, lens, 1.0)
+    w = torch.randn_like(ref)
+    gref = torch.autograd.grad((ref * w).sum(), (qd, kd, vd))
+    for fn in (fa4_window, fa4_varlen):
+        a, b = fn(qb, kb, vb, fixed, 0, 1.0), fn(qb, kb, vb, tight, bound2, 1.0)
+        assert torch.equal(a, b)
+        ga = torch.autograd.grad((a.double() * w).sum(), (qb, kb, vb))
+        gb = torch.autograd.grad((b.double() * w).sum(), (qb, kb, vb))
+        for x, y in zip(ga, gb):  # the kernel's backward is not bit-reproducible from call to call (dq differs in the last bits)
+            assert (x.double() - y.double()).norm().item() <= 1e-3 * y.double().norm().item()
+        if fn is fa4_window:
+            assert (a.double() - ref).abs().max().item() < 0.03
+            for x, y in zip(ga, gref):
+                assert (x.double() - y).norm().item() / y.norm().item() < 0.03

@@ -24,9 +24,23 @@ FA4_V_IN_REGS = os.environ.get("ILOGS_FA4_VREGS", "0") == "1"  # SM90 backward: 
 
 
 # ------------------------------------------------------------------ FlashAttention 4, varlen causal
+def _tight(cu, max_len):
+    """max_len 0 (qwen3.CU_LEN, one compiled graph for every batch): cu arrives padded to a fixed length and the bound
+    on the unit length is unknown to the graph. Inside the kernel call both become what qwen3.doc_cu_seqlens passes
+    otherwise: cu cut to the next power of two (>= 16) of its entries and the smallest of 8193 / 16385 / 32769 that holds
+    the longest unit, so the kernel sees the same arguments either way."""
+    if max_len:
+        return cu, max_len
+    n = int((cu < cu[-1]).sum()) + 1  # unit starts, then the total
+    cu = cu[:max(16, 1 << (n - 1).bit_length())]
+    longest = int(torch.diff(cu).max())
+    return cu, next((b for b in (8193, 16385, 32769) if longest <= b), longest)
+
+
 @torch.library.custom_op("ilogs::fa4_fwd", mutates_args=())
 def fa4_fwd(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor]:
     from flash_attn.cute.interface import _flash_attn_fwd
+    cu, max_len = _tight(cu, max_len)
     out, lse, *_ = _flash_attn_fwd(q, k, v, cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len,
                                    softmax_scale=scale, causal=True, return_lse=True)
     return out, lse
@@ -41,6 +55,7 @@ def _(q, k, v, cu, max_len, scale):
 def fa4_bwd(do: torch.Tensor, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, out: torch.Tensor, lse: torch.Tensor,
             cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     from flash_attn.cute.interface import _flash_attn_bwd
+    cu, max_len = _tight(cu, max_len)
     dq, dk, dv = _flash_attn_bwd(q, k, v, out, do.contiguous(), lse, softmax_scale=scale, causal=True, cu_seqlens_q=cu,
                                  cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len, V_in_regs=FA4_V_IN_REGS)[:3]
     return dq, dk, dv
@@ -145,6 +160,7 @@ def _bwd_blocks(n, device):
 @torch.library.custom_op("ilogs::fa4w_fwd", mutates_args=())
 def fa4w_fwd(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor]:
     from flash_attn.cute.interface import _flash_attn_fwd
+    cu, max_len = _tight(cu, max_len)
     kw = dict(cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len, softmax_scale=scale, return_lse=True)
     if int(torch.diff(cu).max()) <= WINDOW:  # no unit is longer than the window: the rule is plain causal attention
         out, lse, *_ = _flash_attn_fwd(q, k, v, causal=True, **kw)
@@ -163,6 +179,7 @@ def fa4w_bwd(do: torch.Tensor, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor
              cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     from flash_attn.cute.interface import _flash_attn_bwd
     do = do.contiguous()
+    cu, max_len = _tight(cu, max_len)
     lens = torch.diff(cu).tolist()
     if max(lens) <= WINDOW:
         return tuple(_flash_attn_bwd(q, k, v, out, do, lse, softmax_scale=scale, causal=True, cu_seqlens_q=cu, cu_seqlens_k=cu,
