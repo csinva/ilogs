@@ -39,6 +39,20 @@ def test_normalize():
     print(f"ok normalize: {n} rows equal (X, s, s0)")
 
 
+def test_idiv():
+    g = torch.Generator().manual_seed(1)
+    n = 1 << 18
+    a = torch.randint(0, 1 << 62, (n,), generator=g)
+    a[:1000] = torch.arange(1000)
+    for hi in (2, 1 << 15, 1 << 31, 1 << 44, 1 << 62):
+        b = torch.randint(1, hi, (n,), generator=g)
+        q = MK.idiv(a.to("mps"), b.to("mps")).cpu()
+        assert torch.equal(q, torch.div(a, b, rounding_mode="floor")), hi
+    q = MK.idiv(a[:64, None].to("mps"), b[None, :8].to("mps")).cpu()   # broadcast
+    assert torch.equal(q, torch.div(a[:64, None], b[None, :8], rounding_mode="floor"))
+    print(f"ok idiv: {5 * n} quotients equal")
+
+
 def bench():
     x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
@@ -51,4 +65,5 @@ def bench():
 
 if __name__ == "__main__":
     test_normalize()
+    test_idiv()
     bench()

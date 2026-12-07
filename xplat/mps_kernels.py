@@ -29,6 +29,11 @@ inline long isqrt(long n) {                    // floor(sqrt(n)), n >= 0; the fl
     return r;
 }
 
+kernel void div_floor(device const long* a [[buffer(0)]], device const long* b [[buffer(1)]], device long* q [[buffer(2)]],
+                      uint i [[thread_position_in_grid]]) {
+    q[i] = a[i] / b[i];                        // a >= 0, b > 0: truncation = floor
+}
+
 // x [R, d] -> X [R, d], s [R], s0 [R]; prm = {d, t}
 kernel void normalize_rows(device const long* x [[buffer(0)]], device long* X [[buffer(1)]],
                            device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
@@ -85,6 +90,28 @@ def lib():
     return _LIB
 
 
+_PRM = {}
+
+
+def _prm(vals, dev):
+    """Small constant parameter tensors, made once per value tuple (a host -> device copy per call would cost more
+    than the kernel)."""
+    key = (tuple(int(v) for v in vals), str(dev))
+    if key not in _PRM:
+        _PRM[key] = torch.tensor(key[0], dtype=torch.int64, device=dev)
+    return _PRM[key]
+
+
+def idiv(a, b):
+    """floor(a / b) for int64 a >= 0, b > 0 (broadcast), exact: Metal long division."""
+    a, b = torch.broadcast_tensors(a, b)
+    a, b = a.contiguous(), b.contiguous()
+    q = torch.empty_like(a)
+    if q.numel():
+        lib().div_floor(a, b, q)
+    return q
+
+
 def normalize(x, t):
     """Same as intops.normalize(x, t) for int64 x on MPS: (X, s, s0), s and s0 with a kept last axis."""
     shape = x.shape
@@ -94,6 +121,5 @@ def normalize(x, t):
     X = torch.empty_like(xc)
     s = torch.empty(R, dtype=torch.int64, device=x.device)
     s0 = torch.empty(R, dtype=torch.int64, device=x.device)
-    prm = torch.tensor([d, int(t)], dtype=torch.int64, device=x.device)
-    lib().normalize_rows(xc, X, s, s0, prm, threads=R * 256, group_size=256)
+    lib().normalize_rows(xc, X, s, s0, _prm((d, t), x.device), threads=R * 256, group_size=256)
     return X.view(shape), s.view(*shape[:-1], 1), s0.view(*shape[:-1], 1)

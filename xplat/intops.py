@@ -87,6 +87,8 @@ def idiv(a, b, generic=None, qbits=62):
         generic = not native(a.device)
     if not generic:
         return torch.div(a, b, rounding_mode="floor")
+    if _mk is not None and _mk.enabled(a.device):
+        return _mk.idiv(a.to(I64), b.to(I64))   # exact Metal long division: no guess, no check needed
     bf = b.to(torch.float32)
     q = torch.floor(a.to(torch.float32) / bf).to(I64).clamp(min=0)
     for _ in range(-(-qbits // 22)):    # each round shrinks the error by ~2^-22; one more round than needed
