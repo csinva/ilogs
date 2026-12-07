@@ -141,12 +141,12 @@ def viridis(t):
     return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(a, b))
 
 
-VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
+VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
 # viridis from t = 0.72 (v1, lightest; 2.09:1 on the report surface #f7f7f5, the lightest that clears 2:1) to t = 0.06 (the newest,
 # darkest, kept off the near-black sliding-window line), evenly spaced however many versions there are
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
 SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2: the last three versions get their own marker; older ones are dots
-COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "v8": "#b0127f", "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); v8 (engine, not a version): deep magenta; smol: palette magenta
+COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -314,7 +314,7 @@ def figure(S, gpu_only=False):
             "v5": f"ilogs-gpu-v5 ({GPU_NAME}, one H100, dedup, hoist; speculation on per part where faster)",
             "v6": "ilogs-gpu-v6 (ilogs-lm-0.01 in FP8, one H100, v5's coder; speculation on per part where faster)",
             "v7": "ilogs-gpu-v7 (ilogs-lm-0.02 in FP8, one H100, v5's coder; no speculation)",
-            "v8": "engine (ilogs-lm-0.02 without vLLM, one H100; spec3 per part where faster)",
+            "v8": "ilogs-gpu-v8 (ilogs-lm-0.02 without vLLM, one H100; spec3 per part where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
@@ -359,8 +359,8 @@ def figure(S, gpu_only=False):
                                ((("ilogs-gpu-v4 (v3 + dedup, same model)", COL["v4"]),) if any(p["color"] == COL["v4"] for p in pts) else ()) +
                                ((("ilogs-gpu-v5 (v4 + hoist, same model)", COL["v5"]),) if any(p["color"] == COL["v5"] for p in pts) else ()) +
                                ((("ilogs-gpu-v6 (fine-tuned 12-layer model)", COL["v6"]),) if any(p["color"] == COL["v6"] for p in pts) else ()) +
-                               ((("ilogs-gpu-v7 (fine-tuned 14-layer model, under test)", COL["v7"]),) if any(p["color"] == COL["v7"] for p in pts) else ()) +
-                               ((("engine: v7 without vLLM (not yet a version)", COL["v8"]),) if any(p["color"] == COL["v8"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v7 (fine-tuned 14-layer model)", COL["v7"]),) if any(p["color"] == COL["v7"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v8 (v7 without vLLM: own Triton kernels)", COL["v8"]),) if any(p["color"] == COL["v8"] for p in pts) else ()) +
                                ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
                                ((("SmolLM2-135M on one H100 (bf16" + ("; FP8: dashed line" if gpu_only else " and FP8") + ")", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("hollow") for p in pts):
@@ -373,7 +373,7 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models and ilogs-gpu-v8, v7 without vLLM; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
@@ -713,7 +713,7 @@ def v6_rows(ncol_part):
 
 
 def v7_rows(ncol_part):
-    head = ("<b>ilogs-gpu-v7</b> (under test) = v6 with ilogs-lm-0.02 (14 layers, same recipe); speculation only with "
+    head = ("<b>ilogs-gpu-v7</b> = v6 with ilogs-lm-0.02 (14 layers, same recipe); speculation only with "
             "<code>eq-rounds</code> (<a href='#v6-notes'>notes</a>)")
     return ver_rows(ncol_part, load_v6(), v7_best, head, "v7n3x05", "v1n3", cmp=("v5n3", "v5 (eq-rounds 0.25)", "v7n3x025"), n3pct=50,
                     ref="v1 (v7 over v5 in the same job, chained through v5 over v4 and v4 over v1)")
@@ -745,7 +745,7 @@ def v8_best(V, part, seg):
 
 
 def v8_rows(ncol_part):
-    head = ("<b>engine</b> (not yet a version) = v7&rsquo;s model and coder settings without vLLM: own Triton kernels, FP8 "
+    head = ("<b>ilogs-gpu-v8</b> = v7&rsquo;s model and coder settings without vLLM: own Triton kernels, FP8 "
             "KV cache, the unzip step in one CUDA graph; + <code>spec3</code> (3 n-gram drafts) where the row says "
             "(<a href='#v8-notes'>notes</a>)")
     return ver_rows(ncol_part, load_v8(), v8_best, head, "v8s3n3x05", "v1plain", cmp=("v7n3x05", "vLLM v7 (spec8, eq-rounds 0.5)", "v8s3n3x05"),
@@ -754,7 +754,7 @@ def v8_rows(ncol_part):
 
 def v8_notes():
     """Collapsed block under Table 1: the engine (ilogs/engine.py, ilogs/engine_coder.py)."""
-    return ("<details id=v8-notes><summary>The engine: v7 without vLLM</summary><p>ilogs-lm-0.02 run by "
+    return ("<details id=v8-notes><summary>ilogs v8: v7 without vLLM</summary><p>ilogs-lm-0.02 run by "
             "<code>ilogs/engine.py</code> (bf16 weights, FP8 KV cache, Triton kernels with fixed tiles, so zip, plain unzip and "
             "speculative verify compute the same bits) and driven by <code>ilogs/engine_coder.py</code> with v7&rsquo;s coder "
             "settings; each unzip step is one CUDA graph, and the engine starts in about 2 s instead of vLLM&rsquo;s 40 s (not "
@@ -1005,7 +1005,7 @@ def v6_notes():
             "in <code>ilogs/versions.py</code>. <b>ilogs-gpu-v6</b> replaces Qwen3-0.6B-Base by ilogs-lm-0.01: 12 of its 28 "
             "layers kept, fine-tuned on agent logs and FineWeb-Edu and healed by distillation (<a href=\"02_finetune_qwen_log_compression.html\">report "
             "02</a>), FP8 at load as before, with <code>dedup</code> thresholds M = 48 and 192 near (better than v5&rsquo;s "
-            "with this model); everything else is v5. <b>ilogs-gpu-v7</b> (under test) is v6 with ilogs-lm-0.02 (14 layers, same "
+            "with this model); everything else is v5. <b>ilogs-gpu-v7</b> is v6 with ilogs-lm-0.02 (14 layers, same "
             "recipe). The smaller model unzips faster but codes enwik8 and short segments worse. v6 and v7 rows are measured "
             "against v5 in the same jobs, so their times chain onto v5&rsquo;s chain to v1 (<a href=\"01b_improvements.html#sec-8\">report 01b "
             "Sec. 8</a>).</p></details>")
@@ -1235,10 +1235,10 @@ def table():
             "</tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th>" * len(PARTS) + "</tr></thead>")
     ok = "every round trip passes" if all(x["ok"] for x in S.values()) else "<b>some round trips failed</b>"
     li = [
-        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>, <a href=\"#v4-notes\">v4 notes</a>, <a href=\"#v5-notes\">v5 notes</a>, <a href=\"#v6-notes\">v6 and v7 notes</a>): <b>ilogs-gpu-v1</b> is "
+        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>, <a href=\"#v4-notes\">v4 notes</a>, <a href=\"#v5-notes\">v5 notes</a>, <a href=\"#v6-notes\">v6 and v7 notes</a>, <a href=\"#v8-notes\">v8 notes</a>): <b>ilogs-gpu-v1</b> is "
         f"{GPU_NAME} with minified JSON and no speculative unzip, segment length {GREF:,} by default; <b>ilogs-cpu-v1</b> is "
-        "SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; <b>ilogs-gpu-v2</b> (violet) and <b>ilogs-gpu-v3</b> "
-        "(yellow) have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> (aqua) adds <code>hoist</code> and lighter copies and framing; <b>ilogs-gpu-v6</b> (navy) and <b>ilogs-gpu-v7</b> (brown, under test) swap in fine-tuned 12- and 14-layer models; the <b>sliding window</b> rows run v5 with an exact window and 4 attention sinks (<a href=\"#sink-notes\">notes</a>). Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
+        "SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; <b>ilogs-gpu-v2</b> and <b>ilogs-gpu-v3</b> "
+        "have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> adds <code>hoist</code> and lighter copies and framing; <b>ilogs-gpu-v6</b> and <b>ilogs-gpu-v7</b> swap in fine-tuned 12- and 14-layer models, and <b>ilogs-gpu-v8</b> runs v7 without vLLM (own Triton kernels, FP8 KV cache); the <b>sliding window</b> rows run v5 with an exact window and 4 attention sinks (<a href=\"#sink-notes\">notes</a>). Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
         "<b>Speculative unzip rows</b> add n-gram drafts of up to 8 tokens verified per unzip step (<a href=\"#sec-3-3\">Sec. 3.3</a>), "
         "measured on the stored JSON against the plain run of the same job; that speed-up is applied to the v1 row above (bytes and zip "
         "unchanged). Shown only where speculation was faster for some part (&ldquo;off&rdquo; elsewhere). " + spec_sentence(),
@@ -1270,7 +1270,7 @@ def table():
            f"The top row (ilogs-gpu-v1, {GREF:,}-token segments) gives absolute values; every other cell is the change against it "
            "(blue: higher ratio or faster, red: lower or slower, gray 0%: unchanged; times change by 10x or more as &times;N slower or "
            "&divide;N faster; hover for the absolute value). "
-           "v2 to v7, speculation and <code>eq-rounds</code> rows apply their speed-up over v1 in the same slurm job to the v1 row of their "
+           "v2 to v8, speculation and <code>eq-rounds</code> rows apply their speed-up over v1 in the same slurm job to the v1 row of their "
            "segment length. Click a group&rsquo;s gray header row to show or hide it. "
            "<details style=\"display:inline\"><summary style=\"display:inline;cursor:pointer;color:var(--link,#257de0)\">Setup of each group</summary>"
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")

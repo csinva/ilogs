@@ -269,7 +269,7 @@ def tab_sub(n_tab):
 
 
 FULL = [("v7plain", "vLLM v7, no speculation"), ("v7n3x05", "vLLM v7, spec8, eq-rounds 0.5"),
-        ("v8plain", "engine"), ("v8s3n3x0", "engine, spec3"), ("v8s3n3x05", "engine, spec3, eq-rounds 0.5")]
+        ("v8plain", "v8, no speculation"), ("v8s3n3x0", "v8, spec3"), ("v8s3n3x05", "v8, spec3, eq-rounds 0.5")]
 
 
 def tab_full(n_tab):
@@ -293,7 +293,7 @@ def tab_full(n_tab):
     rt = all(r["batch"]["roundtrip"] for r in used)
     head = ("<thead><tr class=grp><th rowspan=2>segment</th><th rowspan=2>coder</th>" + "".join(f"<th colspan=3>{PART[p]}</th>" for p in PART)
             + "</tr><tr>" + "<th>ratio</th><th>zip s</th><th>unzip s</th>" * 2 + "</tr></thead>")
-    return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> The engine (FP8 KV cache, fused kernels, '
+    return (f'<table id=tab-{n_tab} class=cmp><caption><b>Table {n_tab}.</b> ilogs-gpu-v8, the engine (FP8 KV cache, fused kernels, '
             'split-K GEMMs, bf16 weights) against vLLM (FP8 weights) with ilogs-lm-0.02 and v7&rsquo;s coder settings on the full '
             '1 MB benchmark, one H100, all five runs in the same slurm job per segment length. Wall seconds per part, model load '
             'excluded; diffs and speed-ups against vLLM without speculation in the same job (blue: higher ratio or faster). '
@@ -304,8 +304,8 @@ def tab_full(n_tab):
 def fig_full(n_fig, n_tab_v67, n_tab_full):
     V6, V8 = runs("v6_full"), runs("v8_full")
     series = [("v5", V6, ("v5plain", "v5n3"), "ilogs-gpu-v5 (vLLM)"), ("v6", V6, ("v6plain", "v6n3x05"), "ilogs-gpu-v6 (vLLM)"),
-              ("v7", V6, ("v7plain", "v7n3x05"), "ilogs-gpu-v7 (vLLM)"), ("eng", V8, ("v8plain",), "engine, lm-0.02"),
-              ("engs", V8, ("v8s3n3x0", "v8s3n3x05"), "engine, spec3 (eq-rounds 0 or 0.5)")]
+              ("v7", V6, ("v7plain", "v7n3x05"), "ilogs-gpu-v7 (vLLM)"), ("eng", V8, ("v8plain",), "ilogs-gpu-v8 (engine)"),
+              ("engs", V8, ("v8s3n3x0", "v8s3n3x05"), "ilogs-gpu-v8, spec3 (eq-rounds 0 or 0.5)")]
     pts = []
     for key, V, tags, name in series:
         for s in SEGS:
@@ -327,7 +327,7 @@ def fig_full(n_fig, n_tab_v67, n_tab_full):
                   for k, _, _, n in series if any(p["color"] == COL[k] for p in pts))
     return (f'<figure id=fig-{n_fig}><figcaption>Fig. {n_fig}. Compression ratio against estimated unzip time per GB on the '
             f'full 1 MB benchmark: v5, v6 and v7 with vLLM (<a href="#tab-{n_tab_v67}">Table {n_tab_v67}</a>) and the engine with '
-            f'ilogs-lm-0.02 (<a href="#tab-{n_tab_full}">Table {n_tab_full}</a>).</figcaption><div class=sub>y: geometric mean '
+            f'ilogs-lm-0.02 as ilogs-gpu-v8 (<a href="#tab-{n_tab_full}">Table {n_tab_full}</a>).</figcaption><div class=sub>y: geometric mean '
             'ratio of enwik8 and PairLogsLong; x: mean unzip time per byte of the two parts scaled to 10<sup>9</sup> bytes, log '
             'scale. One line per coder and setting joins its segment lengths (512 to 8,192 tokens; longer: higher ratio); filled '
             'dots without speculation, rings with <code>eq-rounds</code>. vLLM curves and engine curves come from different jobs '
@@ -364,7 +364,7 @@ def section(n0, n_fig, R01):
     full = eng_summary()
     if full:
         sp = [x[2] for x in full]; dr = [100 * (x[3] - 1) for x in full]
-        eng = (f"Without vLLM, the engine of <a href=\"#sec-9\">Sec. 9</a> unzips the full benchmark {min(sp):.2f}x to "
+        eng = (f"ilogs-gpu-v8 (<a href=\"#sec-9\">Sec. 9</a>), v7 without vLLM, unzips the full benchmark {min(sp):.2f}x to "
                f"{max(sp):.2f}x faster than vLLM with the same model in the same jobs, at {min(dr):+.1f}% to {max(dr):+.1f}% "
                f"ratio; zip is {min(x[4] for x in full):.2f}x to {max(x[4] for x in full):.2f}x as fast, slowest at long segments "
                f"(<a href=\"#tab-{t['full']}\">Table {t['full']}</a>)")
@@ -395,7 +395,7 @@ distillation from the full model, with Qwen3&rsquo;s tokenizer and 8,192-token t
 before.</li>
 <li><b>ilogs-gpu-v6</b> = v5 with ilogs-lm-0.01, <code>dedup</code> thresholds M = 48 and 192 near (with this model they beat
 v5&rsquo;s &ldquo;auto&rdquo;: PairLogsLong +3-4% on the 2-input subsets), and <code>eq-rounds</code> 0.5 when speculation is
-on; hoist, columnar copies, frame2 and spec8 stay. <b>ilogs-gpu-v7</b> is the same with ilogs-lm-0.02 (under test).</li>
+on; hoist, columnar copies, frame2 and spec8 stay. <b>ilogs-gpu-v7</b> is the same with ilogs-lm-0.02.</li>
 <li><b>Full benchmark</b> (<a href="#tab-{t['v67']}">Table {t['v67']}</a>): the pruned models lose ratio everywhere, more on
 enwik8 (outside the fine-tuning data) and at short segments, and unzip faster without speculation, most at long segments where
 v5 is slowest. Speculation pays less than with v5 at short segments: v6 on PairLogsLong takes {"; ".join(sp8) or "(running)"}.
@@ -412,10 +412,10 @@ vLLM scheduler is about 42% of unzip host time with the small model, which is wh
 <details class=more><summary>The eq-rounds fraction with ilogs-lm-0.02 on the first 2 inputs (<a href="#tab-{t['sub7']}">Table {t['sub7']}</a>)</summary>
 {tab_v7sub(t['sub7'])}</details>
 
-<h2 id=sec-9>9. A coder without vLLM</h2>
+<h2 id=sec-9>9. ilogs-gpu-v8: a coder without vLLM</h2>
 <p>With the smaller models, vLLM&rsquo;s host work, not the GPU, sets the unzip time. <code>ilogs/engine.py</code> runs
 ilogs-lm-0.02 (Qwen3 layout) with its own Triton kernels and <code>ilogs/engine_coder.py</code> drives zip and unzip with
-v5&rsquo;s coder kernels (fused CDF, GPU range decoder, GPU n-gram drafter). Not yet a version (ilogs-gpu-v8 when settled).</p>
+v5&rsquo;s coder kernels (fused CDF, GPU range decoder, GPU n-gram drafter). <b>ilogs-gpu-v8</b> (<code>ilogs/versions.py</code>) is this engine with v7&rsquo;s model and coder settings, FP8 KV cache, fused kernels and split-K GEMMs; hyperparameters: segment length, drafts per step (0, 2 or 3; speed only) and <code>eq-rounds</code> (0.5 by default, as in v6 and v7).</p>
 <ul>
 <li><b>Exact by construction:</b> every GEMM has a fixed tile configuration per weight shape, and attention works on tiles of
 8 consecutive positions of one segment with keys read in blocks of 64 in a fixed order, so a row&rsquo;s logits do not depend on

@@ -512,11 +512,11 @@ def page():
     v5sum, v5sec = report_01b_v5.section(14, R01)
     v6sum, v6sec = report_01b_v6.section(20, 2, R01)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster unzip and zip: ilogs v2 to v7, a coder without vLLM, and next steps</title><link rel=stylesheet href="theme.css"><style>
+<title>01b. Faster unzip and zip: ilogs v2 to v8 and next steps</title><link rel=stylesheet href="theme.css"><style>
 table.ideas td,table.ideas th{{text-align:left}} table.ideas td{{white-space:normal}} table.ideas td:nth-child(3){{min-width:24ch}} #tab-4 td:nth-child(2){{white-space:nowrap}}
 details.more{{margin:.35rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster unzip and zip: ilogs v2 to v7, a coder without vLLM, and next steps</h1>
+<h1>01b. Faster unzip and zip: ilogs v2 to v8 and next steps</h1>
 <p class=box><b>Summary.</b> {v6sum}{v5sum}{v4sum}Earlier: {v3sum}v3 removed every host wait from zip and unzip steps
 (<a href="#sec-2">Sec. 2</a>); ilogs-gpu-v2 (<a href="#sec-3">Sec. 3</a>) writes v1&rsquo;s bytes 1.03x to 1.10x faster.
 Unzip of long segments is bound by attention reading the KV cache (<a href="#sec-1">Sec. 1</a>, <a href="#sec-6-1">Sec. 6.1</a>).
@@ -541,7 +541,7 @@ what v2 changed (<a href="#tab-6">Table 6</a>), <a href="#sec-4">Sec. 4</a> next
 <a href="#sec-5">Sec. 5</a> the earlier ideas (<a href="#tab-8">Table 8</a>), <a href="#sec-6">Sec. 6</a> ilogs-gpu-v4 and
 the v4 experiments (<a href="#tab-9">Tables 9</a>-<a href="#tab-13">13</a>), <a href="#sec-7">Sec. 7</a> ilogs-gpu-v5 and
 exact sliding-window attention with sinks and its window sweep (<a href="#tab-14">Tables 14</a>-<a href="#tab-19">19</a>, <a href="#fig-1">Fig. 1</a>), <a href="#sec-8">Sec. 8</a> ilogs-gpu-v6 and v7 with fine-tuned
-models (<a href="#tab-20">Tables 20</a>-<a href="#tab-22">22</a>), <a href="#sec-9">Sec. 9</a> a coder without vLLM (<a href="#tab-23">Tables 23</a>-<a href="#tab-26">26</a>,
+models (<a href="#tab-20">Tables 20</a>-<a href="#tab-22">22</a>), <a href="#sec-9">Sec. 9</a> ilogs-gpu-v8, a coder without vLLM (<a href="#tab-23">Tables 23</a>-<a href="#tab-26">26</a>,
 <a href="#fig-2">Fig. 2</a>), <a href="#sec-10">Sec. 10</a> next experiments.</li>
 </ul>
 
@@ -627,9 +627,9 @@ name: status and where each went.</caption><thead><tr><th>earlier idea</th><th>s
 {v6sec}
 <h2 id=sec-10>10. Next experiments</h2>
 <ol>
-<li><b>ilogs-gpu-v8</b>: the engine of <a href="#sec-9">Sec. 9</a> as a version once the full benchmark in the same jobs
-(<a href="#tab-26">Table 26</a>) is in; segment length, speculation (3 drafts) and <code>eq-rounds</code> as its
-hyperparameters.</li>
+<li><b>Faster zip in v8</b> (<a href="#tab-26">Table 26</a>): prefill attention with tiles of more query positions, and one
+fused kernel per layer for the short GEMMs of unzip (about 20% of a step), each checked for exact rows as in
+<a href="#tab-23">Table 23</a>.</li>
 <li><b>Fewer KV heads</b> (sent to the finetune session): engine unzip at 2,048 tokens and more is mostly attention reading
 the KV cache, which scales with layers &times; KV heads; 4 instead of 8 KV heads (merged, then healed) would halve it.</li>
 <li><b>The engine on a MacBook:</b> its kernels are plain Triton with fixed tiles; a Metal or MLX port of the same tile order
