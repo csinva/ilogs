@@ -395,7 +395,7 @@ SOURCES = {  # source -> (file globs, handler)
 }
 
 sys.path.insert(0, str(HERE)); import catalog as _C  # noqa: E402
-for _n in list(_C.R5) + ["amongus_x"]:  # round 5 tokenizer-only sources (catalog.R5): generic handler
+for _n in list(_C.R5) + list(_C.R6) + ["amongus_x"]:  # round 5 tokenizer-only sources (catalog.R5): generic handler
     SOURCES.setdefault(_n, (["**/*"], generic_file))
 SOURCES["mas_sys"] = (SOURCES["mas_sys"][0] + ["supplementary/**/*.json", "supplementary/**/*.jsonl"], native_file)  # + the supplementary part
 

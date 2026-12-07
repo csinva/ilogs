@@ -8,7 +8,8 @@ import argparse, json, os, re, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import catalog  # noqa: E402  (round 5 sources: catalog.R5)
+import catalog  # noqa: E402  (round 5 / 6 sources: catalog.R5, catalog.R6)
+ROUNDS = {**catalog.R5, **catalog.R6}
 
 RAW = Path("/data20/chandan.singh/data/agent_logs/raw")
 
@@ -209,7 +210,7 @@ def r5_check(api, repo):
 
 def r5_size(name):
     from huggingface_hub import HfApi
-    src = catalog.R5[name][0]
+    src = ROUNDS[name][0]
     if not isinstance(src, list):
         return 0
     api = HfApi()
@@ -218,7 +219,7 @@ def r5_size(name):
 
 def fetch_r5(name, spec):
     from huggingface_hub import HfApi, snapshot_download
-    src, out = catalog.R5[name][0], RAW / name
+    src, out = ROUNDS[name][0], RAW / name
     if "git" in src if isinstance(src, dict) else False:  # fetch_git clones only into a missing directory
         fetch_git(name, dict(url=src["git"], paths=src.get("paths")))
         (out / "_download_log.json").write_text(json.dumps({src["git"]: dict(ok=True)}))
@@ -241,6 +242,9 @@ def fetch_r5(name, spec):
     else:  # Zenodo records: every file of the record
         import urllib.request
         for rec in src["url"]:
+            if "/api/records/" not in rec:  # a plain file URL (round 6: lo2_sample, lo2v2_logs)
+                subprocess.run(["wget", "-c", "-q", "-O", str(out / rec.rsplit("/", 1)[-1]), rec], check=True)
+                log[rec] = dict(ok=True); continue
             meta = json.loads(urllib.request.urlopen(rec).read())
             for f in meta.get("files", []):
                 link = f["links"].get("self") or f["links"].get("content")
@@ -255,7 +259,12 @@ def main():
     ap.add_argument("names", nargs="*")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--r5", action="store_true", help="all round 5 sources (catalog.R5), smallest first; failures are logged and skipped")
+    ap.add_argument("--r6", action="store_true", help="all round 6 sources (catalog.R6), smallest first")
     a = ap.parse_args()
+    if a.r6:
+        sizes = {n: r5_size(n) for n in catalog.R6}
+        print("round 6 sizes (GB):", json.dumps({n: round(v / 1e9, 2) for n, v in sorted(sizes.items(), key=lambda x: x[1])}), flush=True)
+        a.names = sorted(catalog.R6, key=lambda n: sizes[n])
     if a.r5:
         sizes = {n: r5_size(n) for n in catalog.R5}
         print("round 5 sizes (GB):", json.dumps({n: round(v / 1e9, 2) for n, v in sorted(sizes.items(), key=lambda x: x[1])}), flush=True)
