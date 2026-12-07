@@ -21,6 +21,8 @@ SRC = r"""
 #include <metal_stdlib>
 using namespace metal;
 
+#define SMC 4096
+
 inline long fshr(long x, long k) {            // floor(x / 2^k) for any sign (no implementation-defined >> on negatives)
     return x >= 0 ? (x >> k) : -((-x + ((1L << k) - 1)) >> k);
 }
@@ -300,14 +302,19 @@ kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[b
                       constant long& S [[buffer(8)]],
                       uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    // Rows of nv <= SMC keys: the combined score (|a| < 2^30, an int) is read from the three pieces once into
+    // threadgroup memory, then replaced there by its exp_att value (< 2^31 / nv, as their int sum is exact).
     threadgroup long red[8];
+    threadgroup int sc[SMC];
     const long G = row / R, r = row % R, nv = pos0 + r % T + 1;
+    const bool cached = nv <= SMC;
     device const float* m2 = m + (G * 3 * R + r) * Sx;
     device const float* m1 = m2 + R * Sx;
     device const float* m0 = m1 + R * Sx;
     long mx = -(1L << 40);
     for (long s = tid; s < nv; s += 256) {
         const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
+        if (cached) sc[s] = (int)a;
         mx = a > mx ? a : mx;
     }
     // simd_max has no long overload; scores are below 2^30 in magnitude, so int is exact
@@ -319,10 +326,12 @@ kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[b
     threadgroup_barrier(mem_flags::mem_threadgroup);
     int es = 0;
     for (long s = tid; s < nv; s += 256) {
-        const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
+        const long a = cached ? (long)sc[s] : (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
         long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
         long i = (d * M) >> S;
-        es += (int)exp_att[i < 4095 ? i : 4095];
+        const int e = (int)exp_att[i < 4095 ? i : 4095];
+        if (cached) sc[s] = e;
+        es += e;
     }
     es = simd_sum(es);
     if (ln == 0) red[sg] = es;
@@ -335,13 +344,28 @@ kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[b
     for (long s = tid; s < Sx; s += 256) {
         long P = 0;
         if (s < nv) {
-            const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
-            long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
-            long i = (d * M) >> S;
-            P = (exp_att[i < 4095 ? i : 4095] * rr + (1L << 27)) >> 28;
+            long e;
+            if (cached) e = sc[s];
+            else {
+                const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
+                long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+                long i = (d * M) >> S;
+                e = exp_att[i < 4095 ? i : 4095];
+            }
+            P = (e * rr + (1L << 27)) >> 28;
         }
         ph[s] = (float)(P >> 8); pl[s] = (float)(P & 255);
     }
+}
+
+// Q int64 [B, Tt, 8, 2, 128] queries t0 .. t0 + T - 1 -> fp32 [B, 8, 3R, 128] (R = 2T, row j T + t): pieces
+// q >> 10 | (q >> 5) & 31 | q & 31 (floor shifts), the rows of the score GEMM.
+kernel void q_pieces(device const long* Q [[buffer(0)]], device float* out [[buffer(1)]], constant long& T [[buffer(2)]],
+                     constant long& t0 [[buffer(3)]], constant long& Tt [[buffer(4)]], uint k [[thread_position_in_grid]]) {
+    const long R = 2 * T, d = k % 128, r = (k / 128) % R, g = k / (128 * R), b = g / 8, hk = g % 8, j = r / T, t = r % T;
+    const long q = Q[((((b * Tt + t0 + t) * 8 + hk) * 2 + j) * 128) + d];
+    device float* o = out + (g * 3 * R + r) * 128 + d;
+    o[0] = (float)fshr(q, 10); o[R * 128] = (float)(fshr(q, 5) & 31); o[2 * R * 128] = (float)(q & 31);
 }
 
 // D fp32 [b, 8, 2R, 256] = [P >> 8 ; P & 255] . [vh | vl] (R = 2T rows r = j T + t) -> out int64 [B, T, 8, 2, 128] at
@@ -770,6 +794,15 @@ def softmax_c(m, R, T, pos0, exp_att, M, S):
     m = m.contiguous()
     out = torch.empty((b, hk, 2 * R, Sx), dtype=torch.float32, device=m.device)
     lib().softmax_c(m, out, exp_att, R, T, Sx, pos0, M, S, threads=b * hk * R * 256, group_size=256)
+    return out
+
+
+def q_pieces(Q, t0, T):
+    """Q int64 [B, Tt, 2048] (heads 8 x 2) -> the score-GEMM pieces fp32 [B, 8, 6T, 128] of queries t0 .. t0 + T - 1."""
+    B, Tt = Q.shape[:2]
+    Q = Q.contiguous()
+    out = torch.empty((B, 8, 6 * T, 128), dtype=torch.float32, device=Q.device)
+    lib().q_pieces(Q, out, T, t0, Tt, threads=B * 8 * 2 * T * 128)
     return out
 
 

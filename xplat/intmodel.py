@@ -312,12 +312,14 @@ class IntModel:
         for t0 in range(0, T, chunk):
             Tc = min(chunk, T - t0)
             n, R = pos0 + t0 + Tc, 2 * Tc
-            Qg = Q[:, t0:t0 + Tc].reshape(B, Tc, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, R, HD)
+            if mk:
+                Qp = MK.q_pieces(Q.reshape(B, T, H * HD), t0, Tc)
+            else:
+                q = Q[:, t0:t0 + Tc].reshape(B, Tc, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, R, HD)
+                Qp = torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32)
             step = max(1, self.attn_elems // (HK * R * n))
             for b in range(0, B, step):
-                q = Qg[b:b + step]
-                m = torch.matmul(torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32),
-                                 Kf[b:b + step, :, :n].transpose(2, 3))
+                m = torch.matmul(Qp[b:b + step], Kf[b:b + step, :, :n].transpose(2, 3))
                 Pc = self.kern.softmax_c(m, R, Tc, pos0 + t0, self.exp_att, M, S)
                 del m
                 D = torch.matmul(Pc, VV[b:b + step, :, :n])                 # [b, 8, 2R, 256]
