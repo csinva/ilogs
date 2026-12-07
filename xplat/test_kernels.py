@@ -1,18 +1,24 @@
-"""Metal kernels (mps_kernels.py) against the torch int64 versions in intops.py, on MPS.
+"""Fused integer kernels (mps_kernels.py on MPS, cpu_kernels.py on CPU) against the torch int64 code (intops.py,
+intmodel.py, intcdf.py, xfast.py) run on CPU as the reference.
 
-    python xplat/test_mps_kernels.py
+    python xplat/test_kernels.py [--device mps|cpu]
 """
 import os, sys, time
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import intops as O, mps_kernels as MK  # noqa: E402
+import intops as O  # noqa: E402
+DEV = sys.argv[sys.argv.index("--device") + 1] if "--device" in sys.argv else "mps"
+if DEV == "mps":
+    import mps_kernels as MK  # noqa: E402
+else:
+    import cpu_kernels as MK  # noqa: E402
 
 
 def torch_normalize(x, t):
     saved, O._mk = O._mk, None
     try:
-        return O.normalize(x, t, generic=True)
+        return O.normalize(x.cpu(), t, generic=True)
     finally:
         O._mk = saved
 
@@ -27,14 +33,14 @@ def test_normalize():
                 x[0] = 0                                   # zero row
                 x[1, :] = 0; x[1, 5] = -(1 << scale)       # one large entry
                 x[2] = (1 << scale)                        # all equal
-                xm = x.to("mps")
+                xm = x.to(DEV)
                 a = MK.normalize(xm, t)
                 b = torch_normalize(xm, t)
                 for u, v, name in zip(a, b, ("X", "s", "s0")):
                     assert torch.equal(u.cpu(), v.cpu()), (d, t, scale, name)
                 assert torch.equal(MK.normalize(xm, t, f32=True)[0].cpu(), a[0].cpu().float()), (d, t, scale, "f32")
                 n += x.shape[0]
-    x = torch.randint(-(1 << 20), 1 << 20, (3, 5, 16, 128), generator=g).to("mps")  # 4-d, like q/k heads
+    x = torch.randint(-(1 << 20), 1 << 20, (3, 5, 16, 128), generator=g).to(DEV)  # 4-d, like q/k heads
     for u, v in zip(MK.normalize(x, 2 ** 14 - 1), torch_normalize(x, 2 ** 14 - 1)):
         assert torch.equal(u.cpu(), v.cpu())
     print(f"ok normalize: {n} rows equal (X, s, s0)")
@@ -47,9 +53,9 @@ def test_idiv():
     a[:1000] = torch.arange(1000)
     for hi in (2, 1 << 15, 1 << 31, 1 << 44, 1 << 62):
         b = torch.randint(1, hi, (n,), generator=g)
-        q = MK.idiv(a.to("mps"), b.to("mps")).cpu()
+        q = MK.idiv(a.to(DEV), b.to(DEV)).cpu()
         assert torch.equal(q, torch.div(a, b, rounding_mode="floor")), hi
-    q = MK.idiv(a[:64, None].to("mps"), b[None, :8].to("mps")).cpu()   # broadcast
+    q = MK.idiv(a[:64, None].to(DEV), b[None, :8].to(DEV)).cpu()   # broadcast
     assert torch.equal(q, torch.div(a[:64, None], b[None, :8], rounding_mode="floor"))
     print(f"ok idiv: {5 * n} quotients equal")
 
@@ -82,7 +88,7 @@ def test_qk_rope():
                 qkv[0, 0, :128] = 0
                 for off, h, G in ((0, 16, Gs[0]), (2048, 8, Gs[1]), (0, 16, Gs[2])):
                     ref = IM.IntModel.qk_norm(ns, qkv[..., off:off + 128 * h].reshape(B, T, h, 128), G, pos0)
-                    dev = MK.qk_rope(qkv.to("mps"), off, h, G.to("mps"), ns.cos.to("mps"), ns.sin.to("mps"), pos0, ns.TQ)
+                    dev = MK.qk_rope(qkv.to(DEV), off, h, G.to(DEV), ns.cos.to(DEV), ns.sin.to(DEV), pos0, ns.TQ)
                     assert torch.equal(dev.cpu(), ref), (B, T, pos0, scale, off)
                     n += ref.numel() // 128
     finally:
@@ -100,7 +106,7 @@ def test_silu_mul():
         gu[0, :70] = torch.arange(-35, 35) * 64        # table knots and the 1024 clamp
         gu[1, :F] = torch.arange(F) * 64 - 98304
         ref = IM.IntModel.silu_mul(ns, gu[:, :F], gu[:, F:])
-        dev = MK.silu_mul(gu.to("mps"), ns.sig.to("mps"))
+        dev = MK.silu_mul(gu.to(DEV), ns.sig.to(DEV))
         assert torch.equal(dev.cpu(), ref), scale
         n += ref.numel()
     print(f"ok silu_mul: {n} values equal")
@@ -120,7 +126,7 @@ def test_attn_decode():
         setattr(ns, k, getattr(IM.IntModel, k).__get__(ns))
     g = torch.Generator().manual_seed(4)
     n = 0
-    expm, vm = exp_att.to("mps"), None
+    expm, vm = exp_att.to(DEV), None
     for B, maxlen, Sx, qa in ((3, 8, 1, 2895), (5, 300, 257, 2895), (2, 1100, 1024, 1500), (1, 1536, 1536, 2895),
                               (7, 40, 33, 60), (4, 600, 513, 2895)):
         for M, S in MS:
@@ -132,7 +138,7 @@ def test_attn_decode():
             q[-1, 0, :2] = 2895; K[-1, :, :1] = 2895       # aligned: score 128 2895^2 just under 2^30
             q[-1, 0, 2] = -2895; K[-1, 1::2, 1] = -2895
             ref = IM.IntModel.attention(ns, q, K[:, :Sx], V[:, :Sx], Sx - 1, M, S)
-            dev = MK.attn_decode(q.to("mps"), K.to("mps"), V.to("mps"), expm, Sx, M, S)
+            dev = MK.attn_decode(q.to(DEV), K.to(DEV), V.to(DEV), expm, Sx, M, S)
             assert torch.equal(dev.cpu(), ref), (B, maxlen, Sx, M, S)
             n += ref.numel()
     print(f"ok attn_decode: {n} outputs equal")
@@ -148,18 +154,24 @@ def test_lin_epilogues():
         sh = torch.randint(20, 40, (N,), generator=g)
         half = torch.ones_like(sh) << (sh - 1)
         ref = (acc * m + half) >> sh
-        a = MK.lin_n(acc.float().to("mps"), m.to("mps"), sh.to("mps")).cpu()
-        b = MK.lin_n(acc.float().to("mps"), m.to("mps"), sh.to("mps"), int32=True).cpu()
+        a = MK.lin_n(acc.float().to(DEV), m.to(DEV), sh.to(DEV)).cpu()
+        b = MK.lin_n(acc.float().to(DEV), m.to(DEV), sh.to(DEV), int32=True).cpu()
         assert torch.equal(a, ref) and torch.equal(b, ref.to(torch.int32)), (R, N)
         s_ = torch.randint(1, 1 << 20, (R, 1), generator=g)
         s0 = torch.randint(0, 12, (R, 1), generator=g)
         m2 = torch.randint(1 << 13, 1 << 14, (N,), generator=g)
         sh2 = torch.randint(0, 50, (N,), generator=g)           # sh - s0 <= 0 on some entries (left shift)
         ref = O.requant(acc * s_ * m2, sh2 - s0)
-        c = MK.lin_u(acc.float().to("mps"), s_.to("mps"), s0.to("mps"), m2.to("mps"), sh2.to("mps")).cpu()
-        assert torch.equal(c, ref), (R, N)
+        if hasattr(MK, "lin_u"):
+            c = MK.lin_u(acc.float().to(DEV), s_.to(DEV), s0.to(DEV), m2.to(DEV), sh2.to(DEV)).cpu()
+            assert torch.equal(c, ref), (R, N)
+        x = torch.randint(-(1 << 31) + 1, 1 << 31, (R, N), generator=g)
+        sat = (1 << 31) - 1
+        ref2 = (x + ref).clamp(-sat, sat)
+        c = MK.lin_u_res(acc.float().to(DEV), s_.to(DEV), s0.to(DEV), m2.to(DEV), sh2.to(DEV), x.to(DEV), sat).cpu()
+        assert torch.equal(c, ref2), ("lin_u_res", R, N)
         n += 3 * acc.numel()
-    print(f"ok lin_n / lin_n32 / lin_u: {n} values equal")
+    print(f"ok lin_n / lin_n32 / lin_u / lin_u_res: {n} values equal")
 
 
 def test_cdf_search():
@@ -181,14 +193,14 @@ def test_cdf_search():
         off = (torch.rand(R, generator=g, dtype=torch.float64) * w.double()).long().clamp(max=w - 1)
         off[0] = 0; off[1] = w[1] - 1
         ref = xfast.search(lg, tab, w, off, True)
-        dev = MK.cdf_search(lg.to("mps"), tab.to("mps"), w.to("mps"), off.to("mps"))
+        dev = MK.cdf_search(lg.to(DEV), tab.to(DEV), w.to(DEV), off.to(DEV))
         for a, b, name in zip(dev, ref, ("s", "lo", "hi")):
             assert torch.equal(a.cpu(), b), name
         import intcdf
         tk = torch.randint(0, lg.shape[1], (R,), generator=g)
         tk[0] = 0; tk[1] = lg.shape[1] - 1
         ref = intcdf.bounds_rows(lg, tk, tab, True)
-        dev = MK.cdf_bounds(lg.to("mps"), tab.to("mps"), tk.to("mps"))
+        dev = MK.cdf_bounds(lg.to(DEV), tab.to(DEV), tk.to(DEV))
         for a, b, name in zip(dev, ref, ("lo", "hi")):
             assert torch.equal(a.cpu(), b), "bounds " + name
         n += R
@@ -199,14 +211,14 @@ def test_gemm_i16(m=None):
     """int16 GEMM with the lin_n epilogue against the fp32 GEMM + epilogue, on real weights (layers 0 and 27, LM head)
     and normalize outputs of random rows (M = 1 .. 37)."""
     import intmodel as IM
-    m = m or IM.IntModel("mps")
+    m = m or IM.IntModel(DEV)
     g = torch.Generator().manual_seed(7)
     n = 0
     for M in (1, 5, 8, 21, 37):
         for lin, t, K, i32 in [(m.layers[l][k], tt, K, False) for l in (0, 27)
                                for k, tt, K in (("qkv", m.t_dm, 1024), ("o", m.t_o, 2048), ("down", m.t_ff, 3072))] + \
                               [(m.head, m.t_dm, 1024, True)]:
-            x = (torch.randint(-(1 << 30), 1 << 30, (M, K), generator=g) >> torch.randint(0, 28, (M, 1), generator=g)).to("mps")
+            x = (torch.randint(-(1 << 30), 1 << 30, (M, K), generator=g) >> torch.randint(0, 28, (M, 1), generator=g)).to(DEV)
             Xf, s_, s0 = MK.normalize(x, t, f32=True)
             X16, s2, s02 = MK.normalize16(x, t)
             assert torch.equal(X16.float(), Xf) and torch.equal(s_, s2) and torch.equal(s0, s02)
@@ -218,7 +230,7 @@ def test_gemm_i16(m=None):
 
 
 def bench():
-    x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
+    x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device=DEV)
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
         f(); torch.mps.synchronize(); t0 = time.time()
         for _ in range(50):
@@ -229,11 +241,12 @@ def bench():
 
 if __name__ == "__main__":
     test_normalize()
-    test_idiv()
     test_qk_rope()
     test_silu_mul()
     test_attn_decode()
     test_lin_epilogues()
     test_cdf_search()
-    test_gemm_i16()
-    bench()
+    if DEV == "mps":
+        test_idiv()
+        test_gemm_i16()
+        bench()

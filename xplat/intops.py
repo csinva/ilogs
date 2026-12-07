@@ -18,6 +18,21 @@ try:
         import mps_kernels as _mk
 except Exception:  # no MPS support in this torch build: torch ops everywhere
     _mk = None
+try:
+    try:
+        from . import cpu_kernels as _ck
+    except ImportError:
+        import cpu_kernels as _ck
+except Exception:
+    _ck = None
+
+
+def kernels(dev):
+    """The fused integer kernel module for a device (mps_kernels on MPS, cpu_kernels on CPU) or None."""
+    for k in (_mk, _ck):
+        if k is not None and k.enabled(dev):
+            return k
+    return None
 _DEFER = None  # when a list: verification failures are appended as device bool tensors instead of checked on the host
 
 

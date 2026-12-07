@@ -106,7 +106,7 @@ def test_attention_paths(device="cpu"):
     ref, _ = all_logits(model(device), tok)
     ref = sha(ref[-64:]) + sha(ref[:64])
     for kw in (dict(attn="split"), dict(attn="split", generic=True), dict(attn="cf32"), dict(attn="int")) + \
-            ((dict(attn="mtl"),) if str(device) == "mps" else ()):
+            ((dict(attn="fused"),) if O.kernels(device) is not None else ()):
         if kw.get("attn") == "int" and device != "cpu":
             continue
         lg, _ = all_logits(model(device, **kw), tok)

@@ -47,8 +47,9 @@ def cdf_rows(logits, tab, generic=None):
 
 def bounds_rows(logits, tokens, tab, generic=None):
     """(lo, hi) int64 [rows]: cdf[token], cdf[token + 1]."""
-    if O._mk is not None and O._mk.enabled(logits.device):
-        return O._mk.cdf_bounds(logits, tab, tokens)    # one Metal threadgroup per row, same integers
+    k = O.kernels(logits.device)
+    if k is not None:
+        return k.cdf_bounds(logits, tab, tokens)        # Metal / C++ kernel, same integers
     P = cumulative(logits, tab)
     V = P.shape[1]
     k, Cs = _norm(P)

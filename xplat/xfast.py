@@ -15,7 +15,7 @@ import torch
 
 import intcdf
 from intops import bitlen, idiv
-from intops import _mk
+from intops import kernels
 from xcoder import TOTAL_BITS
 
 I64 = torch.int64
@@ -89,8 +89,9 @@ class VecDecoder:
 
 def search(lg, tab, w, off, generic):
     """(s, lo, hi) int64 [B]: the decoded symbol and its CDF interval, as intcdf.cdf_rows + the scaled search."""
-    if _mk is not None and _mk.enabled(lg.device):
-        return _mk.cdf_search(lg, tab, w, off)          # one Metal threadgroup per row, same integers
+    k = kernels(lg.device)
+    if k is not None:
+        return k.cdf_search(lg, tab, w, off)            # Metal / C++ kernel, same integers
     P = intcdf.cumulative(lg, tab)
     V = P.shape[1]
     k, Cs = intcdf._norm(P)

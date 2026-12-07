@@ -89,8 +89,9 @@ class Linear:
 class IntModel:
     def __init__(self, device="cpu", path=None, check=False, attn=None, generic=None, verify_sha=False, attn_elems=1 << 26):
         """check: assert every bound and compare every GEMM with an fp64 CPU reference (slow).
-        attn: 'mtl' | 'cf32' | 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on cuda, mtl on MPS
-        (Metal decode attention from the int16 cache, split GEMMs for prefill), cf32 elsewhere.
+        attn: 'fused' (alias 'mtl') | 'cf32' | 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on
+        cuda, 'fused' on MPS / CPU when their kernel module (mps_kernels / cpu_kernels) is available, else cf32.
+        'fused': int16 cache, the forward as fused integer kernels (_forward_fused), decode attention in one kernel.
         generic: force the device-independent division / sqrt path (default: only where int64 division is not trusted)."""
         self.dev = torch.device(device)
         path = path or os.path.join(MODEL_DIR, "model.safetensors")
@@ -102,10 +103,12 @@ class IntModel:
         self.check, self.generic = check, generic
         # cf32 (fp32 cache, no per-step cache conversion): MPS decode step 441 -> 135 ms at B = 64, CPU 654 -> 464 ms;
         # same logits hash. CUDA keeps f64 until cf32 is timed there.
-        # mtl (int16 cache, Metal decode kernel): MPS step at B = 64, 256 keys 61 -> see NOTES Sec. 7c; 1/3 the cache.
-        self.metal = O._mk is not None and O._mk.enabled(self.dev) and not check   # fused Metal kernels (same integers)
-        self.attn = attn or ("f64" if self.dev.type == "cuda" else "mtl" if self.metal else "cf32")
-        assert self.attn != "mtl" or self.metal, "attn='mtl' needs MPS with Metal kernels enabled and check=False"
+        # fused kernels (NOTES Sec. 7d): MPS step at B = 64 with 256 keys 64 -> 25 ms; cache 1/3 of cf32.
+        self.kern = None if check else O.kernels(self.dev)            # same integers as the torch code
+        self.metal = self.kern is not None and self.kern is O._mk
+        attn = "fused" if attn == "mtl" else attn
+        self.attn = attn or ("f64" if self.dev.type == "cuda" else "fused" if self.kern is not None else "cf32")
+        assert self.attn != "fused" or self.kern is not None, "attn='fused' needs a kernel module and check=False"
         self.attn_elems = attn_elems
         self.stat = dict(max_acc=0, max_qk=0, max_pv=0, v_sat=0, res_sat=0, max_res=0)
         dev = self.dev
@@ -157,7 +160,7 @@ class IntModel:
 
     def mm_qk(self, Q, Kt):
         """Q [.., R, 128], Kt [.., 128, S], rows / columns with L2 < 2^15 -> exact Q @ Kt (|.| < 2^30)."""
-        if self.attn not in ("split", "mtl"):
+        if self.attn not in ("split", "fused"):
             return self._mm(Q, Kt, self.attn)
         Q, Kt = Q.to(I64), Kt.to(I64)
         qh, kh = Q >> 8, Kt >> 8                    # ||.h|| <= 128 + sqrt(128)
@@ -167,7 +170,7 @@ class IntModel:
 
     def mm_pv(self, P, Vt):
         """P [.., R, S] in [0, 2^16] with row sums <= 2^16 + S/2, Vt [.., S, 128] with |V| < 2^15 -> exact P @ Vt."""
-        if self.attn not in ("split", "mtl"):
+        if self.attn not in ("split", "fused"):
             return self._mm(P, Vt, self.attn)
         S = P.shape[-1]
         assert S <= 65536
@@ -184,8 +187,8 @@ class IntModel:
     # ------------------------------------------------------------------ layers
     def lin_n(self, X, lin, int32=False):
         """Linear after an RMSNorm: y_Q = floor(acc * m / 2^sh + 1/2)."""
-        if self.metal:
-            return MK.lin_n(torch.matmul(X.to(F32), lin.w.t()), lin.m, lin.sh, int32)
+        if self.kern is not None:
+            return self.kern.lin_n(torch.matmul(X.to(F32), lin.w.t()), lin.m, lin.sh, int32)
         y = (self.gemm(X, lin.w) * lin.m + lin.half) >> lin.sh
         return y.to(torch.int32) if int32 else y
 
@@ -289,7 +292,7 @@ class IntModel:
         return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
 
     def attention_p(self, Q, K, V, pos0, M, S):
-        """Mode mtl, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128], with the
+        """Mode fused, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128], with the
         exact fp32 GEMMs of attention_c (5-bit Q pieces; P >> 8 and P & 255 against V's halves in blocks of 512 keys)
         and the scores -> P step as one Metal kernel (mps_kernels.softmax_c) instead of int64 passes over [., 2T, Sx]."""
         B, T = Q.shape[:2]
@@ -305,7 +308,7 @@ class IntModel:
         for b in range(0, B, step):
             q = Qg[b:b + step]
             m = torch.matmul(torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32), Kt[b:b + step])
-            Pc = MK.softmax_c(m, R, T, pos0, self.exp_att, M, S)
+            Pc = self.kern.softmax_c(m, R, T, pos0, self.exp_att, M, S)
             del m
             o = 0
             for s in range(0, Sx, 512):
@@ -351,39 +354,40 @@ class IntModel:
             out = self._forward(tokens, cache)
         return out
 
-    def _forward_mtl(self, tokens, cache):
-        """_forward for attn='mtl' with the fused Metal kernels: normalize writes fp32 GEMM inputs, K / V go straight
+    def _forward_fused(self, tokens, cache):
+        """_forward for attn='fused' with the fused kernels (Metal on MPS, C++ on CPU): normalize writes fp32 GEMM inputs, K / V go straight
         into the int16 cache, the residual add and clamp are in the lin_u epilogue (about 15 launches per layer
         instead of about 28). Same integers as _forward."""
         B, T = tokens.shape
         pos0 = cache.len
         assert pos0 + T <= cache.max_len <= self.cos.shape[0] and cache.mode == "int16"
+        K = self.kern
         x = self.emb[tokens.to(self.dev)].to(I64)
         mm = lambda X, lin: torch.matmul(X, lin.w.t())
         for l, p in enumerate(self.layers):
-            X, _, _ = MK.normalize(x, self.t_dm, f32=True)
-            qkv = MK.lin_n(mm(X, p["qkv"]), p["qkv"].m, p["qkv"].sh)
-            q = MK.qk_rope(qkv, 0, H, p["Gq"], self.cos, self.sin, pos0, self.TQ)
-            MK.kv_put(qkv, cache.K[l], cache.V[l], H * HD, p["Gk"], self.cos, self.sin, pos0, self.TQ, self.VLIM)
-            if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
-                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+            X, _, _ = K.normalize(x, self.t_dm, f32=True)
+            qkv = K.lin_n(mm(X, p["qkv"]), p["qkv"].m, p["qkv"].sh)
+            q = K.qk_rope(qkv, 0, H, p["Gq"], self.cos, self.sin, pos0, self.TQ)
+            K.kv_put(qkv, cache.K[l], cache.V[l], H * HD, p["Gk"], self.cos, self.sin, pos0, self.TQ, self.VLIM)
+            if T == 1 and pos0 + 1 <= K.ATT_MAXS:
+                o = K.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
             else:
                 o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
-            X, s_, s0 = MK.normalize(o, self.t_o, f32=True)
-            x = MK.lin_u_res(mm(X, p["o"]), s_, s0, p["o"].m, p["o"].sh, x, SAT)
-            X, _, _ = MK.normalize(x, self.t_dm, f32=True)
-            h = MK.silu_mul(MK.lin_n(mm(X, p["gu"]), p["gu"].m, p["gu"].sh), self.sig)
-            X, s_, s0 = MK.normalize(h, self.t_ff, f32=True)
-            x = MK.lin_u_res(mm(X, p["down"]), s_, s0, p["down"].m, p["down"].sh, x, SAT)
+            X, s_, s0 = K.normalize(o, self.t_o, f32=True)
+            x = K.lin_u_res(mm(X, p["o"]), s_, s0, p["o"].m, p["o"].sh, x, SAT)
+            X, _, _ = K.normalize(x, self.t_dm, f32=True)
+            h = K.silu_mul(K.lin_n(mm(X, p["gu"]), p["gu"].m, p["gu"].sh), self.sig)
+            X, s_, s0 = K.normalize(h, self.t_ff, f32=True)
+            x = K.lin_u_res(mm(X, p["down"]), s_, s0, p["down"].m, p["down"].sh, x, SAT)
         cache.len = pos0 + T
-        X, _, _ = MK.normalize(x, self.t_dm)
+        X, _, _ = K.normalize(x, self.t_dm)
         return X
 
     def _forward(self, tokens, cache):
         """tokens int64 [B, T] at positions cache.len .. cache.len + T - 1. Returns the final normalized hidden state
         int64 [B, T, 1024] (the LM-head input) and appends K, V to the cache."""
-        if self.attn == "mtl":
-            return self._forward_mtl(tokens, cache)
+        if self.attn == "fused":
+            return self._forward_fused(tokens, cache)
         B, T = tokens.shape
         pos0 = cache.len
         assert pos0 + T <= cache.max_len <= self.cos.shape[0]
@@ -405,10 +409,6 @@ class IntModel:
             cache.put(l, pos0, k, v.reshape(B, T, HK, HD))
             if self.attn == "cf32":
                 o = self.attention_c(q, cache, l, pos0, p["M"], p["S"])
-            elif self.attn == "mtl" and T == 1 and pos0 + 1 <= MK.ATT_MAXS:
-                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
-            elif self.attn == "mtl":
-                o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
             else:
                 o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
             x = self._res(x + self.lin_u(o, self.t_o, p["o"]))
