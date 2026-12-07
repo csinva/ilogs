@@ -63,6 +63,8 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2660123, "il02-prune-scan-iter", 453, 8, "Sec. 6.10 scan of the healed 20-layer model, 6 rounds"),
         (2660124, "il02-heal-iter14-kd", 2573, 8, "Sec. 6.10 iterative 14-layer healing"),
         (2660125, "il02-heal-d14-long", 7228, 8, "Sec. 6.10 14-layer healing, 12,000 more steps"),
+        (2660844, "il02-heal-d16-lr3e-5", 9159, 8, "Sec. 6.10 12-layer healing, full data, lr 3e-5"),
+        (2660845, "il02-heal-d16-lr1e-4", 9026, 8, "Sec. 6.10 12-layer healing, full data, lr 1e-4"),
         (0, "il02-draft-smoke / smoke2 (2660201, 2660203)", 274 + 153, 1, "Sec. 6.11 draft head smoke tests, 1 GPU"),
         (2660204, "il02-draft-head", 5804, 8, "Sec. 6.11 general draft head, 7,000 steps"),
         (2660259, "il02-draft-head-d14", 2048, 8, "Sec. 6.11 draft head on the 14-layer trunk, 7,000 steps")]
@@ -673,7 +675,12 @@ PRUNE_SCAN_JOB = 2659827  # relaunch (2659815 was cancelled: its validation set 
 PRUNE_SCAN_DIR = RUNS / "prune_scan_2659815"
 HEAL_RUNS = [("heal_drop8_kd", 8, "KD", 2659817), ("heal_drop8_ce", 8, "CE only", 2659818), ("heal_drop14_kd", 14, "KD", 2659819),
              ("heal_iter14_kd", 14, "KD, iterative: 6 more removed from the healed 20-layer model", 2660124),
-             ("heal_drop14_kd_long", 14, "KD, 12,000 more steps from the 14-layer run", 2660125)]
+             ("heal_drop14_kd_long", 14, "KD, 12,000 more steps from the 14-layer run", 2660125),
+             ("heal_drop16_kd_big_nowiki_lr3e-5", 16, "KD, full data, lr 3e-5", 2660844),
+             ("heal_drop16_kd_big_nowiki_lr1e-4", 16, "KD, full data, lr 1e-4", 2660845)]
+# per-token matmul weights of Qwen3-0.6B: 28 decoder layers of 15.73M (q 1024x2048, k and v 1024x1024, o 2048x1024, MLP 3 x 1024x3072) plus the 151,936 x 1,024 LM head
+LAYER_W, HEAD_W = 2 * 1024 * 2048 + 2 * 1024 * 1024 + 3 * 1024 * 3072, 151936 * 1024
+speedup = lambda left: (28 * LAYER_W + HEAD_W) / (left * LAYER_W + HEAD_W)  # weight-bound decode step, LM head included [E]
 
 
 def heal_results():
@@ -696,9 +703,11 @@ def heal_summary():
     if "heal_drop8_kd" not in h or "heal_drop14_kd" not in h:
         return ""
     rel = lambda n: h[n]["agent"] / p["agent"] - 1
-    return (f" Removing whole layers and healing them by distillation from the pilot (1.6B tokens, 40% FineWeb-Edu) costs {rel('heal_drop8_kd'):+.1%} bits per byte"
-            f" on agent logs for 20 of 28 layers (about 1.4x faster per step [E]) and {rel('heal_drop14_kd'):+.1%} for 14 layers (about 2x [E]),"
+    b12 = "heal_drop16_kd_big_nowiki_lr1e-4"
+    return (f" Removing whole layers and healing them by distillation from the pilot costs {rel('heal_drop8_kd'):+.1%} bits per byte"
+            f" on agent logs for 20 of 28 layers (a step about {speedup(20):.2f}x faster [E]) and {rel('heal_drop14_kd'):+.1%} for 14 layers ({speedup(14):.2f}x [E]),"
             + (f" {rel('heal_drop14_kd_long'):+.1%} after 12,000 more steps" if "heal_drop14_kd_long" in h else "")
+            + (f"; 12 layers ({speedup(12):.2f}x [E]) cost {rel(b12):+.1%} after 16,000 steps on the full data" if b12 in h else "")
             + f"; unhealed, the same cuts cost far more (<a href=\"#sec-6-10\">Sec. 6.10</a>)."
             + (f" A general draft head on the 20-layer model predicts the next token {d['valmix']['top1'][0]:.0%} of the time on agent logs and"
                f" {d['fineweb_edu']['top1'][0]:.0%} on FineWeb-Edu (<a href=\"#sec-6-11\">Sec. 6.11</a>)." if d else ""))
@@ -763,9 +772,18 @@ def prune_section():
                         f" ({rel('heal_drop14_kd_long', 'web'):+.1%} FineWeb-Edu, {rel('heal_drop14_kd_long', 'enwik8'):+.1%} enwik8), close to 20 layers after 4,000 steps."
                         f" At the same 8,000 steps in total, one cut healed for longer ({one8:+.1%}) beats removing the layers in two stages, 8 then 6 more ({rel('heal_iter14_kd'):+.1%}).")
         res_txt += "</li>"
+    if all(n in h for n in ("heal_drop16_kd_big_nowiki_lr3e-5", "heal_drop16_kd_big_nowiki_lr1e-4")):
+        a, b = "heal_drop16_kd_big_nowiki_lr3e-5", "heal_drop16_kd_big_nowiki_lr1e-4"
+        dv = next(json.loads(l) for l in open(RUNS / b / "train.out", errors="replace") if l.startswith('{"event": "data"'))
+        res_txt += (f"<li><b>12 layers</b> (16 removed, order of the greedy scan): 16,000 steps on the full corpus (caps of 150M tokens per agent-log source and"
+                    f" 2.9B FineWeb-Edu tokens: {dv['train_tokens'] / 1e9:.1f}B tokens, of which {dv['steps'] * dv['tokens_per_step'] / 1e9:.1f}B are seen, {dv['steps'] / dv['steps_per_pass']:.2f} passes; FineWeb-Edu after the Wikipedia fix of <a href=\"#sec-3-6\">Sec. 3.6</a>)."
+                    f" lr 1e-4 reaches {rel(b):+.1%} on agent logs ({rel(b, 'web'):+.1%} FineWeb-Edu, {rel(b, 'enwik8'):+.1%} enwik8) and beats lr 3e-5 ({rel(a):+.1%})."
+                    f" Weight reads per decode step, LM head included, drop {speedup(12):.2f}x for 12 layers against {speedup(14):.2f}x for 14 and {speedup(20):.2f}x for 20 [E];"
+                    f" the 151,936-token LM head is {HEAD_W / (12 * LAYER_W + HEAD_W):.0%} of the weights left at 12 layers, so pruning the vocabulary is the next step for speed.</li>")
     return f"""<h3 id=sec-6-10>6.10 Layer pruning (round 4)</h3>
 <p>Goal: a much faster coder by removing whole decoder layers. Each layer costs the same matmul FLOPs and KV reads per token and only the
-LM head is shared, so 20 layers would make a step about 1.4x faster and 14 layers about 2x [E]. <a href="#sec-6-3-1">Sec. 6.3.1</a> advised against this because
+LM head is shared, so with the LM head counted, a weight-bound decode step is about {speedup(20):.2f}x faster with 20 layers, {speedup(14):.2f}x with 14 and {speedup(12):.2f}x with 12 [E]
+(more when attention over long contexts dominates, since KV reads scale with the number of layers). <a href="#sec-6-3-1">Sec. 6.3.1</a> advised against this because
 of the unhealed cost; the runs below test whether healing removes it.</p>
 <div class=wide><table id=tab-23><caption><b>Table 23.</b> Bits per byte of the round 3 pilot with layers removed and no retraining
 ({chk['tokens_per_set'] // 1000}K validation tokens per set; job {chk.get('job', '')}) [M]. Removing one late layer costs little; removing the contiguous block 20-26 makes the
