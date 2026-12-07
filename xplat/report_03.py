@@ -35,7 +35,7 @@ def jload(p):
 def load():
     b = {}
     for d, _ in DEVS:
-        for key in (d, d + "_v2"):  # _v2: after the speed changes of Sec. 3.4 (bench_xplat.py --tag v2)
+        for key in (d, d + "_v2", d + "_v3"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
             dd = os.path.join(RES, "bench", key)
             b[key] = dict(env=jload(os.path.join(dd, "env.json")), cross=jload(os.path.join(dd, "cross.json")) or {},
                           sets={s: jload(os.path.join(dd, f"{s}.json")) for s in SETS})
@@ -48,6 +48,14 @@ def load():
         refs[s] = {k: raw / sum(r[k]["bytes"] for r in t["rows"]) for k, _ in REFS if all(k in r for r in t["rows"])}
     return b, refs, jload(os.path.join(RES, "ratio_int_v1.json")), jload(os.path.join(RES, "retime_t8k.json")), \
         jload(os.path.join(RES, "costs.json")) or [], jload(os.path.join(RES, "speed_mps_b64.json"))
+
+
+def latest(b, d):
+    """The newest tagged rerun of machine d with results (v3, then v2), or None."""
+    for t in ("_v3", "_v2"):
+        if any(b[d + t]["sets"].values()):
+            return d + t
+    return None
 
 
 def row(b, d, s, S):
@@ -281,32 +289,39 @@ def tab_t8k(rt):
 def fig_b64(sp):
     """Horizontal bars: MPS unzip step at batch 64 after each change (hover = numbers)."""
     h = sp["steps"]
-    W, L, R, bh, gap = 720, 400, 60, 14, 8
-    H = 16 + len(h) * (bh + gap) + 26
-    mx = max(x["mps_ms"] for x in h)
+    W, L, R, bh, gap = 760, 400, 90, 14, 8
+    H = 16 + len(h) * (bh + gap) + sum(bh - 4 for x in h if "cpu_ms" in x) + 26
+    mx = max(max(x["mps_ms"], x.get("cpu_ms", 0)) for x in h)
     X = lambda v: L + v / mx * (W - L - R)
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="MPS unzip step at batch 64 per change" '
          f'style="max-width:{W}px;font:12px system-ui,sans-serif">']
-    for t in range(0, int(mx) + 1, 100):
+    for t in range(0, int(mx) + 1, 200):
         o.append(f'<line x1="{X(t):.1f}" y1="10" x2="{X(t):.1f}" y2="{H - 22}" stroke="var(--track)"/>'
                  f'<text x="{X(t):.1f}" y="{H - 8}" text-anchor="middle" fill="var(--text-3)">{t} ms</text>')
     y = 14
     for i, x in enumerate(h):
         tip = (f'{x["change"]} ({x["commit"]}): {x["mps_ms"]} ms per step at batch 64, {64000 / x["mps_ms"]:.0f} tokens/s'
-               + (f'; Mac CPU {x["cpu_ms"]} ms' if "cpu_ms" in x else ""))
+               + (f'; batch 128: {x["mps_b128_ms"]} ms, {128000 / x["mps_b128_ms"]:.0f} tokens/s' if "mps_b128_ms" in x else ""))
         o.append(f'<g><title>{E(tip)}</title><text x="{L - 8}" y="{y + bh - 3}" text-anchor="end" fill="var(--text-1)">'
                  f'{i + 1}. {E(x["change"])}</text><rect x="{L}" y="{y}" width="{X(x["mps_ms"]) - L:.1f}" height="{bh}" '
                  f'fill="var(--bar)" rx="2"/><text x="{X(x["mps_ms"]) + 4:.1f}" y="{y + bh - 3}" fill="var(--text-2)">'
                  f'{x["mps_ms"]:.0f}</text></g>')
-        y += bh + gap
+        y += bh
+        if "cpu_ms" in x:
+            tip = f'{x["change"]} ({x["commit"]}): Mac CPU {x["cpu_ms"]} ms per step at batch 64, {64000 / x["cpu_ms"]:.0f} tokens/s'
+            o.append(f'<g><title>{E(tip)}</title><rect x="{L}" y="{y}" width="{X(x["cpu_ms"]) - L:.1f}" height="{bh - 4}" '
+                     f'fill="var(--text-3)" rx="2"/><text x="{X(x["cpu_ms"]) + 4:.1f}" y="{y + bh - 5}" fill="var(--text-2)">'
+                     f'{x["cpu_ms"]:.0f} (CPU)</text></g>')
+            y += bh - 4
+        y += gap
     o.append("</svg>")
     return "".join(o)
 
 
-def tab_v2(b):
-    """Times after the speed changes (machines with a _v2 run) against the first run on the same machine."""
+def tab_latest(b):
+    """Times of each machine's newest rerun (Sec. 3.4) against its first run."""
     rows, n_same, n = [], 0, 0
-    devs = [(d, name) for d, name in DEVS if any(b[d + "_v2"]["sets"].values())]
+    devs = [(d, name) for d, name in DEVS if latest(b, d)]
     if not devs:
         return ""
     for S in SS:
@@ -314,7 +329,7 @@ def tab_v2(b):
         for d, name in devs:
             c = []
             for s in SETS:
-                r, r1 = row(b, d + "_v2", s, S), row(b, d, s, S)
+                r, r1 = row(b, latest(b, d), s, S), row(b, d, s, S)
                 if not r:
                     c.append("<td class=note>-</td><td class=note>-</td>")
                     continue
@@ -325,10 +340,12 @@ def tab_v2(b):
                          f"<td title='{r['tokens'] / r['unzip_s']:.0f} tokens/s; bytes {'identical to' if same else 'DIFFERENT from'} the first run'>"
                          f"{tm(r['unzip_s'])}{dd(r['unzip_s'], r1['unzip_s'], '{:+.0f}', True) if r1 else ''}"
                          f"{'' if same else ' <b class=neg>bytes differ</b>'}</td>")
-            rows.append(f"<tr><td>{name}</td>{''.join(c)}</tr>")
+            env = next((r.get("env", {}) for s in SETS for S in SS if (r := row(b, latest(b, d), s, S))), {})
+            rows.append(f"<tr><td>{name} <span class=note>{latest(b, d)[-2:]}, {E(str(env.get('commit', '')))}</span></td>{''.join(c)}</tr>")
     return ("<div class=wide><table id=tab-8><caption><b>Table 8.</b> Zip and unzip wall time in seconds after the speed changes of "
-            "<a href=#fig-2>Fig. 2</a> (vectorized decoder, attention from an fp32 cache, Metal kernels on MPS; unzip batch up to 128 "
-            "segments), same protocol as <a href=#tab-6>Table 6</a>. In parentheses: the change against the first run on the same machine "
+            "<a href=#fig-2>Fig. 2</a> (fused integer kernels on MPS and CPU, vectorized decoder, unzip batch up to 128 segments), "
+            "newest rerun per machine (tag and commit next to the name), same protocol as <a href=#tab-6>Table 6</a>. In parentheses: the "
+            "change against the first run on the same machine "
             f"(blue = faster). The compressed files are identical to the first run's in {n_same} of {n} runs (hover an unzip cell for "
             "tokens/s).</caption><tr><th rowspan=2>machine</th>" + "".join(f"<th colspan=2>{SET_NAME[s]}</th>" for s in SETS)
             + "</tr><tr>" + "<th>zip</th><th>unzip</th>" * len(SETS) + "</tr>" + "".join(rows) + "</table></div>")
@@ -343,9 +360,9 @@ def cost_html(costs, b):
     return (f"<details class=more><summary>Computational cost</summary><ul>{li}"
             f"<li>Total: {h100:.3f} H100 node-hours (GPU jobs, 1 of 8 GPUs counted as 1/8 node) and {cpu:.1f} CPU core-hours for "
             f"CPU-only jobs. Mac runs (local, not counted above): {mac / 60:.0f} min of zip and unzip in the benchmark.</li>"
-            "<li>Throughput is bounded by per-step overhead, not by the model: about 1,000 tokens/s on the Mac GPU after the changes of "
-            "<a href=#sec-3-4>Sec. 3.4</a>, about 1.2 TFLOP/s of model math, a small fraction of the hardware's peak (a 0.6B model at 64 rows "
-            "per step needs about 77 GFLOP per step).</li>"
+            "<li>Throughput after the changes of <a href=#sec-3-4>Sec. 3.4</a>: about 2,500 tokens/s on the Mac GPU at batch 64 and 3,350 "
+            "at batch 128 (a 0.6B model needs about 1.2 GFLOP per token, so about 3 to 4 TFLOP/s of model math); about 430 tokens/s on the "
+            "Mac CPU at batch 64.</li>"
             "<li>vLLM is not used: the integer model is plain torch (int64 elementwise ops plus exact fp32 GEMMs), which no serving "
             "engine runs.</li></ul></details>")
 
@@ -366,9 +383,11 @@ def render(b, refs, ri, rt, costs, sp):
     cost_max = max(abs(r["cost_percent"]) for r in ri.values())
     unz = [(row(b, d, "pairlogs-10k", 1024) or {}).get("unzip_s") for d, _ in DEVS]
     unz = [u for u in unz if u]
-    r1, r2 = row(b, "mac_mps", "pairlogs-10k", 1024), row(b, "mac_mps_v2", "pairlogs-10k", 1024)
+    lt = latest(b, "mac_mps")
+    r1, r2 = row(b, "mac_mps", "pairlogs-10k", 1024), lt and row(b, lt, "pairlogs-10k", 1024)
     v2txt = (f"; PairLogs at S = 1,024 now unzips in {r2['unzip_s']:.0f} s instead of {r1['unzip_s']:.0f} s on the Mac GPU "
              f"(<a href=#tab-8>Table 8</a>)") if r1 and r2 else ""
+    cpu_steps = [x for x in sp["steps"] if "cpu_ms" in x]
     summary = (f"A compressor whose output is identical on Linux and Mac, CPU and GPU. {QWEN} runs as an integer model "
                f"(exact fp32 GEMMs under a 2<sup>24</sup> bound, integer arithmetic everywhere else), so every device computes the same "
                f"logits, CDF and bits. The logits hash matches on {len(hash_ok)} of {len(have)} machine and device pairs tested "
@@ -379,9 +398,10 @@ def render(b, refs, ri, rt, costs, sp):
                   f"the fp32 model and the whole 10 KB file as context, because segments are short and nothing is preprocessed. " if gm1024 else "")
                + (f"Unzip was slow in the first runs: {min(unz):.0f} to {max(unz):.0f} s for 20 KB of PairLogs at S = 1,024 "
                   f"(<a href=#tab-6>Table 6</a>). " if unz else "")
-               + (f"Keeping the KV cache in fp32, Metal kernels for the integer ops and a vectorized decoder cut an MPS unzip step at "
-                  f"batch 64 from {sp['steps'][0]['mps_ms']:.0f} to {sp['steps'][-1]['mps_ms']:.0f} ms with the same bits "
-                  f"(<a href=#fig-2>Fig. 2</a>){v2txt}. ")
+               + (f"Fused integer kernels (Metal on the Mac GPU, C++ on the CPU), an int16 KV cache and a vectorized decoder cut an MPS "
+                  f"unzip step at batch 64 from {sp['steps'][0]['mps_ms']:.0f} to {sp['steps'][-1]['mps_ms']:.0f} ms "
+                  f"({64000 / sp['steps'][-1]['mps_ms']:,.0f} tokens/s) and a Mac CPU step from {cpu_steps[0]['cpu_ms']:.0f} to "
+                  f"{cpu_steps[-1]['cpu_ms']:.0f} ms, with the same bits (<a href=#fig-2>Fig. 2</a>){v2txt}. ")
                + f"Generated {tz} ET.")
     gem = tab_gemm(b)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -414,10 +434,13 @@ integer below 2<sup>24</sup>, which fp32 represents exactly, so any summation or
 <a href=#tab-1>Table 1</a> checks this per backend.</li>
 <li><b>Everything else</b> uses int64 torch ops only: add, multiply, rounding shifts, floor division of non-negative numbers and table
 lookups. RoPE, SiLU, the attention exponential and the CDF exponential are tables built once and stored in the model file. Attention
-matmuls are exact too: in the first runs they used fp64 on CPU and CUDA and fp32 on 8-bit halves on MPS (which has no fp64); since
-<a href=#sec-3-4>Sec. 3.4</a> CPU and MPS keep the KV cache as fp32 K and V halves and cut queries into 5-bit pieces, so every partial
-sum stays below 2<sup>24</sup>. Division and square roots on MPS run in Metal kernels with 64-bit integer arithmetic (in the first runs: an
-fp32 guess, verified and corrected with integers, so a float could cost time but never change a result).</li>
+matmuls are exact too: in the first runs they used fp64 on CPU and CUDA and fp32 on 8-bit halves on MPS (which has no fp64). Since
+<a href=#sec-3-4>Sec. 3.4</a>, CPU and MPS run each layer as a few fused integer kernels (Metal on MPS, C++ on CPU,
+<code>xplat/mps_kernels.py</code>, <code>xplat/cpu_kernels.cpp</code>): decode attention reads the int16 cache and multiplies in int32
+(every partial sum of q&middot;k is bounded by ||q|| ||k|| &lt; 2<sup>30</sup>), prefill attention cuts queries into 5-bit pieces for exact
+fp32 matmuls, and division and square roots use 64-bit integer arithmetic. Each kernel is tested against the int64 torch code
+(<code>xplat/test_kernels.py</code>). In the first runs, division on MPS used an fp32 guess verified with integers, so a float could cost
+time but never change a result.</li>
 <li><b>Coder</b>: KV cache int16, logits int32 in Q.10, an integer CDF with total 2<sup>30</sup> and a floor of 2 counts per token,
 and a pure-Python 32-bit range coder whose interval scaling is integer only.</li>
 <li><b>Container</b> <code>ILX1</code>: magic, the first 8 bytes of the model's sha256, S, the token count, then one stream per segment.
@@ -425,7 +448,8 @@ Zip scores a batch of up to 64 segments with one prefill; unzip decodes the segm
 No minify, hoist or dedup (the preprocessing of ilogs v5) is applied yet.</li>
 <li><b>Runs</b>: <code>xplat/bench_xplat.py</code> on four machine and device pairs. Linux: a CPU-only slurm job (16 cores, then 64 for
 the rest) and a 1-H100 job (torch 2.13 in the vLLM 0.31 container). Mac: an Apple M5 Max laptop, CPU and MPS (torch 2.15). The Mac runs
-were repeated after the speed changes (<a href=#tab-8>Table 8</a>).</li>
+were repeated after the speed changes (<a href=#tab-8>Table 8</a>; MPS on a quiet machine, while the earlier v2 runs overlapped
+development work).</li>
 </ul>
 
 <h2 id=sec-3>3. Results</h2>
@@ -448,13 +472,16 @@ were repeated after the speed changes (<a href=#tab-8>Table 8</a>).</li>
 
 <h3 id=sec-3-4>3.4 Faster decoding with the same bits</h3>
 <p>A profile of the unzip step on the Mac GPU at batch 64 showed attention at 76% of the model step: every step converted the whole int16
-KV cache to int64 and to fp32 halves. Keeping the cache in the form the fp32 matmuls read removed that, Metal kernels replaced the
-dozens of small int64 ops of each normalization and division, and the range decoder and token search became tensor ops on the device
-(<code>xplat/xfast.py</code>). After each change the logits hash was unchanged and the tests passed on the Mac CPU and GPU.</p>
-<figure id=fig-2><figcaption>Fig. 2. Time of one unzip step on the Mac GPU (MPS) at batch 64 (256 tokens of context) after each change.</figcaption>
-<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); hover a bar for tokens/s and the commit.</div>
+KV cache to int64 and to fp32 halves. The changes, in order (<a href=#fig-2>Fig. 2</a>): a cache in the form the fp32 matmuls read; Metal
+kernels for normalization and division; a vectorized range decoder and token search on the device (<code>xplat/xfast.py</code>); Metal
+kernels for q/k normalization with RoPE, SiLU and the requantization after each matmul; decode attention as one Metal kernel on an
+int16 cache (a third of the fp32 cache's memory); the CDF search as one kernel per row (the symbol is the count of CDF entries at or
+below the target, so no binary search); a fused forward with about 15 kernels per layer; and the same kernels in C++ for the CPU.
+After each change the logits hash was unchanged and the tests passed on the Mac CPU and GPU.</p>
+<figure id=fig-2><figcaption>Fig. 2. Time of one unzip step at batch 64 (256 tokens of context) after each change, on the Mac GPU (MPS, blue) and, where measured, the Mac CPU (gray).</figcaption>
+<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; hover a bar for tokens/s, batch 128 and the commit.</div>
 {fig_b64(sp)}</figure>
-{tab_v2(b)}
+{tab_latest(b)}
 
 <h2 id=sec-4>4. Analysis</h2>
 <ol>
@@ -467,18 +494,20 @@ each segment with no context before it, so longer S helps on every set.</li>
 <li><b>Speed was bound by overhead, not by the model.</b> In the first runs an unzip step cost about 110 ms on an H100, the Mac GPU
 and the Mac CPU alike, although the H100 has far more compute (<a href=#tab-7>Table 7</a>). On the Mac GPU the cost came from converting
 the KV cache every step and from about 10,000 small int64 ops per model step; removing both made a batch-64 step
-{sp['steps'][0]['mps_ms'] / sp['steps'][-1]['mps_ms']:.1f}&times; faster (<a href=#fig-2>Fig. 2</a>). What remains is mostly kernel
-launches; ilogs-gpu-v8 (report 01b) runs a step in about 5 ms for hundreds of segments with one CUDA graph per step and no host sync.</li>
+{sp['steps'][0]['mps_ms'] / sp['steps'][-1]['mps_ms']:.1f}&times; faster (<a href=#fig-2>Fig. 2</a>). The 10 KB sets have few segments
+(21 for Loghub at S = 1,024), so unzip is S steps at a small batch, and a step at batch 1 still costs about 10 ms on the Mac GPU, mostly
+the 113 fp32 matmuls and about 300 other kernels per step. ilogs-gpu-v8 (report 01b) runs a step in about 5 ms for hundreds of segments
+with one CUDA graph per step and no host sync.</li>
 <li><b>Limitations.</b> Only {QWEN}; one run per timing; the Linux CPU runs share a node with other jobs; no preprocessing; the model
 file (1.83 GB) must be shipped with the decoder.</li>
 </ol>
 
 <h2 id=sec-5>5. Next steps</h2>
 <ul>
-<li><b>Fewer kernels per step</b>: fuse q/k normalization with RoPE, SiLU, requantization and the softmax into Metal kernels on MPS;
-CUDA graphs (and the fp32 cache) on CUDA, timed on the H100.</li>
-<li><b>Less KV memory</b>: the fp32 cache takes 344 KB per token (3&times; int16), which caps the batch at long segments; store V halves
-in 8 or 16 bits and convert one block at a time.</li>
+<li><b>Linux</b>: rerun the bench with the fused kernels on the Linux CPU (the C++ kernels build there with gcc) and time a CUDA port
+of the same kernels (or CUDA graphs) on the H100.</li>
+<li><b>Fewer kernels per step at small batch</b>: fuse normalization into the kernel before it, and the LM-head matmul with its
+epilogue.</li>
 <li><b>Faster zip</b>: the range encoder is still a Python loop per segment.</li>
 <li><b>Ratio</b>: longer segments once steps are cheap, and the deterministic CPU preprocessing of ilogs (minify, hoist, dedup).</li>
 </ul>
@@ -493,8 +522,10 @@ sbatch --export=ALL,DEV=cuda xplat/scripts/bench.sbatch               # env + ru
 sbatch --export=ALL,DEV=cpu,STEPS=run,ARGS="--S 256 512" --gres=gpu:0 --cpus-per-task=64 --mem=96G --job-name=il03-bench-cpu --time=08:00:00 xplat/scripts/bench.sbatch
 # Mac (~/ilogs-xplat/ilogs, venv ../venv, model in ~/ilogs-xplat/models/ilogs-int-v1)
 for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py env --machine mac --device $d; ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d; done   # first runs (commit 31dfc1e)
-for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d --tag v2; done   # after the speed changes (864e666)
-../venv/bin/python xplat/prof_fast.py mps 64       # Fig. 2, one row per commit of xplat/results/speed_mps_b64.json
+for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d --tag v2; done   # after the first speed changes (864e666)
+for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d --tag v3; done   # fused kernels (MPS run at 800f762, CPU at 3a06dab)
+../venv/bin/python xplat/test_kernels.py --device mps; ../venv/bin/python xplat/test_kernels.py --device cpu   # kernels vs the int64 torch code
+../venv/bin/python xplat/prof_fast.py mps 64 128; ../venv/bin/python xplat/prof_fast.py cpu 64   # Fig. 2 (xplat/results/speed_mps_b64.json)
 # after committing every machine's xplat/results/bench/: bench_xplat.py cross on each, then
 python3 xplat/report_03.py      # this page + reports/index.html
 </pre>

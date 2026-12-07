@@ -35,7 +35,7 @@
    "mps_b128_ms": 142.9
   },
   {
-   "change": "attention mode mtl: int16 cache, Metal decode attention",
+   "change": "int16 cache, Metal decode attention",
    "commit": "077e3af",
    "mps_ms": 43.5,
    "mps_forward_ms": 34.1,
@@ -54,11 +54,44 @@
    "mps_ms": 30.4,
    "mps_forward_ms": 22.3,
    "mps_b128_ms": 43.9
+  },
+  {
+   "change": "Metal CDF search kernel",
+   "commit": "c261a18",
+   "mps_ms": 28.3,
+   "mps_forward_ms": 22.6,
+   "mps_b128_ms": 40.4
+  },
+  {
+   "change": "fused forward, fewer launches (B=1 14.9 -> 11.3 ms)",
+   "commit": "00f2027",
+   "mps_ms": 27.1,
+   "mps_forward_ms": 21.1,
+   "mps_b128_ms": 43.6
+  },
+  {
+   "change": "decode attention v3 (int32 P.V sums); quiet machine",
+   "commit": "9124c13",
+   "mps_ms": 25.2,
+   "mps_forward_ms": 19.8,
+   "mps_b128_ms": 38.2
+  },
+  {
+   "change": "CPU: the same fused kernels in C++ (OpenMP)",
+   "commit": "3a06dab",
+   "mps_ms": 25.2,
+   "mps_forward_ms": 19.8,
+   "mps_b128_ms": 38.2,
+   "cpu_ms": 149.2
   }
  ],
  "mps_tokens_per_s": {
   "before": 145,
-  "after_b64": 2105,
-  "after_b128": 2914
+  "after_b64": 2542,
+  "after_b128": 3351
+ },
+ "cpu_tokens_per_s": {
+  "before_b64": 98,
+  "after_b64": 429
  }
 }
