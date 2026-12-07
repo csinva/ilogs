@@ -131,8 +131,21 @@ def load_classical():
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
          "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8", "cpu_v1": "ilogs-cpu-v1"}
 SINK_COL = "var(--text-1)"  # the sliding-window line: dark and dashed, apart from the version colours (an experiment, not a version)
-RAMP = ["#57c558", "#41b144", "#289d2f", "#048918", "#027413", "#015f0d", "#004c08"]  # ilogs-gpu-v1..v7: one green hue, light (old) to dark (new); OKLCH L 0.735 to 0.36 on the hue of palette green #008a17, passes the dataviz validator's ordinal checks on the report surface #f7f7f5
-COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": RAMP[0], **{f"v{k}": RAMP[k - 1] for k in range(2, 8)}, "v8": "#b0127f", "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: the green ramp (Fig. 3's GPU is green); v8 (engine, not a version): deep magenta; smol: palette magenta
+VIRIDIS = ["#440154", "#482475", "#414487", "#355f8d", "#2a788e", "#21918c", "#22a884", "#44bf70", "#7ad151", "#bddf26", "#fde725"]  # matplotlib viridis at t = 0, 0.1, ..., 1
+
+
+def viridis(t):
+    """Viridis at t in [0, 1], linear in sRGB between the stops above."""
+    t = min(max(t, 0), 1) * 10; k = min(int(t), 9); f = t - k
+    a, b = ([int(h[n:n + 2], 16) for n in (1, 3, 5)] for h in VIRIDIS[k:k + 2])
+    return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(a, b))
+
+
+VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
+# viridis from t = 0.72 (v1, lightest; 2.09:1 on the report surface #f7f7f5, the lightest that clears 2:1) to t = 0.06 (the newest,
+# darkest, kept off the near-black sliding-window line), evenly spaced however many versions there are
+RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
+COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "v8": "#b0127f", "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); v8 (engine, not a version): deep magenta; smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -367,7 +380,7 @@ def figure(S, gpu_only=False):
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
-                'unzip) to the shortest (512 tokens); the numbered versions go from light (ilogs-gpu-v1) to dark green (the newest). The dark dashed line '
+                'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
                 'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
