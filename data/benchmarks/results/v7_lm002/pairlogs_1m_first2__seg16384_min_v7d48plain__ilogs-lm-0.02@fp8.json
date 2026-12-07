@@ -1,0 +1,109 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.85,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": 48,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "spec_chunk": 8589934592,
+  "dedup_near": 192
+ },
+ "tag": "v7d48plain",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": {
+  "tokens_kept": 495063,
+  "copies": 541,
+  "copy_bytes": 2680
+ },
+ "hoist_stats": {
+  "hoisted": 2,
+  "inputs": 2,
+  "tokens": 597960
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 16384,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 16384,
+  "budget": 16386,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 50.38704466819763,
+ "slurm_job": "2662455",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "2185dbfd527e4a8322ce3f5d4be5f4093e68fc902170a7c5a7b37f4e24e3ca5e",
+   "segments": 15,
+   "zipped": 57963,
+   "ratio": 17.137932819212256,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "3e91e71730b91a54d08844b09f114fd44624aaea693341668e622bc29f52dced",
+   "segments": 16,
+   "zipped": 66359,
+   "ratio": 14.979972573426362,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 31,
+  "zip_s": 4.0220983028411865,
+  "unzip_s": 99.10297012329102,
+  "zip_tok_per_s": 156667.97590572987,
+  "unzip_tok_per_s": 6358.37653721245,
+  "zip_mfu": 0.1900925895721697,
+  "unzip_mfu": 0.007714915919772436,
+  "roundtrip": true
+ }
+}

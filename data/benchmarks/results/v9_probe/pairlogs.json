@@ -1,0 +1,115 @@
+{
+ "part": "pairlogs",
+ "model": "ilogs-lm-0.02",
+ "modes": [
+  "bf16",
+  "fp8",
+  "int8_g128",
+  "int6_g32",
+  "int4_g32",
+  "int4_g128",
+  "k8v4_g32",
+  "k4v8_g32"
+ ],
+ "seg": {
+  "2048": {
+   "segments": 36,
+   "results": {
+    "bf16": {
+     "bits_per_token": 2.8152144552911653,
+     "tokens": 73728
+    },
+    "fp8": {
+     "bits_per_token": 2.827074161527703,
+     "tokens": 73728
+    },
+    "int8_g128": {
+     "bits_per_token": 2.878915169060439,
+     "tokens": 73728
+    },
+    "int6_g32": {
+     "bits_per_token": 2.985441094017875,
+     "tokens": 73728
+    },
+    "int4_g32": {
+     "bits_per_token": 7.197819098234232,
+     "tokens": 73728
+    },
+    "int4_g128": {
+     "bits_per_token": 14.93303978087347,
+     "tokens": 73728
+    },
+    "k8v4_g32": {
+     "bits_per_token": 2.844410657669615,
+     "tokens": 73728
+    },
+    "k4v8_g32": {
+     "bits_per_token": 7.134414770288593,
+     "tokens": 73728
+    }
+   },
+   "seconds": 9.40717625617981
+  },
+  "8192": {
+   "segments": 12,
+   "results": {
+    "bf16": {
+     "bits_per_token": 2.3395462989986937,
+     "tokens": 98304
+    },
+    "fp8": {
+     "bits_per_token": 2.353869659097489,
+     "tokens": 98304
+    },
+    "int8_g128": {
+     "bits_per_token": 2.3928941277496683,
+     "tokens": 98304
+    },
+    "int6_g32": {
+     "bits_per_token": 2.545961453071869,
+     "tokens": 98304
+    },
+    "int4_g32": {
+     "bits_per_token": 7.553007166060268,
+     "tokens": 98304
+    },
+    "int4_g128": {
+     "bits_per_token": 15.471137226193047,
+     "tokens": 98304
+    },
+    "k8v4_g32": {
+     "bits_per_token": 2.367655888713865,
+     "tokens": 98304
+    },
+    "k4v8_g32": {
+     "bits_per_token": 7.506467485522012,
+     "tokens": 98304
+    }
+   },
+   "seconds": 4.835360527038574
+  }
+ },
+ "vocab": {
+  "distinct_per_input": {
+   "entire-97a8457ea218b225.jsonl": 7051,
+   "entire-e389a4297c937e50.jsonl": 7596,
+   "entire-962c011007c81d7c.jsonl": 9170,
+   "entire-f509303d3b318fe5.jsonl": 9415,
+   "entire-9eb064acd0634165.jsonl": 9842,
+   "entire-5e823f0d2fde4dff.jsonl": 12314
+  },
+  "tokens_per_input": {
+   "entire-97a8457ea218b225.jsonl": 317001,
+   "entire-e389a4297c937e50.jsonl": 313133,
+   "entire-962c011007c81d7c.jsonl": 330786,
+   "entire-f509303d3b318fe5.jsonl": 353565,
+   "entire-9eb064acd0634165.jsonl": 253198,
+   "entire-5e823f0d2fde4dff.jsonl": 314394
+  },
+  "distinct_union": 26277,
+  "bits_saved_per_token": {
+   "2048": 0.11939855496439586,
+   "8192": 0.0953209054660925
+  }
+ }
+}

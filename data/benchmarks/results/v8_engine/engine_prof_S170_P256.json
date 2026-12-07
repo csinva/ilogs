@@ -1,0 +1,166 @@
+{
+ "rows1": {
+  "total_ms": 2.528,
+  "top": [
+   [
+    "_gemm",
+    [
+     1.1704,
+     57
+    ]
+   ],
+   [
+    "_attn",
+    [
+     0.9875,
+     14
+    ]
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<a",
+    [
+     0.0782,
+     28
+    ]
+   ],
+   [
+    "_qk_rope_cache",
+    [
+     0.076,
+     14
+    ]
+   ],
+   [
+    "_rmsnorm",
+    [
+     0.0528,
+     29
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_ke",
+    [
+     0.0414,
+     28
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::converting_copy_ke",
+    [
+     0.0408,
+     28
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespa",
+    [
+     0.0292,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<floa",
+    [
+     0.0278,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<fl",
+    [
+     0.0211,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, lo",
+    [
+     0.0024,
+     1
+    ]
+   ]
+  ]
+ },
+ "rows8": {
+  "total_ms": 4.888,
+  "top": [
+   [
+    "_gemm",
+    [
+     2.3637,
+     57
+    ]
+   ],
+   [
+    "_attn",
+    [
+     1.0925,
+     14
+    ]
+   ],
+   [
+    "_qk_rope_cache",
+    [
+     0.4214,
+     14
+    ]
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<a",
+    [
+     0.3673,
+     28
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<floa",
+    [
+     0.188,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespa",
+    [
+     0.1134,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_ke",
+    [
+     0.1107,
+     28
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::converting_copy_ke",
+    [
+     0.0927,
+     28
+    ]
+   ],
+   [
+    "_rmsnorm",
+    [
+     0.0883,
+     29
+    ]
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<fl",
+    [
+     0.046,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, lo",
+    [
+     0.0035,
+     1
+    ]
+   ]
+  ]
+ }
+}

@@ -37,7 +37,9 @@ WINDOW = 8192
 OUT = ROOT / "data/benchmarks/results/long_bench"
 PARTS = {"enwik8": "enwik8-100k", "pairlogs": "pairlogs_long-100k"}
 # --size: the input length of the benchmark; 1m: the same parts at 10x (enwik8: 1 MB slices from the same starts)
-SIZES = {"100k": PARTS, "1m": {"enwik8": "enwik8_long-1m", "pairlogs": "pairlogs_long-1m"}}
+SIZES = {"100k": PARTS, "1m": {"enwik8": "enwik8_long-1m", "pairlogs": "pairlogs_long-1m"},
+         # held-out types (v9 decisions; not in the fine-tuning mix): 1 MB and 4 MB per input
+         "ho1m": {"code": "code_long-1m", "mongo": "mongo_long-1m"}, "ho4m": {"code": "code_long-4m", "mongo": "mongo_long-4m"}}
 OUTS = {"100k": OUT, "1m": ROOT / "data/benchmarks/results/long_bench_1m"}
 # configs not run at 1 MB: induction lookup and chunked zip were already slower than the one-forward zip at 100 KB
 SKIP = {"1m": {"induction", "chunk"}}

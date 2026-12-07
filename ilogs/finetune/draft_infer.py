@@ -60,6 +60,7 @@ class Drafter:
         self.Wh = torch.cat([self.E[self.keep], st["esc"].to(self.dev, dtype)[None]])  # [K + 1, d]
         self.slopes = torch.tensor(SLOPES, device=self.dev, dtype=dtype)
         self.depth_trained = a["depth"]
+        self.window = a.get("mem_window", 0) or 0  # memory reads only entries g >= p - window (0 = all)
         self.reset()
 
     def reset(self):
@@ -93,15 +94,17 @@ class Drafter:
             return []
         p = n - 1
         s = H.inp(H.nh(self.h[p]))
-        g = torch.arange(self.k.shape[1], device=self.dev, dtype=self.dtype)
+        g0 = max(0, p - self.window) if self.window else 0
+        k, v = self.k[:, g0:], self.v[:, g0:]
+        g = torch.arange(g0, g0 + k.shape[1], device=self.dev, dtype=self.dtype)
         bias = -self.slopes[:, None] * (p - g)[None]  # [NH, G]
         x, out, conf = self.ids[n], [], []
         for _ in range(D):
             s = s + H.emb(H.ne(self.E[x]))
-            if self.k.shape[1]:
+            if k.shape[1]:
                 q = H.q(H.nq(s)).view(NH, 1, DH)
-                att = (q @ self.k.transpose(1, 2))[:, 0] / math.sqrt(DH) + bias  # [NH, G]
-                a = (att.softmax(-1)[:, None] @ self.v)[:, 0].reshape(NH * DH)
+                att = (q @ k.transpose(1, 2))[:, 0] / math.sqrt(DH) + bias  # [NH, G]
+                a = (att.softmax(-1)[:, None] @ v)[:, 0].reshape(NH * DH)
                 s = s + H.o(a)
             for blk in H.blocks:
                 s = s + blk(s)
@@ -145,7 +148,7 @@ def _selftest():
     doc = torch.zeros(1, T, dtype=torch.int32, device="cuda")
     qpos = torch.arange(P, device="cuda")[None]
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
-        f = ref(h[None], m.model.embed_tokens.weight, idt, qpos, DHm.memory_mask(doc, qpos), D)[:, 0]  # [D, P, d]
+        f = ref(h[None], m.model.embed_tokens.weight, idt, qpos, DHm.memory_mask(doc, qpos, dr.window), D)[:, 0]  # [D, P, d]
     tf_ref = (f.float() @ dr.Wh.T).argmax(-1)  # [D, P]
     vm = torch.full((dr.E.shape[0],), dr.K, dtype=torch.long, device="cuda"); vm[dr.keep] = torch.arange(dr.K, device="cuda")
     y = torch.stack([vm[idt[0, qpos[0] + j + 1]] for j in range(1, D + 1)])
@@ -161,10 +164,12 @@ def _selftest():
         for j in range(D):
             H = dr.head
             s = s + H.emb(H.ne(dr.E[x]))
-            g = torch.arange(dr.k.shape[1], device="cuda", dtype=dr.dtype)
+            g0 = max(0, p - dr.window) if dr.window else 0
+            kk, vv = dr.k[:, g0:], dr.v[:, g0:]
+            g = torch.arange(g0, g0 + kk.shape[1], device="cuda", dtype=dr.dtype)
             q = H.q(H.nq(s)).view(NH, 1, DH)
-            att = (q @ dr.k.transpose(1, 2))[:, 0] / math.sqrt(DH) - dr.slopes[:, None] * (p - g)[None]
-            s = s + H.o((att.softmax(-1)[:, None] @ dr.v)[:, 0].reshape(NH * DH))
+            att = (q @ kk.transpose(1, 2))[:, 0] / math.sqrt(DH) - dr.slopes[:, None] * (p - g)[None]
+            s = s + H.o((att.softmax(-1)[:, None] @ vv)[:, 0].reshape(NH * DH))
             for blk in H.blocks:
                 s = s + blk(s)
             i = int((H.no(H.out(s)) @ dr.Wh.T).argmax())

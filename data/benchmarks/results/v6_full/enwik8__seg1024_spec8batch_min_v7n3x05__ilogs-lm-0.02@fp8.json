@@ -1,0 +1,191 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.85,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": 48,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "spec_chunk": 8589934592,
+  "dedup_near": 192,
+  "n3": 0.5
+ },
+ "tag": "v7n3x05",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "dedup_stats": {
+  "tokens_kept": 2144375,
+  "copies": 0,
+  "copy_bytes": 0
+ },
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": {
+  "uniform_steps": 936,
+  "n3_steps": 591,
+  "uniform_segments": 2097,
+  "n3_segments": 3146,
+  "used": true
+ },
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 1024,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 1024,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "quantization": "fp8",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 49.64015078544617,
+ "slurm_job": "2662461",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "ce1779ae26a004cd9abde89d3ca7a478de6ea0add17819032e03a135a856c287",
+   "segments": 380,
+   "zipped": 122890,
+   "ratio": 8.1349336805273,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "4bc78ee383e5ecb85b17903147810f46e42abb0bff4fb1117e8df8cff6e40270",
+   "segments": 402,
+   "zipped": 133360,
+   "ratio": 7.49500599880024,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "878b1b383d572bbf848e445ab6b45b74887a935d854fa4262294aa4bcc188b9f",
+   "segments": 397,
+   "zipped": 134433,
+   "ratio": 7.436663616820275,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "04498af6fd743967c26da3c6416acef78a077d195b6c55325021260379653122",
+   "segments": 387,
+   "zipped": 128873,
+   "ratio": 7.758653868537242,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "dfc339b95a3efad789da44d2d79ed13d7c56461f77dd1a0a757948d83ae431e2",
+   "segments": 400,
+   "zipped": 131737,
+   "ratio": 7.5891814752119755,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "dfc05d27db94705e62f7b676d7796ab476c16937c820a13f2252c41d78b2041f",
+   "segments": 389,
+   "zipped": 131404,
+   "ratio": 7.600735137438739,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "55f3eff780e603cab7f8536cb526acbc62128ea6adf0a1a5053ebaca3485046c",
+   "segments": 392,
+   "zipped": 128251,
+   "ratio": 7.79335833638724,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "0890cd9a5bcaf9ab787661b32e27c5d80e4d2bddee7ae0776e13962aa6961fd9",
+   "segments": 399,
+   "zipped": 131587,
+   "ratio": 7.599534908463602,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 3146,
+  "zip_s": 18.091826677322388,
+  "unzip_s": 104.27691650390625,
+  "zip_tok_per_s": 118527.27965208265,
+  "unzip_tok_per_s": 20564.23484597064,
+  "zip_mfu": 0.1438146972522742,
+  "unzip_mfu": 0.02495154885254274,
+  "roundtrip": true
+ }
+}

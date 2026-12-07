@@ -1,0 +1,110 @@
+{
+ "rows1": {
+  "total_ms": 1.543,
+  "top": [
+   [
+    "_gemm",
+    [
+     1.0953,
+     57
+    ]
+   ],
+   [
+    "_attn",
+    [
+     0.3273,
+     14
+    ]
+   ],
+   [
+    "_rmsnorm",
+    [
+     0.0498,
+     29
+    ]
+   ],
+   [
+    "_qk_rope_cache",
+    [
+     0.0454,
+     14
+    ]
+   ],
+   [
+    "_silu_mul",
+    [
+     0.0213,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, lo",
+    [
+     0.0022,
+     1
+    ]
+   ],
+   [
+    "Memcpy DtoD (Device -> Device)",
+    [
+     0.0013,
+     1
+    ]
+   ]
+  ]
+ },
+ "rows8": {
+  "total_ms": 2.051,
+  "top": [
+   [
+    "_gemm",
+    [
+     1.4149,
+     57
+    ]
+   ],
+   [
+    "_attn",
+    [
+     0.3499,
+     14
+    ]
+   ],
+   [
+    "_qk_rope_cache",
+    [
+     0.175,
+     14
+    ]
+   ],
+   [
+    "_rmsnorm",
+    [
+     0.0668,
+     29
+    ]
+   ],
+   [
+    "_silu_mul",
+    [
+     0.0397,
+     14
+    ]
+   ],
+   [
+    "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, lo",
+    [
+     0.0029,
+     1
+    ]
+   ],
+   [
+    "Memcpy DtoD (Device -> Device)",
+    [
+     0.0015,
+     1
+    ]
+   ]
+  ]
+ }
+}

@@ -47,4 +47,13 @@ enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} ${SIZE:+--size $SIZE} ${QUANT:+--quantization $QUANT} ${EXTRA:-} $V \
   ${FORCE:+--force} || echo "variant failed (exit $?): $V"
 done
+# ENGINE_RUNS: variants of data/benchmarks/engine_bench.py (ilogs/engine_coder.py, no vLLM; the repo .venv on the host,
+# same GPU), separated by "|", run after RUNS with the same SEGMENT, SIZE, OUT and EXTRA; ENGINE_MODEL overrides the model
+IFS="|" read -ra EVARIANTS <<< "${ENGINE_RUNS:-}"
+for V in "${EVARIANTS[@]}"; do
+  [ -n "${V// }" ] || continue
+  HF_HOME=$HF HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TRITON_CACHE_DIR=$ENROOT_LOCAL/triton SLURM_JOB_ID=$SLURM_JOB_ID \
+    $LC/.venv/bin/python $LC/data/benchmarks/engine_bench.py --model "${ENGINE_MODEL:-$MODEL}" --segment ${SEGMENT:-0} \
+    ${OUT:+--out $OUT} ${SIZE:+--size $SIZE} ${EXTRA:-} $V ${FORCE:+--force} || echo "variant failed (exit $?): engine $V"
+done
 echo "end $(TZ=America/New_York date)"

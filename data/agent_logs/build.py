@@ -206,7 +206,9 @@ WIKI_URL = re.compile(r"^https?://[^/]*(wikipedia|wikiwand|wikimili|wikizero|wik
                       # Wikipedia mirrors and forks among the top 300 wiki-like hosts (2026-12-07)
                       r"wikivisually|kidzsearch|zxc\.wiki|encyclopedia\.kids\.net\.au|wikien\d*\.appspot|unionpedia|justipedia|"
                       r"enwiki\.academic|turkcewiki|wikiyy|encyclopedia4u|wiki\.rip|handwiki|everipedia|wikibedia|wikiamp|"
-                      r"gpedia\.com|wikiplanet\.click|wikidoc|wikimd)", re.I)
+                      r"gpedia\.com|wikiplanet\.click|wikidoc|wikimd|"
+                      # 14-shard audit (2026-12-07): mirrors and Wikipedia-derived corpora without attribution text
+                      r"wikivividly|pipiwiki|japanese-wiki-corpus|wikisummaries|blogen\.wiki|wiki\.phantis)", re.I)
 # page text copied from Wikipedia on other hosts (audit_wikipedia.py): such pages are dropped too
 WIKI_TEXT = re.compile(r"From Wikipedia, the free encyclopedia|(uses|contains) material from the Wikipedia article|"
                        r"Retrieved from \"?https?://\w+\.wikipedia\.org|"
@@ -395,7 +397,7 @@ SOURCES = {  # source -> (file globs, handler)
 }
 
 sys.path.insert(0, str(HERE)); import catalog as _C  # noqa: E402
-for _n in list(_C.R5) + ["amongus_x"]:  # round 5 tokenizer-only sources (catalog.R5): generic handler
+for _n in list(_C.R5) + list(_C.R6) + ["amongus_x"]:  # round 5 tokenizer-only sources (catalog.R5): generic handler
     SOURCES.setdefault(_n, (["**/*"], generic_file))
 SOURCES["mas_sys"] = (SOURCES["mas_sys"][0] + ["supplementary/**/*.json", "supplementary/**/*.jsonl"], native_file)  # + the supplementary part
 

@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--general-tokens", type=int, default=1_500_000, help="held-out FineWeb-Edu tokens")
     ap.add_argument("--T", type=int, default=16512)
     ap.add_argument("--B", type=int, default=4)
+    ap.add_argument("--tok-root", default=str(D.TOK_ROOT), help="token root: a path, or a name under tokens/ (qwen3_zip: the coder's LM input)")
     a = ap.parse_args()
     dist.init_process_group("nccl")
     rank, world = dist.get_rank(), dist.get_world_size()
@@ -42,8 +43,10 @@ def main():
     eos = AutoTokenizer.from_pretrained(a.model).eos_token_id
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog
-    sources = sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL} if (D.TOK_ROOT / s).is_dir())
-    corpus = D.Corpus(sources)
+    root = Path(a.tok_root) if "/" in a.tok_root else D.TOK_ROOT.parent / a.tok_root
+    sources = sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL}
+                     if (root / s).is_dir() or (s in catalog.GENERAL and (D.TOK_ROOT / s).is_dir()))
+    corpus = D.Corpus(sources, root)
     # caps in select() keep whole documents and some are millions of tokens, so cap each source by a random sample of its 8,192-token units;
     # bytes of the kept units are estimated from the source's bytes per token
     val = corpus.select(1, {"*": a.tokens, "fineweb_edu": a.general_tokens})
@@ -103,7 +106,7 @@ def main():
         if rank == 0:
             print(json.dumps(dict(round=r + 1, dropped=best, bpb=round(allr[best], 5), base=round(base, 5), s=round(time.time() - t0))), flush=True)
             (out / "prune_scan.json").write_text(json.dumps(dict(model=a.model, base_bpb=base, val_bytes=nbytes, val_sources=sources,
-                tokens_per_source=a.tokens, general_tokens=a.general_tokens, order=order, rounds=rounds,
+                tok_root=str(root), tokens_per_source=a.tokens, general_tokens=a.general_tokens, order=order, rounds=rounds,
                 **{f"keep_{k + 1}": sorted(set(range(n)) - set(order[:k + 1])) for k in range(len(order))}), indent=1))
             for k in range(len(order)):  # one file per pruning level for train.py --keep-layers
                 (out / f"keep_drop{k + 1}.json").write_text(json.dumps(dict(keep=sorted(set(range(n)) - set(order[:k + 1])))))
