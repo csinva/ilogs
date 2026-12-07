@@ -344,6 +344,19 @@ kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[b
     }
 }
 
+// D fp32 [b, 8, 2R, 256] = [P >> 8 ; P & 255] . [vh | vl] (R = 2T rows r = j T + t) -> out int64 [B, T, 8, 2, 128] at
+// batch offset b0, query offset t0 (out has Tt queries): (ph vh << 16) + ((ph vl + pl vh) << 8) + pl vl = sum P v.
+kernel void pv_combine(device const float* D [[buffer(0)]], device long* out [[buffer(1)]], constant long& T [[buffer(2)]],
+                       constant long& b0 [[buffer(3)]], constant long& t0 [[buffer(4)]], constant long& Tt [[buffer(5)]],
+                       uint k [[thread_position_in_grid]]) {
+    const long R = 2 * T, d = k % 128, r = (k / 128) % R, g = k / (128 * R);       // g = b * 8 + hk
+    device const float* top = D + (g * 2 * R + r) * 256;
+    device const float* bot = top + R * 256;
+    const long o = ((long)top[d] << 16) + (((long)top[128 + d] + (long)bot[d]) << 8) + (long)bot[128 + d];
+    const long b = g / 8, hk = g % 8, j = r / T, t = r % T;
+    out[((((b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = o;
+}
+
 // acc fp32 [R, N] -> floor((acc m + 2^(sh-1)) / 2^sh); m, sh [N]
 kernel void lin_n(device const float* acc [[buffer(0)]], device const long* m [[buffer(1)]], device const long* sh [[buffer(2)]],
                   device long* out [[buffer(3)]], constant long& N [[buffer(4)]], uint k [[thread_position_in_grid]]) {
@@ -758,6 +771,12 @@ def softmax_c(m, R, T, pos0, exp_att, M, S):
     out = torch.empty((b, hk, 2 * R, Sx), dtype=torch.float32, device=m.device)
     lib().softmax_c(m, out, exp_att, R, T, Sx, pos0, M, S, threads=b * hk * R * 256, group_size=256)
     return out
+
+
+def pv_combine(D, out, b0, t0):
+    """D fp32 [b, 8, 4T, 256] (see IntModel._attention_p) -> sum P v into out int64 [B, Tt, 2048] at batch b0, query t0."""
+    D = D.contiguous()
+    lib().pv_combine(D, out, D.shape[2] // 4, b0, t0, out.shape[1], threads=D.numel() // 4)
 
 
 def lin_u_res(acc, s, s0, m, sh, x, sat):

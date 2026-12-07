@@ -292,42 +292,48 @@ class IntModel:
         return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
 
     def attention_p(self, Q, K, V, pos0, M, S, chunk=256):
-        """Queries in chunks of `chunk` positions, each against only the keys it can see (causal): about 5/8 of the
-        score work of one T x T block at T = 1,024. Same integers (rows are independent)."""
-        T = Q.shape[1]
-        if T <= chunk:
-            return self._attention_p(Q, K, V, pos0, M, S)
-        outs = [self._attention_p(Q[:, t0:t0 + chunk], K[:, :pos0 + min(T, t0 + chunk)], V[:, :pos0 + min(T, t0 + chunk)],
-                                  pos0 + t0, M, S) for t0 in range(0, T, chunk)]
-        return torch.cat(outs, 1)
-
-    def _attention_p(self, Q, K, V, pos0, M, S):
-        """Mode fused, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128], with the
-        exact fp32 GEMMs of attention_c (5-bit Q pieces; P >> 8 and P & 255 against V's halves in blocks of 512 keys)
-        and the scores -> P step as one Metal kernel (mps_kernels.softmax_c) instead of int64 passes over [., 2T, Sx]."""
+        """Mode fused, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128] with exact
+        fp32 GEMMs: scores from 5-bit Q pieces (as attention_c), the scores -> P step as one kernel (kern.softmax_c),
+        then [P >> 8 ; P & 255] . [vh | vl] (v = 256 vh + vl, |vh| <= 2^7, -2^7 <= vl < 2^7) in one GEMM over all keys.
+        That GEMM is exact: sum_s P_s <= 2^16 + Sx / 2 (P_s = (e_s r + 2^27) >> 28, sum e_s r <= 2^44), so every
+        partial sum is below 2^7 (2^16 + Sx / 2) < 2^24 for Sx < 2^17. Queries go in chunks of `chunk` positions, each
+        against only the keys it can see (causal); rows are independent, so the integers do not depend on chunking."""
         B, T = Q.shape[:2]
-        Sx = K.shape[1]
-        R = 2 * T
-        Qg = Q.view(B, T, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, R, HD)
-        Kt = K.permute(0, 2, 3, 1).to(F32)                   # [B, 8, 128, Sx]
-        Vi = V.permute(0, 2, 1, 3).to(I64)                   # [B, 8, Sx, 128]
+        Sx = pos0 + T
+        assert Sx < 1 << 17
+        Kf = K[:, :Sx].permute(0, 2, 1, 3).to(F32)                       # [B, 8, Sx, 128]
+        Vi = V[:, :Sx].permute(0, 2, 1, 3).to(torch.int32)               # [B, 8, Sx, 128]
         vh = (Vi + 128) >> 8
-        Vh, Vl = vh.to(F32), (Vi - (vh << 8)).to(F32)
+        VV = torch.cat([vh, Vi - (vh << 8)], 3).to(F32)                  # [B, 8, Sx, 256]
+        del Vi, vh
+        mk = self.metal
+        out = torch.empty((B, T, H * HD), dtype=I64, device=Q.device) if mk else None
         outs = []
-        step = max(1, self.attn_elems // (HK * R * Sx))
-        for b in range(0, B, step):
-            q = Qg[b:b + step]
-            m = torch.matmul(torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32), Kt[b:b + step])
-            Pc = self.kern.softmax_c(m, R, T, pos0, self.exp_att, M, S)
-            del m
-            o = 0
-            for s in range(0, Sx, 512):
-                A = torch.matmul(Pc[..., s:s + 512], Vh[b:b + step, :, s:s + 512]).to(I64)
-                C = torch.matmul(Pc[..., s:s + 512], Vl[b:b + step, :, s:s + 512]).to(I64)
-                o = o + (A[:, :, :R] << 16) + ((C[:, :, :R] + A[:, :, R:]) << 8) + C[:, :, R:]
-            outs.append(o)
-        o = torch.cat(outs) if len(outs) > 1 else outs[0]
-        return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
+        for t0 in range(0, T, chunk):
+            Tc = min(chunk, T - t0)
+            n, R = pos0 + t0 + Tc, 2 * Tc
+            Qg = Q[:, t0:t0 + Tc].reshape(B, Tc, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, R, HD)
+            step = max(1, self.attn_elems // (HK * R * n))
+            for b in range(0, B, step):
+                q = Qg[b:b + step]
+                m = torch.matmul(torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32),
+                                 Kf[b:b + step, :, :n].transpose(2, 3))
+                Pc = self.kern.softmax_c(m, R, Tc, pos0 + t0, self.exp_att, M, S)
+                del m
+                D = torch.matmul(Pc, VV[b:b + step, :, :n])                 # [b, 8, 2R, 256]
+                del Pc
+                if mk:
+                    MK.pv_combine(D, out, b, t0)
+                    continue
+                D = D.to(I64)
+                o = (D[:, :, :R, :HD] << 16) + ((D[:, :, :R, HD:] + D[:, :, R:, :HD]) << 8) + D[:, :, R:, HD:]
+                outs.append((t0, b, o.view(-1, HK, 2, Tc, HD).permute(0, 3, 1, 2, 4).reshape(-1, Tc, H * HD)))
+        if mk:
+            return out
+        out = torch.empty((B, T, H * HD), dtype=I64, device=Q.device)
+        for t0, b, o in outs:
+            out[b:b + o.shape[0], t0:t0 + o.shape[1]] = o
+        return out
 
     def silu_mul(self, g, u):
         """Q.12 silu(g) * u: sigmoid from a Q0.16 table at step 2^-6 with linear interpolation, sigma(-g) = 1 - sigma(g)."""
