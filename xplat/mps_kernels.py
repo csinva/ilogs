@@ -85,6 +85,47 @@ kernel void normalize_rows(device const long* x [[buffer(0)]], device long* X [[
     for (long i = tid; i < d; i += nt) Xr[i] = fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
 }
 
+// as normalize_rows, X written as fp32 (|X| <= t + sqrt(d) / 2 < 2^24: exact)
+kernel void normalize_rows_f(device const long* x [[buffer(0)]], device float* X [[buffer(1)]],
+                           device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
+                           device const long* prm [[buffer(4)]],
+                           uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                           uint nt [[threads_per_threadgroup]]) {
+    threadgroup long red[256];
+    threadgroup long sh[3];
+    const long d = prm[0], t = prm[1];
+    device const long* xr = x + (long)row * d;
+    long m = 0;
+    for (long i = tid; i < d; i += nt) { long a = xr[i]; a = a < 0 ? -a : a; m = a > m ? a : m; }
+    red[tid] = m;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = nt / 2; w > 0; w >>= 1) {
+        if (tid < w) red[tid] = red[tid] > red[tid + w] ? red[tid] : red[tid + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (tid == 0) { long b = bitlen(red[0]) - 18; sh[0] = b > 0 ? b : 0; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long s0 = sh[0];
+    long n2 = 0;
+    for (long i = tid; i < d; i += nt) { long v = fshr(xr[i], s0); n2 += v * v; }
+    red[tid] = n2;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = nt / 2; w > 0; w >>= 1) {
+        if (tid < w) red[tid] += red[tid + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (tid == 0) {
+        long s = isqrt(red[0]) + 1;
+        sh[1] = s;
+        sh[2] = (t << 30) / s;
+        s_out[row] = s; s0_out[row] = s0;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long R = sh[2];
+    device float* Xr = X + (long)row * d;
+    for (long i = tid; i < d; i += nt) Xr[i] = (float)fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
+}
+
 // qkv [B*T, stride] -> out [B*T, h, 128]: rows (bt, head) read at qkv[bt, off + 128 head : +128].
 // prm = {stride, off, h, T, pos0, t}; threadgroups of 128 threads, one per (bt, head).
 kernel void qk_rope(device const long* qkv [[buffer(0)]], device long* out [[buffer(1)]],
@@ -330,6 +371,60 @@ kernel void lin_u(device const float* acc [[buffer(0)]], device const long* s [[
     out[k] = e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e));
 }
 
+// lin_u plus the residual: out = clamp(x + requant(acc s m, sh - s0), -sat, sat)
+kernel void lin_u_res(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
+                      device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device const long* x [[buffer(5)]],
+                      device long* out [[buffer(6)]], constant long& N [[buffer(7)]], constant long& sat [[buffer(8)]],
+                      uint k [[thread_position_in_grid]]) {
+    const long r = k / N, c = k % N, e = sh[c] - s0[r];
+    const long p = (long)acc[k] * s[r] * m[c];
+    long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
+    out[k] = y > sat ? sat : (y < -sat ? -sat : y);
+}
+
+// K and V into the int16 cache [B, maxlen, 8, 128] at positions pos0 .. pos0 + T - 1: K = qk_rope of the k part of qkv,
+// V = clamp(v part, -vlim, vlim). One threadgroup of 128 per (bt, kv head); prm as qk_rope with off = k offset.
+kernel void kv_put(device const long* qkv [[buffer(0)]], device short* Kc [[buffer(1)]], device short* Vc [[buffer(2)]],
+                   device const long* G [[buffer(3)]], device const short* cs [[buffer(4)]], device const short* sn [[buffer(5)]],
+                   constant long& stride [[buffer(6)]], constant long& off [[buffer(7)]], constant long& T [[buffer(8)]],
+                   constant long& pos0 [[buffer(9)]], constant long& t [[buffer(10)]], constant long& maxlen [[buffer(11)]],
+                   constant long& vlim [[buffer(12)]],
+                   uint row [[threadgroup_position_in_grid]], uint i [[thread_position_in_threadgroup]]) {
+    threadgroup long red[128];
+    threadgroup long Xs[128];
+    threadgroup long sh[2];
+    const long bt = row / 8, head = row % 8;
+    const long x = qkv[bt * stride + off + head * 128 + i];
+    red[i] = x < 0 ? -x : x;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = 64; w > 0; w >>= 1) {
+        if (i < w) red[i] = red[i] > red[i + w] ? red[i] : red[i + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (i == 0) { long b = bitlen(red[0]) - 18; sh[0] = b > 0 ? b : 0; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long xs = fshr(x, sh[0]);
+    red[i] = xs * xs;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = 64; w > 0; w >>= 1) {
+        if (i < w) red[i] += red[i + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (i == 0) sh[1] = (t << 30) / (isqrt(red[0]) + 1);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long X = fshr(xs * sh[1] + (1L << 29), 30);
+    Xs[i] = fshr(X * G[i] + (1L << 13), 14);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long b = bt / T, tt = bt % T, pos = pos0 + tt;
+    const uint j = i & 63;
+    const long c = cs[pos * 64 + j], sv = sn[pos * 64 + j];
+    const long a = Xs[j], bb = Xs[j + 64];
+    const long dst = ((b * maxlen + pos) * 8 + head) * 128 + i;
+    Kc[dst] = (short)(i < 64 ? fshr(a * c - bb * sv + (1L << 13), 14) : fshr(bb * c + a * sv + (1L << 13), 14));
+    long v = qkv[bt * stride + off + 1024 + head * 128 + i];
+    Vc[dst] = (short)(v > vlim ? vlim : (v < -vlim ? -vlim : v));
+}
+
 // gu [R, 2F] -> out [R, F]; prm = {F}
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
                      device const long* sig [[buffer(2)]], device const long* prm [[buffer(3)]],
@@ -384,16 +479,16 @@ def idiv(a, b):
     return q
 
 
-def normalize(x, t):
-    """Same as intops.normalize(x, t) for int64 x on MPS: (X, s, s0), s and s0 with a kept last axis."""
+def normalize(x, t, f32=False):
+    """Same as intops.normalize(x, t) for int64 x on MPS: (X, s, s0), s and s0 with a kept last axis; f32: X as fp32."""
     shape = x.shape
     d = shape[-1]
     xc = x.contiguous().view(-1, d)
     R = xc.shape[0]
-    X = torch.empty_like(xc)
+    X = torch.empty(xc.shape, dtype=torch.float32 if f32 else torch.int64, device=x.device)
     s = torch.empty(R, dtype=torch.int64, device=x.device)
     s0 = torch.empty(R, dtype=torch.int64, device=x.device)
-    lib().normalize_rows(xc, X, s, s0, _prm((d, t), x.device), threads=R * 256, group_size=256)
+    (lib().normalize_rows_f if f32 else lib().normalize_rows)(xc, X, s, s0, _prm((d, t), x.device), threads=R * 256, group_size=256)
     return X.view(shape), s.view(*shape[:-1], 1), s0.view(*shape[:-1], 1)
 
 
@@ -460,3 +555,18 @@ def softmax_c(m, R, T, pos0, exp_att, M, S):
     out = torch.empty((b, hk, 2 * R, Sx), dtype=torch.float32, device=m.device)
     lib().softmax_c(m, out, exp_att, R, T, Sx, pos0, M, S, threads=b * hk * R * 256, group_size=256)
     return out
+
+
+def lin_u_res(acc, s, s0, m, sh, x, sat):
+    """clamp(x + intops.requant(acc * s * m, sh - s0), -sat, sat) for the fp32 GEMM output acc [..., N] on MPS."""
+    acc = acc.contiguous()
+    out = torch.empty(acc.shape, dtype=torch.int64, device=acc.device)
+    lib().lin_u_res(acc, s.contiguous(), s0.contiguous(), m, sh, x.contiguous(), out, acc.shape[-1], sat, threads=acc.numel())
+    return out
+
+
+def kv_put(qkv, Kc, Vc, off, G, cos, sin, pos0, t, vlim):
+    """Write qk_rope(k part) and clamp(v part) of qkv int64 [B, T, n] into the int16 cache Kc, Vc [B, maxlen, 8, 128]."""
+    B, T, n = qkv.shape
+    qkv = qkv.contiguous()
+    lib().kv_put(qkv, Kc, Vc, G, cos, sin, n, off, T, pos0, t, Kc.shape[1], vlim, threads=B * T * 8 * 128, group_size=128)

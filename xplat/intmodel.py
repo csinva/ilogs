@@ -350,9 +350,39 @@ class IntModel:
             out = self._forward(tokens, cache)
         return out
 
+    def _forward_mtl(self, tokens, cache):
+        """_forward for attn='mtl' with the fused Metal kernels: normalize writes fp32 GEMM inputs, K / V go straight
+        into the int16 cache, the residual add and clamp are in the lin_u epilogue (about 15 launches per layer
+        instead of about 28). Same integers as _forward."""
+        B, T = tokens.shape
+        pos0 = cache.len
+        assert pos0 + T <= cache.max_len <= self.cos.shape[0] and cache.mode == "int16"
+        x = self.emb[tokens.to(self.dev)].to(I64)
+        mm = lambda X, lin: torch.matmul(X, lin.w.t())
+        for l, p in enumerate(self.layers):
+            X, _, _ = MK.normalize(x, self.t_dm, f32=True)
+            qkv = MK.lin_n(mm(X, p["qkv"]), p["qkv"].m, p["qkv"].sh)
+            q = MK.qk_rope(qkv, 0, H, p["Gq"], self.cos, self.sin, pos0, self.TQ)
+            MK.kv_put(qkv, cache.K[l], cache.V[l], H * HD, p["Gk"], self.cos, self.sin, pos0, self.TQ, self.VLIM)
+            if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
+                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+            else:
+                o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
+            X, s_, s0 = MK.normalize(o, self.t_o, f32=True)
+            x = MK.lin_u_res(mm(X, p["o"]), s_, s0, p["o"].m, p["o"].sh, x, SAT)
+            X, _, _ = MK.normalize(x, self.t_dm, f32=True)
+            h = MK.silu_mul(MK.lin_n(mm(X, p["gu"]), p["gu"].m, p["gu"].sh), self.sig)
+            X, s_, s0 = MK.normalize(h, self.t_ff, f32=True)
+            x = MK.lin_u_res(mm(X, p["down"]), s_, s0, p["down"].m, p["down"].sh, x, SAT)
+        cache.len = pos0 + T
+        X, _, _ = MK.normalize(x, self.t_dm)
+        return X
+
     def _forward(self, tokens, cache):
         """tokens int64 [B, T] at positions cache.len .. cache.len + T - 1. Returns the final normalized hidden state
         int64 [B, T, 1024] (the LM-head input) and appends K, V to the cache."""
+        if self.attn == "mtl":
+            return self._forward_mtl(tokens, cache)
         B, T = tokens.shape
         pos0 = cache.len
         assert pos0 + T <= cache.max_len <= self.cos.shape[0]
