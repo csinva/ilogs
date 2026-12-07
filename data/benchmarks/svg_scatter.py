@@ -62,7 +62,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
          f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>']
     grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
+    kept = []  # drop gridlines closer than 40 px to the last one kept, so tick labels never overlap
     for v_, lab in grid:
+        if not kept or X(v_) - X(kept[-1][0]) >= 40:
+            kept.append((v_, lab))
+    for v_, lab in kept:
         x = X(v_)
         o.append(f'<line x1="{x:.1f}" y1="{Tp}" x2="{x:.1f}" y2="{H - B}" stroke="var(--track)"/>'
                  f'<text x="{x:.1f}" y="{H - B + 14}" text-anchor="middle" fill="var(--text-3)">{lab}</text>')
