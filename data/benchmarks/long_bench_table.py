@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
-from svg_scatter import STAR, scatter  # noqa: E402
+from svg_scatter import legend_icon, scatter  # noqa: E402
 from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 3's time formats and per-GB axis ticks)
 
 REPORT = Path("reports/01_runs.html")
@@ -145,6 +145,7 @@ VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7"]  # numbered GPU versions,
 # viridis from t = 0.72 (v1, lightest; 2.09:1 on the report surface #f7f7f5, the lightest that clears 2:1) to t = 0.06 (the newest,
 # darkest, kept off the near-black sliding-window line), evenly spaced however many versions there are
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
+SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2: the last three versions get their own marker; older ones are dots
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "v8": "#b0127f", "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); v8 (engine, not a version): deep magenta; smol: palette magenta
 
 
@@ -326,10 +327,10 @@ def figure(S, gpu_only=False):
         r, z, u = gm([v[0] for v in d.values()]), sum(v[1] for v in d.values()) / len(d), sum(v[2] for v in d.values()) / len(d)
         ok = all(v[3] for v in d.values())
         v1 = (kind == "cpu" and label == SHORT["cpu_v1"]) or (kind == "gpu" and label[0].isdigit())
-        star = kind == latest  # only the latest version is a star
+        star = kind == latest  # the latest version: named in the hover title
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
-        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star)
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
         if not gpu_only and kind not in ("classical", "cpu") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
@@ -348,8 +349,9 @@ def figure(S, gpu_only=False):
     segs_lo, segs_hi = min(nseg), max(nseg)
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None) for k in ("zip", "unzip")]
+    MARK_OF = {COL[v]: m for v, m in SHAPE.items()}  # legend icon per colour
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
-                  f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
+                  f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
                   for k, c in (() if gpu_only else (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
                                (f"ilogs-gpu-v1 ({GPU_NAME} on one H100, segments in one batch)", COL["gpu"]),
                                ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])) +
@@ -361,10 +363,6 @@ def figure(S, gpu_only=False):
                                ((("engine: v7 without vLLM (not yet a version)", COL["v8"]),) if any(p["color"] == COL["v8"] for p in pts) else ()) +
                                ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
                                ((("SmolLM2-135M on one H100 (bf16" + ("; FP8: dashed line" if gpu_only else " and FP8") + ")", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
-    if any(p.get("star") for p in pts):
-        leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
-                '<svg width="13" height="13" viewBox="-6.5 -6.5 13 13"><polygon points="' + STAR + '" fill="var(--text-2)" fill-opacity="0.6"/></svg>'
-                f'star: latest version, ilogs-gpu-{latest} (<a href="#{"v6" if latest == "v7" else latest}-notes">{latest} notes</a>)</span>')
     if any(p.get("hollow") for p in pts):
         leg += (f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 f'<i style="width:7px;height:7px;border-radius:50%;border:2.5px solid {COL["gpu"]};display:inline-block"></i>'
@@ -380,7 +378,7 @@ def figure(S, gpu_only=False):
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
-                'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest). The dark dashed line '
+                'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
                 'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
@@ -1240,7 +1238,7 @@ def table():
         "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>, <a href=\"#v4-notes\">v4 notes</a>, <a href=\"#v5-notes\">v5 notes</a>, <a href=\"#v6-notes\">v6 and v7 notes</a>): <b>ilogs-gpu-v1</b> is "
         f"{GPU_NAME} with minified JSON and no speculative unzip, segment length {GREF:,} by default; <b>ilogs-cpu-v1</b> is "
         "SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; <b>ilogs-gpu-v2</b> (violet) and <b>ilogs-gpu-v3</b> "
-        "(yellow) have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> (red stars in <a href=\"#fig-1\">Fig. 1</a>) adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> (aqua) adds <code>hoist</code> and lighter copies and framing; <b>ilogs-gpu-v6</b> (navy) and <b>ilogs-gpu-v7</b> (brown, under test) swap in fine-tuned 12- and 14-layer models; the <b>sliding window</b> rows run v5 with an exact window and 4 attention sinks (<a href=\"#sink-notes\">notes</a>). Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
+        "(yellow) have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> (aqua) adds <code>hoist</code> and lighter copies and framing; <b>ilogs-gpu-v6</b> (navy) and <b>ilogs-gpu-v7</b> (brown, under test) swap in fine-tuned 12- and 14-layer models; the <b>sliding window</b> rows run v5 with an exact window and 4 attention sinks (<a href=\"#sink-notes\">notes</a>). Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
         "<b>Speculative unzip rows</b> add n-gram drafts of up to 8 tokens verified per unzip step (<a href=\"#sec-3-3\">Sec. 3.3</a>), "
         "measured on the stored JSON against the plain run of the same job; that speed-up is applied to the v1 row above (bytes and zip "
         "unchanged). Shown only where speculation was faster for some part (&ldquo;off&rdquo; elsewhere). " + spec_sentence(),

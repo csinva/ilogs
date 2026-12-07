@@ -8,6 +8,25 @@ import math
 E = html.escape
 # 5-point star around (0, 0): outer radius 7, inner 3 (points "x,y ..."), drawn for named versions (pts[i]["star"])
 STAR = " ".join(f"{r * math.sin(math.pi * k / 5):.2f},{-r * math.cos(math.pi * k / 5):.2f}" for k, r in ((k, 7 if k % 2 == 0 else 3) for k in range(10)))
+# marker shapes around (0, 0), about the area of the r = 5 dot: p["marker"] in MARKERS (default: a circle)
+MARKERS = {"star": [tuple(map(float, q.split(","))) for q in STAR.split()],
+           "square": [(-4.4, -4.4), (4.4, -4.4), (4.4, 4.4), (-4.4, 4.4)],
+           "diamond": [(0, -6), (6, 0), (0, 6), (-6, 0)],
+           "triangle": [(0, -6.2), (5.6, 4), (-5.6, 4)]}
+
+
+def mark(x, y, color, marker=None, r=5):
+    """One filled marker at (x, y): a circle, or a MARKERS polygon."""
+    paint = f'fill="{color}" fill-opacity="0.55" stroke="{color}" stroke-width="1.5" stroke-linejoin="round"'
+    if marker in MARKERS:
+        k = r / 5
+        return f'<polygon points="{" ".join(f"{x + u * k:.1f},{y + v * k:.1f}" for u, v in MARKERS[marker])}" {paint}/>'
+    return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" {paint}/>'
+
+
+def legend_icon(color, marker=None):
+    """A 13 px inline SVG of the marker, for legends."""
+    return f'<svg width="13" height="13" viewBox="-6.5 -6.5 13 13" style="flex:none">{mark(0, 0, color, marker, 4.6)}</svg>'
 
 
 def _time_grid(lo, hi, gap=0.1):
@@ -24,7 +43,7 @@ def _time_grid(lo, hi, gap=0.1):
 
 
 def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
-    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; star: a star); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
+    """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
     touching dots are not merged. A point with label None gets no label and is never merged with labelled ones.
@@ -128,9 +147,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
     for i, p in enumerate(pts):
         x, y = xy[i]
         hit = f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
-        if p.get("star"):  # named versions (ilogs v1): a 5-point star
-            sp = " ".join(f"{x + float(u):.1f},{y + float(v):.1f}" for u, v in (q.split(",") for q in STAR.split()))
-            dot = hit + f'<polygon points="{sp}" fill="{p["color"]}" fill-opacity="0.55" stroke="{p["color"]}" stroke-width="1.2" stroke-linejoin="round"/></g>'
+        if p.get("star") or p.get("marker"):  # a shape instead of a dot (star: the old flag for a 5-point star)
+            dot = hit + mark(x, y, p["color"], p.get("marker") or "star") + "</g>"
         elif p.get("hollow"):
             dot = hit + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="none" stroke="{p["color"]}" stroke-opacity="0.75" stroke-width="2.5"/></g>'
         else:
