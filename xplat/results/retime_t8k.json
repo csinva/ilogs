@@ -11,9 +11,9 @@
   {"device": "Linux Xeon 8468V, CPU", "where": "voyage-gpu-1 login node, 176 cores, shared", "zip_s": {"512": 41.2, "1024": 63.4}, "unzip_s": {"512": 148.1, "1024": 285.7}, "unzip_before_s": {"1024": 264.9}, "same_sha": true, "roundtrip": true}
  ],
  "mps_step_ms_history": [
-  {"change": "baseline (verified idiv/isqrt with a host sync each)", "B1": 479, "B4": 485},
-  {"change": "deferred division/sqrt checks (one host sync per forward, redo on failure)", "B1": 252, "B4": 275},
-  {"change": "fp32-guess isqrt + one Newton step", "B1": 109, "B4": 128},
-  {"change": "idiv refinement rounds from qbits", "B1": 91, "B4": 114}
+  {"change": "baseline: each division checked with a host sync", "B1": 479, "B4": 485},
+  {"change": "checks deferred to one host sync per forward", "B1": 252, "B4": 275},
+  {"change": "square root from an fp32 guess + 1 Newton step", "B1": 109, "B4": 128},
+  {"change": "division refinement rounds set by bit width", "B1": 91, "B4": 114}
  ]
 }

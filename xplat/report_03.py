@@ -78,7 +78,7 @@ def tm(x):
 def fig_steps(rt):
     """Horizontal bars: MPS decode step time per change (B = 1 and B = 4), hover = numbers."""
     h = rt["mps_step_ms_history"]
-    W, L, R, bh, gap = 640, 300, 60, 11, 10
+    W, L, R, bh, gap = 720, 400, 50, 11, 10
     H = 20 + len(h) * (2 * bh + gap) + 24
     mx = max(max(x["B1"], x["B4"]) for x in h)
     X = lambda v: L + v / mx * (W - L - R)
@@ -89,7 +89,7 @@ def fig_steps(rt):
                  f'<text x="{X(t):.1f}" y="{H - 8}" text-anchor="middle" fill="var(--text-3)">{t} ms</text>')
     y = 16
     for i, x in enumerate(h):
-        o.append(f'<text x="{L - 8}" y="{y + bh + 4}" text-anchor="end" fill="var(--text-1)">{i + 1}. {E(x["change"][:44])}</text>')
+        o.append(f'<text x="{L - 8}" y="{y + bh + 4}" text-anchor="end" fill="var(--text-1)">{i + 1}. {E(x["change"])}</text>')
         for k, col in (("B1", "var(--bar)"), ("B4", "var(--text-3)")):
             tip = f'{x["change"]}: {x[k]} ms per step at batch {k[1]}'
             o.append(f'<g><title>{E(tip)}</title><rect x="{L}" y="{y}" width="{X(x[k]) - L:.1f}" height="{bh}" fill="{col}" rx="2"/>'
