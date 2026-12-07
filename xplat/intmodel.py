@@ -460,7 +460,7 @@ class IntModel:
         return X
 
     @torch.no_grad()
-    def logits(self, hid, rows=256):
+    def logits(self, hid, rows=1024):
         """hid int64 [R, 1024] (forward output rows) -> int32 [R, V] logits in Q.10."""
         out = []
         for i in range(0, hid.shape[0], rows):
