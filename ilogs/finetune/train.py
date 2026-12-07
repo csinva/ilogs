@@ -119,6 +119,10 @@ def main():
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
     ap.add_argument("--one-layout", action="store_true", help="fa4: one compiled graph for every micro-batch (one row of B x T "
                     "tokens, unit boundaries padded to a fixed length, tight kernel arguments chosen inside the kernel call)")
+    ap.add_argument("--balance-steps", type=int, default=0, help="window in steps within which micro-batches of similar attention "
+                    "cost are put in the same step (0: off; the ranks of a step then finish together)")
+    ap.add_argument("--merge-saves", action="store_true", help="also write OUT/merged_step<N> at every --save-every")
+    ap.add_argument("--phase-times", action="store_true", help="log seconds per step by phase, mean / max / min over ranks (adds syncs)")
     ap.add_argument("--no-warmup", action="store_true", help="skip compiling every batch layout before the first step")
     ap.add_argument("--data-cache", default=None, help="directory: store / load the selected units, batches and validation units of this data spec")
     ap.add_argument("--data-cache-only", action="store_true", help="write the --data-cache entry and exit (1 process is enough)")
@@ -145,10 +149,13 @@ def main():
                     "by position bucket (needs B x T >= 32,769)")
     a = ap.parse_args()
 
-    dist.init_process_group("nccl")
-    rank, world = dist.get_rank(), dist.get_world_size()
-    dev = torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0)))
-    torch.cuda.set_device(dev)
+    if a.data_cache_only and not torch.cuda.is_available():  # CPU-only job: python -m ilogs.finetune.train, no launcher
+        rank, world, dev = 0, 1, torch.device("cpu")
+    else:
+        dist.init_process_group("nccl")
+        rank, world = dist.get_rank(), dist.get_world_size()
+        dev = torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0)))
+        torch.cuda.set_device(dev)
     torch.manual_seed(a.seed)
     torch.backends.cuda.matmul.allow_tf32 = True
     if a.fa4:
@@ -237,6 +244,23 @@ def main():
                   general_share=gen_tokens / max(1, int(units[:, 2].sum())), tokens_per_source=per_src, dup_docs_dropped=corpus.n_dup,
                   secret_docs_dropped=corpus.n_secret, nonagentic_docs_dropped=corpus.n_nonagentic, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
                   tokens_per_step=a.B * a.accum * world * a.T))
+        if a.balance_steps and world > 1:
+            # A step lasts as long as its slowest rank, and a micro-batch's time grows with its causal attention pairs
+            # (one 32K unit: 0.54e9 pairs; a row of 512-token units: 0.01e9). Within every window of --balance-steps
+            # steps the micro-batches are sorted by pairs, dealt to steps in runs of `world`, and the steps shuffled:
+            # the ranks of a step get similar work, each window trains on the same micro-batches as before.
+            assert a.accum == 1
+            cost = np.array([sum(D.attn_pairs(units, r) for r in rs) for _, rs in batches], np.float64)
+            rng, new, W = np.random.default_rng([a.seed, 7]), [], a.balance_steps * world
+            n_full = len(batches) // world * world
+            for lo in range(0, n_full, W):
+                idx = lo + np.argsort(cost[lo:min(lo + W, n_full)], kind="stable")
+                groups = idx.reshape(-1, world)
+                new += [batches[i] for g in groups[rng.permutation(len(groups))] for i in rng.permutation(g)]
+            g = cost[:n_full].reshape(-1, world); g2 = np.array([sum(D.attn_pairs(units, r) for r in rs) for _, rs in new]).reshape(-1, world)
+            emit(dict(event="balance_steps", window=a.balance_steps, mean_pairs=float(g.mean()), mean_step_max_before=float(g.max(1).mean()),
+                      mean_step_max_after=float(g2.max(1).mean())))
+            batches = new + batches[n_full:]
         my_batches = batches[rank::world]
         if steps > steps_pass:  # more than one pass: repeat (re-shuffled) batches
             rng = np.random.default_rng(a.seed + 1)
@@ -387,8 +411,8 @@ def main():
             torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
-            if final:
-                merge_and_save(model, a.model, out / "merged")
+            if final or a.merge_saves:  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
+                merge_and_save(model, a.model, out / ("merged" if final else f"merged_step{step}"))
         dist.barrier()
 
     if a.eval_only:
@@ -484,8 +508,12 @@ def main():
             emit(dict(event="profile", gpu_s_step=tot / 3e6, cpu_s_step=cpu / 3e6, **{f: round(v / tot, 4) for f, v in fam.items()}))
             prof = None
         cnt = 0
+        if a.phase_times:
+            torch.cuda.synchronize(); ph = [time.time()]
         for _ in range(a.accum):
             batch, real, pairs, kind = next(loader)
+            if a.phase_times:
+                ph.append(time.time()); ph_pairs = pairs
             cnt += int((batch[3] >= 0).sum())
             ids, pos, lab, mask = one(*to_dev(batch))
             h = hidden(ids, pos, mask)
@@ -501,11 +529,26 @@ def main():
                 loss_win += loss.detach()
             tok_win += real; flop_win += real * fl[kind][0] + pairs * fl[kind][1]
         flat[-1] = cnt
+        if a.phase_times:
+            torch.cuda.synchronize(); ph.append(time.time())
         dist.all_reduce(flat)
+        if a.phase_times:
+            torch.cuda.synchronize(); ph.append(time.time())
         g = flat[:-1]
         g.div_(flat[-1])  # global mean NLL per token
         g.mul_(torch.clamp(1.0 / (g.norm() + 1e-6), max=1.0))  # clip the global grad norm to 1
         opt.step(); sched.step(); flat.zero_()
+        if a.phase_times:  # seconds per step: loader wait, forward + backward, all-reduce (includes waiting for the slowest rank), optimizer
+            torch.cuda.synchronize(); ph.append(time.time())
+            v = torch.tensor([ph[1] - ph[0], ph[2] - ph[1], ph[3] - ph[2], ph[4] - ph[3], ph_pairs / 1e9], device=dev, dtype=torch.float64)
+            vmax, vmin = v.clone(), v.clone()
+            dist.all_reduce(v); dist.all_reduce(vmax, op=dist.ReduceOp.MAX); dist.all_reduce(vmin, op=dist.ReduceOp.MIN)
+            ph_sum = ph_sum + torch.stack([v / world, vmax, vmin]) if step > start else torch.stack([v / world, vmax, vmin]); ph_n = ph_n + 1 if step > start else 1
+            if (step + 1) % a.log_every == 0:
+                emit(dict(event="phase_times", step=step + 1, cols=["loader", "fwd_bwd", "all_reduce", "optimizer", "attn_pairs_1e9"],
+                          mean_over_ranks=[round(x, 4) for x in (ph_sum[0] / ph_n).tolist()], max_over_ranks=[round(x, 4) for x in (ph_sum[1] / ph_n).tolist()],
+                          min_over_ranks=[round(x, 4) for x in (ph_sum[2] / ph_n).tolist()]))
+                ph_sum, ph_n = torch.zeros_like(ph_sum), 0
         n_win += cnt
         if (step + 1) % a.log_every == 0 or step + 1 == steps:
             torch.cuda.synchronize()
