@@ -232,6 +232,30 @@ Small sets have few segments (loghub S=1024: 21), so unzip = S steps at small B:
 B=1: ~420 launches, MPS matmul ~21 us each, normalize ~13 us) now matters most. The `mac_mps_v2` dir only has
 loghub S=256/512 (its S=1024 unzip hit the OOM) and is superseded; rerun as v3 when the Mac is quiet. The v2 CPU run
 overlapped this MPS work, so its times are not clean either.
+Later the same day (commits e9eb01f .. 3a06dab, verified, all on a quiet Mac unless noted):
+- `cdf_bounds` (cdf_search with the symbol given) for zip: bounds 0.66 -> 0.06 s on loghub S=1024.
+- int16 GEMM with the lin_n epilogue (`gemm_lin_n`, int32 accumulation exact by the 2^24 bound): only wins while
+  bandwidth bound (M <= 8: LM head 1.1 -> 0.56 ms at M=1); MPS fp32 matmul (matrix units) wins from M ~ 8, so it is
+  used for the LM head at <= 8 rows only (extra 311 MB int16 copy of the head on MPS).
+- attn_decode v3: P.V as int32 sums of P >> 8 and P & 255 over blocks of <= 256 keys. 1024-thread and 2-keys-per-
+  step variants were not faster (rejected). MPS step (quiet): B=1 10.1, B=21 18.6, B=64 25.2, B=128 38.2 ms.
+- Per-kernel GPU time at B=21 (28 layers): attention 3.5 ms (512 keys), 4 fp32 GEMMs ~7 ms, normalize x4 ~2 ms; the
+  step is GPU bound (enqueue 3.2 ms CPU vs 11.9 ms GPU per forward). MPS fp32 GEMM for the LM head jumps from 1.1 ms
+  (M=8) to 3.3 ms (M>=16): a kernel switch inside MPS, not fixable by layout or chunking.
+- **CPU fused kernels** `cpu_kernels.cpp` / `cpu_kernels.py` (torch cpp_extension, built on first use into
+  `xplat/build/` (git-ignored, XPLAT_BUILD_DIR to move), needs a C++ compiler + ninja (`uv pip install ninja` into the
+  venv; the loader puts the venv's bin on PATH) and OpenMP: on macOS `-Xpreprocessor -fopenmp` + torch's own
+  `lib/libomp.dylib` (without OpenMP, at::parallel_for from the header runs on ONE thread: attention was 3.5 ms
+  instead of 0.9 ms per layer). XPLAT_CPU_EXT=0 disables it. Same API as mps_kernels; `intops.kernels(dev)` picks one.
+- Attention mode `mtl` renamed **`fused`** (alias kept): default on MPS and CPU whenever a kernel module is there.
+  `test_mps_kernels.py` became `test_kernels.py --device mps|cpu` (CPU reference for every kernel).
+- Mac CPU step: B=1 32.6 -> 18.7 ms, B=21 242 -> 87, B=64 466 -> 149 ms (6 torch threads; 18 threads: 132 ms at
+  B=64). The CPU is now GEMM bound (Accelerate sgemm, ~0.35 ms for [21,1024]x[1024,4096]; numpy no faster).
+- Bench mac_mps_v3 (quiet, commit 800f762, before attn v3): all 12 files identical to the first run; zip 1.6-9.4 s,
+  unzip 4.4-20.5 s (first run: 3.9-21.2 s and 44.7-369.0 s): mean speedup zip 2.4x, unzip 14.1x. mac_cpu_v3 running.
+- report_03 reads `_v3` (Table 8 = newest rerun vs first run), Fig. 2 has 12 steps + CPU bars; preview renders clean.
+- Linux: the C++ kernels should build with gcc (`-fopenmp`); untested there (no ssh).
+
 Ideas next: fewer launches (fuse normalize into the preceding epilogue where a row fits one threadgroup; one kernel
 for silu + normalize; logits GEMM + epilogue), Metal bounds kernel for zip (bounds_rows 0.7 s of 7.7), more segments
 per step for small inputs is impossible without shorter S (ratio cost), CPU path still cf32 (unchanged).
