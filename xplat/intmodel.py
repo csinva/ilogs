@@ -291,7 +291,17 @@ class IntModel:
         o = torch.cat(outs) if len(outs) > 1 else outs[0]
         return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
 
-    def attention_p(self, Q, K, V, pos0, M, S):
+    def attention_p(self, Q, K, V, pos0, M, S, chunk=256):
+        """Queries in chunks of `chunk` positions, each against only the keys it can see (causal): about 5/8 of the
+        score work of one T x T block at T = 1,024. Same integers (rows are independent)."""
+        T = Q.shape[1]
+        if T <= chunk:
+            return self._attention_p(Q, K, V, pos0, M, S)
+        outs = [self._attention_p(Q[:, t0:t0 + chunk], K[:, :pos0 + min(T, t0 + chunk)], V[:, :pos0 + min(T, t0 + chunk)],
+                                  pos0 + t0, M, S) for t0 in range(0, T, chunk)]
+        return torch.cat(outs, 1)
+
+    def _attention_p(self, Q, K, V, pos0, M, S):
         """Mode fused, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128], with the
         exact fp32 GEMMs of attention_c (5-bit Q pieces; P >> 8 and P & 255 against V's halves in blocks of 512 keys)
         and the scores -> P step as one Metal kernel (mps_kernels.softmax_c) instead of int64 passes over [., 2T, Sx]."""
