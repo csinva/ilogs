@@ -18,10 +18,33 @@ SESS_ROOT = Path("/data20/chandan.singh/data/agent_logs/sessions")
 SEG = 8192
 
 
+WIKI_MARKERS = ("from_wikipedia", "uses_material", "retrieved_from", "licence_note", "other_attribution", "url_filter_miss")
+
+
+def check_no_wikipedia():
+    """Refuse to train on FineWeb-Edu unless data/agent_logs/audit_wikipedia.py has audited the CURRENT build (same page count,
+    audit newer than every session shard) and found no training page copied from Wikipedia (enwik8, a report 01 test set, is
+    Wikipedia; report 02 Sec. 3.6). Rerun the audit after every rebuild of fineweb_edu; extend build.WIKI_URL / WIKI_TEXT if it flags pages."""
+    import pyarrow.parquet as pq
+    aud = Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "results" / "wikipedia_audit.json"
+    shards = sorted((SESS_ROOT / "fineweb_edu").glob("part-*.parquet"))
+    if not aud.exists():
+        raise RuntimeError(f"no Wikipedia audit of fineweb_edu ({aud}); run data/agent_logs/audit_wikipedia.py")
+    r = json.loads(aud.read_text())
+    pages = sum(pq.read_metadata(f).num_rows for f in shards)
+    if r["pages"] != pages or aud.stat().st_mtime < max(f.stat().st_mtime for f in shards):
+        raise RuntimeError(f"Wikipedia audit is stale ({r['pages']:,} pages audited, {pages:,} built); rerun data/agent_logs/audit_wikipedia.py")
+    bad = {k: r["status_by_kind"].get(k, {}).get("train", 0) for k in WIKI_MARKERS}
+    if any(bad.values()):
+        raise RuntimeError(f"fineweb_edu training pages copied from Wikipedia: {bad}; fix build.WIKI_URL / WIKI_TEXT and rebuild")
+
+
 class Corpus:
     """All docs of the chosen sources: dedupe (sha1, first source in `sources` order wins), drop secret-flagged docs."""
 
     def __init__(self, sources, root=TOK_ROOT):
+        if "fineweb_edu" in sources:
+            check_no_wikipedia()
         self.files, rows = [], []
         for s in sources:
             for f in sorted(glob.glob(str(root / s / "part-*.docs.npy"))):
