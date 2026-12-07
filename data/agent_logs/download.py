@@ -42,7 +42,7 @@ SOURCES = {
     "pi_glm_rebench": dict(repo="whitecircle/swe-rebench-v2-glm-5.1-pi-agent-successful-traces"),         # cc-by-4.0, pi harness
     # general text (not agent logs) mixed in at ~20% of training tokens to limit forgetting (user, 2026-12-05); ODC-By;
     # educational web pages, 4 of 14 shards of sample/10BT (8.6 GB); wikipedia.org rows are dropped in build.py (test data)
-    "fineweb_edu": dict(repo="HuggingFaceFW/fineweb-edu", allow=[f"sample/10BT/00{i}_00000.parquet" for i in range(4)] + ["README.md"]),
+    "fineweb_edu": dict(repo="HuggingFaceFW/fineweb-edu", allow=[f"sample/10BT/{i:03d}_00000.parquet" for i in range(14)] + ["README.md"]),  # all 14 shards of sample/10BT (2026-12-07; the first 4 since 2026-12-05). Rebuild + audit_wikipedia.py before training on the rest
     # deep-research / search agents with full search + page-visit tool outputs
     "bcp_search": dict(repo="liuqi6777/bcp_search_agent_trajectory"),                       # apache-2.0, 6 agents x 830 q
     "openresearcher": dict(repo="OpenResearcher/OpenResearcher-Dataset"),                   # MIT, 97,630 rows
