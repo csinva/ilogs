@@ -256,6 +256,8 @@ def doc_block_mask(doc, T):
 
 
 MAX_UNIT = 8193  # longest unit ([EOS] + 8192-token segment); data.make_row cuts padding into pieces no longer than this
+# train.py raises MAX_UNIT to 16385 when a run has 16,384-token units (tokens/qwen3_zip); a batch without such a unit still
+# gets 8193 (one of two static values), so its backward buffers stay as small as before
 
 
 def doc_cu_seqlens(doc):
@@ -269,6 +271,9 @@ def doc_cu_seqlens(doc):
     n = starts.numel() + 1
     cu = torch.full((max(16, 1 << (n - 1).bit_length()),), B * T, dtype=torch.int32, device=doc.device)
     cu[:n - 1] = starts.to(torch.int32)
+    if MAX_UNIT > 8193:
+        longest = int((torch.diff(starts, append=starts.new_tensor([B * T]))).max())
+        return cu, (8193 if longest <= 8193 else MAX_UNIT)
     return cu, MAX_UNIT
 
 

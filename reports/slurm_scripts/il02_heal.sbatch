@@ -3,6 +3,10 @@
 # from the unpruned round 3 pilot (TEACHER; fused KD loss, soft target (1-KD_ALPHA) onehot + KD_ALPHA teacher softmax).
 # The student starts from the pilot's merged weights with only the layers in KEEP (JSON from prune_scan.py or a comma list).
 # Submit from the repo root:  KEEP=<keep_dropK.json> TEACHER=<merged|none> CAPS='{...}' STEPS=N sbatch reports/slurm_scripts/il02_heal.sbatch
+# Report 02 Sec. 7 (ilogs-lm-0.03) options, all off by default: TOK_ROOT=qwen3_zip (the coder's LM input, prepare_zip.py),
+# GEN_TEACHER=<checkpoint|none> (teacher of the general-text rows; default TEACHER), GEN_SHARE=0.45 (general share of the selected
+# tokens), CUTS=0.33 (docs cut at random segment lengths), KEEP unset = all layers (the 28-layer teacher), EVAL_ONLY=1 (evaluate
+# MODEL on every eval set and exit; OUT gets only log.jsonl). The four runs and their commands: report 02 Sec. 7.
 #SBATCH --job-name=il02-heal
 #SBATCH --partition=P4
 #SBATCH --nodes=1
@@ -23,9 +27,12 @@ MODEL=${MODEL:-$PILOT}; TEACHER=${TEACHER:-$PILOT}
 OUT=${OUT:-/data20/chandan.singh/runs/lp03_ft/heal_$SLURM_JOB_ID}; mkdir -p $OUT   # OUT=<earlier run dir> resumes
 DEFCAPS='{"*": 25000000, "fineweb_edu": 600000000}'; CAPS=${CAPS:-$DEFCAPS}; echo "caps $CAPS keep ${KEEP:-all} teacher $TEACHER"
 TARGS=""; [ "$TEACHER" != none ] && TARGS="--teacher $TEACHER --kd-alpha ${KD_ALPHA:-0.5}"
+[ -n "${GEN_TEACHER:-}" ] && TARGS="$TARGS --general-teacher $GEN_TEACHER --kd-alpha ${KD_ALPHA:-0.5}"
+ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts ${CUTS:-0}"
+[ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 $PY -m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8} -m ilogs.finetune.train --out $OUT --model $MODEL \
-  --caps "$CAPS" --steps ${STEPS:-4000} --warmup ${WARMUP:-100} --lr ${LR:-3e-5} --rank 0 --full-ft $KARGS $TARGS \
+  --caps "$CAPS" --steps ${STEPS:-4000} --warmup ${WARMUP:-100} --lr ${LR:-3e-5} --rank 0 --full-ft $KARGS $TARGS $ZARGS \
   --eval-every ${EVAL_EVERY:-1000} --eval-tokens ${EVAL_TOKENS:-2000000} --save-every ${SAVE_EVERY:-500} --log-every ${LOG_EVERY:-50} \
   --profile ${PROFILE:-300} --attn fa4 --B ${B:-3} 2>&1 | tee $OUT/train.out | grep -E '"eval|Error|error|Traceback' | tail -40
 echo "end $(TZ=America/New_York date)"

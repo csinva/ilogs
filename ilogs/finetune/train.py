@@ -8,6 +8,12 @@ FLOPs count real (non-padding) tokens: 4 N_linear (forward + input grad of froze
 LoRA (6 r (in + out) per linear) + attention 12 n_heads head_dim per causal (q, kv) pair (forward 4, backward 8).
 Eval: bits per byte (sum of token NLL in bits / UTF-8 bytes) on held-out docs of each source and on the benchmark
 samples of report 01 (8 / bpb approximates the coder's compression ratio for that set).
+Report 02 Sec. 7 (ilogs-lm-0.03): --tok-root qwen3_zip trains on the coder's LM input (prepare_zip.py), with units of up
+to 16,384 tokens and --cuts random segment lengths; agent and general-text units go to separate rows and micro-batches
+(data.pure_batches), so general rows can distil from their own teacher (--general-teacher, e.g. the unmodified base) while
+agent rows use plain CE or --teacher. Eval adds the coder-matched benchmark sets zbench_* (data.zip_units: minify_exact,
+hoist 64, dedup 48/192, S = 8,192; zbench_pairlogs_long_s16k at S = 16,384) and, for every set, bits per byte with the copy
+lists counted (bpb_copies = (LM bits + 8 x copy bytes) / minified bytes). --eval-only evaluates --model and exits.
 Run (1 node): torchrun --standalone --nproc_per_node 8 -m ilogs.finetune.train --out RUN_DIR [options]
 """
 import argparse, datetime, glob, json, math, os, sys, time
@@ -19,6 +25,7 @@ import torch
 import torch.distributed as dist
 
 from ilogs.finetune import data as D
+from ilogs.finetune import qwen3 as Q
 from ilogs.finetune.qwen3 import fused_ce, fused_kd, load, merge_and_save
 
 PEAK = 989e12
@@ -94,6 +101,13 @@ def main():
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
     ap.add_argument("--teacher", default=None, help="HF checkpoint to distill from (frozen; fused KD loss against its softmax)")
     ap.add_argument("--kd-alpha", type=float, default=0.5, help="weight of the teacher distribution in the soft target")
+    ap.add_argument("--general-teacher", default=None, help="teacher for general-text rows (default: --teacher; 'none': plain CE). "
+                    "With no --teacher, agent rows use plain CE and only general rows are distilled")
+    ap.add_argument("--tok-root", default=str(D.TOK_ROOT), help="token root: a path, or a name under tokens/ (qwen3_zip: prepare_zip.py)")
+    ap.add_argument("--general", nargs="*", default=None, help="general-text sources (default: catalog.GENERAL); they keep their own rows")
+    ap.add_argument("--general-share", type=float, default=0.0, help="> 0: cap the general sources so they are this share of the selected training tokens")
+    ap.add_argument("--cuts", type=float, default=0.0, help="fraction of training docs cut at random lengths in [2048, S] instead of every S tokens")
+    ap.add_argument("--eval-only", action="store_true", help="evaluate --model on every eval set and exit (use --rank 0)")
     a = ap.parse_args()
 
     dist.init_process_group("nccl")
@@ -124,38 +138,70 @@ def main():
     eos = tok.eos_token_id
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog  # only the sources kept in the catalog (licence and trace audits, report 02 Sec. 2)
-    sources = a.sources or sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL} if (D.TOK_ROOT / s).is_dir())
-    corpus = D.Corpus(sources)
+    root = Path(a.tok_root) if "/" in a.tok_root else D.TOK_ROOT.parent / a.tok_root
+    general = list(catalog.GENERAL) if a.general is None else a.general
+    # agent sources must be in the chosen root (no silent mix of pipelines); general text may come from tokens/qwen3_min
+    sources = a.sources or sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL}
+                                  if (root / s).is_dir() or (s in catalog.GENERAL and (D.TOK_ROOT / s).is_dir()))
+    miss = [s for s in sources if not (root / s).is_dir() and s not in catalog.GENERAL]
+    if miss:
+        raise SystemExit(f"sources not in {root}: {miss}")
+    corpus = D.Corpus(sources, root, general)
     caps = json.loads(a.caps) if a.caps else None
-    train_docs = corpus.select(0, caps, seed=a.seed)
-    units = corpus.units(train_docs)
-    rows = D.pack(units, a.T, seed=a.seed)
-    per_src = {s: int(corpus.docs["ntok"][train_docs][corpus.src[train_docs] == s].sum()) for s in sources}
-    fill = float(units[:, 2].sum() + len(units)) / (len(rows) * a.T)
-    steps_pass = len(rows) // (a.B * a.accum * world)
-    steps = a.steps or steps_pass
-    emit(dict(event="data", sources=sources, train_docs=len(train_docs), units=len(units), rows=len(rows), fill=fill,
-              train_tokens=int(units[:, 2].sum()), tokens_per_source=per_src, dup_docs_dropped=corpus.n_dup,
-              secret_docs_dropped=corpus.n_secret, nonagentic_docs_dropped=corpus.n_nonagentic, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
-              tokens_per_step=a.B * a.accum * world * a.T))
-    my_rows = [rows[i] for i in range(rank, len(rows), world)]
-    if steps > steps_pass:  # more than one pass: repeat (re-shuffled) rows
-        rng = np.random.default_rng(a.seed + 1)
-        while len(my_rows) < steps * a.B * a.accum:
-            my_rows += [my_rows[i] for i in rng.permutation(len(my_rows))]
+    max_unit, steps, my_batches = D.SEG, 0, []
+    if not a.eval_only:
+        if a.general_share > 0:  # general sources: share of the selected training tokens (split evenly among them)
+            td = corpus.select(0, caps, seed=a.seed)
+            agent = int(corpus.docs["ntok"][td][~corpus.general[td]].sum())
+            gs = [s for s in sources if s in general]
+            caps = dict(caps or {}, **{s: int(a.general_share / (1 - a.general_share) * agent / len(gs)) for s in gs})
+        train_docs = corpus.select(0, caps, seed=a.seed)
+        units, udoc = corpus.units(train_docs, cuts=a.cuts, seed=a.seed, with_doc=True)
+        ugen = corpus.general[train_docs][udoc]
+        batches = D.pure_batches(units, ugen, a.T, a.B, seed=a.seed)
+        max_unit = int(units[:, 2].max())
+        per_src = {s: int(corpus.docs["ntok"][train_docs][corpus.src[train_docs] == s].sum()) for s in sources}
+        fill = float(units[:, 2].sum() + len(units)) / max(1, len(batches) * a.B * a.T)
+        steps_pass = len(batches) // (a.accum * world)
+        steps = a.steps or steps_pass
+        gen_tokens = int(units[ugen, 2].sum())
+        emit(dict(event="data", tok_root=str(root), sources=sources, general=general, caps=caps, train_docs=len(train_docs), units=len(units),
+                  rows=len(batches) * a.B, batches=len(batches), general_batches=sum(k for k, _ in batches), fill=fill, cuts=a.cuts,
+                  max_unit=max_unit, train_tokens=int(units[:, 2].sum()), general_tokens=gen_tokens,
+                  general_share=gen_tokens / max(1, int(units[:, 2].sum())), tokens_per_source=per_src, dup_docs_dropped=corpus.n_dup,
+                  secret_docs_dropped=corpus.n_secret, nonagentic_docs_dropped=corpus.n_nonagentic, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
+                  tokens_per_step=a.B * a.accum * world * a.T))
+        my_batches = batches[rank::world]
+        if steps > steps_pass:  # more than one pass: repeat (re-shuffled) batches
+            rng = np.random.default_rng(a.seed + 1)
+            while len(my_batches) < steps * a.accum:
+                my_batches += [my_batches[i] for i in rng.permutation(len(my_batches))]
 
-    evals = {}  # name -> (corpus-like, units, rows, bytes)
+    evals = {}  # name -> (corpus-like, units, rows, bytes, copy-list bytes)
     val_docs = corpus.select(1, {"*": a.eval_tokens})
     for s in sources:
         di = val_docs[corpus.src[val_docs] == s]
         if len(di):
             u = corpus.units(di)
-            evals[f"val_{s}"] = (corpus, u, D.pack(u, a.T, seed=0), int(corpus.docs["nbytes"][di].sum()))
+            dd = corpus.docs[di]
+            evals[f"val_{s}"] = (corpus, u, D.pack(u, a.T, seed=0), int(dd["nbytes"].sum()),
+                                 int(dd["copy_bytes"].sum()) if "copy_bytes" in dd.dtype.names else 0)
+    zstats = {}
     for name, files in BENCH.items():
         if files:
-            segs, nb = D.text_units(tok, [open(f, encoding="utf-8").read() for f in files])
+            segs, nb = D.text_units(tok, [open(f, encoding="utf-8").read() for f in files])  # legacy: stored text, no hoist / dedup
             u, r = seg_rows(segs, a.T)
-            evals[name] = (SegCorpus(segs), u, r, nb)
+            evals[name] = (SegCorpus(segs), u, r, nb, 0)
+            raws = [open(f, "rb").read() for f in files]
+            for zname, S in [("z" + name, D.SEG)] + ([("z" + name + "_s16k", D.SEG_MAX)] if name == "bench_pairlogs_long" else []):
+                segs, nb, cb, kept = D.zip_units(tok, raws, S=S)  # the ilogs-gpu-v6 LM input (hoist 64, dedup 48/192)
+                u, r = seg_rows(segs, a.T)
+                evals[zname] = (SegCorpus(segs), u, r, nb, cb)
+                zstats[zname] = dict(bytes=nb, copy_bytes=cb, tokens=int(u[:, 2].sum()), kept=round(kept, 4))
+    emit(dict(event="eval_sets", zbench=zstats))
+    max_unit = max([max_unit] + [int(u[:, 2].max()) for _, u, *_ in evals.values() if len(u)])
+    Q.MAX_UNIT = max(Q.MAX_UNIT, max_unit + 1)  # varlen attention: longest unit ([EOS] + segment)
+    assert Q.MAX_UNIT <= a.T
 
     # ---------------------------------------------------------------- model
     keep = None
@@ -170,25 +216,31 @@ def main():
     else:
         params = model.lora_parameters()
     n_lora = sum(p.numel() for p in params)
-    teacher, t_hidden = None, None
-    if a.teacher:
-        teacher = load(a.teacher, 0, 0, dev, attn=a.attn)
-        t_hidden = teacher.hidden if a.no_compile else torch.compile(teacher.hidden, dynamic=False, mode=a.compile_mode)
-    fpt, fpp = flops_per_token(model.config, a.rank, a.full_ft, teacher.config["num_hidden_layers"] if teacher else 0)
+    # teacher per row kind (0 agent, 1 general text): None = plain CE
+    tpath = {0: a.teacher, 1: None if a.general_teacher == "none" else (a.general_teacher or a.teacher)}
+    teachers = {}  # checkpoint -> (model, hidden fn)
+    for tp in sorted({v for v in tpath.values() if v}) if not a.eval_only else []:
+        tm = load(tp, 0, 0, dev, attn=a.attn)
+        teachers[tp] = (tm, tm.hidden if a.no_compile else torch.compile(tm.hidden, dynamic=False, mode=a.compile_mode))
+    t_hid = {k: teachers[v][1] if v in teachers else None for k, v in tpath.items()}
+    fl = {k: flops_per_token(model.config, a.rank, a.full_ft, teachers[v][0].config["num_hidden_layers"] if v in teachers else 0)
+          for k, v in tpath.items()}
+    fpt, fpp = fl[0]
     hidden = model.hidden if a.no_compile else torch.compile(model.hidden, dynamic=False, mode=a.compile_mode)
-    opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=0.0, fused=True)
-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / a.warmup) *
-                                              (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / max(1, steps))))))
     start = 0
     ck = out / "lora_last.pt"
-    if ck.exists():
+    if not a.eval_only:
+        opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=0.0, fused=True)
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / a.warmup) *
+                                                  (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / max(1, steps))))))
+    if ck.exists() and not a.eval_only:
         st = torch.load(ck, map_location=dev)
         for p, v in zip(params, st["lora"]):
             p.data.copy_(v)
         opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"]); start = st["step"]
     emit(dict(event="model", lora_params=n_lora, trainable_params=n_lora, layers=model.config["num_hidden_layers"], kept_layers=model.config.get("kept_layers"),
-              full_ft=a.full_ft, teacher=a.teacher, kd_alpha=a.kd_alpha if a.teacher else None, rank=a.rank, alpha=a.alpha,
-              flops_per_token=fpt, flops_per_pair=fpp, world=world, start_step=start))
+              full_ft=a.full_ft, teacher=a.teacher, general_teacher=tpath[1], kd_alpha=a.kd_alpha if teachers else None, rank=a.rank, alpha=a.alpha,
+              flops_per_token=fpt, flops_per_pair=fpp, flops_per_token_general=fl[1][0], max_unit=Q.MAX_UNIT, world=world, start_step=start))
 
     def to_dev(batch):
         ids, pos, doc, lab = (x.to(dev, non_blocking=True) for x in batch)
@@ -197,7 +249,7 @@ def main():
     @torch.no_grad()
     def evaluate(step):
         res = {}
-        for name, (c, u, r, nb) in evals.items():
+        for name, (c, u, r, nb, cb) in evals.items():
             mine = r[rank::world]
             tot = torch.zeros(2, device=dev, dtype=torch.float64)
             for s in range(0, len(mine), a.B):
@@ -210,9 +262,13 @@ def main():
                 tot[1] += (lab >= 0).sum()
             dist.all_reduce(tot)
             bpb = tot[0].item() / math.log(2) / nb
-            res[name] = dict(bpb=bpb, ratio=8 / bpb, nll_per_token=tot[0].item() / max(1, tot[1].item()))
+            res[name] = dict(bpb=bpb, ratio=8 / bpb, nll_per_token=tot[0].item() / max(1, tot[1].item()), bpb_copies=bpb + 8 * cb / nb)
+        ag = [k for k in res if k.startswith("val_") and k[4:] not in general]
+        mean = lambda key: round(float(np.mean([res[k][key] for k in ag])), 5) if ag else None  # noqa: E731
         emit(dict(event="eval", step=step, **{k: round(v["bpb"], 5) for k, v in res.items()},
-                  ratios={k: round(v["ratio"], 3) for k, v in res.items()}))
+                  ratios={k: round(v["ratio"], 3) for k, v in res.items()},
+                  bpb_copies={k: round(v["bpb_copies"], 5) for k, v in res.items()},  # LM bits + copy lists, per minified byte
+                  agent_mean=mean("bpb"), agent_mean_copies=mean("bpb_copies")))
         return res
 
     def save(step, final=False):
@@ -224,8 +280,14 @@ def main():
                 merge_and_save(model, a.model, out / "merged")
         dist.barrier()
 
+    if a.eval_only:
+        evaluate(0)
+        emit(dict(event="done", step=0, eval_only=True))
+        dist.destroy_process_group()
+        return
+
     # ---------------------------------------------------------------- train
-    loader = iter(D.Loader(corpus, units, my_rows[start * a.B * a.accum:], a.B, a.T, eos))
+    loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos))
     if start == 0 and a.eval_every:
         evaluate(0)
     # LoRA grads live in one flat fp32 buffer (p.grad are views into it; autograd accumulates in place), with the step's
@@ -261,14 +323,14 @@ def main():
             prof = None
         cnt = 0
         for _ in range(a.accum):
-            batch, real, pairs = next(loader)
+            batch, real, pairs, kind = next(loader)
             cnt += int((batch[3] >= 0).sum())
             ids, pos, doc, lab = to_dev(batch)
             mask = model.make_mask(doc, a.T)
             h = hidden(ids, pos, mask)
-            if teacher is not None:
+            if t_hid[kind] is not None:
                 with torch.no_grad():
-                    ht = t_hidden(ids, pos, mask)
+                    ht = t_hid[kind](ids, pos, mask)
                 loss, nll = fused_kd(h, ht, model.embed, lab, a.kd_alpha)
                 loss.backward()
                 loss_win += nll  # logged loss stays the hard-label NLL per token
@@ -276,7 +338,7 @@ def main():
                 loss = fused_ce(h, model.embed, lab, a.T // 4)
                 loss.backward()  # sum of token NLLs; divided by the global token count after the all-reduce
                 loss_win += loss.detach()
-            tok_win += real; flop_win += real * fpt + pairs * fpp
+            tok_win += real; flop_win += real * fl[kind][0] + pairs * fl[kind][1]
         flat[-1] = cnt
         dist.all_reduce(flat)
         g = flat[:-1]
