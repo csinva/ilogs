@@ -57,10 +57,9 @@ inline long simd_sum_long(long v) {           // exact int64 sum over the simdgr
 
 // x [R, d] -> X [R, d], s [R], s0 [R]; prm = {d, t}. bitlen(max |x|) = max bitlen(|x|) (an int, simd_max); the sum of
 // squares by simd_sum_long. One threadgroup of 256 threads (8 simdgroups) per row.
-template <typename TX>
-inline void normalize_row(device const long* x, device TX* X, device long* s_out, device long* s0_out, long d, long t,
-                          uint row, uint tid, uint sg, uint ln, threadgroup long* red) {
-    device const long* xr = x + (long)row * d;
+// s0, R = floor(t 2^30 / s) of normalize for row xr [d] (s, s0 written by thread 0). One threadgroup of 256.
+inline void norm_params(device const long* xr, long d, long t, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
+                        device long* s_out, device long* s0_out, thread long& s0, thread long& R) {
     int bl = 0;
     for (long i = tid; i < d; i += 256) { long a = xr[i]; a = a < 0 ? -a : a; bl = max(bl, (int)bitlen(a)); }
     bl = simd_max(bl);
@@ -68,7 +67,7 @@ inline void normalize_row(device const long* x, device TX* X, device long* s_out
     threadgroup_barrier(mem_flags::mem_threadgroup);
     long b = red[0];
     for (uint i = 1; i < 8; i++) b = red[i] > b ? red[i] : b;
-    const long s0 = b - 18 > 0 ? b - 18 : 0;
+    s0 = b - 18 > 0 ? b - 18 : 0;
     long n2 = 0;
     for (long i = tid; i < d; i += 256) { long v = fshr(xr[i], s0); n2 += v * v; }
     n2 = simd_sum_long(n2);
@@ -77,10 +76,87 @@ inline void normalize_row(device const long* x, device TX* X, device long* s_out
     threadgroup_barrier(mem_flags::mem_threadgroup);
     long n = 0;
     for (uint i = 0; i < 8; i++) n += red[i];
-    const long s = isqrt(n) + 1, R = (t << 30) / s;
+    const long s = isqrt(n) + 1;
+    R = (t << 30) / s;
     if (tid == 0) { s_out[row] = s; s0_out[row] = s0; }
+}
+
+// x [R, d] -> X [R, d], s [R], s0 [R]; prm = {d, t}. bitlen(max |x|) = max bitlen(|x|) (an int, simd_max); the sum of
+// squares by simd_sum_long. One threadgroup of 256 threads (8 simdgroups) per row.
+template <typename TX>
+inline void normalize_row(device const long* x, device TX* X, device long* s_out, device long* s0_out, long d, long t,
+                          uint row, uint tid, uint sg, uint ln, threadgroup long* red) {
+    device const long* xr = x + (long)row * d;
+    long s0, R;
+    norm_params(xr, d, t, row, tid, sg, ln, red, s_out, s0_out, s0, R);
     device TX* Xr = X + (long)row * d;
     for (long i = tid; i < d; i += 256) Xr[i] = (TX)fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
+}
+
+// Half-GEMM input of a normalized row (see SRC_T / gemm_h): X fp32 and the split Xc half [K2], lst [4], lr [3] for the
+// consuming Linear (dpos, hp = {K2, nD}). tg: 3 threadgroup ints + 8 for the clamped entries.
+struct HSplit { device half* Xc; device int* lst; device int* lr; device const short* dpos; long K2, nD; };
+
+inline void normalize_row_h(device const long* x, device float* X, device long* s_out, device long* s0_out, long d,
+                            long t, HSplit hs, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
+                            threadgroup atomic_int* cnt, threadgroup int* kr) {
+    if (tid == 0) atomic_store_explicit(cnt, 0, memory_order_relaxed);
+    device const long* xr = x + (long)row * d;
+    long s0, R;
+    norm_params(xr, d, t, row, tid, sg, ln, red, s_out, s0_out, s0, R);
+    device float* Xr = X + (long)row * d;
+    device half* xc = hs.Xc + (long)row * hs.K2;
+    for (long i = tid; i < d; i += 256) {
+        const long v = fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
+        Xr[i] = (float)v;
+        const int dd = hs.dpos[i];
+        if (dd >= 0) {
+            const long av = v < 0 ? -v : v;
+            const half sgn = v < 0 ? -1.0h : 1.0h, hi = sgn * (half)(av & ~63L), lo = sgn * (half)(av & 63L);
+            xc[i] = 0.0h;
+            xc[d + 4 * dd] = hi; xc[d + 4 * dd + 1] = hi; xc[d + 4 * dd + 2] = lo; xc[d + 4 * dd + 3] = lo;
+            continue;
+        }
+        const long c = v > 2048 ? 2048 : (v < -2048 ? -2048 : v);
+        xc[i] = (half)c;
+        if (c != v) {
+            const int j = atomic_fetch_add_explicit(cnt, 1, memory_order_relaxed);
+            if (j < 4) { kr[j] = (int)i; kr[4 + j] = (int)(v - c); }
+        }
+    }
+    for (long j = d + 4 * hs.nD + tid; j < hs.K2; j += 256) xc[j] = 0.0h;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        const int n = min(atomic_load_explicit(cnt, memory_order_relaxed), 3);
+        hs.lst[row * 4] = n;
+        for (int j = 0; j < 3; j++) { hs.lst[row * 4 + 1 + j] = j < n ? kr[j] : 0; hs.lr[row * 3 + j] = j < n ? kr[4 + j] : 0; }
+    }
+}
+
+// GEMM output element (row, c) of an [R, N] gemm_h result plus its <= 3 clamped-entry terms (exact in int64)
+inline long acc_fix(device const float* acc, long row, long c, long N, device const int* lst, device const int* lr,
+                    device const short* wT) {
+    long a = (long)acc[row * N + c];
+    const int n = lst[row * 4];
+    for (int j = 0; j < n; j++) a += (long)lr[row * 3 + j] * (long)wT[(long)lst[row * 4 + 1 + j] * N + c];
+    return a;
+}
+
+#define HS_ARGS(B0) device half* Xc [[buffer(B0)]], device int* lst_o [[buffer(B0 + 1)]], device int* lr_o [[buffer(B0 + 2)]], \
+    device const short* dpos [[buffer(B0 + 3)]], device const long* hp [[buffer(B0 + 4)]]
+#define FIX_ARGS(B0) device const int* lst_i [[buffer(B0)]], device const int* lr_i [[buffer(B0 + 1)]], \
+    device const short* wT [[buffer(B0 + 2)]]
+
+kernel void normalize_rows_h(device const long* x [[buffer(0)]], device float* X [[buffer(1)]],
+                             device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
+                             device const long* prm [[buffer(4)]], HS_ARGS(5),
+                             uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
+    normalize_row_h(x, X, s_out, s0_out, prm[0], prm[1], hs, row, tid, sg, ln, red, &cnt, kr);
 }
 
 kernel void normalize_rows(device const long* x [[buffer(0)]], device long* X [[buffer(1)]],
@@ -638,6 +714,94 @@ kernel void gu_silu_norm(device const float* acc [[buffer(0)]], device const lon
     normalize_row<float>(h, X, s_out, s0_out, F, t, row, tid, sg, ln, red);
 }
 
+// _h variants: the GEMM output is a gemm_h result whose clamped-entry terms are added here (FIX_ARGS: lst, lr of the
+// GEMM input rows and the int16 w^T of the Linear), and the normalized output row is also split for the next half GEMM.
+kernel void qkv_fused_h(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
+                        device long* qout [[buffer(3)]], device short* Kc [[buffer(4)]], device short* Vc [[buffer(5)]],
+                        device const long* Gq [[buffer(6)]], device const long* Gk [[buffer(7)]],
+                        device const short* cs [[buffer(8)]], device const short* sn [[buffer(9)]],
+                        constant long& T [[buffer(10)]], constant long& pos0 [[buffer(11)]], constant long& t [[buffer(12)]],
+                        constant long& maxlen [[buffer(13)]], constant long& vlim [[buffer(14)]], FIX_ARGS(15),
+                        uint g [[threadgroup_position_in_grid]], uint i [[thread_position_in_threadgroup]]) {
+    threadgroup long red[128];
+    threadgroup long Xs[128];
+    threadgroup long shv[2];
+    const long r = g / 32, hd = g % 32, c = hd * 128 + i;
+    const long x = fshr(acc_fix(acc, r, c, 4096, lst_i, lr_i, wT) * mul[c] + (1L << (shf[c] - 1)), shf[c]);
+    const long b = r / T, pos = pos0 + r % T;
+    if (hd >= 24) {                                   // v
+        Vc[((b * maxlen + pos) * 8 + (hd - 24)) * 128 + i] = (short)(x > vlim ? vlim : (x < -vlim ? -vlim : x));
+        return;
+    }
+    red[i] = x < 0 ? -x : x;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = 64; w > 0; w >>= 1) {
+        if (i < w) red[i] = red[i] > red[i + w] ? red[i] : red[i + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (i == 0) { long bb = bitlen(red[0]) - 18; shv[0] = bb > 0 ? bb : 0; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long xs = fshr(x, shv[0]);
+    red[i] = xs * xs;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint w = 64; w > 0; w >>= 1) {
+        if (i < w) red[i] += red[i + w];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if (i == 0) shv[1] = (t << 30) / (isqrt(red[0]) + 1);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long X = fshr(xs * shv[1] + (1L << 29), 30);
+    Xs[i] = fshr(X * (hd < 16 ? Gq[i] : Gk[i]) + (1L << 13), 14);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const uint j = i & 63;
+    const long cc = cs[pos * 64 + j], sv = sn[pos * 64 + j];
+    const long a = Xs[j], bb = Xs[j + 64];
+    const long y = i < 64 ? fshr(a * cc - bb * sv + (1L << 13), 14) : fshr(bb * cc + a * sv + (1L << 13), 14);
+    if (hd < 16) qout[(r * 16 + hd) * 128 + i] = y;
+    else Kc[((b * maxlen + pos) * 8 + (hd - 16)) * 128 + i] = (short)y;
+}
+
+kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
+                             device const long* mul [[buffer(3)]], device const long* shf [[buffer(4)]], device const long* x [[buffer(5)]],
+                             device long* xo [[buffer(6)]], device float* X [[buffer(7)]], device long* sn [[buffer(8)]],
+                             device long* s0n [[buffer(9)]], constant long& N [[buffer(10)]], constant long& sat [[buffer(11)]],
+                             constant long& t [[buffer(12)]], FIX_ARGS(13), HS_ARGS(16),
+                             uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    for (long c = tid; c < N; c += 256) {
+        const long k = row * N + c, e = shf[c] - s0[row];
+        const long p = acc_fix(acc, row, c, N, lst_i, lr_i, wT) * s[row] * mul[c];
+        long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
+        xo[k] = y > sat ? sat : (y < -sat ? -sat : y);
+    }
+    threadgroup_barrier(mem_flags::mem_device);
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
+    normalize_row_h(xo, X, sn, s0n, N, t, hs, row, tid, sg, ln, red, &cnt, kr);
+}
+
+kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
+                           device const long* sig [[buffer(3)]], device long* h [[buffer(4)]], device float* X [[buffer(5)]],
+                           device long* s_out [[buffer(6)]], device long* s0_out [[buffer(7)]], constant long& F [[buffer(8)]],
+                           constant long& t [[buffer(9)]], FIX_ARGS(10), HS_ARGS(13),
+                           uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                           uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    for (long c = tid; c < F; c += 256) {
+        const long gv = acc_fix(acc, row, c, 2 * F, lst_i, lr_i, wT), uv = acc_fix(acc, row, F + c, 2 * F, lst_i, lr_i, wT);
+        const long gg = fshr(gv * mul[c] + (1L << (shf[c] - 1)), shf[c]);
+        const long u = fshr(uv * mul[F + c] + (1L << (shf[F + c] - 1)), shf[F + c]);
+        h[row * F + c] = silu_val(gg, u, sig);
+    }
+    threadgroup_barrier(mem_flags::mem_device);
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
+    normalize_row_h(h, X, s_out, s0_out, F, t, hs, row, tid, sg, ln, red, &cnt, kr);
+}
+
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
                      device const long* sig [[buffer(2)]], device const long* prm [[buffer(3)]],
                      uint k [[thread_position_in_grid]]) {
@@ -967,6 +1131,7 @@ kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], dev
     auto mA = tA.slice(0, tg.y * TM); auto mB = tB.slice(0, tg.x * TN); auto mC = tC.slice(tg.x * TN, tg.y * TM);       \
     op.run(mA, mB, mC);                                                                                                 \
 }
+GEMM_H(gemm_h_tiny, 8, 16, 1)
 GEMM_H(gemm_h_small, 64, 32, 2)
 GEMM_H(gemm_h_large, 64, 32, 1)
 
@@ -1027,6 +1192,7 @@ class HalfLin:
         assert bool((self.wc.float() == wc).all())
         self.wT = w.t().to(torch.int16).contiguous()
         self.N, self.K = N, K
+        self.hp = torch.tensor([self.K2, self.nD], dtype=torch.int64, device=w.device)
 
 
 def gemm_h(X, hl):
@@ -1040,9 +1206,79 @@ def gemm_h(X, hl):
     lr = torch.empty((M, 3), dtype=torch.int32, device=X.device)
     L.split_x(X, Xc, lst, lr, hl.dpos, hl.K, hl.K2, hl.nD, threads=M * 256, group_size=256)
     C = torch.empty((M, hl.N), dtype=torch.float32, device=X.device)
-    small = M <= 256
-    sg = 2 if small else 1
-    f = L.gemm_h_small if small else L.gemm_h_large
-    f(Xc, hl.wc, C, M, hl.N, hl.K2, threads=[hl.N // 32 * 32 * sg, (M + 63) // 64, 1], group_size=[32 * sg, 1, 1])
+    _gemm_h(Xc, hl.wc, C, M, hl.N, hl.K2)
     L.gemm_h_fix(C, lst, lr, hl.wT, hl.N, threads=[hl.N, M, 1], group_size=[256, 1, 1])
     return C.view(*shp[:-1], hl.N)
+
+
+class HX:
+    """A half-GEMM input: X fp32 [R, K] (the normalized rows) and its split for one HalfLin: Xc half [R, K2], lst, lr."""
+    def __init__(self, R, hl, X, dev):
+        self.X, self.R, self.hl = X, R, hl
+        self.Xc = torch.empty((R, hl.K2), dtype=torch.float16, device=dev)
+        self.lst = torch.empty((R, 4), dtype=torch.int32, device=dev)
+        self.lr = torch.empty((R, 3), dtype=torch.int32, device=dev)
+
+    def hs(self):
+        return (self.Xc, self.lst, self.lr, self.hl.dpos, self.hl.hp)
+
+
+def gemm_hx(hx):
+    """The half GEMM of an HX (no correction: the _h epilogues add it) -> fp32 [R, N]."""
+    hl, M = hx.hl, hx.R
+    C = torch.empty((M, hl.N), dtype=torch.float32, device=hx.Xc.device)
+    _gemm_h(hx.Xc, hl.wc, C, M, hl.N, hl.K2)
+    return C
+
+
+def _gemm_h(A, B, C, M, N, K):
+    """Tile choice: 8 x 16 on one simdgroup for M <= 16 (more threadgroups), 64 x 32 on 2 up to 256 rows, else on 1."""
+    L = lib_t()
+    tm, tn, sg, f = (8, 16, 1, L.gemm_h_tiny) if M <= 16 else (64, 32, 2, L.gemm_h_small) if M <= 256 else \
+        (64, 32, 1, L.gemm_h_large)
+    f(A, B, C, M, N, K, threads=[N // tn * 32 * sg, (M + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+
+
+def normalize_h(x, t, hl):
+    """normalize(x, t, f32=True) whose output is also split for the HalfLin hl: (HX, s, s0)."""
+    d = x.shape[-1]
+    xc = x.contiguous().view(-1, d)
+    R = xc.shape[0]
+    hx = HX(R, hl, torch.empty(xc.shape, dtype=torch.float32, device=x.device), x.device)
+    s = torch.empty(R, dtype=torch.int64, device=x.device)
+    s0 = torch.empty(R, dtype=torch.int64, device=x.device)
+    lib().normalize_rows_h(xc, hx.X, s, s0, _prm((d, t), x.device), *hx.hs(), threads=R * 256, group_size=256)
+    return hx, s.view(R, 1), s0.view(R, 1)
+
+
+def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T):
+    """qkv_fused for the gemm_hx output acc fp32 [B T, 4096] of hx (adds the clamped-entry terms)."""
+    q = torch.empty((B, T, 16, 128), dtype=torch.int64, device=acc.device)
+    lib().qkv_fused_h(acc, mul, sh, q, Kc, Vc, Gq, Gk, cos, sin, T, pos0, t, Kc.shape[1], vlim, hx.lst, hx.lr, hx.hl.wT,
+                      threads=B * T * 32 * 128, group_size=128)
+    return q
+
+
+def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out):
+    """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""
+    N = acc.shape[-1]
+    R = acc.shape[0]
+    xo = torch.empty(x.shape, dtype=torch.int64, device=acc.device)
+    ho = HX(R, hl_out, torch.empty((R, N), dtype=torch.float32, device=acc.device), acc.device)
+    sn = torch.empty(R, dtype=torch.int64, device=acc.device)
+    s0n = torch.empty(R, dtype=torch.int64, device=acc.device)
+    lib().lin_u_res_norm_h(acc, s, s0, mul, sh, x.contiguous(), xo, ho.X, sn, s0n, N, sat, t, hx.lst, hx.lr, hx.hl.wT,
+                           *ho.hs(), threads=R * 256, group_size=256)
+    return xo, ho
+
+
+def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out):
+    """gu_silu_norm for the gemm_hx output acc [R, 2F] of hx; output rows split for hl_out. (HX, s, s0)."""
+    R, F = acc.shape[0], acc.shape[-1] // 2
+    h = torch.empty((R, F), dtype=torch.int64, device=acc.device)
+    ho = HX(R, hl_out, torch.empty((R, F), dtype=torch.float32, device=acc.device), acc.device)
+    s = torch.empty(R, dtype=torch.int64, device=acc.device)
+    s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
+    lib().gu_silu_norm_h(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT, *ho.hs(),
+                         threads=R * 256, group_size=256)
+    return ho, s.view(R, 1), s0.view(R, 1)

@@ -390,7 +390,9 @@ class IntModel:
         x = self.emb[tokens.to(self.dev)].to(I64)
         mm = (lambda X, lin: MK.gemm_h(X, lin.hl)) if self.half else (lambda X, lin: torch.matmul(X, lin.w.t()))
         if self.metal and os.environ.get("XPLAT_LAYER_FUSE", "1") != "0":
-            return self._forward_metal(x, cache, pos0, T, mm)
+            if self.half and B * T > 1:    # one row: MPS's fp32 GEMV is faster (step 8.9 vs 10.1 ms)
+                return self._forward_half(x, cache, pos0, T)
+            return self._forward_metal(x, cache, pos0, T, lambda X, lin: torch.matmul(X, lin.w.t()))
         for l, p in enumerate(self.layers):
             X, _, _ = K.normalize(x, self.t_dm, f32=True)
             qkv = K.lin_n(mm(X, p["qkv"]), p["qkv"].m, p["qkv"].sh)
@@ -409,6 +411,29 @@ class IntModel:
         cache.len = pos0 + T
         X, _, _ = K.normalize(x, self.t_dm)
         return X
+
+    def _forward_half(self, x, cache, pos0, T):
+        """_forward_metal with the half GEMMs (mps_kernels.gemm_hx): each normalize also writes the split input of the
+        next GEMM and each epilogue adds that GEMM's clamped-entry terms, so a GEMM is one launch. Same integers."""
+        B = x.shape[0]
+        R = B * T
+        L = self.layers
+        hx, _, _ = MK.normalize_h(x.view(R, -1), self.t_dm, L[0]["qkv"].hl)
+        for l, p in enumerate(L):
+            q = MK.qkv_fused_h(MK.gemm_hx(hx), hx, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], self.cos, self.sin,
+                               cache.K[l], cache.V[l], pos0, self.TQ, self.VLIM, B, T)
+            if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
+                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+            else:
+                o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
+            ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl)
+            x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(ho), ho, s_, s0, p["o"].m, p["o"].sh, x.view(R, -1), SAT, self.t_dm,
+                                        p["gu"].hl)
+            hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx), hx, p["gu"].m, p["gu"].sh, self.sig, self.t_ff, p["down"].hl)
+            x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(hh), hh, s_, s0, p["down"].m, p["down"].sh, x, SAT, self.t_dm,
+                                        L[(l + 1) % len(L)]["qkv"].hl)
+        cache.len = pos0 + T
+        return hx.X.view(B, T, -1).to(I64)
 
     def _forward_metal(self, x, cache, pos0, T, mm):
         """_forward_fused on MPS with the layer kernels of mps_kernels (qkv_fused, lin_u_res_norm, gu_silu_norm): 10
