@@ -256,6 +256,34 @@ Later the same day (commits e9eb01f .. 3a06dab, verified, all on a quiet Mac unl
 - report_03 reads `_v3` (Table 8 = newest rerun vs first run), Fig. 2 has 12 steps + CPU bars; preview renders clean.
 - Linux: the C++ kernels should build with gcc (`-fopenmp`); untested there (no ssh).
 
+## 7e. GPU round 3, 2026-12-07 (Mac MPS only, user: "focus mostly on gpu"; commits 4030965 .. fbd06a0, verified)
+
+All exact: same logits/bounds hashes (87f026f5..., fd5e02b4...) on mps and cpu, `test_int.py tests` and
+`test_kernels.py` pass.
+- **Prefill attention** (`attention_p`, zip): causal query chunks of 256 (each chunk only against the keys it sees);
+  K/V converted once per layer; P . V as ONE fp32 GEMM P . [vh | vl] over all keys with P unsplit (exact:
+  sum_s P_s <= 2^16 + Sx/2 since P_s = (e_s r + 2^27) >> 28 with sum e_s r <= 2^44, so every partial sum of
+  P |v piece| (|vh|, |vl| <= 2^7) is < 2^24 for Sx < 2^17; the old 512-key blocks and P >> 8 / P & 255 split were not
+  needed); Metal `q_pieces` and `pv_combine` (writes the output layout); softmax_c caches the row's scores and exp
+  values in threadgroup memory (one read of the three pieces). 113 -> 48 ms per layer at B=21, T=1024.
+- LM head in chunks of 1024 rows (39 -> 31 ms per 1024 rows with fp32).
+- **Half GEMMs on the matrix units** (`mps_kernels.gemm_h`, SRC_T): Metal 4 tensor ops (`#include
+  <MetalPerformancePrimitives/MetalPerformancePrimitives.h>`, `matmul2d`) compile through `torch.mps.compile_shader`
+  (macOS 26+ SDK; build tensors in the kernel with `tensor<device half, dextents<int32_t, 2>, tensor_inline>(ptr,
+  extents)`; types must be int8_t/int32_t/half/float, not char/int). Measured on the M5 Max: int8 x int8 -> int32
+  64 TOPS, half x half -> float 33-62 TFLOPS depending on tiles (64x32 tile on 1 simdgroup best for large M, 2 for
+  M <= 256), fp32 MPS 14 TFLOPS. Exactness: half holds integers <= 2048; |w| <= 2048 except a few input dims D per
+  Linear (weights: <= 23 dims) and |X| <= 2048 except the hot dims 2, 13, 35 of t_dm-normalized activations and at
+  most 3 other entries per row (||X|| <= 2^12). D columns become 4 half columns each by a sign-magnitude split
+  (|64a| + |b| = |X|, so the products' absolute values still add up to sum |X_k w_k| <= 2^24); the <= 3 clamped
+  entries are fixed from an int16 w^T copy (`gemm_h_fix`, 2-D grid: 64-bit division in a kernel is emulated and was
+  7x slower). int8 pieces would need 4 GEMMs for 13-bit operands (no gain). `XPLAT_HALF=0` turns it off; extra memory
+  ~4 bytes per weight (half wc + int16 w^T; fp32 w still kept for the other paths).
+- MPS decode step (prof_fast, 256 keys): B=21 16.5 -> 13.9, B=64 23.7 -> 18.1, B=128 35.7 -> 25.3 ms (5,064 tok/s).
+  Zip loghub S=1024: prefill 5.75 -> 2.36 s, logits 0.79 -> 0.23 s.
+- Decode at B=64: attention is now the largest part (5.1 ms at 256 keys, 12.2 ms at 768 keys, ~460 GB/s of int16
+  KV: near the memory bandwidth), then the 4 GEMMs (~3 launches each: split_x, gemm, fix).
+
 Ideas next: fewer launches (fuse normalize into the preceding epilogue where a row fits one threadgroup; one kernel
 for silu + normalize; logits GEMM + epilogue), Metal bounds kernel for zip (bounds_rows 0.7 s of 7.7), more segments
 per step for small inputs is impossible without shorter S (ratio cost), CPU path still cf32 (unchanged).
