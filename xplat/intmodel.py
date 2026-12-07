@@ -89,7 +89,8 @@ class Linear:
 class IntModel:
     def __init__(self, device="cpu", path=None, check=False, attn=None, generic=None, verify_sha=False, attn_elems=1 << 26):
         """check: assert every bound and compare every GEMM with an fp64 CPU reference (slow).
-        attn: 'cf32' | 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on cuda, cf32 elsewhere.
+        attn: 'mtl' | 'cf32' | 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on cuda, mtl on MPS
+        (Metal decode attention from the int16 cache, split GEMMs for prefill), cf32 elsewhere.
         generic: force the device-independent division / sqrt path (default: only where int64 division is not trusted)."""
         self.dev = torch.device(device)
         path = path or os.path.join(MODEL_DIR, "model.safetensors")
@@ -101,9 +102,11 @@ class IntModel:
         self.check, self.generic = check, generic
         # cf32 (fp32 cache, no per-step cache conversion): MPS decode step 441 -> 135 ms at B = 64, CPU 654 -> 464 ms;
         # same logits hash. CUDA keeps f64 until cf32 is timed there.
-        self.attn = attn or ("f64" if self.dev.type == "cuda" else "cf32")
-        self.attn_elems = attn_elems
+        # mtl (int16 cache, Metal decode kernel): MPS step at B = 64, 256 keys 61 -> see NOTES Sec. 7c; 1/3 the cache.
         self.metal = O._mk is not None and O._mk.enabled(self.dev) and not check   # fused Metal kernels (same integers)
+        self.attn = attn or ("f64" if self.dev.type == "cuda" else "mtl" if self.metal else "cf32")
+        assert self.attn != "mtl" or self.metal, "attn='mtl' needs MPS with Metal kernels enabled and check=False"
+        self.attn_elems = attn_elems
         self.stat = dict(max_acc=0, max_qk=0, max_pv=0, v_sat=0, res_sat=0, max_res=0)
         dev = self.dev
         with safe_open(path, "pt") as f:
@@ -153,7 +156,7 @@ class IntModel:
 
     def mm_qk(self, Q, Kt):
         """Q [.., R, 128], Kt [.., 128, S], rows / columns with L2 < 2^15 -> exact Q @ Kt (|.| < 2^30)."""
-        if self.attn != "split":
+        if self.attn not in ("split", "mtl"):
             return self._mm(Q, Kt, self.attn)
         Q, Kt = Q.to(I64), Kt.to(I64)
         qh, kh = Q >> 8, Kt >> 8                    # ||.h|| <= 128 + sqrt(128)
@@ -163,7 +166,7 @@ class IntModel:
 
     def mm_pv(self, P, Vt):
         """P [.., R, S] in [0, 2^16] with row sums <= 2^16 + S/2, Vt [.., S, 128] with |V| < 2^15 -> exact P @ Vt."""
-        if self.attn != "split":
+        if self.attn not in ("split", "mtl"):
             return self._mm(P, Vt, self.attn)
         S = P.shape[-1]
         assert S <= 65536
@@ -338,6 +341,8 @@ class IntModel:
             cache.put(l, pos0, k, v.reshape(B, T, HK, HD))
             if self.attn == "cf32":
                 o = self.attention_c(q, cache, l, pos0, p["M"], p["S"])
+            elif self.attn == "mtl" and T == 1 and pos0 + 1 <= MK.ATT_MAXS:
+                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
             else:
                 o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
             x = self._res(x + self.lin_u(o, self.t_o, p["o"]))

@@ -105,6 +105,36 @@ def test_silu_mul():
     print(f"ok silu_mul: {n} values equal")
 
 
+def test_attn_decode():
+    """Metal decode attention against IntModel.attention (attn='int', int64 matmuls) on CPU."""
+    from types import SimpleNamespace
+    from safetensors import safe_open
+    import intmodel as IM
+    path = os.environ.get("ILOGS_INT_MODEL", os.path.expanduser("~/ilogs-xplat/models/ilogs-int-v1")) + "/model.safetensors"
+    with safe_open(path, "pt") as f:
+        exp_att = f.get_tensor("tab.exp_att").long()
+        MS = [f.get_tensor(f"l{l}.MS").tolist() for l in (0, 9, 27)]
+    ns = SimpleNamespace(attn="int", check=False, generic=True, dev=torch.device("cpu"), exp_att=exp_att, attn_elems=1 << 26)
+    for k in ("mm_qk", "mm_pv", "_mm", "_softmax"):
+        setattr(ns, k, getattr(IM.IntModel, k).__get__(ns))
+    g = torch.Generator().manual_seed(4)
+    n = 0
+    expm, vm = exp_att.to("mps"), None
+    for B, maxlen, Sx, qa in ((3, 8, 1, 2895), (5, 300, 257, 2895), (2, 1100, 1024, 1500), (1, 1536, 1536, 2895),
+                              (7, 40, 33, 60), (4, 600, 513, 2895)):
+        for M, S in MS:
+            q = torch.randint(-qa, qa + 1, (B, 1, 16, 128), generator=g)
+            K = torch.randint(-2895, 2896, (B, maxlen, 8, 128), generator=g).to(torch.int16)
+            V = torch.randint(-32767, 32768, (B, maxlen, 8, 128), generator=g).to(torch.int16)
+            K[0, :Sx // 2] = K[0, 0]                     # ties in the max
+            V[-1] = 32767
+            ref = IM.IntModel.attention(ns, q, K[:, :Sx], V[:, :Sx], Sx - 1, M, S)
+            dev = MK.attn_decode(q.to("mps"), K.to("mps"), V.to("mps"), expm, Sx, M, S)
+            assert torch.equal(dev.cpu(), ref), (B, maxlen, Sx, M, S)
+            n += ref.numel()
+    print(f"ok attn_decode: {n} outputs equal")
+
+
 def bench():
     x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
@@ -120,4 +150,5 @@ if __name__ == "__main__":
     test_idiv()
     test_qk_rope()
     test_silu_mul()
+    test_attn_decode()
     bench()
