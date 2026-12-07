@@ -121,6 +121,8 @@ def main():
                     "tokens, unit boundaries padded to a fixed length, tight kernel arguments chosen inside the kernel call)")
     ap.add_argument("--balance-steps", type=int, default=0, help="window in steps within which micro-batches of similar attention "
                     "cost are put in the same step (0: off; the ranks of a step then finish together)")
+    ap.add_argument("--step-stats", action="store_true", help="train log lines also carry, over the steps since the last line, the "
+                    "mean / std / min / max of the step loss (bits per token, all ranks) and of the step's mean unit length")
     ap.add_argument("--merge-saves", action="store_true", help="also write OUT/merged_step<N> at every --save-every")
     ap.add_argument("--phase-times", action="store_true", help="log seconds per step by phase, mean / max / min over ranks (adds syncs)")
     ap.add_argument("--no-warmup", action="store_true", help="skip compiling every batch layout before the first step")
@@ -481,6 +483,7 @@ def main():
         emit(dict(event="warmup", layouts_max_per_rank=int(mine[0]), seconds=round(float(mine[1]))))
     t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
     loss_win = torch.zeros((), device=dev)
+    st_hist = []
     prof = None
     for step in range(start, steps):
         if a.qat and not Q.QAT and step >= int(a.qat_start * steps):
@@ -507,7 +510,7 @@ def main():
             (out / "profile.txt").write_text("\n".join(lines))
             emit(dict(event="profile", gpu_s_step=tot / 3e6, cpu_s_step=cpu / 3e6, **{f: round(v / tot, 4) for f, v in fam.items()}))
             prof = None
-        cnt = 0
+        cnt, st_real, st_nll0 = 0, 0, loss_win.clone()
         if a.phase_times:
             torch.cuda.synchronize(); ph = [time.time()]
         for _ in range(a.accum):
@@ -515,6 +518,7 @@ def main():
             if a.phase_times:
                 ph.append(time.time()); ph_pairs = pairs
             cnt += int((batch[3] >= 0).sum())
+            st_real += real
             ids, pos, lab, mask = one(*to_dev(batch))
             h = hidden(ids, pos, mask)
             if t_hid[kind] is not None:
@@ -538,6 +542,11 @@ def main():
         g.div_(flat[-1])  # global mean NLL per token
         g.mul_(torch.clamp(1.0 / (g.norm() + 1e-6), max=1.0))  # clip the global grad norm to 1
         opt.step(); sched.step(); flat.zero_()
+        if a.step_stats:  # this step over all ranks: NLL per token (bits) and mean unit length (real = tokens + units)
+            sv = torch.stack([(loss_win - st_nll0).double(), torch.tensor(float(cnt), device=dev, dtype=torch.float64),
+                              torch.tensor(float(st_real - cnt), device=dev, dtype=torch.float64)])
+            dist.all_reduce(sv)
+            st_hist.append(torch.stack([sv[0] / sv[1] / math.log(2), sv[1] / sv[2]]))
         if a.phase_times:  # seconds per step: loader wait, forward + backward, all-reduce (includes waiting for the slowest rank), optimizer
             torch.cuda.synchronize(); ph.append(time.time())
             v = torch.tensor([ph[1] - ph[0], ph[2] - ph[1], ph[3] - ph[2], ph[4] - ph[3], ph_pairs / 1e9], device=dev, dtype=torch.float64)
@@ -553,9 +562,15 @@ def main():
         if (step + 1) % a.log_every == 0 or step + 1 == steps:
             torch.cuda.synchronize()
             dt = time.time() - t0
+            extra = {}
+            if a.step_stats and len(st_hist) > 1:  # over the steps since the last log line (use --log-every 64 with --balance-steps 64)
+                h = torch.stack(st_hist).cpu().numpy(); st_hist.clear()
+                extra = dict(step_bits_mean=float(h[:, 0].mean()), step_bits_std=float(h[:, 0].std()), step_bits_min=float(h[:, 0].min()),
+                             step_bits_max=float(h[:, 0].max()), unit_len_mean=float(h[:, 1].mean()), unit_len_step_std=float(h[:, 1].std()),
+                             unit_len_step_min=float(h[:, 1].min()), unit_len_step_max=float(h[:, 1].max()))
             emit(dict(event="train", step=step + 1, loss=loss_win.item() / max(1, n_win), lr=sched.get_last_lr()[0],
                       tok_s_gpu=tok_win / dt, mfu=flop_win / dt / PEAK, mem_gb=torch.cuda.max_memory_allocated() / 1e9,
-                      tokens_seen=(step + 1) * a.B * a.accum * world * a.T))
+                      tokens_seen=(step + 1) * a.B * a.accum * world * a.T, **extra))
             t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
             loss_win.zero_()
         if a.eval_every and (step + 1) % a.eval_every == 0 and step + 1 < steps:

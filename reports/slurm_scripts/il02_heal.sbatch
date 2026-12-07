@@ -42,6 +42,7 @@ ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts 
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ -n "${QAT:-}" ] && KARGS="$KARGS --qat $QAT --qat-start ${QAT_START:-0.75}"   # fake quantization for the last steps, e.g. QAT=k=fp8,v=fp8,w=int8
 [ -n "${BALANCE_STEPS:-}" ] && KARGS="$KARGS --balance-steps $BALANCE_STEPS"   # steps per window in which ranks get micro-batches of similar cost
+[ "${STEP_STATS:-0}" = 1 ] && KARGS="$KARGS --step-stats"   # per-step loss and unit-length spread in the train log lines
 [ "${MERGE_SAVES:-0}" = 1 ] && KARGS="$KARGS --merge-saves"   # OUT/merged_step<N> at every save (held-out evals during the run)
 [ "${PHASE_TIMES:-0}" = 1 ] && KARGS="$KARGS --phase-times"   # seconds per step by phase, over ranks
 [ "${ONE_LAYOUT:-0}" = 1 ] && KARGS="$KARGS --one-layout"   # one compiled graph for every batch layout (same units, masks and kernel arguments)
