@@ -377,6 +377,53 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
     }
 }
 
+// xfast.VecDecoder.take + the unzip bookkeeping for one step, one thread per row b: narrow [low, high] to the symbol's
+// interval [lo, hi) of 2^30, shift out the E1/E2 bits (n12) and the E3 bits (n3) with code bits read from the stream,
+// flag a code outside the interval, store the symbol, and write the next window w = high - low + 1, off = code - low.
+// Rows with lens[b] <= t are left as they are (their next input is the start token). Same integers as xfast.take.
+inline long rc_read(device const uchar* bits, long L, long pos, long n) {   // n <= 32 bits at bit pos, big endian
+    long win = 0;
+    for (long i = 0; i < 7; i++) { long j = (pos >> 3) + i; j = j < L - 1 ? j : L - 1; win = (win << 8) | (long)bits[j]; }
+    return (win >> (56 - (pos & 7) - n)) & ((1L << n) - 1);
+}
+
+kernel void rc_step(device const long* s [[buffer(0)]], device const long* lo [[buffer(1)]], device const long* hi [[buffer(2)]],
+                    device long* st [[buffer(3)]], device uchar* bad [[buffer(4)]], device const uchar* bits [[buffer(5)]],
+                    constant long& L [[buffer(6)]], device const long* lens [[buffer(7)]], constant long& t [[buffer(8)]],
+                    device long* toks [[buffer(9)]], constant long& Tmax [[buffer(10)]], device long* cur [[buffer(11)]],
+                    constant long& start [[buffer(12)]], device long* w_out [[buffer(13)]], device long* off_out [[buffer(14)]],
+                    constant long& B [[buffer(15)]], uint b [[thread_position_in_grid]]) {
+    if (b >= B) return;
+    long low = st[b], high = st[B + b], code = st[2 * B + b], pos = st[3 * B + b];
+    const long sym = s[b];
+    toks[b * Tmax + t] = sym;
+    if (lens[b] > t) {
+        const long width = high - low + 1;
+        const long a = (lo[b] * width) >> 30, bb = (hi[b] * width) >> 30, off = code - low;
+        if (a >= bb || off < a || off >= bb) bad[b] = 1;
+        high = low + bb - 1;
+        low = low + a;
+        const long n12 = 32 - bitlen(low ^ high);
+        long keep = (1L << (32 - n12)) - 1;
+        low = (low & keep) << n12;
+        high = ((high & keep) << n12) | ((1L << n12) - 1);
+        code = ((code & keep) << n12) | rc_read(bits + b * L, L, pos, n12);
+        pos += n12;
+        const long n3 = 31 - bitlen(~(low & ~high) & 2147483647L);
+        keep = (1L << (31 - n3)) - 1;
+        low = (low & 2147483648L) | ((low & keep) << n3);
+        high = (high & 2147483648L) | ((high & keep) << n3) | ((1L << n3) - 1);
+        code = (code & 2147483648L) | ((code & keep) << n3) | rc_read(bits + b * L, L, pos, n3);
+        pos += n3;
+        st[b] = low; st[B + b] = high; st[2 * B + b] = code; st[3 * B + b] = pos;
+        cur[b] = sym;
+    } else {
+        cur[b] = start;
+    }
+    w_out[b] = high - low + 1;
+    off_out[b] = code - low;
+}
+
 // m fp32 [G, 3R, Sx] (G = b * 8 groups; rows q2 | q1 | q0 pieces), row r = j T + t at position pos0 + t sees keys
 // 0 .. pos0 + t. Out P fp32 [G, R, Sx] (0 where masked; P <= 2^16 is exact). 256 threads / row.
 kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[buffer(1)]],
@@ -1473,3 +1520,11 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             del P2
             L.pv_combine_h(D, out, Tc, b, t0, T, threads=[128, R, nb * 8], group_size=[128, 1, 1])
     return out
+
+
+def rc_step(s, lo, hi, state, bad, bits8, lens, t, toks, cur, start, w, off):
+    """xfast.VecDecoder.take + token bookkeeping for one unzip step (kernel rc_step): state int64 [4, B] (low, high,
+    code, pos), bad uint8 [B], bits8 uint8 [B, L]; writes toks[:, t], cur, and the next window w, off in place."""
+    B = s.shape[0]
+    lib().rc_step(s, lo, hi, state, bad, bits8, bits8.shape[1], lens, t, toks, toks.shape[1], cur, start, w, off, B,
+                  threads=B, group_size=min(B, 256))

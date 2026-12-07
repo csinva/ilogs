@@ -117,6 +117,9 @@ def search(lg, tab, w, off, generic):
 @torch.no_grad()
 def unzip_tokens(model, streams, lens, S=None, batch=64, start=151643):
     """Drop-in for xzip.unzip_tokens (S unused)."""
+    K = kernels(model.dev)
+    if K is not None and hasattr(K, "rc_step"):
+        return _unzip_mps(model, streams, lens, batch, start, K)
     out = []
     for b0 in range(0, len(streams), batch):
         st, ln = streams[b0:b0 + batch], lens[b0:b0 + batch]
@@ -141,4 +144,36 @@ def unzip_tokens(model, streams, lens, S=None, batch=64, start=151643):
         del cache, dec
         if model.dev.type == "mps":
             torch.mps.empty_cache()
+    return out
+
+
+def _unzip_mps(model, streams, lens, batch, start, K):
+    """unzip_tokens with one Metal kernel per step for the symbol search (cdf_search) and one for the range decoder
+    update + bookkeeping (rc_step, the integers of VecDecoder.take): no torch ops between the forwards."""
+    out = []
+    dev = model.dev
+    for b0 in range(0, len(streams), batch):
+        st, ln = streams[b0:b0 + batch], lens[b0:b0 + batch]
+        B, T = len(st), max(ln)
+        bits = Bits(st, dev)
+        b8 = bits.b.to(torch.uint8).contiguous()
+        code = bits.read(torch.zeros(B, dtype=I64, device=dev), torch.full((B,), 32, dtype=I64, device=dev))
+        state = torch.stack([torch.zeros(B, dtype=I64, device=dev), torch.full((B,), M32, dtype=I64, device=dev), code,
+                             torch.full((B,), 32, dtype=I64, device=dev)]).contiguous()
+        w, off = state[1] - state[0] + 1, state[2] - state[0]
+        bad = torch.zeros(B, dtype=torch.uint8, device=dev)
+        cache = model.new_cache(B, T)
+        lens_t = torch.tensor(ln, dtype=I64, device=dev)
+        cur = torch.full((B,), start, dtype=I64, device=dev)
+        toks = torch.zeros((B, T), dtype=I64, device=dev)
+        for t in range(T):
+            lg = model.step(cur, cache)
+            s, lo, hi = K.cdf_search(lg, model.exp_cdf, w, off)
+            K.rc_step(s, lo, hi, state, bad, b8, lens_t, t, toks, cur, start, w, off)
+        if bool(bad.any()):
+            raise ValueError("code outside the interval: wrong model or corrupt data")
+        tl = toks.cpu().tolist()
+        out += [tl[i][:ln[i]] for i in range(B)]
+        del cache
+        torch.mps.empty_cache()
     return out
