@@ -294,8 +294,8 @@ class IntModel:
     def attention_p(self, Q, K, V, pos0, M, S, chunk=256):
         """Mode fused, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128] with exact
         fp32 GEMMs: scores from 5-bit Q pieces (as attention_c), the scores -> P step as one kernel (kern.softmax_c),
-        then [P >> 8 ; P & 255] . [vh | vl] (v = 256 vh + vl, |vh| <= 2^7, -2^7 <= vl < 2^7) in one GEMM over all keys.
-        That GEMM is exact: sum_s P_s <= 2^16 + Sx / 2 (P_s = (e_s r + 2^27) >> 28, sum e_s r <= 2^44), so every
+        then P . [vh | vl] (v = 256 vh + vl, |vh| <= 2^7, -2^7 <= vl < 2^7) in one GEMM over all keys, and
+        sum P v = (P vh << 8) + P vl. That GEMM is exact: sum_s P_s <= 2^16 + Sx / 2 (P_s = (e_s r + 2^27) >> 28, sum e_s r <= 2^44), so every
         partial sum is below 2^7 (2^16 + Sx / 2) < 2^24 for Sx < 2^17. Queries go in chunks of `chunk` positions, each
         against only the keys it can see (causal); rows are independent, so the integers do not depend on chunking."""
         B, T = Q.shape[:2]
@@ -322,13 +322,13 @@ class IntModel:
                 m = torch.matmul(Qp[b:b + step], Kf[b:b + step, :, :n].transpose(2, 3))
                 Pc = self.kern.softmax_c(m, R, Tc, pos0 + t0, self.exp_att, M, S)
                 del m
-                D = torch.matmul(Pc, VV[b:b + step, :, :n])                 # [b, 8, 2R, 256]
+                D = torch.matmul(Pc, VV[b:b + step, :, :n])                 # [b, 8, R, 256]
                 del Pc
                 if mk:
                     MK.pv_combine(D, out, b, t0)
                     continue
                 D = D.to(I64)
-                o = (D[:, :, :R, :HD] << 16) + ((D[:, :, :R, HD:] + D[:, :, R:, :HD]) << 8) + D[:, :, R:, HD:]
+                o = (D[..., :HD] << 8) + D[..., HD:]
                 outs.append((t0, b, o.view(-1, HK, 2, Tc, HD).permute(0, 3, 1, 2, 4).reshape(-1, Tc, H * HD)))
         if mk:
             return out

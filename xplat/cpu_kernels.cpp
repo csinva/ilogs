@@ -226,11 +226,11 @@ torch::Tensor attn_decode(torch::Tensor q, torch::Tensor Kc, torch::Tensor Vc, t
     return out;
 }
 
-// prefill: score pieces m fp32 [G, 3R, Sx] (q2 | q1 | q0 rows) -> fp32 [G, 2R, Sx] (P >> 8 rows, P & 255 rows)
+// prefill: score pieces m fp32 [G, 3R, Sx] (q2 | q1 | q0 rows) -> P fp32 [G, R, Sx] (0 where masked)
 torch::Tensor softmax_c(torch::Tensor m, i64 R, i64 T, i64 pos0, torch::Tensor ex, i64 M, i64 S) {
     m = m.contiguous();
     const i64 hk = m.size(1), Sx = m.size(3), G = m.size(0) * hk;
-    auto out = torch::zeros({m.size(0), hk, 2 * R, Sx}, m.options());
+    auto out = torch::zeros({m.size(0), hk, R, Sx}, m.options());
     const float* mp = m.data_ptr<float>();
     float* op = out.data_ptr<float>();
     const i64* e = ex.data_ptr<i64>();
@@ -241,8 +241,8 @@ torch::Tensor softmax_c(torch::Tensor m, i64 R, i64 T, i64 pos0, torch::Tensor e
             const float *m2 = mp + (g * 3 * R + r) * Sx, *m1 = m2 + R * Sx, *m0 = m1 + R * Sx;
             for (i64 s = 0; s < nv; s++) acc[s] = (i64)m2[s] * 1024 + (i64)m1[s] * 32 + (i64)m0[s];
             softmax_row(acc.data(), nv, e, M, S, P.data());
-            float *ph = op + (g * 2 * R + r) * Sx, *pl = ph + R * Sx;
-            for (i64 s = 0; s < nv; s++) { ph[s] = (float)(P[s] >> 8); pl[s] = (float)(P[s] & 255); }
+            float* pr = op + (g * R + r) * Sx;
+            for (i64 s = 0; s < nv; s++) pr[s] = (float)P[s];
         }
     });
     return out;

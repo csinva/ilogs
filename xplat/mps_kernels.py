@@ -10,7 +10,7 @@ lin_n / lin_n32 / lin_u: the integer epilogues of IntModel.lin_n / lin_u, read f
 cdf_search: xfast.search (symbol and CDF interval of one row; with the symbol given, intcdf.bounds_rows), one threadgroup per row: the condition cdf[j] <= T is
   monotone in j, so s = the number of j in [1, V - 1] that meet it, counted over chunks with a prefix scan of their sums.
 softmax_c: IntModel._softmax for the prefill attention from the three fp32 score pieces (IntModel.attention_c's
-  q = q2 2^10 + q1 2^5 + q0 split), causal mask, written as P >> 8 and P & 255 in fp32 for the P . V GEMMs.
+  q = q2 2^10 + q1 2^5 + q0 split), causal mask, P written in fp32 for the P . [vh | vl] GEMM.
 attn_decode: IntModel.attention for one new token per segment (T = 1) from the int16 cache, in integers: |q|, |k| < 2^15
   and 0 <= P <= 2^16, |v| < 2^15, so every product fits int32 (q k < 2^30, P v <= 2^16 (2^15 - 1) < 2^31); sums are int64.
 """
@@ -295,7 +295,7 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
 }
 
 // m fp32 [G, 3R, Sx] (G = b * 8 groups; rows q2 | q1 | q0 pieces), row r = j T + t at position pos0 + t sees keys
-// 0 .. pos0 + t. Out fp32 [G, 2R, Sx]: rows 0 .. R-1 P >> 8, rows R .. 2R-1 P & 255 (0 where masked). 256 threads / row.
+// 0 .. pos0 + t. Out P fp32 [G, R, Sx] (0 where masked; P <= 2^16 is exact). 256 threads / row.
 kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[buffer(1)]],
                       device const long* exp_att [[buffer(2)]], constant long& R [[buffer(3)]], constant long& T [[buffer(4)]],
                       constant long& Sx [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
@@ -339,8 +339,7 @@ kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[b
     long E = 0;
     for (uint i = 0; i < 8; i++) E += red[i];
     const long rr = (1L << 44) / E;
-    device float* ph = out + (G * 2 * R + r) * Sx;
-    device float* pl = ph + R * Sx;
+    device float* pr = out + (G * R + r) * Sx;
     for (long s = tid; s < Sx; s += 256) {
         long P = 0;
         if (s < nv) {
@@ -354,7 +353,7 @@ kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[b
             }
             P = (e * rr + (1L << 27)) >> 28;
         }
-        ph[s] = (float)(P >> 8); pl[s] = (float)(P & 255);
+        pr[s] = (float)P;
     }
 }
 
@@ -368,17 +367,15 @@ kernel void q_pieces(device const long* Q [[buffer(0)]], device float* out [[buf
     o[0] = (float)fshr(q, 10); o[R * 128] = (float)(fshr(q, 5) & 31); o[2 * R * 128] = (float)(q & 31);
 }
 
-// D fp32 [b, 8, 2R, 256] = [P >> 8 ; P & 255] . [vh | vl] (R = 2T rows r = j T + t) -> out int64 [B, T, 8, 2, 128] at
-// batch offset b0, query offset t0 (out has Tt queries): (ph vh << 16) + ((ph vl + pl vh) << 8) + pl vl = sum P v.
+// D fp32 [b, 8, R, 256] = P . [vh | vl] (v = 256 vh + vl; R = 2T rows r = j T + t) -> sum P v = (P vh << 8) + P vl
+// into out int64 [B, Tt, 8, 2, 128] at batch offset b0, query offset t0.
 kernel void pv_combine(device const float* D [[buffer(0)]], device long* out [[buffer(1)]], constant long& T [[buffer(2)]],
                        constant long& b0 [[buffer(3)]], constant long& t0 [[buffer(4)]], constant long& Tt [[buffer(5)]],
                        uint k [[thread_position_in_grid]]) {
     const long R = 2 * T, d = k % 128, r = (k / 128) % R, g = k / (128 * R);       // g = b * 8 + hk
-    device const float* top = D + (g * 2 * R + r) * 256;
-    device const float* bot = top + R * 256;
-    const long o = ((long)top[d] << 16) + (((long)top[128 + d] + (long)bot[d]) << 8) + (long)bot[128 + d];
+    device const float* row = D + (g * R + r) * 256;
     const long b = g / 8, hk = g % 8, j = r / T, t = r % T;
-    out[((((b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = o;
+    out[((((b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = ((long)row[d] << 8) + (long)row[128 + d];
 }
 
 // acc fp32 [R, N] -> floor((acc m + 2^(sh-1)) / 2^sh); m, sh [N]
@@ -789,10 +786,10 @@ def cdf_bounds(lg, tab, tokens):
 
 
 def softmax_c(m, R, T, pos0, exp_att, M, S):
-    """m fp32 [b, 8, 3R, Sx] score pieces -> fp32 [b, 8, 2R, Sx] (P >> 8 rows, then P & 255 rows) on MPS."""
+    """m fp32 [b, 8, 3R, Sx] score pieces -> P fp32 [b, 8, R, Sx] on MPS."""
     b, hk, _, Sx = m.shape
     m = m.contiguous()
-    out = torch.empty((b, hk, 2 * R, Sx), dtype=torch.float32, device=m.device)
+    out = torch.empty((b, hk, R, Sx), dtype=torch.float32, device=m.device)
     lib().softmax_c(m, out, exp_att, R, T, Sx, pos0, M, S, threads=b * hk * R * 256, group_size=256)
     return out
 
@@ -807,9 +804,9 @@ def q_pieces(Q, t0, T):
 
 
 def pv_combine(D, out, b0, t0):
-    """D fp32 [b, 8, 4T, 256] (see IntModel._attention_p) -> sum P v into out int64 [B, Tt, 2048] at batch b0, query t0."""
+    """D fp32 [b, 8, 2T, 256] (see IntModel.attention_p) -> sum P v into out int64 [B, Tt, 2048] at batch b0, query t0."""
     D = D.contiguous()
-    lib().pv_combine(D, out, D.shape[2] // 4, b0, t0, out.shape[1], threads=D.numel() // 4)
+    lib().pv_combine(D, out, D.shape[2] // 2, b0, t0, out.shape[1], threads=D.numel() // 2)
 
 
 def lin_u_res(acc, s, s0, m, sh, x, sat):
