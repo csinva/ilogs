@@ -1,0 +1,77 @@
+{
+ "W": 1024,
+ "slots": 4,
+ "tokens": 3072,
+ "rounds": 626,
+ "chains": 2504,
+ "same_by_depth": [
+  0.9353,
+  0.895,
+  0.8714,
+  0.8618,
+  0.8526,
+  0.8355,
+  0.8518,
+  0.8395
+ ],
+ "accept_gpu_head": 1.898,
+ "accept_reference": 2.003,
+ "speed": [
+  {
+   "R": 64,
+   "W": 2048,
+   "D": 8,
+   "propose_ms": 3.274,
+   "propose_eager_ms": 5.735,
+   "add_ms": 0.608
+  },
+  {
+   "R": 170,
+   "W": 1024,
+   "D": 8,
+   "propose_ms": 5.278,
+   "propose_eager_ms": 5.71,
+   "add_ms": 0.463
+  },
+  {
+   "R": 263,
+   "W": 2048,
+   "D": 8,
+   "propose_ms": 13.319,
+   "propose_eager_ms": 8.656,
+   "add_ms": 0.498
+  },
+  {
+   "R": 263,
+   "W": 1024,
+   "D": 8,
+   "propose_ms": 9.248,
+   "propose_eager_ms": 6.551,
+   "add_ms": 0.236
+  },
+  {
+   "R": 263,
+   "W": 512,
+   "D": 8,
+   "propose_ms": 7.394,
+   "propose_eager_ms": 5.9,
+   "add_ms": 0.252
+  },
+  {
+   "R": 1024,
+   "W": 512,
+   "D": 8,
+   "propose_ms": 13.965,
+   "propose_eager_ms": 14.549,
+   "add_ms": 0.564
+  },
+  {
+   "R": 1024,
+   "W": 128,
+   "D": 8,
+   "propose_ms": 11.081,
+   "propose_eager_ms": 11.896,
+   "add_ms": 0.294
+  }
+ ]
+}

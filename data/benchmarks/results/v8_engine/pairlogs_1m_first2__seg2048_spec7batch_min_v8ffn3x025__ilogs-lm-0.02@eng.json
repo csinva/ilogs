@@ -1,0 +1,104 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "n3": 0.25
+ },
+ "tag": "v8ffn3x025",
+ "spec": 7,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 2,
+  "inputs": 2,
+  "tokens": 597960
+ },
+ "n3_stats": {
+  "uniform_steps": 1741,
+  "n3_steps": 1114,
+  "uniform_segments": 238,
+  "n3_segments": 298,
+  "used": true
+ },
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.9428610801696777,
+ "slurm_job": "2662508",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "c87f783e9c999c1ecbfd23de3e895067ee189f5e7fea5b3eed494a13af399aa1",
+   "segments": 143,
+   "zipped": 66214,
+   "ratio": 15.002355997221132,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "37e4d2bc5a4d30ec230edcf507dfadfb1473ec5ff467c679001dd6440d19b907",
+   "segments": 155,
+   "zipped": 70351,
+   "ratio": 14.129948401586331,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 298,
+  "zip_s": 3.6716089248657227,
+  "unzip_s": 12.226834297180176,
+  "zip_tok_per_s": 171623.3980510452,
+  "unzip_tok_per_s": 51536.97062413982,
+  "zip_mfu": 0.20823870339863926,
+  "unzip_mfu": 0.06253221915972476,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 1.949984073638916,
+  "unzip_gpu_s": 12.0625901222229,
+  "unzip_steps": 1120,
+  "syncs": 70,
+  "slots": 678,
+  "spec": 7
+ }
+}

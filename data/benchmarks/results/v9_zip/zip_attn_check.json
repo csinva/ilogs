@@ -1,0 +1,67 @@
+{
+ "model": "ilogs-lm-0.02",
+ "n": 8192,
+ "segs": 8,
+ "attn": [
+  {
+   "qt": 8,
+   "ms_one_layer": 23.923,
+   "rows_differing": 0,
+   "rows": 65536
+  },
+  {
+   "qt": 16,
+   "ms_one_layer": 17.658,
+   "rows_differing": 0,
+   "rows": 65536
+  },
+  {
+   "qt": 32,
+   "ms_one_layer": 13.358,
+   "rows_differing": 22854,
+   "rows": 65536
+  },
+  {
+   "qt": 64,
+   "ms_one_layer": 11.229,
+   "rows_differing": 22854,
+   "rows": 65536
+  }
+ ],
+ "zip": [
+  {
+   "segment": 2048,
+   "rows": 65536,
+   "ms": 236.35,
+   "kernels_ms": {
+    "_attn": 89.513,
+    "_gemm_chunked": 42.579,
+    "_gemm": 38.545,
+    "_gemm_chunked1": 24.818,
+    "_qk_rope_cache": 20.444,
+    "_silu_mul": 5.566,
+    "_rmsnorm": 4.753,
+    "Memcpy DtoD (Device -> Device)": 0.092,
+    "void at::native::vectorized_gather_kerne": 0.088,
+    "Memcpy HtoD (Pageable -> Device)": 0.054
+   }
+  },
+  {
+   "segment": 8192,
+   "rows": 65536,
+   "ms": 490.81,
+   "kernels_ms": {
+    "_attn": 341.683,
+    "_gemm_chunked": 42.692,
+    "_gemm": 38.694,
+    "_gemm_chunked1": 24.908,
+    "_qk_rope_cache": 20.541,
+    "_silu_mul": 5.571,
+    "_rmsnorm": 4.757,
+    "Memcpy DtoD (Device -> Device)": 0.091,
+    "void at::native::vectorized_gather_kerne": 0.087,
+    "Memcpy HtoD (Pageable -> Device)": 0.054
+   }
+  }
+ ]
+}

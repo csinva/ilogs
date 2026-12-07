@@ -1,0 +1,285 @@
+"""Report 01b Sec. 10: toward ilogs-gpu-v9 (speedups that carry over to other GPUs, e.g. a MacBook).
+
+Reads: results/v8_prof (per-kernel unzip step profile of v8), results/v8_full (steps per run), results/v8_engine
+(engine_check step times), results/v9_probe (KV cache precision and per-input vocabulary, data/benchmarks/v9_probe.py),
+results/v6_head (GPU draft head timing) and the lm-0.02 draft head's results.json (finetune session).
+"""
+import glob, json, os
+
+from .report_01b_v4 import PART, RES, dd, ratio, runs
+
+HEAD = "/data20/chandan.singh/models/ilogs-lm-0.02/draft/results.json"
+CATS = [("attention (KV reads)", lambda k: k == "_attn"),
+        ("GEMMs (layers and LM head)", lambda k: k.startswith("_gemm") or k == "_split_reduce"),
+        ("RoPE, KV cache write", lambda k: k == "_qk_rope_cache"),
+        ("norms, activation", lambda k: k in ("_rmsnorm", "_silu_mul")),
+        ("coder (CDF, range coder) and PyTorch ops", lambda k: True)]
+MODES = [("bf16", "bf16 (2 bytes)", 2.0), ("fp8", "FP8 e4m3, as v8 (1 byte)", 1.0),
+         ("int8_g128", "int8, 1 scale per 128 (1.02)", 1 + 2 / 128), ("int6_g32", "int6, 1 scale per 32 (0.81)", 0.75 + 2 / 32),
+         ("k8v4_g32", "K int8 + V int4, 1 scale per 32 (0.78)", (1 + 2 / 32 + 0.5 + 2 / 32) / 2),
+         ("k4v8_g32", "K int4 + V int8, 1 scale per 32 (0.78)", (1 + 2 / 32 + 0.5 + 2 / 32) / 2),
+         ("int4_g32", "int4, 1 scale per 32 (0.56)", 0.5 + 2 / 32), ("int4_g128", "int4, 1 scale per 128 (0.52)", 0.5 + 2 / 128)]
+
+
+def _prof():
+    out = {}
+    for s in (2048, 8192):
+        f = os.path.join(RES, "v8_prof", f"pairlogs_1m_first2__seg{s}_min_plainprof__ilogs-lm-0.02@eng.json")
+        if os.path.exists(f):
+            out[s] = json.load(open(f))["engine_stats"]
+    return out
+
+
+def _cat(prof):
+    c = {n: 0.0 for n, _ in CATS}
+    for k, v in prof.items():
+        c[next(n for n, f in CATS if f(k))] += v
+    return c
+
+
+def tab_prof(n_tab):
+    P = _prof()
+    rows = ""
+    tot = {s: sum(P[s]["prof"].values()) for s in P}
+    cs = {s: _cat(P[s]["prof"]) for s in P}
+    for n, _ in CATS:
+        rows += f"<tr><td>{n}</td>" + "".join(f"<td>{cs[s][n]:.2f}</td><td>{100 * cs[s][n] / tot[s]:.0f}%</td>" for s in P) + "</tr>"
+    rows += "<tr class=mean><td>total</td>" + "".join(f"<td>{tot[s]:.2f}</td><td>100%</td>" for s in P) + "</tr>"
+    rows += "<tr><td>measured unzip GPU time / steps</td>" + "".join(
+        f"<td>{1000 * P[s]['unzip_gpu_s'] / P[s]['unzip_steps']:.2f}</td><td>{P[s]['slots']} slots</td>" for s in P) + "</tr>"
+    head = "<tr class=grp><th rowspan=2>kernels</th>" + "".join(f"<th colspan=2 style=\"text-align:center\">{s:,}-token segments</th>" for s in P) + "</tr><tr>" + \
+        "<th>ms / step</th><th>share</th>" * len(P) + "</tr>"
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Where a v8 unzip step goes: GPU time per kernel group in ms '
+            'per step (torch profiler, mean of 16 CUDA-graph steps at the middle of the segment, plain unzip without drafts) on the '
+            'first 2 PairLogsLong inputs (1 MB each), one H100, job 2662584. Attention is the share that reads the KV cache: every '
+            'step reads each segment&rsquo;s whole cache once, 28.7 KB per context token (14 layers &times; 8 KV heads &times; 128 '
+            '&times; K and V in FP8).</caption><thead>' + head + f'</thead><tbody>{rows}</tbody></table>')
+
+
+def _probe():
+    out = {}
+    for p in PART:
+        f = os.path.join(RES, "v9_probe", f"{p}.json")
+        if os.path.exists(f):
+            out[p] = json.load(open(f))
+    return out
+
+
+def tab_kv(n_tab):
+    Q = _probe()
+    segs = ["2048", "8192"]
+    head = "<tr class=grp><th rowspan=2>KV cache (bytes per value)</th>" + "".join(f"<th colspan=2 style=\"text-align:center\">{PART[p]}</th>" for p in Q) + \
+        "</tr><tr>" + "".join(f"<th>{int(s):,}</th>" for p in Q for s in segs) + "</tr>"
+    rows = ""
+    for m, lab, _ in MODES:
+        cls = " class=ref" if m == "fp8" else ""
+        cells = ""
+        for p in Q:
+            for s in segs:
+                r = Q[p]["seg"][s]["results"]
+                b, b0 = r[m]["bits_per_token"], r["fp8"]["bits_per_token"]
+                cells += f"<td>{b:.3f}{'' if m == 'fp8' else dd(1 / b, 1 / b0, 1)}</td>"
+        rows += f"<tr{cls}><td>{lab}</td>{cells}</tr>"
+    rows += "<tr class=sep><td colspan=5></td></tr><tr><td>per-input vocabulary (FP8 cache): bits saved</td>" + "".join(
+        f"<td>{Q[p]['vocab']['bits_saved_per_token'][s]:.3f}{dd(1 / (Q[p]['seg'][s]['results']['fp8']['bits_per_token'] - Q[p]['vocab']['bits_saved_per_token'][s]), 1 / Q[p]['seg'][s]['results']['fp8']['bits_per_token'], 1)}</td>"
+        for p in Q for s in segs) + "</tr>"
+    rows += "<tr><td>distinct tokens per 1 MB input (all inputs)</td>" + "".join(
+        f"<td colspan=2>{min(Q[p]['vocab']['distinct_per_input'].values()):,} to {max(Q[p]['vocab']['distinct_per_input'].values()):,} "
+        f"({Q[p]['vocab']['distinct_union']:,})</td>" for p in Q) + "</tr>"
+    toks = {p: sum(Q[p]["seg"]["2048"]["results"]["fp8"]["tokens"] for _ in [0]) for p in Q}
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Ratio cost of a smaller KV cache and gain of a per-input '
+            'vocabulary for ilogs-lm-0.02: teacher-forced bits per token (lower is better) on about '
+            f'{min(toks.values()):,} tokens per part and segment length (segments of the 1 MB inputs, minified, without dedup and hoist, '
+            'so only differences count), Hugging Face transformers in bf16. K is rounded after RoPE and V after its projection, as '
+            'the engine caches them; integers are symmetric with one fp16 scale per group of a head&rsquo;s values. Parentheses: '
+            'ratio change against the FP8 cache of v8 (shaded; blue = higher ratio). Vocabulary rows: coding each input over the '
+            'tokens it uses, renormalized (before the 4 to 6 KB the token list costs in the header); in parentheses the ratio gain. '
+            'Job 2662607, one H100, 1.2 min (<code>data/benchmarks/v9_probe.py</code>).</caption><thead>' + head +
+            f'</thead><tbody>{rows}</tbody></table>')
+
+
+def _head():
+    if not os.path.exists(HEAD):
+        return None
+    h = json.load(open(HEAD))["history"][-1]
+    return {p: h[k]["accept_len"] for p, k in (("pairlogs", "pairlogs_long2"), ("enwik8", "enwik8_long2"))}
+
+
+def _ngram():
+    """Tokens per round of v8's n-gram drafts at 8,192 (eq-rounds 0): plain steps / spec3 steps."""
+    V = runs("v8_full")
+    out = {}
+    for p in PART:
+        a, b = V.get((p, 8192, "v8plain")), V.get((p, 8192, "v8s3n3x0"))
+        if a and b:
+            out[p] = (a["engine_stats"]["unzip_steps"] / b["engine_stats"]["unzip_steps"], a["batch"]["unzip_s"], b["batch"]["unzip_s"])
+    return out
+
+
+def head_est():
+    """Projected unzip time per token at 8,192 tokens with the learned head: (verify step + head) / tokens per round."""
+    P, A = _prof(), _head()
+    if 8192 not in P or not A:
+        return None
+    step = 1000 * P[8192]["unzip_gpu_s"] / P[8192]["unzip_steps"]
+    ver = 1.3 * step  # 8 rows per segment: 1.2x (64 slots, 4,096 context) to 1.8x (170 slots, 1,024) a plain step (engine_check)
+    hd = 4.7  # ms per 8-draft round at 170 rows, W 1,024 (results/v6_head: 4.1 and 5.3 ms for the two heads)
+    return {p: dict(tokens=1 + a, ms_token=(ver + hd) / (1 + a), x=step / ((ver + hd) / (1 + a))) for p, a in A.items()}, step, ver, hd
+
+
+CTXP = [("pairlogs", "PairLogsLong"), ("enwik8", "enwik8"), ("code", "code (held out)"), ("mongo", "MongoDB (held out)")]
+BUCKETS = ["0-512", "512-1k", "1k-2k", "2k-4k", "4k-8k", "8k-16k", "16k-32k"]
+
+
+def tab_ctx(n_tab):
+    C = {}
+    for m in ("ilogs-lm-0.02", "Qwen3-0.6B-Base"):
+        f = os.path.join(RES, "v9_ctx", f"{m}.json")
+        if os.path.exists(f):
+            C[m] = json.load(open(f))
+    if len(C) < 2:
+        return ""
+    rows = ""
+    for p, lab in CTXP:
+        for m in C:
+            b = C[m]["parts"][p]["bits"]
+            ref = C["Qwen3-0.6B-Base"]["parts"][p]["bits"]
+            cells = "".join(f"<td>{x:.2f}{'' if m == 'Qwen3-0.6B-Base' else dd(1 / x, 1 / r, 0)}</td>" for x, r in zip(b, ref))
+            n = len(C[m]["parts"][p]["inputs"])
+            rows += (f"<tr{' class=ref' if m == 'Qwen3-0.6B-Base' else ''}><td>{lab} ({n})</td><td>{m}</td>{cells}</tr>")
+    head = "<tr><th>part (inputs)</th><th>model</th>" + "".join(f"<th>{b}</th>" for b in BUCKETS) + "</tr>"
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Does the model use long context? Teacher-forced bits per token '
+            '(lower is better) by position in one 32,768-token segment per input (the first 32,768 tokens, minified; no dedup or '
+            'hoist), for ilogs-lm-0.02 and the unpruned Qwen3-0.6B-Base (shaded). Parentheses: ratio change of lm-0.02 against the '
+            'base at that position (blue = lm-0.02 better). Code (numpy, sympy, pandas and networkx sources) and MongoDB sample '
+            'documents are held out: neither is in the fine-tuning mix. Few inputs per part and one segment each, so single '
+            'buckets are noisy; the pattern is what counts. Job 2662623, one H100, 1.1 min (<code>data/benchmarks/ctx_probe.py</code>).'
+            f'</caption><thead>{head}</thead><tbody>{rows}</tbody></table>')
+
+
+def tab_zip(n_tab):
+    A = os.path.join(RES, "v9_zip", "zip_attn_check.json")
+    B = os.path.join(RES, "v9_zip", "attn_multi_check.json")
+    if not os.path.exists(A):
+        return ""
+    a = json.load(open(A))
+    V = {}
+    for f in glob.glob(os.path.join(RES, "v9_zip", "*@eng.json")):
+        r = json.load(open(f)); V[(r["part"], r["segment"], r["tag"])] = r
+    rows = ""
+    for r in a["attn"]:
+        rows += (f"<tr{' class=ref' if r['qt'] == 8 else ''}><td>attention, tiles of {r['qt']} positions (one layer)</td>"
+                 f"<td>{r['ms_one_layer']:.1f} ms</td><td>{r['rows_differing']:,} of {r['rows']:,}</td></tr>")
+    if os.path.exists(B):
+        b = json.load(open(B))
+        for k, v in b.items():
+            if k.startswith("multi_") and "ms" in v:
+                ns, w = k.split("_")[1][4:], k.split("_")[2][1:]
+                rows += (f"<tr><td>attention, {int(ns) * 16} positions as {ns} batched dots of 16 ({w} warps)</td>"
+                         f"<td>{v['ms']:.1f} ms</td><td>{v['rows_differing']:,} of {b['engine_qt16_rows_differing'] + 65536:,}</td></tr>")
+    rows += "<tr class=sep><td colspan=3></td></tr>"
+    for p, lab in [("pairlogs", "PairLogsLong"), ("enwik8", "enwik8"), ("code", "code (held out)"), ("mongo", "MongoDB (held out)")]:
+        r8, r16 = V.get((p, 8192, "v9qz8")), V.get((p, 8192, "v9qz16"))
+        if r8 and r16:
+            ok_ = r8["batch"]["roundtrip"] and r16["batch"]["roundtrip"] and ratio(r8) == ratio(r16)
+            rows += (f"<tr><td>zip of {lab}, 8,192-token segments (16 vs 8 positions)</td><td>{r16['batch']['zip_s']:.1f} s "
+                     f"<span class=sub>vs {r8['batch']['zip_s']:.1f} s, {r8['batch']['zip_s'] / r16['batch']['zip_s']:.2f}x</span></td>"
+                     f"<td>{'same bytes, round trip ok' if ok_ else '<b>differs</b>'}</td></tr>")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Zip attention with larger tiles. Upper rows: the engine&rsquo;s '
+            'attention kernel alone on 8 segments of 8,192 positions (random FP8 cache, one layer, median of 10 CUDA-event timings) '
+            'with tiles of 8 (v8, shaded) to 64 positions, and rows whose output differs bit for bit from 8-position tiles '
+            '(those of unzip). A diagnostic (<code>data/benchmarks/attn_diff_diag.py</code>) shows that from 32 positions on the q&middot;k '
+            'scores already differ: the dot then has 64 or more rows and the compiler picks another matrix instruction. Batched dots '
+            'of 16 positions (<code>data/benchmarks/attn_multi_check.py</code>) neither keep the bits nor run faster. Lower rows: '
+            'the whole coder with 16-position zip tiles (<code>QZIP</code> in <code>ilogs/engine.py</code>) against 8 in the same job, '
+            'ilogs-lm-0.02 with v8&rsquo;s settings, all inputs, plain unzip (unchanged at 82 to 121 s). Jobs 2662622, 2662630, '
+            '2662631 and 2662626 (15 min).</caption><thead><tr><th>run</th><th>time</th><th>rows differing / check</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+def tab_plan(n_tab, n_prof, n_kv, n_ctx):
+    R = [("<b>Model for long segments</b> (lm-0.03): one joint heal with segment lengths 512 to 32k, multi-domain data, "
+          "distillation from long-context teachers, pruned from the base",
+          f"ratio grows 6.5% to 12% per doubling on PairLogsLong; lm-0.02 collapses past 16k and loses to the base on held-out "
+          f"code and JSON (<a href=\"#tab-{n_ctx}\">Table {n_ctx}</a>); its training units were at most 8,192 tokens",
+          "enables segments of 16k to 32k: about +5% to +10% ratio [estimate]", "finetune session: step 1, a 2k-step 32k pilot heal (0.5 node-hours), runs now"),
+         ("<b>Fewer KV visits per token</b>: 4 KV heads now; a trained local/global hybrid (3 to 4 global layers) as an option",
+          f"unzip attention time is set by layers &times; KV heads &times; key blocks per token, {_share():.0f}% of a step "
+          f"(<a href=\"#tab-{n_prof}\">Table {n_prof}</a>)",
+          "4 KV heads about 1.5x unzip at 8k; hybrid plus 4 KV heads about 2x at 8k and about equal time at 16k [Fable estimates]",
+          "4 KV heads approved inside lm-0.03. Hybrid: the finetune session measured the base at 32k (job 2662636): windowing all but 4 layers (base layers 1, 11, 16, 21) costs 0.1 to 0.35 nats/token on JSON, code and logs before healing, 6 to 8 global layers about half that, so it needs training; waits for the user&rsquo;s decision"),
+         ("<b>Quantization-aware training</b> (the user&rsquo;s suggestion): K int8 and V int4 cache, int8 weights",
+          f"without QAT, K int8 + V int4 costs 0.2% to 0.6% (<a href=\"#tab-{n_kv}\">Table {n_kv}</a>)",
+          "22% fewer KV bytes, half the weight bytes (a MacBook reads weights every step); ratio cost expected near 0.1% to 0.3%",
+          "in the last 20% to 30% of the lm-0.03 heal; the integer cross-device model (xplat) is a separate later run"),
+         ("<b>Per-input vocabulary head</b>", "rows of the same GEMM, so exact; 7k to 23k of 151,936 tokens per input",
+          "cuts each verified row&rsquo;s cost (LM head and CDF): zip GEMMs about -30%, and the prerequisite for drafts to pay",
+          "engine work, next"),
+         ("<b>Learned draft head</b> with a gate from costs measured on the device (drafts per round chosen at run time)",
+          "spec3 is no faster than plain in v8 (34.2 vs 33.9 s): each draft row pays the full GEMMs, LM head and CDF",
+          "after the vocabulary head: about 2x on PairLogsLong, about 1.1x on enwik8 [Fable estimate]", "after the vocabulary head; head retrained on lm-0.03"),
+         ("<b>16-position zip tiles</b> (done)", "same bits as unzip&rsquo;s 8-position tiles", "zip 1.08x to 1.15x at 8,192, same bytes",
+          "in <code>ilogs/engine.py</code> (QZIP); larger exact tiles would need a hand-written kernel per device")]
+    rows = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in R)
+    return (f'<table id=tab-{n_tab} class=ideas><caption><b>Table {n_tab}.</b> The plan after the brainstorm with the Fable agent '
+            '(read-only; it read the engine, the profiles and these probes), in order. Model changes come first because they cut '
+            'work on every device; [estimate] marks numbers not yet measured. Not pursued: linear-attention or state-space '
+            'layers (zip&rsquo;s parallel scan and unzip&rsquo;s recurrence sum in different orders, so the bits differ), 4-bit keys, '
+            'a fixed 32,768-token vocabulary (5% to 9% of tokens fall outside), more n-gram or <code>eq-rounds</code> tuning.'
+            '</caption><thead><tr><th>change</th><th>basis</th><th>expected</th><th>status</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+def _share():
+    P = _prof()
+    if 8192 not in P:
+        return 60.0
+    c = _cat(P[8192]["prof"])
+    return 100 * c["attention (KV reads)"] / sum(c.values())
+
+
+def summary():
+    return ("Toward v9 (<a href=\"#sec-10\">Sec. 10</a>): a v8 unzip step is "
+            f"{_share():.0f}% attention; lm-0.02 cannot use context past 16k and loses to the base model on held-out code and JSON, "
+            "so the next gains come from a model trained for long segments with fewer KV heads and quantization-aware training "
+            "(being trained); zip with 16-position attention tiles is 1.08x to 1.15x faster with the same bytes. ")
+
+
+def section(n0, R01):
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 4."""
+    t_prof, t_kv, t_ctx, t_zip, t_plan = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
+    sh = _share()
+    html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
+<p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
+the H100, such as a MacBook GPU (Triton does not run there; a port reimplements the kernels). On any device an unzip step
+reads the weights and the KV cache of every segment, and plain unzip needs one step per token. So the levers that carry over
+are fewer KV reads per token, fewer rounds per token and fewer FLOPs per token, and a model that predicts other data as well.
+Two held-out parts guard against overfitting: Python source and MongoDB sample documents
+(<code>data/benchmarks/make_heldout.py</code>; sets <code>code_long</code> and <code>mongo_long</code>), not in the fine-tuning
+mix. The plan was brainstormed with the Fable agent before any long job (<a href="#tab-{t_plan}">Table {t_plan}</a>).</p>
+<ul>
+<li><b>KV reads dominate unzip</b> (<a href="#tab-{t_prof}">Table {t_prof}</a>): {sh:.0f}% of a v8 step at 8,192 tokens is
+attention. Its time is set by key blocks visited (layers &times; KV heads &times; context / 64 per token), not by how full
+the tiles are, so draft rows are nearly free in attention but each pays the full GEMMs, LM head and CDF. That is why v8&rsquo;s
+3 n-gram drafts give no speed-up at 8,192.</li>
+<li><b>Keys need 8 bits; values do not</b> (<a href="#tab-{t_kv}">Table {t_kv}</a>): 4-bit keys more than double the bits per
+token, while 4-bit values with 8-bit keys cost 0.2% to 0.6%.</li>
+<li><b>lm-0.02 cannot use long context</b> (<a href="#tab-{t_ctx}">Table {t_ctx}</a>): past 16k positions its bits per token
+double, while the base model keeps gaining to 32k; it trained on units of at most 8,192 tokens. On held-out code and JSON
+it is worse than the base at every position. Since the ratio grows 6.5% to 12% per doubling of the segment on PairLogsLong,
+a model trained for 16k to 32k segments, with few KV reads per token, is the largest lever.</li>
+<li><b>Zip at long segments</b> (<a href="#tab-{t_zip}">Table {t_zip}</a>): v8 zips 8,192-token segments slower than vLLM
+because its attention tiles hold 8 positions and re-read all earlier keys per tile (70% of the zip forward). Tiles of 16
+positions keep the bits and give zip 1.08x to 1.15x with the same bytes; larger tiles change the scores themselves.</li>
+</ul>
+{tab_prof(t_prof)}
+{tab_kv(t_kv)}
+{tab_ctx(t_ctx)}
+{tab_zip(t_zip)}
+{tab_plan(t_plan, t_prof, t_kv, t_ctx)}
+<p>The finetune session now trains for this plan (the user put it under this session&rsquo;s direction on 2026-12-07): first a
+2,000-step pilot heal of the 14-layer model with segments of 512 to 32k tokens, checked with the context probe of
+<a href="#tab-{t_ctx}">Table {t_ctx}</a>; then lm-0.03, 18 layers and 4 KV heads, as one heal with multi-domain data,
+distillation from long-context teachers and quantization-aware training, selected on held-out data. Every run is at most 1
+node and about 4 node-hours.</p>"""
+    return summary(), html

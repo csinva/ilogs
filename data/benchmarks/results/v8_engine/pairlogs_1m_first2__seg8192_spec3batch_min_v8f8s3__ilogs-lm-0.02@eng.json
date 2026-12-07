@@ -1,0 +1,95 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8"
+ },
+ "tag": "v8f8s3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 2,
+  "inputs": 2,
+  "tokens": 597960
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.874342918395996,
+ "slurm_job": "2662505",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "d4ab5c7c5b41b11f6d127643cb8614b000b522ab33ef3d3f14ee40d374df1471",
+   "segments": 30,
+   "zipped": 53159,
+   "ratio": 18.686694633081885,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "12a10f4f17cc2ccf0fa69d7a0e4a1d05fd8ce2aef36eeca3348f15a411ba74d9",
+   "segments": 31,
+   "zipped": 59205,
+   "ratio": 16.790068406384595,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 61,
+  "zip_s": 6.127256631851196,
+  "unzip_s": 34.96087193489075,
+  "zip_tok_per_s": 102841.13068226766,
+  "unzip_tok_per_s": 18023.978382848338,
+  "zip_mfu": 0.12478195836068877,
+  "unzip_mfu": 0.021869336763820024,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 4.491119623184204,
+  "unzip_gpu_s": 34.80015802383423,
+  "unzip_steps": 6128,
+  "syncs": 383,
+  "slots": 170,
+  "spec": 3
+ }
+}

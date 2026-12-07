@@ -32,7 +32,8 @@ cleanup() { enroot remove -f "$CONT" >/dev/null 2>&1 || true; rm -rf -- "$ENROOT
 trap cleanup EXIT
 echo "start $(TZ=America/New_York date) on $(hostname), $(lscpu | grep 'Model name' | sed 's/ \+/ /g')"
 enroot create -n "$CONT" "$SQSH"
-MODEL=$(ls -d $HF/hub/models--$(echo ${MODEL_ID:-Qwen/Qwen3-0.6B} | sed "s#/#--#")/snapshots/*/ | head -1)
+# MODEL_DIR: a local checkpoint directory (e.g. /data20/chandan.singh/models/ilogs-lm-0.01) instead of the HF cache snapshot of MODEL_ID
+MODEL=${MODEL_DIR:-$(ls -d $HF/hub/models--$(echo ${MODEL_ID:-Qwen/Qwen3-0.6B} | sed "s#/#--#")/snapshots/*/ | head -1)}
 # ATTN: optional vLLM attention backend (VLLM_ATTENTION_BACKEND, e.g. TRITON_ATTN, FLEX_ATTENTION).
 # RUNS: several variants in one job (same GPU), separated by "|"; each is appended to EXTRA, e.g.
 #   RUNS="--spec 0|--spec 8|--spec 8 --spec-scope local"
@@ -45,5 +46,14 @@ enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc \
   --mount /data20:/data20 --mount /data19:/data19 --mount $LC:$LC --mount /dev/shm:/dev/shm \
   "$CONT" python3 $LC/data/benchmarks/${SCRIPT:-vllm_long_bench.py} --model "$MODEL" --segment ${SEGMENT:-0} ${BUDGET:+--budget $BUDGET} ${MAXSEQS:+--max-seqs $MAXSEQS} ${OUT:+--out $OUT} ${PRIME:+--prime $PRIME} ${SIZE:+--size $SIZE} ${QUANT:+--quantization $QUANT} ${EXTRA:-} $V \
   ${FORCE:+--force} || echo "variant failed (exit $?): $V"
+done
+# ENGINE_RUNS: variants of data/benchmarks/engine_bench.py (ilogs/engine_coder.py, no vLLM; the repo .venv on the host,
+# same GPU), separated by "|", run after RUNS with the same SEGMENT, SIZE, OUT and EXTRA; ENGINE_MODEL overrides the model
+IFS="|" read -ra EVARIANTS <<< "${ENGINE_RUNS:-}"
+for V in "${EVARIANTS[@]}"; do
+  [ -n "${V// }" ] || continue
+  HF_HOME=$HF HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TRITON_CACHE_DIR=$ENROOT_LOCAL/triton SLURM_JOB_ID=$SLURM_JOB_ID \
+    $LC/.venv/bin/python $LC/data/benchmarks/engine_bench.py --model "${ENGINE_MODEL:-$MODEL}" --segment ${SEGMENT:-0} \
+    ${OUT:+--out $OUT} ${SIZE:+--size $SIZE} ${EXTRA:-} $V ${FORCE:+--force} || echo "variant failed (exit $?): engine $V"
 done
 echo "end $(TZ=America/New_York date)"

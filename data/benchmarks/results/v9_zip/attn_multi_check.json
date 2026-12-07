@@ -1,0 +1,29 @@
+{
+ "engine_qt8_ms": 23.786,
+ "engine_qt16_ms": 17.322,
+ "engine_qt16_rows_differing": 0,
+ "multi_nsub2_w4": {
+  "ms": 22.22,
+  "rows_differing": 979
+ },
+ "multi_nsub2_w8": {
+  "ms": 23.477,
+  "rows_differing": 0
+ },
+ "multi_nsub4_w4": {
+  "ms": 28.427,
+  "rows_differing": 1099
+ },
+ "multi_nsub4_w8": {
+  "ms": 22.922,
+  "rows_differing": 979
+ },
+ "multi_nsub8_w4": {
+  "ms": 389.116,
+  "rows_differing": 1099
+ },
+ "multi_nsub8_w8": {
+  "ms": 25.968,
+  "rows_differing": 1099
+ }
+}

@@ -1,0 +1,129 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "plainprof",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 2,
+  "inputs": 2,
+  "tokens": 597960
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 3.851351261138916,
+ "slurm_job": "2662584",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "51a45d88690ebdfed9c7e1e3ee59c3af4b89658d75e50ec533910e13ee1c6e4d",
+   "segments": 116,
+   "zipped": 63545,
+   "ratio": 15.632480919033755,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "3804d1163e2dc98bac4e53cf66a7ebd00e58e84b8df1bd3f325c8cc2c4e9f081",
+   "segments": 122,
+   "zipped": 68075,
+   "ratio": 14.60236503856041,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 238,
+  "zip_s": 4.36214017868042,
+  "unzip_s": 9.763575792312622,
+  "zip_tok_per_s": 144455.2385271168,
+  "unzip_tok_per_s": 64539.26444614049,
+  "zip_mfu": 0.1752743035718303,
+  "unzip_mfu": 0.07830851095588331,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 3.277193546295166,
+  "prof": {
+   "void at::native::index_elementwise_kernel<128, 4, at::native": 0.06189993749999151,
+   "void at::native::unrolled_elementwise_kernel<at::native::dir": 0.04859781250003113,
+   "memcpy32_post": 0.004013812499999773,
+   "void at::native::vectorized_gather_kernel<16, long>(char*, c": 0.0036720624999884424,
+   "_rmsnorm": 0.10181399999998017,
+   "_gemm_chunked": 0.5156838124999765,
+   "_qk_rope_cache": 0.1241200624999824,
+   "_attn": 2.9992172499999925,
+   "_gemm_split": 0.3649901875000177,
+   "_split_reduce": 0.09468418750000299,
+   "_silu_mul": 0.04518387499997044,
+   "_gemm": 0.2883761874999932,
+   "void at::native::vectorized_elementwise_kernel<2, at::native": 0.13727187500000332,
+   "void at::native::vectorized_elementwise_kernel<8, at::native": 0.028874187499990284,
+   "Memset (Unknown)": 0.004508124999999409,
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<": 0.06348624999999322,
+   "void at::native::vectorized_elementwise_kernel<4, at::native": 0.010015750000011453,
+   "_block_sums": 0.05427018749999385,
+   "void at::native::tensor_kernel_scan_innermost_dim<double, st": 0.026470437500005033,
+   "void at::native::(anonymous namespace)::CatArrayBatchedCopy_": 0.0030920624999940007,
+   "void (anonymous namespace)::elementwise_kernel_with_index<in": 0.003473437499993935,
+   "void at::native::elementwise_kernel<128, 2, at::native::gpu_": 0.036450812499986815,
+   "void at::native::elementwise_kernel<128, 4, at::native::gpu_": 0.016732437499985278,
+   "memset32": 0.002146187499999996,
+   "void at::native::_scatter_gather_elementwise_kernel<128, 8, ": 0.011016312499994116,
+   "_weights_of": 0.0029280624999912562,
+   "void at::native::(anonymous namespace)::CatArrayBatchedCopy<": 0.0037981250000033526,
+   "_narrow": 0.0059140000000008405,
+   "Memcpy DtoD (Device -> Device)": 0.0043301874999961,
+   "Memset (Device)": 0.008806187500002125
+  },
+  "unzip_gpu_s": 9.605200290679932,
+  "unzip_steps": 2048,
+  "slots": 680
+ }
+}

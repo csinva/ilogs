@@ -1,0 +1,430 @@
+"""EngineCoder: the ilogs coder on ilogs/engine.py instead of vLLM (v8 work, report 01b).
+
+Same container format and preprocessing as VllmCoder (minify outside, hoist, dedup, n3 cuts, frame2), with its own
+fingerprint (engine name instead of the vLLM version). Zip: every segment's rows go through the engine as a chunked
+prefill into KV slots; each row's bounds are computed on the GPU (bounds_rows_block) and copied once at the end.
+Unzip: one CUDA graph per row bucket runs a full plain step (forward of one row per active slot, logits, CDF search,
+range narrowing, token log, next input) with no host work; a segment decodes exactly one token per step, so the host
+knows when each slot frees up and refills it from the queue (longest segments first) without reading GPU state.
+"""
+import hashlib, os, time
+
+import numpy as np
+import torch
+
+from . import dedup as dedup_mod
+from . import gpu_range
+from . import vllm_coder as vc
+from .engine import Qwen3Engine, tiles_for, QPT, QZIP
+from .vllm_coder import MAGIC, _varint, _read_varint
+
+ENGINE = "ilogs-engine-0"
+PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
+
+
+def _prep_fast(logits):
+    """fused_cdf._prep without the fp32 copy of the logits: the row max of bf16 values is exact, so mx is the same."""
+    if logits.stride(-1) != 1:
+        logits = logits.contiguous()
+    return logits, logits.amax(-1).float().contiguous()
+
+
+vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its own copy of the module file)
+
+
+class EngineCoder(vc.VllmCoder):
+    def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
+                 dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
+                 spec=0, **unused):
+        from transformers import AutoTokenizer
+        if prime:
+            raise ValueError("EngineCoder: prime is not supported")
+        self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
+        if self.spec + 1 > QPT:
+            raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
+        self.budget = None
+        vc._OPT.clear(); vc._OPT.update(zn2_zip=True, zn2_unzip=True, fused_cdf=True, gpu_range=True, sparse_mask=True)
+        self.tok = AutoTokenizer.from_pretrained(model)
+        self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
+        self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions
+        per_tok = None
+        import json as _j
+        cfg = _j.load(open(os.path.join(model, "config.json")))
+        kvd = {"bf16": torch.bfloat16, "fp8": torch.float8_e4m3fn}[kv]  # fp8: k and v rounded to e4m3 in the cache (format)
+        per_tok = 2 * cfg["num_hidden_layers"] * cfg["num_key_value_heads"] * cfg["head_dim"] * torch.empty(0, dtype=kvd).element_size()
+        self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_tok * self.max_len))))
+        self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse,
+                               split_gemm=split_gemm)  # + a scratch slot for padding rows
+        self.zip_rows, self.graphs = int(zip_rows), bool(graphs)
+        self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
+                           segment=segment, start=self.start)
+        if kv != "bf16":
+            self.config["kv"] = kv
+        if fuse:
+            self.config["fuse"] = 1
+        if split_gemm:
+            self.config["gemm"] = "split"
+        if dedup == "auto":
+            dedup, dedup_near = (24, 24) if segment <= 2048 else (32, 128)
+        if dedup:
+            dedup = int(dedup); dedup_near = int(dedup_near or dedup)
+            self.config["dedup"] = (dedup, dedup_near)
+        self.dedup, self.dedup_near, self.dedup_min, self.dedup_window = dedup, dedup_near, dedup_min, int(dedup_window)
+        self.dedup_cols, self.frame2 = bool(dedup and dedup_cols), bool(frame2)
+        if self.dedup_cols:
+            self.config["copies"] = "cols"
+        if self.frame2:
+            self.config["frame"] = 2
+        self.hoist, self._hflags = int(hoist), None
+        if hoist:
+            self.config["hoist"] = 1
+        self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
+        self._graphs = {}
+        self.stats = {}
+
+    # ------------------------------------------------------------ zip
+    def compress_tokens_many(self, token_lists):
+        heads = [MAGIC + self.fp + _varint(len(t)) for t in token_lists]
+        if self.hoist:
+            flags = self._hflags or [False] * len(token_lists)
+            heads = [h + bytes([int(f)]) for h, f in zip(heads, flags)]
+            self._hflags = None
+        if self.dedup:
+            dd = [dedup_mod.dedup(t, self.segment, self.dedup, self.dedup_near, self.dedup_window) for t in token_lists]
+            dd = [(r, c) if len(r) <= (1 - self.dedup_min) * len(t) else (np.asarray(t, dtype=np.int32), c[:0])
+                  for (r, c), t in zip(dd, token_lists)]
+            blobs = [(dedup_mod.encode_copies_cols if self.dedup_cols else dedup_mod.encode_copies)(c) for _, c in dd]
+            heads = [h + _varint(len(b)) + b for h, b in zip(heads, blobs)]
+            token_lists = [r.tolist() for r, _ in dd]
+        cuts = self._n3_cuts(token_lists) if self.n3 else None
+        uniform = self.frame2 and cuts is None
+        if self.frame2:
+            heads = [h + (_varint(len(t) + 1) if uniform else b"\x00") for h, t in zip(heads, token_lists)]
+        segs, owner = [], []  # every segment's tokens, in text order
+        self.seg_counts = [0] * len(token_lists)
+        for i, tokens in enumerate(token_lists):
+            parts = [tokens[s:s + self.segment] for s in range(0, len(tokens), self.segment)] if cuts is None else \
+                [tokens[a:b] for a, b in zip(cuts[i][:-1], cuts[i][1:])]
+            for seg in parts:
+                segs.append(seg); owner.append(i); self.seg_counts[i] += 1
+        t0 = time.time()
+        lohi = self._zip_bounds(segs)
+        self.stats["zip_gpu_s"] = time.time() - t0
+        out = [bytearray(h) for h in heads]
+        for k, (i, seg) in enumerate(zip(owner, segs)):
+            enc = vc.Encoder()
+            lo, hi = lohi[k]
+            vc._native.encode_bounds(enc._state, np.ascontiguousarray(lo), np.ascontiguousarray(hi))
+            data, padding = enc.finish()
+            out[i] += (b"" if uniform else _varint(len(seg))) + _varint(8 * len(data) + padding) + data
+        return [bytes(b) for b in out]
+
+    @torch.no_grad()
+    def _zip_bounds(self, segs):
+        """[(lo, hi) int64 arrays per segment]: row p of segment [start] + seg predicts seg[p]."""
+        dev = "cuda"
+        S = self.slots
+        flat_in, flat_tg, pieces = [], [], []  # pieces: (segment index, first position, rows)
+        for k, seg in enumerate(segs):
+            if seg:
+                flat_in.append(np.asarray([self.start] + seg[:-1], dtype=np.int64)); flat_tg.append(np.asarray(seg, dtype=np.int64))
+        tin = torch.from_numpy(np.concatenate(flat_in)).to(dev) if flat_in else torch.zeros(0, dtype=torch.int64, device=dev)
+        ttg = torch.from_numpy(np.concatenate(flat_tg)).to(dev) if flat_tg else torch.zeros(0, dtype=torch.int64, device=dev)
+        lens = [len(s) for s in segs]
+        # calls of at most zip_rows rows and S - 1 segments (slot = segment index mod S never repeats within a call)
+        calls, cur, rows, nseg = [], [], 0, 0
+        for k, n in enumerate(lens):
+            a = 0
+            while a < n:
+                take = min(n - a, self.zip_rows - rows)
+                if take <= 0 or nseg >= S - 1:
+                    calls.append(cur); cur, rows, nseg = [], 0, 0
+                    continue
+                cur.append((k, a, take)); rows += take; a += take
+                if a >= n:
+                    nseg += 1
+                elif rows >= self.zip_rows:
+                    pass
+            # a segment split across calls counts once in each
+        if cur:
+            calls.append(cur)
+        lo_all = torch.empty(len(tin), dtype=torch.int64, device=dev)
+        hi_all = torch.empty_like(lo_all)
+        offs = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
+        r0 = 0
+        for call in calls:
+            M = sum(t for _, _, t in call)
+            rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=QZIP)
+            idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
+            h = self.eng.forward(tin[idx], rs, rp, tl_, qt=QZIP)
+            for c in range(0, M, 2048):
+                lg = self.eng.logits(h[c:c + 2048])
+                lo, hi = vc.bounds_rows_block(lg, ttg[idx[c:c + 2048]])
+                lo_all[idx[c:c + 2048]] = lo; hi_all[idx[c:c + 2048]] = hi
+            r0 += M
+        lo_h, hi_h = lo_all.cpu().numpy(), hi_all.cpu().numpy()
+        return [(lo_h[offs[k]:offs[k + 1]], hi_h[offs[k]:offs[k + 1]]) for k in range(len(segs))]
+
+    # ------------------------------------------------------------ unzip
+    def _decode(self, jobs):
+        """jobs: [(text index, context tokens (empty), (n, data, padding), ...)] -> {text index: [segment tokens]}."""
+        out = {}
+        if not jobs:
+            return out
+        if self.spec:
+            return self._decode_spec(jobs)
+        dev = "cuda"
+        g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
+        counts = [n for _, _, (n, _, _), *_ in jobs]
+        S = self.slots
+        st = self._state(S, dev)
+        st["stream"].fill_(-1)
+        order = sorted(range(len(jobs)), key=lambda j: -counts[j])  # longest first
+        free = list(range(S))
+        active = {}  # slot -> (stream, finish step)
+        step = 0
+        q = 0
+        t0 = time.time(); replays = 0
+        while q < len(order) or active:
+            # admit into free slots
+            adm_s, adm_g = [], []
+            while free and q < len(order):
+                j = order[q]; q += 1
+                if counts[j] == 0:
+                    continue
+                s = free.pop()
+                active[s] = (j, step + counts[j]); adm_s.append(s); adm_g.append(j)
+            if adm_s:
+                si = torch.tensor(adm_s, device=dev)
+                st["stream"][si] = torch.tensor(adm_g, device=dev)
+                st["pos"][si] = 0
+                st["tok"][si] = self.start
+            if not active:
+                break
+            # rows: the active slots, padded to a bucket with the scratch slot S
+            act = sorted(active)
+            R = self._bucket(len(act))
+            rows = act + [S] * (R - len(act))
+            gr = self._graph(R, g, st)
+            gr["row_slot"].copy_(torch.tensor(rows, device=dev))
+            until = min(f for _, f in active.values())
+            for _ in range(until - step):
+                if PROF and replays == max(counts) // 2:  # 16 steps at mid context into self.stats["prof"]
+                    from torch.profiler import profile, ProfilerActivity
+                    prof = profile(activities=[ProfilerActivity.CUDA]); prof.__enter__(); prof_end = replays + 16
+                if self.graphs:
+                    gr["graph"].replay()
+                else:
+                    gr["step"]()
+                replays += 1
+                if PROF and replays == locals().get("prof_end"):
+                    torch.cuda.synchronize(); prof.__exit__(None, None, None)
+                    agg = self.stats.setdefault("prof", {})
+                    for ev in prof.key_averages():
+                        t = getattr(ev, "device_time_total", 0) or 0
+                        if t:
+                            agg[ev.key[:60]] = agg.get(ev.key[:60], 0) + t / 1000 / 16  # ms per step
+            step = until
+            for s in [s for s, (_, f) in active.items() if f <= step]:
+                del active[s]; free.append(s)
+        torch.cuda.synchronize()
+        self.stats.update(unzip_gpu_s=time.time() - t0, unzip_steps=replays, slots=S)
+        g.check()
+        logged = g.logged()
+        for j, (i, *_rest) in enumerate(jobs):
+            out.setdefault(i, []).append(logged[j])
+        self._graphs.clear()  # graphs hold this batch's GpuRange tensors
+        return out
+
+    def _decode_spec(self, jobs, chunk=16):
+        """Speculative unzip: each step verifies D = spec n-gram drafts per active slot (one attention tile: the slot's
+        current token and its D drafts at consecutive positions). A segment advances 1 .. D + 1 tokens per step, so the host
+        replays the step graph in chunks and then reads which slots are done (one small copy per chunk)."""
+        from . import gpu_draft
+        dev = "cuda"
+        out = {}
+        g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
+        dr = gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
+        counts = [n for _, _, (n, _, _), *_ in jobs]
+        S = self.slots
+        st = self._state(S, dev)
+        st["stream"].fill_(-1)
+        order = sorted(range(len(jobs)), key=lambda j: -counts[j])
+        # logits rows (slots x (drafts + 1)) x vocabulary must stay below 2**31 elements (int32 offsets in the kernels)
+        cap = max(8, min(S, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
+        free = list(range(cap))
+        active = {}  # slot -> stream
+        q = 0
+        t0 = time.time(); replays = 0; syncs = 0
+        while q < len(order) or active:
+            adm_s, adm_g = [], []
+            while free and q < len(order):
+                j = order[q]; q += 1
+                if counts[j] == 0:
+                    continue
+                s = free.pop(); active[s] = j; adm_s.append(s); adm_g.append(j)
+            if adm_s:
+                si = torch.tensor(adm_s, device=dev)
+                st["stream"][si] = torch.tensor(adm_g, device=dev)
+                st["pos"][si] = 0
+                st["tok"][si] = self.start
+            if not active:
+                break
+            act = sorted(active)
+            R = self._bucket(len(act), cap)
+            rows = act + [S] * (R - len(act))
+            gr = self._graph_spec(R, g, st, dr)
+            gr["row_slot"].copy_(torch.tensor(rows, device=dev))
+            prof = None
+            if PROF and syncs in (4, 5, 6):
+                from torch.profiler import profile, ProfilerActivity
+                prof = profile(activities=[ProfilerActivity.CUDA]); prof.__enter__()
+            for _ in range(chunk):
+                if self.graphs:
+                    gr["graph"].replay()
+                else:
+                    gr["step"]()
+                replays += 1
+            if prof is not None:
+                torch.cuda.synchronize(); prof.__exit__(None, None, None)
+                agg = self.stats.setdefault("prof", {})
+                for ev in prof.key_averages():
+                    t = getattr(ev, "device_time_total", 0) or 0
+                    if t:
+                        k = ev.key[:60]; agg[k] = agg.get(k, 0) + t / 1000 / (3 * chunk)  # ms per step
+
+            a = torch.tensor(act, device=dev)
+            sa = st["stream"][a]
+            done = (g.n[sa] >= g.count[sa]).cpu().tolist(); syncs += 1
+            for s, d in zip(act, done):
+                if d:
+                    del active[s]; free.append(s)
+                    st["stream"][s] = -1
+        torch.cuda.synchronize()
+        self.stats.update(unzip_gpu_s=time.time() - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec)
+        g.check()
+        logged = g.logged()
+        for j, (i, *_rest) in enumerate(jobs):
+            out.setdefault(i, []).append(logged[j])
+        self._graphs.clear()
+        return out
+
+    def _graph_spec(self, R, g, st, dr):
+        key = ("spec", R)
+        if key in self._graphs:
+            return self._graphs[key]
+        dev, eng, D = "cuda", self.eng, self.spec
+        E = D + 1
+        row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
+        tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
+        tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
+        lg = torch.empty(R * E, eng.V, dtype=torch.bfloat16, device=dev)
+        drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
+        jj = torch.arange(E, device=dev)
+        hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none
+        start = torch.arange(0, R * E, E, device=dev)
+        maxp = self.max_len - 1
+
+        def step():
+            rsl = row_slot
+            s = st["stream"][rsl]
+            pos = st["pos"][rsl]
+            tok = st["tok"][rsl]
+            sc = s.clamp(min=0)
+            dr.draft(s, drafts)
+            x = torch.cat([tok[:, None], drafts], 1).reshape(-1)  # [R * E]
+            rpos = (pos[:, None].long() + jj[None]).clamp(max=maxp).to(torch.int32).reshape(-1)
+            rslot = rsl.to(torch.int32).repeat_interleave(E)
+            tiles[0].copy_(rsl.to(torch.int32)); tiles[3].copy_(pos)
+            h = eng.forward(x, rslot, rpos, tiles)
+            eng.logits(h, out=lg)
+            ok = (s >= 0) & (g.n[sc] < g.count[sc])
+            dnext = torch.cat([drafts, drafts[:, :1]], 1).reshape(-1)  # row j's draft = drafts[:, j] (last row: unused)
+            blo, bhi = vc.bounds_rows_block(lg, dnext.clamp(0, eng.V - 1))
+            nb = g.n[sc].clone()
+            acc = g.accept(start, sc, ok, hasd, blo, bhi)
+            ok2 = ok & (g.n[sc] < g.count[sc])
+            w, p = g.window(sc)
+            tokens, lo, hi = vc.decode_rows_block(lg[start + acc], w, p)
+            g.narrow(sc, ok2, lo, hi)
+            forced = torch.where(jj[None] < acc[:, None], dnext.view(R, E), tokens[:, None])  # [R, E]
+            keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
+            g.record(sc.repeat_interleave(E), (nb[:, None] + jj[None]).reshape(-1), forced.reshape(-1), keep.reshape(-1))
+            st["tok"][rsl] = torch.where(ok2, tokens, tok)
+            st["pos"][rsl] = torch.where(ok, (pos.long() + acc + ok2.long()).clamp(max=maxp).to(torch.int32), pos)
+
+        if not self.graphs:
+            self._graphs[key] = dict(step=step, row_slot=row_slot, tiles=tiles, lg=lg, drafts=drafts)
+            return self._graphs[key]
+        sm = torch.cuda.Stream(); sm.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(sm):
+            step()
+        torch.cuda.current_stream().wait_stream(sm)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            step()
+        self._graphs[key] = dict(graph=graph, step=step, row_slot=row_slot, tiles=tiles, lg=lg, drafts=drafts, hasd=hasd,
+                                 start=start, jj=jj)
+        return self._graphs[key]
+
+    def _bucket(self, n, cap=None):
+        cap = cap or self.slots
+        b = 8
+        while b < n:
+            b *= 2
+        return min(b, cap) if n <= cap else n
+
+    def _state(self, S, dev):
+        if not hasattr(self, "_st"):
+            self._st = dict(stream=torch.full((S + 1,), -1, dtype=torch.int64, device=dev),
+                            pos=torch.zeros(S + 1, dtype=torch.int32, device=dev),
+                            tok=torch.zeros(S + 1, dtype=torch.int64, device=dev))
+        return self._st
+
+    def _graph(self, R, g, st):
+        if R in self._graphs:
+            return self._graphs[R]
+        dev = "cuda"
+        eng = self.eng
+        row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
+        tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
+        tiles[1] = torch.arange(R, dtype=torch.int32, device=dev); tiles[2] = 1
+        lg = torch.empty(R, eng.V, dtype=torch.bfloat16, device=dev)
+        maxp = self.max_len - 1
+
+        def step():
+            rsl = row_slot
+            s = st["stream"][rsl]
+            pos = st["pos"][rsl]
+            tok = st["tok"][rsl]
+            tiles[0].copy_(rsl.to(torch.int32)); tiles[3].copy_(pos)
+            h = eng.forward(tok, rsl.to(torch.int32), pos, tiles)
+            eng.logits(h, out=lg)
+            sc = s.clamp(min=0)
+            ok = (s >= 0) & (g.n[sc] < g.count[sc])
+            w, p = g.window(sc)
+            tokens, lo, hi = vc.decode_rows_block(lg, w, p)
+            nb = g.n[sc].clone()
+            g.narrow(sc, ok, lo, hi)
+            g.record(sc, nb, tokens, ok)
+            st["tok"][rsl] = torch.where(ok, tokens, tok)
+            st["pos"][rsl] = torch.where(ok, (pos + 1).clamp(max=maxp), pos)
+
+        if not self.graphs:
+            self._graphs[R] = dict(step=step, row_slot=row_slot)
+            return self._graphs[R]
+        sm = torch.cuda.Stream(); sm.wait_stream(torch.cuda.current_stream())
+        # warm-up on the scratch slot only (row_slot = S, stream -1: nothing is decoded or logged)
+        with torch.cuda.stream(sm):
+            step()
+        torch.cuda.current_stream().wait_stream(sm)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            step()
+        # keep the step's buffers alive: the graph reads and writes tiles and lg in place, and a freed buffer would be
+        # handed to later allocations (the first graph runs read a row table copied into lg's old memory)
+        self._graphs[R] = dict(graph=graph, row_slot=row_slot, step=step, tiles=tiles, lg=lg)
+        return self._graphs[R]
+
+    def decompress_tokens_many(self, blobs):
+        return vc.VllmCoder.decompress_tokens_many(self, blobs)

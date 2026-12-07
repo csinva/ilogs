@@ -18,5 +18,6 @@ cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
 MODEL=${MODEL:-/data20/chandan.singh/runs/lp03_ft/pilot_2656665/merged}
 OUT=${OUT:-/data20/chandan.singh/runs/lp03_ft/prune_scan_$SLURM_JOB_ID}
 $PY -m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8} -m ilogs.finetune.prune_scan --model $MODEL --out $OUT \
-  --rounds ${ROUNDS:-16} --tokens ${TOKENS:-150000} --general-tokens ${GTOKENS:-1500000}
+  --rounds ${ROUNDS:-16} --tokens ${TOKENS:-150000} --general-tokens ${GTOKENS:-1500000} \
+  --tok-root ${TOK_ROOT:-qwen3_min}   # TOK_ROOT=qwen3_zip: validation text as the coder feeds it (report 02 Sec. 7)
 echo "end $(TZ=America/New_York date)"

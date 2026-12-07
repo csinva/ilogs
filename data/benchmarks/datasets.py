@@ -41,6 +41,13 @@ DATASETS = {
     # the same 8 slice starts, 1 MB each (data/enwik8/make_sample.py --long), kept on /data20; report 01 Sec. 1 at 1 MB
     "enwik8_long": ('<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a> (Wikipedia XML, 1 MB slices)',
                     [f"/data20/chandan.singh/data/enwik8/enwik8_{k}.xml" for k in range(8)], None),
+    # held-out data types for v9 decisions (data/benchmarks/make_heldout.py): not in the fine-tuning mix of ilogs-lm-0.0x
+    "code_long": ('Python source (numpy, sympy, pandas, networkx; held out)',
+                  [f"/data20/chandan.singh/data/heldout/code_{p}.py.txt" for p in ("numpy", "sympy", "pandas", "networkx")], None),
+    "mongo_long": ('<a href="https://www.mongodb.com/docs/atlas/sample-data/">MongoDB sample data</a> (JSON documents; held out)',
+                   [f"/data20/chandan.singh/data/mongodb_sample/collections/{c}.jsonl" for c in (
+                       "sample_airbnb.listingsAndReviews", "sample_mflix.comments", "sample_analytics.transactions",
+                       "sample_mflix.movies")], None),
 }
 MINIFIED = {f"{d}_min": d for d in ("swe_chat", "pairlogs", "pairlogs_long")}
 for _m, _d in MINIFIED.items():

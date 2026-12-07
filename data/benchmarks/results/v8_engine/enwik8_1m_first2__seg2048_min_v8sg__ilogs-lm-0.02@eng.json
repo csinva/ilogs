@@ -1,0 +1,97 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "v8sg",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 2,
+  "tokens": 536433
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.8307008743286133,
+ "slurm_job": "2662531",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "c332df46d2390efa5527a9539adcb563e61a5a1cab054354b00888428347e8c2",
+   "segments": 129,
+   "zipped": 114821,
+   "ratio": 8.706612901821096,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "bfb901e1e4b9e41b5d5a039cf2250c725951e2cc67b4907fe8c2bf973d40abba",
+   "segments": 134,
+   "zipped": 124613,
+   "ratio": 8.021105342139263,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 263,
+  "zip_s": 3.587263822555542,
+  "unzip_s": 11.359588146209717,
+  "zip_tok_per_s": 149538.20698301715,
+  "unzip_tok_per_s": 47222.92684343387,
+  "zip_mfu": 0.18144170715836258,
+  "unzip_mfu": 0.0572977878787873,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 2.3769214153289795,
+  "unzip_gpu_s": 11.216385126113892,
+  "unzip_steps": 2048,
+  "slots": 680
+ }
+}

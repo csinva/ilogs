@@ -61,6 +61,45 @@ VERSIONS = {
                                     gpu_memory_utilization=0.85,
                                     runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
                          minify=True, bench_tag="Qwen3-0.6B-Base@fp8", bench_segment=8192),
+    # ilogs-gpu-v5 with the model replaced by ilogs-lm-0.01 (report 01b Sec. 8): a 12-layer prune of Qwen3-0.6B-Base
+    # fine-tuned on agent logs plus FineWeb-Edu and healed with distillation (finetune session; kept layers in its
+    # config.json), FP8 at load as before. Plain unzip is 1.8-2.1x faster than v5 at 2,048-16,384 tokens; the ratio is
+    # lower (PairLogsLong -4 to -10%, enwik8 -15%). Dedup thresholds move to M = 48, near = 192 (better than "auto" with
+    # this model: PairLogsLong +3-4%); hoist, columnar copies, frame2 and speculative unzip (spec 8, n-gram drafter)
+    # stay. n3 pays more here than with v5 (unzip is host-bound: vLLM's scheduler is about 42% of host time), so
+    # n3 = 0.5 is the default; hyperparameters: segment (at most 8,192, the model's training length) and n3. The draft
+    # head (ilogs/gpu_head.py, coder option draft_head) is not part of v6: it cuts rounds 1.25x but costs about 3 ms per
+    # round.
+    "ilogs-gpu-v6": dict(kind="gpu", model="/data20/chandan.singh/models/ilogs-lm-0.01", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.5,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True, dedup=48, dedup_near=192,
+                                    hoist=64, dedup_cols=True, frame2=True, spec_chunk=2 ** 33,
+                                    gpu_memory_utilization=0.85,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="ilogs-lm-0.01@fp8", bench_segment=8192),
+    # ilogs-gpu-v6 with ilogs-lm-0.02 (14 layers, same recipe as 0.01; finetune job 2661480). Full benchmark against v5
+    # in the same jobs: results/v6_full (report 01b Sec. 8); ilogs-gpu-v8 runs this model without vLLM.
+    "ilogs-gpu-v7": dict(kind="gpu", model="/data20/chandan.singh/models/ilogs-lm-0.02", quantization="fp8", vllm="0.31.0",
+                         coder=dict(segment=8192, budget=16384, max_num_seqs=1024, prime=0, spec=8, drafter="c", skip_pad=True,
+                                    zn2_zip=True, zn2_unzip=True, host_batch=True, sparse_mask=True, n3=0.5,
+                                    fused_cdf=True, zip_defer=True, gpu_range=True, gpu_draft=True, dedup=48, dedup_near=192,
+                                    hoist=64, dedup_cols=True, frame2=True, spec_chunk=2 ** 33,
+                                    gpu_memory_utilization=0.85,
+                                    runtime={"compilation_config": {"max_cudagraph_capture_size": 2304}}),
+                         minify=True, bench_tag="ilogs-lm-0.02@fp8", bench_segment=8192),
+    # ilogs-gpu-v7's model and coder settings without vLLM (report 01b Sec. 9): ilogs/engine.py runs ilogs-lm-0.02 with its
+    # own Triton kernels (bf16 weights, fixed tiles, so zip, plain unzip and speculative verify compute the same bits), an
+    # FP8 KV cache, fused norms and split-K GEMMs, and ilogs/engine_coder.py runs each unzip step as one CUDA graph. Full
+    # 1 MB benchmark against v7 in the same jobs (results/v8_full): the same ratio within 0.1%, unzip 1.58x to 2.24x faster
+    # without speculation and up to 2.9x with spec3 + n3 0.5; zip 0.63x to 1.17x as fast (slower at long segments); about
+    # 2 s to start instead of vLLM's 40 s. Not the bytes of v7 (FP8 KV cache, bf16 weights). Hyperparameters: segment (at
+    # most 8,192), spec (n-gram drafts per step: 0, 2 or 3; speed only, the bytes do not change; 2 is fastest at 2,048
+    # tokens, 3 at 8,192) and n3 (0.5 by default as in v6 and v7; 0 keeps the full ratio).
+    "ilogs-gpu-v8": dict(kind="engine", model="/data20/chandan.singh/models/ilogs-lm-0.02",
+                         coder=dict(segment=8192, spec=3, n3=0.5, kv="fp8", fuse=True, split_gemm=True, kv_gb=55.0,
+                                    dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                         minify=True, bench_tag="ilogs-lm-0.02@eng", bench_segment=8192),
 }
 
 
@@ -75,5 +114,8 @@ def build(name, model_path=None):
         path = model_path or v["model"]
         lm = AutoModelForCausalLM.from_pretrained(path, dtype=getattr(torch, {"fp32": "float32"}[v["precision"]])).eval()
         return ArithmeticCoder(lm, AutoTokenizer.from_pretrained(path), **v["codec"])
+    if v["kind"] == "engine":
+        from .engine_coder import EngineCoder
+        return EngineCoder(model_path or v["model"], **v["coder"])
     from .vllm_coder import VllmCoder
     return VllmCoder(model_path or v["model"], quantization=v["quantization"], **v["coder"])
