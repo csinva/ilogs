@@ -131,6 +131,13 @@ class IntModel:
                     Gq=f.get_tensor(p + "Gq").to(dev), Gk=f.get_tensor(p + "Gk").to(dev), M=int(MS[0]), S=int(MS[1])))
             self.head = Linear(f, ["head"], dev)
             self.head16 = self.head.w.to(torch.int16) if self.metal else None
+        # MPS: exact half GEMMs on the matrix units (mps_kernels.gemm_h) where Metal 4 tensor ops compile
+        self.half = self.metal and not check and MK.lib_t() is not None
+        if self.half:
+            for p in self.layers:
+                for n in ("qkv", "o", "gu", "down"):
+                    p[n].hl = MK.HalfLin(p[n].w, MK.HOT_DIMS if n in ("qkv", "gu") else ())
+            self.head.hl = MK.HalfLin(self.head.w, MK.HOT_DIMS)
         self.TQ, self.VLIM = self.meta["TQ"], self.meta["VLIM"]
         self.t_dm, self.t_o, self.t_ff = gemm_target(DM), gemm_target(H * HD), gemm_target(FF)
 
@@ -381,7 +388,7 @@ class IntModel:
         assert pos0 + T <= cache.max_len <= self.cos.shape[0] and cache.mode == "int16"
         K = self.kern
         x = self.emb[tokens.to(self.dev)].to(I64)
-        mm = lambda X, lin: torch.matmul(X, lin.w.t())
+        mm = (lambda X, lin: MK.gemm_h(X, lin.hl)) if self.half else (lambda X, lin: torch.matmul(X, lin.w.t()))
         if self.metal and os.environ.get("XPLAT_LAYER_FUSE", "1") != "0":
             return self._forward_metal(x, cache, pos0, T, mm)
         for l, p in enumerate(self.layers):
@@ -467,6 +474,8 @@ class IntModel:
             h = hid[i:i + rows]
             if self.metal and h.shape[0] <= 8:      # int16 GEMM: half the bytes of the fp32 head (bandwidth bound)
                 out.append(MK.gemm_lin_n(h.to(torch.int16), self.head16, self.head.m, self.head.sh, int32=True))
+            elif self.half:                         # half GEMM on the matrix units (exact, mps_kernels.gemm_h)
+                out.append(MK.lin_n(MK.gemm_h(h.to(F32), self.head.hl), self.head.m, self.head.sh, int32=True))
             elif self.metal and h.shape[0] <= 32:   # matrix units from int16 weights (MPS's matmul is slow at 9-32 rows)
                 out.append(MK.lin_n(MK.gemm_sm(h.to(F32), self.head16), self.head.m, self.head.sh, int32=True))
             else:

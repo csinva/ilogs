@@ -892,3 +892,157 @@ def gemm_sm(X, W16):
     out = torch.empty((*X.shape[:-1], N), dtype=torch.float32, device=X.device)
     lib().gemm_sm(X, W16, out, M, N, K, threads=((N + 31) // 32) * 128, group_size=128)
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Half GEMMs on the GPU matrix units (Metal 4 tensor ops, MetalPerformancePrimitives matmul2d): half x half -> float
+# runs at 4.4x the MPS fp32 matmul on the M5 Max (62 vs 14 TFLOPS) and about 3x at 64 rows. Exact for the integer
+# model: half holds the integers up to 2048 exactly, every |w| <= 2048 outside a few input dims D (fixed per Linear),
+# and every |X| <= 2048 outside D except at most 3 entries per row (||X|| <= 2^12, and 4 entries above 2048 would
+# make ||X||^2 > 2^24). With K' = K + 4 |D| (rounded up to 32) columns:
+#   X . w = Xc . wc  (one half GEMM [M, K'] x [N, K']^T into fp32)
+#         + sum over the <= 3 clamped entries k of (X_k - Xc_k) w_k  (correction from an int16 copy w^T [K, N]),
+# where Xc = clamp(X, +-2048) and wc = w on the columns outside D (0 on D), and each D column k becomes 4 columns:
+# X_k = s (64 a + b), w_k = t (64 c + d) with a, b, c, d >= 0 (sign-magnitude, so |64 a| + |b| = |X_k|) as
+# [64 a s, 64 a s, b s, b s] . [64 c t, d t, 64 c t, d t] (all exact in half; 64 a, 64 c <= 4096).
+# The products of a row and a column add up in absolute value to exactly sum_k |X_k| |w_k| (|Xc_k| <= |X_k|), at most
+# ||X|| ||w|| <= 2^24, so every partial sum is an integer the fp32 accumulator holds exactly, in any order, as for the
+# fp32 GEMMs (this relies on relaxed_precision = false accumulating in fp32; test_kernels.py checks it).
+SRC_T = r"""
+#include <metal_stdlib>
+#include <metal_tensor>
+#include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
+using namespace metal;
+using namespace mpp::tensor_ops;
+
+// X fp32 [M, K] -> Xc half [M, K2] (see above; dpos[k] = index in D or -1; columns past K + 4 nD are 0), lst int
+// [M, 4]: count, then the <= 3 columns k outside D with |X_k| > 2048, lr int [M, 3]: X_k - clamp(X_k).
+// One threadgroup of 256 per row.
+kernel void split_x(device const float* X [[buffer(0)]], device half* Xc [[buffer(1)]], device int* lst [[buffer(2)]],
+                    device int* lr [[buffer(3)]], device const short* dpos [[buffer(4)]], constant long& K [[buffer(5)]],
+                    constant long& K2 [[buffer(6)]], constant long& nD [[buffer(7)]],
+                    uint m [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
+    threadgroup atomic_int cnt;
+    threadgroup int ks[4], rs[4];
+    if (tid == 0) atomic_store_explicit(&cnt, 0, memory_order_relaxed);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    device const float* x = X + (long)m * K;
+    device half* xc = Xc + (long)m * K2;
+    for (uint k = tid; k < K; k += 256) {
+        const float v = x[k];
+        const int d = dpos[k];
+        if (d >= 0) {
+            const int iv = (int)v, av = abs(iv);
+            const half s = iv < 0 ? -1.0h : 1.0h, hi = s * (half)(av & ~63), lo = s * (half)(av & 63);
+            xc[k] = 0.0h;
+            xc[K + 4 * d] = hi; xc[K + 4 * d + 1] = hi; xc[K + 4 * d + 2] = lo; xc[K + 4 * d + 3] = lo;
+            continue;
+        }
+        const float c = clamp(v, -2048.0f, 2048.0f);
+        xc[k] = (half)c;
+        if (c != v) {
+            const int i = atomic_fetch_add_explicit(&cnt, 1, memory_order_relaxed);
+            if (i < 4) { ks[i] = (int)k; rs[i] = (int)(v - c); }
+        }
+    }
+    for (uint j = K + 4 * nD + tid; j < K2; j += 256) xc[j] = 0.0h;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        const int n = min(atomic_load_explicit(&cnt, memory_order_relaxed), 3);
+        lst[m * 4] = n;
+        for (int i = 0; i < 3; i++) { lst[m * 4 + 1 + i] = i < n ? ks[i] : 0; lr[m * 3 + i] = i < n ? rs[i] : 0; }
+    }
+}
+
+// C fp32 [M, N] = Xc . wc^T (half [M, K] x [N, K], fp32 accumulation); TM x TN tiles, SG simdgroups
+#define GEMM_H(NAME, TM, TN, SG)                                                                                          \
+kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], device float* C [[buffer(2)]],              \
+                 constant int& M [[buffer(3)]], constant int& N [[buffer(4)]], constant int& K [[buffer(5)]],           \
+                 uint2 tg [[threadgroup_position_in_grid]]) {                                                           \
+    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A, dextents<int32_t, 2>(K, M));                  \
+    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(B, dextents<int32_t, 2>(K, N));                  \
+    auto tC = tensor<device float, dextents<int32_t, 2>, tensor_inline>(C, dextents<int32_t, 2>(N, M));                 \
+    constexpr auto desc = matmul2d_descriptor(TM, TN, static_cast<int>(dynamic_extent), false, true, false);            \
+    matmul2d<desc, execution_simdgroups<SG>> op;                                                                        \
+    auto mA = tA.slice(0, tg.y * TM); auto mB = tB.slice(0, tg.x * TN); auto mC = tC.slice(tg.x * TN, tg.y * TM);       \
+    op.run(mA, mB, mC);                                                                                                 \
+}
+GEMM_H(gemm_h_small, 64, 32, 2)
+GEMM_H(gemm_h_large, 64, 32, 1)
+
+// C[m, n] += sum_i lr[m, i] wT[lst[m, 1 + i], n] for the lst[m, 0] clamped entries of row m (exact: int64, |result|
+// <= 2^24 is an fp32 integer). One thread per element.
+kernel void gemm_h_fix(device float* C [[buffer(0)]], device const int* lst [[buffer(1)]], device const int* lr [[buffer(2)]],
+                       device const short* wT [[buffer(3)]], constant long& N [[buffer(4)]], uint2 p [[thread_position_in_grid]]) {
+    const uint n = p.x, m = p.y;                       // 2-D grid: no 64-bit division (emulated, slow)
+    const int c = lst[m * 4];
+    if (c == 0) return;
+    device float* cp = C + (long)m * N + n;
+    long acc = (long)*cp;
+    for (int i = 0; i < c; i++) acc += (long)lr[m * 3 + i] * (long)wT[(long)lst[m * 4 + 1 + i] * N + n];
+    *cp = (float)acc;
+}
+"""
+
+_LIB_T = None
+HALF_MAX = 2048
+HOT_DIMS = (2, 13, 35)   # input dims where the t_dm-normalized activations of Qwen3-0.6B often exceed 2048 (speed only)
+
+
+def lib_t():
+    """The tensor-op library, or None where Metal 4 / MetalPerformancePrimitives is unavailable or XPLAT_HALF=0."""
+    global _LIB_T
+    if _LIB_T is None:
+        _LIB_T = False
+        if os.environ.get("XPLAT_HALF", "1") != "0":
+            try:
+                _LIB_T = torch.mps.compile_shader(SRC_T)
+            except Exception:
+                _LIB_T = False
+    return _LIB_T or None
+
+
+class HalfLin:
+    """Weights of one Linear for gemm_h: wc half [N, K2] (see SRC_T), wT int16 [K, N], dpos int16 [K]."""
+    def __init__(self, w, hot=()):
+        N, K = w.shape
+        big = (w.abs() > HALF_MAX).any(0)
+        for d in hot:
+            if d < K:
+                big[d] = True
+        D = big.nonzero()[:, 0]
+        self.nD = int(D.numel())
+        self.K2 = (K + 4 * self.nD + 31) // 32 * 32
+        self.dpos = torch.full((K,), -1, dtype=torch.int16, device=w.device)
+        self.dpos[D] = torch.arange(self.nD, dtype=torch.int16, device=w.device)
+        wc = torch.zeros((N, self.K2), dtype=torch.float32, device=w.device)
+        wc[:, :K] = w
+        wc[:, D] = 0
+        wd = w[:, D]
+        s, a = torch.where(wd < 0, -1.0, 1.0), wd.abs()
+        hi, lo = s * (a - a % 64), s * (a % 64)
+        for j, piece in enumerate((hi, lo, hi, lo)):
+            wc[:, K + j:K + 4 * self.nD:4] = piece
+        self.wc = wc.to(torch.float16).contiguous()
+        assert bool((self.wc.float() == wc).all())
+        self.wT = w.t().to(torch.int16).contiguous()
+        self.N, self.K = N, K
+
+
+def gemm_h(X, hl):
+    """X fp32 [..., K] (integers, ||row|| <= 2^12) . w^T for the HalfLin hl -> fp32 [..., N], exact (see SRC_T)."""
+    shp = X.shape
+    X = X.reshape(-1, hl.K).contiguous()
+    M = X.shape[0]
+    L = lib_t()
+    Xc = torch.empty((M, hl.K2), dtype=torch.float16, device=X.device)
+    lst = torch.empty((M, 4), dtype=torch.int32, device=X.device)
+    lr = torch.empty((M, 3), dtype=torch.int32, device=X.device)
+    L.split_x(X, Xc, lst, lr, hl.dpos, hl.K, hl.K2, hl.nD, threads=M * 256, group_size=256)
+    C = torch.empty((M, hl.N), dtype=torch.float32, device=X.device)
+    small = M <= 256
+    sg = 2 if small else 1
+    f = L.gemm_h_small if small else L.gemm_h_large
+    f(Xc, hl.wc, C, M, hl.N, hl.K2, threads=[hl.N // 32 * 32 * sg, (M + 63) // 64, 1], group_size=[32 * sg, 1, 1])
+    L.gemm_h_fix(C, lst, lr, hl.wT, hl.N, threads=[hl.N, M, 1], group_size=[256, 1, 1])
+    return C.view(*shp[:-1], hl.N)

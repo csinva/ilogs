@@ -232,6 +232,45 @@ def test_gemm_i16(m=None):
     print(f"ok gemm_i16: {n} values equal")
 
 
+def test_gemm_h(m=None):
+    """Half GEMM on the matrix units (gemm_h) against fp64 on the CPU: real weights (layers 0 and 27, LM head) with
+    normalize outputs of random rows and rows with planted entries above 2048 (in D and outside it, up to 3 per row),
+    and all-positive rows and weights whose products add up to 0.98 .. 1 times 2^24 (an accumulator below fp32 fails)."""
+    if MK.lib_t() is None:
+        print("skip gemm_h: no Metal 4 tensor ops")
+        return
+    import intmodel as IM
+    m = m or IM.IntModel(DEV)
+    g = torch.Generator().manual_seed(9)
+    n = 0
+    lins = [(m.layers[l][k], tt, K, hot) for l in (0, 27) for k, tt, K, hot in
+            (("qkv", m.t_dm, 1024, MK.HOT_DIMS), ("o", m.t_o, 2048, ()), ("gu", m.t_dm, 1024, MK.HOT_DIMS),
+             ("down", m.t_ff, 3072, ()))] + [(m.head, m.t_dm, 1024, MK.HOT_DIMS)]
+    for lin, t, K, hot in lins:
+        hl = MK.HalfLin(lin.w, hot)
+        W = lin.w.cpu().double()
+        for M in (1, 21, 64, 300):
+            x = (torch.randint(-(1 << 30), 1 << 30, (M, K), generator=g) >> torch.randint(0, 28, (M, 1), generator=g))
+            k = torch.randint(0, K, (M, 3), generator=g)
+            x[torch.arange(M)[:, None], k] = torch.randint(1 << 33, 1 << 34, (M, 3), generator=g) * (1 - 2 * (k % 2))
+            x[:M // 2, 35] = 1 << 34
+            X, _, _ = MK.normalize(x.to(DEV), t, f32=True)
+            assert int((X.abs() > 2048).sum()) > 0
+            ref = X.cpu().double() @ W.t()
+            assert torch.equal(MK.gemm_h(X, hl).cpu().double(), ref), (K, M)
+            n += ref.numel()
+    for M, N, K in ((64, 256, 1024), (512, 1024, 3072)):    # all products >= 0, sum just under 2^24
+        X = torch.randint(100, 129, (M, K), generator=g).double()
+        X = (X * (4095 / X.norm(dim=1, keepdim=True))).floor()
+        w = X[torch.randint(0, M, (N,), generator=g)]          # w_j = some row of X: max sum ||X_i||^2 ~ 0.99 2^24
+        ref = X @ w.t()
+        assert 0.98 * 2 ** 24 < float(ref.max()) < 2 ** 24, float(ref.max()) / 2 ** 24
+        hl = MK.HalfLin(w.float().to(DEV))
+        assert torch.equal(MK.gemm_h(X.float().to(DEV), hl).cpu().double(), ref), ("positive", M, N, K)
+        n += ref.numel()
+    print(f"ok gemm_h: {n} values equal")
+
+
 def test_layer_fusion():
     """MPS layer kernels (qkv_fused, lin_u_res_norm, gu_silu_norm): forward output and KV cache equal to the unfused
     kernel path (XPLAT_LAYER_FUSE=0), prefill of 40 tokens then 6 decode steps, batch 3."""
@@ -271,5 +310,6 @@ if __name__ == "__main__":
     if DEV == "mps":
         test_idiv()
         test_gemm_i16()
+        test_gemm_h()
         test_layer_fusion()
         bench()
