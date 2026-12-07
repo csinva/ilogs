@@ -26,10 +26,9 @@ using namespace metal;
 inline long fshr(long x, long k) {            // floor(x / 2^k) for any sign (no implementation-defined >> on negatives)
     return x >= 0 ? (x >> k) : -((-x + ((1L << k) - 1)) >> k);
 }
-inline long bitlen(long m) {                   // bits of m >= 0
-    long n = 0;
-    while (m > 0) { m >>= 1; n++; }
-    return n;
+inline long bitlen(long m) {                   // bits of m >= 0 (count leading zeros of the 32-bit halves)
+    const uint hi = (uint)((ulong)m >> 32), lo = (uint)(ulong)m;
+    return hi ? 64 - (long)clz(hi) : 32 - (long)clz(lo);
 }
 inline long isqrt(long n) {                    // floor(sqrt(n)), n >= 0; the float only picks the start
     if (n <= 0) return 0;
