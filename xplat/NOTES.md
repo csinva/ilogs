@@ -199,6 +199,17 @@ sync, Python coder), not compute. (Jobs 2662493/2662511 failed: an edit dropped 
 4. **Speed** (after the report): fuse elementwise int ops on MPS (custom Metal kernel via
    `torch.mps.compile_shader`, or fewer ops in normalize/silu/requant), vectorize the Python range coder (numpy or
    a small C extension built per platform; must stay integer-only), batch more segments per lockstep step.
+   **Ideas from ilogs-gpu-v8 (main, commits f492595 / 9c37070 / 730dcee / e19d44d; read 2026-12-07)**: v8 =
+   ilogs-lm-0.02 (14-layer pruned Qwen3) on `ilogs/engine.py` (Triton kernels, fixed tiles so rows are invariant,
+   exact only on one GPU type). Its unzip step is one CUDA graph (forward + logits + CDF search + range narrowing +
+   next input; `ilogs/engine_coder.py` `_graph`), no host sync per step (segments advance 1 token/step, so the host
+   knows when each ends; one sync per batch), 170-3,700 segments per step, range coder on GPU (`ilogs/gpu_range.py`,
+   Triton port of native/range.c), two-level CDF (block sums of 512 tokens, search blocks then cumsum inside one
+   block: `fused_cdf.py`, `decode_rows_block`). H100 step ~5 ms at 680 slots (attention 59%). Plan for xplat, all
+   integer so device-exact: (a) range coder state in int64 tensors, vectorized narrowing/bit reads, no per-step
+   host sync (sync per chunk of steps); (b) two-level integer block CDF instead of the full 151k cumsum each step;
+   (c) many more segments per step (hundreds, not 64); (d) CUDA graphs on CUDA, fewer fused int64 ops on MPS/CPU;
+   (e) later: per-input vocabulary in the header (format change; v8 probe: +2-4% ratio, LM-head FLOPs /7-20).
 5. Optional: add ilogs preprocessing (minify, hoist, dedup: deterministic CPU code) in front of xzip for the ratio.
 
 ## 9. Lessons / pitfalls
