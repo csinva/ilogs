@@ -1,0 +1,254 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.92,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": "auto",
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  },
+  "hf_overrides": {
+   "sliding_window": 384,
+   "layer_types": [
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention"
+   ]
+  },
+  "attn_sink": 4,
+  "dedup_window": 384
+ },
+ "tag": "s3072w384",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": {
+  "tokens_kept": 2144375,
+  "copies": 0,
+  "copy_bytes": 0
+ },
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "segment": 3072,
+ "prime": 0,
+ "config": {
+  "model": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 3072,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "attention_config": {
+   "backend": "TRITON_ATTN"
+  },
+  "hf_overrides": {
+   "sliding_window": 384,
+   "layer_types": [
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention"
+   ]
+  },
+  "quantization": "fp8",
+  "attn_sink": 4,
+  "dedup": [
+   32,
+   128
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 59.927178144454956,
+ "slurm_job": "2660828",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "4032bfcbb90539c54537bc099535b3c3b8fa424bf19ac5c8deee0f8719fd8259",
+   "segments": 86,
+   "zipped": 103166,
+   "ratio": 9.690227400500165,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "ab011bc61968042e9e6eb8e6043a0637bd00afe9641bc93f3a15a8f6e094be6e",
+   "segments": 89,
+   "zipped": 110980,
+   "ratio": 9.006433591638134,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "71f47a2d889bf3d184e7855680798d2ebcfe3d9a9fa4d440f7315c2d73ee2d85",
+   "segments": 86,
+   "zipped": 113194,
+   "ratio": 8.832031733130732,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "2c2aea25666dae16b1d62f63fd5c2928b1fd4dca1efaaaf6c693c8801fdaad5e",
+   "segments": 87,
+   "zipped": 105117,
+   "ratio": 9.512077018940799,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "ced272002b2da53a8fb728523be9b2c65bddd59073ef5b498981c22d621d8719",
+   "segments": 91,
+   "zipped": 109154,
+   "ratio": 9.159316195466955,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "58350a2aa67544ed971d4dcebc9b120362900ca1feda7a3018146c35ecc3dd05",
+   "segments": 86,
+   "zipped": 110130,
+   "ratio": 9.068982112049396,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "68e5dcece90f70c683f815794b8b571f17b1ea83321032bb65d27a7412712946",
+   "segments": 89,
+   "zipped": 106006,
+   "ratio": 9.428768182933041,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "52ca6ca1e5f16ce3242b1fe414e90398ce717bd27dd0c911662bae0318881120",
+   "segments": 87,
+   "zipped": 110125,
+   "ratio": 9.080590238365494,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 701,
+  "zip_s": 20.954120635986328,
+  "unzip_s": 56.13262724876404,
+  "zip_tok_per_s": 102336.67340433647,
+  "unzip_tok_per_s": 38201.935400185925,
+  "zip_mfu": 0.12416987672922525,
+  "unzip_mfu": 0.046352196643299405,
+  "roundtrip": true
+ }
+}
