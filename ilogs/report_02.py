@@ -418,6 +418,10 @@ its small overhead.{pil_leak}</p>
     P = ov["params"]
     G = b.get("general", {"rows_raw": 1, "rows_kept": 1, "tokens": 0})
     G_ov = sum(1 for x in ov["flagged"] if x["source"] == "fineweb_edu")
+    WA0 = json.loads((AL / "results" / "wikipedia_audit_before.json").read_text())  # audit_wikipedia.py before / after the 2026-12-07 filter
+    WA1 = json.loads((AL / "results" / "wikipedia_audit.json").read_text())
+    WA_TXT = ("from_wikipedia", "uses_material", "retrieved_from", "licence_note", "other_attribution")
+    wa_tr = lambda r, ks: sum(r["status_by_kind"].get(k, {}).get("train", 0) for k in ks)
 
     return compact(f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Fine-tuning Qwen for log compression</title><link rel=stylesheet href="theme.css">
@@ -518,15 +522,23 @@ repositories and files, common code and log lines. After the exclusion, {max_lef
 <tr><th>evaluation set</th><th>files</th><th>fingerprints</th><th>boilerplate</th><th>found before</th><th>sessions excluded</th><th>left after</th></tr>{''.join(rows6)}</table></div>
 
 <h3 id=sec-3-6>3.6 General text</h3>
-<p>Round 3 mixes <a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu">FineWeb-Edu</a> (ODC-By 1.0) into training at 20% of the tokens, so the coder keeps its general text model. {G["rows_kept"]:,} pages ({G["tokens"] / 1e9:.2f}B tokens) remain after dropping {G["rows_raw"] - G["rows_kept"]:,} Wikipedia and mirror pages by URL and {G_ov:,} pages that overlap the evaluation data; the pilot samples {GEN_CAP / 1e9:.2f}B tokens.</p>
+<p>Round 3 mixes <a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu">FineWeb-Edu</a> (ODC-By 1.0) into training at 20% of the tokens, so the coder keeps its general text model. {G["rows_kept"]:,} pages ({G["tokens"] / 1e9:.2f}B tokens) remain after dropping {G["rows_raw"] - G["rows_kept"]:,} pages from Wikipedia, its sister projects and its mirrors (by URL or attribution text) and {G_ov:,} pages that overlap the evaluation data; the pilot samples {GEN_CAP / 1e9:.2f}B tokens.</p>
 <details class=more><summary>How Wikipedia is kept out</summary><p>To keep the coder from losing its general text model, round 3 mixes general text into training at 20% of the tokens. The source is FineWeb-Edu
 (<a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu">HuggingFaceFW/fineweb-edu</a>, ODC-By 1.0, which allows commercial use): web pages
 that a classifier rated as educational, a filtered subset of Common Crawl. 4 of the 14 shards of its 10B-token sample were downloaded
 ({G["rows_raw"]:,} pages). Wikipedia is a report 01 test set (enwik8), so it is kept out in two steps: <code>build.py</code> drops the
-{G["rows_raw"] - G["rows_kept"]:,} pages ({(G["rows_raw"] - G["rows_kept"]) / G["rows_raw"]:.1%}) whose URL is on Wikipedia or one of its mirrors, and the
+{G["rows_raw"] - G["rows_kept"]:,} pages ({(G["rows_raw"] - G["rows_kept"]) / G["rows_raw"]:.1%}) whose URL is on Wikipedia, a Wikimedia sister project or one of about 50 mirrors and forks, or whose text credits Wikipedia, and the
 overlap check of <a href="#sec-3-5">Sec. 3.5</a> runs on the rest without the boilerplate exemption (a sentence quoted from Wikipedia on many web pages
 would otherwise count as boilerplate); it drops {G_ov:,} more pages. {G["rows_kept"]:,} pages ({G["tokens"] / 1e9:.2f}B tokens) remain; the pilot samples
-{GEN_CAP / 1e9:.2f}B tokens of them, 0.25 times its agent-log tokens. FineWeb-Edu is not counted in the agent-log tables (<a href="#tab-2">Tables 2</a> to <a href="#tab-5">5</a>).</p></details>
+{GEN_CAP / 1e9:.2f}B tokens of them, 0.25 times its agent-log tokens. FineWeb-Edu is not counted in the agent-log tables (<a href="#tab-2">Tables 2</a> to <a href="#tab-5">5</a>).</p>
+<p>Audit (<code>data/agent_logs/audit_wikipedia.py</code>, 2026-12-07). The first URL filter left {wa_tr(WA0, WA_TXT[:4]):,} training pages with Wikipedia text markers
+("From Wikipedia, the free encyclopedia", "uses material from the Wikipedia article", "Retrieved from" a Wikipedia URL, the CC BY-SA note), mostly copies on
+mirrors (thefullwiki, wiki-offline, mashpedia) and Wikimedia sister projects. A wider check found about 1,600 more under other attributions (Wikia imports with
+"Creative Commons Licensed content from Wikipedia", "Wikipedia contributors") and about 1,500 on mirrors without attribution (wikivisually, kidzsearch, zxc.wiki,
+wikien*.appspot, unionpedia and others among the top 300 wiki-like hosts). After the filter, {WA1["pages"]:,} pages remain and {wa_tr(WA1, WA_TXT):,} training pages carry
+any of these markers. The {WA1["counts"].get("host", 0):,} pages left on wiki-like hosts are other sites (Conservapedia, wikiHow, Investopedia, Fandom wikis), and
+{WA1["counts"].get("wiki_link", 0):,} pages only link to Wikipedia. Runs before 2026-12-07 (the pilot, the healing runs of <a href="#sec-6-10">Sec. 6.10</a> and the draft heads of
+<a href="#sec-6-11">Sec. 6.11</a>) used the earlier filter, with about 0.2% of FineWeb pages copied from Wikipedia; the 12-layer runs use the new one.</p></details>
 
 {tokonly_section()}
 <h2 id=sec-4>4. Fine-tuning pipeline</h2>
@@ -827,7 +839,7 @@ def tokonly_section():
         else:
             rows += f'<tr><td><a href="{url}">{name}</a></td><td style="text-align:left">{html.escape(kind)}</td><td style="text-align:left">{html.escape(lic)}</td><td colspan=6>being tokenized</td></tr>'
     return f"""<h3 id=sec-3-7>3.7 Logs for tokenizer decisions only</h3>
-<p>{len(C.TOKENIZER_ONLY)} more openly licensed log datasets from the candidate list, smallest first, were downloaded, converted with <code>build.py</code> and tokenized
+<p>{len(C.TOKENIZER_ONLY)} more openly licensed log datasets from the candidate list ({done} done so far), smallest first, are downloaded, converted with <code>build.py</code> and tokenized
 like the corpus, but they are <b>not in the training mix</b>: they live under <code>tokens/qwen3_min_tokonly/</code>, which no training script lists. They are meant for
 decisions on pruning and extending the vocabulary (<a href="#sec-6-3-2">Sec. 6.3.2</a>, <a href="#sec-6-3-3">6.3.3</a>); each source has a token-id frequency count
 (<code>counts.npy</code>, after exact deduplication). So far {done} of {len(C.TOKENIZER_ONLY)} are tokenized: {tot_raw / 1e9:,.0f} GB downloaded, {tot_t / 1e9:,.1f}B tokens (<a href="#tab-26">Table 26</a>).
