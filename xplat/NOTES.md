@@ -173,6 +173,30 @@ H100 job 2662528 also: gemm check 0 mismatches (numpy, torch-cpu, torch-cuda), s
 tests ok incl. test_deferred_redo on CUDA. Unzip is ~110 ms/step everywhere: per-step overhead (kernel count, host
 sync, Python coder), not compute. (Jobs 2662493/2662511 failed: an edit dropped `enroot create`; fixed 020cdea.)
 
+## 7c. Bench (step 2) and speed work (step 4), 2026-12-07 (verified)
+
+Bench (`bench_xplat.py`, results `xplat/results/bench/<machine>_<device>/`): linux_cuda (slurm 2662620), mac_mps,
+mac_cpu complete: 4 sets x S 256/512/1024, every compressed file byte-identical across the three, every round trip
+ok; cross-decode on Mac: all identical. Ratios (S = 256/512/1024): loghub 7.30/10.46/14.32, swe_chat 6.43/7.13/7.86,
+pairlogs 8.25/9.50/11.15, enwik8 8.15/8.81/9.21. linux_cpu: 16 cores far too slow (loghub S=512 unzip 3,045 s);
+rerun as slurm 2662960 (64 cores, S 256/512 only, results land in the Linux worktree uncommitted; collect later).
+The user asked (2026-12-07 ~13:30 ET) to stop ssh for now and work on the Mac only; Mac commits are local until
+pushed (`git push linux xplat:xplat-mac`, then `git merge --ff-only xplat-mac` in the worktree).
+
+Speed (all exact, same logits/bounds hash, all tests ok on Mac CPU + MPS); MPS step at B = 64 (`prof_fast.py`):
+- 441 ms (original, split attention): attention was 76-88% of the forward at B = 64, because every step converted
+  the whole int16 KV cache to int64 and fp32 halves.
+- 135 ms: attention mode `cf32`: cache kept as fp32 K (exact, |k| < 2^15) and V halves (Vh, Vl); Q cut in three
+  5-bit pieces (partial sums < 351 * 2^15 < 2^24); P in 8-bit halves against Vh / Vl in 512-key blocks. Default on
+  cpu and mps; cuda still f64 (cf32 untimed there). Cost: KV memory 344 KB/token (3x int16).
+- 100 ms: Metal kernel for `normalize` (mps_kernels.py, Metal `long` arithmetic, exact; 169 calls per forward
+  replaced ~90 torch ops each).
+- 64 ms (994 tokens/s; 1,124 at B = 128): Metal exact `idiv` (no fp32 guess) and cached kernel parameter tensors.
+- xfast.py (vectorized range decoder + division-free CDF search): exact, but search + take cost < 5 ms anyway.
+- B = 256 collapses (6.4 s/step) from memory: xzip now caps batches by XPLAT_KV_GB (default 16).
+- t8k MPS unzip 64.1 -> 17.6 s (S = 512), 136.7 -> 36.7 s (S = 1024). CPU: step 654 -> 464 ms at B = 64.
+Next: fused Metal kernels for qk_norm + RoPE, silu_mul, requant / lin epilogues, softmax; time cf32 on CUDA.
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
