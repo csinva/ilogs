@@ -1,5 +1,5 @@
 {
- "note": "Mac M5 Max, MPS, torch 2.15: one unzip step (forward + logits + CDF search + range decoder) at batch 64 with 256 tokens of context, mean of 8 steps (xplat/prof_fast.py mps 64); CPU rows the same on the Mac CPU. Every change keeps the logits/bounds hash and passes test_int.py tests. Steps from 0ed9f50 on were measured while the Mac CPU bench ran on the same machine (the CPU side of MPS dispatch is shared), so they are upper bounds; mps_b128_ms is the same at batch 128.",
+ "note": "Mac M5 Max, MPS, torch 2.15: one unzip step (forward + logits + CDF search + range decoder) at batch 64 with 256 tokens of context, mean of 8 steps (xplat/prof_fast.py mps 64); CPU rows the same on the Mac CPU. Every change keeps the logits/bounds hash and passes test_int.py tests. Steps from 0ed9f50 on were measured while the Mac CPU bench ran on the same machine (the CPU side of MPS dispatch is shared), so they are upper bounds; mps_b128_ms is the same at batch 128. Steps from fbd06a0 on: quiet machine, measured right after each commit (re-measured at 779533c: B=64 15.6 ms, B=128 22.0 ms; run-to-run spread ~0.5 ms).",
  "steps": [
   {
    "change": "start: split attention (whole cache converted every step)",
@@ -83,6 +83,34 @@
    "mps_forward_ms": 19.8,
    "mps_b128_ms": 38.2,
    "cpu_ms": 149.2
+  },
+  {
+   "change": "exact half GEMMs on the GPU matrix units (Metal 4 tensor ops)",
+   "commit": "fbd06a0",
+   "mps_ms": 18.1,
+   "mps_forward_ms": 15.8,
+   "mps_b128_ms": 25.3
+  },
+  {
+   "change": "half-GEMM split in the normalize kernels, fix in the epilogues",
+   "commit": "f8b0bc8",
+   "mps_ms": 16.6,
+   "mps_forward_ms": 14.3,
+   "mps_b128_ms": 23.5
+  },
+  {
+   "change": "decode attention v4 (fp32 P.V, a simdgroup per key)",
+   "commit": "d561916",
+   "mps_ms": 16.0,
+   "mps_forward_ms": 13.7,
+   "mps_b128_ms": 22.3
+  },
+  {
+   "change": "GEMM tiles for N <= 1024",
+   "commit": "4d7922b",
+   "mps_ms": 15.1,
+   "mps_forward_ms": 12.8,
+   "mps_b128_ms": 21.9
   }
  ],
  "mps_tokens_per_s": {
