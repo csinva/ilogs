@@ -53,6 +53,58 @@ def test_idiv():
     print(f"ok idiv: {5 * n} quotients equal")
 
 
+def _tables():
+    """rope / sigmoid tables and one gain vector from the model file, plus a stand-in `self` for the IntModel methods
+    (run on CPU as the reference)."""
+    from types import SimpleNamespace
+    from safetensors import safe_open
+    import intmodel as IM
+    path = os.environ.get("ILOGS_INT_MODEL", os.path.expanduser("~/ilogs-xplat/models/ilogs-int-v1")) + "/model.safetensors"
+    with safe_open(path, "pt") as f:
+        import json
+        meta = json.loads(f.metadata()["ilogs"])
+        ns = SimpleNamespace(cos=f.get_tensor("rope.cos"), sin=f.get_tensor("rope.sin"), sig=f.get_tensor("tab.sig").long(),
+                             TQ=meta["TQ"], generic=True, check=False)
+        Gs = [f.get_tensor("l0.Gq"), f.get_tensor("l0.Gk"), f.get_tensor("l13.Gq")]
+    return IM, ns, Gs
+
+
+def test_qk_rope():
+    IM, ns, Gs = _tables()
+    g = torch.Generator().manual_seed(2)
+    saved, O._mk = O._mk, None
+    n = 0
+    try:
+        for B, T, pos0 in ((3, 1, 0), (5, 1, 517), (2, 37, 0), (1, 9, 1000), (4, 1, 32767)):
+            for scale in (3, 12, 20, 31):
+                qkv = torch.randint(-(1 << scale), 1 << scale, (B, T, 4096), generator=g)
+                qkv[0, 0, :128] = 0
+                for off, h, G in ((0, 16, Gs[0]), (2048, 8, Gs[1]), (0, 16, Gs[2])):
+                    ref = IM.IntModel.qk_norm(ns, qkv[..., off:off + 128 * h].reshape(B, T, h, 128), G, pos0)
+                    dev = MK.qk_rope(qkv.to("mps"), off, h, G.to("mps"), ns.cos.to("mps"), ns.sin.to("mps"), pos0, ns.TQ)
+                    assert torch.equal(dev.cpu(), ref), (B, T, pos0, scale, off)
+                    n += ref.numel() // 128
+    finally:
+        O._mk = saved
+    print(f"ok qk_rope: {n} heads equal")
+
+
+def test_silu_mul():
+    IM, ns, _ = _tables()
+    g = torch.Generator().manual_seed(3)
+    F = 3072
+    n = 0
+    for scale in (4, 10, 16, 22, 28):
+        gu = torch.randint(-(1 << scale), 1 << scale, (19, 2 * F), generator=g)
+        gu[0, :70] = torch.arange(-35, 35) * 64        # table knots and the 1024 clamp
+        gu[1, :F] = torch.arange(F) * 64 - 98304
+        ref = IM.IntModel.silu_mul(ns, gu[:, :F], gu[:, F:])
+        dev = MK.silu_mul(gu.to("mps"), ns.sig.to("mps"))
+        assert torch.equal(dev.cpu(), ref), scale
+        n += ref.numel()
+    print(f"ok silu_mul: {n} values equal")
+
+
 def bench():
     x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
@@ -66,4 +118,6 @@ def bench():
 if __name__ == "__main__":
     test_normalize()
     test_idiv()
+    test_qk_rope()
+    test_silu_mul()
     bench()

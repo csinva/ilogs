@@ -134,4 +134,7 @@ def unzip_tokens(model, streams, lens, S=None, batch=64, start=151643):
             raise ValueError("code outside the interval: wrong model or corrupt data")
         tl = toks.cpu().tolist()
         out += [tl[i][:ln[i]] for i in range(B)]
+        del cache, dec
+        if model.dev.type == "mps":
+            torch.mps.empty_cache()
     return out

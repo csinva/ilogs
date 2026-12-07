@@ -23,6 +23,7 @@ try:
     from . import intops as O
 except ImportError:  # run as a script from xplat/
     import intops as O
+MK = O._mk  # mps_kernels or None
 
 MODEL_DIR = os.environ.get("ILOGS_INT_MODEL", "/data20/chandan.singh/models/ilogs-int-v1")
 L, H, HK, HD, DM, FF, V = 28, 16, 8, 128, 1024, 3072, 151936
@@ -102,6 +103,7 @@ class IntModel:
         # same logits hash. CUDA keeps f64 until cf32 is timed there.
         self.attn = attn or ("f64" if self.dev.type == "cuda" else "cf32")
         self.attn_elems = attn_elems
+        self.metal = O._mk is not None and O._mk.enabled(self.dev) and not check   # fused Metal kernels (same integers)
         self.stat = dict(max_acc=0, max_qk=0, max_pv=0, v_sat=0, res_sat=0, max_res=0)
         dev = self.dev
         with safe_open(path, "pt") as f:
@@ -323,8 +325,12 @@ class IntModel:
         for l, p in enumerate(self.layers):
             X, _, _ = O.normalize(x, self.t_dm, self.generic)
             qkv = self.lin_n(X, p["qkv"])
-            q = self.qk_norm(qkv[..., :H * HD].reshape(B, T, H, HD), p["Gq"], pos0)
-            k = self.qk_norm(qkv[..., H * HD:H * HD + HK * HD].reshape(B, T, HK, HD), p["Gk"], pos0)
+            if self.metal:
+                q = MK.qk_rope(qkv, 0, H, p["Gq"], self.cos, self.sin, pos0, self.TQ)
+                k = MK.qk_rope(qkv, H * HD, HK, p["Gk"], self.cos, self.sin, pos0, self.TQ)
+            else:
+                q = self.qk_norm(qkv[..., :H * HD].reshape(B, T, H, HD), p["Gq"], pos0)
+                k = self.qk_norm(qkv[..., H * HD:H * HD + HK * HD].reshape(B, T, HK, HD), p["Gk"], pos0)
             v = qkv[..., H * HD + HK * HD:]
             if self.check:
                 self.stat["v_sat"] += int((v.abs() > self.VLIM).sum())
@@ -337,7 +343,7 @@ class IntModel:
             x = self._res(x + self.lin_u(o, self.t_o, p["o"]))
             X, _, _ = O.normalize(x, self.t_dm, self.generic)
             gu = self.lin_n(X, p["gu"])
-            h = self.silu_mul(gu[..., :FF], gu[..., FF:])
+            h = MK.silu_mul(gu, self.sig) if self.metal else self.silu_mul(gu[..., :FF], gu[..., FF:])
             x = self._res(x + self.lin_u(h, self.t_ff, p["down"]))
         cache.len = pos0 + T
         X, _, _ = O.normalize(x, self.t_dm, self.generic)

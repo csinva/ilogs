@@ -61,11 +61,30 @@ def segments(ids, S):
     return [ids[i:i + S] for i in range(0, len(ids), S)]
 
 
+def kv_budget(dev):
+    """KV cache budget in bytes: XPLAT_KV_GB if set, else 16 GiB, and on MPS at most 30% of the Metal working set
+    (unified memory also holds the model, the step temporaries and the allocator's cached blocks; 16 GiB of cf32
+    cache ran out of memory on a 48 GB M5 Max at S=1024)."""
+    if os.environ.get("XPLAT_KV_GB"):
+        return float(os.environ["XPLAT_KV_GB"]) * (1 << 30)
+    b = 16.0 * (1 << 30)
+    if dev.type == "mps":
+        b = min(b, 0.3 * torch.mps.recommended_max_memory())
+    return b
+
+
+def free_cache(dev):
+    if dev.type == "mps":
+        torch.mps.empty_cache()
+    elif dev.type == "cuda":
+        torch.cuda.empty_cache()
+
+
 def kv_batch(model, T, batch):
-    """Cap the batch so the KV cache of B segments of T tokens fits XPLAT_KV_GB (default 16) GB. The batch never
-    changes the bytes (segments are independent), only speed and memory."""
+    """Cap the batch so the KV cache of B segments of T tokens fits kv_budget(). The batch never changes the bytes
+    (segments are independent), only speed and memory."""
     per_token = 28 * 1024 * (12 if model.attn == "cf32" else 4)
-    budget = float(os.environ.get("XPLAT_KV_GB", "16")) * (1 << 30)
+    budget = kv_budget(model.dev)
     return max(1, min(batch, int(budget // (max(T, 1) * per_token))))
 
 
@@ -99,6 +118,8 @@ def zip_segments(model, segs, batch=64):
             for _ in s:
                 e.encode(lo_all[k], hi_all[k]); k += 1
             streams.append(e.finish())
+        del hid
+        free_cache(model.dev)
     return streams
 
 
