@@ -1,0 +1,445 @@
+"""Render reports/03_xcompatibility.html (the cross-platform bit-exact compressor, format ilogs-int-v1) from the xplat
+results, then rebuild reports/index.html.
+
+Inputs (all in xplat/results/): bench/<machine>_<device>/{env,<set>,cross}.json (xplat/bench_xplat.py),
+ratio_int_v1.json (test_int.py ratio), retime_t8k.json (step 1 timings), costs.json (job list for the cost section);
+and report 01's data/benchmarks/results/timing/<set>.json for the reference ratios.
+    python3 xplat/report_03.py
+"""
+import glob, html, json, math, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+RES = os.path.join(HERE, "results")
+OUT = os.path.join(ROOT, "reports", "03_xcompatibility.html")
+E = html.escape
+SETS = ["loghub-10k", "swe_chat-10k", "pairlogs-10k", "enwik8-10k"]
+SET_NAME = {"loghub-10k": '<a href="https://github.com/logpai/loghub">Loghub</a>',
+            "swe_chat-10k": '<a href="https://huggingface.co/datasets/SALT-NLP/SWE-chat">SWE-chat</a>',
+            "pairlogs-10k": '<a href="https://huggingface.co/datasets/zanwenfu/PairLogs">PairLogs</a>',
+            "enwik8-10k": '<a href="https://mattmahoney.net/dc/textdata.html">enwik8</a>'}
+DEVS = [("linux_cpu", "Linux CPU"), ("linux_cuda", "Linux H100"), ("mac_cpu", "Mac CPU"), ("mac_mps", "Mac GPU (MPS)")]
+SS = [256, 512, 1024]
+EXPECT = dict(model="db4acf6b5ee0b39603d86a9bf871a3acf3567ebc8c6d79d9fc529693e64704e3",
+              logits="87f026f511ccc79bae769d5b82a665d802fd2092548c2f5086bf3852b369586c",
+              bounds="fd5e02b4d8bbe1465675106966abe6f696b768682f8a9e3fff2261cbfe0c31d9")
+REFS = [("Qwen3-0.6B", "ilogs, float Qwen3-0.6B, whole file"), ("paq8px -8LT", "paq8px -8LT"),
+        ("brotli -q11", "brotli -11"), ("xz -9e", "xz -9e")]
+QWEN = '<a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>'
+
+
+def jload(p):
+    return json.load(open(p)) if os.path.exists(p) else None
+
+
+def load():
+    b = {}
+    for d, _ in DEVS:
+        dd = os.path.join(RES, "bench", d)
+        b[d] = dict(env=jload(os.path.join(dd, "env.json")), cross=jload(os.path.join(dd, "cross.json")) or {},
+                    sets={s: jload(os.path.join(dd, f"{s}.json")) for s in SETS})
+    refs = {}
+    for s in SETS:
+        t = jload(os.path.join(ROOT, "data", "benchmarks", "results", "timing", f"{s}.json"))
+        if not t:
+            continue
+        raw = sum(r["bytes"] for r in t["rows"])
+        refs[s] = {k: raw / sum(r[k]["bytes"] for r in t["rows"]) for k, _ in REFS if all(k in r for r in t["rows"])}
+    return b, refs, jload(os.path.join(RES, "ratio_int_v1.json")), jload(os.path.join(RES, "retime_t8k.json")), \
+        jload(os.path.join(RES, "costs.json")) or []
+
+
+def row(b, d, s, S):
+    x = b[d]["sets"].get(s)
+    return x and x["rows"].get(str(S))
+
+
+def dd(x, ref, fmt="{:+.2f}", lower_better=False):
+    """Diff in parentheses: blue (pos) when better, red (neg) when worse."""
+    d = x - ref
+    g = -d if lower_better else d
+    cls = "pos" if g > 0 else "neg" if g < 0 else ""
+    return f' <span class="dd {cls}">({fmt.format(d) if abs(d) > 1e-12 else "0"})</span>'
+
+
+def gmean(v):
+    return math.exp(sum(math.log(x) for x in v) / len(v)) if v else float("nan")
+
+
+def ok(x):
+    return '<span class=ok>yes</span>' if x else '<b class=neg>NO</b>'
+
+
+def tm(x):
+    return "" if x is None else f"{x:.0f}" if x >= 100 else f"{x:.1f}"
+
+
+# ---------------------------------------------------------------------------------------------- figure
+def fig_steps(rt):
+    """Horizontal bars: MPS decode step time per change (B = 1 and B = 4), hover = numbers."""
+    h = rt["mps_step_ms_history"]
+    W, L, R, bh, gap = 640, 300, 60, 11, 10
+    H = 20 + len(h) * (2 * bh + gap) + 24
+    mx = max(max(x["B1"], x["B4"]) for x in h)
+    X = lambda v: L + v / mx * (W - L - R)
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="MPS decode step time per change" '
+         f'style="max-width:{W}px;font:12px system-ui,sans-serif">']
+    for t in range(0, int(mx) + 1, 100):
+        o.append(f'<line x1="{X(t):.1f}" y1="12" x2="{X(t):.1f}" y2="{H - 22}" stroke="var(--track)"/>'
+                 f'<text x="{X(t):.1f}" y="{H - 8}" text-anchor="middle" fill="var(--text-3)">{t} ms</text>')
+    y = 16
+    for i, x in enumerate(h):
+        o.append(f'<text x="{L - 8}" y="{y + bh + 4}" text-anchor="end" fill="var(--text-1)">{i + 1}. {E(x["change"][:44])}</text>')
+        for k, col in (("B1", "var(--bar)"), ("B4", "var(--text-3)")):
+            tip = f'{x["change"]}: {x[k]} ms per step at batch {k[1]}'
+            o.append(f'<g><title>{E(tip)}</title><rect x="{L}" y="{y}" width="{X(x[k]) - L:.1f}" height="{bh}" fill="{col}" rx="2"/>'
+                     f'<text x="{X(x[k]) + 4:.1f}" y="{y + bh - 1}" fill="var(--text-2)">{x[k]}</text></g>')
+            y += bh
+        y += gap
+    o.append("</svg>")
+    return "".join(o)
+
+
+# ---------------------------------------------------------------------------------------------- tables
+def tab_gemm(b):
+    rows = []
+    for d, name in DEVS:
+        e = b[d]["env"]
+        if not e:
+            rows.append(f"<tr><td>{name}</td><td colspan=4 class=note>pending</td></tr>")
+            continue
+        for k, g in e["gemm"].items():
+            bad = g["mismatches"]
+            rows.append(f"<tr><td>{name}</td><td>{E(k)}</td><td>{g['outputs']:,}</td>"
+                        f"<td>{'<b class=neg>' + str(bad) + '</b>' if bad else '0'}</td><td>{g['control_2_27_mismatches']:,}</td></tr>")
+    return ("<table id=tab-1><caption><b>Table 1.</b> fp32 GEMM exactness on integer matrices whose row L2 norms multiply to at most "
+            "2<sup>24</sup> (<code>xplat/gemm_exact_check.py</code>): outputs that differ from the int64 reference, over 6 shapes "
+            "&times; 2 weight kinds (about 10M outputs per backend). The control column uses 8&times; the bound (2<sup>27</sup>) and "
+            "must fail, which shows the check can detect errors. Red = not exact.</caption>"
+            "<tr><th>machine</th><th>backend</th><th>outputs</th><th>mismatches at 2<sup>24</sup></th><th>control 2<sup>27</sup></th></tr>"
+            + "".join(rows) + "</table>")
+
+
+def tab_hash(b):
+    rows = []
+    for d, name in DEVS:
+        e = b[d]["env"]
+        if not e:
+            rows.append(f"<tr><td>{name}</td><td colspan=7 class=note>pending</td></tr>")
+            continue
+        h, t = e["hash"], e["tests"]
+        n_ok = sum(v["ok"] is True for v in t.values())
+        fails = [k for k, v in t.items() if v["ok"] is not True]
+        env = e["env"]
+        rows.append(f"<tr><td>{name}</td><td>{E(env.get('gpu') or env['cpu'])}</td><td>{E(h['torch'])}</td><td>{E(h['attn'])}</td>"
+                    f"<td><code>{h['logits_sha256'][:12]}</code> {ok(h['logits_sha256'] == EXPECT['logits'])}</td>"
+                    f"<td><code>{h['bounds_sha256'][:12]}</code> {ok(h['bounds_sha256'] == EXPECT['bounds'])}</td>"
+                    f"<td>{ok(h['decode_equals_prefill'])}</td>"
+                    f"<td>{n_ok} / {len(t)}{(' <b class=neg>' + E(', '.join(fails)) + '</b>') if fails else ''}</td></tr>")
+    return ("<table id=tab-2><caption><b>Table 2.</b> The integer model on each machine (<code>bench_xplat.py env</code>): sha256 of the "
+            "int32 logits and of the CDF bounds of a fixed 3 &times; 96 token input (yes = equal to the expected value), whether "
+            "token-by-token decoding gives the same logits as one prefill, and the unit tests of <code>test_int.py</code> passed "
+            "(bounds, prefill = decode, batch invariance, attention paths, CDF, deferred-check redo, self test). Attention: f64 = "
+            "fp64 matmuls, split = 8-bit halves in fp32 (no fp64 on MPS).</caption>"
+            "<tr><th>machine</th><th>hardware</th><th>torch</th><th>attention</th><th>logits sha256</th><th>bounds sha256</th>"
+            "<th>decode = prefill</th><th>tests</th></tr>" + "".join(rows) + "</table>")
+
+
+def tab_cost(ri):
+    names = {"enwik8": "enwik8 (Wikipedia XML)", "agent_json": "agent logs (PairLogs, SWE-chat JSONL)"}
+    rows = []
+    for k, r in ri.items():
+        rows.append(f"<tr><td>{names.get(k, k)}</td><td>{r['tokens']:,}</td><td>{r['float_bits_per_token']:.5f}</td>"
+                    f"<td>{r['int_bits_per_token']:.5f}{dd(r['int_bits_per_token'], r['float_bits_per_token'], '{:+.5f}', lower_better=True)}</td>"
+                    f"<td>{-r['cost_percent']:+.3f}%</td><td>{r['kl_bits_per_token']:.5f}</td><td>{r['argmax_flips']:.1%}</td></tr>")
+    return ("<table id=tab-3><caption><b>Table 3.</b> What the integer model costs in compression, measured through the coder's CDF on "
+            "10 segments of 1,024 tokens per row (<code>test_int.py ratio</code>): bits per token of the fp32 Hugging Face model (reference) and "
+            "of the integer model (diff in parentheses; higher bits = worse), the implied ratio change, the KL divergence between the "
+            "two next-token distributions, and how often their argmax differs.</caption>"
+            "<tr><th>text</th><th>tokens</th><th>fp32 bits/token</th><th>integer bits/token</th><th>ratio change</th>"
+            "<th>KL bits/token</th><th>argmax differs</th></tr>" + "".join(rows) + "</table>")
+
+
+def agree(b, s, S):
+    """(ratio, n devices with this set and S, n whose combined sha256 equals the first one's, all round trips ok)"""
+    rs = [row(b, d, s, S) for d, _ in DEVS]
+    rs = [r for r in rs if r]
+    if not rs:
+        return None
+    return rs[0]["ratio"], len(rs), sum(r["sha256"] == rs[0]["sha256"] for r in rs), all(r["roundtrip"] for r in rs)
+
+
+def tab_ratio(b, refs):
+    rows, gm = [], {S: [] for S in SS}
+    gq, gref = [], {k: [] for k, _ in REFS}
+    for s in SETS:
+        q = refs.get(s, {}).get("Qwen3-0.6B")
+        cells = []
+        for S in SS:
+            a = agree(b, s, S)
+            if not a:
+                cells.append("<td class=note>pending</td>")
+                continue
+            r, n, same, rt = a
+            gm[S].append(r)
+            cells.append(f"<td title='{n} machines, {same} with identical bytes, round trips {'ok' if rt else 'FAILED'}'>{r:.2f}"
+                         + (dd(r, q) if q else "") + f"<br><span class=note>{same}/{n} same{'' if rt else ', RT FAIL'}</span></td>")
+        refc = []
+        for k, _ in REFS:
+            v = refs.get(s, {}).get(k)
+            refc.append(f"<td>{v:.2f}</td>" if v else "<td class=note>-</td>")
+            if v and q:
+                gref[k].append(v)
+        if q:
+            gq.append(s)
+        rows.append(f"<tr><td>{SET_NAME[s]}</td>{''.join(cells)}{''.join(refc)}</tr>")
+    sets_q = [s for s in SETS if s in gq]
+    mean = []
+    for S in SS:
+        v = [agree(b, s, S)[0] for s in sets_q if agree(b, s, S)]
+        mean.append(f"<td>{gmean(v):.2f}*</td>" if v and len(v) == len(sets_q) else "<td class=note>-</td>")
+    mean += [f"<td>{gmean(gref[k]):.2f}*</td>" if gref[k] else "<td class=note>-</td>" for k, _ in REFS]
+    rows.append(f"<tr class=mean><td>geometric mean*</td>{''.join(mean)}</tr>")
+    return ("<div class=wide><table id=tab-4><caption><b>Table 4.</b> Compression ratio (input bytes / compressed bytes, higher is better) "
+            "of xzip at segment lengths S = 256, 512, 1,024 tokens on the 10 KB cuts of each dataset (each file coded alone; files: "
+            "Loghub 4, SWE-chat 2, PairLogs 2, enwik8 8). The ratio is the same on every machine because the bytes are: under each "
+            "value, how many machines produced byte-identical files out of how many ran it (hover for details). In parentheses: the "
+            "change against ilogs with the fp32 Qwen3-0.6B and the whole 10 KB file as one segment (report 01 Table 5, the reference; "
+            "blue higher, red lower). The other columns are report 01's classical compressors on the same files. *Geometric mean over "
+            "the three sets with a Qwen3-0.6B reference (enwik8 has none).</caption>"
+            "<tr><th>dataset</th>" + "".join(f"<th>xzip S = {S}</th>" for S in SS)
+            + "".join(f"<th>{E(n)}</th>" for _, n in REFS) + "</tr>" + "".join(rows) + "</table></div>")
+
+
+def tab_time(b):
+    rows = []
+    for S in SS:
+        rows.append(f"<tr class=sep><td colspan={1 + 2 * len(SETS)}>S = {S} tokens</td></tr>")
+        for d, name in DEVS:
+            c = []
+            for s in SETS:
+                r = row(b, d, s, S)
+                c.append(f"<td title='{r['tokens']:,} tokens; unzip {r['tokens'] / r['unzip_s']:.0f} tokens/s'>{tm(r['zip_s'])}</td><td>{tm(r['unzip_s'])}</td>"
+                         if r else "<td class=note>-</td><td class=note>-</td>")
+            rows.append(f"<tr><td>{name}</td>{''.join(c)}</tr>")
+    return ("<div class=wide><table id=tab-5><caption><b>Table 5.</b> Zip and unzip wall time in seconds per dataset (all files of "
+            "the 10 KB cut together: their segments share the batches, at most 64 segments per batch), one run, model load "
+            "excluded, tokenization included. Machines: Linux CPU = 16 cores of an Intel Xeon Platinum 8468V (slurm, no GPU), "
+            "Linux H100 = 1 H100 80GB, Mac = Apple M5 Max (18 cores, 48 GB), CPU or MPS. Unzip decodes the segments of a batch in "
+            "lockstep, so its time is about S model steps per batch. Hover a zip cell for tokens and unzip tokens/s.</caption>"
+            "<tr><th rowspan=2>machine</th>" + "".join(f"<th colspan=2>{SET_NAME[s]}</th>" for s in SETS) + "</tr><tr>"
+            + "<th>zip</th><th>unzip</th>" * len(SETS) + "</tr>" + "".join(rows) + "</table></div>")
+
+
+def tab_cross(b):
+    head = "".join(f"<th>{n}</th>" for _, n in DEVS)
+    rows = []
+    for d, name in DEVS:
+        cells = []
+        for src, _ in DEVS:
+            if src == d:
+                own = [row(b, d, s, S) for s in SETS for S in SS]
+                own = [r for r in own if r]
+                cells.append(f"<td>{'own: ' + ('ok' if all(r['roundtrip'] for r in own) else 'FAIL') + f' ({len(own)})' if own else '-'}</td>")
+                continue
+            ent = {k: v for k, v in b[d]["cross"].items() if k.startswith(src + "/")}
+            if not ent:
+                cells.append("<td class=note>-</td>")
+                continue
+            same = sum(v["identical_to_ours"] for v in ent.values())
+            dec = [v for v in ent.values() if v["decoded_here"]]
+            bad = sum(v["roundtrip"] is False for v in dec)
+            txt = f"{same}/{len(ent)} same bytes" + (f", {len(dec) - bad}/{len(dec)} decoded ok" if dec else "")
+            cells.append(f"<td>{txt}{' <b class=neg>FAIL</b>' if bad else ''}</td>")
+        rows.append(f"<tr><td>{name}</td>{''.join(cells)}</tr>")
+    return ("<table id=tab-6><caption><b>Table 6.</b> Cross-machine decoding (<code>bench_xplat.py cross</code>). Rows decode, columns "
+            "encoded; each cell counts (dataset, S) pairs. \"same bytes\" = the encoder's files equal the decoder's own, so the decoder's "
+            "own round trip (diagonal: number of pairs and their round-trip result) already decodes them; pairs whose bytes differ "
+            "are decoded and compared with the input.</caption><tr><th>decoder \\ encoder</th>" + head + "</tr>"
+            + "".join(rows) + "</table>")
+
+
+def tab_t8k(rt):
+    rows = []
+    for r in rt["rows"]:
+        bef = r.get("unzip_before_s", {})
+        cells = []
+        for S in ("512", "1024"):
+            u = r["unzip_s"][S]
+            cells.append(f"<td>{r['zip_s'][S]:.1f}</td><td>{u:.1f}" + (dd(u, bef[S], "{:+.0f}", lower_better=True) if S in bef else "") + "</td>")
+        rows.append(f"<tr><td>{E(r['device'])}</td><td class=note>{E(r['where'])}</td>{''.join(cells)}</tr>")
+    return ("<table id=tab-7><caption><b>Table 7.</b> One 8,000-byte PairLogs file (<code>xplat/results/t8k.txt</code>, 2,421 tokens) "
+            f"zipped and unzipped on each machine, seconds, one run, model load excluded. Ratio {rt['ratio']['512']:.3f} at S = 512 and "
+            f"{rt['ratio']['1024']:.3f} at S = 1,024, with the same sha256 on all four ({rt['sha256']['512'][:8]}..., "
+            f"{rt['sha256']['1024'][:8]}...). In parentheses: the change in unzip time against the run before the speedup of "
+            "<a href=#fig-1>Fig. 1</a> (blue = faster).</caption>"
+            "<tr><th rowspan=2>machine</th><th rowspan=2>where</th><th colspan=2>S = 512</th><th colspan=2>S = 1,024</th></tr>"
+            "<tr><th>zip</th><th>unzip</th><th>zip</th><th>unzip</th></tr>" + "".join(rows) + "</table>")
+
+
+def cost_html(costs, b):
+    h100 = sum(c["elapsed_s"] * c.get("gpus", 0) / 8 / 3600 for c in costs)
+    cpu = sum(c["elapsed_s"] * c.get("cpus", 0) / 3600 for c in costs if not c.get("gpus"))
+    li = "".join(f"<li>{E(c['what'])}: slurm {c['job']} on {E(c['node'])}, {c['elapsed_s'] / 60:.1f} min, "
+                 f"{c.get('gpus', 0)} GPU{'s' if c.get('gpus', 0) != 1 else ''}, {c.get('cpus', 0)} CPU cores</li>" for c in costs)
+    mac = sum(r["zip_s"] + r["unzip_s"] for d in ("mac_cpu", "mac_mps") for s in SETS for S in SS if (r := row(b, d, s, S)))
+    return (f"<details class=more><summary>Computational cost</summary><ul>{li}"
+            f"<li>Total: {h100:.3f} H100 node-hours (GPU jobs, 1 of 8 GPUs counted as 1/8 node) and {cpu:.1f} CPU core-hours for "
+            f"CPU-only jobs. Mac runs (local, not counted above): {mac / 60:.0f} min of zip and unzip in the benchmark.</li>"
+            "<li>Throughput is bounded by the per-step overhead, not by the model: one unzip step costs about 110 ms on every machine "
+            "(<a href=#sec-4>Sec. 4</a>), so MFU is far below 1% (a 0.6B model at 64 rows per step needs about 77 GFLOP per step).</li>"
+            "<li>vLLM is not used: the integer model is plain torch (int64 elementwise ops plus exact fp32 GEMMs), which no serving "
+            "engine runs.</li></ul></details>")
+
+
+# ---------------------------------------------------------------------------------------------- page
+def render(b, refs, ri, rt, costs):
+    tz = subprocess.run(["date", "+%Y-%m-%d %H:%M"], capture_output=True, text=True, env={**os.environ, "TZ": "America/New_York"}).stdout.strip()
+    have = [d for d, _ in DEVS if b[d]["env"]]
+    hash_ok = [d for d in have if b[d]["env"]["hash"]["logits_sha256"] == EXPECT["logits"]]
+    pairs = [(s, S) for s in SETS for S in SS if agree(b, s, S)]
+    same_all = [p for p in pairs if agree(b, *p)[2] == agree(b, *p)[1] == len(DEVS)]
+    rt_all = all(agree(b, *p)[3] for p in pairs)
+    gm1024 = [agree(b, s, 1024)[0] for s in SETS if agree(b, s, 1024) and "Qwen3-0.6B" in refs.get(s, {})]
+    gq = [refs[s]["Qwen3-0.6B"] for s in SETS if agree(b, s, 1024) and "Qwen3-0.6B" in refs.get(s, {})]
+    cost_max = max(abs(r["cost_percent"]) for r in ri.values())
+    unz = [(row(b, d, "pairlogs-10k", 1024) or {}).get("unzip_s") for d, _ in DEVS]
+    unz = [u for u in unz if u]
+    summary = (f"A compressor whose output is identical on Linux and Mac, CPU and GPU. {QWEN} runs as an integer model "
+               f"(exact fp32 GEMMs under a 2<sup>24</sup> bound, integer arithmetic everywhere else), so every device computes the same "
+               f"logits, CDF and bits. The logits hash matches on {len(hash_ok)} of {len(have)} machine and device pairs tested "
+               f"(<a href=#tab-2>Table 2</a>), and {len(same_all)} of {len(pairs)} (dataset, segment length) runs gave byte-identical "
+               f"files on all {len(DEVS)} (<a href=#tab-4>Table 4</a>), with every round trip exact{'' if rt_all else ' <b>except some (see Table 4)</b>'}. "
+               f"The integer model costs at most {cost_max:.3f}% in ratio against the fp32 model (<a href=#tab-3>Table 3</a>). "
+               + (f"At S = 1,024 tokens the ratio is {gmean(gm1024):.2f} (geometric mean of three sets) against {gmean(gq):.2f} for ilogs with "
+                  f"the fp32 model and the whole 10 KB file as context, because segments are short and nothing is preprocessed. " if gm1024 else "")
+               + (f"Unzip is slow: {min(unz):.0f} to {max(unz):.0f} s for 20 KB of PairLogs at S = 1,024 (<a href=#tab-5>Table 5</a>), "
+                  f"bounded by about 110 ms of overhead per decoding step on every device. " if unz else "")
+               + f"Generated {tz} ET.")
+    gem = tab_gemm(b)
+    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>03. Cross-platform bit-exact compression</title><link rel=stylesheet href="theme.css">
+<style>.wide{{overflow-x:auto}} .dd{{font-size:.68rem;color:var(--text-2);font-weight:400}} .dd.pos{{color:var(--accent)}} .dd.neg{{color:var(--bad)}}
+td.note,span.note{{color:var(--text-3);font-size:.7rem}} b.neg{{color:var(--bad)}}</style></head><body>
+<nav class=topnav><a href="index.html">&larr; All reports</a></nav>
+<h1>03. Cross-platform bit-exact compression with an integer Qwen3-0.6B</h1>
+<p class=box><b>Summary.</b> {summary}</p>
+<ul class=lead>
+<li><b>Goal</b>: zip on any machine and unzip on any other (Linux or Mac, CPU, CUDA or MPS) with exactly the same result, for {QWEN} only; some loss of ratio is acceptable.</li>
+<li><b>Recipe</b>: format <code>ilogs-int-v1</code>: an integer version of the model built once on Linux (<code>xplat/build_int_model.py</code>), an integer CDF and a 32-bit integer range coder; text is cut into segments of S tokens, each coded from a start token alone (<a href=#sec-2>Sec. 2</a>).</li>
+<li><b>Data</b>: the 10 KB cuts of Loghub, SWE-chat, PairLogs and enwik8 from report 01 (<code>data/benchmarks/datasets.py</code>).</li>
+<li><b>Evaluation</b>: GEMM exactness per backend, logits and CDF hashes per device, unit tests, ratio, byte identity of the compressed files across machines, cross-machine decoding, zip and unzip time.</li>
+<li><b>Layout</b>: code and results in <code>xplat/</code> on branch <code>xplat</code>; handoff notes in <code>xplat/NOTES.md</code>.</li>
+</ul>
+
+<h2 id=sec-1>1. Background</h2>
+<p>ilogs codes text with a language model and a range coder: the decoder must rebuild exactly the probabilities the encoder used, or
+every later byte is wrong. With float kernels this only holds on the same hardware and software, because GPUs and CPU libraries sum in
+different orders, fuse operations differently and use different <code>exp</code> and <code>log</code> implementations. A file zipped
+on an H100 cannot be unzipped on a Mac. This report describes a format in which every step of the model and the coder is an exact
+integer computation, so the result does not depend on the device.</p>
+
+<h2 id=sec-2>2. Experiment design</h2>
+<ul>
+<li><b>GEMMs</b>: weights and activations are integers stored in fp32. Activations are L2-normalized and weight rows scaled so that
+||x||<sub>2</sub> &middot; ||w||<sub>2</sub> &le; 2<sup>24</sup>. By Cauchy-Schwarz every partial sum of a dot product is then an
+integer below 2<sup>24</sup>, which fp32 represents exactly, so any summation order gives the same result (TF32 off on CUDA).
+<a href=#tab-1>Table 1</a> checks this per backend.</li>
+<li><b>Everything else</b> uses int64 torch ops only: add, multiply, rounding shifts, floor division of non-negative numbers and table
+lookups. RoPE, SiLU, the attention exponential and the CDF exponential are tables built once and stored in the model file. Attention
+matmuls run in fp64 on CPU and CUDA and as 8-bit halves in fp32 on MPS (which has no fp64), both exact. Division on MPS starts from an
+fp32 guess and is verified and corrected with integers, so a float guess can cost time but never change a result.</li>
+<li><b>Coder</b>: KV cache int16, logits int32 in Q.10, an integer CDF with total 2<sup>30</sup> and a floor of 2 counts per token,
+and a pure-Python 32-bit range coder whose interval scaling is integer only.</li>
+<li><b>Container</b> <code>ILX1</code>: magic, the first 8 bytes of the model's sha256, S, the token count, then one stream per segment.
+Zip scores a batch of up to 64 segments with one prefill; unzip decodes the segments of a batch in lockstep, one model step per token.
+No minify, hoist or dedup (the preprocessing of ilogs v5) is applied yet.</li>
+<li><b>Runs</b>: <code>xplat/bench_xplat.py</code> on four machine and device pairs. Linux: a 16-core CPU slurm job and a 1-H100 job
+(torch 2.13 in the vLLM 0.31 container). Mac: an Apple M5 Max laptop, CPU and MPS (torch 2.15).</li>
+</ul>
+
+<h2 id=sec-3>3. Results</h2>
+<h3 id=sec-3-1>3.1 The integer model is the same everywhere</h3>
+{gem}
+<p>MLX on the Mac GPU is the one backend that is not exact under the bound, so the format uses torch MPS there.</p>
+{tab_hash(b)}
+{tab_cost(ri)}
+
+<h3 id=sec-3-2>3.2 Compression ratio and byte identity</h3>
+{tab_ratio(b, refs)}
+{tab_cross(b)}
+
+<h3 id=sec-3-3>3.3 Speed</h3>
+{tab_time(b)}
+{tab_t8k(rt)}
+<figure id=fig-1><figcaption>Fig. 1. Time of one decoding step on the Mac GPU (MPS) after each change to the integer ops, at batch 1 (blue) and batch 4 (gray). The logits hash stayed the same after every change.</figcaption>
+<div class=sub>Measured with <code>xplat/prof_step.py mps</code>; one model step including logits, CDF and the token search; hover a bar for its value.</div>
+{fig_steps(rt)}</figure>
+
+<h2 id=sec-4>4. Analysis</h2>
+<ol>
+<li><b>Bit-exactness holds.</b> The GEMM bound is the core of the design: every backend except MLX GPU is exact under it and fails 8&times;
+above it (<a href=#tab-1>Table 1</a>). With the rest of the model in integers, the logits and CDF are identical across machines
+(<a href=#tab-2>Table 2</a>), and so are the compressed files (<a href=#tab-4>Table 4</a>, <a href=#tab-6>Table 6</a>).</li>
+<li><b>The integer model costs almost nothing; short segments cost more.</b> Rounding the model to integers changes bits per token by
+at most {cost_max:.3f}% (<a href=#tab-3>Table 3</a>). The gap to ilogs with the float model in <a href=#tab-4>Table 4</a> comes from coding
+each segment with no context before it, so longer S helps on every set.</li>
+<li><b>Speed is bound by per-step overhead.</b> An unzip step costs about 110 ms on an H100, the Mac GPU and the Mac CPU alike, although
+the H100 has far more compute (<a href=#tab-7>Table 7</a>). Each step launches tens of thousands of small int64 kernels, builds the CDF over
+the full 151,669-token vocabulary, syncs with the host, and runs the range coder in a Python loop over the batch. ilogs-gpu-v8
+(report 01b) runs a step in about 5 ms for hundreds of segments: one CUDA graph per step, the range coder on the GPU, a two-level CDF that
+cumsums one block of 512 tokens, and no host sync per step. All of these can be done with integers (<a href=#sec-5>Sec. 5</a>).</li>
+<li><b>Limitations.</b> Only {QWEN}; one run per timing; the Linux CPU runs share a node with other jobs; no preprocessing; the model
+file (1.83 GB) must be shipped with the decoder.</li>
+</ol>
+
+<h2 id=sec-5>5. Next steps</h2>
+<ul>
+<li><b>Range coder on the device</b>: keep low, high and code of every stream in int64 tensors and narrow them with vectorized ops, so
+a step needs no Python loop and no host sync (one sync per chunk of steps).</li>
+<li><b>Two-level integer CDF</b>: integer sums over blocks of 512 tokens, search the blocks, then the inside of one block, instead of a
+cumulative sum over the whole vocabulary at every step.</li>
+<li><b>More segments per step</b> (hundreds instead of 64) and fewer, fused int64 kernels (CUDA graphs on CUDA, Metal kernels on MPS).</li>
+<li><b>Ratio</b>: longer segments once steps are cheap, and the deterministic CPU preprocessing of ilogs (minify, hoist, dedup).</li>
+</ul>
+
+{cost_html(costs, b)}
+
+<details class=more><summary>Reproducibility</summary>
+<pre>
+# Linux (voyage-gpu-1), worktree /data20/chandan.singh/worktrees/ilogs-xplat, branch xplat
+export ILOGS_INT_MODEL=/data20/chandan.singh/models/ilogs-int-v1     # built by xplat/build_int_model.py
+sbatch --export=ALL,DEV=cuda xplat/scripts/bench.sbatch               # env + run (+ cross) on 1 H100
+sbatch --export=ALL,DEV=cpu --gres=gpu:0 --cpus-per-task=16 --job-name=il03-bench-cpu --time=06:00:00 xplat/scripts/bench.sbatch
+# Mac (~/ilogs-xplat/ilogs, venv ../venv, model in ~/ilogs-xplat/models/ilogs-int-v1)
+for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py env --machine mac --device $d; ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d; done
+# after committing every machine's xplat/results/bench/: bench_xplat.py cross on each, then
+python3 xplat/report_03.py      # this page + reports/index.html
+</pre>
+<p>Prompt for a coding agent: "In the ilogs repo, branch xplat, build a compressor whose output is bit-identical on Linux and Mac, CPU, CUDA
+and MPS, for Qwen3-0.6B-Base: convert the model to integers (fp32 GEMMs with ||x||&middot;||w|| &le; 2^24, int64 for everything else,
+tables for exp/sigmoid/RoPE), an integer CDF and a 32-bit integer range coder (xplat/intmodel.py, intops.py, intcdf.py, xcoder.py, xzip.py).
+Check GEMM exactness per backend (xplat/gemm_exact_check.py), logits/bounds hashes and tests per device (xplat/test_int.py), the ratio
+cost against the fp32 model (test_int.py ratio), and run xplat/bench_xplat.py env/run/cross on every machine for loghub-10k,
+swe_chat-10k, pairlogs-10k and enwik8-10k at S = 256, 512, 1024; compare ratios with report 01 (data/benchmarks/results/timing/).
+Render reports/03_xcompatibility.html with xplat/report_03.py."</p>
+</details>
+<script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
+addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
+document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>
+</body></html>
+"""
+
+
+def main():
+    b, refs, ri, rt, costs = load()
+    out = os.environ.get("ILOGS_REPORT_OUT", OUT)  # preview elsewhere (then the index is not rebuilt)
+    open(out, "w").write(render(b, refs, ri, rt, costs))
+    print("wrote", out)
+    if out != OUT:
+        return
+    subprocess.run([sys.executable, os.path.join(ROOT, "reports", "make_index.py")], check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -18,6 +18,8 @@ CARDS = {
         "repeated failures), and unit merges, weight deltas per article cluster and a timestamp side column as attempts at a guaranteed gain.",
     "02_finetune_qwen_log_compression.html": "Training data for the coder model: long raw AI-agent logs (real coding sessions, agent swarms, long benchmark "
         "runs, deep-research agents) found on Hugging Face and GitHub, and a fast LoRA fine-tuning pipeline for Qwen3-0.6B-Base.",
+    "03_xcompatibility.html": "Cross-platform bit-exact compression: an integer Qwen3-0.6B-Base (exact fp32 GEMMs under a 2^24 "
+        "bound, integer everything else) so a file zipped on Linux or Mac, CPU, CUDA or MPS unzips identically on any of them.",
     "../research/congruent_decoding/reports/01_congruent_gpt2.html": "Congruent decoding at small scale: GPT-2-XL's nucleus with GPT-2 choosing the token, on SWE-bench "
         "Verified issue prompts and LAMBADA; compression under GPT-2 coding against degeneration and accuracy.",
 }
