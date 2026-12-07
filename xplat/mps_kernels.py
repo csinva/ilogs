@@ -44,86 +44,60 @@ kernel void div_floor(device const long* a [[buffer(0)]], device const long* b [
     q[i] = a[i] / b[i];                        // a >= 0, b > 0: truncation = floor
 }
 
-// x [R, d] -> X [R, d], s [R], s0 [R]; prm = {d, t}
+inline long simd_sum_long(long v) {           // exact int64 sum over the simdgroup (shuffles of the two 32-bit halves)
+    for (ushort o = 16; o > 0; o >>= 1) {
+        uint lo = (uint)(ulong)v, hi = (uint)((ulong)v >> 32);
+        lo = simd_shuffle_down(lo, o); hi = simd_shuffle_down(hi, o);
+        v += (long)(((ulong)hi << 32) | (ulong)lo);
+    }
+    return v;                                   // valid in lane 0
+}
+
+// x [R, d] -> X [R, d], s [R], s0 [R]; prm = {d, t}. bitlen(max |x|) = max bitlen(|x|) (an int, simd_max); the sum of
+// squares by simd_sum_long. One threadgroup of 256 threads (8 simdgroups) per row.
+template <typename TX>
+inline void normalize_row(device const long* x, device TX* X, device long* s_out, device long* s0_out, long d, long t,
+                          uint row, uint tid, uint sg, uint ln, threadgroup long* red) {
+    device const long* xr = x + (long)row * d;
+    int bl = 0;
+    for (long i = tid; i < d; i += 256) { long a = xr[i]; a = a < 0 ? -a : a; bl = max(bl, (int)bitlen(a)); }
+    bl = simd_max(bl);
+    if (ln == 0) red[sg] = bl;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long b = red[0];
+    for (uint i = 1; i < 8; i++) b = red[i] > b ? red[i] : b;
+    const long s0 = b - 18 > 0 ? b - 18 : 0;
+    long n2 = 0;
+    for (long i = tid; i < d; i += 256) { long v = fshr(xr[i], s0); n2 += v * v; }
+    n2 = simd_sum_long(n2);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = n2;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long n = 0;
+    for (uint i = 0; i < 8; i++) n += red[i];
+    const long s = isqrt(n) + 1, R = (t << 30) / s;
+    if (tid == 0) { s_out[row] = s; s0_out[row] = s0; }
+    device TX* Xr = X + (long)row * d;
+    for (long i = tid; i < d; i += 256) Xr[i] = (TX)fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
+}
+
 kernel void normalize_rows(device const long* x [[buffer(0)]], device long* X [[buffer(1)]],
                            device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
                            device const long* prm [[buffer(4)]],
                            uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
-                           uint nt [[threads_per_threadgroup]]) {
-    threadgroup long red[256];
-    threadgroup long sh[3];
-    const long d = prm[0], t = prm[1];
-    device const long* xr = x + (long)row * d;
-    long m = 0;
-    for (long i = tid; i < d; i += nt) { long a = xr[i]; a = a < 0 ? -a : a; m = a > m ? a : m; }
-    red[tid] = m;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint w = nt / 2; w > 0; w >>= 1) {
-        if (tid < w) red[tid] = red[tid] > red[tid + w] ? red[tid] : red[tid + w];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (tid == 0) { long b = bitlen(red[0]) - 18; sh[0] = b > 0 ? b : 0; }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const long s0 = sh[0];
-    long n2 = 0;
-    for (long i = tid; i < d; i += nt) { long v = fshr(xr[i], s0); n2 += v * v; }
-    red[tid] = n2;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint w = nt / 2; w > 0; w >>= 1) {
-        if (tid < w) red[tid] += red[tid + w];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (tid == 0) {
-        long s = isqrt(red[0]) + 1;
-        sh[1] = s;
-        sh[2] = (t << 30) / s;
-        s_out[row] = s; s0_out[row] = s0;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const long R = sh[2];
-    device long* Xr = X + (long)row * d;
-    for (long i = tid; i < d; i += nt) Xr[i] = fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
+                           uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    normalize_row<long>(x, X, s_out, s0_out, prm[0], prm[1], row, tid, sg, ln, red);
 }
 
 // as normalize_rows, X written as fp32 (|X| <= t + sqrt(d) / 2 < 2^24: exact)
 kernel void normalize_rows_f(device const long* x [[buffer(0)]], device float* X [[buffer(1)]],
-                           device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
-                           device const long* prm [[buffer(4)]],
-                           uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
-                           uint nt [[threads_per_threadgroup]]) {
-    threadgroup long red[256];
-    threadgroup long sh[3];
-    const long d = prm[0], t = prm[1];
-    device const long* xr = x + (long)row * d;
-    long m = 0;
-    for (long i = tid; i < d; i += nt) { long a = xr[i]; a = a < 0 ? -a : a; m = a > m ? a : m; }
-    red[tid] = m;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint w = nt / 2; w > 0; w >>= 1) {
-        if (tid < w) red[tid] = red[tid] > red[tid + w] ? red[tid] : red[tid + w];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (tid == 0) { long b = bitlen(red[0]) - 18; sh[0] = b > 0 ? b : 0; }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const long s0 = sh[0];
-    long n2 = 0;
-    for (long i = tid; i < d; i += nt) { long v = fshr(xr[i], s0); n2 += v * v; }
-    red[tid] = n2;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint w = nt / 2; w > 0; w >>= 1) {
-        if (tid < w) red[tid] += red[tid + w];
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (tid == 0) {
-        long s = isqrt(red[0]) + 1;
-        sh[1] = s;
-        sh[2] = (t << 30) / s;
-        s_out[row] = s; s0_out[row] = s0;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const long R = sh[2];
-    device float* Xr = X + (long)row * d;
-    for (long i = tid; i < d; i += nt) Xr[i] = (float)fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
+                             device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
+                             device const long* prm [[buffer(4)]],
+                             uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    normalize_row<float>(x, X, s_out, s0_out, prm[0], prm[1], row, tid, sg, ln, red);
 }
 
 // qkv [B*T, stride] -> out [B*T, h, 128]: rows (bt, head) read at qkv[bt, off + 128 head : +128].

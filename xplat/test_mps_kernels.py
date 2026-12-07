@@ -32,6 +32,7 @@ def test_normalize():
                 b = torch_normalize(xm, t)
                 for u, v, name in zip(a, b, ("X", "s", "s0")):
                     assert torch.equal(u.cpu(), v.cpu()), (d, t, scale, name)
+                assert torch.equal(MK.normalize(xm, t, f32=True)[0].cpu(), a[0].cpu().float()), (d, t, scale, "f32")
                 n += x.shape[0]
     x = torch.randint(-(1 << 20), 1 << 20, (3, 5, 16, 128), generator=g).to("mps")  # 4-d, like q/k heads
     for u, v in zip(MK.normalize(x, 2 ** 14 - 1), torch_normalize(x, 2 ** 14 - 1)):
