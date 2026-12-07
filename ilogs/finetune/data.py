@@ -21,6 +21,7 @@ NO_TOOLS_OK = {"rh_swarm", "mast", "societysim", "termgrade", "fineweb_edu"}  # 
 SESS_ROOT = Path("/data20/chandan.singh/data/agent_logs/sessions")
 SEG = 8192
 SEG_MAX = 16384  # longest unit of tokens/qwen3_zip (documents prepared with S = 16,384)
+SEG_LONG = 32768  # longest unit of tokens/qwen3_zip32 (prepare_zip --settings long): Qwen3's native context
 CUT_MIN = 2048   # units(cuts=...): random segment lengths are drawn from [CUT_MIN, S]
 # prepare.DOC plus the fields of prepare_zip.py: ntok = residual tokens (what the LM codes), ntok_full = tokens before dedup
 # (after hoist), ntok_min = tokens of the minified text, copy_bytes = len(encode_copies_cols(copies)), (seg, m_far, m_near) =
@@ -129,13 +130,20 @@ class Corpus:
         """[(fid, token offset, n)] for every segment of the docs, as an int64 array [U, 3]: cut every S tokens (S = the
         doc's docs["seg"], else SEG), as the coder's uniform segments. cuts = f > 0: a seeded fraction f of the docs longer
         than CUT_MIN is instead cut at random lengths in [CUT_MIN, S] (the coder's n3 cuts are shorter, variable segments).
+        cuts = "logu:LO:HI[:f]": a seeded fraction f (default 1) of the docs longer than LO is cut at lengths drawn
+        log-uniformly from [LO, HI], whatever the doc's S (e.g. logu:512:32768: every segment length the coder may use,
+        each starting cold at the start token; about 16% of the tokens then sit past position 16,384).
         with_doc: also the position in doc_idx of every unit's document."""
         d = self.docs[doc_idx]
         S = d["seg"].astype(np.int64) if "seg" in d.dtype.names else np.full(len(d), SEG, np.int64)
-        rnd = np.zeros(len(d), bool)
+        rnd, logu = np.zeros(len(d), bool), None
+        if isinstance(cuts, str) and cuts.startswith("logu:"):
+            f = cuts.split(":")
+            logu, cuts = (int(f[1]), int(f[2])), float(f[3]) if len(f) > 3 else 1.0
+        cuts = float(cuts)
         if cuts > 0:
             rng = np.random.default_rng([seed, 77])
-            rnd = (rng.random(len(d)) < cuts) & (d["ntok"] > CUT_MIN)
+            rnd = (rng.random(len(d)) < cuts) & (d["ntok"] > (logu[0] if logu else CUT_MIN))
         u = np.nonzero(~rnd)[0]
         nseg = (d["ntok"][u] + S[u] - 1) // S[u]
         rep = np.repeat(u, nseg)
@@ -146,7 +154,10 @@ class Corpus:
             r_rep, r_off, r_n = [], [], []
             for i in np.nonzero(rnd)[0]:
                 left, o, s = int(d["ntok"][i]), int(d["offset"][i]), int(S[i])
-                lens = rng.integers(CUT_MIN, s + 1, size=left // CUT_MIN + 1)
+                if logu:
+                    lens = np.exp(rng.uniform(np.log(logu[0]), np.log(logu[1]), size=left // logu[0] + 1)).astype(np.int64)
+                else:
+                    lens = rng.integers(CUT_MIN, s + 1, size=left // CUT_MIN + 1)
                 for x in lens.tolist():
                     x = min(x, left)
                     r_rep.append(i); r_off.append(o); r_n.append(x)
@@ -180,13 +191,18 @@ def pack(units, T, seed=0):
 def pure_batches(units, general, T, B, seed=0):
     """[(kind, [B rows])]: agent units (kind 0) and general-text units (kind 1) are packed into separate rows and the
     rows into batches of one kind, shuffled (seeded), so a micro-batch has one loss / teacher (train.py). A kind's last
-    rows that do not fill a batch are dropped."""
+    rows that do not fill a batch are dropped. Units longer than a row (n + 1 > T: 32,768-token units of tokens/qwen3_zip32)
+    are packed into long rows of B x T tokens, one long row per batch (the same tokens per micro-batch; BatchLoader long_T)."""
     out = []
     for kind in (0, 1):
-        idx = np.nonzero(general == bool(kind))[0]
+        sel = general == bool(kind)
+        idx = np.nonzero(sel & (units[:, 2] + 1 <= T))[0]
         if len(idx):
             rows = [[int(idx[j]) for j in r] for r in pack(units[idx], T, seed=seed + kind)]
             out += [(kind, rows[s:s + B]) for s in range(0, len(rows) - B + 1, B)]
+        idx = np.nonzero(sel & (units[:, 2] + 1 > T))[0]
+        if len(idx):
+            out += [(kind, [[int(idx[j]) for j in r]]) for r in pack(units[idx], T * B, seed=seed + kind + 2)]
     perm = np.random.default_rng([seed, 78]).permutation(len(out))
     return [out[p] for p in perm]
 
@@ -241,15 +257,16 @@ class Loader:
 class BatchLoader(Loader):
     """Loader over pure_batches: yields ((ids, pos, doc, labels), real tokens, causal pairs, kind)."""
 
-    def __init__(self, corpus, units, batches, T, eos, depth=8):
+    def __init__(self, corpus, units, batches, T, eos, depth=8, long_T=None):
         self.q = queue.Queue(depth)
-        self.args = (corpus, units, batches, T, eos)
+        self.args = (corpus, units, batches, T, eos, long_T)
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
-        corpus, units, batches, T, eos = self.args
+        corpus, units, batches, T, eos, long_T = self.args
         for kind, rs in batches:
-            arr = [make_row(corpus, units, r, T, eos) for r in rs]
+            Tr = long_T if long_T and len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > T else T  # a long row
+            arr = [make_row(corpus, units, r, Tr, eos) for r in rs]
             out = [torch.from_numpy(np.stack(x)).pin_memory() for x in zip(*arr)]
             real = int(sum(units[r, 2].sum() + len(r) for r in rs))
             self.q.put((out, real, sum(attn_pairs(units, r) for r in rs), kind))

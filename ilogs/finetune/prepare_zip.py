@@ -9,7 +9,8 @@ would remove less than 5% of them.
   sha1, split, nbytes are those of the minified text BEFORE hoist (identical to tokens/qwen3_min: same train/val split,
   same cross-source dedupe, same eval_overlap.json exclusions, same byte denominator).
   Dedup setting per document, from bytes 12:16 of the text's sha1 (so thresholds, a zip parameter, are not baked into
-  the weights): 50% S=8192 M=48/192 (ilogs-gpu-v6/v7), 20% S=16384 M=48/192, 15% S=8192 M=96/384, 15% no dedup.
+  the weights): 50% S=8192 M=48/192 (ilogs-gpu-v6/v7), 20% S=16384 M=48/192, 15% S=8192 M=96/384, 15% no dedup
+  (--settings long, root tokens/qwen3_zip32: 35% S=8192, 20% S=16384, 25% S=32768, all M=48/192; 10% S=16384 M=96/384; 10% none).
   Validation documents (split 1) always get the v6 setting, so validation bits per byte are those of one fixed coder.
 Selection: only catalog.SOURCES (no TOKENIZER_ONLY, no GENERAL: FineWeb-Edu is not JSON lines and has no long repeats, so
   data.Corpus reads its tokens/qwen3_min shards unchanged). Per source, shards in seeded order and their training documents
@@ -33,14 +34,20 @@ HOIST_T = 64
 DEDUP_MIN = 0.05  # VllmCoder dedup_min
 V6 = (8192, 48, 192)
 SETTINGS = [(50, V6), (70, (16384, 48, 192)), (85, (8192, 96, 384)), (100, (8192, 0, 0))]  # cumulative %, (S, m_far, m_near)
+# --settings long (tokens/qwen3_zip32, 2026-12-07): a model fine-tuned on units of at most 8,192 tokens loses Qwen3's long
+# context (ilogs-main ctx_probe: 5.0-7.5 bits per token at positions 16-32K against 1.4-2.9 for the base), and the coder
+# moves to longer segments. 25% of documents get S = 32,768 and 30% S = 16,384, so about 12% of training tokens sit at
+# positions past 16,384 and about 30% past 8,192, at about 1.4x the attention-inclusive cost per token of the default table.
+SETTINGS_LONG = [(35, V6), (55, (16384, 48, 192)), (80, (32768, 48, 192)), (90, (16384, 96, 384)), (100, (8192, 0, 0))]
+TABLES = {"v1": SETTINGS, "long": SETTINGS_LONG}
 
 
-def setting(digest, split):
+def setting(digest, split, table="v1"):
     """(S, m_far, m_near) of a document; m_far = 0: no dedup."""
     if split == 1:
         return V6
     v = int.from_bytes(digest[12:16], "little") % 100
-    return next(s for c, s in SETTINGS if v < c)
+    return next(s for c, s in TABLES[table] if v < c)
 
 
 def zip_tokens(tok, text, S, m_far, m_near, hoist_t=HOIST_T):
@@ -59,7 +66,7 @@ def zip_tokens(tok, text, S, m_far, m_near, hoist_t=HOIST_T):
 
 
 def work(args):
-    src_file, out_base, model, rows, old = args  # rows: sorted parquet row indices to keep; old: their tokens/qwen3_min records
+    src_file, out_base, model, rows, old, table = args  # rows: sorted parquet row indices to keep; old: their tokens/qwen3_min records
     tok = P.tokenizer(model)
     f = pq.ParquetFile(src_file)
     md = f.metadata
@@ -81,7 +88,7 @@ def work(args):
                 sha = int.from_bytes(h[:8], "little", signed=True)
                 bad += sha != int(o["sha1"])
                 split = 1 if int.from_bytes(h[8:12], "little") % 1000 < 5 else 0
-                S, mf, mn = setting(h, split)
+                S, mf, mn = setting(h, split, table)
                 res, n_full, hoisted, ncp, cpb = zip_tokens(tok, text, S, mf, mn)
                 res.tofile(out)
                 d = docs[i]
@@ -134,6 +141,8 @@ def main():
     ap.add_argument("--out-name", default="qwen3_zip", help="token root under tokens/ (smoke tests: another name)")
     ap.add_argument("--force", action="store_true", help="redo shards that already have output")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--settings", default="v1", choices=list(TABLES), help="dedup / segment table per document; long: tokens/qwen3_zip32 "
+                    "(pass --out-name qwen3_zip32)")
     ap.add_argument("--summary-only", action="store_true", help="only rewrite prepare_zip.json from the shards on disk")
     a = ap.parse_args()
     sys.path.insert(0, str(P.REPO / "data" / "agent_logs"))
@@ -148,7 +157,7 @@ def main():
         for sess, rows, old in choose(s, a.budget, a.val_budget, a.seed):
             base = str(ROOT / "tokens" / a.out_name / s / Path(sess).stem)
             if a.force or not os.path.exists(base + ".docs.npy"):
-                jobs.append((sess, base, model, rows, old))
+                jobs.append((sess, base, model, rows, old, a.settings))
     print(f"{len(sources)} sources, {len(jobs)} shards to do, {sum(len(j[3]) for j in jobs):,} documents, "
           f"{sum(int(j[4]['ntok'].sum()) for j in jobs) / 1e9:.2f}B minified tokens", flush=True)
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")

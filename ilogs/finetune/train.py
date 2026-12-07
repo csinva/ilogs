@@ -14,6 +14,8 @@ to 16,384 tokens and --cuts random segment lengths; agent and general-text units
 agent rows use plain CE or --teacher. Eval adds the coder-matched benchmark sets zbench_* (data.zip_units: minify_exact,
 hoist 64, dedup 48/192, S = 8,192; zbench_pairlogs_long_s16k at S = 16,384) and, for every set, bits per byte with the copy
 lists counted (bpb_copies = (LM bits + 8 x copy bytes) / minified bytes). --eval-only evaluates --model and exits.
+Long context (tokens/qwen3_zip32, prepare_zip --settings long): units longer than a row go to long rows of B x T tokens
+(one per micro-batch, so B x T >= 32,769); --long-eval adds zbench_*_s32k (S = 32,768) with bits per token by position.
 Run (1 node): torchrun --standalone --nproc_per_node 8 -m ilogs.finetune.train --out RUN_DIR [options]
 """
 import argparse, datetime, glob, json, math, os, sys, time
@@ -42,6 +44,9 @@ BENCH = {  # report 01 eval sets (data/benchmarks/datasets.py); kept out of the 
     "bench_swe_chat_long": ["/data20/chandan.singh/data/swe_chat/sessions/b87fd1f8-04af-4031-bfeb-2a57d393cf9e.jsonl",
                             "/data20/chandan.singh/data/swe_chat/sessions/019ed936-c4f5-7a21-ad41-d1eed95dc4df.jsonl"],
 }
+
+
+BUCKETS = [0, 512, 1024, 2048, 4096, 8192, 16384, 32768]  # --long-eval: token position in its segment
 
 
 def flops_per_token(c, r, full=False, teacher_layers=0):
@@ -106,8 +111,12 @@ def main():
     ap.add_argument("--tok-root", default=str(D.TOK_ROOT), help="token root: a path, or a name under tokens/ (qwen3_zip: prepare_zip.py)")
     ap.add_argument("--general", nargs="*", default=None, help="general-text sources (default: catalog.GENERAL); they keep their own rows")
     ap.add_argument("--general-share", type=float, default=0.0, help="> 0: cap the general sources so they are this share of the selected training tokens")
-    ap.add_argument("--cuts", type=float, default=0.0, help="fraction of training docs cut at random lengths in [2048, S] instead of every S tokens")
+    ap.add_argument("--cuts", default="0", help="fraction of training docs cut at random lengths in [2048, S] instead of every S tokens, "
+                    "or logu:LO:HI[:fraction] for lengths drawn log-uniformly from [LO, HI] whatever the doc's S (data.Corpus.units)")
     ap.add_argument("--eval-only", action="store_true", help="evaluate --model on every eval set and exit (use --rank 0)")
+    ap.add_argument("--general-kd-alpha", type=float, default=None, help="--kd-alpha of the general-text rows (default: --kd-alpha)")
+    ap.add_argument("--long-eval", action="store_true", help="also evaluate enwik8 and PairLogsLong at S = 32,768, with bits per token "
+                    "by position bucket (needs B x T >= 32,769)")
     a = ap.parse_args()
 
     dist.init_process_group("nccl")
@@ -162,12 +171,15 @@ def main():
         max_unit = int(units[:, 2].max())
         per_src = {s: int(corpus.docs["ntok"][train_docs][corpus.src[train_docs] == s].sum()) for s in sources}
         fill = float(units[:, 2].sum() + len(units)) / max(1, len(batches) * a.B * a.T)
+        long_tokens = int(units[units[:, 2] + 1 > a.T, 2].sum())
         steps_pass = len(batches) // (a.accum * world)
         steps = a.steps or steps_pass
         gen_tokens = int(units[ugen, 2].sum())
         emit(dict(event="data", tok_root=str(root), sources=sources, general=general, caps=caps, train_docs=len(train_docs), units=len(units),
                   rows=len(batches) * a.B, batches=len(batches), general_batches=sum(k for k, _ in batches), fill=fill, cuts=a.cuts,
-                  max_unit=max_unit, train_tokens=int(units[:, 2].sum()), general_tokens=gen_tokens,
+                  max_unit=max_unit, long_batches=sum(len(r) < a.B for _, r in batches) if a.B > 1 else None,
+                  long_unit_token_share=long_tokens / max(1, int(units[:, 2].sum())),
+                  train_tokens=int(units[:, 2].sum()), general_tokens=gen_tokens,
                   general_share=gen_tokens / max(1, int(units[:, 2].sum())), tokens_per_source=per_src, dup_docs_dropped=corpus.n_dup,
                   secret_docs_dropped=corpus.n_secret, nonagentic_docs_dropped=corpus.n_nonagentic, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
                   tokens_per_step=a.B * a.accum * world * a.T))
@@ -198,10 +210,18 @@ def main():
                 u, r = seg_rows(segs, a.T)
                 evals[zname] = (SegCorpus(segs), u, r, nb, cb)
                 zstats[zname] = dict(bytes=nb, copy_bytes=cb, tokens=int(u[:, 2].sum()), kept=round(kept, 4))
+    TL = a.B * a.T  # long rows: one row of B x T tokens per micro-batch
+    long_evals = {}  # --long-eval: name -> (corpus-like, units, rows of TL tokens, bytes, copy-list bytes), S = 32,768
+    if a.long_eval:
+        for name in ("bench_enwik8", "bench_pairlogs_long"):
+            segs, nb, cb, kept = D.zip_units(tok, [open(f, "rb").read() for f in BENCH[name]], S=D.SEG_LONG)
+            u, r = seg_rows(segs, TL)
+            long_evals["z" + name + "_s32k"] = (SegCorpus(segs), u, r, nb, cb)
+            zstats["z" + name + "_s32k"] = dict(bytes=nb, copy_bytes=cb, tokens=int(u[:, 2].sum()), kept=round(kept, 4))
     emit(dict(event="eval_sets", zbench=zstats))
-    max_unit = max([max_unit] + [int(u[:, 2].max()) for _, u, *_ in evals.values() if len(u)])
+    max_unit = max([max_unit] + [int(u[:, 2].max()) for _, u, *_ in list(evals.values()) + list(long_evals.values()) if len(u)])
     Q.MAX_UNIT = max(Q.MAX_UNIT, max_unit + 1)  # varlen attention: longest unit ([EOS] + segment)
-    assert Q.MAX_UNIT <= a.T
+    assert Q.MAX_UNIT <= (a.T if max_unit + 1 <= a.T else TL), "a unit does not fit a long row of B x T tokens"
 
     # ---------------------------------------------------------------- model
     keep = None
@@ -226,6 +246,7 @@ def main():
     fl = {k: flops_per_token(model.config, a.rank, a.full_ft, teachers[v][0].config["num_hidden_layers"] if v in teachers else 0)
           for k, v in tpath.items()}
     fpt, fpp = fl[0]
+    kd_a = {0: a.kd_alpha, 1: a.kd_alpha if a.general_kd_alpha is None else a.general_kd_alpha}
     hidden = model.hidden if a.no_compile else torch.compile(model.hidden, dynamic=False, mode=a.compile_mode)
     start = 0
     ck = out / "lora_last.pt"
@@ -240,6 +261,7 @@ def main():
         opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"]); start = st["step"]
     emit(dict(event="model", lora_params=n_lora, trainable_params=n_lora, layers=model.config["num_hidden_layers"], kept_layers=model.config.get("kept_layers"),
               full_ft=a.full_ft, teacher=a.teacher, general_teacher=tpath[1], kd_alpha=a.kd_alpha if teachers else None, rank=a.rank, alpha=a.alpha,
+              general_kd_alpha=kd_a[1] if tpath[1] in teachers else None,
               flops_per_token=fpt, flops_per_pair=fpp, flops_per_token_general=fl[1][0], max_unit=Q.MAX_UNIT, world=world, start_step=start))
 
     def to_dev(batch):
@@ -263,12 +285,30 @@ def main():
             dist.all_reduce(tot)
             bpb = tot[0].item() / math.log(2) / nb
             res[name] = dict(bpb=bpb, ratio=8 / bpb, nll_per_token=tot[0].item() / max(1, tot[1].item()), bpb_copies=bpb + 8 * cb / nb)
+        edges = torch.tensor(BUCKETS[1:-1], device=dev)
+        by_pos = {}
+        for name, (c, u, r, nb, cb) in long_evals.items():  # one long row per batch; NLL per position bucket
+            mine = r[rank::world]
+            tot = torch.zeros(2, len(BUCKETS) - 1, device=dev, dtype=torch.float64)
+            for x in mine:
+                ids, pos, doc, lab = to_dev([torch.from_numpy(z[None]) for z in D.make_row(c, u, x, TL, eos)])
+                h = hidden(ids, pos, model.make_mask(doc, TL))
+                bk = torch.bucketize(pos, edges, right=True)
+                for b in range(len(BUCKETS) - 1):
+                    lb = torch.where(bk == b, lab, torch.full_like(lab, -100))
+                    tot[0, b] += fused_ce(h, model.embed, lb, a.T // 4).double(); tot[1, b] += (lb >= 0).sum()
+            dist.all_reduce(tot)
+            bits = tot[0] / math.log(2)
+            bpb = bits.sum().item() / nb
+            res[name] = dict(bpb=bpb, ratio=8 / bpb, nll_per_token=tot[0].sum().item() / max(1, tot[1].sum().item()), bpb_copies=bpb + 8 * cb / nb)
+            by_pos[name] = {f"{BUCKETS[b]}-{BUCKETS[b + 1]}": round((bits[b] / tot[1, b]).item(), 4) for b in range(len(BUCKETS) - 1) if tot[1, b] > 0}
         ag = [k for k in res if k.startswith("val_") and k[4:] not in general]
         mean = lambda key: round(float(np.mean([res[k][key] for k in ag])), 5) if ag else None  # noqa: E731
         emit(dict(event="eval", step=step, **{k: round(v["bpb"], 5) for k, v in res.items()},
                   ratios={k: round(v["ratio"], 3) for k, v in res.items()},
                   bpb_copies={k: round(v["bpb_copies"], 5) for k, v in res.items()},  # LM bits + copy lists, per minified byte
-                  agent_mean=mean("bpb"), agent_mean_copies=mean("bpb_copies")))
+                  agent_mean=mean("bpb"), agent_mean_copies=mean("bpb_copies"),
+                  **(dict(bits_per_token_by_position=by_pos) if by_pos else {})))
         return res
 
     def save(step, final=False):
@@ -287,7 +327,7 @@ def main():
         return
 
     # ---------------------------------------------------------------- train
-    loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos))
+    loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL))
     if start == 0 and a.eval_every:
         evaluate(0)
     # LoRA grads live in one flat fp32 buffer (p.grad are views into it; autograd accumulates in place), with the step's
@@ -331,7 +371,7 @@ def main():
             if t_hid[kind] is not None:
                 with torch.no_grad():
                     ht = t_hid[kind](ids, pos, mask)
-                loss, nll = fused_kd(h, ht, model.embed, lab, a.kd_alpha)
+                loss, nll = fused_kd(h, ht, model.embed, lab, kd_a[kind])
                 loss.backward()
                 loss_win += nll  # logged loss stays the hard-label NLL per token
             else:

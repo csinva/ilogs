@@ -7,6 +7,8 @@
 # GEN_TEACHER=<checkpoint|none> (teacher of the general-text rows; default TEACHER), GEN_SHARE=0.45 (general share of the selected
 # tokens), CUTS=0.33 (docs cut at random segment lengths), KEEP unset = all layers (the 28-layer teacher), EVAL_ONLY=1 (evaluate
 # MODEL on every eval set and exit; OUT gets only log.jsonl). The four runs and their commands: report 02 Sec. 7.
+# Long context: TOK_ROOT=qwen3_zip32 (documents with S up to 32,768), CUTS=logu:512:32768 (segment lengths log-uniform, any root),
+# LONG_EVAL=1, GEN_KD_ALPHA (KD weight of the general rows; KD_ALPHA is the agent rows'). Long rows are B x T tokens: B >= 2.
 #SBATCH --job-name=il02-heal
 #SBATCH --partition=P4
 #SBATCH --nodes=1
@@ -27,8 +29,9 @@ MODEL=${MODEL:-$PILOT}; TEACHER=${TEACHER:-$PILOT}
 OUT=${OUT:-/data20/chandan.singh/runs/lp03_ft/heal_$SLURM_JOB_ID}; mkdir -p $OUT   # OUT=<earlier run dir> resumes
 DEFCAPS='{"*": 25000000, "fineweb_edu": 600000000}'; CAPS=${CAPS:-$DEFCAPS}; echo "caps $CAPS keep ${KEEP:-all} teacher $TEACHER"
 TARGS=""; [ "$TEACHER" != none ] && TARGS="--teacher $TEACHER --kd-alpha ${KD_ALPHA:-0.5}"
-[ -n "${GEN_TEACHER:-}" ] && TARGS="$TARGS --general-teacher $GEN_TEACHER --kd-alpha ${KD_ALPHA:-0.5}"
+[ -n "${GEN_TEACHER:-}" ] && TARGS="$TARGS --general-teacher $GEN_TEACHER --kd-alpha ${KD_ALPHA:-0.5} --general-kd-alpha ${GEN_KD_ALPHA:-0.5}"
 ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts ${CUTS:-0}"
+[ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position
 [ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 $PY -m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8} -m ilogs.finetune.train --out $OUT --model $MODEL \
