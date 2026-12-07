@@ -1,0 +1,18 @@
+{
+ "enwik8": {
+  "tokens": 10240,
+  "int_bits_per_token": 3.477837998899729,
+  "float_bits_per_token": 3.477716020684325,
+  "cost_percent": 0.003507423109860852,
+  "kl_bits_per_token": 0.0008810640926766855,
+  "argmax_flips": 0.01494140625
+ },
+ "agent_json": {
+  "tokens": 10240,
+  "int_bits_per_token": 2.2933850956507476,
+  "float_bits_per_token": 2.292727311713017,
+  "cost_percent": 0.028690020586852327,
+  "kl_bits_per_token": 0.0008828548893878683,
+  "argmax_flips": 0.01513671875
+ }
+}

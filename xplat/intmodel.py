@@ -1,0 +1,273 @@
+"""ilogs-int-v1: Qwen3-0.6B-Base as an integer function, one torch implementation for cpu / cuda / mps.
+
+Every value is an integer. The big matmuls (linear layers, LM head) run as fp32 GEMMs on integer-valued operands with
+||x||_2 <= 2^12 and ||w_row||_2 <= 2^12, so by Cauchy-Schwarz every product and partial sum is an integer of magnitude
+<= 2^24: exact in fp32 in any order, on any IEEE backend. Attention matmuls (|q.k| < 2^30, |sum p v| < 2^31) run in
+fp64 (exact below 2^53) where the device has it, else as fp32 GEMMs on 8-bit halves, each below 2^24 (mode "split").
+Everything else is int64 torch (intops.py): add-then-arithmetic-shift rounding, table lookups, non-negative division.
+Hence a row's result does not depend on batch size, on the other rows of a prefill, or on the device.
+
+    m = IntModel(device="cpu")                    # reads /data20/chandan.singh/models/ilogs-int-v1/model.safetensors
+    cache = m.new_cache(batch, max_len)
+    hid = m.forward(tokens[B, T], cache)          # prefill (T > 1) or a decode step (T = 1); appends to the cache
+    logits = m.logits(hid.reshape(-1, 1024))      # int32 [rows, V], Q.10  (-> intcdf)
+
+Formats: residual int Q.16 (saturating at int32); q, k int16 with L2 < 2^15 (after q/k-norm and RoPE); V int16 with a
+static per-channel scale; gate/up/h Q.12; logits Q.10. KV cache: K, V int16 [B, T, 8, 128] per layer.
+"""
+import hashlib, json, os
+import torch
+from safetensors import safe_open
+
+try:
+    from . import intops as O
+except ImportError:  # run as a script from xplat/
+    import intops as O
+
+MODEL_DIR = os.environ.get("ILOGS_INT_MODEL", "/data20/chandan.singh/models/ilogs-int-v1")
+L, H, HK, HD, DM, FF, V = 28, 16, 8, 128, 1024, 3072, 151936
+I64, F32 = torch.int64, torch.float32
+BOUND = 1 << 24
+SAT = (1 << 31) - 1
+NEG = -(1 << 40)
+
+
+GEMM_T = {1024: 4079, 2048: 4072, 3072: 4067}   # 4096 - ceil(sqrt(d) / 2) - 1, as integer constants (no float at run time)
+
+
+def gemm_target(d):
+    return GEMM_T[d]
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 24), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+class Cache:
+    def __init__(self, B, max_len, device):
+        self.K = [torch.zeros(B, max_len, HK, HD, dtype=torch.int16, device=device) for _ in range(L)]
+        self.V = [torch.zeros(B, max_len, HK, HD, dtype=torch.int16, device=device) for _ in range(L)]
+        self.len = 0
+
+
+class Linear:
+    """w fp32 [out, in] (integer-valued), m, sh int64 [out]. Several source layers may be concatenated along out."""
+    def __init__(self, f, names, device):
+        self.w = torch.cat([f.get_tensor(n + ".w") for n in names]).to(device=device, dtype=F32)
+        self.m = torch.cat([f.get_tensor(n + ".m") for n in names]).to(device)
+        self.sh = torch.cat([f.get_tensor(n + ".sh") for n in names]).to(device)
+        self.half = (torch.ones_like(self.sh) << (self.sh - 1))
+
+
+class IntModel:
+    def __init__(self, device="cpu", path=None, check=False, attn=None, generic=None, verify_sha=False, attn_elems=1 << 26):
+        """check: assert every bound and compare every GEMM with an fp64 CPU reference (slow).
+        attn: 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on cpu/cuda, split elsewhere.
+        generic: force the device-independent division / sqrt path (default: only where int64 division is not trusted)."""
+        self.dev = torch.device(device)
+        path = path or os.path.join(MODEL_DIR, "model.safetensors")
+        if verify_sha:
+            want = open(path + ".sha256").read().split()[0]
+            assert file_sha256(path) == want, "model file hash mismatch"
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+        self.check, self.generic = check, generic
+        self.attn = attn or ("f64" if O.native(self.dev) else "split")
+        self.attn_elems = attn_elems
+        self.stat = dict(max_acc=0, max_qk=0, max_pv=0, v_sat=0, res_sat=0, max_res=0)
+        dev = self.dev
+        with safe_open(path, "pt") as f:
+            self.meta = json.loads(f.metadata()["ilogs"])
+            assert self.meta["format"] == "ilogs-int-v1"
+            self.emb = f.get_tensor("emb").to(dev)
+            self.cos = f.get_tensor("rope.cos").to(dev)
+            self.sin = f.get_tensor("rope.sin").to(dev)
+            self.sig = f.get_tensor("tab.sig").to(dev).to(I64)
+            self.exp_att = f.get_tensor("tab.exp_att").to(dev).to(I64)
+            self.exp_cdf = f.get_tensor("tab.exp_cdf").to(dev).to(I64)
+            self.layers = []
+            for l in range(L):
+                p = f"l{l}."
+                MS = f.get_tensor(p + "MS")
+                self.layers.append(dict(
+                    qkv=Linear(f, [p + "q", p + "k", p + "v"], dev), o=Linear(f, [p + "o"], dev),
+                    gu=Linear(f, [p + "gate", p + "up"], dev), down=Linear(f, [p + "down"], dev),
+                    Gq=f.get_tensor(p + "Gq").to(dev), Gk=f.get_tensor(p + "Gk").to(dev), M=int(MS[0]), S=int(MS[1])))
+            self.head = Linear(f, ["head"], dev)
+        self.TQ, self.VLIM = self.meta["TQ"], self.meta["VLIM"]
+        self.t_dm, self.t_o, self.t_ff = gemm_target(DM), gemm_target(H * HD), gemm_target(FF)
+
+    def new_cache(self, B, max_len):
+        return Cache(B, max_len, self.dev)
+
+    # ------------------------------------------------------------------ exact matmuls
+    def _mx(self, k, v):
+        self.stat[k] = max(self.stat[k], int(v))
+
+    def gemm(self, X, w):
+        """X int64 [..., in] with ||X|| <= 2^12, w fp32 integer-valued [out, in] with row norms <= 2^12 -> int64."""
+        acc = torch.matmul(X.to(F32), w.t()).to(I64)
+        if self.check:
+            assert int((X * X).sum(-1).max()) <= BOUND, "GEMM input norm bound"
+            ref = (X.reshape(-1, X.shape[-1]).cpu().double() @ w.cpu().double().t()).to(I64).reshape(acc.shape)
+            assert bool((acc.cpu() == ref).all()), "fp32 GEMM is not exact on this device"
+            self._mx("max_acc", acc.abs().max())
+        return acc
+
+    def _mm(self, a, b, mode):
+        if mode == "int":
+            return torch.matmul(a.to(I64), b.to(I64))
+        if mode == "f64":
+            return torch.matmul(a.to(torch.float64), b.to(torch.float64)).to(I64)
+        return torch.matmul(a.to(F32), b.to(F32)).to(I64)
+
+    def mm_qk(self, Q, Kt):
+        """Q [.., R, 128], Kt [.., 128, S], rows / columns with L2 < 2^15 -> exact Q @ Kt (|.| < 2^30)."""
+        if self.attn != "split":
+            return self._mm(Q, Kt, self.attn)
+        Q, Kt = Q.to(I64), Kt.to(I64)
+        qh, kh = Q >> 8, Kt >> 8                    # ||.h|| <= 128 + sqrt(128)
+        ql, kl = Q - (qh << 8), Kt - (kh << 8)      # in [0, 255]: ||.l|| <= 255 sqrt(128) = 2885; 2885^2 < 2^24
+        f = lambda a, b: self._mm(a, b, "f32")
+        return (f(qh, kh) << 16) + ((f(qh, kl) + f(ql, kh)) << 8) + f(ql, kl)
+
+    def mm_pv(self, P, Vt):
+        """P [.., R, S] in [0, 2^16] with row sums <= 2^16 + S/2, Vt [.., S, 128] with |V| < 2^15 -> exact P @ Vt."""
+        if self.attn != "split":
+            return self._mm(P, Vt, self.attn)
+        S = P.shape[-1]
+        assert S <= 65536
+        Vt = Vt.to(I64)
+        ph, pl = P >> 8, P & 255                     # sum ph <= 256 + S/512 <= 384: 384 * 32767 < 2^24
+        out = self._mm(ph, Vt, "f32") << 8
+        vh = (Vt + 128) >> 8                         # [-128, 128]
+        vl = Vt - (vh << 8)                          # [-128, 127]
+        for s in range(0, S, 512):                   # 512 * 255 * 128 < 2^24
+            a = pl[..., s:s + 512]
+            out = out + (self._mm(a, vh[..., s:s + 512, :], "f32") << 8) + self._mm(a, vl[..., s:s + 512, :], "f32")
+        return out
+
+    # ------------------------------------------------------------------ layers
+    def lin_n(self, X, lin):
+        """Linear after an RMSNorm: y_Q = floor(acc * m / 2^sh + 1/2)."""
+        return (self.gemm(X, lin.w) * lin.m + lin.half) >> lin.sh
+
+    def lin_u(self, x, t, lin):
+        """Linear of an un-normalized integer vector: normalize, GEMM, y_Q = round(acc * s * m * 2^(s0 - sh))."""
+        X, s, s0 = O.normalize(x, t, self.generic)
+        return O.requant(self.gemm(X, lin.w) * s * lin.m, lin.sh - s0)
+
+    def qk_norm(self, q, G, pos0):
+        """q [B, T, h, 128] (any scale) -> int with L2 < 2^15: normalize, gain (Q1.14), RoPE (Q1.14 table)."""
+        X, _, _ = O.normalize(q, self.TQ, self.generic)
+        X = (X * G + (1 << 13)) >> 14
+        T = q.shape[1]
+        c = self.cos[pos0:pos0 + T].to(I64)[None, :, None, :]
+        s = self.sin[pos0:pos0 + T].to(I64)[None, :, None, :]
+        a, b = X[..., :HD // 2], X[..., HD // 2:]
+        out = torch.cat([(a * c - b * s + (1 << 13)) >> 14, (b * c + a * s + (1 << 13)) >> 14], -1)
+        if self.check:
+            assert int((out * out).sum(-1).max()) < 1 << 30, "q/k norm bound"
+        return out
+
+    def attention(self, Q, K, Vc, pos0, M, S):
+        """Q int64 [B, T, 16, 128] at positions pos0.., K, Vc int16 [B, pos0 + T, 8, 128] -> int64 [B, T, 2048]."""
+        B, T = Q.shape[:2]
+        Sx = K.shape[1]
+        Qg = Q.view(B, T, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, 2 * T, HD)
+        Kt = K.permute(0, 2, 3, 1)                   # [B, 8, 128, S]
+        Vt = Vc.permute(0, 2, 1, 3)                  # [B, 8, S, 128]
+        mask = None
+        if T > 1:
+            mask = torch.arange(Sx, device=self.dev)[None, :] <= pos0 + torch.arange(T, device=self.dev)[:, None]
+            mask = mask.repeat(2, 1)                 # rows: (j, t) -> j * T + t
+        outs = []
+        step = max(1, self.attn_elems // (HK * 2 * T * Sx))
+        for b in range(0, B, step):
+            acc = self.mm_qk(Qg[b:b + step], Kt[b:b + step])          # [b, 8, 2T, S]
+            if self.check:
+                self._mx("max_qk", acc.abs().max())
+                assert int(acc.abs().max()) < 1 << 30
+            if mask is not None:
+                acc = torch.where(mask, acc, torch.full_like(acc, NEG))
+            d = (acc.amax(-1, keepdim=True) - acc).clamp(max=(1 << 31) - 1)
+            e = self.exp_att[((d * M) >> S).clamp(max=4095)]
+            if mask is not None:
+                e = e * mask
+            E = e.sum(-1, keepdim=True)              # 2^15 <= E <= S 2^15
+            r = O.idiv(torch.full_like(E, 1 << 44), E, self.generic)
+            P = (e * r + (1 << 27)) >> 28            # ~ e 2^16 / E, row sum <= 2^16 + S/2
+            o = self.mm_pv(P, Vt[b:b + step])        # [b, 8, 2T, 128]
+            if self.check:
+                assert int(P.sum(-1).max()) <= 65536 + Sx // 2
+                self._mx("max_pv", o.abs().max())
+                assert int(o.abs().max()) < 1 << 31
+            outs.append(o)
+        o = torch.cat(outs) if len(outs) > 1 else outs[0]
+        return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
+
+    def silu_mul(self, g, u):
+        """Q.12 silu(g) * u: sigmoid from a Q0.16 table at step 2^-6 with linear interpolation, sigma(-g) = 1 - sigma(g)."""
+        a = g.abs()
+        idx = (a >> 6).clamp(max=1024)
+        fr = torch.where(idx >= 1024, torch.zeros_like(a), a & 63)
+        s0 = self.sig[idx]
+        sg = s0 + (((self.sig[idx + 1] - s0) * fr + 32) >> 6)
+        sg = torch.where(g < 0, 65536 - sg, sg)
+        return (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+
+    def _res(self, x):
+        if self.check:
+            self._mx("max_res", x.abs().max())
+            self.stat["res_sat"] += int((x.abs() > SAT).sum())
+        return x.clamp(-SAT, SAT)
+
+    @torch.no_grad()
+    def forward(self, tokens, cache):
+        """tokens int64 [B, T] at positions cache.len .. cache.len + T - 1. Returns the final normalized hidden state
+        int64 [B, T, 1024] (the LM-head input) and appends K, V to the cache."""
+        B, T = tokens.shape
+        pos0 = cache.len
+        assert pos0 + T <= cache.K[0].shape[1] <= self.cos.shape[0]
+        x = self.emb[tokens.to(self.dev)].to(I64)
+        for l, p in enumerate(self.layers):
+            X, _, _ = O.normalize(x, self.t_dm, self.generic)
+            qkv = self.lin_n(X, p["qkv"])
+            q = self.qk_norm(qkv[..., :H * HD].reshape(B, T, H, HD), p["Gq"], pos0)
+            k = self.qk_norm(qkv[..., H * HD:H * HD + HK * HD].reshape(B, T, HK, HD), p["Gk"], pos0)
+            v = qkv[..., H * HD + HK * HD:]
+            if self.check:
+                self.stat["v_sat"] += int((v.abs() > self.VLIM).sum())
+            v = v.clamp(-self.VLIM, self.VLIM)
+            cache.K[l][:, pos0:pos0 + T] = k.to(torch.int16)
+            cache.V[l][:, pos0:pos0 + T] = v.reshape(B, T, HK, HD).to(torch.int16)
+            o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
+            x = self._res(x + self.lin_u(o, self.t_o, p["o"]))
+            X, _, _ = O.normalize(x, self.t_dm, self.generic)
+            gu = self.lin_n(X, p["gu"])
+            h = self.silu_mul(gu[..., :FF], gu[..., FF:])
+            x = self._res(x + self.lin_u(h, self.t_ff, p["down"]))
+        cache.len = pos0 + T
+        X, _, _ = O.normalize(x, self.t_dm, self.generic)
+        return X
+
+    @torch.no_grad()
+    def logits(self, hid, rows=256):
+        """hid int64 [R, 1024] (forward output rows) -> int32 [R, V] logits in Q.10."""
+        out = []
+        for i in range(0, hid.shape[0], rows):
+            out.append(self.lin_n(hid[i:i + rows], self.head).to(torch.int32))
+        return torch.cat(out) if len(out) > 1 else out[0]
+
+    def prefill(self, tokens, cache=None):
+        """tokens [B, T] -> (hidden [B, T, 1024], cache)."""
+        cache = cache or self.new_cache(tokens.shape[0], tokens.shape[1])
+        return self.forward(tokens, cache), cache
+
+    def step(self, tokens, cache):
+        """tokens [B] -> int32 logits [B, V] for the next position."""
+        return self.logits(self.forward(tokens[:, None], cache)[:, 0])
