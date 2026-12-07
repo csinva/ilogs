@@ -127,6 +127,7 @@ class IntModel:
                     gu=Linear(f, [p + "gate", p + "up"], dev), down=Linear(f, [p + "down"], dev),
                     Gq=f.get_tensor(p + "Gq").to(dev), Gk=f.get_tensor(p + "Gk").to(dev), M=int(MS[0]), S=int(MS[1])))
             self.head = Linear(f, ["head"], dev)
+            self.head16 = self.head.w.to(torch.int16) if self.metal else None
         self.TQ, self.VLIM = self.meta["TQ"], self.meta["VLIM"]
         self.t_dm, self.t_o, self.t_ff = gemm_target(DM), gemm_target(H * HD), gemm_target(FF)
 
@@ -424,7 +425,11 @@ class IntModel:
         """hid int64 [R, 1024] (forward output rows) -> int32 [R, V] logits in Q.10."""
         out = []
         for i in range(0, hid.shape[0], rows):
-            out.append(self.lin_n(hid[i:i + rows], self.head, int32=True))
+            h = hid[i:i + rows]
+            if self.metal and h.shape[0] <= 8:      # int16 GEMM: half the bytes of the fp32 head (bandwidth bound)
+                out.append(MK.gemm_lin_n(h.to(torch.int16), self.head16, self.head.m, self.head.sh, int32=True))
+            else:
+                out.append(self.lin_n(h, self.head, int32=True))
         return torch.cat(out) if len(out) > 1 else out[0]
 
     def prefill(self, tokens, cache=None):

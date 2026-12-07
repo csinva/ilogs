@@ -90,6 +90,16 @@ kernel void normalize_rows(device const long* x [[buffer(0)]], device long* X [[
     normalize_row<long>(x, X, s_out, s0_out, prm[0], prm[1], row, tid, sg, ln, red);
 }
 
+// as normalize_rows, X written as int16 (|X| <= t + sqrt(d) / 2 < 2^15) for the int16 GEMMs
+kernel void normalize_rows_s(device const long* x [[buffer(0)]], device short* X [[buffer(1)]],
+                             device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
+                             device const long* prm [[buffer(4)]],
+                             uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    normalize_row<short>(x, X, s_out, s0_out, prm[0], prm[1], row, tid, sg, ln, red);
+}
+
 // as normalize_rows, X written as fp32 (|X| <= t + sqrt(d) / 2 < 2^24: exact)
 kernel void normalize_rows_f(device const long* x [[buffer(0)]], device float* X [[buffer(1)]],
                              device long* s_out [[buffer(2)]], device long* s0_out [[buffer(3)]],
@@ -400,6 +410,48 @@ kernel void kv_put(device const long* qkv [[buffer(0)]], device short* Kc [[buff
     Vc[dst] = (short)(v > vlim ? vlim : (v < -vlim ? -vlim : v));
 }
 
+// Integer GEMMs for small M with the lin_n epilogue fused (used for the LM head at M <= 8, where it reads half the
+// bytes of the fp32 GEMM; MPS's fp32 matmul is faster from M ~ 8 on): acc[m, n] = sum_k X[m, k] W[n, k], X int16 [M, K] (a normalize
+// output), W int16 [N, K] (the model's integer weights). Every product and every partial sum (a sum over a subset of
+// k) is at most ||X|| ||W_n|| <= 2^24 in magnitude, so int32 lanes and simd_sum are exact in any order. A simdgroup
+// owns GNC columns; lane l reads k = 4 l + 128 i (256 contiguous bytes per row per step); rows in chunks of 8.
+#define GNC 4
+#define GEMM_I16(EPI)                                                                                          \
+    const long n0 = ((long)g * 8 + sg) * GNC;                                                                  \
+    if (n0 >= N) return;                                                                                       \
+    for (long m0 = 0; m0 < M; m0 += 8) {                                                                       \
+        int acc[8][GNC];                                                                                       \
+        for (int r = 0; r < 8; r++) for (int c = 0; c < GNC; c++) acc[r][c] = 0;                               \
+        for (long k = 4 * ln; k < K; k += 128) {                                                               \
+            int4 wv[GNC];                                                                                      \
+            for (int c = 0; c < GNC; c++)                                                                      \
+                wv[c] = n0 + c < N ? int4(*(device const short4*)(W + (n0 + c) * K + k)) : int4(0);            \
+            for (int r = 0; r < 8; r++) {                                                                      \
+                if (m0 + r >= M) break;                                                                        \
+                const int4 xv = int4(*(device const short4*)(X + (m0 + r) * K + k));                           \
+                for (int c = 0; c < GNC; c++)                                                                  \
+                    acc[r][c] += xv.x * wv[c].x + xv.y * wv[c].y + xv.z * wv[c].z + xv.w * wv[c].w;            \
+            }                                                                                                  \
+        }                                                                                                      \
+        for (int r = 0; r < 8; r++) for (int c = 0; c < GNC; c++) {                                            \
+            const int a = simd_sum(acc[r][c]);                                                                 \
+            const long mm = m0 + r, n = n0 + c;                                                                \
+            if (ln == 0 && mm < M && n < N) { EPI; }                                                           \
+        }                                                                                                      \
+    }
+
+#define GEMM_ARGS device const short* X [[buffer(0)]], device const short* W [[buffer(1)]],                    \
+    device const long* mul [[buffer(2)]], device const long* sh [[buffer(3)]],                                 \
+    constant long& M [[buffer(4)]], constant long& N [[buffer(5)]], constant long& K [[buffer(6)]]
+#define GEMM_IDS uint g [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],          \
+    uint ln [[thread_index_in_simdgroup]]
+
+kernel void gemm_lin_n(GEMM_ARGS, device long* out [[buffer(7)]], GEMM_IDS) {
+    GEMM_I16(out[mm * N + n] = fshr((long)a * mul[n] + (1L << (sh[n] - 1)), sh[n]))
+}
+kernel void gemm_lin_n32(GEMM_ARGS, device int* out [[buffer(7)]], GEMM_IDS) {
+    GEMM_I16(out[mm * N + n] = (int)fshr((long)a * mul[n] + (1L << (sh[n] - 1)), sh[n]))
+}
 // gu [R, 2F] -> out [R, F]; prm = {F}
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
                      device const long* sig [[buffer(2)]], device const long* prm [[buffer(3)]],
@@ -464,6 +516,19 @@ def normalize(x, t, f32=False):
     s = torch.empty(R, dtype=torch.int64, device=x.device)
     s0 = torch.empty(R, dtype=torch.int64, device=x.device)
     (lib().normalize_rows_f if f32 else lib().normalize_rows)(xc, X, s, s0, _prm((d, t), x.device), threads=R * 256, group_size=256)
+    return X.view(shape), s.view(*shape[:-1], 1), s0.view(*shape[:-1], 1)
+
+
+def normalize16(x, t):
+    """normalize(x, t) with X as int16 (input of the int16 GEMMs)."""
+    shape = x.shape
+    d = shape[-1]
+    xc = x.contiguous().view(-1, d)
+    R = xc.shape[0]
+    X = torch.empty(xc.shape, dtype=torch.int16, device=x.device)
+    s = torch.empty(R, dtype=torch.int64, device=x.device)
+    s0 = torch.empty(R, dtype=torch.int64, device=x.device)
+    lib().normalize_rows_s(xc, X, s, s0, _prm((d, t), x.device), threads=R * 256, group_size=256)
     return X.view(shape), s.view(*shape[:-1], 1), s0.view(*shape[:-1], 1)
 
 
@@ -557,3 +622,23 @@ def kv_put(qkv, Kc, Vc, off, G, cos, sin, pos0, t, vlim):
     B, T, n = qkv.shape
     qkv = qkv.contiguous()
     lib().kv_put(qkv, Kc, Vc, G, cos, sin, n, off, T, pos0, t, Kc.shape[1], vlim, threads=B * T * 8 * 128, group_size=128)
+
+
+GEMM_NC = 4                         # columns per simdgroup (GNC in the kernel); 8 simdgroups per threadgroup
+
+
+def _gemm(kern, X, W16, mul, sh, out, *extra):
+    M, K = X.shape[-2] if X.dim() > 1 else 1, X.shape[-1]
+    M = X.numel() // K
+    N = W16.shape[0]
+    tg = (N + 8 * GEMM_NC - 1) // (8 * GEMM_NC)
+    kern(X, W16, mul, sh, M, N, K, out, *extra, threads=tg * 256, group_size=256)
+    return out
+
+
+def gemm_lin_n(X, W16, mul, sh, int32=False):
+    """lin_n epilogue of X @ W16.T for int16 X [..., K], W16 [N, K] -> int64 (or int32) [..., N]."""
+    X = X.contiguous()
+    out = torch.empty((*X.shape[:-1], W16.shape[0]), dtype=torch.int32 if int32 else torch.int64, device=X.device)
+    return _gemm(lib().gemm_lin_n32 if int32 else lib().gemm_lin_n, X, W16, mul, sh, out)
+

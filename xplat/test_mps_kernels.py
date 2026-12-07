@@ -195,6 +195,28 @@ def test_cdf_search():
     print(f"ok cdf_search / cdf_bounds: {n} rows equal (s, lo, hi; lo, hi for given tokens)")
 
 
+def test_gemm_i16(m=None):
+    """int16 GEMM with the lin_n epilogue against the fp32 GEMM + epilogue, on real weights (layers 0 and 27, LM head)
+    and normalize outputs of random rows (M = 1 .. 37)."""
+    import intmodel as IM
+    m = m or IM.IntModel("mps")
+    g = torch.Generator().manual_seed(7)
+    n = 0
+    for M in (1, 5, 8, 21, 37):
+        for lin, t, K, i32 in [(m.layers[l][k], tt, K, False) for l in (0, 27)
+                               for k, tt, K in (("qkv", m.t_dm, 1024), ("o", m.t_o, 2048), ("down", m.t_ff, 3072))] + \
+                              [(m.head, m.t_dm, 1024, True)]:
+            x = (torch.randint(-(1 << 30), 1 << 30, (M, K), generator=g) >> torch.randint(0, 28, (M, 1), generator=g)).to("mps")
+            Xf, s_, s0 = MK.normalize(x, t, f32=True)
+            X16, s2, s02 = MK.normalize16(x, t)
+            assert torch.equal(X16.float(), Xf) and torch.equal(s_, s2) and torch.equal(s0, s02)
+            a = MK.lin_n(torch.matmul(Xf, lin.w.t()), lin.m, lin.sh, int32=i32)
+            b = MK.gemm_lin_n(X16, lin.w.to(torch.int16), lin.m, lin.sh, int32=i32)
+            assert torch.equal(a.cpu(), b.cpu()), (M, K, i32)
+            n += a.numel()
+    print(f"ok gemm_i16: {n} values equal")
+
+
 def bench():
     x = torch.randint(-(1 << 24), 1 << 24, (64, 1024), dtype=torch.int64, device="mps")
     for name, f in (("metal", lambda: MK.normalize(x, 4079)), ("torch", lambda: torch_normalize(x, 4079))):
@@ -213,4 +235,5 @@ if __name__ == "__main__":
     test_attn_decode()
     test_lin_epilogues()
     test_cdf_search()
+    test_gemm_i16()
     bench()
