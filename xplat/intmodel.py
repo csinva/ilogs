@@ -425,7 +425,7 @@ class IntModel:
             if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
                 o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
             else:
-                o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
+                o = MK.attention_ph(q, cache.K[l], cache.V[l], pos0, self.exp_att, p["M"], p["S"], self.attn_elems)
             ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl)
             x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(ho), ho, s_, s0, p["o"].m, p["o"].sh, x.view(R, -1), SAT, self.t_dm,
                                         p["gu"].hl)

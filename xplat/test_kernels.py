@@ -271,6 +271,29 @@ def test_gemm_h(m=None):
     print(f"ok gemm_h: {n} values equal")
 
 
+def test_attention_ph():
+    """Prefill attention on the matrix units (attention_ph) against the int64 CPU attention: random q, k (|.| < 2000,
+    so ||q|| ||k|| < 2^30) and full-range v, keys before the chunk (pos0 > 0), several query chunks, batch steps."""
+    if MK.lib_t() is None:
+        print("skip attention_ph: no Metal 4 tensor ops")
+        return
+    import intmodel as IM
+    m = IM.IntModel(DEV)
+    ref = IM.IntModel("cpu", attn="int")
+    p = m.layers[5]
+    g = torch.Generator().manual_seed(11)
+    n = 0
+    for B, T, pos0, el in ((3, 600, 300, 1 << 26), (2, 300, 0, 1 << 20), (1, 70, 1000, 1 << 26)):
+        Q = torch.randint(-2000, 2000, (B, T, 16, 128), generator=g)
+        K = torch.randint(-2000, 2000, (B, pos0 + T, 8, 128), generator=g).to(torch.int16)
+        V = torch.randint(-32767, 32768, (B, pos0 + T, 8, 128), generator=g).to(torch.int16)
+        a = MK.attention_ph(Q.to(DEV), K.to(DEV), V.to(DEV), pos0, m.exp_att, p["M"], p["S"], el).cpu()
+        r = ref.attention(Q, K, V, pos0, p["M"], p["S"])
+        assert torch.equal(a, r), (B, T, pos0)
+        n += a.numel()
+    print(f"ok attention_ph: {n} outputs equal")
+
+
 def test_layer_fusion():
     """MPS layer kernels (qkv_fused, lin_u_res_norm, gu_silu_norm): forward output and KV cache equal to the unfused
     kernel path (XPLAT_LAYER_FUSE=0), prefill of 40 tokens then 6 decode steps, batch 3."""
@@ -311,5 +334,6 @@ if __name__ == "__main__":
         test_idiv()
         test_gemm_i16()
         test_gemm_h()
+        test_attention_ph()
         test_layer_fusion()
         bench()
