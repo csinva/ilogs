@@ -12,7 +12,7 @@ cdf_search: xfast.search (symbol and CDF interval of one row; with the symbol gi
 softmax_c: IntModel._softmax for the prefill attention from the three fp32 score pieces (IntModel.attention_c's
   q = q2 2^10 + q1 2^5 + q0 split), causal mask, P written in fp32 for the P . [vh | vl] GEMM.
 attn_decode: IntModel.attention for one new token per segment (T = 1) from the int16 cache, in integers: |q|, |k| < 2^15
-  and 0 <= P <= 2^16, |v| < 2^15, so every product fits int32 (q k < 2^30, P v <= 2^16 (2^15 - 1) < 2^31); sums are int64.
+  and 0 <= P <= 2^16 with sum P <= 2^16 + Sx / 2; P . v in fp32 from v = 256 vh + vl (|vh|, |vl| <= 2^7, sums < 2^24).
 """
 import os
 import torch
@@ -230,9 +230,8 @@ kernel void qk_rope(device const long* qkv [[buffer(0)]], device long* out [[buf
 // Decode attention, one threadgroup of 512 threads (16 simdgroups) per (b, kv head hk), query heads 2 hk + j.
 // q [B, 16, 128] int64; K, V int16 [B, maxlen, 8, 128]; keys 0 .. Sx - 1 (Sx <= ATT_MAXS); out [B, 2048] int64.
 // Scores: a simdgroup per key, lane l holds dims 4l .. 4l + 3; every partial sum of q . k is a sum over a subset of
-// dims, so |.| <= ||q|| ||k|| < 2^30 (Cauchy-Schwarz) and int32 (simd_sum) is exact. P . V: 4 key slices x 128 dims;
-// P = 256 ph + pl with ph = P >> 8 and pl = P & 255, summed in int32 over blocks of <= 256 keys per thread (sum ph v <
-// (2^8 + 1) 2^15 and |sum pl v| <= 255 (2^15 - 1) 256 < 2^31: exact), each block added to an int64 sum.
+// dims, so |.| <= ||q|| ||k|| < 2^30 (Cauchy-Schwarz) and int32 (simd_sum) is exact. P . V: also a simdgroup per
+// key, in fp32 from v = 256 vh + vl (exact by the bound on sum P; see below), 16 partial sums combined at the end.
 #define ATT_MAXS 1536
 kernel void attn_decode(device const long* q [[buffer(0)]], device const short* K [[buffer(1)]],
                         device const short* V [[buffer(2)]], device const long* exp_att [[buffer(3)]],
@@ -241,7 +240,8 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
                         uint g [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                         uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int sc[2][ATT_MAXS];
-    threadgroup long red[2][512];
+    threadgroup long red[2][16];
+    threadgroup float fr[2048];
     const long b = g / 8, hk = g % 8;
     device const long* q0p = q + (b * 16 + hk * 2) * 128 + 4 * ln;
     const int4 q0 = int4(q0p[0], q0p[1], q0p[2], q0p[3]);
@@ -283,26 +283,34 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
         sc[1][s] = (int)(((long)sc[1][s] * r1 + (1L << 27)) >> 28);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    const uint sl = tid >> 7, i = tid & 127;
-    device const short* vp = V + (b * maxlen * 8 + hk) * 128 + i;
-    long o0 = 0, o1 = 0;
-    for (long s0 = sl; s0 < Sx; s0 += 4 * 256) {   // <= 256 keys per thread per block: int32 sums exact
-        int h0 = 0, l0 = 0, h1 = 0, l1 = 0;
-        const long se = min(Sx, s0 + 4 * 256);
-        for (long s = s0; s < se; s += 4) {
-            const int v = vp[s * 1024], p0 = sc[0][s], p1 = sc[1][s];
-            h0 += (p0 >> 8) * v; l0 += (p0 & 255) * v;
-            h1 += (p1 >> 8) * v; l1 += (p1 & 255) * v;
-        }
-        o0 += (long)h0 * 256 + l0; o1 += (long)h1 * 256 + l1;
+    // P . V: a simdgroup per key (lane ln: dims 4 ln .. 4 ln + 3, one coalesced short4 load), P unsplit against
+    // v = 256 vh + vl in fp32 (sum P |v piece| <= 2^7 (2^16 + Sx / 2) < 2^24 for Sx < 2^17: exact in any order)
+    device const short* vb = V + (b * maxlen * 8 + hk) * 128 + 4 * ln;
+    float4 ah0 = 0, al0 = 0, ah1 = 0, al1 = 0;
+    for (long s = sg; s < Sx; s += 16) {
+        const int4 v = int4(*(device const short4*)(vb + s * 1024));
+        const int4 vh = (v + 128) >> 8, vl = v - (vh << 8);
+        const float p0 = (float)sc[0][s], p1 = (float)sc[1][s];
+        const float4 fh = float4(vh), fl = float4(vl);
+        ah0 = fma(p0, fh, ah0); al0 = fma(p0, fl, al0); ah1 = fma(p1, fh, ah1); al1 = fma(p1, fl, al1);
     }
-    red[0][tid] = o0; red[1][tid] = o1;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
+    // 16 simdgroups -> 4 slots of [head][piece][128] floats in 4 rounds (sums of integers < 2^24: exact)
+    for (uint rnd = 0; rnd < 4; rnd++) {
+        if (sg / 4 == rnd) {
+            threadgroup float* f = fr + (sg % 4) * 512 + 4 * ln;
+            for (uint c = 0; c < 4; c++) {
+                const float x0 = ah0[c], x1 = al0[c], x2 = ah1[c], x3 = al1[c];
+                if (rnd == 0) { f[c] = x0; f[128 + c] = x1; f[256 + c] = x2; f[384 + c] = x3; }
+                else { f[c] += x0; f[128 + c] += x1; f[256 + c] += x2; f[384 + c] += x3; }
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
     if (tid < 256) {
-        const uint j = tid >> 7;
-        long o = 0;
-        for (uint k = 0; k < 4; k++) o += red[j][k * 128 + i];
-        out[b * 2048 + (hk * 2 + j) * 128 + i] = o;
+        const uint j = tid >> 7, i = tid & 127;
+        float h = 0, l = 0;
+        for (uint k = 0; k < 4; k++) { h += fr[k * 512 + j * 256 + i]; l += fr[k * 512 + j * 256 + 128 + i]; }
+        out[b * 2048 + (hk * 2 + j) * 128 + i] = (long)h * 256 + (long)l;
     }
 }
 
