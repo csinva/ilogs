@@ -449,6 +449,8 @@ class IntModel:
             h = hid[i:i + rows]
             if self.metal and h.shape[0] <= 8:      # int16 GEMM: half the bytes of the fp32 head (bandwidth bound)
                 out.append(MK.gemm_lin_n(h.to(torch.int16), self.head16, self.head.m, self.head.sh, int32=True))
+            elif self.metal and h.shape[0] <= 32:   # matrix units from int16 weights (MPS's matmul is slow at 9-32 rows)
+                out.append(MK.lin_n(MK.gemm_sm(h.to(F32), self.head16), self.head.m, self.head.sh, int32=True))
             else:
                 out.append(self.lin_n(h, self.head, int32=True))
         return torch.cat(out) if len(out) > 1 else out[0]

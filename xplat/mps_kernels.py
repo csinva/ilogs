@@ -454,6 +454,52 @@ kernel void kv_put(device const long* qkv [[buffer(0)]], device short* Kc [[buff
 #define GEMM_IDS uint g [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],          \
     uint ln [[thread_index_in_simdgroup]]
 
+// fp32 GEMM from int16 weights on the matrix units (simdgroup_float8x8) for M <= 32 (used for the LM head at 9-32 rows,
+// where MPS's matmul switches to a slow kernel): acc = X @ W.T with X fp32 [M, K] (exact integers), W int16 [N, K]; a threadgroup of 4 simdgroups per 32 columns;
+// k in chunks of 32 staged in threadgroup memory (X rows zero-padded to 8-row tiles, W converted to fp32 and transposed);
+// simdgroup sg owns columns n0 + 8 sg .. + 7 for every row tile. Exact for the same reason (integers below 2^24).
+kernel void gemm_sm(device const float* X [[buffer(0)]], device const short* W [[buffer(1)]], device float* out [[buffer(2)]],
+                    constant long& M [[buffer(3)]], constant long& N [[buffer(4)]], constant long& K [[buffer(5)]],
+                    uint g [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                    uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float Xs[32 * 64];          // [row][k], k chunk of 64
+    threadgroup float Ws[64 * 32];          // [k][col]
+    threadgroup float Os[4][8 * 8];
+    const long n0 = (long)g * 32;
+    const int nt = (int)((M + 7) / 8);
+    simdgroup_float8x8 acc[4];
+    for (int r = 0; r < 4; r++) acc[r] = simdgroup_float8x8(0);
+    for (long k0 = 0; k0 < K; k0 += 64) {
+        for (int e = tid; e < 32 * 16; e += 128) {     // 32 rows x 16 float4 / short4
+            const int r = e >> 4, k4 = (e & 15) * 4;
+            const float4 xv = r < M ? *(device const float4*)(X + r * K + k0 + k4) : float4(0);
+            Xs[r * 64 + k4] = xv.x; Xs[r * 64 + k4 + 1] = xv.y; Xs[r * 64 + k4 + 2] = xv.z; Xs[r * 64 + k4 + 3] = xv.w;
+            const long n = n0 + r;
+            const float4 wv = n < N ? float4(*(device const short4*)(W + n * K + k0 + k4)) : float4(0);
+            Ws[k4 * 32 + r] = wv.x; Ws[(k4 + 1) * 32 + r] = wv.y; Ws[(k4 + 2) * 32 + r] = wv.z; Ws[(k4 + 3) * 32 + r] = wv.w;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for (int kk = 0; kk < 64; kk += 8) {
+            simdgroup_float8x8 bm;
+            simdgroup_load(bm, Ws + kk * 32 + sg * 8, 32);
+            for (int r = 0; r < nt; r++) {
+                simdgroup_float8x8 am;
+                simdgroup_load(am, Xs + r * 8 * 64 + kk, 64);
+                simdgroup_multiply_accumulate(acc[r], am, bm, acc[r]);
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    const uint ln = tid & 31;
+    for (int r = 0; r < nt; r++) {
+        simdgroup_store(acc[r], Os[sg], 8);
+        for (int e = ln; e < 64; e += 32) {
+            const long m = r * 8 + e / 8, n = n0 + sg * 8 + e % 8;
+            if (m < M && n < N) out[m * N + n] = Os[sg][e];
+        }
+    }
+}
+
 kernel void gemm_lin_n(GEMM_ARGS, device long* out [[buffer(7)]], GEMM_IDS) {
     GEMM_I16(out[mm * N + n] = fshr((long)a * mul[n] + (1L << (sh[n] - 1)), sh[n]))
 }
@@ -786,3 +832,14 @@ def gu_silu_norm(acc, mul, sh, sig, t):
     s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
     lib().gu_silu_norm(acc, mul, sh, sig, h, X, s, s0, F, t, threads=R * 256, group_size=256)
     return X, s.view(*shape[:-1], 1), s0.view(*shape[:-1], 1)
+
+
+def gemm_sm(X, W16):
+    """X fp32 [..., K] @ W16.T (int16 [N, K]) -> fp32 [..., N] on the matrix units, M <= 32 rows; exact (GEMM bound)."""
+    X = X.contiguous()
+    K, N = X.shape[-1], W16.shape[0]
+    M = X.numel() // K
+    assert M <= 32 and K % 64 == 0
+    out = torch.empty((*X.shape[:-1], N), dtype=torch.float32, device=X.device)
+    lib().gemm_sm(X, W16, out, M, N, K, threads=((N + 31) // 32) * 128, group_size=128)
+    return out

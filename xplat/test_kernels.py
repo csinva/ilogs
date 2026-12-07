@@ -225,8 +225,30 @@ def test_gemm_i16(m=None):
             a = MK.lin_n(torch.matmul(Xf, lin.w.t()), lin.m, lin.sh, int32=i32)
             b = MK.gemm_lin_n(X16, lin.w.to(torch.int16), lin.m, lin.sh, int32=i32)
             assert torch.equal(a.cpu(), b.cpu()), (M, K, i32)
+            if M <= 32:
+                c = MK.lin_n(MK.gemm_sm(Xf, lin.w.to(torch.int16)), lin.m, lin.sh, int32=i32)
+                assert torch.equal(a.cpu(), c.cpu()), ("gemm_sm", M, K, i32)
             n += a.numel()
     print(f"ok gemm_i16: {n} values equal")
+
+
+def test_layer_fusion():
+    """MPS layer kernels (qkv_fused, lin_u_res_norm, gu_silu_norm): forward output and KV cache equal to the unfused
+    kernel path (XPLAT_LAYER_FUSE=0), prefill of 40 tokens then 6 decode steps, batch 3."""
+    import intmodel as IM
+    m = IM.IntModel(DEV)
+    g = torch.Generator().manual_seed(8)
+    tok = torch.randint(0, 150000, (3, 46), generator=g).to(DEV)
+    outs, caches = [], []
+    for fuse in ("1", "0"):
+        os.environ["XPLAT_LAYER_FUSE"] = fuse
+        c = m.new_cache(3, 46)
+        o = [m.forward(tok[:, :40], c)] + [m.forward(tok[:, t:t + 1], c) for t in range(40, 46)]
+        outs.append(torch.cat(o, 1).cpu()); caches.append((torch.stack(c.K).cpu(), torch.stack(c.V).cpu()))
+    os.environ.pop("XPLAT_LAYER_FUSE")
+    assert torch.equal(outs[0], outs[1]), "hidden states differ"
+    assert torch.equal(caches[0][0], caches[1][0]) and torch.equal(caches[0][1], caches[1][1]), "KV cache differs"
+    print(f"ok layer fusion: hidden {tuple(outs[0].shape)} and KV cache equal")
 
 
 def bench():
@@ -249,4 +271,5 @@ if __name__ == "__main__":
     if DEV == "mps":
         test_idiv()
         test_gemm_i16()
+        test_layer_fusion()
         bench()
