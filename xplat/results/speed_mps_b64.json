@@ -1,0 +1,10 @@
+{
+ "note": "Mac M5 Max, MPS, torch 2.15: one unzip step (forward + logits + CDF search + range decoder) at batch 64 with 256 tokens of context, mean of 8 steps (xplat/prof_fast.py mps 64); CPU rows the same on the Mac CPU. Every change keeps the logits/bounds hash and passes test_int.py tests.",
+ "steps": [
+  {"change": "start: split attention (whole cache converted every step)", "commit": "f7ad492", "mps_ms": 441.1, "cpu_ms": 653.9, "mps_forward_ms": 430.5},
+  {"change": "attention from an fp32 cache (cf32)", "commit": "7472910", "mps_ms": 134.8, "cpu_ms": 463.7, "mps_forward_ms": 125.4},
+  {"change": "Metal kernel for normalize", "commit": "5c9851b", "mps_ms": 99.8, "mps_forward_ms": 90.5},
+  {"change": "Metal exact division, cached kernel parameters", "commit": "47725d2", "mps_ms": 64.4, "mps_forward_ms": 55.6}
+ ],
+ "mps_tokens_per_s": {"before": 145, "after_b64": 994, "after_b128": 1124}
+}
