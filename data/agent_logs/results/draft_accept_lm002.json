@@ -1,0 +1,74 @@
+{
+ "head": "/data20/chandan.singh/models/ilogs-lm-0.02/draft/head.pt",
+ "trunk": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "seg": 8192,
+ "stride": 4,
+ "Ds": [
+  3,
+  7,
+  8
+ ],
+ "heldout_agent_docs": 48,
+ "heldout_agent_sources": 9,
+ "note": "every_start = mean greedy accepted prefix over chain starts at every stride-th position (draft_head eval); stepping = mean accepted drafts per propose/verify step walking the text (engine view); tokens_per_step = accepted + 1",
+ "sets": {
+  "heldout_agent_0.1": {
+   "segments": 24,
+   "tokens": 178450,
+   "every_start": {
+    "3": 1.313,
+    "7": 2.041,
+    "8": 2.148
+   },
+   "stepping": {
+    "3": 0.976,
+    "7": 1.232,
+    "8": 1.252
+   },
+   "tokens_per_step": {
+    "3": 1.976,
+    "7": 2.232,
+    "8": 2.252
+   }
+  },
+  "pairlogs_long2": {
+   "segments": 24,
+   "tokens": 196608,
+   "every_start": {
+    "3": 1.641,
+    "7": 2.76,
+    "8": 2.947
+   },
+   "stepping": {
+    "3": 1.297,
+    "7": 1.779,
+    "8": 1.833
+   },
+   "tokens_per_step": {
+    "3": 2.297,
+    "7": 2.779,
+    "8": 2.833
+   }
+  },
+  "enwik8_long2": {
+   "segments": 24,
+   "tokens": 196608,
+   "every_start": {
+    "3": 0.634,
+    "7": 0.756,
+    "8": 0.767
+   },
+   "stepping": {
+    "3": 0.531,
+    "7": 0.577,
+    "8": 0.58
+   },
+   "tokens_per_step": {
+    "3": 1.531,
+    "7": 1.577,
+    "8": 1.58
+   }
+  }
+ },
+ "elapsed_s": 2249.2
+}
