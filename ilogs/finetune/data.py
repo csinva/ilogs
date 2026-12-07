@@ -95,7 +95,7 @@ class Corpus:
         self.n_dup, self.n_secret = int((~keep).sum()), int((keep & d["secret"]).sum())
         keep &= ~d["secret"] & (d["ntok"] > 0)
         if "agentic" in d.dtype.names:  # drop sessions with no tool call and no tool output (not agent traces)
-            na = ~d["agentic"] & ~np.isin(self.src, list(NO_TOOLS_OK))
+            na = ~d["agentic"] & ~np.isin(self.src, list(set(NO_TOOLS_OK) | set(general) | set(tokonly)))  # general text and logs have no tool calls
             self.n_nonagentic = int((keep & na).sum()); keep &= ~na
         else:
             self.n_nonagentic = 0

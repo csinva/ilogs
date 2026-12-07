@@ -104,6 +104,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
+    ap.add_argument("--cap-units", action="store_true", help="--caps limit each source's training units (a random sample of the units of "
+                    "4x as many docs) instead of whole docs; needed for exact domain shares (mix.py)")
     ap.add_argument("--tokonly-sources", nargs="*", default=[], help="sources (also listed in --sources) read from tokens/qwen3_min_tokonly: "
                     "tokenizer-only sources cleared for training, e.g. heldout_eval.SYSLOG_TRAIN")
     ap.add_argument("--qat", default=None, help="fake quantization (qwen3.set_qat), e.g. k=fp8,v=fp8,w=int8; on from --qat-start")
@@ -171,12 +173,24 @@ def main():
             agent = int(corpus.docs["ntok"][td][~corpus.general[td]].sum())
             gs = [s for s in sources if s in general]
             caps = dict(caps or {}, **{s: int(a.general_share / (1 - a.general_share) * agent / len(gs)) for s in gs})
-        train_docs = corpus.select(0, caps, seed=a.seed)
+        train_docs = corpus.select(0, {s: 4 * c for s, c in caps.items()} if a.cap_units else caps, seed=a.seed)
         units, udoc = corpus.units(train_docs, cuts=a.cuts, seed=a.seed, with_doc=True)
+        if a.cap_units:  # caps count units, not whole docs: a source of few huge docs gets its share, not one doc's size
+            usrc, keep = corpus.src[train_docs][udoc], np.zeros(len(units), bool)
+            rng = np.random.default_rng([a.seed, 5])
+            for s in np.unique(usrc):
+                ii = np.nonzero(usrc == s)[0]
+                ii = ii[rng.permutation(len(ii))]
+                cap = caps.get(s, caps.get("*"))
+                keep[ii if cap is None else ii[:max(1, int(np.searchsorted(np.cumsum(units[ii, 2]), cap, side="right")))]] = True
+            units, udoc = units[keep], udoc[keep]
         ugen = corpus.general[train_docs][udoc]
         batches = D.pure_batches(units, ugen, a.T, a.B, seed=a.seed)
         max_unit = int(units[:, 2].max())
         per_src = {s: int(corpus.docs["ntok"][train_docs][corpus.src[train_docs] == s].sum()) for s in sources}
+        if a.cap_units:
+            usrc = corpus.src[train_docs][udoc]
+            per_src = {s: int(units[usrc == s, 2].sum()) for s in sources}
         fill = float(units[:, 2].sum() + len(units)) / max(1, len(batches) * a.B * a.T)
         long_tokens = int(units[units[:, 2] + 1 > a.T, 2].sum())
         steps_pass = len(batches) // (a.accum * world)

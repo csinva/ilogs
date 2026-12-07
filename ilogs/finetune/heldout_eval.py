@@ -345,6 +345,11 @@ def table(names, base=None):
         for b, x in g(names[0])["buckets"].items():
             if x["tokens"]:
                 print(f"{s:16s} {b:12s}", " ".join(f"{n}={g(n)['buckets'][b]['bits_per_token']:.3f}" for n in names), "tokens", x["tokens"])
+    if all("by_segment" in R[n]["sets"][s] for n in names for s in r0["sets"]):
+        print("BY SEGMENT LENGTH (same 512 KB per doc): bits per minified byte incl. copies")
+        for s in r0["sets"]:
+            for S_ in r0["sets"][s]["by_segment"]:
+                print(f"{s:16s} S={S_:6s}", " ".join(f"{n}={R[n]['sets'][s]['by_segment'][S_]:.4f}" for n in names))
     S = {n: R[n].get("sensitivity_heldout_agent") for n in names}
     if all(S.values()):
         print("SENSITIVITY (heldout_agent, bits per byte incl. copies, by overlap threshold)")
@@ -390,6 +395,7 @@ def main():
     from ilogs.finetune.train import BENCH, SegCorpus, seg_rows
     tok = P.tokenizer(sorted(glob.glob(P.MODEL + "/*/"))[0])
     eos = tok.eos_token_id
+    segsets = {}  # (set, S) -> (segments, bytes, copy bytes): by_segment view
     groups, longs = {}, {}  # (set, source) -> (segments, bytes, copy bytes, docs); set -> the same at S = 32,768
     for name, v in sets["sets"].items():
         by = {}
@@ -397,7 +403,10 @@ def main():
             by.setdefault(s, []).append(t)
         for s, ts in by.items():
             groups[(name, s)] = (*units_of(tok, ts), len(ts))
-        longs[name] = (*units_of(tok, [t for _, t in read_docs(v["docs"], 2)], LONG), len(v["docs"]))
+        long_texts = [t for _, t in read_docs(v["docs"], 2)]
+        longs[name] = (*units_of(tok, long_texts, LONG), len(v["docs"]))
+        for S in (8192, 16384):  # the same text (512 KB per doc) at the coder's other segment lengths
+            segsets[(name, S)] = units_of(tok, long_texts, (S, 48, 192))
     for name in ("bench_enwik8", "bench_pairlogs_long"):  # secondary: benchmark sets, not held out (same as train.py's zbench_*)
         raws = [open(f, "rb").read() for f in BENCH[name]]
         segs, nb, cb, _ = D.zip_units(tok, raws)
@@ -417,7 +426,7 @@ def main():
     edges = torch.tensor(BUCKETS[1:-1], device=dev)
     model_embed = None
     if a.main_only:
-        longs, sens = {}, []
+        longs, sens, segsets = {}, [], {}
         groups = {k: v for k, v in groups.items() if k[0] != "secondary"}
     TL = 32896  # one row holds one [EOS] + 32,768-token segment
 
@@ -476,6 +485,11 @@ def main():
                             buckets={f"{BUCKETS[b]}-{BUCKETS[b + 1]}": dict(bits_per_token=round(bits[b] / nt[b], 5) if nt[b] else None, tokens=int(nt[b]))
                                      for b in range(len(BUCKETS) - 1)})
 
+        byseg = {}
+        for (sname, S), (segs, nb, cb) in segsets.items():
+            bits, _ = run(model, segs, TL, 1, buckets=True)
+            byseg.setdefault(sname, {})[str(S)] = round((bits.sum() + 8 * cb) / nb, 5)
+
         def score(rs):
             b, nb, cb, nt = (sum(r[k] for r in rs) for k in ("bits", "bytes", "copy_bytes", "tokens"))
             return dict(bpb=round(b / nb, 5), bpb_copies=round((b + 8 * cb) / nb, 5), bits_per_token=round(b / nt, 5), tokens=nt,
@@ -489,7 +503,8 @@ def main():
             per = {k[1]: score([res[k]]) for k in ks}
             out["sets"][sname] = dict(score([res[k] for k in ks]),  # pooled over the set's bytes
                                       source_mean_bpb_copies=round(float(np.mean([v["bpb_copies"] for v in per.values()])), 5),
-                                      **(dict(by_position=pos[sname]) if sname in pos else {}), sources=per)
+                                      **(dict(by_position=pos[sname]) if sname in pos else {}), sources=per,
+                                      **(dict(by_segment=dict(byseg[sname], **{str(LONG[0]): pos[sname]["bpb_copies"]})) if sname in byseg else {}))
         out["secondary"] = {k[1]: dict(score([res[k]]), by_position=pos[k[1]]) for k in res if k[0] == "secondary"}
         if sens:  # held-out agent bits per byte if the overlap rule had another threshold (docs scored: frozen + 1-5% band)
             per_doc = [(x, run(model, segs, a.T, a.B)[0], nb, cb) for x, segs, nb, cb in sens]

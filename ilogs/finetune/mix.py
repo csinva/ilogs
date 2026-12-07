@@ -56,7 +56,7 @@ def main():
         sources += list(have)
         general += [] if dom in AGENT_KIND else list(have)
         tokonly += list(have) if "tokonly" in str(root) else []
-    print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAPS='{json.dumps(caps)}'")
+    print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
     print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
 
 

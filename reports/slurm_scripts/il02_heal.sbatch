@@ -33,6 +33,7 @@ TARGS=""; [ "$TEACHER" != none ] && TARGS="--teacher $TEACHER --kd-alpha ${KD_AL
 ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts ${CUTS:-0}"
 [ -n "${SOURCES:-}" ] && ZARGS="$ZARGS --sources $SOURCES"   # default: every catalog source in the token root (plus catalog.GENERAL)
 [ -n "${GENERAL:-}" ] && ZARGS="$ZARGS --general $GENERAL"   # which of the sources are general text (own rows, GEN_TEACHER, GEN_SHARE)
+[ "${CAP_UNITS:-0}" = 1 ] && ZARGS="$ZARGS --cap-units"   # CAPS count units, not whole docs (exact domain shares; mix.py sets it)
 [ -n "${TOKONLY:-}" ] && ZARGS="$ZARGS --tokonly-sources $TOKONLY"   # sources read from tokens/qwen3_min_tokonly (mix.py prints all four lists)
 [ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position
 [ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
