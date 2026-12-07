@@ -509,6 +509,9 @@ class Qwen3Engine:
                                device=device) for n in lens]
         self.vs = [torch.zeros(slots, n, self.NKV, self.D // 32, dtype=torch.float16, device=device) for n in lens] if self.v4 else None
         self.attn2 = self.v4 or any(self.windows)  # other kernels and bytes than v8's _attn
+        # zip tile size: a tile holds qt * G attention rows, and tl.dot of 64+ rows takes another MMA instruction (other score
+        # bits, results/v9_zip), so zip tiles may only grow while unzip's QPT * G rows and zip's both stay at most 32
+        self.qzip = QPT if QPT * self.G > 32 else max(QPT, min(QZIP, 32 // self.G))
         self.scale = 1.0 / math.sqrt(self.D)
         self.fuse = bool(fuse)  # fused SiLU-mul and residual add folded into the next rms norm (other bytes than fuse=False)
         GEMM_SPLIT[0] = bool(split_gemm)  # per-shape split-K GEMM configs (other bytes; one engine per process)
