@@ -206,7 +206,9 @@ WIKI_URL = re.compile(r"^https?://[^/]*(wikipedia|wikiwand|wikimili|wikizero|wik
                       # Wikipedia mirrors and forks among the top 300 wiki-like hosts (2026-12-07)
                       r"wikivisually|kidzsearch|zxc\.wiki|encyclopedia\.kids\.net\.au|wikien\d*\.appspot|unionpedia|justipedia|"
                       r"enwiki\.academic|turkcewiki|wikiyy|encyclopedia4u|wiki\.rip|handwiki|everipedia|wikibedia|wikiamp|"
-                      r"gpedia\.com|wikiplanet\.click|wikidoc|wikimd)", re.I)
+                      r"gpedia\.com|wikiplanet\.click|wikidoc|wikimd|"
+                      # 14-shard audit (2026-12-07): mirrors and Wikipedia-derived corpora without attribution text
+                      r"wikivividly|pipiwiki|japanese-wiki-corpus|wikisummaries|blogen\.wiki|wiki\.phantis)", re.I)
 # page text copied from Wikipedia on other hosts (audit_wikipedia.py): such pages are dropped too
 WIKI_TEXT = re.compile(r"From Wikipedia, the free encyclopedia|(uses|contains) material from the Wikipedia article|"
                        r"Retrieved from \"?https?://\w+\.wikipedia\.org|"
