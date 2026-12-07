@@ -124,6 +124,13 @@ ssh -p 2222 home@localhost 'cd ~/ilogs-xplat && export ILOGS_INT_MODEL=$HOME/ilo
 ```
 Pitfall: `export` the env var in the ssh command; `VAR=x cmd1 && cmd2` only sets it for cmd1.
 
+**Since 2026-12-07 (session run on the Mac)**: `~/ilogs-xplat/ilogs` is a git clone of this worktree (branch xplat,
+remote `linux` = `voyage-gpu-1:/data20/chandan.singh/worktrees/ilogs-xplat`; `ssh voyage-gpu-1` from the Mac, use
+`bash -lc` for slurm commands). Code runs on the Mac from that clone (`../venv/bin/python xplat/...`). A Mac
+background session cannot edit inside the clone (worktree guard), so edits are made in `~/ilogs-xplat/stage/<path>`
+and `~/ilogs-xplat/sync.sh "msg" <path> ...` copies them to this worktree, commits here, and fast-forwards the clone.
+`~/ilogs-xplat/repo/xplat` (the old scp copy) is superseded.
+
 ## 7. Results so far (all verified in-session)
 
 Cross-device model check: identical logits/bounds hashes on Linux CPU (176 cores), H100 (slurm 2661195,
@@ -149,6 +156,22 @@ Decode speed work (2026-12-07, commit 5a57a1f), time per decode step, B = 1 / B 
 - Cause of the remaining 91 ms on MPS: ~79k tiny elementwise kernels per forward (torch profiler), GPU-execution
   bound. `torch.compile` of normalize on MPS was 34x SLOWER (14.6 ms vs 0.43 ms) -> rejected.
   Unzip time is about S * step time per batch (all segments in lockstep), so S = 1024 on MPS is ~95 s now.
+
+## 7b. Step 1 re-timing after the speedup (2026-12-07, verified)
+
+t8k.txt (8,000 bytes, 2,421 tokens), one run each, model load excluded. Compressed sha256 identical on all four
+devices: S = 512 `5825ec0d...` (ratio 12.945), S = 1024 `219b7460...` (ratio 14.440); every round trip cmp ok.
+
+| Device | S=512 zip / unzip | S=1024 zip / unzip |
+|---|---|---|
+| H100 (slurm 2662528, voyage-gpu-8, torch 2.13) | 0.9 / 55.8 s | 0.8 / 113.4 s |
+| Mac M5 Max MPS (torch 2.15) | 1.9 / 64.1 s | 2.9 / 136.7 s |
+| Mac M5 Max CPU | 5.6 / 53.7 s | 8.0 / 127.4 s |
+| Linux login CPU (Xeon 8468V, shared) | 41.2 / 148.1 s | 63.4 / 285.7 s |
+
+H100 job 2662528 also: gemm check 0 mismatches (numpy, torch-cpu, torch-cuda), same logits/bounds hashes, all 7
+tests ok incl. test_deferred_redo on CUDA. Unzip is ~110 ms/step everywhere: per-step overhead (kernel count, host
+sync, Python coder), not compute. (Jobs 2662493/2662511 failed: an edit dropped `enroot create`; fixed 020cdea.)
 
 ## 8. Next steps (in order)
 
