@@ -1,0 +1,92 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.85,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": 0,
+  "hoist": 0,
+  "frame2": true,
+  "spec_chunk": 8589934592
+ },
+ "tag": "v6h0dd0",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.01",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.01",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "frame": 2
+ },
+ "load_s": 33.91087102890015,
+ "slurm_job": "2661548",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "8351c0ef89988fa9aa2c1ed9e289da07e4b400df07b716d1e6c1b600de334aae",
+   "segments": 39,
+   "zipped": 60573,
+   "ratio": 16.399484919023326,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "8d8d7a289f228797c286f88c060e22e2d91bb6e6f0bbab62a1d3c86c1f1b81d5",
+   "segments": 39,
+   "zipped": 66002,
+   "ratio": 15.060998151571164,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 78,
+  "zip_s": 3.607590436935425,
+  "unzip_s": 57.818790435791016,
+  "zip_tok_per_s": 174668.94067256871,
+  "unzip_tok_per_s": 10898.42930387444,
+  "zip_mfu": 0.2119340028383038,
+  "unzip_mfu": 0.013223574483973032,
+  "roundtrip": true
+ }
+}

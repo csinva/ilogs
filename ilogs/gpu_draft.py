@@ -12,7 +12,7 @@ tok[i - n, i) is found, cut at the source stream's decoded length. Differences, 
 - rows without a draft are padded with `pad` (the start token, which unzip never decodes, so it is never accepted).
 
 GpuDrafter(g, k, orders, pad)   g: the batch's gpu_range.GpuRange (n: decoded tokens per stream)
-  .draft(s, out)                out[r, :k] = drafts for stream s[r] (s[r] < 0: pad)
+  .draft(s, out, order=None)    out[r, :k] = drafts for stream s[r] (s[r] < 0: pad); order[r] = the matched order (0: none)
 """
 import torch
 
@@ -40,12 +40,13 @@ if HAVE:
         return x & MASK
 
     @triton.jit
-    def _draft(S, OUT, TOK, OFF, N, DONE, ORD, KEY, VAL, NORD: tl.constexpr, SIZE, MASK, K: tl.constexpr,
+    def _draft(S, OUT, ORDO, TOK, OFF, N, DONE, ORD, KEY, VAL, NORD: tl.constexpr, SIZE, MASK, K: tl.constexpr,
                KP: tl.constexpr, pad):
         r = tl.program_id(0)
         ar = tl.arange(0, KP)
         s = tl.load(S + r)
         out = tl.full((KP,), 0, dtype=tl.int64) + pad
+        fo = tl.full((), 0, tl.int64)
         if s >= 0:
             off = tl.load(OFF + s)
             n = tl.load(N + s)
@@ -73,7 +74,9 @@ if HAVE:
                             t = tl.load(TOK + tl.load(OFF + src) + p + ar, mask=ar < ln, other=0).to(tl.int64)
                             out = tl.where(ar < ln, t, out)
                             found = 1
+                            fo = m.to(tl.int64)
         tl.store(OUT + r * K + ar, out, mask=ar < K)
+        tl.store(ORDO + r, fo)
 
 
 class GpuDrafter:
@@ -87,11 +90,14 @@ class GpuDrafter:
         self.key = torch.zeros(len(orders) * self.size, dtype=torch.int64, device=dev)
         self.val = torch.zeros_like(self.key)
 
-    def draft(self, s, out):
+    def draft(self, s, out, order=None):
+        """order: optional int64 [R] output, the matched order of each row's draft (0: no draft; gpu-head's hybrid rule)."""
         R = len(s)
         res = torch.empty(R, self.k, dtype=torch.int64, device=s.device)
+        if order is None:
+            order = torch.empty(R, dtype=torch.int64, device=s.device)
         if R:
-            _draft[(R,)](s.contiguous(), res, self.tok, self.off, self.g.n, self.done, self.ord, self.key, self.val,
+            _draft[(R,)](s.contiguous(), res, order, self.tok, self.off, self.g.n, self.done, self.ord, self.key, self.val,
                          NORD=len(self.ord), SIZE=self.size, MASK=self.size - 1, K=self.k,
                          KP=triton.next_power_of_2(self.k), pad=self.pad)
         out.copy_(res.to(out.dtype))

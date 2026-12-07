@@ -130,6 +130,7 @@ def load_classical():
 
 SHORT = {"baseline": "baseline", "induction": "induction", "chunk": "chunked zip", "sink": "sink S=4", "minify": "minified",
          "match": "match model", "shift": "shift", "shift_sink": "shift S=4", "shift_sink_k7": "shift S=4, 7/8", "cpu_v1": "ilogs-cpu-v1"}
+SINK_COL = "var(--text-1)"  # the sliding-window line: dark and dashed, apart from the version colours (an experiment, not a version)
 COL = {"classical": "#257de0", "cpu": "#f47230", "gpu": "#16a34a", "v2": "#6a4ce2", "v3": "#f2a600", "v4": "#ec4647", "v5": "#00b894", "smol": "#ee7fac"}  # Fig. 3's colours; v2: palette violet; v3: palette yellow; v4: palette red; smol: palette magenta
 
 
@@ -300,9 +301,9 @@ def figure(S, gpu_only=False):
         star = kind == latest  # only the latest version is a star
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
-        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=COL["gpu" if kind == "spec" else "v5" if kind == "sink" else kind], tip=tip, hollow=kind == "spec", star=star)
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star)
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
-            pt.update(gord=u, group=("sink",), glabel="v5 + window", gcolor=COL["v5"], gdash=True)
+            pt.update(gord=u, group=("sink",), glabel="v5 + window", gcolor=SINK_COL, gdash=True)
         elif gpu_only:  # Fig. 2: one line per segment length through the versions, labelled once with the length
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
             smol = kind == "smol"
@@ -324,7 +325,7 @@ def figure(S, gpu_only=False):
                                ((("ilogs-gpu-v3 (same model and bytes)", COL["v3"]),) if any(p["color"] == COL["v3"] for p in pts) else ()) +
                                ((("ilogs-gpu-v4 (v3 + dedup, same model)", COL["v4"]),) if any(p["color"] == COL["v4"] for p in pts) else ()) +
                                ((("ilogs-gpu-v5 (v4 + hoist, same model)", COL["v5"]),) if any(p["color"] == COL["v5"] for p in pts) else ()) +
-                               ((("v5 + sliding window, 4 sinks (dots on the dashed line)", COL["v5"]),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
+                               ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
                                ((("SmolLM2-135M on one H100 (bf16; FP8 where labelled)", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("star") for p in pts):
         leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
@@ -344,7 +345,7 @@ def figure(S, gpu_only=False):
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
-                'Lines join the rows of one segment length, from ilogs-gpu-v1 (labelled with the segment length) through v2, v3, v4 and v5 (gray, Qwen3-0.6B-Base), a dashed aqua line through v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip time) or from bf16 to FP8 (dashed magenta, SmolLM2-135M); hover for values.</div>' + body)
+                'Lines join the rows of one segment length, from ilogs-gpu-v1 (labelled with the segment length) through v2, v3, v4 and v5 (gray, Qwen3-0.6B-Base), a dark dashed line (an experiment, not a version) through v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip time) or from bf16 to FP8 (dashed magenta, SmolLM2-135M); hover for values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
@@ -537,7 +538,7 @@ def sink_rows(ncol_part):
     G = {k: v1row(v) for k, v in load_gpu(DEFAULT_GPU).items()}
     rows = [f"<tr class=sep><td colspan={1 + ncol_part * len(PARTS)}><b>v5 + sliding window, 4 attention sinks</b> (exact; "
             "<code>attn_sink=4</code>, Triton attention, no speculation): the best segment length and window W per unzip time "
-            "from the sweep of <a href='01b_improvements.html#sec-7-5'>report 01b Sec. 7.5</a>; not a version "
+            "from the sweep of <a href='01b_improvements.html#sec-7-5'>report 01b Sec. 7.5</a>; an experiment, not a version "
             "(<a href='#sink-notes'>notes</a>)</td></tr>"]
     jobs = set()
     for S, W, tag, job in reversed(F):
@@ -569,7 +570,7 @@ def sink_notes():
             "ratio-per-unzip-time set of a sweep over segment lengths 1,024 to 16,384 and windows 128 to 2,048, each run in the "
             "same job as v5; up to 5.1% more ratio than v5 at the same unzip time "
             "(<a href=\"01b_improvements.html#sec-7-5\">report 01b Sec. 7.5</a>). Zip is 1.2x to 1.6x slower with the Triton "
-            "kernel. Not a version yet.</p></details>")
+            "kernel. An experiment only: it is not part of any ilogs version.</p></details>")
 
 
 V5RES = Path("data/benchmarks/results/v5_full")  # ilogs-gpu-v5 against v4 in the same job (data/benchmarks/vllm_long_bench.py)

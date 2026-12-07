@@ -1,0 +1,98 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.85,
+ "opts": {
+  "zn2_zip": true,
+  "zn2_unzip": true,
+  "host_batch": true,
+  "drafter": "c",
+  "skip_pad": true,
+  "sparse_mask": true,
+  "runtime": {
+   "compilation_config": {
+    "max_cudagraph_capture_size": 2304
+   }
+  },
+  "fused_cdf": true,
+  "zip_defer": true,
+  "gpu_range": true,
+  "gpu_draft": true,
+  "dedup": "auto",
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "spec_chunk": 8589934592
+ },
+ "tag": "v6a",
+ "spec": 8,
+ "spec_scope": "batch",
+ "spec_stats": {
+  "rounds": 0,
+  "proposed": 0
+ },
+ "dedup_stats": {
+  "tokens_kept": 22940,
+  "copies": 47,
+  "copy_bytes": 191
+ },
+ "hoist_stats": {
+  "hoisted": 1,
+  "inputs": 1,
+  "tokens": 24554
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-100k",
+ "size": "100k",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.01",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.01",
+  "vllm": "0.31.0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 2048,
+  "budget": 16384,
+  "batch_invariant": "1",
+  "start": 151643,
+  "max_num_seqs": 1024,
+  "dedup": [
+   24,
+   24
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 74.88047504425049,
+ "slurm_job": "2661533",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 82810,
+   "coded_bytes": 82538,
+   "minified": true,
+   "tokens": 25347,
+   "sha256": "59e88805e94777ce8caf0b168abdec4651361a06a5b5ec965bac4c5e7537926e",
+   "segments": 12,
+   "zipped": 9698,
+   "ratio": 8.53887399463807,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 1,
+  "tokens": 25347,
+  "segments": 12,
+  "zip_s": 0.2159125804901123,
+  "unzip_s": 7.48526668548584,
+  "zip_tok_per_s": 117394.73421355715,
+  "unzip_tok_per_s": 3386.252095619867,
+  "zip_mfu": 0.1424405268516366,
+  "unzip_mfu": 0.004108698194887604,
+  "roundtrip": true
+ }
+}
