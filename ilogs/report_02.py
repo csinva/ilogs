@@ -67,7 +67,9 @@ JOBS = [(2654616, "lp03-ft-smoke", 427, 8, "parity check (flex), 60-step runs on
         (2660845, "il02-heal-d16-lr1e-4", 9026, 8, "Sec. 6.10 12-layer healing, full data, lr 1e-4"),
         (0, "il02-draft-smoke / smoke2 (2660201, 2660203)", 274 + 153, 1, "Sec. 6.11 draft head smoke tests, 1 GPU"),
         (2660204, "il02-draft-head", 5804, 8, "Sec. 6.11 general draft head, 7,000 steps"),
-        (2660259, "il02-draft-head-d14", 2048, 8, "Sec. 6.11 draft head on the 14-layer trunk, 7,000 steps")]
+        (2660259, "il02-draft-head-d14", 2048, 8, "Sec. 6.11 draft head on the 14-layer trunk, 7,000 steps"),
+        (2661495, "il02-draft-head-lm001", 1841, 8, "Sec. 6.11 draft head on the 12-layer trunk (ilogs-lm-0.01), 7,000 steps"),
+        (2661499, "il02-draft-infer-test (and 2661532)", 2 * 240, 1, "Sec. 6.11 draft_infer.py self-tests, 1 GPU")]
 # MFU round 2 (reports/slurm_scripts/il02_ft_mfu.sbatch; forum_swarm + openresearcher, each capped at 300M tokens, 60 steps):
 # (job, run, label, GPUs). Throughput is the steps 21-40 window (before any profiler window, after compilation).
 MFU_RUNS = [(2656151, "varlen_B3_old", "cuDNN varlen, B 3 (round 1 best; reference)", 1),
@@ -807,8 +809,13 @@ agent-log validation sets; "step 0": the same before healing; enwik8 is the repo
 
 
 DRAFT_JOB = 2660204  # general draft head (ilogs/finetune/draft_head.py) on the 20-layer healed trunk
-DRAFT_RUNS = [(2660204, "20 layers"), (2660259, "14 layers, long healing")]  # same recipe, 7,000 steps each
+DRAFT_RUNS = [(2660204, "20 layers"), (2660259, "14 layers, long healing"), ("lm001", "12 layers, ilogs-lm-0.01")]  # same recipe, 7,000 steps each
 DRAFT_SETS = [("valmix", "agent logs (8 validation sources)"), ("pairlogs_long2", "PairLogsLong (2 files)"), ("fineweb_edu", "FineWeb-Edu"), ("enwik8_long2", "enwik8 (2 MB)")]
+
+
+def _dr(job, ds, j):
+    h = json.loads((RUNS / f"draft_head_{job}" / "results.json").read_text())["history"][-1][ds]
+    return h["accept_len"] if j == "acc" else h["top1"][j]
 
 
 def draft_section():
@@ -836,7 +843,10 @@ At step {h['step']:,} its depth-1 top-1 on agent logs is {h['valmix']['top1'][0]
 mean accepted length of an 8-token draft, and the trunk's own next-token top-1 for reference.</caption>
 <thead><tr><th>trunk</th><th>evaluation data</th><th>depth 1</th><th>depth 4</th><th>depth 8</th><th>accepted of 8</th><th>trunk top-1</th></tr></thead><tbody>{rows}</tbody></table></div>
 <p>The same recipe on the 14-layer trunk (job 2660259, 33 minutes at 275K tokens/s per H100, 40% MFU) loses about 1 point of depth-1 top-1, so the draft head keeps its
-accuracy on the faster model.</p>
+accuracy on the faster model. On the 12-layer trunk exported as ilogs-lm-0.01 (job 2661495, 31 minutes) it matches the 20-layer trunk's head
+({_dr("lm001", "valmix", 0):.1%} depth-1 top-1 and {_dr("lm001", "valmix", "acc"):.2f} accepted of 8 on agent logs). It is shipped with the model in
+/data20/chandan.singh/models/ilogs-lm-0.01/draft/ and runs without the training kernels through <code>ilogs/finetune/draft_infer.py</code> (plain PyTorch, memory
+extended incrementally after each verify, greedy drafts that stop at the escape row), whose predictions agree with the training code on 99.5% of positions.</p>
 """
 
 
