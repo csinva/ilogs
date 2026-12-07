@@ -1,0 +1,173 @@
+"""Cross-platform compressor (format ilogs-int-v1): zip on any machine, unzip on any other (Linux CPU / CUDA, Mac CPU /
+MPS), bit-exact by construction.
+
+The text is tokenized with the shipped tokenizer.json, cut into segments of S tokens, and each segment is coded with
+the integer Qwen3-0.6B-Base (xplat/intmodel.py) given only the start token as context. Zip scores a batch of
+segments with one prefill; unzip decodes all segments in lockstep with the int16 KV cache, the CDF search running on
+the device in int64 (cdf * width < 2^62). Every model output is an exact integer, so the CDF, and hence every coded
+bit, is identical on every device.
+
+Container: b"ILX1" + model sha256[:8] + varint(S) + varint(len(tokens)) + per segment varint(len(stream)) + stream.
+
+    python xplat/xzip.py zip  IN OUT [--segment 1024] [--device cuda] [--batch 64]
+    python xplat/xzip.py unzip IN OUT [--device mps]
+"""
+import argparse, io, os, sys, time
+
+import torch
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import intcdf  # noqa: E402
+from intmodel import IntModel, file_sha256  # noqa: E402
+from xcoder import Encoder, Decoder, TOTAL_BITS  # noqa: E402
+
+MAGIC = b"ILX1"
+START = 151643  # <|endoftext|>
+
+
+def model_dir():
+    return os.environ.get("ILOGS_INT_MODEL", "/data20/chandan.singh/models/ilogs-int-v1")
+
+
+def tokenizer():
+    from tokenizers import Tokenizer
+    return Tokenizer.from_file(os.path.join(model_dir(), "tokenizer.json"))
+
+
+def _varint(n):
+    out = bytearray()
+    while True:
+        b = n & 0x7F; n >>= 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def _read_varint(f):
+    n = s = 0
+    while True:
+        b = f.read(1)[0]
+        n |= (b & 0x7F) << s; s += 7
+        if not b & 0x80:
+            return n
+
+
+def _sha8():
+    with open(os.path.join(model_dir(), "model.safetensors.sha256")) as f:
+        return bytes.fromhex(f.read().split()[0])[:8]
+
+
+def segments(ids, S):
+    return [ids[i:i + S] for i in range(0, len(ids), S)]
+
+
+@torch.no_grad()
+def zip_tokens(model, ids, S, batch=64):
+    segs = segments(ids, S)
+    streams = []
+    for b0 in range(0, len(segs), batch):
+        chunk = segs[b0:b0 + batch]
+        T = max(len(s) for s in chunk)
+        ctx = torch.full((len(chunk), T), START, dtype=torch.int64)  # [start] + segment; padding after the end is
+        for i, s in enumerate(chunk):  # causal, so it changes no logit of a real position
+            ctx[i, 1:len(s)] = torch.tensor(s[:-1], dtype=torch.int64)
+        hid, _ = model.prefill(ctx.to(model.dev))
+        rows = [(i, t) for i, s in enumerate(chunk) for t in range(len(s))]
+        lo_all, hi_all = [], []
+        for r0 in range(0, len(rows), 1024):
+            rr = rows[r0:r0 + 1024]
+            ii = torch.tensor([i for i, _ in rr]); tt = torch.tensor([t for _, t in rr])
+            lg = model.logits(hid[ii.to(model.dev), tt.to(model.dev)])
+            tok = torch.tensor([chunk[i][t] for i, t in rr], device=model.dev)
+            lo, hi = intcdf.bounds_rows(lg, tok, model.exp_cdf, model.generic)
+            lo_all += lo.cpu().tolist(); hi_all += hi.cpu().tolist()
+        k = 0
+        for s in chunk:
+            e = Encoder()
+            for _ in s:
+                e.encode(lo_all[k], hi_all[k]); k += 1
+            streams.append(e.finish())
+    return streams
+
+
+@torch.no_grad()
+def unzip_tokens(model, streams, lens, S, batch=64):
+    out = []
+    for b0 in range(0, len(streams), batch):
+        st, ln = streams[b0:b0 + batch], lens[b0:b0 + batch]
+        B, T = len(st), max(ln)
+        decs = [Decoder(x) for x in st]
+        cache = model.new_cache(B, T)
+        cur = torch.full((B,), START, dtype=torch.int64, device=model.dev)
+        toks = [[] for _ in range(B)]
+        for t in range(T):
+            lg = model.step(cur, cache)
+            cdf = intcdf.cdf_rows(lg, model.exp_cdf, model.generic)  # int64 [B, V + 1]
+            win = [d.window() if t < ln[i] else (1, 0) for i, d in enumerate(decs)]
+            w = torch.tensor([x[0] for x in win], dtype=torch.int64, device=model.dev)
+            off = torch.tensor([x[1] for x in win], dtype=torch.int64, device=model.dev)
+            sc = (cdf * w[:, None]) >> TOTAL_BITS
+            s = (sc <= off[:, None]).sum(1) - 1  # last index with scaled cdf <= offset (cdf increasing)
+            lo = cdf.gather(1, s[:, None])[:, 0]; hi = cdf.gather(1, (s + 1)[:, None])[:, 0]
+            s_l, lo_l, hi_l = s.cpu().tolist(), lo.cpu().tolist(), hi.cpu().tolist()
+            for i, d in enumerate(decs):
+                if t < ln[i]:
+                    d.take(lo_l[i], hi_l[i]); toks[i].append(s_l[i])
+            cur = torch.tensor([toks[i][-1] if t < ln[i] else START for i in range(B)], dtype=torch.int64, device=model.dev)
+        out += [x for i, x in enumerate(toks)]
+    return out
+
+
+def compress(data, model, S=1024, batch=64):
+    text = data.decode("utf-8")
+    tk = tokenizer()
+    ids = tk.encode(text, add_special_tokens=False).ids
+    if tk.decode(ids, skip_special_tokens=False) != text:
+        raise ValueError("tokenizer round trip fails on this text")
+    streams = zip_tokens(model, ids, S, batch)
+    f = io.BytesIO()
+    f.write(MAGIC + _sha8() + _varint(S) + _varint(len(ids)))
+    for x in streams:
+        f.write(_varint(len(x)) + x)
+    return f.getvalue()
+
+
+def decompress(blob, model, batch=64):
+    f = io.BytesIO(blob)
+    if f.read(4) != MAGIC:
+        raise ValueError("not an ilogs-int-v1 file")
+    if f.read(8) != _sha8():
+        raise ValueError("written with a different model file")
+    S, n = _read_varint(f), _read_varint(f)
+    lens = [min(S, n - i) for i in range(0, n, S)]
+    streams = [f.read(_read_varint(f)) for _ in lens]
+    segs = unzip_tokens(model, streams, lens, S, batch)
+    ids = [t for s in segs for t in s]
+    return tokenizer().decode(ids, skip_special_tokens=False).encode("utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["zip", "unzip"])
+    ap.add_argument("src"); ap.add_argument("dst")
+    ap.add_argument("--segment", type=int, default=1024)
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
+    ap.add_argument("--batch", type=int, default=64)
+    a = ap.parse_args()
+    t0 = time.time()
+    model = IntModel(a.device, path=os.path.join(model_dir(), "model.safetensors"))
+    t1 = time.time()
+    data = open(a.src, "rb").read()
+    out = compress(data, model, a.segment, a.batch) if a.cmd == "zip" else decompress(data, model, a.batch)
+    if a.device == "cuda":
+        torch.cuda.synchronize()
+    t2 = time.time()
+    open(a.dst, "wb").write(out)
+    raw = len(data) if a.cmd == "zip" else len(out)
+    comp = len(out) if a.cmd == "zip" else len(data)
+    print(f"{a.cmd} {a.src} on {a.device}: {raw} -> {comp} bytes, ratio {raw / comp:.3f}, {t2 - t1:.1f} s "
+          f"(model load {t1 - t0:.1f} s)")
+
+
+if __name__ == "__main__":
+    main()
