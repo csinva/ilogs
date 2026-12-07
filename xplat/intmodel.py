@@ -48,10 +48,32 @@ def file_sha256(path):
 
 
 class Cache:
-    def __init__(self, B, max_len, device):
-        self.K = [torch.zeros(B, max_len, HK, HD, dtype=torch.int16, device=device) for _ in range(L)]
-        self.V = [torch.zeros(B, max_len, HK, HD, dtype=torch.int16, device=device) for _ in range(L)]
-        self.len = 0
+    """KV cache. Modes f64 / split / int: K, V int16 [B, T, 8, 128] per layer. Mode cf32: the same integers kept in the
+    form the fp32 attention GEMMs read, so no step converts the whole cache: Kt fp32 [B, 8, 128, T] (|k| < 2^15, exact)
+    and V's halves Vh = (V + 128) >> 8 in [-128, 128], Vl = V - 256 Vh in [-128, 127], fp32 [B, 8, T, 128]."""
+
+    def __init__(self, B, max_len, device, mode="f64"):
+        self.mode, self.max_len, self.len = mode, max_len, 0
+        if mode == "cf32":
+            self.Kt = [torch.zeros(B, HK, HD, max_len, dtype=F32, device=device) for _ in range(L)]
+            self.Vh = [torch.zeros(B, HK, max_len, HD, dtype=F32, device=device) for _ in range(L)]
+            self.Vl = [torch.zeros(B, HK, max_len, HD, dtype=F32, device=device) for _ in range(L)]
+        else:
+            self.K = [torch.zeros(B, max_len, HK, HD, dtype=torch.int16, device=device) for _ in range(L)]
+            self.V = [torch.zeros(B, max_len, HK, HD, dtype=torch.int16, device=device) for _ in range(L)]
+
+    def put(self, l, pos0, k, v):
+        """k int64 [B, T, 8, 128] (|k| < 2^15), v int64 [B, T, 8, 128] (|v| <= VLIM < 2^15) at positions pos0.."""
+        T = k.shape[1]
+        if self.mode == "cf32":
+            self.Kt[l][..., pos0:pos0 + T] = k.permute(0, 2, 3, 1).to(F32)
+            v = v.permute(0, 2, 1, 3)
+            vh = (v + 128) >> 8
+            self.Vh[l][:, :, pos0:pos0 + T] = vh.to(F32)
+            self.Vl[l][:, :, pos0:pos0 + T] = (v - (vh << 8)).to(F32)
+        else:
+            self.K[l][:, pos0:pos0 + T] = k.to(torch.int16)
+            self.V[l][:, pos0:pos0 + T] = v.to(torch.int16)
 
 
 class Linear:
@@ -66,7 +88,7 @@ class Linear:
 class IntModel:
     def __init__(self, device="cpu", path=None, check=False, attn=None, generic=None, verify_sha=False, attn_elems=1 << 26):
         """check: assert every bound and compare every GEMM with an fp64 CPU reference (slow).
-        attn: 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on cpu/cuda, split elsewhere.
+        attn: 'cf32' | 'f64' | 'split' | 'int' (int64 matmul, CPU reference); default f64 on cuda, cf32 elsewhere.
         generic: force the device-independent division / sqrt path (default: only where int64 division is not trusted)."""
         self.dev = torch.device(device)
         path = path or os.path.join(MODEL_DIR, "model.safetensors")
@@ -76,7 +98,9 @@ class IntModel:
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
         self.check, self.generic = check, generic
-        self.attn = attn or ("f64" if O.native(self.dev) else "split")
+        # cf32 (fp32 cache, no per-step cache conversion): MPS decode step 441 -> 135 ms at B = 64, CPU 654 -> 464 ms;
+        # same logits hash. CUDA keeps f64 until cf32 is timed there.
+        self.attn = attn or ("f64" if self.dev.type == "cuda" else "cf32")
         self.attn_elems = attn_elems
         self.stat = dict(max_acc=0, max_qk=0, max_pv=0, v_sat=0, res_sat=0, max_res=0)
         dev = self.dev
@@ -102,7 +126,7 @@ class IntModel:
         self.t_dm, self.t_o, self.t_ff = gemm_target(DM), gemm_target(H * HD), gemm_target(FF)
 
     def new_cache(self, B, max_len):
-        return Cache(B, max_len, self.dev)
+        return Cache(B, max_len, self.dev, "cf32" if self.attn == "cf32" else "int16")
 
     # ------------------------------------------------------------------ exact matmuls
     def _mx(self, k, v):
@@ -192,16 +216,59 @@ class IntModel:
             if self.check:
                 self._mx("max_qk", acc.abs().max())
                 assert int(acc.abs().max()) < 1 << 30
-            if mask is not None:
-                acc = torch.where(mask, acc, torch.full_like(acc, NEG))
-            d = (acc.amax(-1, keepdim=True) - acc).clamp(max=(1 << 31) - 1)
-            e = self.exp_att[((d * M) >> S).clamp(max=4095)]
-            if mask is not None:
-                e = e * mask
-            E = e.sum(-1, keepdim=True)              # 2^15 <= E <= S 2^15
-            r = O.idiv(torch.full_like(E, 1 << 44), E, self.generic, qbits=30)
-            P = (e * r + (1 << 27)) >> 28            # ~ e 2^16 / E, row sum <= 2^16 + S/2
+            P = self._softmax(acc, mask, M, S)
             o = self.mm_pv(P, Vt[b:b + step])        # [b, 8, 2T, 128]
+            if self.check:
+                assert int(P.sum(-1).max()) <= 65536 + Sx // 2
+                self._mx("max_pv", o.abs().max())
+                assert int(o.abs().max()) < 1 << 31
+            outs.append(o)
+        o = torch.cat(outs) if len(outs) > 1 else outs[0]
+        return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
+
+    def _softmax(self, acc, mask, M, S):
+        """Integer softmax of the scores acc int64 [.., R, S]: P in [0, 2^16], row sum <= 2^16 + S/2."""
+        if mask is not None:
+            acc = torch.where(mask, acc, torch.full_like(acc, NEG))
+        d = (acc.amax(-1, keepdim=True) - acc).clamp(max=(1 << 31) - 1)
+        e = self.exp_att[((d * M) >> S).clamp(max=4095)]
+        if mask is not None:
+            e = e * mask
+        E = e.sum(-1, keepdim=True)              # 2^15 <= E <= S 2^15
+        r = O.idiv(torch.full_like(E, 1 << 44), E, self.generic, qbits=30)
+        return (e * r + (1 << 27)) >> 28         # ~ e 2^16 / E
+
+    def attention_c(self, Q, cache, l, pos0, M, S):
+        """Mode cf32: the same integers as attention(), from the fp32 cache (Cache docstring). Q is cut into 5-bit
+        pieces, q = q2 2^10 + q1 2^5 + q0 (||q1||, ||q0|| <= 31 sqrt(128) < 351, ||q2|| <= 2^5 + sqrt(128)), so with
+        ||k|| < 2^15 every partial sum of a piece . k is below 351 * 2^15 < 2^24; P is cut into ph = P >> 8 (sum over a
+        row <= 2^8 + S/512) and pl = P & 255, multiplied by Vh, Vl in blocks of 512 keys (512 * 255 * 128 < 2^24)."""
+        B, T = Q.shape[:2]
+        Sx = pos0 + T
+        R = 2 * T
+        Qg = Q.view(B, T, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, R, HD)
+        Kt, Vh, Vl = cache.Kt[l][..., :Sx], cache.Vh[l][:, :, :Sx], cache.Vl[l][:, :, :Sx]
+        mask = None
+        if T > 1:
+            mask = torch.arange(Sx, device=self.dev)[None, :] <= pos0 + torch.arange(T, device=self.dev)[:, None]
+            mask = mask.repeat(2, 1)
+        outs = []
+        step = max(1, self.attn_elems // (HK * R * Sx))
+        for b in range(0, B, step):
+            q = Qg[b:b + step]
+            m = torch.matmul(torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32), Kt[b:b + step]).to(I64)
+            acc = (m[:, :, :R] << 10) + (m[:, :, R:2 * R] << 5) + m[:, :, 2 * R:]
+            if self.check:
+                self._mx("max_qk", acc.abs().max())
+                assert int(acc.abs().max()) < 1 << 30
+            P = self._softmax(acc, mask, M, S)
+            ph, pl = P >> 8, P & 255
+            o = 0
+            for s in range(0, Sx, 512):
+                Pc = torch.cat([ph[..., s:s + 512], pl[..., s:s + 512]], 2).to(F32)
+                A = torch.matmul(Pc, Vh[b:b + step, :, s:s + 512]).to(I64)
+                C = torch.matmul(Pc, Vl[b:b + step, :, s:s + 512]).to(I64)
+                o = o + (A[:, :, :R] << 16) + ((C[:, :, :R] + A[:, :, R:]) << 8) + C[:, :, R:]
             if self.check:
                 assert int(P.sum(-1).max()) <= 65536 + Sx // 2
                 self._mx("max_pv", o.abs().max())
@@ -250,7 +317,8 @@ class IntModel:
         int64 [B, T, 1024] (the LM-head input) and appends K, V to the cache."""
         B, T = tokens.shape
         pos0 = cache.len
-        assert pos0 + T <= cache.K[0].shape[1] <= self.cos.shape[0]
+        assert pos0 + T <= cache.max_len <= self.cos.shape[0]
+        assert (cache.mode == "cf32") == (self.attn == "cf32"), "cache made by a model with another attention mode"
         x = self.emb[tokens.to(self.dev)].to(I64)
         for l, p in enumerate(self.layers):
             X, _, _ = O.normalize(x, self.t_dm, self.generic)
@@ -261,9 +329,11 @@ class IntModel:
             if self.check:
                 self.stat["v_sat"] += int((v.abs() > self.VLIM).sum())
             v = v.clamp(-self.VLIM, self.VLIM)
-            cache.K[l][:, pos0:pos0 + T] = k.to(torch.int16)
-            cache.V[l][:, pos0:pos0 + T] = v.reshape(B, T, HK, HD).to(torch.int16)
-            o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
+            cache.put(l, pos0, k, v.reshape(B, T, HK, HD))
+            if self.attn == "cf32":
+                o = self.attention_c(q, cache, l, pos0, p["M"], p["S"])
+            else:
+                o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
             x = self._res(x + self.lin_u(o, self.t_o, p["o"]))
             X, _, _ = O.normalize(x, self.t_dm, self.generic)
             gu = self.lin_n(X, p["gu"])
