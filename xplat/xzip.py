@@ -61,9 +61,12 @@ def segments(ids, S):
     return [ids[i:i + S] for i in range(0, len(ids), S)]
 
 
-@torch.no_grad()
 def zip_tokens(model, ids, S, batch=64):
-    segs = segments(ids, S)
+    return zip_segments(model, segments(ids, S), batch)
+
+
+@torch.no_grad()
+def zip_segments(model, segs, batch=64):
     streams = []
     for b0 in range(0, len(segs), batch):
         chunk = segs[b0:b0 + batch]
@@ -119,20 +122,38 @@ def unzip_tokens(model, streams, lens, S, batch=64):
 
 
 def compress(data, model, S=1024, batch=64):
-    text = data.decode("utf-8")
-    tk = tokenizer()
-    ids = tk.encode(text, add_special_tokens=False).ids
-    if tk.decode(ids, skip_special_tokens=False) != text:
-        raise ValueError("tokenizer round trip fails on this text")
-    streams = zip_tokens(model, ids, S, batch)
-    f = io.BytesIO()
-    f.write(MAGIC + _sha8() + _varint(S) + _varint(len(ids)))
-    for x in streams:
-        f.write(_varint(len(x)) + x)
-    return f.getvalue()
+    return compress_many([data], model, S, batch)[0]
 
 
 def decompress(blob, model, batch=64):
+    return decompress_many([blob], model, batch)[0]
+
+
+def compress_many(datas, model, S=1024, batch=64):
+    """Several files -> one ILX1 container each. The segments of all files share the prefill batches; each
+    container is byte-identical to compressing its file alone (segments are coded independently)."""
+    tk = tokenizer()
+    ids_all = []
+    for data in datas:
+        text = data.decode("utf-8")
+        ids = tk.encode(text, add_special_tokens=False).ids
+        if tk.decode(ids, skip_special_tokens=False) != text:
+            raise ValueError("tokenizer round trip fails on this text")
+        ids_all.append(ids)
+    segs = [segments(ids, S) for ids in ids_all]
+    streams = zip_segments(model, [s for ss in segs for s in ss], batch)
+    out, k = [], 0
+    for ids, ss in zip(ids_all, segs):
+        f = io.BytesIO()
+        f.write(MAGIC + _sha8() + _varint(S) + _varint(len(ids)))
+        for x in streams[k:k + len(ss)]:
+            f.write(_varint(len(x)) + x)
+        k += len(ss)
+        out.append(f.getvalue())
+    return out
+
+
+def _parse(blob):
     f = io.BytesIO(blob)
     if f.read(4) != MAGIC:
         raise ValueError("not an ilogs-int-v1 file")
@@ -140,10 +161,21 @@ def decompress(blob, model, batch=64):
         raise ValueError("written with a different model file")
     S, n = _read_varint(f), _read_varint(f)
     lens = [min(S, n - i) for i in range(0, n, S)]
-    streams = [f.read(_read_varint(f)) for _ in lens]
-    segs = unzip_tokens(model, streams, lens, S, batch)
-    ids = [t for s in segs for t in s]
-    return tokenizer().decode(ids, skip_special_tokens=False).encode("utf-8")
+    return S, lens, [f.read(_read_varint(f)) for _ in lens]
+
+
+def decompress_many(blobs, model, batch=64):
+    """Several containers -> their files; the segments of all of them are decoded in shared lockstep batches."""
+    parsed = [_parse(b) for b in blobs]
+    lens = [x for _, ln, _ in parsed for x in ln]
+    streams = [x for _, _, st in parsed for x in st]
+    segs = unzip_tokens(model, streams, lens, max([p[0] for p in parsed] + [1]), batch)
+    tk, out, k = tokenizer(), [], 0
+    for _, ln, _ in parsed:
+        ids = [t for s in segs[k:k + len(ln)] for t in s]
+        k += len(ln)
+        out.append(tk.decode(ids, skip_special_tokens=False).encode("utf-8"))
+    return out
 
 
 def main():

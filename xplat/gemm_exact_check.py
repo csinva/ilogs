@@ -48,12 +48,19 @@ def backends():
     return out
 
 
-if __name__ == "__main__":
-    shapes = [(1, 1024, 3072), (7, 1024, 2048), (512, 1024, 3072), (64, 3072, 1024), (300, 1024, 4096), (2048, 3072, 1024)]
-    B = backends()
-    for name, fn in B.items():
+SHAPES = [(1, 1024, 3072), (7, 1024, 2048), (512, 1024, 3072), (64, 3072, 1024), (300, 1024, 4096), (2048, 3072, 1024)]
+
+
+def run(only=None):
+    """{backend: {mismatches, outputs, control_2_27_mismatches}} for every backend available (or those in only)."""
+    global rng
+    res = {}
+    for name, fn in backends().items():
+        if only and name not in only:
+            continue
+        rng = np.random.default_rng(0)  # same matrices for every backend
         bad = tot = 0
-        for (M, K, N) in shapes:
+        for (M, K, N) in SHAPES:
             for kind in ("rand", "heavy"):
                 X, W = mats(M, K, N, kind=kind)
                 R = ref(X, W)
@@ -62,4 +69,13 @@ if __name__ == "__main__":
         # control: 8x over the bound must break somewhere, or the test is too weak
         X, W = mats(512, 3072, 1024, bound=2 ** 27); R = ref(X, W); Y = fn(X, W)
         ctrl = int((Y.astype(np.int64) != R).sum())
-        print(f"{name:11s} mismatches {bad} of {tot} at the 2^24 bound; control at 2^27: {ctrl} mismatches")
+        print(f"{name:11s} mismatches {bad} of {tot} at the 2^24 bound; control at 2^27: {ctrl} mismatches", flush=True)
+        res[name] = dict(mismatches=bad, outputs=tot, control_2_27_mismatches=ctrl)
+    return res
+
+
+if __name__ == "__main__":
+    import json, sys
+    r = run()
+    if "--json" in sys.argv:
+        json.dump(r, open(sys.argv[sys.argv.index("--json") + 1], "w"), indent=1)

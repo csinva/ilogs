@@ -171,11 +171,17 @@ def cmd_hash(a):
         assert bool((decode_logits(m, tok) == lg).all()), "prefill != decode"
     nxt = torch.cat([tok[:, 1:], tok[:, :1]], 1).reshape(-1).to(m.dev)
     lo, hi = C.bounds_rows(lg, nxt, m.exp_cdf)
+    r = dict(device=a.device, attn=m.attn, generic=m.generic, torch=torch.__version__, prefill_s=t1,
+             decode_equals_prefill=None if a.no_decode else True,
+             model_sha256=open(os.path.join(IM.MODEL_DIR, "model.safetensors.sha256")).read().split()[0],
+             logits_sha256=sha(lg),
+             bounds_sha256=hashlib.sha256(torch.stack([lo, hi]).cpu().numpy().astype("<i8").tobytes()).hexdigest())
     print(f"device={a.device} attn={m.attn} generic={m.generic} torch={torch.__version__} prefill {t1:.1f}s"
           f"{'' if a.no_decode else ' (decode == prefill)'}")
-    print("model  sha256", open(os.path.join(IM.MODEL_DIR, "model.safetensors.sha256")).read().split()[0])
-    print("logits sha256", sha(lg))
-    print("bounds sha256", hashlib.sha256(torch.stack([lo, hi]).cpu().numpy().astype("<i8").tobytes()).hexdigest())
+    print("model  sha256", r["model_sha256"])
+    print("logits sha256", r["logits_sha256"])
+    print("bounds sha256", r["bounds_sha256"])
+    return r
 
 
 # ---------------------------------------------------------------------------------------------- ratio
