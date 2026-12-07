@@ -200,9 +200,6 @@ def spec_sentence():
             "accepted drafts save; with a few hundred long segments, the slowest segment sets the step count and drafts shorten it.")
 
 
-LGROUP = {"gpu": "v1", "spec": "v1", "v2": "v2", "v3": "v3", "v4": "v4", "v5": "v5", "smol": "SmolLM2 GPU"}  # Fig. 1 label per colour
-
-
 def figure(S, gpu_only=False):
     """Fig. 1: ratio against estimated zip and unzip time per GB, averaged over the two parts (ratio: geometric mean of the parts'
     ratios; time: mean of the parts' per-GB estimates); one dot per Table 1 row run on both parts."""
@@ -305,10 +302,10 @@ def figure(S, gpu_only=False):
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star)
-        if not gpu_only and kind not in ("classical", "cpu", "sink"):  # one label per GPU colour, not per segment length
-            pt.update(lgroup="gpu" if kind == "spec" else kind, llabel=LGROUP[kind])
+        if not gpu_only and kind not in ("classical", "cpu") and ok:  # GPU dots: no labels, the legend names each colour
+            pt["label"] = None
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
-            pt.update(gord=u, group=("sink",), glabel="v5 + window", gcolor=SINK_COL, gdash=True)
+            pt.update(gord=u, group=("sink",), glabel=None if not gpu_only else "v5 + window", gcolor=SINK_COL, gdash=True)
         elif gpu_only:  # Fig. 2: one line per segment length through the versions, labelled once with the length
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
             smol = kind == "smol"
@@ -363,7 +360,7 @@ def figure(S, gpu_only=False):
             'bytes (zip: all inputs; CPU unzip: the first input; GPU: the whole batch; classical: the summed time over all inputs, divided by '
             'the 8 cores, as for a GB split into 8 parts). GPU unzip estimates are upper bounds: 1 GB has more segments to run at once '
             f'than these {segs_lo:,} to {segs_hi:,}. Each GPU colour is one version with several segment lengths (8,192 down to 512 tokens; '
-            f'longer segments: higher ratio, slower unzip) and is labelled once; a label &ldquo;name +k&rdquo; covers k more '
+            f'longer segments: higher ratio, slower unzip), named in the legend rather than labelled; a label &ldquo;name +k&rdquo; covers k more '
             f'dots under it; hover a dot for its segment length, values and per-part ratios. <a href="#fig-2">Fig. 2</a> (under Table 1) shows '
             'the GPU rows alone, with a wider time axis.</div>' + body)
 
