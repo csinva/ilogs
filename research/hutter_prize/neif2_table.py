@@ -16,7 +16,7 @@ H1 = 1.405072            # shipped strict, bits/token (documented 1.4051)
 PT, PT2 = 0.75, 0.51
 GOAL = -0.02 * S0
 CPU = {"win2560_e4": 4.2, "win2560_e8": 4.2, "win3072_e4": 8.4, "w2304_e8": 2.0, "w2560_t2_e8": 4.2, "w2560_t2d_e8": 4.2,
-       "w2560_t2_e16": 4.2, "loop_e8": 3.1, "w2560_t2e_e8": 4.2, "w2560_t2d_lo_e16": 4.2}
+       "w2560_t2_e16": 4.2, "loop_e8": 3.1, "w2560_t2e_e8": 4.2, "w2560_t2d_lo_e16": 4.2, "w2560_t2f_e8": 4.2}
 
 G = "the int4 model codes 0.060 bits/token worse than the best cooled bf16 state"
 R = "the size term trades loss for smaller weight codes, which count twice in S"
@@ -38,9 +38,10 @@ ARMS = [  # name, idea, why, note
     ("w2560_t2_e8", "Window 2560 + &lambda; x1.33, 8 epochs", W + "; plus " + R, ""),
     ("w2560_t2d_e8", "Window 2560 + &lambda; x2.0, 8 epochs", W + "; plus " + R, "window and size term add"),
     ("w2560_t2_e16", "Window 2560 + &lambda; x1.33, 16 epochs", W + "; plus " + R, ""),
-    ("w2560_t2e_e8", "Window 2560 + &lambda; x3.0, 8 epochs", W + "; plus " + R, "final lead 1"),
-    ("w2560_t2d_lo_e16", "Window 2560 + &lambda; x2.0, 16 epochs, lr x0.05&rarr;0.0125", W + "; plus " + R, "final lead 2"),
-    ("dict_e8", "Regrouped word dictionary (corpus-tuned classes), new stream, 8 epochs", "the first code byte acts as a word class (&minus;0.2 MB on fx2)", "final lead 3"),
+    ("w2560_t2e_e8", "Window 2560 + &lambda; x3.0, 8 epochs", W + "; plus " + R, "best &lambda;"),
+    ("w2560_t2f_e8", "Window 2560 + &lambda; x4.0, 8 epochs", W + "; plus " + R, "past the peak: loss grows faster than the weights shrink"),
+    ("w2560_t2d_lo_e16", "Window 2560 + &lambda; x2.0, 16 epochs, lr x0.05&rarr;0.0125", W + "; plus " + R, "lower lr gives a better loss but smaller code cuts; &minus;15 KB vs v2&apos;s 8-epoch recipe"),
+    ("dict_e8", "Regrouped word dictionary (corpus-tuned classes), new stream, 8 epochs", "the first code byte acts as a word class (&minus;0.2 MB on fx2)", "warm start from the shipped weights fails: 54,407 words change code, loss starts at 1.30 nats and plateaus near 1.03; would need training from scratch"),
     ("kd_e8", "Distillation from the cooled bf16 model, 8 epochs", "a teacher 0.059 bits/token better than the student",
      "codes stop shrinking; +30% training time"),
     ("loop_e8", "One KDA layer repeated with shared weights, 8 epochs", "more compute without more weights",
@@ -78,7 +79,7 @@ def section():
         if not r or r.get("subset", "all") != "all" or r.get("score_phase") == "bf16":
             continue
         b = _bits(r)
-        loss = (b - H1) * TOK / 8
+        loss = (b * r.get("n_scored", TOK) - H1 * TOK) / 8  # total bits; the dictionary arm has its own token count
         w = cont.get(name, {}).get("dS_container_x2")
         tot, tot2 = loss * PT + (w or 0), loss * PT2 + (w or 0)
         cpu = CPU.get(name)
@@ -123,12 +124,12 @@ All arms continue training from the shipped weights with the author's trainer on
 strictly on the full stream; the shipped weights score {H1} bits/token there (documented 1.4051) and our GPU scorer agrees with the C++ engine to 2.3e-4.
 Change of S = (bits/token &minus; {H1}) &times; {TOK:,} / 8 &times; pass-through + 2 &times; change of the weight codes' order-0 bytes.</p>
 <ul>
-<li><b>The size term is the lever</b>: raising the author's rate penalty &lambda; from x1 to x1.33 / x1.66 / x2.0 shrinks the weight codes by 116 / 183 / 242 KB per copy for little loss, and the gain has not peaked at x2.</li>
+<li><b>The size term is the lever</b>: raising the author's rate penalty &lambda; from x1 to x1.33 / x1.66 / x2.0 shrinks the weight codes by 116 / 183 / 242 KB per copy for little loss, and the total peaks near x3 (x4 shrinks the codes by 55 KB more per copy but costs 120 KB more loss).</li>
 <li><b>Window 2560 helps, 3072 does not add</b>: about &minus;0.0048 bits/token after 4 epochs, for +4.2% decode CPU; it stacks with the size term (best row).</li>
-<li><b>The continued-QAT learning rate was too high</b>: at lr x0.2, 16 epochs is worse than 8; at x0.05, 16 epochs is the best pure-QAT arm. The best rows used x0.2.</li>
-<li><b>Did not work</b>: distillation from a cooled bf16 teacher, a repeated shared-weight layer, 5-bit sensitive rows, int4 code flips, QAT from the cooled state with re-allocated levels, all mixer tuning, and removing fxcm's inputs to free time.</li>
+<li><b>The continued-QAT learning rate was too high</b>: at lr x0.2, 16 epochs is worse than 8; at x0.05, 16 epochs is the best pure-QAT arm. With the size term, x0.05 for 16 epochs is 15 KB worse than x0.2 for 8 epochs, so the best rows use x0.2.</li>
+<li><b>Did not work</b>: distillation from a cooled bf16 teacher, a repeated shared-weight layer, 5-bit sensitive rows, int4 code flips, QAT from the cooled state with re-allocated levels, all mixer tuning, removing fxcm's inputs to free time, and the regrouped word dictionary (round trip exact, but the warm start loses about +3.8 MB: the shipped weights no longer fit the new codes).</li>
 <li><b>Caveats</b>: (1) the weight-code column is an order-0 entropy proxy (it matches the shipped container, 3.180 vs 3.18 bits/weight) and assumes the real container tracks it; the stronger size terms also prune rows, so the container must be built and the archive replayed to confirm. (2) The loss part uses pass-through {PT}; v1's QAT gain passed through at only {PT2} (Sec. <a href="#sec-3-10">3.10</a>), shown as a second column. (3) No arm was run through the full 49 h compressor.</li>
-<li><b>Open leads, not run</b> (the user stopped iterating after this round): &lambda; x3 and above; window 2560 + &lambda; x2 at the low lr x0.05 for 16 epochs; building the real container and C++ replay for v2; the regrouped dictionary (&minus;0.2 MB on fx2, needs a new training package).</li>
+<li><b>Open leads, not run</b> (the user stopped after the final round, 2026-12-07): building the real container and C++ replay for v2 (&lambda; x3) to confirm the proxy; &lambda; between x3 and x4; the regrouped dictionary trained from scratch (a full 49 h-class training run, not a warm start).</li>
 </ul>
 <table id=tab-n1><caption><b>Table N1.</b> cmix-neif 2.0 experiments, sorted best to worst by estimated change of S (KB, negative = better, blue); rows without a number last. Loss part at pass-through {PT}; the last number column repeats the total at {PT2}. <b>v2</b> (bold) = the best arm whose decode CPU cost fits the time margin (9.6%).</caption>
 <tr><th>idea</th><th>why</th><th>strict bits/token (vs {H1})</th><th>loss part (KB)</th><th>weights x2 (KB)</th><th>change of S (KB)</th><th>at {PT2} (KB)</th><th>verdict</th></tr>{body}</table>

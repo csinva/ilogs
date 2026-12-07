@@ -17,3 +17,7 @@
 {"run": "t1c_e16", "code_bytes_order0": 4305677, "shipped_code_bytes_order0": 3673329, "d_code_bytes": 632348, "dS_container_x2": 1264696, "dS_loss_pt075": -156536, "dS_total_est": 1108160, "qrow": "alloc_1.000.npz"}
 {"run": "t2_e16", "code_bytes_order0": 3505666, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -167663, "dS_container_x2": -335326, "dS_loss_pt075": 67735, "dS_total_est": -267591, "qrow": "shipped_qrow.npz"}
 {"run": "w2560_t2_e16", "code_bytes_order0": 3508995, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -164334, "dS_container_x2": -328668, "dS_loss_pt075": 43121, "dS_total_est": -285547, "qrow": "shipped_qrow.npz"}
+{"run": "w2560_t2e_e8", "code_bytes_order0": 3319107, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -354222, "dS_container_x2": -708444, "dS_loss_pt075": 185040, "dS_total_est": -523404, "qrow": "shipped_qrow.npz"}
+{"run": "w2560_t2d_lo_e16", "code_bytes_order0": 3508790, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -164539, "dS_container_x2": -329078, "dS_loss_pt075": -110070, "dS_total_est": -439148, "qrow": "shipped_qrow.npz"}
+{"run": "w2560_t2f_e8", "code_bytes_order0": 3264732, "shipped_code_bytes_order0": 3673329, "d_code_bytes": -408597, "dS_container_x2": -817194, "dS_loss_pt075": 305079, "dS_total_est": -512115, "qrow": "shipped_qrow.npz"}
+{"run": "dict_e8", "code_bytes_order0": 4006257, "shipped_code_bytes_order0": 3673329, "d_code_bytes": 332928, "dS_container_x2": 665856, "dS_loss_pt075": 3694543, "dS_total_est": 4360399, "qrow": "shipped_qrow.npz"}
