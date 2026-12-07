@@ -13,8 +13,8 @@ would remove less than 5% of them.
   Validation documents (split 1) always get the v6 setting, so validation bits per byte are those of one fixed coder.
 Selection: only catalog.SOURCES (no TOKENIZER_ONLY, no GENERAL: FineWeb-Edu is not JSON lines and has no long repeats, so
   data.Corpus reads its tokens/qwen3_min shards unchanged). Per source, shards in seeded order and their training documents
-  in seeded order until --budget tokens (minified, before dedup; 600M = 4x the 150M training cap) are taken, plus the
-  validation documents of those shards (up to --val-budget tokens). Secret-flagged documents are skipped.
+  in seeded order until --budget tokens (minified, before dedup; 600M = 4x the 150M training cap) are taken, plus every
+  validation document of the source (all shards; --val-budget limits them). Secret-flagged documents are skipped.
 Run: .venv/bin/python -m ilogs.finetune.prepare_zip [--sources a b] [--procs 64] [--budget 600000000] [--out-name qwen3_zip]
 """
 import argparse, glob, hashlib, json, os, sys, time, zlib
@@ -98,25 +98,25 @@ def work(args):
 
 def choose(source, budget, val_budget, seed=0):
     """[(session shard, rows, old records)] of a source: shards in seeded order, training documents in seeded order until
-    `budget` minified tokens, plus the validation documents of the shards used (until val_budget)."""
+    `budget` minified tokens, plus the validation documents of every shard (val_budget > 0: until that many tokens)."""
     rng = np.random.default_rng([seed, zlib.crc32(source.encode())])
     files = sorted(glob.glob(str(ROOT / "tokens" / "qwen3_min" / source / "part-*.docs.npy")))
     out, left, vleft = [], budget, val_budget
     for k in rng.permutation(len(files)):
-        if left <= 0:
-            break
         name = Path(files[k]).name[: -len(".docs.npy")]
         sess = ROOT / "sessions" / source / (name + ".parquet")
         if not sess.exists():
             continue  # stale token shard of a rebuilt source
         d = np.load(files[k])
         ok = ~d["secret"] & (d["ntok"] > 0)
-        tr = np.nonzero(ok & (d["split"] == 0))[0]; tr = tr[rng.permutation(len(tr))]
-        n = int(np.searchsorted(np.cumsum(d["ntok"][tr]), left)) + 1
-        tr = tr[:n]; left -= int(d["ntok"][tr].sum())
-        va = np.nonzero(ok & (d["split"] == 1))[0]
-        va = va[: int(np.searchsorted(np.cumsum(d["ntok"][va]), vleft)) + 1] if vleft > 0 else va[:0]
-        vleft -= int(d["ntok"][va].sum())
+        tr = np.nonzero(ok & (d["split"] == 0))[0][:0]
+        if left > 0:
+            tr = np.nonzero(ok & (d["split"] == 0))[0]; tr = tr[rng.permutation(len(tr))]
+            tr = tr[: int(np.searchsorted(np.cumsum(d["ntok"][tr]), left)) + 1]; left -= int(d["ntok"][tr].sum())
+        va = np.nonzero(ok & (d["split"] == 1))[0]  # validation documents come from every shard
+        if val_budget:
+            va = va[: int(np.searchsorted(np.cumsum(d["ntok"][va]), vleft)) + 1] if vleft > 0 else va[:0]
+            vleft -= int(d["ntok"][va].sum())
         keep = np.sort(np.concatenate([tr, va]))
         if len(keep):
             out.append((str(sess), d["row"][keep].astype(np.int64), d[keep]))
@@ -129,10 +129,12 @@ def main():
     ap.add_argument("--procs", type=int, default=64)
     ap.add_argument("--model", default=None)
     ap.add_argument("--budget", type=int, default=600_000_000, help="training tokens per source before dedup (minified)")
-    ap.add_argument("--val-budget", type=int, default=30_000_000)
+    ap.add_argument("--val-budget", type=int, default=0, help="validation tokens per source; 0 = every validation document, "
+                    "so train.py's validation selection is the one it makes on tokens/qwen3_min")
     ap.add_argument("--out-name", default="qwen3_zip", help="token root under tokens/ (smoke tests: another name)")
     ap.add_argument("--force", action="store_true", help="redo shards that already have output")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--summary-only", action="store_true", help="only rewrite prepare_zip.json from the shards on disk")
     a = ap.parse_args()
     sys.path.insert(0, str(P.REPO / "data" / "agent_logs"))
     import catalog
@@ -150,30 +152,32 @@ def main():
     print(f"{len(sources)} sources, {len(jobs)} shards to do, {sum(len(j[3]) for j in jobs):,} documents, "
           f"{sum(int(j[4]['ntok'].sum()) for j in jobs) / 1e9:.2f}B minified tokens", flush=True)
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-    t0, stats, bad = time.time(), {}, 0
-    if jobs:
+    t0, bad = time.time(), 0
+    if jobs and not a.summary_only:
         with ProcessPoolExecutor(min(a.procs, len(jobs)), max_tasks_per_child=1) as ex:
             futs = [ex.submit(work, j) for j in sorted(jobs, key=lambda j: -int(j[4]["ntok"].sum()))]  # largest first
             for fu in as_completed(futs):
-                base, d, b = fu.result()
-                bad += b
-                st = stats.setdefault(Path(base).parent.name, np.zeros(8, np.int64))
-                tr = d["split"] == 0
-                st += [len(d), int(d["ntok_min"][tr].sum()), int(d["ntok_full"][tr].sum()), int(d["ntok"][tr].sum()), int(d["hoisted"].sum()),
-                       int(d["copy_bytes"][tr].sum()), int(d["nbytes"][tr].sum()), int(d["ntok"][~tr].sum())]
-    keys = ("docs", "train_tokens_minified", "train_tokens_hoisted", "train_tokens_residual", "docs_hoisted", "train_copy_bytes",
-            "train_bytes", "val_tokens_residual")
-    res = {s: dict(zip(keys, map(int, v))) for s, v in sorted(stats.items())}
+                bad += fu.result()[2]
+        print(f"sha1 mismatches against tokens/qwen3_min: {bad}; {time.time() - t0:.0f} s", flush=True)
+    res = summary(ROOT / "tokens" / a.out_name)
     for s, r in res.items():
         print(f"{s}: {r['docs']:,} docs ({r['docs_hoisted']:,} hoisted), train tokens {r['train_tokens_minified']:,} -> hoist "
               f"{r['train_tokens_hoisted']:,} -> residual {r['train_tokens_residual']:,} "
               f"({r['train_tokens_residual'] / max(1, r['train_tokens_minified']):.3f}), val residual {r['val_tokens_residual']:,}", flush=True)
-    print(f"sha1 mismatches against tokens/qwen3_min: {bad}; {time.time() - t0:.0f} s", flush=True)
-    if res:
-        out = ROOT / "tokens" / a.out_name / "prepare_zip.json"
-        prev = json.loads(out.read_text()) if out.exists() else {}
-        prev.update(res)
-        out.write_text(json.dumps(prev, indent=1))
+    (ROOT / "tokens" / a.out_name / "prepare_zip.json").write_text(json.dumps(res, indent=1))
+
+
+def summary(root):
+    """Per source, from every shard's docs.npy: document and token counts before and after hoist and dedup."""
+    res = {}
+    for sdir in sorted(p for p in Path(root).iterdir() if p.is_dir()):
+        d = np.concatenate([np.load(f) for f in sorted(sdir.glob("part-*.docs.npy"))] or [np.zeros(0, ZDOC)])
+        tr = d["split"] == 0
+        res[sdir.name] = dict(docs=len(d), docs_hoisted=int(d["hoisted"].sum()), train_docs=int(tr.sum()),
+                              train_tokens_minified=int(d["ntok_min"][tr].sum()), train_tokens_hoisted=int(d["ntok_full"][tr].sum()),
+                              train_tokens_residual=int(d["ntok"][tr].sum()), train_copy_bytes=int(d["copy_bytes"][tr].sum()),
+                              train_bytes=int(d["nbytes"][tr].sum()), val_docs=int((~tr).sum()), val_tokens_residual=int(d["ntok"][~tr].sum()))
+    return res
 
 
 if __name__ == "__main__":
