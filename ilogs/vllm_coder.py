@@ -25,7 +25,7 @@ coder's own float64 scaling (scaled(b) = floor(b / 2^30 * width), range.c) again
 Needs VLLM_ENABLE_V1_MULTIPROCESSING=0 and one GPU, so the engine and worker share this process and its registries.
 """
 
-import bisect, collections
+import bisect, collections, json
 import hashlib
 import itertools
 import math
@@ -533,7 +533,79 @@ class _CDrafter:
         return _native.drafter_stats(self.cap)[1]
 
 
-_GPU = {"g": None, "d": None, "gslot": None}  # gpu-range: the batch's GpuRange (and GpuDrafter, request slot -> stream)
+_GPU = {"g": None, "d": None, "gslot": None}
+# gpu-head (v6 experiment, ilogs/gpu_head.py): the learned draft head of the trunk, batched per request slot. "m": the model
+# whose compute_logits ran last (the target: the spec stub never runs), "hid": that call's final-norm hidden states (one per
+# logits row), "h": the GpuHead (made on first use, kept across batches; slot max_num_seqs is a scratch slot for masked writes)
+_HEAD = {"m": None, "hid": None, "h": None}
+_STEPS = {"plain": 0, "spec": 0, "head_ok": 0, "head_nohid": 0, "head_mismatch": 0, "shapes": None}  # host counters per unzip
+
+
+def _install_head_hook():
+    from vllm.model_executor.models import qwen3
+    C = qwen3.Qwen3ForCausalLM
+    if getattr(C, "_ilogs_head", False):
+        return
+    cl = C.compute_logits
+
+    def compute_logits(self, hidden_states, *a, **kw):
+        _HEAD["m"], _HEAD["hid"] = self, hidden_states
+        return cl(self, hidden_states, *a, **kw)
+
+    C.compute_logits, C._ilogs_head = compute_logits, True
+
+
+def _head():
+    """The GpuHead (None without draft_head), made from the target model's tied embedding on first use."""
+    if not _OPT.get("draft_head") or _HEAD["m"] is None:
+        return None
+    if _HEAD["h"] is None:
+        from .gpu_head import GpuHead
+        _HEAD["h"] = GpuHead(_OPT["draft_head"], _HEAD["m"].model.embed_tokens.weight, slots=_OPT["head_slots"] + 1,
+                             W=_OPT["head_w"])
+    return _HEAD["h"]
+
+
+def _head_step(R, slot_row, lp, ok_row, nb_row, nv_row, forced):
+    """Feed one step's verified positions to the head, without a host sync. Row r of a request (local position lp, the
+    request's nb decoded tokens before the step, nv verified this step) holds hidden h_{nb+lp} and forced token
+    x_{nb+lp+1}; rows lp < nv are verified. Memory entry g = nb + lp - 1 (g >= 0) takes h_g (the previous row's hidden, or
+    the slot's last hidden for lp = 0), x_{g+1} (the previous row's token, or the slot's last token) and x_{g+2} = this row's
+    token; the last verified row becomes the slot's last state. Other rows write to the scratch slot."""
+    H, hid = _head(), _HEAD["hid"]
+    _HEAD["hid"] = None
+    if H is None or hid is None or hid.shape[0] != R:
+        _STEPS["head_nohid" if hid is None else "head_mismatch"] += 1
+        if hid is not None and _STEPS["shapes"] is None:
+            _STEPS["shapes"] = (tuple(hid.shape), R)
+        return
+    _STEPS["head_ok"] += 1
+    trash = H.S - 1
+    sl = slot_row.long()
+    v = ok_row & (lp < nv_row)
+    g = nb_row + lp - 1
+    e = v & (g >= 0)
+    hp = torch.roll(hid, 1, 0)
+    hp = torch.where((lp == 0)[:, None], H.hlast[sl].to(hp.dtype), hp)
+    x1 = torch.where(lp == 0, H.xlast[sl], torch.roll(forced, 1, 0).long())
+    H.add(torch.where(e, sl, trash), torch.where(e, g, torch.zeros_like(g)), hp, x1, forced.long())
+    last = v & (lp == nv_row - 1)
+    H.set_last(torch.where(last, sl, trash), hid, forced.long(), nb_row + nv_row)
+
+
+def _head_draft(slots, s, out, k):
+    """Hybrid drafts: the n-gram draft when its matched order is at least head_t, else the head's chain (padded after
+    its escape), else the n-gram draft (the head escaped at depth 1)."""
+    H = _head()
+    order = torch.empty(len(s), dtype=torch.int64, device=s.device)
+    _GPU["d"].draft(s, out, order=order)
+    if H is None:
+        return
+    dr, nok, _ = H.propose(torch.where(s >= 0, slots.long(), torch.full_like(s, -1)), k)
+    j = torch.arange(k, device=s.device)
+    hd = torch.where(j[None] < nok[:, None], dr, torch.full_like(dr, _OPT["head_pad"]))
+    use = (order < _OPT["head_t"]) & (nok > 0)
+    out.copy_(torch.where(use[:, None], hd, out.long()).to(out.dtype))  # gpu-range: the batch's GpuRange (and GpuDrafter, request slot -> stream)
 _NREAL = {}  # skip_pad: request slot -> (stream, its token count at propose time, real drafts)
 
 
@@ -549,7 +621,10 @@ def _install_spec_hook():
         if dummy_run:
             return out.zero_()
         if _GPU["d"] is not None and _GPU["gslot"] is not None:  # gpu-draft: no host step
-            _GPU["d"].draft(_GPU["gslot"][input_batch.idx_mapping[:n]], out)
+            if _OPT.get("draft_head"):  # gpu-head: hybrid of the n-gram drafter and the learned head
+                _head_draft(input_batch.idx_mapping[:n], _GPU["gslot"][input_batch.idx_mapping[:n]], out, k)
+            else:
+                _GPU["d"].draft(_GPU["gslot"][input_batch.idx_mapping[:n]], out)
             return out
         if _SPEC["drafter"] is None:
             return out.zero_()
@@ -602,6 +677,8 @@ def _force_processor():
                     self.gslot[req_idx] = -1; self.gdirty = True
                 return False
             self.slots[req_idx] = _SLOT_STREAM[req_idx] = _UNZIP[key]
+            if _HEAD["h"] is not None:
+                _HEAD["h"].reset(req_idx)  # gpu-head: a new stream in this slot
             self.gslot[req_idx] = getattr(_UNZIP[key], "gi", -1); self.gdirty = True
             return True
 
@@ -629,6 +706,7 @@ def _force_processor():
             request is forced: taken rows to their drafts, the decoded row to its token, later rows to 0 (rejected).
             One host copy per step remains: the host drafter needs the decoded tokens for its next proposal."""
             t0 = _tick()
+            _STEPS["spec"] += 1
             dev = logits.device
             self._sync_gslot(dev)
             em, lp, inp = ctx.expanded_idx_mapping, ctx.expanded_local_pos, ctx.input_ids
@@ -661,6 +739,8 @@ def _force_processor():
             logits[r, forced] = torch.where(ok[req], torch.full_like(cur, torch.finfo(logits.dtype).max), cur)
             t = _tick("spec_waves", t)
             g.record(s_row, nb[req] + lp, forced, ok[req] & (lp < a_row + ok2[req].long()))  # taken drafts + decoded token
+            if _OPT.get("draft_head"):
+                _head_step(R, em, lp, ok[req], nb[req], (acc + ok2.long())[req], forced)
             if _GPU["d"] is not None:  # gpu-draft: no host copy
                 if PROFILE:
                     PROF["unzip_steps"] += 1; PROF["spec_wave_count"] += 1
@@ -680,6 +760,7 @@ def _force_processor():
             """gpu-range: decode, narrow and force every row on the GPU; nothing here waits for the GPU. Rows of other
             requests, rows still in chunked prefill (pos + 1 < prefill_len) and finished streams are left untouched."""
             t0 = _tick()
+            _STEPS["plain"] += 1
             self._sync_gslot(logits.device)
             im = ctx.idx_mapping
             s = self.gslot_gpu[im]
@@ -690,6 +771,8 @@ def _force_processor():
             nb = g.n[sc].clone()
             g.narrow(sc, ok, lo, hi)
             g.record(sc, nb, tokens, ok)  # the forced-token log (checked against vLLM's output; gpu-draft reads it)
+            if _OPT.get("draft_head"):
+                _head_step(len(tokens), im, torch.zeros_like(nb), ok, nb, ok.long(), tokens)
             if g.spec and _GPU["d"] is None:  # a step where every request has one row (no drafts) under speculation: the drafter needs the tokens
                 h = torch.cat([ok.long(), sc, tokens]).cpu().numpy(); Q = len(tokens)
                 for q in np.flatnonzero(h[:Q]):
@@ -906,7 +989,7 @@ class VllmCoder:
     def __init__(self, model, segment=8192, budget=8192, gpu_memory_utilization=0.7, prime=0, spec=0, spec_scope="batch",
                  zn2_zip=False, zn2_unzip=False, host_batch=False, drafter="py", skip_pad=False, sparse_mask=False,
                  n3=0.0, n3_k=8, fused_cdf=False, gpu_range=False, zip_defer=False, gpu_draft=False, dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False, spec_chunk=0, attn_sink=0,
-                 runtime=None, **engine_kwargs):
+                 draft_head=None, head_w=1024, head_t=8, runtime=None, **engine_kwargs):
         """prime=K: the first K tokens of each text are their own segment, and every later segment of that text has them
         as uncoded context in its prompt ([start] + primer + segment). Unzip then runs in two batches: every primer, then
         every other segment. K = 0: independent segments with only the start token as context. spec=k: unzip verifies k
@@ -939,6 +1022,13 @@ class VllmCoder:
         _OPT.clear(); _OPT.update(zn2_zip=zn2_zip, zn2_unzip=zn2_unzip, host_batch=host_batch, drafter=drafter,
                                   skip_pad=skip_pad, sparse_mask=sparse_mask, fused_cdf=fused_cdf, gpu_range=gpu_range,
                                   zip_defer=zip_defer, gpu_draft=gpu_draft)
+        if draft_head:  # gpu-head (v6 experiment): learned draft head + n-gram hybrid; drafts only, not in the format
+            if not (spec and gpu_range and gpu_draft):
+                raise ValueError("draft_head needs spec, gpu_range and gpu_draft")
+            _install_head_hook()
+            _OPT.update(draft_head=draft_head, head_w=min(int(head_w), segment + prime + 2), head_t=int(head_t),
+                        head_slots=int(engine_kwargs.get("max_num_seqs", 1024)))
+            _HEAD["h"] = None
         self.n3, self.n3_k, self.n3_stats = n3, n3_k, None
         spec_kw = {}
         if spec:
@@ -951,6 +1041,7 @@ class VllmCoder:
         self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
         if not isinstance(self.start, int) or self.start < 0:
             self.start = self.tok.eos_token_id
+        _OPT["head_pad"] = self.start  # gpu-head: rows after a head chain's escape (never decoded, so never accepted)
         self.config = dict(model=os.path.basename(os.path.normpath(model)), vllm=vllm.__version__,
                            gpu=torch.cuda.get_device_name(0), segment=segment, budget=budget,
                            batch_invariant=os.environ.get("VLLM_BATCH_INVARIANT"), start=self.start, **engine_kwargs)
@@ -1155,7 +1246,11 @@ class VllmCoder:
                             else _NgramDrafter(self.spec, self.spec_scope))
         try:
             step_trace.begin("unzip")
+            for k_ in _STEPS:
+                _STEPS[k_] = None if k_ == "shapes" else 0
             outs = self.llm.generate(prompts, params, use_tqdm=False) if prompts else []
+            if g is not None:
+                print("ilogs unzip steps", json.dumps(_STEPS), flush=True)
             step_trace.end("unzip")
         finally:
             _GPU["g"] = _GPU["d"] = None

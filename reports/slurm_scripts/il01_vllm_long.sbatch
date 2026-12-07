@@ -32,7 +32,8 @@ cleanup() { enroot remove -f "$CONT" >/dev/null 2>&1 || true; rm -rf -- "$ENROOT
 trap cleanup EXIT
 echo "start $(TZ=America/New_York date) on $(hostname), $(lscpu | grep 'Model name' | sed 's/ \+/ /g')"
 enroot create -n "$CONT" "$SQSH"
-MODEL=$(ls -d $HF/hub/models--$(echo ${MODEL_ID:-Qwen/Qwen3-0.6B} | sed "s#/#--#")/snapshots/*/ | head -1)
+# MODEL_DIR: a local checkpoint directory (e.g. /data20/chandan.singh/models/ilogs-lm-0.01) instead of the HF cache snapshot of MODEL_ID
+MODEL=${MODEL_DIR:-$(ls -d $HF/hub/models--$(echo ${MODEL_ID:-Qwen/Qwen3-0.6B} | sed "s#/#--#")/snapshots/*/ | head -1)}
 # ATTN: optional vLLM attention backend (VLLM_ATTENTION_BACKEND, e.g. TRITON_ATTN, FLEX_ATTENTION).
 # RUNS: several variants in one job (same GPU), separated by "|"; each is appended to EXTRA, e.g.
 #   RUNS="--spec 0|--spec 8|--spec 8 --spec-scope local"
