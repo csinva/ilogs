@@ -72,6 +72,77 @@ def fa4_varlen(q, k, v, cu, max_len, scale):
     return fa4_fwd(q, k, v, cu, max_len, scale)[0]
 
 
+# ------------------------------------------------------------------ FlashAttention 4, varlen, local window plus sinks
+WINDOW, SINKS = 1024, 4  # the engine's windowed layers: 1,024 keys counting the query itself, plus the unit's first 4 positions
+
+
+def window_visible(p, k, window=WINDOW, sinks=SINKS):
+    """THE RULE of a windowed layer (positions within one unit, 0 = its [EOS]): does the query at p see the key at k?"""
+    return (k <= p) & ((k >= p - (window - 1)) | (k < sinks))
+
+
+_WMASK = []
+
+
+def _window_mask():
+    """window_visible as a FlashAttention 4 mask_mod (compiled into the kernel; q_idx / kv_idx count within the unit)."""
+    if not _WMASK:
+        import cutlass
+        import cutlass.cute as cute
+        from flash_attn.cute import utils
+
+        @cute.jit
+        def window_sink_mask(batch, head, q_idx, kv_idx, seqlen_info, aux_tensors):
+            w = utils.scalar_to_ssa(WINDOW - 1, cutlass.Int32)
+            s = utils.scalar_to_ssa(SINKS, cutlass.Int32)
+            return (kv_idx <= q_idx) & ((kv_idx >= q_idx - w) | (kv_idx < s))
+
+        _WMASK.append(window_sink_mask)
+    return _WMASK[0]
+
+
+@torch.library.custom_op("ilogs::fa4w_fwd", mutates_args=())
+def fa4w_fwd(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor]:
+    from flash_attn.cute.interface import _flash_attn_fwd
+    out, lse, *_ = _flash_attn_fwd(q, k, v, cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len,
+                                   softmax_scale=scale, causal=False, mask_mod=_window_mask(), return_lse=True)
+    return out, lse
+
+
+@fa4w_fwd.register_fake
+def _(q, k, v, cu, max_len, scale):
+    return torch.empty_like(q), q.new_empty((q.shape[1], q.shape[0]), dtype=torch.float32)
+
+
+@torch.library.custom_op("ilogs::fa4w_bwd", mutates_args=())
+def fa4w_bwd(do: torch.Tensor, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, out: torch.Tensor, lse: torch.Tensor,
+             cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    from flash_attn.cute.interface import _flash_attn_bwd
+    dq, dk, dv = _flash_attn_bwd(q, k, v, out, do.contiguous(), lse, softmax_scale=scale, causal=False, mask_mod=_window_mask(),
+                                 cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len)[:3]
+    return dq, dk, dv
+
+
+@fa4w_bwd.register_fake
+def _(do, q, k, v, out, lse, cu, max_len, scale):
+    return torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
+
+
+def _fa4w_backward(ctx, do, dlse):
+    q, k, v, out, lse, cu = ctx.saved_tensors
+    dq, dk, dv = fa4w_bwd(do, q, k, v, out, lse, cu, ctx.max_len, ctx.scale)
+    return dq, dk, dv, None, None, None
+
+
+fa4w_fwd.register_autograd(_fa4w_backward, setup_context=_fa4_setup)
+
+
+def fa4_window(q, k, v, cu, max_len, scale):
+    """fa4_varlen for a windowed layer: each query sees the last WINDOW positions of its unit (itself included) and the
+    unit's first SINKS positions (window_visible). Checked against a dense mask in tests/test_window_mask.py."""
+    return fa4w_fwd(q, k, v, cu, max_len, scale)[0]
+
+
 # ------------------------------------------------------------------ FP8 matmul with a frozen weight
 def quant_rows(x):
     """x [M, K] -> (e4m3 [M, K], fp32 dequant scale [M, 1]); one scale per row (absmax)."""

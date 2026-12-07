@@ -1,0 +1,97 @@
+"""The windowed-layer attention rule (ilogs/finetune/kernels.py: window_visible, fa4_window) against a dense reference mask.
+
+Rule (engine and trainer): within a unit, the query at position p sees the key at k iff k <= p and (k >= p - 1023 or k < 4).
+The window counts the query itself (1,024 keys), positions 0-3 are always visible. GPU tests are skipped without CUDA."""
+import numpy as np
+import pytest
+import torch
+
+from ilogs.finetune.kernels import SINKS, WINDOW, window_visible
+
+
+def dense_mask(n, window=1024, sinks=4):
+    """Reference written out from the rule, one (p, k) pair at a time."""
+    m = np.zeros((n, n), bool)
+    for p in range(n):
+        for k in range(n):
+            m[p, k] = k <= p and (k >= p - (window - 1) or k < sinks)
+    return m
+
+
+def test_constants():
+    assert (WINDOW, SINKS) == (1024, 4)
+
+
+@pytest.mark.parametrize("n,window,sinks", [(40, 8, 2), (300, 16, 4), (1500, 1024, 4)])
+def test_rule_matches_dense_reference(n, window, sinks):
+    p, k = np.arange(n)[:, None], np.arange(n)[None, :]
+    assert np.array_equal(window_visible(p, k, window, sinks), dense_mask(n, window, sinks))
+
+
+def test_rule_counts():
+    n = 4096
+    p, k = np.arange(n)[:, None], np.arange(n)[None, :]
+    m = window_visible(p, k)
+    vis = m.sum(1)
+    assert all(vis[q] == q + 1 for q in range(1024))  # short context: plain causal
+    assert vis[1023] == 1024 and vis[1024] == 1025 and vis[1026] == 1027 and vis[1027] == 1028 and vis[1028] == 1028
+    assert all(vis[q] == 1028 for q in range(1027, n))  # 1,024 window keys (query included) + 4 sinks
+    assert m[2000, 2000] and m[2000, 977] and not m[2000, 976] and m[2000, 3] and not m[2000, 4] and not m[2000, 2001]
+
+
+def _dense_attention(q, k, v, lens, scale):
+    """Float64 masked softmax attention per unit with the dense reference mask; q [N, H, D], k / v [N, Hkv, D]."""
+    out, a = [], 0
+    g = q.shape[1] // k.shape[1]
+    for n in lens:
+        qq, kk, vv = q[a:a + n].transpose(0, 1), k[a:a + n].transpose(0, 1).repeat_interleave(g, 0), v[a:a + n].transpose(0, 1).repeat_interleave(g, 0)
+        s = qq @ kk.transpose(1, 2) * scale
+        s = s.masked_fill(~torch.from_numpy(dense_mask(n)).to(s.device), float("-inf"))
+        out.append((torch.softmax(s, -1) @ vv).transpose(0, 1))
+        a += n
+    return torch.cat(out)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="FlashAttention 4 kernel needs a GPU")
+def test_kernel_matches_dense_reference():
+    from ilogs.finetune.kernels import fa4_varlen, fa4_window
+    torch.manual_seed(0)
+    lens = [1, 3, 4, 5, 700, 1023, 1024, 1025, 1028, 1029, 2500, 5000]  # packed units, as in a training row
+    N, H, HKV, D = sum(lens), 4, 2, 64
+    dev = torch.device("cuda")
+    q, k, v = (torch.randn(N, h, D, device=dev, dtype=torch.float64) for h in (H, HKV, HKV))
+    q, k = 3 * torch.nn.functional.normalize(q, dim=-1), 3 * torch.nn.functional.normalize(k, dim=-1)  # peaked attention
+    cu = torch.tensor(np.concatenate([[0], np.cumsum(lens)]), dtype=torch.int32, device=dev)
+    qb, kb, vb = (x.to(torch.bfloat16).requires_grad_() for x in (q, k, v))
+    qd, kd, vd = (x.detach().double().requires_grad_() for x in (qb, kb, vb))  # the reference sees the same rounded inputs
+    ref = _dense_attention(qd, kd, vd, lens, 1.0)
+    out = fa4_window(qb, kb, vb, cu, 8193, 1.0)
+    err = (out.double() - ref).abs().max().item()
+    full = (fa4_varlen(qb, kb, vb, cu, 8193, 1.0).double() - ref).abs()
+    assert err < 0.03, err  # bf16 output rounding
+    # the mask matters exactly where the rule says: plain causal attention agrees up to position 1023 of a unit and not after
+    pos = torch.cat([torch.arange(n) for n in lens]).to(dev)
+    assert full[pos < 1024].max().item() < 0.03 and full[pos >= 1100].mean().item() > 10 * (out.double() - ref).abs().mean().item()
+    w = torch.randn_like(ref)
+    gref = torch.autograd.grad((ref * w).sum(), (qd, kd, vd))
+    gout = torch.autograd.grad((out.double() * w).sum(), (qb, kb, vb))
+    for a, b in zip(gout, gref):
+        rel = (a.double() - b).norm().item() / b.norm().item()
+        assert rel < 0.03, rel
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="FlashAttention 4 kernel needs a GPU")
+def test_kernel_ignores_keys_outside_the_rule():
+    """Changing a key that the rule hides from a query must not change that query's output; changing a visible one must."""
+    from ilogs.finetune.kernels import fa4_window
+    torch.manual_seed(1)
+    n, dev = 3000, torch.device("cuda")
+    q, k, v = (torch.randn(n, h, 64, device=dev, dtype=torch.bfloat16) for h in (2, 1, 1))
+    cu = torch.tensor([0, n], dtype=torch.int32, device=dev)
+    base = fa4_window(q, k, v, cu, 8193, 0.125).float()
+    for key in (0, 3, 4, 500, 1500, 2999):
+        v2 = v.clone(); v2[key] += 50
+        moved = ((fa4_window(q, k, v2, cu, 8193, 0.125).float() - base).abs().amax((1, 2)) > 0).cpu().numpy()
+        vis = window_visible(np.arange(n), key)
+        assert not moved[~vis].any(), key          # hidden keys have no effect at all
+        assert moved[vis].mean() > 0.5, key        # visible keys do (not every query puts measurable weight on it)

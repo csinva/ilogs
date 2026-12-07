@@ -31,9 +31,12 @@ DEFCAPS='{"*": 25000000, "fineweb_edu": 600000000}'; CAPS=${CAPS:-$DEFCAPS}; ech
 TARGS=""; [ "$TEACHER" != none ] && TARGS="--teacher $TEACHER --kd-alpha ${KD_ALPHA:-0.5}"
 [ -n "${GEN_TEACHER:-}" ] && TARGS="$TARGS --general-teacher $GEN_TEACHER --kd-alpha ${KD_ALPHA:-0.5} --general-kd-alpha ${GEN_KD_ALPHA:-0.5}"
 ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts ${CUTS:-0}"
+[ -n "${SOURCES:-}" ] && ZARGS="$ZARGS --sources $SOURCES"   # default: every catalog source in the token root (plus catalog.GENERAL)
+[ -n "${GENERAL:-}" ] && ZARGS="$ZARGS --general $GENERAL"   # which of the sources are general text (own rows, GEN_TEACHER, GEN_SHARE)
 [ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position
 [ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
+[ -n "${WINDOW_GLOBAL:-}" ] && KARGS="$KARGS --window-global $WINDOW_GLOBAL"   # hybrid: base layers with full attention (others: 1,024 + 4 sinks)
 $PY -m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8} -m ilogs.finetune.train --out $OUT --model $MODEL \
   --caps "$CAPS" --steps ${STEPS:-4000} --warmup ${WARMUP:-100} --lr ${LR:-3e-5} --rank 0 --full-ft $KARGS $TARGS $ZARGS \
   --eval-every ${EVAL_EVERY:-1000} --eval-tokens ${EVAL_TOKENS:-2000000} --save-every ${SAVE_EVERY:-500} --log-every ${LOG_EVERY:-50} \

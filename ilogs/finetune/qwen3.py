@@ -107,6 +107,7 @@ class Layer(nn.Module):
         super().__init__()
         d, hd, nh, nkv, ff = c["hidden_size"], c["head_dim"], c["num_attention_heads"], c["num_key_value_heads"], c["intermediate_size"]
         self.nh, self.nkv, self.hd, self.attn = nh, nkv, hd, attn
+        self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
         self.gate_up = LoRALinear(d, [ff, ff], r, alpha)
@@ -122,9 +123,9 @@ class Layer(nn.Module):
         k = rope(self.k_norm(k.view(B, T, self.nkv, self.hd)), cos, sin)
         v = v.view(B, T, self.nkv, self.hd)
         if self.attn == "fa4":
-            from .kernels import fa4_varlen
+            from .kernels import fa4_varlen, fa4_window
             cu, maxlen = mask
-            a = fa4_varlen(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
+            a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
                            cu, maxlen, self.hd ** -0.5).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
             a = flex_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=mask, enable_gqa=True,
@@ -191,7 +192,8 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     model_dir = Path(model_dir)
     config = json.loads((model_dir / "config.json").read_text())
     keep = list(range(config["num_hidden_layers"])) if keep is None else sorted(keep)
-    config = dict(config, num_hidden_layers=len(keep), kept_layers=keep)
+    orig = config.get("ilogs_kept_layers") or list(range(config["num_hidden_layers"]))  # base-model index of each stored layer
+    config = dict(config, num_hidden_layers=len(keep), kept_layers=keep, base_layers=[orig[i] for i in keep])
     with torch.device("meta"):
         m = Qwen3LoRA(config, r, alpha, attn)
     m = m.to_empty(device=device)
@@ -210,10 +212,26 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
             layer.q_norm.weight.copy_(sd[p + "self_attn.q_norm.weight"]); layer.k_norm.weight.copy_(sd[p + "self_attn.k_norm.weight"])
     hd = config["head_dim"]
     m.inv_freq = 1.0 / (config["rope_theta"] ** (torch.arange(0, hd, 2, device=device).float() / hd))
+    if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
+        set_window(m, config["ilogs_window"]["global_base_layers"])
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
         if isinstance(mod, LoRALinear) and mod.r:
             mod.reset_lora()
     return m
+
+
+def set_window(m, global_base_layers):
+    """Local/global hybrid: layers whose base-model index is not in global_base_layers get windowed attention
+    (kernels.window_visible: 1,024 keys counting the query, plus 4 sink positions). Stored in the checkpoint's config."""
+    from .kernels import SINKS, WINDOW
+    assert m.attn == "fa4", "windowed layers need --attn fa4"
+    base = m.config["base_layers"]
+    missing = [g for g in global_base_layers if g not in base]
+    assert not missing, f"global layers {missing} are not in the kept stack {base}"
+    for layer, b in zip(m.layers, base):
+        layer.window = b not in global_base_layers
+    m.config["ilogs_window"] = dict(window=WINDOW, sinks=SINKS, global_base_layers=sorted(global_base_layers),
+                                    windowed_layers=[i for i, layer in enumerate(m.layers) if layer.window])
 
 
 def merge_and_save(m, src_dir, out_dir):
@@ -243,7 +261,9 @@ def merge_and_save(m, src_dir, out_dir):
     if isinstance(cfg.get("layer_types"), list):
         cfg["layer_types"] = cfg["layer_types"][:n]
     if m.config.get("kept_layers") is not None and len(m.config["kept_layers"]) != json.loads(open(os.path.join(src_dir, "config.json")).read())["num_hidden_layers"]:
-        cfg["ilogs_kept_layers"] = m.config["kept_layers"]
+        cfg["ilogs_kept_layers"] = m.config.get("base_layers", m.config["kept_layers"])
+    if m.config.get("ilogs_window"):
+        cfg["ilogs_window"] = m.config["ilogs_window"]
     (out / "config.json").write_text(json.dumps(cfg, indent=2))
 
 

@@ -104,6 +104,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
+    ap.add_argument("--window-global", default=None, help="local/global hybrid: comma list of base-model layer indices that keep full "
+                    "attention; every other kept layer sees 1,024 keys plus 4 sink positions (kernels.window_visible)")
     ap.add_argument("--teacher", default=None, help="HF checkpoint to distill from (frozen; fused KD loss against its softmax)")
     ap.add_argument("--kd-alpha", type=float, default=0.5, help="weight of the teacher distribution in the soft target")
     ap.add_argument("--general-teacher", default=None, help="teacher for general-text rows (default: --teacher; 'none': plain CE). "
@@ -228,6 +230,9 @@ def main():
     if a.keep_layers:
         keep = json.loads(Path(a.keep_layers).read_text())["keep"] if a.keep_layers.endswith(".json") else [int(x) for x in a.keep_layers.split(",")]
     model = load(a.model, a.rank, a.alpha, dev, attn=a.attn, keep=keep)
+    if a.window_global:
+        from ilogs.finetune.qwen3 import set_window
+        set_window(model, [int(x) for x in a.window_global.split(",")])
     if a.fp8 != "none":
         model.enable_fp8(a.fp8)
     if a.full_ft:
