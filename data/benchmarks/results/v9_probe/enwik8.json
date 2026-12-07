@@ -1,0 +1,119 @@
+{
+ "part": "enwik8",
+ "model": "ilogs-lm-0.02",
+ "modes": [
+  "bf16",
+  "fp8",
+  "int8_g128",
+  "int6_g32",
+  "int4_g32",
+  "int4_g128",
+  "k8v4_g32",
+  "k4v8_g32"
+ ],
+ "seg": {
+  "2048": {
+   "segments": 32,
+   "results": {
+    "bf16": {
+     "bits_per_token": 3.715025844152151,
+     "tokens": 65536
+    },
+    "fp8": {
+     "bits_per_token": 3.728622142219966,
+     "tokens": 65536
+    },
+    "int8_g128": {
+     "bits_per_token": 3.7704030807237086,
+     "tokens": 65536
+    },
+    "int6_g32": {
+     "bits_per_token": 3.888429141579038,
+     "tokens": 65536
+    },
+    "int4_g32": {
+     "bits_per_token": 7.657163270412028,
+     "tokens": 65536
+    },
+    "int4_g128": {
+     "bits_per_token": 14.81432262684483,
+     "tokens": 65536
+    },
+    "k8v4_g32": {
+     "bits_per_token": 3.7411677982736604,
+     "tokens": 65536
+    },
+    "k4v8_g32": {
+     "bits_per_token": 7.654013719880029,
+     "tokens": 65536
+    }
+   },
+   "seconds": 5.3399903774261475
+  },
+  "8192": {
+   "segments": 8,
+   "results": {
+    "bf16": {
+     "bits_per_token": 3.5622508499237258,
+     "tokens": 65536
+    },
+    "fp8": {
+     "bits_per_token": 3.5798432992457845,
+     "tokens": 65536
+    },
+    "int8_g128": {
+     "bits_per_token": 3.6114153583432262,
+     "tokens": 65536
+    },
+    "int6_g32": {
+     "bits_per_token": 3.7520882666468216,
+     "tokens": 65536
+    },
+    "int4_g32": {
+     "bits_per_token": 8.196737769619359,
+     "tokens": 65536
+    },
+    "int4_g128": {
+     "bits_per_token": 15.407039120233827,
+     "tokens": 65536
+    },
+    "k8v4_g32": {
+     "bits_per_token": 3.5854138603028933,
+     "tokens": 65536
+    },
+    "k4v8_g32": {
+     "bits_per_token": 8.204271813605706,
+     "tokens": 65536
+    }
+   },
+   "seconds": 3.213519811630249
+  }
+ },
+ "vocab": {
+  "distinct_per_input": {
+   "enwik8_0.xml": 20617,
+   "enwik8_1.xml": 22657,
+   "enwik8_2.xml": 21147,
+   "enwik8_3.xml": 21475,
+   "enwik8_4.xml": 22545,
+   "enwik8_5.xml": 21955,
+   "enwik8_6.xml": 21788,
+   "enwik8_7.xml": 20961
+  },
+  "tokens_per_input": {
+   "enwik8_0.xml": 263549,
+   "enwik8_1.xml": 272884,
+   "enwik8_2.xml": 264173,
+   "enwik8_3.xml": 266025,
+   "enwik8_4.xml": 277719,
+   "enwik8_5.xml": 263047,
+   "enwik8_6.xml": 271822,
+   "enwik8_7.xml": 265156
+  },
+  "distinct_union": 49617,
+  "bits_saved_per_token": {
+   "2048": 0.09193184031702537,
+   "8192": 0.08260528263109679
+  }
+ }
+}
