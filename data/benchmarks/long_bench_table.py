@@ -200,6 +200,9 @@ def spec_sentence():
             "accepted drafts save; with a few hundred long segments, the slowest segment sets the step count and drafts shorten it.")
 
 
+LGROUP = {"gpu": "v1", "spec": "v1", "v2": "v2", "v3": "v3", "v4": "v4", "v5": "v5", "smol": "SmolLM2 GPU"}  # Fig. 1 label per colour
+
+
 def figure(S, gpu_only=False):
     """Fig. 1: ratio against estimated zip and unzip time per GB, averaged over the two parts (ratio: geometric mean of the parts'
     ratios; time: mean of the parts' per-GB estimates); one dot per Table 1 row run on both parts."""
@@ -302,6 +305,8 @@ def figure(S, gpu_only=False):
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", star=star)
+        if not gpu_only and kind not in ("classical", "cpu", "sink"):  # one label per GPU colour, not per segment length
+            pt.update(lgroup="gpu" if kind == "spec" else kind, llabel=LGROUP[kind])
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
             pt.update(gord=u, group=("sink",), glabel="v5 + window", gcolor=SINK_COL, gdash=True)
         elif gpu_only:  # Fig. 2: one line per segment length through the versions, labelled once with the length
@@ -326,7 +331,7 @@ def figure(S, gpu_only=False):
                                ((("ilogs-gpu-v4 (v3 + dedup, same model)", COL["v4"]),) if any(p["color"] == COL["v4"] for p in pts) else ()) +
                                ((("ilogs-gpu-v5 (v4 + hoist, same model)", COL["v5"]),) if any(p["color"] == COL["v5"] for p in pts) else ()) +
                                ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
-                               ((("SmolLM2-135M on one H100 (bf16; FP8 where labelled)", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
+                               ((("SmolLM2-135M on one H100 (bf16 and FP8)", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("star") for p in pts):
         leg += ('<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 '<svg width="13" height="13" viewBox="-6.5 -6.5 13 13"><polygon points="' + STAR + '" fill="var(--text-2)" fill-opacity="0.6"/></svg>'
@@ -357,8 +362,9 @@ def figure(S, gpu_only=False):
             '(CPU: weights and a warm-up; GPU: vLLM engine start) counted once, plus the measured time per byte scaled to 10<sup>9</sup> '
             'bytes (zip: all inputs; CPU unzip: the first input; GPU: the whole batch; classical: the summed time over all inputs, divided by '
             'the 8 cores, as for a GB split into 8 parts). GPU unzip estimates are upper bounds: 1 GB has more segments to run at once '
-            f'than these {segs_lo:,} to {segs_hi:,}. A label &ldquo;name +k&rdquo; covers k more '
-            f'dots under it; hover a dot for its values and per-part ratios. <a href="#fig-2">Fig. 2</a> (under Table 1) shows '
+            f'than these {segs_lo:,} to {segs_hi:,}. Each GPU colour is one version with several segment lengths (8,192 down to 512 tokens; '
+            f'longer segments: higher ratio, slower unzip) and is labelled once; a label &ldquo;name +k&rdquo; covers k more '
+            f'dots under it; hover a dot for its segment length, values and per-part ratios. <a href="#fig-2">Fig. 2</a> (under Table 1) shows '
             'the GPU rows alone, with a wider time axis.</div>' + body)
 
 

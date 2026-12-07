@@ -27,7 +27,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; star: a star); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
-    touching dots are not merged.
+    touching dots are not merged. Label only: points with the same `lgroup` share one label, `llabel`, on the group's first
+    point, with no line; unlabelled points are never merged with labelled ones.
     xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
     L, R, Tp, B = 46, 18, 26, 40
     if xfmt:
@@ -71,12 +72,19 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
         named = {G[g][0] for g in G}
         pts = [dict(p, label=p["glabel"]) if i in named else (p if "group" not in p else dict(p, label=None)) for i, p in enumerate(pts)]
+    # label-only groups (no line): points with the same `lgroup` share one label, `llabel`, on the group's first point
+    first = {}
+    for i, p in enumerate(pts):
+        if "lgroup" in p:
+            first.setdefault(p["lgroup"], i)
+    pts = [p if "lgroup" not in p else dict(p, label=p["llabel"] if first[p["lgroup"]] == i else None) for i, p in enumerate(pts)]
     # dots that touch (centres under 10 px apart, chained) share one label: the first point's, with "+k" for the others
     grp = list(range(len(pts)))
     find = lambda i: i if grp[i] == i else find(grp[i])  # noqa: E731
     for i in range(len(pts)):
         for k in range(i):
-            if not grouped and math.hypot(xy[i][0] - xy[k][0], xy[i][1] - xy[k][1]) < 10:
+            if not grouped and pts[i]["label"] is not None and pts[k]["label"] is not None and \
+                    math.hypot(xy[i][0] - xy[k][0], xy[i][1] - xy[k][1]) < 10:
                 a, b = sorted((find(i), find(k)))
                 grp[b] = a  # the root stays the earliest point
     size = {}
