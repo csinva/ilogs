@@ -132,7 +132,26 @@ def test_cdf(device="cpu"):
     assert bool((lo2 == lo).all()) and bool((hi2 == hi).all())
 
 
-TESTS = [test_selftest, test_bounds, test_prefill_equals_decode, test_batch_invariance, test_attention_paths, test_cdf]
+def test_deferred_redo(device="cpu"):
+    """The deferred-check path (one host sync per forward) and its redo after a failed check give the same logits as
+    checking every division on the host; forced on every device through the generic division path."""
+    m = IM.IntModel(device, generic=True)
+    tok = fixed_tokens(2, 48)
+    a, _ = all_logits(m, tok)                     # deferred checks
+    real = O.failed
+    O.failed = lambda: (real(), True)[1]          # every forward "fails" once and is redone with host checks
+    try:
+        b, _ = all_logits(m, tok)
+    finally:
+        O.failed = real
+    assert m.stat.get("redo", 0) >= 1, "redo path not taken"
+    O.defer(False)
+    c = torch.cat([m.logits(h) for h in [m._forward(tok.to(m.dev), m.new_cache(*tok.shape)).reshape(-1, IM.DM)]])
+    assert bool((a == b).all()) and bool((a == c).all()), "deferred / redo / host-checked logits differ"
+
+
+TESTS = [test_selftest, test_bounds, test_prefill_equals_decode, test_batch_invariance, test_attention_paths, test_cdf,
+         test_deferred_redo]
 
 
 # ---------------------------------------------------------------------------------------------- hash

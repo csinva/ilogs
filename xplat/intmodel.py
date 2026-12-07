@@ -199,7 +199,7 @@ class IntModel:
             if mask is not None:
                 e = e * mask
             E = e.sum(-1, keepdim=True)              # 2^15 <= E <= S 2^15
-            r = O.idiv(torch.full_like(E, 1 << 44), E, self.generic)
+            r = O.idiv(torch.full_like(E, 1 << 44), E, self.generic, qbits=30)
             P = (e * r + (1 << 27)) >> 28            # ~ e 2^16 / E, row sum <= 2^16 + S/2
             o = self.mm_pv(P, Vt[b:b + step])        # [b, 8, 2T, 128]
             if self.check:
@@ -228,6 +228,24 @@ class IntModel:
 
     @torch.no_grad()
     def forward(self, tokens, cache):
+        """See _forward. On devices without native int64 division the division / sqrt checks are deferred to one host
+        sync per call; if any failed (not seen in practice), the call is redone with per-division checks, which fall
+        back to the bitwise loops, so the result is the same either way."""
+        if self.check or O.native(self.dev) and not self.generic:
+            return self._forward(tokens, cache)
+        pos0 = cache.len
+        O.defer(True)
+        try:
+            out = self._forward(tokens, cache)
+        finally:
+            bad = O.failed()
+        if bad:
+            self.stat["redo"] = self.stat.get("redo", 0) + 1
+            cache.len = pos0
+            out = self._forward(tokens, cache)
+        return out
+
+    def _forward(self, tokens, cache):
         """tokens int64 [B, T] at positions cache.len .. cache.len + T - 1. Returns the final normalized hidden state
         int64 [B, T, 1024] (the LM-head input) and appends K, V to the cache."""
         B, T = tokens.shape

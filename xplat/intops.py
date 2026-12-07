@@ -1,15 +1,39 @@
 """Integer primitives of ilogs-int-v1, device-agnostic (cpu / cuda / mps). Everything is int64 torch.
 
-Rules: no float exp / sqrt / pow / log anywhere. Floats appear only (a) as an exact carrier of bounded integers in
-matmuls and (b) on devices without trusted int64 division (mps), as a first guess (one fp32 division) for floor
-division, which is then corrected and VERIFIED with integer ops (a wrong guess can only fall back to the bitwise loop,
-never change a result). cpu / cuda use integer division directly. Rounding is always add-then-arithmetic-
+Rules: no float exp / pow / log anywhere. Floats appear only (a) as an exact carrier of bounded integers in
+matmuls, (b) as the first guess of an integer sqrt (one fp32 sqrt) and (c) on devices without trusted int64 division
+(mps), as a first guess (one fp32 division) for floor division. Every guess is
+then corrected and VERIFIED with integer ops (a wrong guess can only fall back to the bitwise loop, never change a
+result). cpu / cuda use integer division directly. Rounding is always add-then-arithmetic-
 shift (floor(x / 2^k + 1/2)); division is only of non-negative by positive.
 """
 import torch
 
 I64 = torch.int64
 _THR = {}
+_DEFER = None  # when a list: verification failures are appended as device bool tensors instead of checked on the host
+
+
+def defer(on):
+    """Deferred verification (one host sync per forward instead of one per division): defer(True), run, then
+    failed() says whether any division or sqrt guess failed its check (then rerun with defer(False))."""
+    global _DEFER
+    _DEFER = [] if on else None
+
+
+def failed():
+    """True if a deferred check failed since defer(True); ends deferral."""
+    global _DEFER
+    pend, _DEFER = _DEFER, None
+    return bool(torch.stack(pend).any()) if pend else False
+
+
+def _bad(cond):
+    """Host check of a verification failure, or record it for failed() when deferred (returns False then)."""
+    if _DEFER is not None:
+        _DEFER.append(cond.any())
+        return False
+    return bool(cond.any())
 
 
 def native(dev):
@@ -48,22 +72,24 @@ def _idiv_bitwise(a, b):
     return q
 
 
-def idiv(a, b, generic=None):
-    """floor(a / b) for int64 0 <= a < 2^62, b > 0 (broadcast). Exact on every device."""
+def idiv(a, b, generic=None, qbits=62):
+    """floor(a / b) for int64 0 <= a < 2^62, b > 0 (broadcast). Exact on every device. qbits: a bound on the bits of
+    the quotient, which sets the number of fp32 refinement rounds of the generic path (a wrong bound only costs the
+    bitwise fallback, never a wrong result)."""
     if generic is None:
         generic = not native(a.device)
     if not generic:
         return torch.div(a, b, rounding_mode="floor")
     bf = b.to(torch.float32)
     q = torch.floor(a.to(torch.float32) / bf).to(I64).clamp(min=0)
-    for _ in range(4):                  # each round shrinks the error by ~2^-22
+    for _ in range(-(-qbits // 22)):    # each round shrinks the error by ~2^-22; one more round than needed
         r = a - q * b
         q = (q + torch.floor(r.to(torch.float32) / bf).to(I64)).clamp(min=0)
     for _ in range(2):
         q = q - ((a - q * b) < 0).to(I64)
         q = q + ((a - q * b) >= b).to(I64)
     r = a - q * b
-    if bool(((r < 0) | (r >= b)).any()):
+    if _bad((r < 0) | (r >= b)):
         q = _idiv_bitwise(a, b)
     return q
 
@@ -77,15 +103,15 @@ def _isqrt_bitwise(n):
 
 
 def isqrt(n, generic=None):
-    """floor(sqrt(n)) for int64 0 <= n < 2^60, integer only: Newton from 2^ceil(bitlen / 2) >= sqrt(n) (7 steps reach
-    floor(sqrt(n)) or one above it), then +-1 corrections, then a check; exact on every device."""
-    s = torch.ones_like(n) << ((bitlen(n) + 1) >> 1)
-    for _ in range(7):
-        s = ((s + idiv(n, s, generic)) >> 1).clamp(min=1)
-    for _ in range(2):
+    """floor(sqrt(n)) for int64 0 <= n < 2^60, exact on every device: a first guess from one fp32 sqrt (relative error
+    about 2^-23, so at most 2^8 off), one integer Newton step (then at most 1 off), +-1 corrections, then an integer
+    check that falls back to the bitwise loop. The float only picks the start; the result is checked with integers."""
+    g = torch.sqrt(n.to(torch.float32)).to(I64).clamp(min=1)
+    s = (g + idiv(n, g, generic, qbits=40)) >> 1
+    for _ in range(3):
         s = s - (s * s > n).to(I64)
         s = s + ((s + 1) * (s + 1) <= n).to(I64)
-    if bool(((s * s > n) | ((s + 1) * (s + 1) <= n)).any()):
+    if _bad((s * s > n) | ((s + 1) * (s + 1) <= n)):
         s = _isqrt_bitwise(n)
     return s
 
@@ -100,7 +126,7 @@ def normalize(x, t, generic=None):
     xs = x >> s0
     n2 = (xs * xs).sum(-1, keepdim=True)
     s = isqrt(n2, generic) + 1
-    R = idiv(torch.full_like(s, t << 30), s, generic)
+    R = idiv(torch.full_like(s, t << 30), s, generic, qbits=int(t).bit_length() + 30)
     return (xs * R + (1 << 29)) >> 30, s, s0
 
 
