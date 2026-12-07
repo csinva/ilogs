@@ -22,6 +22,44 @@ ATTN = {"q_proj", "k_proj", "v_proj", "o_proj"}
 LORA_EPILOGUE = os.environ.get("ILOGS_LORA_EPILOGUE", "1") == "1"  # kernels.lora_linear (adds in the matmul epilogue); 0 = autograd path
 
 
+# ------------------------------------------------------------------ fake quantization (QAT), off by default
+QAT = {}  # set_qat("k=int8,v=fp8,w=int8"): which tensors are fake-quantized in the forward pass (straight-through gradient)
+
+
+def no_qat(m):
+    """Keep a model (a teacher, a reference) at full precision whatever set_qat says."""
+    for mod in m.modules():
+        if isinstance(mod, LoRALinear):
+            mod.qat = False
+    return m
+
+
+def set_qat(spec):
+    """spec: comma list of k=int8|fp8, v=fp8|int4, w=int8 (empty / None: off). K and V are the cached keys (after k_norm and
+    RoPE) and values; w is every layer weight (full fine-tuning path only). The quantizers are fake_quant()'s."""
+    QAT.clear()
+    QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
+    assert all(k in "kvw" and v in ("int8", "fp8", "int4") for k, v in QAT.items()), QAT
+
+
+def fake_quant(x, kind):
+    """x with its values rounded as the cache / weight format does, gradient passed straight through.
+    int8: round(x / s) in [-127, 127], s = absmax / 127 over the last dim (a K / V head vector, or a weight's output row);
+    fp8: rounded to e4m3 without a scale (the engine's kv_dtype float8_e4m3fn);
+    int4: round(x / s) in [-7, 7], s = absmax / 7 (as fp16) per 32 values (the engine's kv "fp8v4" V format)."""
+    if kind == "fp8":
+        q = x.detach().float().to(torch.float8_e4m3fn).to(x.dtype)
+    else:
+        n = 127 if kind == "int8" else 7
+        d = x.detach().float()
+        g = d.unflatten(-1, (-1, 32)) if kind == "int4" else d
+        s = g.abs().amax(-1, keepdim=True).clamp(min=1e-12) / n
+        if kind == "int4":
+            s = s.half().float()
+        q = (torch.round(g / s).clamp(-n, n) * s).reshape(x.shape).to(x.dtype)
+    return x + (q - x.detach())
+
+
 class LoRALinear(nn.Module):
     """Fused group of projections sharing an input: y = x W^T + scale * (x A^T) blockdiag(B_1..B_k)^T.
     W [sum(outs), in] frozen bf16; A [k r, in] and B [sum(outs), r] trainable fp32 (bf16 compute)."""
@@ -29,6 +67,7 @@ class LoRALinear(nn.Module):
     def __init__(self, in_f, outs, r, alpha):
         super().__init__()
         self.outs, self.r, self.scale = list(outs), r, alpha / max(r, 1)
+        self.qat = True  # False: never fake-quantized (teachers; no_qat())
         self.fp8 = None  # (w8, sw, wt8, swt) after enable_fp8(): FP8 base matmul (kernels.fp8_linear)
         self.weight = nn.Parameter(torch.empty(sum(outs), in_f, dtype=torch.bfloat16), requires_grad=False)
         if r:
@@ -57,7 +96,7 @@ class LoRALinear(nn.Module):
             from .kernels import fp8_linear
             y = fp8_linear(x, self.weight, *self.fp8, mode=self.fp8_mode)
         else:
-            y = F.linear(x, self.weight.to(x.dtype))
+            y = F.linear(x, (fake_quant(self.weight, QAT["w"]) if "w" in QAT and self.qat else self.weight).to(x.dtype))
         if self.r:
             y = y + F.linear(F.linear(x, self.lora_A.to(x.dtype)), (self._bd() * self.scale).to(x.dtype))
         return y
@@ -122,6 +161,8 @@ class Layer(nn.Module):
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
         k = rope(self.k_norm(k.view(B, T, self.nkv, self.hd)), cos, sin)
         v = v.view(B, T, self.nkv, self.hd)
+        if QAT and self.qkv.qat:
+            k, v = fake_quant(k, QAT["k"]) if "k" in QAT else k, fake_quant(v, QAT["v"]) if "v" in QAT else v
         if self.attn == "fa4":
             from .kernels import fa4_varlen, fa4_window
             cu, maxlen = mask

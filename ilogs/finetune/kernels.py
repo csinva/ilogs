@@ -101,11 +101,55 @@ def _window_mask():
     return _WMASK[0]
 
 
+# Block sparsity: the kernels skip the 128 x 128 tiles that the rule masks completely (at 32K tokens all but about 1 in 16),
+# so a windowed layer costs less than a causal one. Same outputs as the mask alone (tests/test_window_mask.py).
+_BLK, _BS = 128, {}
+
+
+def _fwd_blocks(cu, max_len):
+    """Varlen block lists of the forward kernel for these units (cached: the windowed layers of a step share cu)."""
+    c = _BS.get("fwd")
+    if c is not None and c[0].shape == cu.shape and bool(torch.equal(c[0], cu)):
+        return c[1]
+    from flash_attn.cute.compute_block_sparsity import compute_block_sparsity
+    nb = (torch.diff(cu) + _BLK - 1) // _BLK
+    cum = torch.cat([nb.new_zeros(1), torch.cumsum(nb, 0)]).to(torch.int32)
+    bs = compute_block_sparsity(_BLK, _BLK, cu.numel() - 1, 1, max_len, max_len, _window_mask(), None, cu.device,
+                                cu_seqlens_q=cu, cu_seqlens_k=cu, cu_total_m_blocks=cum)
+    _BS["fwd"] = (cu.clone(), bs)
+    return bs
+
+
+def _bwd_blocks(n, device):
+    """Block lists of the backward kernel for one unit of n tokens: per key block, the query blocks that see part of it
+    (mask applied) or all of it (no mask), from window_visible on the block corners."""
+    nblk = (n + _BLK - 1) // _BLK
+    if nblk not in _BS:
+        from flash_attn.cute.block_sparsity import BlockSparseTensorsTorch
+        p0 = torch.arange(nblk, device=device)[None, :] * _BLK
+        k0 = torch.arange(nblk, device=device)[:, None] * _BLK
+        p1, k1 = p0 + _BLK - 1, k0 + _BLK - 1
+        some = (k0 <= p1) & ((k1 >= p0 - (WINDOW - 1)) | (k0 < SINKS))   # a visible (query, key) pair exists
+        full = (k1 <= p0) & ((k0 >= p1 - (WINDOW - 1)) | (k1 < SINKS))   # every pair is visible
+
+        def lists(m):  # per key block: count and ascending indices of its query blocks
+            return (m.sum(1).to(torch.int32)[None, None],
+                    torch.argsort((~m).to(torch.int8), dim=1, stable=True).to(torch.int32)[None, None].contiguous())
+        mc, mi = lists(some & ~full)
+        fc, fi = lists(full)
+        _BS[nblk] = BlockSparseTensorsTorch(mask_block_cnt=mc, mask_block_idx=mi, full_block_cnt=fc, full_block_idx=fi,
+                                            block_size=(_BLK, _BLK))
+    return _BS[nblk]
+
+
 @torch.library.custom_op("ilogs::fa4w_fwd", mutates_args=())
 def fa4w_fwd(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor]:
     from flash_attn.cute.interface import _flash_attn_fwd
-    out, lse, *_ = _flash_attn_fwd(q, k, v, cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len,
-                                   softmax_scale=scale, causal=False, mask_mod=_window_mask(), return_lse=True)
+    kw = dict(cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len, softmax_scale=scale, return_lse=True)
+    if int(torch.diff(cu).max()) <= WINDOW:  # no unit is longer than the window: the rule is plain causal attention
+        out, lse, *_ = _flash_attn_fwd(q, k, v, causal=True, **kw)
+    else:
+        out, lse, *_ = _flash_attn_fwd(q, k, v, causal=False, mask_mod=_window_mask(), block_sparse_tensors=_fwd_blocks(cu, max_len), **kw)
     return out, lse
 
 
@@ -118,8 +162,20 @@ def _(q, k, v, cu, max_len, scale):
 def fa4w_bwd(do: torch.Tensor, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, out: torch.Tensor, lse: torch.Tensor,
              cu: torch.Tensor, max_len: int, scale: float) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     from flash_attn.cute.interface import _flash_attn_bwd
-    dq, dk, dv = _flash_attn_bwd(q, k, v, out, do.contiguous(), lse, softmax_scale=scale, causal=False, mask_mod=_window_mask(),
-                                 cu_seqlens_q=cu, cu_seqlens_k=cu, max_seqlen_q=max_len, max_seqlen_k=max_len)[:3]
+    do = do.contiguous()
+    lens = torch.diff(cu).tolist()
+    if max(lens) <= WINDOW:
+        return tuple(_flash_attn_bwd(q, k, v, out, do, lse, softmax_scale=scale, causal=True, cu_seqlens_q=cu, cu_seqlens_k=cu,
+                                     max_seqlen_q=max_len, max_seqlen_k=max_len, V_in_regs=FA4_V_IN_REGS)[:3])
+    # the varlen backward has no block sparsity, so each unit goes through the fixed-length kernel on its own
+    dq, dk, dv = torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
+    for a, n in zip(cu[:-1].tolist(), lens):
+        if n:
+            s = slice(a, a + n)
+            mask = dict(causal=True) if n <= WINDOW else dict(causal=False, mask_mod=_window_mask(), block_sparse_tensors=_bwd_blocks(n, q.device))
+            g = _flash_attn_bwd(q[s][None], k[s][None], v[s][None], out[s][None], do[s][None], lse[:, s][None].contiguous(),
+                                softmax_scale=scale, **mask)
+            dq[s], dk[s], dv[s] = g[0][0], g[1][0], g[2][0]
     return dq, dk, dv
 
 

@@ -371,6 +371,9 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--T", type=int, default=16512)
     ap.add_argument("--B", type=int, default=2)
+    ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=int8,v=fp8,w=int8)")
+    ap.add_argument("--kl-ref", default=None, help="also report KL(ref || model) in bits per token on the main view (ref: an HF model dir)")
+    ap.add_argument("--main-only", action="store_true", help="only the main view of the frozen sets (no position buckets, secondary sets or sensitivity)")
     ap.add_argument("--table", nargs="*", help="only print the stored results of these model names side by side")
     a = ap.parse_args()
     if a.table:
@@ -410,11 +413,28 @@ def main():
             sens.append((rec[d["sha1"]], *units_of(tok, [t])))
     dev = torch.device("cuda")
     (RES / "heldout").mkdir(exist_ok=True)
+    Q.set_qat(a.qat)
     edges = torch.tensor(BUCKETS[1:-1], device=dev)
+    model_embed = None
+    if a.main_only:
+        longs, sens = {}, []
+        groups = {k: v for k, v in groups.items() if k[0] != "secondary"}
     TL = 32896  # one row holds one [EOS] + 32,768-token segment
+
+    ref = Q.no_qat(load(a.kl_ref, 0, 0, dev, attn="fa4")) if a.kl_ref else None
+    kl = [0.0]  # KL(ref || model) bits summed over the tokens scored since it was last reset (main view only)
+
+    def add_kl(h, hr, lab, chunk=2048):
+        h, hr = h.reshape(-1, h.shape[-1])[lab.reshape(-1) >= 0], hr.reshape(-1, hr.shape[-1])[lab.reshape(-1) >= 0]
+        for i in range(0, len(h), chunk):
+            ls = torch.log_softmax((h[i:i + chunk] @ model_embed.t()).float(), -1)
+            lr = torch.log_softmax((hr[i:i + chunk] @ ref.embed.t()).float(), -1)
+            kl[0] += float((lr.exp() * (lr - ls)).sum()) / math.log(2)
 
     def run(model, segs, T, B, buckets=False):
         """(bits, tokens) of the segments, or per position bucket ([bits], [tokens])."""
+        nonlocal model_embed
+        model_embed = model.embed
         Q.MAX_UNIT = 8193 if T <= 16512 else 32769
         u, rows = seg_rows(segs, T)
         c = SegCorpus(segs)
@@ -427,6 +447,8 @@ def main():
                 h = model.hidden(ids, pos, model.make_mask(doc.to(torch.int32), T))
                 if not buckets:
                     bits[0] += float(fused_ce(h, model.embed, lab)) / math.log(2)
+                    if ref is not None:
+                        add_kl(h, ref.hidden(ids, pos, ref.make_mask(doc.to(torch.int32), T)), lab)
                     continue
                 bk = torch.bucketize(pos, edges, right=True)  # the label at a row index is the token at that segment position
                 for b in range(len(BUCKETS) - 1):
@@ -438,13 +460,15 @@ def main():
 
     for spec in a.models:
         name, path = spec.split("=", 1) if "=" in spec else (None, spec)
+        path, _, keep = path.partition("@")  # DIR@keep.json: the model with only these layers (pruned, as stored: no healing)
         p = Path(path)
         name = name or (p.parent.name if p.name == "merged" else p.name)
-        model = load(path, 0, 0, dev, attn="fa4")
+        model = load(path, 0, 0, dev, attn="fa4", keep=json.loads(Path(keep).read_text())["keep"] if keep else None)
         t0, res, pos = time.time(), {}, {}
         for key, (segs, nb, cb, nd) in groups.items():
+            kl[0] = 0.0
             bits, nt = run(model, segs, a.T, a.B)
-            res[key] = dict(bits=bits, bytes=nb, copy_bytes=cb, tokens=nt, docs=nd)
+            res[key] = dict(bits=bits, bytes=nb, copy_bytes=cb, tokens=nt, docs=nd, kl=kl[0])
         for key, (segs, nb, cb, nd) in longs.items():
             bits, nt = run(model, segs, TL, 1, buckets=True)
             pos[key] = dict(S=LONG[0], bytes=nb, copy_bytes=cb, tokens=int(nt.sum()), docs=nd,
@@ -455,8 +479,9 @@ def main():
         def score(rs):
             b, nb, cb, nt = (sum(r[k] for r in rs) for k in ("bits", "bytes", "copy_bytes", "tokens"))
             return dict(bpb=round(b / nb, 5), bpb_copies=round((b + 8 * cb) / nb, 5), bits_per_token=round(b / nt, 5), tokens=nt,
-                        bytes=nb, copy_bytes=cb, docs=sum(r["docs"] for r in rs))
-        out = dict(model=str(path), name=name, layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
+                        bytes=nb, copy_bytes=cb, docs=sum(r["docs"] for r in rs),
+                        **(dict(kl_ref_bits_per_token=round(sum(r["kl"] for r in rs) / nt, 5)) if ref is not None else {}))
+        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
                    evaluated=now(), seconds=round(time.time() - t0),
                    sets_file=str(SETS.relative_to(REPO)) if SETS.is_relative_to(REPO) else str(SETS), sets_sha1=hashlib.sha1(SETS.read_bytes()).hexdigest()[:12], sets={}, secondary={})
         for sname in sets["sets"]:
@@ -464,7 +489,7 @@ def main():
             per = {k[1]: score([res[k]]) for k in ks}
             out["sets"][sname] = dict(score([res[k] for k in ks]),  # pooled over the set's bytes
                                       source_mean_bpb_copies=round(float(np.mean([v["bpb_copies"] for v in per.values()])), 5),
-                                      by_position=pos[sname], sources=per)
+                                      **(dict(by_position=pos[sname]) if sname in pos else {}), sources=per)
         out["secondary"] = {k[1]: dict(score([res[k]]), by_position=pos[k[1]]) for k in res if k[0] == "secondary"}
         if sens:  # held-out agent bits per byte if the overlap rule had another threshold (docs scored: frozen + 1-5% band)
             per_doc = [(x, run(model, segs, a.T, a.B)[0], nb, cb) for x, segs, nb, cb in sens]

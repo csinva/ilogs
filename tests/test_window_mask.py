@@ -53,15 +53,18 @@ def _dense_attention(q, k, v, lens, scale):
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="FlashAttention 4 kernel needs a GPU")
-def test_kernel_matches_dense_reference():
+@pytest.mark.parametrize("lens", [[1, 3, 4, 5, 700, 1023, 1024, 1025, 1028, 1029, 2500, 5000],  # packed units, as in a training row
+                                  [9000, 300, 1024, 2049, 4097],  # sparse path, units ending on and off block edges
+                                  [1, 300, 1024, 900]])           # no unit longer than the window: the causal path
+def test_kernel_matches_dense_reference(lens):
     from ilogs.finetune.kernels import fa4_varlen, fa4_window
     torch.manual_seed(0)
-    lens = [1, 3, 4, 5, 700, 1023, 1024, 1025, 1028, 1029, 2500, 5000]  # packed units, as in a training row
     N, H, HKV, D = sum(lens), 4, 2, 64
     dev = torch.device("cuda")
     q, k, v = (torch.randn(N, h, D, device=dev, dtype=torch.float64) for h in (H, HKV, HKV))
     q, k = 3 * torch.nn.functional.normalize(q, dim=-1), 3 * torch.nn.functional.normalize(k, dim=-1)  # peaked attention
-    cu = torch.tensor(np.concatenate([[0], np.cumsum(lens)]), dtype=torch.int32, device=dev)
+    cu = np.concatenate([[0], np.cumsum(lens)])
+    cu = torch.tensor(np.concatenate([cu, [N] * (16 - len(cu))]), dtype=torch.int32, device=dev)  # padded with empty units, as train rows are
     qb, kb, vb = (x.to(torch.bfloat16).requires_grad_() for x in (q, k, v))
     qd, kd, vd = (x.detach().double().requires_grad_() for x in (qb, kb, vb))  # the reference sees the same rounded inputs
     ref = _dense_attention(qd, kd, vd, lens, 1.0)
@@ -71,7 +74,9 @@ def test_kernel_matches_dense_reference():
     assert err < 0.03, err  # bf16 output rounding
     # the mask matters exactly where the rule says: plain causal attention agrees up to position 1023 of a unit and not after
     pos = torch.cat([torch.arange(n) for n in lens]).to(dev)
-    assert full[pos < 1024].max().item() < 0.03 and full[pos >= 1100].mean().item() > 10 * (out.double() - ref).abs().mean().item()
+    assert full[pos < 1024].max().item() < 0.03
+    if (pos >= 1100).any():
+        assert full[pos >= 1100].mean().item() > 10 * (out.double() - ref).abs().mean().item()
     w = torch.randn_like(ref)
     gref = torch.autograd.grad((ref * w).sum(), (qd, kd, vd))
     gout = torch.autograd.grad((out.double() * w).sum(), (qb, kb, vb))

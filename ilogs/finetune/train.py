@@ -104,6 +104,10 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
+    ap.add_argument("--tokonly-sources", nargs="*", default=[], help="sources (also listed in --sources) read from tokens/qwen3_min_tokonly: "
+                    "tokenizer-only sources cleared for training, e.g. heldout_eval.SYSLOG_TRAIN")
+    ap.add_argument("--qat", default=None, help="fake quantization (qwen3.set_qat), e.g. k=int8,v=fp8,w=int8; on from --qat-start")
+    ap.add_argument("--qat-start", type=float, default=0.75, help="fraction of the steps after which --qat is switched on")
     ap.add_argument("--window-global", default=None, help="local/global hybrid: comma list of base-model layer indices that keep full "
                     "attention; every other kept layer sees 1,024 keys plus 4 sink positions (kernels.window_visible)")
     ap.add_argument("--teacher", default=None, help="HF checkpoint to distill from (frozen; fused KD loss against its softmax)")
@@ -154,10 +158,11 @@ def main():
     # agent sources must be in the chosen root (no silent mix of pipelines); general text may come from tokens/qwen3_min
     sources = a.sources or sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL}
                                   if (root / s).is_dir() or (s in catalog.GENERAL and (D.TOK_ROOT / s).is_dir()))
-    miss = [s for s in sources if not (root / s).is_dir() and s not in catalog.GENERAL]
+    miss = [s for s in sources if not (root / s).is_dir() and s not in catalog.GENERAL and s not in a.tokonly_sources
+            and not (a.general is not None and s in general and (D.TOK_ROOT / s).is_dir())]  # general text named with --general: tokens/qwen3_min
     if miss:
         raise SystemExit(f"sources not in {root}: {miss}")
-    corpus = D.Corpus(sources, root, general)
+    corpus = D.Corpus(sources, root, general, tokonly=a.tokonly_sources)
     caps = json.loads(a.caps) if a.caps else None
     max_unit, steps, my_batches = D.SEG, 0, []
     if not a.eval_only:
@@ -245,7 +250,7 @@ def main():
     tpath = {0: a.teacher, 1: None if a.general_teacher == "none" else (a.general_teacher or a.teacher)}
     teachers = {}  # checkpoint -> (model, hidden fn)
     for tp in sorted({v for v in tpath.values() if v}) if not a.eval_only else []:
-        tm = load(tp, 0, 0, dev, attn=a.attn)
+        tm = Q.no_qat(load(tp, 0, 0, dev, attn=a.attn))
         teachers[tp] = (tm, tm.hidden if a.no_compile else torch.compile(tm.hidden, dynamic=False, mode=a.compile_mode))
     t_hid = {k: teachers[v][1] if v in teachers else None for k, v in tpath.items()}
     fl = {k: flops_per_token(model.config, a.rank, a.full_ft, teachers[v][0].config["num_hidden_layers"] if v in teachers else 0)
@@ -345,6 +350,9 @@ def main():
     loss_win = torch.zeros((), device=dev)
     prof = None
     for step in range(start, steps):
+        if a.qat and not Q.QAT and step >= int(a.qat_start * steps):
+            Q.set_qat(a.qat)
+            emit(dict(event="qat", step=step, qat=Q.QAT))
         if a.profile and step == a.profile and rank == 0:
             prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA, torch.profiler.ProfilerActivity.CPU]); prof.__enter__()
         if prof is not None and step == a.profile + 3:

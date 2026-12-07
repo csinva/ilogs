@@ -33,9 +33,11 @@ TARGS=""; [ "$TEACHER" != none ] && TARGS="--teacher $TEACHER --kd-alpha ${KD_AL
 ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts ${CUTS:-0}"
 [ -n "${SOURCES:-}" ] && ZARGS="$ZARGS --sources $SOURCES"   # default: every catalog source in the token root (plus catalog.GENERAL)
 [ -n "${GENERAL:-}" ] && ZARGS="$ZARGS --general $GENERAL"   # which of the sources are general text (own rows, GEN_TEACHER, GEN_SHARE)
+[ -n "${TOKONLY:-}" ] && ZARGS="$ZARGS --tokonly-sources $TOKONLY"   # sources read from tokens/qwen3_min_tokonly (mix.py prints all four lists)
 [ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position
 [ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
+[ -n "${QAT:-}" ] && KARGS="$KARGS --qat $QAT --qat-start ${QAT_START:-0.75}"   # fake quantization for the last steps, e.g. QAT=k=int8,v=fp8,w=int8
 [ -n "${WINDOW_GLOBAL:-}" ] && KARGS="$KARGS --window-global $WINDOW_GLOBAL"   # hybrid: base layers with full attention (others: 1,024 + 4 sinks)
 $PY -m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8} -m ilogs.finetune.train --out $OUT --model $MODEL \
   --caps "$CAPS" --steps ${STEPS:-4000} --warmup ${WARMUP:-100} --lr ${LR:-3e-5} --rank 0 --full-ft $KARGS $TARGS $ZARGS \
