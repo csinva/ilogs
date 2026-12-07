@@ -24,6 +24,7 @@ import triton
 import triton.language as tl
 
 QPT = 8     # query positions per attention tile (also the most rows per segment in one step)
+QZIP = int(os.environ.get("ILOGS_QZIP", 16))  # zip tiles: 16 positions (tl.dot M = 32) give the same bits as QPT = 8 rows (results/v9_zip), 1.35x faster attention
 BN_ATT = 64  # keys per attention block
 GEMM_CFG = dict(BM=128, BN=128, BK=64, GROUP_M=8, num_warps=8, num_stages=3)
 
@@ -375,8 +376,8 @@ class Qwen3Engine:
     def kv_bytes(self):
         return 2 * self.L * self.kc[0].numel() * self.kc[0].element_size()
 
-    def forward(self, tokens, slots, pos, tiles):
-        """tiles: int32 [4, T] (slot, first row, n, first position)."""
+    def forward(self, tokens, slots, pos, tiles, qt=QPT):
+        """tiles: int32 [4, T] (slot, first row, n, first position); qt: the most positions per tile (QPT or QZIP)."""
         M = tokens.shape[0]
         H, NH, NKV, D = self.H, self.NH, self.NKV, self.D
         x = self.embed[tokens]  # residual stream [M, H] bf16
@@ -385,7 +386,7 @@ class Qwen3Engine:
         ao = torch.empty(M, NH * D, dtype=torch.bfloat16, device=x.device)
         T = tiles.shape[1]
         if self.fuse:
-            return self._forward_fused(x, hn, q, ao, slots, pos, tiles, M, T)
+            return self._forward_fused(x, hn, q, ao, slots, pos, tiles, M, T, qt)
         for i, lw in enumerate(self.layers):
             _rmsnorm[(M,)](x, x, lw["ln1"], hn, x, x.stride(0), x.stride(0), hn.stride(0), self.eps, D=H, HAS_R=False)
             qkv = gemm(hn, lw["qkv"])
@@ -394,8 +395,8 @@ class Qwen3Engine:
                                               qkv.stride(0), q.stride(0), q.stride(1), kc.stride(0), kc.stride(1), kc.stride(2),
                                               self.eps, NH=NH, NKV=NKV, D=D)
             _attn[(T, NKV)](q, kc, vc, ao, tiles[0], tiles[1], tiles[2], tiles[3], self.scale, q.stride(0), q.stride(1),
-                            kc.stride(0), kc.stride(1), kc.stride(2), ao.stride(0), D, G=self.G, QT=QPT, D=D, BN=BN_ATT,
-                            num_warps=4)
+                            kc.stride(0), kc.stride(1), kc.stride(2), ao.stride(0), D, G=self.G, QT=qt, D=D, BN=BN_ATT,
+                            num_warps=4 if qt <= 16 else 8)
             a = gemm(ao, lw["o"])
             _rmsnorm[(M,)](a, x, lw["ln2"], hn, x, a.stride(0), x.stride(0), hn.stride(0), self.eps, D=H, HAS_R=True)
             gu = gemm(hn, lw["gu"])
@@ -406,7 +407,7 @@ class Qwen3Engine:
         _rmsnorm[(M,)](x, x, self.norm, out, x, x.stride(0), x.stride(0), out.stride(0), self.eps, D=H, HAS_R=False)
         return out
 
-    def _forward_fused(self, x, hn, q, ao, slots, pos, tiles, M, T):
+    def _forward_fused(self, x, hn, q, ao, slots, pos, tiles, M, T, qt=QPT):
         H, NH, NKV, D = self.H, self.NH, self.NKV, self.D
         x = x.clone()  # residual stream, updated in place by the norms
         m = None
@@ -422,8 +423,8 @@ class Qwen3Engine:
                                               qkv.stride(0), q.stride(0), q.stride(1), kc.stride(0), kc.stride(1), kc.stride(2),
                                               self.eps, NH=NH, NKV=NKV, D=D)
             _attn[(T, NKV)](q, kc, vc, ao, tiles[0], tiles[1], tiles[2], tiles[3], self.scale, q.stride(0), q.stride(1),
-                            kc.stride(0), kc.stride(1), kc.stride(2), ao.stride(0), D, G=self.G, QT=QPT, D=D, BN=BN_ATT,
-                            num_warps=4)
+                            kc.stride(0), kc.stride(1), kc.stride(2), ao.stride(0), D, G=self.G, QT=qt, D=D, BN=BN_ATT,
+                            num_warps=4 if qt <= 16 else 8)
             a = gemm(ao, lw["o"])
             _rmsnorm[(M,)](a, x, lw["ln2"], hn, x, a.stride(0), x.stride(0), hn.stride(0), self.eps, D=H, HAS_R=True)
             gu = gemm(hn, lw["gu"])
@@ -437,14 +438,14 @@ class Qwen3Engine:
         return gemm(h, self.lm_head, out=out)
 
 
-def tiles_for(slots, starts, counts, device="cuda"):
+def tiles_for(slots, starts, counts, device="cuda", qt=QPT):
     """Rows of segments laid out in order (segment j: counts[j] rows at positions starts[j] .. of slot slots[j]):
     -> (row slot, row position, tiles int32 [4, T]) with each segment's rows cut into tiles of QPT."""
     ts, tr, tn, tp, rs, rp = [], [], [], [], [], []
     row = 0
     for s, p0, n in zip(slots, starts, counts):
-        for a in range(0, n, QPT):
-            k = min(QPT, n - a)
+        for a in range(0, n, qt):
+            k = min(qt, n - a)
             ts.append(s); tr.append(row + a); tn.append(k); tp.append(p0 + a)
         rs += [s] * n; rp += list(range(p0, p0 + n)); row += n
     t = torch.tensor([ts, tr, tn, tp], dtype=torch.int32, device=device)

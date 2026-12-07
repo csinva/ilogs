@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--kv", default="bf16", choices=["bf16", "fp8"])
     ap.add_argument("--fuse", action="store_true")
     ap.add_argument("--split-gemm", action="store_true")
+    ap.add_argument("--zip-qt", type=int, default=8, help="positions per attention tile in the zip layout a) (16 = QZIP)")
     a = ap.parse_args()
     from ilogs.engine import Qwen3Engine, tiles_for, QPT
     from ilogs.minify import minify_exact
@@ -53,13 +54,13 @@ def main():
     n = T + 1
     KV = torch.float8_e4m3fn if a.kv == "fp8" else torch.bfloat16
     eng = Qwen3Engine(a.model, slots=3 * B, max_len=n + 16, kv_dtype=KV, fuse=a.fuse, split_gemm=a.split_gemm)
-    res = dict(model=Path(a.model).name, B=B, T=T, QPT=QPT, kv=a.kv, fuse=a.fuse)
+    res = dict(model=Path(a.model).name, B=B, T=T, QPT=QPT, zip_qt=a.zip_qt, kv=a.kv, fuse=a.fuse)
     dev = "cuda"
     # a) zip layout
     toks = torch.tensor([t for s in segs for t in s], device=dev)
-    rs, rp, tl_ = tiles_for(list(range(B)), [0] * B, [n] * B)
+    rs, rp, tl_ = tiles_for(list(range(B)), [0] * B, [n] * B, qt=a.zip_qt)
     with torch.no_grad():
-        ref = eng.logits(eng.forward(toks, rs, rp, tl_))
+        ref = eng.logits(eng.forward(toks, rs, rp, tl_, qt=a.zip_qt))
     ref = ref.view(B, n, -1)
     # b) plain decode in slots B..2B-1
     bad_b = 0
@@ -134,7 +135,7 @@ def main():
         del e2; torch.cuda.empty_cache()
     res["speed"] = sp
     out = ROOT / "data/benchmarks/results/v8_engine"; out.mkdir(parents=True, exist_ok=True)
-    (out / f"engine_check_{res['model']}_{a.kv}{'_fuse' if a.fuse else ''}{'_split' if a.split_gemm else ''}.json").write_text(json.dumps(res, indent=1))
+    (out / f"engine_check_{res['model']}_{a.kv}{'_fuse' if a.fuse else ''}{'_split' if a.split_gemm else ''}{f'_zq{a.zip_qt}' if a.zip_qt != 8 else ''}.json").write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":

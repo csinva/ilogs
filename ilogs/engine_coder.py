@@ -15,7 +15,7 @@ import torch
 from . import dedup as dedup_mod
 from . import gpu_range
 from . import vllm_coder as vc
-from .engine import Qwen3Engine, tiles_for, QPT
+from .engine import Qwen3Engine, tiles_for, QPT, QZIP
 from .vllm_coder import MAGIC, _varint, _read_varint
 
 ENGINE = "ilogs-engine-0"
@@ -154,9 +154,9 @@ class EngineCoder(vc.VllmCoder):
         r0 = 0
         for call in calls:
             M = sum(t for _, _, t in call)
-            rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev)
+            rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=QZIP)
             idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
-            h = self.eng.forward(tin[idx], rs, rp, tl_)
+            h = self.eng.forward(tin[idx], rs, rp, tl_, qt=QZIP)
             for c in range(0, M, 2048):
                 lg = self.eng.logits(h[c:c + 2048])
                 lo, hi = vc.bounds_rows_block(lg, ttg[idx[c:c + 2048]])
