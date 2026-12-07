@@ -184,8 +184,15 @@ def test_cdf_search():
         dev = MK.cdf_search(lg.to("mps"), tab.to("mps"), w.to("mps"), off.to("mps"))
         for a, b, name in zip(dev, ref, ("s", "lo", "hi")):
             assert torch.equal(a.cpu(), b), name
+        import intcdf
+        tk = torch.randint(0, lg.shape[1], (R,), generator=g)
+        tk[0] = 0; tk[1] = lg.shape[1] - 1
+        ref = intcdf.bounds_rows(lg, tk, tab, True)
+        dev = MK.cdf_bounds(lg.to("mps"), tab.to("mps"), tk.to("mps"))
+        for a, b, name in zip(dev, ref, ("lo", "hi")):
+            assert torch.equal(a.cpu(), b), "bounds " + name
         n += R
-    print(f"ok cdf_search: {n} rows equal (s, lo, hi)")
+    print(f"ok cdf_search / cdf_bounds: {n} rows equal (s, lo, hi; lo, hi for given tokens)")
 
 
 def bench():

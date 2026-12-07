@@ -7,7 +7,7 @@ qk_rope: IntModel.qk_norm (normalize to t, gain Q1.14, RoPE Q1.14) per head of 1
 silu_mul: IntModel.silu_mul, read in place from gu.
 lin_n / lin_n32 / lin_u: the integer epilogues of IntModel.lin_n / lin_u, read from the fp32 GEMM output (exact
   integers below 2^24), written as int64 (int32 for the LM head).
-cdf_search: xfast.search (symbol and CDF interval of one row), one threadgroup per row: the condition cdf[j] <= T is
+cdf_search: xfast.search (symbol and CDF interval of one row; with the symbol given, intcdf.bounds_rows), one threadgroup per row: the condition cdf[j] <= T is
   monotone in j, so s = the number of j in [1, V - 1] that meet it, counted over chunks with a prefix scan of their sums.
 softmax_c: IntModel._softmax for the prefill attention from the three fp32 score pieces (IntModel.attention_c's
   q = q2 2^10 + q1 2^5 + q0 split), causal mask, written as P >> 8 and P & 255 in fp32 for the P . V GEMMs.
@@ -215,6 +215,7 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
                        device const long* w [[buffer(2)]], device const long* off [[buffer(3)]],
                        device long* s_out [[buffer(4)]], device long* lo_out [[buffer(5)]], device long* hi_out [[buffer(6)]],
                        constant long& V [[buffer(7)]], constant long& ntab [[buffer(8)]],
+                       device const long* tok [[buffer(9)]], constant long& given [[buffer(10)]],
                        uint row [[threadgroup_position_in_grid]], uint t [[thread_position_in_threadgroup]],
                        uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long pre[1024];
@@ -243,9 +244,9 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
     const long tot = pre[1023];
     long k = (long)bitlen(tot) - 32; k = k > 0 ? k : 0;
     const long Cs = tot >> k, Bq = (1L << 30) - 2 * V;
-    const long T = (((off[row] + 1) << 30) - 1) / w[row];
+    const long T = given ? 0 : (((off[row] + 1) << 30) - 1) / w[row];
     long run = t > 0 ? pre[t - 1] : 0; int cnt = 0;   // run = P[j] after adding e_j
-    for (long j = j0; j < j1; j++) {
+    for (long j = j0; j < j1 && !given; j++) {
         long d = M - l[j]; run += tab[d < ntab - 1 ? d : ntab - 1];
         const long i = j + 1, r = T - 2 * i + 1;
         if (i <= V - 1 && r > 0 && (run >> k) * Bq < r * Cs) cnt++;
@@ -254,7 +255,7 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (ln == 0) red[sg] = cnt;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (t == 0) { long c = 0; for (uint i = 0; i < 32; i++) c += red[i]; red[0] = c; Pq[0] = 0; }
+    if (t == 0) { long c = 0; for (uint i = 0; i < 32; i++) c += red[i]; red[0] = given ? tok[row] : c; Pq[0] = 0; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     const long s = red[0];                            // need P[s - 1] (s >= 1) and P[s]
     if ((s >= 1 && s - 1 >= j0 && s - 1 < j1) || (s >= j0 && s < j1)) {
@@ -518,8 +519,20 @@ def cdf_search(lg, tab, w, off):
     lg = lg.contiguous()
     R, V = lg.shape
     s, lo, hi = (torch.empty(R, dtype=torch.int64, device=lg.device) for _ in range(3))
-    lib().cdf_search(lg, tab, w.contiguous(), off.contiguous(), s, lo, hi, V, tab.shape[0], threads=R * 1024, group_size=1024)
+    lib().cdf_search(lg, tab, w.contiguous(), off.contiguous(), s, lo, hi, V, tab.shape[0], s, 0,
+                     threads=R * 1024, group_size=1024)
     return s, lo, hi
+
+
+def cdf_bounds(lg, tab, tokens):
+    """intcdf.bounds_rows(lg, tokens, tab) for int32 logits [R, V] on MPS -> (lo, hi) int64 [R] (cdf_search with the
+    symbol given)."""
+    lg = lg.contiguous()
+    R, V = lg.shape
+    tok = tokens.to(torch.int64).contiguous()
+    s, lo, hi = (torch.empty(R, dtype=torch.int64, device=lg.device) for _ in range(3))
+    lib().cdf_search(lg, tab, tok, tok, s, lo, hi, V, tab.shape[0], tok, 1, threads=R * 1024, group_size=1024)
+    return lo, hi
 
 
 def softmax_c(m, R, T, pos0, exp_att, M, S):
