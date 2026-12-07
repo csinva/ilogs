@@ -9,6 +9,8 @@ lin_n / lin_n32 / lin_u: the integer epilogues of IntModel.lin_n / lin_u, read f
   integers below 2^24), written as int64 (int32 for the LM head).
 cdf_search: xfast.search (symbol and CDF interval of one row), one threadgroup per row: the condition cdf[j] <= T is
   monotone in j, so s = the number of j in [1, V - 1] that meet it, counted over chunks with a prefix scan of their sums.
+softmax_c: IntModel._softmax for the prefill attention from the three fp32 score pieces (IntModel.attention_c's
+  q = q2 2^10 + q1 2^5 + q0 split), causal mask, written as P >> 8 and P & 255 in fp32 for the P . V GEMMs.
 attn_decode: IntModel.attention for one new token per segment (T = 1) from the int16 cache, in integers: |q|, |k| < 2^15
   and 0 <= P <= 2^16, |v| < 2^15, so every product fits int32 (q k < 2^30, P v <= 2^16 (2^15 - 1) < 2^31); sums are int64.
 """
@@ -256,6 +258,58 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
     }
 }
 
+// m fp32 [G, 3R, Sx] (G = b * 8 groups; rows q2 | q1 | q0 pieces), row r = j T + t at position pos0 + t sees keys
+// 0 .. pos0 + t. Out fp32 [G, 2R, Sx]: rows 0 .. R-1 P >> 8, rows R .. 2R-1 P & 255 (0 where masked). 256 threads / row.
+kernel void softmax_c(device const float* m [[buffer(0)]], device float* out [[buffer(1)]],
+                      device const long* exp_att [[buffer(2)]], constant long& R [[buffer(3)]], constant long& T [[buffer(4)]],
+                      constant long& Sx [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
+                      constant long& S [[buffer(8)]],
+                      uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                      uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    const long G = row / R, r = row % R, nv = pos0 + r % T + 1;
+    device const float* m2 = m + (G * 3 * R + r) * Sx;
+    device const float* m1 = m2 + R * Sx;
+    device const float* m0 = m1 + R * Sx;
+    long mx = -(1L << 40);
+    for (long s = tid; s < nv; s += 256) {
+        const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
+        mx = a > mx ? a : mx;
+    }
+    // simd_max has no long overload; scores are below 2^30 in magnitude, so int is exact
+    int mi = simd_max((int)(mx < -(1L << 31) ? -(1L << 31) : mx));
+    if (ln == 0) red[sg] = mi;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long M0 = red[0];
+    for (uint i = 1; i < 8; i++) M0 = red[i] > M0 ? red[i] : M0;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    int es = 0;
+    for (long s = tid; s < nv; s += 256) {
+        const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
+        long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+        long i = (d * M) >> S;
+        es += (int)exp_att[i < 4095 ? i : 4095];
+    }
+    es = simd_sum(es);
+    if (ln == 0) red[sg] = es;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long E = 0;
+    for (uint i = 0; i < 8; i++) E += red[i];
+    const long rr = (1L << 44) / E;
+    device float* ph = out + (G * 2 * R + r) * Sx;
+    device float* pl = ph + R * Sx;
+    for (long s = tid; s < Sx; s += 256) {
+        long P = 0;
+        if (s < nv) {
+            const long a = (long)m2[s] * 1024 + (long)m1[s] * 32 + (long)m0[s];
+            long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+            long i = (d * M) >> S;
+            P = (exp_att[i < 4095 ? i : 4095] * rr + (1L << 27)) >> 28;
+        }
+        ph[s] = (float)(P >> 8); pl[s] = (float)(P & 255);
+    }
+}
+
 // acc fp32 [R, N] -> floor((acc m + 2^(sh-1)) / 2^sh); m, sh [N]
 kernel void lin_n(device const float* acc [[buffer(0)]], device const long* m [[buffer(1)]], device const long* sh [[buffer(2)]],
                   device long* out [[buffer(3)]], constant long& N [[buffer(4)]], uint k [[thread_position_in_grid]]) {
@@ -397,3 +451,12 @@ def cdf_search(lg, tab, w, off):
     s, lo, hi = (torch.empty(R, dtype=torch.int64, device=lg.device) for _ in range(3))
     lib().cdf_search(lg, tab, w.contiguous(), off.contiguous(), s, lo, hi, V, tab.shape[0], threads=R * 1024, group_size=1024)
     return s, lo, hi
+
+
+def softmax_c(m, R, T, pos0, exp_att, M, S):
+    """m fp32 [b, 8, 3R, Sx] score pieces -> fp32 [b, 8, 2R, Sx] (P >> 8 rows, then P & 255 rows) on MPS."""
+    b, hk, _, Sx = m.shape
+    m = m.contiguous()
+    out = torch.empty((b, hk, 2 * R, Sx), dtype=torch.float32, device=m.device)
+    lib().softmax_c(m, out, exp_att, R, T, Sx, pos0, M, S, threads=b * hk * R * 256, group_size=256)
+    return out

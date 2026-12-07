@@ -287,6 +287,34 @@ class IntModel:
         o = torch.cat(outs) if len(outs) > 1 else outs[0]
         return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
 
+    def attention_p(self, Q, K, V, pos0, M, S):
+        """Mode mtl, T > 1 (prefill): the integers of attention() from the int16 cache K, V [B, Sx, 8, 128], with the
+        exact fp32 GEMMs of attention_c (5-bit Q pieces; P >> 8 and P & 255 against V's halves in blocks of 512 keys)
+        and the scores -> P step as one Metal kernel (mps_kernels.softmax_c) instead of int64 passes over [., 2T, Sx]."""
+        B, T = Q.shape[:2]
+        Sx = K.shape[1]
+        R = 2 * T
+        Qg = Q.view(B, T, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, R, HD)
+        Kt = K.permute(0, 2, 3, 1).to(F32)                   # [B, 8, 128, Sx]
+        Vi = V.permute(0, 2, 1, 3).to(I64)                   # [B, 8, Sx, 128]
+        vh = (Vi + 128) >> 8
+        Vh, Vl = vh.to(F32), (Vi - (vh << 8)).to(F32)
+        outs = []
+        step = max(1, self.attn_elems // (HK * R * Sx))
+        for b in range(0, B, step):
+            q = Qg[b:b + step]
+            m = torch.matmul(torch.cat([q >> 10, (q >> 5) & 31, q & 31], 2).to(F32), Kt[b:b + step])
+            Pc = MK.softmax_c(m, R, T, pos0, self.exp_att, M, S)
+            del m
+            o = 0
+            for s in range(0, Sx, 512):
+                A = torch.matmul(Pc[..., s:s + 512], Vh[b:b + step, :, s:s + 512]).to(I64)
+                C = torch.matmul(Pc[..., s:s + 512], Vl[b:b + step, :, s:s + 512]).to(I64)
+                o = o + (A[:, :, :R] << 16) + ((C[:, :, :R] + A[:, :, R:]) << 8) + C[:, :, R:]
+            outs.append(o)
+        o = torch.cat(outs) if len(outs) > 1 else outs[0]
+        return o.view(B, HK, 2, T, HD).permute(0, 3, 1, 2, 4).reshape(B, T, H * HD)
+
     def silu_mul(self, g, u):
         """Q.12 silu(g) * u: sigmoid from a Q0.16 table at step 2^-6 with linear interpolation, sigma(-g) = 1 - sigma(g)."""
         a = g.abs()
@@ -348,6 +376,8 @@ class IntModel:
                 o = self.attention_c(q, cache, l, pos0, p["M"], p["S"])
             elif self.attn == "mtl" and T == 1 and pos0 + 1 <= MK.ATT_MAXS:
                 o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+            elif self.attn == "mtl":
+                o = self.attention_p(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
             else:
                 o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
             x = self._res(x + self.lin_u(o, self.t_o, p["o"]))
