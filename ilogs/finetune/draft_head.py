@@ -116,12 +116,13 @@ class DraftHead(nn.Module):
         return torch.stack(feats)
 
 
-def memory_mask(doc, qpos):
-    """Flex block mask: chain start p reads memory entries g < p of its own unit."""
+def memory_mask(doc, qpos, window=0):
+    """Flex block mask: chain start p reads memory entries g < p of its own unit (only g >= p - window if window > 0)."""
     qdoc = torch.gather(doc, 1, qpos)
 
     def mask_mod(b, hh, qi, kv):
-        return (doc[b, kv] == qdoc[b, qi]) & (kv < qpos[b, qi])
+        m = (doc[b, kv] == qdoc[b, qi]) & (kv < qpos[b, qi])
+        return m & (kv >= qpos[b, qi] - window) if window > 0 else m
 
     return create_block_mask(mask_mod, doc.shape[0], None, qpos.shape[1], doc.shape[1], device=doc.device, _compile=True)
 
@@ -187,7 +188,8 @@ def main():
     ap.add_argument("--width", type=int, default=1536)
     ap.add_argument("--ff", type=int, default=4096)
     ap.add_argument("--blocks", type=int, default=2)
-    ap.add_argument("--vocab", type=int, default=32768)
+    ap.add_argument("--vocab", type=int, default=32768, help="fast output rows (plus 1 escape row; 32767 makes 32,768 rows, a multiple of 64)")
+    ap.add_argument("--mem-window", type=int, default=0, help="memory reads only the last W verified positions (0 = whole unit)")
     ap.add_argument("--lr", type=float, default=1.5e-3)
     ap.add_argument("--warmup", type=int, default=200)
     ap.add_argument("--steps", type=int, default=3000)
@@ -358,7 +360,7 @@ def main():
                 h = hidden(ids, pos, trunk.make_mask(doc, a.T))
                 qpos = torch.arange(a.T, device=dev)[None]
                 with torch.autocast("cuda", dtype=torch.bfloat16):
-                    f = head_c(h, E, ids, qpos, memory_mask(doc, qpos), a.depth)[:, 0]  # [D, T, d]
+                    f = head_c(h, E, ids, qpos, memory_mask(doc, qpos, a.mem_window), a.depth)[:, 0]  # [D, T, d]
                 y = targets(lab, doc, qpos, a.depth, vmap)[:, 0]  # [D, T]
                 ok_all = torch.zeros(a.depth, a.T, dtype=torch.bool, device=dev)
                 for j in range(a.depth):
@@ -417,7 +419,7 @@ def main():
         qpos = sample_qpos(lab, P)
         y = targets(lab, doc, qpos, a.depth, vmap)  # [D, B, P]
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            f = head_c(h, E, ids, qpos, memory_mask(doc, qpos), a.depth)  # [D, B, P, d]
+            f = head_c(h, E, ids, qpos, memory_mask(doc, qpos, a.mem_window), a.depth)  # [D, B, P, d]
         cnt = (y >= 0).flatten(1).sum(1).clamp(min=1)
         nll = torch.stack([fused_ce(f[j].to(torch.bfloat16), Wh, y[j]) for j in range(a.depth)])
         loss = (dw * nll / cnt).sum()
