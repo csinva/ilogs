@@ -1234,6 +1234,26 @@ kernel void qkv_fused_h(device const float* acc [[buffer(0)]], device const long
     }
 }
 
+template <int NT>
+inline void lin_u_res_norm_h_body(device const float* acc, device const long* s, device const long* s0,
+                             device const long* mul, device const long* shf, device const long* x,
+                             device long* xo, device float* X, device long* sn,
+                             device long* s0n, long N, long sat,
+                             long t, device const int* lst_i, device const int* lr_i, device const short* wT, device half* Xc, device int* lst_o, device int* lr_o, device const short* dpos, device const long* hp, device const long* ksp,
+                             uint row, uint tid,
+                             uint sg, uint ln,
+        threadgroup long* red, threadgroup atomic_int* cntp, threadgroup int* kr, threadgroup long* xs) {
+    for (long c = tid; c < N; c += NT) {
+        const long k = row * N + c, e = shf[c] - s0[row];
+        const long p = acc_fix(acc, row, c, N, lst_i, lr_i, wT, ksp) * s[row] * mul[c];
+        long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
+        y = y > sat ? sat : (y < -sat ? -sat : y);
+        xo[k] = y; xs[c] = y;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1], hp[2]};
+    normalize_row_h<threadgroup const long*, NT>((threadgroup const long*)xs - (long)row * N, X, sn, s0n, N, t, hs, row, tid, sg, ln, red, cntp, kr);}
+
 kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
                              device const long* mul [[buffer(3)]], device const long* shf [[buffer(4)]], device const long* x [[buffer(5)]],
                              device long* xo [[buffer(6)]], device float* X [[buffer(7)]], device long* sn [[buffer(8)]],
@@ -1244,18 +1264,53 @@ kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const
     threadgroup long red[8];
     threadgroup atomic_int cnt;
     threadgroup int kr[8];
-    threadgroup long xs[1024];                       // N <= 1024 (asserted by the caller): the new row stays on chip
-    for (long c = tid; c < N; c += 256) {
-        const long k = row * N + c, e = shf[c] - s0[row];
-        const long p = acc_fix(acc, row, c, N, lst_i, lr_i, wT, ksp) * s[row] * mul[c];
-        long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
-        y = y > sat ? sat : (y < -sat ? -sat : y);
-        xo[k] = y; xs[c] = y;
+    threadgroup long xs[1024];
+    lin_u_res_norm_h_body<256>(acc, s, s0, mul, shf, x, xo, X, sn, s0n, N, sat, t, lst_i, lr_i, wT, Xc, lst_o, lr_o, dpos, hp, ksp, row, tid, sg, ln, red, &cnt, kr, xs);
+}
+kernel void lin_u_res_norm_h512(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
+                             device const long* mul [[buffer(3)]], device const long* shf [[buffer(4)]], device const long* x [[buffer(5)]],
+                             device long* xo [[buffer(6)]], device float* X [[buffer(7)]], device long* sn [[buffer(8)]],
+                             device long* s0n [[buffer(9)]], constant long& N [[buffer(10)]], constant long& sat [[buffer(11)]],
+                             constant long& t [[buffer(12)]], FIX_ARGS(13), HS_ARGS(16), device const long* ksp [[buffer(21)]],
+                             uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[16];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    threadgroup long xs[1024];
+    lin_u_res_norm_h_body<512>(acc, s, s0, mul, shf, x, xo, X, sn, s0n, N, sat, t, lst_i, lr_i, wT, Xc, lst_o, lr_o, dpos, hp, ksp, row, tid, sg, ln, red, &cnt, kr, xs);
+}
+kernel void lin_u_res_norm_h1k(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
+                             device const long* mul [[buffer(3)]], device const long* shf [[buffer(4)]], device const long* x [[buffer(5)]],
+                             device long* xo [[buffer(6)]], device float* X [[buffer(7)]], device long* sn [[buffer(8)]],
+                             device long* s0n [[buffer(9)]], constant long& N [[buffer(10)]], constant long& sat [[buffer(11)]],
+                             constant long& t [[buffer(12)]], FIX_ARGS(13), HS_ARGS(16), device const long* ksp [[buffer(21)]],
+                             uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                             uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[32];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    threadgroup long xs[1024];
+    lin_u_res_norm_h_body<1024>(acc, s, s0, mul, shf, x, xo, X, sn, s0n, N, sat, t, lst_i, lr_i, wT, Xc, lst_o, lr_o, dpos, hp, ksp, row, tid, sg, ln, red, &cnt, kr, xs);
+}
+
+template <int NT>
+inline void gu_silu_norm_h_body(device const float* acc, device const long* mul, device const long* shf,
+                           device const long* sig, device long* h, device float* X,
+                           device long* s_out, device long* s0_out, long F,
+                           long t, device const int* lst_i, device const int* lr_i, device const short* wT, device half* Xc, device int* lst_o, device int* lr_o, device const short* dpos, device const long* hp, device const long* ksp,
+                           uint row, uint tid,
+                           uint sg, uint ln,
+        threadgroup long* red, threadgroup atomic_int* cntp, threadgroup int* kr, threadgroup long* hs_) {
+    for (long c = tid; c < F; c += NT) {
+        const long gv = acc_fix(acc, row, c, 2 * F, lst_i, lr_i, wT, ksp), uv = acc_fix(acc, row, F + c, 2 * F, lst_i, lr_i, wT, ksp);
+        const long gg = fshr(gv * mul[c] + (1L << (shf[c] - 1)), shf[c]);
+        const long u = fshr(uv * mul[F + c] + (1L << (shf[F + c] - 1)), shf[F + c]);
+        hs_[c] = silu_val(gg, u, sig);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1], hp[2]};
-    normalize_row_h((threadgroup const long*)xs - (long)row * N, X, sn, s0n, N, t, hs, row, tid, sg, ln, red, &cnt, kr);
-}
+    normalize_row_h<threadgroup const long*, NT>((threadgroup const long*)hs_ - (long)row * F, X, s_out, s0_out, F, t, hs, row, tid, sg, ln, red, cntp, kr);}
 
 kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
                            device const long* sig [[buffer(3)]], device long* h [[buffer(4)]], device float* X [[buffer(5)]],
@@ -1266,16 +1321,32 @@ kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const l
     threadgroup long red[8];
     threadgroup atomic_int cnt;
     threadgroup int kr[8];
-    threadgroup long hs_[3072];                      // F <= 3072 (asserted by the caller): h stays on chip
-    for (long c = tid; c < F; c += 256) {
-        const long gv = acc_fix(acc, row, c, 2 * F, lst_i, lr_i, wT, ksp), uv = acc_fix(acc, row, F + c, 2 * F, lst_i, lr_i, wT, ksp);
-        const long gg = fshr(gv * mul[c] + (1L << (shf[c] - 1)), shf[c]);
-        const long u = fshr(uv * mul[F + c] + (1L << (shf[F + c] - 1)), shf[F + c]);
-        hs_[c] = silu_val(gg, u, sig);
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1], hp[2]};
-    normalize_row_h((threadgroup const long*)hs_ - (long)row * F, X, s_out, s0_out, F, t, hs, row, tid, sg, ln, red, &cnt, kr);
+    threadgroup long hs_[3072];
+    gu_silu_norm_h_body<256>(acc, mul, shf, sig, h, X, s_out, s0_out, F, t, lst_i, lr_i, wT, Xc, lst_o, lr_o, dpos, hp, ksp, row, tid, sg, ln, red, &cnt, kr, hs_);
+}
+kernel void gu_silu_norm_h512(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
+                           device const long* sig [[buffer(3)]], device long* h [[buffer(4)]], device float* X [[buffer(5)]],
+                           device long* s_out [[buffer(6)]], device long* s0_out [[buffer(7)]], constant long& F [[buffer(8)]],
+                           constant long& t [[buffer(9)]], FIX_ARGS(10), HS_ARGS(13), device const long* ksp [[buffer(18)]],
+                           uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                           uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[16];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    threadgroup long hs_[3072];
+    gu_silu_norm_h_body<512>(acc, mul, shf, sig, h, X, s_out, s0_out, F, t, lst_i, lr_i, wT, Xc, lst_o, lr_o, dpos, hp, ksp, row, tid, sg, ln, red, &cnt, kr, hs_);
+}
+kernel void gu_silu_norm_h1k(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
+                           device const long* sig [[buffer(3)]], device long* h [[buffer(4)]], device float* X [[buffer(5)]],
+                           device long* s_out [[buffer(6)]], device long* s0_out [[buffer(7)]], constant long& F [[buffer(8)]],
+                           constant long& t [[buffer(9)]], FIX_ARGS(10), HS_ARGS(13), device const long* ksp [[buffer(18)]],
+                           uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                           uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[32];
+    threadgroup atomic_int cnt;
+    threadgroup int kr[8];
+    threadgroup long hs_[3072];
+    gu_silu_norm_h_body<1024>(acc, mul, shf, sig, h, X, s_out, s0_out, F, t, lst_i, lr_i, wT, Xc, lst_o, lr_o, dpos, hp, ksp, row, tid, sg, ln, red, &cnt, kr, hs_);
 }
 
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
@@ -1974,6 +2045,11 @@ def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T,
     return q
 
 
+# threads per row of the decode epilogues (each row is one threadgroup; more threads = shorter serial chains)
+_NT_NAME = {k: {256: k, 512: k + "512", 1024: k + "1k"} for k in ("gu_silu_norm_h", "lin_u_res_norm_h")}
+NT_GU = int(os.environ.get("XPLAT_NT_GU", "256"))
+NT_LURN = int(os.environ.get("XPLAT_NT_LURN", "256"))
+
 def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out, want_x=True, ws=None, key="lurn"):
     """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""
     N = acc.shape[-1]
@@ -1983,8 +2059,9 @@ def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out, want_x=True, ws
     ho = HX(R, hl_out, _e(ws, key + ".X", (R, N), torch.float32, acc.device), acc.device, want_x, ws, key)
     sn = _e(ws, key + ".s", (R,), torch.int64, acc.device)
     s0n = _e(ws, key + ".s0", (R,), torch.int64, acc.device)
-    lib().lin_u_res_norm_h(acc, s, s0, mul, sh, x.contiguous(), xo, ho.X, sn, s0n, N, sat, t, hx.lst, hx.lr, hx.hl.wT,
-                           *ho.hs(), _ksp(acc), threads=R * 256, group_size=256)
+    nt = NT_LURN
+    getattr(lib(), _NT_NAME["lin_u_res_norm_h"][nt])(acc, s, s0, mul, sh, x.contiguous(), xo, ho.X, sn, s0n, N, sat, t,
+                                                    hx.lst, hx.lr, hx.hl.wT, *ho.hs(), _ksp(acc), threads=R * nt, group_size=nt)
     return xo, ho
 
 
@@ -1996,8 +2073,9 @@ def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out, want_x=True, ws=None, key="
     ho = HX(R, hl_out, _e(ws, key + ".X", (R, F), torch.float32, acc.device), acc.device, want_x, ws, key)
     s = _e(ws, key + ".s", (R,), torch.int64, acc.device)
     s0 = _e(ws, key + ".s0", (R,), torch.int64, acc.device)
-    lib().gu_silu_norm_h(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT, *ho.hs(), _ksp(acc),
-                         threads=R * 256, group_size=256)
+    nt = NT_GU
+    getattr(lib(), _NT_NAME["gu_silu_norm_h"][nt])(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT,
+                                                  *ho.hs(), _ksp(acc), threads=R * nt, group_size=nt)
     return ho, s.view(R, 1), s0.view(R, 1)
 
 

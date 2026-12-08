@@ -7,7 +7,7 @@ B = int(sys.argv[1]); ctx = int(sys.argv[2])
 cache = m.new_cache(B, ctx + 400)
 m.prefill(torch.randint(0, 150000, (B, ctx), generator=torch.Generator().manual_seed(0)).to(m.dev), cache)
 cur = torch.full((B, 1), 13, dtype=torch.int64, device=m.dev)
-names = ("gemm_hx", "attn_decode", "normalize_h", "lin_u_res_norm_h", "gu_silu_norm_h", "qkv_fused_h")
+names = ("gemm_hx", "attn_decode_nh", "lin_u_res_norm_h", "gu_silu_norm_h", "qkv_fused_h")
 orig = {n: getattr(MK, n) for n in names}
 def rep(n, k):
     f = orig[n]
@@ -19,7 +19,7 @@ def run(n, k):
     for x in orig: setattr(MK, x, orig[x])
     if n: setattr(MK, n, rep(n, k))
     for _ in range(3): m.forward(cur, cache); cache.len -= 1
-    torch.mps.synchronize(); t0 = time.time(); N = 10
+    torch.mps.synchronize(); t0 = time.time(); N = 30
     for _ in range(N): m.forward(cur, cache); cache.len -= 1
     torch.mps.synchronize(); return (time.time() - t0) / N * 1e3
 base = [run(None, 1) for _ in range(3)]
