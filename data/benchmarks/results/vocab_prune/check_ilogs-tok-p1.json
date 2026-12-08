@@ -1,0 +1,43 @@
+{
+ "enwik8": {
+  "docs": 8,
+  "tokens_full": 2144375,
+  "tokens_pruned": 2144375,
+  "increase_pct": 0.0,
+  "lossless": true,
+  "same_where_unaffected": 8
+ },
+ "pairlogs": {
+  "docs": 6,
+  "tokens_full": 1882077,
+  "tokens_pruned": 1882077,
+  "increase_pct": 0.0,
+  "lossless": true,
+  "same_where_unaffected": 6
+ },
+ "code": {
+  "docs": 4,
+  "tokens_full": 3998944,
+  "tokens_pruned": 3998944,
+  "increase_pct": 0.0,
+  "lossless": true,
+  "same_where_unaffected": 4
+ },
+ "mongo": {
+  "docs": 4,
+  "tokens_full": 6758731,
+  "tokens_pruned": 6758731,
+  "increase_pct": 0.0,
+  "lossless": true,
+  "same_where_unaffected": 4
+ },
+ "loghub": {
+  "docs": 4,
+  "tokens_full": 471751,
+  "tokens_pruned": 471751,
+  "increase_pct": 0.0,
+  "lossless": true,
+  "same_where_unaffected": 4
+ },
+ "vocab": 110760
+}
