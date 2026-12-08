@@ -251,6 +251,7 @@ SCREENS = [
     ("main17", ["base1", "base2"], "AgentTrove", 32768, "both kept changes of this round together (main, commit d70991e): split-K and the copy-list LZMA fix", True),
     ("main17_swe", ["base_swe"], "SWE-smith", 32768, "the same", True),
     ("main17_8k", ["base8k"], "AgentTrove", 8192, "the same", True),
+    ("pipe1", ["pipe0"], "AgentTrove", 32768, "zip in 16 MB groups, tokenizing the next group on a thread while the GPU zips (64 MB input, same job)", True),
     ("skip2", ["skip0"], "AgentTrove", 32768, "skip V of all-zero-P key blocks with a masked load", False),
     ("skip3", ["base1", "base2"], "AgentTrove", 32768, "list of live key blocks built between the passes; pass 2 walks it", False),
     ("skip3_8k", ["base8k"], "AgentTrove", 8192, "the same", False),
@@ -274,7 +275,7 @@ def tab_engine(n):
     by = {}
     for r in rows:
         by.setdefault((r["tag"], r["part"].split(":")[1] if r["part"].startswith("gb:") else r["part"]), r)
-    setkey = {"AgentTrove": "agenttrove", "SWE-smith": "swe_smith"}
+    setkey = {"AgentTrove": "agenttrove", "SWE-smith": "swe_smith"}  # pipe rows: 64 MB part (gb:agenttrove:64)
     body, prev_kept = "", True
     for tag, refs, sname, seg, what, kept in SCREENS:
         k = setkey[sname]
@@ -304,7 +305,8 @@ with LZMA2 at preset 9, whose 64 MiB dictionary is set up on every call (28 ms, 
 are short, that was 40% of zip time (90 of 227 s for 64 MB). A dictionary just larger than the input gives the same bytes; zip of
 16 MB takes 42% less time on AgentTrove and 15% less on SWE-smith, and the GPU now does 90-93% of zip. (2) Splitting the keys of long
 global layers over several programs (split-K) for every tile instead of up to 48 tiles keeps more memory requests in flight: unzip at
-32K takes 4-7% less time, unchanged at 8K. Everything that tried to save attention traffic by skipping or shrinking the score scratch
+32K takes 4-7% less time, unchanged at 8K. (3) Zip now tokenizes the next 32 MB group on a thread while the GPU zips the current
+one (2% less zip time on 64 MB; it hides the tokenizer's 5-7% but smaller GPU batches give part of it back). Everything that tried to save attention traffic by skipping or shrinking the score scratch
 was exact but slower (live-block list +4%, int16 scratch +9 to +14%, windowed recompute +6 to +10%): the scratch of one program is
 written and read back within microseconds and most likely served from the 50 MB L2, so the HBM cost is K and V, which only a new format
 (4-bit keys and values, v15) can cut. The host is not the gap either: reading the done flags one chunk late made unzip 2-3% slower, and
