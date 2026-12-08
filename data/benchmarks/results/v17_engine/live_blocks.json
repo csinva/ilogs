@@ -1,0 +1,138 @@
+{
+ "pairlogs": {
+  "8192": [
+   {
+    "layer": 1,
+    "live": 0.8971,
+    "keys_nonzero": 0.16388
+   },
+   {
+    "layer": 6,
+    "live": 0.8227,
+    "keys_nonzero": 0.08252
+   },
+   {
+    "layer": 8,
+    "live": 0.8543,
+    "keys_nonzero": 0.08287
+   },
+   {
+    "layer": 14,
+    "live": 0.7784,
+    "keys_nonzero": 0.0675
+   }
+  ],
+  "16384": [
+   {
+    "layer": 1,
+    "live": 0.8068,
+    "keys_nonzero": 0.1232
+   },
+   {
+    "layer": 6,
+    "live": 0.7065,
+    "keys_nonzero": 0.05776
+   },
+   {
+    "layer": 8,
+    "live": 0.7038,
+    "keys_nonzero": 0.04743
+   },
+   {
+    "layer": 14,
+    "live": 0.7444,
+    "keys_nonzero": 0.04586
+   }
+  ],
+  "32764": [
+   {
+    "layer": 1,
+    "live": 0.6441,
+    "keys_nonzero": 0.08261
+   },
+   {
+    "layer": 6,
+    "live": 0.4253,
+    "keys_nonzero": 0.02124
+   },
+   {
+    "layer": 8,
+    "live": 0.508,
+    "keys_nonzero": 0.02388
+   },
+   {
+    "layer": 14,
+    "live": 0.5511,
+    "keys_nonzero": 0.02494
+   }
+  ]
+ },
+ "enwik8": {
+  "8192": [
+   {
+    "layer": 1,
+    "live": 0.9311,
+    "keys_nonzero": 0.18719
+   },
+   {
+    "layer": 6,
+    "live": 0.8748,
+    "keys_nonzero": 0.07777
+   },
+   {
+    "layer": 8,
+    "live": 0.8332,
+    "keys_nonzero": 0.06926
+   },
+   {
+    "layer": 14,
+    "live": 0.8055,
+    "keys_nonzero": 0.05209
+   }
+  ],
+  "16384": [
+   {
+    "layer": 1,
+    "live": 0.8798,
+    "keys_nonzero": 0.15793
+   },
+   {
+    "layer": 6,
+    "live": 0.8081,
+    "keys_nonzero": 0.06319
+   },
+   {
+    "layer": 8,
+    "live": 0.7287,
+    "keys_nonzero": 0.04601
+   },
+   {
+    "layer": 14,
+    "live": 0.7752,
+    "keys_nonzero": 0.04561
+   }
+  ],
+  "32764": [
+   {
+    "layer": 1,
+    "live": 0.7429,
+    "keys_nonzero": 0.10266
+   },
+   {
+    "layer": 6,
+    "live": 0.5342,
+    "keys_nonzero": 0.02491
+   },
+   {
+    "layer": 8,
+    "live": 0.5579,
+    "keys_nonzero": 0.02306
+   },
+   {
+    "layer": 14,
+    "live": 0.5954,
+    "keys_nonzero": 0.02529
+   }
+  ]
+ }
+}

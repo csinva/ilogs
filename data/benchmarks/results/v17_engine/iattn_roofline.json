@@ -1,0 +1,289 @@
+[
+ {
+  "case": "global 247 @4K",
+  "variant": "base",
+  "us": 1042432,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'warps': 8}",
+  "us": 1140640,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'stages': 2}",
+  "us": 1514560,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'stages': 4}",
+  "us": 1034368,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'BN': 128}",
+  "us": 1140608,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'BN': 128, 'warps': 8}",
+  "us": 1288416,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'recomp': 1}",
+  "us": 1219520,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "{'recomp': 1, 'warps': 8}",
+  "us": 1205760,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "split CH8",
+  "us": 1458112,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "split CH16",
+  "us": 1223520,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 247 @4K",
+  "variant": "split CH32",
+  "us": 1131424,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "base",
+  "us": 2848032,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'warps': 8}",
+  "us": 3102944,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'stages': 2}",
+  "us": 4180928,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'stages': 4}",
+  "us": 2813664,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'BN': 128}",
+  "us": 3156736,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'BN': 128, 'warps': 8}",
+  "us": 3439936,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'recomp': 1}",
+  "us": 3265536,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "{'recomp': 1, 'warps': 8}",
+  "us": 3282496,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "split CH8",
+  "us": 3844160,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "split CH16",
+  "us": 3180320,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 175 @16K",
+  "variant": "split CH32",
+  "us": 2896736,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "base",
+  "us": 1224608,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'warps': 8}",
+  "us": 1191552,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'stages': 2}",
+  "us": 1477984,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'stages': 4}",
+  "us": 1370624,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'BN': 128}",
+  "us": 1169024,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'BN': 128, 'warps': 8}",
+  "us": 1331296,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'recomp': 1}",
+  "us": 1181568,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "{'recomp': 1, 'warps': 8}",
+  "us": 1223936,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "split CH8",
+  "us": 1453152,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "split CH16",
+  "us": 1231616,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "global 64 @16K",
+  "variant": "split CH32",
+  "us": 1143936,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "base",
+  "us": 348256,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'warps': 8}",
+  "us": 379712,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'stages': 2}",
+  "us": 498784,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'stages': 4}",
+  "us": 340928,
+  "gbs": 2,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'BN': 128}",
+  "us": 419712,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'BN': 128, 'warps': 8}",
+  "us": 484160,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'recomp': 1}",
+  "us": 405344,
+  "gbs": 1,
+  "same": true
+ },
+ {
+  "case": "windowed 247 @8K",
+  "variant": "{'recomp': 1, 'warps': 8}",
+  "us": 406432,
+  "gbs": 1,
+  "same": true
+ }
+]
