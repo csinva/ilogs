@@ -616,6 +616,42 @@ def tab_v10(n_tab):
             f'<tbody>{rows}</tbody></table>')
 
 
+HO = os.path.join(os.path.dirname(RES), "..", "agent_logs", "results", "heldout")
+
+
+def tab_stride(n_tab):
+    """Strided global layers on v10, untrained (finetune session's heldout_eval --stride; data/agent_logs/results/heldout)."""
+    base = os.path.join(HO, "s2_main_h.json")
+    if not os.path.exists(base):
+        return ""
+    B = json.load(open(base))["sets"]
+    sets = [("heldout_agent", "agent"), ("heldout_syslog", "syslog"), ("heldout_code", "code"), ("heldout_json", "JSON"), ("fineweb_val", "FineWeb")]
+    rows = ""
+    for tag, lab, x8 in (("s2", "every 2nd key", None), ("s4", "every 4th key", None), ("s8", "every 8th key", None),
+                         ("s4d4096", "dense 4,096 + every 4th", None), ("s4d8192", "dense 8,192 + every 4th", None)):
+        f = os.path.join(HO, f"s2_main_h_{tag}.json")
+        if not os.path.exists(f):
+            continue
+        R = json.load(open(f))["sets"]
+        cells = ""
+        for k, _ in sets:
+            a, b = R[k], B[k]
+            g8 = 100 * (a["bpb_copies"] / b["bpb_copies"] - 1)
+            g32 = 100 * (a["by_position"]["bpb_copies"] / b["by_position"]["bpb_copies"] - 1)
+            cells += f"<td>{g8:+.1f}%</td><td>{g32:+.1f}%</td>"
+        rows += f"<tr><td>{lab}</td>{cells}</tr>"
+    head = ("<tr class=grp><th rowspan=2>global layers see</th>" + "".join(f"<th colspan=2 style=\"text-align:center\">{l}</th>" for _, l in sets)
+            + "</tr><tr>" + "<th>8,192</th><th>32,768</th>" * len(sets) + "</tr>")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Strided global layers, untrained. Held-out bits per byte (with '
+            'copies) of ilogs-lm-0.03h when its 4 global layers see only the 4 sinks, a dense span of the most recent keys (the last s '
+            'keys, or 4,096 or 8,192) and every s-th key before it; change against the unmodified model at 8,192- and 32,768-token '
+            'segments (higher = worse). The engine kernel is exact and makes global-layer attention 3.2x to 3.6x faster at s = 4 '
+            '(2.4x with a dense span of 4,096 at 32k; <code>ilogs/engine_stride.py</code>, <code>data/benchmarks/stride_check.py</code>), '
+            'but agent logs reuse keys from far back token by token: the cost starts where the dense span ends and grows with distance. '
+            'Evaluated by the finetune session (<code>ilogs/finetune/heldout_eval.py --stride</code>), about 0.3 GPU-hours.</caption>'
+            f'<thead>{head}</thead><tbody>{rows}</tbody></table>')
+
+
 def _v9text():
     V = _v9full()
     m = [(p, _gr(V[(p, 8192, "v9")]) / _gr(V[(p, 8192, "v8")]), V[(p, 8192, "v9")]["batch"]["unzip_s"] / V[(p, 8192, "v8")]["batch"]["unzip_s"])
@@ -736,10 +772,10 @@ def summary():
 
 
 def section(n0, R01):
-    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 13."""
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 14."""
     t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_voc, t_qd, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5,
                                                                                     n0 + 6, n0 + 7, n0 + 8, n0 + 9, n0 + 10)
-    t_v9, t_kern, t_v10 = n0 + 11, n0 + 12, n0 + 13
+    t_v9, t_kern, t_v10, t_str = n0 + 11, n0 + 12, n0 + 13, n0 + 14
     sh = _share()
     html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
 <p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
@@ -814,5 +850,17 @@ device.</p>
 <p><b>ilogs-gpu-v10</b> (<a href="#tab-{t_v10}">Table {t_v10}</a>) is v9&rsquo;s model with 14 of its 18 layers windowed (1,024
 keys plus 4 sinks), healed 3,000 steps: {_v10text()}</p>
 {tab_v10(t_v10)}
-{tab_kern(t_kern)}"""
+{tab_kern(t_kern)}
+<details class="more fail"><summary>Unsuccessful: strided global layers for v11 (exact and up to 3.6x faster attention, but 8% to 26% more bits on agent logs untrained; <a href="#tab-{t_str}">Table {t_str}</a>)</summary>
+<p>The second Fable brainstorm ranked strided global memory first for v11: global layers keep every s-th key plus the most
+recent ones, which is exact (which keys exist depends only on position) and cuts the bytes they read s-fold. The kernel works
+(exact in any tiling, 3.2x to 3.6x faster at s = 4), but held-out agent logs and syslog lose 8% to 26% at s = 2 to 8, and
+still 4.6% at 32k with a dense span of 8,192 keys (<a href="#tab-{t_str}">Table {t_str}</a>), above the 2% gate for a heal. Using
+half of each key&rsquo;s dimensions for the scores failed too (4x to 8x the bits untrained, whichever RoPE frequencies were
+kept). v11 instead targets the integer program for bytes that are the same on every device; its int8 GEMM runs exactly on
+the H100&rsquo;s int8 tensor cores (<code>ilogs/engine_int.py</code>, <code>data/benchmarks/igemm_check.py</code>: 0 mismatches
+in any tiling, a layer&rsquo;s GEMMs 1.26x faster than the engine&rsquo;s bf16 ones at 265 rows) and its lookup-table CDF weights
+cost under 0.0003% (<code>data/benchmarks/lut_cdf_probe.py</code>).</p>
+{tab_stride(t_str)}
+</details>"""
     return summary(), html
