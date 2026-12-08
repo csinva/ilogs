@@ -1589,7 +1589,7 @@ def _gemm_h(A, B, M, N, K, split=True):
     """A half [M, K] . B half [N, K]^T -> fp32 [ks, M, N] (ks = 1 unless split). Tiles and splits timed on the M5 Max
     with the weights of all 28 layers in turn (as in a forward; one layer's weights stay in the system cache): the
     N = 1024 Linears (o, down: K = 2048, 3072) have too few output tiles to stream their weights, so K is split in 8
-    (4 above 160 rows): o / down at M = 21 28 / 42 -> 10 / 15 us. Not for large M (prefill), where the partials
+    (4 above 64 rows): o / down at M = 21 28 / 42 -> 10 / 15 us. Not for large M (prefill), where the partials
     would be large and the GEMM is compute bound."""
     L = lib_t()
     ks = 1
