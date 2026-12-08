@@ -9,8 +9,11 @@ whole document -> uniform segments; prepare_zip.zip_tokens):
                   (a report 01 benchmark).
   fineweb_val     FineWeb-Edu validation-split pages (split 1 of tokens/qwen3_min/fineweb_edu; never trained on).
   heldout_code    Python source (numpy, sympy, pandas, networkx): /data20/chandan.singh/data/heldout/code_*.py.txt.
+  heldout_code2   non-Python source (JavaScript, TypeScript, Java, C, C++, Go, Rust; 2026-12-08), one file per language,
+                  cut from a stackv2 shard no training source reads: /data20/chandan.singh/data/heldout/code2_*.txt
+                  (data/agent_logs/heldout_code2.py; zero-tolerance overlap test there, then the file-set test here).
   heldout_json    MongoDB sample collections as JSON lines: /data20/chandan.singh/data/mongodb_sample/collections/*.jsonl
-                  (files of at least MIN_FILE bytes). These two are files, not sessions: the first 2 x MAX_BYTES bytes of
+                  (files of at least MIN_FILE bytes). The three file sets are files, not sessions: the first 2 x MAX_BYTES bytes of
                   each file are frozen (file, sha1 of those bytes) and pass the same overlap test. Eval only, never trained on.
 Two views of the same frozen documents, per model:
   main            S = 8,192 (ilogs-gpu-v6), each document cut at MAX_BYTES: bpb, bpb_copies, bits per token, per source.
@@ -74,7 +77,9 @@ AGENT_TRAIN = []  # tokenizer-only agent sources that go into training: none (th
 assert not set(SYSLOG) & set(SYSLOG_TRAIN) and not set(AGENT) & set(AGENT_TRAIN)
 BUDGET = {"heldout_agent": 1_800_000, "heldout_syslog": 1_600_000, "fineweb_val": 1_000_000}  # minified tokens per set
 FILES = {"heldout_code": "/data20/chandan.singh/data/heldout/code_*.py.txt",
-         "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl"}
+         "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl",
+         # 2026-12-08: non-Python code from the reserved stackv2 shard 763 (data/agent_logs/heldout_code2.py), a guard for code_python
+         "heldout_code2": "/data20/chandan.singh/data/heldout/code2_*.txt"}
 MIN_FILE = 200_000
 LONG = (32768, 48, 192)
 BUCKETS = [0, 512, 1024, 2048, 4096, 8192, 16384, 32768]
@@ -282,13 +287,15 @@ def load_sets(a):
     if v and "scan" in v and "sensitivity_docs" not in v:
         v["sensitivity_docs"], new = pick(v["scan"], v["per_source_budget"], band=True), True
     for name in list(BUDGET) + list(FILES):
-        if name not in sets["sets"] and (name != "fineweb_val" or a.build_fineweb) and (not a.only or name in a.only):
+        if name not in sets["sets"] and (a.build_only or a.only) and (name != "fineweb_val" or a.build_fineweb) and (not a.only or name in a.only):
+            # evaluation runs never build: a registered but unfrozen set (e.g. one being built by another job) is skipped,
+            # since building scans every training shard (tens of minutes) and concurrent writers would race on SETS
             t0 = time.time()
             sets["sets"][name] = dict(build(name, a), built=now())
             new = True
             print(f"built {name}: {len(sets['sets'][name]['docs'])} docs, {time.time() - t0:.0f} s", flush=True)
             SETS.write_text(json.dumps(sets, indent=1) + "\n")
-    if new:
+    if new and (a.build_only or a.only):
         SETS.write_text(json.dumps(sets, indent=1) + "\n")
     return sets
 
@@ -378,6 +385,7 @@ def main():
     ap.add_argument("--B", type=int, default=2)
     ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=fp8,v=fp8,w=int8)")
     ap.add_argument("--stride", type=int, default=0, help="strided global memory in the non-windowed layers (qwen3.STRIDE; flex, eval only)")
+    ap.add_argument("--stride-near", type=int, default=0, help="dense recent span D of the strided layers (default: the last s keys)")
     ap.add_argument("--qk-dims", default=None, help="q/k head dims kept after RoPE, e.g. 0:32,64:96 (qwen3.QK_DIMS; eval only)")
     ap.add_argument("--no-sens", action="store_true", help="skip the overlap-threshold sensitivity sets")
     ap.add_argument("--no-seg", action="store_true", help="skip the by-segment-length view (S 8,192 / 16,384 on 512 KB per doc)")
@@ -427,7 +435,6 @@ def main():
     dev = torch.device("cuda")
     (RES / "heldout").mkdir(exist_ok=True)
     Q.set_qat(a.qat)
-    Q.STRIDE = a.stride
     Q.QK_DIMS = [tuple(int(x) for x in r.split(":")) for r in a.qk_dims.split(",")] if a.qk_dims else None
     sens = [] if a.no_sens else sens
     segsets = {} if a.no_seg else segsets
@@ -461,7 +468,7 @@ def main():
                 rs = rows[s:s + B]
                 arr = [D.make_row(c, u, x, T, eos) for x in rs + [[]] * (B - len(rs))]
                 ids, pos, doc, lab = (torch.from_numpy(np.stack(x)).to(dev) for x in zip(*arr))
-                h = model.hidden(ids, pos, model.make_mask(doc.to(torch.int32), T))
+                h = model.hidden(ids, pos, model.make_mask(doc.to(torch.int32), T, pos))
                 if not buckets:
                     bits[0] += float(fused_ce(h, model.embed, lab)) / math.log(2)
                     if ref is not None:
@@ -481,6 +488,8 @@ def main():
         p = Path(path)
         name = name or (p.parent.name if p.name == "merged" else p.name)
         model = load(path, 0, 0, dev, attn="fa4", keep=json.loads(Path(keep).read_text())["keep"] if keep else None)
+        if a.stride:
+            model.stride, model.stride_near = a.stride, a.stride_near
         t0, res, pos = time.time(), {}, {}
         for key, (segs, nb, cb, nd) in groups.items():
             kl[0] = 0.0
@@ -503,7 +512,7 @@ def main():
             return dict(bpb=round(b / nb, 5), bpb_copies=round((b + 8 * cb) / nb, 5), bits_per_token=round(b / nt, 5), tokens=nt,
                         bytes=nb, copy_bytes=cb, docs=sum(r["docs"] for r in rs),
                         **(dict(kl_ref_bits_per_token=round(sum(r["kl"] for r in rs) / nt, 5)) if ref is not None else {}))
-        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(stride=a.stride) if a.stride else {}), **(dict(qk_dims=a.qk_dims) if a.qk_dims else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
+        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(stride=model.stride, stride_near=model.stride_near) if getattr(model, "stride", 0) else {}), **(dict(qk_dims=a.qk_dims) if a.qk_dims else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
                    evaluated=now(), seconds=round(time.time() - t0),
                    sets_file=str(SETS.relative_to(REPO)) if SETS.is_relative_to(REPO) else str(SETS), sets_sha1=hashlib.sha1(SETS.read_bytes()).hexdigest()[:12], sets={}, secondary={})
         for sname in sets["sets"]:

@@ -23,10 +23,11 @@ LORA_EPILOGUE = os.environ.get("ILOGS_LORA_EPILOGUE", "1") == "1"  # kernels.lor
 
 
 # ------------------------------------------------------------------ fake quantization (QAT), off by default
-STRIDE = 0  # eval only, > 0: non-windowed (global) layers run flex attention where a query at in-unit position p sees key k iff
-# k <= p and (k % STRIDE == 0 or k >= p - STRIDE + 1 or k < 4) (strided global memory; STRIDE 1 = plain causal, a parity check)
+STRIDE = 0  # default stride of a model without ilogs_stride in its config (heldout_eval --stride sets it). With model.stride > 0 the
+# non-windowed (global) layers run flex attention where a query at in-unit position p sees key k iff k <= p and
+# (k % s == 0 or k >= p - s + 1 or k < 4) (strided global memory; s = 1 is plain causal, a parity check); make_mask(doc, T, pos)
+# then returns (cu, max_len, strided block mask) so the mask enters compiled graphs as an input
 QK_DIMS = None  # eval only: [(lo, hi), ...] head dims of q kept after RoPE (the rest zeroed, so those k dims never reach a score)
-_STRIDE_MASK = None
 _flex_c = None
 QAT = {}  # set_qat("k=int8,v=fp8,w=int8"): which tensors are fake-quantized in the forward pass (straight-through gradient)
 
@@ -210,14 +211,15 @@ class Layer(nn.Module):
             for lo, hi in QK_DIMS:
                 keep[lo:hi] = 1
             q = q * keep
-        if _STRIDE_MASK is not None and not self.window:
+        smask = mask[2] if self.attn == "fa4" and len(mask) > 2 else None
+        if smask is not None and not self.window:
             global _flex_c
-            _flex_c = _flex_c or torch.compile(flex_attention, dynamic=False)
-            a = _flex_c(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=_STRIDE_MASK, enable_gqa=True,
-                        scale=self.hd ** -0.5).transpose(1, 2)
+            fx = flex_attention if torch.compiler.is_compiling() else (_flex_c := _flex_c or torch.compile(flex_attention, dynamic=False))
+            a = fx(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=smask, enable_gqa=True,
+                   scale=self.hd ** -0.5).transpose(1, 2)
         elif self.attn == "fa4":
             from .kernels import fa4_varlen, fa4_window
-            cu, maxlen = mask
+            cu, maxlen = mask[:2]
             a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
                            cu, maxlen, self.hd ** -0.5).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
@@ -253,15 +255,19 @@ class Qwen3LoRA(nn.Module):
         rope32 = None
         if "k" in QAT:  # the engine's fp32 RoPE tables [B, T, 1, D/2]
             rope32 = tuple(t[:, :, None, :] for t in engine_tables(pos, theta=self.config["rope_theta"], hd=self.config["head_dim"]))
-        global _STRIDE_MASK
-        _STRIDE_MASK = strided_block_mask(pos, STRIDE) if STRIDE else None
         for layer in self.layers:
             x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)
-        _STRIDE_MASK = None
         return self.norm(x)
 
-    def make_mask(self, doc, T):
-        return doc_block_mask(doc, T) if self.attn == "flex" else doc_cu_seqlens(doc)
+    def make_mask(self, doc, T, pos=None):
+        """pos [rows, T'] as hidden() will see it (needed for a strided model; its shape may differ from doc's under --one-layout)."""
+        if self.attn == "flex":
+            return doc_block_mask(doc, T)
+        s = getattr(self, "stride", 0) or STRIDE
+        if s:
+            assert pos is not None, "a strided model needs pos in make_mask"
+            return (*doc_cu_seqlens(doc), strided_block_mask(pos, s, getattr(self, "stride_near", 0)))
+        return doc_cu_seqlens(doc)
 
     def enable_fp8(self, mode="all"):
         """FP8 tensor-core matmuls for every frozen base linear (LoRA stays bf16; the LM head / CE stays bf16); mode: kernels._FP8Linear."""
@@ -313,6 +319,8 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     m.inv_freq = 1.0 / (config["rope_theta"] ** (torch.arange(0, hd, 2, device=device).float() / hd))
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
         set_window(m, config["ilogs_window"]["global_base_layers"])
+    m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
+    m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
         if isinstance(mod, LoRALinear) and mod.r:
             mod.reset_lora()
@@ -383,20 +391,26 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_kept_layers"] = m.config.get("base_layers", m.config["kept_layers"])
     if m.config.get("ilogs_window"):
         cfg["ilogs_window"] = m.config["ilogs_window"]
+    if getattr(m, "stride", 0):
+        cfg["ilogs_stride"] = m.stride
+        if getattr(m, "stride_near", 0):
+            cfg["ilogs_stride_near"] = m.stride_near
     if QAT:
         cfg["ilogs_qat"] = cfg_qat
     (out / "config.json").write_text(json.dumps(cfg, indent=2))
 
 
 # ------------------------------------------------------------------ attention masks
-def strided_block_mask(pos, s):
-    """flex mask of the strided global layers (see STRIDE) from the row's in-unit positions pos [B, T] (a unit starts at pos 0)."""
+def strided_block_mask(pos, s, near=0):
+    """flex mask of the strided global layers (see STRIDE) from the row's in-unit positions pos [B, T] (a unit starts at pos 0).
+    near = D > 0: the dense recent span is the last D keys (k >= p - D + 1) instead of the last s."""
+    near = near or s
     uid = torch.cumsum((pos == 0).to(torch.int32), 1)
     pos = pos.to(torch.int32)
 
     def mask_mod(b, h, q, kv):
         pk, pq = pos[b, kv], pos[b, q]
-        return (uid[b, q] == uid[b, kv]) & (q >= kv) & ((pk % s == 0) | (pk >= pq - s + 1) | (pk < 4))
+        return (uid[b, q] == uid[b, kv]) & (q >= kv) & ((pk % s == 0) | (pk >= pq - near + 1) | (pk < 4))
     return create_block_mask(mask_mod, pos.shape[0], None, pos.shape[1], pos.shape[1], device=pos.device)
 
 
