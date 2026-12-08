@@ -1,0 +1,69 @@
+{
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "models": {
+  "v14": "/data20/chandan.singh/runs/lp03_ft/v14_heal/merged",
+  "v14_fullvocab_unhealed": "/data20/chandan.singh/runs/lp03_ft/v14_fullvocab"
+ },
+ "sets": {
+  "v14": {
+   "Apache_2k.log": {
+    "bytes": 171239,
+    "copy_bytes": 582,
+    "tokens": 63264,
+    "bits": 20212.006068052724,
+    "bpb_copies": 0.14522
+   },
+   "HDFS_2k.log": {
+    "bytes": 287848,
+    "copy_bytes": 0,
+    "tokens": 165589,
+    "bits": 229783.91983533505,
+    "bpb_copies": 0.79828
+   },
+   "Linux_2k.log": {
+    "bytes": 216485,
+    "copy_bytes": 0,
+    "tokens": 114044,
+    "bits": 35026.011550290226,
+    "bpb_copies": 0.16179
+   },
+   "OpenSSH_2k.log": {
+    "bytes": 225216,
+    "copy_bytes": 975,
+    "tokens": 90091,
+    "bits": 22700.763321380393,
+    "bpb_copies": 0.13543
+   }
+  },
+  "v14_fullvocab_unhealed": {
+   "Apache_2k.log": {
+    "bytes": 171239,
+    "copy_bytes": 582,
+    "tokens": 63264,
+    "bits": 20210.15779114182,
+    "bpb_copies": 0.14521
+   },
+   "HDFS_2k.log": {
+    "bytes": 287848,
+    "copy_bytes": 0,
+    "tokens": 165589,
+    "bits": 229760.74372847707,
+    "bpb_copies": 0.7982
+   },
+   "Linux_2k.log": {
+    "bytes": 216485,
+    "copy_bytes": 0,
+    "tokens": 114044,
+    "bits": 35019.639177565674,
+    "bpb_copies": 0.16176
+   },
+   "OpenSSH_2k.log": {
+    "bytes": 225216,
+    "copy_bytes": 975,
+    "tokens": 90091,
+    "bits": 22702.42351256087,
+    "bpb_copies": 0.13544
+   }
+  }
+ }
+}
