@@ -31,6 +31,7 @@ I64, F32 = torch.int64, torch.float32
 BOUND = 1 << 24
 SAT = (1 << 31) - 1
 ATTN_NH = os.environ.get("XPLAT_ATTN_NH", "1") != "0"   # decode: attention + normalize in one Metal launch
+WS_REUSE = os.environ.get("XPLAT_WS", "1") != "0"      # decode: reuse kernel output buffers (mps_kernels._e)
 NEG = -(1 << 40)
 
 
@@ -362,25 +363,25 @@ class IntModel:
         return x.clamp(-SAT, SAT)
 
     @torch.no_grad()
-    def forward(self, tokens, cache):
+    def forward(self, tokens, cache, head=False):
         """See _forward. On devices without native int64 division the division / sqrt checks are deferred to one host
         sync per call; if any failed (not seen in practice), the call is redone with per-division checks, which fall
         back to the bitwise loops, so the result is the same either way."""
         if self.check or O.native(self.dev) and not self.generic:
-            return self._forward(tokens, cache)
+            return self._forward(tokens, cache, head)
         pos0 = cache.len
         O.defer(True)
         try:
-            out = self._forward(tokens, cache)
+            out = self._forward(tokens, cache, head)
         finally:
             bad = O.failed()
         if bad:
             self.stat["redo"] = self.stat.get("redo", 0) + 1
             cache.len = pos0
-            out = self._forward(tokens, cache)
+            out = self._forward(tokens, cache, head)
         return out
 
-    def _forward_fused(self, tokens, cache):
+    def _forward_fused(self, tokens, cache, head=False):
         """_forward for attn='fused' with the fused kernels (Metal on MPS, C++ on CPU): normalize writes fp32 GEMM inputs, K / V go straight
         into the int16 cache, the residual add and clamp are in the lin_u epilogue (about 15 launches per layer
         instead of about 28). Same integers as _forward."""
@@ -388,11 +389,18 @@ class IntModel:
         pos0 = cache.len
         assert pos0 + T <= cache.max_len <= self.cos.shape[0] and cache.mode == "int16"
         K = self.kern
-        x = self.emb[tokens.to(self.dev)].to(I64)
+        ws = self.__dict__.get("_ws") if T == 1 and WS_REUSE and self.metal else None
+        if ws is not None:     # decode: no fresh allocations (mps_kernels._e)
+            e = MK._e(ws, "emb", (B * T, self.emb.shape[1]), self.emb.dtype, self.dev)
+            torch.index_select(self.emb, 0, tokens.to(self.dev).reshape(-1), out=e)
+            x = MK._e(ws, "x0", (B, T, self.emb.shape[1]), I64, self.dev)
+            x.copy_(e.view(B, T, -1))
+        else:
+            x = self.emb[tokens.to(self.dev)].to(I64)
         mm = (lambda X, lin: MK.gemm_h(X, lin.hl)) if self.half else (lambda X, lin: torch.matmul(X, lin.w.t()))
         if self.metal and os.environ.get("XPLAT_LAYER_FUSE", "1") != "0":
             if self.half and B * T > 1:    # one row: MPS's fp32 GEMV is faster (step 8.9 vs 10.1 ms)
-                return self._forward_half(x, cache, pos0, T)
+                return self._forward_half(x, cache, pos0, T, head)
             return self._forward_metal(x, cache, pos0, T, lambda X, lin: torch.matmul(X, lin.w.t()))
         for l, p in enumerate(self.layers):
             X, _, _ = K.normalize(x, self.t_dm, f32=True)
@@ -413,32 +421,41 @@ class IntModel:
         X, _, _ = K.normalize(x, self.t_dm)
         return X
 
-    def _forward_half(self, x, cache, pos0, T):
+    def _forward_half(self, x, cache, pos0, T, head=False):
         """_forward_metal with the half GEMMs (mps_kernels.gemm_hx): each normalize also writes the split input of the
-        next GEMM and each epilogue adds that GEMM's clamped-entry terms, so a GEMM is one launch. Same integers."""
+        next GEMM and each epilogue adds that GEMM's clamped-entry terms, so a GEMM is one launch. Same integers.
+        Decode (T = 1) reuses one buffer per call site (self._ws): each is read before its site runs again (the next
+        layer reads the residual / split written by this layer's down epilogue before that epilogue runs again)."""
         B = x.shape[0]
         R = B * T
         L = self.layers
-        hx, _, _ = MK.normalize_h(x.view(R, -1), self.t_dm, L[0]["qkv"].hl, False)
+        ws = None
+        if T == 1 and WS_REUSE:
+            ws = self.__dict__.setdefault("_ws", {})
+        hx, _, _ = MK.normalize_h(x.view(R, -1), self.t_dm, L[0]["qkv"].hl, False, ws=ws, key="in")
         for l, p in enumerate(L):
-            q = MK.qkv_fused_h(MK.gemm_hx(hx), hx, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], self.cos, self.sin,
-                               cache.K[l], cache.V[l], pos0, self.TQ, self.VLIM, B, T)
+            q = MK.qkv_fused_h(MK.gemm_hx(hx, ws, "g_qkv"), hx, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], self.cos,
+                               self.sin, cache.K[l], cache.V[l], pos0, self.TQ, self.VLIM, B, T, ws=ws)
             if T == 1 and pos0 + 1 <= MK.ATT_MAXS and ATTN_NH:     # attention + normalize in one launch
                 ho, s_, s0 = MK.attn_decode_nh(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"],
-                                               self.t_o, p["o"].hl)
+                                               self.t_o, p["o"].hl, ws=ws)
             else:
                 if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
                     o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
                 else:
                     o = MK.attention_ph(q, cache.K[l], cache.V[l], pos0, self.exp_att, p["M"], p["S"], self.attn_elems)
-                ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl, False)
-            x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(ho), ho, s_, s0, p["o"].m, p["o"].sh, x.view(R, -1), SAT, self.t_dm,
-                                        p["gu"].hl, False)
-            hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx), hx, p["gu"].m, p["gu"].sh, self.sig, self.t_ff, p["down"].hl,
-                                           False)
-            x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(hh), hh, s_, s0, p["down"].m, p["down"].sh, x, SAT, self.t_dm,
-                                        L[(l + 1) % len(L)]["qkv"].hl, l == len(L) - 1)   # X fp32: last layer only
+                ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl, False, ws=ws, key="no")
+            x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(ho, ws, "g_o"), ho, s_, s0, p["o"].m, p["o"].sh, x.view(R, -1), SAT,
+                                        self.t_dm, p["gu"].hl, False, ws=ws, key="r_o")
+            hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx, ws, "g_gu"), hx, p["gu"].m, p["gu"].sh, self.sig, self.t_ff,
+                                           p["down"].hl, False, ws=ws)
+            nxt = self.head.hl if head and l == len(L) - 1 else L[(l + 1) % len(L)]["qkv"].hl  # split for the next GEMM
+            x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(hh, ws, "g_down"), hh, s_, s0, p["down"].m, p["down"].sh, x, SAT,
+                                        self.t_dm, nxt, l == len(L) - 1 and not head,   # X: last layer only
+                                        ws=ws, key="r_down")
         cache.len = pos0 + T
+        if head:
+            return hx             # the LM head's input split (step: logits straight from it)
         return hx.X.view(B, T, -1).to(I64)
 
     def _forward_metal(self, x, cache, pos0, T, mm):
@@ -460,11 +477,11 @@ class IntModel:
         cache.len = pos0 + T
         return X.to(I64)          # = normalize(x, t_dm): fp32 holds these integers exactly
 
-    def _forward(self, tokens, cache):
+    def _forward(self, tokens, cache, head=False):
         """tokens int64 [B, T] at positions cache.len .. cache.len + T - 1. Returns the final normalized hidden state
         int64 [B, T, 1024] (the LM-head input) and appends K, V to the cache."""
         if self.attn == "fused":
-            return self._forward_fused(tokens, cache)
+            return self._forward_fused(tokens, cache, head)
         B, T = tokens.shape
         pos0 = cache.len
         assert pos0 + T <= cache.max_len <= self.cos.shape[0]
@@ -518,6 +535,11 @@ class IntModel:
         cache = cache or self.new_cache(tokens.shape[0], tokens.shape[1])
         return self.forward(tokens, cache), cache
 
-    def step(self, tokens, cache):
-        """tokens [B] -> int32 logits [B, V] for the next position."""
-        return self.logits(self.forward(tokens[:, None], cache)[:, 0])
+    def step(self, tokens, cache, reuse=False):
+        """tokens [B] -> int32 logits [B, V] for the next position. On the half path the last layer writes the LM head's
+        input split and the logits come straight from it (MK.logits_hx: no int64 / fp32 round trip, no split_x).
+        reuse: return the logits in a buffer that the next step overwrites (unzip loops that consume them at once)."""
+        h = self.forward(tokens[:, None], cache, head=self.half and self.metal)
+        if isinstance(h, torch.Tensor):
+            return self.logits(h[:, 0])
+        return MK.logits_hx(h, self.head.m, self.head.sh, self.__dict__.get("_ws"), reuse_out=reuse)

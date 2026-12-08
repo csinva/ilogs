@@ -1391,7 +1391,7 @@ def attn_decode(q, K, V, exp_att, Sx, M, S):
 _CNT = {}
 
 
-def attn_decode_nh(q, K, V, exp_att, Sx, M, S, t, hl):
+def attn_decode_nh(q, K, V, exp_att, Sx, M, S, t, hl, ws=None, key="att"):
     """normalize_h(attn_decode(q, K, V, exp_att, Sx, M, S).view(B, 2048), t, hl, want_x=False) in one launch:
     (HX, s, s0). The 8 head threadgroups of a row meet through a device counter (kept zeroed between calls)."""
     B = q.shape[0]
@@ -1399,10 +1399,10 @@ def attn_decode_nh(q, K, V, exp_att, Sx, M, S, t, hl):
     c = _CNT.get(str(dev))
     if c is None or c.numel() < B:
         c = _CNT[str(dev)] = torch.zeros(max(B, 256), dtype=torch.int32, device=dev)
-    out = torch.empty((B, 2048), dtype=torch.int64, device=dev)
-    hx = HX(B, hl, torch.empty((B, 2048), dtype=torch.float32, device=dev), dev, False)
-    s = torch.empty(B, dtype=torch.int64, device=dev)
-    s0 = torch.empty(B, dtype=torch.int64, device=dev)
+    out = _e(ws, key + ".out", (B, 2048), torch.int64, dev)
+    hx = HX(B, hl, _e(ws, key + ".X", (B, 2048), torch.float32, dev), dev, False, ws, key)
+    s = _e(ws, key + ".s", (B,), torch.int64, dev)
+    s0 = _e(ws, key + ".s0", (B,), torch.int64, dev)
     lib().attn_decode_nh(q.contiguous(), K, V, exp_att, out, K.shape[1], Sx, M, S, c, hx.X, s, s0, t, *hx.hs(),
                          threads=B * 8 * 512, group_size=512)
     return hx, s.view(B, 1), s0.view(B, 1)
@@ -1428,15 +1428,15 @@ def lin_u(acc, s, s0, m, sh):
 CDF_NB = 64      # blocks per row of the two-level search (cdf_bmax / cdf_bsum / cdf_find); <= CF_NB
 
 
-def _cdf2(lg, tab, w, off, tok, given):
+def _cdf2(lg, tab, w, off, tok, given, ws=None):
     lg = lg.contiguous()
     R, V = lg.shape
     BS = (V + CDF_NB - 1) // CDF_NB
     NB = (V + BS - 1) // BS
     d = lg.device
     bmax = getattr(lg, "_cdf_bmax", None)            # from logits_h (same blocks), else computed here
-    bsum = torch.empty((R, NB), dtype=torch.int64, device=d)
-    s, lo, hi = (torch.empty(R, dtype=torch.int64, device=d) for _ in range(3))
+    bsum = _e(ws, "cdf.bsum", (R, NB), torch.int64, d)
+    s, lo, hi = (_e(ws, "cdf." + k, (R,), torch.int64, d) for k in ("s", "lo", "hi"))
     L = lib()
     if bmax is None or bmax.shape != (R, NB):
         bmax = torch.empty((R, NB), dtype=torch.int32, device=d)
@@ -1467,10 +1467,26 @@ def logits_h(X, hl, m, sh):
     return out
 
 
-def cdf_search(lg, tab, w, off):
+def logits_hx(hx, m, sh, ws=None, reuse_out=False):
+    """logits_h for an HX already split for the LM head (the last layer's down epilogue with hl_out = head.hl).
+    reuse_out: the logits go to a workspace buffer that the next call overwrites (else a fresh tensor)."""
+    hl, M = hx.hl, hx.R
+    dev = hx.Xc.device
+    C = _gemm_h(hx.Xc, hl.wc, M, hl.N, hl.K2, split=False, ws=ws, key="g_head")[0]
+    N = hl.N
+    BS = (N + CDF_NB - 1) // CDF_NB
+    NB = (N + BS - 1) // BS
+    out = _e(ws if reuse_out else None, "head.out", (M, N), torch.int32, dev)
+    bmax = _e(ws if reuse_out else None, "head.bmax", (M, NB), torch.int32, dev)
+    lib().lin_n32_fix_bmax(C, m, sh, out, bmax, hx.lst, hx.lr, hl.wT, N, BS, threads=[NB * 256, M, 1], group_size=[256, 1, 1])
+    out._cdf_bmax = bmax
+    return out
+
+
+def cdf_search(lg, tab, w, off, ws=None):
     """xfast.search(lg, tab, w, off) for int32 logits [R, V] on MPS -> (s, lo, hi) int64 [R] (two-level: cdf_find)."""
     w, off = w.contiguous(), off.contiguous()
-    return _cdf2(lg, tab, w, off, w, 0)
+    return _cdf2(lg, tab, w, off, w, 0, ws)
 
 
 def cdf_search1(lg, tab, w, off):
@@ -1881,22 +1897,34 @@ def gemm_h(X, hl):
     return C.view(*shp[:-1], hl.N)
 
 
+def _e(ws, key, shape, dtype, dev):
+    """torch.empty, or with a workspace dict ws a buffer cached under (key, shape, dtype) and reused by every later call
+    with the same key (decode: a fresh MPS allocation per kernel call costs GPU time, ~5 us per call at 21 rows)."""
+    if ws is None:
+        return torch.empty(shape, dtype=dtype, device=dev)
+    k = (key, tuple(shape), dtype)
+    t = ws.get(k)
+    if t is None:
+        t = ws[k] = torch.empty(shape, dtype=dtype, device=dev)
+    return t
+
+
 class HX:
     """A half-GEMM input: X fp32 [R, K] (the normalized rows) and its split for one HalfLin: Xc half [R, K2], lst, lr."""
-    def __init__(self, R, hl, X, dev, want_x=True):
+    def __init__(self, R, hl, X, dev, want_x=True, ws=None, key=""):
         self.X, self.R, self.hl, self.want_x = X, R, hl, want_x   # want_x False: X is not written (only Xc is used)
-        self.Xc = torch.empty((R, hl.K2), dtype=torch.float16, device=dev)
-        self.lst = torch.empty((R, 4), dtype=torch.int32, device=dev)
-        self.lr = torch.empty((R, 3), dtype=torch.int32, device=dev)
+        self.Xc = _e(ws, key + ".Xc", (R, hl.K2), torch.float16, dev)
+        self.lst = _e(ws, key + ".lst", (R, 4), torch.int32, dev)
+        self.lr = _e(ws, key + ".lr", (R, 3), torch.int32, dev)
 
     def hs(self):
         return (self.Xc, self.lst, self.lr, self.hl.dpos, self.hl.hp_x if self.want_x else self.hl.hp)
 
 
-def gemm_hx(hx):
+def gemm_hx(hx, ws=None, key=""):
     """The half GEMM of an HX (no correction: the _h epilogues add it) -> fp32 split-K partials [ks, R, N]."""
     hl = hx.hl
-    return _gemm_h(hx.Xc, hl.wc, hx.R, hl.N, hl.K2)
+    return _gemm_h(hx.Xc, hl.wc, hx.R, hl.N, hl.K2, ws=ws, key=key)
 
 
 def _ksp(acc):
@@ -1904,7 +1932,7 @@ def _ksp(acc):
     return _prm((acc.shape[0], acc.shape[1] * acc.shape[2]), acc.device)
 
 
-def _gemm_h(A, B, M, N, K, split=True):
+def _gemm_h(A, B, M, N, K, split=True, ws=None, key=""):
     """A half [M, K] . B half [N, K]^T -> fp32 [ks, M, N] (ks = 1 unless split). Tiles and splits timed on the M5 Max
     with the weights of all 28 layers in turn (as in a forward; one layer's weights stay in the system cache): the
     N = 1024 Linears (o, down: K = 2048, 3072) have too few output tiles to stream their weights, so K is split in 8
@@ -1921,53 +1949,53 @@ def _gemm_h(A, B, M, N, K, split=True):
     Kc = (K + ks - 1) // ks
     Kc = (Kc + 31) // 32 * 32
     ks = (K + Kc - 1) // Kc
-    C = torch.empty((ks, M, N), dtype=torch.float32, device=A.device)
+    C = _e(ws, key + ".C", (ks, M, N), torch.float32, A.device)
     f(A, B, C, M, N, K, Kc, threads=[N // tn * 32 * sg, (M + tm - 1) // tm, ks], group_size=[32 * sg, 1, 1])
     return C
 
 
-def normalize_h(x, t, hl, want_x=True):
+def normalize_h(x, t, hl, want_x=True, ws=None, key="nh"):
     """normalize(x, t, f32=True) whose output is also split for the HalfLin hl: (HX, s, s0)."""
     d = x.shape[-1]
     xc = x.contiguous().view(-1, d)
     R = xc.shape[0]
-    hx = HX(R, hl, torch.empty(xc.shape, dtype=torch.float32, device=x.device), x.device, want_x)
-    s = torch.empty(R, dtype=torch.int64, device=x.device)
-    s0 = torch.empty(R, dtype=torch.int64, device=x.device)
+    hx = HX(R, hl, _e(ws, key + ".X", xc.shape, torch.float32, x.device), x.device, want_x, ws, key)
+    s = _e(ws, key + ".s", (R,), torch.int64, x.device)
+    s0 = _e(ws, key + ".s0", (R,), torch.int64, x.device)
     lib().normalize_rows_h(xc, hx.X, s, s0, _prm((d, t), x.device), *hx.hs(), threads=R * 256, group_size=256)
     return hx, s.view(R, 1), s0.view(R, 1)
 
 
-def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T):
+def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T, ws=None, key="qkv"):
     """qkv_fused for the gemm_hx output acc fp32 [ks, B T, 4096] of hx (adds the partials and clamped-entry terms)."""
-    q = torch.empty((B, T, 16, 128), dtype=torch.int64, device=acc.device)
+    q = _e(ws, key + ".q", (B, T, 16, 128), torch.int64, acc.device)
     lib().qkv_fused_h(acc, mul, sh, q, Kc, Vc, Gq, Gk, cos, sin, T, pos0, t, Kc.shape[1], vlim, hx.lst, hx.lr, hx.hl.wT, _ksp(acc),
                       B * T * 32, threads=(B * T * 32 + 7) // 8 * 256, group_size=256)
     return q
 
 
-def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out, want_x=True):
+def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out, want_x=True, ws=None, key="lurn"):
     """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""
     N = acc.shape[-1]
     R = acc.shape[1]
     assert N <= 1024 and acc.shape[-1] == N
-    xo = torch.empty(x.shape, dtype=torch.int64, device=acc.device)
-    ho = HX(R, hl_out, torch.empty((R, N), dtype=torch.float32, device=acc.device), acc.device, want_x)
-    sn = torch.empty(R, dtype=torch.int64, device=acc.device)
-    s0n = torch.empty(R, dtype=torch.int64, device=acc.device)
+    xo = _e(ws, key + ".xo", x.shape, torch.int64, acc.device)
+    ho = HX(R, hl_out, _e(ws, key + ".X", (R, N), torch.float32, acc.device), acc.device, want_x, ws, key)
+    sn = _e(ws, key + ".s", (R,), torch.int64, acc.device)
+    s0n = _e(ws, key + ".s0", (R,), torch.int64, acc.device)
     lib().lin_u_res_norm_h(acc, s, s0, mul, sh, x.contiguous(), xo, ho.X, sn, s0n, N, sat, t, hx.lst, hx.lr, hx.hl.wT,
                            *ho.hs(), _ksp(acc), threads=R * 256, group_size=256)
     return xo, ho
 
 
-def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out, want_x=True):
+def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out, want_x=True, ws=None, key="gu"):
     """gu_silu_norm for the gemm_hx output acc [R, 2F] of hx; output rows split for hl_out. (HX, s, s0)."""
     R, F = acc.shape[1], acc.shape[-1] // 2
     assert F <= 3072
-    h = torch.empty(1, dtype=torch.int64, device=acc.device)   # unused (h stays in threadgroup memory)
-    ho = HX(R, hl_out, torch.empty((R, F), dtype=torch.float32, device=acc.device), acc.device, want_x)
-    s = torch.empty(R, dtype=torch.int64, device=acc.device)
-    s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
+    h = _e(ws, key + ".h", (1,), torch.int64, acc.device)   # unused (h stays in threadgroup memory)
+    ho = HX(R, hl_out, _e(ws, key + ".X", (R, F), torch.float32, acc.device), acc.device, want_x, ws, key)
+    s = _e(ws, key + ".s", (R,), torch.int64, acc.device)
+    s0 = _e(ws, key + ".s0", (R,), torch.int64, acc.device)
     lib().gu_silu_norm_h(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT, *ho.hs(), _ksp(acc),
                          threads=R * 256, group_size=256)
     return ho, s.view(R, 1), s0.view(R, 1)

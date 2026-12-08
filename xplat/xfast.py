@@ -167,8 +167,8 @@ def _unzip_mps(model, streams, lens, batch, start, K):
         cur = torch.full((B,), start, dtype=I64, device=dev)
         toks = torch.zeros((B, T), dtype=I64, device=dev)
         for t in range(T):
-            lg = model.step(cur, cache)
-            s, lo, hi = K.cdf_search(lg, model.exp_cdf, w, off)
+            lg = model.step(cur, cache, reuse=True)
+            s, lo, hi = K.cdf_search(lg, model.exp_cdf, w, off, ws=model.__dict__.get("_ws"))
             K.rc_step(s, lo, hi, state, bad, b8, lens_t, t, toks, cur, start, w, off)
         if bool(bad.any()):
             raise ValueError("code outside the interval: wrong model or corrupt data")
