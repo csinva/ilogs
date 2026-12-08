@@ -2,7 +2,7 @@
 (data/agent_logs/results/v11/int_v2_test_vector.json from ilogs/finetune/intv2_ref.py): per-layer residual hashes, logits and
 CDF bounds must be equal; also times the forward against the int64 reference on CUDA. Writes
 data/benchmarks/results/v11_int/intv2_check.json."""
-import json, sys, time
+import json, os, sys, time
 from pathlib import Path
 import torch
 ROOT = Path(__file__).resolve().parents[2]
@@ -11,8 +11,10 @@ from ilogs.engine_intv2 import IntV2Cuda  # noqa: E402
 from ilogs.finetune.intv2_ref import IntV2, one_vector  # noqa: E402
 
 
+VEC = Path(os.environ.get("ILOGS_INTV2_VECTOR", ROOT / "data/agent_logs/results/v11/int_v2_test_vector.json"))  # test vector to check
+
 def main():
-    V = json.load(open(ROOT / "data/agent_logs/results/v11/int_v2_test_vector.json"))
+    V = json.load(open(VEC))
     m = IntV2Cuda(V["model"])
     res = {}
     for name in ("short", "long"):
@@ -30,7 +32,7 @@ def main():
         torch.cuda.synchronize(); t0 = time.time(); one_vector(r0, V[name]["tokens"]); torch.cuda.synchronize()
         res[name]["ref_seconds"] = time.time() - t0; print(name, "ref", res[name]["ref_seconds"], flush=True)
     o = ROOT / "data/benchmarks/results/v11_int"; o.mkdir(parents=True, exist_ok=True)
-    (o / "intv2_check.json").write_text(json.dumps(res, indent=1))
+    (o / ("intv2_check.json" if VEC.name == "int_v2_test_vector.json" else f"intv2_check_{VEC.stem}.json")).write_text(json.dumps(res, indent=1))
 
 
 
@@ -42,7 +44,7 @@ def step_check(cls="step"):
     if cls == "fast":
         from ilogs.engine_intv2_fused import IntV2Fast as IntV2Step  # noqa: F811
     from ilogs.finetune.intv2_ref import sha
-    V = json.load(open(ROOT / "data/agent_logs/results/v11/int_v2_test_vector.json"))
+    V = json.load(open(VEC))
     toks = torch.tensor(V["short"]["tokens"], device="cuda")
     B, T = toks.shape
     m = IntV2Step(V["model"], slots=B, max_len=T + 8)
@@ -71,7 +73,7 @@ def head_check():
     """The split-int8 LM head (engine_intv2_fused.head_logits) against the reference logits hash, and its time."""
     from ilogs.engine_intv2_fused import head_init, head_logits
     from ilogs.finetune.intv2_ref import sha
-    V = json.load(open(ROOT / "data/agent_logs/results/v11/int_v2_test_vector.json"))
+    V = json.load(open(VEC))
     m = IntV2Cuda(V["model"])
     head_init(m)
     x = m.forward(torch.tensor(V["short"]["tokens"], device="cuda")).reshape(-1, 1024)

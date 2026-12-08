@@ -224,6 +224,42 @@ def tab_intv2(n_tab):
             f'<tbody>{rows}</tbody></table>')
 
 
+def tab_v12(n_tab):
+    """ilogs-gpu-v12 (int-v2 of the 20-layer model) against v11 on the H100, same job, plus the H100 -> Mac round trip."""
+    V = _loadp("v12_int")
+    rows, gr, gz, gu = "", [], [], []
+    for part, name in PARTS[:3]:
+        a, b = V.get((part, 8192, "v12int")), V.get((part, 8192, "v11plain"))
+        if not (a and b):
+            continue
+        ra, rb = _ratio(a), _ratio(b)
+        za, zb, ua, ub = a["batch"]["zip_s"], b["batch"]["zip_s"], a["batch"]["unzip_s"], b["batch"]["unzip_s"]
+        gr.append(ra / rb); gz.append(za / zb); gu.append(ua / ub)
+        ok = "yes" if a["batch"]["roundtrip"] and b["batch"]["roundtrip"] else "<b>no</b>"
+        rows += (f"<tr><td>{name}</td><td>{rb:.3f}</td><td>{ra:.3f} {_dd(ra, rb, '{:+.2f}%')}</td><td>{zb:.1f}</td><td>{za:.1f} ({za / zb:.2f}x)</td>"
+                 f"<td>{ub:.1f}</td><td>{ua:.1f} ({ua / ub:.2f}x)</td><td>{ok}</td></tr>")
+    if not rows:
+        return ""
+    import numpy as np
+    g = lambda xs: float(np.exp(np.log(xs).mean()))  # noqa: E731
+    rows += (f'<tr class=mean><td colspan=2>geometric mean</td><td><span class="dd {"pos" if g(gr) > 1 else "neg"}">({100 * (g(gr) - 1):+.2f}%)</span></td>'
+             f'<td></td><td>({g(gz):.2f}x)</td><td></td><td>({g(gu):.2f}x)</td><td></td></tr>')
+    X = ""
+    fz, fu = os.path.join(RES, "v12_int", "xdevice_zip_h100.json"), os.path.join(RES, "v12_int", "xdevice_unzip_mac.json")
+    if os.path.exists(fz) and os.path.exists(fu):
+        Z, U = json.load(open(fz)), json.load(open(fu))
+        X = (f" Across devices: {len(Z['tokens'])} tokens of an OpenSSH log zipped on the H100 (ratio {Z['ratio']:.2f}, engine equal to "
+             f"the int64 reference: {'yes' if Z['engine_equals_reference'] else 'no'}) unzip on an Apple M5 Max CPU to the same tokens "
+             f"({'exact' if U['roundtrip'] else 'NOT exact'}, {U['s']:.1f} s).")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> ilogs-gpu-v12, the integer version: ilogs-int-v2-l20h (v11&rsquo;s '
+            'model healed 5,000 more steps with integer QAT on a fresh sample of the mix, then converted to int-v2) on the int-v2 '
+            'coder, against ilogs-gpu-v11 (FP8 engine) in the same job. 1 MB parts (code: held-out 4 MB), all inputs, 8,192-token '
+            'segments, no speculation. Ratio with the change from v11 (blue: better); zip and unzip in wall seconds on one H100 '
+            'with the multiple of v11&rsquo;s time (above 1 = slower).' + X + ' Job 2665281.</caption>'
+            '<thead><tr><th>part</th><th>v11 ratio</th><th>v12 ratio</th><th>v11 zip</th><th>v12 zip</th><th>v11 unzip</th>'
+            f'<th>v12 unzip</th><th>round trip</th></tr></thead><tbody>{rows}</tbody></table>')
+
+
 def xdevice():
     """Sentence on the H100 -> Mac round trip (results/v11_intv2/xdevice_*.json, mac_check.json)."""
     fz, fu, fm = (os.path.join(RES, "v11_intv2", n) for n in ("xdevice_zip_h100.json", "xdevice_unzip_mac_kv.json", "mac_check.json"))
@@ -250,6 +286,15 @@ def _e9():
     return ", ".join(f"{names.get(r['set'], r['set'])} {r['pct8k']:+.1f}% / {r['pct32k']:+.1f}%" for r in G["rows"])
 
 
+def summary_v12():
+    V = _loadp("v12_int")
+    r = [_ratio(V[(p, 8192, "v12int")]) / _ratio(V[(p, 8192, "v11plain")]) for p, _ in PARTS[:3] if (p, 8192, "v12int") in V and (p, 8192, "v11plain") in V]
+    if not r:
+        return ""
+    return (f"<b>ilogs-gpu-v12</b> is the first integer version: its files decode bit for bit on a MacBook as on the H100, at "
+            f"v11&rsquo;s ratio (within {100 * max(abs(x - 1) for x in r):.2f}%, <a href=\"#sec-10-3\">Sec. 10.3</a>) and 1.11x to 1.19x its unzip time. ")
+
+
 def summary():
     """One sentence for the report's summary box (empty until v11's benchmark exists)."""
     V = _loadp("v11_full")
@@ -269,8 +314,8 @@ def summary():
 
 
 def section(n0):
-    """HTML of Sec. 10.3; tables n0 .. n0 + 4."""
-    t_v11, t_ia, t_iv, t_gkv, t_dr = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
+    """HTML of Sec. 10.3; tables n0 .. n0 + 5."""
+    t_v11, t_ia, t_iv, t_v12, t_gkv, t_dr = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5
     G = _load("v11_gkv")
     sp = lambda s, t: G[(s, "gkv8_s0")]["batch"]["unzip_s"] / G[(s, t)]["batch"]["unzip_s"] if (s, t) in G and (s, "gkv8_s0") in G else float("nan")  # noqa: E731
     return f"""<h3 id=sec-10-3>10.3 ilogs-gpu-v11 and engine work toward v12</h3>
@@ -299,6 +344,11 @@ same bits come out on any hardware with int8 and int32 arithmetic, which floatin
 Macs. Next: an int-v2 QAT heal of v11&rsquo;s model (about 1.5 node-hours, running), then the coder on Metal.</p>
 {tab_intv2(t_iv)}
 {xdevice()}
+<p><b>ilogs-gpu-v12, the integer version</b> (<a href="#tab-{t_v12}">Table {t_v12}</a>). The finetune session healed v11&rsquo;s
+model 5,000 more steps with integer QAT (1.1 node-hours) and converted it to int-v2 (ilogs-int-v2-l20h). On the engine it codes
+within 0.07% of v11&rsquo;s ratio, so the integer format now costs nothing in ratio; unzip takes 1.11x to 1.19x v11&rsquo;s time and
+zip about 1.5x. v12 is the first version whose files decode bit for bit on another kind of machine.</p>
+{tab_v12(t_v12)}
 <p><b>Fewer KV heads in the global layers</b> (<a href="#tab-{t_gkv}">Table {t_gkv}</a>). In v10 the 4 global layers read most
 of the KV bytes of a long-context step. With their K/V pooled to 2 heads (a stand-in for timing), unzip is {sp(8192, "gkv2f_s0"):.2f}x faster at
 8,192-token segments and {sp(32768, "gkv2fc2048_s0"):.2f}x at 32,768 (1 head: {sp(8192, "gkv1f_s0"):.2f}x and {sp(32768, "gkv1fc2048_s0"):.2f}x), with exact

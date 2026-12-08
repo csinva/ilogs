@@ -1,0 +1,20 @@
+{
+ "short": {
+  "layers_equal": 20,
+  "layers": 20,
+  "first_diff": null,
+  "logits_equal": true,
+  "bounds_equal": true,
+  "seconds": 2.6842825412750244,
+  "ref_seconds": 0.6407883167266846
+ },
+ "long": {
+  "layers_equal": 20,
+  "layers": 20,
+  "first_diff": null,
+  "logits_equal": true,
+  "bounds_equal": true,
+  "seconds": 3.0860724449157715,
+  "ref_seconds": 3.152827262878418
+ }
+}

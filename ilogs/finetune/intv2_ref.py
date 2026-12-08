@@ -431,15 +431,20 @@ def evaluate(a):
     intfmt.STATE["scales"] = [dict(kc8=intfmt.pow2(z(s["kc"]), 127), qc16=intfmt.pow2(z(s["qc"]), 32767), v8=intfmt.pow2(z(s["v"]).float(), 127))
                               for s in m.meta["stats"]]
     FULL = {"kc8", "qc16", "v8", "ppoly", "x8", "a8", "d8"}
+    rm = None
+    if a.ref_float:  # another float checkpoint to compare with (e.g. the model the QAT run started from)
+        rm = Q.load(a.ref_float, 0, 0, dev, attn="fa4")
+        for i, layer in enumerate(rm.layers):
+            layer._li = i
     sets = json.loads(HE.SETS.read_text())["sets"]
     res = dict(int_model=a.model, int_sha256=file_sha256(a.model), float_model=a.src, docs_per_set=a.docs, segs_per_doc=a.segs,
-               sim="intfmt " + "+".join(sorted(FULL)) + " with the int model's calibration", sets={})
+               sim="intfmt " + "+".join(sorted(FULL)) + " with the int model's calibration", **(dict(ref_float=a.ref_float) if a.ref_float else {}), sets={})
     with torch.no_grad():
         for name, v in sets.items():
             segs = []
             for _, tx in HE.read_docs(v["docs"][:a.docs]):
                 segs += HE.units_of(tok, [tx])[0][:a.segs]
-            bi = bf = bs = n = 0.0
+            bi = bf = bs = br = n = 0.0
             t0 = time.time()
             for s in segs:
                 s = np.asarray(s, np.int64)
@@ -451,21 +456,25 @@ def evaluate(a):
                     bi += float(-(torch.log2((hi - lo).double()) - 30).sum())
                 pos = torch.arange(T, device=dev)[None]
                 mask = fm.make_mask(torch.zeros(1, T, dtype=torch.int32, device=dev), T, pos)
-                for fmt in (set(), FULL):
+                for mod, fmt in ((fm, set()), (fm, FULL)) + (((rm, set()),) if rm is not None else ()):
                     intfmt.STATE["fmt"] = fmt
-                    h = fm.hidden(ids[None, :T], pos, mask)[0]
+                    h = mod.hidden(ids[None, :T], pos, mask)[0]
                     b = 0.0
                     for c in range(0, T, 1024):
-                        lp = torch.log_softmax(h[c:c + 1024].float() @ fm.embed.float().T, -1)
+                        lp = torch.log_softmax(h[c:c + 1024].float() @ mod.embed.float().T, -1)
                         b += float(-lp.gather(1, ids[c + 1:c + 1 + lp.shape[0], None]).sum()) / math.log(2)
-                    if fmt:
+                    if mod is rm:
+                        br += b
+                    elif fmt:
                         bs += b
                     else:
                         bf += b
                 n += T
             res["sets"][name] = dict(tokens=int(n), segments=len(segs), int_bits_per_token=round(bi / n, 5), sim_bits_per_token=round(bs / n, 5),
                                      float_bits_per_token=round(bf / n, 5), int_vs_sim_pct=round(100 * (bi / bs - 1), 4),
-                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), sim_vs_float_pct=round(100 * (bs / bf - 1), 4), seconds=round(time.time() - t0))
+                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), sim_vs_float_pct=round(100 * (bs / bf - 1), 4),
+                                     **(dict(ref_float_bits_per_token=round(br / n, 5), int_vs_ref_float_pct=round(100 * (bi / br - 1), 4)) if rm is not None else {}),
+                                     seconds=round(time.time() - t0))
             print(name, res["sets"][name], flush=True)
             json.dump(res, open(a.out, "w"), indent=1)
 
@@ -477,6 +486,7 @@ def main():
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
     e = sub.add_parser("eval"); e.add_argument("--model", required=True); e.add_argument("--src", required=True); e.add_argument("--out", required=True)
+    e.add_argument("--ref-float", default=None, help="a second float checkpoint to compare the integer bits with")
     e.add_argument("--docs", type=int, default=3); e.add_argument("--segs", type=int, default=2)
     a = ap.parse_args()
     dict(build=build, vector=vector, evaluate=evaluate, eval=evaluate)[a.cmd](a)

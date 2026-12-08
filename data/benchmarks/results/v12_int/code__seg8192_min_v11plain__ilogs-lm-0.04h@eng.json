@@ -1,0 +1,122 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "v11plain",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 4,
+  "tokens": 3998944
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "code_numpy.py.txt",
+  "code_sympy.py.txt",
+  "code_pandas.py.txt",
+  "code_networkx.py.txt"
+ ],
+ "part": "code",
+ "set": "code_long-4m",
+ "size": "ho4m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.04h",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.04h",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.262179374694824,
+ "slurm_job": "2665281",
+ "files": {
+  "code_numpy.py.txt": {
+   "bytes": 3684588,
+   "coded_bytes": 3684588,
+   "minified": false,
+   "tokens": 972949,
+   "sha256": "6842fb4ffda18b1aa502a5973093afcc7d44a8e91977cfa4f13598bad82d9f47",
+   "segments": 110,
+   "zipped": 211489,
+   "ratio": 17.422125973454886,
+   "roundtrip": true
+  },
+  "code_sympy.py.txt": {
+   "bytes": 3999965,
+   "coded_bytes": 3999965,
+   "minified": false,
+   "tokens": 1056686,
+   "sha256": "644ac5b14fa5ee8d6f423e0a9a1f2085e9f77c56688fe5a9c54bc6e6128c281b",
+   "segments": 129,
+   "zipped": 227193,
+   "ratio": 17.606022192585158,
+   "roundtrip": true
+  },
+  "code_pandas.py.txt": {
+   "bytes": 3999957,
+   "coded_bytes": 3999957,
+   "minified": false,
+   "tokens": 954085,
+   "sha256": "c26ce6482d16c1d677e2e9f46a6ad8a710b299c09bed4ae8f57967bdb28c23c8",
+   "segments": 109,
+   "zipped": 211951,
+   "ratio": 18.872083641973852,
+   "roundtrip": true
+  },
+  "code_networkx.py.txt": {
+   "bytes": 3999960,
+   "coded_bytes": 3999960,
+   "minified": false,
+   "tokens": 1015224,
+   "sha256": "4d7573644201caa5724297a67955b9e82b4e2e9caece23765e54e83727632d36",
+   "segments": 114,
+   "zipped": 207707,
+   "ratio": 19.257704362395106,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 4,
+  "tokens": 3998944,
+  "segments": 462,
+  "zip_s": 34.303040504455566,
+  "unzip_s": 140.3737473487854,
+  "zip_tok_per_s": 116576.95473031272,
+  "unzip_tok_per_s": 28487.833911449692,
+  "zip_mfu": 0.14144827672029855,
+  "unzip_mfu": 0.03456562254169831,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 24.257176399230957,
+  "unzip_gpu_s": 139.0414068698883,
+  "unzip_steps": 16384,
+  "slots": 359
+ }
+}
