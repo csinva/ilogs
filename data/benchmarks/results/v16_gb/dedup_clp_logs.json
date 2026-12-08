@@ -1,0 +1,50 @@
+{
+ "set": "clp_logs",
+ "docs": 16,
+ "bytes": 1084909340,
+ "tokens": 484085710,
+ "S": 32768,
+ "m_near": 128,
+ "runs": {
+  "16": {
+   "per_doc_residual": 0.0659,
+   "gb_residual": 0.0458,
+   "gb_copies": 11627068,
+   "gb_copy_bytes": 29903610,
+   "per_doc_s": 16.3,
+   "gb_s": 17.2
+  },
+  "24": {
+   "per_doc_residual": 0.1002,
+   "gb_residual": 0.0817,
+   "gb_copies": 9315432,
+   "gb_copy_bytes": 25426785,
+   "per_doc_s": 17.0,
+   "gb_s": 17.5
+  },
+  "32": {
+   "per_doc_residual": 0.1681,
+   "gb_residual": 0.1352,
+   "gb_copies": 8056055,
+   "gb_copy_bytes": 23483854,
+   "per_doc_s": 17.6,
+   "gb_s": 18.9
+  },
+  "48": {
+   "per_doc_residual": 0.293,
+   "gb_residual": 0.2674,
+   "gb_copies": 5062357,
+   "gb_copy_bytes": 17437721,
+   "per_doc_s": 19.4,
+   "gb_s": 20.5
+  },
+  "64": {
+   "per_doc_residual": 0.3867,
+   "gb_residual": 0.374,
+   "gb_copies": 3502006,
+   "gb_copy_bytes": 12653865,
+   "per_doc_s": 20.5,
+   "gb_s": 21.6
+  }
+ }
+}
