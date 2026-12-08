@@ -83,7 +83,10 @@ def outdir(a):
 
 
 def load_model(device):
-    return IntModel(device, path=os.path.join(xzip.model_dir(), "model.safetensors"))
+    import selfcheck
+    m = IntModel(device, path=os.path.join(xzip.model_dir(), "model.safetensors"))
+    selfcheck.ensure(m)                               # raise rather than fall back: a bench measures one path
+    return m
 
 
 def sha(b):

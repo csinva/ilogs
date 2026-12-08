@@ -1401,7 +1401,9 @@ _LIB = None
 
 
 def enabled(dev):
-    return torch.device(dev).type == "mps" and os.environ.get("XPLAT_METAL", "1") != "0"
+    """Apple-silicon GPUs only: the kernels assume 32-wide simdgroups (an Intel Mac's AMD GPU also reports MPS)."""
+    import platform
+    return torch.device(dev).type == "mps" and os.environ.get("XPLAT_METAL", "1") != "0" and platform.machine() == "arm64"
 
 
 def lib():

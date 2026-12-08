@@ -86,7 +86,7 @@ def test_model(device, nbytes=1500, S=128):
     text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "t8k.txt"), "rb").read()[:nbytes]
     text = text.decode("utf-8", "ignore").encode()
     blob = xzip.compress(text, m, S)
-    _, lens, streams = xzip._parse(blob)
+    _, lens, streams, _ = xzip._parse(blob)
     t0 = time.time(); a = xzip.unzip_tokens_ref(m, streams, lens, S); t1 = time.time()
     b = xfast.unzip_tokens(m, streams, lens, S); t2 = time.time()
     assert a == b, "tokens differ"
