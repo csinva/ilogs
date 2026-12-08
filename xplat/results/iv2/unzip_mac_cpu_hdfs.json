@@ -1,0 +1,35 @@
+{
+ "device": "cpu",
+ "metal": false,
+ "batch": 64,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 1,
+  "coded_tokens": 5603,
+  "s": 511.31,
+  "tokens_per_s": 11.0,
+  "path": "torch",
+  "selfcheck_s": 12.223896026611328,
+  "load_s": 12.57,
+  "selfcheck_pct": 2.39,
+  "batches": [
+   {
+    "rows": 1,
+    "steps": 5603,
+    "tokens": 5603,
+    "s": 511.28
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "HDFS_2k.log.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 9.7561,
+   "tokens": 5603,
+   "coded_tokens": 5603,
+   "segments": 1
+  }
+ ]
+}

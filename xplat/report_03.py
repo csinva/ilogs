@@ -396,6 +396,148 @@ def cost_html(costs, b):
 
 
 # ---------------------------------------------------------------------------------------------- page
+IV2 = os.path.join(HERE, "results", "iv2")
+
+
+def iv2_load():
+    """The int-v2 (ilogs-gpu-v12) Mac decoder runs: xplat/results/iv2/*.json (missing files drop their rows)."""
+    def j(*p):
+        f = os.path.join(IV2, *p)
+        return json.load(open(f)) if os.path.exists(f) else None
+    small, large = j("v12_blobs", "index.json"), j("large", "v12_large_index.json")
+    runs = [  # (set, label, file)
+        ("small", "CPU (torch integer path), HDFS 10 KB only", "unzip_mac_cpu_hdfs.json"),
+        ("small", "GPU lockstep, fp32 GEMMs, torch head", "unzip_mac_v1.json"),
+        ("small", "GPU lockstep, fp16 GEMMs, fused head + CDF + search", "unzip_mac_v2.json"),
+        ("small", "GPU slots, no drafts", "unzip_mac_rows_spec0.json"),
+        ("small", "GPU slots, 3 drafts", "unzip_mac_rows_spec3.json"),
+        ("small", "GPU slots, 3 drafts, real drafts only", "unzip_mac_rows_spec3_real.json"),
+        ("small", "GPU slots, up to 3 drafts, adaptive (128 slots)", "unzip_mac_rows_spec3_adapt.json"),
+        ("large", "GPU slots, no drafts (128 slots)", "large/unzip_mac_s0_b128.json"),
+        ("large", "GPU slots, no drafts (256 slots)", "large/unzip_mac_s0_b256.json"),
+        ("large", "GPU slots, up to 3 drafts, adaptive (128 slots)", "large/unzip_mac_s3adapt_b128.json"),
+    ]
+    rows = [(st, lab, j(f)) for st, lab, f in runs]
+    return dict(small=small, large=large, rows=[r for r in rows if r[2]], speed=j("metal_speed_v1.json"))
+
+
+def tab_iv2(v):
+    """Table 9: v12 files from the H100 decoded on the Mac, tokens / s per decoder mode."""
+    sets = {"small": v["small"], "large": v["large"]}
+    desc = {"small": "Small set: 10 files of 10 and 100 KB",
+            "large": "Large set: 10 whole files, 1.43 MB"}
+    tr = []
+    for st, idx in sets.items():
+        if not idx:
+            continue
+        toks = next((r[2]["summary"]["coded_tokens"] for r in v["rows"] if r[0] == st and r[2]["summary"].get("files", 0) > 1), None)
+        h100 = toks / idx["unzip_s"] if toks else None
+        rb = sum(f["raw_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
+        tr.append(f"<tr class=sep><td colspan=6 style='white-space:normal'><b>{desc[st]}</b>: ratio {rb / bb:.2f}, "
+                  f"{toks or 0:,} coded tokens</td></tr>")
+        tr.append(f"<tr class=ref><td>H100 (CUDA, ilogs-gpu-v12, one job: zip {idx['zip_s']:.1f} s)</td><td>{idx['unzip_s']:.1f}</td>"
+                  f"<td>{h100:,.0f}</td><td></td><td></td><td></td></tr>" if h100 else "")
+        for s2, lab, r in v["rows"]:
+            if s2 != st:
+                continue
+            sm = r["summary"]; bt = sm["batches"][0]
+            ok = all(f["ok"] for f in r["files"]) if isinstance(r["files"], list) else True
+            rows = bt.get("rows"); steps = bt.get("steps")
+            per_row = f"{bt['tokens'] / rows:.2f}" if rows and "spec" in bt else ""
+            tr.append(f"<tr><td>{lab}</td><td>{sm['s']:.1f}</td><td>{sm['tokens_per_s']:,.0f}</td><td>{steps:,}</td>"
+                      f"<td>{per_row}</td><td>{ok_mark(ok, sm.get('files'))}</td></tr>")
+    return ("<div class=wide><table id=tab-9><caption><b>Table 9.</b> Unzip of ilogs-gpu-v12 files made on the H100, on the Mac "
+            "(M-series GPU, Metal, torch 2.15) by <code>xplat/iv2_unzip.py</code>: wall time of the decode loop in seconds (model "
+            "load and the self-check excluded, one run each), coded tokens per second, decode steps, and tokens per verified row "
+            "(drafting only). Shaded: the H100 unzip of the same files in the job that made them (one process, startup included). "
+            "<i>Lockstep</i>: all segments advance together; <i>slots</i>: each segment has a cache slot, refilled as segments end "
+            "(64 slots unless stated); <i>drafts</i>: n-gram drafts verified per step as ilogs v13 does. Exact: every file's "
+            "bytes equal the original (sha256); all files also round-trip on the H100. Small set: HDFS, Apache, PairLogs (Cursor), "
+            "SWE-chat (Codex) and enwik8_0 cut to 10 and 100 KB; large set: enwik8_1 to 7, Linux, OpenSSH and HDFS (Loghub 2k), whole "
+            "(<code>xplat/iv2_make_v12.py</code>, minified as the v12 bench does).</caption>"
+            "<thead><tr><th>Decoder</th><th>s</th><th>tokens/s</th><th>steps</th><th>tok/row</th><th>exact</th></tr></thead><tbody>"
+            + "".join(tr) + "</tbody></table></div>")
+
+
+def ok_mark(ok, n):
+    return f"{n} of {n}" if ok else "<b class=neg>no</b>"
+
+
+def tab_iv2_speed(v):
+    """Table 10: one Metal decode step against batch size."""
+    sp = v["speed"]
+    if not sp:
+        return ""
+    res = sp["res"]
+    Bs = sorted({int(k.split("_B")[1]) for k in res})
+    tr = []
+    for B in Bs:
+        a, h = res.get(f"fp32_B{B}"), res.get(f"fp16_B{B}")
+        d = (h["tok_s"] / a["tok_s"] - 1) * 100 if a and h else None
+        tr.append(f"<tr><td>{B}</td><td>{a['ms']:.1f}</td><td>{a['tok_s']:,.0f}</td><td>{h['ms']:.1f}</td>"
+                  f"<td>{h['tok_s']:,.0f} " + (f"<span class='dd {'pos' if d > 0 else 'neg'}'>({d:+.0f}%)</span>" if d is not None else "")
+                  + "</td></tr>")
+    return (f"<table id=tab-10><caption><b>Table 10.</b> One Metal decode step of the int-v2 model on the Mac GPU "
+            f"(<code>xplat/probes/iv2_metal_speed.py</code>): B rows at position {sp['P']:,} (all 20 layers, the head and the fused "
+            f"CDF + search kernel), median of {sp['N']} steps, with the int8 GEMMs run in fp32 or in fp16 (both exact: products of int8 "
+            f"summed over at most 1,024 terms). In parentheses: tokens / s of fp16 against fp32.</caption>"
+            "<thead><tr><th>B</th><th>fp32 ms</th><th>fp32 tok/s</th><th>fp16 ms</th><th>fp16 tok/s</th></tr></thead><tbody>"
+            + "".join(tr) + "</tbody></table>")
+
+
+def iv2_summary(v):
+    l = [r[2]["summary"]["tokens_per_s"] for r in v["rows"] if r[0] == "large"]
+    if not l or not v["large"]:
+        return ""
+    toks = v["rows"][[r[0] for r in v["rows"]].index("large")][2]["summary"]["coded_tokens"]
+    return (f"Files zipped on the H100 by ilogs-gpu-v12 (integer model int-v2) unzip exactly on the Mac GPU at up to {max(l):,.0f} "
+            f"tokens/s on 1.43 MB of text, against {toks / v['large']['unzip_s']:,.0f} on the H100, with a load-time self-check "
+            f"costing about 0.25% (<a href=#sec-6>Sec. 6</a>). ")
+
+
+def iv2_html(v):
+    if not v["rows"]:
+        return ""
+    get = lambda f: next((r[2]["summary"] for r in v["rows"] if r[1] == f), None)  # noqa: E731
+    best_s = max((r[2]["summary"]["tokens_per_s"] for r in v["rows"] if r[0] == "small"), default=0)
+    best_l = max((r[2]["summary"]["tokens_per_s"] for r in v["rows"] if r[0] == "large"), default=0)
+    sc = [r[2]["summary"]["selfcheck_pct"] for r in v["rows"] if r[2]["summary"].get("selfcheck_pct") and r[2]["summary"].get("path") == "metal"]
+    scs = [r[2]["summary"]["selfcheck_s"] for r in v["rows"] if r[2]["summary"].get("selfcheck_pct") and r[2]["summary"].get("path") == "metal"]
+    cpu = next((r[2]["summary"] for r in v["rows"] if r[2]["summary"].get("path") == "torch" and r[2].get("device") == "cpu"), None)
+    cpu_txt = (f" On the CPU path the self-check takes {cpu['selfcheck_s']:.0f} s, {cpu['selfcheck_pct']:.1f}% of the one-file "
+               f"decode in <a href=#tab-9>Table 9</a>." if cpu else "")
+    return f"""
+<h2 id=sec-6>6. Addendum: ilogs-gpu-v12 files on the Mac (int-v2)</h2>
+<p>ilogs-gpu-v12 (report 01b) codes with an integer model of its own, int-v2 (<code>ilogs/finetune/intv2_ref.py</code>: int8
+weights and activations, integer attention and CDF, windowed layers), so a file zipped on the H100 can be unzipped anywhere that
+reproduces the integers. <code>xplat/iv2.py</code> runs int-v2 in torch on any device (exact fp32 GEMMs in K chunks of 1,024,
+integer ops elsewhere), and <code>xplat/iv2_metal.py</code> runs a decode step in Metal kernels: int8 GEMMs in fp16 or fp32, fused
+norm, q/k gain and RoPE, int8 KV cache with rings for the windowed layers, integer attention, and one kernel per row for the head
+requant, CDF and the symbol search. The range coder stays on the CPU (<code>ilogs/native</code> range.c); the GPU searches the
+symbol from b<sup>*</sup>, the largest coder value whose scaled position is below the code value, computed on the CPU in float64,
+so the GPU needs no float64. All 20 layer hashes, logits and CDF bounds equal the int64 reference on the Mac CPU, MPS and Metal paths
+(test vector of 4 rows plus a 1,536-step row through the rings).</p>
+<p>Every file in <a href=#tab-9>Table 9</a> decodes to the original bytes on the Mac. The best Mac speed is {best_s:,.0f} tokens/s on
+the small set and {best_l:,.0f} on the large one; <a href=#tab-10>Table 10</a> shows why the large set is faster: a step costs
+18 ms at B = 1 and 94 ms at B = 256, so throughput follows the number of segments decoding at once (24 and about 68 here, with 8,192-token
+segments). Drafting (verify rows, as ilogs v13) does not pay on the Mac with these files: every segment is full length, so the step
+count is set by the stream that accepts the fewest drafts (7,947 of 8,192 steps on the large set), while each verify row costs GPU
+time.</p>
+<p><b>Guards.</b> The decoder cannot detect a device that computes different integers: the search always lands in some interval, and
+the range coder's check only catches a disagreement between the GPU search and the CPU arithmetic. So before decoding,
+<code>xplat/iv2_selfcheck.py</code> runs 4 rows &times; 40 decode steps of the test vector through the exact path that will decode
+(Metal, torch MPS or CPU) and compares the (symbol, lo, hi) hash with the int64 reference; it falls back to the next path on a mismatch
+and caches the result per (machine, OS, torch, device, code). On the Metal path it takes {min(scs):.1f} s, {min(sc):.2f}&ndash;{max(sc):.2f}% of the
+unzip time in <a href=#tab-9>Table 9</a>.{cpu_txt} A per-file sha256 of the decoded bytes, adopted for the v14 container trailer, costs about
+0.001% (3.3 GB/s on the Mac CPU; zlib CRC32 runs at 43 GB/s).</p>
+{tab_iv2(v)}
+{tab_iv2_speed(v)}
+<p><b>Next</b>: the int-v3 model of v14 (vocabulary 110,760, int8 head, static power-of-two activation steps) once its integer
+reference exists; the fused head kernel is already exact at vocabulary 110,760 (<code>xplat/probes/iv2_vocab.py</code>). With uncapped
+global layers and 64K to 128K-token segments a slot needs about 1 GB of int8 KV at 128K, which bounds the slot count on the Mac.</p>
+"""
+
+
 def render(b, refs, ri, rt, costs, sp):
     tz = subprocess.run(["date", "+%Y-%m-%d %H:%M"], capture_output=True, text=True, env={**os.environ, "TZ": "America/New_York"}).stdout.strip()
     have = [d for d, _ in DEVS if b[d]["env"]]
@@ -430,6 +572,7 @@ def render(b, refs, ri, rt, costs, sp):
                   f"unzip step at batch 64 from {sp['steps'][0]['mps_ms']:.0f} to {sp['steps'][-1]['mps_ms']:.0f} ms "
                   f"({64000 / sp['steps'][-1]['mps_ms']:,.0f} tokens/s) and a Mac CPU step from {cpu_steps[0]['cpu_ms']:.0f} to "
                   f"{cpu_steps[-1]['cpu_ms']:.0f} ms, with the same bits (<a href=#fig-2>Fig. 2</a>){v2txt}. ")
+               + iv2_summary(iv2_load())
                + f"Generated {tz} ET.")
     gem = tab_gemm(b)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -553,6 +696,8 @@ about 4.5 ms to read the weights and the KV cache once; the rest is the latency 
 <li><b>Ratio</b>: longer segments once steps are cheap, and the deterministic CPU preprocessing of ilogs (minify, hoist, dedup).</li>
 </ul>
 
+{iv2_html(iv2_load())}
+
 {cost_html(costs, b)}
 
 <details class=more><summary>Reproducibility</summary>
@@ -572,6 +717,10 @@ for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac -
 ../venv/bin/python xplat/prof_fast.py mps 64 128; ../venv/bin/python xplat/prof_fast.py cpu 64   # Fig. 2 (xplat/results/speed_mps_b64.json)
 # after committing every machine's xplat/results/bench/: bench_xplat.py cross on each, then
 python3 xplat/report_03.py      # this page + reports/index.html
+# Sec. 6 (int-v2, ilogs-gpu-v12 files): on Linux, sbatch xplat/scripts/iv2_v12.sbatch and xplat/scripts/iv2_v12_large.sbatch (1 H100);
+# copy the .lpv1 files to the Mac, then there (nat = ilogs/native built from main):
+python xplat/iv2_unzip.py --native nat --model l20h/model.safetensors --tokenizer tokenizer.json --blobs v12_blobs --batch 64 [--spec 0|3] --out x.json
+python xplat/probes/iv2_metal_speed.py l20h/model.safetensors 1,16,64,128,256 1100 8 metal_speed.json
 </pre>
 <p>Prompt for a coding agent: "In the ilogs repo, branch xplat, build a compressor whose output is bit-identical on Linux and Mac, CPU, CUDA
 and MPS, for Qwen3-0.6B-Base: convert the model to integers (fp32 GEMMs with ||x||&middot;||w|| &le; 2^24, int64 for everything else,
