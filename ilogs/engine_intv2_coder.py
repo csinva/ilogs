@@ -103,3 +103,97 @@ def decode_int(lg, width, position):
 def install(vc):
     vc.bounds_rows_block = bounds_int
     vc.decode_rows_block = decode_int
+
+
+# ------------------------------------------------------------ fused CDF (same integers, no [rows, V] weight tensor)
+import triton  # noqa: E402
+import triton.language as tl  # noqa: E402
+
+
+@triton.jit
+def _iblk(LG, MX, TAB, PB, V, NT, sl, nb, BLK: tl.constexpr):
+    r = tl.program_id(0).to(tl.int64)
+    b = tl.program_id(1)
+    j = b * BLK + tl.arange(0, BLK)
+    l = tl.load(LG + r * sl + j, mask=j < V, other=0)
+    mx = tl.load(MX + r)
+    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
+    tl.store(PB + r * nb + b, tl.sum(c, 0))
+
+
+@triton.jit
+def _iblkw(LG, MX, TAB, KB, OUT, V, NT, sl, BLK: tl.constexpr):
+    r = tl.program_id(0).to(tl.int64)
+    b = tl.load(KB + r)
+    j = b * BLK + tl.arange(0, BLK)
+    l = tl.load(LG + r * sl + j, mask=j < V, other=0)
+    mx = tl.load(MX + r)
+    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0)
+    tl.store(OUT + r * BLK + tl.arange(0, BLK), c)
+
+
+@triton.jit
+def _ipart(LG, MX, TAB, T, BELOW, AT, V, NT, sl, BLK: tl.constexpr):
+    r = tl.program_id(0).to(tl.int64)
+    t = tl.load(T + r)
+    j = (t // BLK) * BLK + tl.arange(0, BLK)
+    l = tl.load(LG + r * sl + j, mask=j < V, other=0)
+    mx = tl.load(MX + r)
+    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
+    tl.store(BELOW + r, tl.sum(tl.where(j < t, c, 0), 0))
+    tl.store(AT + r, tl.sum(tl.where(j == t, c, 0), 0))
+
+
+def _prefix(lg):
+    e = _ENG[0]
+    R, V = lg.shape
+    nb = -(-V // BLOCK)
+    mx = lg.amax(-1).contiguous()
+    pb = torch.empty(R, nb, dtype=torch.int64, device=lg.device)
+    _iblk[(R, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=BLOCK)
+    Pc = torch.cat([pb.new_zeros(R, 1), torch.cumsum(pb, -1)], -1)
+    return mx, Pc, nb
+
+
+def bounds_fused(lg, tokens):
+    if lg.dtype != torch.int32:
+        lg = _ENG[0].last
+    e = _ENG[0]
+    R, V = lg.shape
+    mx, Pc, nb = _prefix(lg)
+    k, Cs, Bq = _quant(Pc[:, -1:])
+    t = tokens.long().contiguous()
+    below = torch.empty(R, dtype=torch.int64, device=lg.device); at = torch.empty_like(below)
+    _ipart[(R,)](lg, mx, e.exp_cdf32, t, below, at, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
+    Pm1 = Pc.gather(1, (t // BLOCK)[:, None])[:, 0] + below
+    lo = _q(Pm1[:, None], t[:, None], k, Cs, Bq)[:, 0]
+    hi = _q((Pm1 + at)[:, None], t[:, None] + 1, k, Cs, Bq)[:, 0]
+    return lo, hi
+
+
+def decode_fused(lg, width, position):
+    if lg.dtype != torch.int32:
+        lg = _ENG[0].last
+    e = _ENG[0]
+    R, V = lg.shape
+    mx, Pc, nb = _prefix(lg)
+    k, Cs, Bq = _quant(Pc[:, -1:])
+    w, p = width.double()[:, None], position.double()[:, None]
+    sc = lambda b: torch.floor(b.double() / float(TOTAL) * w)  # noqa: E731
+    jc = (torch.arange(nb, device=lg.device) * BLOCK).expand(R, -1)
+    kb = (sc(_q(Pc[:, :-1], jc, k, Cs, Bq)) <= p).sum(-1, keepdim=True) - 1
+    base = Pc.gather(1, kb)
+    blk = torch.empty(R, BLOCK, dtype=torch.int32, device=lg.device)
+    _iblkw[(R,)](lg, mx, e.exp_cdf32, kb[:, 0].contiguous(), blk, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
+    inner = torch.cumsum(blk.long(), -1)
+    jf = kb * BLOCK + torch.arange(BLOCK, device=lg.device)
+    Pf = base + torch.cat([inner.new_zeros(R, 1), inner[:, :-1]], -1)
+    ok = (jf < V) & (sc(_q(Pf, jf.clamp(max=V), k, Cs, Bq)) <= p)
+    off = ok.sum(-1, keepdim=True) - 1
+    tok = (kb * BLOCK + off)[:, 0]
+    return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
+
+
+def install_fused(vc):
+    vc.bounds_rows_block = bounds_fused
+    vc.decode_rows_block = decode_fused

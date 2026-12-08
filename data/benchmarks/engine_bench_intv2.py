@@ -19,7 +19,7 @@ def _engine(model, slots, max_len, windows=None, ring_rows=0, **k):
 
 
 EC.Qwen3Engine = _engine
-IC.install(EC.vc)
+(IC.install if os.environ.get("ILOGS_INTV2_TORCHCDF") else IC.install_fused)(EC.vc)  # fused int CDF unless ILOGS_INTV2_TORCHCDF
 _init = EC.EngineCoder.__init__
 
 
