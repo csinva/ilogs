@@ -153,7 +153,27 @@ def test_attn_decode():
                     for u, v in ((a.Xc, b_.Xc), (a.lst, b_.lst), (a.lr, b_.lr), (sa, sb), (s0a, s0b)):
                         assert torch.equal(u.cpu(), v.cpu()), ("attn_decode_nh", B, maxlen, Sx, M, S)
                 nh += B
-    print(f"ok attn_decode: {n} outputs equal" + (f"; attn_decode_nh: {nh} rows equal" if hl is not None else ""))
+    # V skip (keys with P = 0 in both q heads of a KV head): both heads equal, most keys anti-aligned with q (score gap
+    # 2 2895^2: e = 0), those keys' V at the int16 extreme, contexts below and above the 16 simdgroups
+    nz = 0
+    for B, Sx in ((2, 5), (3, 16), (2, 40), (1, 700)):
+        M, S = MS[1]
+        q = torch.zeros((B, 1, 16, 128), dtype=torch.int64)
+        q[..., 0] = 2895
+        K = torch.zeros((B, Sx, 8, 128), dtype=torch.int16)
+        hot = torch.rand((B, Sx, 8), generator=g) < 0.2
+        hot[:, Sx // 2] = True                                    # at least one live key per head
+        K[..., 0] = torch.where(hot, 2895, -2895).to(torch.int16)
+        V = torch.randint(-32767, 32768, (B, Sx, 8, 128), generator=g).to(torch.int16)
+        V[~hot] = 32767
+        ref = IM.IntModel.attention(ns, q, K, V, Sx - 1, M, S)
+        V2 = V.clone(); V2[~hot] = -32767                         # the dead keys really have P = 0 in the reference
+        assert torch.equal(IM.IntModel.attention(ns, q, K, V2, Sx - 1, M, S), ref), ("dead keys not dead", B, Sx)
+        dev = MK.attn_decode(q.to(DEV), K.to(DEV), V.to(DEV), expm, Sx, M, S)
+        assert torch.equal(dev.cpu(), ref), ("V skip", B, Sx)
+        nz += int((~hot).sum())
+    print(f"ok attn_decode: {n} outputs equal" + (f"; attn_decode_nh: {nh} rows equal" if hl is not None else "")
+          + f"; V-skip cases equal ({nz} dead keys)")
 
 
 def test_lin_epilogues():
@@ -283,6 +303,65 @@ def test_gemm_h(m=None):
     print(f"ok gemm_h: {n} values equal")
 
 
+def _clamp_set(hx):
+    """The clamp list of an HX as a set per row ((index, residual) pairs; the kernels fill it through an atomic
+    counter, so the order varies; acc_fix adds the terms exactly in any order). Asserts at most 3 entries."""
+    lst, lr = hx.lst.cpu(), hx.lr.cpu()
+    assert int(lst[:, 0].max()) <= 3
+    return [sorted((int(lst[r, 1 + j]), int(lr[r, j])) for j in range(int(lst[r, 0]))) for r in range(lst.shape[0])]
+
+
+def test_split_k(m=None):
+    """Split-K decode GEMMs (_gemm_h with KS_NARROW / KS_WIDE) and the epilogues' acc_fix (int32 sum of the partials):
+    (1) every partial is an integer and the partials add up to the unsplit product, with a +2^22 / -2^22 pair of terms
+    on both sides of a chunk boundary, for M in 1..65 and ks in 1, 2, 4, 8; (2) gu_silu_norm_h and lin_u_res_norm_h on
+    real weights give the same outputs for every split."""
+    if MK.lib_t() is None:
+        print("skip split_k: no Metal 4 tensor ops")
+        return
+    import intmodel as IM
+    m = m or IM.IntModel(DEV)
+    g = torch.Generator().manual_seed(12)
+    saved = (MK.KS_NARROW, MK.KS_WIDE)
+    n = 0
+    try:
+        for N, K in ((1024, 2048), (1024, 3072), (4096, 1056), (6144, 1056)):
+            for M in (1, 16, 17, 21, 64, 65):
+                for ks in (1, 2, 4, 8):
+                    MK.KS_NARROW, MK.KS_WIDE = ks, ks
+                    Kc = ((K + ks - 1) // ks + 31) // 32 * 32
+                    A = torch.randint(-40, 41, (M, K), generator=g).double()
+                    B = torch.randint(-40, 41, (N, K), generator=g).double()
+                    c = min(Kc, K - 1)                       # terms c - 1 and c: the last of chunk 0, the first of chunk 1
+                    A[:, c - 1] = 2048; A[:, c] = 2048; B[:, c - 1] = 2048; B[:, c] = -2048
+                    C = MK._gemm_h(A.half().to(DEV), B.half().to(DEV), M, N, K).cpu().double()
+                    assert bool((C == C.round()).all()) and float(C.abs().max()) < 2 ** 24, (N, K, M, ks)
+                    assert torch.equal(C.sum(0), A @ B.t()), (N, K, M, ks)
+                    n += C.numel()
+        x0 = torch.randint(-(1 << 24), 1 << 24, (64, 1024), generator=g)
+        for l in (0, 27):
+            p = m.layers[l]
+            for M in (1, 17, 21, 64):
+                x = x0[:M].to(DEV)
+                hx, _, _ = MK.normalize_h(x, m.t_dm, p["gu"].hl, False)
+                outs = []
+                for ks in (1, 2, 4, 8):
+                    MK.KS_NARROW, MK.KS_WIDE = 1, ks
+                    hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx), hx, p["gu"].m, p["gu"].sh, m.sig, m.t_ff, p["down"].hl, False)
+                    MK.KS_NARROW, MK.KS_WIDE = ks, 1
+                    xo, ho = MK.lin_u_res_norm_h(MK.gemm_hx(hh), hh, s_, s0, p["down"].m, p["down"].sh, x, IM.SAT, m.t_dm,
+                                                 p["qkv"].hl, False)
+                    outs.append([t.cpu().clone() for t in (hh.Xc, s_, s0, xo, ho.Xc)] + [_clamp_set(hh), _clamp_set(ho)])
+                names = ("hh.Xc", "s", "s0", "xo", "ho.Xc", "hh clamp list", "ho clamp list")
+                for ks, o in zip((2, 4, 8), outs[1:]):
+                    bad = [nm for nm, u, v in zip(names, outs[0], o) if not (u == v if isinstance(u, list) else torch.equal(u, v))]
+                    assert not bad, ("epilogue split", l, M, ks, bad)
+                n += M
+    finally:
+        MK.KS_NARROW, MK.KS_WIDE = saved
+    print(f"ok split_k: {n} values / rows equal for ks 1, 2, 4, 8")
+
+
 def test_attention_ph():
     """Prefill attention on the matrix units (attention_ph) against the int64 CPU attention: random q, k (|.| < 2000,
     so ||q|| ||k|| < 2^30) and full-range v, keys before the chunk (pos0 > 0), several query chunks, batch steps."""
@@ -363,6 +442,7 @@ if __name__ == "__main__":
         test_idiv()
         test_gemm_i16()
         test_gemm_h()
+        test_split_k()
         test_attention_ph()
         test_layer_fusion()
         bench()
