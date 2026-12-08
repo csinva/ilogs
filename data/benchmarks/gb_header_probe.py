@@ -28,11 +28,9 @@ S = Path("/data20/chandan.singh/data/agent_logs/sessions")
 SETS = {"agenttrove": ["agenttrove"], "swe_smith": ["swe_smith"],
         "clp_logs": ["clp_cockroachdb", "clp_elasticsearch", "clp_spark_events", "clp_hive", "clp_postgresql", "clp_hadoop_part1"]}
 TOK = "/data20/chandan.singh/models/ilogs-tok-p1/tokenizer.json"
-name = sys.argv[1]
-LIMIT = int(float(sys.argv[2] if len(sys.argv) > 2 else 1) * (1 << 30))
 
 
-def docs():
+def docs(name, LIMIT):
     n = 0
     for src in SETS[name]:
         for f in sorted((S / src).glob("part-*.parquet")):
@@ -48,133 +46,140 @@ def docs():
                         return
 
 
-t0 = time.time()
-D = list(docs())
-nbytes = sum(map(len, D))
-res = dict(set=name, sources=SETS[name], docs=len(D), bytes=nbytes, read_s=round(time.time() - t0, 1))
-print(name, res, flush=True)
+def main():
+    name = sys.argv[1]
+    LIMIT = int(float(sys.argv[2] if len(sys.argv) > 2 else 1) * (1 << 30))
+    t0 = time.time()
+    D = list(docs(name, LIMIT))
+    nbytes = sum(map(len, D))
+    res = dict(set=name, sources=SETS[name], docs=len(D), bytes=nbytes, read_s=round(time.time() - t0, 1))
+    print(name, res, flush=True)
 
-# --- tokenize (pieces of <= 64 KB cut at newlines, as the coder does)
-tok = Tokenizer.from_file(TOK)
-pieces, doc_of = [], []
-for i, d in enumerate(D):
-    s = d.decode("utf-8", "surrogateescape") if False else d.decode("utf-8", "replace")
-    for j in range(0, len(s), 1 << 16):
-        pieces.append(s[j:j + (1 << 16)]); doc_of.append(i)
-t0 = time.time()
-enc = tok.encode_batch(pieces, add_special_tokens=False)
-tsec = time.time() - t0
-lens = np.array([len(e.ids) for e in enc], np.int64)
-ids = np.fromiter((i for e in enc for i in e.ids), np.int32, count=int(lens.sum()))
-doc_tok = np.repeat(np.array(doc_of, np.int32), lens)
-del enc
-N = len(ids)
-res["tokenize"] = dict(tokens=N, bytes_per_token=round(nbytes / N, 3), seconds=round(tsec, 1),
-                       mb_s=round(nbytes / tsec / 1e6, 1), threads=os.cpu_count())
-print("tokenize", res["tokenize"], flush=True)
+    # --- tokenize (pieces of <= 64 KB cut at newlines, as the coder does)
+    tok = Tokenizer.from_file(TOK)
+    pieces, doc_of = [], []
+    for i, d in enumerate(D):
+        s = d.decode("utf-8", "surrogateescape") if False else d.decode("utf-8", "replace")
+        for j in range(0, len(s), 1 << 16):
+            pieces.append(s[j:j + (1 << 16)]); doc_of.append(i)
+    t0 = time.time()
+    enc = tok.encode_batch(pieces, add_special_tokens=False)
+    tsec = time.time() - t0
+    lens = np.array([len(e.ids) for e in enc], np.int64)
+    ids = np.fromiter((i for e in enc for i in e.ids), np.int32, count=int(lens.sum()))
+    doc_tok = np.repeat(np.array(doc_of, np.int32), lens)
+    del enc
+    N = len(ids)
+    res["tokenize"] = dict(tokens=N, bytes_per_token=round(nbytes / N, 3), seconds=round(tsec, 1),
+                           mb_s=round(nbytes / tsec / 1e6, 1), threads=os.cpu_count())
+    print("tokenize", res["tokenize"], flush=True)
 
-# --- active vocabulary
-cnt = np.bincount(ids, minlength=110784)
-srt = np.sort(cnt)[::-1]
-cum = np.cumsum(srt) / N
-slice_tok = max(1, int(N * (64 << 20) / nbytes))
-per = [int(len(np.unique(ids[i:i + slice_tok]))) for i in range(0, N, slice_tok)]
-res["vocab"] = dict(distinct=int((cnt > 0).sum()), of=110760, cover99=int(np.searchsorted(cum, 0.99) + 1),
-                    cover999=int(np.searchsorted(cum, 0.999) + 1), per_64mb_median=int(np.median(per)), per_64mb_max=max(per),
-                    singletons=int((cnt == 1).sum()))
-print("vocab", res["vocab"], flush=True)
-
-
-# --- token-level merges on freed ids
-def merge_round(t, k, nid):
-    p = t[:-1].astype(np.int64) << 20 | t[1:]
-    u, c = np.unique(p, return_counts=True)
-    top = u[np.argsort(c)[::-1][:k]]
-    m = np.isin(p, top)
-    # greedy left to right among runs of marked positions: keep even offsets in each run
-    idx = np.flatnonzero(m)
-    if not len(idx):
-        return t, 0
-    run_start = np.r_[True, np.diff(idx) != 1]
-    rs = np.maximum.accumulate(np.where(run_start, idx, 0))
-    keep = idx[((idx - rs) % 2) == 0]
-    newid = nid + np.searchsorted(np.sort(top), p[keep]).astype(np.int64)
-    out = t.astype(np.int64)
-    out[keep] = newid
-    dele = np.ones(len(t), bool); dele[keep + 1] = False
-    return out[dele], len(keep)
+    # --- active vocabulary
+    cnt = np.bincount(ids, minlength=110784)
+    srt = np.sort(cnt)[::-1]
+    cum = np.cumsum(srt) / N
+    slice_tok = max(1, int(N * (64 << 20) / nbytes))
+    per = [int(len(np.unique(ids[i:i + slice_tok]))) for i in range(0, N, slice_tok)]
+    res["vocab"] = dict(distinct=int((cnt > 0).sum()), of=110760, cover99=int(np.searchsorted(cum, 0.99) + 1),
+                        cover999=int(np.searchsorted(cum, 0.999) + 1), per_64mb_median=int(np.median(per)), per_64mb_max=max(per),
+                        singletons=int((cnt == 1).sum()))
+    print("vocab", res["vocab"], flush=True)
 
 
-steps, t, nid, added = {}, ids.astype(np.int64), 1 << 20, 0
-t0 = time.time()
-for k in (1024, 1024, 2048, 4096, 8192, 16384):
-    t, _ = merge_round(t, k, nid)
-    nid += k; added += k
-    steps[added] = dict(tokens=int(len(t)), saved=round(1 - len(t) / N, 4))
-    print("merges", added, steps[added], flush=True)
-res["merges"] = dict(rounds=steps, seconds=round(time.time() - t0, 1),
-                     note="ids freed by pruning: 151,936 - 110,760 = 41,176; a 32K-id list costs 256 KB of header per GB")
-del t
-
-# --- line dedup: within session vs anywhere in the GB
-seen_g, rep_doc, rep_g, line_bytes = set(), 0, 0, 0
-for d in D:
-    seen_d = set()
-    for ln in d.split(b"\n"):
-        if len(ln) < 48:
-            continue
-        h = hash(ln)
-        line_bytes += len(ln)
-        if h in seen_d:
-            rep_doc += len(ln)
-        if h in seen_g:
-            rep_g += len(ln)
-        seen_d.add(h); seen_g.add(h)
-res["dedup"] = dict(min_line=48, within_session=round(rep_doc / nbytes, 4), anywhere_gb=round(rep_g / nbytes, 4),
-                    long_line_bytes=round(line_bytes / nbytes, 4))
-print("dedup", res["dedup"], flush=True)
-del seen_g
+    # --- token-level merges on freed ids
+    def merge_round(t, k, nid):
+        p = t[:-1].astype(np.int64) << 20 | t[1:]
+        u, c = np.unique(p, return_counts=True)
+        top = u[np.argsort(c)[::-1][:k]]
+        m = np.isin(p, top)
+        # greedy left to right among runs of marked positions: keep even offsets in each run
+        idx = np.flatnonzero(m)
+        if not len(idx):
+            return t, 0
+        run_start = np.r_[True, np.diff(idx) != 1]
+        rs = np.maximum.accumulate(np.where(run_start, idx, 0))
+        keep = idx[((idx - rs) % 2) == 0]
+        newid = nid + np.searchsorted(np.sort(top), p[keep]).astype(np.int64)
+        out = t.astype(np.int64)
+        out[keep] = newid
+        dele = np.ones(len(t), bool); dele[keep + 1] = False
+        return out[dele], len(keep)
 
 
-# --- copy proxy: preceding n tokens seen before and followed by the same token
-def copy_share(n):
-    x = ids.astype(np.uint64)
-    h = np.zeros(N, np.uint64)
-    P = np.uint64(0x9E3779B97F4A7C15)
-    for j in range(1, n + 1):  # hash of ids[i-n:i]
-        h[n:] = (h[n:] ^ x[n - j:N - j]) * P
-        h[n:] ^= h[n:] >> np.uint64(29)
-    pos = np.arange(n, N)
-    hh = h[n:]
-    o = np.lexsort((pos, hh))
-    hs, ps = hh[o], pos[o]
-    same = np.r_[False, hs[1:] == hs[:-1]]
-    prev = np.r_[0, ps[:-1]]
-    hit = same & (ids[ps] == ids[prev])
-    d = ps - prev
-    return {"anywhere_gb": round(float(hit.sum()) / N, 4),
-            **{f"within_{w // 1024}k": round(float((hit & (d <= w)).sum()) / N, 4) for w in (8192, 32768)}}
+    steps, t, nid, added = {}, ids.astype(np.int64), 1 << 20, 0
+    t0 = time.time()
+    for k in (1024, 1024, 2048, 4096, 8192, 16384):
+        t, _ = merge_round(t, k, nid)
+        nid += k; added += k
+        steps[added] = dict(tokens=int(len(t)), saved=round(1 - len(t) / N, 4))
+        print("merges", added, steps[added], flush=True)
+    res["merges"] = dict(rounds=steps, seconds=round(time.time() - t0, 1),
+                         note="ids freed by pruning: 151,936 - 110,760 = 41,176; a 32K-id list costs 256 KB of header per GB")
+    del t
+
+    # --- line dedup: within session vs anywhere in the GB
+    seen_g, rep_doc, rep_g, line_bytes = set(), 0, 0, 0
+    for d in D:
+        seen_d = set()
+        for ln in d.split(b"\n"):
+            if len(ln) < 48:
+                continue
+            h = hash(ln)
+            line_bytes += len(ln)
+            if h in seen_d:
+                rep_doc += len(ln)
+            if h in seen_g:
+                rep_g += len(ln)
+            seen_d.add(h); seen_g.add(h)
+    res["dedup"] = dict(min_line=48, within_session=round(rep_doc / nbytes, 4), anywhere_gb=round(rep_g / nbytes, 4),
+                        long_line_bytes=round(line_bytes / nbytes, 4))
+    print("dedup", res["dedup"], flush=True)
+    del seen_g
 
 
-res["copy"] = {}
-for n in (16, 32):
-    res["copy"][n] = copy_share(n)
-    print("copy", n, res["copy"][n], flush=True)
+    # --- copy proxy: preceding n tokens seen before and followed by the same token
+    def copy_share(n):
+        x = ids.astype(np.uint64)
+        h = np.zeros(N, np.uint64)
+        P = np.uint64(0x9E3779B97F4A7C15)
+        for j in range(1, n + 1):  # hash of ids[i-n:i]
+            h[n:] = (h[n:] ^ x[n - j:N - j]) * P
+            h[n:] ^= h[n:] >> np.uint64(29)
+        pos = np.arange(n, N)
+        hh = h[n:]
+        o = np.lexsort((pos, hh))
+        hs, ps = hh[o], pos[o]
+        same = np.r_[False, hs[1:] == hs[:-1]]
+        prev = np.r_[0, ps[:-1]]
+        hit = same & (ids[ps] == ids[prev])
+        d = ps - prev
+        return {"anywhere_gb": round(float(hit.sum()) / N, 4),
+                **{f"within_{w // 1024}k": round(float((hit & (d <= w)).sum()) / N, 4) for w in (8192, 32768)}}
 
-# --- high-entropy spans
-SP = re.compile(rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-fA-F]{16,}\b|[A-Za-z0-9+/]{24,}={0,2}|\d{6,}")
-sb, samples = 0, []
-for d in D:
-    for m in SP.finditer(d):
-        sb += m.end() - m.start()
-        if len(samples) < 200000:
-            samples.append(m.group().decode())
-st = sum(len(e.ids) for e in tok.encode_batch(samples, add_special_tokens=False))
-sbytes = sum(map(len, samples))
-res["spans"] = dict(bytes_share=round(sb / nbytes, 4), est_token_share=round(sb * (st / max(sbytes, 1)) / N, 4),
-                    bytes_per_token_in_spans=round(sbytes / max(st, 1), 2))
-print("spans", res["spans"], flush=True)
 
-out = ROOT / "data/benchmarks/results/v16_gb"
-out.mkdir(parents=True, exist_ok=True)
-json.dump(res, open(out / f"{name}.json", "w"), indent=1)
+    res["copy"] = {}
+    for n in (16, 32):
+        res["copy"][n] = copy_share(n)
+        print("copy", n, res["copy"][n], flush=True)
+
+    # --- high-entropy spans
+    SP = re.compile(rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-fA-F]{16,}\b|[A-Za-z0-9+/]{24,}={0,2}|\d{6,}")
+    sb, samples = 0, []
+    for d in D:
+        for m in SP.finditer(d):
+            sb += m.end() - m.start()
+            if len(samples) < 200000:
+                samples.append(m.group().decode())
+    st = sum(len(e.ids) for e in tok.encode_batch(samples, add_special_tokens=False))
+    sbytes = sum(map(len, samples))
+    res["spans"] = dict(bytes_share=round(sb / nbytes, 4), est_token_share=round(sb * (st / max(sbytes, 1)) / N, 4),
+                        bytes_per_token_in_spans=round(sbytes / max(st, 1), 2))
+    print("spans", res["spans"], flush=True)
+
+    out = ROOT / "data/benchmarks/results/v16_gb"
+    out.mkdir(parents=True, exist_ok=True)
+    json.dump(res, open(out / f"{name}.json", "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()
