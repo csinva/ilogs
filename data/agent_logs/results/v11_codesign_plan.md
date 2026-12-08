@@ -25,6 +25,9 @@ Written 2026-12-08 00:50 ET by a Claude Fable agent for ilogs-finetune, with con
 > - The table CDF uses K = 64 (cost under 0.0003% bits per token; `results/v11_lut`, commit e2b5042).
 > - E1 therefore also measures 7-bit P and int8 GEMM inputs. The fp16/bf16-carried result of Sec. 0 stays valid as the fallback where int8 does not fit.
 
+> **Update, 2026-12-08: strided global memory is out of the v11 target.** It was measured untrained on the hybrid (eval jobs il02-v11-stride2/4/8): s = 2 costs +12.6% on agent and +10.5% on syslog at 32K, s = 4 about +20%. No stride heal is planned. Read every "strided global memory" row below as "not used".
+> **v10 held-out result** (`s2_main_h/merged`, sha 833a93a4): gap to base at 8K agent 0.1% +5.2, agent 1% +3.6, syslog +2.3, JSON +3.1, FineWeb +5.8, code +16.4, i.e. +1.2 to 1.7% over v9 per set and 2-2.5% at 32K.
+
 ## 1. Target model
 
 | item | choice | reason |
