@@ -109,6 +109,9 @@ SOURCES = {
     # 18 of 764 shards (28 GB gz), shared by code_permissive and struct_{json,yaml,xml,csv}; FineWeb-2 (ODC-By), seeded row
     # groups of 15 languages (multiling_fw2, fetch_fw2)
     "stackv2_cp": dict(repo="common-pile/stackv2", allow=[f"documents/{i:05d}_stackv2.jsonl.gz" for i in G2.STACK_SHARDS] + ["README.md"]),
+    # code_python (2026-12-08): the 9 Python-bearing shards general2.PY_SHARDS and the held-out shard of heldout_code2 (general2.HELDOUT_SHARDS)
+    "stackv2_py": dict(repo="common-pile/stackv2", dir="stackv2_cp",
+                       allow=[f"documents/{i:05d}_stackv2.jsonl.gz" for i in G2.PY_SHARDS + G2.HELDOUT_SHARDS]),
     "multiling_fw2": dict(fetch=lambda n, s: fetch_fw2(n, s)),
     "agentlogs_rest": dict(repo="risenlab/agentlogs", revision="1.0-20261008",                    # CC-BY-4.0, shards 160-504 (44 GB)
                            allow=["agent_session_logs/part_001[6-9][0-9]_*", "agent_session_logs/part_00[2-4][0-9][0-9]_*",

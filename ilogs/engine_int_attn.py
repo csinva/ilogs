@@ -1,0 +1,155 @@
+"""Integer attention for ilogs-int-v2 (v11, E5; report 01b Sec. 10.2): the same integers on any tiling and any device.
+
+P by polynomial (poly=(C1, C2, C3), proposed for int-v2): with dd = (m - s) >> SH = 64 e + f, P = min(y >> 3, 4095) >> e,
+y = 32768 - f (C1 - f (C2 - f C3 / 64) / 64) / 64 (integer shifts), a cubic for 2^15 * 2^(-f / 64): integer multiplies and shifts
+only, so the same on every device, and twice as fast as the table gather on the H100 (results/v11_int).
+
+Formats (parameters until the int-v2 spec is frozen by the finetune session's E1 probes):
+  q    int16 per query head, passed as two int8 halves q = QH * 128 + QL (QL in [0, 127], QH in [-128, 127]);
+  K, V int8 [slots, L, KV heads, 128] (K stored divided by a per-dim power of two folded into q; not this kernel's concern);
+  P    an exp table TAB (int32, values < 2^12) indexed by min((m - s) >> SH, NT - 1), m the row's largest visible score;
+  out  round-half-away((PH.V * 64 + PL.V) * 2^OSH / l), l = sum of P, P = PH * 64 + PL (PH, PL in [0, 63]).
+Every product runs on int8 tensor cores with int32 accumulation (exact while |sum| < 2^31: |QH.K| * 128 <= 127 * 128 * 128 *
+128 < 2^31 per key; PH.V summed over 32k keys <= 63 * 127 * 32768 < 2^31), every other step is integer, so no order matters.
+Two passes per (tile, KV head): pass 1 reads K, writes the int32 scores to a scratch buffer and keeps the row max; pass 2 reads
+the scores and V. Visibility as _attn2 (window W plus NSINK sinks, or all keys when W = 0; ring caches via RING).
+"""
+import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, so_m, so_h,
+           LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0):
+    # RECOMP = 1: no score scratch, pass 2 recomputes the scores from K (same integers; for zip tiles, where the scratch of
+    # R rows x keys outweighs a second read of K). PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
+    t = tl.program_id(0)
+    kh = tl.program_id(1)
+    slot = tl.load(T_SLOT + t).to(tl.int64)
+    row0 = tl.load(T_ROW + t)
+    n = tl.load(T_N + t)
+    p0 = tl.load(T_POS + t)
+    R: tl.constexpr = QT * G
+    r = tl.arange(0, R)
+    qi = r // G
+    hq = kh * G + r % G
+    valid = qi < n
+    qpos = p0 + qi
+    d = tl.arange(0, D)
+    qoff = (row0 + qi)[:, None] * sq_m + hq[:, None] * sq_h + d[None, :]
+    qh = tl.load(QH + qoff, mask=valid[:, None], other=0)
+    ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
+    end = p0 + n
+    first = 1
+    if W > 0:
+        first = tl.maximum((p0 - W + 1) // BN, 1)
+    kb = KC + slot * sc_s + kh * sc_h
+    vb = VC + slot * sc_s + kh * sc_h
+    nblk = tl.cdiv(end, BN)
+    sbase = SC + ((t * tl.num_programs(1) + kh) * R + r)[:, None] * LMAX  # scratch scores [R, LMAX] of this program
+    m = tl.full([R], -2147483647, tl.int32)
+    for j in range(0, nblk - first + 1):  # pass 1: scores and row max
+        blk = tl.where(j == 0, 0, first + j - 1)
+        kp = blk * BN + tl.arange(0, BN)
+        ci = kp
+        if RING > 0:
+            ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
+        k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+        if PROBE == 2:
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128
+        else:
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+        vis = kp[None, :] <= qpos[:, None]
+        if W > 0:
+            vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
+        s = tl.where(vis, s, -2147483647)
+        m = tl.maximum(m, tl.max(s, 1))
+        if PROBE != 3 and RECOMP == 0:
+            tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s, mask=valid[:, None])  # only rows with a query
+    l = tl.zeros([R], tl.int32)
+    ah = tl.zeros([R, D], tl.int32)
+    al = tl.zeros([R, D], tl.int32)
+    for j in range(0, nblk - first + 1):  # pass 2: table exp, P.V
+        blk = tl.where(j == 0, 0, first + j - 1)
+        kp = blk * BN + tl.arange(0, BN)
+        ci = kp
+        if RING > 0:
+            ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
+        if PROBE == 3:
+            s = tl.zeros([R, BN], tl.int32) + m[:, None]
+        elif RECOMP == 1:
+            k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+            vis = kp[None, :] <= qpos[:, None]
+            if W > 0:
+                vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
+            s = tl.where(vis & valid[:, None], s, -2147483647)
+        else:
+            s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
+        hid = s == -2147483647
+        dd = (m[:, None] - tl.where(hid, m[:, None], s)) >> SH  # masked keys: no overflow, index 0, p forced to 0 below
+        if PROBE == 1:
+            p = 4095 - tl.minimum(dd, 4095)
+        elif EXPM == 1:  # base 2: dd = 64 e + f; p = floor(2^15 * 2^(-f/64)) >> (e + 3), cubic in integer arithmetic
+            e = dd >> 6
+            f = dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+        else:
+            p = tl.load(TAB + tl.minimum(dd, NT - 1))
+        p = tl.where(hid, 0, p)
+        l += tl.sum(p, 1)
+        v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+        ph = (p >> 6).to(tl.int8)
+        pl = (p & 63).to(tl.int8)
+        ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
+        al = tl.dot(pl, v, al, out_dtype=tl.int32)
+    acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
+    l64 = tl.maximum(l, 1).to(tl.int64)[:, None]
+    mag = tl.where(acc < 0, -acc, acc)
+    q = (mag + l64 // 2) // l64
+    o = tl.where(acc < 0, -q, q)
+    tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
+
+
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0):
+    """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
+    T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
+    L = kc.shape[1]
+    LMAX = triton.cdiv(L, BN) * BN
+    R = qt * G
+    sc = (torch.empty(T * NKV * R * LMAX if not recomp else 1, dtype=torch.int32, device=qh.device)) if scratch is None else scratch
+    o = torch.zeros(qh.shape[0], qh.shape[1] * D, dtype=torch.int32, device=qh.device)
+    _iattn[(T, NKV)](qh, ql, kc, vc, sc, tab, o, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, tab.numel(), osh,
+                     qh.stride(0), qh.stride(1), kc.stride(0), kc.stride(1), kc.stride(2), o.stride(0), D, LMAX,
+                     G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=warps, num_stages=stages, PROBE=probe,
+                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp))
+    return o
+
+
+def iattn_ref(qh, ql, kc, vc, slot, pos, tab, sh, osh, G, W=0, nsink=4, poly=None):
+    """int64 torch reference (matmuls in float64, exact here) for rows at positions pos of one slot (no ring): -> int64 [n, NH, D]."""
+    out = []
+    q = qh.long() * 128 + ql.long()  # [n, NH, D]
+    for r_, p in enumerate(pos):
+        k = torch.arange(p + 1, device=qh.device)
+        vis = torch.ones_like(k, dtype=torch.bool) if W == 0 else (k >= p - W + 1) | (k < nsink)
+        kk = kc[slot, k[vis]].long(); vv = vc[slot, k[vis]].long()  # [nk, NKV, D]
+        qq = q[r_].view(-1, G, q.shape[-1])  # [NKV, G, D]
+        s = torch.einsum("hgd,khd->hgk", qq.double(), kk.double()).long()  # float64: exact below 2^53
+        m = s.amax(-1, keepdim=True)
+        dd = (m - s) >> sh
+        if poly is None:
+            p_ = tab.long()[dd.clamp(max=tab.numel() - 1)]
+        else:
+            C1, C2, C3 = poly
+            e, f = dd >> 6, dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            p_ = (y >> 3).clamp(max=4095) >> e.clamp(max=31)
+        l = p_.sum(-1, keepdim=True).clamp(min=1)
+        acc = torch.einsum("hgk,khd->hgd", p_.double(), vv.double()).long() << osh
+        o = torch.sign(acc) * ((acc.abs() + l // 2) // l)
+        out.append(o.reshape(-1, q.shape[-1]))
+    return torch.stack(out)

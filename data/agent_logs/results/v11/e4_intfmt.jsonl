@@ -1,0 +1,4 @@
+{"name": "e4i_ref", "layers": 18, "seconds": 110, "heldout_agent": [0.10915, 0.44566], "heldout_syslog": [0.16341, 0.3068], "heldout_code": [0.11805, 0.46441], "heldout_json": [0.22338, 0.48929], "fineweb_val": [0.17633, 0.81489]}
+{"name": "e4i_full", "layers": 18, "seconds": 382, "heldout_agent": [0.10963, 0.44792], "heldout_syslog": [0.16369, 0.30763], "heldout_code": [0.11869, 0.46693], "heldout_json": [0.2239, 0.4905], "fineweb_val": [0.17701, 0.81807]}
+{"name": "e4f_ref", "layers": 18, "seconds": 109, "heldout_agent": [0.10916, 0.44575], "heldout_syslog": [0.16349, 0.30703], "heldout_code": [0.11814, 0.46476], "heldout_json": [0.22345, 0.48946], "fineweb_val": [0.17619, 0.81428]}
+{"name": "e4f_full", "layers": 18, "seconds": 382, "heldout_agent": [0.11007, 0.44994], "heldout_syslog": [0.16412, 0.30891], "heldout_code": [0.11949, 0.47008], "heldout_json": [0.22445, 0.49179], "fineweb_val": [0.17774, 0.82143]}

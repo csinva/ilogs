@@ -1,0 +1,76 @@
+{
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v2-e4/model.safetensors",
+ "int_sha256": "2c531e1ba753e8633c0419b697d10e3b67c56cca968167d3e46ec6b7494c4bcb",
+ "float_model": "/data20/chandan.singh/runs/lp03_ft/e4_qat_int/merged",
+ "docs_per_set": 3,
+ "segs_per_doc": 2,
+ "sim": "intfmt a8+d8+kc8+ppoly+qc16+v8+x8 with the int model's calibration",
+ "sets": {
+  "heldout_agent": {
+   "tokens": 32587,
+   "segments": 5,
+   "int_bits_per_token": 0.99977,
+   "sim_bits_per_token": 0.99904,
+   "float_bits_per_token": 0.99122,
+   "int_vs_sim_pct": 0.073,
+   "int_vs_float_pct": 0.8625,
+   "sim_vs_float_pct": 0.789,
+   "seconds": 18
+  },
+  "heldout_syslog": {
+   "tokens": 20998,
+   "segments": 4,
+   "int_bits_per_token": 1.9017,
+   "sim_bits_per_token": 1.90238,
+   "float_bits_per_token": 1.89776,
+   "int_vs_sim_pct": -0.0356,
+   "int_vs_float_pct": 0.2075,
+   "sim_vs_float_pct": 0.2431,
+   "seconds": 11
+  },
+  "heldout_code": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 2.15078,
+   "sim_bits_per_token": 2.15394,
+   "float_bits_per_token": 2.13829,
+   "int_vs_sim_pct": -0.1469,
+   "int_vs_float_pct": 0.584,
+   "sim_vs_float_pct": 0.732,
+   "seconds": 30
+  },
+  "heldout_json": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.30965,
+   "sim_bits_per_token": 1.309,
+   "float_bits_per_token": 1.30457,
+   "int_vs_sim_pct": 0.0499,
+   "int_vs_float_pct": 0.389,
+   "sim_vs_float_pct": 0.3389,
+   "seconds": 30
+  },
+  "fineweb_val": {
+   "tokens": 2523,
+   "segments": 3,
+   "int_bits_per_token": 4.46772,
+   "sim_bits_per_token": 4.46424,
+   "float_bits_per_token": 4.45134,
+   "int_vs_sim_pct": 0.078,
+   "int_vs_float_pct": 0.3679,
+   "sim_vs_float_pct": 0.2897,
+   "seconds": 1
+  },
+  "heldout_code2": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.80177,
+   "sim_bits_per_token": 1.80008,
+   "float_bits_per_token": 1.78916,
+   "int_vs_sim_pct": 0.0941,
+   "int_vs_float_pct": 0.705,
+   "sim_vs_float_pct": 0.6104,
+   "seconds": 30
+  }
+ }
+}

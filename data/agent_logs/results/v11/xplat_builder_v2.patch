@@ -1,0 +1,252 @@
+--- a/xplat/build_int_model.py
++++ b/xplat/build_int_model.py
+@@ -33,6 +33,10 @@
+     return 4096 - math.ceil(0.5 * math.sqrt(d)) - 1
+ 
+ 
++WINDOW = None  # ilogs_window of a hybrid checkpoint: dict(window, sinks, windowed_layers = stack indices)
++WINDOW_RULE = "k<=p&(k>=p-W+1|k<sinks)"  # meta window_rule: key k is visible to the query at p (intmodel.WINDOW_RULE must equal it)
++
++
+ def float_v_max(sd, ids):
+     """fp64 forward of the float model; returns per layer max |v| per kv channel [1024]."""
+     T = len(ids); out = []
+@@ -52,7 +56,11 @@
+         out.append(v.abs().amax(0))
+         v = v.view(T, HK, HD)
+         sc = torch.einsum("thd,shd->hts", q, k.repeat_interleave(2, 1)) / math.sqrt(HD)
+-        P = torch.softmax(sc.masked_fill(mask[None], -1e30), -1)
++        lm = mask
++        if WINDOW and l in WINDOW["windowed_layers"]:  # a query at p sees k iff k <= p and (k >= p - (W - 1) or k < sinks)
++            pp = torch.arange(T)
++            lm = mask | ~((pp[None, :] >= pp[:, None] - (WINDOW["window"] - 1)) | (pp[None, :] < WINDOW["sinks"]))
++        P = torch.softmax(sc.masked_fill(lm[None], -1e30), -1)
+         o = torch.einsum("hts,shd->thd", P, v.repeat_interleave(2, 1)).reshape(T, -1)
+         x = x + o @ sd[p + "self_attn.o_proj.weight"].T
+         h = rms(x, sd[p + "post_attention_layernorm.weight"])
+@@ -112,10 +120,24 @@
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--out", default="/data20/chandan.singh/models/ilogs-int-v1")
+-    ap.add_argument("--calib-tokens", type=int, default=1024)
++    ap.add_argument("--calib-tokens", type=int, default=None, help="tokens per calibration file (default 1024; a windowed "
++                    "checkpoint: 4 windows, so the calibration covers queries whose window has moved off the start)")
++    ap.add_argument("--src", default=None, help="HF-format checkpoint dir of a Qwen3-0.6B-Base derivative (layer-pruned, "
++                    "healed, windowed: config.json num_hidden_layers / ilogs_kept_layers / ilogs_window). Default: the base model")
++    ap.add_argument("--format", default=None, help="format tag in the metadata (default ilogs-int-v1; ilogs-int-v1w with --src)")
+     a = ap.parse_args()
+     torch.set_grad_enabled(False)
+-    snap = glob.glob(HF)[0]
++    global L, WINDOW
++    snap = glob.glob(HF)[0] if a.src is None else a.src.rstrip("/") + "/"
++    cfg = json.load(open(snap + "config.json"))
++    assert (cfg["hidden_size"], cfg["num_attention_heads"], cfg["num_key_value_heads"], cfg["head_dim"], cfg["intermediate_size"]) == (DM, H, HK, HD, FF), \
++        "ilogs-int-v1(w) holds 16 query / 8 KV heads of 128 dims, width 1024 / 3072"
++    assert cfg.get("rope_theta", 1e6) == 1e6
++    L, WINDOW = cfg["num_hidden_layers"], cfg.get("ilogs_window")
++    a.calib_tokens = a.calib_tokens or (4 * WINDOW["window"] if WINDOW else 1024)
++    if WINDOW:
++        assert a.calib_tokens >= 2 * WINDOW["window"], "calibrate a windowed checkpoint on more tokens than its window"
++        assert all(0 <= x < L for x in WINDOW["windowed_layers"]) and WINDOW["window"] >= 1 and WINDOW["sinks"] >= 0
+     sd = {k: v.to(D64) for k, v in load_file(snap + "model.safetensors").items()}
+     from tokenizers import Tokenizer
+     tok = Tokenizer.from_file(snap + "tokenizer.json")
+@@ -168,7 +190,9 @@
+     ec = np.floor(16777216.0 * np.exp(-np.arange(17408, dtype=np.float64) / 1024.0))
+     assert ec[0] == 16777216 and ec[-1] == 0
+     out["tab.exp_cdf"] = torch.from_numpy(ec.astype(np.int32))
+-    meta = dict(format="ilogs-int-v1", source="Qwen/Qwen3-0.6B-Base", FRES=FRES, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, VLIM=VLIM,
++    extra = {} if a.src is None else dict(layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=WINDOW, **(dict(window_rule=WINDOW_RULE) if WINDOW else {}), source_sha256=open(
++        snap + "model.safetensors.sha256").read().split()[0] if os.path.exists(snap + "model.safetensors.sha256") else None)
++    meta = dict(format=a.format or ("ilogs-int-v1" if a.src is None else "ilogs-int-v1w"), source="Qwen/Qwen3-0.6B-Base" if a.src is None else a.src, **extra, FRES=FRES, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, VLIM=VLIM,
+                 VHEAD=VHEAD, MAXPOS=MAXPOS, calib=CALIB, calib_tokens=a.calib_tokens)
+     os.makedirs(a.out, exist_ok=True)
+     path = os.path.join(a.out, "model.safetensors")
+--- a/xplat/intmodel.py
++++ b/xplat/intmodel.py
+@@ -33,6 +33,7 @@
+ ATTN_NH = os.environ.get("XPLAT_ATTN_NH", "1") != "0"   # decode: attention + normalize in one Metal launch
+ WS_REUSE = os.environ.get("XPLAT_WS", "1") != "0"      # decode: reuse kernel output buffers (mps_kernels._e)
+ NEG = -(1 << 40)
++WINDOW_RULE = "k<=p&(k>=p-W+1|k<sinks)"  # visibility of key k for the query at p in a windowed layer (meta window_rule)
+ 
+ 
+ GEMM_T = {1024: 4079, 2048: 4072, 3072: 4067}   # 4096 - ceil(sqrt(d) / 2) - 1, as integer constants (no float at run time)
+@@ -55,7 +56,8 @@
+     form the fp32 attention GEMMs read, so no step converts the whole cache: Kt fp32 [B, 8, 128, T] (|k| < 2^15, exact)
+     and V's halves Vh = (V + 128) >> 8 in [-128, 128], Vl = V - 256 Vh in [-128, 127], fp32 [B, 8, T, 128]."""
+ 
+-    def __init__(self, B, max_len, device, mode="f64"):
++    def __init__(self, B, max_len, device, mode, L):
++        """L: the model's layer count (IntModel.L; no default, so a cache for another stack depth fails loudly)."""
+         self.mode, self.max_len, self.len = mode, max_len, 0
+         if mode == "cf32":
+             self.Kt = [torch.zeros(B, HK, HD, max_len, dtype=F32, device=device) for _ in range(L)]
+@@ -121,17 +123,19 @@
+         # cf32 (fp32 cache, no per-step cache conversion): MPS decode step 441 -> 135 ms at B = 64, CPU 654 -> 464 ms;
+         # same logits hash. CUDA keeps f64 until cf32 is timed there.
+         # fused kernels (NOTES Sec. 7d): MPS step at B = 64 with 256 keys 64 -> 25 ms; cache 1/3 of cf32.
+-        self.kern = None if check else O.kernels(self.dev)            # same integers as the torch code
+-        self.metal = self.kern is not None and self.kern is O._mk
+-        attn = "fused" if attn == "mtl" else attn
+-        self.attn = attn or ("f64" if self.dev.type == "cuda" else "fused" if self.kern is not None else "cf32")
+-        assert self.attn != "fused" or self.kern is not None, "attn='fused' needs a kernel module and check=False"
++        with safe_open(path, "pt") as f:
++            self.meta = json.loads(f.metadata()["ilogs"])
++        # ilogs-int-v1: the 28-layer base. ilogs-int-v1w: the same integer program for a derivative checkpoint (meta
++        # layers = stack depth, kept_layers = base layer of each, window = dict(window, sinks, windowed_layers))
++        assert self.meta["format"] in ("ilogs-int-v1", "ilogs-int-v1w"), self.meta["format"]
++        self.L = self.meta.get("layers", L)
++        self.window = self.meta.get("window") or None
++        assert not self.window or self.meta.get("window_rule", WINDOW_RULE) == WINDOW_RULE, self.meta.get("window_rule")
++        self.kern, self.metal, self.attn = self._modes(self.dev, attn, check, bool(self.window))
+         self.attn_elems = attn_elems
+         self.stat = dict(max_acc=0, max_qk=0, max_pv=0, v_sat=0, res_sat=0, max_res=0)
+         dev = self.dev
+         with safe_open(path, "pt") as f:
+-            self.meta = json.loads(f.metadata()["ilogs"])
+-            assert self.meta["format"] == "ilogs-int-v1"
+             self.emb = f.get_tensor("emb").to(dev)
+             self.cos = f.get_tensor("rope.cos").to(dev)
+             self.sin = f.get_tensor("rope.sin").to(dev)
+@@ -139,7 +143,7 @@
+             self.exp_att = f.get_tensor("tab.exp_att").to(dev).to(I64)
+             self.exp_cdf = f.get_tensor("tab.exp_cdf").to(dev).to(I64)
+             self.layers = []
+-            for l in range(L):
++            for l in range(self.L):
+                 p = f"l{l}."
+                 MS = f.get_tensor(p + "MS")
+                 self.layers.append(dict(
+@@ -158,8 +162,22 @@
+         self.TQ, self.VLIM = self.meta["TQ"], self.meta["VLIM"]
+         self.t_dm, self.t_o, self.t_ff = gemm_target(DM), gemm_target(H * HD), gemm_target(FF)
+ 
++    @staticmethod
++    def _modes(dev, attn, check, windowed):
++        """(kern, metal, attn) of a model, decided once before anything reads them. A windowed model (ilogs-int-v1w) runs
++        only the torch reference attention, since no kernel has per-layer windows + sinks yet: no kernel module, no Metal,
++        attn f64 on CUDA and otherwise int (int64 matmul) unless f64 / split / int was asked for."""
++        kern = None if check or windowed else O.kernels(dev)            # same integers as the torch code
++        metal = kern is not None and kern is O._mk
++        attn = "fused" if attn == "mtl" else attn
++        if windowed:
++            attn = "f64" if dev.type == "cuda" else attn if attn in ("f64", "split", "int") else "int"
++        attn = attn or ("f64" if dev.type == "cuda" else "fused" if kern is not None else "cf32")
++        assert attn != "fused" or kern is not None, "attn='fused' needs a kernel module and check=False"
++        return kern, metal, attn
++
+     def new_cache(self, B, max_len):
+-        return Cache(B, max_len, self.dev, "cf32" if self.attn == "cf32" else "int16")
++        return Cache(B, max_len, self.dev, "cf32" if self.attn == "cf32" else "int16", self.L)
+ 
+     # ------------------------------------------------------------------ exact matmuls
+     def _mx(self, k, v):
+@@ -236,16 +254,21 @@
+             assert int((out * out).sum(-1).max()) < 1 << 30, "q/k norm bound"
+         return out
+ 
+-    def attention(self, Q, K, Vc, pos0, M, S):
+-        """Q int64 [B, T, 16, 128] at positions pos0.., K, Vc int16 [B, pos0 + T, 8, 128] -> int64 [B, T, 2048]."""
++    def attention(self, Q, K, Vc, pos0, M, S, win=None):
++        """Q int64 [B, T, 16, 128] at positions pos0.., K, Vc int16 [B, pos0 + T, 8, 128] -> int64 [B, T, 2048].
++        win = (window, sinks) of a windowed layer: the query at position p (the segment's start token is position 0) sees
++        key k iff k <= p and (k >= p - (window - 1) or k < sinks); the rule of ilogs/finetune/kernels.window_visible."""
+         B, T = Q.shape[:2]
+         Sx = K.shape[1]
+         Qg = Q.view(B, T, HK, 2, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, 2 * T, HD)
+         Kt = K.permute(0, 2, 3, 1)                   # [B, 8, 128, S]
+         Vt = Vc.permute(0, 2, 1, 3)                  # [B, 8, S, 128]
+         mask = None
+-        if T > 1:
+-            mask = torch.arange(Sx, device=self.dev)[None, :] <= pos0 + torch.arange(T, device=self.dev)[:, None]
++        if T > 1 or win is not None:
++            kk, pp = torch.arange(Sx, device=self.dev)[None, :], pos0 + torch.arange(T, device=self.dev)[:, None]
++            mask = kk <= pp
++            if win is not None:
++                mask = mask & ((kk >= pp - (win[0] - 1)) | (kk < win[1]))
+             mask = mask.repeat(2, 1)                 # rows: (j, t) -> j * T + t
+         outs = []
+         step = max(1, self.attn_elems // (HK * 2 * T * Sx))
+@@ -520,7 +543,8 @@
+             if self.attn == "cf32":
+                 o = self.attention_c(q, cache, l, pos0, p["M"], p["S"])
+             else:
+-                o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"])
++                win = (self.window["window"], self.window["sinks"]) if self.window and l in self.window["windowed_layers"] else None
++                o = self.attention(q, cache.K[l][:, :pos0 + T], cache.V[l][:, :pos0 + T], pos0, p["M"], p["S"], win)
+             x = self._res(x + self.lin_u(o, self.t_o, p["o"]))
+             X, _, _ = O.normalize(x, self.t_dm, self.generic)
+             gu = self.lin_n(X, p["gu"])
+--- a/xplat/test_int.py
++++ b/xplat/test_int.py
+@@ -10,6 +10,10 @@
+ """
+ import argparse, glob, hashlib, json, math, os, sys, time
+ import torch
++try:
++    import pytest
++except ImportError:  # the script modes (hash / tests / ratio) do not need it
++    pytest = None
+ 
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ import intops as O, intmodel as IM, intcdf as C  # noqa: E402
+@@ -51,6 +55,58 @@
+ 
+ 
+ # ---------------------------------------------------------------------------------------------- tests
++
++def _tiny_v1w(path, window=True):
++    """A one-layer file with the tensor names of the format and tiny shapes: enough for IntModel.__init__."""
++    from safetensors.torch import save_file
++    z = lambda *sh, dt=torch.int16: torch.zeros(*sh, dtype=dt)  # noqa: E731
++    t = {"emb": z(4, 8), "rope.cos": z(4, 4), "rope.sin": z(4, 4), "tab.sig": z(4, dt=torch.int32), "tab.exp_att": z(4, dt=torch.int32),
++         "tab.exp_cdf": z(4, dt=torch.int32), "l0.Gq": z(8, dt=torch.int64), "l0.Gk": z(8, dt=torch.int64), "l0.MS": torch.tensor([1, 1])}
++    for n in ("l0.q", "l0.k", "l0.v", "l0.o", "l0.gate", "l0.up", "l0.down", "head"):
++        t[n + ".w"], t[n + ".m"], t[n + ".sh"] = z(2, 8), torch.ones(2, dtype=torch.int64), torch.ones(2, dtype=torch.int64)
++    meta = dict(format="ilogs-int-v1w", layers=1, kept_layers=[0], TQ=32704, VLIM=32767,
++                window=dict(window=1024, sinks=4, windowed_layers=[0]) if window else None, window_rule=IM.WINDOW_RULE if window else None)
++    save_file(t, path, metadata={"ilogs": json.dumps(meta)})
++
++
++def test_windowed_model_uses_reference_attention(tmp_path, monkeypatch):
++    """ilogs-int-v1w: a windowed model must report attn = int (f64 on CUDA), no kernel module and metal = False after
++    __init__ on every device, since only the torch reference attention has the window rule. MPS is mocked: O.kernels
++    returns a stand-in Metal module, as on a Mac."""
++    fake = object()
++    cpu, mps = torch.device("cpu"), torch.device("mps")
++    assert IM.IntModel._modes(cpu, None, False, True) == (None, False, "int")
++    assert IM.IntModel._modes(torch.device("cuda"), None, False, True) == (None, False, "f64")
++    assert IM.IntModel._modes(cpu, "split", False, True) == (None, False, "split")
++    monkeypatch.setattr(O, "kernels", lambda dev: fake)
++    monkeypatch.setattr(O, "_mk", fake)
++    for dev in (cpu, mps):
++        for attn in (None, "fused", "mtl", "cf32"):
++            assert IM.IntModel._modes(dev, attn, False, True) == (None, False, "int"), (dev, attn)
++    assert IM.IntModel._modes(mps, None, False, False) == (fake, True, "fused")   # a base model keeps the Metal path
++    path = str(tmp_path / "tiny.safetensors")
++    _tiny_v1w(path)
++    for attn in (None, "fused"):
++        m = IM.IntModel("cpu", path=path, attn=attn)     # with the stand-in Metal module still installed
++        assert (m.attn, m.metal, m.kern, m.half, m.head16) == ("int", False, None, False, None)
++        assert m.L == 1 and len(m.layers) == 1 and m.window["window"] == 1024
++        c = m.new_cache(2, 16)
++        assert c.mode == "int16" and len(c.K) == len(c.V) == 1
++    with pytest.raises(TypeError):
++        IM.Cache(2, 16, "cpu", "int16")                  # the layer count has no default
++    bad = str(tmp_path / "bad.safetensors")
++    from safetensors.torch import load_file, save_file
++    save_file(load_file(path), bad, metadata={"ilogs": json.dumps(dict(json.loads(open_meta(path)), window_rule="other"))})
++    with pytest.raises(AssertionError):
++        IM.IntModel("cpu", path=bad)
++
++
++def open_meta(path):
++    from safetensors import safe_open
++    with safe_open(path, "pt") as f:
++        return f.metadata()["ilogs"]
++
++
+ def test_selftest(device="cpu"):
+     assert O.selftest(device)
+ 

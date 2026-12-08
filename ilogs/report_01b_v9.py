@@ -4,7 +4,7 @@ Reads: results/v8_prof (per-kernel unzip step profile of v8), results/v8_full (s
 (engine_check step times), results/v9_probe (KV cache precision and per-input vocabulary, data/benchmarks/v9_probe.py),
 results/v6_head (GPU draft head timing) and the lm-0.02 draft head's results.json (finetune session).
 """
-import glob, json, os
+import glob, json, math, os
 
 from .report_01b_v4 import PART, RES, dd, ratio, runs
 
@@ -581,6 +581,77 @@ def tab_v9(n_tab):
             f'<tbody>{rows}</tbody></table>')
 
 
+def tab_v10(n_tab):
+    """ilogs-gpu-v10 against v9 and v8 (plain) in the same jobs (results/v10_full; jobs 2664026-2664028)."""
+    V = {}
+    for f in glob.glob(os.path.join(RES, "v10_full", "*.json")):
+        r = json.load(open(f)); V[(r["part"], r["segment"], r["tag"])] = r
+    if not V:
+        return ""
+    rows, rr, uu = "", [], []
+    for seg in (8192, 32768):
+        for p, lab in [("enwik8", "enwik8"), ("pairlogs", "PairLogsLong"), ("code", "code (held out)"), ("mongo", "MongoDB (held out)")]:
+            a, b, c = V.get((p, seg, "v9ad3")), V.get((p, seg, "v10ad3")), V.get((p, seg, "v8plain"))
+            if not (a and b):
+                continue
+            ra, rb = _gr(a), _gr(b); rr.append(rb / ra); uu.append(a["batch"]["unzip_s"] / b["batch"]["unzip_s"])
+            rows += (f"<tr><td>{lab}</td><td>{seg:,}</td><td>{ra:.3f}</td><td>{rb:.3f}{dd(rb, ra, 1)}</td>"
+                     f"<td>{a['batch']['zip_s']:.1f}</td><td>{b['batch']['zip_s']:.1f}</td>"
+                     f"<td>{a['batch']['unzip_s']:.0f}</td><td>{b['batch']['unzip_s']:.0f}</td><td>{a['batch']['unzip_s'] / b['batch']['unzip_s']:.2f}x</td>"
+                     + (f"<td>{_gr(c):.3f}</td><td>{c['batch']['unzip_s']:.0f}</td>" if c else "<td>&ndash;</td><td>&ndash;</td>")
+                     + f"<td>{'yes' if a['batch']['roundtrip'] and b['batch']['roundtrip'] else '<b>no</b>'}</td></tr>")
+    g = lambda x: math.prod(x) ** (1 / len(x))
+    rows += (f"<tr class=mean><td colspan=3>geometric mean</td><td>{g(rr):.3f}x</td><td></td><td></td><td></td><td></td>"
+             f"<td>{g(uu):.2f}x</td><td></td><td></td><td></td></tr>")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> ilogs-gpu-v10 = ilogs-lm-0.03h (v9&rsquo;s model healed 3,000 '
+            'steps with stored layers 1, 6, 8 and 13 global and the other 14 a sliding window of 1,024 keys plus 4 sinks) on the '
+            'engine with a ring cache for the windowed layers, against v9 in the same job (both with drafts chosen at run time), '
+            'and v8 without drafts as the chain anchor of report 01 Table 1. Compression ratio (diff to v9 in parentheses, blue = '
+            'higher), zip and unzip wall time in s on one H100 (model load excluded), minified 1 MB benchmark parts and 4 MB held-out '
+            'parts. Exactness: 0 of 4,804 rows differ between zip, decode and verify. Jobs 2664026-2664028 (with the Table 1 '
+            'segment sweep), about 1.6 GPU-hours.</caption>'
+            '<thead><tr><th rowspan=2>part</th><th rowspan=2>segment</th><th colspan=2>ratio</th><th colspan=2>zip s</th>'
+            '<th colspan=3>unzip s</th><th colspan=2>v8 plain</th><th rowspan=2>round trip</th></tr><tr><th>v9</th><th>v10</th>'
+            '<th>v9</th><th>v10</th><th>v9</th><th>v10</th><th>speed-up</th><th>ratio</th><th>unzip s</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+HO = os.path.join(os.path.dirname(RES), "..", "agent_logs", "results", "heldout")
+
+
+def tab_stride(n_tab):
+    """Strided global layers on v10, untrained (finetune session's heldout_eval --stride; data/agent_logs/results/heldout)."""
+    base = os.path.join(HO, "s2_main_h.json")
+    if not os.path.exists(base):
+        return ""
+    B = json.load(open(base))["sets"]
+    sets = [("heldout_agent", "agent"), ("heldout_syslog", "syslog"), ("heldout_code", "code"), ("heldout_json", "JSON"), ("fineweb_val", "FineWeb")]
+    rows = ""
+    for tag, lab, x8 in (("s2", "every 2nd key", None), ("s4", "every 4th key", None), ("s8", "every 8th key", None),
+                         ("s4d4096", "dense 4,096 + every 4th", None), ("s4d8192", "dense 8,192 + every 4th", None)):
+        f = os.path.join(HO, f"s2_main_h_{tag}.json")
+        if not os.path.exists(f):
+            continue
+        R = json.load(open(f))["sets"]
+        cells = ""
+        for k, _ in sets:
+            a, b = R[k], B[k]
+            g8 = 100 * (a["bpb_copies"] / b["bpb_copies"] - 1)
+            g32 = 100 * (a["by_position"]["bpb_copies"] / b["by_position"]["bpb_copies"] - 1)
+            cells += f"<td>{g8:+.1f}%</td><td>{g32:+.1f}%</td>"
+        rows += f"<tr><td>{lab}</td>{cells}</tr>"
+    head = ("<tr class=grp><th rowspan=2>global layers see</th>" + "".join(f"<th colspan=2 style=\"text-align:center\">{l}</th>" for _, l in sets)
+            + "</tr><tr>" + "<th>8,192</th><th>32,768</th>" * len(sets) + "</tr>")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Strided global layers, untrained. Held-out bits per byte (with '
+            'copies) of ilogs-lm-0.03h when its 4 global layers see only the 4 sinks, a dense span of the most recent keys (the last s '
+            'keys, or 4,096 or 8,192) and every s-th key before it; change against the unmodified model at 8,192- and 32,768-token '
+            'segments (higher = worse). The engine kernel is exact and makes global-layer attention 3.2x to 3.6x faster at s = 4 '
+            '(2.4x with a dense span of 4,096 at 32k; <code>ilogs/engine_stride.py</code>, <code>data/benchmarks/stride_check.py</code>), '
+            'but agent logs reuse keys from far back token by token: the cost starts where the dense span ends and grows with distance. '
+            'Evaluated by the finetune session (<code>ilogs/finetune/heldout_eval.py --stride</code>), about 0.3 GPU-hours.</caption>'
+            f'<thead>{head}</thead><tbody>{rows}</tbody></table>')
+
+
 def _v9text():
     V = _v9full()
     m = [(p, _gr(V[(p, 8192, "v9")]) / _gr(V[(p, 8192, "v8")]), V[(p, 8192, "v9")]["batch"]["unzip_s"] / V[(p, 8192, "v8")]["batch"]["unzip_s"])
@@ -590,8 +661,27 @@ def _v9text():
     lo, hi = min(x[1] for x in m), max(x[1] for x in m)
     ulo, uhi = min(x[2] for x in m), max(x[2] for x in m)
     return (f"At 8,192-token segments it compresses {100 * (lo - 1):.0f}% to {100 * (hi - 1):.0f}% better than v8 on the two benchmark "
-            f"parts and the two held-out parts, and unzips {ulo:.1f}x to {uhi:.1f}x slower (18 global layers instead of 14, more KV "
-            "per token). It also keeps gaining at 32,768-token segments, where lm-0.02 collapsed.")
+            f"parts and the two held-out parts, and unzips {ulo:.1f}x to {uhi:.1f}x slower than v8 with 3 drafts and eq-rounds 0.5 "
+            "(1.2x to 1.3x against v8 without drafts; 18 global layers instead of 14, more KV per token). It also keeps gaining at 32,768-token segments, where lm-0.02 collapsed.")
+
+
+def _v10text():
+    V = {}
+    for f in glob.glob(os.path.join(RES, "v10_full", "*.json")):
+        r = json.load(open(f)); V[(r["part"], r["segment"], r["tag"])] = r
+    m = [(_gr(V[(p, s, "v10ad3")]) / _gr(V[(p, s, "v9ad3")]), V[(p, s, "v9ad3")]["batch"]["unzip_s"] / V[(p, s, "v10ad3")]["batch"]["unzip_s"])
+         for p in ("enwik8", "pairlogs", "code", "mongo") for s in (8192,) if (p, s, "v10ad3") in V and (p, s, "v9ad3") in V]
+    l = [(_gr(V[(p, 32768, "v10ad3")]) / _gr(V[(p, 32768, "v9ad3")]), V[(p, 32768, "v9ad3")]["batch"]["unzip_s"] / V[(p, 32768, "v10ad3")]["batch"]["unzip_s"])
+         for p in ("enwik8", "pairlogs", "code", "mongo") if (p, 32768, "v10ad3") in V and (p, 32768, "v9ad3") in V]
+    if not m:
+        return ""
+    rng = lambda a, b, f: f.format(a) if f.format(a) == f.format(b) else f.format(a) + " to " + f.format(b)  # noqa: E731
+    t = (f"at 8,192-token segments it gives up {100 * (1 - max(x[0] for x in m)):.1f}% to {100 * (1 - min(x[0] for x in m)):.1f}% of "
+         f"v9&rsquo;s ratio and unzips {min(x[1] for x in m):.1f}x to {max(x[1] for x in m):.1f}x faster")
+    if l:
+        t += (f"; at 32,768 it gives up {rng(100 * (1 - max(x[0] for x in l)), 100 * (1 - min(x[0] for x in l)), '{:.1f}%')} and unzips "
+              f"{rng(min(x[1] for x in l), max(x[1] for x in l), '{:.1f}x')} faster")
+    return t + ". Against v8 without drafts it compresses 4% to 7% better at every segment length and unzips faster from 4,096 tokens up (report 01 Table 1)."
 
 
 def tab_kern(n_tab):
@@ -669,7 +759,9 @@ def _share():
 
 def summary():
     v9 = _v9text()
-    return ((f"<b>ilogs-gpu-v9</b> (<a href=\"#sec-10-2\">Sec. 10.2</a>), the 18-layer ilogs-lm-0.03 trained for long segments: {v9[0].lower() + v9[1:]} " if v9 else "") +
+    v10 = _v10text()
+    return ((f"<b>ilogs-gpu-v10</b> (<a href=\"#sec-10-2\">Sec. 10.2</a>), v9 with 14 of 18 layers windowed: {v10} " if v10 else "") +
+            (f"<b>ilogs-gpu-v9</b>, the 18-layer ilogs-lm-0.03 trained for long segments: {v9[0].lower() + v9[1:]} " if v9 else "") +
             "Toward v9 (<a href=\"#sec-10\">Sec. 10</a>): a v8 unzip step is "
             f"{_share():.0f}% attention; lm-0.02 cannot use context past 16k and loses to the base model on held-out code and JSON, "
             "so the next gains come from a model trained for long segments with fewer KV heads and quantization-aware training "
@@ -680,10 +772,10 @@ def summary():
 
 
 def section(n0, R01):
-    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 12."""
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 14."""
     t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_voc, t_qd, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5,
                                                                                     n0 + 6, n0 + 7, n0 + 8, n0 + 9, n0 + 10)
-    t_v9, t_kern = n0 + 11, n0 + 12
+    t_v9, t_kern, t_v10, t_str = n0 + 11, n0 + 12, n0 + 13, n0 + 14
     sh = _share()
     html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
 <p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
@@ -755,5 +847,20 @@ whichever RoPE frequencies are kept). For a MacBook, integer-exact layers from q
 exact in any order) and a table lookup in place of <code>exp</code> in the CDF would make the bytes the same on every
 device.</p>
 {tab_v9(t_v9)}
-{tab_kern(t_kern)}"""
+<p><b>ilogs-gpu-v10</b> (<a href="#tab-{t_v10}">Table {t_v10}</a>) is v9&rsquo;s model with 14 of its 18 layers windowed (1,024
+keys plus 4 sinks), healed 3,000 steps: {_v10text()}</p>
+{tab_v10(t_v10)}
+{tab_kern(t_kern)}
+<details class="more fail"><summary>Unsuccessful: strided global layers for v11 (exact and up to 3.6x faster attention, but 8% to 26% more bits on agent logs untrained; <a href="#tab-{t_str}">Table {t_str}</a>)</summary>
+<p>The second Fable brainstorm ranked strided global memory first for v11: global layers keep every s-th key plus the most
+recent ones, which is exact (which keys exist depends only on position) and cuts the bytes they read s-fold. The kernel works
+(exact in any tiling, 3.2x to 3.6x faster at s = 4), but held-out agent logs and syslog lose 8% to 26% at s = 2 to 8, and
+still 4.6% at 32k with a dense span of 8,192 keys (<a href="#tab-{t_str}">Table {t_str}</a>), above the 2% gate for a heal. Using
+half of each key&rsquo;s dimensions for the scores failed too (4x to 8x the bits untrained, whichever RoPE frequencies were
+kept). v11 instead targets the integer program for bytes that are the same on every device; its int8 GEMM runs exactly on
+the H100&rsquo;s int8 tensor cores (<code>ilogs/engine_int.py</code>, <code>data/benchmarks/igemm_check.py</code>: 0 mismatches
+in any tiling, a layer&rsquo;s GEMMs 1.26x faster than the engine&rsquo;s bf16 ones at 265 rows) and its lookup-table CDF weights
+cost under 0.0003% (<code>data/benchmarks/lut_cdf_probe.py</code>).</p>
+{tab_stride(t_str)}
+</details>"""
     return summary(), html
