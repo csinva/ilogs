@@ -28,7 +28,7 @@ class IntV2Engine(IntV2Fast):
         self.exp_cdf32 = self.exp_cdf.to(torch.int32).contiguous()
         head_init(self)
         self._lg = {}
-        self.last = self.last_tmax = None
+        self.last = self.last_tmax = self.pref = None
         self.logits_dtype = torch.int32
         _ENG[0] = self
 
@@ -40,7 +40,7 @@ class IntV2Engine(IntV2Fast):
         buf = out if out is not None and out.dtype == torch.int32 else self._lg.get(R)  # unzip graphs pass their int32 buffer
         if buf is None:
             buf = self._lg[R] = torch.empty(R, self.V, dtype=torch.int32, device=h.device)
-        if R >= 512 and TMAX:  # zip calls: the row max comes from the head's epilogue (per column tile), no extra pass
+        if TMAX:  # zip calls: the row max comes from the head's epilogue (per column tile), no extra pass
             self.last, self.last_tmax = head_logits(self, h, out=buf, tmax=True)
         else:
             self.last, self.last_tmax = head_logits(self, h, out=buf), None
@@ -170,6 +170,7 @@ def bounds_fused(lg, tokens):
     R, V = lg.shape
     mx, Pc, nb = _prefix(lg)
     k, Cs, Bq = _quant(Pc[:, -1:])
+    e.pref = (lg, mx, Pc, nb, k, Cs, Bq)  # v13: decode_sel on rows of the same logits reuses this prefix
     t = tokens.long().contiguous()
     below = torch.empty(R, dtype=torch.int64, device=lg.device); at = torch.empty_like(below)
     _ipart[(R,)](lg, mx, e.exp_cdf32, t, below, at, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
@@ -205,3 +206,44 @@ def decode_fused(lg, width, position):
 def install_fused(vc):
     vc.bounds_rows_block = bounds_fused
     vc.decode_rows_block = decode_fused
+    vc.decode_rows_sel = decode_sel
+
+
+@triton.jit
+def _iblkw_sel(LG, ROWS, MX, TAB, KB, OUT, V, NT, sl, BLK: tl.constexpr):
+    i = tl.program_id(0).to(tl.int64)
+    r = tl.load(ROWS + i).to(tl.int64)
+    b = tl.load(KB + i)
+    j = b * BLK + tl.arange(0, BLK)
+    l = tl.load(LG + r * sl + j, mask=j < V, other=0)
+    mx = tl.load(MX + i)
+    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0)
+    tl.store(OUT + i * BLK + tl.arange(0, BLK), c)
+
+
+def decode_sel(lg, rows, width, position):
+    """decode_fused(lg[rows], width, position) without copying the rows: the block prefix comes from the preceding
+    bounds_fused call on the same logits (same integers)."""
+    e = _ENG[0]
+    if lg.dtype != torch.int32:
+        lg = e.last
+    if e.pref is None or e.pref[0] is not lg:
+        return decode_fused(lg[rows], width, position)
+    _, mx_a, Pc_a, nb, k_a, Cs_a, Bq_a = e.pref
+    R, V = rows.shape[0], lg.shape[1]
+    mx, Pc = mx_a[rows].contiguous(), Pc_a[rows]
+    k, Cs, Bq = k_a[rows], Cs_a[rows], Bq_a
+    w, p = width.double()[:, None], position.double()[:, None]
+    sc = lambda b: torch.floor(b.double() / float(TOTAL) * w)  # noqa: E731
+    jc = (torch.arange(nb, device=lg.device) * BLOCK).expand(R, -1)
+    kb = (sc(_q(Pc[:, :-1], jc, k, Cs, Bq)) <= p).sum(-1, keepdim=True) - 1
+    base = Pc.gather(1, kb)
+    blk = torch.empty(R, BLOCK, dtype=torch.int32, device=lg.device)
+    _iblkw_sel[(R,)](lg, rows.contiguous(), mx, e.exp_cdf32, kb[:, 0].contiguous(), blk, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
+    inner = torch.cumsum(blk.long(), -1)
+    jf = kb * BLOCK + torch.arange(BLOCK, device=lg.device)
+    Pf = base + torch.cat([inner.new_zeros(R, 1), inner[:, :-1]], -1)
+    ok = (jf < V) & (sc(_q(Pf, jf.clamp(max=V), k, Cs, Bq)) <= p)
+    off = ok.sum(-1, keepdim=True) - 1
+    tok = (kb * BLOCK + off)[:, 0]
+    return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]

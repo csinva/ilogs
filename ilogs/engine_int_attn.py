@@ -160,3 +160,143 @@ def iattn_ref(qh, ql, kc, vc, slot, pos, tab, sh, osh, G, W=0, nsink=4, poly=Non
         o = torch.sign(acc) * ((acc.abs() + l // 2) // l)
         out.append(o.reshape(-1, q.shape[-1]))
     return torch.stack(out)
+
+
+# ------------------------------------------------------------ split-K (v13+): one tile's key blocks spread over S programs
+# Integer max and integer sums do not depend on order, so atomics give the same integers as _iattn: pass A writes the
+# scores to the scratch and atomic-maxes each row's max; pass B reads them back, forms P with the global max and
+# atomic-adds l, PH.V and PL.V; a last kernel divides. Used for long global layers when few tiles are live.
+@triton.jit
+def _isk_blocks(t, kh, c, T_N, T_POS, W, BN: tl.constexpr, CH: tl.constexpr):
+    n = tl.load(T_N + t)
+    p0 = tl.load(T_POS + t)
+    end = p0 + n
+    first = 1
+    if W > 0:
+        first = tl.maximum((p0 - W + 1) // BN, 1)
+    nj = tl.cdiv(end, BN) - first + 1
+    return n, p0, end, first, c * CH, tl.minimum(c * CH + CH, nj)
+
+
+@triton.jit
+def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sc_s, sc_p, sc_h, LMAX,
+           G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, CH: tl.constexpr, RING=0):
+    t = tl.program_id(0); kh = tl.program_id(1); c = tl.program_id(2)
+    n, p0, end, first, j0, j1 = _isk_blocks(t, kh, c, T_N, T_POS, W, BN, CH)
+    if j0 < j1:
+        slot = tl.load(T_SLOT + t).to(tl.int64)
+        row0 = tl.load(T_ROW + t)
+        R: tl.constexpr = QT * G
+        r = tl.arange(0, R)
+        qi = r // G
+        hq = kh * G + r % G
+        valid = qi < n
+        qpos = p0 + qi
+        d = tl.arange(0, D)
+        qoff = (row0 + qi)[:, None] * sq_m + hq[:, None] * sq_h + d[None, :]
+        qh = tl.load(QH + qoff, mask=valid[:, None], other=0)
+        ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
+        kb = KC + slot * sc_s + kh * sc_h
+        sbase = SC + ((t * tl.num_programs(1) + kh) * R + r)[:, None] * LMAX
+        m = tl.full([R], -2147483647, tl.int32)
+        for j in range(j0, j1):
+            blk = tl.where(j == 0, 0, first + j - 1)
+            kp = blk * BN + tl.arange(0, BN)
+            ci = kp
+            if RING > 0:
+                ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
+            k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+            vis = kp[None, :] <= qpos[:, None]
+            if W > 0:
+                vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
+            s = tl.where(vis, s, -2147483647)
+            m = tl.maximum(m, tl.max(s, 1))
+            tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s, mask=valid[:, None])
+        tl.atomic_max(MB + (t * tl.num_programs(1) + kh) * R + r, m, mask=valid)
+
+
+@triton.jit
+def _isk_b(VC, SC, MB, LB, AH, AL, T_SLOT, T_N, T_POS, W, SH, sc_s, sc_p, sc_h, LMAX, C1, C2, C3,
+           G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, CH: tl.constexpr, RING=0):
+    t = tl.program_id(0); kh = tl.program_id(1); c = tl.program_id(2)
+    n, p0, end, first, j0, j1 = _isk_blocks(t, kh, c, T_N, T_POS, W, BN, CH)
+    if j0 < j1:
+        slot = tl.load(T_SLOT + t).to(tl.int64)
+        R: tl.constexpr = QT * G
+        r = tl.arange(0, R)
+        valid = (r // G) < n
+        d = tl.arange(0, D)
+        rid = (t * tl.num_programs(1) + kh) * R + r
+        m = tl.load(MB + rid, mask=valid, other=0)
+        vb = VC + slot * sc_s + kh * sc_h
+        sbase = SC + rid[:, None] * LMAX
+        l = tl.zeros([R], tl.int32)
+        ah = tl.zeros([R, D], tl.int32)
+        al = tl.zeros([R, D], tl.int32)
+        for j in range(j0, j1):
+            blk = tl.where(j == 0, 0, first + j - 1)
+            kp = blk * BN + tl.arange(0, BN)
+            ci = kp
+            if RING > 0:
+                ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
+            s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
+            hid = s == -2147483647
+            dd = (m[:, None] - tl.where(hid, m[:, None], s)) >> SH
+            e = dd >> 6
+            f = dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+            p = tl.where(hid, 0, p)
+            l += tl.sum(p, 1)
+            v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+            ah = tl.dot((p >> 6).to(tl.int8), v, ah, out_dtype=tl.int32)
+            al = tl.dot((p & 63).to(tl.int8), v, al, out_dtype=tl.int32)
+        tl.atomic_add(LB + rid, l, mask=valid)
+        tl.atomic_add(AH + rid[:, None] * D + d[None, :], ah, mask=valid[:, None])
+        tl.atomic_add(AL + rid[:, None] * D + d[None, :], al, mask=valid[:, None])
+
+
+@triton.jit
+def _isk_c(LB, AH, AL, O, T_ROW, T_N, OSH, so_m, so_h, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr):
+    t = tl.program_id(0); kh = tl.program_id(1)
+    n = tl.load(T_N + t)
+    row0 = tl.load(T_ROW + t)
+    R: tl.constexpr = QT * G
+    r = tl.arange(0, R)
+    qi = r // G
+    hq = kh * G + r % G
+    valid = qi < n
+    d = tl.arange(0, D)
+    rid = (t * tl.num_programs(1) + kh) * R + r
+    ah = tl.load(AH + rid[:, None] * D + d[None, :], mask=valid[:, None], other=0)
+    al = tl.load(AL + rid[:, None] * D + d[None, :], mask=valid[:, None], other=0)
+    l = tl.load(LB + rid, mask=valid, other=1)
+    acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
+    l64 = tl.maximum(l, 1).to(tl.int64)[:, None]
+    mag = tl.where(acc < 0, -acc, acc)
+    q = (mag + l64 // 2) // l64
+    o = tl.where(acc < 0, -q, q)
+    tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
+
+
+def iattn_split(qh, ql, kc, vc, tiles, sh, osh, G, qt, poly, W=0, nsink=4, ring=0, BN=64, CH=32, scratch=None, warps=4, stages=3):
+    """Same integers as iattn(..., poly=poly) for any CH (key blocks per program); grid (tiles, KV heads, chunks)."""
+    T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
+    L = kc.shape[1]
+    LMAX = triton.cdiv(L, BN) * BN
+    S = triton.cdiv(LMAX // BN, CH)
+    R = qt * G
+    dev = qh.device
+    sc = torch.empty(T * NKV * R * LMAX, dtype=torch.int32, device=dev) if scratch is None else scratch
+    mb = torch.full((T * NKV * R,), -2147483647, dtype=torch.int32, device=dev)
+    lb = torch.zeros(T * NKV * R, dtype=torch.int32, device=dev)
+    ahb = torch.zeros(T * NKV * R, D, dtype=torch.int32, device=dev); alb = torch.zeros_like(ahb)
+    o = torch.zeros(qh.shape[0], qh.shape[1] * D, dtype=torch.int32, device=dev)
+    _isk_a[(T, NKV, S)](qh, ql, kc, sc, mb, tiles[0], tiles[1], tiles[2], tiles[3], W, qh.stride(0), qh.stride(1),
+                        kc.stride(0), kc.stride(1), kc.stride(2), LMAX, G=G, QT=qt, D=D, BN=BN, NSINK=nsink, CH=CH, RING=ring,
+                        num_warps=warps, num_stages=stages)
+    _isk_b[(T, NKV, S)](vc, sc, mb, lb, ahb, alb, tiles[0], tiles[2], tiles[3], W, sh, kc.stride(0), kc.stride(1), kc.stride(2),
+                        LMAX, poly[0], poly[1], poly[2], G=G, QT=qt, D=D, BN=BN, CH=CH, RING=ring, num_warps=warps, num_stages=stages)
+    _isk_c[(T, NKV)](lb, ahb, alb, o, tiles[1], tiles[2], osh, o.stride(0), D, G=G, QT=qt, D=D)
+    return o

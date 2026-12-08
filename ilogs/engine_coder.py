@@ -429,7 +429,8 @@ class EngineCoder(vc.VllmCoder):
             cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()  # accepted drafts, live slot-steps
             ok2 = ok & (g.n[sc] < g.count[sc])
             w, p = g.window(sc)
-            tokens, lo, hi = vc.decode_rows_block(lg[start + acc], w, p)
+            sel = getattr(vc, "decode_rows_sel", None)  # int-v2: no copy of the rows, the prefix of the bounds call reused
+            tokens, lo, hi = sel(lg, start + acc, w, p) if sel is not None else vc.decode_rows_block(lg[start + acc], w, p)
             g.narrow(sc, ok2, lo, hi)
             forced = torch.where(jj[None] < acc[:, None], dnext.view(R, E), tokens[:, None])  # [R, E]
             keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])

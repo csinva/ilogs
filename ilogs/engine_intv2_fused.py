@@ -13,7 +13,7 @@ import triton
 import triton.language as tl
 
 from .engine_int import igemm, igemm_rq, requant  # noqa: F401
-from .engine_int_attn import iattn
+from .engine_int_attn import iattn, iattn_split
 from .engine_intv2 import IntV2Step
 from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, I64
 
@@ -23,7 +23,9 @@ SATV = 2147483647
 import os as _os
 QKR_WARPS = int(_os.environ.get("ILOGS_QKR_WARPS", "1"))  # _qkrope works on 64-element vectors: 1 warp
 RECOMP = int(_os.environ.get("ILOGS_IRECOMP", "1"))
-SKIP = int(_os.environ.get("ILOGS_ISKIP", "0"))  # v13: skip all-zero P blocks in pass 2 (same integers)
+SKIP = int(_os.environ.get("ILOGS_ISKIP", "0"))
+SPLIT = int(_os.environ.get("ILOGS_ISPLIT", "1"))  # v13: split-K integer attention for few long tiles
+SPLIT_T = int(_os.environ.get("ILOGS_ISPLIT_T", "48"))  # v13: skip all-zero P blocks in pass 2 (same integers)
 
 @triton.jit
 def _bitlen(v):
@@ -216,8 +218,12 @@ class IntV2Fast(IntV2Step):
                                      qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                      NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
-            o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                      recomp=RECOMP and qt >= 16, skip=SKIP)  # zip tiles: recompute scores instead of the scratch (same integers)
+            if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
+                # few live tiles on a long global layer: key blocks spread over programs (same integers, 1.4-5x faster)
+                o = iattn_split(qh, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32)
+            else:
+                o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
+                          recomp=RECOMP and qt >= 16, skip=SKIP)  # zip tiles: recompute scores instead of the scratch (same integers)
             _oreq[(M,)](o, p["ev32"], a8, rs, rs0, N=2048)
             y = self._gemm(p, "o", a8, rs, rs0)
             _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)
@@ -272,7 +278,7 @@ def head_init(m):
     m.head_m64, m.head_sh64 = m.head_m.to(torch.int64).contiguous(), m.head_sh.to(torch.int64).contiguous()
 
 
-HEAD_CFG_SMALL = (32, 128, 64, 4, 3)
+HEAD_CFG_SMALL = (64, 64, 128, 4, 3)  # v13: 4-12% faster than (32, 128, 64) at 130-520 rows (unzip, spec)
 HEAD_CFG_BIG = (32, 128, 64, 4, 3)
 
 
@@ -285,7 +291,7 @@ def head_logits(m, x, out=None, cfg=None, tmax=False):
     R, V = X.shape[0], m.head_wh.shape[0]
     y = torch.empty(R, V, dtype=torch.int32, device=x.device) if out is None else out
     if cfg is None:
-        cfg = HEAD_CFG_BIG if R >= 512 else HEAD_CFG_SMALL
+        cfg = HEAD_CFG_BIG if R >= 1024 else HEAD_CFG_SMALL
     BM, BN, BK = cfg[:3]
     nw, ns = (cfg[3], cfg[4]) if len(cfg) > 3 else (4, 3)
     nt = triton.cdiv(V, BN)

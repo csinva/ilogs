@@ -31,3 +31,18 @@ for p, ts in texts.items():
     print(p, res[p], flush=True)
 res["vocab"] = int(len(keep))
 json.dump(res, open(ROOT / f"data/benchmarks/results/vocab_prune/check_{Path(new).name}.json", "w"), indent=1)
+
+# pruned tokens of this tokenizer by category (data/benchmarks/vocab_prune_categories.py classify)
+from vocab_prune_categories import classify, byte_decoder  # noqa: E402
+import json as _j
+full_tj = _j.load(open(Path(src) / "tokenizer.json"))
+bd = byte_decoder()
+cats = {}
+for s_, i in full_tj["model"]["vocab"].items():
+    if i < len(pruned) and pruned[i]:
+        c = classify(s_, bytes(bd[ch] for ch in s_))
+        cats.setdefault(c, []).append(s_)
+out = {c: dict(n=len(v)) for c, v in sorted(cats.items(), key=lambda kv: -len(kv[1]))}
+json.dump(dict(pruned=int(pruned.sum()), vocab_before=int(len(pruned)), vocab_after=int(len(keep)), categories=out),
+          open(ROOT / f"data/benchmarks/results/vocab_prune/pruned_{Path(new).name}.json", "w"), indent=1)
+print(out)

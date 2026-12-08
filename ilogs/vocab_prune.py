@@ -103,9 +103,17 @@ def remap_model(src, dst, keep):
     save_file(sd, str(Path(dst) / "model.safetensors"), metadata={"format": "pt"})
     cfg = json.load(open(Path(src) / "config.json"))
     cfg["vocab_size"] = V
+    o2n = {int(o): n for n, o in enumerate(keep)}
+    for k in ("bos_token_id", "eos_token_id", "pad_token_id"):  # special ids move with the renumbering
+        if isinstance(cfg.get(k), int) and cfg[k] in o2n:
+            cfg[k] = o2n[cfg[k]]
     cfg["ilogs_vocab_keep"] = "keep.npy (old Qwen3 id of each new id)"
     json.dump(cfg, open(Path(dst) / "config.json", "w"), indent=1)
     for f in os.listdir(src):
-        if f not in ("model.safetensors", "config.json", "tokenizer.json", "tokenizer_config.json") and not f.startswith("model") and os.path.isfile(Path(src) / f):
+        if f not in ("model.safetensors", "config.json", "tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt",
+                     "special_tokens_map.json", "added_tokens.json") and not f.startswith("model") and os.path.isfile(Path(src) / f):
             shutil.copy(Path(src) / f, Path(dst) / f)
     np.save(Path(dst) / "keep.npy", keep)
+    tok_dir = Path(dst)  # the pruned tokenizer files (tokenizer.json, tokenizer_config.json) are written by build(src, dst)
+    if not (tok_dir / "tokenizer.json").exists():
+        build(src, dst)
