@@ -745,6 +745,39 @@ kernel void attn_s3(device const long* Ap [[buffer(0)]], device const long* Lp [
     const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
     put_o(o < 0 ? -rr : rr, r, (2 * j + g) * 128 + dcol, O, prm, ev, X, X16, rs, rs0, j == 0 && tid == 0);
 }
+
+// int8 GEMV for small batches (B <= 16): X [B, K] (int8 values as half) . W [N, K] (int8) -> C [kc, B, N] fp32, the sum over
+// each chunk of 1,024 inner terms (|.| <= 127 * 127 * 1024 < 2^24: exact), the layout of the fp16 tile GEMMs. Integer dot
+// products in int32. Threadgroup of 128 = 4 simdgroups x 4 columns; lanes stride K by 4 (char4 / half4 loads).
+kernel void gemv8(device const half* X [[buffer(0)]], device const char* W [[buffer(1)]], device float* C [[buffer(2)]],
+                  device const long* prm [[buffer(3)]],
+                  uint gid [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
+                  uint ln [[thread_index_in_simdgroup]]) {
+    const int B = (int)prm[0], N = (int)prm[1], K = (int)prm[2];
+    const int n0 = (int)(gid * 16 + sg * 4);
+    for (int c0 = 0; c0 < K; c0 += 1024) {
+        int acc[4][16];
+        for (int j = 0; j < 4; j++) for (int r = 0; r < 16; r++) acc[j][r] = 0;
+        const int c1 = min(K, c0 + 1024);
+        for (int k = c0 + 4 * (int)ln; k < c1; k += 128) {
+            int4 w[4];
+            for (int j = 0; j < 4; j++) w[j] = int4(*(device const char4*)(W + (long)(n0 + j) * K + k));
+            for (int r = 0; r < 16; r++) {
+                if (r >= B) break;
+                const int4 xv = int4(*(device const half4*)(X + (long)r * K + k));
+                for (int j = 0; j < 4; j++) acc[j][r] += xv.x * w[j].x + xv.y * w[j].y + xv.z * w[j].z + xv.w * w[j].w;
+            }
+        }
+        const int kc = c0 / 1024;
+        for (int r = 0; r < 16; r++) {
+            if (r >= B) break;
+            for (int j = 0; j < 4; j++) {
+                const int sm = simd_sum(acc[j][r]);
+                if (ln == 0) C[((long)kc * B + r) * N + n0 + j] = (float)sm;
+            }
+        }
+    }
+}
 """
 
 _LIB = None
@@ -786,7 +819,8 @@ class MCache:
 
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))
-HEAD16 = int(os.environ.get("IV_HEAD16", "1"))   # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)   # 0: static attention outputs through req8_rows (A/B timing)
+HEAD16 = int(os.environ.get("IV_HEAD16", "1"))
+GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))   # int8 GEMV for batches up to this many rows (0: off; B=1 -8%, B>=4 slower: rows run serially per lane)   # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)   # 0: static attention outputs through req8_rows (A/B timing)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
 SPLIT_MAX = 64
 SPLIT_TG = int(os.environ.get("IV_SPLIT_TG", 512))
@@ -871,6 +905,15 @@ class IV2Metal:
             torch.matmul(X[:, i * 1024:i * 1024 + w.shape[0]], w, out=out[i])
         return out, kc
 
+    def _w8(self, lin):
+        """int8 [N, K] copy of a layer's weights (from the fp16 tile copy: integers in [-127, 127])."""
+        self._w8s = getattr(self, "_w8s", {})
+        if id(lin) not in self._w8s:
+            w = self.w16[id(lin)]
+            assert float(w.abs().max()) <= 127
+            self._w8s[id(lin)] = w.to(torch.int8).contiguous()
+        return self._w8s[id(lin)]
+
     def _x(self, key, shape):
         """A GEMM input buffer fp32 [shape] and its fp16 twin (written by the same kernel); _gemm_h reads the twin."""
         X = self._buf(key, shape, torch.float32)
@@ -888,6 +931,12 @@ class IV2Metal:
         if A is None or not X.is_contiguous():
             A = self._buf(key + ".A", (B, K), torch.float16)
             A.copy_(X)
+        if B <= GEMV_MAX and N % 16 == 0 and K % 4 == 0:
+            w8 = self._w8(lin)
+            ks = -(-K // 1024)
+            C = self._buf(key + ".C", (ks, B, N), torch.float32)
+            lib().gemv8(A, w8, C, prm((B, N, K), self.dev), threads=N // 16 * 128, group_size=128)
+            return C, ks
         ks = 1
         if N <= 1024 and B <= 512:
             ks = MK.KS_NARROW if B <= 64 else 4
@@ -987,6 +1036,10 @@ class IV2Metal:
             A = self._buf("hA", (B, 1024), torch.float16)
             A.copy_(Xh)
         N = self._hn
+        if B <= GEMV_MAX:
+            C = self._buf("hacc16", (1, B, N), torch.float32)
+            lib().gemv8(A, m.head_w8, C, prm((B, N, 1024), self.dev), threads=N // 16 * 128, group_size=128)
+            return C[0]
         tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
             (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
         C = self._buf("hacc16", (1, B, N), torch.float32)
