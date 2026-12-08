@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -78,6 +78,7 @@ class EngineCoder(vc.VllmCoder):
         # spec_adapt: speculative unzip picks the drafts per step from {0, 1, .., spec} at run time by measured tokens per
         # second (step graphs per draft count, timed between the host syncs that already happen; see _decode_spec)
         self.spec_adapt = bool(spec_adapt)
+        self.drafter = drafter  # None: gpu_draft (most recent occurrence); "mg": gpu_draft_mg (majority vote, chained)
         self.head = None
         if draft_head:
             from .engine_head import EngineHead
@@ -288,7 +289,11 @@ class EngineCoder(vc.VllmCoder):
         dev = "cuda"
         out = {}
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
-        dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
+        if self.drafter == "mg":
+            from .gpu_draft_mg import GpuDrafterMG
+            dr = None if self.head else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
+        else:
+            dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
         counts = [n for _, _, (n, _, _), *_ in jobs]
         S = self.slots
         st = self._state(S, dev)

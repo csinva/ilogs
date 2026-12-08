@@ -8,6 +8,8 @@ draft's prefix equal to the true continuation. Drafters:
            the window's most recent earlier occurrence; draft = the D tokens that followed it;
   chain    as recent, but each drafted token is looked up again with the drafted tokens appended (re-match per token);
   vote     per order, the continuation token seen most often after the window (ties: most recent); chained per token;
+  mg       vote with one slot per window, as a GPU hash table can hold: Boyer-Moore majority (candidate, count;
+           +1 on a match, -1 otherwise, replaced at 0); chained per token;
   vote2    vote, but an order is used only if its top token was seen at least twice (else the next shorter order).
 Reports accepted drafts per step (a) at D = 1, 2, 3, 7, for positions >= 1,024 and all positions. Writes
 data/benchmarks/results/v11_draft/draft_sim_<parts>_<segment>.json.
@@ -31,6 +33,7 @@ class Tables:
         self.recent = [dict() for _ in ORDERS]                       # window -> (stream, pos after window)
         self.count = [defaultdict(lambda: defaultdict(int)) for _ in ORDERS]  # window -> {next: count}
         self.last = [dict() for _ in ORDERS]                         # (window, next) -> step last seen (tie-break)
+        self.mg = [dict() for _ in ORDERS]                           # window -> [candidate, count] (Boyer-Moore majority)
 
     def add(self, toks, i, step):
         """Stream toks gained token toks[i - 1]: register every window ending at i - 1 with its next token."""
@@ -40,9 +43,14 @@ class Tables:
             w = tuple(toks[i - 1 - n:i - 1]); nx = toks[i - 1]
             self.count[oi][w][nx] += 1
             self.last[oi][(w, nx)] = step
-        for oi, n in enumerate(ORDERS):
-            if i - n >= 0:
-                self.recent[oi][tuple(toks[i - n:i])] = (id(toks), i)
+            self.recent[oi][w] = (id(toks), i - 1)  # the window's most recent occurrence with a known next token
+            e = self.mg[oi].get(w)
+            if e is None or e[1] == 0:
+                self.mg[oi][w] = [nx, 1]
+            elif e[0] == nx:
+                e[1] += 1
+            else:
+                e[1] -= 1
 
 
 def propose(T, streams, ctx, D, mode):
@@ -72,6 +80,11 @@ def propose(T, streams, ctx, D, mode):
                     if q < len(s):
                         nxt = s[q]
                         break
+            elif mode == "mg":
+                e = T.mg[oi].get(w)
+                if e is not None and e[1] > 0:
+                    nxt = e[0]
+                    break
             else:
                 cnt = T.count[oi].get(w)
                 if cnt:
@@ -129,12 +142,14 @@ def main():
         for _, raw in inputs(part, size).items():
             ids = tok(minify_exact(raw)[0].decode("utf-8"), add_special_tokens=False)["input_ids"]
             segs += [ids[a:a + seg] for a in range(0, len(ids), seg)]
-        for mode in ("recent", "chain", "vote", "vote2"):
+        for mode in (sys.argv[3].split(",") if len(sys.argv) > 3 else ("recent", "chain", "vote", "vote2")):
             r = run(segs, mode)
             out[f"{part}_{seg}_{mode}"] = r
             print(part, seg, mode, {D: round(v["a_1k"], 3) for D, v in r.items()}, flush=True)
     o = ROOT / "data/benchmarks/results/v11_draft"; o.mkdir(parents=True, exist_ok=True)
-    (o / f"draft_sim_{'_'.join(parts)}_{seg}.json").write_text(json.dumps(out, indent=1))
+    f = o / f"draft_sim_{'_'.join(parts)}_{seg}.json"
+    old = json.loads(f.read_text()) if f.exists() else {}
+    old.update(out); f.write_text(json.dumps(old, indent=1))
 
 
 if __name__ == "__main__":
