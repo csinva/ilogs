@@ -19,7 +19,8 @@ Every document passes, in order:
                 like catalog.GENERAL in eval_overlap.py), rewrites the shards and writes data/agent_logs/general2_filter.json.
 Counts only; no text is printed or logged.
 Run: .venv/bin/python data/agent_logs/build.py code_permissive struct_json ...   (calls xfilter at the end of each source)
-     .venv/bin/python data/agent_logs/general2.py --stats                         (rebuild general2_filter.json from the logs)
+     .venv/bin/python data/agent_logs/general2.py --stats                         (rebuild general2_filter.json from the logs
+                                                                                  and the token counts of tokens/qwen3_min)
 """
 import collections, glob, json, re, sys
 from pathlib import Path
@@ -34,7 +35,7 @@ MODEL = "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-B
 EXTRA_EVAL = sorted(glob.glob("/data20/chandan.singh/data/heldout/code_*.py.txt")) + \
     sorted(glob.glob("/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl"))
 BOILER = 20  # as eval_overlap.py: a matched hash in more than 20 documents of a source is boilerplate (licence headers)
-FP_ANY = {"multiling_fw2"}  # web text: any matched hash drops the page (no boilerplate exemption)
+FP_ANY = {"multiling_fw2", "code_python"}  # web text and code_python: any matched hash drops the document (no boilerplate exemption)
 
 # SPDX ids allowed (commercial use and training, no copyleft): MIT, Apache, BSD, CC0, CC-BY, Unlicense (+ ISC, 0BSD, MIT-0,
 # which are MIT-style). Everything else (BSL, Zlib, Artistic, Python-2.0, MS-PL, AFL, ...) is dropped to stay on the list.
@@ -45,7 +46,7 @@ MONGO_NAMES = re.compile(r"sample_(mflix|airbnb|analytics|geospatial|supplies|tr
 WIKI_PATH = re.compile(r"wikipedia|wikimedia|wiktionary|wikisource|wikidata|wikibooks|wikiquote|wikivoyage|wikinews|wikiversity|"
                        r"wikispecies|mediawiki|enwik[89]|dbpedia|wikitext", re.I)
 WIKI_LINKS = re.compile(r"wikipedia\.org|wikimedia\.org|wikidata\.org", re.I)
-LINKS_MAX = {"code_permissive": 10}  # more links than this drops a file (structured files: 3)
+LINKS_MAX = {"code_permissive": 10, "code_python": 10}  # more links than this drops a file (structured files: 3)
 WIKI_LOCAL = re.compile(  # "From Wikipedia, the free encyclopedia" in the FineWeb-2 languages, and Wikipedia's local names
     r"Материал из Википедии|Матеріал з Вікіпедії|フリー百科事典『ウィキペディア|维基百科，自由的百科全书|維基百科，自由的百科全書|"
     r"aus Wikipedia, der freien Enzyklopädie|Wikipédia, l'encyclopédie libre|De Wikipedia, la enciclopedia libre|"
@@ -81,6 +82,28 @@ STACK_CAP = {  # source -> {language: GB wanted (None: all)}
     "struct_xml": {"XML": 1.0},
     "struct_csv": {"CSV": 0.6, "TSV": None},
 }
+# code_python (2026-12-08): more Python, since the fine-tuned coder lost most on the held-out Python files (+14% bits per byte
+# against the base model; code_permissive holds about 11% Python). stackv2 shards are grouped by language and most hold no
+# Python (of 20 evenly spread new shards, 11 had none: e.g. shard 12 is all Jupyter notebooks). PY_SHARDS are the 9 of them
+# with Python, none of STACK_SHARDS: 2.13 GB of Python (length_bytes, before filters: 240 102 MB, 278 308, 316 312, 355 203,
+# 393 135, 583 242, 659 207, 697 225, 735 393). Sampled (seeded by blob id, as STACK_CAP) to PY_CAP GB, about 330M Qwen3
+# tokens at ~0.27 tokens per byte, before the fingerprint filter. Only .py files of permissive repos (LICENCES), not
+# generated, not vendored; exact copies of code_permissive files (same blob id, i.e. same content) dropped; any eval
+# fingerprint drops the file (FP_ANY).
+PY_SHARDS = [240, 278, 316, 355, 393, 583, 659, 697, 735]
+PY_AVAIL, PY_CAP = 2.13, 1.25
+STACK_CAP["code_python"] = {"Python": PY_CAP}
+# held-out shard: heldout_code2 (non-Python held-out code, ilogs/finetune/heldout_eval.py) is cut from this shard; it must never
+# be added to STACK_SHARDS, PY_SHARDS or any other training source
+HELDOUT_SHARDS = [763]
+assert not set(HELDOUT_SHARDS) & set(STACK_SHARDS + PY_SHARDS) and not set(STACK_SHARDS) & set(PY_SHARDS)
+
+
+def shards(src):
+    """stackv2 shard numbers a source is built from."""
+    return PY_SHARDS if src == "code_python" else STACK_SHARDS
+
+
 # FineWeb-2: 15 languages over 11 scripts; per language, seeded row groups (1,000 pages each) of its train files until
 # FW2_BYTES of text
 FW2_LANGS = ["rus_Cyrl", "cmn_Hani", "jpn_Jpan", "kor_Hang", "arb_Arab", "hin_Deva", "tha_Thai", "ell_Grek", "heb_Hebr", "kat_Geor",
@@ -93,7 +116,7 @@ def stack_rate(src, lang):
     cap = STACK_CAP[src].get(lang, 0)
     if cap is None:
         return 1.0
-    return min(1.0, cap / STACK_AVAIL.get(lang, cap))
+    return min(1.0, cap / (PY_AVAIL if src == "code_python" else STACK_AVAIL.get(lang, cap)))
 
 
 def sampled(key, rate):
@@ -219,6 +242,18 @@ def xfilter(src):
     return st
 
 
+def token_stats(src):
+    """Qwen3 token counts of a source in tokens/qwen3_min (prepare.py; minified text), None before it is tokenized."""
+    docs = [np.load(f) for f in sorted((ROOT / "tokens" / "qwen3_min" / src).glob("part-*.docs.npy"))
+            if (ROOT / "sessions" / src / (f.name[: -len(".docs.npy")] + ".parquet")).exists()]
+    if not docs:
+        return None
+    d = np.concatenate(docs)
+    tr = d["split"] == 0
+    return dict(docs=len(d), tokens=int(d["ntok"].sum()), train_tokens=int(d["ntok"][tr].sum()), val_tokens=int(d["ntok"][~tr].sum()),
+                bytes=int(d["nbytes"].sum()), secret_docs=int(d["secret"].sum()))
+
+
 def stats():
     """data/agent_logs/general2_filter.json: per source, kept documents and drops by reason (from the per-file logs)."""
     out = {}
@@ -232,7 +267,7 @@ def stats():
             kept += x["kept"]; tot.update(x["drops"]); langs.update(x.get("lang_bytes", {}))
         fp = json.loads((d / "_fingerprint.json").read_text()) if (d / "_fingerprint.json").exists() else None
         out[d.name] = dict(raw_files=files, kept_before_fingerprint=kept, drops=dict(tot.most_common()), fingerprint=fp,
-                           kept_bytes_by_language=dict(langs.most_common()))
+                           kept_bytes_by_language=dict(langs.most_common()), tokens=token_stats(d.name))
     (HERE / "general2_filter.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     return out
 

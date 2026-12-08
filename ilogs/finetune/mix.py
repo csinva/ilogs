@@ -3,7 +3,11 @@
 Prints shell assignments for reports/slurm_scripts/il02_heal.sbatch: SOURCES, GENERAL (the sources that get general rows),
 TOKONLY (read from tokens/qwen3_min_tokonly) and CAPS (JSON, training tokens per source). A domain's tokens are split over
 its sources in proportion to what each has (training split), so a small source is used whole before a big one is.
-Run: eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 0.8e9)"   [--skip code]  [--shares '{"agent": 0.35, ...}']
+Run: eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 0.8e9)"   [--skip code]  [--shares '{"agent": 0.35, ...}']  [--version v2]
+Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
+  v1  code = code_permissive only
+  v2  (2026-12-08) code = code_python + code_permissive: the 15% code share is water-filled over the two, so each gets half
+      (7.5%) unless code_python runs out (then it is used whole and code_permissive takes the rest)
 """
 import argparse, glob, json, sys
 from pathlib import Path
@@ -16,6 +20,7 @@ from ilogs.finetune.prune_scan import DOMAINS
 REPO = Path(__file__).resolve().parents[2]
 SHARES = {"agent": 0.35, "prose": 0.20, "code": 0.15, "structured": 0.10, "syslog": 0.10, "multilingual": 0.10}
 AGENT_KIND = ("agent", "syslog")  # domains packed as agent rows; the others are general rows
+VERSIONS = {"v1": {}, "v2": {"code": ["code_python", "code_permissive"]}}  # domain -> sources, replacing prune_scan.DOMAINS
 
 
 def main():
@@ -24,6 +29,7 @@ def main():
     ap.add_argument("--shares", default=None, help="JSON {domain: share}; default SHARES")
     ap.add_argument("--skip", nargs="*", default=[], help="domains to leave out (the others are rescaled)")
     ap.add_argument("--agent-root", default="qwen3_zip32")
+    ap.add_argument("--version", default="v1", choices=list(VERSIONS), help="mix version (VERSIONS); v1 = step 2 runs")
     a = ap.parse_args()
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog
@@ -33,6 +39,7 @@ def main():
     sources, general, tokonly, caps, got = [], [], [], {}, {}
     for dom, share in shares.items():
         root, srcs = DOMAINS[dom]
+        srcs = VERSIONS[a.version].get(dom, srcs)
         root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root)
         srcs = sorted(catalog.SOURCES) if srcs is None else H.SYSLOG_TRAIN if srcs == "SYSLOG_TRAIN" else srcs
         have = {}

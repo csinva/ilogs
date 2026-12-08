@@ -52,6 +52,46 @@
    "Scala": 3120392,
    "Dockerfile": 2936629,
    "Shell": 2314270
+  },
+  "tokens": {
+   "docs": 1651878,
+   "tokens": 3040005300,
+   "train_tokens": 3029979963,
+   "val_tokens": 10025337,
+   "bytes": 8875290329,
+   "secret_docs": 1192
+  }
+ },
+ "code_python": {
+  "raw_files": 9,
+  "kept_before_fingerprint": 216647,
+  "drops": {
+   "licence": 4067,
+   "not_py": 2924,
+   "heldout_path": 252,
+   "generated": 225,
+   "wikipedia": 211,
+   "vendored": 68
+  },
+  "fingerprint": {
+   "docs_before": 216647,
+   "docs_after": 216083,
+   "fingerprint_dropped": 564,
+   "matched_hashes": 445,
+   "rare_hashes": 428,
+   "boilerplate_hashes": 17,
+   "rule": "any matched hash"
+  },
+  "kept_bytes_by_language": {
+   "Python": 1188586891
+  },
+  "tokens": {
+   "docs": 216083,
+   "tokens": 332519421,
+   "train_tokens": 331353252,
+   "val_tokens": 1166169,
+   "bytes": 1169461102,
+   "secret_docs": 127
   }
  },
  "multiling_fw2": {
@@ -85,6 +125,14 @@
    "kat": 313361469,
    "arb": 313204218,
    "heb": 310741944
+  },
+  "tokens": {
+   "docs": 1025531,
+   "tokens": 1305824002,
+   "train_tokens": 1299087054,
+   "val_tokens": 6736948,
+   "bytes": 4737824698,
+   "secret_docs": 22
   }
  },
  "struct_csv": {
@@ -106,6 +154,14 @@
   "kept_bytes_by_language": {
    "CSV": 561245903,
    "TSV": 377173734
+  },
+  "tokens": {
+   "docs": 6755,
+   "tokens": 748336977,
+   "train_tokens": 747305265,
+   "val_tokens": 1031712,
+   "bytes": 933200100,
+   "secret_docs": 1
   }
  },
  "struct_json": {
@@ -129,6 +185,14 @@
   },
   "kept_bytes_by_language": {
    "JSON": 1483815872
+  },
+  "tokens": {
+   "docs": 42898,
+   "tokens": 692002848,
+   "train_tokens": 686710183,
+   "val_tokens": 5292665,
+   "bytes": 1234343503,
+   "secret_docs": 68
   }
  },
  "struct_xml": {
@@ -150,6 +214,14 @@
   },
   "kept_bytes_by_language": {
    "XML": 888498302
+  },
+  "tokens": {
+   "docs": 25855,
+   "tokens": 393451307,
+   "train_tokens": 391255337,
+   "val_tokens": 2195970,
+   "bytes": 886212702,
+   "secret_docs": 6
   }
  },
  "struct_yaml": {
@@ -171,6 +243,14 @@
   },
   "kept_bytes_by_language": {
    "YAML": 981610318
+  },
+  "tokens": {
+   "docs": 13907,
+   "tokens": 383176572,
+   "train_tokens": 380006111,
+   "val_tokens": 3170461,
+   "bytes": 981604520,
+   "secret_docs": 19
   }
  }
 }

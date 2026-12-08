@@ -100,6 +100,13 @@ GENERAL2 = {
     "code_permissive": ("code", HF + "common-pile/stackv2", _CPL, "about 40 languages (JavaScript, PHP, C++, C#, Python, Go, Java, "
                         "TypeScript, C, SQL, CSS, HTML, Ruby, Rust, ...)", _CPS,
                         "whole files; generated files, numpy / sympy / pandas / networkx repos and package dirs, Wikimedia paths dropped"),
+    "code_python": ("code", HF + "common-pile/stackv2", _CPL, "Python (.py files only)",
+                    "common-pile/stackv2, 9 more shards with Python (general2.PY_SHARDS, none of code_permissive's), Python files "
+                    "sampled to 1.25 of 2.13 GB (seeded by blob id)",
+                    "added 2026-12-08 against the coder's loss on held-out Python; generated and vendored files, .ipynb / .pyi, "
+                    "numpy / sympy / pandas / networkx repos and package dirs, Wikimedia paths and copies of code_permissive files "
+                    "(same blob id) dropped; any eval or held-out fingerprint drops a file (no boilerplate exemption). Shard 763 "
+                    "(general2.HELDOUT_SHARDS) is held out: heldout_code2 comes from it"),
     "struct_json": ("structured", HF + "common-pile/stackv2", _CPL, "JSON files (and JSON5 / JSONLD / GeoJSON)", _CPS,
                     "MongoDB sample-set paths and fingerprints dropped; prepare.py minifies whole JSON documents"),
     "struct_yaml": ("structured", HF + "common-pile/stackv2", _CPL, "YAML files", _CPS, ""),
