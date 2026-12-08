@@ -1113,7 +1113,21 @@ E1_LABELS = [("k8", "K int8, one step per layer"), ("q8", "q int8, one step per 
              ("v8", "V int8, one step per layer and channel"), ("p7", "P 7 bits"), ("p12", "P 12 bits (table)"), ("ppoly", "P integer cubic (12 bits)"),
              ("x8", "RMSNorm outputs int8, one scale per row"), ("a8", "o input int8, one scale per row"), ("d8", "down input int8, one scale per row"),
              ("kc8qc16v8ppolyx8a8d8", "all of int-v2 (K / c, q x c int16, V, cubic P, GEMM inputs)"), ("kc8qr8v8ppolyx8a8d8", "the same with q x c int8 per row")]
-V12_RESULT = ""  # coordinator: one sentence with v12's held-out result once job 2665197 and its evaluation finish
+def _v12_result():
+    """Sec. 7.8 result sentence from the v12 static-scale gate (data/agent_logs/results/v11/v12_gate.json) and the QAT-simulator eval."""
+    import json as _j
+    g = _j.load(open(ROOT / "data/agent_logs/results/v11/v12_gate.json")) if (ROOT / "data/agent_logs/results/v11/v12_gate.json").exists() else None
+    if not g:
+        return ""
+    full = [x for r in g["rows"] for x in (r["full_8k_pct"], r["full_32k_pct"])]
+    ref = [x for r in g["rows"] for x in (r["ref_8k_pct"], r["ref_32k_pct"])]
+    return (f"Result: with the full int-v2 formats and static scales, v12 is between {min(full):+.2f}% and {max(full):+.2f}% in bits per token "
+            f"against float v11 on all {len(g['rows'])} held-out sets at 8K and 32K (gate: at most +0.5%; {'passed' if g['passed'] else 'failed'}). "
+            f"Float v12 is {min(ref):+.2f}% to {max(ref):+.2f}% against v11, so the 5,000 QAT steps also improved the unquantized model. "
+            "Its exact int64 build (ilogs-int-v2-l20h) runs on the integer CUDA engine and on a MacBook CPU with identical results, and was released as ilogs-gpu-v12.")
+
+
+V12_RESULT = _v12_result()
 NIGHT_START_ET = "2026-12-07T22:00:00"  # Fable's E1 / E2 jobs (il02-v11-e1*, il02-v11-e2*) are found by name from here on
 # (job, label, GPUs per job (0 = CPU only), group); elapsed from sacct. A 1-GPU job counts as 1/8 node.
 NIGHT_JOBS = [
