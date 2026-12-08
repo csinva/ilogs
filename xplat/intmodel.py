@@ -30,6 +30,7 @@ L, H, HK, HD, DM, FF, V = 28, 16, 8, 128, 1024, 3072, 151936
 I64, F32 = torch.int64, torch.float32
 BOUND = 1 << 24
 SAT = (1 << 31) - 1
+ATTN_NH = os.environ.get("XPLAT_ATTN_NH", "1") != "0"   # decode: attention + normalize in one Metal launch
 NEG = -(1 << 40)
 
 
@@ -422,11 +423,15 @@ class IntModel:
         for l, p in enumerate(L):
             q = MK.qkv_fused_h(MK.gemm_hx(hx), hx, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], self.cos, self.sin,
                                cache.K[l], cache.V[l], pos0, self.TQ, self.VLIM, B, T)
-            if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
-                o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+            if T == 1 and pos0 + 1 <= MK.ATT_MAXS and ATTN_NH:     # attention + normalize in one launch
+                ho, s_, s0 = MK.attn_decode_nh(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"],
+                                               self.t_o, p["o"].hl)
             else:
-                o = MK.attention_ph(q, cache.K[l], cache.V[l], pos0, self.exp_att, p["M"], p["S"], self.attn_elems)
-            ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl, False)
+                if T == 1 and pos0 + 1 <= MK.ATT_MAXS:
+                    o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
+                else:
+                    o = MK.attention_ph(q, cache.K[l], cache.V[l], pos0, self.exp_att, p["M"], p["S"], self.attn_elems)
+                ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl, False)
             x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(ho), ho, s_, s0, p["o"].m, p["o"].sh, x.view(R, -1), SAT, self.t_dm,
                                         p["gu"].hl, False)
             hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx), hx, p["gu"].m, p["gu"].sh, self.sig, self.t_ff, p["down"].hl,

@@ -125,8 +125,13 @@ def test_attn_decode():
     for k in ("mm_qk", "mm_pv", "_mm", "_softmax"):
         setattr(ns, k, getattr(IM.IntModel, k).__get__(ns))
     g = torch.Generator().manual_seed(4)
-    n = 0
+    n = nh = 0
     expm, vm = exp_att.to(DEV), None
+    hl = None
+    if hasattr(MK, "attn_decode_nh") and MK.lib_t() is not None:   # o projection's half split (real layer-9 weights)
+        with safe_open(path, "pt") as f:
+            w = f.get_tensor("l9.o.w").float().to(DEV)
+        hl, t_o = MK.HalfLin(w), IM.gemm_target(2048)
     for B, maxlen, Sx, qa in ((3, 8, 1, 2895), (5, 300, 257, 2895), (2, 1100, 1024, 1500), (1, 1536, 1536, 2895),
                               (7, 40, 33, 60), (4, 600, 513, 2895)):
         for M, S in MS:
@@ -141,7 +146,14 @@ def test_attn_decode():
             dev = MK.attn_decode(q.to(DEV), K.to(DEV), V.to(DEV), expm, Sx, M, S)
             assert torch.equal(dev.cpu(), ref), (B, maxlen, Sx, M, S)
             n += ref.numel()
-    print(f"ok attn_decode: {n} outputs equal")
+            if hl is not None:      # attention + normalize in one launch == attn_decode then normalize_h (twice:
+                a, sa, s0a = MK.normalize_h(dev.view(B, 2048), t_o, hl, False)      # the row counters must reset)
+                for _ in range(2):
+                    b_, sb, s0b = MK.attn_decode_nh(q.to(DEV), K.to(DEV), V.to(DEV), expm, Sx, M, S, t_o, hl)
+                    for u, v in ((a.Xc, b_.Xc), (a.lst, b_.lst), (a.lr, b_.lr), (sa, sb), (s0a, s0b)):
+                        assert torch.equal(u.cpu(), v.cpu()), ("attn_decode_nh", B, maxlen, Sx, M, S)
+                nh += B
+    print(f"ok attn_decode: {n} outputs equal" + (f"; attn_decode_nh: {nh} rows equal" if hl is not None else ""))
 
 
 def test_lin_epilogues():
