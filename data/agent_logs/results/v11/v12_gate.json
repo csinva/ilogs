@@ -1,0 +1,80 @@
+{
+ "note": "intfmt, every 5th packed row; % bits per token against v11 (s2_l20h) unquantized, same rows; 8k = main view, 32k = by-position view (S 32768); ref = v12 unquantized, full = v12 with kc8+qc16+v8+ppoly+x8+a8+d8 and static scales calibrated on v12",
+ "rows": [
+  {
+   "set": "heldout_agent",
+   "ref_8k_pct": -0.481,
+   "ref_32k_pct": -0.351,
+   "full_8k_pct": -0.046,
+   "full_32k_pct": -0.029,
+   "tokens_8k": 1417311,
+   "tokens_32k": 613970
+  },
+  {
+   "set": "heldout_syslog",
+   "ref_8k_pct": -0.355,
+   "ref_32k_pct": -0.349,
+   "full_8k_pct": -0.102,
+   "full_32k_pct": -0.149,
+   "tokens_8k": 1825354,
+   "tokens_32k": 620899
+  },
+  {
+   "set": "heldout_code",
+   "ref_8k_pct": -0.342,
+   "ref_32k_pct": -0.395,
+   "full_8k_pct": 0.187,
+   "full_32k_pct": 0.183,
+   "tokens_8k": 260257,
+   "tokens_32k": 125977
+  },
+  {
+   "set": "heldout_json",
+   "ref_8k_pct": -0.23,
+   "ref_32k_pct": -0.398,
+   "full_8k_pct": -0.039,
+   "full_32k_pct": -0.23,
+   "tokens_8k": 2134916,
+   "tokens_32k": 813695
+  },
+  {
+   "set": "fineweb_val",
+   "ref_8k_pct": -0.185,
+   "ref_32k_pct": -0.213,
+   "full_8k_pct": 0.147,
+   "full_32k_pct": 0.155,
+   "tokens_8k": 1003875,
+   "tokens_32k": 229456
+  },
+  {
+   "set": "heldout_code2",
+   "ref_8k_pct": -0.412,
+   "ref_32k_pct": -0.531,
+   "full_8k_pct": 0.144,
+   "full_32k_pct": 0.058,
+   "tokens_8k": 394605,
+   "tokens_32k": 196608
+  },
+  {
+   "set": "zbench_enwik8",
+   "ref_8k_pct": -0.283,
+   "ref_32k_pct": -0.288,
+   "full_8k_pct": 0.049,
+   "full_32k_pct": 0.096,
+   "tokens_8k": 210177,
+   "tokens_32k": 56743
+  },
+  {
+   "set": "zbench_pairlogs_long",
+   "ref_8k_pct": -0.406,
+   "ref_32k_pct": -0.433,
+   "full_8k_pct": 0.139,
+   "full_32k_pct": 0.185,
+   "tokens_8k": 2793017,
+   "tokens_32k": 589824
+  }
+ ],
+ "worst_full_pct": 0.187,
+ "gate": "v12 full vs v11 float <= +0.5% on every set at 8K and 32K",
+ "passed": true
+}
