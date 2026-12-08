@@ -1,0 +1,81 @@
+{
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors",
+ "int_sha256": "f29da70d79b2a5599db31fb82376ddce864f8ec917543817d751124508902b43",
+ "float_model": "/data20/chandan.singh/runs/lp03_ft/v14_p1_v12",
+ "float_qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,n=s8,a=s8",
+ "docs_per_set": 3,
+ "segs_per_doc": 2,
+ "note": "float = the checkpoint's fa4 forward under set_qat(float_qat) (float softmax in the attention, float CE over the vocab tokens)",
+ "sets": {
+  "heldout_agent": {
+   "tokens": 32639,
+   "segments": 5,
+   "int_bits_per_token": 0.99282,
+   "qat_bits_per_token": 0.99189,
+   "float_bits_per_token": 0.97392,
+   "int_vs_qat_pct": 0.0945,
+   "int_vs_float_pct": 1.9412,
+   "seconds": 20
+  },
+  "heldout_syslog": {
+   "tokens": 21008,
+   "segments": 4,
+   "int_bits_per_token": 1.89484,
+   "qat_bits_per_token": 1.89397,
+   "float_bits_per_token": 1.88648,
+   "int_vs_qat_pct": 0.0456,
+   "int_vs_float_pct": 0.4431,
+   "seconds": 7
+  },
+  "heldout_code": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 2.07929,
+   "qat_bits_per_token": 2.07761,
+   "float_bits_per_token": 2.04786,
+   "int_vs_qat_pct": 0.0809,
+   "int_vs_float_pct": 1.5348,
+   "seconds": 18
+  },
+  "heldout_json": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.29533,
+   "qat_bits_per_token": 1.29581,
+   "float_bits_per_token": 1.28686,
+   "int_vs_qat_pct": -0.0371,
+   "int_vs_float_pct": 0.6584,
+   "seconds": 18
+  },
+  "fineweb_val": {
+   "tokens": 2523,
+   "segments": 3,
+   "int_bits_per_token": 4.42221,
+   "qat_bits_per_token": 4.42181,
+   "float_bits_per_token": 4.37157,
+   "int_vs_qat_pct": 0.009,
+   "int_vs_float_pct": 1.1584,
+   "seconds": 1
+  },
+  "heldout_code2": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.76582,
+   "qat_bits_per_token": 1.76734,
+   "float_bits_per_token": 1.73803,
+   "int_vs_qat_pct": -0.086,
+   "int_vs_float_pct": 1.5986,
+   "seconds": 18
+  },
+  "multiling_val": {
+   "tokens": 7754,
+   "segments": 3,
+   "int_bits_per_token": 4.58946,
+   "qat_bits_per_token": 4.58578,
+   "float_bits_per_token": 4.54355,
+   "int_vs_qat_pct": 0.0804,
+   "int_vs_float_pct": 1.0106,
+   "seconds": 2
+  }
+ }
+}

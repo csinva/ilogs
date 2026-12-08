@@ -45,10 +45,19 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
    c over ids 0 .. V - 1, C = P[V - 1], k = max(0, bitlen(C) - 32), B = 2^30 - 2 V,
        cdf[j] = ((P[j - 1] >> k) * B) // (C >> k) + 2 j  (cdf[0] = 0, cdf[V] = 2^30);  bounds(token) = (cdf[token], cdf[token + 1]).
 
+5. int8 q (meta["q"] = "r8"; "int16" = v2's Q15 with its QH / QL halves). Q15 of a query row (one token x query head,
+   128 values) as in v2, then one power-of-two step per row:
+       e = max(0, bitlen(max |Q15|) - 7),  Q8 = clamp(requant(Q15, e), -127, 127)
+       s = Q8 . K8  (one int8 dot),  m = max s over the visible keys,
+       dd = (m - s) >> (SH - e) when SH >= e, else (m - s) << (e - SH);   the rest (e, f, P, l, acc, o) as v2.
+   (0 <= e <= 7; q is never cached, so e only shifts that row's scores.) Trained with qwen3.set_qat q=r8.
+
+6. RoPE tables have MAXPOS = 131,072 rows (v2: 32,768): same values in the first 32,768 rows.
+
 Tensors of an ilogs-int-v3 model.safetensors (metadata key "ilogs": JSON with format, vocab, vocab_rows, emb_log2step,
 layers, kept_layers, window, static_log2, constants, calibration statistics):
    head.w int8 [rows, 1024]; head.m int32 [rows]; head.q int64 [2]; Gf int32 [1024]
-   rope.cos, rope.sin int16 [32768, 64]; tab.sig int32 [1026]; tab.exp_cdf int32 [17408]
+   rope.cos, rope.sin int16 [131072, 64]; tab.sig int32 [1026]; tab.exp_cdf int32 [17408]
    per layer i, prefix l{i}.:
      qkv.w int8 [4096, 1024], o.w int8 [1024, 2048], gu.w int8 [6144, 1024], down.w int8 [1024, 3072]
      <group>.m int64 [out], <group>.sh int64 [out] for the four groups (m < 2^15)
@@ -71,10 +80,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ilogs.finetune.intv2_ref import (DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, MAXPOS, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE,
+from ilogs.finetune.intv2_ref import (DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE,
                                       IntV2, Lin, bitlen, file_sha256, isqrt, mm, mult, pow2_exp, req8, requant, rowscale, sha)
 
 FORMAT = "ilogs-int-v3"
+MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need no format change
 SITES = ("x1", "x2", "a", "d")
 
 
@@ -90,7 +100,7 @@ class IntV3(IntV2):
             self.sig, self.exp_cdf = g("tab.sig").to(I64), g("tab.exp_cdf").to(I64)
             self.head_w, self.head_m, self.Gf = g("head.w"), g("head.m").to(I64), g("Gf").to(I64)
             self.mh, self.shh = (int(v) for v in f.get_tensor("head.q"))
-            self.V, self.E = int(self.meta["vocab"]), int(self.meta["emb_log2step"])
+            self.V, self.E, self.q8 = int(self.meta["vocab"]), int(self.meta["emb_log2step"]), self.meta.get("q") == "r8"
             self.layers = []
             for i in range(self.meta["layers"]):
                 p = f"l{i}."
@@ -114,6 +124,43 @@ class IntV3(IntV2):
         n = isqrt((xs * xs).sum(-1, keepdim=True)) + 1
         y = (xs * ((mN << 30) // n) + (1 << 15)) >> 16
         return (((y * G + (1 << (shN - 1))) >> shN).clamp(-127, 127), *self.one(x))
+
+    def attention(self, Q, K, V, SH, win, chunk=256):
+        """Q [T, 16, 128] (15-bit), K, V [T, 8, 128] (int8 values) of one row -> o int64 [T, 16 * 128]."""
+        if not self.q8:
+            return IntV2.attention(self, Q, K, V, SH, win, chunk)
+        T, G = Q.shape[0], H // HK
+        e = (bitlen(Q.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)          # [T, 16, 1]
+        Q = requant(Q, e).clamp(-127, 127)
+        sh = SH - e
+        Kt, Vt = K.permute(1, 2, 0).to(F64), V.permute(1, 0, 2).to(F64)
+        kk = torch.arange(T, device=Q.device)[None, :]
+        out = torch.empty(T, H, HD, dtype=I64, device=Q.device)
+        C1, C2, C3 = POLY
+        for t0 in range(0, T, chunk):
+            q = Q[t0:t0 + chunk]
+            Tc = q.shape[0]
+            grp = lambda t: t.view(Tc, HK, G, -1).permute(1, 2, 0, 3).reshape(HK, G * Tc, -1)  # noqa: E731
+            n = t0 + Tc
+            s = torch.matmul(grp(q).to(F64), Kt[:, :, :n]).to(I64)
+            shg = grp(sh[t0:t0 + chunk])
+            pp = (t0 + torch.arange(Tc, device=Q.device))[:, None]
+            vis = kk[:, :n] <= pp
+            if win is not None:
+                vis = vis & ((kk[:, :n] >= pp - (win[0] - 1)) | (kk[:, :n] < win[1]))
+            vis = vis.repeat(G, 1)[None]
+            m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
+            dd = m - torch.where(vis, s, m)
+            dd = torch.where(shg >= 0, dd >> shg.clamp(min=0), dd << (-shg).clamp(min=0))
+            ee, f = dd >> 6, dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            P = ((y >> 3).clamp(max=4095) >> ee.clamp(max=31)) * vis
+            del s, dd, ee, f, y
+            l = P.sum(-1, keepdim=True).clamp(min=1)
+            acc = (torch.matmul((P >> 6).to(F64), Vt[:, :n]).to(I64) * 64 + torch.matmul((P & 63).to(F64), Vt[:, :n]).to(I64)) << OSH
+            o = torch.sign(acc) * ((acc.abs() + l // 2) // l)
+            out[t0:t0 + Tc] = o.view(HK, G, Tc, HD).permute(2, 0, 1, 3).reshape(Tc, H, HD)
+        return out.view(T, H * HD)
 
     def embed(self, tokens):
         t = tokens.to(self.dev)
@@ -181,6 +228,7 @@ def build(a):
     L, window = cfg["num_hidden_layers"], cfg.get("ilogs_window")
     keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat)
     static = dict(x1="n" in keys, x2="n" in keys, a="a" in keys, d="d" in keys)
+    qfmt = "r8" if (a.q8 or qat.get("q") == "r8") else "int16"
     steps = cfg.get("ilogs_static_steps")
     assert steps or not any(static.values()), "static sites need config ilogs_static_steps (ilogs/finetune/static_steps.py)"
     # K / c, q c and V scales on validation text (intfmt.calibrate), on --calib-src when the source has another vocabulary
@@ -273,7 +321,7 @@ def build(a):
     out["tab.exp_cdf"] = torch.from_numpy(np.floor(16777216.0 * np.exp(-np.arange(17408, dtype=np.float64) / 1024.0)).astype(np.int32))
     sha_f = src / "model.safetensors.sha256"
     meta = dict(format=FORMAT, source=str(src), source_sha256=sha_f.read_text().split()[0] if sha_f.exists() else file_sha256(src / "model.safetensors"),
-                vocab=V, vocab_rows=int(hw.shape[0]), emb_log2step=E, embedding=how, layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=window,
+                vocab=V, vocab_rows=int(hw.shape[0]), emb_log2step=E, embedding=how, q=qfmt, layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=window,
                 **(dict(window_rule=WINDOW_RULE) if window else {}), static=static, static_log2=steps if any(static.values()) else None,
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
@@ -314,7 +362,7 @@ def vector(a):
     long = [[eos] + t[:n - 1]]
     vec = dict(model=a.model, model_sha256=file_sha256(a.model), format=meta["format"], source=meta["source"], embedding=meta["embedding"],
                **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
-               emb_log2step=meta["emb_log2step"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
+               emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
                window_rule=meta.get("window_rule"), static=meta["static"], static_log2=meta["static_log2"], SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
                note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
@@ -393,6 +441,7 @@ def main():
     b.add_argument("--calib-src", default=None, help="checkpoint with the same layer weights and the vocabulary of the calibration token roots")
     b.add_argument("--tok-prefix", default="qwen3", help="token roots of the calibration text (p1: the pruned vocabulary's roots)")
     b.add_argument("--static", default=None, help="static sites, letters of n (both norm outputs), a, d; default: the n / a / d keys of the QAT spec")
+    b.add_argument("--q8", action="store_true", help="int8 q per query row even if the QAT spec has no q=r8")
     b.add_argument("--note", default=None)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])

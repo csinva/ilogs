@@ -136,12 +136,18 @@ def layer_forward(self, x, cos, sin, mask, rope32=None):
             for q0 in range(0, n, QCHUNK):  # query blocks: at most 4 x 8,192 x 32,769 fp32 scores (a 32K row fits one GPU)
                 q1 = min(q0 + QCHUNK, n)
                 p = pk[q0:q1, None]
-                vis = pk[None, :q1] <= p
+                ki, kq, vq = pk[:q1], kk[:, :q1], vv[:, :q1]  # the keys this query block can see
                 if self.window or "gw8k" in fmt:
                     from ilogs.finetune.kernels import SINKS, WINDOW
-                    vis = vis & ((pk[None, :q1] >= p - ((WINDOW if self.window else 8192) - 1)) | (pk[None, :q1] < SINKS))
+                    W = WINDOW if self.window else 8192
+                    if q0 - (W - 1) > SINKS:  # only the block's window and the sinks (a long row would be mostly masked scores)
+                        ki = torch.cat([pk[:SINKS], pk[q0 - (W - 1):q1]])
+                        kq, vq = kk[:, ki], vv[:, ki]
+                vis = ki[None, :] <= p
+                if self.window or "gw8k" in fmt:
+                    vis = vis & ((ki[None, :] >= p - (W - 1)) | (ki[None, :] < SINKS))
                 qq = q[a + q0:a + q1, h0 * g:(h0 + 2) * g].transpose(0, 1)
-                sc_ = (qq @ kk[:, :q1].transpose(1, 2) * scale).masked_fill_(~vis, float("-inf"))
+                sc_ = (qq @ kq.transpose(1, 2) * scale).masked_fill_(~vis, float("-inf"))
                 if "ppoly" in fmt:
                     dd = torch.floor((sc_.amax(-1, keepdim=True) - sc_) * (64 / math.log(2))).clamp_(max=64 * 40).to(torch.int32)
                     del sc_
@@ -152,12 +158,13 @@ def layer_forward(self, x, cos, sin, mask, rope32=None):
                     if "p7r" in fmt:
                         Pi = torch.clamp((Pi + 16) >> 5, max=127)
                     elif "p7d" in fmt:
-                        Pi = torch.clamp((Pi + ((pk[None, :q1] * 13 + p * 7) & 31).to(torch.int32)) >> 5, max=127)
+                        Pi = torch.clamp((Pi + ((ki[None, :] * 13 + p * 7) & 31).to(torch.int32)) >> 5, max=127)
                     elif "p7b" in fmt:
-                        nb = -(-q1 // 64)
-                        Pb = torch.nn.functional.pad(Pi, (0, nb * 64 - q1)).view(*Pi.shape[:-1], nb, 64)
+                        nk = Pi.shape[-1]
+                        nb = -(-nk // 64)
+                        Pb = torch.nn.functional.pad(Pi, (0, nb * 64 - nk)).view(*Pi.shape[:-1], nb, 64)
                         sh = (torch.frexp(Pb.amax(-1, keepdim=True).float())[1] - 7).clamp_(min=0)
-                        Pi = (((Pb + ((1 << sh) >> 1)) >> sh).clamp_(max=127) << sh).view(*Pi.shape[:-1], nb * 64)[..., :q1]
+                        Pi = (((Pb + ((1 << sh) >> 1)) >> sh).clamp_(max=127) << sh).view(*Pi.shape[:-1], nb * 64)[..., :nk]
                         del Pb, sh
                     P = Pi.float()
                     del Pi
@@ -168,7 +175,7 @@ def layer_forward(self, x, cos, sin, mask, rope32=None):
                 for tag, n_ in (("p12", 4096), ("p7", 128)):
                     if tag in fmt:
                         P = torch.round(P * n_) / n_
-                out[a + q0:a + q1, h0 * g:(h0 + 2) * g] = (P @ vv[:, :q1]).transpose(0, 1)
+                out[a + q0:a + q1, h0 * g:(h0 + 2) * g] = (P @ vq).transpose(0, 1)
                 del P, vis
     x = x + self.o(r8(out.to(x.dtype).reshape(B, T, self.nh * self.hd), "a8"))
     gt, u = self.gate_up(r8(self.post_attention_layernorm(x), "x8", "x2")).chunk(2, dim=-1)
