@@ -54,6 +54,8 @@ Groups: g = 0..3 are the stored channels 32 g .. 32 g + 31 (stored order = int-v
    KV bytes per token per KV head: K 64 + 5 (+3 padding) vs 128; with V8 200 vs 256 (-22%); K alone 0.54 of K8.
 8. Test vector: `vector` (data/agent_logs/results/v11/int_v4_k4_test_vector.json): int-v3's test rows (the same token ids)
    on this path, per-layer residual hashes, logits and bounds hashes, raw record bytes of one token, CPU and CUDA.
+   `split` adds the row set "split": 1 row of 16,384 tokens (split_tokens: int-v3's long row in seeded rotations), so a
+   split-K path (from 8K keys) is exercised; logits are also hashed per 2,048 rows.
 """
 import argparse
 import json
@@ -216,11 +218,11 @@ def one_vector(m, ids, raw=None):
 
 
 def vector(a):
-    v3 = json.loads((REPO / "data/agent_logs/results/v11/int_v3_test_vector.json").read_text())
+    v3 = json.loads((REPO / "data/agent_logs/results/v11/int_v3_provisional_test_vector.json").read_text())
     short, long = v3["short"]["tokens"], v3["long"]["tokens"]
     m0 = IntV4K4(a.model, "cpu")
     glob_ = [i for i, w in enumerate(m0.win) if w is None]
-    vec = dict(model=a.model, model_sha256=file_sha256(a.model), format="ilogs-int-v4-k4 DRAFT (int-v3 + K4 global keys)", base_vector="data/agent_logs/results/v11/int_v3_test_vector.json",
+    vec = dict(model=a.model, model_sha256=file_sha256(a.model), format="ilogs-int-v4-k4 DRAFT (int-v3 + K4 global keys)", base_vector="data/agent_logs/results/v11/int_v3_provisional_test_vector.json",
                global_layers=glob_, F=F, group=GROUP, SH=[int(p["SH"]) for p in m0.layers], shk=[int(p["shk"]) for p in m0.layers],
                note="int-v3's rows (same token ids). Hashes as int_v3_test_vector.json; k4_cache_sha256[layer] = sha256 of int64 (little endian) "
                     "concat(K4 [rows, T, 8, 128], m [rows, T, 8, 4], E [rows, T, 8, 1]) of that global layer; raw_record = the 200-byte cache record "
@@ -241,6 +243,53 @@ def vector(a):
     vec["differs_from_int_v3"] = {n: dict(logits=vec[n][a.devices[0]]["logits"] != v3[n]["cpu"]["logits"],
                                           first_layer_differing=next((i for i, (x, y) in enumerate(zip(vec[n][a.devices[0]]["residual_after_layers"], v3[n]["cpu"]["residual_after_layers"])) if x != y), None))
                                   for n in ("short", "long")}
+    json.dump(vec, open(a.out, "w"), indent=1)
+
+
+def split_tokens(v3, n=16384, seed=15):
+    """The "split" row (2026-12-08, for split-K kernels that start at 8K keys): [EOS] followed by blocks of int-v3's long row
+    without its [EOS] (1,535 tokens), each block rotated by an offset drawn from numpy default_rng(seed).integers(0, 1535),
+    concatenated and cut at n tokens in total. Deterministic; token ids of the p1 vocabulary (no held-out text)."""
+    base = np.asarray(v3["long"]["tokens"][0][1:], np.int64)
+    rng = np.random.default_rng(seed)
+    out = [np.asarray(v3["long"]["tokens"][0][:1], np.int64)]
+    while sum(len(x) for x in out) < n:
+        out.append(np.roll(base, -int(rng.integers(0, len(base)))))
+    return np.concatenate(out)[:n].tolist()
+
+
+def split_vector(a):
+    """Adds the "split" row set to an existing vector file (short / long untouched): the same hashes, plus logits per
+    2,048-row chunk."""
+    v3 = json.loads((REPO / "data/agent_logs/results/v11/int_v3_provisional_test_vector.json").read_text())
+    vec = json.loads(Path(a.out).read_text())
+    ids = split_tokens(v3, a.n)
+    keep = {k: json.dumps(vec[k], sort_keys=True) for k in ("short", "long")}
+    ent = dict(tokens=[ids], tokens_sha256=sha(torch.tensor(ids)), recipe=f"intv4_k4_draft.split_tokens(int_v3_provisional_test_vector.json, n={a.n}, seed=15)",
+               note=f"1 row of {a.n} tokens: crosses 8K keys (split-K); token ids sha256 = sha256 of int64 little endian; logits_per_2048_rows[i] "
+                    "= sha256 of the int32 logits of rows 2048 i .. 2048 i + 2047")
+    for d in a.devices:
+        m = IntV4K4(a.model, d)
+        t0 = time.time()
+        tok = torch.tensor([ids], device=m.dev)
+        per = []
+        x = m.forward(tok, per)
+        lg = m.logits(x.reshape(-1, 1024))
+        lo, hi = m.bounds(lg, torch.roll(tok, -1, 1).reshape(-1))
+        K4, mm, E, V = m.k4_cache[14]
+        ent[d] = dict(device=str(m.dev), embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"),
+                      logits_per_2048_rows=[sha(lg[i:i + 2048], "<i4") for i in range(0, lg.shape[0], 2048)], bounds=sha(torch.stack([lo, hi])),
+                      logits_row0_first8=lg[0, :8].tolist(), bounds_row0=[int(lo[0]), int(hi[0])],
+                      k4_cache_sha256={str(li): sha(torch.cat([k.reshape(-1), q.reshape(-1), e.reshape(-1)])) for li, (k, q, e, _) in m.k4_cache.items()},
+                      raw_record=dict(layer=14, row=0, position=a.n - 1, kv_head=7, hex=record(K4[0, -1, 7], mm[0, -1, 7], E[0, -1, 7, 0], V[0, -1, 7]).tobytes().hex()))
+        print("split", d, round(time.time() - t0), "s", ent[d]["logits"][:16], flush=True)
+        del m, x, lg
+    if len(a.devices) > 1:
+        ent["devices_agree"] = all(ent[a.devices[0]][k] == ent[d][k] for d in a.devices[1:] for k in
+                                   ("embedding", "residual_after_layers", "logits", "logits_per_2048_rows", "bounds", "k4_cache_sha256", "raw_record"))
+        print("devices agree:", ent["devices_agree"], flush=True)
+    vec["split"] = ent
+    assert all(json.dumps(vec[k], sort_keys=True) == keep[k] for k in ("short", "long"))
     json.dump(vec, open(a.out, "w"), indent=1)
 
 
@@ -311,11 +360,13 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
+    sp = sub.add_parser("split"); sp.add_argument("--model", required=True); sp.add_argument("--out", required=True)
+    sp.add_argument("--devices", nargs="+", default=["cpu", "cuda"]); sp.add_argument("--n", type=int, default=16384)
     c = sub.add_parser("compare"); c.add_argument("--model", required=True); c.add_argument("--out", required=True)
     c.add_argument("--sets", nargs="+", default=["heldout_agent", "heldout_syslog", "heldout_json", "heldout_code2"])
     c.add_argument("--docs", type=int, default=2); c.add_argument("--S", type=int, default=32768)
     a = ap.parse_args()
-    dict(vector=vector, compare=compare)[a.cmd](a)
+    dict(vector=vector, compare=compare, split=split_vector)[a.cmd](a)
 
 
 if __name__ == "__main__":
