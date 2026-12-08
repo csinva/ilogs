@@ -45,6 +45,72 @@ def zip_(a):
     print("zip", T, "tokens", len(raw), "bytes ->", len(data), "ratio", round(len(raw) / len(data), 3), "engine == reference:", same)
 
 
+def stepper(R):
+    """IntV2 with a one-token step over int K/V caches (same integers as IntV2.forward on the prefix)."""
+    F64, I64 = torch.float64, torch.int64
+
+    class Step(R.IntV2):
+        def qk_at(self, raw, G, m, sh, lim, pos):
+            X = (R.l2n(raw, R.TQ) * G + (1 << 13)) >> 14
+            c, s = self.cos[pos:pos + 1, None, :], self.sin[pos:pos + 1, None, :]
+            a, b = X[..., :R.HD // 2], X[..., R.HD // 2:]
+            Rr = torch.cat([(a * c - b * s + (1 << 13)) >> 14, (b * c + a * s + (1 << 13)) >> 14], -1)
+            return R.requant(Rr * m, torch.tensor(sh)).clamp(-lim, lim)
+
+        def attn_row(self, q, K, V, SH, win, pos):
+            G, HK, HD = R.H // R.HK, R.HK, R.HD
+            n = pos + 1
+            qg = q.view(HK, G, HD)
+            Kt, Vt = K.permute(1, 2, 0).to(F64), V.permute(1, 0, 2).to(F64)   # [8, 128, n], [8, n, 128]
+            s = torch.matmul((qg >> 7).to(F64), Kt).to(I64) * 128 + torch.matmul((qg & 127).to(F64), Kt).to(I64)
+            kk = torch.arange(n)[None, None, :]
+            vis = kk <= pos
+            if win is not None:
+                vis = vis & ((kk >= pos - (win[0] - 1)) | (kk < win[1]))
+            vis = vis.expand(HK, G, n)
+            m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
+            dd = (m - torch.where(vis, s, m)) >> SH
+            e, f = dd >> 6, dd & 63
+            C1, C2, C3 = R.POLY
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            P = ((y >> 3).clamp(max=4095) >> e.clamp(max=31)) * vis
+            l = P.sum(-1, keepdim=True).clamp(min=1)
+            acc = (torch.matmul((P >> 6).to(F64), Vt).to(I64) * 64 + torch.matmul((P & 63).to(F64), Vt).to(I64)) << R.OSH
+            o = torch.sign(acc) * ((acc.abs() + l // 2) // l)
+            return o.reshape(1, R.H * HD)
+
+        @torch.no_grad()
+        def step(self, tok, pos, cache):
+            """-> int64 [1, V] logits after token tok at position pos; cache: list per layer of (K, V) lists."""
+            H, HK, HD = R.H, R.HK, R.HD
+            x = self.emb[torch.tensor([[tok]])].to(I64)
+            for i, (p, win) in enumerate(zip(self.layers, self.win)):
+                qkv = p["qkv"](*self.norm8(x, p["G1"]))
+                q = self.qk_at(qkv[..., :H * HD].view(1, 1, H, HD), p["Gq"], p["mq"], p["shq"], R.QMAX, pos)
+                k = self.qk_at(qkv[..., H * HD:(H + HK) * HD].view(1, 1, HK, HD), p["Gk"], p["mk"], p["shk"], 127, pos)
+                v = qkv[..., (H + HK) * HD:].clamp(-127, 127).view(1, HK, HD)
+                cache[i][0].append(k.view(1, HK, HD)); cache[i][1].append(v)
+                o = self.attn_row(q.view(H, HD), torch.cat(cache[i][0]), torch.cat(cache[i][1]), p["SH"], win, pos)[None]
+                A8, M = R.req8(o << p["ev"])
+                x = (x + p["o"](A8, *R.rowscale(M))).clamp(-R.SAT, R.SAT)
+                g, u = p["gu"](*self.norm8(x, p["G2"])).chunk(2, -1)
+                D8, M = R.req8(self.silu_mul(g, u))
+                x = (x + p["down"](D8, *R.rowscale(M))).clamp(-R.SAT, R.SAT)
+            return self.logits(x.reshape(-1, 1024))
+    return Step
+
+
+def cdf_of(R, m, lg):
+    d = (lg.amax(-1, keepdim=True) - lg).clamp(max=m.exp_cdf.shape[0] - 1)
+    P = torch.cumsum(m.exp_cdf[d], -1)
+    V = P.shape[1]
+    C = P[:, -1:]
+    k = (R.bitlen(C) - 32).clamp(min=0)
+    Cs, Bq = C >> k, R.TOTAL - 2 * V
+    j = torch.arange(1, V + 1)
+    return torch.cat([torch.zeros(1, dtype=torch.int64), ((P[0] >> k[0]) * Bq) // Cs[0] + 2 * j]).numpy().astype(np.uint32)
+
+
 def unzip(a):
     sys.path.insert(0, a.native); sys.path.insert(0, a.ref)
     from ilogs import _native
@@ -52,26 +118,21 @@ def unzip(a):
     X = json.load(open(a.inp))
     assert hashlib.sha256(open(a.model, "rb").read()).hexdigest() == X["model_sha256"], "model differs"
     torch.set_num_threads(a.threads)
-    m = R.IntV2(a.model, "cpu")
+    m = stepper(R)(a.model, "cpu")
     dec = _native.decoder_new(base64.b64decode(X["data"]), X["padding"])
     out = [X["tokens"][0]]
     T = len(X["tokens"])
+    cache = [([], []) for _ in m.layers]
     t0 = time.time()
     for i in range(1, T):
-        x = m.forward(torch.tensor([out]))
-        lg = m.logits(x.reshape(-1, 1024)[-1:])
-        d = (lg.amax(-1, keepdim=True) - lg).clamp(max=m.exp_cdf.shape[0] - 1)
-        P = torch.cumsum(m.exp_cdf[d], -1)
-        V = P.shape[1]
-        C = P[:, -1:]
-        k = (R.bitlen(C) - 32).clamp(min=0)
-        Cs, Bq = C >> k, R.TOTAL - 2 * V
-        j = torch.arange(1, V + 1)
-        cdf = torch.cat([torch.zeros(1, dtype=torch.int64), ((P[0] >> k[0]) * Bq) // Cs[0] + 2 * j]).numpy().astype(np.uint32)
-        out.append(int(_native.decode(dec, cdf)))
+        if a.full:  # recompute the prefix (no cache)
+            lg = m.logits(m.forward(torch.tensor([out])).reshape(-1, 1024)[-1:])
+        else:
+            lg = m.step(out[-1], i - 1, cache)
+        out.append(int(_native.decode(dec, cdf_of(R, m, lg))))
     ok = out == X["tokens"]
     res = dict(tokens=T, roundtrip=ok, first_diff=None if ok else next(i for i, (p, q) in enumerate(zip(out, X["tokens"])) if p != q),
-               s=round(time.time() - t0, 1), machine=a.machine, zipped_on=X["device"], ratio=X["ratio"])
+               s=round(time.time() - t0, 1), mode="full prefix" if a.full else "kv cache", machine=a.machine, zipped_on=X["device"], ratio=X["ratio"])
     json.dump(res, open(a.out, "w"), indent=1)
     print(res)
 
@@ -84,6 +145,6 @@ if __name__ == "__main__":
     z.add_argument("--out", required=True)
     u = sub.add_parser("unzip"); u.add_argument("--ref", required=True); u.add_argument("--native", required=True)
     u.add_argument("--model", required=True); u.add_argument("--inp", required=True); u.add_argument("--out", required=True)
-    u.add_argument("--threads", type=int, default=16); u.add_argument("--machine", default="")
+    u.add_argument("--threads", type=int, default=16); u.add_argument("--full", action="store_true"); u.add_argument("--machine", default="")
     a = ap.parse_args()
     (zip_ if a.cmd == "zip" else unzip)(a)
