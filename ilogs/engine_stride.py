@@ -88,3 +88,45 @@ def attn_strided(q, kc, vc, ao, tiles, scale, S, G, qt, D=128, BN=64, nsink=4):
                        kc.stride(0), kc.stride(1), kc.stride(2), vc.stride(0), vc.stride(1), vc.stride(2), ao.stride(0), D,
                        G=G, QT=qt, D=D, BN=BN, NSINK=nsink, num_warps=4 if qt <= 16 else 8)
     return ao
+
+
+def layer_strides(cfg, windows, stride=None):
+    """Per-layer stride (0 = not strided): `stride` if given, else the checkpoint's "ilogs_stride" (an int for every global
+    layer, or a per-layer list); windowed layers are never strided."""
+    s = cfg.get("ilogs_stride") if stride is None else stride
+    if not s:
+        return [0] * len(windows)
+    if isinstance(s, dict):
+        s = s.get("stride", 0)
+    if isinstance(s, (list, tuple)):
+        return [0 if w else int(x) for x, w in zip(s, windows)]
+    return [0 if w else int(s) for w in windows]
+
+
+def strided_engine_class():
+    """Qwen3Engine whose global layers with a stride run _attn_st (cache writes as _attn2's path)."""
+    import json, os
+    from . import engine as E
+
+    class StridedEngine(E.Qwen3Engine):
+        def __init__(self, path, *a, stride=None, **k):
+            cfg = json.load(open(os.path.join(path, "config.json")))
+            super().__init__(path, *a, **k)
+            self.strides = layer_strides(cfg, self.windows, stride)
+            if any(self.strides):
+                assert not self.v4 and not self.attn_split
+                self.attn2 = True  # cache writes through _attn2's path
+
+        def _attention(self, i, qkv, lw, q, ao, slots, pos, tiles, M, T, qt):
+            if not self.strides[i]:
+                return super()._attention(i, qkv, lw, q, ao, slots, pos, tiles, M, T, qt)
+            NH, NKV, D = self.NH, self.NKV, self.D
+            kc, vc = self.kc[i], self.vc[i]
+            E._qk_rope_cache[(M, NH + 2 * NKV)](qkv, lw["qn"], lw["kn"], self.cos, self.sin, pos, slots, q, kc, vc,
+                                                qkv.stride(0), q.stride(0), q.stride(1), kc.stride(0), kc.stride(1), kc.stride(2),
+                                                self.eps, NH=NH, NKV=NKV, D=D, VS=vc, sv_s=vc.stride(0), sv_p=vc.stride(1),
+                                                sv_h=vc.stride(2), sb_s=vc.stride(0), sb_p=vc.stride(1), sb_h=vc.stride(2), V4=False,
+                                                RING=self.ring[i], BN=E.BN_ATT)
+            attn_strided(q, kc, vc, ao, tiles, self.scale, self.strides[i], self.G, qt, D=D, BN=E.BN_ATT, nsink=self.nsink)
+
+    return StridedEngine
