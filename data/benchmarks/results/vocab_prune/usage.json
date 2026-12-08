@@ -1,0 +1,874 @@
+{
+ "per_source_cap": 50000000,
+ "sources": {
+  "afm_webagent@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "agent_collusion": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "agent_risk@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "agent_small@tokonly": {
+   "tokens": 17388719,
+   "domain": "agent_tokonly"
+  },
+  "agent_waste": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "agentcap@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "agentlogs": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "agentlogs_rest@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "agentnative@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "agenttrove@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "almogtavor@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "amongus_x@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "anomod@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "aos_bench@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "apex_tb21@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "atbench_codex@tokonly": {
+   "tokens": 2021581,
+   "domain": "agent_tokonly"
+  },
+  "attackmate_robotdog@tokonly": {
+   "tokens": 4191989,
+   "domain": "agent_tokonly"
+  },
+  "azure_sentinel_samples@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "bcp_search": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "betterwright@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "c2a@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "ccbench": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "charter_societies": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "chatdev@tokonly": {
+   "tokens": 7087236,
+   "domain": "agent_tokonly"
+  },
+  "ciabench@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clasharness@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clp_cockroachdb@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clp_elasticsearch@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clp_hadoop_part1@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clp_hive@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clp_postgresql@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "clp_spark_events@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "code_permissive": {
+   "tokens": 50000000,
+   "domain": "code"
+  },
+  "code_python": {
+   "tokens": 50000000,
+   "domain": "code"
+  },
+  "coderforge@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "codetoolsmith@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "codex_desktop": {
+   "tokens": 17197159,
+   "domain": "agent"
+  },
+  "codex_personal_pom@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "codex_swebenchpro@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "complexity_trap@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "cooperbench_qwen9b@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "cooperbench_team@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "cooperbench_trajs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "cowrie_honeypot@tokonly": {
+   "tokens": 4447741,
+   "domain": "agent_tokonly"
+  },
+  "ctu_honey_llm@tokonly": {
+   "tokens": 2273824,
+   "domain": "agent_tokonly"
+  },
+  "cybertron2@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "d3gym@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "dataclaw_march@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "dataclaw_more@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "dataclaw_pom": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "dataclaw_woc": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "dataclaw_zw": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "deepresearchgym_logs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "deepswe11@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "deepswe_failed@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "deepswe_kimi@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "denovoswe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "discovery_eval@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "distdebug@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "dtap@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "edr_telemetry@tokonly": {
+   "tokens": 28535047,
+   "domain": "agent_tokonly"
+  },
+  "efflora_runs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "elastic_examples_logs@tokonly": {
+   "tokens": 29519995,
+   "domain": "agent_tokonly"
+  },
+  "entity_native@tokonly": {
+   "tokens": 3621455,
+   "domain": "agent_tokonly"
+  },
+  "epoch_inspect": {
+   "tokens": 5062753,
+   "domain": "other"
+  },
+  "eto_expert@tokonly": {
+   "tokens": 9447944,
+   "domain": "agent_tokonly"
+  },
+  "evolvebench@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "fable5_cc@tokonly": {
+   "tokens": 39250620,
+   "domain": "agent_tokonly"
+  },
+  "fineweb_edu": {
+   "tokens": 50000000,
+   "domain": "fineweb"
+  },
+  "forum_swarm": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "freeinference@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "freellms_honeypot@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "gptoss_sweagent@tokonly": {
+   "tokens": 28983639,
+   "domain": "agent_tokonly"
+  },
+  "harness_gen@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "harvey_glm@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "hcompany_cu": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "hermes_traces": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "hivetrace@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "inferencebench@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "jackrong_cc@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "jetbrains_trajs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "kernelbench_hard": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "kernelbench_mega": {
+   "tokens": 15779621,
+   "domain": "agent"
+  },
+  "kimi_k2p6_swe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "kwai_minisweplus@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "launchpad@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "lego_review@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "libredb_runs@tokonly": {
+   "tokens": 26486487,
+   "domain": "agent_tokonly"
+  },
+  "linuxarena@tokonly": {
+   "tokens": 43556190,
+   "domain": "agent_tokonly"
+  },
+  "liveclaw@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "livesweagent@tokonly": {
+   "tokens": 21223310,
+   "domain": "agent_tokonly"
+  },
+  "lo2v2_logs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "logchunks@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "logdx_ci@tokonly": {
+   "tokens": 21118545,
+   "domain": "agent_tokonly"
+  },
+  "logitraj@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "longtail_swe": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "mas_sys@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "mast": {
+   "tokens": 46164954,
+   "domain": "agent"
+  },
+  "mcp_universe@tokonly": {
+   "tokens": 14099427,
+   "domain": "agent_tokonly"
+  },
+  "mcphunt@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "mcpmark@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "memgpt_calls@tokonly": {
+   "tokens": 4619424,
+   "domain": "agent_tokonly"
+  },
+  "menvdata@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "mimir_traces@tokonly": {
+   "tokens": 4144953,
+   "domain": "agent_tokonly"
+  },
+  "mimo_cc@tokonly": {
+   "tokens": 13924328,
+   "domain": "agent_tokonly"
+  },
+  "mindforge@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "mini_coder_400k@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "minicpm_harness@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "mirl_tb@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "moltbook": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "moonshiner@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "multi_swe_trajs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "multiling_fw2": {
+   "tokens": 50000000,
+   "domain": "multilingual"
+  },
+  "muse_glimmer@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "mustier_pi@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nanoswe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "naturebench@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nebius_openhands@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nebius_sweagent@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nemotron_agentic@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nemotron_search": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "nemotron_swe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nemotron_terminal@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nemotron_terminal_pivot@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "netpreme_cc@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nezha_rca@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "nocode_trajs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "o1_swe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "ocel_agent_traces@tokonly": {
+   "tokens": 6559665,
+   "domain": "agent_tokonly"
+  },
+  "omp_sessions@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "oneshot3d": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "open_swe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "opencode_rollouts@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "openhands_evals@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "openhands_feedback@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "openhands_qwen8b@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "openresearcher": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "openrsi_logs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "opentraces@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "otel_demo@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "otrf_security@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "pairlogs": {
+   "tokens": 50000000,
+   "domain": "pairlogs_corpus"
+  },
+  "pankaj_swe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "pause_swe@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "pi_glm_rebench": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "pi_sessions": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "pngwn_pi@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "posttrainbench": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "proxy_http_traces@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "pupno_rebench@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "pybot_swarm": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "ranga_codex@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "ravine@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "rcaeval@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "redline_codex@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "researcharena@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "rh_swarm": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "rrma_lean@tokonly": {
+   "tokens": 12987241,
+   "domain": "agent_tokonly"
+  },
+  "scaffold_pi@tokonly": {
+   "tokens": 1843,
+   "domain": "agent_tokonly"
+  },
+  "scientist_world@tokonly": {
+   "tokens": 39848400,
+   "domain": "agent_tokonly"
+  },
+  "sealed_swarm": {
+   "tokens": 29736301,
+   "domain": "agent"
+  },
+  "security_small@tokonly": {
+   "tokens": 36743640,
+   "domain": "agent_tokonly"
+  },
+  "sera_lite@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "share_codex@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "si2ca@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "small_real_sessions@tokonly": {
+   "tokens": 29456707,
+   "domain": "agent_tokonly"
+  },
+  "snmp_agent@tokonly": {
+   "tokens": 6041725,
+   "domain": "agent_tokonly"
+  },
+  "soc_agent@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "societysim": {
+   "tokens": 4562770,
+   "domain": "agent"
+  },
+  "struct_csv": {
+   "tokens": 50000000,
+   "domain": "structured"
+  },
+  "struct_json": {
+   "tokens": 50000000,
+   "domain": "structured"
+  },
+  "struct_xml": {
+   "tokens": 50000000,
+   "domain": "structured"
+  },
+  "struct_yaml": {
+   "tokens": 50000000,
+   "domain": "structured"
+  },
+  "subagent_study": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "swarmworld@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "swarmworld_repl@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "swe_chat": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "swe_lite_trace@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "swe_next@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "swe_rebench_lb": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "swe_smith@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "sweagent_rl@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "swebl_traces": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "swegym_openhands@tokonly": {
+   "tokens": 10151262,
+   "domain": "agent_tokonly"
+  },
+  "swesmith_rs@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "tales_cc@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "tau2_monte@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "tau2_results@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "tau2_uq@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "tau_bench_hist@tokonly": {
+   "tokens": 13387346,
+   "domain": "agent_tokonly"
+  },
+  "tb21_qwen@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "tb2_yoonholee@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "termgrade": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "terminal_trials": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "tidyup_tango": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "toucan@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "trace_commons": {
+   "tokens": 24988748,
+   "domain": "agent"
+  },
+  "tracetrial@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "trainticket_anomalies@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "trajector@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "ultradata_agent@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "weave_agent@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "webserver_logs_id@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "whistleblower@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "widesearch_swarm": {
+   "tokens": 36103729,
+   "domain": "agent"
+  },
+  "wildclaw": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "wildclaw_roller": {
+   "tokens": 50000000,
+   "domain": "agent"
+  },
+  "witfoo_syslog@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "wmo_tau@tokonly": {
+   "tokens": 3585502,
+   "domain": "agent_tokonly"
+  },
+  "worldcup_claude": {
+   "tokens": 306164,
+   "domain": "agent"
+  },
+  "yasha_cc@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "yunjue@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  },
+  "zeek_iscx2017@tokonly": {
+   "tokens": 50000000,
+   "domain": "agent_tokonly"
+  }
+ },
+ "domains": {
+  "agent": 1774839446,
+  "agent_tokonly": 7134705785,
+  "bench_code": 3998944,
+  "bench_enwik8": 2144375,
+  "bench_loghub": 471751,
+  "bench_mongo": 6758731,
+  "bench_pairlogs": 1882077,
+  "code": 100000000,
+  "fineweb": 50000000,
+  "multilingual": 50000000,
+  "other": 5062753,
+  "pairlogs_corpus": 50000000,
+  "structured": 200000000
+ },
+ "unused_everywhere": 8369,
+ "V": 151936
+}
