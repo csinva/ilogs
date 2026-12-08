@@ -54,6 +54,28 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
 
 6. RoPE tables have MAXPOS = 131,072 rows (v2: 32,768): same values in the first 32,768 rows.
 
+v15 DRAFT, not part of ilogs-int-v3 and not implemented below: 7-bit P with a shift per block of keys ("p7b"; simulated
+by intfmt.py's p7b tag: on v12 untrained +0.00% at 128K and within 0.1% at 8K / 32K against the 12-bit P). It makes
+P . V one int8 dot per block instead of the (P >> 6, P & 63) pair:
+   blocks   the keys of the row in blocks of 64 consecutive key positions, block b = positions 64 b .. 64 b + 63 (aligned to
+            the row's position 0, so a block is a fixed set of cache slots; a windowed layer's sinks and window use the same
+            grid; keys the query does not see have P = 0 and take no part in the block's minimum)
+   P        the 12-bit value of v2 for every visible key: dd = (m - s) >> SH = 64 e + f, P = min(y(f) >> 3, 4095) >> min(e, 31)
+   shift    per (query row, block): emin = min over the block's visible keys of min(e, 31), sh = max(0, 5 - emin).
+            (y >> 3 is in [2048, 4095], so the block's largest P has exactly 12 - emin bits: sh = max(0, bitlen(max P) - 7).)
+   P7       = min((P + (2^sh >> 1)) >> sh, 127)     round half up, saturate (only P >= 4064 at sh = 5 saturates)
+   sums     l = sum over blocks of (sum P7) << sh;  acc = sum over blocks of (P7 . V8) << sh  (per output dim), then << OSH,
+            o = sign(acc) * ((|acc| + l // 2) // l) as v2.
+   headroom one block's dot: |P7 . V8| <= 127 * 127 * 64 < 2^20; (sum P7) <= 127 * 64 < 2^13.
+            l <= 4064 * 131072 < 2^29 at 128K keys: int32.
+            acc <= 4064 * 127 * 131072 = 6.8e10 at 128K (2.1e9 at 4K keys): NOT int32. Either add the shifted block dots
+            into int64, or keep six int32 accumulators, one per sh in 0..5 (each <= 127 * 127 * 131072 = 2.11e9 < 2^31,
+            with 1.5% to spare at 128K and none beyond 133K keys), and combine them as sum acc_sh << sh in int64 at the
+            end. v2's (ah, al) pair has the same bound per accumulator (63 * 127 * 131072 = 1.05e9).
+   An ordered dither instead of blocks ("p7d": P7 = min((P + t) >> 5, 127), t = (13 key + 7 query) mod 32, one shift for the
+   whole row, one int32 accumulator pair as now) costs +0.01 to +0.11% at 8K / 32K and +0.04% at 128K; plain rounding
+   relative to the row max ("p7r") +0.1 to +0.4%.
+
 Tensors of an ilogs-int-v3 model.safetensors (metadata key "ilogs": JSON with format, vocab, vocab_rows, emb_log2step,
 layers, kept_layers, window, static_log2, constants, calibration statistics):
    head.w int8 [rows, 1024]; head.m int32 [rows]; head.q int64 [2]; Gf int32 [1024]
