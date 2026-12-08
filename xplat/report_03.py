@@ -35,7 +35,7 @@ def jload(p):
 def load():
     b = {}
     for d, _ in DEVS:
-        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
+        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6", d + "_v7"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
             dd = os.path.join(RES, "bench", key)
             b[key] = dict(env=jload(os.path.join(dd, "env.json")), cross=jload(os.path.join(dd, "cross.json")) or {},
                           sets={s: jload(os.path.join(dd, f"{s}.json")) for s in SETS})
@@ -51,8 +51,8 @@ def load():
 
 
 def latest(b, d):
-    """The newest tagged rerun of machine d with results (v6 down to v2), or None."""
-    for t in ("_v6", "_v5", "_v4", "_v3", "_v2"):
+    """The newest tagged rerun of machine d with results (v7 down to v2), or None."""
+    for t in ("_v7", "_v6", "_v5", "_v4", "_v3", "_v2"):
         if any(b[d + t]["sets"].values()):
             return d + t
     return None
@@ -360,8 +360,8 @@ def cost_html(costs, b):
     return (f"<details class=more><summary>Computational cost</summary><ul>{li}"
             f"<li>Total: {h100:.3f} H100 node-hours (GPU jobs, 1 of 8 GPUs counted as 1/8 node) and {cpu:.1f} CPU core-hours for "
             f"CPU-only jobs. Mac runs (local, not counted above): {mac / 60:.0f} min of zip and unzip in the benchmark.</li>"
-            "<li>Throughput after the changes of <a href=#sec-3-4>Sec. 3.4</a>: about 4,400 tokens/s on the Mac GPU at batch 64 and 6,300 "
-            "at batch 128 (a 0.6B model needs about 1.2 GFLOP per token, so about 5 to 8 TFLOP/s of model math); about 430 tokens/s on the "
+            "<li>Throughput after the changes of <a href=#sec-3-4>Sec. 3.4</a>: about 4,800 tokens/s on the Mac GPU at batch 64 and 7,000 "
+            "at batch 128 (a 0.6B model needs about 1.2 GFLOP per token, so about 6 to 8 TFLOP/s of model math); about 430 tokens/s on the "
             "Mac CPU at batch 64.</li>"
             "<li>vLLM is not used: the integer model is plain torch (int64 elementwise ops plus exact fp32 GEMMs), which no serving "
             "engine runs.</li></ul></details>")
@@ -487,9 +487,13 @@ half pieces. Decode attention reads the int16 cache with one simdgroup per key, 
 The two linear layers with 1,024 outputs (o and down) split their inner dimension in eight parts, because 64 column tiles cannot
 read 4 to 6 MB of weights at full speed; each part is a subset of the same sum, so it is exact, and the epilogue adds the parts in
 int64. 64-bit divisions in the kernels (Metal emulates them) became a float estimate corrected with exact integer remainders.
+The token search became two-level (block sums, then one block), as in ilogs-gpu-v8. For zip, prefill attention computes
+q&middot;k as four products of 8-bit pieces inside one tile, combines them to an int32 score there and skips tiles that the
+causal mask hides; the softmax runs one simdgroup per row; P&middot;V combines its pieces in the tile as well. Zip prefill
+for Loghub at S = 1,024 went from 1.8 to 1.15 s.
 After each change the logits hash was unchanged and the tests passed on the Mac CPU and GPU.</p>
 <figure id=fig-2><figcaption>Fig. 2. Time of one unzip step at batch 64 (256 tokens of context) after each change, on the Mac GPU (MPS, blue) and, where measured, the Mac CPU (gray).</figcaption>
-<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 18 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
+<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 19 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
 {fig_b64(sp)}</figure>
 {tab_latest(b)}
 
@@ -535,6 +539,7 @@ for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac -
 for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d --tag v3; done   # fused kernels (MPS run at 800f762, CPU at 3a06dab)
 ../venv/bin/python xplat/bench_xplat.py run --machine mac --device mps --tag v5   # half-precision matmuls, attention and decoder kernels (779533c)
 ../venv/bin/python xplat/bench_xplat.py run --machine mac --device mps --tag v6   # split-K matmuls, integer division without 64-bit divides (6266d43)
+../venv/bin/python xplat/bench_xplat.py run --machine mac --device mps --tag v7   # two-level search, prefill attention in tiles (082bdc3)
 ../venv/bin/python xplat/test_kernels.py --device mps; ../venv/bin/python xplat/test_kernels.py --device cpu   # kernels vs the int64 torch code
 ../venv/bin/python xplat/prof_fast.py mps 64 128; ../venv/bin/python xplat/prof_fast.py cpu 64   # Fig. 2 (xplat/results/speed_mps_b64.json)
 # after committing every machine's xplat/results/bench/: bench_xplat.py cross on each, then
