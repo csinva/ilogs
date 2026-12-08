@@ -489,13 +489,16 @@ inline void put_o(long v, long r, long c, device long* O, device const long* prm
 // K4 score of q rows q[0..127] (head 0) and q[128..255] (head 1) against one packed key: sum_g m_g (Q8_g . K4_g) << E
 inline void k4_score(device const uchar* kb, device const uchar* mb, uchar E, threadgroup const int* q, thread int& s0, thread int& s1) {
     s0 = 0; s1 = 0;
+    device const uint* kw = (device const uint*)kb;          // 64-byte record: 16 words of 8 nibbles (low nibble first)
     for (int g = 0; g < 4; g++) {
         int a0 = 0, a1 = 0;
-        for (int w = 0; w < 16; w++) {
-            const int bb = (int)kb[g * 16 + w], c = g * 32 + 2 * w;
-            const int lo = (bb << 28) >> 28, hi = (bb << 24) >> 28;
-            a0 += q[c] * lo + q[c + 1] * hi;
-            a1 += q[128 + c] * lo + q[129 + c] * hi;
+        for (int w = 0; w < 4; w++) {
+            const int u = (int)kw[g * 4 + w], c = g * 32 + w * 8;
+            for (int n = 0; n < 8; n++) {
+                const int kv = (u << (28 - 4 * n)) >> 28;
+                a0 += q[c + n] * kv;
+                a1 += q[128 + c + n] * kv;
+            }
         }
         const int mg = (int)mb[g];
         s0 += mg * a0; s1 += mg * a1;
