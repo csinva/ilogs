@@ -501,7 +501,7 @@ class IntModel:
             if self.metal and h.shape[0] <= 8:      # int16 GEMM: half the bytes of the fp32 head (bandwidth bound)
                 out.append(MK.gemm_lin_n(h.to(torch.int16), self.head16, self.head.m, self.head.sh, int32=True))
             elif self.half:                         # half GEMM on the matrix units (exact, mps_kernels.gemm_h)
-                out.append(MK.lin_n(MK.gemm_h(h.to(F32), self.head.hl), self.head.m, self.head.sh, int32=True))
+                out.append(MK.logits_h(h.to(F32), self.head.hl, self.head.m, self.head.sh))
             elif self.metal and h.shape[0] <= 32:   # matrix units from int16 weights (MPS's matmul is slow at 9-32 rows)
                 out.append(MK.lin_n(MK.gemm_sm(h.to(F32), self.head16), self.head.m, self.head.sh, int32=True))
             else:

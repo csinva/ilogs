@@ -769,6 +769,33 @@ kernel void lin_n32(device const float* acc [[buffer(0)]], device const long* m 
     const long c = k % N, e = sh[c];
     out[k] = (int)fshr((long)acc[k] * m[c] + (1L << (e - 1)), e);
 }
+// LM-head epilogue for the two-level CDF search: gemm_h output acc fp32 [R, N] (no fix) + its clamped-entry terms
+// (lst, lr, wT as in gemm_h_fix) -> lin_n -> int32 logits out [R, N], and the block maxima bmax [R, NB] of cdf_bmax
+// (blocks of BS). Grid (NB, R) threadgroups of 256: gemm_h_fix + lin_n32 + cdf_bmax in one pass, same integers.
+kernel void lin_n32_fix_bmax(device const float* acc [[buffer(0)]], device const long* m [[buffer(1)]], device const long* sh [[buffer(2)]],
+                             device int* out [[buffer(3)]], device int* bmax [[buffer(4)]], device const int* lst [[buffer(5)]],
+                             device const int* lr [[buffer(6)]], device const short* wT [[buffer(7)]],
+                             constant long& N [[buffer(8)]], constant long& BS [[buffer(9)]],
+                             uint2 tg [[threadgroup_position_in_grid]], uint2 t2 [[thread_position_in_threadgroup]]) {
+    threadgroup int red[8];
+    const uint t = t2.x, sg = t / 32, ln = t % 32;
+    const uint NB = (uint)((N + BS - 1) / BS), row = tg.y;
+    const long j0 = (long)tg.x * BS, j1 = min(j0 + BS, N);
+    const int nc = lst[row * 4];
+    int mx = -2147483647 - 1;
+    for (long j = j0 + t; j < j1; j += 256) {
+        long a = (long)acc[row * N + j];
+        for (int i = 0; i < nc; i++) a += (long)lr[row * 3 + i] * (long)wT[(long)lst[row * 4 + 1 + i] * N + j];
+        const long e = sh[j];
+        const int v = (int)fshr(a * m[j] + (1L << (e - 1)), e);
+        out[row * N + j] = v;
+        mx = max(mx, v);
+    }
+    mx = simd_max(mx);
+    if (ln == 0) red[sg] = mx;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) { int mm = red[0]; for (uint i = 1; i < 8; i++) mm = max(mm, red[i]); bmax[row * NB + tg.x] = mm; }
+}
 // acc fp32 [R, N], s, s0 [R], m, sh [N] -> requant(acc s m, sh - s0)
 kernel void lin_u(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
                   device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device long* out [[buffer(5)]],
@@ -1239,14 +1266,37 @@ def _cdf2(lg, tab, w, off, tok, given):
     BS = (V + CDF_NB - 1) // CDF_NB
     NB = (V + BS - 1) // BS
     d = lg.device
-    bmax = torch.empty((R, NB), dtype=torch.int32, device=d)
+    bmax = getattr(lg, "_cdf_bmax", None)            # from logits_h (same blocks), else computed here
     bsum = torch.empty((R, NB), dtype=torch.int64, device=d)
     s, lo, hi = (torch.empty(R, dtype=torch.int64, device=d) for _ in range(3))
     L = lib()
-    L.cdf_bmax(lg, bmax, V, BS, threads=[NB * 256, R, 1], group_size=[256, 1, 1])
+    if bmax is None or bmax.shape != (R, NB):
+        bmax = torch.empty((R, NB), dtype=torch.int32, device=d)
+        L.cdf_bmax(lg, bmax, V, BS, threads=[NB * 256, R, 1], group_size=[256, 1, 1])
     L.cdf_bsum(lg, bmax, bsum, tab, V, BS, tab.shape[0], threads=[NB * 256, R, 1], group_size=[256, 1, 1])
     L.cdf_find(lg, bmax, bsum, tab, w, off, s, lo, hi, V, BS, tab.shape[0], tok, given, threads=R * 256, group_size=256)
     return s, lo, hi
+
+
+def logits_h(X, hl, m, sh):
+    """lin_n(gemm_h(X, hl), m, sh, int32=True) for the LM head, with the fix, lin_n and the block maxima of the CDF
+    search in one pass (lin_n32_fix_bmax); the maxima ride along as lg._cdf_bmax for cdf_search / cdf_bounds."""
+    X = X.contiguous()
+    M = X.shape[0]
+    L = lib_t()
+    Xc = torch.empty((M, hl.K2), dtype=torch.float16, device=X.device)
+    lst = torch.empty((M, 4), dtype=torch.int32, device=X.device)
+    lr = torch.empty((M, 3), dtype=torch.int32, device=X.device)
+    L.split_x(X, Xc, lst, lr, hl.dpos, hl.K, hl.K2, hl.nD, threads=M * 256, group_size=256)
+    C = _gemm_h(Xc, hl.wc, M, hl.N, hl.K2, split=False)[0]
+    N = hl.N
+    BS = (N + CDF_NB - 1) // CDF_NB
+    NB = (N + BS - 1) // BS
+    out = torch.empty((M, N), dtype=torch.int32, device=X.device)
+    bmax = torch.empty((M, NB), dtype=torch.int32, device=X.device)
+    lib().lin_n32_fix_bmax(C, m, sh, out, bmax, lst, lr, hl.wT, N, BS, threads=[NB * 256, M, 1], group_size=[256, 1, 1])
+    out._cdf_bmax = bmax
+    return out
 
 
 def cdf_search(lg, tab, w, off):
