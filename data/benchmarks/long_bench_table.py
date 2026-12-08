@@ -376,7 +376,7 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models and ilogs-gpu-v8, v7 without vLLM; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, and ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
@@ -436,7 +436,7 @@ def v2_rows(ncol_part):
     return ver_rows(ncol_part, load_v2(), v2_best, head, "v2n3", "v1b")
 
 
-def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None, ref="v1 in the same job", n3pct=25):
+def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None, ref="v1 in the same job", n3pct=25, spec_name="spec8"):
     """Table 1 block of one version (v2_rows, v3_rows). cmp: (tag, name) of an earlier version run in the same job, whose
     unzip speed the hover text compares with."""
     segs = sorted({k[1] for k in V}, reverse=True)
@@ -475,7 +475,7 @@ def ver_rows(ncol_part, V, best_fn, head, n3tag, n3ref, cmp=None, ref="v1 in the
                                 f"simulated steps {st.get('uniform_steps', '?')} to {st.get('n3_steps', '?')}")
             else:
                 n3cells += ["<td class=sub></td>"] * 3
-        sp = f", <code>spec8</code> on {' and '.join(on)}" if on else ""
+        sp = f", <code>{spec_name}</code> on {' and '.join(on)}" if on else ""
         rows.append(f"<tr><td>{sg:,}-token segments{sp}</td>{''.join(cells)}</tr>")
         if n3_wins:
             rows.append(f"<tr><td>&nbsp;&nbsp;+ <code>spec8</code>, <code>eq-rounds</code> ({n3pct}% more segments)</td>{''.join(n3cells)}</tr>")
@@ -752,7 +752,7 @@ def v8_rows(ncol_part):
             "KV cache, the unzip step in one CUDA graph; + <code>spec3</code> (3 n-gram drafts) where the row says "
             "(<a href='#v8-notes'>notes</a>)")
     return ver_rows(ncol_part, load_v8(), v8_best, head, "v8s3n3x05", "v1plain", cmp=("v7n3x05", "vLLM v7 (spec8, eq-rounds 0.5)", "v8s3n3x05"),
-                    n3pct=50, ref="v1 (the engine over vLLM v7 in the same job, chained through v7 over v5, v5 over v4 and v4 over v1)")
+                    n3pct=50, ref="v1 (the engine over vLLM v7 in the same job, chained through v7 over v5, v5 over v4 and v4 over v1)", spec_name="spec3")
 
 
 V9RES = Path("data/benchmarks/results/v9_t1")  # ilogs-gpu-v9 against v8 (plain) in the same job
@@ -790,7 +790,7 @@ def v9_rows(ncol_part):
             "32,768 tokens with quantization-aware training) and up to 3 drafts per step chosen at run time where the row says "
             "(<a href='#v9-notes'>notes</a>)")
     return ver_rows(ncol_part, load_v9(), v9_best, head, "none", "none",
-                    ref="v1 (v9 over the engine v8 in the same job, chained through v8 over v7 and on to v1)")
+                    ref="v1 (v9 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
 
 
 def v9_notes():
