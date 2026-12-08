@@ -187,7 +187,7 @@ if __name__ == "__main__":
     ap.add_argument("--sets", nargs="+", default=SETS)
     ap.add_argument("--S", nargs="+", type=int, default=[256, 512, 1024])
     ap.add_argument("--batch", type=int, default=64, help="zip: segments per prefill batch")
-    ap.add_argument("--unzip-batch", type=int, default=128, help="unzip: segments decoded in lockstep")
+    ap.add_argument("--unzip-batch", type=int, default=512, help="unzip: segments decoded in lockstep (also capped by the KV budget, xzip.kv_batch)")
     ap.add_argument("--tag", default="", help="result dir suffix: bench/<machine>_<device>_<tag>")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--decode-all", action="store_true", help="cross: also decode containers identical to ours")

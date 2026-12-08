@@ -123,7 +123,7 @@ def zip_segments(model, segs, batch=64):
     return streams
 
 
-def unzip_tokens(model, streams, lens, S, batch=128):
+def unzip_tokens(model, streams, lens, S, batch=512):
     """Vectorized decoder (xfast.py: range decoder and symbol search as tensor ops on the device); same tokens as
     unzip_tokens_ref."""
     return xfast.unzip_tokens(model, streams, lens, S, kv_batch(model, max(lens + [1]), batch), START)
@@ -162,7 +162,7 @@ def compress(data, model, S=1024, batch=64):
     return compress_many([data], model, S, batch)[0]
 
 
-def decompress(blob, model, batch=128):
+def decompress(blob, model, batch=512):
     return decompress_many([blob], model, batch)[0]
 
 
@@ -201,7 +201,7 @@ def _parse(blob):
     return S, lens, [f.read(_read_varint(f)) for _ in lens]
 
 
-def decompress_many(blobs, model, batch=128):
+def decompress_many(blobs, model, batch=512):
     """Several containers -> their files; the segments of all of them are decoded in shared lockstep batches."""
     parsed = [_parse(b) for b in blobs]
     lens = [x for _, ln, _ in parsed for x in ln]
