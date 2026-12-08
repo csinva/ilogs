@@ -132,6 +132,13 @@
    "mps_ms": 13.3,
    "mps_forward_ms": 11.3,
    "mps_b128_ms": 18.2
+  },
+  {
+   "change": "attention + normalize in one launch, no decode allocations",
+   "commit": "e88765e",
+   "mps_ms": 12.6,
+   "mps_forward_ms": 10.6,
+   "mps_b128_ms": 17.2
   }
  ],
  "mps_tokens_per_s": {

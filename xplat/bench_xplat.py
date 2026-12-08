@@ -52,8 +52,8 @@ def cpu_name():
 def git_commit():
     try:
         return subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], text=True).strip()
-    except Exception:
-        return None
+    except Exception:        # e.g. git refuses the checkout on a compute node: sbatch --export=ALL,XPLAT_COMMIT=...
+        return os.environ.get("XPLAT_COMMIT")
 
 
 def env_info(device):

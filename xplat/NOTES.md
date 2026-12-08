@@ -414,6 +414,49 @@ has only ~20 segments per set (B ~ 20, 1024 dependent steps), so per-step latenc
    PLAYWRIGHT_BROWSERS_PATH=~/ilogs-xplat/cache/ms-playwright), commit.
 5. Later (needs ssh, currently paused): Linux sync via xplat-mac ref, Linux CPU results, CUDA port, cross-decode.
 
+## 7j. GPU round 6 + Linux sync, 2026-12-08 (Linux-driven session over ssh; commits 974d321 .. 3ef6b1e)
+
+User: "focus your improvements on mac and use minimal H100 resources". Workflow: edit in the Linux worktree, scp to
+the Mac clone, test there, commit on Linux, then on the Mac `git checkout -q -- xplat && git pull -q --ff-only linux
+xplat` (delete untracked copies of newly committed files first).
+
+**Linux results.** H100 bench v7 (slurm 2663435, code ff60277, 17 min): 12/12 round trips, all 48 containers
+byte-identical to mac_mps_v7 (results/bench/linux_cuda_v7). The commit field was null (git failed on the compute
+node); now filled in by hand, and bench_xplat falls back to $XPLAT_COMMIT. H100 unzip is slow (30-119 s, ~0.115 ms
+per token-step; the fused kernels are Metal only). Linux CPU (job 2662960) only finished loghub S=256/512 (same
+sha); the job then died ("B: unbound variable", no scratch dir with >= 45 GB). The CUDA speed port is parked, per
+the user.
+
+**Mac GPU changes (all with the same logits/bounds hashes, test_int tests, test_kernels):**
+1. 974d321 attn_decode_nh: decode attention + normalize in one launch (the last of the 8 hk threadgroups per row
+   normalizes, using a device atomic counter with seq_cst fences; probe: 0 bad rows of 19,200). B=64 step
+   13.6-14.7 -> 13.2 ms. XPLAT_ATTN_NH=0 turns it off.
+2. 2724de2 int8 attention scores in prefill: signed byte split x = 256*(x>>8) + ((x&255)-128) + 128, int8 x int8
+   -> int32 matmul2d, int64 combine with the row sums. attention_ph per layer 16.6 -> 14.3 ms (B=21, T=1024),
+   5.26 -> 4.71 (B=64, T=256). P.V stays in half (P needs 17 bits). XPLAT_SCORE_I8=0 turns it off.
+3. e88765e decode without fresh MPS allocations: every decode kernel wrapper takes ws/key (mps_kernels._e caches a
+   buffer per call site/shape/dtype in IntModel._ws). A fresh output tensor costs GPU time (normalize_rows_h 5.6 us
+   preallocated vs 11.2 us; probes/alloc.py). step() also takes the LM head's split straight from the last layer
+   (logits_hx; no int64 round trip, no split_x). prof_fast steps: B=21 10.0 -> 9.3 ms (2,266 tok/s), B=64 13.1 ->
+   12.6 (5,072), B=128 17.8 -> 17.3 (7,403). Bench (scratch, same sha): unzip loghub S=1024 10.3 -> 9.6 s,
+   pairlogs S=1024 8.3 -> 7.6 s. XPLAT_WS=0 turns it off.
+4. 3ef6b1e gu_silu_norm_h / lin_u_res_norm_h templated on threads per row (256/512/1024; XPLAT_NT_GU,
+   XPLAT_NT_LURN; default 256). Same hashes at 512/1024. **Not timed:** the Mac went on battery mid-A/B (every step
+   ~12x slower, the default too). Redo the A/B on power: `for c in "256 256" "1024 1024" "1024 256"; do set -- $c;
+   XPLAT_NT_GU=$1 XPLAT_NT_LURN=$2 ../venv/bin/python xplat/prof_fast.py mps 21 64; done`. Check
+   `pmset -g batt` first.
+
+**Measurement pitfalls found.** 200-call kernel chains are skewed by GPU clock ramp-up (use 2,000); fresh
+allocations inside a timed loop add GPU time; battery power makes everything ~12x slower.
+
+**Per-kernel cost at B=21, ctx 512 (probes/dose.py: each kernel run 3x, cost of one extra copy per step, 28
+layers):** attn_decode_nh 2.8 ms, gemm_hx 1.2, lin_u_res_norm_h 1.0, gu_silu_norm_h 0.75, qkv_fused_h 0.3 (step
+~8.9 ms at ctx 512). Attention is at KV bandwidth (int16 KV, 4 KB per token per layer); the epilogues are the
+target (serial per-row reductions: hence the threads-per-row variants).
+
+**Next (Mac GPU):** the NT A/B above; then bench `--tag v8` on power (expect sha equal to v7) and Fig. 2/Table 8;
+then prefill q/k/v pieces straight from qkv_fused_h (7i step 2).
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and

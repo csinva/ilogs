@@ -289,7 +289,7 @@ def tab_t8k(rt):
 def fig_b64(sp):
     """Horizontal bars: MPS unzip step at batch 64 after each change (hover = numbers)."""
     h = sp["steps"]
-    W, L, R, bh, gap = 760, 400, 90, 14, 8
+    W, L, R, bh, gap = 860, 480, 90, 14, 8
     H = 16 + len(h) * (bh + gap) + sum(bh - 4 for x in h if "cpu_ms" in x) + 26
     mx = max(max(x["mps_ms"], x.get("cpu_ms", 0)) for x in h)
     X = lambda v: L + v / mx * (W - L - R)
@@ -493,7 +493,7 @@ causal mask hides; the softmax runs one simdgroup per row; P&middot;V combines i
 for Loghub at S = 1,024 went from 1.8 to 1.15 s.
 After each change the logits hash was unchanged and the tests passed on the Mac CPU and GPU.</p>
 <figure id=fig-2><figcaption>Fig. 2. Time of one unzip step at batch 64 (256 tokens of context) after each change, on the Mac GPU (MPS, blue) and, where measured, the Mac CPU (gray).</figcaption>
-<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 19 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
+<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 20 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
 {fig_b64(sp)}</figure>
 {tab_latest(b)}
 
