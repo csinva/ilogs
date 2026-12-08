@@ -50,7 +50,8 @@ z = torch.zeros(B, 1024, dtype=torch.int64, device="mps"); Xo = torch.zeros(B, 1
 rs = torch.zeros(B, dtype=torch.int64, device="mps"); rs0 = torch.zeros_like(rs)
 pr = iv2_metal.prm((1024, 0, 0, 0), "mps"); G = m.layers[0]["G1"]
 nd = 280
-d = t(lambda: [L.norm8(z, G, Xo, rs, rs0, pr, threads=B * 256, group_size=256) for _ in range(nd)])
+X16 = torch.zeros(B, 1024, dtype=torch.float16, device="mps")
+d = t(lambda: [L.norm8(z, G, Xo, rs, rs0, pr, X16, threads=B * 256, group_size=256) for _ in range(nd)])
 print(f"B={B} P={P}: full step {full:.2f} ms | 80 GEMMs (+fp16 copies) {g:.2f} ms | custom kernels only {k_only:.2f} ms | "
       f"{nd} norm8 dispatches {d:.2f} ms ({d / nd * 1000:.1f} us each)")
 

@@ -27,11 +27,30 @@ from iv2 import DM, F32, FF, G, H, HD, HK, I64, QMAX, SAT, Lin, req8, rowscale, 
 
 FORMAT = "ilogs-int-v3"
 FRES = 16
+F4, KMUL, GROUP = 8, 7 * 255, 32      # int-v4 K4 draft (ilogs/finetune/intv4_k4_draft.py): fraction bits, 7 * 255, channels per group
+
+
+def k4_quant(X):
+    """X int64 [..., 128] (|X| <= 127 << 8) -> (K4 [..., 128] in [-7, 7], m [..., 4] in [1, 255], E [..., 1] in [0, 5])
+    (intv4_k4_draft items 2-3; exact divisions by intops.idiv)."""
+    Xg = X.view(*X.shape[:-1], HD // GROUP, GROUP)
+    A = Xg.abs().amax(-1)
+    T = A.amax(-1, keepdim=True)
+    c = O.idiv(T + (KMUL - 1), torch.full_like(T, KMUL), qbits=8)
+    E = torch.where(T > 0, O.bitlen((c - 1).clamp(min=0)), torch.zeros_like(T))
+    d = torch.full_like(A, 7) << E
+    m = O.idiv(A + d - 1, d, qbits=9).clamp(min=1)
+    S = (m << E)[..., None]
+    a = Xg.abs()
+    K4 = (torch.sign(Xg) * O.idiv(2 * a + S, 2 * S, qbits=4)).clamp(-7, 7)
+    return K4.reshape(X.shape), m, E
 
 
 class IntV3M(iv2.IntV2M):
-    def __init__(self, path, device="cpu", int_mm=None):
+    def __init__(self, path, device="cpu", int_mm=None, k4=False):
+        """k4: the global layers' keys as K4 (int-v4 draft, intv4_k4_draft.py)."""
         from safetensors import safe_open
+        self.k4, self._k4E, self.k4_dbg = k4, None, None
         self.dev = dev = torch.device(device)
         if int_mm is None:
             int_mm = dev.type == "cpu" and os.environ.get("IV2_INT_MM", "1") != "0"
@@ -101,7 +120,29 @@ class IntV3M(iv2.IntV2M):
     def _scores(self, qg, Kt):
         if not self.q8:
             return super()._scores(qg, Kt)
-        return torch.matmul(qg.to(F32), Kt).to(I64)
+        if self._k4E is None:
+            return torch.matmul(qg.to(F32), Kt).to(I64)
+        # K4 layer: Kt holds K4 * m_g (|.| <= 1785); one 32-channel group's dot <= 127 * 1785 * 32 < 2^24 (exact in fp32)
+        qf = qg.to(F32)
+        s = None
+        for g0 in range(0, HD, GROUP):
+            a = torch.matmul(qf[..., g0:g0 + GROUP], Kt[..., g0:g0 + GROUP, :]).to(I64)
+            s = a if s is None else s + a
+        return s << self._k4E[:, :, None, :Kt.shape[-1]]
+
+    def new_cache(self, B, S, ring=False):
+        c = super().new_cache(B, S, ring)
+        c.E = [torch.zeros(B, HK, S, dtype=I64, device=self.dev) if (self.k4 and w is None) else None for w in self.win]
+        return c
+
+    def qk_pre(self, raw, Gn, m, pos0):
+        """iv2.qk up to P = R * m (before the requant)."""
+        T = raw.shape[1]
+        X = (O.normalize(raw, iv2.TQ)[0] * Gn + (1 << 13)) >> 14
+        c, s = self.cos[pos0:pos0 + T, None, :], self.sin[pos0:pos0 + T, None, :]
+        a, b = X[..., :HD // 2], X[..., HD // 2:]
+        R = torch.cat([(a * c - b * s + (1 << 13)) >> 14, (b * c + a * s + (1 << 13)) >> 14], -1)
+        return R * m
 
     # ------------------------------------------------------------------ model
     @torch.no_grad()
@@ -113,16 +154,29 @@ class IntV3M(iv2.IntV2M):
             X1 = self.norm8s(x, p["G1"], *p["n1"]) if s1 else self.norm8(x, p["G1"])
             qkv = p["qkv"](*X1).view(B, T, -1)
             q = self.qk(qkv[..., :H * HD].reshape(B, T, H, HD), p["Gq"], p["mq"], p["shq"], QMAX, pos0)
-            k = self.qk(qkv[..., H * HD:(H + HK) * HD].reshape(B, T, HK, HD), p["Gk"], p["mk"], p["shk"], 127, pos0)
+            kraw = qkv[..., H * HD:(H + HK) * HD].reshape(B, T, HK, HD)
+            k4 = self.k4 and win is None
+            if k4:
+                X = O.requant(self.qk_pre(kraw, p["Gk"], p["mk"], pos0), torch.tensor(p["shk"] - F4, device=self.dev))
+                K4, m4, E4 = k4_quant(X.clamp(-(127 << F4), 127 << F4))
+                if self.k4_dbg is not None:
+                    self.k4_dbg[l] = (K4, m4, E4)
+                k = K4 * m4.repeat_interleave(GROUP, -1)                     # K4 * m_g: what the score matmul reads
+            else:
+                k = self.qk(kraw, p["Gk"], p["mk"], p["shk"], 127, pos0)
             v = qkv[..., (H + HK) * HD:].clamp(-127, 127).reshape(B, T, HK, HD)
             SH = p["SH"]
             if self.q8:
                 q, e = self.q8_rows(q)
-                SH = SH - e                                                  # [B, T, 16, 1]
+                SH = SH + (F4 if k4 else 0) - e                              # [B, T, 16, 1]; K4 layers: always >= 1
             sl = cache.slot(l, pos0) if cache.ring[l] else pos0
             cache.Kt[l][..., sl:sl + T] = k.permute(0, 2, 3, 1).to(F32)
             cache.V[l][:, :, sl:sl + T] = v.permute(0, 2, 1, 3).to(F32)
+            if k4:
+                cache.E[l][:, :, sl:sl + T] = E4[..., 0].permute(0, 2, 1)
+                self._k4E = cache.E[l]
             o = self.attention(q, cache, l, pos0, SH, win).reshape(B * T, H * HD)
+            self._k4E = None
             x = (x + p["o"](*self.site8(o << p["ev"], sa, p["sa"]))).clamp(-SAT, SAT)
             X2 = self.norm8s(x, p["G2"], *p["n2"]) if s2 else self.norm8(x, p["G2"])
             gg, u = p["gu"](*X2).chunk(2, -1)
@@ -166,19 +220,25 @@ def main():
     ap.add_argument("--vector", required=True)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--step-long", action="store_true", help="also decode the long row token by token through the rings")
+    ap.add_argument("--k4", action="store_true", help="int-v4 draft K4 global keys (vector: int_v4_k4_test_vector.json)")
     a = ap.parse_args()
     O.kernels(torch.device(a.device))
     V = json.load(open(a.vector))
     t0 = time.time()
-    m = IntV3M(a.model, a.device)
+    m = IntV3M(a.model, a.device, k4=a.k4)
     print(f"load {time.time() - t0:.1f} s, device {a.device}, vocab {m.V}, q8 {m.q8}, static "
           f"{sum(sum(p['static']) for p in m.layers)} sites", flush=True)
     ok = True
     for name in ("short", "long"):
         ref = V[name]["cpu"]
         t0 = time.time()
+        m.k4_dbg = {} if a.k4 else None
         got = one_vector(m, V[name]["tokens"])
         good = {k: got[k] == ref[k] for k in ("embedding", "residual_after_layers", "logits", "bounds")}
+        if a.k4:
+            kc = {str(l): sha(torch.cat([t.reshape(-1) for t in m.k4_dbg[l]])) for l in m.k4_dbg}
+            good["k4_cache"] = all(kc.get(str(l)) == h for l, h in ref["k4_cache_sha256"].items())
+            m.k4_dbg = None
         if not good["residual_after_layers"]:
             bad = [i for i, (x, y) in enumerate(zip(got["residual_after_layers"], ref["residual_after_layers"])) if x != y]
             print(f"  {name}: first layer that differs: {bad[0]}")
