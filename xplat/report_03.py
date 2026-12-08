@@ -35,7 +35,7 @@ def jload(p):
 def load():
     b = {}
     for d, _ in DEVS:
-        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6", d + "_v7", d + "_v8"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
+        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6", d + "_v7", d + "_v8", d + "_v9"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
             dd = os.path.join(RES, "bench", key)
             b[key] = dict(env=jload(os.path.join(dd, "env.json")), cross=jload(os.path.join(dd, "cross.json")) or {},
                           sets={s: jload(os.path.join(dd, f"{s}.json")) for s in SETS})
@@ -51,8 +51,8 @@ def load():
 
 
 def latest(b, d):
-    """The newest tagged rerun of machine d with results (v7 down to v2), or None."""
-    for t in ("_v8", "_v7", "_v6", "_v5", "_v4", "_v3", "_v2"):
+    """The newest tagged rerun of machine d with results (v9 down to v2), or None."""
+    for t in ("_v9", "_v8", "_v7", "_v6", "_v5", "_v4", "_v3", "_v2"):
         if any(b[d + t]["sets"].values()):
             return d + t
     return None
@@ -343,7 +343,7 @@ def tab_latest(b):
             env = next((r.get("env", {}) for s in SETS for S in SS if (r := row(b, latest(b, d), s, S))), {})
             rows.append(f"<tr><td>{name} <span class=note>{latest(b, d)[-2:]}, {E(str(env.get('commit', '')))}</span></td>{''.join(c)}</tr>")
     return ("<div class=wide><table id=tab-8><caption><b>Table 8.</b> Zip and unzip wall time in seconds after the speed changes of "
-            "<a href=#fig-2>Fig. 2</a> (fused integer kernels on MPS and CPU, half-precision matmuls on MPS, vectorized decoder, unzip batch up to 128 segments), "
+            "<a href=#fig-2>Fig. 2</a> (fused integer kernels on MPS and CPU, half-precision matmuls on MPS, vectorized decoder, unzip batch up to 512 segments from v9 on, 128 before), "
             "newest rerun per machine (tag and commit next to the name), same protocol as <a href=#tab-6>Table 6</a>. In parentheses: the "
             "change against the first run on the same machine "
             f"(blue = faster). The compressed files are identical to the first run's in {n_same} of {n} runs (hover an unzip cell for "
@@ -493,7 +493,7 @@ causal mask hides; the softmax runs one simdgroup per row; P&middot;V combines i
 for Loghub at S = 1,024 went from 1.8 to 1.15 s.
 After each change the logits hash was unchanged and the tests passed on the Mac CPU and GPU.</p>
 <figure id=fig-2><figcaption>Fig. 2. Time of one unzip step at batch 64 (256 tokens of context) after each change, on the Mac GPU (MPS, blue) and, where measured, the Mac CPU (gray).</figcaption>
-<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 21 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
+<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 22 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
 {fig_b64(sp)}</figure>
 {tab_latest(b)}
 

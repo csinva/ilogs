@@ -146,6 +146,13 @@
    "mps_ms": 12.15,
    "mps_forward_ms": 10.2,
    "mps_b128_ms": 16.9
+  },
+  {
+   "change": "split-K decode GEMMs, V skip, prefill tiles",
+   "commit": "aad5f03",
+   "mps_ms": 11.85,
+   "mps_forward_ms": 9.85,
+   "mps_b128_ms": 17.1
   }
  ],
  "mps_tokens_per_s": {
