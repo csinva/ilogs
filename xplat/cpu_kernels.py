@@ -21,8 +21,18 @@ def ext():
         try:
             from torch.utils.cpp_extension import load
             here = os.path.dirname(os.path.abspath(__file__))
-            bd = os.environ.get("XPLAT_BUILD_DIR", os.path.join(here, "build"))
+            # one build dir per torch / python / machine: a different torch must not load (or wait on) another's build
+            import platform
+            tag = f"torch{torch.__version__.replace('+', '_')}-py{platform.python_version()}-{platform.machine()}"
+            bd = os.path.join(os.environ.get("XPLAT_BUILD_DIR", os.path.join(here, "build")), tag)
             os.makedirs(bd, exist_ok=True)
+            lock = os.path.join(bd, "lock")             # torch's build lock: an interrupted build leaves it and every
+            if os.path.exists(lock):                    # later build then waits on it forever
+                import time
+                age = time.time() - os.path.getmtime(lock)
+                if age > 600:
+                    print(f"cpu_kernels: removing a stale build lock ({age / 60:.0f} min old): {lock}", file=sys.stderr)
+                    os.remove(lock)
             bindir = os.path.dirname(sys.executable)             # ninja from the venv
             if bindir not in os.environ.get("PATH", "").split(os.pathsep):
                 os.environ["PATH"] = bindir + os.pathsep + os.environ.get("PATH", "")

@@ -1401,9 +1401,29 @@ _LIB = None
 
 
 def enabled(dev):
-    """Apple-silicon GPUs only: the kernels assume 32-wide simdgroups (an Intel Mac's AMD GPU also reports MPS)."""
+    """Apple-silicon GPUs only (the kernels assume 32-wide simdgroups; an Intel Mac's AMD GPU also reports MPS), and
+    only if the kernel source compiles here (torch >= 2.6 has torch.mps.compile_shader; an older macOS / Metal
+    compiler may reject the source): otherwise the exact torch-op path runs, with a one-time note on stderr."""
     import platform
-    return torch.device(dev).type == "mps" and os.environ.get("XPLAT_METAL", "1") != "0" and platform.machine() == "arm64"
+    if not (torch.device(dev).type == "mps" and os.environ.get("XPLAT_METAL", "1") != "0" and platform.machine() == "arm64"):
+        return False
+    return _compiles()
+
+
+_COMPILE_OK = []
+
+
+def _compiles():
+    if not _COMPILE_OK:
+        try:
+            lib()
+            _COMPILE_OK.append(True)
+        except Exception as e:
+            import sys
+            print(f"mps_kernels: Metal kernels unavailable ({type(e).__name__}: {str(e)[:120]}); using the exact torch-op "
+                  "path (slower)", file=sys.stderr)
+            _COMPILE_OK.append(False)
+    return _COMPILE_OK[0]
 
 
 def lib():
@@ -1973,7 +1993,7 @@ def lib_t():
     global _LIB_T
     if _LIB_T is None:
         _LIB_T = False
-        if os.environ.get("XPLAT_HALF", "1") != "0":
+        if os.environ.get("XPLAT_HALF", "1") != "0" and hasattr(torch.mps, "compile_shader"):
             try:
                 _LIB_T = torch.mps.compile_shader(SRC_T)
             except Exception:

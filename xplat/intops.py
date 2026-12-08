@@ -165,6 +165,14 @@ def selftest(dev):
     dev = torch.device(dev)
     x = torch.tensor([-7, -1, 0, 1, 7, -(1 << 40) - 1, (1 << 40) + 1], dtype=I64, device=dev)
     assert (x >> 1).tolist() == [-4, -1, 0, 0, 3, -(1 << 39) - 1, 1 << 39], "arithmetic shift"
+    # the same on strided views (torch 2.5.1 MPS shifts a permuted int64 tensor wrongly: report 03b)
+    gv = torch.Generator().manual_seed(3)
+    v = torch.randint(-(1 << 40), 1 << 40, (2, 6, 4, 8), generator=gv)
+    vp = v.permute(0, 2, 1, 3)
+    vd = v.to(dev).permute(0, 2, 1, 3)
+    for name, f in (("x >> 8", lambda t: t >> 8), ("x << 3", lambda t: t << 3), ("x & 255", lambda t: t & 255),
+                    ("x + 128", lambda t: t + 128), ("x * 3", lambda t: t * 3), ("x - (x >> 8 << 8)", lambda t: t - ((t >> 8) << 8))):
+        assert torch.equal(f(vd).cpu(), f(vp)), f"int64 '{name}' on a non-contiguous (permuted) tensor is wrong on {dev} (torch {torch.__version__})"
     assert rshift_round(x, 2).tolist() == [-2, 0, 0, 0, 2, -(1 << 38), 1 << 38], "round shift"
     y = torch.tensor([(1 << 31) - 1, -(1 << 31) + 3], dtype=I64, device=dev)
     assert (y * y * 2).tolist() == [2 * ((1 << 31) - 1) ** 2, 2 * ((1 << 31) - 3) ** 2], "int64 multiply"

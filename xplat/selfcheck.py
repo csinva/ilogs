@@ -144,7 +144,11 @@ def run_checks(m, log=print, make_ref=False):
         import mps_kernels as MK
         MK.reset_counters()                       # a leak from earlier work in this process is not this setup's fault
     xzip.model_sha256()
-    if not O.selftest(dev):
+    try:
+        ok = O.selftest(dev)
+    except AssertionError as e:
+        _fail(f"intops.selftest: {e}")
+    if not ok:
         _fail("intops.selftest failed (int64 shift / multiply / division / sqrt on this device)")
     times["model+selftest"] = time.time() - t0
 
@@ -216,9 +220,11 @@ def ensure(m, force=False, log=None):
         return
     key, desc = setup_key(m)
     c = _cache_load().get(key)
-    if c and c.get("ok") and not force:
-        m._selfchecked = True
-        return
+    if c and not force:
+        if c.get("ok"):
+            m._selfchecked = True
+            return
+        _fail(f"(cached failure from {c.get('when')}) {c.get('error')}")
     log(f"selfcheck: checking this machine's model computation once for this setup ({desc['device']}, "
         f"{desc['device_name']}, torch {desc['torch']}, {'half matmuls' if desc['half'] else 'no half matmuls'}"
         f"{', Metal kernels' if desc['metal'] else ''}) ...")
@@ -226,6 +232,9 @@ def ensure(m, force=False, log=None):
     t0 = time.time()
     try:
         times = run_checks(m)
+    except SelfCheckFailed as e:
+        _cache_store(key, dict(ok=False, when=time.strftime("%Y-%m-%d %H:%M:%S"), error=str(e), setup=desc))
+        raise
     finally:
         m._selfcheck_running = False
     m._selfchecked = True
@@ -244,13 +253,18 @@ def load_model(device, log=None):
     """IntModel on the fastest path of `device` that passes the self-check (falls back to slower exact paths)."""
     log = log or (lambda s: print(s, file=sys.stderr))
     path = os.path.join(xzip.model_dir(), "model.safetensors")
-    errs = []
+    errs, tried = [], set()
     for name, env, dev in TIERS[torch.device(device).type]:
         saved = {k: os.environ.get(k) for k in env}
         os.environ.update(env)
         _reset_backends()
         try:
             m = IntModel(dev, path=path)
+            eff = (m.dev.type, bool(m.metal), bool(getattr(m, "half", False)), m.attn)
+            name = path_name(m)
+            if eff in tried:                             # e.g. no Metal kernels: every MPS tier is the torch-op path
+                raise SelfCheckFailed("same computation as a path that already failed")
+            tried.add(eff)
             ensure(m, log=log)
             if errs:
                 log(f"selfcheck: using the slower path '{name}' (faster paths failed: {'; '.join(errs)})")
@@ -265,6 +279,16 @@ def load_model(device, log=None):
                     os.environ[k] = v
             _reset_backends()
     raise SelfCheckFailed("no exact path on this machine: " + " | ".join(errs))
+
+
+def path_name(m):
+    """What actually runs (a tier may land on a slower path, e.g. without torch.mps.compile_shader)."""
+    if m.dev.type == "mps":
+        return "MPS, " + ("Metal kernels" + (" + half matmuls" if getattr(m, "half", False) else ", fp32 matmuls")
+                          if m.metal else "torch ops")
+    if m.dev.type == "cpu":
+        return "CPU, " + ("C++ kernels" if m.kern is not None else "torch ops")
+    return f"{m.dev.type.upper()}, attention {m.attn}"
 
 
 def _reset_backends():
