@@ -66,7 +66,8 @@ inline long simd_sum_long(long v) {           // exact int64 sum over the simdgr
 // x [R, d] -> X [R, d], s [R], s0 [R]; prm = {d, t}. bitlen(max |x|) = max bitlen(|x|) (an int, simd_max); the sum of
 // squares by simd_sum_long. One threadgroup of 256 threads (8 simdgroups) per row.
 // s0, R = floor(t 2^30 / s) of normalize for row xr [d] (s, s0 written by thread 0). One threadgroup of 256.
-inline void norm_params(device const long* xr, long d, long t, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
+template <typename PX>
+inline void norm_params(PX xr, long d, long t, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
                         device long* s_out, device long* s0_out, thread long& s0, thread long& R) {
     int bl = 0;
     for (long i = tid; i < d; i += 256) { long a = xr[i]; a = a < 0 ? -a : a; bl = max(bl, (int)bitlen(a)); }
@@ -105,11 +106,12 @@ inline void normalize_row(device const long* x, device TX* X, device long* s_out
 // consuming Linear (dpos, hp = {K2, nD}). tg: 3 threadgroup ints + 8 for the clamped entries.
 struct HSplit { device half* Xc; device int* lst; device int* lr; device const short* dpos; long K2, nD; };
 
-inline void normalize_row_h(device const long* x, device float* X, device long* s_out, device long* s0_out, long d,
+template <typename PX>
+inline void normalize_row_h(PX x, device float* X, device long* s_out, device long* s0_out, long d,
                             long t, HSplit hs, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
                             threadgroup atomic_int* cnt, threadgroup int* kr) {
     if (tid == 0) atomic_store_explicit(cnt, 0, memory_order_relaxed);
-    device const long* xr = x + (long)row * d;
+    PX xr = x + (long)row * d;
     long s0, R;
     norm_params(xr, d, t, row, tid, sg, ln, red, s_out, s0_out, s0, R);
     device float* Xr = X + (long)row * d;
@@ -1073,15 +1075,17 @@ kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const
     threadgroup long red[8];
     threadgroup atomic_int cnt;
     threadgroup int kr[8];
+    threadgroup long xs[1024];                       // N <= 1024 (asserted by the caller): the new row stays on chip
     for (long c = tid; c < N; c += 256) {
         const long k = row * N + c, e = shf[c] - s0[row];
         const long p = acc_fix(acc, row, c, N, lst_i, lr_i, wT, ksp) * s[row] * mul[c];
         long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
-        xo[k] = y > sat ? sat : (y < -sat ? -sat : y);
+        y = y > sat ? sat : (y < -sat ? -sat : y);
+        xo[k] = y; xs[c] = y;
     }
-    threadgroup_barrier(mem_flags::mem_device);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
-    normalize_row_h(xo, X, sn, s0n, N, t, hs, row, tid, sg, ln, red, &cnt, kr);
+    normalize_row_h((threadgroup const long*)xs - (long)row * N, X, sn, s0n, N, t, hs, row, tid, sg, ln, red, &cnt, kr);
 }
 
 kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
@@ -1093,15 +1097,16 @@ kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const l
     threadgroup long red[8];
     threadgroup atomic_int cnt;
     threadgroup int kr[8];
+    threadgroup long hs_[3072];                      // F <= 3072 (asserted by the caller): h stays on chip
     for (long c = tid; c < F; c += 256) {
         const long gv = acc_fix(acc, row, c, 2 * F, lst_i, lr_i, wT, ksp), uv = acc_fix(acc, row, F + c, 2 * F, lst_i, lr_i, wT, ksp);
         const long gg = fshr(gv * mul[c] + (1L << (shf[c] - 1)), shf[c]);
         const long u = fshr(uv * mul[F + c] + (1L << (shf[F + c] - 1)), shf[F + c]);
-        h[row * F + c] = silu_val(gg, u, sig);
+        hs_[c] = silu_val(gg, u, sig);
     }
-    threadgroup_barrier(mem_flags::mem_device);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
-    normalize_row_h(h, X, s_out, s0_out, F, t, hs, row, tid, sg, ln, red, &cnt, kr);
+    normalize_row_h((threadgroup const long*)hs_ - (long)row * F, X, s_out, s0_out, F, t, hs, row, tid, sg, ln, red, &cnt, kr);
 }
 
 kernel void silu_mul(device const long* gu [[buffer(0)]], device long* out [[buffer(1)]],
@@ -1630,6 +1635,7 @@ def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out):
     """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""
     N = acc.shape[-1]
     R = acc.shape[1]
+    assert N <= 1024 and acc.shape[-1] == N
     xo = torch.empty(x.shape, dtype=torch.int64, device=acc.device)
     ho = HX(R, hl_out, torch.empty((R, N), dtype=torch.float32, device=acc.device), acc.device)
     sn = torch.empty(R, dtype=torch.int64, device=acc.device)
@@ -1642,7 +1648,8 @@ def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out):
 def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out):
     """gu_silu_norm for the gemm_hx output acc [R, 2F] of hx; output rows split for hl_out. (HX, s, s0)."""
     R, F = acc.shape[1], acc.shape[-1] // 2
-    h = torch.empty((R, F), dtype=torch.int64, device=acc.device)
+    assert F <= 3072
+    h = torch.empty(1, dtype=torch.int64, device=acc.device)   # unused (h stays in threadgroup memory)
     ho = HX(R, hl_out, torch.empty((R, F), dtype=torch.float32, device=acc.device), acc.device)
     s = torch.empty(R, dtype=torch.int64, device=acc.device)
     s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
