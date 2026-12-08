@@ -269,7 +269,6 @@ inline void attn_decode_core(device const long* q, device const short* K, device
     threadgroup_barrier(mem_flags::mem_threadgroup);
     m0 = (int)red0[0]; m1 = (int)red1[0];
     for (uint w = 1; w < 16; w++) { m0 = max(m0, (int)red0[w]); m1 = max(m1, (int)red1[w]); }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
     int e0 = 0, e1 = 0;                          // sum of e <= Sx 2^15 < 2^31
     for (long s = tid; s < Sx; s += 512) {
         long d0 = (long)m0 - sc0[s], d1 = (long)m1 - sc1[s];
@@ -280,12 +279,12 @@ inline void attn_decode_core(device const long* q, device const short* K, device
         e0 += x0; e1 += x1;
     }
     e0 = simd_sum(e0); e1 = simd_sum(e1);
-    if (ln == 0) { red0[sg] = e0; red1[sg] = e1; }
+    if (ln == 0) { red0[16 + sg] = e0; red1[16 + sg] = e1; }    // own slots: the max slots may still be read
     threadgroup_barrier(mem_flags::mem_threadgroup);
     long E0 = 0, E1 = 0;
-    for (uint w = 0; w < 16; w++) { E0 += red0[w]; E1 += red1[w]; }
+    for (uint w = 0; w < 16; w++) { E0 += red0[16 + w]; E1 += red1[16 + w]; }
     const long r0 = divp(1L << 44, E0), r1 = divp(1L << 44, E1);
-    threadgroup_barrier(mem_flags::mem_threadgroup);
+    // no barrier: each thread rescales the sc entries it wrote itself (same s = tid + 512 j)
     for (long s = tid; s < Sx; s += 512) {
         sc0[s] = (int)(((long)sc0[s] * r0 + (1L << 27)) >> 28);
         sc1[s] = (int)(((long)sc1[s] * r1 + (1L << 27)) >> 28);
@@ -330,7 +329,7 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
                         uint g [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                         uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int sc[2][ATT_MAXS];
-    threadgroup long red[2][16];
+    threadgroup long red[2][32];
     threadgroup float fr[2048];
     attn_decode_core(q, K, V, exp_att, out, maxlen, Sx, M, S, g, tid, sg, ln, sc[0], sc[1], red[0], red[1], fr);
 }
@@ -347,7 +346,7 @@ kernel void attn_decode_nh(device const long* q [[buffer(0)]], device const shor
                            uint g [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                            uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int sc[2][ATT_MAXS];
-    threadgroup long red[2][16];
+    threadgroup long red[2][32];
     threadgroup float fr[2048];
     threadgroup int last;
     threadgroup atomic_int ncl;
