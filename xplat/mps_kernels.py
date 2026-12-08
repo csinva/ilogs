@@ -737,6 +737,59 @@ kernel void softmax_ch2(device const float* m [[buffer(0)]], device half* out [[
     }
 }
 
+// softmax_ch2 for the int32 scores of gemm_score (m int [G, R, Sx]).
+kernel void softmax_ci2(device const int* m [[buffer(0)]], device half* out [[buffer(1)]],
+                        device const long* exp_att [[buffer(2)]], constant long& R_ [[buffer(3)]], constant long& T_ [[buffer(4)]],
+                        constant long& Sx_ [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
+                        constant long& S [[buffer(8)]], constant uint& nrows [[buffer(9)]],
+                        uint tg [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
+                        uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int scs[4][1024];
+    const uint row = tg * 4 + sg;
+    if (row >= nrows) return;
+    const uint R = (uint)R_, T = (uint)T_, Sx = (uint)Sx_;
+    const uint G = row / R, r = row - G * R;
+    const uint nv = (uint)pos0 + r % T + 1;
+    const bool cached = nv <= 1024;
+    threadgroup int* sc = scs[sg];
+    device const int* mr = m + ((long)G * R + r) * Sx;   // int32 scores of gemm_score
+    long mx = -(1L << 40);
+    for (uint s = ln; s < nv; s += 32) {
+        const long a = (long)mr[s];
+        if (cached) sc[s] = (int)a;
+        mx = a > mx ? a : mx;
+    }
+    const long M0 = simd_max((int)(mx < -(1L << 31) ? -(1L << 31) : mx));
+    int es = 0;
+    for (uint s = ln; s < nv; s += 32) {
+        const long a = cached ? (long)sc[s] : (long)mr[s];
+        long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+        const long i = (d * M) >> S;
+        const int e = (int)exp_att[i < 4095 ? i : 4095];
+        if (cached) sc[s] = e;
+        es += e;
+    }
+    const long E = simd_sum(es);                      // sum of e <= Sx 2^15 < 2^31
+    const long rr = divp(1L << 44, E);
+    device half* ph = out + ((long)G * 2 * R + r) * Sx;
+    device half* pl = ph + (long)R * Sx;
+    for (uint s = ln; s < Sx; s += 32) {
+        long P = 0;
+        if (s < nv) {
+            long e;
+            if (cached) e = sc[s];
+            else {
+                const long a = (long)mr[s];
+                long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+                const long i = (d * M) >> S;
+                e = exp_att[i < 4095 ? i : 4095];
+            }
+            P = (e * rr + (1L << 27)) >> 28;
+        }
+        ph[s] = (half)(P >> 8); pl[s] = (half)(P & 255);
+    }
+}
+
 // D fp32 [b, 8, 2R, 256] = [ph ; pl] . [vh | vl] -> sum P v = 2^16 ph.vh + 2^8 (ph.vl + pl.vh) + pl.vl into out int64
 // [B, Tt, 8, 2, 128] at batch offset b0, query offset t0.
 kernel void pv_combine_h(device const float* D [[buffer(0)]], device long* out [[buffer(1)]], constant long& T [[buffer(2)]],
@@ -1518,6 +1571,39 @@ kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], dev
     op.run(mA, mB, mC);                                                                                                 \
 }
 GEMM_HB(gemm_hb, 64, 32, 1)
+// Attention scores as int32: O[g, r, s] = 65536 (A0 . B) + 256 (A1 . B) + (A2 . B) for the q pieces A [g, 3R, 256]
+// (sections of R rows: [qh | 0], [ql | qh], [0 | ql]) against the k pieces B [g, n, 256]: the three piece sums of a
+// 32 x 32 tile are cooperative tensors with the same layout, combined in int64 (|q . k| < 2^30 fits int32). Rows r
+// are queries t = r % Tc at absolute position qpos0 + t (two heads stacked: R = 2 Tc); a tile whose first key is past
+// every query of the tile is skipped (causal mask: the softmax reads only keys <= its query).
+kernel void gemm_score(device half* A [[buffer(0)]], device half* B [[buffer(1)]], device int* O [[buffer(2)]],
+                       constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& ldo [[buffer(5)]],
+                       constant long& sA [[buffer(6)]], constant long& sB [[buffer(7)]], constant long& sO [[buffer(8)]],
+                       constant int& Tc [[buffer(9)]], constant int& qpos0 [[buffer(10)]],
+                       uint3 tg [[threadgroup_position_in_grid]]) {
+    const int r0 = tg.y * 32, c0 = tg.x * 32, r1 = min(r0 + 31, R - 1);
+    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1;
+    if (c0 > qpos0 + tmax) return;                                   // uniform over the simdgroup
+    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A + tg.z * sA, dextents<int32_t, 2>(256, 3 * R));
+    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(B + tg.z * sB, dextents<int32_t, 2>(256, n));
+    constexpr auto desc = matmul2d_descriptor(32, 32, 256, false, true, false);
+    matmul2d<desc, execution_simdgroups<1>> op;
+    auto mB = tB.slice(0, c0);
+    auto mA0 = tA.slice(0, r0); auto mA1 = tA.slice(0, R + r0); auto mA2 = tA.slice(0, 2 * R + r0);
+    auto x0 = op.template get_destination_cooperative_tensor<decltype(mA0), decltype(mB), float>();
+    auto x1 = op.template get_destination_cooperative_tensor<decltype(mA0), decltype(mB), float>();
+    auto x2 = op.template get_destination_cooperative_tensor<decltype(mA0), decltype(mB), float>();
+    op.run(mA0, mB, x0); op.run(mA1, mB, x1); op.run(mA2, mB, x2);
+    device int* o = O + tg.z * sO;
+    #pragma unroll
+    for (uint16_t i = 0; i < x0.get_capacity(); ++i) {
+        if (x0.is_valid_element(i)) {
+            auto ix = x0.get_multidimensional_index(i);
+            const int c = c0 + ix[0], r = r0 + ix[1];
+            if (r < R && c < n) o[(long)r * ldo + c] = (int)((long)x0[i] * 65536 + (long)x1[i] * 256 + (long)x2[i]);
+        }
+    }
+}
 
 // Split-K: C[z] (fp32 [M, N]) = A[:, z Kc : (z + 1) Kc] . B[:, same]^T for z < ks (grid z); the last chunk may be
 // shorter. Every partial sum is a subset sum of the full dot product, so it is exact under the same 2^24 bound.
@@ -1748,10 +1834,12 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
         step = max(1, attn_elems // (8 * R * n))
         for b in range(0, B, step):
             nb = min(step, B - b)
-            m = gemm_hb(Qp[b:b + nb], Kp[b:b + nb], 3 * R, n, 256, 256, 256, 3 * R * 256, Sx * 256, nb * 8)
+            m = torch.empty((nb * 8, R, n), dtype=torch.int32, device=dev)
+            lib_t().gemm_score(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, 3 * R * 256, Sx * 256, R * n, Tc, pos0 + t0,
+                               threads=[(n + 31) // 32 * 32, (R + 31) // 32, nb * 8], group_size=[32, 1, 1])
             P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev)
             nr = nb * 8 * R
-            L.softmax_ch2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
+            L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
             del m
             D = gemm_hb(P2, Vt[b:b + nb], 2 * R, 256, n, n, Sx, 2 * R * n, 256 * Sx, nb * 8)
             del P2
