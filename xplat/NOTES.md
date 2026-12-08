@@ -492,6 +492,27 @@ head once for all its query heads) is already how attn_decode_core works (2 q he
 
 New probes: kprefilter.py, coder_cost.py, unzip_sha.py (sha256 + time of decompress_many for A/B of decode paths).
 
+## 7l. Round 5 + determinism audit, 2026-12-08 (commits 08f89b3 .. a56e1cc)
+
+- 08f89b3 decode attention drops 2 of 10 barriers: exact, within noise (B=21 7.42 -> 7.39 ms).
+- d78a2a0 Fable round-4 test gaps closed (asymmetric V skip + graded scores; split_k used the wrong split rule at
+  M = 65 and had no clamped entries: now 1,832; XPLAT_POISON + test_attention_ph_poison, mutation-checked).
+- probes/attn_bw.py: decode attention reads K+V at 493-580 GB/s (a device copy reads at ~275): at bandwidth, so a
+  [B, 8, maxlen, 128] KV layout has no headroom. Decode GEMMs ~ weight bandwidth too; epilogue parameter bytes ~5 us
+  per step (packing m/sh would not pay). One-token decode at B=21 is near its floor.
+- Batch compaction as segments finish: active fraction 0.85-0.97, ~0.08 ms per row at B=21: ~2%, not done.
+- Determinism (user request; report 03b reports/03_gpu_determinism.html, xplat/report_03_determinism.py): Fable
+  audit + probes/determinism.py. Every fault (model integer +1, truncation, bit flip, leaked attn_decode_nh counter)
+  decodes silently to wrong bytes: the container has no checksum of the original. Fixed in 86d3d48: counters reset
+  per unzip batch, TF32 pinned / override env var and autocast refused per forward, xzip CLI unzip batch 512.
+  Open (needs the user): format v2 with sha256 + length of the original, model / tokenizer hashes.
+- Speculative unzip (ilogs-main's main unzip lever): probes/spec_sim.py (n-gram copy drafts from the segment's own
+  prefix; lockstep rounds = slowest segment): fewer steps x1.64 / x1.74 (k = 4 / 8) LogHub S=1024, x1.44 PairLogs
+  1024, x1.05-1.11 SWE-chat / enwik8, x1.01-1.25 at S=256. probes/verify_cost.py: verify through today's prefill
+  path costs 2.9-3.6x a step at B=21 (forward 25 ms for 5 tokens/row vs step 8.2; logits only 1.15 ms), so it
+  needs a decode-style multi-query attention (k + 1 queries per row, per-row positions: the cache has one shared
+  len today) before it can pay.
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
