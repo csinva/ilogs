@@ -1,0 +1,126 @@
+{
+ "trunk": "/data20/chandan.singh/runs/lp03_ft/s2_main_h/merged",
+ "head": "/data20/chandan.singh/runs/lp03_ft/e8_mlp/head.pt",
+ "head_params": 3150848,
+ "out_rows": 32768,
+ "flops_per_draft": 73400320,
+ "trunk_flops_per_token": 877395968,
+ "draft_cost_vs_trunk_token": 0.0837,
+ "vocab_coverage": 0.965,
+ "train": {
+  "steps": 8007,
+  "tokens": 383723873,
+  "chains": 197804928,
+  "minutes": 18.0,
+  "args": {
+   "mode": "train",
+   "out": "/data20/chandan.singh/runs/lp03_ft/e8_mlp",
+   "max_segs": 48,
+   "vocab": 32767,
+   "vocab_units": 3000,
+   "width": 1024,
+   "lr": 0.002,
+   "warmup": 100,
+   "decay": 0.8,
+   "frac": 0.5,
+   "minutes": 18.0,
+   "max_steps": 0,
+   "log_every": 500,
+   "seed": 0,
+   "result": "/data/chandan.singh/misc/ilogs/data/agent_logs/results/draft_mlp_v10.json"
+  }
+ },
+ "seg": 8192,
+ "start": 1024,
+ "heldout_agent_docs": 48,
+ "heldout_agent_sources": 9,
+ "note": "stepping = mean accepted drafts per propose/verify step of a decoder walking each segment from token 1,024 (draft_accept.py); chains start only where the decoder is; greedy drafts, accepted if equal to the true token. top1 = teacher-forced top-1 of the true token at chain depths 1-3 over every start >= 1,024. ngram: same segments and starts, orders 32-1, segment scope. old_head: draft_accept_lm002.json (lm-0.02 trunk, starts from 64, D = 3/7/8).",
+ "sets": {
+  "heldout_agent_0.1": {
+   "segments": 48,
+   "tokens": 354437,
+   "stepping": {
+    "1": 0.243,
+    "2": 0.309,
+    "3": 0.328
+   },
+   "top1": [
+    0.2692,
+    0.1432,
+    0.094
+   ],
+   "trunk_top1": 0.7547,
+   "ngram_stepping": {
+    "1": 0.468,
+    "2": 0.727,
+    "3": 0.88
+   },
+   "old_head_stepping_lm002": {
+    "3": 0.976,
+    "7": 1.232,
+    "8": 1.252
+   }
+  },
+  "pairlogs_long2": {
+   "segments": 48,
+   "tokens": 393216,
+   "stepping": {
+    "1": 0.334,
+    "2": 0.424,
+    "3": 0.46
+   },
+   "top1": [
+    0.3649,
+    0.1962,
+    0.1259
+   ],
+   "trunk_top1": 0.7957,
+   "ngram_stepping": {
+    "1": 0.479,
+    "2": 0.735,
+    "3": 0.884
+   },
+   "old_head_stepping_lm002": {
+    "3": 1.297,
+    "7": 1.779,
+    "8": 1.833
+   }
+  },
+  "enwik8_long2": {
+   "segments": 48,
+   "tokens": 386429,
+   "stepping": {
+    "1": 0.168,
+    "2": 0.195,
+    "3": 0.199
+   },
+   "top1": [
+    0.1783,
+    0.0998,
+    0.0776
+   ],
+   "trunk_top1": 0.5515,
+   "ngram_stepping": {
+    "1": 0.207,
+    "2": 0.283,
+    "3": 0.315
+   },
+   "old_head_stepping_lm002": {
+    "3": 0.531,
+    "7": 0.577,
+    "8": 0.58
+   }
+  }
+ },
+ "best_stepping": {
+  "heldout_agent_0.1": 0.328,
+  "pairlogs_long2": 0.46,
+  "enwik8_long2": 0.199
+ },
+ "gate": {
+  "rule": "a >= 1.0 on agent and PairLogs and a >= 0.6 on enwik8 (best of 1-3 drafts)",
+  "passed": false
+ },
+ "job_minutes": 18.31,
+ "finished_et": "2026-12-08 01:29:44"
+}
