@@ -10,12 +10,20 @@ Written 2026-12-08 00:50 ET by a Claude Fable agent for ilogs-finetune, with con
   - Setup: integer operands carried in fp16 (|x| up to 2048) or bf16 (up to 256), fp32 accumulation in `tl.dot`, sum |a||w| at most 2^24.
   - Exactness: 0 mismatches against int64 in 12 cases (up to 1,048,576 outputs each), 4 tile shapes, original and permuted K order.
   - Speed at M=16,384, N=4,096, K=1,024: 294 us untuned, against 2,740 us for the fp32 cuBLAS GEMM of the xplat CUDA path and 187 us for bf16 cuBLAS.
-  - `tl.dot` on int8 inputs does not compile, so integers are carried in fp16/bf16 on H100; Metal has int8 x int8 -> int32.
+  - `tl.dot` on int8 inputs does compile and is exact on H100 (int8 x int8 -> int32, native IMMA, with `out_dtype=tl.int32`); my probe's kernel was written for float accumulation and failed for that reason. See the correction below.
 - **K/V format probe:** failed. Four 1-GPU jobs produced no number; the cause was not found, and the probe file was removed. This question is E1 below.
 - **Probe cost:** about 0.14 node-hours.
 - **Reused, not re-measured:**
   - From xplat: the ratio cost of ilogs-int-v1 (+0.004% enwik8, +0.029% agent JSON), the Mac step breakdown, spec_sim2 (at best 1.33x) and int8 tensor ops.
   - From ilogs-main: the H100 lever order, and 8 vs 4 KV heads.
+
+> **Correction, 2026-12-08 (after ilogs-main's E5 measurements; `ilogs/engine_int.py`, `data/benchmarks/igemm_check.py`, `results/v11_int`).**
+> The first version of this plan said `tl.dot` on int8 does not compile. That was wrong: it needs `out_dtype=tl.int32`, and then runs on the H100's integer MMA.
+> - Exactness: 0 mismatches against float64 on every lm-0.03 GEMM shape at M = 1, 37, 265 and 1,024, including the all-127 worst case; 10 tile / split-K configurations agree; the requant epilogue matches xplat `intops.requant` bit for bit.
+> - Speed at M = 265 in a CUDA graph, per layer: 38 us int8, 48 us the engine's exact bf16, 32 us cuBLAS bf16. LM head: 214 us against 146 us, bound by writing int32 logits, so the head and the table CDF should be fused (two-pass row max, then block sums) and logits never written.
+> - Consequence for ilogs-int-v2: prefer int8 IMMA to bf16-carried integers wherever it fits: linear layers with int8 activations and weights, and q.k with int8 q and K (|sum| <= 127^2 x 128, exact in int32). P.V does not fit one IMMA with P wider than 8 bits: either 7-bit P with int8 V in one IMMA, or P as two int8 halves in two.
+> - The table CDF uses K = 64 (cost under 0.0003% bits per token; `results/v11_lut`, commit e2b5042).
+> - E1 therefore also measures 7-bit P and int8 GEMM inputs. The fp16/bf16-carried result of Sec. 0 stays valid as the fallback where int8 does not fit.
 
 ## 1. Target model
 
