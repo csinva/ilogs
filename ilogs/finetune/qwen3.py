@@ -43,10 +43,24 @@ def no_qat(m):
 def set_qat(spec):
     """spec: comma list of k=fp8, v=fp8|int4, w=int8 (empty / None: off; the engine's formats: k=fp8,v=fp8,w=int8).
     k: the keys as the engine caches them (engine_k: its norm, RoPE and e4m3 rounding, bit for bit); v: the values
-    (fake_quant); w: every layer weight (int8 per output row; merge_and_save then exports the dequantized weights)."""
+    (fake_quant); w: every layer weight (int8 per output row; merge_and_save then exports the dequantized weights).
+    Integer formats (ilogs-int-v2, the cross-device model; intfmt.py measures the same ones without training), spec
+    k=c8,q=r8,v=s8,x=int8,w=int8:
+      k=c8   K / c on an int8 grid with one power-of-two step per layer, c[d] = max(|g[d]|, |g[d + D/2]|) the k-norm gain of
+             the RoPE pair; q is then multiplied by c (the scores are unchanged without rounding)
+      q=r8   q * c on an int8 grid with one power-of-two step per query row (token x head; q is never cached, so the step
+             only shifts that row's scores). q=c8: one step per layer (costs about 1.6% without training; intfmt.py).
+             Both need k=c8; without q, q * c stays bf16 (the int16 case)
+      v=s8   V on an int8 grid, one power-of-two step per layer and channel (KV head x dim)
+      x=int8 the inputs of the four GEMM groups (both RMSNorm outputs, the attention output, SiLU(gate) * up) as int8 with
+             one absmax / 127 scale per row
+    The power-of-two steps come from the absmax of the current batch (int_grid; the builder calibrates static ones on
+    validation data). The integer attention weights (12-bit P) are not simulated: the softmax runs inside the attention
+    kernel."""
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
-    assert all(k in "kvw" and v in ("int8", "fp8", "int4") for k, v in QAT.items()) and QAT.get("k", "fp8") == "fp8", QAT
+    ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",))
+    assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
 
 
 def engine_tables(pos, inv_freq_unused=None, theta=1e6, hd=128):
@@ -92,6 +106,23 @@ def quant(x, kind):
             s = s.half().float()
         q = (torch.round(g / s).clamp(-n, n) * s).reshape(x.shape).to(x.dtype)
     return q
+
+
+def int_grid(x, n=127, dims=None):
+    """x on a symmetric integer grid [-n, n] * s in the forward pass (straight-through gradient), s the smallest power of two
+    with absmax <= n s; the absmax is over every dim (one step per layer) or over dims (e.g. (0, 1): one step per trailing
+    channel). An int8 value times a power of two is exact in bf16."""
+    d = x.detach().float()
+    mx = d.abs().amax() if dims is None else d.abs().amax(dims, keepdim=True)
+    s = torch.pow(2.0, torch.ceil(torch.log2(mx.clamp(min=1e-20) / n)))
+    return (torch.round(d / s).clamp(-n, n) * s).to(x.dtype) + (x - x.detach())
+
+
+def pair_gain(g):
+    """c [D] of k=c8: the larger |k-norm gain| of each RoPE pair (d, d + D/2), repeated for both halves."""
+    a = g.detach().float().abs()
+    h = a.shape[0] // 2
+    return torch.maximum(a[:h], a[h:]).clamp(min=1e-6).repeat(2)
 
 
 def fake_quant(x, kind):
@@ -197,15 +228,23 @@ class Layer(nn.Module):
 
     def forward(self, x, cos, sin, mask, rope32=None):
         B, T, _ = x.shape
-        q, k, v = self.qkv(self.input_layernorm(x)).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
+        xq = QAT and self.qkv.qat and "x" in QAT  # int8 GEMM inputs
+        h = self.input_layernorm(x)
+        q, k, v = self.qkv(fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
         kraw = k.view(B, T, self.nkv, self.hd)
         k = rope(self.k_norm(kraw), cos, sin)
         v = v.view(B, T, self.nkv, self.hd)
         if QAT and self.qkv.qat:
-            if "k" in QAT:  # the engine's cache value in the forward pass, the gradient of the unquantized key
+            if QAT.get("k") == "fp8":  # the engine's cache value in the forward pass, the gradient of the unquantized key
                 k = engine_k(kraw, self.k_norm.weight, *rope32, self.k_norm.eps).to(k.dtype) + (k - k.detach())
-            v = fake_quant(v, QAT["v"]) if "v" in QAT else v
+            elif QAT.get("k") == "c8":  # K / c and q * c: the same scores, K on one int8 grid per layer
+                c = pair_gain(self.k_norm.weight)
+                k = int_grid((k.float() / c).to(k.dtype))
+                q = (q.float() * c).to(q.dtype)
+                q = int_grid(q, dims=None if QAT["q"] == "c8" else (-1,)) if "q" in QAT else q
+            if "v" in QAT:
+                v = int_grid(v, dims=(0, 1)) if QAT["v"] == "s8" else fake_quant(v, QAT["v"])
         if QK_DIMS is not None:
             keep = torch.zeros(self.hd, dtype=q.dtype, device=q.device)
             for lo, hi in QK_DIMS:
@@ -231,9 +270,12 @@ class Layer(nn.Module):
             a = varlen_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd),
                             v.reshape(B * T, self.nkv, self.hd), cu, cu, maxlen, maxlen, window_size=(-1, 0),
                             enable_gqa=True, scale=self.hd ** -0.5).view(B, T, self.nh, self.hd)
-        x = x + self.o(a.reshape(B, T, self.nh * self.hd))
-        g, u = self.gate_up(self.post_attention_layernorm(x)).chunk(2, dim=-1)
-        return x + self.down(F.silu(g) * u)
+        a = a.reshape(B, T, self.nh * self.hd)
+        x = x + self.o(fake_quant(a, "int8") if xq else a)
+        h = self.post_attention_layernorm(x)
+        g, u = self.gate_up(fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
+        h = F.silu(g) * u
+        return x + self.down(fake_quant(h, "int8") if xq else h)
 
 
 class Qwen3LoRA(nn.Module):
@@ -253,7 +295,7 @@ class Qwen3LoRA(nn.Module):
         x = F.embedding(ids, self.embed)
         cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
         rope32 = None
-        if "k" in QAT:  # the engine's fp32 RoPE tables [B, T, 1, D/2]
+        if QAT.get("k") == "fp8":  # the engine's fp32 RoPE tables [B, T, 1, D/2]
             rope32 = tuple(t[:, :, None, :] for t in engine_tables(pos, theta=self.config["rope_theta"], hd=self.config["head_dim"]))
         for layer in self.layers:
             x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)

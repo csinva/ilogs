@@ -1,0 +1,613 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/s2_main/merged",
+ "note": "ilogs.finetune.intfmt (dense fp32 attention, pieces on integer grids, static power-of-two scales calibrated on validation splits); every 5th packed row of each held-out set (ILOGS_INTFMT_EVERY=5), so only the diffs to the ref of the same job are meaningful; pct = 100 (bits per token / ref - 1)",
+ "jobs": {
+  "v9i": 2664170,
+  "v9j": 2664190,
+  "v9k": 2664512,
+  "v9l": 2664608,
+  "v9m": 2664766
+ },
+ "rows": [
+  {
+   "variant": "k16v16",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 0.005,
+    "heldout_syslog": 0.0,
+    "heldout_code": -0.007,
+    "heldout_json": -0.002,
+    "fineweb_val": 0.004
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.43986,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45663,
+    "heldout_json": 0.48206,
+    "fineweb_val": 0.81091
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "k8",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 483.569,
+    "heldout_syslog": 489.389,
+    "heldout_code": 601.371,
+    "heldout_json": 364.235,
+    "fineweb_val": 179.843
+   },
+   "bits_per_token": {
+    "heldout_agent": 2.56677,
+    "heldout_syslog": 1.7786,
+    "heldout_code": 3.20288,
+    "heldout_json": 2.23794,
+    "fineweb_val": 2.26919
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "v8",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 0.023,
+    "heldout_syslog": 0.0,
+    "heldout_code": 0.035,
+    "heldout_json": 0.021,
+    "fineweb_val": 0.022
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.43994,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45682,
+    "heldout_json": 0.48217,
+    "fineweb_val": 0.81106
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "q8",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 1.378,
+    "heldout_syslog": 0.925,
+    "heldout_code": 2.037,
+    "heldout_json": 0.701,
+    "fineweb_val": 0.668
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.4459,
+    "heldout_syslog": 0.30456,
+    "heldout_code": 0.46596,
+    "heldout_json": 0.48545,
+    "fineweb_val": 0.8163
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "p12",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 0.023,
+    "heldout_syslog": 0.007,
+    "heldout_code": 0.079,
+    "heldout_json": -0.002,
+    "fineweb_val": -0.004
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.43994,
+    "heldout_syslog": 0.30179,
+    "heldout_code": 0.45702,
+    "heldout_json": 0.48206,
+    "fineweb_val": 0.81085
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "p7",
+   "job": "v9j",
+   "pct": {
+    "heldout_agent": 17.82,
+    "heldout_syslog": 17.503,
+    "heldout_code": 23.547,
+    "heldout_json": 16.112,
+    "fineweb_val": 4.926
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.51822,
+    "heldout_syslog": 0.35459,
+    "heldout_code": 0.56419,
+    "heldout_json": 0.55974,
+    "fineweb_val": 0.85082
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "x8",
+   "job": "v9j",
+   "pct": {
+    "heldout_agent": 0.246,
+    "heldout_syslog": 0.089,
+    "heldout_code": 0.344,
+    "heldout_json": 0.116,
+    "fineweb_val": 0.308
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44092,
+    "heldout_syslog": 0.30204,
+    "heldout_code": 0.45823,
+    "heldout_json": 0.48263,
+    "fineweb_val": 0.81338
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "a8",
+   "job": "v9j",
+   "pct": {
+    "heldout_agent": 0.011,
+    "heldout_syslog": 0.01,
+    "heldout_code": -0.009,
+    "heldout_json": 0.008,
+    "fineweb_val": 0.007
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.43989,
+    "heldout_syslog": 0.3018,
+    "heldout_code": 0.45662,
+    "heldout_json": 0.48211,
+    "fineweb_val": 0.81094
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "d8",
+   "job": "v9j",
+   "pct": {
+    "heldout_agent": 0.248,
+    "heldout_syslog": 0.156,
+    "heldout_code": 0.186,
+    "heldout_json": 0.151,
+    "fineweb_val": 0.191
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44093,
+    "heldout_syslog": 0.30224,
+    "heldout_code": 0.45751,
+    "heldout_json": 0.4828,
+    "fineweb_val": 0.81243
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8",
+   "job": "v9k",
+   "pct": {
+    "heldout_agent": 0.364,
+    "heldout_syslog": 0.255,
+    "heldout_code": 0.497,
+    "heldout_json": 0.18,
+    "fineweb_val": 0.347
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44144,
+    "heldout_syslog": 0.30254,
+    "heldout_code": 0.45893,
+    "heldout_json": 0.48294,
+    "fineweb_val": 0.81369
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "qc8",
+   "job": "v9k",
+   "pct": {
+    "heldout_agent": 1.605,
+    "heldout_syslog": 1.08,
+    "heldout_code": 2.113,
+    "heldout_json": 0.784,
+    "fineweb_val": 1.396
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.4469,
+    "heldout_syslog": 0.30503,
+    "heldout_code": 0.46631,
+    "heldout_json": 0.48585,
+    "fineweb_val": 0.8222
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qc8",
+   "job": "v9k",
+   "pct": {
+    "heldout_agent": 2.017,
+    "heldout_syslog": 1.418,
+    "heldout_code": 2.68,
+    "heldout_json": 0.983,
+    "fineweb_val": 1.696
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44871,
+    "heldout_syslog": 0.30605,
+    "heldout_code": 0.4689,
+    "heldout_json": 0.48681,
+    "fineweb_val": 0.82463
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qc16",
+   "job": "v9k",
+   "pct": {
+    "heldout_agent": 0.361,
+    "heldout_syslog": 0.272,
+    "heldout_code": 0.453,
+    "heldout_json": 0.183,
+    "fineweb_val": 0.347
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44143,
+    "heldout_syslog": 0.30259,
+    "heldout_code": 0.45873,
+    "heldout_json": 0.48295,
+    "fineweb_val": 0.81369
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qr8",
+   "job": "v9m",
+   "pct": {
+    "heldout_agent": 0.596,
+    "heldout_syslog": 0.444,
+    "heldout_code": 0.856,
+    "heldout_json": 0.317,
+    "fineweb_val": 0.594
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44246,
+    "heldout_syslog": 0.30311,
+    "heldout_code": 0.46057,
+    "heldout_json": 0.4836,
+    "fineweb_val": 0.8157
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "ppoly",
+   "job": "v9l",
+   "pct": {
+    "heldout_agent": 0.039,
+    "heldout_syslog": 0.033,
+    "heldout_code": 0.055,
+    "heldout_json": 0.037,
+    "fineweb_val": 0.016
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44001,
+    "heldout_syslog": 0.30187,
+    "heldout_code": 0.45691,
+    "heldout_json": 0.48225,
+    "fineweb_val": 0.81101
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "k8v8",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 482.598,
+    "heldout_syslog": 488.968,
+    "heldout_code": 601.375,
+    "heldout_json": 363.213,
+    "fineweb_val": 180.118
+   },
+   "bits_per_token": {
+    "heldout_agent": 2.5625,
+    "heldout_syslog": 1.77733,
+    "heldout_code": 3.2029,
+    "heldout_json": 2.23301,
+    "fineweb_val": 2.27142
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "k8v8q8p12",
+   "job": "v9i",
+   "pct": {
+    "heldout_agent": 488.064,
+    "heldout_syslog": 509.262,
+    "heldout_code": 598.191,
+    "heldout_json": 374.338,
+    "fineweb_val": 178.743
+   },
+   "bits_per_token": {
+    "heldout_agent": 2.58654,
+    "heldout_syslog": 1.83857,
+    "heldout_code": 3.18836,
+    "heldout_json": 2.28664,
+    "fineweb_val": 2.26027
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "k8v8q8p7",
+   "job": "v9j",
+   "pct": {
+    "heldout_agent": 577.653,
+    "heldout_syslog": 670.282,
+    "heldout_code": 682.352,
+    "heldout_json": 509.2,
+    "fineweb_val": 184.523
+   },
+   "bits_per_token": {
+    "heldout_agent": 2.98059,
+    "heldout_syslog": 2.32448,
+    "heldout_code": 3.57269,
+    "heldout_json": 2.93677,
+    "fineweb_val": 2.30714
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "k8v8q8p7x8a8d8",
+   "job": "v9j",
+   "pct": {
+    "heldout_agent": 582.032,
+    "heldout_syslog": 677.138,
+    "heldout_code": 683.649,
+    "heldout_json": 515.595,
+    "fineweb_val": 184.114
+   },
+   "bits_per_token": {
+    "heldout_agent": 2.99985,
+    "heldout_syslog": 2.34517,
+    "heldout_code": 3.57861,
+    "heldout_json": 2.9676,
+    "fineweb_val": 2.30382
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qc16v8p12",
+   "job": "v9k",
+   "pct": {
+    "heldout_agent": 0.425,
+    "heldout_syslog": 0.272,
+    "heldout_code": 0.65,
+    "heldout_json": 0.23,
+    "fineweb_val": 0.359
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44171,
+    "heldout_syslog": 0.30259,
+    "heldout_code": 0.45963,
+    "heldout_json": 0.48318,
+    "fineweb_val": 0.81379
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qc8v8p12x8",
+   "job": "v9k",
+   "pct": {
+    "heldout_agent": 2.328,
+    "heldout_syslog": 1.514,
+    "heldout_code": 3.105,
+    "heldout_json": 1.145,
+    "fineweb_val": 2.03
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.45008,
+    "heldout_syslog": 0.30634,
+    "heldout_code": 0.47084,
+    "heldout_json": 0.48759,
+    "fineweb_val": 0.82734
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qc16v8ppolyx8a8d8",
+   "job": "v9l",
+   "pct": {
+    "heldout_agent": 0.909,
+    "heldout_syslog": 0.543,
+    "heldout_code": 1.215,
+    "heldout_json": 0.508,
+    "fineweb_val": 0.853
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44384,
+    "heldout_syslog": 0.30341,
+    "heldout_code": 0.46221,
+    "heldout_json": 0.48452,
+    "fineweb_val": 0.8178
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qr8v8ppolyx8a8d8",
+   "job": "v9m",
+   "pct": {
+    "heldout_agent": 1.18,
+    "heldout_syslog": 0.722,
+    "heldout_code": 1.585,
+    "heldout_json": 0.643,
+    "fineweb_val": 1.095
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.44503,
+    "heldout_syslog": 0.30395,
+    "heldout_code": 0.4639,
+    "heldout_json": 0.48517,
+    "fineweb_val": 0.81976
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  },
+  {
+   "variant": "kc8qc8v8ppolyx8a8d8",
+   "job": "v9l",
+   "pct": {
+    "heldout_agent": 2.637,
+    "heldout_syslog": 1.746,
+    "heldout_code": 3.407,
+    "heldout_json": 1.338,
+    "fineweb_val": 2.247
+   },
+   "bits_per_token": {
+    "heldout_agent": 0.45144,
+    "heldout_syslog": 0.30704,
+    "heldout_code": 0.47222,
+    "heldout_json": 0.48852,
+    "fineweb_val": 0.8291
+   },
+   "ref_bits_per_token": {
+    "heldout_agent": 0.43984,
+    "heldout_syslog": 0.30177,
+    "heldout_code": 0.45666,
+    "heldout_json": 0.48207,
+    "fineweb_val": 0.81088
+   }
+  }
+ ]
+}
