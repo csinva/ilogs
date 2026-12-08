@@ -12,7 +12,7 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
 1. Vocabulary. meta["vocab"] = V (110,760 for the pruned vocabulary p1) is the number of tokens; head.w has
    meta["vocab_rows"] = V padded to a multiple of 64 rows (110,784); the padding rows are zero with head.m = 1. Token ids
    are those of the tokenizer next to the source checkpoint (meta["source"]; for a pruned vocabulary its keep.npy gives the
-   old Qwen3 id of each id). Padding rows are NOT part of the distribution: the CDF's row max, its sums and its 2-count
+   old Qwen3 id of each id). The full Qwen3 vocabulary is build --vocab 151669 (151,680 rows). Padding rows are NOT part of the distribution: the CDF's row max, its sums and its 2-count
    floor run over ids 0 .. V - 1 only (an engine may compute the padding logits, they are 0, but must not use them).
 
 2. Tied int8 embedding. head.w int8 [rows, 1024] and head.m int32 [rows] (1 <= m <= 63): the embedding row of token t is
@@ -327,7 +327,11 @@ def build(a):
         hw, _, hm, E = Q.embed_rows(sd[k0].float(), "m63")
         hm, how = hm.reshape(-1), "rounded by the builder (qwen3.embed_rows m63): the checkpoint was not trained on this grid"
     assert int(hm.min()) >= 1 and int(hm.max()) <= 63 and FRES + E >= -8
-    V = len(np.load(src / "keep.npy")) if (src / "keep.npy").exists() else hw.shape[0]
+    V = a.vocab or (len(np.load(src / "keep.npy")) if (src / "keep.npy").exists() else hw.shape[0])
+    if a.vocab:  # e.g. 151669 for the full Qwen3 vocabulary: the checkpoint's unused rows beyond it are dropped, the padding zeroed
+        rows = (V + 63) // 64 * 64
+        hw, hm = hw[:rows].clone(), hm[:rows].clone()
+        hw[V:], hm[V:] = 0, 1
     assert hw.shape[0] % 64 == 0 or V == hw.shape[0], hw.shape
     assert not bool(hw[V:].any()), "padding rows must be zero"
     gf = sd["model.norm.weight"]
@@ -465,6 +469,8 @@ def main():
     b.add_argument("--tok-prefix", default="qwen3", help="token roots of the calibration text (p1: the pruned vocabulary's roots)")
     b.add_argument("--static", default=None, help="static sites, letters of n (both norm outputs), a, d; default: the n / a / d keys of the QAT spec")
     b.add_argument("--q8", action="store_true", help="int8 q per query row even if the QAT spec has no q=r8")
+    b.add_argument("--vocab", type=int, default=None, help="number of tokens (default: len(keep.npy) of a pruned checkpoint, else every embedding row); "
+                   "head rows are cut to this padded to a multiple of 64, the padding rows zeroed")
     b.add_argument("--note", default=None)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
