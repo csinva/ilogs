@@ -35,6 +35,7 @@ from ilogs.finetune import qwen3 as Q
 VARIANTS = [v for v in os.environ.get("ILOGS_INTFMT", "ref").split(",") if v]
 EVERY = int(os.environ.get("ILOGS_INTFMT_EVERY", 1))
 CALIB = int(os.environ.get("ILOGS_INTFMT_CALIB", 40000))
+QCHUNK = 8192
 STATE = dict(fmt=set(), calib=False, stats=None, scales=None, n=0)
 
 
@@ -88,32 +89,37 @@ def layer_forward(self, x, cos, sin, mask, rope32=None):
         n = b - a
         if n <= 0:
             continue
-        p = torch.arange(n, device=x.device)
-        vis = p[None, :] <= p[:, None]
-        if self.window:
-            from ilogs.finetune.kernels import SINKS, WINDOW
-            vis = vis & ((p[None, :] >= p[:, None] - (WINDOW - 1)) | (p[None, :] < SINKS))
-        for h0 in range(0, self.nkv, 2):  # 2 KV heads (4 query heads) at a time: 8,193^2 x 4 fp32 scores
+        pk = torch.arange(n, device=x.device)
+        for h0 in range(0, self.nkv, 2):  # 2 KV heads (4 query heads) at a time
             kk = k[a:b, h0:h0 + 2].transpose(0, 1).repeat_interleave(g, 0)  # [2g, n, D]
             vv = v[a:b, h0:h0 + 2].transpose(0, 1).repeat_interleave(g, 0)
-            qq = q[a:b, h0 * g:(h0 + 2) * g].transpose(0, 1)
-            sc_ = (qq @ kk.transpose(1, 2) * scale).masked_fill_(~vis, float("-inf"))
-            if "ppoly" in fmt:
-                dd = torch.floor((sc_.amax(-1, keepdim=True) - sc_) * (64 / math.log(2))).clamp_(max=64 * 40).to(torch.int32)
-                del sc_
-                f = dd & 63
-                y = 32768 - ((f * (22671 - ((f * (7610 - ((f * 1327) >> 6))) >> 6))) >> 6)
-                Pi = torch.clamp(y >> 3, max=4095) >> torch.clamp(dd >> 6, max=31)
-                del f, y, dd
-                P = Pi.float()
-                del Pi
-                P /= P.sum(-1, keepdim=True)
-            else:
-                P = torch.softmax(sc_, -1)
-            for tag, n in (("p12", 4096), ("p7", 128)):
-                if tag in fmt:
-                    P = torch.round(P * n) / n
-            out[a:b, h0 * g:(h0 + 2) * g] = (P @ vv).transpose(0, 1)
+            for q0 in range(0, n, QCHUNK):  # query blocks: at most 4 x 8,192 x 32,769 fp32 scores (a 32K row fits one GPU)
+                q1 = min(q0 + QCHUNK, n)
+                p = pk[q0:q1, None]
+                vis = pk[None, :q1] <= p
+                if self.window:
+                    from ilogs.finetune.kernels import SINKS, WINDOW
+                    vis = vis & ((pk[None, :q1] >= p - (WINDOW - 1)) | (pk[None, :q1] < SINKS))
+                qq = q[a + q0:a + q1, h0 * g:(h0 + 2) * g].transpose(0, 1)
+                sc_ = (qq @ kk[:, :q1].transpose(1, 2) * scale).masked_fill_(~vis, float("-inf"))
+                if "ppoly" in fmt:
+                    dd = torch.floor((sc_.amax(-1, keepdim=True) - sc_) * (64 / math.log(2))).clamp_(max=64 * 40).to(torch.int32)
+                    del sc_
+                    f = dd & 63
+                    y = 32768 - ((f * (22671 - ((f * (7610 - ((f * 1327) >> 6))) >> 6))) >> 6)
+                    Pi = torch.clamp(y >> 3, max=4095) >> torch.clamp(dd >> 6, max=31)
+                    del f, y, dd
+                    P = Pi.float()
+                    del Pi
+                    P /= P.sum(-1, keepdim=True)
+                else:
+                    P = torch.softmax(sc_, -1)
+                    del sc_
+                for tag, n_ in (("p12", 4096), ("p7", 128)):
+                    if tag in fmt:
+                        P = torch.round(P * n_) / n_
+                out[a + q0:a + q1, h0 * g:(h0 + 2) * g] = (P @ vv[:, :q1]).transpose(0, 1)
+                del P, vis
     x = x + self.o(r8(out.to(x.dtype).reshape(B, T, self.nh * self.hd), "a8"))
     gt, u = self.gate_up(r8(self.post_attention_layernorm(x), "x8")).chunk(2, dim=-1)
     return x + self.down(r8(torch.nn.functional.silu(gt) * u, "d8"))
