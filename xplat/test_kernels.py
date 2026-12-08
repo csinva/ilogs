@@ -153,27 +153,41 @@ def test_attn_decode():
                     for u, v in ((a.Xc, b_.Xc), (a.lst, b_.lst), (a.lr, b_.lr), (sa, sb), (s0a, s0b)):
                         assert torch.equal(u.cpu(), v.cpu()), ("attn_decode_nh", B, maxlen, Sx, M, S)
                 nh += B
-    # V skip (keys with P = 0 in both q heads of a KV head): both heads equal, most keys anti-aligned with q (score gap
-    # 2 2895^2: e = 0), those keys' V at the int16 extreme, contexts below and above the 16 simdgroups
-    nz = 0
-    for B, Sx in ((2, 5), (3, 16), (2, 40), (1, 700)):
+    # V skip (decode skips a V row only if P = 0 in BOTH q heads of the KV head). Head 2hk looks at dim 0, head 2hk+1
+    # at dim 1; each key is live (+2895) or dead (-2895: score gap 2 2895^2, e = 0) per head independently, so keys
+    # dead in one head only must still be read; keys dead in both have V at the int16 extreme. Graded cases: dim 0
+    # uniform in [-2895, 2895] (e > 0 but P rounding to 0 for many keys). Contexts below and above 16 simdgroups.
+    nz = n1 = 0
+    for B, Sx, graded in ((2, 5, 0), (3, 16, 0), (2, 40, 0), (1, 700, 0), (2, 64, 1), (1, 900, 1)):
         M, S = MS[1]
         q = torch.zeros((B, 1, 16, 128), dtype=torch.int64)
-        q[..., 0] = 2895
+        q[:, :, 0::2, 0] = 2895
+        q[:, :, 1::2, 1] = 2895
         K = torch.zeros((B, Sx, 8, 128), dtype=torch.int16)
-        hot = torch.rand((B, Sx, 8), generator=g) < 0.2
-        hot[:, Sx // 2] = True                                    # at least one live key per head
-        K[..., 0] = torch.where(hot, 2895, -2895).to(torch.int16)
+        h0 = torch.rand((B, Sx, 8), generator=g) < 0.3
+        h1 = torch.rand((B, Sx, 8), generator=g) < 0.3
+        h0[:, Sx // 2] = True; h1[:, Sx // 3] = True              # at least one live key per head
+        if graded:
+            K[..., 0] = torch.randint(-2895, 2896, (B, Sx, 8), generator=g).to(torch.int16)
+            K[..., 1] = torch.randint(-2895, 2896, (B, Sx, 8), generator=g).to(torch.int16)
+        else:
+            K[..., 0] = torch.where(h0, 2895, -2895).to(torch.int16)
+            K[..., 1] = torch.where(h1, 2895, -2895).to(torch.int16)
         V = torch.randint(-32767, 32768, (B, Sx, 8, 128), generator=g).to(torch.int16)
-        V[~hot] = 32767
+        dead = ~h0 & ~h1
         ref = IM.IntModel.attention(ns, q, K, V, Sx - 1, M, S)
-        V2 = V.clone(); V2[~hot] = -32767                         # the dead keys really have P = 0 in the reference
-        assert torch.equal(IM.IntModel.attention(ns, q, K, V2, Sx - 1, M, S), ref), ("dead keys not dead", B, Sx)
+        if not graded:
+            V[dead] = 32767
+            ref = IM.IntModel.attention(ns, q, K, V, Sx - 1, M, S)
+            V2 = V.clone(); V2[dead] = -32767                     # the both-dead keys really have P = 0 in the reference
+            assert torch.equal(IM.IntModel.attention(ns, q, K, V2, Sx - 1, M, S), ref), ("dead keys not dead", B, Sx)
+            V3 = V.clone(); V3[~h0 & h1] = 0                      # keys dead in head 0 only do matter
+            assert not torch.equal(IM.IntModel.attention(ns, q, K, V3, Sx - 1, M, S), ref), ("one-head keys inert", B, Sx)
+            nz += int(dead.sum()); n1 += int((h0 ^ h1).sum())
         dev = MK.attn_decode(q.to(DEV), K.to(DEV), V.to(DEV), expm, Sx, M, S)
-        assert torch.equal(dev.cpu(), ref), ("V skip", B, Sx)
-        nz += int((~hot).sum())
+        assert torch.equal(dev.cpu(), ref), ("V skip", B, Sx, graded)
     print(f"ok attn_decode: {n} outputs equal" + (f"; attn_decode_nh: {nh} rows equal" if hl is not None else "")
-          + f"; V-skip cases equal ({nz} dead keys)")
+          + f"; V-skip cases equal ({nz} keys dead in both heads, {n1} in one)")
 
 
 def test_lin_epilogues():
@@ -323,13 +337,14 @@ def test_split_k(m=None):
     m = m or IM.IntModel(DEV)
     g = torch.Generator().manual_seed(12)
     saved = (MK.KS_NARROW, MK.KS_WIDE)
-    n = 0
+    n = ncl = 0
     try:
         for N, K in ((1024, 2048), (1024, 3072), (4096, 1056), (6144, 1056)):
             for M in (1, 16, 17, 21, 64, 65):
                 for ks in (1, 2, 4, 8):
                     MK.KS_NARROW, MK.KS_WIDE = ks, ks
-                    Kc = ((K + ks - 1) // ks + 31) // 32 * 32
+                    kr = (ks if M <= 64 else 4) if N <= 1024 else (ks if M <= 64 else 1)   # _gemm_h's split rule
+                    Kc = ((K + kr - 1) // kr + 31) // 32 * 32
                     A = torch.randint(-40, 41, (M, K), generator=g).double()
                     B = torch.randint(-40, 41, (N, K), generator=g).double()
                     c = min(Kc, K - 1)                       # terms c - 1 and c: the last of chunk 0, the first of chunk 1
@@ -337,8 +352,15 @@ def test_split_k(m=None):
                     C = MK._gemm_h(A.half().to(DEV), B.half().to(DEV), M, N, K).cpu().double()
                     assert bool((C == C.round()).all()) and float(C.abs().max()) < 2 ** 24, (N, K, M, ks)
                     assert torch.equal(C.sum(0), A @ B.t()), (N, K, M, ks)
+                    assert C.shape[0] == (K + Kc - 1) // Kc, ("split rule", N, K, M, ks, C.shape[0])
+                    if C.shape[0] > 1:                # the +2^22 / -2^22 pair really is split across chunks 0, 1
+                        assert torch.equal(C[0] - (A[:, :c] @ B[:, :c].t()), torch.zeros_like(C[0])), ("chunk 0", N, K, M, ks)
                     n += C.numel()
         x0 = torch.randint(-(1 << 24), 1 << 24, (64, 1024), generator=g)
+        k = torch.randint(0, 1024, (64, 3), generator=g)                  # 1 .. 3 spikes per row: clamped entries
+        nsp = torch.randint(1, 4, (64,), generator=g)
+        for r in range(64):
+            x0[r, k[r, :nsp[r]]] = (1 << 34) * (1 - 2 * (r % 2))
         for l in (0, 27):
             p = m.layers[l]
             for M in (1, 17, 21, 64):
@@ -352,6 +374,7 @@ def test_split_k(m=None):
                     xo, ho = MK.lin_u_res_norm_h(MK.gemm_hx(hh), hh, s_, s0, p["down"].m, p["down"].sh, x, IM.SAT, m.t_dm,
                                                  p["qkv"].hl, False)
                     outs.append([t.cpu().clone() for t in (hh.Xc, s_, s0, xo, ho.Xc)] + [_clamp_set(hh), _clamp_set(ho)])
+                    ncl += sum(len(x) for x in outs[-1][-2] + outs[-1][-1])
                 names = ("hh.Xc", "s", "s0", "xo", "ho.Xc", "hh clamp list", "ho clamp list")
                 for ks, o in zip((2, 4, 8), outs[1:]):
                     bad = [nm for nm, u, v in zip(names, outs[0], o) if not (u == v if isinstance(u, list) else torch.equal(u, v))]
@@ -359,7 +382,26 @@ def test_split_k(m=None):
                 n += M
     finally:
         MK.KS_NARROW, MK.KS_WIDE = saved
-    print(f"ok split_k: {n} values / rows equal for ks 1, 2, 4, 8")
+    assert ncl > 0, "no clamped entries: the clamp-list part of acc_fix was not exercised"
+    print(f"ok split_k: {n} values / rows equal for ks 1, 2, 4, 8 ({ncl} clamp-list entries)")
+
+
+def test_attention_ph_poison():
+    """test_attention_ph with every new float buffer pre-filled with 1000.0 (XPLAT_POISON), for several P.V tile
+    shapes: softmax_ci2 writes P only up to the key limit of the row's gemm_pv tile (cf39d91); a drift between the two
+    limit formulas would read garbage and fail here."""
+    if MK.lib_t() is None:
+        print("skip attention_ph_poison: no Metal 4 tensor ops")
+        return
+    saved = (MK.POISON, MK.PV_TILE)
+    try:
+        MK.POISON = True
+        for tile in ((32, 64, 2), (64, 32, 2), (64, 64, 4), (32, 32, 1)):
+            MK.PV_TILE = tile
+            test_attention_ph()
+    finally:
+        MK.POISON, MK.PV_TILE = saved
+    print("ok attention_ph_poison: P.V tiles 32x64s2, 64x32s2, 64x64s4, 32x32s1 with poisoned buffers")
 
 
 def test_attention_ph():
@@ -444,5 +486,6 @@ if __name__ == "__main__":
         test_gemm_h()
         test_split_k()
         test_attention_ph()
+        test_attention_ph_poison()
         test_layer_fusion()
         bench()

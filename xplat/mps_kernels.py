@@ -2015,15 +2015,25 @@ def gemm_h(X, hl):
     return C.view(*shp[:-1], hl.N)
 
 
+POISON = os.environ.get("XPLAT_POISON", "0") != "0"   # tests: fill new float buffers with garbage (catches reads
+                                                     # of entries a kernel never wrote)
+
+
+def _poison(t):
+    if POISON and t.is_floating_point():
+        t.fill_(1000.0)
+    return t
+
+
 def _e(ws, key, shape, dtype, dev):
     """torch.empty, or with a workspace dict ws a buffer cached under (key, shape, dtype) and reused by every later call
     with the same key (decode: a fresh MPS allocation per kernel call costs GPU time, ~5 us per call at 21 rows)."""
     if ws is None:
-        return torch.empty(shape, dtype=dtype, device=dev)
+        return _poison(torch.empty(shape, dtype=dtype, device=dev))
     k = (key, tuple(shape), dtype)
     t = ws.get(k)
     if t is None:
-        t = ws[k] = torch.empty(shape, dtype=dtype, device=dev)
+        t = ws[k] = _poison(torch.empty(shape, dtype=dtype, device=dev))
     return t
 
 
@@ -2205,7 +2215,7 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             else:
                 lib_t().gemm_score(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
                                    threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
-            P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev)
+            P2 = _poison(torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev))   # softmax writes only what gemm_pv reads
             nr = nb * 8 * R
             L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, PV_TILE[0], threads=(nr + 3) // 4 * 128,
                           group_size=128)
