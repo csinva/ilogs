@@ -1594,7 +1594,7 @@ def _gemm_h(A, B, M, N, K, split=True):
     L = lib_t()
     ks = 1
     if split and N <= 1024 and M <= 512:
-        ks = 8 if M <= 160 else 4
+        ks = 8 if M <= 64 else 4
         tm, tn, sg, f = (32, 16, 1, L.gemm_hs_32x16) if M <= 32 else (64, 32, 2, L.gemm_hs_64x32s2)
     else:
         tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if M <= 16 else (32, 16, 1, L.gemm_hs_32x16) if M <= 64 else \
