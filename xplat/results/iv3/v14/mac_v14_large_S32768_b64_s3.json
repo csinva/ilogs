@@ -1,0 +1,123 @@
+{
+ "device": "mps",
+ "metal": true,
+ "batch": 64,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 10,
+  "coded_tokens": 559618,
+  "s": 500.68,
+  "tokens_per_s": 1117.7,
+  "path": "metal",
+  "selfcheck_s": 0.0,
+  "load_s": 0.47,
+  "selfcheck_pct": null,
+  "batches": [
+   {
+    "slots": 64,
+    "spec": 3,
+    "steps": 26441,
+    "rows": 638224,
+    "tokens": 559618,
+    "tokens_per_step": 21.16,
+    "s": 500.57,
+    "kv_mb_per_slot": 302.9,
+    "adapt": true,
+    "gpu_calls_s": 495.75,
+    "host_s": 4.82
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "enwik8_1.xml.300k",
+   "ok": true,
+   "bytes": 99728,
+   "ratio": 8.9338,
+   "tokens": 28866,
+   "coded_tokens": 28866,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_2.xml.300k",
+   "ok": true,
+   "bytes": 99989,
+   "ratio": 8.7388,
+   "tokens": 24977,
+   "coded_tokens": 24977,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_3.xml.300k",
+   "ok": true,
+   "bytes": 99965,
+   "ratio": 8.9278,
+   "tokens": 25437,
+   "coded_tokens": 25437,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_4.xml.300k",
+   "ok": true,
+   "bytes": 99998,
+   "ratio": 10.0198,
+   "tokens": 26056,
+   "coded_tokens": 26056,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_5.xml.300k",
+   "ok": true,
+   "bytes": 99840,
+   "ratio": 9.3509,
+   "tokens": 27877,
+   "coded_tokens": 27877,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_6.xml.300k",
+   "ok": true,
+   "bytes": 99989,
+   "ratio": 10.0826,
+   "tokens": 28587,
+   "coded_tokens": 28587,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_7.xml.300k",
+   "ok": true,
+   "bytes": 99279,
+   "ratio": 9.0065,
+   "tokens": 24281,
+   "coded_tokens": 24281,
+   "segments": 1
+  },
+  {
+   "name": "Linux_2k.log.300k",
+   "ok": true,
+   "bytes": 216485,
+   "ratio": 59.9349,
+   "tokens": 114044,
+   "coded_tokens": 114044,
+   "segments": 4
+  },
+  {
+   "name": "OpenSSH_2k.log.300k",
+   "ok": true,
+   "bytes": 225216,
+   "ratio": 74.427,
+   "tokens": 112576,
+   "coded_tokens": 93904,
+   "segments": 3
+  },
+  {
+   "name": "HDFS_2k.log.300k",
+   "ok": true,
+   "bytes": 287848,
+   "ratio": 10.9137,
+   "tokens": 165589,
+   "coded_tokens": 165589,
+   "segments": 6
+  }
+ ]
+}

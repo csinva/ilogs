@@ -422,6 +422,7 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
                        device long* Q [[buffer(9)]], device char* Kc [[buffer(10)]], device char* Vc [[buffer(11)]],
                        device int* kpos [[buffer(12)]], device const long* rslot [[buffer(13)]], device const long* rpos [[buffer(14)]],
                        device const long* prm [[buffer(15)]], device uchar* Mc [[buffer(16)]], device uchar* Ec [[buffer(17)]],
+                       device uchar* Mv [[buffer(18)]],
                        uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                        uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[4];
@@ -432,7 +433,16 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
     const long c = hh * 128 + d;
     const long y = gemm_out(acc, kc, RN, row * 4096 + c, rs_i[row], rs0_i[row], m[c], sh[c]);
     if (hh >= 24) {
-        Vc[((b * 8 + (hh - 24)) * nslot + slot) * 128 + d] = (char)lclamp(y, -127L, 127L);
+        const long v8 = lclamp(y, -127L, 127L), base = (b * 8 + (hh - 24)) * nslot + slot;
+        if (prm[11]) {      // V4 PROTOTYPE (timing only, no spec): m_g = max(1, ceil(max |V8_g| / 7)), V4 = round(V8 / m_g)
+            const int av = (int)(v8 < 0 ? -v8 : v8), mg = max(1, (simd_max(av) + 6) / 7);
+            const int q4 = (2 * av + mg) / (2 * mg), v4 = v8 < 0 ? -q4 : q4;
+            const int nb = simd_shuffle_xor(v4, (ushort)1);
+            if ((d & 1) == 0) ((device uchar*)Vc)[base * 64 + d / 2] = (uchar)((v4 & 15) | ((nb & 15) << 4));
+            if (ln == 0) Mv[base * 4 + sg] = (uchar)mg;
+        } else {
+            Vc[base * 128 + d] = (char)v8;
+        }
         if (hh == 24 && d == 0) kpos[b * nslot + slot] = (int)pos;
         return;
     }
@@ -475,6 +485,14 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
 // visible iff 0 <= kp <= p and (not windowed or kp >= p - W + 1 or kp < sinks). Slots scanned: all (ring) or 0 .. p.
 // prm {SH, nslot, ring, W, sinks, win, q8}; q8 (int-v3 point 5): each q row (head) as Q8 = clamp(requant(Q15, e)),
 // e = max(0, bitlen(max |Q15|) - 7), and its scores shifted by SH - e (left when negative)
+// 4 V values of key k, columns 4 cq .. 4 cq + 3: V8 (char4) or the V4 prototype (2 bytes of nibbles times m_g)
+inline int4 vload(device const char* V, device const uchar* MV, bool v4l, long k, uint cq) {
+    if (!v4l) return int4(*(device const char4*)(V + k * 128 + 4 * cq));
+    const int u = (int)*(device const ushort*)((device const uchar*)V + k * 64 + 2 * cq);
+    const int mg = (int)MV[k * 4 + (cq >> 3)];
+    return int4((u << 28) >> 28, (u << 24) >> 28, (u << 20) >> 28, (u << 16) >> 28) * mg;
+}
+
 // attention output o of row r, column c (of 2,048); static a-site (prm[10], int-v3 sa = prm[11]): also the o GEMM's input
 // A8 = clamp(requant(o << ev, sa)) (fp32 + fp16) and rowscale 1, as req8_rows (one dispatch less per layer)
 inline void put_o(long v, long r, long c, device long* O, device const long* prm, device const long* ev, device float* X,
@@ -511,7 +529,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
                    device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
                    device const uchar* Mc [[buffer(9)]], device const uchar* Ec [[buffer(10)]],
                    device const long* ev [[buffer(11)]], device float* X [[buffer(12)]], device half* X16 [[buffer(13)]],
-                   device long* rs [[buffer(14)]], device long* rs0 [[buffer(15)]],
+                   device long* rs [[buffer(14)]], device long* rs0 [[buffer(15)]], device const uchar* Mvc [[buffer(16)]],
                    uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                    uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int q[2][128];
@@ -539,7 +557,9 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
     device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
     device const uchar* E4 = Ec + (b * 8 + j) * nslot;
-    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    const bool v4l = prm[12] != 0;
+    device const char* V = Vc + (b * 8 + j) * nslot * (v4l ? 64 : 128);
+    device const uchar* MV = Mvc + (b * 8 + j) * nslot * 4;
     device const int* kp = kpos + b * nslot;
     device int* Sr = S + (r * 8 + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
@@ -588,7 +608,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
         int4 a4 = int4(0);                                   // thread: head pg, columns 4 cq .. 4 cq + 3, keys k = kq mod 4
-        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * int4(*(device const char4*)(V + (k0 + k) * 128 + 4 * cq));
+        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * vload(V, MV, v4l, k0 + k, cq);
         acc4 += long4(a4);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -675,6 +695,7 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
 kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
                     device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
                     device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                    device const uchar* Mvc [[buffer(9)]],
                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int q[256];
@@ -692,7 +713,9 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
     long M0 = -(1L << 62), M1 = -(1L << 62);
     for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
-    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    const bool v4l = prm[12] != 0;
+    device const char* V = Vc + (b * 8 + j) * nslot * (v4l ? 64 : 128);
+    device const uchar* MV = Mvc + (b * 8 + j) * nslot * 4;
     device const int* Sr = S + (r * 8 + j) * 2 * nslot;
     long lsum0 = 0, lsum1 = 0;
     long4 acc4 = long4(0);
@@ -718,7 +741,7 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
         int4 a4 = int4(0);                                   // thread: head pg, columns 4 cq .. 4 cq + 3, keys k = kq mod 4
-        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * int4(*(device const char4*)(V + (k0 + k) * 128 + 4 * cq));
+        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * vload(V, MV, v4l, k0 + k, cq);
         acc4 += long4(a4);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -820,6 +843,7 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
+V4_PROTO = int(os.environ.get("IV_V4", "0"))         # V4 PROTOTYPE for timing (global layers' V in 4 bits; no spec, not exact)
 GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))  # int8 GEMV up to this many rows (0: off; B=1 -8%, slower from B=4)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
 SPLIT_MAX = 64
@@ -833,7 +857,7 @@ class RCache:
     keys more than the window: no key a row still sees is overwritten); other layers keep S slots (position = slot).
     reset(slots) empties slots for new segments."""
 
-    def __init__(self, slots, S, win, dev, E=1, k4=False):
+    def __init__(self, slots, S, win, dev, E=1, k4=False, v4=False):
         """k4: the global layers' keys as packed K4 (int-v4 draft): K int8 [slots, 8, n, 64] (two nibbles a byte), M uint8
         [slots, 8, n, 4] (m_g), Ek uint8 [slots, 8, n] (E)."""
         self.win, self.S, self.E = win, S, E
@@ -842,10 +866,13 @@ class RCache:
         self.n = [w[1] + wr if r else S for w, wr, r in zip(win, self.Wr, self.ring)]
         self.k4 = [bool(k4 and w is None) for w in win]
         self.K = [torch.zeros(slots, 8, n, 64 if k else 128, dtype=torch.int8, device=dev) for n, k in zip(self.n, self.k4)]
+        self.v4 = [bool(v4 and w is None) for w in win]     # V4 PROTOTYPE (timing only): global layers' V as nibbles + m_g
+        self.Mv = [torch.zeros(slots, 8, n, 4, dtype=torch.uint8, device=dev) if v else torch.zeros(1, dtype=torch.uint8, device=dev)
+                   for n, v in zip(self.n, self.v4)]
         one = torch.zeros(1, dtype=torch.uint8, device=dev)
         self.M = [torch.zeros(slots, 8, n, 4, dtype=torch.uint8, device=dev) if k else one for n, k in zip(self.n, self.k4)]
         self.Ek = [torch.zeros(slots, 8, n, dtype=torch.uint8, device=dev) if k else one for n, k in zip(self.n, self.k4)]
-        self.V = [torch.zeros(slots, 8, n, 128, dtype=torch.int8, device=dev) for n in self.n]
+        self.V = [torch.zeros(slots, 8, n, 64 if v else 128, dtype=torch.int8, device=dev) for n, v in zip(self.n, self.v4)]
         self.kpos = [torch.full((slots, n), -1, dtype=torch.int32, device=dev) for n in self.n]
 
     def reset(self, slots):
@@ -854,7 +881,8 @@ class RCache:
             k.index_fill_(0, idx, -1)
 
     def bytes_per_slot(self):
-        return sum(8 * n * ((64 + 5) if k else 128) + 8 * n * 128 + 4 * n for n, k in zip(self.n, self.k4))
+        return sum(8 * n * ((64 + 5) if k else 128) + 8 * n * ((64 + 4) if v else 128) + 4 * n
+                   for n, k, v in zip(self.n, self.k4, self.v4))
 
 
 class IV2Metal:
@@ -1047,7 +1075,7 @@ class IV2Metal:
         return C[0]
 
     def new_rcache(self, slots, S, E=1):
-        return RCache(slots, S, self.m.win, self.dev, E, k4=getattr(self.m, "k4", False))
+        return RCache(slots, S, self.m.win, self.dev, E, k4=getattr(self.m, "k4", False), v4=V4_PROTO)
 
     @torch.no_grad()
     def step_rows(self, tok, rslot, rpos, cache):
@@ -1076,7 +1104,7 @@ class IV2Metal:
             L.qkv_post_r(acc, rs, rs0, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], m.cos, m.sin, Q, cache.K[l], cache.V[l],
                          cache.kpos[l], rslot, rpos,
                          prm((kc, R, ring, w[1] if ring else 0, cache.Wr[l], ns, p["mq"], p["shq"], p["mk"], p["shk"],
-                              int(cache.k4[l])), dev), cache.M[l], cache.Ek[l],
+                              int(cache.k4[l]), int(cache.v4[l])), dev), cache.M[l], cache.Ek[l], cache.Mv[l],
                          threads=R * 32 * 128, group_size=128)
             S = self._buf("Sr", (R, 8, 2, ns), torch.int32)
             pmax = self._pmax                                   # an upper bound on the rows' positions (host side)
@@ -1090,17 +1118,17 @@ class IV2Metal:
             fa = (int(st(p)[2]) * FUSE_A, p.get("sa", 0))    # static a-site: the attention kernel writes A8 (no req8_rows)
             ap = (p["SH"] + 8 * k4l, ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)   # K4: shift SH + 8 - e
             if C == 1:
-                L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa, dev),
-                         cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
+                L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]),), dev),
+                         cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * 8 * 256, group_size=256)
             else:
                 chunk = -(-nk // C)
-                pr = prm(ap + (C, chunk, k4l) + fa, dev)
+                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]),), dev)
                 Mp = self._buf("Mp", (R, 8, C, 2), torch.int64)
                 Ap = self._buf("Ap", (R, 8, C, 256), torch.int64)
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
                 L.attn_s1(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],
                           threads=R * 8 * C * 256, group_size=256)
-                L.attn_s2(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, threads=R * 8 * C * 256, group_size=256)
+                L.attn_s2(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * 8 * C * 256, group_size=256)
                 L.attn_s3(Ap, Lp, O, pr, p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
             if not fa[0]:
                 L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)

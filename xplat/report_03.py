@@ -6,7 +6,7 @@ ratio_int_v1.json (test_int.py ratio), retime_t8k.json (step 1 timings), costs.j
 and report 01's data/benchmarks/results/timing/<set>.json for the reference ratios.
     python3 xplat/report_03.py
 """
-import glob, html, json, math, os, subprocess, sys
+import glob, html, json, math, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -643,6 +643,110 @@ def tab_v3v2(v):
             + "".join(tr) + "</tbody></table>")
 
 
+def v14_load():
+    """ilogs-gpu-v14 containers (H100) and their Mac decodes: xplat/results/iv3/v14 (missing files drop rows)."""
+    d = os.path.join(IV3, "v14")
+    j = lambda f: json.load(open(os.path.join(d, f))) if os.path.exists(os.path.join(d, f)) else None  # noqa: E731
+    out = []
+    for st in ("small_S8192", "small_S32768", "large_S8192", "large_S32768"):
+        idx = j(f"index_v14_{st}.json")
+        runs = [(f"{b} slots, {'no drafts' if sp == 0 else f'up to {sp} drafts, adaptive'}", r) for b, sp in ((64, 0), (128, 0), (64, 3))
+                if (r := j(f"mac_v14_{st}_b{b}_s{sp}.json"))]
+        if idx and runs:
+            out.append((st, idx, runs))
+    return out
+
+
+def tab_v14(rows):
+    if not rows:
+        return ""
+    tr = []
+    desc = {"small": "Small set (10 files, 10 and 100 KB)", "large": "Large set (10 whole files, 1.43 MB)"}
+    for st, idx, runs in rows:
+        kind, S = st.split("_S")
+        toks = runs[0][1]["summary"]["coded_tokens"]
+        rb = sum(f["coded_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
+        h = toks / idx["unzip_s"]
+        tr.append(f"<tr class=sep><td colspan=5 style='white-space:normal'><b>{desc[kind]}, segments of {int(S):,} tokens</b>: "
+                  f"ratio {rb / bb:.2f}, {toks:,} coded tokens</td></tr>")
+        tr.append(f"<tr class=ref><td>H100, ilogs-gpu-v14 (zip {idx['zip_s']:.1f} s)</td><td>{idx['unzip_s']:.1f}</td><td>{h:,.0f}</td>"
+                  f"<td></td><td></td></tr>")
+        for lab, r in runs:
+            sm = r["summary"]; ok = all(f["ok"] for f in r["files"])
+            tr.append(f"<tr><td>Mac GPU, {lab}</td><td>{sm['s']:.1f}</td><td>{sm['tokens_per_s']:,.0f} "
+                      f"<span class=dd>({sm['tokens_per_s'] / h:.2f}&times; H100)</span></td>"
+                      f"<td>{sm['batches'][0]['tokens_per_step']:.1f}</td><td>{ok_mark(ok, sm['files'])}</td></tr>")
+    return ("<div class=wide><table id=tab-14><caption><b>Table 14.</b> Unzip of ilogs-gpu-v14 files (the final int-v3 model "
+            "<code>ilogs-int-v3-l20h-p1</code>) made on one H100 (<code>xplat/scripts/iv3_v14.sbatch</code>, 32K = the version's "
+            "default build) and decoded on the Mac GPU by <code>xplat/iv2_unzip.py</code> (rows mode, Metal; model load and "
+            "self-check excluded). Columns: seconds, coded tokens / s (in parentheses: as a fraction of the H100's), tokens per "
+            "step, files whose bytes equal the original. Shaded: the H100 unzip in the job that made the files.</caption>"
+            "<thead><tr><th>Decoder</th><th>s</th><th>tokens/s</th><th>tok/step</th><th>exact</th></tr></thead><tbody>"
+            + "".join(tr) + "</tbody></table></div>")
+
+
+def cuts_load():
+    d = os.path.join(IV3, "cuts")
+    if not os.path.isdir(d):
+        return []
+    j = lambda f: json.load(open(os.path.join(d, f))) if os.path.exists(os.path.join(d, f)) else None  # noqa: E731
+    out = []
+    for st in ("small", "m1"):
+        for c, lab in (("S32768_uniform", "uniform, S = 32,768"), ("S32768_balanced", "balanced, S = 32,768"),
+                       ("S32768_budget32", "32-stream budget, floor 4,096"), ("S8192_uniform", "uniform, S = 8,192")):
+            idx = j(f"index_{st}_{c}.json")
+            if idx:
+                out.append((st, lab, idx, j(f"mac_{st}_{c}_s0.json"), j(f"mac_{st}_{c}_s3.json")))
+    return out
+
+
+def tab_cuts(rows):
+    if not rows:
+        return ""
+    tr = []
+    ref = {}
+    for st, lab, idx, m0, m3 in rows:
+        rb = sum(f["coded_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
+        ratio = rb / bb
+        if st not in ref:
+            ref[st] = (ratio, m0["summary"]["tokens_per_s"] if m0 else None)
+            tr.append(f"<tr class=sep><td colspan=7><b>{'Small set (10 files, 10 and 100 KB)' if st == 'small' else '1 MB set (PairLogs OpenCode session and enwik8_0, 1 MB each)'}</b></td></tr>")
+        r0, t0 = ref[st]
+        isref = lab.startswith("uniform, S = 32")
+        dr = (ratio / r0 - 1) * 100
+        rt = f"{ratio:.3f}" + ("" if isref else f" <span class='dd {'pos' if dr > 0 else 'neg'}'>({dr:+.1f}%)</span>")
+        m0t = "" if not m0 else f"{m0['summary']['tokens_per_s']:,.0f}" + ("" if isref else f" {_pct(m0['summary']['tokens_per_s'], t0)}")
+        m3t = "" if not m3 else f"{m3['summary']['tokens_per_s']:,.0f}"
+        ok = all(f["ok"] for r in (m0, m3) if r for f in r["files"]) and all(f["gpu_roundtrip"] for f in idx["files"])
+        tr.append(f"<tr{' class=ref' if isref else ''}><td>{lab}</td><td>{sum(idx['seg_counts'])}</td><td>{rt}</td>"
+                  f"<td>{idx['unzip_s']:.1f}</td><td>{m0t}</td><td>{m3t}</td><td>{'yes' if ok else '<b class=neg>no</b>'}</td></tr>")
+    return ("<table id=tab-15><caption><b>Table 15.</b> Segment cut policies with the final int-v3 model (v13's coder; "
+            "<code>xplat/iv2_make_v12.py --cuts</code>, job <code>xplat/scripts/iv3_cuts.sbatch</code>, 1 H100): uniform cuts "
+            "of S tokens (the coder's own), balanced (each file in ceil(n / S) equal parts) and a stream budget (balanced, then "
+            "more parts for the files with the longest parts until 32 segments in the archive or parts below 4,096 tokens). "
+            "Columns: segments, compression ratio, H100 unzip seconds, Mac GPU tokens / s with 64 slots without and with up to 3 "
+            "adaptive drafts, all round trips exact. Shaded: uniform S = 32,768; in parentheses the change against it.</caption>"
+            "<thead><tr><th>Cuts</th><th>segs</th><th>ratio</th><th>H100 s</th><th>Mac tok/s</th><th>+drafts</th><th>exact</th>"
+            "</tr></thead><tbody>" + "".join(tr) + "</tbody></table>")
+
+
+def ab_load(name, flag):
+    """Same-run A/B log (results/iv3/ab): {B: (median ms off, median ms on)} over the repeats."""
+    f = os.path.join(IV3, "ab", name)
+    if not os.path.exists(f):
+        return {}
+    cur, d = None, {}
+    for line in open(f):
+        mm = re.match(rf"== {flag}=(\d+)", line)
+        if mm:
+            cur = int(mm.group(1)) > 0
+            continue
+        mm = re.match(r"(\d+) \{'ms': ([\d.]+)", line)
+        if mm and cur is not None:
+            d.setdefault(int(mm.group(1)), ([], []))[int(cur)].append(float(mm.group(2)))
+    return {B: (sorted(a)[len(a) // 2], sorted(b)[len(b) // 2]) for B, (a, b) in d.items() if a and b}
+
+
 def iv3_html(v):
     if not any(d["runs"] for d in v["sets"].values()):
         return ""
@@ -723,6 +827,36 @@ dispatches less per step). {r2_ok}; {r2_txt} (<a href=#tab-11>Table 11</a>, <a h
 {tab_v14p(v)}
 {tab_long(v)}
 {tab_v3v2(v)}
+{v14_html()}
+"""
+
+
+def v14_html():
+    rows, cuts = v14_load(), cuts_load()
+    if not rows and not cuts:
+        return ""
+    h, g = ab_load("head16_ab.log", "HEAD16"), ab_load("gemv8_ab.log", "GEMV_MAX")
+    pc = lambda a, b: f"{(b / a - 1) * 100:+.0f}%"  # noqa: E731
+    ktxt = ""
+    if h and g:
+        ktxt = (f"The int-v3 head now multiplies on fp16 tiles over the padded int8 head (one chunk of 1,024 terms, so each sum is "
+                f"below 2<sup>24</sup> and exact in fp32) instead of reading a 453 MB fp32 copy each step: step time "
+                f"{pc(*h[1])} at B = 1, {pc(*h[16])} at B = 16, {pc(*h[256])} at B = 256 (same-run A/B). An int8 GEMV kernel "
+                f"(int32 dot products) for the layer GEMMs and the head gives {pc(*g[1])} at B = 1 but is slower from B = 4 "
+                f"({pc(*g[4])}), so it runs only for single rows. Host time in the decode loop is under 2% of a step "
+                f"(0.18 ms), so moving the range decoder to the GPU would not pay.")
+    alls = all(all(f["ok"] for f in r["files"]) for _, _, runs in rows for _, r in runs)
+    return f"""<h3 id=sec-7-1>7.1 ilogs-gpu-v14 and segment cuts</h3>
+<p>The final int-v3 model (<code>ilogs-int-v3-l20h-p1</code>) equals its test vector on the Linux CPU, on the Mac CPU and MPS
+with torch 2.15 and 2.5.1, through the rings step by step, and in Metal rows mode. {'All' if alls else '<b>Not all</b>'} ilogs-gpu-v14
+files made on the H100 decode to the original bytes on the Mac (<a href=#tab-14>Table 14</a>). {ktxt}</p>
+<p>Small archives decode slowly on the Mac because few segments are alive late in the decode, not because of throughput: with
+32K segments the small set ends with 2 to 4 rows per step. Cutting each file into equal parts instead of S-token pieces plus a
+remainder costs almost no bytes and speeds the small set up; a stream budget (more, shorter segments) trades ratio for speed at
+about the same rate as a smaller S (<a href=#tab-15>Table 15</a>). ilogs-main adopts balanced cuts for files under about 2S
+tokens.</p>
+{tab_v14(rows)}
+{tab_cuts(cuts)}
 """
 
 
