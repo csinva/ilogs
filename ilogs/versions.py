@@ -119,6 +119,16 @@ VERSIONS = {
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0, kv="fp8", fuse=True, split_gemm=True,
                                      kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="ilogs-lm-0.03h@eng", bench_segment=32768),
+    # ilogs-gpu-v11 (2026-12-08): ilogs-lm-0.04h, a 20-layer hybrid (stored layers 1, 6, 8 and 14 global, base layers 1, 6, 11, 21; its
+    # config.json "ilogs_window": 4 global + 16 windowed layers of 1,024 keys plus 4 sinks) healed 12,000 steps with
+    # Python source added to the code domain, fp8 K/V + int8 weight QAT from 75% (finetune run s2_l20h). Held-out bits per
+    # byte against v10 (finetune heldout_eval): agent -1.6% / -1.3% (8K / 32K), syslog -0.6 / -0.9, Python code -3.9 / -4.1,
+    # other code -2.1 / -2.3, JSON -0.9 / -1.1, FineWeb -1.4 / -1.4. Exact on the engine (engine_check: 0 rows differ);
+    # benchmark in results/v11_full (report 01b Sec. 10.3).
+    "ilogs-gpu-v11": dict(kind="engine", model="/data20/chandan.singh/models/ilogs-lm-0.04h",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0, kv="fp8", fuse=True, split_gemm=True,
+                                     kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=32768),
 }
 
 
