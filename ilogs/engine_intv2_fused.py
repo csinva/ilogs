@@ -1,0 +1,209 @@
+"""Fused elementwise kernels for ilogs-int-v2 on CUDA (v11, E5): IntV2Fast is IntV2Step with the int64 torch steps between
+the GEMMs and attention done by four Triton kernels, one program per row (or per row and head), int64 arithmetic inside:
+  _norm8     x = sat(x + y) (the residual add of the previous GEMM), then RMSNorm + gain + int8 row (intv2_ref.norm8)
+  _qkrope    q / k L2 norm, Q1.14 gain, Q1.14 RoPE, requant and clamp (intv2_ref.qk); q as QH / QL int8, k and v (clamped
+             qkv v columns) written to the slot cache at (slot, position)
+  _oreq      o << ev[channel], int8 row and rowscale (step 5)
+  _silureq   SiLU (table with linear interpolation) times up, int8 row and rowscale (step 6)
+Same integers as intv2_ref (checked by data/benchmarks/intv2_check.py fast). The residual is kept as int32 (it saturates at
++-(2^31 - 1) anyway).
+"""
+import torch
+import triton
+import triton.language as tl
+
+from .engine_int import igemm, requant
+from .engine_int_attn import iattn
+from .engine_intv2 import IntV2Step
+from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, I64
+
+SATV = 2147483647
+
+
+@triton.jit
+def _bitlen(v):
+    """bits of v >= 0 (int64 scalar)."""
+    k = tl.arange(0, 64).to(tl.int64)
+    thr = tl.where(k < 63, tl.full([64], 1, tl.int64) << tl.minimum(k, 62), 0)
+    return tl.sum(((v >= thr) & (k < 63)).to(tl.int64), 0)
+
+
+@triton.jit
+def _isqrt(n):
+    s = tl.sqrt(n.to(tl.float64)).to(tl.int64)
+    for _ in tl.static_range(2):
+        s = s - (s * s > n).to(tl.int64)
+        s = s + ((s + 1) * (s + 1) <= n).to(tl.int64)
+    return s
+
+
+@triton.jit
+def _req8_rows(u, X8, RS, RS0, row, cols, mask, NORMN, n, ROWSC: tl.constexpr):
+    """int8 of a row u (int64 vector) and its (rs, rs0): rowscale((M << 16) // n) for norm8, rowscale(M) otherwise."""
+    M = tl.maximum(tl.max(tl.where(mask, tl.abs(u), 0), 0), 1)
+    au = tl.abs(u)
+    q = (au * 254 + M) // (2 * M)
+    X = tl.where(u < 0, -q, q)
+    tl.store(X8 + row * NORMN + cols, X.to(tl.int8), mask=mask)
+    if ROWSC:
+        v = (M << 16) // n
+    else:
+        v = M
+    rs0 = tl.maximum(_bitlen(v) - 16, 0)
+    tl.store(RS + row, (v >> rs0).to(tl.int32))
+    tl.store(RS0 + row, rs0.to(tl.int32))
+
+
+@triton.jit
+def _norm8(X, Y, G, X8, RS, RS0, N, HAS_Y: tl.constexpr, BLOCK: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    c = tl.arange(0, BLOCK)
+    mk = c < N
+    x = tl.load(X + row * N + c, mask=mk, other=0).to(tl.int64)
+    if HAS_Y:
+        y = tl.load(Y + row * N + c, mask=mk, other=0).to(tl.int64)
+        x = tl.minimum(tl.maximum(x + y, -SATV_), SATV_)
+        tl.store(X + row * N + c, x.to(tl.int32), mask=mk)
+    s0 = tl.maximum(_bitlen(tl.max(tl.abs(x), 0)) - 18, 0)
+    xs = x >> s0
+    n = _isqrt(tl.sum(xs * xs, 0)) + 1
+    g = tl.load(G + c, mask=mk, other=0).to(tl.int64)
+    _req8_rows(xs * g, X8, RS, RS0, row, c, mk, N, n, True)
+
+
+SATV_ = tl.constexpr(SATV)
+
+
+@triton.jit
+def _qkrope(QKV, POS, SLOT, COS, SIN, GQ, GK, QH, QL, KC, VC, sqkv, sc_s, sc_p, sc_h, mq, shq, mk, shk,
+            NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    h = tl.program_id(1)
+    HALF: tl.constexpr = D // 2
+    j = tl.arange(0, HALF)
+    base = QKV + row * sqkv + h * D
+    a = tl.load(base + j).to(tl.int64)
+    b = tl.load(base + HALF + j).to(tl.int64)
+    pos = tl.load(POS + row).to(tl.int64)
+    slot = tl.load(SLOT + row).to(tl.int64)
+    if h >= NH + NKV:  # v: clamp the qkv v columns into the cache
+        kh = h - NH - NKV
+        dst = VC + slot * sc_s + pos * sc_p + kh * sc_h
+        tl.store(dst + j, tl.minimum(tl.maximum(a, -127), 127).to(tl.int8))
+        tl.store(dst + HALF + j, tl.minimum(tl.maximum(b, -127), 127).to(tl.int8))
+    else:
+        isq = h < NH
+        # l2n(x, TQ)
+        mx = tl.maximum(tl.max(tl.abs(a), 0), tl.max(tl.abs(b), 0))
+        s0 = tl.maximum(_bitlen(mx) - 18, 0)
+        a = a >> s0
+        b = b >> s0
+        s = _isqrt(tl.sum(a * a, 0) + tl.sum(b * b, 0)) + 1
+        R = (TQ_ << 30) // s
+        a = (a * R + (1 << 29)) >> 30
+        b = (b * R + (1 << 29)) >> 30
+        gp = tl.where(isq, GQ, GK)
+        ga = tl.load(gp + j).to(tl.int64)
+        gb = tl.load(gp + HALF + j).to(tl.int64)
+        a = (a * ga + (1 << 13)) >> 14
+        b = (b * gb + (1 << 13)) >> 14
+        c = tl.load(COS + pos * HALF + j).to(tl.int64)
+        sn = tl.load(SIN + pos * HALF + j).to(tl.int64)
+        r1 = (a * c - b * sn + (1 << 13)) >> 14
+        r2 = (b * c + a * sn + (1 << 13)) >> 14
+        m = tl.where(isq, mq, mk).to(tl.int64)
+        sh = tl.where(isq, shq, shk).to(tl.int64)
+        rr = tl.maximum(sh, 0)
+        lf = tl.maximum(-sh, 0)
+        half = tl.where(rr > 0, tl.full((), 1, tl.int64) << tl.maximum(rr - 1, 0), 0)
+        y1 = ((r1 * m + half) >> rr) << lf
+        y2 = ((r2 * m + half) >> rr) << lf
+        if isq:
+            y1 = tl.minimum(tl.maximum(y1, -16383), 16383)
+            y2 = tl.minimum(tl.maximum(y2, -16383), 16383)
+            qb = row * NH * D + h * D
+            tl.store(QH + qb + j, (y1 >> 7).to(tl.int8))
+            tl.store(QH + qb + HALF + j, (y2 >> 7).to(tl.int8))
+            tl.store(QL + qb + j, (y1 & 127).to(tl.int8))
+            tl.store(QL + qb + HALF + j, (y2 & 127).to(tl.int8))
+        else:
+            kh = h - NH
+            y1 = tl.minimum(tl.maximum(y1, -127), 127)
+            y2 = tl.minimum(tl.maximum(y2, -127), 127)
+            dst = KC + slot * sc_s + pos * sc_p + kh * sc_h
+            tl.store(dst + j, y1.to(tl.int8))
+            tl.store(dst + HALF + j, y2.to(tl.int8))
+
+
+@triton.jit
+def _oreq(O, EV, A8, RS, RS0, N: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    c = tl.arange(0, N)
+    o = tl.load(O + row * N + c).to(tl.int64)
+    ev = tl.load(EV + c).to(tl.int64)
+    _req8_rows(o << ev, A8, RS, RS0, row, c, c < N, N, 1, False)
+
+
+@triton.jit
+def _silureq(GU, SIG, D8, RS, RS0, N: tl.constexpr, BLOCK: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    c = tl.arange(0, BLOCK)
+    mk = c < N
+    g = tl.load(GU + row * 2 * N + c, mask=mk, other=0).to(tl.int64)
+    u = tl.load(GU + row * 2 * N + N + c, mask=mk, other=0).to(tl.int64)
+    a = tl.abs(g)
+    idx = tl.minimum(a >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a & 63)
+    s0 = tl.load(SIG + idx).to(tl.int64)
+    s1 = tl.load(SIG + idx + 1).to(tl.int64)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    hh = (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+    _req8_rows(hh, D8, RS, RS0, row, c, mk, N, 1, False)
+
+
+class IntV2Fast(IntV2Step):
+    def __init__(self, path, slots, max_len, qt=16):
+        super().__init__(path, slots, max_len, qt)
+        self.emb32 = self.emb.to(torch.int32).contiguous()
+        self.cos32 = self.cos.to(torch.int32).contiguous()
+        self.sin32 = self.sin.to(torch.int32).contiguous()
+        self.sig32 = self.sig.to(torch.int32).contiguous()
+        for p in self.layers:
+            for k in ("G1", "G2", "Gq", "Gk", "ev"):
+                p[k + "32"] = p[k].to(torch.int32).contiguous()
+
+    def _gemm(self, p, k, X8, rs, rs0, out=None):
+        w, m, sh = p[k + "8"]
+        return requant(igemm(X8, w), rs, rs0, m, sh, out=out)
+
+    @torch.no_grad()
+    def forward_rows(self, tokens, slots, pos, tiles, qt):
+        M = tokens.shape[0]
+        dev = tokens.device
+        x = self.emb32[tokens]  # [M, 1024] int32, updated in place by _norm8
+        x8 = torch.empty(M, 1024, dtype=torch.int8, device=dev)
+        a8 = torch.empty(M, 2048, dtype=torch.int8, device=dev)
+        d8 = torch.empty(M, 3072, dtype=torch.int8, device=dev)
+        rs = torch.empty(M, dtype=torch.int32, device=dev)
+        rs0 = torch.empty_like(rs)
+        qh = torch.empty(M, H, HD, dtype=torch.int8, device=dev)
+        ql = torch.empty_like(qh)
+        y = None
+        pos32, slot32 = pos.to(torch.int32).contiguous(), slots.to(torch.int32).contiguous()
+        for i, (p, win) in enumerate(zip(self.layers, self.win)):
+            _norm8[(M,)](x, y if y is not None else x, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024)
+            qkv = self._gemm(p, "qkv", x8, rs, rs0)
+            kc, vc = self.kc[i], self.vc[i]
+            _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], qh, ql, kc, vc,
+                                     qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
+                                     NH=H, NKV=HK, D=HD, TQ_=TQ)
+            W, ns = (win if win is not None else (0, 4))
+            o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, poly=POLY)
+            _oreq[(M,)](o, p["ev32"], a8, rs, rs0, N=2048)
+            y = self._gemm(p, "o", a8, rs, rs0)
+            _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)
+            gu = self._gemm(p, "gu", x8, rs, rs0)
+            _silureq[(M,)](gu, self.sig32, d8, rs, rs0, N=3072, BLOCK=4096)
+            y = self._gemm(p, "down", d8, rs, rs0)
+        return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)

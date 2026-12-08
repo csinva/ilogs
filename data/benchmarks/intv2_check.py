@@ -35,10 +35,12 @@ def main():
 
 
 
-def step_check():
+def step_check(cls="step"):
     """IntV2Step: prefill the first half of each short row, decode the rest one token per call (rows of all slots in one
     call), then the logits of the assembled residuals must hash to the test vector's."""
     from ilogs.engine_intv2 import IntV2Step, tiles_for
+    if cls == "fast":
+        from ilogs.engine_intv2_fused import IntV2Fast as IntV2Step  # noqa: F811
     from ilogs.finetune.intv2_ref import sha
     V = json.load(open(ROOT / "data/agent_logs/results/v11/int_v2_test_vector.json"))
     toks = torch.tensor(V["short"]["tokens"], device="cuda")
@@ -53,12 +55,12 @@ def step_check():
         X[:, t] = m.forward_rows(toks[:, t], rs, rp, tl_, 8)
     lg = m.logits(X.reshape(-1, 1024))
     ok = sha(lg, "<i4") == (V["short"].get("cuda") or V["short"]["cpu"])["logits"]
-    print("step check: prefill", h, "+ decode", T - h, "logits equal:", ok, flush=True)
+    print(cls, "step check: prefill", h, "+ decode", T - h, "logits equal:", ok, flush=True)
     return ok
 
 
-if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "step":
-    step_check()
+if __name__ == "__main__" and len(sys.argv) > 1:
+    step_check(sys.argv[1])
 
 
 if __name__ == "__main__" and len(sys.argv) == 1:
