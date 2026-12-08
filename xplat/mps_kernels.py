@@ -1095,38 +1095,54 @@ kernel void qkv_fused_h(device const float* acc [[buffer(0)]], device const long
                         device const short* cs [[buffer(8)]], device const short* sn [[buffer(9)]],
                         constant long& T [[buffer(10)]], constant long& pos0 [[buffer(11)]], constant long& t [[buffer(12)]],
                         constant long& maxlen [[buffer(13)]], constant long& vlim [[buffer(14)]], FIX_ARGS(15),
-                        device const long* ksp [[buffer(18)]], uint g [[threadgroup_position_in_grid]], uint i [[thread_position_in_threadgroup]],
-                        uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
-    threadgroup long red[128];
-    threadgroup long Xs[128];
-    threadgroup long shv[2];
-    const long r = g / 32, hd = g % 32, c = hd * 128 + i;
-    const long x = fshr(acc_fix(acc, r, c, 4096, lst_i, lr_i, wT, ksp) * mul[c] + (1L << (shf[c] - 1)), shf[c]);
-    const long b = r / T, pos = pos0 + r % T;
+                        device const long* ksp [[buffer(18)]], constant uint& units [[buffer(19)]],
+                        uint tg [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
+                        uint ln [[thread_index_in_simdgroup]]) {
+    // one simdgroup per (row r, head hd) unit, 8 per threadgroup; lane ln holds dims ln, ln + 32, ln + 64, ln + 96, so
+    // both RoPE pairs (j, j + 64) are in the lane and the norm needs only simdgroup reductions (no barriers)
+    const uint u = tg * 8 + sg;
+    if (u >= units) return;
+    const uint r = u >> 5, hd = u & 31, Tu = (uint)T;
+    const uint bq = r / Tu;
+    const long b = bq, pos = pos0 + (long)(r - bq * Tu);
+    long x[4];
+    for (int k = 0; k < 4; k++) {
+        const long c = hd * 128 + ln + 32 * k;
+        x[k] = fshr(acc_fix(acc, r, c, 4096, lst_i, lr_i, wT, ksp) * mul[c] + (1L << (shf[c] - 1)), shf[c]);
+    }
     if (hd >= 24) {                                   // v
-        Vc[((b * maxlen + pos) * 8 + (hd - 24)) * 128 + i] = (short)(x > vlim ? vlim : (x < -vlim ? -vlim : x));
+        device short* vo = Vc + ((b * maxlen + pos) * 8 + (hd - 24)) * 128 + ln;
+        for (int k = 0; k < 4; k++) vo[32 * k] = (short)(x[k] > vlim ? vlim : (x[k] < -vlim ? -vlim : x[k]));
         return;
     }
-    int bl = simd_max((int)bitlen(x < 0 ? -x : x));   // bitlen(max |x|) = max bitlen(|x|); 4 simdgroups of 32
-    if (ln == 0) red[sg] = bl;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const long b18 = max(max(red[0], red[1]), max(red[2], red[3])) - 18;
-    const long xs = fshr(x, b18 > 0 ? b18 : 0);
-    const long n2 = simd_sum_long(xs * xs);
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (ln == 0) red[4 + sg] = n2;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (i == 0) shv[1] = divp(t << 30, isqrt(red[4] + red[5] + red[6] + red[7]) + 1);
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const long X = fshr(xs * shv[1] + (1L << 29), 30);
-    Xs[i] = fshr(X * (hd < 16 ? Gq[i] : Gk[i]) + (1L << 13), 14);
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    const uint j = i & 63;
-    const long cc = cs[pos * 64 + j], sv = sn[pos * 64 + j];
-    const long a = Xs[j], bb = Xs[j + 64];
-    const long y = i < 64 ? fshr(a * cc - bb * sv + (1L << 13), 14) : fshr(bb * cc + a * sv + (1L << 13), 14);
-    if (hd < 16) qout[(r * 16 + hd) * 128 + i] = y;
-    else Kc[((b * maxlen + pos) * 8 + (hd - 16)) * 128 + i] = (short)y;
+    int bl = 0;
+    for (int k = 0; k < 4; k++) bl = max(bl, (int)bitlen(x[k] < 0 ? -x[k] : x[k]));
+    const long b18 = (long)simd_max(bl) - 18, s0 = b18 > 0 ? b18 : 0;
+    long xs[4], n2 = 0;
+    for (int k = 0; k < 4; k++) { xs[k] = fshr(x[k], s0); n2 += xs[k] * xs[k]; }
+    n2 = simd_sum_long(n2);                           // valid in lane 0
+    long Rn = 0;
+    if (ln == 0) Rn = divp(t << 30, isqrt(n2) + 1);
+    const uint lo = (uint)(ulong)Rn, hi = (uint)((ulong)Rn >> 32);
+    Rn = (long)(((ulong)simd_broadcast(hi, 0) << 32) | (ulong)simd_broadcast(lo, 0));
+    device const long* G = hd < 16 ? Gq : Gk;
+    long X[4];
+    for (int k = 0; k < 4; k++) X[k] = fshr(fshr(xs[k] * Rn + (1L << 29), 30) * G[ln + 32 * k] + (1L << 13), 14);
+    long y[4];
+    for (int k = 0; k < 2; k++) {                     // j = ln + 32 k: a = X[j] (slot k), bb = X[j + 64] (slot k + 2)
+        const uint jj = ln + 32 * k;
+        const long cc = cs[pos * 64 + jj], sv = sn[pos * 64 + jj];
+        const long a = X[k], bb = X[k + 2];
+        y[k] = fshr(a * cc - bb * sv + (1L << 13), 14);
+        y[k + 2] = fshr(bb * cc + a * sv + (1L << 13), 14);
+    }
+    if (hd < 16) {
+        device long* qo = qout + ((long)r * 16 + hd) * 128 + ln;
+        for (int k = 0; k < 4; k++) qo[32 * k] = y[k];
+    } else {
+        device short* ko = Kc + ((b * maxlen + pos) * 8 + (hd - 16)) * 128 + ln;
+        for (int k = 0; k < 4; k++) ko[32 * k] = (short)y[k];
+    }
 }
 
 kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const long* s [[buffer(1)]], device const long* s0 [[buffer(2)]],
@@ -1774,7 +1790,7 @@ def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T)
     """qkv_fused for the gemm_hx output acc fp32 [ks, B T, 4096] of hx (adds the partials and clamped-entry terms)."""
     q = torch.empty((B, T, 16, 128), dtype=torch.int64, device=acc.device)
     lib().qkv_fused_h(acc, mul, sh, q, Kc, Vc, Gq, Gk, cos, sin, T, pos0, t, Kc.shape[1], vlim, hx.lst, hx.lr, hx.hl.wT, _ksp(acc),
-                      threads=B * T * 32 * 128, group_size=128)
+                      B * T * 32, threads=(B * T * 32 + 7) // 8 * 256, group_size=256)
     return q
 
 
