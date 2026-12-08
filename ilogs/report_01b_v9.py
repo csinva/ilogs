@@ -333,7 +333,15 @@ unzip {parts} and zip {zp}, and the gap grows with the segment, which is what le
 but slower on the H100: the FP8 attention already runs near memory bandwidth, and unpacking the 4-bit values costs more than
 the bytes it saves, so it stays an option for devices with less bandwidth per FLOP. A bug found on the way and fixed: slot
 offsets in the kernels were 32-bit and overflowed past 256 slots of 8,192 tokens (v8 at 55 GB held 234 slots, so it never hit
-this), which broke the 4-bit runs.</p>"""
+this), which broke the 4-bit runs.</p>
+<p><b>Drafts and KV heads</b> (<a href="#tab-{t_e2e + 1}">Table {t_e2e + 1}</a>, <a href="#tab-{t_e2e + 2}">Table {t_e2e + 2}</a>).
+With many slots, each draft row costs about as much as the tokens it saves: with the ring cache at 8,192 plain decode is
+fastest on enwik8 and one draft on PairLogsLong, while at 32,768 (fewer segments than slots) 3 drafts are best. The learned
+draft head accepts more than n-gram drafts but its own cost cancels that, so drafts per step are now chosen at run time from
+measured tokens per second (<code>spec_adapt</code>), which carries over to other devices. Fewer KV heads cut unzip time as
+expected; on mean-pooled stand-ins of lm-0.02, windows plus 4 KV heads (the planned lm-0.03 shape) unzip 2.0x to 2.4x faster
+than v8&rsquo;s engine at 8,192 and 3.1x to 5.3x at 32,768. With 4 KV heads the 16-position zip tiles would no longer give the
+same bits as unzip, so the engine now picks the zip tile from the heads per KV head.</p>"""
 
 
 SPEC_BLOCKS = [("v9_ringspec", "full_s3", [("full_s3", "all global, 3 n-gram"), ("win_s3", "window, 3 n-gram"),
@@ -341,7 +349,12 @@ SPEC_BLOCKS = [("v9_ringspec", "full_s3", [("full_s3", "all global, 3 n-gram"), 
                                            ("ring_s3", "ring, 3 n-gram")], "2662988"),
                ("v9_head", "full_ng3", [("full_ng3", "all global, 3 n-gram"), ("full_hd3", "all global, 3 head"),
                                         ("full_hd7", "all global, 7 head"), ("ring_plain", "ring, plain"), ("ring_ng3", "ring, 3 n-gram"),
-                                        ("ring_hd3", "ring, 3 head"), ("ring_hd7", "ring, 7 head")], "2663000")]
+                                        ("ring_hd3", "ring, 3 head"), ("ring_hd7", "ring, 7 head")], "2663000"),
+               ("v9_adapt", "full_s3", [("full_s3", "all global, 3 n-gram"), ("full_s0", "all global, plain"),
+                                        ("full_ad3", "all global, adaptive"), ("ring_s0", "ring, plain"), ("ring_s1", "ring, 1 n-gram"),
+                                        ("ring_s3", "ring, 3 n-gram"), ("ring_ad3", "ring, adaptive")], "2663181"),
+               ("v9_adapt32", "full_s3", [("full_s3", "all global, 3 n-gram"), ("full_s0", "all global, plain"),
+                                          ("full_ad3", "all global, adaptive")], "2663303")]
 
 
 def _spec_runs(exp):
@@ -386,7 +399,9 @@ def tab_spec(n_tab):
             '2663109, <code>data/agent_logs/results/draft_accept_lm002.json</code>); the engine measured 1.5 on 2 PairLogsLong inputs '
             '(<code>data/benchmarks/results/v9_acc</code>), against 1.4 for 7 n-gram drafts (<code>ilogs/engine_head.py</code>; '
             'its drafts agree with the v6 head on 96.9% of positions, <code>data/benchmarks/engine_head_check.py</code>). '
-            'All runs round-trip with the same bytes per model and window setting.</caption>'
+            'Adaptive (<code>spec_adapt</code>, last block): 0 to 3 n-gram drafts per step, chosen at run time from the tokens per '
+            'second measured for each count; job 2663181 was preempted before its last all-global runs at 32,768, which job 2663303 '
+            'reran with its own reference. All runs round-trip with the same bytes per model and window setting.</caption>'
             f'<tbody>{body}</tbody></table>')
 
 
@@ -435,7 +450,7 @@ def tab_plan(n_tab, n_prof, n_kv, n_ctx):
           "distillation from long-context teachers, pruned from the base",
           f"ratio grows 6.5% to 12% per doubling on PairLogsLong; lm-0.02 collapses past 16k and loses to the base on held-out "
           f"code and JSON (<a href=\"#tab-{n_ctx}\">Table {n_ctx}</a>); its training units were at most 8,192 tokens",
-          "enables segments of 16k to 32k: about +5% to +10% ratio [estimate]", "finetune session: step 1, a 2k-step 32k pilot heal (0.5 node-hours), runs now"),
+          "enables segments of 16k to 32k: about +5% to +10% ratio [estimate]", "step 1 (512 to 32k units) removed the collapse past 16k (<a href=\"#tab-{n_ctx}\">Table {n_ctx}</a>); step 2 wave 1 (18 layers cut from the base weights, 4 KV heads, base as the only teacher, 2,000 steps): 8% to 34% above the base on held-out bits per byte, the hybrid 0.2% to 1.7% above that, no break past 8k; KV-head sweep, a higher distillation weight and the long heal (at most 4 node-hours) follow"),
          ("<b>Fewer KV visits per token</b>: 4 KV heads now; a trained local/global hybrid (3 to 4 global layers) as an option",
           f"unzip attention time is set by layers &times; KV heads &times; key blocks per token, {_share():.0f}% of a step "
           f"(<a href=\"#tab-{n_prof}\">Table {n_prof}</a>)",
@@ -450,9 +465,9 @@ def tab_plan(n_tab, n_prof, n_kv, n_ctx):
           "engine work, next"),
          ("<b>Learned draft head</b> with a gate from costs measured on the device (drafts per round chosen at run time)",
           "spec3 is no faster than plain in v8 (34.2 vs 33.9 s): each draft row pays the full GEMMs, LM head and CDF",
-          "after the vocabulary head: about 2x on PairLogsLong, about 1.1x on enwik8 [Fable estimate]", "after the vocabulary head; head retrained on lm-0.03"),
+          "after the vocabulary head: about 2x on PairLogsLong, about 1.1x on enwik8 [Fable estimate]", "done in the engine (<a href=\"#sec-10-1\">Sec. 10.1</a>): the head accepts 1.2 to 1.5 drafts per step when decoding (its 2.9 was an average over all chain starts), which does not pay on the H100; drafts per step are now chosen at run time (<code>spec_adapt</code>)"),
          ("<b>16-position zip tiles</b> (done)", "same bits as unzip&rsquo;s 8-position tiles", "zip 1.08x to 1.15x at 8,192, same bytes",
-          "in <code>ilogs/engine.py</code> (QZIP); larger exact tiles would need a hand-written kernel per device")]
+          "in <code>ilogs/engine.py</code> (QZIP, now chosen per heads per KV head: 8 positions at 4 KV heads); larger exact tiles would need a hand-written kernel per device")]
     rows = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in R)
     return (f'<table id=tab-{n_tab} class=ideas><caption><b>Table {n_tab}.</b> The plan after the brainstorm with the Fable agent '
             '(read-only; it read the engine, the profiles and these probes), in order. Model changes come first because they cut '
