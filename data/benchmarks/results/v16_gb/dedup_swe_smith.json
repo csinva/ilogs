@@ -1,0 +1,50 @@
+{
+ "set": "swe_smith",
+ "docs": 9411,
+ "bytes": 1073748395,
+ "tokens": 337176526,
+ "S": 32768,
+ "m_near": 128,
+ "runs": {
+  "16": {
+   "per_doc_residual": 0.7492,
+   "gb_residual": 0.2718,
+   "gb_copies": 3757781,
+   "gb_copy_bytes": 14051491,
+   "per_doc_s": 4.3,
+   "gb_s": 15.8
+  },
+  "24": {
+   "per_doc_residual": 0.7847,
+   "gb_residual": 0.3704,
+   "gb_copies": 1767703,
+   "gb_copy_bytes": 7235095,
+   "per_doc_s": 4.2,
+   "gb_s": 15.9
+  },
+  "32": {
+   "per_doc_residual": 0.8001,
+   "gb_residual": 0.4187,
+   "gb_copies": 1078481,
+   "gb_copy_bytes": 4672273,
+   "per_doc_s": 4.1,
+   "gb_s": 15.9
+  },
+  "48": {
+   "per_doc_residual": 0.8137,
+   "gb_residual": 0.4604,
+   "gb_copies": 623574,
+   "gb_copy_bytes": 2814208,
+   "per_doc_s": 4.2,
+   "gb_s": 16.1
+  },
+  "64": {
+   "per_doc_residual": 0.8223,
+   "gb_residual": 0.4822,
+   "gb_copies": 460246,
+   "gb_copy_bytes": 2137863,
+   "per_doc_s": 4.1,
+   "gb_s": 16.0
+  }
+ }
+}

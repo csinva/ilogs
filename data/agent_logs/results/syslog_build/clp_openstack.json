@@ -1,0 +1,12 @@
+{
+ "source": "clp_openstack",
+ "docs_before": 711,
+ "docs_after": 711,
+ "dropped": 0,
+ "docs_with_any_hit": 0,
+ "matched_hashes": 0,
+ "rare_hashes": 0,
+ "boilerplate_hashes": 0,
+ "dropped_by_target": {},
+ "rule": "drop a document with a matched hash found in <= 20 documents of the source"
+}

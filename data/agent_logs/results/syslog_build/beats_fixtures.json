@@ -1,0 +1,15 @@
+{
+ "source": "beats_fixtures",
+ "docs_before": 149,
+ "docs_after": 147,
+ "dropped": 2,
+ "docs_with_any_hit": 2,
+ "matched_hashes": 14,
+ "rare_hashes": 14,
+ "boilerplate_hashes": 0,
+ "dropped_by_target": {
+  "heldout_syslog:cowrie_honeypot": 1,
+  "eval:OpenSSH_2k.log": 1
+ },
+ "rule": "drop a document with a matched hash found in <= 20 documents of the source"
+}

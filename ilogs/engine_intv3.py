@@ -10,6 +10,7 @@
 The CDF (and the fused CDF kernels of engine_intv2_coder) is v2's over V tokens. IntV3Engine has IntV2Engine's interface for
 EngineCoder (int_model= picks it from the file's format). Checked against the test vector by data/benchmarks/intv3_check.py.
 """
+import os as _os
 import torch
 import triton
 import triton.language as tl
@@ -242,6 +243,7 @@ class IntV3Fast(IntV3):
         g4 = [self.k4 and w is None for w in self.win]
         self.km = [torch.zeros(slots, n, HK, 4, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
         self.ke = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self._scratch(0)  # the shared attention scratch, allocated before any graph capture
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
@@ -292,11 +294,14 @@ class IntV3Fast(IntV3):
                                          qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                          NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
+            rec = RECOMP and qt >= 16
+            scr = None if rec else self._scratch(tiles.shape[1] * HK * qt * (H // HK) * (triton.cdiv(kc.shape[1], 64) * 64))
             if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
-                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke)
+                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
+                                scratch=scr)
             else:
                 o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                          recomp=RECOMP and qt >= 16, qe=qe, km=km, ke=ke)
+                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr)
             _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
             y = self._gemm(p, "o", a8, rs, rs0)
             if s2:
@@ -307,6 +312,20 @@ class IntV3Fast(IntV3):
             _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=3072, BLOCK=4096, STATIC=bool(sd))
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+    def _scratch(self, n):
+        """v17: one persistent int32 score scratch shared by every attention call and every captured step graph (a
+        scratch allocated inside each graph stayed reserved per graph: tens of GB at full slots). Allocated once at its
+        largest unzip size (all slots x KV heads x 32 rows x the cache length) and never reallocated, so captured graphs
+        keep valid pointers; a bigger call allocates its own, as before. ILOGS_SCRATCH=0: always allocate."""
+        b = getattr(self, "_scr", None)
+        if b is None:
+            if _os.environ.get("ILOGS_SCRATCH", "1") != "1":
+                self._scr = b = torch.empty(0, dtype=torch.int32, device="cuda")
+            else:
+                L = max(c.shape[1] for c in self.kc)
+                self._scr = b = torch.empty(self.kc[0].shape[0] * HK * 32 * (triton.cdiv(L, 64) * 64), dtype=torch.int32, device="cuda")
+        return b[:n] if n <= b.numel() else None
 
     def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG):
         """x int64 [R, 1024] -> int32 [R, V] (Q.10), equal to IntV3.logits; tmax: also the row max per column tile."""
@@ -350,9 +369,7 @@ class IntV3Engine(IntV3Fast):
 
     def logits(self, h, out=None):
         R = h.shape[0]
-        buf = out if out is not None and out.dtype == torch.int32 else self._lg.get(R)
-        if buf is None:
-            buf = self._lg[R] = torch.empty(R, self.V, dtype=torch.int32, device=h.device)
+        buf = out if out is not None and out.dtype == torch.int32 else _lg_rows(self, R, h.device)
         self.last, self.last_tmax = self.head_logits(h, out=buf, tmax=True)
         return self.last
 
@@ -363,3 +380,15 @@ def int_format(path):
     from safetensors import safe_open
     with safe_open(path, "pt") as f:
         return json.loads(f.metadata()["ilogs"])["format"]
+
+def _lg_rows(eng, R, dev):
+    """v17: logits rows [R, V] int32 as a slice of a few large buffers (one per row count leaked GB on long inputs:
+    every zip group ends with an odd row count). A buffer is never freed (step graphs may point into it); a call
+    needing more rows than any buffer adds one of max(R, 2048) rows."""
+    bufs = eng.__dict__.setdefault("_lgbufs", [])
+    for b in bufs:
+        if b.shape[0] >= R:
+            return b[:R]
+    b = torch.empty(max(R, 2048), eng.V, dtype=torch.int32, device=dev)
+    bufs.append(b)
+    return b[:R]

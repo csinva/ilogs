@@ -37,9 +37,7 @@ class IntV2Engine(IntV2Fast):
 
     def logits(self, h, out=None):
         R = h.shape[0]
-        buf = out if out is not None and out.dtype == torch.int32 else self._lg.get(R)  # unzip graphs pass their int32 buffer
-        if buf is None:
-            buf = self._lg[R] = torch.empty(R, self.V, dtype=torch.int32, device=h.device)
+        buf = out if out is not None and out.dtype == torch.int32 else _lg_rows(self, R, h.device)
         if TMAX:  # zip calls: the row max comes from the head's epilogue (per column tile), no extra pass
             self.last, self.last_tmax = head_logits(self, h, out=buf, tmax=True)
         else:
@@ -247,3 +245,15 @@ def decode_sel(lg, rows, width, position):
     off = ok.sum(-1, keepdim=True) - 1
     tok = (kb * BLOCK + off)[:, 0]
     return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
+
+def _lg_rows(eng, R, dev):
+    """v17: logits rows [R, V] int32 as a slice of a few large buffers (one per row count leaked GB on long inputs:
+    every zip group ends with an odd row count). A buffer is never freed (step graphs may point into it); a call
+    needing more rows than any buffer adds one of max(R, 2048) rows."""
+    bufs = eng.__dict__.setdefault("_lgbufs", [])
+    for b in bufs:
+        if b.shape[0] >= R:
+            return b[:R]
+    b = torch.empty(max(R, 2048), eng.V, dtype=torch.int32, device=dev)
+    bufs.append(b)
+    return b[:R]

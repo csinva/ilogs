@@ -1,0 +1,29 @@
+{
+ "files": 1,
+ "compressed_bytes": 1590845765,
+ "members": 260,
+ "raw_bytes": 69582861765,
+ "binary_members": 0,
+ "ext": {
+  "2023-03-22t0": 258,
+  "2023-03-22t1": 2
+ },
+ "ext_bytes": {
+  "2023-03-22t0": 69256421683,
+  "2023-03-22t1": 326440082
+ },
+ "largest_member": 268436521,
+ "sha1": {
+  "raw/clp_mongodb/mongodb.tar.gz": "7f6c840e3a819cb389dbc9411deb8bf4656feddf"
+ },
+ "sample_bytes": 33554432,
+ "sample_tokens": 12612098,
+ "bytes_per_token": 2.660495660595089,
+ "est_tokens_raw": 26154097071,
+ "overlap": {
+  "sample_fingerprints": 124424,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

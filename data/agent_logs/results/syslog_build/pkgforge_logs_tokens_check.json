@@ -1,0 +1,11 @@
+{
+ "source": "pkgforge_logs",
+ "docs_with_hit": 1327,
+ "matched_hashes": 13,
+ "rare_hashes": 0,
+ "docs_with_rare_hit": 0,
+ "docs_by_target": {
+  "heldout_syslog:cowrie_honeypot": 1308,
+  "heldout_syslog:logdx_ci": 178
+ }
+}

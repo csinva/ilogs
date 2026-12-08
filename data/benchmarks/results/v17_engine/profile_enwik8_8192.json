@@ -1,0 +1,223 @@
+{
+ "part": "enwik8",
+ "size": "1m",
+ "segment": 8192,
+ "unzip_s": 93.41427493095398,
+ "profiled_wall_s": 96.14720463752747,
+ "gpu_busy_s": 90.91443734199,
+ "gpu_busy_share": 0.9455754609271807,
+ "kernel_s": 90.91772662594511,
+ "kernels": {
+  "_iattn": {
+   "s": 58.831,
+   "share": 0.6471,
+   "calls": 235868
+  },
+  "_igemm_rq": {
+   "s": 12.46,
+   "share": 0.137,
+   "calls": 1036080
+  },
+  "_silureq3": {
+   "s": 3.915,
+   "share": 0.0431,
+   "calls": 259020
+  },
+  "_ihead8": {
+   "s": 2.541,
+   "share": 0.0279,
+   "calls": 12951
+  },
+  "_qkrope3": {
+   "s": 2.465,
+   "share": 0.0271,
+   "calls": 259020
+  },
+  "_norm8s": {
+   "s": 1.869,
+   "share": 0.0206,
+   "calls": 518040
+  },
+  "_isk_b": {
+   "s": 1.335,
+   "share": 0.0147,
+   "calls": 23152
+  },
+  "_isk_a": {
+   "s": 0.761,
+   "share": 0.0084,
+   "calls": 23152
+  },
+  "_iblk": {
+   "s": 0.742,
+   "share": 0.0082,
+   "calls": 12951
+  },
+  "_oreq3": {
+   "s": 0.737,
+   "share": 0.0081,
+   "calls": 259020
+  },
+  "Memset (Device)": {
+   "s": 0.703,
+   "share": 0.0077,
+   "calls": 459006
+  },
+  "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native:": {
+   "s": 0.532,
+   "share": 0.0059,
+   "calls": 248509
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<long>, std::": {
+   "s": 0.342,
+   "share": 0.0038,
+   "calls": 259020
+  },
+  "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native:": {
+   "s": 0.341,
+   "share": 0.0038,
+   "calls": 199651
+  },
+  "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::Tenso": {
+   "s": 0.318,
+   "share": 0.0035,
+   "calls": 194265
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_kernel_cuda<": {
+   "s": 0.293,
+   "share": 0.0032,
+   "calls": 208024
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<long, long, lo": {
+   "s": 0.235,
+   "share": 0.0026,
+   "calls": 194265
+  },
+  "void at::native::tensor_kernel_scan_innermost_dim<long, std::plus<long> >(long*, long cons": {
+   "s": 0.202,
+   "share": 0.0022,
+   "calls": 25902
+  },
+  "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:": {
+   "s": 0.202,
+   "share": 0.0022,
+   "calls": 102521
+  },
+  "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::func_wrapper": {
+   "s": 0.188,
+   "share": 0.0021,
+   "calls": 77706
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launc": {
+   "s": 0.185,
+   "share": 0.002,
+   "calls": 129510
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::BinaryFunctor<long, long, lo": {
+   "s": 0.181,
+   "share": 0.002,
+   "calls": 116559
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::where": {
+   "s": 0.172,
+   "share": 0.0019,
+   "calls": 117669
+  },
+  "_draft": {
+   "s": 0.15,
+   "share": 0.0016,
+   "calls": 11841
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::compare_scalar_kernel<long>(": {
+   "s": 0.128,
+   "share": 0.0014,
+   "calls": 90680
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnSelf_add<long>,": {
+   "s": 0.106,
+   "share": 0.0012,
+   "calls": 90658
+  },
+  "void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_scatter_gath": {
+   "s": 0.104,
+   "share": 0.0011,
+   "calls": 51804
+  },
+  "_isk_c": {
+   "s": 0.101,
+   "share": 0.0011,
+   "calls": 23152
+  },
+  "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<int, at::native::func_wrapper_": {
+   "s": 0.075,
+   "share": 0.0008,
+   "calls": 12951
+  },
+  "_norm8": {
+   "s": 0.068,
+   "share": 0.0007,
+   "calls": 12951
+  },
+  "Memcpy DtoD (Device -> Device)": {
+   "s": 0.061,
+   "share": 0.0007,
+   "calls": 57030
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::native::(a": {
+   "s": 0.056,
+   "share": 0.0006,
+   "calls": 33593
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::BinaryFunctor<bool, bool, bo": {
+   "s": 0.054,
+   "share": 0.0006,
+   "calls": 39963
+  },
+  "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, ": {
+   "s": 0.049,
+   "share": 0.0005,
+   "calls": 25902
+  },
+  "_accept": {
+   "s": 0.044,
+   "share": 0.0005,
+   "calls": 12951
+  },
+  "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespa": {
+   "s": 0.041,
+   "share": 0.0005,
+   "calls": 18850
+  },
+  "_narrow": {
+   "s": 0.039,
+   "share": 0.0004,
+   "calls": 12951
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::floor_kernel_cuda(at::Tensor": {
+   "s": 0.035,
+   "share": 0.0004,
+   "calls": 25902
+  },
+  "void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<double, double": {
+   "s": 0.034,
+   "share": 0.0004,
+   "calls": 25902
+  },
+  "void at::native::vectorized_elementwise_kernel<8, at::native::(anonymous namespace)::Compa": {
+   "s": 0.034,
+   "share": 0.0004,
+   "calls": 26710
+  }
+ },
+ "stats": {
+  "zip_gpu_s": 15.581149816513062,
+  "unzip_gpu_s": 95.58508658409119,
+  "unzip_steps": 12928,
+  "syncs": 808,
+  "slots": 247,
+  "spec": 3,
+  "accepted_per_step": 0.218,
+  "slot_steps": 1760593,
+  "head": false
+ }
+}

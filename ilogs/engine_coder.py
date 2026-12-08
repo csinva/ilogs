@@ -64,6 +64,8 @@ class EngineCoder(vc.VllmCoder):
         lens = [BN_ATT + r if r else self.max_len for r in ring_sizes(win, self.ring_rows, self.max_len)]
         hd = cfg["num_key_value_heads"] * cfg["head_dim"]
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
+        if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
+            per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
@@ -450,11 +452,20 @@ class EngineCoder(vc.VllmCoder):
             step()
         torch.cuda.current_stream().wait_stream(sm)
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
+        with torch.cuda.graph(graph, pool=self._gpool()):
             step()
         self._graphs[key] = dict(graph=graph, step=step, row_slot=row_slot, tiles=tiles, lg=lg, drafts=drafts, hasd=hasd,
                                  start=start, jj=jj)
         return self._graphs[key]
+
+    def _gpool(self):
+        """v17: one memory pool for every captured step graph (as vLLM), so graphs of different row buckets and draft
+        counts reuse the same intermediate buffers (they never run concurrently); ILOGS_GPOOL=0: a private pool each."""
+        if os.environ.get("ILOGS_GPOOL", "1") != "1":
+            return None
+        if getattr(self, "_pool", None) is None:
+            self._pool = torch.cuda.graph_pool_handle()
+        return self._pool
 
     def _bucket(self, n, cap=None):
         cap = cap or self.slots
@@ -509,7 +520,7 @@ class EngineCoder(vc.VllmCoder):
             step()
         torch.cuda.current_stream().wait_stream(sm)
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
+        with torch.cuda.graph(graph, pool=self._gpool()):
             step()
         # keep the step's buffers alive: the graph reads and writes tiles and lg in place, and a freed buffer would be
         # handed to later allocations (the first graph runs read a row table copied into lg's old memory)

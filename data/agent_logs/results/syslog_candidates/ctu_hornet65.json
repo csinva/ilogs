@@ -1,0 +1,54 @@
+{
+ "files": 9,
+ "compressed_bytes": 935651303,
+ "members": 128293,
+ "raw_bytes": 20592158405,
+ "binary_members": 0,
+ "ext": {
+  "log": 128268,
+  "html": 7,
+  "md": 7,
+  "yml": 4,
+  "cfg": 3,
+  "service": 1,
+  "socket": 1,
+  "(none)": 1,
+  "zeek": 1
+ },
+ "ext_bytes": {
+  "log": 20592051203,
+  "html": 49448,
+  "md": 43974,
+  "yml": 7637,
+  "zeek": 4423,
+  "cfg": 926,
+  "service": 363,
+  "(none)": 234,
+  "socket": 197
+ },
+ "largest_member": 32818444,
+ "sha1": {
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-1.zip": "93e919040da6f28941faad30238f7cbc7fc8e2e7",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-2.zip": "2f947e92509033878750d087fca03b6da639768e",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-3.zip": "9fafe0143e981f275f601c71950e1e3a90651db0",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-4.zip": "992b381e4c3fb85157b379af293d6d680c138505",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-6.zip": "ca356cfa22e6a022091f9c4655190232a1f8f462",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-7.zip": "4933e523f1349ddfdf68dcdcd75f5541078327da",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-8.zip": "1e36b7f42e5d3f734c97df58a58f0f44df399d0a",
+  "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-9.zip": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+  "raw/ctu_hornet65/resources.zip": "c376cf585a730ad8751e40cdce40ce99a7393c4a"
+ },
+ "errors": [
+  "Honeypot-Cloud-DigitalOcean-Geo-9.zip: BadZipFile: File is not a zip file"
+ ],
+ "sample_bytes": 6239778,
+ "sample_tokens": 2628408,
+ "bytes_per_token": 2.373976186345499,
+ "est_tokens_raw": 8674121721,
+ "overlap": {
+  "sample_fingerprints": 77288,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "clp_spark_events": {
+  "a": "/data20/chandan.singh/data/agent_logs/sessions/clp_spark_events",
+  "b": "/data20/chandan.singh/tmp/build_check/clp_spark_events",
+  "docs_a": 6505,
+  "docs_b": 6505,
+  "only_a": 0,
+  "only_b": 0,
+  "identical": true,
+  "digest": "f3805fa810e996ed8ecf55b0ade5e6f3cbaa9e1f"
+ },
+ "azure_sentinel_samples": {
+  "a": "/data20/chandan.singh/data/agent_logs/sessions/azure_sentinel_samples",
+  "b": "/data20/chandan.singh/tmp/build_check/azure_sentinel_samples",
+  "docs_a": 1999,
+  "docs_b": 1999,
+  "only_a": 0,
+  "only_b": 0,
+  "identical": true,
+  "digest": "5f824ad3a29a042ccb8b7dd360f2d37edb9a9b36"
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "set": "agenttrove",
+ "docs": 34192,
+ "bytes": 1073772305,
+ "tokens": 345675998,
+ "S": 32768,
+ "m_near": 128,
+ "runs": {
+  "16": {
+   "per_doc_residual": 0.7051,
+   "gb_residual": 0.3333,
+   "gb_copies": 4461237,
+   "gb_copy_bytes": 16469465,
+   "per_doc_s": 3.4,
+   "gb_s": 15.9
+  },
+  "24": {
+   "per_doc_residual": 0.7215,
+   "gb_residual": 0.3887,
+   "gb_copies": 3002114,
+   "gb_copy_bytes": 11499083,
+   "per_doc_s": 3.3,
+   "gb_s": 16.1
+  },
+  "32": {
+   "per_doc_residual": 0.7342,
+   "gb_residual": 0.4295,
+   "gb_copies": 2263266,
+   "gb_copy_bytes": 8814004,
+   "per_doc_s": 3.2,
+   "gb_s": 16.4
+  },
+  "48": {
+   "per_doc_residual": 0.786,
+   "gb_residual": 0.5472,
+   "gb_copies": 1057553,
+   "gb_copy_bytes": 4722885,
+   "per_doc_s": 3.2,
+   "gb_s": 16.8
+  },
+  "64": {
+   "per_doc_residual": 0.7969,
+   "gb_residual": 0.6,
+   "gb_copies": 671077,
+   "gb_copy_bytes": 3115396,
+   "per_doc_s": 3.1,
+   "gb_s": 16.9
+  }
+ }
+}

@@ -8,6 +8,10 @@ Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
   v1  code = code_permissive only
   v2  (2026-12-08) code = code_python + code_permissive: the 15% code share is water-filled over the two, so each gets half
       (7.5%) unless code_python runs out (then it is used whole and code_permissive takes the rest)
+  v3  (2026-12-08) v2 + classic system logs: syslog = heldout_eval.SYSLOG_TRAIN_V3 (SYSLOG_TRAIN + the round 7 sources
+      clp_openstack, pkgforge_logs, cam_lds, multisource_openstack, witfoo_syslog, beats_fixtures; those not yet built are
+      skipped), shares syslog 0.10 -> 0.14 and agent 0.35 -> 0.31 (data/agent_logs/results/syslog_candidates.md).
+      Full Qwen3 vocabulary roots (--tok-prefix qwen3): the round 7 sources exist only in tokens/qwen3_min_tokonly
 """
 import argparse, glob, json, sys
 from pathlib import Path
@@ -20,7 +24,9 @@ from ilogs.finetune.prune_scan import DOMAINS
 REPO = Path(__file__).resolve().parents[2]
 SHARES = {"agent": 0.35, "prose": 0.20, "code": 0.15, "structured": 0.10, "syslog": 0.10, "multilingual": 0.10}
 AGENT_KIND = ("agent", "syslog")  # domains packed as agent rows; the others are general rows
-VERSIONS = {"v1": {}, "v2": {"code": ["code_python", "code_permissive"]}}  # domain -> sources, replacing prune_scan.DOMAINS
+VERSIONS = {"v1": {}, "v2": {"code": ["code_python", "code_permissive"]},  # domain -> sources, replacing prune_scan.DOMAINS
+            "v3": {"code": ["code_python", "code_permissive"], "syslog": "SYSLOG_TRAIN_V3"}}
+VERSION_SHARES = {"v3": dict(SHARES, agent=0.31, syslog=0.14)}  # default shares of a version (else SHARES)
 
 
 def main():
@@ -36,14 +42,14 @@ def main():
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog
     from ilogs.finetune import heldout_eval as H
-    shares = {k: v for k, v in (json.loads(a.shares) if a.shares else SHARES).items() if k not in a.skip}
+    shares = {k: v for k, v in (json.loads(a.shares) if a.shares else VERSION_SHARES.get(a.version, SHARES)).items() if k not in a.skip}
     tot = sum(shares.values())
     sources, general, tokonly, caps, got = [], [], [], {}, {}
     for dom, share in shares.items():
         root, srcs = DOMAINS[dom]
         srcs = VERSIONS[a.version].get(dom, srcs)
         root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root).replace("qwen3", a.tok_prefix, 1)
-        srcs = sorted(catalog.SOURCES) if srcs is None else H.SYSLOG_TRAIN if srcs == "SYSLOG_TRAIN" else srcs
+        srcs = sorted(catalog.SOURCES) if srcs is None else getattr(H, srcs) if isinstance(srcs, str) else srcs  # SYSLOG_TRAIN(_V3)
         have = {}
         for s in srcs:
             n = 0
@@ -66,6 +72,7 @@ def main():
         general += [] if dom in AGENT_KIND else list(have)
         tokonly += list(have) if "tokonly" in str(root) else []
     print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
+    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V3}, file=sys.stderr) if a.version == "v3" else None
     print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
 
 
