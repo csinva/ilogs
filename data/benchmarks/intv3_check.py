@@ -50,6 +50,8 @@ def run(name, chunk, decode_from, ring_rows):
 
 res["short"], m, X = run("short", 16, V["short"]["tokens"] and len(V["short"]["tokens"][0]) // 2, 0)
 res["long"], _, _ = run("long", 256, len(V["long"]["tokens"][0]) - 64, 256)
+if "split" in V:  # 16,384 tokens: its decode steps use split-K attention on the global layers (>= 8,192 keys)
+    res["split"], _, _ = run("split", 1024, len(V["split"]["tokens"][0]) - 64, 1024)  # ring rows >= rows per call
 # head time: int8 head of v3 for 130 and 2,048 rows
 x = X.reshape(-1, 1024)
 for R in (130, 520, 2048):
