@@ -513,11 +513,11 @@ def page():
     v6sum, v6sec = report_01b_v6.section(20, 2, R01)
     v9sum, v9sec = report_01b_v9.section(27, R01)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>01b. Faster unzip and zip: ilogs v2 to v8 and next steps</title><link rel=stylesheet href="theme.css"><style>
+<title>01b. Faster unzip and zip: ilogs v2 to v9 and next steps</title><link rel=stylesheet href="theme.css"><style>
 table.ideas td,table.ideas th{{text-align:left}} table.ideas td{{white-space:normal}} table.ideas td:nth-child(3){{min-width:24ch}} #tab-4 td:nth-child(2){{white-space:nowrap}}
 details.more{{margin:.35rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>01b. Faster unzip and zip: ilogs v2 to v8 and next steps</h1>
+<h1>01b. Faster unzip and zip: ilogs v2 to v9 and next steps</h1>
 <p class=box><b>Summary.</b> {v9sum}{v6sum}{v5sum}{v4sum}Earlier: {v3sum}v3 removed every host wait from zip and unzip steps
 (<a href="#sec-2">Sec. 2</a>); ilogs-gpu-v2 (<a href="#sec-3">Sec. 3</a>) writes v1&rsquo;s bytes 1.03x to 1.10x faster.
 Unzip of long segments is bound by attention reading the KV cache (<a href="#sec-1">Sec. 1</a>, <a href="#sec-6-1">Sec. 6.1</a>).

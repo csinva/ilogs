@@ -536,6 +536,96 @@ def tab_qdec(n_tab):
             f'<thead>{head}</thead><tbody>{rows}</tbody></table>')
 
 
+def _v9full():
+    out = {}
+    for f in glob.glob(os.path.join(RES, "v9_full", "*.json")):
+        r = json.load(open(f))
+        out[(r["part"], r["segment"], r["tag"])] = r
+    return out
+
+
+def _gr(r):
+    fs = r["files"].values()
+    return sum(v["bytes"] for v in fs) / sum(v["zipped"] for v in fs)
+
+
+def tab_v9(n_tab):
+    """ilogs-gpu-v9 against v8 in the same jobs (results/v9_full; jobs 2663889 main parts, 2663890 held-out)."""
+    V = _v9full()
+    if not V:
+        return ""
+    rows, rr, uu = "", [], []
+    for p, lab in [("enwik8", "enwik8"), ("pairlogs", "PairLogsLong"), ("code", "code (held out)"), ("mongo", "MongoDB (held out)")]:
+        a, b = V.get((p, 8192, "v8")), V.get((p, 8192, "v9"))
+        if not (a and b):
+            continue
+        ra, rb = _gr(a), _gr(b); rr.append(rb / ra); uu.append(b["batch"]["unzip_s"] / a["batch"]["unzip_s"])
+        c = V.get((p, 32768, "v9"))
+        rows += (f"<tr><td>{lab}</td><td>{ra:.3f}</td><td>{rb:.3f}{dd(rb, ra, 1)}</td>"
+                 f"<td>{a['batch']['zip_s']:.1f}</td><td>{b['batch']['zip_s']:.1f}</td>"
+                 f"<td>{a['batch']['unzip_s']:.0f}</td><td>{b['batch']['unzip_s']:.0f}</td>"
+                 + (f"<td>{_gr(c):.3f}{dd(_gr(c), ra, 1)}</td><td>{c['batch']['unzip_s']:.0f}</td>" if c else "<td>&ndash;</td><td>&ndash;</td>")
+                 + f"<td>{'yes' if a['batch']['roundtrip'] and b['batch']['roundtrip'] and (not c or c['batch']['roundtrip']) else '<b>no</b>'}</td></tr>")
+    g = lambda x: __import__("math").prod(x) ** (1 / len(x))
+    rows += f"<tr class=mean><td>geometric mean of ratio gain / unzip time</td><td></td><td>{g(rr):.3f}x</td><td></td><td></td><td></td><td>{g(uu):.2f}x</td><td></td><td></td><td></td></tr>"
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> ilogs-gpu-v9 = ilogs-lm-0.03 (18 layers cut from Qwen3-0.6B-Base, '
+            '8 KV heads, healed 15,000 steps on units of 512 to 32,768 tokens with quantization-aware training of FP8 K and V and int8 '
+            'weights) on v8&rsquo;s engine with drafts per step chosen at run time (<code>spec_adapt</code>, up to 3), against v8 '
+            '(ilogs-lm-0.02, 3 drafts, eq-rounds 0.5) in the same job, minified 1 MB parts (held-out parts: 4 MB, not in either '
+            'model&rsquo;s training data). Compression ratio (diff to v8 at 8,192 in parentheses, blue = higher), zip and unzip '
+            'wall time in s on one H100 (model load excluded); jobs 2663889 (benchmark parts, with the exactness check: 0 of 4,804 '
+            'rows differ between zip, decode and verify) and 2663890 (held out), 0.8 GPU-hours. The mean row gives v9 over v8.</caption>'
+            '<thead><tr><th rowspan=2>part</th><th colspan=2>ratio at 8,192</th><th colspan=2>zip s</th><th colspan=2>unzip s</th>'
+            '<th colspan=2>v9 at 32,768</th><th rowspan=2>round trip</th></tr><tr><th>v8</th><th>v9</th><th>v8</th><th>v9</th>'
+            '<th>v8</th><th>v9</th><th>ratio</th><th>unzip s</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+def _v9text():
+    V = _v9full()
+    m = [(p, _gr(V[(p, 8192, "v9")]) / _gr(V[(p, 8192, "v8")]), V[(p, 8192, "v9")]["batch"]["unzip_s"] / V[(p, 8192, "v8")]["batch"]["unzip_s"])
+         for p in ("enwik8", "pairlogs", "code", "mongo") if (p, 8192, "v9") in V and (p, 8192, "v8") in V]
+    if not m:
+        return ""
+    lo, hi = min(x[1] for x in m), max(x[1] for x in m)
+    ulo, uhi = min(x[2] for x in m), max(x[2] for x in m)
+    return (f"At 8,192-token segments it compresses {100 * (lo - 1):.0f}% to {100 * (hi - 1):.0f}% better than v8 on the two benchmark "
+            f"parts and the two held-out parts, and unzips {ulo:.1f}x to {uhi:.1f}x slower (18 global layers instead of 14, more KV "
+            "per token). It also keeps gaining at 32,768-token segments, where lm-0.02 collapsed.")
+
+
+def tab_kern(n_tab):
+    """v11 kernel headroom: GEMMs at unzip batch sizes and the fixed cost of a step (results/v9_gemm)."""
+    fg, ff = os.path.join(RES, "v9_gemm", "gemm_small_m.json"), os.path.join(RES, "v9_gemm", "step_floor.json")
+    if not (os.path.exists(fg) and os.path.exists(ff)):
+        return ""
+    G = [r for r in json.load(open(fg)) if r["M"] == 265]
+    F = [dict(x, model={"merged_step10000": "lm-0.03 at step 10k, 18 layers"}.get(x["model"], x["model"] + ", 14 layers")) for x in json.load(open(ff))]
+    lay = [r for r in G if r["shape"] != "lm_head"]
+    pe, pc = 1000 * sum(r["engine_ms"] for r in lay), 1000 * sum(r["cublas_ms"] for r in lay)
+    rows = ""
+    for r in G:
+        best = min([v["ms"] for v in r["plans"].values() if "ms" in v] or [r["engine_ms"]])
+        same = all(v.get("same_bits", True) for v in r["plans"].values())
+        rows += (f"<tr><td>{r['shape']} ({r['N']:,} &times; {r['K']:,})</td><td>{r['engine_ms']*1000:.1f}</td>"
+                 f"<td>{best*1000:.1f}</td><td>{r['cublas_ms']*1000:.1f}</td><td>{'yes' if same else '<b>no</b>'}</td></tr>")
+    fl = "; ".join(f"{m}: " + ", ".join(f"{x['graph_ms']:.2f} ms at {x['R']}" for x in F if x["model"] == m and x["R"] in (8, 265, 1024))
+                   for m in dict.fromkeys(x["model"] for x in F))
+    k = {x["model"]: x["kernels"] for x in F if x["kernels"]}
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Headroom of kernel work for v11. GEMM time in &micro;s per call at '
+            '265 rows (one 1 MB part at 8,192-token segments), inside a CUDA graph as in the unzip step, random bf16 weights of '
+            'lm-0.02&rsquo;s shapes: the engine&rsquo;s choice, the fastest of its other plans (all give the same bits: '
+            '&ldquo;same bits&rdquo;), and cuBLAS (not row-invariant; reference only). Per layer the engine spends '
+            f'{pe:.0f} &micro;s on GEMMs against {pc:.0f} with cuBLAS. The fixed cost of a step (engine forward and LM head in one CUDA graph at 64 '
+            f'positions, so almost no KV reads): {fl}, with {", ".join(f"{v} kernels ({m})" for m, v in k.items())}; reading the '
+            'weights takes about 0.25 to 0.3 ms of it. So a fused (megakernel) step and cuBLAS-speed GEMMs together could save at '
+            'most about 1 ms of a 7 to 8 ms step on the H100; attention (64%) already streams the KV cache at 2.2 to 2.6 TB/s. '
+            'Data: <code>data/benchmarks/gemm_small_m.py</code> and <code>step_floor.py</code> into <code>results/v9_gemm</code> '
+            '(jobs 2663913 and 2663917, about 10 GPU-minutes).</caption>'
+            '<thead><tr><th>weight</th><th>engine</th><th>best plan</th><th>cuBLAS</th><th>same bits</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
 def tab_plan(n_tab, n_prof, n_kv, n_ctx, n_voc, n_kvh):
     R = [("<b>Model for long segments</b> (lm-0.03): one joint heal with segment lengths 512 to 32k, multi-domain data, "
           "distillation from long-context teachers, pruned from the base",
@@ -578,7 +668,9 @@ def _share():
 
 
 def summary():
-    return ("Toward v9 (<a href=\"#sec-10\">Sec. 10</a>): a v8 unzip step is "
+    v9 = _v9text()
+    return ((f"<b>ilogs-gpu-v9</b> (<a href=\"#sec-10-2\">Sec. 10.2</a>), the 18-layer ilogs-lm-0.03 trained for long segments: {v9[0].lower() + v9[1:]} " if v9 else "") +
+            "Toward v9 (<a href=\"#sec-10\">Sec. 10</a>): a v8 unzip step is "
             f"{_share():.0f}% attention; lm-0.02 cannot use context past 16k and loses to the base model on held-out code and JSON, "
             "so the next gains come from a model trained for long segments with fewer KV heads and quantization-aware training "
             "(being trained); zip with 16-position attention tiles is 1.08x to 1.15x faster with the same bytes"
@@ -588,9 +680,10 @@ def summary():
 
 
 def section(n0, R01):
-    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 10."""
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 12."""
     t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_voc, t_qd, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5,
                                                                                     n0 + 6, n0 + 7, n0 + 8, n0 + 9, n0 + 10)
+    t_v9, t_kern = n0 + 11, n0 + 12
     sh = _share()
     html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
 <p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
@@ -648,5 +741,19 @@ these slot counts, so it stays an option.</p>
 2,000-step pilot heal of the 14-layer model with segments of 512 to 32k tokens, checked with the context probe of
 <a href="#tab-{t_ctx}">Table {t_ctx}</a>; then lm-0.03, 18 layers and 4 KV heads, as one heal with multi-domain data,
 distillation from long-context teachers and quantization-aware training, selected on held-out data. Every run is at most 1
-node and about 4 node-hours.</p>"""
+node and about 4 node-hours.</p>
+<h3 id=sec-10-2>10.2 ilogs-gpu-v9 and the kernel headroom for v11</h3>
+<p><b>ilogs-gpu-v9</b> (<code>ilogs/versions.py</code>) is the first model of this plan, ilogs-lm-0.03, on v8&rsquo;s engine
+(<a href="#tab-{t_v9}">Table {t_v9}</a>). {_v9text()} The hybrid (4 global layers, windows of 1,024 with 4 sinks) is being
+healed from it and becomes v10. Kernel work alone has little left on the H100 (<a href="#tab-{t_kern}">Table {t_kern}</a>):
+attention streams the KV cache near the memory bandwidth, and GEMMs plus the fixed launch cost of a step are about 1.5 of
+its 7 to 8 ms. A second Fable brainstorm (read-only, 2026-12-07) therefore ranks model changes that read fewer KV bytes first
+for v11: global layers that keep every s-th key plus the last s (exact, since which keys exist depends only on position;
+at 32k it cuts attention reads 1.7x at s = 2, 2.6x at 4 and 3.6x at 8), and a cheap trained draft head without memory
+attention. Using half of each key&rsquo;s dimensions for the scores was tested untrained and fails (bits per byte 4x to 8x,
+whichever RoPE frequencies are kept). For a MacBook, integer-exact layers from quantization-aware training (int8 sums are
+exact in any order) and a table lookup in place of <code>exp</code> in the CDF would make the bytes the same on every
+device.</p>
+{tab_v9(t_v9)}
+{tab_kern(t_kern)}"""
     return summary(), html
