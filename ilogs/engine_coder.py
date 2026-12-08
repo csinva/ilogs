@@ -68,8 +68,10 @@ class EngineCoder(vc.VllmCoder):
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
             from . import engine_intv2_coder as _IC
-            self.eng = _IC.IntV2Engine(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                                       windows=windows, ring_rows=self.ring_rows)
+            from . import engine_intv3 as _I3
+            _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
+            self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
+                          windows=windows, ring_rows=self.ring_rows)
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -93,7 +95,7 @@ class EngineCoder(vc.VllmCoder):
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if int_model:
-            self.config["int"] = "v2:" + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+            self.config["int"] = ("v3:" if self.eng.__class__.__name__ == "IntV3Engine" else "v2:") + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
             if portable:  # v13: integer files decode on any device, so the fingerprint names the weights, not the GPU / engine
                 import hashlib as _hl
                 with open(int_model, "rb") as f:

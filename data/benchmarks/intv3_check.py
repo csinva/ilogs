@@ -1,0 +1,60 @@
+"""ilogs/engine_intv3.py against the ilogs-int-v3 test vector (data/agent_logs/results/v11/int_v3_test_vector.json):
+the short rows prefilled half and decoded one token per call; the long row (crossing the window) prefilled in calls of 256
+positions with ring caches for the windowed layers (as EngineCoder zip) and its tail decoded one token per call. Hashes of
+the embedding, logits and CDF bounds must equal the reference's. Also times the int8 head against v2's int16 head.
+Writes data/benchmarks/results/v14_int/intv3_check.json."""
+import json, sys, time
+from pathlib import Path
+import torch
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from ilogs.engine import ring_sizes  # noqa: E402
+from ilogs.engine_intv2 import tiles_for  # noqa: E402
+from ilogs.engine_intv3 import IntV3Fast  # noqa: E402
+from ilogs.finetune.intv2_ref import sha  # noqa: E402
+
+VEC = ROOT / "data/agent_logs/results/v11/int_v3_test_vector.json"
+V = json.load(open(VEC))
+res = dict(model=V["model"], model_sha256=V["model_sha256"])
+
+
+def run(name, chunk, decode_from, ring_rows):
+    ref = V[name].get("cuda") or V[name]["cpu"]
+    toks = torch.tensor(V[name]["tokens"], device="cuda")
+    B, T = toks.shape
+    m0 = IntV3Fast(V["model"], 1, 8)  # windows from the file
+    win = [w[0] if w else 0 for w in m0.win]
+    del m0
+    rings = ring_sizes(win, ring_rows, T + 8) if ring_rows else None
+    m = IntV3Fast(V["model"], B, T + 8, ring=rings)
+    emb_ok = sha(m.emb32[toks].to(torch.int64)) == ref["embedding"]
+    X = torch.zeros(B, T, 1024, dtype=torch.int64, device="cuda")
+    for a in range(0, decode_from, chunk):
+        n = min(chunk, decode_from - a)
+        rs, rp, tl_ = tiles_for(list(range(B)), [a] * B, [n] * B, 16)
+        X[:, a:a + n] = m.forward_rows(toks[:, a:a + n].reshape(-1), rs, rp, tl_, 16).view(B, n, -1)
+    for t in range(decode_from, T):
+        rs, rp, tl_ = tiles_for(list(range(B)), [t] * B, [1] * B, 8)
+        X[:, t] = m.forward_rows(toks[:, t], rs, rp, tl_, 8)
+    lg = m.head_logits(X.reshape(-1, 1024))
+    lo, hi = m.bounds(lg.to(torch.int64), torch.roll(toks, -1, 1).reshape(-1))
+    r = dict(rows=B, T=T, prefill_chunk=chunk, decoded=T - decode_from, ring_rows=ring_rows,
+             embedding=emb_ok, logits=sha(lg, "<i4") == ref["logits"], bounds=sha(torch.stack([lo, hi])) == ref["bounds"])
+    print(name, r, flush=True)
+    return r, m, X
+
+
+res["short"], m, X = run("short", 16, V["short"]["tokens"] and len(V["short"]["tokens"][0]) // 2, 0)
+res["long"], _, _ = run("long", 256, len(V["long"]["tokens"][0]) - 64, 256)
+# head time: int8 head of v3 for 130 and 2,048 rows
+x = X.reshape(-1, 1024)
+for R in (130, 520, 2048):
+    xs = x[torch.randint(0, x.shape[0], (R,), device="cuda")]
+    for _ in range(3): m.head_logits(xs, tmax=True)
+    torch.cuda.synchronize(); t0 = time.time()
+    for _ in range(20): m.head_logits(xs, tmax=True)
+    torch.cuda.synchronize()
+    res[f"head_ms_{R}"] = (time.time() - t0) / 20 * 1000
+    print("int8 head", R, "rows", round(res[f"head_ms_{R}"], 3), "ms", flush=True)
+out = ROOT / "data/benchmarks/results/v14_int"; out.mkdir(parents=True, exist_ok=True)
+json.dump(res, open(out / "intv3_check.json", "w"), indent=1)

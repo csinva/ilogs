@@ -22,7 +22,7 @@ import triton.language as tl
 @triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
-           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0):
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16):
     # SKIP = 1 (v13): pass 2 skips the V load and both P.V dots of a key block whose P is 0 for every row (e >= 12 everywhere):
     # they would add exactly 0, so the integers are unchanged. RECOMP = 1: no score scratch, pass 2 recomputes the scores from K (same integers; for zip tiles, where the scratch of
     # R rows x keys outweighs a second read of K). PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
@@ -41,7 +41,12 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     d = tl.arange(0, D)
     qoff = (row0 + qi)[:, None] * sq_m + hq[:, None] * sq_h + d[None, :]
     qh = tl.load(QH + qoff, mask=valid[:, None], other=0)
-    ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
+    if Q8:  # ilogs-int-v3 int8 q: one dot, the row's scores shifted by SH - e (e its power-of-two step)
+        ql = qh
+        esh = SH - tl.load(QE + (row0 + qi) * NHQ + hq, mask=valid, other=0)
+    else:
+        ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
+        esh = tl.zeros([R], tl.int32) + SH
     end = p0 + n
     first = 1
     if W > 0:
@@ -58,7 +63,9 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
         if RING > 0:
             ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
         k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-        if PROBE == 2:
+        if Q8:
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
+        elif PROBE == 2:
             s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128
         else:
             s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
@@ -82,7 +89,10 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             s = tl.zeros([R, BN], tl.int32) + m[:, None]
         elif RECOMP == 1:
             k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+            if Q8:
+                s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
+            else:
+                s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
             vis = kp[None, :] <= qpos[:, None]
             if W > 0:
                 vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
@@ -90,7 +100,11 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
         else:
             s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
         hid = s == -2147483647
-        dd = (m[:, None] - tl.where(hid, m[:, None], s)) >> SH  # masked keys: no overflow, index 0, p forced to 0 below
+        xd = m[:, None] - tl.where(hid, m[:, None], s)  # masked keys: no overflow, index 0, p forced to 0 below
+        if Q8:
+            dd = tl.where(esh[:, None] >= 0, xd >> tl.maximum(esh, 0)[:, None], xd << tl.maximum(-esh, 0)[:, None])
+        else:
+            dd = xd >> SH
         if PROBE == 1:
             p = 4095 - tl.minimum(dd, 4095)
         elif EXPM == 1:  # base 2: dd = 64 e + f; p = floor(2^15 * 2^(-f/64)) >> (e + 3), cubic in integer arithmetic
@@ -121,7 +135,8 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0):
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0, qe=None):
+    """qe int32 [M, NH] (ilogs-int-v3 int8 q): qh is the int8 q, ql unused, scores shifted by sh - qe per row."""
     """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
     T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
     L = kc.shape[1]
@@ -132,7 +147,7 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
     _iattn[(T, NKV)](qh, ql, kc, vc, sc, tab, o, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, tab.numel(), osh,
                      qh.stride(0), qh.stride(1), kc.stride(0), kc.stride(1), kc.stride(2), o.stride(0), D, LMAX,
                      G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=warps, num_stages=stages, PROBE=probe,
-                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp), SKIP=int(skip))
+                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp), SKIP=int(skip), Q8=int(qe is not None), QE=qe if qe is not None else qh, NHQ=qh.shape[1])
     return o
 
 
@@ -180,7 +195,7 @@ def _isk_blocks(t, kh, c, T_N, T_POS, W, BN: tl.constexpr, CH: tl.constexpr):
 
 @triton.jit
 def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sc_s, sc_p, sc_h, LMAX,
-           G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, CH: tl.constexpr, RING=0):
+           G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, CH: tl.constexpr, RING=0, Q8: tl.constexpr = 0):
     t = tl.program_id(0); kh = tl.program_id(1); c = tl.program_id(2)
     n, p0, end, first, j0, j1 = _isk_blocks(t, kh, c, T_N, T_POS, W, BN, CH)
     if j0 < j1:
@@ -195,7 +210,9 @@ def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sc_s, s
         d = tl.arange(0, D)
         qoff = (row0 + qi)[:, None] * sq_m + hq[:, None] * sq_h + d[None, :]
         qh = tl.load(QH + qoff, mask=valid[:, None], other=0)
-        ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
+        ql = qh
+        if Q8 == 0:
+            ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
         kb = KC + slot * sc_s + kh * sc_h
         sbase = SC + ((t * tl.num_programs(1) + kh) * R + r)[:, None] * LMAX
         m = tl.full([R], -2147483647, tl.int32)
@@ -206,7 +223,10 @@ def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sc_s, s
             if RING > 0:
                 ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
             k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+            if Q8:
+                s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
+            else:
+                s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
             vis = kp[None, :] <= qpos[:, None]
             if W > 0:
                 vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
@@ -218,7 +238,8 @@ def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sc_s, s
 
 @triton.jit
 def _isk_b(VC, SC, MB, LB, AH, AL, T_SLOT, T_N, T_POS, W, SH, sc_s, sc_p, sc_h, LMAX, C1, C2, C3,
-           G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, CH: tl.constexpr, RING=0):
+           G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, CH: tl.constexpr, RING=0,
+           Q8: tl.constexpr = 0, QE=0, T_ROW=0, NHQ: tl.constexpr = 16):
     t = tl.program_id(0); kh = tl.program_id(1); c = tl.program_id(2)
     n, p0, end, first, j0, j1 = _isk_blocks(t, kh, c, T_N, T_POS, W, BN, CH)
     if j0 < j1:
@@ -229,6 +250,11 @@ def _isk_b(VC, SC, MB, LB, AH, AL, T_SLOT, T_N, T_POS, W, SH, sc_s, sc_p, sc_h, 
         d = tl.arange(0, D)
         rid = (t * tl.num_programs(1) + kh) * R + r
         m = tl.load(MB + rid, mask=valid, other=0)
+        if Q8:
+            row0 = tl.load(T_ROW + t)
+            esh = SH - tl.load(QE + (row0 + r // G) * NHQ + kh * G + r % G, mask=valid, other=0)
+        else:
+            esh = tl.zeros([R], tl.int32) + SH
         vb = VC + slot * sc_s + kh * sc_h
         sbase = SC + rid[:, None] * LMAX
         l = tl.zeros([R], tl.int32)
@@ -242,7 +268,8 @@ def _isk_b(VC, SC, MB, LB, AH, AL, T_SLOT, T_N, T_POS, W, SH, sc_s, sc_p, sc_h, 
                 ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
             s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
             hid = s == -2147483647
-            dd = (m[:, None] - tl.where(hid, m[:, None], s)) >> SH
+            xd = m[:, None] - tl.where(hid, m[:, None], s)
+            dd = tl.where(esh[:, None] >= 0, xd >> tl.maximum(esh, 0)[:, None], xd << tl.maximum(-esh, 0)[:, None])
             e = dd >> 6
             f = dd & 63
             y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
@@ -280,7 +307,7 @@ def _isk_c(LB, AH, AL, O, T_ROW, T_N, OSH, so_m, so_h, G: tl.constexpr, QT: tl.c
     tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn_split(qh, ql, kc, vc, tiles, sh, osh, G, qt, poly, W=0, nsink=4, ring=0, BN=64, CH=32, scratch=None, warps=4, stages=3):
+def iattn_split(qh, ql, kc, vc, tiles, sh, osh, G, qt, poly, W=0, nsink=4, ring=0, BN=64, CH=32, scratch=None, warps=4, stages=3, qe=None):
     """Same integers as iattn(..., poly=poly) for any CH (key blocks per program); grid (tiles, KV heads, chunks)."""
     T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
     L = kc.shape[1]
@@ -295,8 +322,9 @@ def iattn_split(qh, ql, kc, vc, tiles, sh, osh, G, qt, poly, W=0, nsink=4, ring=
     o = torch.zeros(qh.shape[0], qh.shape[1] * D, dtype=torch.int32, device=dev)
     _isk_a[(T, NKV, S)](qh, ql, kc, sc, mb, tiles[0], tiles[1], tiles[2], tiles[3], W, qh.stride(0), qh.stride(1),
                         kc.stride(0), kc.stride(1), kc.stride(2), LMAX, G=G, QT=qt, D=D, BN=BN, NSINK=nsink, CH=CH, RING=ring,
-                        num_warps=warps, num_stages=stages)
+                        Q8=int(qe is not None), num_warps=warps, num_stages=stages)
     _isk_b[(T, NKV, S)](vc, sc, mb, lb, ahb, alb, tiles[0], tiles[2], tiles[3], W, sh, kc.stride(0), kc.stride(1), kc.stride(2),
-                        LMAX, poly[0], poly[1], poly[2], G=G, QT=qt, D=D, BN=BN, CH=CH, RING=ring, num_warps=warps, num_stages=stages)
+                        LMAX, poly[0], poly[1], poly[2], G=G, QT=qt, D=D, BN=BN, CH=CH, RING=ring, Q8=int(qe is not None),
+                        QE=qe if qe is not None else mb, T_ROW=tiles[1], NHQ=qh.shape[1], num_warps=warps, num_stages=stages)
     _isk_c[(T, NKV)](lb, ahb, alb, o, tiles[1], tiles[2], osh, o.stride(0), D, G=G, QT=qt, D=D)
     return o
