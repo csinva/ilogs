@@ -4,6 +4,7 @@ Written 2026-12-08 ET by a data agent for ilogs-main. Status: audit, nothing add
 
 **Summary.** I audited 29 candidate sources of classic system and application logs. For the 11 already on disk or small enough to fetch, I measured Qwen3 bytes per token and the overlap with the eval sets. 8 sources are recommended, all CC-BY-4.0, CC0, MIT, Apache-2.0 or an explicit "freely redistributed" grant. Together they hold about 4 x 10^11 Qwen3 tokens, mostly Hadoop (204B), pkgforge (180B) and OpenStack (16B). A v14-size heal (4B tokens) would use only about 0.2B of that. Volume is not what the current training group lacks. It lacks plain-text system logs: its 13 sources (60B tokens) are mostly JSON microservice traces and honeypot payloads. So the proposal is to raise the syslog share from 10% to 14% and spread it over 21 sources. Each new source would then get about 27M tokens. Preprocessing would cost about 1 CPU node-hour.
 
+- **Update (2026-12-08, [Sec. 8](#8-decision-and-build-2026-12-08-approved-by-ilogs-main)).** ilogs-main approved 6 of the 8 sources: clp_hadoop_part1 is excluded to keep the HDFS benchmark clean, and NASA / ClarkNet await the user. 4 of the 6 are built and tokenized (full Qwen3, `tokens/qwen3_min_tokonly`): 2.12B training tokens in all. The strict eval filter dropped 116 documents. Mix v3 sets syslog to 14% and agent to 31%. CAM-LDS and Multi-source wait on Zenodo's 403.
 - **Loghub, Loghub-2.0 and their Hugging Face re-uploads: excluded.** The LICENSE says "freely available for research or academic work". The Zenodo record is tagged CC-BY-4.0, but the same text restricts it, and Loghub is the source of the report 01 benchmark files.
 - **Overlap.** The 32-token window fingerprints of every measured sample were compared with the report 01 eval files and the frozen `heldout_syslog` documents. Four sources had hits: beats_fixtures (OpenSSH_2k: 13; attackmate_robotdog: 26), witfoo_syslog (otrf_security: 41), pkgforge_logs (logdx_ci: 9) and security_small. All others had none. The existing strict build filter (`eval_overlap`, MIN_HITS = 1) drops such documents.
 - **Two build bugs explain why sources already on disk never reached training.** `build.py` produced 0 sessions from clp_openstack and clp_mongodb, because member names like `x.log.2016-05-08-0` end in a date, which is not in `TEXT_EXT`. It also produced 0 sessions from pkgforge_logs, because py7zr 1.x has no `readall`, and some pkgforge `.xz` files are really 7z archives.
@@ -128,7 +129,46 @@ Written 2026-12-08 ET by a data agent for ilogs-main. Status: audit, nothing add
 4. LANL 2015 / 2017 (CC0) and Zanbil (CC0) need an email or guestbook form at download. Do you want to fill these in? I did not.
 5. CAM-LDS download (7.4 GB) is within budget. It is blocked only by Zenodo's rate limit today.
 
+## 8. Decision and build (2026-12-08, approved by ilogs-main)
+
+- **Approved for training** (`heldout_eval.SYSLOG_TRAIN_R7`): clp_openstack, pkgforge_logs, CAM-LDS (without `audit.log` and the AttackMate files), Multi-source OpenStack, witfoo_syslog, and the beats Filebeat test logs (outside x-pack, without the auditd module).
+- **Not trained on:**
+  - **clp_hadoop_part1** is excluded to keep report 01's HDFS benchmark (`HDFS_2k`) clean.
+  - **NASA-HTTP / ClarkNet** await the user's decision on the "freely redistributed" grant.
+  - LANL and Zanbil: no download forms were submitted.
+  - The "maybe" rows of [Table 1](#tab-1).
+- **Zenodo** returned 403 to a plain client on every retry this afternoon (2026-12-08). So CAM-LDS and Multi-source OpenStack are in the list but not built yet. `mix.py` skips a listed source that has no tokens.
+- **Changes to `build.py`, all opt-in per source:**
+  - rotated log names (`x.log.<date>`) count as text (`ROTATED_SOURCES`);
+  - py7zr 1.x is supported, and `.xz` files with 7z magic are read as 7z archives;
+  - per-source caps (`SOURCE_CAP`): text bytes per source, 4 MB per archive member, and a seeded file subset;
+  - `__MACOSX/` is skipped;
+  - members are skipped per source (`MEMBER_SKIP`);
+  - a strict eval filter runs at build time (`XF_SOURCES`, `syslog_xfilter`). It matches against every report 01 eval file (including the Loghub `Apache_2k`, `HDFS_2k`, `Linux_2k`, `OpenSSH_2k`), heldout code, heldout_json (MongoDB samples) and the 43 frozen heldout_syslog documents (`general2.syslog_eval`). A document is dropped when it has a matched hash found in at most 20 documents of its source (the `eval_overlap` rule).
+- **Regression check** (job 2666098). `clp_spark_events` and `azure_sentinel_samples` were rebuilt with the new `build.py` into a scratch directory. Both are identical to the stored shards: 6,505 and 1,999 (session_id, text sha1) pairs, 0 differences (`results/syslog_build/regression.json`).
+- **Tokens and filter** (full Qwen3 tokenizer, `tokens/qwen3_min_tokonly`, the usual 0.5% validation split by sha1): see [Table 3](#tab-3).
+
+<a id="tab-3"></a>**Table 3.** Round 7 sources as built. Tokens are Qwen3 tokens of the minified text. "Dropped" counts the documents removed by the strict eval filter, with the eval target the dropped documents matched. "Kept with boilerplate hits" counts the documents whose only matches are hashes found in more than 20 documents of the source. These are kept, as in `eval_overlap.py`. Source: `results/syslog_build/<src>.json` and `tokens.json`.
+
+| Source | Docs kept | Train tokens | Val tokens (docs) | bytes/tok | Dropped (targets) | Kept with boilerplate hits |
+|---|---|---|---|---|---|---|
+| clp_openstack | 711 | 983.3M | 9.2M (6) | 2.22 | 0 | 0 |
+| pkgforge_logs | 2,866 | 1,007.4M | 3.7M (11) | 1.79 | 0 | 1,327 (13 hashes: cowrie_honeypot 1,308 docs, logdx_ci 178) |
+| witfoo_syslog | 155,190 | 127.2M (2,928 secret-flagged docs excluded) | 0.8M (802) | 2.57 | 114 (attackmate_robotdog 57, otrf_security 36, cowrie_honeypot 12, elastic_examples_logs 9) | 7,014 (94 hashes: otrf_security 5,820, cowrie_honeypot 1,137, attackmate_robotdog 57) |
+| beats_fixtures | 147 | 1.4M | 0 | 2.45 | 2 (OpenSSH_2k 1, cowrie_honeypot 1) | 0 |
+| cam_lds, multisource_openstack | - | - | - | - | not built (Zenodo 403) | - |
+
+- **Post-check on the tokens** (job 2666137, `syslog_candidates.py --post-check`). Every tokenized document was matched against the same fingerprints: 0 documents with a rare hit remain in any of the 4 sources (`results/syslog_build/<src>_tokens_check.json`).
+  - The boilerplate hits in [Table 3](#tab-3) are common lines: Windows event templates for otrf_security, and shell or build lines for cowrie_honeypot.
+  - Training on them may lower the held-out bits on those templates somewhat.
+  - Dropping every document with any hit would cost 46% of pkgforge_logs and 4.5% of witfoo_syslog. This is a decision for ilogs-main.
+- **Mix v3** (`python -m ilogs.finetune.mix --tokens 4e9 --version v3`; v2 output unchanged, compared byte for byte):
+  - domains: agent 1,240M (31%), prose 800M (20%), code 600M (15%), structured 400M (10%), syslog 560M (14%), multilingual 400M (10%);
+  - syslog is water-filled over 17 sources: edr_telemetry 28.5M (used whole), beats_fixtures 1.4M (whole), and 35.3M for each of the other 15, including clp_openstack, pkgforge_logs and witfoo_syslog;
+  - once CAM-LDS and Multi-source are built, 19 sources share the 560M (about 31M each).
+- **Cost:** build + tokenize job 2666098 ran 55 min with 96 CPUs on one node, about 0.55 node-hours of a 176-CPU node. That includes the regression rebuild and computing the eval fingerprints once. The post-check (job 2666137) ran 4 small tasks of under 2 min each.
+
 <details><summary>Reproducibility</summary>
 
-Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, audit classic system-log datasets for the ilogs training mix without changing it. Read `data/agent_logs/licenses.py` (PERMISSIVE), `catalog.py` (R6, TOKENIZER_ONLY), `ilogs/finetune/heldout_eval.py` (SYSLOG, SYSLOG_TRAIN), `mix.py` and `data.py` (TOKONLY, check_no_wikipedia), and `data/benchmarks/datasets.py` (report 01 Loghub files). Download small public candidates into `/data20/chandan.singh/data/agent_logs/raw_syslog_candidates/<source>/`: the ITA NASA-HTTP and ClarkNet traces (`ftp://ita.ee.lbl.gov/traces/`), and a sparse checkout of elastic/beats `filebeat/module/*/*/test`. Run `sbatch reports/slurm_scripts/il02_syslog_candidates.sbatch` (P4, CPU, array 0-10; `data/agent_logs/syslog_candidates.py --source <name>`), then `.venv/bin/python data/agent_logs/syslog_candidates.py --merge`. Check each licence on its Zenodo record, Hugging Face card, GitHub LICENSE or data page, and rank the sources by licence, variety, realism and overlap with the eval sets. Print no log text."
+Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, audit classic system-log datasets for the ilogs training mix without changing it. Read `data/agent_logs/licenses.py` (PERMISSIVE), `catalog.py` (R6, TOKENIZER_ONLY), `ilogs/finetune/heldout_eval.py` (SYSLOG, SYSLOG_TRAIN), `mix.py` and `data.py` (TOKONLY, check_no_wikipedia), and `data/benchmarks/datasets.py` (report 01 Loghub files). Download small public candidates into `/data20/chandan.singh/data/agent_logs/raw_syslog_candidates/<source>/`: the ITA NASA-HTTP and ClarkNet traces (`ftp://ita.ee.lbl.gov/traces/`), and a sparse checkout of elastic/beats `filebeat/module/*/*/test`. Run `sbatch reports/slurm_scripts/il02_syslog_candidates.sbatch` (P4, CPU, array 0-10; `data/agent_logs/syslog_candidates.py --source <name>`), then `.venv/bin/python data/agent_logs/syslog_candidates.py --merge`. Check each licence on its Zenodo record, Hugging Face card, GitHub LICENSE or data page, and rank the sources by licence, variety, realism and overlap with the eval sets. Print no log text." Build step (Sec. 8): "Then add the approved sources (`heldout_eval.SYSLOG_TRAIN_R7`, `catalog.R7`), and run `sbatch reports/slurm_scripts/il02_syslog_build.sbatch`. It runs a regression rebuild of clp_spark_events and azure_sentinel_samples, then `build.py` with `SOURCE_CAP` / `ROTATED_SOURCES` / `MEMBER_SKIP` / `XF_SOURCES`, then `ilogs.finetune.prepare`, then `mix --version v3 --tokens 4e9`. After that, run `syslog_candidates.py --post-check <src>` for each new source."
 </details>

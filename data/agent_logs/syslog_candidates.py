@@ -187,14 +187,74 @@ def tokenized_pass(name):
     return inv, ids
 
 
+def compare_build(a, b):
+    """Regression check of a build.py change: (session_id, sha1 of text) sets of two session directories of one source."""
+    import pyarrow.parquet as pq
+    def rows(d):
+        out = set()
+        for f in sorted(Path(d).glob("part-*.parquet")):
+            t = pq.read_table(f, columns=["session_id", "text"])
+            out |= {(i, hashlib.sha1(x.encode()).hexdigest()) for i, x in zip(t.column("session_id").to_pylist(), t.column("text").to_pylist())}
+        return out
+    ra, rb = rows(a), rows(b)
+    r = dict(a=str(a), b=str(b), docs_a=len(ra), docs_b=len(rb), only_a=len(ra - rb), only_b=len(rb - ra), identical=ra == rb,
+             digest=hashlib.sha1("".join(sorted(h for _, h in ra)).encode()).hexdigest())
+    print(json.dumps(r))
+    return r
+
+
+def post_check(src):
+    """After build + prepare: match every document's sampled 32-token windows (tokens/qwen3_min_tokonly/<src>) against the
+    build filter's fingerprints (general2.syslog_eval cache): documents with any hit per target, and how many of the matched
+    hashes are rare (in at most 20 documents). Writes results/syslog_build/<src>_tokens_check.json; no text."""
+    import eval_overlap as E
+    z = np.load(DATA / "syslog_eval_fp.npz")
+    names = [str(n) for n in z["names"]]
+    allh = np.unique(np.concatenate([z[f"t{i}"] for i in range(len(names))]))
+    hit_docs, dfc = [], collections.Counter()
+    for f in sorted(glob.glob(str(TOKONLY / src / "part-*.docs.npy"))):
+        d = np.load(f); t = np.memmap(f.replace(".docs.npy", ".bin"), dtype=np.uint32, mode="r")
+        for r in d:
+            h = E.fingerprints(np.asarray(t[r["offset"]:r["offset"] + r["ntok"]]))[1]
+            i = np.minimum(np.searchsorted(allh, h), len(allh) - 1)  # allh is sorted unique
+            m = set(h[allh[i] == h].tolist())
+            if m:
+                hit_docs.append(m); dfc.update(m)
+    matched = np.array(sorted(dfc), np.uint64)
+    owner = collections.defaultdict(set)  # matched hash -> targets
+    for i, n in enumerate(names):
+        for h in np.intersect1d(z[f"t{i}"], matched).tolist():
+            owner[h].add(n)
+    per = collections.Counter()
+    for m in hit_docs:
+        per.update({n for h in m for n in owner[h]})
+    r = dict(source=src, docs_with_hit=len(hit_docs), matched_hashes=len(dfc), rare_hashes=sum(1 for c in dfc.values() if c <= 20),
+             docs_with_rare_hit=sum(1 for m in hit_docs if any(dfc[h] <= 20 for h in m)), docs_by_target=dict(per.most_common()))
+    out = HERE / "results" / "syslog_build" / f"{src}_tokens_check.json"
+    out.write_text(json.dumps(r, indent=1) + "\n")
+    print(json.dumps(r))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source")
     ap.add_argument("--merge", action="store_true")
+    ap.add_argument("--post-check", metavar="SRC", help="token-level eval match of a built source (after prepare)")
+    ap.add_argument("--compare-build", nargs=2, metavar=("DIR_A", "DIR_B"), help="regression check of two session dirs")
     ap.add_argument("--max-files", type=int, help="seeded subset of input files (raw size scaled by compressed bytes)")
     a = ap.parse_args()
     if a.merge:
         return merge()
+    if a.post_check:
+        return post_check(a.post_check)
+    if a.compare_build:
+        r = compare_build(*a.compare_build)
+        out = HERE / "results" / "syslog_build" / "regression.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        old = json.loads(out.read_text()) if out.exists() else {}
+        old[Path(a.compare_build[0]).name] = r
+        out.write_text(json.dumps(old, indent=1) + "\n")
+        return
     import eval_overlap as E
     RES.mkdir(parents=True, exist_ok=True)
     tok = tokenizer()

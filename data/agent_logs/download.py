@@ -8,9 +8,9 @@ import argparse, json, os, re, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import catalog  # noqa: E402  (round 5 / 6 sources: catalog.R5, catalog.R6)
+import catalog  # noqa: E402  (round 5 / 6 / 7 sources: catalog.R5, catalog.R6, catalog.R7)
 import general2 as G2  # noqa: E402  (catalog.GENERAL2: stackv2 shards, FineWeb-2 languages)
-ROUNDS = {**catalog.R5, **catalog.R6}
+ROUNDS = {**catalog.R5, **catalog.R6, **catalog.R7}
 
 RAW = Path("/data20/chandan.singh/data/agent_logs/raw")
 
