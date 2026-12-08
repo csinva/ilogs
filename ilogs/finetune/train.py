@@ -58,6 +58,9 @@ def flops_per_token(c, r, full=False, teacher_layers=0):
     per_layer = sum(i * o for i, o in shapes)
     lin = nl * per_layer
     lora = nl * sum(r * (i + o) for i, o in shapes)
+    for n in c.get("ilogs_kv_heads") or []:  # per-layer KV heads: that layer's k / v projections
+        lin += 2 * d * (n - nkv) * hd
+        lora += 2 * r * (n - nkv) * hd
     fpt = (6 if full else 4) * lin + 6 * lora + 4 * V * d + (2 * teacher_layers * per_layer + 2 * V * d if teacher_layers else 0)
     return fpt, 12 * nh * hd * nl + 4 * nh * hd * teacher_layers
 

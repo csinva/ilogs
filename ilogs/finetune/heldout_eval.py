@@ -512,7 +512,7 @@ def main():
             return dict(bpb=round(b / nb, 5), bpb_copies=round((b + 8 * cb) / nb, 5), bits_per_token=round(b / nt, 5), tokens=nt,
                         bytes=nb, copy_bytes=cb, docs=sum(r["docs"] for r in rs),
                         **(dict(kl_ref_bits_per_token=round(sum(r["kl"] for r in rs) / nt, 5)) if ref is not None else {}))
-        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(stride=model.stride, stride_near=model.stride_near) if getattr(model, "stride", 0) else {}), **(dict(qk_dims=a.qk_dims) if a.qk_dims else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
+        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(stride=model.stride, stride_near=model.stride_near) if getattr(model, "stride", 0) else {}), **(dict(qk_dims=a.qk_dims) if a.qk_dims else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"], **(dict(kv_heads_per_layer=model.config["ilogs_kv_heads"]) if model.config.get("ilogs_kv_heads") else {}),
                    evaluated=now(), seconds=round(time.time() - t0),
                    sets_file=str(SETS.relative_to(REPO)) if SETS.is_relative_to(REPO) else str(SETS), sets_sha1=hashlib.sha1(SETS.read_bytes()).hexdigest()[:12], sets={}, secondary={})
         for sname in sets["sets"]:

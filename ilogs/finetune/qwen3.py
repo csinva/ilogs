@@ -213,9 +213,12 @@ def rope(x, cos, sin):  # x [..., T, H, D] layout given by caller; cos/sin broad
 
 
 class Layer(nn.Module):
-    def __init__(self, c, r, alpha, attn):
+    def __init__(self, c, r, alpha, attn, nkv=None):
+        """nkv: this layer's KV heads (config "ilogs_kv_heads"[layer]; default num_key_value_heads). nh / nkv query heads share one."""
         super().__init__()
-        d, hd, nh, nkv, ff = c["hidden_size"], c["head_dim"], c["num_attention_heads"], c["num_key_value_heads"], c["intermediate_size"]
+        d, hd, nh, ff = c["hidden_size"], c["head_dim"], c["num_attention_heads"], c["intermediate_size"]
+        nkv = c["num_key_value_heads"] if nkv is None else int(nkv)
+        assert nh % nkv == 0, (nh, nkv)
         self.nh, self.nkv, self.hd, self.attn = nh, nkv, hd, attn
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
@@ -284,7 +287,9 @@ class Qwen3LoRA(nn.Module):
         c = self.config = config
         self.attn = attn
         self.embed = nn.Parameter(torch.empty(c["vocab_size"], c["hidden_size"], dtype=torch.bfloat16), requires_grad=False)
-        self.layers = nn.ModuleList(Layer(c, r, alpha, attn) for _ in range(c["num_hidden_layers"]))
+        kvh = c.get("ilogs_kv_heads")  # per-layer KV heads (one entry per layer of this stack); None: num_key_value_heads everywhere
+        assert kvh is None or len(kvh) == c["num_hidden_layers"], (kvh, c["num_hidden_layers"])
+        self.layers = nn.ModuleList(Layer(c, r, alpha, attn, kvh[i] if kvh else None) for i in range(c["num_hidden_layers"]))
         self.norm = RMSNorm(c["hidden_size"], c["rms_norm_eps"])
         hd = c["head_dim"]
         self.register_buffer("inv_freq", 1.0 / (c["rope_theta"] ** (torch.arange(0, hd, 2).float() / hd)), persistent=False)
@@ -341,6 +346,8 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     keep = list(range(config["num_hidden_layers"])) if keep is None else sorted(keep)
     orig = config.get("ilogs_kept_layers") or list(range(config["num_hidden_layers"]))  # base-model index of each stored layer
     config = dict(config, num_hidden_layers=len(keep), kept_layers=keep, base_layers=[orig[i] for i in keep])
+    if config.get("ilogs_kv_heads"):  # one entry per stored layer -> per kept layer
+        config["ilogs_kv_heads"] = [int(config["ilogs_kv_heads"][i]) for i in keep]
     with torch.device("meta"):
         m = Qwen3LoRA(config, r, alpha, attn)
     m = m.to_empty(device=device)
@@ -433,6 +440,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_kept_layers"] = m.config.get("base_layers", m.config["kept_layers"])
     if m.config.get("ilogs_window"):
         cfg["ilogs_window"] = m.config["ilogs_window"]
+    if m.config.get("ilogs_kv_heads"):  # per-layer KV heads (k_proj / v_proj of layer i have ilogs_kv_heads[i] * head_dim rows); the engine reads it
+        cfg["ilogs_kv_heads"] = [layer.nkv for layer in m.layers]
+    else:
+        cfg.pop("ilogs_kv_heads", None)
     if getattr(m, "stride", 0):
         cfg["ilogs_stride"] = m.stride
         if getattr(m, "stride_near", 0):
