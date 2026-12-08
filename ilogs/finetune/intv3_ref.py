@@ -418,7 +418,7 @@ def evaluate(a):
     cfg = json.loads((Path(a.src) / "config.json").read_text())
     fm = Q.load(a.src, 0, 0, dev, attn="fa4")
     spec = a.qat if a.qat is not None else ",".join(f"{k}={v}" for k, v in cfg.get("ilogs_qat", {}).items())
-    if "e=" in spec:
+    if a.qat is not None and "e=" in spec:  # a checkpoint trained with e=... already stores the rounded embedding
         Q.embed_qat(fm, dict(x.split("=") for x in spec.split(","))["e"])
     sets = json.loads(Path(a.sets).read_text())["sets"]
     res = dict(int_model=a.model, int_sha256=file_sha256(a.model), float_model=a.src, float_qat=spec, docs_per_set=a.docs, segs_per_doc=a.segs,
