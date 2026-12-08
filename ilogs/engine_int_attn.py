@@ -22,8 +22,9 @@ import triton.language as tl
 @triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
-           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0):
-    # PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0):
+    # RECOMP = 1: no score scratch, pass 2 recomputes the scores from K (same integers; for zip tiles, where the scratch of
+    # R rows x keys outweighs a second read of K). PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
     t = tl.program_id(0)
     kh = tl.program_id(1)
     slot = tl.load(T_SLOT + t).to(tl.int64)
@@ -65,7 +66,7 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
         s = tl.where(vis, s, -2147483647)
         m = tl.maximum(m, tl.max(s, 1))
-        if PROBE != 3:
+        if PROBE != 3 and RECOMP == 0:
             tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s, mask=valid[:, None])  # only rows with a query
     l = tl.zeros([R], tl.int32)
     ah = tl.zeros([R, D], tl.int32)
@@ -78,6 +79,13 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
         if PROBE == 3:
             s = tl.zeros([R, BN], tl.int32) + m[:, None]
+        elif RECOMP == 1:
+            k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+            vis = kp[None, :] <= qpos[:, None]
+            if W > 0:
+                vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
+            s = tl.where(vis & valid[:, None], s, -2147483647)
         else:
             s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
         hid = s == -2147483647
@@ -106,18 +114,18 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None):
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0):
     """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
     T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
     L = kc.shape[1]
     LMAX = triton.cdiv(L, BN) * BN
     R = qt * G
-    sc = torch.empty(T * NKV * R * LMAX, dtype=torch.int32, device=qh.device) if scratch is None else scratch
+    sc = (torch.empty(T * NKV * R * LMAX if not recomp else 1, dtype=torch.int32, device=qh.device)) if scratch is None else scratch
     o = torch.zeros(qh.shape[0], qh.shape[1] * D, dtype=torch.int32, device=qh.device)
     _iattn[(T, NKV)](qh, ql, kc, vc, sc, tab, o, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, tab.numel(), osh,
                      qh.stride(0), qh.stride(1), kc.stride(0), kc.stride(1), kc.stride(2), o.stride(0), D, LMAX,
                      G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=warps, num_stages=stages, PROBE=probe,
-                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2])
+                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp))
     return o
 
 

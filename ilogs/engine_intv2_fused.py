@@ -20,6 +20,10 @@ from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, I64
 SATV = 2147483647
 
 
+import os as _os
+QKR_WARPS = int(_os.environ.get("ILOGS_QKR_WARPS", "1"))  # _qkrope works on 64-element vectors: 1 warp
+RECOMP = int(_os.environ.get("ILOGS_IRECOMP", "1"))
+
 @triton.jit
 def _bitlen(v):
     """bits of v >= 0 (int64 scalar)."""
@@ -206,9 +210,10 @@ class IntV2Fast(IntV2Step):
             kc, vc = self.kc[i], self.vc[i]
             _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], qh, ql, kc, vc,
                                      qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                     NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i])
+                                     NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
-            o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY)
+            o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
+                      recomp=RECOMP and qt >= 16)  # zip tiles: recompute scores instead of the scratch (same integers)
             _oreq[(M,)](o, p["ev32"], a8, rs, rs0, N=2048)
             y = self._gemm(p, "o", a8, rs, rs0)
             _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)
