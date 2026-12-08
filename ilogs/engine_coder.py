@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -65,9 +65,16 @@ class EngineCoder(vc.VllmCoder):
         hd = cfg["num_key_value_heads"] * cfg["head_dim"]
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
-        self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
-                               v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows, vocab=self.vocab,
-                               attn_split=attn_split)  # + a scratch slot for padding rows
+        if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
+            import json as _json
+            from . import engine_intv2_coder as _IC
+            self.eng = _IC.IntV2Engine(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
+                                       windows=windows, ring_rows=self.ring_rows)
+            _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
+        else:
+            self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
+                                   v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows, vocab=self.vocab,
+                                   attn_split=attn_split)  # + a scratch slot for padding rows
         # unzip tile: the engine's qdec positions, or the slot's token plus its drafts; at most 32 rows (zip's MMA class)
         self.qt = max(self.eng.qdec, self.spec + 1)
         if self.qt * self.eng.G > 32:
@@ -85,7 +92,9 @@ class EngineCoder(vc.VllmCoder):
             self.head = EngineHead(draft_head, self.eng.embed, self.slots + 1)
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
-        if kv != "bf16":
+        if int_model:
+            self.config["int"] = "v2:" + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+        elif kv != "bf16":
             self.config["kv"] = kv
         if self.vocab:
             self.config["vocab"] = self.vocab

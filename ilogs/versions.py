@@ -129,6 +129,18 @@ VERSIONS = {
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0, kv="fp8", fuse=True, split_gemm=True,
                                      kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=32768),
+    # ilogs-gpu-v12 (2026-12-08): the integer version. ilogs-int-v2-l20h = ilogs-lm-0.04h healed 5,000 more steps with
+    # integer QAT (int8 K/V on a static grid, int8 GEMM inputs, q as int16) and converted by ilogs/finetune/intv2_ref.py to
+    # the ilogs-int-v2 format: every operation of the model and of the CDF is integer arithmetic, so the coded bits are the
+    # same on any device. Run by the CUDA int-v2 engine (ilogs/engine_intv2*.py, EngineCoder int_model=); config.json and
+    # the tokenizer come from ilogs-lm-0.04h. Against v11 in the same job (results/v12_int, 1 MB parts at 8,192): ratio
+    # -0.07% enwik8, +0.04% PairLogs, -0.01% held-out code; unzip 1.11-1.19x and zip 1.45-1.53x v11's time on the H100.
+    # Exact: the CUDA engine equals the int64 reference; zipped on the H100 and unzipped on a MacBook CPU
+    # (data/benchmarks/intv2_xdevice.py), the tokens come back identical. Segment 8,192 until longer segments are benched.
+    "ilogs-gpu-v12": dict(kind="engine", model="/data20/chandan.singh/models/ilogs-lm-0.04h",
+                          coder=dict(segment=8192, int_model="/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors",
+                                     zip_rows=2048, kv_gb=40.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=8192),
 }
 
 
