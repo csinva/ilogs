@@ -76,7 +76,7 @@ SATV_ = tl.constexpr(SATV)
 
 @triton.jit
 def _qkrope(QKV, POS, SLOT, COS, SIN, GQ, GK, QH, QL, KC, VC, sqkv, sc_s, sc_p, sc_h, mq, shq, mk, shk,
-            NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr):
+            NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, RING=0):
     row = tl.program_id(0).to(tl.int64)
     h = tl.program_id(1)
     HALF: tl.constexpr = D // 2
@@ -86,9 +86,12 @@ def _qkrope(QKV, POS, SLOT, COS, SIN, GQ, GK, QH, QL, KC, VC, sqkv, sc_s, sc_p, 
     b = tl.load(base + HALF + j).to(tl.int64)
     pos = tl.load(POS + row).to(tl.int64)
     slot = tl.load(SLOT + row).to(tl.int64)
+    cp = pos
+    if RING > 0:  # ring cache of a windowed layer: block 0 (the sinks) then a ring of RING positions (as engine._qk_rope_cache)
+        cp = tl.where(pos < 64, pos, 64 + (pos - 64) % RING)
     if h >= NH + NKV:  # v: clamp the qkv v columns into the cache
         kh = h - NH - NKV
-        dst = VC + slot * sc_s + pos * sc_p + kh * sc_h
+        dst = VC + slot * sc_s + cp * sc_p + kh * sc_h
         tl.store(dst + j, tl.minimum(tl.maximum(a, -127), 127).to(tl.int8))
         tl.store(dst + HALF + j, tl.minimum(tl.maximum(b, -127), 127).to(tl.int8))
     else:
@@ -130,7 +133,7 @@ def _qkrope(QKV, POS, SLOT, COS, SIN, GQ, GK, QH, QL, KC, VC, sqkv, sc_s, sc_p, 
             kh = h - NH
             y1 = tl.minimum(tl.maximum(y1, -127), 127)
             y2 = tl.minimum(tl.maximum(y2, -127), 127)
-            dst = KC + slot * sc_s + pos * sc_p + kh * sc_h
+            dst = KC + slot * sc_s + cp * sc_p + kh * sc_h
             tl.store(dst + j, y1.to(tl.int8))
             tl.store(dst + HALF + j, y2.to(tl.int8))
 
@@ -163,8 +166,13 @@ def _silureq(GU, SIG, D8, RS, RS0, N: tl.constexpr, BLOCK: tl.constexpr):
 
 
 class IntV2Fast(IntV2Step):
-    def __init__(self, path, slots, max_len, qt=16):
-        super().__init__(path, slots, max_len, qt)
+    def __init__(self, path, slots, max_len, qt=16, ring=None):
+        nl = len(ring) if ring else None
+        self.ring = list(ring) if ring else None
+        # windowed layers with a ring keep block 0 plus RING positions; the others max_len
+        super().__init__(path, slots, max_len, qt, lens=[64 + r if r else max_len for r in ring] if ring else None)
+        self.ring = self.ring or [0] * len(self.layers)
+        assert nl is None or nl == len(self.layers)
         self.gcfg = (32, 64, 128)
         self.emb32 = self.emb.to(torch.int32).contiguous()
         self.cos32 = self.cos.to(torch.int32).contiguous()
@@ -198,9 +206,9 @@ class IntV2Fast(IntV2Step):
             kc, vc = self.kc[i], self.vc[i]
             _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], qh, ql, kc, vc,
                                      qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                     NH=H, NKV=HK, D=HD, TQ_=TQ)
+                                     NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i])
             W, ns = (win if win is not None else (0, 4))
-            o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, poly=POLY)
+            o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY)
             _oreq[(M,)](o, p["ev32"], a8, rs, rs0, N=2048)
             y = self._gemm(p, "o", a8, rs, rs0)
             _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)

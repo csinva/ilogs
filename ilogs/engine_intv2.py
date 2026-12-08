@@ -79,10 +79,11 @@ class IntV2Step(IntV2Cuda):
     first, then it attends to every earlier position of its slot. Same integers as IntV2.forward for any split of a row into
     calls (zip prefill, one-token unzip steps)."""
 
-    def __init__(self, path, slots, max_len, qt=16):
+    def __init__(self, path, slots, max_len, qt=16, lens=None):
         super().__init__(path, qt)
-        self.kc = [torch.zeros(slots, max_len, HK, HD, dtype=torch.int8, device="cuda") for _ in self.layers]
-        self.vc = [torch.zeros(slots, max_len, HK, HD, dtype=torch.int8, device="cuda") for _ in self.layers]
+        lens = lens or [max_len] * len(self.layers)
+        self.kc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
+        self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
 
     def qk_rows(self, raw, G, m, sh, lim, pos):
         """As IntV2.qk for rows at positions pos: raw [M, heads, 128]."""
