@@ -158,11 +158,15 @@ def cmd_cross(a):
     res = json.load(open(fn)) if os.path.exists(fn) else {}
     model = None
     for src in sorted(os.listdir(RES)):
-        if src == me or not os.path.isdir(os.path.join(RES, src, "ilx")):
+        if src == me or not os.path.isdir(os.path.join(RES, src, "ilx")) or (a.src and a.src not in src):
             continue
         for s in sorted(os.listdir(os.path.join(RES, src, "ilx"))):
+            if s not in a.sets:
+                continue
             texts = D.texts(s)
             for Sd in sorted(os.listdir(os.path.join(RES, src, "ilx", s))):
+                if int(Sd[1:]) not in a.S:
+                    continue
                 key = f"{src}/{s}/{Sd}"
                 if key in res and not a.force:
                     continue
@@ -174,9 +178,12 @@ def cmd_cross(a):
                 if not identical or a.decode_all:
                     model = model or load_model(a.device)
                     t0 = time.time()
-                    outs = xzip.decompress_many(theirs, model, a.unzip_batch)
-                    r.update(decoded_here=True, unzip_s=time.time() - t0,
-                             roundtrip=all(o == texts[n] for n, o in zip(names, outs)))
+                    try:
+                        outs = xzip.decompress_many(theirs, model, a.unzip_batch)
+                        r.update(decoded_here=True, unzip_s=time.time() - t0,
+                                 roundtrip=all(o == texts[n] for n, o in zip(names, outs)))
+                    except ValueError as e:                   # v2 containers raise on any mismatch
+                        r.update(decoded_here=True, roundtrip=False, error=f"{type(e).__name__}: {e}"[:300])
                 res[key] = r
                 print(key, r, flush=True)
                 json.dump(res, open(fn, "w"), indent=1)
@@ -194,6 +201,7 @@ if __name__ == "__main__":
     ap.add_argument("--tag", default="", help="result dir suffix: bench/<machine>_<device>_<tag>")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--decode-all", action="store_true", help="cross: also decode containers identical to ours")
+    ap.add_argument("--src", default="", help="cross: only result dirs whose name contains this (e.g. _v10)")
     a = ap.parse_args()
     if a.device == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = False

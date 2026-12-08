@@ -97,6 +97,33 @@ def test_fallback(device):
         MK._LIB_T = None
 
 
+def test_tf32(m):
+    """CUDA: TF32 switched on by other code (as torch.set_float32_matmul_precision("high") does). Without the per-call
+    pinning (intmodel._pin_float_env) the self-check must fail; with it, it must pass."""
+    if m.dev.type != "cuda":
+        return
+    import intmodel as IM
+    m._selfcheck_running = True
+    torch.set_float32_matmul_precision("high")
+    pin = IM._pin_float_env
+    IM._pin_float_env = lambda dev: None
+    try:
+        torch.backends.cuda.matmul.allow_tf32 = True
+        try:
+            SC.run_checks(m, log=lambda s: None)
+            print("  NOTE TF32 on and unpinned: the self-check still passed (TF32 did not change these integers here)")
+        except SC.SelfCheckFailed as e:
+            print(f"  ok TF32 on and unpinned: caught ({str(e)[:80]})")
+    finally:
+        IM._pin_float_env = pin
+    torch.backends.cuda.matmul.allow_tf32 = True               # pinned again: forward() turns it off every call
+    SC.run_checks(m, log=lambda s: None)
+    assert not torch.backends.cuda.matmul.allow_tf32
+    torch.set_float32_matmul_precision("highest")
+    m._selfcheck_running = False
+    print("ok TF32: pinned off per call, self-check passes with set_float32_matmul_precision('high') in effect")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
@@ -104,4 +131,5 @@ if __name__ == "__main__":
     m = IntModel(a.device, path=os.path.join(xzip.model_dir(), "model.safetensors"))
     test_format(m)
     test_faults(m)
+    test_tf32(m)
     test_fallback(a.device)

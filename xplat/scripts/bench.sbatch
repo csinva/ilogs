@@ -3,6 +3,8 @@
 #   sbatch --export=ALL,DEV=cuda xplat/scripts/bench.sbatch
 #   sbatch --export=ALL,DEV=cpu --gres=gpu:0 --cpus-per-task=16 --job-name=il03-bench-cpu --time=06:00:00 xplat/scripts/bench.sbatch
 # STEPS (default "env run cross") selects the bench_xplat.py subcommands; ARGS is appended to each (e.g. "--S 256 512").
+# PRE: commands run first in the repo (e.g. "python3 xplat/selfcheck.py --device cuda --force"). XPLAT_CACHE is
+# job-local (the container's home may not be writable), so the self-check runs in every job.
 # Results: xplat/results/bench/linux_$DEV/. CPU at 16 cores is slow (loghub-10k S=512 unzip 3,045 s): use 64.
 #SBATCH --job-name=il03-bench-cuda
 #SBATCH --partition=P4
@@ -25,4 +27,4 @@ enroot create -n "$C" "$SQSH"
 RUN=""
 for s in $STEPS; do RUN="$RUN python3 xplat/bench_xplat.py $s --machine linux --device $DEV ${ARGS:-} &&"; done
 enroot start --rw --rc /data19/chengchengpei/enroot_exec.rc --env NVIDIA_VISIBLE_DEVICES=all --mount /data20:/data20 "$C" \
-  bash -c "cd /data20/chandan.singh/worktrees/ilogs-xplat && export ILOGS_INT_MODEL=/data20/chandan.singh/models/ilogs-int-v1 OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK && nproc && $RUN true"
+  bash -c "cd /data20/chandan.singh/worktrees/ilogs-xplat && export ILOGS_INT_MODEL=/data20/chandan.singh/models/ilogs-int-v1 OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK XPLAT_CACHE=$L/xcache && nproc && python3 -c 'import torch, tokenizers, platform; print(\"torch\", torch.__version__, \"tokenizers\", tokenizers.__version__, platform.python_version())' && ${PRE:-true} && $RUN true"
