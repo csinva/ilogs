@@ -1,0 +1,34 @@
+{
+ "exact": [
+  {
+   "W": 0,
+   "rows": 2027,
+   "zip_vs_unzip_rows_differing": 0,
+   "ref_mismatches": 0,
+   "out_absmax": 16256
+  },
+  {
+   "W": 1024,
+   "rows": 2027,
+   "zip_vs_unzip_rows_differing": 0,
+   "ref_mismatches": 0,
+   "out_absmax": 16256
+  }
+ ],
+ "timing": [
+  {
+   "slots": 265,
+   "P": 8192,
+   "int_ms": 2.8367040157318115,
+   "fp8_ms": 1.3776639699935913,
+   "ratio": 2.059068159955586
+  },
+  {
+   "slots": 64,
+   "P": 32768,
+   "int_ms": 3.3800320625305176,
+   "fp8_ms": 1.8078720569610596,
+   "ratio": 1.8696190637584047
+  }
+ ]
+}
