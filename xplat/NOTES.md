@@ -458,6 +458,40 @@ target (serial per-row reductions: hence the threads-per-row variants).
 **Next (Mac GPU):** the NT A/B above; then bench `--tag v8` on power (expect sha equal to v7) and Fig. 2/Table 8;
 then prefill q/k/v pieces straight from qkv_fused_h (7i step 2).
 
+## 7k. Mac speed loop with Fable critiques, 2026-12-08 (commits d77c665 .. cf39d91 + probes)
+
+User: "Stay on an iterative loop of improving zip/unzip ... sync your implementation to be closer to [ilogs-main]
+... Have Fable critique and brainstorm after each round ... focusing on the Mac". Every change below: same logits
+(87f026f5) and bounds (fd5e02b4) hashes, test_int tests, test_kernels; timings are interleaved A/B (the Mac drifts
+10-20% over a session).
+
+| Commit | Change | Effect |
+|---|---|---|
+| d77c665 | unzip lockstep cap 128 -> 512 segments | 215 segments 6.37 -> 5.11 s |
+| 5acf6e1 | acc_fix sums split-K partials in int32; prefill epilogues 256 threads/row | B=21 step 7.64 -> 7.51 ms; prefill ~3% |
+| 8374074 | decode attention skips V rows with P = 0 in both q heads | LogHub S=1024 unzip 9.0 -> 8.7 s |
+| cbfebe8 | decode qkv / gu GEMMs split K in 2 (KS_WIDE) | B=21 7.57 -> 7.38 ms |
+| 6598f90 | prefill P.V GEMM tiles 32x64 on 2 simdgroups | P.V 5.24 -> 4.78 ms/layer (B=21 T=1024) |
+| aef2021 | prefill int8 score GEMM tiles 32x32 on 2 simdgroups | score 3.88 -> 3.50; attention_ph 14.0 -> 13.2 ms/layer |
+| a862584 | tests: split-K GEMM + epilogues (ks 1-8), decode V skip | 25.5M values; clamp lists compared as sets (atomic order) |
+| cf39d91 | prefill softmax writes P only up to its P.V tile's key limit | softmax 3.62 -> 3.45; attention_ph 13.15 -> 12.99 |
+
+**Tried, not kept (all exact):**
+- int16 q (half the q bytes in decode/prefill attention): no gain (prefill 64x256 548-598 vs 550-725 ms, noisy;
+  decode 7.36-7.46 vs 7.39-7.44 ms).
+- qkv_fused_h folded into attn_decode_nh (one launch, 4 of 16 simdgroups compute q/k/v units, then a device barrier):
+  same unzip sha, but B=21 7.42 -> 7.50 ms, B=64 10.91 -> 11.16 (the other 12 simdgroups idle at the barrier; one
+  launch saved is ~2 us x 28).
+- High-byte K prefilter for decode attention (probes/kprefilter.py): only 0.7% of keys are provably dead (e = 0) from
+  kh alone vs 29-33% truly dead (both heads) on LogHub / SWE-chat; not worth a pass.
+- Coder kernels (probes/coder_cost.py): cdf_search + rc_step cost < 2% of unzip at S=1024, ~5% at S=256.
+
+**ilogs-main sync.** Its recent engine work (e6c0e57 unzip tiles of 16 attention rows, eb3ac3a zip tiles per KV
+head, split-K global attention) is Triton/CUDA for its 4- or 8-KV-head QAT model; the transferable idea (read each KV
+head once for all its query heads) is already how attn_decode_core works (2 q heads per KV head threadgroup).
+
+New probes: kprefilter.py, coder_cost.py, unzip_sha.py (sha256 + time of decompress_many for A/B of decode paths).
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
