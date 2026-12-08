@@ -146,6 +146,95 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
     return out
 
 
+ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
+
+
+def decode_spec(e, N, segs, start, slots, D, log=None):
+    """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
+    speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
+    Per step: one GPU pass (rows' head inputs, each row's interval of the next row's token: the draft), range.c's
+    decoders_accept takes drafts while the code value lies in their interval (exactly the tokens the search would give),
+    then the first row not covered by an accepted draft is searched with b* (head_cdf mode 0 on that row, no new matmul).
+    The bytes do not depend on the drafts."""
+    E = D + 1
+    T = max(n for n, _, _ in segs)
+    c = e.new_rcache(slots, T + E + 1, E)
+    dr = N.drafter_new(max(D, 1), np.array(ORDERS, dtype=np.int32)) if D else None
+    order = sorted(range(len(segs)), key=lambda i: -segs[i][0])
+    out = [None] * len(segs)
+    act = {}                                     # stream -> dict(slot, dec, toks)
+    free = list(range(slots))[::-1]
+    pushed = {}
+    win = np.zeros((slots, 2), dtype=np.float64)
+    t0 = time.time(); steps = 0; rows_total = 0; tok_total = 0
+    q = 0
+    while q < len(order) or act:
+        new = []
+        while free and q < len(order):
+            i = order[q]; q += 1
+            if segs[i][0] == 0:
+                out[i] = []; continue
+            sl = free.pop()
+            act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[])
+            new.append(sl)
+        if new:
+            c.reset(new)
+        if not act:
+            break
+        ids = list(act)
+        if dr is not None:
+            sids = np.array(ids, dtype=np.int32)
+            news = [act[i]["toks"][pushed.get(i, 0):] for i in ids]
+            for i in ids:
+                pushed[i] = len(act[i]["toks"])
+            offs = np.concatenate([[0], np.cumsum([len(x) for x in news])]).astype(np.int64)
+            flat = np.fromiter((x for t in news for x in t), dtype=np.int32, count=int(offs[-1]))
+            drafts = np.empty((len(ids), max(D, 1)), dtype=np.int64); nreal = np.empty(len(ids), dtype=np.int32)
+            N.drafter_step(dr, sids, flat, offs, drafts, nreal)
+            drafts[np.arange(max(D, 1))[None, :] >= nreal[:, None]] = start
+        rt, rsl, rp, base, nrow = [], [], [], [], []
+        for k, i in enumerate(ids):
+            a = act[i]; p = len(a["toks"]); rem = segs[i][0] - p
+            ne = min(E, rem)
+            base.append(len(rt)); nrow.append(ne)
+            for j in range(ne):
+                rt.append(start if p + j == 0 and j == 0 else (a["toks"][-1] if j == 0 else int(drafts[k, j - 1])))
+                rsl.append(a["slot"]); rp.append(p + j)
+        rows_total += len(rt)
+        Xh = e.step_rows(torch.tensor(rt), torch.tensor(rsl), torch.tensor(rp), c)
+        ld = [act[i]["dec"] for i in ids]
+        cnt = np.array([n - 1 for n in nrow], dtype=np.int32)
+        hx = Xh                                       # the head matmul runs once, in the first head_cdf call
+        if cnt.any():
+            key = torch.tensor([rt[b + j + 1] for b, n in zip(base, nrow) for j in range(n - 1)])
+            rsel = torch.tensor([b + j for b, n in zip(base, nrow) for j in range(n - 1)])
+            r1 = e.head_cdf(hx, key, 1, rows=rsel).cpu().numpy()
+            hx = None
+            N.decoders_accept(ld, cnt, np.ascontiguousarray(r1[:, 1]), np.ascontiguousarray(r1[:, 2]))
+        N.decoders_window(ld, win[:len(ids)])
+        bs = torch.from_numpy(bstar(win[:len(ids)]))
+        rsel2 = torch.tensor([b + int(a_) for b, a_ in zip(base, cnt)])
+        r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
+        one = np.ones(len(ids), dtype=np.int32)
+        N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
+        if (one != 1).any():
+            raise ValueError("range decoder rejected a searched interval: GPU search and CPU arithmetic disagree")
+        steps += 1
+        for k, i in enumerate(ids):
+            a = act[i]; b = base[k]
+            got = [rt[b + j + 1] for j in range(int(cnt[k]))] + [int(r2[k, 0])]
+            a["toks"] += got; tok_total += len(got)
+            if len(a["toks"]) >= segs[i][0]:
+                out[i] = a["toks"][:segs[i][0]]
+                free.append(a["slot"]); del act[i]
+    torch.mps.synchronize()
+    if log is not None:
+        log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
+                        tokens_per_step=round(tok_total / max(steps, 1), 2), s=round(time.time() - t0, 2),
+                        kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1)))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--native", required=True)
@@ -157,6 +246,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--torch", action="store_true", help="the torch forward instead of the Metal decode kernels")
     ap.add_argument("--no-selfcheck", action="store_true")
+    ap.add_argument("--spec", type=int, default=-1, help="rows mode with slot refill and D drafts per step (-1: lockstep)")
     ap.add_argument("--force-selfcheck", action="store_true", help="rerun the self-check even if this setup passed before")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
@@ -185,7 +275,10 @@ def main():
     if path == "metal":
         import iv2_metal
         metal = iv2_metal.IV2Metal(m)
-    parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
+    if metal is not None and a.spec >= 0:
+        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log)
+    else:
+        parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0
     res = []
     for i, (f, c) in enumerate(zip(files, cs)):

@@ -305,17 +305,17 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
 // w_j = tab[min(max l - l_j, 17407)], P = prefix sums, k = max(0, bitlen(P_V) - 32), Cs = P_V >> k, Bq = 2^30 - 2V,
 // cdf(0) = 0, cdf(j) = ((P_{j-1} >> k) Bq) // Cs + 2j. mode 0: s = #{j in 1..V : cdf(j) <= b*} (b* = key[row]; no division:
 // cdf(j) <= b iff (P_{j-1} >> k) Bq < (b - 2j + 1) Cs); mode 1: s = key[row] (the zip side's token). Out: s, cdf(s), cdf(s + 1).
-// prm {V, mode}
+// prm {V, mode, use rsel}
 kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* hm [[buffer(1)]], device const long* hhalf [[buffer(2)]],
                      device const long* hsh [[buffer(3)]], device const long* tab [[buffer(4)]], device const long* key [[buffer(5)]],
-                     device long* out [[buffer(6)]], device const long* prm [[buffer(7)]],
+                     device long* out [[buffer(6)]], device const long* prm [[buffer(7)]], device const long* rsel [[buffer(8)]],
                      uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                      uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[32];
     threadgroup long scan[1024];
     threadgroup long found[2];
     const long V = prm[0], mode = prm[1];
-    device const float* a = acc + row * V;
+    device const float* a = acc + (prm[2] ? rsel[row] : (long)row) * V;     // prm[2]: rows selected by rsel
     const long per = (V + 1023) / 1024, j0 = tid * per, j1 = lmin(V, j0 + per);
     long mx = -(1L << 62);
     for (long j = j0; j < j1; j++) mx = lmax(mx, fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]));
@@ -362,6 +362,117 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
         out[row * 3] = s; out[row * 3 + 1] = lo; out[row * 3 + 2] = hi;
     }
 }
+
+// ---- rows mode: every row r has its own cache slot rslot[r] and position rpos[r] (speculative verify rows, slot refill) ----
+inline long ring_slot(long p, long ring, long sinks, long Wr) { return (!ring || p < sinks + Wr) ? p : sinks + (p - sinks) % Wr; }
+
+// as qkv_post; K8 / V8 at (rslot[r], ring_slot(rpos[r])), kpos[rslot[r], slot] = rpos[r]. prm {kc, R, ring, sinks, Wr, nslot, mq, shq, mk, shk}
+kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
+                       device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device const long* Gq [[buffer(5)]],
+                       device const long* Gk [[buffer(6)]], device const long* cosT [[buffer(7)]], device const long* sinT [[buffer(8)]],
+                       device long* Q [[buffer(9)]], device char* Kc [[buffer(10)]], device char* Vc [[buffer(11)]],
+                       device int* kpos [[buffer(12)]], device const long* rslot [[buffer(13)]], device const long* rpos [[buffer(14)]],
+                       device const long* prm [[buffer(15)]],
+                       uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[4];
+    threadgroup long buf[128];
+    const long row = gid / 32, hh = gid % 32, d = tid;
+    const long kc = prm[0], RN = prm[1] * 4096, nslot = prm[5];
+    const long pos = rpos[row], b = rslot[row], slot = ring_slot(pos, prm[2], prm[3], prm[4]);
+    const long c = hh * 128 + d;
+    const long y = gemm_out(acc, kc, RN, row * 4096 + c, rs_i[row], rs0_i[row], m[c], sh[c]);
+    if (hh >= 24) {
+        Vc[((b * 8 + (hh - 24)) * nslot + slot) * 128 + d] = (char)lclamp(y, -127L, 127L);
+        if (hh == 24 && d == 0) kpos[b * nslot + slot] = (int)pos;
+        return;
+    }
+    const bool isq = hh < 16;
+    const long a = y < 0 ? -y : y;
+    const long s0 = lmax(tg_max<128>(bitlen(a), red, sg, ln) - 18, 0L);
+    const long xs = fshr(y, s0);
+    const long s = isqrt(tg_sum<128>(xs * xs, red, sg, ln)) + 1;
+    const long R = divp(((1L << 15) - 64) << 30, s);
+    const long X = fshr(xs * R + (1L << 29), 30);
+    buf[d] = fshr(X * (isq ? Gq[d] : Gk[d]) + (1L << 13), 14);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long j = d & 63, cs = cosT[pos * 64 + j], sn = sinT[pos * 64 + j];
+    const long av = buf[j], bv = buf[j + 64];
+    const long r = d < 64 ? fshr(av * cs - bv * sn + (1L << 13), 14) : fshr(bv * cs + av * sn + (1L << 13), 14);
+    if (isq) Q[(row * 16 + hh) * 128 + d] = lclamp(requant(r * prm[6], prm[7]), -16383L, 16383L);
+    else Kc[((b * 8 + (hh - 16)) * nslot + slot) * 128 + d] = (char)lclamp(requant(r * prm[8], prm[9]), -127L, 127L);
+}
+
+// attention of row r over the keys of its slot that it sees: key at cache slot i has position kp = kpos[b, i] (-1: empty);
+// visible iff 0 <= kp <= p and (not windowed or kp >= p - W + 1 or kp < sinks). Slots scanned: all (ring) or 0 .. p.
+// prm {SH, nslot, ring, W, sinks, win}
+kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device const char* Vc [[buffer(2)]],
+                   device int* S [[buffer(3)]], device long* O [[buffer(4)]], device const int* kpos [[buffer(5)]],
+                   device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                   uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                   uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[2][128];
+    threadgroup ushort P[2][1024];
+    threadgroup long red[8];
+    const long r = gid / 8, j = gid % 8, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long b = rslot[r], p = rpos[r];
+    const long n = ring ? nslot : lmin(p + 1, nslot);
+    const int NEG = -2147483647 - 1;
+    q[tid >> 7][tid & 127] = (int)Q[(r * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    device const char* K = Kc + (b * 8 + j) * nslot * 128;
+    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    device const int* kp = kpos + b * nslot;
+    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    int m0 = NEG, m1 = NEG;
+    for (long k = tid; k < n; k += 256) {
+        const long kk = kp[k];
+        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
+        int s0 = NEG, s1 = NEG;
+        if (vis) {
+            device const char4* kr = (device const char4*)(K + k * 128);
+            s0 = 0; s1 = 0;
+            for (int dd = 0; dd < 32; dd++) {
+                const int4 kv = int4(kr[dd]);
+                s0 += q[0][4 * dd] * kv.x + q[0][4 * dd + 1] * kv.y + q[0][4 * dd + 2] * kv.z + q[0][4 * dd + 3] * kv.w;
+                s1 += q[1][4 * dd] * kv.x + q[1][4 * dd + 1] * kv.y + q[1][4 * dd + 2] * kv.z + q[1][4 * dd + 3] * kv.w;
+            }
+            m0 = max(m0, s0); m1 = max(m1, s1);
+        }
+        Sr[k] = s0; Sr[nslot + k] = s1;
+    }
+    const long M0 = tg_max<256>((long)m0, red, sg, ln);
+    const long M1 = tg_max<256>((long)m1, red, sg, ln);
+    long lsum0 = 0, lsum1 = 0, acc = 0;
+    const int g = tid >> 7, dcol = tid & 127;
+    for (long k0 = 0; k0 < n; k0 += 1024) {
+        const long nb = lmin(1024L, n - k0);
+        threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
+        for (long k = tid; k < nb; k += 256) {
+            for (int gg = 0; gg < 2; gg++) {
+                const int sv = Sr[gg * nslot + k0 + k];
+                int p_ = 0;
+                if (sv != NEG) {
+                    const long dd = ((gg ? M1 : M0) - (long)sv) >> SH;
+                    const int e = (int)(dd >> 6), f = (int)(dd & 63);
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                }
+                P[gg][k] = (ushort)p_;
+                if (gg) lsum1 += p_; else lsum0 += p_;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        int a = 0;
+        for (long k = 0; k < nb; k++) a += (int)P[g][k] * (int)V[(k0 + k) * 128 + dcol];
+        acc += a;
+    }
+    const long l0 = lmax(tg_sum<256>(lsum0, red, sg, ln), 1L);
+    const long l1 = lmax(tg_sum<256>(lsum1, red, sg, ln), 1L);
+    const long l = g ? l1 : l0;
+    const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
+    O[r * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -rr : rr;
+}
 """
 
 _LIB = None
@@ -401,35 +512,103 @@ class MCache:
         return pos if pos < s + W else s + (pos - s) % W
 
 
+class RCache:
+    """Slot caches for rows mode: per layer K8 / V8 int8 [slots, 8, nslot, 128] and kpos int32 [slots, nslot] (the
+    position of the key in each cache slot, -1 empty). A windowed layer keeps a ring of sinks + W + E - 1 slots
+    (E = rows per slot and step: the verify rows of speculative decoding write E positions at once, so the ring keeps E - 1
+    keys more than the window: no key a row still sees is overwritten); other layers keep S slots (position = slot).
+    reset(slots) empties slots for new segments."""
+
+    def __init__(self, slots, S, win, dev, E=1):
+        self.win, self.S, self.E = win, S, E
+        self.ring = [w is not None and w[0] + w[1] + E - 1 < S for w in win]
+        self.Wr = [w[0] + E - 1 if r else 0 for w, r in zip(win, self.ring)]
+        self.n = [w[1] + wr if r else S for w, wr, r in zip(win, self.Wr, self.ring)]
+        self.K = [torch.zeros(slots, 8, n, 128, dtype=torch.int8, device=dev) for n in self.n]
+        self.V = [torch.zeros(slots, 8, n, 128, dtype=torch.int8, device=dev) for n in self.n]
+        self.kpos = [torch.full((slots, n), -1, dtype=torch.int32, device=dev) for n in self.n]
+
+    def reset(self, slots):
+        idx = torch.as_tensor(slots, dtype=torch.int64).to(self.kpos[0].device)
+        for k in self.kpos:
+            k.index_fill_(0, idx, -1)
+
+    def bytes_per_slot(self):
+        return sum(2 * 8 * n * 128 + 4 * n for n in self.n)
+
+
 class IV2Metal:
     """Decode steps of an iv2.IntV2M (weights shared) with the Metal kernels above."""
 
-    def __init__(self, m):
+    def __init__(self, m, half=None):
         assert m.dev.type == "mps" and not m.int_mm
         self.m, self.dev = m, m.dev
         self.L = m.L
         self.mx = 0
         lib()
+        # half: the int8 GEMMs as fp16 x fp16 -> fp32 tile kernels (Metal 4, xplat/mps_kernels.py SRC_T) with every inner
+        # chunk <= 1024 terms (exact); int8 values are exact in fp16. Else fp32 torch matmuls.
+        import mps_kernels as MK
+        self.MK = MK
+        self.half = (MK.lib_t() is not None) if half is None else bool(half and MK.lib_t() is not None)
+        self.w16 = {}
+        if self.half:
+            for p in m.layers:
+                for n in ("qkv", "o", "gu", "down"):
+                    lin = p[n]
+                    self.w16[id(lin)] = torch.cat(lin.wt, 0).t().to(torch.float16).contiguous()   # [N, K]
 
     def new_cache(self, B, S):
         return MCache(B, S, self.m.win, self.dev)
 
     def _buf(self, key, shape, dtype):
+        """A contiguous [shape] view of one growable flat buffer per (key, dtype): the row count changes every step in
+        rows mode, and a buffer per shape would pile up."""
         b = getattr(self, "_bufs", None)
         if b is None:
             b = self._bufs = {}
-        k = (key, tuple(shape), dtype)
-        if k not in b:
-            b[k] = torch.empty(shape, dtype=dtype, device=self.dev)
-        return b[k]
+        k = (key, dtype)
+        n = 1
+        for d in shape:
+            n *= int(d)
+        if k not in b or b[k].numel() < n:
+            b[k] = torch.empty(max(n, 1), dtype=dtype, device=self.dev)
+        return b[k][:n].view(*shape)
 
     def _gemm(self, lin, X, B, key):
         """fp32 chunk partials [kc, B, N] of X [B, K] . W (each chunk of <= 1024 inner terms: exact)."""
+        if self.half:
+            return self._gemm_h(lin, X, B, key)
         kc = len(lin.wt)
         out = self._buf(key, (kc, B, lin.N), torch.float32)
         for i, w in enumerate(lin.wt):
             torch.matmul(X[:, i * 1024:i * 1024 + w.shape[0]], w, out=out[i])
         return out, kc
+
+    def _gemm_h(self, lin, X, B, key):
+        """As _gemm with the fp16 tile kernels of mps_kernels (tiles and K splits chosen as its _gemm_h, then every K
+        chunk capped at 1024 terms)."""
+        MK, L = self.MK, self.MK.lib_t()
+        N, K = lin.N, lin.K
+        A = self._buf(key + ".A", (B, K), torch.float16)
+        A.copy_(X)
+        ks = 1
+        if N <= 1024 and B <= 512:
+            ks = MK.KS_NARROW if B <= 64 else 4
+            tm, tn, sg, f = (32, 16, 1, L.gemm_hs_32x16) if B <= 32 else (64, 32, 2, L.gemm_hs_64x32s2)
+        elif B <= 64 and MK.KS_WIDE > 1:
+            ks = MK.KS_WIDE
+            tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16)
+        else:
+            tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
+                (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
+        ks = max(ks, -(-K // 1024))
+        Kc = (-(-K // ks) + 31) // 32 * 32
+        assert Kc <= 1024
+        ks = -(-K // Kc)
+        C = self._buf(key + ".C", (ks, B, N), torch.float32)
+        f(A, self.w16[id(lin)], C, B, N, K, Kc, threads=[N // tn * 32 * sg, (B + tm - 1) // tm, ks], group_size=[32 * sg, 1, 1])
+        return C, ks
 
     @torch.no_grad()
     def step(self, tok, cache, pos):
@@ -471,16 +650,68 @@ class IV2Metal:
         return Xh, x
 
     @torch.no_grad()
-    def head_cdf(self, Xh, key, mode=0):
+    def head_cdf(self, Xh, key, mode=0, rows=None):
         """Xh fp32 [B, 1024] (head input), key int64 [B] (b* for mode 0, the token for mode 1) -> int64 [B, 3]
-        (symbol, cdf(s), cdf(s + 1)) by one fused kernel per row after the fp32 head matmul."""
-        m, B = self.m, Xh.shape[0]
-        acc = self._buf("hacc", (B, m.V), torch.float32)
-        torch.matmul(Xh, m.head_wt, out=acc)
-        out = self._buf("hout", (B, 3), torch.int64)
+        (symbol, cdf(s), cdf(s + 1)) by one fused kernel per row after the fp32 head matmul. Xh None and rows int64 [n]:
+        rows of the previous call's head output (no new matmul); key then has n entries."""
+        m = self.m
+        if Xh is not None:
+            B = Xh.shape[0]
+            self._hacc = acc = self._buf("hacc", (B, m.V), torch.float32)
+            torch.matmul(Xh, m.head_wt, out=acc)
+        acc = self._hacc
+        n = key.shape[0]
+        out = self._buf(f"hout{int(rows is not None)}", (n, 3), torch.int64)
+        sel = rows.to(self.dev).contiguous() if rows is not None else out
         lib().head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                       prm((m.V, mode), self.dev), threads=B * 1024, group_size=1024)
+                       prm((m.V, mode, int(rows is not None)), self.dev), sel, threads=n * 1024, group_size=1024)
         return out
+
+    def new_rcache(self, slots, S, E=1):
+        return RCache(slots, S, self.m.win, self.dev, E)
+
+    @torch.no_grad()
+    def step_rows(self, tok, rslot, rpos, cache):
+        """Rows mode: tok, rslot, rpos int64 [R] (token, cache slot, position of each row) -> head input Xh fp32 [R, 1024].
+        A slot's rows of one step must have distinct positions; positions below them must be in the cache already."""
+        m, dev, L = self.m, self.dev, lib()
+        R = tok.shape[0]
+        rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
+        x = m.emb[tok.to(dev)].to(torch.int64).contiguous()
+        X = self._buf("Xq", (R, 1024), torch.float32)
+        rs, rs0 = self._buf("rs", (R,), torch.int64), self._buf("rs0", (R,), torch.int64)
+        Q = self._buf("Q", (R, 16, 128), torch.int64)
+        O = self._buf("O", (R, 2048), torch.int64)
+        h = self._buf("h", (R, 3072), torch.int64)
+        Xh = self._buf("Xh", (R, 1024), torch.float32)
+        L.norm8(x, m.layers[0]["G1"], X, rs, rs0, prm((1024,), dev), threads=R * 256, group_size=256)
+        for l, p in enumerate(m.layers):
+            acc, kc = self._gemm(p["qkv"], X, R, "aqkv")
+            ns, ring, w = cache.n[l], int(cache.ring[l]), m.win[l]
+            L.qkv_post_r(acc, rs, rs0, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], m.cos, m.sin, Q, cache.K[l], cache.V[l],
+                         cache.kpos[l], rslot, rpos,
+                         prm((kc, R, ring, w[1] if ring else 0, cache.Wr[l], ns, p["mq"], p["shq"], p["mk"], p["shk"]), dev),
+                         threads=R * 32 * 128, group_size=128)
+            S = self._buf("Sr", (R, 8, 2, ns), torch.int32)
+            L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos,
+                     prm((p["SH"], ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None)), dev),
+                     threads=R * 8 * 256, group_size=256)
+            A = self._buf("A8", (R, 2048), torch.float32)
+            L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048,), dev), threads=R * 256, group_size=256)
+            acc, kc = self._gemm(p["o"], A, R, "ao")
+            Xn = self._buf("Xn", (R, 1024), torch.float32)
+            L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 0), dev),
+                        threads=R * 256, group_size=256)
+            acc, kc = self._gemm(p["gu"], Xn, R, "agu")
+            D = self._buf("D8", (R, 3072), torch.float32)
+            L.gu_silu(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, h, D, rs, rs0, prm((kc, R), dev), threads=R * 256, group_size=256)
+            acc, kc = self._gemm(p["down"], D, R, "adown")
+            last = l == self.L - 1
+            nxt = Xh if last else self._buf("Xq", (R, 1024), torch.float32)
+            L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, p["G1"] if last else m.layers[l + 1]["G1"], nxt, rs, rs0,
+                        prm((kc, R, iv2.T_HEAD, int(last)), dev), threads=R * 256, group_size=256)
+            X = nxt
+        return Xh
 
     @torch.no_grad()
     def logits(self, Xh, rows=512):
@@ -489,12 +720,13 @@ class IV2Metal:
                           for i in range(0, Xh.shape[0], rows)])
 
 
-def check_vector(model, vector, long=True):
+def check_vector(model, vector, long=True, half=None):
     """The test vector through Metal decode steps (token by token, ring caches): logits and bounds hashes."""
     import json, time
     V = json.load(open(vector))
     m = iv2.IntV2M(model, "mps")
-    e = IV2Metal(m)
+    e = IV2Metal(m, half)
+    print("half GEMMs:", e.half, flush=True)
     ok = True
     for name in (("short", "long") if long else ("short",)):
         tok = torch.tensor(V[name]["tokens"])
@@ -524,5 +756,73 @@ def check_vector(model, vector, long=True):
     return ok
 
 
+def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0):
+    """Rows mode as speculative decoding uses it: the test vector's rows as streams in `slots` cache slots (refilled when
+    a stream ends), E rows per stream and step (its token and E - 1 drafts: the true next tokens, each replaced by a wrong
+    one with probability `wrong`). Rows up to the first wrong draft are valid; their (token, lo, hi) must equal the
+    vector's bounds at those positions, every position exactly once."""
+    import json, time
+    import numpy as np
+    V = json.load(open(vector))
+    m = iv2.IntV2M(model, "mps")
+    e = IV2Metal(m)
+    streams = V["short"]["tokens"] + V["long"]["tokens"]
+    refs = [(V["short"]["cpu"]["bounds"], 3), (V["long"]["cpu"]["bounds"], 1)]
+    T = max(len(r) for r in streams)
+    c = e.new_rcache(slots, T + E, E)
+    print("ring layers:", sum(c.ring), "slots per ring layer:", c.n[c.ring.index(True)] if any(c.ring) else None,
+          f"bytes per slot {c.bytes_per_slot() / 1e6:.1f} MB", flush=True)
+    rng = np.random.default_rng(seed)
+    got = [dict() for _ in streams]                       # stream -> {position: (tok, lo, hi)}
+    pos = {}; queue = list(range(len(streams))); slot_of = {}
+    free = list(range(slots))
+    t0 = time.time(); steps = 0
+    while queue or slot_of:
+        while free and queue:
+            st = queue.pop(0); sl = free.pop(); slot_of[st] = sl; pos[st] = 0; c.reset([sl])
+        rows_tok, rows_slot, rows_pos, owner = [], [], [], []
+        for st, sl in slot_of.items():
+            row = streams[st]; p = pos[st]
+            for k in range(E):
+                q = p + k
+                if q >= len(row):
+                    break
+                t = row[q]
+                if k > 0 and rng.random() < wrong:
+                    t = int(rng.integers(0, 150000))
+                rows_tok.append(t); rows_slot.append(sl); rows_pos.append(q); owner.append((st, k))
+        Xh = e.step_rows(torch.tensor(rows_tok), torch.tensor(rows_slot), torch.tensor(rows_pos), c)
+        nxt = torch.tensor([streams[st][(pos[st] + k + 1) % len(streams[st])] for st, k in owner])
+        r = e.head_cdf(Xh, nxt, 1).cpu().numpy()
+        steps += 1
+        adv = {}
+        for i, (st, k) in enumerate(owner):
+            row = streams[st]; p = pos[st]
+            if k > 0 and rows_tok[i] != row[p + k]:
+                adv.setdefault(st, k); continue
+            if st in adv:
+                continue
+            got[st][p + k] = tuple(int(v) for v in r[i])
+        for st in list(slot_of):
+            n = sum(1 for (s2, k) in owner if s2 == st)
+            pos[st] += adv.get(st, n)
+            if pos[st] >= len(streams[st]):
+                free.append(slot_of.pop(st))
+    torch.mps.synchronize()
+    ok = True
+    k0 = 0
+    for ref, n in refs:
+        lo = [got[k0 + i][q][1] for i in range(n) for q in range(len(streams[k0 + i]))]
+        hi = [got[k0 + i][q][2] for i in range(n) for q in range(len(streams[k0 + i]))]
+        h = iv2.sha(torch.tensor([lo, hi]))
+        ok &= h == ref
+        k0 += n
+    print(f"rows mode E={E} slots={slots}: {'IV2_ROWS_OK' if ok else 'IV2_ROWS_FAIL'} ({steps} steps, {time.time() - t0:.1f} s)", flush=True)
+    return ok
+
+
 if __name__ == "__main__":
-    check_vector(sys.argv[1], sys.argv[2], len(sys.argv) < 4)
+    if "rows" in sys.argv[3:]:
+        check_rows(sys.argv[1], sys.argv[2])
+        sys.exit()
+    check_vector(sys.argv[1], sys.argv[2], "short" not in sys.argv[3:], None if "fp32" not in sys.argv[3:] else False)
