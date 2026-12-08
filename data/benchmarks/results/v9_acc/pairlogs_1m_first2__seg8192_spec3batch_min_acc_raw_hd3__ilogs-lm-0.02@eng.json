@@ -1,0 +1,87 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true,
+  "draft_head": "/data20/chandan.singh/models/ilogs-lm-0.02/draft/head.pt"
+ },
+ "tag": "acc_raw_hd3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": null,
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "gemm": "split"
+ },
+ "load_s": 2.135486125946045,
+ "slurm_job": "2663096",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "302aecf45d47d4fe32aa9a4ba70d07f195895dc07c26b35c4edda2a8b2360d29",
+   "segments": 39,
+   "zipped": 59031,
+   "ratio": 16.827870102149717,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "45705709b1530b9dccd09a3c0a54b1e9ff4c14fbdb31b3e7394bf3efa46925af",
+   "segments": 39,
+   "zipped": 64142,
+   "ratio": 15.497739390726824,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 630134,
+  "segments": 78,
+  "zip_s": 5.535585880279541,
+  "unzip_s": 32.01195406913757,
+  "zip_tok_per_s": 113833.29852127214,
+  "unzip_tok_per_s": 19684.33412840319,
+  "zip_mfu": 0.1381192701977013,
+  "unzip_mfu": 0.023883924119397198,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 4.376580476760864,
+  "unzip_gpu_s": 31.880451440811157,
+  "unzip_steps": 4704,
+  "syncs": 294,
+  "slots": 234,
+  "spec": 3,
+  "accepted_per_step": 1.1555,
+  "slot_steps": 292355,
+  "head": true
+ }
+}

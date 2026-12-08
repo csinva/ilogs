@@ -11,6 +11,10 @@ averaged over queries in buckets [2K,4K) [4K,8K) [8K,16K) [16K,32K), then over i
 Cross-check (--ablate): on 1 input per type, NLL (nats/token, positions >= 8K) when ONE layer at a time uses window 1,024 + 4
 sinks (flex_attention block mask) and all others stay global, plus a few all-but-K-global hybrids.
 Writes data/agent_logs/results/attn_mass.json (numbers only, no text). Run: reports/slurm_scripts/il02_attnmass.sbatch
+
+--windows 512 1024 2048 (windows mode): for each window W and global set G, NLL (nats/token, by position bucket) when every layer
+not in G uses exactly the training/engine rule (k <= p and (k >= p - (W - 1) or k < 4)), minus full attention; plus per-layer
+far mass beyond 512 / 1024 / 2048. ARGS="--windows 512 1024 2048 --per-type 2 --out data/agent_logs/results/attn_windows.json"
 """
 import argparse, glob, hashlib, json, os, time
 
@@ -138,9 +142,13 @@ def inputs(tok, per_type):
 class State:
     measure = False
     acc = None          # [L, H, nbuckets, 2] sums (far, sink)
+    accw = None         # [L, H, nbuckets, len(FAR_AT)] sums of mass at distance > d (excluding sinks), d in FAR_AT
     cnt = None          # [nbuckets] queries per bucket
     windowed = set()
     block_mask = None
+
+
+FAR_AT = (512, 1024, 2048)
 
 
 S = State()
@@ -166,6 +174,9 @@ def measure(layer, q, k):
         b = [i for i, (lo, hi) in enumerate(BUCKETS) if lo <= s < hi][0]  # blocks never straddle buckets
         S.acc[layer, :, b, 0] += far.sum(-1).double()
         S.acc[layer, :, b, 1] += sink.sum(-1).double()
+        if S.accw is not None:
+            for i, dd in enumerate(FAR_AT):
+                S.accw[layer, :, b, i] += (p * ((qi - kj > dd) & (kj >= NS)).float()).sum(-1).sum(-1).double()
         if layer == 0:
             S.cnt[b] += e - s
 
@@ -191,12 +202,93 @@ def mixed_attention(module, query, key, value, attention_mask, scaling=None, dro
 AttentionInterface.register("ilogs_mixed", mixed_attention)
 
 
-def make_block_mask(n, dev):
+def make_block_mask(n, dev, window=None):
+    """window=None: the original cross-check mask (distance <= W, i.e. W + 1 keys incl. the query).
+    window=w: exactly the training / engine rule of ilogs/finetune/kernels.window_visible: k <= p and (k >= p - (w - 1) or k < 4)."""
     from torch.nn.attention.flex_attention import create_block_mask
 
-    def mm(b, h, qi, kj):
-        return (kj <= qi) & ((qi - kj <= W) | (kj < NS))
+    if window is None:
+        def mm(b, h, qi, kj):
+            return (kj <= qi) & ((qi - kj <= W) | (kj < NS))
+    else:
+        def mm(b, h, qi, kj):
+            return (kj <= qi) & ((kj >= qi - (window - 1)) | (kj < NS))
     return create_block_mask(mm, None, None, n, n, device=dev)
+
+
+NLL_BUCKETS = [(0, 1024), (1024, 4096), (4096, 8192), (8192, 16384), (16384, 32768)]
+
+
+@torch.no_grad()
+def nll_buckets(model, ids):
+    """Summed NLL (nats) and token counts per NLL_BUCKETS position bucket (position of the predicted token's context end)."""
+    x = torch.tensor([ids], device="cuda")
+    h = model.model(input_ids=x, use_cache=False).last_hidden_state[0]
+    tot, cnt = np.zeros(len(NLL_BUCKETS)), np.zeros(len(NLL_BUCKETS))
+    for s in range(0, len(ids) - 1, 1024):  # 1024-blocks never straddle a bucket edge
+        e = min(s + 1024, len(ids) - 1)
+        lg = model.lm_head(h[s:e]).float()
+        b = [i for i, (lo, hi) in enumerate(NLL_BUCKETS) if lo <= s < hi][0]
+        tot[b] += F.cross_entropy(lg, x[0, s + 1:e + 1], reduction="sum").item(); cnt[b] += e - s
+    return tot, cnt
+
+
+def windows_mode(a, model, data):
+    """NLL cost of hybrids (all layers windowed except a global set) at several windows, by type and position bucket,
+    plus per-layer far mass beyond each distance in FAR_AT. Untrained base, no healing."""
+    t0 = time.time()
+    L, H = model.config.num_hidden_layers, model.config.num_attention_heads
+    gsets = {"g" + "_".join(map(str, g)): set(g) for g in (tuple(int(x) for x in s.split(",")) for s in a.global_sets)}
+    res = dict(model="Qwen3-0.6B-Base", T=T, sinks=NS, windows=a.windows, global_sets={k: sorted(v) for k, v in gsets.items()},
+               far_at=list(FAR_AT), buckets=BUCKETS, nll_buckets=NLL_BUCKETS,
+               rule="windowed layer: query p sees key k iff k <= p and (k >= p - (W - 1) or k < 4) (kernels.window_visible)",
+               note="nll in nats/token; delta = hybrid - full attention; far mass excludes positions 0-3; types weighted equally in 'overall'",
+               types={})
+    masks = {w: make_block_mask(T, "cuda", w) for w in a.windows}
+    for typ, items in data.items():
+        items = items[:a.per_type]
+        accw = []
+        sums = {"full": [np.zeros(len(NLL_BUCKETS)), np.zeros(len(NLL_BUCKETS))]}
+        for d in items:
+            S.acc = torch.zeros(L, H, len(BUCKETS), 2, dtype=torch.float64, device="cuda")
+            S.accw = torch.zeros(L, H, len(BUCKETS), len(FAR_AT), dtype=torch.float64, device="cuda")
+            S.cnt = torch.zeros(len(BUCKETS), dtype=torch.float64, device="cuda")
+            S.measure, S.windowed = True, set()
+            tot, cnt = nll_buckets(model, d["ids"])  # full attention; measures mass in the same forward
+            S.measure = False
+            accw.append((S.accw / S.cnt[None, None, :, None]).cpu().numpy())
+            sums["full"][0] += tot; sums["full"][1] += cnt
+            for w in a.windows:
+                S.block_mask = masks[w]
+                for gn, g in gsets.items():
+                    S.windowed = set(range(L)) - g
+                    t, c = nll_buckets(model, d["ids"])
+                    k = f"W{w}_{gn}"
+                    sums.setdefault(k, [np.zeros(len(NLL_BUCKETS)), np.zeros(len(NLL_BUCKETS))])
+                    sums[k][0] += t; sums[k][1] += c
+            S.windowed = set()
+            print(typ, d["name"], f"{time.time() - t0:.0f}s", flush=True)
+        S.accw = None
+        full = sums["full"][0] / sums["full"][1]
+        row = dict(inputs=[d["name"] for d in items], nll_full=full.round(5).tolist(),
+                   nll_full_all=round(float(sums["full"][0].sum() / sums["full"][1].sum()), 5), delta={}, delta_all={},
+                   far_layer_by_bucket={str(dd): np.mean(accw, 0)[..., i].mean(1).round(5).tolist() for i, dd in enumerate(FAR_AT)})
+        for k, (t, c) in sums.items():
+            if k != "full":
+                row["delta"][k] = (t / c - full).round(5).tolist()
+                row["delta_all"][k] = round(float(t.sum() / c.sum() - sums["full"][0].sum() / sums["full"][1].sum()), 5)
+        res["types"][typ] = row
+        json.dump(res, open(a.out, "w"), indent=1)
+    ty = list(res["types"].values())
+    keys = list(ty[0]["delta"])
+    res["overall"] = dict(
+        delta_by_bucket={k: np.mean([r["delta"][k] for r in ty], 0).round(5).tolist() for k in keys},
+        delta_all={k: round(float(np.mean([r["delta_all"][k] for r in ty])), 5) for k in keys},
+        far_layer_16_32k={str(dd): np.mean([np.array(r["far_layer_by_bucket"][str(dd)])[:, 3] for r in ty], 0).round(5).tolist() for dd in FAR_AT},
+        far_layer_allbuckets={str(dd): np.mean([np.array(r["far_layer_by_bucket"][str(dd)]).mean(1) for r in ty], 0).round(5).tolist() for dd in FAR_AT})
+    res["elapsed_s"] = round(time.time() - t0, 1)
+    json.dump(res, open(a.out, "w"), indent=1)
+    print(json.dumps(res["overall"]["delta_all"]), f"done {time.time() - t0:.0f}s", flush=True)
 
 
 @torch.no_grad()
@@ -242,6 +334,10 @@ def main():
     ap.add_argument("--out", default=OUT)
     ap.add_argument("--abl-layers", type=int, default=0, help="smoke test: ablate only the first N layers (0: all)")
     ap.add_argument("--check", action="store_true", help="exactness checks of the flex mask and of measure(), then exit")
+    ap.add_argument("--windows", type=int, nargs="*", default=None,
+                    help="windows mode: NLL cost of hybrids at these windows (e.g. 512 1024 2048) instead of the mass/ablation run")
+    ap.add_argument("--global-sets", nargs="*", default=["1,11,16,21", "1,6,11,16,21,24"],
+                    help="windows mode: global layer sets (base layer ids, comma-separated)")
     a = ap.parse_args()
     if a.check:
         return check()
@@ -250,6 +346,8 @@ def main():
     data = inputs(tok, a.per_type)
     print({k: [d["name"] for d in v] for k, v in data.items()}, f"{time.time() - t0:.0f}s data", flush=True)
     model = AutoModelForCausalLM.from_pretrained(MODEL, dtype=torch.bfloat16, attn_implementation="ilogs_mixed").cuda().eval()
+    if a.windows:
+        return windows_mode(a, model, data)
     cfg = model.config
     L, H = cfg.num_hidden_layers, cfg.num_attention_heads
     res = dict(model="Qwen3-0.6B-Base", T=T, window=W, sinks=NS, query_block=QB, buckets=BUCKETS,

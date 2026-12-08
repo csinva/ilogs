@@ -427,6 +427,11 @@ its small overhead.{pil_leak}</p>
     WA1 = json.loads((AL / "results" / "wikipedia_audit.json").read_text())
     WA_TXT = ("from_wikipedia", "uses_material", "retrieved_from", "licence_note", "other_attribution")
     wa_tr = lambda r, ks: sum(r["status_by_kind"].get(k, {}).get("train", 0) for k in ks)
+    S2_TXT, S2_COST, S2_NH = step2_section() or ("", "", 0.0)
+    _b, _p = _ho("base"), _ho("pilot")
+    s2_sum = (f" On frozen held-out data the unmodified base model is best or tied on every set; the pilot's agent-log gain was memorization "
+              f"({_p['sensitivity_heldout_agent']['0.001']['bpb_copies'] / _b['sensitivity_heldout_agent']['0.001']['bpb_copies'] - 1:+.1%} against the base on the cleanest held-out agent traces), "
+              f"so the next model targets base quality at 18 layers and 4 KV heads through 32K tokens (<a href=\"#sec-7\">Sec. 7</a>)." if _b and _p else "")
 
     return compact(f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Fine-tuning Qwen for log compression</title><link rel=stylesheet href="theme.css">
@@ -440,14 +445,14 @@ td.note{{color:var(--text-3);font-size:.72rem;max-width:26em}} td.num{{text-alig
 that hold tool-using agent traces (<a href="#sec-3-2">Sec. 3.2</a>) and that share no rare text window with the report 01 evaluation data (<a href="#sec-3-5">Sec. 3.5</a>),
 plus FineWeb-Edu general text without Wikipedia (<a href="#sec-3-6">Sec. 3.6</a>). A LoRA fine-tune of Qwen3-0.6B-Base on them runs at {m8["tok_s_gpu"] / 1e3:.1f}K tokens/s
 per H100 ({m8["mfu"]:.1%} MFU; <a href="#tab-9">Table 9</a>).{pil_sum}{heal_summary()} A design for the next fine-tune (<a href="#sec-6">Sec. 6</a>) ranks a confidence-based stop rule
-for speculative unzip (1.17x in simulation, no training), local/global attention and log-specific tokens; it ranked a learned draft head lower, before the round 4 head above. Generated {now} ET.</p>
+for speculative unzip (1.17x in simulation, no training), local/global attention and log-specific tokens; it ranked a learned draft head lower, before the round 4 head above.{s2_sum} Generated {now} ET.</p>
 {f"""<div class=wide><table id=tab-1><caption><b>Table 1.</b> Compression ratio (original bytes / coded bytes, from the model's bits per byte) of Qwen3-0.6B-Base before and after LoRA fine-tuning. Round 2 pilot: the 26 agent-log sources of round 2 ({r2['data']['train_tokens'] / 1e9 if r2 else 0:.2f}B tokens). Round 3 pilot: {len([x for x in pil['data']['sources'] if x in C.SOURCES])} agent-log sources plus FineWeb-Edu general text at {pil['data']['tokens_per_source'].get('fineweb_edu', 0) / pil['data']['train_tokens']:.0%} of the {pil['data']['train_tokens'] / 1e9:.2f}B training tokens (<a href="#sec-3-6">Sec. 3.6</a>, <a href="#sec-4-2">Sec. 4.2</a>; full breakdown in <a href="#tab-11">Table 11</a>). No training or validation document shares any rare text window with a report 01 evaluation file, and PairLogs is not a training source (<a href="#sec-3-5">Sec. 3.5</a>). Diffs and changes are against the base model, evaluated at each run's step 0 (blue = higher ratio, better); the base column is the round 3 run's step 0.</caption>
 <tr><th>evaluation data</th><th>what</th><th>Qwen3-0.6B-Base</th><th>round 2 pilot</th><th>change</th><th>round 3 pilot</th><th>change</th></tr>{rows0}</table></div>""" if rows0 else ""}
 <ul class=lead>
 <li><b>Goal</b>: training data and a fast LoRA pipeline to fine-tune ilogs's coder model on AI agent logs, long sessions and agent swarms in particular.</li>
 <li><b>Data</b>: {len(real_src)} sources of real user sessions ({real_tok / 1e9:.1f}B tokens), {len(swarm_src)} swarm sources ({swarm_tok / 1e9:.1f}B, up to 1,000 agents), benchmark runs, research agents, tool use and computer use; 14 sources were added in round 3 (<a href="#tab-2">Table 2</a>). Public swarm projects mostly published code, not logs (<a href="#tab-5">Table 5</a>).</li>
 <li><b>Pipeline</b>: [EOS] + 8,192-token segments packed into 16,512-token rows (what the coder codes), LoRA rank 64 on all linears, FlashAttention 4, a fused cross-entropy (<a href="#sec-4">Sec. 4</a>).</li>
-<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">2</a> search and processing, <a href="#sec-3">3</a> corpus and audits, <a href="#sec-4">4</a> pipeline and pilot, <a href="#sec-5">5</a> analysis, <a href="#sec-6">6</a> design for a faster coder, <a href="#sec-7">7</a> next steps. Detail tables are collapsed; click to open.</li>
+<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">2</a> search and processing, <a href="#sec-3">3</a> corpus and audits, <a href="#sec-4">4</a> pipeline and pilot, <a href="#sec-5">5</a> analysis, <a href="#sec-6">6</a> design for a faster coder, <a href="#sec-7">7</a> held-out evaluation and the step 2 recipe, <a href="#sec-8">8</a> next steps. Detail tables are collapsed; click to open.</li>
 </ul>
 
 <h2 id=sec-1>1. Background</h2>
@@ -603,9 +608,11 @@ jobs (0.07 node-hours) on the round 2 pilot model. Tags: [M] measured here (HF b
 {collapse_secs(spec_summary_collapsed(SPEC_HTML), ["sec-6-3", "sec-6-5", "sec-6-6", "sec-6-7", "sec-6-9"])}
 {prune_section()}
 {draft_section()}
+{S2_TXT}
 
-<h2 id=sec-7>7. Next steps</h2>
+<h2 id=sec-8>8. Next steps</h2>
 <ul>
+<li><b>ilogs-lm-0.03</b>: choose KV heads, windowing and the KD weight from <a href="#tab-27">Table 27</a>, then one 15,000-step heal with QAT in its last 25% (about 3.3 node-hours), held-out evaluations at 5,000 and 10,000 steps, and a stop if the agent gap improves by less than 2 points between them while above 8%.</li>
 <li><b>Speed</b>: finish the layer pruning runs (<a href="#tab-24">Table 24</a>), measure the general draft head (<a href="#tab-25">Table 25</a>) in the simulator of <a href="#sec-6-5">Sec. 6.5</a> for its real speed-up, then retrain it on the final trunk, and run E0 and E1 of <a href="#tab-22">Table 22</a>.</li>
 <li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint in the vLLM coder and check the sizes against <a href="#tab-11">Table 11</a>.</li>
 <li><b>Longer run</b>: 10 to 20B tokens with per-source caps tuned (5 to 10 node-hours, needs approval); the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus.</li>
@@ -616,6 +623,7 @@ jobs (0.07 node-hours) on the round 2 pilot model. Tags: [M] measured here (HF b
 <ul>
 <li>Downloads ({tot["raw_gb"]:.0f} GB from Hugging Face and GitHub), conversion (<code>build.py</code>, up to 96 processes), the licence and trace audits (minutes) and minification plus tokenization (<code>prepare.py</code>, 80 processes, about 1.5 hours) ran on the login node's CPUs (176 cores), no GPU.</li>
 <li>GPU jobs, all at P4: {''.join(f"{j} {n} ({sec / 60:.1f} min, {g} GPUs: {w}); " for j, n, sec, g, w in jobs)}total {node_h:.2f} H100 node-hours.</li>
+<li>Round 5 (<a href="#sec-7">Sec. 7</a>), P4, some moved to P3 when queued: {S2_COST}total {S2_NH:.1f} H100 node-hours, plus about 0.3 node-hours of 1-GPU held-out evaluations (about 10 minutes per model) and CPU-only overlap scans and caches (96 cores each, no GPU). Throughput on 8 GPUs after the fixes of <a href="#sec-7-3">Sec. 7.3</a>: 66K tokens/s per H100 for the 18-layer, 4-KV-head student, 61K with windowed layers.</li>
 <li>Training throughput, round 1: {best["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({best["mfu"]:.1%} MFU), {best8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({best8["mfu"]:.1%} MFU), {tokens_per_node_h / 1e9:.2f}B tokens per node-hour. Round 2: {m1["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({m1["mfu"]:.1%} MFU), {m8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({m8["mfu"]:.1%} MFU), {m8["tok_s_gpu"] * 8 * 3600 / 1e9:.2f}B tokens per node-hour.</li>
 </ul></details>
 
@@ -640,6 +648,15 @@ CAPS='{{"*": 150000000}}' STEPS=0 sbatch reports/slurm_scripts/il02_ft_pilot.sba
 CAPS='{{"*": 150000000, "fineweb_edu": 1124012077}}' STEPS=0 sbatch --job-name=il02-ft-pilot-r3 --time=04:30:00 reports/slurm_scripts/il02_ft_pilot.sbatch   # round 3 pilot (Sec. 4.2, Tables 1, 11); fineweb cap = 0.25 x agent tokens; set PILOT_JOB
 srun -p P4 --gres=gpu:1 --time=00:15:00 .venv/bin/python ilogs/finetune/spec/probe.py    # Sec. 6: per-token statistics, MLP head, structure probes (also probe2.py, probe3.py, probe4.py)
 .venv/bin/python ilogs/finetune/spec/sim.py; ONLY=cal .venv/bin/python ilogs/finetune/spec/sim.py   # round simulator (Tables 13, 14, 19); cpu_tok.py, bpe_rounds.py, profile_est.py for Sec. 6.3
+.venv/bin/python -m ilogs.finetune.heldout_eval --build-only --procs 96     # round 5: frozen held-out sets (heldout_sets.json; CPU-only, ~35 min per set group)
+MODELS="base=$BASE pilot=$R/pilot_2656665/merged" sbatch reports/slurm_scripts/il02_heldout_eval.sbatch   # Tables 27-29 (one JSON per model in results/heldout/)
+.venv/bin/python -m ilogs.finetune.heldout_eval --table base pilot ilogs-lm-0.01 ilogs-lm-0.02 ctx14 s2_kv4 s2_kv4_h   # text view and leakage flags
+MULTI=1 MODEL=$BASE ROUNDS=12 OUT=$R/prune_scan_base_multi sbatch reports/slurm_scripts/il02_prune_scan.sbatch           # six-domain layer scan from the base
+ARGS="--windows 512 1024 2048 --per-type 2 --out data/agent_logs/results/attn_windows.json" sbatch reports/slurm_scripts/il02_attnmass.sbatch   # Table 30
+eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 0.8e9 | grep ^SOURCES)"; export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
+env KEEP=$R/prune_scan_base_multi/keep_drop10.json TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=2000 LR=1e-4 \
+    ONE_LAYOUT=1 MODEL=$R/base_kv4 OUT=$R/s2_kv4 [WINDOW_GLOBAL=1,6,11,21] sbatch reports/slurm_scripts/il02_heal.sbatch   # A / H; K8: MODEL=$BASE, K2: MODEL=$R/base_kv2
+srun -p P4 --gres=gpu:1 .venv/bin/python -m ilogs.finetune.draft_accept                 # Table 31
 .venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
@@ -661,7 +678,13 @@ Then raise MFU in rounds: profile CUDA time per kernel family (train.py --profil
 bench_ce.py), check parity, and run all variants of a round side by side on one node (reports/slurm_scripts/il02_ft_mfu.sbatch): FlashAttention 4
 as torch custom ops, LoRA adds in addmm epilogues, RoPE tables outside the compiled graph, a flat gradient buffer with one all-reduce and no host
 syncs, quack's fused linear cross-entropy; FP8 for the frozen weights, max-autotune and CUDA graphs were tried and rejected. Round 3: search again (14 new permissive sources, data/agent_logs/catalog.py) and add FineWeb-Edu (4 shards of sample/10BT, Wikipedia and mirror URLs dropped in build.py, no boilerplate exemption in eval_overlap.py; catalog.GENERAL) at 20% of training tokens (cap 0.25 x agent-log tokens). Run a pilot: one pass over all agent-log sources capped at 150M tokens each plus FineWeb-Edu (reports/slurm_scripts/il02_ft_pilot.sbatch), compared with the round 2 pilot on agent logs only, evaluating bits per byte on each source's validation split and on the report 01 benchmark files. Start the report with a table of the compression ratio of the base model and the pilot on the key evaluation sets (report 01 agent-log sets and their mean, the mean over validation sources, Loghub, enwik8). Render
-reports/02_finetune_qwen_log_compression.html with python -m ilogs.report_02 --collect. Finally, with a Claude Fable agent, design the next fine-tune for unzip speed (Sec. 6): measure per-token statistics, the n-gram drafter's accept lengths, small draft heads and unhealed structure changes on the pilot model in short single-GPU jobs (ilogs/finetune/spec/), simulate rounds under exact acceptance (sim.py), and rank inference speed-ups, speculative methods and bitstream co-design schemes by expected gain per node-hour."</p>
+reports/02_finetune_qwen_log_compression.html with python -m ilogs.report_02 --collect. Finally, with a Claude Fable agent, design the next fine-tune for unzip speed (Sec. 6): measure per-token statistics, the n-gram drafter's accept lengths, small draft heads and unhealed structure changes on the pilot model in short single-GPU jobs (ilogs/finetune/spec/), simulate rounds under exact acceptance (sim.py), and rank inference speed-ups, speculative methods and bitstream co-design schemes by expected gain per node-hour.
+Round 5 (Sec. 7): freeze held-out sets with ilogs/finetune/heldout_eval.py (agent and system-log sources in no training mix, the report 01 code and MongoDB files, FineWeb-Edu pages
+outside every split; drop a candidate sharing a SHA-1 with training, any window with a report 01 file, or 1% of its sampled windows with training; report the 0.1% rule too and flag
+a model whose gap to the base moves by more than 1 point between the 0.1% and 5% rules). Score the base, the pilot and the exported models by set, by position to 32K and by segment
+length. Heal lm-0.02 on 512-32K units (step 1). Scan layers greedily from the base weights on six domains (prune_scan.py MULTI=1), measure untrained windowing cost
+(attn_mass.py --windows), then heal 18-layer students from the base (KD to the base only) with 4 KV heads, with and without windowed layers, and with 8 and 2 KV heads, on the
+six-domain mix of ilogs/finetune/mix.py; use --one-layout and --balance-steps on 8 GPUs. Measure the draft head's accepted length as a decoder steps (draft_accept.py)."</p>
 </details>
 <script>
 function openTarget(){{const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){{if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}}t.scrollIntoView();}}
@@ -875,7 +898,8 @@ def tokonly_section():
             rows += f'<tr><td><a href="{url}">{name}</a></td><td style="text-align:left">{html.escape(kind)}</td><td style="text-align:left">{html.escape(lic)}</td><td colspan=6>being tokenized</td></tr>'
     return f"""<h3 id=sec-3-7>3.7 Logs for tokenizer decisions only</h3>
 <p>{len(C.TOKENIZER_ONLY)} more openly licensed log datasets from the candidate list ({done} done so far), smallest first, are downloaded, converted with <code>build.py</code> and tokenized
-like the corpus, but they are <b>not in the training mix</b>: they live under <code>tokens/qwen3_min_tokonly/</code>, which no training script lists. They are meant for
+like the corpus, and live under <code>tokens/qwen3_min_tokonly/</code>. They are not in the pilot's or the healing runs' training mix; from round 5, 13 system-log sources among them
+(CC-BY-4.0, MIT and Apache-2.0; <code>heldout_eval.SYSLOG_TRAIN</code>) are a training domain and 9 others are held out for evaluation (<a href="#sec-7">Sec. 7</a>). They are also meant for
 decisions on pruning and extending the vocabulary (<a href="#sec-6-3-2">Sec. 6.3.2</a>, <a href="#sec-6-3-3">6.3.3</a>); each source has a token-id frequency count
 (<code>counts.npy</code>, after exact deduplication). So far {done} of {len(C.TOKENIZER_ONLY)} are tokenized: {tot_raw / 1e9:,.0f} GB downloaded, {tot_t / 1e9:,.1f}B tokens (<a href="#tab-26">Table 26</a>).
 The simulation logs (swarmworld) are mostly numbers and take about 1.2 bytes per token, against 3 to 4 for the coding logs.</p>
@@ -883,6 +907,163 @@ The simulation logs (swarmworld) are mostly numbers and take about 1.2 bytes per
 deduplication), bytes per token of the minified text and the number of distinct token ids used (<code>data/agent_logs/tokonly_stats.py</code>).</caption>
 <thead><tr><th>source</th><th>kind</th><th>licence</th><th>GB</th><th>sessions</th><th>dup</th><th>tokens (B)</th><th>bytes / token</th><th>ids used</th></tr></thead><tbody>{rows}</tbody></table></div>
 """
+
+
+HELDOUT = AL / "results" / "heldout"  # ilogs/finetune/heldout_eval.py output, one JSON per model
+HO_MODELS = [("base", "Qwen3-0.6B-Base", "28 layers, 8 KV heads"), ("pilot", "round 3 pilot", "28, LoRA on agent logs"),
+             ("ilogs-lm-0.01", "ilogs-lm-0.01", "12, healed from the pilot"), ("ilogs-lm-0.02", "ilogs-lm-0.02", "14, healed from the pilot"),
+             ("ctx14", "ctx14 (step 1)", "14, lm-0.02 healed on 512-32K units"),
+             ("s2_kv4", "A", "18, 4 KV heads, base cut, base teacher"), ("s2_kv4_h", "H", "A with windowed layers"),
+             ("s2_kv8", "K8", "18, 8 KV heads"), ("s2_kv2", "K2", "18, 2 KV heads"), ("s2_kv4_kd09", "A, KD 0.9", "A with KD weight 0.9")]
+HO_SETS = [("heldout_agent", "agent traces (1% rule)"), ("heldout_syslog", "system logs"), ("heldout_code", "Python code"),
+           ("heldout_json", "MongoDB JSON"), ("fineweb_val", "FineWeb-Edu pages")]
+STEP2_JOBS = [  # (job, name, GPUs, what); elapsed from sacct
+    (2662924, "il02-ctx-pilot14", 8, "step 1: lm-0.02 healed on 512-32K units"),
+    (2662989, "il02-prune-scan-base", 8, "greedy layer scan from the base weights, six domains"),
+    (2663024, "il02-attnwin", 1, "untrained windowing cost at W 512 / 1,024 / 2,048"),
+    (2663090, "il02-s2-kv4", 8, "A, first job (time limit)"), (2663091, "il02-s2-kv4-h", 8, "H, first job (time limit)"),
+    (2663172, "il02-s2-kv4", 8, "A, resumed"), (2663173, "il02-s2-kv4-h", 8, "H, resumed"),
+    (2663296, "il02-s2-kv8", 8, "K8"), (2663297, "il02-s2-kv2", 8, "K2"), (2663300, "il02-s2-kv4-kd09", 8, "A with KD 0.9"),
+    (2663298, "il02-profile-8gpu", 8, "8-GPU step profile"), (2663304, "il02-profile-8gpu-bal", 8, "8-GPU profile, balanced steps"),
+    (2663109, "il02-draftacc", 1, "draft head accepted length")]
+
+
+def _sacct_min(job):
+    try:
+        out = subprocess.run(["sacct", "-j", str(job), "-X", "-n", "-P", "-o", "ElapsedRaw"], capture_output=True, text=True, timeout=30).stdout.split()
+        return int(out[0]) / 60 if out else None
+    except Exception:
+        return None
+
+
+def _ho(name):
+    f = HELDOUT / f"{name}.json"
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def _pct(x, ref, is_ref=False):
+    return f'{x:.4f}' if is_ref else f'{x:.4f}{dd(x / ref - 1, 0, "{:+.1%}")}'
+
+
+def step2_section():
+    """Sec. 7: held-out evaluation (frozen sets), the long-context fix and the step 2 recipe for ilogs-lm-0.03."""
+    R = {n: _ho(n) for n, _, _ in HO_MODELS}
+    if not R["base"]:
+        return ""
+    B = R["base"]
+    have = [(n, lab, what) for n, lab, what in HO_MODELS if R[n]]
+    sets = json.loads((AL / "results" / "heldout_sets.json").read_text())
+    sens = lambda n, t: R[n]["sensitivity_heldout_agent"][t]["bpb_copies"]
+    s01 = B["sensitivity_heldout_agent"]["0.001"]
+    # Table 27: main view, bits per byte incl. copies at S 8192, gap to base
+    head = "".join(f"<th>{lab}</th>" for n, lab, _ in have)
+    rows = f"<tr><td>agent traces (0.1% rule, gate)</td>" + "".join(f"<td class=num>{_pct(sens(n, '0.001'), sens('base', '0.001'), n == 'base')}</td>" for n, _, _ in have) + "</tr>"
+    for s, lab in HO_SETS:
+        rows += f"<tr><td>{lab}</td>" + "".join(f"<td class=num>{_pct(R[n]['sets'][s]['bpb_copies'], B['sets'][s]['bpb_copies'], n == 'base')}</td>" for n, _, _ in have) + "</tr>"
+    for s, lab in (("zbench_pairlogs_long", "PairLogsLong (secondary, in training)"), ("zbench_enwik8", "enwik8 (secondary)")):
+        if all(s in R[n].get("secondary", {}) for n, _, _ in have):
+            rows += f"<tr><td class=sub>{lab}</td>" + "".join(f"<td class=num>{_pct(R[n]['secondary'][s]['bpb_copies'], B['secondary'][s]['bpb_copies'], n == 'base')}</td>" for n, _, _ in have) + "</tr>"
+    flag = ""
+    for n, lab, _ in have:
+        if n != "base":
+            g1, g5 = sens(n, "0.001") / sens("base", "0.001") - 1, sens(n, "0.05") / sens("base", "0.05") - 1
+            flag += f"<td class=num>{g1:+.1%} / {g5:+.1%}{' FLAG' if abs(g5 - g1) > 0.01 else ''}</td>"
+        else:
+            flag += "<td></td>"
+    rows += f"<tr><td class=sub>leakage check: gap at the 0.1% / 5% rule</td>{flag}</tr>"
+    models_txt = "".join(f"<li><b>{lab}</b>: {what}</li>" for n, lab, what in have)
+    # Table 28: bits per token by position, S 32768, for base, lm-0.02, ctx14, A, H
+    pos_models = [n for n in ("base", "ilogs-lm-0.02", "ctx14", "s2_kv4", "s2_kv4_h") if R[n]]
+    bk = list(B["sets"]["heldout_agent"]["by_position"]["buckets"])
+    show_b = [b for b in bk if B["sets"]["heldout_agent"]["by_position"]["buckets"][b]["tokens"]]
+    prow = ""
+    for s, lab in HO_SETS[:4]:
+        for n in pos_models:
+            bb = R[n]["sets"][s]["by_position"]["buckets"]; b0 = B["sets"][s]["by_position"]["buckets"]
+            cells = "".join(f"<td class=num>{bb[b]['bits_per_token']:.3f}{dd(bb[b]['bits_per_token'] / b0[b]['bits_per_token'] - 1, 0, '{:+.0%}') if n != 'base' else ''}</td>" for b in show_b)
+            lab_n = dict((m, l) for m, l, _ in HO_MODELS)[n]
+            prow += f"<tr><td>{lab if n == pos_models[0] else ''}</td><td>{lab_n}</td>{cells}</tr>"
+    # Table 29: segment length (H at 32K against A at 8K)
+    seg_models = [n for n in ("base", "s2_kv4", "s2_kv4_h") if R[n] and "by_segment" in R[n]["sets"]["heldout_agent"]]
+    srow = ""
+    for s, lab in HO_SETS:
+        srow += f"<tr><td>{lab}</td>" + "".join(f"<td class=num>{R[n]['sets'][s]['by_segment'][S]:.4f}</td>" for n in seg_models for S in ("8192", "32768")) + "</tr>"
+    # windowing sweep (untrained)
+    W = json.loads((AL / "results" / "attn_windows.json").read_text())
+    wd = W["overall"]["delta_all"]
+    wrow = "".join(f"<tr><td>{g.replace('g', '{').replace('_', ', ')}}}</td>" + "".join(f"<td class=num>{wd[f'W{w}_{g}']:.3f}</td>" for w in (512, 1024, 2048)) + "</tr>"
+                   for g in ("g1_11_16_21", "g1_6_11_16_21_24"))
+    # draft head accepted length
+    DA = json.loads((AL / "results" / "draft_accept_lm002.json").read_text())
+    darow = "".join(f"<tr><td>{lab}</td>" + "".join(f"<td class=num>{DA['sets'][k][m][str(D)]:.2f}</td>" for m in ("every_start", "stepping") for D in (3, 7)) + "</tr>"
+                    for k, lab in (("pairlogs_long2", "PairLogsLong (2 files of the head's eval)"), ("heldout_agent_0.1", "held-out agent traces (0.1% rule)"), ("enwik8_long2", "enwik8")))
+    # cost
+    jobs = [(j, n, g, w, _sacct_min(j)) for j, n, g, w in STEP2_JOBS]
+    nh = sum(m * g / 8 / 60 for _, _, g, _, m in jobs if m)
+    cost = "".join(f"{j} {n} ({m:.0f} min, {g} GPU{'s' if g > 1 else ''}: {w}); " for j, n, g, w, m in jobs if m)
+    A, H = R["s2_kv4"], R["s2_kv4_h"]
+    a01 = sens("s2_kv4", "0.001") / sens("base", "0.001") - 1 if A else 0
+    txt = f"""<h2 id=sec-7>7. Generalization first: held-out evaluation and the step 2 recipe (round 5)</h2>
+<p>On text that no model trained on, the unmodified base model is best or tied on every set (<a href="#tab-27">Table 27</a>). The round 3 pilot's gain on
+agent logs was memorization: it is {sens('pilot', '0.001') / sens('base', '0.001') - 1:+.1%} against the base on the cleanest held-out agent traces, and every
+model fine-tuned on agent logs looks better as more documents that overlap its training data are admitted. The goal of the next model (ilogs-lm-0.03, directed by the
+ilogs-main session) is therefore base quality at fewer layers and fewer KV heads, kept through 32K tokens, with the base as the only teacher.
+{f"After 2,000 steps the 18-layer, 4-KV-head student (A) is {a01:+.1%} on that gate set and the windowed hybrid (H) costs 0.2% to 1.7% more; neither breaks past 8K." if A else ""}</p>
+<ul>
+<li><b>Held-out sets</b> (<code>ilogs/finetune/heldout_eval.py</code>, frozen in <code>data/agent_logs/results/heldout_sets.json</code>, sha {B['sets_sha1']}):
+{sets['sets']['heldout_agent']['docs'].__len__()} agent traces from {len(sets['sets']['heldout_agent']['sources'])} sources and {len(sets['sets']['heldout_syslog']['docs'])} system-log documents from {len(sets['sets']['heldout_syslog']['sources'])} sources, none of whose
+sources is in any training mix; 4 Python files and 20 MongoDB sample collections (report 01 evaluation files); {len(sets['sets']['fineweb_val']['docs']):,} FineWeb-Edu pages outside every training split.
+A candidate document is dropped if it shares a SHA-1 with training, any 32-token window with a report 01 evaluation file, or at least 1% of its sampled windows (and at least 2) with training.
+The gate metric is the stricter 0.1% rule ({s01['docs']} agent docs from {s01['sources']} sources); a model whose gap to the base moves by more than 1 point between the 0.1% and 5% rules is flagged for leakage.</li>
+<li><b>Metric</b>: bits per minified byte including the coder's copy bytes (hoist, dedup), 8,192-token segments, as the coder codes them. Lower is better; diffs are the change against the base.</li>
+<li><b>Models</b>: <ul>{models_txt}</ul></li>
+</ul>
+<div class=wide><table id=tab-27><caption><b>Table 27.</b> Held-out bits per byte (8,192-token segments, copies included) and the relative change against the base in parentheses
+(positive = more bits than the base, worse). Last row: gap to the base on held-out agent traces at the 0.1% and 5% overlap rules; FLAG marks a gap that moves by more than 1 point.</caption>
+<thead><tr><th>held-out set</th>{head}</tr></thead><tbody>{rows}</tbody></table></div>
+
+<h3 id=sec-7-1>7.1 Long context</h3>
+<p>The models healed on 8,192-token units break past 8K: lm-0.02 reaches 4.6 bits per token on agent traces at 16K to 32K against 2.0 for the base. Training on units of
+512 to 32,768 tokens (log-uniform) fixes it in 2,000 steps (ctx14, job 2662924, 0.9 node-hours): its bits keep falling to 32K like the base's, but its gap from pruning stays
+(<a href="#tab-28">Table 28</a>). All step 2 runs train on 512 to 32K units.</p>
+<div class="wide scroll"><table id=tab-28><caption><b>Table 28.</b> Bits per token by position in 32,768-token segments; change against the base in parentheses (positive = worse).</caption>
+<thead><tr><th>set</th><th>model</th>{''.join(f'<th>{b}</th>' for b in show_b)}</tr></thead><tbody>{prow}</tbody></table></div>
+
+<h3 id=sec-7-2>7.2 The step 2 recipe</h3>
+<ul>
+<li><b>Cut</b>: a greedy layer scan from the base weights (job 2662989, 0.67 node-hours) on 1M validation tokens in each of six domains (agent logs, system logs, code,
+JSON / YAML / XML / CSV, multilingual FineWeb-2, prose), scored as the mean over domains of bits relative to the unpruned base. The 18 kept layers are
+0-6, 10, 11, 17-22, 24, 26 and 27; system logs (2.1x) and structured data (2.4x) suffer most before healing. The earlier cut from the pilot's weights on agent-log loss differs in one layer.</li>
+<li><b>KV heads</b>: 4 (merged from 8 by <code>kv_merge.py</code>, mean init); the engine's attention reads per token scale with the KV heads. K8 and K2 bracket it.</li>
+<li><b>Windowed layers (H)</b>: all layers except base layers 1, 6, 11 and 21 see the last 1,024 positions plus positions 0-3 (a query at p sees k if k &le; p and (k &ge; p &minus; 1023 or k &lt; 4)),
+the same rule as the coder's engine, tested against a dense mask (<code>tests/test_window_mask.py</code>). The global layers have the highest single-layer windowing cost in the cut.
+Untrained, a 512 window costs 1.66x the nats of a 1,024 window (<a href="#tab-30">Table 30</a>), so W stays 1,024.</li>
+<li><b>Data</b>: 35% agent logs (hoisted and deduplicated as the coder codes them), 20% FineWeb-Edu, 15% permissive code from Common Pile's Stack v2 subset, 10% JSON / YAML / XML / CSV,
+10% system logs (13 sources moved from the tokenizer-only set; CC-BY-4.0, MIT and Apache-2.0), 10% multilingual FineWeb-2; held-out sources and the report 01 evaluation files are filtered out.</li>
+<li><b>Training</b>: full fine-tuning, KD 0.5 to the base (the only teacher), 2,000 steps (0.8B tokens) per arm, lr 1e-4, 8 GPUs. The main heal adds QAT in its last 25%
+(K and V cast to e4m3 as the engine stores them, int8 weights with one scale per row).</li>
+</ul>
+<div class=wide><table id=tab-29><caption><b>Table 29.</b> Bits per byte by segment length on the same 512 KB per document: does a windowed model at 32K beat the plain model at 8K?</caption>
+<thead><tr><th>held-out set</th>{''.join(f'<th>{dict((m, l) for m, l, _ in HO_MODELS)[n]} 8K</th><th>{dict((m, l) for m, l, _ in HO_MODELS)[n]} 32K</th>' for n in seg_models)}</tr></thead><tbody>{srow}</tbody></table></div>
+<div class=wide><table id=tab-30><caption><b>Table 30.</b> NLL increase (nats per token, mean over 5 types, 2 inputs each, 32K context) of the untrained base when every layer outside the global set is windowed
+(<code>ilogs/finetune/attn_mass.py --windows</code>, job 2663024).</caption>
+<thead><tr><th>global layers</th><th>W 512</th><th>W 1,024</th><th>W 2,048</th></tr></thead><tbody>{wrow}</tbody></table></div>
+
+<h3 id=sec-7-3>7.3 Training speed on 8 GPUs</h3>
+<p>The first 8-GPU runs were 4x slower than 1-GPU smokes. Two causes, both fixed: torch.compile built one graph per batch layout, one rank at a time while the others waited
+(fixed by <code>--one-layout</code>, one fixed packed layout, and a warm-up), and each step waited for the rank with the most attention work, since a 32K unit has 50x the causal pairs of a row of
+512-token units (fixed by <code>--balance-steps 64</code>, which groups micro-batches of similar cost into the same step within each 64-step window). Non-windowed runs went from
+44K to 66K tokens/s per H100; loading the corpus is cached (15 to 1.5 minutes).</p>
+
+<h3 id=sec-7-4>7.4 The draft head's accepted length</h3>
+<p>The accepted lengths of <a href="#tab-25">Table 25</a> average a chain started at every position. A decoder starts a chain only after each verify, right after a miss,
+so easy runs count once. Walking the text as a decoder does, lm-0.02's head accepts 35% to 40% fewer drafts, and the coder's engine agrees within 10% to 14%
+(<a href="#tab-31">Table 31</a>; <code>ilogs/finetune/draft_accept.py</code>). On held-out agent traces it accepts 25% to 30% fewer than on PairLogsLong, a training-like source.
+With about 1.2 accepted drafts per step on held-out text, drafting does not pay on H100, so no draft head is planned for lm-0.03.</p>
+<div class=wide><table id=tab-31><caption><b>Table 31.</b> Accepted drafts of lm-0.02's draft head, 24 segments of 8,192 tokens per set, at 3 and 7 drafts.</caption>
+<thead><tr><th>text</th><th>every start, 3</th><th>every start, 7</th><th>decoder steps, 3</th><th>decoder steps, 7</th></tr></thead><tbody>{darow}</tbody></table></div>
+"""
+    return txt, cost, nh
 
 
 COLLAPSE_TABLES = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]

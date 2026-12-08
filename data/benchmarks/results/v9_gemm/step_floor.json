@@ -1,0 +1,110 @@
+[
+ {
+  "model": "ilogs-lm-0.02",
+  "layers": 14,
+  "R": 8,
+  "graph_ms": 0.76494140625,
+  "weight_gb": 0.75163136,
+  "weight_read_ms_at_3tbs": 0.25054378666666666,
+  "kernels": null
+ },
+ {
+  "model": "ilogs-lm-0.02",
+  "layers": 14,
+  "R": 32,
+  "graph_ms": 0.8248448181152344,
+  "weight_gb": 0.75163136,
+  "weight_read_ms_at_3tbs": 0.25054378666666666,
+  "kernels": null
+ },
+ {
+  "model": "ilogs-lm-0.02",
+  "layers": 14,
+  "R": 128,
+  "graph_ms": 1.0659180450439454,
+  "weight_gb": 0.75163136,
+  "weight_read_ms_at_3tbs": 0.25054378666666666,
+  "kernels": null
+ },
+ {
+  "model": "ilogs-lm-0.02",
+  "layers": 14,
+  "R": 265,
+  "graph_ms": 1.6963833618164061,
+  "weight_gb": 0.75163136,
+  "weight_read_ms_at_3tbs": 0.25054378666666666,
+  "kernels": 158
+ },
+ {
+  "model": "ilogs-lm-0.02",
+  "layers": 14,
+  "R": 512,
+  "graph_ms": 2.297577667236328,
+  "weight_gb": 0.75163136,
+  "weight_read_ms_at_3tbs": 0.25054378666666666,
+  "kernels": null
+ },
+ {
+  "model": "ilogs-lm-0.02",
+  "layers": 14,
+  "R": 1024,
+  "graph_ms": 4.050516357421875,
+  "weight_gb": 0.75163136,
+  "weight_read_ms_at_3tbs": 0.25054378666666666,
+  "kernels": null
+ },
+ {
+  "model": "merged_step10000",
+  "layers": 18,
+  "R": 8,
+  "graph_ms": 0.9529618835449218,
+  "weight_gb": 0.877478912,
+  "weight_read_ms_at_3tbs": 0.2924929706666667,
+  "kernels": null
+ },
+ {
+  "model": "merged_step10000",
+  "layers": 18,
+  "R": 32,
+  "graph_ms": 1.0277772521972657,
+  "weight_gb": 0.877478912,
+  "weight_read_ms_at_3tbs": 0.2924929706666667,
+  "kernels": null
+ },
+ {
+  "model": "merged_step10000",
+  "layers": 18,
+  "R": 128,
+  "graph_ms": 1.3373075866699218,
+  "weight_gb": 0.877478912,
+  "weight_read_ms_at_3tbs": 0.2924929706666667,
+  "kernels": null
+ },
+ {
+  "model": "merged_step10000",
+  "layers": 18,
+  "R": 265,
+  "graph_ms": 2.111439971923828,
+  "weight_gb": 0.877478912,
+  "weight_read_ms_at_3tbs": 0.2924929706666667,
+  "kernels": 202
+ },
+ {
+  "model": "merged_step10000",
+  "layers": 18,
+  "R": 512,
+  "graph_ms": 2.873066101074219,
+  "weight_gb": 0.877478912,
+  "weight_read_ms_at_3tbs": 0.2924929706666667,
+  "kernels": null
+ },
+ {
+  "model": "merged_step10000",
+  "layers": 18,
+  "R": 1024,
+  "graph_ms": 5.051167907714844,
+  "weight_gb": 0.877478912,
+  "weight_read_ms_at_3tbs": 0.2924929706666667,
+  "kernels": null
+ }
+]

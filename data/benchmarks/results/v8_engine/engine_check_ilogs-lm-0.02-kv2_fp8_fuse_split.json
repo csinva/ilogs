@@ -1,0 +1,119 @@
+{
+ "model": "ilogs-lm-0.02-kv2",
+ "B": 4,
+ "T": 600,
+ "QPT": 8,
+ "zip_qt": 8,
+ "kv": "fp8",
+ "fuse": true,
+ "window": 0,
+ "global_layers": [],
+ "ring_rows": 0,
+ "ring": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "plain_rows_differing": 0,
+ "verify_rows_differing": 0,
+ "verify_calls": 144,
+ "rows_checked": 2404,
+ "hf_max_abs_diff": 21.9375,
+ "hf_argmax_agree": 0.0699,
+ "nll_engine": 15.05885,
+ "nll_hf": 15.41818,
+ "nll_engine_all_segments": 14.72071,
+ "speed": [
+  {
+   "S": 170,
+   "P": 1024,
+   "rows_per_slot": 1,
+   "M": 170,
+   "eager_ms": 2.803,
+   "graph_ms": 1.813,
+   "kv_read_gb": 1.25,
+   "kv_mb_per_slot": 15.1
+  },
+  {
+   "S": 170,
+   "P": 1024,
+   "rows_per_slot": 8,
+   "M": 1360,
+   "eager_ms": 4.094,
+   "graph_ms": 3.864,
+   "kv_read_gb": 1.26,
+   "kv_mb_per_slot": 15.1
+  },
+  {
+   "S": 170,
+   "P": 256,
+   "rows_per_slot": 1,
+   "M": 170,
+   "eager_ms": 2.81,
+   "graph_ms": 1.262,
+   "kv_read_gb": 0.31,
+   "kv_mb_per_slot": 15.1
+  },
+  {
+   "S": 170,
+   "P": 256,
+   "rows_per_slot": 8,
+   "M": 1360,
+   "eager_ms": 3.481,
+   "graph_ms": 3.28,
+   "kv_read_gb": 0.32,
+   "kv_mb_per_slot": 15.1
+  },
+  {
+   "S": 64,
+   "P": 4096,
+   "rows_per_slot": 1,
+   "M": 64,
+   "eager_ms": 2.72,
+   "graph_ms": 2.35,
+   "kv_read_gb": 1.88,
+   "kv_mb_per_slot": 58.9
+  },
+  {
+   "S": 64,
+   "P": 4096,
+   "rows_per_slot": 8,
+   "M": 512,
+   "eager_ms": 3.248,
+   "graph_ms": 3.039,
+   "kv_read_gb": 1.88,
+   "kv_mb_per_slot": 58.9
+  },
+  {
+   "S": 32,
+   "P": 16384,
+   "rows_per_slot": 1,
+   "M": 32,
+   "eager_ms": 7.071,
+   "graph_ms": 6.711,
+   "kv_read_gb": 3.76,
+   "kv_mb_per_slot": 117.9
+  },
+  {
+   "S": 32,
+   "P": 16384,
+   "rows_per_slot": 8,
+   "M": 256,
+   "eager_ms": 7.222,
+   "graph_ms": 6.932,
+   "kv_read_gb": 3.76,
+   "kv_mb_per_slot": 117.9
+  }
+ ]
+}

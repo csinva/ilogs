@@ -1,1268 +1,1268 @@
 {
- "pages": 2869539,
- "flagged_pages": 31762,
+ "pages": 9511733,
+ "flagged_pages": 106893,
  "counts": {
-  "host": 27222,
-  "wiki_link": 4689
+  "host": 92427,
+  "wiki_link": 14938
  },
  "status_by_kind": {
   "host": {
-   "train": 27091,
-   "validation": 127,
-   "dropped_eval_overlap": 4
+   "train": 91970,
+   "validation": 428,
+   "dropped_eval_overlap": 29
   },
   "wiki_link": {
-   "train": 4658,
-   "validation": 29,
-   "dropped_eval_overlap": 2
+   "train": 14839,
+   "validation": 91,
+   "dropped_eval_overlap": 8
   }
  },
  "wiki_hosts_top": [
   [
    "www.conservapedia.com",
-   1052
+   3842
   ],
   [
    "www.encyclopedia.com",
-   896
-  ],
-  [
-   "www.techopedia.com",
-   770
+   3425
   ],
   [
    "www.wikihow.com",
-   736
+   3371
+  ],
+  [
+   "www.techopedia.com",
+   2522
   ],
   [
    "www.investopedia.com",
-   449
+   2171
   ],
   [
    "www.nationsencyclopedia.com",
-   445
+   1250
   ],
   [
    "www.jewishencyclopedia.com",
-   311
+   1187
   ],
   [
    "wikitravel.org",
-   305
+   1017
   ],
   [
    "uncyclopedia.wikia.com",
-   304
-  ],
-  [
-   "psychology.wikia.com",
-   283
-  ],
-  [
-   "www.ncpedia.org",
-   276
-  ],
-  [
-   "orthodoxwiki.org",
-   264
-  ],
-  [
-   "starwars.wikia.com",
-   260
-  ],
-  [
-   "rationalwiki.org",
-   230
-  ],
-  [
-   "www.webopedia.com",
-   225
-  ],
-  [
-   "ncpedia.org",
-   224
-  ],
-  [
-   "www.thecanadianencyclopedia.ca",
-   221
+   1017
   ],
   [
    "althistory.wikia.com",
-   211
+   1008
+  ],
+  [
+   "psychology.wikia.com",
+   981
+  ],
+  [
+   "www.ncpedia.org",
+   920
+  ],
+  [
+   "www.webopedia.com",
+   909
   ],
   [
    "religion.wikia.com",
-   207
+   865
   ],
   [
-   "www.rxwiki.com",
-   197
+   "orthodoxwiki.org",
+   835
+  ],
+  [
+   "www.thecanadianencyclopedia.ca",
+   782
+  ],
+  [
+   "starwars.wikia.com",
+   780
+  ],
+  [
+   "ncpedia.org",
+   725
   ],
   [
    "www.corrosionpedia.com",
-   181
+   712
   ],
   [
-   "www.archaeology.wiki",
-   169
+   "rationalwiki.org",
+   678
+  ],
+  [
+   "www.rxwiki.com",
+   592
   ],
   [
    "www.encyclopediaofarkansas.net",
-   145
-  ],
-  [
-   "nativeamericanencyclopedia.com",
-   141
+   500
   ],
   [
    "encyclopedia.uia.org",
-   140
+   477
   ],
   [
    "www.safeopedia.com",
-   136
-  ],
-  [
-   "encyclopedia.ushmm.org",
-   130
-  ],
-  [
-   "wiki.openstreetmap.org",
-   125
-  ],
-  [
-   "www.1902encyclopedia.com",
-   119
-  ],
-  [
-   "www.yogapedia.com",
-   117
+   469
   ],
   [
    "www.encyclopediaofukraine.com",
-   116
+   469
   ],
   [
-   "conservapedia.com",
-   116
+   "encyclopedia.ushmm.org",
+   420
   ],
   [
-   "wikieducator.org",
-   115
-  ],
-  [
-   "www.appropedia.org",
-   115
-  ],
-  [
-   "feeds.rxwiki.com",
-   110
-  ],
-  [
-   "rxwiki.com",
-   108
-  ],
-  [
-   "pediaa.com",
-   107
-  ],
-  [
-   "pediatrics.aappublications.org",
-   105
-  ],
-  [
-   "harrypotter.wikia.com",
-   103
-  ],
-  [
-   "thecanadianencyclopedia.ca",
-   101
-  ],
-  [
-   "ballotpedia.org",
-   101
-  ],
-  [
-   "www.difference.wiki",
-   92
-  ],
-  [
-   "wiki.ironchariots.org",
-   90
-  ],
-  [
-   "www.thecanadianencyclopedia.com",
-   89
-  ],
-  [
-   "tennesseeencyclopedia.net",
-   88
+   "www.archaeology.wiki",
+   410
   ],
   [
    "www.biblicalcyclopedia.com",
-   87
+   404
   ],
   [
-   "encyclopediaofarkansas.net",
-   82
+   "wiki.openstreetmap.org",
+   395
   ],
   [
-   "www.georgiaencyclopedia.org",
-   82
+   "www.yogapedia.com",
+   394
   ],
   [
-   "familypedia.wikia.com",
-   77
+   "wikieducator.org",
+   389
   ],
   [
-   "encyclopedia.pub",
-   76
+   "www.appropedia.org",
+   382
   ],
   [
-   "atlantipedia.ie",
-   75
-  ],
-  [
-   "sah-archipedia.org",
-   75
-  ],
-  [
-   "assassinscreed.wikia.com",
-   72
-  ],
-  [
-   "www.hindupedia.com",
-   72
-  ],
-  [
-   "www.petropedia.com",
-   72
-  ],
-  [
-   "creationwiki.org",
-   71
-  ],
-  [
-   "www.encyclopediaofalabama.org",
-   68
-  ],
-  [
-   "memory-beta.wikia.com",
-   68
-  ],
-  [
-   "accesspediatrics.mhmedical.com",
-   67
-  ],
-  [
-   "news.softpedia.com",
-   66
-  ],
-  [
-   "wiki.alquds.edu",
-   64
-  ],
-  [
-   "jewishencyclopedia.com",
-   61
-  ],
-  [
-   "www.encyclopediaofmath.org",
-   59
-  ],
-  [
-   "inspectapedia.com",
-   57
-  ],
-  [
-   "wiki.p2pfoundation.net",
-   56
-  ],
-  [
-   "www.babynamespedia.com",
-   55
-  ],
-  [
-   "www.contemporarypediatrics.com",
-   54
-  ],
-  [
-   "peswiki.com",
-   54
+   "pediatrics.aappublications.org",
+   346
   ],
   [
    "memory-alpha.wikia.com",
-   54
+   341
   ],
   [
-   "russiapedia.rt.com",
-   51
+   "sah-archipedia.org",
+   323
   ],
   [
-   "encyclopedia.1914-1918-online.net",
-   51
+   "feeds.rxwiki.com",
+   316
   ],
   [
-   "m.wikihow.com",
-   49
+   "thecanadianencyclopedia.ca",
+   314
   ],
   [
-   "wiki.fool.com",
-   48
+   "familypedia.wikia.com",
+   305
   ],
   [
-   "microbewiki.kenyon.edu",
-   48
+   "atlantipedia.ie",
+   297
   ],
   [
-   "encyclopedia.densho.org",
-   47
+   "www.petropedia.com",
+   294
   ],
   [
-   "wiki.laptop.org",
-   47
+   "harrypotter.wikia.com",
+   293
   ],
   [
-   "philadelphiaencyclopedia.org",
-   47
+   "www.georgiaencyclopedia.org",
+   292
   ],
   [
-   "wikis.ala.org",
-   46
+   "www.1902encyclopedia.com",
+   278
   ],
   [
-   "vaxopedia.org",
-   46
+   "rxwiki.com",
+   277
   ],
   [
-   "www.mythencyclopedia.com",
-   46
+   "wiki.ironchariots.org",
+   276
   ],
   [
-   "fortwiki.com",
-   45
+   "encyclopediaofarkansas.net",
+   259
   ],
   [
-   "turtledove.wikia.com",
-   44
+   "creationwiki.org",
+   253
   ],
   [
-   "encyclopediaofalabama.org",
-   43
+   "nativeamericanencyclopedia.com",
+   253
   ],
   [
-   "itlaw.wikia.com",
-   43
+   "accesspediatrics.mhmedical.com",
+   246
   ],
   [
-   "coloradoencyclopedia.org",
-   43
+   "news.softpedia.com",
+   234
   ],
   [
-   "chinabuddhismencyclopedia.com",
-   42
+   "memory-beta.wikia.com",
+   232
   ],
   [
-   "oregonencyclopedia.org",
-   42
-  ],
-  [
-   "wiki.mises.org",
-   42
-  ],
-  [
-   "www.insuranceopedia.com",
-   42
-  ],
-  [
-   "edutechwiki.unige.ch",
-   41
-  ],
-  [
-   "muppet.wikia.com",
-   41
+   "www.thecanadianencyclopedia.com",
+   230
   ],
   [
    "www.fortwiki.com",
-   40
+   230
   ],
   [
-   "www.forensicswiki.org",
-   40
+   "tennesseeencyclopedia.net",
+   228
   ],
   [
-   "en.orthodoxwiki.org",
-   40
+   "pediaa.com",
+   220
   ],
   [
-   "www.monaconatureencyclopedia.com",
-   39
+   "assassinscreed.wikia.com",
+   213
   ],
   [
-   "civilization.wikia.com",
-   39
-  ],
-  [
-   "www.oregonencyclopedia.org",
-   39
-  ],
-  [
-   "en.wikipilipinas.org",
-   38
-  ],
-  [
-   "encyclopediavirginia.org",
-   38
-  ],
-  [
-   "www.chinabuddhismencyclopedia.com",
-   38
-  ],
-  [
-   "tanks-encyclopedia.com",
-   37
-  ],
-  [
-   "wiki.ubc.ca",
-   37
-  ],
-  [
-   "cio-wiki.org",
-   37
-  ],
-  [
-   "nutrawiki.org",
-   37
+   "encyclopedia.1914-1918-online.net",
+   210
   ],
   [
    "thepetwiki.com",
-   37
+   202
   ],
   [
-   "www.fotopedia.com",
-   37
+   "www.difference.wiki",
+   201
   ],
   [
-   "ceopedia.org",
-   37
+   "jewishencyclopedia.com",
+   197
   ],
   [
-   "encyclopedia.com",
-   37
+   "philadelphiaencyclopedia.org",
+   192
   ],
   [
-   "pediatriceducation.org",
-   36
+   "www.encyclopediaofmath.org",
+   189
   ],
   [
-   "www.sikhiwiki.org",
-   36
+   "m.wikihow.com",
+   188
   ],
   [
-   "www.wikinvest.com",
-   36
+   "www.mythencyclopedia.com",
+   186
   ],
   [
-   "powerlisting.wikia.com",
-   36
+   "conservapedia.com",
+   183
   ],
   [
-   "wiki.bugwood.org",
-   36
+   "encyclopedia.pub",
+   178
   ],
   [
-   "wiki.seg.org",
-   35
+   "www.maximapedia.com",
+   175
   ],
   [
-   "energypedia.info",
-   34
+   "encyclopedia.densho.org",
+   173
   ],
   [
-   "www.encyclopediavirginia.org",
-   34
+   "itlaw.wikia.com",
+   171
   ],
   [
-   "www.encyclopedia.chicagohistory.org",
-   34
+   "peswiki.com",
+   170
   ],
   [
-   "chemwiki.ucdavis.edu",
-   33
+   "www.chinabuddhismencyclopedia.com",
+   166
   ],
   [
-   "future.wikia.com",
-   33
-  ],
-  [
-   "lotr.wikia.com",
-   33
-  ],
-  [
-   "www.wikitree.com",
-   33
-  ],
-  [
-   "micronations.wiki",
-   32
-  ],
-  [
-   "en.uncyclopedia.co",
-   32
-  ],
-  [
-   "www.abcdpediatrics.com",
-   31
-  ],
-  [
-   "www.scholarpedia.org",
-   31
-  ],
-  [
-   "www.antwiki.org",
-   31
-  ],
-  [
-   "www.inspectapedia.com",
-   31
-  ],
-  [
-   "recipes.wikia.com",
-   31
-  ],
-  [
-   "www.japanesewiki.com",
-   31
-  ],
-  [
-   "wikiedu.org",
-   30
-  ],
-  [
-   "daviswiki.org",
-   30
-  ],
-  [
-   "en.wikifur.com",
-   30
-  ],
-  [
-   "www.copperwiki.org",
-   30
-  ],
-  [
-   "www.surgeryencyclopedia.com",
-   30
-  ],
-  [
-   "englopedia.com",
-   29
-  ],
-  [
-   "www.wikidifference.com",
-   29
-  ],
-  [
-   "wiki.eclipse.org",
-   29
-  ],
-  [
-   "www.pediagenosis.com",
-   29
-  ],
-  [
-   "www.coastalwiki.org",
-   29
-  ],
-  [
-   "www.physio-pedia.com",
-   28
-  ],
-  [
-   "vitamindwiki.com",
-   28
-  ],
-  [
-   "www.survivopedia.com",
-   28
-  ],
-  [
-   "www.guampedia.com",
-   27
-  ],
-  [
-   "localwiki.org",
-   27
-  ],
-  [
-   "naturalpedia.com",
-   27
-  ],
-  [
-   "www.pediastaff.com",
-   27
-  ],
-  [
-   "issuepedia.org",
-   27
-  ],
-  [
-   "parasitipedia.net",
-   26
-  ],
-  [
-   "wiki.samurai-archives.com",
-   26
-  ],
-  [
-   "wiki.engageeducation.org.au",
-   26
-  ],
-  [
-   "wikisummaries.org",
-   26
-  ],
-  [
-   "thecanadianencyclopedia.com",
-   26
-  ],
-  [
-   "www.scencyclopedia.org",
-   25
-  ],
-  [
-   "www.kdevelopedia.org",
-   25
-  ],
-  [
-   "tardis.wikia.com",
-   25
-  ],
-  [
-   "www.fashionencyclopedia.com",
-   25
-  ],
-  [
-   "www.creationwiki.org",
-   25
-  ],
-  [
-   "www.englishpedia.net",
-   25
-  ],
-  [
-   "proofwiki.org",
-   24
-  ],
-  [
-   "www.theopedia.com",
-   24
-  ],
-  [
-   "dramaticapedia.com",
-   24
-  ],
-  [
-   "wikidiff.com",
-   24
+   "ballotpedia.org",
+   165
   ],
   [
    "www.trenchlesspedia.com",
-   23
+   165
   ],
   [
-   "vikaspedia.in",
-   23
+   "en.wikipilipinas.org",
+   163
   ],
   [
-   "www.wvencyclopedia.org",
-   23
+   "www.insuranceopedia.com",
+   161
   ],
   [
-   "networkencyclopedia.com",
-   23
+   "www.contemporarypediatrics.com",
+   160
   ],
   [
-   "www.wikitechy.com",
-   23
+   "recipes.wikia.com",
+   158
   ],
   [
-   "www.wikimotors.org",
-   22
+   "pediatriceducation.org",
+   156
   ],
   [
-   "wikishire.co.uk",
-   22
+   "www.encyclopediaofalabama.org",
+   155
   ],
   [
-   "cyclopedia.lcms.org",
-   22
+   "civilization.wikia.com",
+   154
   ],
   [
-   "disney.wikia.com",
-   22
+   "wiki.laptop.org",
+   151
   ],
   [
-   "solarcooking.wikia.com",
-   22
+   "microbewiki.kenyon.edu",
+   150
   ],
   [
-   "www.cookipedia.co.uk",
-   22
+   "wiki.mises.org",
+   145
   ],
   [
-   "www.halopedia.org",
-   22
+   "coloradoencyclopedia.org",
+   145
   ],
   [
-   "participedia.net",
-   22
+   "encyclopediavirginia.org",
+   139
   ],
   [
-   "gharpedia.com",
-   22
+   "lotr.wikia.com",
+   139
   ],
   [
-   "www.thermopedia.com",
-   22
+   "www.encyclopediavirginia.org",
+   139
   ],
   [
-   "www.sahapedia.org",
-   21
+   "en.orthodoxwiki.org",
+   137
   ],
   [
-   "polarpedia.eu",
-   21
+   "oregonencyclopedia.org",
+   136
   ],
   [
-   "sf-encyclopedia.com",
-   21
+   "russiapedia.rt.com",
+   136
   ],
   [
-   "www.kiwikidsnews.co.nz",
-   21
+   "images.techopedia.com",
+   136
   ],
   [
-   "www.theaquariumwiki.com",
-   21
+   "www.babynamespedia.com",
+   135
   ],
   [
-   "pediatrics.about.com",
-   21
+   "www.hindupedia.com",
+   134
   ],
   [
-   "maineanencyclopedia.com",
-   21
+   "www.surgeryencyclopedia.com",
+   133
   ],
   [
-   "wiki.erepublik.com",
-   21
+   "vaxopedia.org",
+   132
   ],
   [
-   "wiki.opensourceecology.org",
-   21
+   "wiki.p2pfoundation.net",
+   132
   ],
   [
-   "mdwiki.org",
-   20
+   "www.monaconatureencyclopedia.com",
+   131
   ],
   [
-   "ilstratwiki.web.illinois.edu",
-   20
+   "www.abcdpediatrics.com",
+   130
   ],
   [
-   "wiki.genealogytoday.com",
-   20
+   "en.uncyclopedia.co",
+   130
   ],
   [
-   "liberapedia.wikia.com",
-   20
+   "www.guampedia.com",
+   130
   ],
   [
-   "eyewiki.aao.org",
-   20
+   "wiki.ubc.ca",
+   130
   ],
   [
-   "pallipedia.org",
-   20
+   "wikis.ala.org",
+   129
   ],
   [
-   "wiki.archlinux.org",
-   20
+   "fortwiki.com",
+   129
   ],
   [
-   "dc.wikia.com",
-   19
+   "ceopedia.org",
+   128
   ],
   [
-   "encyclopediaofmath.org",
-   19
+   "vitamindwiki.com",
+   122
   ],
   [
-   "house.wikia.com",
-   19
+   "www.physio-pedia.com",
+   120
   ],
   [
-   "encyclopedia.jrank.org",
-   19
+   "www.survivopedia.com",
+   119
   ],
   [
-   "halo.wikia.com",
-   19
-  ],
-  [
-   "thermopedia.com",
-   19
-  ],
-  [
-   "theaquariumwiki.com",
-   19
-  ],
-  [
-   "wikifinancepedia.com",
-   19
-  ],
-  [
-   "en.metapedia.org",
-   19
-  ],
-  [
-   "encyclopediaofbuddhism.org",
-   19
-  ],
-  [
-   "design-encyclopedia.com",
-   19
-  ],
-  [
-   "wiki.genexus.com",
-   19
-  ],
-  [
-   "zeepedia.com",
-   19
-  ],
-  [
-   "csiropedia.csiro.au",
-   19
-  ],
-  [
-   "semiwiki.com",
-   18
-  ],
-  [
-   "fertilitypedia.org",
-   18
-  ],
-  [
-   "pcwiki.peacecorpsconnect.org",
-   18
-  ],
-  [
-   "www.naturalpedia.com",
-   18
-  ],
-  [
-   "www.wikilectures.eu",
-   18
-  ],
-  [
-   "www.boystownpediatrics.org",
-   18
-  ],
-  [
-   "www.wiki.samurai-archives.com",
-   18
-  ],
-  [
-   "www.cleanipedia.com",
-   18
-  ],
-  [
-   "www.rnpedia.com",
-   18
-  ],
-  [
-   "en.wikiarquitectura.com",
-   18
-  ],
-  [
-   "printwiki.org",
-   17
-  ],
-  [
-   "tripedia.info",
-   17
-  ],
-  [
-   "en.wikivet.net",
-   17
-  ],
-  [
-   "liswiki.org",
-   17
-  ],
-  [
-   "www.eupedia.com",
-   17
-  ],
-  [
-   "www.mormonwiki.com",
-   17
-  ],
-  [
-   "www.thesikhencyclopedia.com",
-   17
-  ],
-  [
-   "www.wikiaccounting.com",
-   17
-  ],
-  [
-   "docwiki.embarcadero.com",
-   17
-  ],
-  [
-   "hindupedia.com",
-   16
-  ],
-  [
-   "wiki.gentoo.org",
-   16
-  ],
-  [
-   "bibleencyclopedia.com",
-   16
-  ],
-  [
-   "www.shortpedia.com",
-   16
-  ],
-  [
-   "www.employeepedia.com",
-   16
-  ],
-  [
-   "dwarffortresswiki.org",
-   16
-  ],
-  [
-   "groupprops.subwiki.org",
-   16
-  ],
-  [
-   "dinopedia.wikia.com",
-   16
-  ],
-  [
-   "www.encyclopedia-titanica.org",
-   16
-  ],
-  [
-   "www.pestwiki.com",
-   16
-  ],
-  [
-   "ldapwiki.com",
-   15
-  ],
-  [
-   "www.idesign.wiki",
-   15
-  ],
-  [
-   "www.dandwiki.com",
-   15
-  ],
-  [
-   "www.wikiart.org",
-   15
-  ],
-  [
-   "tinywiki.org",
-   15
-  ],
-  [
-   "orchids.wikia.com",
-   15
-  ],
-  [
-   "wiki.gis.com",
-   15
-  ],
-  [
-   "www.psychwiki.com",
-   15
-  ],
-  [
-   "wikiislam.net",
-   15
-  ],
-  [
-   "oaklandwiki.org",
-   15
-  ],
-  [
-   "britishwildlife.wikia.com",
-   15
-  ],
-  [
-   "www.rigpawiki.org",
-   15
-  ],
-  [
-   "www.enggcyclopedia.com",
-   15
-  ],
-  [
-   "pharmacypedia.org",
-   15
-  ],
-  [
-   "bmcpediatr.biomedcentral.com",
-   15
-  ],
-  [
-   "cryptidz.wikia.com",
-   15
-  ],
-  [
-   "pirates.wikia.com",
-   15
-  ],
-  [
-   "encyclopedia.nm.org",
-   15
-  ],
-  [
-   "www.teampedia.net",
-   15
-  ],
-  [
-   "tibetanbuddhistencyclopedia.com",
-   14
-  ],
-  [
-   "fallout.wikia.com",
-   14
-  ],
-  [
-   "www.nationalpedia.com",
-   14
-  ],
-  [
-   "wiki.squeak.org",
-   14
-  ],
-  [
-   "mythopedia.com",
-   14
-  ],
-  [
-   "www.tellspecopedia.com",
-   14
-  ],
-  [
-   "www.pediatriconcall.com",
-   14
-  ],
-  [
-   "scratchpad.wikia.com",
-   14
-  ],
-  [
-   "wikispooks.com",
-   14
-  ],
-  [
-   "www.snpedia.com",
-   14
-  ],
-  [
-   "aliens.wikia.com",
-   14
-  ],
-  [
-   "www.wikiislam.net",
-   14
-  ],
-  [
-   "thcscience.wiki",
-   14
-  ],
-  [
-   "masonicencyclopedia.com",
-   14
-  ],
-  [
-   "green.wikia.com",
-   14
-  ],
-  [
-   "psychonautwiki.org",
-   14
-  ],
-  [
-   "wiki.pestinfo.org",
-   14
-  ],
-  [
-   "gaming.wikia.com",
-   13
-  ],
-  [
-   "teflpedia.com",
-   13
-  ],
-  [
-   "wiki.phantis.com",
-   13
+   "energypedia.info",
+   118
   ],
   [
    "wiki.haskell.org",
-   13
+   116
   ],
   [
-   "wiki.privacytools.io",
-   13
+   "future.wikia.com",
+   116
+  ],
+  [
+   "muppet.wikia.com",
+   114
+  ],
+  [
+   "edutechwiki.unige.ch",
+   114
+  ],
+  [
+   "www.scholarpedia.org",
+   114
+  ],
+  [
+   "wiki.fool.com",
+   113
+  ],
+  [
+   "www.wikinvest.com",
+   111
+  ],
+  [
+   "wikiedu.org",
+   111
+  ],
+  [
+   "localwiki.org",
+   110
+  ],
+  [
+   "www.sikhiwiki.org",
+   109
+  ],
+  [
+   "www.englishpedia.net",
+   106
+  ],
+  [
+   "www.encyclopedia.chicagohistory.org",
+   104
+  ],
+  [
+   "www.antwiki.org",
+   101
+  ],
+  [
+   "www.oregonencyclopedia.org",
+   100
+  ],
+  [
+   "wiki.alquds.edu",
+   100
+  ],
+  [
+   "solarcooking.wikia.com",
+   100
+  ],
+  [
+   "wiki.archlinux.org",
+   99
+  ],
+  [
+   "en.memory-alpha.wikia.com",
+   98
+  ],
+  [
+   "wiki.bugwood.org",
+   98
+  ],
+  [
+   "wiki.seg.org",
+   98
+  ],
+  [
+   "nutrawiki.org",
+   98
+  ],
+  [
+   "wikidiff.com",
+   97
+  ],
+  [
+   "wiki.pestinfo.org",
+   97
+  ],
+  [
+   "inspectapedia.com",
+   96
+  ],
+  [
+   "powerlisting.wikia.com",
+   95
+  ],
+  [
+   "tardis.wikia.com",
+   95
+  ],
+  [
+   "turtledove.wikia.com",
+   94
+  ],
+  [
+   "www.halopedia.org",
+   94
+  ],
+  [
+   "chinabuddhismencyclopedia.com",
+   94
+  ],
+  [
+   "en.wikifur.com",
+   91
+  ],
+  [
+   "wiki.eclipse.org",
+   91
+  ],
+  [
+   "daviswiki.org",
+   91
+  ],
+  [
+   "fertilitypedia.org",
+   91
+  ],
+  [
+   "www.mnopedia.org",
+   91
+  ],
+  [
+   "www.wikitree.com",
+   89
+  ],
+  [
+   "pallipedia.org",
+   89
+  ],
+  [
+   "house.wikia.com",
+   88
+  ],
+  [
+   "dramaticapedia.com",
+   87
+  ],
+  [
+   "www.theopedia.com",
+   87
+  ],
+  [
+   "www.wvencyclopedia.org",
+   87
+  ],
+  [
+   "www.forensicswiki.org",
+   87
+  ],
+  [
+   "www.thermopedia.com",
+   86
+  ],
+  [
+   "aliens.wikia.com",
+   86
+  ],
+  [
+   "familypedia.wikia.org",
+   85
+  ],
+  [
+   "www.wikidifference.com",
+   85
+  ],
+  [
+   "wiki.engageeducation.org.au",
+   85
+  ],
+  [
+   "vikaspedia.in",
+   84
+  ],
+  [
+   "www.fashionencyclopedia.com",
+   84
+  ],
+  [
+   "cyclopedia.lcms.org",
+   83
+  ],
+  [
+   "thermopedia.com",
+   83
+  ],
+  [
+   "parasitipedia.net",
+   82
   ],
   [
    "www.tanks-encyclopedia.com",
-   13
+   82
   ],
   [
-   "wiki.blender.org",
-   13
+   "www.pediagenosis.com",
+   81
   ],
   [
-   "conlang.wikia.com",
-   13
+   "wiki.opensourceecology.org",
+   81
   ],
   [
-   "en.scoutwiki.org",
-   13
+   "groupprops.subwiki.org",
+   81
   ],
   [
-   "svpwiki.com",
-   13
+   "eyewiki.aao.org",
+   80
   ],
   [
-   "www.utsavpedia.com",
-   13
+   "ldapwiki.com",
+   80
   ],
   [
-   "wiki.lesswrong.com",
-   13
+   "tanks-encyclopedia.com",
+   80
   ],
   [
-   "bulbapedia.bulbagarden.net",
-   13
+   "englopedia.com",
+   80
   ],
   [
-   "blog.encyclopediavirginia.org",
-   13
+   "liberapedia.wikia.com",
+   78
   ],
   [
-   "www.mswillipedia.com",
-   13
+   "en.banglapedia.org",
+   77
   ],
   [
-   "www.yivoencyclopedia.org",
-   13
+   "scratchpad.wikia.com",
+   77
+  ],
+  [
+   "wiki.genealogytoday.com",
+   76
+  ],
+  [
+   "www.wikihorseworld.com",
+   76
+  ],
+  [
+   "mdwiki.org",
+   75
+  ],
+  [
+   "bmcpediatr.biomedcentral.com",
+   75
+  ],
+  [
+   "thecanadianencyclopedia.com",
+   75
+  ],
+  [
+   "www.scencyclopedia.org",
+   75
+  ],
+  [
+   "www.wikitechy.com",
+   75
+  ],
+  [
+   "en.metapedia.org",
+   74
+  ],
+  [
+   "www.kdevelopedia.org",
+   74
+  ],
+  [
+   "biocyclopedia.com",
+   74
+  ],
+  [
+   "wiki.samurai-archives.com",
+   73
+  ],
+  [
+   "en.wikivet.net",
+   72
+  ],
+  [
+   "familypedia.fandom.com",
+   72
+  ],
+  [
+   "micronations.wiki",
+   71
+  ],
+  [
+   "networkencyclopedia.com",
+   71
+  ],
+  [
+   "chemwiki.ucdavis.edu",
+   70
+  ],
+  [
+   "disney.wikia.com",
+   70
+  ],
+  [
+   "wiki.gis.com",
+   70
+  ],
+  [
+   "halo.wikia.com",
+   70
+  ],
+  [
+   "www.boystownpediatrics.org",
+   69
+  ],
+  [
+   "www.theaquariumwiki.com",
+   69
+  ],
+  [
+   "www.coastalwiki.org",
+   69
+  ],
+  [
+   "mississippiencyclopedia.org",
+   69
+  ],
+  [
+   "www.cookipedia.co.uk",
+   68
+  ],
+  [
+   "www.pediastaff.com",
+   67
+  ],
+  [
+   "issuepedia.org",
+   67
+  ],
+  [
+   "www.copperwiki.org",
+   65
+  ],
+  [
+   "wikishire.co.uk",
+   64
   ],
   [
    "vim.wikia.com",
-   13
+   64
   ],
   [
-   "encyclopedia-of-opinion.org",
-   13
+   "physio-pedia.com",
+   64
   ],
   [
-   "wiki.bibleportal.com",
-   13
+   "psychonautwiki.org",
+   63
   ],
   [
-   "wiki.openoffice.org",
-   13
+   "naturalpedia.com",
+   63
   ],
   [
-   "hotcakencyclopedia.com",
-   12
+   "www.idesign.wiki",
+   62
   ],
   [
-   "wikifarmer.com",
-   12
+   "www.mormonwiki.com",
+   62
   ],
   [
-   "www.bhamwiki.com",
-   12
+   "sf-encyclopedia.com",
+   61
   ],
   [
-   "www.fruitipedia.com",
-   12
+   "hindupedia.com",
+   61
+  ],
+  [
+   "en.wikiarquitectura.com",
+   61
+  ],
+  [
+   "www.wiki-pet.com",
+   60
+  ],
+  [
+   "encyclopediaofmath.org",
+   60
+  ],
+  [
+   "www.waterencyclopedia.com",
+   59
+  ],
+  [
+   "bibleencyclopedia.com",
+   59
+  ],
+  [
+   "www.medicalopedia.org",
+   58
+  ],
+  [
+   "www.theresearchpedia.com",
+   58
   ],
   [
    "bakerpedia.com",
-   12
+   58
   ],
   [
-   "englishpedia.net",
-   12
+   "www.armeniapedia.org",
+   58
   ],
   [
-   "orethapedia.com",
-   12
+   "semiwiki.com",
+   57
   ],
   [
-   "landbeforetime.wikia.com",
-   12
+   "en.wikishia.net",
+   57
+  ],
+  [
+   "www.sahapedia.org",
+   57
+  ],
+  [
+   "www.dandwiki.com",
+   57
+  ],
+  [
+   "www.rigpawiki.org",
+   57
+  ],
+  [
+   "www.fruitipedia.com",
+   56
+  ],
+  [
+   "wikiislam.net",
+   56
+  ],
+  [
+   "www.naturalpedia.com",
+   56
+  ],
+  [
+   "wiki.genexus.com",
+   56
+  ],
+  [
+   "whatispedia.com",
+   55
+  ],
+  [
+   "www.wikiaccounting.com",
+   55
+  ],
+  [
+   "polarpedia.eu",
+   55
+  ],
+  [
+   "gharpedia.com",
+   55
+  ],
+  [
+   "cio-wiki.org",
+   55
+  ],
+  [
+   "dev.ncpedia.org",
+   55
+  ],
+  [
+   "www.conservation-wiki.com",
+   54
+  ],
+  [
+   "conlang.wikia.com",
+   54
+  ],
+  [
+   "thcscience.wiki",
+   54
+  ],
+  [
+   "wiki.erepublik.com",
+   53
+  ],
+  [
+   "proofwiki.org",
+   53
+  ],
+  [
+   "pirates.wikia.com",
+   53
+  ],
+  [
+   "tibetanbuddhistencyclopedia.com",
+   52
+  ],
+  [
+   "www.inspectapedia.com",
+   52
+  ],
+  [
+   "teflpedia.com",
+   52
+  ],
+  [
+   "www.child-encyclopedia.com",
+   52
+  ],
+  [
+   "www.bhamwiki.com",
+   52
+  ],
+  [
+   "mickopedia.org",
+   52
+  ],
+  [
+   "www.yivoencyclopedia.org",
+   51
+  ],
+  [
+   "www.thesikhencyclopedia.com",
+   51
+  ],
+  [
+   "encyclopediaofalabama.org",
+   51
+  ],
+  [
+   "bulbapedia.bulbagarden.net",
+   51
+  ],
+  [
+   "www.pediatricneurologybriefs.com",
+   50
+  ],
+  [
+   "www.divestopedia.com",
+   50
+  ],
+  [
+   "docwiki.embarcadero.com",
+   50
+  ],
+  [
+   "www.occultopedia.com",
+   50
+  ],
+  [
+   "encyclopediaofbuddhism.org",
+   50
+  ],
+  [
+   "wiki.fibis.org",
+   49
+  ],
+  [
+   "www.employeepedia.com",
+   49
+  ],
+  [
+   "wiki.openoffice.org",
+   49
+  ],
+  [
+   "www.tibetanbuddhistencyclopedia.com",
+   49
+  ],
+  [
+   "dinopedia.wikia.com",
+   49
+  ],
+  [
+   "www.pestwiki.com",
+   49
+  ],
+  [
+   "dwarffortresswiki.org",
+   48
+  ],
+  [
+   "www.enggcyclopedia.com",
+   48
+  ],
+  [
+   "csiropedia.csiro.au",
+   48
+  ],
+  [
+   "forgottenrealms.wikia.com",
+   48
+  ],
+  [
+   "theaquariumwiki.com",
+   47
+  ],
+  [
+   "www.climatetechwiki.org",
+   47
+  ],
+  [
+   "www.wikilectures.eu",
+   47
+  ],
+  [
+   "indianajones.wikia.com",
+   47
+  ],
+  [
+   "wiki.travellerrpg.com",
+   47
+  ],
+  [
+   "www.thenetworkencyclopedia.com",
+   47
+  ],
+  [
+   "www.rnpedia.com",
+   47
+  ],
+  [
+   "encyclopedia.nm.org",
+   46
+  ],
+  [
+   "www.eupedia.com",
+   46
+  ],
+  [
+   "www.chemgapedia.de",
+   46
+  ],
+  [
+   "minecraft.gamepedia.com",
+   46
+  ],
+  [
+   "romanchurches.wikia.com",
+   46
+  ],
+  [
+   "dc.wikia.com",
+   46
+  ],
+  [
+   "wiki.panotools.org",
+   45
+  ],
+  [
+   "wiki.debian.org",
+   45
+  ],
+  [
+   "blog.encyclopediavirginia.org",
+   45
+  ],
+  [
+   "gaming.wikia.com",
+   45
+  ],
+  [
+   "printwiki.org",
+   44
+  ],
+  [
+   "wiki.squeak.org",
+   44
+  ],
+  [
+   "txnaturalpediatrics.com",
+   44
+  ],
+  [
+   "graphicspedia.net",
+   44
+  ],
+  [
+   "wikispooks.com",
+   44
+  ],
+  [
+   "fallout.wikia.com",
+   44
+  ],
+  [
+   "www.wikigender.org",
+   44
+  ],
+  [
+   "www.wikimotors.org",
+   44
+  ],
+  [
+   "www.encyclopedia-titanica.org",
+   44
+  ],
+  [
+   "www.tellspecopedia.com",
+   44
+  ],
+  [
+   "www.teampedia.net",
+   44
+  ],
+  [
+   "whitewolf.wikia.com",
+   44
+  ],
+  [
+   "wiki.gentoo.org",
+   43
+  ],
+  [
+   "ilstratwiki.web.illinois.edu",
+   43
+  ],
+  [
+   "wiki.monticello.org",
+   43
+  ],
+  [
+   "marvel.wikia.com",
+   43
+  ],
+  [
+   "archive.news.softpedia.com",
+   43
+  ],
+  [
+   "www.monstropedia.org",
+   42
+  ],
+  [
+   "www.gem.wiki",
+   42
+  ],
+  [
+   "iiwiki.us",
+   42
+  ],
+  [
+   "www.cleanipedia.com",
+   42
+  ],
+  [
+   "wikilion.com",
+   42
   ]
  ],
  "examples_in_training": {
   "host": [
-   "http://www.wikidrills.com/for-young-children/",
-   "https://energypedia.info/wiki/India_Energy_Situation",
-   "http://hotcakencyclopedia.com/ho.DenotingMarksOfRedhornPanel.html",
-   "http://howtotrainyourdragon.wikia.com/wiki/Slavery",
-   "https://www.techopedia.com/definition/31883/persistent-desktop",
-   "http://edutechwiki.unige.ch/en/Situated_Learning",
-   "http://spongebob.wikia.com/wiki/Robot",
-   "http://gourmetpedia.net/products/spices/fennel-seeds/",
-   "https://www.sigidwiki.com/wiki/CHU",
-   "http://pinellaspediatrics.com/?page_id=153",
-   "https://www.techopedia.com/definition/28325/fifth-generation-wireless-5g",
-   "http://fortwiki.com/Braxton_Bragg",
-   "https://www.rxwiki.com/news-article/hiv-transmission-risk-lowered-when-injection-drug-users-get-safety-education-peers",
-   "http://www.conservapedia.com/index.php?title=Robert_Hawke&oldid=850869",
-   "https://www.techopedia.com/definition/16503/cardholder-information-security-program-cisp",
-   "http://printwiki.org/Dandy_Roll",
-   "http://www.wikipremed.com/mcat_course_interdisciplinary_discussions.php?module=2&discussion=12",
-   "http://parsippanypediatrics.advocare.remedyconnect.com/Medical-Comprehensive/Medical-Library/Parenting-Tips/How-to-Teach-Children-About-Rules.aspx",
-   "https://www.babynamespedia.com/meaning/Berthold",
-   "https://aplwiki.com/wiki/Index_generator"
+   "https://www.conservapedia.com/index.php?title=Bitcoin",
+   "https://www.techopedia.com/definition/2126/flight-mode",
+   "http://spediatrics.com/Resource-Center/Medical-Conditions/Atopic-Dermatitis-Eczema",
+   "https://www.rxwiki.com/news-article/researchers-johns-hopkins-university-look-associations-between-scleroderma-and-cancer",
+   "http://printwiki.org/Galley",
+   "https://www.techopedia.com/definition/1103/online-data-storage",
+   "https://www.conservapedia.com/index.php?title=Oakland&oldid=691132",
+   "https://wikitravel.org/wiki/en/index.php?title=Mono_Lake&diff=1922441&oldid=1025959",
+   "http://whatispedia.com/what-is/foxing/",
+   "https://www.encyclopedia.com/education/news-wires-white-papers-and-books/ben-israel-ben-ami-1940",
+   "http://webopedia.biz/the-importance-of-seeking-chiropractic-care-after-auto-accidents",
+   "http://igalapedia.com/igala_grammar/gba-14/",
+   "http://pediatrics.aappublications.org/content/137/6/e20154003",
+   "https://www.encyclopedia.com/articles/how-to-calculate-credit-card-interest/",
+   "http://wiki.theplaz.com/The_Rage_of_Achilles",
+   "http://projectmisprojectgrowbox.wikia.com/wiki/6.0_PROJECT_OVERVIEW",
+   "http://koeifanon.wikia.com/wiki/Chen_Shi",
+   "https://spaceengineerswiki.com/Thruster",
+   "https://www.encyclopedia.com/education/news-wires-white-papers-and-books/santayana-george-1863-1952-philosopher",
+   "https://dermoscopedia.org/Glossary:Dots_or_clods_white_clustered_or_disseminated"
   ],
   "wiki_link": [
-   "https://energypedia.info/wiki/India_Energy_Situation",
-   "https://primatesandotheranimals.wordpress.com/2015/09/08/copulatory-plugs-males-attempt-at-out-sperming-their-competitors/",
-   "http://erwin.bernhardt.net.nz/europe/romaniaalbaiulia.html",
-   "http://www.motorcycleoutreach.org/?cat=8",
-   "http://baichenchina.com/2017/life-goals-are-what-you-must-have/",
-   "https://www.mixbook.com/photo-books/nature/ectotherms-5327701?vk=soxKRHCVVU",
-   "https://labradoodledog.wordpress.com/2009/02/18/the-labradoodle-hybrid-vigor-and-health-concerns-present-regardless/",
-   "http://thelibrarykids7.blogspot.com/2012/04/",
-   "https://www.westonaprice.org/health-topics/vegetarianism-and-plant-foods/bearers-of-the-cross-crucifers-in-the-context-of-traditional-diets-and-modern-science/",
-   "https://gwydionwilliams.com/99-problems-magazine/how-chinese-communism-fixed-a-broken-society/",
-   "https://www.buttonmuseum.org/buttons/landon-knox-elephant",
-   "https://ppt4web.ru/anglijjskijj-jazyk/er-maesty-ueen-elizabet-ii0.html",
-   "http://forum.tarothistory.com/viewtopic.php?f=23&t=387&start=10",
-   "https://bigthink.com/tag/lgbt",
-   "https://www.ibdnausa.com/cancer-cell-lines-redefined/",
-   "https://gotahams.com/resources/dx-radiosport/",
-   "https://uh.edu/engines/epi2116.htm",
-   "http://frigogel.ch/just-how-to-cite-wikipedia-in-apa-and-mla-styles-5/",
-   "https://www.answers.com/t/land-pollution",
-   "https://cryptoresearch.report/crypto-research/john-tromp-making-computer-science-great-again/"
+   "http://psycologicalphilately.blogspot.com/2016/12/carl-gustav-jung.html",
+   "https://bestmanagedtechservices.wordpress.com/2017/09/15/importance-of-information-technology-2/",
+   "https://www.porpoisedetector.org/?p=diclofenac+sodium+paracetamol+tablets+uses",
+   "https://www.ukessays.com/essays/media/representation-lgbtq-community-childrens-television-1200.php",
+   "https://www.projectnoah.org/spottings/21287182",
+   "http://jrjohnson.net/the-astronomer/tag/august/",
+   "https://transportationhistory.org/2019/01/11/hold-your-horses-this-transit-system-took-its-last-gallop/",
+   "https://portlandgoldbuyers.com/palladium-bullion/",
+   "https://theabatherapyyguide.puzl.com/tips",
+   "http://viz.bl00cyb.org/machine-finding-out-involves-deep-grasping-and-neural-nets/",
+   "http://www.education.com/science-fair/article/eggcellent-solution/",
+   "http://motivationtypes.blogspot.com/",
+   "http://www.muslimheritage.com/featured?page=18&qt-popular_articles_people=1",
+   "https://leonardooh.wordpress.com/2008/02/18/lockean-liberalism-and-the-declaration-of-independence/",
+   "https://answersingenesis.org/theory-of-evolution/evidence/molecular-analysis-common-origin-animal-vision/",
+   "http://www.nottingham.ac.uk/xpert/scoreresults.php?keywords=Enhancing%20oral%20skills&start=6380&end=6400",
+   "http://harekrishnathing.com/issues-in-iskconia/its-place-in-history-on-the-border-of-fantasy-and-ignorance/",
+   "http://quickscrum.blogspot.com/2014/07/is-agile-scrum-suitable-for-software.html",
+   "https://www.creative-biostructure.com/custom-mempro%E2%84%A2-services-for-aldehyde-dehydrogenases-83.htm",
+   "https://ben-tzion.com/2009/07/02/sin-disease-and-healing/"
   ]
  }
 }

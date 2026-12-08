@@ -1,0 +1,174 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "kv2_full_s3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/tmp/ilogs-lm-0.02-kv2",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02-kv2",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.9678938388824463,
+ "slurm_job": "2663095",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "20b916b4c8111a74b10d8acadcda636083b1fb8b5784e099ef8fea02dc7564ac",
+   "segments": 33,
+   "zipped": 752988,
+   "ratio": 1.327646655723597,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "6e49e540d5c09c1da2a83573a640d52ed1986b7e640af008e976c02e93949183",
+   "segments": 34,
+   "zipped": 778617,
+   "ratio": 1.2837299981890968,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "6734b930f1a8d6566d36255c3c7dfaa31988f1fb2f71ba9551acd5e4440f4e0f",
+   "segments": 33,
+   "zipped": 753869,
+   "ratio": 1.3261362385242,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "c03baeba16cf8f38f3062d06f8dda08f84e2dd521ba09b30cbb6c2e7bef99c3d",
+   "segments": 33,
+   "zipped": 762593,
+   "ratio": 1.311159425801181,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "f24b002efb0b4bb31868c09b6cc49815ea9156d54b21b4ceec3433e3ef3b6cc9",
+   "segments": 34,
+   "zipped": 797811,
+   "ratio": 1.2531489287563093,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "7d84a411e6502a805f099a92979f1b2f2d72c8d4e646fcba6ca34750c2e85852",
+   "segments": 33,
+   "zipped": 758038,
+   "ratio": 1.3175685123964762,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "996c05d3215bae15b75b6872fc7881d05b1f6b0d72b472f98d59b1b715a27736",
+   "segments": 34,
+   "zipped": 782340,
+   "ratio": 1.2775851931385331,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "5c7e89c42b7652e0c06367fdd858315c35e264365119cf3e858ebe6ea8db4b0d",
+   "segments": 33,
+   "zipped": 755719,
+   "ratio": 1.323243163133387,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 267,
+  "zip_s": 14.679860591888428,
+  "unzip_s": 72.72083520889282,
+  "zip_tok_per_s": 146075.97848612446,
+  "unzip_tok_per_s": 29487.766385523726,
+  "zip_mfu": 0.1772408232389781,
+  "unzip_mfu": 0.03577888742429572,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 10.263462781906128,
+  "unzip_gpu_s": 72.15930366516113,
+  "unzip_steps": 7136,
+  "syncs": 446,
+  "slots": 936,
+  "spec": 3,
+  "accepted_per_step": 0.3126,
+  "slot_steps": 1633756,
+  "head": false
+ }
+}

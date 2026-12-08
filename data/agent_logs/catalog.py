@@ -89,6 +89,29 @@ GENERAL = {
                     "4 of 14 shards of sample/10BT (8.6 GB)", "Wikipedia and mirror URLs dropped in build.py; strict eval overlap filter"),
 }
 
+# second set of general sources (2026-12-07) for the next fine-tune's mix (code 15%, structured 10%, multilingual 10%); NOT in
+# GENERAL, so no training script reads them yet. Filters (licence, Wikipedia, held-out code / MongoDB, eval fingerprints) in
+# general2.py; counts in general2_filter.json. Same tuple format as GENERAL.
+_CPS = ("common-pile/stackv2 (openly licensed Stack v2 subset; per-file detected_licenses), 18 of 764 shards (28 GB gz), "
+        "sampled per language (general2.STACK_CAP)")
+_CPL = ("per file: every detected repo licence in MIT / MIT-0 / Apache-2.0 / BSD-2/3-Clause / 0BSD / ISC / CC0-1.0 / CC-BY / "
+        "Unlicense, else dropped")
+GENERAL2 = {
+    "code_permissive": ("code", HF + "common-pile/stackv2", _CPL, "about 40 languages (JavaScript, PHP, C++, C#, Python, Go, Java, "
+                        "TypeScript, C, SQL, CSS, HTML, Ruby, Rust, ...)", _CPS,
+                        "whole files; generated files, numpy / sympy / pandas / networkx repos and package dirs, Wikimedia paths dropped"),
+    "struct_json": ("structured", HF + "common-pile/stackv2", _CPL, "JSON files (and JSON5 / JSONLD / GeoJSON)", _CPS,
+                    "MongoDB sample-set paths and fingerprints dropped; prepare.py minifies whole JSON documents"),
+    "struct_yaml": ("structured", HF + "common-pile/stackv2", _CPL, "YAML files", _CPS, ""),
+    "struct_xml": ("structured", HF + "common-pile/stackv2", _CPL, "XML files", _CPS, "SVG not taken"),
+    "struct_csv": ("structured", HF + "common-pile/stackv2", _CPL, "CSV and TSV files", _CPS, ""),
+    "multiling_fw2": ("multilingual text", HF + "HuggingFaceFW/fineweb-2", "ODC-By-1.0 (and CommonCrawl terms of use)",
+                      "15 languages, 11 scripts: rus_Cyrl cmn_Hani jpn_Jpan kor_Hang arb_Arab hin_Deva tha_Thai ell_Grek heb_Hebr "
+                      "kat_Geor deu_Latn fra_Latn spa_Latn tur_Latn vie_Latn",
+                      "seeded row groups of the train files, about 300 MB of text per language (download.fetch_fw2)",
+                      "Wikipedia hosts and copies dropped (build.WIKI_URL / WIKI_TEXT + localized wordings); any eval fingerprint drops a page"),
+}
+
 # tokenizer-only sources (user, 2026-12-06): openly licensed logs downloaded and tokenized for tokenizer / vocabulary pruning
 # decisions, NOT part of the training mix (train.py, prepare.py and prune_scan.py read only SOURCES and GENERAL). Smallest first.
 # source -> (kind, repo URL, licence, agents / models, what was taken, note)

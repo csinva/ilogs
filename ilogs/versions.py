@@ -100,6 +100,17 @@ VERSIONS = {
                          coder=dict(segment=8192, spec=3, n3=0.5, kv="fp8", fuse=True, split_gemm=True, kv_gb=55.0,
                                     dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                          minify=True, bench_tag="ilogs-lm-0.02@eng", bench_segment=8192),
+    # v8's engine with a new model (defined 2026-12-07 at the user's ask for a v9 soon; report 01b Sec. 10): ilogs-lm-0.03 =
+    # the finetune session's s2_main (report 02): 18 of Qwen3-0.6B-Base's 28 layers (keep_drop10, cut from the base weights),
+    # 8 KV heads, 15,000 steps on units of 512 to 32,768 tokens with KD 0.5 to the base, QAT (K and V FP8 e4m3, int8
+    # weights, exported as bf16) from 75%; it keeps gaining past 16k, where lm-0.02 collapses, so segments go to 32,768.
+    # Engine changes since v8 (same bytes for this model): unzip tiles of 16 attention rows (Qwen3Engine.qdec), int64 slot
+    # offsets, drafts per step chosen at run time from 0 to 3 (spec_adapt; speed only). n3 = 0 (full ratio). The hybrid
+    # (windowed) version of this model, healed from it, is planned as ilogs-gpu-v10.
+    "ilogs-gpu-v9": dict(kind="engine", model="/data20/chandan.singh/models/ilogs-lm-0.03",
+                         coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0, kv="fp8", fuse=True, split_gemm=True,
+                                    kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                         minify=True, bench_tag="ilogs-lm-0.03@eng", bench_segment=32768),
 }
 
 

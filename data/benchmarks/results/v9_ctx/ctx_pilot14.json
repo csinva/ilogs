@@ -1,0 +1,90 @@
+{
+ "model": "ctx_pilot14",
+ "T": 32768,
+ "edges": [
+  0,
+  512,
+  1024,
+  2048,
+  4096,
+  8192,
+  16384,
+  32768
+ ],
+ "parts": {
+  "enwik8": {
+   "inputs": [
+    "enwik8_0.xml",
+    "enwik8_1.xml",
+    "enwik8_2.xml",
+    "enwik8_3.xml",
+    "enwik8_4.xml",
+    "enwik8_5.xml",
+    "enwik8_6.xml",
+    "enwik8_7.xml"
+   ],
+   "bits": [
+    3.048436258315574,
+    3.56709826692962,
+    3.8833418571453118,
+    3.52618679746623,
+    3.504946832595516,
+    3.5752703665506678,
+    3.2763319071409365
+   ]
+  },
+  "pairlogs": {
+   "inputs": [
+    "entire-97a8457ea218b225.jsonl",
+    "entire-e389a4297c937e50.jsonl",
+    "entire-962c011007c81d7c.jsonl",
+    "entire-f509303d3b318fe5.jsonl",
+    "entire-9eb064acd0634165.jsonl",
+    "entire-5e823f0d2fde4dff.jsonl"
+   ],
+   "bits": [
+    3.112525844234076,
+    3.1517245646872083,
+    2.5973383893077315,
+    2.2713379796665034,
+    2.8970349697402975,
+    1.7477407833794276,
+    1.9074197380719609
+   ]
+  },
+  "code": {
+   "inputs": [
+    "code_numpy.py.txt",
+    "code_sympy.py.txt",
+    "code_pandas.py.txt",
+    "code_networkx.py.txt"
+   ],
+   "bits": [
+    2.703066059595862,
+    2.887905371042458,
+    2.8238632024404318,
+    2.6663522897084504,
+    1.6153609412024452,
+    2.092759235199491,
+    1.7329439048812005
+   ]
+  },
+  "mongo": {
+   "inputs": [
+    "sample_airbnb.listingsAndReviews.jsonl",
+    "sample_mflix.comments.jsonl",
+    "sample_analytics.transactions.jsonl",
+    "sample_mflix.movies.jsonl"
+   ],
+   "bits": [
+    3.556525937887218,
+    3.191039798674446,
+    2.5644510642240412,
+    2.4176903140452044,
+    2.32108331649363,
+    2.262796031354775,
+    2.2378071671627224
+   ]
+  }
+ }
+}
