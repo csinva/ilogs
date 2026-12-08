@@ -30,11 +30,20 @@ inline long bitlen(long m) {                   // bits of m >= 0 (count leading 
     const uint hi = (uint)((ulong)m >> 32), lo = (uint)(ulong)m;
     return hi ? 64 - (long)clz(hi) : 32 - (long)clz(lo);
 }
-inline long isqrt(long n) {                    // floor(sqrt(n)), n >= 0; the float only picks the start
-    if (n <= 0) return 0;
+inline long divp(long a, long b) {             // floor(a / b) for a >= 0, b > 0 (n < 2^62): float guesses corrected
+    const float fb = (float)b;                 // with exact int64 remainders (Metal has no 64-bit divide instruction;
+    long q = (long)((float)a / fb);            // the emulated one costs ~1 us per call in a kernel)
+    long r = a - q * b;
+    while (r < 0 || r >= b) {
+        long dq = (long)floor((float)r / fb);
+        if (dq == 0) dq = r < 0 ? -1 : 1;
+        q += dq; r -= dq * b;
+    }
+    return q;
+}
+inline long isqrt(long n) {                    // floor(sqrt(n)), 0 <= n < 2^62; the float only picks the start (within a
+    if (n <= 0) return 0;                      // few units of the root for n < 2^48), the loops make it exact
     long r = (long)sqrt((float)n);
-    if (r < 1) r = 1;
-    r = (r + n / r) >> 1;
     while (r * r > n) r--;
     while ((r + 1) * (r + 1) <= n) r++;
     return r;
@@ -76,7 +85,7 @@ inline void norm_params(device const long* xr, long d, long t, uint row, uint ti
     long n = 0;
     for (uint i = 0; i < 8; i++) n += red[i];
     const long s = isqrt(n) + 1;
-    R = (t << 30) / s;
+    R = divp(t << 30, s);
     if (tid == 0) { s_out[row] = s; s0_out[row] = s0; }
 }
 
@@ -214,7 +223,7 @@ kernel void qk_rope(device const long* qkv [[buffer(0)]], device long* out [[buf
         if (i < w) red[i] += red[i + w];
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (i == 0) sh[1] = (t << 30) / (isqrt(red[0]) + 1);
+    if (i == 0) sh[1] = divp(t << 30, isqrt(red[0]) + 1);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     const long X = fshr(xs * sh[1] + (1L << 29), 30);
     Xs[i] = fshr(X * G[i] + (1L << 13), 14);
@@ -275,7 +284,7 @@ kernel void attn_decode(device const long* q [[buffer(0)]], device const short* 
     threadgroup_barrier(mem_flags::mem_threadgroup);
     long E0 = 0, E1 = 0;
     for (uint w = 0; w < 16; w++) { E0 += red[0][w]; E1 += red[1][w]; }
-    const long r0 = (1L << 44) / E0, r1 = (1L << 44) / E1;
+    const long r0 = divp(1L << 44, E0), r1 = divp(1L << 44, E1);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (long s = tid; s < Sx; s += 512) {
         sc[0][s] = (int)(((long)sc[0][s] * r0 + (1L << 27)) >> 28);
@@ -679,7 +688,7 @@ kernel void kv_put(device const long* qkv [[buffer(0)]], device short* Kc [[buff
         if (i < w) red[i] += red[i + w];
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (i == 0) sh[1] = (t << 30) / (isqrt(red[0]) + 1);
+    if (i == 0) sh[1] = divp(t << 30, isqrt(red[0]) + 1);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     const long X = fshr(xs * sh[1] + (1L << 29), 30);
     Xs[i] = fshr(X * G[i] + (1L << 13), 14);
@@ -830,7 +839,7 @@ kernel void qkv_fused(device const float* acc [[buffer(0)]], device const long* 
         if (i < w) red[i] += red[i + w];
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (i == 0) shv[1] = (t << 30) / (isqrt(red[0]) + 1);
+    if (i == 0) shv[1] = divp(t << 30, isqrt(red[0]) + 1);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     const long X = fshr(xs * shv[1] + (1L << 29), 30);
     Xs[i] = fshr(X * (hd < 16 ? Gq[i] : Gk[i]) + (1L << 13), 14);
@@ -914,7 +923,7 @@ kernel void qkv_fused_h(device const float* acc [[buffer(0)]], device const long
         if (i < w) red[i] += red[i + w];
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (i == 0) shv[1] = (t << 30) / (isqrt(red[0]) + 1);
+    if (i == 0) shv[1] = divp(t << 30, isqrt(red[0]) + 1);
     threadgroup_barrier(mem_flags::mem_threadgroup);
     const long X = fshr(xs * shv[1] + (1L << 29), 30);
     Xs[i] = fshr(X * (hd < 16 ? Gq[i] : Gk[i]) + (1L << 13), 14);
