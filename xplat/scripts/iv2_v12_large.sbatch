@@ -14,5 +14,5 @@ LC=/data/chandan.singh/misc/ilogs; X=/data20/chandan.singh/worktrees/ilogs-xplat
 export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor \
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
-$LC/.venv/bin/python $X/xplat/iv2_make_v12.py --out /data20/chandan.singh/runs/iv2/v12_large --kb 300 --files enwik8_1.xml enwik8_2.xml enwik8_3.xml enwik8_4.xml enwik8_5.xml enwik8_6.xml enwik8_7.xml enwik8_8.xml enwik8_9.xml Linux_2k.log OpenSSH_2k.log HDFS_2k.log 2>&1 | grep -vE "Token indices|^\s*$" | tail -60
+$LC/.venv/bin/python $X/xplat/iv2_make_v12.py --out /data20/chandan.singh/runs/iv2/v12_large --kb 300 --files enwik8_1.xml enwik8_2.xml enwik8_3.xml enwik8_4.xml enwik8_5.xml enwik8_6.xml enwik8_7.xml Linux_2k.log OpenSSH_2k.log HDFS_2k.log 2>&1 | grep -vE "Token indices|^\s*$" | tail -60
 echo "end $(TZ=America/New_York date)"

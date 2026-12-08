@@ -149,7 +149,7 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
 ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
 
 
-def decode_spec(e, N, segs, start, slots, D, log=None):
+def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
     """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
     speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
     Per step: one GPU pass (rows' head inputs, each row's interval of the next row's token: the draft), range.c's
@@ -175,7 +175,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None):
             if segs[i][0] == 0:
                 out[i] = []; continue
             sl = free.pop()
-            act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[])
+            act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[], ema=float(D), n=0)
             new.append(sl)
         if new:
             c.reset(new)
@@ -195,7 +195,11 @@ def decode_spec(e, N, segs, start, slots, D, log=None):
         rt, rsl, rp, base, nrow = [], [], [], [], []
         for k, i in enumerate(ids):
             a = act[i]; p = len(a["toks"]); rem = segs[i][0] - p
-            ne = min(E, rem)
+            dk = int(nreal[k]) if dr is not None else 0                   # verify real drafts only,
+            if adapt and dk:                                               # and per stream about as many as it accepts
+                dk = min(dk, int(a["ema"]) + 1) if a["ema"] >= 0.25 else (1 if a["n"] % 8 == 0 else 0)
+            a["n"] += 1
+            ne = min(E, rem, 1 + dk)
             base.append(len(rt)); nrow.append(ne)
             for j in range(ne):
                 rt.append(start if p + j == 0 and j == 0 else (a["toks"][-1] if j == 0 else int(drafts[k, j - 1])))
@@ -223,6 +227,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None):
         for k, i in enumerate(ids):
             a = act[i]; b = base[k]
             got = [rt[b + j + 1] for j in range(int(cnt[k]))] + [int(r2[k, 0])]
+            if nrow[k] > 1:
+                a["ema"] = 0.8 * a["ema"] + 0.2 * int(cnt[k])
             a["toks"] += got; tok_total += len(got)
             if len(a["toks"]) >= segs[i][0]:
                 out[i] = a["toks"][:segs[i][0]]
@@ -231,7 +237,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None):
     if log is not None:
         log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
                         tokens_per_step=round(tok_total / max(steps, 1), 2), s=round(time.time() - t0, 2),
-                        kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1)))
+                        kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1), adapt=adapt))
     return out
 
 
@@ -246,6 +252,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--torch", action="store_true", help="the torch forward instead of the Metal decode kernels")
     ap.add_argument("--no-selfcheck", action="store_true")
+    ap.add_argument("--no-adapt", action="store_true", help="spec: always verify every real draft")
     ap.add_argument("--spec", type=int, default=-1, help="rows mode with slot refill and D drafts per step (-1: lockstep)")
     ap.add_argument("--force-selfcheck", action="store_true", help="rerun the self-check even if this setup passed before")
     ap.add_argument("--out", default=None)
@@ -276,7 +283,7 @@ def main():
         import iv2_metal
         metal = iv2_metal.IV2Metal(m)
     if metal is not None and a.spec >= 0:
-        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log)
+        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt)
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0
