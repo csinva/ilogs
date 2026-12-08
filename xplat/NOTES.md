@@ -370,6 +370,50 @@ Zip loghub S=1024 prefill (B=21, T=1024, zprof.py): 1.77 -> 1.15 s. attention_ph
   lin_u_res_norm_h 1.1, gu_silu_norm_h 0.8, normalize_h 0.4, qkv_fused_h 0.4 ms per step. The small kernels cost
   14-30 us each in the forward vs ~7 us standalone (cold caches after each GEMM: dependent loads go to DRAM).
 
+## 7i. Handoff, 2026-12-07 (state after b7fe0f3; read this first to continue GPU work)
+
+**State.** Branch xplat, Mac clone ~/ilogs-xplat/ilogs (no worktrees; ssh runs paused by the user, Mac only; user
+wants GPU speed, CPU is low priority). Bench v7 (HEAD 082bdc3) committed in xplat/results/bench/mac_mps_v7: 12/12
+round trips, all 60 sha entries identical to v6. Zip 0.5-1.8 s (v6 0.7-2.8), unzip 2.2-11.4 s. Report 03
+re-rendered for v7 and checked with Playwright (Fig. 2 step 19, Table 8). Untracked scratch result dirs
+(results/bench/mac_mps_scr*, scratch*, v2) are throwaway: do not commit. Probe scripts are now in `xplat/probes/`
+(run from the repo root with `ILOGS_INT_MODEL=~/ilogs-xplat/models/ilogs-int-v1 ../venv/bin/python
+xplat/probes/X.py`; some insert `xplat` into sys.path and expect cwd = repo root).
+
+**Zip profile (LogHub S=256, 19.9k tokens, warm: 1.42 s; probes/zprof2.py, zst.py, pfb.py).** It is all GPU time
+(cProfile shows it inside `.to`/`torch.tensor` waits). The Python range coder is ~0.03 s; the tokenizer file load
+(`from_file`, 0.07 s per compress_many) and `torch.mps.empty_cache` (0.05 s) are small fixed costs. Per batch:
+- prefill 64 x 256: 0.68 s = gemm_hx 0.27 (at the ~60 TFLOPS half peak), attention_ph 0.16, gu_silu_norm_h 0.09,
+  lin_u_res_norm_h 0.06, qkv_fused_h 0.06, normalize_h 0.03. Prefill 16 x 1024: 0.89 s (attention 0.39).
+- logits + bounds: ~10 us/token (0.17 s per 16k rows; LM head GEMM is at peak).
+So zip is near the FLOP floor except attention and the epilogues (~0.24 s per 16k tokens).
+
+**int8 tensor ops (probes/i8.py).** MPP matmul2d supports int8 x int8 -> int32 (also int8 x half -> float). On the
+M5 Max: int8 64x32 tiles (1 or 2 simdgroups) 100 TOPS, exact in int32; half best 51 TOPS in the same probe
+(~60 in the real GEMMs). Weights need ~12 bits (|w| > 127 for 30% of qkv/gu, 14% of o, 27% of head; max ~2500),
+so linear layers would need 2x2 int8 pieces: no gain there. **Attention is the fit:** gemm_score and gemm_pv
+already do four byte-piece products in half; with a signed low byte they can run as int8 x int8 -> int32 (exact,
+no 2^24 limit), ~2x faster. Expected: score+pv ~13 ms/layer at S=1024 -> ~7, i.e. ~0.15-0.2 s off zip at S=1024.
+Not started.
+
+**Decode (unzip) at B=21, ctx 256 (prof_fast mps 21):** forward 8.4, logits 1.0, search 0.3, take 0.4 -> step
+10.1 ms (2,081 tok/s). Weight bandwidth floor is ~2.5 ms (0.88 GB linear weights + 0.31 GB head in half at
+~495 GB/s). The gap is the ~112 small epilogue kernels (14-30 us each, cold caches) plus attention. Unzip at S=1024
+has only ~20 segments per set (B ~ 20, 1024 dependent steps), so per-step latency is what matters for unzip.
+
+**Next steps (GPU, in order).**
+1. int8 gemm_score / gemm_pv (signed byte split in q_pieces_h / kv_pieces / the P split; int32 cooperative
+   destination; keep the int64 combine). Check with test_kernels (export ILOGS_INT_MODEL, expect 11 ok) and
+   `test_int.py hash` (hashes must not change), then probes/ab.sh for zip time.
+2. Write q/k/v pieces straight from qkv_fused_h in prefill (~3 ms/layer; see 7h).
+3. Decode latency: fewer dependent kernels per layer (e.g. fold normalize_h into attn_decode with a last-arriving
+   threadgroup, ~2%; fold lin_u/gu epilogue reductions into the GEMM tail). Measure with prof_fast mps 21/64/128
+   and add a step to results/speed_mps_b64.json + Fig. 2 when something lands.
+4. After any kernel change: rerun bench_xplat (`--tag v8`), confirm same sha as v7, re-render report 03
+   (`../venv/bin/python xplat/report_03.py`, Playwright with
+   PLAYWRIGHT_BROWSERS_PATH=~/ilogs-xplat/cache/ms-playwright), commit.
+5. Later (needs ssh, currently paused): Linux sync via xplat-mac ref, Linux CPU results, CUDA port, cross-decode.
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
