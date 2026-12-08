@@ -1780,41 +1780,48 @@ kernel void split_x(device const float* X [[buffer(0)]], device half* Xc [[buffe
 // Vt half [g, 256, Sx] (rows vh, then vl) -> the four piece sums ph.vh, ph.vl, pl.vh, pl.vl of a 32 x 32 tile (cooperative
 // tensors with the same layout) -> 2^16 ph.vh + 2^8 (ph.vl + pl.vh) + pl.vl written as int64 to out [B, Tt, 8, 2, 128].
 // Only keys up to the last query of the tile are summed (P = 0 past it: causal mask).
-kernel void gemm_pv(device half* A [[buffer(0)]], device half* Bv [[buffer(1)]], device long* out [[buffer(2)]],
-                    constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& Sx [[buffer(5)]],
-                    constant int& Tc [[buffer(6)]], constant int& qpos0 [[buffer(7)]], constant int& b0 [[buffer(8)]],
-                    constant int& t0 [[buffer(9)]], constant int& Tt [[buffer(10)]],
-                    uint3 tg [[threadgroup_position_in_grid]]) {
-    const int r0 = tg.y * 32, d0 = tg.x * 32, r1 = min(r0 + 31, R - 1), g = tg.z;
-    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1;
-    const int kz = min(n, qpos0 + tmax + 1);
-    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A + (long)g * 2 * R * n, dextents<int32_t, 2>(kz, 2 * R),
-                                                                        array<int32_t, 2>{1, n});
-    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(Bv + (long)g * 256 * Sx, dextents<int32_t, 2>(kz, 256),
-                                                                        array<int32_t, 2>{1, Sx});
-    constexpr auto desc = matmul2d_descriptor(32, 32, static_cast<int>(dynamic_extent), false, true, false);
-    matmul2d<desc, execution_simdgroups<1>> op;
-    auto aT = tA.slice(0, r0); auto aB = tA.slice(0, R + r0);
-    auto bH = tB.slice(0, d0); auto bL = tB.slice(0, 128 + d0);
-    auto hh = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
-    auto hl = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
-    auto lh = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
-    auto ll = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
-    op.run(aT, bH, hh); op.run(aT, bL, hl); op.run(aB, bH, lh); op.run(aB, bL, ll);
-    const int b = g >> 3, hk = g & 7;
-    #pragma unroll
-    for (uint16_t i = 0; i < hh.get_capacity(); ++i) {
-        if (hh.is_valid_element(i)) {
-            auto ix = hh.get_multidimensional_index(i);
-            const int d = d0 + ix[0], r = r0 + ix[1];
-            if (r < R && d < 128) {
-                const int j = r / Tc, t = r - j * Tc;
-                const long o = ((long)hh[i] << 16) + (((long)hl[i] + (long)lh[i]) << 8) + (long)ll[i];
-                out[((((long)(b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = o;
-            }
-        }
-    }
+#define GEMM_PV(NAME, TM, TN, SG) \
+kernel void NAME(device half* A [[buffer(0)]], device half* Bv [[buffer(1)]], device long* out [[buffer(2)]], \
+                    constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& Sx [[buffer(5)]], \
+                    constant int& Tc [[buffer(6)]], constant int& qpos0 [[buffer(7)]], constant int& b0 [[buffer(8)]], \
+                    constant int& t0 [[buffer(9)]], constant int& Tt [[buffer(10)]], \
+                    uint3 tg [[threadgroup_position_in_grid]]) { \
+    const int r0 = tg.y * TM, d0 = tg.x * TN, r1 = min(r0 + TM - 1, R - 1), g = tg.z; \
+    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1; \
+    const int kz = min(n, qpos0 + tmax + 1); \
+    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A + (long)g * 2 * R * n, dextents<int32_t, 2>(kz, 2 * R), \
+                                                                        array<int32_t, 2>{1, n}); \
+    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(Bv + (long)g * 256 * Sx, dextents<int32_t, 2>(kz, 256), \
+                                                                        array<int32_t, 2>{1, Sx}); \
+    constexpr auto desc = matmul2d_descriptor(TM, TN, static_cast<int>(dynamic_extent), false, true, false); \
+    matmul2d<desc, execution_simdgroups<SG>> op; \
+    auto aT = tA.slice(0, r0); auto aB = tA.slice(0, R + r0); \
+    auto bH = tB.slice(0, d0); auto bL = tB.slice(0, 128 + d0); \
+    auto hh = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>(); \
+    auto hl = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>(); \
+    auto lh = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>(); \
+    auto ll = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>(); \
+    op.run(aT, bH, hh); op.run(aT, bL, hl); op.run(aB, bH, lh); op.run(aB, bL, ll); \
+    const int b = g >> 3, hk = g & 7; \
+    _Pragma("unroll") \
+    for (uint16_t i = 0; i < hh.get_capacity(); ++i) { \
+        if (hh.is_valid_element(i)) { \
+            auto ix = hh.get_multidimensional_index(i); \
+            const int d = d0 + ix[0], r = r0 + ix[1]; \
+            if (r < R && d < 128) { \
+                const int j = r / Tc, t = r - j * Tc; \
+                const long o = ((long)hh[i] << 16) + (((long)hl[i] + (long)lh[i]) << 8) + (long)ll[i]; \
+                out[((((long)(b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = o; \
+            } \
+        } \
+    } \
 }
+GEMM_PV(gemm_pv, 32, 32, 1)
+GEMM_PV(gemm_pv_64x32s2, 64, 32, 2)
+GEMM_PV(gemm_pv_32x64s2, 32, 64, 2)
+GEMM_PV(gemm_pv_64x64s4, 64, 64, 4)
+GEMM_PV(gemm_pv_32x128s4, 32, 128, 4)
+GEMM_PV(gemm_pv_64x32s1, 64, 32, 1)
 
 // Attention scores as int32: O[g, r, s] = q . k = 65536 qh.kh + 256 (qh.kl + ql.kh) + ql.kl for the sign-magnitude
 // 8-bit pieces A = [qh | ql] [g, R, 256] and B = [kh | kl] [g, n, 256] (|piece| <= 255): four K = 128 products of a
@@ -2031,6 +2038,7 @@ def _ksp(acc):
     return _prm((acc.shape[0], acc.shape[1] * acc.shape[2]), acc.device)
 
 
+KS_NARROW = int(os.environ.get("XPLAT_KS_NARROW", "8"))   # decode o / down GEMMs (N = 1024): K split
 KS_WIDE = int(os.environ.get("XPLAT_KS_WIDE", "2"))   # decode qkv / gu GEMMs: K in 2 (B=21 step 7.57 -> 7.38 ms)
 
 
@@ -2043,7 +2051,7 @@ def _gemm_h(A, B, M, N, K, split=True, ws=None, key=""):
     L = lib_t()
     ks = 1
     if split and N <= 1024 and M <= 512:
-        ks = 8 if M <= 64 else 4
+        ks = KS_NARROW if M <= 64 else 4
         tm, tn, sg, f = (32, 16, 1, L.gemm_hs_32x16) if M <= 32 else (64, 32, 2, L.gemm_hs_64x32s2)
     elif split and M <= 64 and KS_WIDE > 1:              # qkv / gu in decode: K split too (more threadgroups)
         ks = KS_WIDE
@@ -2136,6 +2144,10 @@ def kv_pieces_i8(K, V, Sx):
     return Kp, Vt, sk
 
 
+_PV_NAME = {(32, 32, 1): "gemm_pv", (64, 32, 2): "gemm_pv_64x32s2", (32, 64, 2): "gemm_pv_32x64s2",
+            (64, 64, 4): "gemm_pv_64x64s4", (32, 128, 4): "gemm_pv_32x128s4", (64, 32, 1): "gemm_pv_64x32s1"}
+PV_TILE = tuple(int(x) for x in os.environ.get("XPLAT_PV_TILE", "32,64,2").split(","))   # rows, dims, simdgroups
+
 def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
     """IntModel.attention_p on the matrix units: Q int64 [B, T, 16, 128] at positions pos0.., the int16 caches
     Kc, Vc [B, maxlen, 8, 128] -> int64 [B, T, 2048]. Scores: one half GEMM of [qh | 0 ; ql | qh ; 0 | ql] (per query
@@ -2179,8 +2191,9 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             nr = nb * 8 * R
             L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
             del m
-            lib_t().gemm_pv(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T,
-                            threads=[4 * 32, (R + 31) // 32, nb * 8], group_size=[32, 1, 1])
+            tm, tn, sgp = PV_TILE
+            getattr(lib_t(), _PV_NAME[PV_TILE])(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T,
+                                                threads=[128 // tn * 32 * sgp, (R + tm - 1) // tm, nb * 8], group_size=[32 * sgp, 1, 1])
             del P2
     return out
 

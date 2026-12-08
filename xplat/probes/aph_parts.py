@@ -39,7 +39,8 @@ for t0 in range(0, T, chunk):
         P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev); nr = nb * 8 * R
         f = lambda: L.softmax_ci2(mm, P2, m.exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
         tot["softmax_ci2"] = tot.get("softmax_ci2", 0) + chain(f)
-        f = lambda: LT.gemm_pv(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T, threads=[4 * 32, (R + 31) // 32, nb * 8], group_size=[32, 1, 1])
+        tm, tn, sgp = MK.PV_TILE
+        f = lambda: getattr(LT, MK._PV_NAME[MK.PV_TILE])(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T, threads=[128 // tn * 32 * sgp, (R + tm - 1) // tm, nb * 8], group_size=[32 * sgp, 1, 1])
         tot["gemm_pv"] = tot.get("gemm_pv", 0) + chain(f)
 real = chain(lambda: MK.attention_ph(Q, Kc, Vc, pos0, m.exp_att, M, S, m.attn_elems), 5)
 # FLOP floors: scores 4 int8 piece products as one K=256 GEMM over R=2T rows; P.V 2 P rows x 256 (vh|vl)
