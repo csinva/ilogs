@@ -292,6 +292,17 @@ class IntV2M:
         return q(P.gather(1, (t - 1).clamp(min=0)), t)[:, 0], q(P.gather(1, t), t + 1)[:, 0]
 
 
+def load_model(path, device="cpu", int_mm=None):
+    """IntV2M, or iv3.IntV3M for an ilogs-int-v3 file (meta "ilogs" format)."""
+    from safetensors import safe_open
+    with safe_open(path, "pt") as f:
+        fmt = json.loads(f.metadata()["ilogs"])["format"]
+    if fmt == "ilogs-int-v3":
+        import iv3
+        return iv3.IntV3M(path, device, int_mm)
+    return IntV2M(path, device, int_mm)
+
+
 # ------------------------------------------------------------------ test vector
 def one_vector(m, ids, step=False):
     """The test vector's hashes for rows ids (prefill; with step=True token by token through the cache)."""

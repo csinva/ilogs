@@ -72,10 +72,15 @@ def run_path(m, path, tokens):
     if path == "metal":
         import iv2_metal
         e = iv2_metal.IV2Metal(m)
-        c = e.new_cache(B, n)
+        c = e.new_rcache(B, n + 1)                    # rows mode: the step unzip uses
+        slots = torch.arange(B)
         for t in range(n):
-            Xh, _ = e.step(tok[:, t], c, t)
-            out.append(e.head_cdf(Xh, nxt[:, t], 1).clone())
+            Xh = e.step_rows(tok[:, t], slots, torch.full((B,), t), c)
+            r1 = e.head_cdf(Xh, nxt[:, t], 1).clone()
+            r0 = e.head_cdf(None, r1[:, 1].cpu(), 0, rows=slots).clone()   # the search from b* = lo must find the token
+            if not torch.equal(r0.cpu(), r1.cpu()):
+                raise AssertionError("head_cdf search (mode 0) disagrees with the bounds of the token (mode 1)")
+            out.append(r1)
     else:
         c = m.new_cache(B, n, ring=True)
         for t in range(n):
@@ -93,7 +98,7 @@ def digest(r):
 def make_ref(a):
     V = json.load(open(a.vector))
     toks = [row[:T] for row in (V["short"]["tokens"] + V["long"]["tokens"])[:ROWS]]
-    m = iv2.IntV2M(a.model, "cpu")
+    m = iv2.load_model(a.model, "cpu")
     r = run_path(m, "torch", toks)
     sha = file_sha256(a.model)
     ref = json.load(open(REF_FILE)) if os.path.exists(REF_FILE) else {}
@@ -143,7 +148,7 @@ def load(model, device="mps", force=False, log=print):
     errs = []
     for dev, path in tiers:
         try:
-            m = iv2.IntV2M(model, dev)
+            m = iv2.load_model(model, dev)
             return m, path, check(m, path, sha, force, log)
         except SelfCheckFailed as e:
             errs.append(str(e))

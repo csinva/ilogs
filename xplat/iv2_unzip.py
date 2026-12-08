@@ -265,7 +265,7 @@ def main():
     tok = Tokenizer.from_file(a.tokenizer)
     t0 = time.time()
     if a.no_selfcheck:
-        m, path, sc = iv2.IntV2M(a.model, a.device), ("torch" if a.torch or a.device != "mps" else "metal"), None
+        m, path, sc = iv2.load_model(a.model, a.device), ("torch" if a.torch or a.device != "mps" else "metal"), None
     else:
         import iv2_selfcheck
         m, path, sc = iv2_selfcheck.load(a.model, a.device, force=a.force_selfcheck)
