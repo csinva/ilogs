@@ -26,13 +26,13 @@ if part.startswith("gb:"):  # gb:<set>:<MB>: sessions of a 1 GB probe set (data/
     x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(float(mb) * (1 << 20)))]
 else:
     x = [minify_exact(t)[0].decode() for t in inputs(part, sz).values()]
-c = EngineCoder(MODEL, **dict(versions.VERSIONS["ilogs-gpu-v13"]["coder"], int_model=INT, segment=seg))
+c = EngineCoder(MODEL, **dict(versions.VERSIONS["ilogs-gpu-v13"]["coder"], int_model=INT, segment=seg, **json.loads(os.environ.get("AB_OPTS", "{}"))))
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 zs, us = [], []
 for _ in range(rep):
     torch.cuda.synchronize(); t = time.time(); b = c.compress_many(x); torch.cuda.synchronize(); zs.append(time.time() - t)
     t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); us.append(time.time() - t)
-r = dict(tag=os.environ.get("TAG", "?"), env={k: v for k, v in os.environ.items() if k.startswith("ILOGS_")}, part=part, size=sz,
+r = dict(tag=os.environ.get("TAG", "?"), env={k: v for k, v in os.environ.items() if k.startswith("ILOGS_") or k == "AB_OPTS"}, part=part, size=sz,
          segment=seg, slots=c.slots, zip_s=min(zs), unzip_s=min(us), ratio=sum(map(len, x)) / sum(map(len, b)), roundtrip=y == x,
          sha=hashlib.sha256(b"".join(b)).hexdigest()[:16], mem_gb=torch.cuda.max_memory_allocated() / 1e9,
          job=os.environ.get("SLURM_JOB_ID"))

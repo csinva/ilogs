@@ -1,0 +1,156 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "n3": 0.0,
+  "spec_adapt": true,
+  "zip_rows": 16384,
+  "portable": true,
+  "int_model": "/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors"
+ },
+ "tag": "v13",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 4,
+  "tokens": 3998944
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "code_numpy.py.txt",
+  "code_sympy.py.txt",
+  "code_pandas.py.txt",
+  "code_networkx.py.txt"
+ ],
+ "part": "code",
+ "set": "code_long-4m",
+ "size": "ho4m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.04h",
+ "segment": 32768,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.04h",
+  "segment": 32768,
+  "start": 151643,
+  "int": "v2:ilogs-int-v2-l20h",
+  "int_sha": "44b77e73b315b4f9",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 3.019979238510132,
+ "slurm_job": "2666158",
+ "files": {
+  "code_numpy.py.txt": {
+   "bytes": 3684588,
+   "coded_bytes": 3684588,
+   "minified": false,
+   "tokens": 972949,
+   "sha256": "ee89ae239e21f1e8ab38ad4cc6e0b21eca31fb574ca38b5ee0479c5aa2657bfd",
+   "segments": 28,
+   "zipped": 199765,
+   "ratio": 18.44461241959302,
+   "roundtrip": true
+  },
+  "code_sympy.py.txt": {
+   "bytes": 3999965,
+   "coded_bytes": 3999965,
+   "minified": false,
+   "tokens": 1056686,
+   "sha256": "4343e6d520f43a242bebced9ccc18595a94aa0843ce654fad72a6ca3bcecf056",
+   "segments": 33,
+   "zipped": 214647,
+   "ratio": 18.635084580730222,
+   "roundtrip": true
+  },
+  "code_pandas.py.txt": {
+   "bytes": 3999957,
+   "coded_bytes": 3999957,
+   "minified": false,
+   "tokens": 954085,
+   "sha256": "c19dfc0e8866b9c11890fc2a5ebd0ef9cf64d3ca9a52dcf5e6a5b632ef8f5218",
+   "segments": 28,
+   "zipped": 199798,
+   "ratio": 20.02000520525731,
+   "roundtrip": true
+  },
+  "code_networkx.py.txt": {
+   "bytes": 3999960,
+   "coded_bytes": 3999960,
+   "minified": false,
+   "tokens": 1015224,
+   "sha256": "916a0e2b7d5323e8ecc4d1a98774597c1e28de1505af704203f07b59ad885553",
+   "segments": 29,
+   "zipped": 196046,
+   "ratio": 20.403170684431206,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 4,
+  "tokens": 3998944,
+  "segments": 118,
+  "zip_s": 53.05115294456482,
+  "unzip_s": 289.7415101528168,
+  "zip_tok_per_s": 75379.02153000614,
+  "unzip_tok_per_s": 13801.764192817449,
+  "zip_mfu": 0.09146089568858176,
+  "unzip_mfu": 0.016746326624247663,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 50.245564460754395,
+  "unzip_gpu_s": 289.00598526000977,
+  "unzip_steps": 24368,
+  "syncs": 1523,
+  "slots": 175,
+  "spec": 3,
+  "accepted_per_step": 0.5167,
+  "slot_steps": 2511321,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 65,
+    "1": 271,
+    "2": 692,
+    "3": 495
+   },
+   "rate": {
+    "R8_D0": 506,
+    "R8_D1": 317,
+    "R8_D2": 552,
+    "R8_D3": 597,
+    "R16_D0": 3771,
+    "R16_D1": 3802,
+    "R16_D2": 4280,
+    "R16_D3": 3711,
+    "R32_D0": 5424,
+    "R32_D1": 5397,
+    "R32_D2": 5422,
+    "R32_D3": 5102,
+    "R64_D0": 5695,
+    "R64_D1": 5467,
+    "R64_D2": 5607,
+    "R64_D3": 5622,
+    "R128_D0": 6122,
+    "R128_D1": 7259,
+    "R128_D2": 7051,
+    "R128_D3": 7686
+   }
+  }
+ }
+}
