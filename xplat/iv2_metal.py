@@ -818,9 +818,9 @@ class MCache:
 
 
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
-FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))
-HEAD16 = int(os.environ.get("IV_HEAD16", "1"))
-GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))   # int8 GEMV for batches up to this many rows (0: off; B=1 -8%, B>=4 slower: rows run serially per lane)   # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)   # 0: static attention outputs through req8_rows (A/B timing)
+FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
+HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
+GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))  # int8 GEMV up to this many rows (0: off; B=1 -8%, slower from B=4)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
 SPLIT_MAX = 64
 SPLIT_TG = int(os.environ.get("IV_SPLIT_TG", 512))
