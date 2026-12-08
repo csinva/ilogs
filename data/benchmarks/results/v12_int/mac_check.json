@@ -1,0 +1,4 @@
+{"date": "2026-12-08", "machine": "Apple M5 Max, macOS 27.2.1, torch 2.15.0, CPU", "model": "ilogs-int-v2-l20h (sha256 44b77e73b315b4f9...)",
+ "vector": "data/agent_logs/results/v11/int_v2_l20h_test_vector.json",
+ "short": {"residual_after_layers": true, "logits": true, "bounds": true, "s": 1.4}, "long": {"residual_after_layers": true, "logits": true, "bounds": true, "s": 7.2},
+ "h100": "data/benchmarks/results/v11_int/intv2_check_int_v2_l20h_test_vector.json (20/20 layers, logits, bounds equal; fast step and head equal; job 2665317)", "all_agree": true}
