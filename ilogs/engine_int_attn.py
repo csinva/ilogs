@@ -1,5 +1,9 @@
 """Integer attention for ilogs-int-v2 (v11, E5; report 01b Sec. 10.2): the same integers on any tiling and any device.
 
+P by polynomial (poly=(C1, C2, C3), proposed for int-v2): with dd = (m - s) >> SH = 64 e + f, P = min(y >> 3, 4095) >> e,
+y = 32768 - f (C1 - f (C2 - f C3 / 64) / 64) / 64 (integer shifts), a cubic for 2^15 * 2^(-f / 64): integer multiplies and shifts
+only, so the same on every device, and twice as fast as the table gather on the H100 (results/v11_int).
+
 Formats (parameters until the int-v2 spec is frozen by the finetune session's E1 probes):
   q    int16 per query head, passed as two int8 halves q = QH * 128 + QL (QL in [0, 127], QH in [-128, 127]);
   K, V int8 [slots, L, KV heads, 128] (K stored divided by a per-dim power of two folded into q; not this kernel's concern);
@@ -17,7 +21,9 @@ import triton.language as tl
 
 @triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, so_m, so_h,
-           LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0):
+           LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0):
+    # PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
     t = tl.program_id(0)
     kh = tl.program_id(1)
     slot = tl.load(T_SLOT + t).to(tl.int64)
@@ -50,13 +56,17 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
         if RING > 0:
             ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
         k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-        s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+        if PROBE == 2:
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128
+        else:
+            s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
         vis = kp[None, :] <= qpos[:, None]
         if W > 0:
             vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
         s = tl.where(vis, s, -2147483647)
         m = tl.maximum(m, tl.max(s, 1))
-        tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s)
+        if PROBE != 3:
+            tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s, mask=valid[:, None])  # only rows with a query
     l = tl.zeros([R], tl.int32)
     ah = tl.zeros([R, D], tl.int32)
     al = tl.zeros([R, D], tl.int32)
@@ -66,10 +76,21 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
         ci = kp
         if RING > 0:
             ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
-        s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :])
+        if PROBE == 3:
+            s = tl.zeros([R, BN], tl.int32) + m[:, None]
+        else:
+            s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
         hid = s == -2147483647
         dd = (m[:, None] - tl.where(hid, m[:, None], s)) >> SH  # masked keys: no overflow, index 0, p forced to 0 below
-        p = tl.load(TAB + tl.minimum(dd, NT - 1))
+        if PROBE == 1:
+            p = 4095 - tl.minimum(dd, 4095)
+        elif EXPM == 1:  # base 2: dd = 64 e + f; p = floor(2^15 * 2^(-f/64)) >> (e + 3), cubic in integer arithmetic
+            e = dd >> 6
+            f = dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+        else:
+            p = tl.load(TAB + tl.minimum(dd, NT - 1))
         p = tl.where(hid, 0, p)
         l += tl.sum(p, 1)
         v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
@@ -85,7 +106,7 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None):
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None):
     """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
     T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
     L = kc.shape[1]
@@ -95,11 +116,12 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
     o = torch.zeros(qh.shape[0], qh.shape[1] * D, dtype=torch.int32, device=qh.device)
     _iattn[(T, NKV)](qh, ql, kc, vc, sc, tab, o, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, tab.numel(), osh,
                      qh.stride(0), qh.stride(1), kc.stride(0), kc.stride(1), kc.stride(2), o.stride(0), D, LMAX,
-                     G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=4)
+                     G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=warps, num_stages=stages, PROBE=probe,
+                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2])
     return o
 
 
-def iattn_ref(qh, ql, kc, vc, slot, pos, tab, sh, osh, G, W=0, nsink=4):
+def iattn_ref(qh, ql, kc, vc, slot, pos, tab, sh, osh, G, W=0, nsink=4, poly=None):
     """int64 torch reference (matmuls in float64, exact here) for rows at positions pos of one slot (no ring): -> int64 [n, NH, D]."""
     out = []
     q = qh.long() * 128 + ql.long()  # [n, NH, D]
@@ -110,7 +132,14 @@ def iattn_ref(qh, ql, kc, vc, slot, pos, tab, sh, osh, G, W=0, nsink=4):
         qq = q[r_].view(-1, G, q.shape[-1])  # [NKV, G, D]
         s = torch.einsum("hgd,khd->hgk", qq.double(), kk.double()).long()  # float64: exact below 2^53
         m = s.amax(-1, keepdim=True)
-        p_ = tab.long()[((m - s) >> sh).clamp(max=tab.numel() - 1)]
+        dd = (m - s) >> sh
+        if poly is None:
+            p_ = tab.long()[dd.clamp(max=tab.numel() - 1)]
+        else:
+            C1, C2, C3 = poly
+            e, f = dd >> 6, dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            p_ = (y >> 3).clamp(max=4095) >> e.clamp(max=31)
         l = p_.sum(-1, keepdim=True).clamp(min=1)
         acc = torch.einsum("hgk,khd->hgd", p_.double(), vv.double()).long() << osh
         o = torch.sign(acc) * ((acc.abs() + l // 2) // l)
