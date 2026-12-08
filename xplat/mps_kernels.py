@@ -679,70 +679,10 @@ kernel void q_pieces_h(device const long* Q [[buffer(0)]], device half* out [[bu
     o[2 * R * 256 + d] = 0.0h; o[2 * R * 256 + 128 + d] = ql;
 }
 
-// softmax_c from the half-GEMM score pieces m fp32 [G, 3R, Sx] (score = 2^16 m2 + 2^8 m1 + m0), P written as half
-// [G, 2R, Sx]: rows P >> 8, then P & 255 (0 where masked).
-kernel void softmax_ch(device const float* m [[buffer(0)]], device half* out [[buffer(1)]],
-                       device const long* exp_att [[buffer(2)]], constant long& R [[buffer(3)]], constant long& T [[buffer(4)]],
-                       constant long& Sx [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
-                       constant long& S [[buffer(8)]],
-                       uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
-                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
-    threadgroup long red[8];
-    threadgroup int sc[SMC];
-    const long G = row / R, r = row % R, nv = pos0 + r % T + 1;
-    const bool cached = nv <= SMC;
-    device const float* m2 = m + (G * 3 * R + r) * Sx;
-    device const float* m1 = m2 + R * Sx;
-    device const float* m0 = m1 + R * Sx;
-    long mx = -(1L << 40);
-    for (long s = tid; s < nv; s += 256) {
-        const long a = (long)m2[s] * 65536 + (long)m1[s] * 256 + (long)m0[s];
-        if (cached) sc[s] = (int)a;
-        mx = a > mx ? a : mx;
-    }
-    int mi = simd_max((int)(mx < -(1L << 31) ? -(1L << 31) : mx));
-    if (ln == 0) red[sg] = mi;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    long M0 = red[0];
-    for (uint i = 1; i < 8; i++) M0 = red[i] > M0 ? red[i] : M0;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    int es = 0;
-    for (long s = tid; s < nv; s += 256) {
-        const long a = cached ? (long)sc[s] : (long)m2[s] * 65536 + (long)m1[s] * 256 + (long)m0[s];
-        long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
-        long i = (d * M) >> S;
-        const int e = (int)exp_att[i < 4095 ? i : 4095];
-        if (cached) sc[s] = e;
-        es += e;
-    }
-    es = simd_sum(es);
-    if (ln == 0) red[sg] = es;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    long E = 0;
-    for (uint i = 0; i < 8; i++) E += red[i];
-    const long rr = (1L << 44) / E;
-    device half* ph = out + (G * 2 * R + r) * Sx;
-    device half* pl = ph + R * Sx;
-    for (long s = tid; s < Sx; s += 256) {
-        long P = 0;
-        if (s < nv) {
-            long e;
-            if (cached) e = sc[s];
-            else {
-                const long a = (long)m2[s] * 65536 + (long)m1[s] * 256 + (long)m0[s];
-                long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
-                long i = (d * M) >> S;
-                e = exp_att[i < 4095 ? i : 4095];
-            }
-            P = (e * rr + (1L << 27)) >> 28;
-        }
-        ph[s] = (half)(P >> 8); pl[s] = (half)(P & 255);
-    }
-}
-
-
-// softmax_ch with one simdgroup per score row (4 rows per threadgroup of 128): no threadgroup barriers, 32-bit
-// index arithmetic, rows of up to 1024 keys cached on chip (longer rows re-read the score pieces). Same integers.
+// Softmax of the attention_ph scores: m fp32 [G, 3R, Sx] (the three piece sums 65536 m2 + 256 m1 + m0 of each score)
+// -> P = (e r + 2^27) >> 28 split as half ph, pl [G, 2R, Sx] (0 where masked). One simdgroup per score row (4 rows per
+// threadgroup of 128): no threadgroup barriers, 32-bit index arithmetic, rows of up to 1024 keys cached on chip
+// (longer rows re-read the score pieces).
 kernel void softmax_ch2(device const float* m [[buffer(0)]], device half* out [[buffer(1)]],
                         device const long* exp_att [[buffer(2)]], constant long& R_ [[buffer(3)]], constant long& T_ [[buffer(4)]],
                         constant long& Sx_ [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
