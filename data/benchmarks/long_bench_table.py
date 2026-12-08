@@ -774,7 +774,7 @@ def load_chained(res, anchor="v8plain"):
     out = {}
     for f in Path(res).glob("*.json"):
         r = json.loads(f.read_text())
-        if r["segment"] <= 8192:
+        if "segment" in r and r["segment"] <= 8192:  # skip other result files in the folder (e.g. xdevice_*.json)
             out[(r["part"], r["segment"], r["tag"])] = r
     V8 = load_v8()
     for (p, sg) in {(k[0], k[1]) for k in out}:
