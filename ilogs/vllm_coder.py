@@ -1076,6 +1076,37 @@ class VllmCoder:
             raise ValueError("text does not survive tokenization")
         return ids
 
+    @staticmethod
+    def _text_chunks(s, n):
+        """Cut s into about n pieces right after a newline that is followed by a non-space character: Qwen's pre-tokenizer
+        always splits there, so tokenizing the pieces gives the same tokens as tokenizing s (checked on enwik8, code, logs;
+        any tokenization that decodes back to the text is valid anyway, the decoder never re-tokenizes)."""
+        L, cuts = len(s), [0]
+        for k in range(1, n):
+            p = s.find("\n", max(k * L // n, cuts[-1]))
+            while p != -1 and p + 1 < L and s[p + 1].isspace():
+                p = s.find("\n", p + 1)
+            if p == -1 or p + 1 >= L:
+                break
+            cuts.append(p + 1)
+        cuts.append(L)
+        return [s[i:j] for i, j in zip(cuts, cuts[1:])]
+
+    def encode_texts(self, texts, chunk_chars=1 << 16):
+        """encode_text for many texts at once on all cores (v13): ~64 KB pieces in one encode_batch / decode_batch."""
+        fast = getattr(self.tok, "_tokenizer", None)
+        if fast is None or self.tok.decode([], clean_up_tokenization_spaces=False) != "":
+            return [self.encode_text(t) for t in texts]
+        parts = [self._text_chunks(t, max(1, len(t) // chunk_chars)) for t in texts]
+        flat = [c for p in parts for c in p]
+        enc = [e.ids for e in fast.encode_batch(flat, add_special_tokens=False)]
+        if fast.decode_batch(enc, skip_special_tokens=False) != flat:
+            raise ValueError("text does not survive tokenization")
+        out, k = [], 0
+        for p in parts:
+            out.append([i for e in enc[k:k + len(p)] for i in e]); k += len(p)
+        return out
+
     def _segments(self, tokens):
         """[(context, segment)]: the primer (if any) with no context, then segments of the rest with the primer as context."""
         head, rest = tokens[:self.prime], tokens[self.prime:]
@@ -1282,14 +1313,17 @@ class VllmCoder:
             hs = [hoist_mod.hoist(t, self.hoist) for t in texts]
             texts = [o for o, _ in hs]
             self.hoist_stats = dict(hoisted=sum(f for _, f in hs), inputs=len(hs))
-            ids = [self.encode_text(t) for t in texts]
+            ids = self.encode_texts(texts)
             self._hflags = [f for _, f in hs]
             self.hoist_stats["tokens"] = sum(map(len, ids))
             return self.compress_tokens_many(ids)
-        return self.compress_tokens_many([self.encode_text(t) for t in texts])
+        return self.compress_tokens_many(self.encode_texts(texts))
 
     def decompress_many(self, blobs):
-        out = [self.tok.decode(t, clean_up_tokenization_spaces=False) for t in self.decompress_tokens_many(blobs)]
+        toks = self.decompress_tokens_many(blobs)
+        fast = getattr(self.tok, "_tokenizer", None)
+        out = fast.decode_batch(toks, skip_special_tokens=False) if fast is not None and not getattr(self.tok, "clean_up_tokenization_spaces", False) \
+            else [self.tok.decode(t, clean_up_tokenization_spaces=False) for t in toks]
         if self.hoist:
             out = [hoist_mod.unhoist(t) if f else t for t, f in zip(out, self._hflags_dec)]
         return out

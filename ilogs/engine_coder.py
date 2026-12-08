@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -68,8 +68,10 @@ class EngineCoder(vc.VllmCoder):
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
             from . import engine_intv2_coder as _IC
-            self.eng = _IC.IntV2Engine(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                                       windows=windows, ring_rows=self.ring_rows)
+            from . import engine_intv3 as _I3
+            _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
+            self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
+                          windows=windows, ring_rows=self.ring_rows)
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -93,7 +95,12 @@ class EngineCoder(vc.VllmCoder):
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if int_model:
-            self.config["int"] = "v2:" + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+            self.config["int"] = ("v3:" if self.eng.__class__.__name__ == "IntV3Engine" else "v2:") + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+            if portable:  # v13: integer files decode on any device, so the fingerprint names the weights, not the GPU / engine
+                import hashlib as _hl
+                with open(int_model, "rb") as f:
+                    self.config["int_sha"] = _hl.file_digest(f, "sha256").hexdigest()[:16]
+                del self.config["gpu"], self.config["engine"]
         elif kv != "bf16":
             self.config["kv"] = kv
         if self.vocab:
@@ -391,7 +398,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
-        lg = torch.empty(R * E, eng.V, dtype=torch.bfloat16, device=dev)
+        lg = torch.empty(R * E, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
         jj = torch.arange(E, device=dev)
         hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none
@@ -424,7 +431,8 @@ class EngineCoder(vc.VllmCoder):
             cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()  # accepted drafts, live slot-steps
             ok2 = ok & (g.n[sc] < g.count[sc])
             w, p = g.window(sc)
-            tokens, lo, hi = vc.decode_rows_block(lg[start + acc], w, p)
+            sel = getattr(vc, "decode_rows_sel", None)  # int-v2: no copy of the rows, the prefix of the bounds call reused
+            tokens, lo, hi = sel(lg, start + acc, w, p) if sel is not None else vc.decode_rows_block(lg[start + acc], w, p)
             g.narrow(sc, ok2, lo, hi)
             forced = torch.where(jj[None] < acc[:, None], dnext.view(R, E), tokens[:, None])  # [R, E]
             keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
@@ -471,7 +479,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(R, dtype=torch.int32, device=dev); tiles[2] = 1
-        lg = torch.empty(R, eng.V, dtype=torch.bfloat16, device=dev)
+        lg = torch.empty(R, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         maxp = self.max_len - 1
 
         def step():

@@ -1,0 +1,1391 @@
+{
+ "arm": "full",
+ "S": 32768,
+ "model": "/data20/chandan.singh/runs/lp03_ft/s2_main/merged",
+ "model_name": "v9",
+ "mode": "true",
+ "kvq": null,
+ "only128": true,
+ "global_kv_heads": [
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8
+ ],
+ "calib_docs": null,
+ "global_kv_bytes_vs_fp8": 4.5,
+ "global_kv_bytes_vs_bf16": 4.5,
+ "layouts": {
+  "0": null,
+  "1": null,
+  "2": null,
+  "3": null,
+  "4": null,
+  "5": null,
+  "6": null,
+  "10": null,
+  "11": null,
+  "17": null,
+  "18": null,
+  "19": null,
+  "20": null,
+  "21": null,
+  "22": null,
+  "24": null,
+  "26": null,
+  "27": null
+ },
+ "evaluated": "2026-12-08 10:44:55 ET",
+ "seconds": 162,
+ "sets_sha1": "400525426440",
+ "buckets": [
+  "0-1K",
+  "1-4K",
+  "4-16K",
+  "16-32K",
+  "32-64K",
+  "64-128K"
+ ],
+ "docs": [
+  {
+   "set": "heldout_agent",
+   "ref": "toucan/part-00068/5443",
+   "sha1": "53c0152de87b4510",
+   "bits": 2232301.85,
+   "bytes": 512000,
+   "copy_bytes": 0,
+   "tokens": 331914,
+   "qualifies": true,
+   "bucket_bits": [
+    79261.322,
+    238963.249,
+    835227.58,
+    1078849.7,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    11264,
+    33792,
+    123018,
+    163840,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_agent",
+   "ref": "toucan/part-00014/21855",
+   "sha1": "cb669bf1683aebb6",
+   "bits": 466047.392,
+   "bytes": 475427,
+   "copy_bytes": 1211,
+   "tokens": 342434,
+   "qualifies": true,
+   "bucket_bits": [
+    25143.158,
+    62682.291,
+    189963.318,
+    188258.625,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    11264,
+    33792,
+    133538,
+    163840,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_agent",
+   "ref": "toucan/part-00029/16164",
+   "sha1": "e69a3af014a9ca04",
+   "bits": 466605.54,
+   "bytes": 476323,
+   "copy_bytes": 1096,
+   "tokens": 342886,
+   "qualifies": true,
+   "bucket_bits": [
+    25600.29,
+    62149.393,
+    187887.044,
+    190968.813,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    11264,
+    33792,
+    133990,
+    163840,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_agent",
+   "ref": "toucan/part-00073/11937",
+   "sha1": "ab5d23018edfaa46",
+   "bits": 466892.369,
+   "bytes": 476603,
+   "copy_bytes": 1151,
+   "tokens": 341232,
+   "qualifies": true,
+   "bucket_bits": [
+    25602.784,
+    62146.592,
+    188141.511,
+    191001.482,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    11264,
+    33792,
+    132336,
+    163840,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "cowrie_honeypot/part-00000/2",
+   "sha1": "1dbc2acfd1b1fd11",
+   "bits": 65776.414,
+   "bytes": 511886,
+   "copy_bytes": 5649,
+   "tokens": 117740,
+   "qualifies": true,
+   "bucket_bits": [
+    6176.762,
+    8861.572,
+    27392.643,
+    23345.437,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    4096,
+    12288,
+    49152,
+    52204,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "cowrie_honeypot/part-00000/915",
+   "sha1": "d023225b311c5ced",
+   "bits": 66020.301,
+   "bytes": 511924,
+   "copy_bytes": 5736,
+   "tokens": 118445,
+   "qualifies": true,
+   "bucket_bits": [
+    6255.239,
+    8766.463,
+    26817.554,
+    24181.046,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    4096,
+    12288,
+    49152,
+    52909,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "cowrie_honeypot/part-00000/4",
+   "sha1": "598b20eb5dc7465e",
+   "bits": 31769.169,
+   "bytes": 511609,
+   "copy_bytes": 5375,
+   "tokens": 82050,
+   "qualifies": true,
+   "bucket_bits": [
+    3389.09,
+    5351.289,
+    13160.492,
+    9868.299,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    3072,
+    9216,
+    36864,
+    32898,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "cowrie_honeypot/part-00000/86",
+   "sha1": "f8d750e564ba58eb",
+   "bits": 33126.746,
+   "bytes": 511731,
+   "copy_bytes": 5398,
+   "tokens": 84816,
+   "qualifies": true,
+   "bucket_bits": [
+    3768.758,
+    4526.87,
+    14263.618,
+    10567.5,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    3072,
+    9216,
+    36864,
+    35664,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "cowrie_honeypot/part-00000/894",
+   "sha1": "4acf8c3ceb516b04",
+   "bits": 30872.755,
+   "bytes": 511684,
+   "copy_bytes": 5354,
+   "tokens": 81670,
+   "qualifies": true,
+   "bucket_bits": [
+    3553.274,
+    4922.288,
+    12862.088,
+    9535.106,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    3072,
+    9216,
+    36614,
+    32768,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "cowrie_honeypot/part-00000/212",
+   "sha1": "b8e4054bc28ab3c4",
+   "bits": 842361.29,
+   "bytes": 376815,
+   "copy_bytes": 0,
+   "tokens": 295600,
+   "qualifies": true,
+   "bucket_bits": [
+    33407.859,
+    80139.328,
+    315183.971,
+    413630.133,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9904,
+    27648,
+    110592,
+    147456,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "elastic_examples_logs/part-00000/22",
+   "sha1": "73ce33844792d1dd",
+   "bits": 65362.858,
+   "bytes": 511903,
+   "copy_bytes": 11793,
+   "tokens": 129388,
+   "qualifies": true,
+   "bucket_bits": [
+    4558.656,
+    7258.126,
+    24638.521,
+    28907.555,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    4096,
+    12288,
+    49152,
+    63852,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "elastic_examples_logs/part-00000/44",
+   "sha1": "8d40be5893b87c8c",
+   "bits": 244764.824,
+   "bytes": 511904,
+   "copy_bytes": 5615,
+   "tokens": 195023,
+   "qualifies": true,
+   "bucket_bits": [
+    11294.156,
+    25065.053,
+    94573.164,
+    113832.451,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    6144,
+    18432,
+    73728,
+    96719,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "elastic_examples_logs/part-00000/27",
+   "sha1": "08907b807c1c0866",
+   "bits": 77931.353,
+   "bytes": 511923,
+   "copy_bytes": 6524,
+   "tokens": 132230,
+   "qualifies": true,
+   "bucket_bits": [
+    9442.592,
+    7901.042,
+    26080.132,
+    34507.588,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    12422,
+    49152,
+    65536,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "logdx_ci/part-00000/35",
+   "sha1": "7aa2638f166ae628",
+   "bits": 158946.823,
+   "bytes": 511497,
+   "copy_bytes": 1273,
+   "tokens": 223270,
+   "qualifies": true,
+   "bucket_bits": [
+    8395.713,
+    17204.443,
+    66190.186,
+    67156.482,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    21504,
+    86016,
+    108582,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "logdx_ci/part-00000/128",
+   "sha1": "755f80420030e351",
+   "bits": 157213.303,
+   "bytes": 511983,
+   "copy_bytes": 0,
+   "tokens": 270789,
+   "qualifies": true,
+   "bucket_bits": [
+    10321.004,
+    19418.292,
+    58186.027,
+    69287.981,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27648,
+    102853,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "nezha_rca/part-00004/120",
+   "sha1": "a06afb22269d49cd",
+   "bits": 318255.909,
+   "bytes": 252026,
+   "copy_bytes": 2086,
+   "tokens": 198908,
+   "qualifies": true,
+   "bucket_bits": [
+    15959.617,
+    33266.163,
+    115922.036,
+    153108.093,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    19708,
+    73728,
+    98304,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "nezha_rca/part-00000/96",
+   "sha1": "0f21f67f60e103ea",
+   "bits": 112709.05,
+   "bytes": 511554,
+   "copy_bytes": 3364,
+   "tokens": 228955,
+   "qualifies": true,
+   "bucket_bits": [
+    8785.933,
+    15007.695,
+    44313.207,
+    44602.215,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    21504,
+    86016,
+    114267,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_syslog",
+   "ref": "clp_postgresql/part-00000/3",
+   "sha1": "33cf4abea550ff94",
+   "bits": 389052.924,
+   "bytes": 511896,
+   "copy_bytes": 0,
+   "tokens": 366485,
+   "qualifies": true,
+   "bucket_bits": [
+    22806.093,
+    45130.51,
+    142345.962,
+    178770.359,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    12288,
+    36864,
+    137109,
+    180224,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_code2",
+   "ref": "code2_c.txt",
+   "sha1": "653f2d83be21de0f",
+   "bits": 262245.879,
+   "bytes": 511946,
+   "copy_bytes": 0,
+   "tokens": 153464,
+   "qualifies": true,
+   "bucket_bits": [
+    8912.388,
+    29134.151,
+    103500.222,
+    120699.119,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    15360,
+    61440,
+    71544,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_code2",
+   "ref": "code2_cpp.txt",
+   "sha1": "e25fc63873ca59f7",
+   "bits": 225746.429,
+   "bytes": 511996,
+   "copy_bytes": 0,
+   "tokens": 147139,
+   "qualifies": true,
+   "bucket_bits": [
+    9195.787,
+    25033.971,
+    78724.667,
+    112792.003,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    15360,
+    61123,
+    65536,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_code2",
+   "ref": "code2_go.txt",
+   "sha1": "16fcc4c6ecbe3783",
+   "bits": 230354.738,
+   "bytes": 511994,
+   "copy_bytes": 0,
+   "tokens": 147200,
+   "qualifies": true,
+   "bucket_bits": [
+    11623.463,
+    24594.311,
+    92967.489,
+    101169.475,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    15360,
+    61184,
+    65536,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_airbnb.listingsAndReviews.jsonl",
+   "sha1": "470a2e3de66a2b5e",
+   "bits": 390286.63,
+   "bytes": 508216,
+   "copy_bytes": 0,
+   "tokens": 158335,
+   "qualifies": true,
+   "bucket_bits": [
+    16043.93,
+    35497.82,
+    136103.023,
+    202641.858,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    15360,
+    61440,
+    76415,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_analytics.transactions.jsonl",
+   "sha1": "534c7c540f2c5c75",
+   "bits": 666179.24,
+   "bytes": 497522,
+   "copy_bytes": 0,
+   "tokens": 318357,
+   "qualifies": true,
+   "bucket_bits": [
+    24614.337,
+    65238.879,
+    256467.377,
+    319858.647,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    10240,
+    30720,
+    122880,
+    154517,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_geospatial.shipwrecks.jsonl",
+   "sha1": "ea88d64129142109",
+   "bits": 90467.316,
+   "bytes": 511677,
+   "copy_bytes": 0,
+   "tokens": 210322,
+   "qualifies": true,
+   "bucket_bits": [
+    8927.129,
+    8533.008,
+    34759.489,
+    38247.69,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    21504,
+    83346,
+    98304,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_mflix.comments.jsonl",
+   "sha1": "c3f17c8bee87f870",
+   "bits": 342889.786,
+   "bytes": 511694,
+   "copy_bytes": 0,
+   "tokens": 214000,
+   "qualifies": true,
+   "bucket_bits": [
+    14427.647,
+    35738.918,
+    132713.621,
+    160009.6,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    21504,
+    86016,
+    99312,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_mflix.embedded_movies.jsonl",
+   "sha1": "2997eb75e0a1a4b3",
+   "bits": 2423491.823,
+   "bytes": 511147,
+   "copy_bytes": 0,
+   "tokens": 374745,
+   "qualifies": true,
+   "bucket_bits": [
+    86621.739,
+    239365.897,
+    934090.519,
+    1163413.668,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    12288,
+    36864,
+    145369,
+    180224,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_mflix.movies.jsonl",
+   "sha1": "61ebe2a78c73b39b",
+   "bits": 377164.056,
+   "bytes": 511356,
+   "copy_bytes": 0,
+   "tokens": 173394,
+   "qualifies": true,
+   "bucket_bits": [
+    18056.198,
+    40400.345,
+    141630.522,
+    177076.991,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    6144,
+    18432,
+    66898,
+    81920,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_mflix.theaters.jsonl",
+   "sha1": "556552723a771500",
+   "bits": 172927.584,
+   "bytes": 365054,
+   "copy_bytes": 0,
+   "tokens": 162874,
+   "qualifies": true,
+   "bucket_bits": [
+    7190.608,
+    15763.804,
+    60843.075,
+    89130.098,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    15360,
+    61440,
+    80954,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_restaurants.neighborhoods.jsonl",
+   "sha1": "1df7ba66418cf30d",
+   "bits": 724553.302,
+   "bytes": 407540,
+   "copy_bytes": 0,
+   "tokens": 372670,
+   "qualifies": true,
+   "bucket_bits": [
+    25585.1,
+    74013.87,
+    275576.466,
+    349377.865,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    12288,
+    36864,
+    143294,
+    180224,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_restaurants.restaurants.jsonl",
+   "sha1": "c7fb9fc0ff583695",
+   "bits": 178499.973,
+   "bytes": 511395,
+   "copy_bytes": 2290,
+   "tokens": 223908,
+   "qualifies": true,
+   "bucket_bits": [
+    9164.035,
+    18355.211,
+    67834.425,
+    83146.302,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    21504,
+    86016,
+    109220,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_supplies.sales.jsonl",
+   "sha1": "06482ef85ce7b5e9",
+   "bits": 136302.072,
+   "bytes": 510790,
+   "copy_bytes": 0,
+   "tokens": 162116,
+   "qualifies": true,
+   "bucket_bits": [
+    7715.063,
+    13061.378,
+    50586.087,
+    64939.543,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    5120,
+    15360,
+    61440,
+    80196,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_training.grades.jsonl",
+   "sha1": "cf25bd95d7124213",
+   "bits": 444116.489,
+   "bytes": 511952,
+   "copy_bytes": 0,
+   "tokens": 283600,
+   "qualifies": true,
+   "bucket_bits": [
+    17093.98,
+    43231.015,
+    172116.096,
+    211675.398,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27648,
+    110592,
+    136144,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_training.inspections.jsonl",
+   "sha1": "11e8de6d7ce0cfc6",
+   "bits": 184405.849,
+   "bytes": 511766,
+   "copy_bytes": 1644,
+   "tokens": 194412,
+   "qualifies": true,
+   "bucket_bits": [
+    10595.657,
+    19871.777,
+    70750.534,
+    83187.881,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    6144,
+    18432,
+    73728,
+    96108,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_training.routes.jsonl",
+   "sha1": "010d1b1f3e5b942d",
+   "bits": 47470.875,
+   "bytes": 511852,
+   "copy_bytes": 1674,
+   "tokens": 201003,
+   "qualifies": true,
+   "bucket_bits": [
+    5371.511,
+    6786.134,
+    17560.226,
+    17753.003,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    7168,
+    21504,
+    74027,
+    98304,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_training.trips.jsonl",
+   "sha1": "5b4f9d24509b7fcc",
+   "bits": 146187.271,
+   "bytes": 511945,
+   "copy_bytes": 3143,
+   "tokens": 183463,
+   "qualifies": true,
+   "bucket_bits": [
+    9849.146,
+    16645.369,
+    58728.926,
+    60963.831,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    6144,
+    18432,
+    73728,
+    85159,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "heldout_json",
+   "ref": "sample_training.zips.jsonl",
+   "sha1": "83814eecc542fed5",
+   "bits": 292163.935,
+   "bytes": 511916,
+   "copy_bytes": 0,
+   "tokens": 293204,
+   "qualifies": true,
+   "bucket_bits": [
+    11637.971,
+    26855.209,
+    110507.605,
+    143163.149,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27648,
+    110592,
+    145748,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "code_py_concat",
+   "ref": "code_networkx.py.txt+code_numpy.py.txt+code_pandas.py.txt+code_sympy.py.txt",
+   "sha1": "f3c08ce28b8c4238",
+   "bits": 889886.227,
+   "bytes": 2047814,
+   "copy_bytes": 0,
+   "tokens": 517756,
+   "qualifies": true,
+   "bucket_bits": [
+    35756.085,
+    91095.083,
+    327253.41,
+    435781.648,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    16384,
+    49152,
+    196608,
+    255612,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_0.xml",
+   "sha1": "299e3fa85538a680",
+   "bits": 807462.246,
+   "bytes": 999702,
+   "copy_bytes": 0,
+   "tokens": 263549,
+   "qualifies": true,
+   "bucket_bits": [
+    31589.71,
+    85492.581,
+    290561.945,
+    399818.01,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    24957,
+    98304,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_1.xml",
+   "sha1": "03234be591e65e0f",
+   "bits": 874749.944,
+   "bytes": 999534,
+   "copy_bytes": 0,
+   "tokens": 272884,
+   "qualifies": true,
+   "bucket_bits": [
+    34214.398,
+    91024.709,
+    323515.81,
+    425995.026,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27648,
+    104948,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_2.xml",
+   "sha1": "4d9b6945a55a6948",
+   "bits": 892825.254,
+   "bytes": 999733,
+   "copy_bytes": 0,
+   "tokens": 264173,
+   "qualifies": true,
+   "bucket_bits": [
+    36386.435,
+    91087.904,
+    327095.761,
+    438255.154,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    25581,
+    98304,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_3.xml",
+   "sha1": "449acb5b8448319e",
+   "bits": 835709.465,
+   "bytes": 999881,
+   "copy_bytes": 0,
+   "tokens": 266025,
+   "qualifies": true,
+   "bucket_bits": [
+    32624.789,
+    93560.212,
+    313833.377,
+    395691.087,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27433,
+    98304,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_4.xml",
+   "sha1": "bcef983254f0717d",
+   "bits": 865142.997,
+   "bytes": 999776,
+   "copy_bytes": 0,
+   "tokens": 277719,
+   "qualifies": true,
+   "bucket_bits": [
+    33180.442,
+    86147.915,
+    332294.039,
+    413520.601,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27648,
+    109783,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_5.xml",
+   "sha1": "19cabcb89ef45582",
+   "bits": 868109.419,
+   "bytes": 998767,
+   "copy_bytes": 0,
+   "tokens": 263047,
+   "qualifies": true,
+   "bucket_bits": [
+    36161.17,
+    84345.195,
+    309286.527,
+    438316.528,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9095,
+    24576,
+    98304,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_6.xml",
+   "sha1": "4c981ce676696785",
+   "bits": 838711.101,
+   "bytes": 999506,
+   "copy_bytes": 0,
+   "tokens": 271822,
+   "qualifies": true,
+   "bucket_bits": [
+    32213.643,
+    83195.07,
+    334532.801,
+    388769.586,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    27648,
+    103886,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "enwik8_long",
+   "ref": "enwik8_7.xml",
+   "sha1": "79afa410c0de9c84",
+   "bits": 871035.563,
+   "bytes": 1000000,
+   "copy_bytes": 0,
+   "tokens": 265156,
+   "qualifies": true,
+   "bucket_bits": [
+    33754.642,
+    89083.306,
+    313725.935,
+    434471.68,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    9216,
+    26564,
+    98304,
+    131072,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "pairlogs_long",
+   "ref": "entire-97a8457ea218b225.jsonl",
+   "sha1": "193ab1c216372b0f",
+   "bits": 601778.002,
+   "bytes": 2023830,
+   "copy_bytes": 2907,
+   "tokens": 496321,
+   "qualifies": true,
+   "bucket_bits": [
+    32422.601,
+    77925.258,
+    207335.065,
+    284095.078,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    16384,
+    49152,
+    185025,
+    245760,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "pairlogs_long",
+   "ref": "entire-e389a4297c937e50.jsonl",
+   "sha1": "b3ff2a9064971128",
+   "bits": 573154.943,
+   "bytes": 1877579,
+   "copy_bytes": 2516,
+   "tokens": 403838,
+   "qualifies": true,
+   "bucket_bits": [
+    25680.37,
+    66678.301,
+    210077.361,
+    270718.911,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    13312,
+    39936,
+    153982,
+    196608,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "pairlogs_long",
+   "ref": "entire-962c011007c81d7c.jsonl",
+   "sha1": "2345b4f482f3b529",
+   "bits": 805975.713,
+   "bytes": 1489338,
+   "copy_bytes": 2456,
+   "tokens": 432503,
+   "qualifies": true,
+   "bucket_bits": [
+    41803.703,
+    87150.201,
+    317065.029,
+    359956.78,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    14336,
+    43008,
+    162167,
+    212992,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "pairlogs_long",
+   "ref": "entire-f509303d3b318fe5.jsonl",
+   "sha1": "df4eb9bb092db896",
+   "bits": 587105.637,
+   "bytes": 1283822,
+   "copy_bytes": 1902,
+   "tokens": 364981,
+   "qualifies": true,
+   "bucket_bits": [
+    28839.36,
+    64475.018,
+    228793.982,
+    264997.278,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    12288,
+    36864,
+    135605,
+    180224,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "pairlogs_long",
+   "ref": "entire-9eb064acd0634165.jsonl",
+   "sha1": "af2e53e7e4cbb922",
+   "bits": 1447282.386,
+   "bytes": 3380493,
+   "copy_bytes": 3468,
+   "tokens": 703789,
+   "qualifies": true,
+   "bucket_bits": [
+    62142.342,
+    146989.136,
+    492837.017,
+    745313.891,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    22528,
+    67584,
+    269613,
+    344064,
+    0,
+    0
+   ]
+  },
+  {
+   "set": "pairlogs_long",
+   "ref": "entire-5e823f0d2fde4dff.jsonl",
+   "sha1": "7805f118873c5544",
+   "bits": 894392.541,
+   "bytes": 1588292,
+   "copy_bytes": 1564,
+   "tokens": 428492,
+   "qualifies": true,
+   "bucket_bits": [
+    44785.381,
+    92353.676,
+    295884.271,
+    461369.212,
+    0.0,
+    0.0
+   ],
+   "bucket_tokens": [
+    14336,
+    41420,
+    159744,
+    212992,
+    0,
+    0
+   ]
+  }
+ ]
+}

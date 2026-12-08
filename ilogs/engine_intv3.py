@@ -1,0 +1,365 @@
+"""ilogs-int-v3 (v14) on CUDA: the integer program of ilogs/finetune/intv3_ref.py on the kernels of ilogs-int-v2
+(engine_intv2_fused.py, engine_int.py, engine_int_attn.py) plus what v3 changes:
+  embedding   x0 = requant(head.w[t] * head.m[t], -(16 + E)) from the tied int8 head (no embedding tensor)
+  static      norm8 / A8 / D8 sites with a fixed power-of-two step (_norm8s, _oreq3, _silureq3 with STATIC): no row max,
+              rowscale 1 / 0 for the GEMM epilogue
+  int8 q      _qkrope3 writes q as int8 with one power-of-two step e per (row, head); the attention runs one int8 dot and
+              shifts the row's scores by SH - e (engine_int_attn Q8)
+  int8 head   _ihead8: one int8 dot, times the row's integer multiplier m[t], then the per-row 15-bit multiplier and shift
+              (64-bit product), clamped to +-2^30; logits only for the V real tokens; row max per column tile
+The CDF (and the fused CDF kernels of engine_intv2_coder) is v2's over V tokens. IntV3Engine has IntV2Engine's interface for
+EngineCoder (int_model= picks it from the file's format). Checked against the test vector by data/benchmarks/intv3_check.py.
+"""
+import torch
+import triton
+import triton.language as tl
+
+from .engine import layer_windows, ring_sizes
+from .engine_int import igemm_rq
+from .engine_int_attn import iattn, iattn_split
+from .engine_intv2_fused import (_bitlen, _isqrt, _norm8, _req8_rows, QKR_WARPS, RECOMP, SPLIT, SPLIT_T, SATV, SATV_)
+from . import engine_intv2_coder as C2
+from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
+from .finetune.intv3_ref import IntV3
+
+
+@triton.jit
+def _rq(u, s):
+    """requant(u, s) of intv2_ref: round half up then arithmetic shift right by s, or shift left by -s (s int64 scalar)."""
+    r = tl.maximum(s, 0)
+    lf = tl.maximum(-s, 0)
+    half = tl.where(r > 0, tl.full((), 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    return ((u + half) >> r) << lf
+
+
+@triton.jit
+def _ones_rs(RS, RS0, row):
+    tl.store(RS + row, 1)
+    tl.store(RS0 + row, 0)
+
+
+@triton.jit
+def _norm8s(X, Y, G, X8, RS, RS0, N, MN, SHN, HAS_Y: tl.constexpr, BLOCK: tl.constexpr):
+    """Static norm8 site: x = sat(x + y), R = (mN << 30) // n, y = (x' R + 2^15) >> 16, X8 = clamp((y G + half) >> shN)."""
+    row = tl.program_id(0).to(tl.int64)
+    c = tl.arange(0, BLOCK)
+    mk = c < N
+    x = tl.load(X + row * N + c, mask=mk, other=0).to(tl.int64)
+    if HAS_Y:
+        y = tl.load(Y + row * N + c, mask=mk, other=0).to(tl.int64)
+        x = tl.minimum(tl.maximum(x + y, -SATV_), SATV_)
+        tl.store(X + row * N + c, x.to(tl.int32), mask=mk)
+    s0 = tl.maximum(_bitlen(tl.max(tl.abs(x), 0)) - 18, 0)
+    xs = x >> s0
+    n = _isqrt(tl.sum(xs * xs, 0)) + 1
+    R = (MN.to(tl.int64) << 30) // n
+    yv = (xs * R + 32768) >> 16
+    g = tl.load(G + c, mask=mk, other=0).to(tl.int64)
+    sh = SHN.to(tl.int64)
+    X = tl.minimum(tl.maximum((yv * g + (tl.full((), 1, tl.int64) << (sh - 1))) >> sh, -127), 127)
+    tl.store(X8 + row * N + c, X.to(tl.int8), mask=mk)
+    _ones_rs(RS, RS0, row)
+
+
+@triton.jit
+def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p, sc_h, mq, shq, mk, shk,
+             NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, QMX: tl.constexpr, RING=0,
+             K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0):
+    """_qkrope of engine_intv2_fused with q as int8: e = max(0, bitlen(max |Q15|) - 7), Q8 = clamp(requant(Q15, e))."""
+    row = tl.program_id(0).to(tl.int64)
+    h = tl.program_id(1)
+    HALF: tl.constexpr = D // 2
+    j = tl.arange(0, HALF)
+    base = QKV + row * sqkv + h * D
+    a = tl.load(base + j).to(tl.int64)
+    b = tl.load(base + HALF + j).to(tl.int64)
+    pos = tl.load(POS + row).to(tl.int64)
+    slot = tl.load(SLOT + row).to(tl.int64)
+    cp = pos
+    if RING > 0:
+        cp = tl.where(pos < 64, pos, 64 + (pos - 64) % RING)
+    if h >= NH + NKV:
+        kh = h - NH - NKV
+        dst = VC + slot * sc_s + cp * sc_p + kh * sc_h
+        tl.store(dst + j, tl.minimum(tl.maximum(a, -127), 127).to(tl.int8))
+        tl.store(dst + HALF + j, tl.minimum(tl.maximum(b, -127), 127).to(tl.int8))
+    else:
+        isq = h < NH
+        mx = tl.maximum(tl.max(tl.abs(a), 0), tl.max(tl.abs(b), 0))
+        s0 = tl.maximum(_bitlen(mx) - 18, 0)
+        a = a >> s0
+        b = b >> s0
+        s = _isqrt(tl.sum(a * a, 0) + tl.sum(b * b, 0)) + 1
+        R = (TQ_ << 30) // s
+        a = (a * R + (1 << 29)) >> 30
+        b = (b * R + (1 << 29)) >> 30
+        gp = tl.where(isq, GQ, GK)
+        ga = tl.load(gp + j).to(tl.int64)
+        gb = tl.load(gp + HALF + j).to(tl.int64)
+        a = (a * ga + (1 << 13)) >> 14
+        b = (b * gb + (1 << 13)) >> 14
+        c = tl.load(COS + pos * HALF + j).to(tl.int64)
+        sn = tl.load(SIN + pos * HALF + j).to(tl.int64)
+        r1 = (a * c - b * sn + (1 << 13)) >> 14
+        r2 = (b * c + a * sn + (1 << 13)) >> 14
+        m = tl.where(isq, mq, mk).to(tl.int64)
+        sh = tl.where(isq, shq, shk).to(tl.int64)
+        y1 = _rq(r1 * m, sh)
+        y2 = _rq(r2 * m, sh)
+        if isq:
+            y1 = tl.minimum(tl.maximum(y1, -QMX), QMX)
+            y2 = tl.minimum(tl.maximum(y2, -QMX), QMX)
+            e = tl.maximum(_bitlen(tl.maximum(tl.max(tl.abs(y1), 0), tl.max(tl.abs(y2), 0))) - 7, 0)
+            z1 = tl.minimum(tl.maximum(_rq(y1, e), -127), 127)
+            z2 = tl.minimum(tl.maximum(_rq(y2, e), -127), 127)
+            qb = row * NH * D + h * D
+            tl.store(Q8 + qb + j, z1.to(tl.int8))
+            tl.store(Q8 + qb + HALF + j, z2.to(tl.int8))
+            tl.store(QE + row * NH + h, e.to(tl.int32))
+        elif K4:  # ilogs-int-v4 global layer: K4 from X = clamp(requant(R mk, shk - 8), +-(127 << 8)), m per 32 channels, E
+            kh = h - NH
+            x1 = tl.minimum(tl.maximum(_rq(r1 * m, sh - 8), -32512), 32512)
+            x2 = tl.minimum(tl.maximum(_rq(r2 * m, sh - 8), -32512), 32512)
+            lo = j < 32
+            A0 = tl.max(tl.where(lo, tl.abs(x1), 0), 0)
+            A1 = tl.max(tl.where(lo, 0, tl.abs(x1)), 0)
+            A2 = tl.max(tl.where(lo, tl.abs(x2), 0), 0)
+            A3 = tl.max(tl.where(lo, 0, tl.abs(x2)), 0)
+            T = tl.maximum(tl.maximum(A0, A1), tl.maximum(A2, A3))
+            cq = (T + 1784) // 1785
+            E = tl.where(T > 0, _bitlen(tl.maximum(cq - 1, 0)), 0)
+            d7 = tl.full((), 7, tl.int64) << E
+            m0 = tl.maximum((A0 + d7 - 1) // d7, 1)
+            m1 = tl.maximum((A1 + d7 - 1) // d7, 1)
+            m2 = tl.maximum((A2 + d7 - 1) // d7, 1)
+            m3 = tl.maximum((A3 + d7 - 1) // d7, 1)
+            S1 = tl.where(lo, m0, m1) << E
+            S2 = tl.where(lo, m2, m3) << E
+            k1 = tl.where(x1 < 0, -1, 1) * ((2 * tl.abs(x1) + S1) // (2 * S1))
+            k2 = tl.where(x2 < 0, -1, 1) * ((2 * tl.abs(x2) + S2) // (2 * S2))
+            dst = KC + slot * sc_s + cp * sc_p + kh * sc_h
+            tl.store(dst + j, tl.minimum(tl.maximum(k1, -7), 7).to(tl.int8))
+            tl.store(dst + HALF + j, tl.minimum(tl.maximum(k2, -7), 7).to(tl.int8))
+            mb = KM + slot * km_s + cp * 32 + kh * 4
+            tl.store(mb, m0.to(tl.int32)); tl.store(mb + 1, m1.to(tl.int32))
+            tl.store(mb + 2, m2.to(tl.int32)); tl.store(mb + 3, m3.to(tl.int32))
+            tl.store(KE + slot * ke_s + cp * 8 + kh, E.to(tl.int32))
+        else:
+            kh = h - NH
+            y1 = tl.minimum(tl.maximum(y1, -127), 127)
+            y2 = tl.minimum(tl.maximum(y2, -127), 127)
+            dst = KC + slot * sc_s + cp * sc_p + kh * sc_h
+            tl.store(dst + j, y1.to(tl.int8))
+            tl.store(dst + HALF + j, y2.to(tl.int8))
+
+
+@triton.jit
+def _oreq3(O, EV, A8, RS, RS0, SA, N: tl.constexpr, STATIC: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    c = tl.arange(0, N)
+    u = tl.load(O + row * N + c).to(tl.int64) << tl.load(EV + c).to(tl.int64)
+    if STATIC:
+        tl.store(A8 + row * N + c, tl.minimum(tl.maximum(_rq(u, SA.to(tl.int64)), -127), 127).to(tl.int8))
+        _ones_rs(RS, RS0, row)
+    else:
+        _req8_rows(u, A8, RS, RS0, row, c, c < N, N, 1, False)
+
+
+@triton.jit
+def _silureq3(GU, SIG, D8, RS, RS0, SD, N: tl.constexpr, BLOCK: tl.constexpr, STATIC: tl.constexpr):
+    row = tl.program_id(0).to(tl.int64)
+    c = tl.arange(0, BLOCK)
+    mk = c < N
+    g = tl.load(GU + row * 2 * N + c, mask=mk, other=0).to(tl.int64)
+    u = tl.load(GU + row * 2 * N + N + c, mask=mk, other=0).to(tl.int64)
+    a = tl.abs(g)
+    idx = tl.minimum(a >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a & 63)
+    s0 = tl.load(SIG + idx).to(tl.int64)
+    s1 = tl.load(SIG + idx + 1).to(tl.int64)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    hh = (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+    if STATIC:
+        tl.store(D8 + row * N + c, tl.minimum(tl.maximum(_rq(hh, SD.to(tl.int64)), -127), 127).to(tl.int8), mask=mk)
+        _ones_rs(RS, RS0, row)
+    else:
+        _req8_rows(hh, D8, RS, RS0, row, c, mk, N, 1, False)
+
+
+@triton.jit
+def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr):
+    """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, BK)
+    acc = tl.zeros([BM, BN], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        x = tl.load(X + rm[:, None] * K + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        w = tl.load(W + rn[:, None] * K + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+        acc = tl.dot(x, tl.trans(w), acc, out_dtype=tl.int32)
+    mc = tl.load(MC + rn, mask=rn < N, other=0)
+    t = acc * mc[None, :]  # |t| < 2^30
+    hr = tl.load(HR + rm, mask=rm < M, other=0).to(tl.int64)
+    hs = tl.load(HS + rm, mask=rm < M, other=0).to(tl.int64)
+    p = t.to(tl.int64) * hr[:, None]
+    r = tl.maximum(hs, 0)[:, None]
+    lf = tl.maximum(-hs, 0)[:, None]
+    half = tl.where(r > 0, tl.full([BM, 1], 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    y = tl.minimum(tl.maximum(((p + half) >> r) << lf, -(1 << 30)), 1 << 30)
+    ok = (rm[:, None] < M) & (rn[None, :] < N)
+    tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=ok)
+    if WMAX:
+        ym = tl.max(tl.where(rn[None, :] < N, y, -(1 << 31)), 1)
+        tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
+
+
+HEAD8_CFG = (64, 128, 128, 4, 3)
+
+
+class IntV3Fast(IntV3):
+    """Slot KV cache (int8, ring caches for windowed layers) and forward over (token, slot, position) rows, as IntV2Fast."""
+
+    def __init__(self, path, slots, max_len, ring=None, k4=False):
+        super().__init__(path, "cuda")
+        assert not k4 or self.q8, "K4 global keys need int8 q"
+        self.k4 = bool(k4)  # v15 draft (ilogs/finetune/intv4_k4_draft.py): global layers keep K4 + m (4 per key head) + E
+        from safetensors import safe_open
+        with safe_open(path, "pt", device="cuda") as f:
+            for i, p in enumerate(self.layers):
+                for k in ("qkv", "o", "gu", "down"):
+                    n = f"l{i}.{k}"
+                    p[k + "8"] = (f.get_tensor(n + ".w").contiguous(), f.get_tensor(n + ".m").to(torch.int32).contiguous(),
+                                  f.get_tensor(n + ".sh").to(torch.int32).contiguous())
+                for k in ("G1", "G2", "Gq", "Gk", "ev"):
+                    p[k + "32"] = p[k].to(torch.int32).contiguous()
+        self.ring = list(ring) if ring else [0] * len(self.layers)
+        lens = [64 + r if r else max_len for r in self.ring]
+        self.kc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
+        self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
+        g4 = [self.k4 and w is None for w in self.win]
+        self.km = [torch.zeros(slots, n, HK, 4, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self.ke = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
+        self.sig32 = self.sig.to(torch.int32).contiguous()
+        self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
+        self.gcfg, self.gcfg_big = (32, 64, 128), (128, 64, 128)
+        self.hw8 = self.head_w.contiguous()
+        self.hm32 = self.head_m.to(torch.int32).contiguous()
+        self.Gf32 = self.Gf.to(torch.int32).contiguous()
+        sh = torch.tensor(-(FRES + self.E), device="cuda")
+        self.emb32 = rq_ref(self.head_w.to(I64) * self.head_m[:, None], sh).clamp(-SATV, SATV).to(torch.int32).contiguous()
+
+    def _gemm(self, p, k, X8, rs, rs0, out=None):
+        w, m, sh = p[k + "8"]
+        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg if X8.shape[0] < 512 else self.gcfg_big, out=out)
+
+    @torch.no_grad()
+    def forward_rows(self, tokens, slots, pos, tiles, qt):
+        M = tokens.shape[0]
+        dev = tokens.device
+        x = self.emb32[tokens]
+        x8 = torch.empty(M, 1024, dtype=torch.int8, device=dev)
+        a8 = torch.empty(M, 2048, dtype=torch.int8, device=dev)
+        d8 = torch.empty(M, 3072, dtype=torch.int8, device=dev)
+        rs = torch.empty(M, dtype=torch.int32, device=dev)
+        rs0 = torch.empty_like(rs)
+        q8 = torch.empty(M, H, HD, dtype=torch.int8, device=dev)
+        qe = torch.empty(M, H, dtype=torch.int32, device=dev) if self.q8 else None
+        ql = torch.empty_like(q8) if not self.q8 else q8
+        y = None
+        pos32, slot32 = pos.to(torch.int32).contiguous(), slots.to(torch.int32).contiguous()
+        for i, (p, win) in enumerate(zip(self.layers, self.win)):
+            s1, s2, sa, sd = p["static"]
+            yy = y if y is not None else x
+            if s1:
+                _norm8s[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, p["n1"][0], p["n1"][1], HAS_Y=y is not None, BLOCK=1024)
+            else:
+                _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024)
+            qkv = self._gemm(p, "qkv", x8, rs, rs0)
+            kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
+            if self.q8:
+                _qkrope3[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
+                                          qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
+                                          NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
+                                          K4=int(km is not None), KM=km if km is not None else kc, KE=ke if ke is not None else kc,
+                                          km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0)
+            else:
+                from .engine_intv2_fused import _qkrope
+                _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,
+                                         qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
+                                         NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
+            W, ns = (win if win is not None else (0, 4))
+            if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
+                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke)
+            else:
+                o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
+                          recomp=RECOMP and qt >= 16, qe=qe, km=km, ke=ke)
+            _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
+            y = self._gemm(p, "o", a8, rs, rs0)
+            if s2:
+                _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
+            else:
+                _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)
+            gu = self._gemm(p, "gu", x8, rs, rs0)
+            _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=3072, BLOCK=4096, STATIC=bool(sd))
+            y = self._gemm(p, "down", d8, rs, rs0)
+        return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+    def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG):
+        """x int64 [R, 1024] -> int32 [R, V] (Q.10), equal to IntV3.logits; tmax: also the row max per column tile."""
+        R, V = x.shape[0], self.V
+        xi = x.clamp(-SATV, SATV).to(torch.int32).contiguous()
+        x8 = torch.empty(R, 1024, dtype=torch.int8, device=x.device)
+        rs = torch.empty(R, dtype=torch.int32, device=x.device); rs0 = torch.empty_like(rs)
+        _norm8[(R,)](xi, xi, self.Gf32, x8, rs, rs0, 1024, HAS_Y=False, BLOCK=1024)
+        hs = rs.to(I64) * self.mh
+        hb = (C2.bitlen(hs) - 15).clamp(min=0)
+        hr, sh = (hs >> hb).contiguous(), (self.shh - rs0.to(I64) - hb).contiguous()
+        y = torch.empty(R, V, dtype=torch.int32, device=x.device) if out is None else out
+        BM, BN, BK, nw, ns = cfg
+        nt = triton.cdiv(V, BN)
+        tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
+        _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
+                                          WMAX=int(tmax), num_warps=nw, num_stages=ns)
+        return (y, tm) if tmax else y
+
+
+class IntV3Engine(IntV3Fast):
+    """EngineCoder model for an ilogs-int-v3 file (interface of engine_intv2_coder.IntV2Engine; same fused CDF kernels)."""
+
+    def __init__(self, int_path, slots, max_len, cfg, windows=None, ring_rows=0):
+        win, nsink = layer_windows(cfg, windows, 4)
+        rings = ring_sizes(win, int(ring_rows), max_len)
+        super().__init__(int_path, slots, max_len, ring=rings)
+        assert [w[0] if w else 0 for w in self.win] == list(win), (self.win, win)
+        self.windows, self.nsink = list(win), int(nsink)
+        self.G, self.NKV = 2, 8
+        self.qdec, self.qzip = 8, 16
+        self.embed = None
+        self.exp_cdf32 = self.exp_cdf.to(torch.int32).contiguous()
+        self._lg = {}
+        self.last = self.last_tmax = self.pref = None
+        self.logits_dtype = torch.int32
+        C2._ENG[0] = self
+
+    def forward(self, tokens, slots, pos, tiles, qt=8):
+        return self.forward_rows(tokens.long(), slots.long(), pos.long(), tiles, qt)
+
+    def logits(self, h, out=None):
+        R = h.shape[0]
+        buf = out if out is not None and out.dtype == torch.int32 else self._lg.get(R)
+        if buf is None:
+            buf = self._lg[R] = torch.empty(R, self.V, dtype=torch.int32, device=h.device)
+        self.last, self.last_tmax = self.head_logits(h, out=buf, tmax=True)
+        return self.last
+
+
+def int_format(path):
+    """The "format" of an integer model file (ilogs-int-v2 or ilogs-int-v3)."""
+    import json
+    from safetensors import safe_open
+    with safe_open(path, "pt") as f:
+        return json.loads(f.metadata()["ilogs"])["format"]

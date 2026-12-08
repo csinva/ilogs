@@ -23,6 +23,9 @@ LC=/data/chandan.singh/misc/ilogs; PY=$LC/.venv/bin/python
 export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor \
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false TRITON_DEFAULT_FP_FUSION=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
        TORCHINDUCTOR_COMPILE_THREADS=1
+# PRIVATE_CACHE=1: this job compiles into its own inductor / triton cache directories (parallel jobs writing the shared NFS
+# cache at once died with "OSError: Stale file handle", 2026-12-08). Costs one cold compile per job.
+[ "${PRIVATE_CACHE:-0}" = 1 ] && { export TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor/job_$SLURM_JOB_ID TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton/job_$SLURM_JOB_ID; mkdir -p $TORCHINDUCTOR_CACHE_DIR $TRITON_CACHE_DIR; }
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
 PILOT=/data20/chandan.singh/runs/lp03_ft/pilot_2656665/merged
 MODEL=${MODEL:-$PILOT}; TEACHER=${TEACHER:-$PILOT}

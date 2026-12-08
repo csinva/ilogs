@@ -1,0 +1,79 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors",
+ "float_model": "/data20/chandan.singh/runs/lp03_ft/v14_p1_v12",
+ "S": 32768,
+ "segments": [
+  [
+   "heldout_agent",
+   18751
+  ],
+  [
+   "heldout_agent",
+   11601
+  ],
+  [
+   "heldout_syslog",
+   15941
+  ],
+  [
+   "heldout_syslog",
+   2942
+  ],
+  [
+   "heldout_json",
+   32768
+  ],
+  [
+   "heldout_json",
+   32768
+  ],
+  [
+   "heldout_code2",
+   32768
+  ],
+  [
+   "heldout_code2",
+   32768
+  ]
+ ],
+ "bits": {
+  "int:v3": [
+   227794.9684628795,
+   180307
+  ],
+  "int:x": [
+   228973.481848597,
+   180307
+  ],
+  "int:k8": [
+   229087.79009982396,
+   180307
+  ],
+  "float:none": [
+   224629.5613969456,
+   180307
+  ],
+  "float:k4g32cf16": [
+   225831.9879461157,
+   180307
+  ],
+  "float:k4g32cu8": [
+   225739.05957250667,
+   180307
+  ]
+ },
+ "bits_per_token": {
+  "int:v3": 1.26337,
+  "int:x": 1.26991,
+  "int:k8": 1.27054,
+  "float:none": 1.24582,
+  "float:k4g32cf16": 1.25249,
+  "float:k4g32cu8": 1.25197
+ },
+ "pct": {
+  "int K4 (spec, from X) vs int-v3": 0.518,
+  "int K4 from K8 vs int-v3": 0.568,
+  "float k4g32cf16 vs float": 0.535,
+  "float k4g32cu8 vs float": 0.494
+ }
+}

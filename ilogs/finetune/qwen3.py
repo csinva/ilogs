@@ -54,12 +54,23 @@ def set_qat(spec):
       v=s8   V on an int8 grid, one power-of-two step per layer and channel (KV head x dim)
       x=int8 the inputs of the four GEMM groups (both RMSNorm outputs, the attention output, SiLU(gate) * up) as int8 with
              one absmax / 127 scale per row
+    ilogs-int-v3 additions (v14), on top of the spec above:
+      h=int8 the LM head's input (the final RMSNorm output) as int8, one absmax / 127 scale per row
+      e=int8 | e=m63 | e=m255   the tied embedding as int8 rows (input lookup and LM head), one scale per token: free (absmax / 127), or
+             an integer multiplier m <= 63 (or 255) of one power-of-two step (with 63, acc * m of the int8 head fits int32). The
+             embedding is frozen, so it is rounded once: embed_qat(model, kind) (train.py calls it at the start of a run
+             whose --qat has e; merge_and_save stores the integers in model_int8.safetensors)
+      n=s8, a=s8, d=s8   the RMSNorm outputs / the attention output / SiLU(gate) * up as int8 on a STATIC power-of-two step
+             per layer (two for n), values beyond 127 steps clamped (no gradient there), instead of x=int8's step per row.
+             The steps are config "ilogs_static_steps" {"x1", "x2", "a", "d": [log2 step per layer]} of the checkpoint
+             (static_steps.py calibrates them on validation text; load() puts them on the layers)
     The power-of-two steps come from the absmax of the current batch (int_grid; the builder calibrates static ones on
     validation data). The integer attention weights (12-bit P) are not simulated: the softmax runs inside the attention
     kernel."""
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
-    ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",))
+    ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",),
+              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8",))
     assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
 
 
@@ -116,6 +127,40 @@ def int_grid(x, n=127, dims=None):
     mx = d.abs().amax() if dims is None else d.abs().amax(dims, keepdim=True)
     s = torch.pow(2.0, torch.ceil(torch.log2(mx.clamp(min=1e-20) / n)))
     return (torch.round(d / s).clamp(-n, n) * s).to(x.dtype) + (x - x.detach())
+
+
+def static_grid(x, log2s):
+    """x on the int8 grid of a static step 2^log2s in the forward pass: round(x / s) clamped to [-127, 127]; the gradient
+    passes straight through inside the range and is zero for clamped values."""
+    s = 2.0 ** float(log2s)
+    c = x.clamp(-127 * s, 127 * s)
+    return (torch.round(c.detach().float() / s) * s).to(x.dtype) + (c - c.detach())
+
+
+def embed_rows(W, kind):
+    """The tied embedding on its int8 grid: (q int8 [V, d], scale fp32 [V, 1], m int32 [V, 1] or None, log2 step or None).
+    int8: scale = absmax / 127 per row. m63: scale = m 2^e with e = ceil(log2(max row scale / 63)) and m = ceil(scale / 2^e)
+    in [1, 63] (no value is clamped; rows of zeros get m = 1)."""
+    d = W.detach().float()
+    s = d.abs().amax(-1, keepdim=True) / 127
+    if kind == "int8":
+        s = s.clamp(min=1e-12)
+        return torch.round(d / s).clamp(-127, 127).to(torch.int8), s, None, None
+    N = int(kind[1:])  # m63 / m255
+    e = math.ceil(math.log2(float(s.max()) / N))
+    m = torch.ceil(s / 2.0 ** e).clamp(1, N)
+    s = m * 2.0 ** e
+    return torch.round(d / s).clamp(-127, 127).to(torch.int8), s, m.to(torch.int32), e
+
+
+def embed_qat(model, kind):
+    """Round the frozen tied embedding to its int8 rows in place. model.embed_int keeps the integers (q, scale, m, log2
+    step) for merge_and_save: the bf16 embedding is q * scale rounded to bf16 (up to 1/4 step off the grid), so deriving
+    the rows again from it could move a multiplier."""
+    model.embed_int = embed_rows(model.embed.data, kind)
+    q, s = model.embed_int[:2]
+    model.embed.data.copy_((q.float() * s).to(model.embed.dtype))
+    return model
 
 
 def pair_gain(g):
@@ -220,6 +265,7 @@ class Layer(nn.Module):
         nkv = c["num_key_value_heads"] if nkv is None else int(nkv)
         assert nh % nkv == 0, (nh, nkv)
         self.nh, self.nkv, self.hd, self.attn = nh, nkv, hd, attn
+        self.steps = None  # static int8 steps {"x1", "x2", "a", "d": log2 step} of this layer (config "ilogs_static_steps"; QAT n / a / d = s8)
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
@@ -232,8 +278,10 @@ class Layer(nn.Module):
     def forward(self, x, cos, sin, mask, rope32=None):
         B, T, _ = x.shape
         xq = QAT and self.qkv.qat and "x" in QAT  # int8 GEMM inputs
+        st = self.steps if QAT and self.qkv.qat and self.steps else None  # static steps replace the per-row ones where the spec says so
+        sn, sa, sd_ = (st is not None and key in QAT for key in "nad")
         h = self.input_layernorm(x)
-        q, k, v = self.qkv(fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
+        q, k, v = self.qkv(static_grid(h, st["x1"]) if sn else fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
         kraw = k.view(B, T, self.nkv, self.hd)
         k = rope(self.k_norm(kraw), cos, sin)
@@ -274,11 +322,11 @@ class Layer(nn.Module):
                             v.reshape(B * T, self.nkv, self.hd), cu, cu, maxlen, maxlen, window_size=(-1, 0),
                             enable_gqa=True, scale=self.hd ** -0.5).view(B, T, self.nh, self.hd)
         a = a.reshape(B, T, self.nh * self.hd)
-        x = x + self.o(fake_quant(a, "int8") if xq else a)
+        x = x + self.o(static_grid(a, st["a"]) if sa else fake_quant(a, "int8") if xq else a)
         h = self.post_attention_layernorm(x)
-        g, u = self.gate_up(fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
+        g, u = self.gate_up(static_grid(h, st["x2"]) if sn else fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
         h = F.silu(g) * u
-        return x + self.down(fake_quant(h, "int8") if xq else h)
+        return x + self.down(static_grid(h, st["d"]) if sd_ else fake_quant(h, "int8") if xq else h)
 
 
 class Qwen3LoRA(nn.Module):
@@ -304,6 +352,8 @@ class Qwen3LoRA(nn.Module):
             rope32 = tuple(t[:, :, None, :] for t in engine_tables(pos, theta=self.config["rope_theta"], hd=self.config["head_dim"]))
         for layer in self.layers:
             x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)
+        if QAT.get("h") and self.layers[0].qkv.qat:
+            return fake_quant(self.norm(x), "int8")
         return self.norm(x)
 
     def make_mask(self, doc, T, pos=None):
@@ -366,6 +416,10 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
             layer.q_norm.weight.copy_(sd[p + "self_attn.q_norm.weight"]); layer.k_norm.weight.copy_(sd[p + "self_attn.k_norm.weight"])
     hd = config["head_dim"]
     m.inv_freq = 1.0 / (config["rope_theta"] ** (torch.arange(0, hd, 2, device=device).float() / hd))
+    if config.get("ilogs_static_steps"):  # one entry per stored layer -> per kept layer
+        ss = config["ilogs_static_steps"]
+        for j, i in enumerate(keep):
+            m.layers[j].steps = {key: int(v[i]) for key, v in ss.items()}
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
         set_window(m, config["ilogs_window"]["global_base_layers"])
     m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
@@ -413,6 +467,12 @@ def merge_and_save(m, src_dir, out_dir):
         for k in [k for k in sd if k.endswith("_proj.weight")]:
             q, s = int8_rows(sd[k])
             q8[k + ".int8"], q8[k + ".scale"], sd[k] = q.cpu(), s.cpu(), q.float() * s
+        if "e" in QAT:  # the tied embedding's int8 rows (m63: scale = m 2^e)
+            q, sc, mm, e = getattr(m, "embed_int", None) or embed_rows(sd["model.embed_tokens.weight"], QAT["e"])
+            q8["model.embed_tokens.weight.int8"], q8["model.embed_tokens.weight.scale"] = q.cpu(), sc.cpu()
+            if mm is not None:
+                q8["model.embed_tokens.weight.m"], q8["model.embed_tokens.weight.log2step"] = mm.cpu(), torch.tensor(e)
+            sd["model.embed_tokens.weight"] = (q.float() * sc).to(sd["model.embed_tokens.weight"].dtype)
         save_file(q8, str(out / "model_int8.safetensors"), metadata={"format": "pt", "quantizer": "int8, absmax / 127 per output row"})
     sd = {k: (v.to(torch.bfloat16) if v.dtype == torch.float32 else v) for k, v in sd.items()}
     save_file({k: v.detach().contiguous().cpu() for k, v in sd.items()}, str(out / "model.safetensors"), metadata={"format": "pt"})
@@ -450,6 +510,10 @@ def merge_and_save(m, src_dir, out_dir):
             cfg["ilogs_stride_near"] = m.stride_near
     if QAT:
         cfg["ilogs_qat"] = cfg_qat
+    if any(layer.steps for layer in m.layers):
+        cfg["ilogs_static_steps"] = {key: [int(layer.steps[key]) for layer in m.layers] for key in m.layers[0].steps}
+    else:
+        cfg.pop("ilogs_static_steps", None)
     (out / "config.json").write_text(json.dumps(cfg, indent=2))
 
 

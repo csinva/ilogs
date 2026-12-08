@@ -1,0 +1,480 @@
+"""ilogs-int-v3 reference (v14): ilogs-int-v2 (intv2_ref.py, read that docstring first: primitives, layer steps 1-6, the
+attention, conventions) with a vocabulary read from the file, an int8 tied embedding / LM head, and static power-of-two
+steps for the GEMM inputs. Exact integer program in torch int64; the result does not depend on device, batch or tiling.
+
+    python -m ilogs.finetune.intv3_ref build  --src <merged QAT checkpoint> --out <dir> [--calib-src <dir>] [--static nad] [--tok-prefix p1]
+    python -m ilogs.finetune.intv3_ref vector --model <dir>/model.safetensors --out <json> [--devices cpu cuda]
+    python -m ilogs.finetune.intv3_ref eval   --model <dir>/model.safetensors --src <merged> --out <json>      # GPU
+
+What changes against ilogs-int-v2 (everything not listed here is unchanged: q / k norm, RoPE, K8 / Q15, the attention
+with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up in Q.12, the sigmoid table, the exp_cdf table):
+
+1. Vocabulary. meta["vocab"] = V (110,760 for the pruned vocabulary p1) is the number of tokens; head.w has
+   meta["vocab_rows"] = V padded to a multiple of 64 rows (110,784); the padding rows are zero with head.m = 1. Token ids
+   are those of the tokenizer next to the source checkpoint (meta["source"]; for a pruned vocabulary its keep.npy gives the
+   old Qwen3 id of each id). Padding rows are NOT part of the distribution: the CDF's row max, its sums and its 2-count
+   floor run over ids 0 .. V - 1 only (an engine may compute the padding logits, they are 0, but must not use them).
+
+2. Tied int8 embedding. head.w int8 [rows, 1024] and head.m int32 [rows] (1 <= m <= 63): the embedding row of token t is
+   head.w[t] * head.m[t] * 2^E with E = meta["emb_log2step"]. There is no separate embedding tensor:
+       x0[t] = requant(head.w[t] * head.m[t], -(16 + E))      (the residual, Q.16; 16 + E >= 0 in practice: a left shift)
+
+3. Static steps. l{i}.static int8 [4] says for the sites (x1, x2, a, d) of layer i whether the int8 GEMM input uses a
+   static step (1) or ilogs-int-v2's rule with the row maximum (0: req8 and rowscale, exactly as v2). For a static site
+   the GEMM has rs = 1 and rs0 = 0 for every row (y = requant(acc * m[col], sh[col]); the step is folded into m / sh):
+     x1, x2 (norm8, the inputs of qkv and gate / up), l{i}.n1 / l{i}.n2 int64 [2] = (mN, shN), 2^14 <= mN <= 2^15:
+         s0 = max(0, bitlen(max |x|) - 18), x' = x >> s0, n = isqrt(sum x'^2) + 1         (as v2)
+         R = (mN << 30) // n,  y = (x' * R + 2^15) >> 16                                    (|x' R| <= 2^45, |y| < 2^30)
+         X8 = clamp((y * G + 2^(shN - 1)) >> shN, -127, 127)                                (G the Q1.14 gain as v2; shN >= 1)
+     a (the input of o), l{i}.sa int64 [1]:  u = o << ev[channel] (as v2), A8 = clamp(requant(u, sa), -127, 127)
+     d (the input of down), l{i}.sd int64 [1]:  h = silu_mul(gate, up) (Q.12), D8 = clamp(requant(h, sd), -127, 127)
+   requant(p, s) = ((p + half) >> r) << left as in v2 (round half up, arithmetic shift; s may be negative: a left shift).
+   Values beyond +-127 steps are clamped. The steps come from the checkpoint's config "ilogs_static_steps"
+   {"x1", "x2", "a", "d": [log2 step per layer]} (qwen3.set_qat n / a / d = s8 trains with them; static_steps.py
+   calibrates them); meta["static_log2"] repeats them. Which sites are static: the QAT spec's keys (n -> x1 and x2, a, d),
+   or build --static.
+
+4. int8 head. After the last layer:
+       (X8, M) = req8(x' * Gf), (rs, rs0) = rowscale((M << 16) // n)       norm8 of v2 with the final norm's Q1.14 gain Gf
+       acc = X8 . head.w[t]                                                 int8 x int8, |acc| <= 127^2 * 1024 < 2^24
+       t   = acc * head.m[t]                                                |t| < 2^30: int32
+       hs = rs * mh, hb = max(0, bitlen(hs) - 15), hr = hs >> hb            one 15-bit multiplier per row (hs < 2^31)
+       logit = clamp(requant(t * hr, shh - rs0 - hb), -2^30, 2^30)          Q.10 nats, int32; |t * hr| < 2^45
+   head.q int64 [2] = (mh, shh), 2^14 <= mh <= 2^15. The product t * hr needs 64 bits (or a 32 x 32 -> 64 multiply).
+   CDF (ilogs-int-v1's, over V tokens): d = min(max_{j < V} logit[j] - logit, 17407), c = tab.exp_cdf[d], P = prefix sums of
+   c over ids 0 .. V - 1, C = P[V - 1], k = max(0, bitlen(C) - 32), B = 2^30 - 2 V,
+       cdf[j] = ((P[j - 1] >> k) * B) // (C >> k) + 2 j  (cdf[0] = 0, cdf[V] = 2^30);  bounds(token) = (cdf[token], cdf[token + 1]).
+
+5. int8 q (meta["q"] = "r8"; "int16" = v2's Q15 with its QH / QL halves). Q15 of a query row (one token x query head,
+   128 values) as in v2, then one power-of-two step per row:
+       e = max(0, bitlen(max |Q15|) - 7),  Q8 = clamp(requant(Q15, e), -127, 127)
+       s = Q8 . K8  (one int8 dot),  m = max s over the visible keys,
+       dd = (m - s) >> (SH - e) when SH >= e, else (m - s) << (e - SH);   the rest (e, f, P, l, acc, o) as v2.
+   (0 <= e <= 7; q is never cached, so e only shifts that row's scores.) Trained with qwen3.set_qat q=r8.
+
+6. RoPE tables have MAXPOS = 131,072 rows (v2: 32,768): same values in the first 32,768 rows.
+
+v15 DRAFT, not part of ilogs-int-v3 and not implemented below: 7-bit P with a shift per block of keys ("p7b"; simulated
+by intfmt.py's p7b tag: on v12 untrained +0.00% at 128K and within 0.1% at 8K / 32K against the 12-bit P). It makes
+P . V one int8 dot per block instead of the (P >> 6, P & 63) pair:
+   blocks   the keys of the row in blocks of 64 consecutive key positions, block b = positions 64 b .. 64 b + 63 (aligned to
+            the row's position 0, so a block is a fixed set of cache slots; a windowed layer's sinks and window use the same
+            grid; keys the query does not see have P = 0 and take no part in the block's minimum)
+   P        the 12-bit value of v2 for every visible key: dd = (m - s) >> SH = 64 e + f, P = min(y(f) >> 3, 4095) >> min(e, 31)
+   shift    per (query row, block): emin = min over the block's visible keys of min(e, 31), sh = max(0, 5 - emin).
+            (y >> 3 is in [2048, 4095], so the block's largest P has exactly 12 - emin bits: sh = max(0, bitlen(max P) - 7).)
+   P7       = min((P + (2^sh >> 1)) >> sh, 127)     round half up, saturate (only P >= 4064 at sh = 5 saturates)
+   sums     l = sum over blocks of (sum P7) << sh;  acc = sum over blocks of (P7 . V8) << sh  (per output dim), then << OSH,
+            o = sign(acc) * ((|acc| + l // 2) // l) as v2.
+   headroom one block's dot: |P7 . V8| <= 127 * 127 * 64 < 2^20; (sum P7) <= 127 * 64 < 2^13.
+            l <= 4064 * 131072 < 2^29 at 128K keys: int32.
+            acc <= 4064 * 127 * 131072 = 6.8e10 at 128K (2.1e9 at 4K keys): NOT int32.
+            CHOICE: the shifted block dots (each < 2^25 after the shift, int32) are added into an int64 accumulator per
+            output dim. Six int32 accumulators, one per sh in 0..5, would hold only up to 133,144 keys
+            (127 * 127 * 133144 < 2^31): a 131,072-token segment plus its [EOS] is 131,073 keys, 1.5% under the limit,
+            too close for a format constant. v2's (ah, al) pair is bounded by 63 * 127 * keys (1.05e9 at 128K).
+   An ordered dither instead of blocks ("p7d": P7 = min((P + t) >> 5, 127), t = (13 key + 7 query) mod 32, one shift for the
+   whole row, one int32 accumulator pair as now) costs +0.01 to +0.11% at 8K / 32K and +0.04% at 128K; plain rounding
+   relative to the row max ("p7r") +0.1 to +0.4%.
+
+Tensors of an ilogs-int-v3 model.safetensors (metadata key "ilogs": JSON with format, vocab, vocab_rows, emb_log2step,
+layers, kept_layers, window, static_log2, constants, calibration statistics):
+   head.w int8 [rows, 1024]; head.m int32 [rows]; head.q int64 [2]; Gf int32 [1024]
+   rope.cos, rope.sin int16 [131072, 64]; tab.sig int32 [1026]; tab.exp_cdf int32 [17408]
+   per layer i, prefix l{i}.:
+     qkv.w int8 [4096, 1024], o.w int8 [1024, 2048], gu.w int8 [6144, 1024], down.w int8 [1024, 3072]
+     <group>.m int64 [out], <group>.sh int64 [out] for the four groups (m < 2^15)
+     G1, G2 int32 [1024]; Gq, Gk int32 [128]; qk int64 [5] = (mq, shq, mk, shk, SH); ev int8 [8, 128]
+     static int8 [4]; n1, n2 int64 [2]; sa, sd int64 [1]   (zeros where the site is not static)
+The source side, model_int8.safetensors written by qwen3.merge_and_save under a QAT spec with w=int8 (the builder reads it):
+   model.layers.{i}.self_attn.{q,k,v,o}_proj.weight.int8 int8 [out, in] and .scale float32 [out, 1]
+   model.layers.{i}.mlp.{gate,up,down}_proj.weight.int8 int8 [out, in] and .scale float32 [out, 1]
+   with e=m63 also: model.embed_tokens.weight.int8 int8 [rows, 1024], .scale float32 [rows, 1] (= m 2^E), .m int32 [rows, 1],
+   .log2step int64 [] (E). Without them the builder rounds the checkpoint's embedding itself (qwen3.embed_rows, "m63")
+   and says so in meta["embedding"].
+"""
+import argparse
+import json
+import math
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from ilogs.finetune.intv2_ref import (DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE,
+                                      IntV2, Lin, bitlen, file_sha256, isqrt, mm, mult, pow2_exp, req8, requant, rowscale, sha)
+
+FORMAT = "ilogs-int-v3"
+MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need no format change
+SITES = ("x1", "x2", "a", "d")
+
+
+class IntV3(IntV2):
+    def __init__(self, path, device="cpu"):
+        from safetensors import safe_open
+        self.dev = dev = torch.device(device)
+        with safe_open(path, "pt") as f:
+            self.meta = json.loads(f.metadata()["ilogs"])
+            assert self.meta["format"] == FORMAT and self.meta.get("window_rule", WINDOW_RULE) == WINDOW_RULE, self.meta["format"]
+            g = lambda n: f.get_tensor(n).to(dev)  # noqa: E731
+            self.cos, self.sin = g("rope.cos").to(I64), g("rope.sin").to(I64)
+            self.sig, self.exp_cdf = g("tab.sig").to(I64), g("tab.exp_cdf").to(I64)
+            self.head_w, self.head_m, self.Gf = g("head.w"), g("head.m").to(I64), g("Gf").to(I64)
+            self.mh, self.shh = (int(v) for v in f.get_tensor("head.q"))
+            self.V, self.E, self.q8 = int(self.meta["vocab"]), int(self.meta["emb_log2step"]), self.meta.get("q") == "r8"
+            self.layers = []
+            for i in range(self.meta["layers"]):
+                p = f"l{i}."
+                qk = [int(v) for v in f.get_tensor(p + "qk")]
+                self.layers.append(dict(qkv=Lin(f, p + "qkv", dev), o=Lin(f, p + "o", dev), gu=Lin(f, p + "gu", dev), down=Lin(f, p + "down", dev),
+                                        G1=g(p + "G1").to(I64), G2=g(p + "G2").to(I64), Gq=g(p + "Gq").to(I64), Gk=g(p + "Gk").to(I64),
+                                        ev=g(p + "ev").to(I64).repeat_interleave(H // HK, 0).reshape(-1),
+                                        mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4],
+                                        static=[int(v) for v in f.get_tensor(p + "static")], n1=[int(v) for v in f.get_tensor(p + "n1")],
+                                        n2=[int(v) for v in f.get_tensor(p + "n2")], sa=int(f.get_tensor(p + "sa")[0]), sd=int(f.get_tensor(p + "sd")[0])))
+        w = self.meta.get("window") or None
+        self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(self.meta["layers"])]
+
+    @staticmethod
+    def one(x):
+        return torch.ones_like(x[..., :1]), torch.zeros_like(x[..., :1])
+
+    def norm8s(self, x, G, mN, shN):
+        s0 = (bitlen(x.abs().amax(-1, keepdim=True)) - 18).clamp(min=0)
+        xs = x >> s0
+        n = isqrt((xs * xs).sum(-1, keepdim=True)) + 1
+        y = (xs * ((mN << 30) // n) + (1 << 15)) >> 16
+        return (((y * G + (1 << (shN - 1))) >> shN).clamp(-127, 127), *self.one(x))
+
+    def attention(self, Q, K, V, SH, win, chunk=256):
+        """Q [T, 16, 128] (15-bit), K, V [T, 8, 128] (int8 values) of one row -> o int64 [T, 16 * 128]."""
+        if not self.q8:
+            return IntV2.attention(self, Q, K, V, SH, win, chunk)
+        T, G = Q.shape[0], H // HK
+        e = (bitlen(Q.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)          # [T, 16, 1]
+        Q = requant(Q, e).clamp(-127, 127)
+        sh = SH - e
+        Kt, Vt = K.permute(1, 2, 0).to(F64), V.permute(1, 0, 2).to(F64)
+        kk = torch.arange(T, device=Q.device)[None, :]
+        out = torch.empty(T, H, HD, dtype=I64, device=Q.device)
+        C1, C2, C3 = POLY
+        for t0 in range(0, T, chunk):
+            q = Q[t0:t0 + chunk]
+            Tc = q.shape[0]
+            grp = lambda t: t.view(Tc, HK, G, -1).permute(1, 2, 0, 3).reshape(HK, G * Tc, -1)  # noqa: E731
+            n = t0 + Tc
+            s = torch.matmul(grp(q).to(F64), Kt[:, :, :n]).to(I64)
+            shg = grp(sh[t0:t0 + chunk])
+            pp = (t0 + torch.arange(Tc, device=Q.device))[:, None]
+            vis = kk[:, :n] <= pp
+            if win is not None:
+                vis = vis & ((kk[:, :n] >= pp - (win[0] - 1)) | (kk[:, :n] < win[1]))
+            vis = vis.repeat(G, 1)[None]
+            m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
+            dd = m - torch.where(vis, s, m)
+            dd = torch.where(shg >= 0, dd >> shg.clamp(min=0), dd << (-shg).clamp(min=0))
+            ee, f = dd >> 6, dd & 63
+            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+            P = ((y >> 3).clamp(max=4095) >> ee.clamp(max=31)) * vis
+            del s, dd, ee, f, y
+            l = P.sum(-1, keepdim=True).clamp(min=1)
+            acc = (torch.matmul((P >> 6).to(F64), Vt[:, :n]).to(I64) * 64 + torch.matmul((P & 63).to(F64), Vt[:, :n]).to(I64)) << OSH
+            o = torch.sign(acc) * ((acc.abs() + l // 2) // l)
+            out[t0:t0 + Tc] = o.view(HK, G, Tc, HD).permute(2, 0, 1, 3).reshape(Tc, H, HD)
+        return out.view(T, H * HD)
+
+    def embed(self, tokens):
+        t = tokens.to(self.dev)
+        return requant(self.head_w[t].to(I64) * self.head_m[t][..., None], torch.tensor(-(FRES + self.E), device=self.dev))
+
+    @torch.no_grad()
+    def forward(self, tokens, per_layer=None):
+        """tokens int64 [B, T], each row a segment from position 0 -> the residual after the last layer, int64 [B, T, 1024]."""
+        B, T = tokens.shape
+        x = self.embed(tokens)
+        dev = self.dev
+        for p, win in zip(self.layers, self.win):
+            s1, s2, sa, sd = p["static"]
+            qkv = p["qkv"](*(self.norm8s(x, p["G1"], *p["n1"]) if s1 else self.norm8(x, p["G1"])))
+            q = self.qk(qkv[..., :H * HD].view(B, T, H, HD), p["Gq"], p["mq"], p["shq"], QMAX)
+            k = self.qk(qkv[..., H * HD:(H + HK) * HD].view(B, T, HK, HD), p["Gk"], p["mk"], p["shk"], 127)
+            v = qkv[..., (H + HK) * HD:].clamp(-127, 127).view(B, T, HK, HD)
+            u = torch.stack([self.attention(q[b], k[b], v[b], p["SH"], win) for b in range(B)]) << p["ev"]
+            if sa:
+                x = (x + p["o"](requant(u, torch.tensor(p["sa"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
+            else:
+                A8, M = req8(u)
+                x = (x + p["o"](A8, *rowscale(M))).clamp(-SAT, SAT)
+            g, up = p["gu"](*(self.norm8s(x, p["G2"], *p["n2"]) if s2 else self.norm8(x, p["G2"]))).chunk(2, -1)
+            h = self.silu_mul(g, up)
+            if sd:
+                x = (x + p["down"](requant(h, torch.tensor(p["sd"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
+            else:
+                D8, M = req8(h)
+                x = (x + p["down"](D8, *rowscale(M))).clamp(-SAT, SAT)
+            if per_layer is not None:
+                per_layer.append(sha(x))
+        return x
+
+    @torch.no_grad()
+    def logits(self, x, rows=128):
+        """x int64 [R, 1024] (forward output rows) -> int64 [R, V] logits in Q.10 (int32 values), the V real tokens only."""
+        X8, rs, rs0 = self.norm8(x, self.Gf)
+        hs = rs * self.mh
+        hb = (bitlen(hs) - 15).clamp(min=0)
+        hr, s = hs >> hb, self.shh - rs0 - hb
+        W, m = self.head_w[:self.V].to(F64).t().contiguous(), self.head_m[:self.V]
+        out = []
+        for i in range(0, X8.shape[0], rows):
+            t = torch.matmul(X8[i:i + rows].to(F64), W).to(I64) * m
+            assert int(t.abs().max()) < 1 << 30
+            out.append(requant(t * hr[i:i + rows], s[i:i + rows]).clamp(-(1 << 30), 1 << 30))
+        return torch.cat(out)
+
+    def bounds(self, logits, tokens):
+        """(lo, hi) int64 [rows] of the token's interval in the row's CDF (total 2^30); logits [rows, V]."""
+        assert logits.shape[1] == self.V
+        return IntV2.bounds(self, logits, tokens)
+
+
+# ------------------------------------------------------------------ builder
+def build(a):
+    from safetensors.torch import load_file, save_file
+    from ilogs.finetune import intfmt, qwen3 as Q
+    src = Path(a.src)
+    cfg = json.loads((src / "config.json").read_text())
+    qat = cfg.get("ilogs_qat", {})
+    assert (cfg["hidden_size"], cfg["num_attention_heads"], cfg["num_key_value_heads"], cfg["head_dim"], cfg["intermediate_size"]) == (DM, H, HK, HD, FF)
+    assert not cfg.get("ilogs_kv_heads") and qat.get("w") == "int8", "needs a w=int8 QAT checkpoint with 8 KV heads in every layer"
+    L, window = cfg["num_hidden_layers"], cfg.get("ilogs_window")
+    keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat)
+    static = dict(x1="n" in keys, x2="n" in keys, a="a" in keys, d="d" in keys)
+    qfmt = "r8" if (a.q8 or qat.get("q") == "r8") else "int16"
+    steps = cfg.get("ilogs_static_steps")
+    assert steps or not any(static.values()), "static sites need config ilogs_static_steps (ilogs/finetune/static_steps.py)"
+    # K / c, q c and V scales on validation text (intfmt.calibrate), on --calib-src when the source has another vocabulary
+    # than the calibration token roots (a checkpoint with the same layer weights and the roots' vocabulary)
+    dev = torch.device("cuda")
+    csrc = Path(a.calib_src or a.src)
+    Q.Layer.forward = intfmt.layer_forward
+    fm = Q.load(csrc, 0, 0, dev, attn="fa4")
+    for i, layer in enumerate(fm.layers):
+        layer._li = i
+    intfmt.calibrate(fm, dev, json.loads((csrc / "config.json").read_text())["eos_token_id"], prefix=a.tok_prefix)
+    stats = [dict(kc=float(s["kc"]), qc=float(s["qc"]), v=s["v"].double().cpu()) for s in intfmt.STATE["stats"]]
+    del fm
+    sd = {k: v.to(F64) for k, v in load_file(str(src / "model.safetensors")).items()}
+    w8 = load_file(str(src / "model_int8.safetensors"))
+    out, report = {}, {}
+
+    def lin(name, keys, colscale):
+        q = torch.cat([w8[k + ".int8"] for k in keys])
+        sc = torch.cat([w8[k + ".scale"].double().reshape(-1) for k in keys])
+        for k in keys:  # the merged bf16 weights are these integers times their scale
+            assert torch.allclose(w8[k + ".int8"].double() * w8[k + ".scale"].double(), sd[k], rtol=1e-2, atol=1e-6), k
+        out[name + ".w"] = q
+        out[name + ".m"], out[name + ".sh"] = mult(sc * colscale)
+
+    def nstat(g, e):
+        """(mN, shN) of a static norm8 site with step 2^e: X8 = (x' / n) (G / 2^14) max |g| sqrt(1024) 2^-e."""
+        m, s = mult(float(g.abs().max()) * math.sqrt(DM) * 2.0 ** -e)
+        assert int(s) + 28 >= 1
+        return torch.tensor([int(m), int(s) + 28], dtype=I64)
+
+    for i in range(L):
+        p, o = f"model.layers.{i}.", f"l{i}."
+        st = stats[i]
+        g1, g2 = sd[p + "input_layernorm.weight"], sd[p + "post_attention_layernorm.weight"]
+        gq, gk = sd[p + "self_attn.q_norm.weight"], sd[p + "self_attn.k_norm.weight"]
+        c = torch.maximum(gk[:HD // 2].abs(), gk[HD // 2:].abs()).clamp(min=1e-6).repeat(2)
+        ev = pow2_exp(st["v"])
+        ek = int(pow2_exp(st["kc"]))
+        emin = int(ev.min())
+        SH = max(0, math.floor(math.log2(QMAX * math.log(2) * math.sqrt(HD) / (st["qc"] * 64 * 2.0 ** ek))))
+        sq = 2.0 ** -SH * math.log(2) * math.sqrt(HD) / (64 * 2.0 ** ek)
+        gqc = gq * c
+        out[o + "G1"] = torch.round(g1 / g1.abs().max() * (1 << 14)).to(torch.int32)
+        out[o + "G2"] = torch.round(g2 / g2.abs().max() * (1 << 14)).to(torch.int32)
+        out[o + "Gq"] = torch.round(gqc / gqc.abs().max() * (1 << 14)).to(torch.int32)
+        out[o + "Gk"] = torch.round(gk / c * (1 << 14)).to(torch.int32)
+        mq, shq = mult(float(gqc.abs().max()) * math.sqrt(HD) / (TQ * sq))
+        mk, shk = mult(math.sqrt(HD) / (TQ * 2.0 ** ek))
+        out[o + "qk"] = torch.tensor([int(mq), int(shq), int(mk), int(shk), SH], dtype=I64)
+        out[o + "ev"] = (ev - emin).to(torch.int8)
+        e = {k: int(steps[k][i]) for k in SITES} if steps else {}
+        out[o + "static"] = torch.tensor([int(static[k]) for k in SITES], dtype=torch.int8)
+        out[o + "n1"] = nstat(g1, e["x1"]) if static["x1"] else torch.zeros(2, dtype=I64)
+        out[o + "n2"] = nstat(g2, e["x2"]) if static["x2"] else torch.zeros(2, dtype=I64)
+        out[o + "sa"] = torch.tensor([e["a"] - emin + OSH if static["a"] else 0], dtype=I64)   # u = o << ev is in units of 2^(emin - OSH)
+        out[o + "sd"] = torch.tensor([e["d"] + FACT if static["d"] else 0], dtype=I64)         # h is Q.12
+        # real factor of one unit of each GEMM input (v2's row-max sites: of X8 * rs * 2^rs0)
+        n1 = 2.0 ** e["x1"] if static["x1"] else float(g1.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30)
+        n2 = 2.0 ** e["x2"] if static["x2"] else float(g2.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30)
+        fa = 2.0 ** e["a"] if static["a"] else 2.0 ** (emin - OSH) / 127
+        fd = 2.0 ** e["d"] if static["d"] else 2.0 ** -FACT / 127
+        vcol = torch.pow(torch.tensor(2.0, dtype=F64), -ev.double()).reshape(-1)
+        lin(o + "qkv", [p + f"self_attn.{n}_proj.weight" for n in "qkv"], n1 * torch.cat([torch.full(((H + HK) * HD,), 2.0 ** FQK, dtype=F64), vcol]))
+        lin(o + "o", [p + "self_attn.o_proj.weight"], fa * 2.0 ** FRES)
+        lin(o + "gu", [p + "mlp.gate_proj.weight", p + "mlp.up_proj.weight"], n2 * 2.0 ** FACT)
+        lin(o + "down", [p + "mlp.down_proj.weight"], fd * 2.0 ** FRES)
+        report[f"l{i}"] = dict(SH=SH, k_step_log2=ek, v_step_log2=[int(ev.min()), int(ev.max())], max_kc=st["kc"], max_qc=st["qc"], q_step=sq, static_log2=e)
+    k0 = "model.embed_tokens.weight"
+    if k0 + ".m" in w8:
+        hw, hm, E, how = w8[k0 + ".int8"], w8[k0 + ".m"].reshape(-1), int(w8[k0 + ".log2step"]), "model_int8.safetensors (QAT e=m63)"
+    else:
+        hw, _, hm, E = Q.embed_rows(sd[k0].float(), "m63")
+        hm, how = hm.reshape(-1), "rounded by the builder (qwen3.embed_rows m63): the checkpoint was not trained on this grid"
+    assert int(hm.min()) >= 1 and int(hm.max()) <= 63 and FRES + E >= -8
+    V = len(np.load(src / "keep.npy")) if (src / "keep.npy").exists() else hw.shape[0]
+    assert hw.shape[0] % 64 == 0 or V == hw.shape[0], hw.shape
+    assert not bool(hw[V:].any()), "padding rows must be zero"
+    gf = sd["model.norm.weight"]
+    out["head.w"], out["head.m"] = hw.to(torch.int8), hm.to(torch.int32)
+    out["Gf"] = torch.round(gf / gf.abs().max() * (1 << 14)).to(torch.int32)
+    out["head.q"] = torch.stack(mult(2.0 ** E * float(gf.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30) * (1 << FLOGIT)))
+    inv = 1.0 / (cfg["rope_theta"] ** (np.arange(0, HD, 2, dtype=np.float64) / HD))
+    ang = np.arange(MAXPOS, dtype=np.float64)[:, None] * inv[None]
+    out["rope.cos"] = torch.from_numpy(np.round(np.cos(ang) * (1 << 14)).astype(np.int16))
+    out["rope.sin"] = torch.from_numpy(np.round(np.sin(ang) * (1 << 14)).astype(np.int16))
+    sig = np.round(65536.0 / (1.0 + np.exp(-np.arange(1026, dtype=np.float64) / 64.0)))
+    sig[1024:] = 65536
+    out["tab.sig"] = torch.from_numpy(sig.astype(np.int32))
+    out["tab.exp_cdf"] = torch.from_numpy(np.floor(16777216.0 * np.exp(-np.arange(17408, dtype=np.float64) / 1024.0)).astype(np.int32))
+    sha_f = src / "model.safetensors.sha256"
+    meta = dict(format=FORMAT, source=str(src), source_sha256=sha_f.read_text().split()[0] if sha_f.exists() else file_sha256(src / "model.safetensors"),
+                vocab=V, vocab_rows=int(hw.shape[0]), emb_log2step=E, embedding=how, q=qfmt, layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=window,
+                **(dict(window_rule=WINDOW_RULE) if window else {}), static=static, static_log2=steps if any(static.values()) else None,
+                FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
+                calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
+                stats=[dict(kc=s["kc"], qc=s["qc"], v=s["v"].tolist()) for s in stats], **(dict(note=a.note) if a.note else {}))
+    os.makedirs(a.out, exist_ok=True)
+    path = os.path.join(a.out, "model.safetensors")
+    save_file({k: v.contiguous() for k, v in out.items()}, path, metadata={"ilogs": json.dumps(meta)})
+    h = file_sha256(path)
+    open(path + ".sha256", "w").write(h + "  model.safetensors\n")
+    json.dump(report, open(os.path.join(a.out, "build_report.json"), "w"), indent=1)
+    for f in os.listdir(a.out):
+        os.chmod(os.path.join(a.out, f), 0o644)
+    print(json.dumps(dict(out=path, sha256=h, gb=round(os.path.getsize(path) / 1e9, 3), vocab=V, static=static, embedding=how,
+                          tensors={k: [str(v.dtype).replace("torch.", ""), list(v.shape)] for k, v in out.items() if not k.startswith("l") or k.startswith("l0.")})), flush=True)
+
+
+# ------------------------------------------------------------------ test vector
+def one_vector(m, ids):
+    tok = torch.tensor(ids, device=m.dev)
+    per = []
+    x = m.forward(tok, per)
+    lg = m.logits(x.reshape(-1, DM))
+    lo, hi = m.bounds(lg, torch.roll(tok, -1, 1).reshape(-1))
+    return dict(device=str(m.dev), embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"), bounds=sha(torch.stack([lo, hi])),
+                logits_row0_first8=lg[0, :8].tolist(), bounds_row0=[int(lo[0]), int(hi[0])])
+
+
+def vector(a):
+    from transformers import AutoTokenizer
+    m0 = IntV3(a.model, "cpu")
+    meta = m0.meta
+    tok = AutoTokenizer.from_pretrained(meta["source"])
+    eos = tok.eos_token_id
+    text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()[:60000]
+    t = tok(text, add_special_tokens=False)["input_ids"]
+    short = [[eos] + t[i * 95:(i + 1) * 95] for i in range(3)]
+    n = (meta["window"]["window"] if meta.get("window") else 1024) + 512
+    long = [[eos] + t[:n - 1]]
+    vec = dict(model=a.model, model_sha256=file_sha256(a.model), format=meta["format"], source=meta["source"], embedding=meta["embedding"],
+               **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
+               emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
+               window_rule=meta.get("window_rule"), static=meta["static"], static_log2=meta["static_log2"], SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
+               note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
+                    "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
+                    "[rows * T, vocab] (Q.10, the padding rows left out); bounds = sha256 of int64 [2, rows * T] (lo, hi) of the next token of the row "
+                    "(the last position wraps to the row's first token). ilogs/finetune/intv3_ref.py",
+               short=dict(tokens=short), long=dict(tokens=long, note=f"1 row of {n} tokens: crosses the window"))
+    del m0
+    for d in a.devices:
+        m = IntV3(a.model, d)
+        for name, ids in (("short", short), ("long", long)):
+            t0 = time.time()
+            vec[name][d] = one_vector(m, ids)
+            print(name, d, round(time.time() - t0), "s", vec[name][d]["logits"][:16], flush=True)
+        del m
+    if len(a.devices) > 1:
+        vec["devices_agree"] = all(vec[n][a.devices[0]][k] == vec[n][d][k] for n in ("short", "long") for d in a.devices[1:]
+                                   for k in ("embedding", "residual_after_layers", "logits", "bounds"))
+        print("devices agree:", vec["devices_agree"], flush=True)
+    json.dump(vec, open(a.out, "w"), indent=1)
+
+
+# ------------------------------------------------------------------ bits against the float checkpoint under its QAT spec
+def evaluate(a):
+    from ilogs.finetune import heldout_eval as HE, qwen3 as Q
+    from ilogs.finetune import prepare as P
+    dev = torch.device("cuda")
+    m = IntV3(a.model, dev)
+    tok = P.tokenizer(a.src)
+    eos, V = tok.eos_token_id, m.V
+    cfg = json.loads((Path(a.src) / "config.json").read_text())
+    fm = Q.load(a.src, 0, 0, dev, attn="fa4")
+    spec = a.qat if a.qat is not None else ",".join(f"{k}={v}" for k, v in cfg.get("ilogs_qat", {}).items())
+    if a.qat is not None and "e=" in spec:  # a checkpoint trained with e=... already stores the rounded embedding
+        Q.embed_qat(fm, dict(x.split("=") for x in spec.split(","))["e"])
+    sets = json.loads(Path(a.sets).read_text())["sets"]
+    res = dict(int_model=a.model, int_sha256=file_sha256(a.model), float_model=a.src, float_qat=spec, docs_per_set=a.docs, segs_per_doc=a.segs,
+               note="float = the checkpoint's fa4 forward under set_qat(float_qat) (float softmax in the attention, float CE over the vocab tokens)", sets={})
+    with torch.no_grad():
+        for name, v in sets.items():
+            segs = []
+            for _, tx in HE.read_docs(v["docs"][:a.docs]):
+                segs += HE.units_of(tok, [tx])[0][:a.segs]
+            bi = bf = bq = n = 0.0
+            t0 = time.time()
+            for s in segs:
+                s = np.asarray(s, np.int64)
+                ids = torch.from_numpy(np.concatenate([[eos], s])).to(dev)
+                T = len(s)
+                x = m.forward(ids[None, :T])[0]
+                for c in range(0, T, 512):
+                    lo, hi = m.bounds(m.logits(x[c:c + 512]), ids[c + 1:c + 513])
+                    bi += float(-(torch.log2((hi - lo).double()) - 30).sum())
+                pos = torch.arange(T, device=dev)[None]
+                mask = fm.make_mask(torch.zeros(1, T, dtype=torch.int32, device=dev), T, pos)
+                for sp in (None, spec):
+                    Q.set_qat(sp)
+                    h = fm.hidden(ids[None, :T], pos, mask)[0]
+                    b = 0.0
+                    for c in range(0, T, 1024):
+                        lp = torch.log_softmax(h[c:c + 1024].float() @ fm.embed[:V].float().T, -1)
+                        b += float(-lp.gather(1, ids[c + 1:c + 1 + lp.shape[0], None]).sum()) / math.log(2)
+                    bq, bf = (bq + b, bf) if sp else (bq, bf + b)
+                Q.set_qat(None)
+                n += T
+            res["sets"][name] = dict(tokens=int(n), segments=len(segs), int_bits_per_token=round(bi / n, 5), qat_bits_per_token=round(bq / n, 5),
+                                     float_bits_per_token=round(bf / n, 5), int_vs_qat_pct=round(100 * (bi / bq - 1), 4),
+                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), seconds=round(time.time() - t0))
+            print(name, res["sets"][name], flush=True)
+            json.dump(res, open(a.out, "w"), indent=1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("build"); b.add_argument("--src", required=True); b.add_argument("--out", required=True)
+    b.add_argument("--calib-src", default=None, help="checkpoint with the same layer weights and the vocabulary of the calibration token roots")
+    b.add_argument("--tok-prefix", default="qwen3", help="token roots of the calibration text (p1: the pruned vocabulary's roots)")
+    b.add_argument("--static", default=None, help="static sites, letters of n (both norm outputs), a, d; default: the n / a / d keys of the QAT spec")
+    b.add_argument("--q8", action="store_true", help="int8 q per query row even if the QAT spec has no q=r8")
+    b.add_argument("--note", default=None)
+    v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
+    v.add_argument("--devices", nargs="+", default=["cpu"])
+    e = sub.add_parser("eval"); e.add_argument("--model", required=True); e.add_argument("--src", required=True); e.add_argument("--out", required=True)
+    e.add_argument("--qat", default=None, help="QAT spec of the float comparison (default: the checkpoint's ilogs_qat)")
+    e.add_argument("--sets", default=str(Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "results" / "heldout_sets.json"))
+    e.add_argument("--docs", type=int, default=3); e.add_argument("--segs", type=int, default=2)
+    a = ap.parse_args()
+    dict(build=build, vector=vector, eval=evaluate)[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

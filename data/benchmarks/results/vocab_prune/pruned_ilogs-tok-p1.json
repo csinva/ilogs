@@ -1,0 +1,64 @@
+{
+ "pruned": 40909,
+ "vocab_before": 151669,
+ "vocab_after": 110760,
+ "categories": {
+  "CJK": {
+   "n": 18183
+  },
+  "Latin with accents (European languages)": {
+   "n": 4020
+  },
+  "Arabic": {
+   "n": 3304
+  },
+  "Cyrillic": {
+   "n": 2599
+  },
+  "Hebrew": {
+   "n": 2415
+  },
+  "Hangul": {
+   "n": 2405
+  },
+  "Thai": {
+   "n": 2352
+  },
+  "emoji and symbols": {
+   "n": 1841
+  },
+  "other non-ASCII (punctuation, marks)": {
+   "n": 1134
+  },
+  "Japanese kana": {
+   "n": 710
+  },
+  "ASCII punctuation / operators": {
+   "n": 387
+  },
+  "partial UTF-8 (byte fragments of a multi-byte character)": {
+   "n": 357
+  },
+  "ASCII words / word pieces": {
+   "n": 315
+  },
+  "ASCII mixed (identifiers, code)": {
+   "n": 290
+  },
+  "Other scripts": {
+   "n": 251
+  },
+  "Indic": {
+   "n": 142
+  },
+  "Greek": {
+   "n": 120
+  },
+  "Georgian/Armenian": {
+   "n": 55
+  },
+  "whitespace runs": {
+   "n": 29
+  }
+ }
+}

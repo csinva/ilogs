@@ -1,0 +1,184 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "n3": 0.0,
+  "spec_adapt": true,
+  "zip_rows": 16384,
+  "portable": true
+ },
+ "tag": "v13",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 6,
+  "inputs": 6,
+  "tokens": 1800426
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl",
+  "entire-962c011007c81d7c.jsonl",
+  "entire-f509303d3b318fe5.jsonl",
+  "entire-9eb064acd0634165.jsonl",
+  "entire-5e823f0d2fde4dff.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.04h",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.04h",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1,
+  "int": "v2"
+ },
+ "load_s": 2.0582821369171143,
+ "slurm_job": "2665564",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "cdd50735522f80e1fe4112a360a84de5064572fe41d64bf925845496887c8fab",
+   "segments": 30,
+   "zipped": 48362,
+   "ratio": 20.5402175261569,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "5d262a0f7d7c5f9115c3d2312b468562492fb1c1ca20a915777732abea4fd70d",
+   "segments": 31,
+   "zipped": 54469,
+   "ratio": 18.249940333033468,
+   "roundtrip": true
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "coded_bytes": 981937,
+   "minified": true,
+   "tokens": 330786,
+   "sha256": "38daadcb6f283ad47549d99a72e9d2fccfdcae30cba28608a3c3358a712623b8",
+   "segments": 35,
+   "zipped": 76150,
+   "ratio": 13.070400525279055,
+   "roundtrip": true
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "coded_bytes": 985035,
+   "minified": true,
+   "tokens": 353565,
+   "sha256": "8ecb4d49eae9e800ece42eebdda9b0d4f61e2f7275415d829387222557a08aae",
+   "segments": 34,
+   "zipped": 64537,
+   "ratio": 15.432077722856656,
+   "roundtrip": true
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "coded_bytes": 984325,
+   "minified": true,
+   "tokens": 253198,
+   "sha256": "a9d8a8980aa115bfef591c87dd5f930fd3a4c46d85e6e8dd56f3e4cffec7cccd",
+   "segments": 29,
+   "zipped": 68785,
+   "ratio": 14.318804972014247,
+   "roundtrip": true
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "coded_bytes": 993607,
+   "minified": true,
+   "tokens": 314394,
+   "sha256": "3127394a8c3ad1266003afa35b1a5a247359d7d34facc8627508b430898a1fad",
+   "segments": 35,
+   "zipped": 85288,
+   "ratio": 11.695080198855642,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 6,
+  "tokens": 1882077,
+  "segments": 194,
+  "zip_s": 15.589377641677856,
+  "unzip_s": 67.07264924049377,
+  "zip_tok_per_s": 120728.16781141466,
+  "unzip_tok_per_s": 28060.275258424317,
+  "zip_mfu": 0.14648513789049303,
+  "unzip_mfu": 0.03404684561183941,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 14.037504434585571,
+  "unzip_gpu_s": 66.68326568603516,
+  "unzip_steps": 6944,
+  "syncs": 434,
+  "slots": 247,
+  "spec": 3,
+  "accepted_per_step": 0.6256,
+  "slot_steps": 961572,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 42,
+    "1": 76,
+    "2": 179,
+    "3": 137
+   },
+   "rate": {
+    "R8_D0": 796,
+    "R8_D1": 955,
+    "R8_D2": 534,
+    "R8_D3": 756,
+    "R16_D0": 5283,
+    "R16_D1": 6190,
+    "R16_D2": 5102,
+    "R16_D3": 4628,
+    "R32_D0": 6954,
+    "R32_D1": 7563,
+    "R32_D2": 7859,
+    "R32_D3": 7485,
+    "R64_D0": 8689,
+    "R64_D1": 10813,
+    "R64_D2": 11521,
+    "R64_D3": 11921,
+    "R128_D0": 14237,
+    "R128_D1": 13871,
+    "R128_D2": 14340,
+    "R128_D3": 14326,
+    "R247_D0": 16646,
+    "R247_D1": 17755,
+    "R247_D2": 17698,
+    "R247_D3": 17743
+   }
+  }
+ }
+}

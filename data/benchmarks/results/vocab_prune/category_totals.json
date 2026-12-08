@@ -1,0 +1,22 @@
+{
+ "ASCII punctuation / operators": 5427,
+ "ASCII digits": 10,
+ "ASCII words / word pieces": 70096,
+ "partial UTF-8 (byte fragments of a multi-byte character)": 1448,
+ "whitespace runs": 441,
+ "ASCII mixed (identifiers, code)": 18396,
+ "other non-ASCII (punctuation, marks)": 1500,
+ "Latin with accents (European languages)": 6105,
+ "Cyrillic": 4142,
+ "CJK": 26090,
+ "emoji and symbols": 2109,
+ "Arabic": 4005,
+ "Japanese kana": 1596,
+ "Hangul": 3594,
+ "Thai": 2570,
+ "Greek": 245,
+ "Indic": 270,
+ "Hebrew": 3184,
+ "Other scripts": 299,
+ "Georgian/Armenian": 116
+}
