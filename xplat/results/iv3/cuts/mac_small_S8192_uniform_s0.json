@@ -1,0 +1,121 @@
+{
+ "device": "mps",
+ "metal": true,
+ "batch": 64,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 10,
+  "coded_tokens": 151470,
+  "s": 87.85,
+  "tokens_per_s": 1724.3,
+  "path": "metal",
+  "selfcheck_s": 0.0,
+  "load_s": 0.48,
+  "selfcheck_pct": null,
+  "batches": [
+   {
+    "slots": 64,
+    "spec": 0,
+    "steps": 8192,
+    "rows": 151470,
+    "tokens": 151470,
+    "tokens_per_step": 18.49,
+    "s": 87.78,
+    "kv_mb_per_slot": 101.0,
+    "adapt": true
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "HDFS_2k.log.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 9.7561,
+   "tokens": 5603,
+   "coded_tokens": 5603,
+   "segments": 1
+  },
+  {
+   "name": "Apache_2k.log.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 38.7597,
+   "tokens": 4627,
+   "coded_tokens": 3439,
+   "segments": 1
+  },
+  {
+   "name": "pairlogs_cursor.jsonl.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 20.7039,
+   "tokens": 2979,
+   "coded_tokens": 2979,
+   "segments": 1
+  },
+  {
+   "name": "swe_chat_codex.jsonl.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 8.3542,
+   "tokens": 2133,
+   "coded_tokens": 2133,
+   "segments": 1
+  },
+  {
+   "name": "enwik8_0.xml.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 9.6061,
+   "tokens": 2958,
+   "coded_tokens": 2958,
+   "segments": 1
+  },
+  {
+   "name": "HDFS_2k.log.100k",
+   "ok": true,
+   "bytes": 100000,
+   "ratio": 10.2807,
+   "tokens": 57535,
+   "coded_tokens": 57535,
+   "segments": 8
+  },
+  {
+   "name": "Apache_2k.log.100k",
+   "ok": true,
+   "bytes": 100000,
+   "ratio": 50.9944,
+   "tokens": 46527,
+   "coded_tokens": 36325,
+   "segments": 5
+  },
+  {
+   "name": "pairlogs_cursor.jsonl.100k",
+   "ok": true,
+   "bytes": 28557,
+   "ratio": 22.8639,
+   "tokens": 7567,
+   "coded_tokens": 7567,
+   "segments": 1
+  },
+  {
+   "name": "swe_chat_codex.jsonl.100k",
+   "ok": true,
+   "bytes": 41331,
+   "ratio": 12.1028,
+   "tokens": 9367,
+   "coded_tokens": 8835,
+   "segments": 2
+  },
+  {
+   "name": "enwik8_0.xml.100k",
+   "ok": true,
+   "bytes": 99578,
+   "ratio": 9.5326,
+   "tokens": 24096,
+   "coded_tokens": 24096,
+   "segments": 3
+  }
+ ]
+}

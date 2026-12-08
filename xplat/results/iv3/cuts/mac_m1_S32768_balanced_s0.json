@@ -1,0 +1,49 @@
+{
+ "device": "mps",
+ "metal": true,
+ "batch": 64,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 2,
+  "coded_tokens": 523025,
+  "s": 506.32,
+  "tokens_per_s": 1033.0,
+  "path": "metal",
+  "selfcheck_s": 0.0,
+  "load_s": 0.47,
+  "selfcheck_pct": null,
+  "batches": [
+   {
+    "slots": 64,
+    "spec": 0,
+    "steps": 32435,
+    "rows": 523025,
+    "tokens": 523025,
+    "tokens_per_step": 16.13,
+    "s": 506.2,
+    "kv_mb_per_slot": 300.0,
+    "adapt": true
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "entire-97a8457ea218b225.jsonl.1000k",
+   "ok": true,
+   "bytes": 1000000,
+   "ratio": 22.5195,
+   "tokens": 331166,
+   "coded_tokens": 259476,
+   "segments": 8
+  },
+  {
+   "name": "enwik8_0.xml.1000k",
+   "ok": true,
+   "bytes": 999702,
+   "ratio": 9.9976,
+   "tokens": 263549,
+   "coded_tokens": 263549,
+   "segments": 9
+  }
+ ]
+}

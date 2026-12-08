@@ -1,0 +1,53 @@
+{
+ "version": "v14-final",
+ "base": "ilogs-gpu-v13",
+ "model_dir": "/data20/chandan.singh/runs/lp03_ft/v14_heal/merged",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-l20h-p1/model.safetensors",
+ "config": {
+  "model": "merged",
+  "segment": "32768",
+  "start": "110734",
+  "int": "v3:ilogs-int-v3-l20h-p1",
+  "int_sha": "527a1741679e2c97",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": "(48, 192)",
+  "copies": "cols",
+  "frame": "2",
+  "hoist": "1"
+ },
+ "fp": "71541743d43bb2e2",
+ "segment": 32768,
+ "start": 110734,
+ "zip_s": 7.87,
+ "unzip_s": 85.45,
+ "cuts": "uniform",
+ "streams": null,
+ "floor": null,
+ "seg_counts": [
+  8,
+  9
+ ],
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "files": [
+  {
+   "name": "entire-97a8457ea218b225.jsonl.1000k",
+   "raw_bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "coded_sha256": "09207f6138777330d0c8feb6f7aaa14a7b6654b1d4d0fdf5512966f7e74944af",
+   "blob_bytes": 44114,
+   "ratio": 22.6685,
+   "gpu_roundtrip": true
+  },
+  {
+   "name": "enwik8_0.xml.1000k",
+   "raw_bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "coded_sha256": "4e7fc708d5d8313972ff876845e31ca951667d76804d4a0cd2153afc44ae385e",
+   "blob_bytes": 99711,
+   "ratio": 10.026,
+   "gpu_roundtrip": true
+  }
+ ]
+}
