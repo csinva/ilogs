@@ -357,7 +357,7 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     threadgroup long found[2];
     const long V = prm[0], mode = prm[1];
     const long arow = prm[2] ? rsel[row] : (long)row;                     // prm[2]: rows selected by rsel
-    device const float* a = acc + arow * V;
+    device const float* a = acc + arow * (prm[6] ? prm[6] : V);           // prm[6]: row stride of acc (0: V)
     // logit of token j: v2 (prm[3] = 0) fshr(acc m + half, sh) per column; int-v3 (prm[3] = 1, intv3_ref point 4)
     // clamp(requant(acc m[j] hr, shh - rs0 - hb), +-2^30) with hs = rs mh, hb = max(0, bitlen(hs) - 15), hr = hs >> hb
     const long v3 = prm[3];
@@ -785,7 +785,8 @@ class MCache:
 
 
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
-FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))   # 0: static attention outputs through req8_rows (A/B timing)
+FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))
+HEAD16 = int(os.environ.get("IV_HEAD16", "1"))   # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)   # 0: static attention outputs through req8_rows (A/B timing)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
 SPLIT_MAX = 64
 SPLIT_TG = int(os.environ.get("IV_SPLIT_TG", 512))
@@ -952,21 +953,45 @@ class IV2Metal:
         m = self.m
         if Xh is not None:
             B = Xh.shape[0]
-            self._hacc = acc = self._buf("hacc", (B, m.V), torch.float32)
-            torch.matmul(Xh, m.head_wt, out=acc)
+            if HEAD16 and self.half and getattr(m, "q8", None) is not None:
+                self._hacc, self._hld = self._head16(Xh, B), self._hn
+            else:
+                self._hacc = acc = self._buf("hacc", (B, m.V), torch.float32)
+                torch.matmul(Xh, m.head_wt, out=acc)
+                self._hld = 0
         acc = self._hacc
         n = key.shape[0]
         out = self._buf(f"hout{int(rows is not None)}", (n, 3), torch.int64)
         sel = rows.to(self.dev).contiguous() if rows is not None else out
         if getattr(m, "q8", None) is None:          # int-v2: per-column requant
             lib().head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                           prm((m.V, mode, int(rows is not None), 0, 0, 0), self.dev), sel, out, out,
+                           prm((m.V, mode, int(rows is not None), 0, 0, 0, 0), self.dev), sel, out, out,
                            threads=n * 1024, group_size=1024)
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
             lib().head_cdf(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                           prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh), self.dev), sel, self._hrs, self._hrs0,
+                           prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld), self.dev), sel, self._hrs, self._hrs0,
                            threads=n * 1024, group_size=1024)
         return out
+
+    def _head16(self, Xh, B):
+        """int-v3 head X8 . W8 with the fp16 tile kernels, one K chunk of 1,024 (|sum| <= 127 * 127 * 1024 < 2^24: exact in
+        fp32), over the int8 head padded to a multiple of 32 rows (110,784): fp32 [B, Np], half the bytes of head_wt."""
+        m, MK = self.m, self.MK
+        L = MK.lib_t()
+        if not hasattr(self, "_hw16"):
+            self._hw16 = m.head_w8.to(torch.float16).contiguous()               # [Np, 1024]
+            self._hn = self._hw16.shape[0]
+            assert self._hn % 32 == 0 and self._hn >= m.V
+        A = getattr(self, "_twin", {}).get((Xh.data_ptr(), tuple(Xh.shape)))
+        if A is None:
+            A = self._buf("hA", (B, 1024), torch.float16)
+            A.copy_(Xh)
+        N = self._hn
+        tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
+            (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
+        C = self._buf("hacc16", (1, B, N), torch.float32)
+        f(A, self._hw16, C, B, N, 1024, 1024, threads=[N // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+        return C[0]
 
     def new_rcache(self, slots, S, E=1):
         return RCache(slots, S, self.m.win, self.dev, E, k4=getattr(self.m, "k4", False))
