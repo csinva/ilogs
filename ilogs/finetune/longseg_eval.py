@@ -102,9 +102,9 @@ def parse_kvq(spec):
     import re
     out = {}
     for part in spec.split(","):
-        m = re.fullmatch(r"([kv])(4|8)(s?)g(\d+)(c?)", part)
+        m = re.fullmatch(r"([kv])(4|8)(s?)g(\d+)(c?)(p2m|p2|u8|f16)?", part)
         assert m, part
-        out[m[1]] = dict(bits=int(m[2]), static=bool(m[3]), G=int(m[4]), c=bool(m[5]))
+        out[m[1]] = dict(bits=int(m[2]), static=bool(m[3]), G=int(m[4]), c=bool(m[5]), sf=m[6] or "f32")
     return out
 
 
@@ -125,11 +125,39 @@ def kv_quant(x, li, which, c):
     if f["static"]:
         s = KVQ["scales"][(li, which)][None, None]  # [1, 1, H, D] (constant within a group)
     else:
-        s = xf.view(B, T, H, D // G, G).abs().amax(-1, keepdim=True).clamp(min=1e-8).expand(B, T, H, D // G, G).reshape(B, T, H, D) / qmax
+        s = scale_fmt(xf.view(B, T, H, D // G, G), qmax, f["sf"]).expand(B, T, H, D // G, G).reshape(B, T, H, D)
     y = (xf / s).round().clamp(-qmax, qmax) * s
     if f["c"]:
         y = y * c
     return y.to(x.dtype)
+
+
+def scale_fmt(xg, qmax, sf):
+    """Dynamic scale per group of xg [B, T, H, D / G, G] -> [B, T, H, D / G, 1] in format sf (round 4, integer-friendly):
+      f32  absmax / qmax (round 3's reference); f16: the same rounded to fp16
+      p2   2^e, e = ceil(log2(absmax / qmax)) (the smallest power of two with no clipping; a shift on the G-wide partial dot)
+      p2m  2^e or 2^(e - 1), whichever has the smaller squared error on the group (e - 1 clips the largest values)
+      u8   m * 2^E: one exponent E per (token, KV head), E = ceil(log2(max_g(absmax_g / qmax) / 255)), and per group an
+           integer m = ceil(absmax_g / qmax / 2^E) in [1, 255] (no clipping; exact integer multiply on the partial dot)"""
+    import torch
+    a = xg.abs().amax(-1, keepdim=True).clamp(min=1e-8) / qmax
+    if sf == "f32":
+        return a
+    if sf == "f16":
+        return a.half().float().clamp(min=6e-8)
+    if sf in ("p2", "p2m"):
+        e = torch.ceil(torch.log2(a))
+        s = torch.exp2(e)
+        if sf == "p2m":
+            q = lambda s_: ((xg / s_).round().clamp(-qmax, qmax) * s_ - xg).pow(2).sum(-1, keepdim=True)
+            s2 = s / 2
+            s = torch.where(q(s2) < q(s), s2, s)
+        return s
+    if sf == "u8":
+        E = torch.ceil(torch.log2(a.amax(-2, keepdim=True) / 255))
+        m = torch.ceil(a / torch.exp2(E)).clamp(1, 255)
+        return m * torch.exp2(E)
+    raise ValueError(sf)
 
 
 def calibrate(model, lay, eos, dev):
@@ -171,7 +199,8 @@ def kv_bytes(nkv, n_glob, kvq, T=131072, hd=128, base=1.0):
     def per(f):
         if f is None:
             return base
-        return f["bits"] / 8 + (0 if f["static"] else 2 / f["G"])
+        sb = {"f32": 2, "f16": 2, "p2": 1, "p2m": 1, "u8": 1}[f.get("sf", "f32")]  # bytes per group scale (fp16 / int8 exponent / uint8 m)
+        return f["bits"] / 8 + (0 if f["static"] else sb / f["G"] + (1 / hd if f.get("sf") == "u8" else 0))
     fk, fv = (kvq or {}).get("k"), (kvq or {}).get("v")
     return n_glob * nkv * hd * T * (per(fk) + per(fv)) / (4 * 8 * hd * T * 2 * base)
 
