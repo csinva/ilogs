@@ -13,12 +13,15 @@ import numpy as np
 import torch
 
 from . import dedup as dedup_mod
+from . import hoist as hoist_mod
 from . import gpu_range
 from . import vllm_coder as vc
 from .engine import BN_ATT, Qwen3Engine, layer_windows, ring_sizes, tiles_for, QPT
 from .vllm_coder import MAGIC, _varint, _read_varint
 
 ENGINE = "ilogs-engine-0"
+ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
+ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
 
 
@@ -134,6 +137,44 @@ class EngineCoder(vc.VllmCoder):
         self.stats = {}
 
     # ------------------------------------------------------------ zip
+    def compress_many(self, texts):
+        """v17: inputs of more than 2 groups (ZIP_GROUP characters each, in order) are zipped group by group, and a worker
+        thread hoists and tokenizes group k + 1 (the Rust tokenizer runs without the GIL) while the GPU zips group k. Each
+        input's container does not depend on the batch it was zipped in (exact integer engine), so the bytes are the same."""
+        if not ZIP_PIPE or sum(map(len, texts)) < 2 * ZIP_GROUP:
+            return super().compress_many(texts)
+        from concurrent.futures import ThreadPoolExecutor
+        groups, cur, n = [], [], 0
+        for t in texts:
+            cur.append(t); n += len(t)
+            if n >= ZIP_GROUP:
+                groups.append(cur); cur, n = [], 0
+        if cur:
+            groups.append(cur)
+
+        def prep(g):
+            if not self.hoist:
+                return self.encode_texts(g), None
+            hs = [hoist_mod.hoist(t, self.hoist) for t in g]
+            return self.encode_texts([o for o, _ in hs]), [f for _, f in hs]
+
+        out, segc, gpu, hstat = [], [], 0.0, dict(hoisted=0, inputs=0, tokens=0)
+        with ThreadPoolExecutor(1) as ex:
+            fut = ex.submit(prep, groups[0])
+            for k in range(len(groups)):
+                ids, flags = fut.result()
+                if k + 1 < len(groups):
+                    fut = ex.submit(prep, groups[k + 1])
+                if flags is not None:
+                    self._hflags = flags
+                    hstat["hoisted"] += sum(flags); hstat["inputs"] += len(flags); hstat["tokens"] += sum(map(len, ids))
+                out += self.compress_tokens_many(ids)
+                segc += self.seg_counts; gpu += self.stats.get("zip_gpu_s", 0.0)
+        self.seg_counts = segc; self.stats["zip_gpu_s"] = gpu; self.stats["zip_groups"] = len(groups)
+        if self.hoist:
+            self.hoist_stats = hstat
+        return out
+
     def compress_tokens_many(self, token_lists):
         heads = [MAGIC + self.fp + _varint(len(t)) for t in token_lists]
         if self.hoist:

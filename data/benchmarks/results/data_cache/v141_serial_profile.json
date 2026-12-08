@@ -1,0 +1,336 @@
+{
+ "tag": "v141_serial_profile",
+ "entry": "cbd0e5ef8fb9a20b.pkl",
+ "wall_s": 920.8,
+ "cpus": 16,
+ "extra": [],
+ "new_sha1": "c2a65c53101d2b5e4540f26909cebf6f5e336f47",
+ "stored": "/data20/chandan.singh/runs/lp03_ft/data_cache/cbd0e5ef8fb9a20b.pkl",
+ "stored_sha1": "c2a65c53101d2b5e4540f26909cebf6f5e336f47",
+ "bytes_identical": true,
+ "fields": {
+  "batches": {
+   "stored": "6f478ae26a70c8fee19a9214caf880694add7623",
+   "new": "6f478ae26a70c8fee19a9214caf880694add7623",
+   "same": true
+  },
+  "caps": {
+   "stored": "ef8c913be90b3241e5cb9948ef7da21fe92e49ea",
+   "new": "ef8c913be90b3241e5cb9948ef7da21fe92e49ea",
+   "same": true
+  },
+  "counts": {
+   "stored": "95217497bd35a0fbaefa571b403de955c1632b4e",
+   "new": "95217497bd35a0fbaefa571b403de955c1632b4e",
+   "same": true
+  },
+  "files": {
+   "stored": "fb95594a3170fdc24911a33f25e537bfee0cd9b6",
+   "new": "fb95594a3170fdc24911a33f25e537bfee0cd9b6",
+   "same": true
+  },
+  "per_src": {
+   "stored": "25d1160e8a5558dc7bb3e44f1f5e20b9b0db343b",
+   "new": "25d1160e8a5558dc7bb3e44f1f5e20b9b0db343b",
+   "same": true
+  },
+  "spec": {
+   "stored": "ed01d034f86e7b000357fddf7ac3662d281be8d4",
+   "new": "ed01d034f86e7b000357fddf7ac3662d281be8d4",
+   "same": true
+  },
+  "train_docs": {
+   "stored": "30d2d638f01099f540620e9adc950cc3d2776e4e",
+   "new": "30d2d638f01099f540620e9adc950cc3d2776e4e",
+   "same": true
+  },
+  "ugen": {
+   "stored": "fadb52dc88bb972c8cd0e81a3d5b79d9c105c5fd",
+   "new": "fadb52dc88bb972c8cd0e81a3d5b79d9c105c5fd",
+   "same": true
+  },
+  "units": {
+   "stored": "5d3c32fe12aef82f62992feb073e4b7a06be9f28",
+   "new": "5d3c32fe12aef82f62992feb073e4b7a06be9f28",
+   "same": true
+  },
+  "vals": {
+   "stored": "7d1139784a2e8b752cff90bd455ee422b3c642ad",
+   "new": "7d1139784a2e8b752cff90bd455ee422b3c642ad",
+   "same": true
+  }
+ },
+ "content_identical": true,
+ "top": [
+  {
+   "fn": "train.py:95:main",
+   "calls": 1,
+   "tottime": 48.11,
+   "cumtime": 919.92
+  },
+  {
+   "fn": "data.py:130:select",
+   "calls": 2,
+   "tottime": 504.56,
+   "cumtime": 545.59
+  },
+  {
+   "fn": "data.py:84:__init__",
+   "calls": 1,
+   "tottime": 43.86,
+   "cumtime": 292.73
+  },
+  {
+   "fn": "_arraysetops_impl.py:145:unique",
+   "calls": 8,
+   "tottime": 0.7,
+   "cumtime": 174.19
+  },
+  {
+   "fn": "_arraysetops_impl.py:350:_unique1d",
+   "calls": 8,
+   "tottime": 28.33,
+   "cumtime": 173.49
+  },
+  {
+   "fn": "_arraysetops_impl.py:958:isin",
+   "calls": 4,
+   "tottime": 0.47,
+   "cumtime": 158.13
+  },
+  {
+   "fn": "_arraysetops_impl.py:806:_isin",
+   "calls": 4,
+   "tottime": 62.45,
+   "cumtime": 157.66
+  },
+  {
+   "fn": "~:0:<method 'argsort' of 'numpy.ndarray' objects>",
+   "calls": 65,
+   "tottime": 99.13,
+   "cumtime": 99.13
+  },
+  {
+   "fn": "~:0:<built-in method numpy._core._multiarray_umath._unique_hash>",
+   "calls": 5,
+   "tottime": 34.6,
+   "cumtime": 34.6
+  },
+  {
+   "fn": "data.py:47:as_zdoc",
+   "calls": 659,
+   "tottime": 28.71,
+   "cumtime": 28.72
+  },
+  {
+   "fn": "data.py:147:units",
+   "calls": 57,
+   "tottime": 21.07,
+   "cumtime": 25.83
+  },
+  {
+   "fn": "~:0:<built-in method numpy.array>",
+   "calls": 6,
+   "tottime": 14.27,
+   "cumtime": 14.27
+  },
+  {
+   "fn": "~:0:<method 'flatten' of 'numpy.ndarray' objects>",
+   "calls": 8,
+   "tottime": 10.81,
+   "cumtime": 10.81
+  },
+  {
+   "fn": "_npyio_impl.py:311:load",
+   "calls": 659,
+   "tottime": 0.01,
+   "cumtime": 4.5
+  },
+  {
+   "fn": "fromnumeric.py:48:_wrapfunc",
+   "calls": 734,
+   "tottime": 0.0,
+   "cumtime": 4.4
+  },
+  {
+   "fn": "_format_impl.py:780:read_array",
+   "calls": 659,
+   "tottime": 0.0,
+   "cumtime": 4.05
+  },
+  {
+   "fn": "~:0:<built-in method numpy.fromfile>",
+   "calls": 659,
+   "tottime": 3.94,
+   "cumtime": 3.94
+  },
+  {
+   "fn": "fromnumeric.py:2876:cumsum",
+   "calls": 245,
+   "tottime": 0.0,
+   "cumtime": 3.55
+  },
+  {
+   "fn": "~:0:<method 'cumsum' of 'numpy.ndarray' objects>",
+   "calls": 245,
+   "tottime": 3.55,
+   "cumtime": 3.55
+  },
+  {
+   "fn": "~:0:<method 'ravel' of 'numpy.ndarray' objects>",
+   "calls": 8,
+   "tottime": 2.89,
+   "cumtime": 2.89
+  },
+  {
+   "fn": "data.py:209:pure_batches",
+   "calls": 1,
+   "tottime": 1.33,
+   "cumtime": 2.76
+  },
+  {
+   "fn": "~:0:<method 'append' of 'list' objects>",
+   "calls": 20053742,
+   "tottime": 1.79,
+   "cumtime": 1.79
+  },
+  {
+   "fn": "<frozen importlib._bootstrap>:1349:_find_and_load",
+   "calls": 65,
+   "tottime": 0.0,
+   "cumtime": 1.45
+  },
+  {
+   "fn": "<frozen importlib._bootstrap>:1304:_find_and_load_unlocked",
+   "calls": 60,
+   "tottime": 0.0,
+   "cumtime": 1.45
+  },
+  {
+   "fn": "data.py:190:pack",
+   "calls": 60,
+   "tottime": 0.98,
+   "cumtime": 1.45
+  },
+  {
+   "fn": "<frozen importlib._bootstrap>:911:_load_unlocked",
+   "calls": 58,
+   "tottime": 0.0,
+   "cumtime": 1.44
+  },
+  {
+   "fn": "<frozen importlib._bootstrap_external>:993:exec_module",
+   "calls": 50,
+   "tottime": 0.0,
+   "cumtime": 1.43
+  },
+  {
+   "fn": "<frozen importlib._bootstrap>:480:_call_with_frames_removed",
+   "calls": 134,
+   "tottime": 0.0,
+   "cumtime": 1.43
+  },
+  {
+   "fn": "~:0:<method 'astype' of 'numpy.ndarray' objects>",
+   "calls": 3663796,
+   "tottime": 1.43,
+   "cumtime": 1.43
+  },
+  {
+   "fn": "~:0:<built-in method builtins.exec>",
+   "calls": 60,
+   "tottime": 0.0,
+   "cumtime": 1.42
+  },
+  {
+   "fn": "__init__.py:73:import_module",
+   "calls": 13,
+   "tottime": 0.0,
+   "cumtime": 1.39
+  },
+  {
+   "fn": "<frozen importlib._bootstrap>:1375:_gcd_import",
+   "calls": 16,
+   "tottime": 0.0,
+   "cumtime": 1.39
+  },
+  {
+   "fn": "<frozen importlib._bootstrap>:1390:_handle_fromlist",
+   "calls": 99,
+   "tottime": 0.0,
+   "cumtime": 1.38
+  },
+  {
+   "fn": "~:0:<built-in method builtins.hasattr>",
+   "calls": 2000,
+   "tottime": 0.0,
+   "cumtime": 1.38
+  },
+  {
+   "fn": "import_utils.py:2669:__getattr__",
+   "calls": 9,
+   "tottime": 0.0,
+   "cumtime": 1.38
+  },
+  {
+   "fn": "import_utils.py:2949:_get_module",
+   "calls": 6,
+   "tottime": 0.0,
+   "cumtime": 1.38
+  },
+  {
+   "fn": "import_utils.py:3504:define_import_structure",
+   "calls": 6,
+   "tottime": 0.0,
+   "cumtime": 1.27
+  },
+  {
+   "fn": "__init__.py:1:<module>",
+   "calls": 1,
+   "tottime": 0.0,
+   "cumtime": 1.26
+  },
+  {
+   "fn": "import_utils.py:3180:create_import_structure_from_path",
+   "calls": 577,
+   "tottime": 0.07,
+   "cumtime": 1.25
+  },
+  {
+   "fn": "~:0:<built-in method _io.open>",
+   "calls": 2431,
+   "tottime": 1.03,
+   "cumtime": 1.03
+  },
+  {
+   "fn": "~:0:<method 'tolist' of 'numpy.ndarray' objects>",
+   "calls": 3663741,
+   "tottime": 0.85,
+   "cumtime": 0.85
+  },
+  {
+   "fn": "~:0:<built-in method builtins.min>",
+   "calls": 5712973,
+   "tottime": 0.8,
+   "cumtime": 0.8
+  },
+  {
+   "fn": "fromnumeric.py:2031:nonzero",
+   "calls": 129,
+   "tottime": 0.0,
+   "cumtime": 0.65
+  },
+  {
+   "fn": "~:0:<method 'nonzero' of 'numpy.ndarray' objects>",
+   "calls": 129,
+   "tottime": 0.65,
+   "cumtime": 0.65
+  },
+  {
+   "fn": "~:0:<built-in method builtins.sum>",
+   "calls": 9,
+   "tottime": 0.01,
+   "cumtime": 0.57
+  }
+ ]
+}

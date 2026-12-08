@@ -25,7 +25,7 @@ QKR_WARPS = int(_os.environ.get("ILOGS_QKR_WARPS", "1"))  # _qkrope works on 64-
 RECOMP = int(_os.environ.get("ILOGS_IRECOMP", "1"))
 SKIP = int(_os.environ.get("ILOGS_ISKIP", "0"))
 SPLIT = int(_os.environ.get("ILOGS_ISPLIT", "1"))  # v13: split-K integer attention for few long tiles
-SPLIT_T = int(_os.environ.get("ILOGS_ISPLIT_T", "48"))  # v13: skip all-zero P blocks in pass 2 (same integers)
+SPLIT_T = int(_os.environ.get("ILOGS_ISPLIT_T", "100000"))  # v17: split-K for long global decode at any tile count (was 48: -4 to -7% unzip at 32K, same integers)
 
 @triton.jit
 def _bitlen(v):

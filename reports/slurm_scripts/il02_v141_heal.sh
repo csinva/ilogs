@@ -20,6 +20,6 @@ COMMON="MODEL=$R/v14_fullvocab WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=${STEPS:-5000} WARMUP=100 LR=3e-5
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8 QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
     MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-2500} EVAL_EVERY=${STEPS:-5000} DATA_CACHE=$R/data_cache OUT=$R/v141_heal"
-C=$(env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-v141-cache --partition=P4 --gres=gpu:0 --cpus-per-task=16 --mem=200G --time=01:30:00 reports/slurm_scripts/il02_heal.sbatch)
+C=$(env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-v141-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
 env $COMMON sbatch --parsable $X --dependency=afterok:$C --job-name=il02-v141-heal --partition=${PART:-P4} --time=${TIME:-02:00:00} reports/slurm_scripts/il02_heal.sbatch

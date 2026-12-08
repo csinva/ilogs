@@ -92,8 +92,8 @@ def summary():
 
 
 def section(n0, plan_html=""):
-    """HTML of Sec. 10.5; tables n0, n0 + 1."""
-    tp, tg = n0, n0 + 1
+    """HTML of Sec. 10.5; tables n0 .. n0 + 4."""
+    tp, tg, t14, ten, tdm = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
     return f"""<h3 id=sec-10-5>10.5 The v14 engine, and a plan for v16: a header per GB</h3>
 <p><b>The int-v3 engine.</b> v14&rsquo;s integer format (int-v3) runs on a new CUDA engine (ilogs/engine_intv3.py): the LM head is
 one int8 dot (1.15 ms per 2,048 rows against 4.0 ms for v13&rsquo;s int16 head), norms and attention outputs use static
@@ -110,7 +110,16 @@ the number of decode steps times the cost per step, so the header can help in th
 streams), tokens decoded without a model step (copies), and cheaper steps (a smaller head over the active ids, shorter
 attention once copies cover the long range). <a href="#tab-{tg}">Table {tg}</a> measures the room for each on 1 GB samples.</p>
 {tab_gb(tg)}
-{plan_html}"""
+{plan_html}
+<p><b>ilogs-gpu-v14</b> (<a href="#tab-{t14}">Table {t14}</a>) is the healed int-v3 model on this engine: 0.20-0.50% better ratio
+than v13, zip 12-16% faster and unzip 3-6% faster except enwik8 and code at 32K (+6.5%, +1%); its files decode bit for bit on the
+MacBook (CPU, MPS and Metal).</p>
+{tab_v14(t14)}
+{ENGINE}
+{ENGINE2.format(t=ten)}
+{tab_engine(ten)}
+{DEDUP.format(t=tdm)}
+{tab_damage(tdm)}"""
 
 
 PLAN = """<p><b>Plan.</b> Drafted with Fable in two rounds (design, then a revision on these numbers). Three findings set it. (1)
@@ -134,3 +143,171 @@ whose continuations are coded by a count model, if a teacher-forced pass shows t
 <li><b>v17</b>: a patch model on per-GB merges (trunk steps once per merged patch; trained once with random merge sets), if a short
 float fine-tune keeps the ratio within 5%: 4-5x fewer trunk steps on agent traces, more on logs.</li>
 </ul>"""
+
+
+def _bench(dirname):
+    import glob, re
+    R = {}
+    for f in glob.glob(str(B / dirname / "*.json")):
+        r = json.load(open(f)); n = os.path.basename(f)
+        R[(n.split("__")[0], int(re.search(r"seg(\d+)", n).group(1)), n.split("_min_")[1].split("__")[0])] = r
+    return R
+
+
+def _rat(r):
+    return sum(f["bytes"] for f in r["files"].values()) / sum(f["zipped"] for f in r["files"].values())
+
+
+def tab_v14(n):
+    R = _bench("v14_full")
+    names = {"pairlogs": "PairLogsLong", "enwik8": "enwik8", "code": "code (4 MB)", "mongo": "MongoDB (4 MB)"}
+    rows = ""
+    for part in ("pairlogs", "enwik8", "code", "mongo"):
+        for seg in (8192, 32768):
+            a, b = R.get((part, seg, "v13")), R.get((part, seg, "v14"))
+            if not (a and b):
+                continue
+            ab, bb = a["batch"], b["batch"]
+            ok = "yes" if ab["roundtrip"] and bb["roundtrip"] else "<b>no</b>"
+            rows += (f"<tr><td>{names[part]}</td><td>{seg:,}</td><td>{_rat(a):.2f}</td><td>{_rat(b):.2f} {_dd(_rat(b), _rat(a), '{:+.2f}%')}</td>"
+                     f"<td>{ab['zip_s']:.1f}</td><td>{bb['zip_s']:.1f} {_dd(bb['zip_s'], ab['zip_s'], higher=False)}</td>"
+                     f"<td>{ab['unzip_s']:.1f}</td><td>{bb['unzip_s']:.1f} {_dd(bb['unzip_s'], ab['unzip_s'], higher=False)}</td><td>{ok}</td></tr>")
+    if not rows:
+        return ""
+    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> ilogs-gpu-v14 against v13 on one H100 in the same job (1 MB benchmark parts; '
+            'code and MongoDB 4 MB per input; minified; ratio = input / output bytes; zip and unzip seconds, model load excluded, one '
+            'run; parentheses: change against v13, blue = better). Both run the engine with this section&rsquo;s slot and memory fixes. '
+            'v14 = the healed int-v3 model (pruned vocabulary, int8 head, static int8 attention-output inputs, int8 q) with v13&rsquo;s '
+            'coder settings. reports/slurm_scripts/v14bench.sh, jobs 2666156-2666159.</caption><thead><tr><th>part</th><th>segment</th>'
+            '<th>ratio v13</th><th>ratio v14</th><th>zip v13</th><th>zip v14</th><th>unzip v13</th><th>unzip v14</th><th>exact</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+def tab_damage(n):
+    R = [(k, name, _j(B / "v16_gb" / f"damage_{k}_gb.json")) for k, name in SETS[:2]]
+    R = [x for x in R if x[2]]
+    if not R:
+        return ""
+    lab = [("orig", "no dedup"), ("doc", "dedup per document (today, 32 tokens)"), ("gb16", "GB dedup, copies of 16+ tokens"),
+           ("gb32", "GB dedup, 32+"), ("gb64", "GB dedup, 64+"), ("gb32_t32", "32+, last 32 copied tokens coded again"),
+           ("gb32_ctx32", "32+, last 32 copied tokens as uncoded context"), ("gb16_ctx32", "16+, last 32 as uncoded context"),
+           ("gb32_nl", "32+, copies cut to line boundaries")]
+    body = ""
+    for key, text in lab:
+        cells = ""
+        for _, _, r in R:
+            v, o = r["variants"].get(key), r["variants"]["orig"]
+            if not v:
+                cells += "<td></td><td></td><td></td>"; continue
+            first = v["by_distance"].get("1-1", {}).get("extra_per_token", 0)
+            cells += (f"<td>{v['ratio']:.1f} {_dd(v['ratio'], o['ratio']) if key != 'orig' else ''}</td><td>{100 * v['residual']:.0f}%</td>"
+                      f"<td>{first:+.1f}</td>")
+        body += f"<tr{' class=ref' if key == 'orig' else ''}><td>{text}</td>{cells}</tr>"
+    head = "".join(f"<th colspan=3>{name}</th>" for _, name, _ in R)
+    sub = "".join("<th>ratio</th><th>tokens left</th><th>bits, 1st token after a hole</th>" for _ in R)
+    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> Does removing repeats before the LLM make the rest harder to predict? Each 1 GB '
+            'chunk is parsed with the dedup parser (copies may come from anywhere earlier in the GB); its last 64 MB is scored with v13&rsquo;s '
+            'integer model at 32,768-token segments (one zip-speed pass per variant; bits = 30 - log2 of each token&rsquo;s CDF interval). '
+            'Ratio counts the LLM bits plus the copy list (LZMA columns); parentheses: change against no dedup. "bits, 1st token after a hole": '
+            'extra bits on the first kept token after a removed span, against the same token without dedup (the extra beyond the 4th token is '
+            'under 0.6 bits and beyond the 16th about 0). Uncoded context: the decoder would prefill those tokens without coding them, which '
+            'needs the copy&rsquo;s source decoded first (an upper bound). Both sets are in the fine-tuning mix, so absolute ratios are '
+            'optimistic; the changes are what matters. data/benchmarks/dedup_damage.py, jobs 2665965-2665966.</caption>'
+            f'<thead><tr><th rowspan=2>variant</th>{head}</tr><tr>{sub}</tr></thead><tbody>{body}</tbody></table>')
+
+
+ENGINE = """<p><b>Engine fixes (with Fable&rsquo;s engine review).</b> An unzip profile of the int-v3 engine shows the GPU busy 95-97% of
+the time, with integer attention at 60-65% of kernel time, int8 GEMMs at 14-15% and the head and CDF at 4-6%. The attention kernel
+already moves K and V at about 2 TB/s, about 3 TB/s with its score scratch, so the remaining gains come from moving fewer bytes or
+from more rows per step. Three bugs showed only once every slot was busy, on 16 MB inputs: the slot count assumed 2-byte bf16 K/V
+for the int8 cache (half the slots), the logits buffer was cached once per row count (a GB leak: even v13 ran out of memory zipping
+16 MB), and each captured step graph kept its own attention scratch. With int8 slot sizing (175 instead of 87 slots at 32K), one
+logits buffer, one scratch and one graph pool, unzip of 16 MB of agent traces takes 6-14% less time with the same bytes.</p>
+<details class="more fail"><summary>Unsuccessful: skipping V for key blocks whose integer P is 0 (exact, but unzip +22%)</summary>
+<p>On real text 43-74% of the global layers&rsquo; 64-key blocks carry a nonzero integer weight at 32K context (78-93% at 8K), so
+pass 2 could skip the V of the rest. Loading V with a mask that is false for such blocks gives the same integers but made unzip of
+16 MB 22% slower (SWE-smith 206 to 252 s, AgentTrove 137 to 169 s): the mask depends on the same iteration&rsquo;s P, which stops the
+load from being issued ahead, as the earlier branch version did. A list of live blocks built after pass 1 (as paged attention&rsquo;s
+block tables) would avoid that.</p></details>"""
+
+
+DEDUP = """<p><b>Dedup across the GB.</b> The user asked whether removing repeats makes the rest harder to predict. It does, at the
+splice: the first token after a removed span costs 10-12 more bits, the next three 1.4-1.8 bits each, and the damage is gone after
+about 16 tokens. So a hole costs about 16 bits plus about 20 bits in the copy list, and only copies on which the LLM spends more
+than that pay. Copies of 64+ tokens do: they raise the ratio by 73% on SWE-smith and 26% on AgentTrove while leaving 44-57% of the
+tokens for the LLM (<a href="#tab-{t}">Table {t}</a>). Letting the decoder see the last 32 copied tokens as uncoded context removes
+the splice damage completely; cutting copies at line boundaries does too, but JSON traces have few real newlines, so it keeps few
+copies. Next: copies of 64+ tokens over the GB first (no model change), then uncoded context for shorter copies.</p>"""
+
+
+# v17 engine screens (data/benchmarks/results/v17_engine/ab.jsonl): (tag, reference tags, part, what, kept)
+SCREENS = [
+    ("all", ["base"], "AgentTrove", 32768, "int8 KV slot sizing (175 slots, was 87), logits buffer slices, shared scratch and graph pool", True),
+    ("all", ["base"], "SWE-smith", 32768, "the same", True),
+    ("splitT9999", ["base1", "base2"], "AgentTrove", 32768, "split-K for long global decode at any tile count (was up to 48 tiles)", True),
+    ("splitT256b", ["base1", "base2"], "AgentTrove", 32768, "the same, threshold 256 (repeat)", True),
+    ("splitT9999_swe", ["base_swe"], "SWE-smith", 32768, "the same", True),
+    ("splitT9999_8k", ["base8k"], "AgentTrove", 8192, "the same", True),
+    ("main17", ["base1", "base2"], "AgentTrove", 32768, "both kept changes of this round together (main, commit d70991e): split-K and the copy-list LZMA fix", True),
+    ("main17_swe", ["base_swe"], "SWE-smith", 32768, "the same", True),
+    ("main17_8k", ["base8k"], "AgentTrove", 8192, "the same", True),
+    ("pipe1", ["pipe0"], "AgentTrove", 32768, "zip in 16 MB groups, tokenizing the next group on a thread while the GPU zips (64 MB input, same job)", True),
+    ("skip2", ["skip0"], "AgentTrove", 32768, "skip V of all-zero-P key blocks with a masked load", False),
+    ("skip3", ["base1", "base2"], "AgentTrove", 32768, "list of live key blocks built between the passes; pass 2 walks it", False),
+    ("skip3_8k", ["base8k"], "AgentTrove", 8192, "the same", False),
+    ("s16r", ["main17"], "AgentTrove", 32768, "int16 score scratch (z = running max - score) for rows with esh &le; 5", False),
+    ("s16r_8k", ["main17_8k"], "AgentTrove", 8192, "the same", False),
+    ("wrecomp", ["base1", "base2"], "AgentTrove", 32768, "windowed layers recompute scores in pass 2 (no scratch)", False),
+    ("wrecomp8k", ["base8k"], "AgentTrove", 8192, "the same", False),
+    ("lag1", ["base1", "base2"], "AgentTrove", 32768, "host reads the previous chunk's done flags while the next chunk runs", False),
+    ("lag1_8k", ["base8k"], "AgentTrove", 8192, "the same", False),
+    ("spec2", ["base1", "base2"], "AgentTrove", 32768, "at most 2 drafts per step (v13: 3, adaptive)", False),
+    ("spec5", ["base1", "base2"], "AgentTrove", 32768, "at most 5 drafts per step", False),
+    ("astages4", ["base1", "base2"], "AgentTrove", 32768, "4 software pipeline stages in decode attention (was 3)", False),
+    ("qzip32", ["base1", "base2"], "AgentTrove", 32768, "zip attention tiles of 32 queries (was 16)", False),
+]
+
+
+def tab_engine(n):
+    rows = [json.loads(l) for l in open(B / "v17_engine" / "ab.jsonl")] if (B / "v17_engine" / "ab.jsonl").exists() else []
+    if not rows:
+        return ""
+    by = {}
+    for r in rows:
+        by.setdefault((r["tag"], r["part"].split(":")[1] if r["part"].startswith("gb:") else r["part"]), r)
+    setkey = {"AgentTrove": "agenttrove", "SWE-smith": "swe_smith"}  # pipe rows: 64 MB part (gb:agenttrove:64)
+    body, prev_kept = "", True
+    for tag, refs, sname, seg, what, kept in SCREENS:
+        k = setkey[sname]
+        r = by.get((tag, k)); rf = [by.get((t, k)) for t in refs]
+        if r is None or None in rf:
+            continue
+        z0 = sum(x["zip_s"] for x in rf) / len(rf); u0 = sum(x["unzip_s"] for x in rf) / len(rf)
+        ok = "yes" if r["roundtrip"] and all(r["sha"] == x["sha"] for x in rf) else "<b>no</b>"
+        if prev_kept and not kept:
+            body += '<tr class=sep><td colspan=7>tried and dropped</td></tr>'
+        prev_kept = kept
+        body += (f"<tr><td>{what}</td><td>{sname}</td><td>{seg:,}</td><td>{r['zip_s']:.1f} {_dd(r['zip_s'], z0, higher=False)}</td>"
+                 f"<td>{r['unzip_s']:.1f} {_dd(r['unzip_s'], u0, higher=False)}</td><td>{u0:.1f}</td><td>{ok}</td></tr>")
+    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> Engine changes, each run as its own one-GPU job on one H100 from a frozen copy '
+            'of the code (reports/slurm_scripts/v17_ab.sh): zip and unzip seconds for the first 16 MB of sessions of a 1 GB probe set '
+            '(model load excluded, one run), int-v3 probe model with v13&rsquo;s coder settings. Parentheses: change against the reference '
+            'run of the same set and segment (the mean of two baseline jobs where there are two; they differed by 0.5%, the noise between '
+            'nodes); blue = faster. Same bytes: the container hash equals the reference&rsquo;s and the round trip is exact. '
+            'data/benchmarks/engine_ab_env.py, results in data/benchmarks/results/v17_engine/ab.jsonl.</caption>'
+            '<thead><tr><th>change</th><th>set</th><th>segment</th><th>zip s</th><th>unzip s</th><th>reference unzip s</th><th>same bytes</th></tr></thead>'
+            f'<tbody>{body}</tbody></table>')
+
+
+ENGINE2 = """<p><b>Engine round 2 (overlap of computation and memory traffic, with Fable).</b> Each idea ran as its own one-GPU job, many at
+once (<a href="#tab-{t}">Table {t}</a>). Two changes are kept, both with the same bytes. (1) The copy list of each input was compressed
+with LZMA2 at preset 9, whose 64 MiB dictionary is set up on every call (28 ms, three calls per input): on AgentTrove, whose sessions
+are short, that was 40% of zip time (90 of 227 s for 64 MB). A dictionary just larger than the input gives the same bytes; zip of
+16 MB takes 42% less time on AgentTrove and 15% less on SWE-smith, and the GPU now does 90-93% of zip. (2) Splitting the keys of long
+global layers over several programs (split-K) for every tile instead of up to 48 tiles keeps more memory requests in flight: unzip at
+32K takes 4-7% less time, unchanged at 8K. (3) Zip now tokenizes the next 32 MB group on a thread while the GPU zips the current
+one (2% less zip time on 64 MB; it hides the tokenizer's 5-7% but smaller GPU batches give part of it back). Everything that tried to save attention traffic by skipping or shrinking the score scratch
+was exact but slower (live-block list +4%, int16 scratch +9 to +14%, windowed recompute +6 to +10%): the scratch of one program is
+written and read back within microseconds and most likely served from the 50 MB L2, so the HBM cost is K and V, which only a new format
+(4-bit keys and values, v15) can cut. The host is not the gap either: reading the done flags one chunk late made unzip 2-3% slower, and
+the MacBook session measured host time at under 2% of a step.</p>"""

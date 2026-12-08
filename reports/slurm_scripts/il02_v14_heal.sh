@@ -23,7 +23,7 @@ COMMON="MODEL=$R/v14_p1_v12 WINDOW_GLOBAL=1,6,11,21 TEACHER=$R/v14_p1_base GEN_T
 V12=k=c8,v=s8,x=int8,w=int8
 for arm in "$@"; do
     case $arm in
-        cache) env $COMMON QAT=$V12 OUT=$R/v14_cache DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-v14-cache --partition=P4 --gres=gpu:0 --cpus-per-task=16 --mem=200G --time=01:30:00 reports/slurm_scripts/il02_heal.sbatch; continue;;
+        cache) env $COMMON QAT=$V12 OUT=$R/v14_cache DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-v14-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch; continue;;
         base) K="";; head) K=,h=int8,e=m63;; n) K=,n=s8;; a) K=,a=s8;; d) K=,d=s8;; q8) K=,q=r8;; *) K=,$arm;;
     esac
     N=${NAME:-probe_$(echo "$arm" | tr -d '=,')}

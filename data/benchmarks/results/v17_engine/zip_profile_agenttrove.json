@@ -1,0 +1,49 @@
+{
+ "set": "agenttrove",
+ "version": "ilogs-gpu-v14",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "cpus": 16,
+ "job": "2666267",
+ "runs": [
+  {
+   "mb": 16.0,
+   "bytes": 16764487,
+   "wall_s": 34.945796489715576,
+   "ratio": 23.371555674519694,
+   "stages": {
+    "hoist": 0.29,
+    "tokenize": 2.64,
+    "dedup": 0.15,
+    "gpu_bounds": 31.43,
+    "encode_and_lists": 0.43
+   },
+   "share": {
+    "hoist": 0.008,
+    "tokenize": 0.075,
+    "dedup": 0.004,
+    "gpu_bounds": 0.899,
+    "encode_and_lists": 0.012
+   }
+  },
+  {
+   "mb": 64.0,
+   "bytes": 67050201,
+   "wall_s": 138.2065088748932,
+   "ratio": 23.602651867032808,
+   "stages": {
+    "hoist": 1.17,
+    "tokenize": 8.73,
+    "dedup": 0.68,
+    "gpu_bounds": 125.77,
+    "encode_and_lists": 1.85
+   },
+   "share": {
+    "hoist": 0.008,
+    "tokenize": 0.063,
+    "dedup": 0.005,
+    "gpu_bounds": 0.91,
+    "encode_and_lists": 0.013
+   }
+  }
+ ]
+}

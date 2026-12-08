@@ -152,6 +152,15 @@ VERSIONS = {
                                      int_model="/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors",
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=32768),
+    # v14: the healed ilogs-int-v3 model (pruned vocabulary p1, tied int8 head, static int8 attention-output inputs, int8 q per
+    # row; finetune heal 10,000 steps, gate passed) on the int-v3 CUDA engine, with v17's engine fixes (int8 KV slot sizing,
+    # logits buffer slices, shared scratch and graph pool); v13's coder settings. Same jobs vs v13 (data/benchmarks/results/v14_full):
+    # ratio +0.20% to +0.50%, zip -12% to -16%, unzip -6% to +6.5%; exact on H100 and the MacBook (CPU, MPS, Metal)
+    "ilogs-gpu-v14": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v14_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-p1/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
 
