@@ -296,9 +296,11 @@ inline void attn_decode_core(device const long* q, device const short* K, device
     device const short* vb = V + (b * maxlen * 8 + hk) * 128 + 4 * ln;
     float4 ah0 = 0, al0 = 0, ah1 = 0, al1 = 0;
     for (long s = sg; s < Sx; s += 16) {
+        const int pi0 = sc0[s], pi1 = sc1[s];
+        if ((pi0 | pi1) == 0) continue;              // P = 0 in both heads: skip the V row (uniform per simdgroup)
         const int4 v = int4(*(device const short4*)(vb + s * 1024));
         const int4 vh = (v + 128) >> 8, vl = v - (vh << 8);
-        const float p0 = (float)sc0[s], p1 = (float)sc1[s];
+        const float p0 = (float)pi0, p1 = (float)pi1;
         const float4 fh = float4(vh), fl = float4(vl);
         ah0 = fma(p0, fh, ah0); al0 = fma(p0, fl, al0); ah1 = fma(p1, fh, ah1); al1 = fma(p1, fl, al1);
     }
