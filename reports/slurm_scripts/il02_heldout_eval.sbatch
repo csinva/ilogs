@@ -16,7 +16,8 @@
 set -uo pipefail
 LC=/data/chandan.singh/misc/ilogs; PY=$LC/.venv/bin/python
 export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor \
-       HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false TRITON_DEFAULT_FP_FUSION=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+       HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false TRITON_DEFAULT_FP_FUSION=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+       TORCHINDUCTOR_COMPILE_THREADS=1   # in-process compile (flex for --stride); the worker pool fails with "closed pool"
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
 $PY -m ilogs.finetune.heldout_eval --models ${MODELS:?MODELS="name=DIR ..."} ${EXTRA:-} 2>&1 | grep -vE "Token indices|^\s*$" | tail -40
 echo "end $(TZ=America/New_York date)"

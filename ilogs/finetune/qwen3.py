@@ -23,6 +23,11 @@ LORA_EPILOGUE = os.environ.get("ILOGS_LORA_EPILOGUE", "1") == "1"  # kernels.lor
 
 
 # ------------------------------------------------------------------ fake quantization (QAT), off by default
+STRIDE = 0  # eval only, > 0: non-windowed (global) layers run flex attention where a query at in-unit position p sees key k iff
+# k <= p and (k % STRIDE == 0 or k >= p - STRIDE + 1 or k < 4) (strided global memory; STRIDE 1 = plain causal, a parity check)
+QK_DIMS = None  # eval only: [(lo, hi), ...] head dims of q kept after RoPE (the rest zeroed, so those k dims never reach a score)
+_STRIDE_MASK = None
+_flex_c = None
 QAT = {}  # set_qat("k=int8,v=fp8,w=int8"): which tensors are fake-quantized in the forward pass (straight-through gradient)
 
 
@@ -200,7 +205,17 @@ class Layer(nn.Module):
             if "k" in QAT:  # the engine's cache value in the forward pass, the gradient of the unquantized key
                 k = engine_k(kraw, self.k_norm.weight, *rope32, self.k_norm.eps).to(k.dtype) + (k - k.detach())
             v = fake_quant(v, QAT["v"]) if "v" in QAT else v
-        if self.attn == "fa4":
+        if QK_DIMS is not None:
+            keep = torch.zeros(self.hd, dtype=q.dtype, device=q.device)
+            for lo, hi in QK_DIMS:
+                keep[lo:hi] = 1
+            q = q * keep
+        if _STRIDE_MASK is not None and not self.window:
+            global _flex_c
+            _flex_c = _flex_c or torch.compile(flex_attention, dynamic=False)
+            a = _flex_c(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=_STRIDE_MASK, enable_gqa=True,
+                        scale=self.hd ** -0.5).transpose(1, 2)
+        elif self.attn == "fa4":
             from .kernels import fa4_varlen, fa4_window
             cu, maxlen = mask
             a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
@@ -238,8 +253,11 @@ class Qwen3LoRA(nn.Module):
         rope32 = None
         if "k" in QAT:  # the engine's fp32 RoPE tables [B, T, 1, D/2]
             rope32 = tuple(t[:, :, None, :] for t in engine_tables(pos, theta=self.config["rope_theta"], hd=self.config["head_dim"]))
+        global _STRIDE_MASK
+        _STRIDE_MASK = strided_block_mask(pos, STRIDE) if STRIDE else None
         for layer in self.layers:
             x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)
+        _STRIDE_MASK = None
         return self.norm(x)
 
     def make_mask(self, doc, T):
@@ -371,6 +389,17 @@ def merge_and_save(m, src_dir, out_dir):
 
 
 # ------------------------------------------------------------------ attention masks
+def strided_block_mask(pos, s):
+    """flex mask of the strided global layers (see STRIDE) from the row's in-unit positions pos [B, T] (a unit starts at pos 0)."""
+    uid = torch.cumsum((pos == 0).to(torch.int32), 1)
+    pos = pos.to(torch.int32)
+
+    def mask_mod(b, h, q, kv):
+        pk, pq = pos[b, kv], pos[b, q]
+        return (uid[b, q] == uid[b, kv]) & (q >= kv) & ((pk % s == 0) | (pk >= pq - s + 1) | (pk < 4))
+    return create_block_mask(mask_mod, pos.shape[0], None, pos.shape[1], pos.shape[1], device=pos.device)
+
+
 def doc_block_mask(doc, T):
     """flex: doc [B, T] int32 unit ids (padding gets its own id): causal within a unit, nothing across units."""
     def mask_mod(b, h, q, kv):

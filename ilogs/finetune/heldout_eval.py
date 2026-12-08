@@ -377,6 +377,10 @@ def main():
     ap.add_argument("--T", type=int, default=16512)
     ap.add_argument("--B", type=int, default=2)
     ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=fp8,v=fp8,w=int8)")
+    ap.add_argument("--stride", type=int, default=0, help="strided global memory in the non-windowed layers (qwen3.STRIDE; flex, eval only)")
+    ap.add_argument("--qk-dims", default=None, help="q/k head dims kept after RoPE, e.g. 0:32,64:96 (qwen3.QK_DIMS; eval only)")
+    ap.add_argument("--no-sens", action="store_true", help="skip the overlap-threshold sensitivity sets")
+    ap.add_argument("--no-seg", action="store_true", help="skip the by-segment-length view (S 8,192 / 16,384 on 512 KB per doc)")
     ap.add_argument("--kl-ref", default=None, help="also report KL(ref || model) in bits per token on the main view (ref: an HF model dir)")
     ap.add_argument("--main-only", action="store_true", help="only the main view of the frozen sets (no position buckets, secondary sets or sensitivity)")
     ap.add_argument("--table", nargs="*", help="only print the stored results of these model names side by side")
@@ -423,6 +427,10 @@ def main():
     dev = torch.device("cuda")
     (RES / "heldout").mkdir(exist_ok=True)
     Q.set_qat(a.qat)
+    Q.STRIDE = a.stride
+    Q.QK_DIMS = [tuple(int(x) for x in r.split(":")) for r in a.qk_dims.split(",")] if a.qk_dims else None
+    sens = [] if a.no_sens else sens
+    segsets = {} if a.no_seg else segsets
     edges = torch.tensor(BUCKETS[1:-1], device=dev)
     model_embed = None
     if a.main_only:
@@ -495,7 +503,7 @@ def main():
             return dict(bpb=round(b / nb, 5), bpb_copies=round((b + 8 * cb) / nb, 5), bits_per_token=round(b / nt, 5), tokens=nt,
                         bytes=nb, copy_bytes=cb, docs=sum(r["docs"] for r in rs),
                         **(dict(kl_ref_bits_per_token=round(sum(r["kl"] for r in rs) / nt, 5)) if ref is not None else {}))
-        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
+        out = dict(model=str(path), name=name, **(dict(qat=a.qat) if a.qat else {}), **(dict(stride=a.stride) if a.stride else {}), **(dict(qk_dims=a.qk_dims) if a.qk_dims else {}), **(dict(keep=keep) if keep else {}), **(dict(kl_ref=a.kl_ref) if a.kl_ref else {}), layers=model.config["num_hidden_layers"], kv_heads=model.config["num_key_value_heads"],
                    evaluated=now(), seconds=round(time.time() - t0),
                    sets_file=str(SETS.relative_to(REPO)) if SETS.is_relative_to(REPO) else str(SETS), sets_sha1=hashlib.sha1(SETS.read_bytes()).hexdigest()[:12], sets={}, secondary={})
         for sname in sets["sets"]:
