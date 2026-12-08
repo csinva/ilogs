@@ -831,7 +831,7 @@ kernel void softmax_ch2(device const float* m [[buffer(0)]], device half* out [[
 kernel void softmax_ci2(device const int* m [[buffer(0)]], device half* out [[buffer(1)]],
                         device const long* exp_att [[buffer(2)]], constant long& R_ [[buffer(3)]], constant long& T_ [[buffer(4)]],
                         constant long& Sx_ [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
-                        constant long& S [[buffer(8)]], constant uint& nrows [[buffer(9)]],
+                        constant long& S [[buffer(8)]], constant uint& nrows [[buffer(9)]], constant int& TM [[buffer(10)]],
                         uint tg [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
                         uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int scs[4][1024];
@@ -863,7 +863,11 @@ kernel void softmax_ci2(device const int* m [[buffer(0)]], device half* out [[bu
     const long rr = divp(1L << 44, E);
     device half* ph = out + ((long)G * 2 * R + r) * Sx;
     device half* pl = ph + (long)R * Sx;
-    for (uint s = ln; s < Sx; s += 32) {
+    // gemm_pv (tiles of TM rows) reads this row only below its tile's key limit kz: write P up to there
+    const int r0 = ((int)r / TM) * TM, r1 = min(r0 + TM - 1, (int)R - 1);
+    const int tmax = (r0 / (int)T == r1 / (int)T) ? r1 % (int)T : (int)T - 1;
+    const uint lim = (uint)min((long)Sx, pos0 + tmax + 1);
+    for (uint s = ln; s < lim; s += 32) {
         long P = 0;
         if (s < nv) {
             long e;
@@ -2204,7 +2208,8 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
                                    threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
             P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev)
             nr = nb * 8 * R
-            L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
+            L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, PV_TILE[0], threads=(nr + 3) // 4 * 128,
+                          group_size=128)
             del m
             tm, tn, sgp = PV_TILE
             getattr(lib_t(), _PV_NAME[PV_TILE])(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T,

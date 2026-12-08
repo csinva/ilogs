@@ -38,7 +38,7 @@ for t0 in range(0, T, chunk):
                                      sq[b:b + nb], sk[b:b + nb], Sx, threads=[(n + sn_ - 1) // sn_ * 32 * ss_, (R + sm_ - 1) // sm_, nb * 8], group_size=[32 * ss_, 1, 1])
         tot["gemm_score_i8"] = tot.get("gemm_score_i8", 0) + chain(f)
         P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev); nr = nb * 8 * R
-        f = lambda: L.softmax_ci2(mm, P2, m.exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
+        f = lambda: L.softmax_ci2(mm, P2, m.exp_att, R, Tc, n, pos0 + t0, M, S, nr, MK.PV_TILE[0], threads=(nr + 3) // 4 * 128, group_size=128)
         tot["softmax_ci2"] = tot.get("softmax_ci2", 0) + chain(f)
         tm, tn, sgp = MK.PV_TILE
         f = lambda: getattr(LT, MK._PV_NAME[MK.PV_TILE])(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T, threads=[128 // tn * 32 * sgp, (R + tm - 1) // tm, nb * 8], group_size=[32 * sgp, 1, 1])
