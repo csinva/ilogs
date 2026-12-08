@@ -1,0 +1,40 @@
+{
+ "files": 327,
+ "compressed_bytes": 23951568,
+ "members": 327,
+ "raw_bytes": 23951568,
+ "binary_members": 4,
+ "ext": {
+  "json": 161,
+  "log": 160,
+  "current": 2,
+  "export": 2,
+  "journal": 2
+ },
+ "ext_bytes": {
+  "journal": 16777216,
+  "log": 4249889,
+  "json": 2774384,
+  "current": 139108,
+  "export": 10971
+ },
+ "largest_member": 8388608,
+ "sha1": {
+  "files": 327,
+  "sha1_of_sha1s": "c72c0b2bfd68c3e8a83a8cdd3ad00858e20fc960"
+ },
+ "sample_bytes": 2558432,
+ "sample_tokens": 1037820,
+ "bytes_per_token": 2.4651982039274634,
+ "est_tokens_raw": 9715879,
+ "overlap": {
+  "sample_fingerprints": 37004,
+  "hits": {
+   "report01:loghub:OpenSSH_2k.log": 13,
+   "heldout_syslog:cowrie_honeypot": 1,
+   "heldout_syslog:attackmate_robotdog": 26
+  },
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

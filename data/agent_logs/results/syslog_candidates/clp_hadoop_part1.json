@@ -1,0 +1,59 @@
+{
+ "files": 5,
+ "compressed_bytes": 21829713920,
+ "members": 560,
+ "raw_bytes": 460570101894,
+ "binary_members": 0,
+ "ext": {
+  "out": 40,
+  "2018-06-05": 10,
+  "2018-06-06": 10,
+  "2018-06-07": 10,
+  "2018-06-08": 10,
+  "2018-06-09": 10,
+  "2018-06-10": 10,
+  "2018-06-11": 10,
+  "2018-06-12": 10,
+  "2018-06-13": 10,
+  "2018-06-14": 10,
+  "2018-06-15": 10,
+  "2018-06-16": 10,
+  "2018-06-17": 10,
+  "2018-06-18": 10
+ },
+ "ext_bytes": {
+  "2018-06-08": 11844389964,
+  "2018-06-13": 11814208301,
+  "2018-06-10": 11793321697,
+  "2018-06-12": 11725795051,
+  "2018-06-07": 11606683195,
+  "2018-06-09": 11592005887,
+  "2018-06-14": 11549642034,
+  "2018-06-19": 11447458035,
+  "2018-06-06": 11429086495,
+  "2018-06-11": 11409907301,
+  "2018-06-28": 11379618799,
+  "2018-06-27": 11288861271,
+  "2018-07-03": 11157523067,
+  "2018-06-29": 11153654330,
+  "2018-07-08": 11127766270
+ },
+ "largest_member": 2325306166,
+ "sha1": {
+  "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker1.tar": "eae0c3b6493f9bb8d899eb6c55d910df3a187250",
+  "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker2.tar": "b77d6f3653e5587b9db66f3afd20397589942c02",
+  "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker3.tar": "41fb894bc00bddff2b27d268d88bc25b3cfea465",
+  "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker4.tar": "5ea385b59ebf33c437f12ce924d610dd7b79b8b0",
+  "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker5.tar": "c63735c54bd3a44adfa70c643e6faec386ca4530"
+ },
+ "sample_bytes": 30681304,
+ "sample_tokens": 13621169,
+ "bytes_per_token": 2.252472162998638,
+ "est_tokens_raw": 204473160405,
+ "overlap": {
+  "sample_fingerprints": 369491,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

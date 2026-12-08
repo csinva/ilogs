@@ -1,0 +1,30 @@
+{
+ "files": 29919,
+ "compressed_bytes": 15693341277,
+ "members": 158145,
+ "raw_bytes": 316439980346,
+ "binary_members": 0,
+ "ext": {
+  "txt": 158145
+ },
+ "ext_bytes": {
+  "txt": 316439980346
+ },
+ "largest_member": 1576101253,
+ "sha1": {
+  "files": 29919,
+  "sha1_of_sha1s": "3fc506a7b7c481c11bb65e81e811669eebfbad17"
+ },
+ "sample_bytes": 15253056,
+ "sample_tokens": 8673076,
+ "bytes_per_token": 1.7586673978182596,
+ "est_tokens_raw": 179931680509,
+ "overlap": {
+  "sample_fingerprints": 437649,
+  "hits": {
+   "heldout_syslog:logdx_ci": 9
+  },
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

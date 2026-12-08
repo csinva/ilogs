@@ -1,0 +1,28 @@
+{
+ "files": 2,
+ "compressed_bytes": 42508414,
+ "members": 2,
+ "raw_bytes": 343414853,
+ "binary_members": 0,
+ "ext": {
+  "(none)": 2
+ },
+ "ext_bytes": {
+  "(none)": 343414853
+ },
+ "largest_member": 172456884,
+ "sha1": {
+  "raw_syslog_candidates/clarknet_http/clarknet_access_log_Aug28.gz": "b7590285bf2e7ad64e9dd60e8625813e11a14802",
+  "raw_syslog_candidates/clarknet_http/clarknet_access_log_Sep4.gz": "db94d548b85aab9289e4dec7f46cef33191f5a63"
+ },
+ "sample_bytes": 524288,
+ "sample_tokens": 318324,
+ "bytes_per_token": 1.6470263002475465,
+ "est_tokens_raw": 208505992,
+ "overlap": {
+  "sample_fingerprints": 17838,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

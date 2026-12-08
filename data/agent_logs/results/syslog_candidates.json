@@ -1,0 +1,744 @@
+{
+ "audit": {
+  "clp_openstack": {
+   "url": "https://zenodo.org/records/7094972",
+   "licence": "CC-BY-4.0",
+   "evidence": "Zenodo record rights field (round 6 audit, catalog.R6)",
+   "gb_comp": 2.21,
+   "gb_raw": 33.0,
+   "kind": "OpenStack text logs, 24 h (nova, neutron, ... services)",
+   "realism": "real deployment run by YScope; one system, many services",
+   "overlap": "low: report 01 has no OpenStack file; not a heldout_syslog source",
+   "rec": "include",
+   "rank": 1
+  },
+  "clp_hadoop_part1": {
+   "url": "https://zenodo.org/records/7114847",
+   "licence": "CC-BY-4.0",
+   "evidence": "Zenodo record rights field (catalog.R6)",
+   "gb_comp": 21.8,
+   "gb_raw": 428.9,
+   "kind": "Hadoop / HDFS / YARN text logs of 5 data nodes (HiBench)",
+   "realism": "real cluster; few templates per daemon, very repetitive",
+   "overlap": "medium: same log type as the report 01 Loghub HDFS_2k file (HDFS DataNode); text overlap checked",
+   "rec": "include (capped)",
+   "rank": 3
+  },
+  "pkgforge_logs": {
+   "url": "https://huggingface.co/datasets/pkgforge/build-logs",
+   "licence": "MIT",
+   "evidence": "card tag license:mit on pkgforge/, pkgforge-cargo/, pkgforge-go/ build-logs",
+   "gb_comp": 15.7,
+   "gb_raw": null,
+   "kind": "CI package build logs (cargo, go, generic packages)",
+   "realism": "real builds of thousands of packages; compiler / package-manager output",
+   "overlap": "low: CI type also in logdx_ci (held out) and logchunks (training)",
+   "rec": "include",
+   "rank": 2
+  },
+  "cam_lds": {
+   "url": "https://zenodo.org/records/18390560",
+   "licence": "CC-BY-4.0",
+   "evidence": "Zenodo record: 'Creative Commons Attribution 4.0 International'",
+   "gb_comp": 7.4,
+   "gb_raw": null,
+   "kind": "Linux testbed logs: syslog, auth, Apache access / error, cron, apt, Docker, Puppet, mail, Nextcloud, FTP; Wazuh / Suricata alerts",
+   "realism": "simulated users and attacks on real services (AIT); many classic Linux log types",
+   "overlap": "medium: audit.log and AttackMate files are the held-out types of attackmate_robotdog (same AIT group): drop them",
+   "rec": "include (without audit / attackmate files; download 7.4 GB)",
+   "rank": 4
+  },
+  "multisource_openstack": {
+   "url": "https://zenodo.org/records/3549604",
+   "licence": "CC-BY-4.0",
+   "evidence": "Zenodo record: 'Creative Commons Attribution 4.0 International'",
+   "gb_comp": 0.65,
+   "gb_raw": null,
+   "kind": "OpenStack application logs + traces + metrics (TU Berlin, Nedelkoski et al.)",
+   "realism": "real OpenStack testbed with injected faults",
+   "overlap": "low",
+   "rec": "include (download 0.65 GB)",
+   "rank": 5
+  },
+  "witfoo_syslog": {
+   "url": "https://huggingface.co/datasets/witfoo/syslog-to-artifact",
+   "licence": "Apache-2.0",
+   "evidence": "card tag license:apache-2.0",
+   "gb_comp": 0.03,
+   "gb_raw": 0.03,
+   "kind": "syslog messages of 150+ device / product families (Cisco ASA, PAN, Windows, ...)",
+   "realism": "real-format messages, one per document; very diverse, small",
+   "overlap": "low",
+   "rec": "include (already tokenized)",
+   "rank": 6
+  },
+  "beats_fixtures": {
+   "url": "https://github.com/elastic/beats/tree/main/filebeat/module",
+   "licence": "Apache-2.0 (files outside x-pack/)",
+   "evidence": "LICENSE.txt: 'Outside of the \"x-pack\" folder, source code ... is licensed under the Apache License Version 2.0'",
+   "gb_comp": 0.009,
+   "gb_raw": 0.02,
+   "kind": "test log files of 20 Filebeat modules (apache, nginx, mysql, postgresql, redis, kafka, haproxy, iis, traefik, system syslog/auth, ...)",
+   "realism": "real sample lines collected by Elastic; very diverse, tiny",
+   "overlap": "medium: Elastic sample data, as elastic_examples_logs (held out); drop module auditd; overlap checked",
+   "rec": "include (tiny)",
+   "rank": 7
+  },
+  "nasa_http": {
+   "url": "https://ita.ee.lbl.gov/html/contrib/NASA-HTTP.html",
+   "licence": "redistribution grant (no SPDX licence); US government server",
+   "evidence": "ITA trace page: the traces 'may be freely redistributed'",
+   "gb_comp": 0.037,
+   "gb_raw": 0.37,
+   "kind": "Apache Common Log Format access logs, NASA KSC, Jul-Aug 1995",
+   "realism": "real; one format, 1995 URLs",
+   "overlap": "low (report 01 Apache_2k is an error log)",
+   "rec": "include (small; licence is a grant, not SPDX: confirm)",
+   "rank": 8
+  },
+  "clp_mongodb": {
+   "url": "https://zenodo.org/records/11075361",
+   "licence": "CC-BY-4.0",
+   "evidence": "Zenodo record rights field (catalog.R6)",
+   "gb_comp": 1.59,
+   "gb_raw": 64.8,
+   "kind": "MongoDB JSON server logs (YCSB workloads A-E)",
+   "realism": "real server, synthetic workload; JSON like the CLP JSON trio already in training",
+   "overlap": "low (heldout_json is MongoDB sample documents, not logs)",
+   "rec": "maybe (small cap)",
+   "rank": 9
+  },
+  "zeek_iscx2017": {
+   "url": "https://huggingface.co/datasets/Zenodo-ML/Zeek-Flows-ISCX-IDS-2017",
+   "licence": "CC-BY-4.0 (mirror of Zenodo 21469685); upstream CIC-IDS2017 has no licence text",
+   "evidence": "card: 'Original License: cc-by-4.0'; unb.ca/cic: data 'publicly available for researchers'",
+   "gb_comp": 0.11,
+   "gb_raw": 1.2,
+   "kind": "Zeek conn / http / dns / ssl logs from CIC-IDS2017 pcaps",
+   "realism": "real lab traffic; TSV, very repetitive (1.12M of 3.24M docs duplicate)",
+   "overlap": "low (Zeek also in held-out otrf_security)",
+   "rec": "maybe (upstream terms)",
+   "rank": 10
+  },
+  "splunk_attack_data": {
+   "url": "https://github.com/splunk/attack_data",
+   "licence": "Apache-2.0",
+   "evidence": "GitHub licence Apache-2.0; README 'Licensed under the Apache License, Version 2.0'",
+   "gb_comp": 9.0,
+   "gb_raw": null,
+   "kind": "Sysmon, Windows Security, CrowdStrike, cloud logs per ATT&CK technique (Git LFS)",
+   "realism": "real lab attack simulations; Windows-heavy",
+   "overlap": "medium: Windows / Sysmon also in held-out otrf_security",
+   "rec": "maybe (subset <= 2 GB)",
+   "rank": 11
+  },
+  "ctu_hornet65": {
+   "url": "https://zenodo.org/records/13920267",
+   "licence": "CC-BY-4.0",
+   "evidence": "Zenodo record rights field (catalog.R6)",
+   "gb_comp": 2.11,
+   "gb_raw": null,
+   "kind": "Zeek logs of 9 SSH honeypots, 65 days",
+   "realism": "real internet traffic; Zeek TSV only",
+   "overlap": "low-medium: honeypot type held out (but these are Zeek, not shell sessions)",
+   "rec": "maybe",
+   "rank": 12
+  },
+  "clarknet_http": {
+   "url": "https://ita.ee.lbl.gov/html/contrib/ClarkNet-HTTP.html",
+   "licence": "redistribution grant (no SPDX licence)",
+   "evidence": "ITA trace page: 'may be freely redistributed'",
+   "gb_comp": 0.042,
+   "gb_raw": 0.33,
+   "kind": "Common Log Format access logs of an ISP, Aug-Sep 1995",
+   "realism": "real; same format as NASA-HTTP",
+   "overlap": "low",
+   "rec": "maybe",
+   "rank": 13
+  },
+  "lanl_unified_2017": {
+   "url": "https://csr.lanl.gov/data/2017/",
+   "licence": "CC0-1.0",
+   "evidence": "page: 'Los Alamos National Laboratory has waived all copyright ...'",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "Windows host event logs (JSON, 90 days) + netflow (CSV)",
+   "realism": "real enterprise network, anonymised ids",
+   "overlap": "low",
+   "rec": "maybe (download form asks for an email and intended use: needs the user)",
+   "rank": 14
+  },
+  "lanl_cyber1_2015": {
+   "url": "https://csr.lanl.gov/data/cyber1/",
+   "licence": "CC0-1.0",
+   "evidence": "page: 'Los Alamos National Laboratory has waived all copyright'",
+   "gb_comp": 12.0,
+   "gb_raw": null,
+   "kind": "auth / process / flow / DNS events as CSV, 58 days",
+   "realism": "real but anonymised CSV tuples; little format diversity",
+   "overlap": "low",
+   "rec": "maybe (same download form)",
+   "rank": 15
+  },
+  "zanbil_access": {
+   "url": "https://doi.org/10.7910/DVN/3QBYB5",
+   "licence": "CC0-1.0",
+   "evidence": "Dataverse API latestVersion.license = 'CC0 1.0'",
+   "gb_comp": 0.27,
+   "gb_raw": 3.3,
+   "kind": "nginx access logs of an Iranian e-commerce site, Jan 2019",
+   "realism": "real; client IPs not anonymised (PII)",
+   "overlap": "low",
+   "rec": "maybe (guestbook download; real IPs)",
+   "rank": 16
+  },
+  "security_small": {
+   "url": "catalog.R6 (6 HF repos)",
+   "licence": "mixed: CC-BY-4.0 / Apache-2.0 / CC-BY-SA-4.0 / MIT per repo",
+   "evidence": "card tags per repo",
+   "gb_comp": 0.017,
+   "gb_raw": 0.07,
+   "kind": "Cowrie, CloudTrail, nginx attack logs, strace",
+   "realism": "small mix",
+   "overlap": "Cowrie = held-out honeypot type",
+   "rec": "exclude as is (only its permissive non-Cowrie repos could go in)",
+   "rank": 0
+  },
+  "synthetic_oss": {
+   "url": "local runs of Apache / BSD / PostgreSQL-licensed servers",
+   "licence": "our own output",
+   "evidence": "n/a",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "Hadoop / Spark / ZooKeeper / Kafka / Postgres / nginx / OpenSearch / kind k8s logs under test workloads",
+   "realism": "real software, synthetic workloads; few hundred templates per system; failures only if injected",
+   "overlap": "low",
+   "rec": "maybe later (2-4 days of work; see the report)",
+   "rank": 0
+  },
+  "loghub": {
+   "url": "https://github.com/logpai/loghub ; https://zenodo.org/records/8196385",
+   "licence": "research / academic only (Zenodo field says CC-BY-4.0, LICENSE file restricts)",
+   "evidence": "LICENSE: 'freely available for research or academic work'",
+   "gb_comp": 6.0,
+   "gb_raw": 77.0,
+   "kind": "16 systems (HDFS, BGL, Linux, Apache, OpenSSH, ...)",
+   "realism": "real",
+   "overlap": "high: report 01 benchmark (Apache_2k, HDFS_2k, Linux_2k, OpenSSH_2k)",
+   "rec": "exclude",
+   "rank": 0
+  },
+  "loghub_2": {
+   "url": "https://github.com/logpai/loghub-2.0",
+   "licence": "research / academic only",
+   "evidence": "LICENSE: 'freely available for research or academic work'",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "14 Loghub systems, labelled",
+   "realism": "real",
+   "overlap": "high (Loghub)",
+   "rec": "exclude",
+   "rank": 0
+  },
+  "loghub_hf_reuploads": {
+   "url": "e.g. huggingface.co/datasets/YvanCarre/Loghub_dataset (MIT tag), vaibhav2507/hdfs-logs, vaibhav2507/bgl-logs (Apache tag)",
+   "licence": "re-tagged copies of Loghub",
+   "evidence": "the uploader cannot relicense Loghub",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "Loghub HDFS / BGL",
+   "realism": "real",
+   "overlap": "high",
+   "rec": "exclude",
+   "rank": 0
+  },
+  "loghub_upstreams": {
+   "url": "usenix.org/cfdr-data (BGL, Thunderbird, Spirit, Liberty), usrc.lanl.gov (LANL HPC)",
+   "licence": "no licence",
+   "evidence": "CFDR: access for 'CFDR users', acknowledgement requested",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "HPC RAS / syslog",
+   "realism": "real",
+   "overlap": "high (Loghub sources)",
+   "rec": "exclude",
+   "rank": 0
+  },
+  "ait_lds": {
+   "url": "https://zenodo.org/records/4264796 ; https://zenodo.org/records/5789064",
+   "licence": "CC-BY-NC-SA-4.0",
+   "evidence": "Zenodo record rights field",
+   "gb_comp": 137.0,
+   "gb_raw": null,
+   "kind": "Apache, auth, syslog, audit, DNS, VPN, Suricata, exim",
+   "realism": "realistic testbed",
+   "overlap": "medium",
+   "rec": "exclude (non-commercial)",
+   "rank": 0
+  },
+  "ghalogs": {
+   "url": "https://zenodo.org/records/10154920",
+   "licence": "CC-BY-SA-4.0",
+   "evidence": "Zenodo record rights field",
+   "gb_comp": 143.0,
+   "gb_raw": null,
+   "kind": "GitHub Actions run logs, 513k runs",
+   "realism": "real CI",
+   "overlap": "low",
+   "rec": "exclude (share-alike; licenses.py PERMISSIVE has no cc-by-sa; logs of third-party repos)",
+   "rank": 0
+  },
+  "elastic_integrations": {
+   "url": "https://github.com/elastic/integrations",
+   "licence": "Elastic License 2.0",
+   "evidence": "GitHub licence NOASSERTION; repo LICENSE.txt is Elastic License 2.0",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "sample logs of hundreds of products",
+   "realism": "real samples",
+   "overlap": "medium",
+   "rec": "exclude (not permissive)",
+   "rank": 0
+  },
+  "vector_tests": {
+   "url": "https://github.com/vectordotdev/vector",
+   "licence": "MPL-2.0",
+   "evidence": "GitHub licence",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "test fixtures",
+   "realism": "-",
+   "overlap": "-",
+   "rec": "exclude (MPL not in PERMISSIVE)",
+   "rank": 0
+  },
+  "evtx_attack_samples": {
+   "url": "https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES",
+   "licence": "GPL-3.0",
+   "evidence": "GitHub licence",
+   "gb_comp": null,
+   "gb_raw": null,
+   "kind": "Windows EVTX",
+   "realism": "real",
+   "overlap": "medium",
+   "rec": "exclude",
+   "rank": 0
+  },
+  "synthetic_syslog_1b": {
+   "url": "https://huggingface.co/datasets/vulcansiem/synthetic-syslog-1B",
+   "licence": "MIT",
+   "evidence": "card license field",
+   "gb_comp": 14.9,
+   "gb_raw": null,
+   "kind": "programmatic RFC 5424 syslog (sshd, kernel, nginx, cron, sudo)",
+   "realism": "generator output: low realism, few templates",
+   "overlap": "low",
+   "rec": "exclude (low value)",
+   "rank": 0
+  },
+  "small_fixtures": {
+   "url": "open-telemetry/opentelemetry-collector-contrib (Apache-2.0), tstack/lnav (BSD-2-Clause), fluent/fluent-bit (Apache-2.0)",
+   "licence": "Apache-2.0 / BSD-2-Clause",
+   "evidence": "GitHub licences",
+   "gb_comp": 0.003,
+   "gb_raw": 0.003,
+   "kind": "receiver / parser test logs",
+   "realism": "real-format samples",
+   "overlap": "low",
+   "rec": "maybe (under 3 MB in all: negligible)",
+   "rank": 0
+  }
+ },
+ "measured": {
+  "beats_fixtures": {
+   "files": 327,
+   "compressed_bytes": 23951568,
+   "members": 327,
+   "raw_bytes": 23951568,
+   "binary_members": 4,
+   "ext": {
+    "json": 161,
+    "log": 160,
+    "current": 2,
+    "export": 2,
+    "journal": 2
+   },
+   "ext_bytes": {
+    "journal": 16777216,
+    "log": 4249889,
+    "json": 2774384,
+    "current": 139108,
+    "export": 10971
+   },
+   "largest_member": 8388608,
+   "sha1": {
+    "files": 327,
+    "sha1_of_sha1s": "c72c0b2bfd68c3e8a83a8cdd3ad00858e20fc960"
+   },
+   "sample_bytes": 2558432,
+   "sample_tokens": 1037820,
+   "bytes_per_token": 2.4651982039274634,
+   "est_tokens_raw": 9715879,
+   "overlap": {
+    "sample_fingerprints": 37004,
+    "hits": {
+     "report01:loghub:OpenSSH_2k.log": 13,
+     "heldout_syslog:cowrie_honeypot": 1,
+     "heldout_syslog:attackmate_robotdog": 26
+    },
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "clarknet_http": {
+   "files": 2,
+   "compressed_bytes": 42508414,
+   "members": 2,
+   "raw_bytes": 343414853,
+   "binary_members": 0,
+   "ext": {
+    "(none)": 2
+   },
+   "ext_bytes": {
+    "(none)": 343414853
+   },
+   "largest_member": 172456884,
+   "sha1": {
+    "raw_syslog_candidates/clarknet_http/clarknet_access_log_Aug28.gz": "b7590285bf2e7ad64e9dd60e8625813e11a14802",
+    "raw_syslog_candidates/clarknet_http/clarknet_access_log_Sep4.gz": "db94d548b85aab9289e4dec7f46cef33191f5a63"
+   },
+   "sample_bytes": 524288,
+   "sample_tokens": 318324,
+   "bytes_per_token": 1.6470263002475465,
+   "est_tokens_raw": 208505992,
+   "overlap": {
+    "sample_fingerprints": 17838,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "clp_hadoop_part1": {
+   "files": 5,
+   "compressed_bytes": 21829713920,
+   "members": 560,
+   "raw_bytes": 460570101894,
+   "binary_members": 0,
+   "ext": {
+    "out": 40,
+    "2018-06-05": 10,
+    "2018-06-06": 10,
+    "2018-06-07": 10,
+    "2018-06-08": 10,
+    "2018-06-09": 10,
+    "2018-06-10": 10,
+    "2018-06-11": 10,
+    "2018-06-12": 10,
+    "2018-06-13": 10,
+    "2018-06-14": 10,
+    "2018-06-15": 10,
+    "2018-06-16": 10,
+    "2018-06-17": 10,
+    "2018-06-18": 10
+   },
+   "ext_bytes": {
+    "2018-06-08": 11844389964,
+    "2018-06-13": 11814208301,
+    "2018-06-10": 11793321697,
+    "2018-06-12": 11725795051,
+    "2018-06-07": 11606683195,
+    "2018-06-09": 11592005887,
+    "2018-06-14": 11549642034,
+    "2018-06-19": 11447458035,
+    "2018-06-06": 11429086495,
+    "2018-06-11": 11409907301,
+    "2018-06-28": 11379618799,
+    "2018-06-27": 11288861271,
+    "2018-07-03": 11157523067,
+    "2018-06-29": 11153654330,
+    "2018-07-08": 11127766270
+   },
+   "largest_member": 2325306166,
+   "sha1": {
+    "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker1.tar": "eae0c3b6493f9bb8d899eb6c55d910df3a187250",
+    "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker2.tar": "b77d6f3653e5587b9db66f3afd20397589942c02",
+    "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker3.tar": "41fb894bc00bddff2b27d268d88bc25b3cfea465",
+    "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker4.tar": "5ea385b59ebf33c437f12ce924d610dd7b79b8b0",
+    "raw/clp_hadoop_part1/hadoop-14TB-cluster1-worker5.tar": "c63735c54bd3a44adfa70c643e6faec386ca4530"
+   },
+   "sample_bytes": 30681304,
+   "sample_tokens": 13621169,
+   "bytes_per_token": 2.252472162998638,
+   "est_tokens_raw": 204473160405,
+   "overlap": {
+    "sample_fingerprints": 369491,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "clp_mongodb": {
+   "files": 1,
+   "compressed_bytes": 1590845765,
+   "members": 260,
+   "raw_bytes": 69582861765,
+   "binary_members": 0,
+   "ext": {
+    "2023-03-22t0": 258,
+    "2023-03-22t1": 2
+   },
+   "ext_bytes": {
+    "2023-03-22t0": 69256421683,
+    "2023-03-22t1": 326440082
+   },
+   "largest_member": 268436521,
+   "sha1": {
+    "raw/clp_mongodb/mongodb.tar.gz": "7f6c840e3a819cb389dbc9411deb8bf4656feddf"
+   },
+   "sample_bytes": 33554432,
+   "sample_tokens": 12612098,
+   "bytes_per_token": 2.660495660595089,
+   "est_tokens_raw": 26154097071,
+   "overlap": {
+    "sample_fingerprints": 124424,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "clp_openstack": {
+   "files": 1,
+   "compressed_bytes": 2207004657,
+   "members": 809,
+   "raw_bytes": 35429810179,
+   "binary_members": 0,
+   "ext": {
+    "2016-05-08-0": 803,
+    "0bkpye": 1,
+    "rrg2kb": 1,
+    "ubf0lu": 1,
+    "yz25lu": 1,
+    "trqtb6": 1,
+    "ni3kze": 1
+   },
+   "ext_bytes": {
+    "2016-05-08-0": 35429810179,
+    "0bkpye": 0,
+    "rrg2kb": 0,
+    "ubf0lu": 0,
+    "yz25lu": 0,
+    "trqtb6": 0,
+    "ni3kze": 0
+   },
+   "largest_member": 13859601083,
+   "sha1": {
+    "raw/clp_openstack/openstack-24hr.tar.gz": "a9e0faa5ce6b9003bf037edb9f679b186c1d0952"
+   },
+   "sample_bytes": 26284344,
+   "sample_tokens": 11834234,
+   "bytes_per_token": 2.2210431194786247,
+   "est_tokens_raw": 15951878587,
+   "overlap": {
+    "sample_fingerprints": 304653,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "ctu_hornet65": {
+   "files": 9,
+   "compressed_bytes": 935651303,
+   "members": 128293,
+   "raw_bytes": 20592158405,
+   "binary_members": 0,
+   "ext": {
+    "log": 128268,
+    "html": 7,
+    "md": 7,
+    "yml": 4,
+    "cfg": 3,
+    "service": 1,
+    "socket": 1,
+    "(none)": 1,
+    "zeek": 1
+   },
+   "ext_bytes": {
+    "log": 20592051203,
+    "html": 49448,
+    "md": 43974,
+    "yml": 7637,
+    "zeek": 4423,
+    "cfg": 926,
+    "service": 363,
+    "(none)": 234,
+    "socket": 197
+   },
+   "largest_member": 32818444,
+   "sha1": {
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-1.zip": "93e919040da6f28941faad30238f7cbc7fc8e2e7",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-2.zip": "2f947e92509033878750d087fca03b6da639768e",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-3.zip": "9fafe0143e981f275f601c71950e1e3a90651db0",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-4.zip": "992b381e4c3fb85157b379af293d6d680c138505",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-6.zip": "ca356cfa22e6a022091f9c4655190232a1f8f462",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-7.zip": "4933e523f1349ddfdf68dcdcd75f5541078327da",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-8.zip": "1e36b7f42e5d3f734c97df58a58f0f44df399d0a",
+    "raw/ctu_hornet65/Honeypot-Cloud-DigitalOcean-Geo-9.zip": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+    "raw/ctu_hornet65/resources.zip": "c376cf585a730ad8751e40cdce40ce99a7393c4a"
+   },
+   "errors": [
+    "Honeypot-Cloud-DigitalOcean-Geo-9.zip: BadZipFile: File is not a zip file"
+   ],
+   "sample_bytes": 6239778,
+   "sample_tokens": 2628408,
+   "bytes_per_token": 2.373976186345499,
+   "est_tokens_raw": 8674121721,
+   "overlap": {
+    "sample_fingerprints": 77288,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "nasa_http": {
+   "files": 2,
+   "compressed_bytes": 37309988,
+   "members": 2,
+   "raw_bytes": 373056138,
+   "binary_members": 0,
+   "ext": {
+    "(none)": 2
+   },
+   "ext_bytes": {
+    "(none)": 373056138
+   },
+   "largest_member": 205242368,
+   "sha1": {
+    "raw_syslog_candidates/nasa_http/NASA_access_log_Aug95.gz": "cd5f51132ab7d2f0640b34f9b0c9d35e35e7edc7",
+    "raw_syslog_candidates/nasa_http/NASA_access_log_Jul95.gz": "bf8322a583be406d25cc5f08afda74132d8d1da8"
+   },
+   "sample_bytes": 524288,
+   "sample_tokens": 310277,
+   "bytes_per_token": 1.6897417468906815,
+   "est_tokens_raw": 220777014,
+   "overlap": {
+    "sample_fingerprints": 16699,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "pkgforge_logs": {
+   "files": 29919,
+   "compressed_bytes": 15693341277,
+   "members": 158145,
+   "raw_bytes": 316439980346,
+   "binary_members": 0,
+   "ext": {
+    "txt": 158145
+   },
+   "ext_bytes": {
+    "txt": 316439980346
+   },
+   "largest_member": 1576101253,
+   "sha1": {
+    "files": 29919,
+    "sha1_of_sha1s": "3fc506a7b7c481c11bb65e81e811669eebfbad17"
+   },
+   "sample_bytes": 15253056,
+   "sample_tokens": 8673076,
+   "bytes_per_token": 1.7586673978182596,
+   "est_tokens_raw": 179931680509,
+   "overlap": {
+    "sample_fingerprints": 437649,
+    "hits": {
+     "heldout_syslog:logdx_ci": 9
+    },
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "security_small": {
+   "tokenized": true,
+   "shards": 1,
+   "docs": 35531,
+   "train_tokens": 36104286,
+   "minified_bytes": 73291268,
+   "raw_bytes": 73789554,
+   "bytes_per_token": 1.9946654169265756,
+   "overlap": {
+    "sample_fingerprints": 448110,
+    "hits": {
+     "report01:code_long:code_numpy.py.txt": 2,
+     "heldout_syslog:cowrie_honeypot": 3,
+     "heldout_syslog:otrf_security": 1,
+     "heldout_syslog:attackmate_robotdog": 1
+    },
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "witfoo_syslog": {
+   "tokenized": true,
+   "shards": 1,
+   "docs": 155304,
+   "train_tokens": 127377041,
+   "minified_bytes": 336229465,
+   "raw_bytes": 337005985,
+   "bytes_per_token": 2.5669581835334276,
+   "overlap": {
+    "sample_fingerprints": 247147,
+    "hits": {
+     "heldout_syslog:cowrie_honeypot": 1,
+     "heldout_syslog:otrf_security": 41,
+     "heldout_syslog:attackmate_robotdog": 1,
+     "heldout_syslog:elastic_examples_logs": 1
+    },
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  },
+  "zeek_iscx2017": {
+   "tokenized": true,
+   "shards": 3,
+   "docs": 3239594,
+   "train_tokens": 845340340,
+   "minified_bytes": 1867493939,
+   "raw_bytes": 2052150797,
+   "bytes_per_token": 2.198347028840416,
+   "overlap": {
+    "sample_fingerprints": 395273,
+    "hits": {},
+    "targets": 88,
+    "note": "shared sampled 32-token windows (no boilerplate exemption)"
+   }
+  }
+ },
+ "mix": {
+  "heal_tokens": 4000000000.0,
+  "syslog_share_now": 0.1,
+  "syslog_share_proposed": 0.14,
+  "per_source_now": 30769230.769230768,
+  "per_source_proposed": 26666666.666666668,
+  "proposed_sources": [
+   "clp_openstack",
+   "pkgforge_logs",
+   "clp_hadoop_part1",
+   "cam_lds",
+   "multisource_openstack",
+   "witfoo_syslog",
+   "beats_fixtures",
+   "nasa_http"
+  ],
+  "est_tokens": {
+   "clp_openstack": 15951878587,
+   "pkgforge_logs": 179931680509,
+   "clp_hadoop_part1": 204473160405,
+   "cam_lds": null,
+   "multisource_openstack": null,
+   "witfoo_syslog": 127377041,
+   "beats_fixtures": 9715879,
+   "nasa_http": 220777014
+  },
+  "new_sources_tokens_in_heal": 196382545.6666667
+ }
+}

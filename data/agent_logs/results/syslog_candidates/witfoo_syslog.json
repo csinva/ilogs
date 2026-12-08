@@ -1,0 +1,20 @@
+{
+ "tokenized": true,
+ "shards": 1,
+ "docs": 155304,
+ "train_tokens": 127377041,
+ "minified_bytes": 336229465,
+ "raw_bytes": 337005985,
+ "bytes_per_token": 2.5669581835334276,
+ "overlap": {
+  "sample_fingerprints": 247147,
+  "hits": {
+   "heldout_syslog:cowrie_honeypot": 1,
+   "heldout_syslog:otrf_security": 41,
+   "heldout_syslog:attackmate_robotdog": 1,
+   "heldout_syslog:elastic_examples_logs": 1
+  },
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}
