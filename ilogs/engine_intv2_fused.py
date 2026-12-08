@@ -208,3 +208,58 @@ class IntV2Fast(IntV2Step):
             _silureq[(M,)](gu, self.sig32, d8, rs, rs0, N=3072, BLOCK=4096)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+
+@triton.jit
+def _ihead(XH, XL, WH, WL, MQ, SH, OUT, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    """logits[M, N] int32 = (X . W^T * m + half) >> sh with X, W int16 values split as v = (v >> 6) * 64 + (v & 63) into int8
+    halves: four int8 dots per tile, combined exactly in int32 (|X . W| <= 2^24)."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, BK)
+    hh = tl.zeros([BM, BN], tl.int32)
+    hl = tl.zeros([BM, BN], tl.int32)
+    ll = tl.zeros([BM, BN], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        am = (rm[:, None] < M) & (kk[None, :] < K)
+        wm = (rn[:, None] < N) & (kk[None, :] < K)
+        xh = tl.load(XH + rm[:, None] * K + kk[None, :], mask=am, other=0)
+        xl = tl.load(XL + rm[:, None] * K + kk[None, :], mask=am, other=0)
+        wh = tl.load(WH + rn[:, None] * K + kk[None, :], mask=wm, other=0)
+        wl = tl.load(WL + rn[:, None] * K + kk[None, :], mask=wm, other=0)
+        hh = tl.dot(xh, tl.trans(wh), hh, out_dtype=tl.int32)
+        hl = tl.dot(xh, tl.trans(wl), hl, out_dtype=tl.int32)
+        hl = tl.dot(xl, tl.trans(wh), hl, out_dtype=tl.int32)
+        ll = tl.dot(xl, tl.trans(wl), ll, out_dtype=tl.int32)
+    acc = hh.to(tl.int64) * 4096 + hl.to(tl.int64) * 64 + ll.to(tl.int64)
+    mq = tl.load(MQ + rn, mask=rn < N, other=0)
+    sh = tl.load(SH + rn, mask=rn < N, other=1)
+    half = tl.full(sh.shape, 1, tl.int64) << (sh - 1)
+    y = (acc * mq[None, :] + half[None, :]) >> sh[None, :]
+    tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=(rm[:, None] < M) & (rn[None, :] < N))
+
+
+def _split8(v):
+    return (v >> 6).to(torch.int8).contiguous(), (v & 63).to(torch.int8).contiguous()
+
+
+def head_init(m):
+    """Adds the split head weights to an IntV2 model on CUDA."""
+    w = m.head_w.to(torch.int64)
+    m.head_wh, m.head_wl = _split8(w)
+    m.head_m64, m.head_sh64 = m.head_m.to(torch.int64).contiguous(), m.head_sh.to(torch.int64).contiguous()
+
+
+def head_logits(m, x, out=None, cfg=(32, 128, 64)):
+    """x int64 [R, 1024] (forward output rows) -> int32 [R, V] logits, equal to IntV2.logits."""
+    from .finetune.intv2_ref import l2n, T_HEAD
+    X = l2n(x, T_HEAD)
+    xh, xl = _split8(X)
+    R, V = X.shape[0], m.head_wh.shape[0]
+    y = torch.empty(R, V, dtype=torch.int32, device=x.device) if out is None else out
+    BM, BN, BK = cfg
+    _ihead[(triton.cdiv(R, BM), triton.cdiv(V, BN))](xh, xl, m.head_wh, m.head_wl, m.head_m64, m.head_sh64, y, R, V, 1024,
+                                                      BM=BM, BN=BN, BK=BK, num_warps=4)
+    return y

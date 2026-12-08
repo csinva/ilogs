@@ -59,9 +59,32 @@ def step_check(cls="step"):
     return ok
 
 
-if __name__ == "__main__" and len(sys.argv) > 1:
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in ("step", "fast"):
     step_check(sys.argv[1])
 
 
 if __name__ == "__main__" and len(sys.argv) == 1:
     main()
+
+
+def head_check():
+    """The split-int8 LM head (engine_intv2_fused.head_logits) against the reference logits hash, and its time."""
+    from ilogs.engine_intv2_fused import head_init, head_logits
+    from ilogs.finetune.intv2_ref import sha
+    V = json.load(open(ROOT / "data/agent_logs/results/v11/int_v2_test_vector.json"))
+    m = IntV2Cuda(V["model"])
+    head_init(m)
+    x = m.forward(torch.tensor(V["short"]["tokens"], device="cuda")).reshape(-1, 1024)
+    lg = head_logits(m, x)
+    ok = sha(lg, "<i4") == (V["short"].get("cuda") or V["short"]["cpu"])["logits"]
+    xs = x[torch.randint(0, x.shape[0], (130,))]
+    for _ in range(3): head_logits(m, xs)
+    torch.cuda.synchronize(); t0 = time.time()
+    for _ in range(20): head_logits(m, xs)
+    torch.cuda.synchronize(); th = (time.time() - t0) / 20
+    torch.cuda.synchronize(); t0 = time.time(); m.logits(xs); torch.cuda.synchronize(); tr = time.time() - t0
+    print("head logits equal:", ok, "head ms (130 rows):", round(1000 * th, 3), "reference fp64 ms:", round(1000 * tr, 1), flush=True)
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "head":
+    head_check()
