@@ -1,0 +1,68 @@
+{
+ "set": "loghub-10k",
+ "machine": "linux",
+ "device": "cuda",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "unzip_batch": 512,
+   "attn": "f64",
+   "bytes": 40000,
+   "compressed": 5538,
+   "ratio": 7.222824124232575,
+   "tokens": 19900,
+   "zip_s": 2.302847385406494,
+   "unzip_s": 29.75507616996765,
+   "roundtrip": true,
+   "sha256": "bee5f2920cf30a2b72f05aa7d0187eadd59cb6a423b76ca2d54f86c346bd5983",
+   "files": [
+    {
+     "file": "Apache_2k.log",
+     "bytes": 10000,
+     "compressed": 1005,
+     "tokens": 4627,
+     "sha256": "863cc8b826d56b3e46f7b1e1980d4a766a3deeeb9c356cee3e056e6164c343f1",
+     "roundtrip": true
+    },
+    {
+     "file": "HDFS_2k.log",
+     "bytes": 10000,
+     "compressed": 2327,
+     "tokens": 5603,
+     "sha256": "f9bb7c1c1217ad38e99a5945f1fae5e1dea15b468940bd01000d432aa292b1e6",
+     "roundtrip": true
+    },
+    {
+     "file": "Linux_2k.log",
+     "bytes": 10000,
+     "compressed": 1133,
+     "tokens": 4726,
+     "sha256": "8b8ae7e89811b6878d19cc553b2aba605fa5126883cf6bcfa391756b9f5249a3",
+     "roundtrip": true
+    },
+    {
+     "file": "OpenSSH_2k.log",
+     "bytes": 10000,
+     "compressed": 1073,
+     "tokens": 4944,
+     "sha256": "34f97c822279016bd0cdc35ecc502767931722d6b5fd690425e6d630e4bfa463",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-32",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 8,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cuda",
+    "date": "2026-12-07 23:57 ET",
+    "commit": null,
+    "gpu": "NVIDIA H100 80GB HBM3"
+   }
+  }
+ }
+}

@@ -11,6 +11,7 @@ import glob, html, json, math, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RES = os.path.join(HERE, "results")
+BENCH = os.path.join(RES, "bench")
 OUT = os.path.join(ROOT, "reports", "03_xcompatibility.html")
 E = html.escape
 SETS = ["loghub-10k", "swe_chat-10k", "pairlogs-10k", "enwik8-10k"]
@@ -35,7 +36,7 @@ def jload(p):
 def load():
     b = {}
     for d, _ in DEVS:
-        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6", d + "_v7", d + "_v8", d + "_v9"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
+        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6", d + "_v7", d + "_v8", d + "_v9", d + "_v10"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
             dd = os.path.join(RES, "bench", key)
             b[key] = dict(env=jload(os.path.join(dd, "env.json")), cross=jload(os.path.join(dd, "cross.json")) or {},
                           sets={s: jload(os.path.join(dd, f"{s}.json")) for s in SETS})
@@ -51,8 +52,8 @@ def load():
 
 
 def latest(b, d):
-    """The newest tagged rerun of machine d with results (v9 down to v2), or None."""
-    for t in ("_v9", "_v8", "_v7", "_v6", "_v5", "_v4", "_v3", "_v2"):
+    """The newest tagged rerun of machine d with results (v10 down to v2), or None."""
+    for t in ("_v10", "_v9", "_v8", "_v7", "_v6", "_v5", "_v4", "_v3", "_v2"):
         if any(b[d + t]["sets"].values()):
             return d + t
     return None
@@ -318,9 +319,32 @@ def fig_b64(sp):
     return "".join(o)
 
 
+def _payload(path):
+    """The coded streams of a container (everything after the header) in format v1 or v2, or None."""
+    try:
+        blob = open(path, "rb").read()
+    except OSError:
+        return None
+    i = 12 + (4 if blob[:4] == b"ILX2" else 0)
+    for _ in range(3 if blob[:4] == b"ILX2" else 2):
+        while blob[i] & 0x80:
+            i += 1
+        i += 1
+    return blob[i + (8 if blob[:4] == b"ILX2" else 0):]
+
+
+def same_payload(b, d1, d2, s, S):
+    """True if the two runs' containers code the same streams (byte-identical apart from the format v2 header)."""
+    r = row(b, d2, s, S)
+    fs = [f["file"] for f in (r or {}).get("files", [])]
+    ps = [(_payload(os.path.join(BENCH, d1, "ilx", s, f"S{S}", f + ".ilx")),
+           _payload(os.path.join(BENCH, d2, "ilx", s, f"S{S}", f + ".ilx"))) for f in fs]
+    return bool(ps) and all(x is not None and x == y for x, y in ps)
+
+
 def tab_latest(b):
     """Times of each machine's newest rerun (Sec. 3.4) against its first run."""
-    rows, n_same, n = [], 0, 0
+    rows, n_same, n, n_v2 = [], 0, 0, 0
     devs = [(d, name) for d, name in DEVS if latest(b, d)]
     if not devs:
         return ""
@@ -333,21 +357,25 @@ def tab_latest(b):
                 if not r:
                     c.append("<td class=note>-</td><td class=note>-</td>")
                     continue
-                n += 1
+                n += r1 is not None
                 same = r1 is not None and r1["sha256"] == r["sha256"]
-                n_same += same
+                v2 = not same and r1 is not None and same_payload(b, d, latest(b, d), s, S)
+                n_v2 += v2
+                n_same += same or v2
                 c.append(f"<td>{tm(r['zip_s'])}{dd(r['zip_s'], r1['zip_s'], '{:+.0f}', True) if r1 else ''}</td>"
                          f"<td title='{r['tokens'] / r['unzip_s']:.0f} tokens/s; bytes {'identical to' if same else 'DIFFERENT from'} the first run'>"
                          f"{tm(r['unzip_s'])}{dd(r['unzip_s'], r1['unzip_s'], '{:+.0f}', True) if r1 else ''}"
-                         f"{'' if same else ' <b class=neg>bytes differ</b>'}</td>")
+                         f"{'' if same or v2 or r1 is None else ' <b class=neg>bytes differ</b>'}</td>")
             env = next((r.get("env", {}) for s in SETS for S in SS if (r := row(b, latest(b, d), s, S))), {})
-            rows.append(f"<tr><td>{name} <span class=note>{latest(b, d)[-2:]}, {E(str(env.get('commit', '')))}</span></td>{''.join(c)}</tr>")
+            rows.append(f"<tr><td>{name} <span class=note>{latest(b, d).rsplit('_', 1)[-1]}{', ' + E(str(env['commit'])) if env.get('commit') else ''}</span></td>{''.join(c)}</tr>")
     return ("<div class=wide><table id=tab-8><caption><b>Table 8.</b> Zip and unzip wall time in seconds after the speed changes of "
             "<a href=#fig-2>Fig. 2</a> (fused integer kernels on MPS and CPU, half-precision matmuls on MPS, vectorized decoder, unzip batch up to 512 segments from v9 on, 128 before), "
             "newest rerun per machine (tag and commit next to the name), same protocol as <a href=#tab-6>Table 6</a>. In parentheses: the "
             "change against the first run on the same machine "
-            f"(blue = faster). The compressed files are identical to the first run's in {n_same} of {n} runs (hover an unzip cell for "
-            "tokens/s).</caption><tr><th rowspan=2>machine</th>" + "".join(f"<th colspan=2>{SET_NAME[s]}</th>" for s in SETS)
+            f"(blue = faster). The coded streams are identical to the first run's in {n_same} of {n} runs"
+            + (f" ({n_v2} of them in format v2, whose header is 14 bytes longer: the bytes after the header are the same)" if n_v2 else "")
+            + ". Hover an unzip cell for "
+            "tokens/s.</caption><tr><th rowspan=2>machine</th>" + "".join(f"<th colspan=2>{SET_NAME[s]}</th>" for s in SETS)
             + "</tr><tr>" + "<th>zip</th><th>unzip</th>" * len(SETS) + "</tr>" + "".join(rows) + "</table></div>")
 
 

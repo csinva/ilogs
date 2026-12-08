@@ -120,56 +120,81 @@ RISKS = [
     # (rank, risk, severity, likelihood, evidence, status, fix)
     ("No checksum of the original bytes in the container: any divergence decodes to wrong bytes with exit code 0",
      "silent", "certain if anything below fires", "<code>xzip.py:185-214</code>; Table 2 (every fault silent)",
-     "open", "format v2: sha256 (or xxh64) and length of the original, verified on unzip; needs a decision (changes every container and ratio by about 12 bytes per file)"),
+     "fixed 09769a4: format v2 (ILX2) stores the original's length and sha256[:8]; unzip raises on a mismatch (Table 6)", "+14 bytes per file"),
     ("Truncated or damaged container accepted: short reads are not checked, the decoder reads zeros past the end",
      "silent", "medium (partial copies, downloads)", "<code>xzip._parse</code>; Table 2 truncation and bit flip",
-     "open", "check every stream length, reject trailing bytes; the checksum above catches the rest"),
+     "fixed 09769a4: strict reader (short reads, bad varints, trailing bytes raise) + the checksum (Table 6)", "&ndash;"),
     ("Half-precision matmuls on the GPU matrix units assume fp16 &times; fp16 products accumulated in fp32 (products up to 2<sup>22</sup>)",
      "silent", "unknown on M1-M4 / other macOS", "<code>mps_kernels.py</code> gemm_hs* (Metal 4 <code>matmul2d</code>); tested only on the M5 Max",
-     "partly: exact on the M5 Max (test_kernels, Tables 1, 3)", "known-answer GEMM test at load at the 2<sup>24</sup> bound; on failure fall back to the fp32 path (Table 3: same bits)"),
+     "mitigated 09769a4: the self-check runs every GEMM variant against reference logits before coding and falls back to fp32 matmuls on a mismatch (Table 6)", "run on M1-M4 when available"),
     ("TF32 switched back on for CUDA after the model was built (another library calls set_float32_matmul_precision('high'), or the cuBLAS override env var)",
      "silent", "medium on shared Linux code", "was set once in <code>IntModel.__init__</code>",
-     "fixed 86d3d48: pinned off every forward; the override env var and autocast raise", "&ndash;"),
+     "fixed 86d3d48: pinned off every forward; the override env var and autocast raise. Confirmed on the H100: unpinned TF32 changes the logits (Table 5)", "&ndash;"),
     ("Model file: the header's 8-byte model hash comes from the sidecar <code>.sha256</code> text, not the model bytes; the hash is not verified by default",
      "silent", "low-medium (re-downloads, edits)", "<code>xzip._sha8</code>, <code>IntModel(verify_sha=False)</code>",
-     "open", "hash the model on first load (cache by size and mtime) and compare with a constant in the code"),
+     "fixed 09769a4: sha256 of the model bytes (cached by size / mtime) must equal the constant in xzip.py", "&ndash;"),
     ("Tokenizer: tokenizer.json is not hashed and the tokenizers library is not pinned; decode trusts it to map tokens to the same bytes",
-     "silent", "low-medium", "<code>xzip.tokenizer()</code>", "zip side only (zip checks its own round trip)",
-     "store a tokenizer hash in the container; decode bytes from a shipped token-to-bytes table"),
+     "silent", "low-medium", "<code>xzip.tokenizer()</code>", "fixed 09769a4: tokenizer.json hash in the container; decoded bytes checksummed (tokenizers 0.19.1 and 0.23.x give the same bytes, Table 5)",
+     "&ndash;"),
     ("Decode-attention row counters (attn_decode_nh) left non-zero by an aborted launch",
      "silent", "low", "Table 2: wrong bytes from byte 7,806 / 759", "fixed 86d3d48 (reset before every unzip batch)", "&ndash;"),
     ("Cross-threadgroup visibility in attn_decode_nh relies on a device-scope fence; proven only on the M5 Max",
      "silent", "unknown off the M5", "stress probe (probes/nh_stress.py): 0 mismatches in 12.1M rows on the M5 Max",
-     "opt-out <code>XPLAT_ATTN_NH=0</code> (Table 3: same bits)", "run the stress probe as part of a load-time self-check, or default off on unknown chips"),
+     "mitigated: the self-check decodes at 1-300 rows through this kernel (a leaked counter is caught, Table 6); opt-out <code>XPLAT_ATTN_NH=0</code>", "a longer race probe on new chips"),
     ("Encoder (prefill) and decoder (one-token steps) run different kernels; kernel variants depend on batch size, which depends on free memory",
      "silent if any variant were inexact", "low per variant", "tile / split rules in <code>mps_kernels._gemm_h</code>; <code>xzip.kv_batch</code>",
-     "tests: prefill == decode, batch invariance, batch 1 / 7 / 512 (Table 2)", "add decode tests above 256 rows"),
+     "mitigated 09769a4: the self-check covers B = 1, 17, 40, 70, 300 (decode and prefill) and long context; an injected fault only above 256 rows is caught (Table 6)", "&ndash;"),
     ("Simdgroup width 32 is assumed; an Intel Mac with an AMD GPU also reports MPS",
-     "silent", "low", "<code>mps_kernels</code>: <code>s += 32</code>, <code>red[NT / 32]</code>", "open",
-     "enable the Metal kernels only on arm64 Macs"),
+     "silent", "low", "<code>mps_kernels</code>: <code>s += 32</code>, <code>red[NT / 32]</code>", "fixed 09769a4: Metal kernels only on arm64",
+     "&ndash;"),
     ("Older macOS / torch: the Metal source fails to compile, or Metal 4 tensor ops are missing",
      "loud (error) or slower", "medium on macOS before 26", "<code>mps_kernels.lib()</code>, <code>lib_t()</code>",
-     "falls back to exact paths (Table 3)", "print the active path once"),
-    ("Torch-op fallback on MPS (no Metal kernels) uses int64 cumsum / sum / gather on MPS; old macOS int64 bugs unverified",
-     "silent on old macOS, else slower", "low", "<code>intops.py</code>", "selftest exists but is not run by zip / unzip",
-     "run intops.selftest at load"),
+     "fixed 51acefb: Metal only when the source compiles (torch 2.5.1 crashed before); the self-check names the path that runs", "&ndash;"),
+    ("Torch-op fallback on MPS (no Metal kernels) relies on torch's int64 ops on MPS",
+     "silent on old torch, else slower", "confirmed: torch 2.5.1", "torch 2.5.1 MPS shifts permuted int64 tensors wrongly (Table 5)", "fixed 51acefb: intops.selftest tests strided views and runs in every self-check; MPS is rejected, the CPU path is used",
+     "&ndash;"),
 ]
 
 
 def tab_risks():
     tr = []
     for i, (risk, sev, lik, ev, status, fix) in enumerate(RISKS, 1):
-        cls = "neg" if sev.startswith("silent") and not status.startswith("fixed") else ("pos" if status.startswith("fixed") else "")
+        cls = "neg" if sev.startswith("silent") and not status.startswith(("fixed", "mitigated")) else ("pos" if status.startswith(("fixed", "mitigated")) else "")
         tr.append(f"<tr><td>{i}</td><td>{risk}</td><td class={cls}>{sev}</td><td>{lik}</td><td>{ev}</td><td>{status}</td><td>{fix}</td></tr>")
     return ("<div class=wide><table id=tab-4><caption><b>Table 4.</b> Ways the output could differ on someone else's machine, "
             "ranked (audit of the code by Fable, read-only; every row checked against the code by hand, rows 1, 2, 4 and 7 "
-            "also by experiment in Table 2). <i>Silent</i>: wrong output without an error. Red: silent and still open.</caption>"
+            "also by experiment in Tables 2, 5 and 6). <i>Silent</i>: wrong output without an error. Blue: fixed or mitigated (commit); red: silent and still open.</caption>"
             "<tr><th>#</th><th>risk</th><th>severity</th><th>likelihood</th><th>evidence</th><th>status</th><th>fix</th></tr>"
             + "".join(tr) + "</table></div>")
 
 
+def tab_matrix(x):
+    tr = "".join(f"<tr><td>{E(r['machine'])}</td><td>{E(r['torch'])}</td><td>{E(r['tokenizers'])}</td><td>{E(r['requested'])}</td>"
+                 f"<td>{E(r['path'])}</td><td>{r['selfcheck_s']:.1f}</td><td>{E(r['identical'])}</td><td>{E(r['decodes_mac'])}</td>"
+                 f"<td>{E(r['note'])}</td></tr>" for r in x["rows"])
+    return ("<div class=wide><table id=tab-5><caption><b>Table 5.</b> Format v2 and the self-check on other machines and "
+            "library versions. <i>Path</i>: what the self-check accepted (the loader falls back when a faster path fails). "
+            "<i>Identical</i>: the containers this machine writes are byte-identical to the Mac GPU's (4 bench sets at S = "
+            "256 tokens, or a 6 KB test file); <i>decodes Mac</i>: it decodes the Mac's containers to the original bytes "
+            "(checksum verified). Data: <code>xplat/results/determinism_matrix.json</code>, "
+            "<code>xplat/results/bench/*_v10/</code>.</caption><tr><th>machine</th><th>torch</th><th>tokenizers</th>"
+            "<th>asked for</th><th>path</th><th>self-check (s, once)</th><th>identical</th><th>decodes Mac</th>"
+            "<th>note</th></tr>" + tr + "</table></div>")
+
+
+def tab_faults6(x):
+    a = "".join(f"<tr><td>{E(f)}</td><td class=pos>{E(c)}</td></tr>" for f, c in x["selfcheck_faults"])
+    b = "".join(f"<tr><td>{E(t.split(':')[0])}</td><td class=pos>{E(t.split(':', 1)[1].strip())}</td></tr>" for t in x["container_faults_v2"])
+    return ("<div class=wide><table id=tab-6><caption><b>Table 6.</b> What is caught now. Top: computation faults injected "
+            "into the model on the Mac GPU (or real ones: TF32 on the H100, torch 2.5.1 on MPS) against the self-check "
+            "(<code>xplat/test_selfcheck.py</code>). Bottom: damaged containers in format v2, which used to decode to wrong "
+            "bytes silently (Table 2).</caption><tr><th>fault</th><th>result</th></tr>" + a
+            + "<tr><th>container fault (format v2)</th><th>result</th></tr>" + b + "</table></div>")
+
+
 def render():
     d = jload(os.path.join(RES, "determinism_mac.json")) or {}
+    x = jload(os.path.join(RES, "determinism_matrix.json")) or {"rows": [], "selfcheck_faults": [], "container_faults_v2": []}
     runs = bench_identity()
     tz = time.strftime("%Y-%m-%d %H:%M", time.localtime())
     n_silent = sum(1 for k in ("perturb_down_w_l27", "perturb_exp_att", "truncate_10", "bitflip_mid", "counter_leak_before_fix")
@@ -179,15 +204,20 @@ def render():
         "integers whose every partial sum stays below 2<sup>24</sup>, so the order of the additions (threads, tiles, split-K, "
         "GPU model) cannot change a bit. That holds in every test so far: identical compressed files from the Mac GPU, Mac "
         "CPU, Linux CPU and an H100 (<a href=#tab-1>Table 1</a>), the same hashes on every code path of the Mac GPU, at any "
-        f"batch size and with 3 processes sharing the GPU (<a href=#tab-3>Table 3</a>). <b>The gap is detection</b>: in "
+        "batch size and with 3 processes sharing the GPU (<a href=#tab-3>Table 3</a>). The gap was detection: in "
         f"{n_silent} of {n_silent} fault experiments (one model integer +1, a truncated file, one flipped bit, a leaked "
-        "counter) the decoder returned wrong bytes with no error (<a href=#tab-2>Table 2</a>), because the container has no "
-        "checksum of the original. Two silent risks are fixed (commit 86d3d48: counters reset per batch; TF32 and autocast "
-        "pinned or refused on every call); the checksum needs a format change, which is the main recommendation "
-        f"(<a href=#sec-5>Sec. 5</a>). Generated {tz}.")
+        "counter) the decoder returned wrong bytes with no error (<a href=#tab-2>Table 2</a>). <b>Now (Sec. 6)</b>: format v2 "
+        "stores a checksum of the original and unzip raises on any mismatch; before its first zip or unzip, every process "
+        "runs a cached known-answer self-check of its model path (every kernel variant, 4-23 s once per setup) and falls "
+        "back to a slower exact path when a fast one is wrong (<a href=#tab-6>Table 6</a>). On other machines and library "
+        "versions (<a href=#tab-5>Table 5</a>) this found a real fault: torch 2.5.1 computes int64 shifts of permuted "
+        "tensors wrongly on the Mac GPU, so the self-check rejects that path and the CPU writes the same bytes as everywhere "
+        "else; on the H100, TF32 (if another library turns it on) would also change the logits, and is now pinned off. "
+        "Every machine tested (Mac GPU and CPU on torch 2.15 and 2.5.1, H100, Linux CPU) writes byte-identical containers "
+        f"and decodes the others'. Generated {tz}.")
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>03b. GPU determinism of the bit-exact compressor</title><link rel=stylesheet href="theme.css">
-<style>.wide{{overflow-x:auto}} td.pos{{color:var(--accent)}} td.neg,b.neg{{color:var(--bad)}} span.note,td.note{{color:var(--text-3);font-size:.7rem}} #tab-2 td,#tab-3 td,#tab-4 td,#tab-1 td:first-child{{text-align:left;vertical-align:top}}</style></head><body>
+<style>.wide{{overflow-x:auto}} td.pos{{color:var(--accent)}} td.neg,b.neg{{color:var(--bad)}} span.note,td.note{{color:var(--text-3);font-size:.7rem}} #tab-2 td,#tab-3 td,#tab-4 td,#tab-5 td,#tab-6 td,#tab-1 td:first-child{{text-align:left;vertical-align:top}} #tab-4 th,#tab-5 th,#tab-6 th{{text-align:left;vertical-align:bottom}} #tab-5 td:nth-child(2){{white-space:nowrap}} #tab-5 td:last-child{{min-width:16rem}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
 <h1>03b. GPU determinism: how ilogs-int-v1 stays bit-exact, and what could go wrong on your machine</h1>
 <p class=box><b>Summary.</b> {summary}</p>
@@ -240,8 +270,7 @@ macOS too old to compile the kernels, the code fails with an error or falls back
 12); it is now pinned off on every call and the override env var raises (row 4). The CUDA path uses cuBLAS fp32 matmuls,
 exact under the 2<sup>24</sup> bound whatever its reduction order; only the H100 has been tested.</li>
 <li><b>Linux or Mac CPU</b>: integer C++ kernels (no fast-math), parallel over independent rows; same bits as the GPUs.</li>
-<li><b>Everywhere</b>: a different model file, a different tokenizers version or a damaged container gives wrong output
-<b>silently</b> (rows 1, 2, 5, 6).</li>
+<li><b>Everywhere</b>: a different model file, a different tokenizer or a damaged container used to give wrong output <b>silently</b> (rows 1, 2, 5, 6); with format v2 each of these raises an error (Sec. 6).</li>
 </ul>
 
 <h2 id=sec-4>4. When something differs, nothing notices</h2>
@@ -251,25 +280,43 @@ own check (the code value outside the interval) almost never fires. One integer 
 output wrong from byte 35 (weight) or byte 10 (exp table); a multiplier change happened not to alter any rounded value on
 this text. Each output was a plausible-looking but wrong text of a different length.</p>
 
-<h2 id=sec-5>5. Recommendations</h2>
+<h2 id=sec-5>5. Recommendations and status</h2>
 <ol>
-<li><b>Format v2 with a checksum</b> (needs your decision: it changes every container, at about 12 bytes per file): format
-version, full model sha256, tokenizer hash, original length and sha256 of the original bytes; unzip verifies and raises.
-This turns every silent row of Table 4 into a loud error.</li>
-<li><b>Verify at zip time</b> (optional <code>--verify</code>): decode before writing; the only check that runs the real decode
-kernels on real data.</li>
-<li><b>Load-time self-check</b>, cached per machine, OS, torch and code hash (target under 3 s): model hash against a constant
-in the code; <code>intops.selftest</code>; known-answer matmul tests at the 2<sup>24</sup> bound through every tile and split
-variant; attention tests including a short race probe of the fused kernel; the fixed 3 &times; 96-token logits hash (already in
-<code>test_int.py hash</code>, not yet wired into zip and unzip). A failing path is disabled, with a printed reason.</li>
-<li><b>Platform gates</b>: Metal kernels only on arm64; print the active path once.</li>
-<li><b>Pin versions</b> of torch and tokenizers for xplat, and store a tokenizer hash.</li>
+<li><b>Format v2 with a checksum</b>: done (09769a4; user decision 2026-12-08). <code>ILX2</code> + model sha256[:8] of the
+model bytes + tokenizer.json sha256[:4] + S + tokens + original length + sha256(original)[:8]; strict reader; unzip raises.
++14 bytes per file (ratio on the 10 KB bench files: LogHub S = 1,024 14.32 &rarr; 14.04; negligible on large files).
+ILX1 still decodes, with an "unverified" warning.</li>
+<li><b>Verify at zip time</b>: done, optional (<code>xzip.py zip --verify</code>, <code>compress_many(verify=True)</code>).</li>
+<li><b>Load-time self-check</b>: done (<code>xplat/selfcheck.py</code>, Sec. 6).</li>
+<li><b>Platform gates</b>: done (arm64 only; Metal only if the source compiles; the self-check names the path that runs).</li>
+<li><b>Version notes</b>: <code>xplat/requirements-xplat.txt</code> lists the dependencies and the verified version
+matrix; any version that passes the self-check is accepted.</li>
+<li><b>Open</b>: Apple M1-M4 and other macOS versions, other NVIDIA GPUs and ROCm are still untested; the self-check
+is the guard there (it rejects a wrong fast path rather than trusting it).</li>
 </ol>
 <p><b>Determinism contract</b> (proposed): logits are a function of the model bytes and the token prefix only, not of device,
 batch, row order, tiles, threads or env settings; floats only carry integers within proven bounds; no env var or library
 global can change a result, only speed or raise; decode either reproduces bytes whose hash matches the container, or raises.</p>
 <p class=note><b>Not verified</b> (no hardware or source access): M1-M4, macOS 26, Intel Macs, other NVIDIA GPUs, ROCm; MPS and
 Metal 4 matmul internals; the exact torch TF32 override semantics; MSL guarantees for the device-scope fence.</p>
+
+<h2 id=sec-6>6. Format v2, the self-check, and other machines</h2>
+<p>Every process checks its own model computation before it codes anything (<code>xplat/selfcheck.py</code>, called by
+<code>xzip.compress_many</code> / <code>decompress_many</code>; result cached per OS, machine, Python, torch, device, code
+hash, model hash and <code>XPLAT_*</code> settings in <code>~/.cache/ilogs-xplat/selfcheck.json</code>). Against constants
+from the CPU integer reference (<code>selfcheck_ref.json</code>; the long-context constant also equals the int64 reference
+attention): the model file's sha256; <code>intops.selftest</code> (int64 shift, multiply, division, sqrt, now also on
+strided views); prefill logits and coder bounds for 3 &times; 96 tokens; prefill and 16 decode steps at 1, 17, 40 (twice), 70
+and 300 rows, the batch sizes at which the kernels switch tiles, K splits and epilogue widths; decode past the fused decode
+attention's 1,536-key limit; and a built-in text through the full coder. The command-line loader tries the fastest path of
+the device first and falls back (MPS: half matmuls &rarr; fp32 matmuls &rarr; torch ops &rarr; CPU; CUDA &rarr; CPU), so a
+machine whose fast path is wrong still writes the same bytes, only slower.</p>
+{tab_matrix(x)}
+{tab_faults6(x)}
+<p>Also found while testing other setups: torch before 2.6 has no <code>torch.mps.compile_shader</code>, and zip crashed;
+and a stale build lock left by an interrupted build made the CPU extension's rebuild under another torch version wait
+forever (now: one build directory per torch / Python / machine, and locks older than 10 minutes are removed). Both fixed in
+51acefb.</p>
 
 <details class=more><summary>Reproducibility</summary>
 <pre>
@@ -279,6 +326,9 @@ export ILOGS_INT_MODEL=$HOME/ilogs-xplat/models/ilogs-int-v1
 for e in XPLAT_ATTN_NH=0 XPLAT_WS=0 XPLAT_LAYER_FUSE=0 XPLAT_HALF=0 XPLAT_METAL=0; do env $e ../venv/bin/python xplat/test_int.py hash --device mps; done   # Table 3
 bash -c 'P="../venv/bin/python xplat/probes/unzip_sha.py"; $P swe_chat-10k 256 mac_mps_v9 &amp; $P swe_chat-10k 256 mac_mps_v9 &amp; $P loghub-10k 1024 mac_mps_v9 &amp; wait'
 ../venv/bin/python xplat/test_int.py tests --device mps; ../venv/bin/python xplat/test_kernels.py --device mps
+../venv/bin/python xplat/selfcheck.py --force; ../venv/bin/python xplat/test_selfcheck.py    # Sec. 6, Table 6 (commit 51acefb)
+# older libraries: uv venv venv_old; uv pip install torch==2.5.1 tokenizers==0.19.1 safetensors==0.4.5 "numpy&lt;2"; venv_old/bin/python xplat/xzip.py zip ...
+# Linux (H100 / CPU): sbatch --export=ALL,DEV=cuda,STEPS="run cross",ARGS="--S 256 --tag v10 --src mac_mps_v10 --decode-all",PRE="python3 xplat/selfcheck.py --device cuda --force &amp;&amp; python3 xplat/test_selfcheck.py --device cuda" xplat/scripts/bench.sbatch
 python3 xplat/report_03_determinism.py     # this page + reports/index.html
 </pre></details>
 </body></html>

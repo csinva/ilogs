@@ -519,6 +519,23 @@ New probes: kprefilter.py, coder_cost.py, unzip_sha.py (sha256 + time of decompr
   cell (B = 25-85 rows already fill the GPU). Decision: not built (1-2 weeks of kernels and a new silent-corruption
   surface for ~1.3x on 2 of 12 cells); revisit after format v2 has a checksum, and only for long, repetitive logs.
 
+## 7m. Format v2, self-check, other machines, 2026-12-08 (commits 09769a4 .. 51acefb; report 03b Sec. 6)
+
+- Format v2 (ILX2): sha8 of the model bytes (checked against MODEL_SHA256), tokenizer.json sha[:4], S, n tokens,
+  original length + sha256[:8]; strict reader; unzip raises CorruptContainer on a mismatch. +14 B per file; the coded
+  streams are byte-identical to v1 (report 03 Table 8 compares payloads). ILX1 still decodes, with a warning.
+- selfcheck.py: cached known-answer check of the model path before the first zip/unzip (MPS 3.5 s, Mac CPU 7.4 s, H100
+  22.7 s, Linux CPU 70 s); load_model falls back MPS half -> MPS fp32 -> torch ops -> CPU, CUDA -> CPU. Failures are
+  cached too; tiers whose effective path equals a failed one are skipped.
+- Verified: H100 (2664017) and Linux CPU (2664018) write containers identical to the Mac's v10 and decode the Mac's.
+  TF32 unpinned on the H100 changes the logits (117b83f0) - the pinning matters.
+- torch 2.5.1 + tokenizers 0.19.1 (Mac venv ../venv_old): (1) no torch.mps.compile_shader -> zip crashed; now Metal only
+  if the source compiles. (2) **MPS int64 `>>` on a permuted tensor is wrong** (contiguous is fine; torch 2.15 fine):
+  Cache.put's V split broke the logits. intops.selftest now tests strided views; the self-check rejects MPS and the
+  CPU writes identical containers; old torch decodes new-torch containers. (3) A stale cpp_extension `build/lock` hung
+  the CPU-extension rebuild forever: build dir is now per torch/python/machine and locks > 10 min are removed.
+- requirements-xplat.txt: deps + verified matrix.
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and

@@ -1,0 +1,99 @@
+{
+ "set": "enwik8-10k",
+ "machine": "linux",
+ "device": "cpu",
+ "rows": {
+  "256": {
+   "S": 256,
+   "batch": 64,
+   "unzip_batch": 512,
+   "attn": "fused",
+   "bytes": 80000,
+   "compressed": 9929,
+   "ratio": 8.057206163762716,
+   "tokens": 20817,
+   "zip_s": 84.66723656654358,
+   "unzip_s": 416.58849239349365,
+   "roundtrip": true,
+   "sha256": "f7e9a0e3cf5b52a52b4d6528e38698c8a064e26ebecab9463c50a96dfadda8ad",
+   "files": [
+    {
+     "file": "enwik8_0.xml",
+     "bytes": 10000,
+     "compressed": 1271,
+     "tokens": 2958,
+     "sha256": "9863e340650473c9108cfa5dd11bd08d499b8652754905d5bc259643d218d52c",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_1.xml",
+     "bytes": 10000,
+     "compressed": 1299,
+     "tokens": 3014,
+     "sha256": "81ccf3aa336cd0434c8d69007a710b818809c229a758a24491c48a27d5a38897",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_2.xml",
+     "bytes": 10000,
+     "compressed": 1282,
+     "tokens": 2435,
+     "sha256": "b23e6562f416500fa959c7071876085fbcbd4b0e2854bc66c53aa73c25843dc0",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_3.xml",
+     "bytes": 10000,
+     "compressed": 1165,
+     "tokens": 2537,
+     "sha256": "9fd7cfc67d4db4ce17c14dcbb1dc7247a6d09b0e28b22910349325d172c3711e",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_4.xml",
+     "bytes": 10000,
+     "compressed": 1157,
+     "tokens": 2331,
+     "sha256": "1aaf112ed31fec12d6cc57bbf6b2237367a2b454b1d2a89beca355d39a7db727",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_5.xml",
+     "bytes": 10000,
+     "compressed": 1482,
+     "tokens": 2384,
+     "sha256": "8832ad022d190bbc4e42386745374cceb6f9b692b5eb5ebb817176786232af27",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_6.xml",
+     "bytes": 10000,
+     "compressed": 1116,
+     "tokens": 2738,
+     "sha256": "295cdfd4624a1de9c238294c120f4668dd3bf10a713866ea2176cab8c007334f",
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_7.xml",
+     "bytes": 10000,
+     "compressed": 1157,
+     "tokens": 2420,
+     "sha256": "bdf808756e1f67800f131d8e3d18f13e8ddb4d1da104f174ce38718fe7a4760c",
+     "roundtrip": true
+    }
+   ],
+   "env": {
+    "host": "voyage-gpu-14.eu-iceland1-a.compute.internal",
+    "os": "Linux 5.15.0-112-generic",
+    "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+    "cores": 176,
+    "torch_threads": 64,
+    "torch": "2.13.0+cu130",
+    "python": "3.12.3",
+    "device": "cpu",
+    "date": "2026-12-08 00:30 ET",
+    "commit": null
+   }
+  }
+ }
+}

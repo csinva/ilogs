@@ -1,0 +1,26 @@
+{
+ "mac_mps_v10/enwik8-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": true,
+  "roundtrip": true,
+  "unzip_s": 30.3860342502594
+ },
+ "mac_mps_v10/loghub-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": true,
+  "roundtrip": true,
+  "unzip_s": 29.52980399131775
+ },
+ "mac_mps_v10/pairlogs-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": true,
+  "roundtrip": true,
+  "unzip_s": 29.00456213951111
+ },
+ "mac_mps_v10/swe_chat-10k/S256": {
+  "identical_to_ours": true,
+  "decoded_here": true,
+  "roundtrip": true,
+  "unzip_s": 29.010587453842163
+ }
+}
