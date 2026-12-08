@@ -1577,7 +1577,7 @@ kernel void gemm_pv(device half* A [[buffer(0)]], device half* Bv [[buffer(1)]],
 
 // Attention scores as int32: O[g, r, s] = q . k = 65536 qh.kh + 256 (qh.kl + ql.kh) + ql.kl for the sign-magnitude
 // 8-bit pieces A = [qh | ql] [g, R, 256] and B = [kh | kl] [g, n, 256] (|piece| <= 255): four K = 128 products of a
-// 32 x 32 tile, each a sum of at most 128 terms below 2^16 (exact in fp32), as cooperative tensors with the same layout,
+// 16 x 32 tile, each a sum of at most 128 terms below 2^16 (exact in fp32), as cooperative tensors with the same layout,
 // combined in int64 (|q . k| < 2^30 fits int32). Rows r are queries t = r % Tc at absolute position qpos0 + t (two
 // heads stacked: R = 2 Tc); a tile whose first key is past every query of the tile is skipped (causal mask: the
 // softmax reads only keys <= its query).
@@ -1586,7 +1586,7 @@ kernel void gemm_score(device half* A [[buffer(0)]], device half* B [[buffer(1)]
                        constant long& sA [[buffer(6)]], constant long& sB [[buffer(7)]], constant long& sO [[buffer(8)]],
                        constant int& Tc [[buffer(9)]], constant int& qpos0 [[buffer(10)]],
                        uint3 tg [[threadgroup_position_in_grid]]) {
-    const int r0 = tg.y * 32, c0 = tg.x * 32, r1 = min(r0 + 31, R - 1);
+    const int r0 = tg.y * 16, c0 = tg.x * 32, r1 = min(r0 + 15, R - 1);   // 16 x 32 tiles (timed best)
     const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1;
     if (c0 > qpos0 + tmax) return;                                   // uniform over the simdgroup
     device half* a = A + tg.z * sA;
@@ -1595,7 +1595,7 @@ kernel void gemm_score(device half* A [[buffer(0)]], device half* B [[buffer(1)]
     auto tAl = tensor<device half, dextents<int32_t, 2>, tensor_inline>(a + 128, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256});
     auto tBh = tensor<device half, dextents<int32_t, 2>, tensor_inline>(b, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256});
     auto tBl = tensor<device half, dextents<int32_t, 2>, tensor_inline>(b + 128, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256});
-    constexpr auto desc = matmul2d_descriptor(32, 32, 128, false, true, false);
+    constexpr auto desc = matmul2d_descriptor(16, 32, 128, false, true, false);
     matmul2d<desc, execution_simdgroups<1>> op;
     auto ah = tAh.slice(0, r0); auto al = tAl.slice(0, r0); auto bh = tBh.slice(0, c0); auto bl = tBl.slice(0, c0);
     auto hh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), float>();
@@ -1838,7 +1838,7 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             nb = min(step, B - b)
             m = torch.empty((nb * 8, R, n), dtype=torch.int32, device=dev)
             lib_t().gemm_score(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
-                               threads=[(n + 31) // 32 * 32, (R + 31) // 32, nb * 8], group_size=[32, 1, 1])
+                               threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
             P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev)
             nr = nb * 8 * R
             L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
