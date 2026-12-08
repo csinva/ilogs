@@ -281,6 +281,7 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
                  uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int q[2][128];
     threadgroup ushort P[2][1024];
+    threadgroup long4 part[256];
     threadgroup long red[8];
     const long b = gid / 8, j = gid % 8, n = prm[0], SH = prm[1], Sc = prm[2];
     q[tid >> 7][tid & 127] = (int)Q[(b * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
@@ -302,8 +303,10 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
     }
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
-    long lsum0 = 0, lsum1 = 0, acc = 0;
+    long lsum0 = 0, lsum1 = 0;
+    long4 acc4 = long4(0);
     const int g = tid >> 7, dcol = tid & 127;
+    const int pg = tid >> 7, cq = (tid >> 2) & 31, kq = tid & 3;
     for (long k0 = 0; k0 < n; k0 += 1024) {
         const long nb = lmin(1024L, n - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
@@ -318,10 +321,15 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        int a = 0;
-        for (long k = 0; k < nb; k++) a += (int)P[g][k] * (int)V[(k0 + k) * 128 + dcol];
-        acc += a;
+        int4 a4 = int4(0);                                   // thread: head pg, columns 4 cq .. 4 cq + 3, keys k = kq mod 4
+        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * int4(*(device const char4*)(V + (k0 + k) * 128 + 4 * cq));
+        acc4 += long4(a4);
     }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    part[tid] = acc4;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long acc = 0;                                            // thread: head g, column dcol: the four key phases summed
+    for (int q = 0; q < 4; q++) acc += part[g * 128 + (dcol >> 2) * 4 + q][dcol & 3];
     const long l0 = lmax(tg_sum<256>(lsum0, red, sg, ln), 1L);
     const long l1 = lmax(tg_sum<256>(lsum1, red, sg, ln), 1L);
     const long l = g ? l1 : l0;
@@ -451,6 +459,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
                    uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int q[2][128];
     threadgroup ushort P[2][1024];
+    threadgroup long4 part[256];
     threadgroup long red[8];
     const long r = gid / 8, j = gid % 8, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
@@ -491,8 +500,10 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     }
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
-    long lsum0 = 0, lsum1 = 0, acc = 0;
+    long lsum0 = 0, lsum1 = 0;
+    long4 acc4 = long4(0);
     const int g = tid >> 7, dcol = tid & 127;
+    const int pg = tid >> 7, cq = (tid >> 2) & 31, kq = tid & 3;
     for (long k0 = 0; k0 < n; k0 += 1024) {
         const long nb = lmin(1024L, n - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
@@ -512,10 +523,15 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        int a = 0;
-        for (long k = 0; k < nb; k++) a += (int)P[g][k] * (int)V[(k0 + k) * 128 + dcol];
-        acc += a;
+        int4 a4 = int4(0);                                   // thread: head pg, columns 4 cq .. 4 cq + 3, keys k = kq mod 4
+        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * int4(*(device const char4*)(V + (k0 + k) * 128 + 4 * cq));
+        acc4 += long4(a4);
     }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    part[tid] = acc4;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long acc = 0;                                            // thread: head g, column dcol: the four key phases summed
+    for (int q = 0; q < 4; q++) acc += part[g * 128 + (dcol >> 2) * 4 + q][dcol & 3];
     const long l0 = lmax(tg_sum<256>(lsum0, red, sg, ln), 1L);
     const long l1 = lmax(tg_sum<256>(lsum1, red, sg, ln), 1L);
     const long l = g ? l1 : l0;
@@ -591,6 +607,7 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int q[256];
     threadgroup ushort P[2][1024];
+    threadgroup long4 part[256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
     const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
@@ -605,8 +622,10 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
     device const char* V = Vc + (b * 8 + j) * nslot * 128;
     device const int* Sr = S + (r * 8 + j) * 2 * nslot;
-    long lsum0 = 0, lsum1 = 0, acc = 0;
+    long lsum0 = 0, lsum1 = 0;
+    long4 acc4 = long4(0);
     const int g = tid >> 7, dcol = tid & 127;
+    const int pg = tid >> 7, cq = (tid >> 2) & 31, kq = tid & 3;
     for (long k0 = kb; k0 < ke; k0 += 1024) {
         const long nb = lmin(1024L, ke - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -626,10 +645,15 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        int a = 0;
-        for (long k = 0; k < nb; k++) a += (int)P[g][k] * (int)V[(k0 + k) * 128 + dcol];
-        acc += a;
+        int4 a4 = int4(0);                                   // thread: head pg, columns 4 cq .. 4 cq + 3, keys k = kq mod 4
+        for (long k = kq; k < nb; k += 4) a4 += (int)P[pg][k] * int4(*(device const char4*)(V + (k0 + k) * 128 + 4 * cq));
+        acc4 += long4(a4);
     }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    part[tid] = acc4;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long acc = 0;                                            // thread: head g, column dcol: the four key phases summed
+    for (int q = 0; q < 4; q++) acc += part[g * 128 + (dcol >> 2) * 4 + q][dcol & 3];
     const long l0 = tg_sum<256>(lsum0, red, sg, ln);
     const long l1 = tg_sum<256>(lsum1, red, sg, ln);
     Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
@@ -690,6 +714,7 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
 SPLIT_MAX = 64
+SPLIT_TG = int(os.environ.get("IV_SPLIT_TG", 512))
 
 
 class RCache:
@@ -887,7 +912,10 @@ class IV2Metal:
             S = self._buf("Sr", (R, 8, 2, ns), torch.int32)
             pmax = self._pmax                                   # an upper bound on the rows' positions (host side)
             nk = ns if ring else min(pmax + 1, ns)
-            C = 1 if (ring or nk <= SPLIT_MIN) else min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
+            if nk > SPLIT_MIN:        # long global layer: blocks of SPLIT_CHUNK keys
+                C = min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
+            else:                     # short or ring: split only to fill the GPU (about SPLIT_TG threadgroups), >= 256 keys a block
+                C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * 8)), SPLIT_MAX))
             ap = (p["SH"], ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)
             if C == 1:
                 L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap, dev),
