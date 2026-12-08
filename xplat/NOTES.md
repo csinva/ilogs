@@ -329,6 +329,19 @@ Same hashes; test_kernels (11 ok) and test_int hash pass.
   with gu (12 int64 per thread) and normalize_rows_h: +1.5 ms, likely thread-private stack); skipping V rows with
   P = 0 in attn_decode (no change on real text); denser KV layout (K, V use the full int16 range: TQ 32704,
   VLIM 32767).
+- 9f42d0f two-level CDF search (`cdf_bmax` / `cdf_bsum` / `cdf_find`, NB = 64 blocks per row; the condition is
+  monotone in i, so only the block where it turns false is scanned element by element; with the symbol given the
+  same scan gives the bounds). Equal to the old kernel on 1,920 random rows (both modes). R=21/128: 168/643 -> 66/291
+  us. NB = 128 was slower at large R.
+- e00c23c / 2f69ddf / 9896a09 / 46183e2: lin_u_res_norm_h and gu_silu_norm_h keep the new row in threadgroup memory
+  (8 / 24 KB; normalize_row_h is templated on the pointer's address space), qkv_fused_h reduces by simdgroup (3
+  barriers instead of 15), the normalize kernels write X fp32 only for the last layer (HX want_x; hp = {K2, nD, wx}),
+  split-K 4 above 64 rows. Each 1-2% at B=128, ~0 at B=21.
+- 263c908 `logits_h`: split_x + gemm_h + `lin_n32_fix_bmax` (fix + lin_n + CDF block maxima in one pass; the maxima
+  ride along as `lg._cdf_bmax`, cdf_search falls back to cdf_bmax without them).
+- prof_fast after 263c908: B=21 9.9, B=64 13.3, B=128 18.2 ms (7,022 tok/s).
+- Timing noise: ctx.py at ctx=256 and B >= 64 varies by up to 30% between runs (prefill heat?); decide on ctx=16
+  numbers or alternate runs.
 - Cost model at B=21 ctx 256 (marginal cost of an extra copy in the real forward): GEMMs 1.4, attention 1.4,
   lin_u_res_norm_h 1.1, gu_silu_norm_h 0.8, normalize_h 0.4, qkv_fused_h 0.4 ms per step. The small kernels cost
   14-30 us each in the forward vs ~7 us standalone (cold caches after each GEMM: dependent loads go to DRAM).
