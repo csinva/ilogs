@@ -104,7 +104,7 @@ inline void normalize_row(device const long* x, device TX* X, device long* s_out
 
 // Half-GEMM input of a normalized row (see SRC_T / gemm_h): X fp32 and the split Xc half [K2], lst [4], lr [3] for the
 // consuming Linear (dpos, hp = {K2, nD}). tg: 3 threadgroup ints + 8 for the clamped entries.
-struct HSplit { device half* Xc; device int* lst; device int* lr; device const short* dpos; long K2, nD; };
+struct HSplit { device half* Xc; device int* lst; device int* lr; device const short* dpos; long K2, nD, wx; };   // wx: also write X fp32
 
 template <typename PX>
 inline void normalize_row_h(PX x, device float* X, device long* s_out, device long* s0_out, long d,
@@ -118,7 +118,7 @@ inline void normalize_row_h(PX x, device float* X, device long* s_out, device lo
     device half* xc = hs.Xc + (long)row * hs.K2;
     for (long i = tid; i < d; i += 256) {
         const long v = fshr(fshr(xr[i], s0) * R + (1L << 29), 30);
-        Xr[i] = (float)v;
+        if (hs.wx) Xr[i] = (float)v;
         const int dd = hs.dpos[i];
         if (dd >= 0) {
             const long av = v < 0 ? -v : v;
@@ -167,7 +167,7 @@ kernel void normalize_rows_h(device const long* x [[buffer(0)]], device float* X
     threadgroup long red[8];
     threadgroup atomic_int cnt;
     threadgroup int kr[8];
-    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1], hp[2]};
     normalize_row_h(x, X, s_out, s0_out, prm[0], prm[1], hs, row, tid, sg, ln, red, &cnt, kr);
 }
 
@@ -1079,7 +1079,7 @@ kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const
         xo[k] = y; xs[c] = y;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1], hp[2]};
     normalize_row_h((threadgroup const long*)xs - (long)row * N, X, sn, s0n, N, t, hs, row, tid, sg, ln, red, &cnt, kr);
 }
 
@@ -1100,7 +1100,7 @@ kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const l
         hs_[c] = silu_val(gg, u, sig);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1]};
+    HSplit hs = {Xc, lst_o, lr_o, dpos, hp[0], hp[1], hp[2]};
     normalize_row_h((threadgroup const long*)hs_ - (long)row * F, X, s_out, s0_out, F, t, hs, row, tid, sg, ln, red, &cnt, kr);
 }
 
@@ -1543,7 +1543,8 @@ class HalfLin:
         assert bool((self.wc.float() == wc).all())
         self.wT = w.t().to(torch.int16).contiguous()
         self.N, self.K = N, K
-        self.hp = torch.tensor([self.K2, self.nD], dtype=torch.int64, device=w.device)
+        self.hp = torch.tensor([self.K2, self.nD, 0], dtype=torch.int64, device=w.device)     # {K2, nD, write X}
+        self.hp_x = torch.tensor([self.K2, self.nD, 1], dtype=torch.int64, device=w.device)
 
 
 def gemm_h(X, hl):
@@ -1563,14 +1564,14 @@ def gemm_h(X, hl):
 
 class HX:
     """A half-GEMM input: X fp32 [R, K] (the normalized rows) and its split for one HalfLin: Xc half [R, K2], lst, lr."""
-    def __init__(self, R, hl, X, dev):
-        self.X, self.R, self.hl = X, R, hl
+    def __init__(self, R, hl, X, dev, want_x=True):
+        self.X, self.R, self.hl, self.want_x = X, R, hl, want_x   # want_x False: X is not written (only Xc is used)
         self.Xc = torch.empty((R, hl.K2), dtype=torch.float16, device=dev)
         self.lst = torch.empty((R, 4), dtype=torch.int32, device=dev)
         self.lr = torch.empty((R, 3), dtype=torch.int32, device=dev)
 
     def hs(self):
-        return (self.Xc, self.lst, self.lr, self.hl.dpos, self.hl.hp)
+        return (self.Xc, self.lst, self.lr, self.hl.dpos, self.hl.hp_x if self.want_x else self.hl.hp)
 
 
 def gemm_hx(hx):
@@ -1606,12 +1607,12 @@ def _gemm_h(A, B, M, N, K, split=True):
     return C
 
 
-def normalize_h(x, t, hl):
+def normalize_h(x, t, hl, want_x=True):
     """normalize(x, t, f32=True) whose output is also split for the HalfLin hl: (HX, s, s0)."""
     d = x.shape[-1]
     xc = x.contiguous().view(-1, d)
     R = xc.shape[0]
-    hx = HX(R, hl, torch.empty(xc.shape, dtype=torch.float32, device=x.device), x.device)
+    hx = HX(R, hl, torch.empty(xc.shape, dtype=torch.float32, device=x.device), x.device, want_x)
     s = torch.empty(R, dtype=torch.int64, device=x.device)
     s0 = torch.empty(R, dtype=torch.int64, device=x.device)
     lib().normalize_rows_h(xc, hx.X, s, s0, _prm((d, t), x.device), *hx.hs(), threads=R * 256, group_size=256)
@@ -1626,13 +1627,13 @@ def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T)
     return q
 
 
-def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out):
+def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out, want_x=True):
     """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""
     N = acc.shape[-1]
     R = acc.shape[1]
     assert N <= 1024 and acc.shape[-1] == N
     xo = torch.empty(x.shape, dtype=torch.int64, device=acc.device)
-    ho = HX(R, hl_out, torch.empty((R, N), dtype=torch.float32, device=acc.device), acc.device)
+    ho = HX(R, hl_out, torch.empty((R, N), dtype=torch.float32, device=acc.device), acc.device, want_x)
     sn = torch.empty(R, dtype=torch.int64, device=acc.device)
     s0n = torch.empty(R, dtype=torch.int64, device=acc.device)
     lib().lin_u_res_norm_h(acc, s, s0, mul, sh, x.contiguous(), xo, ho.X, sn, s0n, N, sat, t, hx.lst, hx.lr, hx.hl.wT,
@@ -1640,12 +1641,12 @@ def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out):
     return xo, ho
 
 
-def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out):
+def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out, want_x=True):
     """gu_silu_norm for the gemm_hx output acc [R, 2F] of hx; output rows split for hl_out. (HX, s, s0)."""
     R, F = acc.shape[1], acc.shape[-1] // 2
     assert F <= 3072
     h = torch.empty(1, dtype=torch.int64, device=acc.device)   # unused (h stays in threadgroup memory)
-    ho = HX(R, hl_out, torch.empty((R, F), dtype=torch.float32, device=acc.device), acc.device)
+    ho = HX(R, hl_out, torch.empty((R, F), dtype=torch.float32, device=acc.device), acc.device, want_x)
     s = torch.empty(R, dtype=torch.int64, device=acc.device)
     s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
     lib().gu_silu_norm_h(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT, *ho.hs(), _ksp(acc),

@@ -418,7 +418,7 @@ class IntModel:
         B = x.shape[0]
         R = B * T
         L = self.layers
-        hx, _, _ = MK.normalize_h(x.view(R, -1), self.t_dm, L[0]["qkv"].hl)
+        hx, _, _ = MK.normalize_h(x.view(R, -1), self.t_dm, L[0]["qkv"].hl, False)
         for l, p in enumerate(L):
             q = MK.qkv_fused_h(MK.gemm_hx(hx), hx, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], self.cos, self.sin,
                                cache.K[l], cache.V[l], pos0, self.TQ, self.VLIM, B, T)
@@ -426,12 +426,13 @@ class IntModel:
                 o = MK.attn_decode(q, cache.K[l], cache.V[l], self.exp_att, pos0 + 1, p["M"], p["S"])
             else:
                 o = MK.attention_ph(q, cache.K[l], cache.V[l], pos0, self.exp_att, p["M"], p["S"], self.attn_elems)
-            ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl)
+            ho, s_, s0 = MK.normalize_h(o.view(R, -1), self.t_o, p["o"].hl, False)
             x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(ho), ho, s_, s0, p["o"].m, p["o"].sh, x.view(R, -1), SAT, self.t_dm,
-                                        p["gu"].hl)
-            hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx), hx, p["gu"].m, p["gu"].sh, self.sig, self.t_ff, p["down"].hl)
+                                        p["gu"].hl, False)
+            hh, s_, s0 = MK.gu_silu_norm_h(MK.gemm_hx(hx), hx, p["gu"].m, p["gu"].sh, self.sig, self.t_ff, p["down"].hl,
+                                           False)
             x, hx = MK.lin_u_res_norm_h(MK.gemm_hx(hh), hh, s_, s0, p["down"].m, p["down"].sh, x, SAT, self.t_dm,
-                                        L[(l + 1) % len(L)]["qkv"].hl)
+                                        L[(l + 1) % len(L)]["qkv"].hl, l == len(L) - 1)   # X fp32: last layer only
         cache.len = pos0 + T
         return hx.X.view(B, T, -1).to(I64)
 
