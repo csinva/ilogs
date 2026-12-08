@@ -642,26 +642,34 @@ kernel void q_pieces(device const long* Q [[buffer(0)]], device float* out [[buf
 // = [vh ; vl] (transposed). One thread per (b, hk, s, d).
 kernel void kv_pieces(device const short* K [[buffer(0)]], device const short* V [[buffer(1)]], device half* Kp [[buffer(2)]],
                       device half* Vt [[buffer(3)]], constant long& maxlen [[buffer(4)]], constant long& Sx [[buffer(5)]],
-                      uint3 p [[thread_position_in_grid]]) {
-    const uint d = p.x, s = p.y, g = p.z;                 // g = b * 8 + hk
-    const long b = g / 8, hk = g % 8;
-    const long src = ((b * maxlen + s) * 8 + hk) * 128 + d;
-    const int k = K[src], v = V[src];
-    const int ak = abs(k);
-    const half sk = k < 0 ? -1.0h : 1.0h;
-    device half* kp = Kp + ((long)g * Sx + s) * 256;
-    kp[d] = sk * (half)(ak >> 8); kp[128 + d] = sk * (half)(ak & 255);
-    const int vh = (v + 128) >> 8;
-    Vt[((long)g * 256 + d) * Sx + s] = (half)vh;
-    Vt[((long)g * 256 + 128 + d) * Sx + s] = (half)(v - (vh << 8));
+                      uint3 tg [[threadgroup_position_in_grid]], uint3 tp [[thread_position_in_threadgroup]]) {
+    // threadgroup (s block of 32 positions, g = b * 8 + hk) of 128 threads (d); V goes through a [256][32] tile so
+    // the transposed Vt rows are written in runs of 32 positions
+    threadgroup half tile[256][33];
+    const uint d = tp.x, g = tg.z, s0 = tg.y * 32;
+    const long b = g >> 3, hk = g & 7;
+    const uint ns = min(32u, (uint)Sx - s0);
+    for (uint k = 0; k < ns; k++) {
+        const uint s = s0 + k;
+        const long src = ((b * maxlen + s) * 8 + hk) * 128 + d;
+        const int kv = K[src], v = V[src];
+        const int ak = abs(kv);
+        const half sk = kv < 0 ? -1.0h : 1.0h;
+        device half* kp = Kp + ((long)g * Sx + s) * 256;
+        kp[d] = sk * (half)(ak >> 8); kp[128 + d] = sk * (half)(ak & 255);
+        const int vh = (v + 128) >> 8;
+        tile[d][k] = (half)vh; tile[128 + d][k] = (half)(v - (vh << 8));
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint idx = d; idx < 256 * 32; idx += 128) {
+        const uint row = idx >> 5, k = idx & 31;
+        if (k < ns) Vt[((long)g * 256 + row) * Sx + s0 + k] = tile[row][k];
+    }
 }
-
-// Q int64 [B, Tt, 8, 2, 128], queries t0 .. t0 + T - 1 -> half [B, 8, 3R, 256] (R = 2T, row r = j T + t): rows
-// [qh | 0], [ql | qh], [0 | ql], so that against [kh | kl] they give qh.kh, qh.kl + ql.kh, ql.kl.
 kernel void q_pieces_h(device const long* Q [[buffer(0)]], device half* out [[buffer(1)]], constant long& T [[buffer(2)]],
                        constant long& t0 [[buffer(3)]], constant long& Tt [[buffer(4)]], uint3 p [[thread_position_in_grid]]) {
-    const uint d = p.x, r = p.y, g = p.z;
-    const long R = 2 * T, b = g / 8, hk = g % 8, j = r / T, t = r % T;
+    const uint d = p.x, r = p.y, g = p.z, Tu = (uint)T;           // 32-bit index math (64-bit division is emulated)
+    const long R = 2 * T, b = g >> 3, hk = g & 7, j = r / Tu, t = r - (uint)j * Tu;
     const long q = Q[((((long)b * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d];
     const long aq = q < 0 ? -q : q;
     const half sq = q < 0 ? -1.0h : 1.0h, qh = sq * (half)(aq >> 8), ql = sq * (half)(aq & 255);
@@ -733,6 +741,62 @@ kernel void softmax_ch(device const float* m [[buffer(0)]], device half* out [[b
 }
 
 
+// softmax_ch with one simdgroup per score row (4 rows per threadgroup of 128): no threadgroup barriers, 32-bit
+// index arithmetic, rows of up to 1024 keys cached on chip (longer rows re-read the score pieces). Same integers.
+kernel void softmax_ch2(device const float* m [[buffer(0)]], device half* out [[buffer(1)]],
+                        device const long* exp_att [[buffer(2)]], constant long& R_ [[buffer(3)]], constant long& T_ [[buffer(4)]],
+                        constant long& Sx_ [[buffer(5)]], constant long& pos0 [[buffer(6)]], constant long& M [[buffer(7)]],
+                        constant long& S [[buffer(8)]], constant uint& nrows [[buffer(9)]],
+                        uint tg [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
+                        uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int scs[4][1024];
+    const uint row = tg * 4 + sg;
+    if (row >= nrows) return;
+    const uint R = (uint)R_, T = (uint)T_, Sx = (uint)Sx_;
+    const uint G = row / R, r = row - G * R;
+    const uint nv = (uint)pos0 + r % T + 1;
+    const bool cached = nv <= 1024;
+    threadgroup int* sc = scs[sg];
+    device const float* m2 = m + ((long)G * 3 * R + r) * Sx;
+    device const float* m1 = m2 + (long)R * Sx;
+    device const float* m0 = m1 + (long)R * Sx;
+    long mx = -(1L << 40);
+    for (uint s = ln; s < nv; s += 32) {
+        const long a = (long)m2[s] * 65536 + (long)m1[s] * 256 + (long)m0[s];
+        if (cached) sc[s] = (int)a;
+        mx = a > mx ? a : mx;
+    }
+    const long M0 = simd_max((int)(mx < -(1L << 31) ? -(1L << 31) : mx));
+    int es = 0;
+    for (uint s = ln; s < nv; s += 32) {
+        const long a = cached ? (long)sc[s] : (long)m2[s] * 65536 + (long)m1[s] * 256 + (long)m0[s];
+        long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+        const long i = (d * M) >> S;
+        const int e = (int)exp_att[i < 4095 ? i : 4095];
+        if (cached) sc[s] = e;
+        es += e;
+    }
+    const long E = simd_sum(es);                      // sum of e <= Sx 2^15 < 2^31
+    const long rr = divp(1L << 44, E);
+    device half* ph = out + ((long)G * 2 * R + r) * Sx;
+    device half* pl = ph + (long)R * Sx;
+    for (uint s = ln; s < Sx; s += 32) {
+        long P = 0;
+        if (s < nv) {
+            long e;
+            if (cached) e = sc[s];
+            else {
+                const long a = (long)m2[s] * 65536 + (long)m1[s] * 256 + (long)m0[s];
+                long d = M0 - a; d = d < 2147483647L ? d : 2147483647L;
+                const long i = (d * M) >> S;
+                e = exp_att[i < 4095 ? i : 4095];
+            }
+            P = (e * rr + (1L << 27)) >> 28;
+        }
+        ph[s] = (half)(P >> 8); pl[s] = (half)(P & 255);
+    }
+}
+
 // D fp32 [b, 8, 2R, 256] = [ph ; pl] . [vh | vl] -> sum P v = 2^16 ph.vh + 2^8 (ph.vl + pl.vh) + pl.vl into out int64
 // [B, Tt, 8, 2, 128] at batch offset b0, query offset t0.
 kernel void pv_combine_h(device const float* D [[buffer(0)]], device long* out [[buffer(1)]], constant long& T [[buffer(2)]],
@@ -743,8 +807,9 @@ kernel void pv_combine_h(device const float* D [[buffer(0)]], device long* out [
     device const float* top = D + ((long)g * 2 * R + r) * 256;
     device const float* bot = top + R * 256;
     const long o = ((long)top[d] << 16) + (((long)top[128 + d] + (long)bot[d]) << 8) + (long)bot[128 + d];
-    const long b = g / 8, hk = g % 8, j = r / T, t = r % T;
-    out[((((b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = o;
+    const uint Tu = (uint)T, j = r / Tu, t = r - j * Tu;
+    const long b = g >> 3, hk = g & 7;
+    out[((((b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + (long)j) * 128 + d] = o;
 }
 
 // D fp32 [b, 8, R, 256] = P . [vh | vl] (v = 256 vh + vl; R = 2T rows r = j T + t) -> sum P v = (P vh << 8) + P vl
@@ -1709,7 +1774,7 @@ def kv_pieces(K, V, Sx):
     B = K.shape[0]
     Kp = torch.empty((B, 8, Sx, 256), dtype=torch.float16, device=K.device)
     Vt = torch.empty((B, 8, 256, Sx), dtype=torch.float16, device=K.device)
-    lib().kv_pieces(K, V, Kp, Vt, K.shape[1], Sx, threads=[128, Sx, B * 8], group_size=[128, 1, 1])
+    lib().kv_pieces(K, V, Kp, Vt, K.shape[1], Sx, threads=[128, (Sx + 31) // 32, B * 8], group_size=[128, 1, 1])
     return Kp, Vt
 
 
@@ -1745,7 +1810,8 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             nb = min(step, B - b)
             m = gemm_hb(Qp[b:b + nb], Kp[b:b + nb], 3 * R, n, 256, 256, 256, 3 * R * 256, Sx * 256, nb * 8)
             P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev)
-            L.softmax_ch(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, threads=nb * 8 * R * 256, group_size=256)
+            nr = nb * 8 * R
+            L.softmax_ch2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
             del m
             D = gemm_hb(P2, Vt[b:b + nb], 2 * R, 256, n, n, Sx, 2 * R * n, 256 * Sx, nb * 8)
             del P2
