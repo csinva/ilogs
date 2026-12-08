@@ -173,40 +173,52 @@ class IntV2M:
         if cache.ring[l]:                      # one step over the ring: every filled slot is visible
             assert T == 1
             n_all = min(pos0 + 1, Kt.shape[-1])
-            return self._attend(Q.reshape(B, HK, G, HD), Kt[..., :n_all], Vv[:, :, :n_all], None, SH).reshape(B, 1, H * HD)
+            shg = SH.reshape(B, HK, G, 1) if torch.is_tensor(SH) else SH
+            return self._attend(Q.reshape(B, HK, G, HD), Kt[..., :n_all], Vv[:, :, :n_all], None, shg).reshape(B, 1, H * HD)
         outs = []
         for t0 in range(0, T, chunk):
             Tc = min(chunk, T - t0)
             n = pos0 + t0 + Tc                                            # keys 0 .. n - 1 can be visible
             qg = Q[:, t0:t0 + Tc].reshape(B, Tc, HK, G, HD).permute(0, 2, 3, 1, 4).reshape(B, HK, G * Tc, HD)
-            A = torch.matmul(torch.cat([qg >> 7, qg & 127], 2).to(F32), Kt[..., :n]).to(I64)
-            s = A[:, :, :G * Tc] * 128 + A[:, :, G * Tc:]
-            del A
+            s = self._scores(qg, Kt[..., :n])
+            shg = (SH[:, t0:t0 + Tc].reshape(B, Tc, HK, G, 1).permute(0, 2, 3, 1, 4).reshape(B, HK, G * Tc, 1)
+                   if torch.is_tensor(SH) else SH)
             kk = torch.arange(n, device=Q.device)[None, :]
             pp = (pos0 + t0 + torch.arange(Tc, device=Q.device))[:, None]
             vis = kk <= pp
             if win is not None:
                 vis = vis & ((kk >= pp - (win[0] - 1)) | (kk < win[1]))
             vis = vis.repeat(G, 1)                                         # rows (g, t) -> g * Tc + t
-            o = self._softmax_pv(s, vis, Vv, n, SH)                         # [B, 8, G Tc, 128]
+            o = self._softmax_pv(s, vis, Vv, n, shg)                        # [B, 8, G Tc, 128]
             outs.append(o.view(B, HK, G, Tc, HD).permute(0, 3, 1, 2, 4).reshape(B, Tc, H * HD))
         assert n_all <= cache.S
         return torch.cat(outs, 1) if len(outs) > 1 else outs[0]
 
     def _attend(self, qg, Kt, Vv, vis, SH):
         """qg [B, 8, R, 128] over keys Kt [B, 8, 128, n] -> o int64 [B, 8, R, 128]."""
+        return self._softmax_pv(self._scores(qg, Kt), vis, Vv, Kt.shape[-1], SH)
+
+    def _scores(self, qg, Kt):
+        """q . K of 15-bit q rows qg [B, 8, R, 128] over Kt [B, 8, 128, n]: q = QH * 128 + QL, each half exact in fp32."""
         R = qg.shape[2]
         A = torch.matmul(torch.cat([qg >> 7, qg & 127], 2).to(F32), Kt).to(I64)
-        return self._softmax_pv(A[:, :, :R] * 128 + A[:, :, R:], vis, Vv, Kt.shape[-1], SH)
+        return A[:, :, :R] * 128 + A[:, :, R:]
+
+    @staticmethod
+    def _shift(d, SH):
+        """d >> SH; SH an int, or an int64 tensor (per row, broadcast) that may be negative (then a left shift)."""
+        if not torch.is_tensor(SH):
+            return d >> SH
+        return torch.where(SH >= 0, d >> SH.clamp(min=0), d << (-SH).clamp(min=0))
 
     def _softmax_pv(self, s, vis, Vv, n, SH):
         C1, C2, C3 = POLY
         if vis is None:
             m = s.amax(-1, keepdim=True)
-            dd = (m - s) >> SH
+            dd = self._shift(m - s, SH)
         else:
             m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
-            dd = (m - torch.where(vis, s, m)) >> SH
+            dd = self._shift(m - torch.where(vis, s, m), SH)
         del s
         e, f = dd >> 6, dd & 63
         y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
