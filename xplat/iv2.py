@@ -80,12 +80,23 @@ class Lin:
 
 
 class Cache:
-    """int8 K / V of every layer as fp32 (the form the matmuls read): Kt [B, 8, 128, S], V [B, 8, S, 128]."""
+    """int8 K / V of every layer as fp32 (the form the matmuls read): Kt [B, 8, 128, n], V [B, 8, n, 128].
+    ring: a windowed layer (window W, sinks s) keeps only s + W keys for one-token steps: key k at slot k if k < s + W,
+    else s + (k - s) % W. At position p the slots 0 .. min(p, s + W - 1) hold exactly the keys the query sees (k <= p and
+    (k >= p - W + 1 or k < s)), so the attention runs over them without a mask; the integer sums do not depend on the order."""
 
-    def __init__(self, B, S, L, dev):
-        self.Kt = [torch.zeros(B, HK, HD, S, dtype=F32, device=dev) for _ in range(L)]
-        self.V = [torch.zeros(B, HK, S, HD, dtype=F32, device=dev) for _ in range(L)]
+    def __init__(self, B, S, L, dev, win=None, ring=False):
+        win = win or [None] * L
+        self.ring = [bool(ring and w is not None and w[0] + w[1] < S) for w in win]
+        self.win = win
+        n = [w[0] + w[1] if r else S for w, r in zip(win, self.ring)]
+        self.Kt = [torch.zeros(B, HK, HD, k, dtype=F32, device=dev) for k in n]
+        self.V = [torch.zeros(B, HK, k, HD, dtype=F32, device=dev) for k in n]
         self.S = S
+
+    def slot(self, l, pos):
+        W, s = self.win[l]
+        return pos if pos < s + W else s + (pos - s) % W
 
 
 class IntV2M:
@@ -124,8 +135,8 @@ class IntV2M:
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(len(self.layers))]
         self.L = len(self.layers)
 
-    def new_cache(self, B, S):
-        return Cache(B, S, self.L, self.dev)
+    def new_cache(self, B, S, ring=False):
+        return Cache(B, S, self.L, self.dev, self.win, ring)
 
     # ------------------------------------------------------------------ pieces
     def norm8(self, x, Gn):
@@ -159,7 +170,10 @@ class IntV2M:
         B, T = Q.shape[:2]
         n_all = pos0 + T
         Kt, Vv = cache.Kt[l], cache.V[l]
-        C1, C2, C3 = POLY
+        if cache.ring[l]:                      # one step over the ring: every filled slot is visible
+            assert T == 1
+            n_all = min(pos0 + 1, Kt.shape[-1])
+            return self._attend(Q.reshape(B, HK, G, HD), Kt[..., :n_all], Vv[:, :, :n_all], None, SH).reshape(B, 1, H * HD)
         outs = []
         for t0 in range(0, T, chunk):
             Tc = min(chunk, T - t0)
@@ -174,24 +188,40 @@ class IntV2M:
             if win is not None:
                 vis = vis & ((kk >= pp - (win[0] - 1)) | (kk < win[1]))
             vis = vis.repeat(G, 1)                                         # rows (g, t) -> g * Tc + t
-            m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
-            dd = (m - torch.where(vis, s, m)) >> SH
-            del s
-            e, f = dd >> 6, dd & 63
-            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
-            P = ((y >> 3).clamp(max=4095) >> e.clamp(max=31)) * vis
-            del dd, e, f, y
-            l_ = P.sum(-1, keepdim=True).clamp(min=1)
-            ph, pl = (P >> 6).to(F32), (P & 63).to(F32)
-            acc = 0
-            for k0 in range(0, n, VC):
-                vc = Vv[:, :, k0:min(n, k0 + VC)]
-                acc = acc + torch.matmul(ph[..., k0:k0 + VC], vc).to(I64) * 64 + torch.matmul(pl[..., k0:k0 + VC], vc).to(I64)
-            acc = acc << OSH
-            o = torch.sign(acc) * O.idiv(acc.abs() + (l_ >> 1), l_, qbits=40)   # [B, 8, G Tc, 128]
+            o = self._softmax_pv(s, vis, Vv, n, SH)                         # [B, 8, G Tc, 128]
             outs.append(o.view(B, HK, G, Tc, HD).permute(0, 3, 1, 2, 4).reshape(B, Tc, H * HD))
         assert n_all <= cache.S
         return torch.cat(outs, 1) if len(outs) > 1 else outs[0]
+
+    def _attend(self, qg, Kt, Vv, vis, SH):
+        """qg [B, 8, R, 128] over keys Kt [B, 8, 128, n] -> o int64 [B, 8, R, 128]."""
+        R = qg.shape[2]
+        A = torch.matmul(torch.cat([qg >> 7, qg & 127], 2).to(F32), Kt).to(I64)
+        return self._softmax_pv(A[:, :, :R] * 128 + A[:, :, R:], vis, Vv, Kt.shape[-1], SH)
+
+    def _softmax_pv(self, s, vis, Vv, n, SH):
+        C1, C2, C3 = POLY
+        if vis is None:
+            m = s.amax(-1, keepdim=True)
+            dd = (m - s) >> SH
+        else:
+            m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
+            dd = (m - torch.where(vis, s, m)) >> SH
+        del s
+        e, f = dd >> 6, dd & 63
+        y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+        P = (y >> 3).clamp(max=4095) >> e.clamp(max=31)
+        if vis is not None:
+            P = P * vis
+        del dd, e, f, y
+        l_ = P.sum(-1, keepdim=True).clamp(min=1)
+        ph, pl = (P >> 6).to(F32), (P & 63).to(F32)
+        acc = 0
+        for k0 in range(0, n, VC):
+            vc = Vv[:, :, k0:min(n, k0 + VC)]
+            acc = acc + torch.matmul(ph[..., k0:k0 + VC], vc).to(I64) * 64 + torch.matmul(pl[..., k0:k0 + VC], vc).to(I64)
+        acc = acc << OSH
+        return torch.sign(acc) * O.idiv(acc.abs() + (l_ >> 1), l_, qbits=40)
 
     # ------------------------------------------------------------------ model
     @torch.no_grad()
@@ -205,8 +235,9 @@ class IntV2M:
             q = self.qk(qkv[..., :H * HD].reshape(B, T, H, HD), p["Gq"], p["mq"], p["shq"], QMAX, pos0)
             k = self.qk(qkv[..., H * HD:(H + HK) * HD].reshape(B, T, HK, HD), p["Gk"], p["mk"], p["shk"], 127, pos0)
             v = qkv[..., (H + HK) * HD:].clamp(-127, 127).reshape(B, T, HK, HD)
-            cache.Kt[l][..., pos0:pos0 + T] = k.permute(0, 2, 3, 1).to(F32)
-            cache.V[l][:, :, pos0:pos0 + T] = v.permute(0, 2, 1, 3).to(F32)
+            sl = cache.slot(l, pos0) if cache.ring[l] else pos0
+            cache.Kt[l][..., sl:sl + T] = k.permute(0, 2, 3, 1).to(F32)
+            cache.V[l][:, :, sl:sl + T] = v.permute(0, 2, 1, 3).to(F32)
             o = self.attention(q, cache, l, pos0, p["SH"], win).reshape(B * T, H * HD)
             A8, M = req8(o << p["ev"])
             x = (x + p["o"](A8, *rowscale(M))).clamp(-SAT, SAT)
@@ -232,6 +263,15 @@ class IntV2M:
         k = (O.bitlen(C) - 32).clamp(min=0)
         return P, k, C >> k, TOTAL - 2 * self.V
 
+    def search(self, lg, bstar):
+        """The symbol s of each row with cdf(s) <= bstar < cdf(s + 1) (bstar int64 [R], 0 <= bstar < 2^30): cdf(j) <= b
+        iff (P[j - 1] >> k) Bq < (b - 2 j + 1) Cs for j >= 1 (no division), and cdf is increasing, so s is the count of
+        such j."""
+        P, k, Cs, Bq = self.cdf_parts(lg)
+        j = torch.arange(1, self.V + 1, device=lg.device, dtype=I64)[None]
+        b = bstar.to(I64).to(lg.device)[:, None]
+        return (((P >> k) * Bq) < (b - 2 * j + 1) * Cs).sum(-1)
+
     def bounds(self, lg, tokens):
         """(lo, hi) int64 [R] of each row's token in its CDF (total 2^30)."""
         P, k, Cs, Bq = self.cdf_parts(lg)
@@ -245,7 +285,7 @@ def one_vector(m, ids, step=False):
     """The test vector's hashes for rows ids (prefill; with step=True token by token through the cache)."""
     tok = torch.tensor(ids, device=m.dev)
     B, T = tok.shape
-    c = m.new_cache(B, T)
+    c = m.new_cache(B, T, ring=step)               # decode steps through ring caches for the windowed layers
     per = []
     if step:
         xs = [m.forward(tok[:, t:t + 1], c, t) for t in range(T)]

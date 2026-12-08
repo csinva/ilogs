@@ -1,0 +1,202 @@
+"""Decode ilogs-gpu-v12 containers (ilogs/engine_coder.py EngineCoder, written on an H100) on the Mac: the integer model
+of xplat/iv2.py on MPS (or CPU) and the native range decoder (ilogs/native/range.c) on the CPU.
+
+Exact by construction: the range decoder's only float is scaled(b, w) = (uint64)((b / 2^30) * w) in float64. It is
+increasing in b, so for each stream the CPU finds b* = the largest b with scaled(b, w) <= position (31 float64 steps, the
+same IEEE operations as range.c), the GPU finds the symbol s with cdf(s) <= b* < cdf(s + 1) by integer comparisons
+(IntV2M.search), and range.c's decoders_accept narrows each stream to [cdf(s), cdf(s + 1)) and refuses (count 0) if the
+code value is not inside: a wrong model, file or device shows up as an error, not as wrong tokens.
+
+Container (ilogs/vllm_coder.py VllmCoder.compress_tokens_many): b"LPV1", 8-byte config fingerprint, varint tokens,
+hoist flag byte, dedup copies (varint length + bytes, column format), frame2 (varint residual tokens + 1 for uniform
+segments, else 0 and per-segment counts), then per segment varint(8 * bytes + padding) and the range-coded bytes.
+
+    python xplat/iv2_unzip.py --native <dir holding ilogs/_native, dedup.py, hoist.py> --model <int-v2 model> \
+        --tokenizer <tokenizer.json> --blobs <dir of *.lpv1 + index.json> [--device mps] [--batch 64]
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import torch
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import iv2  # noqa: E402
+
+MAGIC = b"LPV1"
+
+
+def read_varint(data, pos):
+    v = shift = 0
+    while True:
+        if pos >= len(data):
+            raise ValueError("truncated container")
+        b = data[pos]; pos += 1
+        v |= (b & 0x7F) << shift; shift += 7
+        if not b & 0x80:
+            return v, pos
+
+
+def parse(data, segment, D, hoist=True, dedup=True, frame2=True, cols=True):
+    """-> dict(total, hflag, copies, segs=[(n, bytes, padding)], fp)."""
+    if data[:4] != MAGIC:
+        raise ValueError("not an LPV1 container")
+    fp = bytes(data[4:12])
+    total, pos = read_varint(data, 12)
+    hflag = False
+    if hoist:
+        hflag = data[pos] == 1; pos += 1
+    copies = None
+    if dedup:
+        nb, pos = read_varint(data, pos)
+        if pos + nb > len(data):
+            raise ValueError("truncated dedup copies")
+        copies = (D.decode_copies_cols if cols else D.decode_copies)(bytes(data[pos:pos + nb])); pos += nb
+        D.check_copies(copies, total)
+    ns = None
+    if frame2:
+        r, pos = read_varint(data, pos)
+        if r:
+            ns = [min(segment, r - 1 - s) for s in range(0, r - 1, segment)]
+    segs = []
+    while pos < len(data):
+        if ns is not None:
+            if len(segs) >= len(ns):
+                raise ValueError("trailing data")
+            n = ns[len(segs)]
+        else:
+            n, pos = read_varint(data, pos)
+        bits, pos = read_varint(data, pos)
+        nbytes, padding = bits // 8, bits % 8
+        if pos + nbytes > len(data):
+            raise ValueError("truncated segment")
+        segs.append((n, bytes(data[pos:pos + nbytes]), padding)); pos += nbytes
+    if ns is not None and len(segs) != len(ns):
+        raise ValueError("missing segments")
+    return dict(total=total, hflag=hflag, copies=copies, segs=segs, fp=fp)
+
+
+def bstar(win):
+    """win float64 [n, 2] = (width, position) of each decoder -> int64 b* = max{b in [0, 2^30): (b / 2^30) * w < pos + 1}
+    (scaled(b, w) <= pos with range.c's float64 scaled; scaled(0) = 0 <= pos and scaled(2^30) = w > pos)."""
+    w, p1 = win[:, 0], win[:, 1] + 1.0
+    lo = np.zeros(len(w), dtype=np.int64)           # invariant: ok(lo), not ok(hi)
+    hi = np.full(len(w), 1 << 30, dtype=np.int64)
+    while True:
+        act = hi - lo > 1
+        if not act.any():
+            return lo
+        mid = (lo + hi) >> 1
+        ok = (mid.astype(np.float64) / 1073741824.0) * w < p1
+        lo = np.where(act & ok, mid, lo)
+        hi = np.where(act & ~ok, mid, hi)
+
+
+def decode_segments(m, N, segs, start, batch, log=None, metal=None):
+    """segs [(n, data, padding)] -> token lists, rows of `batch` segments in lockstep. metal: an iv2_metal.IV2Metal (the
+    Metal decode step) instead of the torch forward."""
+    out = [None] * len(segs)
+    order = sorted(range(len(segs)), key=lambda i: -segs[i][0])          # similar lengths share a batch
+    sync = torch.mps.synchronize if m.dev.type == "mps" else (lambda: None)
+    for b0 in range(0, len(order), batch):
+        idx = order[b0:b0 + batch]
+        B, T = len(idx), max(segs[i][0] for i in idx)
+        decs = [N.decoder_new(segs[i][1], segs[i][2]) for i in idx]
+        ns = np.array([segs[i][0] for i in idx])
+        toks = np.zeros((B, T), dtype=np.int64)
+        cache = metal.new_cache(B, T + 1) if metal else m.new_cache(B, T + 1, ring=True)
+        cur = torch.full((B, 1), start, dtype=torch.int64)
+        win = np.zeros((B, 2), dtype=np.float64)
+        t0 = time.time()
+        for t in range(T):
+            live = np.nonzero(ns > t)[0]
+            if metal:
+                Xh, _ = metal.step(cur[:, 0], cache, t)
+                lg = metal.logits(Xh[torch.from_numpy(live).to(m.dev)] if len(live) < B else Xh)
+            else:
+                x = m.forward(cur, cache, t)
+                lg = m.logits(x.view(B, -1)[torch.from_numpy(live).to(m.dev)] if len(live) < B else x.view(B, -1))
+            ld = [decs[i] for i in live]
+            N.decoders_window(ld, win[:len(live)])
+            bs = torch.from_numpy(bstar(win[:len(live)]))
+            s = m.search(lg, bs)
+            lo, hi = m.bounds(lg, s)
+            s, lo, hi = s.cpu().numpy(), lo.cpu().numpy(), hi.cpu().numpy()
+            cnt = np.ones(len(live), dtype=np.int32)
+            N.decoders_accept(ld, cnt, np.ascontiguousarray(lo, dtype=np.int64), np.ascontiguousarray(hi, dtype=np.int64))
+            if (cnt != 1).any():
+                raise ValueError(f"range decoder rejected the interval at token {t} of segment(s) "
+                                 f"{[idx[i] for i in live[cnt != 1]]}: the model output differs from the zip side's")
+            toks[live, t] = s
+            nxt = np.zeros(B, dtype=np.int64); nxt[live] = s
+            cur = torch.from_numpy(nxt)[:, None]
+        sync()
+        if log is not None:
+            log.append(dict(rows=B, steps=T, tokens=int(ns.sum()), s=round(time.time() - t0, 2)))
+        for r, i in enumerate(idx):
+            out[i] = toks[r, :segs[i][0]].tolist()
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--native", required=True)
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--tokenizer", required=True)
+    ap.add_argument("--blobs", required=True)
+    ap.add_argument("--device", default="mps")
+    ap.add_argument("--batch", type=int, default=64)
+    ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--torch", action="store_true", help="the torch forward instead of the Metal decode kernels")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args()
+    sys.path.insert(0, a.native)
+    from ilogs import _native as N, dedup as D, hoist as Hm
+    from tokenizers import Tokenizer
+    idx = json.load(open(os.path.join(a.blobs, "index.json")))
+    seg, start = int(idx["segment"]), int(idx["start"])
+    tok = Tokenizer.from_file(a.tokenizer)
+    t0 = time.time()
+    m = iv2.IntV2M(a.model, a.device)
+    print(f"model load {time.time() - t0:.1f} s on {a.device}", flush=True)
+    files = [f for f in idx["files"] if not a.only or f["name"] in a.only]
+    t0 = time.time()
+    cs = [parse(open(os.path.join(a.blobs, f["name"] + ".lpv1"), "rb").read(), seg, D) for f in files]
+    jobs = [(i, s) for i, c in enumerate(cs) for s in c["segs"]]          # every segment of every file in one batch
+    log = []
+    metal = None
+    if a.device == "mps" and not a.torch:
+        import iv2_metal
+        metal = iv2_metal.IV2Metal(m)
+    parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
+    t_model = time.time() - t0
+    res = []
+    for i, (f, c) in enumerate(zip(files, cs)):
+        r = [x for (j, _), p in zip(jobs, parts) if j == i for x in p]
+        if c["copies"] is not None:
+            r = D.expand(r, c["copies"], total=c["total"])
+        if len(r) != c["total"]:
+            raise ValueError("token count mismatch")
+        text = tok.decode(r, skip_special_tokens=False)
+        if c["hflag"]:
+            text = Hm.unhoist(text)
+        ok = hashlib.sha256(text.encode()).hexdigest() == f["coded_sha256"]
+        res.append(dict(name=f["name"], ok=ok, bytes=f["coded_bytes"], ratio=f["ratio"], tokens=c["total"],
+                        coded_tokens=sum(s[0] for s in c["segs"]), segments=len(c["segs"])))
+        print(res[-1], flush=True)
+    dt = time.time() - t0
+    ntok = sum(r["coded_tokens"] for r in res)
+    summ = dict(files=len(res), coded_tokens=ntok, s=round(dt, 2), tokens_per_s=round(ntok / dt, 1), batches=log)
+    print(summ, flush=True)
+    print("IV2_UNZIP_ALL_OK" if all(r["ok"] for r in res) else "IV2_UNZIP_FAIL")
+    if a.out:
+        json.dump(dict(device=a.device, metal=metal is not None, batch=a.batch, torch=torch.__version__, summary=summ, files=res),
+                  open(a.out, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()
