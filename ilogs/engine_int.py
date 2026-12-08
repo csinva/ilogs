@@ -81,3 +81,40 @@ def requant(acc, rs, rs0, mq, sh, out=None):
     y = torch.empty(M, N, dtype=torch.int32, device=acc.device) if out is None else out
     _requant[(triton.cdiv(M, 32), triton.cdiv(N, 128))](acc, rs, rs0, mq, sh, y, M, N, BM=32, BN=128, num_warps=4)
     return y
+
+
+@triton.jit
+def _igemm_rq(A, W, RS, RS0, MQ, SH, Y, M, N, K, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    """Y[M, N] int32 = requant(A[M, K] @ W[N, K]^T): the int8 GEMM with the (rs, m, sh) epilogue of _requant fused (no int32
+    accumulator in memory). Same integers as igemm + requant (exact int32 accumulation in any order)."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, BK)
+    acc = tl.zeros([BM, BN], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+        acc = tl.dot(a, tl.trans(w), acc, out_dtype=tl.int32)
+    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
+    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
+    mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+    sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+    p = acc.to(tl.int64) * rs[:, None] * mq[None, :]
+    s = sh[None, :] - rs0[:, None]
+    r = tl.maximum(s, 0)
+    lft = tl.maximum(-s, 0)
+    half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    y = ((p + half) >> r) << lft
+    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=(rm[:, None] < M) & (rn[None, :] < N))
+
+
+def igemm_rq(a, w, rs, rs0, mq, sh, cfg=(64, 64, 128), out=None):
+    M, K = a.shape
+    N = w.shape[0]
+    BM, BN, BK = cfg
+    y = torch.empty(M, N, dtype=torch.int32, device=a.device) if out is None else out
+    _igemm_rq[(triton.cdiv(M, BM), triton.cdiv(N, BN))](a, w, rs, rs0, mq, sh, y, M, N, K, a.stride(0), w.stride(0), BM=BM, BN=BN,
+                                                        BK=BK, num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=4)
+    return y

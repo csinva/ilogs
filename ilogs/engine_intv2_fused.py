@@ -12,7 +12,7 @@ import torch
 import triton
 import triton.language as tl
 
-from .engine_int import igemm, requant
+from .engine_int import igemm, igemm_rq, requant  # noqa: F401
 from .engine_int_attn import iattn
 from .engine_intv2 import IntV2Step
 from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, I64
@@ -165,6 +165,7 @@ def _silureq(GU, SIG, D8, RS, RS0, N: tl.constexpr, BLOCK: tl.constexpr):
 class IntV2Fast(IntV2Step):
     def __init__(self, path, slots, max_len, qt=16):
         super().__init__(path, slots, max_len, qt)
+        self.gcfg = (32, 64, 128)
         self.emb32 = self.emb.to(torch.int32).contiguous()
         self.cos32 = self.cos.to(torch.int32).contiguous()
         self.sin32 = self.sin.to(torch.int32).contiguous()
@@ -175,7 +176,7 @@ class IntV2Fast(IntV2Step):
 
     def _gemm(self, p, k, X8, rs, rs0, out=None):
         w, m, sh = p[k + "8"]
-        return requant(igemm(X8, w), rs, rs0, m, sh, out=out)
+        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg, out=out)
 
     @torch.no_grad()
     def forward_rows(self, tokens, slots, pos, tiles, qt):
