@@ -492,7 +492,9 @@ def iv2_summary(v):
     toks = v["rows"][[r[0] for r in v["rows"]].index("large")][2]["summary"]["coded_tokens"]
     return (f"Files zipped on the H100 by ilogs-gpu-v12 (integer model int-v2) unzip exactly on the Mac GPU at up to {max(l):,.0f} "
             f"tokens/s on 1.43 MB of text, against {toks / v['large']['unzip_s']:,.0f} on the H100, with a load-time self-check "
-            f"costing about 0.25% (<a href=#sec-6>Sec. 6</a>). ")
+            f"costing about 0.25% (<a href=#sec-6>Sec. 6</a>). "
+            f"The v14 integer model int-v3 is exact on every Mac path, and its probe files from the H100 decode exactly at up to "
+            f"1,662 tokens/s; split-K attention makes a 128K-position step 8.6 times faster at batch 1 (<a href=#sec-7>Sec. 7</a>). ")
 
 
 def iv2_html(v):
@@ -532,9 +534,143 @@ unzip time in <a href=#tab-9>Table 9</a>.{cpu_txt} A per-file sha256 of the deco
 0.001% (3.3 GB/s on the Mac CPU; zlib CRC32 runs at 43 GB/s).</p>
 {tab_iv2(v)}
 {tab_iv2_speed(v)}
-<p><b>Next</b>: the int-v3 model of v14 (vocabulary 110,760, int8 head, static power-of-two activation steps) once its integer
-reference exists; the fused head kernel is already exact at vocabulary 110,760 (<code>xplat/probes/iv2_vocab.py</code>). With uncapped
-global layers and 64K to 128K-token segments a slot needs about 1 GB of int8 KV at 128K, which bounds the slot count on the Mac.</p>
+<p>The int-v3 model of v14 is in <a href=#sec-7>Sec. 7</a>. With uncapped global layers and 64K to 128K-token segments a slot
+needs about 1 GB of int8 KV at 128K, which bounds the slot count on the Mac.</p>
+"""
+
+IV3 = os.path.join(HERE, "results", "iv3")
+
+
+def iv3_load():
+    """int-v3 (v14 probe) results: xplat/results/iv3 (missing files drop their rows)."""
+    def j(*p):
+        f = os.path.join(IV3, *p)
+        return json.load(open(f)) if os.path.exists(f) else None
+    sets = {}
+    for st in ("small_S8192", "large_S8192", "small_S32768", "large_S32768"):
+        runs = []
+        for tag, lab in (("b64_s0", "64 slots, no drafts"), ("b128_s0", "128 slots, no drafts"),
+                         ("b64_s3", "64 slots, up to 3 drafts, adaptive"), ("b64_s6", "64 slots, up to 6 drafts, adaptive")):
+            r = j("v14p", f"unzip_mac_{st}_{tag}.json")
+            if r:
+                runs.append((lab, r))
+        sets[st] = dict(index=j("v14p", f"index_{st}.json"), runs=runs)
+    long = {P: (j(f"rows_speed_v3_P{P}_nosplit.json"), j(f"rows_speed_v3_P{P}_split.json")) for P in (8192, 32768, 131064)}
+    return dict(sets=sets, long=long, v3=j("rows_speed_v3_probe.json"), v2=j("rows_speed_v2_l20h.json"))
+
+
+def _pct(a, ref, lower_better=False):
+    d = (a / ref - 1) * 100
+    good = d < 0 if lower_better else d > 0
+    return f"<span class='dd {'pos' if good else 'neg'}'>({d:+.0f}%)</span>"
+
+
+def tab_v14p(v):
+    tr = []
+    desc = {"small": "Small set (10 files, 10 and 100 KB)", "large": "Large set (10 whole files, 1.43 MB)"}
+    for st, d in v["sets"].items():
+        idx = d["index"]
+        if not idx or not d["runs"]:
+            continue
+        kind, S = st.split("_S")
+        toks = d["runs"][0][1]["summary"]["coded_tokens"]
+        rb = sum(f["raw_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
+        h100 = toks / idx["unzip_s"]
+        tr.append(f"<tr class=sep><td colspan=6 style='white-space:normal'><b>{desc[kind]}, segments of {int(S):,} tokens</b>: "
+                  f"ratio {rb / bb:.2f}, {toks:,} coded tokens</td></tr>")
+        tr.append(f"<tr class=ref><td>H100 (ilogs-gpu-v13 coder, int-v3 probe; zip {idx['zip_s']:.1f} s)</td><td>{idx['unzip_s']:.1f}</td>"
+                  f"<td>{h100:,.0f}</td><td></td><td></td><td></td></tr>")
+        base = d["runs"][0][1]["summary"]["tokens_per_s"]
+        for i, (lab, r) in enumerate(d["runs"]):
+            sm = r["summary"]; bt = sm["batches"][0]
+            ok = all(f["ok"] for f in r["files"])
+            dd = "" if i == 0 else " " + _pct(sm["tokens_per_s"], base)
+            tr.append(f"<tr><td>Mac GPU, {lab}</td><td>{sm['s']:.1f}</td><td>{sm['tokens_per_s']:,.0f}{dd}</td><td>{bt['steps']:,}</td>"
+                      f"<td>{bt['tokens_per_step']:.1f}</td><td>{ok_mark(ok, sm['files'])}</td></tr>")
+    return ("<div class=wide><table id=tab-11><caption><b>Table 11.</b> Unzip of v14-probe files (ilogs-gpu-v13's coder with the "
+            "provisional int-v3 model <code>ilogs-int-v3-probe</code>, pruned vocabulary p1) made on one H100 "
+            "(<code>xplat/scripts/iv3_v14probe.sbatch</code>), on the Mac GPU by <code>xplat/iv2_unzip.py</code> (rows mode, Metal, "
+            "one run each, model load and self-check excluded). Columns: seconds, coded tokens / s, decode steps, tokens per step "
+            "(segments advancing per step), files whose bytes equal the original. Shaded: the H100 unzip of the same files in the "
+            "job that made them (startup included, drafts on). In parentheses: tokens / s against the first Mac row of the "
+            "set. Same inputs as <a href=#tab-9>Table 9</a>.</caption>"
+            "<thead><tr><th>Decoder</th><th>s</th><th>tokens/s</th><th>steps</th><th>tok/step</th><th>exact</th></tr></thead><tbody>"
+            + "".join(tr) + "</tbody></table></div>")
+
+
+def tab_long(v):
+    tr = []
+    for P, (a, b) in v["long"].items():
+        if not a or not b:
+            continue
+        for B in sorted(a["res"], key=int):
+            x, y = a["res"][B], b["res"][B]
+            tr.append(f"<tr><td>{P:,}</td><td>{B}</td><td>{x['ms']:.1f}</td><td>{y['ms']:.1f} {_pct(y['ms'], x['ms'], True)}</td>"
+                      f"<td>{y['tok_s']:,.0f}</td></tr>")
+    if not tr:
+        return ""
+    return ("<table id=tab-12><caption><b>Table 12.</b> One rows-mode Metal decode step of int-v3 at position P "
+            "(<code>xplat/probes/iv_rows_speed.py</code>: B rows in B cache slots, every key position up to P filled, median of 6 "
+            "steps, the head and symbol search included), with one threadgroup per (row, KV head) scanning all keys, and with "
+            "split-K attention on the global layers (key range cut into blocks of 2,048 above 4,096 keys, at most 64 blocks; "
+            "bit-identical). In parentheses: the change in step time.</caption>"
+            "<thead><tr><th>P</th><th>B</th><th>one group ms</th><th>split-K ms</th><th>split tok/s</th></tr></thead><tbody>"
+            + "".join(tr) + "</tbody></table>")
+
+
+def tab_v3v2(v):
+    a, b = v["v2"], v["v3"]
+    if not a or not b:
+        return ""
+    tr = []
+    for B in sorted(a["res"], key=int):
+        x, y = a["res"][B], b["res"][B]
+        tr.append(f"<tr><td>{B}</td><td>{x['ms']:.1f}</td><td>{y['ms']:.1f} {_pct(y['ms'], x['ms'], True)}</td>"
+                  f"<td>{x['tok_s']:,.0f}</td><td>{y['tok_s']:,.0f}</td></tr>")
+    return (f"<table id=tab-13><caption><b>Table 13.</b> One rows-mode Metal step of int-v2 (ilogs-int-v2-l20h, vocabulary 151,936, "
+            f"int16 head) and int-v3 (probe, vocabulary 110,760, int8 head, static steps, int8 q) at position {a['P']:,}, same "
+            f"protocol as <a href=#tab-12>Table 12</a>. In parentheses: int-v3 step time against int-v2.</caption>"
+            "<thead><tr><th>B</th><th>v2 ms</th><th>v3 ms</th><th>v2 tok/s</th><th>v3 tok/s</th></tr></thead><tbody>"
+            + "".join(tr) + "</tbody></table>")
+
+
+def iv3_html(v):
+    if not any(d["runs"] for d in v["sets"].values()):
+        return ""
+    allok = all(all(f["ok"] for f in r["files"]) for d in v["sets"].values() for _, r in d["runs"])
+    nfiles = sum(len(d["index"]["files"]) for d in v["sets"].values() if d["index"])
+    sc = next((r["summary"]["selfcheck_s"] for d in v["sets"].values() for _, r in d["runs"] if r["summary"].get("selfcheck_pct")), None)
+    s32 = v["sets"]["small_S32768"]["runs"]
+    spec_txt = ""
+    if len(s32) > 1:
+        b0, b3 = s32[0][1]["summary"], s32[1][1]["summary"]
+        spec_txt = (f" Drafting pays here: adaptive drafts raise the small 32K set from {b0['tokens_per_s']:,.0f} to "
+                    f"{b3['tokens_per_s']:,.0f} tokens/s ({b0['batches'][0]['steps']:,} to {b3['batches'][0]['steps']:,} steps), "
+                    f"unlike the 8K sets of <a href=#tab-9>Table 9</a> where many segments share each step.")
+    return f"""
+<h2 id=sec-7>7. Addendum: int-v3 (v14) on the Mac</h2>
+<p>ilogs v14 codes with int-v3 (<code>ilogs/finetune/intv3_ref.py</code>): int-v2 with the vocabulary read from the file (110,760
+tokens for the pruned vocabulary p1), a tied int8 embedding and LM head with an integer multiplier of at most 63 per row, static
+power-of-two steps for the int8 GEMM inputs, int8 q with one shift per query row, and RoPE tables for 131,072 positions.
+<code>xplat/iv3.py</code> adds it to the torch path and <code>xplat/iv2_metal.py</code> to the Metal kernels (static norm and
+requant sites, int8 q with the row shift SH &minus; e in the attention, the int8 head inside the fused head, CDF and search kernel).
+The provisional model <code>ilogs-int-v3-probe</code> equals its test vector (embedding, all 20 layer hashes, logits, CDF bounds)
+on the Linux CPU, the Mac CPU, MPS and Metal, including decode steps through the rings and rows mode with drafts and slot refill;
+the load-time self-check takes {sc or 0:.2f} s on Metal.</p>
+<p>{'All' if allok else '<b>Not all</b>'} {nfiles} probe files made on the H100 decode to the original bytes on the Mac
+(<a href=#tab-11>Table 11</a>). With 8K segments the Mac reaches 1,000 to 1,660 tokens/s; with 32K segments the same text has a
+quarter as many segments, so fewer rows share each step and the Mac drops to 310 to 630 tokens/s. 32K segments therefore want drafts
+or more files per unzip call on the Mac.{spec_txt}</p>
+<p><b>Long segments.</b> Global layers see every earlier key, so at 64K to 128K tokens the attention of one (row, KV head) scans
+over 100,000 keys. One threadgroup per (row, KV head) left most of the GPU idle at small batch; split-K attention cuts the key range
+into blocks, computes block maxima, then P and the partial P&middot;V of each block against the global maximum, and sums the
+integer partials, so the result is bit-identical. At 128K a step at B = 1 drops from 164 to 19 ms (<a href=#tab-12>Table 12</a>);
+at B = 16 the step reads about 17 GB of int8 K and V and is bound by memory bandwidth, which an int4 global K would cut by about a
+quarter (its integer rules are being specified). int-v3 itself makes a step 11 to 15% cheaper than int-v2
+(<a href=#tab-13>Table 13</a>): the smaller vocabulary and the int8 head.</p>
+{tab_v14p(v)}
+{tab_long(v)}
+{tab_v3v2(v)}
 """
 
 
@@ -697,6 +833,7 @@ about 4.5 ms to read the weights and the KV cache once; the rest is the latency 
 </ul>
 
 {iv2_html(iv2_load())}
+{iv3_html(iv3_load())}
 
 {cost_html(costs, b)}
 
@@ -721,6 +858,9 @@ python3 xplat/report_03.py      # this page + reports/index.html
 # copy the .lpv1 files to the Mac, then there (nat = ilogs/native built from main):
 python xplat/iv2_unzip.py --native nat --model l20h/model.safetensors --tokenizer tokenizer.json --blobs v12_blobs --batch 64 [--spec 0|3] --out x.json
 python xplat/probes/iv2_metal_speed.py l20h/model.safetensors 1,16,64,128,256 1100 8 metal_speed.json
+# Sec. 7 (int-v3): python xplat/iv3.py --model probe/model.safetensors --vector int_v3_test_vector.json --device mps --step-long
+# sbatch xplat/scripts/iv3_v14probe.sbatch (1 H100); on the Mac: iv2_unzip.py as above with --model probe/model.safetensors
+#   --tokenizer <v14_p1_v12>/tokenizer.json --batch 64|128 --spec 0|3|6; probes/iv_rows_speed.py <model> 1,8,16 <P> 6 (IV_SPLIT_MIN=1e9: no split)
 </pre>
 <p>Prompt for a coding agent: "In the ilogs repo, branch xplat, build a compressor whose output is bit-identical on Linux and Mac, CPU, CUDA
 and MPS, for Qwen3-0.6B-Base: convert the model to integers (fp32 GEMMs with ||x||&middot;||w|| &le; 2^24, int64 for everything else,
