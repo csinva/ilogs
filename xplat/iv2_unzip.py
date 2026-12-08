@@ -273,7 +273,10 @@ def main():
             path = "torch"
     t_load = time.time() - t0
     print(f"model load + self-check {t_load:.1f} s; path {path} on {m.dev} (self-check {sc} s)", flush=True)
-    files = [f for f in idx["files"] if not a.only or f["name"] in a.only]
+    only = {o.removesuffix(".lpv1") for o in a.only} if a.only else None
+    if only and only - {f["name"] for f in idx["files"]}:
+        sys.exit(f"--only: not in the index: {sorted(only - {f['name'] for f in idx['files']})}")
+    files = [f for f in idx["files"] if not only or f["name"] in only]
     t0 = time.time()
     cs = [parse(open(os.path.join(a.blobs, f["name"] + ".lpv1"), "rb").read(), seg, D) for f in files]
     jobs = [(i, s) for i, c in enumerate(cs) for s in c["segs"]]          # every segment of every file in one batch
@@ -304,9 +307,9 @@ def main():
     dt = time.time() - t0
     ntok = sum(r["coded_tokens"] for r in res)
     summ = dict(files=len(res), coded_tokens=ntok, s=round(dt, 2), tokens_per_s=round(ntok / dt, 1), path=path,
-                selfcheck_s=sc, load_s=round(t_load, 2), selfcheck_pct=None if not sc else round(100 * sc / dt, 2), batches=log)
+                selfcheck_s=sc, load_s=round(t_load, 2), selfcheck_pct=None if not sc or not res else round(100 * sc / dt, 2), batches=log)
     print(summ, flush=True)
-    print("IV2_UNZIP_ALL_OK" if all(r["ok"] for r in res) else "IV2_UNZIP_FAIL")
+    print("IV2_UNZIP_ALL_OK" if res and all(r["ok"] for r in res) else "IV2_UNZIP_FAIL")
     if a.out:
         json.dump(dict(device=str(m.dev), metal=metal is not None, batch=a.batch, torch=torch.__version__, summary=summ, files=res),
                   open(a.out, "w"), indent=1)
