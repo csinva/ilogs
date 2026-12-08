@@ -2047,8 +2047,8 @@ def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T,
 
 # threads per row of the decode epilogues (each row is one threadgroup; more threads = shorter serial chains)
 _NT_NAME = {k: {256: k, 512: k + "512", 1024: k + "1k"} for k in ("gu_silu_norm_h", "lin_u_res_norm_h")}
-NT_GU = int(os.environ.get("XPLAT_NT_GU", "256"))
-NT_LURN = int(os.environ.get("XPLAT_NT_LURN", "256"))
+NT_GU = int(os.environ.get("XPLAT_NT_GU", "512"))
+NT_LURN = int(os.environ.get("XPLAT_NT_LURN", "512"))
 
 def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out, want_x=True, ws=None, key="lurn"):
     """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""

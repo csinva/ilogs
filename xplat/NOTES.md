@@ -440,14 +440,15 @@ the user.
    (logits_hx; no int64 round trip, no split_x). prof_fast steps: B=21 10.0 -> 9.3 ms (2,266 tok/s), B=64 13.1 ->
    12.6 (5,072), B=128 17.8 -> 17.3 (7,403). Bench (scratch, same sha): unzip loghub S=1024 10.3 -> 9.6 s,
    pairlogs S=1024 8.3 -> 7.6 s. XPLAT_WS=0 turns it off.
-4. 3ef6b1e gu_silu_norm_h / lin_u_res_norm_h templated on threads per row (256/512/1024; XPLAT_NT_GU,
-   XPLAT_NT_LURN; default 256). Same hashes at 512/1024. **Not timed:** the Mac went on battery mid-A/B (every step
-   ~12x slower, the default too). Redo the A/B on power: `for c in "256 256" "1024 1024" "1024 256"; do set -- $c;
-   XPLAT_NT_GU=$1 XPLAT_NT_LURN=$2 ../venv/bin/python xplat/prof_fast.py mps 21 64; done`. Check
-   `pmset -g batt` first.
+4. 3ef6b1e + next commit: gu_silu_norm_h / lin_u_res_norm_h templated on threads per row (256/512/1024;
+   XPLAT_NT_GU, XPLAT_NT_LURN). A/B, 3 interleaved repeats: 256/256 B=21 9.3, B=64 12.6 ms; 512/512 8.7-8.8,
+   12.1-12.2; 1024/1024 8.7, 12.7. Default now 512/512. Same hashes at 512 and 1024.
 
 **Measurement pitfalls found.** 200-call kernel chains are skewed by GPU clock ramp-up (use 2,000); fresh
-allocations inside a timed loop add GPU time; battery power makes everything ~12x slower.
+allocations inside a timed loop add GPU time. **The Mac's ssh shell is zsh: `set -- $c` does not word-split**, so an
+A/B loop passed XPLAT_NT_GU="256 256", XPLAT_NT_LURN="", mps_kernels failed to import and everything silently fell
+back to torch ops (~12x slower; first blamed on battery power, wrongly). intops now prints the import error on
+stderr when MPS is available. Run A/B loops under `bash -c`.
 
 **Per-kernel cost at B=21, ctx 512 (probes/dose.py: each kernel run 3x, cost of one extra copy per step, 28
 layers):** attn_decode_nh 2.8 ms, gemm_hx 1.2, lin_u_res_norm_h 1.0, gu_silu_norm_h 0.75, qkv_fused_h 0.3 (step

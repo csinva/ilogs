@@ -16,8 +16,11 @@ try:
         from . import mps_kernels as _mk
     except ImportError:
         import mps_kernels as _mk
-except Exception:  # no MPS support in this torch build: torch ops everywhere
+except Exception as _e:  # no MPS support in this torch build: torch ops everywhere
     _mk = None
+    if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+        import sys  # MPS is there, so this is a bug (e.g. a bad XPLAT_* env value): say so, the fallback is ~12x slower
+        print(f"intops: mps_kernels failed to import ({type(_e).__name__}: {_e}); using torch ops", file=sys.stderr)
 try:
     try:
         from . import cpu_kernels as _ck
