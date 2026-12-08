@@ -139,6 +139,13 @@
    "mps_ms": 12.6,
    "mps_forward_ms": 10.6,
    "mps_b128_ms": 17.2
+  },
+  {
+   "change": "epilogues at 512 threads per row",
+   "commit": "77b556b",
+   "mps_ms": 12.15,
+   "mps_forward_ms": 10.2,
+   "mps_b128_ms": 16.9
   }
  ],
  "mps_tokens_per_s": {
