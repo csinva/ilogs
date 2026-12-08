@@ -326,6 +326,25 @@ def read_docs(docs, mult=1):
     return out
 
 
+def add_multiling(a, budget=600_000):
+    """A sets file for evals that must show the multilingual cost (e.g. a pruned vocabulary): the frozen sets plus
+    multiling_val, validation-split pages of multiling_fw2 (split 1 of tokens/qwen3_min; never trained on) sampled like
+    fineweb_val. Written to a.add_multiling; the frozen sets file is not touched. Use it with --sets."""
+    sets = json.loads(Path(a.sets).read_text())
+    rows = [(n, d[i]) for n, d in shards(D.TOK_ROOT, "multiling_fw2") for i in np.nonzero((d["split"] == 1) & ~d["secret"] & (d["ntok"] > 0))[0]]
+    rng, got, docs = np.random.default_rng([a.seed, 4]), 0, []
+    for k in rng.permutation(len(rows)):
+        if got >= budget:
+            break
+        n, r = rows[k]
+        docs.append(dict(source="multiling_fw2", shard=n, row=int(r["row"]), sha1=int(r["sha1"]), max_bytes=MAX_BYTES))
+        got += min(int(r["ntok"]), MAX_BYTES // 4)
+    read_docs(docs)  # the sha1 of every page must match the session shards
+    sets["sets"]["multiling_val"] = dict(root="tokens/qwen3_min (validation split)", sources=["multiling_fw2"], docs=docs, validation_pages=len(rows), built=now())
+    Path(a.add_multiling).write_text(json.dumps(sets, indent=1) + "\n")
+    print(f"multiling_val: {len(docs)} of {len(rows)} validation pages, about {got:,} tokens -> {a.add_multiling}")
+
+
 def units_of(tok, texts, setting=V6):
     """Coder LM input of texts: (segments, bytes, copy bytes)."""
     segs, nb, cb = [], 0, 0
@@ -383,6 +402,9 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--T", type=int, default=16512)
     ap.add_argument("--B", type=int, default=2)
+    ap.add_argument("--tokenizer", default=None, help="tokenizer dir for the evaluation (default: the base model's; a pruned vocabulary needs its own, "
+                    "with models whose embedding rows were remapped by ilogs/vocab_prune.py)")
+    ap.add_argument("--add-multiling", default=None, help="write a copy of the frozen sets plus multiling_val (validation pages of multiling_fw2) to this path and exit")
     ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=fp8,v=fp8,w=int8)")
     ap.add_argument("--stride", type=int, default=0, help="strided global memory in the non-windowed layers (qwen3.STRIDE; flex, eval only)")
     ap.add_argument("--stride-near", type=int, default=0, help="dense recent span D of the strided layers (default: the last s keys)")
@@ -395,6 +417,8 @@ def main():
     a = ap.parse_args()
     if a.table:
         return table(a.table)
+    if a.add_multiling:
+        return add_multiling(a)
     sets = load_sets(a)
     if a.build_only or not a.models:
         for k, v in sets["sets"].items():
@@ -405,7 +429,7 @@ def main():
     import torch
     from ilogs.finetune.qwen3 import fused_ce, load
     from ilogs.finetune.train import BENCH, SegCorpus, seg_rows
-    tok = P.tokenizer(sorted(glob.glob(P.MODEL + "/*/"))[0])
+    tok = P.tokenizer(a.tokenizer or sorted(glob.glob(P.MODEL + "/*/"))[0])
     eos = tok.eos_token_id
     segsets = {}  # (set, S) -> (segments, bytes, copy bytes): by_segment view
     groups, longs = {}, {}  # (set, source) -> (segments, bytes, copy bytes, docs); set -> the same at S = 32,768

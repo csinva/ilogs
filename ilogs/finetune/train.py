@@ -327,6 +327,8 @@ def main():
     if a.keep_layers:
         keep = json.loads(Path(a.keep_layers).read_text())["keep"] if a.keep_layers.endswith(".json") else [int(x) for x in a.keep_layers.split(",")]
     model = load(a.model, a.rank, a.alpha, dev, attn=a.attn, keep=keep)
+    if a.qat and "e" in dict(x.split("=") for x in a.qat.split(",")):  # the frozen tied embedding on its int8 rows, from step 0
+        Q.embed_qat(model, dict(x.split("=") for x in a.qat.split(","))["e"])
     if a.window_global:
         from ilogs.finetune.qwen3 import set_window
         set_window(model, [int(x) for x in a.window_global.split(",")])
