@@ -789,7 +789,7 @@ def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0):
                     break
                 t = row[q]
                 if k > 0 and rng.random() < wrong:
-                    t = int(rng.integers(0, 150000))
+                    t = int(rng.integers(0, m.V))
                 rows_tok.append(t); rows_slot.append(sl); rows_pos.append(q); owner.append((st, k))
         Xh = e.step_rows(torch.tensor(rows_tok), torch.tensor(rows_slot), torch.tensor(rows_pos), c)
         nxt = torch.tensor([streams[st][(pos[st] + k + 1) % len(streams[st])] for st, k in owner])
