@@ -1866,43 +1866,52 @@ kernel void gemm_score(device half* A [[buffer(0)]], device half* B [[buffer(1)]
 // gemm_score on int8 pieces (q_pieces_i8 / kv_pieces_i8): the four K = 128 products hh = qh.kh, hl = qh.kl, lh = ql.kh,
 // ll = ql.kl as int8 x int8 -> int32 tensor ops (|each| <= 2^21: exact), combined in int64 with the rank-1 terms:
 // q . k = 2^16 hh + 2^8 (hl + lh) + ll + 128 (sq[r] + sk[c]) + 2^21. Same tiles and causal skip as gemm_score.
-kernel void gemm_score_i8(device int8_t* A [[buffer(0)]], device int8_t* B [[buffer(1)]], device int* O [[buffer(2)]],
-                          constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& ldo [[buffer(5)]],
-                          constant long& sA [[buffer(6)]], constant long& sB [[buffer(7)]], constant long& sO [[buffer(8)]],
-                          constant int& Tc [[buffer(9)]], constant int& qpos0 [[buffer(10)]],
-                          device const int* sq [[buffer(11)]], device const int* sk [[buffer(12)]], constant int& Sx [[buffer(13)]],
-                          uint3 tg [[threadgroup_position_in_grid]]) {
-    const int r0 = tg.y * 16, c0 = tg.x * 32, r1 = min(r0 + 15, R - 1);
-    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1;
-    if (c0 > qpos0 + tmax) return;                                   // uniform over the simdgroup
-    device int8_t* a = A + tg.z * sA;
-    device int8_t* b = B + tg.z * sB;
-    auto tAh = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(a, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256});
-    auto tAl = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(a + 128, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256});
-    auto tBh = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(b, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256});
-    auto tBl = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(b + 128, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256});
-    constexpr auto desc = matmul2d_descriptor(16, 32, 128, false, true, false);
-    matmul2d<desc, execution_simdgroups<1>> op;
-    auto ah = tAh.slice(0, r0); auto al = tAl.slice(0, r0); auto bh = tBh.slice(0, c0); auto bl = tBl.slice(0, c0);
-    auto hh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
-    auto hl = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
-    auto lh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
-    auto ll = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
-    op.run(ah, bh, hh); op.run(ah, bl, hl); op.run(al, bh, lh); op.run(al, bl, ll);
-    device int* o = O + tg.z * sO;
-    device const int* sqg = sq + (long)tg.z * R;
-    device const int* skg = sk + (long)tg.z * Sx;
-    #pragma unroll
-    for (uint16_t i = 0; i < hh.get_capacity(); ++i) {
-        if (hh.is_valid_element(i)) {
-            auto ix = hh.get_multidimensional_index(i);
-            const int c = c0 + ix[0], r = r0 + ix[1];
-            if (r < R && c < n)
-                o[(long)r * ldo + c] = (int)((long)hh[i] * 65536 + ((long)hl[i] + (long)lh[i]) * 256 + (long)ll[i]
-                                             + 128L * ((long)sqg[r] + (long)skg[c]) + 2097152L);
-        }
-    }
+#define GEMM_SCORE_I8(NAME, TM, TN, SG) \
+kernel void NAME(device int8_t* A [[buffer(0)]], device int8_t* B [[buffer(1)]], device int* O [[buffer(2)]], \
+                          constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& ldo [[buffer(5)]], \
+                          constant long& sA [[buffer(6)]], constant long& sB [[buffer(7)]], constant long& sO [[buffer(8)]], \
+                          constant int& Tc [[buffer(9)]], constant int& qpos0 [[buffer(10)]], \
+                          device const int* sq [[buffer(11)]], device const int* sk [[buffer(12)]], constant int& Sx [[buffer(13)]], \
+                          uint3 tg [[threadgroup_position_in_grid]]) { \
+    const int r0 = tg.y * TM, c0 = tg.x * TN, r1 = min(r0 + TM - 1, R - 1); \
+    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1; \
+    if (c0 > qpos0 + tmax) return; \
+    device int8_t* a = A + tg.z * sA; \
+    device int8_t* b = B + tg.z * sB; \
+    auto tAh = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(a, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256}); \
+    auto tAl = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(a + 128, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256}); \
+    auto tBh = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(b, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256}); \
+    auto tBl = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(b + 128, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256}); \
+    constexpr auto desc = matmul2d_descriptor(TM, TN, 128, false, true, false); \
+    matmul2d<desc, execution_simdgroups<SG>> op; \
+    auto ah = tAh.slice(0, r0); auto al = tAl.slice(0, r0); auto bh = tBh.slice(0, c0); auto bl = tBl.slice(0, c0); \
+    auto hh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>(); \
+    auto hl = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>(); \
+    auto lh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>(); \
+    auto ll = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>(); \
+    op.run(ah, bh, hh); op.run(ah, bl, hl); op.run(al, bh, lh); op.run(al, bl, ll); \
+    device int* o = O + tg.z * sO; \
+    device const int* sqg = sq + (long)tg.z * R; \
+    device const int* skg = sk + (long)tg.z * Sx; \
+    _Pragma("unroll") \
+    for (uint16_t i = 0; i < hh.get_capacity(); ++i) { \
+        if (hh.is_valid_element(i)) { \
+            auto ix = hh.get_multidimensional_index(i); \
+            const int c = c0 + ix[0], r = r0 + ix[1]; \
+            if (r < R && c < n) \
+                o[(long)r * ldo + c] = (int)((long)hh[i] * 65536 + ((long)hl[i] + (long)lh[i]) * 256 + (long)ll[i] \
+                                             + 128L * ((long)sqg[r] + (long)skg[c]) + 2097152L); \
+        } \
+    } \
 }
+GEMM_SCORE_I8(gemm_score_i8, 16, 32, 1)
+GEMM_SCORE_I8(gemm_score_i8_32x32s2, 32, 32, 2)
+GEMM_SCORE_I8(gemm_score_i8_32x64s2, 32, 64, 2)
+GEMM_SCORE_I8(gemm_score_i8_64x64s4, 64, 64, 4)
+GEMM_SCORE_I8(gemm_score_i8_32x32s1, 32, 32, 1)
+GEMM_SCORE_I8(gemm_score_i8_16x64s2, 16, 64, 2)
+GEMM_SCORE_I8(gemm_score_i8_32x32s4, 32, 32, 4)
+GEMM_SCORE_I8(gemm_score_i8_64x32s2, 64, 32, 2)
 
 
 // Split-K: C[z] (fp32 [M, N]) = A[:, z Kc : (z + 1) Kc] . B[:, same]^T for z < ks (grid z); the last chunk may be
@@ -2144,6 +2153,10 @@ def kv_pieces_i8(K, V, Sx):
     return Kp, Vt, sk
 
 
+_SC_NAME = {(16, 32, 1): "gemm_score_i8", (32, 32, 2): "gemm_score_i8_32x32s2", (32, 64, 2): "gemm_score_i8_32x64s2",
+            (64, 64, 4): "gemm_score_i8_64x64s4", (32, 32, 1): "gemm_score_i8_32x32s1", (16, 64, 2): "gemm_score_i8_16x64s2",
+            (32, 32, 4): "gemm_score_i8_32x32s4", (64, 32, 2): "gemm_score_i8_64x32s2"}
+SC_TILE = tuple(int(x) for x in os.environ.get("XPLAT_SC_TILE", "32,32,2").split(","))   # rows, keys, simdgroups
 _PV_NAME = {(32, 32, 1): "gemm_pv", (64, 32, 2): "gemm_pv_64x32s2", (32, 64, 2): "gemm_pv_32x64s2",
             (64, 64, 4): "gemm_pv_64x64s4", (32, 128, 4): "gemm_pv_32x128s4", (64, 32, 1): "gemm_pv_64x32s1"}
 PV_TILE = tuple(int(x) for x in os.environ.get("XPLAT_PV_TILE", "32,64,2").split(","))   # rows, dims, simdgroups
@@ -2181,9 +2194,11 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             nb = min(step, B - b)
             m = torch.empty((nb * 8, R, n), dtype=torch.int32, device=dev)
             if i8:
-                lib_t().gemm_score_i8(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
-                                      sq[b:b + nb], sk[b:b + nb], Sx,
-                                      threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
+                sm_, sn_, ss_ = SC_TILE
+                getattr(lib_t(), _SC_NAME[SC_TILE])(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc,
+                                                    pos0 + t0, sq[b:b + nb], sk[b:b + nb], Sx,
+                                                    threads=[(n + sn_ - 1) // sn_ * 32 * ss_, (R + sm_ - 1) // sm_, nb * 8],
+                                                    group_size=[32 * ss_, 1, 1])
             else:
                 lib_t().gemm_score(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
                                    threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])

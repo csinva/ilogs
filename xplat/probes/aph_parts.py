@@ -33,8 +33,9 @@ for t0 in range(0, T, chunk):
     for b in range(0, B, step):
         nb = min(step, B - b)
         mm = torch.empty((nb * 8, R, n), dtype=torch.int32, device=dev)
-        f = lambda: LT.gemm_score_i8(Qp[b:b + nb], Kp[b:b + nb], mm, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
-                                     sq[b:b + nb], sk[b:b + nb], Sx, threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
+        sm_, sn_, ss_ = MK.SC_TILE
+        f = lambda: getattr(LT, MK._SC_NAME[MK.SC_TILE])(Qp[b:b + nb], Kp[b:b + nb], mm, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
+                                     sq[b:b + nb], sk[b:b + nb], Sx, threads=[(n + sn_ - 1) // sn_ * 32 * ss_, (R + sm_ - 1) // sm_, nb * 8], group_size=[32 * ss_, 1, 1])
         tot["gemm_score_i8"] = tot.get("gemm_score_i8", 0) + chain(f)
         P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev); nr = nb * 8 * R
         f = lambda: L.softmax_ci2(mm, P2, m.exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
