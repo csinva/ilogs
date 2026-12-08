@@ -48,6 +48,7 @@ KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ "${ONE_LAYOUT:-0}" = 1 ] && KARGS="$KARGS --one-layout"   # one compiled graph for every batch layout (same units, masks and kernel arguments)
 [ -n "${WINDOW_GLOBAL:-}" ] && KARGS="$KARGS --window-global $WINDOW_GLOBAL"   # hybrid: base layers with full attention (others: 1,024 + 4 sinks)
 [ -n "${STRIDE:-}" ] && KARGS="$KARGS --stride $STRIDE"   # strided global memory in the non-windowed layers (saved as ilogs_stride)
+[ -n "${SEED:-}" ] && KARGS="$KARGS --seed $SEED"   # data order / doc selection seed (default 0); SEED=1 draws fresh docs from the capped sources
 LAUNCH="-m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8}"
 [ "${DATA_CACHE_ONLY:-0}" = 1 ] && [ -z "${CUDA_VISIBLE_DEVICES:-}" ] && LAUNCH=""   # CPU-only cache build: sbatch --gres=gpu:0
 $PY $LAUNCH -m ilogs.finetune.train --out $OUT --model $MODEL \
