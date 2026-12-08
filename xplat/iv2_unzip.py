@@ -114,18 +114,22 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
         t0 = time.time()
         for t in range(T):
             live = np.nonzero(ns > t)[0]
+            ld = [decs[i] for i in live]
             if metal:
-                Xh, _ = metal.step(cur[:, 0], cache, t)
-                lg = metal.logits(Xh[torch.from_numpy(live).to(m.dev)] if len(live) < B else Xh)
+                Xh, _ = metal.step(cur[:, 0], cache, t)          # queued on the GPU; b* on the CPU meanwhile
+                N.decoders_window(ld, win[:len(live)])
+                key = np.zeros(B, dtype=np.int64)
+                key[live] = bstar(win[:len(live)])
+                r = metal.head_cdf(Xh, torch.from_numpy(key)).cpu().numpy()[live]
+                s, lo, hi = r[:, 0], r[:, 1], r[:, 2]
             else:
                 x = m.forward(cur, cache, t)
                 lg = m.logits(x.view(B, -1)[torch.from_numpy(live).to(m.dev)] if len(live) < B else x.view(B, -1))
-            ld = [decs[i] for i in live]
-            N.decoders_window(ld, win[:len(live)])
-            bs = torch.from_numpy(bstar(win[:len(live)]))
-            s = m.search(lg, bs)
-            lo, hi = m.bounds(lg, s)
-            s, lo, hi = s.cpu().numpy(), lo.cpu().numpy(), hi.cpu().numpy()
+                N.decoders_window(ld, win[:len(live)])
+                bs = torch.from_numpy(bstar(win[:len(live)]))
+                s = m.search(lg, bs)
+                lo, hi = m.bounds(lg, s)
+                s, lo, hi = s.cpu().numpy(), lo.cpu().numpy(), hi.cpu().numpy()
             cnt = np.ones(len(live), dtype=np.int32)
             N.decoders_accept(ld, cnt, np.ascontiguousarray(lo, dtype=np.int64), np.ascontiguousarray(hi, dtype=np.int64))
             if (cnt != 1).any():
@@ -152,6 +156,8 @@ def main():
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--torch", action="store_true", help="the torch forward instead of the Metal decode kernels")
+    ap.add_argument("--no-selfcheck", action="store_true")
+    ap.add_argument("--force-selfcheck", action="store_true", help="rerun the self-check even if this setup passed before")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     sys.path.insert(0, a.native)
@@ -161,15 +167,22 @@ def main():
     seg, start = int(idx["segment"]), int(idx["start"])
     tok = Tokenizer.from_file(a.tokenizer)
     t0 = time.time()
-    m = iv2.IntV2M(a.model, a.device)
-    print(f"model load {time.time() - t0:.1f} s on {a.device}", flush=True)
+    if a.no_selfcheck:
+        m, path, sc = iv2.IntV2M(a.model, a.device), ("torch" if a.torch or a.device != "mps" else "metal"), None
+    else:
+        import iv2_selfcheck
+        m, path, sc = iv2_selfcheck.load(a.model, a.device, force=a.force_selfcheck)
+        if a.torch and path == "metal":
+            path = "torch"
+    t_load = time.time() - t0
+    print(f"model load + self-check {t_load:.1f} s; path {path} on {m.dev} (self-check {sc} s)", flush=True)
     files = [f for f in idx["files"] if not a.only or f["name"] in a.only]
     t0 = time.time()
     cs = [parse(open(os.path.join(a.blobs, f["name"] + ".lpv1"), "rb").read(), seg, D) for f in files]
     jobs = [(i, s) for i, c in enumerate(cs) for s in c["segs"]]          # every segment of every file in one batch
     log = []
     metal = None
-    if a.device == "mps" and not a.torch:
+    if path == "metal":
         import iv2_metal
         metal = iv2_metal.IV2Metal(m)
     parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
@@ -190,11 +203,12 @@ def main():
         print(res[-1], flush=True)
     dt = time.time() - t0
     ntok = sum(r["coded_tokens"] for r in res)
-    summ = dict(files=len(res), coded_tokens=ntok, s=round(dt, 2), tokens_per_s=round(ntok / dt, 1), batches=log)
+    summ = dict(files=len(res), coded_tokens=ntok, s=round(dt, 2), tokens_per_s=round(ntok / dt, 1), path=path,
+                selfcheck_s=sc, load_s=round(t_load, 2), selfcheck_pct=None if not sc else round(100 * sc / dt, 2), batches=log)
     print(summ, flush=True)
     print("IV2_UNZIP_ALL_OK" if all(r["ok"] for r in res) else "IV2_UNZIP_FAIL")
     if a.out:
-        json.dump(dict(device=a.device, metal=metal is not None, batch=a.batch, torch=torch.__version__, summary=summ, files=res),
+        json.dump(dict(device=str(m.dev), metal=metal is not None, batch=a.batch, torch=torch.__version__, summary=summ, files=res),
                   open(a.out, "w"), indent=1)
 
 

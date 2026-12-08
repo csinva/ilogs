@@ -300,6 +300,68 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
     const long o = acc << 16, ao = o < 0 ? -o : o, r = divp(ao + (l >> 1), l);
     O[b * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -r : r;
 }
+
+// Head epilogue + int-v2 CDF + symbol search of one row (1024 threads): logits l_j = (acc_j m_j + half_j) >> sh_j,
+// w_j = tab[min(max l - l_j, 17407)], P = prefix sums, k = max(0, bitlen(P_V) - 32), Cs = P_V >> k, Bq = 2^30 - 2V,
+// cdf(0) = 0, cdf(j) = ((P_{j-1} >> k) Bq) // Cs + 2j. mode 0: s = #{j in 1..V : cdf(j) <= b*} (b* = key[row]; no division:
+// cdf(j) <= b iff (P_{j-1} >> k) Bq < (b - 2j + 1) Cs); mode 1: s = key[row] (the zip side's token). Out: s, cdf(s), cdf(s + 1).
+// prm {V, mode}
+kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* hm [[buffer(1)]], device const long* hhalf [[buffer(2)]],
+                     device const long* hsh [[buffer(3)]], device const long* tab [[buffer(4)]], device const long* key [[buffer(5)]],
+                     device long* out [[buffer(6)]], device const long* prm [[buffer(7)]],
+                     uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[32];
+    threadgroup long scan[1024];
+    threadgroup long found[2];
+    const long V = prm[0], mode = prm[1];
+    device const float* a = acc + row * V;
+    const long per = (V + 1023) / 1024, j0 = tid * per, j1 = lmin(V, j0 + per);
+    long mx = -(1L << 62);
+    for (long j = j0; j < j1; j++) mx = lmax(mx, fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]));
+    const long M = tg_max<1024>(mx, red, sg, ln);
+    long loc = 0;
+    for (long j = j0; j < j1; j++) loc += tab[lmin(M - fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]), 17407L)];
+    scan[tid] = loc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint o = 1; o < 1024; o <<= 1) {                 // inclusive scan (Hillis-Steele)
+        const long v = tid >= o ? scan[tid - o] : 0;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        scan[tid] += v;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    const long C = scan[1023];
+    const long k = lmax(bitlen(C) - 32, 0L), Cs = C >> k, Bq = (1L << 30) - 2 * V;
+    long P = tid ? scan[tid - 1] : 0;                       // P_{j0 - 1}
+    if (tid == 0) { found[0] = 0; found[1] = 0; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long s;
+    if (mode == 0) {
+        const long b = key[row];
+        long cnt = 0;                                       // j = j0 + 1 .. j1 use P_{j - 1} = prefix through j - 1
+        for (long j = j0; j < j1; j++) {                    // index j holds w_j; cdf(j + 1) uses P_j
+            P += tab[lmin(M - fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]), 17407L)];
+            const long jj = j + 1;
+            cnt += ((P >> k) * Bq < (b - 2 * jj + 1) * Cs) ? 1 : 0;
+        }
+        s = tg_sum<1024>(cnt, red, sg, ln);
+        P = tid ? scan[tid - 1] : 0;
+    } else {
+        s = key[row];
+    }
+    // P_{s-1} and P_s: the thread whose range holds index s - 1 (resp. s)
+    for (long j = j0; j < j1; j++) {
+        P += tab[lmin(M - fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]), 17407L)];
+        if (j == s - 1) found[0] = P;
+        if (j == s) found[1] = P;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        const long lo = s <= 0 ? 0 : divp((found[0] >> k) * Bq, Cs) + 2 * s;
+        const long hi = divp((found[1] >> k) * Bq, Cs) + 2 * (s + 1);
+        out[row * 3] = s; out[row * 3 + 1] = lo; out[row * 3 + 2] = hi;
+    }
+}
 """
 
 _LIB = None
@@ -409,6 +471,18 @@ class IV2Metal:
         return Xh, x
 
     @torch.no_grad()
+    def head_cdf(self, Xh, key, mode=0):
+        """Xh fp32 [B, 1024] (head input), key int64 [B] (b* for mode 0, the token for mode 1) -> int64 [B, 3]
+        (symbol, cdf(s), cdf(s + 1)) by one fused kernel per row after the fp32 head matmul."""
+        m, B = self.m, Xh.shape[0]
+        acc = self._buf("hacc", (B, m.V), torch.float32)
+        torch.matmul(Xh, m.head_wt, out=acc)
+        out = self._buf("hout", (B, 3), torch.int64)
+        lib().head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
+                       prm((m.V, mode), self.dev), threads=B * 1024, group_size=1024)
+        return out
+
+    @torch.no_grad()
     def logits(self, Xh, rows=512):
         m = self.m
         return torch.cat([(torch.matmul(Xh[i:i + rows], m.head_wt).to(torch.int64) * m.head_m + m.head_half) >> m.head_sh
@@ -428,13 +502,22 @@ def check_vector(model, vector, long=True):
         c = e.new_cache(B, T)
         t0 = time.time()
         lgs = []
+        nxt = torch.roll(tok, -1, 1)
+        hc_ok = True
         for t in range(T):
             Xh, _ = e.step(tok[:, t], c, t)
             lgs.append(e.logits(Xh))
+            lo_t, hi_t = m.bounds(lgs[-1], nxt[:, t])
+            r1 = e.head_cdf(Xh, nxt[:, t], 1).clone()
+            ra = e.head_cdf(Xh, lo_t, 0).clone()
+            rb = e.head_cdf(Xh, hi_t - 1, 0).clone()
+            want = torch.stack([nxt[:, t].to(lo_t.device), lo_t, hi_t], 1)
+            hc_ok &= bool(torch.equal(r1, want) and torch.equal(ra, want) and torch.equal(rb, want))
         lg = torch.stack(lgs, 1).reshape(B * T, -1)
         lo, hi = m.bounds(lg, torch.roll(tok, -1, 1).reshape(-1))
         torch.mps.synchronize()
-        r = dict(logits=iv2.sha(lg, "<i4") == V[name]["cpu"]["logits"], bounds=iv2.sha(torch.stack([lo, hi])) == V[name]["cpu"]["bounds"])
+        r = dict(logits=iv2.sha(lg, "<i4") == V[name]["cpu"]["logits"], bounds=iv2.sha(torch.stack([lo, hi])) == V[name]["cpu"]["bounds"],
+                 head_cdf=hc_ok)
         ok &= all(r.values())
         print(name, r, f"{time.time() - t0:.1f} s for {T} steps of {B} rows", flush=True)
     print("IV2_METAL_OK" if ok else "IV2_METAL_FAIL")
