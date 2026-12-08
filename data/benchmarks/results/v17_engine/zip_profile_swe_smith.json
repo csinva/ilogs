@@ -1,0 +1,49 @@
+{
+ "set": "swe_smith",
+ "version": "ilogs-gpu-v14",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "cpus": 16,
+ "job": "2666255",
+ "runs": [
+  {
+   "mb": 16.0,
+   "bytes": 16809000,
+   "wall_s": 48.70938301086426,
+   "ratio": 36.81445157220858,
+   "stages": {
+    "hoist": 0.27,
+    "tokenize": 2.27,
+    "dedup": 0.14,
+    "gpu_bounds": 37.96,
+    "encode_and_lists": 8.07
+   },
+   "share": {
+    "hoist": 0.005,
+    "tokenize": 0.047,
+    "dedup": 0.003,
+    "gpu_bounds": 0.779,
+    "encode_and_lists": 0.166
+   }
+  },
+  {
+   "mb": 64.0,
+   "bytes": 67064128,
+   "wall_s": 165.08045625686646,
+   "ratio": 35.84701014462464,
+   "stages": {
+    "hoist": 1.08,
+    "tokenize": 7.7,
+    "dedup": 0.54,
+    "gpu_bounds": 151.48,
+    "encode_and_lists": 4.27
+   },
+   "share": {
+    "hoist": 0.007,
+    "tokenize": 0.047,
+    "dedup": 0.003,
+    "gpu_bounds": 0.918,
+    "encode_and_lists": 0.026
+   }
+  }
+ ]
+}

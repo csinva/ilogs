@@ -113,11 +113,17 @@ def encode_copies(copies):
     out, prev = bytearray(), 0
     for i, j, L in np.asarray(copies, dtype=np.int64).reshape(-1, 3).tolist():
         _put(i - prev, out); _put(i - j, out); _put(L, out); prev = i + L
-    return lzma.compress(bytes(out), format=lzma.FORMAT_RAW, filters=_FILTERS) if out else b""
+    return _lz(out)
 
 
 def _lz(b):
-    return lzma.compress(bytes(b), format=lzma.FORMAT_RAW, filters=_FILTERS) if b else b""
+    """Raw LZMA2 at preset 9e. v17: the dictionary is the smallest power of two >= the input (at least 4 KiB) instead of
+    preset 9's 64 MiB: the same bytes (the match finder never looks further back than the input), but no 64 MiB setup per
+    call (28 ms; zip of 64 MB of AgentTrove spent 90 of 227 s here). The decoder keeps the 64 MiB setting, which reads both."""
+    if not b:
+        return b""
+    f = dict(_FILTERS[0], dict_size=max(4096, 1 << (len(b) - 1).bit_length()))
+    return lzma.compress(bytes(b), format=lzma.FORMAT_RAW, filters=[f])
 
 
 def _unlz(blob):

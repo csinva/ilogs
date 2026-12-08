@@ -3,7 +3,7 @@
 #   v17_ab.sh PART SEG "TAG1:ENV1=..,ENV2=.." "TAG2:..." ...
 cd /data/chandan.singh/misc/ilogs
 CODE=/scratch/$USER/ab_${SLURM_JOB_ID:-$$}; mkdir -p $CODE && cp -r ${AB_SRC:-ilogs} $CODE/ && export AB_CODE=$CODE
-python3 -c "import sys; sys.path.insert(0, '$CODE'); import ilogs, os; print('code', os.path.dirname(ilogs.__file__))"
+.venv/bin/python -c "import sys; sys.path.insert(0, '$CODE'); import ilogs, os; print('code', os.path.dirname(ilogs.__file__))"
 P=$1; S=$2; shift 2
 for arm in "$@"; do
   tag=${arm%%:*}; envs=${arm#*:}
