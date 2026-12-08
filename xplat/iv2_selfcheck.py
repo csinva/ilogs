@@ -143,7 +143,8 @@ def check(m, path, model_sha, force=False, log=print):
 def load(model, device="mps", force=False, log=print):
     """-> (IntV2M, path name, self-check seconds): the fastest path of the device that passes."""
     sha = file_sha256(model)
-    tiers = {"mps": [("mps", "metal"), ("mps", "torch"), ("cpu", "torch")], "cuda": [("cuda", "torch"), ("cpu", "torch")],
+    # without the Metal kernels the CPU goes first: the torch-op path on MPS decoded at 1.2 tokens/s vs 8.9 on the CPU (M5 Max, torch 2.5.1)
+    tiers = {"mps": [("mps", "metal"), ("cpu", "torch"), ("mps", "torch")], "cuda": [("cuda", "torch"), ("cpu", "torch")],
              "cpu": [("cpu", "torch")]}[torch.device(device).type]
     errs = []
     for dev, path in tiers:

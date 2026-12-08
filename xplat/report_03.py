@@ -667,6 +667,21 @@ def iv3_html(v):
                   f"head, on the 4 global layers; <code>ilogs/finetune/intv4_k4_draft.py</code>) the Mac matches the K4 test vector "
                   f"on CPU, MPS and Metal rows mode, and a 128K step at B = 16 drops from {z['16']['ms']:.1f} to {w['16']['ms']:.1f} ms; "
                   f"the V8 reads of P&middot;V are unchanged, so the gain is smaller than the 46% cut in key bytes.")
+    old_txt = ""
+    cp = os.path.join(IV3, "compat")
+    if os.path.exists(os.path.join(cp, "vectors_torch251.json")):
+        vv = json.load(open(os.path.join(cp, "vectors_torch251.json")))
+        ok = all(all(d.values()) for d in vv["vectors"].values())
+        u1 = json.load(open(os.path.join(cp, "unzip_torch251_mps_torchops_apache.json")))
+        u2 = json.load(open(os.path.join(cp, "unzip_cpu_apache.json")))
+        ex = all(f["ok"] for f in u1["files"] + u2["files"])
+        old_txt = (f"<p><b>Old torch and the CPU path.</b> On the Mac with torch 2.5.1, which cannot compile Metal kernels, the int-v2, "
+                   f"int-v3 and K4 test vectors {'all match' if ok else '<b>do not all match</b>'} on the CPU and on MPS torch ops, and "
+                   f"the load-time self-check falls back from Metal as designed. One v14-probe file ({u1['summary']['coded_tokens']:,} "
+                   f"tokens) decodes {'exactly' if ex else '<b>wrongly</b>'} on MPS torch ops with torch 2.5.1 "
+                   f"({u1['summary']['tokens_per_s']:.1f} tokens/s) and on the CPU path with torch {u2['torch']} "
+                   f"({u2['summary']['tokens_per_s']:.1f} tokens/s), so the fallback order is now Metal, CPU, "
+                   f"then MPS torch ops.</p>")
     v3r2 = v.get("v3r2")
     r2s_txt = ""
     if v3r2:
@@ -704,6 +719,7 @@ at B = 16 the step reads about 17 GB of int8 K and V and is bound by memory band
 P&middot;V loop reading one byte at a time. Round 2 splits the key range whenever few threadgroups would run, reads V as 4-byte
 vectors with 4 key phases per column quad, and has the norm and requant kernels write the fp16 GEMM inputs directly (80 copy
 dispatches less per step). {r2_ok}; {r2_txt} (<a href=#tab-11>Table 11</a>, <a href=#tab-12>Table 12</a>).{r2s_txt}{k4_txt}</p>
+{old_txt}
 {tab_v14p(v)}
 {tab_long(v)}
 {tab_v3v2(v)}

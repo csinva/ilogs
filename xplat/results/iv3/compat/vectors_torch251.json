@@ -1,0 +1,5 @@
+{"machine": "Mac M5 Max, ~/ilogs-xplat/venv_old (torch 2.5.1, no torch.mps.compile_shader)",
+ "date": "2026-12-08",
+ "vectors": {"int_v3_probe": {"cpu": true, "mps": true}, "int_v4_k4": {"cpu": true, "mps": true}, "int_v2_l20h": {"cpu": true, "mps": true}},
+ "selfcheck": {"metal": "unavailable (no compile_shader)", "fallback_before": "torch on mps, 23.6 s", "fallback_after": "torch on cpu, 36.4 s"},
+ "note": "vectors: xplat/iv3.py (--k4) and xplat/iv2.py vector, all hashes equal; unzips: Apache_2k.log.10k of v14p_small_S8192"}

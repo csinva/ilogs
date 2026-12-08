@@ -1,0 +1,35 @@
+{
+ "device": "cpu",
+ "metal": false,
+ "batch": 64,
+ "torch": "2.15.0",
+ "summary": {
+  "files": 1,
+  "coded_tokens": 3439,
+  "s": 387.89,
+  "tokens_per_s": 8.9,
+  "path": "torch",
+  "selfcheck_s": 0.0,
+  "load_s": 0.59,
+  "selfcheck_pct": null,
+  "batches": [
+   {
+    "rows": 1,
+    "steps": 3439,
+    "tokens": 3439,
+    "s": 387.87
+   }
+  ]
+ },
+ "files": [
+  {
+   "name": "Apache_2k.log.10k",
+   "ok": true,
+   "bytes": 10000,
+   "ratio": 38.4615,
+   "tokens": 4627,
+   "coded_tokens": 3439,
+   "segments": 1
+  }
+ ]
+}
