@@ -30,6 +30,8 @@ def main():
     ap.add_argument("--skip", nargs="*", default=[], help="domains to leave out (the others are rescaled)")
     ap.add_argument("--agent-root", default="qwen3_zip32")
     ap.add_argument("--version", default="v1", choices=list(VERSIONS), help="mix version (VERSIONS); v1 = step 2 runs")
+    ap.add_argument("--tok-prefix", default="qwen3", help="token roots of another tokenizer (retok.py): qwen3_* roots become "
+                    "<prefix>_*, e.g. p1 (pruned vocabulary: p1_zip32, p1_min, p1_min_tokonly); caps then count its tokens")
     a = ap.parse_args()
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog
@@ -40,7 +42,7 @@ def main():
     for dom, share in shares.items():
         root, srcs = DOMAINS[dom]
         srcs = VERSIONS[a.version].get(dom, srcs)
-        root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root)
+        root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root).replace("qwen3", a.tok_prefix, 1)
         srcs = sorted(catalog.SOURCES) if srcs is None else H.SYSLOG_TRAIN if srcs == "SYSLOG_TRAIN" else srcs
         have = {}
         for s in srcs:

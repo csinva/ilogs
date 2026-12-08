@@ -8,6 +8,9 @@ conditionals. Labels: every segment token (the EOS is never a target).
 Token roots: tokens/qwen3_min (prepare.py: minified text) and tokens/qwen3_zip (prepare_zip.py: the coder's LM input, i.e.
 hoisted text with long repeats removed; per-document segment length S in docs["seg"], 8,192 or 16,384). Corpus(root=...)
 reads a source from `root` when it has it and from tokens/qwen3_min otherwise (FineWeb-Edu is the same in both).
+Other tokenizers (retok.py, e.g. the pruned vocabulary p1): roots <prefix>_zip32 / <prefix>_min / <prefix>_min_tokonly; a
+root named <prefix>_* falls back to <prefix>_min and reads tokonly sources from <prefix>_min_tokonly (fallback_roots), never
+from a qwen3 root, so token ids of two vocabularies are never mixed.
 """
 import glob, json, threading, queue
 from pathlib import Path
@@ -29,6 +32,16 @@ CUT_MIN = 2048   # units(cuts=...): random segment lengths are drawn from [CUT_M
 ZDOC = np.dtype([("offset", "i8"), ("ntok", "i8"), ("nbytes", "i8"), ("sha1", "i8"), ("secret", "?"), ("split", "i1"), ("row", "i4"),
                  ("nbytes_raw", "i8"), ("agentic", "?"), ("ntok_full", "i8"), ("ntok_min", "i8"), ("hoisted", "?"), ("n_copies", "i4"),
                  ("copy_bytes", "i8"), ("seg", "i4"), ("m_far", "i2"), ("m_near", "i2")])
+
+
+def fallback_roots(root):
+    """(general-text root, tokenizer-only root) of a token root: tokens/qwen3_min(_tokonly) for every qwen3* root (unchanged
+    behaviour), else <prefix>_min(_tokonly) next to it, prefix = the root name up to its first "_" (p1_zip32 -> p1_min)."""
+    root = Path(root)
+    if root.name.startswith("qwen3") or "_" not in root.name:
+        return TOK_ROOT, TOKONLY_ROOT
+    pre = root.name.split("_", 1)[0]
+    return root.parent / f"{pre}_min", root.parent / f"{pre}_min_tokonly"
 
 
 def as_zdoc(d):
@@ -74,10 +87,13 @@ class Corpus:
         self.files, rows = [], []
         root = Path(root)
         zip_root = root != TOK_ROOT
+        min_root, tokonly_root = fallback_roots(root)
         for s in sources:
-            sroot = root if (root / s).is_dir() else TOK_ROOT  # general text has no shards in tokens/qwen3_zip
+            sroot = root if (root / s).is_dir() else min_root  # general text has no shards in tokens/qwen3_zip
             if s in tokonly:  # a tokenizer-only source cleared for training (e.g. heldout_eval.SYSLOG_TRAIN)
-                sroot = TOKONLY_ROOT
+                sroot = tokonly_root
+            if min_root != TOK_ROOT and not (sroot / s).is_dir():
+                raise FileNotFoundError(f"{s}: not in {root} nor {sroot} (retokenize it with ilogs/finetune/retok.py)")
             for f in sorted(glob.glob(str(sroot / s / "part-*.docs.npy"))):
                 if not (SESS_ROOT / s / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
                     continue  # stale token shard of a rebuilt source
