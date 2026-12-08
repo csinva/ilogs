@@ -41,7 +41,7 @@ def main():
                 data[p].append((k, [START] + ids[:a.T - 1]))
     out = ROOT / "data/benchmarks/results/v9_ctx"; out.mkdir(parents=True, exist_ok=True)
     for mp in a.models:
-        name = "Qwen3-0.6B-Base" if mp == BASE else Path(mp).name
+        name = "Qwen3-0.6B-Base" if mp == BASE else (Path(mp).parent.name if Path(mp).name == "merged" else Path(mp).name)  # runs/<run>/merged
         lm = AutoModelForCausalLM.from_pretrained(mp, dtype=torch.bfloat16, attn_implementation="sdpa").cuda().eval()
         res = dict(model=name, T=a.T, edges=EDGES, parts={})
         for p, segs in data.items():

@@ -68,7 +68,7 @@ def check_no_wikipedia():
 class Corpus:
     """All docs of the chosen sources: dedupe (sha1, first source in `sources` order wins), drop secret-flagged docs."""
 
-    def __init__(self, sources, root=TOK_ROOT, general=("fineweb_edu",)):
+    def __init__(self, sources, root=TOK_ROOT, general=("fineweb_edu",), tokonly=()):
         if "fineweb_edu" in sources:
             check_no_wikipedia()
         self.files, rows = [], []
@@ -76,6 +76,8 @@ class Corpus:
         zip_root = root != TOK_ROOT
         for s in sources:
             sroot = root if (root / s).is_dir() else TOK_ROOT  # general text has no shards in tokens/qwen3_zip
+            if s in tokonly:  # a tokenizer-only source cleared for training (e.g. heldout_eval.SYSLOG_TRAIN)
+                sroot = TOKONLY_ROOT
             for f in sorted(glob.glob(str(sroot / s / "part-*.docs.npy"))):
                 if not (SESS_ROOT / s / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
                     continue  # stale token shard of a rebuilt source
@@ -93,7 +95,7 @@ class Corpus:
         self.n_dup, self.n_secret = int((~keep).sum()), int((keep & d["secret"]).sum())
         keep &= ~d["secret"] & (d["ntok"] > 0)
         if "agentic" in d.dtype.names:  # drop sessions with no tool call and no tool output (not agent traces)
-            na = ~d["agentic"] & ~np.isin(self.src, list(NO_TOOLS_OK))
+            na = ~d["agentic"] & ~np.isin(self.src, list(set(NO_TOOLS_OK) | set(general) | set(tokonly)))  # general text and logs have no tool calls
             self.n_nonagentic = int((keep & na).sum()); keep &= ~na
         else:
             self.n_nonagentic = 0

@@ -1,0 +1,64 @@
+"""The training mix of ilogs-lm-0.03 (report 02 Sec. 7): token caps per source that give each domain its share.
+
+Prints shell assignments for reports/slurm_scripts/il02_heal.sbatch: SOURCES, GENERAL (the sources that get general rows),
+TOKONLY (read from tokens/qwen3_min_tokonly) and CAPS (JSON, training tokens per source). A domain's tokens are split over
+its sources in proportion to what each has (training split), so a small source is used whole before a big one is.
+Run: eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 0.8e9)"   [--skip code]  [--shares '{"agent": 0.35, ...}']
+"""
+import argparse, glob, json, sys
+from pathlib import Path
+
+import numpy as np
+
+from ilogs.finetune import data as D
+from ilogs.finetune.prune_scan import DOMAINS
+
+REPO = Path(__file__).resolve().parents[2]
+SHARES = {"agent": 0.35, "prose": 0.20, "code": 0.15, "structured": 0.10, "syslog": 0.10, "multilingual": 0.10}
+AGENT_KIND = ("agent", "syslog")  # domains packed as agent rows; the others are general rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tokens", type=float, required=True, help="training tokens of the run (steps x B x T x GPUs)")
+    ap.add_argument("--shares", default=None, help="JSON {domain: share}; default SHARES")
+    ap.add_argument("--skip", nargs="*", default=[], help="domains to leave out (the others are rescaled)")
+    ap.add_argument("--agent-root", default="qwen3_zip32")
+    a = ap.parse_args()
+    sys.path.insert(0, str(REPO / "data" / "agent_logs"))
+    import catalog
+    from ilogs.finetune import heldout_eval as H
+    shares = {k: v for k, v in (json.loads(a.shares) if a.shares else SHARES).items() if k not in a.skip}
+    tot = sum(shares.values())
+    sources, general, tokonly, caps, got = [], [], [], {}, {}
+    for dom, share in shares.items():
+        root, srcs = DOMAINS[dom]
+        root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root)
+        srcs = sorted(catalog.SOURCES) if srcs is None else H.SYSLOG_TRAIN if srcs == "SYSLOG_TRAIN" else srcs
+        have = {}
+        for s in srcs:
+            n = 0
+            for f in glob.glob(str(root / s / "part-*.docs.npy")):
+                d = np.load(f)
+                n += int(d["ntok"][(d["split"] == 0) & ~d["secret"]].sum())
+            if n:
+                have[s] = n
+        want, left = share / tot * a.tokens, dict(have)
+        while left and want > 0:  # water-filling: equal tokens per source until a source runs out
+            per = want / len(left)
+            small = {s: n for s, n in left.items() if n <= per}
+            if not small:
+                caps.update({s: int(per) for s in left}); want = 0
+                break
+            for s, n in small.items():
+                caps[s] = n; want -= n; del left[s]
+        got[dom] = sum(caps[s] for s in have)
+        sources += list(have)
+        general += [] if dom in AGENT_KIND else list(have)
+        tokonly += list(have) if "tokonly" in str(root) else []
+    print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
+    print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

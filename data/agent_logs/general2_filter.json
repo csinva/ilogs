@@ -1,0 +1,176 @@
+{
+ "code_permissive": {
+  "raw_files": 18,
+  "kept_before_fingerprint": 1652074,
+  "drops": {
+   "licence": 33661,
+   "generated": 25689,
+   "wikipedia": 864,
+   "heldout_path": 327,
+   "canary": 3,
+   "mongo_path": 3,
+   "nested_too_deep": 1
+  },
+  "fingerprint": {
+   "docs_before": 1652074,
+   "docs_after": 1651878,
+   "fingerprint_dropped": 196,
+   "matched_hashes": 2059,
+   "rare_hashes": 2022,
+   "boilerplate_hashes": 37,
+   "rule": "a hash in <= 20 docs"
+  },
+  "kept_bytes_by_language": {
+   "Python": 1125400347,
+   "Java": 970587837,
+   "C++": 873004635,
+   "C#": 725703760,
+   "TypeScript": 700314860,
+   "PHP": 584402592,
+   "C": 492980427,
+   "Go": 469334624,
+   "HTML": 329718887,
+   "VHDL": 306360005,
+   "SQL": 272397968,
+   "JavaScript": 266945468,
+   "Objective-C": 248499212,
+   "Ruby": 235646400,
+   "Assembly": 233152209,
+   "Pascal": 193465597,
+   "Rust": 155040596,
+   "Common Lisp": 145543241,
+   "CSS": 137580270,
+   "Perl": 137038108,
+   "R": 103978957,
+   "Swift": 61285455,
+   "TSX": 43368687,
+   "CMake": 26563372,
+   "Erlang": 21665476,
+   "Makefile": 14844147,
+   "Vue": 9252521,
+   "Groovy": 3351532,
+   "Scala": 3120392,
+   "Dockerfile": 2936629,
+   "Shell": 2314270
+  }
+ },
+ "multiling_fw2": {
+  "raw_files": 1029,
+  "kept_before_fingerprint": 1025559,
+  "drops": {
+   "wikipedia": 2500
+  },
+  "fingerprint": {
+   "docs_before": 1025559,
+   "docs_after": 1025531,
+   "fingerprint_dropped": 28,
+   "matched_hashes": 37,
+   "rare_hashes": 37,
+   "boilerplate_hashes": 0,
+   "rule": "any matched hash"
+  },
+  "kept_bytes_by_language": {
+   "rus": 322380208,
+   "tha": 321040700,
+   "hin": 317183605,
+   "jpn": 317019417,
+   "vie": 316635771,
+   "fra": 316590949,
+   "cmn": 316515450,
+   "ell": 315945486,
+   "kor": 314638820,
+   "spa": 314607545,
+   "tur": 314385170,
+   "deu": 314054720,
+   "kat": 313361469,
+   "arb": 313204218,
+   "heb": 310741944
+  }
+ },
+ "struct_csv": {
+  "raw_files": 18,
+  "kept_before_fingerprint": 6770,
+  "drops": {
+   "licence": 101,
+   "wikipedia": 41
+  },
+  "fingerprint": {
+   "docs_before": 6770,
+   "docs_after": 6755,
+   "fingerprint_dropped": 15,
+   "matched_hashes": 11,
+   "rare_hashes": 11,
+   "boilerplate_hashes": 0,
+   "rule": "a hash in <= 20 docs"
+  },
+  "kept_bytes_by_language": {
+   "CSV": 561245903,
+   "TSV": 377173734
+  }
+ },
+ "struct_json": {
+  "raw_files": 18,
+  "kept_before_fingerprint": 42938,
+  "drops": {
+   "licence": 200,
+   "generated": 157,
+   "wikipedia": 121,
+   "heldout_path": 2,
+   "canary": 1
+  },
+  "fingerprint": {
+   "docs_before": 42938,
+   "docs_after": 42898,
+   "fingerprint_dropped": 40,
+   "matched_hashes": 16,
+   "rare_hashes": 13,
+   "boilerplate_hashes": 3,
+   "rule": "a hash in <= 20 docs"
+  },
+  "kept_bytes_by_language": {
+   "JSON": 1483815872
+  }
+ },
+ "struct_xml": {
+  "raw_files": 18,
+  "kept_before_fingerprint": 25902,
+  "drops": {
+   "licence": 426,
+   "generated": 68,
+   "wikipedia": 30
+  },
+  "fingerprint": {
+   "docs_before": 25902,
+   "docs_after": 25855,
+   "fingerprint_dropped": 47,
+   "matched_hashes": 123,
+   "rare_hashes": 123,
+   "boilerplate_hashes": 0,
+   "rule": "a hash in <= 20 docs"
+  },
+  "kept_bytes_by_language": {
+   "XML": 888498302
+  }
+ },
+ "struct_yaml": {
+  "raw_files": 18,
+  "kept_before_fingerprint": 13909,
+  "drops": {
+   "licence": 163,
+   "generated": 14,
+   "wikipedia": 13
+  },
+  "fingerprint": {
+   "docs_before": 13909,
+   "docs_after": 13907,
+   "fingerprint_dropped": 2,
+   "matched_hashes": 5,
+   "rare_hashes": 5,
+   "boilerplate_hashes": 0,
+   "rule": "a hash in <= 20 docs"
+  },
+  "kept_bytes_by_language": {
+   "YAML": 981610318
+  }
+ }
+}

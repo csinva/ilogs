@@ -68,6 +68,19 @@ def seg_rows(segs, T):
     return units, D.pack(units, T, seed=0)
 
 
+class FileCorpus:
+    """What training needs of a data.Corpus once the units are fixed: token shards by file index (--data-cache)."""
+
+    def __init__(self, files, counts):
+        self.files, self.mm = files, {}
+        self.n_dup, self.n_secret, self.n_nonagentic, self.n_eval_overlap = counts
+
+    def tokens(self, fid, off, n):
+        if fid not in self.mm:
+            self.mm[fid] = np.memmap(self.files[fid][1] + ".bin", dtype=np.uint32, mode="r")
+        return self.mm[fid][off:off + n]
+
+
 class SegCorpus:
     def __init__(self, segs):
         self.segs = segs
@@ -104,6 +117,25 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
+    ap.add_argument("--one-layout", action="store_true", help="fa4: one compiled graph for every micro-batch (one row of B x T "
+                    "tokens, unit boundaries padded to a fixed length, tight kernel arguments chosen inside the kernel call)")
+    ap.add_argument("--balance-steps", type=int, default=0, help="window in steps within which micro-batches of similar attention "
+                    "cost are put in the same step (0: off; the ranks of a step then finish together)")
+    ap.add_argument("--step-stats", action="store_true", help="train log lines also carry, over the steps since the last line, the "
+                    "mean / std / min / max of the step loss (bits per token, all ranks) and of the step's mean unit length")
+    ap.add_argument("--merge-saves", action="store_true", help="also write OUT/merged_step<N> at every --save-every")
+    ap.add_argument("--phase-times", action="store_true", help="log seconds per step by phase, mean / max / min over ranks (adds syncs)")
+    ap.add_argument("--no-warmup", action="store_true", help="skip compiling every batch layout before the first step")
+    ap.add_argument("--data-cache", default=None, help="directory: store / load the selected units, batches and validation units of this data spec")
+    ap.add_argument("--data-cache-only", action="store_true", help="write the --data-cache entry and exit (1 process is enough)")
+    ap.add_argument("--cap-units", action="store_true", help="--caps limit each source's training units (a random sample of the units of "
+                    "4x as many docs) instead of whole docs; needed for exact domain shares (mix.py)")
+    ap.add_argument("--tokonly-sources", nargs="*", default=[], help="sources (also listed in --sources) read from tokens/qwen3_min_tokonly: "
+                    "tokenizer-only sources cleared for training, e.g. heldout_eval.SYSLOG_TRAIN")
+    ap.add_argument("--qat", default=None, help="fake quantization (qwen3.set_qat), e.g. k=fp8,v=fp8,w=int8; on from --qat-start")
+    ap.add_argument("--qat-start", type=float, default=0.75, help="fraction of the steps after which --qat is switched on")
+    ap.add_argument("--window-global", default=None, help="local/global hybrid: comma list of base-model layer indices that keep full "
+                    "attention; every other kept layer sees 1,024 keys plus 4 sink positions (kernels.window_visible)")
     ap.add_argument("--teacher", default=None, help="HF checkpoint to distill from (frozen; fused KD loss against its softmax)")
     ap.add_argument("--kd-alpha", type=float, default=0.5, help="weight of the teacher distribution in the soft target")
     ap.add_argument("--general-teacher", default=None, help="teacher for general-text rows (default: --teacher; 'none': plain CE). "
@@ -119,10 +151,13 @@ def main():
                     "by position bucket (needs B x T >= 32,769)")
     a = ap.parse_args()
 
-    dist.init_process_group("nccl")
-    rank, world = dist.get_rank(), dist.get_world_size()
-    dev = torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0)))
-    torch.cuda.set_device(dev)
+    if a.data_cache_only and not torch.cuda.is_available():  # CPU-only job: python -m ilogs.finetune.train, no launcher
+        rank, world, dev = 0, 1, torch.device("cpu")
+    else:
+        dist.init_process_group("nccl")
+        rank, world = dist.get_rank(), dist.get_world_size()
+        dev = torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0)))
+        torch.cuda.set_device(dev)
     torch.manual_seed(a.seed)
     torch.backends.cuda.matmul.allow_tf32 = True
     if a.fa4:
@@ -152,24 +187,52 @@ def main():
     # agent sources must be in the chosen root (no silent mix of pipelines); general text may come from tokens/qwen3_min
     sources = a.sources or sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL}
                                   if (root / s).is_dir() or (s in catalog.GENERAL and (D.TOK_ROOT / s).is_dir()))
-    miss = [s for s in sources if not (root / s).is_dir() and s not in catalog.GENERAL]
+    miss = [s for s in sources if not (root / s).is_dir() and s not in catalog.GENERAL and s not in a.tokonly_sources
+            and not (a.general is not None and s in general and (D.TOK_ROOT / s).is_dir())]  # general text named with --general: tokens/qwen3_min
     if miss:
         raise SystemExit(f"sources not in {root}: {miss}")
-    corpus = D.Corpus(sources, root, general)
+    # --data-cache DIR: the selected units, batches and validation units of this exact data spec are stored once (rank 0)
+    # and loaded by later runs, which skips the 15 minutes every rank spends on the doc tables of all sources
+    cache, cpath = None, None
+    if a.data_cache:
+        import hashlib, pickle
+        spec = [sources, str(root), general, a.tokonly_sources, a.caps, a.cuts, a.seed, a.cap_units, a.general_share, a.T, a.B,
+                a.eval_tokens, a.eval_only]
+        cpath = Path(a.data_cache) / (hashlib.sha1(json.dumps(spec).encode()).hexdigest()[:16] + ".pkl")
+        if cpath.exists():
+            cache = pickle.loads(cpath.read_bytes())
+            assert cache["spec"] == spec
+    corpus = FileCorpus(cache["files"], cache["counts"]) if cache else D.Corpus(sources, root, general, tokonly=a.tokonly_sources)
     caps = json.loads(a.caps) if a.caps else None
     max_unit, steps, my_batches = D.SEG, 0, []
-    if not a.eval_only:
+    if not a.eval_only and cache:
+        units, ugen, batches, per_src, caps, train_docs = (cache[k] for k in ("units", "ugen", "batches", "per_src", "caps", "train_docs"))
+    elif not a.eval_only:
         if a.general_share > 0:  # general sources: share of the selected training tokens (split evenly among them)
             td = corpus.select(0, caps, seed=a.seed)
             agent = int(corpus.docs["ntok"][td][~corpus.general[td]].sum())
             gs = [s for s in sources if s in general]
             caps = dict(caps or {}, **{s: int(a.general_share / (1 - a.general_share) * agent / len(gs)) for s in gs})
-        train_docs = corpus.select(0, caps, seed=a.seed)
+        train_docs = corpus.select(0, {s: 4 * c for s, c in caps.items()} if a.cap_units else caps, seed=a.seed)
         units, udoc = corpus.units(train_docs, cuts=a.cuts, seed=a.seed, with_doc=True)
+        if a.cap_units:  # caps count units, not whole docs: a source of few huge docs gets its share, not one doc's size
+            usrc, keep = corpus.src[train_docs][udoc], np.zeros(len(units), bool)
+            rng = np.random.default_rng([a.seed, 5])
+            for s in np.unique(usrc):
+                ii = np.nonzero(usrc == s)[0]
+                ii = ii[rng.permutation(len(ii))]
+                cap = caps.get(s, caps.get("*"))
+                keep[ii if cap is None else ii[:max(1, int(np.searchsorted(np.cumsum(units[ii, 2]), cap, side="right")))]] = True
+            units, udoc = units[keep], udoc[keep]
         ugen = corpus.general[train_docs][udoc]
         batches = D.pure_batches(units, ugen, a.T, a.B, seed=a.seed)
         max_unit = int(units[:, 2].max())
         per_src = {s: int(corpus.docs["ntok"][train_docs][corpus.src[train_docs] == s].sum()) for s in sources}
+        if a.cap_units:
+            usrc = corpus.src[train_docs][udoc]
+            per_src = {s: int(units[usrc == s, 2].sum()) for s in sources}
+    if not a.eval_only:
+        max_unit = int(units[:, 2].max())
         fill = float(units[:, 2].sum() + len(units)) / max(1, len(batches) * a.B * a.T)
         long_tokens = int(units[units[:, 2] + 1 > a.T, 2].sum())
         steps_pass = len(batches) // (a.accum * world)
@@ -183,6 +246,23 @@ def main():
                   general_share=gen_tokens / max(1, int(units[:, 2].sum())), tokens_per_source=per_src, dup_docs_dropped=corpus.n_dup,
                   secret_docs_dropped=corpus.n_secret, nonagentic_docs_dropped=corpus.n_nonagentic, eval_overlap_docs_dropped=corpus.n_eval_overlap, steps=steps, steps_per_pass=steps_pass,
                   tokens_per_step=a.B * a.accum * world * a.T))
+        if a.balance_steps and world > 1:
+            # A step lasts as long as its slowest rank, and a micro-batch's time grows with its causal attention pairs
+            # (one 32K unit: 0.54e9 pairs; a row of 512-token units: 0.01e9). Within every window of --balance-steps
+            # steps the micro-batches are sorted by pairs, dealt to steps in runs of `world`, and the steps shuffled:
+            # the ranks of a step get similar work, each window trains on the same micro-batches as before.
+            assert a.accum == 1
+            cost = np.array([sum(D.attn_pairs(units, r) for r in rs) for _, rs in batches], np.float64)
+            rng, new, W = np.random.default_rng([a.seed, 7]), [], a.balance_steps * world
+            n_full = len(batches) // world * world
+            for lo in range(0, n_full, W):
+                idx = lo + np.argsort(cost[lo:min(lo + W, n_full)], kind="stable")
+                groups = idx.reshape(-1, world)
+                new += [batches[i] for g in groups[rng.permutation(len(groups))] for i in rng.permutation(g)]
+            g = cost[:n_full].reshape(-1, world); g2 = np.array([sum(D.attn_pairs(units, r) for r in rs) for _, rs in new]).reshape(-1, world)
+            emit(dict(event="balance_steps", window=a.balance_steps, mean_pairs=float(g.mean()), mean_step_max_before=float(g.max(1).mean()),
+                      mean_step_max_after=float(g2.max(1).mean())))
+            batches = new + batches[n_full:]
         my_batches = batches[rank::world]
         if steps > steps_pass:  # more than one pass: repeat (re-shuffled) batches
             rng = np.random.default_rng(a.seed + 1)
@@ -190,14 +270,28 @@ def main():
                 my_batches += [my_batches[i] for i in rng.permutation(len(my_batches))]
 
     evals = {}  # name -> (corpus-like, units, rows, bytes, copy-list bytes)
-    val_docs = corpus.select(1, {"*": a.eval_tokens})
-    for s in sources:
-        di = val_docs[corpus.src[val_docs] == s]
-        if len(di):
-            u = corpus.units(di)
-            dd = corpus.docs[di]
-            evals[f"val_{s}"] = (corpus, u, D.pack(u, a.T, seed=0), int(dd["nbytes"].sum()),
-                                 int(dd["copy_bytes"].sum()) if "copy_bytes" in dd.dtype.names else 0)
+    if cache:
+        vals = cache["vals"]
+    else:
+        vals, val_docs = [], corpus.select(1, {"*": a.eval_tokens})
+        for s in sources:
+            di = val_docs[corpus.src[val_docs] == s]
+            if len(di):
+                dd = corpus.docs[di]
+                vals.append((s, corpus.units(di), int(dd["nbytes"].sum()), int(dd["copy_bytes"].sum()) if "copy_bytes" in dd.dtype.names else 0))
+    for s, u, nb, cb in vals:
+        evals[f"val_{s}"] = (corpus, u, D.pack(u, a.T, seed=0), nb, cb)
+    if a.data_cache and not cache and rank == 0:
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        blob = dict(spec=spec, files=corpus.files, counts=(corpus.n_dup, corpus.n_secret, corpus.n_nonagentic, corpus.n_eval_overlap), vals=vals)
+        if not a.eval_only:
+            blob.update(units=units, ugen=ugen, batches=batches, per_src=per_src, caps=caps, train_docs=train_docs)
+        tmp = cpath.with_suffix(f".tmp{os.getpid()}")
+        tmp.write_bytes(pickle.dumps(blob, protocol=4)); os.replace(tmp, cpath)
+        emit(dict(event="data_cache", written=str(cpath)))
+    if a.data_cache_only:
+        emit(dict(event="done", data_cache=str(cpath), cached=bool(cache)))
+        return
     zstats = {}
     for name, files in BENCH.items():
         if files:
@@ -228,6 +322,9 @@ def main():
     if a.keep_layers:
         keep = json.loads(Path(a.keep_layers).read_text())["keep"] if a.keep_layers.endswith(".json") else [int(x) for x in a.keep_layers.split(",")]
     model = load(a.model, a.rank, a.alpha, dev, attn=a.attn, keep=keep)
+    if a.window_global:
+        from ilogs.finetune.qwen3 import set_window
+        set_window(model, [int(x) for x in a.window_global.split(",")])
     if a.fp8 != "none":
         model.enable_fp8(a.fp8)
     if a.full_ft:
@@ -240,7 +337,7 @@ def main():
     tpath = {0: a.teacher, 1: None if a.general_teacher == "none" else (a.general_teacher or a.teacher)}
     teachers = {}  # checkpoint -> (model, hidden fn)
     for tp in sorted({v for v in tpath.values() if v}) if not a.eval_only else []:
-        tm = load(tp, 0, 0, dev, attn=a.attn)
+        tm = Q.no_qat(load(tp, 0, 0, dev, attn=a.attn))
         teachers[tp] = (tm, tm.hidden if a.no_compile else torch.compile(tm.hidden, dynamic=False, mode=a.compile_mode))
     t_hid = {k: teachers[v][1] if v in teachers else None for k, v in tpath.items()}
     fl = {k: flops_per_token(model.config, a.rank, a.full_ft, teachers[v][0].config["num_hidden_layers"] if v in teachers else 0)
@@ -311,13 +408,22 @@ def main():
                   **(dict(bits_per_token_by_position=by_pos) if by_pos else {})))
         return res
 
+    _evaluate = evaluate
+
+    def evaluate(step):  # eval rows keep their own layouts (more units per row than a training row): --one-layout is off here
+        keep, Q.CU_LEN = Q.CU_LEN, 0
+        try:
+            return _evaluate(step)
+        finally:
+            Q.CU_LEN = keep
+
     def save(step, final=False):
         if rank == 0:
             torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
-            if final:
-                merge_and_save(model, a.model, out / "merged")
+            if final or a.merge_saves:  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
+                merge_and_save(model, a.model, out / ("merged" if final else f"merged_step{step}"))
         dist.barrier()
 
     if a.eval_only:
@@ -336,10 +442,62 @@ def main():
     off = 0
     for p in params:
         p.grad = flat[off:off + p.numel()].view_as(p); off += p.numel()
+    # Warm-up: torch.compile builds one graph per batch layout (rows x row length, padded unit count, unit-length bucket).
+    # In the loop a rank that meets a new layout compiles for a minute while the other ranks wait at the all-reduce, so
+    # the stalls add up over ranks and layouts (2,000 steps took over two hours on 8 GPUs with the six-domain mix). Here
+    # every rank compiles all the layouts of its own batches first, all ranks at the same time, without any sync.
+    if a.one_layout:
+        assert a.attn == "fa4"
+        Q.CU_LEN = 1 << max(int(sum(len(r) + -(-((TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T)
+                                                    - int(units[r, 2].sum()) - len(r)) // (D.SEG + 1)) for r in rs))
+                            for _, rs in my_batches[:steps * a.accum]).bit_length()
+        emit(dict(event="one_layout", cu_len=Q.CU_LEN))
+
+    def one(ids, pos, doc, lab):  # --one-layout: every micro-batch as one row of B x T tokens (the units and masks do not change)
+        mask = model.make_mask(doc, a.T)
+        return ((ids.view(1, -1), pos.view(1, -1), lab.view(1, -1)) if a.one_layout else (ids, pos, lab)) + (mask,)
+
+    if not a.no_warmup and not a.no_compile:
+        def layout(rs):
+            if a.one_layout:
+                return 0
+            Tr = TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T
+            n, longest = 0, 0
+            for r in rs:
+                used = int(units[r, 2].sum()) + len(r)
+                n += len(r) + -(-(Tr - used) // (D.SEG + 1))
+                longest = max(longest, int(units[r, 2].max()) + 1, min(Tr - used, D.SEG + 1))
+            bucket = next((b for b in (8193, 16385, 32769) if longest <= b <= Q.MAX_UNIT), Q.MAX_UNIT) if Q.MAX_UNIT > 8193 else Q.MAX_UNIT
+            return len(rs), Tr, max(16, 1 << n.bit_length()), bucket
+        tw, first = time.time(), {}
+        for kind, rs in my_batches[start * a.accum:steps * a.accum]:
+            first.setdefault(layout(rs), (kind, rs))
+        for spec in ([None, a.qat] if a.qat else [None]):
+            Q.set_qat(spec)
+            for kind, rs in first.values():
+                Tr = TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T
+                arr = [D.make_row(corpus, units, r, Tr, eos) for r in rs]
+                ids, pos, lab, mask = one(*to_dev([torch.from_numpy(np.stack(x)) for x in zip(*arr)]))
+                h = hidden(ids, pos, mask)
+                if t_hid[kind] is not None:
+                    with torch.no_grad():
+                        ht = t_hid[kind](ids, pos, mask)
+                    fused_kd(h, ht, model.embed, lab, kd_a[kind])[0].backward()
+                else:
+                    fused_ce(h, model.embed, lab, a.T // 4).backward()
+        Q.set_qat(None)
+        flat.zero_()
+        mine = torch.tensor([len(first), time.time() - tw], device=dev, dtype=torch.float64)
+        dist.all_reduce(mine, op=dist.ReduceOp.MAX)
+        emit(dict(event="warmup", layouts_max_per_rank=int(mine[0]), seconds=round(float(mine[1]))))
     t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
     loss_win = torch.zeros((), device=dev)
+    st_hist = []
     prof = None
     for step in range(start, steps):
+        if a.qat and not Q.QAT and step >= int(a.qat_start * steps):
+            Q.set_qat(a.qat)
+            emit(dict(event="qat", step=step, qat=Q.QAT))
         if a.profile and step == a.profile and rank == 0:
             prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA, torch.profiler.ProfilerActivity.CPU]); prof.__enter__()
         if prof is not None and step == a.profile + 3:
@@ -361,12 +519,16 @@ def main():
             (out / "profile.txt").write_text("\n".join(lines))
             emit(dict(event="profile", gpu_s_step=tot / 3e6, cpu_s_step=cpu / 3e6, **{f: round(v / tot, 4) for f, v in fam.items()}))
             prof = None
-        cnt = 0
+        cnt, st_real, st_nll0 = 0, 0, loss_win.clone()
+        if a.phase_times:
+            torch.cuda.synchronize(); ph = [time.time()]
         for _ in range(a.accum):
             batch, real, pairs, kind = next(loader)
+            if a.phase_times:
+                ph.append(time.time()); ph_pairs = pairs
             cnt += int((batch[3] >= 0).sum())
-            ids, pos, doc, lab = to_dev(batch)
-            mask = model.make_mask(doc, a.T)
+            st_real += real
+            ids, pos, lab, mask = one(*to_dev(batch))
             h = hidden(ids, pos, mask)
             if t_hid[kind] is not None:
                 with torch.no_grad():
@@ -380,18 +542,44 @@ def main():
                 loss_win += loss.detach()
             tok_win += real; flop_win += real * fl[kind][0] + pairs * fl[kind][1]
         flat[-1] = cnt
+        if a.phase_times:
+            torch.cuda.synchronize(); ph.append(time.time())
         dist.all_reduce(flat)
+        if a.phase_times:
+            torch.cuda.synchronize(); ph.append(time.time())
         g = flat[:-1]
         g.div_(flat[-1])  # global mean NLL per token
         g.mul_(torch.clamp(1.0 / (g.norm() + 1e-6), max=1.0))  # clip the global grad norm to 1
         opt.step(); sched.step(); flat.zero_()
+        if a.step_stats:  # this step over all ranks: NLL per token (bits) and mean unit length (real = tokens + units)
+            sv = torch.stack([(loss_win - st_nll0).double(), torch.tensor(float(cnt), device=dev, dtype=torch.float64),
+                              torch.tensor(float(st_real - cnt), device=dev, dtype=torch.float64)])
+            dist.all_reduce(sv)
+            st_hist.append(torch.stack([sv[0] / sv[1] / math.log(2), sv[1] / sv[2]]))
+        if a.phase_times:  # seconds per step: loader wait, forward + backward, all-reduce (includes waiting for the slowest rank), optimizer
+            torch.cuda.synchronize(); ph.append(time.time())
+            v = torch.tensor([ph[1] - ph[0], ph[2] - ph[1], ph[3] - ph[2], ph[4] - ph[3], ph_pairs / 1e9], device=dev, dtype=torch.float64)
+            vmax, vmin = v.clone(), v.clone()
+            dist.all_reduce(v); dist.all_reduce(vmax, op=dist.ReduceOp.MAX); dist.all_reduce(vmin, op=dist.ReduceOp.MIN)
+            ph_sum = ph_sum + torch.stack([v / world, vmax, vmin]) if step > start else torch.stack([v / world, vmax, vmin]); ph_n = ph_n + 1 if step > start else 1
+            if (step + 1) % a.log_every == 0:
+                emit(dict(event="phase_times", step=step + 1, cols=["loader", "fwd_bwd", "all_reduce", "optimizer", "attn_pairs_1e9"],
+                          mean_over_ranks=[round(x, 4) for x in (ph_sum[0] / ph_n).tolist()], max_over_ranks=[round(x, 4) for x in (ph_sum[1] / ph_n).tolist()],
+                          min_over_ranks=[round(x, 4) for x in (ph_sum[2] / ph_n).tolist()]))
+                ph_sum, ph_n = torch.zeros_like(ph_sum), 0
         n_win += cnt
         if (step + 1) % a.log_every == 0 or step + 1 == steps:
             torch.cuda.synchronize()
             dt = time.time() - t0
+            extra = {}
+            if a.step_stats and len(st_hist) > 1:  # over the steps since the last log line (use --log-every 64 with --balance-steps 64)
+                h = torch.stack(st_hist).cpu().numpy(); st_hist.clear()
+                extra = dict(step_bits_mean=float(h[:, 0].mean()), step_bits_std=float(h[:, 0].std()), step_bits_min=float(h[:, 0].min()),
+                             step_bits_max=float(h[:, 0].max()), unit_len_mean=float(h[:, 1].mean()), unit_len_step_std=float(h[:, 1].std()),
+                             unit_len_step_min=float(h[:, 1].min()), unit_len_step_max=float(h[:, 1].max()))
             emit(dict(event="train", step=step + 1, loss=loss_win.item() / max(1, n_win), lr=sched.get_last_lr()[0],
                       tok_s_gpu=tok_win / dt, mfu=flop_win / dt / PEAK, mem_gb=torch.cuda.max_memory_allocated() / 1e9,
-                      tokens_seen=(step + 1) * a.B * a.accum * world * a.T))
+                      tokens_seen=(step + 1) * a.B * a.accum * world * a.T, **extra))
             t0, tok_win, flop_win, n_win = time.time(), 0, 0.0, 0
             loss_win.zero_()
         if a.eval_every and (step + 1) % a.eval_every == 0 and step + 1 < steps:

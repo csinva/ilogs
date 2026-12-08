@@ -1,0 +1,102 @@
+{
+ "profile": null,
+ "minify": false,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "acc_ng7",
+ "spec": 7,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 2,
+  "tokens": 536433
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.02",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.9249505996704102,
+ "slurm_job": "2663096",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "ef1bfe92170d77f2c6db5ca1b651f1a62a8098690497925a7b99173b0d38d33c",
+   "segments": 33,
+   "zipped": 109959,
+   "ratio": 9.091588683054592,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "d8f6dcdb14dc6079fcf8b4f4cdcbe42cde425f516bd73835dd185f2faec89808",
+   "segments": 34,
+   "zipped": 119286,
+   "ratio": 8.379306875911675,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 2,
+  "tokens": 536433,
+  "segments": 67,
+  "zip_s": 4.865596294403076,
+  "unzip_s": 44.194735527038574,
+  "zip_tok_per_s": 110250.20728025916,
+  "unzip_tok_per_s": 12137.938910660692,
+  "zip_mfu": 0.1337717378526906,
+  "unzip_mfu": 0.014727529517485167,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 3.7526679039001465,
+  "unzip_gpu_s": 44.05011606216431,
+  "unzip_steps": 6800,
+  "syncs": 425,
+  "slots": 233,
+  "spec": 7,
+  "accepted_per_step": 0.3568,
+  "slot_steps": 395385,
+  "head": false
+ }
+}

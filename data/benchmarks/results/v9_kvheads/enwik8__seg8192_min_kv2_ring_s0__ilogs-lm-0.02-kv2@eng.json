@@ -1,0 +1,187 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true,
+  "windows": [
+   0,
+   1024,
+   1024,
+   1024,
+   1024,
+   1024,
+   1024,
+   0,
+   1024,
+   1024,
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "ring_rows": 256
+ },
+ "tag": "kv2_ring_s0",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/tmp/ilogs-lm-0.02-kv2",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.02-kv2",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "windows": "0,1024,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024,1024/s4",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.27400279045105,
+ "slurm_job": "2663095",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "ed6a468aa23f839d3a271b58df779e6aa39644fea7f7abecd43bc694caa0299f",
+   "segments": 33,
+   "zipped": 750929,
+   "ratio": 1.3312869791951036,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "0dd7d359d978eff41d36e4620bb8fcc59dd1c49110c44dc359f71b85069e457f",
+   "segments": 34,
+   "zipped": 777325,
+   "ratio": 1.285863699224906,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "9a16667e72937e90948951e9ebc3215c7d8845b3118295c4b426fc7f9f95de07",
+   "segments": 33,
+   "zipped": 753322,
+   "ratio": 1.3270991687485565,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "5adfed2bb6dbc9af3cefbe27abafe9edd893051701642ebf39bf1fbdf70e7225",
+   "segments": 33,
+   "zipped": 760763,
+   "ratio": 1.3143133932643938,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "a5d23e733cff21875e75c5f3d917e6a5e88770c628eb2581d94d848dcf6770cd",
+   "segments": 34,
+   "zipped": 796026,
+   "ratio": 1.2559589762143448,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "450ebd231e9073ce620d3df185e5bf681546a53644ef3f8e9351b746920f95cc",
+   "segments": 33,
+   "zipped": 756364,
+   "ratio": 1.3204845814977975,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "b54a21d9c7f50a9e4257ee74b3260065289dd893a9ea7b11326bcd78ab97c920",
+   "segments": 34,
+   "zipped": 780255,
+   "ratio": 1.2809991605308522,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "4b2ec30dc98b8cf743e74cd76ae011dd4e802b52c73a47d74eb6789c75f0be28",
+   "segments": 33,
+   "zipped": 755994,
+   "ratio": 1.3227618208610121,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 267,
+  "zip_s": 13.441640377044678,
+  "unzip_s": 35.764601707458496,
+  "zip_tok_per_s": 159532.24010234003,
+  "unzip_tok_per_s": 59958.02826325907,
+  "zip_mfu": 0.19356793541234382,
+  "unzip_mfu": 0.07274988262478349,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 9.066042423248291,
+  "unzip_gpu_s": 35.176857471466064,
+  "unzip_steps": 8192,
+  "slots": 3303
+ }
+}

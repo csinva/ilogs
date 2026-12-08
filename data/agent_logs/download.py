@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalog  # noqa: E402  (round 5 / 6 sources: catalog.R5, catalog.R6)
+import general2 as G2  # noqa: E402  (catalog.GENERAL2: stackv2 shards, FineWeb-2 languages)
 ROUNDS = {**catalog.R5, **catalog.R6}
 
 RAW = Path("/data20/chandan.singh/data/agent_logs/raw")
@@ -104,6 +105,11 @@ SOURCES = {
     "mas_sys": dict(repo="MAS-Sys/MAS-Sys-Traces", allow=["raw/**", "README.md"]),               # Apache-2.0, raw traces 8.4 GB of 21
     "toucan": dict(repo="Agent-Ark/Toucan-1.5M"),                                                 # Apache-2.0, 21.8 GB
     "coderforge": dict(repo="togethercomputer/CoderForge-Preview", allow=["trajectories/*", "README.md"]),  # per-row licences, 22.8 GB untokenized
+    # catalog.GENERAL2 (2026-12-07): Common Pile's openly licensed Stack v2 (per-file licences; ungated, unlike bigcode/the-stack*),
+    # 18 of 764 shards (28 GB gz), shared by code_permissive and struct_{json,yaml,xml,csv}; FineWeb-2 (ODC-By), seeded row
+    # groups of 15 languages (multiling_fw2, fetch_fw2)
+    "stackv2_cp": dict(repo="common-pile/stackv2", allow=[f"documents/{i:05d}_stackv2.jsonl.gz" for i in G2.STACK_SHARDS] + ["README.md"]),
+    "multiling_fw2": dict(fetch=lambda n, s: fetch_fw2(n, s)),
     "agentlogs_rest": dict(repo="risenlab/agentlogs", revision="1.0-20261008",                    # CC-BY-4.0, shards 160-504 (44 GB)
                            allow=["agent_session_logs/part_001[6-9][0-9]_*", "agent_session_logs/part_00[2-4][0-9][0-9]_*",
                                   "agent_session_logs/part_005[0-9][0-9]_*", "README.md", "DATA_LICENSE"]),
@@ -165,6 +171,44 @@ def fetch_url(name, spec):
     out = RAW / name; out.mkdir(parents=True, exist_ok=True)
     subprocess.run(["wget", "-c", "-q", "-O", str(out / spec["url"].rsplit("/", 1)[-1]), spec["url"]], check=True)
     return out
+
+
+def fetch_fw2(name, spec):
+    """FineWeb-2 sample: per language (general2.FW2_LANGS), row groups of its train files drawn at random (seed FW2_SEED + language
+    index; files with replacement, row groups without) until general2.FW2_BYTES of text; each written whole to
+    raw/<name>/<lang>/<file>_rg<k>.parquet. Reads only those row groups (HTTP range reads), not the 5 GB files."""
+    import numpy as np
+    import pyarrow.parquet as pq
+    from huggingface_hub import HfApi, HfFileSystem
+    fs, api = HfFileSystem(), HfApi()
+    log = {}
+    for li, lang in enumerate(G2.FW2_LANGS):
+        out = RAW / name / lang
+        out.mkdir(parents=True, exist_ok=True)
+        files = sorted(f.path for f in api.list_repo_tree("HuggingFaceFW/fineweb-2", path_in_repo=f"data/{lang}/train", repo_type="dataset")
+                       if f.path.endswith(".parquet"))
+        rng, seen, got, picks = np.random.default_rng(G2.FW2_SEED + li), set(), 0, []
+        handles = {}
+        while got < G2.FW2_BYTES:
+            f = files[rng.integers(len(files))]
+            if f not in handles:
+                handles[f] = pq.ParquetFile(fs.open(f"datasets/HuggingFaceFW/fineweb-2/{f}", "rb"))
+            pf = handles[f]
+            k = int(rng.integers(pf.metadata.num_row_groups))
+            if (f, k) in seen:
+                continue
+            seen.add((f, k))
+            dst = out / f"{Path(f).stem}_rg{k:05d}.parquet"
+            if not dst.exists():
+                t = pf.read_row_group(k)
+                pq.write_table(t, str(dst) + ".part", compression="zstd")
+                os.replace(str(dst) + ".part", dst)
+            got += pq.ParquetFile(dst).metadata.row_group(0).column(0).total_uncompressed_size  # text column bytes
+            picks.append(dst.name)
+        log[lang] = dict(files=len(files), row_groups=len(picks), text_bytes=got)
+        print(f"{lang}: {len(picks)} row groups, {got / 1e6:.0f} MB text", flush=True)
+    (RAW / name / "_download_log.json").write_text(json.dumps(log, indent=1))
+    return RAW / name
 
 
 def fetch_git(name, spec):
