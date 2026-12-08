@@ -716,6 +716,56 @@ kernel void q_pieces_h(device const long* Q [[buffer(0)]], device half* out [[bu
     o[d] = qh; o[128 + d] = ql;
 }
 
+// int8 pieces for gemm_score_i8: a 16-bit integer x is 256 xh + xl + 128 with xh = x >> 8, xl = (x & 255) - 128, both
+// in [-128, 127]; sums of a = 256 xh + xl = x - 128 over the 128 dims of a row give the rank-1 terms of
+// q . k = a_q . a_k + 128 (sum a_q + sum a_k) + 128^3.
+kernel void q_pieces_i8(device const long* Q [[buffer(0)]], device char* out [[buffer(1)]], device int* sq [[buffer(2)]],
+                        constant long& T [[buffer(3)]], constant long& t0 [[buffer(4)]], constant long& Tt [[buffer(5)]],
+                        uint3 p [[thread_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
+                        uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int part[4];
+    const uint d = p.x, r = p.y, g = p.z, Tu = (uint)T;           // one threadgroup of 128 (d) per (r, g)
+    const long R = 2 * T, b = g >> 3, hk = g & 7, j = r / Tu, t = r - (uint)j * Tu;
+    const int q = (int)Q[((((long)b * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d];
+    device char* o = out + ((long)g * R + r) * 256;       // [qh | ql] per query row
+    o[d] = (char)(q >> 8); o[128 + d] = (char)((q & 255) - 128);
+    const int s = simd_sum(q - 128);
+    if (ln == 0) part[sg] = s;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (d == 0) sq[(long)g * R + r] = part[0] + part[1] + part[2] + part[3];
+}
+
+kernel void kv_pieces_i8(device const short* K [[buffer(0)]], device const short* V [[buffer(1)]], device char* Kp [[buffer(2)]],
+                         device half* Vt [[buffer(3)]], device int* sk [[buffer(4)]], constant long& maxlen [[buffer(5)]],
+                         constant long& Sx [[buffer(6)]], uint3 tg [[threadgroup_position_in_grid]],
+                         uint3 tp [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+                         uint ln [[thread_index_in_simdgroup]]) {
+    // kv_pieces with K as int8 pieces [kh | kl] and the per-key sums sk [g, Sx] of k - 128; V as before (half vh, vl)
+    threadgroup half tile[256][33];
+    threadgroup int ks[32][4];
+    const uint d = tp.x, g = tg.z, s0 = tg.y * 32;
+    const long b = g >> 3, hk = g & 7;
+    const uint ns = min(32u, (uint)Sx - s0);
+    for (uint k = 0; k < ns; k++) {
+        const uint s = s0 + k;
+        const long src = ((b * maxlen + s) * 8 + hk) * 128 + d;
+        const int kv = K[src], v = V[src];
+        device char* kp = Kp + ((long)g * Sx + s) * 256;
+        kp[d] = (char)(kv >> 8); kp[128 + d] = (char)((kv & 255) - 128);
+        const int ssum = simd_sum(kv - 128);
+        if (ln == 0) ks[k][sg] = ssum;
+        const int vh = (v + 128) >> 8;
+        tile[d][k] = (half)vh; tile[128 + d][k] = (half)(v - (vh << 8));
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (d < ns) sk[(long)g * Sx + s0 + d] = ks[d][0] + ks[d][1] + ks[d][2] + ks[d][3];
+    for (uint idx = d; idx < 256 * 32; idx += 128) {
+        const uint row = idx >> 5, k = idx & 31;
+        if (k < ns) Vt[((long)g * 256 + row) * Sx + s0 + k] = tile[row][k];
+    }
+}
+
+
 // Softmax of the attention_ph scores: m fp32 [G, 3R, Sx] (the three piece sums 65536 m2 + 256 m1 + m0 of each score)
 // -> P = (e r + 2^27) >> 28 split as half ph, pl [G, 2R, Sx] (0 where masked). One simdgroup per score row (4 rows per
 // threadgroup of 128): no threadgroup barriers, 32-bit index arithmetic, rows of up to 1024 keys cached on chip
@@ -1691,6 +1741,48 @@ kernel void gemm_score(device half* A [[buffer(0)]], device half* B [[buffer(1)]
     }
 }
 
+// gemm_score on int8 pieces (q_pieces_i8 / kv_pieces_i8): the four K = 128 products hh = qh.kh, hl = qh.kl, lh = ql.kh,
+// ll = ql.kl as int8 x int8 -> int32 tensor ops (|each| <= 2^21: exact), combined in int64 with the rank-1 terms:
+// q . k = 2^16 hh + 2^8 (hl + lh) + ll + 128 (sq[r] + sk[c]) + 2^21. Same tiles and causal skip as gemm_score.
+kernel void gemm_score_i8(device int8_t* A [[buffer(0)]], device int8_t* B [[buffer(1)]], device int* O [[buffer(2)]],
+                          constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& ldo [[buffer(5)]],
+                          constant long& sA [[buffer(6)]], constant long& sB [[buffer(7)]], constant long& sO [[buffer(8)]],
+                          constant int& Tc [[buffer(9)]], constant int& qpos0 [[buffer(10)]],
+                          device const int* sq [[buffer(11)]], device const int* sk [[buffer(12)]], constant int& Sx [[buffer(13)]],
+                          uint3 tg [[threadgroup_position_in_grid]]) {
+    const int r0 = tg.y * 16, c0 = tg.x * 32, r1 = min(r0 + 15, R - 1);
+    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1;
+    if (c0 > qpos0 + tmax) return;                                   // uniform over the simdgroup
+    device int8_t* a = A + tg.z * sA;
+    device int8_t* b = B + tg.z * sB;
+    auto tAh = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(a, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256});
+    auto tAl = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(a + 128, dextents<int32_t, 2>(128, R), array<int32_t, 2>{1, 256});
+    auto tBh = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(b, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256});
+    auto tBl = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>(b + 128, dextents<int32_t, 2>(128, n), array<int32_t, 2>{1, 256});
+    constexpr auto desc = matmul2d_descriptor(16, 32, 128, false, true, false);
+    matmul2d<desc, execution_simdgroups<1>> op;
+    auto ah = tAh.slice(0, r0); auto al = tAl.slice(0, r0); auto bh = tBh.slice(0, c0); auto bl = tBl.slice(0, c0);
+    auto hh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
+    auto hl = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
+    auto lh = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
+    auto ll = op.template get_destination_cooperative_tensor<decltype(ah), decltype(bh), int32_t>();
+    op.run(ah, bh, hh); op.run(ah, bl, hl); op.run(al, bh, lh); op.run(al, bl, ll);
+    device int* o = O + tg.z * sO;
+    device const int* sqg = sq + (long)tg.z * R;
+    device const int* skg = sk + (long)tg.z * Sx;
+    #pragma unroll
+    for (uint16_t i = 0; i < hh.get_capacity(); ++i) {
+        if (hh.is_valid_element(i)) {
+            auto ix = hh.get_multidimensional_index(i);
+            const int c = c0 + ix[0], r = r0 + ix[1];
+            if (r < R && c < n)
+                o[(long)r * ldo + c] = (int)((long)hh[i] * 65536 + ((long)hl[i] + (long)lh[i]) * 256 + (long)ll[i]
+                                             + 128L * ((long)sqg[r] + (long)skg[c]) + 2097152L);
+        }
+    }
+}
+
+
 // Split-K: C[z] (fp32 [M, N]) = A[:, z Kc : (z + 1) Kc] . B[:, same]^T for z < ks (grid z); the last chunk may be
 // shorter. Every partial sum is a subset sum of the full dot product, so it is exact under the same 2^24 bound.
 #define GEMM_HS(NAME, TM, TN, SG)                                                                                         \
@@ -1890,6 +1982,19 @@ def kv_pieces(K, V, Sx):
     return Kp, Vt
 
 
+SCORE_I8 = os.environ.get("XPLAT_SCORE_I8", "1") != "0"   # prefill scores on int8 tensor ops (gemm_score_i8)
+
+
+def kv_pieces_i8(K, V, Sx):
+    """kv_pieces with K as int8 pieces: (Kp int8 [B, 8, Sx, 256], Vt half [B, 8, 256, Sx], sk int32 [B, 8, Sx])."""
+    B = K.shape[0]
+    Kp = torch.empty((B, 8, Sx, 256), dtype=torch.int8, device=K.device)
+    Vt = torch.empty((B, 8, 256, Sx), dtype=torch.float16, device=K.device)
+    sk = torch.empty((B, 8, Sx), dtype=torch.int32, device=K.device)
+    lib().kv_pieces_i8(K, V, Kp, Vt, sk, K.shape[1], Sx, threads=[128, (Sx + 31) // 32, B * 8], group_size=[128, 1, 1])
+    return Kp, Vt, sk
+
+
 def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
     """IntModel.attention_p on the matrix units: Q int64 [B, T, 16, 128] at positions pos0.., the int16 caches
     Kc, Vc [B, maxlen, 8, 128] -> int64 [B, T, 2048]. Scores: one half GEMM of [qh | 0 ; ql | qh ; 0 | ql] (per query
@@ -1900,21 +2005,35 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
     Sx = pos0 + T
     assert Sx < 1 << 17
     dev = Q.device
-    Kp, Vt = kv_pieces(Kc, Vc, Sx)
+    i8 = SCORE_I8 and lib_t() is not None
+    if i8:
+        Kp, Vt, sk = kv_pieces_i8(Kc, Vc, Sx)
+    else:
+        Kp, Vt = kv_pieces(Kc, Vc, Sx)
     Qc = Q.reshape(B, T, 2048).contiguous()
     out = torch.empty((B, T, 2048), dtype=torch.int64, device=dev)
     L = lib()
     for t0 in range(0, T, chunk):
         Tc = min(chunk, T - t0)
         n, R = pos0 + t0 + Tc, 2 * Tc
-        Qp = torch.empty((B, 8, R, 256), dtype=torch.float16, device=dev)
-        L.q_pieces_h(Qc, Qp, Tc, t0, T, threads=[128, R, B * 8], group_size=[128, 1, 1])
+        if i8:
+            Qp = torch.empty((B, 8, R, 256), dtype=torch.int8, device=dev)
+            sq = torch.empty((B, 8, R), dtype=torch.int32, device=dev)
+            L.q_pieces_i8(Qc, Qp, sq, Tc, t0, T, threads=[128, R, B * 8], group_size=[128, 1, 1])
+        else:
+            Qp = torch.empty((B, 8, R, 256), dtype=torch.float16, device=dev)
+            L.q_pieces_h(Qc, Qp, Tc, t0, T, threads=[128, R, B * 8], group_size=[128, 1, 1])
         step = max(1, attn_elems // (8 * R * n))
         for b in range(0, B, step):
             nb = min(step, B - b)
             m = torch.empty((nb * 8, R, n), dtype=torch.int32, device=dev)
-            lib_t().gemm_score(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
-                               threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
+            if i8:
+                lib_t().gemm_score_i8(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
+                                      sq[b:b + nb], sk[b:b + nb], Sx,
+                                      threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
+            else:
+                lib_t().gemm_score(Qp[b:b + nb], Kp[b:b + nb], m, R, n, n, R * 256, Sx * 256, R * n, Tc, pos0 + t0,
+                                   threads=[(n + 31) // 32 * 32, (R + 15) // 16, nb * 8], group_size=[32, 1, 1])
             P2 = torch.empty((nb * 8, 2 * R, n), dtype=torch.float16, device=dev)
             nr = nb * 8 * R
             L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)

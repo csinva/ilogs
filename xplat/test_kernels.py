@@ -303,7 +303,24 @@ def test_attention_ph():
         r = ref.attention(Q, K, V, pos0, p["M"], p["S"])
         assert torch.equal(a, r), (B, T, pos0)
         n += a.numel()
-    print(f"ok attention_ph: {n} outputs equal")
+    # edge values of the int8 split (gemm_score_i8: high byte -128 / 127, low byte 0 / 255): one large component per
+    # row (small noise elsewhere only when it is <= 32640, so ||q|| ||k|| < 2^30 still holds)
+    E = torch.tensor([32767, -32767, 32640, -32640, 32512, -32513, 255, -256, 128, -129, -1, 0, 1])
+
+    def edge(shape):
+        x = torch.zeros(shape, dtype=torch.int64)
+        v = E[torch.randint(0, len(E), shape[:-1], generator=g)]
+        x += torch.where(v.abs()[..., None] <= 32640, torch.randint(-50, 51, shape, generator=g), 0)
+        x.scatter_(-1, torch.randint(0, 128, shape[:-1] + (1,), generator=g), v[..., None])
+        return x
+    for B, T, pos0 in ((2, 300, 40), (1, 64, 0)):
+        Q, K = edge((B, T, 16, 128)), edge((B, pos0 + T, 8, 128)).to(torch.int16)
+        V = torch.randint(-32767, 32768, (B, pos0 + T, 8, 128), generator=g).to(torch.int16)
+        a = MK.attention_ph(Q.to(DEV), K.to(DEV), V.to(DEV), pos0, m.exp_att, p["M"], p["S"], 1 << 26).cpu()
+        r = ref.attention(Q, K, V, pos0, p["M"], p["S"])
+        assert torch.equal(a, r), ("edge", B, T, pos0)
+        n += a.numel()
+    print(f"ok attention_ph: {n} outputs equal (int8 scores: {MK.SCORE_I8})")
 
 
 def test_layer_fusion():
