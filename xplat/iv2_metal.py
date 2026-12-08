@@ -522,6 +522,132 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
     O[r * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -rr : rr;
 }
+
+// ---- split-K attention for long global layers (rows mode): the key range of (row, KV head) is cut into C blocks, one
+// threadgroup each. s1: scores of the block -> S, block max -> Mp. s2: global max over the blocks, P of the block,
+// partial P . V and l -> Ap, Lp. s3: sums over the blocks and the rounded division. Integer sums: the result is
+// bit-identical to attn_r. prm as attn_r plus {C, chunk} at [7], [8].
+inline void load_q2(device const long* Q, long r, long j, uint tid, threadgroup int* q, threadgroup long* red, uint sg, uint ln,
+                    long q8, long SH, thread long& sh0, thread long& sh1) {
+    const long qv = Q[(r * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
+    sh0 = SH; sh1 = SH;
+    if (q8) {
+        const long aq = qv < 0 ? -qv : qv;
+        const long e0 = lmax(bitlen(tg_max<256>((tid >> 7) ? 0L : aq, red, sg, ln)) - 7, 0L);
+        const long e1 = lmax(bitlen(tg_max<256>((tid >> 7) ? aq : 0L, red, sg, ln)) - 7, 0L);
+        q[tid] = (int)lclamp(requant(qv, (tid >> 7) ? e1 : e0), -127L, 127L);
+        sh0 = SH - e0; sh1 = SH - e1;
+    } else {
+        q[tid] = (int)qv;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+}
+
+kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
+                    device long* Mp [[buffer(3)]], device const int* kpos [[buffer(4)]], device const long* rslot [[buffer(5)]],
+                    device const long* rpos [[buffer(6)]], device const long* prm [[buffer(7)]],
+                    uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                    uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[256];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8];
+    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long b = rslot[r], p = rpos[r];
+    const long n = ring ? nslot : lmin(p + 1, nslot);
+    const long k0 = c * chunk, k1 = lmin(n, k0 + chunk);
+    const int NEG = -2147483647 - 1;
+    long sh0, sh1;
+    load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
+    device const char* K = Kc + (b * 8 + j) * nslot * 128;
+    device const int* kp = kpos + b * nslot;
+    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    int m0 = NEG, m1 = NEG;
+    for (long k = k0 + tid; k < k1; k += 256) {
+        const long kk = kp[k];
+        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
+        int s0 = NEG, s1 = NEG;
+        if (vis) {
+            device const char4* kr = (device const char4*)(K + k * 128);
+            s0 = 0; s1 = 0;
+            for (int dd = 0; dd < 32; dd++) {
+                const int4 kv = int4(kr[dd]);
+                s0 += q[4 * dd] * kv.x + q[4 * dd + 1] * kv.y + q[4 * dd + 2] * kv.z + q[4 * dd + 3] * kv.w;
+                s1 += q[128 + 4 * dd] * kv.x + q[129 + 4 * dd] * kv.y + q[130 + 4 * dd] * kv.z + q[131 + 4 * dd] * kv.w;
+            }
+            m0 = max(m0, s0); m1 = max(m1, s1);
+        }
+        Sr[k] = s0; Sr[nslot + k] = s1;
+    }
+    const long M0 = tg_max<256>((long)m0, red, sg, ln);
+    const long M1 = tg_max<256>((long)m1, red, sg, ln);
+    if (tid == 0) { Mp[((r * 8 + j) * C + c) * 2] = M0; Mp[((r * 8 + j) * C + c) * 2 + 1] = M1; }
+}
+
+kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
+                    device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
+                    device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                    uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                    uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[256];
+    threadgroup ushort P[2][1024];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8];
+    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2];
+    const long b = rslot[r], p = rpos[r];
+    const long n = ring ? nslot : lmin(p + 1, nslot);
+    const long kb = c * chunk, ke = lmin(n, kb + chunk);
+    const int NEG = -2147483647 - 1;
+    long sh0, sh1;
+    load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
+    long M0 = -(1L << 62), M1 = -(1L << 62);
+    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
+    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    device const int* Sr = S + (r * 8 + j) * 2 * nslot;
+    long lsum0 = 0, lsum1 = 0, acc = 0;
+    const int g = tid >> 7, dcol = tid & 127;
+    for (long k0 = kb; k0 < ke; k0 += 1024) {
+        const long nb = lmin(1024L, ke - k0);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for (long k = tid; k < nb; k += 256) {
+            for (int gg = 0; gg < 2; gg++) {
+                const int sv = Sr[gg * nslot + k0 + k];
+                int p_ = 0;
+                if (sv != NEG) {
+                    const long shg = gg ? sh1 : sh0, df = (gg ? M1 : M0) - (long)sv;
+                    const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
+                    const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                }
+                P[gg][k] = (ushort)p_;
+                if (gg) lsum1 += p_; else lsum0 += p_;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        int a = 0;
+        for (long k = 0; k < nb; k++) a += (int)P[g][k] * (int)V[(k0 + k) * 128 + dcol];
+        acc += a;
+    }
+    const long l0 = tg_sum<256>(lsum0, red, sg, ln);
+    const long l1 = tg_sum<256>(lsum1, red, sg, ln);
+    Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
+    if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
+}
+
+kernel void attn_s3(device const long* Ap [[buffer(0)]], device const long* Lp [[buffer(1)]], device long* O [[buffer(2)]],
+                    device const long* prm [[buffer(3)]],
+                    uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
+    const long C = prm[7];
+    const long r = gid / 8, j = gid % 8;
+    const int g = tid >> 7, dcol = tid & 127;
+    long acc = 0, l = 0;
+    for (long cc = 0; cc < C; cc++) { acc += Ap[((r * 8 + j) * C + cc) * 256 + tid]; l += Lp[((r * 8 + j) * C + cc) * 2 + g]; }
+    l = lmax(l, 1L);
+    const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
+    O[r * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -rr : rr;
+}
 """
 
 _LIB = None
@@ -559,6 +685,11 @@ class MCache:
             return pos
         W, s = self.win[l]
         return pos if pos < s + W else s + (pos - s) % W
+
+
+SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
+SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
+SPLIT_MAX = 64
 
 
 class RCache:
@@ -731,6 +862,7 @@ class IV2Metal:
         A slot's rows of one step must have distinct positions; positions below them must be in the cache already."""
         m, dev, L = self.m, self.dev, lib()
         R = tok.shape[0]
+        self._pmax = int(rpos.max())                    # host tensor: no sync
         rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
         v3 = getattr(m, "q8", None) is not None
         x = (m.embed(tok) if v3 else m.emb[tok.to(dev)].to(torch.int64)).contiguous()
@@ -753,9 +885,22 @@ class IV2Metal:
                          prm((kc, R, ring, w[1] if ring else 0, cache.Wr[l], ns, p["mq"], p["shq"], p["mk"], p["shk"]), dev),
                          threads=R * 32 * 128, group_size=128)
             S = self._buf("Sr", (R, 8, 2, ns), torch.int32)
-            L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos,
-                     prm((p["SH"], ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8), dev),
-                     threads=R * 8 * 256, group_size=256)
+            pmax = self._pmax                                   # an upper bound on the rows' positions (host side)
+            nk = ns if ring else min(pmax + 1, ns)
+            C = 1 if (ring or nk <= SPLIT_MIN) else min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
+            ap = (p["SH"], ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)
+            if C == 1:
+                L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap, dev),
+                         threads=R * 8 * 256, group_size=256)
+            else:
+                chunk = -(-nk // C)
+                pr = prm(ap + (C, chunk), dev)
+                Mp = self._buf("Mp", (R, 8, C, 2), torch.int64)
+                Ap = self._buf("Ap", (R, 8, C, 256), torch.int64)
+                Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
+                L.attn_s1(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, threads=R * 8 * C * 256, group_size=256)
+                L.attn_s2(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, threads=R * 8 * C * 256, group_size=256)
+                L.attn_s3(Ap, Lp, O, pr, threads=R * 8 * 256, group_size=256)
             A = self._buf("A8", (R, 2048), torch.float32)
             L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), threads=R * 256, group_size=256)
             acc, kc = self._gemm(p["o"], A, R, "ao")
