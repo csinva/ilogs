@@ -13,7 +13,7 @@ from ilogs.engine import layer_windows, ring_sizes, BN_ATT  # noqa: E402
 from ilogs.engine_gkv import GkvEngine, global_layers  # noqa: E402
 
 FORCE = int(os.environ.get("ILOGS_GKV", 0)) or None
-GSPLIT = int(os.environ.get("ILOGS_GSPLIT", 0))  # split-K chunk (keys) for the global layers with fewer KV heads
+GSPLIT = int(os.environ.get("ILOGS_GSPLIT", 2048))  # split-K chunk (keys) for the global layers with fewer KV heads (0: off)
 model = sys.argv[sys.argv.index("--model") + 1]
 seg = int(sys.argv[sys.argv.index("--segment") + 1])
 cfg = json.load(open(os.path.join(model, "config.json")))
