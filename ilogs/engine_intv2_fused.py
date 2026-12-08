@@ -23,6 +23,7 @@ SATV = 2147483647
 import os as _os
 QKR_WARPS = int(_os.environ.get("ILOGS_QKR_WARPS", "1"))  # _qkrope works on 64-element vectors: 1 warp
 RECOMP = int(_os.environ.get("ILOGS_IRECOMP", "1"))
+SKIP = int(_os.environ.get("ILOGS_ISKIP", "0"))  # v13: skip all-zero P blocks in pass 2 (same integers)
 
 @triton.jit
 def _bitlen(v):
@@ -216,7 +217,7 @@ class IntV2Fast(IntV2Step):
                                      NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
             o = iattn(qh, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                      recomp=RECOMP and qt >= 16)  # zip tiles: recompute scores instead of the scratch (same integers)
+                      recomp=RECOMP and qt >= 16, skip=SKIP)  # zip tiles: recompute scores instead of the scratch (same integers)
             _oreq[(M,)](o, p["ev32"], a8, rs, rs0, N=2048)
             y = self._gemm(p, "o", a8, rs, rs0)
             _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)
@@ -227,7 +228,7 @@ class IntV2Fast(IntV2Step):
 
 
 @triton.jit
-def _ihead(XH, XL, WH, WL, MQ, SH, OUT, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+def _ihead(XH, XL, WH, WL, MQ, SH, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr = 0):
     """logits[M, N] int32 = (X . W^T * m + half) >> sh with X, W int16 values split as v = (v >> 6) * 64 + (v & 63) into int8
     halves: four int8 dots per tile, combined exactly in int32 (|X . W| <= 2^24)."""
     pm, pn = tl.program_id(0), tl.program_id(1)
@@ -255,6 +256,9 @@ def _ihead(XH, XL, WH, WL, MQ, SH, OUT, M, N, K, BM: tl.constexpr, BN: tl.conste
     half = tl.full(sh.shape, 1, tl.int64) << (sh - 1)
     y = (acc * mq[None, :] + half[None, :]) >> sh[None, :]
     tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=(rm[:, None] < M) & (rn[None, :] < N))
+    if WMAX == 1:  # v13: the row max of this column tile, so the CDF needs no separate pass over the logits for the row max
+        ym = tl.max(tl.where(rn[None, :] < N, y, -2147483647), 1)
+        tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
 
 
 def _split8(v):
@@ -268,14 +272,24 @@ def head_init(m):
     m.head_m64, m.head_sh64 = m.head_m.to(torch.int64).contiguous(), m.head_sh.to(torch.int64).contiguous()
 
 
-def head_logits(m, x, out=None, cfg=(32, 128, 64)):
-    """x int64 [R, 1024] (forward output rows) -> int32 [R, V] logits, equal to IntV2.logits."""
+HEAD_CFG_SMALL = (32, 128, 64, 4, 3)
+HEAD_CFG_BIG = (32, 128, 64, 4, 3)
+
+
+def head_logits(m, x, out=None, cfg=None, tmax=False):
+    """x int64 [R, 1024] (forward output rows) -> int32 [R, V] logits, equal to IntV2.logits. tmax: also return the row max
+    per column tile (int32 [R, cdiv(V, BN)]), from the GEMM epilogue."""
     from .finetune.intv2_ref import l2n, T_HEAD
     X = l2n(x, T_HEAD)
     xh, xl = _split8(X)
     R, V = X.shape[0], m.head_wh.shape[0]
     y = torch.empty(R, V, dtype=torch.int32, device=x.device) if out is None else out
-    BM, BN, BK = cfg
-    _ihead[(triton.cdiv(R, BM), triton.cdiv(V, BN))](xh, xl, m.head_wh, m.head_wl, m.head_m64, m.head_sh64, y, R, V, 1024,
-                                                      BM=BM, BN=BN, BK=BK, num_warps=4)
-    return y
+    if cfg is None:
+        cfg = HEAD_CFG_BIG if R >= 512 else HEAD_CFG_SMALL
+    BM, BN, BK = cfg[:3]
+    nw, ns = (cfg[3], cfg[4]) if len(cfg) > 3 else (4, 3)
+    nt = triton.cdiv(V, BN)
+    tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
+    _ihead[(triton.cdiv(R, BM), nt)](xh, xl, m.head_wh, m.head_wl, m.head_m64, m.head_sh64, y, tm, R, V, 1024,
+                                     BM=BM, BN=BN, BK=BK, WMAX=int(tmax), num_warps=nw, num_stages=ns)
+    return (y, tm) if tmax else y

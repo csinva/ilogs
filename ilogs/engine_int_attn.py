@@ -22,8 +22,9 @@ import triton.language as tl
 @triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
-           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0):
-    # RECOMP = 1: no score scratch, pass 2 recomputes the scores from K (same integers; for zip tiles, where the scratch of
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0):
+    # SKIP = 1 (v13): pass 2 skips the V load and both P.V dots of a key block whose P is 0 for every row (e >= 12 everywhere):
+    # they would add exactly 0, so the integers are unchanged. RECOMP = 1: no score scratch, pass 2 recomputes the scores from K (same integers; for zip tiles, where the scratch of
     # R rows x keys outweighs a second read of K). PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
     t = tl.program_id(0)
     kh = tl.program_id(1)
@@ -101,11 +102,17 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             p = tl.load(TAB + tl.minimum(dd, NT - 1))
         p = tl.where(hid, 0, p)
         l += tl.sum(p, 1)
-        v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-        ph = (p >> 6).to(tl.int8)
-        pl = (p & 63).to(tl.int8)
-        ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
-        al = tl.dot(pl, v, al, out_dtype=tl.int32)
+        if SKIP == 1:
+            if tl.max(tl.max(p, 1), 0) > 0:
+                v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+                ah = tl.dot((p >> 6).to(tl.int8), v, ah, out_dtype=tl.int32)
+                al = tl.dot((p & 63).to(tl.int8), v, al, out_dtype=tl.int32)
+        else:
+            v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+            ph = (p >> 6).to(tl.int8)
+            pl = (p & 63).to(tl.int8)
+            ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
+            al = tl.dot(pl, v, al, out_dtype=tl.int32)
     acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
     l64 = tl.maximum(l, 1).to(tl.int64)[:, None]
     mag = tl.where(acc < 0, -acc, acc)
@@ -114,7 +121,7 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0):
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0):
     """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
     T, NKV, D = tiles.shape[1], kc.shape[2], kc.shape[3]
     L = kc.shape[1]
@@ -125,7 +132,7 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
     _iattn[(T, NKV)](qh, ql, kc, vc, sc, tab, o, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, tab.numel(), osh,
                      qh.stride(0), qh.stride(1), kc.stride(0), kc.stride(1), kc.stride(2), o.stride(0), D, LMAX,
                      G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=warps, num_stages=stages, PROBE=probe,
-                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp))
+                     EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp), SKIP=int(skip))
     return o
 
 

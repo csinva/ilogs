@@ -28,7 +28,8 @@ class IntV2Engine(IntV2Fast):
         self.exp_cdf32 = self.exp_cdf.to(torch.int32).contiguous()
         head_init(self)
         self._lg = {}
-        self.last = None
+        self.last = self.last_tmax = None
+        self.logits_dtype = torch.int32
         _ENG[0] = self
 
     def forward(self, tokens, slots, pos, tiles, qt=8):
@@ -36,10 +37,13 @@ class IntV2Engine(IntV2Fast):
 
     def logits(self, h, out=None):
         R = h.shape[0]
-        buf = self._lg.get(R)
+        buf = out if out is not None and out.dtype == torch.int32 else self._lg.get(R)  # unzip graphs pass their int32 buffer
         if buf is None:
             buf = self._lg[R] = torch.empty(R, self.V, dtype=torch.int32, device=h.device)
-        self.last = head_logits(self, h, out=buf)
+        if R >= 512 and TMAX:  # zip calls: the row max comes from the head's epilogue (per column tile), no extra pass
+            self.last, self.last_tmax = head_logits(self, h, out=buf, tmax=True)
+        else:
+            self.last, self.last_tmax = head_logits(self, h, out=buf), None
         return self.last
 
 
@@ -100,6 +104,9 @@ def decode_int(lg, width, position):
     return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
 
 
+TMAX = int(__import__('os').environ.get('ILOGS_ITMAX', '1'))
+
+
 def install(vc):
     vc.bounds_rows_block = bounds_int
     vc.decode_rows_block = decode_int
@@ -148,7 +155,8 @@ def _prefix(lg):
     e = _ENG[0]
     R, V = lg.shape
     nb = -(-V // BLOCK)
-    mx = lg.amax(-1).contiguous()
+    tm = e.last_tmax if lg is e.last else None
+    mx = (lg.amax(-1) if tm is None else tm.amax(-1)).contiguous()
     pb = torch.empty(R, nb, dtype=torch.int64, device=lg.device)
     _iblk[(R, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=BLOCK)
     Pc = torch.cat([pb.new_zeros(R, 1), torch.cumsum(pb, -1)], -1)

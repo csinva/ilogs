@@ -141,6 +141,17 @@ VERSIONS = {
                           coder=dict(segment=8192, int_model="/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors",
                                      zip_rows=2048, kv_gb=40.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=8192),
+    # ilogs-gpu-v13 (2026-12-08): v12's integer model on a faster integer engine, same bits per segment. Zip calls of
+    # 16,384 rows (v12: 2,048), int8 GEMM tiles 128x64x128 for calls of 512+ rows (8-10% of the zip forward), tokenization
+    # in ~64 KB pieces cut after newlines on all cores (identical tokens, 3.5-4x faster) and batched detokenization (both
+    # in VllmCoder, so all engine versions gain), 32K segments with the adaptive n-gram drafter as v11 (the user allows
+    # longer segments). portable: the container fingerprint holds the int model's sha256 instead of the GPU name and engine
+    # (v12 files claim H100 only although they decode anywhere; found by the ilogs-mac session). Benchmark in results/v13_full (report 01b Sec. 10.3).
+    "ilogs-gpu-v13": dict(kind="engine", model="/data20/chandan.singh/models/ilogs-lm-0.04h",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=32768),
 }
 
 

@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -94,6 +94,11 @@ class EngineCoder(vc.VllmCoder):
                            segment=segment, start=self.start)
         if int_model:
             self.config["int"] = "v2:" + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+            if portable:  # v13: integer files decode on any device, so the fingerprint names the weights, not the GPU / engine
+                import hashlib as _hl
+                with open(int_model, "rb") as f:
+                    self.config["int_sha"] = _hl.file_digest(f, "sha256").hexdigest()[:16]
+                del self.config["gpu"], self.config["engine"]
         elif kv != "bf16":
             self.config["kv"] = kv
         if self.vocab:
@@ -391,7 +396,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
-        lg = torch.empty(R * E, eng.V, dtype=torch.bfloat16, device=dev)
+        lg = torch.empty(R * E, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
         jj = torch.arange(E, device=dev)
         hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none
@@ -471,7 +476,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(R, dtype=torch.int32, device=dev); tiles[2] = 1
-        lg = torch.empty(R, eng.V, dtype=torch.bfloat16, device=dev)
+        lg = torch.empty(R, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         maxp = self.max_len - 1
 
         def step():
