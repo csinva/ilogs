@@ -408,6 +408,15 @@ def main():
                   **(dict(bits_per_token_by_position=by_pos) if by_pos else {})))
         return res
 
+    _evaluate = evaluate
+
+    def evaluate(step):  # eval rows keep their own layouts (more units per row than a training row): --one-layout is off here
+        keep, Q.CU_LEN = Q.CU_LEN, 0
+        try:
+            return _evaluate(step)
+        finally:
+            Q.CU_LEN = keep
+
     def save(step, final=False):
         if rank == 0:
             torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
