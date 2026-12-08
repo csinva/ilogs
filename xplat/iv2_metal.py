@@ -475,6 +475,17 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
 // visible iff 0 <= kp <= p and (not windowed or kp >= p - W + 1 or kp < sinks). Slots scanned: all (ring) or 0 .. p.
 // prm {SH, nslot, ring, W, sinks, win, q8}; q8 (int-v3 point 5): each q row (head) as Q8 = clamp(requant(Q15, e)),
 // e = max(0, bitlen(max |Q15|) - 7), and its scores shifted by SH - e (left when negative)
+// attention output o of row r, column c (of 2,048); static a-site (prm[10], int-v3 sa = prm[11]): also the o GEMM's input
+// A8 = clamp(requant(o << ev, sa)) (fp32 + fp16) and rowscale 1, as req8_rows (one dispatch less per layer)
+inline void put_o(long v, long r, long c, device long* O, device const long* prm, device const long* ev, device float* X,
+                  device half* X16, device long* rs, device long* rs0, bool first) {
+    O[r * 2048 + c] = v;
+    if (prm[10]) {
+        WX(r * 2048 + c, lclamp(requant(v * (1L << ev[c]), prm[11]), -127L, 127L));
+        if (first) { rs[r] = 1; rs0[r] = 0; }
+    }
+}
+
 // K4 score of q rows q[0..127] (head 0) and q[128..255] (head 1) against one packed key: sum_g m_g (Q8_g . K4_g) << E
 inline void k4_score(device const uchar* kb, device const uchar* mb, uchar E, threadgroup const int* q, thread int& s0, thread int& s1) {
     s0 = 0; s1 = 0;
@@ -496,6 +507,8 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
                    device int* S [[buffer(3)]], device long* O [[buffer(4)]], device const int* kpos [[buffer(5)]],
                    device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
                    device const uchar* Mc [[buffer(9)]], device const uchar* Ec [[buffer(10)]],
+                   device const long* ev [[buffer(11)]], device float* X [[buffer(12)]], device half* X16 [[buffer(13)]],
+                   device long* rs [[buffer(14)]], device long* rs0 [[buffer(15)]],
                    uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                    uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup int q[2][128];
@@ -584,7 +597,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     const long l1 = lmax(tg_sum<256>(lsum1, red, sg, ln), 1L);
     const long l = g ? l1 : l0;
     const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
-    O[r * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -rr : rr;
+    put_o(o < 0 ? -rr : rr, r, (2 * j + g) * 128 + dcol, O, prm, ev, X, X16, rs, rs0, j == 0 && tid == 0);
 }
 
 // ---- split-K attention for long global layers (rows mode): the key range of (row, KV head) is cut into C blocks, one
@@ -717,7 +730,8 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
 }
 
 kernel void attn_s3(device const long* Ap [[buffer(0)]], device const long* Lp [[buffer(1)]], device long* O [[buffer(2)]],
-                    device const long* prm [[buffer(3)]],
+                    device const long* prm [[buffer(3)]], device const long* ev [[buffer(4)]], device float* X [[buffer(5)]],
+                    device half* X16 [[buffer(6)]], device long* rs [[buffer(7)]], device long* rs0 [[buffer(8)]],
                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
     const long C = prm[7];
     const long r = gid / 8, j = gid % 8;
@@ -726,7 +740,7 @@ kernel void attn_s3(device const long* Ap [[buffer(0)]], device const long* Lp [
     for (long cc = 0; cc < C; cc++) { acc += Ap[((r * 8 + j) * C + cc) * 256 + tid]; l += Lp[((r * 8 + j) * C + cc) * 2 + g]; }
     l = lmax(l, 1L);
     const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
-    O[r * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -rr : rr;
+    put_o(o < 0 ? -rr : rr, r, (2 * j + g) * 128 + dcol, O, prm, ev, X, X16, rs, rs0, j == 0 && tid == 0);
 }
 """
 
@@ -768,6 +782,7 @@ class MCache:
 
 
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
+FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))   # 0: static attention outputs through req8_rows (A/B timing)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
 SPLIT_MAX = 64
 SPLIT_TG = int(os.environ.get("IV_SPLIT_TG", 512))
@@ -990,22 +1005,24 @@ class IV2Metal:
             else:                     # short or ring: split only to fill the GPU (about SPLIT_TG threadgroups), >= 256 keys a block
                 C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * 8)), SPLIT_MAX))
             k4l = int(cache.k4[l])
+            A, A16 = self._x("A8", (R, 2048))
+            fa = (int(st(p)[2]) * FUSE_A, p.get("sa", 0))    # static a-site: the attention kernel writes A8 (no req8_rows)
             ap = (p["SH"] + 8 * k4l, ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)   # K4: shift SH + 8 - e
             if C == 1:
-                L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l), dev),
-                         cache.M[l], cache.Ek[l], threads=R * 8 * 256, group_size=256)
+                L.attn_r(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa, dev),
+                         cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
             else:
                 chunk = -(-nk // C)
-                pr = prm(ap + (C, chunk, k4l), dev)
+                pr = prm(ap + (C, chunk, k4l) + fa, dev)
                 Mp = self._buf("Mp", (R, 8, C, 2), torch.int64)
                 Ap = self._buf("Ap", (R, 8, C, 256), torch.int64)
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
                 L.attn_s1(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],
                           threads=R * 8 * C * 256, group_size=256)
                 L.attn_s2(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, threads=R * 8 * C * 256, group_size=256)
-                L.attn_s3(Ap, Lp, O, pr, threads=R * 8 * 256, group_size=256)
-            A, A16 = self._x("A8", (R, 2048))
-            L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
+                L.attn_s3(Ap, Lp, O, pr, p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
+            if not fa[0]:
+                L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
             acc, kc = self._gemm(p["o"], A, R, "ao")
             Xn, Xn16 = self._x("Xn", (R, 1024))
             L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 2 if st(p)[1] else 0, *(p["n2"] if st(p)[1] else (0, 0))), dev), Xn16,
@@ -1074,7 +1091,7 @@ def check_vector(model, vector, long=True, half=None):
 load_model = iv2.load_model
 
 
-def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0, k4=False):
+def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0, k4=False, split=False):
     """Rows mode as speculative decoding uses it: the test vector's rows as streams in `slots` cache slots (refilled when
     a stream ends), E rows per stream and step (its token and E - 1 drafts: the true next tokens, each replaced by a wrong
     one with probability `wrong`). Rows up to the first wrong draft are valid; their (token, lo, hi) must equal the
@@ -1084,8 +1101,9 @@ def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0, k4=False):
     V = json.load(open(vector))
     m = load_model(model, "mps", k4=k4)
     e = IV2Metal(m)
-    streams = V["short"]["tokens"] + V["long"]["tokens"]
-    refs = [(V["short"]["cpu"]["bounds"], 3), (V["long"]["cpu"]["bounds"], 1)]
+    sets = ["split"] if split else ["short", "long"]                  # split: int-v4's 16K-token row (split-K attention)
+    streams = [r for n in sets for r in V[n]["tokens"]]
+    refs = [(V[n]["cpu"]["bounds"], len(V[n]["tokens"])) for n in sets]
     T = max(len(r) for r in streams)
     c = e.new_rcache(slots, T + E, E)
     print("ring layers:", sum(c.ring), "slots per ring layer:", c.n[c.ring.index(True)] if any(c.ring) else None,
@@ -1141,6 +1159,6 @@ def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0, k4=False):
 
 if __name__ == "__main__":
     if "rows" in sys.argv[3:]:
-        check_rows(sys.argv[1], sys.argv[2], k4="k4" in sys.argv[3:])
+        check_rows(sys.argv[1], sys.argv[2], k4="k4" in sys.argv[3:], split="split" in sys.argv[3:])
         sys.exit()
     check_vector(sys.argv[1], sys.argv[2], "short" not in sys.argv[3:], None if "fp32" not in sys.argv[3:] else False)

@@ -13,6 +13,7 @@ chunked fp32 GEMMs, no float64). What int-v3 changes, and why it stays exact her
     python xplat/iv3.py --model <int-v3 model.safetensors> --vector <int_v3_test_vector.json> [--device mps] [--step-long]
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -209,9 +210,18 @@ def one_vector(m, ids, step=False):
         x = torch.cat([m.forward(tok[:, t:t + 1], c, t) for t in range(T)], 1)
     else:
         x = m.forward(tok, c, 0, per)
-    lg = m.logits(x.reshape(-1, DM))
-    lo, hi = m.bounds(lg, torch.roll(tok, -1, 1).reshape(-1))
-    return dict(embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"), bounds=sha(torch.stack([lo, hi])))
+    # head and bounds in blocks of 2,048 rows (a 16K-row CDF at vocab 110,760 is 14.5 GB in int64), hashes built incrementally
+    xs, nx = x.reshape(-1, DM), torch.roll(tok, -1, 1).reshape(-1)
+    hl, per2k, los, his = hashlib.sha256(), [], [], []
+    for i in range(0, xs.shape[0], 2048):
+        lg = m.logits(xs[i:i + 2048])
+        b = lg.detach().cpu().contiguous().numpy().astype("<i4").tobytes()
+        hl.update(b); per2k.append(hashlib.sha256(b).hexdigest())
+        lo, hi = m.bounds(lg, nx[i:i + 2048])
+        los.append(lo.cpu()); his.append(hi.cpu())
+        del lg
+    return dict(embedding=sha(m.embed(tok)), residual_after_layers=per, logits=hl.hexdigest(),
+                bounds=sha(torch.stack([torch.cat(los), torch.cat(his)])), logits_per_2048_rows=per2k)
 
 
 def main():
@@ -229,12 +239,17 @@ def main():
     print(f"load {time.time() - t0:.1f} s, device {a.device}, vocab {m.V}, q8 {m.q8}, static "
           f"{sum(sum(p['static']) for p in m.layers)} sites", flush=True)
     ok = True
-    for name in ("short", "long"):
+    for name in [n for n in ("short", "long", "split") if n in V]:
         ref = V[name]["cpu"]
         t0 = time.time()
         m.k4_dbg = {} if a.k4 else None
         got = one_vector(m, V[name]["tokens"])
         good = {k: got[k] == ref[k] for k in ("embedding", "residual_after_layers", "logits", "bounds")}
+        if "logits_per_2048_rows" in ref:
+            bad = [i for i, (x, y) in enumerate(zip(got["logits_per_2048_rows"], ref["logits_per_2048_rows"])) if x != y]
+            good["logits_per_2048"] = not bad and len(got["logits_per_2048_rows"]) == len(ref["logits_per_2048_rows"])
+            if bad:
+                print(f"  {name}: first 2,048-row block that differs: {bad[0]}")
         if a.k4:
             kc = {str(l): sha(torch.cat([t.reshape(-1) for t in m.k4_dbg[l]])) for l in m.k4_dbg}
             good["k4_cache"] = all(kc.get(str(l)) == h for l, h in ref["k4_cache_sha256"].items())
