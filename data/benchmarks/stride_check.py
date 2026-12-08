@@ -37,12 +37,12 @@ def tiles(slots, starts, counts, qt):
     return torch.tensor([ts, tr, tn, tp], dtype=torch.int32, device="cuda")
 
 
-def ref(q, kc, vc, slot, pos, S, G, nsink=4):
+def ref(q, kc, vc, slot, pos, S, G, nsink=4, dense=0):
     """float32 reference: rows q [n, NH, D] at positions pos of one slot."""
     out = []
     for r, p in enumerate(pos):
         k = torch.arange(p + 1, device="cuda")
-        vis = (k < nsink) | (k % S == 0) | (k >= p - S + 1)
+        vis = (k < nsink) | (k % S == 0) | (k >= p - max(S, dense) + 1)
         kk = kc[slot, k[vis]].float(); vv = vc[slot, k[vis]].float()  # [n_k, NKV, D]
         qq = q[r].float().view(-1, G, D)  # [NKV, G, D]
         sc = torch.einsum("hgd,khd->hgk", qq, kk) / D ** 0.5
@@ -72,22 +72,22 @@ def main():
         starts = [0, 37, 700, 2000]; counts = [300, 211, 517, 999]
         M = sum(counts)
         q = (torch.randn(M, NH, D, device="cuda")).to(torch.bfloat16)
-        for S in (2, 4, 8):
+        for S, DS in ((2, 0), (4, 0), (8, 0), (4, 300), (8, 1000)):
             ao_z = torch.zeros(M, NH * D, dtype=torch.bfloat16, device="cuda")
-            attn_strided(q, kc, vc, ao_z, tiles(range(B), starts, counts, qzip), D ** -0.5, S, G, qzip)
+            attn_strided(q, kc, vc, ao_z, tiles(range(B), starts, counts, qzip), D ** -0.5, S, G, qzip, dense=DS)
             ao_d = torch.zeros_like(ao_z)
             # unzip layout: every row its own tile of one position
             sl, st = [], []
             for s, p0, n in zip(range(B), starts, counts):
                 sl += [s] * n; st += list(range(p0, p0 + n))
-            attn_strided(q, kc, vc, ao_d, tiles(sl, st, [1] * M, qdec), D ** -0.5, S, G, qdec)
+            attn_strided(q, kc, vc, ao_d, tiles(sl, st, [1] * M, qdec), D ** -0.5, S, G, qdec, dense=DS)
             diff = int((ao_z != ao_d).any(-1).sum())
-            res["exact"].append(dict(kv_heads=NKV, S=S, zip_tile=qzip, unzip_tile=qdec, rows=M, rows_differing=diff))
+            res["exact"].append(dict(kv_heads=NKV, S=S, dense=DS, zip_tile=qzip, unzip_tile=qdec, rows=M, rows_differing=diff))
             # reference on a sample of rows of slot 3
             row0 = sum(counts[:3]); pick = [0, 1, 5, 63, 64, 65, 500, 998]
-            r = ref(q[[row0 + i for i in pick]], kc, vc, 3, [starts[3] + i for i in pick], S, G)
+            r = ref(q[[row0 + i for i in pick]], kc, vc, 3, [starts[3] + i for i in pick], S, G, dense=DS)
             got = ao_z[[row0 + i for i in pick]].view(len(pick), NH, D).float()
-            res["ref"].append(dict(kv_heads=NKV, S=S, max_abs=float((got - r).abs().max())))
+            res["ref"].append(dict(kv_heads=NKV, S=S, dense=DS, max_abs=float((got - r).abs().max())))
             print(res["exact"][-1], res["ref"][-1], flush=True)
         del kc, vc
     # timing: one unzip step of one global layer
@@ -106,9 +106,10 @@ def main():
             t0 = timed(full)
             kv = 2 * sum(pos) * NKV * D
             rec = dict(kv_heads=NKV, slots=slots, P=P, full_ms=t0, full_tb_s=kv / t0 / 1e9)
-            for S in (2, 4, 8):
-                t = timed(lambda: attn_strided(q, kc, vc, ao, tl_, D ** -0.5, S, G, qdec))
-                rec[f"s{S}_ms"] = t; rec[f"s{S}_x"] = t0 / t
+            for S, DS in ((2, 0), (4, 0), (8, 0), (4, 4096), (4, 8192)):
+                t = timed(lambda: attn_strided(q, kc, vc, ao, tl_, D ** -0.5, S, G, qdec, dense=DS))
+                k = f"s{S}" + (f"_d{DS}" if DS else "")
+                rec[f"{k}_ms"] = t; rec[f"{k}_x"] = t0 / t
             res["timing"].append(rec); print(rec, flush=True)
             del kc, vc; torch.cuda.empty_cache()
     o = ROOT / "data/benchmarks/results/v11_stride"; o.mkdir(parents=True, exist_ok=True)

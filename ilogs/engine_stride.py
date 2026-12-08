@@ -1,5 +1,6 @@
 """Strided global attention for v11 (a candidate model change, report 01b Sec. 10.2): a global layer where a query at
-position p sees key k <= p only if k < NSINK (sinks), k % S == 0 (every S-th key), or k >= p - S + 1 (the last S keys).
+position p sees key k <= p only if k < NSINK (sinks), k % S == 0 (every S-th key), or k >= p - DN + 1 (a dense span of the
+last DN = max(S, dense) keys; dense = 0 gives the last S keys).
 
 Which keys exist depends on positions only, so zip and unzip see the same keys; the kernel reads only those keys, about
 p / S + 2 * BN per row instead of p, so a global layer's KV reads fall about S-fold at long contexts.
@@ -17,7 +18,7 @@ import triton.language as tl
 
 
 @triton.jit
-def _attn_st(Q, KC, VC, O, T_SLOT, T_ROW, T_N, T_POS, scale, S, sq_m, sq_h, sc_s, sc_p, sc_h, sv_s, sv_p, sv_h, so_m, so_h,
+def _attn_st(Q, KC, VC, O, T_SLOT, T_ROW, T_N, T_POS, scale, S, DN, sq_m, sq_h, sc_s, sc_p, sc_h, sv_s, sv_p, sv_h, so_m, so_h,
              G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr):
     t = tl.program_id(0)
     kh = tl.program_id(1)
@@ -32,7 +33,7 @@ def _attn_st(Q, KC, VC, O, T_SLOT, T_ROW, T_N, T_POS, scale, S, sq_m, sq_h, sc_s
     hq = kh * G + r % G
     valid = qi < n
     qpos = p0 + qi
-    near = qpos - S + 1  # first key of the row's last S
+    near = qpos - DN + 1  # first key of the row's dense span (the last DN = max(S, dense) keys)
     d = tl.arange(0, D)
     dh = tl.arange(0, HALF)
     q = tl.load(Q + (row0 + qi)[:, None] * sq_m + hq[:, None] * sq_h + d[None, :], mask=valid[:, None], other=0.0)
@@ -45,9 +46,9 @@ def _attn_st(Q, KC, VC, O, T_SLOT, T_ROW, T_N, T_POS, scale, S, sq_m, sq_h, sc_s
     vb = VC + slot * sv_s + kh * sv_h
     i = tl.arange(0, BN)
     # passes: 0 = block 0; 1 .. NS = strided blocks; then contiguous near blocks from FIRST
-    far_end = tl.maximum(end - S, BN)            # strided keys needed are < end - S + 1 <= this bound + 1
+    far_end = tl.maximum(end - DN, BN)           # strided keys needed are < end - DN + 1
     NS = tl.cdiv(tl.cdiv(far_end - BN, S), BN)   # strided blocks
-    first = tl.maximum((p0 - S + 1) // BN, 1)
+    first = tl.maximum((p0 - DN + 1) // BN, 1)
     nblk = tl.cdiv(end, BN)
     NNEAR = tl.maximum(nblk - first, 0)
     for j in range(0, 1 + NS + NNEAR):
@@ -81,10 +82,10 @@ def _attn_st(Q, KC, VC, O, T_SLOT, T_ROW, T_N, T_POS, scale, S, sq_m, sq_h, sc_s
     tl.store(ob + HALF + dh[None, :], o2.to(tl.bfloat16), mask=valid[:, None])
 
 
-def attn_strided(q, kc, vc, ao, tiles, scale, S, G, qt, D=128, BN=64, nsink=4):
+def attn_strided(q, kc, vc, ao, tiles, scale, S, G, qt, D=128, BN=64, nsink=4, dense=0):
     """Rows of q [M, NH, D] (tiles int32 [4, T] as engine.tiles_for) against the cache kc/vc [slots, L, NKV, D] -> ao."""
     T, NKV = tiles.shape[1], kc.shape[2]
-    _attn_st[(T, NKV)](q, kc, vc, ao, tiles[0], tiles[1], tiles[2], tiles[3], scale, S, q.stride(0), q.stride(1),
+    _attn_st[(T, NKV)](q, kc, vc, ao, tiles[0], tiles[1], tiles[2], tiles[3], scale, S, max(S, dense), q.stride(0), q.stride(1),
                        kc.stride(0), kc.stride(1), kc.stride(2), vc.stride(0), vc.stride(1), vc.stride(2), ao.stride(0), D,
                        G=G, QT=qt, D=D, BN=BN, NSINK=nsink, num_warps=4 if qt <= 16 else 8)
     return ao
