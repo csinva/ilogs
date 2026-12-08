@@ -550,13 +550,16 @@ def iv3_load():
     for st in ("small_S8192", "large_S8192", "small_S32768", "large_S32768"):
         runs = []
         for tag, lab in (("b64_s0", "64 slots, no drafts"), ("b128_s0", "128 slots, no drafts"),
-                         ("b64_s3", "64 slots, up to 3 drafts, adaptive"), ("b64_s6", "64 slots, up to 6 drafts, adaptive")):
+                         ("b64_s3", "64 slots, up to 3 drafts, adaptive"), ("b64_s6", "64 slots, up to 6 drafts, adaptive"),
+                         ("b64_s0_r2", "64 slots, no drafts, round 2 kernels"), ("b128_s0_r2", "128 slots, no drafts, round 2 kernels"),
+                         ("b64_s3_r2", "64 slots, up to 3 drafts, round 2 kernels")):
             r = j("v14p", f"unzip_mac_{st}_{tag}.json")
             if r:
                 runs.append((lab, r))
         sets[st] = dict(index=j("v14p", f"index_{st}.json"), runs=runs)
-    long = {P: (j(f"rows_speed_v3_P{P}_nosplit.json"), j(f"rows_speed_v3_P{P}_split.json")) for P in (8192, 32768, 131064)}
-    return dict(sets=sets, long=long, v3=j("rows_speed_v3_probe.json"), v2=j("rows_speed_v2_l20h.json"))
+    long = {P: (j(f"rows_speed_v3_P{P}_nosplit.json"), j(f"rows_speed_v3_P{P}_split.json"), j(f"rows_speed_v3_P{P}_r2.json"),
+                j(f"rows_speed_v3_P{P}_r2k4.json")) for P in (8192, 32768, 131064)}
+    return dict(sets=sets, long=long, v3=j("rows_speed_v3_probe.json"), v2=j("rows_speed_v2_l20h.json"), v3r2=j("rows_speed_v3_probe_r2.json"))
 
 
 def _pct(a, ref, lower_better=False):
@@ -600,21 +603,27 @@ def tab_v14p(v):
 
 def tab_long(v):
     tr = []
-    for P, (a, b) in v["long"].items():
+    for P, (a, b, c, k) in v["long"].items():
         if not a or not b:
             continue
         for B in sorted(a["res"], key=int):
             x, y = a["res"][B], b["res"][B]
+            z = c and c["res"].get(B); w = k and k["res"].get(B)
+            zt = f"{z['ms']:.1f} {_pct(z['ms'], y['ms'], True)}" if z else ""
+            wt = f"{w['ms']:.1f} {_pct(w['ms'], z['ms'], True)}" if w and z else ""
             tr.append(f"<tr><td>{P:,}</td><td>{B}</td><td>{x['ms']:.1f}</td><td>{y['ms']:.1f} {_pct(y['ms'], x['ms'], True)}</td>"
-                      f"<td>{y['tok_s']:,.0f}</td></tr>")
+                      f"<td>{zt}</td><td>{wt}</td><td>{(w or z or y)['tok_s']:,.0f}</td></tr>")
     if not tr:
         return ""
     return ("<table id=tab-12><caption><b>Table 12.</b> One rows-mode Metal decode step of int-v3 at position P "
             "(<code>xplat/probes/iv_rows_speed.py</code>: B rows in B cache slots, every key position up to P filled, median of 6 "
             "steps, the head and symbol search included), with one threadgroup per (row, KV head) scanning all keys, and with "
             "split-K attention on the global layers (key range cut into blocks of 2,048 above 4,096 keys, at most 64 blocks; "
-            "bit-identical). In parentheses: the change in step time.</caption>"
-            "<thead><tr><th>P</th><th>B</th><th>one group ms</th><th>split-K ms</th><th>split tok/s</th></tr></thead><tbody>"
+            "bit-identical); round 2 kernels (split-K also on short key ranges, vectorized P&middot;V, fp16 GEMM inputs written by "
+            "the producing kernels); and round 2 with the int-v4 draft K4 keys on the 4 global layers. In parentheses: the change "
+            "in step time against the column to the left. Last column: tokens / s of the fastest column measured.</caption>"
+            "<thead><tr><th>P</th><th>B</th><th>one group ms</th><th>split-K ms</th><th>round 2 ms</th><th>K4 ms</th>"
+            "<th>tok/s</th></tr></thead><tbody>"
             + "".join(tr) + "</tbody></table>")
 
 
@@ -641,6 +650,30 @@ def iv3_html(v):
     nfiles = sum(len(d["index"]["files"]) for d in v["sets"].values() if d["index"])
     sc = next((r["summary"]["selfcheck_s"] for d in v["sets"].values() for _, r in d["runs"] if r["summary"].get("selfcheck_pct")), None)
     s32 = v["sets"]["small_S32768"]["runs"]
+    rr = lambda st, lab: next((r["summary"]["tokens_per_s"] for l, r in v["sets"][st]["runs"] if l == lab), None)  # noqa: E731
+    r2 = [(name, rr(st, a), rr(st, b)) for name, st, a, b in (
+        ("small 32K, no drafts", "small_S32768", "64 slots, no drafts", "64 slots, no drafts, round 2 kernels"),
+        ("small 32K, up to 3 drafts", "small_S32768", "64 slots, up to 3 drafts, adaptive", "64 slots, up to 3 drafts, round 2 kernels"),
+        ("large 8K, 128 slots", "large_S8192", "128 slots, no drafts", "128 slots, no drafts, round 2 kernels"))]
+    r2_runs = [r for d in v["sets"].values() for l, r in d["runs"] if "round 2" in l]
+    r2_ok = (f"{'All' if all(f['ok'] for r in r2_runs for f in r['files']) else 'Not all'} {sum(len(r['files']) for r in r2_runs)} "
+             f"file decodes of the {len(r2_runs)} round 2 runs equal the original bytes")
+    r2_txt = "; ".join(f"{n} from {a:,.0f} to {b:,.0f} tokens/s ({(b / a - 1) * 100:+.0f}%)" for n, a, b in r2 if a and b)
+    L = v["long"].get(131064)
+    k4_txt = ""
+    if L and L[2] and L[3]:
+        z, w = L[2]["res"], L[3]["res"]
+        k4_txt = (f" With the int-v4 draft K4 keys (4-bit keys, one uint8 multiplier per 32 channels and one exponent per key and KV "
+                  f"head, on the 4 global layers; <code>ilogs/finetune/intv4_k4_draft.py</code>) the Mac matches the K4 test vector "
+                  f"on CPU, MPS and Metal rows mode, and a 128K step at B = 16 drops from {z['16']['ms']:.1f} to {w['16']['ms']:.1f} ms; "
+                  f"the V8 reads of P&middot;V are unchanged, so the gain is smaller than the 46% cut in key bytes.")
+    v3r2 = v.get("v3r2")
+    r2s_txt = ""
+    if v3r2:
+        q = v3r2["res"]
+        b256 = f", {q['256']['tok_s']:,.0f} tokens/s at B = 256" if "256" in q else ""
+        r2s_txt = (f" At position {v3r2['P']:,} a round 2 step takes {q['1']['ms']:.1f} ms at B = 1 and {q['64']['ms']:.1f} ms at "
+                   f"B = 64 ({q['64']['tok_s']:,.0f} tokens/s{b256}).")
     spec_txt = ""
     if len(s32) > 1:
         b0, b3 = s32[0][1]["summary"], s32[1][1]["summary"]
@@ -659,15 +692,18 @@ on the Linux CPU, the Mac CPU, MPS and Metal, including decode steps through the
 the load-time self-check takes {sc or 0:.2f} s on Metal.</p>
 <p>{'All' if allok else '<b>Not all</b>'} {nfiles} probe files made on the H100 decode to the original bytes on the Mac
 (<a href=#tab-11>Table 11</a>). With 8K segments the Mac reaches 1,000 to 1,660 tokens/s; with 32K segments the same text has a
-quarter as many segments, so fewer rows share each step and the Mac drops to 310 to 630 tokens/s. 32K segments therefore want drafts
+quarter as many segments, so fewer rows share each step and the Mac drops to 310 to 630 tokens/s with the round 1 kernels. 32K segments therefore want drafts
 or more files per unzip call on the Mac.{spec_txt}</p>
 <p><b>Long segments.</b> Global layers see every earlier key, so at 64K to 128K tokens the attention of one (row, KV head) scans
 over 100,000 keys. One threadgroup per (row, KV head) left most of the GPU idle at small batch; split-K attention cuts the key range
 into blocks, computes block maxima, then P and the partial P&middot;V of each block against the global maximum, and sums the
 integer partials, so the result is bit-identical. At 128K a step at B = 1 drops from 164 to 19 ms (<a href=#tab-12>Table 12</a>);
-at B = 16 the step reads about 17 GB of int8 K and V and is bound by memory bandwidth, which an int4 global K would cut by about a
-quarter (its integer rules are being specified). int-v3 itself makes a step 11 to 15% cheaper than int-v2
+at B = 16 the step reads about 17 GB of int8 K and V and is bound by memory bandwidth (K4 keys, below, cut the key part). int-v3 itself makes a step 11 to 15% cheaper than int-v2
 (<a href=#tab-13>Table 13</a>): the smaller vocabulary and the int8 head.</p>
+<p><b>Round 2 kernels.</b> Profiling a B = 1 step showed attention on short key ranges leaving most of the GPU idle and the
+P&middot;V loop reading one byte at a time. Round 2 splits the key range whenever few threadgroups would run, reads V as 4-byte
+vectors with 4 key phases per column quad, and has the norm and requant kernels write the fp16 GEMM inputs directly (80 copy
+dispatches less per step). {r2_ok}; {r2_txt} (<a href=#tab-11>Table 11</a>, <a href=#tab-12>Table 12</a>).{r2s_txt}{k4_txt}</p>
 {tab_v14p(v)}
 {tab_long(v)}
 {tab_v3v2(v)}
