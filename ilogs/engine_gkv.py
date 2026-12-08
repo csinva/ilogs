@@ -38,13 +38,15 @@ class GkvEngine(E.Qwen3Engine):
             if n == self.NKV:
                 continue
             w = self.layers[i]["qkv"]
+            if w.shape[0] == (NH + 2 * n) * D:  # a checkpoint trained with n KV heads in this layer: already in place
+                continue
             q, k, v = w[:NH * D], w[NH * D:(NH + self.NKV) * D], w[(NH + self.NKV) * D:]
             if pool:
                 r = self.NKV // n
                 k = k.view(n, r, D, -1).float().mean(1).reshape(n * D, -1).to(w.dtype)
                 v = v.view(n, r, D, -1).float().mean(1).reshape(n * D, -1).to(w.dtype)
             else:
-                raise NotImplementedError("checkpoints with fewer k_proj rows: load them here when one exists")
+                raise ValueError(f"layer {i}: qkv has {w.shape[0]} rows, expected {(NH + 2 * n) * D} for {n} KV heads (pool=True for a stand-in)")
             self.layers[i]["qkv"] = torch.cat([q, k, v]).contiguous()
         self.attn2 = True  # the per-layer path below always uses _attn2 (or _attn2s)
         # gsplit = CH > 0: global layers with fewer KV heads run split-K attention over fixed chunks of CH keys (_attn2s +
