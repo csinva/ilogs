@@ -111,6 +111,20 @@
    "mps_ms": 15.1,
    "mps_forward_ms": 12.8,
    "mps_b128_ms": 21.9
+  },
+  {
+   "change": "exact 64-bit division from a float guess (divp), isqrt without division",
+   "commit": "556eb2f",
+   "mps_ms": 15.7,
+   "mps_forward_ms": 13.0,
+   "mps_b128_ms": 21.2
+  },
+  {
+   "change": "split-K half GEMMs for o and down (partials added in the epilogues)",
+   "commit": "6266d43",
+   "mps_ms": 14.6,
+   "mps_forward_ms": 12.0,
+   "mps_b128_ms": 20.2
   }
  ],
  "mps_tokens_per_s": {

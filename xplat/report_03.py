@@ -35,7 +35,7 @@ def jload(p):
 def load():
     b = {}
     for d, _ in DEVS:
-        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
+        for key in (d, d + "_v2", d + "_v3", d + "_v4", d + "_v5", d + "_v6"):  # tagged reruns after the speed changes of Sec. 3.4 (bench_xplat.py --tag)
             dd = os.path.join(RES, "bench", key)
             b[key] = dict(env=jload(os.path.join(dd, "env.json")), cross=jload(os.path.join(dd, "cross.json")) or {},
                           sets={s: jload(os.path.join(dd, f"{s}.json")) for s in SETS})
@@ -51,8 +51,8 @@ def load():
 
 
 def latest(b, d):
-    """The newest tagged rerun of machine d with results (v5, v4, v3, then v2), or None."""
-    for t in ("_v5", "_v4", "_v3", "_v2"):
+    """The newest tagged rerun of machine d with results (v6 down to v2), or None."""
+    for t in ("_v6", "_v5", "_v4", "_v3", "_v2"):
         if any(b[d + t]["sets"].values()):
             return d + t
     return None
@@ -360,8 +360,8 @@ def cost_html(costs, b):
     return (f"<details class=more><summary>Computational cost</summary><ul>{li}"
             f"<li>Total: {h100:.3f} H100 node-hours (GPU jobs, 1 of 8 GPUs counted as 1/8 node) and {cpu:.1f} CPU core-hours for "
             f"CPU-only jobs. Mac runs (local, not counted above): {mac / 60:.0f} min of zip and unzip in the benchmark.</li>"
-            "<li>Throughput after the changes of <a href=#sec-3-4>Sec. 3.4</a>: about 4,100 tokens/s on the Mac GPU at batch 64 and 5,800 "
-            "at batch 128 (a 0.6B model needs about 1.2 GFLOP per token, so about 5 to 7 TFLOP/s of model math); about 430 tokens/s on the "
+            "<li>Throughput after the changes of <a href=#sec-3-4>Sec. 3.4</a>: about 4,400 tokens/s on the Mac GPU at batch 64 and 6,300 "
+            "at batch 128 (a 0.6B model needs about 1.2 GFLOP per token, so about 5 to 8 TFLOP/s of model math); about 430 tokens/s on the "
             "Mac CPU at batch 64.</li>"
             "<li>vLLM is not used: the integer model is plain torch (int64 elementwise ops plus exact fp32 GEMMs), which no serving "
             "engine runs.</li></ul></details>")
@@ -484,9 +484,12 @@ activations per row above 2,048 that remain are corrected from an int16 copy of 
 2<sup>24</sup> as before, so the result is exact in any order. The split and the correction run inside the normalization kernels and
 matmul epilogues. Prefill attention uses the same idea: q and k in 8-bit pieces (one matmul with K = 256), the probabilities in two
 half pieces. Decode attention reads the int16 cache with one simdgroup per key, and the range decoder update became one Metal kernel.
+The two linear layers with 1,024 outputs (o and down) split their inner dimension in eight parts, because 64 column tiles cannot
+read 4 to 6 MB of weights at full speed; each part is a subset of the same sum, so it is exact, and the epilogue adds the parts in
+int64. 64-bit divisions in the kernels (Metal emulates them) became a float estimate corrected with exact integer remainders.
 After each change the logits hash was unchanged and the tests passed on the Mac CPU and GPU.</p>
 <figure id=fig-2><figcaption>Fig. 2. Time of one unzip step at batch 64 (256 tokens of context) after each change, on the Mac GPU (MPS, blue) and, where measured, the Mac CPU (gray).</figcaption>
-<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; the last four steps are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
+<div class=sub>Measured with <code>xplat/prof_fast.py mps 64</code> (mean of 8 steps: model step, logits, CDF search and range decoder); steps 5 to 10 were timed while other work ran on the Mac, so they are upper bounds; steps 13 to 18 are the half-precision matmuls and the kernels after them; hover a bar for tokens/s, batch 128 and the commit.</div>
 {fig_b64(sp)}</figure>
 {tab_latest(b)}
 
@@ -513,8 +516,8 @@ file (1.83 GB) must be shipped with the decoder.</li>
 <ul>
 <li><b>Linux</b>: rerun the bench with the fused kernels on the Linux CPU (the C++ kernels build there with gcc) and time a CUDA port
 of the same kernels (or CUDA graphs) on the H100.</li>
-<li><b>Fewer kernels per step at small batch</b>: a step at batch 21 (Loghub at S = 1,024) costs about 11 ms on the Mac GPU, mostly
-launch gaps between about 10 dependent kernels per layer; fuse more of them.</li>
+<li><b>Fewer kernels per step at small batch</b>: a step at batch 21 (Loghub at S = 1,024) costs about 10 ms on the Mac GPU against
+about 4.5 ms to read the weights and the KV cache once; the rest is the latency of about 280 dependent kernels per step.</li>
 <li><b>Ratio</b>: longer segments once steps are cheap, and the deterministic CPU preprocessing of ilogs (minify, hoist, dedup).</li>
 </ul>
 
@@ -531,6 +534,7 @@ for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py env --machine mac -
 for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d --tag v2; done   # after the first speed changes (864e666)
 for d in mps cpu; do ../venv/bin/python xplat/bench_xplat.py run --machine mac --device $d --tag v3; done   # fused kernels (MPS run at 800f762, CPU at 3a06dab)
 ../venv/bin/python xplat/bench_xplat.py run --machine mac --device mps --tag v5   # half-precision matmuls, attention and decoder kernels (779533c)
+../venv/bin/python xplat/bench_xplat.py run --machine mac --device mps --tag v6   # split-K matmuls, integer division without 64-bit divides (6266d43)
 ../venv/bin/python xplat/test_kernels.py --device mps; ../venv/bin/python xplat/test_kernels.py --device cpu   # kernels vs the int64 torch code
 ../venv/bin/python xplat/prof_fast.py mps 64 128; ../venv/bin/python xplat/prof_fast.py cpu 64   # Fig. 2 (xplat/results/speed_mps_b64.json)
 # after committing every machine's xplat/results/bench/: bench_xplat.py cross on each, then

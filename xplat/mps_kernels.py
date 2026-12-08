@@ -388,6 +388,131 @@ kernel void cdf_search(device const int* lg [[buffer(0)]], device const long* ta
     }
 }
 
+// Two-level cdf_search (same integers): the row is cut in NB blocks of BS tokens. cdf_bmax: block maxima of the logits;
+// cdf_bsum: the row maximum M (from the block maxima) and each block's sum of e_j = tab[M - l_j]; cdf_find: one
+// threadgroup per row scans the NB block sums, finds the block holding the symbol (the condition of cdf_search is
+// monotone in i: P_i grows and r_i shrinks, so the counted i form a prefix and only the block where it turns false
+// needs element sums), then scans that block. Grids: bmax / bsum (NB, R) threadgroups of 256; find R of 256.
+kernel void cdf_bmax(device const int* lg [[buffer(0)]], device int* bmax [[buffer(1)]], constant long& V [[buffer(2)]],
+                     constant long& BS [[buffer(3)]], uint2 tg [[threadgroup_position_in_grid]],
+                     uint2 t2 [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+                     uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int red[8];
+    const uint t = t2.x;
+    const uint NB = (uint)((V + BS - 1) / BS);
+    device const int* l = lg + (long)tg.y * V;
+    const long j0 = (long)tg.x * BS, j1 = min(j0 + BS, V);
+    int mx = -2147483647 - 1;
+    for (long j = j0 + t; j < j1; j += 256) mx = max(mx, l[j]);
+    mx = simd_max(mx);
+    if (ln == 0) red[sg] = mx;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) { int m = red[0]; for (uint i = 1; i < 8; i++) m = max(m, red[i]); bmax[tg.y * NB + tg.x] = m; }
+}
+kernel void cdf_bsum(device const int* lg [[buffer(0)]], device const int* bmax [[buffer(1)]], device long* bsum [[buffer(2)]],
+                     device const long* tab [[buffer(3)]], constant long& V [[buffer(4)]], constant long& BS [[buffer(5)]],
+                     constant long& ntab [[buffer(6)]], uint2 tg [[threadgroup_position_in_grid]],
+                     uint2 t2 [[thread_position_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+                     uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    const uint t = t2.x;
+    const uint NB = (uint)((V + BS - 1) / BS);
+    int m = -2147483647 - 1;
+    for (uint b = ln; b < NB; b += 32) m = max(m, bmax[tg.y * NB + b]);
+    const long M = simd_max(m);                       // every simdgroup computes the row maximum
+    device const int* l = lg + (long)tg.y * V;
+    const long j0 = (long)tg.x * BS, j1 = min(j0 + BS, V);
+    long sum = 0;
+    for (long j = j0 + t; j < j1; j += 256) { const long d = M - l[j]; sum += tab[d < ntab - 1 ? d : ntab - 1]; }
+    sum = simd_sum_long(sum);
+    if (ln == 0) red[sg] = sum;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) { long a = 0; for (uint i = 0; i < 8; i++) a += red[i]; bsum[tg.y * NB + tg.x] = a; }
+}
+#define CF_NB 128
+kernel void cdf_find(device const int* lg [[buffer(0)]], device const int* bmax [[buffer(1)]], device const long* bsum [[buffer(2)]],
+                     device const long* tab [[buffer(3)]], device const long* w [[buffer(4)]], device const long* off [[buffer(5)]],
+                     device long* s_out [[buffer(6)]], device long* lo_out [[buffer(7)]], device long* hi_out [[buffer(8)]],
+                     constant long& V [[buffer(9)]], constant long& BS [[buffer(10)]], constant long& ntab [[buffer(11)]],
+                     device const long* tok [[buffer(12)]], constant long& given [[buffer(13)]],
+                     uint row [[threadgroup_position_in_grid]], uint t [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long pb[CF_NB + 1];                   // exclusive prefix of the block sums; pb[NB] = total
+    threadgroup long pre[256];
+    threadgroup long sh[4];
+    threadgroup int cnt_s[8];
+    const uint NB = (uint)((V + BS - 1) / BS);
+    int m = -2147483647 - 1;
+    for (uint b = ln; b < NB; b += 32) m = max(m, bmax[row * NB + b]);
+    const long M = simd_max(m);
+    if (t == 0) {
+        long a = 0;
+        for (uint b = 0; b < NB; b++) { pb[b] = a; a += bsum[row * NB + b]; }
+        pb[NB] = a;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long tot = pb[NB];
+    long k = (long)bitlen(tot) - 32; k = k > 0 ? k : 0;
+    const long Cs = tot >> k, Bq = (1L << 30) - 2 * (long)V;
+    const long T = given ? 0 : divp(((off[row] + 1) << 30) - 1, w[row]);
+    long bs;                                          // the block holding the symbol
+    if (given) bs = tok[row] / BS;
+    else {
+        int c = 0;                                    // blocks whose last i = end satisfies the condition
+        if (t < NB) {
+            const long i = min((long)(t + 1) * BS, (long)V), r = T - 2 * i + 1;
+            c = (i <= V - 1 && r > 0 && (pb[t + 1] >> k) * Bq < r * Cs) ? 1 : 0;
+        }
+        c = simd_sum(c);
+        if (ln == 0) cnt_s[sg] = c;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        bs = 0;
+        for (uint i = 0; i < 8; i++) bs += cnt_s[i];
+    }
+    // scan block bs: thread t owns elements [j0 + t C, j0 + t C + C)
+    device const int* l = lg + (long)row * V;
+    const long j0 = bs * BS, j1 = min(j0 + BS, (long)V), C = (BS + 255) / 256;
+    const long a0 = j0 + (long)t * C, a1 = min(a0 + C, j1);
+    long sum = 0;
+    for (long j = a0; j < a1; j++) { const long d = M - l[j]; sum += tab[d < ntab - 1 ? d : ntab - 1]; }
+    pre[t] = sum;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint o = 1; o < 256; o <<= 1) {              // inclusive scan
+        const long v = t >= o ? pre[t - o] : 0;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        pre[t] += v;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    const long base = pb[bs] + (t > 0 ? pre[t - 1] : 0);
+    long s;
+    if (given) s = tok[row];
+    else {
+        long run = base; int cnt = 0;
+        for (long j = a0; j < a1; j++) {
+            const long d = M - l[j]; run += tab[d < ntab - 1 ? d : ntab - 1];
+            const long i = j + 1, r = T - 2 * i + 1;
+            if (i <= V - 1 && r > 0 && (run >> k) * Bq < r * Cs) cnt++;
+        }
+        cnt = simd_sum(cnt);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (ln == 0) cnt_s[sg] = cnt;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        s = j0;
+        for (uint i = 0; i < 8; i++) s += cnt_s[i];
+    }
+    if (s >= a0 && s < a1) {                          // P through s (Pq1) and through s - 1 (Pq1 - e_s)
+        long run = base, es = 0;
+        for (long j = a0; j <= s; j++) { const long d = M - l[j]; es = tab[d < ntab - 1 ? d : ntab - 1]; run += es; }
+        sh[0] = run - es; sh[1] = run;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (t == 0) {
+        s_out[row] = s;
+        lo_out[row] = s == 0 ? 0 : divp((sh[0] >> k) * Bq, Cs) + 2 * s;
+        hi_out[row] = divp((sh[1] >> k) * Bq, Cs) + 2 * (s + 1);
+    }
+}
+
 // xfast.VecDecoder.take + the unzip bookkeeping for one step, one thread per row b: narrow [low, high] to the symbol's
 // interval [lo, hi) of 2^30, shift out the E1/E2 bits (n12) and the E3 bits (n3) with code bits read from the stream,
 // flag a code outside the interval, store the symbol, and write the next window w = high - low + 1, off = code - low.
@@ -1105,8 +1230,33 @@ def lin_u(acc, s, s0, m, sh):
     return out
 
 
+CDF_NB = 64      # blocks per row of the two-level search (cdf_bmax / cdf_bsum / cdf_find); <= CF_NB
+
+
+def _cdf2(lg, tab, w, off, tok, given):
+    lg = lg.contiguous()
+    R, V = lg.shape
+    BS = (V + CDF_NB - 1) // CDF_NB
+    NB = (V + BS - 1) // BS
+    d = lg.device
+    bmax = torch.empty((R, NB), dtype=torch.int32, device=d)
+    bsum = torch.empty((R, NB), dtype=torch.int64, device=d)
+    s, lo, hi = (torch.empty(R, dtype=torch.int64, device=d) for _ in range(3))
+    L = lib()
+    L.cdf_bmax(lg, bmax, V, BS, threads=[NB * 256, R, 1], group_size=[256, 1, 1])
+    L.cdf_bsum(lg, bmax, bsum, tab, V, BS, tab.shape[0], threads=[NB * 256, R, 1], group_size=[256, 1, 1])
+    L.cdf_find(lg, bmax, bsum, tab, w, off, s, lo, hi, V, BS, tab.shape[0], tok, given, threads=R * 256, group_size=256)
+    return s, lo, hi
+
+
 def cdf_search(lg, tab, w, off):
-    """xfast.search(lg, tab, w, off) for int32 logits [R, V] on MPS -> (s, lo, hi) int64 [R]."""
+    """xfast.search(lg, tab, w, off) for int32 logits [R, V] on MPS -> (s, lo, hi) int64 [R] (two-level: cdf_find)."""
+    w, off = w.contiguous(), off.contiguous()
+    return _cdf2(lg, tab, w, off, w, 0)
+
+
+def cdf_search1(lg, tab, w, off):
+    """cdf_search with one threadgroup per row (the previous kernel; kept for tests)."""
     lg = lg.contiguous()
     R, V = lg.shape
     s, lo, hi = (torch.empty(R, dtype=torch.int64, device=lg.device) for _ in range(3))
@@ -1116,13 +1266,10 @@ def cdf_search(lg, tab, w, off):
 
 
 def cdf_bounds(lg, tab, tokens):
-    """intcdf.bounds_rows(lg, tokens, tab) for int32 logits [R, V] on MPS -> (lo, hi) int64 [R] (cdf_search with the
+    """intcdf.bounds_rows(lg, tokens, tab) for int32 logits [R, V] on MPS -> (lo, hi) int64 [R] (cdf_find with the
     symbol given)."""
-    lg = lg.contiguous()
-    R, V = lg.shape
     tok = tokens.to(torch.int64).contiguous()
-    s, lo, hi = (torch.empty(R, dtype=torch.int64, device=lg.device) for _ in range(3))
-    lib().cdf_search(lg, tab, tok, tok, s, lo, hi, V, tab.shape[0], tok, 1, threads=R * 1024, group_size=1024)
+    _, lo, hi = _cdf2(lg, tab, tok, tok, tok, 1)
     return lo, hi
 
 

@@ -309,6 +309,30 @@ Same hashes, `test_kernels.py --device mps` (now with test_gemm_h, test_attentio
   B=64/128 attention + GEMMs. Ideas: fewer launches per layer, exp table in threadgroup memory for softmax_ch,
   logits from the last layer's HX directly.
 
+## 7g. GPU round 5, 2026-12-07 (Mac MPS only; commits 556eb2f, 6266d43, verified)
+
+Same hashes; test_kernels (11 ok) and test_int hash pass.
+- 556eb2f `divp(a, b)` (a >= 0, b > 0): float quotient + exact int64 remainder corrections (tested against Python on
+  400k random/edge pairs up to 2^62); isqrt drops its Newton division (float start + correction loops). Used in
+  norm_params, qk_rope, qkv_fused(_h), attn_decode. Metal has no 64-bit divide: ~1-2 us per kernel saved.
+- 6266d43 split-K half GEMMs (`GEMM_HS`, `_gemm_h` returns [ks, M, N]; acc_fix adds the ks partials in int64 via
+  `ksp = {ks, R N}`, one extra trailing buffer in the 3 _h epilogues). Rule: N <= 1024 (o, down) and M <= 512 -> ks 8
+  (4 above 160 rows); else ks 1. Timed with the weights of all 28 layers in turn (a single layer's weights stay in the
+  system cache and give > DRAM bandwidth): o / down at M = 21 28 / 42 -> 10 / 15 us; qkv, gu unchanged (~340-400 GB/s).
+  B=21/64/128 step (prof_fast) 11.5/15.7/21.2 -> 10.2/14.6/20.2 ms; loghub S=1024 unzip 11.8 -> 10.7 s.
+- Measured limits on the M5 Max: memory read ~495 GiB/s; empty dependent kernel ~4.5 us via torch (MLX 3.2 us);
+  a software grid barrier in a persistent kernel (sense-reversing, device atomics + fences; correct, no deadlock at
+  20-160 threadgroups of 256) costs 3.2-5.5 us. B=21 floor: weights 1.6 + KV 2.3 (avg ctx 512) + LM head 0.6 ms.
+- Rejected (measured, reverted): persistent kernel for GEMM + epilogue (o projection: 29.4 vs 29.2 us per pair: the
+  launch gap is not the cost, in-kernel latency is); kernel scalars as cached 1-element tensors (slower: each bound
+  buffer costs ~0.2 us, a scalar ~0.6 us); register-resident rows in the norm epilogues (lin_u alone: no gain;
+  with gu (12 int64 per thread) and normalize_rows_h: +1.5 ms, likely thread-private stack); skipping V rows with
+  P = 0 in attn_decode (no change on real text); denser KV layout (K, V use the full int16 range: TQ 32704,
+  VLIM 32767).
+- Cost model at B=21 ctx 256 (marginal cost of an extra copy in the real forward): GEMMs 1.4, attention 1.4,
+  lin_u_res_norm_h 1.1, gu_silu_norm_h 0.8, normalize_h 0.4, qkv_fused_h 0.4 ms per step. The small kernels cost
+  14-30 us each in the forward vs ~7 us standalone (cold caches after each GEMM: dependent loads go to DRAM).
+
 ## 8. Next steps (in order)
 
 1. **Re-time** zip/unzip on Mac MPS/CPU and Linux CPU after the speedup (`xzip.py` on t8k, S = 512 and 1024) and
