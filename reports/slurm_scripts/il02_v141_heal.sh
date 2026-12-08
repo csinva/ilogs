@@ -5,6 +5,8 @@
 # results/v11/v14_fullvocab_restore.json); the steps are for the six new system-log sources of mix v3 (syslog 14% / agent 31%).
 # v14's QAT spec from step 0, teacher = the base model, KD 0.5, lr 3e-5 cosine, warmup 100, SEED=3 (0 = v11's pass, 1 = v12's, 2 on the
 # p1 roots = v14's: the same documents), 5,000 steps = 1.98B tokens, about 1.15 node-hours, merged midpoint at 2,500.
+# Sources: 4 of the 6 approved new syslog sources are built (clp_openstack, pkgforge_logs, witfoo_syslog, beats_fixtures); CAM-LDS and
+# Multi-source OpenStack were blocked by Zenodo (403) at launch, 2026-12-08, and mix v3 skips unbuilt sources: 17 syslog sources.
 # Step 1 builds the data cache CPU-only, step 2 trains after it. Run from the repo root AFTER the v3 roots exist and are overlap-filtered:
 #   bash reports/slurm_scripts/il02_v141_heal.sh            (PART=P3 if P4 queues: 1 node)
 set -euo pipefail
