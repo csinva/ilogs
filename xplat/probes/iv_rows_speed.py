@@ -1,0 +1,32 @@
+"""Rows-mode Metal step time (iv2_metal.IV2Metal.step_rows + head_cdf search) for an int-v2 or int-v3 model: B rows in B
+slots at position P, the caches' key positions filled (so attention scans P + 1 visible keys on global layers and a full
+ring on windowed ones; key values are zeros). Median of N steps.
+    python xplat/probes/iv_rows_speed.py <model> <B,B,...> <P> <N> [out.json]"""
+import json, sys, time, torch
+sys.path.insert(0, __file__.rsplit("/probes/", 1)[0])
+import iv2, iv2_metal
+
+model, Bs, P, N = sys.argv[1], [int(b) for b in sys.argv[2].split(",")], int(sys.argv[3]), int(sys.argv[4])
+m = iv2.load_model(model, "mps")
+e = iv2_metal.IV2Metal(m)
+res = {}
+for B in Bs:
+    c = e.new_rcache(B, P + 8)
+    for l in range(m.L):
+        n = c.n[l]
+        pos = torch.arange(n, dtype=torch.int32, device="mps") if c.ring[l] else torch.arange(n, dtype=torch.int32, device="mps")
+        if c.ring[l]:
+            pos = torch.where(pos < c.win[l][1], pos, pos + (P - n))   # sinks, then the last W + E - 1 positions
+        c.kpos[l][:] = torch.where(pos <= P - 1, pos, torch.full_like(pos, -1))[None]
+    tok = torch.randint(0, m.V, (B,)); sl = torch.arange(B); ps = torch.full((B,), P)
+    ts = []
+    for i in range(N + 2):
+        torch.mps.synchronize(); t0 = time.time()
+        Xh = e.step_rows(tok, sl, ps, c)
+        r = e.head_cdf(Xh, torch.randint(0, 1 << 30, (B,)), 0).cpu()
+        ts.append(time.time() - t0)
+    ms = sorted(ts[2:])[N // 2] * 1000
+    res[B] = dict(ms=round(ms, 2), tok_s=round(B / ms * 1000, 1))
+    print(B, res[B], flush=True)
+if len(sys.argv) > 5:
+    json.dump(dict(model=model, format=m.meta["format"], P=P, N=N, res=res, torch=torch.__version__), open(sys.argv[5], "w"), indent=1)

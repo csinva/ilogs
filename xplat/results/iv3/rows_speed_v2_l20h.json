@@ -1,0 +1,29 @@
+{
+ "model": "/Users/home/ilogs-xplat/intv2/l20h/model.safetensors",
+ "format": "ilogs-int-v2",
+ "P": 4000,
+ "N": 8,
+ "res": {
+  "1": {
+   "ms": 17.51,
+   "tok_s": 57.1
+  },
+  "16": {
+   "ms": 20.68,
+   "tok_s": 773.5
+  },
+  "64": {
+   "ms": 43.46,
+   "tok_s": 1472.8
+  },
+  "128": {
+   "ms": 70.76,
+   "tok_s": 1808.8
+  },
+  "256": {
+   "ms": 124.35,
+   "tok_s": 2058.7
+  }
+ },
+ "torch": "2.15.0"
+}
