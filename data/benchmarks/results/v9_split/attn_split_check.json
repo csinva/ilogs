@@ -1,0 +1,706 @@
+{
+ "exact": [
+  {
+   "kv_heads": 8,
+   "P": 4096,
+   "split": 0,
+   "zip_tile": 16,
+   "unzip_tile": 8,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 8,
+   "P": 4096,
+   "split": 2048,
+   "zip_tile": 16,
+   "unzip_tile": 8,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0078125
+  },
+  {
+   "kv_heads": 8,
+   "P": 32768,
+   "split": 0,
+   "zip_tile": 16,
+   "unzip_tile": 8,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 8,
+   "P": 32768,
+   "split": 2048,
+   "zip_tile": 16,
+   "unzip_tile": 8,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.00390625
+  },
+  {
+   "kv_heads": 4,
+   "P": 4096,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 4,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 4,
+   "P": 4096,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 4,
+   "P": 4096,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 4,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0078125
+  },
+  {
+   "kv_heads": 4,
+   "P": 4096,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0078125
+  },
+  {
+   "kv_heads": 4,
+   "P": 32768,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 4,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 4,
+   "P": 32768,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 4,
+   "P": 32768,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 4,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.00390625
+  },
+  {
+   "kv_heads": 4,
+   "P": 32768,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.00390625
+  },
+  {
+   "kv_heads": 2,
+   "P": 4096,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 2,
+   "rows": 2048,
+   "rows_differing": 828,
+   "max_abs_vs_unsplit": 0.00390625
+  },
+  {
+   "kv_heads": 2,
+   "P": 4096,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 2,
+   "P": 4096,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 2,
+   "rows": 2048,
+   "rows_differing": 852,
+   "max_abs_vs_unsplit": 0.0078125
+  },
+  {
+   "kv_heads": 2,
+   "P": 4096,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 2048,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0078125
+  },
+  {
+   "kv_heads": 2,
+   "P": 32768,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 2,
+   "rows": 512,
+   "rows_differing": 404,
+   "max_abs_vs_unsplit": 0.0009765625
+  },
+  {
+   "kv_heads": 2,
+   "P": 32768,
+   "split": 0,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.0
+  },
+  {
+   "kv_heads": 2,
+   "P": 32768,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 2,
+   "rows": 512,
+   "rows_differing": 334,
+   "max_abs_vs_unsplit": 0.00390625
+  },
+  {
+   "kv_heads": 2,
+   "P": 32768,
+   "split": 2048,
+   "zip_tile": 8,
+   "unzip_tile": 8,
+   "rows": 512,
+   "rows_differing": 0,
+   "max_abs_vs_unsplit": 0.00390625
+  }
+ ],
+ "timing": [
+  {
+   "kv_heads": 8,
+   "slots": 267,
+   "P": 4096,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 0.7372159957885742,
+   "gb": 1.69672704,
+   "tb_s": 2.30153313234213
+  },
+  {
+   "kv_heads": 8,
+   "slots": 267,
+   "P": 4096,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 0.7512000203132629,
+   "gb": 1.69672704,
+   "tb_s": 2.2586887568139797
+  },
+  {
+   "kv_heads": 8,
+   "slots": 267,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 1.4156479835510254,
+   "gb": 3.409444864,
+   "tb_s": 2.4083987711745367
+  },
+  {
+   "kv_heads": 8,
+   "slots": 267,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 1.4149119853973389,
+   "gb": 3.409444864,
+   "tb_s": 2.4096515537272456
+  },
+  {
+   "kv_heads": 8,
+   "slots": 825,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 4.012095928192139,
+   "gb": 10.544218112,
+   "tb_s": 2.628107179070181
+  },
+  {
+   "kv_heads": 8,
+   "slots": 825,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 4.12659215927124,
+   "gb": 10.544218112,
+   "tb_s": 2.5551878414517506
+  },
+  {
+   "kv_heads": 8,
+   "slots": 64,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 1.7175040245056152,
+   "gb": 3.198943232,
+   "tb_s": 1.8625535581617154
+  },
+  {
+   "kv_heads": 8,
+   "slots": 64,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 1.3302719593048096,
+   "gb": 3.198943232,
+   "tb_s": 2.40472875461627
+  },
+  {
+   "kv_heads": 8,
+   "slots": 328,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 6.466432094573975,
+   "gb": 16.427646976,
+   "tb_s": 2.5404499321634484
+  },
+  {
+   "kv_heads": 8,
+   "slots": 328,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 6.327712059020996,
+   "gb": 16.427646976,
+   "tb_s": 2.596143254113499
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 4096,
+   "split": 0,
+   "unzip_tile": 4,
+   "ms": 0.4219200015068054,
+   "gb": 0.835715072,
+   "tb_s": 1.9807429584172491
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 4096,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 0.5932160019874573,
+   "gb": 0.835715072,
+   "tb_s": 1.4087871352089218
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 4096,
+   "split": 2048,
+   "unzip_tile": 4,
+   "ms": 0.4205760061740875,
+   "gb": 0.835715072,
+   "tb_s": 1.9870726330832944
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 4096,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 0.5603839755058289,
+   "gb": 0.835715072,
+   "tb_s": 1.491325784691906
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 4,
+   "ms": 0.7950400114059448,
+   "gb": 1.688928256,
+   "tb_s": 2.1243311427978417
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 1.1307519674301147,
+   "gb": 1.688928256,
+   "tb_s": 1.4936328254537243
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 4,
+   "ms": 0.7443199753761292,
+   "gb": 1.688928256,
+   "tb_s": 2.2690889830634053
+  },
+  {
+   "kv_heads": 4,
+   "slots": 267,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 1.0207040309906006,
+   "gb": 1.688928256,
+   "tb_s": 1.6546699187235334
+  },
+  {
+   "kv_heads": 4,
+   "slots": 825,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 4,
+   "ms": 2.0773439407348633,
+   "gb": 5.233836032,
+   "tb_s": 2.5194845828700485
+  },
+  {
+   "kv_heads": 4,
+   "slots": 825,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 3.1353280544281006,
+   "gb": 5.233836032,
+   "tb_s": 1.6693104967463055
+  },
+  {
+   "kv_heads": 4,
+   "slots": 825,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 4,
+   "ms": 2.1124160289764404,
+   "gb": 5.233836032,
+   "tb_s": 2.477654003854547
+  },
+  {
+   "kv_heads": 4,
+   "slots": 825,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 2.9872639179229736,
+   "gb": 5.233836032,
+   "tb_s": 1.7520500952721494
+  },
+  {
+   "kv_heads": 4,
+   "slots": 64,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 4,
+   "ms": 0.9812480211257935,
+   "gb": 1.502806016,
+   "tb_s": 1.5315251431292762
+  },
+  {
+   "kv_heads": 4,
+   "slots": 64,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 1.2908159494400024,
+   "gb": 1.502806016,
+   "tb_s": 1.1642295066558215
+  },
+  {
+   "kv_heads": 4,
+   "slots": 64,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 4,
+   "ms": 0.6768959760665894,
+   "gb": 1.502806016,
+   "tb_s": 2.2201432260429956
+  },
+  {
+   "kv_heads": 4,
+   "slots": 64,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 0.9321280121803284,
+   "gb": 1.502806016,
+   "tb_s": 1.6122313634634864
+  },
+  {
+   "kv_heads": 4,
+   "slots": 328,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 4,
+   "ms": 3.5682239532470703,
+   "gb": 8.26834944,
+   "tb_s": 2.31721706606331
+  },
+  {
+   "kv_heads": 4,
+   "slots": 328,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 5.149087905883789,
+   "gb": 8.26834944,
+   "tb_s": 1.605789139966299
+  },
+  {
+   "kv_heads": 4,
+   "slots": 328,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 4,
+   "ms": 3.209183931350708,
+   "gb": 8.26834944,
+   "tb_s": 2.5764648012929405
+  },
+  {
+   "kv_heads": 4,
+   "slots": 328,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 4.487423896789551,
+   "gb": 8.26834944,
+   "tb_s": 1.842560370977087
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 4096,
+   "split": 0,
+   "unzip_tile": 2,
+   "ms": 0.2826879918575287,
+   "gb": 0.424083456,
+   "tb_s": 1.5001820672090411
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 4096,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 0.37696000933647156,
+   "gb": 0.424083456,
+   "tb_s": 1.1250091402174875
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 4096,
+   "split": 2048,
+   "unzip_tile": 2,
+   "ms": 0.26416000723838806,
+   "gb": 0.424083456,
+   "tb_s": 1.605403711309301
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 4096,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 0.39695999026298523,
+   "gb": 0.424083456,
+   "tb_s": 1.0683279584903393
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 2,
+   "ms": 0.492031991481781,
+   "gb": 0.830537728,
+   "tb_s": 1.6879750552373447
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 0.7184960246086121,
+   "gb": 0.830537728,
+   "tb_s": 1.1559392112884976
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 2,
+   "ms": 0.4142400026321411,
+   "gb": 0.830537728,
+   "tb_s": 2.0049674650507985
+  },
+  {
+   "kv_heads": 2,
+   "slots": 267,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 0.6673600077629089,
+   "gb": 0.830537728,
+   "tb_s": 1.2445122847323251
+  },
+  {
+   "kv_heads": 2,
+   "slots": 825,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 2,
+   "ms": 1.1349120140075684,
+   "gb": 2.600730624,
+   "tb_s": 2.291570264391136
+  },
+  {
+   "kv_heads": 2,
+   "slots": 825,
+   "P": 8192,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 1.7992000579833984,
+   "gb": 2.600730624,
+   "tb_s": 1.4454927413213754
+  },
+  {
+   "kv_heads": 2,
+   "slots": 825,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 2,
+   "ms": 1.0868159532546997,
+   "gb": 2.600730624,
+   "tb_s": 2.392981641658427
+  },
+  {
+   "kv_heads": 2,
+   "slots": 825,
+   "P": 8192,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 1.8390400409698486,
+   "gb": 2.600730624,
+   "tb_s": 1.4141783572197053
+  },
+  {
+   "kv_heads": 2,
+   "slots": 64,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 2,
+   "ms": 0.7233279943466187,
+   "gb": 0.786464768,
+   "tb_s": 1.0872865064629673
+  },
+  {
+   "kv_heads": 2,
+   "slots": 64,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 1.0782079696655273,
+   "gb": 0.786464768,
+   "tb_s": 0.7294184332953599
+  },
+  {
+   "kv_heads": 2,
+   "slots": 64,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 2,
+   "ms": 0.4065920114517212,
+   "gb": 0.786464768,
+   "tb_s": 1.9342848502899939
+  },
+  {
+   "kv_heads": 2,
+   "slots": 64,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 0.6434879899024963,
+   "gb": 0.786464768,
+   "tb_s": 1.2221902822446897
+  },
+  {
+   "kv_heads": 2,
+   "slots": 328,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 2,
+   "ms": 2.079616069793701,
+   "gb": 4.100358144,
+   "tb_s": 1.9716899689117893
+  },
+  {
+   "kv_heads": 2,
+   "slots": 328,
+   "P": 32768,
+   "split": 0,
+   "unzip_tile": 8,
+   "ms": 3.3277759552001953,
+   "gb": 4.100358144,
+   "tb_s": 1.2321617197793975
+  },
+  {
+   "kv_heads": 2,
+   "slots": 328,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 2,
+   "ms": 1.6727999448776245,
+   "gb": 4.100358144,
+   "tb_s": 2.4511945714464773
+  },
+  {
+   "kv_heads": 2,
+   "slots": 328,
+   "P": 32768,
+   "split": 2048,
+   "unzip_tile": 8,
+   "ms": 2.838912010192871,
+   "gb": 4.100358144,
+   "tb_s": 1.4443413988450555
+  }
+ ]
+}

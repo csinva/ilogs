@@ -489,6 +489,53 @@ def tab_vocab(n_tab):
             f'<thead>{head1}</thead><tbody>{rows}</tbody><tbody>{head2}{srows}</tbody></table>')
 
 
+def tab_qdec(n_tab):
+    """Unzip tiles of 16 attention rows (Qwen3Engine.qdec) and split-K global attention (attn_split), one job."""
+    V = _spec_runs("v9_split")
+    fm = os.path.join(RES, "v9_split", "attn_split_check.json")
+    if not V or not os.path.exists(fm):
+        return ""
+    M = json.load(open(fm))
+    tags = [("q8_s0", "8 positions"), ("qd_s0", "16 rows"), ("qd_as_s0", "16 rows + split"), ("qd_s3", "16 rows, 3 n-gram")]
+    rows = ""
+    for seg in (8192, 32768):
+        for p, lab in [("pairlogs", "PairLogsLong"), ("enwik8", "enwik8")]:
+            cells = ""
+            for kv in ("kv8", "kv4"):
+                ref = V.get((p, seg, f"{kv}_q8_s0"))
+                for t, _ in tags:
+                    r = V.get((p, seg, f"{kv}_{t}"))
+                    if not (r and ref):
+                        cells += "<td>&ndash;</td>"; continue
+                    u = r["batch"]["unzip_s"]
+                    cells += (f"<td>{u:.1f}{'' if r is ref else dd(u, ref['batch']['unzip_s'], 0, higher=False)}"
+                              f"{'' if r['batch']['roundtrip'] else ' <b>fail</b>'}</td>")
+            rows += f"<tr><td>{lab}</td><td>{seg:,}</td>{cells}</tr>"
+    head = ("<tr class=grp><th rowspan=2>part</th><th rowspan=2>segment</th>" +
+            "".join(f"<th colspan=4 style=\"text-align:center\">{k}</th>" for k in ("8 KV heads (lm-0.02)", "4 KV heads (stand-in)")) +
+            "</tr><tr>" + "".join(f"<th>{l}</th>" for _, l in tags) * 2 + "</tr>")
+    tm = {(t["kv_heads"], t["slots"], t["P"], t["split"], t["unzip_tile"]): t for t in M["timing"]}
+    def kx(kv, S, P, sp):  # kernel speed-up of 16-row tiles over 8 positions
+        a, b = tm.get((kv, S, P, 0, 8)), tm.get((kv, S, P, sp, max(1, 16 // (16 // kv))))
+        return a["ms"] / b["ms"] if a and b else float("nan")
+    # same MMA class only (the kernel check ran 2 KV heads with the old 8-position zip tile, 64 rows; the engine now uses 4)
+    ex = all(e["rows_differing"] == 0 for e in M["exact"] if max(e["unzip_tile"], e["zip_tile"]) * 16 // e["kv_heads"] <= 32)
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> Unzip attention tiles of 16 rows. Unzip wall time in s of the 1 MB '
+            'parts with windows of 1,024 on 12 of 14 layers, the ring cache and v8&rsquo;s settings otherwise; diff to tiles of 8 '
+            'positions (blue = faster); one job (2663476), one H100. An unzip tile held 8 positions &times; G query heads per KV '
+            'head, but plain decode fills one position, so at G = 4 (4 KV heads) half the tensor-core rows of each tile were '
+            'wasted work per key read. Tiles of 16 / G positions (16 rows, <code>Qwen3Engine.qdec</code>) stay in the MMA class '
+            'of zip&rsquo;s tiles (at most 32 rows), so every row has the same bits and the archives are byte-identical; '
+            '&ldquo;split&rdquo; = split-K attention of the 2 global layers over fixed chunks of 2,048 keys merged in order '
+            '(<code>attn_split</code>; exact between zip and unzip, other bytes). Kernel alone (<code>data/benchmarks/'
+            f'attn_split_check.py</code>, global layer, 825 slots at 4k to 8k positions): 16-row tiles {kx(4, 825, 8192, 0):.2f}x '
+            f'at 4 KV heads and {kx(2, 825, 8192, 0):.2f}x at 2 (zip tiles then 4 positions), with split-K as well up to '
+            f'{kx(4, 64, 32768, 2048):.2f}x at 64 slots of 32k; zip and unzip rows agree '
+            f'{"in every check" if ex else "<b>not</b> in every check"}, also end to end '
+            '(<code>data/benchmarks/engine_check.py</code>, 0 rows differ at 8, 4 and 2 KV heads).</caption>'
+            f'<thead>{head}</thead><tbody>{rows}</tbody></table>')
+
+
 def tab_plan(n_tab, n_prof, n_kv, n_ctx, n_voc, n_kvh):
     R = [("<b>Model for long segments</b> (lm-0.03): one joint heal with segment lengths 512 to 32k, multi-domain data, "
           "distillation from long-context teachers, pruned from the base",
@@ -541,9 +588,9 @@ def summary():
 
 
 def section(n0, R01):
-    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 9."""
-    t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_voc, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5, n0 + 6,
-                                                                              n0 + 7, n0 + 8, n0 + 9)
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 10."""
+    t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_voc, t_qd, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5,
+                                                                                    n0 + 6, n0 + 7, n0 + 8, n0 + 9, n0 + 10)
     sh = _share()
     html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
 <p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
@@ -589,6 +636,13 @@ to 1,651 slots a plain step reads 30 to 45 GB of FP8 KV cache, so the model leve
 layers, smaller windows, fewer layers and fewer KV heads, in that order; vocabulary size is not one of them.</p>
 {tab_vocab(t_voc)}
 </details>
+<p>What does bound the step is the attention kernel&rsquo;s use of memory bandwidth. A profile of ring unzip at 8,192
+(<code>results/v9_ringprof</code>) puts attention at 64% of a step with 8 KV heads (about 1.9 TB/s of FP8 cache) and 57%
+with 4 (about 1.3 TB/s). With 4 KV heads each unzip tile spent twice the tensor-core work per key byte on rows that plain
+decode leaves empty; tiles of 16 rows remove that with byte-identical archives and make unzip 1.16x to 1.24x faster at 4
+KV heads (<a href="#tab-{t_qd}">Table {t_qd}</a>). Split-K attention over fixed key chunks is exact too but gains little at
+these slot counts, so it stays an option.</p>
+{tab_qdec(t_qd)}
 {tab_plan(t_plan, t_prof, t_kv, t_ctx, t_voc, t_kvh)}
 <p>The finetune session now trains for this plan (the user put it under this session&rsquo;s direction on 2026-12-07): first a
 2,000-step pilot heal of the 14-layer model with segments of 512 to 32k tokens, checked with the context probe of

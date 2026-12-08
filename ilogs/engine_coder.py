@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -66,7 +66,12 @@ class EngineCoder(vc.VllmCoder):
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
         self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
-                               v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows, vocab=self.vocab)  # + a scratch slot for padding rows
+                               v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows, vocab=self.vocab,
+                               attn_split=attn_split)  # + a scratch slot for padding rows
+        # unzip tile: the engine's qdec positions, or the slot's token plus its drafts; at most 32 rows (zip's MMA class)
+        self.qt = max(self.eng.qdec, self.spec + 1)
+        if self.qt * self.eng.G > 32:
+            raise ValueError(f"spec must be at most {32 // self.eng.G - 1} with {self.eng.NKV} KV heads")
         self.zip_rows, self.graphs = int(zip_rows), bool(graphs)
         # draft_head: a learned draft head checkpoint (ilogs/finetune/draft_head.py, trained on this trunk) instead of n-gram
         # drafts in speculative unzip; drafts only choose which rows a step verifies, so the bytes do not change
@@ -83,6 +88,8 @@ class EngineCoder(vc.VllmCoder):
             self.config["kv"] = kv
         if self.vocab:
             self.config["vocab"] = self.vocab
+        if attn_split:  # split-K attention of the global layers over chunks of this many keys (other bytes)
+            self.config["split"] = int(attn_split)
         if any(self.eng.windows):
             self.config["windows"] = ",".join(map(str, self.eng.windows)) + f"/s{self.eng.nsink}"
         if fuse:
@@ -393,7 +400,7 @@ class EngineCoder(vc.VllmCoder):
             rpos = (pos[:, None].long() + jj[None]).clamp(max=maxp).to(torch.int32).reshape(-1)
             rslot = rsl.to(torch.int32).repeat_interleave(E)
             tiles[0].copy_(rsl.to(torch.int32)); tiles[3].copy_(pos)
-            h = eng.forward(x, rslot, rpos, tiles)
+            h = eng.forward(x, rslot, rpos, tiles, qt=self.qt)
             eng.logits(h, out=lg)
             ok = (s >= 0) & (g.n[sc] < g.count[sc])
             dnext = torch.cat([drafts, drafts[:, :1] if D else torch.zeros(R, 1, dtype=torch.int64, device=dev)], 1).reshape(-1)  # row j's draft = drafts[:, j] (last row: unused)
@@ -459,7 +466,7 @@ class EngineCoder(vc.VllmCoder):
             pos = st["pos"][rsl]
             tok = st["tok"][rsl]
             tiles[0].copy_(rsl.to(torch.int32)); tiles[3].copy_(pos)
-            h = eng.forward(tok, rsl.to(torch.int32), pos, tiles)
+            h = eng.forward(tok, rsl.to(torch.int32), pos, tiles, qt=self.qt)
             eng.logits(h, out=lg)
             sc = s.clamp(min=0)
             ok = (s >= 0) & (g.n[sc] < g.count[sc])

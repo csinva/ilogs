@@ -44,7 +44,8 @@ def main():
     ap.add_argument("--window", type=int, default=0, help="sliding window W (plus 4 sinks) on every layer but --global-layers")
     ap.add_argument("--global-layers", default="", help="comma-separated layer indices that stay global with --window")
     ap.add_argument("--ring-rows", type=int, default=0, help="ring cache for windowed layers (Qwen3Engine ring_rows); zip layout a) then runs in chunks of this many positions")
-    ap.add_argument("--zip-qt", type=int, default=8, help="positions per attention tile in the zip layout a) (16 = QZIP)")
+    ap.add_argument("--zip-qt", type=int, default=0, help="positions per attention tile in the zip layout a) (0: the engine's qzip)")
+    ap.add_argument("--attn-split", type=int, default=0, help="split-K attention of global layers over chunks of this many keys")
     a = ap.parse_args()
     from ilogs.engine import Qwen3Engine, tiles_for, QPT
     from ilogs.minify import minify_exact
@@ -60,9 +61,11 @@ def main():
     L = _j.load(open(Path(a.model) / "config.json"))["num_hidden_layers"]
     gl = {int(x) for x in a.global_layers.split(",") if x}
     WIN = [0 if (not a.window or l in gl) else a.window for l in range(L)]
-    EXTRA = dict(v4=a.kv == "fp8v4", windows=WIN, ring_rows=a.ring_rows)
+    EXTRA = dict(v4=a.kv == "fp8v4", windows=WIN, ring_rows=a.ring_rows, attn_split=a.attn_split)
     eng = Qwen3Engine(a.model, slots=3 * B, max_len=n + 16, kv_dtype=KV, fuse=a.fuse, split_gemm=a.split_gemm, **EXTRA)
-    res = dict(model=Path(a.model).name, B=B, T=T, QPT=QPT, zip_qt=a.zip_qt, kv=a.kv, fuse=a.fuse, window=a.window, global_layers=sorted(gl), ring_rows=a.ring_rows,
+    a.zip_qt = a.zip_qt or eng.qzip
+    vq = max(eng.qdec, 4)  # verify tiles as in the coder with 3 drafts
+    res = dict(model=Path(a.model).name, B=B, T=T, QPT=QPT, qdec=eng.qdec, verify_qt=vq, attn_split=a.attn_split, zip_qt=a.zip_qt, kv=a.kv, fuse=a.fuse, window=a.window, global_layers=sorted(gl), ring_rows=a.ring_rows,
                ring=eng.ring)
     dev = "cuda"
     # a) zip layout
@@ -79,8 +82,8 @@ def main():
     bad_b = 0
     for j in range(n):
         tk = torch.tensor([s[j] for s in segs], device=dev)
-        rs, rp, tl_ = tiles_for(list(range(B, 2 * B)), [j] * B, [1] * B)
-        lg = eng.logits(eng.forward(tk, rs, rp, tl_))
+        rs, rp, tl_ = tiles_for(list(range(B, 2 * B)), [j] * B, [1] * B, qt=eng.qdec)
+        lg = eng.logits(eng.forward(tk, rs, rp, tl_, qt=eng.qdec))
         bad_b += int((lg != ref[:, j]).any(-1).sum())
     res["plain_rows_differing"] = bad_b
     # c) verify layout in slots 2B..3B-1
@@ -88,13 +91,13 @@ def main():
     done = [0] * B
     bad_c = 0; calls = 0
     while min(done) < n:
-        cnt = [min(rng.randint(1, QPT), n - d) for d in done]
+        cnt = [min(rng.randint(1, vq), n - d) for d in done]
         sl = [2 * B + b for b in range(B) if cnt[b] > 0]
         st = [done[b] for b in range(B) if cnt[b] > 0]
         ct = [cnt[b] for b in range(B) if cnt[b] > 0]
         tk = torch.tensor([segs[b][done[b] + i] for b in range(B) if cnt[b] > 0 for i in range(cnt[b])], device=dev)
-        rs, rp, tl_ = tiles_for(sl, st, ct)
-        lg = eng.logits(eng.forward(tk, rs, rp, tl_))
+        rs, rp, tl_ = tiles_for(sl, st, ct, qt=vq)
+        lg = eng.logits(eng.forward(tk, rs, rp, tl_, qt=vq))
         r = 0
         for b in range(B):
             for i in range(cnt[b]):
@@ -150,8 +153,10 @@ def main():
             del g
         del e2; torch.cuda.empty_cache()
     res["speed"] = sp
-    out = ROOT / "data/benchmarks/results/v8_engine"; out.mkdir(parents=True, exist_ok=True)
-    (out / f"engine_check_{res['model']}_{a.kv}{'_fuse' if a.fuse else ''}{'_split' if a.split_gemm else ''}{f'_zq{a.zip_qt}' if a.zip_qt != 8 else ''}{f'_w{a.window}' if a.window else ''}{f'_ring{a.ring_rows}' if a.ring_rows else ''}.json").write_text(json.dumps(res, indent=1))
+    # checks of v9's decode tiles (qdec) and split-K attention go to v9_split; earlier ones stay in v8_engine
+    new = eng.qdec != QPT or a.attn_split
+    out = ROOT / "data/benchmarks/results" / ("v9_split" if new else "v8_engine"); out.mkdir(parents=True, exist_ok=True)
+    (out / f"engine_check_{res['model']}_{a.kv}{'_fuse' if a.fuse else ''}{'_split' if a.split_gemm else ''}{f'_zq{a.zip_qt}' if a.zip_qt != 8 else ''}{f'_w{a.window}' if a.window else ''}{f'_ring{a.ring_rows}' if a.ring_rows else ''}{f'_qd{eng.qdec}' if eng.qdec != QPT else ''}{f'_as{a.attn_split}' if a.attn_split else ''}.json").write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":

@@ -343,6 +343,108 @@ def _attn(Q, KC, VC, O, T_SLOT, T_ROW, T_N, T_POS, scale, sq_m, sq_h, sc_s, sc_p
 
 
 @triton.jit
+def _attn2s(Q, KC, VC, PM, PL, PA, T_SLOT, T_ROW, T_N, T_POS, scale, sq_m, sq_h, sc_s, sc_p, sc_h, sv_s, sv_p, sv_h,
+            G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, CHB: tl.constexpr, NC: tl.constexpr,
+            RING=0):
+    """Split-K attention of a global layer (no window, 8-bit or bf16 V; option attn_split of Qwen3Engine): program
+    (tile, KV head, chunk c) runs _attn2's block loop over key blocks [c * CHB, (c + 1) * CHB) only, from a fresh state,
+    and writes its partial max m, sum l and unnormalized output acc (fp32) to PM, PL, PA [tiles, NKV, NC, R(, D)];
+    _attn_comb then merges the chunks in order. Chunks are fixed by key position, so a row gets the same bits in any
+    tiling: a chunk with no key visible to a row leaves it m = -inf, l = 0, acc = 0, which the merge adds exactly as
+    nothing (chunk 0 always holds key 0, so the running max is finite). Many more programs read the cache at once than in
+    _attn2, which visits a long context with one program per (tile, KV head)."""
+    t = tl.program_id(0)
+    kh = tl.program_id(1)
+    c = tl.program_id(2)
+    slot = tl.load(T_SLOT + t).to(tl.int64)
+    row0 = tl.load(T_ROW + t)
+    n = tl.load(T_N + t)
+    p0 = tl.load(T_POS + t)
+    end = p0 + n
+    nblk = tl.cdiv(end, BN)
+    lo = c * CHB
+    if lo >= nblk:
+        return
+    hi = tl.minimum(nblk, lo + CHB)
+    R: tl.constexpr = QT * G
+    HALF: tl.constexpr = D // 2
+    r = tl.arange(0, R)
+    qi = r // G
+    hq = kh * G + r % G
+    valid = qi < n
+    qpos = p0 + qi
+    d = tl.arange(0, D)
+    dh = tl.arange(0, HALF)
+    q = tl.load(Q + (row0 + qi)[:, None] * sq_m + hq[:, None] * sq_h + d[None, :], mask=valid[:, None], other=0.0)
+    m_i = tl.full([R], float("-inf"), tl.float32)
+    l_i = tl.zeros([R], tl.float32)
+    acc1 = tl.zeros([R, HALF], tl.float32)
+    acc2 = tl.zeros([R, HALF], tl.float32)
+    kb = KC + slot * sc_s + kh * sc_h
+    vb = VC + slot * sv_s + kh * sv_h
+    for blk in range(lo, hi):
+        kp = blk * BN + tl.arange(0, BN)
+        km = kp < end
+        ci = kp
+        if RING > 0:
+            ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
+        k = tl.load(kb + ci[:, None] * sc_p + d[None, :], mask=km[:, None], other=0.0).to(tl.bfloat16)
+        sc = tl.dot(q, tl.trans(k)) * scale
+        vis = kp[None, :] <= qpos[:, None]
+        sc = tl.where(vis, sc, float("-inf"))
+        m_new = tl.maximum(m_i, tl.max(sc, 1))
+        alpha = tl.where(m_new == float("-inf"), 1.0, tl.exp(m_i - m_new))
+        p = tl.where(m_new[:, None] == float("-inf"), 0.0, tl.exp(sc - m_new[:, None]))
+        l_i = l_i * alpha + tl.sum(p, 1)
+        pb = p.to(tl.bfloat16)
+        v1 = tl.load(vb + ci[:, None] * sv_p + dh[None, :], mask=km[:, None], other=0.0).to(tl.bfloat16)
+        v2 = tl.load(vb + ci[:, None] * sv_p + HALF + dh[None, :], mask=km[:, None], other=0.0).to(tl.bfloat16)
+        acc1 = acc1 * alpha[:, None] + tl.dot(pb, v1)
+        acc2 = acc2 * alpha[:, None] + tl.dot(pb, v2)
+        m_i = m_new
+    base = (t * tl.num_programs(1) + kh) * NC + c
+    tl.store(PM + base * R + r, m_i)
+    tl.store(PL + base * R + r, l_i)
+    pa = PA + (base * R + r)[:, None] * D
+    tl.store(pa + dh[None, :], acc1)
+    tl.store(pa + HALF + dh[None, :], acc2)
+
+
+@triton.jit
+def _attn_comb(PM, PL, PA, O, T_ROW, T_N, T_POS, so_m, so_h, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr,
+               BN: tl.constexpr, CHB: tl.constexpr, NC: tl.constexpr):
+    """Merges _attn2s's chunk partials of a (tile, KV head) in chunk order and writes the normalized output (bf16)."""
+    t = tl.program_id(0)
+    kh = tl.program_id(1)
+    row0 = tl.load(T_ROW + t)
+    n = tl.load(T_N + t)
+    p0 = tl.load(T_POS + t)
+    nch = tl.cdiv(tl.cdiv(p0 + n, BN), CHB)
+    R: tl.constexpr = QT * G
+    r = tl.arange(0, R)
+    qi = r // G
+    hq = kh * G + r % G
+    valid = qi < n
+    d = tl.arange(0, D)
+    m = tl.full([R], float("-inf"), tl.float32)
+    l = tl.zeros([R], tl.float32)
+    acc = tl.zeros([R, D], tl.float32)
+    for c in range(0, nch):
+        base = (t * tl.num_programs(1) + kh) * NC + c
+        mc = tl.load(PM + base * R + r)
+        lc = tl.load(PL + base * R + r)
+        ac = tl.load(PA + (base * R + r)[:, None] * D + d[None, :])
+        mn = tl.maximum(m, mc)
+        a = tl.where(m == float("-inf"), 0.0, tl.exp(m - mn))
+        b = tl.where(mc == float("-inf"), 0.0, tl.exp(mc - mn))
+        l = l * a + lc * b
+        acc = acc * a[:, None] + ac * b[:, None]
+        m = mn
+    o = acc / l[:, None]
+    tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.bfloat16), mask=valid[:, None])
+
+
+@triton.jit
 def _attn2(Q, KC, VC, VS, O, T_SLOT, T_ROW, T_N, T_POS, scale, W, sq_m, sq_h, sc_s, sc_p, sc_h, sv_s, sv_p, sv_h,
            sb_s, sb_p, sb_h, so_m, so_h, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr,
            V4: tl.constexpr, NSINK: tl.constexpr, RING=0):
@@ -465,7 +567,7 @@ class Qwen3Engine:
     earlier call) and itself. Returns the final hidden states [rows, hidden] (bf16); logits(h) gives [rows, vocab]."""
 
     def __init__(self, path, slots, max_len, device="cuda", kv_dtype=torch.bfloat16, fuse=False, split_gemm=False, v4=False,
-                 windows=None, nsink=4, ring_rows=0, vocab=None):
+                 windows=None, nsink=4, ring_rows=0, vocab=None, attn_split=0):
         from safetensors import safe_open
         cfg = json.load(open(os.path.join(path, "config.json")))
         self.cfg = cfg
@@ -510,10 +612,19 @@ class Qwen3Engine:
         self.vc = [torch.zeros((slots, n, self.NKV, self.D // 2 if self.v4 else self.D), dtype=torch.uint8 if self.v4 else kv_dtype,
                                device=device) for n in lens]
         self.vs = [torch.zeros(slots, n, self.NKV, self.D // 32, dtype=torch.float16, device=device) for n in lens] if self.v4 else None
-        self.attn2 = self.v4 or any(self.windows)  # other kernels and bytes than v8's _attn
+        # attn_split = CH > 0: global layers run split-K attention over fixed chunks of CH keys (_attn2s + _attn_comb; other
+        # bytes than _attn2); windowed layers keep _attn2
+        self.attn_split = int(attn_split)
+        assert self.attn_split % BN_ATT == 0 and not (self.attn_split and v4)
+        self.attn2 = self.v4 or any(self.windows) or bool(self.attn_split)  # other kernels and bytes than v8's _attn
         # zip tile size: a tile holds qt * G attention rows, and tl.dot of 64+ rows takes another MMA instruction (other score
-        # bits, results/v9_zip), so zip tiles may only grow while unzip's QPT * G rows and zip's both stay at most 32
-        self.qzip = QPT if QPT * self.G > 32 else max(QPT, min(QZIP, 32 // self.G))
+        # bits, results/v9_zip), so zip tiles may only grow while unzip's and zip's rows both stay at most 32
+        # unzip tiles: qdec = 16 / G positions (16 attention rows, the fewest tl.dot takes); plain decode fills one position,
+        # so 8 positions at G = 4 would run twice the MMA work per key byte. Rows of at most 32 share one MMA instruction,
+        # so zip tiles of up to 32 rows give the same bits (results/v9_split: 4 KV heads 1.3x to 1.5x faster attention)
+        self.qdec = int(os.environ.get("ILOGS_QDEC", 0)) or max(1, 16 // self.G)  # ILOGS_QDEC: A/B timing only
+        self.qzip = max(self.qdec, min(QZIP, 32 // self.G))
+        assert self.qzip * self.G <= 32
         self.scale = 1.0 / math.sqrt(self.D)
         self.fuse = bool(fuse)  # fused SiLU-mul and residual add folded into the next rms norm (other bytes than fuse=False)
         GEMM_SPLIT[0] = bool(split_gemm)  # per-shape split-K GEMM configs (other bytes; one engine per process)
