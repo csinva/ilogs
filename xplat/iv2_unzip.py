@@ -168,6 +168,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
     win = np.zeros((slots, 2), dtype=np.float64)
     t0 = time.time(); steps = 0; rows_total = 0; tok_total = 0
     q = 0
+    tg = 0.0                                      # seconds in GPU calls (enqueue + waits in the .cpu() reads)
     while q < len(order) or act:
         new = []
         while free and q < len(order):
@@ -205,20 +206,26 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
                 rt.append(start if p + j == 0 and j == 0 else (a["toks"][-1] if j == 0 else int(drafts[k, j - 1])))
                 rsl.append(a["slot"]); rp.append(p + j)
         rows_total += len(rt)
+        g0 = time.perf_counter()
         Xh = e.step_rows(torch.tensor(rt), torch.tensor(rsl), torch.tensor(rp), c)
+        tg += time.perf_counter() - g0
         ld = [act[i]["dec"] for i in ids]
         cnt = np.array([n - 1 for n in nrow], dtype=np.int32)
         hx = Xh                                       # the head matmul runs once, in the first head_cdf call
         if cnt.any():
             key = torch.tensor([rt[b + j + 1] for b, n in zip(base, nrow) for j in range(n - 1)])
             rsel = torch.tensor([b + j for b, n in zip(base, nrow) for j in range(n - 1)])
+            g0 = time.perf_counter()
             r1 = e.head_cdf(hx, key, 1, rows=rsel).cpu().numpy()
             hx = None
+            tg += time.perf_counter() - g0
             N.decoders_accept(ld, cnt, np.ascontiguousarray(r1[:, 1]), np.ascontiguousarray(r1[:, 2]))
         N.decoders_window(ld, win[:len(ids)])
         bs = torch.from_numpy(bstar(win[:len(ids)]))
         rsel2 = torch.tensor([b + int(a_) for b, a_ in zip(base, cnt)])
+        g1 = time.perf_counter()
         r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
+        tg += time.perf_counter() - g1
         one = np.ones(len(ids), dtype=np.int32)
         N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
         if (one != 1).any():
@@ -237,7 +244,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
     if log is not None:
         log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
                         tokens_per_step=round(tok_total / max(steps, 1), 2), s=round(time.time() - t0, 2),
-                        kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1), adapt=adapt))
+                        kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1), adapt=adapt, gpu_calls_s=round(tg, 2),
+                        host_s=round(time.time() - t0 - tg, 2)))
     return out
 
 
