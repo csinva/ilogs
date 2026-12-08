@@ -3,46 +3,46 @@
  "version": "ilogs-gpu-v14",
  "gpu": "NVIDIA H100 80GB HBM3",
  "cpus": 16,
- "job": "2666255",
+ "job": "2666268",
  "runs": [
   {
    "mb": 16.0,
    "bytes": 16809000,
-   "wall_s": 48.70938301086426,
+   "wall_s": 41.13273239135742,
    "ratio": 36.81445157220858,
    "stages": {
     "hoist": 0.27,
-    "tokenize": 2.27,
-    "dedup": 0.14,
-    "gpu_bounds": 37.96,
-    "encode_and_lists": 8.07
+    "tokenize": 2.21,
+    "dedup": 0.17,
+    "gpu_bounds": 38.21,
+    "encode_and_lists": 0.26
    },
    "share": {
-    "hoist": 0.005,
-    "tokenize": 0.047,
-    "dedup": 0.003,
-    "gpu_bounds": 0.779,
-    "encode_and_lists": 0.166
+    "hoist": 0.007,
+    "tokenize": 0.054,
+    "dedup": 0.004,
+    "gpu_bounds": 0.929,
+    "encode_and_lists": 0.006
    }
   },
   {
    "mb": 64.0,
    "bytes": 67064128,
-   "wall_s": 165.08045625686646,
+   "wall_s": 164.16808557510376,
    "ratio": 35.84701014462464,
    "stages": {
-    "hoist": 1.08,
-    "tokenize": 7.7,
-    "dedup": 0.54,
-    "gpu_bounds": 151.48,
-    "encode_and_lists": 4.27
+    "hoist": 1.09,
+    "tokenize": 8.01,
+    "dedup": 0.65,
+    "gpu_bounds": 153.16,
+    "encode_and_lists": 1.25
    },
    "share": {
     "hoist": 0.007,
-    "tokenize": 0.047,
-    "dedup": 0.003,
-    "gpu_bounds": 0.918,
-    "encode_and_lists": 0.026
+    "tokenize": 0.049,
+    "dedup": 0.004,
+    "gpu_bounds": 0.933,
+    "encode_and_lists": 0.008
    }
   }
  ]

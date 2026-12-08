@@ -16,6 +16,7 @@ import triton
 import triton.language as tl
 
 from .engine import layer_windows, ring_sizes
+ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
 from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
 from .engine_intv2_fused import (_bitlen, _isqrt, _norm8, _req8_rows, QKR_WARPS, RECOMP, SPLIT, SPLIT_T, SATV, SATV_)
@@ -288,6 +289,9 @@ class IntV3Fast(IntV3):
                                           NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
                                           K4=int(km is not None), KM=km if km is not None else kc, KE=ke if ke is not None else kc,
                                           km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0)
+                if ESH_HIST is not None:  # v17 probe (data/benchmarks/zip_kernels.py): histogram of each row's score shift SH - qe per layer
+                    e = (p["SH"] + 8 * int(km is not None) - qe[:M]).flatten().clamp(-64, 63) + 64
+                    ESH_HIST[i] = ESH_HIST.get(i, 0) + torch.bincount(e.long(), minlength=128).cpu()
             else:
                 from .engine_intv2_fused import _qkrope
                 _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,

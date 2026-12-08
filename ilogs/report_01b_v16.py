@@ -92,8 +92,8 @@ def summary():
 
 
 def section(n0, plan_html=""):
-    """HTML of Sec. 10.5; tables n0 .. n0 + 3."""
-    tp, tg, t14, tdm = n0, n0 + 1, n0 + 2, n0 + 3
+    """HTML of Sec. 10.5; tables n0 .. n0 + 4."""
+    tp, tg, t14, ten, tdm = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
     return f"""<h3 id=sec-10-5>10.5 The v14 engine, and a plan for v16: a header per GB</h3>
 <p><b>The int-v3 engine.</b> v14&rsquo;s integer format (int-v3) runs on a new CUDA engine (ilogs/engine_intv3.py): the LM head is
 one int8 dot (1.15 ms per 2,048 rows against 4.0 ms for v13&rsquo;s int16 head), norms and attention outputs use static
@@ -116,6 +116,8 @@ than v13, zip 12-16% faster and unzip 3-6% faster except enwik8 and code at 32K 
 MacBook (CPU, MPS and Metal).</p>
 {tab_v14(t14)}
 {ENGINE}
+{ENGINE2.format(t=ten)}
+{tab_engine(ten)}
 {DEDUP.format(t=tdm)}
 {tab_damage(tdm)}"""
 
@@ -236,3 +238,74 @@ than that pay. Copies of 64+ tokens do: they raise the ratio by 73% on SWE-smith
 tokens for the LLM (<a href="#tab-{t}">Table {t}</a>). Letting the decoder see the last 32 copied tokens as uncoded context removes
 the splice damage completely; cutting copies at line boundaries does too, but JSON traces have few real newlines, so it keeps few
 copies. Next: copies of 64+ tokens over the GB first (no model change), then uncoded context for shorter copies.</p>"""
+
+
+# v17 engine screens (data/benchmarks/results/v17_engine/ab.jsonl): (tag, reference tags, part, what, kept)
+SCREENS = [
+    ("all", ["base"], "AgentTrove", 32768, "int8 KV slot sizing (175 slots, was 87), logits buffer slices, shared scratch and graph pool", True),
+    ("all", ["base"], "SWE-smith", 32768, "the same", True),
+    ("splitT9999", ["base1", "base2"], "AgentTrove", 32768, "split-K for long global decode at any tile count (was up to 48 tiles)", True),
+    ("splitT256b", ["base1", "base2"], "AgentTrove", 32768, "the same, threshold 256 (repeat)", True),
+    ("splitT9999_swe", ["base_swe"], "SWE-smith", 32768, "the same", True),
+    ("splitT9999_8k", ["base8k"], "AgentTrove", 8192, "the same", True),
+    ("main17", ["base1", "base2"], "AgentTrove", 32768, "both kept changes of this round together (main, commit d70991e): split-K and the copy-list LZMA fix", True),
+    ("main17_swe", ["base_swe"], "SWE-smith", 32768, "the same", True),
+    ("main17_8k", ["base8k"], "AgentTrove", 8192, "the same", True),
+    ("skip2", ["skip0"], "AgentTrove", 32768, "skip V of all-zero-P key blocks with a masked load", False),
+    ("skip3", ["base1", "base2"], "AgentTrove", 32768, "list of live key blocks built between the passes; pass 2 walks it", False),
+    ("skip3_8k", ["base8k"], "AgentTrove", 8192, "the same", False),
+    ("s16r", ["main17"], "AgentTrove", 32768, "int16 score scratch (z = running max - score) for rows with esh &le; 5", False),
+    ("s16r_8k", ["main17_8k"], "AgentTrove", 8192, "the same", False),
+    ("wrecomp", ["base1", "base2"], "AgentTrove", 32768, "windowed layers recompute scores in pass 2 (no scratch)", False),
+    ("wrecomp8k", ["base8k"], "AgentTrove", 8192, "the same", False),
+    ("lag1", ["base1", "base2"], "AgentTrove", 32768, "host reads the previous chunk's done flags while the next chunk runs", False),
+    ("lag1_8k", ["base8k"], "AgentTrove", 8192, "the same", False),
+    ("spec2", ["base1", "base2"], "AgentTrove", 32768, "at most 2 drafts per step (v13: 3, adaptive)", False),
+    ("spec5", ["base1", "base2"], "AgentTrove", 32768, "at most 5 drafts per step", False),
+    ("astages4", ["base1", "base2"], "AgentTrove", 32768, "4 software pipeline stages in decode attention (was 3)", False),
+    ("qzip32", ["base1", "base2"], "AgentTrove", 32768, "zip attention tiles of 32 queries (was 16)", False),
+]
+
+
+def tab_engine(n):
+    rows = [json.loads(l) for l in open(B / "v17_engine" / "ab.jsonl")] if (B / "v17_engine" / "ab.jsonl").exists() else []
+    if not rows:
+        return ""
+    by = {}
+    for r in rows:
+        by.setdefault((r["tag"], r["part"].split(":")[1] if r["part"].startswith("gb:") else r["part"]), r)
+    setkey = {"AgentTrove": "agenttrove", "SWE-smith": "swe_smith"}
+    body, prev_kept = "", True
+    for tag, refs, sname, seg, what, kept in SCREENS:
+        k = setkey[sname]
+        r = by.get((tag, k)); rf = [by.get((t, k)) for t in refs]
+        if r is None or None in rf:
+            continue
+        z0 = sum(x["zip_s"] for x in rf) / len(rf); u0 = sum(x["unzip_s"] for x in rf) / len(rf)
+        ok = "yes" if r["roundtrip"] and all(r["sha"] == x["sha"] for x in rf) else "<b>no</b>"
+        if prev_kept and not kept:
+            body += '<tr class=sep><td colspan=7>tried and dropped</td></tr>'
+        prev_kept = kept
+        body += (f"<tr><td>{what}</td><td>{sname}</td><td>{seg:,}</td><td>{r['zip_s']:.1f} {_dd(r['zip_s'], z0, higher=False)}</td>"
+                 f"<td>{r['unzip_s']:.1f} {_dd(r['unzip_s'], u0, higher=False)}</td><td>{u0:.1f}</td><td>{ok}</td></tr>")
+    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> Engine changes, each run as its own one-GPU job on one H100 from a frozen copy '
+            'of the code (reports/slurm_scripts/v17_ab.sh): zip and unzip seconds for the first 16 MB of sessions of a 1 GB probe set '
+            '(model load excluded, one run), int-v3 probe model with v13&rsquo;s coder settings. Parentheses: change against the reference '
+            'run of the same set and segment (the mean of two baseline jobs where there are two; they differed by 0.5%, the noise between '
+            'nodes); blue = faster. Same bytes: the container hash equals the reference&rsquo;s and the round trip is exact. '
+            'data/benchmarks/engine_ab_env.py, results in data/benchmarks/results/v17_engine/ab.jsonl.</caption>'
+            '<thead><tr><th>change</th><th>set</th><th>segment</th><th>zip s</th><th>unzip s</th><th>reference unzip s</th><th>same bytes</th></tr></thead>'
+            f'<tbody>{body}</tbody></table>')
+
+
+ENGINE2 = """<p><b>Engine round 2 (overlap of computation and memory traffic, with Fable).</b> Each idea ran as its own one-GPU job, many at
+once (<a href="#tab-{t}">Table {t}</a>). Two changes are kept, both with the same bytes. (1) The copy list of each input was compressed
+with LZMA2 at preset 9, whose 64 MiB dictionary is set up on every call (28 ms, three calls per input): on AgentTrove, whose sessions
+are short, that was 40% of zip time (90 of 227 s for 64 MB). A dictionary just larger than the input gives the same bytes; zip of
+16 MB takes 42% less time on AgentTrove and 15% less on SWE-smith, and the GPU now does 90-93% of zip. (2) Splitting the keys of long
+global layers over several programs (split-K) for every tile instead of up to 48 tiles keeps more memory requests in flight: unzip at
+32K takes 4-7% less time, unchanged at 8K. Everything that tried to save attention traffic by skipping or shrinking the score scratch
+was exact but slower (live-block list +4%, int16 scratch +9 to +14%, windowed recompute +6 to +10%): the scratch of one program is
+written and read back within microseconds and most likely served from the 50 MB L2, so the HBM cost is K and V, which only a new format
+(4-bit keys and values, v15) can cut. The host is not the gap either: reading the done flags one chunk late made unzip 2-3% slower, and
+the MacBook session measured host time at under 2% of a step.</p>"""
