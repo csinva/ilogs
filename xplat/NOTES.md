@@ -512,6 +512,12 @@ New probes: kprefilter.py, coder_cost.py, unzip_sha.py (sha256 + time of decompr
   path costs 2.9-3.6x a step at B=21 (forward 25 ms for 5 tokens/row vs step 8.2; logits only 1.15 ms), so it
   needs a decode-style multi-query attention (k + 1 queries per row, per-row positions: the cache has one shared
   len today) before it can pay.
+- Fable round 5 (design review): speculation pays only when the batch is starved of rows; a multi-query decode
+  attention would put verify at ~1.25-1.8x a step. probes/spec_sim2.py (round-level simulation, cost a + b M with
+  a = 5.7, b = 0.081 ms from the B = 21 / 64 steps, i.e. an IDEAL verify kernel): best x1.33 LogHub S=1024 (k = 2,
+  deadline scheduling + cross-segment drafts), x1.33 PairLogs 1024, x1.05 SWE-chat 1024, < 1 enwik8 and every S=256
+  cell (B = 25-85 rows already fill the GPU). Decision: not built (1-2 weeks of kernels and a new silent-corruption
+  surface for ~1.3x on 2 of 12 cells); revisit after format v2 has a checksum, and only for long, repetitive logs.
 
 ## 8. Next steps (in order)
 
