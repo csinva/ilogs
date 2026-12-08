@@ -79,6 +79,21 @@ class Cache:
             self.V[l][:, pos0:pos0 + T] = v.to(torch.int16)
 
 
+def _pin_float_env(dev):
+    """The exactness proofs assume plain fp32 / fp16 matmuls. Undo or refuse what other code in the process may have
+    switched on: TF32 on CUDA (torch.set_float32_matmul_precision("high") sets it globally; TF32 keeps 10 mantissa
+    bits, the weights need 12), the cuBLAS TF32 override env var, and autocast (fp32 -> fp16 / bf16 matmuls)."""
+    if dev.type == "cuda":
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+        if os.environ.get("TORCH_ALLOW_TF32_CUBLAS_OVERRIDE", "0") not in ("", "0"):
+            raise RuntimeError("TORCH_ALLOW_TF32_CUBLAS_OVERRIDE is set: fp32 matmuls may run in TF32 and break the "
+                               "bit-exact integer model; unset it")
+    if torch.is_autocast_enabled(dev.type):
+        raise RuntimeError(f"autocast is on for {dev.type}: the integer model needs plain fp32 matmuls; call it outside "
+                           "torch.autocast")
+
+
 class Linear:
     """w fp32 [out, in] (integer-valued), m, sh int64 [out]. Several source layers may be concatenated along out."""
     def __init__(self, f, names, device):
@@ -367,6 +382,7 @@ class IntModel:
         """See _forward. On devices without native int64 division the division / sqrt checks are deferred to one host
         sync per call; if any failed (not seen in practice), the call is redone with per-division checks, which fall
         back to the bitwise loops, so the result is the same either way."""
+        _pin_float_env(self.dev)
         if self.check or O.native(self.dev) and not self.generic:
             return self._forward(tokens, cache, head)
         pos0 = cache.len

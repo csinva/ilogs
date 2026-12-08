@@ -1493,6 +1493,14 @@ def attn_decode(q, K, V, exp_att, Sx, M, S):
 _CNT = {}
 
 
+def reset_counters():
+    """Zero attn_decode_nh's per-row arrival counters. The kernel leaves them at 0 after every complete launch, but
+    an aborted launch (GPU error, interrupt) would leave them non-zero and every later decode would silently go wrong
+    (probes/determinism.py counter_leak). The unzip loop calls this before each batch."""
+    for c in _CNT.values():
+        c.zero_()
+
+
 def attn_decode_nh(q, K, V, exp_att, Sx, M, S, t, hl, ws=None, key="att"):
     """normalize_h(attn_decode(q, K, V, exp_att, Sx, M, S).view(B, 2048), t, hl, want_x=False) in one launch:
     (HX, s, s0). The 8 head threadgroups of a row meet through a device counter (kept zeroed between calls)."""

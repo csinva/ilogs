@@ -162,6 +162,8 @@ def _unzip_mps(model, streams, lens, batch, start, K):
                              torch.full((B,), 32, dtype=I64, device=dev)]).contiguous()
         w, off = state[1] - state[0] + 1, state[2] - state[0]
         bad = torch.zeros(B, dtype=torch.uint8, device=dev)
+        if hasattr(K, "reset_counters"):
+            K.reset_counters()
         cache = model.new_cache(B, T)
         lens_t = torch.tensor(ln, dtype=I64, device=dev)
         cur = torch.full((B,), start, dtype=I64, device=dev)
