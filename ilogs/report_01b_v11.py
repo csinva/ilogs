@@ -1,7 +1,9 @@
-"""Report 01b Sec. 10.3: engine work toward v11 (integer attention, fewer KV heads in the global layers, drafters).
+"""Report 01b Sec. 10.3: ilogs-gpu-v11 (ilogs-lm-0.04h against v10) and engine work toward v12 (integer attention, the
+ilogs-int-v2 coder, fewer KV heads in the global layers, drafters).
 
 Reads: results/v11_int (iattn_check.json, iattn_poly.json), results/v11_gkv (engine_bench_gkv.py runs on v10 with pooled
-global KV heads), results/v11_draft (draft_sim_*.json, and the engine A/B of the majority drafter).
+global KV heads), results/v11_full (v11 vs v10 in the same jobs), results/v11_intv2 (int-v2 coder vs v10 and its float model),
+data/agent_logs/results/heldout (finetune held-out evals; v11/e9/gate.json for E9), results/v11_draft (draft_sim_*.json, and the engine A/B of the majority drafter).
 """
 import glob, json, os
 
@@ -119,27 +121,174 @@ def tab_draft(n_tab):
             f'<tbody>{rows}</tbody></table>')
 
 
+HO = os.path.join(os.path.dirname(RES), "..", "agent_logs", "results")
+SETS = [("heldout_agent", "agent logs"), ("heldout_code", "Python"), ("heldout_code2", "other code"), ("heldout_syslog", "syslog"),
+        ("heldout_json", "JSON"), ("fineweb_val", "FineWeb")]
+PARTS = [("enwik8", "enwik8"), ("pairlogs", "PairLogsLong"), ("code", "code (held out)"), ("mongo", "MongoDB logs (held out)")]
+
+
+def _ratio(r):
+    return sum(f["bytes"] for f in r["files"].values()) / sum(f["zipped"] for f in r["files"].values())
+
+
+def _dd(x, ref, fmt="{:+.1f}%", higher=True):
+    d = 100 * (x / ref - 1)
+    return f'<span class="dd {"pos" if (d > 0) == higher else "neg"}">({fmt.format(d)})</span>'
+
+
+def _loadp(d):
+    out = {}
+    for f in glob.glob(os.path.join(RES, d, "*@eng.json")):
+        r = json.load(open(f))
+        out[(r["part"], r["segment"], r["tag"])] = r
+    return out
+
+
+def tab_v11(n_tab):
+    """v11 against v10: held-out bits (finetune evals) and the engine (same jobs, spec 3 spec_adapt)."""
+    V = _loadp("v11_full")
+    rows, gm = "", {"r": [], "z": [], "u": []}
+    for part, name in PARTS:
+        for S in (8192, 32768):
+            a, b = V.get((part, S, "v11ad3")), V.get((part, S, "v10ad3"))
+            if not (a and b):
+                continue
+            ra, rb = _ratio(a), _ratio(b)
+            za, zb, ua, ub = a["batch"]["zip_s"], b["batch"]["zip_s"], a["batch"]["unzip_s"], b["batch"]["unzip_s"]
+            gm["r"].append(ra / rb); gm["z"].append(zb / za); gm["u"].append(ub / ua)
+            ok = "yes" if a["batch"]["roundtrip"] and b["batch"]["roundtrip"] else "<b>no</b>"
+            rows += (f"<tr><td>{name}</td><td>{S:,}</td><td>{rb:.3f}</td><td>{ra:.3f} {_dd(ra, rb, '{:+.2f}%')}</td>"
+                     f"<td>{zb:.1f}</td><td>{za:.1f} {_dd(zb, za, '{:+.0f}%')}</td><td>{ub:.1f}</td><td>{ua:.1f} {_dd(ub, ua, '{:+.0f}%')}</td><td>{ok}</td></tr>")
+    if not rows:
+        return ""
+    g = lambda xs: (100 * (float(__import__("numpy").exp(__import__("numpy").log(xs).mean())) - 1))  # noqa: E731
+    rows += (f'<tr class=mean><td colspan=3>geometric mean</td><td><span class="dd {"pos" if g(gm["r"]) > 0 else "neg"}">({g(gm["r"]):+.2f}%)</span></td>'
+             f'<td></td><td>({g(gm["z"]):+.0f}%)</td><td></td><td>({g(gm["u"]):+.0f}%)</td><td></td></tr>')
+    ho = ""
+    fa, fb = os.path.join(HO, "heldout", "s2_l20h.json"), os.path.join(HO, "heldout", "s2_main_h.json")
+    if os.path.exists(fa) and os.path.exists(fb):
+        A, B = json.load(open(fa))["sets"], json.load(open(fb))["sets"]
+        fb2 = os.path.join(HO, "heldout", "s2_main_h_code2.json")
+        if "heldout_code2" not in B and os.path.exists(fb2):
+            B.update(json.load(open(fb2))["sets"])
+        cells = []
+        for k, name in SETS:
+            if k in A and k in B:
+                c8 = 100 * (A[k]["bpb_copies"] / B[k]["bpb_copies"] - 1)
+                c32 = 100 * (A[k]["by_position"]["bpb_copies"] / B[k]["by_position"]["bpb_copies"] - 1)
+                cells.append(f"{name} {c8:+.1f}% / {c32:+.1f}%")
+        ho = ("Held-out bits per byte of v11&rsquo;s model against v10&rsquo;s (finetune <code>heldout_eval</code>, copies "
+              "included, 8K / 32K-token contexts; negative is better): " + ", ".join(cells) + ". ")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> ilogs-gpu-v11 (ilogs-lm-0.04h) against ilogs-gpu-v10 '
+            '(ilogs-lm-0.03h) on the engine, both with spec 3 and drafts chosen at run time, run in the same job. enwik8 and '
+            'PairLogsLong: 1 MB parts, all inputs; code and MongoDB logs: the held-out 4 MB parts. Ratio is input / compressed '
+            'bytes (higher is better); zip and unzip are wall seconds for the whole part on one H100, model load excluded; in '
+            'parentheses the change from v10 (blue: better). Round trip: the unzipped bytes equal the input for both. ' + ho +
+            'Jobs 2664884-2664886.</caption>'
+            '<thead><tr><th>part</th><th>segment</th><th>v10 ratio</th><th>v11 ratio</th><th>v10 zip</th><th>v11 zip</th>'
+            f'<th>v10 unzip</th><th>v11 unzip</th><th>round trip</th></tr></thead><tbody>{rows}</tbody></table>')
+
+
+def tab_intv2(n_tab):
+    """The ilogs-int-v2 coder (E4's integer QAT arm, 18 layers) against v10 and its own float model, same job."""
+    V = _loadp("v11_intv2")
+    rows = ""
+    for part, name in PARTS[:2]:
+        ref = V.get((part, 8192, "v10_s0"))
+        if not ref:
+            continue
+        rr, zr, ur = _ratio(ref), ref["batch"]["zip_s"], ref["batch"]["unzip_s"]
+        for tag, what in (("v10_s0", "v10 (ilogs-lm-0.03h, FP8 KV)"), ("e4float_s0", "E4 int arm, float weights on v10&rsquo;s engine"),
+                          ("intv2_s0", "ilogs-int-v2, torch CDF"), ("intv2f_s0", "ilogs-int-v2, fused integer CDF")):
+            r = V.get((part, 8192, tag))
+            if not r:
+                continue
+            x, z, u = _ratio(r), r["batch"]["zip_s"], r["batch"]["unzip_s"]
+            cls = " class=ref" if tag == "v10_s0" else ""
+            dr = "" if tag == "v10_s0" else " " + _dd(x, rr, "{:+.2f}%")
+            dz = "" if tag == "v10_s0" else f" ({z / zr:.2f}x)"
+            du = "" if tag == "v10_s0" else f" ({u / ur:.2f}x)"
+            rows += (f"<tr{cls}><td>{name}</td><td>{what}</td><td>{x:.3f}{dr}</td><td>{z:.1f}{dz}</td><td>{u:.1f}{du}</td>"
+                     f"<td>{'yes' if r['batch']['roundtrip'] else '<b>no</b>'}</td></tr>")
+    if not rows:
+        return ""
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> The ilogs-int-v2 coder (<code>ilogs/engine_intv2_coder.py</code>: '
+            'int8 GEMMs with integer requantization, int8 K/V caches with rings for windowed layers, integer attention, an int16 '
+            'head and an integer CDF of total 2<sup>30</sup>) in EngineCoder, against v10 in the same job (shaded). Model: the integer '
+            'arm of E4 (v10 healed 2,000 steps with integer QAT, static scales from <code>ilogs/finetune/intv2_ref.py</code>); '
+            '&ldquo;float weights&rdquo; runs the same checkpoint before integer conversion on v10&rsquo;s FP8 engine. 1 MB parts, '
+            'all inputs, 8,192-token segments, no speculation. Ratio as input / compressed bytes with the change from v10; zip and '
+            'unzip in wall seconds with the multiple of v10&rsquo;s time (above 1 = slower). All integer runs are exact by '
+            'construction (no floating point in the model or the coder). Jobs 2665052 and 2665111, about 1.3 GPU-hours.</caption>'
+            '<thead><tr><th>part</th><th>coder</th><th>ratio</th><th>zip s</th><th>unzip s</th><th>round trip</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>')
+
+
+def _e9():
+    f = os.path.join(HO, "v11", "e9", "gate.json")
+    if not os.path.exists(f):
+        return ""
+    G = json.load(open(f))
+    names = dict(SETS + [("pairlogs_long", "PairLogsLong"), ("enwik8", "enwik8")])
+    return ", ".join(f"{names.get(r['set'], r['set'])} {r['pct8k']:+.1f}% / {r['pct32k']:+.1f}%" for r in G["rows"])
+
+
+def summary():
+    """One sentence for the report's summary box (empty until v11's benchmark exists)."""
+    V = _loadp("v11_full")
+    r, u = [], []
+    for part, _ in PARTS:
+        for S in (8192, 32768):
+            a, b = V.get((part, S, "v11ad3")), V.get((part, S, "v10ad3"))
+            if a and b:
+                r.append(_ratio(a) / _ratio(b)); u.append(b["batch"]["unzip_s"] / a["batch"]["unzip_s"])
+    if not r:
+        return ""
+    import numpy as np
+    gr, gu = 100 * (np.exp(np.log(r).mean()) - 1), 100 * (np.exp(np.log(u).mean()) - 1)
+    return (f"<b>ilogs-gpu-v11</b> (a 20-layer hybrid, ilogs-lm-0.04h) compresses {gr:+.1f}% better than v10 (geometric mean over "
+            f"{len(r)} part and segment pairs, <a href=\"#sec-10-3\">Sec. 10.3</a>) with unzip speed {gu:+.0f}%, and the integer "
+            "format ilogs-int-v2 now runs end to end with exact round trips at 1.16-1.22x v10&rsquo;s unzip time. ")
+
+
 def section(n0):
-    """HTML of Sec. 10.3; tables n0 .. n0 + 2."""
-    t_ia, t_gkv, t_dr = n0, n0 + 1, n0 + 2
+    """HTML of Sec. 10.3; tables n0 .. n0 + 4."""
+    t_v11, t_ia, t_iv, t_gkv, t_dr = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
     G = _load("v11_gkv")
     sp = lambda s, t: G[(s, "gkv8_s0")]["batch"]["unzip_s"] / G[(s, t)]["batch"]["unzip_s"] if (s, t) in G and (s, "gkv8_s0") in G else float("nan")  # noqa: E731
-    return f"""<h3 id=sec-10-3>10.3 Engine work toward v11</h3>
+    return f"""<h3 id=sec-10-3>10.3 ilogs-gpu-v11 and engine work toward v12</h3>
+<p><b>ilogs-gpu-v11</b> (<a href="#tab-{t_v11}">Table {t_v11}</a>) runs v10&rsquo;s engine and coder on ilogs-lm-0.04h: 20 of
+Qwen3-0.6B-Base&rsquo;s layers instead of 18, 4 global (stored 1, 6, 8, 14) and 16 with v10&rsquo;s window of 1,024 keys plus 4
+sinks, healed 12,000 steps on the multi-domain mix with Python source added to the code domain and FP8 K/V plus int8 weights
+trained in from 75% of the steps (finetune run s2_l20h, 2.5 node-hours). Its held-out bits are lower than v10&rsquo;s on every
+set, the gate (agent logs at least 1 point better, no set worse) passes, and the engine stays exact (0 rows differ between zip,
+plain unzip and verify). Two more layers cost some time per token.</p>
+{tab_v11(t_v11)}
 <p><b>Integer attention</b> (<a href="#tab-{t_ia}">Table {t_ia}</a>). The attention of the integer format ilogs-int-v2
 runs exactly on the H100&rsquo;s int8 tensor cores, with the same integers for zip and unzip tiles. With P from a lookup
 table it took twice the FP8 kernel&rsquo;s time, half of it in the table gather; P as a cubic in integer multiplies and shifts
 brings it to 1.09x the FP8 time at 8,192 and makes it faster than FP8 at 32,768. The finetune session measured this P
 definition at +0.02% to +0.06% bits on v9, the same as the table, and froze it into the int-v2 spec. Its quantization-aware
 training test (E4: int8 K/V, int8 GEMM inputs, q as two int8 halves) ends within 0.5% of the FP8 arm on every held-out set.
-The next step is the engine for a trained int-v2 checkpoint, checked against an int64 reference forward.</p>
+</p>
 {tab_iattn(t_ia)}
+<p><b>The ilogs-int-v2 coder</b> (<a href="#tab-{t_iv}">Table {t_iv}</a>). The whole forward of E4&rsquo;s integer arm now runs in
+CUDA (<code>ilogs/engine_intv2.py</code>, <code>ilogs/engine_intv2_fused.py</code>) and matches the int64 reference
+(<code>ilogs/finetune/intv2_ref.py</code>) on all 18 layers, the logits and the coding bounds of its test vector. Plugged into
+EngineCoder it zips and unzips with exact round trips, at a ratio 0.3% to 0.4% below the same model in float and 0.4% to 0.7%
+below v10. A fused integer CDF brought unzip from 1.30-1.36x to 1.16-1.22x v10&rsquo;s time; the remaining gap is the integer
+step itself (5.1 ms against 4.7 ms for 130 rows at 4,096 positions, most of it attention). The value of the format is that the
+same bits come out on any hardware with int8 and int32 arithmetic, which floating-point engines cannot promise across GPUs and
+Macs. Next: an int-v2 QAT heal of v11&rsquo;s model (about 1.5 node-hours), then the coder on Metal.</p>
+{tab_intv2(t_iv)}
 <p><b>Fewer KV heads in the global layers</b> (<a href="#tab-{t_gkv}">Table {t_gkv}</a>). In v10 the 4 global layers read most
 of the KV bytes of a long-context step. With their K/V pooled to 2 heads (a stand-in for timing), unzip is {sp(8192, "gkv2f_s0"):.2f}x faster at
 8,192-token segments and {sp(32768, "gkv2fc2048_s0"):.2f}x at 32,768 (1 head: {sp(8192, "gkv1f_s0"):.2f}x and {sp(32768, "gkv1fc2048_s0"):.2f}x), with exact
 round trips. Two engine fixes were needed for this: tiles cut to at most 32 rows used to send empty pieces through the whole
-context, and long segments need split-K attention because 1 or 2 KV heads leave too few programs. A 2,000-step heal of v10
-with 2 global KV heads (E9, same setup and data as E4&rsquo;s FP8 arm, which serves as control) tests the ratio cost; if it
-holds, the next heal combines it with integer QAT.</p>
+context, and long segments need split-K attention because 1 or 2 KV heads leave too few programs. The ratio cost is too
+high so far: a 2,000-step heal of v10 with 2 global KV heads from mean-pooled K/V (E9, 0.65 node-hours; control: E4&rsquo;s FP8
+arm with the same data) ends with more bits on every held-out set ({_e9()}; 8K / 32K), against a limit of +0.3% on agent logs.
+v11 keeps 8 KV heads; a longer heal or a better init (SVD of the K/V projections) would be needed to use this speed-up.</p>
 {tab_gkv(t_gkv)}
 <details class="more fail"><summary>Unsuccessful: better drafters without a model (voting gains at most 1% to 10% in simulation, nothing in the engine; <a href="#tab-{t_dr}">Table {t_dr}</a>)</summary>
 <p>A draft is accepted only if it equals the next tokens, so drafters can be compared on token streams alone. Drafting each
