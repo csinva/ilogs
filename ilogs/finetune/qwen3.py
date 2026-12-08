@@ -56,8 +56,8 @@ def set_qat(spec):
              one absmax / 127 scale per row
     ilogs-int-v3 additions (v14), on top of the spec above:
       h=int8 the LM head's input (the final RMSNorm output) as int8, one absmax / 127 scale per row
-      e=int8 | e=m63   the tied embedding as int8 rows (input lookup and LM head), one scale per token: free (absmax / 127), or
-             an integer multiplier m <= 63 of one power-of-two step (acc * m of the int8 head then fits int32). The
+      e=int8 | e=m63 | e=m255   the tied embedding as int8 rows (input lookup and LM head), one scale per token: free (absmax / 127), or
+             an integer multiplier m <= 63 (or 255) of one power-of-two step (with 63, acc * m of the int8 head fits int32). The
              embedding is frozen, so it is rounded once: embed_qat(model, kind) (train.py calls it at the start of a run
              whose --qat has e; merge_and_save stores the integers in model_int8.safetensors)
       n=s8, a=s8, d=s8   the RMSNorm outputs / the attention output / SiLU(gate) * up as int8 on a STATIC power-of-two step
@@ -70,7 +70,7 @@ def set_qat(spec):
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
     ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",),
-              h=("int8",), e=("int8", "m63"), n=("s8",), a=("s8",), d=("s8",))
+              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8",))
     assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
 
 
@@ -146,8 +146,9 @@ def embed_rows(W, kind):
     if kind == "int8":
         s = s.clamp(min=1e-12)
         return torch.round(d / s).clamp(-127, 127).to(torch.int8), s, None, None
-    e = math.ceil(math.log2(float(s.max()) / 63))
-    m = torch.ceil(s / 2.0 ** e).clamp(1, 63)
+    N = int(kind[1:])  # m63 / m255
+    e = math.ceil(math.log2(float(s.max()) / N))
+    m = torch.ceil(s / 2.0 ** e).clamp(1, N)
     s = m * 2.0 ** e
     return torch.round(d / s).clamp(-127, 127).to(torch.int8), s, m.to(torch.int32), e
 

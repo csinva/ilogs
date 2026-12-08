@@ -38,7 +38,8 @@ splits (prune_scan.domain_units: code, structured, syslog, multilingual and thre
   gk4        K / c of the global layers as int4 (one static step per layer, the one with the least squared error in calibration)
   ref        the same dense fp32 path with nothing quantized (the reference of every diff)
 Variants are '+' lists, e.g. k8+v8+q8+p12. One process scores several: ILOGS_INTFMT is a comma list consumed one per
---models entry, in order. ILOGS_INTFMT_EVERY=5 scores every 5th packed row (the same rows for every variant; bits per
+--models entry, in order. ILOGS_INTFMT_PREFIX=p1 calibrates on the token roots of
+the pruned vocabulary (p1_zip32 / p1_min / p1_min_tokonly; the model's own eos). ILOGS_INTFMT_EVERY=5 scores every 5th packed row (the same rows for every variant; bits per
 byte are then only comparable between variants of the same run, not with other results).
 
     ILOGS_INTFMT=ref,k8+v8 python -m ilogs.finetune.intfmt --models v9i_ref=<merged> v9i_k8v8=<merged> --main-only
@@ -85,8 +86,9 @@ def layer_forward(self, x, cos, sin, mask, rope32=None):
         if tag in fmt:
             return Q.quant(t, "int8")
         for suf in ("s", "m"):
-            if tag + suf in fmt:
-                return grid(t.float(), STATE["scales"][li][key + suf], 127).to(t.dtype)
+            if tag + suf in fmt:  # the checkpoint's own static steps (config ilogs_static_steps) when it has them
+                st = 2.0 ** self.steps[key] if suf == "s" and getattr(self, "steps", None) else STATE["scales"][li][key + suf]
+                return grid(t.float(), st, 127).to(t.dtype)
         return t
 
     q, k, v = self.qkv(r8(self.input_layernorm(x), "x8", "x1")).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
@@ -232,7 +234,7 @@ def install():
             layer._li = i
         if STATE["scales"] is None:
             STATE["fmt"] = set()
-            calibrate(m, device, 151643)
+            calibrate(m, device, int(m.config.get("eos_token_id", 151643)), prefix=os.environ.get("ILOGS_INTFMT_PREFIX", "qwen3"))
         STATE["fmt"] = set(VARIANTS[STATE["n"] % len(VARIANTS)].split("+")) - {"ref"}
         if "e8" in STATE["fmt"]:
             m.embed.data.copy_(Q.quant(m.embed.data, "int8"))
