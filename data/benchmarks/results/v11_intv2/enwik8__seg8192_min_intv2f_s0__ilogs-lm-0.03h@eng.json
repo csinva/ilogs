@@ -1,0 +1,172 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true,
+  "zip_rows": 2048
+ },
+ "tag": "intv2f_s0",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.03h",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.03h",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 8192,
+  "start": 151643,
+  "kv": "fp8",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,0,1024,1024,1024,1024/s4",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1,
+  "int": "v2"
+ },
+ "load_s": 2.2769999504089355,
+ "slurm_job": "2665111",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "a781f5a987e8c6a64bf0869ed698bb019a96f2f03a1d3dff54db87df89d56248",
+   "segments": 33,
+   "zipped": 105039,
+   "ratio": 9.517436380772855,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "07e1482a35a36686f039189dc26c0b9aebc028de72371ebd489ddaf3983b7dc7",
+   "segments": 34,
+   "zipped": 113560,
+   "ratio": 8.801814019020782,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "4e7f2d8c13cfb162db874de0c8048083bee1354ade69c24fb2401d3942f7fba6",
+   "segments": 33,
+   "zipped": 115457,
+   "ratio": 8.658920637120314,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "9ca2e13e15c0e1ee7c2161f56c6d94666a4c6a54d6b93b69bdbd39088f80a69c",
+   "segments": 33,
+   "zipped": 108604,
+   "ratio": 9.206668262679091,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "4850df0900753109124b4769fd54d5ae1603a434787431e1dfa4912e763e8bce",
+   "segments": 34,
+   "zipped": 112193,
+   "ratio": 8.911215494727836,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "10c0e3cfc896c59d70ab20af5afc73fb447ce1eb8917e8d03d47450db72da822",
+   "segments": 33,
+   "zipped": 112433,
+   "ratio": 8.883219339517757,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "aa2620a768bb4267d3b87aae1623e43c3003ab757d631b0b56ab30856285cd58",
+   "segments": 34,
+   "zipped": 108840,
+   "ratio": 9.183259830944506,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "ec0a26cc8c1792a1a2d4889c6caca28c7c20cb60ca4c500b338a9c234642c6f3",
+   "segments": 33,
+   "zipped": 112636,
+   "ratio": 8.878156184523599,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 267,
+  "zip_s": 28.11146640777588,
+  "unzip_s": 88.97835445404053,
+  "zip_tok_per_s": 76281.15050614532,
+  "unzip_tok_per_s": 24099.962436455506,
+  "zip_mfu": 0.09255549100846754,
+  "unzip_mfu": 0.029241612663040047,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 22.88358426094055,
+  "unzip_gpu_s": 88.29646229743958,
+  "unzip_steps": 8192,
+  "slots": 378
+ }
+}

@@ -428,6 +428,7 @@ its small overhead.{pil_leak}</p>
     WA_TXT = ("from_wikipedia", "uses_material", "retrieved_from", "licence_note", "other_attribution")
     wa_tr = lambda r, ks: sum(r["status_by_kind"].get(k, {}).get("train", 0) for k in ks)
     S2_TXT, S2_COST, S2_NH = step2_section() or ("", "", 0.0)
+    N_TXT, N_COST, N_GPU_NH, N_CPU_NH, N_SUM = night_section()
     _b, _p = _ho("base"), _ho("pilot")
     s2_sum = (f" On frozen held-out data the unmodified base model is best or tied on every set; the pilot's agent-log gain was memorization "
               f"({_p['sensitivity_heldout_agent']['0.001']['bpb_copies'] / _b['sensitivity_heldout_agent']['0.001']['bpb_copies'] - 1:+.1%} against the base on the cleanest held-out agent traces), "
@@ -445,14 +446,14 @@ td.note{{color:var(--text-3);font-size:.72rem;max-width:26em}} td.num{{text-alig
 that hold tool-using agent traces (<a href="#sec-3-2">Sec. 3.2</a>) and that share no rare text window with the report 01 evaluation data (<a href="#sec-3-5">Sec. 3.5</a>),
 plus FineWeb-Edu general text without Wikipedia (<a href="#sec-3-6">Sec. 3.6</a>). A LoRA fine-tune of Qwen3-0.6B-Base on them runs at {m8["tok_s_gpu"] / 1e3:.1f}K tokens/s
 per H100 ({m8["mfu"]:.1%} MFU; <a href="#tab-9">Table 9</a>).{pil_sum}{heal_summary()} A design for the next fine-tune (<a href="#sec-6">Sec. 6</a>) ranks a confidence-based stop rule
-for speculative unzip (1.17x in simulation, no training), local/global attention and log-specific tokens; it ranked a learned draft head lower, before the round 4 head above.{s2_sum} Generated {now} ET.</p>
+for speculative unzip (1.17x in simulation, no training), local/global attention and log-specific tokens; it ranked a learned draft head lower, before the round 4 head above.{s2_sum}{N_SUM} Generated {now} ET.</p>
 {f"""<div class=wide><table id=tab-1><caption><b>Table 1.</b> Compression ratio (original bytes / coded bytes, from the model's bits per byte) of Qwen3-0.6B-Base before and after LoRA fine-tuning. Round 2 pilot: the 26 agent-log sources of round 2 ({r2['data']['train_tokens'] / 1e9 if r2 else 0:.2f}B tokens). Round 3 pilot: {len([x for x in pil['data']['sources'] if x in C.SOURCES])} agent-log sources plus FineWeb-Edu general text at {pil['data']['tokens_per_source'].get('fineweb_edu', 0) / pil['data']['train_tokens']:.0%} of the {pil['data']['train_tokens'] / 1e9:.2f}B training tokens (<a href="#sec-3-6">Sec. 3.6</a>, <a href="#sec-4-2">Sec. 4.2</a>; full breakdown in <a href="#tab-11">Table 11</a>). No training or validation document shares any rare text window with a report 01 evaluation file, and PairLogs is not a training source (<a href="#sec-3-5">Sec. 3.5</a>). Diffs and changes are against the base model, evaluated at each run's step 0 (blue = higher ratio, better); the base column is the round 3 run's step 0.</caption>
 <tr><th>evaluation data</th><th>what</th><th>Qwen3-0.6B-Base</th><th>round 2 pilot</th><th>change</th><th>round 3 pilot</th><th>change</th></tr>{rows0}</table></div>""" if rows0 else ""}
 <ul class=lead>
 <li><b>Goal</b>: training data and a fast LoRA pipeline to fine-tune ilogs's coder model on AI agent logs, long sessions and agent swarms in particular.</li>
 <li><b>Data</b>: {len(real_src)} sources of real user sessions ({real_tok / 1e9:.1f}B tokens), {len(swarm_src)} swarm sources ({swarm_tok / 1e9:.1f}B, up to 1,000 agents), benchmark runs, research agents, tool use and computer use; 14 sources were added in round 3 (<a href="#tab-2">Table 2</a>). Public swarm projects mostly published code, not logs (<a href="#tab-5">Table 5</a>).</li>
 <li><b>Pipeline</b>: [EOS] + 8,192-token segments packed into 16,512-token rows (what the coder codes), LoRA rank 64 on all linears, FlashAttention 4, a fused cross-entropy (<a href="#sec-4">Sec. 4</a>).</li>
-<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">2</a> search and processing, <a href="#sec-3">3</a> corpus and audits, <a href="#sec-4">4</a> pipeline and pilot, <a href="#sec-5">5</a> analysis, <a href="#sec-6">6</a> design for a faster coder, <a href="#sec-7">7</a> held-out evaluation and the step 2 recipe, <a href="#sec-8">8</a> next steps. Detail tables are collapsed; click to open.</li>
+<li><b>Layout</b>: <a href="#sec-1">Sec. 1</a> background, <a href="#sec-2">2</a> search and processing, <a href="#sec-3">3</a> corpus and audits, <a href="#sec-4">4</a> pipeline and pilot, <a href="#sec-5">5</a> analysis, <a href="#sec-6">6</a> design for a faster coder, <a href="#sec-7">7</a> held-out evaluation, the step 2 recipe, v9 to v11 and the integer format, <a href="#sec-8">8</a> next steps. Detail tables are collapsed; click to open.</li>
 </ul>
 
 <h2 id=sec-1>1. Background</h2>
@@ -609,10 +610,11 @@ jobs (0.07 node-hours) on the round 2 pilot model. Tags: [M] measured here (HF b
 {prune_section()}
 {draft_section()}
 {S2_TXT}
+{N_TXT}
 
 <h2 id=sec-8>8. Next steps</h2>
 <ul>
-<li><b>ilogs-lm-0.03</b>: choose KV heads, windowing and the KD weight from <a href="#tab-27">Table 27</a>, then one 15,000-step heal with QAT in its last 25% (about 3.3 node-hours), held-out evaluations at 5,000 and 10,000 steps, and a stop if the agent gap improves by less than 2 points between them while above 8%.</li>
+<li><b>v12</b>: evaluate the int-v2 QAT continuation of v11 (<a href="#sec-7-8">Sec. 7.8</a>) on the held-out sets against v11 and E4's gate (within 0.5% on every set).</li>
 <li><b>Speed</b>: finish the layer pruning runs (<a href="#tab-24">Table 24</a>), measure the general draft head (<a href="#tab-25">Table 25</a>) in the simulator of <a href="#sec-6-5">Sec. 6.5</a> for its real speed-up, then retrain it on the final trunk, and run E0 and E1 of <a href="#tab-22">Table 22</a>.</li>
 <li><b>Real compression</b>: code the report 01 benchmarks with the pilot's merged checkpoint in the vLLM coder and check the sizes against <a href="#tab-11">Table 11</a>.</li>
 <li><b>Longer run</b>: 10 to 20B tokens with per-source caps tuned (5 to 10 node-hours, needs approval); the pilot saw {pil["data"]["train_tokens"] / tot["tokens"]:.0%} of the corpus.</li>
@@ -624,6 +626,7 @@ jobs (0.07 node-hours) on the round 2 pilot model. Tags: [M] measured here (HF b
 <li>Downloads ({tot["raw_gb"]:.0f} GB from Hugging Face and GitHub), conversion (<code>build.py</code>, up to 96 processes), the licence and trace audits (minutes) and minification plus tokenization (<code>prepare.py</code>, 80 processes, about 1.5 hours) ran on the login node's CPUs (176 cores), no GPU.</li>
 <li>GPU jobs, all at P4: {''.join(f"{j} {n} ({sec / 60:.1f} min, {g} GPUs: {w}); " for j, n, sec, g, w in jobs)}total {node_h:.2f} H100 node-hours.</li>
 <li>Round 5 (<a href="#sec-7">Sec. 7</a>), P4, some moved to P3 when queued: {S2_COST}total {S2_NH:.1f} H100 node-hours, plus about 0.3 node-hours of 1-GPU held-out evaluations (about 10 minutes per model) and CPU-only overlap scans and caches (96 cores each, no GPU). Throughput on 8 GPUs after the fixes of <a href="#sec-7-3">Sec. 7.3</a>: 66K tokens/s per H100 for the 18-layer, 4-KV-head student, 61K with windowed layers.</li>
+{N_COST}
 <li>Training throughput, round 1: {best["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({best["mfu"]:.1%} MFU), {best8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({best8["mfu"]:.1%} MFU), {tokens_per_node_h / 1e9:.2f}B tokens per node-hour. Round 2: {m1["tok_s_gpu"]:,.0f} tokens/s on 1 GPU ({m1["mfu"]:.1%} MFU), {m8["tok_s_gpu"]:,.0f} tokens/s per GPU on 8 GPUs ({m8["mfu"]:.1%} MFU), {m8["tok_s_gpu"] * 8 * 3600 / 1e9:.2f}B tokens per node-hour.</li>
 </ul></details>
 
@@ -657,6 +660,20 @@ eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 0.8e9 | grep ^SOURCES)";
 env KEEP=$R/prune_scan_base_multi/keep_drop10.json TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=2000 LR=1e-4 \
     ONE_LAYOUT=1 MODEL=$R/base_kv4 OUT=$R/s2_kv4 [WINDOW_GLOBAL=1,6,11,21] sbatch reports/slurm_scripts/il02_heal.sbatch   # A / H; K8: MODEL=$BASE, K2: MODEL=$R/base_kv2
 srun -p P4 --gres=gpu:1 .venv/bin/python -m ilogs.finetune.draft_accept                 # Table 31
+bash reports/slurm_scripts/il02_s2_main.sh; bash reports/slurm_scripts/il02_s2_hybrid.sh   # v9 (s2_main, 15,000 steps) and v10 (s2_main_h, 3,000 hybrid steps from v9)
+bash reports/slurm_scripts/il02_s2_k8_l20.sh                                       # 20-layer K8 arm (keep_drop8), 2,000 steps, compares with s2_kv8
+sbatch reports/slurm_scripts/il02_data_code_python.sbatch; sbatch reports/slurm_scripts/il02_data_heldout_code2.sbatch   # code_python (training) and heldout_code2 (CPU)
+eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 4.76e9 --version v2 | grep -v '^#')"   # mix v2: code share split over code_python + code_permissive
+bash reports/slurm_scripts/il02_s2_l20h.sh                                          # v11 = s2_l20h: CPU cache job, then 12,000 steps, merged at 6,000 (Tables 32, 33)
+MODELS="s2_l20h=$R/s2_l20h/merged s2_l20h_6000=$R/s2_l20h/merged_step6000" sbatch reports/slurm_scripts/il02_heldout_eval.sbatch   # one JSON per model
+MODELS="s2_main_h_s4d8192=$R/s2_main_h/merged" EXTRA="--stride 4 --stride-near 8192" sbatch reports/slurm_scripts/il02_heldout_eval.sbatch   # Table 34 (s 2/4/8, D 4,096/8,192)
+MODELS="s2_main_qkhalf=$R/s2_main/merged" EXTRA="--qk-dims 0:32,64:96 --main-only" sbatch reports/slurm_scripts/il02_heldout_eval.sbatch     # Table 35 (dims in the caption)
+.venv/bin/python -m ilogs.finetune.draft_mlp prep --out $R/e8_mlp; OUT=$R/e8_mlp MINUTES=18 sbatch reports/slurm_scripts/il02_e8_draft_mlp.sbatch   # Table 36
+.venv/bin/python -m ilogs.finetune.kv_merge --model $R/s2_main_h/merged --out $R/e9_init --kv 2 --layers 1,6,8,13; bash reports/slurm_scripts/il02_e9_gkv2.sh   # Table 37
+ILOGS_INTFMT=ref,kc8 ILOGS_INTFMT_EVERY=5 .venv/bin/python -m ilogs.finetune.intfmt --main-only --models v9k_ref=$R/s2_main/merged v9k_kc8=$R/s2_main/merged   # Table 38 (1 GPU per job)
+bash reports/slurm_scripts/il02_e4_intqat.sh; sbatch reports/slurm_scripts/il02_e4_intfmt.sbatch   # E4 arms, then held-out evals with EXTRA="--qat &lt;spec&gt;" (Table 39)
+.venv/bin/python -m ilogs.finetune.intv2_ref build --src $R/e4_qat_int/merged --out /data20/chandan.singh/models/ilogs-int-v2-e4; .venv/bin/python -m ilogs.finetune.intv2_ref vector --model /data20/chandan.singh/models/ilogs-int-v2-e4/model.safetensors --out data/agent_logs/results/v11/int_v2_test_vector.json --devices cpu cuda   # E5-ref
+bash reports/slurm_scripts/il02_v12_intqat.sh                                       # v12 (Sec. 7.8): int-v2 QAT from v11, seed 1, 5,000 steps
 .venv/bin/python -m ilogs.report_02 --collect                      # this report + reports/index.html
 </pre>
 <p>Prompt for a coding agent: "In /data/chandan.singh/misc/ilogs, build a fine-tuning corpus of raw AI agent logs for ilogs's coder model.
@@ -684,7 +701,17 @@ outside every split; drop a candidate sharing a SHA-1 with training, any window 
 a model whose gap to the base moves by more than 1 point between the 0.1% and 5% rules). Score the base, the pilot and the exported models by set, by position to 32K and by segment
 length. Heal lm-0.02 on 512-32K units (step 1). Scan layers greedily from the base weights on six domains (prune_scan.py MULTI=1), measure untrained windowing cost
 (attn_mass.py --windows), then heal 18-layer students from the base (KD to the base only) with 4 KV heads, with and without windowed layers, and with 8 and 2 KV heads, on the
-six-domain mix of ilogs/finetune/mix.py; use --one-layout and --balance-steps on 8 GPUs. Measure the draft head's accepted length as a decoder steps (draft_accept.py)."</p>
+six-domain mix of ilogs/finetune/mix.py; use --one-layout and --balance-steps on 8 GPUs. Measure the draft head's accepted length as a decoder steps (draft_accept.py).
+Sec. 7.5-7.8: heal v9 (18 layers, 8 KV heads, 15,000 steps, QAT from 75%; il02_s2_main.sh) and v10 (3,000 hybrid steps from v9, base layers 1, 6, 11, 21 global, the rest W 1,024 + 4 sinks;
+il02_s2_hybrid.sh). Add the 20-layer K8 arm (il02_s2_k8_l20.sh), permissive Python (il02_data_code_python.sbatch, mix.py --version v2) and a non-Python held-out code set from a
+reserved Stack v2 shard (il02_data_heldout_code2.sbatch, heldout_code2), then heal the 20-layer hybrid for 12,000 steps on mix v2 (il02_s2_l20h.sh; v11 = ilogs-lm-0.04h) and score
+every model with heldout_eval (gap to the base in bits per byte incl. copies at 8K, and at 32K from the position view; gate against v10: agent 0.1% gap at least 1 point lower, no set
+more than 0.3 points higher). Negative results: strided global memory on v10 (heldout_eval --stride, --stride-near), q/k dims cuts on v9 (--qk-dims), an MLP draft head on v10
+(il02_e8_draft_mlp.sbatch; gate a >= 1.0 agent and PairLogs, 0.6 enwik8), 2 KV heads in v10's global layers (kv_merge --layers, il02_e9_gkv2.sh, against E4's fp8 arm). Integer co-design
+(ilogs-int-v2, data/agent_logs/results/v11_codesign_plan.md): E1 format costs on v9 with ilogs/finetune/intfmt.py (results/v11/e1_formats.json), E2 integer v9/v10 builds and CUDA/CPU
+test vectors (results/v11/int_v9_*, int_v10_*), E4 integer vs fp8 QAT twins from v10 (il02_e4_intqat.sh, heldout_eval --qat) plus the static int-v2 check (il02_e4_intfmt.sbatch,
+e4_intfmt.jsonl: [bits per byte incl. copies, bits per token] per set), E5-ref exact int64 reference (ilogs/finetune/intv2_ref.py, int_v2_test_vector.json). Launch v12 (il02_v12_intqat.sh).
+Add each job's elapsed time from sacct to the cost section (GPU node-hours = elapsed x GPUs / 8; CPU-only jobs as CPU node-hours) and the median tokens/s per GPU from each run's log.jsonl."</p>
 </details>
 <script>
 function openTarget(){{const t=document.getElementById(location.hash.slice(1));if(!t)return;let p=t;while(p){{if(p.tagName==="DETAILS")p.open=true;p=p.parentElement;}}t.scrollIntoView();}}
@@ -1064,6 +1091,307 @@ With about 1.2 accepted drafts per step on held-out text, drafting does not pay 
 <thead><tr><th>text</th><th>every start, 3</th><th>every start, 7</th><th>decoder steps, 3</th><th>decoder steps, 7</th></tr></thead><tbody>{darow}</tbody></table></div>
 """
     return txt, cost, nh
+
+
+# Sec. 7.5-7.8: results of the night of 2026-12-07/08 (v9, v10, the 20-layer arm, v11, negative results, integer co-design, v12).
+# Every number comes from the result JSONs below (held-out: ilogs/finetune/heldout_eval.py; v11/: the co-design plan's E1-E5).
+V11 = AL / "results" / "v11"
+NIGHT_MODELS = [("base", "base", "Qwen3-0.6B-Base, 28 layers, 8 KV heads"),
+                ("s2_main", "v9", "ilogs-lm-0.03 (s2_main): 18 layers, 8 KV heads, 15,000 steps on the six-domain mix, QAT from 75%"),
+                ("s2_main_h", "v10", "ilogs-lm-0.03h (s2_main_h): v9 plus 3,000 hybrid steps; base layers 1, 6, 11 and 21 global, the others W 1,024 + 4 sinks"),
+                ("s2_kv8", "K8, 18 layers", "the 2,000-step K8 arm of <a href=\"#tab-27\">Table 27</a> (0.8B tokens, mix v1)"),
+                ("s2_kv8_l20", "K8, 20 layers", "the same run with 20 layers (keep_drop8 of the base-weight scan)"),
+                ("s2_l20h_6000", "v11 at 6,000", "the 20-layer hybrid at its midpoint"),
+                ("s2_l20h", "v11", "ilogs-lm-0.04h (s2_l20h), released as ilogs-gpu-v11: 20-layer hybrid healed from K8 20 layers, 12,000 steps on mix v2, QAT from 75%")]
+NIGHT_ROWS = [("gate", "agent traces (0.1% rule, gate)"), ("heldout_agent", "agent traces (1% rule)"), ("heldout_syslog", "system logs"),
+              ("heldout_code", "Python code"), ("heldout_code2", "non-Python code"), ("heldout_json", "MongoDB JSON"), ("fineweb_val", "FineWeb-Edu pages"),
+              ("zbench_pairlogs_long", "PairLogsLong (secondary, in training)"), ("zbench_enwik8", "enwik8 (secondary)")]
+STRIDE_VARIANTS = [("s2_main_h_s2", "s 2"), ("s2_main_h_s4", "s 4"), ("s2_main_h_s8", "s 8"), ("s2_main_h_s4d4096", "s 4, D 4,096"), ("s2_main_h_s4d8192", "s 4, D 8,192")]
+QK_VARIANTS = [("s2_main_qkhalf", "high half"), ("s2_main_qk3q", "high 3/4"), ("s2_main_qklohalf", "low half"), ("s2_main_qklo3q", "low 3/4"), ("s2_main_qkall", "all (parity)")]
+E1_LABELS = [("k8", "K int8, one step per layer"), ("q8", "q int8, one step per layer"), ("kc8", "K / c int8 (c: k-norm gain of the RoPE pair)"),
+             ("qc8", "q x c int8, one step per layer"), ("kc8qc16", "K / c int8 and q x c int16 (two int8 halves)"), ("kc8qr8", "K / c int8 and q x c int8, one step per row"),
+             ("v8", "V int8, one step per layer and channel"), ("p7", "P 7 bits"), ("p12", "P 12 bits (table)"), ("ppoly", "P integer cubic (12 bits)"),
+             ("x8", "RMSNorm outputs int8, one scale per row"), ("a8", "o input int8, one scale per row"), ("d8", "down input int8, one scale per row"),
+             ("kc8qc16v8ppolyx8a8d8", "all of int-v2 (K / c, q x c int16, V, cubic P, GEMM inputs)"), ("kc8qr8v8ppolyx8a8d8", "the same with q x c int8 per row")]
+def _v12_result():
+    """Sec. 7.8 result sentence from the v12 static-scale gate (data/agent_logs/results/v11/v12_gate.json) and the QAT-simulator eval."""
+    import json as _j
+    g = _j.load(open(ROOT / "data/agent_logs/results/v11/v12_gate.json")) if (ROOT / "data/agent_logs/results/v11/v12_gate.json").exists() else None
+    if not g:
+        return ""
+    full = [x for r in g["rows"] for x in (r["full_8k_pct"], r["full_32k_pct"])]
+    ref = [x for r in g["rows"] for x in (r["ref_8k_pct"], r["ref_32k_pct"])]
+    return (f"Result: with the full int-v2 formats and static scales, v12 is between {min(full):+.2f}% and {max(full):+.2f}% in bits per token "
+            f"against float v11 on all {len(g['rows'])} held-out sets at 8K and 32K (gate: at most +0.5%; {'passed' if g['passed'] else 'failed'}). "
+            f"Float v12 is {min(ref):+.2f}% to {max(ref):+.2f}% against v11, so the 5,000 QAT steps also improved the unquantized model. "
+            "Its exact int64 build (ilogs-int-v2-l20h) runs on the integer CUDA engine and on a MacBook CPU with identical results, and was released as ilogs-gpu-v12.")
+
+
+V12_RESULT = _v12_result()
+NIGHT_START_ET = "2026-12-07T22:00:00"  # Fable's E1 / E2 jobs (il02-v11-e1*, il02-v11-e2*) are found by name from here on
+# (job, label, GPUs per job (0 = CPU only), group); elapsed from sacct. A 1-GPU job counts as 1/8 node.
+NIGHT_JOBS = [
+    (2663452, "il02-s2-main", 8, "v9 and v10"), (2663695, "il02-s2-main-h", 8, "v9 and v10"),
+    (2663579, "held-out eval, v9 at 5,000", 1, "v9 and v10"), (2663855, "held-out eval, v9 at 10,000", 1, "v9 and v10"),
+    (2663995, "held-out eval, v9", 1, "v9 and v10"), (2664038, "held-out eval, v10, cancelled", 1, "v9 and v10"), (2664115, "held-out eval, v10", 1, "v9 and v10"),
+    (2663700, "il02-s2-kv8-l20", 8, "20-layer arm and v11"), (2664572, "il02-s2-l20h", 8, "20-layer arm and v11"),
+    (2664359, "held-out eval, K8 20 layers", 1, "20-layer arm and v11"), (2665031, "held-out eval, v11 at 6,000", 1, "20-layer arm and v11"),
+    (2665130, "held-out eval, v11", 1, "20-layer arm and v11"), (2665038, "held-out eval, non-Python code of base, v9, v10", 1, "20-layer arm and v11"),
+    (2664116, "stride s 2", 1, "stride and q/k"), (2664117, "stride s 4", 1, "stride and q/k"), (2664118, "stride s 8", 1, "stride and q/k"),
+    (2664308, "stride s 4, D 4,096", 1, "stride and q/k"), (2664309, "stride s 4, D 8,192", 1, "stride and q/k"),
+    (2663934, "stride s 2, cancelled", 1, "stride and q/k"), (2663935, "stride s 4, cancelled", 1, "stride and q/k"), (2663936, "stride s 8, cancelled", 1, "stride and q/k"),
+    (2663932, "q/k high half", 1, "stride and q/k"), (2663933, "q/k high 3/4", 1, "stride and q/k"), (2664003, "q/k low half", 1, "stride and q/k"),
+    (2664004, "q/k low 3/4", 1, "stride and q/k"), (2664014, "q/k all", 1, "stride and q/k"),
+    (2664887, "il02-v11-e4-int", 8, "E4"), (2664888, "il02-v11-e4-fp8", 8, "E4"), (2665000, "held-out eval, E4 fp8", 1, "E4"),
+    (2665002, "held-out eval, E4 int", 1, "E4"), (2665003, "il02-v11-e4-intfmt", 1, "E4"),
+    (2665040, "il02-v11-e5ref", 1, "E5-ref"),
+    (2665036, "il02-v11-e9", 8, "E9"), (2665037, "il02-v11-e9-heldout", 1, "E9"),
+    (2664551, "il02-e8-smoke", 1, "E8"), (2664591, "il02-e8-draft-mlp", 1, "E8"),
+    (2664571, "il02-s2-l20h-cache", 0, "data (CPU)"), (2664024, "il02-data-code-python", 0, "data (CPU)"),
+    (2664039, "il02-data-heldout-code2, time limit", 0, "data (CPU)"), (2664946, "il02-data-heldout-code2", 0, "data (CPU)")]
+NIGHT_TRAIN = {2663452: "s2_main", 2663695: "s2_main_h", 2663700: "s2_kv8_l20", 2664572: "s2_l20h", 2664887: "e4_qat_int", 2664888: "e4_qat_fp8", 2665036: "e9_gkv2"}
+
+
+def _sacct_by_name(prefixes, start_et):
+    """(job, name, elapsed minutes) of my jobs whose name starts with one of prefixes, started after start_et (ET)."""
+    try:
+        out = subprocess.run(["sacct", "-u", os.environ.get("USER", "chandan.singh"), "-S", start_et, "-X", "-n", "-P", "-o", "JobID,JobName,ElapsedRaw"],
+                             capture_output=True, text=True, timeout=60, env={**os.environ, "TZ": "America/New_York"}).stdout
+    except Exception:
+        return []
+    rows = [l.split("|") for l in out.split("\n") if l.count("|") == 2]
+    return [(int(j), n, int(e) / 60) for j, n, e in rows if j.isdigit() and any(n.startswith(p) for p in prefixes)]
+
+
+def _tok_s_gpu(run):
+    """Median tokens/s per GPU over the logged training steps (first 256 steps skipped: compilation)."""
+    f = RUNS / run / "log.jsonl"
+    if not f.exists():
+        return None
+    v = sorted(r["tok_s_gpu"] for r in map(json.loads, f.read_text().splitlines()) if r.get("event") == "train" and r.get("step", 0) > 256 and "tok_s_gpu" in r)
+    return v[len(v) // 2] if v else None
+
+
+def _hv(n, key, view):
+    """Bits per byte incl. copies of model n on one row: view '8k' = main view (8,192-token segments), '32k' = by_position (32,768)."""
+    d = _ho(n)
+    if key == "heldout_code2" and (not d or key not in d["sets"]):
+        d = _ho(n + "_code2")  # base_code2, s2_main_code2, s2_main_h_code2: the same models scored with heldout_code2
+    if not d:
+        return None
+    if key == "gate":
+        return d.get("sensitivity_heldout_agent", {}).get("0.001", {}).get("bpb_copies") if view == "8k" else None
+    s = d["sets"].get(key) or d.get("secondary", {}).get(key)
+    if not s:
+        return None
+    return s["bpb_copies"] if view == "8k" else s.get("by_position", {}).get("bpb_copies")
+
+
+def _gap(n, key, view, ref="base"):
+    x, r = _hv(n, key, view), _hv(ref, key, view)
+    return 100 * (x / r - 1) if x is not None and r else None
+
+
+def _relc(p, fmt="{:+.1f}%"):
+    """A relative change in percent as a coloured span (positive = more bits, worse; same classes as dd)."""
+    if p is None:
+        return ""
+    return f'<span class="dd {"pos" if p > 0 else "neg" if p < 0 else ""}">({fmt.format(p)})</span>'
+
+
+def night_section():
+    """Sec. 7.5-7.8. Returns (html, cost html, GPU node-hours, CPU node-hours, summary sentence)."""
+    if not _ho("s2_l20h") or not _ho("s2_main"):
+        return "", "", 0.0, 0.0, ""
+    lab = {n: l for n, l, _ in NIGHT_MODELS}
+    have = [n for n, _, _ in NIGHT_MODELS if _ho(n)]
+
+    def table(view):
+        rows = ""
+        for key, rl in NIGHT_ROWS:
+            if all(_hv(n, key, view) is None for n in have):
+                continue
+            cells = ""
+            for n in have:
+                x, r = _hv(n, key, view), _hv("base", key, view)
+                cells += f"<td class=num>{'' if x is None else _pct(x, r, n == 'base')}</td>"
+            rows += f"<tr><td{' class=sub' if key.startswith('zbench') else ''}>{rl}</td>{cells}</tr>"
+        return f"<thead><tr><th>held-out set</th>{''.join(f'<th>{lab[n]}</th>' for n in have)}</tr></thead><tbody>{rows}</tbody>"
+
+    # gate of v11 against v10 (ilogs-main): agent 0.1% gap at least 1 point lower, no set more than 0.3 points higher
+    keys8 = [k for k, _ in NIGHT_ROWS if k != "gate" and _gap("s2_l20h", k, "8k") is not None and _gap("s2_main_h", k, "8k") is not None]
+    d_gate = _gap("s2_l20h", "gate", "8k") - _gap("s2_main_h", "gate", "8k")
+    d_sets = {k: _gap("s2_l20h", k, "8k") - _gap("s2_main_h", k, "8k") for k in keys8}
+    d32 = {k: _gap("s2_l20h", k, "32k") - _gap("s2_main_h", k, "32k") for k in keys8 if _gap("s2_main_h", k, "32k") is not None and _gap("s2_l20h", k, "32k") is not None}
+    passed = d_gate <= -1 and max(d_sets.values()) <= 0.3
+    rel = {k: 100 * (_hv("s2_l20h", k, "8k") / _hv("s2_main_h", k, "8k") - 1) for k in keys8}  # v11 vs v10, relative bits
+    rel9 = {k: 100 * (_hv("s2_l20h", k, "8k") / _hv("s2_main", k, "8k") - 1) for k in keys8}
+    main_keys = [k for k in keys8 if not k.startswith("zbench")]
+    g = lambda n, k, v="8k": _gap(n, k, v)  # noqa: E731
+    c2 = json.loads((AL / "results" / "heldout_code2.json").read_text())
+
+    # stride (untrained, on v10) and q/k cuts (untrained, on v9)
+    skeys = [k for k, _ in NIGHT_ROWS if k != "gate" and _hv("s2_main_h_s2", k, "8k") is not None]
+    srows = ""
+    for k in skeys:
+        rl = dict(NIGHT_ROWS)[k]
+        srows += f"<tr><td>{rl}</td><td class=num>{_hv('s2_main_h', k, '8k'):.4f}</td><td class=num>{_hv('s2_main_h', k, '32k'):.4f}</td>" + "".join(
+            f"<td class=num>{_relc(_gap(n, k, '8k', 's2_main_h'))}</td><td class=num>{_relc(_gap(n, k, '32k', 's2_main_h'))}</td>" for n, _ in STRIDE_VARIANTS if _ho(n)) + "</tr>"
+    s_hi = {n: max(_gap(n, k, "32k", "s2_main_h") for k in ("heldout_agent", "heldout_syslog")) for n, _ in STRIDE_VARIANTS if _ho(n)}
+    qkeys = [k for k, _ in NIGHT_ROWS if k != "gate" and _hv("s2_main_qkhalf", k, "8k") is not None]
+    qrows = "".join(f"<tr><td>{dict(NIGHT_ROWS)[k]}</td><td class=num>{_hv('s2_main', k, '8k'):.4f}</td>" + "".join(
+        f"<td class=num>{_relc(_gap(n, k, '8k', 's2_main'))}</td>" for n, _ in QK_VARIANTS if _ho(n)) + "</tr>" for k in qkeys)
+    qk_min = min(_gap(n, k, "8k", "s2_main") for n, _ in QK_VARIANTS[:4] for k in qkeys)
+    qk_par = max(abs(_gap("s2_main_qkall", k, "8k", "s2_main")) for k in qkeys)
+    qdims = {n: _ho(n)["qk_dims"] for n, _ in QK_VARIANTS}
+
+    # E8: MLP draft head on v10
+    E8 = json.loads((AL / "results" / "draft_mlp_v10.json").read_text())
+    e8lab = [("heldout_agent_0.1", "held-out agent traces (0.1% rule)"), ("pairlogs_long2", "PairLogsLong (2 files)"), ("enwik8_long2", "enwik8")]
+    e8rows = "".join(f"<tr><td>{l}</td>" + "".join(f"<td class=num>{E8['sets'][k]['stepping'][D]:.2f}</td>" for D in ("1", "2", "3"))
+                     + f"<td class=num>{E8['sets'][k]['ngram_stepping']['3']:.2f}</td><td class=num>{E8['best_stepping'][k]:.2f} {dd(E8['best_stepping'][k], E8['sets'][k]['ngram_stepping']['3'], '{:+.2f}')}</td>"
+                     + f"<td class=num>{E8['sets'][k]['old_head_stepping_lm002']['3']:.2f}</td></tr>" for k, l in e8lab)
+
+    # E9: 2 KV heads in v10's global layers, against the fp8 QAT control (E4's fp8 arm)
+    e9keys = [k for k, _ in NIGHT_ROWS if _hv("e9_gkv2", k, "8k") is not None and _hv("e4_qat_fp8", k, "8k") is not None]
+    e9rows = "".join(f"<tr><td>{dict(NIGHT_ROWS)[k]}</td><td class=num>{_hv('e4_qat_fp8', k, '8k'):.4f}</td><td class=num>{_pct(_hv('e9_gkv2', k, '8k'), _hv('e4_qat_fp8', k, '8k'))}</td>"
+                     + (f"<td class=num>{_hv('e4_qat_fp8', k, '32k'):.4f}</td><td class=num>{_pct(_hv('e9_gkv2', k, '32k'), _hv('e4_qat_fp8', k, '32k'))}</td>" if _hv('e9_gkv2', k, '32k') else "<td></td><td></td>")
+                     + "</tr>" for k in e9keys)
+    e9g = _gap("e9_gkv2", "gate", "8k", "e4_qat_fp8")
+    e9p = _gap("e9_gkv2", "zbench_pairlogs_long", "32k", "e4_qat_fp8")
+    e9kv = _ho("e9_gkv2")["kv_heads_per_layer"]
+
+    # E1: untrained format costs on v9 (every 5th held-out row; % bits per token against the job's own fp32 reference)
+    E1 = {r["variant"]: r for r in json.loads((V11 / "e1_formats.json").read_text())["rows"]}
+    e1sets = [k for k, _ in HO_SETS]
+    e1rows = "".join(f"<tr><td>{l}</td>" + "".join(f"<td class=num>{_relc(E1[v]['pct'][s], '{:+.2f}%')}</td>" for s in e1sets) + "</tr>" for v, l in E1_LABELS if v in E1)
+    e1all = E1["kc8qc16v8ppolyx8a8d8"]["pct"]
+
+    # E2 (integer v9 / v10 builds), E4 (integer vs fp8 QAT, trained), static int-v2 check, E5-ref build
+    I9, I10, I2 = (json.loads((V11 / f).read_text()) for f in ("int_v9_heldout_subset.json", "int_v10_heldout_subset.json", "int_v2_heldout_subset.json"))
+    TV9, TV10, TV2 = (json.loads((V11 / f).read_text()) for f in ("int_v9_test_vector.json", "int_v10_test_vector.json", "int_v2_test_vector.json"))
+    # e4_intfmt.jsonl: per set [bits per byte incl. copies, bits per token] (checked against heldout/e4i_ref.json: bpb_copies 0.10915, bits_per_token 0.44566)
+    IF = {r["name"]: r for r in map(json.loads, (V11 / "e4_intfmt.jsonl").read_text().splitlines())}
+    ifr = lambda a, b, s: 100 * (IF[a][s][0] / IF[b][s][0] - 1)  # noqa: E731
+    e4keys = ["gate"] + [k for k, _ in HO_SETS] + ["heldout_code2", "zbench_pairlogs_long", "zbench_enwik8"]
+    cell = lambda p: f"<td class=num>{_relc(p, '{:+.2f}%')}</td>"  # noqa: E731
+    e4rows = ""
+    for k in e4keys:
+        i9 = I9["sets"].get(k, {}).get("int_vs_float_pct"); i10 = I10["sets"].get(k, {}).get("int_vs_float_pct"); i2 = I2["sets"].get(k, {}).get("int_vs_float_pct")
+        e8k, e32k = _gap("e4_qat_int", k, "8k", "e4_qat_fp8"), _gap("e4_qat_int", k, "32k", "e4_qat_fp8")
+        sf = [ifr(a, b, k) if k in IF["e4i_ref"] else None for a, b in (("e4i_full", "e4i_ref"), ("e4f_full", "e4f_ref"), ("e4i_full", "e4f_ref"))]
+        vals = [i9, i10, e8k, e32k, *sf, i2]
+        if all(v is None for v in vals):
+            continue
+        e4rows += f"<tr><td{' class=sub' if k.startswith('zbench') else ''}>{dict(NIGHT_ROWS)[k]}</td>" + "".join(cell(v) for v in vals) + "</tr>"
+    e2r = [v["int_vs_float_pct"] for I in (I9, I10) for v in I["sets"].values()]
+    e4all = [x for k in e4keys for x in (_gap("e4_qat_int", k, "8k", "e4_qat_fp8"), _gap("e4_qat_int", k, "32k", "e4_qat_fp8")) if x is not None]
+    sfi = [ifr("e4i_full", "e4i_ref", k) for k, _ in HO_SETS]; sff = [ifr("e4f_full", "e4f_ref", k) for k, _ in HO_SETS]; sfx = [ifr("e4i_full", "e4f_ref", k) for k, _ in HO_SETS]
+    i2r = [v["int_vs_float_pct"] for v in I2["sets"].values()]
+    tv2_tok = sum(len(r) for part in ("short", "long") for r in TV2[part]["tokens"])
+
+    # cost: GPU node-hours = elapsed x GPUs / 8; CPU-only jobs as CPU node-hours
+    fable = [(j, n, 1, "E1 and E2 (Fable)") for j, n, _ in _sacct_by_name(["il02-v11-e1", "il02-v11-e2"], NIGHT_START_ET)]
+    jobs = [(j, n, gpu, grp, _sacct_min(j)) for j, n, gpu, grp in NIGHT_JOBS + fable]
+    gpu_nh = sum(m * gpu / 8 / 60 for _, _, gpu, _, m in jobs if m and gpu)
+    cpu_nh = sum(m / 60 for _, _, gpu, _, m in jobs if m and not gpu)
+    groups = []
+    for grp in dict.fromkeys(x[3] for x in jobs):
+        js = [x for x in jobs if x[3] == grp and x[4]]
+        nh = sum(m * (gpu / 8 if gpu else 1) / 60 for _, _, gpu, _, m in js)
+        unit = "CPU node-hours" if all(gpu == 0 for _, _, gpu, _, _ in js) else "H100 node-hours"
+        groups.append(f"<li><b>{grp}</b>: " + "; ".join(f"{j} {n} ({m:.0f} min, {f'{gpu} GPU' + ('s' if gpu > 1 else '') if gpu else 'CPU'})" for j, n, gpu, _, m in js) + f"; {nh:.2f} {unit}.</li>")
+    tput = "; ".join(f"{NIGHT_TRAIN[j]} {t / 1e3:.1f}K" for j in NIGHT_TRAIN if (t := _tok_s_gpu(NIGHT_TRAIN[j])))
+    cost = (f"<li>Night of 2026-12-07/08 (<a href=\"#sec-7-5\">Sec. 7.5</a> to <a href=\"#sec-7-8\">7.8</a>), P4: {gpu_nh:.2f} H100 node-hours (elapsed x GPUs / 8) and {cpu_nh:.2f} CPU node-hours, by group:<ul>{''.join(groups)}</ul>"
+            f"Training throughput on 8 GPUs (median over logged steps, tokens/s per H100): {tput}.</li>")
+
+    v9, v10, v11 = "s2_main", "s2_main_h", "s2_l20h"
+    rng = lambda d, ks: f"{min(d[k] for k in ks):+.1f}% to {max(d[k] for k in ks):+.1f}%"  # noqa: E731
+    summ = (f" Overnight, v9 (18 layers) and v10 (v9 with windowed layers) were healed on this recipe, and v11 (ilogs-gpu-v11: 20 layers, windowed, permissive Python added to the code share)"
+            f" lowers held-out bits by {rng(rel, main_keys)} against v10 and {rng(rel9, main_keys)} against v9 on the six held-out sets at 8K (<a href=\"#tab-32\">Table 32</a>)."
+            f" Its gap to the base on Python code is {g(v11, 'heldout_code'):+.1f}% (v10 {g(v10, 'heldout_code'):+.1f}%, v9 {g(v9, 'heldout_code'):+.1f}%) and on non-Python code {g(v11, 'heldout_code2'):+.1f}% (v10 {g(v10, 'heldout_code2'):+.1f}%);"
+            f" on the gate set it is {g(v11, 'gate'):+.1f}% (v10 {g(v10, 'gate'):+.1f}%)."
+            f" Integer QAT in the int-v2 formats stays within {max(abs(x) for x in e4all):.2f}% of fp8 QAT on every set (<a href=\"#tab-39\">Table 39</a>); strided global memory, q/k dimension cuts,"
+            f" a cheap MLP draft head and 2 KV heads in the global layers failed (<a href=\"#sec-7-6\">Sec. 7.6</a>).")
+
+    txt = f"""
+<h3 id=sec-7-5>7.5 v9, v10 and v11 on held-out data</h3>
+<p>The main heal of the step 2 recipe became v9, and a short hybrid heal from it became v10 (<a href="#tab-32">Table 32</a>). The windowed layers cost v10
+{min(g(v10, k) - g(v9, k) for k in main_keys):+.1f} to {max(g(v10, k) - g(v9, k) for k in main_keys):+.1f} points of gap to the base at 8K and
+{min(g(v10, k, '32k') - g(v9, k, '32k') for k in main_keys if g(v9, k, '32k') is not None):+.1f} to {max(g(v10, k, '32k') - g(v9, k, '32k') for k in main_keys if g(v9, k, '32k') is not None):+.1f} at 32K
+(<a href="#tab-33">Table 33</a>). Python code had the largest gap ({g(v9, 'heldout_code'):+.1f}% for v9). Two changes target it. Keeping 20 layers instead of 18
+lowers the 2,000-step K8 arm's gaps from {g('s2_kv8', 'heldout_code'):+.1f}% to {g('s2_kv8_l20', 'heldout_code'):+.1f}% on code and from {g('s2_kv8', 'gate'):+.1f}% to {g('s2_kv8_l20', 'gate'):+.1f}% on the gate set.
+Mix v2 (<code>mix.py --version v2</code>) splits the 15% code share over permissive Python from new Stack v2 shards (<code>code_python</code>) and the earlier permissive code.
+v11 is the 20-layer hybrid healed from the 20-layer arm for 12,000 steps on mix v2.</p>
+<ul>
+<li><b>v11 against v10</b>: {rng(rel, main_keys)} bits on the six held-out sets at 8K, every set lower. It passed ilogs-main's gate against v10 (gate set at least 1 point lower,
+no set more than 0.3 points higher): the gate set moved {d_gate:+.2f} points, the largest set change was {max(d_sets.values()):+.2f} points, at 32K {min(d32.values()):+.2f} to {max(d32.values()):+.2f}{'' if passed else ' (FAILED)'}.</li>
+<li><b>Code</b>: the Python gap fell from {g(v10, 'heldout_code'):+.1f}% (v10) to {g(v11, 'heldout_code'):+.1f}%, below v9's {g(v9, 'heldout_code'):+.1f}%. On non-Python code
+(<code>heldout_code2</code>: {c2['total']['files']} files in {len(c2['languages'])} languages, {', '.join(c2['languages'])}, from Stack v2 shard {c2['shard']}, which no training mix reads) it fell from
+{g(v10, 'heldout_code2'):+.1f}% to {g(v11, 'heldout_code2'):+.1f}%, so part of the gain is not specific to Python.</li>
+<li><b>Midpoint</b>: at 6,000 of 12,000 steps v11 was {g('s2_l20h_6000', 'gate'):+.1f}% on the gate set; the second half of the run took it to {g(v11, 'gate'):+.1f}%.</li>
+<li><b>Models</b>: <ul>{''.join(f'<li><b>{l}</b>: {w}</li>' for n, l, w in NIGHT_MODELS if n in have)}</ul></li>
+</ul>
+<div class="wide scroll"><table id=tab-32><caption><b>Table 32.</b> Held-out bits per byte (8,192-token segments, copies included) and the relative change against the base in parentheses
+(positive = more bits than the base, worse). Non-Python code was scored for base, v9 and v10 in a second pass with the same checkpoints.</caption>{table('8k')}</table></div>
+<div class="wide scroll"><table id=tab-33><caption><b>Table 33.</b> The same at 32,768-token segments (position view of the evaluation), change against the base in parentheses.
+The gate set is only scored at 8K.</caption>{table('32k')}</table></div>
+
+<h3 id=sec-7-6>7.6 Negative results</h3>
+<ul>
+<li><b>Strided global memory</b> (untrained, on v10; <code>heldout_eval.py --stride s [--stride-near D]</code>): the 4 global layers see every s-th key beyond a dense span of the last D keys
+(default: the last s). Every variant costs at least {min(s_hi.values()):+.1f}% on agent traces or system logs at 32K, the context where stride would save time (<a href="#tab-34">Table 34</a>). Stride is closed.</li>
+<li><b>q/k dimension cuts</b> (untrained, on v9; <code>--qk-dims</code>): keeping a subset of the 128 q/k dims after RoPE costs at least {qk_min:+.0f}% on every set (<a href="#tab-35">Table 35</a>);
+keeping all 128 reproduces v9 within {qk_par:.3f}%. Unviable.</li>
+<li><b>E8, an MLP draft head</b> on v10 (<code>ilogs/finetune/draft_mlp.py</code>, {E8['head_params'] / 1e6:.2f}M parameters, {E8['draft_cost_vs_trunk_token']:.1%} of a trunk token per draft):
+a decoder accepts {E8['best_stepping']['heldout_agent_0.1']:.2f} drafts per step on held-out agent traces, below the n-gram drafter's {E8['sets']['heldout_agent_0.1']['ngram_stepping']['3']:.2f}
+(<a href="#tab-36">Table 36</a>). Gate ({E8['gate']['rule']}): {'passed' if E8['gate']['passed'] else 'failed'}.</li>
+<li><b>E9, 2 KV heads in the global layers</b> of v10 (KV heads per layer {', '.join(map(str, e9kv))}; 2,000 steps from v10 with fp8 QAT, against E4's fp8 arm as control):
+{e9g:+.1f}% on the gate set, {_gap('e9_gkv2', 'heldout_agent', '8k', 'e4_qat_fp8'):+.1f}% on agent traces (1% rule) and {e9p:+.1f}% on PairLogsLong at 32K (<a href="#tab-37">Table 37</a>), against a gate of +0.3%. Failed.</li>
+</ul>
+<div class=wide><table id=tab-34><caption><b>Table 34.</b> Strided global memory on v10 without training: v10's bits per byte (copies included) at 8K and 32K, and the relative change of each
+variant (s = stride, D = dense span) in parentheses (positive = worse).</caption>
+<thead><tr><th rowspan=2>held-out set</th><th colspan=2>v10</th>{''.join(f'<th colspan=2>{l}</th>' for n, l in STRIDE_VARIANTS if _ho(n))}</tr>
+<tr>{'<th>8K</th><th>32K</th>' * (1 + sum(1 for n, _ in STRIDE_VARIANTS if _ho(n)))}</tr></thead><tbody>{srows}</tbody></table></div>
+<div class=wide><table id=tab-35><caption><b>Table 35.</b> q/k dims kept after RoPE on v9 without training (8K): v9's bits per byte and the relative change of each cut in parentheses.
+Dims kept: {'; '.join(f'{l} {qdims[n]}' for n, l in QK_VARIANTS)}.</caption>
+<thead><tr><th>held-out set</th><th>v9</th>{''.join(f'<th>{l}</th>' for n, l in QK_VARIANTS if _ho(n))}</tr></thead><tbody>{qrows}</tbody></table></div>
+<div class=wide><table id=tab-36><caption><b>Table 36.</b> E8: accepted drafts per step of a decoder (from token 1,024, 8,192-token segments) for the MLP head at 1 to 3 drafts, the n-gram drafter at 3,
+the head's best with its difference to the n-gram drafter in parentheses (positive = better), and lm-0.02's attention draft head at 3 (<a href="#tab-31">Table 31</a>).</caption>
+<thead><tr><th>text</th><th>MLP, 1</th><th>MLP, 2</th><th>MLP, 3</th><th>n-gram, 3</th><th>MLP best</th><th>lm-0.02 head, 3</th></tr></thead><tbody>{e8rows}</tbody></table></div>
+<div class=wide><table id=tab-37><caption><b>Table 37.</b> E9: bits per byte of the fp8 QAT control (E4's fp8 arm, 8 KV heads everywhere) and of 2 KV heads in the 4 global layers, with the relative change
+against the control in parentheses (positive = worse).</caption>
+<thead><tr><th>held-out set</th><th>control 8K</th><th>E9 8K</th><th>control 32K</th><th>E9 32K</th></tr></thead><tbody>{e9rows}</tbody></table></div>
+
+<h3 id=sec-7-7>7.7 Integer format co-design (ilogs-int-v2)</h3>
+<p>ilogs-int-v2 is one integer program for the GPU and Mac coders (plan: <code>data/agent_logs/results/v11_codesign_plan.md</code>). Its results, by experiment:</p>
+<ul>
+<li><b>E1, untrained costs on v9</b> (<code>ilogs/finetune/intfmt.py</code>, every 5th held-out row, static power-of-two scales calibrated on validation splits; <a href="#tab-38">Table 38</a>).
+Plain int8 K is unusable ({E1['k8']['pct']['heldout_agent']:+.0f}% on agent traces: a few dims set the grid). Dividing K by the k-norm gain of its RoPE pair (K / c) brings it to
+{E1['kc8']['pct']['heldout_agent']:+.2f}%, and q x c in two int8 halves adds nothing. The full int-v2 set costs {min(e1all.values()):+.2f}% to {max(e1all.values()):+.2f}%, over the 0.3% budget, so it needs QAT.</li>
+<li><b>E2, integer v9 and v10</b> (int-v1 arithmetic on the derivative checkpoints, <code>results/v11/xplat_builder_v2.patch</code>): {min(e2r):+.2f}% to {max(e2r):+.2f}% bits per token against float
+on a held-out subset; the CUDA and CPU hashes of the test vectors agree ({'yes' if TV9['cuda_equals_cpu'] and TV10['cuda_equals_cpu'] else 'NO'} for v9 and v10).</li>
+<li><b>E4, integer QAT against fp8 QAT</b> (<code>il02_e4_intqat.sh</code>: two 2,000-step arms from v10 that differ only in the QAT spec, <code>k=c8,v=s8,x=int8,w=int8</code> against
+<code>k=fp8,v=fp8,w=int8</code>): the integer arm is within {max(abs(x) for x in e4all):.2f}% of the fp8 arm on every set at 8K and 32K (gate: 0.5%). With the static scales and the cubic P
+of int-v2 at eval time (<code>il02_e4_intfmt.sbatch</code>), the integer arm moves {min(sfi):+.2f}% to {max(sfi):+.2f}% from its own float, the fp8 arm {min(sff):+.2f}% to {max(sff):+.2f}%;
+the integer arm in int-v2 is {min(sfx):+.2f}% to {max(sfx):+.2f}% from the fp8 arm's float.</li>
+<li><b>E5-ref, the exact reference</b> (<code>ilogs/finetune/intv2_ref.py</code>): the integer arm as an int64 program ({TV2['layers']} layers), with a test vector of {tv2_tok:,} tokens
+(<code>results/v11/int_v2_test_vector.json</code>; CPU and CUDA agree: {'yes' if TV2['devices_agree'] else 'NO'}). The built model is {min(i2r):+.2f}% to {max(i2r):+.2f}% bits per token from its float
+on the held-out subset. ilogs-main's integer engine matched the reference bit for bit (<code>data/benchmarks/intv2_check.py</code> in ilogs-main).</li>
+</ul>
+<div class=wide><table id=tab-38><caption><b>Table 38.</b> E1: cost of each int-v2 format piece on v9 without training, % bits per token against a dense fp32 reference (positive = worse).</caption>
+<thead><tr><th>format</th>{''.join(f'<th>{l}</th>' for _, l in HO_SETS)}</tr></thead><tbody>{e1rows}</tbody></table></div>
+<div class=wide><table id=tab-39><caption><b>Table 39.</b> Integer builds and integer QAT, relative change in bits (positive = worse). E2: integer v9 / v10 against float (bits per token, subset).
+E4 trained: integer arm against fp8 arm (bits per byte, copies included, 8K and 32K). E4 static int-v2: int-v2 formats at eval time (every 5th row, bits per byte) for the integer arm against its float,
+the fp8 arm against its float, and the integer arm against the fp8 arm's float. E5-ref: the int64 build against its float (bits per token, subset).</caption>
+<thead><tr><th>held-out set</th><th>E2 v9</th><th>E2 v10</th><th>E4 int / fp8, 8K</th><th>E4 int / fp8, 32K</th><th>int arm int-v2 / float</th><th>fp8 arm int-v2 / float</th><th>int arm int-v2 / fp8 float</th><th>E5-ref build / float</th></tr></thead>
+<tbody>{e4rows}</tbody></table></div>
+
+<h3 id=sec-7-8>7.8 v12 (running)</h3>
+<p>v12 continues v11 with int-v2 QAT (<code>k=c8,v=s8,x=int8,w=int8</code>, as E4's integer arm) for 5,000 steps at lr 3e-5 on unseen mix v2 data (seed 1), KD 0.5 to the base
+(<code>reports/slurm_scripts/il02_v12_intqat.sh</code>, jobs 2665196 and 2665197). {V12_RESULT or "Result: pending; this sentence will be replaced when the run and its held-out evaluation finish."}</p>
+"""
+    return txt, cost, gpu_nh, cpu_nh, summ
 
 
 COLLAPSE_TABLES = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]

@@ -1,0 +1,172 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true,
+  "zip_rows": 2048
+ },
+ "tag": "v12plain",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.04h",
+ "segment": 4096,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.04h",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 4096,
+  "start": 151643,
+  "kv": "fp8",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1,
+  "int": "v2"
+ },
+ "load_s": 2.4730732440948486,
+ "slurm_job": "2665286",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "7079499d300ab88980f85f4a95b22486d7e9498ccd7247c44dd2653d25fc57e2",
+   "segments": 65,
+   "zipped": 103842,
+   "ratio": 9.627145085803432,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "c913c74794377c675b580a09dc7ebc7449a8e7f75a5afcf8303ad67a5e3da0dd",
+   "segments": 67,
+   "zipped": 111712,
+   "ratio": 8.947418361501002,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "62b4db206dbb99fbb1bfedc058037365abfa75615b0577e93636e7d8169a6fd0",
+   "segments": 65,
+   "zipped": 114455,
+   "ratio": 8.734725437945045,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "d020c2ea49bee837340c7832310e1400f84ab61f4acddc484ff37922b0fc929f",
+   "segments": 65,
+   "zipped": 107167,
+   "ratio": 9.33012027956367,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "f004aed21d79dc58a8d1db1611f32e45ad6bf472240fcf1e23429d4893989193",
+   "segments": 68,
+   "zipped": 110734,
+   "ratio": 9.028627160583019,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "50e850117fc87baf8fd873a8c1d2ad9eac858f25535e0e392b778e9bda8261ba",
+   "segments": 65,
+   "zipped": 110851,
+   "ratio": 9.009995399229597,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "703f1ed95b7b5788882d4999796cebcb8ce33c42b20c17f80c08d9d840d2c31a",
+   "segments": 67,
+   "zipped": 107246,
+   "ratio": 9.319750853178673,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "ab9ac71595b0a34d6f132b3acb91507eb00f080a87133b268024d10856cfb82f",
+   "segments": 65,
+   "zipped": 110713,
+   "ratio": 9.032362956473042,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 527,
+  "zip_s": 25.247066497802734,
+  "unzip_s": 72.00533366203308,
+  "zip_tok_per_s": 84935.61024947694,
+  "unzip_tok_per_s": 29780.77999145061,
+  "zip_mfu": 0.1030563521732784,
+  "unzip_mfu": 0.036134414549788406,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 20.63666296005249,
+  "unzip_gpu_s": 71.38167142868042,
+  "unzip_steps": 8192,
+  "slots": 515
+ }
+}

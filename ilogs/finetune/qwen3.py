@@ -23,10 +23,11 @@ LORA_EPILOGUE = os.environ.get("ILOGS_LORA_EPILOGUE", "1") == "1"  # kernels.lor
 
 
 # ------------------------------------------------------------------ fake quantization (QAT), off by default
-STRIDE = 0  # eval only, > 0: non-windowed (global) layers run flex attention where a query at in-unit position p sees key k iff
-# k <= p and (k % STRIDE == 0 or k >= p - STRIDE + 1 or k < 4) (strided global memory; STRIDE 1 = plain causal, a parity check)
+STRIDE = 0  # default stride of a model without ilogs_stride in its config (heldout_eval --stride sets it). With model.stride > 0 the
+# non-windowed (global) layers run flex attention where a query at in-unit position p sees key k iff k <= p and
+# (k % s == 0 or k >= p - s + 1 or k < 4) (strided global memory; s = 1 is plain causal, a parity check); make_mask(doc, T, pos)
+# then returns (cu, max_len, strided block mask) so the mask enters compiled graphs as an input
 QK_DIMS = None  # eval only: [(lo, hi), ...] head dims of q kept after RoPE (the rest zeroed, so those k dims never reach a score)
-_STRIDE_MASK = None
 _flex_c = None
 QAT = {}  # set_qat("k=int8,v=fp8,w=int8"): which tensors are fake-quantized in the forward pass (straight-through gradient)
 
@@ -42,10 +43,24 @@ def no_qat(m):
 def set_qat(spec):
     """spec: comma list of k=fp8, v=fp8|int4, w=int8 (empty / None: off; the engine's formats: k=fp8,v=fp8,w=int8).
     k: the keys as the engine caches them (engine_k: its norm, RoPE and e4m3 rounding, bit for bit); v: the values
-    (fake_quant); w: every layer weight (int8 per output row; merge_and_save then exports the dequantized weights)."""
+    (fake_quant); w: every layer weight (int8 per output row; merge_and_save then exports the dequantized weights).
+    Integer formats (ilogs-int-v2, the cross-device model; intfmt.py measures the same ones without training), spec
+    k=c8,q=r8,v=s8,x=int8,w=int8:
+      k=c8   K / c on an int8 grid with one power-of-two step per layer, c[d] = max(|g[d]|, |g[d + D/2]|) the k-norm gain of
+             the RoPE pair; q is then multiplied by c (the scores are unchanged without rounding)
+      q=r8   q * c on an int8 grid with one power-of-two step per query row (token x head; q is never cached, so the step
+             only shifts that row's scores). q=c8: one step per layer (costs about 1.6% without training; intfmt.py).
+             Both need k=c8; without q, q * c stays bf16 (the int16 case)
+      v=s8   V on an int8 grid, one power-of-two step per layer and channel (KV head x dim)
+      x=int8 the inputs of the four GEMM groups (both RMSNorm outputs, the attention output, SiLU(gate) * up) as int8 with
+             one absmax / 127 scale per row
+    The power-of-two steps come from the absmax of the current batch (int_grid; the builder calibrates static ones on
+    validation data). The integer attention weights (12-bit P) are not simulated: the softmax runs inside the attention
+    kernel."""
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
-    assert all(k in "kvw" and v in ("int8", "fp8", "int4") for k, v in QAT.items()) and QAT.get("k", "fp8") == "fp8", QAT
+    ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",))
+    assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
 
 
 def engine_tables(pos, inv_freq_unused=None, theta=1e6, hd=128):
@@ -91,6 +106,23 @@ def quant(x, kind):
             s = s.half().float()
         q = (torch.round(g / s).clamp(-n, n) * s).reshape(x.shape).to(x.dtype)
     return q
+
+
+def int_grid(x, n=127, dims=None):
+    """x on a symmetric integer grid [-n, n] * s in the forward pass (straight-through gradient), s the smallest power of two
+    with absmax <= n s; the absmax is over every dim (one step per layer) or over dims (e.g. (0, 1): one step per trailing
+    channel). An int8 value times a power of two is exact in bf16."""
+    d = x.detach().float()
+    mx = d.abs().amax() if dims is None else d.abs().amax(dims, keepdim=True)
+    s = torch.pow(2.0, torch.ceil(torch.log2(mx.clamp(min=1e-20) / n)))
+    return (torch.round(d / s).clamp(-n, n) * s).to(x.dtype) + (x - x.detach())
+
+
+def pair_gain(g):
+    """c [D] of k=c8: the larger |k-norm gain| of each RoPE pair (d, d + D/2), repeated for both halves."""
+    a = g.detach().float().abs()
+    h = a.shape[0] // 2
+    return torch.maximum(a[:h], a[h:]).clamp(min=1e-6).repeat(2)
 
 
 def fake_quant(x, kind):
@@ -181,9 +213,12 @@ def rope(x, cos, sin):  # x [..., T, H, D] layout given by caller; cos/sin broad
 
 
 class Layer(nn.Module):
-    def __init__(self, c, r, alpha, attn):
+    def __init__(self, c, r, alpha, attn, nkv=None):
+        """nkv: this layer's KV heads (config "ilogs_kv_heads"[layer]; default num_key_value_heads). nh / nkv query heads share one."""
         super().__init__()
-        d, hd, nh, nkv, ff = c["hidden_size"], c["head_dim"], c["num_attention_heads"], c["num_key_value_heads"], c["intermediate_size"]
+        d, hd, nh, ff = c["hidden_size"], c["head_dim"], c["num_attention_heads"], c["intermediate_size"]
+        nkv = c["num_key_value_heads"] if nkv is None else int(nkv)
+        assert nh % nkv == 0, (nh, nkv)
         self.nh, self.nkv, self.hd, self.attn = nh, nkv, hd, attn
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
@@ -196,28 +231,37 @@ class Layer(nn.Module):
 
     def forward(self, x, cos, sin, mask, rope32=None):
         B, T, _ = x.shape
-        q, k, v = self.qkv(self.input_layernorm(x)).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
+        xq = QAT and self.qkv.qat and "x" in QAT  # int8 GEMM inputs
+        h = self.input_layernorm(x)
+        q, k, v = self.qkv(fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
         kraw = k.view(B, T, self.nkv, self.hd)
         k = rope(self.k_norm(kraw), cos, sin)
         v = v.view(B, T, self.nkv, self.hd)
         if QAT and self.qkv.qat:
-            if "k" in QAT:  # the engine's cache value in the forward pass, the gradient of the unquantized key
+            if QAT.get("k") == "fp8":  # the engine's cache value in the forward pass, the gradient of the unquantized key
                 k = engine_k(kraw, self.k_norm.weight, *rope32, self.k_norm.eps).to(k.dtype) + (k - k.detach())
-            v = fake_quant(v, QAT["v"]) if "v" in QAT else v
+            elif QAT.get("k") == "c8":  # K / c and q * c: the same scores, K on one int8 grid per layer
+                c = pair_gain(self.k_norm.weight)
+                k = int_grid((k.float() / c).to(k.dtype))
+                q = (q.float() * c).to(q.dtype)
+                q = int_grid(q, dims=None if QAT["q"] == "c8" else (-1,)) if "q" in QAT else q
+            if "v" in QAT:
+                v = int_grid(v, dims=(0, 1)) if QAT["v"] == "s8" else fake_quant(v, QAT["v"])
         if QK_DIMS is not None:
             keep = torch.zeros(self.hd, dtype=q.dtype, device=q.device)
             for lo, hi in QK_DIMS:
                 keep[lo:hi] = 1
             q = q * keep
-        if _STRIDE_MASK is not None and not self.window:
+        smask = mask[2] if self.attn == "fa4" and len(mask) > 2 else None
+        if smask is not None and not self.window:
             global _flex_c
-            _flex_c = _flex_c or torch.compile(flex_attention, dynamic=False)
-            a = _flex_c(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=_STRIDE_MASK, enable_gqa=True,
-                        scale=self.hd ** -0.5).transpose(1, 2)
+            fx = flex_attention if torch.compiler.is_compiling() else (_flex_c := _flex_c or torch.compile(flex_attention, dynamic=False))
+            a = fx(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=smask, enable_gqa=True,
+                   scale=self.hd ** -0.5).transpose(1, 2)
         elif self.attn == "fa4":
             from .kernels import fa4_varlen, fa4_window
-            cu, maxlen = mask
+            cu, maxlen = mask[:2]
             a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
                            cu, maxlen, self.hd ** -0.5).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
@@ -229,9 +273,12 @@ class Layer(nn.Module):
             a = varlen_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd),
                             v.reshape(B * T, self.nkv, self.hd), cu, cu, maxlen, maxlen, window_size=(-1, 0),
                             enable_gqa=True, scale=self.hd ** -0.5).view(B, T, self.nh, self.hd)
-        x = x + self.o(a.reshape(B, T, self.nh * self.hd))
-        g, u = self.gate_up(self.post_attention_layernorm(x)).chunk(2, dim=-1)
-        return x + self.down(F.silu(g) * u)
+        a = a.reshape(B, T, self.nh * self.hd)
+        x = x + self.o(fake_quant(a, "int8") if xq else a)
+        h = self.post_attention_layernorm(x)
+        g, u = self.gate_up(fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
+        h = F.silu(g) * u
+        return x + self.down(fake_quant(h, "int8") if xq else h)
 
 
 class Qwen3LoRA(nn.Module):
@@ -240,7 +287,9 @@ class Qwen3LoRA(nn.Module):
         c = self.config = config
         self.attn = attn
         self.embed = nn.Parameter(torch.empty(c["vocab_size"], c["hidden_size"], dtype=torch.bfloat16), requires_grad=False)
-        self.layers = nn.ModuleList(Layer(c, r, alpha, attn) for _ in range(c["num_hidden_layers"]))
+        kvh = c.get("ilogs_kv_heads")  # per-layer KV heads (one entry per layer of this stack); None: num_key_value_heads everywhere
+        assert kvh is None or len(kvh) == c["num_hidden_layers"], (kvh, c["num_hidden_layers"])
+        self.layers = nn.ModuleList(Layer(c, r, alpha, attn, kvh[i] if kvh else None) for i in range(c["num_hidden_layers"]))
         self.norm = RMSNorm(c["hidden_size"], c["rms_norm_eps"])
         hd = c["head_dim"]
         self.register_buffer("inv_freq", 1.0 / (c["rope_theta"] ** (torch.arange(0, hd, 2).float() / hd)), persistent=False)
@@ -251,17 +300,21 @@ class Qwen3LoRA(nn.Module):
         x = F.embedding(ids, self.embed)
         cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
         rope32 = None
-        if "k" in QAT:  # the engine's fp32 RoPE tables [B, T, 1, D/2]
+        if QAT.get("k") == "fp8":  # the engine's fp32 RoPE tables [B, T, 1, D/2]
             rope32 = tuple(t[:, :, None, :] for t in engine_tables(pos, theta=self.config["rope_theta"], hd=self.config["head_dim"]))
-        global _STRIDE_MASK
-        _STRIDE_MASK = strided_block_mask(pos, STRIDE) if STRIDE else None
         for layer in self.layers:
             x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)
-        _STRIDE_MASK = None
         return self.norm(x)
 
-    def make_mask(self, doc, T):
-        return doc_block_mask(doc, T) if self.attn == "flex" else doc_cu_seqlens(doc)
+    def make_mask(self, doc, T, pos=None):
+        """pos [rows, T'] as hidden() will see it (needed for a strided model; its shape may differ from doc's under --one-layout)."""
+        if self.attn == "flex":
+            return doc_block_mask(doc, T)
+        s = getattr(self, "stride", 0) or STRIDE
+        if s:
+            assert pos is not None, "a strided model needs pos in make_mask"
+            return (*doc_cu_seqlens(doc), strided_block_mask(pos, s, getattr(self, "stride_near", 0)))
+        return doc_cu_seqlens(doc)
 
     def enable_fp8(self, mode="all"):
         """FP8 tensor-core matmuls for every frozen base linear (LoRA stays bf16; the LM head / CE stays bf16); mode: kernels._FP8Linear."""
@@ -293,6 +346,8 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     keep = list(range(config["num_hidden_layers"])) if keep is None else sorted(keep)
     orig = config.get("ilogs_kept_layers") or list(range(config["num_hidden_layers"]))  # base-model index of each stored layer
     config = dict(config, num_hidden_layers=len(keep), kept_layers=keep, base_layers=[orig[i] for i in keep])
+    if config.get("ilogs_kv_heads"):  # one entry per stored layer -> per kept layer
+        config["ilogs_kv_heads"] = [int(config["ilogs_kv_heads"][i]) for i in keep]
     with torch.device("meta"):
         m = Qwen3LoRA(config, r, alpha, attn)
     m = m.to_empty(device=device)
@@ -313,6 +368,8 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     m.inv_freq = 1.0 / (config["rope_theta"] ** (torch.arange(0, hd, 2, device=device).float() / hd))
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
         set_window(m, config["ilogs_window"]["global_base_layers"])
+    m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
+    m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
         if isinstance(mod, LoRALinear) and mod.r:
             mod.reset_lora()
@@ -383,20 +440,30 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_kept_layers"] = m.config.get("base_layers", m.config["kept_layers"])
     if m.config.get("ilogs_window"):
         cfg["ilogs_window"] = m.config["ilogs_window"]
+    if m.config.get("ilogs_kv_heads"):  # per-layer KV heads (k_proj / v_proj of layer i have ilogs_kv_heads[i] * head_dim rows); the engine reads it
+        cfg["ilogs_kv_heads"] = [layer.nkv for layer in m.layers]
+    else:
+        cfg.pop("ilogs_kv_heads", None)
+    if getattr(m, "stride", 0):
+        cfg["ilogs_stride"] = m.stride
+        if getattr(m, "stride_near", 0):
+            cfg["ilogs_stride_near"] = m.stride_near
     if QAT:
         cfg["ilogs_qat"] = cfg_qat
     (out / "config.json").write_text(json.dumps(cfg, indent=2))
 
 
 # ------------------------------------------------------------------ attention masks
-def strided_block_mask(pos, s):
-    """flex mask of the strided global layers (see STRIDE) from the row's in-unit positions pos [B, T] (a unit starts at pos 0)."""
+def strided_block_mask(pos, s, near=0):
+    """flex mask of the strided global layers (see STRIDE) from the row's in-unit positions pos [B, T] (a unit starts at pos 0).
+    near = D > 0: the dense recent span is the last D keys (k >= p - D + 1) instead of the last s."""
+    near = near or s
     uid = torch.cumsum((pos == 0).to(torch.int32), 1)
     pos = pos.to(torch.int32)
 
     def mask_mod(b, h, q, kv):
         pk, pq = pos[b, kv], pos[b, q]
-        return (uid[b, q] == uid[b, kv]) & (q >= kv) & ((pk % s == 0) | (pk >= pq - s + 1) | (pk < 4))
+        return (uid[b, q] == uid[b, kv]) & (q >= kv) & ((pk % s == 0) | (pk >= pq - near + 1) | (pk < 4))
     return create_block_mask(mask_mod, pos.shape[0], None, pos.shape[1], pos.shape[1], device=pos.device)
 
 

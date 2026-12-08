@@ -58,6 +58,9 @@ def flops_per_token(c, r, full=False, teacher_layers=0):
     per_layer = sum(i * o for i, o in shapes)
     lin = nl * per_layer
     lora = nl * sum(r * (i + o) for i, o in shapes)
+    for n in c.get("ilogs_kv_heads") or []:  # per-layer KV heads: that layer's k / v projections
+        lin += 2 * d * (n - nkv) * hd
+        lora += 2 * r * (n - nkv) * hd
     fpt = (6 if full else 4) * lin + 6 * lora + 4 * V * d + (2 * teacher_layers * per_layer + 2 * V * d if teacher_layers else 0)
     return fpt, 12 * nh * hd * nl + 4 * nh * hd * teacher_layers
 
@@ -132,6 +135,8 @@ def main():
                     "4x as many docs) instead of whole docs; needed for exact domain shares (mix.py)")
     ap.add_argument("--tokonly-sources", nargs="*", default=[], help="sources (also listed in --sources) read from tokens/qwen3_min_tokonly: "
                     "tokenizer-only sources cleared for training, e.g. heldout_eval.SYSLOG_TRAIN")
+    ap.add_argument("--stride", type=int, default=0, help="strided global memory in the non-windowed layers (qwen3.STRIDE rule); saved as ilogs_stride")
+    ap.add_argument("--stride-near", type=int, default=0, help="dense recent span D of the strided layers (default: the last s keys); saved as ilogs_stride_near")
     ap.add_argument("--qat", default=None, help="fake quantization (qwen3.set_qat), e.g. k=fp8,v=fp8,w=int8; on from --qat-start")
     ap.add_argument("--qat-start", type=float, default=0.75, help="fraction of the steps after which --qat is switched on")
     ap.add_argument("--window-global", default=None, help="local/global hybrid: comma list of base-model layer indices that keep full "
@@ -325,6 +330,9 @@ def main():
     if a.window_global:
         from ilogs.finetune.qwen3 import set_window
         set_window(model, [int(x) for x in a.window_global.split(",")])
+    if a.stride:
+        assert a.attn == "fa4", "--stride needs --attn fa4"
+        model.stride, model.stride_near = a.stride, a.stride_near
     if a.fp8 != "none":
         model.enable_fp8(a.fp8)
     if a.full_ft:
@@ -376,7 +384,7 @@ def main():
                 rs = rs + [[]] * (a.B - len(rs))  # pad to static B (empty rows: all labels -100)
                 arr = [D.make_row(c, u, x, a.T, eos) for x in rs]
                 ids, pos, doc, lab = to_dev([torch.from_numpy(np.stack(x)) for x in zip(*arr)])
-                h = hidden(ids, pos, model.make_mask(doc, a.T))
+                h = hidden(ids, pos, model.make_mask(doc, a.T, pos))
                 tot[0] += fused_ce(h, model.embed, lab, a.T // 4).double()
                 tot[1] += (lab >= 0).sum()
             dist.all_reduce(tot)
@@ -389,7 +397,7 @@ def main():
             tot = torch.zeros(2, len(BUCKETS) - 1, device=dev, dtype=torch.float64)
             for x in mine:
                 ids, pos, doc, lab = to_dev([torch.from_numpy(z[None]) for z in D.make_row(c, u, x, TL, eos)])
-                h = hidden(ids, pos, model.make_mask(doc, TL))
+                h = hidden(ids, pos, model.make_mask(doc, TL, pos))
                 bk = torch.bucketize(pos, edges, right=True)
                 for b in range(len(BUCKETS) - 1):
                     lb = torch.where(bk == b, lab, torch.full_like(lab, -100))
@@ -454,7 +462,7 @@ def main():
         emit(dict(event="one_layout", cu_len=Q.CU_LEN))
 
     def one(ids, pos, doc, lab):  # --one-layout: every micro-batch as one row of B x T tokens (the units and masks do not change)
-        mask = model.make_mask(doc, a.T)
+        mask = model.make_mask(doc, a.T, pos.view(1, -1) if a.one_layout else pos)
         return ((ids.view(1, -1), pos.view(1, -1), lab.view(1, -1)) if a.one_layout else (ids, pos, lab)) + (mask,)
 
     if not a.no_warmup and not a.no_compile:
@@ -481,7 +489,7 @@ def main():
                 h = hidden(ids, pos, mask)
                 if t_hid[kind] is not None:
                     with torch.no_grad():
-                        ht = t_hid[kind](ids, pos, mask)
+                        ht = t_hid[kind](ids, pos, mask[:2])  # teachers are not strided
                     fused_kd(h, ht, model.embed, lab, kd_a[kind])[0].backward()
                 else:
                     fused_ce(h, model.embed, lab, a.T // 4).backward()
@@ -532,7 +540,7 @@ def main():
             h = hidden(ids, pos, mask)
             if t_hid[kind] is not None:
                 with torch.no_grad():
-                    ht = t_hid[kind](ids, pos, mask)
+                    ht = t_hid[kind](ids, pos, mask[:2])  # teachers are not strided
                 loss, nll = fused_kd(h, ht, model.embed, lab, kd_a[kind])
                 loss.backward()
                 loss_win += nll  # logged loss stays the hard-label NLL per token

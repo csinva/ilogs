@@ -334,6 +334,18 @@ def generic_file(src, f):
 
 
 # ---------------------------------------------------------------- catalog.GENERAL2: code, structured files, multilingual web text
+_PB = None
+
+
+def _permissive_blobs():
+    """Blob ids (git content hashes) of every code_permissive document: code_python drops exact copies of them."""
+    global _PB
+    if _PB is None:
+        _PB = {sid.split("#")[0] for f in sorted((OUT / "code_permissive").glob("part-*.parquet"))
+               for sid in pq.read_table(f, columns=["session_id"]).column("session_id").to_pylist()}
+    return _PB
+
+
 def stack_file(src, f):
     """One common-pile/stackv2 shard (JSON lines, one source file each): the source's languages, sampled per language
     (general2.STACK_CAP); dropped: generated files, any detected licence outside general2.LICENCES, Wikipedia / Wikimedia
@@ -355,6 +367,13 @@ def stack_file(src, f):
         text, repo, path, lic = r["text"], m.get("repo_name") or "", m.get("path") or "", m.get("detected_licenses") or []
         if m.get("is_generated"):
             drops["generated"] += 1; continue
+        if src == "code_python":  # .py files only (no .ipynb / .pyi), not vendored, not already in code_permissive
+            if not path.endswith(".py"):
+                drops["not_py"] += 1; continue
+            if m.get("is_vendor"):
+                drops["vendored"] += 1; continue
+            if m["blob_id"] in _permissive_blobs():
+                drops["dup_code_permissive"] += 1; continue
         if not lic or not set(lic) <= G.LICENCES:
             drops["licence"] += 1; continue
         if G.WIKI_PATH.search(repo) or G.WIKI_PATH.search(path) or WIKI_TEXT.search(text) or len(G.WIKI_LINKS.findall(text)) > links_max:
@@ -459,8 +478,8 @@ for _n in list(_C.R5) + list(_C.R6) + ["amongus_x"]:  # round 5 tokenizer-only s
     SOURCES.setdefault(_n, (["**/*"], generic_file))
 SOURCES["mas_sys"] = (SOURCES["mas_sys"][0] + ["supplementary/**/*.json", "supplementary/**/*.jsonl"], native_file)  # + the supplementary part
 import general2 as _G  # noqa: E402  catalog.GENERAL2: the stackv2 shards are shared by the code and struct_* sources
-for _n in _G.STACK_CAP:
-    SOURCES[_n] = ([str(RAW / "stackv2_cp" / "documents" / f"{i:05d}_stackv2.jsonl.gz") for i in _G.STACK_SHARDS], stack_file)
+for _n in _G.STACK_CAP:  # code_python: its own shards (general2.PY_SHARDS)
+    SOURCES[_n] = ([str(RAW / "stackv2_cp" / "documents" / f"{i:05d}_stackv2.jsonl.gz") for i in _G.shards(_n)], stack_file)
 SOURCES["multiling_fw2"] = (["*/*.parquet"], fw2_file)
 
 

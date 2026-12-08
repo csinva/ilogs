@@ -1,0 +1,5 @@
+{"date": "2026-12-08", "machine": "Apple M5 Max, 18 cores, macOS 27.2.1, torch 2.15.0, CPU (MPS has no float64)",
+ "model": "ilogs-int-v2-e4 (sha256 2c531e1ba753e863...)", "vector": "data/agent_logs/results/v11/int_v2_test_vector.json",
+ "short": {"rows": 3, "tokens_per_row": 96, "residual_after_layers": true, "logits": true, "bounds": true, "s": 1.3},
+ "long": {"rows": 1, "tokens_per_row": 1536, "residual_after_layers": true, "logits": true, "bounds": true, "s": 6.6},
+ "agrees_with": ["H100 CUDA (IntV2Cuda / IntV2Fast)", "Linux x86 CPU (intv2_ref)"], "all_agree": true}

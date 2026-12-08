@@ -1,0 +1,49 @@
+{
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v1w-lm003h/model.safetensors",
+ "int_sha256": "1500025dfff43e8a6e338dcdab126c4e94411006659d9b65d8a9ee143f24c8fc",
+ "float_model": "/data20/chandan.singh/runs/lp03_ft/s2_main_h/merged",
+ "docs_per_set": 3,
+ "segs_per_doc": 2,
+ "sets": {
+  "heldout_agent": {
+   "tokens": 32587,
+   "segments": 5,
+   "int_bits_per_token": 0.98794,
+   "float_bits_per_token": 0.98773,
+   "int_vs_float_pct": 0.0215,
+   "seconds": 16
+  },
+  "heldout_syslog": {
+   "tokens": 20998,
+   "segments": 4,
+   "int_bits_per_token": 1.89271,
+   "float_bits_per_token": 1.89268,
+   "int_vs_float_pct": 0.0012,
+   "seconds": 5
+  },
+  "heldout_code": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 2.13019,
+   "float_bits_per_token": 2.12988,
+   "int_vs_float_pct": 0.0145,
+   "seconds": 12
+  },
+  "heldout_json": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.30371,
+   "float_bits_per_token": 1.30326,
+   "int_vs_float_pct": 0.0348,
+   "seconds": 12
+  },
+  "fineweb_val": {
+   "tokens": 2523,
+   "segments": 3,
+   "int_bits_per_token": 4.43589,
+   "float_bits_per_token": 4.43376,
+   "int_vs_float_pct": 0.048,
+   "seconds": 1
+  }
+ }
+}

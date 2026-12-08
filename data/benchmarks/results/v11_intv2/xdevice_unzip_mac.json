@@ -1,0 +1,9 @@
+{
+ "tokens": 401,
+ "roundtrip": true,
+ "first_diff": null,
+ "s": 277.9,
+ "machine": "Apple M5 Max CPU (macOS 27.2.1, torch 2.15.0)",
+ "zipped_on": "NVIDIA H100 80GB HBM3",
+ "ratio": 10.15
+}

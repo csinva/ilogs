@@ -1,0 +1,172 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true
+ },
+ "tag": "gkv2fc4096_s0",
+ "spec": 0,
+ "spec_scope": null,
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.03h",
+ "segment": 32768,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.03h",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 32768,
+  "start": 151643,
+  "kv": "fp8",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,0,1024,1024,1024,1024/s4",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1,
+  "kv_heads": "8,2,8,8,8,8,2,8,2,8,8,8,8,2,8,8,8,8",
+  "gsplit": 4096
+ },
+ "load_s": 2.195819616317749,
+ "slurm_job": "2665035",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "c0821dbdfaad94cdafa6d625adfe136713264c6c195a4d89d5f283828cfc09a2",
+   "segments": 9,
+   "zipped": 167914,
+   "ratio": 5.953654847124123,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "9bbddce5018579d292b3657095384ab8846ee817c65b557c6cdb92685c00a9f7",
+   "segments": 9,
+   "zipped": 180649,
+   "ratio": 5.5330170662444855,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "5e6e680e5bffd5bb914539a59d89eabab0f1977cb66c6652e9707e01e6568c59",
+   "segments": 9,
+   "zipped": 179535,
+   "ratio": 5.568457403848832,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "eece7923a0df544a80fad90ff4d11e6119e33ba351efa82a6bb68b73f8594aee",
+   "segments": 9,
+   "zipped": 171470,
+   "ratio": 5.831229952761416,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "79fc27587d4cf994bf8b5260161b5b1e7a21227a2dae02beccc9fc88c9de889c",
+   "segments": 9,
+   "zipped": 178162,
+   "ratio": 5.611611903772971,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "0b2fd3a3d01265c4af9b13fb5f7daeed008ec2ef954ccbe82eed84086f28de09",
+   "segments": 9,
+   "zipped": 176452,
+   "ratio": 5.660275882392946,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "51ac81700183eab71c164403db631042026fc53dbafad8314a543a40e508dede",
+   "segments": 9,
+   "zipped": 174870,
+   "ratio": 5.715708812260536,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "ab4e118a314c3a8288ffd5a9b3e59503ddaaba0ada3b9c883100a1c4fe83697e",
+   "segments": 9,
+   "zipped": 176975,
+   "ratio": 5.650515609549371,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 72,
+  "zip_s": 24.370192766189575,
+  "unzip_s": 123.35178399085999,
+  "zip_tok_per_s": 87991.71268661597,
+  "unzip_tok_per_s": 17384.22364575523,
+  "zip_mfu": 0.10676446433158661,
+  "unzip_mfu": 0.021093092391209583,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 20.143645763397217,
+  "unzip_gpu_s": 122.79775023460388,
+  "unzip_steps": 32768,
+  "slots": 520
+ }
+}
