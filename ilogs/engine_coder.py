@@ -35,7 +35,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -46,6 +46,11 @@ class EngineCoder(vc.VllmCoder):
         vc._OPT.clear(); vc._OPT.update(zn2_zip=True, zn2_unzip=True, fused_cdf=True, gpu_range=True, sparse_mask=True)
         self.tok = AutoTokenizer.from_pretrained(model)
         self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
+        # vocab: BPE cut to its first `vocab` tokens and logits over those only (ilogs/vocab.py); the start input stays
+        self.vocab = int(vocab) if vocab else None
+        if self.vocab:
+            from .vocab import tokenizer
+            self.tok = tokenizer(model, self.vocab)
         self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions
         per_tok = None
         import json as _j
@@ -61,7 +66,7 @@ class EngineCoder(vc.VllmCoder):
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
         self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
-                               v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows)  # + a scratch slot for padding rows
+                               v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows, vocab=self.vocab)  # + a scratch slot for padding rows
         self.zip_rows, self.graphs = int(zip_rows), bool(graphs)
         # draft_head: a learned draft head checkpoint (ilogs/finetune/draft_head.py, trained on this trunk) instead of n-gram
         # drafts in speculative unzip; drafts only choose which rows a step verifies, so the bytes do not change
@@ -76,6 +81,8 @@ class EngineCoder(vc.VllmCoder):
                            segment=segment, start=self.start)
         if kv != "bf16":
             self.config["kv"] = kv
+        if self.vocab:
+            self.config["vocab"] = self.vocab
         if any(self.eng.windows):
             self.config["windows"] = ",".join(map(str, self.eng.windows)) + f"/s{self.eng.nsink}"
         if fuse:

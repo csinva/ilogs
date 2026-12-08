@@ -445,24 +445,68 @@ def tab_kvheads(n_tab):
             f'<thead>{head}</thead><tbody>{rows}</tbody></table>')
 
 
-def tab_plan(n_tab, n_prof, n_kv, n_ctx):
+def tab_vocab(n_tab):
+    """A smaller vocabulary: ratio of the truncated BPE before fine-tuning (bits_*.json) and unzip time (one job)."""
+    fb = os.path.join(RES, "v9_vocab", "bits_ilogs-lm-0.02.json")
+    V = _spec_runs("v9_vocab")
+    if not os.path.exists(fb) or not V:
+        return ""
+    B = json.load(open(fb))
+    sizes = [98304, 65536, 49152, 32768]
+    full = str(max(B["sizes"]))
+    lab = {"enwik8": "enwik8", "pairlogs": "PairLogsLong", "code": "code (held out)", "mongo": "MongoDB (held out)"}
+    rows = ""
+    for p, r in B["parts"].items():
+        t0, r0 = r["tokens"][full], r["ratio"][full]
+        cells = "".join(f"<td>{r['ratio'][str(n)]:.2f}{dd(r['ratio'][str(n)], r0)} <span class=sub>tok {100 * (r['tokens'][str(n)] / t0 - 1):+.0f}%</span></td>"
+                        for n in sizes)
+        rows += f"<tr><td>{lab[p]}</td><td>{r0:.2f}</td>{cells}</tr>"
+    srows = ""
+    for kv, mlab in (("kv8", "8 (lm-0.02)"), ("kv4", "4 (stand-in)")):
+        for p, plab in (("pairlogs", "PairLogsLong"), ("enwik8", "enwik8")):
+            cells = ""
+            for sp in ("s0", "s3"):
+                a, b = V.get((p, 8192, f"ring_{kv}_v152k_{sp}")), V.get((p, 8192, f"ring_{kv}_v32k_{sp}"))
+                if not (a and b):
+                    cells += "<td>&ndash;</td><td>&ndash;</td>"; continue
+                ua, ub = a["batch"]["unzip_s"], b["batch"]["unzip_s"]
+                ok = a["batch"]["roundtrip"] and b["batch"]["roundtrip"]
+                cells += f"<td>{ua:.1f}</td><td>{ub:.1f}{dd(ub, ua, 0, higher=False)}{'' if ok else ' <b>fail</b>'}</td>"
+            srows += f"<tr><td>{plab}</td><td>{mlab}</td>{cells}</tr>"
+    head1 = ("<tr class=grp><th>part</th><th>full (151,643)</th>" + "".join(f"<th>{n:,}</th>" for n in sizes) + "</tr>")
+    head2 = ("<tr class=grp><th>part</th><th>KV heads</th><th>plain, full</th><th>plain, 32,768</th>"
+             "<th>3 n-gram, full</th><th>3 n-gram, 32,768</th></tr>")
+    return (f'<table id=tab-{n_tab}><caption><b>Table {n_tab}.</b> A smaller vocabulary does not pay. Top: compression ratio '
+            '(input bytes / coded bytes, teacher-forced, segments of 8,192) of lm-0.02 when Qwen&rsquo;s byte-level BPE keeps only '
+            'its first N tokens (ids 0 to 255 are the bytes and id 256 + i is merge i, so the first N &minus; 256 merges make an '
+            'exact N-token tokenizer; <code>ilogs/vocab.py</code>) and the LM head keeps its first N rows, before any fine-tuning '
+            '(<code>data/benchmarks/vocab_trunc_bits.py</code>, job 2663433); diff to the full vocabulary (blue = higher), '
+            '&ldquo;tok&rdquo; = change in tokens to code. Bottom: unzip wall time in s of the 1 MB parts at 8,192-token segments '
+            'with windows of 1,024 on 12 of 14 layers and the ring cache (v8 settings otherwise), full head vs the first 32,768 '
+            'rows (EngineCoder <code>vocab</code>), plain decode and 3 n-gram drafts; diff to the full head (blue = faster); one '
+            'job (2663443), one H100, every run round-trips. A 32,768-row head does not speed plain unzip (0% to +6%) and saves 10% to 11% of a step '
+            'with drafts, which never pays for the ratio lost.</caption>'
+            f'<thead>{head1}</thead><tbody>{rows}</tbody><tbody>{head2}{srows}</tbody></table>')
+
+
+def tab_plan(n_tab, n_prof, n_kv, n_ctx, n_voc, n_kvh):
     R = [("<b>Model for long segments</b> (lm-0.03): one joint heal with segment lengths 512 to 32k, multi-domain data, "
           "distillation from long-context teachers, pruned from the base",
           f"ratio grows 6.5% to 12% per doubling on PairLogsLong; lm-0.02 collapses past 16k and loses to the base on held-out "
           f"code and JSON (<a href=\"#tab-{n_ctx}\">Table {n_ctx}</a>); its training units were at most 8,192 tokens",
-          "enables segments of 16k to 32k: about +5% to +10% ratio [estimate]", "step 1 (512 to 32k units) removed the collapse past 16k (<a href=\"#tab-{n_ctx}\">Table {n_ctx}</a>); step 2 wave 1 (18 layers cut from the base weights, 4 KV heads, base as the only teacher, 2,000 steps): 8% to 34% above the base on held-out bits per byte, the hybrid 0.2% to 1.7% above that, no break past 8k; KV-head sweep, a higher distillation weight and the long heal (at most 4 node-hours) follow"),
-         ("<b>Fewer KV visits per token</b>: 4 KV heads now; a trained local/global hybrid (3 to 4 global layers) as an option",
+          "enables segments of 16k to 32k: about +5% to +10% ratio [estimate]", f"step 1 (512 to 32k units) removed the collapse past 16k (<a href=\"#tab-{n_ctx}\">Table {n_ctx}</a>); step 2 (18 layers cut from the base weights, base as the only teacher, 2,000 steps per arm): 8 KV heads 8.6% above the base on held-out agent logs (21% on code), 4 KV heads 17%, 2 KV heads 27%, the hybrid 1% to 4% above 4 KV heads, distillation weight 0.9 no better than 0.5; the main heal (8 KV heads, 15,000 steps, QAT from 75%, job 2663452, 3.3 node-hours) runs, the hybrid heal follows from it"),
+         ("<b>Fewer KV visits per token</b>: a trained local/global hybrid (3 to 4 global layers); fewer KV heads only if cheap in ratio",
           f"unzip attention time is set by layers &times; KV heads &times; key blocks per token, {_share():.0f}% of a step "
           f"(<a href=\"#tab-{n_prof}\">Table {n_prof}</a>)",
           "4 KV heads about 1.5x unzip at 8k; hybrid plus 4 KV heads about 2x at 8k and about equal time at 16k [Fable estimates]",
-          "4 KV heads approved inside lm-0.03. Hybrid approved by the user (2026-12-07): untrained windowing of all but 4 layers costs 0.1 to 0.35 nats/token at 32k (job 2662636), so it is healed; the engine side runs exactly, with unzip 1.7x to 3.4x faster on the untrained stand-in (<a href=\"#sec-10-1\">Sec. 10.1</a>); the layer cut is being rescanned from the base weights on a multi-domain mix"),
+          f"8 KV heads kept: with windows and the ring, 4 KV heads make unzip only 1.1x to 1.2x faster (<a href=\"#tab-{n_kvh}\">Table {n_kvh}</a>) for about 8 points of ratio. Hybrid approved by the user (2026-12-07): untrained windowing of all but 4 layers costs 0.1 to 0.35 nats/token at 32k (job 2662636), so it is healed; the engine side runs exactly, with unzip 1.7x to 3.4x faster on the untrained stand-in (<a href=\"#sec-10-1\">Sec. 10.1</a>); the layer cut is being rescanned from the base weights on a multi-domain mix"),
          ("<b>Quantization-aware training</b> (the user&rsquo;s suggestion): K int8 and V int4 cache, int8 weights",
           f"without QAT, K int8 + V int4 costs 0.2% to 0.6% (<a href=\"#tab-{n_kv}\">Table {n_kv}</a>)",
           "22% fewer KV bytes, half the weight bytes (a MacBook reads weights every step); ratio cost expected near 0.1% to 0.3%",
-          "K int8 / V FP8 first: the 4-bit V cache runs exactly but slower on the H100 (<a href=\"#sec-10-1\">Sec. 10.1</a>), so V int4 QAT is optional; int8 weights in the last 20% to 30% of the heal"),
+          "in the main heal: K and V FP8 (e4m3, no scale) and int8 weights from 75% of the steps; the 4-bit V cache runs exactly but slower on the H100 (<a href=\"#sec-10-1\">Sec. 10.1</a>), so V int4 is left out"),
          ("<b>Per-input vocabulary head</b>", "rows of the same GEMM, so exact; 7k to 23k of 151,936 tokens per input",
           "cuts each verified row&rsquo;s cost (LM head and CDF): zip GEMMs about -30%, and the prerequisite for drafts to pay",
-          "engine work, next"),
+          f"not for speed: a 32,768-row head does not speed plain unzip and saves 10% to 11% with drafts (<a href=\"#tab-{n_voc}\">Table {n_voc}</a>); kept only as a ratio idea (<code>vocab-prune</code>)"),
          ("<b>Learned draft head</b> with a gate from costs measured on the device (drafts per round chosen at run time)",
           "spec3 is no faster than plain in v8 (34.2 vs 33.9 s): each draft row pays the full GEMMs, LM head and CDF",
           "after the vocabulary head: about 2x on PairLogsLong, about 1.1x on enwik8 [Fable estimate]", "done in the engine (<a href=\"#sec-10-1\">Sec. 10.1</a>): the head accepts 1.2 to 1.5 drafts per step when decoding (its 2.9 was an average over all chain starts), which does not pay on the H100; drafts per step are now chosen at run time (<code>spec_adapt</code>)"),
@@ -497,9 +541,9 @@ def summary():
 
 
 def section(n0, R01):
-    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 8."""
-    t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5, n0 + 6, n0 + 7,
-                                                                       n0 + 8)
+    """(summary sentence, HTML) of Sec. 10; tables n0 .. n0 + 9."""
+    t_prof, t_kv, t_ctx, t_zip, t_win, t_e2e, t_spec, t_kvh, t_voc, t_plan = (n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5, n0 + 6,
+                                                                              n0 + 7, n0 + 8, n0 + 9)
     sh = _share()
     html = f"""<h2 id=sec-10>10. Toward ilogs-gpu-v9: speedups that carry over to other data and GPUs</h2>
 <p>Goal (the user&rsquo;s): improvements that generalize, to data other than our two benchmark parts and to devices other than
@@ -535,7 +579,17 @@ positions keep the bits and give zip 1.08x to 1.15x with the same bytes; larger 
 {tab_win_e2e(t_e2e)}
 {tab_spec(t_spec)}
 {tab_kvheads(t_kvh)}
-{tab_plan(t_plan, t_prof, t_kv, t_ctx)}
+<details class="more fail"><summary>Unsuccessful: a smaller vocabulary or LM head (unzip is bound by KV reads, not the head; <a href="#tab-{t_voc}">Table {t_voc}</a>)</summary>
+<p>With windows the step has many more slots, so the LM head and CDF over 151,643 tokens looked like the next bound. A
+32,768-token head leaves plain unzip unchanged and makes a step with 3 drafts 10% to 11% faster, while the truncated
+tokenizer costs 10% to 15% of the ratio before fine-tuning (3% to 6% at 65,536) and codes 4% to 11% more tokens
+(<a href="#tab-{t_voc}">Table {t_voc}</a>). A factored head (exact logits for the first 16k ids, learned logits for groups of
+the rare ids) keeps the tokenizer but saves the same at most 11% of a step; its training was stopped once these times were in. At 825
+to 1,651 slots a plain step reads 30 to 45 GB of FP8 KV cache, so the model levers that cut unzip time are fewer global
+layers, smaller windows, fewer layers and fewer KV heads, in that order; vocabulary size is not one of them.</p>
+{tab_vocab(t_voc)}
+</details>
+{tab_plan(t_plan, t_prof, t_kv, t_ctx, t_voc, t_kvh)}
 <p>The finetune session now trains for this plan (the user put it under this session&rsquo;s direction on 2026-12-07): first a
 2,000-step pilot heal of the 14-layer model with segments of 512 to 32k tokens, checked with the context probe of
 <a href="#tab-{t_ctx}">Table {t_ctx}</a>; then lm-0.03, 18 layers and 4 KV heads, as one heal with multi-domain data,

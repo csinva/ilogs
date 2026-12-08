@@ -465,7 +465,7 @@ class Qwen3Engine:
     earlier call) and itself. Returns the final hidden states [rows, hidden] (bf16); logits(h) gives [rows, vocab]."""
 
     def __init__(self, path, slots, max_len, device="cuda", kv_dtype=torch.bfloat16, fuse=False, split_gemm=False, v4=False,
-                 windows=None, nsink=4, ring_rows=0):
+                 windows=None, nsink=4, ring_rows=0, vocab=None):
         from safetensors import safe_open
         cfg = json.load(open(os.path.join(path, "config.json")))
         self.cfg = cfg
@@ -478,6 +478,8 @@ class Qwen3Engine:
         g = lambda k: f.get_tensor(k).to(torch.bfloat16).contiguous()  # noqa: E731
         self.embed = g("model.embed_tokens.weight")
         self.lm_head = self.embed if cfg.get("tie_word_embeddings", True) else g("lm_head.weight")
+        if vocab:  # ilogs/vocab.py: logits over the first `vocab` tokens only (the input embedding keeps every row)
+            self.lm_head, self.V = self.lm_head[:int(vocab)], int(vocab)
         self.norm = g("model.norm.weight")
         self.layers = []
         for i in range(self.L):
