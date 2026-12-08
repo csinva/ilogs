@@ -342,6 +342,30 @@ Same hashes; test_kernels (11 ok) and test_int hash pass.
 - prof_fast after 263c908: B=21 9.9, B=64 13.3, B=128 18.2 ms (7,022 tok/s).
 - Timing noise: ctx.py at ctx=256 and B >= 64 varies by up to 30% between runs (prefill heat?); decide on ctx=16
   numbers or alternate runs.
+
+## 7h. Prefill (zip) round, 2026-12-07 (Mac MPS; commits b53dbc6 .. 082bdc3, verified)
+
+Same hashes; test_kernels 11 ok (attention_ph covers chunks of 88 / 44 / 70 queries, pos0 300 / 1000, batch steps).
+Zip loghub S=1024 prefill (B=21, T=1024, zprof.py): 1.77 -> 1.15 s. attention_ph per layer 40 -> 20 ms.
+- softmax_ch2 -> softmax_ci2: a simdgroup per score row (4 rows per threadgroup of 128, rows <= 1024 keys cached
+  on chip), 32-bit index math, divp. The old kernel (256 threads per row, ~2.5 keys per thread, 64-bit div/mod)
+  was 18 of 40 ms.
+- kv_pieces: V transposed through a [256][33] threadgroup tile (coalesced runs of 32 positions).
+- gemm_score (SRC_T): q . k as four K = 128 piece products [qh | ql] x [kh | kl] of a 16 x 32 tile (cooperative
+  tensors, same layout), combined in int64 and written as int32 (|q . k| < 2^30); tiles past every query of the
+  tile are skipped (causal). q_pieces_h writes [qh | ql] only. (Before: one K = 256 GEMM of [qh|0; ql|qh; 0|ql] with
+  three fp32 outputs per score.) Cooperative-tensor index: get_multidimensional_index(i)[0] = column, [1] = row.
+  Kernel templates need `op.template get_destination_cooperative_tensor<...>()`, `#pragma unroll` (not `full`).
+- gemm_pv: P . V as four piece products ph.vh, ph.vl, pl.vh, pl.vl of a 32 x 32 tile, combined in int64 and written
+  straight to the [B, T, 8, 2, 128] output; the K extent of a tile stops at its last query (causal).
+- qkv_fused_h: a simdgroup per (row, head), lane holds dims l, l+32, l+64, l+96 (both RoPE pairs in the lane), no
+  barriers. Prefill qkv epilogue 0.18 -> 0.07 s; decode B=128 10.0 -> 9.75 ms (ctx 16).
+- Prefill GEMMs (M = 21504) are at the matrix-unit peak (~60 TFLOPS with 64 x 32 tiles; best tile 2% better).
+- Prefill split now (pfb.py, syncs around calls): attention_ph 0.50 s (score 6.9, pv 6.2, softmax 4.6, q pieces 1.8,
+  kv pieces 1.5 ms per layer), GEMMs 0.34, gu_silu_norm_h 0.12, qkv 0.07, lin_u 0.07, normalize 0.04 s.
+- Not done yet: write q / k / v pieces straight from qkv_fused_h in prefill (saves the int64 q round trip,
+  q_pieces_h and kv_pieces: ~3 ms per layer).
+- Tried, no gain: gu_silu_norm_h with h in device memory again (occupancy is not its limit).
 - Cost model at B=21 ctx 256 (marginal cost of an extra copy in the real forward): GEMMs 1.4, attention 1.4,
   lin_u_res_norm_h 1.1, gu_silu_norm_h 0.8, normalize_h 0.4, qkv_fused_h 0.4 ms per step. The small kernels cost
   14-30 us each in the forward vs ~7 us standalone (cold caches after each GEMM: dependent loads go to DRAM).
