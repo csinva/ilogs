@@ -1,0 +1,4309 @@
+{
+ "shard": 763,
+ "rule": "any sampled window in training (qwen3_min) or eval files drops a file",
+ "drops": {
+  "extension": 12027,
+  "size": 25616,
+  "repo_in_training": 26332,
+  "licence": 1606,
+  "wikipedia": 113,
+  "generated": 2925,
+  "heldout_path": 3,
+  "vendored": 319
+ },
+ "overlap_dropped": {
+  "JavaScript:train": 13,
+  "TypeScript:train": 17,
+  "TypeScript:eval": 1,
+  "Java:train": 75,
+  "Java:eval": 1,
+  "C:train": 36,
+  "C++:train": 29,
+  "Go:train": 35
+ },
+ "training_shards": 987,
+ "training_sources": [
+  "agent_collusion",
+  "agent_waste",
+  "agentlogs",
+  "bcp_search",
+  "ccbench",
+  "charter_societies",
+  "code_permissive",
+  "code_python",
+  "codex_desktop",
+  "dataclaw_pom",
+  "dataclaw_woc",
+  "dataclaw_zw",
+  "fineweb_edu",
+  "forum_swarm",
+  "hcompany_cu",
+  "hermes_traces",
+  "kernelbench_hard",
+  "kernelbench_mega",
+  "longtail_swe",
+  "mast",
+  "moltbook",
+  "multiling_fw2",
+  "nemotron_search",
+  "oneshot3d",
+  "openresearcher",
+  "pi_glm_rebench",
+  "pi_sessions",
+  "posttrainbench",
+  "pybot_swarm",
+  "rh_swarm",
+  "sealed_swarm",
+  "societysim",
+  "struct_csv",
+  "struct_json",
+  "struct_xml",
+  "struct_yaml",
+  "subagent_study",
+  "swe_chat",
+  "swe_rebench_lb",
+  "swebl_traces",
+  "termgrade",
+  "terminal_trials",
+  "tidyup_tango",
+  "trace_commons",
+  "widesearch_swarm",
+  "wildclaw",
+  "wildclaw_roller",
+  "worldcup_claude",
+  "clp_elasticsearch",
+  "clp_cockroachdb",
+  "clp_spark_events",
+  "anomod",
+  "rcaeval",
+  "trainticket_anomalies",
+  "lo2v2_logs",
+  "otel_demo",
+  "logchunks",
+  "edr_telemetry",
+  "webserver_logs_id",
+  "azure_sentinel_samples",
+  "freellms_honeypot"
+ ],
+ "total": {
+  "files": 684,
+  "bytes": 3093143,
+  "tokens": 813855
+ },
+ "languages": {
+  "JavaScript": {
+   "file": "/data20/chandan.singh/data/heldout/code2_javascript.txt",
+   "files": 119,
+   "repos": 119,
+   "bytes": 513649,
+   "tokens": 121081,
+   "licences": {
+    "MIT": 93,
+    "Apache-2.0": 14,
+    "BSD-3-Clause": 5,
+    "Unlicense": 3,
+    "Apache-2.0,MIT": 1,
+    "BSD-2-Clause": 1,
+    "CC0-1.0": 1,
+    "ISC": 1
+   },
+   "kept": [
+    {
+     "repo": "airman59/DIY",
+     "path": "/public/app/modules/router.js",
+     "blob_id": "7459769a494ae224d502a372920f56848f9583ba",
+     "license": "MIT"
+    },
+    {
+     "repo": "medohasan124/template",
+     "path": "/template3/js/main.js",
+     "blob_id": "4749083ee0a755c95ff1118afa324026d471c7e7",
+     "license": "MIT"
+    },
+    {
+     "repo": "JustPeople/app",
+     "path": "/src/selectors.js",
+     "blob_id": "8bd29ca6219224a0d61cf585ecc77154adb3d1f2",
+     "license": "MIT"
+    },
+    {
+     "repo": "manuelmeister/ThePost",
+     "path": "/ThePost/View/Templates/js/upload.js",
+     "blob_id": "51ead4b9c2e1f48d86653f9ada3cc9c7a9719298",
+     "license": "Apache-2.0,MIT"
+    },
+    {
+     "repo": "joaovpedroso/pos",
+     "path": "/JQuery/JQuery Trabalho/scripts.js",
+     "blob_id": "a4d1004f835ac2b0041e294f5bbd0192f9f59439",
+     "license": "MIT"
+    },
+    {
+     "repo": "Shticrina/laravel-jetstream-dashboard",
+     "path": "/resources/js/router/index.js",
+     "blob_id": "60d62ee5e5252b2adfe23e2de6b8ca6907899782",
+     "license": "MIT"
+    },
+    {
+     "repo": "Omar-Rashed/x5gon",
+     "path": "/src/server/preproc/collector.js",
+     "blob_id": "b09e941376adf62f1ca14fbd951cfccae566c777",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "dhis2/ui-core",
+     "path": "/src/__demo__/FieldSet.stories.js",
+     "blob_id": "171884cfc3d4865f2f148d03e007404d1efcd289",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "johnny4young/sharkattack",
+     "path": "/download/YouTubeDownload.js",
+     "blob_id": "c2c3f974c8c6c5c825d61bae73a9484dc5e9a34f",
+     "license": "MIT"
+    },
+    {
+     "repo": "RenatoMartins21/Discord-Java-Bot",
+     "path": "/node_modules/simply-djs/src/modmail.js",
+     "blob_id": "306df95bf055e9d3fbb71f98cd6fc7ef1fcc7430",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "TakeshiiHamano/Solnet",
+     "path": "/public/img/gallery.js",
+     "blob_id": "c7f1046c5741cf81a3797a8949c62c404706ec02",
+     "license": "MIT"
+    },
+    {
+     "repo": "deanlandolt/copromise",
+     "path": "/test/index.js",
+     "blob_id": "24bf0c5a3a33dd3c5c752ba19f01478c236880cf",
+     "license": "MIT"
+    },
+    {
+     "repo": "saifullah9002/dermosis_v1",
+     "path": "/src/models/message.model.js",
+     "blob_id": "4b433ad9c38338d5dfb006462db2e1ec1f4f949a",
+     "license": "MIT"
+    },
+    {
+     "repo": "giuband/redux-presentation",
+     "path": "/presentation/index.js",
+     "blob_id": "5e0a7859b1bff371f623d902a05c17db7a8e5164",
+     "license": "MIT"
+    },
+    {
+     "repo": "uomleos/Awasi-Husma-web",
+     "path": "/script.js",
+     "blob_id": "c502275b86136ad7bede33f0ea6a3885c49b3cc3",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "dernasherbrezon/r2cloud-ui",
+     "path": "/src/main.js",
+     "blob_id": "15e9f74daf0c2138bd6799c7d86ac10f283ffe60",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "cht8687/react-expandable-listview",
+     "path": "/src/ReactExpandableListView.js",
+     "blob_id": "d6f2336858e4dae46f93018cff57b5ddd2d722e9",
+     "license": "MIT"
+    },
+    {
+     "repo": "teebbstudios/agentshop",
+     "path": "/src/reducers/category/index.js",
+     "blob_id": "c05ae12b0a3087063c5c98af598037565b56f8f3",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jakubvanko/sphaera",
+     "path": "/frontend/src/components/Icon/components/Arrangiatore.js",
+     "blob_id": "1540574aa2c055c11c5c90b14799cf54af98391c",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "robmclarty/cred-auth-manager",
+     "path": "/tests/server/routes/users/postUsers.js",
+     "blob_id": "2b12b0fa61ca048daf5b03cb0fc5cccf47a9477c",
+     "license": "MIT"
+    },
+    {
+     "repo": "mihail-serafim/LinkedUp",
+     "path": "/3.14heads/src/Dashboard.js",
+     "blob_id": "13bd2fa5d4957c7d6fd7fe71101d4fdc19c22a77",
+     "license": "MIT"
+    },
+    {
+     "repo": "Sharlaan/Livetasks",
+     "path": "/server/src/models/Group.js",
+     "blob_id": "c05bf00ef962e4cd6f7055e40013d11e8bd6b0f6",
+     "license": "MIT"
+    },
+    {
+     "repo": "Build-Week-Wedding-Planner-Portfolio/Front-End",
+     "path": "/wedding-portfolio/src/components/plannerComponents/PlannerCard.js",
+     "blob_id": "1c73e97adfba0703799a767ace3a3f85032a088c",
+     "license": "MIT"
+    },
+    {
+     "repo": "gueyemoo/LeCoinEtudiant",
+     "path": "/vue/script/addSelectedCat.js",
+     "blob_id": "07f07432547ae51dcee7630c8e6ed6c4b29827ac",
+     "license": "MIT"
+    },
+    {
+     "repo": "meiremans/romaniaMarketPlaceUploader",
+     "path": "/routes/variants.js",
+     "blob_id": "7be85e00650388acb630061cca03f87c87393c3e",
+     "license": "MIT"
+    },
+    {
+     "repo": "dexma/ui-components",
+     "path": "/src/components/TagGroup.js",
+     "blob_id": "33155b763ebca698927b5222ec2aa37d5ce89c68",
+     "license": "MIT"
+    },
+    {
+     "repo": "cammellos/cartografia-scraper",
+     "path": "/app/reducers/cartografia.js",
+     "blob_id": "bf99335dda08f96798227b56144033dcd24216fd",
+     "license": "MIT"
+    },
+    {
+     "repo": "andika-code-bot/alvbot",
+     "path": "/media_alvbot/help.js",
+     "blob_id": "5ad27dae7e9c4832d9927048c1b699566c13cc4f",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "maystart/web",
+     "path": "/gulpfile.js",
+     "blob_id": "aca7be6c2b7bd0d965661052e36806645ab11003",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "VitArts/human-readable-number",
+     "path": "/src/index.js",
+     "blob_id": "346962b55c9d2c7656e42a31907afd366f3a65fd",
+     "license": "MIT"
+    },
+    {
+     "repo": "elieltavares/steem-surfer",
+     "path": "/app/components/dialogs/DelegateeList.js",
+     "blob_id": "9a5610a95594cae168d5e6fdc25c1cc8cd6a9a58",
+     "license": "MIT"
+    },
+    {
+     "repo": "ggkfox/Rusty_Website",
+     "path": "/js/main.js",
+     "blob_id": "30a01bf513e8e1df29fcc55d3587af0118b08402",
+     "license": "MIT"
+    },
+    {
+     "repo": "bidiu/litemessage",
+     "path": "/src/utils/blockchain.js",
+     "blob_id": "39f64ebf557261e576809e7ded845e7d357df7de",
+     "license": "MIT"
+    },
+    {
+     "repo": "ohnx/stretto",
+     "path": "/static/js/player/coverbox.js",
+     "blob_id": "5e11ecfc8f7aa6f5eef1dc28a20301b1094041c3",
+     "license": "MIT"
+    },
+    {
+     "repo": "rogerz/formage",
+     "path": "/lib/controllers.js",
+     "blob_id": "29d15f95911590f90195a8930c3807e89c9ecd2e",
+     "license": "MIT"
+    },
+    {
+     "repo": "extensive-vision-ai/thetensorclan-web",
+     "path": "/src/components/Home.js",
+     "blob_id": "8774b57de700affd9db81b6e25ce783644909843",
+     "license": "MIT"
+    },
+    {
+     "repo": "GEMISIS/protoquark",
+     "path": "/client/src/interface/connection-status.js",
+     "blob_id": "cc8fe09b5f940fb00c12df95b5647e5667ccf0e2",
+     "license": "MIT"
+    },
+    {
+     "repo": "luyufanzhi/simple-cesium-pro",
+     "path": "/src/components/CesiumMap/controlAnimation.js",
+     "blob_id": "792a63668bb3215d4ecab2933014f9127a9d2245",
+     "license": "MIT"
+    },
+    {
+     "repo": "abbr/ShowPreper",
+     "path": "/src/components/widgets/controls/position.js",
+     "blob_id": "f2d93a7815b51a4ff77d337a0931c05fe0424d0e",
+     "license": "MIT"
+    },
+    {
+     "repo": "W0oreZ/EXP_CONFIGURATOR",
+     "path": "/src/layout/SubMenu.js",
+     "blob_id": "916a6d962f43dbbd788c5297eee851fe6d1d4322",
+     "license": "MIT"
+    },
+    {
+     "repo": "360fy/reactjs-web-boilerplate",
+     "path": "/src/app/flux/FluxControllerMixin.js",
+     "blob_id": "353965372f234b42533d91dc5e800d0a3b6aa66f",
+     "license": "MIT"
+    },
+    {
+     "repo": "NikolaiMagnussen/Kakelaget-IoT",
+     "path": "/sensorlys.js",
+     "blob_id": "c42c8c62da3322147f44fe582556682a784fd33f",
+     "license": "MIT"
+    },
+    {
+     "repo": "oliverbenns/webgl-starter",
+     "path": "/src/demo/index.js",
+     "blob_id": "feae7a2674974bfc60b4838f6e3225bdb580b421",
+     "license": "MIT"
+    },
+    {
+     "repo": "jjm2317/green-act",
+     "path": "/src/components/Main/News.js",
+     "blob_id": "07618394f9ab0fafa9f5c42e8e5ff347c85840d0",
+     "license": "MIT"
+    },
+    {
+     "repo": "jackbundi/Progs",
+     "path": "/HCI/WineIsTerroir/Terroir/scripts.js",
+     "blob_id": "669a181d1520af48922f51e304ed1572e3b32925",
+     "license": "MIT"
+    },
+    {
+     "repo": "carlosgonzalezucv/qplaza",
+     "path": "/src/app/pages/services/monitores/monitores.module.js",
+     "blob_id": "cb9de82d074aecc3106979cbbf777be17ca5c1b5",
+     "license": "MIT"
+    },
+    {
+     "repo": "Omachonu-prosper/unit_conversion_app",
+     "path": "/js/modules/definitions/weight.js",
+     "blob_id": "deee5f454d179a78dbacd2889eac56eb185ae467",
+     "license": "MIT"
+    },
+    {
+     "repo": "soyuka/nanomorph",
+     "path": "/index.js",
+     "blob_id": "dcaa81500b53abdfc7743a643328382c36b37220",
+     "license": "MIT"
+    },
+    {
+     "repo": "Swizz/snabbdom-pragma",
+     "path": "/perf/modules-object-props.js",
+     "blob_id": "1568d9448d7ac4ba830728bc370a862597369a25",
+     "license": "MIT"
+    },
+    {
+     "repo": "vinniechandak/vinniechandak.github.io",
+     "path": "/src/components/Skills.js",
+     "blob_id": "1154ad3a9ff53ef117a9c814bc308dc6ae976215",
+     "license": "MIT"
+    },
+    {
+     "repo": "KateDiomina/clc-node-sdk",
+     "path": "/lib/clc-sdk.js",
+     "blob_id": "28accf67774fb921f8d80c81abc3ac9a82d7906c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "sunburntcat/pm-trading-ui",
+     "path": "/src/api/models.js",
+     "blob_id": "eb847d314cbfa5493aeaf2b5a4c8f3dd83106c0e",
+     "license": "MIT"
+    },
+    {
+     "repo": "pastorsj/node-fred",
+     "path": "/tests/routes/sources.test.js",
+     "blob_id": "3cc26ee16db84baf73644a4d88d633bd9e7b9e09",
+     "license": "MIT"
+    },
+    {
+     "repo": "askintution/playcanvas-vue",
+     "path": "/vue.config.js",
+     "blob_id": "814910074eed001a915473adfbcde992fdd1933b",
+     "license": "MIT"
+    },
+    {
+     "repo": "bsgbryan/coding-challenge",
+     "path": "/test/coding-challenge_test.js",
+     "blob_id": "facd0d4c8f73951b9289b36c69d728f5e92bdaf2",
+     "license": "MIT"
+    },
+    {
+     "repo": "voiceskillsinc/VSIEarlyDays",
+     "path": "/FFCCPittsburgh copy/data.js",
+     "blob_id": "162d56de50c8033ce601f1f74587e2ee97f8f003",
+     "license": "MIT"
+    },
+    {
+     "repo": "munal92/back-end",
+     "path": "/database/migrations/20200617203104_fitness-schema.js",
+     "blob_id": "37424e09d62bd9945c4a6e209033e157197ff0ad",
+     "license": "MIT"
+    },
+    {
+     "repo": "RayCastillo/GomezConectado",
+     "path": "/Android/GomezConectado/platforms/android/assets/www/js/reportesLocal.js",
+     "blob_id": "e0a6d4ee03120d06b61aab5c0e21580105e1bfcf",
+     "license": "MIT"
+    },
+    {
+     "repo": "jirsis/drzewo",
+     "path": "/routes/albums.js",
+     "blob_id": "815d3d50d6f76572f90f7077dc0b26c50f751e9b",
+     "license": "MIT"
+    },
+    {
+     "repo": "embermap/ember-cli-fastboot-testing",
+     "path": "/tests/fastboot/network-mocking-test.js",
+     "blob_id": "4648db9c3306f8b4da9347baa170a6bb9fd72446",
+     "license": "MIT"
+    },
+    {
+     "repo": "kern/kern.io",
+     "path": "/webpack.config.js",
+     "blob_id": "0817024a7b6f379a3ca405c652593b4ecd2a749b",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "cloudcompass/ToIPLabs",
+     "path": "/src/indy-material/nodejs/ui/routes/api.js",
+     "blob_id": "0d931984cea6f3907602e74ad4ad2160ce67d480",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "IoannisMorakis/Sketchbook-Alt",
+     "path": "/src/ts/characters/character_states/vehicles/OpenVehicleDoor.js",
+     "blob_id": "d880592797cb5ffab85d04bd073d4b48d1a1990d",
+     "license": "MIT"
+    },
+    {
+     "repo": "jdiemke/platformer",
+     "path": "/src/Loader.js",
+     "blob_id": "dd3989f8b8f424b4f39c13fb57991a9256863016",
+     "license": "MIT"
+    },
+    {
+     "repo": "hellocreep/cerebro-aqi",
+     "path": "/src/index.js",
+     "blob_id": "ee74fe1693a13d70172cafd85b93c22dd0a5c63f",
+     "license": "MIT"
+    },
+    {
+     "repo": "sbk-linus/Hajk2",
+     "path": "/client/src/js/externals.js",
+     "blob_id": "5b27d97639e9075d3d23b8b9909933b8dcbe947e",
+     "license": "CC0-1.0"
+    },
+    {
+     "repo": "Valentyn-K/goit-react-hw-06-phonebook",
+     "path": "/hw6-phonebook-with-redux/src/redux/actions.js",
+     "blob_id": "8706706afca990ca21f18c96d027b799a5030278",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "meteor-shuttler/selection",
+     "path": "/Selection.js",
+     "blob_id": "a21950e5469541c2e47e2605be8aa8efca84cd4c",
+     "license": "MIT"
+    },
+    {
+     "repo": "ThanhHungDev/shunsai.jp",
+     "path": "/js/drawr.js",
+     "blob_id": "9dbbcc5ade64c08f1b888edbe169617189d3f728",
+     "license": "MIT"
+    },
+    {
+     "repo": "jsha0313/Chooz",
+     "path": "/www/js/index.js",
+     "blob_id": "f2279dee02b02a185e5b09b0bc79e21f40d0e992",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "panhfgit/myDev",
+     "path": "/SpringAndMybaties/html/js/login.js",
+     "blob_id": "4fed27bc9ee2970b4eb3f607125b2c8f98c07767",
+     "license": "MIT"
+    },
+    {
+     "repo": "thyshimrod/survivshim",
+     "path": "/src/game/zone.js",
+     "blob_id": "1584b18f69792b018dc22d0c96053808317b87a0",
+     "license": "MIT"
+    },
+    {
+     "repo": "MichelML/hgco",
+     "path": "/index.js",
+     "blob_id": "1b2ef32cfe3af4abe7de5ee7b5125eed290e7bff",
+     "license": "MIT"
+    },
+    {
+     "repo": "zachanator070/worldforge",
+     "path": "/src/app/components/map/map.js",
+     "blob_id": "14173172fd624e8186405f15ca0ec860ba861dc7",
+     "license": "MIT"
+    },
+    {
+     "repo": "shstefanov/orbits-engine",
+     "path": "/lib/components/geometries/Points.js",
+     "blob_id": "7f3f12d47218b7663256de1911124c28c25a7f89",
+     "license": "ISC"
+    },
+    {
+     "repo": "rubythonode/fontmoa",
+     "path": "/main.js",
+     "blob_id": "90bdecd4ad351ef1abebbe5c322de35c49d5d751",
+     "license": "MIT"
+    },
+    {
+     "repo": "ddavydov/redux-persist-realm",
+     "path": "/RealmPersistInterface.js",
+     "blob_id": "ffaabafd0b3d0a077fe926c74fbfbcd733762c19",
+     "license": "MIT"
+    },
+    {
+     "repo": "nerdbeere/nurl",
+     "path": "/index.js",
+     "blob_id": "b8c51ee879263d64565a109f8d94872df2a61e7b",
+     "license": "MIT"
+    },
+    {
+     "repo": "kivuto/e5SmartSearch",
+     "path": "/smartSearch.js",
+     "blob_id": "147e9cf4e05b9e7f355f6bfd902511f1224f1a02",
+     "license": "MIT"
+    },
+    {
+     "repo": "veselinka/veselinka.github.io",
+     "path": "/JS OOP/JavaScript-OOP-master/JavaScript-OOP-master/Topics/02. Closures-and-Scope/homework/tasks/task-1.js",
+     "blob_id": "aaff919f16cbc5500d5397e5166b7431522b1b91",
+     "license": "MIT"
+    },
+    {
+     "repo": "dan13ram/pokemol-web",
+     "path": "/src/components/member/MemberDetail.js",
+     "blob_id": "62e26a29a61630db061f2789831c960e3c4c53cd",
+     "license": "MIT"
+    },
+    {
+     "repo": "ghj0504520/webconsole",
+     "path": "/frontend/src/pages/Tasks/TasksOverview.js",
+     "blob_id": "06f26bc9eaa4d6b3c13c4ef0949bf92fbf721f0b",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "achueves/invite",
+     "path": "/src/commands/user/invite.js",
+     "blob_id": "5a7f09c283e925c656d7e2abba92d969b3a251ac",
+     "license": "MIT"
+    },
+    {
+     "repo": "lilliputten/templates-parser",
+     "path": "/test/index.js",
+     "blob_id": "b7da0773feebae0976bd5d35b29d2d34241693a1",
+     "license": "MIT"
+    },
+    {
+     "repo": "panaxit/panaxui-asp-extjs5.0",
+     "path": "/extjs/overrides.js",
+     "blob_id": "f7141087f3ad6419037cd7a946cdc9cf2911c5ae",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "oduran/homisplayer",
+     "path": "/Proje/HomisManagement/presentation/script/theme2backup.js",
+     "blob_id": "ed9b424b5c295e6354d427dcc6c0c49f7697bcc6",
+     "license": "MIT"
+    },
+    {
+     "repo": "nicoleCamoro/rpi-washer-demo",
+     "path": "/when-i-forget/4-sync-mode.js",
+     "blob_id": "927f985bc4b6315dee0a3c82c9dcc407c551cd88",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "kLamda/SynerGE_hackathon",
+     "path": "/core/static/assets/js/pages/custom.js",
+     "blob_id": "aca9a1b7f7390bb7feca0425cfa33368a38c0377",
+     "license": "MIT"
+    },
+    {
+     "repo": "sonunadaf/Assignment-Management",
+     "path": "/assignment_application/WebContent/js/inputvalidation.js",
+     "blob_id": "e3084299ad8a680dcb211acba5f19df02fd5ffc1",
+     "license": "MIT"
+    },
+    {
+     "repo": "ovrmrw/gae-hapi-ts",
+     "path": "/dest/routes/books.js",
+     "blob_id": "20b8215006c390d8175e0656d518ac2ba303f39c",
+     "license": "MIT"
+    },
+    {
+     "repo": "weisk/ponyfoo",
+     "path": "/lib/logging.js",
+     "blob_id": "b766c95ae606706ddf3d4903b83ade5214178b97",
+     "license": "MIT"
+    },
+    {
+     "repo": "markmur/wilt",
+     "path": "/src/actions/playlists.js",
+     "blob_id": "c108f59079d68903e6ff96bac7e0515a82f7e89c",
+     "license": "MIT"
+    },
+    {
+     "repo": "adambeerman/p4.adamstest.biz",
+     "path": "/js/tables_view.js",
+     "blob_id": "979a108fc98936cffd6f5d72267fb0fbcad5c9f4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "grodno-city/index-dataset",
+     "path": "/index.js",
+     "blob_id": "cad5d8425fe23bf2e45e4a6b5f34801e4aa7a616",
+     "license": "MIT"
+    },
+    {
+     "repo": "mukesh-kumar1905/react-forms",
+     "path": "/tests/form-with-ref.js",
+     "blob_id": "7c8409ad6f92281733ab40b29306bae771a6b5b2",
+     "license": "MIT"
+    },
+    {
+     "repo": "yulingchen/react-kinetic",
+     "path": "/demo/rectangles.js",
+     "blob_id": "40e628bdef5e94d5fc46dddb543940d7e431c9ed",
+     "license": "MIT"
+    },
+    {
+     "repo": "aleksey-mukho/Mirasava",
+     "path": "/srcClientAdmin/universal/redux/createStore.js",
+     "blob_id": "f420fe2bb641c7ec4ed139d9694c3ba608670566",
+     "license": "MIT"
+    },
+    {
+     "repo": "filecoin-project/slate",
+     "path": "/components/system/components/HoverTileColorful.js",
+     "blob_id": "36ab2fd0560a3bd01f8821d056f9b6cb538205d6",
+     "license": "MIT"
+    },
+    {
+     "repo": "stevenvelozo/pict",
+     "path": "/source/Pict-CSS.js",
+     "blob_id": "fb3764e1dbdb663c6c7548b0f59cfafe924f03ac",
+     "license": "MIT"
+    },
+    {
+     "repo": "toptive/meteor-tables",
+     "path": "/client/templates/components/header.component.js",
+     "blob_id": "e5e97d0eab287375470f9ea6ccc32cfb43bdbffc",
+     "license": "MIT"
+    },
+    {
+     "repo": "flylee2011/vue-spa-scaffolding",
+     "path": "/webpack.dev.js",
+     "blob_id": "6899a881430cfcb3dea20b2eefe89a3da4959f4e",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "henrydweeks2511/Pokefinder-Web-Page",
+     "path": "/Pokefinder/PokefinderHelperScripts.js",
+     "blob_id": "f88466bb7e3d9b9b7992ecca82fb1644d98a0478",
+     "license": "MIT"
+    },
+    {
+     "repo": "ccx87/lb",
+     "path": "/src/pages/search/shitu_tineye.js",
+     "blob_id": "bb6b2f8c73950b0e77b49e5fc633976abe5572fc",
+     "license": "MIT"
+    },
+    {
+     "repo": "emanchado/OperaLinkTimeMachine",
+     "path": "/test/spec/diffOperaLinkItemsSpec.js",
+     "blob_id": "0b553b647637d18722133487ef96ffdf9f63e6c6",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "motosharpley/loopback-pwa",
+     "path": "/client/sw.js",
+     "blob_id": "fdab350de34f0af56de677937744d6f2683ac13e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Jrius4/pos_app_desktop",
+     "path": "/www/resources/js/store/accounts.js",
+     "blob_id": "ec296cfcc6091c844da5569a16d9045dba0b10e9",
+     "license": "MIT"
+    },
+    {
+     "repo": "zxnz/zxnz",
+     "path": "/src/ref/table/TableField.js",
+     "blob_id": "893a5ad2b91c16202e6efe7b67fcaa5720a121aa",
+     "license": "MIT"
+    },
+    {
+     "repo": "bevacqua/eui",
+     "path": "/src/components/expression/expression_item_popover.js",
+     "blob_id": "b3ebb2bf14b9ca95283b034b4b1811f0d5ea7d36",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "thanhpcc96/singlepage",
+     "path": "/src/components/Home/HomePage.js",
+     "blob_id": "a1b9cafa2a95424cfe0b220f22d8b9c5e8ee7a2a",
+     "license": "MIT"
+    },
+    {
+     "repo": "huucanh2011/graduation-travel",
+     "path": "/resources/js/router/groups/admin.js",
+     "blob_id": "c561006ff1890c1a2b2501b2d4bd4a5d156a23e6",
+     "license": "MIT"
+    },
+    {
+     "repo": "TomasBaskys/KTU_RobotsAtWar",
+     "path": "/src/RobotsAtWar.Web/wwwroot/js/battle-arenas.js",
+     "blob_id": "73fadcc1d33beeee2df39c8133dfe19992974047",
+     "license": "MIT"
+    },
+    {
+     "repo": "andri000me/techcomfest2021_rmf",
+     "path": "/bhumi/js/myScript.js",
+     "blob_id": "4231ef3e270311875f344f55c5167ecb1cbe9509",
+     "license": "MIT"
+    },
+    {
+     "repo": "bilkn/globe-express",
+     "path": "/src/pages/home.js",
+     "blob_id": "b60bda868d1f7882b9f11652a32029be59fa8111",
+     "license": "MIT"
+    },
+    {
+     "repo": "shiyu3169/msimbo-react",
+     "path": "/client/src/components/resources/ResourceEdit.js",
+     "blob_id": "4b5e6fc8749931f3b966d6e3ca99becc8af2371e",
+     "license": "MIT"
+    },
+    {
+     "repo": "atlassian/sketch-plugin",
+     "path": "/src/webview/symbol-palette/components/SymbolListRow.js",
+     "blob_id": "b7f4669fb475c51fb744f74b48fce5f828e86d8e",
+     "license": "MIT"
+    },
+    {
+     "repo": "AhmedShab/AhmedShab.github.io",
+     "path": "/js/pages/blogs/c3-meditation-process.js",
+     "blob_id": "4357f563ba088022a821576257fd6064ae0278e4",
+     "license": "MIT"
+    },
+    {
+     "repo": "Tete1805/recipes",
+     "path": "/public/javascripts/recette-new.js",
+     "blob_id": "f7ce72a6c08c05cd073a24612eb7842299e9fb9f",
+     "license": "MIT"
+    },
+    {
+     "repo": "codesburner/noodleapp",
+     "path": "/lib/utils.js",
+     "blob_id": "f40775801d0100d922fd2afba802d996407fc5ea",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "sion934/IFS-RSVP-Bot",
+     "path": "/app.js",
+     "blob_id": "81db6006d02b7b3c07cf4f410741add6572109d5",
+     "license": "MIT"
+    }
+   ]
+  },
+  "TypeScript": {
+   "file": "/data20/chandan.singh/data/heldout/code2_typescript.txt",
+   "files": 148,
+   "repos": 148,
+   "bytes": 512081,
+   "tokens": 123627,
+   "licences": {
+    "MIT": 129,
+    "Apache-2.0": 13,
+    "BSD-3-Clause": 2,
+    "Apache-2.0,MIT": 2,
+    "BSD-2-Clause": 1,
+    "0BSD": 1
+   },
+   "kept": [
+    {
+     "repo": "ktp-forked-repos/js-algorithms-data-structures",
+     "path": "/data-structures/binary-search-tree/src/BinarySearchTree.ts",
+     "blob_id": "7a1a9707d4f837ae8e2c8bb758ce068434d8f33f",
+     "license": "MIT"
+    },
+    {
+     "repo": "sethfowler/pegjs-template",
+     "path": "/src/index.ts",
+     "blob_id": "106973e6734a40e21b43dc17535aa61a74131440",
+     "license": "MIT"
+    },
+    {
+     "repo": "Colonise/SevenZip",
+     "path": "/source/commands/execute.ts",
+     "blob_id": "2308f002429789ba5ddc3e65339db3dbeb4c84fb",
+     "license": "MIT"
+    },
+    {
+     "repo": "sam-g-steel/acid-db",
+     "path": "/src/CachingDBTable.ts",
+     "blob_id": "ada74d7d435c9863c0e67616f95e0e7a9f9b7363",
+     "license": "MIT"
+    },
+    {
+     "repo": "sanmeranam/TypeScriptNode",
+     "path": "/src/controllers/smalltalk.controller.ts",
+     "blob_id": "6969a4f4245a52aff106af7b5af92b3fe6529aff",
+     "license": "MIT"
+    },
+    {
+     "repo": "ManpreetSingh80/chrome-promise",
+     "path": "/type-definitions/classes.ts",
+     "blob_id": "fc593288c823e229c9226d87ecedf1443063e017",
+     "license": "MIT"
+    },
+    {
+     "repo": "ChineseEngineer/vtils",
+     "path": "/src/react/createGlobalState.ts",
+     "blob_id": "cbc10e1e8176cf19f818e6cfffb0cd559ecfb0eb",
+     "license": "MIT"
+    },
+    {
+     "repo": "NicolasBonduel/cld3-asm",
+     "path": "/spec/cld/cld-spec.ts",
+     "blob_id": "5743481d1ae4fd01cd6cfa7579775288ef774f27",
+     "license": "MIT"
+    },
+    {
+     "repo": "WaleedAli070/react-use-popper",
+     "path": "/src/popper.hook.ts",
+     "blob_id": "988726a7b44b8041b4087652169e93f22142bb27",
+     "license": "MIT"
+    },
+    {
+     "repo": "nyuwec/strava-modifier",
+     "path": "/src/modifier.ts",
+     "blob_id": "8c2b711e9b83996a2ebe85621782990ea8e46e2d",
+     "license": "MIT"
+    },
+    {
+     "repo": "crystal-pool/GrayWing",
+     "path": "/graywing-client/src/app/sparql-language.ts",
+     "blob_id": "31efb41ff61e89da210a6ddf8143cca7be9cc7e5",
+     "license": "MIT"
+    },
+    {
+     "repo": "Modeux/ng-simple-app",
+     "path": "/src/app/buildings/buildings-statistics/buildings-statistics.component.ts",
+     "blob_id": "6e6bf531f55dfadbb5e37bb604f6cf7968f27fc7",
+     "license": "MIT"
+    },
+    {
+     "repo": "PrzemyslawMorski/pmorskiKanban-functions",
+     "path": "/functions/src/services/getBoardMiniatures.ts",
+     "blob_id": "b68bf709be54af0a56777de64177f4150c95816b",
+     "license": "MIT"
+    },
+    {
+     "repo": "getgauge/gauge-vscode",
+     "path": "/src/execution/outputChannel.ts",
+     "blob_id": "cb4349c1ce9d2234332e0d09044e0598b191a152",
+     "license": "MIT"
+    },
+    {
+     "repo": "superoo7/stephard",
+     "path": "/src/router/template/steem.ts",
+     "blob_id": "2038d74f73b77ac7c2a61c05969eb18de991cb2e",
+     "license": "MIT"
+    },
+    {
+     "repo": "MateuszSzostek/programming-blog",
+     "path": "/src/assets/styles/globalStyles.ts",
+     "blob_id": "8ae8ce5489bef7dcabc8e3b7f1501f75a10104ba",
+     "license": "MIT"
+    },
+    {
+     "repo": "krzyho/KettleSkill",
+     "path": "/lambda/switchOff.ts",
+     "blob_id": "03592c320e85cba5b41791c4700049defe61f490",
+     "license": "MIT"
+    },
+    {
+     "repo": "Haple/ecoleta-api",
+     "path": "/src/modules/points/infra/http/controllers/PointsController.ts",
+     "blob_id": "2c32f786417d72c22932a497b9d1f80da1a27d08",
+     "license": "MIT"
+    },
+    {
+     "repo": "impleri/mechanema",
+     "path": "/packages/screw/src/get-state.spec.ts",
+     "blob_id": "77e0316af2875ea2e42135a4f2ed4dc6f18118be",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "ptol/ts-reducer-creator",
+     "path": "/examples/react/src/newStore.ts",
+     "blob_id": "f7d4d086178db14e6258e2f4fae00f8c194d427b",
+     "license": "MIT"
+    },
+    {
+     "repo": "pcwidizon/FPAEnterprise",
+     "path": "/src/app/data-services/bidDocument.services.ts",
+     "blob_id": "bb5c517d715e14ddf0c86b7c64321bada2a3da18",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "wrobbinz/warmr-api",
+     "path": "/src/watch/watch.service.ts",
+     "blob_id": "4e827acc4b53ea013747a4c0fcfdaae3c3547ace",
+     "license": "MIT"
+    },
+    {
+     "repo": "isometricui/isometric",
+     "path": "/utilities/dev/src/actions/test.ts",
+     "blob_id": "83962cc1922992c76f626ebde88c69e7eb3be5c8",
+     "license": "MIT"
+    },
+    {
+     "repo": "kaiu-lab/ng-serializer",
+     "path": "/projects/ng-serializer/src/lib/ng-serializer.service.spec.ts",
+     "blob_id": "9ad2e4be5bdc06c5e24faa28b7337323a020b892",
+     "license": "MIT"
+    },
+    {
+     "repo": "mauricereigman/webform",
+     "path": "/src/app/sign-up-form/sign-up-form.component.ts",
+     "blob_id": "65f6d7efd4cb3357ddb12c2fc60b97bfae7f6350",
+     "license": "MIT"
+    },
+    {
+     "repo": "zziger/vite-responsive-loader",
+     "path": "/packages/rollup/src/__tests__/main.test.ts",
+     "blob_id": "c0c0e7cb261ccf3406c8e39bc003125da86522db",
+     "license": "MIT"
+    },
+    {
+     "repo": "tgiardina/sniff",
+     "path": "/src/sniff-ws/content.ts",
+     "blob_id": "dafadd3772d18c71ae3ec03b7b262f50ea02ae69",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "endorama/git-credential-cache-action",
+     "path": "/__tests__/main.test.ts",
+     "blob_id": "b4cbf9d4549325d637ed728a2e1ee83bd59a1acb",
+     "license": "MIT"
+    },
+    {
+     "repo": "belatrix/WebConnect",
+     "path": "/src/app/recommendation/recommendation.component.ts",
+     "blob_id": "00614d96736b818b6a1af143571d076dd629eb5f",
+     "license": "MIT"
+    },
+    {
+     "repo": "pablotolaba/informatic_inventory",
+     "path": "/invinf_server/src/auth/auth.controller.ts",
+     "blob_id": "a2b03179b4b21348e6bf48b6af83a9ee5df7875d",
+     "license": "MIT"
+    },
+    {
+     "repo": "eduardorfreitas93/maratonaFullLive",
+     "path": "/micro-live-manager/backend/src/migrations/1585609541909-Lives.ts",
+     "blob_id": "864dab0a6c082c16a9538f015e23261b97e606e7",
+     "license": "MIT"
+    },
+    {
+     "repo": "arturdedela/trade-server",
+     "path": "/src/securities/dto/GetSecuritiesResponse.ts",
+     "blob_id": "ef57aa75930a049604bff411997b759176babbe8",
+     "license": "MIT"
+    },
+    {
+     "repo": "WavyWalk/front-model",
+     "path": "/testserver/src/router.ts",
+     "blob_id": "1719a4e52958a82ad462146c7d1d73122471b105",
+     "license": "MIT"
+    },
+    {
+     "repo": "TomAFrench/matic-proofs",
+     "path": "/test/utils/getReceiptBytes.ts",
+     "blob_id": "f52c7de79a050267271a4ee91a29ca634916cb8f",
+     "license": "MIT"
+    },
+    {
+     "repo": "gnoktes-fv/node-decorators",
+     "path": "/express/src/decorators/route.ts",
+     "blob_id": "ae3fefd8114d684576408a420240a3f6769de5b5",
+     "license": "MIT"
+    },
+    {
+     "repo": "bazo/fetch-client",
+     "path": "/src/http/__tests__/httpClient.test.ts",
+     "blob_id": "1a88fb711ba9ed6bdbced026e57c3c5d82b45ba3",
+     "license": "MIT"
+    },
+    {
+     "repo": "bigstarr/Fabric.Cashmere",
+     "path": "/projects/cashmere/src/lib/tabs/tab/tab.component.ts",
+     "blob_id": "75f0e3782b63537dde03bd89a869606e8ee68699",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "kirbysayshi/punch-bench",
+     "path": "/fixtures/canvas.ts",
+     "blob_id": "1e2d729ef53a2b01d913fa9083dfd2843c1f8874",
+     "license": "MIT"
+    },
+    {
+     "repo": "FeedHive/twitter-api-client",
+     "path": "/src/generator/writeReferences.ts",
+     "blob_id": "4215643c8a18940a6910ef5edfefbc029bc07a15",
+     "license": "MIT"
+    },
+    {
+     "repo": "klayveR/poe-league-sheriff",
+     "path": "/src/core/modules/Character.ts",
+     "blob_id": "8c71a609ab411bbac5da5c70948e66b8bb7cd652",
+     "license": "MIT"
+    },
+    {
+     "repo": "jinhduong/lazee",
+     "path": "/src/lazee.ts",
+     "blob_id": "8b93a328f7baea4f849e5d211044fe306bd32a0d",
+     "license": "MIT"
+    },
+    {
+     "repo": "codycoggins/angular2-starter-cody",
+     "path": "/src/index.ts",
+     "blob_id": "b98303720c814df6efd18f667e73099892b4b0fa",
+     "license": "MIT"
+    },
+    {
+     "repo": "martinsedm/MyWay-server",
+     "path": "/src/auth/auth.controller.ts",
+     "blob_id": "fd0d850759b12bc7bc6f551160e404e3b0b989b5",
+     "license": "MIT"
+    },
+    {
+     "repo": "yudeep-rajbhandari/covid19-angular",
+     "path": "/src/app/core/authentication/authentication.service.ts",
+     "blob_id": "09691c6e6e7ed77b6c1dfc6610aea8589e82f16c",
+     "license": "MIT"
+    },
+    {
+     "repo": "mbonig/cdk8s",
+     "path": "/packages/cdk8s-plus/test/service.test.ts",
+     "blob_id": "e137b2c7ecbd7fe90e31d487cc2c2db42a82a4cc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Alegarciy/Intership-apy.vision-nest-js-documentation",
+     "path": "/src/investors/investors.controller.ts",
+     "blob_id": "3ffcd26d4e2312d28e6e82dc5eb59275912bea82",
+     "license": "MIT"
+    },
+    {
+     "repo": "ProjectPemuda/botkuu",
+     "path": "/node_modules/@adiwajshing/baileys/lib/WAConnection/Constants.d_1_1.ts",
+     "blob_id": "7ead0f15124150f65872e0a047632c0e4c663db6",
+     "license": "MIT"
+    },
+    {
+     "repo": "markllama/hexgame-client",
+     "path": "/src/lib/hexmap/sawtoothMapShape.test.ts",
+     "blob_id": "e57c579d65eb82d5ec299b1217f31db1a8861202",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "youwol/story-views",
+     "path": "/src/lib/module-settings.view.ts",
+     "blob_id": "e94e821790b43e6aa4523a31c9c1f0e8256a6662",
+     "license": "MIT"
+    },
+    {
+     "repo": "moshuying/ddinit",
+     "path": "/src/crypto.ts",
+     "blob_id": "00d825ecc9c6414e2ece819172aae874fd7d27a1",
+     "license": "MIT"
+    },
+    {
+     "repo": "payshares-testing/auth-required-tokens-manager",
+     "path": "/src/services/StellarService/addTrustline.ts",
+     "blob_id": "87ec6fce8ebbb7198ee34468c981c1748d5b31f7",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "dreitagebart/abap_graphql",
+     "path": "/src/utils/schema.ts",
+     "blob_id": "cc5a97b54bf3e238e0dc31d56d32c8cc8452a252",
+     "license": "MIT"
+    },
+    {
+     "repo": "mugan86/graphql-utilities",
+     "path": "/src/services/db-operations.ts",
+     "blob_id": "d5c6a420ec57549424ec17b3eb5609acbac6f0d2",
+     "license": "MIT"
+    },
+    {
+     "repo": "mya-ake/vue-slot-checker",
+     "path": "/types/test/index.ts",
+     "blob_id": "022995db9d1c2a12313514c9f94b289582980e30",
+     "license": "MIT"
+    },
+    {
+     "repo": "PatrickSPereira/FRONTENDAVANCADO",
+     "path": "/src/view/LaunchListView.ts",
+     "blob_id": "5221cd9e2520d893e010ba9a5bd0afb1fa3ed025",
+     "license": "MIT"
+    },
+    {
+     "repo": "SandraBayabos/nestagram-backend",
+     "path": "/src/users/users.service.ts",
+     "blob_id": "4183b8206d24c34874faed3751b262548250faa6",
+     "license": "MIT"
+    },
+    {
+     "repo": "qgrid/ng2-sandbox",
+     "path": "/src/app/app.module.ts",
+     "blob_id": "9a0b09fdcb7c39f0c2d91f0882af4c9fca6f8b2f",
+     "license": "MIT"
+    },
+    {
+     "repo": "heystraightedge/cosmjs",
+     "path": "/packages/stargate/src/queries/ibc.ts",
+     "blob_id": "1aef46eb8aee6ce22c1913779015b281a346eca4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "nowzoo/nowzoo-angular-bootstrap-lite",
+     "path": "/docs-src/demo-app/src/app/app.module.ts",
+     "blob_id": "79009eed041eb4a28fc9cf61d3297545fd26489e",
+     "license": "MIT"
+    },
+    {
+     "repo": "ashishgkwd/typescript-101",
+     "path": "/03-interfaces/person.ts",
+     "blob_id": "8c9f89272f3a17ce99104fed2e5cb5c229cc61f3",
+     "license": "MIT"
+    },
+    {
+     "repo": "Labedlam/oc-codegen",
+     "path": "/src/models/formattedSpec.model.ts",
+     "blob_id": "d6c8400f6fb306f6db08bee4addd7d9313ef9c48",
+     "license": "MIT"
+    },
+    {
+     "repo": "KloakIT/Kloak_platform",
+     "path": "/app/public/scripts/forTwitter.ts",
+     "blob_id": "57d8ba158d31d575ff5955f80c5687925a1b326f",
+     "license": "MIT"
+    },
+    {
+     "repo": "spion/vscode-ide-purescript",
+     "path": "/src/editor-context.ts",
+     "blob_id": "11588a6580241901d805a2427da6b71b7b2f5ff3",
+     "license": "MIT"
+    },
+    {
+     "repo": "mickeywfriedman/blockcerts-verifier",
+     "path": "/src/components/organisms/FullCertificate/FullCertificate.ts",
+     "blob_id": "b5167698b465f9f2a86506e08ef426d4c5dd542e",
+     "license": "MIT"
+    },
+    {
+     "repo": "vict-shevchenko/reactive-mobx-form",
+     "path": "/src/Store.ts",
+     "blob_id": "8f626315aa0cb0b7ee7f102c8a53f8778b005af8",
+     "license": "MIT"
+    },
+    {
+     "repo": "andregs/think-before-voting",
+     "path": "/client/profile/profile.service.ts",
+     "blob_id": "01ec3a7cc1e6086ef9eb4b52cedb359dda765f58",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "wvddrss/keycloak-ts",
+     "path": "/src/utils/keycloak.ts",
+     "blob_id": "78438b074ec070f99d5b0fc1ef76767a32f7d477",
+     "license": "MIT"
+    },
+    {
+     "repo": "potenstop/papio-h5",
+     "path": "/src/core/Controllers.ts",
+     "blob_id": "00b62df0b819dfecfd757a20a72ea3c2167aa287",
+     "license": "MIT"
+    },
+    {
+     "repo": "zonaxer/streetmerchant",
+     "path": "/src/store/model/es/redcomputer.ts",
+     "blob_id": "55840517d22c803f2af7f9618d60854978449375",
+     "license": "MIT"
+    },
+    {
+     "repo": "TurboVue/elp-crud",
+     "path": "/packages/form/src/use/render.ts",
+     "blob_id": "3507ff8e33b3341b530fe349e0d13c5eccc7bd4a",
+     "license": "MIT"
+    },
+    {
+     "repo": "horiuchi/typhen",
+     "path": "/test/integration/error_test.ts",
+     "blob_id": "0e6fd8ed26910f8069322c9169cdf32a04843890",
+     "license": "MIT"
+    },
+    {
+     "repo": "WasanPangpounju/webaccessValidation",
+     "path": "/src/app/member/member.component.ts",
+     "blob_id": "32579059923ec0f35cbad3d98475db21dead42b9",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Vaishnavi06Desai/ManaSthiti",
+     "path": "/src/app/app-routing.module.ts",
+     "blob_id": "f9fc9765f8a51b4f6991284145e07d8f004ebf79",
+     "license": "MIT"
+    },
+    {
+     "repo": "vora/Is-it-done-yet-",
+     "path": "/src/Modules/PluginModules.ts",
+     "blob_id": "95bd01da3d793a4a89753a94534a97b08ac7f2ed",
+     "license": "MIT"
+    },
+    {
+     "repo": "thetrompf/tab-navigation.ts",
+     "path": "/src/hooks/useNewTabRegistry.ts",
+     "blob_id": "98fdfb980edf0879a9b546d10f25b8bd8c22ef65",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "doc22940/better-sweclockers",
+     "path": "/src/operations/dark-theme.ts",
+     "blob_id": "b608a958231da4f4225bec730a5789f8bb7e0ee5",
+     "license": "MIT"
+    },
+    {
+     "repo": "aoi-umi/demo",
+     "path": "/nestDemo/src/filters/all-exceptions.filter.ts",
+     "blob_id": "ffaf944da3c5e9499ab706182bd5162284adee47",
+     "license": "MIT"
+    },
+    {
+     "repo": "zeriontech/defi-sdk-js-archived",
+     "path": "/src/protocols/interfaces.ts",
+     "blob_id": "54b108368fde7a0c52a7b9f523f29fe690a87576",
+     "license": "MIT"
+    },
+    {
+     "repo": "Jordan-Hall/nx",
+     "path": "/packages/angular/src/generators/application/application.ts",
+     "blob_id": "7ef22ac3c58a0ab2faaf1ca33bbbeb46eae98587",
+     "license": "MIT"
+    },
+    {
+     "repo": "belmont-admin/SignalStrengthHidden",
+     "path": "/main.ts",
+     "blob_id": "420793c12e58d2e120e382b9615e11d9809d918a",
+     "license": "MIT"
+    },
+    {
+     "repo": "josephbaylon/react-native-network-client",
+     "path": "/example/@types/navigation.ts",
+     "blob_id": "461c03f097c8790e3d78873065fa5263d7f270c8",
+     "license": "Apache-2.0,MIT"
+    },
+    {
+     "repo": "jmadankumar/sjinifinity-youtube-thumbail",
+     "path": "/src/utils/svg.util.ts",
+     "blob_id": "aa60e322d0c22fac02a095a54ef2371fa6eb3e09",
+     "license": "0BSD"
+    },
+    {
+     "repo": "texiontech/ragemp",
+     "path": "/packages/rpg/providers/vehicle.provider.ts",
+     "blob_id": "3d7c21560995cada25d8dc13cb71ea3cf73a24ff",
+     "license": "MIT"
+    },
+    {
+     "repo": "dirkluijk/ngx-ultra-reactive-forms",
+     "path": "/projects/ngx-ultra-reactive-forms/src/lib/form-control.ts",
+     "blob_id": "20dc05f3af6c3b07f131aed365cb156be28b78f2",
+     "license": "MIT"
+    },
+    {
+     "repo": "lawlietcos/create-react-ts-webpack-npm-package",
+     "path": "/scripts/configs/webpack.common.ts",
+     "blob_id": "9240a1c05aa99a1a998ecc82e8bf1ac8e76ea559",
+     "license": "MIT"
+    },
+    {
+     "repo": "letsgetup/letsec",
+     "path": "/src/app/shared/components/two-wheeler-filter/two-wheeler-filter.component.ts",
+     "blob_id": "8f044c37fc136ad3f697eb9656b0a4ed218eef84",
+     "license": "MIT"
+    },
+    {
+     "repo": "VLZH/nest-sitemap",
+     "path": "/src/registry.ts",
+     "blob_id": "bacabd03e18809f740f49aa910b999ff43bbd26c",
+     "license": "MIT"
+    },
+    {
+     "repo": "DonJayamanne/pythonVSCode",
+     "path": "/src/client/pythonEnvironments/creation/types.ts",
+     "blob_id": "6681679bba0aa5eaa320b0019441855cf54eb1fa",
+     "license": "MIT"
+    },
+    {
+     "repo": "marner2/TaskBoard",
+     "path": "/src/app/settings/board-admin/board-admin.service.ts",
+     "blob_id": "0e48ba2c0c509cc9a748681ebf3ff586fc785568",
+     "license": "MIT"
+    },
+    {
+     "repo": "threesquared/pub",
+     "path": "/src/app.ts",
+     "blob_id": "b715345c5059aeac17fa67d174b2edcc8b4a1d3d",
+     "license": "MIT"
+    },
+    {
+     "repo": "terraseraph/SeraphimRootServerFrontEnd",
+     "path": "/SeraphimFrontEnd/src/app/overview-event-action-list/overview-event-action-list.component.ts",
+     "blob_id": "ce9b60fa32bf33291f5550a944eb5b416079a81d",
+     "license": "MIT"
+    },
+    {
+     "repo": "Web-ACAD/js-observable-list",
+     "path": "/src/observable-list/data-source.ts",
+     "blob_id": "b08a1ae5470b0e05ef557ac1ff81d5c5938a05ca",
+     "license": "MIT"
+    },
+    {
+     "repo": "pury-fi/retinanetjs",
+     "path": "/src/lib/retinanet.ts",
+     "blob_id": "735a586dcadc21444c010ef9eb5626397f2c35b0",
+     "license": "MIT"
+    },
+    {
+     "repo": "bgrose/vexbot",
+     "path": "/src/behaviors/restart/index.ts",
+     "blob_id": "3e80b90e5649326e6b5e2588bc76d0a2e8a9f92b",
+     "license": "MIT"
+    },
+    {
+     "repo": "mairajha/jfa-go",
+     "path": "/ts/modules/accounts.ts",
+     "blob_id": "b76df7cefabdf80f0e8032451db56c0f0437622c",
+     "license": "MIT"
+    },
+    {
+     "repo": "EgorSheluto/achigi-test",
+     "path": "/src/constants/errors/task.constants.ts",
+     "blob_id": "d69ca469959b1538baacd05ce109adadb1a12784",
+     "license": "MIT"
+    },
+    {
+     "repo": "r3inbowari/AndroidRemote",
+     "path": "/cloud-game/src/main.ts",
+     "blob_id": "a8fda301b89332a2ce41e53c288cdec8921f038a",
+     "license": "MIT"
+    },
+    {
+     "repo": "TaiyouFTW/ToDoList",
+     "path": "/src/app/modules/todo/new-todo/new-todo.component.ts",
+     "blob_id": "c716101eb06244e7b97a797430cad68d42a65bb4",
+     "license": "MIT"
+    },
+    {
+     "repo": "tmostak/rxjs-mapd",
+     "path": "/src/client/bind.ts",
+     "blob_id": "6ad4621340a8c305c360dca1534cdc7d25578e2f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "BeatrizMV/MusicJS",
+     "path": "/src/app/services/song.service.ts",
+     "blob_id": "c9b015a5dd6868674a5e09a0c50c2cf892a8c2e8",
+     "license": "MIT"
+    },
+    {
+     "repo": "jodyheavener/mjml-fluent",
+     "path": "/src/localize.test.ts",
+     "blob_id": "21e889fd21bb9489687f36297eac659670d457a6",
+     "license": "MIT"
+    },
+    {
+     "repo": "cbarton/batch-cluster.js",
+     "path": "/src/Async.ts",
+     "blob_id": "02d83d40b6dee16234247df0e4fe708d20c54390",
+     "license": "MIT"
+    },
+    {
+     "repo": "dvlsg/redis-currents",
+     "path": "/examples/safe-exit/index.ts",
+     "blob_id": "2ccbe5894bd00bd215ae20ebcc40d71b56415457",
+     "license": "MIT"
+    },
+    {
+     "repo": "atsumaru/mv-plugins",
+     "path": "/src/AtsumaruNiconicoukoku.ts",
+     "blob_id": "f5ce7da4e828d91446ac95b8d78c2846d82c958f",
+     "license": "MIT"
+    },
+    {
+     "repo": "wangscript007/graph-editor",
+     "path": "/d3/paths.ts",
+     "blob_id": "30e68e6f52a996bb67d31accc6adfac98c934dca",
+     "license": "MIT"
+    },
+    {
+     "repo": "liutaochange/typescript-study",
+     "path": "/ts/deconstruction.ts",
+     "blob_id": "f0ea2f2a27420602da14f906c1d8ea945dddc4d0",
+     "license": "MIT"
+    },
+    {
+     "repo": "frinyvonnick/NArcade",
+     "path": "/assets/Scripts (7)/Managers (72)/GroupsManager (71)/script.ts",
+     "blob_id": "c3895f451bc41cba4abc4d47c12f3d3fd378554c",
+     "license": "MIT"
+    },
+    {
+     "repo": "luiscarlsoto/waku-prueba",
+     "path": "/servidor/src/app.ts",
+     "blob_id": "1f3238c2502e8dca659af06eac26a819d1c56b21",
+     "license": "MIT"
+    },
+    {
+     "repo": "alissayarmantho/nusmods",
+     "path": "/scrapers/nus-v2/src/services/requisite-tree/parse+normalize.test.ts",
+     "blob_id": "194c3e73a7c265c336eb0d870532e4b411c52b4a",
+     "license": "MIT"
+    },
+    {
+     "repo": "lieene/typescript-text-file",
+     "path": "/__tests__/tf.test.ts",
+     "blob_id": "3547bc6b142ec9f5b38d1c5dc61c92ec5468fa83",
+     "license": "MIT"
+    },
+    {
+     "repo": "deanxx0/ts-api",
+     "path": "/src/server-info/server-info.service.ts",
+     "blob_id": "a2011733ff1de0663c669a90f851f7818f3caa5b",
+     "license": "MIT"
+    },
+    {
+     "repo": "bpasham/swdc-vscode",
+     "path": "/lib/menu/ProjectCommitManager.ts",
+     "blob_id": "0559d560d497aa2e5829a6d520f1c9a27aebf593",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jaywick/jaywick.xyz",
+     "path": "/theme/gatsby/node/utils.ts",
+     "blob_id": "7482422294471f93587183657dd7f53759730b5c",
+     "license": "MIT"
+    },
+    {
+     "repo": "y4izus/qiskit.org",
+     "path": "/constants/megaMenuLinks.ts",
+     "blob_id": "021c799e8fa70bafea5fdda3d63a453b9c12a9d9",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "FinnStutzenstein/openslides-auth-service",
+     "path": "/auth/src/express/routes/routes.ts",
+     "blob_id": "016a3471443e76269c198193f7b393570545c287",
+     "license": "MIT"
+    },
+    {
+     "repo": "tomi20v/uniapi-config-client",
+     "path": "/src/app/entity/entity.component.ts",
+     "blob_id": "390269773259f2b2bf51551eadb652dea7af75d3",
+     "license": "MIT"
+    },
+    {
+     "repo": "phongnd39/cypress-jest-adapter",
+     "path": "/examples/typescript/cypress/integration/spec.ts",
+     "blob_id": "746e245bf9914f70d1fab711fd131f6ee7b958f8",
+     "license": "MIT"
+    },
+    {
+     "repo": "jonespm/etc-jupyterlab-telemetry",
+     "path": "/src/aws_api_gateway_handler.ts",
+     "blob_id": "c5aaa2d51a54c0631821cdcd28b33ce708e96b97",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "hubukinokaze/voting-rps",
+     "path": "/src/app/app.component.ts",
+     "blob_id": "66059bf3b59edeca7ef2d206a31517715a67ea57",
+     "license": "MIT"
+    },
+    {
+     "repo": "TinkGu/typedoc-plugin-markdown",
+     "path": "/packages/typedoc-plugin-markdown/test/specs/breadcrumbs.spec.ts",
+     "blob_id": "e310a522454c28f7c248562098a59a9943609e6d",
+     "license": "MIT"
+    },
+    {
+     "repo": "rachelyjpark/maggies-room6",
+     "path": "/folder.js/src/airtable.ts",
+     "blob_id": "47a75e0f423c238fe34bbe69edcfb1d4aa4e6b6b",
+     "license": "MIT"
+    },
+    {
+     "repo": "svr93/custom-clock",
+     "path": "/src/component/svg/abstract/svg-base-element.ts",
+     "blob_id": "1a4803bcbac336bb0a111658d7ace32312237df8",
+     "license": "MIT"
+    },
+    {
+     "repo": "pbxdev/secret-agent",
+     "path": "/puppet/test/load.test.ts",
+     "blob_id": "a5ebde824cea7a70ed30c71f8322b1e788d4c72a",
+     "license": "MIT"
+    },
+    {
+     "repo": "CESEL/WarningsGuruPaper",
+     "path": "/survey_app/app/assets/app/review/review.component.ts",
+     "blob_id": "dc46c415e06842212adda998e7b2fc9cb1c41055",
+     "license": "Apache-2.0,MIT"
+    },
+    {
+     "repo": "gleb-lobastov/request-kit",
+     "path": "/packages/model/normailzed/src/ModelsSet/ModelsSet.ts",
+     "blob_id": "cce2e2e4d9f78d2b67ac3bd55c99e0ff9e3f1033",
+     "license": "MIT"
+    },
+    {
+     "repo": "rohan099/cybrilla-BE",
+     "path": "/src/products/products.service.ts",
+     "blob_id": "ff6cf9eec729913c370ba94571bf40f8da48d64c",
+     "license": "MIT"
+    },
+    {
+     "repo": "Santiagocab1/angular2-pagination",
+     "path": "/src/app/pagination/pagination.directive.ts",
+     "blob_id": "26a060f8e627bce44ab4a40fafd7955c82eceb63",
+     "license": "MIT"
+    },
+    {
+     "repo": "gdevacc12/app-datepicker",
+     "path": "/src/demo/locales.ts",
+     "blob_id": "2b1216b1ab2f1e8ae22c16c527fe56f7b17f76df",
+     "license": "MIT"
+    },
+    {
+     "repo": "ajwcontreras/worker-typescript-boilerplate",
+     "path": "/__tests__/request-handler.test.ts",
+     "blob_id": "c9851911c101655c756f32c807977d31c09b6878",
+     "license": "MIT"
+    },
+    {
+     "repo": "leomoraiscam/rentalx-backend",
+     "path": "/src/modules/cars/repositories/in-memory/SpecificationInMemory.ts",
+     "blob_id": "3ea1418e45d4b32eb4608b506648b6702e6eb257",
+     "license": "MIT"
+    },
+    {
+     "repo": "Ergosign/scrivito-i18n",
+     "path": "/util/migrateInit.ts",
+     "blob_id": "229ef58780c9e750dce46372a72fe3905aa05506",
+     "license": "MIT"
+    },
+    {
+     "repo": "JuroUhlar/kypo-angular",
+     "path": "/src/app/menu/menu.component.spec.ts",
+     "blob_id": "5d1f57e8c47b111001b8291ed71971fb0dd65dbe",
+     "license": "MIT"
+    },
+    {
+     "repo": "RaulALR/ngx-currency-mask",
+     "path": "/projects/ngx-currency-angular-mask/src/lib/mask/ngx-currency-angular-mask.service.ts",
+     "blob_id": "ee981ce9373c3fe8e058362fc4a25ae40277a3e0",
+     "license": "MIT"
+    },
+    {
+     "repo": "DueCourseOS/swagger-client-typegen",
+     "path": "/src/swaggerTypeExtractor.ts",
+     "blob_id": "69a167a00a159d95863b44b031aa1c91a00d9941",
+     "license": "MIT"
+    },
+    {
+     "repo": "codemortals/code-kombat",
+     "path": "/season-one/player-one/back-end/src/server.ts",
+     "blob_id": "ffae477d23f67d3d7569fd5264ffa773f082e1a3",
+     "license": "MIT"
+    },
+    {
+     "repo": "MtWebUi/jigsaw",
+     "path": "/e2e/components/graph.e2e-spec.ts",
+     "blob_id": "7af0ef0e8158a83089996cb425f030a581a8d057",
+     "license": "MIT"
+    },
+    {
+     "repo": "WilsonHintz/nurvey-front",
+     "path": "/src/app/misusuarios/filausuario.component.ts",
+     "blob_id": "9b93cf56e22f15dbc15151ff92fa7a0bc840d98d",
+     "license": "MIT"
+    },
+    {
+     "repo": "byynaryy/nestjswithmongo-db",
+     "path": "/src/account/account.service.ts",
+     "blob_id": "633c1a9cec738a0ae0c1572bf714acdc856c0b11",
+     "license": "MIT"
+    },
+    {
+     "repo": "szymonbultrowicz/fitbit-clean-clockface",
+     "path": "/companion/coercion.ts",
+     "blob_id": "20d320f674bb71580728b46a4f500e7631b3c05a",
+     "license": "MIT"
+    },
+    {
+     "repo": "tgambet/cyclolibre",
+     "path": "/src/app/app.module.ts",
+     "blob_id": "2f81bde6189e6f7a563312de9886a8508ebdf7df",
+     "license": "MIT"
+    },
+    {
+     "repo": "aagrawal2729/GitProjectUpload",
+     "path": "/angular2-seed/emp.Service.ts",
+     "blob_id": "e252d33764e36fcbf4ebf859a71ac6a5be63562f",
+     "license": "MIT"
+    },
+    {
+     "repo": "nitrogenlabs/utils",
+     "path": "/src/formatters/input.ts",
+     "blob_id": "942e6c6e716ea076f8374c8070f31d52821026bd",
+     "license": "MIT"
+    },
+    {
+     "repo": "iwe7/angular-backend",
+     "path": "/src/app/modules/settings/settings.page.ts",
+     "blob_id": "bc021674d013bfa86d15e51d989c1e934ba35c9e",
+     "license": "MIT"
+    },
+    {
+     "repo": "phucty/rad",
+     "path": "/frontend_framework/src/models/StoreIndex.ts",
+     "blob_id": "a2dd3dae1f019f6750683f5cc7ee60c6b7ef0a17",
+     "license": "MIT"
+    },
+    {
+     "repo": "garmeeh/next-seo",
+     "path": "/e2e/default-seo.config.ts",
+     "blob_id": "a9825bd39b525d6dd43202c2123e79c959b2c266",
+     "license": "MIT"
+    },
+    {
+     "repo": "Den-dp/single-spa-angular",
+     "path": "/libs/single-spa-angular/elements/src/index.ts",
+     "blob_id": "9b5b032b26926dfdb6ab9ea3b869b896465a77af",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "kood-codes/url-compiler",
+     "path": "/src/app/components/transformer/transformer.component.ts",
+     "blob_id": "202d4265d1d340e0328f784b01344652fbbf6648",
+     "license": "MIT"
+    },
+    {
+     "repo": "rothbacherc/armok",
+     "path": "/src/app/dashboard/public/public-trending/public-trending.component.ts",
+     "blob_id": "c7f5a2e710eb8c53584781e69c04c289ae8246ee",
+     "license": "MIT"
+    }
+   ]
+  },
+  "Java": {
+   "file": "/data20/chandan.singh/data/heldout/code2_java.txt",
+   "files": 102,
+   "repos": 102,
+   "bytes": 515757,
+   "tokens": 114464,
+   "licences": {
+    "Apache-2.0": 52,
+    "MIT": 46,
+    "BSD-3-Clause,Apache-2.0": 1,
+    "MIT,Apache-2.0": 1,
+    "Unlicense": 1,
+    "BSD-2-Clause": 1
+   },
+   "kept": [
+    {
+     "repo": "bassamfaramawi/EXERCISES_Solution_of_INTRODUCTION_TO_JAVA_PROGRAMMING_COMPREHENSIVE_VERSION_Tenth_Edition",
+     "path": "/src/Chapter_02/Exercise17_02.java",
+     "blob_id": "fbd5d0bafab078ffaf40f25d198cb1579b7be992",
+     "license": "MIT"
+    },
+    {
+     "repo": "JohannesRudolph/ravendb-jvm-client",
+     "path": "/src/test/java/net/ravendb/client/RemoteTestBase.java",
+     "blob_id": "54c5c7859d0a40285343495a07287c9ba7debb92",
+     "license": "MIT"
+    },
+    {
+     "repo": "dfparker2002/aaa-aem-boilerplate",
+     "path": "/modules/bundle/src/main/java/com/adobe/aaa/cec/thing/servlet/ThingJsonServlet.java",
+     "blob_id": "4a392c457d1e2f355653440890380cc7421086a7",
+     "license": "MIT"
+    },
+    {
+     "repo": "diosmosis/java-mirror-mocks",
+     "path": "/src/main/java/flarestar/mirror/mock/type/ExecutableMirror.java",
+     "blob_id": "8007f56ae29acee8ce1ed822d2eb96b857ca5479",
+     "license": "MIT"
+    },
+    {
+     "repo": "umeshprasadk/osdq-core",
+     "path": "/src/main/java/org/arrah/framework/ndtable/RTMUtil.java",
+     "blob_id": "f539bbea241b5008c68f3ca9c8b44c979da72d5e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "wallaby-labs/Ikut",
+     "path": "/src/com/ikut/SplashScreen.java",
+     "blob_id": "f4bffa5e22031884dde737ebeb638846f17ef8dc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "adohe-zz/Bottlenose",
+     "path": "/bn-core/src/main/java/com/xqbase/bn/schema/Schema.java",
+     "blob_id": "da895f72add9c250463d058639a270bb7822ad50",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "agancsos/java",
+     "path": "/killswitch/src/AMGKillswitchGUI.java",
+     "blob_id": "c72ba2ee637b768a21d01ff9a0eddd51725b279c",
+     "license": "MIT"
+    },
+    {
+     "repo": "JameGLee/PG",
+     "path": "/src/main/java/com/pg/ljh/entity/Click.java",
+     "blob_id": "11cde10e7189c78ffe76b0573c9e4dd0ac680c38",
+     "license": "MIT"
+    },
+    {
+     "repo": "lh123/Android",
+     "path": "/MySocket/app/src/main/java/com/lh/socket/SocketClient.java",
+     "blob_id": "f4b21e3432fe1bf67160538e416e36b724ad4f65",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "norbusan/k-9",
+     "path": "/k9mail/src/main/java/com/fsck/k9/search/SqlQueryBuilder.java",
+     "blob_id": "9342d71b997fb55a485929030f6c1b0430a6043d",
+     "license": "BSD-3-Clause,Apache-2.0"
+    },
+    {
+     "repo": "vijayvungarala/demo-scene",
+     "path": "/streaming-pacman/terraform/aws/functions/src/main/java/com/riferrei/streaming/pacman/EventHandler.java",
+     "blob_id": "3af92823d54eff2ddbe09890dacd03627e289ff8",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "chungkwong/mathocr-myscript-android",
+     "path": "/extractor/src/main/java/cc/chungkwong/mathocr/extractor/Raster.java",
+     "blob_id": "628998bd8db6d77ec44a8edf27457ef691f3845e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "SelvinPL/SyncFrameworkAndroid",
+     "path": "/sync-framework/src/main/java/pl/selvin/android/syncframework/content/Stats.java",
+     "blob_id": "e650f7f2a5471d8938df462a77f6e65f3ca6fce7",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "bonnyfone/vectalign",
+     "path": "/src/main/java/com/bonnyfone/vectalign/viewer/VectAlignExportDialog.java",
+     "blob_id": "c92e3da5448df600cf4b085d02091003ff8b953c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Thagus/UDLAP_OAI-Harvester",
+     "path": "/src/main/java/interfaces/IDocument.java",
+     "blob_id": "f3be0d3a2dd8bd282408aea18f6d708d12005712",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "snowgy/RMI-Implementation",
+     "path": "/server/src/main/java/rmi/registry/SimpleRegistry.java",
+     "blob_id": "d7b1389751ee65fc3429c51bdd209a7757b4efec",
+     "license": "MIT"
+    },
+    {
+     "repo": "undergrowthlinear/learntest",
+     "path": "/learncommon/src/test/java/com/test/learncommon/util/DateFormatUtilsTest.java",
+     "blob_id": "476f79c869b835b780c75aff8ecfeefe30f43708",
+     "license": "MIT"
+    },
+    {
+     "repo": "KayAhmed/adyen-report-merger",
+     "path": "/src/com/adyen/reportMerger/entities/ReportTypes.java",
+     "blob_id": "7ce25801c4e66ecae7e598533a436c7c44d155c5",
+     "license": "MIT"
+    },
+    {
+     "repo": "khalid536/Donky-GeoFence-Android",
+     "path": "/src/Donky/geofence/src/main/java/net/donky/location/geofence/database/GeoFenceDAO.java",
+     "blob_id": "ebee4e07d7d57878599d41864bd447c58999160f",
+     "license": "MIT"
+    },
+    {
+     "repo": "kajkal/budget-monitor",
+     "path": "/backend/src/main/java/budget_monitor/service/data_extractor/CategoryStructureExtractor.java",
+     "blob_id": "e9d8555f65dd1e4e220a40b264df81358da511fb",
+     "license": "MIT"
+    },
+    {
+     "repo": "CS2103AUG2016-W10-C2/main",
+     "path": "/src/main/java/seedu/priorityq/ui/util/GuiUtil.java",
+     "blob_id": "92b0e64e6df012108238a7ea2c7db9fef4231b5c",
+     "license": "MIT"
+    },
+    {
+     "repo": "bianapis/sd-product-broker-agreement",
+     "path": "/src/main/java/org/bian/dto/ProductBrokerAgreementPolicyTerms.java",
+     "blob_id": "a77091ba21fe9b92bf2574277c00fe800ebcdbd5",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "EvbCFfp1XB/mm-tester",
+     "path": "/problems/RectanglePacking/tester/Checker.java",
+     "blob_id": "2b61f331cbbb1992928aa45fae34259146240c41",
+     "license": "MIT,Apache-2.0"
+    },
+    {
+     "repo": "stephen-kruger/mailguard",
+     "path": "/src/main/java/com/madibasoft/messaging/smtp/Config.java",
+     "blob_id": "2fefb99ac683f40ea19d3371b1ff7e7c68474d98",
+     "license": "MIT"
+    },
+    {
+     "repo": "SuhasKMurthy/GJ-Arabesque",
+     "path": "/Arabesque/src/main/java/io/arabesque/graph/BasicMainGraph.java",
+     "blob_id": "d2af077dbb240d89b081518ecb49fae04be9547e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "tomsoel/blockbuster",
+     "path": "/src/main/java/mchorse/blockbuster/common/ClientProxy.java",
+     "blob_id": "c40d7176473c59f2a6174362d5cc70a53a4c849d",
+     "license": "MIT"
+    },
+    {
+     "repo": "learnbeing/droolsjbpm-tools",
+     "path": "/drools-eclipse/org.drools.eclipse/src/main/java/org/drools/eclipse/util/DroolsRuntimeInstallerBase.java",
+     "blob_id": "8995a4ef26436b9a549a5d1db357fd8b4a29c7c4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "bric3/byte-buddy",
+     "path": "/byte-buddy-dep/src/main/java/net/bytebuddy/dynamic/scaffold/subclass/SubclassInstrumentationContextDelegate.java",
+     "blob_id": "2a6915b6e1f8bc84e9bd1de79e88857a3e13ba00",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "CubePalace/Captcha",
+     "path": "/src/main/java/me/kyllian/captcha/handlers/PlayerDataHandler.java",
+     "blob_id": "539a33c3ec4d2fd9e58fd692936f70c0c68dd1e6",
+     "license": "MIT"
+    },
+    {
+     "repo": "DmitriySh/elevator-simulator",
+     "path": "/src/main/java/ru/shishmakov/util/QueueUtils.java",
+     "blob_id": "f88e37babe233593b8c8de523d23aa3f4f98043f",
+     "license": "MIT"
+    },
+    {
+     "repo": "mstojcevich/CopperBot2015",
+     "path": "/src/org/usfirst/frc/team2586/robot/subsystems/Lift.java",
+     "blob_id": "c82ecf23d970e20e95b123b32deba12d73514d17",
+     "license": "MIT"
+    },
+    {
+     "repo": "mridang/dashclock-alarmer",
+     "path": "/src/main/java/com/mridang/alarmer/AlarmerWidget.java",
+     "blob_id": "073d769ee5532f6b7c56aae5c078ac1581f8bc8b",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "shper/ZZHttp",
+     "path": "/okhttppan/src/main/java/cn/shper/okhttppan/request/DownloadRequest.java",
+     "blob_id": "b3a3984359951d39697fb6b14d2e9212390f0017",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Shruthi2811/Data-Science-Course",
+     "path": "/Search/Assignment 3/tasks/compute.java",
+     "blob_id": "b0386861af3c4cae06c85bee62d4dc9108721bd8",
+     "license": "MIT"
+    },
+    {
+     "repo": "syswarp/vitron-track",
+     "path": "/vitron-track/src/main/java/com/syswarp/data/entity/Operarios.java",
+     "blob_id": "19d9b8627d088184d55228833c702f52aebfe955",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "GitPaulo/yasu",
+     "path": "/yasu/src/main/java/commands/developer/Restart.java",
+     "blob_id": "87fe38da9a4871eff1e27068f1c087eb4ec786d4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "shashankts/restaurant",
+     "path": "/src/main/java/com/solosos/restaurant/model/Restaurant.java",
+     "blob_id": "210b6d3b3821ccae95bdb1101eba83c484e48c0e",
+     "license": "MIT"
+    },
+    {
+     "repo": "davidmoten/rxjava-extras",
+     "path": "/src/test/java/com/github/davidmoten/rx/MethodListerMain.java",
+     "blob_id": "8e407123d0507e5b13729d39caaec71c56567e2f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "VenumadhavMamidala/com-cg-demo-java",
+     "path": "/com-cg-demo-java/src/com/cg/demo/ios/Test.java",
+     "blob_id": "f3cd3e32ffce474a490bacd3a007066f641a5f36",
+     "license": "MIT"
+    },
+    {
+     "repo": "gracematshiye/twu-biblioteca-grace",
+     "path": "/test/com/twu/biblioteca/BookTest.java",
+     "blob_id": "c5a52c299ad1f078f452b9f8f4a95b98599631fc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "EthanTheMaster/cs360-final-project",
+     "path": "/elansa-pong/src/main/java/game/ui/DisplayMessage.java",
+     "blob_id": "77ce2401cb775b833552634c9505fd679773188b",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Sheryv/Spring-blog-with-registration-security",
+     "path": "/src/main/java/com/sheryv/example/springblog/controller/AccountController.java",
+     "blob_id": "0ea2201c77d3c00d674577c90739378eef16a74c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jenkinsci/accurev-plugin",
+     "path": "/src/main/java/hudson/plugins/accurev/cmd/History.java",
+     "blob_id": "f1a233a8f419d7d1ff4045683a8904586ce984bc",
+     "license": "MIT"
+    },
+    {
+     "repo": "NONO9527/Cloaker",
+     "path": "/src/cn/eviadc/cloaker/analyzer/EntryGenerator.java",
+     "blob_id": "a43cb659c2fbfbaf4f420d23bdffd637cbba97c6",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "BulatSaif/notary",
+     "path": "/d3testreport/src/main/java/d3/report/counter/TestsCounter.java",
+     "blob_id": "57701e2258259b92a6f4674bbac6a4dd93b0d74f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "fiona-pet/onecmdb",
+     "path": "/onecmdb-rest-provider/src/main/java/org/cmdb/extension/SmartExceptionMapper.java",
+     "blob_id": "de3ce9fd1f1db20dce1621da90912240bb3582f4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "zayarthant/SpaceInvaders",
+     "path": "/src/tum/space/invaders/view/App.java",
+     "blob_id": "84c05973a0aa7752635ea843cd75e18d9fa0acc5",
+     "license": "MIT"
+    },
+    {
+     "repo": "gary0707/fp-workshop-jvm",
+     "path": "/src/test/java/io/github/ajoz/workshop/fp/java/part_1/solutions/exercise_3/Exercise3Test.java",
+     "blob_id": "307ab8df6b9e55949d8bf075059ffa8681ed13af",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "cheenamalhotra/mssql-jdbc",
+     "path": "/src/test/java/com/microsoft/sqlserver/jdbc/preparedStatement/BatchExecutionWithBulkCopyTest.java",
+     "blob_id": "069c8de6389bec1d32aa7a66c8cb26621d5e57e0",
+     "license": "MIT"
+    },
+    {
+     "repo": "hxping7/wifi-manager",
+     "path": "/src/main/java/com/mundosica/wifi/manager/View/MainViewController.java",
+     "blob_id": "bb218e09f87e412fb8e390f0d666d47c55916a75",
+     "license": "MIT"
+    },
+    {
+     "repo": "curd-team/kbase",
+     "path": "/base/src/main/java/com/sunshineftg/kbase/kgraph/controller/ImportController.java",
+     "blob_id": "adcd612b91e1f90a8b5ab22983b26fdfe55336d6",
+     "license": "MIT"
+    },
+    {
+     "repo": "MarcoGan/renren-security",
+     "path": "/renren-admin/src/main/java/io/renren/modules/sys/dao/WaterWasteDao.java",
+     "blob_id": "083700d8a228fa096f4b7ed231d0560f0f29f72c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "PlumpMath/J2V8-interop",
+     "path": "/src/test/java/io/js/J2V8Interop/Test_JsClassGenerator2.java",
+     "blob_id": "1399a381a07bc87c773aece95da71f577df9c5e7",
+     "license": "MIT"
+    },
+    {
+     "repo": "vishalpathikgupta/privly-android",
+     "path": "/src/ly/priv/mobile/NewPost.java",
+     "blob_id": "0d517d8c4317d994082d254b8c6b5c25096ea914",
+     "license": "MIT"
+    },
+    {
+     "repo": "yshrsmz/RxRealm",
+     "path": "/rxrealm/src/main/java/net/yslibrary/rxrealm/OnSubscribeRealmList.java",
+     "blob_id": "7e3cfe1abef4de2b0d3edf125c9017306847bbb3",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "agileconsulting/SimpleMVC",
+     "path": "/SimpleMVC/src/main/java/agileConsulting/simpleMVC/model/SearchService.java",
+     "blob_id": "05aba312c7432f7a00f77d99d48ae263e1deb462",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "floric/Planning_Frameworks",
+     "path": "/src/test/java/org/floric/studies/dellogics/model/strips/ActionSchemeTest.java",
+     "blob_id": "e64cef60d1e7b6ac834f7cf3a110a60db2fee7b5",
+     "license": "MIT"
+    },
+    {
+     "repo": "duboAndroid/RxTools-master",
+     "path": "/RxTools-library/src/main/java/com/vondear/rxtools/view/dialog/RxDialogAcfunVideoLoading.java",
+     "blob_id": "8882ef00dfe43829521727873693a012e1c7bec7",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Adyen/adyen-hybris",
+     "path": "/adyenv6core/src/com/adyen/v6/paymentmethoddetails/builders/impl/AfterpayAdyenPaymentMethodDetailsBuilderStrategy.java",
+     "blob_id": "eb2d8a96a53da9aa6eea5c4ff2690329ce8525ed",
+     "license": "MIT"
+    },
+    {
+     "repo": "faimankwong/semi_lyrics_system",
+     "path": "/lyrics_system/java/src/exact_lyrics.java",
+     "blob_id": "b64f64d44f926ecc48d85edda962ddfd27a5fa56",
+     "license": "MIT"
+    },
+    {
+     "repo": "adiantek/Hatari",
+     "path": "/src/main/java/ovh/adiantek/hatari/mods/RearView.java",
+     "blob_id": "a8ae486d9ae1f1dfae6849e9028420c8ebd8830a",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "appreturn/DexLib",
+     "path": "/src/main/java/me/furt/dexlib/commands/BroadcastCommand.java",
+     "blob_id": "c5a50ec6dcb666ae444dea748145b6d203c00dd6",
+     "license": "MIT"
+    },
+    {
+     "repo": "GulabThakur/SpringProgram",
+     "path": "/crudeOperationSpring/src/main/java/com/bridgeit/spring/dao/EmployeeDao.java",
+     "blob_id": "b2a419a18ab51e7d7cc72ac00b9e6b1ca9e9a577",
+     "license": "MIT"
+    },
+    {
+     "repo": "LabyrinthTechnologies/DubstepGuns",
+     "path": "/src/Game/Tileset.java",
+     "blob_id": "03cc8dcbdcff0422a96caeba980a8264ff8ee0b4",
+     "license": "MIT"
+    },
+    {
+     "repo": "nj-un/RedisClusterManager",
+     "path": "/RedisManager-Base/src/test/java/com/newegg/leveldb/LeveldbTest.java",
+     "blob_id": "d138c04bb3ec1eed6f2c05e8e06af4b5573e2d84",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "rozza/stitch-android-sdk",
+     "path": "/stitch/src/main/java/com/mongodb/stitch/android/Auth.java",
+     "blob_id": "e7de5e9aa4f1a4adacadd406554130eda294e6dd",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "dboehm/bookstore-demo-performance",
+     "path": "/src/main/java/one/microstream/demo/bookstore/jpa/domain/EmployeeEntity.java",
+     "blob_id": "baeafdc4df2b01d03755b4ddb8b49a8e61464986",
+     "license": "MIT"
+    },
+    {
+     "repo": "daohen/neteaseLibrary",
+     "path": "/library/src/main/java/com/daohen/netease/library/manager/UserServiceManager.java",
+     "blob_id": "bcf3e16bf3a3aac767726e3a0207f02d47e9a31b",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "eldhoseak/JavaTrainingDemos",
+     "path": "/src/main/java/com/demo/collections/ArrayListDemo.java",
+     "blob_id": "43e0c11b7cf56a9a1e76a97fb00a02754451588b",
+     "license": "MIT"
+    },
+    {
+     "repo": "laijianming/znbl",
+     "path": "/src/main/java/com/znbl/common/utils/JsonUtils.java",
+     "blob_id": "b521ac7dfbcb1351be5f2d9fd7b233db42ad54f7",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "kinget007/replaykit.java",
+     "path": "/src/main/java/io/appetizerio/ReplayKit.java",
+     "blob_id": "35f387e90608c872a1c1f6e22be5ca12faf6b51f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "GideonLeGrange/panstamp-java",
+     "path": "/src/main/java/me/legrange/panstamp/NumberEndpoint.java",
+     "blob_id": "28a005099bc7c70e16949cc601c5721b0089a778",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jliverse/datapump",
+     "path": "/src/main/java/org/backstamp/datapump/table/ColumnDefinition.java",
+     "blob_id": "20f55e7bf218953856e5d213eac79ae58356b949",
+     "license": "MIT"
+    },
+    {
+     "repo": "kcmkcm1234/api",
+     "path": "/src/main/java/com/openbanking/api/ng/payload/transaction/MultipleTransferBankOutput.java",
+     "blob_id": "2565d3b6f8f86ea158225a36e3306c58577233f6",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Huangdahuang/MYTESTWORKSPACE",
+     "path": "/PlaneWar-master/src/com/zhiqiang/game/Bullet.java",
+     "blob_id": "0f80bf0976db85de1302e6764638ce4534b2f441",
+     "license": "MIT"
+    },
+    {
+     "repo": "DavidSanches/pscsp",
+     "path": "/src/main/java/me/david/paintshop/PaintShopProblem.java",
+     "blob_id": "1c2614c303b650591aae4a9b8ab79aed60d44023",
+     "license": "MIT"
+    },
+    {
+     "repo": "nsaripalli/messaging-blockchain",
+     "path": "/src/network/Server.java",
+     "blob_id": "5f862aa03a715f21d5f4e5accb5894da16267cec",
+     "license": "MIT"
+    },
+    {
+     "repo": "cerviniojoel/px-android",
+     "path": "/px-checkout/src/main/java/com/mercadopago/android/px/internal/features/PaymentResultDecoratorFactory.java",
+     "blob_id": "aebfbf7e8f6d2a2fc4d0ebe1933e3ad93dbda486",
+     "license": "MIT"
+    },
+    {
+     "repo": "thejavamonk/datastructures",
+     "path": "/queue/src/com/codeprep/queue/array/impl/QueueA.java",
+     "blob_id": "0fdb58690885eb0110ed00e2c7ae536b40007248",
+     "license": "MIT"
+    },
+    {
+     "repo": "ruigoncalo/marvin",
+     "path": "/app/src/main/java/com/ruigoncalo/marvin/ui/characters/CharactersActivity.java",
+     "blob_id": "0b48ea7929ce500c130d147a09744b17b13405cf",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "MateusDantas/ufcgcarona",
+     "path": "/app/Module.java",
+     "blob_id": "461c1182d8d59458c794cbc34f7da62689a3393c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "starrydeveloper/MyanmarTimelyTextView",
+     "path": "/timelytextview/src/main/java/com/github/adnansm/timelytextview/model/number/Four.java",
+     "blob_id": "4dd6a85d029e011471f7932c79acefd7187125f4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "rajathshashidhara/CMISContentProvider",
+     "path": "/src/org/apache/aoo/cmisucp/dialog/OptionsPageDialogHandler.java",
+     "blob_id": "b87fe208c0a393c82828834ce325d8fc48ff6711",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "vyadh/donkeysql",
+     "path": "/src/main/java/org/softpres/donkeysql/ResultSetIterator.java",
+     "blob_id": "6d3b7e4d7ad72083f2a110e240f91bb1462a0e3a",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "uCloudCastle/ProductShow",
+     "path": "/app/src/main/utils/java/com/randal/aviana/TimeUtil.java",
+     "blob_id": "56de9a4b2f1c22caabaf0d7516839c683870e702",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "thhtc/spring",
+     "path": "/spring-framework-5.0.x/spring-htcnetty/src/main/java/com/hutc/app/netty/demo4/MyChatClient.java",
+     "blob_id": "3ea6cfe48d38f607b62cc42e5f42ab1a099c758c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "etarnovskaya/trello_Elena",
+     "path": "/trello-mob/src/test/java/com/trello/qa/manager/ApplicationManager.java",
+     "blob_id": "c4d79917e770d47a5910d57e26847517297ab3fc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Dorm610/SuperMine",
+     "path": "/app/src/main/java/com/cjkzy/cjkzy/supermine/MainApp.java",
+     "blob_id": "7bcecb95a4d2679617c5f1f44db4c72398679b4e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "DenisDavidek/Udacity-Capstone-Project",
+     "path": "/Workhard/app/src/androidTest/java/scott/com/workhard/app/ui/init/launch/LaunchActivityTest2.java",
+     "blob_id": "f7207451b76bb651206ef35c3e8933c1d2618cf1",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "junneyang/fw-cloud-framework",
+     "path": "/fw-cloud-core/fw-cloud-core-beans/src/main/java/com/github/liuweijw/core/beans/system/Log.java",
+     "blob_id": "bf0bcbeefff57bb04ce102288c15ccf33aef32b8",
+     "license": "MIT"
+    },
+    {
+     "repo": "Auxx/grilledui",
+     "path": "/grilledui/src/com/grilledmonkey/grilledui/adapters/SectionAdapter.java",
+     "blob_id": "2293577a728b846cb4740ea6d4eef71ffb7decd2",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "ramneek008/e-Library",
+     "path": "/src/servlets/EditLibrarianForm.java",
+     "blob_id": "b9578b2212f96d45b4618d9c8e17456299f726ad",
+     "license": "MIT"
+    },
+    {
+     "repo": "ymalmp/Expo-Server-SDK-Java",
+     "path": "/src/main/java/com/kinoroy/expo/push/ExpoPushClient.java",
+     "blob_id": "56d41983986c23d97b912e8edd39251c4cc8c8db",
+     "license": "MIT"
+    },
+    {
+     "repo": "martowu/spring-boot-examples",
+     "path": "/spring-boot-log/src/main/java/com/andy/log/task/LogTask.java",
+     "blob_id": "c3501df9ae2109faa34c6715d346c7474e35ea62",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "akolar/hex-mn",
+     "path": "/src/ogrodje/GuiNadzornik.java",
+     "blob_id": "ad8394c1579b757b82a141c8638677ba1227919a",
+     "license": "MIT"
+    },
+    {
+     "repo": "solcott/ThreeTen-Backport-Gson-Adapter",
+     "path": "/src/test/java/org/aaronhe/threetengson/ZonedDateTimeConverterTest.java",
+     "blob_id": "a84c723d98348c5258f3140af64bcb994b92cb8d",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jiuzixue09/minhash",
+     "path": "/src/main/java/com/firstbrave/minhash/db/MinhashDBRedis.java",
+     "blob_id": "cca969161a3046bebed7063685340848249bef7d",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jukeks/follow-dat-light-java",
+     "path": "/src/followdatlight/Tracer.java",
+     "blob_id": "5a1e4b04f15fba7b3c072c67e007c39b09331f30",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "TEXTPOWER/TextKey-RESTLibrary-java",
+     "path": "/src/main/java/com/textkey/rest/examples/TestRegisterTextKeyUserCSA.java",
+     "blob_id": "781cbd40c3fb7c4550deda6deced961f52e1ec8d",
+     "license": "MIT"
+    },
+    {
+     "repo": "anjijava16/spark_project_template_generator",
+     "path": "/src/main/java/com/ranga/spark/project/template/api/scala/HBaseTemplate.java",
+     "blob_id": "3d538cb4a65f66b9ca7e615047e9dc8510b0785a",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "eschwert/R2RML-api",
+     "path": "/r2rml-api/src/main/java/eu/optique/api/mapping/MappingFactory.java",
+     "blob_id": "a6544afbaf5890ba638cbd4a202c91bf53b786e8",
+     "license": "Apache-2.0"
+    }
+   ]
+  },
+  "C": {
+   "file": "/data20/chandan.singh/data/heldout/code2_c.txt",
+   "files": 90,
+   "repos": 90,
+   "bytes": 512702,
+   "tokens": 153593,
+   "licences": {
+    "MIT": 54,
+    "Apache-2.0": 12,
+    "BSD-3-Clause": 11,
+    "Unlicense": 5,
+    "BSD-2-Clause": 4,
+    "CC0-1.0": 2,
+    "BSD-3-Clause,MIT": 1,
+    "BSD-2-Clause,MIT": 1
+   },
+   "kept": [
+    {
+     "repo": "gregjesl/birchridge",
+     "path": "/inc/key_value_pair.h",
+     "blob_id": "1b597ab5a82c6780310f4f98f037b65b0bbeee9c",
+     "license": "MIT"
+    },
+    {
+     "repo": "DevManu-de/numconv",
+     "path": "/src/numconv.c",
+     "blob_id": "a7c2922691c7c9113f0664bfdf24089faa8b4c08",
+     "license": "MIT"
+    },
+    {
+     "repo": "namkazt/tinybits",
+     "path": "/tinyfsm.c",
+     "blob_id": "90ad6ed5b045399a5705d532bd7281c6a62e57f9",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "Ruphobia/mydev-esp-open-rtos",
+     "path": "/core/debug_dumps.c",
+     "blob_id": "db710fbaa46eaea6b9f33e789b6bb35b19f4fce5",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "QichenW/glsl_tutorial",
+     "path": "/shader.c",
+     "blob_id": "0e66b0ffe2d36ec276eb7109b83862612f5bac37",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "vrebierr/ft_sh2",
+     "path": "/libft/srcs/ft_strlen.c",
+     "blob_id": "59e6905d11b5ba33ad6b14a08e7b5c1910d9bc16",
+     "license": "MIT"
+    },
+    {
+     "repo": "es-ude/CommunicationLibrary",
+     "path": "/test/MRF/MRFState_Test.c",
+     "blob_id": "f1d255f86ed680a722d5eced1c2ce026850ad235",
+     "license": "MIT"
+    },
+    {
+     "repo": "rescurib/pic-xc8-lcd-library",
+     "path": "/example.c",
+     "blob_id": "85f674351530216e289b46a26fa3f170cb2aa87e",
+     "license": "MIT"
+    },
+    {
+     "repo": "SI2P/SI2P-pg",
+     "path": "/top-k-dominating/PQueue.c",
+     "blob_id": "311eafb27855c6f7f9cfbc9862d30c49b9226638",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "juancgalvez/Arduino-esp8266-Software-UART",
+     "path": "/softuart.h",
+     "blob_id": "9629b61e7b656695e62fab214ce4b966b852efde",
+     "license": "MIT"
+    },
+    {
+     "repo": "Fedeblasco/PPS-Flame-GPU",
+     "path": "/Flame-GPU/examples/HostAgentCreation/src/model/functions.c",
+     "blob_id": "378aa51320d9d37742450aaf88763ccd2dfb0a1f",
+     "license": "MIT"
+    },
+    {
+     "repo": "kcortesrodriguez/ARQUI_TP",
+     "path": "/Kernel/arch/interrupt.c",
+     "blob_id": "1383f2c07ae30e61d522e1fe1d5dface71a5a6b2",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "BitBenderMedia/app-ethereum",
+     "path": "/src/eth_plugin_internal.c",
+     "blob_id": "84d277cac5620b5bb8fa676284e41f8a06d1f74c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "uvc-ingenieure/ediptft",
+     "path": "/include/eatft.h",
+     "blob_id": "8ab81b3d43f490061011f75e3d4d8532da2168d0",
+     "license": "MIT"
+    },
+    {
+     "repo": "bill-hu/rtsp_client",
+     "path": "/src/client.c",
+     "blob_id": "0c6a4d408e2fd865e8170fe5b52301d4fc016be4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Z-ach/Drone",
+     "path": "/src/ctrlmgr/ctrlmgr_pid.h",
+     "blob_id": "a14abad39cd4ce4b8b969fdfe78be3ec0baf7a85",
+     "license": "MIT"
+    },
+    {
+     "repo": "igoumeninja/GAmuza",
+     "path": "/src/GAmuza/gamuzaScripting.h",
+     "blob_id": "80deb140deab59b2af30c5aa46c3308f27e36b85",
+     "license": "MIT"
+    },
+    {
+     "repo": "cperciva/imds-filterd",
+     "path": "/imds-filterd/main.c",
+     "blob_id": "bc72eb5d6b9f270cbc9994d18ef955609a352e62",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "salewski/shen-c",
+     "path": "/src/c/number.h",
+     "blob_id": "f97bc6be0c5d585a350aa548a284c63c17dab8d6",
+     "license": "BSD-3-Clause,MIT"
+    },
+    {
+     "repo": "abhichand26/fractional-knapsack",
+     "path": "/Fractional_Knapsack.c",
+     "blob_id": "9545852a028bebff6bfee1451f361d6b1989c204",
+     "license": "MIT"
+    },
+    {
+     "repo": "carlos-molina/contraval",
+     "path": "/examples/BuyerStoreContract/rules.h",
+     "blob_id": "7a2560190d6ad3115a6d9302e93042f1b953cad6",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "mindstorm-rs/ev3rt-hrp2-sdk",
+     "path": "/workspace/base-rs-app/bluetooth-agent.c",
+     "blob_id": "01be0069089f239e789e90ddacc2d73b5c5c795d",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "emclrk/cuda-demod",
+     "path": "/gpu.h",
+     "blob_id": "01c195ddf65bd5998a64cf2f8f615fe69b9fc760",
+     "license": "MIT"
+    },
+    {
+     "repo": "ggary9424/web-server-cgi-facebooc",
+     "path": "/web/src/login.c",
+     "blob_id": "e489510aab82152a8d8a41c85cc327f4bb4cc09e",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "cherry-pick/com.redhat.network",
+     "path": "/src/main.c",
+     "blob_id": "f769f14ea7eac027defd83eae6c44ffecec35dfe",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "gettogetto/C-Macro-Collections",
+     "path": "/tests/src/tst_cmc_treeset.c",
+     "blob_id": "f82f066cff0b103b7ab1f691af48a34e135a07be",
+     "license": "MIT"
+    },
+    {
+     "repo": "HoriaCool/Hackthon-SO-2020-2021",
+     "path": "/skel/liblogmemcache/lin/logmemcache_os.c",
+     "blob_id": "8f69656db7945691ea224a3b25b55099080ef336",
+     "license": "MIT"
+    },
+    {
+     "repo": "Protonerd/FX-BlasterOS",
+     "path": "/Config_HW.h",
+     "blob_id": "d9b29ec1a4e496f101047755522787cb6effa5eb",
+     "license": "CC0-1.0"
+    },
+    {
+     "repo": "wxzed0/dg",
+     "path": "/include/dg/util/SilenceLLVMWarnings.h",
+     "blob_id": "aede2d636cd994b61c0758e082fd98327e92f0d6",
+     "license": "MIT"
+    },
+    {
+     "repo": "zxjcarrot/uproc",
+     "path": "/include/htable.h",
+     "blob_id": "1f5429fee7f190f29649ce8a7859474f42e13b5e",
+     "license": "MIT"
+    },
+    {
+     "repo": "XhinLiang/vi2048",
+     "path": "/main.c",
+     "blob_id": "ae573dc8184cadf31252aaefa06f450923d06cf8",
+     "license": "MIT"
+    },
+    {
+     "repo": "atsupi/game_demo_audio",
+     "path": "/lib/include/azplf_audio.h",
+     "blob_id": "53b203473f9c571a4497ece4b6e589529277c94e",
+     "license": "CC0-1.0"
+    },
+    {
+     "repo": "LLNL/H5Z-ZFP",
+     "path": "/test/print_h5repack_farg.c",
+     "blob_id": "4cc17010709433714240d9a46fd53a4f4698f7f6",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "etushar89/rdbms-core",
+     "path": "/assign1/storage_mgr.c",
+     "blob_id": "f8eea53ac942e717e67d16b2d8d633e739158f82",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "lm-sousa/ACI-T1",
+     "path": "/client.c",
+     "blob_id": "d0e850bb6b8a700ccab619b41d186775ba462e75",
+     "license": "MIT"
+    },
+    {
+     "repo": "vrosnet/micropython",
+     "path": "/py/objint.c",
+     "blob_id": "a08b4725a5a3cd3a68f019a8dc6b4876fc1d11c2",
+     "license": "MIT"
+    },
+    {
+     "repo": "Neloop/gendis",
+     "path": "/server.c",
+     "blob_id": "0bdf2ee0d3437d0a7db72bd375b9b1943660c83d",
+     "license": "MIT"
+    },
+    {
+     "repo": "prokopofffff/engine",
+     "path": "/gosthash2012.c",
+     "blob_id": "664364d32f9faecbb456f54d22ba1b197a63b8d5",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Pinak17/College-MAKAUT",
+     "path": "/3rd-sem/CS-302-data-structure/8.c",
+     "blob_id": "075b3671935644d0e27d098fb125ae3d349aefe2",
+     "license": "MIT"
+    },
+    {
+     "repo": "dxy006/project-spec",
+     "path": "/meta-user/recipes-apps/swcode/files/spi_drive.h",
+     "blob_id": "e3819e2daeb0040589bfde8828f20345aff0c950",
+     "license": "MIT"
+    },
+    {
+     "repo": "ctuning/reproduce-adapt16",
+     "path": "/program/adapt16-blowfish/base_hf1.c",
+     "blob_id": "06a3298b504f71fb188a3144f07c752757a5bf2b",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "jancajthaml-c/luhn",
+     "path": "/src/main.c",
+     "blob_id": "66860bbc4d56033f4cc9cf00541afccedcb7aa45",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "trialley/TAOS",
+     "path": "/include/net.h",
+     "blob_id": "a351d4d8d0fa4bd9e8ffaf0de5cc47f6eb9183f8",
+     "license": "MIT"
+    },
+    {
+     "repo": "NobleGirlPower/2019_GCER_Meople",
+     "path": "/Movement.h",
+     "blob_id": "240889ab7704a543f19905cf4bad6fe80ccde69a",
+     "license": "MIT"
+    },
+    {
+     "repo": "ncaron/libft",
+     "path": "/srcs/ft_strequ.c",
+     "blob_id": "f43645d5c2606835693016fad6a4aa5115228756",
+     "license": "MIT"
+    },
+    {
+     "repo": "lucaspessoafranca/laboratorio-desenvolvimento-de-algoritmos",
+     "path": "/Jogo-Forca-C/figurasForca.h",
+     "blob_id": "75c5743e0f4a332f98e1076fee7c64b458d00eac",
+     "license": "MIT"
+    },
+    {
+     "repo": "auroralimin/3D-Frogger",
+     "path": "/src/core.c",
+     "blob_id": "bee9f8cd8d59722d7b0ef606fb419344f76e3f7c",
+     "license": "MIT"
+    },
+    {
+     "repo": "BookOwl/battleship",
+     "path": "/bruteforce.c",
+     "blob_id": "1c1a11d2ebf47b29f3de5513d18194ce9263498a",
+     "license": "MIT"
+    },
+    {
+     "repo": "Sunhick/Computer-Graphics",
+     "path": "/src/truck.c",
+     "blob_id": "3e3d2d750773a9cf166738aa119eaeb30e873ff0",
+     "license": "MIT"
+    },
+    {
+     "repo": "savent404/PWM-Drive",
+     "path": "/PWM-SPWM.c",
+     "blob_id": "48ef0c20ff0749cd8ac02dea23a12ad1138a2f0e",
+     "license": "MIT"
+    },
+    {
+     "repo": "jithinjosepkl/benchmarks",
+     "path": "/intra-node/shmem.c",
+     "blob_id": "840412635136ccb7b46b52ae147432396d3a8675",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "hashbrowncipher/jvmquake",
+     "path": "/jvmquake.c",
+     "blob_id": "dee0e242439e534ec8cd3b712d1bbef4862ba9ed",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "VergilSkye/EDA-IFB-CC",
+     "path": "/Ordenacao/merge_sort.c",
+     "blob_id": "0c1c186e5a37b3ea4b6dcb76ff90e78d7f49fb25",
+     "license": "MIT"
+    },
+    {
+     "repo": "LarryRuane/resizable-c-array",
+     "path": "/rsarray_template.h",
+     "blob_id": "a5550609c4d59e3a229cddaa2a0bcbe76b9fe92e",
+     "license": "MIT"
+    },
+    {
+     "repo": "adamchen-cognitohealth/Action_Test",
+     "path": "/lvgl/src/edge_ui/page/page_home.c",
+     "blob_id": "9da79f4b3163cf361c8b5d5e12a0b5ef6484be3a",
+     "license": "MIT"
+    },
+    {
+     "repo": "daviddpd/freebsdtools",
+     "path": "/mlock/mlock.c",
+     "blob_id": "322fb8f1f9b54c6e132556048c142b8e0e0c4170",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "eaudex/adaboost-liblinear",
+     "path": "/util.h",
+     "blob_id": "d489c5753f0785d6e28dab4d9bd87c693bbec73b",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "olemb/sketchpad-undergrad-thesis",
+     "path": "/src/c/_record.c",
+     "blob_id": "d47d5152d8fc292a4e95e530ea92b887e4948967",
+     "license": "MIT"
+    },
+    {
+     "repo": "flintdemon/midi-switcher",
+     "path": "/midi_switcher.c",
+     "blob_id": "36ab5997d25615d04b8687b96d4a4833353fc7c2",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "semenov-vladyslav/divp-hs",
+     "path": "/autogen/ecdivpj_8.c",
+     "blob_id": "3c8abf14d80bf2a15343f8feb017a0a345a3b821",
+     "license": "MIT"
+    },
+    {
+     "repo": "dosart/Linear_data_structures_using_C",
+     "path": "/linear_data_structures/queue/src/queue.c",
+     "blob_id": "8d04b9b1bf45eee6cc12f11fdedfeae4d93f59a5",
+     "license": "MIT"
+    },
+    {
+     "repo": "cutplane/cutplane",
+     "path": "/src/user.c",
+     "blob_id": "cfa22866d08316d1248a043c6ff9293ef9f040e2",
+     "license": "MIT"
+    },
+    {
+     "repo": "TLSwiftDemo/NNIT_ReadBoxDemo",
+     "path": "/NNIT_ReadBoxDemo/KOALObject.h",
+     "blob_id": "750c0d3dc4517d1c2b41a49614bd01d5dc52f810",
+     "license": "MIT"
+    },
+    {
+     "repo": "HHP267/Game2D",
+     "path": "/src/player.c",
+     "blob_id": "5fa3173c3cfb2314208a6ab09732f90f2b1ba8c9",
+     "license": "MIT"
+    },
+    {
+     "repo": "trentm/hello-json-logging",
+     "path": "/node_modules/restify/node_modules/dtrace-provider/libusdt/usdt_dof_file.c",
+     "blob_id": "b111ef000bc551bf4b1a8701790352563295f36e",
+     "license": "BSD-2-Clause,MIT"
+    },
+    {
+     "repo": "vaamonde/spectre-meltdown",
+     "path": "/source/exploit2.sh.x.c",
+     "blob_id": "3b3139f1ac2036159f374703d0d5397c2a310d94",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "bakera1/CreditDefaultSwapPricer",
+     "path": "/isda/busday.c",
+     "blob_id": "41ccfd55332f06a70a69a8405de2fbe0cdb7c1d5",
+     "license": "MIT"
+    },
+    {
+     "repo": "overflowerror/libquid",
+     "path": "/src/linked-test.c",
+     "blob_id": "6654e9982e1099a518e0f8d6c3f888d3c7fe63da",
+     "license": "MIT"
+    },
+    {
+     "repo": "linzihan-backforward/OSlab",
+     "path": "/lab3/experiment3.c",
+     "blob_id": "98aa630bd1f82694e4c7be0ac578f987fe22b1e8",
+     "license": "MIT"
+    },
+    {
+     "repo": "columbidae/columba",
+     "path": "/tests/reference-counting.c",
+     "blob_id": "7ed1a1ef0ef5907864e900b297e01ec48c2d4fff",
+     "license": "MIT"
+    },
+    {
+     "repo": "mkollayan/Elegoo_Mega_2560",
+     "path": "/uart_echo_back_rev1.c",
+     "blob_id": "171a84572245dfc23df84a95b539f67492dcebe4",
+     "license": "MIT"
+    },
+    {
+     "repo": "TylerWasniowski/cs159",
+     "path": "/hw2/10b.c",
+     "blob_id": "52bbb2ce8c295d67ea733e35137f799d913fa483",
+     "license": "MIT"
+    },
+    {
+     "repo": "liji15865292551/flib",
+     "path": "/sec/rta/include/flib/rta.h",
+     "blob_id": "56fe27456549d15c81622a6c7ec93159c46382ea",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "jaimesbga/arm-hard-fault-handler",
+     "path": "/Src/FaultHandler.c",
+     "blob_id": "421cdfae81a5ce8bada5cd184f0e097da0b22072",
+     "license": "MIT"
+    },
+    {
+     "repo": "bchurchill/pldi19-equivalence-checker",
+     "path": "/pldi19/TSVC-float/clean.c",
+     "blob_id": "f580af0fc10f8f9e5c593937628e3661a9bba743",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "wang-bin/tbdump",
+     "path": "/src/main.c",
+     "blob_id": "7a4ec4be1d6e471aff79dc9e06f10b2c67430522",
+     "license": "MIT"
+    },
+    {
+     "repo": "Johansty/K32L2B3_Sensor_Button",
+     "path": "/K32L2B31A_Project/iot_sdk/peripherals/iot_sdk_peripherals_light.h",
+     "blob_id": "ac686189dd6b9195136b72e83be3c64c49ee6010",
+     "license": "MIT"
+    },
+    {
+     "repo": "zxmarcos/riscado-v",
+     "path": "/gcc/stdio.c",
+     "blob_id": "695c1e6be1c09f41aa28b3a6935ec5292f21fa59",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "vitalikp/stream",
+     "path": "/src/object.c",
+     "blob_id": "f73b2f4fd43390207ca1c4f6262c7c43500fcc6a",
+     "license": "MIT"
+    },
+    {
+     "repo": "ianh/owl",
+     "path": "/src/automaton-epsilon-closure.c",
+     "blob_id": "ffa562f6af8a7610a7f19134c6185a92bf4f363a",
+     "license": "MIT"
+    },
+    {
+     "repo": "caiopsouza/dijkstra",
+     "path": "/tests/linked-list-tests.h",
+     "blob_id": "3cb80d998fc1b42f89a8f486b51d3cb0f8771204",
+     "license": "MIT"
+    },
+    {
+     "repo": "erikw/tmux-powerline",
+     "path": "/segments/np_mpd.c",
+     "blob_id": "1535b712ac80f68f7910cf7f27c41fdc3faef127",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "cold-ice/hwsec",
+     "path": "/ta/ta.c",
+     "blob_id": "5b9cccd218bacd96883a07eaa855437651bedf6d",
+     "license": "MIT"
+    },
+    {
+     "repo": "daniel-werner/speedmeter",
+     "path": "/inc/system/settings.h",
+     "blob_id": "15a030bda13d78cad6cdfebb8f7dcb736578cfc1",
+     "license": "MIT"
+    },
+    {
+     "repo": "DimianZhan/UP-FLOW-Driver",
+     "path": "/upflow.c",
+     "blob_id": "d60ac5f2497400f39be6e2d600ccaab001f93784",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "notwa/kyaa",
+     "path": "/tests/test_subject.c",
+     "blob_id": "64c775534c1aa241f588e676429308b4a09f8968",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "lorensen/MCubes",
+     "path": "/src/options.c",
+     "blob_id": "869d04fb4c11ddbf7ef4f4513bfc75142cf1209f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "miguelsousa/otfcc",
+     "path": "/tests/test-payload-1.c",
+     "blob_id": "ff3d338db3c581d15e75a2d9608dd424f0eeefd7",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "alsosprachben/jsmx",
+     "path": "/jsmn.h",
+     "blob_id": "17ff8dd992a126612f6940e58c8eedc95adfa9f8",
+     "license": "MIT"
+    },
+    {
+     "repo": "ianhom/PortingContest",
+     "path": "/PortingContest_HAPPYGECKO-STARTER-KIT(SLSTK3400A)_ianhom_1/platform/HAPPYGECKO-STARTER-KIT(SLSTK3400A)/Library/hardware_routines.c",
+     "blob_id": "48105039671386fae5f45fdaa199b78217bd1108",
+     "license": "BSD-3-Clause"
+    }
+   ]
+  },
+  "C++": {
+   "file": "/data20/chandan.singh/data/heldout/code2_cpp.txt",
+   "files": 89,
+   "repos": 89,
+   "bytes": 520435,
+   "tokens": 151873,
+   "licences": {
+    "MIT": 61,
+    "Apache-2.0": 15,
+    "BSD-3-Clause": 8,
+    "Unlicense": 3,
+    "ISC": 1,
+    "BSD-2-Clause": 1
+   },
+   "kept": [
+    {
+     "repo": "mbasmanova/duckdb",
+     "path": "/src/storage/table/transient_segment.cpp",
+     "blob_id": "811c0c952b00577b4db8a50d8c2ff7266908d3a1",
+     "license": "MIT"
+    },
+    {
+     "repo": "luthink/cashew",
+     "path": "/src/OpenGL/Impl/UI/UIButtonImpl.cpp",
+     "blob_id": "199489a2302682a988a167264cddf9a39fd391c6",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Miro001/ouster_slam",
+     "path": "/landmark_publisher/src/landmark_node.cpp",
+     "blob_id": "11672242083d46f8a1d55e667f447757bd35c128",
+     "license": "MIT"
+    },
+    {
+     "repo": "lbaehren/Sioux",
+     "path": "/source/json/delta.cpp",
+     "blob_id": "e0eeb06b262e7d54895453b6e85854b6fc4cfca5",
+     "license": "MIT"
+    },
+    {
+     "repo": "geefr/vulkan-learning",
+     "path": "/engine/camera.cpp",
+     "blob_id": "29482014428536047cb58f971107e60443d0bfdd",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "relick/Usami",
+     "path": "/Legacy Lua Bot/RelickBot/RelickBot.cpp",
+     "blob_id": "7dda55fbc6230baf26544bd57833f0e9f3c7dc8a",
+     "license": "MIT"
+    },
+    {
+     "repo": "JTOne123/myoddweb.directorywatcher",
+     "path": "/src/myoddweb.directorywatcher.win.test/RequestTest.cpp",
+     "blob_id": "73bbd40259b03ebd9f10b556d0150598febd4ba6",
+     "license": "MIT"
+    },
+    {
+     "repo": "chance189/Argus_Open",
+     "path": "/horizontal_scroll_area.cpp",
+     "blob_id": "e71014bb8e0caa5438e4701ce276ca1030268bb7",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "zhukoedov/Algorithms",
+     "path": "/Sorts/heap_sort.cpp",
+     "blob_id": "422e1f07d5a595257301d91b2daf7825c76b65be",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "eric-ycw/nightjar",
+     "path": "/src/search.cpp",
+     "blob_id": "1da8bbf07cde632a0121361e005fc57028f0520a",
+     "license": "MIT"
+    },
+    {
+     "repo": "kbegiedza/RayTracing",
+     "path": "/src/main.cpp",
+     "blob_id": "9ae1051060e2f9e7a77818ccfae1d79c3710c3c0",
+     "license": "MIT"
+    },
+    {
+     "repo": "kwierman/Argon40Conversion",
+     "path": "/src/NeuTrackingAction.cc",
+     "blob_id": "8dda4053a880321858e8fb128bd270bbe8174ebf",
+     "license": "MIT"
+    },
+    {
+     "repo": "KPO-2020-2021/zad5_3-Mateusz-Paszkiewicz",
+     "path": "/src/prism.cpp",
+     "blob_id": "7dc83f32b167a26f7b9f8c523daddfa44479dd4d",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "yangshaoguang/jucpp",
+     "path": "/juwnd/comdlg.cpp",
+     "blob_id": "4e6429b1d3788f995ee60fa4b00c6638985d2f37",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "AliKhudiyev/LayZ-Renderer-Engine",
+     "path": "/LayZ/src/graphics/buffers/vertexBuffer.cpp",
+     "blob_id": "58f8d2d27f3860dff1215e2b521228498fd1eaad",
+     "license": "MIT"
+    },
+    {
+     "repo": "tomoaki0705/sampleCudaDebayer",
+     "path": "/main.cpp",
+     "blob_id": "d510334c69de8e2afebfe2d1c98601afb4329a09",
+     "license": "MIT"
+    },
+    {
+     "repo": "destiny86bln/esp8266_milight_hub",
+     "path": "/lib/Sensors/Sensors.cpp",
+     "blob_id": "bd5c34947cd88cffc8c7c3c1a2a7adf9dc454e19",
+     "license": "MIT"
+    },
+    {
+     "repo": "Qazwar/vcproxy",
+     "path": "/include/vcruntime.cpp",
+     "blob_id": "edc05eb09bf4ce807506b637c9f362a447b48b20",
+     "license": "MIT"
+    },
+    {
+     "repo": "SimonL66/OziGen",
+     "path": "/OSPro.cpp",
+     "blob_id": "9a579c23420a61fbc8937c4e85acdd3dd7281bb1",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "Sharan-Lobana/ComputerGraphics",
+     "path": "/windmill.cpp",
+     "blob_id": "d55b517c5fce44db9edc804ec706dee5123189e3",
+     "license": "MIT"
+    },
+    {
+     "repo": "dantrim/itkpix_dataflow",
+     "path": "/src/util/test_link_sharing.cpp",
+     "blob_id": "62f3ba6810379ee4bacea134f3e05c21a8530a5a",
+     "license": "MIT"
+    },
+    {
+     "repo": "inhibitor1217/cs380-transform",
+     "path": "/Application/src/DefaultMaterial.cpp",
+     "blob_id": "6f955c3fb2e117c4c109961901f852657f39756d",
+     "license": "MIT"
+    },
+    {
+     "repo": "LR-LULU/ProToolkitLExtrusion",
+     "path": "/DPSDParametricModel/DatumPlane.cpp",
+     "blob_id": "582dcb08b3ac41e870af08a4ab4c4220864a0c57",
+     "license": "MIT"
+    },
+    {
+     "repo": "Mahmoud-Hashad/doubly-linked-list",
+     "path": "/LinkedList.cpp",
+     "blob_id": "9de0ff552c3901661120b68f20427aa6efee2cc8",
+     "license": "MIT"
+    },
+    {
+     "repo": "MakarenkoPavel/MemoryScanner",
+     "path": "/ProcessMemoryScanner/TaskWidget-master/TaskWidget/processfilterwidget.cpp",
+     "blob_id": "275981779fcf73ea501ecddc9b2543ecd71b283c",
+     "license": "MIT"
+    },
+    {
+     "repo": "Dezzles/ludumdare37",
+     "path": "/Source/EnemyComponent.cpp",
+     "blob_id": "fa5cd33b13cf56d5d486130182c8d8c08d772bde",
+     "license": "MIT"
+    },
+    {
+     "repo": "Rafq77/Advent2019",
+     "path": "/framework/Day.hpp",
+     "blob_id": "daf917772e0d8ab050ebe92252bd15a91397a1e3",
+     "license": "MIT"
+    },
+    {
+     "repo": "patwadeepak/leetcode",
+     "path": "/September LeetCoding Challenge 2021/Array-Nesting.cpp",
+     "blob_id": "f30fcbf4b6445112b2bb637c3ecdc56de0519b67",
+     "license": "MIT"
+    },
+    {
+     "repo": "pheelcool/ctradelib",
+     "path": "/tradelib/src/PinnacleDataFeed.cpp",
+     "blob_id": "eb3166d88da574d6410c94e664c6b444ecd779cb",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Yiping106283/incpir",
+     "path": "/netbench/main.cpp",
+     "blob_id": "abe98ac007550f78daaa1e9fe1f14a5f073c5ebd",
+     "license": "MIT"
+    },
+    {
+     "repo": "Zephilinox/Ricochet",
+     "path": "/Core/src/Core/Input/KeysSDL.hpp",
+     "blob_id": "0eb9688eb93ff26ec63dfab7f8f02b1fc73f4cd9",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "skykying/libvfio",
+     "path": "/src/vfiocpp.cpp",
+     "blob_id": "c1103d3aa0de2a2029a17043e20a211d66fe9629",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "thomastli/k-means-cpp",
+     "path": "/main.cpp",
+     "blob_id": "0961989bf21161c565637cfee7c56ee1f59bb9ed",
+     "license": "MIT"
+    },
+    {
+     "repo": "akouryy/competitive-programming-2021",
+     "path": "/gcj2021/gcj20211a/3.gen.cpp",
+     "blob_id": "b315e930e2d7325fd5e147b853acfba172558a0f",
+     "license": "MIT"
+    },
+    {
+     "repo": "AishwaryaAshokkumar/image_inpainting",
+     "path": "/brisque_cpp/main.cpp",
+     "blob_id": "65a7727c78856bf7bfe974e60c919c6d7423ce21",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "VoxMaro/aieBootstrap-Bradan-Project",
+     "path": "/MathsLib/Vector4.cpp",
+     "blob_id": "85ae9aa3621798095daa0bdb72770d7521efcaff",
+     "license": "MIT"
+    },
+    {
+     "repo": "agv-polsl/minimu",
+     "path": "/src/main.cpp",
+     "blob_id": "47092c39a84380bc79f44126d04a726559451da4",
+     "license": "MIT"
+    },
+    {
+     "repo": "yukar1z0e/0day-Security",
+     "path": "/Callback/Callback.cpp",
+     "blob_id": "0f85d280d40e274f4b3a0f9b4fec82a5c300512c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "platisd/smartcar-gmock",
+     "path": "/test/ut/examples/DigitalReadSerial_test.cc",
+     "blob_id": "8f01bc23ad86f20992b7294fd70ad6aaa5cbfa56",
+     "license": "MIT"
+    },
+    {
+     "repo": "om3n07/coreclr",
+     "path": "/src/corefx/System.Globalization.Native/localeNumberData.cpp",
+     "blob_id": "33fea5fea50027c3b3b55224c65a57f71ea883b0",
+     "license": "MIT"
+    },
+    {
+     "repo": "MaranathaTech/ClassRoster-Test",
+     "path": "/src/main.cpp",
+     "blob_id": "558abeaafabb04d1928f2a9ee6f2bda9b7cab0f7",
+     "license": "MIT"
+    },
+    {
+     "repo": "kacmazemin/cocos2d-x-particle-editor",
+     "path": "/Classes/CCIMGUI.cpp",
+     "blob_id": "ed77cf3077d525af58c5578c741cd4f0c792c7fd",
+     "license": "MIT"
+    },
+    {
+     "repo": "DmytroBiriukov/GA",
+     "path": "/GAROP/garop.hpp",
+     "blob_id": "bc5e94a392fb4135eb5ed6e1a70def9dc6555136",
+     "license": "MIT"
+    },
+    {
+     "repo": "Joker2770/SDL2_Review",
+     "path": "/21_SDL_Sound_Effects_and_Music/LTexture.cpp",
+     "blob_id": "18c8787b6364369337f2ad8916eb9fe3646708c7",
+     "license": "MIT"
+    },
+    {
+     "repo": "zhouyonglong/ecole",
+     "path": "/libecole/src/observation/nodebipartite.cpp",
+     "blob_id": "bdb7ad4cf2554751a560b00b08f25a660723a6c9",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "kiewic/Projects",
+     "path": "/Win32Sockets/Win32SocketsMain.cpp",
+     "blob_id": "51194290ea6633bc90615099d08018aebd0bb534",
+     "license": "MIT"
+    },
+    {
+     "repo": "lygroup/FlightOS",
+     "path": "/Motor Balancer/PID_Motor_Balancer/PID.cpp",
+     "blob_id": "218c84753ec2b09a73a9af1bf5a4e93e7c7bf8b2",
+     "license": "MIT"
+    },
+    {
+     "repo": "tak2004/RF_Test",
+     "path": "/src/Diagnostics/Test/BDD/Specification.cpp",
+     "blob_id": "28443b7bc5f9322457a0a7e41436956bb1e091a4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "NopAGoGo/render-with-notepad",
+     "path": "/Render-With-Notepad/Snake/snake.cpp",
+     "blob_id": "e64f90a6e74ada5eb39097350a4ece3c23d4b746",
+     "license": "MIT"
+    },
+    {
+     "repo": "mrsdprojectcourse/2014_TeamE_global_planner",
+     "path": "/src/TaskMaster.cpp",
+     "blob_id": "9a690c1c589e41333f4678b7a779d9f81c42e593",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "victorcroisfelt/embd-magnetic-sensor-calib",
+     "path": "/visual-studio/magnetic-sensor-calib/src/matrix.cpp",
+     "blob_id": "3bc2dc0dbcdf2d96eb4c20240c4b3f7891924f6f",
+     "license": "MIT"
+    },
+    {
+     "repo": "lukaswagner/logger",
+     "path": "/test/fixtures.cpp",
+     "blob_id": "6a403f2e3dea5a4edf1bf457fbf95c792d3dc81e",
+     "license": "MIT"
+    },
+    {
+     "repo": "hotchpotch/Arduino-HDC1000",
+     "path": "/HDC1000.cpp",
+     "blob_id": "5dbc0292d2d8020963a163aed1a14fea060fdf31",
+     "license": "MIT"
+    },
+    {
+     "repo": "mamscience/vitalutils",
+     "path": "/C++/vital_copy.cpp",
+     "blob_id": "8a6cff02279629af876eea4a91ccb3aea9779a3e",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "Deniall/kRAYate",
+     "path": "/Player/script.cpp",
+     "blob_id": "49a190509c7a96700626c149d8440c461f6dce5d",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "HaikuArchives/NewsBe",
+     "path": "/src/ServerWindow/GroupTreeItem.cpp",
+     "blob_id": "63d62c0700cd51db69cb1fb20eb13fe01daed206",
+     "license": "MIT"
+    },
+    {
+     "repo": "sanyaade-programming/Transitions2d",
+     "path": "/TransitionsExample/main.cpp",
+     "blob_id": "e09fbd91c01fbf95fc1001bc96aefa77e9b4bfa6",
+     "license": "MIT"
+    },
+    {
+     "repo": "alibenD/design_pattern_example_code",
+     "path": "/include/design_pattern/template_method.hh",
+     "blob_id": "76d135224ab9becfaa97aaea943a2b4bcd776a69",
+     "license": "MIT"
+    },
+    {
+     "repo": "eddowh/ctci-cpp14",
+     "path": "/counting_inversions/mergesort_indices.cpp",
+     "blob_id": "a0fd9df07ba0a7aae7234e6c08e30cee8e636e1c",
+     "license": "MIT"
+    },
+    {
+     "repo": "bartlomiej-zdrojewski/gravity-madness",
+     "path": "/debug-module.cpp",
+     "blob_id": "103be72c01edab37b42ea2374e85af7077cb49fc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "EQ4/jamoma2",
+     "path": "/tests/Interpolation/Interpolation.cpp",
+     "blob_id": "685ec990b6196fb485712f11209720adc5eb534b",
+     "license": "MIT"
+    },
+    {
+     "repo": "larshagencpp/cppwhiletrue",
+     "path": "/src/test/bitutils_test.cpp",
+     "blob_id": "8b94f6b75c649c9e5fc363f72385859ee1941aaf",
+     "license": "MIT"
+    },
+    {
+     "repo": "Daniel-del-Castillo/CC2",
+     "path": "/headers/debug_turing_machine.hpp",
+     "blob_id": "2cebadd37026a62ad86cac83edd32faee180c6a9",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "GaikwadPratik/node-libvirt",
+     "path": "/src/error.cc",
+     "blob_id": "688cfaf3a3b23062ffba89836e00ab522982c232",
+     "license": "MIT"
+    },
+    {
+     "repo": "umonkey/librascal",
+     "path": "/sources/bsd/rascal_init.cc",
+     "blob_id": "ced8797743c3ced8c1f0be8725d5effb50b0e01d",
+     "license": "ISC"
+    },
+    {
+     "repo": "kmbegalk/google-ipmi-sys",
+     "path": "/test/psu_unittest.cpp",
+     "blob_id": "68077900c4a8685aa3178e37b69897ea3db0c8c7",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "mvoronoy/OP.MagicTrie",
+     "path": "/tests/flur/ThenFlatMap.cpp",
+     "blob_id": "df8dd342b06884cf4d75ecd58de86e3dd37719d5",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "Nojyto/Molar-mass-calculator",
+     "path": "/main.cpp",
+     "blob_id": "152c0204ac9fab0172601300df32f7d94cbf610a",
+     "license": "MIT"
+    },
+    {
+     "repo": "ThatCoolCoder/sfml-tictactoe",
+     "path": "/src/TitleScreen.cpp",
+     "blob_id": "97276ee1b70d3d4d223a16afa3b61837f38e9d53",
+     "license": "MIT"
+    },
+    {
+     "repo": "pkok/gazebo_sensor_sync",
+     "path": "/protobuf_helper.hh",
+     "blob_id": "242e88ec70dc89eb795e967e64c3231fa3242d5c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "nequeo/base",
+     "path": "/Nequeo/NequeoNativeToManaged/ManagedProxy.cpp",
+     "blob_id": "fb0ee6abb42adc0f092f79158791a93ea58c155e",
+     "license": "MIT"
+    },
+    {
+     "repo": "shiyunjin/Student",
+     "path": "/Student/ControlCenter.cpp",
+     "blob_id": "2b78f3c2bee248091be62e502fd3f10f2a27d246",
+     "license": "MIT"
+    },
+    {
+     "repo": "autodiff/autodiff",
+     "path": "/examples/forward/example-forward-multi-variable-function-with-parameters.cpp",
+     "blob_id": "8f2b82cca07db067a9578fdc35788cea02ee0453",
+     "license": "MIT"
+    },
+    {
+     "repo": "dorianJaniak/koty_inne",
+     "path": "/spd/lab5_DurasiewiczJaniak3/calier_lub_carlier/kopiec.cpp",
+     "blob_id": "2b550d7e69907ad070c2b7dda5e75cba73e97aad",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "digenoma-lab/intervalmiss",
+     "path": "/src/MPLibrary.cpp",
+     "blob_id": "520e3ead7011f7b20e15b2c0c98f7706b759537c",
+     "license": "MIT"
+    },
+    {
+     "repo": "fermi-lat/facilities",
+     "path": "/src/test/test_time.cxx",
+     "blob_id": "e17e8289f92b2c2cee78fa583b298ac23fd33baf",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "Crasader/Cookie-Mad",
+     "path": "/local/Cookie-Mad/Classes/MenuScene.cpp",
+     "blob_id": "ba1f2041ece8be9e3ac5eab831d5b6ea73143a04",
+     "license": "MIT"
+    },
+    {
+     "repo": "555learnwithme555/MarauderCentauri",
+     "path": "/esp32_marauder/keyboard_interface.cpp",
+     "blob_id": "cc5767a0cdad2c5c169986307317a8ce2e954638",
+     "license": "MIT"
+    },
+    {
+     "repo": "15831944/Reverse-engineering-ideas-sharing",
+     "path": "/weChat/inMemTools/DLLIN/DLLIN/DLLIN.cpp",
+     "blob_id": "f244b800659bfab8d87d8602e3e2f76df76e0e74",
+     "license": "MIT"
+    },
+    {
+     "repo": "bip-team/pepper-visual-servoing",
+     "path": "/src/face_tracker_servo_rgbd.cpp",
+     "blob_id": "f89c740b341676b6327767c5458278f682792423",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "slanterns-fork/superstring",
+     "path": "/src/bindings/text-wrapper.cc",
+     "blob_id": "4a949fa61893f4b77717d60298d1baa7641c77fb",
+     "license": "MIT"
+    },
+    {
+     "repo": "Halocoid/Equalate",
+     "path": "/src/Mods.cpp",
+     "blob_id": "fc6ba684717b9dc9175f2d58296df23efde591c9",
+     "license": "MIT"
+    },
+    {
+     "repo": "lym953/15721-p3",
+     "path": "/src/main/tpcc/tpcc_order_status.cpp",
+     "blob_id": "325fb0051ca1eba9ef2781e27c800f5ab8ccd9a6",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "edbird/CPP-Debug",
+     "path": "/function_debug.hpp",
+     "blob_id": "dde51b684349457775875b9b2820a0278ccf1947",
+     "license": "MIT"
+    },
+    {
+     "repo": "yomf/2-2-rubiks-cube-solver",
+     "path": "/cube/cube.cpp",
+     "blob_id": "89cfa24b08627da2344903186adf950cf223a893",
+     "license": "MIT"
+    },
+    {
+     "repo": "ItsNorin/data_structures",
+     "path": "/graph/graph.cpp",
+     "blob_id": "54c5cc661c0e98fcce4d846d91483363bb842f71",
+     "license": "MIT"
+    },
+    {
+     "repo": "mortenjc/fpgacode",
+     "path": "/quartus/24hclock/src/clock_24h_test.cpp",
+     "blob_id": "84080c51949da62ad0a7778dcaac320f9efd5e64",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "edawson/seqwish",
+     "path": "/src/alignments.cpp",
+     "blob_id": "5ff6604fa972cb09fabd88bd8ca7f1c2d22c3dbe",
+     "license": "MIT"
+    },
+    {
+     "repo": "WonikRobotics/bgrip",
+     "path": "/BGrip11DOF.cpp",
+     "blob_id": "fe7819b86469e46d5be0fa5f8d056400ecdea671",
+     "license": "MIT"
+    }
+   ]
+  },
+  "Go": {
+   "file": "/data20/chandan.singh/data/heldout/code2_go.txt",
+   "files": 136,
+   "repos": 136,
+   "bytes": 518519,
+   "tokens": 149217,
+   "licences": {
+    "MIT": 70,
+    "Apache-2.0": 40,
+    "BSD-3-Clause": 11,
+    "BSD-2-Clause": 5,
+    "Unlicense": 4,
+    "MIT,BSD-3-Clause": 2,
+    "MIT,Apache-2.0": 1,
+    "MIT,BSD-3-Clause,BSD-2-Clause": 1,
+    "ISC": 1,
+    "BSD-2-Clause,BSD-3-Clause": 1
+   },
+   "kept": [
+    {
+     "repo": "Houshoupei84/Elastos.ELA.SPV",
+     "path": "/interface/store/databatch.go",
+     "blob_id": "1cc8f7da8e6e41cf49eccd53a824b846053daf78",
+     "license": "MIT"
+    },
+    {
+     "repo": "jinxing3114/xtrie",
+     "path": "/ext.go",
+     "blob_id": "a94b4509e178e0e9498c6b7a8ddcd54baa2e0277",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "zan-xhipe/rest",
+     "path": "/db.go",
+     "blob_id": "4ecfd4088f37d8dfc46995110cb667a3bf91381e",
+     "license": "MIT"
+    },
+    {
+     "repo": "nguyenthenguyen/gomqtt",
+     "path": "/transport/base_conn.go",
+     "blob_id": "326059cb0a516aa5c4095b804d8841d4b72a58fc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "pharmer/flexvolumes",
+     "path": "/vendor/github.com/taoh/linodego/nodebalancer_service.go",
+     "blob_id": "124b194427acf8c6325f1cccf6260f35cedde7ab",
+     "license": "MIT,Apache-2.0"
+    },
+    {
+     "repo": "jenchik/future",
+     "path": "/future_test.go",
+     "blob_id": "5e0b1f17acafc9fe40b3f086243962ea7c159cae",
+     "license": "MIT"
+    },
+    {
+     "repo": "bitterfly/kuho",
+     "path": "/backend/schema.go",
+     "blob_id": "767fd9d8de95379d0f36e95ed4c2f552db6763a0",
+     "license": "MIT"
+    },
+    {
+     "repo": "Nirespire/swn",
+     "path": "/content/player.go",
+     "blob_id": "4359b8e575bee5dbedfb3251ffdada8f5b41f178",
+     "license": "MIT"
+    },
+    {
+     "repo": "lwsanty/imports",
+     "path": "/languages/python/python.go",
+     "blob_id": "291203a4e0b4f4ed70a641119bb36fd89402533d",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "monochromegane/go-ngt",
+     "path": "/property.go",
+     "blob_id": "5214c78d8db0cba516f8bd46a7c1dc853815a4bb",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "jlucasnsilva/sparse",
+     "path": "/parsers/line_comment.go",
+     "blob_id": "098e3ff2730dd53619ab3aa3a5a99c7a9f50ea77",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "ungerik/go-structflag",
+     "path": "/fileutiles.go",
+     "blob_id": "9ffcd586e0cc987583a4d20baf2ac201bad5ef2f",
+     "license": "MIT"
+    },
+    {
+     "repo": "ChanthMiao/ngx_http_stunnel_module",
+     "path": "/tools/calcu.go",
+     "blob_id": "bf6806f6929d7899c5dc9858357abc4a2b1d7254",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "sumeet/oragono",
+     "path": "/irc/semaphores.go",
+     "blob_id": "02f4062004fb77f45418d6f56cf2971ccf76148d",
+     "license": "MIT"
+    },
+    {
+     "repo": "Arne-Sandberg/ecommerce-microservice-go",
+     "path": "/auth/repository.go",
+     "blob_id": "cf8b89fa35770c732b110379bfd0bbb9577583c7",
+     "license": "MIT"
+    },
+    {
+     "repo": "RobinBargen/TTK4145-ElevatorProject",
+     "path": "/TTK4145-ElevatorProject-master/Experimental/src/elev/Definitions.go",
+     "blob_id": "4c7a213e2903a05abeb4e8d76c2b135d4dd572d8",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "chanwit/yq",
+     "path": "/pkg/yqlib/operator_comments_test.go",
+     "blob_id": "5ce86760827010dd6f3301798349f448c3516315",
+     "license": "MIT"
+    },
+    {
+     "repo": "wzheng1/origin",
+     "path": "/test/extended/builds/volumes.go",
+     "blob_id": "c47ed793728eb1756595d91294d99d6f2b7d50d4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "stefanomozart/montecarlo-protocol-runtime",
+     "path": "/mpc_int_mean.go",
+     "blob_id": "f5510c90c63b451bf78e9aefd8b71d49846b3d7c",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "eggheadgames/xoauth",
+     "path": "/xoauth.go",
+     "blob_id": "24c39d0b14a893dc56a6f372fddaa971409736f8",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "zgiles/ctuniverse",
+     "path": "/cmd/ctuniverse/hub.go",
+     "blob_id": "8059625b36f9898d6d034802af90b71b64fc16ec",
+     "license": "MIT,BSD-3-Clause,BSD-2-Clause"
+    },
+    {
+     "repo": "leighlondon/sup",
+     "path": "/pkg/storage/memory_storage.go",
+     "blob_id": "e277b7e72880df625cac9fcd3a9852f713918ccb",
+     "license": "MIT"
+    },
+    {
+     "repo": "scalingdata/syslogparser",
+     "path": "/syslogparser_test.go",
+     "blob_id": "62e8d76cee561cc1b5aad88bf196bea47f18e255",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "bsm/bfs",
+     "path": "/bfsfs/bucket.go",
+     "blob_id": "98587493ba67dc08e858b1ce6b1ddff6f07f9746",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "benmatselby/go-azuredevops",
+     "path": "/azuredevops/favourites.go",
+     "blob_id": "017d20f393da74b293ca0bf24ca5a3c57dda0952",
+     "license": "MIT"
+    },
+    {
+     "repo": "mollyklecompte/go-lytics",
+     "path": "/user.go",
+     "blob_id": "e1bbbaf142af68ac7727c9cdba99e71733cc5a33",
+     "license": "MIT"
+    },
+    {
+     "repo": "nluaces/qdr-image",
+     "path": "/test/k8s/integration/tcpadaptor/tcpiperf_test.go",
+     "blob_id": "315bd6cbcac057a4a3e92bb182edb43ff1608e36",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "isabella232/bun",
+     "path": "/checks/marathon/instances/check.go",
+     "blob_id": "3c36e333ebe701ad64ab6843f8c44736479d4f8c",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "phartz/service-broker-cli",
+     "path": "/sbcli/texts.go",
+     "blob_id": "b259ad0c8e525312b4a7badafff973e5e717364f",
+     "license": "MIT"
+    },
+    {
+     "repo": "fortytw2/thermocline",
+     "path": "/task.go",
+     "blob_id": "8942eb11ee4f9ac64d8a8fba602dc7af2c5c55e0",
+     "license": "MIT"
+    },
+    {
+     "repo": "windy-server/hrq",
+     "path": "/request.go",
+     "blob_id": "4b8bdfeda358d54502f2984b43c86fe9f433fd82",
+     "license": "MIT"
+    },
+    {
+     "repo": "tamoore/dada",
+     "path": "/internal/config/config.go",
+     "blob_id": "113649b7488d47f7c823354f40e401924b2a7fe5",
+     "license": "MIT"
+    },
+    {
+     "repo": "suiyunonghen/dxsvalue",
+     "path": "/msgpackparse.go",
+     "blob_id": "32ed07d4ba38e0b27d45ee2b7724e7349d06560a",
+     "license": "MIT"
+    },
+    {
+     "repo": "sima-land/rabbit-ch-pool",
+     "path": "/pool_test.go",
+     "blob_id": "132490e62418eaedca1de22561ff5af0458cfb3e",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "repo": "dicagno/lora-gateway-bridge",
+     "path": "/cmd/lora-gateway-bridge/cmd/root.go",
+     "blob_id": "d3a924c52e81e8c4be2d2f4eef6abeb1d7459534",
+     "license": "MIT"
+    },
+    {
+     "repo": "VixikHD/portal",
+     "path": "/config/loader.go",
+     "blob_id": "5734fda6590ead188c2771e0c5916c780116f2c4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "digideskio/mruby-go",
+     "path": "/func_test.go",
+     "blob_id": "d3f3f89ddf3b8c850789d7fa209e063a8daab49b",
+     "license": "MIT,BSD-3-Clause"
+    },
+    {
+     "repo": "hartzell/roster",
+     "path": "/doc.go",
+     "blob_id": "06e8728d27be7839d32b5ffb071da13d1969a7a0",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "hnw/go-smartmeter",
+     "path": "/examples/electric-energy-meter.go",
+     "blob_id": "0d587e5dd62a707039210f0da24a38cb34b97d6c",
+     "license": "MIT"
+    },
+    {
+     "repo": "evityuk/frame",
+     "path": "/authorization.go",
+     "blob_id": "e00cc488f07e3fe23b31aed8d15bf50bc0318616",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "haobird/streaming",
+     "path": "/vendor/github.com/Monibuca/plugin-gb28181/v3/transaction/fsm_ict.go",
+     "blob_id": "cc528a6895fda0cb7106270d989ac24c07fb19d0",
+     "license": "MIT"
+    },
+    {
+     "repo": "hetznercloud/hcloud-cloud-controller-manager",
+     "path": "/internal/annotation/load_balancer.go",
+     "blob_id": "c44e0c070a7699f99268af972636c3f89def9b47",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "andrewarrow/feedback",
+     "path": "/tool/controller.go",
+     "blob_id": "05b5dc445ffca028c33ac7ecc1b67acbc79dc3e9",
+     "license": "MIT"
+    },
+    {
+     "repo": "IanTayler/Rizzi",
+     "path": "/lexer.go",
+     "blob_id": "e0a3164c67dca32eb1254468e9f559947ef2b446",
+     "license": "MIT"
+    },
+    {
+     "repo": "learning-to-fly/telefunken",
+     "path": "/go-app/storage/db.go",
+     "blob_id": "d4099a6dd62700d0a416fd87ab347166d0110264",
+     "license": "MIT"
+    },
+    {
+     "repo": "fimmtiu/gofingerd",
+     "path": "/config/config.go",
+     "blob_id": "a8d4d74cc3c3bd8fc1307badcc0d3fc76caaf402",
+     "license": "MIT"
+    },
+    {
+     "repo": "ealpizr/go-design-patterns",
+     "path": "/src/observer.go",
+     "blob_id": "21a339b84e67dc2de5ac4b4acd002a05b2821cda",
+     "license": "MIT"
+    },
+    {
+     "repo": "jba/printsrc",
+     "path": "/doc.go",
+     "blob_id": "5c234d64a40e0d7ad89a921312b8286ec7dccabb",
+     "license": "MIT"
+    },
+    {
+     "repo": "loafoe/hmac",
+     "path": "/alerts/payload.go",
+     "blob_id": "447869fd75e03186a09da15e79c097cf9447225a",
+     "license": "MIT"
+    },
+    {
+     "repo": "kaidotdev/github-actions-exporter",
+     "path": "/pkg/server/args.go",
+     "blob_id": "2084a4793b5570ea568d1ef801dbb86b8506200a",
+     "license": "MIT"
+    },
+    {
+     "repo": "eduardojonssen/ldap-auth-provider",
+     "path": "/repository/applicationsrepository.go",
+     "blob_id": "e8574ab4484cf60c795b6b3cc36343572b73a4ea",
+     "license": "MIT"
+    },
+    {
+     "repo": "b-com/accelerator-container-runtime",
+     "path": "/runtime-hook/main.go",
+     "blob_id": "a734178a1bccb6dfa3ba67c034e860a45be6600f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "artbikes/flashback",
+     "path": "/ops_reader_test.go",
+     "blob_id": "0ff67ec2691434f4481533e06f1e69ca819290dc",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "egocan/authelia",
+     "path": "/internal/configuration/reader_test.go",
+     "blob_id": "f732cdc947ba903ba9acb05afa56e063c5d67026",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "zhanglei/MTProxy",
+     "path": "/main.go",
+     "blob_id": "0b247f2b68de1fc21ae29b6aaeeea99cad0bf4de",
+     "license": "MIT"
+    },
+    {
+     "repo": "MikaelSmith/nebula-steps",
+     "path": "/k8s-provisioner/cmd/nebula-k8s-provisioner/main.go",
+     "blob_id": "068d0033ba038ef2099d5d6a17d31e52739e8c53",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "airenas/ds18b20",
+     "path": "/sensor.go",
+     "blob_id": "95bc66dc8e2df2191afab1b8a7e8bba27ac32166",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "zhanglei/rdbtools-1",
+     "path": "/ziplist.go",
+     "blob_id": "4b0b28e7cbd23f3dcdf431555aa8c71012130194",
+     "license": "MIT"
+    },
+    {
+     "repo": "CalvinNeo/6.824",
+     "path": "/src/kvraft/server.go",
+     "blob_id": "e9a28b7f86ffcb49fba2a7e9057fa76322084629",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "bakins/zap-monolog",
+     "path": "/monolog.go",
+     "blob_id": "7b1201a9fbbd1883154e17cbabbbf1301653c2c6",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "zhangCan112/stm_server_project",
+     "path": "/validation/validation.go",
+     "blob_id": "0e44251145d016778897de331de1db264bb867a9",
+     "license": "MIT"
+    },
+    {
+     "repo": "spkaeros/RSCGo",
+     "path": "/pkg/game/world/inventory.go",
+     "blob_id": "0569542cdc8482ed1edc1e52da389fcae2b2a933",
+     "license": "ISC"
+    },
+    {
+     "repo": "KeyizeBiometry/keyize",
+     "path": "/recording.go",
+     "blob_id": "771c3aec9b8820c2972e438d12b5b42b49ca7272",
+     "license": "MIT"
+    },
+    {
+     "repo": "Archs/js",
+     "path": "/gopherjs-ko/components/vCard/vCard.go",
+     "blob_id": "6261d8ce43cb5d20f3b5fcc49be0378bb3d07360",
+     "license": "MIT"
+    },
+    {
+     "repo": "yesmar/cve",
+     "path": "/cve.go",
+     "blob_id": "1d80bf939b62ed46f7fe4bc1a49988b210e72070",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "henderjon/errloc",
+     "path": "/errloc.go",
+     "blob_id": "a8724607ab7125e3254a8a713d1213e7e7780190",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "mollerdaniel/go-quinyx",
+     "path": "/quinyx/tags.go",
+     "blob_id": "45c9de7719027c7f3d878a279ee534595c13d8f2",
+     "license": "MIT"
+    },
+    {
+     "repo": "getchill-app/service",
+     "path": "/env.go",
+     "blob_id": "1c858eab211faa78dba5d2ce8a04da1ea69240ab",
+     "license": "MIT"
+    },
+    {
+     "repo": "williamjulianvicary/robots",
+     "path": "/v2/example_test.go",
+     "blob_id": "c94345df1d17f20676588841ceb09455ba137a77",
+     "license": "MIT"
+    },
+    {
+     "repo": "provinzial-rheinland/Communityday-2019-06-go",
+     "path": "/cmd/webcrawler/crawler.go",
+     "blob_id": "6ebf1fb0b9852904256298a4f944d94088c9f8a6",
+     "license": "MIT"
+    },
+    {
+     "repo": "smileboywtu/FileColly",
+     "path": "/colly/backend.go",
+     "blob_id": "f91f8da3c07ebc5372026e35015af01ca47d733f",
+     "license": "MIT"
+    },
+    {
+     "repo": "ScapeQin/pouch",
+     "path": "/test/lib_common.go",
+     "blob_id": "a97d3377cf7ae6536e6fcdfd3ca4aeeecb13bc6e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "dbr65/go-kafka-avro",
+     "path": "/avroConsumer_test.go",
+     "blob_id": "a0628097717f3d1c3743333137882892586f6e41",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "DigDeeply/gohs-ladon",
+     "path": "/vendor/github.com/flier/gohs/hyperscan/runtime_test.go",
+     "blob_id": "6ed7719b8ebc5bdb837b9765e3f41c32b11e435c",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "dreamcat4/terrajet",
+     "path": "/pkg/types/markers/terrajet.go",
+     "blob_id": "83e53f1ac4399a77519fe22f2e28577876df263e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "zachgrayio/bb-remote-execution",
+     "path": "/pkg/configuration/bb_worker/configuration.go",
+     "blob_id": "fa6b40dcfeb227b597f342f2846683c55cbde1e3",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "carlosfrodrigues/genji",
+     "path": "/sql/parser/insert_test.go",
+     "blob_id": "1a1fd7effeb23499630b328e9649e07f80fd50c7",
+     "license": "MIT"
+    },
+    {
+     "repo": "glennneiger/mavenlink-jira-sync",
+     "path": "/functions/worklog.go",
+     "blob_id": "ecdd0ed76d1adc01cb70cec94b65be07d8adce08",
+     "license": "MIT"
+    },
+    {
+     "repo": "DroidsOnRoids/bitrise-step-update-jira-issue-field",
+     "path": "/main_test.go",
+     "blob_id": "9bd2ae13b00f5e44ea7a9e92d0c768d2611b3e4a",
+     "license": "MIT"
+    },
+    {
+     "repo": "disaster37/check_elasticsearch",
+     "path": "/checkes/check.go",
+     "blob_id": "5dbe12bda21b44c30af9ac7ecd5e699fab419726",
+     "license": "MIT"
+    },
+    {
+     "repo": "laher/sshutils-go",
+     "path": "/keyring/keyring.go",
+     "blob_id": "675961ff08596a164acc00a5ddcca0527a7e360b",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "xusailor/data-acc",
+     "path": "/internal/pkg/fakewarp/buffer.go",
+     "blob_id": "c24d15a6f0499f87b6963f24413c07516e0eefce",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "tianzichenone/kubernetes-csi-tencentcloud",
+     "path": "/driver/cbs/cbs_utils.go",
+     "blob_id": "e4a2e6446c780316fa4babac75ffb427a360e759",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "speee/go-athena",
+     "path": "/rows_dl.go",
+     "blob_id": "4e286ac8f2460cdd81cfa51369da903f8935d1c7",
+     "license": "MIT"
+    },
+    {
+     "repo": "isgasho/uploadserver",
+     "path": "/common/dataDriver/redis/redis.go",
+     "blob_id": "8b1fd7bc91d3509f4ebcf19db028336f22273b57",
+     "license": "MIT"
+    },
+    {
+     "repo": "Louch2010/gocache",
+     "path": "/main.go",
+     "blob_id": "f363cc9f96ebcdc375d7f7313b5d2355a788297b",
+     "license": "MIT"
+    },
+    {
+     "repo": "btcpayserver/lnd",
+     "path": "/lnwire/signature.go",
+     "blob_id": "67ba6916e24ba26157f2c93250a39c7dc5ee5f8c",
+     "license": "MIT"
+    },
+    {
+     "repo": "emicklei/go-bitbucket",
+     "path": "/repository.go",
+     "blob_id": "dee62f3510ef021946d7ba93f4e391a4f0154f43",
+     "license": "MIT"
+    },
+    {
+     "repo": "rayleyva/livemd",
+     "path": "/livemd.go",
+     "blob_id": "df51ec05170f52ab68660e8209e4a6785eaa8781",
+     "license": "BSD-2-Clause,BSD-3-Clause"
+    },
+    {
+     "repo": "ssteo/reinforce-grc302",
+     "path": "/webapp/main.go",
+     "blob_id": "194978a5ac8e2089c7b5c8ed775d553eab46b547",
+     "license": "MIT"
+    },
+    {
+     "repo": "mikewiacek/mpb",
+     "path": "/_examples/panic/main.go",
+     "blob_id": "481255cddecf5291c2a20d08b7ba68f9791c217e",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "alexhudson/stowage",
+     "path": "/cmd/stowage/storage.go",
+     "blob_id": "ec83ea16e0cd837f1d172a19e17de807dcf54d86",
+     "license": "MIT"
+    },
+    {
+     "repo": "venth/gorx",
+     "path": "/operator/error_observable_test.go",
+     "blob_id": "18938567efbcadd147833aac52dfa2178e65621d",
+     "license": "MIT"
+    },
+    {
+     "repo": "udhos/goben",
+     "path": "/goben/client.go",
+     "blob_id": "b24380b5c6a00985a292fd3ad0bb2a3c4b027646",
+     "license": "MIT"
+    },
+    {
+     "repo": "deepu105/blueprint-cli",
+     "path": "/pkg/blueprint/repository/blueprint_repo_test.go",
+     "blob_id": "da1a4192de6ac24ff6c043af7dd485766ba52a54",
+     "license": "MIT"
+    },
+    {
+     "repo": "Burmuley/life",
+     "path": "/ui/console/main.go",
+     "blob_id": "6c93727043f1b8e3da935cdead4f6b62508650b9",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "bazo-blockchain/bazo-signtx",
+     "path": "/main.go",
+     "blob_id": "ee6ffaf780ecd15e35eeb6eebfdbf8d90aaf4c7f",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "iov-one/bns",
+     "path": "/cmd/bnsapi/handlers/tx_handlers.go",
+     "blob_id": "8a15deaf626e97ea24cefa22a1a38158b570a3be",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "viant/dsunit",
+     "path": "/url/resource_test.go",
+     "blob_id": "49eb7d543952046a728861e8d4bd5873d59373c3",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "blue-systems/go-neb",
+     "path": "/src/github.com/matrix-org/go-neb/services/meetingbot/meetingbot.go",
+     "blob_id": "2a84f1e0d29daaad193cf21994630ffcddc557cc",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "yerhy/drone-release",
+     "path": "/tools/svn/main.go",
+     "blob_id": "f3829ad22de161f5a36425c7a53be89cc7b5f5de",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "getlantern/redistrict",
+     "path": "/cmd/lmigrate.go",
+     "blob_id": "e773c71ee2ae2d5d7ba1c6746a98c871ea442813",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "charneykaye/go-atomix",
+     "path": "/mixer.go",
+     "blob_id": "07da24b71805b4477beef3a53c5f89e1b641c05e",
+     "license": "MIT"
+    },
+    {
+     "repo": "kheiakiyama/iot-button-metrics",
+     "path": "/src/functions/slack_command/main.go",
+     "blob_id": "ae4023e048f3f899bea2c0f94e3e87ba1a73845a",
+     "license": "MIT"
+    },
+    {
+     "repo": "mecctro/argute",
+     "path": "/lib/fah/fah.go",
+     "blob_id": "b12fc9aa1477f7e21c2977c39c344013b5ca4f34",
+     "license": "Unlicense"
+    },
+    {
+     "repo": "urbanization/globejs",
+     "path": "/bin/flagatlas.go",
+     "blob_id": "37123d7205c335b37a5d985319fea235bc6a513c",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "nvanbenschoten/optional",
+     "path": "/size_test.go",
+     "blob_id": "45458f59aab64e9ade1d69fa4b002eb95e059ee9",
+     "license": "MIT"
+    },
+    {
+     "repo": "merehap/lnd",
+     "path": "/lnrpc/testing/failing_stub_lightning_client.go",
+     "blob_id": "ba1d856124d641ebf30c7cd08ce70c8cd89b2b3d",
+     "license": "MIT"
+    },
+    {
+     "repo": "tncardoso/golearn",
+     "path": "/utilities/utilities.go",
+     "blob_id": "656fbc43d95231d5fb447902b77718b4826a6422",
+     "license": "MIT"
+    },
+    {
+     "repo": "gobuffalo/meta",
+     "path": "/marshal.go",
+     "blob_id": "52e1a8bf363d01280dc386a29584697cd4c3e720",
+     "license": "MIT"
+    },
+    {
+     "repo": "mpinheir/op-validator",
+     "path": "/config.go",
+     "blob_id": "04e212a073537164d2ffece78e39737d88dd8dac",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "eliashussary/wz-assist",
+     "path": "/assist/assist.go",
+     "blob_id": "8a903c9444f0e2f6617340310785e1b93505ab44",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "conortm/ghkeys",
+     "path": "/main_test.go",
+     "blob_id": "dfba4b1b7877324c1a396b8eeba0a19050de4271",
+     "license": "MIT"
+    },
+    {
+     "repo": "ulfox/cinit",
+     "path": "/cinitd/processes/task_operator.go",
+     "blob_id": "554ff75824430ba4662503a789b6950708551f26",
+     "license": "MIT"
+    },
+    {
+     "repo": "yinglj/containerfs",
+     "path": "/raftopt/volumekvstatemachine.go",
+     "blob_id": "4bedef6091e94b68a4665acf407e933593e90a07",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "mae-pax/consul-loadbalancer",
+     "path": "/example/main.go",
+     "blob_id": "3065f3b476dc50ae6b5bb91362a3a728da6203b1",
+     "license": "MIT"
+    },
+    {
+     "repo": "jaxxstorm/ping_exporter",
+     "path": "/vendor/github.com/digineo/go-logwrap/logwrap_test.go",
+     "blob_id": "fc4d7d3e7216a17421b6742618ca6d277ae61d3a",
+     "license": "MIT"
+    },
+    {
+     "repo": "tkiraly/lorawan",
+     "path": "/joinaccept/joinaccept.go",
+     "blob_id": "e544b5ebe712fcdee08e87775f9eed451d37bc01",
+     "license": "MIT"
+    },
+    {
+     "repo": "yubc/readbook",
+     "path": "/utils/log/log.go",
+     "blob_id": "a8f022399d2bdf9698792544aa9cbf33c6944e9e",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "aggieben/trello",
+     "path": "/trello.go",
+     "blob_id": "08a7440dcdd437d8458413570de36b3aeced005a",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "pi-geosolutions/bivac",
+     "path": "/engines/duplicity.go",
+     "blob_id": "b208bb14f239008d100bc91685b91e3eb19d81ae",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "micmac/go-thrift",
+     "path": "/thrift/protocol_compact_test.go",
+     "blob_id": "c73288c888239c5bf24487d4ea279f73c091673f",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "stlswm/transponder",
+     "path": "/connection/inner_connection.go",
+     "blob_id": "e7473c73757bf3de51797007192db93a9d598bd4",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "kylelemons/go-rpcgen",
+     "path": "/webrpc/proto.go",
+     "blob_id": "15682bc0245d3ae5fe0510e3c37b899f21071b47",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "craiglowe/gonomics",
+     "path": "/cmd/faFormat/faFormat.go",
+     "blob_id": "62d1834dcb010042af9d7d7b41d78c4ba45c5b1f",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "liuxp0827/snow",
+     "path": "/tool/snow/template_model.go",
+     "blob_id": "295e1f700f167d4a45d37ef67b40db9f597fbcb3",
+     "license": "MIT"
+    },
+    {
+     "repo": "markdl-dev/go-coin-gecko",
+     "path": "/coingecko/exchange_rates.go",
+     "blob_id": "c641c7fcfc7bf703d98ef1d6a71e456b954d53f7",
+     "license": "MIT"
+    },
+    {
+     "repo": "essentialkaos/rbinstall",
+     "path": "/gen/gen.go",
+     "blob_id": "c3ffcea725dade1b868c4a875530e6220946c6bb",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "rafael-grisotto-movile/titus-executor",
+     "path": "/executor/runtime/container_test.go",
+     "blob_id": "3ee6ed446d0b665a79001b5bbbfd5f05d688e823",
+     "license": "Apache-2.0"
+    },
+    {
+     "repo": "lestrrat/go-slack",
+     "path": "/slack_test.go",
+     "blob_id": "93e758ada806f54e386eaecf43f97be935805657",
+     "license": "MIT"
+    },
+    {
+     "repo": "jessfraz/ship",
+     "path": "/aftership/aftership.go",
+     "blob_id": "c2732f4601f5448fe477afd62ed0f77129f142fb",
+     "license": "MIT"
+    },
+    {
+     "repo": "vsajip/go-cfg-lib",
+     "path": "/parser.go",
+     "blob_id": "44bb17a362088fd1895a541f7560f13ca5085ee5",
+     "license": "BSD-3-Clause"
+    },
+    {
+     "repo": "greenpau/neighbor",
+     "path": "/neighbor_linux.go",
+     "blob_id": "0b28ffa26c31d71b9e81c07c4441690a48bb3dd7",
+     "license": "MIT,BSD-3-Clause"
+    },
+    {
+     "repo": "arriqaaq/tiltify",
+     "path": "/cmd/cli/tiltify.go",
+     "blob_id": "b2f7f46a55a4cebe9ee59f22939e71e0e5fe9df8",
+     "license": "MIT"
+    },
+    {
+     "repo": "gballet/zrnt",
+     "path": "/eth2/beacon/history/history.go",
+     "blob_id": "bba92dcd6c311a3f11037d45de6e1eb9c5d86c65",
+     "license": "MIT"
+    },
+    {
+     "repo": "sdnubql/seaweedfs",
+     "path": "/weed/storage/compact_map.go",
+     "blob_id": "2f779a63ce1dcd30c4777ff84a14c255659d6c06",
+     "license": "Apache-2.0"
+    }
+   ]
+  }
+ }
+}

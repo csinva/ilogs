@@ -13,7 +13,7 @@ Every document passes, in order:
   4. fingerprint the 32-token Qwen3 window hashes of eval_overlap.py (1/16 sampling) of every document, stored text and
                 minified text (prepare.py tokenizes the minified one), matched against the same hashes of the eval files:
                 every report 01 benchmark file (eval_overlap.eval_files(), data/benchmarks/datasets.py), all held-out code
-                (/data20/.../heldout/code_*.py.txt) and all MongoDB sample collections, each raw and minified.
+                (/data20/.../heldout/code_*.py.txt; code2_*.txt from 2026-12-08, built after code_python) and all MongoDB sample collections, each raw and minified.
                 build.py stores the matched hashes; xfilter() then drops every document with a rare matched hash (found in at
                 most BOILER documents of the source; code and structured files) or with any matched hash (FineWeb-2,
                 like catalog.GENERAL in eval_overlap.py), rewrites the shards and writes data/agent_logs/general2_filter.json.
@@ -33,6 +33,7 @@ ROOT = Path("/data20/chandan.singh/data/agent_logs")
 LOGS = ROOT / "logs" / "general2"  # per raw file drop counts, written by the build handlers
 MODEL = "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/*/"
 EXTRA_EVAL = sorted(glob.glob("/data20/chandan.singh/data/heldout/code_*.py.txt")) + \
+    sorted(glob.glob("/data20/chandan.singh/data/heldout/code2_*.txt")) + \
     sorted(glob.glob("/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl"))
 BOILER = 20  # as eval_overlap.py: a matched hash in more than 20 documents of a source is boilerplate (licence headers)
 FP_ANY = {"multiling_fw2", "code_python"}  # web text and code_python: any matched hash drops the document (no boilerplate exemption)

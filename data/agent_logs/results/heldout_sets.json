@@ -58,7 +58,8 @@
   ],
   "eval_only_files": {
    "heldout_code": "/data20/chandan.singh/data/heldout/code_*.py.txt",
-   "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl"
+   "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl",
+   "heldout_code2": "/data20/chandan.singh/data/heldout/code2_*.txt"
   },
   "note": "split by source; the train lists are the only tokenizer-only sources a training mix may use"
  },
@@ -11976,6 +11977,126 @@
    ],
    "validation_pages": 48105,
    "built": "2026-12-07 14:23:50 ET"
+  },
+  "heldout_code2": {
+   "root": "/data20/chandan.singh/data/heldout/code2_*.txt",
+   "sources": [
+    "code2_c.txt",
+    "code2_cpp.txt",
+    "code2_go.txt",
+    "code2_java.txt",
+    "code2_javascript.txt",
+    "code2_typescript.txt"
+   ],
+   "candidates": 6,
+   "scan_stats": {
+    "training_shards": 637,
+    "windows_tested": 314723,
+    "windows_in_training": 25,
+    "boilerplate_windows": 5,
+    "note": "counts are over both file sets"
+   },
+   "scan": [
+    {
+     "windows": 9194,
+     "train_windows": 0,
+     "eval_windows": 0,
+     "sha1_in_training": false,
+     "source": "code2_c.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_c.txt",
+     "sha1": 1143388457526968165,
+     "dropped": null
+    },
+    {
+     "windows": 8858,
+     "train_windows": 0,
+     "eval_windows": 0,
+     "sha1_in_training": false,
+     "source": "code2_cpp.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_cpp.txt",
+     "sha1": -623244477191528478,
+     "dropped": null
+    },
+    {
+     "windows": 9032,
+     "train_windows": 0,
+     "eval_windows": 0,
+     "sha1_in_training": false,
+     "source": "code2_go.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_go.txt",
+     "sha1": -8991508206865548266,
+     "dropped": null
+    },
+    {
+     "windows": 6921,
+     "train_windows": 0,
+     "eval_windows": 0,
+     "sha1_in_training": false,
+     "source": "code2_java.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_java.txt",
+     "sha1": -6949668688811079479,
+     "dropped": null
+    },
+    {
+     "windows": 7152,
+     "train_windows": 0,
+     "eval_windows": 0,
+     "sha1_in_training": false,
+     "source": "code2_javascript.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_javascript.txt",
+     "sha1": -2546496939822113254,
+     "dropped": null
+    },
+    {
+     "windows": 7580,
+     "train_windows": 0,
+     "eval_windows": 0,
+     "sha1_in_training": false,
+     "source": "code2_typescript.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_typescript.txt",
+     "sha1": -7333146303350645346,
+     "dropped": null
+    }
+   ],
+   "docs": [
+    {
+     "source": "code2_c.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_c.txt",
+     "sha1": 1143388457526968165,
+     "max_bytes": 256000
+    },
+    {
+     "source": "code2_cpp.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_cpp.txt",
+     "sha1": -623244477191528478,
+     "max_bytes": 256000
+    },
+    {
+     "source": "code2_go.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_go.txt",
+     "sha1": -8991508206865548266,
+     "max_bytes": 256000
+    },
+    {
+     "source": "code2_java.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_java.txt",
+     "sha1": -6949668688811079479,
+     "max_bytes": 256000
+    },
+    {
+     "source": "code2_javascript.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_javascript.txt",
+     "sha1": -2546496939822113254,
+     "max_bytes": 256000
+    },
+    {
+     "source": "code2_typescript.txt",
+     "file": "/data20/chandan.singh/data/heldout/code2_typescript.txt",
+     "sha1": -7333146303350645346,
+     "max_bytes": 256000
+    }
+   ],
+   "built": "2026-12-08 03:14:12 ET"
   }
  }
 }
