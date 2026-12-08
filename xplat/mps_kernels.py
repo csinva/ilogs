@@ -790,20 +790,6 @@ kernel void softmax_ci2(device const int* m [[buffer(0)]], device half* out [[bu
     }
 }
 
-// D fp32 [b, 8, 2R, 256] = [ph ; pl] . [vh | vl] -> sum P v = 2^16 ph.vh + 2^8 (ph.vl + pl.vh) + pl.vl into out int64
-// [B, Tt, 8, 2, 128] at batch offset b0, query offset t0.
-kernel void pv_combine_h(device const float* D [[buffer(0)]], device long* out [[buffer(1)]], constant long& T [[buffer(2)]],
-                         constant long& b0 [[buffer(3)]], constant long& t0 [[buffer(4)]], constant long& Tt [[buffer(5)]],
-                         uint3 p [[thread_position_in_grid]]) {
-    const uint d = p.x, r = p.y, g = p.z;
-    const long R = 2 * T;
-    device const float* top = D + ((long)g * 2 * R + r) * 256;
-    device const float* bot = top + R * 256;
-    const long o = ((long)top[d] << 16) + (((long)top[128 + d] + (long)bot[d]) << 8) + (long)bot[128 + d];
-    const uint Tu = (uint)T, j = r / Tu, t = r - j * Tu;
-    const long b = g >> 3, hk = g & 7;
-    out[((((b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + (long)j) * 128 + d] = o;
-}
 
 // D fp32 [b, 8, R, 256] = P . [vh | vl] (v = 256 vh + vl; R = 2T rows r = j T + t) -> sum P v = (P vh << 8) + P vl
 // into out int64 [B, Tt, 8, 2, 128] at batch offset b0, query offset t0.
@@ -1551,26 +1537,46 @@ kernel void split_x(device const float* X [[buffer(0)]], device half* Xc [[buffe
 }
 
 // C fp32 [M, N] = Xc . wc^T (half [M, K] x [N, K], fp32 accumulation); TM x TN tiles, SG simdgroups
-// Batched: C[g] (fp32 [M, N], row stride ldc) = A[g] (half [M, K], lda) . B[g]^T (half [N, K], ldb); group strides
-// sA, sB, sC (elements); grid z = group. Used by the prefill attention (attention_ph).
-#define GEMM_HB(NAME, TM, TN, SG)                                                                                         \
-kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], device float* C [[buffer(2)]],              \
-                 constant int& M [[buffer(3)]], constant int& N [[buffer(4)]], constant int& K [[buffer(5)]],           \
-                 constant int& lda [[buffer(6)]], constant int& ldb [[buffer(7)]], constant int& ldc [[buffer(8)]],     \
-                 constant long& sA [[buffer(9)]], constant long& sB [[buffer(10)]], constant long& sC [[buffer(11)]],   \
-                 uint3 tg [[threadgroup_position_in_grid]]) {                                                           \
-    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A + tg.z * sA, dextents<int32_t, 2>(K, M),       \
-                                                                        array<int32_t, 2>{1, lda});                     \
-    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(B + tg.z * sB, dextents<int32_t, 2>(K, N),       \
-                                                                        array<int32_t, 2>{1, ldb});                     \
-    auto tC = tensor<device float, dextents<int32_t, 2>, tensor_inline>(C + tg.z * sC, dextents<int32_t, 2>(N, M),      \
-                                                                         array<int32_t, 2>{1, ldc});                    \
-    constexpr auto desc = matmul2d_descriptor(TM, TN, static_cast<int>(dynamic_extent), false, true, false);            \
-    matmul2d<desc, execution_simdgroups<SG>> op;                                                                        \
-    auto mA = tA.slice(0, tg.y * TM); auto mB = tB.slice(0, tg.x * TN); auto mC = tC.slice(tg.x * TN, tg.y * TM);       \
-    op.run(mA, mB, mC);                                                                                                 \
+// P . V of attention_ph with the combine in the tile: P2 half [g, 2R, n] (rows P >> 8, then P & 255; lda = n) against
+// Vt half [g, 256, Sx] (rows vh, then vl) -> the four piece sums ph.vh, ph.vl, pl.vh, pl.vl of a 32 x 32 tile (cooperative
+// tensors with the same layout) -> 2^16 ph.vh + 2^8 (ph.vl + pl.vh) + pl.vl written as int64 to out [B, Tt, 8, 2, 128].
+// Only keys up to the last query of the tile are summed (P = 0 past it: causal mask).
+kernel void gemm_pv(device half* A [[buffer(0)]], device half* Bv [[buffer(1)]], device long* out [[buffer(2)]],
+                    constant int& R [[buffer(3)]], constant int& n [[buffer(4)]], constant int& Sx [[buffer(5)]],
+                    constant int& Tc [[buffer(6)]], constant int& qpos0 [[buffer(7)]], constant int& b0 [[buffer(8)]],
+                    constant int& t0 [[buffer(9)]], constant int& Tt [[buffer(10)]],
+                    uint3 tg [[threadgroup_position_in_grid]]) {
+    const int r0 = tg.y * 32, d0 = tg.x * 32, r1 = min(r0 + 31, R - 1), g = tg.z;
+    const int tmax = (r0 / Tc == r1 / Tc) ? r1 % Tc : Tc - 1;
+    const int kz = min(n, qpos0 + tmax + 1);
+    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A + (long)g * 2 * R * n, dextents<int32_t, 2>(kz, 2 * R),
+                                                                        array<int32_t, 2>{1, n});
+    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(Bv + (long)g * 256 * Sx, dextents<int32_t, 2>(kz, 256),
+                                                                        array<int32_t, 2>{1, Sx});
+    constexpr auto desc = matmul2d_descriptor(32, 32, static_cast<int>(dynamic_extent), false, true, false);
+    matmul2d<desc, execution_simdgroups<1>> op;
+    auto aT = tA.slice(0, r0); auto aB = tA.slice(0, R + r0);
+    auto bH = tB.slice(0, d0); auto bL = tB.slice(0, 128 + d0);
+    auto hh = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
+    auto hl = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
+    auto lh = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
+    auto ll = op.template get_destination_cooperative_tensor<decltype(aT), decltype(bH), float>();
+    op.run(aT, bH, hh); op.run(aT, bL, hl); op.run(aB, bH, lh); op.run(aB, bL, ll);
+    const int b = g >> 3, hk = g & 7;
+    #pragma unroll
+    for (uint16_t i = 0; i < hh.get_capacity(); ++i) {
+        if (hh.is_valid_element(i)) {
+            auto ix = hh.get_multidimensional_index(i);
+            const int d = d0 + ix[0], r = r0 + ix[1];
+            if (r < R && d < 128) {
+                const int j = r / Tc, t = r - j * Tc;
+                const long o = ((long)hh[i] << 16) + (((long)hl[i] + (long)lh[i]) << 8) + (long)ll[i];
+                out[((((long)(b0 + b) * Tt + t0 + t) * 8 + hk) * 2 + j) * 128 + d] = o;
+            }
+        }
+    }
 }
-GEMM_HB(gemm_hb, 64, 32, 1)
+
 // Attention scores as int32: O[g, r, s] = 65536 (A0 . B) + 256 (A1 . B) + (A2 . B) for the q pieces A [g, 3R, 256]
 // (sections of R rows: [qh | 0], [ql | qh], [0 | ql]) against the k pieces B [g, n, 256]: the three piece sums of a
 // 32 x 32 tile are cooperative tensors with the same layout, combined in int64 (|q . k| < 2^30 fits int32). Rows r
@@ -1804,14 +1810,6 @@ def kv_pieces(K, V, Sx):
     return Kp, Vt
 
 
-def gemm_hb(A, B, M, N, K, lda, ldb, sA, sB, G):
-    """C fp32 [G, M, N] = A[g] . B[g]^T for half A (rows of lda, group stride sA) and B (ldb, sB)."""
-    C = torch.empty((G, M, N), dtype=torch.float32, device=A.device)
-    lib_t().gemm_hb(A, B, C, M, N, K, lda, ldb, N, sA, sB, M * N, threads=[(N + 31) // 32 * 32, (M + 63) // 64, G],
-                    group_size=[32, 1, 1])
-    return C
-
-
 def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
     """IntModel.attention_p on the matrix units: Q int64 [B, T, 16, 128] at positions pos0.., the int16 caches
     Kc, Vc [B, maxlen, 8, 128] -> int64 [B, T, 2048]. Scores: one half GEMM of [qh | 0 ; ql | qh ; 0 | ql] (per query
@@ -1841,9 +1839,9 @@ def attention_ph(Q, Kc, Vc, pos0, exp_att, M, S, attn_elems, chunk=256):
             nr = nb * 8 * R
             L.softmax_ci2(m, P2, exp_att, R, Tc, n, pos0 + t0, M, S, nr, threads=(nr + 3) // 4 * 128, group_size=128)
             del m
-            D = gemm_hb(P2, Vt[b:b + nb], 2 * R, 256, n, n, Sx, 2 * R * n, 256 * Sx, nb * 8)
+            lib_t().gemm_pv(P2, Vt[b:b + nb], out, R, n, Sx, Tc, pos0 + t0, b, t0, T,
+                            threads=[4 * 32, (R + 31) // 32, nb * 8], group_size=[32, 1, 1])
             del P2
-            L.pv_combine_h(D, out, Tc, b, t0, T, threads=[128, R, nb * 8], group_size=[128, 1, 1])
     return out
 
 
