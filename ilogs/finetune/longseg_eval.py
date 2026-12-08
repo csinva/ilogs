@@ -44,7 +44,14 @@ RES = REPO / "data" / "agent_logs" / "results"
 SETS = RES / "longseg_sets.json"
 OUT = RES / "longseg"
 CACHE = Path("/data20/chandan.singh/cache/longseg")
-MODELS = {"v12": "/data20/chandan.singh/runs/lp03_ft/v12_intqat/merged", "v11": "/data20/chandan.singh/runs/lp03_ft/s2_l20h/merged"}
+RUNS = "/data20/chandan.singh/runs/lp03_ft"
+MODELS = {"v12": f"{RUNS}/v12_intqat/merged", "v11": f"{RUNS}/s2_l20h/merged",
+          # round 2: global KV heads 8 -> 4 / 2 (kv_merge.py --layers 1,6,8,14 --init mean on v12, untrained; base 21 is stored layer 14 in v12, 13 in v10)
+          "v12_gkv4": f"{RUNS}/v15_probes/v12_gkv4", "v12_gkv2": f"{RUNS}/v15_probes/v12_gkv2",
+          # heal calibration pairs: v9 (s2_main, full attention) -> v10 (s2_main_h, 3,000 hybrid steps); E9 (e9_init:
+          # v10 + fp8 QAT (e4_qat_fp8) with 2 global KV heads, untrained -> e9_gkv2, 2,000 steps)
+          "v9": f"{RUNS}/s2_main/merged", "v10": f"{RUNS}/s2_main_h/merged", "e4f": f"{RUNS}/e4_qat_fp8/merged",
+          "e9_init": f"{RUNS}/e9_init", "e9_gkv2": f"{RUNS}/e9_gkv2/merged"}
 LENGTHS = (32768, 65536, 131072)
 MIN_RES = 32768
 BUCKETS = [0, 1024, 4096, 16384, 32768, 65536, 131072]
@@ -76,6 +83,97 @@ ARMS["b_g16k_s64_fdg"] = (ARMS["b_g16k_s64"][0], "fdg")
 ARMS["b_g32k_s4"] = ({b: (32768, 4) for b in GLOBAL_BASE}, "true")
 ARMS["b_g32k_s4_fdg"] = (ARMS["b_g32k_s4"][0], "fdg")
 ARMS["b_g32k_s4_fd"] = (ARMS["b_g32k_s4"][0], "fixed")
+# round 3 (v15 = long segments, uncapped globals; cut the global KV): 3 global layers (one of base 1 / 6 / 11 windowed at
+# 1K), and "full" (every layer causal: the untrained-windowing reference of the v9 -> v10 heal calibration)
+for b in (1, 6, 11):
+    ARMS[f"g3_no{b}"] = ({g: (LOCAL if g == b else None) for g in GLOBAL_BASE}, "true")
+ARMS["full"] = (None, "true")
+
+# ------------------------------------------------------------------ K / V formats of the global (causal) layers
+# --kvq "k4g32c,v8g32": per tensor bits (4 / 8), grid g<G> (dynamic: one scale = absmax / qmax per token, KV head and group
+# of G channels along head_dim) or sg<G> (static: one calibrated scale per layer, KV head and group, the clip factor of
+# absmax chosen by squared error on calibration segments), c = K / c first (c[d] = larger |k-norm gain| of the RoPE pair,
+# qwen3.pair_gain; the int-v2 trick), then times c. Symmetric, round to nearest. Applied after RoPE, in the global layers only.
+KVQ = {}  # "k" / "v" -> dict(bits, G, static, c); "scales" -> {(layer, "k"/"v"): scale [nkv, hd]}; "calib" -> samples
+CALIB_DOCS, CALIB_TOK = 4, 32768  # static scales: first 32K tokens of the first 4 docs that do NOT reach 128K (not scored in round 3)
+
+
+def parse_kvq(spec):
+    import re
+    out = {}
+    for part in spec.split(","):
+        m = re.fullmatch(r"([kv])(4|8)(s?)g(\d+)(c?)", part)
+        assert m, part
+        out[m[1]] = dict(bits=int(m[2]), static=bool(m[3]), G=int(m[4]), c=bool(m[5]))
+    return out
+
+
+def kv_quant(x, li, which, c):
+    """x [B, T, nkv, hd] -> fake-quantized x (same dtype)."""
+    import torch
+    f = KVQ.get(which)
+    if f is None:
+        return x
+    xf = x.float()
+    if f["c"]:
+        xf = xf / c
+    if "calib" in KVQ:
+        KVQ["calib"].setdefault((li, which), []).append(xf[0, ::8].detach())
+        return x
+    B, T, H, D = xf.shape
+    G, qmax = f["G"], 2 ** (f["bits"] - 1) - 1
+    if f["static"]:
+        s = KVQ["scales"][(li, which)][None, None]  # [1, 1, H, D] (constant within a group)
+    else:
+        s = xf.view(B, T, H, D // G, G).abs().amax(-1, keepdim=True).clamp(min=1e-8).expand(B, T, H, D // G, G).reshape(B, T, H, D) / qmax
+    y = (xf / s).round().clamp(-qmax, qmax) * s
+    if f["c"]:
+        y = y * c
+    return y.to(x.dtype)
+
+
+def calibrate(model, lay, eos, dev):
+    """Static scales from calibration segments (unquantized forward)."""
+    import torch
+    sets = json.loads(SETS.read_text())
+    z = np.load(CACHE / f"tokens_S{LENGTHS[0]}.npz")
+    idx = [i for i, d in enumerate(sets["docs"]) if 131072 not in d["qualifies"]][:CALIB_DOCS]
+    KVQ["calib"] = {}
+    with torch.no_grad():
+        for i in idx:
+            seg = z[f"arr_{i}"][:CALIB_TOK]
+            ids, pos, _ = (torch.from_numpy(v).to(dev)[None] for v in row(seg, CALIB_TOK + 128, eos))
+            hidden(model, ids, pos, lay, "true")
+    cal = KVQ.pop("calib")
+    KVQ["scales"], KVQ["calib_docs"] = {}, [sets["docs"][i]["sha1"] for i in idx]
+    for (li, which), xs in cal.items():
+        f = KVQ[which]
+        x = torch.cat(xs)  # [N, H, D]
+        N, H, D = x.shape
+        G, qmax = f["G"], 2 ** (f["bits"] - 1) - 1
+        xg = x.view(N, H, D // G, G)
+        amax = xg.abs().amax((0, 3)).clamp(min=1e-8)  # [H, D / G]
+        best, err = None, None
+        for fac in torch.linspace(0.2, 1.0, 33, device=x.device):
+            s = (amax * fac / qmax)[None, :, :, None]
+            e = ((xg - (xg / s).round().clamp(-qmax, qmax) * s) ** 2).sum((0, 3))  # [H, D / G]
+            if best is None:
+                best, err = s[0, :, :, 0].clone(), e
+            else:
+                better = e < err
+                best, err = torch.where(better, s[0, :, :, 0], best), torch.minimum(e, err)
+        KVQ["scales"][(li, which)] = best.repeat_interleave(G, -1)  # [H, D]
+
+
+def kv_bytes(nkv, n_glob, kvq, T=131072, hd=128, base=1.0):
+    """Global-layer KV bytes read per decoded token at context T (K + V), relative to 8 heads x 4 layers at `base` bytes
+    per value (1 = fp8, 2 = bf16). Dynamic grids add one 2-byte scale per group; static scales are free."""
+    def per(f):
+        if f is None:
+            return base
+        return f["bits"] / 8 + (0 if f["static"] else 2 / f["G"])
+    fk, fv = (kvq or {}).get("k"), (kvq or {}).get("v")
+    return n_glob * nkv * hd * T * (per(fk) + per(fv)) / (4 * 8 * hd * T * 2 * base)
 
 
 def now():
@@ -160,6 +258,8 @@ def load_docs(S):
 def layouts(model, arm):
     """Per stored layer: None (causal) or (W, sinks)."""
     spec, _ = ARMS[arm]
+    if spec is None:
+        return [None] * len(model.config["base_layers"])
     return [spec.get(b, LOCAL) if b in GLOBAL_BASE else LOCAL for b in model.config["base_layers"]]
 
 
@@ -193,7 +293,7 @@ def flex(*a, **k):
     return _FLEX[0](*a, **k)
 
 
-def attend(layer, x, cos, sin, inv_freq, cfg, mode, check_true_merge=False):
+def attend(layer, x, cos, sin, inv_freq, cfg, mode, check_true_merge=False, li=0):
     """Attention of one Layer (non-QAT path of qwen3.Layer.forward) with layout cfg: [1, T, nh * hd]."""
     import torch
     B, T, _ = x.shape
@@ -202,6 +302,8 @@ def attend(layer, x, cos, sin, inv_freq, cfg, mode, check_true_merge=False):
     q, k, v = layer.qkv(h).split([nh * hd, nkv * hd, nkv * hd], -1)
     qn, kn = layer.q_norm(q.view(B, T, nh, hd)), layer.k_norm(k.view(B, T, nkv, hd))
     q, k, v = Q.rope(qn, cos, sin), Q.rope(kn, cos, sin), v.view(B, T, nkv, hd)
+    if KVQ and cfg is None:  # global layer: the cached K / V in the probed format
+        k, v = kv_quant(k, li, "k", Q.pair_gain(layer.k_norm.weight)), kv_quant(v, li, "v", None)
     t = lambda z: z.transpose(1, 2)
     scale = hd ** -0.5
     if cfg is None or (mode == "true" and not check_true_merge):
@@ -237,9 +339,9 @@ def hidden(model, ids, pos, lay, mode, check_true_merge=False):
     import torch.nn.functional as F
     x = F.embedding(ids, model.embed)
     cos, sin = Q.rope_tables.__wrapped__(pos, model.inv_freq, x.dtype)
-    for layer, cfg in zip(model.layers, lay):
+    for li, (layer, cfg) in enumerate(zip(model.layers, lay)):
         m = mode if mode in ("true", "fixed") else "fixed" if cfg is not None and (cfg[0] > LOCAL[0]) == (mode == "fdg") else "true"
-        x = x + layer.o(attend(layer, x, cos, sin, model.inv_freq, cfg, m, check_true_merge))
+        x = x + layer.o(attend(layer, x, cos, sin, model.inv_freq, cfg, m, check_true_merge, li))
         hh = layer.post_attention_layernorm(x)
         g_, u = layer.gate_up(hh).chunk(2, dim=-1)
         x = x + layer.down(F.silu(g_) * u)
@@ -268,7 +370,7 @@ def row(seg, T, eos):
     return ids, np.arange(T, dtype=np.int64), lab
 
 
-def evaluate(arm, S, mname):
+def evaluate(arm, S, mname, kvq=None, only128=False):
     import torch
     torch.backends.cuda.matmul.allow_tf32 = True
     dev = torch.device("cuda")
@@ -278,7 +380,14 @@ def evaluate(arm, S, mname):
     model = Q.load(MODELS[mname], 0, 0, dev, attn="fa4")
     lay = layouts(model, arm)
     mode = ARMS[arm][1]
+    KVQ.clear()
+    if kvq:
+        KVQ.update(parse_kvq(kvq))
+        if any(f["static"] for f in parse_kvq(kvq).values()):
+            calibrate(model, lay, eos, dev)
     docs, arrs = load_docs(S)
+    if only128:  # round 3: only the documents that reach 128K
+        docs, arrs = map(list, zip(*[(d, a) for d, a in zip(docs, arrs) if 131072 in d["qualifies"]]))
     T = S + 128
     t0, res = time.time(), []
     edges = np.array(BUCKETS[1:-1])
@@ -298,8 +407,12 @@ def evaluate(arm, S, mname):
                             copy_bytes=d[f"copy_bytes_{S}"], tokens=int(len(a)), qualifies=S in d["qualifies"],
                             bucket_bits=[round(float(x), 3) for x in bb], bucket_tokens=bt.tolist()))
     OUT.mkdir(exist_ok=True)
-    f = OUT / f"{arm}_S{S}{'' if mname == 'v12' else '_' + mname}.json"
-    f.write_text(json.dumps(dict(arm=arm, S=S, model=MODELS[mname], model_name=mname, mode=mode,
+    f = OUT / f"{arm}{'+' + kvq if kvq else ''}_S{S}{'' if mname == 'v12' else '_' + mname}.json"
+    nkv = [l.nkv for l, c in zip(model.layers, lay) if c is None]
+    f.write_text(json.dumps(dict(arm=arm, S=S, model=MODELS[mname], model_name=mname, mode=mode, kvq=kvq, only128=only128,
+                                 global_kv_heads=nkv, calib_docs=KVQ.get("calib_docs"),
+                                 global_kv_bytes_vs_fp8=round(kv_bytes(sum(nkv) / max(1, len(nkv)), len(nkv), KVQ or None), 4),
+                                 global_kv_bytes_vs_bf16=round(kv_bytes(sum(nkv) / max(1, len(nkv)), len(nkv), KVQ or None, base=2.0), 4),
                                  layouts={str(b): c for b, c in zip(model.config["base_layers"], lay)}, evaluated=now(),
                                  seconds=round(time.time() - t0), sets_sha1=hashlib.sha1(SETS.read_bytes()).hexdigest()[:12],
                                  buckets=BNAMES, docs=res), indent=1) + "\n")
@@ -345,6 +458,8 @@ def table():
     R = {}
     for f in sorted(OUT.glob("*.json")):
         r = json.loads(f.read_text())
+        if r.get("only128"):  # round 3 runs: table3
+            continue
         R[(r["model_name"], r["arm"], r["S"])] = {x["sha1"]: x for x in r["docs"]}
     docs = sets["docs"]
     groups = lambda ds: dict({s: [d for d in ds if d["set"] == s] for s in dict.fromkeys(d["set"] for d in ds)},
@@ -384,6 +499,68 @@ def table():
     return out
 
 
+def table3():
+    """Round 3 (data/agent_logs/results/longseg_round3.json): on the documents that reach 128K, every run (model, arm, K / V
+    format, S) pooled over all of them, over the held-out sets and per set: bpb and bpb_copies, the change vs v12 arm a at
+    32K and vs v12 arm a at the same S, bits per token by position, global KV bytes per token at 128K; and the heal
+    calibration (untrained vs healed cost of v9 -> v10 windows and of E9's 2 global KV heads) with the expected post-heal
+    gap of each untrained arm (an estimate: untrained cost x healed / untrained ratio of each calibration pair)."""
+    sets = json.loads(SETS.read_text())
+    docs = [d for d in sets["docs"] if 131072 in d["qualifies"]]
+    R, meta = {}, {}
+    for f in sorted(OUT.glob("*.json")):
+        r = json.loads(f.read_text())
+        key = f"{r['model_name']}:{r['arm']}{'+' + r['kvq'] if r.get('kvq') else ''}:{r['S']}"
+        R[key] = {x["sha1"]: x for x in r["docs"]}
+        meta[key] = r
+    groups = dict(all=docs, heldout=[d for d in docs if d["set"].startswith(("heldout", "code_py"))],
+                  **{s: [d for d in docs if d["set"] == s] for s in dict.fromkeys(d["set"] for d in docs)})
+
+    def pool(key, ds):
+        xs = [R[key][d["sha1"]] for d in ds]
+        b, nb, cb = (sum(x[k] for x in xs) for k in ("bits", "bytes", "copy_bytes"))
+        bb, bt = np.sum([x["bucket_bits"] for x in xs], 0), np.sum([x["bucket_tokens"] for x in xs], 0)
+        return dict(bpb=b / nb, bpb_copies=(b + 8 * cb) / nb, by_position={n: (float(x / t) if t else None) for n, x, t in zip(BNAMES, bb, bt)})
+
+    pct = lambda x, r: round(100 * (x / r - 1), 3)
+    out = dict(built=now(), docs=len(docs), runs={})
+    for key in R:
+        if not all(d["sha1"] in R[key] for d in docs) or not (meta[key].get("only128") or key in ("v12:a:32768", "v12:a:131072")):
+            continue
+        S = key.rsplit(":", 1)[1]
+        row_ = dict(global_kv_bytes_vs_fp8=meta[key].get("global_kv_bytes_vs_fp8"), global_kv_bytes_vs_bf16=meta[key].get("global_kv_bytes_vs_bf16"),
+                    global_kv_heads=meta[key].get("global_kv_heads"), sets={})
+        for g, ds in groups.items():
+            x, r32, rS = pool(key, ds), pool("v12:a:32768", ds), pool(f"v12:a:{S}", ds)
+            row_["sets"][g] = dict(bpb=round(x["bpb"], 5), bpb_copies=round(x["bpb_copies"], 5),
+                                   pct_vs_a32k=pct(x["bpb_copies"], r32["bpb_copies"]), pct_vs_a_sameS=pct(x["bpb_copies"], rS["bpb_copies"]),
+                                   bpb_pct_vs_a_sameS=pct(x["bpb"], rS["bpb"]),
+                                   by_position={n: (round(v, 4) if v else None) for n, v in x["by_position"].items()})
+        out["runs"][key] = row_
+    cal = {}
+    A = lambda k, g="all": out["runs"][k]["sets"][g]["bpb_copies"]
+    for name, ref, untrained, healed in (("windows v9 -> v10 (3,000 steps)", "v9:full:32768", "v9:a:32768", "v10:a:32768"),
+                                         ("E9 2 global KV heads (2,000 steps)", "e4f:a:32768", "e9_init:a:32768", "e9_gkv2:a:32768")):
+        if all(k in out["runs"] for k in (ref, untrained, healed)):
+            u, h = pct(A(untrained), A(ref)), pct(A(healed), A(ref))
+            ua, ha = pct(A(untrained, "heldout_agent"), A(ref, "heldout_agent")), pct(A(healed, "heldout_agent"), A(ref, "heldout_agent"))
+            cal[name] = dict(untrained_pct=u, healed_pct=h, ratio=round(h / u, 4), agent_untrained_pct=ua, agent_healed_pct=ha)
+    out["heal_calibration"] = cal
+    rs = [c["ratio"] for c in cal.values()]
+    if rs:
+        for key, v in out["runs"].items():
+            if key.startswith(("v12_gkv", "v12:g3_")):
+                u = v["sets"]["all"]["pct_vs_a_sameS"]
+                v["expected_post_heal_pct"] = [round(u * r, 2) for r in sorted(rs)]
+    (RES / "longseg_round3.json").write_text(json.dumps(out, indent=1) + "\n")
+    for key, v in out["runs"].items():
+        a, h = v["sets"]["all"], v["sets"]["heldout"]
+        print(f"{key:34s} KV {v['global_kv_bytes_vs_fp8']}  all {a['bpb_copies']:.4f} ({a['pct_vs_a_sameS']:+.2f}% vs a same S, {a['pct_vs_a32k']:+.2f}% vs a32K; bpb {a['bpb_pct_vs_a_sameS']:+.2f}%)"
+              f"  heldout {h['pct_vs_a_sameS']:+.2f}%  {v.get('expected_post_heal_pct', '')}")
+    print(json.dumps(cal, indent=1))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", action="store_true")
@@ -393,6 +570,9 @@ def main():
     ap.add_argument("--model", default="v12", choices=list(MODELS))
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--table3", action="store_true", help="round 3 summary (documents that reach 128K)")
+    ap.add_argument("--kvq", nargs="*", default=[None], help="global-layer K / V formats (parse_kvq), one run each")
+    ap.add_argument("--only128", action="store_true", help="only the documents that reach 128K (round 3)")
     a = ap.parse_args()
     os.environ.setdefault("TORCHINDUCTOR_COMPILE_THREADS", "1")
     warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -402,9 +582,12 @@ def main():
         return selftest()
     if a.table:
         return table()
+    if a.table3:
+        return table3()
     for arm in a.arm:
         for S in a.S:
-            evaluate(arm, S, a.model)
+            for kvq in a.kvq:
+                evaluate(arm, S, a.model, kvq, a.only128)
 
 
 if __name__ == "__main__":
