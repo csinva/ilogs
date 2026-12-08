@@ -1,0 +1,201 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "kv": "fp8",
+  "fuse": true,
+  "split_gemm": true,
+  "spec_adapt": true
+ },
+ "tag": "v11ad3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.04h",
+ "segment": 4096,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.04h",
+  "engine": "ilogs-engine-0",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "segment": 4096,
+  "start": 151643,
+  "kv": "fp8",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "fuse": 1,
+  "gemm": "split",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.277458667755127,
+ "slurm_job": "2664884",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "89a5e24b30d0641caf739ffa0eec5e35a5f70825add16cdd7cf90b1f952df5f2",
+   "segments": 65,
+   "zipped": 103756,
+   "ratio": 9.635124715679094,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "1ba50406ac53f8276a44e50fa2a1a41af2e3c2b50839a8c91d794e096a22ca97",
+   "segments": 67,
+   "zipped": 111620,
+   "ratio": 8.954793047840889,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "286fc03480f066f2557ee6eee6452ce9b5d567332b5fd892af0723c3a31f1f83",
+   "segments": 65,
+   "zipped": 114365,
+   "ratio": 8.741599265509553,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "98438fd9ddb3066d7fe449831e7112edfc115c22c6c375ac5d3e45ea1e9dac60",
+   "segments": 65,
+   "zipped": 107082,
+   "ratio": 9.337526381651445,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "f0b23aaf4f77cf9a98c3e4261cfb07983a3135f180d16f6ca8d1acf10140a618",
+   "segments": 68,
+   "zipped": 110663,
+   "ratio": 9.034419815114356,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "abfc7bfdc1149a8471705aa2221b0716c765d953b87cc7675b517e808ca3610a",
+   "segments": 65,
+   "zipped": 110768,
+   "ratio": 9.016746713852376,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "93dd1e6a0248d632a342dd14b2684de20c7283c3cbf920d079e8e0b6465b8f9a",
+   "segments": 67,
+   "zipped": 107162,
+   "ratio": 9.327056232619771,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "2b0a95508f3380ed69bbb90d02e308abfec01c94dc6aafee520564ff84cd0195",
+   "segments": 65,
+   "zipped": 110682,
+   "ratio": 9.03489275582299,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 527,
+  "zip_s": 17.471870183944702,
+  "unzip_s": 62.032100439071655,
+  "zip_tok_per_s": 122732.99752252709,
+  "unzip_tok_per_s": 34568.79558844247,
+  "zip_mfu": 0.1489176916350177,
+  "unzip_mfu": 0.04194393802439935,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 12.27047872543335,
+  "unzip_gpu_s": 61.3378849029541,
+  "unzip_steps": 3840,
+  "syncs": 240,
+  "slots": 708,
+  "spec": 3,
+  "accepted_per_step": 0.1901,
+  "slot_steps": 1801931,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 52,
+    "1": 150,
+    "2": 23,
+    "3": 15
+   },
+   "rate": {
+    "R8_D0": 952,
+    "R8_D1": 513,
+    "R16_D0": 3065,
+    "R64_D0": 9323,
+    "R128_D0": 17499,
+    "R256_D0": 25111,
+    "R256_D1": 23541,
+    "R512_D0": 25394,
+    "R512_D1": 26272,
+    "R512_D2": 26146,
+    "R512_D3": 26056,
+    "R708_D0": 29639,
+    "R708_D1": 30630,
+    "R708_D2": 29979,
+    "R708_D3": 28627
+   }
+  }
+ }
+}

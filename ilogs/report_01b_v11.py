@@ -224,6 +224,23 @@ def tab_intv2(n_tab):
             f'<tbody>{rows}</tbody></table>')
 
 
+def xdevice():
+    """Sentence on the H100 -> Mac round trip (results/v11_intv2/xdevice_*.json, mac_check.json)."""
+    fz, fu, fm = (os.path.join(RES, "v11_intv2", n) for n in ("xdevice_zip_h100.json", "xdevice_unzip_mac_kv.json", "mac_check.json"))
+    if not (os.path.exists(fz) and os.path.exists(fu)):
+        return ""
+    Z, U = json.load(open(fz)), json.load(open(fu))
+    mc = json.load(open(fm)) if os.path.exists(fm) else {}
+    return (f"<p><b>Across devices.</b> On an Apple M5 Max CPU the int64 reference gives the same hashes as the H100 engine for every "
+            f"layer&rsquo;s residual, the logits and the coding bounds of the test vector ({'all equal' if mc.get('all_agree') else 'see mac_check.json'}). "
+            f"A full round trip also holds: {len(Z['tokens'])} tokens of an OpenSSH log zipped on the H100 by the CUDA int-v2 engine "
+            f"(ratio {Z['ratio']:.2f}) unzip on the MacBook to the same tokens "
+            f"({'exact' if U['roundtrip'] else 'NOT exact'}; <code>data/benchmarks/intv2_xdevice.py</code>: the reference with an "
+            f"integer KV-cache step and the same C range coder compiled with clang, {U['s']:.1f} s on the CPU, about "
+            f"{U['tokens'] / U['s']:.0f} tokens/s). The FP8 engine cannot do this: its bits depend on the GPU&rsquo;s float "
+            "kernels. A fast Mac path (Metal int8 kernels) is the remaining work for an integer version.</p>")
+
+
 def _e9():
     f = os.path.join(HO, "v11", "e9", "gate.json")
     if not os.path.exists(f):
@@ -275,12 +292,13 @@ training test (E4: int8 K/V, int8 GEMM inputs, q as two int8 halves) ends within
 <p><b>The ilogs-int-v2 coder</b> (<a href="#tab-{t_iv}">Table {t_iv}</a>). The whole forward of E4&rsquo;s integer arm now runs in
 CUDA (<code>ilogs/engine_intv2.py</code>, <code>ilogs/engine_intv2_fused.py</code>) and matches the int64 reference
 (<code>ilogs/finetune/intv2_ref.py</code>) on all 18 layers, the logits and the coding bounds of its test vector. Plugged into
-EngineCoder it zips and unzips with exact round trips, at a ratio 0.3% to 0.4% below the same model in float and 0.4% to 0.7%
+EngineCoder it zips and unzips with exact round trips, at a ratio 0.2% to 0.3% below the same model in float and 0.4% to 0.7%
 below v10. A fused integer CDF brought unzip from 1.30-1.36x to 1.16-1.22x v10&rsquo;s time; the remaining gap is the integer
 step itself (5.1 ms against 4.7 ms for 130 rows at 4,096 positions, most of it attention). The value of the format is that the
 same bits come out on any hardware with int8 and int32 arithmetic, which floating-point engines cannot promise across GPUs and
-Macs. Next: an int-v2 QAT heal of v11&rsquo;s model (about 1.5 node-hours), then the coder on Metal.</p>
+Macs. Next: an int-v2 QAT heal of v11&rsquo;s model (about 1.5 node-hours, running), then the coder on Metal.</p>
 {tab_intv2(t_iv)}
+{xdevice()}
 <p><b>Fewer KV heads in the global layers</b> (<a href="#tab-{t_gkv}">Table {t_gkv}</a>). In v10 the 4 global layers read most
 of the KV bytes of a long-context step. With their K/V pooled to 2 heads (a stand-in for timing), unzip is {sp(8192, "gkv2f_s0"):.2f}x faster at
 8,192-token segments and {sp(32768, "gkv2fc2048_s0"):.2f}x at 32,768 (1 head: {sp(8192, "gkv1f_s0"):.2f}x and {sp(32768, "gkv1fc2048_s0"):.2f}x), with exact
