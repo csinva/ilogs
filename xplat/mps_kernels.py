@@ -142,9 +142,11 @@ inline void normalize_row_h(device const long* x, device float* X, device long* 
 }
 
 // GEMM output element (row, c) of an [R, N] gemm_h result plus its <= 3 clamped-entry terms (exact in int64)
+// acc fp32 [ks, R, N]: split-K partial sums (ksp = {ks, R N}); each is an integer < 2^24, exact in fp32; added in int64
 inline long acc_fix(device const float* acc, long row, long c, long N, device const int* lst, device const int* lr,
-                    device const short* wT) {
-    long a = (long)acc[row * N + c];
+                    device const short* wT, device const long* ksp) {
+    long a = 0;
+    for (long j = 0; j < ksp[0]; j++) a += (long)acc[j * ksp[1] + row * N + c];
     const int n = lst[row * 4];
     for (int j = 0; j < n; j++) a += (long)lr[row * 3 + j] * (long)wT[(long)lst[row * 4 + 1 + j] * N + c];
     return a;
@@ -897,12 +899,12 @@ kernel void qkv_fused_h(device const float* acc [[buffer(0)]], device const long
                         device const short* cs [[buffer(8)]], device const short* sn [[buffer(9)]],
                         constant long& T [[buffer(10)]], constant long& pos0 [[buffer(11)]], constant long& t [[buffer(12)]],
                         constant long& maxlen [[buffer(13)]], constant long& vlim [[buffer(14)]], FIX_ARGS(15),
-                        uint g [[threadgroup_position_in_grid]], uint i [[thread_position_in_threadgroup]]) {
+                        device const long* ksp [[buffer(18)]], uint g [[threadgroup_position_in_grid]], uint i [[thread_position_in_threadgroup]]) {
     threadgroup long red[128];
     threadgroup long Xs[128];
     threadgroup long shv[2];
     const long r = g / 32, hd = g % 32, c = hd * 128 + i;
-    const long x = fshr(acc_fix(acc, r, c, 4096, lst_i, lr_i, wT) * mul[c] + (1L << (shf[c] - 1)), shf[c]);
+    const long x = fshr(acc_fix(acc, r, c, 4096, lst_i, lr_i, wT, ksp) * mul[c] + (1L << (shf[c] - 1)), shf[c]);
     const long b = r / T, pos = pos0 + r % T;
     if (hd >= 24) {                                   // v
         Vc[((b * maxlen + pos) * 8 + (hd - 24)) * 128 + i] = (short)(x > vlim ? vlim : (x < -vlim ? -vlim : x));
@@ -940,7 +942,7 @@ kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const
                              device const long* mul [[buffer(3)]], device const long* shf [[buffer(4)]], device const long* x [[buffer(5)]],
                              device long* xo [[buffer(6)]], device float* X [[buffer(7)]], device long* sn [[buffer(8)]],
                              device long* s0n [[buffer(9)]], constant long& N [[buffer(10)]], constant long& sat [[buffer(11)]],
-                             constant long& t [[buffer(12)]], FIX_ARGS(13), HS_ARGS(16),
+                             constant long& t [[buffer(12)]], FIX_ARGS(13), HS_ARGS(16), device const long* ksp [[buffer(21)]],
                              uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                              uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[8];
@@ -948,7 +950,7 @@ kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const
     threadgroup int kr[8];
     for (long c = tid; c < N; c += 256) {
         const long k = row * N + c, e = shf[c] - s0[row];
-        const long p = acc_fix(acc, row, c, N, lst_i, lr_i, wT) * s[row] * mul[c];
+        const long p = acc_fix(acc, row, c, N, lst_i, lr_i, wT, ksp) * s[row] * mul[c];
         long y = x[k] + (e > 0 ? fshr(p + (1L << (e - 1)), e) : p * (1L << (-e)));
         xo[k] = y > sat ? sat : (y < -sat ? -sat : y);
     }
@@ -960,14 +962,14 @@ kernel void lin_u_res_norm_h(device const float* acc [[buffer(0)]], device const
 kernel void gu_silu_norm_h(device const float* acc [[buffer(0)]], device const long* mul [[buffer(1)]], device const long* shf [[buffer(2)]],
                            device const long* sig [[buffer(3)]], device long* h [[buffer(4)]], device float* X [[buffer(5)]],
                            device long* s_out [[buffer(6)]], device long* s0_out [[buffer(7)]], constant long& F [[buffer(8)]],
-                           constant long& t [[buffer(9)]], FIX_ARGS(10), HS_ARGS(13),
+                           constant long& t [[buffer(9)]], FIX_ARGS(10), HS_ARGS(13), device const long* ksp [[buffer(18)]],
                            uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                            uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[8];
     threadgroup atomic_int cnt;
     threadgroup int kr[8];
     for (long c = tid; c < F; c += 256) {
-        const long gv = acc_fix(acc, row, c, 2 * F, lst_i, lr_i, wT), uv = acc_fix(acc, row, F + c, 2 * F, lst_i, lr_i, wT);
+        const long gv = acc_fix(acc, row, c, 2 * F, lst_i, lr_i, wT, ksp), uv = acc_fix(acc, row, F + c, 2 * F, lst_i, lr_i, wT, ksp);
         const long gg = fshr(gv * mul[c] + (1L << (shf[c] - 1)), shf[c]);
         const long u = fshr(uv * mul[F + c] + (1L << (shf[F + c] - 1)), shf[F + c]);
         h[row * F + c] = silu_val(gg, u, sig);
@@ -1294,20 +1296,6 @@ kernel void split_x(device const float* X [[buffer(0)]], device half* Xc [[buffe
 }
 
 // C fp32 [M, N] = Xc . wc^T (half [M, K] x [N, K], fp32 accumulation); TM x TN tiles, SG simdgroups
-#define GEMM_H(NAME, TM, TN, SG)                                                                                          \
-kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], device float* C [[buffer(2)]],              \
-                 constant int& M [[buffer(3)]], constant int& N [[buffer(4)]], constant int& K [[buffer(5)]],           \
-                 uint2 tg [[threadgroup_position_in_grid]]) {                                                           \
-    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A, dextents<int32_t, 2>(K, M));                  \
-    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(B, dextents<int32_t, 2>(K, N));                  \
-    auto tC = tensor<device float, dextents<int32_t, 2>, tensor_inline>(C, dextents<int32_t, 2>(N, M));                 \
-    constexpr auto desc = matmul2d_descriptor(TM, TN, static_cast<int>(dynamic_extent), false, true, false);            \
-    matmul2d<desc, execution_simdgroups<SG>> op;                                                                        \
-    auto mA = tA.slice(0, tg.y * TM); auto mB = tB.slice(0, tg.x * TN); auto mC = tC.slice(tg.x * TN, tg.y * TM);       \
-    op.run(mA, mB, mC);                                                                                                 \
-}
-GEMM_H(gemm_h_tiny, 8, 16, 1)
-
 // Batched: C[g] (fp32 [M, N], row stride ldc) = A[g] (half [M, K], lda) . B[g]^T (half [N, K], ldb); group strides
 // sA, sB, sC (elements); grid z = group. Used by the prefill attention (attention_ph).
 #define GEMM_HB(NAME, TM, TN, SG)                                                                                         \
@@ -1329,8 +1317,27 @@ kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], dev
 }
 GEMM_HB(gemm_hb, 64, 32, 1)
 
-GEMM_H(gemm_h_small, 64, 32, 2)
-GEMM_H(gemm_h_large, 64, 32, 1)
+// Split-K: C[z] (fp32 [M, N]) = A[:, z Kc : (z + 1) Kc] . B[:, same]^T for z < ks (grid z); the last chunk may be
+// shorter. Every partial sum is a subset sum of the full dot product, so it is exact under the same 2^24 bound.
+#define GEMM_HS(NAME, TM, TN, SG)                                                                                         \
+kernel void NAME(device half* A [[buffer(0)]], device half* B [[buffer(1)]], device float* C [[buffer(2)]],              \
+                 constant int& M [[buffer(3)]], constant int& N [[buffer(4)]], constant int& K [[buffer(5)]],           \
+                 constant int& Kc [[buffer(6)]], uint3 tg [[threadgroup_position_in_grid]]) {                           \
+    const int k0 = (int)tg.z * Kc, kz = min(Kc, K - k0);                                                                \
+    auto tA = tensor<device half, dextents<int32_t, 2>, tensor_inline>(A + k0, dextents<int32_t, 2>(kz, M),             \
+                                                                        array<int32_t, 2>{1, K});                       \
+    auto tB = tensor<device half, dextents<int32_t, 2>, tensor_inline>(B + k0, dextents<int32_t, 2>(kz, N),             \
+                                                                        array<int32_t, 2>{1, K});                       \
+    auto tC = tensor<device float, dextents<int32_t, 2>, tensor_inline>(C + (long)tg.z * M * N, dextents<int32_t, 2>(N, M)); \
+    constexpr auto desc = matmul2d_descriptor(TM, TN, static_cast<int>(dynamic_extent), false, true, false);            \
+    matmul2d<desc, execution_simdgroups<SG>> op;                                                                        \
+    auto mA = tA.slice(0, tg.y * TM); auto mB = tB.slice(0, tg.x * TN); auto mC = tC.slice(tg.x * TN, tg.y * TM);       \
+    op.run(mA, mB, mC);                                                                                                 \
+}
+GEMM_HS(gemm_hs_16x16, 16, 16, 1)
+GEMM_HS(gemm_hs_32x16, 32, 16, 1)
+GEMM_HS(gemm_hs_64x32s2, 64, 32, 2)
+GEMM_HS(gemm_hs_64x32s1, 64, 32, 1)
 
 // C[m, n] += sum_i lr[m, i] wT[lst[m, 1 + i], n] for the lst[m, 0] clamped entries of row m (exact: int64, |result|
 // <= 2^24 is an fp32 integer). One thread per element.
@@ -1402,8 +1409,7 @@ def gemm_h(X, hl):
     lst = torch.empty((M, 4), dtype=torch.int32, device=X.device)
     lr = torch.empty((M, 3), dtype=torch.int32, device=X.device)
     L.split_x(X, Xc, lst, lr, hl.dpos, hl.K, hl.K2, hl.nD, threads=M * 256, group_size=256)
-    C = torch.empty((M, hl.N), dtype=torch.float32, device=X.device)
-    _gemm_h(Xc, hl.wc, C, M, hl.N, hl.K2)
+    C = _gemm_h(Xc, hl.wc, M, hl.N, hl.K2, split=False)[0]
     L.gemm_h_fix(C, lst, lr, hl.wT, hl.N, threads=[hl.N, M, 1], group_size=[256, 1, 1])
     return C.view(*shp[:-1], hl.N)
 
@@ -1421,20 +1427,36 @@ class HX:
 
 
 def gemm_hx(hx):
-    """The half GEMM of an HX (no correction: the _h epilogues add it) -> fp32 [R, N]."""
-    hl, M = hx.hl, hx.R
-    C = torch.empty((M, hl.N), dtype=torch.float32, device=hx.Xc.device)
-    _gemm_h(hx.Xc, hl.wc, C, M, hl.N, hl.K2)
-    return C
+    """The half GEMM of an HX (no correction: the _h epilogues add it) -> fp32 split-K partials [ks, R, N]."""
+    hl = hx.hl
+    return _gemm_h(hx.Xc, hl.wc, hx.R, hl.N, hl.K2)
 
 
-def _gemm_h(A, B, C, M, N, K):
-    """Tile choice (timed on the M5 Max): 8 x 16 on one simdgroup for M <= 16, or M <= 64 with N <= 1024 (more
-    threadgroups: o / down at M = 21 14 / 21 us vs 22 / 34), 64 x 32 on 2 simdgroups up to 256 rows, else on 1."""
+def _ksp(acc):
+    """{ks, R N} of a gemm_hx output [ks, R, N] for the epilogue kernels."""
+    return _prm((acc.shape[0], acc.shape[1] * acc.shape[2]), acc.device)
+
+
+def _gemm_h(A, B, M, N, K, split=True):
+    """A half [M, K] . B half [N, K]^T -> fp32 [ks, M, N] (ks = 1 unless split). Tiles and splits timed on the M5 Max
+    with the weights of all 28 layers in turn (as in a forward; one layer's weights stay in the system cache): the
+    N = 1024 Linears (o, down: K = 2048, 3072) have too few output tiles to stream their weights, so K is split in 8
+    (4 above 160 rows): o / down at M = 21 28 / 42 -> 10 / 15 us. Not for large M (prefill), where the partials
+    would be large and the GEMM is compute bound."""
     L = lib_t()
-    tm, tn, sg, f = (8, 16, 1, L.gemm_h_tiny) if M <= 16 or (M <= 64 and N <= 1024) else \
-        (64, 32, 2, L.gemm_h_small) if M <= 256 else (64, 32, 1, L.gemm_h_large)
-    f(A, B, C, M, N, K, threads=[N // tn * 32 * sg, (M + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+    ks = 1
+    if split and N <= 1024 and M <= 512:
+        ks = 8 if M <= 160 else 4
+        tm, tn, sg, f = (32, 16, 1, L.gemm_hs_32x16) if M <= 32 else (64, 32, 2, L.gemm_hs_64x32s2)
+    else:
+        tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if M <= 16 else (32, 16, 1, L.gemm_hs_32x16) if M <= 64 else \
+            (64, 32, 2, L.gemm_hs_64x32s2) if M <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
+    Kc = (K + ks - 1) // ks
+    Kc = (Kc + 31) // 32 * 32
+    ks = (K + Kc - 1) // Kc
+    C = torch.empty((ks, M, N), dtype=torch.float32, device=A.device)
+    f(A, B, C, M, N, K, Kc, threads=[N // tn * 32 * sg, (M + tm - 1) // tm, ks], group_size=[32 * sg, 1, 1])
+    return C
 
 
 def normalize_h(x, t, hl):
@@ -1450,9 +1472,9 @@ def normalize_h(x, t, hl):
 
 
 def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T):
-    """qkv_fused for the gemm_hx output acc fp32 [B T, 4096] of hx (adds the clamped-entry terms)."""
+    """qkv_fused for the gemm_hx output acc fp32 [ks, B T, 4096] of hx (adds the partials and clamped-entry terms)."""
     q = torch.empty((B, T, 16, 128), dtype=torch.int64, device=acc.device)
-    lib().qkv_fused_h(acc, mul, sh, q, Kc, Vc, Gq, Gk, cos, sin, T, pos0, t, Kc.shape[1], vlim, hx.lst, hx.lr, hx.hl.wT,
+    lib().qkv_fused_h(acc, mul, sh, q, Kc, Vc, Gq, Gk, cos, sin, T, pos0, t, Kc.shape[1], vlim, hx.lst, hx.lr, hx.hl.wT, _ksp(acc),
                       threads=B * T * 32 * 128, group_size=128)
     return q
 
@@ -1460,24 +1482,24 @@ def qkv_fused_h(acc, hx, mul, sh, Gq, Gk, cos, sin, Kc, Vc, pos0, t, vlim, B, T)
 def lin_u_res_norm_h(acc, hx, s, s0, mul, sh, x, sat, t, hl_out):
     """lin_u_res_norm for the gemm_hx output acc of hx; the new normalized rows are split for hl_out. (x_new, HX)."""
     N = acc.shape[-1]
-    R = acc.shape[0]
+    R = acc.shape[1]
     xo = torch.empty(x.shape, dtype=torch.int64, device=acc.device)
     ho = HX(R, hl_out, torch.empty((R, N), dtype=torch.float32, device=acc.device), acc.device)
     sn = torch.empty(R, dtype=torch.int64, device=acc.device)
     s0n = torch.empty(R, dtype=torch.int64, device=acc.device)
     lib().lin_u_res_norm_h(acc, s, s0, mul, sh, x.contiguous(), xo, ho.X, sn, s0n, N, sat, t, hx.lst, hx.lr, hx.hl.wT,
-                           *ho.hs(), threads=R * 256, group_size=256)
+                           *ho.hs(), _ksp(acc), threads=R * 256, group_size=256)
     return xo, ho
 
 
 def gu_silu_norm_h(acc, hx, mul, sh, sig, t, hl_out):
     """gu_silu_norm for the gemm_hx output acc [R, 2F] of hx; output rows split for hl_out. (HX, s, s0)."""
-    R, F = acc.shape[0], acc.shape[-1] // 2
+    R, F = acc.shape[1], acc.shape[-1] // 2
     h = torch.empty((R, F), dtype=torch.int64, device=acc.device)
     ho = HX(R, hl_out, torch.empty((R, F), dtype=torch.float32, device=acc.device), acc.device)
     s = torch.empty(R, dtype=torch.int64, device=acc.device)
     s0 = torch.empty(R, dtype=torch.int64, device=acc.device)
-    lib().gu_silu_norm_h(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT, *ho.hs(),
+    lib().gu_silu_norm_h(acc, mul, sh, sig, h, ho.X, s, s0, F, t, hx.lst, hx.lr, hx.hl.wT, *ho.hs(), _ksp(acc),
                          threads=R * 256, group_size=256)
     return ho, s.view(R, 1), s0.view(R, 1)
 
