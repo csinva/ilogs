@@ -63,7 +63,8 @@ def _norm8s(X, Y, G, X8, RS, RS0, N, MN, SHN, HAS_Y: tl.constexpr, BLOCK: tl.con
 
 @triton.jit
 def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p, sc_h, mq, shq, mk, shk,
-             NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, QMX: tl.constexpr, RING=0):
+             NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, QMX: tl.constexpr, RING=0,
+             K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0):
     """_qkrope of engine_intv2_fused with q as int8: e = max(0, bitlen(max |Q15|) - 7), Q8 = clamp(requant(Q15, e))."""
     row = tl.program_id(0).to(tl.int64)
     h = tl.program_id(1)
@@ -115,6 +116,34 @@ def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p,
             tl.store(Q8 + qb + j, z1.to(tl.int8))
             tl.store(Q8 + qb + HALF + j, z2.to(tl.int8))
             tl.store(QE + row * NH + h, e.to(tl.int32))
+        elif K4:  # ilogs-int-v4 global layer: K4 from X = clamp(requant(R mk, shk - 8), +-(127 << 8)), m per 32 channels, E
+            kh = h - NH
+            x1 = tl.minimum(tl.maximum(_rq(r1 * m, sh - 8), -32512), 32512)
+            x2 = tl.minimum(tl.maximum(_rq(r2 * m, sh - 8), -32512), 32512)
+            lo = j < 32
+            A0 = tl.max(tl.where(lo, tl.abs(x1), 0), 0)
+            A1 = tl.max(tl.where(lo, 0, tl.abs(x1)), 0)
+            A2 = tl.max(tl.where(lo, tl.abs(x2), 0), 0)
+            A3 = tl.max(tl.where(lo, 0, tl.abs(x2)), 0)
+            T = tl.maximum(tl.maximum(A0, A1), tl.maximum(A2, A3))
+            cq = (T + 1784) // 1785
+            E = tl.where(T > 0, _bitlen(tl.maximum(cq - 1, 0)), 0)
+            d7 = tl.full((), 7, tl.int64) << E
+            m0 = tl.maximum((A0 + d7 - 1) // d7, 1)
+            m1 = tl.maximum((A1 + d7 - 1) // d7, 1)
+            m2 = tl.maximum((A2 + d7 - 1) // d7, 1)
+            m3 = tl.maximum((A3 + d7 - 1) // d7, 1)
+            S1 = tl.where(lo, m0, m1) << E
+            S2 = tl.where(lo, m2, m3) << E
+            k1 = tl.where(x1 < 0, -1, 1) * ((2 * tl.abs(x1) + S1) // (2 * S1))
+            k2 = tl.where(x2 < 0, -1, 1) * ((2 * tl.abs(x2) + S2) // (2 * S2))
+            dst = KC + slot * sc_s + cp * sc_p + kh * sc_h
+            tl.store(dst + j, tl.minimum(tl.maximum(k1, -7), 7).to(tl.int8))
+            tl.store(dst + HALF + j, tl.minimum(tl.maximum(k2, -7), 7).to(tl.int8))
+            mb = KM + slot * km_s + cp * 32 + kh * 4
+            tl.store(mb, m0.to(tl.int32)); tl.store(mb + 1, m1.to(tl.int32))
+            tl.store(mb + 2, m2.to(tl.int32)); tl.store(mb + 3, m3.to(tl.int32))
+            tl.store(KE + slot * ke_s + cp * 8 + kh, E.to(tl.int32))
         else:
             kh = h - NH
             y1 = tl.minimum(tl.maximum(y1, -127), 127)
@@ -193,8 +222,10 @@ HEAD8_CFG = (64, 128, 128, 4, 3)
 class IntV3Fast(IntV3):
     """Slot KV cache (int8, ring caches for windowed layers) and forward over (token, slot, position) rows, as IntV2Fast."""
 
-    def __init__(self, path, slots, max_len, ring=None):
+    def __init__(self, path, slots, max_len, ring=None, k4=False):
         super().__init__(path, "cuda")
+        assert not k4 or self.q8, "K4 global keys need int8 q"
+        self.k4 = bool(k4)  # v15 draft (ilogs/finetune/intv4_k4_draft.py): global layers keep K4 + m (4 per key head) + E
         from safetensors import safe_open
         with safe_open(path, "pt", device="cuda") as f:
             for i, p in enumerate(self.layers):
@@ -208,6 +239,9 @@ class IntV3Fast(IntV3):
         lens = [64 + r if r else max_len for r in self.ring]
         self.kc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
         self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
+        g4 = [self.k4 and w is None for w in self.win]
+        self.km = [torch.zeros(slots, n, HK, 4, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self.ke = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
@@ -245,11 +279,13 @@ class IntV3Fast(IntV3):
             else:
                 _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024)
             qkv = self._gemm(p, "qkv", x8, rs, rs0)
-            kc, vc = self.kc[i], self.vc[i]
+            kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
             if self.q8:
                 _qkrope3[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
                                           qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                          NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS)
+                                          NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
+                                          K4=int(km is not None), KM=km if km is not None else kc, KE=ke if ke is not None else kc,
+                                          km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0)
             else:
                 from .engine_intv2_fused import _qkrope
                 _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,
@@ -257,10 +293,10 @@ class IntV3Fast(IntV3):
                                          NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
             if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
-                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe)
+                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke)
             else:
                 o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                          recomp=RECOMP and qt >= 16, qe=qe)
+                          recomp=RECOMP and qt >= 16, qe=qe, km=km, ke=ke)
             _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
             y = self._gemm(p, "o", a8, rs, rs0)
             if s2:

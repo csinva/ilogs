@@ -1,6 +1,7 @@
 {
  "model": "/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors",
  "model_sha256": "f29da70d79b2a5599db31fb82376ddce864f8ec917543817d751124508902b43",
+ "vector": "int_v3_provisional_test_vector.json",
  "short": {
   "rows": 3,
   "T": 96,
@@ -21,7 +22,7 @@
   "logits": true,
   "bounds": true
  },
- "head_ms_130": 0.17191171646118164,
- "head_ms_520": 0.37772655487060547,
- "head_ms_2048": 1.1472225189208984
+ "head_ms_130": 0.1692056655883789,
+ "head_ms_520": 0.37467479705810547,
+ "head_ms_2048": 1.1387228965759277
 }

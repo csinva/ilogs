@@ -13,9 +13,13 @@ from ilogs.engine_intv2 import tiles_for  # noqa: E402
 from ilogs.engine_intv3 import IntV3Fast  # noqa: E402
 from ilogs.finetune.intv2_ref import sha  # noqa: E402
 
-VEC = ROOT / "data/agent_logs/results/v11/int_v3_test_vector.json"
+K4 = "--k4" in sys.argv  # the v15 draft: global layers with K4 keys (ilogs/finetune/intv4_k4_draft.py)
+R11 = ROOT / "data/agent_logs/results/v11"
+VEC = R11 / "int_v4_k4_test_vector.json" if K4 else next(R11 / f for f in ("int_v3_test_vector.json", "int_v3_provisional_test_vector.json") if (R11 / f).exists())
+if "--vec" in sys.argv:
+    VEC = Path(sys.argv[sys.argv.index("--vec") + 1])
 V = json.load(open(VEC))
-res = dict(model=V["model"], model_sha256=V["model_sha256"])
+res = dict(model=V["model"], model_sha256=V["model_sha256"], vector=str(VEC.name))
 
 
 def run(name, chunk, decode_from, ring_rows):
@@ -26,7 +30,7 @@ def run(name, chunk, decode_from, ring_rows):
     win = [w[0] if w else 0 for w in m0.win]
     del m0
     rings = ring_sizes(win, ring_rows, T + 8) if ring_rows else None
-    m = IntV3Fast(V["model"], B, T + 8, ring=rings)
+    m = IntV3Fast(V["model"], B, T + 8, ring=rings, k4=K4)
     emb_ok = sha(m.emb32[toks].to(torch.int64)) == ref["embedding"]
     X = torch.zeros(B, T, 1024, dtype=torch.int64, device="cuda")
     for a in range(0, decode_from, chunk):
@@ -57,4 +61,4 @@ for R in (130, 520, 2048):
     res[f"head_ms_{R}"] = (time.time() - t0) / 20 * 1000
     print("int8 head", R, "rows", round(res[f"head_ms_{R}"], 3), "ms", flush=True)
 out = ROOT / "data/benchmarks/results/v14_int"; out.mkdir(parents=True, exist_ok=True)
-json.dump(res, open(out / "intv3_check.json", "w"), indent=1)
+json.dump(res, open(out / ("intv4_k4_check.json" if K4 else "intv3_check.json"), "w"), indent=1)
