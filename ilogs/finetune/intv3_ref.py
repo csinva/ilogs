@@ -68,10 +68,11 @@ P . V one int8 dot per block instead of the (P >> 6, P & 63) pair:
             o = sign(acc) * ((|acc| + l // 2) // l) as v2.
    headroom one block's dot: |P7 . V8| <= 127 * 127 * 64 < 2^20; (sum P7) <= 127 * 64 < 2^13.
             l <= 4064 * 131072 < 2^29 at 128K keys: int32.
-            acc <= 4064 * 127 * 131072 = 6.8e10 at 128K (2.1e9 at 4K keys): NOT int32. Either add the shifted block dots
-            into int64, or keep six int32 accumulators, one per sh in 0..5 (each <= 127 * 127 * 131072 = 2.11e9 < 2^31,
-            with 1.5% to spare at 128K and none beyond 133K keys), and combine them as sum acc_sh << sh in int64 at the
-            end. v2's (ah, al) pair has the same bound per accumulator (63 * 127 * 131072 = 1.05e9).
+            acc <= 4064 * 127 * 131072 = 6.8e10 at 128K (2.1e9 at 4K keys): NOT int32.
+            CHOICE: the shifted block dots (each < 2^25 after the shift, int32) are added into an int64 accumulator per
+            output dim. Six int32 accumulators, one per sh in 0..5, would hold only up to 133,144 keys
+            (127 * 127 * 133144 < 2^31): a 131,072-token segment plus its [EOS] is 131,073 keys, 1.5% under the limit,
+            too close for a format constant. v2's (ah, al) pair is bounded by 63 * 127 * keys (1.05e9 at 128K).
    An ordered dither instead of blocks ("p7d": P7 = min((P + t) >> 5, 127), t = (13 key + 7 query) mod 32, one shift for the
    whole row, one int32 accumulator pair as now) costs +0.01 to +0.11% at 8K / 32K and +0.04% at 128K; plain rounding
    relative to the row max ("p7r") +0.1 to +0.4%.
