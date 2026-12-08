@@ -2031,6 +2031,9 @@ def _ksp(acc):
     return _prm((acc.shape[0], acc.shape[1] * acc.shape[2]), acc.device)
 
 
+KS_WIDE = int(os.environ.get("XPLAT_KS_WIDE", "2"))   # decode qkv / gu GEMMs: K in 2 (B=21 step 7.57 -> 7.38 ms)
+
+
 def _gemm_h(A, B, M, N, K, split=True, ws=None, key=""):
     """A half [M, K] . B half [N, K]^T -> fp32 [ks, M, N] (ks = 1 unless split). Tiles and splits timed on the M5 Max
     with the weights of all 28 layers in turn (as in a forward; one layer's weights stay in the system cache): the
@@ -2042,6 +2045,9 @@ def _gemm_h(A, B, M, N, K, split=True, ws=None, key=""):
     if split and N <= 1024 and M <= 512:
         ks = 8 if M <= 64 else 4
         tm, tn, sg, f = (32, 16, 1, L.gemm_hs_32x16) if M <= 32 else (64, 32, 2, L.gemm_hs_64x32s2)
+    elif split and M <= 64 and KS_WIDE > 1:              # qkv / gu in decode: K split too (more threadgroups)
+        ks = KS_WIDE
+        tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if M <= 16 else (32, 16, 1, L.gemm_hs_32x16)
     else:
         tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if M <= 16 else (32, 16, 1, L.gemm_hs_32x16) if M <= 64 else \
             (64, 32, 2, L.gemm_hs_64x32s2) if M <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
