@@ -141,7 +141,7 @@ def viridis(t):
     return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(a, b))
 
 
-VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
+VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v141"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
 # viridis from t = 0.72 (v1, lightest; 2.09:1 on the report surface #f7f7f5, the lightest that clears 2:1) to t = 0.06 (the newest,
 # darkest, kept off the near-black sliding-window line), evenly spaced however many versions there are
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
@@ -284,7 +284,8 @@ def figure(S, gpu_only=False):
     V10 = load_v10()
     V11 = load_v11()
     V12 = load_v12()
-    for kind, fn, VV in (("v6", v6_best, V6), ("v7", v7_best, V6), ("v8", v8_best, V8), ("v9", v9_best, V9), ("v10", v10_best, V10), ("v11", v11_best, V11), ("v12", v12_best, V12)):
+    V14 = load_v14()
+    for kind, fn, VV in (("v6", v6_best, V6), ("v7", v7_best, V6), ("v8", v8_best, V8), ("v9", v9_best, V9), ("v10", v10_best, V10), ("v11", v11_best, V11), ("v12", v12_best, V12), ("v13", v13_best, V14), ("v14", v14_best, V14), ("v141", v141_best, V14)):
         for part in PARTS:
             for sg in sorted({k[1] for k in VV}, reverse=True):
                 best = fn(VV, part, sg)
@@ -322,6 +323,9 @@ def figure(S, gpu_only=False):
             "v10": "ilogs-gpu-v10 (ilogs-lm-0.03h: v9's model healed with 14 of 18 layers windowed, 1,024 keys plus 4 sinks; drafts chosen at run time where faster)",
             "v11": "ilogs-gpu-v11 (ilogs-lm-0.04h: 20 layers, 16 windowed, healed 12,000 steps with Python code added; drafts chosen at run time where faster)",
             "v12": "ilogs-gpu-v12 (ilogs-int-v2-l20h: v11's model in integer arithmetic, the same bits on any device; no speculation)",
+            "v13": "ilogs-gpu-v13 (v12's integer model on a faster integer engine; drafts chosen at run time)",
+            "v14": "ilogs-gpu-v14 (ilogs-int-v3: healed for a pruned vocabulary, int8 head and int8 queries; drafts chosen at run time)",
+            "v141": "ilogs-gpu-v14.1 (v14 with the full vocabulary and system logs in the heal; drafts chosen at run time)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
@@ -373,6 +377,9 @@ def figure(S, gpu_only=False):
                                ((("ilogs-gpu-v10 (v9 with 14 of 18 layers windowed)", COL["v10"]),) if any(p["color"] == COL["v10"] for p in pts) else ()) +
                                ((("ilogs-gpu-v11 (20-layer hybrid, 16 layers windowed)", COL["v11"]),) if any(p["color"] == COL["v11"] for p in pts) else ()) +
                                ((("ilogs-gpu-v12 (v11 in integer arithmetic)", COL["v12"]),) if any(p["color"] == COL["v12"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v13 (v12 on a faster integer engine)", COL["v13"]),) if any(p["color"] == COL["v13"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v14 (integer model with pruned vocabulary and int8 head)", COL["v14"]),) if any(p["color"] == COL["v14"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v14.1 (v14 with the full vocabulary and system logs)", COL["v141"]),) if any(p["color"] == COL["v141"] for p in pts) else ()) +
                                ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
                                ((("SmolLM2-135M on one H100 (bf16" + ("; FP8: dashed line" if gpu_only else " and FP8") + ")", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("hollow") for p in pts):
@@ -385,7 +392,7 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 to v14.1 on faster integer engines with healed integer models; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
@@ -894,6 +901,57 @@ def v12_notes():
             "Measured against v8 (plain) in the same jobs (<a href=\"01b_improvements.html#sec-10-3\">report 01b Sec. 10.3</a>).</p></details>")
 
 
+V14RES = Path("data/benchmarks/results/v14_t1")  # ilogs-gpu-v13, v14 and v14.1 against v8 (plain) in the same jobs (t1_v14.sh)
+
+
+def load_v14():
+    return load_chained(V14RES)
+
+
+def v13_best(V, part, seg):
+    return _best_of(V, part, seg, (("v13ad3", "v1plain", "speculation on"),))
+
+
+def v14_best(V, part, seg):
+    return _best_of(V, part, seg, (("v14ad3", "v1plain", "speculation on"),))
+
+
+def v141_best(V, part, seg):
+    return _best_of(V, part, seg, (("v141ad3", "v1plain", "speculation on"),))
+
+
+def v13_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v13</b> = v12&rsquo;s integer model on a faster integer engine with drafts chosen at run time "
+            "(<a href='#v13-notes'>notes</a>)")
+    return ver_rows(ncol_part, load_v14(), v13_best, head, "none", "none",
+                    ref="v1 (v13 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
+
+
+def v14_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v14</b> = ilogs-int-v3: the model healed for a pruned vocabulary, an int8 head and int8 queries "
+            "(<a href='#v13-notes'>notes</a>)")
+    return ver_rows(ncol_part, load_v14(), v14_best, head, "none", "none",
+                    ref="v1 (v14 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
+
+
+def v141_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v14.1</b> = v14 with the full vocabulary and system logs added to the heal "
+            "(<a href='#v13-notes'>notes</a>)")
+    return ver_rows(ncol_part, load_v14(), v141_best, head, "none", "none",
+                    ref="v1 (v14.1 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
+
+
+def v13_notes():
+    return ("<details id=v13-notes><summary>ilogs v13, v14 and v14.1: faster integer engines and healed integer models</summary><p>"
+            "<b>v13</b> runs v12&rsquo;s ilogs-int-v2-l20h on a faster integer engine (int32 logits, head row maximum in the epilogue, "
+            "speculative unzip with up to 3 drafts chosen at run time). <b>v14</b> swaps in ilogs-int-v3-l20h-p1: the model healed "
+            "10,000 steps for a vocabulary pruned to 110,760 ids, a tied int8 head, int8 queries and static int8 attention-output "
+            "inputs, on the int-v3 engine. <b>v14.1</b> restores the full vocabulary (ilogs-int-v3-l20h-full) and adds permissively "
+            "licensed system logs to the heal: lower bits per byte than v14 on every evaluation set (multilingual 8.7%). All three "
+            "decode to the same bits on a MacBook. Each ran against v8 (plain) in the same jobs; the engine is the one of commit "
+            "137c9db for all three (<a href=\"01b_improvements.html#sec-10-5\">report 01b Sec. 10.5</a>).</p></details>")
+
+
 def v8_notes():
     """Collapsed block under Table 1: the engine (ilogs/engine.py, ilogs/engine_coder.py)."""
     return ("<details id=v8-notes><summary>ilogs v8: v7 without vLLM</summary><p>ilogs-lm-0.02 run by "
@@ -1338,9 +1396,12 @@ def table():
     v10rows, v10jobs = v10_rows(3)
     v11rows, v11jobs = v11_rows(3)
     v12rows, v12jobs = v12_rows(3)
+    v13rows, _ = v13_rows(3)
+    v14rows, _ = v14_rows(3)
+    v141rows, _ = v141_rows(3)
     krows, kjobs = sink_rows(3)
     srows, sjobs = smol_rows(3)
-    grows = grows + v12rows + v11rows + v10rows + v9rows + v8rows + v7rows + v6rows + krows + v5rows + v4rows + v3rows + vrows + srows
+    grows = grows + v141rows + v14rows + v13rows + v12rows + v11rows + v10rows + v9rows + v8rows + v7rows + v6rows + krows + v5rows + v4rows + v3rows + vrows + srows
     C = load_classical()
     crows = []
     for m in CLASSICAL:
@@ -1381,10 +1442,10 @@ def table():
             "</tr><tr>" + "<th>ratio</th><th>zip</th><th>unzip</th>" * len(PARTS) + "</tr></thead>")
     ok = "every round trip passes" if all(x["ok"] for x in S.values()) else "<b>some round trips failed</b>"
     li = [
-        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>, <a href=\"#v4-notes\">v4 notes</a>, <a href=\"#v5-notes\">v5 notes</a>, <a href=\"#v6-notes\">v6 and v7 notes</a>, <a href=\"#v8-notes\">v8 notes</a>, <a href=\"#v9-notes\">v9 notes</a>, <a href=\"#v10-notes\">v10 notes</a>, <a href=\"#v11-notes\">v11 notes</a>, <a href=\"#v12-notes\">v12 notes</a>): <b>ilogs-gpu-v1</b> is "
+        "<b>Versions</b> (<a href=\"#v1-notes\">v1 notes</a>, <a href=\"#v2-notes\">v2 notes</a>, <a href=\"#v3-notes\">v3 notes</a>, <a href=\"#v4-notes\">v4 notes</a>, <a href=\"#v5-notes\">v5 notes</a>, <a href=\"#v6-notes\">v6 and v7 notes</a>, <a href=\"#v8-notes\">v8 notes</a>, <a href=\"#v9-notes\">v9 notes</a>, <a href=\"#v10-notes\">v10 notes</a>, <a href=\"#v11-notes\">v11 notes</a>, <a href=\"#v12-notes\">v12 notes</a>, <a href=\"#v13-notes\">v13 to v14.1 notes</a>): <b>ilogs-gpu-v1</b> is "
         f"{GPU_NAME} with minified JSON and no speculative unzip, segment length {GREF:,} by default; <b>ilogs-cpu-v1</b> is "
         "SmolLM2-135M on CPU with cache shift, S=4 and minified JSON; <b>ilogs-gpu-v2</b> and <b>ilogs-gpu-v3</b> "
-        "have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> adds <code>hoist</code> and lighter copies and framing; <b>ilogs-gpu-v6</b> and <b>ilogs-gpu-v7</b> swap in fine-tuned 12- and 14-layer models, and <b>ilogs-gpu-v8</b> runs v7 without vLLM (own Triton kernels, FP8 KV cache), <b>ilogs-gpu-v9</b> swaps in the 18-layer ilogs-lm-0.03 trained for long segments, <b>ilogs-gpu-v10</b> windows 14 of its 18 layers, <b>ilogs-gpu-v11</b> swaps in a 20-layer hybrid with 16 windowed layers, and <b>ilogs-gpu-v12</b> runs it in integer arithmetic, exact across devices; the <b>sliding window</b> rows run v5 with an exact window and 4 attention sinks (<a href=\"#sink-notes\">notes</a>). Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
+        "have v1&rsquo;s bytes with faster zip and unzip; <b>ilogs-gpu-v4</b> adds <code>dedup</code>, which changes the bytes, and <b>ilogs-gpu-v5</b> adds <code>hoist</code> and lighter copies and framing; <b>ilogs-gpu-v6</b> and <b>ilogs-gpu-v7</b> swap in fine-tuned 12- and 14-layer models, and <b>ilogs-gpu-v8</b> runs v7 without vLLM (own Triton kernels, FP8 KV cache), <b>ilogs-gpu-v9</b> swaps in the 18-layer ilogs-lm-0.03 trained for long segments, <b>ilogs-gpu-v10</b> windows 14 of its 18 layers, <b>ilogs-gpu-v11</b> swaps in a 20-layer hybrid with 16 windowed layers, and <b>ilogs-gpu-v12</b> runs it in integer arithmetic, exact across devices, <b>ilogs-gpu-v13</b> runs v12 on a faster integer engine, and <b>ilogs-gpu-v14</b> and <b>v14.1</b> swap in integer models healed for an int8 head (v14.1 with the full vocabulary); the <b>sliding window</b> rows run v5 with an exact window and 4 attention sinks (<a href=\"#sink-notes\">notes</a>). Minification changes only PairLogsLong; the other CPU rows code the stored JSON.",
         "<b>Speculative unzip rows</b> add n-gram drafts of up to 8 tokens verified per unzip step (<a href=\"#sec-3-3\">Sec. 3.3</a>), "
         "measured on the stored JSON against the plain run of the same job; that speed-up is applied to the v1 row above (bytes and zip "
         "unchanged). Shown only where speculation was faster for some part (&ldquo;off&rdquo; elsewhere). " + spec_sentence(),
@@ -1422,7 +1483,7 @@ def table():
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True))
+            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True))
     return html, S
 
 
