@@ -139,6 +139,53 @@
     "32768/int8_gb70k": 1.067
    }
   },
+  "l14s": {
+   "layers": 14,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14s/merged",
+   "vs_v141": {
+    "agent": [
+     4.2,
+     2.79
+    ],
+    "syslog": [
+     2.19,
+     2.09
+    ],
+    "code": [
+     8.82,
+     8.62
+    ],
+    "json": [
+     2.37,
+     2.24
+    ],
+    "fineweb_val": [
+     5.32,
+     5.3
+    ],
+    "code2": [
+     10.48,
+     10.78
+    ],
+    "multiling_val": [
+     5.56,
+     5.6
+    ],
+    "zenwik8": [
+     7.84,
+     7.68
+    ],
+    "zpairlogs_long": [
+     4.19,
+     4.6
+    ]
+   },
+   "loghub_mean_pct": 3.35,
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.184,
+    "32768/int8_gb70k": 1.067
+   }
+  },
   "l14x": {
    "layers": 14,
    "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14x/merged",
@@ -586,6 +633,20 @@
    "n": 1,
    "passes": true
   },
+  "l14x@8192": {
+   "ratio": -7.32,
+   "zip_s": -19.19,
+   "unzip_s": -18.51,
+   "n": 1,
+   "passes": true
+  },
+  "l14x@32768": {
+   "ratio": 2.54,
+   "zip_s": -43.89,
+   "unzip_s": -40.12,
+   "n": 2,
+   "passes": true
+  },
   "l16-s2000@8192": {
    "ratio": -5.84,
    "zip_s": -13.6,
@@ -641,6 +702,74 @@
    "unzip_s": -6.44,
    "n": 1,
    "passes": true
+  }
+ },
+ "splice_damage_B": {
+  "v141": {
+   "agent@8192": {
+    "extra_bits_per_hole": 7.868,
+    "bpb_gb": 0.41494,
+    "bpb_orig": 0.4686
+   },
+   "agent@32768": {
+    "extra_bits_per_hole": 5.342,
+    "bpb_gb": 0.38171,
+    "bpb_orig": 0.4057
+   },
+   "syslog@8192": {
+    "extra_bits_per_hole": 8.859,
+    "bpb_gb": 0.4068,
+    "bpb_orig": 0.46726
+   },
+   "syslog@32768": {
+    "extra_bits_per_hole": 3.359,
+    "bpb_gb": 0.3623,
+    "bpb_orig": 0.3881
+   }
+  },
+  "v15b": {
+   "agent@8192": {
+    "extra_bits_per_hole": 3.28,
+    "bpb_gb": 0.41321,
+    "bpb_orig": 0.46799
+   },
+   "agent@32768": {
+    "extra_bits_per_hole": 2.375,
+    "bpb_gb": 0.3805,
+    "bpb_orig": 0.40504
+   },
+   "syslog@8192": {
+    "extra_bits_per_hole": 4.89,
+    "bpb_gb": 0.40215,
+    "bpb_orig": 0.46699
+   },
+   "syslog@32768": {
+    "extra_bits_per_hole": -0.568,
+    "bpb_gb": 0.35868,
+    "bpb_orig": 0.38785
+   }
+  },
+  "lyr_l14s": {
+   "agent@8192": {
+    "extra_bits_per_hole": 2.933,
+    "bpb_gb": 0.43167,
+    "bpb_orig": 0.48977
+   },
+   "agent@32768": {
+    "extra_bits_per_hole": 0.908,
+    "bpb_gb": 0.39788,
+    "bpb_orig": 0.42416
+   },
+   "syslog@8192": {
+    "extra_bits_per_hole": 4.621,
+    "bpb_gb": 0.41289,
+    "bpb_orig": 0.48094
+   },
+   "syslog@32768": {
+    "extra_bits_per_hole": -0.825,
+    "bpb_gb": 0.36769,
+    "bpb_orig": 0.39856
+   }
   }
  }
 }
