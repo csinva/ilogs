@@ -15,6 +15,8 @@
 # v15b (ilogs-main, launched 2026-12-09 in parallel with the K4 heal): the B probe's arm scaled up, i.e. no K4, rate 1.0, the probe's 16K
 # splice context, plus the trained marker row, 5,000 steps:
 #   K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=5 NAME=v15b_heal STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
+# 14L splice heal (ilogs-main, 2026-12-09; START / TEACHER_MODEL overrides, defaults unchanged): from the 14-layer l14x, teacher v14.1, seed 6, 2,500 steps:
+#   START=$R/lyr_l14x/merged TEACHER_MODEL=$R/v141_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=6 NAME=lyr_l14s STEPS=2500 TIME=01:15:00 bash reports/slurm_scripts/il02_v15_heal.sh
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -30,7 +32,8 @@ NAME=${NAME:-v15_heal}
 SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=${SPLICE_CTX:-65536} TRAIN_MARKER=1${SPLICE_MIN:+ SPLICE_MIN=$SPLICE_MIN}"; [ "${SPLICE:-B}" = none ] && SPL=""
 G=,g=k4; [ "${K4:-1}" = 0 ] && G=""   # K4=0: v14.1's spec (int8 keys everywhere)
 RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands only
-COMMON="MODEL=$R/v141_heal/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
+TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (default the base model)
+COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
     MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL"
