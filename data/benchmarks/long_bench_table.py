@@ -1121,11 +1121,11 @@ def fig_mac_gb():
     for r in D["runs"]:
         if not r.get("hours_per_gb") or not r.get("exact"):
             continue
-        arc = r["container"] == "gb"
+        arc = r["container"].startswith("gb")
         name = r["version"].replace("ilogs-gpu-", "") + (" GB archive" if arc else " per input") + (f", {r['segments']:,}-token segments" if r.get("segments") else "")
         tip = (f"{r['version']} {'GB archive' if arc else 'per-input containers'}: ratio {r['ratio']:.2f}, Mac unzip {r['hours_per_gb']:.1f} h per GB "
                f"({r['steady_tok_s']:,.0f} tokens/s steady, {r.get('slots')} slots, draft depth {r.get('spec')}; measured on 64 MB, exact)")
-        pts.append(dict(label=name, x=r["hours_per_gb"] * 3600, y=r["ratio"], color=C3.get(r["version"], "#666"), tip=tip,
+        pts.append(dict(label=f"{name}, {r['hours_per_gb']:.1f} h", x=r["hours_per_gb"] * 3600, y=r["ratio"], color=C3.get(r["version"], "#666"), tip=tip,
                         marker="star" if arc else None))
     if not pts:
         return ""
