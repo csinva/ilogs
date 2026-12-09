@@ -755,6 +755,95 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
 }
 
+kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
+                    device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
+                    device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                    device const uchar* Mvc [[buffer(9)]],
+                    uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                    uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[256];
+    threadgroup ushort P[2][1024];
+    threadgroup long red[8];
+    threadgroup float Vs[16 * 128];                        // 16 keys of V (int8 values as float)
+    threadgroup float Ah[8 * 16], Al[8 * 16];              // P high / low 6 bits, rows 0, 1 (heads), rows 2..7 zero
+    threadgroup float Ot[2][8 * 128];                      // tile results (high, low)
+    const long C = prm[7], chunk = prm[8];
+    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2];
+    const long b = rslot[r], p = rpos[r];
+    const long n = ring ? nslot : lmin(p + 1, nslot);
+    const long kb = c * chunk, ke = lmin(n, kb + chunk);
+    const int NEG = -2147483647 - 1;
+    long sh0, sh1;
+    load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
+    long M0 = -(1L << 62), M1 = -(1L << 62);
+    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
+    const bool v4l = prm[12] != 0;
+    device const char* V = Vc + (b * 8 + j) * nslot * (v4l ? 64 : 128);
+    device const uchar* MV = Mvc + (b * 8 + j) * nslot * 4;
+    device const int* Sr = S + (r * 8 + j) * 2 * nslot;
+    long lsum0 = 0, lsum1 = 0;
+    long acc = 0;                                          // thread: head g, column dcol
+    const int g = tid >> 7, dcol = tid & 127;
+    const int pg = tid >> 7, cq = (tid >> 2) & 31, kq = tid & 3;
+    for (long k0 = kb; k0 < ke; k0 += 1024) {
+        const long nb = lmin(1024L, ke - k0);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for (long k = tid; k < nb; k += 256) {
+            for (int gg = 0; gg < 2; gg++) {
+                const int sv = Sr[gg * nslot + k0 + k];
+                int p_ = 0;
+                if (sv != NEG) {
+                    const long shg = gg ? sh1 : sh0, df = (gg ? M1 : M0) - (long)sv;
+                    const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
+                    const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                }
+                P[gg][k] = (ushort)p_;
+                if (gg) lsum1 += p_; else lsum0 += p_;
+            }
+        }
+        // P . V on the matrix units: P = 64 Ph + Pl (6 bits each), fp32 tiles of integer values; per chunk of <= 1024 keys
+        // |sum| <= 63 * 127 * 1024 < 2^24: exact. simdgroup sg owns columns 16 sg .. 16 sg + 15 (two 8x8 tiles).
+        simdgroup_float8x8 ch0 = simdgroup_float8x8(0), ch1 = simdgroup_float8x8(0), cl0 = simdgroup_float8x8(0), cl1 = simdgroup_float8x8(0);
+        for (long s0 = 0; s0 < nb; s0 += 16) {
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for (int i = (int)tid; i < 16 * 32; i += 256) {
+                const int kr = i >> 5, c4 = i & 31;
+                const long k = s0 + kr;
+                const char4 v = k < nb ? *(device const char4*)(V + (k0 + k) * 128 + 4 * c4) : char4(0);
+                Vs[kr * 128 + 4 * c4] = (float)v.x; Vs[kr * 128 + 4 * c4 + 1] = (float)v.y;
+                Vs[kr * 128 + 4 * c4 + 2] = (float)v.z; Vs[kr * 128 + 4 * c4 + 3] = (float)v.w;
+            }
+            if (tid < 128) {
+                const int row = (int)tid >> 4, col = (int)tid & 15;
+                const long k = s0 + col;
+                const int pv = (row < 2 && k < nb) ? (int)P[row][k] : 0;
+                Ah[row * 16 + col] = (float)(pv >> 6); Al[row * 16 + col] = (float)(pv & 63);
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for (int kk = 0; kk < 16; kk += 8) {
+                simdgroup_float8x8 ah, al, b0, b1;
+                simdgroup_load(ah, Ah + kk, 16); simdgroup_load(al, Al + kk, 16);
+                simdgroup_load(b0, Vs + kk * 128 + sg * 16, 128); simdgroup_load(b1, Vs + kk * 128 + sg * 16 + 8, 128);
+                simdgroup_multiply_accumulate(ch0, ah, b0, ch0); simdgroup_multiply_accumulate(ch1, ah, b1, ch1);
+                simdgroup_multiply_accumulate(cl0, al, b0, cl0); simdgroup_multiply_accumulate(cl1, al, b1, cl1);
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        simdgroup_store(ch0, Ot[0] + sg * 16, 128); simdgroup_store(ch1, Ot[0] + sg * 16 + 8, 128);
+        simdgroup_store(cl0, Ot[1] + sg * 16, 128); simdgroup_store(cl1, Ot[1] + sg * 16 + 8, 128);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        acc += (long)Ot[0][g * 128 + dcol] * 64 + (long)Ot[1][g * 128 + dcol];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long l0 = tg_sum<256>(lsum0, red, sg, ln);
+    const long l1 = tg_sum<256>(lsum1, red, sg, ln);
+    Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
+    if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
+}
+
 kernel void attn_s3(device const long* Ap [[buffer(0)]], device const long* Lp [[buffer(1)]], device long* O [[buffer(2)]],
                     device const long* prm [[buffer(3)]], device const long* ev [[buffer(4)]], device float* X [[buffer(5)]],
                     device half* X16 [[buffer(6)]], device long* rs [[buffer(7)]], device long* rs0 [[buffer(8)]],
@@ -843,6 +932,7 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
+MMA_PV = int(os.environ.get("IV_MMA", "0"))          # split-K P.V on the matrix units (exact fp32 tiles of 6-bit P halves)
 V4_PROTO = int(os.environ.get("IV_V4", "0"))         # V4 PROTOTYPE for timing (global layers' V in 4 bits; no spec, not exact)
 GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))  # int8 GEMV up to this many rows (0: off; B=1 -8%, slower from B=4)
 SPLIT_CHUNK = int(os.environ.get("IV_SPLIT_CHUNK", 2048))
@@ -1128,7 +1218,7 @@ class IV2Metal:
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
                 L.attn_s1(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],
                           threads=R * 8 * C * 256, group_size=256)
-                L.attn_s2(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * 8 * C * 256, group_size=256)
+                (L.attn_s2m if MMA_PV and not cache.v4[l] else L.attn_s2)(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * 8 * C * 256, group_size=256)
                 L.attn_s3(Ap, Lp, O, pr, p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
             if not fa[0]:
                 L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
