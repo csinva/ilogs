@@ -1496,6 +1496,9 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
+    const bool SPK = (prm[12] & 4) != 0;               // P.V over the pass's keys with a nonzero P only (exact: zero terms dropped)
+    threadgroup ushort kl[256];
+    threadgroup uint kc[8];
     long sh[1][2], M[1][2], pmx = -1;
     for (int t = 0; t < 1; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1520,6 +1523,7 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
     for (long k0 = kb; k0 < ke; k0 += 256) {
         const long nb = lmin(256L, ke - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        bool alv = false;
         if ((long)tid < nb) {
             for (int h = 0; h < 2; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
@@ -1535,9 +1539,21 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
                 }
                 P[h][tid] = (ushort)p_;
                 lsum[h] += p_;
+                alv = alv || p_ != 0;
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        long kt = nb;                                      // keys in the P.V loop: all, or the compacted list kl[0 .. kt)
+        if (SPK) {
+            const uint pre = simd_prefix_exclusive_sum((uint)alv), tot = simd_sum((uint)alv);
+            if (ln == 0) kc[sg] = tot;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint off = 0, all = 0;
+            for (uint u = 0; u < 8; u++) { off += u < sg ? kc[u] : 0u; all += kc[u]; }
+            if (alv) kl[off + pre] = (ushort)tid;
+            kt = (long)all;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
         if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
@@ -1550,7 +1566,8 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
             }
             for (int h = 0; h < 2; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
         } else {
-        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+        for (long i = 2 * sg + (ln >> 4); i < kt; i += 16) {
+            const long k = SPK ? (long)kl[i] : i;
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 2; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
@@ -1672,6 +1689,9 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
+    const bool SPK = (prm[12] & 4) != 0;               // P.V over the pass's keys with a nonzero P only (exact: zero terms dropped)
+    threadgroup ushort kl[256];
+    threadgroup uint kc[8];
     long sh[2][2], M[2][2], pmx = -1;
     for (int t = 0; t < 2; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1696,6 +1716,7 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
     for (long k0 = kb; k0 < ke; k0 += 256) {
         const long nb = lmin(256L, ke - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        bool alv = false;
         if ((long)tid < nb) {
             for (int h = 0; h < 4; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
@@ -1711,9 +1732,21 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
                 }
                 P[h][tid] = (ushort)p_;
                 lsum[h] += p_;
+                alv = alv || p_ != 0;
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        long kt = nb;                                      // keys in the P.V loop: all, or the compacted list kl[0 .. kt)
+        if (SPK) {
+            const uint pre = simd_prefix_exclusive_sum((uint)alv), tot = simd_sum((uint)alv);
+            if (ln == 0) kc[sg] = tot;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint off = 0, all = 0;
+            for (uint u = 0; u < 8; u++) { off += u < sg ? kc[u] : 0u; all += kc[u]; }
+            if (alv) kl[off + pre] = (ushort)tid;
+            kt = (long)all;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
         if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
@@ -1726,7 +1759,8 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
             }
             for (int h = 0; h < 4; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
         } else {
-        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+        for (long i = 2 * sg + (ln >> 4); i < kt; i += 16) {
+            const long k = SPK ? (long)kl[i] : i;
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 4; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
@@ -1848,6 +1882,9 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
+    const bool SPK = (prm[12] & 4) != 0;               // P.V over the pass's keys with a nonzero P only (exact: zero terms dropped)
+    threadgroup ushort kl[256];
+    threadgroup uint kc[8];
     long sh[3][2], M[3][2], pmx = -1;
     for (int t = 0; t < 3; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1872,6 +1909,7 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
     for (long k0 = kb; k0 < ke; k0 += 256) {
         const long nb = lmin(256L, ke - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        bool alv = false;
         if ((long)tid < nb) {
             for (int h = 0; h < 6; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
@@ -1887,9 +1925,21 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
                 }
                 P[h][tid] = (ushort)p_;
                 lsum[h] += p_;
+                alv = alv || p_ != 0;
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        long kt = nb;                                      // keys in the P.V loop: all, or the compacted list kl[0 .. kt)
+        if (SPK) {
+            const uint pre = simd_prefix_exclusive_sum((uint)alv), tot = simd_sum((uint)alv);
+            if (ln == 0) kc[sg] = tot;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint off = 0, all = 0;
+            for (uint u = 0; u < 8; u++) { off += u < sg ? kc[u] : 0u; all += kc[u]; }
+            if (alv) kl[off + pre] = (ushort)tid;
+            kt = (long)all;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
         if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
@@ -1902,7 +1952,8 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
             }
             for (int h = 0; h < 6; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
         } else {
-        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+        for (long i = 2 * sg + (ln >> 4); i < kt; i += 16) {
+            const long k = SPK ? (long)kl[i] : i;
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 6; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
@@ -2024,6 +2075,9 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
+    const bool SPK = (prm[12] & 4) != 0;               // P.V over the pass's keys with a nonzero P only (exact: zero terms dropped)
+    threadgroup ushort kl[256];
+    threadgroup uint kc[8];
     long sh[4][2], M[4][2], pmx = -1;
     for (int t = 0; t < 4; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -2048,6 +2102,7 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
     for (long k0 = kb; k0 < ke; k0 += 256) {
         const long nb = lmin(256L, ke - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        bool alv = false;
         if ((long)tid < nb) {
             for (int h = 0; h < 8; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
@@ -2063,9 +2118,21 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
                 }
                 P[h][tid] = (ushort)p_;
                 lsum[h] += p_;
+                alv = alv || p_ != 0;
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        long kt = nb;                                      // keys in the P.V loop: all, or the compacted list kl[0 .. kt)
+        if (SPK) {
+            const uint pre = simd_prefix_exclusive_sum((uint)alv), tot = simd_sum((uint)alv);
+            if (ln == 0) kc[sg] = tot;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint off = 0, all = 0;
+            for (uint u = 0; u < 8; u++) { off += u < sg ? kc[u] : 0u; all += kc[u]; }
+            if (alv) kl[off + pre] = (ushort)tid;
+            kt = (long)all;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
         if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
@@ -2078,7 +2145,8 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
             }
             for (int h = 0; h < 8; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
         } else {
-        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+        for (long i = 2 * sg + (ln >> 4); i < kt; i += 16) {
+            const long k = SPK ? (long)kl[i] : i;
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 8; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
@@ -2194,6 +2262,7 @@ SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention abov
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
 GF32 = int(os.environ.get("IV_GF32", "0"))             # grouped attention on fp32 FMAs (exact: sums < 2^24 per flush)
+SPARSE = int(os.environ.get("IV_SPARSE", "0"))         # s2g: P.V over the keys with a nonzero P only (exact)
 P32 = int(os.environ.get("IV_P32", "0"))               # grouped s2: integer exp weights in 32 bits (same integers)
 GROUP = int(os.environ.get("IV_GROUP", "1"))           # grouped split-K attention: a slot's verify rows share one threadgroup
 GORD = int(os.environ.get("IV_GORD", "1"))             # split-K launch order: row fastest, so a slot's draft rows share K / V blocks in cache
@@ -2524,11 +2593,11 @@ class IV2Metal:
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
                 if grp is not None:
                     for nr, gg0, ggn, G in grp:
-                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32, GORD, G), dev)
+                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G), dev)
                         if ABL != "s1g": getattr(L, f"attn_s1g_{nr}")(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pg, cache.M[l], cache.Ek[l],
                                                                      gg0, ggn, threads=G * 8 * C * 256, group_size=256)
                     for nr, gg0, ggn, G in grp:
-                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32, GORD, G), dev)
+                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G), dev)
                         if ABL != "s2g": getattr(L, f"attn_s2g_{nr}")(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pg, gg0, ggn,
                                                                      threads=G * 8 * C * 256, group_size=256)
                 elif ABL != "s1": (L.attn_s1w if WIDE_S else L.attn_s1)(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],

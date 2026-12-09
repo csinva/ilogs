@@ -15,5 +15,5 @@ export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHI
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname) main $(git -C $LC rev-parse --short HEAD)"
 COM="--base ilogs-gpu-v14.1"
-$LC/.venv/bin/python $X/xplat/iv2_make_gb.py --set clp_logs --mb 8 --marker 151669 --no-vmask --out $O/v141_gbmk_clp8 2>&1 | grep -vE "Token indices|^\s*$" | tail -4
+$LC/.venv/bin/python $X/xplat/iv2_make_gb.py --set agenttrove --mb 2 --marker 151669 --out $O/v141_gbmk_at2 2>&1 | grep -vE "Token indices|^\s*$" | tail -4
 echo "end $(TZ=America/New_York date)"
