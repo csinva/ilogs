@@ -92,8 +92,8 @@ def summary():
 
 
 def section(n0, plan_html=""):
-    """HTML of Sec. 10.5; tables n0 .. n0 + 4."""
-    tp, tg, t14, ten, tdm = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4
+    """HTML of Sec. 10.5; tables n0 .. n0 + 5."""
+    tp, tg, t14, ten, tdm, tar = n0, n0 + 1, n0 + 2, n0 + 3, n0 + 4, n0 + 5
     return f"""<h3 id=sec-10-5>10.5 The v14 engine, and a plan for v16: a header per GB</h3>
 <p><b>The int-v3 engine.</b> v14&rsquo;s integer format (int-v3) runs on a new CUDA engine (ilogs/engine_intv3.py): the LM head is
 one int8 dot (1.15 ms per 2,048 rows against 4.0 ms for v13&rsquo;s int16 head), norms and attention outputs use static
@@ -122,7 +122,9 @@ vector matches on CPU, MPS and Metal), where the larger head costs 2-4% per step
 {ENGINE2.format(t=ten)}
 {tab_engine(ten)}
 {DEDUP.format(t=tdm)}
-{tab_damage(tdm)}"""
+{tab_damage(tdm)}
+{ARCHIVE.format(t=tar)}
+{tab_archive(tar)}"""
 
 
 PLAN = """<p><b>Plan.</b> Drafted with Fable in two rounds (design, then a revision on these numbers). Three findings set it. (1)
@@ -323,3 +325,52 @@ was exact but slower (live-block list +4%, int16 scratch +9 to +14%, windowed re
 written and read back within microseconds and most likely served from the 50 MB L2, so the HBM cost is K and V, which only a new format
 (4-bit keys and values, v15) can cut. The host is not the gap either: reading the done flags one chunk late made unzip 2-3% slower, and
 the MacBook session measured host time at under 2% of a step.</p>"""
+
+
+ARCHIVE = """<p><b>ilogs-gpu-v15: one archive per chunk.</b> v15 keeps v14.1&rsquo;s model and coder and puts the inputs of a chunk (up to
+1 GB) into one archive (ilogs/gb_archive.py): one dedup parse over the chunk&rsquo;s whole token stream finds copies of 64 or more
+tokens from anywhere earlier in the chunk (192 or more within 32K tokens, where the model predicts repeats well), the rest of each
+input is coded as in v14.1 without its own dedup, and the decoder expands the copies after all inputs are decoded, so no input waits
+on another. The header holds the copy list (LZMA columns, about 4% of the output). On 64 MB it improves the ratio by 10% on
+AgentTrove and 23% on SWE-smith, and both zip and unzip get faster because the LLM codes 1.5-2x fewer tokens (<a href="#tab-{t}">Table {t}</a>).
+An exact active-vocabulary mask in the header (ids absent from the chunk get the lowest logit in the integer head, so their CDF
+weight is the 2-unit floor) is under test: a float probe puts its gain at 0.5-0.7% on agent traces and 5.7% on system logs.</p>"""
+
+
+def tab_archive(n):
+    p = B / "v15_gb" / "bench.jsonl"
+    if not p.exists():
+        return ""
+    rows = {}
+    for line in open(p):
+        r = json.loads(line)
+        rows[(r["set"], r["mb"], r["arm"])] = r  # latest run of each arm
+    names = dict(SETS)
+    body, gm = "", []
+    for (gs, mb, arm), r in sorted(rows.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] != "per-input", kv[0][2])):
+        base = rows.get((gs, mb, "per-input"))
+        if arm == "per-input":
+            body += (f"<tr class=ref><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>per input (v14.1)</td>"
+                     f"<td>{r['ratio']:.2f}</td><td>{r['zip_s']:.0f}</td><td>{r['unzip_s']:.0f}</td><td></td><td></td><td>{'yes' if r['roundtrip'] else 'NO'}</td></tr>")
+            continue
+        st = r.get("stats", {})
+        same = base is not None and base.get("job") == r.get("job")
+        dz = f" {_dd(r['zip_s'], base['zip_s'], higher=False)}" if same else ""
+        du = f" {_dd(r['unzip_s'], base['unzip_s'], higher=False)}" if same else ""
+        res = f"{100 * st['residual'] / st['tokens']:.0f}%" if st.get("tokens") else ""
+        lab = arm.replace("gb", "GB archive, copies ").replace("/bits", ", kept if over ").replace("/nomask", ", no vocab mask")
+        if "/bits" in arm:
+            lab += " bits"
+        if base:
+            gm.append(r["ratio"] / base["ratio"])
+        body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"
+                 f"<td>{r['ratio']:.2f} {_dd(r['ratio'], base['ratio']) if base else ''}</td><td>{r['zip_s']:.0f}{dz}</td>"
+                 f"<td>{r['unzip_s']:.0f}{du}</td><td>{res}</td><td>{st.get('copies', 0):,}</td><td>{'yes' if r['roundtrip'] else 'NO'}</td></tr>")
+    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> ilogs-gpu-v15&rsquo;s GB archive against v14.1&rsquo;s per-input containers on the '
+            'first MB megabytes of sessions of each 1 GB probe set, one H100 per job. Ratio = input bytes / output bytes; zip and unzip in '
+            'seconds, model load excluded, one run each. Parentheses: change against the shaded per-input row of the same set and size '
+            '(blue = better); time changes are shown only when both ran in the same job. "copies m/n": minimum copy length from anywhere '
+            'in the chunk / within 32K tokens; "tokens left": share of the chunk&rsquo;s tokens the LLM still codes. data/benchmarks/'
+            'gb_archive_bench.py, results/v15_gb/bench.jsonl.</caption><thead><tr><th>set</th><th>MB</th><th>inputs</th><th>container</th>'
+            '<th>ratio</th><th>zip s</th><th>unzip s</th><th>tokens left</th><th>copies</th><th>exact</th></tr></thead>'
+            f'<tbody>{body}</tbody></table>')
