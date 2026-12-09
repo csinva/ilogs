@@ -273,6 +273,14 @@ VERSIONS = {
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.4-l14a-s16k: the fast setting, l14a at 16K segments. Held-out agent GB archive (job 2667676, same job): ratio 24.49
+    # vs v15.4 32K 27.36 (-10.5%) at 64.6K vs 31.5K tok/s steady unzip (2.05x).
+    "ilogs-gpu-v15.4-l14a-s16k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
+                          coder=dict(segment=16384, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l14a/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
+                          minify=True, bench_tag="merged@eng", bench_segment=16384),
 }
 
 
