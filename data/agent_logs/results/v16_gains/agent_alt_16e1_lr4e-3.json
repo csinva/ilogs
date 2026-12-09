@@ -1,0 +1,105 @@
+{
+ "set": "agent",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "int_sha256": "6beb9bdeaa89b1686e64a55241d0ae1a7cee5b588c1440e1bd7d5461f03c8bf4",
+ "source": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "S": 8192,
+ "params": 47104,
+ "gain_names_pattern": "l{i}.G1, l{i}.G2, l{i}.Gq, l{i}.Gk (i < 20), Gf",
+ "split": {
+  "tune": {
+   "files": 105,
+   "bytes": 9792646
+  },
+  "test": {
+   "files": 105,
+   "bytes": 10824633,
+   "segments": 251,
+   "residual_tokens": 2051247,
+   "holes": 2512,
+   "tokens": 2812306
+  }
+ },
+ "note": "bpb = int-CDF bits of the GB-dedup residual test stream (marker fed, copies not charged) / test bytes; sample = first MB of the tune half (files in order, last file cut), MB = 2^20 bytes; GPU-seconds = tuning only (H100, 1 GPU)",
+ "arms": {
+  "allMB_ep1_lr4e-3": {
+   "requested_MB": "all",
+   "sample_MB": 9.339,
+   "capped": false,
+   "sample_bytes": 9792646,
+   "sample_tokens": 2051345,
+   "segments": 251,
+   "epochs": 1,
+   "lr": 0.004,
+   "seed": 0,
+   "tune_seconds": 65.61,
+   "train_bits_per_token": [
+    1.519
+   ],
+   "saturated": 0,
+   "residual_tokens": 2048040,
+   "holes": 3305,
+   "tokens": 2674131,
+   "gpu_seconds_per_MB": 7.03,
+   "delta_absmax": 19775,
+   "delta_nonzero": 41967,
+   "delta_sha256": "f9695b0ed23199ac",
+   "header_bytes": 49235,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 36774,
+   "int8_coarse_shift_max": 8,
+   "saturated_tensors": {},
+   "engine_equals_reference_first_512": true,
+   "bpb": 0.314428,
+   "pct_vs_untuned": -1.436,
+   "score_seconds": 28.2,
+   "pct_by_source": {
+    "distdebug": 0.069,
+    "harvey_glm": -0.887,
+    "openhands_feedback": -1.256,
+    "researcharena": -0.723,
+    "tales_cc": -2.479,
+    "toucan": -1.7,
+    "yasha_cc": -0.511
+   },
+   "bpb_int8": 0.314482,
+   "pct_vs_untuned_int8": -1.42,
+   "score_seconds_int8": 28.0
+  }
+ },
+ "untuned": {
+  "bpb": 0.319011,
+  "bits": 3453176.985332089,
+  "score_seconds": 27.4,
+  "bpb_by_source": {
+   "distdebug": 0.48684,
+   "harvey_glm": 0.55417,
+   "openhands_feedback": 0.17298,
+   "researcharena": 0.39933,
+   "tales_cc": 0.1891,
+   "toucan": 0.37596,
+   "yasha_cc": 0.32341
+  }
+ },
+ "test_sources": {
+  "bytes": {
+   "distdebug": 190885,
+   "harvey_glm": 3234450,
+   "openhands_feedback": 535202,
+   "researcharena": 274747,
+   "tales_cc": 5939165,
+   "toucan": 611190,
+   "yasha_cc": 38994
+  },
+  "in_tune": {
+   "distdebug": true,
+   "harvey_glm": true,
+   "openhands_feedback": true,
+   "researcharena": true,
+   "tales_cc": true,
+   "toucan": true,
+   "yasha_cc": false
+  }
+ }
+}
