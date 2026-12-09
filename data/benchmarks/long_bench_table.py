@@ -149,7 +149,9 @@ SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
 COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"])
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
-FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb"}  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
+FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip"}
+GZRES = Path("data/benchmarks/results/gptzip_estimate")
+COL["gptzip"] = "#8a8a8a"  # the naive gptzip baseline: neutral gray, labelled  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -311,6 +313,11 @@ def figure(S, gpu_only=False):
                                                                           g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
     for k, d in gb_points(V15).items():  # GB archive on Table 1's files (Fig. 2 only)
         per[k] = d
+    for f, lab in ((GZRES / "gpt2_1024.json", "gptzip, GPT-2"), (GZRES / "Qwen3-0.6B-Base_8192.json", "gptzip loop, Qwen3-0.6B-Base")):
+        if f.exists():  # Fig. 1's naive baseline: the original gptzip loop on one H100 (data/benchmarks/gptzip_estimate.py)
+            g = json.load(open(f))
+            for part, v in g["parts"].items():
+                per.setdefault(("gptzip", lab), {})[part] = (v["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"])
     latest = next((v for v in ("v7", "v6", "v5", "v4", "v3") if any(k[0] == v and len(d) == len(PARTS) for k, d in per.items())), "v2")
     for part in PARTS:
         for (pp, sg), g, prec in [(k, v, prec) for tag, prec in SMOLS for k, v in load_model(tag).items()]:
@@ -338,6 +345,7 @@ def figure(S, gpu_only=False):
             "v154l14gb": "ilogs-gpu-v15.4-l14 in its GB archive (v15-l14's model; as v15.4)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
+            "gptzip": "the original gptzip loop on one H100 (one forward per token, no batching; inputs cut into chunks of the model context or 8,192 tokens; estimated from a sample)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     pts = []
@@ -357,7 +365,7 @@ def figure(S, gpu_only=False):
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
         if kind.endswith("gb"):  # GB archive: a star in its version's colour
             pt["marker"] = "star"
-        if not gpu_only and kind not in ("classical", "cpu") and ok:  # GPU dots: no labels, the legend names each colour
+        if not gpu_only and kind not in ("classical", "cpu", "gptzip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind == FIG1_LATEST:  # Fig. 1: the latest version as one line over its segment lengths
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
@@ -412,6 +420,7 @@ def figure(S, gpu_only=False):
     leg += gbleg
     if not gpu_only:  # Fig. 1: its own short legend
         f1 = (("classical compressors, 8 CPU cores", COL["classical"], None),
+              ("naive: the original gptzip loop on one H100 (estimated)", COL["gptzip"], None),
               ("ilogs-gpu-v15.3, per-input containers, one dot per segment length (8,192 to 512 tokens)", COL[FIG1_LATEST], SHAPE.get(FIG1_LATEST)),
               ("ilogs-gpu-v15.4: v15.3 in its GB archive (8,192-token segments; per-GB estimate)", COL["v154gb"], "star"))
         leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
@@ -434,7 +443,12 @@ def figure(S, gpu_only=False):
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, averaged over enwik8 and PairLogsLong ({KB} inputs). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v15.3: its integer '
             '20-layer model on one H100, each input in its own container; ilogs-gpu-v15.4 (star): the same model with the inputs of a part '
-            'in one GB archive (copies, vocabulary bitmap, splice markers). Earlier versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>.</figcaption>'
+            'in one GB archive (copies, vocabulary bitmap, splice markers). Gray: the naive starting point, the original gptzip loop '
+            '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
+            'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
+            '1,024-token chunks, its context limit) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks); estimated from two '
+            'chunks per file (GPT-2) or one chunk of four files per part (Qwen), since its time per token does not depend on how much is coded '
+            '(data/benchmarks/gptzip_estimate.py). Earlier versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>.</figcaption>'
             '<div class=sub>Every round trip passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two '
             'parts&rsquo; geometric means over their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB, log scale. Classical: '
             'the summed time over all inputs divided by the 8 cores. v15.3: model load once plus the measured time per byte scaled to '
