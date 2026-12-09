@@ -7,9 +7,12 @@
 #   STEPS=500 WARMUP=50 NAME=v15_probe TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh     # probe
 #   STEPS=10000 TIME=04:00:00 bash reports/slurm_scripts/il02_v15_heal.sh                         # the heal (launched 2026-12-09): about 2.7 node-hours, merged midpoints every 2,500
 #   (PART=P3 if P4 queues: 1 node)
-# Fallback (c) of ilogs-main, 2026-12-09 (prepared, NOT launched; it waits for the decision on the final of the run above): splice rate 0.5
+# Fallback (c) of ilogs-main, 2026-12-09 (prepared, not launched; a follow-up only if v15b regresses on plain sets): splice rate 0.5
 # and no K4, a fresh seed, from v14.1:
 #   K4=0 SPLICE_RATE=0.5 SEED=5 NAME=v15b_heal STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh      (about 1.35 node-hours)
+# v15b (ilogs-main, launched 2026-12-09 in parallel with the K4 heal): the B probe's arm scaled up, i.e. no K4, rate 1.0, the probe's 16K
+# splice context, plus the trained marker row, 5,000 steps:
+#   K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=5 NAME=v15b_heal STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -22,7 +25,7 @@ NAME=${NAME:-v15_heal}
 # Splice B (ilogs-main, 2026-12-09; ilogs/finetune/splice.py): every eligible long repeat of a training unit is replaced by one input-only
 # marker token (id 151669, label masked), the parse seeing 65,536 tokens of shard context (the GB parse's hole density); the marker's
 # input embedding row trains (qwen3.enable_marker; merged onto the m63 grid). SPLICE=none: the plain K4 heal (the 500-step K4 probe).
-SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=65536 TRAIN_MARKER=1"; [ "${SPLICE:-B}" = none ] && SPL=""
+SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=${SPLICE_CTX:-65536} TRAIN_MARKER=1"; [ "${SPLICE:-B}" = none ] && SPL=""
 G=,g=k4; [ "${K4:-1}" = 0 ] && G=""   # K4=0: v14.1's spec (int8 keys everywhere)
 RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands only
 COMMON="MODEL=$R/v141_heal/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
