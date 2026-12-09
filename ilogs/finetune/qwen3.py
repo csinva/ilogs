@@ -323,6 +323,7 @@ class Layer(nn.Module):
         self.steps = None  # static int8 steps {"x1", "x2", "a", "d": log2 step} of this layer (config "ilogs_static_steps"; QAT n / a / d = s8)
         self.glob = False  # True: a global layer of a local/global hybrid (set_window); QAT g=k4 acts on these only
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
+        self.win = None  # this windowed layer's window when it differs from kernels.WINDOW (set_layer_windows)
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
         self.gate_up = LoRALinear(d, [ff, ff], r, alpha)
@@ -366,8 +367,9 @@ class Layer(nn.Module):
         elif self.attn == "fa4":
             from .kernels import fa4_varlen, fa4_window
             cu, maxlen = mask[:2]
+            wk = dict(window=self.win) if self.window and self.win else {}  # per-layer window (set_layer_windows)
             a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
-                           cu, maxlen, self.hd ** -0.5).view(B, T, self.nh, self.hd)
+                           cu, maxlen, self.hd ** -0.5, **wk).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
             a = flex_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=mask, enable_gqa=True,
                                scale=self.hd ** -0.5).transpose(1, 2)
@@ -497,6 +499,12 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
             m.layers[j].steps = {key: int(v[i]) for key, v in ss.items()}
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
         set_window(m, [g for g in config["ilogs_window"]["global_base_layers"] if g in config["base_layers"]])  # keep= may drop a global layer
+    elif config.get("ilogs_windows"):  # per-layer windows (set_layer_windows): one entry per stored layer, 0 = global
+        ws = [int(w) for w in config["ilogs_windows"]]
+        assert len(ws) == len(m.layers), "ilogs_windows with keep= is not supported"
+        from .kernels import WINDOW
+        set_window(m, [b for b, w in zip(config["base_layers"], ws) if not w])
+        set_layer_windows(m, {i: w for i, w in enumerate(ws) if w and w != WINDOW})
     m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
     m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
@@ -516,8 +524,27 @@ def set_window(m, global_base_layers):
     for layer, b in zip(m.layers, base):
         layer.window = b not in global_base_layers
         layer.glob = not layer.window
+        layer.win = None  # per-layer windows are set after this (set_layer_windows)
+    m.config.pop("ilogs_windows", None)
     m.config["ilogs_window"] = dict(window=WINDOW, sinks=SINKS, global_base_layers=sorted(global_base_layers),
                                     windowed_layers=[i for i, layer in enumerate(m.layers) if layer.window])
+
+
+def set_layer_windows(m, windows):
+    """Per-layer windows on a local/global hybrid (after set_window): windows {stored layer index: W}, each a windowed layer
+    that gets W keys (query included) plus the same SINKS sinks instead of kernels.WINDOW (kernels.fa4_window(window=W)).
+    The config then carries "ilogs_windows" (one entry per stored layer: W, 0 = global; what engine.layer_windows and
+    intv3_ref build read) instead of "ilogs_window". Empty windows: no change."""
+    from .kernels import WINDOW
+    if not windows:
+        return
+    for i, w in windows.items():
+        assert m.layers[i].window, f"layer {i} is not windowed"
+        assert 4 < int(w) <= 1 << 20, w
+        m.layers[i].win = None if int(w) == WINDOW else int(w)
+    if any(layer.win for layer in m.layers):  # all kernels.WINDOW: the config keeps its uniform "ilogs_window"
+        m.config["ilogs_windows"] = [0 if not layer.window else (layer.win or WINDOW) for layer in m.layers]
+        m.config.pop("ilogs_window", None)
 
 
 def merge_and_save(m, src_dir, out_dir):
@@ -587,6 +614,9 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_kept_layers"] = m.config.get("base_layers", m.config["kept_layers"])
     if m.config.get("ilogs_window"):
         cfg["ilogs_window"] = m.config["ilogs_window"]
+    if m.config.get("ilogs_windows"):  # per-layer windows (set_layer_windows) replace the uniform "ilogs_window"
+        cfg["ilogs_windows"] = m.config["ilogs_windows"]
+        cfg.pop("ilogs_window", None)
     if m.config.get("ilogs_kv_heads"):  # per-layer KV heads (k_proj / v_proj of layer i have ilogs_kv_heads[i] * head_dim rows); the engine reads it
         cfg["ilogs_kv_heads"] = [layer.nkv for layer in m.layers]
     else:

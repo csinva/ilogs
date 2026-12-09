@@ -156,6 +156,8 @@ def main():
     ap.add_argument("--general-kd-alpha", type=float, default=None, help="--kd-alpha of the general-text rows (default: --kd-alpha)")
     ap.add_argument("--long-eval", action="store_true", help="also evaluate enwik8 and PairLogsLong at S = 32,768, with bits per token "
                     "by position bucket (needs B x T >= 32,769)")
+    ap.add_argument("--layer-windows", default=None, help="per-layer windows, stored layer indices: 'I,J,...:W[;I,...:W]' (e.g. "
+                    "0,2,3,4,5,7,9,10:512); each must be a windowed layer; qwen3.set_layer_windows (config ilogs_windows)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
                     "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
     ap.add_argument("--splice-ctx", type=int, default=16384, help="tokens of the unit's shard before it that the splice parse sees (splice.CTX; "
@@ -345,6 +347,10 @@ def main():
     if a.window_global:
         from ilogs.finetune.qwen3 import set_window
         set_window(model, [int(x) for x in a.window_global.split(",")])
+    if a.layer_windows:  # per-layer windows on top of the hybrid (the model's own or --window-global's)
+        from ilogs.finetune.qwen3 import set_layer_windows
+        set_layer_windows(model, {int(i): int(w) for grp in a.layer_windows.split(";") for i in grp.split(":")[0].split(",") for w in [grp.split(":")[1]]})
+        emit(dict(event="layer_windows", windows=model.config["ilogs_windows"]))
     if a.stride:
         assert a.attn == "fa4", "--stride needs --attn fa4"
         model.stride, model.stride_near = a.stride, a.stride_near

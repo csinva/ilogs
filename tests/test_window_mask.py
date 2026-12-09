@@ -39,14 +39,14 @@ def test_rule_counts():
     assert m[2000, 2000] and m[2000, 977] and not m[2000, 976] and m[2000, 3] and not m[2000, 4] and not m[2000, 2001]
 
 
-def _dense_attention(q, k, v, lens, scale):
+def _dense_attention(q, k, v, lens, scale, window=1024):
     """Float64 masked softmax attention per unit with the dense reference mask; q [N, H, D], k / v [N, Hkv, D]."""
     out, a = [], 0
     g = q.shape[1] // k.shape[1]
     for n in lens:
         qq, kk, vv = q[a:a + n].transpose(0, 1), k[a:a + n].transpose(0, 1).repeat_interleave(g, 0), v[a:a + n].transpose(0, 1).repeat_interleave(g, 0)
         s = qq @ kk.transpose(1, 2) * scale
-        s = s.masked_fill(~torch.from_numpy(dense_mask(n)).to(s.device), float("-inf"))
+        s = s.masked_fill(~torch.from_numpy(dense_mask(n, window)).to(s.device), float("-inf"))
         out.append((torch.softmax(s, -1) @ vv).transpose(0, 1))
         a += n
     return torch.cat(out)
@@ -83,6 +83,33 @@ def test_kernel_matches_dense_reference(lens):
     for a, b in zip(gout, gref):
         rel = (a.double() - b).norm().item() / b.norm().item()
         assert rel < 0.03, rel
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="FlashAttention 4 kernel needs a GPU")
+@pytest.mark.parametrize("window", [256, 512])
+def test_kernel_other_window(window):
+    """Per-layer windows (qwen3.set_layer_windows): fa4_window(..., window=W), forward and gradients, against the dense rule with W;
+    a layer with W and a layer with 1,024 in the same step keep separate masks and block lists."""
+    from ilogs.finetune.kernels import fa4_window
+    torch.manual_seed(1)
+    lens = [1, 200, window, window + 1, window + 5, 1024, 1500, 3000]
+    N, H, HKV, D = sum(lens), 4, 2, 64
+    dev = torch.device("cuda")
+    q, k, v = (torch.randn(N, h, D, device=dev, dtype=torch.float64) for h in (H, HKV, HKV))
+    q, k = 3 * torch.nn.functional.normalize(q, dim=-1), 3 * torch.nn.functional.normalize(k, dim=-1)
+    cu = np.concatenate([[0], np.cumsum(lens)])
+    cu = torch.tensor(np.concatenate([cu, [N] * (16 - len(cu))]), dtype=torch.int32, device=dev)
+    qb, kb, vb = (x.to(torch.bfloat16).requires_grad_() for x in (q, k, v))
+    qd, kd, vd = (x.detach().double().requires_grad_() for x in (qb, kb, vb))
+    w = torch.randn(N, H, D, device=dev, dtype=torch.float64)
+    for W in (window, 1024, window):  # alternate: the caches are per window
+        ref = _dense_attention(qd, kd, vd, lens, 1.0, W)
+        out = fa4_window(qb, kb, vb, cu, 8193, 1.0, window=W)
+        assert (out.double() - ref).abs().max().item() < 0.03
+        gref = torch.autograd.grad((ref * w).sum(), (qd, kd, vd))
+        gout = torch.autograd.grad((out.double() * w).sum(), (qb, kb, vb))
+        for a, b in zip(gout, gref):
+            assert (a.double() - b).norm().item() / b.norm().item() < 0.03
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="FlashAttention 4 kernel needs a GPU")

@@ -142,6 +142,9 @@ class IntV3(IntV2):
                                         n2=[int(v) for v in f.get_tensor(p + "n2")], sa=int(f.get_tensor(p + "sa")[0]), sd=int(f.get_tensor(p + "sd")[0])))
         w = self.meta.get("window") or None
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(self.meta["layers"])]
+        ws = self.meta.get("windows")  # per-layer windows (config "ilogs_windows": W per layer, 0 = global; qwen3.set_layer_windows)
+        if ws:
+            self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
 
     @staticmethod
     def one(x):
@@ -360,7 +363,8 @@ def build(a):
     sha_f = src / "model.safetensors.sha256"
     meta = dict(format=FORMAT, source=str(src), source_sha256=sha_f.read_text().split()[0] if sha_f.exists() else file_sha256(src / "model.safetensors"),
                 vocab=V, vocab_rows=int(hw.shape[0]), emb_log2step=E, embedding=how, q=qfmt, layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=window,
-                **(dict(window_rule=WINDOW_RULE) if window else {}), static=static, static_log2=steps if any(static.values()) else None,
+                **(dict(window_rule=WINDOW_RULE) if window or cfg.get("ilogs_windows") else {}),
+                **(dict(windows=[int(x) for x in cfg["ilogs_windows"]], window_sinks=4) if cfg.get("ilogs_windows") else {}), static=static, static_log2=steps if any(static.values()) else None,
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
@@ -397,12 +401,12 @@ def vector(a):
     text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()[:60000]
     t = tok(text, add_special_tokens=False)["input_ids"]
     short = [[eos] + t[i * 95:(i + 1) * 95] for i in range(3)]
-    n = (meta["window"]["window"] if meta.get("window") else 1024) + 512
+    n = (meta["window"]["window"] if meta.get("window") else max(meta.get("windows") or [1024])) + 512
     long = [[eos] + t[:n - 1]]
     vec = dict(model=a.model, model_sha256=file_sha256(a.model), format=meta["format"], source=meta["source"], embedding=meta["embedding"],
                **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
                emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
-               window_rule=meta.get("window_rule"), static=meta["static"], static_log2=meta["static_log2"], SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
+               window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}), static=meta["static"], static_log2=meta["static_log2"], SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
                note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
                     "[rows * T, vocab] (Q.10, the padding rows left out); bounds = sha256 of int64 [2, rows * T] (lo, hi) of the next token of the row "
