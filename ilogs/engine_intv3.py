@@ -361,10 +361,10 @@ class IntV3Fast(IntV3):
 class IntV3Engine(IntV3Fast):
     """EngineCoder model for an ilogs-int-v3 file (interface of engine_intv2_coder.IntV2Engine; same fused CDF kernels)."""
 
-    def __init__(self, int_path, slots, max_len, cfg, windows=None, ring_rows=0):
+    def __init__(self, int_path, slots, max_len, cfg, windows=None, ring_rows=0, k4=False):
         win, nsink = layer_windows(cfg, windows, 4)
         rings = ring_sizes(win, int(ring_rows), max_len)
-        super().__init__(int_path, slots, max_len, ring=rings)
+        super().__init__(int_path, slots, max_len, ring=rings, k4=k4)
         assert [w[0] if w else 0 for w in self.win] == list(win), (self.win, win)
         self.windows, self.nsink = list(win), int(nsink)
         self.G, self.NKV = 2, 8

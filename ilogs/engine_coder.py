@@ -38,7 +38,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -74,14 +74,18 @@ class EngineCoder(vc.VllmCoder):
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
             per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
-        self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
+        per_slot = per_pos * sum(lens)
+        if k4 and int_model:  # v15 K4: global layers keep K as 4-bit + 4 int32 scales and 1 int32 exponent per key head
+            nk = cfg["num_key_value_heads"]
+            per_slot = sum((hd // 2 + nk * 20 + hd) * n if n >= self.max_len else per_pos * n for n in lens)
+        self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // per_slot)))
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
             from . import engine_intv2_coder as _IC
             from . import engine_intv3 as _I3
             _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
             self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                          windows=windows, ring_rows=self.ring_rows)
+                          windows=windows, ring_rows=self.ring_rows, **({"k4": True} if k4 else {}))
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -140,6 +144,8 @@ class EngineCoder(vc.VllmCoder):
         self.marker, self._mk = None, None
         if hoist:
             self.config["hoist"] = 1
+        if k4:
+            self.config["k4"] = 1
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
         self._graphs = {}
         self.stats = {}
