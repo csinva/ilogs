@@ -98,6 +98,7 @@ def _set_mask(coder, present):
     return True
 
 
+VMASK_MAX_FRAC = 0.10  # mask only chunks that use at most this share of the vocabulary (CLP logs: 3%, +1.7%)
 VMASK_MIN_TOKENS = 4_000_000  # about 16 MB: the bitmap (3-5 KB after LZMA) cost 5.6% of a 2 MB archive and gains about 1%
 
 
@@ -151,6 +152,8 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     if vmask and hasattr(coder.eng, "head_logits") and len(G) >= VMASK_MIN_TOKENS:
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep]] = True
+    if present is not None and present.sum() > VMASK_MAX_FRAC * len(present):
+        present = None  # agent traces use 22-26% of the ids: the bitmap cost more than it gained (SWE-smith 64 MB -0.37%)
     mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
     mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup

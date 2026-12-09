@@ -181,7 +181,8 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=False),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v15.1: v15 + active-vocabulary mask in the archive header (ids absent from the chunk's residual get the lowest integer logit;
-    # exact). CLP 64 MB: 42.30 -> 43.01 (+1.7%), same speed
+    # exact), written only when the chunk uses at most 10% of the ids and has 4M+ tokens. CLP 64 MB: 42.30 -> 43.01 (+1.7%), same
+    # speed; agent traces (22-26% of the ids) keep v15's bytes (the 10-12 KB bitmap cost more than it gained: SWE-smith -0.37%)
     "ilogs-gpu-v15.1": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",

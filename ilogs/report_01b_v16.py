@@ -334,9 +334,13 @@ input is coded as in v14.1 without its own dedup, and the decoder expands the co
 on another. The header holds the copy list (LZMA columns, about 4% of the output). On 64 MB it improves the ratio by 10% on
 AgentTrove and 23% on SWE-smith, and both zip and unzip get faster because the LLM codes 1.5-2x fewer tokens (<a href="#tab-{t}">Table {t}</a>).
 <b>ilogs-gpu-v15.1</b> adds an exact active-vocabulary mask to the header: a bitmap of the ids that occur in the chunk&rsquo;s
-residual (3.3 KB after LZMA for the 4,443 ids of the CLP logs), and the integer head gives every other id the lowest logit, so its CDF
-weight is the 2-unit floor and the decoder computes the same integers. On the CLP logs it adds 1.7% at the same speed (a float
-probe had estimated 5.7%; agent traces, estimated 0.5-0.7%, are running).</p>"""
+residual, and the integer head gives every other id the lowest logit, so its CDF weight is the 2-unit floor and the decoder computes
+the same integers. On the CLP logs (4,443 ids, 3% of the vocabulary; 3.3 KB bitmap) it adds 1.7% at the same speed. Agent traces
+use 22-26% of the ids, and there the 10-12 KB bitmap costs about as much as it saves (AgentTrove +0.05%, SWE-smith -0.37%), so v15.1
+writes the mask only for chunks of 4M or more tokens that use at most 10% of the ids. Two other changes were measured and not kept.
+Choosing copies by the coder&rsquo;s own bits (a first zip pass without dedup; copies of 64+ tokens always kept, shorter ones kept
+when the model spends over 52 bits on them) gains 2.7% on AgentTrove but loses 1.4% on SWE-smith and makes zip 2.4 times slower.
+A 256 MB chunk of AgentTrove reaches 26.10 against 26.03 for 64 MB, so most of the gain is already there at 64 MB.</p>"""
 
 
 def tab_archive(n):
