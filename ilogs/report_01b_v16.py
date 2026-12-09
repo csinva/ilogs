@@ -115,7 +115,8 @@ attention once copies cover the long range). <a href="#tab-{tg}">Table {tg}</a> 
 than v13, zip 12-16% faster and unzip 3-6% faster except enwik8 and code at 32K (+6.5%, +1%); its files decode bit for bit on the
 MacBook (CPU, MPS and Metal). <b>ilogs-gpu-v14.1</b> restores the full vocabulary (151,669 ids) and adds permissively licensed
 system logs to the heal: every evaluation set is better than v14, v12 and v11 in bits per byte (multilingual 8.7%), the four parts
-here gain 0.02-0.15%, and zip and unzip take 0-3% longer for the larger head.</p>
+here gain 0.02-0.15%, and zip and unzip take 0-3% longer for the larger head. Its files also decode bit for bit on the MacBook (50 of 50 files; the test
+vector matches on CPU, MPS and Metal), where the larger head costs 2-4% per step.</p>
 {tab_v14(t14)}
 {ENGINE}
 {ENGINE2.format(t=ten)}
