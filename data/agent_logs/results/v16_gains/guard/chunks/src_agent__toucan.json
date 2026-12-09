@@ -1,0 +1,72 @@
+{
+ "chunk": "src:agent/toucan",
+ "bytes": 1406490,
+ "units": 46,
+ "sources": {
+  "agent/toucan": 1406490
+ },
+ "split": "alt",
+ "slice_stride": 10,
+ "slice": {
+  "units": 5,
+  "bytes": 182654,
+  "segments": 5,
+  "residual_tokens": 36660,
+  "holes": 46,
+  "tokens": 45452,
+  "sources": [
+   "agent/toucan"
+  ]
+ },
+ "test": {
+  "units": 20,
+  "bytes": 618967,
+  "segments": 14,
+  "residual_tokens": 110917,
+  "holes": 187,
+  "tokens": 146452,
+  "sources": [
+   "agent/toucan"
+  ]
+ },
+ "tune": {
+  "units": 21,
+  "bytes": 604869
+ },
+ "units_sha256": "7e35cd126fa67d03",
+ "lrs": {
+  "0.002": {
+   "tune_seconds": 2.59,
+   "sample_bytes": 604869,
+   "sample_tokens": 104806,
+   "delta_sha256": "8b96079ee566eb5f",
+   "load_seconds": 1.67,
+   "slice": 69568.18478118077,
+   "slice_seconds": 0.47,
+   "test": 232919.79050054564,
+   "test_seconds": 1.42,
+   "slice_pct": -0.1829,
+   "test_pct": -0.2446
+  },
+  "0.004": {
+   "tune_seconds": 2.59,
+   "sample_bytes": 604869,
+   "sample_tokens": 104806,
+   "delta_sha256": "a6f1a9f5ee56c44d",
+   "load_seconds": 1.5,
+   "slice": 69276.05786395317,
+   "slice_seconds": 0.47,
+   "test": 232059.90537132535,
+   "test_seconds": 1.42,
+   "slice_pct": -0.602,
+   "test_pct": -0.6129
+  }
+ },
+ "untuned": {
+  "load_seconds": 0.22,
+  "slice": 69695.62427813027,
+  "slice_seconds": 0.47,
+  "test": 233491.02557417884,
+  "test_seconds": 1.42
+ }
+}

@@ -1,0 +1,109 @@
+{
+ "chunk": "both_cap1",
+ "bytes": 11265207,
+ "units": 183,
+ "sources": {
+  "syslog/cowrie_honeypot": 72461,
+  "syslog/otrf_security": 1048576,
+  "syslog/elastic_examples_logs": 1048576,
+  "syslog/logdx_ci": 582718,
+  "syslog/nezha_rca": 1048576,
+  "syslog/clp_postgresql": 1048576,
+  "syslog/clp_hive": 1048576,
+  "agent/openhands_feedback": 1048576,
+  "agent/yasha_cc": 38994,
+  "agent/toucan": 1048576,
+  "agent/tau2_results": 2767,
+  "agent/harvey_glm": 1048576,
+  "agent/distdebug": 284707,
+  "agent/tales_cc": 1048576,
+  "agent/researcharena": 846376
+ },
+ "split": "alt",
+ "slice_stride": 10,
+ "slice": {
+  "units": 18,
+  "bytes": 1070261,
+  "segments": 44,
+  "residual_tokens": 357156,
+  "holes": 618,
+  "tokens": 434142,
+  "sources": [
+   "agent/harvey_glm",
+   "agent/openhands_feedback",
+   "agent/researcharena",
+   "agent/tales_cc",
+   "agent/toucan",
+   "syslog/clp_hive",
+   "syslog/clp_postgresql",
+   "syslog/cowrie_honeypot",
+   "syslog/elastic_examples_logs",
+   "syslog/logdx_ci",
+   "syslog/nezha_rca",
+   "syslog/otrf_security"
+  ]
+ },
+ "test": {
+  "units": 82,
+  "bytes": 4724970,
+  "segments": 156,
+  "residual_tokens": 1269626,
+  "holes": 2581,
+  "tokens": 1853958,
+  "sources": [
+   "agent/distdebug",
+   "agent/harvey_glm",
+   "agent/openhands_feedback",
+   "agent/researcharena",
+   "agent/tales_cc",
+   "agent/toucan",
+   "syslog/clp_hive",
+   "syslog/clp_postgresql",
+   "syslog/cowrie_honeypot",
+   "syslog/elastic_examples_logs",
+   "syslog/logdx_ci",
+   "syslog/nezha_rca",
+   "syslog/otrf_security"
+  ]
+ },
+ "tune": {
+  "units": 83,
+  "bytes": 5469976
+ },
+ "units_sha256": "538d3d27cef61b5b",
+ "lrs": {
+  "0.002": {
+   "tune_seconds": 38.07,
+   "sample_bytes": 5469976,
+   "sample_tokens": 1531759,
+   "delta_sha256": "65425c90eceb8e26",
+   "load_seconds": 2.28,
+   "slice": 417059.9278017322,
+   "slice_seconds": 4.61,
+   "test": 1281326.5173664687,
+   "test_seconds": 16.41,
+   "slice_pct": -2.564,
+   "test_pct": -1.6452
+  },
+  "0.004": {
+   "tune_seconds": 37.54,
+   "sample_bytes": 5469976,
+   "sample_tokens": 1531759,
+   "delta_sha256": "7e92fc623b0653e2",
+   "load_seconds": 1.5,
+   "slice": 412465.41077513184,
+   "slice_seconds": 4.61,
+   "test": 1274832.2231349025,
+   "test_seconds": 16.41,
+   "slice_pct": -3.6374,
+   "test_pct": -2.1437
+  }
+ },
+ "untuned": {
+  "load_seconds": 0.22,
+  "slice": 428034.5812622919,
+  "slice_seconds": 4.6,
+  "test": 1302760.026903207,
+  "test_seconds": 16.38
+ }
+}

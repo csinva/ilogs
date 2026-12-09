@@ -1,0 +1,81 @@
+{
+ "chunk": "syslog_small_cap1",
+ "bytes": 2752331,
+ "units": 44,
+ "sources": {
+  "syslog/cowrie_honeypot": 72461,
+  "syslog/otrf_security": 1048576,
+  "syslog/elastic_examples_logs": 1048576,
+  "syslog/logdx_ci": 582718
+ },
+ "split": "alt",
+ "slice_stride": 10,
+ "slice": {
+  "units": 4,
+  "bytes": 196739,
+  "segments": 8,
+  "residual_tokens": 57259,
+  "holes": 286,
+  "tokens": 100230,
+  "sources": [
+   "syslog/cowrie_honeypot",
+   "syslog/elastic_examples_logs",
+   "syslog/logdx_ci",
+   "syslog/otrf_security"
+  ]
+ },
+ "test": {
+  "units": 20,
+  "bytes": 1223802,
+  "segments": 42,
+  "residual_tokens": 338558,
+  "holes": 994,
+  "tokens": 564106,
+  "sources": [
+   "syslog/cowrie_honeypot",
+   "syslog/elastic_examples_logs",
+   "syslog/logdx_ci",
+   "syslog/otrf_security"
+  ]
+ },
+ "tune": {
+  "units": 20,
+  "bytes": 1331790
+ },
+ "units_sha256": "3841df644458c93c",
+ "lrs": {
+  "0.002": {
+   "tune_seconds": 9.01,
+   "sample_bytes": 1331790,
+   "sample_tokens": 367574,
+   "delta_sha256": "34801ab53b3dacb8",
+   "load_seconds": 1.62,
+   "slice": 87902.6162297108,
+   "slice_seconds": 0.75,
+   "test": 287227.9766714624,
+   "test_seconds": 4.39,
+   "slice_pct": -1.3053,
+   "test_pct": -1.1858
+  },
+  "0.004": {
+   "tune_seconds": 9.02,
+   "sample_bytes": 1331790,
+   "sample_tokens": 367574,
+   "delta_sha256": "2da4cbb8f698cde5",
+   "load_seconds": 1.67,
+   "slice": 87227.07781716861,
+   "slice_seconds": 0.75,
+   "test": 285280.68889804394,
+   "test_seconds": 4.39,
+   "slice_pct": -2.0638,
+   "test_pct": -1.8557
+  }
+ },
+ "untuned": {
+  "load_seconds": 0.25,
+  "slice": 89065.17425106362,
+  "slice_seconds": 0.75,
+  "test": 290674.77434599766,
+  "test_seconds": 4.38
+ }
+}
