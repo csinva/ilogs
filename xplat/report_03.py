@@ -865,6 +865,7 @@ tokens.</p>
 {at64_html()}
 {gb_html()}
 {v153_html()}
+{pergb_html()}
 """
 
 
@@ -1034,6 +1035,64 @@ Mac tokens / s with model load excluded; inputs equal to the original.</caption>
 <th>markers</th><th>ratio</th><th>zip s</th><th>tokens</th><th>Mac tok/s</th><th>exact</th></tr></thead><tbody>{tr}</tbody></table></div>
 """
 
+
+
+def pergb_html():
+    f = os.path.join(RES, "mac_per_gb_2026-12-09.json")
+    if not os.path.exists(f):
+        return ""
+    runs = json.load(open(f))["runs"]
+    tr = "".join(f"<tr><td>{r['version']}</td><td>{r['container']}</td><td>{r['ratio']:.2f}</td><td>{r['residual_tokens']:,}</td>"
+                 f"<td>{r['steady_tok_s']:,.0f}</td><td>{r['drain_s']:.0f}</td><td>{r['model_load_s']:.1f}</td>"
+                 f"<td><b>{r['hours_per_gb']:.1f}</b></td><td>{ok_mark(r['exact'], r['inputs'])}</td></tr>" for r in runs)
+    rows = {}
+    lf = os.path.join(IV3, "ab", "bw_rows_t77.log")
+    bw = []
+    if os.path.exists(lf):
+        cur = None
+        for line in open(lf):
+            mm = re.match(r"== E=(\d+) B=96 P=(\d+)", line)
+            if mm:
+                cur = (int(mm.group(1)), int(mm.group(2))); continue
+            mm = re.search(r"'ms': ([\d.]+)", line)
+            if mm and cur and cur not in rows:
+                rows[cur] = float(mm.group(1))
+            if "GB/s" in line:
+                bw.append(line.strip())
+    Ps = sorted({p for _, p in rows}); Es = sorted({e for e, _ in rows})
+    rt = "".join(f"<tr><td>{p:,}</td>" + "".join(f"<td>{rows.get((e, p), float('nan')):.1f}</td>" for e in Es) + "</tr>" for p in Ps)
+    return f"""<h3 id=sec-7-6>7.6 Hours per GB on the Mac, and where a step goes</h3>
+<p>One common set for every arm: the first 1,000,000 bytes of each of 64 AgentTrove files, coded on one H100 by
+<code>xplat/iv2_make_gb.py</code> (GB archives) or <code>iv2_make_v12.py</code> (per-input containers), every H100 round trip
+exact, and decoded on the Mac (B = 96, up to 3 drafts, default kernels) with the phase timing of <code>xplat/iv2_unzip.py</code>.
+Hours per GB = residual tokens per input byte &times; 10<sup>9</sup> / the steady rate (every slot busy, until the decode queue
+first empties) plus once per archive the drain, model load, self-check and first step, and copy expansion plus detokenization
+scaled per byte (<code>xplat/mac_per_gb.py</code>, <code>xplat/results/mac_per_gb_2026-12-09.json</code>). The 14-layer v15-l14 is
+the fastest GB arm (<a href=#tab-25>Table 25</a>). The GB archives are slower per token than per-input containers of the same
+model; the two run at the same ms per step over their first 6,000 steps in either order (25.0 to 25.4 ms, mean position 7.9K),
+so the gap is not thermal and builds up later in the decode.</p>
+<div class=wide><table id=tab-25><caption><b>Table 25.</b> Mac unzip of the 64 MB AgentTrove set: ratio = input bytes / archive
+bytes; residual tokens decoded by the model; steady tokens / s; drain seconds after the queue empties; hours per GB as above;
+every input equal to the original.</caption><thead><tr><th>version</th><th>container</th><th>ratio</th><th>tokens</th>
+<th>steady tok/s</th><th>drain s</th><th>load s</th><th>h/GB</th><th>exact</th></tr></thead><tbody>{tr}</tbody></table></div>
+<p>Measured M5 Max bandwidth (<code>xplat/probes/mps_bw.py</code>): {'; '.join(html.escape(b) for b in bw[1:])}. A per-phase profile
+(<code>IV_PROF</code>: a sync after each phase every 4th step; about 0.16 ms of sync per mark subtracted) of v14.1 at mean position
+8K and 1.4 rows per slot splits a 25.2 ms step into attention 12.4 ms (windowed 6.2, which equals streaming the 1K windows
+at 544 GB/s; global 6.3, half the dense byte time thanks to the exact zero-P skip of V), head + CDF 3.9 ms, small per-layer kernels
+3.3 ms, GEMMs 2.0 ms and about 3.5 ms of gaps. Extra verify rows are not cheap on the Mac (<a href=#tab-26>Table 26</a>): eight rows
+per slot cost 4 to 4.5 times one, because the grouped kernels compute every (row, head, key) dot product with integer ALU
+operations and a group holds at most 4 rows. An exact bound-pruning idea (score only the high bits of K, skip keys whose
+upper bound is provably below the P = 0 cutoff) fails on real text: with a 4-bit low plane no key is pruned, with 2 bits
+52 to 89% survive per row against 2 to 21% truly alive (<code>xplat/probes/iv_nibble.py</code>).</p>
+<div class=wide><table id=tab-26><caption><b>Table 26.</b> Mac ms per decode step against verify rows E per slot (B = 96 slots,
+all at one position, random keys so no zero-P skipping; <code>xplat/probes/iv_rows_speed.py</code>, v15b).</caption><thead><tr>
+<th>position</th>{''.join(f'<th>E = {e}</th>' for e in Es)}</tr></thead><tbody>{rt}</tbody></table></div>
+<p>The engine now takes per-layer key / value heads (int-v3 metadata <code>num_key_value_heads</code> as a list: each layer's
+attention kernels are compiled for its head count) and per-layer windows (metadata <code>windows</code>). The real files
+v15g4 (global layers at 4 heads, sha256 a235e954...), v15w512 (the 8 lower windowed layers at 512, 6c0f7231...) and v15c
+(13e90f82...) and l14a (1f785d68...) equal their test vectors on the Linux CPU and on the Mac (MPS prefill, Metal rows mode in
+four kernel settings).</p>
+"""
 
 def v141_html():
     rows = v14_load("v141")
