@@ -233,7 +233,7 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
 @triton.jit
 def _hfill(OUT, ABS, M, NA, N, BM: tl.constexpr, BN: tl.constexpr):
     """Compact head: absent ids ABS[...] get -2^30 (what HASM writes), the same integers as the full head under the mask."""
-    rm = tl.program_id(0) * BM + tl.arange(0, BM)
+    rm = (tl.program_id(0) * BM + tl.arange(0, BM)).to(tl.int64)  # rows x V passes 2^31 at zip's 16K rows
     ra = tl.program_id(1) * BN + tl.arange(0, BN)
     col = tl.load(ABS + ra, mask=ra < NA, other=0).to(tl.int64)
     tl.store(OUT + rm[:, None] * N + col[None, :], tl.full([BM, BN], -(1 << 30), tl.int32), mask=(rm[:, None] < M) & (ra[None, :] < NA))
@@ -381,15 +381,22 @@ class IntV3Fast(IntV3):
                 self._hg_cols = torch.nonzero(vm != 0)[:, 0].to(torch.int32).contiguous()
                 self._hg_abs = torch.nonzero(vm == 0)[:, 0].to(torch.int32).contiguous()
                 self._hg_key = key
+                self._hg_filled = set()  # logits buffers whose absent columns already hold -2^30 for this mask
             cols, ab = self._hg_cols, self._hg_abs
             ntc = triton.cdiv(cols.numel(), BN)
+            if ab.numel():  # absent columns: written once per persistent buffer (_lg_rows), not on every call
+                base = next((b for b in getattr(self, "_lgbufs", []) if b.data_ptr() == y.data_ptr()), None)
+                if base is None:
+                    _hfill[(triton.cdiv(R, 32), triton.cdiv(ab.numel(), 256))](y, ab, R, ab.numel(), V, BM=32, BN=256, num_warps=4)
+                elif base.data_ptr() not in self._hg_filled:
+                    _hfill[(triton.cdiv(base.shape[0], 32), triton.cdiv(ab.numel(), 256))](base, ab, base.shape[0], ab.numel(), V, BM=32, BN=256, num_warps=4)
+                    self._hg_filled.add(base.data_ptr())
             tm = torch.empty(R, ntc, dtype=torch.int32, device=x.device) if tmax else y
             _ihead8[(triton.cdiv(R, BM), ntc)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                                WMAX=int(tmax), num_warps=nw, num_stages=ns, VM=self.hm32, HASM=0,
                                                COLS=cols, NC=cols.numel(), GATHER=1)
-            if ab.numel():
-                _hfill[(triton.cdiv(R, 32), triton.cdiv(ab.numel(), 256))](y, ab, R, ab.numel(), V, BM=32, BN=256, num_warps=4)
             return (y, tm) if tmax else y
+        self._hg_filled = set()  # the full head writes every column: buffers must be refilled under the next mask
         _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                           WMAX=int(tmax), num_warps=nw, num_stages=ns,
                                           VM=vm if vm is not None else self.hm32, HASM=int(vm is not None))

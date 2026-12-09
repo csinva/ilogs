@@ -21,6 +21,14 @@ for frac in (0.066, 0.41):
             E.HGATHER = flag; torch.cuda.synchronize(); t = time.time()
             for _ in range(5): eng.head_logits(x, out=buf, tmax=True)
             torch.cuda.synchronize(); print(f"  frac {frac} R {R} gather={flag}: {(time.time()-t)/5*1e3:.3f} ms")
+        if R <= 2048:  # persistent buffers (_lg_rows): absent columns filled once, then only present columns written
+            E.HGATHER = True; eng._hg_key = None
+            for _ in range(2):
+                x2 = torch.randint(-3000, 3000, (R, 1024), generator=g, dtype=torch.int64).cuda()
+                E.HGATHER = False; r0, s0 = eng.head_logits(x2, out=torch.empty(R, eng.V, dtype=torch.int32, device="cuda"), tmax=True)
+                r0 = r0.clone()
+                E.HGATHER = True; r1, s1 = eng.head_logits(x2, out=E._lg_rows(eng, R, "cuda"), tmax=True)
+                same = same and torch.equal(r0, r1) and torch.equal(s0.amax(-1), s1.amax(-1))
         print("frac", frac, "R", R, "identical", same, flush=True)
         assert same
 print("HEAD CHECK OK")

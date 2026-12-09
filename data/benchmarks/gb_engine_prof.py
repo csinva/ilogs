@@ -46,7 +46,7 @@ torch.cuda.synchronize(); t = time.time()
 with profile(activities=[ProfilerActivity.CUDA]) as pz:
     a = gb_archive.compress_archive(c, x, **A); torch.cuda.synchronize()
 zip_s = time.time() - t
-zev = [(e.name, (getattr(e, "device_time_total", 0) or 0) / 1e6) for e in pz.key_averages()]
+zev = [(e.key, (getattr(e, "device_time_total", 0) or 0) / 1e6) for e in pz.key_averages()]
 st = dict(c.archive_stats)
 t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); unzip_s = time.time() - t
 uev = [(k, v) for k, v in (c.stats.get("prof") or {}).items()]

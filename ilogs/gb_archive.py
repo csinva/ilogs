@@ -91,6 +91,7 @@ def select_by_bits(copies, bits, thr, keep_len=None):
 def _set_mask(coder, present):
     """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active."""
     eng = coder.eng
+    eng._hg_key = None  # the compact head (ILOGS_HGATHER) recomputes its column lists and refills its buffers
     if present is None or not hasattr(eng, "head_logits"):
         eng.vmask = None
         return False
