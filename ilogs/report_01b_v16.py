@@ -11,8 +11,8 @@ from .report_01b_v11 import _dd
 
 B = Path(__file__).resolve().parents[1] / "data" / "benchmarks" / "results"
 SETS = [("agenttrove", "AgentTrove (agent traces)"), ("swe_smith", "SWE-smith (agent traces)"), ("clp_logs", "CLP system logs"),
-        ("heldout_agent", "held-out agent traces"), ("heldout_syslog", "held-out system logs"),
-        ("heldout_syslog_clean", "held-out system logs without template-overlap sources")]
+        ("heldout_agent", "held-out agent"), ("heldout_syslog", "held-out logs"),
+        ("heldout_syslog_clean", "held-out logs, no template overlap")]
 PARTS = {"pairlogs": "PairLogsLong", "enwik8": "enwik8"}
 
 
@@ -353,7 +353,11 @@ same parse and a marker token (id 151669, an embedding row with no tokenizer ent
 archive then feeds that marker as an uncoded input position at every hole (both sides know the holes from the copy list, so it costs
 no bits). In the same job, the marker raises the CLP ratio from 43.01 to 46.24 (+7.5%) and AgentTrove from 26.03 to 26.25 (+0.8%),
 at the same speed and with exact round trips; the trained model without the marker gains only 0.1-0.7%. AgentTrove is not in the
-fine-tuning mix; three of the six CLP sources are (cockroachdb, elasticsearch, spark), so a check on held-out logs is running; on plain held-out text (no holes) the probe&rsquo;s bits per
+fine-tuning mix; three of the six CLP sources are (cockroachdb, elasticsearch, spark). On held-out sets that share no 32-token
+window with any training source (19 MB of agent traces from 8 sources, 32 MB of system logs from 7), the GB archive gains 10.2%
+(agent) and 7.0% (logs) over per-input containers and the marker adds 0.2% and 1.4%, so v15.2 is 10.4% and 8.6% above v14.1
+(8.6% also without the three log sources that share templates with training data); the CLP gain was inflated by its trained
+sources and dense holes. On plain held-out text (no holes) the probe&rsquo;s bits per
 byte equal those of a control trained the same number of steps without holes.</p>"""
 
 
@@ -367,7 +371,8 @@ def tab_archive(n):
         rows[(r["set"], round(r["bytes"] / (1 << 20)), r["arm"])] = r  # latest run of each arm; MB coded (a set of one file gives all of it)
     names = dict(SETS)
     body, gm = "", []
-    for (gs, mb, arm), r in sorted(rows.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] != "per-input", kv[0][2])):
+    order = {k: i for i, (k, _) in enumerate(SETS[3:] + SETS[:3])}  # held-out sets first
+    for (gs, mb, arm), r in sorted(rows.items(), key=lambda kv: (order.get(kv[0][0], 99), kv[0][1], kv[0][2] != "per-input", kv[0][2])):
         base = rows.get((gs, mb, "per-input"))
         if arm == "per-input":
             body += (f"<tr class=ref><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>per input (v14.1)</td>"
@@ -380,23 +385,24 @@ def tab_archive(n):
         res = f"{100 * st['residual'] / st['tokens']:.0f}%" if st.get("tokens") else ""
         arm0, _, tag = arm.partition(" [")
         q = arm0[2:].split("/")
-        lab = f"GB archive, copies {q[0]}/{q[1]}"
+        lab = f"GB archive {q[0]}/{q[1]}"
         for t in q[2:]:
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
                     "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
         if tag:
-            lab += {"spliceB]": "; model: splice-B probe (v14.1 + 500 steps with holes)",
-                        "heal2500]": "; model: v15 heal at step 2,500 (K4 + holes + trained marker; K4 off)"}.get(tag, f"; model {tag[:-1]}")
+            lab += {"spliceB]": " [B]", "heal2500]": " [H]"}.get(tag, f"; model {tag[:-1]}")
         if base:
             gm.append(r["ratio"] / base["ratio"])
-        body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"
+        body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td style='min-width:260px'>{lab}</td>"
                  f"<td>{r['ratio']:.2f} {_dd(r['ratio'], base['ratio']) if base else ''}</td><td>{r['zip_s']:.0f}{dz}</td>"
                  f"<td>{r['unzip_s']:.0f}{du}</td><td>{res}</td><td>{st.get('copies', 0):,}</td><td>{'yes' if r['roundtrip'] else 'NO'}</td></tr>")
-    return (f'<table id=tab-{n}><caption><b>Table {n}.</b> ilogs-gpu-v15&rsquo;s GB archive against v14.1&rsquo;s per-input containers on the '
+    return (f'<div style="max-height:640px;overflow:auto"><table id=tab-{n}><caption><b>Table {n}.</b> ilogs-gpu-v15&rsquo;s GB archive against v14.1&rsquo;s per-input containers on the '
             'first MB megabytes of sessions of each 1 GB probe set (CLP is one 64 MB file), one H100 per job. Ratio = input bytes / output bytes; zip and unzip in '
             'seconds, model load excluded, one run each. Parentheses: change against the shaded per-input row of the same set and size '
             '(blue = better); time changes are shown only when both ran in the same job. "copies m/n": minimum copy length from anywhere '
             'in the chunk / within 32K tokens; "tokens left": share of the chunk&rsquo;s tokens the LLM still codes. data/benchmarks/'
-            'gb_archive_bench.py, results/v15_gb/bench.jsonl.</caption><thead><tr><th>set</th><th>MB</th><th>inputs</th><th>container</th>'
+            'gb_archive_bench.py, results/v15_gb/bench.jsonl. Held-out sets (first): no 32-token window in common with any training source '
+            '(data/benchmarks/results/heldout_engine.json); scroll for the probe sets. Model of the row: v14.1 unless marked [B] (the splice-B '
+            'probe, v14.1 + 500 steps trained with holes; v15.2&rsquo;s model) or [H] (the K4 + splice heal at step 2,500, run with K4 off).</caption><thead style="position:sticky;top:0;background:#fff;z-index:1"><tr><th>set</th><th>MB</th><th>inputs</th><th>container</th>'
             '<th>ratio</th><th>zip s</th><th>unzip s</th><th>tokens left</th><th>copies</th><th>exact</th></tr></thead>'
-            f'<tbody>{body}</tbody></table>')
+            f'<tbody>{body}</tbody></table></div>')
