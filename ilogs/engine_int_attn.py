@@ -224,6 +224,9 @@ def _isk_blocks(t, kh, c, T_N, T_POS, W, BN: tl.constexpr, CH: tl.constexpr):
     return n, p0, end, first, c * CH, tl.minimum(c * CH + CH, nj)
 
 
+VSKIP = int(__import__("os").environ.get("ILOGS_VSKIP", "0"))  # v17b A/B: masked V load for all-zero P blocks in split-K pass b
+
+
 @triton.jit
 def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sk_s, sk_p, sk_h, LMAX,
            G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, CH: tl.constexpr, RING=0, Q8: tl.constexpr = 0,
@@ -276,7 +279,7 @@ def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sk_s, s
 @triton.jit
 def _isk_b(VC, SC, MB, LB, AH, AL, T_SLOT, T_N, T_POS, W, SH, sc_s, sc_p, sc_h, LMAX, C1, C2, C3,
            G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, CH: tl.constexpr, RING=0,
-           Q8: tl.constexpr = 0, QE=0, T_ROW=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0):
+           Q8: tl.constexpr = 0, QE=0, T_ROW=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, VSKIP: tl.constexpr = 0):
     t = tl.program_id(0); kh = tl.program_id(1); c = tl.program_id(2)
     n, p0, end, first, j0, j1 = _isk_blocks(t, kh, c, T_N, T_POS, W, BN, CH)
     if j0 < j1:
@@ -313,7 +316,10 @@ def _isk_b(VC, SC, MB, LB, AH, AL, T_SLOT, T_N, T_POS, W, SH, sc_s, sc_p, sc_h, 
             p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
             p = tl.where(hid, 0, p)
             l += tl.sum(p, 1)
-            v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+            vm = kp < end
+            if VSKIP:  # v17b: no V bytes for a block whose P is 0 for every row (the dots then add exactly 0)
+                vm = vm & (tl.max(tl.max(p, 1), 0) > 0)
+            v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=vm[:, None], other=0)
             ah = tl.dot((p >> 6).to(tl.int8), v, ah, out_dtype=tl.int32)
             al = tl.dot((p & 63).to(tl.int8), v, al, out_dtype=tl.int32)
         tl.atomic_add(LB + rid, l, mask=valid)
@@ -363,6 +369,7 @@ def iattn_split(qh, ql, kc, vc, tiles, sh, osh, G, qt, poly, W=0, nsink=4, ring=
                         km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0, num_warps=warps, num_stages=stages)
     _isk_b[(T, NKV, S)](vc, sc, mb, lb, ahb, alb, tiles[0], tiles[2], tiles[3], W, sh, vc.stride(0), vc.stride(1), vc.stride(2),
                         LMAX, poly[0], poly[1], poly[2], G=G, QT=qt, D=D, BN=BN, CH=CH, RING=ring, Q8=int(qe is not None),
-                        QE=qe if qe is not None else mb, T_ROW=tiles[1], NHQ=qh.shape[1], K4=int(km is not None), num_warps=warps, num_stages=stages)
+                        QE=qe if qe is not None else mb, T_ROW=tiles[1], NHQ=qh.shape[1], K4=int(km is not None), VSKIP=VSKIP,
+                        num_warps=warps, num_stages=stages)
     _isk_c[(T, NKV)](lb, ahb, alb, o, tiles[1], tiles[2], osh, o.stride(0), D, G=G, QT=qt, D=D)
     return o

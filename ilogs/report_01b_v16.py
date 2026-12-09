@@ -380,7 +380,8 @@ def tab_archive(n):
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
                     "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
         if tag:
-            lab += {"spliceB]": "; model: splice-B probe (v14.1 + 500 steps with holes)"}.get(tag, f"; model {tag[:-1]}")
+            lab += {"spliceB]": "; model: splice-B probe (v14.1 + 500 steps with holes)",
+                        "heal2500]": "; model: v15 heal at step 2,500 (K4 + holes + trained marker; K4 off)"}.get(tag, f"; model {tag[:-1]}")
         if base:
             gm.append(r["ratio"] / base["ratio"])
         body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"
