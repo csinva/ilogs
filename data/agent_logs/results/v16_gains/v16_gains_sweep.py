@@ -104,14 +104,18 @@ res["test_sources"] = dict(bytes=src_bytes, in_tune={n: n in tune_sources for n 
 src0 = by_src(pt0)
 log("untuned", res["untuned"])
 first = True
-for mb, ep in arms:
+for arm in arms:  # MB:epochs[:lr]
+    mb, ep = arm[0], arm[1]
+    lr = float(arm[2]) if len(arm) > 2 else 1e-3
     nb = tune_bytes if mb == "all" else min(int(float(mb) * MB), tune_bytes)
-    key = f"{mb}MB_ep{ep}"
+    key = f"{mb}MB_ep{ep}" + (f"_lr{arm[2]}" if len(arm) > 2 else "")
     src = tune_texts
     if SPLIT == "alt" and nb < tune_bytes:  # gb_archive.tune_gains' rule: strided passes over the files, then the first nb bytes
         k = max(1, tune_bytes // nb)
         src = [tune_texts[i] for o in range(k) for i in range(o, len(tune_texts), k)]
-    d, info = tn.tune(src, sample_bytes=nb, epochs=int(ep), log=log)
+    d, info = tn.tune(src, sample_bytes=nb, epochs=int(ep), lr=lr, log=log)
+    sat_names = {n: int((np.abs(tensors[n].cpu().numpy().astype(np.int64) + d[n]) >= AG.G_MAX).sum()) for n in d}
+    sat_names = {n: c for n, c in sat_names.items() if c}
     blob = AG.serialize(d)
     assert all(np.array_equal(v, d[n]) for n, v in AG.deserialize(blob, {n: tensors[n].numel() for n in d}).items())
     d8, sh = AG.coarsen(d, 8)
@@ -124,7 +128,7 @@ for mb, ep in arms:
              delta_absmax=int(max(np.abs(v).max() for v in d.values())), delta_nonzero=int(sum((v != 0).sum() for v in d.values())),
              delta_sha256=hashlib.sha256(blob).hexdigest()[:16],
              header_bytes=len(blob), header_int8_lossless=bool(all(s == 0 for s in sh.values())), header_bytes_int8_coarse=len(blob8),
-             int8_coarse_shift_max=int(max(sh.values())))
+             int8_coarse_shift_max=int(max(sh.values())), saturated_tensors=sat_names)
     for tag, dd in (("", d), ("_int8", d8)):
         if tag and a["header_int8_lossless"]:
             continue
