@@ -66,7 +66,7 @@ def _norm8s(X, Y, G, X8, RS, RS0, N, MN, SHN, HAS_Y: tl.constexpr, BLOCK: tl.con
 @triton.jit
 def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p, sc_h, mq, shq, mk, shk,
              NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, QMX: tl.constexpr, RING=0,
-             K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0):
+             K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, sv_s=0, sv_p=0, sv_h=0):
     """_qkrope of engine_intv2_fused with q as int8: e = max(0, bitlen(max |Q15|) - 7), Q8 = clamp(requant(Q15, e))."""
     row = tl.program_id(0).to(tl.int64)
     h = tl.program_id(1)
@@ -82,7 +82,7 @@ def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p,
         cp = tl.where(pos < 64, pos, 64 + (pos - 64) % RING)
     if h >= NH + NKV:
         kh = h - NH - NKV
-        dst = VC + slot * sc_s + cp * sc_p + kh * sc_h
+        dst = VC + slot * sv_s + cp * sv_p + kh * sv_h  # V strides (packed K4 keys have their own)
         tl.store(dst + j, tl.minimum(tl.maximum(a, -127), 127).to(tl.int8))
         tl.store(dst + HALF + j, tl.minimum(tl.maximum(b, -127), 127).to(tl.int8))
     else:
@@ -140,12 +140,12 @@ def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p,
             k1 = tl.where(x1 < 0, -1, 1) * ((2 * tl.abs(x1) + S1) // (2 * S1))
             k2 = tl.where(x2 < 0, -1, 1) * ((2 * tl.abs(x2) + S2) // (2 * S2))
             dst = KC + slot * sc_s + cp * sc_p + kh * sc_h
-            tl.store(dst + j, tl.minimum(tl.maximum(k1, -7), 7).to(tl.int8))
-            tl.store(dst + HALF + j, tl.minimum(tl.maximum(k2, -7), 7).to(tl.int8))
-            mb = KM + slot * km_s + cp * 32 + kh * 4
-            tl.store(mb, m0.to(tl.int32)); tl.store(mb + 1, m1.to(tl.int32))
-            tl.store(mb + 2, m2.to(tl.int32)); tl.store(mb + 3, m3.to(tl.int32))
-            tl.store(KE + slot * ke_s + cp * 8 + kh, E.to(tl.int32))
+            q1 = tl.minimum(tl.maximum(k1, -7), 7) & 15
+            q2 = tl.minimum(tl.maximum(k2, -7), 7) & 15
+            tl.store(dst + j, (q1 | (q2 << 4)).to(tl.uint8))  # packed: channel j low, channel 64 + j high
+            w = m0 | (m1 << 8) | (m2 << 16) | (m3 << 24)
+            tl.store(KM + slot * km_s + cp * 8 + kh, w.to(tl.int32))
+            tl.store(KE + slot * ke_s + cp * 8 + kh, E.to(tl.int8))
         else:
             kh = h - NH
             y1 = tl.minimum(tl.maximum(y1, -127), 127)
@@ -245,11 +245,14 @@ class IntV3Fast(IntV3):
                     p[k + "32"] = p[k].to(torch.int32).contiguous()
         self.ring = list(ring) if ring else [0] * len(self.layers)
         lens = [64 + r if r else max_len for r in self.ring]
-        self.kc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
-        self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
         g4 = [self.k4 and w is None for w in self.win]
-        self.km = [torch.zeros(slots, n, HK, 4, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
-        self.ke = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
+        # K4 global layers (v17 packed): byte j of a key head holds channel j (low nibble) and channel 64 + j (high nibble), the
+        # four group multipliers (each <= 255) one int32 word per key head, E one int8: 69 bytes per key head against int8's 128
+        self.kc = [torch.zeros(slots, n, HK, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
+                   for n, g in zip(lens, g4)]
+        self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
+        self.km = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self.ke = [torch.zeros(slots, n, HK, dtype=torch.int8, device="cuda") if g else None for n, g in zip(lens, g4)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
@@ -294,7 +297,8 @@ class IntV3Fast(IntV3):
                                           qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                           NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
                                           K4=int(km is not None), KM=km if km is not None else kc, KE=ke if ke is not None else kc,
-                                          km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0)
+                                          km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0,
+                                          sv_s=vc.stride(0), sv_p=vc.stride(1), sv_h=vc.stride(2))
                 if ESH_HIST is not None:  # v17 probe (data/benchmarks/zip_kernels.py): histogram of each row's score shift SH - qe per layer
                     e = (p["SH"] + 8 * int(km is not None) - qe[:M]).flatten().clamp(-64, 63) + 64
                     ESH_HIST[i] = ESH_HIST.get(i, 0) + torch.bincount(e.long(), minlength=128).cpu()
