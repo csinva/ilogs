@@ -90,14 +90,18 @@ if "--no-base" not in sys.argv:
         r["quarter"] = quarter(c.compress_many, c.decompress_many)
     emit(r)
 for mf, mn, thr, mask, kl, mk, g in arms:
-    GA = dict(gains=dict(sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", 1)), sample_texts=XTUNE)) if g else \
-        (dict(gains=dict(VGAINS, sample_texts=XTUNE)) if VGAINS and mask else {})  # /m0 arms: neither mask nor gains (v15.4 base)
+    if g == 0:  # /g0: no gains even under a version that has them (the same-job reference)
+        GA = {}
+    elif g:  # /gN: gains on an N MB sample (the version's other gain settings, e.g. lr, kept)
+        GA = dict(gains=dict(VGAINS or {}, sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", (VGAINS or {}).get("epochs", 1))), sample_texts=XTUNE))
+    else:
+        GA = dict(gains=dict(VGAINS, sample_texts=XTUNE)) if VGAINS and mask else {}  # /m0 arms: neither mask nor gains
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs")}  # unzip side
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
               **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA),
                                      lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))

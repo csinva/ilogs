@@ -1152,6 +1152,68 @@ GB_SET = {"t1_enwik8": "enwik8 (Table 1&rsquo;s 1 MB files)", "t1_pairlogs": "Pa
 GB_MODEL = {"spliceB": "v15.2&rsquo;s model", "v15b": "v15.3&rsquo;s model", "l14s": "v15-l14&rsquo;s model", "heal2500": "K4 heal, step 2,500"}
 
 
+
+# Table 1c: each speed lever against a reference in the same job (job, set, reference selector, test selector); selectors match
+# record fields; "arm" matches the arm name exactly. Steady rate = tokens decoded while every slot was busy / that time.
+LEVERS = [
+    ("16K segments (v15.3)", "2667571", "heldout_agent", dict(segment=32768, arm="gb64/192/marker"), dict(segment=16384, arm="gb64/192/marker")),
+    ("16K segments (v15.3)", "2667572", "heldout_syslog", dict(segment=32768, arm="gb64/192/marker"), dict(segment=16384, arm="gb64/192/marker")),
+    ("8K segments (v15.3)", "2667572", "heldout_syslog", dict(segment=32768, arm="gb64/192/marker"), dict(segment=8192, arm="gb64/192/marker")),
+    ("14 layers (l14a), 32K", "2667676", "heldout_agent", dict(version="ilogs-gpu-v15.4", segment=32768), dict(version="ilogs-gpu-v15.4-l14a", segment=32768)),
+    ("14 layers (l14a), 32K", "2667676", "heldout_syslog", dict(version="ilogs-gpu-v15.4", segment=32768), dict(version="ilogs-gpu-v15.4-l14a", segment=32768)),
+    ("14 layers (l14a) at 16K", "2667676", "heldout_agent", dict(version="ilogs-gpu-v15.4", segment=32768), dict(version="ilogs-gpu-v15.4-l14a", segment=16384)),
+    ("more slots (kv_gb 55 to 60)", "2667703", "rate_pairlogs", dict(arm="gb64/192/marker [kv55]"), dict(arm="gb64/192/marker [kv60]")),
+    ("draft depth 3 instead of 1 (16K)", "2667737", "rate_pairlogs", dict(arm="gb64/192/marker [spec1]"), dict(arm="gb64/192/marker [spec3]")),
+    ("draft depth 5 instead of 3 (16K)", "2667737", "rate_pairlogs", dict(arm="gb64/192/marker [spec3]"), dict(arm="gb64/192/marker [spec5]")),
+    ("draft depth 7 instead of 3 (16K)", "2667737", "rate_pairlogs", dict(arm="gb64/192/marker [spec3]"), dict(arm="gb64/192/marker [spec7]")),
+    ("old draft head (other trunk), depth 3", "2667738", "heldout_agent", dict(arm="gb64/192/marker [nohead]"), dict(arm="gb64/192/marker [oldhead3]")),
+    ("4 KV heads in global layers (unhealed probe), 16K", "2667755", "rate_pairlogs", dict(arm="gb64/192/marker [v15b]", segment=16384), dict(arm="gb64/192/marker [g4probe]", segment=16384)),
+    ("4 KV heads in global layers (unhealed probe), 32K", "2667755", "rate_pairlogs", dict(arm="gb64/192/marker [v15b]", segment=32768), dict(arm="gb64/192/marker [g4probe]", segment=32768)),
+    ("compact head under the vocabulary mask", "2667828", "heldout_syslog", dict(arm="gb64/192/marker [hg0]"), dict(arm="gb64/192/marker [hg1]")),
+    ("v16 gains, 16 MB sample (held-out half; body without header)", "2667692", "heldout_syslog", dict(arm="gb64/192/marker"), dict(arm="gb64/192/marker/gains16/oos")),
+    ("v16 gains, 16 MB sample (held-out half; body without header)", "2667692", "heldout_agent", dict(arm="gb64/192/marker"), dict(arm="gb64/192/marker/gains16/oos")),
+]
+
+
+def levers_table():
+    """Table 1c: steady unzip rate and ratio of each lever against its same-job reference (data/benchmarks/results/v15_gb)."""
+    if not GBRES.exists():
+        return ""
+    R = [json.loads(l) for l in open(GBRES)]
+    pick = lambda job, st, sel: next((r for r in R if r.get("job") == job and r["set"] == st and all(
+        (r.get(k) or (32768 if k == "segment" else None)) == v for k, v in sel.items())), None)
+    def rate(r):
+        u = r.get("unzip_stats") or {}
+        return u["steady_tokens"] / u["steady_s"] if u.get("steady_s") else None
+    def body(r):  # ratio without the v16 gains header (paid once per archive: about 0.1% of a 1 GB archive)
+        return r["bytes"] / (r["out_bytes"] - ((r.get("stats") or {}).get("gains_bytes") or 0))
+    rows = []
+    for lab, job, st, a, b in LEVERS:
+        ra, rb = pick(job, st, a), pick(job, st, b)
+        name = GB_SET.get(st, st)
+        if not (ra and rb):
+            rows.append(f"<tr><td>{lab}</td><td>{name}</td><td colspan=5>running (job {job})</td></tr>"); continue
+        sa, sb = rate(ra), rate(rb)
+        sp = f"{sb / sa:.2f}x ({sa / 1e3:.1f}K to {sb / 1e3:.1f}K tok/s)" if sa and sb else f"{ra['unzip_s'] / rb['unzip_s']:.2f}x (whole run)"
+        g = "gains" in b.get("arm", "")
+        ca, cb = (body(ra), body(rb)) if g else (ra["ratio"], rb["ratio"])
+        d = (cb / ca - 1) * 100
+        cls = "pos" if d > 0.05 else "neg" if d < -0.05 else ""
+        rows.append(f"<tr><td>{lab}</td><td>{name}</td><td>{sp}</td><td>{ca:.2f} to {cb:.2f} <span class=\"dd {cls}\">({d:+.1f}%)</span></td>"
+                    f"<td>{'yes' if ra['roundtrip'] and rb['roundtrip'] else 'NO'}</td><td>{job}</td></tr>")
+    cap = ("<b>Table 1c.</b> Toward unzip 2x faster than the current best version (ilogs-gpu-v16.1: v15.4 at 32K segments plus per-archive "
+           "gains, about 0.55 h zip and 2.4 h unzip per GB on one H100) at a small loss of ratio: each lever against its reference in the "
+           "same job, on GB archives of the held-out sets or 64 MB of PairLogs. Speed: the steady unzip rate (tokens decoded while every "
+           "slot was busy, over that time), which sets the time per GB; the whole run when a set never filled the slots. Ratio: the "
+           "archive's, except the gains rows, which show the coded body without the gains header (33-52 KB, 5-8% of these small archives "
+           "but about 0.1% at 1 GB). Exact: both archives decode to the input. The levers multiply: 16K segments (about 1.4x for 4-5%), "
+           "a trained draft head (estimated 1.4-1.6x for no ratio: drafts only choose which tokens are verified) and 4 KV heads in the "
+           "global layers (estimated 1.2x, cost known after its heal) come to about 2.4-2.7x. More slots do not help: unzip is bound "
+           "by reading the KV cache, which grows with the slots.")
+    return (f"<div style=\"overflow-x:auto\"><table id=tab-1c><caption>{cap}</caption><thead><tr><th>lever</th><th>set</th>"
+            f"<th>steady unzip</th><th>ratio</th><th>exact</th><th>job</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
+
+
 def gb_table():
     """Report 01: every run of the per-GB archive (shared header, one dedup pass, copies, vocab mask, splice markers) with the
     per-input container of the same model in the same job; per-GB times are the measured time scaled to 10^9 bytes."""
@@ -1751,7 +1813,7 @@ def table():
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True) + fig_mac() + gb_table())
+            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True) + fig_mac() + gb_table() + levers_table())
     return html, S
 
 
