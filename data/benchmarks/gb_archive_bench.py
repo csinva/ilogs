@@ -45,7 +45,8 @@ _t0 = time.time()
 c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"int_model": os.environ["GB_INT"]} if os.environ.get("GB_INT") else {}),
                                                               **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {}),
                                                               **({"kv_gb": float(os.environ["GB_KVGB"])} if os.environ.get("GB_KVGB") else {}),
-                                                              **({"spec": int(os.environ["GB_SPEC"])} if os.environ.get("GB_SPEC") else {})))
+                                                              **({"spec": int(os.environ["GB_SPEC"])} if os.environ.get("GB_SPEC") else {}),
+                                                              **({"draft_head": os.environ["GB_DHEAD"]} if os.environ.get("GB_DHEAD") else {})))
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
 XTUNE = None
 if os.environ.get("GB_GSPLIT") == "1":  # v16 out-of-sample: gains tuned on the first half of the files, every arm on the second half

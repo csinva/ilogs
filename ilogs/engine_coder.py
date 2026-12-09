@@ -106,7 +106,23 @@ class EngineCoder(vc.VllmCoder):
         self.head = None
         if draft_head:
             from .engine_head import EngineHead
-            self.head = EngineHead(draft_head, self.eng.embed, self.slots + 1)
+            emb, hfn = self.eng.embed, None
+            if emb is None:  # integer engines: the head reads the float model's embedding, and the trunk's integer residual
+                # through the float final norm (RMS norm ignores the residual's fixed-point scale)
+                from safetensors import safe_open
+                import glob as _glob
+                fs = sorted(_glob.glob(os.path.join(model, "*.safetensors")))
+                for f in fs:
+                    with safe_open(f, "pt", device="cuda") as fh:
+                        ks = set(fh.keys())
+                        if "model.embed_tokens.weight" in ks:
+                            emb = fh.get_tensor("model.embed_tokens.weight")
+                        if "model.norm.weight" in ks:
+                            gam = fh.get_tensor("model.norm.weight").float()
+                eps = float(_json.load(open(os.path.join(model, "config.json"))).get("rms_norm_eps", 1e-6))
+                hfn = lambda h, g_=gam, e_=eps: torch.nn.functional.rms_norm(h.float(), (h.shape[-1],), g_, e_)  # noqa: E731
+            self.head = EngineHead(draft_head, emb, self.slots + 1)
+            self.head.hfn = hfn
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if int_model:
@@ -399,7 +415,7 @@ class EngineCoder(vc.VllmCoder):
         counts = [n for _, _, (n, _, _), *_ in jobs]
         self._mkt = None
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
-            assert self.head is None, "splice markers need the n-gram drafter"
+            # with a draft head, marker steps leave its memory slightly misaligned: drafts get worse there, bytes never change
             flat, ptr, done = [], [], {}
             for (i, _c, (n, _d, _p), *_r) in jobs:
                 a = done.get(i, 0); done[i] = a + n

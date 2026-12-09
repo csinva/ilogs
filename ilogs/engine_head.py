@@ -103,6 +103,8 @@ class EngineHead:
         New entries g = n - 1 .. n + acc - 1; then h_{n + acc} becomes the slot's h_last."""
         R, E = forced.shape
         P = self.P
+        if getattr(self, "hfn", None) is not None:  # integer trunk: residual -> float final-norm hidden
+            h_rows = self.hfn(h_rows)
         hv = h_rows.view(R, E, -1).to(self.dt)
         hprev = self.hlast[slot]  # h_{n-1}
         hh = torch.cat([hprev[:, None], hv[:, :E - 1]], 1)  # entry j' = -1 .. E - 2 uses h_{n + j'}

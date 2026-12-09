@@ -350,7 +350,7 @@ def figure(S, gpu_only=False):
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     pts = []
     for (kind, label), d in per.items():
-        if gpu_only and kind in ("classical", "cpu"):
+        if gpu_only and kind in ("classical", "cpu", "gptzip"):
             continue
         if not gpu_only and kind not in FIG1_KINDS:  # Fig. 1: classical baselines and the latest version only
             continue
