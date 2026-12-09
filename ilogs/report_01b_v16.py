@@ -364,7 +364,7 @@ def tab_archive(n):
         lab = f"GB archive, copies {q[0]}/{q[1]}"
         for t in q[2:]:
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
-                    "nomask": ", no vocab mask"}[t.rstrip("0123456789")]
+                    "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
         if base:
             gm.append(r["ratio"] / base["ratio"])
         body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"

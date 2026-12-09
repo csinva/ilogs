@@ -98,7 +98,27 @@ def _set_mask(coder, present):
     return True
 
 
-def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None):
+def _keep_from(copies, total):
+    d = np.zeros(total + 1, dtype=np.int64)
+    if len(copies):
+        np.add.at(d, copies[:, 0], 1); np.add.at(d, copies[:, 0] + copies[:, 2], -1)
+    return np.cumsum(d[:-1]) == 0
+
+
+def markers(keep, offs):
+    """Per input: residual indices of the first kept token after each removed span inside the input (the splice marker goes
+    before them; ilogs/finetune SPLICE=B trains the model with the same rule)."""
+    out = []
+    for k in range(len(offs) - 1):
+        kp = keep[offs[k]:offs[k + 1]]
+        if not len(kp):
+            out.append(np.zeros(0, dtype=np.int64)); continue
+        after = np.zeros(len(kp), dtype=bool); after[1:] = kp[1:] & ~kp[:-1]
+        out.append((np.cumsum(kp) - 1)[after].astype(np.int64))
+    return out
+
+
+def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None):
     st = {}
     t = time.time()
     flags = None
@@ -129,25 +149,29 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep]] = True
     mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
+    mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup
     coder.dedup = 0
     try:
         _set_mask(coder, present)
         coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
         coder._hflags = flags
+        coder.marker, coder._mk = marker, mk
         bodies = coder.compress_tokens_many(res)
     finally:
         coder.dedup = saved
+        coder.marker, coder._mk = None, None
         _set_mask(coder, None)
     st.update(coder.stats)
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION]) + coder.fp + bytes([int(present is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     for n, b in zip(counts.tolist(), bodies):
         if b[:12] != head:
             raise RuntimeError("unexpected single-input container head")
         out += _varint(n) + _varint(len(b) - 12) + b[12:]
     st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
-              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb))
+              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb),
+              markers=int(sum(map(len, mk))) if mk is not None else None)
     coder.archive_stats = st
     return bytes(out)
 
@@ -156,13 +180,14 @@ def decompress_archive(coder, blob):
     if blob[:4] != AMAGIC or blob[4] != VERSION or blob[5:13] != coder.fp:
         raise ValueError("not a GB archive of this coder")
     pos = 13
-    present = None
-    if blob[pos]:
-        L, pos = _read_varint(blob, pos + 1)
+    present, marker = None, None
+    fl = blob[pos]; pos += 1
+    if fl & 1:
+        L, pos = _read_varint(blob, pos)
         present = np.unpackbits(np.frombuffer(dedup_mod._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:coder.eng.V].astype(bool)
         pos += L
-    else:
-        pos += 1
+    if fl & 2:  # splice marker id
+        marker, pos = _read_varint(blob, pos)
     m_far, pos = _read_varint(blob, pos)
     m_near, pos = _read_varint(blob, pos)
     n, pos = _read_varint(blob, pos)
@@ -178,14 +203,18 @@ def decompress_archive(coder, blob):
         raise ValueError("trailing data in GB archive")
     total = sum(counts)
     dedup_mod.check_copies(copies, total)
+    offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+    mk = markers(_keep_from(copies, total), offs) if marker is not None else None
     saved = coder.dedup
     coder.dedup = 0
     try:
         _set_mask(coder, present)
         coder._graphs.clear()
+        coder.marker, coder._mk = marker, mk
         res = coder.decompress_tokens_many(bodies)
     finally:
         coder.dedup = saved
+        coder.marker, coder._mk = None, None
         _set_mask(coder, None)
     flags = coder._hflags_dec if coder.hoist else None
     R = np.fromiter((v for r in res for v in r), dtype=np.int32, count=sum(map(len, res)))

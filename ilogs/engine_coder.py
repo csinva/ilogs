@@ -135,6 +135,9 @@ class EngineCoder(vc.VllmCoder):
         if self.frame2:
             self.config["frame"] = 2
         self.hoist, self._hflags = int(hoist), None
+        # v15 splice marker (set by ilogs/gb_archive.py): MARKER is fed as an uncoded input position before residual token h
+        # of input i for every h in _mk[i] (the first token after a hole); zip drops its bounds, unzip inserts it
+        self.marker, self._mk = None, None
         if hoist:
             self.config["hoist"] = 1
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
@@ -194,18 +197,23 @@ class EngineCoder(vc.VllmCoder):
             heads = [h + _varint(len(b)) + b for h, b in zip(heads, blobs)]
             token_lists = [r.tolist() for r, _ in dd]
         cuts = self._n3_cuts(token_lists) if self.n3 else None
+        if self._mk is not None:  # segments hold at most `segment` positions, markers included
+            assert not self.n3
+            cuts = [self._mk_cuts(len(t), np.asarray(m, dtype=np.int64)) for t, m in zip(token_lists, self._mk)]
         uniform = self.frame2 and cuts is None
         if self.frame2:
             heads = [h + (_varint(len(t) + 1) if uniform else b"\x00") for h, t in zip(heads, token_lists)]
-        segs, owner = [], []  # every segment's tokens, in text order
+        segs, owner, segm = [], [], []  # every segment's tokens, in text order; segm: its markers (segment indices)
         self.seg_counts = [0] * len(token_lists)
         for i, tokens in enumerate(token_lists):
-            parts = [tokens[s:s + self.segment] for s in range(0, len(tokens), self.segment)] if cuts is None else \
-                [tokens[a:b] for a, b in zip(cuts[i][:-1], cuts[i][1:])]
-            for seg in parts:
-                segs.append(seg); owner.append(i); self.seg_counts[i] += 1
+            bounds = list(range(0, len(tokens), self.segment)) + [len(tokens)] if cuts is None else cuts[i]
+            for a, b in zip(bounds[:-1], bounds[1:]):
+                segs.append(tokens[a:b]); owner.append(i); self.seg_counts[i] += 1
+                if self._mk is not None:
+                    m = np.asarray(self._mk[i], dtype=np.int64)
+                    segm.append(m[(m >= a) & (m < b)] - a)
         t0 = time.time()
-        lohi = self._zip_bounds(segs)
+        lohi = self._zip_bounds(segs) if self._mk is None else self._zip_bounds_mk(segs, segm)
         self.stats["zip_gpu_s"] = time.time() - t0
         out = [bytearray(h) for h in heads]
         for k, (i, seg) in enumerate(zip(owner, segs)):
@@ -215,6 +223,29 @@ class EngineCoder(vc.VllmCoder):
             data, padding = enc.finish()
             out[i] += (b"" if uniform else _varint(len(seg))) + _varint(8 * len(data) + padding) + data
         return [bytes(b) for b in out]
+
+    def _mk_cuts(self, n, m):
+        """Segment bounds [0, .., n] of an input of n residual tokens with markers before tokens m: each segment holds at
+        most `segment` positions (tokens plus markers)."""
+        cuts, a = [0], 0
+        while a < n:
+            b = min(n, a + self.segment)
+            while True:
+                ex = (b - a) + int(np.count_nonzero((m >= a) & (m < b))) - self.segment
+                if ex <= 0:
+                    break
+                b -= ex
+            cuts.append(b); a = b
+        return cuts
+
+    def _zip_bounds_mk(self, segs, segm):
+        """_zip_bounds over the segments with MARKER inserted before tokens segm[k]; the markers' own bounds are dropped."""
+        seqs = [np.insert(np.asarray(t, dtype=np.int64), m, self.marker).tolist() if len(m) else t for t, m in zip(segs, segm)]
+        out = []
+        for (lo, hi), q in zip(self._zip_bounds(seqs), seqs):
+            keep = np.asarray(q, dtype=np.int64) != self.marker
+            out.append((lo[keep], hi[keep]))
+        return out
 
     @torch.no_grad()
     def _zip_bounds(self, segs):
@@ -359,6 +390,16 @@ class EngineCoder(vc.VllmCoder):
         else:
             dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
         counts = [n for _, _, (n, _, _), *_ in jobs]
+        self._mkt = None
+        if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
+            assert self.head is None, "splice markers need the n-gram drafter"
+            flat, ptr, done = [], [], {}
+            for (i, _c, (n, _d, _p), *_r) in jobs:
+                a = done.get(i, 0); done[i] = a + n
+                m = np.asarray(self._mk[i], dtype=np.int64)
+                ptr.append(len(flat)); flat += (m[(m >= a) & (m < a + n)] - a).tolist() + [1 << 40]
+            ptr.append(len(flat)); flat.append(1 << 40)  # the scratch stream (s = -1 rows)
+            self._mkt = (torch.tensor(flat, dtype=torch.int64, device=dev), torch.tensor(ptr, dtype=torch.int64, device=dev))
         S = self.slots
         st = self._state(S, dev)
         st["stream"].fill_(-1)
@@ -370,6 +411,8 @@ class EngineCoder(vc.VllmCoder):
         q = 0
         t0 = time.time(); replays = 0; syncs = 0
         ad = _SpecAdapt(self.spec, t0) if self.spec_adapt else None
+        if ad and self._mkt is not None:
+            ad.Ds = [D for D in ad.Ds if D >= 1]  # a marker step needs a second row
         while q < len(order) or active:
             adm_s, adm_g = [], []
             while free and q < len(order):
@@ -463,6 +506,8 @@ class EngineCoder(vc.VllmCoder):
         start = torch.arange(0, R * E, E, device=dev)
         maxp = self.max_len - 1
         cnt = st["cnt"]
+        mkt = self._mkt
+        mkf, mkp = mkt if mkt is not None else (None, None)
 
         def step():
             rsl = row_slot
@@ -475,30 +520,55 @@ class EngineCoder(vc.VllmCoder):
                 drafts.copy_(full[:, :D])
             elif D:
                 drafts.copy_(head.propose(rsl, pos, tok, D))
-            x = torch.cat([tok[:, None], drafts], 1).reshape(-1)  # [R * E]
+            if mkt is None:
+                x = torch.cat([tok[:, None], drafts], 1).reshape(-1)  # [R * E]
+            else:  # a slot whose next token follows a hole feeds [tok, MARKER, drafts[:D-1]] and decodes from row 1
+                nb0 = g.n[sc]
+                live = (s >= 0) & (nb0 < g.count[sc])
+                pidx = torch.where(s >= 0, mkp[sc], mkp[-1])
+                mk = live & (mkf[pidx] == nb0)
+                mnext = mkf[pidx + mk.long()]
+                xm = torch.cat([tok[:, None], torch.full_like(tok[:, None], self.marker), drafts[:, :D - 1]], 1)
+                x = torch.where(mk[:, None], xm, torch.cat([tok[:, None], drafts], 1)).reshape(-1)
             rpos = (pos[:, None].long() + jj[None]).clamp(max=maxp).to(torch.int32).reshape(-1)
             rslot = rsl.to(torch.int32).repeat_interleave(E)
             tiles[0].copy_(rsl.to(torch.int32)); tiles[3].copy_(pos)
             h = eng.forward(x, rslot, rpos, tiles, qt=self.qt)
             eng.logits(h, out=lg)
             ok = (s >= 0) & (g.n[sc] < g.count[sc])
-            dnext = torch.cat([drafts, drafts[:, :1] if D else torch.zeros(R, 1, dtype=torch.int64, device=dev)], 1).reshape(-1)  # row j's draft = drafts[:, j] (last row: unused)
+            if mkt is None:
+                dnext = torch.cat([drafts, drafts[:, :1] if D else torch.zeros(R, 1, dtype=torch.int64, device=dev)], 1).reshape(-1)  # row j's draft = drafts[:, j] (last row: unused)
+                st0, hd = start, hasd
+            else:  # row j checks x[j + 1]; no draft is taken whose token would lie at or past the next hole
+                xv = x.view(R, E)
+                dnext = torch.cat([xv[:, 1:], xv[:, :1]], 1).reshape(-1)
+                mkl = mk.long()
+                lim = (mnext - 1 - g.n[sc]).clamp(min=0)
+                hd = (hasd.view(R, E) & ((jj[None] - mkl[:, None]) < lim[:, None]) & (jj[None] >= mkl[:, None])).reshape(-1)
+                st0 = start + mkl
             blo, bhi = vc.bounds_rows_block(lg, dnext.clamp(0, eng.V - 1))
             nb = g.n[sc].clone()
-            acc = g.accept(start, sc, ok, hasd, blo, bhi)
+            acc = g.accept(st0, sc, ok, hd, blo, bhi)
             cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()  # accepted drafts, live slot-steps
             ok2 = ok & (g.n[sc] < g.count[sc])
             w, p = g.window(sc)
             sel = getattr(vc, "decode_rows_sel", None)  # int-v2: no copy of the rows, the prefix of the bounds call reused
-            tokens, lo, hi = sel(lg, start + acc, w, p) if sel is not None else vc.decode_rows_block(lg[start + acc], w, p)
+            tokens, lo, hi = sel(lg, st0 + acc, w, p) if sel is not None else vc.decode_rows_block(lg[st0 + acc], w, p)
             g.narrow(sc, ok2, lo, hi)
-            forced = torch.where(jj[None] < acc[:, None], dnext.view(R, E), tokens[:, None])  # [R, E]
+            dv = dnext.view(R, E)
+            if mkt is not None:  # taken drafts sit one row later on marker steps
+                dv = dv.gather(1, (jj[None] + mkl[:, None]).clamp(max=E - 1))
+            forced = torch.where(jj[None] < acc[:, None], dv, tokens[:, None])  # [R, E]
             keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
             g.record(sc.repeat_interleave(E), (nb[:, None] + jj[None]).reshape(-1), forced.reshape(-1), keep.reshape(-1))
             if head is not None:
                 head.update(rsl, pos, ok, acc, h, tok, forced)
             st["tok"][rsl] = torch.where(ok2, tokens, tok)
-            st["pos"][rsl] = torch.where(ok, (pos.long() + acc + ok2.long()).clamp(max=maxp).to(torch.int32), pos)
+            adv = acc + ok2.long() + (mkl * ok.long() if mkt is not None else 0)
+            st["pos"][rsl] = torch.where(ok, (pos.long() + adv).clamp(max=maxp).to(torch.int32), pos)
+            if mkt is not None:
+                hit = ok & mk
+                mkp.index_add_(0, torch.where(hit, sc, torch.full_like(sc, mkp.numel() - 1)), hit.long())
 
         if not self.graphs:
             self._graphs[key] = dict(step=step, row_slot=row_slot, tiles=tiles, lg=lg, drafts=drafts)
