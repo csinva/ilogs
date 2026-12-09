@@ -180,6 +180,14 @@ VERSIONS = {
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=False),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.1: v15 + active-vocabulary mask in the archive header (ids absent from the chunk's residual get the lowest integer logit;
+    # exact). CLP 64 MB: 42.30 -> 43.01 (+1.7%), same speed
+    "ilogs-gpu-v15.1": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
 

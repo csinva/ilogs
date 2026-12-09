@@ -14,21 +14,23 @@ from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 gset, mb = args[0], float(args[1])
-def _arm(a):  # m_far/m_near[/N or bN: select by bits][/m0: no vocabulary mask]
-    q = a.split("/"); thr, mask = None, True
+def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies of L+][/m0: no vocabulary mask]
+    q = a.split("/"); thr, mask, kl = None, True, None
     for t in q[2:]:
         if t == "m0":
             mask = False
+        elif t.startswith("k"):
+            kl = int(t[1:])
         else:
             thr = int(t.lstrip("b"))
-    return int(q[0]), int(q[1]), thr, mask
+    return int(q[0]), int(q[1]), thr, mask, kl
 
 
 if any("/" in a for a in args[2:]):
     arms = [_arm(a) for a in args[2:]]
 else:  # older form: m_far m_near pairs
-    arms = [(int(args[k]), int(args[k + 1]), None, True) for k in range(2, len(args), 2)]
-arms = arms or [(64, 192, None, True)]
+    arms = [(int(args[k]), int(args[k + 1]), None, True, None) for k in range(2, len(args), 2)]
+arms = arms or [(64, 192, None, True, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 c = EngineCoder(V["model"], **V["coder"])
@@ -48,9 +50,9 @@ if "--no-base" not in sys.argv:
     torch.cuda.synchronize(); t = time.time(); b = c.compress_many(x); torch.cuda.synchronize(); z = time.time() - t
     t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); u = time.time() - t
     emit(dict(arm="per-input", ratio=nb / sum(map(len, b)), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=sum(map(len, b))))
-for mf, mn, thr, mask in arms:
-    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask); torch.cuda.synchronize(); z = time.time() - t
+for mf, mn, thr, mask, kl in arms:
+    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))}))

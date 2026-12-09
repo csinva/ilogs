@@ -74,14 +74,17 @@ def token_bits(coder, G, offs):
     return bits
 
 
-def select_by_bits(copies, bits, thr):
+def select_by_bits(copies, bits, thr, keep_len=None):
     """Keep a copy iff the coder would spend more than thr bits on its target tokens (the splice damage plus the copy-list
     cost a hole adds, about 36-52 bits; report 01b Table 57): zip-only, unzip is unchanged."""
     if not len(copies):
         return copies
     cs = np.concatenate([[0.0], np.cumsum(bits)])
     i, L = copies[:, 0], copies[:, 2]
-    return copies[(cs[i + L] - cs[i]) > thr]
+    sel = (cs[i + L] - cs[i]) > thr
+    if keep_len:  # v15.2 arm: long copies always stay (they save decode steps even where the model predicts them well)
+        sel |= L >= keep_len
+    return copies[sel]
 
 
 def _set_mask(coder, present):
@@ -95,7 +98,7 @@ def _set_mask(coder, present):
     return True
 
 
-def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True):
+def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None):
     st = {}
     t = time.time()
     flags = None
@@ -114,7 +117,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     if select_thr is not None:  # v15.1: pass 1 codes everything to get each token's bits, then keeps the copies worth a hole
         bits = token_bits(coder, G, offs)
         st["candidates"] = int(len(copies)); st["bits_pass_s"] = time.time() - t; t = time.time()
-        copies = select_by_bits(copies, bits, select_thr)
+        copies = select_by_bits(copies, bits, select_thr, keep_len)
         keep = np.ones(len(G), dtype=bool)
         for i, j, L in copies.tolist():
             keep[i:i + L] = False

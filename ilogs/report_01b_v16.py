@@ -333,8 +333,10 @@ tokens from anywhere earlier in the chunk (192 or more within 32K tokens, where 
 input is coded as in v14.1 without its own dedup, and the decoder expands the copies after all inputs are decoded, so no input waits
 on another. The header holds the copy list (LZMA columns, about 4% of the output). On 64 MB it improves the ratio by 10% on
 AgentTrove and 23% on SWE-smith, and both zip and unzip get faster because the LLM codes 1.5-2x fewer tokens (<a href="#tab-{t}">Table {t}</a>).
-An exact active-vocabulary mask in the header (ids absent from the chunk get the lowest logit in the integer head, so their CDF
-weight is the 2-unit floor) is under test: a float probe puts its gain at 0.5-0.7% on agent traces and 5.7% on system logs.</p>"""
+<b>ilogs-gpu-v15.1</b> adds an exact active-vocabulary mask to the header: a bitmap of the ids that occur in the chunk&rsquo;s
+residual (3.3 KB after LZMA for the 4,443 ids of the CLP logs), and the integer head gives every other id the lowest logit, so its CDF
+weight is the 2-unit floor and the decoder computes the same integers. On the CLP logs it adds 1.7% at the same speed (a float
+probe had estimated 5.7%; agent traces, estimated 0.5-0.7%, are running).</p>"""
 
 
 def tab_archive(n):
@@ -344,7 +346,7 @@ def tab_archive(n):
     rows = {}
     for line in open(p):
         r = json.loads(line)
-        rows[(r["set"], r["mb"], r["arm"])] = r  # latest run of each arm
+        rows[(r["set"], round(r["bytes"] / (1 << 20)), r["arm"])] = r  # latest run of each arm; MB coded (a set of one file gives all of it)
     names = dict(SETS)
     body, gm = "", []
     for (gs, mb, arm), r in sorted(rows.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] != "per-input", kv[0][2])):
@@ -358,16 +360,18 @@ def tab_archive(n):
         dz = f" {_dd(r['zip_s'], base['zip_s'], higher=False)}" if same else ""
         du = f" {_dd(r['unzip_s'], base['unzip_s'], higher=False)}" if same else ""
         res = f"{100 * st['residual'] / st['tokens']:.0f}%" if st.get("tokens") else ""
-        lab = arm.replace("gb", "GB archive, copies ").replace("/bits", ", kept if over ").replace("/nomask", ", no vocab mask")
-        if "/bits" in arm:
-            lab += " bits"
+        q = arm[2:].split("/")
+        lab = f"GB archive, copies {q[0]}/{q[1]}"
+        for t in q[2:]:
+            lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
+                    "nomask": ", no vocab mask"}[t.rstrip("0123456789")]
         if base:
             gm.append(r["ratio"] / base["ratio"])
         body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"
                  f"<td>{r['ratio']:.2f} {_dd(r['ratio'], base['ratio']) if base else ''}</td><td>{r['zip_s']:.0f}{dz}</td>"
                  f"<td>{r['unzip_s']:.0f}{du}</td><td>{res}</td><td>{st.get('copies', 0):,}</td><td>{'yes' if r['roundtrip'] else 'NO'}</td></tr>")
     return (f'<table id=tab-{n}><caption><b>Table {n}.</b> ilogs-gpu-v15&rsquo;s GB archive against v14.1&rsquo;s per-input containers on the '
-            'first MB megabytes of sessions of each 1 GB probe set, one H100 per job. Ratio = input bytes / output bytes; zip and unzip in '
+            'first MB megabytes of sessions of each 1 GB probe set (CLP is one 64 MB file), one H100 per job. Ratio = input bytes / output bytes; zip and unzip in '
             'seconds, model load excluded, one run each. Parentheses: change against the shaded per-input row of the same set and size '
             '(blue = better); time changes are shown only when both ran in the same job. "copies m/n": minimum copy length from anywhere '
             'in the chunk / within 32K tokens; "tokens left": share of the chunk&rsquo;s tokens the LLM still codes. data/benchmarks/'
