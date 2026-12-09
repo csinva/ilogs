@@ -14,6 +14,12 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
    are those of the tokenizer next to the source checkpoint (meta["source"]; for a pruned vocabulary its keep.npy gives the
    old Qwen3 id of each id). The full Qwen3 vocabulary is build --vocab 151669 (151,680 rows). Padding rows are NOT part of the distribution: the CDF's row max, its sums and its 2-count
    floor run over ids 0 .. V - 1 only (an engine may compute the padding logits, they are 0, but must not use them).
+   Input-only rows (build --input-rows, meta["input_rows"], e.g. the splice marker 151669 of a model trained with
+   train.py --splice B): rows >= vocab are input-only, never coded. A listed row keeps its int8 embedding (head.w / head.m
+   of that row are NOT zero), so its id is a valid input token (x0 as for any id); like the padding it is outside the
+   distribution: the head, the CDF and the bounds run over ids 0 .. V - 1 only, and an engine must not assume that the
+   logit of a row >= V is 0. meta["vocab"] stays the number of coded ids (151,669), so vocab < vocab_rows whenever
+   input_rows is not empty. Without --input-rows the file is byte for byte what the builder wrote before the option.
 
 2. Tied int8 embedding. head.w int8 [rows, 1024] and head.m int32 [rows] (1 <= m <= 63): the embedding row of token t is
    head.w[t] * head.m[t] * 2^E with E = meta["emb_log2step"]. There is no separate embedding tensor:
@@ -331,9 +337,14 @@ def build(a):
     if a.vocab:  # e.g. 151669 for the full Qwen3 vocabulary: the checkpoint's unused rows beyond it are dropped, the padding zeroed
         rows = (V + 63) // 64 * 64
         hw, hm = hw[:rows].clone(), hm[:rows].clone()
+        keep_w, keep_m = hw[a.input_rows].clone(), hm[a.input_rows].clone()
+        assert all(V <= r < rows for r in a.input_rows), (a.input_rows, V, rows)
         hw[V:], hm[V:] = 0, 1
+        hw[a.input_rows], hm[a.input_rows] = keep_w, keep_m  # input-only rows (--input-rows): their embedding is kept; never coded
+    assert not a.input_rows or a.vocab, "--input-rows needs --vocab"
     assert hw.shape[0] % 64 == 0 or V == hw.shape[0], hw.shape
-    assert not bool(hw[V:].any()), "padding rows must be zero"
+    pad = torch.ones(hw.shape[0], dtype=torch.bool); pad[:V] = False; pad[a.input_rows] = False
+    assert not bool(hw[pad].any()), "padding rows must be zero"
     gf = sd["model.norm.weight"]
     out["head.w"], out["head.m"] = hw.to(torch.int8), hm.to(torch.int32)
     out["Gf"] = torch.round(gf / gf.abs().max() * (1 << 14)).to(torch.int32)
@@ -350,6 +361,7 @@ def build(a):
     meta = dict(format=FORMAT, source=str(src), source_sha256=sha_f.read_text().split()[0] if sha_f.exists() else file_sha256(src / "model.safetensors"),
                 vocab=V, vocab_rows=int(hw.shape[0]), emb_log2step=E, embedding=how, q=qfmt, layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=window,
                 **(dict(window_rule=WINDOW_RULE) if window else {}), static=static, static_log2=steps if any(static.values()) else None,
+                **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
                 stats=[dict(kc=s["kc"], qc=s["qc"], v=s["v"].tolist()) for s in stats], **(dict(note=a.note) if a.note else {}))
@@ -471,6 +483,8 @@ def main():
     b.add_argument("--q8", action="store_true", help="int8 q per query row even if the QAT spec has no q=r8")
     b.add_argument("--vocab", type=int, default=None, help="number of tokens (default: len(keep.npy) of a pruned checkpoint, else every embedding row); "
                    "head rows are cut to this padded to a multiple of 64, the padding rows zeroed")
+    b.add_argument("--input-rows", type=int, nargs="*", default=[], help="row ids >= --vocab whose embedding is kept (input-only tokens, e.g. the "
+                   "splice marker 151669): usable as input ids, outside the coded distribution like the padding; meta input_rows")
     b.add_argument("--note", default=None)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])

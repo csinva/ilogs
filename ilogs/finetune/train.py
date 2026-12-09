@@ -156,6 +156,10 @@ def main():
                     "by position bucket (needs B x T >= 32,769)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
                     "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
+    ap.add_argument("--splice-ctx", type=int, default=16384, help="tokens of the unit's shard before it that the splice parse sees (splice.CTX; "
+                    "65536 matches the hole density of the GB parse)")
+    ap.add_argument("--train-marker", action="store_true", help="--splice B: train the marker's input embedding row (splice.MARKER, "
+                    "qwen3.enable_marker) with the other parameters; without it the marker keeps the frozen row")
     ap.add_argument("--splice-rate", type=float, default=1.0, help="share of the eligible repeats cut (--splice A / B)")
     a = ap.parse_args()
 
@@ -347,6 +351,10 @@ def main():
         params = model.trainable_parameters()
     else:
         params = model.lora_parameters()
+    if a.train_marker:
+        from ilogs.finetune.splice import MARKER
+        assert a.splice == "B", "--train-marker needs --splice B"
+        params = params + [model.enable_marker(MARKER)]
     n_lora = sum(p.numel() for p in params)
     # teacher per row kind (0 agent, 1 general text): None = plain CE
     tpath = {0: a.teacher, 1: None if a.general_teacher == "none" else (a.general_teacher or a.teacher)}
@@ -448,7 +456,7 @@ def main():
         return
 
     # ---------------------------------------------------------------- train
-    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed) if a.splice != "none" else None  # training rows only (data path)
+    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed, ctx=a.splice_ctx) if a.splice != "none" else None  # training rows only (data path)
     loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
     if start == 0 and a.eval_every:
         evaluate(0)
