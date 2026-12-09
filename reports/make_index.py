@@ -10,8 +10,10 @@ REP = os.path.dirname(os.path.abspath(__file__))
 CARDS = {
     "00_overview.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
         "change ilogs made to it, with the measured effect of each on size and zip / unzip time.",
-    "01_runs.html": "Review of the coder: numerical safety of the coder, sliding context window, "
-        "match model, induction lookup coding, and benchmarks against gzip, xz, brotli, PPMd, zstd and paq8px on Loghub logs.",
+    "01_runs.html": "Figures: compression ratio against zip and unzip time per GB for every ilogs version, the classical "
+        "compressors, the original gptzip loop and a plain vLLM coder (tables in report 01b).",
+    "01b_plan.html": "Plan and handoff (state, next steps, sessions, how to run, the MacBook), every table behind report 01's "
+        "figures, and the history of versions v2 to v16.",
     "../research/hutter_prize/reports/01_runs_hutter.html": "Hutter Prize: reproduction of the record fx2-cmix-T (cmix with a 6M-parameter transformer) on "
         "1 H100, faster training (exact math), checks of GPU scoring against the compressor's C++ inference, and looped transformers.",
     "../research/hutter_prize/reports/02_examples_of_failure.html": "Hutter Prize: where the fx2-cmix-T transformer loses nats on enwik9 (by unit kind, "

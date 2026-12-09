@@ -396,10 +396,13 @@ def tab_archive(n):
         res = f"{100 * st['residual'] / st['tokens']:.0f}%" if st.get("tokens") else ""
         arm0, _, tag = arm.partition(" [")
         q = arm0[2:].split("/")
+        if len(q) < 2 or gs not in names:  # later runs (other arm names, rate sets): Table 1b lists every run
+            continue
         lab = f"GB archive {q[0]}/{q[1]}"
         for t in q[2:]:
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
-                    "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
+                    "nomask": ", no vocab mask", "marker": ", splice marker", "nogains": ", no gains", "gains": ", gains",
+                    "oos": " (held-out half)"}.get(t.rstrip("0123456789"), f", {t}")
         if tag:
             lab += {"spliceB]": " [B]", "heal2500]": " [H]", "v15b]": " [v15.3]", "l14s]": " [14L]"}.get(tag, f"; model {tag[:-1]}")
         if base:

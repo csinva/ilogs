@@ -1,4 +1,4 @@
-"""Sec. 7 of reports/01b_improvements.html (ilogs-gpu-v5 and the attention-sink experiment), rendered by ilogs/report_01b.py.
+"""Sec. 7 of the history (Sec. H) of reports/01b_plan.html (ilogs-gpu-v5 and the attention-sink experiment), rendered by ilogs/report_01b.py.
 
 Reads data/benchmarks/results/{v5_chunk, v5_zip, v5_gate, v5_full, gpu_sink}. Every function returns HTML; tables take their
 number as argument.

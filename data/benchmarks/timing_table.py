@@ -2,7 +2,7 @@
 columns), rows per dataset. Times per GB come from sec1_data.per_gb() (fixed cost paid once plus a fitted per-byte / per-row
 cost; see the comment there), from the CPU timing runs (results/timing/, results/timing_full/, results/timing_long/) and the
 GPU vLLM runs (results/vllm_zip/qwen3-0.6b_seg8192/). Replaces the block between the timing-table markers in
-reports/01_runs.html.
+reports/01b_plan.html (report 01b).
 Usage: python data/benchmarks/timing_table.py
 """
 import re
@@ -11,7 +11,7 @@ from pathlib import Path
 from sec1_data import CLASSICAL, CPU, EXTRA_SETS, GPU, ILOGS, NAME, SETS, T, Z, _dataset_of, per_gb
 from size_table import HEAD
 
-REPORT = Path("reports/01_runs.html")
+from report_blocks import PLAN as REPORT, fix_links  # tables live in report 01b (reports/01b_plan.html)
 
 
 def fmt(s):
@@ -85,6 +85,7 @@ def main():
     html = re.sub(r" ?/\* timing-table css \*/.*?/\* end timing-table css \*/", "", html, flags=re.S)
     html = html.replace("</style>", " /* timing-table css */ table#tab-6 td{white-space:nowrap} /* end timing-table css */</style>", 1)
     REPORT.write_text(html)
+    fix_links()
     print("wrote Table 6; provisional:", sorted(pending))
 
 
