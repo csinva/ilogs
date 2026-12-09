@@ -1,0 +1,247 @@
+{
+ "set": "agent",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "int_sha256": "6beb9bdeaa89b1686e64a55241d0ae1a7cee5b588c1440e1bd7d5461f03c8bf4",
+ "source": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "S": 8192,
+ "params": 47104,
+ "gain_names_pattern": "l{i}.G1, l{i}.G2, l{i}.Gq, l{i}.Gk (i < 20), Gf",
+ "split": {
+  "tune": {
+   "files": 105,
+   "bytes": 9792646
+  },
+  "test": {
+   "files": 105,
+   "bytes": 10824633,
+   "segments": 251,
+   "residual_tokens": 2051247,
+   "holes": 2512,
+   "tokens": 2812306
+  }
+ },
+ "note": "bpb = int-CDF bits of the GB-dedup residual test stream (marker fed, copies not charged) / test bytes; sample = first MB of the tune half (files in order, last file cut), MB = 2^20 bytes; GPU-seconds = tuning only (H100, 1 GPU)",
+ "arms": {
+  "2MB_ep1_lr1.2e-2": {
+   "requested_MB": "2",
+   "sample_MB": 2.0,
+   "capped": false,
+   "sample_bytes": 2097152,
+   "sample_tokens": 495997,
+   "segments": 61,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 24.29,
+   "train_bits_per_token": [
+    1.2421
+   ],
+   "saturated": 0,
+   "residual_tokens": 495393,
+   "holes": 604,
+   "tokens": 594392,
+   "gpu_seconds_per_MB": 12.14,
+   "delta_absmax": 21681,
+   "delta_nonzero": 41618,
+   "delta_sha256": "11b039fe9a3686a6",
+   "header_bytes": 49288,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 36837,
+   "int8_coarse_shift_max": 8,
+   "saturated_tensors": {},
+   "engine_equals_reference_first_512": true,
+   "bpb": 0.317033,
+   "pct_vs_untuned": -0.62,
+   "score_seconds": 28.4,
+   "pct_by_source": {
+    "distdebug": -0.065,
+    "harvey_glm": 0.084,
+    "openhands_feedback": -1.503,
+    "researcharena": 0.897,
+    "tales_cc": -1.646,
+    "toucan": -1.713,
+    "yasha_cc": -0.158
+   },
+   "bpb_int8": 0.317093,
+   "pct_vs_untuned_int8": -0.601,
+   "score_seconds_int8": 28.3
+  },
+  "4MB_ep1_lr1.2e-2": {
+   "requested_MB": "4",
+   "sample_MB": 4.0,
+   "capped": false,
+   "sample_bytes": 4194304,
+   "sample_tokens": 858726,
+   "segments": 105,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 20.83,
+   "train_bits_per_token": [
+    1.5615
+   ],
+   "saturated": 3,
+   "residual_tokens": 857573,
+   "holes": 1153,
+   "tokens": 1077146,
+   "gpu_seconds_per_MB": 5.21,
+   "delta_absmax": 27462,
+   "delta_nonzero": 43364,
+   "delta_sha256": "dd4538cf4a31d40b",
+   "header_bytes": 54582,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 38450,
+   "int8_coarse_shift_max": 8,
+   "saturated_tensors": {
+    "l11.Gk": 1,
+    "l16.Gk": 2
+   },
+   "bpb": 0.315587,
+   "pct_vs_untuned": -1.073,
+   "score_seconds": 27.9,
+   "pct_by_source": {
+    "distdebug": 0.354,
+    "harvey_glm": -0.551,
+    "openhands_feedback": -1.542,
+    "researcharena": 1.018,
+    "tales_cc": -2.029,
+    "toucan": -1.92,
+    "yasha_cc": -0.079
+   },
+   "bpb_int8": 0.315597,
+   "pct_vs_untuned_int8": -1.07,
+   "score_seconds_int8": 28.0
+  },
+  "8MB_ep1_lr1.2e-2": {
+   "requested_MB": "8",
+   "sample_MB": 8.0,
+   "capped": false,
+   "sample_bytes": 8388608,
+   "sample_tokens": 1670351,
+   "segments": 204,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 41.28,
+   "train_bits_per_token": [
+    1.686
+   ],
+   "saturated": 9,
+   "residual_tokens": 1667837,
+   "holes": 2514,
+   "tokens": 2181527,
+   "gpu_seconds_per_MB": 5.16,
+   "delta_absmax": 49151,
+   "delta_nonzero": 44645,
+   "delta_sha256": "004f7a0318d90f4a",
+   "header_bytes": 59132,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 39278,
+   "int8_coarse_shift_max": 9,
+   "saturated_tensors": {
+    "l12.Gk": 3,
+    "l14.Gk": 1,
+    "l15.Gk": 2,
+    "l16.Gk": 3
+   },
+   "bpb": 0.314142,
+   "pct_vs_untuned": -1.526,
+   "score_seconds": 28.2,
+   "pct_by_source": {
+    "distdebug": 0.379,
+    "harvey_glm": -0.75,
+    "openhands_feedback": -1.067,
+    "researcharena": 1.3,
+    "tales_cc": -3.126,
+    "toucan": -2.145,
+    "yasha_cc": -0.162
+   },
+   "bpb_int8": 0.314198,
+   "pct_vs_untuned_int8": -1.509,
+   "score_seconds_int8": 28.0
+  },
+  "16MB_ep1_lr1.2e-2": {
+   "requested_MB": "16",
+   "sample_MB": 9.339,
+   "capped": true,
+   "sample_bytes": 9792646,
+   "sample_tokens": 2051345,
+   "segments": 251,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 49.74,
+   "train_bits_per_token": [
+    1.5199
+   ],
+   "saturated": 9,
+   "residual_tokens": 2048040,
+   "holes": 3305,
+   "tokens": 2674131,
+   "gpu_seconds_per_MB": 5.33,
+   "delta_absmax": 49151,
+   "delta_nonzero": 44801,
+   "delta_sha256": "c12c04e559ed9614",
+   "header_bytes": 60256,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 39623,
+   "int8_coarse_shift_max": 9,
+   "saturated_tensors": {
+    "l12.Gk": 3,
+    "l13.Gk": 1,
+    "l14.Gk": 2,
+    "l16.Gk": 3
+   },
+   "bpb": 0.314043,
+   "pct_vs_untuned": -1.557,
+   "score_seconds": 28.1,
+   "pct_by_source": {
+    "distdebug": 0.499,
+    "harvey_glm": -0.608,
+    "openhands_feedback": -1.067,
+    "researcharena": -0.286,
+    "tales_cc": -3.316,
+    "toucan": -2.072,
+    "yasha_cc": -0.387
+   },
+   "bpb_int8": 0.31413,
+   "pct_vs_untuned_int8": -1.53,
+   "score_seconds_int8": 28.3
+  }
+ },
+ "untuned": {
+  "bpb": 0.319011,
+  "bits": 3453176.985332089,
+  "score_seconds": 27.3,
+  "bpb_by_source": {
+   "distdebug": 0.48684,
+   "harvey_glm": 0.55417,
+   "openhands_feedback": 0.17298,
+   "researcharena": 0.39933,
+   "tales_cc": 0.1891,
+   "toucan": 0.37596,
+   "yasha_cc": 0.32341
+  }
+ },
+ "test_sources": {
+  "bytes": {
+   "distdebug": 190885,
+   "harvey_glm": 3234450,
+   "openhands_feedback": 535202,
+   "researcharena": 274747,
+   "tales_cc": 5939165,
+   "toucan": 611190,
+   "yasha_cc": 38994
+  },
+  "in_tune": {
+   "distdebug": true,
+   "harvey_glm": true,
+   "openhands_feedback": true,
+   "researcharena": true,
+   "tales_cc": true,
+   "toucan": true,
+   "yasha_cc": false
+  }
+ }
+}

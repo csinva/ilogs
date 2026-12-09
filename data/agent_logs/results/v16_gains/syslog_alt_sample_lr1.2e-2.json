@@ -1,0 +1,257 @@
+{
+ "set": "syslog",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "int_sha256": "6beb9bdeaa89b1686e64a55241d0ae1a7cee5b588c1440e1bd7d5461f03c8bf4",
+ "source": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "S": 8192,
+ "params": 47104,
+ "gain_names_pattern": "l{i}.G1, l{i}.G2, l{i}.Gq, l{i}.Gk (i < 20), Gf",
+ "split": {
+  "tune": {
+   "files": 97,
+   "bytes": 17804482
+  },
+  "test": {
+   "files": 97,
+   "bytes": 16033839,
+   "segments": 711,
+   "residual_tokens": 5804187,
+   "holes": 12789,
+   "tokens": 8713161
+  }
+ },
+ "note": "bpb = int-CDF bits of the GB-dedup residual test stream (marker fed, copies not charged) / test bytes; sample = first MB of the tune half (files in order, last file cut), MB = 2^20 bytes; GPU-seconds = tuning only (H100, 1 GPU)",
+ "arms": {
+  "2MB_ep1_lr1.2e-2": {
+   "requested_MB": "2",
+   "sample_MB": 2.0,
+   "capped": false,
+   "sample_bytes": 2097152,
+   "sample_tokens": 716334,
+   "segments": 88,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 29.78,
+   "train_bits_per_token": [
+    0.9599
+   ],
+   "saturated": 3,
+   "residual_tokens": 714478,
+   "holes": 1856,
+   "tokens": 1156326,
+   "gpu_seconds_per_MB": 14.89,
+   "delta_absmax": 36088,
+   "delta_nonzero": 44292,
+   "delta_sha256": "276f03caf02ffb92",
+   "header_bytes": 58123,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 39832,
+   "int8_coarse_shift_max": 9,
+   "saturated_tensors": {
+    "l11.Gk": 1,
+    "l12.Gk": 1,
+    "l13.Gk": 1
+   },
+   "engine_equals_reference_first_512": true,
+   "bpb": 0.362669,
+   "pct_vs_untuned": -5.028,
+   "score_seconds": 77.0,
+   "pct_by_source": {
+    "clp_hive": -7.604,
+    "clp_postgresql": -3.141,
+    "cowrie_honeypot": 0.071,
+    "elastic_examples_logs": -5.366,
+    "logdx_ci": 2.893,
+    "nezha_rca": -5.358,
+    "otrf_security": -0.463
+   },
+   "bpb_int8": 0.36269,
+   "pct_vs_untuned_int8": -5.022,
+   "score_seconds_int8": 76.6
+  },
+  "4MB_ep1_lr1.2e-2": {
+   "requested_MB": "4",
+   "sample_MB": 4.0,
+   "capped": false,
+   "sample_bytes": 4194304,
+   "sample_tokens": 1389728,
+   "segments": 170,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 33.84,
+   "train_bits_per_token": [
+    0.9911
+   ],
+   "saturated": 5,
+   "residual_tokens": 1386721,
+   "holes": 3007,
+   "tokens": 2297469,
+   "gpu_seconds_per_MB": 8.46,
+   "delta_absmax": 27808,
+   "delta_nonzero": 45085,
+   "delta_sha256": "3e0e39ea0b6ef69b",
+   "header_bytes": 63166,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 39958,
+   "int8_coarse_shift_max": 8,
+   "saturated_tensors": {
+    "l11.Gk": 1,
+    "l12.Gk": 3,
+    "l14.Gk": 1
+   },
+   "bpb": 0.348226,
+   "pct_vs_untuned": -8.81,
+   "score_seconds": 76.9,
+   "pct_by_source": {
+    "clp_hive": -12.928,
+    "clp_postgresql": -2.067,
+    "cowrie_honeypot": 2.275,
+    "elastic_examples_logs": -4.53,
+    "logdx_ci": 4.323,
+    "nezha_rca": -9.557,
+    "otrf_security": -0.523
+   },
+   "bpb_int8": 0.348197,
+   "pct_vs_untuned_int8": -8.818,
+   "score_seconds_int8": 77.1
+  },
+  "8MB_ep1_lr1.2e-2": {
+   "requested_MB": "8",
+   "sample_MB": 8.0,
+   "capped": false,
+   "sample_bytes": 8388608,
+   "sample_tokens": 2904266,
+   "segments": 355,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 70.76,
+   "train_bits_per_token": [
+    0.829
+   ],
+   "saturated": 19,
+   "residual_tokens": 2897047,
+   "holes": 7219,
+   "tokens": 4412548,
+   "gpu_seconds_per_MB": 8.85,
+   "delta_absmax": 49151,
+   "delta_nonzero": 45942,
+   "delta_sha256": "3d3cfe01df82c16d",
+   "header_bytes": 69859,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 40943,
+   "int8_coarse_shift_max": 9,
+   "saturated_tensors": {
+    "l10.Gk": 1,
+    "l11.Gk": 2,
+    "l12.Gk": 3,
+    "l13.Gk": 1,
+    "l14.Gk": 4,
+    "l15.Gk": 2,
+    "l16.Gk": 6
+   },
+   "bpb": 0.33934,
+   "pct_vs_untuned": -11.137,
+   "score_seconds": 76.5,
+   "pct_by_source": {
+    "clp_hive": -17.514,
+    "clp_postgresql": -10.103,
+    "cowrie_honeypot": 7.868,
+    "elastic_examples_logs": -3.474,
+    "logdx_ci": 7.756,
+    "nezha_rca": -12.0,
+    "otrf_security": 0.048
+   },
+   "bpb_int8": 0.339391,
+   "pct_vs_untuned_int8": -11.124,
+   "score_seconds_int8": 76.5
+  },
+  "16MB_ep1_lr1.2e-2": {
+   "requested_MB": "16",
+   "sample_MB": 16.0,
+   "capped": false,
+   "sample_bytes": 16777216,
+   "sample_tokens": 5958337,
+   "segments": 728,
+   "epochs": 1,
+   "lr": 0.012,
+   "seed": 0,
+   "tune_seconds": 144.92,
+   "train_bits_per_token": [
+    0.8971
+   ],
+   "saturated": 17,
+   "residual_tokens": 5945056,
+   "holes": 13281,
+   "tokens": 8975452,
+   "gpu_seconds_per_MB": 9.06,
+   "delta_absmax": 49151,
+   "delta_nonzero": 46321,
+   "delta_sha256": "a779068c2a08b314",
+   "header_bytes": 73449,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 40457,
+   "int8_coarse_shift_max": 9,
+   "saturated_tensors": {
+    "l11.Gk": 2,
+    "l12.Gk": 3,
+    "l13.Gk": 2,
+    "l14.Gk": 3,
+    "l15.Gk": 2,
+    "l16.Gk": 5
+   },
+   "bpb": 0.323934,
+   "pct_vs_untuned": -15.171,
+   "score_seconds": 76.8,
+   "pct_by_source": {
+    "clp_hive": -29.117,
+    "clp_postgresql": -13.226,
+    "cowrie_honeypot": 10.437,
+    "elastic_examples_logs": -4.047,
+    "logdx_ci": 10.454,
+    "nezha_rca": -15.723,
+    "otrf_security": 0.869
+   },
+   "bpb_int8": 0.324011,
+   "pct_vs_untuned_int8": -15.151,
+   "score_seconds_int8": 76.5
+  }
+ },
+ "untuned": {
+  "bpb": 0.381868,
+  "bits": 6122811.654520969,
+  "score_seconds": 75.9,
+  "bpb_by_source": {
+   "clp_hive": 0.11862,
+   "clp_postgresql": 0.06498,
+   "cowrie_honeypot": 0.21639,
+   "elastic_examples_logs": 0.08991,
+   "logdx_ci": 0.30984,
+   "nezha_rca": 0.84184,
+   "otrf_security": 0.14263
+  }
+ },
+ "test_sources": {
+  "bytes": {
+   "clp_hive": 5359316,
+   "clp_postgresql": 1048076,
+   "cowrie_honeypot": 42194,
+   "elastic_examples_logs": 751345,
+   "logdx_ci": 572410,
+   "nezha_rca": 5701769,
+   "otrf_security": 2558729
+  },
+  "in_tune": {
+   "clp_hive": true,
+   "clp_postgresql": true,
+   "cowrie_honeypot": true,
+   "elastic_examples_logs": true,
+   "logdx_ci": true,
+   "nezha_rca": true,
+   "otrf_security": true
+  }
+ }
+}
