@@ -863,6 +863,7 @@ tokens.</p>
 {v141_html()}
 {pv_html()}
 {at64_html()}
+{gb_html()}
 """
 
 
@@ -871,7 +872,8 @@ def at64_html():
     j = lambda f: json.load(open(os.path.join(d, f))) if os.path.exists(os.path.join(d, f)) else None  # noqa: E731
     idx = j("index_v141_at64_S32768.json")
     runs = [(lab, r) for lab, f in (("no drafts", "mac_at64_b96_s0.json"), ("up to 3 drafts, adaptive", "mac_at64_b96_s3.json"),
-                                     ("up to 3 drafts, grouped attention (default)", "mac_at64_b96_s3_group2.json")) if (r := j(f))]
+                                     ("up to 3 drafts, grouped attention", "mac_at64_b96_s3_group2.json"),
+                                     ("grouped + P&middot;V over nonzero-P keys (default)", "mac_at64_b96_s3_sparse.json")) if (r := j(f))]
     if not idx or not runs:
         return ""
     raw = sum(f["coded_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
@@ -920,6 +922,75 @@ arithmetic. B = 112 slots thrashes (164.7 ms per step against 65.0 at B = 96) an
 (<code>mem_b_sweep.log</code>). The head and CDF take 3 to 8% of a step at B = 96 (<code>head_ablation.log</code>).</p></details>
 {t1}
 {t2}
+"""
+
+
+def gb_html():
+    ab = os.path.join(IV3, "ab")
+    j = lambda f: json.load(open(os.path.join(ab, f))) if os.path.exists(os.path.join(ab, f)) else None  # noqa: E731
+    ic, im, mc = j("gb_clp24_index.json"), j("gbmk_at2_index.json"), j("gb_clp24_mac_b96_s3.json")
+    if not (ic and im and mc):
+        return ""
+    lm = open(os.path.join(ab, "gbmk_at2_mac.log")).read()
+    mm = re.search(r"(\d+) files, (\d+) coded tokens, ([\d.]+) s, ([\d.]+) tok/s.*?(IV2_UNZIP_ALL_OK)?", lm)
+    rows = [("CLP logs (<code>clp_logs</code>), 1 input", ic, f"vocabulary mask ({ic['stats']['present_ids']:,} ids, {ic['stats']['mask_bytes']:,} bytes)",
+             mc["summary"]["coded_tokens"], mc["summary"]["tokens_per_s"], all(f["ok"] for f in mc["files"])),
+            ("AgentTrove, 88 inputs", im, f"{im['stats']['markers']:,} splice markers (id 151669)", int(mm.group(2)), float(mm.group(4)), "ALL_OK" in lm)]
+    t1 = ("<div class=wide><table id=tab-21><caption><b>Table 21.</b> v15 GB archives (<code>ilogs/gb_archive.py</code> version 2: "
+          "copies over the whole archive, per-input residual bodies) made on one H100 with ilogs-gpu-v14.1 "
+          "(<code>xplat/iv2_make_gb.py</code>, <code>xplat/scripts/iv3_gb.sbatch</code>, <code>iv3_gbmk.sbatch</code>) and decoded on "
+          "the Mac (B = 96, up to 3 drafts, grouped attention, before the sparse P&middot;V of <a href=#tab-23>Table 23</a>). The "
+          "marker archive uses v14.1, which was not trained with markers: it tests exactness only. Columns: ratio (input bytes / "
+          "archive bytes), H100 zip seconds, residual tokens decoded on the Mac, Mac tokens / s (model load excluded), every input "
+          "equal to the original.</caption><thead><tr><th>Archive</th><th>header feature</th><th>ratio</th><th>zip s (H100)</th>"
+          "<th>tokens</th><th>Mac tok/s</th><th>exact</th></tr></thead><tbody>"
+          + "".join(f"<tr><td>{a} ({i['bytes'] / 2**20:.1f} MB)</td><td>{ft}</td><td>{i['ratio']:.2f}</td><td>{i['zip_s']:.0f}</td>"
+                    f"<td>{n:,}</td><td>{t:,.0f}</td><td>{ok_mark(ok, 1)}</td></tr>" for a, i, ft, n, t, ok in rows)
+          + "</tbody></table></div>")
+    dp = [json.loads(x) for x in open(os.path.join(ab, "deadp_v141_at32k.jsonl"))] if os.path.exists(os.path.join(ab, "deadp_v141_at32k.jsonl")) else []
+    ns = sorted({r["n"] for r in dp})
+    t2 = ""
+    if dp:
+        cell = lambda k, n: " / ".join(f"{100 * r[k]:.0f}" for r in dp if r["n"] == n)  # noqa: E731
+        t2 = ("<div class=wide><table id=tab-22><caption><b>Table 22.</b> Exact zeros of the integer softmax weight P in the four "
+              "global layers (1 / 6 / 8 / 14) of ilogs-gpu-v14.1's model, at the last 64 query positions before n of one 32K "
+              "AgentTrove sequence, in % (<code>xplat/probes/iv_deadp.py</code> on the int64 reference). P = min(y &gt;&gt; 3, 4095) "
+              "&gt;&gt; e is exactly 0 when (M - s) &gt;&gt; sh &ge; 768. Columns: keys with P = 0 per (row, head); keys with a "
+              "nonzero P for any of 4 consecutive rows and both heads of a KV head (what grouped P&middot;V must read); 64-key "
+              "blocks with P = 0 for all 4 rows and both heads.</caption><thead><tr><th>n</th><th>P = 0, per row and head</th>"
+              "<th>keys alive, 4 rows &times; 2 heads</th><th>64-key blocks dead</th></tr></thead><tbody>"
+              + "".join(f"<tr><td>{n:,}</td><td>{cell('key_zero', n)}</td><td>{cell('key_alive_rows4', n)}</td><td>{cell('blk64_rows4_dead', n)}</td></tr>" for n in ns)
+              + "</tbody></table></div>")
+    t3 = ""
+    sp = os.path.join(ab, "sparse_t60.log")
+    if os.path.exists(sp):
+        runs = re.findall(r"SPARSE=(\d) .*?\n\{'files': \d+, 'coded_tokens': (\d+), 's': ([\d.]+), 'tokens_per_s': ([\d.]+)", open(sp).read())
+        ok = open(sp).read().count("IV2_UNZIP_ALL_OK") == len(runs) and open(sp).read().count("IV2_ROWS_OK") == 3
+        pr = []
+        for k in range(0, len(runs) - 1, 2):
+            a, b = float(runs[k][3]), float(runs[k + 1][3])
+            pr.append(f"<tr><td>{k // 2 + 1}</td><td>{a:,.0f}</td><td>{b:,.0f} <span class='dd {'pos' if b > a else 'neg'}'>({(b / a - 1) * 100:+.1f}%)</span></td></tr>")
+        t3 = ("<div class=wide><table id=tab-23><caption><b>Table 23.</b> Grouped P&middot;V over every key against over the keys with "
+              f"a nonzero P only (<code>IV_SPARSE</code>), same run, alternating: Mac tokens / s decoding 4 files of the 64 MB "
+              f"AgentTrove archive ({int(runs[0][1]):,} tokens, B = 96, up to 3 drafts; <code>results/iv3/ab/sparse_t60.log</code>). "
+              f"{'Every decode and the three test vectors (v3, v2, K4 rows with split-K) are exact.' if ok else '<b>Not all exact.</b>'}"
+              "</caption><thead><tr><th>pair</th><th>all keys</th><th>nonzero-P keys</th></tr></thead><tbody>" + "".join(pr)
+              + "</tbody></table></div>")
+    return f"""<h3 id=sec-7-4>7.4 v15 GB archives and exact sparse attention on the Mac</h3>
+<p>The Mac decoder reads ilogs-main's GB archive (version 2): the header, the active-vocabulary mask (absent ids get logit
+-2<sup>30</sup> before the row max in the Metal head, as <code>engine_intv3._ihead8</code>; equal to the CPU reference on 48
+positions, <code>xplat/probes/iv_vmask.py</code>) and the splice markers of the v15 heal (a step whose next token follows a hole
+feeds [token, marker, drafts] and decodes from the marker row, as <code>engine_coder._decode_spec</code>). Both archive kinds
+decode exactly (<a href=#tab-21>Table 21</a>). K4 global keys are switched on by the archive's config, with their own self-check
+reference.</p>
+<p>For speed, the integer softmax is very sparse: at 8K and later about 90% of the keys have P = 0 exactly even for a group of
+4 rows and two heads (<a href=#tab-22>Table 22</a>). The grouped P&middot;V kernel now compacts each 256-key pass to the keys with
+a nonzero P (a SIMD prefix sum) and reads V only for those. The sums are the same integers, and decoding is 19 to 22% faster
+(<a href=#tab-23>Table 23</a>). On the H100 ilogs-main found per-block and per-list skips slower inside tensor-core P&middot;V, so the
+change stays Mac-side.</p>
+{t1}
+{t2}
+{t3}
 """
 
 
