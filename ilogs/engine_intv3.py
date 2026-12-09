@@ -413,7 +413,7 @@ class IntV3Engine(IntV3Fast):
         assert [w[0] if w else 0 for w in self.win] == list(win), (self.win, win)
         self.windows, self.nsink = list(win), int(nsink)
         self.G, self.NKV = 2, 8
-        self.qdec, self.qzip = 8, 16
+        self.qdec, self.qzip = 8, int(_os.environ.get("ILOGS_IQZIP", 16))  # zip tile queries (x G rows per tl.dot)
         self.embed = None
         self.exp_cdf32 = self.exp_cdf.to(torch.int32).contiguous()
         self._lg = {}
