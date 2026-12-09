@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
-# Report 02: v15 = v14.1 + the K4 key cache of the global layers (ilogs-int-v4 draft, ilogs/finetune/intv4_k4_draft.py; ilogs-main's
+# Report 02: v15 = v14.1 + splice-robust rows (marker) + the K4 key cache of the global layers (ilogs-int-v4 draft, ilogs/finetune/intv4_k4_draft.py; ilogs-main's
 # queue, 2026-12-09). Start: v14.1 ($R/v141_heal/merged, full Qwen3 vocabulary). Spec: v14.1's QAT keys plus g=k4 (qwen3.set_qat: K4 fake
 # quantization of the keys of the global layers only, the draft's integer rounding, straight-through gradient) from step 0.
 # Teacher = the base model, KD 0.5, lr 3e-5 cosine, mix v3 on the qwen3 token roots, SEED=4 (0 = v11's pass, 1 = v12's, 2 = v14's, 3 = v14.1's).
+# Resumable state (lora_last.pt, 3.8 GB) every 1,000 steps, merged checkpoints every 2,500 (since 2026-12-09, after a P4 preemption lost 2,350
+# steps; the two runs launched before that saved both every 2,500). Resubmitting the same command resumes from the last save.
 # Step 1 builds the data cache on CPUs (about 2 min on 32 CPUs), step 2 trains after it.
 #   STEPS=500 WARMUP=50 NAME=v15_probe TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh     # probe
-#   bash reports/slurm_scripts/il02_v15_heal.sh                                                      # the heal: 5,000 steps, about 1.3 node-hours
+#   STEPS=10000 TIME=04:00:00 bash reports/slurm_scripts/il02_v15_heal.sh                         # the heal (launched 2026-12-09): about 2.7 node-hours, merged midpoints every 2,500
 #   (PART=P3 if P4 queues: 1 node)
+# Fallback (c) of ilogs-main, 2026-12-09 (prepared, not launched; a follow-up only if v15b regresses on plain sets): splice rate 0.5
+# and no K4, a fresh seed, from v14.1:
+#   K4=0 SPLICE_RATE=0.5 SEED=5 NAME=v15b_heal STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh      (about 1.35 node-hours)
+# v15b (ilogs-main, launched 2026-12-09 in parallel with the K4 heal): the B probe's arm scaled up, i.e. no K4, rate 1.0, the probe's 16K
+# splice context, plus the trained marker row, 5,000 steps:
+#   K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=5 NAME=v15b_heal STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -16,10 +24,16 @@ export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
 X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41"
 STEPS=${STEPS:-5000}
 NAME=${NAME:-v15_heal}
-COMMON="MODEL=$R/v141_heal/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=4
+# Splice B (ilogs-main, 2026-12-09; ilogs/finetune/splice.py): every eligible long repeat of a training unit is replaced by one input-only
+# marker token (id 151669, label masked), the parse seeing 65,536 tokens of shard context (the GB parse's hole density); the marker's
+# input embedding row trains (qwen3.enable_marker; merged onto the m63 grid). SPLICE=none: the plain K4 heal (the 500-step K4 probe).
+SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=${SPLICE_CTX:-65536} TRAIN_MARKER=1${SPLICE_MIN:+ SPLICE_MIN=$SPLICE_MIN}"; [ "${SPLICE:-B}" = none ] && SPL=""
+G=,g=k4; [ "${K4:-1}" = 0 ] && G=""   # K4=0: v14.1's spec (int8 keys everywhere)
+RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands only
+COMMON="MODEL=$R/v141_heal/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
-    QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,g=k4 QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME"
-C=$(env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-$NAME-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
+    QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL"
+C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-$NAME-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
-env $COMMON sbatch --parsable $X --dependency=afterok:$C --job-name=il02-$NAME --partition=${PART:-P4} --time=${TIME:-02:00:00} reports/slurm_scripts/il02_heal.sbatch
+$RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=il02-$NAME --partition=${PART:-P4} --time=${TIME:-02:00:00} reports/slurm_scripts/il02_heal.sbatch

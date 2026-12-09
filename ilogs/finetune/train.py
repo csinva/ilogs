@@ -127,6 +127,8 @@ def main():
     ap.add_argument("--step-stats", action="store_true", help="train log lines also carry, over the steps since the last line, the "
                     "mean / std / min / max of the step loss (bits per token, all ranks) and of the step's mean unit length")
     ap.add_argument("--merge-saves", action="store_true", help="also write OUT/merged_step<N> at every --save-every")
+    ap.add_argument("--merge-every", type=int, default=0, help="with --merge-saves: write merged_step<N> only when N is a multiple of this "
+                    "(0: at every save), so the resumable state (lora_last.pt) can be saved more often than the merged checkpoints")
     ap.add_argument("--phase-times", action="store_true", help="log seconds per step by phase, mean / max / min over ranks (adds syncs)")
     ap.add_argument("--no-warmup", action="store_true", help="skip compiling every batch layout before the first step")
     ap.add_argument("--data-cache", default=None, help="directory: store / load the selected units, batches and validation units of this data spec")
@@ -156,6 +158,12 @@ def main():
                     "by position bucket (needs B x T >= 32,769)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
                     "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
+    ap.add_argument("--splice-ctx", type=int, default=16384, help="tokens of the unit's shard before it that the splice parse sees (splice.CTX; "
+                    "65536 matches the hole density of the GB parse)")
+    ap.add_argument("--splice-min", type=int, default=64, help="minimum copy length of the splice parse (splice.M_FAR; a copy from inside "
+                    "the unit needs max(192, this)): set it to the GB archive's m_far")
+    ap.add_argument("--train-marker", action="store_true", help="--splice B: train the marker's input embedding row (splice.MARKER, "
+                    "qwen3.enable_marker) with the other parameters; without it the marker keeps the frozen row")
     ap.add_argument("--splice-rate", type=float, default=1.0, help="share of the eligible repeats cut (--splice A / B)")
     a = ap.parse_args()
 
@@ -347,6 +355,10 @@ def main():
         params = model.trainable_parameters()
     else:
         params = model.lora_parameters()
+    if a.train_marker:
+        from ilogs.finetune.splice import MARKER
+        assert a.splice == "B", "--train-marker needs --splice B"
+        params = params + [model.enable_marker(MARKER)]
     n_lora = sum(p.numel() for p in params)
     # teacher per row kind (0 agent, 1 general text): None = plain CE
     tpath = {0: a.teacher, 1: None if a.general_teacher == "none" else (a.general_teacher or a.teacher)}
@@ -437,7 +449,7 @@ def main():
             torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
-            if final or a.merge_saves:  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
+            if final or (a.merge_saves and (not a.merge_every or step % a.merge_every == 0)):  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
                 merge_and_save(model, a.model, out / ("merged" if final else f"merged_step{step}"))
         dist.barrier()
 
@@ -448,7 +460,7 @@ def main():
         return
 
     # ---------------------------------------------------------------- train
-    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed) if a.splice != "none" else None  # training rows only (data path)
+    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed, ctx=a.splice_ctx, m_far=a.splice_min) if a.splice != "none" else None  # training rows only (data path)
     loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
     if start == 0 and a.eval_every:
         evaluate(0)

@@ -10,7 +10,9 @@ from pathlib import Path
 from .report_01b_v11 import _dd
 
 B = Path(__file__).resolve().parents[1] / "data" / "benchmarks" / "results"
-SETS = [("agenttrove", "AgentTrove (agent traces)"), ("swe_smith", "SWE-smith (agent traces)"), ("clp_logs", "CLP system logs")]
+SETS = [("agenttrove", "AgentTrove (agent traces)"), ("swe_smith", "SWE-smith (agent traces)"), ("clp_logs", "CLP system logs"),
+        ("heldout_agent", "held-out agent traces"), ("heldout_syslog", "held-out system logs"),
+        ("heldout_syslog_clean", "held-out system logs without template-overlap sources")]
 PARTS = {"pairlogs": "PairLogsLong", "enwik8": "enwik8"}
 
 
@@ -225,8 +227,7 @@ def tab_damage(n):
             'Ratio counts the LLM bits plus the copy list (LZMA columns); parentheses: change against no dedup. "bits, 1st token after a hole": '
             'extra bits on the first kept token after a removed span, against the same token without dedup (the extra beyond the 4th token is '
             'under 0.6 bits and beyond the 16th about 0). Uncoded context: the decoder would prefill those tokens without coding them, which '
-            'needs the copy&rsquo;s source decoded first (an upper bound). Both sets are in the fine-tuning mix, so absolute ratios are '
-            'optimistic; the changes are what matters. data/benchmarks/dedup_damage.py, jobs 2665965-2665966.</caption>'
+            'needs the copy&rsquo;s source decoded first (an upper bound). Neither set is in the fine-tuning mix. data/benchmarks/dedup_damage.py, jobs 2665965-2665966.</caption>'
             f'<thead><tr><th rowspan=2>variant</th>{head}</tr><tr>{sub}</tr></thead><tbody>{body}</tbody></table>')
 
 
@@ -334,9 +335,26 @@ input is coded as in v14.1 without its own dedup, and the decoder expands the co
 on another. The header holds the copy list (LZMA columns, about 4% of the output). On 64 MB it improves the ratio by 10% on
 AgentTrove and 23% on SWE-smith, and both zip and unzip get faster because the LLM codes 1.5-2x fewer tokens (<a href="#tab-{t}">Table {t}</a>).
 <b>ilogs-gpu-v15.1</b> adds an exact active-vocabulary mask to the header: a bitmap of the ids that occur in the chunk&rsquo;s
-residual (3.3 KB after LZMA for the 4,443 ids of the CLP logs), and the integer head gives every other id the lowest logit, so its CDF
-weight is the 2-unit floor and the decoder computes the same integers. On the CLP logs it adds 1.7% at the same speed (a float
-probe had estimated 5.7%; agent traces, estimated 0.5-0.7%, are running).</p>"""
+residual, and the integer head gives every other id the lowest logit, so its CDF weight is the 2-unit floor and the decoder computes
+the same integers. On the CLP logs (4,443 ids, 3% of the vocabulary; 3.3 KB bitmap) it adds 1.7% at the same speed. Agent traces
+use 22-26% of the ids, and there the 10-12 KB bitmap costs about as much as it saves (AgentTrove +0.05%, SWE-smith -0.37%), so v15.1
+writes the mask only for chunks of 4M or more tokens that use at most 10% of the ids. Two other changes were measured and not kept.
+Choosing copies by the coder&rsquo;s own bits (a first zip pass without dedup; copies of 64+ tokens always kept, shorter ones kept
+when the model spends over 52 bits on them) gains 2.7% on AgentTrove but loses 1.4% on SWE-smith and makes zip 2.4 times slower.
+A 256 MB chunk of AgentTrove reaches 26.10 against 26.03 for 64 MB, so most of the gain is already there at 64 MB.
+On system logs, copies buy speed, not ratio. The model codes a repeated log line in almost no bits, while each copy costs 36-52 bits
+in the copy list, so longer minimum copies raise the CLP ratio from 43.01 (64/192) to 54.06 (96/192), 57.07 (128/256) and 58.10
+(192/384), and keeping only copies the model would spend more than 200 bits on reaches 61.47 (+43%) with 99% of the tokens left
+to the model; unzip then takes 42-54% longer, since fewer tokens are skipped. On agent traces the same changes move the ratio by
+under 1%. The copy setting is therefore a choice between ratio and unzip time on log-like data; v15 keeps 64/192.
+<b>ilogs-gpu-v15.2</b> teaches the model where the holes are. A copy removes text the model would have used as context, so the
+first tokens after a hole cost extra bits. The fine-tuning session trained v14.1 for 500 more steps on text with holes cut by the
+same parse and a marker token (id 151669, an embedding row with no tokenizer entry) before the first token after each hole; the
+archive then feeds that marker as an uncoded input position at every hole (both sides know the holes from the copy list, so it costs
+no bits). In the same job, the marker raises the CLP ratio from 43.01 to 46.24 (+7.5%) and AgentTrove from 26.03 to 26.25 (+0.8%),
+at the same speed and with exact round trips; the trained model without the marker gains only 0.1-0.7%. AgentTrove is not in the
+fine-tuning mix; three of the six CLP sources are (cockroachdb, elasticsearch, spark), so a check on held-out logs is running; on plain held-out text (no holes) the probe&rsquo;s bits per
+byte equal those of a control trained the same number of steps without holes.</p>"""
 
 
 def tab_archive(n):
@@ -360,11 +378,15 @@ def tab_archive(n):
         dz = f" {_dd(r['zip_s'], base['zip_s'], higher=False)}" if same else ""
         du = f" {_dd(r['unzip_s'], base['unzip_s'], higher=False)}" if same else ""
         res = f"{100 * st['residual'] / st['tokens']:.0f}%" if st.get("tokens") else ""
-        q = arm[2:].split("/")
+        arm0, _, tag = arm.partition(" [")
+        q = arm0[2:].split("/")
         lab = f"GB archive, copies {q[0]}/{q[1]}"
         for t in q[2:]:
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
-                    "nomask": ", no vocab mask"}[t.rstrip("0123456789")]
+                    "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
+        if tag:
+            lab += {"spliceB]": "; model: splice-B probe (v14.1 + 500 steps with holes)",
+                        "heal2500]": "; model: v15 heal at step 2,500 (K4 + holes + trained marker; K4 off)"}.get(tag, f"; model {tag[:-1]}")
         if base:
             gm.append(r["ratio"] / base["ratio"])
         body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"

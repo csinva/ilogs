@@ -181,12 +181,23 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=False),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v15.1: v15 + active-vocabulary mask in the archive header (ids absent from the chunk's residual get the lowest integer logit;
-    # exact). CLP 64 MB: 42.30 -> 43.01 (+1.7%), same speed
+    # exact), written only when the chunk uses at most 10% of the ids and has 4M+ tokens. CLP 64 MB: 42.30 -> 43.01 (+1.7%), same
+    # speed; agent traces (22-26% of the ids) keep v15's bytes (the 10-12 KB bitmap cost more than it gained: SWE-smith -0.37%)
     "ilogs-gpu-v15.1": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.2: the splice-B probe (v14.1 + 500 steps trained with holes from the GB parse and marker 151669 before the first token
+    # after each hole; int build --input-rows 151669) and the archive feeds the marker (uncoded) after each hole. 64 MB, same job:
+    # CLP 43.01 -> 46.24 (+7.5%), AgentTrove 26.03 -> 26.25 (+0.8%), same speed, exact (AgentTrove is unseen; CLP is half trained sources;
+    # held-out check pending). Plain held-out bpb equal to its control.
+    "ilogs-gpu-v15.2": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15_splice_B/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-splice-B-probe/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
