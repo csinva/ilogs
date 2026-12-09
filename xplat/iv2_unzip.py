@@ -149,7 +149,7 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
 ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
 
 
-def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None):
+def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None, D2=None):
     """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
     speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
     Per step: one GPU pass (rows' head inputs, each row's interval of the next row's token: the draft), range.c's
@@ -159,6 +159,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     mks (v15 GB splice markers, engine_coder _decode_spec): per segment, the token indices h before which `marker` is fed as
     an uncoded input position. A step whose next token is such an h feeds [tok, marker, drafts..] and decodes from row 1; no
     draft is verified whose token would lie at or past the next marker; cache positions count the markers."""
+    D0 = D                                        # drafts per stream while most slots are busy
+    D = max(D, D2 or 0)                           # D2: the cap once fewer than half the slots are alive (the drain)
     E = D + 1
     if mks is not None:
         assert D >= 1 and marker is not None, "splice markers need spec >= 1 (a marker step has two rows)"
@@ -205,12 +207,14 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             N.drafter_step(dr, sids, flat, offs, drafts, nreal)
             drafts[np.arange(max(D, 1))[None, :] >= nreal[:, None]] = start
         rt, rsl, rp, base, nrow = [], [], [], [], []
-        mkr = []                                                           # per stream: 1 on a marker step
+        mkr = []
+        dcap = D if 2 * len(ids) < slots else D0                                                           # per stream: 1 on a marker step
         for k, i in enumerate(ids):
             a = act[i]; p = len(a["toks"]); rem = segs[i][0] - p
             dk = int(nreal[k]) if dr is not None else 0                   # verify real drafts only,
             if adapt and dk:                                               # and per stream about as many as it accepts
                 dk = min(dk, int(a["ema"]) + 1) if a["ema"] >= 0.25 else (1 if a["n"] % 8 == 0 else 0)
+            dk = min(dk, dcap)
             a["n"] += 1
             mk = int(a["mk"][a["nm"]] == p)
             dk = min(dk, a["mk"][a["nm"] + mk] - 1 - p)                    # no draft at or past the next marker
@@ -286,6 +290,7 @@ def main():
     ap.add_argument("--no-adapt", action="store_true", help="spec: always verify every real draft")
     ap.add_argument("--spec", type=int, default=-1, help="rows mode with slot refill and D drafts per step (-1: lockstep)")
     ap.add_argument("--force-selfcheck", action="store_true", help="rerun the self-check even if this setup passed before")
+    ap.add_argument("--spec-drain", type=int, default=None, help="draft cap once fewer than half the slots are alive (default: --spec)")
     ap.add_argument("--k4", action="store_true", help="K4 global keys (also on when the index config has k4)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
@@ -346,7 +351,7 @@ def main():
             s0 = done.get(i, 0); done[i] = s0 + n
             mm = mi[i]; mks.append(mm[(mm >= s0) & (mm < s0 + n)] - s0)
     if metal is not None and a.spec >= 0:
-        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None)
+        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None, a.spec_drain)
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0

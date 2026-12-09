@@ -1,0 +1,59 @@
+"""Fig. 2b inputs (report 01, ilogs-main): Mac unzip of one common set of archive inputs, per version and container kind, with
+the phase breakdown of xplat/iv2_unzip.py (model load, parse, first step, steady phase until the decode queue first empties,
+drain, copy expansion + detokenize + sha check). Reads the Mac logs copied to results/iv3/set64/ and the H100 index.json of each
+archive (/data20/chandan.singh/runs/iv3/<arc>/index.json); writes results/mac_per_gb_<date>.json.
+
+    python xplat/mac_per_gb.py 2026-12-09
+"""
+import json, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUNS = "/data20/chandan.singh/runs/iv3"
+SET = "agenttrove64: the first 1,000,000 bytes of each of 64 AgentTrove files (/data20/chandan.singh/data/agenttrove64/at_*.txt)"
+ARMS = [  # (version, container, Mac log, H100 archive dir)
+    ("ilogs-gpu-v14.1", "per-input", "set64_v14.1_pi.json", "v141_at64_S32768"),
+    ("ilogs-gpu-v14.1", "gb", "set64_v14.1_at64gb.json", "ilogs-gpu-v14.1_at64gb"),
+    ("ilogs-gpu-v15.3", "gb+marker", "set64_v15.3_at64gb.json", "ilogs-gpu-v15.3_at64gb"),
+    ("ilogs-gpu-v15-l14", "gb+marker", "set64_v15-l14_at64gb.json", "ilogs-gpu-v15-l14_at64gb"),
+    ("ilogs-gpu-v15.3", "per-input", "set64_v15.3_at64pi.json", "ilogs-gpu-v15.3_at64pi"),
+]
+
+
+def arm(ver, kind, log, arc):
+    lf = os.path.join(HERE, "results", "iv3", "set64", log)
+    if not os.path.exists(lf):
+        return None
+    r = json.load(open(lf))
+    idx = json.load(open(os.path.join(RUNS, arc, "index.json")))
+    sm, b = r["summary"], r["summary"]["batches"][0]
+    if "gb" in idx:
+        inb, outb = idx["bytes"], idx["archive_bytes"]
+    else:
+        inb, outb = sum(f["coded_bytes"] for f in idx["files"]), sum(f["blob_bytes"] for f in idx["files"])
+    st, stt = b.get("steady_s"), b.get("steady_tokens")
+    return dict(version=ver, container=kind, set=SET, input_bytes=inb, archive_bytes=outb, ratio=round(inb / outb, 4),
+                inputs=len(r["files"]), residual_tokens=sm["coded_tokens"], exact=all(f["ok"] for f in r["files"]),
+                model_load_s=sm["load_s"], selfcheck_s=sm.get("selfcheck_s"), parse_s=sm.get("phases", {}).get("parse_s"),
+                engine_init_s=sm.get("phases", {}).get("engine_init_s"), first_step_s=b.get("first_step_s"),
+                steady_s=st, steady_tokens=stt, steady_tok_s=round(stt / st, 1) if st else None,
+                drain_s=b.get("drain_s"), drain_tokens=b.get("drain_tokens"),
+                expand_detok_check_s=sm.get("phases", {}).get("expand_detok_check_s"),
+                unzip_s_excl_load=sm["s"], tok_s_excl_load=sm["tokens_per_s"], steps=b["steps"], slots=b["slots"], spec=b["spec"],
+                zip_s_h100=idx.get("zip_s"), segments=None if "gb" in idx else None,
+                machine="Apple M5 Max (48 GB), Metal rows mode, xplat/iv2_unzip.py, default kernels (grouped + sparse P.V, RSPARSE, TGS)")
+
+
+def main():
+    date = sys.argv[1]
+    rows = [a for a in (arm(*x) for x in ARMS) if a]
+    out = os.path.join(HERE, "results", f"mac_per_gb_{date}.json")
+    json.dump(dict(set=SET, note="unzip_s_excl_load = parse + decode + expand/detok/check; model load and self-check separate. "
+                   "steady = from the first step until the decode queue first empties (every slot busy); drain = after.",
+                   runs=rows), open(out, "w"), indent=1)
+    for r in rows:
+        print(r["version"], r["container"], r["ratio"], r["tok_s_excl_load"], r["steady_tok_s"], r["exact"])
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()
