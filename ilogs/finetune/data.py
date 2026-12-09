@@ -307,17 +307,30 @@ def pure_batches(units, general, T, B, seed=0):
     return [out[p] for p in perm]
 
 
-def make_row(corpus, units, row, T, eos):
+def make_row(corpus, units, row, T, eos, splice=None):
+    """splice (train.py --splice A|B): dict(mode, rate, seed[, ctx]) for splice.row_tokens; None: the plain row. A spliced
+    unit keeps its slot (n + 1 positions, one doc id): the freed positions at its end are [EOS] inputs with masked labels."""
     ids = np.full(T, eos, np.int64); pos = np.zeros(T, np.int64); doc = np.full(T, len(row), np.int32)
     lab = np.full(T, -100, np.int64)
     p = 0
+    spl = None
+    if splice:
+        from ilogs.finetune.splice import row_tokens
+        spl = row_tokens(corpus, units, row, splice)
     for u, ui in enumerate(row):
         fid, off, n = units[ui]
-        t = corpus.tokens(int(fid), int(off), int(n))
-        ids[p + 1:p + 1 + n] = t
+        n = int(n)
+        if spl is None:
+            t = corpus.tokens(int(fid), int(off), n)
+            ids[p + 1:p + 1 + n] = t
+            lab[p:p + n] = t
+        else:
+            t, ok, _, _ = spl[u]
+            m = len(t)
+            ids[p + 1:p + 1 + m] = t
+            lab[p:p + m] = np.where(ok, t.astype(np.int64), -100)
         pos[p:p + n + 1] = np.arange(n + 1)
         doc[p:p + n + 1] = u
-        lab[p:p + n] = t
         p += n + 1
     pad = np.arange(T - p)
     pos[p:] = pad % (SEG + 1)
@@ -357,16 +370,16 @@ class Loader:
 class BatchLoader(Loader):
     """Loader over pure_batches: yields ((ids, pos, doc, labels), real tokens, causal pairs, kind)."""
 
-    def __init__(self, corpus, units, batches, T, eos, depth=8, long_T=None):
+    def __init__(self, corpus, units, batches, T, eos, depth=8, long_T=None, splice=None):
         self.q = queue.Queue(depth)
-        self.args = (corpus, units, batches, T, eos, long_T)
+        self.args = (corpus, units, batches, T, eos, long_T, splice)
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
-        corpus, units, batches, T, eos, long_T = self.args
+        corpus, units, batches, T, eos, long_T, splice = self.args
         for kind, rs in batches:
             Tr = long_T if long_T and len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > T else T  # a long row
-            arr = [make_row(corpus, units, r, Tr, eos) for r in rs]
+            arr = [make_row(corpus, units, r, Tr, eos, splice) for r in rs]
             out = [torch.from_numpy(np.stack(x)).pin_memory() for x in zip(*arr)]
             real = int(sum(units[r, 2].sum() + len(r) for r in rs))
             self.q.put((out, real, sum(attn_pairs(units, r) for r in rs), kind))
