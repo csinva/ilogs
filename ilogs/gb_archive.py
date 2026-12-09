@@ -1,0 +1,200 @@
+"""GB archive (ilogs v15 work, report 01b Sec. 10.5): many inputs (up to about 1 GB) in one container whose header carries
+one dedup copy list for the whole chunk, so a long repeat is coded as a copy wherever its source sits in the GB.
+
+Zip: hoist and tokenize every input, concatenate the token streams (G), run one dedup parse over G (copies of at least m_far
+tokens, m_near when the source sits in the residual segment the model already sees), then code each input's residual tokens
+with the coder exactly as a single input today (per-input dedup off). Unzip: decode every residual segment in one batch,
+concatenate, expand the copies over G, split by the stored token counts, detokenize and unhoist. Copies are expanded after
+the model has decoded everything, so they add no dependency between segments: sources may sit in any earlier input.
+
+Active-vocabulary mask (version 2): the header lists the token ids that occur in the coded residual (a bitmap over the
+vocabulary, packed and LZMA-coded); the int-v3 head gives every other id the lowest logit, so its CDF weight is 0 and the
+probability the model put on ids that never occur in the chunk goes to the ones that do (exact: the same integers on any device;
++0.5-0.7% ratio on agent traces and +5.7% on syslog in the 64 MB probe, data/benchmarks/vocab_mask_probe.py).
+
+Layout: b"ILGB" | version | coder fingerprint (8 bytes) | mask flag | [varint len(mask) | mask] | varint m_far | varint m_near | varint n inputs |
+varint len(copies) | copies (dedup.encode_copies_cols, global token coordinates) | per input: varint full token count |
+varint len(body) | body = the coder's single-input container without its 12-byte magic and fingerprint.
+
+    blob = compress_archive(coder, texts); texts == decompress_archive(coder, blob)
+"""
+import time
+
+import numpy as np
+
+from . import _native, dedup as dedup_mod, hoist as hoist_mod
+from .vllm_coder import MAGIC, _read_varint, _varint
+
+AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
+
+
+def parse(G, S, m_far, m_near):
+    """(keep bool [n], copies int64 [k, 3]): dedup.dedup's parse over the whole chunk, with the keep mask."""
+    keep = np.zeros(len(G), dtype=np.uint8)
+    cp = np.zeros(3 * (len(G) // m_far + 1), dtype=np.int64)
+    k = _native.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
+    return keep.astype(bool), cp[:3 * k].reshape(k, 3)
+
+
+def expand(res, copies, total):
+    """G (int32 [total]) from the residual tokens and the copies (targets in order, sources earlier), with numpy slices."""
+    out = np.empty(total, dtype=np.int32)
+    o = p = 0
+    for i, j, L in copies.tolist():
+        need = i - o
+        if need < 0 or p + need > len(res) or not 0 <= j < i or i + L > total:
+            raise ValueError("bad GB copy")
+        out[o:i] = res[p:p + need]; p += need
+        if j + L <= i:
+            out[i:i + L] = out[j:j + L]
+        else:  # the source overlaps the target: in steps of the distance
+            d = i - j
+            for q in range(0, L, d):
+                n = min(d, L - q)
+                out[i + q:i + q + n] = out[j + q:j + q + n]
+        o = i + L
+    if total - o != len(res) - p:
+        raise ValueError("GB residual length mismatch")
+    out[o:] = res[p:]
+    return out
+
+
+def token_bits(coder, G, offs):
+    """Bits the coder spends on each token of G (float64 [n]) when every input is coded whole (no dedup): log2(2^30 / width)
+    of each token's integer CDF interval from the zip pass (coder._zip_bounds), segments of coder.segment tokens per input."""
+    segs, where = [], []
+    for k in range(len(offs) - 1):
+        for a in range(int(offs[k]), int(offs[k + 1]), coder.segment):
+            b = min(a + coder.segment, int(offs[k + 1]))
+            segs.append(G[a:b].tolist()); where.append(a)
+    lohi = coder._zip_bounds(segs)
+    bits = np.zeros(len(G), dtype=np.float64)
+    for a, (lo, hi) in zip(where, lohi):
+        bits[a:a + len(lo)] = 30.0 - np.log2(np.maximum(np.asarray(hi, dtype=np.float64) - np.asarray(lo, dtype=np.float64), 1.0))
+    return bits
+
+
+def select_by_bits(copies, bits, thr, keep_len=None):
+    """Keep a copy iff the coder would spend more than thr bits on its target tokens (the splice damage plus the copy-list
+    cost a hole adds, about 36-52 bits; report 01b Table 57): zip-only, unzip is unchanged."""
+    if not len(copies):
+        return copies
+    cs = np.concatenate([[0.0], np.cumsum(bits)])
+    i, L = copies[:, 0], copies[:, 2]
+    sel = (cs[i + L] - cs[i]) > thr
+    if keep_len:  # v15.2 arm: long copies always stay (they save decode steps even where the model predicts them well)
+        sel |= L >= keep_len
+    return copies[sel]
+
+
+def _set_mask(coder, present):
+    """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active."""
+    eng = coder.eng
+    if present is None or not hasattr(eng, "head_logits"):
+        eng.vmask = None
+        return False
+    import torch
+    eng.vmask = torch.from_numpy(present[:eng.V].astype(np.int8)).cuda()
+    return True
+
+
+def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None):
+    st = {}
+    t = time.time()
+    flags = None
+    if coder.hoist:
+        hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
+        texts, flags = [o for o, _ in hs], [f for _, f in hs]
+    st["hoist_s"] = time.time() - t; t = time.time()
+    ids = coder.encode_texts(texts)
+    st["tokenize_s"] = time.time() - t; t = time.time()
+    counts = np.array([len(x) for x in ids], dtype=np.int64)
+    offs = np.concatenate([[0], np.cumsum(counts)])
+    G = np.fromiter((v for x in ids for v in x), dtype=np.int32, count=int(offs[-1])) if len(ids) else np.zeros(0, np.int32)
+    del ids
+    keep, copies = parse(G, coder.segment, m_far, m_near)
+    st["parse_s"] = time.time() - t; t = time.time()
+    if select_thr is not None:  # v15.1: pass 1 codes everything to get each token's bits, then keeps the copies worth a hole
+        bits = token_bits(coder, G, offs)
+        st["candidates"] = int(len(copies)); st["bits_pass_s"] = time.time() - t; t = time.time()
+        copies = select_by_bits(copies, bits, select_thr, keep_len)
+        keep = np.ones(len(G), dtype=bool)
+        for i, j, L in copies.tolist():
+            keep[i:i + L] = False
+    res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]].tolist() for k in range(len(counts))]
+    cb = dedup_mod.encode_copies_cols(copies)
+    st["copies_s"] = time.time() - t
+    present = None
+    if vmask and hasattr(coder.eng, "head_logits"):
+        present = np.zeros(coder.eng.V, dtype=bool)
+        present[G[keep]] = True
+    mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
+    saved = coder.dedup
+    coder.dedup = 0
+    try:
+        _set_mask(coder, present)
+        coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
+        coder._hflags = flags
+        bodies = coder.compress_tokens_many(res)
+    finally:
+        coder.dedup = saved
+        _set_mask(coder, None)
+    st.update(coder.stats)
+    head = MAGIC + coder.fp
+    out = bytearray(AMAGIC + bytes([VERSION]) + coder.fp + bytes([int(present is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    for n, b in zip(counts.tolist(), bodies):
+        if b[:12] != head:
+            raise RuntimeError("unexpected single-input container head")
+        out += _varint(n) + _varint(len(b) - 12) + b[12:]
+    st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
+              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb))
+    coder.archive_stats = st
+    return bytes(out)
+
+
+def decompress_archive(coder, blob):
+    if blob[:4] != AMAGIC or blob[4] != VERSION or blob[5:13] != coder.fp:
+        raise ValueError("not a GB archive of this coder")
+    pos = 13
+    present = None
+    if blob[pos]:
+        L, pos = _read_varint(blob, pos + 1)
+        present = np.unpackbits(np.frombuffer(dedup_mod._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:coder.eng.V].astype(bool)
+        pos += L
+    else:
+        pos += 1
+    m_far, pos = _read_varint(blob, pos)
+    m_near, pos = _read_varint(blob, pos)
+    n, pos = _read_varint(blob, pos)
+    nb, pos = _read_varint(blob, pos)
+    copies = dedup_mod.decode_copies_cols(bytes(blob[pos:pos + nb])) if nb else np.zeros((0, 3), dtype=np.int64)
+    pos += nb
+    counts, bodies = [], []
+    for _ in range(n):
+        c, pos = _read_varint(blob, pos)
+        L, pos = _read_varint(blob, pos)
+        counts.append(c); bodies.append(MAGIC + coder.fp + bytes(blob[pos:pos + L])); pos += L
+    if pos != len(blob):
+        raise ValueError("trailing data in GB archive")
+    total = sum(counts)
+    dedup_mod.check_copies(copies, total)
+    saved = coder.dedup
+    coder.dedup = 0
+    try:
+        _set_mask(coder, present)
+        coder._graphs.clear()
+        res = coder.decompress_tokens_many(bodies)
+    finally:
+        coder.dedup = saved
+        _set_mask(coder, None)
+    flags = coder._hflags_dec if coder.hoist else None
+    R = np.fromiter((v for r in res for v in r), dtype=np.int32, count=sum(map(len, res)))
+    G = expand(R, copies, total)
+    offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+    toks = [G[offs[k]:offs[k + 1]].tolist() for k in range(n)]
+    fast = getattr(coder.tok, "_tokenizer", None)
+    out = fast.decode_batch(toks, skip_special_tokens=False) if fast is not None and not getattr(coder.tok, "clean_up_tokenization_spaces", False) \
+        else [coder.tok.decode(t, clean_up_tokenization_spaces=False) for t in toks]
+    if flags is not None:
+        out = [hoist_mod.unhoist(x) if f else x for x, f in zip(out, flags)]
+    return out

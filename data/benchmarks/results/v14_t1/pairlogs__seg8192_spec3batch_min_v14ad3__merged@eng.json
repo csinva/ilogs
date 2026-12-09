@@ -1,0 +1,184 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "n3": 0.0,
+  "spec_adapt": true,
+  "zip_rows": 16384,
+  "portable": true,
+  "int_model": "/data20/chandan.singh/models/ilogs-int-v3-l20h-p1/model.safetensors"
+ },
+ "tag": "v14ad3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 6,
+  "inputs": 6,
+  "tokens": 1800639
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl",
+  "entire-962c011007c81d7c.jsonl",
+  "entire-f509303d3b318fe5.jsonl",
+  "entire-9eb064acd0634165.jsonl",
+  "entire-5e823f0d2fde4dff.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/runs/lp03_ft/v14_heal/merged",
+ "segment": 8192,
+ "prime": 0,
+ "config": {
+  "model": "merged",
+  "segment": 8192,
+  "start": 110734,
+  "int": "v3:ilogs-int-v3-l20h-p1",
+  "int_sha": "527a1741679e2c97",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.589653253555298,
+ "slurm_job": "2667086",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "0b2355d9cf761258301c2da07086ea70217ae56b82e6f0488a5cf3df99a171e0",
+   "segments": 30,
+   "zipped": 48139,
+   "ratio": 20.63536841230603,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "889ec384c19cc7303f57f0c0074119c4311cba0f0c143e57de5e5a69847d04c5",
+   "segments": 31,
+   "zipped": 54240,
+   "ratio": 18.326991150442478,
+   "roundtrip": true
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "coded_bytes": 981937,
+   "minified": true,
+   "tokens": 330786,
+   "sha256": "580dbc8cef7e253250377e8951909a068550c734d2edef41e70782f21307dc34",
+   "segments": 35,
+   "zipped": 75876,
+   "ratio": 13.117599768042595,
+   "roundtrip": true
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "coded_bytes": 985035,
+   "minified": true,
+   "tokens": 353565,
+   "sha256": "d8e59e4ce4906f8e472a07fed2f0406658cd8c986b446565e8d7df4be756a623",
+   "segments": 34,
+   "zipped": 64362,
+   "ratio": 15.47403747552904,
+   "roundtrip": true
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "coded_bytes": 984325,
+   "minified": true,
+   "tokens": 253198,
+   "sha256": "e0fc28b60783ce85f31a3348da4792a520d378286b8c4dc96262b0727e69db22",
+   "segments": 29,
+   "zipped": 68487,
+   "ratio": 14.381108823572356,
+   "roundtrip": true
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "coded_bytes": 993607,
+   "minified": true,
+   "tokens": 314394,
+   "sha256": "c92fa72d9ea7fb4c79332dcbb93d728be8ef457e5777d120e9aa85abd4a8d018",
+   "segments": 35,
+   "zipped": 84942,
+   "ratio": 11.742718560900379,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 6,
+  "tokens": 1882077,
+  "segments": 194,
+  "zip_s": 12.877742767333984,
+  "unzip_s": 60.33070945739746,
+  "zip_tok_per_s": 146149.60354497258,
+  "unzip_tok_per_s": 31196.00311229605,
+  "zip_mfu": 0.17733015596963306,
+  "unzip_mfu": 0.037851571015930494,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 11.668976783752441,
+  "unzip_gpu_s": 59.95848035812378,
+  "unzip_steps": 6976,
+  "syncs": 436,
+  "slots": 494,
+  "spec": 3,
+  "accepted_per_step": 0.6524,
+  "slot_steps": 946053,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 39,
+    "1": 77,
+    "2": 124,
+    "3": 196
+   },
+   "rate": {
+    "R8_D0": 583,
+    "R8_D1": 672,
+    "R8_D2": 692,
+    "R8_D3": 455,
+    "R16_D0": 6009,
+    "R16_D1": 5513,
+    "R16_D2": 6227,
+    "R16_D3": 4894,
+    "R32_D0": 9215,
+    "R32_D1": 8392,
+    "R32_D2": 8940,
+    "R32_D3": 8975,
+    "R64_D0": 12337,
+    "R64_D1": 12151,
+    "R64_D2": 12367,
+    "R64_D3": 12373,
+    "R128_D0": 15359,
+    "R128_D1": 16449,
+    "R128_D2": 15991,
+    "R128_D3": 16523,
+    "R256_D0": 17722,
+    "R256_D1": 20295,
+    "R256_D2": 19933,
+    "R256_D3": 19448
+   }
+  }
+ }
+}

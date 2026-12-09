@@ -1,0 +1,10 @@
+{
+ "set": "swe_smith",
+ "present_mb": 64,
+ "present_ids": 39727,
+ "vocab": 151936,
+ "tokens": 591233,
+ "bits_per_token": 1.4487302586735802,
+ "gain_bits_per_token": 0.007617669218014167,
+ "gain_pct": 0.5258169471098579
+}

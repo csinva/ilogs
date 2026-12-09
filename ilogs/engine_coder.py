@@ -54,6 +54,11 @@ class EngineCoder(vc.VllmCoder):
         if self.vocab:
             from .vocab import tokenizer
             self.tok = tokenizer(model, self.vocab)
+        fast = getattr(self.tok, "_tokenizer", None)
+        if fast is not None and fast.normalizer is not None and os.environ.get("ILOGS_TOK_NORM", "0") != "1":
+            # v17: no NFC normalizer: byte-level BPE then round-trips any text (NFD text such as "Ko\u0308nig" used to fail
+            # with "text does not survive tokenization"); text already in NFC tokenizes to the same ids, so old files keep their bytes
+            fast.normalizer = None
         self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions
         per_tok = None
         import json as _j
@@ -430,6 +435,16 @@ class EngineCoder(vc.VllmCoder):
         self._graphs.clear()
         return out
 
+    def _spec_logits(self, rows):
+        """v17: one logits buffer for every captured spec graph (row buckets replay one at a time on one stream), sized for the
+        largest bucket; each graph used to allocate its own, which ran out of memory at short segments (many slots, many buckets)."""
+        dt = getattr(self.eng, "logits_dtype", torch.bfloat16)
+        b = getattr(self, "_slg", None)
+        if b is None or b.shape[0] < rows or b.dtype != dt:
+            cap = max(8, min(self.slots, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
+            self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), self.eng.V, dtype=dt, device="cuda")
+        return b[:rows]
+
     def _graph_spec(self, R, g, st, dr, D=None):
         D = self.spec if D is None else int(D)
         key = ("spec", R, D)
@@ -441,7 +456,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
-        lg = torch.empty(R * E, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
+        lg = self._spec_logits(R * E)
         drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
         jj = torch.arange(E, device=dev)
         hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none

@@ -1,0 +1,70 @@
+{
+ "tag": "v15_splice_B",
+ "entry": "cbd0e5ef8fb9a20b.pkl",
+ "wall_s": 132.9,
+ "cpus": 32,
+ "extra": [
+  "--splice",
+  "B",
+  "--splice-rate",
+  "0.5"
+ ],
+ "new_sha1": "c2a65c53101d2b5e4540f26909cebf6f5e336f47",
+ "stored": "/data20/chandan.singh/runs/lp03_ft/data_cache/cbd0e5ef8fb9a20b.pkl",
+ "stored_sha1": "c2a65c53101d2b5e4540f26909cebf6f5e336f47",
+ "bytes_identical": true,
+ "fields": {
+  "batches": {
+   "stored": "6f478ae26a70c8fee19a9214caf880694add7623",
+   "new": "6f478ae26a70c8fee19a9214caf880694add7623",
+   "same": true
+  },
+  "caps": {
+   "stored": "ef8c913be90b3241e5cb9948ef7da21fe92e49ea",
+   "new": "ef8c913be90b3241e5cb9948ef7da21fe92e49ea",
+   "same": true
+  },
+  "counts": {
+   "stored": "95217497bd35a0fbaefa571b403de955c1632b4e",
+   "new": "95217497bd35a0fbaefa571b403de955c1632b4e",
+   "same": true
+  },
+  "files": {
+   "stored": "fb95594a3170fdc24911a33f25e537bfee0cd9b6",
+   "new": "fb95594a3170fdc24911a33f25e537bfee0cd9b6",
+   "same": true
+  },
+  "per_src": {
+   "stored": "25d1160e8a5558dc7bb3e44f1f5e20b9b0db343b",
+   "new": "25d1160e8a5558dc7bb3e44f1f5e20b9b0db343b",
+   "same": true
+  },
+  "spec": {
+   "stored": "ed01d034f86e7b000357fddf7ac3662d281be8d4",
+   "new": "ed01d034f86e7b000357fddf7ac3662d281be8d4",
+   "same": true
+  },
+  "train_docs": {
+   "stored": "30d2d638f01099f540620e9adc950cc3d2776e4e",
+   "new": "30d2d638f01099f540620e9adc950cc3d2776e4e",
+   "same": true
+  },
+  "ugen": {
+   "stored": "fadb52dc88bb972c8cd0e81a3d5b79d9c105c5fd",
+   "new": "fadb52dc88bb972c8cd0e81a3d5b79d9c105c5fd",
+   "same": true
+  },
+  "units": {
+   "stored": "5d3c32fe12aef82f62992feb073e4b7a06be9f28",
+   "new": "5d3c32fe12aef82f62992feb073e4b7a06be9f28",
+   "same": true
+  },
+  "vals": {
+   "stored": "7d1139784a2e8b752cff90bd455ee422b3c642ad",
+   "new": "7d1139784a2e8b752cff90bd455ee422b3c642ad",
+   "same": true
+  }
+ },
+ "content_identical": true,
+ "top": []
+}

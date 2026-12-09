@@ -190,8 +190,11 @@ def _silureq3(GU, SIG, D8, RS, RS0, SD, N: tl.constexpr, BLOCK: tl.constexpr, ST
 
 
 @triton.jit
-def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr):
-    """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens."""
+def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
+            VM=0, HASM: tl.constexpr = 0):
+    """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
+    HASM (v15 GB archive): ids with VM[t] == 0 (absent from the archive's coded tokens) get -2^30, before the row max, so their
+    CDF weight is exp_cdf[17407] = 0 and only the 2-unit floor is left: the same integers on every device."""
     pm, pn = tl.program_id(0), tl.program_id(1)
     rm = pm * BM + tl.arange(0, BM)
     rn = pn * BN + tl.arange(0, BN)
@@ -211,6 +214,9 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
     lf = tl.maximum(-hs, 0)[:, None]
     half = tl.where(r > 0, tl.full([BM, 1], 1, tl.int64) << tl.maximum(r - 1, 0), 0)
     y = tl.minimum(tl.maximum(((p + half) >> r) << lf, -(1 << 30)), 1 << 30)
+    if HASM:
+        vm = tl.load(VM + rn, mask=rn < N, other=0)
+        y = tl.where(vm[None, :] != 0, y, -(1 << 30))
     ok = (rm[:, None] < M) & (rn[None, :] < N)
     tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=ok)
     if WMAX:
@@ -345,8 +351,10 @@ class IntV3Fast(IntV3):
         BM, BN, BK, nw, ns = cfg
         nt = triton.cdiv(V, BN)
         tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
+        vm = getattr(self, "vmask", None)
         _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
-                                          WMAX=int(tmax), num_warps=nw, num_stages=ns)
+                                          WMAX=int(tmax), num_warps=nw, num_stages=ns,
+                                          VM=vm if vm is not None else self.hm32, HASM=int(vm is not None))
         return (y, tm) if tmax else y
 
 
