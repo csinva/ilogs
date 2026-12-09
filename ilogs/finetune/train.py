@@ -612,8 +612,8 @@ def main():
             loss_win.zero_()
         if a.eval_every and (step + 1) % a.eval_every == 0 and step + 1 < steps:
             evaluate(step + 1); t0 = time.time()
-        if a.save_every and (step + 1) % a.save_every == 0:
-            save(step + 1); t0 = time.time()
+        if (a.save_every and (step + 1) % a.save_every == 0) or (a.merge_saves and a.merge_every and (step + 1) % a.merge_every == 0):
+            save(step + 1); t0 = time.time()  # --merge-every steps save too, so merged_step<N> exists at every multiple of it
     if a.eval_every:
         evaluate(steps)
     save(steps, final=True)
