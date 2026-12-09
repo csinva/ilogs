@@ -460,7 +460,7 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
         for j, i in enumerate(keep):
             m.layers[j].steps = {key: int(v[i]) for key, v in ss.items()}
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
-        set_window(m, config["ilogs_window"]["global_base_layers"])
+        set_window(m, [g for g in config["ilogs_window"]["global_base_layers"] if g in config["base_layers"]])  # keep= may drop a global layer
     m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
     m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
