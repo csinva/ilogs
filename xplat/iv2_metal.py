@@ -15,6 +15,7 @@ import json
 import os
 import sys
 
+import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -350,6 +351,7 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
                      device const long* hsh [[buffer(3)]], device const long* tab [[buffer(4)]], device const long* key [[buffer(5)]],
                      device long* out [[buffer(6)]], device const long* prm [[buffer(7)]], device const long* rsel [[buffer(8)]],
                      device const long* hrs [[buffer(9)]], device const long* hrs0 [[buffer(10)]],
+                     device const char* vm [[buffer(11)]],
                      uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                      uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[32];
@@ -363,7 +365,9 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     const long v3 = prm[3];
     long hr = 0, hs_ = 0;
     if (v3) { const long hsv = hrs[arow] * prm[4], hb = lmax(bitlen(hsv) - 15, 0L); hr = hsv >> hb; hs_ = prm[5] - hrs0[arow] - hb; }
-#define LOGIT(j) (v3 ? lclamp(requant((long)a[j] * hm[j] * hr, hs_), -(1L << 30), 1L << 30) : fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]))
+    // prm[7]: v15 GB archive active-vocabulary mask: ids with vm[j] == 0 get -2^30 before the row max (engine_intv3 _ihead8 HASM)
+    const bool vmk = prm[7] != 0;
+#define LOGIT(j) (v3 ? ((vmk && vm[j] == 0) ? -(1L << 30) : lclamp(requant((long)a[j] * hm[j] * hr, hs_), -(1L << 30), 1L << 30)) : fshr((long)a[j] * hm[j] + hhalf[j], hsh[j]))
     const long per = (V + 1023) / 1024, j0 = tid * per, j1 = lmin(V, j0 + per);
     long mx = -(1L << 62);
     for (long j = j0; j < j1; j++) mx = lmax(mx, LOGIT(j));
@@ -1381,6 +1385,22 @@ kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [
 // share one threadgroup per (group, KV head, block), so each K / V row of the block is read once for all of them. Same
 // integers as attn_s1 / attn_s2 per row (keys out of a row's view get S = NEG, P = 0). Writes S, Mp (s1g) and Ap, Lp (s2g)
 // per row as attn_s1 / attn_s2: attn_s3 is unchanged. prm as the split kernels; [14] = number of groups.
+inline int p_of(long Mx, int sv, long shg) {
+    // integer exp weight of score sv against the row max Mx (attn_s2's formula). Fast path in 32 bits when shg >= 0:
+    // sv is a visible score, so Mx >= sv and Mx - sv < 2^32 fits a uint; the same integers as the 64-bit form.
+    int e, f;
+    if (shg >= 0) {
+        const uint df = (uint)(int)Mx - (uint)sv;
+        const uint dd = shg >= 32 ? 0u : (df >> (uint)shg);
+        e = (int)min(dd >> 6, 1u << 20); f = (int)(dd & 63u);
+    } else {
+        const long df = Mx - (long)sv, dd = df << (-shg);
+        e = (int)lmin(dd >> 6, 1L << 20); f = (int)(dd & 63);
+    }
+    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+    return min(y >> 3, 4095) >> min(e, 31);
+}
+
 kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
                      device long* Mp [[buffer(3)]], device const int* kpos [[buffer(4)]], device const long* rslot [[buffer(5)]],
                      device const long* rpos [[buffer(6)]], device const long* prm [[buffer(7)]],
@@ -1396,6 +1416,7 @@ kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
     long pp[1];
     for (int t = 0; t < 1; t++) {
         pp[t] = t < nr ? rpos[r0 + t] : -1;
@@ -1424,6 +1445,18 @@ kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc
             for (int t = 0; t < 1; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
         } else {
             device const char4* kr = (device const char4*)(K + k * 128);
+            if (GF32) {                                    // fp32 FMAs: |sum| <= 127 * 127 * 128 < 2^24, exact
+                float fa[1][2];
+                for (int t = 0; t < 1; t++) { fa[t][0] = 0.0f; fa[t][1] = 0.0f; }
+                for (int dd = 0; dd < 32; dd++) {
+                    const float4 kv = float4(kr[dd]);
+                    for (int t = 0; t < 1; t++) {
+                        threadgroup const int4* q4 = (threadgroup const int4*)&q[t][0];
+                        fa[t][0] += dot(float4(q4[dd]), kv); fa[t][1] += dot(float4(q4[32 + dd]), kv);
+                    }
+                }
+                for (int t = 0; t < 1; t++) { a[t][0] = (int)fa[t][0]; a[t][1] = (int)fa[t][1]; }
+            } else
             for (int dd = 0; dd < 32; dd++) {
                 const int4 kv = int4(kr[dd]);
                 for (int t = 0; t < 1; t++) {                // all rows of the group
@@ -1462,6 +1495,7 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
     long sh[1][2], M[1][2], pmx = -1;
     for (int t = 0; t < 1; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1491,7 +1525,8 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
                 const int t = h >> 1, hd = h & 1;
                 const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
-                if (sv != NEG) {
+                if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
+                if (sv != NEG && !P32) {
                     const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
                     const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
                     const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
@@ -1505,10 +1540,21 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
+            float4 f[2], f2[2];
+            for (int h = 0; h < 2; h++) { f[h] = float4(0); f2[h] = float4(0); }
+            for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+                const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+                const float4 v0 = float4(as_type<char4>(w.x)), v1 = float4(as_type<char4>(w.y));
+                for (int h = 0; h < 2; h++) { const float ph = (float)P[h][k]; f[h] += ph * v0; f2[h] += ph * v1; }
+            }
+            for (int h = 0; h < 2; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
+        } else {
         for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 2; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
         }
     }
     for (int h = 0; h < 2; h++) {                        // add the two key halves of the simdgroup
@@ -1546,6 +1592,7 @@ kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
     long pp[2];
     for (int t = 0; t < 2; t++) {
         pp[t] = t < nr ? rpos[r0 + t] : -1;
@@ -1574,6 +1621,18 @@ kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc
             for (int t = 0; t < 2; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
         } else {
             device const char4* kr = (device const char4*)(K + k * 128);
+            if (GF32) {                                    // fp32 FMAs: |sum| <= 127 * 127 * 128 < 2^24, exact
+                float fa[2][2];
+                for (int t = 0; t < 2; t++) { fa[t][0] = 0.0f; fa[t][1] = 0.0f; }
+                for (int dd = 0; dd < 32; dd++) {
+                    const float4 kv = float4(kr[dd]);
+                    for (int t = 0; t < 2; t++) {
+                        threadgroup const int4* q4 = (threadgroup const int4*)&q[t][0];
+                        fa[t][0] += dot(float4(q4[dd]), kv); fa[t][1] += dot(float4(q4[32 + dd]), kv);
+                    }
+                }
+                for (int t = 0; t < 2; t++) { a[t][0] = (int)fa[t][0]; a[t][1] = (int)fa[t][1]; }
+            } else
             for (int dd = 0; dd < 32; dd++) {
                 const int4 kv = int4(kr[dd]);
                 for (int t = 0; t < 2; t++) {                // all rows of the group
@@ -1612,6 +1671,7 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
     long sh[2][2], M[2][2], pmx = -1;
     for (int t = 0; t < 2; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1641,7 +1701,8 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
                 const int t = h >> 1, hd = h & 1;
                 const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
-                if (sv != NEG) {
+                if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
+                if (sv != NEG && !P32) {
                     const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
                     const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
                     const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
@@ -1655,10 +1716,21 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
+            float4 f[4], f2[4];
+            for (int h = 0; h < 4; h++) { f[h] = float4(0); f2[h] = float4(0); }
+            for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+                const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+                const float4 v0 = float4(as_type<char4>(w.x)), v1 = float4(as_type<char4>(w.y));
+                for (int h = 0; h < 4; h++) { const float ph = (float)P[h][k]; f[h] += ph * v0; f2[h] += ph * v1; }
+            }
+            for (int h = 0; h < 4; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
+        } else {
         for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 4; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
         }
     }
     for (int h = 0; h < 4; h++) {                        // add the two key halves of the simdgroup
@@ -1696,6 +1768,7 @@ kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
     long pp[3];
     for (int t = 0; t < 3; t++) {
         pp[t] = t < nr ? rpos[r0 + t] : -1;
@@ -1724,6 +1797,18 @@ kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc
             for (int t = 0; t < 3; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
         } else {
             device const char4* kr = (device const char4*)(K + k * 128);
+            if (GF32) {                                    // fp32 FMAs: |sum| <= 127 * 127 * 128 < 2^24, exact
+                float fa[3][2];
+                for (int t = 0; t < 3; t++) { fa[t][0] = 0.0f; fa[t][1] = 0.0f; }
+                for (int dd = 0; dd < 32; dd++) {
+                    const float4 kv = float4(kr[dd]);
+                    for (int t = 0; t < 3; t++) {
+                        threadgroup const int4* q4 = (threadgroup const int4*)&q[t][0];
+                        fa[t][0] += dot(float4(q4[dd]), kv); fa[t][1] += dot(float4(q4[32 + dd]), kv);
+                    }
+                }
+                for (int t = 0; t < 3; t++) { a[t][0] = (int)fa[t][0]; a[t][1] = (int)fa[t][1]; }
+            } else
             for (int dd = 0; dd < 32; dd++) {
                 const int4 kv = int4(kr[dd]);
                 for (int t = 0; t < 3; t++) {                // all rows of the group
@@ -1762,6 +1847,7 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
     long sh[3][2], M[3][2], pmx = -1;
     for (int t = 0; t < 3; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1791,7 +1877,8 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
                 const int t = h >> 1, hd = h & 1;
                 const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
-                if (sv != NEG) {
+                if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
+                if (sv != NEG && !P32) {
                     const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
                     const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
                     const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
@@ -1805,10 +1892,21 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
+            float4 f[6], f2[6];
+            for (int h = 0; h < 6; h++) { f[h] = float4(0); f2[h] = float4(0); }
+            for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+                const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+                const float4 v0 = float4(as_type<char4>(w.x)), v1 = float4(as_type<char4>(w.y));
+                for (int h = 0; h < 6; h++) { const float ph = (float)P[h][k]; f[h] += ph * v0; f2[h] += ph * v1; }
+            }
+            for (int h = 0; h < 6; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
+        } else {
         for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 6; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
         }
     }
     for (int h = 0; h < 6; h++) {                        // add the two key halves of the simdgroup
@@ -1846,6 +1944,7 @@ kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
     long pp[4];
     for (int t = 0; t < 4; t++) {
         pp[t] = t < nr ? rpos[r0 + t] : -1;
@@ -1874,6 +1973,18 @@ kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc
             for (int t = 0; t < 4; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
         } else {
             device const char4* kr = (device const char4*)(K + k * 128);
+            if (GF32) {                                    // fp32 FMAs: |sum| <= 127 * 127 * 128 < 2^24, exact
+                float fa[4][2];
+                for (int t = 0; t < 4; t++) { fa[t][0] = 0.0f; fa[t][1] = 0.0f; }
+                for (int dd = 0; dd < 32; dd++) {
+                    const float4 kv = float4(kr[dd]);
+                    for (int t = 0; t < 4; t++) {
+                        threadgroup const int4* q4 = (threadgroup const int4*)&q[t][0];
+                        fa[t][0] += dot(float4(q4[dd]), kv); fa[t][1] += dot(float4(q4[32 + dd]), kv);
+                    }
+                }
+                for (int t = 0; t < 4; t++) { a[t][0] = (int)fa[t][0]; a[t][1] = (int)fa[t][1]; }
+            } else
             for (int dd = 0; dd < 32; dd++) {
                 const int4 kv = int4(kr[dd]);
                 for (int t = 0; t < 4; t++) {                // all rows of the group
@@ -1912,6 +2023,7 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
+    const bool P32 = (prm[12] & 1) != 0, GF32 = (prm[12] & 2) != 0;   // 32-bit P (p_of); fp32-FMA P.V
     long sh[4][2], M[4][2], pmx = -1;
     for (int t = 0; t < 4; t++) {
         sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
@@ -1941,7 +2053,8 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
                 const int t = h >> 1, hd = h & 1;
                 const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
-                if (sv != NEG) {
+                if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
+                if (sv != NEG && !P32) {
                     const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
                     const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
                     const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
@@ -1955,10 +2068,21 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
         // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        if (GF32) {                                        // fp32 FMAs, flushed to int every pass: <= 16 keys per lane, 16 * 4095 * 127 < 2^24
+            float4 f[8], f2[8];
+            for (int h = 0; h < 8; h++) { f[h] = float4(0); f2[h] = float4(0); }
+            for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+                const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+                const float4 v0 = float4(as_type<char4>(w.x)), v1 = float4(as_type<char4>(w.y));
+                for (int h = 0; h < 8; h++) { const float ph = (float)P[h][k]; f[h] += ph * v0; f2[h] += ph * v1; }
+            }
+            for (int h = 0; h < 8; h++) { a[h] += int4(f[h]); a2[h] += int4(f2[h]); }
+        } else {
         for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
             const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
             const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
             for (int h = 0; h < 8; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
         }
     }
     for (int h = 0; h < 8; h++) {                        // add the two key halves of the simdgroup
@@ -2069,6 +2193,8 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
+GF32 = int(os.environ.get("IV_GF32", "0"))             # grouped attention on fp32 FMAs (exact: sums < 2^24 per flush)
+P32 = int(os.environ.get("IV_P32", "0"))               # grouped s2: integer exp weights in 32 bits (same integers)
 GROUP = int(os.environ.get("IV_GROUP", "1"))           # grouped split-K attention: a slot's verify rows share one threadgroup
 GORD = int(os.environ.get("IV_GORD", "1"))             # split-K launch order: row fastest, so a slot's draft rows share K / V blocks in cache
 F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
@@ -2277,13 +2403,14 @@ class IV2Metal:
         sel = rows.to(self.dev).contiguous() if rows is not None else out
         if getattr(m, "q8", None) is None:          # int-v2: per-column requant
             lib().head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                           prm((m.V, mode, int(rows is not None), 0, 0, 0, 0), self.dev), sel, out, out,
+                           prm((m.V, mode, int(rows is not None), 0, 0, 0, 0, 0), self.dev), sel, out, out, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
         elif ABL == "cdf":                           # timing only: no CDF / search
             pass
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
             lib().head_cdf(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                           prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld), self.dev), sel, self._hrs, self._hrs0,
+                           prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None)), self.dev),
+                           sel, self._hrs, self._hrs0, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
         return out
 
@@ -2310,6 +2437,24 @@ class IV2Metal:
         C = self._buf("hacc16", (1, B, N), torch.float32)
         f(A, self._hw16, C, B, N, 1024, 1024, threads=[N // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
         return C[0]
+
+    _vmask = None
+
+    def set_vmask(self, present):
+        """v15 GB archive active-vocabulary mask: present bool [>= V] (ids absent from the archive's coded tokens get logit
+        -2^30 before the row max), or None to clear. int-v3 heads only."""
+        if present is None:
+            self._vmask = None
+            return
+        assert getattr(self.m, "q8", None) is not None, "vocab mask: int-v3 heads only"
+        self._vmask = torch.from_numpy(np.ascontiguousarray(present[:self.m.V]).astype(np.int8)).to(self.dev)
+
+    def _vmask_buf(self):
+        if self._vmask is not None:
+            return self._vmask
+        if not hasattr(self, "_vm1"):
+            self._vm1 = torch.ones(1, dtype=torch.int8, device=self.dev)
+        return self._vm1
 
     def new_rcache(self, slots, S, E=1):
         return RCache(slots, S, self.m.win, self.dev, E, k4=getattr(self.m, "k4", False), v4=V4_PROTO)
@@ -2379,11 +2524,11 @@ class IV2Metal:
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
                 if grp is not None:
                     for nr, gg0, ggn, G in grp:
-                        pg = prm(ap + (C, chunk, k4l) + fa + (0, GORD, G), dev)
+                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32, GORD, G), dev)
                         if ABL != "s1g": getattr(L, f"attn_s1g_{nr}")(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pg, cache.M[l], cache.Ek[l],
                                                                      gg0, ggn, threads=G * 8 * C * 256, group_size=256)
                     for nr, gg0, ggn, G in grp:
-                        pg = prm(ap + (C, chunk, k4l) + fa + (0, GORD, G), dev)
+                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32, GORD, G), dev)
                         if ABL != "s2g": getattr(L, f"attn_s2g_{nr}")(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pg, gg0, ggn,
                                                                      threads=G * 8 * C * 256, group_size=256)
                 elif ABL != "s1": (L.attn_s1w if WIDE_S else L.attn_s1)(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],

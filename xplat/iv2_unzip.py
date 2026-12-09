@@ -289,30 +289,53 @@ def main():
         sys.exit(f"--only: not in the index: {sorted(only - {f['name'] for f in idx['files']})}")
     files = [f for f in idx["files"] if not only or f["name"] in only]
     t0 = time.time()
-    cs = [parse(open(os.path.join(a.blobs, f["name"] + ".lpv1"), "rb").read(), seg, D) for f in files]
+    gb = None
+    if idx.get("gb"):                                    # v15 GB archive: one file, residual bodies per input, global copies
+        import gb_expand
+        if only:
+            sys.exit("--only: not with a GB archive (the copies span all inputs)")
+        gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, m.V)
+        if gb["marker"] is not None:
+            sys.exit("GB archive with splice markers (v15 heal): not supported by this decoder yet")
+        if len(gb["bodies"]) != len(files):
+            raise ValueError("GB archive and index disagree on the number of inputs")
+        cs = [parse(MAGIC + gb["fp"] + b, seg, D, dedup=False) for b in gb["bodies"]]
+    else:
+        cs = [parse(open(os.path.join(a.blobs, f["name"] + ".lpv1"), "rb").read(), seg, D) for f in files]
     jobs = [(i, s) for i, c in enumerate(cs) for s in c["segs"]]          # every segment of every file in one batch
     log = []
     metal = None
     if path == "metal":
         import iv2_metal
         metal = iv2_metal.IV2Metal(m)
+        if gb is not None and gb["present"] is not None:
+            metal.set_vmask(gb["present"])
+    if gb is not None and gb["present"] is not None and metal is None:
+        sys.exit("GB archive with a vocabulary mask: the Metal path only")
     if metal is not None and a.spec >= 0:
         parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt)
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0
     res = []
-    for i, (f, c) in enumerate(zip(files, cs)):
+    rs = []
+    for i, c in enumerate(cs):
         r = [x for (j, _), p in zip(jobs, parts) if j == i for x in p]
         if c["copies"] is not None:
             r = D.expand(r, c["copies"], total=c["total"])
         if len(r) != c["total"]:
             raise ValueError("token count mismatch")
+        rs.append(r)
+    if gb is not None:                                   # residuals of all inputs -> the archive's token stream -> inputs
+        G = gb_expand.expand(np.fromiter((x for r in rs for x in r), dtype=np.int32, count=sum(map(len, rs))), gb["copies"], sum(gb["counts"]))
+        rs = gb_expand.split(G, gb["counts"])
+    for i, (f, c) in enumerate(zip(files, cs)):
+        r = rs[i]
         text = tok.decode(r, skip_special_tokens=False)
         if c["hflag"]:
             text = Hm.unhoist(text)
         ok = hashlib.sha256(text.encode()).hexdigest() == f["coded_sha256"]
-        res.append(dict(name=f["name"], ok=ok, bytes=f["coded_bytes"], ratio=f["ratio"], tokens=c["total"],
+        res.append(dict(name=f["name"], ok=ok, bytes=f["coded_bytes"], ratio=f.get("ratio"), tokens=len(r),
                         coded_tokens=sum(s[0] for s in c["segs"]), segments=len(c["segs"])))
         print(res[-1], flush=True)
     dt = time.time() - t0

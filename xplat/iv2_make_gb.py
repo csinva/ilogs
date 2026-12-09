@@ -1,0 +1,40 @@
+"""Make a v15 GB archive (ilogs/gb_archive.py, version 2) on the H100 for the Mac decoder (xplat/iv2_unzip.py): the first MB
+megabytes of a 1 GB probe set (data/benchmarks/gb_header_probe.py docs, minify_exact applied there) zipped by
+ilogs-gpu-v14.1's coder as one archive (copies over the whole chunk; the active-vocabulary mask when the chunk has 4M+ tokens
+and uses <= 10% of the vocabulary), unzipped on the GPU, and written to --out with index.json (per input: sha256 of the text,
+bytes). Main checkout used read-only.
+
+    PYTHONPATH=<main> <main>/.venv/bin/python xplat/iv2_make_gb.py --set clp_logs --mb 24 --out <dir>
+"""
+import argparse, hashlib, json, os, sys, time
+import torch
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--set", default="clp_logs")
+ap.add_argument("--mb", type=float, default=24)
+ap.add_argument("--version", default="ilogs-gpu-v14.1")
+ap.add_argument("--out", required=True)
+a = ap.parse_args()
+from ilogs import versions, gb_archive
+from ilogs.engine_coder import EngineCoder
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(versions.__file__)))
+sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
+import gb_header_probe as G
+
+V = versions.VERSIONS[a.version]
+c = EngineCoder(V["model"], **V["coder"])
+x = [d.decode("utf-8", "replace") for d in G.docs(a.set, int(a.mb * (1 << 20)))]
+nb = sum(len(t.encode()) for t in x)
+c.decompress_many(c.compress_many(["hello\n" * 50]))
+torch.cuda.synchronize(); t = time.time(); blob = gb_archive.compress_archive(c, x); torch.cuda.synchronize(); tz = time.time() - t
+st = {k: v for k, v in c.archive_stats.items() if not isinstance(v, (dict, list))}
+t = time.time(); y = gb_archive.decompress_archive(c, blob); torch.cuda.synchronize(); tu = time.time() - t
+os.makedirs(a.out, exist_ok=True)
+open(os.path.join(a.out, "archive.ilgb"), "wb").write(blob)
+files = [dict(name=f"in{i:05d}", coded_sha256=hashlib.sha256(s.encode()).hexdigest(), coded_bytes=len(s.encode())) for i, s in enumerate(x)]
+meta = dict(version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
+            bytes=nb, archive_bytes=len(blob), ratio=round(nb / len(blob), 4), flags=blob[13], vmask=bool(blob[13] & 1),
+            zip_s=round(tz, 2), unzip_s=round(tu, 2), gpu_roundtrip=y == x, inputs=len(x), stats=st,
+            gpu=torch.cuda.get_device_name(), job=os.environ.get("SLURM_JOB_ID"))
+json.dump(dict(meta, files=files), open(os.path.join(a.out, "index.json"), "w"), indent=0)
+print(json.dumps(meta), flush=True)

@@ -32,6 +32,56 @@ def expand(res, copies, total):
     return out
 
 
+AMAGIC = b"ILGB"
+
+
+def _varint(data, pos):
+    v = sh = 0
+    while True:
+        b = data[pos]; pos += 1
+        v |= (b & 0x7F) << sh; sh += 7
+        if b < 0x80:
+            return v, pos
+
+
+def parse_gb(blob, D, V):
+    """v15 GB archive, version 2 (ilogs/gb_archive.py): b"ILGB" | 2 | fp (8) | flags | [bit 0: varint len + LZMA bitmap of
+    present ids] | [bit 1: varint marker id] | varint m_far | varint m_near | varint n | varint len(copies) | copies
+    (D.encode_copies_cols, global token coordinates) | per input: varint token count | varint len | body (the coder's
+    single-input container without its 12-byte magic and fingerprint, per-input dedup off).
+    D: ilogs.dedup (decoder side: _unlz, decode_copies_cols, check_copies). -> dict(fp, present bool [V] or None, marker,
+    counts, bodies, copies)."""
+    if blob[:4] != AMAGIC or blob[4] != 2:
+        raise ValueError("not a version-2 GB archive")
+    fp = bytes(blob[5:13])
+    pos = 13
+    fl = blob[pos]; pos += 1
+    present = marker = None
+    if fl & 1:
+        L, pos = _varint(blob, pos)
+        present = np.unpackbits(np.frombuffer(D._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:V].astype(bool)
+        pos += L
+    if fl & 2:
+        marker, pos = _varint(blob, pos)
+    if fl & ~3:
+        raise ValueError(f"unknown GB flags {fl}")
+    m_far, pos = _varint(blob, pos)
+    m_near, pos = _varint(blob, pos)
+    n, pos = _varint(blob, pos)
+    nb, pos = _varint(blob, pos)
+    copies = D.decode_copies_cols(bytes(blob[pos:pos + nb])) if nb else np.zeros((0, 3), dtype=np.int64)
+    pos += nb
+    counts, bodies = [], []
+    for _ in range(n):
+        c, pos = _varint(blob, pos)
+        L, pos = _varint(blob, pos)
+        counts.append(c); bodies.append(bytes(blob[pos:pos + L])); pos += L
+    if pos != len(blob):
+        raise ValueError("trailing data in GB archive")
+    D.check_copies(copies, sum(counts))
+    return dict(fp=fp, present=present, marker=marker, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
+
+
 def split(G, counts):
     """Per-input token lists from G and the stored per-input token counts."""
     offs = np.concatenate([[0], np.cumsum(np.asarray(counts, dtype=np.int64))])
