@@ -274,6 +274,7 @@ class Tuner:
             self.tensors, meta = load_int(int_model)
         else:
             self.tensors, meta = int_model
+        self.raw_meta = meta
         self.meta = json.loads(meta["ilogs"]) if "ilogs" in meta else meta
         self.src = src or self.meta["source"]
         self.dev = torch.device(device)
@@ -310,6 +311,45 @@ class Tuner:
 
     def stream(self, texts, S=8192):
         return stream_of_texts(self.tok, texts, S)
+
+    def score(self, texts, deltas=None, S=8192, tmp_dir="/tmp"):
+        """Int-exact bits of texts (GB residual stream, marker positions excluded) under the int model with deltas applied
+        (None = untuned); the zip-time slice check of v16.2 (keep gains / pick lr by the held-back slice). Uses the
+        engine (engine_intv3.IntV3Fast) via a temporary int file; same scoring as v16_gains_sweep / the guard study."""
+        import os
+        import tempfile
+        from ilogs.engine_intv2 import tiles_for
+        from ilogs.engine_intv3 import IntV3Fast
+        from ilogs.finetune.splice import MARKER
+        st, _, _ = stream_of_texts(self.tok, texts, S)
+        segs = segments(st, S)
+        fd, path = tempfile.mkstemp(suffix=".safetensors", dir=tmp_dir); os.close(fd)
+        try:
+            save_int(apply(self.tensors, deltas) if deltas else self.tensors, self.raw_meta, path)
+            m = IntV3Fast(path, 1, S + 8)
+        finally:
+            os.remove(path)
+        tot = 0.0
+        with torch.no_grad():
+            for seg in segs:
+                n = len(seg)
+                ids = torch.from_numpy(np.concatenate([[self.eos], seg])).cuda()
+                X = torch.empty(n, 1024, dtype=torch.int64, device="cuda")  # hidden size of the 0.6B trunk
+                for a in range(0, n, 2048):
+                    k = min(2048, n - a)
+                    rs, rp, tl_ = tiles_for([0], [a], [k], 16)
+                    X[a:a + k] = m.forward_rows(ids[a:a + k], rs, rp, tl_, 16)
+                b = torch.zeros(n, dtype=torch.float64, device="cuda")  # summed per segment, as the sweep / guard
+                y = ids[1:]
+                ok = y != MARKER
+                for a in range(0, n, 512):
+                    lg = m.head_logits(X[a:a + 512]).to(torch.int64)
+                    lo, hi = m.bounds(lg, torch.where(ok[a:a + 512], y[a:a + 512], 0))
+                    b[a:a + 512] = -(torch.log2((hi - lo).double()) - 30) * ok[a:a + 512]
+                tot += float(b.sum())
+        del m
+        torch.cuda.empty_cache()
+        return tot
 
     def tune(self, data, sample_bytes=None, sample_tokens=None, epochs=1, lr=1e-3, seed=0, S=8192, warmup=20, log=None):
         """data: list of texts (cut to sample_bytes, then hoist / tokenize / GB parse / markers) or a residual stream
