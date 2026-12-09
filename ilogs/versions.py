@@ -265,6 +265,17 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=4e-3)),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v16.2: v16 with the gains tuned at lr 8e-3. Over 22 held-out chunks (whole sets, single sources, small-source mixes; tune
+    # and test on alternate files, int-exact): byte-weighted -10.02% bits (4e-3: -7.94%), better than 4e-3 on all 22, none worse
+    # than untuned; full syslog -15.8%, full agent -1.65%. Choosing lr per archive on a held-back slice adds nothing. Header
+    # about 71 KB on syslog (int32 delta width needed).
+    "ilogs-gpu-v16.2": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=8e-3)),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v15.4-l14a: v15.4-l14 with l14a (14 layers, agent-heavy heal from v15b, 5,000 steps; int sha 1f785d68). Held-out GB stream
     # bpb at 32K vs v14.1 + marker: agent +3.6%, syslog +0.9% (l14s about 1 point worse on both; ilogs-finetune 2026-12-09).
     "ilogs-gpu-v15.4-l14a": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
