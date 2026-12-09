@@ -1,0 +1,88 @@
+{
+ "set": "syslog",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "int_sha256": "6beb9bdeaa89b1686e64a55241d0ae1a7cee5b588c1440e1bd7d5461f03c8bf4",
+ "source": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "S": 8192,
+ "params": 47104,
+ "gain_names_pattern": "l{i}.G1, l{i}.G2, l{i}.Gq, l{i}.Gk (i < 20), Gf",
+ "split": {
+  "tune": {
+   "files": 75,
+   "bytes": 17084542
+  },
+  "test": {
+   "files": 119,
+   "bytes": 16753779,
+   "segments": 643,
+   "residual_tokens": 5255179,
+   "holes": 12077,
+   "tokens": 8231422
+  }
+ },
+ "note": "bpb = int-CDF bits of the GB-dedup residual test stream (marker fed, copies not charged) / test bytes; sample = first MB of the tune half (files in order, last file cut), MB = 2^20 bytes; GPU-seconds = tuning only (H100, 1 GPU)",
+ "arms": {
+  "8MB_ep1": {
+   "requested_MB": "8",
+   "sample_MB": 8.0,
+   "capped": false,
+   "sample_bytes": 8388608,
+   "sample_tokens": 1157653,
+   "segments": 142,
+   "epochs": 1,
+   "lr": 0.001,
+   "seed": 0,
+   "tune_seconds": 40.35,
+   "train_bits_per_token": [
+    0.9142
+   ],
+   "saturated": 0,
+   "residual_tokens": 1148067,
+   "holes": 9586,
+   "tokens": 3761157,
+   "gpu_seconds_per_MB": 5.04,
+   "delta_absmax": 5297,
+   "delta_nonzero": 34780,
+   "delta_sha256": "7d923b58ee63a7e7",
+   "header_bytes": 34990,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 29686,
+   "int8_coarse_shift_max": 6,
+   "engine_equals_reference_first_512": true,
+   "bpb": 0.263149,
+   "pct_vs_untuned": -0.628,
+   "score_seconds": 69.9,
+   "pct_by_source": {
+    "clp_hive": -1.338,
+    "clp_postgresql": -4.412,
+    "nezha_rca": -0.072
+   },
+   "bpb_int8": 0.263214,
+   "pct_vs_untuned_int8": -0.603,
+   "score_seconds_int8": 69.4
+  }
+ },
+ "untuned": {
+  "bpb": 0.264812,
+  "bits": 4436597.28743259,
+  "score_seconds": 70.1,
+  "bpb_by_source": {
+   "clp_hive": 0.122,
+   "clp_postgresql": 0.08009,
+   "nezha_rca": 0.84799
+  }
+ },
+ "test_sources": {
+  "bytes": {
+   "clp_hive": 11241064,
+   "clp_postgresql": 2096064,
+   "nezha_rca": 3416651
+  },
+  "in_tune": {
+   "clp_hive": false,
+   "clp_postgresql": false,
+   "nezha_rca": true
+  }
+ }
+}

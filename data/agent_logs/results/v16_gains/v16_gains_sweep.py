@@ -25,8 +25,12 @@ os.makedirs(TMP, exist_ok=True)
 S, MB = 8192, 1 << 20
 files = sorted(f for f in os.listdir(ROOT) if f.endswith(".txt"))
 sizes = [os.path.getsize(f"{ROOT}/{f}") for f in files]
-cut = int(np.searchsorted(np.cumsum(sizes), sum(sizes) / 2)) + 1
-halves = dict(tune=files[:cut], test=files[cut:])
+SPLIT = os.environ.get("SPLIT", "half")  # half: probe D's split; alt: alternate files (tune and test share sources), as GB_GSPLIT=1
+if SPLIT == "alt":
+    halves = dict(tune=files[0::2], test=files[1::2])
+else:
+    cut = int(np.searchsorted(np.cumsum(sizes), sum(sizes) / 2)) + 1
+    halves = dict(tune=files[:cut], test=files[cut:])
 read = lambda fs: [open(f"{ROOT}/{f}", encoding="utf-8", errors="replace").read() for f in fs]  # noqa: E731
 log = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)  # noqa: E731
 
@@ -103,10 +107,17 @@ first = True
 for mb, ep in arms:
     nb = tune_bytes if mb == "all" else min(int(float(mb) * MB), tune_bytes)
     key = f"{mb}MB_ep{ep}"
-    d, info = tn.tune(tune_texts, sample_bytes=nb, epochs=int(ep), log=log)
+    src = tune_texts
+    if SPLIT == "alt" and nb < tune_bytes:  # gb_archive.tune_gains' rule: strided passes over the files, then the first nb bytes
+        k = max(1, tune_bytes // nb)
+        src = [tune_texts[i] for o in range(k) for i in range(o, len(tune_texts), k)]
+    d, info = tn.tune(src, sample_bytes=nb, epochs=int(ep), log=log)
     blob = AG.serialize(d)
     assert all(np.array_equal(v, d[n]) for n, v in AG.deserialize(blob, {n: tensors[n].numel() for n in d}).items())
     d8, sh = AG.coarsen(d, 8)
+    for n in d8:  # coarse rounding can push base + delta past G_MAX: clip there (the zip side would store the clipped delta)
+        b = tensors[n].cpu().numpy().astype(np.int64)
+        d8[n] = (np.clip(b + d8[n], -AG.G_MAX, AG.G_MAX) - b).astype(np.int32)
     blob8 = AG.serialize(d8)
     a = dict(requested_MB=mb, sample_MB=round(nb / MB, 3), capped=mb != "all" and float(mb) * MB > tune_bytes, **{k: v for k, v in info.items() if k != "src"},
              gpu_seconds_per_MB=round(info["tune_seconds"] / (nb / MB), 2),

@@ -1,0 +1,84 @@
+{
+ "set": "agent",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "int_sha256": "6beb9bdeaa89b1686e64a55241d0ae1a7cee5b588c1440e1bd7d5461f03c8bf4",
+ "source": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "S": 8192,
+ "params": 47104,
+ "gain_names_pattern": "l{i}.G1, l{i}.G2, l{i}.Gq, l{i}.Gk (i < 20), Gf",
+ "split": {
+  "tune": {
+   "files": 109,
+   "bytes": 10554318
+  },
+  "test": {
+   "files": 101,
+   "bytes": 10062961,
+   "segments": 240,
+   "residual_tokens": 1954221,
+   "holes": 4583,
+   "tokens": 2948750
+  }
+ },
+ "note": "bpb = int-CDF bits of the GB-dedup residual test stream (marker fed, copies not charged) / test bytes; sample = first MB of the tune half (files in order, last file cut), MB = 2^20 bytes; GPU-seconds = tuning only (H100, 1 GPU)",
+ "arms": {
+  "4MB_ep1": {
+   "requested_MB": "4",
+   "sample_MB": 4.0,
+   "capped": false,
+   "sample_bytes": 4194304,
+   "sample_tokens": 791164,
+   "segments": 97,
+   "epochs": 1,
+   "lr": 0.001,
+   "seed": 0,
+   "tune_seconds": 31.49,
+   "train_bits_per_token": [
+    1.9736
+   ],
+   "saturated": 0,
+   "residual_tokens": 790221,
+   "holes": 943,
+   "tokens": 1060951,
+   "gpu_seconds_per_MB": 7.87,
+   "delta_absmax": 2326,
+   "delta_nonzero": 26424,
+   "delta_sha256": "7eaeb7868e8bef08",
+   "header_bytes": 26794,
+   "header_int8_lossless": false,
+   "header_bytes_int8_coarse": 23301,
+   "int8_coarse_shift_max": 5,
+   "engine_equals_reference_first_512": true,
+   "bpb": 0.205448,
+   "pct_vs_untuned": -0.297,
+   "score_seconds": 27.5,
+   "pct_by_source": {
+    "researcharena": -0.11,
+    "tales_cc": -0.327
+   },
+   "bpb_int8": 0.205458,
+   "pct_vs_untuned_int8": -0.293,
+   "score_seconds_int8": 27.0
+  }
+ },
+ "untuned": {
+  "bpb": 0.206061,
+  "bits": 2073585.2201321507,
+  "score_seconds": 34.6,
+  "bpb_by_source": {
+   "researcharena": 0.33151,
+   "tales_cc": 0.19454
+  }
+ },
+ "test_sources": {
+  "bytes": {
+   "researcharena": 846376,
+   "tales_cc": 9216585
+  },
+  "in_tune": {
+   "researcharena": false,
+   "tales_cc": true
+  }
+ }
+}
