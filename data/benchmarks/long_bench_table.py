@@ -1021,7 +1021,7 @@ def gb_steady(r):
 
 def gb_estimate(r, rate=None):
     """Seconds to zip and unzip one 10^9-byte archive of r's text, adding each part the number of times it is paid:
-    zip   = model load (once) + CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy and header build; r's
+    zip   = model load (once) + v16 gain tuning (once, fixed-size sample) + CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy and header build; r's
             zip time minus its GPU time, per byte) + residual tokens per GB / the zip GPU rate;
     unzip = model load (once) + graph capture (once) + CPU work per byte (header parse, copy expansion, detokenize; r's unzip
             time minus its GPU time) + residual tokens per GB / the steady rate (every slot busy) + one drain (once, after the
@@ -1037,13 +1037,14 @@ def gb_estimate(r, rate=None):
     per = 1e9 / r["bytes"]
     tok = st["residual"] * per
     load = src.get("load_s", 0.0)
-    z_cpu = max(r["zip_s"] - st["zip_gpu_s"], 0.0) * per
+    gains = st.get("gains_s", 0.0)  # v16: gains tuned once per archive on a fixed-size sample, paid once per GB, not per byte
+    z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains, 0.0) * per
     z_gpu = tok / (ss["residual"] / ss["zip_gpu_s"])
     u_cpu = max(r["unzip_s"] - u["unzip_gpu_s"], 0.0) * per
     u_gpu = tok / gb_steady(src)
-    parts = dict(load=load, zip_cpu=z_cpu, zip_gpu=z_gpu, capture=su.get("capture_s", 0.0), unzip_cpu=u_cpu, unzip_steady=u_gpu,
+    parts = dict(load=load, gains=gains, zip_cpu=z_cpu, zip_gpu=z_gpu, capture=su.get("capture_s", 0.0), unzip_cpu=u_cpu, unzip_steady=u_gpu,
                  drain=su.get("drain_s", 0.0), rate_from=src["set"])
-    return load + z_cpu + z_gpu, load + parts["capture"] + u_cpu + u_gpu + parts["drain"], parts
+    return load + gains + z_cpu + z_gpu, load + parts["capture"] + u_cpu + u_gpu + parts["drain"], parts
 
 
 def gb_points(V15):

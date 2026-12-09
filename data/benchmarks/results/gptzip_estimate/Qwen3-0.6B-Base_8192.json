@@ -1,0 +1,96 @@
+{
+ "model": "/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/",
+ "chunk_tokens": 8192,
+ "device": "NVIDIA H100 80GB HBM3",
+ "load_s": 6.660815715789795,
+ "parts": {
+  "enwik8": {
+   "rows": [
+    {
+     "file": "enwik8_0.xml",
+     "start_token": 0,
+     "bytes": 31952,
+     "tokens": 8184,
+     "size": 3232,
+     "zip_s": 147.69846725463867,
+     "unzip_s": 148.6079981327057,
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_1.xml",
+     "start_token": 0,
+     "bytes": 29320,
+     "tokens": 8184,
+     "size": 3119,
+     "zip_s": 147.44244503974915
+    },
+    {
+     "file": "enwik8_2.xml",
+     "start_token": 0,
+     "bytes": 32354,
+     "tokens": 8184,
+     "size": 3474,
+     "zip_s": 147.33811688423157
+    },
+    {
+     "file": "enwik8_3.xml",
+     "start_token": 0,
+     "bytes": 30196,
+     "tokens": 8184,
+     "size": 3098,
+     "zip_s": 147.2351622581482
+    }
+   ],
+   "bytes": 123822,
+   "ratio": 9.581521318579277,
+   "zip_s_per_GB": 4762602.899260964,
+   "unzip_s_per_GB": 4650983.067072153,
+   "tok_per_s": 55.51163678161226,
+   "roundtrip": true
+  },
+  "pairlogs": {
+   "rows": [
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "start_token": 0,
+     "bytes": 33591,
+     "tokens": 8184,
+     "size": 4519,
+     "zip_s": 147.21215844154358,
+     "unzip_s": 148.5450439453125,
+     "roundtrip": true
+    },
+    {
+     "file": "entire-962c011007c81d7c.jsonl",
+     "start_token": 0,
+     "bytes": 22453,
+     "tokens": 8184,
+     "size": 1787,
+     "zip_s": 147.369731426239
+    },
+    {
+     "file": "entire-97a8457ea218b225.jsonl",
+     "start_token": 0,
+     "bytes": 27058,
+     "tokens": 8184,
+     "size": 2404,
+     "zip_s": 147.27573156356812
+    },
+    {
+     "file": "entire-9eb064acd0634165.jsonl",
+     "start_token": 0,
+     "bytes": 37372,
+     "tokens": 8184,
+     "size": 4360,
+     "zip_s": 147.26435494422913
+    }
+   ],
+   "bytes": 120474,
+   "ratio": 9.217597551644989,
+   "zip_s_per_GB": 4890040.828981293,
+   "unzip_s_per_GB": 4422174.620844072,
+   "tok_per_s": 55.56743987280826,
+   "roundtrip": true
+  }
+ }
+}
