@@ -74,6 +74,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--segs", type=int, default=128, help="segments at 8K; scaled by 8192 / S (same tokens per set)")
     ap.add_argument("--seg", type=int, default=8192)
+    ap.add_argument("--dump", default=None, help="dir: per set <set>_<S>.npz of the int-hidden head (ok, top-1 prob per depth and chain "
+                    "start), the int trunk's top-1 correctness and the stream (token ids), for data/benchmarks/results/draft_hybrid")
+    ap.add_argument("--heldout-only", action="store_true", help="only the held-out GB streams (agent, syslog)")
     a = ap.parse_args()
     dev = torch.device("cuda")
     st = torch.load(a.head, map_location=dev, weights_only=False)
@@ -109,6 +112,9 @@ def main():
                note=__doc__.split("Run:")[0], sets={})
     t0 = time.time()
     for name, segs in sets(tok, nseg, S).items():
+        if a.heldout_only and not name.startswith("heldout"):
+            continue
+        dump = dict(y=[], seg=[], ok=[], conf=[], trunk_ok=[])
         agg = {src: dict(c=np.zeros(depth), n=np.zeros(depth), acck=np.zeros(len(KS)), chains=0, tok={k: 0 for k in KS},
                          steps={k: 0 for k in KS}, tr_ok=0, tr_n=0) for src in ("float", "int")}
         for seg in segs:
@@ -137,11 +143,18 @@ def main():
                     with torch.autocast("cuda", dtype=torch.bfloat16):
                         f = head(h, E, ids_t, qpos, bm, depth)[:, 0]
                     ok = torch.zeros(depth, T, dtype=torch.bool, device=dev)
+                    conf = torch.zeros(depth, T, dtype=torch.float32, device=dev)
                     for j in range(depth):
                         for s0 in range(0, T, 4160):
-                            am = (f[j, s0:s0 + 4160].to(Wh.dtype) @ Wh.T).argmax(-1)
+                            lg = (f[j, s0:s0 + 4160].to(Wh.dtype) @ Wh.T).float()
+                            mx, am = lg.max(-1)
+                            conf[j, s0:s0 + 4160] = 1.0 / torch.exp(lg - mx[:, None]).sum(-1)  # head top-1 probability (fast rows + escape)
                             yy = y[j, s0:s0 + 4160]
                             ok[j, s0:s0 + 4160] = (am == yy) & (yy >= 0) & (yy < K)
+                    if a.dump and src == "int":
+                        dump["y"].append(seg.astype(np.int32)); dump["seg"].append(np.full(n, len(dump["seg"]), np.int32))
+                        dump["ok"].append(ok[:, :n].cpu().numpy()); dump["conf"].append(conf[:, :n].cpu().numpy().astype(np.float16))
+                        dump["trunk_ok"].append(((tr == lab_t[0, :n]) & valid).cpu().numpy())
                     g = agg[src]
                     g["c"] += ok.sum(1).cpu().numpy(); g["n"] += (y >= 0).sum(1).cpu().numpy()
                     full = (y >= 0).all(0)
@@ -163,6 +176,10 @@ def main():
                           tokens_per_step={k: round(g["tok"][k] / max(g["steps"][k], 1), 4) for k in KS},
                           trunk_top1=round(g["tr_ok"] / max(g["tr_n"], 1), 4))
         r["segments"] = len(segs); r["targets"] = int(agg["float"]["n"][0])
+        if a.dump:
+            os.makedirs(a.dump, exist_ok=True)
+            np.savez(f"{a.dump}/{name.replace('heldout_', '')}_{S}.npz", y=np.concatenate(dump["y"]), seg=np.concatenate(dump["seg"]),
+                     ok=np.concatenate(dump["ok"], 1), conf=np.concatenate(dump["conf"], 1), trunk_ok=np.concatenate(dump["trunk_ok"]))
         res["sets"][name] = r
         print(name, json.dumps(r), f"{time.time() - t0:.0f}s", flush=True)
         json.dump(res, open(a.out, "w"), indent=1)
