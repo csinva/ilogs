@@ -19,7 +19,9 @@ from .engine import layer_windows, ring_sizes
 ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
 from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
-BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))  # zip attention: skip key blocks whose every p is 0 (same integers)
+BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
+ZWARPS = int(_os.environ.get("ILOGS_IZWARPS", "0"))  # zip attention warps (0: kernel default 4); 8 with ILOGS_IQZIP=64 (zip_attn_sweep.json)
+ZSTAGES = int(_os.environ.get("ILOGS_IZSTAGES", "3"))  # zip attention: skip key blocks whose every p is 0 (same integers)
 from .engine_intv2_fused import (_bitlen, _isqrt, _norm8, _req8_rows, QKR_WARPS, RECOMP, SPLIT, SPLIT_T, SATV, SATV_)
 from . import engine_intv2_coder as C2
 from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
@@ -335,7 +337,8 @@ class IntV3Fast(IntV3):
                                 scratch=scr)
             else:
                 o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP)
+                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP,
+                          **(dict(warps=ZWARPS, stages=ZSTAGES if W == 0 else 2) if rec and ZWARPS else {}))
             _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
             y = self._gemm(p, "o", a8, rs, rs0)
             if s2:
