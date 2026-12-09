@@ -246,7 +246,8 @@ VERSIONS = {
     # tensors (47K values) are tuned for 1 epoch on a 16 MB sample spread over the chunk (strided files), quantized to the int
     # file's G tensors and stored as LZMA'd int deltas in the archive header (flag bit 2, archive version 3; 33-54 KB); both
     # sides add them in place before coding. Held-out, alternate files, int-exact: mixed syslog -5.2% bits (8 MB sample; 6 of 7
-    # sources -5 to -6%), single-source syslog -7 to -11%, agent -0.9%. Tuning: 5-11 GPU-s per sample MB (2-3 min per GB).
+    # sources -5 to -6%); 16 MB sample -7.4% (4 main sources -6 to -9%); single-source syslog -7 to -11%; agent -0.9%.
+    # Tuning: 5-11 GPU-s per sample MB (about 2.4 min per GB at 16 MB).
     "ilogs-gpu-v16": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
