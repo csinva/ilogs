@@ -1,0 +1,247 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "split": "alternate files, test half files[1::2]",
+ "doc": "Draft ceiling for speculative unzip of v15b (ilogs-gpu-v15.3) GB streams: how many tokens per step could a better drafter give?\n\nData: the held-out engine sets (agent, syslog), alternate-file split, test half (files[1::2]), coded as the GB stream\n(archive_gains.stream_of_texts: hoist, GB dedup parse over the whole half with segment S, marker 151669 fed at each hole,\nnot coded), cut into segments of S = 8192 or 32768 stream tokens, each scored from an EOS start (v16_gains_sweep.int_bits).\n\nTwo stages:\n  gpu <set> <S>   int model (engine_intv3.IntV3Fast on the int-v3 v15b file) over every segment: per stream position the\n                  argmax of the int logits, p_max = (hi - lo) / 2^30 of the argmax token in the int CDF, and the bits of\n                  the true token. Writes /data20/chandan.singh/runs/draft_ceiling/<set>_<S>.npz (token ids, no text).\n  sim [out.json]  CPU, from the npz files. Coded positions = stream positions whose target is not the marker.\n     top-1        argmax == true token; p_max >= 0.9 share and its accuracy.\n     oracle       draft = the model's own argmax chain. While the chain matches, the model's input equals the truth, so\n                  draft j is accepted iff top-1 holds at that position: accepted = run of correct positions from the\n                  step's first position, capped at D.  oracle_p90 = the same chain cut at the first p_max < 0.9.\n     n-gram       Python re-implementation of gpu_draft.GpuDrafter / vllm_coder._NgramDrafter: orders 32, 16, 8, 4, 2, 1,\n                  longest first; the window's most recent occurrence in any segment's decoded tokens (batch scope, one\n                  shared table); draft = the D tokens that followed it, cut at that segment's decoded length. Exact\n                  dict keyed by a 64-bit polynomial hash (the GPU's direct-mapped 2^20-slot table also loses entries\n                  to collisions, so this is an upper bound for it). Decoded logs hold coded tokens only (no markers).\n     stepping     all segments of a set decode in lockstep (all fit in the engine's slots: 251-711 segments vs a cap of\n                  >= 1,766 at spec 7). Per step and segment at coded index i: drafts proposed, accepted = matching prefix,\n                  tokens = accepted + 1. As engine_coder._graph_spec: when a hole precedes i, one row is the marker, so\n                  D - 1 drafts; no draft is taken for a token at or past the next hole (at most h - 1 - i drafts, h = the\n                  coded index after the next hole).  tokens/step = coded tokens / steps.\n     teacher-forced n-gram: every segment advances one token per step and drafts its next token from the true history\n                  (same table rule): coverage (a draft exists), accuracy over all coded positions, and the overlap with\n                  the model's top-1.\n",
+ "results": {
+  "agent_8192": {
+   "set": "agent",
+   "S": 8192,
+   "files": 105,
+   "bytes": 10824633,
+   "segments": 251,
+   "seconds": 37.1,
+   "residual_tokens": 2051247,
+   "holes": 2512,
+   "tokens": 2812306,
+   "coded_tokens": 2051247,
+   "bpb": 0.319011,
+   "top1": 0.7473,
+   "p90_share": 0.5457,
+   "p90_acc": 0.9912,
+   "p50_share": 0.729,
+   "p50_acc": 0.9207,
+   "ngram_tf": {
+    "coverage": 0.9859,
+    "acc_all": 0.5687,
+    "acc_when_drafted": 0.5768,
+    "ngram_ok_model_wrong": 0.04,
+    "model_ok_ngram_wrong": 0.2186,
+    "either": 0.7873
+   },
+   "oracle": {
+    "3": 2.5431,
+    "5": 2.9769,
+    "7": 3.2287
+   },
+   "oracle_p90": {
+    "3": 1.7898,
+    "5": 1.9278,
+    "7": 2.0011
+   },
+   "ngram": {
+    "3": {
+     "tokens_per_step": 1.9062,
+     "accepted_per_step": 0.9062,
+     "drafted_per_step": 2.8836,
+     "accept_rate": 0.3143,
+     "steps": 1076071
+    },
+    "5": {
+     "tokens_per_step": 2.079,
+     "accepted_per_step": 1.079,
+     "drafted_per_step": 4.6817,
+     "accept_rate": 0.2305,
+     "steps": 986632
+    },
+    "7": {
+     "tokens_per_step": 2.1744,
+     "accepted_per_step": 1.1744,
+     "drafted_per_step": 6.4031,
+     "accept_rate": 0.1834,
+     "steps": 943346
+    }
+   },
+   "sim_seconds": 49.5
+  },
+  "agent_32768": {
+   "set": "agent",
+   "S": 32768,
+   "files": 105,
+   "bytes": 10824633,
+   "segments": 64,
+   "seconds": 46.2,
+   "residual_tokens": 2074806,
+   "holes": 2292,
+   "tokens": 2812306,
+   "coded_tokens": 2074806,
+   "bpb": 0.287392,
+   "top1": 0.7702,
+   "p90_share": 0.579,
+   "p90_acc": 0.9915,
+   "p50_share": 0.759,
+   "p50_acc": 0.9242,
+   "ngram_tf": {
+    "coverage": 0.9863,
+    "acc_all": 0.5834,
+    "acc_when_drafted": 0.5915,
+    "ngram_ok_model_wrong": 0.0274,
+    "model_ok_ngram_wrong": 0.2142,
+    "either": 0.7976
+   },
+   "oracle": {
+    "3": 2.642,
+    "5": 3.1397,
+    "7": 3.439
+   },
+   "oracle_p90": {
+    "3": 1.8756,
+    "5": 2.04,
+    "7": 2.1283
+   },
+   "ngram": {
+    "3": {
+     "tokens_per_step": 1.9433,
+     "accepted_per_step": 0.9433,
+     "drafted_per_step": 2.9015,
+     "accept_rate": 0.3251,
+     "steps": 1067698
+    },
+    "5": {
+     "tokens_per_step": 2.1284,
+     "accepted_per_step": 1.1284,
+     "drafted_per_step": 4.7657,
+     "accept_rate": 0.2368,
+     "steps": 974797
+    },
+    "7": {
+     "tokens_per_step": 2.232,
+     "accepted_per_step": 1.232,
+     "drafted_per_step": 6.5803,
+     "accept_rate": 0.1872,
+     "steps": 929554
+    }
+   },
+   "sim_seconds": 45.6
+  },
+  "syslog_8192": {
+   "set": "syslog",
+   "S": 8192,
+   "files": 97,
+   "bytes": 16033839,
+   "segments": 711,
+   "seconds": 103.4,
+   "residual_tokens": 5804187,
+   "holes": 12789,
+   "tokens": 8713161,
+   "coded_tokens": 5804187,
+   "bpb": 0.381868,
+   "top1": 0.7731,
+   "p90_share": 0.679,
+   "p90_acc": 0.996,
+   "p50_share": 0.7532,
+   "p50_acc": 0.9731,
+   "ngram_tf": {
+    "coverage": 0.9983,
+    "acc_all": 0.6548,
+    "acc_when_drafted": 0.6559,
+    "ngram_ok_model_wrong": 0.0384,
+    "model_ok_ngram_wrong": 0.1567,
+    "either": 0.8115
+   },
+   "oracle": {
+    "3": 2.5018,
+    "5": 2.9714,
+    "7": 3.2814
+   },
+   "oracle_p90": {
+    "3": 2.1158,
+    "5": 2.4009,
+    "7": 2.5759
+   },
+   "ngram": {
+    "3": {
+     "tokens_per_step": 2.1147,
+     "accepted_per_step": 1.1147,
+     "drafted_per_step": 2.9544,
+     "accept_rate": 0.3773,
+     "steps": 2744710
+    },
+    "5": {
+     "tokens_per_step": 2.3878,
+     "accepted_per_step": 1.3878,
+     "drafted_per_step": 4.8348,
+     "accept_rate": 0.2871,
+     "steps": 2430722
+    },
+    "7": {
+     "tokens_per_step": 2.5446,
+     "accepted_per_step": 1.5446,
+     "drafted_per_step": 6.6469,
+     "accept_rate": 0.2324,
+     "steps": 2280985
+    }
+   },
+   "sim_seconds": 152.8
+  },
+  "syslog_32768": {
+   "set": "syslog",
+   "S": 32768,
+   "files": 97,
+   "bytes": 16033839,
+   "segments": 183,
+   "seconds": 130.3,
+   "residual_tokens": 5962098,
+   "holes": 11231,
+   "tokens": 8713161,
+   "coded_tokens": 5962098,
+   "bpb": 0.337302,
+   "top1": 0.7966,
+   "p90_share": 0.7153,
+   "p90_acc": 0.9969,
+   "p50_share": 0.7796,
+   "p50_acc": 0.9773,
+   "ngram_tf": {
+    "coverage": 0.9985,
+    "acc_all": 0.6748,
+    "acc_when_drafted": 0.6758,
+    "ngram_ok_model_wrong": 0.0256,
+    "model_ok_ngram_wrong": 0.1474,
+    "either": 0.8222
+   },
+   "oracle": {
+    "3": 2.6044,
+    "5": 3.1417,
+    "7": 3.5031
+   },
+   "oracle_p90": {
+    "3": 2.2426,
+    "5": 2.5879,
+    "7": 2.8058
+   },
+   "ngram": {
+    "3": {
+     "tokens_per_step": 2.1764,
+     "accepted_per_step": 1.1764,
+     "drafted_per_step": 2.9689,
+     "accept_rate": 0.3962,
+     "steps": 2739415
+    },
+    "5": {
+     "tokens_per_step": 2.4794,
+     "accepted_per_step": 1.4794,
+     "drafted_per_step": 4.9016,
+     "accept_rate": 0.3018,
+     "steps": 2404690
+    },
+    "7": {
+     "tokens_per_step": 2.6567,
+     "accepted_per_step": 1.6567,
+     "drafted_per_step": 6.8009,
+     "accept_rate": 0.2436,
+     "steps": 2244153
+    }
+   },
+   "sim_seconds": 138.7
+  }
+ }
+}
