@@ -18,6 +18,7 @@ varint len(body) | body = the coder's single-input container without its 12-byte
 
     blob = compress_archive(coder, texts); texts == decompress_archive(coder, blob)
 """
+import os
 import time
 
 import numpy as np
@@ -98,8 +99,9 @@ def _set_mask(coder, present):
     return True
 
 
-VMASK_MAX_FRAC = 0.10  # mask only chunks that use at most this share of the vocabulary (CLP logs: 3%, +1.7%)
-VMASK_MIN_TOKENS = 4_000_000  # about 16 MB: the bitmap (3-5 KB after LZMA) cost 5.6% of a 2 MB archive and gains about 1%
+# encoder-side rule for writing the vocabulary bitmap (the decoder only reads the flag): ILOGS_VMASK_MAX_FRAC / _MIN_TOKENS override
+VMASK_MAX_FRAC = float(os.environ.get("ILOGS_VMASK_MAX_FRAC", 0.10))  # mask chunks using at most this share of the ids (CLP: 3%)
+VMASK_MIN_TOKENS = int(os.environ.get("ILOGS_VMASK_MIN_TOKENS", 4_000_000))  # the bitmap (3-19 KB) must be small next to the archive
 
 
 def _keep_from(copies, total):
