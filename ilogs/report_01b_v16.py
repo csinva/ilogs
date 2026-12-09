@@ -338,7 +338,11 @@ AgentTrove and 23% on SWE-smith, and both zip and unzip get faster because the L
 residual, and the integer head gives every other id the lowest logit, so its CDF weight is the 2-unit floor and the decoder computes
 the same integers. On the CLP logs (4,443 ids, 3% of the vocabulary; 3.3 KB bitmap) it adds 1.7% at the same speed. Agent traces
 use 22-26% of the ids, and there the 10-12 KB bitmap costs about as much as it saves (AgentTrove +0.05%, SWE-smith -0.37%), so v15.1
-writes the mask only for chunks of 4M or more tokens that use at most 10% of the ids. Two other changes were measured and not kept.
+writes the mask only for chunks of 4M or more tokens that use at most 10% of the ids. That rule was a guess from 64 MB runs, where
+the bitmap is large next to the output. Same-job runs with and without the mask (v15.3, 64 MB) show the coded stream gains on every
+set even at 41% of ids present: held-out agent +0.93%, held-out syslog +0.89%, AgentTrove +0.58%, SWE-smith +0.54%, PairLogs +0.25%,
+before the bitmap (5-15 KB, net -0.58% to +0.51% at 64 MB, about 0.05% at 1 GB), at the same unzip time. So v15.4 writes the mask
+for any chunk of 1.75M or more tokens using at most 75% of the ids. Two other changes were measured and not kept.
 Choosing copies by the coder&rsquo;s own bits (a first zip pass without dedup; copies of 64+ tokens always kept, shorter ones kept
 when the model spends over 52 bits on them) gains 2.7% on AgentTrove but loses 1.4% on SWE-smith and makes zip 2.4 times slower.
 A 256 MB chunk of AgentTrove reaches 26.10 against 26.03 for 64 MB, so most of the gain is already there at 64 MB.
