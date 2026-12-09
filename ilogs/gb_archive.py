@@ -141,12 +141,12 @@ def _set_gains(eng, deltas, sign):
                 t.add_(d.to(t.device, t.dtype))
 
 
-def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0):
+def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0, sample_texts=None):
     """v16 zip side: tune the int model's norm gains on the first sample_bytes of the archive's texts (one Tuner per coder)."""
     from .finetune import archive_gains as AG
     if getattr(coder, "_gtuner", None) is None:
         coder._gtuner = AG.Tuner(coder.int_model)
-    d, info = coder._gtuner.tune(list(texts), sample_bytes=sample_bytes, epochs=epochs, lr=lr, seed=seed)
+    d, info = coder._gtuner.tune(list(sample_texts or texts), sample_bytes=sample_bytes, epochs=epochs, lr=lr, seed=seed)
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 

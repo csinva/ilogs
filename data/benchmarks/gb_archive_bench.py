@@ -45,6 +45,9 @@ c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"
                                                               **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {}),
                                                               **({"kv_gb": float(os.environ["GB_KVGB"])} if os.environ.get("GB_KVGB") else {})))
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
+XTUNE = None
+if os.environ.get("GB_GSPLIT") == "1":  # v16 out-of-sample: gains tuned on the first half of the files, every arm on the second half
+    XTUNE, x = x[:len(x) // 2], x[len(x) // 2:]
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 LOAD_S = time.time() - _t0  # model load + int file + first graphs: paid once per process, i.e. once per GB archive
@@ -84,13 +87,13 @@ if "--no-base" not in sys.argv:
         r["quarter"] = quarter(c.compress_many, c.decompress_many)
     emit(r)
 for mf, mn, thr, mask, kl, mk, g in arms:
-    GA = dict(gains=dict(sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", 1)))) if g else {}
+    GA = dict(gains=dict(sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", 1)), sample_texts=XTUNE)) if g else {}
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs")}  # unzip side
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" if g else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
               **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA),
                                      lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))
