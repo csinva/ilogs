@@ -39,6 +39,16 @@ fs = [f for f in fs if os.path.exists(f)]
 if fs:
     t = subprocess.run([sys.executable, D + 'v15_128k_table.py', D + 'v15_128k_v141.json'] + fs, capture_output=True, text=True).stdout
     res['longseg_128k_bits_pct_vs_v141'] = {r['name']: r for r in map(json.loads, t.splitlines())}
+O = 'data/benchmarks/results/v15_splice/'
+if os.path.exists(O + f'damage_{name}_B.json'):  # GB stream (splice_damage.py): bpb of the residual stream after the GB dedup, [8K, 32K]; model under v14.1's spec
+    dm = lambda t: {n.replace('heldout_', ''): [r['bpb_gb_llm'] for r in v.values()] for n, v in json.load(open(O + f'damage_{t}.json'))['sets'].items()}
+    hole = lambda t: {n.replace('heldout_', ''): [r['extra_bits_per_hole'] for r in v.values()] for n, v in json.load(open(O + f'damage_{t}.json'))['sets'].items()}
+    rows = {'v141_marker': 'v141_B', 'B_probe_marker': 'spliceB_B', name + '_marker': name + '_B', 'v141_no_marker': 'v141_A', name + '_no_marker': name + '_A'}
+    rows = {k: t for k, t in rows.items() if os.path.exists(O + f'damage_{t}.json')}
+    res['gb_stream_bpb'] = {k: dm(t) for k, t in rows.items()}
+    res['gb_stream_extra_bits_per_hole'] = {k: hole(t) for k, t in rows.items()}
+    x = res['gb_stream_bpb'][name + '_marker']
+    res['gb_stream_pct_' + name + '_marker'] = {'vs_' + k: {n: [round(100 * (a / b - 1), 2) for a, b in zip(x[n], y[n])] for n in x} for k, y in res['gb_stream_bpb'].items() if k in ('v141_marker', 'B_probe_marker')}
 for k, v in res.items():
     print(k); [print('   ', s, a) for s, a in v.items()]
 lead = res.get('k4off_vs_v141') or res['k4on_vs_v141']

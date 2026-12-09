@@ -1,0 +1,38 @@
+{
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "models": {
+  "v15b_off": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged"
+ },
+ "sets": {
+  "v15b_off": {
+   "Apache_2k.log": {
+    "bytes": 171239,
+    "copy_bytes": 582,
+    "tokens": 63264,
+    "bits": 20027.96664637182,
+    "bpb_copies": 0.14415
+   },
+   "HDFS_2k.log": {
+    "bytes": 287848,
+    "copy_bytes": 0,
+    "tokens": 165589,
+    "bits": 229725.63016548476,
+    "bpb_copies": 0.79808
+   },
+   "Linux_2k.log": {
+    "bytes": 216485,
+    "copy_bytes": 0,
+    "tokens": 114044,
+    "bits": 34912.23694218403,
+    "bpb_copies": 0.16127
+   },
+   "OpenSSH_2k.log": {
+    "bytes": 225216,
+    "copy_bytes": 975,
+    "tokens": 90091,
+    "bits": 22524.18886031878,
+    "bpb_copies": 0.13464
+   }
+  }
+ }
+}
