@@ -975,6 +975,67 @@ def v15l14_rows(ncol_part):
                     ref="v1 (v15-l14 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
 
 
+GBRES = Path("data/benchmarks/results/v15_gb/bench.jsonl")  # every GB-archive run (gb_archive_bench.py), one JSON line per arm
+GB_SET = {"t1_enwik8": "enwik8 (Table 1&rsquo;s 1 MB files)", "t1_pairlogs": "PairLogsLong (Table 1&rsquo;s 1 MB files)",
+          "heldout_agent": "held-out agent traces", "heldout_syslog": "held-out system logs",
+          "heldout_syslog_clean": "held-out system logs, no template overlap", "agenttrove": "AgentTrove agent traces",
+          "swe_smith": "SWE-smith agent traces", "clp_logs": "CLP system logs"}
+GB_MODEL = {"spliceB": "v15.2&rsquo;s model", "v15b": "v15.3&rsquo;s model", "l14s": "v15-l14&rsquo;s model", "heal2500": "K4 heal, step 2,500"}
+
+
+def gb_table():
+    """Report 01: every run of the per-GB archive (shared header, one dedup pass, copies, vocab mask, splice markers) with the
+    per-input container of the same model in the same job; per-GB times are the measured time scaled to 10^9 bytes."""
+    if not GBRES.exists():
+        return ""
+    R = [json.loads(l) for l in open(GBRES)]
+    ver = lambda r: {"ilogs-gpu-v14.1": "v14.1", "ilogs-gpu-v15.3": "v15.3"}.get(r["version"], r["version"])
+    tag = lambda r: r["arm"].split(" [")[1][:-1] if " [" in r["arm"] else None
+    base = {(r["job"], r["set"], r["mb"], tag(r)): r for r in R if r["arm"].split(" [")[0] == "per-input"}
+    def per_gb(r, k):
+        """Estimated hours for one 10^9-byte archive: model load once + the fixed cost per archive once + the cost per byte, from
+        the full run and the quarter run of the same arm in the same job (T(B) = a + b B). Without a quarter run: the measured time
+        scaled linearly, an upper bound because the fixed cost is scaled up with it (shown with &le;)."""
+        q = r.get("quarter")
+        if q and r["bytes"] > q["bytes"]:
+            b = (r[k] - q[k]) / (r["bytes"] - q["bytes"]); a = max(r[k] - b * r["bytes"], 0.0)
+            return f"{(r.get('load_s', 0) + a + b * 1e9) / 3600:.2f} h"
+        return f"&le; {r[k] / r['bytes'] * 1e9 / 3600:.2f} h"
+    hrs = lambda sec, nb: None
+    order = list(GB_SET)
+    rows = []
+    for r in sorted((r for r in R if r["arm"].split(" [")[0] != "per-input"),
+                    key=lambda r: (order.index(r["set"]) if r["set"] in order else 99, r["mb"], r["job"], r["arm"])):
+        b = base.get((r["job"], r["set"], r["mb"], tag(r))) or base.get((r["job"], r["set"], r["mb"], None))
+        t = tag(r); model = GB_MODEL.get(t, t) if t else ver(r)
+        arm = r["arm"].split(" [")[0][2:]
+        cont = arm.replace("/marker", ", splice marker").replace("/nomask", ", no vocab mask").replace("/b", ", copies kept if over ").replace("/keep", ", short copies kept from ")
+        gain = f" ({(r['ratio'] / b['ratio'] - 1) * 100:+.1f}%)" if b else ""
+        du = f" ({(r['unzip_s'] / b['unzip_s'] - 1) * 100:+.0f}%)" if b else ""
+        rows.append(f"<tr><td>{GB_SET.get(r['set'], r['set'])}</td><td>{r['bytes'] / 2**20:.0f}</td><td>{r['inputs']:,}</td><td>{model}</td>"
+                    f"<td>{r.get('segment') or 32768:,}</td><td>{cont}</td><td>{b['ratio']:.2f}</td>" if b else
+                    f"<tr><td>{GB_SET.get(r['set'], r['set'])}</td><td>{r['bytes'] / 2**20:.0f}</td><td>{r['inputs']:,}</td><td>{model}</td>"
+                    f"<td>{r.get('segment') or 32768:,}</td><td>{cont}</td><td></td>")
+        if b and b.get("quarter") and r.get("quarter"):  # unzip change on the fitted per-GB estimates
+            f = lambda x: float(per_gb(x, "unzip_s").split()[0]); du = f" ({(f(r) / f(b) - 1) * 100:+.0f}%)"
+        rows[-1] += (f"<td>{r['ratio']:.2f}{gain}</td><td>{per_gb(r, 'zip_s')}</td><td>{per_gb(r, 'unzip_s')}{du}</td>"
+                     f"<td>{'yes' if r['roundtrip'] else 'NO'}</td><td>{r['job']}</td></tr>")
+    cap = ("<b>Table 1b.</b> Every run of the per-GB archive (ilogs-gpu-v15 and later: one shared header per chunk, one dedup pass over "
+           "the whole chunk with copies at least m_far tokens long anywhere or m_near within 32K tokens, a bitmap of the vocabulary "
+           "present, and a splice marker where a copy cut an input), against the per-input containers of Table 1 for the same model "
+           "in the same job (&ldquo;per input&rdquo;). Ratio in parentheses: the archive over per input; unzip in parentheses: the "
+           "same. Times per GB on one H100, estimated with the header and fixed work counted once: each arm also ran on the first quarter of its inputs in the same job, the two runs give a fixed cost per archive (graph capture, the decode tail when few inputs are left) and a cost per byte (header build or parse, copies and model coding all grow with the bytes), and the estimate is model load + fixed cost + 10<sup>9</sup> &times; the cost per byte. Rows marked &le; predate the quarter runs and scale the measured time linearly, an upper bound (fixed cost scaled up too). Ratios are as measured: a 1 GB chunk finds at least as many copies, so its ratio is at least as high, and the vocabulary bitmap (3-12 KB, once per archive) costs less per byte. The two Table 1 rows code the "
+           "same 1 MB files as Table 1 (8 and 6 inputs), where little repeats across inputs; the archive pays off on many inputs. "
+           "Details and the copy-length sweeps: <a href=\"01b_improvements.html#tab-58\">report 01b Table 58</a>. Data: "
+           "data/benchmarks/results/v15_gb/bench.jsonl.")
+    head = ("<thead style=\"position:sticky;top:0;background:var(--surface,#fff);z-index:1\"><tr><th>set</th><th>MB</th><th>inputs</th>"
+            "<th>model</th><th>segment</th><th>archive (m_far/m_near)</th><th>ratio per input</th><th>ratio archive</th>"
+            "<th>zip per GB</th><th>unzip per GB</th><th>exact</th><th>job</th></tr></thead>")
+    return ("<style>#tab-1-gb td:nth-child(n+7){white-space:nowrap}</style>"
+            f"<div class=wide style=\"max-height:560px;overflow:auto;margin-top:1.2rem\"><table id=tab-1-gb class=cmp style=\"width:100%\">"
+            f"<caption>{cap}</caption>{head}<tbody>{''.join(rows)}</tbody></table></div>")
+
+
 def v13_notes():
     return ("<details id=v13-notes><summary>ilogs v13, v14 and v14.1: faster integer engines and healed integer models</summary><p>"
             "<b>v13</b> runs v12&rsquo;s ilogs-int-v2-l20h on a faster integer engine (int32 logits, head row maximum in the epilogue, "
@@ -1519,7 +1580,7 @@ def table():
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True))
+            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True) + gb_table())
     return html, S
 
 

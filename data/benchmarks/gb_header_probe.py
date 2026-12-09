@@ -54,6 +54,15 @@ def _heldout(sub):
 
 def docs(name, LIMIT):
     n = 0
+    if name.startswith("t1_"):  # report 01 Table 1's inputs: one part's 1 MB files (long_bench.inputs(part, "1m"))
+        from long_bench import inputs
+        for raw in inputs(name[3:], "1m").values():
+            x = minify_exact(raw)[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
     if name.startswith("heldout_"):
         for raw in _heldout(name[len("heldout_"):]):
             x = minify_exact(raw)[0]

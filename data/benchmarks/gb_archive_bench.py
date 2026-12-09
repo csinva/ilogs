@@ -37,28 +37,53 @@ arms = arms or [(64, 192, None, True, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)
-c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"int_model": os.environ["GB_INT"]} if os.environ.get("GB_INT") else {})))
+_t0 = time.time()
+c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"int_model": os.environ["GB_INT"]} if os.environ.get("GB_INT") else {}),
+                                                              **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {})))
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
+LOAD_S = time.time() - _t0  # model load + int file + first graphs: paid once per process, i.e. once per GB archive
+# GB_FIT=1: also time every arm on the first quarter of the inputs (by bytes) in the same job, so a per-GB estimate can split
+# the time into a fixed cost per archive (graph capture, decode tail) and a cost per byte: T(B) = a + b B
+FIT = os.environ.get("GB_FIT") == "1"
+_cum, xq = 0, []
+for t_ in x:
+    if _cum >= nb / 4:
+        break
+    xq.append(t_); _cum += len(t_.encode())
+nbq = sum(len(t_.encode()) for t_ in xq)
 out = ROOT / "data/benchmarks/results/v15_gb"; out.mkdir(parents=True, exist_ok=True)
 
 
 def emit(r):
-    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), job=os.environ.get("SLURM_JOB_ID"))
+    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), load_s=round(LOAD_S, 2), job=os.environ.get("SLURM_JOB_ID"), segment=c.segment if hasattr(c, "segment") else None)
     if os.environ.get("GB_TAG"):  # another model (GB_MODEL / GB_INT): its arms are named "<arm> [<tag>]"
         r["arm"] = f"{r['arm']} [{os.environ['GB_TAG']}]"; r["model"] = os.environ.get("GB_MODEL")
     print(json.dumps(r), flush=True)
     open(out / "bench.jsonl", "a").write(json.dumps(r) + "\n")
 
 
+def quarter(zf, uf):
+    """The same arm on the first quarter of the inputs: {bytes, inputs, zip_s, unzip_s, out_bytes, roundtrip}."""
+    torch.cuda.synchronize(); t = time.time(); o = zf(xq); torch.cuda.synchronize(); z = time.time() - t
+    t = time.time(); y = uf(o); torch.cuda.synchronize(); u = time.time() - t
+    n = sum(map(len, o)) if isinstance(o, list) else len(o)
+    return dict(bytes=nbq, inputs=len(xq), zip_s=round(z, 2), unzip_s=round(u, 2), out_bytes=n, roundtrip=y == xq)
+
+
 if "--no-base" not in sys.argv:
     torch.cuda.synchronize(); t = time.time(); b = c.compress_many(x); torch.cuda.synchronize(); z = time.time() - t
     t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); u = time.time() - t
-    emit(dict(arm="per-input", ratio=nb / sum(map(len, b)), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=sum(map(len, b))))
+    r = dict(arm="per-input", ratio=nb / sum(map(len, b)), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=sum(map(len, b)))
+    if FIT:
+        r["quarter"] = quarter(c.compress_many, c.decompress_many)
+    emit(r)
 for mf, mn, thr, mask, kl, mk in arms:
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
-              sha=hashlib.sha256(a).hexdigest()[:16], stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))}))
+              sha=hashlib.sha256(a).hexdigest()[:16], stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
+              **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk),
+                                     lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))
