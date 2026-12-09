@@ -1,0 +1,130 @@
+{
+"config": {
+"model": "merged",
+"segment": "32768",
+"start": "151643",
+"int": "v3:ilogs-int-v3-l14s",
+"int_sha": "ea604768f9504ec4",
+"windows": "1024,0,1024,0,1024,0,1024,1024,1024,1024,0,1024,1024,1024/s4",
+"dedup": "(48, 192)",
+"copies": "cols",
+"frame": "2",
+"hoist": "1"
+},
+"k4": false,
+"int_model": null,
+"version": "ilogs-gpu-v15-l14",
+"gb": "archive.ilgb",
+"set": "clp_logs",
+"mb": 24,
+"fp": "2b52b8e2b14313f7",
+"segment": 32768,
+"start": 151643,
+"bytes": 14000000,
+"archive_bytes": 572770,
+"ratio": 24.4426,
+"flags": 2,
+"vmask": false,
+"marker": 151669,
+"zip_s": 36.87,
+"unzip_s": 174.17,
+"gpu_roundtrip": true,
+"inputs": 14,
+"stats": {
+"hoist_s": 0.16575288772583008,
+"tokenize_s": 6.570636749267578,
+"parse_s": 0.3220951557159424,
+"copies_s": 0.0485689640045166,
+"zip_gpu_s": 29.623939275741577,
+"unzip_gpu_s": 0.13928437232971191,
+"unzip_steps": 16,
+"syncs": 1,
+"slots": 185,
+"spec": 3,
+"accepted_per_step": 0.0,
+"slot_steps": 2,
+"head": false,
+"tokens": 4473697,
+"residual": 2973442,
+"copies": 6260,
+"copy_bytes": 27775,
+"inputs": 14,
+"present_ids": null,
+"mask_bytes": 0,
+"markers": 5648
+},
+"gpu": "NVIDIA H100 80GB HBM3",
+"job": "2667552",
+"files": [
+{
+"name": "at_00.txt",
+"coded_sha256": "5f970ee901815693036a0ab3cdc0d72405cd60ead807e47b5b95d03547601715",
+"coded_bytes": 1000000
+},
+{
+"name": "at_01.txt",
+"coded_sha256": "1f1d56fe97288487d6b4917f935b8da80e2097a791e683167003d0004962d13f",
+"coded_bytes": 1000000
+},
+{
+"name": "at_02.txt",
+"coded_sha256": "9f95afddf9a486de420c2491011d46118d90db2e1290d78b3f733a9f3aeedfce",
+"coded_bytes": 1000000
+},
+{
+"name": "at_03.txt",
+"coded_sha256": "f54c4c35594224e9a2f231b32e32d01c029b4032468b71f7a36df557c2181550",
+"coded_bytes": 1000000
+},
+{
+"name": "at_04.txt",
+"coded_sha256": "ae41311652024c58ca4c7515ada7f571f96513ca75ae6ab14bcda2c25dbf4a27",
+"coded_bytes": 1000000
+},
+{
+"name": "at_05.txt",
+"coded_sha256": "e88a589be518fca624efe8c7e8aa0b7566d70aa91196bdac6f35f0339d4b040e",
+"coded_bytes": 1000000
+},
+{
+"name": "at_06.txt",
+"coded_sha256": "9a0cb5a859b7a24310d1e948fc9617eac6b9b65794bb9845050c4b3100a82ce8",
+"coded_bytes": 1000000
+},
+{
+"name": "at_07.txt",
+"coded_sha256": "751decd3874466e6561700deb64a4f25262a6bad2c983640d7d9cdc931f73668",
+"coded_bytes": 1000000
+},
+{
+"name": "at_08.txt",
+"coded_sha256": "8c11e7a46f53b0a56b4d6e36df7b89d83ec5bbda265b410f4f629eca2d6029cd",
+"coded_bytes": 1000000
+},
+{
+"name": "at_09.txt",
+"coded_sha256": "bb2a7cddea2150fc0dd99c346b968dbcd0ad567e3affbd95241ade75297a6da9",
+"coded_bytes": 1000000
+},
+{
+"name": "at_10.txt",
+"coded_sha256": "b8814a3bac2014604810616ed182532e43689df74987f8153d6795566e17f736",
+"coded_bytes": 1000000
+},
+{
+"name": "at_11.txt",
+"coded_sha256": "2095e445b04c8692f777d63de624aef6c9074b15d964889ab0a9f71e2774bbe7",
+"coded_bytes": 1000000
+},
+{
+"name": "at_12.txt",
+"coded_sha256": "b48adf153dc58ff32caea7495fdc86290ff76a5fb0b30e62e0c98a7fb1c66a8b",
+"coded_bytes": 1000000
+},
+{
+"name": "at_15.txt",
+"coded_sha256": "e65ec14b1d40b35f40d5cffa6505b8af29253aa09480fdb4b8c349b0ed9e4b4b",
+"coded_bytes": 1000000
+}
+]
+}

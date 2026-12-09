@@ -19,6 +19,8 @@ ap.add_argument("--no-vmask", action="store_true")
 ap.add_argument("--model", default=None, help="another merged checkpoint (the v15 heal) with the version's coder")
 ap.add_argument("--int-model", default=None)
 ap.add_argument("--k4", action="store_true")
+ap.add_argument("--files", nargs="*", default=None, help="inputs: these files cut to --kb KB (minify_exact when the version minifies) instead of --set")
+ap.add_argument("--kb", type=int, default=1000)
 a = ap.parse_args()
 from ilogs import versions, gb_archive
 from ilogs.engine_coder import EngineCoder
@@ -29,7 +31,12 @@ import gb_header_probe as G
 V = versions.VERSIONS[a.version]
 kw = dict(V["coder"], **({"int_model": a.int_model} if a.int_model else {}), **({"k4": True} if a.k4 else {}))
 c = EngineCoder(a.model or V["model"], **kw)
-x = [d.decode("utf-8", "replace") for d in G.docs(a.set, int(a.mb * (1 << 20)))]
+if a.files:
+    from ilogs.minify import minify_exact
+    raws = [open(f, "rb").read()[:a.kb * 1000] for f in a.files]
+    x = [(minify_exact(r)[0] if V.get("minify") else r).decode("utf-8", "replace") for r in raws]
+else:
+    x = [d.decode("utf-8", "replace") for d in G.docs(a.set, int(a.mb * (1 << 20)))]
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 torch.cuda.synchronize(); t = time.time(); blob = gb_archive.compress_archive(c, x, vmask=not a.no_vmask, marker=a.marker); torch.cuda.synchronize(); tz = time.time() - t
@@ -37,7 +44,7 @@ st = {k: v for k, v in c.archive_stats.items() if not isinstance(v, (dict, list)
 t = time.time(); y = gb_archive.decompress_archive(c, blob); torch.cuda.synchronize(); tu = time.time() - t
 os.makedirs(a.out, exist_ok=True)
 open(os.path.join(a.out, "archive.ilgb"), "wb").write(blob)
-files = [dict(name=f"in{i:05d}", coded_sha256=hashlib.sha256(s.encode()).hexdigest(), coded_bytes=len(s.encode())) for i, s in enumerate(x)]
+files = [dict(name=(os.path.basename(a.files[i]) if a.files else f"in{i:05d}"), coded_sha256=hashlib.sha256(s.encode()).hexdigest(), coded_bytes=len(s.encode())) for i, s in enumerate(x)]
 meta = dict(config={k: str(v) for k, v in c.config.items()}, k4=bool(a.k4), int_model=a.int_model, version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
             bytes=nb, archive_bytes=len(blob), ratio=round(nb / len(blob), 4), flags=blob[13], vmask=bool(blob[13] & 1), marker=a.marker,
             zip_s=round(tz, 2), unzip_s=round(tu, 2), gpu_roundtrip=y == x, inputs=len(x), stats=st,
