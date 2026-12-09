@@ -26,6 +26,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iv2  # noqa: E402
+MAXS = 0
 
 MAGIC = b"LPV1"
 
@@ -177,6 +178,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     q = 0
     tg = 0.0                                      # seconds in GPU calls (enqueue + waits in the .cpu() reads)
     trace = []                                    # every 512 steps: [step, s, streams alive, tokens so far, segments queued, mean position]
+    mark = {}
     qe = None                                     # (s, tokens, steps) when the queue first empties: steady phase before, drain after
     first_step_s = None
     while q < len(order) or act:
@@ -252,6 +254,16 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         if (one != 1).any():
             raise ValueError("range decoder rejected a searched interval: GPU search and CPU arithmetic disagree")
         steps += 1
+        if MAXS and steps in (1000, MAXS):
+            torch.mps.synchronize(); mark[steps] = (time.time(), tok_total)
+            if steps == MAXS:
+                (t1, k1), (t2, k2) = mark[1000], mark[MAXS]
+                print("IV2_MAXSTEPS", json.dumps(dict(steps=MAXS, ms_per_step=round(1000 * (t2 - t1) / (MAXS - 1000), 3),
+                                                       tok_s=round((k2 - k1) / (t2 - t1), 1), alive=len(ids),
+                                                       mean_pos=round(sum(len(act[i]["toks"]) for i in ids) / max(len(ids), 1)))), flush=True)
+                if os.environ.get("IV_DUMP"):
+                    json.dump([act[i]["toks"] for i in ids], open(os.environ["IV_DUMP"], "w"))
+                sys.exit(0)
         if steps == 1:
             torch.mps.synchronize(); first_step_s = time.time() - t0
         if steps % 512 == 0:
@@ -292,10 +304,13 @@ def main():
     ap.add_argument("--no-adapt", action="store_true", help="spec: always verify every real draft")
     ap.add_argument("--spec", type=int, default=-1, help="rows mode with slot refill and D drafts per step (-1: lockstep)")
     ap.add_argument("--force-selfcheck", action="store_true", help="rerun the self-check even if this setup passed before")
+    ap.add_argument("--max-steps", type=int, default=0, help="timing probe: stop after this many steps (ms/step over steps 1000..N; IV_DUMP=path writes the live streams' tokens)")
     ap.add_argument("--spec-drain", type=int, default=None, help="draft cap once fewer than half the slots are alive (default: --spec)")
     ap.add_argument("--k4", action="store_true", help="K4 global keys (also on when the index config has k4)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    global MAXS
+    MAXS = a.max_steps
     sys.path.insert(0, a.native)
     from ilogs import _native as N, dedup as D, hoist as Hm
     from tokenizers import Tokenizer
