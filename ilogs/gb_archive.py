@@ -1,0 +1,130 @@
+"""GB archive (ilogs v15 work, report 01b Sec. 10.5): many inputs (up to about 1 GB) in one container whose header carries
+one dedup copy list for the whole chunk, so a long repeat is coded as a copy wherever its source sits in the GB.
+
+Zip: hoist and tokenize every input, concatenate the token streams (G), run one dedup parse over G (copies of at least m_far
+tokens, m_near when the source sits in the residual segment the model already sees), then code each input's residual tokens
+with the coder exactly as a single input today (per-input dedup off). Unzip: decode every residual segment in one batch,
+concatenate, expand the copies over G, split by the stored token counts, detokenize and unhoist. Copies are expanded after
+the model has decoded everything, so they add no dependency between segments: sources may sit in any earlier input.
+
+Layout: b"ILGB" | version | coder fingerprint (8 bytes) | varint m_far | varint m_near | varint n inputs |
+varint len(copies) | copies (dedup.encode_copies_cols, global token coordinates) | per input: varint full token count |
+varint len(body) | body = the coder's single-input container without its 12-byte magic and fingerprint.
+
+    blob = compress_archive(coder, texts); texts == decompress_archive(coder, blob)
+"""
+import time
+
+import numpy as np
+
+from . import _native, dedup as dedup_mod, hoist as hoist_mod
+from .vllm_coder import MAGIC, _read_varint, _varint
+
+AMAGIC, VERSION = b"ILGB", 1
+
+
+def parse(G, S, m_far, m_near):
+    """(keep bool [n], copies int64 [k, 3]): dedup.dedup's parse over the whole chunk, with the keep mask."""
+    keep = np.zeros(len(G), dtype=np.uint8)
+    cp = np.zeros(3 * (len(G) // m_far + 1), dtype=np.int64)
+    k = _native.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
+    return keep.astype(bool), cp[:3 * k].reshape(k, 3)
+
+
+def expand(res, copies, total):
+    """G (int32 [total]) from the residual tokens and the copies (targets in order, sources earlier), with numpy slices."""
+    out = np.empty(total, dtype=np.int32)
+    o = p = 0
+    for i, j, L in copies.tolist():
+        need = i - o
+        if need < 0 or p + need > len(res) or not 0 <= j < i or i + L > total:
+            raise ValueError("bad GB copy")
+        out[o:i] = res[p:p + need]; p += need
+        if j + L <= i:
+            out[i:i + L] = out[j:j + L]
+        else:  # the source overlaps the target: in steps of the distance
+            d = i - j
+            for q in range(0, L, d):
+                n = min(d, L - q)
+                out[i + q:i + q + n] = out[j + q:j + q + n]
+        o = i + L
+    if total - o != len(res) - p:
+        raise ValueError("GB residual length mismatch")
+    out[o:] = res[p:]
+    return out
+
+
+def compress_archive(coder, texts, m_far=64, m_near=192):
+    st = {}
+    t = time.time()
+    flags = None
+    if coder.hoist:
+        hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
+        texts, flags = [o for o, _ in hs], [f for _, f in hs]
+    st["hoist_s"] = time.time() - t; t = time.time()
+    ids = coder.encode_texts(texts)
+    st["tokenize_s"] = time.time() - t; t = time.time()
+    counts = np.array([len(x) for x in ids], dtype=np.int64)
+    offs = np.concatenate([[0], np.cumsum(counts)])
+    G = np.fromiter((v for x in ids for v in x), dtype=np.int32, count=int(offs[-1])) if len(ids) else np.zeros(0, np.int32)
+    del ids
+    keep, copies = parse(G, coder.segment, m_far, m_near)
+    st["parse_s"] = time.time() - t; t = time.time()
+    res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]].tolist() for k in range(len(counts))]
+    cb = dedup_mod.encode_copies_cols(copies)
+    st["copies_s"] = time.time() - t
+    saved = coder.dedup
+    coder.dedup = 0
+    try:
+        coder._hflags = flags
+        bodies = coder.compress_tokens_many(res)
+    finally:
+        coder.dedup = saved
+    st.update(coder.stats)
+    head = MAGIC + coder.fp
+    out = bytearray(AMAGIC + bytes([VERSION]) + coder.fp + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    for n, b in zip(counts.tolist(), bodies):
+        if b[:12] != head:
+            raise RuntimeError("unexpected single-input container head")
+        out += _varint(n) + _varint(len(b) - 12) + b[12:]
+    st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts))
+    coder.archive_stats = st
+    return bytes(out)
+
+
+def decompress_archive(coder, blob):
+    if blob[:4] != AMAGIC or blob[4] != VERSION or blob[5:13] != coder.fp:
+        raise ValueError("not a GB archive of this coder")
+    pos = 13
+    m_far, pos = _read_varint(blob, pos)
+    m_near, pos = _read_varint(blob, pos)
+    n, pos = _read_varint(blob, pos)
+    nb, pos = _read_varint(blob, pos)
+    copies = dedup_mod.decode_copies_cols(bytes(blob[pos:pos + nb])) if nb else np.zeros((0, 3), dtype=np.int64)
+    pos += nb
+    counts, bodies = [], []
+    for _ in range(n):
+        c, pos = _read_varint(blob, pos)
+        L, pos = _read_varint(blob, pos)
+        counts.append(c); bodies.append(MAGIC + coder.fp + bytes(blob[pos:pos + L])); pos += L
+    if pos != len(blob):
+        raise ValueError("trailing data in GB archive")
+    total = sum(counts)
+    dedup_mod.check_copies(copies, total)
+    saved = coder.dedup
+    coder.dedup = 0
+    try:
+        res = coder.decompress_tokens_many(bodies)
+    finally:
+        coder.dedup = saved
+    flags = coder._hflags_dec if coder.hoist else None
+    R = np.fromiter((v for r in res for v in r), dtype=np.int32, count=sum(map(len, res)))
+    G = expand(R, copies, total)
+    offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+    toks = [G[offs[k]:offs[k + 1]].tolist() for k in range(n)]
+    fast = getattr(coder.tok, "_tokenizer", None)
+    out = fast.decode_batch(toks, skip_special_tokens=False) if fast is not None and not getattr(coder.tok, "clean_up_tokenization_spaces", False) \
+        else [coder.tok.decode(t, clean_up_tokenization_spaces=False) for t in toks]
+    if flags is not None:
+        out = [hoist_mod.unhoist(x) if f else x for x, f in zip(out, flags)]
+    return out
