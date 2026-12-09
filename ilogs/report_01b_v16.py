@@ -342,6 +342,11 @@ writes the mask only for chunks of 4M or more tokens that use at most 10% of the
 Choosing copies by the coder&rsquo;s own bits (a first zip pass without dedup; copies of 64+ tokens always kept, shorter ones kept
 when the model spends over 52 bits on them) gains 2.7% on AgentTrove but loses 1.4% on SWE-smith and makes zip 2.4 times slower.
 A 256 MB chunk of AgentTrove reaches 26.10 against 26.03 for 64 MB, so most of the gain is already there at 64 MB.
+On system logs, copies buy speed, not ratio. The model codes a repeated log line in almost no bits, while each copy costs 36-52 bits
+in the copy list, so longer minimum copies raise the CLP ratio from 43.01 (64/192) to 54.06 (96/192), 57.07 (128/256) and 58.10
+(192/384), and keeping only copies the model would spend more than 200 bits on reaches 61.47 (+43%) with 99% of the tokens left
+to the model; unzip then takes 42-54% longer, since fewer tokens are skipped. On agent traces the same changes move the ratio by
+under 1%. The copy setting is therefore a choice between ratio and unzip time on log-like data; v15 keeps 64/192.
 <b>ilogs-gpu-v15.2</b> teaches the model where the holes are. A copy removes text the model would have used as context, so the
 first tokens after a hole cost extra bits. The fine-tuning session trained v14.1 for 500 more steps on text with holes cut by the
 same parse and a marker token (id 151669, an embedding row with no tokenizer entry) before the first token after each hole; the
