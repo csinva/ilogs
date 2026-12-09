@@ -169,6 +169,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
     t0 = time.time(); steps = 0; rows_total = 0; tok_total = 0
     q = 0
     tg = 0.0                                      # seconds in GPU calls (enqueue + waits in the .cpu() reads)
+    trace = []                                    # every 512 steps: [step, s, rows alive, tokens so far, segments queued]
     while q < len(order) or act:
         new = []
         while free and q < len(order):
@@ -231,6 +232,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
         if (one != 1).any():
             raise ValueError("range decoder rejected a searched interval: GPU search and CPU arithmetic disagree")
         steps += 1
+        if steps % 512 == 0:
+            trace.append([steps, round(time.time() - t0, 2), len(ids), tok_total, len(order) - q])
         for k, i in enumerate(ids):
             a = act[i]; b = base[k]
             got = [rt[b + j + 1] for j in range(int(cnt[k]))] + [int(r2[k, 0])]
@@ -245,7 +248,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
         log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
                         tokens_per_step=round(tok_total / max(steps, 1), 2), s=round(time.time() - t0, 2),
                         kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1), adapt=adapt, gpu_calls_s=round(tg, 2),
-                        host_s=round(time.time() - t0 - tg, 2)))
+                        host_s=round(time.time() - t0 - tg, 2), trace=trace))
     return out
 
 
