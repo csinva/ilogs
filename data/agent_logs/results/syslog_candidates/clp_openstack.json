@@ -1,0 +1,39 @@
+{
+ "files": 1,
+ "compressed_bytes": 2207004657,
+ "members": 809,
+ "raw_bytes": 35429810179,
+ "binary_members": 0,
+ "ext": {
+  "2016-05-08-0": 803,
+  "0bkpye": 1,
+  "rrg2kb": 1,
+  "ubf0lu": 1,
+  "yz25lu": 1,
+  "trqtb6": 1,
+  "ni3kze": 1
+ },
+ "ext_bytes": {
+  "2016-05-08-0": 35429810179,
+  "0bkpye": 0,
+  "rrg2kb": 0,
+  "ubf0lu": 0,
+  "yz25lu": 0,
+  "trqtb6": 0,
+  "ni3kze": 0
+ },
+ "largest_member": 13859601083,
+ "sha1": {
+  "raw/clp_openstack/openstack-24hr.tar.gz": "a9e0faa5ce6b9003bf037edb9f679b186c1d0952"
+ },
+ "sample_bytes": 26284344,
+ "sample_tokens": 11834234,
+ "bytes_per_token": 2.2210431194786247,
+ "est_tokens_raw": 15951878587,
+ "overlap": {
+  "sample_fingerprints": 304653,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

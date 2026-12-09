@@ -8,6 +8,9 @@ conditionals. Labels: every segment token (the EOS is never a target).
 Token roots: tokens/qwen3_min (prepare.py: minified text) and tokens/qwen3_zip (prepare_zip.py: the coder's LM input, i.e.
 hoisted text with long repeats removed; per-document segment length S in docs["seg"], 8,192 or 16,384). Corpus(root=...)
 reads a source from `root` when it has it and from tokens/qwen3_min otherwise (FineWeb-Edu is the same in both).
+Other tokenizers (retok.py, e.g. the pruned vocabulary p1): roots <prefix>_zip32 / <prefix>_min / <prefix>_min_tokonly; a
+root named <prefix>_* falls back to <prefix>_min and reads tokonly sources from <prefix>_min_tokonly (fallback_roots), never
+from a qwen3 root, so token ids of two vocabularies are never mixed.
 """
 import glob, json, threading, queue
 from pathlib import Path
@@ -29,6 +32,16 @@ CUT_MIN = 2048   # units(cuts=...): random segment lengths are drawn from [CUT_M
 ZDOC = np.dtype([("offset", "i8"), ("ntok", "i8"), ("nbytes", "i8"), ("sha1", "i8"), ("secret", "?"), ("split", "i1"), ("row", "i4"),
                  ("nbytes_raw", "i8"), ("agentic", "?"), ("ntok_full", "i8"), ("ntok_min", "i8"), ("hoisted", "?"), ("n_copies", "i4"),
                  ("copy_bytes", "i8"), ("seg", "i4"), ("m_far", "i2"), ("m_near", "i2")])
+
+
+def fallback_roots(root):
+    """(general-text root, tokenizer-only root) of a token root: tokens/qwen3_min(_tokonly) for every qwen3* root (unchanged
+    behaviour), else <prefix>_min(_tokonly) next to it, prefix = the root name up to its first "_" (p1_zip32 -> p1_min)."""
+    root = Path(root)
+    if root.name.startswith("qwen3") or "_" not in root.name:
+        return TOK_ROOT, TOKONLY_ROOT
+    pre = root.name.split("_", 1)[0]
+    return root.parent / f"{pre}_min", root.parent / f"{pre}_min_tokonly"
 
 
 def as_zdoc(d):
@@ -65,46 +78,122 @@ def check_no_wikipedia():
         raise RuntimeError(f"fineweb_edu training pages copied from Wikipedia: {bad}; fix build.WIKI_URL / WIKI_TEXT and rebuild")
 
 
+class SrcArray:
+    """Per-document source names, stored as int codes into the sorted source names (Corpus.src). Behaves like the string
+    array it replaces where callers use it: src[idx] (a string array), src == name (bool array), len, iteration, np.asarray.
+    A 175M-row string array (15 GB of <U22) cost minutes to build and compare (2026-12-08 data-cache profile)."""
+
+    def __init__(self, names, sid):
+        self.names, self.sid = np.asarray(names), sid
+        self.code = {n: i for i, n in enumerate(self.names.tolist())}
+
+    def __len__(self):
+        return len(self.sid)
+
+    def __getitem__(self, i):
+        return self.names[self.sid[i]]
+
+    def __eq__(self, s):
+        c = self.code.get(s)
+        return np.zeros(len(self.sid), bool) if c is None else self.sid == c
+
+    def __ne__(self, s):
+        return ~self.__eq__(s)
+
+    def __array__(self, dtype=None, copy=None):
+        a = self.names[self.sid]
+        return a if dtype is None else a.astype(dtype)
+
+    def __iter__(self):
+        return iter(self.names[self.sid].tolist())
+
+    @property
+    def dtype(self):
+        return self.names.dtype
+
+    @property
+    def shape(self):
+        return self.sid.shape
+
+
+def data_procs():
+    """Threads for the corpus load (ILOGS_DATA_PROCS, default: the CPUs this process may use)."""
+    import os
+    return int(os.environ.get("ILOGS_DATA_PROCS", 0)) or len(os.sched_getaffinity(0))
+
+
 class Corpus:
-    """All docs of the chosen sources: dedupe (sha1, first source in `sources` order wins), drop secret-flagged docs."""
+    """All docs of the chosen sources: dedupe (sha1, first source in `sources` order wins), drop secret-flagged docs.
+    The doc tables are read by a thread pool into one preallocated array (data_procs()); sources are int codes (SrcArray).
+    Results equal the earlier serial build bit for bit (data/benchmarks/data_cache_check.py)."""
 
     def __init__(self, sources, root=TOK_ROOT, general=("fineweb_edu",), tokonly=()):
+        from concurrent.futures import ThreadPoolExecutor
+        import pandas as pd
         if "fineweb_edu" in sources:
             check_no_wikipedia()
-        self.files, rows = [], []
+        self.files = []
         root = Path(root)
         zip_root = root != TOK_ROOT
+        min_root, tokonly_root = fallback_roots(root)
+        heads = []  # (rows, file dtype) of every kept shard, read from the .npy header only
         for s in sources:
-            sroot = root if (root / s).is_dir() else TOK_ROOT  # general text has no shards in tokens/qwen3_zip
+            sroot = root if (root / s).is_dir() else min_root  # general text has no shards in tokens/qwen3_zip
             if s in tokonly:  # a tokenizer-only source cleared for training (e.g. heldout_eval.SYSLOG_TRAIN)
-                sroot = TOKONLY_ROOT
+                sroot = tokonly_root
+            if min_root != TOK_ROOT and not (sroot / s).is_dir():
+                raise FileNotFoundError(f"{s}: not in {root} nor {sroot} (retokenize it with ilogs/finetune/retok.py)")
             for f in sorted(glob.glob(str(sroot / s / "part-*.docs.npy"))):
                 if not (SESS_ROOT / s / (Path(f).name[: -len(".docs.npy")] + ".parquet")).exists():
                     continue  # stale token shard of a rebuilt source
-                d = np.load(f)
-                if zip_root or "agentic" not in d.dtype.names:
-                    d = as_zdoc(d)
+                m = np.load(f, mmap_mode="r")
+                heads.append((len(m), m.dtype)); del m
                 self.files.append((s, f[: -len(".docs.npy")]))
-                rows.append((len(self.files) - 1, d))
         self.mm = {}
-        fid = np.concatenate([np.full(len(d), i, np.int32) for i, d in rows]) if rows else np.zeros(0, np.int32)
-        d = np.concatenate([d for _, d in rows]) if rows else np.zeros(0)
-        self.src = np.array([self.files[i][0] for i in fid]) if len(fid) else np.zeros(0, str)
-        _, first = np.unique(d["sha1"], return_index=True)
-        keep = np.zeros(len(d), bool); keep[first] = True
+        # every shard as ZDOC (zip roots, or a shard without the agentic flag) or as stored; one dtype for all, as np.concatenate needs
+        dts = [ZDOC if (zip_root or "agentic" not in dt.names) else dt for _, dt in heads]
+        if dts and any(dt != dts[0] for dt in dts):
+            raise TypeError(f"doc tables of different dtypes: {sorted(set(map(str, dts)))}")
+        n = np.array([k for k, _ in heads], np.int64)
+        lo = np.concatenate([[0], np.cumsum(n)])
+        d = np.empty(int(lo[-1]), dts[0] if dts else ZDOC)
+
+        def fill(i):
+            x = np.load(self.files[i][1] + ".docs.npy")
+            z = d[lo[i]:lo[i + 1]]
+            if dts[i] == ZDOC and x.dtype != ZDOC:  # as_zdoc into the slice
+                z[...] = np.zeros(1, ZDOC)
+                for k in x.dtype.names:
+                    z[k] = x[k]
+                if "agentic" not in x.dtype.names:
+                    z["agentic"] = True
+                z["ntok_full"] = z["ntok_min"] = x["ntok"]; z["seg"] = SEG
+            else:
+                z[...] = x
+        with ThreadPoolExecutor(data_procs()) as ex:
+            list(ex.map(fill, range(len(self.files))))
+        fid = np.repeat(np.arange(len(self.files), dtype=np.int32), n)
+        names = sorted({s for s, _ in self.files})
+        code = {s: i for i, s in enumerate(names)}
+        sid = np.repeat(np.array([code[s] for s, _ in self.files], np.int16), n)
+        lut = lambda keep_names: np.array([nm in keep_names for nm in names] + [False], bool)  # source code -> member of a set
+        sha = pd.Series(d["sha1"])
+        keep = ~sha.duplicated(keep="first").to_numpy()  # first occurrence of every sha1, as np.unique(return_index)
         self.n_dup, self.n_secret = int((~keep).sum()), int((keep & d["secret"]).sum())
         keep &= ~d["secret"] & (d["ntok"] > 0)
         if "agentic" in d.dtype.names:  # drop sessions with no tool call and no tool output (not agent traces)
-            na = ~d["agentic"] & ~np.isin(self.src, list(set(NO_TOOLS_OK) | set(general) | set(tokonly)))  # general text and logs have no tool calls
+            na = ~d["agentic"] & ~lut(set(NO_TOOLS_OK) | set(general) | set(tokonly))[sid]  # general text and logs have no tool calls
             self.n_nonagentic = int((keep & na).sum()); keep &= ~na
         else:
             self.n_nonagentic = 0
         ov = Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "eval_overlap.json"  # report 01 eval overlap
         excl = np.array(json.loads(ov.read_text())["exclude_sha1"], np.int64) if ov.exists() else np.zeros(0, np.int64)
-        self.n_eval_overlap = int((keep & np.isin(d["sha1"], excl)).sum())
-        keep &= ~np.isin(d["sha1"], excl)
-        self.fid, self.docs, self.src = fid[keep], d[keep], self.src[keep]
-        self.general = np.isin(self.src, list(general))  # per doc: general text (its own rows and teacher in train.py)
+        ex_hit = sha.isin(excl).to_numpy()
+        self.n_eval_overlap = int((keep & ex_hit).sum())
+        keep &= ~ex_hit
+        self.fid, self.docs, self.sid = fid[keep], d[keep], sid[keep]
+        self.src = SrcArray(names, self.sid)
+        self.general = lut(set(general))[self.sid]  # per doc: general text (its own rows and teacher in train.py)
 
     def tokens(self, fid, off, n):
         if fid not in self.mm:
@@ -118,8 +207,13 @@ class Corpus:
             return idx
         rng = np.random.default_rng(seed)
         out = []
-        for s in np.unique(self.src[idx]):
-            ii = idx[self.src[idx] == s]
+        codes = self.sid[idx]
+        order = np.argsort(codes, kind="stable")  # by source code = sorted name order, doc order kept within a source
+        bnd = np.searchsorted(codes[order], np.arange(len(self.src.names) + 1))
+        for c, s in enumerate(self.src.names.tolist()):  # the order of np.unique over the names, as before
+            if bnd[c] == bnd[c + 1]:
+                continue
+            ii = idx[order[bnd[c]:bnd[c + 1]]]
             cap = caps.get(s, caps.get("*"))
             if cap is None:
                 out.append(ii); continue
@@ -160,12 +254,16 @@ class Corpus:
                     lens = np.exp(rng.uniform(np.log(logu[0]), np.log(logu[1]), size=left // logu[0] + 1)).astype(np.int64)
                 else:
                     lens = rng.integers(CUT_MIN, s + 1, size=left // CUT_MIN + 1)
-                for x in lens.tolist():
-                    x = min(x, left)
-                    r_rep.append(i); r_off.append(o); r_n.append(x)
-                    o += x; left -= x
-                    if left <= 0:
-                        break
+                # the pieces of the earlier per-length loop (x = min(x, left); stop once left <= 0), in numpy: every length
+                # up to the first whose running sum reaches the doc's tokens, that one cut to what is left
+                c = np.cumsum(lens, dtype=np.int64)
+                k = int(np.searchsorted(c, left))  # first index with c >= left (len(lens) if none: every length, as is)
+                x = lens[:k + 1].astype(np.int64)
+                if k < len(lens):
+                    x[k] = left - (int(c[k - 1]) if k else 0)
+                r_rep.append(np.full(len(x), i, np.int64)); r_n.append(x)
+                r_off.append(o + np.concatenate([[0], np.cumsum(x[:-1], dtype=np.int64)]).astype(np.int64))
+            r_rep, r_off, r_n = (np.concatenate(v) for v in (r_rep, r_off, r_n))
             rep, off, n = np.concatenate([rep, r_rep]).astype(np.int64), np.concatenate([off, r_off]), np.concatenate([n, r_n])
         out = np.stack([self.fid[doc_idx][rep], off, n], 1).astype(np.int64)
         return (out, rep) if with_doc else out

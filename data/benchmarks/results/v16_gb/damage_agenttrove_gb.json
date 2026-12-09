@@ -1,0 +1,647 @@
+{
+ "set": "agenttrove",
+ "dropped_docs": 11,
+ "scope_gb": 1.0,
+ "scope_tokens": 345503361,
+ "bytes": 67161552,
+ "docs": 34181,
+ "tokens": 21888434,
+ "segment": 32768,
+ "model": "ilogs-gpu-v13",
+ "tokenize_s": 756.1,
+ "variants": {
+  "orig": {
+   "residual": 1.0,
+   "llm_bytes": 2618294,
+   "copy_bytes": 0,
+   "ratio": 25.651,
+   "bits_removed_tokens": 0,
+   "extra_bits_on_kept": 0,
+   "by_distance": {
+    "1-1": {
+     "tokens": 0,
+     "extra_bits": 0.0,
+     "extra_per_token": 0
+    },
+    "2-4": {
+     "tokens": 0,
+     "extra_bits": 0.0,
+     "extra_per_token": 0
+    },
+    "5-16": {
+     "tokens": 0,
+     "extra_bits": 0.0,
+     "extra_per_token": 0
+    },
+    "17-64": {
+     "tokens": 0,
+     "extra_bits": 0.0,
+     "extra_per_token": 0
+    },
+    "65-256": {
+     "tokens": 0,
+     "extra_bits": 0.0,
+     "extra_per_token": 0
+    },
+    "257-inf": {
+     "tokens": 0,
+     "extra_bits": 0.0,
+     "extra_per_token": 0
+    }
+   },
+   "seconds": 0
+  },
+  "doc": {
+   "residual": 0.7505,
+   "llm_bytes": 2618207,
+   "copy_bytes": 201487,
+   "ratio": 23.819,
+   "bits_removed_tokens": 74517,
+   "extra_bits_on_kept": 74429,
+   "by_distance": {
+    "1-1": {
+     "tokens": 53667,
+     "extra_bits": 688219.4,
+     "extra_per_token": 12.8239
+    },
+    "2-4": {
+     "tokens": 149926,
+     "extra_bits": 159689.7,
+     "extra_per_token": 1.0651
+    },
+    "5-16": {
+     "tokens": 522969,
+     "extra_bits": 99871.4,
+     "extra_per_token": 0.191
+    },
+    "17-64": {
+     "tokens": 1423462,
+     "extra_bits": 37975.3,
+     "extra_per_token": 0.0267
+    },
+    "65-256": {
+     "tokens": 3060987,
+     "extra_bits": -118041.7,
+     "extra_per_token": -0.0386
+    },
+    "257-inf": {
+     "tokens": 11215024,
+     "extra_bits": -272279.8,
+     "extra_per_token": -0.0243
+    }
+   },
+   "seconds": 0
+  },
+  "gb16": {
+   "residual": 0.2521,
+   "llm_bytes": 1797256,
+   "copy_bytes": 1163666,
+   "ratio": 22.683,
+   "bits_removed_tokens": 1227830,
+   "extra_bits_on_kept": 406792,
+   "by_distance": {
+    "1-1": {
+     "tokens": 167016,
+     "extra_bits": 1708856.1,
+     "extra_per_token": 10.2317
+    },
+    "2-4": {
+     "tokens": 419755,
+     "extra_bits": 691619.6,
+     "extra_per_token": 1.6477
+    },
+    "5-16": {
+     "tokens": 1096508,
+     "extra_bits": 587904.6,
+     "extra_per_token": 0.5362
+    },
+    "17-64": {
+     "tokens": 1732895,
+     "extra_bits": 266921.3,
+     "extra_per_token": 0.154
+    },
+    "65-256": {
+     "tokens": 1873528,
+     "extra_bits": -6117.5,
+     "extra_per_token": -0.0033
+    },
+    "257-inf": {
+     "tokens": 228954,
+     "extra_bits": 5153.1,
+     "extra_per_token": 0.0225
+    }
+   },
+   "seconds": 15.0
+  },
+  "gb16_t8": {
+   "residual": 0.3717,
+   "llm_bytes": 2266492,
+   "copy_bytes": 1163783,
+   "ratio": 19.579,
+   "bits_removed_tokens": 1132180,
+   "extra_bits_on_kept": 780378,
+   "by_distance": {
+    "1-1": {
+     "tokens": 327213,
+     "extra_bits": 3534574.0,
+     "extra_per_token": 10.8021
+    },
+    "2-4": {
+     "tokens": 981639,
+     "extra_bits": 1308090.6,
+     "extra_per_token": 1.3326
+    },
+    "5-16": {
+     "tokens": 2345403,
+     "extra_bits": 1078501.2,
+     "extra_per_token": 0.4598
+    },
+    "17-64": {
+     "tokens": 2180282,
+     "extra_bits": 295987.0,
+     "extra_per_token": 0.1358
+    },
+    "65-256": {
+     "tokens": 2050782,
+     "extra_bits": 16791.6,
+     "extra_per_token": 0.0082
+    },
+    "257-inf": {
+     "tokens": 251041,
+     "extra_bits": 9082.6,
+     "extra_per_token": 0.0362
+    }
+   },
+   "seconds": 0
+  },
+  "gb16_ctx8": {
+   "residual": 0.3717,
+   "llm_bytes": 1485970,
+   "copy_bytes": 1163783,
+   "ratio": 25.346,
+   "bits_removed_tokens": 1132180,
+   "extra_bits_on_kept": -143,
+   "by_distance": {
+    "1-1": {
+     "tokens": 327213,
+     "extra_bits": -94304.9,
+     "extra_per_token": -0.2882
+    },
+    "2-4": {
+     "tokens": 981639,
+     "extra_bits": -284368.7,
+     "extra_per_token": -0.2897
+    },
+    "5-16": {
+     "tokens": 2345403,
+     "extra_bits": 55667.8,
+     "extra_per_token": 0.0237
+    },
+    "17-64": {
+     "tokens": 2180282,
+     "extra_bits": 295987.0,
+     "extra_per_token": 0.1358
+    },
+    "65-256": {
+     "tokens": 2050782,
+     "extra_bits": 16791.6,
+     "extra_per_token": 0.0082
+    },
+    "257-inf": {
+     "tokens": 251041,
+     "extra_bits": 9082.6,
+     "extra_per_token": 0.0362
+    }
+   },
+   "seconds": 0
+  },
+  "gb16_t32": {
+   "residual": 0.6368,
+   "llm_bytes": 2188071,
+   "copy_bytes": 463901,
+   "ratio": 25.325,
+   "bits_removed_tokens": 833909,
+   "extra_bits_on_kept": 403686,
+   "by_distance": {
+    "1-1": {
+     "tokens": 129796,
+     "extra_bits": 1563338.8,
+     "extra_per_token": 12.0446
+    },
+    "2-4": {
+     "tokens": 389388,
+     "extra_bits": 637111.8,
+     "extra_per_token": 1.6362
+    },
+    "5-16": {
+     "tokens": 1557552,
+     "extra_bits": 404375.9,
+     "extra_per_token": 0.2596
+    },
+    "17-64": {
+     "tokens": 4546822,
+     "extra_bits": 417041.8,
+     "extra_per_token": 0.0917
+    },
+    "65-256": {
+     "tokens": 4707024,
+     "extra_bits": 137340.3,
+     "extra_per_token": 0.0292
+    },
+    "257-inf": {
+     "tokens": 2608374,
+     "extra_bits": 70279.1,
+     "extra_per_token": 0.0269
+    }
+   },
+   "seconds": 0
+  },
+  "gb16_ctx32": {
+   "residual": 0.6368,
+   "llm_bytes": 1696780,
+   "copy_bytes": 463901,
+   "ratio": 31.084,
+   "bits_removed_tokens": 833909,
+   "extra_bits_on_kept": -87606,
+   "by_distance": {
+    "1-1": {
+     "tokens": 129796,
+     "extra_bits": -41831.5,
+     "extra_per_token": -0.3223
+    },
+    "2-4": {
+     "tokens": 389388,
+     "extra_bits": -112248.9,
+     "extra_per_token": -0.2883
+    },
+    "5-16": {
+     "tokens": 1557552,
+     "extra_bits": -379769.6,
+     "extra_per_token": -0.2438
+    },
+    "17-64": {
+     "tokens": 4546822,
+     "extra_bits": -374613.7,
+     "extra_per_token": -0.0824
+    },
+    "65-256": {
+     "tokens": 4707024,
+     "extra_bits": 137340.3,
+     "extra_per_token": 0.0292
+    },
+    "257-inf": {
+     "tokens": 2608374,
+     "extra_bits": 70279.1,
+     "extra_per_token": 0.0269
+    }
+   },
+   "seconds": 0
+  },
+  "gb16_nl": {
+   "residual": 0.9987,
+   "llm_bytes": 2612462,
+   "copy_bytes": 418,
+   "ratio": 25.704,
+   "bits_removed_tokens": 135,
+   "extra_bits_on_kept": -5698,
+   "by_distance": {
+    "1-1": {
+     "tokens": 64,
+     "extra_bits": 1.9,
+     "extra_per_token": 0.0299
+    },
+    "2-4": {
+     "tokens": 192,
+     "extra_bits": 336.7,
+     "extra_per_token": 1.7536
+    },
+    "5-16": {
+     "tokens": 768,
+     "extra_bits": -33.1,
+     "extra_per_token": -0.0431
+    },
+    "17-64": {
+     "tokens": 3072,
+     "extra_bits": -253.0,
+     "extra_per_token": -0.0824
+    },
+    "65-256": {
+     "tokens": 12288,
+     "extra_bits": -529.9,
+     "extra_per_token": -0.0431
+    },
+    "257-inf": {
+     "tokens": 21606358,
+     "extra_bits": -45103.8,
+     "extra_per_token": -0.0021
+    }
+   },
+   "seconds": 0
+  },
+  "gb32": {
+   "residual": 0.3536,
+   "llm_bytes": 1868013,
+   "copy_bytes": 661962,
+   "ratio": 26.546,
+   "bits_removed_tokens": 1082099,
+   "extra_bits_on_kept": 331818,
+   "by_distance": {
+    "1-1": {
+     "tokens": 123009,
+     "extra_bits": 1327655.2,
+     "extra_per_token": 10.7932
+    },
+    "2-4": {
+     "tokens": 332451,
+     "extra_bits": 517217.7,
+     "extra_per_token": 1.5558
+    },
+    "5-16": {
+     "tokens": 1042723,
+     "extra_bits": 447590.8,
+     "extra_per_token": 0.4293
+    },
+    "17-64": {
+     "tokens": 2077348,
+     "extra_bits": 348580.1,
+     "extra_per_token": 0.1678
+    },
+    "65-256": {
+     "tokens": 3090220,
+     "extra_bits": -3036.5,
+     "extra_per_token": -0.001
+    },
+    "257-inf": {
+     "tokens": 1074464,
+     "extra_bits": 16537.4,
+     "extra_per_token": 0.0154
+    }
+   },
+   "seconds": 15.3
+  },
+  "gb32_t8": {
+   "residual": 0.4175,
+   "llm_bytes": 2055312,
+   "copy_bytes": 662477,
+   "ratio": 24.712,
+   "bits_removed_tokens": 1028337,
+   "extra_bits_on_kept": 465355,
+   "by_distance": {
+    "1-1": {
+     "tokens": 174749,
+     "extra_bits": 2099199.8,
+     "extra_per_token": 12.0127
+    },
+    "2-4": {
+     "tokens": 524247,
+     "extra_bits": 698835.2,
+     "extra_per_token": 1.333
+    },
+    "5-16": {
+     "tokens": 1544971,
+     "extra_bits": 591868.8,
+     "extra_per_token": 0.3831
+    },
+    "17-64": {
+     "tokens": 2492093,
+     "extra_bits": 304641.7,
+     "extra_per_token": 0.1222
+    },
+    "65-256": {
+     "tokens": 3255692,
+     "extra_bits": 13953.2,
+     "extra_per_token": 0.0043
+    },
+    "257-inf": {
+     "tokens": 1146455,
+     "extra_bits": 14340.5,
+     "extra_per_token": 0.0125
+    }
+   },
+   "seconds": 0
+  },
+  "gb32_ctx8": {
+   "residual": 0.4175,
+   "llm_bytes": 1613681,
+   "copy_bytes": 662477,
+   "ratio": 29.507,
+   "bits_removed_tokens": 1028337,
+   "extra_bits_on_kept": 23724,
+   "by_distance": {
+    "1-1": {
+     "tokens": 174749,
+     "extra_bits": -50345.8,
+     "extra_per_token": -0.2881
+    },
+    "2-4": {
+     "tokens": 524247,
+     "extra_bits": -157721.1,
+     "extra_per_token": -0.3009
+    },
+    "5-16": {
+     "tokens": 1544971,
+     "extra_bits": 64923.6,
+     "extra_per_token": 0.042
+    },
+    "17-64": {
+     "tokens": 2492093,
+     "extra_bits": 304641.7,
+     "extra_per_token": 0.1222
+    },
+    "65-256": {
+     "tokens": 3255692,
+     "extra_bits": 13953.2,
+     "extra_per_token": 0.0043
+    },
+    "257-inf": {
+     "tokens": 1146455,
+     "extra_bits": 14340.5,
+     "extra_per_token": 0.0125
+    }
+   },
+   "seconds": 0
+  },
+  "gb32_t32": {
+   "residual": 0.6091,
+   "llm_bytes": 2239848,
+   "copy_bytes": 607940,
+   "ratio": 23.584,
+   "bits_removed_tokens": 875442,
+   "extra_bits_on_kept": 496996,
+   "by_distance": {
+    "1-1": {
+     "tokens": 161323,
+     "extra_bits": 1955334.0,
+     "extra_per_token": 12.1206
+    },
+    "2-4": {
+     "tokens": 483969,
+     "extra_bits": 787906.8,
+     "extra_per_token": 1.628
+    },
+    "5-16": {
+     "tokens": 1935876,
+     "extra_bits": 509102.4,
+     "extra_per_token": 0.263
+    },
+    "17-64": {
+     "tokens": 5013455,
+     "extra_bits": 545749.9,
+     "extra_per_token": 0.1089
+    },
+    "65-256": {
+     "tokens": 4156944,
+     "extra_bits": 149593.2,
+     "extra_per_token": 0.036
+    },
+    "257-inf": {
+     "tokens": 1580616,
+     "extra_bits": 28281.6,
+     "extra_per_token": 0.0179
+    }
+   },
+   "seconds": 0
+  },
+  "gb32_ctx32": {
+   "residual": 0.6091,
+   "llm_bytes": 1607938,
+   "copy_bytes": 607940,
+   "ratio": 30.309,
+   "bits_removed_tokens": 875442,
+   "extra_bits_on_kept": -134914,
+   "by_distance": {
+    "1-1": {
+     "tokens": 161323,
+     "extra_bits": -55585.9,
+     "extra_per_token": -0.3446
+    },
+    "2-4": {
+     "tokens": 483969,
+     "extra_bits": -160420.9,
+     "extra_per_token": -0.3315
+    },
+    "5-16": {
+     "tokens": 1935876,
+     "extra_bits": -512729.6,
+     "extra_per_token": -0.2649
+    },
+    "17-64": {
+     "tokens": 5013455,
+     "extra_bits": -528450.1,
+     "extra_per_token": -0.1054
+    },
+    "65-256": {
+     "tokens": 4156944,
+     "extra_bits": 149593.2,
+     "extra_per_token": 0.036
+    },
+    "257-inf": {
+     "tokens": 1580616,
+     "extra_bits": 28281.6,
+     "extra_per_token": 0.0179
+    }
+   },
+   "seconds": 0
+  },
+  "gb32_nl": {
+   "residual": 0.9987,
+   "llm_bytes": 2613047,
+   "copy_bytes": 438,
+   "ratio": 25.698,
+   "bits_removed_tokens": 195,
+   "extra_bits_on_kept": -5052,
+   "by_distance": {
+    "1-1": {
+     "tokens": 67,
+     "extra_bits": 3.8,
+     "extra_per_token": 0.0566
+    },
+    "2-4": {
+     "tokens": 201,
+     "extra_bits": 330.8,
+     "extra_per_token": 1.6456
+    },
+    "5-16": {
+     "tokens": 804,
+     "extra_bits": 21.5,
+     "extra_per_token": 0.0268
+    },
+    "17-64": {
+     "tokens": 3216,
+     "extra_bits": -113.7,
+     "extra_per_token": -0.0353
+    },
+    "65-256": {
+     "tokens": 12864,
+     "extra_bits": -414.4,
+     "extra_per_token": -0.0322
+    },
+    "257-inf": {
+     "tokens": 21605473,
+     "extra_bits": -40246.6,
+     "extra_per_token": -0.0019
+    }
+   },
+   "seconds": 0
+  },
+  "gb64": {
+   "residual": 0.5742,
+   "llm_bytes": 1858184,
+   "copy_bytes": 218307,
+   "ratio": 32.344,
+   "bits_removed_tokens": 919144,
+   "extra_bits_on_kept": 159034,
+   "by_distance": {
+    "1-1": {
+     "tokens": 37492,
+     "extra_bits": 464293.7,
+     "extra_per_token": 12.3838
+    },
+    "2-4": {
+     "tokens": 106862,
+     "extra_bits": 209536.3,
+     "extra_per_token": 1.9608
+    },
+    "5-16": {
+     "tokens": 401818,
+     "extra_bits": 190079.6,
+     "extra_per_token": 0.473
+    },
+    "17-64": {
+     "tokens": 1327895,
+     "extra_bits": 229115.2,
+     "extra_per_token": 0.1725
+    },
+    "65-256": {
+     "tokens": 3441521,
+     "extra_bits": 118750.3,
+     "extra_per_token": 0.0345
+    },
+    "257-inf": {
+     "tokens": 7253134,
+     "extra_bits": 60498.3,
+     "extra_per_token": 0.0083
+    }
+   },
+   "seconds": 15.5
+  }
+ },
+ "ctx": {
+  "gb16_ctx8": {
+   "coded_bytes": 1485970,
+   "ctx_tokens": 2617704
+  },
+  "gb16_ctx32": {
+   "coded_bytes": 1696780,
+   "ctx_tokens": 4153472
+  },
+  "gb32_ctx8": {
+   "coded_bytes": 1613681,
+   "ctx_tokens": 1397992
+  },
+  "gb32_ctx32": {
+   "coded_bytes": 1607938,
+   "ctx_tokens": 5162336
+  }
+ }
+}

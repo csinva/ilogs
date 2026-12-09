@@ -1,0 +1,28 @@
+{
+ "files": 2,
+ "compressed_bytes": 37309988,
+ "members": 2,
+ "raw_bytes": 373056138,
+ "binary_members": 0,
+ "ext": {
+  "(none)": 2
+ },
+ "ext_bytes": {
+  "(none)": 373056138
+ },
+ "largest_member": 205242368,
+ "sha1": {
+  "raw_syslog_candidates/nasa_http/NASA_access_log_Aug95.gz": "cd5f51132ab7d2f0640b34f9b0c9d35e35e7edc7",
+  "raw_syslog_candidates/nasa_http/NASA_access_log_Jul95.gz": "bf8322a583be406d25cc5f08afda74132d8d1da8"
+ },
+ "sample_bytes": 524288,
+ "sample_tokens": 310277,
+ "bytes_per_token": 1.6897417468906815,
+ "est_tokens_raw": 220777014,
+ "overlap": {
+  "sample_fingerprints": 16699,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

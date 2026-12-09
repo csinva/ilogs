@@ -1,0 +1,65 @@
+{
+ "tag": "v14_p1_par64",
+ "entry": "73fe72e717cbb3f3.pkl",
+ "wall_s": 156.7,
+ "cpus": 64,
+ "extra": [],
+ "new_sha1": "ed7829e74542be2b22b214a690d8ec7e51d8b255",
+ "stored": "/data20/chandan.singh/runs/lp03_ft/data_cache/73fe72e717cbb3f3.pkl",
+ "stored_sha1": "ed7829e74542be2b22b214a690d8ec7e51d8b255",
+ "bytes_identical": true,
+ "fields": {
+  "batches": {
+   "stored": "a05783be8f19cf6c7586776032765307193aec06",
+   "new": "a05783be8f19cf6c7586776032765307193aec06",
+   "same": true
+  },
+  "caps": {
+   "stored": "617ee260be204f58a6efbd905f643e38763d2d21",
+   "new": "617ee260be204f58a6efbd905f643e38763d2d21",
+   "same": true
+  },
+  "counts": {
+   "stored": "040efb4210482ef2b30bb7d86aa2eb00c884d5bc",
+   "new": "040efb4210482ef2b30bb7d86aa2eb00c884d5bc",
+   "same": true
+  },
+  "files": {
+   "stored": "819a3abbb09838f02c363d7884f6e025a82a6857",
+   "new": "819a3abbb09838f02c363d7884f6e025a82a6857",
+   "same": true
+  },
+  "per_src": {
+   "stored": "e630a48402c13e792f185de1fe3a0eb686d1a568",
+   "new": "e630a48402c13e792f185de1fe3a0eb686d1a568",
+   "same": true
+  },
+  "spec": {
+   "stored": "10b762cf57095e88120ed60ba06c1d5f052cb15c",
+   "new": "10b762cf57095e88120ed60ba06c1d5f052cb15c",
+   "same": true
+  },
+  "train_docs": {
+   "stored": "149c3ec823533e0d8acbe4afe5d9dd7bb79ad649",
+   "new": "149c3ec823533e0d8acbe4afe5d9dd7bb79ad649",
+   "same": true
+  },
+  "ugen": {
+   "stored": "abddf42a62ef42b8418ff747870df2db2d9ef96e",
+   "new": "abddf42a62ef42b8418ff747870df2db2d9ef96e",
+   "same": true
+  },
+  "units": {
+   "stored": "e56cc423fd6bb1042b25749762ae3aaaa13fa271",
+   "new": "e56cc423fd6bb1042b25749762ae3aaaa13fa271",
+   "same": true
+  },
+  "vals": {
+   "stored": "123f266a7fcce689a57c3080f932498c986bef33",
+   "new": "123f266a7fcce689a57c3080f932498c986bef33",
+   "same": true
+  }
+ },
+ "content_identical": true,
+ "top": []
+}

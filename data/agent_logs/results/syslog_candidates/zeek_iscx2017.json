@@ -1,0 +1,15 @@
+{
+ "tokenized": true,
+ "shards": 3,
+ "docs": 3239594,
+ "train_tokens": 845340340,
+ "minified_bytes": 1867493939,
+ "raw_bytes": 2052150797,
+ "bytes_per_token": 2.198347028840416,
+ "overlap": {
+  "sample_fingerprints": 395273,
+  "hits": {},
+  "targets": 88,
+  "note": "shared sampled 32-token windows (no boilerplate exemption)"
+ }
+}

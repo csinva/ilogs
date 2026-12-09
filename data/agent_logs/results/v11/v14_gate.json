@@ -1,0 +1,182 @@
+{
+ "note": "v14 = v14_heal/merged (10,000 steps, k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8, pruned vocabulary p1). qat_*: heldout_eval --qat <spec>, fa4, all rows (v12 under k=c8,v=s8,x=int8,w=int8; v11 unquantized). intP_sim_*: intfmt every 5th packed row with the integer P and the integer CDF (v14: kc8+qr8+v8+ppoly+x8+a8s+d8+hx8+cdf, calibrated on the p1 roots; v12: kc8+qc16+v8+ppoly+x8+a8+d8; v11: dense float). Bits per minified byte incl. copies, [8K main view, 32K by-position view]; gate: every set but multiling_val <= +0.5",
+ "table": {
+  "qat_vs_v12_int_qat": {
+   "agent": [
+    -0.43,
+    -0.49
+   ],
+   "syslog": [
+    -0.21,
+    -0.24
+   ],
+   "code": [
+    -0.31,
+    -0.35
+   ],
+   "json": [
+    -0.12,
+    -0.1
+   ],
+   "fineweb_val": [
+    -0.11,
+    -0.12
+   ],
+   "code2": [
+    -0.25,
+    -0.13
+   ],
+   "multiling_val": [
+    9.33,
+    9.14
+   ],
+   "zenwik8": [
+    -0.24,
+    -0.26
+   ],
+   "zpairlogs_long": [
+    -0.34,
+    -0.39
+   ]
+  },
+  "qat_vs_v11_float": {
+   "agent": [
+    -0.42,
+    -0.47
+   ],
+   "syslog": [
+    -0.3,
+    -0.36
+   ],
+   "code": [
+    -0.16,
+    -0.13
+   ],
+   "json": [
+    -0.23,
+    -0.29
+   ],
+   "fineweb_val": [
+    0.06,
+    0.06
+   ],
+   "code2": [
+    -0.18,
+    -0.08
+   ],
+   "multiling_val": [
+    9.51,
+    9.34
+   ],
+   "zenwik8": [
+    -0.11,
+    -0.12
+   ],
+   "zpairlogs_long": [
+    -0.26,
+    -0.28
+   ]
+  },
+  "intP_sim_vs_v12_int_sim": {
+   "agent": [
+    -0.42,
+    -0.46
+   ],
+   "syslog": [
+    -0.11,
+    -0.08
+   ],
+   "code": [
+    -0.22,
+    -0.31
+   ],
+   "json": [
+    -0.16,
+    -0.12
+   ],
+   "fineweb_val": [
+    -0.13,
+    -0.46
+   ],
+   "code2": [
+    -0.05,
+    -0.33
+   ],
+   "multiling_val": [
+    8.17,
+    20.01
+   ],
+   "zenwik8": [
+    -0.23,
+    -0.31
+   ],
+   "zpairlogs_long": [
+    0.09,
+    -0.43
+   ]
+  },
+  "intP_sim_vs_v11_float": {
+   "agent": [
+    -0.46,
+    -0.49
+   ],
+   "syslog": [
+    -0.17,
+    -0.16
+   ],
+   "code": [
+    -0.04,
+    -0.11
+   ],
+   "json": [
+    -0.19,
+    -0.34
+   ],
+   "fineweb_val": [
+    0.01,
+    -0.31
+   ],
+   "code2": [
+    0.09,
+    -0.27
+   ],
+   "multiling_val": [
+    8.27,
+    20.25
+   ],
+   "zenwik8": [
+    -0.18,
+    -0.21
+   ],
+   "zpairlogs_long": [
+    0.21,
+    -0.27
+   ]
+  }
+ },
+ "worst": {
+  "qat_vs_v12_int_qat": -0.1,
+  "qat_vs_v11_float": 0.06,
+  "intP_sim_vs_v12_int_sim": 0.09,
+  "intP_sim_vs_v11_float": 0.21
+ },
+ "passed": true,
+ "compare": {
+  "qat_vs_v12_int_qat": [
+   "zz14h_v14",
+   "zz14h_v12"
+  ],
+  "qat_vs_v11_float": [
+   "zz14h_v14",
+   "zz14_v11"
+  ],
+  "intP_sim_vs_v12_int_sim": [
+   "zz14s_v14",
+   "zz14_full"
+  ],
+  "intP_sim_vs_v11_float": [
+   "zz14s_v14",
+   "zz14_v11ref"
+  ]
+ }
+}

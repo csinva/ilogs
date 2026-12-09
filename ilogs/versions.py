@@ -141,6 +141,36 @@ VERSIONS = {
                           coder=dict(segment=8192, int_model="/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors",
                                      zip_rows=2048, kv_gb=40.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=8192),
+    # ilogs-gpu-v13 (2026-12-08): v12's integer model on a faster integer engine, same bits per segment. Zip calls of
+    # 16,384 rows (v12: 2,048), int8 GEMM tiles 128x64x128 for calls of 512+ rows (8-10% of the zip forward), tokenization
+    # in ~64 KB pieces cut after newlines on all cores (identical tokens, 3.5-4x faster) and batched detokenization (both
+    # in VllmCoder, so all engine versions gain), 32K segments with the adaptive n-gram drafter as v11 (the user allows
+    # longer segments). portable: the container fingerprint holds the int model's sha256 instead of the GPU name and engine
+    # (v12 files claim H100 only although they decode anywhere; found by the ilogs-mac session). Benchmark in results/v13_full (report 01b Sec. 10.3).
+    "ilogs-gpu-v13": dict(kind="engine", model="/data20/chandan.singh/models/ilogs-lm-0.04h",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          minify=True, bench_tag="ilogs-lm-0.04h@eng", bench_segment=32768),
+    # v14: the healed ilogs-int-v3 model (pruned vocabulary p1, tied int8 head, static int8 attention-output inputs, int8 q per
+    # row; finetune heal 10,000 steps, gate passed) on the int-v3 CUDA engine, with v17's engine fixes (int8 KV slot sizing,
+    # logits buffer slices, shared scratch and graph pool); v13's coder settings. Same jobs vs v13 (data/benchmarks/results/v14_full):
+    # ratio +0.20% to +0.50%, zip -12% to -16%, unzip -6% to +6.5%; exact on H100 and the MacBook (CPU, MPS, Metal)
+    "ilogs-gpu-v14": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v14_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-p1/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v14.1: v14 with the full Qwen vocabulary restored (151,669 ids; ilogs-int-v3-l20h-full, exact against
+    # int_v3_full_test_vector.json on CUDA, data/benchmarks/results/v14_int/intv3_full_check.json) and a heal that adds
+    # permissively licensed system logs (finetune mix v3). Gate: every eval set better than v14, v12 int and v11 float at 8K
+    # and 32K (multilingual -8.7% bits per byte vs v14). Same jobs vs v14 (results/v141_full): ratio +0.02% to +0.15%, zip +2-3%,
+    # unzip -0.2% to +2% (the 151K-row head)
+    "ilogs-gpu-v14.1": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
+                            coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                       int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
+                                       zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                            minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
 

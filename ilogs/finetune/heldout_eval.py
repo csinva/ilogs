@@ -73,8 +73,13 @@ SYSLOG = ["cowrie_honeypot", "ctu_honey_llm", "otrf_security", "attackmate_robot
 # source added later must go to one of the two lists before it is used). No auditd and no SSH honeypot source here.
 SYSLOG_TRAIN = ["clp_elasticsearch", "clp_cockroachdb", "clp_spark_events", "anomod", "rcaeval", "trainticket_anomalies", "lo2v2_logs",
                 "otel_demo", "logchunks", "edr_telemetry", "webserver_logs_id", "azure_sentinel_samples", "freellms_honeypot"]
+# Round 7 (2026-12-08, approved by ilogs-main; data/agent_logs/results/syslog_candidates.md): classic system logs, built with
+# build.py's caps and strict eval filter. A separate list so mix v2 (and v14) keep SYSLOG_TRAIN exactly; mix v3 uses this one.
+# Not here: clp_hadoop_part1 (keeps report 01's HDFS_2k benchmark clean), NASA / ClarkNet HTTP (awaiting the user).
+SYSLOG_TRAIN_R7 = ["clp_openstack", "pkgforge_logs", "cam_lds", "multisource_openstack", "witfoo_syslog", "beats_fixtures"]
+SYSLOG_TRAIN_V3 = SYSLOG_TRAIN + SYSLOG_TRAIN_R7
 AGENT_TRAIN = []  # tokenizer-only agent sources that go into training: none (they would have to leave AGENT)
-assert not set(SYSLOG) & set(SYSLOG_TRAIN) and not set(AGENT) & set(AGENT_TRAIN)
+assert not set(SYSLOG) & set(SYSLOG_TRAIN_V3) and not set(AGENT) & set(AGENT_TRAIN)
 BUDGET = {"heldout_agent": 1_800_000, "heldout_syslog": 1_600_000, "fineweb_val": 1_000_000}  # minified tokens per set
 FILES = {"heldout_code": "/data20/chandan.singh/data/heldout/code_*.py.txt",
          "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl",
@@ -326,6 +331,25 @@ def read_docs(docs, mult=1):
     return out
 
 
+def add_multiling(a, budget=600_000):
+    """A sets file for evals that must show the multilingual cost (e.g. a pruned vocabulary): the frozen sets plus
+    multiling_val, validation-split pages of multiling_fw2 (split 1 of tokens/qwen3_min; never trained on) sampled like
+    fineweb_val. Written to a.add_multiling; the frozen sets file is not touched. Use it with --sets."""
+    sets = json.loads(Path(a.sets).read_text())
+    rows = [(n, d[i]) for n, d in shards(D.TOK_ROOT, "multiling_fw2") for i in np.nonzero((d["split"] == 1) & ~d["secret"] & (d["ntok"] > 0))[0]]
+    rng, got, docs = np.random.default_rng([a.seed, 4]), 0, []
+    for k in rng.permutation(len(rows)):
+        if got >= budget:
+            break
+        n, r = rows[k]
+        docs.append(dict(source="multiling_fw2", shard=n, row=int(r["row"]), sha1=int(r["sha1"]), max_bytes=MAX_BYTES))
+        got += min(int(r["ntok"]), MAX_BYTES // 4)
+    read_docs(docs)  # the sha1 of every page must match the session shards
+    sets["sets"]["multiling_val"] = dict(root="tokens/qwen3_min (validation split)", sources=["multiling_fw2"], docs=docs, validation_pages=len(rows), built=now())
+    Path(a.add_multiling).write_text(json.dumps(sets, indent=1) + "\n")
+    print(f"multiling_val: {len(docs)} of {len(rows)} validation pages, about {got:,} tokens -> {a.add_multiling}")
+
+
 def units_of(tok, texts, setting=V6):
     """Coder LM input of texts: (segments, bytes, copy bytes)."""
     segs, nb, cb = [], 0, 0
@@ -383,6 +407,9 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--T", type=int, default=16512)
     ap.add_argument("--B", type=int, default=2)
+    ap.add_argument("--tokenizer", default=None, help="tokenizer dir for the evaluation (default: the base model's; a pruned vocabulary needs its own, "
+                    "with models whose embedding rows were remapped by ilogs/vocab_prune.py)")
+    ap.add_argument("--add-multiling", default=None, help="write a copy of the frozen sets plus multiling_val (validation pages of multiling_fw2) to this path and exit")
     ap.add_argument("--qat", default=None, help="score with fake-quantized K / V (qwen3.set_qat spec, e.g. k=fp8,v=fp8,w=int8)")
     ap.add_argument("--stride", type=int, default=0, help="strided global memory in the non-windowed layers (qwen3.STRIDE; flex, eval only)")
     ap.add_argument("--stride-near", type=int, default=0, help="dense recent span D of the strided layers (default: the last s keys)")
@@ -395,6 +422,8 @@ def main():
     a = ap.parse_args()
     if a.table:
         return table(a.table)
+    if a.add_multiling:
+        return add_multiling(a)
     sets = load_sets(a)
     if a.build_only or not a.models:
         for k, v in sets["sets"].items():
@@ -405,7 +434,7 @@ def main():
     import torch
     from ilogs.finetune.qwen3 import fused_ce, load
     from ilogs.finetune.train import BENCH, SegCorpus, seg_rows
-    tok = P.tokenizer(sorted(glob.glob(P.MODEL + "/*/"))[0])
+    tok = P.tokenizer(a.tokenizer or sorted(glob.glob(P.MODEL + "/*/"))[0])
     eos = tok.eos_token_id
     segsets = {}  # (set, S) -> (segments, bytes, copy bytes): by_segment view
     groups, longs = {}, {}  # (set, source) -> (segments, bytes, copy bytes, docs); set -> the same at S = 32,768

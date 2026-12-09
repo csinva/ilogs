@@ -15,6 +15,6 @@ COMMON="MODEL=$R/s2_kv8_l20/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEA
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=12000 WARMUP=300 LR=1e-4
     QAT=k=fp8,v=fp8,w=int8 QAT_START=0.75 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
     SAVE_EVERY=6000 MERGE_SAVES=1 EVAL_EVERY=12000 DATA_CACHE=$R/data_cache OUT=$R/s2_l20h"
-C=$(env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-s2-l20h-cache --partition=P4 --gres=gpu:0 --cpus-per-task=16 --mem=200G --time=01:00:00 reports/slurm_scripts/il02_heal.sbatch)
+C=$(env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-s2-l20h-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
 env $COMMON sbatch --parsable $X --dependency=afterok:$C --job-name=il02-s2-l20h --partition=P4 --time=04:00:00 reports/slurm_scripts/il02_heal.sbatch

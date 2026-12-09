@@ -7,7 +7,7 @@ ilogs/report_01b_v4.py. Then rebuilds reports/index.html.
 """
 import glob, json, math, os, re, subprocess, time
 
-from . import report_01b_v4, report_01b_v5, report_01b_v6, report_01b_v9, report_01b_v11
+from . import report_01b_v4, report_01b_v5, report_01b_v6, report_01b_v9, report_01b_v11, report_01b_v13, report_01b_v16
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "reports", "01b_improvements.html")
@@ -513,13 +513,15 @@ def page():
     v6sum, v6sec = report_01b_v6.section(20, 2, R01)
     v9sum, v9sec = report_01b_v9.section(27, R01)
     v11sec = report_01b_v11.section(42)
+    v13sec = report_01b_v13.section(48)
+    v16sec = report_01b_v16.section(53, report_01b_v16.PLAN)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>01b. Faster unzip and zip: ilogs v2 to v10 and next steps</title><link rel=stylesheet href="theme.css"><style>
 table.ideas td,table.ideas th{{text-align:left}} table.ideas td{{white-space:normal}} table.ideas td:nth-child(3){{min-width:24ch}} #tab-4 td:nth-child(2){{white-space:nowrap}}
 details.more{{margin:.35rem 0}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
 <h1>01b. Faster unzip and zip: ilogs v2 to v10 and next steps</h1>
-<p class=box><b>Summary.</b> {report_01b_v11.summary_v12()}{report_01b_v11.summary()}{v9sum}{v6sum}{v5sum}{v4sum}Earlier: {v3sum}v3 removed every host wait from zip and unzip steps
+<p class=box><b>Summary.</b> {report_01b_v16.summary()}{report_01b_v13.summary_v13()}{report_01b_v11.summary_v12()}{report_01b_v11.summary()}{v9sum}{v6sum}{v5sum}{v4sum}Earlier: {v3sum}v3 removed every host wait from zip and unzip steps
 (<a href="#sec-2">Sec. 2</a>); ilogs-gpu-v2 (<a href="#sec-3">Sec. 3</a>) writes v1&rsquo;s bytes 1.03x to 1.10x faster.
 Unzip of long segments is bound by attention reading the KV cache (<a href="#sec-1">Sec. 1</a>, <a href="#sec-6-1">Sec. 6.1</a>).
 Generated {now} ET.</p>
@@ -544,7 +546,7 @@ what v2 changed (<a href="#tab-6">Table 6</a>), <a href="#sec-4">Sec. 4</a> next
 the v4 experiments (<a href="#tab-9">Tables 9</a>-<a href="#tab-13">13</a>), <a href="#sec-7">Sec. 7</a> ilogs-gpu-v5 and
 exact sliding-window attention with sinks and its window sweep (<a href="#tab-14">Tables 14</a>-<a href="#tab-19">19</a>, <a href="#fig-1">Fig. 1</a>), <a href="#sec-8">Sec. 8</a> ilogs-gpu-v6 and v7 with fine-tuned
 models (<a href="#tab-20">Tables 20</a>-<a href="#tab-22">22</a>), <a href="#sec-9">Sec. 9</a> ilogs-gpu-v8, a coder without vLLM (<a href="#tab-23">Tables 23</a>-<a href="#tab-26">26</a>,
-<a href="#fig-2">Fig. 2</a>), <a href="#sec-10">Sec. 10</a> ilogs-gpu-v9 to v12 (<a href="#tab-27">Tables 27</a>-<a href="#tab-47">47</a>), <a href="#sec-11">Sec. 11</a> next experiments.</li>
+<a href="#fig-2">Fig. 2</a>), <a href="#sec-10">Sec. 10</a> ilogs-gpu-v9 to v13 and v14 and the v16 plan (<a href="#tab-27">Tables 27</a>-<a href="#tab-57">57</a>), <a href="#sec-11">Sec. 11</a> next experiments.</li>
 </ul>
 
 <h2 id=sec-1>1. Where the time went in v2</h2>
@@ -629,6 +631,8 @@ name: status and where each went.</caption><thead><tr><th>earlier idea</th><th>s
 {v6sec}
 {v9sec}
 {v11sec}
+{v13sec}
+{v16sec}
 <h2 id=sec-11>11. Next experiments</h2>
 <ol>
 <li><b>A fast integer path on the Mac</b>: v12 decodes exactly on a MacBook CPU at about 20 tokens/s with the int64 reference;

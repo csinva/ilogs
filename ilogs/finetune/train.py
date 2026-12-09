@@ -221,10 +221,10 @@ def main():
         train_docs = corpus.select(0, {s: 4 * c for s, c in caps.items()} if a.cap_units else caps, seed=a.seed)
         units, udoc = corpus.units(train_docs, cuts=a.cuts, seed=a.seed, with_doc=True)
         if a.cap_units:  # caps count units, not whole docs: a source of few huge docs gets its share, not one doc's size
-            usrc, keep = corpus.src[train_docs][udoc], np.zeros(len(units), bool)
+            usid, keep = corpus.sid[train_docs][udoc], np.zeros(len(units), bool)  # source codes (sorted-name order = np.unique order of the names)
             rng = np.random.default_rng([a.seed, 5])
-            for s in np.unique(usrc):
-                ii = np.nonzero(usrc == s)[0]
+            for c in np.unique(usid):
+                s = str(corpus.src.names[c]); ii = np.nonzero(usid == c)[0]
                 ii = ii[rng.permutation(len(ii))]
                 cap = caps.get(s, caps.get("*"))
                 keep[ii if cap is None else ii[:max(1, int(np.searchsorted(np.cumsum(units[ii, 2]), cap, side="right")))]] = True
@@ -232,10 +232,12 @@ def main():
         ugen = corpus.general[train_docs][udoc]
         batches = D.pure_batches(units, ugen, a.T, a.B, seed=a.seed)
         max_unit = int(units[:, 2].max())
-        per_src = {s: int(corpus.docs["ntok"][train_docs][corpus.src[train_docs] == s].sum()) for s in sources}
+        def by_src(sid, w):  # {source: exact int sum of w over its rows}, every source of `sources`
+            acc = np.zeros(len(corpus.src.names) + 1, np.int64); np.add.at(acc, sid, w.astype(np.int64))
+            return {s: int(acc[corpus.src.code[s]]) if s in corpus.src.code else 0 for s in sources}
+        per_src = by_src(corpus.sid[train_docs], corpus.docs["ntok"][train_docs])
         if a.cap_units:
-            usrc = corpus.src[train_docs][udoc]
-            per_src = {s: int(units[usrc == s, 2].sum()) for s in sources}
+            per_src = by_src(corpus.sid[train_docs][udoc], units[:, 2])
     if not a.eval_only:
         max_unit = int(units[:, 2].max())
         fill = float(units[:, 2].sum() + len(units)) / max(1, len(batches) * a.B * a.T)
@@ -280,7 +282,7 @@ def main():
     else:
         vals, val_docs = [], corpus.select(1, {"*": a.eval_tokens})
         for s in sources:
-            di = val_docs[corpus.src[val_docs] == s]
+            di = val_docs[corpus.sid[val_docs] == corpus.src.code[s]] if s in corpus.src.code else val_docs[:0]
             if len(di):
                 dd = corpus.docs[di]
                 vals.append((s, corpus.units(di), int(dd["nbytes"].sum()), int(dd["copy_bytes"].sum()) if "copy_bytes" in dd.dtype.names else 0))
@@ -327,6 +329,8 @@ def main():
     if a.keep_layers:
         keep = json.loads(Path(a.keep_layers).read_text())["keep"] if a.keep_layers.endswith(".json") else [int(x) for x in a.keep_layers.split(",")]
     model = load(a.model, a.rank, a.alpha, dev, attn=a.attn, keep=keep)
+    if a.qat and "e" in dict(x.split("=") for x in a.qat.split(",")):  # the frozen tied embedding on its int8 rows, from step 0
+        Q.embed_qat(model, dict(x.split("=") for x in a.qat.split(","))["e"])
     if a.window_global:
         from ilogs.finetune.qwen3 import set_window
         set_window(model, [int(x) for x in a.window_global.split(",")])

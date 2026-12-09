@@ -1,0 +1,43 @@
+{
+ "threads": 8,
+ "enwik8": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "identical": true,
+  "lossless": true,
+  "encode_new_s": 1.2939708232879639,
+  "encode_old_s": 4.175758123397827,
+  "decode_new_s": 0.2579936981201172,
+  "decode_old_s": 0.40953755378723145
+ },
+ "pairlogs": {
+  "inputs": 6,
+  "tokens": 1882077,
+  "identical": true,
+  "lossless": true,
+  "encode_new_s": 1.0186235904693604,
+  "encode_old_s": 3.42543363571167,
+  "decode_new_s": 0.24241948127746582,
+  "decode_old_s": 0.34037113189697266
+ },
+ "code": {
+  "inputs": 4,
+  "tokens": 3998944,
+  "identical": true,
+  "lossless": true,
+  "encode_new_s": 2.4609270095825195,
+  "encode_old_s": 9.148247957229614,
+  "decode_new_s": 0.501795768737793,
+  "decode_old_s": 0.7525298595428467
+ },
+ "mongo": {
+  "inputs": 4,
+  "tokens": 6758731,
+  "identical": true,
+  "lossless": true,
+  "encode_new_s": 3.331087589263916,
+  "encode_old_s": 11.819477319717407,
+  "decode_new_s": 0.8549284934997559,
+  "decode_old_s": 1.1015074253082275
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "v9@1024": {
+  "step_ms": 3.9,
+  "attention_ms": 2.143,
+  "gemm_body_ms": 0.777,
+  "head_cdf_ms": 0.889,
+  "layers": 18,
+  "windowed": 0,
+  "other_ms": 0.09
+ },
+ "v9@4096": {
+  "step_ms": 9.246,
+  "attention_ms": 7.517,
+  "gemm_body_ms": 0.758,
+  "head_cdf_ms": 0.886,
+  "layers": 18,
+  "windowed": 0,
+  "other_ms": 0.086
+ },
+ "v9@8192": {
+  "step_ms": 16.398,
+  "attention_ms": 14.675,
+  "gemm_body_ms": 0.754,
+  "head_cdf_ms": 0.886,
+  "layers": 18,
+  "windowed": 0,
+  "other_ms": 0.083
+ },
+ "v9@16384": {
+  "step_ms": 30.531,
+  "attention_ms": 28.814,
+  "gemm_body_ms": 0.751,
+  "head_cdf_ms": 0.878,
+  "layers": 18,
+  "windowed": 0,
+  "other_ms": 0.089
+ },
+ "v10@1024": {
+  "step_ms": 4.002,
+  "attention_ms": 2.255,
+  "gemm_body_ms": 0.771,
+  "head_cdf_ms": 0.888,
+  "layers": 18,
+  "windowed": 14,
+  "other_ms": 0.089
+ },
+ "v10@4096": {
+  "step_ms": 5.417,
+  "attention_ms": 3.67,
+  "gemm_body_ms": 0.77,
+  "head_cdf_ms": 0.887,
+  "layers": 18,
+  "windowed": 14,
+  "other_ms": 0.091
+ },
+ "v10@8192": {
+  "step_ms": 7.07,
+  "attention_ms": 5.327,
+  "gemm_body_ms": 0.764,
+  "head_cdf_ms": 0.885,
+  "layers": 18,
+  "windowed": 14,
+  "other_ms": 0.094
+ },
+ "v10@16384": {
+  "step_ms": 10.399,
+  "attention_ms": 8.662,
+  "gemm_body_ms": 0.761,
+  "head_cdf_ms": 0.885,
+  "layers": 18,
+  "windowed": 14,
+  "other_ms": 0.091
+ },
+ "v10@32768": {
+  "step_ms": 16.929,
+  "attention_ms": 15.206,
+  "gemm_body_ms": 0.754,
+  "head_cdf_ms": 0.885,
+  "layers": 18,
+  "windowed": 14,
+  "other_ms": 0.083
+ },
+ "v11@1024": {
+  "step_ms": 4.339,
+  "attention_ms": 2.495,
+  "gemm_body_ms": 0.839,
+  "head_cdf_ms": 0.89,
+  "layers": 20,
+  "windowed": 16,
+  "other_ms": 0.115
+ },
+ "v11@4096": {
+  "step_ms": 5.763,
+  "attention_ms": 3.923,
+  "gemm_body_ms": 0.834,
+  "head_cdf_ms": 0.884,
+  "layers": 20,
+  "windowed": 16,
+  "other_ms": 0.122
+ },
+ "v11@8192": {
+  "step_ms": 7.425,
+  "attention_ms": 5.589,
+  "gemm_body_ms": 0.832,
+  "head_cdf_ms": 0.884,
+  "layers": 20,
+  "windowed": 16,
+  "other_ms": 0.119
+ },
+ "v11@16384": {
+  "step_ms": 10.772,
+  "attention_ms": 8.939,
+  "gemm_body_ms": 0.829,
+  "head_cdf_ms": 0.887,
+  "layers": 20,
+  "windowed": 16,
+  "other_ms": 0.116
+ },
+ "v11@32768": {
+  "step_ms": 17.257,
+  "attention_ms": 15.439,
+  "gemm_body_ms": 0.82,
+  "head_cdf_ms": 0.887,
+  "layers": 20,
+  "windowed": 16,
+  "other_ms": 0.112
+ }
+}

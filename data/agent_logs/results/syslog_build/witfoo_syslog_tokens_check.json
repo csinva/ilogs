@@ -1,0 +1,12 @@
+{
+ "source": "witfoo_syslog",
+ "docs_with_hit": 7014,
+ "matched_hashes": 94,
+ "rare_hashes": 0,
+ "docs_with_rare_hit": 0,
+ "docs_by_target": {
+  "heldout_syslog:otrf_security": 5820,
+  "heldout_syslog:cowrie_honeypot": 1137,
+  "heldout_syslog:attackmate_robotdog": 57
+ }
+}

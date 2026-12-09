@@ -1,0 +1,17 @@
+{
+ "source": "witfoo_syslog",
+ "docs_before": 155304,
+ "docs_after": 155190,
+ "dropped": 114,
+ "docs_with_any_hit": 7128,
+ "matched_hashes": 111,
+ "rare_hashes": 17,
+ "boilerplate_hashes": 94,
+ "dropped_by_target": {
+  "heldout_syslog:attackmate_robotdog": 57,
+  "heldout_syslog:otrf_security": 36,
+  "heldout_syslog:cowrie_honeypot": 12,
+  "heldout_syslog:elastic_examples_logs": 9
+ },
+ "rule": "drop a document with a matched hash found in <= 20 documents of the source"
+}

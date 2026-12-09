@@ -1,0 +1,83 @@
+{
+ "set": "clp_logs",
+ "sources": [
+  "clp_cockroachdb",
+  "clp_elasticsearch",
+  "clp_spark_events",
+  "clp_hive",
+  "clp_postgresql",
+  "clp_hadoop_part1"
+ ],
+ "docs": 16,
+ "bytes": 1084909340,
+ "read_s": 20.0,
+ "tokenize": {
+  "tokens": 484085710,
+  "bytes_per_token": 2.241,
+  "seconds": 77.9,
+  "mb_s": 13.9,
+  "threads": 176
+ },
+ "vocab": {
+  "distinct": 6678,
+  "of": 110760,
+  "cover99": 671,
+  "cover999": 1402,
+  "per_64mb_median": 2679,
+  "per_64mb_max": 4660,
+  "singletons": 815
+ },
+ "merges": {
+  "rounds": {
+   "1024": {
+    "tokens": 254519871,
+    "saved": 0.4742
+   },
+   "2048": {
+    "tokens": 170071239,
+    "saved": 0.6487
+   },
+   "4096": {
+    "tokens": 118543979,
+    "saved": 0.7551
+   },
+   "8192": {
+    "tokens": 84955896,
+    "saved": 0.8245
+   },
+   "16384": {
+    "tokens": 61450606,
+    "saved": 0.8731
+   },
+   "32768": {
+    "tokens": 47024504,
+    "saved": 0.9029
+   }
+  },
+  "seconds": 408.2,
+  "note": "ids freed by pruning: 151,936 - 110,760 = 41,176; a 32K-id list costs 256 KB of header per GB"
+ },
+ "dedup": {
+  "min_line": 48,
+  "within_session": 0.0,
+  "anywhere_gb": 0.0,
+  "long_line_bytes": 0.9988
+ },
+ "copy": {
+  "16": {
+   "anywhere_gb": 0.8008,
+   "within_8k": 0.6303,
+   "within_32k": 0.6918
+  },
+  "32": {
+   "anywhere_gb": 0.6218,
+   "within_8k": 0.4433,
+   "within_32k": 0.5163
+  }
+ },
+ "spans": {
+  "bytes_share": 0.1776,
+  "est_token_share": 0.2721,
+  "bytes_per_token_in_spans": 1.46
+ }
+}

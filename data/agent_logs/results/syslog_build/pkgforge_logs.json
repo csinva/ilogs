@@ -1,0 +1,12 @@
+{
+ "source": "pkgforge_logs",
+ "docs_before": 2866,
+ "docs_after": 2866,
+ "dropped": 0,
+ "docs_with_any_hit": 1327,
+ "matched_hashes": 13,
+ "rare_hashes": 0,
+ "boilerplate_hashes": 13,
+ "dropped_by_target": {},
+ "rule": "drop a document with a matched hash found in <= 20 documents of the source"
+}

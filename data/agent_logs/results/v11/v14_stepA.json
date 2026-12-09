@@ -1,0 +1,1377 @@
+{
+ "note": "intfmt, every 5th packed row, v12 (v12_intqat/merged); % against the reference on the same rows, [8K main view, 32K by-position view]; zz14_v11p1: v11 float (fa4, all rows) with the pruned vocabulary p1, no heal, vs v11 float",
+ "variants": {
+  "zz14_ads": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     6.63,
+     4.33
+    ],
+    "heldout_syslog": [
+     5.03,
+     3.98
+    ],
+    "heldout_code": [
+     9.97,
+     9.49
+    ],
+    "heldout_json": [
+     4.14,
+     3.9
+    ],
+    "fineweb_val": [
+     6.7,
+     6.92
+    ],
+    "heldout_code2": [
+     10.45,
+     9.47
+    ],
+    "multiling_val": [
+     23.84,
+     24.65
+    ],
+    "zbench_enwik8": [
+     8.65,
+     11.49
+    ],
+    "zbench_pairlogs_long": [
+     8.93,
+     9.2
+    ]
+   }
+  },
+  "zz14_alls": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     7.26,
+     4.86
+    ],
+    "heldout_syslog": [
+     5.37,
+     4.26
+    ],
+    "heldout_code": [
+     10.85,
+     10.31
+    ],
+    "heldout_json": [
+     4.41,
+     4.17
+    ],
+    "fineweb_val": [
+     7.29,
+     7.53
+    ],
+    "heldout_code2": [
+     11.28,
+     10.41
+    ],
+    "multiling_val": [
+     24.62,
+     25.41
+    ],
+    "zbench_enwik8": [
+     9.18,
+     12.24
+    ],
+    "zbench_pairlogs_long": [
+     9.53,
+     10.01
+    ]
+   }
+  },
+  "zz14_cdf": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.01,
+     0.01
+    ],
+    "heldout_syslog": [
+     0.04,
+     0.03
+    ],
+    "heldout_code": [
+     0.03,
+     0.02
+    ],
+    "heldout_json": [
+     0.02,
+     0.02
+    ],
+    "fineweb_val": [
+     0.01,
+     0.01
+    ],
+    "heldout_code2": [
+     0.02,
+     0.03
+    ],
+    "multiling_val": [
+     0.01,
+     0.01
+    ],
+    "zbench_enwik8": [
+     0.01,
+     0.02
+    ],
+    "zbench_pairlogs_long": [
+     0.01,
+     0.03
+    ]
+   }
+  },
+  "zz14_cdfm24": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     588.42,
+     564.41
+    ],
+    "heldout_syslog": [
+     851.14,
+     812.02
+    ],
+    "heldout_code": [
+     688.58,
+     665.41
+    ],
+    "heldout_json": [
+     585.16,
+     578.49
+    ],
+    "fineweb_val": [
+     420.33,
+     423.13
+    ],
+    "heldout_code2": [
+     704.63,
+     794.01
+    ],
+    "multiling_val": [
+     706.12,
+     692.35
+    ],
+    "zbench_enwik8": [
+     483.92,
+     541.69
+    ],
+    "zbench_pairlogs_long": [
+     693.47,
+     702.2
+    ]
+   }
+  },
+  "zz14_cdfm31": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     125.85,
+     133.29
+    ],
+    "heldout_syslog": [
+     305.43,
+     312.77
+    ],
+    "heldout_code": [
+     97.12,
+     90.65
+    ],
+    "heldout_json": [
+     211.29,
+     227.96
+    ],
+    "fineweb_val": [
+     80.53,
+     83.59
+    ],
+    "heldout_code2": [
+     116.58,
+     113.79
+    ],
+    "multiling_val": [
+     314.78,
+     309.51
+    ],
+    "zbench_enwik8": [
+     99.0,
+     111.19
+    ],
+    "zbench_pairlogs_long": [
+     175.45,
+     166.17
+    ]
+   }
+  },
+  "zz14_gk4": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     5.63,
+     5.82
+    ],
+    "heldout_syslog": [
+     3.48,
+     3.31
+    ],
+    "heldout_code": [
+     6.67,
+     6.06
+    ],
+    "heldout_json": [
+     3.28,
+     2.91
+    ],
+    "fineweb_val": [
+     4.05,
+     4.21
+    ],
+    "heldout_code2": [
+     7.91,
+     6.56
+    ],
+    "multiling_val": [
+     6.39,
+     7.32
+    ],
+    "zbench_enwik8": [
+     4.63,
+     5.45
+    ],
+    "zbench_pairlogs_long": [
+     6.04,
+     6.13
+    ]
+   }
+  },
+  "zz14_gl0": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.5,
+     4.09
+    ],
+    "heldout_syslog": [
+     0.42,
+     1.8
+    ],
+    "heldout_code": [
+     0.29,
+     1.71
+    ],
+    "heldout_json": [
+     0.45,
+     1.08
+    ],
+    "fineweb_val": [
+     0.04,
+     0.36
+    ],
+    "heldout_code2": [
+     0.16,
+     1.22
+    ],
+    "multiling_val": [
+     0.03,
+     0.06
+    ],
+    "zbench_enwik8": [
+     0.14,
+     0.91
+    ],
+    "zbench_pairlogs_long": [
+     0.48,
+     3.16
+    ]
+   }
+  },
+  "zz14_gl1": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.72,
+     4.42
+    ],
+    "heldout_syslog": [
+     1.15,
+     2.46
+    ],
+    "heldout_code": [
+     0.64,
+     1.02
+    ],
+    "heldout_json": [
+     0.74,
+     1.66
+    ],
+    "fineweb_val": [
+     0.07,
+     0.28
+    ],
+    "heldout_code2": [
+     0.31,
+     0.62
+    ],
+    "multiling_val": [
+     0.2,
+     0.13
+    ],
+    "zbench_enwik8": [
+     0.18,
+     0.39
+    ],
+    "zbench_pairlogs_long": [
+     0.8,
+     2.17
+    ]
+   }
+  },
+  "zz14_gl2": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     1.32,
+     4.56
+    ],
+    "heldout_syslog": [
+     1.25,
+     2.15
+    ],
+    "heldout_code": [
+     1.04,
+     1.65
+    ],
+    "heldout_json": [
+     0.87,
+     1.23
+    ],
+    "fineweb_val": [
+     0.13,
+     0.66
+    ],
+    "heldout_code2": [
+     0.34,
+     0.92
+    ],
+    "multiling_val": [
+     0.33,
+     0.12
+    ],
+    "zbench_enwik8": [
+     0.25,
+     0.74
+    ],
+    "zbench_pairlogs_long": [
+     1.47,
+     4.2
+    ]
+   }
+  },
+  "zz14_gl3": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     8.69,
+     22.04
+    ],
+    "heldout_syslog": [
+     9.67,
+     17.47
+    ],
+    "heldout_code": [
+     6.75,
+     9.21
+    ],
+    "heldout_json": [
+     6.56,
+     6.78
+    ],
+    "fineweb_val": [
+     0.54,
+     3.46
+    ],
+    "heldout_code2": [
+     2.21,
+     4.88
+    ],
+    "multiling_val": [
+     1.81,
+     0.83
+    ],
+    "zbench_enwik8": [
+     1.13,
+     3.83
+    ],
+    "zbench_pairlogs_long": [
+     8.57,
+     23.84
+    ]
+   }
+  },
+  "zz14_gw8k": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.0,
+     5.62
+    ],
+    "heldout_syslog": [
+     0.0,
+     2.36
+    ],
+    "heldout_code": [
+     0.0,
+     0.93
+    ],
+    "heldout_json": [
+     0.0,
+     1.27
+    ],
+    "fineweb_val": [
+     0.0,
+     0.43
+    ],
+    "heldout_code2": [
+     0.0,
+     0.21
+    ],
+    "multiling_val": [
+     0.0,
+     0.05
+    ],
+    "zbench_enwik8": [
+     0.0,
+     0.5
+    ],
+    "zbench_pairlogs_long": [
+     0.0,
+     4.4
+    ]
+   }
+  },
+  "zz14_head": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.18,
+     0.14
+    ],
+    "heldout_syslog": [
+     0.1,
+     0.1
+    ],
+    "heldout_code": [
+     0.25,
+     0.2
+    ],
+    "heldout_json": [
+     0.14,
+     0.13
+    ],
+    "fineweb_val": [
+     0.25,
+     0.19
+    ],
+    "heldout_code2": [
+     0.15,
+     0.16
+    ],
+    "multiling_val": [
+     0.2,
+     0.14
+    ],
+    "zbench_enwik8": [
+     0.19,
+     0.18
+    ],
+    "zbench_pairlogs_long": [
+     0.13,
+     0.14
+    ]
+   }
+  },
+  "zz14_p7b": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     -0.02,
+     0.0
+    ],
+    "heldout_syslog": [
+     0.0,
+     0.01
+    ],
+    "heldout_code": [
+     -0.03,
+     0.04
+    ],
+    "heldout_json": [
+     -0.01,
+     0.01
+    ],
+    "fineweb_val": [
+     -0.0,
+     0.01
+    ],
+    "heldout_code2": [
+     0.03,
+     -0.06
+    ],
+    "multiling_val": [
+     0.03,
+     0.01
+    ],
+    "zbench_enwik8": [
+     0.03,
+     0.0
+    ],
+    "zbench_pairlogs_long": [
+     -0.03,
+     -0.06
+    ]
+   }
+  },
+  "zz14_p7d": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.04,
+     0.05
+    ],
+    "heldout_syslog": [
+     0.02,
+     0.02
+    ],
+    "heldout_code": [
+     0.06,
+     0.06
+    ],
+    "heldout_json": [
+     0.03,
+     0.03
+    ],
+    "fineweb_val": [
+     0.03,
+     0.03
+    ],
+    "heldout_code2": [
+     0.11,
+     0.01
+    ],
+    "multiling_val": [
+     0.09,
+     0.04
+    ],
+    "zbench_enwik8": [
+     0.09,
+     0.08
+    ],
+    "zbench_pairlogs_long": [
+     0.03,
+     0.06
+    ]
+   }
+  },
+  "zz14_p7r": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.22,
+     0.21
+    ],
+    "heldout_syslog": [
+     0.14,
+     0.14
+    ],
+    "heldout_code": [
+     0.32,
+     0.4
+    ],
+    "heldout_json": [
+     0.1,
+     0.16
+    ],
+    "fineweb_val": [
+     0.14,
+     0.16
+    ],
+    "heldout_code2": [
+     0.31,
+     0.32
+    ],
+    "multiling_val": [
+     0.24,
+     0.14
+    ],
+    "zbench_enwik8": [
+     0.18,
+     0.26
+    ],
+    "zbench_pairlogs_long": [
+     0.26,
+     0.34
+    ]
+   }
+  },
+  "zz14_qc8": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     1.27,
+     1.06
+    ],
+    "heldout_syslog": [
+     0.95,
+     0.98
+    ],
+    "heldout_code": [
+     1.53,
+     1.67
+    ],
+    "heldout_json": [
+     0.58,
+     0.55
+    ],
+    "fineweb_val": [
+     0.95,
+     0.97
+    ],
+    "heldout_code2": [
+     1.6,
+     1.71
+    ],
+    "multiling_val": [
+     1.54,
+     1.54
+    ],
+    "zbench_enwik8": [
+     1.14,
+     1.4
+    ],
+    "zbench_pairlogs_long": [
+     1.53,
+     1.7
+    ]
+   }
+  },
+  "zz14_qr8": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.06,
+     0.05
+    ],
+    "heldout_syslog": [
+     0.02,
+     0.02
+    ],
+    "heldout_code": [
+     -0.01,
+     0.09
+    ],
+    "heldout_json": [
+     0.03,
+     0.03
+    ],
+    "fineweb_val": [
+     0.08,
+     0.05
+    ],
+    "heldout_code2": [
+     0.1,
+     0.04
+    ],
+    "multiling_val": [
+     0.12,
+     0.06
+    ],
+    "zbench_enwik8": [
+     0.11,
+     0.14
+    ],
+    "zbench_pairlogs_long": [
+     0.06,
+     0.06
+    ]
+   }
+  },
+  "zz14_v11p1": {
+   "ref": "zz14_v11",
+   "metric": "bits per byte incl. copies",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.05,
+     0.04
+    ],
+    "heldout_syslog": [
+     0.03,
+     0.02
+    ],
+    "heldout_code": [
+     0.02,
+     0.02
+    ],
+    "heldout_json": [
+     0.01,
+     0.01
+    ],
+    "fineweb_val": [
+     0.02,
+     0.02
+    ],
+    "heldout_code2": [
+     0.1,
+     0.35
+    ],
+    "multiling_val": [
+     28.44,
+     27.77
+    ],
+    "zbench_enwik8": [
+     -0.0,
+     -0.0
+    ],
+    "zbench_pairlogs_long": [
+     0.05,
+     0.03
+    ]
+   }
+  },
+  "zz14_v11p1nopad": {
+   "ref": "zz14_v11",
+   "metric": "bits per byte incl. copies",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.05,
+     0.04
+    ],
+    "heldout_syslog": [
+     0.03,
+     0.02
+    ],
+    "heldout_code": [
+     0.02,
+     0.02
+    ],
+    "heldout_json": [
+     0.01,
+     0.01
+    ],
+    "fineweb_val": [
+     0.02,
+     0.02
+    ],
+    "heldout_code2": [
+     0.1,
+     0.35
+    ],
+    "multiling_val": [
+     28.44,
+     27.77
+    ],
+    "zbench_enwik8": [
+     -0.0,
+     -0.0
+    ],
+    "zbench_pairlogs_long": [
+     0.05,
+     0.03
+    ]
+   }
+  },
+  "zz14h_a": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     359.13,
+     -8.68
+    ],
+    "heldout_syslog": [
+     300.28,
+     -5.71
+    ],
+    "heldout_code": [
+     301.87,
+     -9.27
+    ],
+    "heldout_json": [
+     293.64,
+     1.67
+    ],
+    "fineweb_val": [
+     389.38,
+     3.55
+    ],
+    "heldout_code2": [
+     281.16,
+     -4.74
+    ],
+    "multiling_val": [
+     407.73,
+     6.71
+    ],
+    "zbench_enwik8": [
+     331.34,
+     5.87
+    ],
+    "zbench_pairlogs_long": [
+     373.86,
+     -6.67
+    ]
+   }
+  },
+  "zz14h_all": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     361.7,
+     -8.26
+    ],
+    "heldout_syslog": [
+     301.63,
+     -5.38
+    ],
+    "heldout_code": [
+     304.97,
+     -8.57
+    ],
+    "heldout_json": [
+     294.84,
+     2.0
+    ],
+    "fineweb_val": [
+     392.05,
+     4.12
+    ],
+    "heldout_code2": [
+     284.33,
+     -3.94
+    ],
+    "multiling_val": [
+     412.11,
+     7.65
+    ],
+    "zbench_enwik8": [
+     334.22,
+     6.59
+    ],
+    "zbench_pairlogs_long": [
+     376.54,
+     -6.09
+    ]
+   }
+  },
+  "zz14h_base": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     359.16,
+     -8.69
+    ],
+    "heldout_syslog": [
+     300.26,
+     -5.74
+    ],
+    "heldout_code": [
+     301.72,
+     -9.31
+    ],
+    "heldout_json": [
+     293.63,
+     1.63
+    ],
+    "fineweb_val": [
+     389.17,
+     3.51
+    ],
+    "heldout_code2": [
+     281.07,
+     -4.75
+    ],
+    "multiling_val": [
+     407.44,
+     6.65
+    ],
+    "zbench_enwik8": [
+     331.22,
+     5.83
+    ],
+    "zbench_pairlogs_long": [
+     373.74,
+     -6.7
+    ]
+   }
+  },
+  "zz14h_head": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     359.9,
+     -8.54
+    ],
+    "heldout_syslog": [
+     300.49,
+     -5.67
+    ],
+    "heldout_code": [
+     302.7,
+     -9.1
+    ],
+    "heldout_json": [
+     293.88,
+     1.73
+    ],
+    "fineweb_val": [
+     390.23,
+     3.74
+    ],
+    "heldout_code2": [
+     281.84,
+     -4.58
+    ],
+    "multiling_val": [
+     408.15,
+     6.78
+    ],
+    "zbench_enwik8": [
+     331.84,
+     5.98
+    ],
+    "zbench_pairlogs_long": [
+     374.32,
+     -6.54
+    ]
+   }
+  },
+  "zz14h_n": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     360.53,
+     -8.44
+    ],
+    "heldout_syslog": [
+     301.27,
+     -5.49
+    ],
+    "heldout_code": [
+     303.68,
+     -8.87
+    ],
+    "heldout_json": [
+     294.39,
+     1.86
+    ],
+    "fineweb_val": [
+     390.77,
+     3.83
+    ],
+    "heldout_code2": [
+     283.4,
+     -4.22
+    ],
+    "multiling_val": [
+     410.79,
+     7.36
+    ],
+    "zbench_enwik8": [
+     332.97,
+     6.3
+    ],
+    "zbench_pairlogs_long": [
+     375.53,
+     -6.3
+    ]
+   }
+  },
+  "zz14h_p1v12": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     359.1,
+     -8.61
+    ],
+    "heldout_syslog": [
+     300.36,
+     -5.68
+    ],
+    "heldout_code": [
+     301.58,
+     -9.31
+    ],
+    "heldout_json": [
+     293.42,
+     1.6
+    ],
+    "fineweb_val": [
+     389.13,
+     3.51
+    ],
+    "heldout_code2": [
+     280.99,
+     -4.7
+    ],
+    "multiling_val": [
+     461.59,
+     17.79
+    ],
+    "zbench_enwik8": [
+     331.11,
+     5.83
+    ],
+    "zbench_pairlogs_long": [
+     373.78,
+     -6.67
+    ]
+   }
+  },
+  "zz14h_q8": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     359.33,
+     -8.64
+    ],
+    "heldout_syslog": [
+     300.35,
+     -5.72
+    ],
+    "heldout_code": [
+     302.17,
+     -9.22
+    ],
+    "heldout_json": [
+     293.65,
+     1.64
+    ],
+    "fineweb_val": [
+     389.49,
+     3.57
+    ],
+    "heldout_code2": [
+     281.39,
+     -4.65
+    ],
+    "multiling_val": [
+     407.78,
+     6.72
+    ],
+    "zbench_enwik8": [
+     331.43,
+     5.92
+    ],
+    "zbench_pairlogs_long": [
+     374.03,
+     -6.61
+    ]
+   }
+  },
+  "zz14h_v12": {
+   "ref": "zz14_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     358.95,
+     -8.64
+    ],
+    "heldout_syslog": [
+     300.26,
+     -5.71
+    ],
+    "heldout_code": [
+     301.52,
+     -9.32
+    ],
+    "heldout_json": [
+     293.37,
+     1.59
+    ],
+    "fineweb_val": [
+     389.03,
+     3.49
+    ],
+    "heldout_code2": [
+     281.15,
+     -4.92
+    ],
+    "multiling_val": [
+     393.12,
+     3.97
+    ],
+    "zbench_enwik8": [
+     331.12,
+     5.83
+    ],
+    "zbench_pairlogs_long": [
+     373.63,
+     -6.69
+    ]
+   }
+  },
+  "zz14m_allm": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     33.47,
+     null
+    ],
+    "heldout_syslog": [
+     22.4,
+     null
+    ],
+    "heldout_code": [
+     47.02,
+     null
+    ],
+    "heldout_json": [
+     17.25,
+     null
+    ],
+    "fineweb_val": [
+     26.15,
+     null
+    ],
+    "heldout_code2": [
+     46.32,
+     null
+    ],
+    "multiling_val": [
+     52.6,
+     null
+    ]
+   }
+  },
+  "zz14m_alls": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     7.26,
+     null
+    ],
+    "heldout_syslog": [
+     5.37,
+     null
+    ],
+    "heldout_code": [
+     10.85,
+     null
+    ],
+    "heldout_json": [
+     4.41,
+     null
+    ],
+    "fineweb_val": [
+     7.29,
+     null
+    ],
+    "heldout_code2": [
+     11.28,
+     null
+    ],
+    "multiling_val": [
+     24.62,
+     null
+    ]
+   }
+  },
+  "zz14m_as": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.04,
+     null
+    ],
+    "heldout_syslog": [
+     0.05,
+     null
+    ],
+    "heldout_code": [
+     0.01,
+     null
+    ],
+    "heldout_json": [
+     0.01,
+     null
+    ],
+    "fineweb_val": [
+     0.04,
+     null
+    ],
+    "heldout_code2": [
+     0.01,
+     null
+    ],
+    "multiling_val": [
+     0.1,
+     null
+    ]
+   }
+  },
+  "zz14m_ds": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     6.62,
+     null
+    ],
+    "heldout_syslog": [
+     4.99,
+     null
+    ],
+    "heldout_code": [
+     9.86,
+     null
+    ],
+    "heldout_json": [
+     4.11,
+     null
+    ],
+    "fineweb_val": [
+     6.7,
+     null
+    ],
+    "heldout_code2": [
+     10.36,
+     null
+    ],
+    "multiling_val": [
+     23.93,
+     null
+    ]
+   }
+  },
+  "zz14m_e8": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.0,
+     null
+    ],
+    "heldout_syslog": [
+     0.04,
+     null
+    ],
+    "heldout_code": [
+     0.04,
+     null
+    ],
+    "heldout_json": [
+     0.02,
+     null
+    ],
+    "fineweb_val": [
+     0.05,
+     null
+    ],
+    "heldout_code2": [
+     -0.01,
+     null
+    ],
+    "multiling_val": [
+     0.06,
+     null
+    ]
+   }
+  },
+  "zz14m_hx8": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.16,
+     null
+    ],
+    "heldout_syslog": [
+     0.06,
+     null
+    ],
+    "heldout_code": [
+     0.18,
+     null
+    ],
+    "heldout_json": [
+     0.11,
+     null
+    ],
+    "fineweb_val": [
+     0.2,
+     null
+    ],
+    "heldout_code2": [
+     0.17,
+     null
+    ],
+    "multiling_val": [
+     0.16,
+     null
+    ]
+   }
+  },
+  "zz14m_xs": {
+   "ref": "zz14m_full",
+   "metric": "bits per token",
+   "pct_8k_32k": {
+    "heldout_agent": [
+     0.5,
+     null
+    ],
+    "heldout_syslog": [
+     0.29,
+     null
+    ],
+    "heldout_code": [
+     0.54,
+     null
+    ],
+    "heldout_json": [
+     0.29,
+     null
+    ],
+    "fineweb_val": [
+     0.49,
+     null
+    ],
+    "heldout_code2": [
+     0.77,
+     null
+    ],
+    "multiling_val": [
+     0.7,
+     null
+    ]
+   }
+  }
+ }
+}

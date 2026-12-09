@@ -23,6 +23,9 @@ LC=/data/chandan.singh/misc/ilogs; PY=$LC/.venv/bin/python
 export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor \
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false TRITON_DEFAULT_FP_FUSION=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
        TORCHINDUCTOR_COMPILE_THREADS=1
+# PRIVATE_CACHE=1: this job compiles into its own inductor / triton cache directories (parallel jobs writing the shared NFS
+# cache at once died with "OSError: Stale file handle", 2026-12-08). Costs one cold compile per job.
+[ "${PRIVATE_CACHE:-0}" = 1 ] && { export TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor/job_$SLURM_JOB_ID TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton/job_$SLURM_JOB_ID; mkdir -p $TORCHINDUCTOR_CACHE_DIR $TRITON_CACHE_DIR; }
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
 PILOT=/data20/chandan.singh/runs/lp03_ft/pilot_2656665/merged
 MODEL=${MODEL:-$PILOT}; TEACHER=${TEACHER:-$PILOT}
@@ -33,8 +36,8 @@ TARGS=""; [ "$TEACHER" != none ] && TARGS="--teacher $TEACHER --kd-alpha ${KD_AL
 ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts ${CUTS:-0}"
 [ -n "${SOURCES:-}" ] && ZARGS="$ZARGS --sources $SOURCES"   # default: every catalog source in the token root (plus catalog.GENERAL)
 [ -n "${GENERAL:-}" ] && ZARGS="$ZARGS --general $GENERAL"   # which of the sources are general text (own rows, GEN_TEACHER, GEN_SHARE)
-[ -n "${DATA_CACHE:-}" ] && ZARGS="$ZARGS --data-cache $DATA_CACHE"   # reuse the selected units of an identical data spec (saves the 15 min corpus load)
-[ "${DATA_CACHE_ONLY:-0}" = 1 ] && ZARGS="$ZARGS --data-cache-only"   # build that entry and exit, CPU-only: sbatch --gres=gpu:0 --cpus-per-task=16
+[ -n "${DATA_CACHE:-}" ] && ZARGS="$ZARGS --data-cache $DATA_CACHE"   # reuse the selected units of an identical data spec (saves the 2-3 min corpus load; 15 min before 2026-12-08)
+[ "${DATA_CACHE_ONLY:-0}" = 1 ] && ZARGS="$ZARGS --data-cache-only"   # build that entry and exit, CPU-only: sbatch --gres=gpu:0 --cpus-per-task=32 (threaded load, ILOGS_DATA_PROCS; 2 min for mix v3, 64 CPUs no faster)
 [ "${CAP_UNITS:-0}" = 1 ] && ZARGS="$ZARGS --cap-units"   # CAPS count units, not whole docs (exact domain shares; mix.py sets it)
 [ -n "${TOKONLY:-}" ] && ZARGS="$ZARGS --tokonly-sources $TOKONLY"   # sources read from tokens/qwen3_min_tokonly (mix.py prints all four lists)
 [ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position

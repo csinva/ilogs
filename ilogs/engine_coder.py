@@ -13,12 +13,15 @@ import numpy as np
 import torch
 
 from . import dedup as dedup_mod
+from . import hoist as hoist_mod
 from . import gpu_range
 from . import vllm_coder as vc
 from .engine import BN_ATT, Qwen3Engine, layer_windows, ring_sizes, tiles_for, QPT
 from .vllm_coder import MAGIC, _varint, _read_varint
 
 ENGINE = "ilogs-engine-0"
+ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
+ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
 
 
@@ -35,7 +38,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, **unused):
+                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -64,12 +67,16 @@ class EngineCoder(vc.VllmCoder):
         lens = [BN_ATT + r if r else self.max_len for r in ring_sizes(win, self.ring_rows, self.max_len)]
         hd = cfg["num_key_value_heads"] * cfg["head_dim"]
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
+        if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
+            per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // (per_pos * sum(lens)))))
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
             from . import engine_intv2_coder as _IC
-            self.eng = _IC.IntV2Engine(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                                       windows=windows, ring_rows=self.ring_rows)
+            from . import engine_intv3 as _I3
+            _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
+            self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
+                          windows=windows, ring_rows=self.ring_rows)
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -93,7 +100,12 @@ class EngineCoder(vc.VllmCoder):
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if int_model:
-            self.config["int"] = "v2:" + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+            self.config["int"] = ("v3:" if self.eng.__class__.__name__ == "IntV3Engine" else "v2:") + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
+            if portable:  # v13: integer files decode on any device, so the fingerprint names the weights, not the GPU / engine
+                import hashlib as _hl
+                with open(int_model, "rb") as f:
+                    self.config["int_sha"] = _hl.file_digest(f, "sha256").hexdigest()[:16]
+                del self.config["gpu"], self.config["engine"]
         elif kv != "bf16":
             self.config["kv"] = kv
         if self.vocab:
@@ -125,6 +137,44 @@ class EngineCoder(vc.VllmCoder):
         self.stats = {}
 
     # ------------------------------------------------------------ zip
+    def compress_many(self, texts):
+        """v17: inputs of more than 2 groups (ZIP_GROUP characters each, in order) are zipped group by group, and a worker
+        thread hoists and tokenizes group k + 1 (the Rust tokenizer runs without the GIL) while the GPU zips group k. Each
+        input's container does not depend on the batch it was zipped in (exact integer engine), so the bytes are the same."""
+        if not ZIP_PIPE or sum(map(len, texts)) < 2 * ZIP_GROUP:
+            return super().compress_many(texts)
+        from concurrent.futures import ThreadPoolExecutor
+        groups, cur, n = [], [], 0
+        for t in texts:
+            cur.append(t); n += len(t)
+            if n >= ZIP_GROUP:
+                groups.append(cur); cur, n = [], 0
+        if cur:
+            groups.append(cur)
+
+        def prep(g):
+            if not self.hoist:
+                return self.encode_texts(g), None
+            hs = [hoist_mod.hoist(t, self.hoist) for t in g]
+            return self.encode_texts([o for o, _ in hs]), [f for _, f in hs]
+
+        out, segc, gpu, hstat = [], [], 0.0, dict(hoisted=0, inputs=0, tokens=0)
+        with ThreadPoolExecutor(1) as ex:
+            fut = ex.submit(prep, groups[0])
+            for k in range(len(groups)):
+                ids, flags = fut.result()
+                if k + 1 < len(groups):
+                    fut = ex.submit(prep, groups[k + 1])
+                if flags is not None:
+                    self._hflags = flags
+                    hstat["hoisted"] += sum(flags); hstat["inputs"] += len(flags); hstat["tokens"] += sum(map(len, ids))
+                out += self.compress_tokens_many(ids)
+                segc += self.seg_counts; gpu += self.stats.get("zip_gpu_s", 0.0)
+        self.seg_counts = segc; self.stats["zip_gpu_s"] = gpu; self.stats["zip_groups"] = len(groups)
+        if self.hoist:
+            self.hoist_stats = hstat
+        return out
+
     def compress_tokens_many(self, token_lists):
         heads = [MAGIC + self.fp + _varint(len(t)) for t in token_lists]
         if self.hoist:
@@ -391,7 +441,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
-        lg = torch.empty(R * E, eng.V, dtype=torch.bfloat16, device=dev)
+        lg = torch.empty(R * E, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
         jj = torch.arange(E, device=dev)
         hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none
@@ -424,7 +474,8 @@ class EngineCoder(vc.VllmCoder):
             cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()  # accepted drafts, live slot-steps
             ok2 = ok & (g.n[sc] < g.count[sc])
             w, p = g.window(sc)
-            tokens, lo, hi = vc.decode_rows_block(lg[start + acc], w, p)
+            sel = getattr(vc, "decode_rows_sel", None)  # int-v2: no copy of the rows, the prefix of the bounds call reused
+            tokens, lo, hi = sel(lg, start + acc, w, p) if sel is not None else vc.decode_rows_block(lg[start + acc], w, p)
             g.narrow(sc, ok2, lo, hi)
             forced = torch.where(jj[None] < acc[:, None], dnext.view(R, E), tokens[:, None])  # [R, E]
             keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
@@ -442,11 +493,20 @@ class EngineCoder(vc.VllmCoder):
             step()
         torch.cuda.current_stream().wait_stream(sm)
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
+        with torch.cuda.graph(graph, pool=self._gpool()):
             step()
         self._graphs[key] = dict(graph=graph, step=step, row_slot=row_slot, tiles=tiles, lg=lg, drafts=drafts, hasd=hasd,
                                  start=start, jj=jj)
         return self._graphs[key]
+
+    def _gpool(self):
+        """v17: one memory pool for every captured step graph (as vLLM), so graphs of different row buckets and draft
+        counts reuse the same intermediate buffers (they never run concurrently); ILOGS_GPOOL=0: a private pool each."""
+        if os.environ.get("ILOGS_GPOOL", "1") != "1":
+            return None
+        if getattr(self, "_pool", None) is None:
+            self._pool = torch.cuda.graph_pool_handle()
+        return self._pool
 
     def _bucket(self, n, cap=None):
         cap = cap or self.slots
@@ -471,7 +531,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(R, dtype=torch.int32, device=dev); tiles[2] = 1
-        lg = torch.empty(R, eng.V, dtype=torch.bfloat16, device=dev)
+        lg = torch.empty(R, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         maxp = self.max_len - 1
 
         def step():
@@ -501,7 +561,7 @@ class EngineCoder(vc.VllmCoder):
             step()
         torch.cuda.current_stream().wait_stream(sm)
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
+        with torch.cuda.graph(graph, pool=self._gpool()):
             step()
         # keep the step's buffers alive: the graph reads and writes tiles and lg in place, and a freed buffer would be
         # handed to later allocations (the first graph runs read a row table copied into lg's old memory)

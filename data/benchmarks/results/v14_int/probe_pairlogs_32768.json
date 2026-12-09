@@ -1,0 +1,52 @@
+{
+ "part": "pairlogs",
+ "size": "1m",
+ "segment": 32768,
+ "bytes": 5961042,
+ "v13": {
+  "zip_s": 23.289268016815186,
+  "unzip_s": 151.77265191078186,
+  "ratio": 16.515097868096248,
+  "roundtrip": true,
+  "config": {
+   "model": "ilogs-lm-0.04h",
+   "segment": 32768,
+   "start": 151643,
+   "int": "v2:ilogs-int-v2-l20h",
+   "int_sha": "44b77e73b315b4f9",
+   "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+   "dedup": [
+    48,
+    192
+   ],
+   "copies": "cols",
+   "frame": 2,
+   "hoist": 1
+  },
+  "tokens": 630134,
+  "sha": "e5ff4b684e7247db"
+ },
+ "v14probe": {
+  "zip_s": 20.09381866455078,
+  "unzip_s": 143.81671714782715,
+  "ratio": 16.39292697347615,
+  "roundtrip": true,
+  "config": {
+   "model": "v14_p1_v12",
+   "segment": 32768,
+   "start": 110734,
+   "int": "v3:ilogs-int-v3-probe",
+   "int_sha": "f29da70d79b2a559",
+   "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+   "dedup": [
+    48,
+    192
+   ],
+   "copies": "cols",
+   "frame": 2,
+   "hoist": 1
+  },
+  "tokens": 630134,
+  "sha": "24f4b5ad45953894"
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "set": "swe_smith",
+ "sources": [
+  "swe_smith"
+ ],
+ "docs": 9411,
+ "bytes": 1073748395,
+ "read_s": 21.4,
+ "tokenize": {
+  "tokens": 337176526,
+  "bytes_per_token": 3.185,
+  "seconds": 88.2,
+  "mb_s": 12.2,
+  "threads": 176
+ },
+ "vocab": {
+  "distinct": 66518,
+  "of": 110760,
+  "cover99": 20165,
+  "cover999": 38925,
+  "per_64mb_median": 39734,
+  "per_64mb_max": 43131,
+  "singletons": 3560
+ },
+ "merges": {
+  "rounds": {
+   "1024": {
+    "tokens": 238008922,
+    "saved": 0.2941
+   },
+   "2048": {
+    "tokens": 206490944,
+    "saved": 0.3876
+   },
+   "4096": {
+    "tokens": 185850861,
+    "saved": 0.4488
+   },
+   "8192": {
+    "tokens": 168366947,
+    "saved": 0.5007
+   },
+   "16384": {
+    "tokens": 152856889,
+    "saved": 0.5467
+   },
+   "32768": {
+    "tokens": 138363726,
+    "saved": 0.5896
+   }
+  },
+  "seconds": 352.7,
+  "note": "ids freed by pruning: 151,936 - 110,760 = 41,176; a 32K-id list costs 256 KB of header per GB"
+ },
+ "dedup": {
+  "min_line": 48,
+  "within_session": 0.0183,
+  "anywhere_gb": 0.2188,
+  "long_line_bytes": 0.9994
+ },
+ "copy": {
+  "16": {
+   "anywhere_gb": 0.5996,
+   "within_8k": 0.2193,
+   "within_32k": 0.2659
+  },
+  "32": {
+   "anywhere_gb": 0.5193,
+   "within_8k": 0.1528,
+   "within_32k": 0.1927
+  }
+ },
+ "spans": {
+  "bytes_share": 0.0556,
+  "est_token_share": 0.0752,
+  "bytes_per_token_in_spans": 2.35
+ }
+}

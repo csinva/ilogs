@@ -206,6 +206,76 @@ def hits(text):
     return h[e[i] == h].astype(np.int64).tolist()
 
 
+_S = None
+
+
+def syslog_eval():
+    """{target: sorted unique hashes} for the round 7 syslog build filter (build.syslog_xfilter): every eval_fp() file (report 01
+    eval files incl. Loghub Apache_2k / HDFS_2k / Linux_2k / OpenSSH_2k, heldout code, heldout_json), raw and minified, and the
+    43 frozen heldout_syslog documents (their tokens in tokens/qwen3_min_tokonly; heldout_sets.json). Cached in
+    ROOT/syslog_eval_fp.npz (rebuilt when a file size or the frozen document list changes)."""
+    global _S
+    if _S is not None:
+        return _S
+    import eval_overlap as E
+    from minify import minify
+    from ilogs.finetune.prepare import pieces
+    files = sorted(set(E.eval_files()) | set(EXTRA_EVAL))
+    docs = json.loads((HERE / "results" / "heldout_sets.json").read_text())["sets"]["heldout_syslog"]["docs"]
+    key = json.dumps([[(f, Path(f).stat().st_size) for f in files], [(d["source"], d["shard"], d["row"], d["sha1"]) for d in docs]])
+    cache = ROOT / "syslog_eval_fp.npz"
+    if cache.exists():
+        z = np.load(cache, allow_pickle=False)
+        if str(z["key"]) == key:
+            names = [str(n) for n in z["names"]]
+            _S = {n: z[f"t{i}"] for i, n in enumerate(names)}
+            return _S
+    out = {}
+    for f in files:
+        t = open(f, encoding="utf-8", errors="replace").read()
+        m = minify(t)[0]
+        out[f"eval:{Path(f).name}"] = np.unique(np.concatenate([token_fps(p) for p in pieces(t) + (pieces(m) if m != t else [])]
+                                                               or [np.zeros(0, np.uint64)]))
+    tok_root = ROOT / "tokens" / "qwen3_min_tokonly"
+    per = collections.defaultdict(list)
+    for d in docs:
+        base = tok_root / d["source"] / d["shard"]
+        dd = np.load(str(base) + ".docs.npy")
+        t = np.memmap(str(base) + ".bin", dtype=np.uint32, mode="r")
+        for r in dd[(dd["row"] == d["row"]) & (dd["sha1"] == d["sha1"])]:
+            per[d["source"]].append(E.fingerprints(np.asarray(t[r["offset"]:r["offset"] + r["ntok"]]))[1])
+    for src, v in per.items():
+        out[f"heldout_syslog:{src}"] = np.unique(np.concatenate(v))
+    names = sorted(out)
+    np.savez(cache, key=np.array(key), names=np.array(names), **{f"t{i}": out[n] for i, n in enumerate(names)})
+    print(f"syslog eval fingerprints: {len(files)} files, {len(per)} heldout_syslog sources, "
+          f"{sum(len(v) for v in out.values()):,} hashes", flush=True)
+    _S = out
+    return _S
+
+
+_SU = None
+
+
+def syslog_hits(text):
+    """Matched hashes of one document against syslog_eval() (list of int, usually empty)."""
+    global _SU
+    if _SU is None:
+        _SU = np.unique(np.concatenate(list(syslog_eval().values())))
+    h = text_fps(text)
+    i = np.minimum(np.searchsorted(_SU, h), len(_SU) - 1)
+    return h[_SU[i] == h].astype(np.int64).tolist()
+
+
+def syslog_targets():
+    """hash (int) -> [target names] of syslog_eval(), for reporting what a dropped document matched."""
+    out = collections.defaultdict(list)
+    for n, v in syslog_eval().items():
+        for h in v.astype(np.int64).tolist():
+            out[h].append(n)
+    return out
+
+
 # ---------------------------------------------------------------- per raw file drop counts (build handlers)
 def log_drops(src, rel, kept, drops, extra=None):
     d = LOGS / src

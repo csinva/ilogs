@@ -1,0 +1,935 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v12_intqat/merged",
+ "name": "zz14_gl1",
+ "layers": 20,
+ "kv_heads": 8,
+ "evaluated": "2026-12-08 11:25:04 ET",
+ "seconds": 2420,
+ "sets_file": "data/agent_logs/results/heldout_sets_ml.json",
+ "sets_sha1": "d2f8e1b51beb",
+ "sets": {
+  "heldout_agent": {
+   "bpb": 0.09503,
+   "bpb_copies": 0.10821,
+   "bits_per_token": 0.44131,
+   "tokens": 1417311,
+   "bytes": 6582136,
+   "copy_bytes": 10846,
+   "docs": 65,
+   "source_mean_bpb_copies": 0.24542,
+   "by_position": {
+    "S": 32768,
+    "bytes": 10505981,
+    "copy_bytes": 15525,
+    "tokens": 613970,
+    "docs": 65,
+    "bpb_copies": 0.14642,
+    "bits_per_token": 2.30323,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 3.17609,
+      "tokens": 11776
+     },
+     "512-1024": {
+      "bits_per_token": 2.66566,
+      "tokens": 11776
+     },
+     "1024-2048": {
+      "bits_per_token": 2.44977,
+      "tokens": 23552
+     },
+     "2048-4096": {
+      "bits_per_token": 2.35546,
+      "tokens": 44998
+     },
+     "4096-8192": {
+      "bits_per_token": 2.32635,
+      "tokens": 81920
+     },
+     "8192-16384": {
+      "bits_per_token": 2.13756,
+      "tokens": 159637
+     },
+     "16384-32768": {
+      "bits_per_token": 2.31823,
+      "tokens": 280311
+     }
+    }
+   },
+   "sources": {
+    "betterwright": {
+     "bpb": 0.06949,
+     "bpb_copies": 0.08339,
+     "bits_per_token": 0.29662,
+     "tokens": 141054,
+     "bytes": 602066,
+     "copy_bytes": 1046,
+     "docs": 5
+    },
+    "distdebug": {
+     "bpb": 0.06311,
+     "bpb_copies": 0.0783,
+     "bits_per_token": 0.36958,
+     "tokens": 120580,
+     "bytes": 706141,
+     "copy_bytes": 1341,
+     "docs": 3
+    },
+    "harvey_glm": {
+     "bpb": 0.14041,
+     "bpb_copies": 0.14041,
+     "bits_per_token": 0.65082,
+     "tokens": 151821,
+     "bytes": 703701,
+     "copy_bytes": 0,
+     "docs": 3
+    },
+    "openhands_feedback": {
+     "bpb": 0.04535,
+     "bpb_copies": 0.05708,
+     "bits_per_token": 0.22157,
+     "tokens": 150079,
+     "bytes": 733183,
+     "copy_bytes": 1075,
+     "docs": 7
+    },
+    "ranga_codex": {
+     "bpb": 0.82162,
+     "bpb_copies": 0.82162,
+     "bits_per_token": 1.46254,
+     "tokens": 143814,
+     "bytes": 256000,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "researcharena": {
+     "bpb": 0.09289,
+     "bpb_copies": 0.11442,
+     "bits_per_token": 0.363,
+     "tokens": 109334,
+     "bytes": 427263,
+     "copy_bytes": 1150,
+     "docs": 4
+    },
+    "swarmworld": {
+     "bpb": 1.33814,
+     "bpb_copies": 1.33814,
+     "bits_per_token": 3.93361,
+     "tokens": 3378,
+     "bytes": 9930,
+     "copy_bytes": 0,
+     "docs": 3
+    },
+    "swe_smith": {
+     "bpb": 0.06575,
+     "bpb_copies": 0.07404,
+     "bits_per_token": 0.29862,
+     "tokens": 145920,
+     "bytes": 662744,
+     "copy_bytes": 687,
+     "docs": 4
+    },
+    "tales_cc": {
+     "bpb": 0.02222,
+     "bpb_copies": 0.02405,
+     "bits_per_token": 0.08186,
+     "tokens": 155490,
+     "bytes": 572731,
+     "copy_bytes": 131,
+     "docs": 14
+    },
+    "tau2_results": {
+     "bpb": 0.01363,
+     "bpb_copies": 0.04185,
+     "bits_per_token": 0.26684,
+     "tokens": 39365,
+     "bytes": 770397,
+     "copy_bytes": 2717,
+     "docs": 4
+    },
+    "toucan": {
+     "bpb": 0.09005,
+     "bpb_copies": 0.09847,
+     "bits_per_token": 0.47901,
+     "tokens": 112661,
+     "bytes": 599295,
+     "copy_bytes": 631,
+     "docs": 13
+    },
+    "yasha_cc": {
+     "bpb": 0.04258,
+     "bpb_copies": 0.07329,
+     "bits_per_token": 0.15948,
+     "tokens": 143815,
+     "bytes": 538685,
+     "copy_bytes": 2068,
+     "docs": 4
+    }
+   }
+  },
+  "heldout_syslog": {
+   "bpb": 0.10286,
+   "bpb_copies": 0.16351,
+   "bits_per_token": 0.30708,
+   "tokens": 1825354,
+   "bytes": 5449561,
+   "copy_bytes": 41314,
+   "docs": 43,
+   "source_mean_bpb_copies": 0.16184,
+   "by_position": {
+    "S": 32768,
+    "bytes": 9409470,
+    "copy_bytes": 68216,
+    "tokens": 620899,
+    "docs": 43,
+    "bpb_copies": 0.12967,
+    "bits_per_token": 1.0861,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 2.26979,
+      "tokens": 13824
+     },
+     "512-1024": {
+      "bits_per_token": 1.37783,
+      "tokens": 13824
+     },
+     "1024-2048": {
+      "bits_per_token": 1.22121,
+      "tokens": 26758
+     },
+     "2048-4096": {
+      "bits_per_token": 1.15314,
+      "tokens": 44004
+     },
+     "4096-8192": {
+      "bits_per_token": 1.06907,
+      "tokens": 82402
+     },
+     "8192-16384": {
+      "bits_per_token": 1.0391,
+      "tokens": 155648
+     },
+     "16384-32768": {
+      "bits_per_token": 1.02195,
+      "tokens": 284439
+     }
+    }
+   },
+   "sources": {
+    "attackmate_robotdog": {
+     "bpb": 0.04855,
+     "bpb_copies": 0.13642,
+     "bits_per_token": 0.268,
+     "tokens": 92684,
+     "bytes": 511638,
+     "copy_bytes": 5620,
+     "docs": 2
+    },
+    "clp_hive": {
+     "bpb": 0.04441,
+     "bpb_copies": 0.07827,
+     "bits_per_token": 0.14457,
+     "tokens": 170571,
+     "bytes": 555245,
+     "copy_bytes": 2350,
+     "docs": 4
+    },
+    "clp_postgresql": {
+     "bpb": 0.01908,
+     "bpb_copies": 0.11243,
+     "bits_per_token": 0.13214,
+     "tokens": 110763,
+     "bytes": 767115,
+     "copy_bytes": 8951,
+     "docs": 3
+    },
+    "cowrie_honeypot": {
+     "bpb": 0.28256,
+     "bpb_copies": 0.33358,
+     "bits_per_token": 0.63806,
+     "tokens": 264380,
+     "bytes": 597013,
+     "copy_bytes": 3808,
+     "docs": 15
+    },
+    "elastic_examples_logs": {
+     "bpb": 0.07004,
+     "bpb_copies": 0.17832,
+     "bits_per_token": 0.24069,
+     "tokens": 265567,
+     "bytes": 912597,
+     "copy_bytes": 12352,
+     "docs": 5
+    },
+    "logdx_ci": {
+     "bpb": 0.09329,
+     "bpb_copies": 0.09772,
+     "bits_per_token": 0.17545,
+     "tokens": 332828,
+     "bytes": 625978,
+     "copy_bytes": 347,
+     "docs": 5
+    },
+    "nezha_rca": {
+     "bpb": 0.20901,
+     "bpb_copies": 0.25426,
+     "bits_per_token": 0.32881,
+     "tokens": 485556,
+     "bytes": 763881,
+     "copy_bytes": 4321,
+     "docs": 3
+    },
+    "otrf_security": {
+     "bpb": 0.06386,
+     "bpb_copies": 0.10369,
+     "bits_per_token": 0.44394,
+     "tokens": 103005,
+     "bytes": 716094,
+     "copy_bytes": 3565,
+     "docs": 6
+    }
+   }
+  },
+  "heldout_code": {
+   "bpb": 0.11388,
+   "bpb_copies": 0.11388,
+   "bits_per_token": 0.44799,
+   "tokens": 260257,
+   "bytes": 1023846,
+   "copy_bytes": 0,
+   "docs": 4,
+   "source_mean_bpb_copies": 0.11388,
+   "by_position": {
+    "S": 32768,
+    "bytes": 2047814,
+    "copy_bytes": 0,
+    "tokens": 125977,
+    "docs": 4,
+    "bpb_copies": 0.1156,
+    "bits_per_token": 1.87917,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 2.29096,
+      "tokens": 2560
+     },
+     "512-1024": {
+      "bits_per_token": 2.27891,
+      "tokens": 2560
+     },
+     "1024-2048": {
+      "bits_per_token": 2.12814,
+      "tokens": 5120
+     },
+     "2048-4096": {
+      "bits_per_token": 1.53283,
+      "tokens": 8801
+     },
+     "4096-8192": {
+      "bits_per_token": 1.95021,
+      "tokens": 16384
+     },
+     "8192-16384": {
+      "bits_per_token": 2.08536,
+      "tokens": 32768
+     },
+     "16384-32768": {
+      "bits_per_token": 1.73685,
+      "tokens": 57784
+     }
+    }
+   },
+   "sources": {
+    "code_networkx.py.txt": {
+     "bpb": 0.112,
+     "bpb_copies": 0.112,
+     "bits_per_token": 0.4345,
+     "tokens": 65980,
+     "bytes": 255968,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code_numpy.py.txt": {
+     "bpb": 0.11985,
+     "bpb_copies": 0.11985,
+     "bits_per_token": 0.45938,
+     "tokens": 66770,
+     "bytes": 255934,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code_pandas.py.txt": {
+     "bpb": 0.12722,
+     "bpb_copies": 0.12722,
+     "bits_per_token": 0.52394,
+     "tokens": 62159,
+     "bytes": 255992,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code_sympy.py.txt": {
+     "bpb": 0.09644,
+     "bpb_copies": 0.09644,
+     "bits_per_token": 0.37773,
+     "tokens": 65348,
+     "bytes": 255952,
+     "copy_bytes": 0,
+     "docs": 1
+    }
+   }
+  },
+  "heldout_json": {
+   "bpb": 0.2089,
+   "bpb_copies": 0.22207,
+   "bits_per_token": 0.48624,
+   "tokens": 2134916,
+   "bytes": 4969355,
+   "copy_bytes": 8182,
+   "docs": 20,
+   "source_mean_bpb_copies": 0.22275,
+   "by_position": {
+    "S": 32768,
+    "bytes": 9239179,
+    "copy_bytes": 14634,
+    "tokens": 813695,
+    "docs": 20,
+    "bpb_copies": 0.17439,
+    "bits_per_token": 1.83631,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 2.39962,
+      "tokens": 12800
+     },
+     "512-1024": {
+      "bits_per_token": 1.75688,
+      "tokens": 12800
+     },
+     "1024-2048": {
+      "bits_per_token": 1.71897,
+      "tokens": 25600
+     },
+     "2048-4096": {
+      "bits_per_token": 1.65914,
+      "tokens": 51200
+     },
+     "4096-8192": {
+      "bits_per_token": 1.7121,
+      "tokens": 102400
+     },
+     "8192-16384": {
+      "bits_per_token": 1.89383,
+      "tokens": 204800
+     },
+     "16384-32768": {
+      "bits_per_token": 1.85318,
+      "tokens": 404095
+     }
+    }
+   },
+   "sources": {
+    "sample_airbnb.listingsAndReviews.jsonl": {
+     "bpb": 0.30592,
+     "bpb_copies": 0.30592,
+     "bits_per_token": 0.99962,
+     "tokens": 66421,
+     "bytes": 217038,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_analytics.accounts.jsonl": {
+     "bpb": 0.09133,
+     "bpb_copies": 0.1346,
+     "bits_per_token": 0.25784,
+     "tokens": 86192,
+     "bytes": 243329,
+     "copy_bytes": 1316,
+     "docs": 1
+    },
+    "sample_analytics.customers.jsonl": {
+     "bpb": 0.31778,
+     "bpb_copies": 0.31778,
+     "bits_per_token": 0.67794,
+     "tokens": 99855,
+     "bytes": 213027,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_analytics.transactions.jsonl": {
+     "bpb": 0.2803,
+     "bpb_copies": 0.2803,
+     "bits_per_token": 0.43771,
+     "tokens": 161840,
+     "bytes": 252725,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_geospatial.shipwrecks.jsonl": {
+     "bpb": 0.07387,
+     "bpb_copies": 0.07387,
+     "bits_per_token": 0.17738,
+     "tokens": 106577,
+     "bytes": 255917,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_mflix.comments.jsonl": {
+     "bpb": 0.10736,
+     "bpb_copies": 0.10736,
+     "bits_per_token": 0.25769,
+     "tokens": 106527,
+     "bytes": 255683,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_mflix.embedded_movies.jsonl": {
+     "bpb": 1.05965,
+     "bpb_copies": 1.05965,
+     "bits_per_token": 1.44282,
+     "tokens": 187581,
+     "bytes": 255410,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_mflix.movies.jsonl": {
+     "bpb": 0.29568,
+     "bpb_copies": 0.29568,
+     "bits_per_token": 0.87073,
+     "tokens": 86542,
+     "bytes": 254850,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_mflix.theaters.jsonl": {
+     "bpb": 0.14766,
+     "bpb_copies": 0.14766,
+     "bits_per_token": 0.32882,
+     "tokens": 114902,
+     "bytes": 255879,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_restaurants.neighborhoods.jsonl": {
+     "bpb": 0.38799,
+     "bpb_copies": 0.38799,
+     "bits_per_token": 0.42487,
+     "tokens": 229473,
+     "bytes": 251283,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_restaurants.restaurants.jsonl": {
+     "bpb": 0.10905,
+     "bpb_copies": 0.13477,
+     "bits_per_token": 0.23921,
+     "tokens": 116575,
+     "bytes": 255715,
+     "copy_bytes": 822,
+     "docs": 1
+    },
+    "sample_supplies.sales.jsonl": {
+     "bpb": 0.05998,
+     "bpb_copies": 0.05998,
+     "bits_per_token": 0.18947,
+     "tokens": 80892,
+     "bytes": 255541,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_training.companies.jsonl": {
+     "bpb": 0.09807,
+     "bpb_copies": 0.09807,
+     "bits_per_token": 0.34257,
+     "tokens": 64241,
+     "bytes": 224406,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_training.grades.jsonl": {
+     "bpb": 0.17024,
+     "bpb_copies": 0.17024,
+     "bits_per_token": 0.30745,
+     "tokens": 141613,
+     "bytes": 255744,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_training.inspections.jsonl": {
+     "bpb": 0.15057,
+     "bpb_copies": 0.17915,
+     "bits_per_token": 0.40744,
+     "tokens": 94537,
+     "bytes": 255820,
+     "copy_bytes": 914,
+     "docs": 1
+    },
+    "sample_training.posts.jsonl": {
+     "bpb": 0.20726,
+     "bpb_copies": 0.20876,
+     "bits_per_token": 3.18627,
+     "tokens": 15866,
+     "bytes": 243918,
+     "copy_bytes": 46,
+     "docs": 1
+    },
+    "sample_training.routes.jsonl": {
+     "bpb": 0.04215,
+     "bpb_copies": 0.07691,
+     "bits_per_token": 0.11298,
+     "tokens": 95485,
+     "bytes": 255950,
+     "copy_bytes": 1112,
+     "docs": 1
+    },
+    "sample_training.trips.jsonl": {
+     "bpb": 0.12536,
+     "bpb_copies": 0.175,
+     "bits_per_token": 0.3499,
+     "tokens": 91626,
+     "bytes": 255748,
+     "copy_bytes": 1587,
+     "docs": 1
+    },
+    "sample_training.zips.jsonl": {
+     "bpb": 0.12583,
+     "bpb_copies": 0.12583,
+     "bits_per_token": 0.22015,
+     "tokens": 146250,
+     "bytes": 255883,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "sample_weatherdata.data.jsonl": {
+     "bpb": 0.04078,
+     "bpb_copies": 0.11546,
+     "bits_per_token": 0.24856,
+     "tokens": 41921,
+     "bytes": 255489,
+     "copy_bytes": 2385,
+     "docs": 1
+    }
+   }
+  },
+  "fineweb_val": {
+   "bpb": 0.17386,
+   "bpb_copies": 0.17386,
+   "bits_per_token": 0.8035,
+   "tokens": 1003875,
+   "bytes": 4639429,
+   "copy_bytes": 0,
+   "docs": 1022,
+   "source_mean_bpb_copies": 0.17386,
+   "by_position": {
+    "S": 32768,
+    "bytes": 4639429,
+    "copy_bytes": 0,
+    "tokens": 229456,
+    "docs": 1022,
+    "bpb_copies": 0.18766,
+    "bits_per_token": 3.79441,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 4.05335,
+      "tokens": 65574
+     },
+     "512-1024": {
+      "bits_per_token": 3.94175,
+      "tokens": 45970
+     },
+     "1024-2048": {
+      "bits_per_token": 4.01829,
+      "tokens": 30950
+     },
+     "2048-4096": {
+      "bits_per_token": 4.0356,
+      "tokens": 31807
+     },
+     "4096-8192": {
+      "bits_per_token": 3.67553,
+      "tokens": 27709
+     },
+     "8192-16384": {
+      "bits_per_token": 2.47232,
+      "tokens": 11062
+     },
+     "16384-32768": {
+      "bits_per_token": 2.54721,
+      "tokens": 16384
+     }
+    }
+   },
+   "sources": {
+    "fineweb_edu": {
+     "bpb": 0.17386,
+     "bpb_copies": 0.17386,
+     "bits_per_token": 0.8035,
+     "tokens": 1003875,
+     "bytes": 4639429,
+     "copy_bytes": 0,
+     "docs": 1022
+    }
+   }
+  },
+  "heldout_code2": {
+   "bpb": 0.11278,
+   "bpb_copies": 0.11278,
+   "bits_per_token": 0.43896,
+   "tokens": 394605,
+   "bytes": 1535832,
+   "copy_bytes": 0,
+   "docs": 6,
+   "source_mean_bpb_copies": 0.11278,
+   "by_position": {
+    "S": 32768,
+    "bytes": 3071869,
+    "copy_bytes": 0,
+    "tokens": 196608,
+    "docs": 6,
+    "bpb_copies": 0.10768,
+    "bits_per_token": 1.68241,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 2.67625,
+      "tokens": 3072
+     },
+     "512-1024": {
+      "bits_per_token": 1.63595,
+      "tokens": 3072
+     },
+     "1024-2048": {
+      "bits_per_token": 1.92111,
+      "tokens": 6144
+     },
+     "2048-4096": {
+      "bits_per_token": 1.79469,
+      "tokens": 12288
+     },
+     "4096-8192": {
+      "bits_per_token": 1.61414,
+      "tokens": 24576
+     },
+     "8192-16384": {
+      "bits_per_token": 1.66598,
+      "tokens": 49152
+     },
+     "16384-32768": {
+      "bits_per_token": 1.64914,
+      "tokens": 98304
+     }
+    }
+   },
+   "sources": {
+    "code2_c.txt": {
+     "bpb": 0.11092,
+     "bpb_copies": 0.11092,
+     "bits_per_token": 0.38857,
+     "tokens": 73074,
+     "bytes": 255986,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code2_cpp.txt": {
+     "bpb": 0.1021,
+     "bpb_copies": 0.1021,
+     "bits_per_token": 0.36433,
+     "tokens": 71732,
+     "bytes": 255968,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code2_go.txt": {
+     "bpb": 0.12033,
+     "bpb_copies": 0.12033,
+     "bits_per_token": 0.4218,
+     "tokens": 73029,
+     "bytes": 256000,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code2_java.txt": {
+     "bpb": 0.10219,
+     "bpb_copies": 0.10219,
+     "bits_per_token": 0.4858,
+     "tokens": 53833,
+     "bytes": 255911,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code2_javascript.txt": {
+     "bpb": 0.12304,
+     "bpb_copies": 0.12304,
+     "bits_per_token": 0.49742,
+     "tokens": 63316,
+     "bytes": 255981,
+     "copy_bytes": 0,
+     "docs": 1
+    },
+    "code2_typescript.txt": {
+     "bpb": 0.11812,
+     "bpb_copies": 0.11812,
+     "bits_per_token": 0.50716,
+     "tokens": 59621,
+     "bytes": 255986,
+     "copy_bytes": 0,
+     "docs": 1
+    }
+   }
+  },
+  "multiling_val": {
+   "bpb": 0.18484,
+   "bpb_copies": 0.185,
+   "bits_per_token": 0.66854,
+   "tokens": 599581,
+   "bytes": 2168557,
+   "copy_bytes": 42,
+   "docs": 514,
+   "source_mean_bpb_copies": 0.185,
+   "by_position": {
+    "S": 32768,
+    "bytes": 2168557,
+    "copy_bytes": 42,
+    "tokens": 130620,
+    "docs": 514,
+    "bpb_copies": 0.19051,
+    "bits_per_token": 3.16022,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 3.66978,
+      "tokens": 65117
+     },
+     "512-1024": {
+      "bits_per_token": 3.27492,
+      "tokens": 29402
+     },
+     "1024-2048": {
+      "bits_per_token": 3.09946,
+      "tokens": 14475
+     },
+     "2048-4096": {
+      "bits_per_token": 1.44409,
+      "tokens": 4096
+     },
+     "4096-8192": {
+      "bits_per_token": 1.45733,
+      "tokens": 8192
+     },
+     "8192-16384": {
+      "bits_per_token": 1.58661,
+      "tokens": 9338
+     },
+     "16384-32768": {
+      "bits_per_token": null,
+      "tokens": 0
+     }
+    }
+   },
+   "sources": {
+    "multiling_fw2": {
+     "bpb": 0.18484,
+     "bpb_copies": 0.185,
+     "bits_per_token": 0.66854,
+     "tokens": 599581,
+     "bytes": 2168557,
+     "copy_bytes": 42,
+     "docs": 514
+    }
+   }
+  }
+ },
+ "secondary": {
+  "zbench_enwik8": {
+   "bpb": 0.2032,
+   "bpb_copies": 0.2032,
+   "bits_per_token": 0.77186,
+   "tokens": 210177,
+   "bytes": 798366,
+   "copy_bytes": 0,
+   "docs": 8,
+   "by_position": {
+    "S": 32768,
+    "bytes": 798366,
+    "copy_bytes": 0,
+    "tokens": 56743,
+    "docs": 8,
+    "bpb_copies": 0.21987,
+    "bits_per_token": 3.09358,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 2.83298,
+      "tokens": 1024
+     },
+     "512-1024": {
+      "bits_per_token": 3.5097,
+      "tokens": 1024
+     },
+     "1024-2048": {
+      "bits_per_token": 4.15889,
+      "tokens": 2048
+     },
+     "2048-4096": {
+      "bits_per_token": 3.59397,
+      "tokens": 4096
+     },
+     "4096-8192": {
+      "bits_per_token": 3.17515,
+      "tokens": 8192
+     },
+     "8192-16384": {
+      "bits_per_token": 2.71857,
+      "tokens": 16384
+     },
+     "16384-32768": {
+      "bits_per_token": 3.13886,
+      "tokens": 23975
+     }
+    }
+   }
+  },
+  "zbench_pairlogs_long": {
+   "bpb": 0.09954,
+   "bpb_copies": 0.11112,
+   "bits_per_token": 0.41495,
+   "tokens": 2793017,
+   "bytes": 11643354,
+   "copy_bytes": 16860,
+   "docs": 6,
+   "by_position": {
+    "S": 32768,
+    "bytes": 11643354,
+    "copy_bytes": 14813,
+    "tokens": 589824,
+    "docs": 6,
+    "bpb_copies": 0.10738,
+    "bits_per_token": 1.91876,
+    "buckets": {
+     "0-512": {
+      "bits_per_token": 2.7629,
+      "tokens": 9216
+     },
+     "512-1024": {
+      "bits_per_token": 2.16529,
+      "tokens": 9216
+     },
+     "1024-2048": {
+      "bits_per_token": 2.21819,
+      "tokens": 18432
+     },
+     "2048-4096": {
+      "bits_per_token": 2.11912,
+      "tokens": 36864
+     },
+     "4096-8192": {
+      "bits_per_token": 1.78582,
+      "tokens": 73728
+     },
+     "8192-16384": {
+      "bits_per_token": 1.81316,
+      "tokens": 147456
+     },
+     "16384-32768": {
+      "bits_per_token": 1.92696,
+      "tokens": 294912
+     }
+    }
+   }
+  }
+ }
+}

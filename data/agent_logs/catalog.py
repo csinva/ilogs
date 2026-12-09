@@ -400,3 +400,18 @@ R6 = {
 for _k, (_src, _lic, _kind, _note) in R6.items():
     _u = (HF + _src[0]) if isinstance(_src, list) else (_src.get("git") or _src["url"][0])
     TOKENIZER_ONLY[_k] = (_kind, _u, _lic, "", "round 6" + (f"; {len(_src)} repos" if isinstance(_src, list) and len(_src) > 1 else ""), _note)
+# Round 7 (2026-12-08): classic system logs for the syslog training group (data/agent_logs/results/syslog_candidates.md;
+# approved by ilogs-main). Licences read on the Zenodo record / GitHub LICENSE. Built with build.py's per-source caps and
+# strict eval filter (SOURCE_CAP, XF_SOURCES); trained through heldout_eval.SYSLOG_TRAIN_V3. Not included: clp_hadoop_part1
+# (keeps report 01's HDFS benchmark clean), NASA / ClarkNet HTTP (licence grant awaits the user), LANL / Zanbil (download forms).
+R7 = {
+    'beats_fixtures': ({'git': 'https://github.com/elastic/beats', 'paths': ['filebeat/module']}, 'Apache-2.0 (LICENSE.txt: files outside x-pack/)',
+                       'Filebeat module test logs (20 modules; auditd and *-expected.json skipped)', '~0.02 GB; sparse checkout'),
+    'cam_lds': ({'url': ['https://zenodo.org/api/records/18390560']}, 'CC-BY-4.0 (Zenodo record)',
+                'Linux testbed logs: syslog, auth, Apache, cron, apt, Docker, Puppet, mail (audit.log and AttackMate files skipped)', '~7.4 GB zips'),
+    'multisource_openstack': ({'url': ['https://zenodo.org/api/records/3549604']}, 'CC-BY-4.0 (Zenodo record)',
+                              'OpenStack logs + traces + metrics (TU Berlin)', '~0.65 GB zips'),
+}
+for _k, (_src, _lic, _kind, _note) in R7.items():
+    _u = _src.get("git") or _src["url"][0]
+    TOKENIZER_ONLY[_k] = (_kind, _u, _lic, "", "round 7", _note)
