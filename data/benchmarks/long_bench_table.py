@@ -147,7 +147,7 @@ VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11",
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
 SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2: the last three versions get their own marker; older ones are dots
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
-COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"])
+COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"], v154l14agb="#a3358a", v161gb="#f47230")  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip"}
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
@@ -343,6 +343,8 @@ def figure(S, gpu_only=False):
             "v15l14": "ilogs-gpu-v15-l14 (14 of v15.3's 20 layers, the fast line; per-input containers; drafts chosen at run time)",
             "v154gb": "ilogs-gpu-v15.4 in its GB archive (v15.3's model; one archive per part with copies, vocabulary bitmap and splice markers; ratio: Table 1's v15.3 ratio times the archive's gain in the same job; times: per-GB estimate by parts)",
             "v154l14gb": "ilogs-gpu-v15.4-l14 in its GB archive (v15-l14's model; as v15.4)",
+            "v154l14agb": "ilogs-gpu-v15.4-l14a in its GB archive (l14a: 14 layers healed on agent-heavy data; ratio: the archive's own, with the bitmap charged once per GB)",
+            "v161gb": "ilogs-gpu-v16.1: v15.4 plus norm gains tuned per archive (ratio: the v15.4 star times the gains' gain on 64 MB of the same text, tuned on alternate files and measured on the others, header once per GB; zip adds the tuning once)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "gptzip": "the original gptzip loop on one H100 (one forward per token, no batching; inputs cut into chunks of the model context or 8,192 tokens; estimated from a sample)",
@@ -389,7 +391,9 @@ def figure(S, gpu_only=False):
     MARK_OF = {COL[v]: m for v, m in SHAPE.items()}  # legend icon per colour
     gbleg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                     f'{legend_icon(COL[k], "star")}{t}</span>' for k, t in (("v154gb", "ilogs-gpu-v15.4: v15.3 in its GB archive (per-GB estimate)"),
-                                                                            ("v154l14gb", "ilogs-gpu-v15.4-l14: v15-l14 in its GB archive (per-GB estimate)"))
+                                                                            ("v154l14gb", "ilogs-gpu-v15.4-l14: v15-l14 in its GB archive (per-GB estimate)"),
+                                                                            ("v154l14agb", "ilogs-gpu-v15.4-l14a: 14 layers (l14a) in its GB archive (per-GB estimate)"),
+                                                                            ("v161gb", "ilogs-gpu-v16.1: v15.4 plus per-archive gains (per-GB estimate)"))
                     if gpu_only and any(p.get("marker") == "star" and p["color"] == COL[k] for p in pts))
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
@@ -1048,32 +1052,45 @@ def gb_estimate(r, rate=None):
 
 
 def gb_points(V15):
-    """Fig. 2 stars: {(kind, label): {part: (ratio, zip s/GB, unzip s/GB, exact)}} for v15.3 and v15-l14 archives on Table 1's files."""
+    """Fig. 2a stars: {(kind, label): {part: (ratio, zip s/GB, unzip s/GB, exact)}}, one star per version and segment length on
+    Table 1's files: v15.4 (v15.3's model), v15.4-l14 / -l14a (14 layers) and v16.1 (v15.4 + per-archive gains)."""
     if not GBRES.exists() or not V15:
         return {}
     R = [json.loads(l) for l in open(GBRES)]
     out = {}
-    for kind, ver, best in (("v154gb", "ilogs-gpu-v15.4", v153_best), ("v154l14gb", "ilogs-gpu-v15.4-l14", v15l14_best)):
-        for part in PARTS:  # same model as the Table 1 row (v15.3 / v15-l14); the archive adds the copies, mask and markers
-            sfx = ""
-            arc = [r for r in R if r["set"] == f"t1_{part}" and r["arm"] == "gb64/192/marker" and r.get("version") == ver]
-            if not arc:
-                continue
-            a = arc[-1]
-            base = next((r for r in R if r["set"] == a["set"] and r["job"] == a["job"] and r["arm"] == "per-input" + sfx), None)
-            t1 = best(V15, part, a.get("segment") or 8192)
-            if not (base and t1):
-                continue
-            g = t1[0]
-            rate = next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
-            e = gb_estimate(a, rate)
-            if not e:
-                continue
-            # the vocabulary bitmap (10-19 KB) is paid once per archive: charge it once per GB, not once per Table 1 part (7.6 MB)
-            mb = (a.get("stats") or {}).get("mask_bytes") or 0
-            ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
-            r = gm([f["ratio"] for f in g["files"].values()]) * ra / base["ratio"]
-            out.setdefault((kind, f"GB archive {a.get('segment') or 8192:,}"), {})[part] = (r, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
+    for kind, ver, best in (("v154gb", "ilogs-gpu-v15.4", v153_best), ("v154l14gb", "ilogs-gpu-v15.4-l14", v15l14_best),
+                            ("v154l14agb", "ilogs-gpu-v15.4-l14a", None)):
+        for part in PARTS:  # the archive's gain over per-input containers in the same job, on Table 1's v15.3 / v15-l14 ratio
+            last = {}
+            for r in R:  # latest run per segment length
+                if r["set"] == f"t1_{part}" and r["arm"] == "gb64/192/marker" and r.get("version") == ver:
+                    last[r.get("segment") or 8192] = r
+            for seg, a in sorted(last.items()):
+                base = next((r for r in R if r["set"] == a["set"] and r["job"] == a["job"] and r["arm"] == "per-input"), None)
+                rate = next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
+                e = gb_estimate(a, rate)
+                if not (base and e):
+                    continue
+                # the vocabulary bitmap (10-19 KB) is paid once per archive: charge it once per GB, not once per 7.6 MB part
+                mb = (a.get("stats") or {}).get("mask_bytes") or 0
+                ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
+                t1 = best(V15, part, seg) if best else None  # Table 1 has per-input rows up to 8,192-token segments
+                r = gm([f["ratio"] for f in t1[0]["files"].values()]) * ra / base["ratio"] if t1 else ra
+                out.setdefault((kind, f"GB archive {seg:,}"), {})[part] = (r, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
+    # v16.1: the v15.4 star at 32K times the gains' gain on 64 MB of the same text, tuned on alternate files and measured on the
+    # others (body without header), with the gains header (about 60 KB) and the tuning (a fixed 16 MB sample) paid once per GB
+    v154 = out.get(("v154gb", "GB archive 32,768"), {})
+    for part in PARTS:
+        g0 = next((r for r in reversed(R) if r["set"] == f"rate_{part}" and r.get("version") == "ilogs-gpu-v16.1" and r["arm"] == "gb64/192/marker/nogains"), None)
+        g1 = next((r for r in reversed(R) if g0 and r["job"] == g0["job"] and r["set"] == g0["set"] and r["arm"] == "gb64/192/marker/gains16/oos"), None)
+        if not (g0 and g1 and part in v154):
+            continue
+        st = g1.get("stats") or {}
+        gb_, gs = st.get("gains_bytes") or 0, st.get("gains_s") or 0.0
+        gain = (g1["bytes"] / (g1["out_bytes"] - gb_)) / (g0["bytes"] / g0["out_bytes"])
+        r0, z0, u0, ok0 = v154[part]
+        r = 1e9 / (1e9 / (r0 * gain) + gb_)
+        out.setdefault(("v161gb", "GB archive 32,768"), {})[part] = (r, z0 + gs, u0, ok0 and g0["roundtrip"] and g1["roundtrip"])
     return out
 
 
