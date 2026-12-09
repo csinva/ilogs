@@ -1,0 +1,10 @@
+{
+ "set": "agenttrove",
+ "present_mb": 64,
+ "present_ids": 32920,
+ "vocab": 151936,
+ "tokens": 672486,
+ "bits_per_token": 1.9981898548688786,
+ "gain_bits_per_token": 0.013398078644269602,
+ "gain_pct": 0.670510793137261
+}

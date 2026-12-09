@@ -1,0 +1,10 @@
+{
+ "set": "clp_logs",
+ "present_mb": 64,
+ "present_ids": 4444,
+ "vocab": 151936,
+ "tokens": 29230034,
+ "bits_per_token": 0.9600369753482749,
+ "gain_bits_per_token": 0.05439997705213096,
+ "gain_pct": 5.6664460274976545
+}
