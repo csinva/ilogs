@@ -1021,6 +1021,59 @@ def gb_points(V15):
     return out
 
 
+MACRES = Path("data/benchmarks/results/mac/mac_per_gb.json")  # Mac decodes of H100 containers (rows from the xplat checkout's results)
+MAC_VER = {"ilogs-gpu-v14.1": "v141", "ilogs-gpu-v15.3": "v153", "ilogs-gpu-v15-l14": "v15l14"}
+# measured before the current Mac kernels (no sparse P.V) on a Mac shared with another decode: not comparable, left out
+MAC_SKIP = {("ilogs-gpu-v14.1", "GB archive", "AgentTrove 2 MB GB")}
+
+
+def fig_mac():
+    """Fig. 2b: ratio against estimated unzip time per GB on the Mac (Apple M5 Max, Metal), recent versions on AgentTrove files."""
+    if not MACRES.exists():
+        return ""
+    D = json.load(open(MACRES))
+    C3 = {"v141": "#257de0", "v153": "#f47230", "v15l14": "#ee7fac"}  # three series: the report's blue, orange and pink
+    keep = {}  # one row per (version, container, set): the headline row, else the fastest measured one
+    for r in D["rows"]:
+        k = (r["version"], r["container"], r.get("set"))
+        o = keep.get(k)
+        if o is None or (r.get("headline") and not o.get("headline")) or (
+                not o.get("headline") and not r.get("estimated") and (r.get("tok_per_s") or 0) > (o.get("tok_per_s") or 0)):
+            keep[k] = r
+    pts = []
+    for r in keep.values():
+        v = MAC_VER.get(r["version"])
+        if not v or not str(r.get("set", "")).startswith("AgentTrove") or (r["version"], r["container"], r["set"]) in MAC_SKIP:
+            continue
+        if not r.get("unzip_s") or not r.get("input_bytes"):
+            continue
+        est = bool(r.get("estimated"))
+        u = (r.get("model_load_s") or 0.5) + r["unzip_s"] / r["input_bytes"] * 1e9  # load once, decode time scaled (upper bound)
+        arc = r["container"] == "GB archive"
+        name = {"v141": "v14.1", "v153": "v15.3", "v15l14": "v15-l14"}[v]
+        what = f"{name} {'GB archive' if arc else 'per input'}, {r['set'].replace(' GB', '').replace('AgentTrove ', '')}"
+        tip = (f"ilogs-gpu-{what}: ratio {r['ratio']:.2f}, Mac unzip about {fmt(u)} per GB ({r['tok_per_s']:,.0f} tokens/s, B {r.get('B')}, "
+               f"spec {r.get('spec')}); {'ESTIMATED from v14.1&rsquo;s measured rate on the same files, not yet decoded on the Mac' if est else 'measured, exact' if r.get('exact') else 'measured'}")
+        pts.append(dict(label=what + (" (est.)" if est else ""), x=u, y=r["ratio"], color=C3[v], tip=tip, hollow=est,
+                        marker=None if est else ("star" if arc else None)))
+    if not pts:
+        return ""
+    panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU, estimated)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
+    leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
+                  f'{legend_icon(C3[k], None)}{t}</span>' for k, t in (("v141", "ilogs-gpu-v14.1"), ("v153", "ilogs-gpu-v15.3"),
+                                                                       ("v15l14", "ilogs-gpu-v15-l14")) if any(p["color"] == C3[k] for p in pts))
+    return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against estimated unzip time per GB on a MacBook (Apple M5 Max, 48 GB, '
+            'the Metal integer decoder of <a href="03_xcompatibility.html">report 03</a>) for the recent versions, decoding the H100&rsquo;s '
+            'containers bit for bit (the ratio is the container&rsquo;s). Zip stays on the H100 (<a href="#fig-2">Fig. 2</a>).</figcaption>'
+            '<div class=sub>One point per Mac decode of AgentTrove agent traces (not Table 1&rsquo;s parts: the Mac runs use AgentTrove): '
+            'dots per-input containers, stars GB archives, hollow rings estimated (the container exists, its Mac decode is pending; time '
+            'from v14.1&rsquo;s measured tokens/s on the same files, an upper bound for v15-l14, which has 14 of 20 layers). x: model load '
+            'once plus the measured decode time scaled to 10<sup>9</sup> bytes, log scale; this scales the decode tail with it, so it is an '
+            'upper bound for small sets. Ratios differ by set: the 16 MB archive has 626 short inputs. Data: '
+            'data/benchmarks/results/mac/mac_per_gb.json (from xplat/results). Hover for tokens/s and settings.</div>'
+            f'<div style="margin:.2rem 0">{leg}</div><div style="max-width:520px">{panel}</div></figure>\n')
+
+
 GBRES = Path("data/benchmarks/results/v15_gb/bench.jsonl")  # every GB-archive run (gb_archive_bench.py), one JSON line per arm
 GB_SET = {"t1_enwik8": "enwik8 (Table 1&rsquo;s 1 MB files)", "t1_pairlogs": "PairLogsLong (Table 1&rsquo;s 1 MB files)",
           "heldout_agent": "held-out agent traces", "heldout_syslog": "held-out system logs",
@@ -1628,7 +1681,7 @@ def table():
            "<ul style=\"margin:.15rem 0 0;padding-left:1.1rem\">" + "".join(f"<li>{x}</li>" for x in li) + "</ul></details>")
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     html = (figure(S) + css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
-            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True) + gb_table())
+            "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + figure(S, gpu_only=True) + fig_mac() + gb_table())
     return html, S
 
 
