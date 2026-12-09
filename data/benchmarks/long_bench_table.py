@@ -147,7 +147,9 @@ VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11",
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
 SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2: the last three versions get their own marker; older ones are dots
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
-COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"])  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
+COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"])
+FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
+FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb"}  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -342,7 +344,7 @@ def figure(S, gpu_only=False):
     for (kind, label), d in per.items():
         if gpu_only and kind in ("classical", "cpu"):
             continue
-        if not gpu_only and kind.endswith("gb"):
+        if not gpu_only and kind not in FIG1_KINDS:  # Fig. 1: classical baselines and the latest version only
             continue
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
             continue
@@ -357,6 +359,9 @@ def figure(S, gpu_only=False):
             pt["marker"] = "star"
         if not gpu_only and kind not in ("classical", "cpu") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
+        if not gpu_only and kind == FIG1_LATEST:  # Fig. 1: the latest version as one line over its segment lengths
+            sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
+            pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
             pt.update(gord=u, group=("sink",), glabel=None, gcolor=SINK_COL, gdash=True)
         elif gpu_only and kind == "spec":  # speculative unzip rings: v1's colour, no line, no label (legend)
@@ -405,6 +410,12 @@ def figure(S, gpu_only=False):
                 f'<i style="width:7px;height:7px;border-radius:50%;border:2.5px solid {COL["gpu"]};display:inline-block"></i>'
                 'expected best: speculative unzip (n-gram drafts of up to 8 tokens) on the parts where it is faster</span>')
     leg += gbleg
+    if not gpu_only:  # Fig. 1: its own short legend
+        f1 = (("classical compressors, 8 CPU cores", COL["classical"], None),
+              ("ilogs-gpu-v15.3, per-input containers, one dot per segment length (8,192 to 512 tokens)", COL[FIG1_LATEST], SHAPE.get(FIG1_LATEST)),
+              ("ilogs-gpu-v15.4: v15.3 in its GB archive (8,192-token segments; per-GB estimate)", COL["v154gb"], "star"))
+        leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
+                      f'{legend_icon(c, m)}{t}</span>' for t, c, m in f1 if any(p["color"] == c and (m == "star") == (p.get("marker") == "star") for p in pts))
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
             "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
     if gpu_only:
@@ -419,21 +430,18 @@ def figure(S, gpu_only=False):
                 'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
                 'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.4 and v15.4-l14 (v15.3&rsquo;s and v15-l14&rsquo;s models in the per-GB archive, with the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids) at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from Table 1&rsquo;s files; the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Hover a dot for its segment length and values.</div>' + body)
-    return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
-            f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
-            '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
-            '0.31.0 in batch-invariant mode, one batch per part; SmolLM2 on GPU (magenta): SmolLM2-135M in bf16 or FP8 on one H100, same coder, '
-            'Triton attention (<a href="#smol-notes">notes</a>).</figcaption>'
-            '<div class=sub>Each dot is one row of Table 1 run on both parts (so not minified JSON, PairLogsLong only); every round trip '
-            'passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two parts&rsquo; geometric means over '
-            'their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB of such input, log scale: the model load '
-            '(CPU: weights and a warm-up; GPU: vLLM engine start) counted once, plus the measured time per byte scaled to 10<sup>9</sup> '
-            'bytes (zip: all inputs; CPU unzip: the first input; GPU: the whole batch; classical: the summed time over all inputs, divided by '
-            'the 8 cores, as for a GB split into 8 parts). GPU unzip estimates are upper bounds: 1 GB has more segments to run at once '
-            f'than these {segs_lo:,} to {segs_hi:,}. Each GPU colour is one version with several segment lengths (8,192 down to 512 tokens; '
-            f'longer segments: higher ratio, slower unzip), named in the legend rather than labelled; a label &ldquo;name +k&rdquo; covers k more '
-            f'dots under it; hover a dot for its segment length, values and per-part ratios. <a href="#fig-2a">Fig. 2a</a> (under Table 1) shows '
-            'the GPU rows alone, with a wider time axis.</div>' + body)
+    return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
+            f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, averaged over enwik8 and PairLogsLong ({KB} inputs). '
+            'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v15.3: its integer '
+            '20-layer model on one H100, each input in its own container; ilogs-gpu-v15.4 (star): the same model with the inputs of a part '
+            'in one GB archive (copies, vocabulary bitmap, splice markers). Earlier versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>.</figcaption>'
+            '<div class=sub>Every round trip passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two '
+            'parts&rsquo; geometric means over their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB, log scale. Classical: '
+            'the summed time over all inputs divided by the 8 cores. v15.3: model load once plus the measured time per byte scaled to '
+            f'10<sup>9</sup> bytes, an upper bound for unzip ({segs_lo:,} to {segs_hi:,} segments per run, fewer than a GB keeps busy); its line '
+            'joins the segment lengths from 8,192 tokens (highest ratio, slowest unzip) to 512. v15.4: each part of the time counted as often '
+            'as it is paid in one GB (load, graph capture and the end-of-queue drain once; the GPU at its steady rate; <a href="#tab-1-gb">Table 1b</a>). '
+            'Hover a point for its values and per-part ratios.</div>' + body)
 
 
 V2RES = Path("data/benchmarks/results/v2_full")  # ilogs-gpu-v2 against v1 in the same job (data/benchmarks/vllm_long_bench.py)
