@@ -1165,7 +1165,8 @@ GBRES = Path("data/benchmarks/results/v15_gb/bench.jsonl")  # every GB-archive r
 GB_SET = {"t1_enwik8": "enwik8 (Table 1&rsquo;s 1 MB files)", "t1_pairlogs": "PairLogsLong (Table 1&rsquo;s 1 MB files)",
           "heldout_agent": "held-out agent traces", "heldout_syslog": "held-out system logs",
           "heldout_syslog_clean": "held-out system logs, no template overlap", "agenttrove": "AgentTrove agent traces",
-          "swe_smith": "SWE-smith agent traces", "clp_logs": "CLP system logs"}
+          "swe_smith": "SWE-smith agent traces", "clp_logs": "CLP system logs", "rate_pairlogs": "PairLogs sessions (64 MB)",
+          "rate_enwik8": "enwik8 (first 64 MB)"}
 GB_MODEL = {"spliceB": "v15.2&rsquo;s model", "v15b": "v15.3&rsquo;s model", "l14s": "v15-l14&rsquo;s model", "heal2500": "K4 heal, step 2,500"}
 
 
