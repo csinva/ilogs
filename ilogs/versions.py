@@ -199,6 +199,24 @@ VERSIONS = {
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.3: v14.1 + 5,000 steps with holes (splice B, rate 1.0, 16K context) and a trained marker row (finetune 43ebfb0, int sha
+    # 6beb9bde). Plain held-out bpb better than v14.1 on every set (-0.06..-0.24%); held-out GB archive with marker: agent 27.52
+    # (v15.2 27.48, v14.1 per input 24.89), logs 23.26 (23.25, 21.42); exact, same speed
+    "ilogs-gpu-v15.3": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15-l14 (fast line, alongside v15.3): 14 of the 20 layers (all 4 global), healed 15,000 steps from v14.1 then 2,500 with
+    # holes and a trained marker (finetune b92e152, int sha ea604768). Held-out GB archive with marker, same job as v14.1: agent
+    # 25.50 (v15.3 27.52, v14.1 per input 24.89), unzip 190 s vs 221 (v15) / 235; logs 22.82 (23.26, 21.42), 532 s vs 613 / 630
+    "ilogs-gpu-v15-l14": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14s/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l14s/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
 

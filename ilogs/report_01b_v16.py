@@ -358,7 +358,14 @@ window with any training source (19 MB of agent traces from 8 sources, 32 MB of 
 (agent) and 7.0% (logs) over per-input containers and the marker adds 0.2% and 1.4%, so v15.2 is 10.4% and 8.6% above v14.1
 (8.6% also without the three log sources that share templates with training data); the CLP gain was inflated by its trained
 sources and dense holes. On plain held-out text (no holes) the probe&rsquo;s bits per
-byte equal those of a control trained the same number of steps without holes.</p>"""
+byte equal those of a control trained the same number of steps without holes. <b>ilogs-gpu-v15.3</b> replaces the 500-step probe with a 5,000-step heal on
+the same recipe and a trained marker row: its plain held-out bits per byte are 0.06-0.24% below v14.1 on every set, so short inputs
+coded without an archive gain too, and with the marker it reaches 27.52 on the held-out agent traces and 23.26 on the held-out logs
+(v15.2: 27.48 and 23.25), exact and at the same speed. <b>ilogs-gpu-v15-l14</b> is a faster second line: the fine-tuning session cut v14.1 to
+14 of its 20 layers (all four global-attention layers kept), healed it for 15,000 steps and then 2,500 with holes and the marker. On
+the held-out sets its archive unzips 14% (agent) and 12% (logs) faster than v15&rsquo;s and costs 7.3% and 1.9% of v15.3&rsquo;s
+ratio; against v14.1 per input it is better on both counts (ratio +2.5% and +6.6%, unzip 19% and 16% faster). It suits log data
+best; v15.3 stays the default.</p>"""
 
 
 def tab_archive(n):
@@ -390,7 +397,7 @@ def tab_archive(n):
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
                     "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
         if tag:
-            lab += {"spliceB]": " [B]", "heal2500]": " [H]"}.get(tag, f"; model {tag[:-1]}")
+            lab += {"spliceB]": " [B]", "heal2500]": " [H]", "v15b]": " [v15.3]", "l14s]": " [14L]"}.get(tag, f"; model {tag[:-1]}")
         if base:
             gm.append(r["ratio"] / base["ratio"])
         body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td style='min-width:260px'>{lab}</td>"
@@ -403,6 +410,6 @@ def tab_archive(n):
             'in the chunk / within 32K tokens; "tokens left": share of the chunk&rsquo;s tokens the LLM still codes. data/benchmarks/'
             'gb_archive_bench.py, results/v15_gb/bench.jsonl. Held-out sets (first): no 32-token window in common with any training source '
             '(data/benchmarks/results/heldout_engine.json); scroll for the probe sets. Model of the row: v14.1 unless marked [B] (the splice-B '
-            'probe, v14.1 + 500 steps trained with holes; v15.2&rsquo;s model) or [H] (the K4 + splice heal at step 2,500, run with K4 off).</caption><thead style="position:sticky;top:0;background:#fff;z-index:1"><tr><th>set</th><th>MB</th><th>inputs</th><th>container</th>'
+            'probe, v14.1 + 500 steps trained with holes; v15.2&rsquo;s model) [H] (the K4 + splice heal at step 2,500, run with K4 off) [v15.3] (v14.1 + 5,000 steps with holes and a trained marker) or [14L] (14 of the 20 layers, healed 15,000 steps, then 2,500 with holes).</caption><thead style="position:sticky;top:0;background:#fff;z-index:1"><tr><th>set</th><th>MB</th><th>inputs</th><th>container</th>'
             '<th>ratio</th><th>zip s</th><th>unzip s</th><th>tokens left</th><th>copies</th><th>exact</th></tr></thead>'
             f'<tbody>{body}</tbody></table></div>')

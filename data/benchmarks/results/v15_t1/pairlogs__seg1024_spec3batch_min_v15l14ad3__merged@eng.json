@@ -1,0 +1,169 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "n3": 0.0,
+  "spec_adapt": true,
+  "zip_rows": 16384,
+  "portable": true,
+  "int_model": "/data20/chandan.singh/models/ilogs-int-v3-l14s/model.safetensors"
+ },
+ "tag": "v15l14ad3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 6,
+  "inputs": 6,
+  "tokens": 1800426
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "entire-97a8457ea218b225.jsonl",
+  "entire-e389a4297c937e50.jsonl",
+  "entire-962c011007c81d7c.jsonl",
+  "entire-f509303d3b318fe5.jsonl",
+  "entire-9eb064acd0634165.jsonl",
+  "entire-5e823f0d2fde4dff.jsonl"
+ ],
+ "part": "pairlogs",
+ "set": "pairlogs_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14s/merged",
+ "segment": 1024,
+ "prime": 0,
+ "config": {
+  "model": "merged",
+  "segment": 1024,
+  "start": 151643,
+  "int": "v3:ilogs-int-v3-l14s",
+  "int_sha": "ea604768f9504ec4",
+  "windows": "1024,0,1024,0,1024,0,1024,1024,1024,1024,0,1024,1024,1024/s4",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 1.9908499717712402,
+ "slurm_job": "2667515",
+ "files": {
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "coded_bytes": 980561,
+   "minified": true,
+   "tokens": 317001,
+   "sha256": "4b6adccf774b59c52584ce0039a168c0b559cd9c31a71589180b0b5a3d130976",
+   "segments": 229,
+   "zipped": 66358,
+   "ratio": 14.969800174809368,
+   "roundtrip": true
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "coded_bytes": 985160,
+   "minified": true,
+   "tokens": 313133,
+   "sha256": "04c489d21ac655d7aa18e722be0df596b813ea84878131282736a4beb2088973",
+   "segments": 243,
+   "zipped": 71778,
+   "ratio": 13.849034523112932,
+   "roundtrip": true
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "coded_bytes": 981937,
+   "minified": true,
+   "tokens": 330786,
+   "sha256": "0a042f3b67a7cd3f6362102a697990c63a02ff8aead0c60b82df16c12dba1a40",
+   "segments": 270,
+   "zipped": 98778,
+   "ratio": 10.076241673247079,
+   "roundtrip": true
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "coded_bytes": 985035,
+   "minified": true,
+   "tokens": 353565,
+   "sha256": "62328aabfd4028cb2a9025726b3bb1a5f66ca99dd6b9195ee2bd8763ada91f42",
+   "segments": 266,
+   "zipped": 87903,
+   "ratio": 11.329988737585747,
+   "roundtrip": true
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "coded_bytes": 984325,
+   "minified": true,
+   "tokens": 253198,
+   "sha256": "87d8d3fa60e0a0d148123729a7d6871633fe7b1ddd9693c1f372153db6764453",
+   "segments": 222,
+   "zipped": 86315,
+   "ratio": 11.410751317847419,
+   "roundtrip": true
+  },
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "coded_bytes": 993607,
+   "minified": true,
+   "tokens": 314394,
+   "sha256": "c1b28e473645d5dcf46e960d6a9acc622c637bf44f2fd13e13aed04012e1be5d",
+   "segments": 269,
+   "zipped": 101572,
+   "ratio": 9.82012759421888,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 6,
+  "tokens": 1882077,
+  "segments": 1499,
+  "zip_s": 7.847657918930054,
+  "unzip_s": 20.309733867645264,
+  "zip_tok_per_s": 239826.5851344093,
+  "unzip_tok_per_s": 92668.71797853895,
+  "zip_mfu": 0.29099282321667463,
+  "unzip_mfu": 0.11243929380611399,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 6.614469528198242,
+  "unzip_gpu_s": 19.91299557685852,
+  "unzip_steps": 992,
+  "syncs": 62,
+  "slots": 1864,
+  "spec": 3,
+  "accepted_per_step": 0.394,
+  "slot_steps": 1099010,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 26,
+    "1": 20,
+    "2": 9,
+    "3": 7
+   },
+   "rate": {
+    "R128_D0": 19604,
+    "R256_D0": 32556,
+    "R512_D0": 45374,
+    "R1024_D0": 55052,
+    "R1024_D1": 48516,
+    "R1864_D0": 60832,
+    "R1864_D1": 64583,
+    "R1864_D2": 66380,
+    "R1864_D3": 56109
+   }
+  }
+ }
+}

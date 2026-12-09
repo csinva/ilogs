@@ -141,7 +141,7 @@ def viridis(t):
     return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(a, b))
 
 
-VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v141"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
+VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v141", "v15l14", "v153"]  # numbered GPU versions, oldest first (gpu = ilogs-gpu-v1); add new ones here
 # viridis from t = 0.72 (v1, lightest; 2.09:1 on the report surface #f7f7f5, the lightest that clears 2:1) to t = 0.06 (the newest,
 # darkest, kept off the near-black sliding-window line), evenly spaced however many versions there are
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
@@ -285,7 +285,8 @@ def figure(S, gpu_only=False):
     V11 = load_v11()
     V12 = load_v12()
     V14 = load_v14()
-    for kind, fn, VV in (("v6", v6_best, V6), ("v7", v7_best, V6), ("v8", v8_best, V8), ("v9", v9_best, V9), ("v10", v10_best, V10), ("v11", v11_best, V11), ("v12", v12_best, V12), ("v13", v13_best, V14), ("v14", v14_best, V14), ("v141", v141_best, V14)):
+    V15 = load_v15()
+    for kind, fn, VV in (("v6", v6_best, V6), ("v7", v7_best, V6), ("v8", v8_best, V8), ("v9", v9_best, V9), ("v10", v10_best, V10), ("v11", v11_best, V11), ("v12", v12_best, V12), ("v13", v13_best, V14), ("v14", v14_best, V14), ("v141", v141_best, V14), ("v15l14", v15l14_best, V15), ("v153", v153_best, V15)):
         for part in PARTS:
             for sg in sorted({k[1] for k in VV}, reverse=True):
                 best = fn(VV, part, sg)
@@ -326,6 +327,8 @@ def figure(S, gpu_only=False):
             "v13": "ilogs-gpu-v13 (v12's integer model on a faster integer engine; drafts chosen at run time)",
             "v14": "ilogs-gpu-v14 (ilogs-int-v3: healed for a pruned vocabulary, int8 head and int8 queries; drafts chosen at run time)",
             "v141": "ilogs-gpu-v14.1 (v14 with the full vocabulary and system logs in the heal; drafts chosen at run time)",
+            "v153": "ilogs-gpu-v15.3 (v14.1 healed with holes and a trained marker; per-input containers here, its GB archive is not used on 1 MB parts; drafts chosen at run time)",
+            "v15l14": "ilogs-gpu-v15-l14 (14 of v15.3's 20 layers, the fast line; per-input containers; drafts chosen at run time)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
@@ -380,6 +383,8 @@ def figure(S, gpu_only=False):
                                ((("ilogs-gpu-v13 (v12 on a faster integer engine)", COL["v13"]),) if any(p["color"] == COL["v13"] for p in pts) else ()) +
                                ((("ilogs-gpu-v14 (integer model with pruned vocabulary and int8 head)", COL["v14"]),) if any(p["color"] == COL["v14"] for p in pts) else ()) +
                                ((("ilogs-gpu-v14.1 (v14 with the full vocabulary and system logs)", COL["v141"]),) if any(p["color"] == COL["v141"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v15-l14 (14 layers, the fast line)", COL["v15l14"]),) if any(p["color"] == COL["v15l14"] for p in pts) else ()) +
+                               ((("ilogs-gpu-v15.3 (v14.1 healed with holes and a marker)", COL["v153"]),) if any(p["color"] == COL["v153"] for p in pts) else ()) +
                                ((("experiment, not a version: v5 + sliding window, 4 sinks (dark dashed line)", SINK_COL),) if any(p.get("group") == ("sink",) for p in pts) else ()) +
                                ((("SmolLM2-135M on one H100 (bf16" + ("; FP8: dashed line" if gpu_only else " and FP8") + ")", COL["smol"]),) if any(p["color"] == COL["smol"] for p in pts) else ()))
     if any(p.get("hollow") for p in pts):
@@ -392,7 +397,7 @@ def figure(S, gpu_only=False):
         return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 to v14.1 on faster integer engines with healed integer models; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 to v14.1 on faster integer engines with healed integer models, ilogs-gpu-v15.3 healed with holes and a marker and its 14-layer fast line ilogs-gpu-v15-l14; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub>Same data and encoding as Fig. 1: one dot per row run on both parts; y: ratio (original / compressed '
                 'bytes, geometric mean of the parts); x: the vLLM engine start plus the measured time per byte scaled to 10<sup>9</sup> '
                 f'bytes, log scale; unzip estimates are upper bounds ({segs_lo:,} to {segs_hi:,} segments per run, 1 GB has more). '
@@ -941,6 +946,35 @@ def v141_rows(ncol_part):
                     ref="v1 (v14.1 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
 
 
+V15RES = Path("data/benchmarks/results/v15_t1")  # ilogs-gpu-v15.3 and v15-l14 against v8 (plain) in the same jobs (t1_v15.sh)
+
+
+def load_v15():
+    return load_chained(V15RES) if V15RES.exists() else {}
+
+
+def v153_best(V, part, seg):
+    return _best_of(V, part, seg, (("v153ad3", "v1plain", "speculation on"),))
+
+
+def v15l14_best(V, part, seg):
+    return _best_of(V, part, seg, (("v15l14ad3", "v1plain", "speculation on"),))
+
+
+def v153_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v15.3</b> = v14.1 healed 5,000 steps with holes and a trained marker; here in per-input containers "
+            "(its GB archive needs many inputs; <a href='01b_improvements.html#sec-10-5'>report 01b Sec. 10.5</a>)")
+    return ver_rows(ncol_part, load_v15(), v153_best, head, "none", "none",
+                    ref="v1 (v15.3 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
+
+
+def v15l14_rows(ncol_part):
+    head = ("<b>ilogs-gpu-v15-l14</b> = the fast line: 14 of the 20 layers (all four global), healed, then trained with holes; "
+            "per-input containers")
+    return ver_rows(ncol_part, load_v15(), v15l14_best, head, "none", "none",
+                    ref="v1 (v15-l14 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
+
+
 def v13_notes():
     return ("<details id=v13-notes><summary>ilogs v13, v14 and v14.1: faster integer engines and healed integer models</summary><p>"
             "<b>v13</b> runs v12&rsquo;s ilogs-int-v2-l20h on a faster integer engine (int32 logits, head row maximum in the epilogue, "
@@ -1399,9 +1433,11 @@ def table():
     v13rows, _ = v13_rows(3)
     v14rows, _ = v14_rows(3)
     v141rows, _ = v141_rows(3)
+    v153rows, _ = v153_rows(3) if load_v15() else ("", None)
+    v15l14rows, _ = v15l14_rows(3) if load_v15() else ("", None)
     krows, kjobs = sink_rows(3)
     srows, sjobs = smol_rows(3)
-    grows = grows + v141rows + v14rows + v13rows + v12rows + v11rows + v10rows + v9rows + v8rows + v7rows + v6rows + krows + v5rows + v4rows + v3rows + vrows + srows
+    grows = grows + v153rows + v15l14rows + v141rows + v14rows + v13rows + v12rows + v11rows + v10rows + v9rows + v8rows + v7rows + v6rows + krows + v5rows + v4rows + v3rows + vrows + srows
     C = load_classical()
     crows = []
     for m in CLASSICAL:
