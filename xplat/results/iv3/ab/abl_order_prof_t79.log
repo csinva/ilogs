@@ -1,0 +1,60 @@
+== lo8w512 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+== ablation (B=96, P=16388, dense probe)
+-- E=1 ABL=none
+96 {'ms': 39.09, 'tok_s': 2456.2, 'rows_s': 2456.2}
+-- E=1 ABL=s1g
+96 {'ms': 38.73, 'tok_s': 2478.9, 'rows_s': 2478.9}
+-- E=1 ABL=s2g
+96 {'ms': 38.85, 'tok_s': 2471.4, 'rows_s': 2471.4}
+-- E=1 ABL=ring
+96 {'ms': 32.9, 'tok_s': 2918.4, 'rows_s': 2918.4}
+-- E=1 ABL=gemm
+96 {'ms': 36.83, 'tok_s': 2606.7, 'rows_s': 2606.7}
+-- E=1 ABL=headmm
+96 {'ms': 38.0, 'tok_s': 2526.3, 'rows_s': 2526.3}
+-- E=1 ABL=cdf
+96 {'ms': 37.23, 'tok_s': 2578.3, 'rows_s': 2578.3}
+-- E=4 ABL=none
+96 {'ms': 83.15, 'tok_s': 1154.5, 'rows_s': 4617.9}
+-- E=4 ABL=s1g
+96 {'ms': 68.31, 'tok_s': 1405.3, 'rows_s': 5621.3}
+-- E=4 ABL=s2g
+96 {'ms': 53.59, 'tok_s': 1791.4, 'rows_s': 7165.4}
+-- E=4 ABL=ring
+96 {'ms': 68.62, 'tok_s': 1399.1, 'rows_s': 5596.3}
+-- E=4 ABL=gemm
+96 {'ms': 78.41, 'tok_s': 1224.3, 'rows_s': 4897.3}
+-- E=4 ABL=headmm
+96 {'ms': 81.48, 'tok_s': 1178.3, 'rows_s': 4713.0}
+-- E=4 ABL=cdf
+96 {'ms': 77.93, 'tok_s': 1231.8, 'rows_s': 4927.3}
+-- E=8 ABL=none
+96 {'ms': 156.86, 'tok_s': 612.0, 'rows_s': 4896.2}
+-- E=8 ABL=s1g
+96 {'ms': 129.54, 'tok_s': 741.1, 'rows_s': 5928.7}
+-- E=8 ABL=s2g
+96 {'ms': 101.1, 'tok_s': 949.5, 'rows_s': 7596.2}
+-- E=8 ABL=ring
+96 {'ms': 130.88, 'tok_s': 733.5, 'rows_s': 5868.0}
+-- E=8 ABL=gemm
+96 {'ms': 149.53, 'tok_s': 642.0, 'rows_s': 5136.0}
+-- E=8 ABL=headmm
+96 {'ms': 153.59, 'tok_s': 625.0, 'rows_s': 5000.4}
+-- E=8 ABL=cdf
+96 {'ms': 148.04, 'tok_s': 648.5, 'rows_s': 5187.7}
+== order test
+-- pi Wed Dec  9 17:11:32 EST 2026
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 25.429, "tok_s": 5018.7, "alive": 96, "mean_pos": 7817}
+-- gb Wed Dec  9 17:15:58 EST 2026
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 25.275, "tok_s": 5098.9, "alive": 96, "mean_pos": 7909}
+-- gb Wed Dec  9 17:20:23 EST 2026
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 25.402, "tok_s": 5073.4, "alive": 96, "mean_pos": 7909}
+-- pi Wed Dec  9 17:24:49 EST 2026
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 25.012, "tok_s": 5102.3, "alive": 96, "mean_pos": 7817}
+== prof split
+-- prof pi Wed Dec  9 17:28:13 EST 2026
+PROF {"steps": 1500, "rows": 246150, "embed_norm": 2.049, "gemm_qkv": 5.374, "qkv_post": 6.297, "attn_ring_1": 13.06, "req8": 0.109, "gemm_o": 5.602, "res_norm": 10.264, "gemm_gu": 5.942, "gu_silu": 5.912, "gemm_down": 5.236, "attn_global_1": 2.092, "host_between": 0.495, "head_cdf": 6.263, "attn_global_split": 8.249}
+-- prof gb Wed Dec  9 17:32:16 EST 2026
+PROF {"steps": 1500, "rows": 247445, "embed_norm": 2.105, "gemm_qkv": 5.415, "qkv_post": 6.323, "attn_ring_1": 13.135, "req8": 0.11, "gemm_o": 5.653, "res_norm": 10.307, "gemm_gu": 5.98, "gu_silu": 5.943, "gemm_down": 5.264, "attn_global_1": 2.078, "host_between": 0.497, "head_cdf": 6.272, "attn_global_split": 8.438}
+T79_DONE Wed Dec 9 17:35:20 EST 2026
