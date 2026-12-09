@@ -217,6 +217,15 @@ VERSIONS = {
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.4-s16k: v15.4 at 16,384-token segments (the archive's far copies cover the longer range). Held-out, same job as 32K:
+    # agent ratio 26.41 (-4.0%), steady unzip rate 43.2K vs 31.3K tok/s (-28% time); logs 22.08 (-5.1%), 31.4K vs 21.4K
+    # (-32%). 8K: agent -9.5% / logs -11.8% ratio for -29% / -48%. The fast setting for logs; same model and decoder.
+    "ilogs-gpu-v15.4-s16k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+                          coder=dict(segment=16384, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
+                          minify=True, bench_tag="merged@eng", bench_segment=16384),
     # v15-l14 (fast line, alongside v15.3): 14 of the 20 layers (all 4 global), healed 15,000 steps from v14.1 then 2,500 with
     # holes and a trained marker (finetune b92e152, int sha ea604768). Held-out GB archive with marker, same job as v14.1: agent
     # 25.50 (v15.3 27.52, v14.1 per input 24.89), unzip 190 s vs 221 (v15) / 235; logs 22.82 (23.26, 21.42), 532 s vs 613 / 630
