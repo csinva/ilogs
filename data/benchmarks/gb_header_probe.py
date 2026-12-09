@@ -54,6 +54,32 @@ def _heldout(sub):
 
 def docs(name, LIMIT):
     n = 0
+    if name in ("rate_enwik8", "rate_pairlogs"):  # big enough to keep every slot busy: the steady rates behind per-GB estimates
+        from pathlib import Path as _P
+        if name == "rate_enwik8":  # enwik8 = the first 10^8 bytes of enwik9, cut into 1 MB inputs at line ends (Table 1's input size)
+            raw = open("/data20/chandan.singh/hutter/enwik9/enwik9", "rb").read(10 ** 8)
+            chunks, i = [], 0
+            while i < len(raw):
+                j = raw.rfind(b"\n", i, i + (1 << 20)) + 1 or min(len(raw), i + (1 << 20))
+                chunks.append(raw[i:j]); i = j
+        else:  # all PairLogs sessions (OpenCode, Claude Code, Codex), one input each
+            chunks = [f.read_bytes() for f in sorted(_P("/data20/chandan.singh/data/pairlogs/sessions").glob("*.jsonl"))]
+        for raw in chunks:
+            x = minify_exact(raw)[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name.startswith("t1_"):  # report 01 Table 1's inputs: one part's 1 MB files (long_bench.inputs(part, "1m"))
+        from long_bench import inputs
+        for raw in inputs(name[3:], "1m").values():
+            x = minify_exact(raw)[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
     if name.startswith("heldout_"):
         for raw in _heldout(name[len("heldout_"):]):
             x = minify_exact(raw)[0]

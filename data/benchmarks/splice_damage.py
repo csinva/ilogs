@@ -6,7 +6,9 @@ hoisted and tokenized as the coder does (prepare_zip.zip_tokens without dedup), 
   orig  G cut into S-token segments, every token scored (bits0)
   gb    ilogs v15's GB dedup: one parse over G (gb_archive.parse, m_far 64, m_near 192, segment S); the residual stream cut
         into S-token segments. --marker B: one marker token (splice.MARKER) before the first residual token after each
-        hole; the marker is an input only (its own bits are not counted, positions count it).
+        hole; the marker is an input only (its own bits are not counted, positions count it). --tail K (v16 probe E, an upper
+        bound): the last K removed tokens of each hole follow the marker, also inputs only (the decoder has them: copies
+        are expanded from earlier text).
 For each residual token: extra = its bits in gb - its bits in orig; distance after the last hole: 1 for the first residual
 token after a removed run (dedup_damage.py's rule). Reports extra bits per token at distances 1..16 and in the bins 17-64,
 65-256, > 256 (or no hole), the total extra bits per hole (sum of extra over all residual tokens / holes), holes per 1,000
@@ -91,6 +93,7 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--marker", default="A", choices=["A", "B"])
     ap.add_argument("--S", type=int, nargs="+", default=[8192, 32768])
+    ap.add_argument("--tail", type=int, default=0, help="also feed the last K removed tokens of each hole (after the marker) as uncoded inputs")
     ap.add_argument("--qat", default=None, help="QAT spec of the forward (default: the checkpoint's ilogs_qat)")
     a = ap.parse_args()
     cfg = json.loads((Path(a.model) / "config.json").read_text())
@@ -103,7 +106,7 @@ def main():
     Q.set_qat(spec or None)
     Q.MAX_UNIT = 32769
     sets = json.loads(H.SETS.read_text())["sets"]
-    res = dict(model=a.model, name=a.name, qat=spec, marker=a.marker, marker_id=MARKER if a.marker == "B" else None, dedup="gb_archive.parse m_far 64 m_near 192",
+    res = dict(model=a.model, name=a.name, qat=spec, marker=a.marker, tail=a.tail, marker_id=MARKER if a.marker == "B" else None, dedup="gb_archive.parse m_far 64 m_near 192",
                sets={})
     for name in SETS:
         texts = [t for _, t in H.read_docs(sets[name]["docs"])]
@@ -118,10 +121,14 @@ def main():
             res_ids = G[keep]
             pos = np.flatnonzero(keep)
             hole_before = first[pos]  # residual tokens that are the first after a hole
-            if a.marker == "B":
-                at = np.flatnonzero(hole_before)
-                stream = np.insert(res_ids, at, MARKER)
-                is_mk = np.zeros(len(stream), bool); is_mk[at + np.arange(len(at))] = True
+            at = np.flatnonzero(hole_before)
+            if a.marker == "B" or a.tail:  # per hole: [marker] + the last --tail removed tokens, inputs only
+                blk = np.stack([G[p - a.tail:p] for p in pos[at]]) if a.tail else np.zeros((len(at), 0), np.int64)
+                if a.marker == "B":
+                    blk = np.concatenate([np.full((len(at), 1), MARKER), blk], 1)
+                obj = np.repeat(at, blk.shape[1])
+                stream = np.insert(res_ids, obj, blk.ravel())
+                is_mk = np.zeros(len(stream), bool); is_mk[obj + np.arange(len(obj))] = True
             else:
                 stream, is_mk = res_ids, np.zeros(len(res_ids), bool)
             b0 = bits_of(model, G, S, eos)
@@ -144,7 +151,7 @@ def main():
             print(name, S, {k: r[k] for k in ("holes", "holes_per_1k_residual", "extra_bits_per_hole", "bpb_orig", "bpb_gb_llm")},
                   {k: by[k]["extra_per_token"] for k in ("1", "2", "4", "8", "16")}, flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"damage_{a.name}_{a.marker}.json").write_text(json.dumps(res, indent=1) + "\n")
+    (OUT / f"damage_{a.name}_{a.marker}{f'_t{a.tail}' if a.tail else ''}.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
 if __name__ == "__main__":

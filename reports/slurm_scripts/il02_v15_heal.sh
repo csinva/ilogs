@@ -5,6 +5,9 @@
 # Teacher = the base model, KD 0.5, lr 3e-5 cosine, mix v3 on the qwen3 token roots, SEED=4 (0 = v11's pass, 1 = v12's, 2 = v14's, 3 = v14.1's).
 # Resumable state (lora_last.pt, 3.8 GB) every 1,000 steps, merged checkpoints every 2,500 (since 2026-12-09, after a P4 preemption lost 2,350
 # steps; the two runs launched before that saved both every 2,500). Resubmitting the same command resumes from the last save.
+# v15c (ilogs-main's queue, 2026-12-09): a longer splice heal on top of v15.3 (= v15b), KD from v15b itself, more agent data (40%):
+#   MIX_SHARES='{"agent": 0.40, "syslog": 0.14, "code": 0.14, "structured": 0.10, "prose": 0.15, "multilingual": 0.07}' START=$R/v15b_heal/merged \
+#   TEACHER_MODEL=$R/v15b_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=7 LR=2e-5 NAME=v15c_heal STEPS=7500 TIME=03:15:00 bash reports/slurm_scripts/il02_v15_heal.sh
 # Step 1 builds the data cache on CPUs (about 2 min on 32 CPUs), step 2 trains after it.
 #   STEPS=500 WARMUP=50 NAME=v15_probe TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh     # probe
 #   STEPS=10000 TIME=04:00:00 bash reports/slurm_scripts/il02_v15_heal.sh                         # the heal (launched 2026-12-09): about 2.7 node-hours, merged midpoints every 2,500
@@ -21,7 +24,8 @@ set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
 BASE=/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/
-eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 4.76e9 --version v3 | grep -v '^#')"
+# MIX_SHARES: domain shares of mix v3 as JSON (mix.py --shares; default v3's: agent 31%, syslog 14%, prose 20%, code 15%, structured 10%, multilingual 10%)
+eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 4.76e9 --version v3 ${MIX_SHARES:+--shares "$MIX_SHARES"} | grep -v '^#')"
 export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
 X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41"
 STEPS=${STEPS:-5000}
