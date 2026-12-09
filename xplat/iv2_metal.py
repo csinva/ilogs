@@ -1381,7 +1381,457 @@ kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [
 // share one threadgroup per (group, KV head, block), so each K / V row of the block is read once for all of them. Same
 // integers as attn_s1 / attn_s2 per row (keys out of a row's view get S = NEG, P = 0). Writes S, Mp (s1g) and Ap, Lp (s2g)
 // per row as attn_s1 / attn_s2: attn_s3 is unchanged. prm as the split kernels; [14] = number of groups.
-kernel void attn_s1g(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
+kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
+                     device long* Mp [[buffer(3)]], device const int* kpos [[buffer(4)]], device const long* rslot [[buffer(5)]],
+                     device const long* rpos [[buffer(6)]], device const long* prm [[buffer(7)]],
+                     device const uchar* Mc [[buffer(8)]], device const uchar* Ec [[buffer(9)]],
+                     device const long* g0 [[buffer(10)]], device const long* gn [[buffer(11)]],
+                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[1][256];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8], GG = prm[14];
+    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long r0 = g0[g], nr = gn[g];
+    const long b = rslot[r0];
+    long pp[1];
+    for (int t = 0; t < 1; t++) {
+        pp[t] = t < nr ? rpos[r0 + t] : -1;
+        if (t < nr) { long a0, a1; load_q2(Q, r0 + t, j, tid, &q[t][0], red, sg, ln, prm[6], SH, a0, a1); }
+    }
+    long pmx = pp[0];
+    for (int t = 1; t < 1; t++) pmx = lmax(pmx, pp[t]);
+    const long n = ring ? nslot : lmin(pmx + 1, nslot);
+    const long k0 = c * chunk, k1 = lmin(n, k0 + chunk);
+    const int NEG = -2147483647 - 1;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
+    device const char* K = Kc + (b * 8 + j) * nslot * 128;
+    device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
+    device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
+    device const uchar* E4 = Ec + (b * 8 + j) * nslot;
+    device const int* kp = kpos + b * nslot;
+    int m[1][2];
+    for (int t = 0; t < 1; t++) { m[t][0] = NEG; m[t][1] = NEG; }
+    for (long k = k0 + tid; k < k1; k += 256) {
+        const long kk = kp[k];
+        bool vis[1];
+        for (int t = 0; t < 1; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        int a[1][2];
+        for (int t = 0; t < 1; t++) { a[t][0] = 0; a[t][1] = 0; }
+        if (k4l) {
+            for (int t = 0; t < 1; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
+        } else {
+            device const char4* kr = (device const char4*)(K + k * 128);
+            for (int dd = 0; dd < 32; dd++) {
+                const int4 kv = int4(kr[dd]);
+                for (int t = 0; t < 1; t++) {                // all rows of the group
+                    threadgroup const int* qt = &q[t][0];
+                    a[t][0] += qt[4 * dd] * kv.x + qt[4 * dd + 1] * kv.y + qt[4 * dd + 2] * kv.z + qt[4 * dd + 3] * kv.w;
+                    a[t][1] += qt[128 + 4 * dd] * kv.x + qt[129 + 4 * dd] * kv.y + qt[130 + 4 * dd] * kv.z + qt[131 + 4 * dd] * kv.w;
+                }
+            }
+        }
+        for (int t = 0; t < 1; t++) {
+            const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
+            if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+        }
+    }
+    for (int t = 0; t < 1; t++) {
+        const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
+        const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+    }
+}
+
+kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
+                     device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
+                     device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                     device const long* g0 [[buffer(9)]], device const long* gn [[buffer(10)]],
+                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int qs[256];
+    threadgroup ushort P[2][256];
+    threadgroup int part[4][1024];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8], GG = prm[14];
+    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2];
+    const long r0 = g0[g], nr = gn[g];
+    const long b = rslot[r0];
+    long sh[1][2], M[1][2], pmx = -1;
+    for (int t = 0; t < 1; t++) {
+        sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
+        if (t >= nr) continue;
+        load_q2(Q, r0 + t, j, tid, qs, red, sg, ln, prm[6], SH, sh[t][0], sh[t][1]);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        pmx = lmax(pmx, rpos[r0 + t]);
+        for (long cc = 0; cc < C; cc++) {
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+        }
+    }
+    const long n = ring ? nslot : lmin(pmx + 1, nslot);
+    const long kb = c * chunk, ke = lmin(n, kb + chunk);
+    const int NEG = -2147483647 - 1;
+    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    long lsum[2];
+    for (int h = 0; h < 2; h++) lsum[h] = 0;
+    int4 a[2], a2[2];
+    for (int h = 0; h < 2; h++) { a[h] = int4(0); a2[h] = int4(0); }
+    const int np = 2 * (int)nr;
+    for (long k0 = kb; k0 < ke; k0 += 256) {
+        const long nb = lmin(256L, ke - k0);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if ((long)tid < nb) {
+            for (int h = 0; h < 2; h++) {                    // all (row, head) pairs of the group
+                const int t = h >> 1, hd = h & 1;
+                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                int p_ = 0;
+                if (sv != NEG) {
+                    const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
+                    const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
+                    const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                }
+                P[h][tid] = (ushort)p_;
+                lsum[h] += p_;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
+        // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+            const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+            const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
+            for (int h = 0; h < 2; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
+    }
+    for (int h = 0; h < 2; h++) {                        // add the two key halves of the simdgroup
+        a[h] += simd_shuffle_xor(a[h], 16); a2[h] += simd_shuffle_xor(a2[h], 16);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const int cb = 8 * (int)(ln & 15);
+    if (sg < 4 && ln < 16) for (int h = 0; h < 2; h++) { *(threadgroup int4*)&part[sg][h * 128 + cb] = a[h]; *(threadgroup int4*)&part[sg][h * 128 + cb + 4] = a2[h]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg >= 4 && ln < 16) for (int h = 0; h < 2; h++) { *(threadgroup int4*)&part[sg - 4][h * 128 + cb] += a[h]; *(threadgroup int4*)&part[sg - 4][h * 128 + cb + 4] += a2[h]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (int o = (int)tid; o < np * 128; o += 256) {
+        const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
+        const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
+        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+    }
+    for (int h = 0; h < 2; h++) {
+        const long l = tg_sum<256>(lsum[h], red, sg, ln);
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+    }
+}
+
+kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
+                     device long* Mp [[buffer(3)]], device const int* kpos [[buffer(4)]], device const long* rslot [[buffer(5)]],
+                     device const long* rpos [[buffer(6)]], device const long* prm [[buffer(7)]],
+                     device const uchar* Mc [[buffer(8)]], device const uchar* Ec [[buffer(9)]],
+                     device const long* g0 [[buffer(10)]], device const long* gn [[buffer(11)]],
+                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[2][256];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8], GG = prm[14];
+    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long r0 = g0[g], nr = gn[g];
+    const long b = rslot[r0];
+    long pp[2];
+    for (int t = 0; t < 2; t++) {
+        pp[t] = t < nr ? rpos[r0 + t] : -1;
+        if (t < nr) { long a0, a1; load_q2(Q, r0 + t, j, tid, &q[t][0], red, sg, ln, prm[6], SH, a0, a1); }
+    }
+    long pmx = pp[0];
+    for (int t = 1; t < 2; t++) pmx = lmax(pmx, pp[t]);
+    const long n = ring ? nslot : lmin(pmx + 1, nslot);
+    const long k0 = c * chunk, k1 = lmin(n, k0 + chunk);
+    const int NEG = -2147483647 - 1;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
+    device const char* K = Kc + (b * 8 + j) * nslot * 128;
+    device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
+    device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
+    device const uchar* E4 = Ec + (b * 8 + j) * nslot;
+    device const int* kp = kpos + b * nslot;
+    int m[2][2];
+    for (int t = 0; t < 2; t++) { m[t][0] = NEG; m[t][1] = NEG; }
+    for (long k = k0 + tid; k < k1; k += 256) {
+        const long kk = kp[k];
+        bool vis[2];
+        for (int t = 0; t < 2; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        int a[2][2];
+        for (int t = 0; t < 2; t++) { a[t][0] = 0; a[t][1] = 0; }
+        if (k4l) {
+            for (int t = 0; t < 2; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
+        } else {
+            device const char4* kr = (device const char4*)(K + k * 128);
+            for (int dd = 0; dd < 32; dd++) {
+                const int4 kv = int4(kr[dd]);
+                for (int t = 0; t < 2; t++) {                // all rows of the group
+                    threadgroup const int* qt = &q[t][0];
+                    a[t][0] += qt[4 * dd] * kv.x + qt[4 * dd + 1] * kv.y + qt[4 * dd + 2] * kv.z + qt[4 * dd + 3] * kv.w;
+                    a[t][1] += qt[128 + 4 * dd] * kv.x + qt[129 + 4 * dd] * kv.y + qt[130 + 4 * dd] * kv.z + qt[131 + 4 * dd] * kv.w;
+                }
+            }
+        }
+        for (int t = 0; t < 2; t++) {
+            const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
+            if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+        }
+    }
+    for (int t = 0; t < 2; t++) {
+        const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
+        const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+    }
+}
+
+kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
+                     device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
+                     device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                     device const long* g0 [[buffer(9)]], device const long* gn [[buffer(10)]],
+                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int qs[256];
+    threadgroup ushort P[4][256];
+    threadgroup int part[4][1024];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8], GG = prm[14];
+    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2];
+    const long r0 = g0[g], nr = gn[g];
+    const long b = rslot[r0];
+    long sh[2][2], M[2][2], pmx = -1;
+    for (int t = 0; t < 2; t++) {
+        sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
+        if (t >= nr) continue;
+        load_q2(Q, r0 + t, j, tid, qs, red, sg, ln, prm[6], SH, sh[t][0], sh[t][1]);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        pmx = lmax(pmx, rpos[r0 + t]);
+        for (long cc = 0; cc < C; cc++) {
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+        }
+    }
+    const long n = ring ? nslot : lmin(pmx + 1, nslot);
+    const long kb = c * chunk, ke = lmin(n, kb + chunk);
+    const int NEG = -2147483647 - 1;
+    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    long lsum[4];
+    for (int h = 0; h < 4; h++) lsum[h] = 0;
+    int4 a[4], a2[4];
+    for (int h = 0; h < 4; h++) { a[h] = int4(0); a2[h] = int4(0); }
+    const int np = 2 * (int)nr;
+    for (long k0 = kb; k0 < ke; k0 += 256) {
+        const long nb = lmin(256L, ke - k0);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if ((long)tid < nb) {
+            for (int h = 0; h < 4; h++) {                    // all (row, head) pairs of the group
+                const int t = h >> 1, hd = h & 1;
+                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                int p_ = 0;
+                if (sv != NEG) {
+                    const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
+                    const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
+                    const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                }
+                P[h][tid] = (ushort)p_;
+                lsum[h] += p_;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
+        // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+            const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+            const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
+            for (int h = 0; h < 4; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
+    }
+    for (int h = 0; h < 4; h++) {                        // add the two key halves of the simdgroup
+        a[h] += simd_shuffle_xor(a[h], 16); a2[h] += simd_shuffle_xor(a2[h], 16);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const int cb = 8 * (int)(ln & 15);
+    if (sg < 4 && ln < 16) for (int h = 0; h < 4; h++) { *(threadgroup int4*)&part[sg][h * 128 + cb] = a[h]; *(threadgroup int4*)&part[sg][h * 128 + cb + 4] = a2[h]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg >= 4 && ln < 16) for (int h = 0; h < 4; h++) { *(threadgroup int4*)&part[sg - 4][h * 128 + cb] += a[h]; *(threadgroup int4*)&part[sg - 4][h * 128 + cb + 4] += a2[h]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (int o = (int)tid; o < np * 128; o += 256) {
+        const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
+        const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
+        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+    }
+    for (int h = 0; h < 4; h++) {
+        const long l = tg_sum<256>(lsum[h], red, sg, ln);
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+    }
+}
+
+kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
+                     device long* Mp [[buffer(3)]], device const int* kpos [[buffer(4)]], device const long* rslot [[buffer(5)]],
+                     device const long* rpos [[buffer(6)]], device const long* prm [[buffer(7)]],
+                     device const uchar* Mc [[buffer(8)]], device const uchar* Ec [[buffer(9)]],
+                     device const long* g0 [[buffer(10)]], device const long* gn [[buffer(11)]],
+                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int q[3][256];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8], GG = prm[14];
+    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long r0 = g0[g], nr = gn[g];
+    const long b = rslot[r0];
+    long pp[3];
+    for (int t = 0; t < 3; t++) {
+        pp[t] = t < nr ? rpos[r0 + t] : -1;
+        if (t < nr) { long a0, a1; load_q2(Q, r0 + t, j, tid, &q[t][0], red, sg, ln, prm[6], SH, a0, a1); }
+    }
+    long pmx = pp[0];
+    for (int t = 1; t < 3; t++) pmx = lmax(pmx, pp[t]);
+    const long n = ring ? nslot : lmin(pmx + 1, nslot);
+    const long k0 = c * chunk, k1 = lmin(n, k0 + chunk);
+    const int NEG = -2147483647 - 1;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
+    device const char* K = Kc + (b * 8 + j) * nslot * 128;
+    device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
+    device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
+    device const uchar* E4 = Ec + (b * 8 + j) * nslot;
+    device const int* kp = kpos + b * nslot;
+    int m[3][2];
+    for (int t = 0; t < 3; t++) { m[t][0] = NEG; m[t][1] = NEG; }
+    for (long k = k0 + tid; k < k1; k += 256) {
+        const long kk = kp[k];
+        bool vis[3];
+        for (int t = 0; t < 3; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        int a[3][2];
+        for (int t = 0; t < 3; t++) { a[t][0] = 0; a[t][1] = 0; }
+        if (k4l) {
+            for (int t = 0; t < 3; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
+        } else {
+            device const char4* kr = (device const char4*)(K + k * 128);
+            for (int dd = 0; dd < 32; dd++) {
+                const int4 kv = int4(kr[dd]);
+                for (int t = 0; t < 3; t++) {                // all rows of the group
+                    threadgroup const int* qt = &q[t][0];
+                    a[t][0] += qt[4 * dd] * kv.x + qt[4 * dd + 1] * kv.y + qt[4 * dd + 2] * kv.z + qt[4 * dd + 3] * kv.w;
+                    a[t][1] += qt[128 + 4 * dd] * kv.x + qt[129 + 4 * dd] * kv.y + qt[130 + 4 * dd] * kv.z + qt[131 + 4 * dd] * kv.w;
+                }
+            }
+        }
+        for (int t = 0; t < 3; t++) {
+            const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
+            if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+        }
+    }
+    for (int t = 0; t < 3; t++) {
+        const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
+        const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+    }
+}
+
+kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
+                     device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
+                     device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
+                     device const long* g0 [[buffer(9)]], device const long* gn [[buffer(10)]],
+                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup int qs[256];
+    threadgroup ushort P[6][256];
+    threadgroup int part[4][1024];
+    threadgroup long red[8];
+    const long C = prm[7], chunk = prm[8], GG = prm[14];
+    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long SH = prm[0], nslot = prm[1], ring = prm[2];
+    const long r0 = g0[g], nr = gn[g];
+    const long b = rslot[r0];
+    long sh[3][2], M[3][2], pmx = -1;
+    for (int t = 0; t < 3; t++) {
+        sh[t][0] = sh[t][1] = 0; M[t][0] = M[t][1] = -(1L << 62);
+        if (t >= nr) continue;
+        load_q2(Q, r0 + t, j, tid, qs, red, sg, ln, prm[6], SH, sh[t][0], sh[t][1]);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        pmx = lmax(pmx, rpos[r0 + t]);
+        for (long cc = 0; cc < C; cc++) {
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+        }
+    }
+    const long n = ring ? nslot : lmin(pmx + 1, nslot);
+    const long kb = c * chunk, ke = lmin(n, kb + chunk);
+    const int NEG = -2147483647 - 1;
+    device const char* V = Vc + (b * 8 + j) * nslot * 128;
+    long lsum[6];
+    for (int h = 0; h < 6; h++) lsum[h] = 0;
+    int4 a[6], a2[6];
+    for (int h = 0; h < 6; h++) { a[h] = int4(0); a2[h] = int4(0); }
+    const int np = 2 * (int)nr;
+    for (long k0 = kb; k0 < ke; k0 += 256) {
+        const long nb = lmin(256L, ke - k0);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if ((long)tid < nb) {
+            for (int h = 0; h < 6; h++) {                    // all (row, head) pairs of the group
+                const int t = h >> 1, hd = h & 1;
+                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                int p_ = 0;
+                if (sv != NEG) {
+                    const long shg = sh[t][hd], df = M[t][hd] - (long)sv;
+                    const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
+                    const int e = (int)lmin(dd >> 6, 1L << 20), f = (int)(dd & 63);
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                }
+                P[h][tid] = (ushort)p_;
+                lsum[h] += p_;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        // lane ln = 16 kh + cg: columns 8 cg .. 8 cg + 7 (8-byte loads; 16 lanes read one V row), keys k = 2 sg + kh mod 16.
+        // int32: grouped blocks are <= 8192 keys, so <= 512 keys per lane: |sum| <= 512 * 4095 * 127 < 2^28
+        for (long k = 2 * sg + (ln >> 4); k < nb; k += 16) {
+            const uint2 w = *(device const uint2*)(V + (k0 + k) * 128 + 8 * (ln & 15));
+            const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y));
+            for (int h = 0; h < 6; h++) { const int ph = (int)P[h][k]; a[h] += ph * v0; a2[h] += ph * v1; }
+        }
+    }
+    for (int h = 0; h < 6; h++) {                        // add the two key halves of the simdgroup
+        a[h] += simd_shuffle_xor(a[h], 16); a2[h] += simd_shuffle_xor(a2[h], 16);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const int cb = 8 * (int)(ln & 15);
+    if (sg < 4 && ln < 16) for (int h = 0; h < 6; h++) { *(threadgroup int4*)&part[sg][h * 128 + cb] = a[h]; *(threadgroup int4*)&part[sg][h * 128 + cb + 4] = a2[h]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg >= 4 && ln < 16) for (int h = 0; h < 6; h++) { *(threadgroup int4*)&part[sg - 4][h * 128 + cb] += a[h]; *(threadgroup int4*)&part[sg - 4][h * 128 + cb + 4] += a2[h]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (int o = (int)tid; o < np * 128; o += 256) {
+        const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
+        const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
+        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+    }
+    for (int h = 0; h < 6; h++) {
+        const long l = tg_sum<256>(lsum[h], red, sg, ln);
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+    }
+}
+
+kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device int* S [[buffer(2)]],
                      device long* Mp [[buffer(3)]], device const int* kpos [[buffer(4)]], device const long* rslot [[buffer(5)]],
                      device const long* rpos [[buffer(6)]], device const long* prm [[buffer(7)]],
                      device const uchar* Mc [[buffer(8)]], device const uchar* Ec [[buffer(9)]],
@@ -1418,14 +1868,15 @@ kernel void attn_s1g(device const long* Q [[buffer(0)]], device const char* Kc [
         const long kk = kp[k];
         bool vis[4];
         for (int t = 0; t < 4; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
-        int a[4][2] = {{0, 0}, {0, 0}, {0, 0}, {0, 0}};
+        int a[4][2];
+        for (int t = 0; t < 4; t++) { a[t][0] = 0; a[t][1] = 0; }
         if (k4l) {
             for (int t = 0; t < 4; t++) if (vis[t]) k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[t][0], a[t][0], a[t][1]);
         } else {
             device const char4* kr = (device const char4*)(K + k * 128);
             for (int dd = 0; dd < 32; dd++) {
                 const int4 kv = int4(kr[dd]);
-                for (int t = 0; t < 4; t++) {                // all 4 rows (absent rows: discarded)
+                for (int t = 0; t < 4; t++) {                // all rows of the group
                     threadgroup const int* qt = &q[t][0];
                     a[t][0] += qt[4 * dd] * kv.x + qt[4 * dd + 1] * kv.y + qt[4 * dd + 2] * kv.z + qt[4 * dd + 3] * kv.w;
                     a[t][1] += qt[128 + 4 * dd] * kv.x + qt[129 + 4 * dd] * kv.y + qt[130 + 4 * dd] * kv.z + qt[131 + 4 * dd] * kv.w;
@@ -1445,7 +1896,7 @@ kernel void attn_s1g(device const long* Q [[buffer(0)]], device const char* Kc [
     }
 }
 
-kernel void attn_s2g(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
+kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
                      device const long* Mp [[buffer(3)]], device long* Ap [[buffer(4)]], device long* Lp [[buffer(5)]],
                      device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
                      device const long* g0 [[buffer(9)]], device const long* gn [[buffer(10)]],
@@ -1477,15 +1928,16 @@ kernel void attn_s2g(device const long* Q [[buffer(0)]], device const char* Vc [
     const long kb = c * chunk, ke = lmin(n, kb + chunk);
     const int NEG = -2147483647 - 1;
     device const char* V = Vc + (b * 8 + j) * nslot * 128;
-    long lsum[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    int4 a[8] = {int4(0), int4(0), int4(0), int4(0), int4(0), int4(0), int4(0), int4(0)};
-    int4 a2[8] = {int4(0), int4(0), int4(0), int4(0), int4(0), int4(0), int4(0), int4(0)};
+    long lsum[8];
+    for (int h = 0; h < 8; h++) lsum[h] = 0;
+    int4 a[8], a2[8];
+    for (int h = 0; h < 8; h++) { a[h] = int4(0); a2[h] = int4(0); }
     const int np = 2 * (int)nr;
     for (long k0 = kb; k0 < ke; k0 += 256) {
         const long nb = lmin(256L, ke - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if ((long)tid < nb) {
-            for (int h = 0; h < 8; h++) {                    // all 8 (row, head) pairs; absent rows get P = 0
+            for (int h = 0; h < 8; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
                 const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
@@ -1617,7 +2069,7 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
-GROUP = int(os.environ.get("IV_GROUP", "0"))           # grouped split-K attention: a slot's verify rows share one threadgroup
+GROUP = int(os.environ.get("IV_GROUP", "1"))           # grouped split-K attention: a slot's verify rows share one threadgroup
 GORD = int(os.environ.get("IV_GORD", "1"))             # split-K launch order: row fastest, so a slot's draft rows share K / V blocks in cache
 F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
 K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
@@ -1878,8 +2330,10 @@ class IV2Metal:
                     gn[-1] += 1
                 else:
                     g0.append(i); gn.append(1)
-            if len(g0) < R:
-                self._groups = (torch.tensor(g0, dtype=torch.int64).to(self.dev), torch.tensor(gn, dtype=torch.int64).to(self.dev), len(g0))
+            if len(g0) < R:                              # buckets by group size: one kernel instance (fixed row count) each
+                self._groups = [(nr, torch.tensor([x for x, y in zip(g0, gn) if y == nr], dtype=torch.int64).to(self.dev),
+                                 torch.tensor([y for y in gn if y == nr], dtype=torch.int64).to(self.dev), gn.count(nr))
+                                for nr in (1, 2, 3, 4) if gn.count(nr)]
         rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
         v3 = getattr(m, "q8", None) is not None
         x = (m.embed(tok) if v3 else m.emb[tok.to(dev)].to(torch.int64)).contiguous()
@@ -1919,15 +2373,19 @@ class IV2Metal:
             else:
                 chunk = -(-nk // C)
                 grp = self._groups if (GROUP and self._groups is not None and not cache.v4[l] and k4l in (0, 1) and chunk <= 8192) else None
-                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R if grp is None else grp[2]), dev)
+                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R), dev)
                 Mp = self._buf("Mp", (R, 8, C, 2), torch.int64)
                 Ap = self._buf("Ap", (R, 8, C, 256), torch.int64)
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
                 if grp is not None:
-                    G = grp[2]
-                    if ABL != "s1g": L.attn_s1g(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l], grp[0], grp[1],
-                               threads=G * 8 * C * 256, group_size=256)
-                    if ABL != "s2g": L.attn_s2g(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, grp[0], grp[1], threads=G * 8 * C * 256, group_size=256)
+                    for nr, gg0, ggn, G in grp:
+                        pg = prm(ap + (C, chunk, k4l) + fa + (0, GORD, G), dev)
+                        if ABL != "s1g": getattr(L, f"attn_s1g_{nr}")(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pg, cache.M[l], cache.Ek[l],
+                                                                     gg0, ggn, threads=G * 8 * C * 256, group_size=256)
+                    for nr, gg0, ggn, G in grp:
+                        pg = prm(ap + (C, chunk, k4l) + fa + (0, GORD, G), dev)
+                        if ABL != "s2g": getattr(L, f"attn_s2g_{nr}")(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pg, gg0, ggn,
+                                                                     threads=G * 8 * C * 256, group_size=256)
                 elif ABL != "s1": (L.attn_s1w if WIDE_S else L.attn_s1)(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],
                           threads=R * 8 * C * 256, group_size=256)
                 if grp is None and ABL != "s2": (L.attn_s2x if ABL == "pv" else L.attn_s2m if MMA_PV == 1 and not cache.v4[l] else L.attn_s2v if MMA_PV == 2 and not cache.v4[l] else L.attn_s2)(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * 8 * C * 256, group_size=256)

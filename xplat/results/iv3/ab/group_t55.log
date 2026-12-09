@@ -1,0 +1,19 @@
+== GROUP v3 final rows, forced split
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.9 s)
+== GROUP v3 full rows, forced split
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.7 s)
+== GROUP v2 rows, forced split
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 6.6 s)
+== GROUP k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 57.2 s)
+== P=32772 E=4 B=64 GROUP=0
+64 {'ms': 108.1, 'tok_s': 592.0, 'rows_s': 2368.1}
+== P=32772 E=4 B=64 GROUP=1
+64 {'ms': 88.59, 'tok_s': 722.4, 'rows_s': 2889.7}
+== P=32772 E=2 B=96 GROUP=0
+96 {'ms': 87.22, 'tok_s': 1100.7, 'rows_s': 2201.5}
+== P=32772 E=2 B=96 GROUP=1
+96 {'ms': 80.72, 'tok_s': 1189.3, 'rows_s': 2378.6}
+{'files': 14, 'coded_tokens': 2916839, 's': 1497.23, 'tokens_per_s': 1948.2, 'path': 'metal', 'selfcheck_s': 0.41378307342529297, 'load_s': 1.01, 'selfcheck_pct': 0.03, 'batches': [{'slots': 96, 'spec
+IV2_UNZIP_ALL_OK
+T55_DONE
