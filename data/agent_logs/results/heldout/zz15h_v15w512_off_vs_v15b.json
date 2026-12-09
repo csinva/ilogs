@@ -1,0 +1,99 @@
+{
+ "ref": "data/agent_logs/results/v11/v14_probes/zz15h_v15b_off.json",
+ "results": {
+  "zz15h_v15w512_off": {
+   "heldout_agent": {
+    "bpb8k": 0.42935,
+    "pct8k": -0.2,
+    "pct32k": -0.16
+   },
+   "heldout_syslog": {
+    "bpb8k": 0.40386,
+    "pct8k": 0.03,
+    "pct32k": 0.09
+   },
+   "heldout_code": {
+    "bpb8k": 0.4543,
+    "pct8k": 0.54,
+    "pct32k": 0.51
+   },
+   "heldout_json": {
+    "bpb8k": 0.81568,
+    "pct8k": 0.25,
+    "pct32k": 0.33
+   },
+   "fineweb_val": {
+    "bpb8k": 0.84669,
+    "pct8k": 0.02,
+    "pct32k": 0.03
+   },
+   "heldout_code2": {
+    "bpb8k": 0.4283,
+    "pct8k": 0.45,
+    "pct32k": 0.57
+   },
+   "multiling_val": {
+    "bpb8k": 0.89889,
+    "pct8k": -0.68,
+    "pct32k": -0.65
+   },
+   "zbench_enwik8": {
+    "bpb8k": 0.87295,
+    "pct8k": 0.27,
+    "pct32k": 0.26
+   },
+   "zbench_pairlogs_long": {
+    "bpb8k": 0.46084,
+    "pct8k": -0.9,
+    "pct32k": -0.62
+   }
+  },
+  "win_lo8_512": {
+   "heldout_agent": {
+    "bpb8k": 0.43164,
+    "pct8k": 0.33,
+    "pct32k": 0.32
+   },
+   "heldout_syslog": {
+    "bpb8k": 0.40503,
+    "pct8k": 0.32,
+    "pct32k": 0.36
+   },
+   "heldout_code": {
+    "bpb8k": 0.45378,
+    "pct8k": 0.43,
+    "pct32k": 0.54
+   },
+   "heldout_json": {
+    "bpb8k": 0.81487,
+    "pct8k": 0.15,
+    "pct32k": 0.14
+   },
+   "fineweb_val": {
+    "bpb8k": 0.84737,
+    "pct8k": 0.1,
+    "pct32k": 0.11
+   },
+   "heldout_code2": {
+    "bpb8k": 0.42806,
+    "pct8k": 0.39,
+    "pct32k": 0.44
+   },
+   "multiling_val": {
+    "bpb8k": 0.9061,
+    "pct8k": 0.12,
+    "pct32k": 0.11
+   },
+   "zbench_enwik8": {
+    "bpb8k": 0.87178,
+    "pct8k": 0.14,
+    "pct32k": 0.21
+   },
+   "zbench_pairlogs_long": {
+    "bpb8k": 0.46713,
+    "pct8k": 0.45,
+    "pct32k": 0.54
+   }
+  }
+ }
+}
