@@ -5,7 +5,7 @@
 # Teacher = the base model, KD 0.5, lr 3e-5 cosine, mix v3 on the qwen3 token roots, SEED=4 (0 = v11's pass, 1 = v12's, 2 = v14's, 3 = v14.1's).
 # Step 1 builds the data cache on CPUs (about 2 min on 32 CPUs), step 2 trains after it.
 #   STEPS=500 WARMUP=50 NAME=v15_probe TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh     # probe
-#   bash reports/slurm_scripts/il02_v15_heal.sh                                                      # the heal: 5,000 steps, about 1.3 node-hours
+#   STEPS=10000 TIME=04:00:00 bash reports/slurm_scripts/il02_v15_heal.sh                         # the heal (launched 2026-12-09): about 2.7 node-hours, merged midpoints every 2,500
 #   (PART=P3 if P4 queues: 1 node)
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
