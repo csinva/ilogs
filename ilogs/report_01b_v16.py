@@ -361,7 +361,11 @@ sources and dense holes. On plain held-out text (no holes) the probe&rsquo;s bit
 byte equal those of a control trained the same number of steps without holes. <b>ilogs-gpu-v15.3</b> replaces the 500-step probe with a 5,000-step heal on
 the same recipe and a trained marker row: its plain held-out bits per byte are 0.06-0.24% below v14.1 on every set, so short inputs
 coded without an archive gain too, and with the marker it reaches 27.52 on the held-out agent traces and 23.26 on the held-out logs
-(v15.2: 27.48 and 23.25), exact and at the same speed.</p>"""
+(v15.2: 27.48 and 23.25), exact and at the same speed. <b>ilogs-gpu-v15-l14</b> is a faster second line: the fine-tuning session cut v14.1 to
+14 of its 20 layers (all four global-attention layers kept), healed it for 15,000 steps and then 2,500 with holes and the marker. On
+the held-out sets its archive unzips 14% (agent) and 12% (logs) faster than v15&rsquo;s and costs 7.3% and 1.9% of v15.3&rsquo;s
+ratio; against v14.1 per input it is better on both counts (ratio +2.5% and +6.6%, unzip 19% and 16% faster). It suits log data
+best; v15.3 stays the default.</p>"""
 
 
 def tab_archive(n):
