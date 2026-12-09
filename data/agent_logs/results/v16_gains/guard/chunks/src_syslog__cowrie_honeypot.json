@@ -60,12 +60,25 @@
    "test_seconds": 0.14,
    "slice_pct": -0.0626,
    "test_pct": 0.0555
+  },
+  "0.008": {
+   "tune_seconds": 1.39,
+   "sample_bytes": 23344,
+   "sample_tokens": 15876,
+   "delta_sha256": "cd36613a7b9b24d9",
+   "load_seconds": 1.56,
+   "slice": 6924.081989267917,
+   "slice_seconds": 0.17,
+   "test": 4073.266530506784,
+   "test_seconds": 0.14,
+   "slice_pct": 0.1177,
+   "test_pct": -0.4574
   }
  },
  "untuned": {
-  "load_seconds": 0.31,
+  "load_seconds": 0.22,
   "slice": 6915.943157494364,
-  "slice_seconds": 0.8,
+  "slice_seconds": 0.17,
   "test": 4091.983543646853,
   "test_seconds": 0.14
  }
