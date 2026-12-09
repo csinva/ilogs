@@ -110,7 +110,7 @@ def serialize(deltas, names=None):
     """deltas {name: int array} -> bytes. Layout: b"IG", version u8, layers u8, then LZMA (raw LZMA2, preset 9e) of:
     per tensor in gain_names order: shift u8 (deltas stored as d >> shift; shift = the common power-of-two factor, 255 =
     all zero, nothing stored), then the shifted values as int8 when they all fit, else int16 (flag in bit 7 of a u8
-    after the shift: 1 = int16). Lossless for any int16-range delta."""
+    after the shift: 0 = int8, 1 = int16, 2 = int32). Lossless for any delta."""
     L = max([int(n[1:].split(".")[0]) + 1 for n in deltas if n != "Gf"] + [20]) if names is None else (len(names) - 1) // 4
     names = names or gain_names(L)
     body = bytearray()
@@ -122,10 +122,10 @@ def serialize(deltas, names=None):
             continue
         s = int(min(((x & -x).bit_length() - 1) for x in np.abs(nz).tolist()))
         v = d >> s
-        wide = int(np.abs(v).max()) > 127
-        assert int(np.abs(v).max()) <= 32767, f"{n}: delta beyond int16"
-        body += bytes([s, int(wide)]) + struct.pack("<I", d.size)
-        body += v.astype("<i2" if wide else "i1").tobytes()
+        a = int(np.abs(v).max())
+        wide = 0 if a <= 127 else 1 if a <= 32767 else 2  # 2 (int32): a sign flip of G can move it by up to 2 * G_MAX
+        body += bytes([s, wide]) + struct.pack("<I", d.size)
+        body += v.astype(("i1", "<i2", "<i4")[wide]).tobytes()
     comp = lzma.compress(bytes(body), format=lzma.FORMAT_RAW, filters=[{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}])
     return MAGIC + bytes([VERSION, L]) + comp
 
@@ -143,7 +143,7 @@ def deserialize(blob, sizes=None):
                 out[n] = np.zeros(sizes[n], np.int32)
             continue
         wide, cnt = body[o], struct.unpack_from("<I", body, o + 1)[0]; o += 5
-        dt = np.dtype("<i2" if wide else "i1")
+        dt = np.dtype(("i1", "<i2", "<i4")[wide])
         v = np.frombuffer(body, dt, cnt, o).astype(np.int64); o += cnt * dt.itemsize
         out[n] = (v << s).astype(np.int32)
     assert o == len(body)
