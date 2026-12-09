@@ -1,0 +1,575 @@
+{
+ "note": "mid2500: heldout_eval, all rows, bits per minified byte incl. copies, [8K, 32K]; reference = v14.1 under its own spec. k4off = the checkpoint under v14.1's spec (int8 keys; the H100 engine decodes with K4 off: K4 measured +6.5..7.8% unzip time there, ilogs-main 2026-12-09), k4on = spec + g=k4; untrained_k4on = v14.1 weights under g=k4; 128K = v15_128k.py (first 131,072 residual tokens of the long-segment documents). Warning line: any set > +0.3 vs v14.1. K4 rule (ilogs-main): 32K cost on agent and syslog <= about half the measured 32K unzip saving",
+ "table": {
+  "k4off_vs_v141": {
+   "agent": [
+    0.41,
+    0.58
+   ],
+   "syslog": [
+    0.18,
+    0.18
+   ],
+   "code": [
+    0.61,
+    0.69
+   ],
+   "json": [
+    0.45,
+    0.51
+   ],
+   "fineweb_val": [
+    0.28,
+    0.29
+   ],
+   "code2": [
+    0.67,
+    0.66
+   ],
+   "multiling_val": [
+    0.38,
+    0.41
+   ],
+   "zenwik8": [
+    0.35,
+    0.34
+   ],
+   "zpairlogs_long": [
+    0.31,
+    0.37
+   ]
+  },
+  "k4off_vs_v14": {
+   "agent": [
+    0.36,
+    0.49
+   ],
+   "syslog": [
+    -0.11,
+    -0.06
+   ],
+   "code": [
+    0.44,
+    0.51
+   ],
+   "json": [
+    0.31,
+    0.29
+   ],
+   "fineweb_val": [
+    0.13,
+    0.14
+   ],
+   "code2": [
+    0.48,
+    0.31
+   ],
+   "multiling_val": [
+    -8.44,
+    -8.28
+   ],
+   "zenwik8": [
+    0.25,
+    0.28
+   ],
+   "zpairlogs_long": [
+    0.24,
+    0.27
+   ]
+  },
+  "k4off_vs_v12_int": {
+   "agent": [
+    -0.07,
+    0.0
+   ],
+   "syslog": [
+    -0.32,
+    -0.3
+   ],
+   "code": [
+    0.12,
+    0.16
+   ],
+   "json": [
+    0.2,
+    0.19
+   ],
+   "fineweb_val": [
+    0.02,
+    0.01
+   ],
+   "code2": [
+    0.23,
+    0.18
+   ],
+   "multiling_val": [
+    0.1,
+    0.1
+   ],
+   "zenwik8": [
+    0.01,
+    0.02
+   ],
+   "zpairlogs_long": [
+    -0.09,
+    -0.12
+   ]
+  },
+  "k4off_vs_v11_float": {
+   "agent": [
+    -0.06,
+    0.02
+   ],
+   "syslog": [
+    -0.41,
+    -0.41
+   ],
+   "code": [
+    0.28,
+    0.38
+   ],
+   "json": [
+    0.09,
+    0.0
+   ],
+   "fineweb_val": [
+    0.19,
+    0.2
+   ],
+   "code2": [
+    0.3,
+    0.23
+   ],
+   "multiling_val": [
+    0.27,
+    0.28
+   ],
+   "zenwik8": [
+    0.14,
+    0.16
+   ],
+   "zpairlogs_long": [
+    -0.02,
+    -0.01
+   ]
+  },
+  "k4on_vs_v141": {
+   "agent": [
+    0.48,
+    0.9
+   ],
+   "syslog": [
+    0.23,
+    0.33
+   ],
+   "code": [
+    0.81,
+    0.89
+   ],
+   "json": [
+    0.55,
+    0.67
+   ],
+   "fineweb_val": [
+    0.32,
+    0.35
+   ],
+   "code2": [
+    0.85,
+    0.87
+   ],
+   "multiling_val": [
+    0.47,
+    0.47
+   ],
+   "zenwik8": [
+    0.42,
+    0.44
+   ],
+   "zpairlogs_long": [
+    0.43,
+    0.61
+   ]
+  },
+  "k4on_vs_k4off": {
+   "agent": [
+    0.07,
+    0.32
+   ],
+   "syslog": [
+    0.04,
+    0.14
+   ],
+   "code": [
+    0.2,
+    0.2
+   ],
+   "json": [
+    0.11,
+    0.17
+   ],
+   "fineweb_val": [
+    0.04,
+    0.06
+   ],
+   "code2": [
+    0.17,
+    0.21
+   ],
+   "multiling_val": [
+    0.09,
+    0.07
+   ],
+   "zenwik8": [
+    0.06,
+    0.1
+   ],
+   "zpairlogs_long": [
+    0.12,
+    0.24
+   ]
+  },
+  "untrained_k4on_vs_v141": {
+   "agent": [
+    0.29,
+    0.66
+   ],
+   "syslog": [
+    0.24,
+    0.36
+   ],
+   "code": [
+    0.49,
+    0.68
+   ],
+   "json": [
+    0.2,
+    0.33
+   ],
+   "fineweb_val": [
+    0.16,
+    0.15
+   ],
+   "code2": [
+    0.49,
+    0.55
+   ],
+   "multiling_val": [
+    0.23,
+    0.24
+   ],
+   "zenwik8": [
+    0.25,
+    0.23
+   ],
+   "zpairlogs_long": [
+    0.37,
+    0.53
+   ]
+  },
+  "bpb_8k_32k_ratio_8k_32k": {
+   "v141": {
+    "agent": [
+     0.44405,
+     0.58265,
+     18.016,
+     13.73
+    ],
+    "syslog": [
+     0.4653,
+     0.38334,
+     17.193,
+     20.869
+    ],
+    "code": [
+     0.45214,
+     0.42425,
+     17.694,
+     18.857
+    ],
+    "json": [
+     0.82685,
+     0.79221,
+     9.675,
+     10.098
+    ],
+    "fineweb_val": [
+     0.84739,
+     0.84492,
+     9.441,
+     9.468
+    ],
+    "code2": [
+     0.42668,
+     0.41497,
+     18.749,
+     19.279
+    ],
+    "multiling_val": [
+     0.90735,
+     0.90471,
+     8.817,
+     8.843
+    ],
+    "zenwik8": [
+     0.87146,
+     0.85582,
+     9.18,
+     9.348
+    ],
+    "zpairlogs_long": [
+     0.47738,
+     0.43394,
+     16.758,
+     18.436
+    ]
+   },
+   "mid2500_k4off": {
+    "agent": [
+     0.44587,
+     0.58603,
+     17.942,
+     13.651
+    ],
+    "syslog": [
+     0.46616,
+     0.38404,
+     17.161,
+     20.831
+    ],
+    "code": [
+     0.4549,
+     0.42718,
+     17.586,
+     18.727
+    ],
+    "json": [
+     0.83053,
+     0.79622,
+     9.632,
+     10.047
+    ],
+    "fineweb_val": [
+     0.8498,
+     0.84739,
+     9.414,
+     9.441
+    ],
+    "code2": [
+     0.42955,
+     0.4177,
+     18.624,
+     19.153
+    ],
+    "multiling_val": [
+     0.91076,
+     0.90838,
+     8.784,
+     8.807
+    ],
+    "zenwik8": [
+     0.87455,
+     0.85875,
+     9.148,
+     9.316
+    ],
+    "zpairlogs_long": [
+     0.47885,
+     0.43554,
+     16.707,
+     18.368
+    ]
+   },
+   "mid2500_k4on": {
+    "agent": [
+     0.44619,
+     0.58789,
+     17.93,
+     13.608
+    ],
+    "syslog": [
+     0.46636,
+     0.38459,
+     17.154,
+     20.801
+    ],
+    "code": [
+     0.45579,
+     0.42804,
+     17.552,
+     18.69
+    ],
+    "json": [
+     0.83141,
+     0.79754,
+     9.622,
+     10.031
+    ],
+    "fineweb_val": [
+     0.85013,
+     0.8479,
+     9.41,
+     9.435
+    ],
+    "code2": [
+     0.4303,
+     0.41858,
+     18.592,
+     19.112
+    ],
+    "multiling_val": [
+     0.91158,
+     0.909,
+     8.776,
+     8.801
+    ],
+    "zenwik8": [
+     0.87509,
+     0.85958,
+     9.142,
+     9.307
+    ],
+    "zpairlogs_long": [
+     0.47942,
+     0.43659,
+     16.687,
+     18.324
+    ]
+   }
+  },
+  "longseg_128k_bits_pct_vs_v141": {
+   "mid2500_off": {
+    "name": "mid2500_off",
+    "docs": 51,
+    "total": 0.44,
+    "buckets": {
+     "0-8192": 0.278,
+     "8192-32768": 0.416,
+     "32768-65536": 0.567,
+     "65536-131072": 0.41
+    },
+    "sets": {
+     "heldout_agent": [
+      1.75,
+      4
+     ],
+     "heldout_syslog": [
+      -0.055,
+      14
+     ],
+     "heldout_code2": [
+      0.438,
+      3
+     ],
+     "heldout_json": [
+      0.309,
+      15
+     ],
+     "code_py_concat": [
+      0.175,
+      1
+     ],
+     "enwik8_long": [
+      0.379,
+      8
+     ],
+     "pairlogs_long": [
+      0.077,
+      6
+     ]
+    },
+    "mean_of_docs": 0.24
+   },
+   "mid2500": {
+    "name": "mid2500",
+    "docs": 51,
+    "total": 0.753,
+    "buckets": {
+     "0-8192": 0.379,
+     "8192-32768": 0.615,
+     "32768-65536": 0.85,
+     "65536-131072": 0.796
+    },
+    "sets": {
+     "heldout_agent": [
+      2.317,
+      4
+     ],
+     "heldout_syslog": [
+      0.374,
+      14
+     ],
+     "heldout_code2": [
+      0.81,
+      3
+     ],
+     "heldout_json": [
+      0.602,
+      15
+     ],
+     "code_py_concat": [
+      0.507,
+      1
+     ],
+     "enwik8_long": [
+      0.572,
+      8
+     ],
+     "pairlogs_long": [
+      0.347,
+      6
+     ]
+    },
+    "mean_of_docs": 0.722
+   },
+   "v141k4": {
+    "name": "v141k4",
+    "docs": 51,
+    "total": 0.656,
+    "buckets": {
+     "0-8192": 0.235,
+     "8192-32768": 0.513,
+     "32768-65536": 0.533,
+     "65536-131072": 0.801
+    },
+    "sets": {
+     "heldout_agent": [
+      1.31,
+      4
+     ],
+     "heldout_syslog": [
+      0.915,
+      14
+     ],
+     "heldout_code2": [
+      0.889,
+      3
+     ],
+     "heldout_json": [
+      0.444,
+      15
+     ],
+     "code_py_concat": [
+      1.061,
+      1
+     ],
+     "enwik8_long": [
+      0.459,
+      8
+     ],
+     "pairlogs_long": [
+      0.562,
+      6
+     ]
+    },
+    "mean_of_docs": 1.075
+   }
+  }
+ },
+ "worst_vs_v141": 0.69,
+ "within_warning_line": false,
+ "k4on_32k_agent_syslog": {
+  "agent": 0.9,
+  "syslog": 0.33
+ }
+}

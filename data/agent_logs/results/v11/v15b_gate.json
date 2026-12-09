@@ -1,0 +1,560 @@
+{
+ "note": "v15b: heldout_eval, all rows, bits per minified byte incl. copies, [8K, 32K]; reference = v14.1 under its own spec. k4off = the checkpoint under v14.1's spec (int8 keys; the H100 engine decodes with K4 off: K4 measured +6.5..7.8% unzip time there, ilogs-main 2026-12-09), k4on = spec + g=k4; untrained_k4on = v14.1 weights under g=k4; 128K = v15_128k.py (first 131,072 residual tokens of the long-segment documents). Warning line: any set > +0.3 vs v14.1. K4 rule (ilogs-main): 32K cost on agent and syslog <= about half the measured 32K unzip saving",
+ "table": {
+  "k4off_vs_v141": {
+   "agent": [
+    -0.15,
+    -0.22
+   ],
+   "syslog": [
+    -0.2,
+    -0.21
+   ],
+   "code": [
+    -0.07,
+    -0.06
+   ],
+   "json": [
+    -0.0,
+    0.03
+   ],
+   "fineweb_val": [
+    -0.1,
+    -0.11
+   ],
+   "code2": [
+    -0.07,
+    -0.11
+   ],
+   "multiling_val": [
+    -0.24,
+    -0.21
+   ],
+   "zenwik8": [
+    -0.1,
+    -0.14
+   ],
+   "zpairlogs_long": [
+    -0.16,
+    -0.14
+   ]
+  },
+  "k4off_vs_v14": {
+   "agent": [
+    -0.2,
+    -0.3
+   ],
+   "syslog": [
+    -0.5,
+    -0.45
+   ],
+   "code": [
+    -0.24,
+    -0.24
+   ],
+   "json": [
+    -0.13,
+    -0.19
+   ],
+   "fineweb_val": [
+    -0.25,
+    -0.26
+   ],
+   "code2": [
+    -0.26,
+    -0.46
+   ],
+   "multiling_val": [
+    -9.0,
+    -8.85
+   ],
+   "zenwik8": [
+    -0.21,
+    -0.21
+   ],
+   "zpairlogs_long": [
+    -0.22,
+    -0.24
+   ]
+  },
+  "k4off_vs_v12_int": {
+   "agent": [
+    -0.63,
+    -0.79
+   ],
+   "syslog": [
+    -0.7,
+    -0.69
+   ],
+   "code": [
+    -0.55,
+    -0.58
+   ],
+   "json": [
+    -0.25,
+    -0.29
+   ],
+   "fineweb_val": [
+    -0.37,
+    -0.38
+   ],
+   "code2": [
+    -0.51,
+    -0.59
+   ],
+   "multiling_val": [
+    -0.51,
+    -0.51
+   ],
+   "zenwik8": [
+    -0.45,
+    -0.47
+   ],
+   "zpairlogs_long": [
+    -0.56,
+    -0.63
+   ]
+  },
+  "k4off_vs_v11_float": {
+   "agent": [
+    -0.62,
+    -0.77
+   ],
+   "syslog": [
+    -0.8,
+    -0.8
+   ],
+   "code": [
+    -0.39,
+    -0.36
+   ],
+   "json": [
+    -0.36,
+    -0.48
+   ],
+   "fineweb_val": [
+    -0.19,
+    -0.2
+   ],
+   "code2": [
+    -0.44,
+    -0.54
+   ],
+   "multiling_val": [
+    -0.35,
+    -0.33
+   ],
+   "zenwik8": [
+    -0.32,
+    -0.33
+   ],
+   "zpairlogs_long": [
+    -0.48,
+    -0.52
+   ]
+  },
+  "untrained_k4on_vs_v141": {
+   "agent": [
+    0.29,
+    0.66
+   ],
+   "syslog": [
+    0.24,
+    0.36
+   ],
+   "code": [
+    0.49,
+    0.68
+   ],
+   "json": [
+    0.2,
+    0.33
+   ],
+   "fineweb_val": [
+    0.16,
+    0.15
+   ],
+   "code2": [
+    0.49,
+    0.55
+   ],
+   "multiling_val": [
+    0.23,
+    0.24
+   ],
+   "zenwik8": [
+    0.25,
+    0.23
+   ],
+   "zpairlogs_long": [
+    0.37,
+    0.53
+   ]
+  },
+  "bpb_8k_32k_ratio_8k_32k": {
+   "v141": {
+    "agent": [
+     0.44405,
+     0.58265,
+     18.016,
+     13.73
+    ],
+    "syslog": [
+     0.4653,
+     0.38334,
+     17.193,
+     20.869
+    ],
+    "code": [
+     0.45214,
+     0.42425,
+     17.694,
+     18.857
+    ],
+    "json": [
+     0.82685,
+     0.79221,
+     9.675,
+     10.098
+    ],
+    "fineweb_val": [
+     0.84739,
+     0.84492,
+     9.441,
+     9.468
+    ],
+    "code2": [
+     0.42668,
+     0.41497,
+     18.749,
+     19.279
+    ],
+    "multiling_val": [
+     0.90735,
+     0.90471,
+     8.817,
+     8.843
+    ],
+    "zenwik8": [
+     0.87146,
+     0.85582,
+     9.18,
+     9.348
+    ],
+    "zpairlogs_long": [
+     0.47738,
+     0.43394,
+     16.758,
+     18.436
+    ]
+   },
+   "v15b_k4off": {
+    "agent": [
+     0.44339,
+     0.58139,
+     18.043,
+     13.76
+    ],
+    "syslog": [
+     0.46437,
+     0.38254,
+     17.228,
+     20.913
+    ],
+    "code": [
+     0.45184,
+     0.42401,
+     17.705,
+     18.867
+    ],
+    "json": [
+     0.82684,
+     0.79242,
+     9.675,
+     10.096
+    ],
+    "fineweb_val": [
+     0.84653,
+     0.84403,
+     9.45,
+     9.478
+    ],
+    "code2": [
+     0.42639,
+     0.4145,
+     18.762,
+     19.3
+    ],
+    "multiling_val": [
+     0.90519,
+     0.9028,
+     8.838,
+     8.861
+    ],
+    "zenwik8": [
+     0.87056,
+     0.85459,
+     9.189,
+     9.361
+    ],
+    "zpairlogs_long": [
+     0.47663,
+     0.43333,
+     16.785,
+     18.462
+    ]
+   }
+  },
+  "k4off_syslog_subsets_template_overlap_with_new_training_sources_vs_v141": {
+   "syslog_cowrie_honeypot": [
+    -0.09,
+    -0.09
+   ],
+   "syslog_otrf_security": [
+    0.06,
+    0.04
+   ],
+   "syslog_logdx_ci": [
+    -0.49,
+    -0.4
+   ]
+  },
+  "k4off_loghub_bpb_v141_v15b_pct": {
+   "Apache_2k.log": [
+    0.14503,
+    0.14415,
+    -0.61
+   ],
+   "HDFS_2k.log": [
+    0.79852,
+    0.79808,
+    -0.06
+   ],
+   "Linux_2k.log": [
+    0.16151,
+    0.16127,
+    -0.15
+   ],
+   "OpenSSH_2k.log": [
+    0.13514,
+    0.13464,
+    -0.37
+   ]
+  },
+  "longseg_128k_bits_pct_vs_v141": {
+   "v15b_off": {
+    "name": "v15b_off",
+    "docs": 51,
+    "total": 0.084,
+    "buckets": {
+     "0-8192": -0.206,
+     "8192-32768": -0.054,
+     "32768-65536": -0.033,
+     "65536-131072": 0.209
+    },
+    "sets": {
+     "heldout_agent": [
+      -0.165,
+      4
+     ],
+     "heldout_syslog": [
+      0.044,
+      14
+     ],
+     "heldout_code2": [
+      0.022,
+      3
+     ],
+     "heldout_json": [
+      0.198,
+      15
+     ],
+     "code_py_concat": [
+      0.374,
+      1
+     ],
+     "enwik8_long": [
+      0.039,
+      8
+     ],
+     "pairlogs_long": [
+      0.229,
+      6
+     ]
+    },
+    "mean_of_docs": 0.098
+   },
+   "v141k4": {
+    "name": "v141k4",
+    "docs": 51,
+    "total": 0.656,
+    "buckets": {
+     "0-8192": 0.235,
+     "8192-32768": 0.513,
+     "32768-65536": 0.533,
+     "65536-131072": 0.801
+    },
+    "sets": {
+     "heldout_agent": [
+      1.31,
+      4
+     ],
+     "heldout_syslog": [
+      0.915,
+      14
+     ],
+     "heldout_code2": [
+      0.889,
+      3
+     ],
+     "heldout_json": [
+      0.444,
+      15
+     ],
+     "code_py_concat": [
+      1.061,
+      1
+     ],
+     "enwik8_long": [
+      0.459,
+      8
+     ],
+     "pairlogs_long": [
+      0.562,
+      6
+     ]
+    },
+    "mean_of_docs": 1.075
+   }
+  },
+  "gb_stream_bpb": {
+   "v141_marker": {
+    "agent": [
+     0.41494,
+     0.38171
+    ],
+    "syslog": [
+     0.4068,
+     0.3623
+    ]
+   },
+   "B_probe_marker": {
+    "agent": [
+     0.41426,
+     0.38131
+    ],
+    "syslog": [
+     0.40288,
+     0.35943
+    ]
+   },
+   "v15b_marker": {
+    "agent": [
+     0.41321,
+     0.3805
+    ],
+    "syslog": [
+     0.40215,
+     0.35868
+    ]
+   },
+   "v141_no_marker": {
+    "agent": [
+     0.41457,
+     0.38212
+    ],
+    "syslog": [
+     0.40696,
+     0.36299
+    ]
+   },
+   "v15b_no_marker": {
+    "agent": [
+     0.41385,
+     0.38148
+    ],
+    "syslog": [
+     0.40625,
+     0.36246
+    ]
+   }
+  },
+  "gb_stream_extra_bits_per_hole": {
+   "v141_marker": {
+    "agent": [
+     7.868,
+     5.342
+    ],
+    "syslog": [
+     8.859,
+     3.359
+    ]
+   },
+   "B_probe_marker": {
+    "agent": [
+     4.298,
+     2.697
+    ],
+    "syslog": [
+     5.139,
+     -0.161
+    ]
+   },
+   "v15b_marker": {
+    "agent": [
+     3.28,
+     2.375
+    ],
+    "syslog": [
+     4.89,
+     -0.568
+    ]
+   },
+   "v141_no_marker": {
+    "agent": [
+     6.398,
+     7.6
+    ],
+    "syslog": [
+     9.007,
+     4.187
+    ]
+   },
+   "v15b_no_marker": {
+    "agent": [
+     5.885,
+     7.848
+    ],
+    "syslog": [
+     8.786,
+     3.998
+    ]
+   }
+  },
+  "gb_stream_pct_v15b_marker": {
+   "vs_v141_marker": {
+    "agent": [
+     -0.42,
+     -0.32
+    ],
+    "syslog": [
+     -1.14,
+     -1.0
+    ]
+   },
+   "vs_B_probe_marker": {
+    "agent": [
+     -0.25,
+     -0.21
+    ],
+    "syslog": [
+     -0.18,
+     -0.21
+    ]
+   }
+  }
+ },
+ "worst_vs_v141": 0.03,
+ "within_warning_line": true,
+ "k4on_32k_agent_syslog": null
+}

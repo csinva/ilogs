@@ -46,4 +46,13 @@ for f in sorted((R / 'heldout').glob('zzlyr_*.json')):
     print(f'{n:10s} L={row["layers"]}', ' '.join(f'{s}={a[0]:+.2f}/{a[1]:+.2f}' for s, a in row['vs_v141'].items()), f'loghub={row.get("loghub_mean_pct")}')
 for k, e in engine.items():
     print(f'engine {k:16s} ratio {e["ratio"]:+.2f}% zip {e["zip_s"]:+.2f}% unzip {e["unzip_s"]:+.2f}% (n={e["n"]}) passes={e["passes"]}')
-(here / 'lyr_table.json').write_text(json.dumps(dict(heldout=held, engine=engine), indent=1))
+# splice damage with marker B (data/benchmarks/splice_damage.py): extra bits per GB-dedup hole and bits per byte of the GB residual stream
+damage = {}
+for n in ('v141', 'v15b', 'lyr_l14s'):
+    d = L(R.parents[1] / f'benchmarks/results/v15_splice/damage_{n}_B.json')
+    if d:
+        damage[n] = {f'{st[8:]}@{S}': dict(extra_bits_per_hole=x['extra_bits_per_hole'], bpb_gb=x['bpb_gb_llm'], bpb_orig=x['bpb_orig'])
+                     for st, v in d['sets'].items() for S, x in v.items()}
+for n, v in damage.items():
+    print(f'damage B {n:9s}', ' '.join(f'{k} hole={x["extra_bits_per_hole"]:.2f} gb={x["bpb_gb"]:.4f}' for k, x in v.items()))
+(here / 'lyr_table.json').write_text(json.dumps(dict(heldout=held, engine=engine, splice_damage_B=damage), indent=1))
