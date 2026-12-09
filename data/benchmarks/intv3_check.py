@@ -63,4 +63,7 @@ for R in (130, 520, 2048):
     res[f"head_ms_{R}"] = (time.time() - t0) / 20 * 1000
     print("int8 head", R, "rows", round(res[f"head_ms_{R}"], 3), "ms", flush=True)
 out = ROOT / "data/benchmarks/results/v14_int"; out.mkdir(parents=True, exist_ok=True)
-json.dump(res, open(out / ("intv4_k4_check.json" if K4 else "intv3_check.json"), "w"), indent=1)
+name = "intv4_k4_check.json" if K4 else "intv3_check.json"
+if "full" in VEC.name:  # v14.1 full-vocabulary vector: its own result file
+    name = name.replace("_check", "_full_check")
+json.dump(res, open(out / name, "w"), indent=1)
