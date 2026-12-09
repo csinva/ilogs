@@ -418,7 +418,7 @@ def figure(S, gpu_only=False):
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
                 'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
-                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.3 and v15-l14 in their per-GB archive at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job; times: model load, then the fixed cost per archive once and the cost per byte fitted from a full and a quarter-size run, scaled to 10<sup>9</sup> bytes (<a href="#tab-1-gb">Table 1b</a>). Hover a dot for its segment length and values.</div>' + body)
+                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.3 and v15-l14 in their per-GB archive at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from Table 1&rsquo;s files; the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
@@ -989,13 +989,39 @@ def v15l14_rows(ncol_part):
                     ref="v1 (v15-l14 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
 
 
-def gb_fit_s(r, k):
-    """Seconds for one 10^9-byte archive from a bench row with a quarter run: load + fixed + per-byte cost; None without one."""
-    q = r.get("quarter")
-    if not (q and r["bytes"] > q["bytes"]):
+def gb_steady(r):
+    """Steady unzip rate of a bench row (tokens/s with every slot busy), or None when too little of the run was steady."""
+    u = r.get("unzip_stats") or {}
+    if not u.get("steady_s") or not u.get("tokens_total") or u.get("steady_tokens", 0) < 0.3 * u["tokens_total"]:
         return None
-    b = (r[k] - q[k]) / (r["bytes"] - q["bytes"]); a = max(r[k] - b * r["bytes"], 0.0)
-    return r.get("load_s", 0) + a + b * 1e9
+    return u["steady_tokens"] / u["steady_s"]
+
+
+def gb_estimate(r, rate=None):
+    """Seconds to zip and unzip one 10^9-byte archive of r's text, adding each part the number of times it is paid:
+    zip   = model load (once) + CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy and header build; r's
+            zip time minus its GPU time, per byte) + residual tokens per GB / the zip GPU rate;
+    unzip = model load (once) + graph capture (once) + CPU work per byte (header parse, copy expansion, detokenize; r's unzip
+            time minus its GPU time) + residual tokens per GB / the steady rate (every slot busy) + one drain (once, after the
+            queue empties).
+    Rates, capture, drain and load come from `rate` (a run of the same text type and settings that kept every slot busy), or
+    from r itself when r was steady for at least 30% of its tokens. Residual tokens per byte are r's (a 1 GB chunk finds at
+    least as many copies, so this is conservative). Returns (zip_s, unzip_s, parts) or None."""
+    st, u = r.get("stats") or {}, r.get("unzip_stats") or {}
+    src = r if gb_steady(r) else rate
+    if not src or not gb_steady(src) or not st.get("residual") or "zip_gpu_s" not in st or "unzip_gpu_s" not in u:
+        return None
+    ss, su = src["stats"], src["unzip_stats"]
+    per = 1e9 / r["bytes"]
+    tok = st["residual"] * per
+    load = src.get("load_s", 0.0)
+    z_cpu = max(r["zip_s"] - st["zip_gpu_s"], 0.0) * per
+    z_gpu = tok / (ss["residual"] / ss["zip_gpu_s"])
+    u_cpu = max(r["unzip_s"] - u["unzip_gpu_s"], 0.0) * per
+    u_gpu = tok / gb_steady(src)
+    parts = dict(load=load, zip_cpu=z_cpu, zip_gpu=z_gpu, capture=su.get("capture_s", 0.0), unzip_cpu=u_cpu, unzip_steady=u_gpu,
+                 drain=su.get("drain_s", 0.0), rate_from=src["set"])
+    return load + z_cpu + z_gpu, load + parts["capture"] + u_cpu + u_gpu + parts["drain"], parts
 
 
 def gb_points(V15):
@@ -1007,7 +1033,7 @@ def gb_points(V15):
     for kind, tag, best in (("v153gb", None, v153_best), ("v15l14gb", "l14s", v15l14_best)):
         for part in PARTS:
             sfx = f" [{tag}]" if tag else ""
-            arc = [r for r in R if r["set"] == f"t1_{part}" and r["arm"] == "gb64/192/marker" + sfx and r.get("quarter")]
+            arc = [r for r in R if r["set"] == f"t1_{part}" and r["arm"] == "gb64/192/marker" + sfx]
             if not arc:
                 continue
             a = arc[-1]
@@ -1016,8 +1042,12 @@ def gb_points(V15):
             if not (base and t1):
                 continue
             g = t1[0]
+            rate = next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
+            e = gb_estimate(a, rate)
+            if not e:
+                continue
             r = gm([f["ratio"] for f in g["files"].values()]) * a["ratio"] / base["ratio"]
-            out.setdefault((kind, f"GB archive {a.get('segment') or 8192:,}"), {})[part] = (r, gb_fit_s(a, "zip_s"), gb_fit_s(a, "unzip_s"), a["roundtrip"])
+            out.setdefault((kind, f"GB archive {a.get('segment') or 8192:,}"), {})[part] = (r, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
     return out
 
 
@@ -1092,13 +1122,13 @@ def gb_table():
     tag = lambda r: r["arm"].split(" [")[1][:-1] if " [" in r["arm"] else None
     base = {(r["job"], r["set"], r["mb"], tag(r)): r for r in R if r["arm"].split(" [")[0] == "per-input"}
     def per_gb(r, k):
-        """Estimated hours for one 10^9-byte archive: model load once + the fixed cost per archive once + the cost per byte, from
-        the full run and the quarter run of the same arm in the same job (T(B) = a + b B). Without a quarter run: the measured time
-        scaled linearly, an upper bound because the fixed cost is scaled up with it (shown with &le;)."""
-        q = r.get("quarter")
-        if q and r["bytes"] > q["bytes"]:
-            b = (r[k] - q[k]) / (r["bytes"] - q["bytes"]); a = max(r[k] - b * r["bytes"], 0.0)
-            return f"{(r.get('load_s', 0) + a + b * 1e9) / 3600:.2f} h"
+        """Hours for one 10^9-byte archive from gb_estimate (each part counted as often as it is paid); without a steady run of
+        the same text and settings: the measured time scaled linearly, an upper bound (shown with &le;)."""
+        rate = next((x for x in R if x["job"] == r["job"] and x["arm"] == r["arm"] and x["set"] == r["set"].replace("t1_", "rate_")
+                     and x is not r), None)
+        e = gb_estimate(r, rate)
+        if e:
+            return f"{(e[0] if k == 'zip_s' else e[1]) / 3600:.2f} h"
         return f"&le; {r[k] / r['bytes'] * 1e9 / 3600:.2f} h"
     hrs = lambda sec, nb: None
     order = list(GB_SET)
@@ -1115,15 +1145,14 @@ def gb_table():
                     f"<td>{r.get('segment') or 32768:,}</td><td>{cont}</td><td>{b['ratio']:.2f}</td>" if b else
                     f"<tr><td>{GB_SET.get(r['set'], r['set'])}</td><td>{r['bytes'] / 2**20:.0f}</td><td>{r['inputs']:,}</td><td>{model}</td>"
                     f"<td>{r.get('segment') or 32768:,}</td><td>{cont}</td><td></td>")
-        if b and b.get("quarter") and r.get("quarter"):  # unzip change on the fitted per-GB estimates
-            f = lambda x: float(per_gb(x, "unzip_s").split()[0]); du = f" ({(f(r) / f(b) - 1) * 100:+.0f}%)"
+
         rows[-1] += (f"<td>{r['ratio']:.2f}{gain}</td><td>{per_gb(r, 'zip_s')}</td><td>{per_gb(r, 'unzip_s')}{du}</td>"
                      f"<td>{'yes' if r['roundtrip'] else 'NO'}</td><td>{r['job']}</td></tr>")
     cap = ("<b>Table 1b.</b> Every run of the per-GB archive (ilogs-gpu-v15 and later: one shared header per chunk, one dedup pass over "
            "the whole chunk with copies at least m_far tokens long anywhere or m_near within 32K tokens, a bitmap of the vocabulary "
            "present, and a splice marker where a copy cut an input), against the per-input containers of Table 1 for the same model "
            "in the same job (&ldquo;per input&rdquo;). Ratio in parentheses: the archive over per input; unzip in parentheses: the "
-           "same. Times per GB on one H100, estimated with the header and fixed work counted once: each arm also ran on the first quarter of its inputs in the same job, the two runs give a fixed cost per archive (graph capture, the decode tail when few inputs are left) and a cost per byte (header build or parse, copies and model coding all grow with the bytes), and the estimate is model load + fixed cost + 10<sup>9</sup> &times; the cost per byte. Rows marked &le; predate the quarter runs and scale the measured time linearly, an upper bound (fixed cost scaled up too). Ratios are as measured: a 1 GB chunk finds at least as many copies, so its ratio is at least as high, and the vocabulary bitmap (3-12 KB, once per archive) costs less per byte. The two Table 1 rows code the "
+           "same. Times per GB on one H100, each part counted as often as it is paid in one 10<sup>9</sup>-byte archive: model load, graph capture and the drain (the end of the queue, when slots go idle) once; CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy table and header build on zip; header parse, copy expansion and detokenize on unzip) scaled per byte; the GPU coding as the residual tokens per GB over the steady rate, measured while every slot was busy, from the row itself when at least 30% of its tokens were decoded that way, else from a 64 MB run of the same text and settings in the same job. Small runs with fewer segments than slots (about 175 at 32K, more at 8K) never reach the steady rate, so a linear or two-size fit of them misleads. Rows marked &le; have no steady run and scale the measured time linearly, an upper bound. Ratios are as measured: a 1 GB chunk finds at least as many copies, so its ratio is at least as high, and the vocabulary bitmap (3-12 KB, once per archive) costs less per byte. The two Table 1 rows code the "
            "same 1 MB files as Table 1 (8 and 6 inputs), where little repeats across inputs; the archive pays off on many inputs. "
            "Details and the copy-length sweeps: <a href=\"01b_improvements.html#tab-58\">report 01b Table 58</a>. Data: "
            "data/benchmarks/results/v15_gb/bench.jsonl.")

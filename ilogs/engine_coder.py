@@ -416,7 +416,7 @@ class EngineCoder(vc.VllmCoder):
         active = {}  # slot -> stream
         q = 0
         t0 = time.time(); replays = 0; syncs = 0
-        t_drain, drain_step = None, 0
+        t_drain, drain_step, drain_tok0, cap_s, cap0 = None, 0, 0, 0.0, 0.0  # cap_s: time capturing new CUDA graphs (once per shape)
         ad = _SpecAdapt(self.spec, t0) if self.spec_adapt else None
         if ad and self._mkt is not None:
             ad.Ds = [D for D in ad.Ds if D >= 1]  # a marker step needs a second row
@@ -439,11 +439,16 @@ class EngineCoder(vc.VllmCoder):
             act = sorted(active)
             if t_drain is None and q >= len(order) and len(act) < cap:  # the queue is empty and slots start to idle: the drain
                 torch.cuda.synchronize(); t_drain = time.time(); drain_step = replays
+                drain_tok0 = int(g.n.sum()); cap0 = cap_s  # tokens decoded and capture time before the drain: the steady phase
             R = self._bucket(len(act), cap)
             rows = act + [S] * (R - len(act))
             D = ad.pick(R) if ad else self.spec
             fresh = ("spec", R, D) not in self._graphs
+            if fresh:
+                torch.cuda.synchronize(); tc = time.time()
             gr = self._graph_spec(R, g, st, dr, D)
+            if fresh:
+                torch.cuda.synchronize(); cap_s += time.time() - tc
             gr["row_slot"].copy_(torch.tensor(rows, device=dev))
             prof = None
             if PROF and syncs in (4, 5, 6):
@@ -478,7 +483,13 @@ class EngineCoder(vc.VllmCoder):
         torch.cuda.synchronize()
         cn = st["cnt"].tolist(); st["cnt"].zero_()
         t_end = time.time()
-        self.stats.update(drain_s=round(t_end - t_drain, 2) if t_drain else 0.0, drain_steps=replays - drain_step if t_drain else 0)
+        tot = int(g.count.sum())
+        # timing model for a 1 GB estimate: steady = full occupancy (all `cap` slots busy), drain = after the queue empties
+        # (once per archive), capture = new CUDA graphs (once per shape); steady_s excludes the capture time spent in it
+        self.stats.update(drain_s=round(t_end - t_drain, 2) if t_drain else 0.0, drain_steps=replays - drain_step if t_drain else 0,
+                          steady_s=round(t_drain - t0 - cap0, 3) if t_drain and drain_step else 0.0,
+                          steady_tokens=drain_tok0 if t_drain else tot, tokens_total=tot, capture_s=round(cap_s, 2), cap_slots=cap,
+                          n_jobs=len(order))
         self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
                           accepted_per_step=round(cn[0] / max(cn[1], 1), 4), slot_steps=cn[1], head=self.head is not None,
                           spec_adapt=ad.summary() if ad else None)
