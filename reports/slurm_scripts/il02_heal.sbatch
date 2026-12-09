@@ -41,6 +41,7 @@ ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts 
 [ "${CAP_UNITS:-0}" = 1 ] && ZARGS="$ZARGS --cap-units"   # CAPS count units, not whole docs (exact domain shares; mix.py sets it)
 [ -n "${TOKONLY:-}" ] && ZARGS="$ZARGS --tokonly-sources $TOKONLY"   # sources read from tokens/qwen3_min_tokonly (mix.py prints all four lists)
 [ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position
+[ -n "${SPLICE:-}" ] && ZARGS="$ZARGS --splice $SPLICE --splice-rate ${SPLICE_RATE:-1.0}"   # v15: training rows with long repeats cut out (splice.py; A plain, B marker); not part of the data cache
 [ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ -n "${QAT:-}" ] && KARGS="$KARGS --qat $QAT --qat-start ${QAT_START:-0.75}"   # fake quantization for the last steps, e.g. QAT=k=fp8,v=fp8,w=int8

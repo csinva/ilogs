@@ -1,0 +1,58 @@
+"""GB archive (ilogs/gb_archive.py) against per-input containers, same job: the first MB megabytes of sessions of a 1 GB probe set
+(data/benchmarks/gb_header_probe.py) zipped and unzipped by ilogs-gpu-v14.1's coder, once as per-input containers (dedup
+inside each input, today) and once as one archive with copies over the whole chunk (m_far / m_near from argv). Ratio = input
+bytes / output bytes; zip and unzip seconds (model load excluded, one run); round trip. Appends one JSON line per arm to
+data/benchmarks/results/v15_gb/bench.jsonl. Run: .venv/bin/python data/benchmarks/gb_archive_bench.py SET MB [m_far/m_near[/bits] ...] [--no-base]"""
+import hashlib, json, os, sys, time
+from pathlib import Path
+import torch
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmarks"))
+import gb_header_probe as G  # noqa: E402
+from ilogs import versions, gb_archive  # noqa: E402
+from ilogs.engine_coder import EngineCoder  # noqa: E402
+
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+gset, mb = args[0], float(args[1])
+def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies of L+][/m0: no vocabulary mask]
+    q = a.split("/"); thr, mask, kl = None, True, None
+    for t in q[2:]:
+        if t == "m0":
+            mask = False
+        elif t.startswith("k"):
+            kl = int(t[1:])
+        else:
+            thr = int(t.lstrip("b"))
+    return int(q[0]), int(q[1]), thr, mask, kl
+
+
+if any("/" in a for a in args[2:]):
+    arms = [_arm(a) for a in args[2:]]
+else:  # older form: m_far m_near pairs
+    arms = [(int(args[k]), int(args[k + 1]), None, True, None) for k in range(2, len(args), 2)]
+arms = arms or [(64, 192, None, True, None)]
+VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
+V = versions.VERSIONS[VER]
+c = EngineCoder(V["model"], **V["coder"])
+x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
+nb = sum(len(t.encode()) for t in x)
+c.decompress_many(c.compress_many(["hello\n" * 50]))
+out = ROOT / "data/benchmarks/results/v15_gb"; out.mkdir(parents=True, exist_ok=True)
+
+
+def emit(r):
+    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), job=os.environ.get("SLURM_JOB_ID"))
+    print(json.dumps(r), flush=True)
+    open(out / "bench.jsonl", "a").write(json.dumps(r) + "\n")
+
+
+if "--no-base" not in sys.argv:
+    torch.cuda.synchronize(); t = time.time(); b = c.compress_many(x); torch.cuda.synchronize(); z = time.time() - t
+    t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); u = time.time() - t
+    emit(dict(arm="per-input", ratio=nb / sum(map(len, b)), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=sum(map(len, b))))
+for mf, mn, thr, mask, kl in arms:
+    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl); torch.cuda.synchronize(); z = time.time() - t
+    st = dict(c.archive_stats)
+    t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+              sha=hashlib.sha256(a).hexdigest()[:16], stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))}))

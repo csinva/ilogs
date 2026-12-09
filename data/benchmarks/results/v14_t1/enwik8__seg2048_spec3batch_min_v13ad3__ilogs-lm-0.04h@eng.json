@@ -1,0 +1,200 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "n3": 0.0,
+  "spec_adapt": true,
+  "zip_rows": 16384,
+  "portable": true,
+  "int_model": "/data20/chandan.singh/models/ilogs-int-v2-l20h/model.safetensors"
+ },
+ "tag": "v13ad3",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 0,
+  "inputs": 8,
+  "tokens": 2144375
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "enwik8_0.xml",
+  "enwik8_1.xml",
+  "enwik8_2.xml",
+  "enwik8_3.xml",
+  "enwik8_4.xml",
+  "enwik8_5.xml",
+  "enwik8_6.xml",
+  "enwik8_7.xml"
+ ],
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "model": "/data20/chandan.singh/models/ilogs-lm-0.04h",
+ "segment": 2048,
+ "prime": 0,
+ "config": {
+  "model": "ilogs-lm-0.04h",
+  "segment": 2048,
+  "start": 151643,
+  "int": "v2:ilogs-int-v2-l20h",
+  "int_sha": "44b77e73b315b4f9",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.920747995376587,
+ "slurm_job": "2667079",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "coded_bytes": 999702,
+   "minified": false,
+   "tokens": 263549,
+   "sha256": "e6fbbf6845a399f8b3be4059647dbeca3b0feca73b1bf211200d521530fa68cd",
+   "segments": 129,
+   "zipped": 106223,
+   "ratio": 9.411351590521827,
+   "roundtrip": true
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "coded_bytes": 999534,
+   "minified": false,
+   "tokens": 272884,
+   "sha256": "7d69f449091f6d9a7d1e712ed9f00df25567b1a1e4fc7fdec8be6d1cff30efb3",
+   "segments": 134,
+   "zipped": 114485,
+   "ratio": 8.730698344761322,
+   "roundtrip": true
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "coded_bytes": 999733,
+   "minified": false,
+   "tokens": 264173,
+   "sha256": "4ecaa09c8f87a47dafddfe506a393a2867a61e29142614b22f5ec44b70bf0148",
+   "segments": 129,
+   "zipped": 116865,
+   "ratio": 8.554597184785864,
+   "roundtrip": true
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "coded_bytes": 999881,
+   "minified": false,
+   "tokens": 266025,
+   "sha256": "b8e8c8876331cb033b01ae2caf0b46b76f3a5bda4c7cecf0ef8c9e65ee0ace5d",
+   "segments": 130,
+   "zipped": 109713,
+   "ratio": 9.113605497981096,
+   "roundtrip": true
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "coded_bytes": 999776,
+   "minified": false,
+   "tokens": 277719,
+   "sha256": "dc7b880869957f67d4d7ff3206e7d1727383c1f3f5bdc4432b5ce5de62bfca8e",
+   "segments": 136,
+   "zipped": 113108,
+   "ratio": 8.83912720585635,
+   "roundtrip": true
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "coded_bytes": 998767,
+   "minified": false,
+   "tokens": 263047,
+   "sha256": "e0e3322d97e6a59cfb770ea387577c69baf85a6f1c95160685ebc1c5de8f3356",
+   "segments": 129,
+   "zipped": 113270,
+   "ratio": 8.817577469762515,
+   "roundtrip": true
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "coded_bytes": 999506,
+   "minified": false,
+   "tokens": 271822,
+   "sha256": "46c89792847c27d0bfd0e5090d013944950a382c50c949a233ecaae67841e11f",
+   "segments": 133,
+   "zipped": 109893,
+   "ratio": 9.095265394520125,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "coded_bytes": 1000000,
+   "minified": false,
+   "tokens": 265156,
+   "sha256": "928059fc453bbb42a7d54f50899a12b3f0a652ab92d52c5573e7949e4edb5e14",
+   "segments": 130,
+   "zipped": 113271,
+   "ratio": 8.828385023527646,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 8,
+  "tokens": 2144375,
+  "segments": 1050,
+  "zip_s": 17.634081602096558,
+  "unzip_s": 55.310471296310425,
+  "zip_tok_per_s": 121604.00798786426,
+  "unzip_tok_per_s": 38769.78354626756,
+  "zip_mfu": 0.14754783577900615,
+  "unzip_mfu": 0.04704119338273111,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 16.057973861694336,
+  "unzip_gpu_s": 54.87817859649658,
+  "unzip_steps": 3664,
+  "syncs": 229,
+  "slots": 903,
+  "spec": 3,
+  "accepted_per_step": 0.121,
+  "slot_steps": 1913046,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 111,
+    "1": 82,
+    "2": 21,
+    "3": 15
+   },
+   "rate": {
+    "R8_D0": 154,
+    "R32_D0": 5971,
+    "R64_D0": 13351,
+    "R128_D0": 21395,
+    "R128_D1": 19418,
+    "R128_D2": 17845,
+    "R128_D3": 18702,
+    "R256_D0": 21049,
+    "R256_D1": 21035,
+    "R256_D2": 20419,
+    "R256_D3": 20356,
+    "R512_D0": 30961,
+    "R903_D0": 34983,
+    "R903_D1": 35247,
+    "R903_D2": 35643,
+    "R903_D3": 28951
+   }
+  }
+ }
+}

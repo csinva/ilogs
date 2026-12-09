@@ -76,7 +76,7 @@ SYSLOG_TRAIN = ["clp_elasticsearch", "clp_cockroachdb", "clp_spark_events", "ano
 # Round 7 (2026-12-08, approved by ilogs-main; data/agent_logs/results/syslog_candidates.md): classic system logs, built with
 # build.py's caps and strict eval filter. A separate list so mix v2 (and v14) keep SYSLOG_TRAIN exactly; mix v3 uses this one.
 # Not here: clp_hadoop_part1 (keeps report 01's HDFS_2k benchmark clean), NASA / ClarkNet HTTP (awaiting the user).
-SYSLOG_TRAIN_R7 = ["clp_openstack", "pkgforge_logs", "cam_lds", "multisource_openstack", "witfoo_syslog", "beats_fixtures"]
+SYSLOG_TRAIN_R7 = ["clp_openstack", "pkgforge_logs", "witfoo_syslog", "beats_fixtures"]
 SYSLOG_TRAIN_V3 = SYSLOG_TRAIN + SYSLOG_TRAIN_R7
 AGENT_TRAIN = []  # tokenizer-only agent sources that go into training: none (they would have to leave AGENT)
 assert not set(SYSLOG) & set(SYSLOG_TRAIN_V3) and not set(AGENT) & set(AGENT_TRAIN)

@@ -154,6 +154,9 @@ def main():
     ap.add_argument("--general-kd-alpha", type=float, default=None, help="--kd-alpha of the general-text rows (default: --kd-alpha)")
     ap.add_argument("--long-eval", action="store_true", help="also evaluate enwik8 and PairLogsLong at S = 32,768, with bits per token "
                     "by position bucket (needs B x T >= 32,769)")
+    ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
+                    "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
+    ap.add_argument("--splice-rate", type=float, default=1.0, help="share of the eligible repeats cut (--splice A / B)")
     a = ap.parse_args()
 
     if a.data_cache_only and not torch.cuda.is_available():  # CPU-only job: python -m ilogs.finetune.train, no launcher
@@ -445,7 +448,8 @@ def main():
         return
 
     # ---------------------------------------------------------------- train
-    loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL))
+    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed) if a.splice != "none" else None  # training rows only (data path)
+    loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
     if start == 0 and a.eval_every:
         evaluate(0)
     # LoRA grads live in one flat fp32 buffer (p.grad are views into it; autograd accumulates in place), with the step's
