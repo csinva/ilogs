@@ -392,9 +392,9 @@ class EngineCoder(vc.VllmCoder):
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
         if self.drafter == "mg":
             from .gpu_draft_mg import GpuDrafterMG
-            dr = None if self.head else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
+            dr = None if self.head else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         else:
-            dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start)
+            dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         counts = [n for _, _, (n, _, _), *_ in jobs]
         self._mkt = None
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
@@ -416,6 +416,7 @@ class EngineCoder(vc.VllmCoder):
         active = {}  # slot -> stream
         q = 0
         t0 = time.time(); replays = 0; syncs = 0
+        t_drain, drain_step = None, 0
         ad = _SpecAdapt(self.spec, t0) if self.spec_adapt else None
         if ad and self._mkt is not None:
             ad.Ds = [D for D in ad.Ds if D >= 1]  # a marker step needs a second row
@@ -436,6 +437,8 @@ class EngineCoder(vc.VllmCoder):
             if not active:
                 break
             act = sorted(active)
+            if t_drain is None and q >= len(order) and len(act) < cap:  # the queue is empty and slots start to idle: the drain
+                torch.cuda.synchronize(); t_drain = time.time(); drain_step = replays
             R = self._bucket(len(act), cap)
             rows = act + [S] * (R - len(act))
             D = ad.pick(R) if ad else self.spec
@@ -474,7 +477,9 @@ class EngineCoder(vc.VllmCoder):
                     st["stream"][s] = -1
         torch.cuda.synchronize()
         cn = st["cnt"].tolist(); st["cnt"].zero_()
-        self.stats.update(unzip_gpu_s=time.time() - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
+        t_end = time.time()
+        self.stats.update(drain_s=round(t_end - t_drain, 2) if t_drain else 0.0, drain_steps=replays - drain_step if t_drain else 0)
+        self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
                           accepted_per_step=round(cn[0] / max(cn[1], 1), 4), slot_steps=cn[1], head=self.head is not None,
                           spec_adapt=ad.summary() if ad else None)
         g.check()
