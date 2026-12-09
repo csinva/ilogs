@@ -21,6 +21,7 @@ ap.add_argument("--int-model", default=None)
 ap.add_argument("--k4", action="store_true")
 ap.add_argument("--files", nargs="*", default=None, help="inputs: these files cut to --kb KB (minify_exact when the version minifies) instead of --set")
 ap.add_argument("--kb", type=int, default=1000)
+ap.add_argument("--segment", type=int, default=None, help="override the version's segment length (tokens), e.g. 16384")
 a = ap.parse_args()
 from ilogs import versions, gb_archive
 from ilogs.engine_coder import EngineCoder
@@ -29,7 +30,7 @@ sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
 import gb_header_probe as G
 
 V = versions.VERSIONS[a.version]
-kw = dict(V["coder"], **({"int_model": a.int_model} if a.int_model else {}), **({"k4": True} if a.k4 else {}))
+kw = dict(V["coder"], **({"int_model": a.int_model} if a.int_model else {}), **({"k4": True} if a.k4 else {}), **({"segment": a.segment} if a.segment else {}))
 c = EngineCoder(a.model or V["model"], **kw)
 if a.files:
     from ilogs.minify import minify_exact
