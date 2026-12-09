@@ -95,7 +95,7 @@ the points below are the ones that matter day to day.</p>
 
 <h3 id=sec-0-1>0.1 State</h3>
 <ul>
-<li><b>Current best version:</b> <code>ilogs-gpu-v16.3</code> (<code>ilogs/versions.py</code>): the 20-layer integer model
+<li><b>Current best version:</b> <code>ilogs-gpu-v16.4</code> (v16.3 with 512-token lower windows; v16.3:) (<code>ilogs/versions.py</code>): the 20-layer integer model
 ilogs-int-v3 healed with splice holes and a trained marker (v15.3&rsquo;s model), its GB archive (<code>ilogs/gb_archive.py</code>:
 copies over the whole chunk, vocabulary bitmap, splice markers; one header per GB), 32,768-token segments, and norm gains tuned
 per archive (<code>ilogs/finetune/archive_gains.py</code>, lr 1.2e-2 on a 16 MB strided sample, stored in the header). Every
@@ -113,20 +113,20 @@ Shorter segments trade ratio for speed (16K: 1.47x unzip for -5%); more slots, b
 </ul>
 
 <h3 id=sec-0-2>0.2 Plan and next steps</h3>
+<p>Measured on 2026-12-09 (held-out 64 MB GB archives, same-job references, <a href="#tab-1c">Table 1c</a>): 16K segments
+1.4-1.5x unzip for -4% to -5% ratio; 512-token lower windows (now v16.4) 1.05-1.07x for -0.15%; 4 global KV heads 0.97-1.09x for
+-0.5% to -1.9%. Did not pay: the zip block skip (zip 10-13% slower: few 64-key blocks are all zero for 32 rows), bigger zip tiles,
+the trained draft head and order-gated drafts (unzip 1-6% slower at depth 3-7: proposals cost more than the 5-13% more accepted
+tokens), more slots. Together the measured levers give about 1.5x at -5%; the 2x target needs another 1.3x.</p>
 <ol>
-<li><b>Zip attention block skip</b> (<code>ILOGS_IBSKIP=1</code>, <code>ilogs/engine_int_attn.py</code>): skip key blocks whose
-every weight is 0 (exact). Job il01b-bskip compares it on held-out logs and agent traces at 32K and 16K. If it pays, make it the
-default and port the same skip to unzip&rsquo;s split-K attention.</li>
-<li><b>Draft head for unzip</b> (fine-tuning session, job il02-draft-v15b): drafts never change bytes; at depth 5-7 the step
-costs only 4% more than depth 3, while the n-gram drafter tops out at 1.5 tokens per slot-step. Test at depth 3/5/7 at 16K with
-<code>GB_DHEAD</code> and cut a version.</li>
-<li><b>4 KV heads in the global layers</b> (v15g4, healed; integer file <code>/data20/chandan.singh/models/ilogs-int-v3-v15g4</code>):
-+0.5% to 0.95% bits for about 1.1-1.2x unzip; job il01b-v15g4 measures it in archives.</li>
-<li><b>v17f</b> (fine-tuning session): v15c + 4 global KV heads + 512-token windows on the lower 8 layers, healed 5K steps; then
-the draft head on it, at 16K segments. Expected together: about 2-2.5x unzip over v16.3.</li>
-<li><b>v15c</b> (a longer heal of v15b) gains 0.1-0.4% in archives (job il01b-v15c); fold it into the next version.</li>
-<li>Fig. 2a, Table 1b and Table 1c get a row or star for each result (<code>data/benchmarks/long_bench_table.py</code>: the
-<code>LEVERS</code> list and <code>gb_points</code>).</li>
+<li><b>v17f</b> (fine-tuning session, healing): v15c + 4 global KV heads + 512-token windows; measure at 16K and 8K, where
+the healed windows and heads may cut the short-segment ratio loss.</li>
+<li><b>Fewer KV bytes per step</b>: 4-bit global keys (int-v4 K4; engine and Mac paths exist, exact) and 8K or 16K segments on
+the healed v17f; unzip is bound by KV reads, so bytes are the lever.</li>
+<li><b>Zip</b>: 63% attention; a prefill attention kernel with larger tensor-core tiles (64-128 query rows per KV head) that keeps
+the two-pass integer rule.</li>
+<li><b>Drafts</b> only if a head reaches well above 2.1 tokens per slot-step on agent traces at low proposal cost (KD and 2-layer
+heads training).</li>
 </ol>
 {{ideas}}
 {{jobs}}
