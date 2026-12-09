@@ -39,6 +39,12 @@ Eval (every --eval-every steps and at the end): teacher-forced top-1 by depth 1.
 Throughput: tokens/s per GPU counts real trunk tokens; MFU = executed FLOPs / (989 TFLOP/s x time): trunk forward 2 N_lin
   + 4 n_heads head_dim per causal pair; head 6 N_head per chain step (forward + both backward GEMMs), 4 V' d for the CE
   (frozen rows: forward + dL/dh), memory projections 6 N_mem per position, memory attention 12 NH DH per (query, entry) pair.
+v15b mode (--heal-args, ilogs-gpu-v15.3 / v16 trunk): the training rows are exactly those of the trunk's heal run (its
+  --data-cache pickle: sources, caps, cuts, B, T), built by data.BatchLoader with its splice (B = one marker per GB hole);
+  rows longer than T (32K units) are skipped (one compiled shape). The trunk runs under its QAT spec (config ilogs_qat), as
+  the int file's source. --kd w: loss = (1 - w) CE(true token) + w CE(trunk argmax) (hard KD from the trunk). Eval sets:
+  valmix from the heal cache's validation units, the held-out engine GB streams (agent / syslog test halves, markers fed,
+  marker targets masked), PairLogsLong and enwik8 at 8K. Eval adds accepted-of-k (k = 3, 5, 7; chain at every start).
 Resume: OUT/head_last.pt (head, optimizer, step, fast vocabulary); rerunning with the same OUT continues.
 Run (1 node): torchrun --standalone --nproc_per_node 8 -m ilogs.finetune.draft_head --out OUT --trunk MERGED_DIR [options]
 """
@@ -58,6 +64,7 @@ from ilogs.finetune.qwen3 import fused_ce, load
 from ilogs.finetune.train import PEAK, REPO, SegCorpus, seg_rows
 
 NH, DH = 8, 64
+KS = (3, 5, 7)  # accepted-of-k in eval
 SLOPES = [0.0, 0.0, 0.0, 0.0, 2 ** -4, 2 ** -7, 2 ** -10, 2 ** -13]
 VAL_SRC = ["swe_chat", "codex_desktop", "terminal_trials", "forum_swarm", "dataclaw_pom", "openresearcher", "pybot_swarm", "longtail_swe"]
 flex = torch.compile(flex_attention, dynamic=False)
@@ -199,6 +206,9 @@ def main():
     ap.add_argument("--save-every", type=int, default=250)
     ap.add_argument("--log-every", type=int, default=20)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--heal-args", default=None, help="v15b mode: the trunk's heal run args.json (its data cache, splice, QAT)")
+    ap.add_argument("--kd", type=float, default=0.0, help="weight of the CE to the trunk's argmax (hard KD); 1 - kd on the true token")
+    ap.add_argument("--heldout-segs", type=int, default=64, help="v15b mode: 8K segments of each held-out GB stream in eval")
     a = ap.parse_args()
 
     dist.init_process_group("nccl")
@@ -225,6 +235,36 @@ def main():
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(a.trunk)
     eos = tok.eos_token_id
+    evals = {}
+
+    def add_eval(name, segs):
+        u, r = seg_rows(segs, a.T)
+        evals[name] = (SegCorpus(segs), u, r)
+
+    sc = a.eval_scale
+    splice = None
+    if a.heal_args:
+        corpus, units, my_rows, splice = heal_data(a, rank, world, emit, add_eval, tok)
+    else:
+        corpus, units, my_rows = default_data(a, rank, world, emit, add_eval)
+    from ilogs.minify import minify_exact
+    cut = lambda ids: [np.asarray(ids[s:s + D.SEG], np.int64) for s in range(0, len(ids), D.SEG)]
+    segs = []
+    for f in ("entire-97a8457ea218b225", "entire-e389a4297c937e50"):
+        raw, _ = minify_exact(Path(f"/data20/chandan.singh/data/pairlogs/sessions/{f}.jsonl").read_bytes())
+        segs += cut(tok(raw.decode("utf-8"), add_special_tokens=False)["input_ids"])
+    add_eval("pairlogs_long2", segs[:max(1, int(len(segs) * sc))])
+    segs = []
+    for k in range(2):
+        raw = Path(f"/data20/chandan.singh/data/enwik8/enwik8_{k}.xml").read_bytes()
+        segs += cut(tok(raw.decode("utf-8", "ignore"), add_special_tokens=False)["input_ids"])
+    add_eval("enwik8_long2", segs[:max(1, int(len(segs) * sc))])
+    emit(dict(event="eval_sets", **{k: int(v[1][:, 2].sum()) for k, v in evals.items()}))
+    _main_rest(a, rank, world, dev, out, emit, log, T0, tok, eos, corpus, units, my_rows, splice, evals)
+
+
+def default_data(a, rank, world, emit, add_eval):
+    """report 02 Table 25 mix: water-filled agent sources + general text. -> (corpus, units, my_rows) (rows of unit indices)."""
     sys.path.insert(0, str(REPO / "data" / "agent_logs"))
     import catalog
     sources = sorted(s for s in {**catalog.SOURCES, **catalog.GENERAL} if (D.TOK_ROOT / s).is_dir())
@@ -257,34 +297,66 @@ def main():
         while len(my_rows) < a.steps * a.B:
             my_rows += [base[i] for i in rng.permutation(len(base))]
 
-    # eval sets: name -> (corpus-like, units, rows)
-    from ilogs.minify import minify_exact
-    evals = {}
+    add_eval("valmix", corpus_segs(corpus, VAL_SRC, 1, int(80_000 * a.eval_scale), seed=1))
+    add_eval("fineweb_edu", corpus_segs(corpus, general, 1, int(600_000 * a.eval_scale), seed=1))
+    return corpus, units, my_rows
 
-    def add_eval(name, segs):
-        u, r = seg_rows(segs, a.T)
-        evals[name] = (SegCorpus(segs), u, r)
 
-    sc = a.eval_scale
-    add_eval("valmix", corpus_segs(corpus, VAL_SRC, 1, int(80_000 * sc), seed=1))
-    add_eval("fineweb_edu", corpus_segs(corpus, general, 1, int(600_000 * sc), seed=1))
-    cut = lambda ids: [np.asarray(ids[s:s + D.SEG], np.int64) for s in range(0, len(ids), D.SEG)]
-    segs = []
-    for f in ("entire-97a8457ea218b225", "entire-e389a4297c937e50"):
-        raw, _ = minify_exact(Path(f"/data20/chandan.singh/data/pairlogs/sessions/{f}.jsonl").read_bytes())
-        segs += cut(tok(raw.decode("utf-8"), add_special_tokens=False)["input_ids"])
-    add_eval("pairlogs_long2", segs[:max(1, int(len(segs) * sc))])
-    segs = []
-    for k in range(2):
-        raw = Path(f"/data20/chandan.singh/data/enwik8/enwik8_{k}.xml").read_bytes()
-        segs += cut(tok(raw.decode("utf-8", "ignore"), add_special_tokens=False)["input_ids"])
-    add_eval("enwik8_long2", segs[:max(1, int(len(segs) * sc))])
-    emit(dict(event="eval_sets", **{k: int(v[1][:, 2].sum()) for k, v in evals.items()}))
+def heal_data(a, rank, world, emit, add_eval, tok):
+    """v15b mode: the heal run's cached units and batches (train.py --data-cache spec), its splice. -> (corpus, units,
+    my_rows: per step a list of rows (unit index lists), splice dict)."""
+    import hashlib, pickle
+    from ilogs.finetune.train import FileCorpus
+    h = json.loads(Path(a.heal_args).read_text())
+    root = Path(h["tok_root"]) if "/" in h["tok_root"] else D.TOK_ROOT.parent / h["tok_root"]
+    spec = [h["sources"], str(root), h["general"], h["tokonly_sources"], h["caps"], h["cuts"], h["seed"], h["cap_units"],
+            h["general_share"], h["T"], h["B"], h["eval_tokens"], h["eval_only"]]
+    cpath = Path(h["data_cache"]) / (hashlib.sha1(json.dumps(spec).encode()).hexdigest()[:16] + ".pkl")
+    cache = pickle.loads(cpath.read_bytes())
+    assert cache["spec"] == spec and h["T"] == a.T, "heal cache spec / T mismatch"
+    corpus = FileCorpus(cache["files"], cache["counts"])
+    a.B = h["B"]  # the heal run's micro-batches (rows per GPU per step)
+    units, batches = cache["units"], cache["batches"]
+    fits = [(k, rs) for k, rs in batches if all(int(units[r, 2].sum()) + len(r) <= a.T for r in rs) and len(rs) == h["B"]]
+    my = fits[rank::world]
+    if a.steps > len(my):
+        rng = np.random.default_rng(a.seed + 1)
+        base = list(my)
+        while len(my) < a.steps:
+            my += [base[i] for i in rng.permutation(len(base))]
+    splice = dict(mode=h["splice"], rate=h["splice_rate"], seed=h["seed"], ctx=h["splice_ctx"], m_far=h["splice_min"]) if h["splice"] != "none" else None
+    emit(dict(event="data", heal_cache=str(cpath), batches=len(batches), batches_fit_T=len(fits), rows_per_step=h["B"] * world,
+              train_tokens_one_pass=int(sum(units[r, 2].sum() for _, rs in fits for r in rs)), splice=splice, steps=a.steps,
+              steps_per_pass=len(fits) // world, tokens_per_step=h["B"] * world * a.T))
+    vs = []  # valmix: the cache's validation units of VAL_SRC, first 80K tokens each
+    for s, u, _nb, _cb in cache["vals"]:
+        if s in VAL_SRC:
+            got = 0
+            for fid, off, n in u:
+                n = min(int(n), D.SEG)
+                vs.append(np.asarray(corpus.tokens(int(fid), int(off), n), np.int64)); got += n
+                if got >= 80_000 * a.eval_scale:
+                    break
+    add_eval("valmix", vs)
+    from ilogs.finetune import archive_gains as AG
+    for name in ("agent", "syslog"):  # held-out engine GB streams (test half of the alternate-file split), markers fed
+        r = f"/data20/chandan.singh/data/heldout_engine/{name}"
+        files = sorted(f for f in os.listdir(r) if f.endswith(".txt"))[1::2]
+        st, _, _ = AG.stream_of_texts(tok, [open(f"{r}/{f}", encoding="utf-8", errors="replace").read() for f in files], D.SEG)
+        add_eval(f"heldout_{name}", [np.asarray(x, np.int64) for x in AG.segments(st, D.SEG)[:a.heldout_segs]])
+    return corpus, units, [rs for _, rs in my], splice
+
+
+def _main_rest(a, rank, world, dev, out, emit, log, T0, tok, eos, corpus, units, my_rows, splice, evals):
 
     # ---------------------------------------------------------------- trunk, fast vocabulary, head
     trunk = load(a.trunk, 0, 0, dev, attn="fa4")
     trunk.requires_grad_(False)
     c = trunk.config
+    if a.heal_args and c.get("ilogs_qat"):  # the int file's source forward (archive_gains.Tuner does the same)
+        from ilogs.finetune import qwen3 as Q
+        Q.set_qat(",".join(f"{k}={v}" for k, v in c["ilogs_qat"].items()))
+        emit(dict(event="qat", spec=Q.QAT))
     E = trunk.embed  # [V, d] bf16, frozen
     V, d = E.shape
     hidden = torch.compile(trunk.hidden, dynamic=False)
@@ -354,7 +426,7 @@ def main():
         res = {}
         for name, (cc, u, r) in evals.items():
             mine = r[rank::world]
-            acc = torch.zeros(4 * a.depth + 4, device=dev, dtype=torch.float64)  # correct, valid, nll per depth; trunk ok, trunk n, acc-len sum, chains
+            acc = torch.zeros(4 * a.depth + 4 + len(KS), device=dev, dtype=torch.float64)  # correct, valid, nll per depth; trunk ok, trunk n, acc-len sum, chains
             for x in mine + [[]] * (math.ceil(len(r) / world) - len(mine)):
                 ids, pos, doc, lab = to_dev([torch.from_numpy(z[None]) for z in D.make_row(cc, u, x, a.T, eos)])
                 h = hidden(ids, pos, trunk.make_mask(doc, a.T))
@@ -376,13 +448,17 @@ def main():
                     t = lab[0, s0:s0 + 4128]; v = t >= 0
                     acc[3 * a.depth] += ((h[0, s0:s0 + 4128] @ E.T).argmax(-1) == t)[v].sum(); acc[3 * a.depth + 1] += v.sum()
                 full = (y >= 0).all(0)  # chains with all D targets in the unit: accepted length of a D-token draft
-                acc[3 * a.depth + 2] += ok_all.int().cumprod(0).sum(0)[full].sum(); acc[3 * a.depth + 3] += full.sum()
+                cp = ok_all.int().cumprod(0)
+                acc[3 * a.depth + 2] += cp.sum(0)[full].sum(); acc[3 * a.depth + 3] += full.sum()
+                for i, k in enumerate(KS):  # accepted of a k-token draft (k <= depth), chains with all k targets in the unit
+                    acc[4 * a.depth + 4 + i] += cp[:k].sum(0)[full].sum()
             dist.all_reduce(acc)
             A = acc.cpu().numpy(); n = np.maximum(A[a.depth:2 * a.depth], 1)
             res[name] = dict(top1=[round(float(x), 4) for x in A[:a.depth] / n],
                              bits=[round(float(x), 3) for x in A[2 * a.depth:3 * a.depth] / n / math.log(2)],
                              trunk_top1=round(float(A[3 * a.depth] / max(1, A[3 * a.depth + 1])), 4),
-                             accept_len=round(float(A[3 * a.depth + 2] / max(1, A[3 * a.depth + 3])), 4), targets=int(n[0]))
+                             accept_len=round(float(A[3 * a.depth + 2] / max(1, A[3 * a.depth + 3])), 4), targets=int(n[0]),
+                             accepted_of_k={k: round(float(A[4 * a.depth + 4 + i] / max(1, A[3 * a.depth + 3])), 4) for i, k in enumerate(KS)})
         head.train()
         emit(dict(event="eval", step=step, **{k: v["top1"][:4] for k, v in res.items()}))
         history.append(dict(step=step, time_et=datetime.datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M:%S"), **res))
@@ -406,13 +482,16 @@ def main():
         p.grad = flat[off:off + p.numel()].view_as(p); off += p.numel()
     if start == 0 and a.eval_every:
         evaluate(0)
-    loader = iter(D.Loader(corpus, units, my_rows[start * a.B:], a.B, a.T, eos))
+    if a.heal_args:
+        loader = iter(D.BatchLoader(corpus, units, [(0, rs) for rs in my_rows[start:]], a.T, eos, splice=splice))
+    else:
+        loader = iter(D.Loader(corpus, units, my_rows[start * a.B:], a.B, a.T, eos))
     t0, tok_win, flop_win = time.time(), 0, 0.0
     loss_win = torch.zeros(a.depth, device=dev); n_win = 0
     qsum_win = torch.zeros((), device=dev, dtype=torch.float64)
     step = start
     for step in range(start, a.steps):
-        batch, real, pairs = next(loader)
+        batch, real, pairs = next(loader)[:3]
         ids, pos, doc, lab = to_dev(batch)
         with torch.no_grad():
             h = hidden(ids, pos, trunk.make_mask(doc, a.T))
@@ -423,6 +502,15 @@ def main():
         cnt = (y >= 0).flatten(1).sum(1).clamp(min=1)
         nll = torch.stack([fused_ce(f[j].to(torch.bfloat16), Wh, y[j]) for j in range(a.depth)])
         loss = (dw * nll / cnt).sum()
+        if a.kd > 0:  # hard KD: the trunk's argmax at the target's position (its prediction of lab[i] is argmax h_i E^T)
+            with torch.no_grad():
+                am = torch.empty_like(lab)
+                for b in range(lab.shape[0]):
+                    for s0 in range(0, a.T, 4128):
+                        am[b, s0:s0 + 4128] = (h[b, s0:s0 + 4128] @ E.T).argmax(-1)
+                ykd = targets(torch.where(lab >= 0, am, torch.full_like(lab, -100)), doc, qpos, a.depth, vmap)
+            nkd = torch.stack([fused_ce(f[j].to(torch.bfloat16), Wh, ykd[j]) for j in range(a.depth)])
+            loss = (1 - a.kd) * loss + a.kd * (dw * nkd / cnt).sum()
         loss.backward()
         dist.all_reduce(flat); flat.div_(world)
         flat.mul_(torch.clamp(1.0 / (flat.norm() + 1e-6), max=1.0))

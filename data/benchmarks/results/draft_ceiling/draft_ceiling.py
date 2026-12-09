@@ -26,6 +26,7 @@ Two stages:
      teacher-forced n-gram: every segment advances one token per step and drafts its next token from the true history
                   (same table rule): coverage (a draft exists), accuracy over all coded positions, and the overlap with
                   the model's top-1.
+first_segments: the same on the first 128 x 8192 / S segments alone (the subset of ilogs/finetune/draft_eval_v15b.py).
 Run: sbatch reports/slurm_scripts/il02_draft_ceiling.sbatch; then python draft_ceiling.py sim
 """
 import cProfile  # noqa: F401  (first: data/agent_logs has a profile.py that would shadow the stdlib one)
@@ -220,7 +221,7 @@ def ngram_tf(S):
 def sim(out):
     res = {}
     for name in ("agent", "syslog"):
-        for S_ in (8192, 32768):
+        for S_ in (8192, 16384, 32768):
             f = f"{RUN}/{name}_{S_}.npz"
             if not os.path.exists(f):
                 continue
@@ -250,6 +251,13 @@ def sim(out):
                 r["oracle_p90"][D] = round(oracle_step(S, okg, D), 4)
                 g = ngram_step(S, D)
                 r["ngram"][D] = {k: round(v, 4) if isinstance(v, float) else v for k, v in g.items()}
+            nsub = 128 * 8192 // S_  # the draft head eval's subset (draft_eval_v15b --segs 128): first segments only, run alone
+            sub = seg < nsub
+            Ss = Streams(y[sub], seg[sub])
+            cs = c[segc < nsub]
+            r["first_segments"] = dict(segments=nsub, top1=round(float(cs.mean()), 4),
+                                       oracle={D: round(oracle_step(Ss, okc[:nsub], D), 4) for D in SPECS},
+                                       ngram={D: round(ngram_step(Ss, D)["tokens_per_step"], 4) for D in SPECS})
             r["sim_seconds"] = round(time.time() - t0, 1)
             res[f"{name}_{S_}"] = r
             print(name, S_, {k: r[k] for k in ("top1", "p90_share", "p90_acc")}, r["ngram_tf"], r["oracle"], r["oracle_p90"],
