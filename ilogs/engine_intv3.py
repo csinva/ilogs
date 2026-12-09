@@ -191,21 +191,27 @@ def _silureq3(GU, SIG, D8, RS, RS0, SD, N: tl.constexpr, BLOCK: tl.constexpr, ST
 
 @triton.jit
 def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
-            VM=0, HASM: tl.constexpr = 0):
+            VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0):
     """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
     HASM (v15 GB archive): ids with VM[t] == 0 (absent from the archive's coded tokens) get -2^30, before the row max, so their
     CDF weight is exp_cdf[17407] = 0 and only the 2-unit floor is left: the same integers on every device."""
     pm, pn = tl.program_id(0), tl.program_id(1)
     rm = pm * BM + tl.arange(0, BM)
-    rn = pn * BN + tl.arange(0, BN)
+    if GATHER:  # v15.4 compact head: this program's columns are present ids COLS[pn*BN ...] (absent ids: _hfill)
+        rc = pn * BN + tl.arange(0, BN)
+        cv = rc < NC
+        rn = tl.load(COLS + rc, mask=cv, other=0).to(tl.int64)
+    else:
+        rn = pn * BN + tl.arange(0, BN)
+        cv = rn < N
     rk = tl.arange(0, BK)
     acc = tl.zeros([BM, BN], tl.int32)
     for k in range(0, K, BK):
         kk = k + rk
         x = tl.load(X + rm[:, None] * K + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
-        w = tl.load(W + rn[:, None] * K + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+        w = tl.load(W + rn[:, None] * K + kk[None, :], mask=cv[:, None] & (kk[None, :] < K), other=0)
         acc = tl.dot(x, tl.trans(w), acc, out_dtype=tl.int32)
-    mc = tl.load(MC + rn, mask=rn < N, other=0)
+    mc = tl.load(MC + rn, mask=cv, other=0)
     t = acc * mc[None, :]  # |t| < 2^30
     hr = tl.load(HR + rm, mask=rm < M, other=0).to(tl.int64)
     hs = tl.load(HS + rm, mask=rm < M, other=0).to(tl.int64)
@@ -217,13 +223,23 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
     if HASM:
         vm = tl.load(VM + rn, mask=rn < N, other=0)
         y = tl.where(vm[None, :] != 0, y, -(1 << 30))
-    ok = (rm[:, None] < M) & (rn[None, :] < N)
+    ok = (rm[:, None] < M) & cv[None, :]
     tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=ok)
     if WMAX:
-        ym = tl.max(tl.where(rn[None, :] < N, y, -(1 << 31)), 1)
+        ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
         tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
 
 
+@triton.jit
+def _hfill(OUT, ABS, M, NA, N, BM: tl.constexpr, BN: tl.constexpr):
+    """Compact head: absent ids ABS[...] get -2^30 (what HASM writes), the same integers as the full head under the mask."""
+    rm = tl.program_id(0) * BM + tl.arange(0, BM)
+    ra = tl.program_id(1) * BN + tl.arange(0, BN)
+    col = tl.load(ABS + ra, mask=ra < NA, other=0).to(tl.int64)
+    tl.store(OUT + rm[:, None] * N + col[None, :], tl.full([BM, BN], -(1 << 30), tl.int32), mask=(rm[:, None] < M) & (ra[None, :] < NA))
+
+
+HGATHER = _os.environ.get("ILOGS_HGATHER", "0") == "1"  # compact head under the vocabulary mask (same integers; test, then default)
 HEAD8_CFG = (64, 128, 128, 4, 3)
 
 
@@ -356,6 +372,21 @@ class IntV3Fast(IntV3):
         nt = triton.cdiv(V, BN)
         tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
         vm = getattr(self, "vmask", None)
+        if vm is not None and HGATHER:  # only the present ids' rows: GEMM over P of V columns, absent columns filled
+            key = vm.data_ptr()
+            if getattr(self, "_hg_key", None) != key:
+                self._hg_cols = torch.nonzero(vm != 0)[:, 0].to(torch.int32).contiguous()
+                self._hg_abs = torch.nonzero(vm == 0)[:, 0].to(torch.int32).contiguous()
+                self._hg_key = key
+            cols, ab = self._hg_cols, self._hg_abs
+            ntc = triton.cdiv(cols.numel(), BN)
+            tm = torch.empty(R, ntc, dtype=torch.int32, device=x.device) if tmax else y
+            _ihead8[(triton.cdiv(R, BM), ntc)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
+                                               WMAX=int(tmax), num_warps=nw, num_stages=ns, VM=self.hm32, HASM=0,
+                                               COLS=cols, NC=cols.numel(), GATHER=1)
+            if ab.numel():
+                _hfill[(triton.cdiv(R, 32), triton.cdiv(ab.numel(), 256))](y, ab, R, ab.numel(), V, BM=32, BN=256, num_warps=4)
+            return (y, tm) if tmax else y
         _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                           WMAX=int(tmax), num_warps=nw, num_stages=ns,
                                           VM=vm if vm is not None else self.hm32, HASM=int(vm is not None))
