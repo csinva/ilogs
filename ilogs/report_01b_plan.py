@@ -120,8 +120,8 @@ the trained draft head and order-gated drafts (unzip 1-6% slower at depth 3-7: p
 tokens), more slots. Together the measured levers give about 1.5x at -5%.</p>
 <p><b>Approach (user, 2026-12-09):</b> the 2x need not come at once. Improve step by step, co-optimizing model and engine: bank every gain measured at 1 GB on one GPU as a version right away (v16.4: windows; v16.4-s16k: the fast line at 16K segments), make it the next reference, and feed what the engine finds slow back to the fine-tuning session as the next model target.</p>
 <ol>
-<li><b>v17w</b> (healing): v15c + 512-token lower windows (v17f with 4 global KV heads cost +1.8% bits on agent traces: dropped). Then global layer 1, and layers 1 and 8, windowed at 8,192 (10% and 21% fewer KV reads at 16K), and a probe of two global layers sharing one KV cache.</li>
-<li><b>Zip tiles:</b> 64-query tiles with 8 warps (1.09-1.11x on global attention, exact) in GB archives (job 2668020).</li>
+<li><b>v17w</b> (healing): v15c + 512-token lower windows (v17f with 4 global KV heads cost +1.8% bits on agent traces: dropped). Then global layer 1, and layers 1 and 8, windowed at 8,192 (10% and 21% fewer KV reads at 16K).</li>
+<li><b>Done 2026-12-09:</b> zip tiles of 64 queries with 8 warps are the engine default (same archives, zip GPU time -2 to -4%, job 2668020). v17f (4 global KV heads) dropped: agent ratio -1.7 to -2.4%, agent unzip 2-3% slower (jobs 2668017-18). Two global layers sharing one KV cache failed: +13 to +20% bits after a heal.</li>
 <li><b>Fewer KV bytes per step</b>: 4-bit global keys (int-v4 K4; engine and Mac paths exist, exact) and 8K or 16K segments on
 the healed v17f; unzip is bound by KV reads, so bytes are the lever.</li>
 <li><b>Zip</b>: 63% attention; a prefill attention kernel with larger tensor-core tiles (64-128 query rows per KV head) that keeps

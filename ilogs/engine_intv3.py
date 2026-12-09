@@ -20,8 +20,11 @@ ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
 from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
 BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
-ZWARPS = int(_os.environ.get("ILOGS_IZWARPS", "0"))  # zip attention warps (0: kernel default 4); 8 with ILOGS_IQZIP=64 (zip_attn_sweep.json)
-ZSTAGES = int(_os.environ.get("ILOGS_IZSTAGES", "3"))  # zip attention: skip key blocks whose every p is 0 (same integers)
+# BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
+# zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
+# 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)
+ZWARPS = int(_os.environ.get("ILOGS_IZWARPS", "8"))
+ZSTAGES = int(_os.environ.get("ILOGS_IZSTAGES", "3"))
 from .engine_intv2_fused import (_bitlen, _isqrt, _norm8, _req8_rows, QKR_WARPS, RECOMP, SPLIT, SPLIT_T, SATV, SATV_)
 from . import engine_intv2_coder as C2
 from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
@@ -417,7 +420,7 @@ class IntV3Engine(IntV3Fast):
         assert [w[0] if w else 0 for w in self.win] == list(win), (self.win, win)
         self.windows, self.nsink = list(win), int(nsink)
         self.G, self.NKV = 2, 8
-        self.qdec, self.qzip = 8, int(_os.environ.get("ILOGS_IQZIP", 16))  # zip tile queries (x G rows per tl.dot)
+        self.qdec, self.qzip = 8, int(_os.environ.get("ILOGS_IQZIP", 64))  # zip tile queries (x G rows per tl.dot)
         self.embed = None
         self.exp_cdf32 = self.exp_cdf.to(torch.int32).contiguous()
         self._lg = {}
