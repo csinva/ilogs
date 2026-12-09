@@ -113,7 +113,9 @@ attention once copies cover the long range). <a href="#tab-{tg}">Table {tg}</a> 
 {plan_html}
 <p><b>ilogs-gpu-v14</b> (<a href="#tab-{t14}">Table {t14}</a>) is the healed int-v3 model on this engine: 0.20-0.50% better ratio
 than v13, zip 12-16% faster and unzip 3-6% faster except enwik8 and code at 32K (+6.5%, +1%); its files decode bit for bit on the
-MacBook (CPU, MPS and Metal).</p>
+MacBook (CPU, MPS and Metal). <b>ilogs-gpu-v14.1</b> restores the full vocabulary (151,669 ids) and adds permissively licensed
+system logs to the heal: every evaluation set is better than v14, v12 and v11 in bits per byte (multilingual 8.7%), the four parts
+here gain 0.02-0.15%, and zip and unzip take 0-3% longer for the larger head.</p>
 {tab_v14(t14)}
 {ENGINE}
 {ENGINE2.format(t=ten)}
@@ -160,6 +162,7 @@ def _rat(r):
 
 def tab_v14(n):
     R = _bench("v14_full")
+    R2 = _bench("v141_full")
     names = {"pairlogs": "PairLogsLong", "enwik8": "enwik8", "code": "code (4 MB)", "mongo": "MongoDB (4 MB)"}
     rows = ""
     for part in ("pairlogs", "enwik8", "code", "mongo"):
@@ -168,18 +171,26 @@ def tab_v14(n):
             if not (a and b):
                 continue
             ab, bb = a["batch"], b["batch"]
-            ok = "yes" if ab["roundtrip"] and bb["roundtrip"] else "<b>no</b>"
+            c, c0 = R2.get((part, seg, "v141")), R2.get((part, seg, "v14"))
+            if not c0:
+                c = None
+            cb = c["batch"] if c else None; c0b = c0["batch"] if c else None
+            ok = "yes" if ab["roundtrip"] and bb["roundtrip"] and (cb is None or cb["roundtrip"]) else "<b>no</b>"
+            v141 = (f"<td>{_rat(c):.2f} {_dd(_rat(c), _rat(c0), '{:+.2f}%')}</td><td>{cb['zip_s']:.1f} {_dd(cb['zip_s'], c0b['zip_s'], higher=False)}</td>"
+                    f"<td>{cb['unzip_s']:.1f} {_dd(cb['unzip_s'], c0b['unzip_s'], higher=False)}</td>") if c else "<td></td><td></td><td></td>"
             rows += (f"<tr><td>{names[part]}</td><td>{seg:,}</td><td>{_rat(a):.2f}</td><td>{_rat(b):.2f} {_dd(_rat(b), _rat(a), '{:+.2f}%')}</td>"
                      f"<td>{ab['zip_s']:.1f}</td><td>{bb['zip_s']:.1f} {_dd(bb['zip_s'], ab['zip_s'], higher=False)}</td>"
-                     f"<td>{ab['unzip_s']:.1f}</td><td>{bb['unzip_s']:.1f} {_dd(bb['unzip_s'], ab['unzip_s'], higher=False)}</td><td>{ok}</td></tr>")
+                     f"<td>{ab['unzip_s']:.1f}</td><td>{bb['unzip_s']:.1f} {_dd(bb['unzip_s'], ab['unzip_s'], higher=False)}</td>{v141}<td>{ok}</td></tr>")
     if not rows:
         return ""
     return (f'<table id=tab-{n}><caption><b>Table {n}.</b> ilogs-gpu-v14 against v13 on one H100 in the same job (1 MB benchmark parts; '
             'code and MongoDB 4 MB per input; minified; ratio = input / output bytes; zip and unzip seconds, model load excluded, one '
             'run; parentheses: change against v13, blue = better). Both run the engine with this section&rsquo;s slot and memory fixes. '
             'v14 = the healed int-v3 model (pruned vocabulary, int8 head, static int8 attention-output inputs, int8 q) with v13&rsquo;s '
-            'coder settings. reports/slurm_scripts/v14bench.sh, jobs 2666156-2666159.</caption><thead><tr><th>part</th><th>segment</th>'
-            '<th>ratio v13</th><th>ratio v14</th><th>zip v13</th><th>zip v14</th><th>unzip v13</th><th>unzip v14</th><th>exact</th></tr></thead>'
+            'coder settings. v14.1 columns: v14.1 (full vocabulary, syslog heal) against v14, both re-run in later jobs on the engine of '
+            'commit 137c9db; v14.1 parentheses compare with that v14 run, whose times are not shown. reports/slurm_scripts/v14bench.sh '
+            '(jobs 2666156-2666159) and v141bench.sh (jobs 2666618-2666621).</caption><thead><tr><th>part</th><th>segment</th>'
+            '<th>ratio v13</th><th>ratio v14</th><th>zip v13</th><th>zip v14</th><th>unzip v13</th><th>unzip v14</th><th>ratio v14.1</th><th>zip v14.1</th><th>unzip v14.1</th><th>exact</th></tr></thead>'
             f'<tbody>{rows}</tbody></table>')
 
 

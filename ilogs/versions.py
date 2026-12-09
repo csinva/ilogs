@@ -161,6 +161,16 @@ VERSIONS = {
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-p1/model.safetensors",
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v14.1: v14 with the full Qwen vocabulary restored (151,669 ids; ilogs-int-v3-l20h-full, exact against
+    # int_v3_full_test_vector.json on CUDA, data/benchmarks/results/v14_int/intv3_full_check.json) and a heal that adds
+    # permissively licensed system logs (finetune mix v3). Gate: every eval set better than v14, v12 int and v11 float at 8K
+    # and 32K (multilingual -8.7% bits per byte vs v14). Same jobs vs v14 (results/v141_full): ratio +0.02% to +0.15%, zip +2-3%,
+    # unzip -0.2% to +2% (the 151K-row head)
+    "ilogs-gpu-v14.1": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
+                            coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                       int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
+                                       zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                            minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
 
