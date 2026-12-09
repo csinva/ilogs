@@ -1057,6 +1057,10 @@ MAC_VER = {"ilogs-gpu-v14.1": "v141", "ilogs-gpu-v15.3": "v153", "ilogs-gpu-v15-
 MAC_SKIP = {("ilogs-gpu-v14.1", "GB archive", "AgentTrove 2 MB GB")}
 
 
+def html_esc(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;")
+
+
 def fig_mac():
     """Fig. 2b: ratio against estimated unzip time per GB on the Mac (Apple M5 Max, Metal), recent versions on AgentTrove files."""
     if not MACRES.exists():
@@ -1070,8 +1074,17 @@ def fig_mac():
         if o is None or (r.get("headline") and not o.get("headline")) or (
                 not o.get("headline") and not r.get("estimated") and (r.get("tok_per_s") or 0) > (o.get("tok_per_s") or 0)):
             keep[k] = r
+    # one set of inputs for every point (the same archive inputs per version): the largest set with at least two versions on it
+    sets = {}
+    for (ver, cont, st), r in keep.items():
+        if ver in MAC_VER and str(st).startswith("AgentTrove") and r.get("unzip_s"):
+            sets.setdefault(st, set()).add(ver)
+    pref = [st for st in ("AgentTrove 64 MB GB", "AgentTrove 64 MB", "AgentTrove 14 files GB", "AgentTrove 14 files") if len(sets.get(st, ())) >= 2]
+    base = pref[0].replace(" GB", "") if pref else None
     pts = []
     for r in keep.values():
+        if base is None or str(r.get("set", "")).replace(" GB", "") != base:
+            continue
         v = MAC_VER.get(r["version"])
         if not v or not str(r.get("set", "")).startswith("AgentTrove") or (r["version"], r["container"], r["set"]) in MAC_SKIP:
             continue
@@ -1095,12 +1108,12 @@ def fig_mac():
     return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against estimated unzip time per GB on a MacBook (Apple M5 Max, 48 GB, '
             'the Metal integer decoder of <a href="03_xcompatibility.html">report 03</a>) for the recent versions, decoding the H100&rsquo;s '
             'containers bit for bit (the ratio is the container&rsquo;s). Zip stays on the H100 (<a href="#fig-2">Fig. 2</a>).</figcaption>'
-            '<div class=sub>One point per Mac decode of AgentTrove agent traces (not Table 1&rsquo;s parts: the Mac runs use AgentTrove): '
+            f'<div class=sub>Every point codes the same inputs, {html_esc(base).replace("AgentTrove ", "")} of AgentTrove agent traces (not Table 1&rsquo;s parts: the Mac runs use AgentTrove), one per version and container: '
             'dots per-input containers, stars GB archives, hollow rings estimated (the container exists, its Mac decode is pending; time '
             'from v14.1&rsquo;s measured tokens/s on the same files, an upper bound for v15-l14, which has 14 of 20 layers). x: PROVISIONAL, '
             'model load once plus the measured decode time scaled linearly to 10<sup>9</sup> bytes, log scale. These runs have fewer segments than '
             'decode slots, so they never reach the steady rate and their tail is scaled up too: an upper bound. The per-part estimate of '
-            '<a href="#fig-2">Fig. 2</a> (load, setup and drain once, decode at the steady rate) replaces it when the Mac breakdown runs land. Ratios differ by set: the 16 MB archive has 626 short inputs. Data: '
+            '<a href="#fig-2">Fig. 2</a> (load, setup and drain once, decode at the steady rate) replaces it when the Mac breakdown runs land. Data: '
             'data/benchmarks/results/mac/mac_per_gb.json (from xplat/results). Hover for tokens/s and settings.</div>'
             f'<div style="margin:.2rem 0">{leg}</div><div style="max-width:520px">{panel}</div></figure>\n')
 
