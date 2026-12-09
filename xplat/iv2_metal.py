@@ -738,6 +738,8 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     device const uchar* MV = Mvc + (b * 8 + j) * nslot * 4;
     device const int* kp = kpos + b * nslot;
     device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    const bool TGS = prm[14] != 0 && n <= 2048;          // scores in threadgroup memory (aliasing part, used only after the passes)
+    threadgroup int* St = (threadgroup int*)&part[0][0];
     int m0 = NEG, m1 = NEG;
     for (long k = tid; k < n; k += 256) {
         const long kk = kp[k];
@@ -766,7 +768,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
             }
             m0 = max(m0, s0); m1 = max(m1, s1);
         }
-        Sr[k] = s0; Sr[nslot + k] = s1;
+        if (TGS) { St[k] = s0; St[n + k] = s1; } else { Sr[k] = s0; Sr[nslot + k] = s1; }
     }
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
@@ -784,7 +786,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         uint am = 0;                                         // bit i: key tid + 256 i has a nonzero P (either head)
         for (long k = tid; k < nb; k += 256) {
             for (int gg = 0; gg < 2; gg++) {
-                const int sv = Sr[gg * nslot + k0 + k];
+                const int sv = (TGS ? St[gg * n + k0 + k] : Sr[gg * nslot + k0 + k]);
                 int p_ = 0;
                 if (sv != NEG) {
                     const long shg = gg ? sh1 : sh0, df = (gg ? M1 : M0) - (long)sv;
@@ -2281,6 +2283,8 @@ FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
 GF32 = int(os.environ.get("IV_GF32", "0"))             # grouped attention on fp32 FMAs (exact: sums < 2^24 per flush)
 GRING = int(os.environ.get("IV_GRING", "0"))           # ring layers with draft rows: grouped kernels over >= GRING key chunks (0: per row)
+HGATHER = int(os.environ.get("IV_HGATHER", "1"))       # vocab mask: the head GEMM over the present ids only (exact)
+TGS = int(os.environ.get("IV_TGS", "1"))               # single-block attention: scores in threadgroup memory when n <= 2048
 RSPARSE = int(os.environ.get("IV_RSPARSE", "1"))       # single-chunk attention (ring layers, short rows): P.V over nonzero-P keys
 SPARSE = int(os.environ.get("IV_SPARSE", "1"))         # s2g: P.V over the keys with a nonzero P only (exact)
 P32 = int(os.environ.get("IV_P32", "0"))               # grouped s2: integer exp weights in 32 bits (same integers)
@@ -2525,6 +2529,19 @@ class IV2Metal:
             A = self._buf("hA", (B, 1024), torch.float16)
             A.copy_(Xh)
         N = self._hn
+        if self._vmask is not None and HGATHER:      # vocab mask: only the present ids' columns (absent ones are never read)
+            C = self._buf("hacc16", (1, B, N), torch.float32)
+            idx, w8c, w16c = self._vmc
+            Nc = w16c.shape[0]
+            Cc = self._buf("hacc16c", (1, B, Nc), torch.float32)
+            if B <= GEMV_MAX:
+                lib().gemv8(A, w8c, Cc, prm((B, Nc, 1024), self.dev), threads=Nc // 16 * 128, group_size=128)
+            else:
+                tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
+                    (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
+                f(A, w16c, Cc, B, Nc, 1024, 1024, threads=[Nc // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+            C[0].index_copy_(1, idx, Cc[0][:, :idx.numel()])
+            return C[0]
         if B <= GEMV_MAX:
             C = self._buf("hacc16", (1, B, N), torch.float32)
             lib().gemv8(A, m.head_w8, C, prm((B, N, 1024), self.dev), threads=N // 16 * 128, group_size=128)
@@ -2545,6 +2562,10 @@ class IV2Metal:
             return
         assert getattr(self.m, "q8", None) is not None, "vocab mask: int-v3 heads only"
         self._vmask = torch.from_numpy(np.ascontiguousarray(present[:self.m.V]).astype(np.int8)).to(self.dev)
+        idx = torch.from_numpy(np.flatnonzero(present[:self.m.V]).astype(np.int64)).to(self.dev)
+        pad = (-idx.numel()) % 32                       # tile kernels: rows a multiple of 32 (padding rows: copies of id 0, unused)
+        gi = torch.cat([idx, idx[:1].expand(pad)]) if pad else idx
+        self._vmc = (idx, self.m.head_w8.index_select(0, gi).contiguous(), self.m.head_w8.index_select(0, gi).to(torch.float16).contiguous())
 
     def _vmask_buf(self):
         if self._vmask is not None:
@@ -2614,7 +2635,7 @@ class IV2Metal:
             if C == 1 and ABL == "ring":
                 pass                                        # timing only: no attention in single-chunk (ring) layers
             elif C == 1:
-                (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]), RSPARSE), dev),
+                (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]), RSPARSE, TGS), dev),
                          cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * 8 * 256, group_size=256)
             else:
                 chunk = -(-nk // C)

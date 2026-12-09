@@ -1,0 +1,39 @@
+== HGATHER vmask probe 96 rows
+batched head, 96 rows: match
+mask=False: match; mean interval width 103950
+batched head, 96 rows: match
+mask=True: match; mean interval width 758903
+IV_VMASK_OK
+== TGS v3 final rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+== TGS v15b rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+== TGS v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 6.1 s)
+== TGS k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 53.0 s)
+== E=1 B=96 P=1028 TGS=0
+96 {'ms': 15.92, 'tok_s': 6030.2, 'rows_s': 6030.2}
+== E=1 B=96 P=1028 TGS=1
+96 {'ms': 15.74, 'tok_s': 6099.9, 'rows_s': 6099.9}
+== E=1 B=96 P=1028 TGS=0
+96 {'ms': 15.9, 'tok_s': 6037.4, 'rows_s': 6037.4}
+== E=1 B=96 P=1028 TGS=1
+96 {'ms': 15.91, 'tok_s': 6034.2, 'rows_s': 6034.2}
+== E=4 B=96 P=1028 TGS=0
+96 {'ms': 38.09, 'tok_s': 2520.3, 'rows_s': 10081.1}
+== E=4 B=96 P=1028 TGS=1
+96 {'ms': 37.28, 'tok_s': 2575.2, 'rows_s': 10301.0}
+== E=4 B=96 P=1028 TGS=0
+96 {'ms': 37.6, 'tok_s': 2553.5, 'rows_s': 10214.1}
+== E=4 B=96 P=1028 TGS=1
+96 {'ms': 37.16, 'tok_s': 2583.4, 'rows_s': 10333.7}
+== E=1 B=96 P=16388 TGS=0
+96 {'ms': 39.25, 'tok_s': 2446.0, 'rows_s': 2446.0}
+== E=1 B=96 P=16388 TGS=1
+96 {'ms': 38.85, 'tok_s': 2471.0, 'rows_s': 2471.0}
+== E=1 B=96 P=16388 TGS=0
+96 {'ms': 38.91, 'tok_s': 2467.2, 'rows_s': 2467.2}
+== E=1 B=96 P=16388 TGS=1
+96 {'ms': 38.64, 'tok_s': 2484.3, 'rows_s': 2484.3}
+T71_DONE

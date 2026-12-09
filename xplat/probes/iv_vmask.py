@@ -25,8 +25,10 @@ for masked in (False, True):
     nxt = torch.roll(toks, -1)
     lo, hi = mc.bounds(lg, nxt)
     rc = e.new_rcache(1, T + 8)
+    xs, hr, hr0 = [], [], []
     for t in range(T):
         Xh = e.step_rows(toks[t:t + 1], torch.tensor([0]), torch.tensor([t]), rc)
+        xs.append(Xh.clone()); hr.append(e._hrs[:1].clone()); hr0.append(e._hrs0[:1].clone())
         r1 = e.head_cdf(Xh, nxt[t:t + 1], 1).cpu()
         key = torch.tensor([int(lo[t] + hi[t]) // 2])
         r0 = e.head_cdf(None, key, 0, rows=torch.tensor([0])).cpu()
@@ -34,5 +36,10 @@ for masked in (False, True):
         ok &= good
         if not good:
             print("mismatch", masked, t, r1.tolist(), int(lo[t]), int(hi[t]), r0.tolist(), int(nxt[t]))
+    e._hrs, e._hrs0 = torch.cat(hr), torch.cat(hr0)
+    rb = e.head_cdf(torch.cat(xs), nxt, 1).cpu()                     # all T rows in one head call (tile GEMM when T > GEMV_MAX)
+    gb = bool((rb[:, 1] == lo.cpu()).all() and (rb[:, 2] == hi.cpu()).all())
+    ok &= gb
+    print(f"batched head, {T} rows: {'match' if gb else 'MISMATCH'}")
     print(f"mask={masked}: {'match' if ok else 'MISMATCH'}; mean interval width {float((hi - lo).double().mean()):.0f}", flush=True)
 print("IV_VMASK_OK" if ok else "IV_VMASK_FAIL")

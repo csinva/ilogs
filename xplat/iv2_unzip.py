@@ -175,6 +175,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     q = 0
     tg = 0.0                                      # seconds in GPU calls (enqueue + waits in the .cpu() reads)
     trace = []                                    # every 512 steps: [step, s, rows alive, tokens so far, segments queued]
+    qe = None                                     # (s, tokens, steps) when the queue first empties: steady phase before, drain after
+    first_step_s = None
     while q < len(order) or act:
         new = []
         while free and q < len(order):
@@ -187,6 +189,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             new.append(sl)
         if new:
             c.reset(new)
+        if q >= len(order) and qe is None:
+            qe = (time.time() - t0, tok_total, steps)
         if not act:
             break
         ids = list(act)
@@ -244,6 +248,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         if (one != 1).any():
             raise ValueError("range decoder rejected a searched interval: GPU search and CPU arithmetic disagree")
         steps += 1
+        if steps == 1:
+            torch.mps.synchronize(); first_step_s = time.time() - t0
         if steps % 512 == 0:
             trace.append([steps, round(time.time() - t0, 2), len(ids), tok_total, len(order) - q])
         for k, i in enumerate(ids):
@@ -260,7 +266,9 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
                         tokens_per_step=round(tok_total / max(steps, 1), 2), s=round(time.time() - t0, 2),
                         kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1), adapt=adapt, gpu_calls_s=round(tg, 2),
-                        host_s=round(time.time() - t0 - tg, 2), trace=trace))
+                        host_s=round(time.time() - t0 - tg, 2), trace=trace, first_step_s=round(first_step_s or 0, 3),
+                        steady_s=round(qe[0], 2) if qe else None, steady_tokens=qe[1] if qe else None, steady_steps=qe[2] if qe else None,
+                        drain_s=round(time.time() - t0 - qe[0], 2) if qe else None, drain_tokens=tok_total - qe[1] if qe else None))
     return out
 
 
@@ -303,6 +311,7 @@ def main():
         sys.exit(f"--only: not in the index: {sorted(only - {f['name'] for f in idx['files']})}")
     files = [f for f in idx["files"] if not only or f["name"] in only]
     t0 = time.time()
+    phases = {}
     gb = None
     if idx.get("gb"):                                    # v15 GB archive: one file, residual bodies per input, global copies
         import gb_expand
@@ -314,12 +323,15 @@ def main():
         cs = [parse(MAGIC + gb["fp"] + b, seg, D, dedup=False) for b in gb["bodies"]]
     else:
         cs = [parse(open(os.path.join(a.blobs, f["name"] + ".lpv1"), "rb").read(), seg, D) for f in files]
+    phases["parse_s"] = round(time.time() - t0, 3)
     jobs = [(i, s) for i, c in enumerate(cs) for s in c["segs"]]          # every segment of every file in one batch
     log = []
     metal = None
     if path == "metal":
         import iv2_metal
+        t1 = time.time()
         metal = iv2_metal.IV2Metal(m)
+        phases["engine_init_s"] = round(time.time() - t1, 3)
         if gb is not None and gb["present"] is not None:
             metal.set_vmask(gb["present"])
     if gb is not None and gb["present"] is not None and metal is None:
@@ -338,6 +350,7 @@ def main():
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0
+    t2 = time.time()
     res = []
     rs = []
     for i, c in enumerate(cs):
@@ -360,9 +373,10 @@ def main():
                         coded_tokens=sum(s[0] for s in c["segs"]), segments=len(c["segs"])))
         print(res[-1], flush=True)
     dt = time.time() - t0
+    phases["expand_detok_check_s"] = round(time.time() - t2, 3)
     ntok = sum(r["coded_tokens"] for r in res)
     summ = dict(files=len(res), coded_tokens=ntok, s=round(dt, 2), tokens_per_s=round(ntok / dt, 1), path=path,
-                selfcheck_s=sc, load_s=round(t_load, 2), selfcheck_pct=None if not sc or not res else round(100 * sc / dt, 2), batches=log)
+                selfcheck_s=sc, load_s=round(t_load, 2), phases=phases, selfcheck_pct=None if not sc or not res else round(100 * sc / dt, 2), batches=log)
     print(summ, flush=True)
     print("IV2_UNZIP_ALL_OK" if res and all(r["ok"] for r in res) else "IV2_UNZIP_FAIL")
     if a.out:
