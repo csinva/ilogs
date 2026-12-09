@@ -862,6 +862,64 @@ tokens.</p>
 {tab_cuts(cuts)}
 {v141_html()}
 {pv_html()}
+{at64_html()}
+"""
+
+
+def at64_html():
+    d = os.path.join(IV3, "at64")
+    j = lambda f: json.load(open(os.path.join(d, f))) if os.path.exists(os.path.join(d, f)) else None  # noqa: E731
+    idx = j("index_v141_at64_S32768.json")
+    runs = [(lab, r) for lab, f in (("no drafts", "mac_at64_b96_s0.json"), ("up to 3 drafts, adaptive", "mac_at64_b96_s3.json"),
+                                     ("up to 3 drafts, grouped attention (default)", "mac_at64_b96_s3_group2.json")) if (r := j(f))]
+    if not idx or not runs:
+        return ""
+    raw = sum(f["coded_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
+    r0 = runs[0][1]["summary"]["tokens_per_s"]
+    tr = []
+    for lab, r in runs:
+        sm = r["summary"]; b = sm["batches"][0]; t = b["trace"]
+        w = {}
+        prev = [0, 0, 0, 0, 0]
+        for x in t:
+            if x[0] % 8192 == 0:
+                w[x[0]] = 1000 * (x[1] - prev[1]) / (x[0] - prev[0]); prev = x
+        ok = all(f["ok"] for f in r["files"])
+        dd = "" if r is runs[0][1] else f" <span class='dd {'pos' if sm['tokens_per_s'] > r0 else 'neg'}'>({(sm['tokens_per_s'] / r0 - 1) * 100:+.1f}%)</span>"
+        tr.append(f"<tr{' class=ref' if r is runs[0][1] else ''}><td>{lab}</td><td>{sm['tokens_per_s']:,.0f}{dd}</td><td>{b['steps']:,}</td>"
+                  f"<td>{b['tokens_per_step']:.1f}</td>" + "".join(f"<td>{w[k]:.1f}</td>" if k in w else "<td></td>" for k in (8192, 16384, 24576, 32768))
+                  + f"<td>{ok_mark(ok, sm['files'])}</td></tr>")
+    t1 = ("<div class=wide><table id=tab-19><caption><b>Table 19.</b> Full-slot Mac decode of a 64 MB AgentTrove archive "
+          f"(ilogs-gpu-v14.1, S = 32,768, 64 files of 1 MB, 441 segments, ratio {raw / bb:.2f}; made on one H100 by "
+          f"<code>xplat/scripts/iv3_at64.sbatch</code>: zip {idx['zip_s']:.0f} s, unzip {idx['unzip_s']:.0f} s). The Mac decodes 14 "
+          f"files = 96 segments = one wave of 96 slots (B = 96 is the most that fits in 48 GB at 32K), "
+          f"{runs[0][1]['summary']['coded_tokens']:,} tokens; model load excluded. Columns: tokens / s (change against no drafts), "
+          "steps, tokens per step, ms per step averaged over steps 0-8K, 8K-16K, 16K-24K, 24K-32K (step time grows with the "
+          "context), files equal to the original. Shaded: reference.</caption><thead><tr><th>Mac decode</th><th>tok/s</th>"
+          "<th>steps</th><th>tok/step</th><th>ms 0-8K</th><th>8-16K</th><th>16-24K</th><th>24-32K</th><th>exact</th></tr></thead><tbody>"
+          + "".join(tr) + "</tbody></table></div>")
+    ab = [("64 slots &times; 4 rows", 108.1, 88.59), ("96 slots &times; 2 rows", 87.22, 80.72), ("96 slots &times; 1 row", 64.33, 64.64)]
+    t2 = ("<div class=wide><table id=tab-20><caption><b>Table 20.</b> Step time at position 32,768 with grouped attention against "
+          "per-row attention, same run (<code>IV_GROUP</code>; <code>results/iv3/ab/group_t54.log</code>, <code>group_t55.log</code>), "
+          "final int-v3 model, ms.</caption><thead><tr><th>Rows</th><th>per row</th><th>grouped</th></tr></thead><tbody>"
+          + "".join(f"<tr><td>{a}</td><td>{x:.1f}</td><td>{y:.1f} <span class='dd {'pos' if y < x else 'neg'}'>({(y / x - 1) * 100:+.0f}%)</span></td></tr>" for a, x, y in ab)
+          + "</tbody></table></div>")
+    return f"""<h3 id=sec-7-3>7.3 A full archive on the Mac: memory bandwidth and grouped draft rows</h3>
+<p>Small test archives leave most slots empty, so the Mac's speed at the target size (archives of 1 GB and more, thousands of
+32K segments) was measured on a 64 MB AgentTrove archive with all 96 slots busy (<a href=#tab-19>Table 19</a>): 1,896 tokens / s
+without drafts, every file exact, about 0.11&times; the H100's estimated rate. A step takes 19.5 ms at the start of the
+segments and 70.6 ms near 32K: at full B the four global layers' attention reads about 26 GB of K and V per step at about
+520 GB/s, the memory bandwidth of the machine. With drafts each verify row read its slot's K and V again, so drafts lost
+time; grouped attention (one threadgroup per slot and its verify rows, K and V read once, one kernel per group size) makes
+drafts pay: 1,948 tokens / s, exact (<a href=#tab-20>Table 20</a>).</p>
+<details class="more fail"><summary>Unsuccessful: faster score arithmetic and more slots (all exact, none faster)</summary>
+<p>Scores with 8 lanes per key and 16-byte loads, K4 scores with both heads packed in one int32 lane, K8 scores and P&middot;V
+on fp32 FMAs (sums below 2<sup>24</sup>), and key blocks of 1,024 to 8,192 keys all changed a 32K step by 2% or less
+(<code>results/iv3/ab/wides_ab.log</code>, <code>k4p_f32_ab.log</code>): the step is limited by memory traffic, not
+arithmetic. B = 112 slots thrashes (164.7 ms per step against 65.0 at B = 96) and B = 128 does not fit
+(<code>mem_b_sweep.log</code>). The head and CDF take 3 to 8% of a step at B = 96 (<code>head_ablation.log</code>).</p></details>
+{t1}
+{t2}
 """
 
 
