@@ -2,14 +2,20 @@
 PYTHONPATH=<repo> python -P v15_int.py vector <model.safetensors> <out.json>   test vector: the token rows of int_v3_full_test_vector.json
     (short, long) and the draft's split row (16,384 tokens, split_tokens on the full vector's long row), CPU and CUDA; the same rows under
     plain int-v3 (K8 global keys) on the same file for "differs_from_int_v3"
-PYTHONPATH=<repo> python -P v15_int.py eval <model.safetensors> <src merged dir> <out.json>   intv3_ref's reference check with the K4 class"""
+PYTHONPATH=<repo> python -P v15_int.py eval <model.safetensors> <src merged dir> <out.json>   intv3_ref's reference check with the K4 class
+PYTHONPATH=<repo> python -P v15_int.py eval8 <model.safetensors> <src merged dir> <out.json>  the same with plain int-v3 (K8) vs the QAT forward without g=k4"""
 import cProfile, json, sys
 import torch
 from ilogs.finetune import intv3_ref as R3, intv4_k4_draft as K
 from ilogs.finetune.intv2_ref import file_sha256, sha
 
 cmd, model = sys.argv[1:3]
-if cmd == "eval":
+if cmd == "eval8":  # the same reference check on plain int-v3 (int8 global keys, the H100 path); the float side under the spec without g=k4
+    from ilogs.finetune import qwen3 as Q
+    _set = Q.set_qat
+    Q.set_qat = lambda s: _set(",".join(x for x in s.split(",") if x != "g=k4") if s else s)
+    R3.evaluate(type("A", (), dict(model=model, src=sys.argv[3], out=sys.argv[4], qat=None, sets="data/agent_logs/results/heldout_sets_ml.json", docs=3, segs=2)))
+elif cmd == "eval":
     R3.IntV3 = K.IntV4K4  # evaluate() builds its integer model from this name
     R3.evaluate(type("A", (), dict(model=model, src=sys.argv[3], out=sys.argv[4], qat=None, sets="data/agent_logs/results/heldout_sets_ml.json", docs=3, segs=2)))
 else:
