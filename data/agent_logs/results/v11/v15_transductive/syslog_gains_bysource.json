@@ -1,0 +1,73 @@
+{
+ "set": "syslog",
+ "adapter": "gains",
+ "params": 47104,
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "lr": 0.001,
+ "epochs": 1,
+ "S": 8192,
+ "split": {
+  "tune": {
+   "files": 75,
+   "first": "0000_cowrie_honeypot.txt",
+   "last": "0074_nezha_rca.txt",
+   "bytes": 17084542,
+   "residual_tokens": 6704014,
+   "holes": 15147,
+   "segments": 821
+  },
+  "test": {
+   "files": 119,
+   "first": "0075_nezha_rca.txt",
+   "last": "0193_clp_hive.txt",
+   "bytes": 16753779,
+   "residual_tokens": 5255179,
+   "holes": 12077,
+   "segments": 643
+  }
+ },
+ "note": "bpb = LM bits of the GB-dedup residual stream (marker fed, copies not charged) / bytes of the half",
+ "bpb": {
+  "untuned": {
+   "tune": 0.46646,
+   "test": 0.2649
+  },
+  "epoch1": {
+   "tune": 0.4207,
+   "test": 0.24588
+  }
+ },
+ "pct_vs_untuned": {
+  "epoch1": {
+   "tune": -9.811,
+   "test": -7.179
+  }
+ },
+ "test_sources": {
+  "bytes": {
+   "clp_hive": 11241064,
+   "clp_postgresql": 2096064,
+   "nezha_rca": 3416651
+  },
+  "in_tune": {
+   "clp_hive": false,
+   "clp_postgresql": false,
+   "nezha_rca": true
+  },
+  "bpb_untuned": {
+   "clp_hive": 0.12213,
+   "clp_postgresql": 0.08011,
+   "nezha_rca": 0.84798
+  },
+  "pct_vs_untuned": {
+   "epoch1": {
+    "clp_hive": 0.866,
+    "clp_postgresql": -3.102,
+    "nezha_rca": -11.227
+   }
+  }
+ },
+ "train_bits_per_token_epoch1": 1.0995,
+ "seconds": 376
+}
