@@ -967,7 +967,9 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     threadgroup int q[256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
-    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
+    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1032,7 +1034,9 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup int q[256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
-    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
+    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1065,7 +1069,9 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     threadgroup long4 part[256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
-    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
+    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1129,7 +1135,9 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     threadgroup long part[8][256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
-    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
+    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1224,7 +1232,9 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     threadgroup long4 part[256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
-    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
+    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1289,7 +1299,9 @@ kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [
     threadgroup float Ah[8 * 16], Al[8 * 16];              // P high / low 6 bits, rows 0, 1 (heads), rows 2..7 zero
     threadgroup float Ot[2][8 * 128];                      // tile results (high, low)
     const long C = prm[7], chunk = prm[8];
-    const long r = gid / (8 * C), j = (gid / C) % 8, c = gid % C;
+    const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
+    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
+    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1453,6 +1465,7 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
+GORD = int(os.environ.get("IV_GORD", "0"))             # split-K launch order: row fastest, so a slot's draft rows share K / V blocks in cache
 F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
 K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
@@ -1741,7 +1754,7 @@ class IV2Metal:
                          cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * 8 * 256, group_size=256)
             else:
                 chunk = -(-nk // C)
-                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]),), dev)
+                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R), dev)
                 Mp = self._buf("Mp", (R, 8, C, 2), torch.int64)
                 Ap = self._buf("Ap", (R, 8, C, 256), torch.int64)
                 Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
