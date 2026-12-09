@@ -408,7 +408,7 @@ def figure(S, gpu_only=False):
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
             "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
     if gpu_only:
-        return ('<figure id=fig-2><figcaption>Fig. 2. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
+        return ('<figure id=fig-2a><figcaption>Fig. 2a. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, averaged over enwik8 and PairLogsLong, for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
                 'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 to v14.1 on faster integer engines with healed integer models, ilogs-gpu-v15.3 healed with holes and a marker and its 14-layer fast line ilogs-gpu-v15-l14; SmolLM2-135M in bf16 and FP8). Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
@@ -432,7 +432,7 @@ def figure(S, gpu_only=False):
             'the 8 cores, as for a GB split into 8 parts). GPU unzip estimates are upper bounds: 1 GB has more segments to run at once '
             f'than these {segs_lo:,} to {segs_hi:,}. Each GPU colour is one version with several segment lengths (8,192 down to 512 tokens; '
             f'longer segments: higher ratio, slower unzip), named in the legend rather than labelled; a label &ldquo;name +k&rdquo; covers k more '
-            f'dots under it; hover a dot for its segment length, values and per-part ratios. <a href="#fig-2">Fig. 2</a> (under Table 1) shows '
+            f'dots under it; hover a dot for its segment length, values and per-part ratios. <a href="#fig-2a">Fig. 2a</a> (under Table 1) shows '
             'the GPU rows alone, with a wider time axis.</div>' + body)
 
 
@@ -1107,13 +1107,13 @@ def fig_mac():
                                                                        ("v15l14", "ilogs-gpu-v15-l14")) if any(p["color"] == C3[k] for p in pts))
     return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against estimated unzip time per GB on a MacBook (Apple M5 Max, 48 GB, '
             'the Metal integer decoder of <a href="03_xcompatibility.html">report 03</a>) for the recent versions, decoding the H100&rsquo;s '
-            'containers bit for bit (the ratio is the container&rsquo;s). Zip stays on the H100 (<a href="#fig-2">Fig. 2</a>).</figcaption>'
+            'containers bit for bit (the ratio is the container&rsquo;s). Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>).</figcaption>'
             f'<div class=sub>Every point codes the same inputs, {html_esc(base).replace("AgentTrove ", "")} of AgentTrove agent traces (not Table 1&rsquo;s parts: the Mac runs use AgentTrove), one per version and container: '
             'dots per-input containers, stars GB archives, hollow rings estimated (the container exists, its Mac decode is pending; time '
             'from v14.1&rsquo;s measured tokens/s on the same files, an upper bound for v15-l14, which has 14 of 20 layers). x: PROVISIONAL, '
             'model load once plus the measured decode time scaled linearly to 10<sup>9</sup> bytes, log scale. These runs have fewer segments than '
             'decode slots, so they never reach the steady rate and their tail is scaled up too: an upper bound. The per-part estimate of '
-            '<a href="#fig-2">Fig. 2</a> (load, setup and drain once, decode at the steady rate) replaces it when the Mac breakdown runs land. Data: '
+            '<a href="#fig-2a">Fig. 2a</a> (load, setup and drain once, decode at the steady rate) replaces it when the Mac breakdown runs land. Data: '
             'data/benchmarks/results/mac/mac_per_gb.json (from xplat/results). Hover for tokens/s and settings.</div>'
             f'<div style="margin:.2rem 0">{leg}</div><div style="max-width:520px">{panel}</div></figure>\n')
 
@@ -1175,7 +1175,7 @@ def gb_table():
             "<th>zip per GB</th><th>unzip per GB</th><th>exact</th><th>job</th></tr></thead>")
     return ("<style>#tab-1-gb td:nth-child(4),#tab-1-gb td:nth-child(n+7){white-space:nowrap}</style>"
             f"<details id=tab-1-gb-notes style=\"margin-top:1rem\"><summary>Table 1b: every per-GB archive run ({len(rows)} runs; the archive&rsquo;s "
-            "stars in <a href=\"#fig-2\">Fig. 2</a> come from it)</summary>"
+            "stars in <a href=\"#fig-2a\">Fig. 2a</a> come from it)</summary>"
             f"<div class=wide style=\"max-height:560px;overflow:auto;margin-top:.4rem\"><table id=tab-1-gb class=cmp style=\"width:100%\">"
             f"<caption>{cap}</caption>{head}<tbody>{''.join(rows)}</tbody></table></div></details>")
 
