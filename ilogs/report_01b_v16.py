@@ -10,7 +10,8 @@ from pathlib import Path
 from .report_01b_v11 import _dd
 
 B = Path(__file__).resolve().parents[1] / "data" / "benchmarks" / "results"
-SETS = [("agenttrove", "AgentTrove (agent traces)"), ("swe_smith", "SWE-smith (agent traces)"), ("clp_logs", "CLP system logs")]
+SETS = [("agenttrove", "AgentTrove (agent traces)"), ("swe_smith", "SWE-smith (agent traces)"), ("clp_logs", "CLP system logs"),
+        ("heldout_agent", "held-out agent traces"), ("heldout_syslog", "held-out system logs")]
 PARTS = {"pairlogs": "PairLogsLong", "enwik8": "enwik8"}
 
 

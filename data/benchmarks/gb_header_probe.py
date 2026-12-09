@@ -30,8 +30,31 @@ SETS = {"agenttrove": ["agenttrove"], "swe_smith": ["swe_smith"],
 TOK = "/data20/chandan.singh/models/ilogs-tok-p1/tokenizer.json"
 
 
+HELDOUT = Path("/data20/chandan.singh/data/heldout_engine")  # held-out engine sets (heldout_agent, heldout_syslog): not in any training mix
+
+
+def _heldout(sub):
+    d = HELDOUT / sub
+    pq_files = sorted(d.glob("part-*.parquet"))
+    if pq_files:
+        for f in pq_files:
+            for b in pq.ParquetFile(f).iter_batches(columns=["text"], batch_size=256):
+                yield from (t.encode() for t in b.column(0).to_pylist() if t)
+        return
+    for f in sorted(x for x in d.rglob("*") if x.is_file() and not x.name.startswith("manifest")):
+        yield f.read_bytes()
+
+
 def docs(name, LIMIT):
     n = 0
+    if name.startswith("heldout_"):
+        for raw in _heldout(name[len("heldout_"):]):
+            x = minify_exact(raw)[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
     for src in SETS[name]:
         for f in sorted((S / src).glob("part-*.parquet")):
             for b in pq.ParquetFile(f).iter_batches(columns=["text"], batch_size=256):
