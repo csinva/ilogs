@@ -260,15 +260,17 @@ class IntV3Fast(IntV3):
                 for k in ("G1", "G2", "Gq", "Gk", "ev"):
                     p[k + "32"] = p[k].to(torch.int32).contiguous()
         self.ring = list(ring) if ring else [0] * len(self.layers)
+        hk = getattr(self, "hk", None)  # per-layer key/value heads (v15g4: the 4 global layers at 4, int file metadata list)
+        self.hk = [int(v) for v in hk] if isinstance(hk, (list, tuple)) else [HK] * len(self.layers)
         lens = [64 + r if r else max_len for r in self.ring]
         g4 = [self.k4 and w is None for w in self.win]
         # K4 global layers (v17 packed): byte j of a key head holds channel j (low nibble) and channel 64 + j (high nibble), the
         # four group multipliers (each <= 255) one int32 word per key head, E one int8: 69 bytes per key head against int8's 128
-        self.kc = [torch.zeros(slots, n, HK, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
-                   for n, g in zip(lens, g4)]
-        self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
-        self.km = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
-        self.ke = [torch.zeros(slots, n, HK, dtype=torch.int8, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self.kc = [torch.zeros(slots, n, k, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
+                   for n, g, k in zip(lens, g4, self.hk)]
+        self.vc = [torch.zeros(slots, n, k, HD, dtype=torch.int8, device="cuda") for n, k in zip(lens, self.hk)]
+        self.km = [torch.zeros(slots, n, k, dtype=torch.int32, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
+        self.ke = [torch.zeros(slots, n, k, dtype=torch.int8, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
@@ -300,6 +302,7 @@ class IntV3Fast(IntV3):
         y = None
         pos32, slot32 = pos.to(torch.int32).contiguous(), slots.to(torch.int32).contiguous()
         for i, (p, win) in enumerate(zip(self.layers, self.win)):
+            hk = self.hk[i]
             s1, s2, sa, sd = p["static"]
             yy = y if y is not None else x
             if s1:
@@ -309,9 +312,9 @@ class IntV3Fast(IntV3):
             qkv = self._gemm(p, "qkv", x8, rs, rs0)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
             if self.q8:
-                _qkrope3[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
+                _qkrope3[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
                                           qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                          NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
+                                          NH=H, NKV=hk, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
                                           K4=int(km is not None), KM=km if km is not None else kc, KE=ke if ke is not None else kc,
                                           km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0,
                                           sv_s=vc.stride(0), sv_p=vc.stride(1), sv_h=vc.stride(2))
@@ -320,17 +323,17 @@ class IntV3Fast(IntV3):
                     ESH_HIST[i] = ESH_HIST.get(i, 0) + torch.bincount(e.long(), minlength=128).cpu()
             else:
                 from .engine_intv2_fused import _qkrope
-                _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,
+                _qkrope[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,
                                          qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                         NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
+                                         NH=H, NKV=hk, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
             rec = RECOMP and qt >= 16
-            scr = None if rec else self._scratch(tiles.shape[1] * HK * qt * (H // HK) * (triton.cdiv(kc.shape[1], 64) * 64))
+            scr = None if rec else self._scratch(tiles.shape[1] * hk * qt * (H // hk) * (triton.cdiv(kc.shape[1], 64) * 64))
             if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
-                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
+                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
                                 scratch=scr)
             else:
-                o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
+                o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
                           recomp=rec, qe=qe, km=km, ke=ke, scratch=scr)
             _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
             y = self._gemm(p, "o", a8, rs, rs0)
