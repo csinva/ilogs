@@ -41,12 +41,16 @@ ZARGS="--tok-root ${TOK_ROOT:-qwen3_min} --general-share ${GEN_SHARE:-0} --cuts 
 [ "${CAP_UNITS:-0}" = 1 ] && ZARGS="$ZARGS --cap-units"   # CAPS count units, not whole docs (exact domain shares; mix.py sets it)
 [ -n "${TOKONLY:-}" ] && ZARGS="$ZARGS --tokonly-sources $TOKONLY"   # sources read from tokens/qwen3_min_tokonly (mix.py prints all four lists)
 [ "${LONG_EVAL:-0}" = 1 ] && ZARGS="$ZARGS --long-eval"   # enwik8 / PairLogsLong at S = 32,768 with bits per token by position
+[ -n "${SPLICE_CTX:-}" ] && ZARGS="$ZARGS --splice-ctx $SPLICE_CTX"   # tokens before the unit the splice parse sees (default 16384)
+[ -n "${SPLICE_MIN:-}" ] && ZARGS="$ZARGS --splice-min $SPLICE_MIN"   # minimum copy length of the splice parse (default 64 = the GB archive's m_far)
+[ -n "${TRAIN_MARKER:-}" ] && ZARGS="$ZARGS --train-marker"   # SPLICE=B: the marker's input embedding row trains (qwen3.enable_marker)
 [ -n "${SPLICE:-}" ] && ZARGS="$ZARGS --splice $SPLICE --splice-rate ${SPLICE_RATE:-1.0}"   # v15: training rows with long repeats cut out (splice.py; A plain, B marker); not part of the data cache
 [ "${EVAL_ONLY:-0}" = 1 ] && { ZARGS="$ZARGS --eval-only"; TARGS=""; }
 KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ -n "${QAT:-}" ] && KARGS="$KARGS --qat $QAT --qat-start ${QAT_START:-0.75}"   # fake quantization for the last steps, e.g. QAT=k=fp8,v=fp8,w=int8
 [ -n "${BALANCE_STEPS:-}" ] && KARGS="$KARGS --balance-steps $BALANCE_STEPS"   # steps per window in which ranks get micro-batches of similar cost
 [ "${STEP_STATS:-0}" = 1 ] && KARGS="$KARGS --step-stats"   # per-step loss and unit-length spread in the train log lines
+[ -n "${MERGE_EVERY:-}" ] && KARGS="$KARGS --merge-every $MERGE_EVERY"   # merged_step<N> only at multiples of this; lora_last.pt at every SAVE_EVERY
 [ "${MERGE_SAVES:-0}" = 1 ] && KARGS="$KARGS --merge-saves"   # OUT/merged_step<N> at every save (held-out evals during the run)
 [ "${PHASE_TIMES:-0}" = 1 ] && KARGS="$KARGS --phase-times"   # seconds per step by phase, over ranks
 [ "${ONE_LAYOUT:-0}" = 1 ] && KARGS="$KARGS --one-layout"   # one compiled graph for every batch layout (same units, masks and kernel arguments)

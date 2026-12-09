@@ -35,26 +35,28 @@ MARKER = 151669  # no tokenizer entry
 LO, HI = 151643, 151936  # Qwen3 special ids and the unused rows
 
 
-def copies_in(stream, u0):
+def copies_in(stream, u0, m_far=M_FAR):
     """Copies (i, j, L) of a parse of stream whose target lies at or after u0, clipped to start at u0, filtered by the
-    engine's far / near minimum (near: source at or after u0)."""
+    engine's far / near minimum (near: source at or after u0). m_far (train.py --splice-min): the minimum copy length of
+    the parse and of a far copy, to follow the GB archive's m_far; a near copy needs max(M_NEAR, m_far)."""
     from ilogs import dedup as DD
-    _, cp = DD.dedup(np.asarray(stream, np.int32), 1 << 30, M_FAR, M_FAR)
+    m_near = max(M_NEAR, m_far)
+    _, cp = DD.dedup(np.asarray(stream, np.int32), 1 << 30, m_far, m_far)
     out = []
     for i, j, L in cp.tolist():
         if i + L <= u0:
             continue
         if i < u0:
             j, L, i = j + (u0 - i), L - (u0 - i), u0
-        if L >= (M_NEAR if j >= u0 else M_FAR):
+        if L >= (m_near if j >= u0 else m_far):
             out.append((i - u0, j, L))
     return out
 
 
-def splice_unit(t, ctx, mode, rate, rng, marker=MARKER):
+def splice_unit(t, ctx, mode, rate, rng, marker=MARKER, m_far=M_FAR):
     """t: the unit's tokens; ctx: tokens before it (any length). -> (tokens, label mask (False = masked), [hole lengths])."""
     t = np.asarray(t)
-    cps = copies_in(np.concatenate([np.asarray(ctx, np.int64), t.astype(np.int64)]) if len(ctx) else t, len(ctx))
+    cps = copies_in(np.concatenate([np.asarray(ctx, np.int64), t.astype(np.int64)]) if len(ctx) else t, len(ctx), m_far)
     sel = [c for c in cps if rng.random() < rate]
     if not sel:
         return t, np.ones(len(t), bool), []
@@ -81,7 +83,7 @@ def row_tokens(corpus, units, row, spl):
         shard_ctx = np.asarray(corpus.tokens(fid, c0, off - c0)) if off > c0 else np.zeros(0, t.dtype)
         ctx = np.concatenate([shard_ctx.astype(np.int64)] + [p.astype(np.int64) for p in prev]) if prev else shard_ctx
         rng = np.random.default_rng([spl.get("seed", 0), fid, off, n])
-        t2, lab, holes = splice_unit(t, ctx, spl["mode"], spl.get("rate", 1.0), rng)
+        t2, lab, holes = splice_unit(t, ctx, spl["mode"], spl.get("rate", 1.0), rng, m_far=spl.get("m_far", M_FAR))
         out.append((t2, lab, n, holes))
         prev.append(t)
     return out

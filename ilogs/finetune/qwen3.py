@@ -162,6 +162,23 @@ def embed_rows(W, kind):
     return torch.round(d / s).clamp(-127, 127).to(torch.int8), s, m.to(torch.int32), e
 
 
+def marker_row(w, kind=None, e=None):
+    """The trainable input-only row (Qwen3LoRA.enable_marker) as hidden() uses it: w [1, d] fp32; under QAT e=... on the
+    embedding's int8 grid (m63 / m255: scale = m 2^e with the embedding's own e, m = ceil(absmax / 127 / 2^e) in [1, N],
+    values beyond 127 steps clamped; int8: absmax / 127), straight-through gradient. -> (value, q int8, scale, m int32 or None)"""
+    d = w.detach().float()
+    if kind is None:
+        return w, None, None, None
+    s = d.abs().amax(-1, keepdim=True) / 127
+    if kind == "int8":
+        s, m = s.clamp(min=1e-12), None
+    else:
+        m = torch.ceil(s / 2.0 ** e).clamp(1, int(kind[1:]))
+        s = m * 2.0 ** e
+    q = torch.round(d / s).clamp(-127, 127)
+    return q * s + (w - w.detach()), q.to(torch.int8), s, None if m is None else m.to(torch.int32)
+
+
 def embed_qat(model, kind):
     """Round the frozen tied embedding to its int8 rows in place. model.embed_int keeps the integers (q, scale, m, log2
     step) for merge_and_save: the bf16 embedding is q * scale rounded to bf16 (up to 1/4 step off the grid), so deriving
@@ -381,10 +398,29 @@ class Qwen3LoRA(nn.Module):
         hd = c["head_dim"]
         self.register_buffer("inv_freq", 1.0 / (c["rope_theta"] ** (torch.arange(0, hd, 2).float() / hd)), persistent=False)
         assert c.get("tie_word_embeddings", True), "untied lm_head not supported"
+        self.marker, self.marker_id = None, None  # enable_marker: one trainable input-only embedding row
+
+    def enable_marker(self, token_id):
+        """One trainable input embedding row (the splice marker, splice.MARKER): hidden() looks token_id up in self.marker
+        (fp32 master, started as a copy of the frozen row) instead of the frozen tied embedding; the LM head keeps the
+        frozen row during training (the id is never a target). merge_and_save writes the row into the checkpoint's
+        embedding (on the int8 grid under QAT e=...), so a merged checkpoint needs no marker parameter. Call after
+        embed_qat."""
+        self.marker_id = int(token_id)
+        self.marker = nn.Parameter(self.embed.data[self.marker_id:self.marker_id + 1].float().clone(), requires_grad=True)
+        return self.marker
+
+    def marker_value(self):
+        """(value [1, d], q, scale, m) of the marker row under the current QAT spec (marker_row)."""
+        on = "e" in QAT and self.layers[0].qkv.qat
+        ei = getattr(self, "embed_int", None)
+        return marker_row(self.marker, QAT["e"] if on else None, ei[3] if on and ei is not None and ei[3] is not None else None)
 
     def hidden(self, ids, pos, mask):
         """ids/pos [B, T]; mask = make_mask(doc) -> final normed hidden states [B, T, d] (bf16)."""
         x = F.embedding(ids, self.embed)
+        if self.marker is not None:
+            x = torch.where((ids == self.marker_id).unsqueeze(-1), self.marker_value()[0].to(x.dtype), x)
         cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
         rope32 = None
         if QAT.get("k") == "fp8":  # the engine's fp32 RoPE tables [B, T, 1, D/2]
@@ -502,6 +538,12 @@ def merge_and_save(m, src_dir, out_dir):
             sd[p + "post_attention_layernorm.weight"] = layer.post_attention_layernorm.weight.data
             sd[p + "self_attn.q_norm.weight"] = layer.q_norm.weight.data
             sd[p + "self_attn.k_norm.weight"] = layer.k_norm.weight.data
+    mk = None
+    if getattr(m, "marker", None) is not None:  # the trained input-only row goes into the checkpoint's embedding (a copy: m.embed stays)
+        with torch.no_grad():
+            mk = m.marker_value()
+        sd["model.embed_tokens.weight"] = sd["model.embed_tokens.weight"].clone()
+        sd["model.embed_tokens.weight"][m.marker_id] = mk[0][0].to(m.embed.dtype)
     if QAT.get("w") == "int8":
         q8 = {}
         for k in [k for k in sd if k.endswith("_proj.weight")]:
@@ -509,6 +551,11 @@ def merge_and_save(m, src_dir, out_dir):
             q8[k + ".int8"], q8[k + ".scale"], sd[k] = q.cpu(), s.cpu(), q.float() * s
         if "e" in QAT:  # the tied embedding's int8 rows (m63: scale = m 2^e)
             q, sc, mm, e = getattr(m, "embed_int", None) or embed_rows(sd["model.embed_tokens.weight"], QAT["e"])
+            if mk is not None and mk[1] is not None:
+                q, sc, mm = q.clone(), sc.clone(), None if mm is None else mm.clone()
+                q[m.marker_id], sc[m.marker_id] = mk[1][0], mk[2][0]
+                if mm is not None:
+                    mm[m.marker_id] = mk[3][0]
             q8["model.embed_tokens.weight.int8"], q8["model.embed_tokens.weight.scale"] = q.cpu(), sc.cpu()
             if mm is not None:
                 q8["model.embed_tokens.weight.m"], q8["model.embed_tokens.weight.log2step"] = mm.cpu(), torch.tensor(e)
@@ -550,6 +597,8 @@ def merge_and_save(m, src_dir, out_dir):
             cfg["ilogs_stride_near"] = m.stride_near
     if QAT:
         cfg["ilogs_qat"] = cfg_qat
+    if mk is not None:
+        cfg["ilogs_input_rows"] = sorted(set(cfg.get("ilogs_input_rows", [])) | {m.marker_id})  # trained rows beyond the tokenizer: input only, never coded
     if any(layer.steps for layer in m.layers):
         cfg["ilogs_static_steps"] = {key: [int(layer.steps[key]) for layer in m.layers] for key in m.layers[0].steps}
     else:

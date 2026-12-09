@@ -64,3 +64,44 @@ def test_g_k4_only_on_global_layers():
         assert torch.equal(a, m.hidden(ids, pos, mask))                                   # the flag alone changes nothing
     finally:
         Q.set_qat(None)
+
+
+def test_marker_row_trains_alone_and_merges_on_the_grid(tmp_path):
+    import json
+    from safetensors.torch import load_file
+    m = T3.model()
+    ids, pos = (torch.arange(24)[None] * 5) % 120, torch.arange(24)[None]
+    ids[0, 7] = ids[0, 15] = 127
+    mask = m.make_mask(torch.zeros(1, 24, dtype=torch.long), 24)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "config.json").write_text(json.dumps(dict(T3.CFG, tie_word_embeddings=True)))
+    try:
+        Q.set_qat("k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63")
+        Q.embed_qat(m, "m63")
+        a = m.hidden(ids, pos, mask)
+        w = m.enable_marker(127)
+        hid = torch.no_grad()(m.hidden)
+        assert torch.equal(a, hid(ids, pos, mask))                      # the copy of the frozen row, on the same grid
+        frozen = m.embed.data.clone()
+        m.marker_value()[0].sum().backward()                            # straight through (flex attention has no CPU backward)
+        assert torch.equal(w.grad, torch.ones_like(w)) and m.embed.grad is None
+        with torch.no_grad():
+            w.add_(torch.randn_like(w) * 0.02)
+        b = hid(ids, pos, mask)
+        assert not torch.equal(a, b) and torch.equal(m.embed.data, frozen)
+        Q.merge_and_save(m, tmp_path / "src", tmp_path / "out")
+        assert torch.equal(m.embed.data, frozen)                         # the training head keeps the frozen row
+        sd, q8 = load_file(tmp_path / "out" / "model.safetensors"), load_file(tmp_path / "out" / "model_int8.safetensors")
+        E, q, s, mm = sd["model.embed_tokens.weight"], q8["model.embed_tokens.weight.int8"], q8["model.embed_tokens.weight.scale"], q8["model.embed_tokens.weight.m"]
+        assert torch.equal(E[:127], frozen[:127]) and not torch.equal(E[127], frozen[127])
+        assert torch.equal(E, (q.float() * s).to(E.dtype)) and 1 <= int(mm[127]) <= 63
+        assert float(s[127]) == float(mm[127]) * 2.0 ** int(q8["model.embed_tokens.weight.log2step"])
+        assert json.loads((tmp_path / "out" / "config.json").read_text())["ilogs_input_rows"] == [127]
+        m2 = T3.model()                                                  # a model with the merged embedding and no marker parameter
+        m2.embed.data.copy_(E)
+        for l2, l1 in zip(m2.layers, m.layers):
+            l2.load_state_dict(l1.state_dict())
+        m2.norm.load_state_dict(m.norm.state_dict())
+        assert torch.equal(b, m2.hidden(ids, pos, mask))
+    finally:
+        Q.set_qat(None)
