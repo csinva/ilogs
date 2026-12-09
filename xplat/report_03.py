@@ -864,6 +864,7 @@ tokens.</p>
 {pv_html()}
 {at64_html()}
 {gb_html()}
+{v153_html()}
 """
 
 
@@ -999,6 +1000,29 @@ change stays Mac-side.</p>
 """
 
 
+def v153_html():
+    d = os.path.join(IV3, "v15b")
+    j = lambda f: json.load(open(os.path.join(d, f))) if os.path.exists(os.path.join(d, f)) else None  # noqa: E731
+    rows = [(mb, j(f"index_gbmk_at{mb}.json"), j(f"mac_gbmk_at{mb}_b96_s3.json")) for mb in (2, 16)]
+    rows = [r for r in rows if r[1] and r[2]]
+    if not rows:
+        return ""
+    tr = "".join(f"<tr><td>AgentTrove {mb} MB</td><td>{i['inputs']:,}</td><td>{i['stats']['markers']:,}</td><td>{i['ratio']:.2f}</td>"
+                 f"<td>{i['zip_s']:.0f}</td><td>{m['summary']['coded_tokens']:,}</td><td>{m['summary']['tokens_per_s']:,.0f}</td>"
+                 f"<td>{ok_mark(all(f['ok'] for f in m['files']), len(m['files']))}</td></tr>" for mb, i, m in rows)
+    return f"""<h3 id=sec-7-5>7.5 ilogs-gpu-v15.3 on the Mac</h3>
+<p>ilogs-gpu-v15.3 (ilogs-main commit 29d7f4f) is the v15b model <code>ilogs-int-v3-v15b-l20h-full</code> (sha256 6beb9bde...,
+int-v3, 151,669 ids, the splice-marker row 151669 trained, K4 off) in GB archives with splice markers. The Mac equals
+<code>int_v3_v15b_test_vector.json</code> on the CPU, MPS and Metal rows mode (also with forced split-K), and archives made on
+the H100 decode exactly on the Mac (<a href=#tab-24>Table 24</a>), so v15.3 archives are portable between the two machines.</p>
+<div class=wide><table id=tab-24><caption><b>Table 24.</b> ilogs-gpu-v15.3 GB archives with splice markers made on one H100
+(<code>xplat/iv2_make_gb.py --int-model ... --marker 151669</code>, <code>xplat/scripts/iv3_v15b.sbatch</code>) and decoded on the Mac
+(B = 96, up to 3 drafts, grouped attention with sparse P&middot;V). Ratio = input bytes / archive bytes; zip seconds on the H100;
+Mac tokens / s with model load excluded; inputs equal to the original.</caption><thead><tr><th>Archive</th><th>inputs</th>
+<th>markers</th><th>ratio</th><th>zip s</th><th>tokens</th><th>Mac tok/s</th><th>exact</th></tr></thead><tbody>{tr}</tbody></table></div>
+"""
+
+
 def v141_html():
     rows = v14_load("v141")
     if not rows:
@@ -1115,6 +1139,10 @@ def render(b, refs, ri, rt, costs, sp):
                   f"({64000 / sp['steps'][-1]['mps_ms']:,.0f} tokens/s) and a Mac CPU step from {cpu_steps[0]['cpu_ms']:.0f} to "
                   f"{cpu_steps[-1]['cpu_ms']:.0f} ms, with the same bits (<a href=#fig-2>Fig. 2</a>){v2txt}. ")
                + iv2_summary(iv2_load())
+               + ("The current version, ilogs-gpu-v15.3 (GB archives with splice markers), equals its test vector on the Mac and its "
+                  "H100 archives decode exactly there (<a href=#sec-7-5>Sec. 7.5</a>); on a full-slot Mac decode, grouped attention with "
+                  "P&middot;V over the keys with a nonzero integer softmax weight runs at 2,423 tokens / s, +28% over dense P&middot;V "
+                  "(<a href=#sec-7-4>Sec. 7.4</a>). ")
                + f"Generated {tz} ET.")
     gem = tab_gemm(b)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
