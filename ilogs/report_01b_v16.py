@@ -226,8 +226,7 @@ def tab_damage(n):
             'Ratio counts the LLM bits plus the copy list (LZMA columns); parentheses: change against no dedup. "bits, 1st token after a hole": '
             'extra bits on the first kept token after a removed span, against the same token without dedup (the extra beyond the 4th token is '
             'under 0.6 bits and beyond the 16th about 0). Uncoded context: the decoder would prefill those tokens without coding them, which '
-            'needs the copy&rsquo;s source decoded first (an upper bound). Both sets are in the fine-tuning mix, so absolute ratios are '
-            'optimistic; the changes are what matters. data/benchmarks/dedup_damage.py, jobs 2665965-2665966.</caption>'
+            'needs the copy&rsquo;s source decoded first (an upper bound). Neither set is in the fine-tuning mix. data/benchmarks/dedup_damage.py, jobs 2665965-2665966.</caption>'
             f'<thead><tr><th rowspan=2>variant</th>{head}</tr><tr>{sub}</tr></thead><tbody>{body}</tbody></table>')
 
 
@@ -352,8 +351,8 @@ first tokens after a hole cost extra bits. The fine-tuning session trained v14.1
 same parse and a marker token (id 151669, an embedding row with no tokenizer entry) before the first token after each hole; the
 archive then feeds that marker as an uncoded input position at every hole (both sides know the holes from the copy list, so it costs
 no bits). In the same job, the marker raises the CLP ratio from 43.01 to 46.24 (+7.5%) and AgentTrove from 26.03 to 26.25 (+0.8%),
-at the same speed and with exact round trips; the trained model without the marker gains only 0.1-0.7%. Both sets are in the
-fine-tuning mix, so a check on held-out logs and traces is running; on plain held-out text (no holes) the probe&rsquo;s bits per
+at the same speed and with exact round trips; the trained model without the marker gains only 0.1-0.7%. AgentTrove is not in the
+fine-tuning mix; three of the six CLP sources are (cockroachdb, elasticsearch, spark), so a check on held-out logs is running; on plain held-out text (no holes) the probe&rsquo;s bits per
 byte equal those of a control trained the same number of steps without holes.</p>"""
 
 
