@@ -149,15 +149,20 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
 ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
 
 
-def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
+def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None):
     """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
     speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
     Per step: one GPU pass (rows' head inputs, each row's interval of the next row's token: the draft), range.c's
     decoders_accept takes drafts while the code value lies in their interval (exactly the tokens the search would give),
     then the first row not covered by an accepted draft is searched with b* (head_cdf mode 0 on that row, no new matmul).
-    The bytes do not depend on the drafts."""
+    The bytes do not depend on the drafts.
+    mks (v15 GB splice markers, engine_coder _decode_spec): per segment, the token indices h before which `marker` is fed as
+    an uncoded input position. A step whose next token is such an h feeds [tok, marker, drafts..] and decodes from row 1; no
+    draft is verified whose token would lie at or past the next marker; cache positions count the markers."""
     E = D + 1
-    T = max(n for n, _, _ in segs)
+    if mks is not None:
+        assert D >= 1 and marker is not None, "splice markers need spec >= 1 (a marker step has two rows)"
+    T = max(n + (len(mks[i]) if mks is not None else 0) for i, (n, _, _) in enumerate(segs))
     c = e.new_rcache(slots, T + E + 1, E)
     dr = N.drafter_new(max(D, 1), np.array(ORDERS, dtype=np.int32)) if D else None
     order = sorted(range(len(segs)), key=lambda i: -segs[i][0])
@@ -177,7 +182,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
             if segs[i][0] == 0:
                 out[i] = []; continue
             sl = free.pop()
-            act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[], ema=float(D), n=0)
+            act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[], ema=float(D), n=0, nm=0,
+                          mk=(mks[i].tolist() if mks is not None else []) + [1 << 40])
             new.append(sl)
         if new:
             c.reset(new)
@@ -195,17 +201,23 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
             N.drafter_step(dr, sids, flat, offs, drafts, nreal)
             drafts[np.arange(max(D, 1))[None, :] >= nreal[:, None]] = start
         rt, rsl, rp, base, nrow = [], [], [], [], []
+        mkr = []                                                           # per stream: 1 on a marker step
         for k, i in enumerate(ids):
             a = act[i]; p = len(a["toks"]); rem = segs[i][0] - p
             dk = int(nreal[k]) if dr is not None else 0                   # verify real drafts only,
             if adapt and dk:                                               # and per stream about as many as it accepts
                 dk = min(dk, int(a["ema"]) + 1) if a["ema"] >= 0.25 else (1 if a["n"] % 8 == 0 else 0)
             a["n"] += 1
-            ne = min(E, rem, 1 + dk)
-            base.append(len(rt)); nrow.append(ne)
-            for j in range(ne):
-                rt.append(start if p + j == 0 and j == 0 else (a["toks"][-1] if j == 0 else int(drafts[k, j - 1])))
-                rsl.append(a["slot"]); rp.append(p + j)
+            mk = int(a["mk"][a["nm"]] == p)
+            dk = min(dk, a["mk"][a["nm"] + mk] - 1 - p)                    # no draft at or past the next marker
+            ne = min(E - mk, rem, 1 + dk)                                  # predicting rows
+            pos = p + a["nm"]
+            base.append(len(rt) + mk); nrow.append(ne); mkr.append(mk)
+            rt.append(start if p == 0 else a["toks"][-1]); rsl.append(a["slot"]); rp.append(pos)
+            if mk:
+                rt.append(marker); rsl.append(a["slot"]); rp.append(pos + 1)
+            for j in range(1, ne):
+                rt.append(int(drafts[k, j - 1])); rsl.append(a["slot"]); rp.append(pos + mk + j)
         rows_total += len(rt)
         g0 = time.perf_counter()
         Xh = e.step_rows(torch.tensor(rt), torch.tensor(rsl), torch.tensor(rp), c)
@@ -239,7 +251,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True):
             got = [rt[b + j + 1] for j in range(int(cnt[k]))] + [int(r2[k, 0])]
             if nrow[k] > 1:
                 a["ema"] = 0.8 * a["ema"] + 0.2 * int(cnt[k])
-            a["toks"] += got; tok_total += len(got)
+            a["toks"] += got; tok_total += len(got); a["nm"] += mkr[k]
             if len(a["toks"]) >= segs[i][0]:
                 out[i] = a["toks"][:segs[i][0]]
                 free.append(a["slot"]); del act[i]
@@ -266,6 +278,7 @@ def main():
     ap.add_argument("--no-adapt", action="store_true", help="spec: always verify every real draft")
     ap.add_argument("--spec", type=int, default=-1, help="rows mode with slot refill and D drafts per step (-1: lockstep)")
     ap.add_argument("--force-selfcheck", action="store_true", help="rerun the self-check even if this setup passed before")
+    ap.add_argument("--k4", action="store_true", help="K4 global keys (also on when the index config has k4)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     sys.path.insert(0, a.native)
@@ -274,16 +287,17 @@ def main():
     idx = json.load(open(os.path.join(a.blobs, "index.json")))
     seg, start = int(idx["segment"]), int(idx["start"])
     tok = Tokenizer.from_file(a.tokenizer)
+    k4 = a.k4 or str(idx.get("config", {}).get("k4", "0")) in ("1", "True") or bool(idx.get("k4"))
     t0 = time.time()
     if a.no_selfcheck:
-        m, path, sc = iv2.load_model(a.model, a.device), ("torch" if a.torch or a.device != "mps" else "metal"), None
+        m, path, sc = iv2.load_model(a.model, a.device, k4=k4), ("torch" if a.torch or a.device != "mps" else "metal"), None
     else:
         import iv2_selfcheck
-        m, path, sc = iv2_selfcheck.load(a.model, a.device, force=a.force_selfcheck)
+        m, path, sc = iv2_selfcheck.load(a.model, a.device, force=a.force_selfcheck, k4=k4)
         if a.torch and path == "metal":
             path = "torch"
     t_load = time.time() - t0
-    print(f"model load + self-check {t_load:.1f} s; path {path} on {m.dev} (self-check {sc} s)", flush=True)
+    print(f"model load + self-check {t_load:.1f} s; path {path} on {m.dev} (self-check {sc} s){' K4' if k4 else ''}", flush=True)
     only = {o.removesuffix(".lpv1") for o in a.only} if a.only else None
     if only and only - {f["name"] for f in idx["files"]}:
         sys.exit(f"--only: not in the index: {sorted(only - {f['name'] for f in idx['files']})}")
@@ -295,8 +309,6 @@ def main():
         if only:
             sys.exit("--only: not with a GB archive (the copies span all inputs)")
         gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, m.V)
-        if gb["marker"] is not None:
-            sys.exit("GB archive with splice markers (v15 heal): not supported by this decoder yet")
         if len(gb["bodies"]) != len(files):
             raise ValueError("GB archive and index disagree on the number of inputs")
         cs = [parse(MAGIC + gb["fp"] + b, seg, D, dedup=False) for b in gb["bodies"]]
@@ -312,8 +324,17 @@ def main():
             metal.set_vmask(gb["present"])
     if gb is not None and gb["present"] is not None and metal is None:
         sys.exit("GB archive with a vocabulary mask: the Metal path only")
+    mks = None
+    if gb is not None and gb["marker"] is not None:      # splice markers: per input from the copies, then per segment
+        if metal is None or a.spec < 1:
+            sys.exit("GB archive with splice markers: needs the Metal path and --spec >= 1")
+        mi = gb_expand.markers(gb_expand.keep_from(gb["copies"], sum(gb["counts"])), np.concatenate([[0], np.cumsum(gb["counts"])]).astype(np.int64))
+        mks, done = [], {}
+        for i, (n, _, _) in jobs:
+            s0 = done.get(i, 0); done[i] = s0 + n
+            m = mi[i]; mks.append(m[(m >= s0) & (m < s0 + n)] - s0)
     if metal is not None and a.spec >= 0:
-        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt)
+        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None)
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0

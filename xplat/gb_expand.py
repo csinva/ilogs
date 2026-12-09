@@ -82,6 +82,28 @@ def parse_gb(blob, D, V):
     return dict(fp=fp, present=present, marker=marker, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
 
 
+def keep_from(copies, total):
+    """bool [total]: tokens not covered by a copy (ilogs/gb_archive.py _keep_from)."""
+    d = np.zeros(total + 1, dtype=np.int64)
+    copies = np.asarray(copies, dtype=np.int64).reshape(-1, 3)
+    if len(copies):
+        np.add.at(d, copies[:, 0], 1); np.add.at(d, copies[:, 0] + copies[:, 2], -1)
+    return np.cumsum(d[:-1]) == 0
+
+
+def markers(keep, offs):
+    """Per input: residual indices of the first kept token after each removed span inside the input (the splice marker is
+    fed before them). ilogs/gb_archive.py markers."""
+    out = []
+    for k in range(len(offs) - 1):
+        kp = keep[offs[k]:offs[k + 1]]
+        if not len(kp):
+            out.append(np.zeros(0, dtype=np.int64)); continue
+        after = np.zeros(len(kp), dtype=bool); after[1:] = kp[1:] & ~kp[:-1]
+        out.append((np.cumsum(kp) - 1)[after].astype(np.int64))
+    return out
+
+
 def split(G, counts):
     """Per-input token lists from G and the stored per-input token counts."""
     offs = np.concatenate([[0], np.cumsum(np.asarray(counts, dtype=np.int64))])
@@ -129,6 +151,15 @@ if __name__ == "__main__":
                 assert np.array_equal(out, G), "expand != G"
                 if ref is not None:
                     assert np.array_equal(ref(res, cp, total), out), "differs from main"
+                n += 1
+        if ref is not None:
+            from ilogs import gb_archive as GA
+            for total in [1000, 200000]:
+                res, cp, G = _random_case(rng, total)
+                offs = np.array([0, total // 3, total // 3, total], dtype=np.int64)
+                k1, k2 = keep_from(cp, total), GA._keep_from(cp, total)
+                assert np.array_equal(k1, k2)
+                assert all(np.array_equal(x, y) for x, y in zip(markers(k1, offs), GA.markers(k2, offs)))
                 n += 1
         counts = [3, 0, 7]
         assert split(np.arange(10, dtype=np.int32), counts) == [[0, 1, 2], [], [3, 4, 5, 6, 7, 8, 9]]

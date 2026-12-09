@@ -14,6 +14,11 @@ ap.add_argument("--set", default="clp_logs")
 ap.add_argument("--mb", type=float, default=24)
 ap.add_argument("--version", default="ilogs-gpu-v14.1")
 ap.add_argument("--out", required=True)
+ap.add_argument("--marker", type=int, default=None, help="v15 splice marker id (151669); any int-v3 model with that input row")
+ap.add_argument("--no-vmask", action="store_true")
+ap.add_argument("--model", default=None, help="another merged checkpoint (the v15 heal) with the version's coder")
+ap.add_argument("--int-model", default=None)
+ap.add_argument("--k4", action="store_true")
 a = ap.parse_args()
 from ilogs import versions, gb_archive
 from ilogs.engine_coder import EngineCoder
@@ -22,18 +27,19 @@ sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
 import gb_header_probe as G
 
 V = versions.VERSIONS[a.version]
-c = EngineCoder(V["model"], **V["coder"])
+kw = dict(V["coder"], **({"int_model": a.int_model} if a.int_model else {}), **({"k4": True} if a.k4 else {}))
+c = EngineCoder(a.model or V["model"], **kw)
 x = [d.decode("utf-8", "replace") for d in G.docs(a.set, int(a.mb * (1 << 20)))]
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
-torch.cuda.synchronize(); t = time.time(); blob = gb_archive.compress_archive(c, x); torch.cuda.synchronize(); tz = time.time() - t
+torch.cuda.synchronize(); t = time.time(); blob = gb_archive.compress_archive(c, x, vmask=not a.no_vmask, marker=a.marker); torch.cuda.synchronize(); tz = time.time() - t
 st = {k: v for k, v in c.archive_stats.items() if not isinstance(v, (dict, list))}
 t = time.time(); y = gb_archive.decompress_archive(c, blob); torch.cuda.synchronize(); tu = time.time() - t
 os.makedirs(a.out, exist_ok=True)
 open(os.path.join(a.out, "archive.ilgb"), "wb").write(blob)
 files = [dict(name=f"in{i:05d}", coded_sha256=hashlib.sha256(s.encode()).hexdigest(), coded_bytes=len(s.encode())) for i, s in enumerate(x)]
-meta = dict(version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
-            bytes=nb, archive_bytes=len(blob), ratio=round(nb / len(blob), 4), flags=blob[13], vmask=bool(blob[13] & 1),
+meta = dict(config={k: str(v) for k, v in c.config.items()}, k4=bool(a.k4), int_model=a.int_model, version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
+            bytes=nb, archive_bytes=len(blob), ratio=round(nb / len(blob), 4), flags=blob[13], vmask=bool(blob[13] & 1), marker=a.marker,
             zip_s=round(tz, 2), unzip_s=round(tu, 2), gpu_roundtrip=y == x, inputs=len(x), stats=st,
             gpu=torch.cuda.get_device_name(), job=os.environ.get("SLURM_JOB_ID"))
 json.dump(dict(meta, files=files), open(os.path.join(a.out, "index.json"), "w"), indent=0)

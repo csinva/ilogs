@@ -98,9 +98,9 @@ def digest(r):
 def make_ref(a):
     V = json.load(open(a.vector))
     toks = [row[:T] for row in (V["short"]["tokens"] + V["long"]["tokens"])[:ROWS]]
-    m = iv2.load_model(a.model, "cpu")
+    m = iv2.load_model(a.model, "cpu", k4=a.k4)
     r = run_path(m, "torch", toks)
-    sha = file_sha256(a.model)
+    sha = file_sha256(a.model) + (":k4" if a.k4 else "")
     ref = json.load(open(REF_FILE)) if os.path.exists(REF_FILE) else {}
     ref[sha] = dict(tokens=toks, steps=digest(r), made_on=f"{platform.system()} {platform.machine()} cpu torch {torch.__version__}",
                     vector=os.path.basename(a.vector))
@@ -140,16 +140,17 @@ def check(m, path, model_sha, force=False, log=print):
     return dt
 
 
-def load(model, device="mps", force=False, log=print):
-    """-> (IntV2M, path name, self-check seconds): the fastest path of the device that passes."""
-    sha = file_sha256(model)
+def load(model, device="mps", force=False, log=print, k4=False):
+    """-> (IntV2M, path name, self-check seconds): the fastest path of the device that passes. k4: K4 global keys (v15; its
+    own reference, keyed "<sha>:k4")."""
+    sha = file_sha256(model) + (":k4" if k4 else "")
     # without the Metal kernels the CPU goes first: the torch-op path on MPS decoded at 1.2 tokens/s vs 8.9 on the CPU (M5 Max, torch 2.5.1)
     tiers = {"mps": [("mps", "metal"), ("cpu", "torch"), ("mps", "torch")], "cuda": [("cuda", "torch"), ("cpu", "torch")],
              "cpu": [("cpu", "torch")]}[torch.device(device).type]
     errs = []
     for dev, path in tiers:
         try:
-            m = iv2.load_model(model, dev)
+            m = iv2.load_model(model, dev, k4=k4)
             return m, path, check(m, path, sha, force, log)
         except SelfCheckFailed as e:
             errs.append(str(e))
@@ -167,9 +168,10 @@ if __name__ == "__main__":
     ap.add_argument("--device", default="mps")
     ap.add_argument("--make-ref", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--k4", action="store_true")
     a = ap.parse_args()
     if a.make_ref:
         make_ref(a)
     else:
-        m, path, s = load(a.model, a.device, a.force)
+        m, path, s = load(a.model, a.device, a.force, k4=a.k4)
         print("IV2_SELFCHECK_OK", path, m.dev, f"{s:.2f} s")

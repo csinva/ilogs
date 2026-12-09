@@ -2,7 +2,7 @@
 slots at position P, the caches' key positions filled (so attention scans P + 1 visible keys on global layers and a full
 ring on windowed ones; key values are zeros). Median of N steps.
     python xplat/probes/iv_rows_speed.py <model> <B,B,...> <P> <N> [out.json] [k4]   (k4: int-v4 draft K4 global keys)"""
-import json, sys, time, torch
+import json, os, sys, time, torch
 sys.path.insert(0, __file__.rsplit("/probes/", 1)[0])
 import iv2, iv2_metal
 
