@@ -160,6 +160,15 @@ inline void norm8s_row(device const long* xr, device const long* G, long d, long
 }
 
 // x [R, d] (int64) -> norm8 (prm {d, static, mN, shN}). One threadgroup of 256 per row.
+// int-v3 embedding rows (iv3.IntV3M.embed): x[r, i] = requant(W8[t_r, i] * m[t_r], sh) (rounding half up; sh < 0 shifts left)
+kernel void embed8(device const char* W [[buffer(0)]], device const long* Mh [[buffer(1)]], device const long* tok [[buffer(2)]],
+                   device long* x [[buffer(3)]], device const long* prm [[buffer(4)]], uint gid [[thread_position_in_grid]]) {
+    const long r = gid >> 10, i = gid & 1023, sh = prm[0];
+    const long t = tok[r];
+    const long p = (long)W[t * 1024 + i] * (long)Mh[t];
+    x[gid] = sh >= 0 ? ((p + ((1L << sh) >> 1)) >> sh) : (p << (-sh));
+}
+
 kernel void norm8(device const long* x [[buffer(0)]], device const long* G [[buffer(1)]], device float* X [[buffer(2)]],
                   device long* rs [[buffer(3)]], device long* rs0 [[buffer(4)]], device const long* prm [[buffer(5)]],
                   device half* X16 [[buffer(6)]],
@@ -2310,6 +2319,7 @@ GORD = int(os.environ.get("IV_GORD", "1"))             # split-K launch order: r
 F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
 K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
+EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off
 ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf, s1g, s2g, ring, gemm
 MMA_PV = int(os.environ.get("IV_MMA", "2"))          # P.V: 0 = scalar 4-byte loads, 1 = matrix units (split-K, fp32 tiles of 6-bit P halves), 2 = wide (16-byte V loads, both heads per thread; default)
@@ -2633,7 +2643,11 @@ class IV2Metal:
                                 for nr in (1, 2, 3, 4) if gn.count(nr)]
         rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
         v3 = getattr(m, "q8", None) is not None
-        x = (m.embed(tok) if v3 else m.emb[tok.to(dev)].to(torch.int64)).contiguous()
+        if v3 and EMB8 and m.head_m.dtype == torch.int64 and m.head_w8.dtype == torch.int8:
+            x = self._buf("xemb", (R, 1024), torch.int64)
+            L.embed8(m.head_w8, m.head_m, tok.to(dev), x, prm((-(16 + m.E),), dev), threads=R * 1024, group_size=256)
+        else:
+            x = (m.embed(tok) if v3 else m.emb[tok.to(dev)].to(torch.int64)).contiguous()
         X, X16 = self._x("Xq", (R, 1024))
         rs, rs0 = self._buf("rs", (R,), torch.int64), self._buf("rs0", (R,), torch.int64)
         Q = self._buf("Q", (R, 16, 128), torch.int64)
