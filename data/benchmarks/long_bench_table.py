@@ -149,7 +149,7 @@ SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
 COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"], v154l14agb="#a3358a", v161gb="#f47230")  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
-FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip"}
+FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 COL["gptzip"] = "#8a8a8a"  # the naive gptzip baseline: neutral gray, labelled  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
@@ -369,7 +369,7 @@ def figure(S, gpu_only=False):
             pt["marker"] = "star"
         if not gpu_only and kind not in ("classical", "cpu", "gptzip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
-        if not gpu_only and kind == FIG1_LATEST:  # Fig. 1: the latest version as one line over its segment lengths
+        if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
@@ -425,6 +425,7 @@ def figure(S, gpu_only=False):
     if not gpu_only:  # Fig. 1: its own short legend
         f1 = (("classical compressors, 8 CPU cores", COL["classical"], None),
               ("naive: the original gptzip loop on one H100 (estimated)", COL["gptzip"], None),
+              ("baseline: ilogs-gpu-v1, stock Qwen3-0.6B-Base (FP8) in vLLM, no fine-tuning, one dot per segment length", COL["gpu"], SHAPE.get("gpu")),
               ("ilogs-gpu-v15.3, per-input containers, one dot per segment length (8,192 to 512 tokens)", COL[FIG1_LATEST], SHAPE.get(FIG1_LATEST)),
               ("ilogs-gpu-v15.4: v15.3 in its GB archive (8,192-token segments; per-GB estimate)", COL["v154gb"], "star"))
         leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
@@ -452,7 +453,7 @@ def figure(S, gpu_only=False):
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks); estimated from two '
             'chunks per file (GPT-2) or one chunk of four files per part (Qwen), since its time per token does not depend on how much is coded '
-            '(data/benchmarks/gptzip_estimate.py). Earlier versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>.</figcaption>'
+            '(data/benchmarks/gptzip_estimate.py). Light green: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>.</figcaption>'
             '<div class=sub>Every round trip passes. y: compression ratio (original bytes / compressed bytes), geometric mean of the two '
             'parts&rsquo; geometric means over their inputs. x: mean of the two parts&rsquo; estimated wall time for 1 GB, log scale. Classical: '
             'the summed time over all inputs divided by the 8 cores. v15.3: model load once plus the measured time per byte scaled to '
