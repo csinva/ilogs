@@ -146,7 +146,8 @@ VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11",
 # darkest, kept off the near-black sliding-window line), evenly spaced however many versions there are
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
 SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2: the last three versions get their own marker; older ones are dots
-COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
+COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
+COL.update(v153gb=COL["v153"], v15l14gb=COL["v15l14"])  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
 
 PLAIN_GPU = "Qwen3-0.6B"  # result files with no model suffix
@@ -306,6 +307,8 @@ def figure(S, gpu_only=False):
                     per.setdefault(("sink", f"{S:,} W {W:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                           g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                           g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
+    for k, d in gb_points(V15).items():  # GB archive on Table 1's files (Fig. 2 only)
+        per[k] = d
     latest = next((v for v in ("v7", "v6", "v5", "v4", "v3") if any(k[0] == v and len(d) == len(PARTS) for k, d in per.items())), "v2")
     for part in PARTS:
         for (pp, sg), g, prec in [(k, v, prec) for tag, prec in SMOLS for k, v in load_model(tag).items()]:
@@ -329,6 +332,8 @@ def figure(S, gpu_only=False):
             "v141": "ilogs-gpu-v14.1 (v14 with the full vocabulary and system logs in the heal; drafts chosen at run time)",
             "v153": "ilogs-gpu-v15.3 (v14.1 healed with holes and a trained marker; per-input containers here, its GB archive is not used on 1 MB parts; drafts chosen at run time)",
             "v15l14": "ilogs-gpu-v15-l14 (14 of v15.3's 20 layers, the fast line; per-input containers; drafts chosen at run time)",
+            "v153gb": "ilogs-gpu-v15.3 in its GB archive (one archive per part; ratio: Table 1's per-input ratio times the archive's gain in the same job; times: fitted per GB, header and fixed costs once)",
+            "v15l14gb": "ilogs-gpu-v15-l14 in its GB archive (as v15.3's; fitted per GB)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
@@ -336,6 +341,8 @@ def figure(S, gpu_only=False):
     pts = []
     for (kind, label), d in per.items():
         if gpu_only and kind in ("classical", "cpu"):
+            continue
+        if not gpu_only and kind.endswith("gb"):
             continue
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
             continue
@@ -346,6 +353,8 @@ def figure(S, gpu_only=False):
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
+        if kind.endswith("gb"):  # GB archive: a star in its version's colour
+            pt["marker"] = "star"
         if not gpu_only and kind not in ("classical", "cpu") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
@@ -365,6 +374,10 @@ def figure(S, gpu_only=False):
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None) for k in ("zip", "unzip")]
     MARK_OF = {COL[v]: m for v, m in SHAPE.items()}  # legend icon per colour
+    gbleg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
+                    f'{legend_icon(COL[k], "star")}{t}</span>' for k, t in (("v153gb", "ilogs-gpu-v15.3 in its GB archive (fitted per GB)"),
+                                                                            ("v15l14gb", "ilogs-gpu-v15-l14 in its GB archive (fitted per GB)"))
+                    if gpu_only and any(p.get("marker") == "star" and p["color"] == COL[k] for p in pts))
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
                   for k, c in (() if gpu_only else (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
@@ -391,6 +404,7 @@ def figure(S, gpu_only=False):
         leg += (f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                 f'<i style="width:7px;height:7px;border-radius:50%;border:2.5px solid {COL["gpu"]};display:inline-block"></i>'
                 'expected best: speculative unzip (n-gram drafts of up to 8 tokens) on the parts where it is faster</span>')
+    leg += gbleg
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
             "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
     if gpu_only:
@@ -404,7 +418,7 @@ def figure(S, gpu_only=False):
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
                 'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
-                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Hover a dot for its segment length and values.</div>' + body)
+                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.3 and v15-l14 in their per-GB archive at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job; times: model load, then the fixed cost per archive once and the cost per byte fitted from a full and a quarter-size run, scaled to 10<sup>9</sup> bytes (<a href="#tab-1-gb">Table 1b</a>). Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB for '
             f'the rows of <a href="#{TAB}">Table 1</a>, averaged over enwik8 and PairLogsLong ({KB} inputs). Classical: one CPU job with 8 cores of an Intel Xeon Platinum '
             '8468V, up to 8 inputs at once; CPU: SmolLM2-135M in fp32, one CPU job with 8 torch threads, one input at a time; GPU: ' + GPU_NAME + ' (weights and activations quantized to FP8 by vLLM at load) on one H100, vLLM '
@@ -975,6 +989,38 @@ def v15l14_rows(ncol_part):
                     ref="v1 (v15-l14 over the engine v8 in the same job, chained through v8 over v7 and on to v1)", spec_name="spec_adapt")
 
 
+def gb_fit_s(r, k):
+    """Seconds for one 10^9-byte archive from a bench row with a quarter run: load + fixed + per-byte cost; None without one."""
+    q = r.get("quarter")
+    if not (q and r["bytes"] > q["bytes"]):
+        return None
+    b = (r[k] - q[k]) / (r["bytes"] - q["bytes"]); a = max(r[k] - b * r["bytes"], 0.0)
+    return r.get("load_s", 0) + a + b * 1e9
+
+
+def gb_points(V15):
+    """Fig. 2 stars: {(kind, label): {part: (ratio, zip s/GB, unzip s/GB, exact)}} for v15.3 and v15-l14 archives on Table 1's files."""
+    if not GBRES.exists() or not V15:
+        return {}
+    R = [json.loads(l) for l in open(GBRES)]
+    out = {}
+    for kind, tag, best in (("v153gb", None, v153_best), ("v15l14gb", "l14s", v15l14_best)):
+        for part in PARTS:
+            sfx = f" [{tag}]" if tag else ""
+            arc = [r for r in R if r["set"] == f"t1_{part}" and r["arm"] == "gb64/192/marker" + sfx and r.get("quarter")]
+            if not arc:
+                continue
+            a = arc[-1]
+            base = next((r for r in R if r["set"] == a["set"] and r["job"] == a["job"] and r["arm"] == "per-input" + sfx), None)
+            t1 = best(V15, part, a.get("segment") or 8192)
+            if not (base and t1):
+                continue
+            g = t1[0]
+            r = gm([f["ratio"] for f in g["files"].values()]) * a["ratio"] / base["ratio"]
+            out.setdefault((kind, f"GB archive {a.get('segment') or 8192:,}"), {})[part] = (r, gb_fit_s(a, "zip_s"), gb_fit_s(a, "unzip_s"), a["roundtrip"])
+    return out
+
+
 GBRES = Path("data/benchmarks/results/v15_gb/bench.jsonl")  # every GB-archive run (gb_archive_bench.py), one JSON line per arm
 GB_SET = {"t1_enwik8": "enwik8 (Table 1&rsquo;s 1 MB files)", "t1_pairlogs": "PairLogsLong (Table 1&rsquo;s 1 MB files)",
           "heldout_agent": "held-out agent traces", "heldout_syslog": "held-out system logs",
@@ -1031,9 +1077,11 @@ def gb_table():
     head = ("<thead style=\"position:sticky;top:0;background:var(--surface,#fff);z-index:1\"><tr><th>set</th><th>MB</th><th>inputs</th>"
             "<th>model</th><th>segment</th><th>archive (m_far/m_near)</th><th>ratio per input</th><th>ratio archive</th>"
             "<th>zip per GB</th><th>unzip per GB</th><th>exact</th><th>job</th></tr></thead>")
-    return ("<style>#tab-1-gb td:nth-child(n+7){white-space:nowrap}</style>"
-            f"<div class=wide style=\"max-height:560px;overflow:auto;margin-top:1.2rem\"><table id=tab-1-gb class=cmp style=\"width:100%\">"
-            f"<caption>{cap}</caption>{head}<tbody>{''.join(rows)}</tbody></table></div>")
+    return ("<style>#tab-1-gb td:nth-child(4),#tab-1-gb td:nth-child(n+7){white-space:nowrap}</style>"
+            f"<details id=tab-1-gb-notes style=\"margin-top:1rem\"><summary>Table 1b: every per-GB archive run ({len(rows)} runs; the archive&rsquo;s "
+            "stars in <a href=\"#fig-2\">Fig. 2</a> come from it)</summary>"
+            f"<div class=wide style=\"max-height:560px;overflow:auto;margin-top:.4rem\"><table id=tab-1-gb class=cmp style=\"width:100%\">"
+            f"<caption>{cap}</caption>{head}<tbody>{''.join(rows)}</tbody></table></div></details>")
 
 
 def v13_notes():
