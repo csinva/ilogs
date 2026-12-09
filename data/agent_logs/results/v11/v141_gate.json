@@ -1,0 +1,234 @@
+{
+ "note": "v14.1 = v141_heal/merged (v14 body + full vocabulary, 5,000 steps on mix v3, seed 3). heldout_eval --qat <v14 spec>, all rows, bits per minified byte incl. copies, [8K, 32K]; intP_sim: intfmt every 5th row with the integer P and CDF. Gate: every set but multilingual <= +0.3 vs v14; multilingual <= +1.0 vs v12 int",
+ "table": {
+  "vs_v14": {
+   "agent": [
+    -0.05,
+    -0.09
+   ],
+   "syslog": [
+    -0.3,
+    -0.24
+   ],
+   "code": [
+    -0.17,
+    -0.18
+   ],
+   "json": [
+    -0.13,
+    -0.21
+   ],
+   "fineweb_val": [
+    -0.15,
+    -0.16
+   ],
+   "code2": [
+    -0.19,
+    -0.34
+   ],
+   "multiling_val": [
+    -8.78,
+    -8.65
+   ],
+   "zenwik8": [
+    -0.11,
+    -0.06
+   ],
+   "zpairlogs_long": [
+    -0.06,
+    -0.1
+   ]
+  },
+  "vs_v12_int": {
+   "agent": [
+    -0.48,
+    -0.58
+   ],
+   "syslog": [
+    -0.5,
+    -0.48
+   ],
+   "code": [
+    -0.49,
+    -0.53
+   ],
+   "json": [
+    -0.25,
+    -0.32
+   ],
+   "fineweb_val": [
+    -0.27,
+    -0.28
+   ],
+   "code2": [
+    -0.44,
+    -0.47
+   ],
+   "multiling_val": [
+    -0.28,
+    -0.3
+   ],
+   "zenwik8": [
+    -0.35,
+    -0.32
+   ],
+   "zpairlogs_long": [
+    -0.4,
+    -0.49
+   ]
+  },
+  "vs_v11_float": {
+   "agent": [
+    -0.47,
+    -0.56
+   ],
+   "syslog": [
+    -0.6,
+    -0.6
+   ],
+   "code": [
+    -0.33,
+    -0.31
+   ],
+   "json": [
+    -0.36,
+    -0.5
+   ],
+   "fineweb_val": [
+    -0.09,
+    -0.09
+   ],
+   "code2": [
+    -0.37,
+    -0.43
+   ],
+   "multiling_val": [
+    -0.11,
+    -0.12
+   ],
+   "zenwik8": [
+    -0.22,
+    -0.18
+   ],
+   "zpairlogs_long": [
+    -0.32,
+    -0.38
+   ]
+  },
+  "intP_sim_vs_v12_int_sim": {
+   "agent": [
+    -0.51,
+    -0.53
+   ],
+   "syslog": [
+    -0.33,
+    -0.21
+   ],
+   "code": [
+    -0.42,
+    -0.36
+   ],
+   "json": [
+    -0.25,
+    -0.24
+   ],
+   "fineweb_val": [
+    -0.24,
+    -0.27
+   ],
+   "code2": [
+    -0.36,
+    -0.36
+   ],
+   "multiling_val": [
+    -0.24,
+    -0.34
+   ],
+   "zenwik8": [
+    -0.27,
+    -0.43
+   ],
+   "zpairlogs_long": [
+    -0.42,
+    -0.52
+   ]
+  },
+  "intP_sim_vs_v11_float": {
+   "agent": [
+    -0.55,
+    -0.56
+   ],
+   "syslog": [
+    -0.39,
+    -0.3
+   ],
+   "code": [
+    -0.23,
+    -0.17
+   ],
+   "json": [
+    -0.29,
+    -0.45
+   ],
+   "fineweb_val": [
+    -0.1,
+    -0.12
+   ],
+   "code2": [
+    -0.21,
+    -0.31
+   ],
+   "multiling_val": [
+    -0.16,
+    -0.14
+   ],
+   "zenwik8": [
+    -0.22,
+    -0.33
+   ],
+   "zpairlogs_long": [
+    -0.3,
+    -0.36
+   ]
+  },
+  "syslog_subsets_template_overlap_with_new_training_sources_vs_v14": {
+   "syslog_cowrie_honeypot": [
+    -0.02,
+    -0.0
+   ],
+   "syslog_otrf_security": [
+    -1.6,
+    -1.44
+   ],
+   "syslog_logdx_ci": [
+    -1.01,
+    -0.98
+   ]
+  },
+  "loghub_bpb_v14_v141_pct": {
+   "Apache_2k.log": [
+    0.14522,
+    0.14503,
+    -0.13
+   ],
+   "HDFS_2k.log": [
+    0.79828,
+    0.79852,
+    0.03
+   ],
+   "Linux_2k.log": [
+    0.16179,
+    0.16151,
+    -0.17
+   ],
+   "OpenSSH_2k.log": [
+    0.13543,
+    0.13514,
+    -0.21
+   ]
+  }
+ },
+ "worst_vs_v14": -0.05,
+ "multilingual_vs_v12": -0.28,
+ "passed": true
+}

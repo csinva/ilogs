@@ -1,0 +1,160 @@
+{
+ "profile": null,
+ "minify": true,
+ "gpu_mem": 0.7,
+ "opts": {
+  "dedup": 48,
+  "dedup_near": 192,
+  "hoist": 64,
+  "dedup_cols": true,
+  "frame2": true,
+  "n3": 0.0,
+  "spec_adapt": true,
+  "zip_rows": 16384,
+  "portable": true,
+  "int_model": "/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors"
+ },
+ "tag": "v141",
+ "spec": 3,
+ "spec_scope": "batch",
+ "spec_stats": null,
+ "dedup_stats": null,
+ "hoist_stats": {
+  "hoisted": 3,
+  "inputs": 4,
+  "tokens": 6821065
+ },
+ "n3_stats": null,
+ "inputs_used": [
+  "sample_airbnb.listingsAndReviews.jsonl",
+  "sample_mflix.comments.jsonl",
+  "sample_analytics.transactions.jsonl",
+  "sample_mflix.movies.jsonl"
+ ],
+ "part": "mongo",
+ "set": "mongo_long-4m",
+ "size": "ho4m",
+ "model": "/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
+ "segment": 32768,
+ "prime": 0,
+ "config": {
+  "model": "merged",
+  "segment": 32768,
+  "start": 151643,
+  "int": "v3:ilogs-int-v3-l20h-full",
+  "int_sha": "fca1e7176078204c",
+  "windows": "1024,0,1024,1024,1024,1024,0,1024,0,1024,1024,1024,1024,1024,0,1024,1024,1024,1024,1024/s4",
+  "dedup": [
+   48,
+   192
+  ],
+  "copies": "cols",
+  "frame": 2,
+  "hoist": 1
+ },
+ "load_s": 2.246187448501587,
+ "slurm_job": "2666621",
+ "files": {
+  "sample_airbnb.listingsAndReviews.jsonl": {
+   "bytes": 3996688,
+   "coded_bytes": 3996688,
+   "minified": false,
+   "tokens": 1225451,
+   "sha256": "871a3b3fdc315f65184e6e2e8a522509ea9d94c39ed008965ca7eb1f675e8a6a",
+   "segments": 38,
+   "zipped": 402331,
+   "ratio": 9.933830602165878,
+   "roundtrip": true
+  },
+  "sample_mflix.comments.jsonl": {
+   "bytes": 3999628,
+   "coded_bytes": 3999628,
+   "minified": false,
+   "tokens": 1637779,
+   "sha256": "5144ab869f1c7f997763f161e45f2f4bbf20ab30734ee49bc0362edca3509919",
+   "segments": 52,
+   "zipped": 330949,
+   "ratio": 12.085330368123184,
+   "roundtrip": true
+  },
+  "sample_analytics.transactions.jsonl": {
+   "bytes": 3985328,
+   "coded_bytes": 3985328,
+   "minified": false,
+   "tokens": 2551737,
+   "sha256": "5abd7c115c72e0801d1b0947f0d80f421c6097f233fd5b21272e98ecddae51e4",
+   "segments": 78,
+   "zipped": 663546,
+   "ratio": 6.006106584924029,
+   "roundtrip": true
+  },
+  "sample_mflix.movies.jsonl": {
+   "bytes": 3998449,
+   "coded_bytes": 3998449,
+   "minified": false,
+   "tokens": 1343764,
+   "sha256": "cbf35fa9ade91c094fc7d007afaea9dcc1c289739077ea58f51763dfa47860c0",
+   "segments": 42,
+   "zipped": 362739,
+   "ratio": 11.02293660179909,
+   "roundtrip": true
+  }
+ },
+ "batch": {
+  "inputs": 4,
+  "tokens": 6758731,
+  "segments": 210,
+  "zip_s": 83.55751514434814,
+  "unzip_s": 458.9713590145111,
+  "zip_tok_per_s": 80887.17081071746,
+  "unzip_tok_per_s": 14725.82301107445,
+  "zip_mfu": 0.09814419107468246,
+  "unzip_mfu": 0.017867530448219756,
+  "roundtrip": true
+ },
+ "engine_stats": {
+  "zip_gpu_s": 78.85156965255737,
+  "unzip_gpu_s": 457.78435468673706,
+  "unzip_steps": 38032,
+  "syncs": 2377,
+  "slots": 175,
+  "spec": 3,
+  "accepted_per_step": 0.6314,
+  "slot_steps": 4181118,
+  "head": false,
+  "spec_adapt": {
+   "chunks_per_D": {
+    "0": 92,
+    "1": 282,
+    "2": 1124,
+    "3": 879
+   },
+   "rate": {
+    "R8_D0": 500,
+    "R8_D1": 591,
+    "R8_D2": 574,
+    "R8_D3": 532,
+    "R16_D0": 3440,
+    "R16_D1": 3393,
+    "R16_D2": 3372,
+    "R16_D3": 3224,
+    "R32_D0": 4380,
+    "R32_D1": 5528,
+    "R32_D2": 4985,
+    "R32_D3": 4999,
+    "R64_D0": 6218,
+    "R64_D1": 8067,
+    "R64_D2": 8843,
+    "R64_D3": 8515,
+    "R128_D0": 8124,
+    "R128_D1": 9256,
+    "R128_D2": 9226,
+    "R128_D3": 9304,
+    "R175_D0": 8413,
+    "R175_D1": 9784,
+    "R175_D2": 10141,
+    "R175_D3": 9547
+   }
+  }
+ }
+}
