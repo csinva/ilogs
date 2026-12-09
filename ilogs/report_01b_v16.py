@@ -353,7 +353,11 @@ same parse and a marker token (id 151669, an embedding row with no tokenizer ent
 archive then feeds that marker as an uncoded input position at every hole (both sides know the holes from the copy list, so it costs
 no bits). In the same job, the marker raises the CLP ratio from 43.01 to 46.24 (+7.5%) and AgentTrove from 26.03 to 26.25 (+0.8%),
 at the same speed and with exact round trips; the trained model without the marker gains only 0.1-0.7%. AgentTrove is not in the
-fine-tuning mix; three of the six CLP sources are (cockroachdb, elasticsearch, spark), so a check on held-out logs is running; on plain held-out text (no holes) the probe&rsquo;s bits per
+fine-tuning mix; three of the six CLP sources are (cockroachdb, elasticsearch, spark). On held-out sets that share no 32-token
+window with any training source (19 MB of agent traces from 8 sources, 32 MB of system logs from 7), the GB archive gains 10.2%
+(agent) and 7.0% (logs) over per-input containers and the marker adds 0.2% and 1.4%, so v15.2 is 10.4% and 8.6% above v14.1
+(8.6% also without the three log sources that share templates with training data); the CLP gain was inflated by its trained
+sources and dense holes. On plain held-out text (no holes) the probe&rsquo;s bits per
 byte equal those of a control trained the same number of steps without holes.</p>"""
 
 
