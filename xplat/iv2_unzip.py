@@ -332,7 +332,7 @@ def main():
         mks, done = [], {}
         for i, (n, _, _) in jobs:
             s0 = done.get(i, 0); done[i] = s0 + n
-            m = mi[i]; mks.append(m[(m >= s0) & (m < s0 + n)] - s0)
+            mm = mi[i]; mks.append(mm[(mm >= s0) & (mm < s0 + n)] - s0)
     if metal is not None and a.spec >= 0:
         parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None)
     else:

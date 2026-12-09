@@ -1,0 +1,50 @@
+{
+"version": "ilogs-gpu-v14.1",
+"gb": "archive.ilgb",
+"set": "clp_logs",
+"mb": 24.0,
+"fp": "a07ca2d8d63732ca",
+"segment": 32768,
+"start": 151643,
+"bytes": 67980127,
+"archive_bytes": 1580632,
+"ratio": 43.0082,
+"flags": 1,
+"vmask": true,
+"zip_s": 237.42,
+"unzip_s": 695.45,
+"gpu_roundtrip": true,
+"inputs": 1,
+"stats": {
+"hoist_s": 1.4415955543518066,
+"tokenize_s": 38.1163547039032,
+"parse_s": 2.1155648231506348,
+"copies_s": 0.3414125442504883,
+"zip_gpu_s": 194.8927628993988,
+"unzip_gpu_s": 2.2855801582336426,
+"unzip_steps": 16,
+"syncs": 1,
+"slots": 175,
+"spec": 3,
+"accepted_per_step": 0.0,
+"slot_steps": 2,
+"head": false,
+"tokens": 29230049,
+"residual": 16560586,
+"copies": 118245,
+"copy_bytes": 447294,
+"inputs": 1,
+"present_ids": 4443,
+"mask_bytes": 3279,
+"markers": null
+},
+"gpu": "NVIDIA H100 80GB HBM3",
+"job": "2667246",
+"files": [
+{
+"name": "in00000",
+"coded_sha256": "f70246cb4d1600b53b976844c50eb272590d26a24267fabbb1605b58d4e648a4",
+"coded_bytes": 67980127
+}
+]
+}
