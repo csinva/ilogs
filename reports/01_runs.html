@@ -7,6 +7,7 @@ table.cmp .sub2{font-weight:400;color:var(--text-3)} table.cmp td.gain{color:var
 table.cmp tr.mean td{border-top:2px solid var(--text-3);font-weight:600} table.cmp th.gain{border-left:1px solid var(--border);text-align:right} table.cmp tr:not(.grp) th.lz{white-space:nowrap}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
 <h1>01. ilogs: compression ratio against time per GB</h1>
+<p class=box><b>Goal.</b> Minimize zip and unzip time <b>at the 1-GB size</b> while keeping a high compression ratio; every version is placed by its estimated time per GB and its ratio (<a href="#fig-1">Fig. 1</a>, <a href="#fig-2a">Fig. 2a</a>).</p>
 <p class=box><b>Summary.</b> On 1 GB of text and agent logs (Table 1&rsquo;s enwik8 and PairLogsLong), the best version,
 ilogs-gpu-v16.3 in its GB archive, reaches ratio 12.7 and takes about 57 min to zip and 5.0 h to unzip on one H100
 (<a href="#fig-2a">Fig. 2a</a>; <a href="#fig-1">Fig. 1</a> shows the same archive without the per-archive gains, 12.6). Against a plain LLM coder (ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, ratio 11.4, 1.2 h zip and

@@ -103,8 +103,9 @@ version back to v1 is defined in <code>ilogs/versions.py</code> with a comment s
 <li><b>Speed of the best version</b> on Table 1&rsquo;s text (enwik8 and PairLogsLong), per GB on one H100: about 57 min zip and
 5.0 h unzip (<a href="#fig-2a">Fig. 2a</a> stars, <a href="#tab-1-gb">Table 1b</a>). Exact round trips on the H100 and,
 for the integer versions, on a MacBook (report 03).</li>
-<li><b>The goal now (user, 2026-12-09):</b> zip and unzip 2x faster than the current best version at 1 GB and more, for a small
-ratio loss (a few percent, not 10%). Speed matters more than ratio. Target: about 28 min zip and 2.5 h unzip per GB.
+<li><b>The goal (user, 2026-12-09):</b> minimize zip and unzip time <b>at the 1-GB size</b> with a high ratio; next, 2x faster
+than the current best version for a small ratio loss (a few percent, not 10%). Speed matters more than ratio, but only at 1 GB:
+measure every change in a GB archive (<code>gb_archive_bench.py</code>, per-GB estimate) and report it as time per GB and ratio. Target: about 28 min zip and 2.5 h unzip per GB.
 Every lever is measured against a reference in the same job in <a href="#tab-1c">Table 1c</a>.</li>
 <li><b>What is known:</b> unzip is bound by reading the KV cache (17 ms per step at 32K with 175 slots, about half the H100&rsquo;s
 bandwidth); zip spends 63% of its GPU time in attention (profiles <code>data/benchmarks/results/v15_gb/prof_*.json</code>).
@@ -208,6 +209,9 @@ def page():
 #tab-jobs td,#tab-sessions td,#tab-jobs th,#tab-sessions th{{text-align:left;white-space:normal}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
 <h1>01b. ilogs: plan, handoff and result tables</h1>
+<p class=box><b>Goal.</b> Minimize zip and unzip time <b>at the 1-GB size</b> while keeping a high compression ratio: every
+experiment is judged by its time per GB and ratio on GB archives (one archive and one header per GB, fixed costs counted once per GB),
+not by results on 1 MB or smaller inputs.</p>
 <p class=box><b>Summary.</b> The best version, ilogs-gpu-v16.3, takes about 57 min to zip and 5.0 h to unzip 1 GB of text on one
 H100 (<a href="#tab-1-gb">Table 1b</a>); the goal is 2x faster at a small ratio loss, with every lever measured against a
 reference in the same job (<a href="#tab-1c">Table 1c</a>). <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
