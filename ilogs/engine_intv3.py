@@ -224,7 +224,7 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
         vm = tl.load(VM + rn, mask=rn < N, other=0)
         y = tl.where(vm[None, :] != 0, y, -(1 << 30))
     ok = (rm[:, None] < M) & cv[None, :]
-    tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=ok)
+    tl.store(OUT + rm[:, None].to(tl.int64) * N + rn[None, :], y.to(tl.int32), mask=ok)  # rows x V passes 2^31 at 16K rows
     if WMAX:
         ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
         tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
