@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # v15 splice damage (data/benchmarks/splice_damage.py): bits after GB-dedup holes on heldout_agent / heldout_syslog at S 8K / 32K.
-# Submit from the repo root: MODEL=<merged dir> NAME=<tag> MARKER=A|B sbatch --job-name=il02-v15-dmg-<tag> reports/slurm_scripts/il02_v15_splice_damage.sbatch
+# Submit from the repo root: MODEL=<merged dir> NAME=<tag> MARKER=A|B [EXTRA="--tail 16"] sbatch --job-name=il02-v15-dmg-<tag> reports/slurm_scripts/il02_v15_splice_damage.sbatch
 #SBATCH --partition=P4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:1
@@ -14,5 +14,5 @@ LC=/data/chandan.singh/misc/ilogs; PY=$LC/.venv/bin/python
 export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton/job_$SLURM_JOB_ID TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor/job_$SLURM_JOB_ID \
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True TORCHINDUCTOR_COMPILE_THREADS=1
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
-$PY data/benchmarks/splice_damage.py --model $MODEL --name $NAME --marker ${MARKER:-A} 2>&1 | grep -vE "Token indices|Warning|warn|^\s+from|cutlass" | tail -20
+$PY data/benchmarks/splice_damage.py --model $MODEL --name $NAME --marker ${MARKER:-A} ${EXTRA:-} 2>&1 | grep -vE "Token indices|Warning|warn|^\s+from|cutlass" | tail -20
 echo "end $(TZ=America/New_York date)"

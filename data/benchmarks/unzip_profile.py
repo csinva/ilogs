@@ -13,10 +13,15 @@ from ilogs import versions  # noqa: E402
 from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 part, sz, seg = sys.argv[1], sys.argv[2], int(sys.argv[3])
-MODEL = "/data20/chandan.singh/runs/lp03_ft/v14_p1_v12"
-INT = "/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors"
+import os  # noqa: E402
+VER = os.environ.get("PROF_VERSION")  # e.g. ilogs-gpu-v15.3: that version's model and coder; default v13's coder on the int-v3 probe
+if VER:
+    V = versions.VERSIONS[VER]; MODEL = V["model"]; CO = dict(V["coder"], segment=seg)
+else:
+    MODEL = "/data20/chandan.singh/runs/lp03_ft/v14_p1_v12"
+    CO = dict(versions.VERSIONS["ilogs-gpu-v13"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-probe/model.safetensors", segment=seg)
 x = [minify_exact(t)[0].decode() for t in inputs(part, sz).values()]
-c = EngineCoder(MODEL, **dict(versions.VERSIONS["ilogs-gpu-v13"]["coder"], int_model=INT, segment=seg))
+c = EngineCoder(MODEL, **CO)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 b = c.compress_many(x)
 torch.cuda.synchronize(); t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); plain = time.time() - t
@@ -44,4 +49,4 @@ print(json.dumps({k: v for k, v in res.items() if k != "kernels"}, indent=0))
 for k, v in top[:25]:
     print(f"{v[0]:8.2f} s {100 * v[0] / gpu:5.1f}% {v[1]:8d}  {k}")
 out = ROOT / "data/benchmarks/results/v17_engine"; out.mkdir(parents=True, exist_ok=True)
-json.dump(res, open(out / f"profile_{part}_{seg}.json", "w"), indent=1)
+json.dump(res, open(out / f"profile_{part}_{seg}{('_' + VER) if VER else ''}.json", "w"), indent=1)

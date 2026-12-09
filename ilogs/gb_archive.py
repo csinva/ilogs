@@ -18,6 +18,7 @@ varint len(body) | body = the coder's single-input container without its 12-byte
 
     blob = compress_archive(coder, texts); texts == decompress_archive(coder, blob)
 """
+import os
 import time
 
 import numpy as np
@@ -98,8 +99,9 @@ def _set_mask(coder, present):
     return True
 
 
-VMASK_MAX_FRAC = 0.10  # mask only chunks that use at most this share of the vocabulary (CLP logs: 3%, +1.7%)
-VMASK_MIN_TOKENS = 4_000_000  # about 16 MB: the bitmap (3-5 KB after LZMA) cost 5.6% of a 2 MB archive and gains about 1%
+# encoder-side rule for writing the vocabulary bitmap (the decoder only reads the flag): ILOGS_VMASK_MAX_FRAC / _MIN_TOKENS override
+VMASK_MAX_FRAC = float(os.environ.get("ILOGS_VMASK_MAX_FRAC", 0.10))  # mask chunks using at most this share of the ids (CLP: 3%)
+VMASK_MIN_TOKENS = int(os.environ.get("ILOGS_VMASK_MIN_TOKENS", 4_000_000))  # the bitmap (3-19 KB) must be small next to the archive
 
 
 def _keep_from(copies, total):
@@ -122,7 +124,8 @@ def markers(keep, offs):
     return out
 
 
-def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None):
+def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
+                     vmask_min_tokens=None, vmask_max_frac=None):
     st = {}
     t = time.time()
     flags = None
@@ -149,11 +152,13 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     cb = dedup_mod.encode_copies_cols(copies)
     st["copies_s"] = time.time() - t
     present = None
-    if vmask and hasattr(coder.eng, "head_logits") and len(G) >= VMASK_MIN_TOKENS:
+    vmin = VMASK_MIN_TOKENS if vmask_min_tokens is None else vmask_min_tokens  # per version (ilogs/versions.py archive=...)
+    vfrac = VMASK_MAX_FRAC if vmask_max_frac is None else vmask_max_frac
+    if vmask and hasattr(coder.eng, "head_logits") and len(G) >= vmin:
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep]] = True
-    if present is not None and present.sum() > VMASK_MAX_FRAC * len(present):
-        present = None  # agent traces use 22-26% of the ids: the bitmap cost more than it gained (SWE-smith 64 MB -0.37%)
+    if present is not None and present.sum() > vfrac * len(present):
+        present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
     mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
     mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup
