@@ -147,7 +147,13 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     from .finetune import archive_gains as AG
     if getattr(coder, "_gtuner", None) is None:
         coder._gtuner = AG.Tuner(coder.int_model)
-    d, info = coder._gtuner.tune(list(sample_texts or texts), sample_bytes=sample_bytes, epochs=epochs, lr=lr, seed=seed)
+    src = list(sample_texts or texts)
+    nb = [len(t.encode()) for t in src]
+    if sample_bytes and sum(nb) > sample_bytes:  # spread the sample over the whole chunk (every source), not its first MBs
+        k = max(1, int(sum(nb) // sample_bytes))
+        pick = [i for o in range(k) for i in range(o, len(src), k)]  # strided passes; the first passes span the chunk
+        src = [src[i] for i in pick]
+    d, info = coder._gtuner.tune(src, sample_bytes=sample_bytes, epochs=epochs, lr=lr, seed=seed)
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 

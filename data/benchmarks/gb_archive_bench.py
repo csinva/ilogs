@@ -47,7 +47,7 @@ c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
 XTUNE = None
 if os.environ.get("GB_GSPLIT") == "1":  # v16 out-of-sample: gains tuned on the first half of the files, every arm on the second half
-    XTUNE, x = x[:len(x) // 2], x[len(x) // 2:]
+    XTUNE, x = x[0::2], x[1::2]  # alternate files: tune and test halves share sources, as a sample spread over one chunk
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 LOAD_S = time.time() - _t0  # model load + int file + first graphs: paid once per process, i.e. once per GB archive
