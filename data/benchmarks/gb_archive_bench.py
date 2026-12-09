@@ -39,6 +39,7 @@ arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac")}  # the version's mask rule
+VGAINS = V.get("archive", {}).get("gains")  # v16: the version's per-archive gains (an arm's /gN overrides the sample size)
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)
 _t0 = time.time()
 c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"int_model": os.environ["GB_INT"]} if os.environ.get("GB_INT") else {}),
@@ -87,7 +88,8 @@ if "--no-base" not in sys.argv:
         r["quarter"] = quarter(c.compress_many, c.decompress_many)
     emit(r)
 for mf, mn, thr, mask, kl, mk, g in arms:
-    GA = dict(gains=dict(sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", 1)), sample_texts=XTUNE)) if g else {}
+    GA = dict(gains=dict(sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", 1)), sample_texts=XTUNE)) if g else \
+        (dict(gains=dict(VGAINS, sample_texts=XTUNE)) if VGAINS and mask else {})  # /m0 arms: neither mask nor gains (v15.4 base)
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t

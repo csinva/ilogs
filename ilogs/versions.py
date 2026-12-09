@@ -242,6 +242,18 @@ VERSIONS = {
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v16: v15.4 + per-archive norm gains (ilogs/finetune/archive_gains.py, ilogs-finetune 2026-12-09): at zip time the 81 norm-gain
+    # tensors (47K values) are tuned for 1 epoch on a 16 MB sample spread over the chunk (strided files), quantized to the int
+    # file's G tensors and stored as LZMA'd int deltas in the archive header (flag bit 2, archive version 3; 33-54 KB); both
+    # sides add them in place before coding. Held-out, alternate files, int-exact: mixed syslog -5.2% bits (8 MB sample; 6 of 7
+    # sources -5 to -6%), single-source syslog -7 to -11%, agent -0.9%. Tuning: 5-11 GPU-s per sample MB (2-3 min per GB).
+    "ilogs-gpu-v16": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1)),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v15.4-l14a: v15.4-l14 with l14a (14 layers, agent-heavy heal from v15b, 5,000 steps; int sha 1f785d68). Held-out GB stream
     # bpb at 32K vs v14.1 + marker: agent +3.6%, syslog +0.9% (l14s about 1 point worse on both; ilogs-finetune 2026-12-09).
     "ilogs-gpu-v15.4-l14a": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
