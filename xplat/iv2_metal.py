@@ -13,6 +13,7 @@ floor (fshr), every division is of a non-negative by a positive number (divp: fl
 """
 import json
 import os
+import time
 import sys
 
 import numpy as np
@@ -2309,6 +2310,7 @@ GORD = int(os.environ.get("IV_GORD", "1"))             # split-K launch order: r
 F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
 K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
+PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off
 ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf, s1g, s2g, ring, gemm
 MMA_PV = int(os.environ.get("IV_MMA", "2"))          # P.V: 0 = scalar 4-byte loads, 1 = matrix units (split-K, fp32 tiles of 6-bit P halves), 2 = wide (16-byte V loads, both heads per thread; default)
 V4_PROTO = int(os.environ.get("IV_V4", "0"))         # V4 PROTOTYPE for timing (global layers' V in 4 bits; no spec, not exact)
@@ -2505,6 +2507,7 @@ class IV2Metal:
         """Xh fp32 [B, 1024] (head input), key int64 [B] (b* for mode 0, the token for mode 1) -> int64 [B, 3]
         (symbol, cdf(s), cdf(s + 1)) by one fused kernel per row after the fp32 head matmul. Xh None and rows int64 [n]:
         rows of the previous call's head output (no new matmul); key then has n entries."""
+        self._pm("host_between")
         m = self.m
         if Xh is not None:
             B = Xh.shape[0]
@@ -2531,6 +2534,7 @@ class IV2Metal:
                            prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None)), self.dev),
                            sel, self._hrs, self._hrs0, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
+        self._pm("head_cdf")
         return out
 
     def _head16(self, Xh, B):
@@ -2596,11 +2600,23 @@ class IV2Metal:
         return RCache(slots, S, self.m.win, self.dev, E, k4=getattr(self.m, "k4", False), v4=V4_PROTO, hks=getattr(self.m, "hks", None))
 
     @torch.no_grad()
+    def _pm(self, key):
+        """Profiling mark (IV_PROF): GPU time since the previous mark of this step, summed into self.prof[key]."""
+        if getattr(self, "_pon", False):
+            torch.mps.synchronize(); t = time.perf_counter()
+            self.prof[key] = self.prof.get(key, 0.0) + t - self._pt; self._pt = t
+
     def step_rows(self, tok, rslot, rpos, cache):
         """Rows mode: tok, rslot, rpos int64 [R] (token, cache slot, position of each row) -> head input Xh fp32 [R, 1024].
         A slot's rows of one step must have distinct positions; positions below them must be in the cache already."""
         m, dev, L = self.m, self.dev, lib()
         R = tok.shape[0]
+        self._pstep = getattr(self, "_pstep", -1) + 1
+        self._pon = PROF > 0 and self._pstep % PROF == 0
+        if self._pon:
+            if not hasattr(self, "prof"): self.prof = {}
+            torch.mps.synchronize(); self._pt = time.perf_counter()
+            self.prof["steps"] = self.prof.get("steps", 0) + 1; self.prof["rows"] = self.prof.get("rows", 0) + R
         self._pmax = int(rpos.max())                    # host tensor: no sync
         self._groups = None
         if GROUP and R > 1:                              # runs of rows on one slot (at most 4, consecutive positions)
@@ -2633,13 +2649,16 @@ class IV2Metal:
         for l, p in enumerate(m.layers):
             hk = cache.hk[l]
             L = L8 if hk == 8 else lib(hk)                 # the layer's key / value heads (SRC NKV); norms / GEMMs: any library
+            self._pm("embed_norm" if l == 0 else "res_norm")
             acc, kc = self._gemm(p["qkv"], X, R, "aqkv")
+            self._pm("gemm_qkv")
             ns, ring, w = cache.n[l], int(cache.ring[l]), m.win[l]
             L.qkv_post_r(acc, rs, rs0, p["qkv"].m, p["qkv"].sh, p["Gq"], p["Gk"], m.cos, m.sin, Q, cache.K[l], cache.V[l],
                          cache.kpos[l], rslot, rpos,
                          prm((kc, R, ring, w[1] if ring else 0, cache.Wr[l], ns, p["mq"], p["shq"], p["mk"], p["shk"],
                               int(cache.k4[l]), int(cache.v4[l])), dev), cache.M[l], cache.Ek[l], cache.Mv[l],
                          threads=R * (16 + 2 * hk) * 128, group_size=128)
+            self._pm("qkv_post")
             S = self._buf("Sr", (R, 8, 2, ns), torch.int32)
             pmax = self._pmax                                   # an upper bound on the rows' positions (host side)
             nk = ns if ring else min(pmax + 1, ns)
@@ -2678,17 +2697,24 @@ class IV2Metal:
                           threads=R * 8 * C * 256, group_size=256)
                 if grp is None and ABL != "s2": (L.attn_s2x if ABL == "pv" else L.attn_s2m if MMA_PV == 1 and not cache.v4[l] else L.attn_s2v if MMA_PV == 2 and not cache.v4[l] else L.attn_s2)(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * 8 * C * 256, group_size=256)
                 L.attn_s3(Ap, Lp, O, pr, p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
+            self._pm(("attn_ring" if ring else "attn_global") + ("_1" if C == 1 else "_split"))
             if not fa[0]:
                 L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
+            self._pm("req8")
             acc, kc = self._gemm(p["o"], A, R, "ao")
+            self._pm("gemm_o")
             Xn, Xn16 = self._x("Xn", (R, 1024))
             L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 2 if st(p)[1] else 0, *(p["n2"] if st(p)[1] else (0, 0))), dev), Xn16,
                         threads=R * 256, group_size=256)
+            self._pm("res_norm")
             acc, kc = self._gemm(p["gu"], Xn, R, "agu")
+            self._pm("gemm_gu")
             D, D16 = self._x("D8", (R, 3072))
             L.gu_silu(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, h, D, rs, rs0, prm((kc, R, st(p)[3], p.get("sd", 0)), dev), D16,
                       threads=R * 256, group_size=256)
+            self._pm("gu_silu")
             acc, kc = self._gemm(p["down"], D, R, "adown")
+            self._pm("gemm_down")
             last = l == self.L - 1
             nxt, nxt16 = (Xh, Xh16) if last else self._x("Xq", (R, 1024))
             if last:   # the head's input: int-v2 l2n (mode 1); int-v3 norm8 with Gf (mode 0, rs / rs0 kept for the head)
@@ -2699,6 +2725,7 @@ class IV2Metal:
             L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
                         prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
             X = nxt
+        self._pm("res_norm")
         self._hrs, self._hrs0 = rs, rs0
         return Xh
 

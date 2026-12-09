@@ -135,6 +135,9 @@ class IntV2M:
                                         mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4]))
         w = self.meta.get("window") or None
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(len(self.layers))]
+        ws = self.meta.get("windows")             # per-layer windows (intv3_ref: W per layer, 0 = global; lo8_512 etc.)
+        if ws:
+            self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
         self.L = len(self.layers)
 
     def new_cache(self, B, S, ring=False):

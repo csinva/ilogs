@@ -1,0 +1,5 @@
+load 1.1 s, device cpu, vocab 151669, q8 True, static 20 sites
+short prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (2.0 s)
+long prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (21.1 s)
+long steps (rings): {'logits': True, 'bounds': True} (86.4 s)
+IV3_VECTOR_OK

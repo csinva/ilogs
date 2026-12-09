@@ -271,7 +271,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
                         tokens_per_step=round(tok_total / max(steps, 1), 2), s=round(time.time() - t0, 2),
                         kv_mb_per_slot=round(c.bytes_per_slot() / 1e6, 1), adapt=adapt, gpu_calls_s=round(tg, 2),
-                        host_s=round(time.time() - t0 - tg, 2), trace=trace, first_step_s=round(first_step_s or 0, 3),
+                        host_s=round(time.time() - t0 - tg, 2), trace=trace,
+                        prof={k: (round(v, 3) if isinstance(v, float) else v) for k, v in getattr(e, "prof", {}).items()} or None, first_step_s=round(first_step_s or 0, 3),
                         steady_s=round(qe[0], 2) if qe else None, steady_tokens=qe[1] if qe else None, steady_steps=qe[2] if qe else None,
                         drain_s=round(time.time() - t0 - qe[0], 2) if qe else None, drain_tokens=tok_total - qe[1] if qe else None))
     return out
