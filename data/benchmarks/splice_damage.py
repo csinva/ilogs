@@ -56,7 +56,36 @@ def bits_of(model, stream, S, eos, skip=None):
     return out
 
 
+def table(rows):
+    """rows: [(label, damage tag, marker, heldout name)] -> summary.json and printed lines: extra bits at distances 1, 2, 3-4,
+    5-8, 9-16 (token means), extra bits per hole within the first 16 and in total, held-out bpb_copies."""
+    hd = ROOT / "data/agent_logs/results/heldout"
+    out = []
+    for label, tag, mk, hname in rows:
+        d = json.loads((OUT / f"damage_{tag}_{mk}.json").read_text())
+        h = json.loads((hd / f"{hname}.json").read_text())["sets"] if (hd / f"{hname}.json").exists() else {}
+        for name in SETS:
+            for S, r in d["sets"][name].items():
+                by = r["by_distance"]
+
+                def mean(ks):
+                    t = sum(by[k]["tokens"] for k in ks)
+                    return round(sum(by[k]["tokens"] * by[k]["extra_per_token"] for k in ks) / t, 3)
+                out.append(dict(model=label, marker=mk, set=name, S=int(S), holes=r["holes"],
+                                d1=mean(["1"]), d2=mean(["2"]), d3_4=mean(["3", "4"]), d5_8=mean([str(k) for k in range(5, 9)]),
+                                d9_16=mean([str(k) for k in range(9, 17)]), per_hole_first16=r["extra_bits_per_hole_first16"],
+                                per_hole_total=r["extra_bits_per_hole"], bpb_orig=r["bpb_orig"], bpb_gb_llm=r["bpb_gb_llm"],
+                                heldout_bpb_copies={k: v["bpb_copies"] for k, v in h.items() if "bpb_copies" in v}))
+    (OUT / "summary.json").write_text(json.dumps(out, indent=1) + "\n")
+    for o in out:
+        print({k: v for k, v in o.items() if k != "heldout_bpb_copies"})
+
+
 def main():
+    if sys.argv[1:2] == ["--table"]:  # --table: the summary of the probe round (models of il02_v15_splice_probe.sh)
+        return table([("v14.1", "v141", "A", "v141_ref"), ("v14.1", "v141", "B", "v141_ref"), ("probe none", "splicenone", "A", "splice_none"),
+                      ("probe none", "splicenone", "B", "splice_none"), ("probe A", "spliceA", "A", "splice_A"), ("probe A", "spliceA", "B", "splice_A"),
+                      ("probe B", "spliceB", "A", "splice_B"), ("probe B", "spliceB", "B", "splice_B")])
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--name", required=True)
