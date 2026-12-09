@@ -148,8 +148,9 @@ the draft head on it, at 16K segments. Expected together: about 2-2.5x unzip ove
 <ul>
 <li><b>Environment:</b> <code>.venv/bin/python</code> (uv; venv on /data20). /data is nearly full: models, runs and caches go to
 <code>/data20/chandan.singh</code>; Hugging Face cache <code>HF_HOME=/data20/chandan.singh/cache/hf</code>.</li>
-<li><b>Jobs:</b> one GPU per job, many jobs at once, P4 (never above P2), ask the user before more than 1 node or about 4
-node-hours. Template: <pre class=prompt style="white-space:pre-wrap">{SLURM}</pre></li>
+<li><b>Jobs:</b> every benchmark point is measured on one GPU (a one-GPU job, or one of several one-GPU runs packed on a node);
+never split a benchmark point across GPUs. Training, heals and other optimization jobs may use a whole node. P4 by default
+(never above P2); ask the user before more than 1 node or about 4 node-hours. One-GPU template: <pre class=prompt style="white-space:pre-wrap">{SLURM}</pre></li>
 <li><b>GB archive benchmark</b> (all results since v15): <code>.venv/bin/python data/benchmarks/gb_archive_bench.py SET MB ARM [ARM ...] --no-base</code>,
 one JSON line per arm appended to <code>data/benchmarks/results/v15_gb/bench.jsonl</code> (ratio, zip and unzip seconds, GPU
 seconds, steady unzip rate, sha256, round trip). SET: <code>heldout_agent</code>, <code>heldout_syslog</code>,
@@ -217,9 +218,10 @@ def page():
 #tab-jobs td,#tab-sessions td,#tab-jobs th,#tab-sessions th{{text-align:left;white-space:normal}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
 <h1>01b. ilogs: plan, handoff and result tables</h1>
-<p class=box><b>Goal.</b> Minimize zip and unzip time <b>at the 1-GB size</b> while keeping a high compression ratio: every
-experiment is judged by its time per GB and ratio on GB archives (one archive and one header per GB, fixed costs counted once per GB),
-not by results on 1 MB or smaller inputs.</p>
+<p class=box><b>Goal.</b> Minimize zip and unzip time <b>at the 1-GB size, on one GPU,</b> while keeping a high compression ratio:
+every experiment is judged by its time per GB and ratio on GB archives (one archive and one header per GB, fixed costs counted once
+per GB), not by results on 1 MB or smaller inputs. Every benchmark point comes from a single GPU, as if one GPU were our user&rsquo;s
+constraint, so all results are comparable; training and other optimization jobs may use more.</p>
 <p class=box><b>Summary.</b> The best version, ilogs-gpu-v16.3, takes about 57 min to zip and 5.0 h to unzip 1 GB of text on one
 H100 (<a href="#tab-1-gb">Table 1b</a>); the goal is 2x faster at a small ratio loss, with every lever measured against a
 reference in the same job (<a href="#tab-1c">Table 1c</a>). <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
