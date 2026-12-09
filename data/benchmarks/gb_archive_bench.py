@@ -2,7 +2,7 @@
 (data/benchmarks/gb_header_probe.py) zipped and unzipped by ilogs-gpu-v14.1's coder, once as per-input containers (dedup
 inside each input, today) and once as one archive with copies over the whole chunk (m_far / m_near from argv). Ratio = input
 bytes / output bytes; zip and unzip seconds (model load excluded, one run); round trip. Appends one JSON line per arm to
-data/benchmarks/results/v15_gb/bench.jsonl. Run: .venv/bin/python data/benchmarks/gb_archive_bench.py SET MB [m_far m_near ...] [--no-base]"""
+data/benchmarks/results/v15_gb/bench.jsonl. Run: .venv/bin/python data/benchmarks/gb_archive_bench.py SET MB [m_far/m_near[/bits] ...] [--no-base]"""
 import hashlib, json, os, sys, time
 from pathlib import Path
 import torch
@@ -14,7 +14,11 @@ from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 gset, mb = args[0], float(args[1])
-arms = [(int(args[k]), int(args[k + 1])) for k in range(2, len(args), 2)] or [(64, 192)]
+if any("/" in a for a in args[2:]):  # m_far/m_near[/select bits] per arm
+    arms = [tuple(int(v) for v in a.split("/")) for a in args[2:]]
+else:  # older form: m_far m_near pairs
+    arms = [(int(args[k]), int(args[k + 1])) for k in range(2, len(args), 2)]
+arms = arms or [(64, 192)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 c = EngineCoder(V["model"], **V["coder"])
@@ -34,9 +38,10 @@ if "--no-base" not in sys.argv:
     torch.cuda.synchronize(); t = time.time(); b = c.compress_many(x); torch.cuda.synchronize(); z = time.time() - t
     t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); u = time.time() - t
     emit(dict(arm="per-input", ratio=nb / sum(map(len, b)), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=sum(map(len, b))))
-for mf, mn in arms:
-    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn); torch.cuda.synchronize(); z = time.time() - t
+for arm in arms:
+    mf, mn = arm[:2]; thr = arm[2] if len(arm) > 2 else None
+    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
-    emit(dict(arm=f"gb{mf}/{mn}", ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))}))

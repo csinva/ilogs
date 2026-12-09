@@ -54,7 +54,32 @@ def expand(res, copies, total):
     return out
 
 
-def compress_archive(coder, texts, m_far=64, m_near=192):
+def token_bits(coder, G, offs):
+    """Bits the coder spends on each token of G (float64 [n]) when every input is coded whole (no dedup): log2(2^30 / width)
+    of each token's integer CDF interval from the zip pass (coder._zip_bounds), segments of coder.segment tokens per input."""
+    segs, where = [], []
+    for k in range(len(offs) - 1):
+        for a in range(int(offs[k]), int(offs[k + 1]), coder.segment):
+            b = min(a + coder.segment, int(offs[k + 1]))
+            segs.append(G[a:b].tolist()); where.append(a)
+    lohi = coder._zip_bounds(segs)
+    bits = np.zeros(len(G), dtype=np.float64)
+    for a, (lo, hi) in zip(where, lohi):
+        bits[a:a + len(lo)] = 30.0 - np.log2(np.maximum(np.asarray(hi, dtype=np.float64) - np.asarray(lo, dtype=np.float64), 1.0))
+    return bits
+
+
+def select_by_bits(copies, bits, thr):
+    """Keep a copy iff the coder would spend more than thr bits on its target tokens (the splice damage plus the copy-list
+    cost a hole adds, about 36-52 bits; report 01b Table 57): zip-only, unzip is unchanged."""
+    if not len(copies):
+        return copies
+    cs = np.concatenate([[0.0], np.cumsum(bits)])
+    i, L = copies[:, 0], copies[:, 2]
+    return copies[(cs[i + L] - cs[i]) > thr]
+
+
+def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None):
     st = {}
     t = time.time()
     flags = None
@@ -70,6 +95,13 @@ def compress_archive(coder, texts, m_far=64, m_near=192):
     del ids
     keep, copies = parse(G, coder.segment, m_far, m_near)
     st["parse_s"] = time.time() - t; t = time.time()
+    if select_thr is not None:  # v15.1: pass 1 codes everything to get each token's bits, then keeps the copies worth a hole
+        bits = token_bits(coder, G, offs)
+        st["candidates"] = int(len(copies)); st["bits_pass_s"] = time.time() - t; t = time.time()
+        copies = select_by_bits(copies, bits, select_thr)
+        keep = np.ones(len(G), dtype=bool)
+        for i, j, L in copies.tolist():
+            keep[i:i + L] = False
     res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]].tolist() for k in range(len(counts))]
     cb = dedup_mod.encode_copies_cols(copies)
     st["copies_s"] = time.time() - t
