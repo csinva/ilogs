@@ -2262,6 +2262,7 @@ SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention abov
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
 GF32 = int(os.environ.get("IV_GF32", "0"))             # grouped attention on fp32 FMAs (exact: sums < 2^24 per flush)
+GRING = int(os.environ.get("IV_GRING", "0"))           # ring layers with draft rows: grouped kernels over >= GRING key chunks (0: per row)
 SPARSE = int(os.environ.get("IV_SPARSE", "1"))         # s2g: P.V over the keys with a nonzero P only (exact)
 P32 = int(os.environ.get("IV_P32", "0"))               # grouped s2: integer exp weights in 32 bits (same integers)
 GROUP = int(os.environ.get("IV_GROUP", "1"))           # grouped split-K attention: a slot's verify rows share one threadgroup
@@ -2577,6 +2578,8 @@ class IV2Metal:
                 C = min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
             else:                     # short or ring: split only to fill the GPU (about SPLIT_TG threadgroups), >= 256 keys a block
                 C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * 8)), SPLIT_MAX))
+            if GRING and ring and GROUP and self._groups is not None:
+                C = max(C, GRING)     # ring layers with draft rows: the grouped kernels (the window read once per slot)
             k4l = int(cache.k4[l]) * (2 if K4P else 1) or (3 if F32 else 0)   # 1 K4, 2 packed K4 scores, 3 K8 with fp32 FMAs
             A, A16 = self._x("A8", (R, 2048))
             fa = (int(st(p)[2]) * FUSE_A, p.get("sa", 0))    # static a-site: the attention kernel writes A8 (no req8_rows)
