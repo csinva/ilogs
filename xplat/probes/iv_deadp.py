@@ -12,6 +12,7 @@ path, tokp = sys.argv[1], sys.argv[2]
 dev = sys.argv[3] if len(sys.argv) > 3 else "cuda"
 T = 32768
 TARGETS = {4096, 8192, 16384, 32768}
+WIN = int(__import__("os").environ.get("DEADP_WIN", "0"))   # 1: the windowed layers instead of the global ones
 from tokenizers import Tokenizer
 sys.path.insert(0, "/data/chandan.singh/misc/ilogs/data/benchmarks")
 import gb_header_probe as G
@@ -34,7 +35,17 @@ def attention(Q, cache, l, pos0, SH, win, chunk=256):
 
 
 def spv(s, vis, Vv, n, SH):
-    if cur["win"] is None and n in TARGETS and vis is not None:
+    if WIN and cur["win"] is not None and n in TARGETS and vis is not None:   # windowed layer: share of visible keys with P == 0
+        mx = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
+        dd = m._shift(mx - torch.where(vis, s, mx), SH)
+        z = ((dd >> 6) >= 12) & vis
+        B, HK, R, _ = z.shape; Tc = R // 2
+        zz = z.reshape(B, HK, 2, Tc, -1)[:, :, :, -64:]; vv = vis.reshape(1, 1, 2, Tc, -1)[:, :, :, -64:].expand_as(zz)
+        alive4 = (vv & ~zz).any(2).reshape(B, HK, 16, 4, -1).any(3)                      # alive for 4 rows x 2 heads
+        vis4 = vv.any(2).reshape(B, HK, 16, 4, -1).any(3)
+        r = dict(layer=cur["l"], n=n, win=True, key_zero=float(zz.sum() / vv.sum()), key_alive_rows4=float(alive4.sum() / vis4.sum()))
+        res.append(r); print(json.dumps(r), file=sys.stderr, flush=True)
+    if cur["win"] is None and n in TARGETS and vis is not None and not WIN:
         C1, C2, C3 = POLY
         mx = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
         dd = m._shift(mx - torch.where(vis, s, mx), SH)

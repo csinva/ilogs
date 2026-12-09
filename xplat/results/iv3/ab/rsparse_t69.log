@@ -1,0 +1,37 @@
+== RSPARSE v3 final rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+== RSPARSE v15b rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+== RSPARSE v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 6.0 s)
+== RSPARSE k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 52.7 s)
+== E=1 B=96 P=1028 RSPARSE=0
+96 {'ms': 16.68, 'tok_s': 5755.6, 'rows_s': 5755.6}
+== E=1 B=96 P=1028 RSPARSE=1
+96 {'ms': 15.83, 'tok_s': 6065.6, 'rows_s': 6065.6}
+== E=1 B=96 P=1028 RSPARSE=0
+96 {'ms': 16.67, 'tok_s': 5760.3, 'rows_s': 5760.3}
+== E=1 B=96 P=1028 RSPARSE=1
+96 {'ms': 15.9, 'tok_s': 6039.3, 'rows_s': 6039.3}
+== E=4 B=96 P=1028 RSPARSE=0
+96 {'ms': 39.23, 'tok_s': 2447.0, 'rows_s': 9787.9}
+== E=4 B=96 P=1028 RSPARSE=1
+96 {'ms': 37.58, 'tok_s': 2554.3, 'rows_s': 10217.1}
+== E=4 B=96 P=1028 RSPARSE=0
+96 {'ms': 39.26, 'tok_s': 2445.3, 'rows_s': 9781.4}
+== E=4 B=96 P=1028 RSPARSE=1
+96 {'ms': 37.51, 'tok_s': 2559.3, 'rows_s': 10237.3}
+== at64 4 files RSPARSE=0 Wed Dec  9 07:22:50 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 518.0, 'tokens_per_s': 1628.6, 'path': 'metal', 'selfcheck_s': 0.38382577896118164, 'load_s': 0.88, 'selfcheck_pct': 0
+IV2_UNZIP_ALL_OK
+== at64 4 files RSPARSE=1 Wed Dec  9 07:31:30 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 510.52, 'tokens_per_s': 1652.4, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.51, 'selfcheck_pct': None, 'batches':
+IV2_UNZIP_ALL_OK
+== at64 4 files RSPARSE=0 Wed Dec  9 07:40:02 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 553.79, 'tokens_per_s': 1523.3, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.51, 'selfcheck_pct': None, 'batches':
+IV2_UNZIP_ALL_OK
+== at64 4 files RSPARSE=1 Wed Dec  9 07:49:18 EST 2026
+{'files': 4, 'coded_tokens': 843595, 's': 554.36, 'tokens_per_s': 1521.7, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.51, 'selfcheck_pct': None, 'batches':
+IV2_UNZIP_ALL_OK
+T69_DONE Wed Dec 9 07:58:34 EST 2026

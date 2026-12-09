@@ -774,10 +774,14 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     long4 h0 = long4(0), h1 = long4(0);
     const int kph = (int)ln >> 3, cg = (int)ln & 7;
     const int g = tid >> 7, dcol = tid & 127;
+    const bool SPK = prm[13] != 0 && prm[9] != 3;        // P.V over the pass's keys with a nonzero P only (exact)
+    threadgroup ushort kl[1024];
+    threadgroup uint kc[8];
     const int pg = tid >> 7, cq = (tid >> 2) & 31, kq = tid & 3;
     for (long k0 = 0; k0 < n; k0 += 1024) {
         const long nb = lmin(1024L, n - k0);
         threadgroup_barrier(mem_flags::mem_threadgroup | mem_flags::mem_device);
+        uint am = 0;                                         // bit i: key tid + 256 i has a nonzero P (either head)
         for (long k = tid; k < nb; k += 256) {
             for (int gg = 0; gg < 2; gg++) {
                 const int sv = Sr[gg * nslot + k0 + k];
@@ -791,9 +795,22 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
                 }
                 P[gg][k] = (ushort)p_;
                 if (gg) lsum1 += p_; else lsum0 += p_;
+                if (p_ != 0) am |= 1u << ((k - tid) >> 8);
             }
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
+        long kt = nb;
+        if (SPK) {
+            const uint cnt = popcount(am), pre = simd_prefix_exclusive_sum(cnt), tot = simd_sum(cnt);
+            if (ln == 0) kc[sg] = tot;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint off = 0, all = 0;
+            for (uint u = 0; u < 8; u++) { off += u < sg ? kc[u] : 0u; all += kc[u]; }
+            off += pre;
+            for (uint i = 0; i < 4; i++) if (am & (1u << i)) kl[off++] = (ushort)(tid + 256 * i);
+            kt = (long)all;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
         // lane = 8 kph + cg: columns 16 cg .. 16 cg + 15 of both heads, keys k = 4 sg + kph mod 32 (a simdgroup reads 4
         // whole V rows per step). int32 per chunk: |sum| <= 1024 * 4095 * 127 < 2^31.
         int4 a0[4] = {int4(0), int4(0), int4(0), int4(0)}, a1[4] = {int4(0), int4(0), int4(0), int4(0)};
@@ -808,7 +825,8 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
             }
             for (int i = 0; i < 4; i++) { a0[i] = int4(f0[i]); a1[i] = int4(f1[i]); }
         } else {
-        for (long k = 4 * sg + kph; k < nb; k += 32) {
+        for (long i = 4 * sg + kph; i < kt; i += 32) {
+                const long k = SPK ? (long)kl[i] : i;
                 const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
                 const int p0 = (int)P[0][k], p1 = (int)P[1][k];
                 const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y)), v2 = int4(as_type<char4>(w.z)), v3 = int4(as_type<char4>(w.w));
@@ -2263,6 +2281,7 @@ FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
 GF32 = int(os.environ.get("IV_GF32", "0"))             # grouped attention on fp32 FMAs (exact: sums < 2^24 per flush)
 GRING = int(os.environ.get("IV_GRING", "0"))           # ring layers with draft rows: grouped kernels over >= GRING key chunks (0: per row)
+RSPARSE = int(os.environ.get("IV_RSPARSE", "1"))       # single-chunk attention (ring layers, short rows): P.V over nonzero-P keys
 SPARSE = int(os.environ.get("IV_SPARSE", "1"))         # s2g: P.V over the keys with a nonzero P only (exact)
 P32 = int(os.environ.get("IV_P32", "0"))               # grouped s2: integer exp weights in 32 bits (same integers)
 GROUP = int(os.environ.get("IV_GROUP", "1"))           # grouped split-K attention: a slot's verify rows share one threadgroup
@@ -2270,7 +2289,7 @@ GORD = int(os.environ.get("IV_GORD", "1"))             # split-K launch order: r
 F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
 K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
-ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf
+ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf, s1g, s2g, ring, gemm
 MMA_PV = int(os.environ.get("IV_MMA", "2"))          # P.V: 0 = scalar 4-byte loads, 1 = matrix units (split-K, fp32 tiles of 6-bit P halves), 2 = wide (16-byte V loads, both heads per thread; default)
 V4_PROTO = int(os.environ.get("IV_V4", "0"))         # V4 PROTOTYPE for timing (global layers' V in 4 bits; no spec, not exact)
 GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))  # int8 GEMV up to this many rows (0: off; B=1 -8%, slower from B=4)
@@ -2354,6 +2373,14 @@ class IV2Metal:
 
     def _gemm(self, lin, X, B, key):
         """fp32 chunk partials [kc, B, N] of X [B, K] . W (each chunk of <= 1024 inner terms: exact)."""
+        if ABL == "gemm":                                   # timing only: the previous call's output, no GEMM
+            self._gl = getattr(self, "_gl", {})
+            k = (id(lin), B)
+            if k in self._gl:
+                return self._gl[k]
+            r = self._gemm_h(lin, X, B, key) if self.half else None
+            self._gl[k] = (r[0].clone(), r[1])
+            return self._gl[k]
         if self.half:
             return self._gemm_h(lin, X, B, key)
         kc = len(lin.wt)
@@ -2584,8 +2611,10 @@ class IV2Metal:
             A, A16 = self._x("A8", (R, 2048))
             fa = (int(st(p)[2]) * FUSE_A, p.get("sa", 0))    # static a-site: the attention kernel writes A8 (no req8_rows)
             ap = (p["SH"] + 8 * int(k4l in (1, 2)), ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)   # K4: shift SH + 8 - e
-            if C == 1:
-                (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]),), dev),
+            if C == 1 and ABL == "ring":
+                pass                                        # timing only: no attention in single-chunk (ring) layers
+            elif C == 1:
+                (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]), RSPARSE), dev),
                          cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * 8 * 256, group_size=256)
             else:
                 chunk = -(-nk // C)

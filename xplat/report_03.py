@@ -997,6 +997,18 @@ change stays Mac-side.</p>
 {t1}
 {t2}
 {t3}
+<p>What is left of a step after these changes was measured by skipping one part at a time in the step probe (timing only,
+B = 96, v15b, <code>results/iv3/ab/floor_abl_t68.log</code>). Near position 1K, attention in the 16 windowed layers is about half of
+a step (8.9 of 16.8 ms with one row per slot, 20.1 of 39.0 ms with four); the GEMMs on the matrix units are 2 to 5 ms and the head
+and CDF 2 to 7 ms. The windowed layers' P is sparse too (75 to 80% of the visible keys have P = 0 per row and head), so their
+single-block kernel also compacts P&middot;V (<code>IV_RSPARSE</code>, default on): exact, 5% faster per step in the probe, and
+within noise on the 4-file decode, whose long segments spend most of a step in the global layers
+(<code>results/iv3/ab/rsparse_t69.log</code>).</p>
+<details class="more fail"><summary>Unsuccessful: windowed layers through the grouped kernels (exact; 7 to 13% slower per step, within noise on real text)</summary>
+<p>Running the windowed layers' draft rows through the grouped two-pass kernels (<code>IV_GRING</code>, one read of the window per
+slot) was exact on all test vectors but 7 to 13% slower per step in the probe and +7% / -2% on two 4-file decodes
+(<code>results/iv3/ab/gring_t67.log</code>): a slot's rows run back to back, so its 2 MB window is still in the GPU cache when the
+next row reads it, and the two passes cost more than the re-reads.</p></details>
 """
 
 
