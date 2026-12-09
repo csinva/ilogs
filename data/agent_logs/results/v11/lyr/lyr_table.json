@@ -139,6 +139,145 @@
     "32768/int8_gb70k": 1.067
    }
   },
+  "l14x": {
+   "layers": 14,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14x/merged",
+   "vs_v141": {
+    "agent": [
+     4.39,
+     2.93
+    ],
+    "syslog": [
+     2.32,
+     2.24
+    ],
+    "code": [
+     9.04,
+     8.79
+    ],
+    "json": [
+     2.52,
+     2.4
+    ],
+    "fineweb_val": [
+     5.48,
+     5.45
+    ],
+    "code2": [
+     10.67,
+     10.98
+    ],
+    "multiling_val": [
+     5.78,
+     5.83
+    ],
+    "zenwik8": [
+     8.07,
+     7.91
+    ],
+    "zpairlogs_long": [
+     4.35,
+     4.74
+    ]
+   },
+   "loghub_mean_pct": 3.01,
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.184,
+    "32768/int8_gb70k": 1.067
+   }
+  },
+  "l14x_s5000": {
+   "layers": 14,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14x/merged_step5000",
+   "vs_v141": {
+    "agent": [
+     5.22,
+     4.26
+    ],
+    "syslog": [
+     2.81,
+     2.74
+    ],
+    "code": [
+     10.07,
+     9.84
+    ],
+    "json": [
+     3.22,
+     3.18
+    ],
+    "fineweb_val": [
+     6.11,
+     6.08
+    ],
+    "code2": [
+     11.84,
+     12.14
+    ],
+    "multiling_val": [
+     6.82,
+     6.84
+    ],
+    "zenwik8": [
+     8.84,
+     8.7
+    ],
+    "zpairlogs_long": [
+     5.17,
+     5.64
+    ]
+   },
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.184,
+    "32768/int8_gb70k": 1.067
+   }
+  },
+  "l14x_s7500": {
+   "layers": 14,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14x/merged_step7500",
+   "vs_v141": {
+    "agent": [
+     4.66,
+     3.28
+    ],
+    "syslog": [
+     2.41,
+     2.32
+    ],
+    "code": [
+     9.35,
+     9.09
+    ],
+    "json": [
+     2.63,
+     2.52
+    ],
+    "fineweb_val": [
+     5.67,
+     5.65
+    ],
+    "code2": [
+     11.03,
+     11.35
+    ],
+    "multiling_val": [
+     6.07,
+     6.11
+    ],
+    "zenwik8": [
+     8.29,
+     8.13
+    ],
+    "zpairlogs_long": [
+     4.65,
+     5.06
+    ]
+   },
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.184,
+    "32768/int8_gb70k": 1.067
+   }
+  },
   "l16": {
    "layers": 16,
    "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l16/merged",

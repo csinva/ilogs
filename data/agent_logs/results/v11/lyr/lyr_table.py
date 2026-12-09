@@ -1,7 +1,7 @@
 """Fewer-layer arms vs v14.1 (all 4 global layers kept, windowed layers dropped).
 - held-out: % bits per minified byte incl. copies at [8K, 32K] on the gate's sets (heldout_eval --qat <v14.1 spec>, heldout_sets_ml.json,
   data/agent_logs/results/heldout/zzlyr_<arm>[_s2000|_s4000].json; v14.1 = v14_probes/zz141h_v141.json)
-- Loghub: mean over report 01's Loghub files of % bits per byte vs v14.1 (lyr_loghub.json, loghub_eval.py, same file)
+- Loghub: mean over report 01's Loghub files of % bits per byte vs v14.1 (lyr_loghub*.json, loghub_eval.py)
 - engine: MEASURED ratio / zip / unzip on the int engine (ilogs-main's layers_time.sh, 16 MB AgentTrove, full slots), % vs the v14.1 row of
   the same job and segment (data/benchmarks/results/layers/time.jsonl), averaged over repeats; projection (lyr_speed.json) kept as a column
 - criterion (ilogs-main): a cut is worth it if the ratio loss is within half the unzip time saved, i.e. -d_ratio <= -d_unzip / 2
@@ -33,7 +33,7 @@ for r in rows:
 engine = {f'{m}@{S}': {k: round(sum(v) / len(v), 2) for k, v in d.items()} | {'n': len(d['ratio'])} for (m, S), d in sorted(eng.items())}
 for k, e in engine.items():
     e['passes'] = -e['ratio'] <= -e['unzip_s'] / 2
-lh = (L(here / 'lyr_loghub.json') or {}).get('sets'); sp = L(here / 'lyr_speed.json')
+lh = {k: v for f in sorted(here.glob('lyr_loghub*.json')) for k, v in L(f)['sets'].items()}; sp = L(here / 'lyr_speed.json')
 held = {}
 for f in sorted((R / 'heldout').glob('zzlyr_*.json')):
     n = f.stem[6:]; x = L(f)
