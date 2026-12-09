@@ -1186,6 +1186,8 @@ LEVERS = [
     ("old draft head (other trunk), depth 3", "2667738", "heldout_agent", dict(arm="gb64/192/marker [nohead]"), dict(arm="gb64/192/marker [oldhead3]")),
     ("4 KV heads in global layers (unhealed probe), 16K", "2667755", "rate_pairlogs", dict(arm="gb64/192/marker [v15b]", segment=16384), dict(arm="gb64/192/marker [g4probe]", segment=16384)),
     ("4 KV heads in global layers (unhealed probe), 32K", "2667755", "rate_pairlogs", dict(arm="gb64/192/marker [v15b]", segment=32768), dict(arm="gb64/192/marker [g4probe]", segment=32768)),
+    ("zip attention tile 32 queries (was 16)", "2667877", "heldout_syslog", dict(arm="gb64/192/marker [qzip16]"), dict(arm="gb64/192/marker [qzip32]")),
+    ("zip attention tile 64 queries (was 16)", "2667877", "heldout_syslog", dict(arm="gb64/192/marker [qzip16]"), dict(arm="gb64/192/marker [qzip64]")),
     ("compact head under the vocabulary mask", "2667828", "heldout_syslog", dict(arm="gb64/192/marker [hg0]"), dict(arm="gb64/192/marker [hg1]")),
     ("v16 gains, 16 MB sample (held-out half; body without header)", "2667692", "heldout_syslog", dict(arm="gb64/192/marker"), dict(arm="gb64/192/marker/gains16/oos")),
     ("v16 gains, 16 MB sample (held-out half; body without header)", "2667692", "heldout_agent", dict(arm="gb64/192/marker"), dict(arm="gb64/192/marker/gains16/oos")),
@@ -1209,26 +1211,30 @@ def levers_table():
         ra, rb = pick(job, st, a), pick(job, st, b)
         name = GB_SET.get(st, st)
         if not (ra and rb):
-            rows.append(f"<tr><td>{lab}</td><td>{name}</td><td colspan=5>running (job {job})</td></tr>"); continue
+            rows.append(f"<tr><td>{lab}</td><td>{name}</td><td colspan=6>running (job {job})</td></tr>"); continue
         sa, sb = rate(ra), rate(rb)
         sp = f"{sb / sa:.2f}x ({sa / 1e3:.1f}K to {sb / 1e3:.1f}K tok/s)" if sa and sb else f"{ra['unzip_s'] / rb['unzip_s']:.2f}x (whole run)"
         g = "gains" in b.get("arm", "")
         ca, cb = (body(ra), body(rb)) if g else (ra["ratio"], rb["ratio"])
         d = (cb / ca - 1) * 100
         cls = "pos" if d > 0.05 else "neg" if d < -0.05 else ""
-        rows.append(f"<tr><td>{lab}</td><td>{name}</td><td>{sp}</td><td>{ca:.2f} to {cb:.2f} <span class=\"dd {cls}\">({d:+.1f}%)</span></td>"
+        za, zb = (ra.get("stats") or {}).get("zip_gpu_s"), (rb.get("stats") or {}).get("zip_gpu_s")
+        zp = f"{za / zb:.2f}x" if za and zb else ""
+        rows.append(f"<tr><td>{lab}</td><td>{name}</td><td>{zp}</td><td>{sp}</td><td>{ca:.2f} to {cb:.2f} <span class=\"dd {cls}\">({d:+.1f}%)</span></td>"
                     f"<td>{'yes' if ra['roundtrip'] and rb['roundtrip'] else 'NO'}</td><td>{job}</td></tr>")
     cap = ("<b>Table 1c.</b> Toward unzip 2x faster than the current best version (ilogs-gpu-v16.1: v15.4 at 32K segments plus per-archive "
            "gains, about 0.55 h zip and 2.4 h unzip per GB on one H100) at a small loss of ratio: each lever against its reference in the "
-           "same job, on GB archives of the held-out sets or 64 MB of PairLogs. Speed: the steady unzip rate (tokens decoded while every "
+           "same job, on GB archives of the held-out sets or 64 MB of PairLogs. Zip: the GPU time of zip, reference over lever. Speed: the steady unzip rate (tokens decoded while every "
            "slot was busy, over that time), which sets the time per GB; the whole run when a set never filled the slots. Ratio: the "
            "archive's, except the gains rows, which show the coded body without the gains header (33-52 KB, 5-8% of these small archives "
            "but about 0.1% at 1 GB). Exact: both archives decode to the input. The levers multiply: 16K segments (about 1.4x for 4-5%), "
-           "a trained draft head (estimated 1.4-1.6x for no ratio: drafts only choose which tokens are verified) and 4 KV heads in the "
-           "global layers (estimated 1.2x, cost known after its heal) come to about 2.4-2.7x. More slots do not help: unzip is bound "
+           "a trained draft head (drafts only choose which tokens are verified, so no ratio cost; deeper drafts cost little: 8 rows per "
+           "slot take 4% longer per step than 4, but the n-gram drafter fills them poorly, 1.53 against 1.50 tokens per slot-step) and "
+           "4 KV heads in the global layers (unhealed probe: 1.10x at 16K, 1.19x at 32K; cost known after its heal). Zip spends 63% of "
+           "its GPU time in attention (profile, data/benchmarks/results/v15_gb/prof_*.json), hence the zip tile rows. More slots do not help: unzip is bound "
            "by reading the KV cache, which grows with the slots.")
     return (f"<div style=\"overflow-x:auto\"><table id=tab-1c><caption>{cap}</caption><thead><tr><th>lever</th><th>set</th>"
-            f"<th>steady unzip</th><th>ratio</th><th>exact</th><th>job</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
+            f"<th>zip (GPU)</th><th>steady unzip</th><th>ratio</th><th>exact</th><th>job</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
 
 
 def gb_table():
