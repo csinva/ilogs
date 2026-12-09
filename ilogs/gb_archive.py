@@ -98,6 +98,9 @@ def _set_mask(coder, present):
     return True
 
 
+VMASK_MIN_TOKENS = 4_000_000  # about 16 MB: the bitmap (3-5 KB after LZMA) cost 5.6% of a 2 MB archive and gains about 1%
+
+
 def _keep_from(copies, total):
     d = np.zeros(total + 1, dtype=np.int64)
     if len(copies):
@@ -145,7 +148,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     cb = dedup_mod.encode_copies_cols(copies)
     st["copies_s"] = time.time() - t
     present = None
-    if vmask and hasattr(coder.eng, "head_logits"):
+    if vmask and hasattr(coder.eng, "head_logits") and len(G) >= VMASK_MIN_TOKENS:
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep]] = True
     mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
