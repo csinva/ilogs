@@ -40,7 +40,8 @@ VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens",
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)
 _t0 = time.time()
 c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"int_model": os.environ["GB_INT"]} if os.environ.get("GB_INT") else {}),
-                                                              **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {})))
+                                                              **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {}),
+                                                              **({"kv_gb": float(os.environ["GB_KVGB"])} if os.environ.get("GB_KVGB") else {})))
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
@@ -58,7 +59,7 @@ out = ROOT / "data/benchmarks/results/v15_gb"; out.mkdir(parents=True, exist_ok=
 
 
 def emit(r):
-    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), load_s=round(LOAD_S, 2), job=os.environ.get("SLURM_JOB_ID"), segment=c.segment if hasattr(c, "segment") else None)
+    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), load_s=round(LOAD_S, 2), slots=c.slots, kv_gb=os.environ.get("GB_KVGB"), job=os.environ.get("SLURM_JOB_ID"), segment=c.segment if hasattr(c, "segment") else None)
     if os.environ.get("GB_TAG"):  # another model (GB_MODEL / GB_INT): its arms are named "<arm> [<tag>]"
         r["arm"] = f"{r['arm']} [{os.environ['GB_TAG']}]"; r["model"] = os.environ.get("GB_MODEL")
     print(json.dumps(r), flush=True)
