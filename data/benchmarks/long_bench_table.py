@@ -1132,7 +1132,9 @@ def fig_mac_gb():
     panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
     return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
             'Metal integer decoder of report 03) decoding the H100&rsquo;s archives bit for bit; dots: per-input containers, stars: GB '
-            'archives. Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>).</figcaption><div class=sub>Measured on the first 1 MB of '
+            'archives. Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>). Mac times are &plusmn;10%: the laptop drifts 10-15% over hours (a '
+            '25K-step rerun reversed the GB vs per-input gap), so differences under ~10% between these points are not significant; '
+            'later Mac comparisons use interleaved ABBA runs.</figcaption><div class=sub>Measured on the first 1 MB of '
             'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text). Time per GB = residual tokens per input byte &times; '
             '10<sup>9</sup> / the steady decode rate (every slot busy) + one drain, model load, self-check and first step + expand, '
             'detokenize and check scaled per byte (xplat/mac_per_gb.py; data/benchmarks/results/mac/mac_per_gb_runs.json). '
