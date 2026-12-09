@@ -360,11 +360,14 @@ def tab_archive(n):
         dz = f" {_dd(r['zip_s'], base['zip_s'], higher=False)}" if same else ""
         du = f" {_dd(r['unzip_s'], base['unzip_s'], higher=False)}" if same else ""
         res = f"{100 * st['residual'] / st['tokens']:.0f}%" if st.get("tokens") else ""
-        q = arm[2:].split("/")
+        arm0, _, tag = arm.partition(" [")
+        q = arm0[2:].split("/")
         lab = f"GB archive, copies {q[0]}/{q[1]}"
         for t in q[2:]:
             lab += {"bits": f", short ones kept if over {t[4:]} bits", "keep": f" (all of {t[4:]}+ kept)",
                     "nomask": ", no vocab mask", "marker": ", splice marker"}[t.rstrip("0123456789")]
+        if tag:
+            lab += {"spliceB]": "; model: splice-B probe (v14.1 + 500 steps with holes)"}.get(tag, f"; model {tag[:-1]}")
         if base:
             gm.append(r["ratio"] / base["ratio"])
         body += (f"<tr><td>{names.get(gs, gs)}</td><td>{mb:g}</td><td>{r['inputs']:,}</td><td>{lab}</td>"

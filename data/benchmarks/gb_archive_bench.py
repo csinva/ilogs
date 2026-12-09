@@ -46,6 +46,8 @@ out = ROOT / "data/benchmarks/results/v15_gb"; out.mkdir(parents=True, exist_ok=
 
 def emit(r):
     r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), job=os.environ.get("SLURM_JOB_ID"))
+    if os.environ.get("GB_TAG"):  # another model (GB_MODEL / GB_INT): its arms are named "<arm> [<tag>]"
+        r["arm"] = f"{r['arm']} [{os.environ['GB_TAG']}]"; r["model"] = os.environ.get("GB_MODEL")
     print(json.dumps(r), flush=True)
     open(out / "bench.jsonl", "a").write(json.dumps(r) + "\n")
 
