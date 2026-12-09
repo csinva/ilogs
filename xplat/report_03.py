@@ -873,7 +873,8 @@ def at64_html():
     idx = j("index_v141_at64_S32768.json")
     runs = [(lab, r) for lab, f in (("no drafts", "mac_at64_b96_s0.json"), ("up to 3 drafts, adaptive", "mac_at64_b96_s3.json"),
                                      ("up to 3 drafts, grouped attention", "mac_at64_b96_s3_group2.json"),
-                                     ("grouped + P&middot;V over nonzero-P keys (default)", "mac_at64_b96_s3_sparse.json")) if (r := j(f))]
+                                     ("grouped, clean rerun", "mac_at64_b96_s3_clean_sp0.json"),
+                                     ("grouped + P&middot;V over nonzero-P keys, clean rerun (default)", "mac_at64_b96_s3_clean_sp1.json")) if (r := j(f))]
     if not idx or not runs:
         return ""
     raw = sum(f["coded_bytes"] for f in idx["files"]); bb = sum(f["blob_bytes"] for f in idx["files"])
@@ -897,7 +898,9 @@ def at64_html():
           f"files = 96 segments = one wave of 96 slots (B = 96 is the most that fits in 48 GB at 32K), "
           f"{runs[0][1]['summary']['coded_tokens']:,} tokens; model load excluded. Columns: tokens / s (change against no drafts), "
           "steps, tokens per step, ms per step averaged over steps 0-8K, 8K-16K, 16K-24K, 24K-32K (step time grows with the "
-          "context), files equal to the original. Shaded: reference.</caption><thead><tr><th>Mac decode</th><th>tok/s</th>"
+          "context), files equal to the original. Shaded: reference. The first three rows ran while a leftover decode from an earlier "
+          "script shared the Mac (found and stopped on Dec 9, 05:25 ET); the two clean reruns ran back to back in one script on an "
+          "idle Mac, and the clean grouped rerun is within 3% of the earlier one.</caption><thead><tr><th>Mac decode</th><th>tok/s</th>"
           "<th>steps</th><th>tok/step</th><th>ms 0-8K</th><th>8-16K</th><th>16-24K</th><th>24-32K</th><th>exact</th></tr></thead><tbody>"
           + "".join(tr) + "</tbody></table></div>")
     ab = [("64 slots &times; 4 rows", 108.1, 88.59), ("96 slots &times; 2 rows", 87.22, 80.72), ("96 slots &times; 1 row", 64.33, 64.64)]
@@ -939,7 +942,8 @@ def gb_html():
     t1 = ("<div class=wide><table id=tab-21><caption><b>Table 21.</b> v15 GB archives (<code>ilogs/gb_archive.py</code> version 2: "
           "copies over the whole archive, per-input residual bodies) made on one H100 with ilogs-gpu-v14.1 "
           "(<code>xplat/iv2_make_gb.py</code>, <code>xplat/scripts/iv3_gb.sbatch</code>, <code>iv3_gbmk.sbatch</code>) and decoded on "
-          "the Mac (B = 96, up to 3 drafts, grouped attention, before the sparse P&middot;V of <a href=#tab-23>Table 23</a>). The "
+          "the Mac (B = 96, up to 3 drafts, grouped attention, before the sparse P&middot;V of <a href=#tab-23>Table 23</a>; these "
+          "two decodes shared the Mac with a leftover decode). The "
           "marker archive uses v14.1, which was not trained with markers: it tests exactness only. Columns: ratio (input bytes / "
           "archive bytes), H100 zip seconds, residual tokens decoded on the Mac, Mac tokens / s (model load excluded), every input "
           "equal to the original.</caption><thead><tr><th>Archive</th><th>header feature</th><th>ratio</th><th>zip s (H100)</th>"
@@ -985,8 +989,9 @@ decode exactly (<a href=#tab-21>Table 21</a>). K4 global keys are switched on by
 reference.</p>
 <p>For speed, the integer softmax is very sparse: at 8K and later about 90% of the keys have P = 0 exactly even for a group of
 4 rows and two heads (<a href=#tab-22>Table 22</a>). The grouped P&middot;V kernel now compacts each 256-key pass to the keys with
-a nonzero P (a SIMD prefix sum) and reads V only for those. The sums are the same integers, and decoding is 19 to 22% faster
-(<a href=#tab-23>Table 23</a>). On the H100 ilogs-main found per-block and per-list skips slower inside tensor-core P&middot;V, so the
+a nonzero P (a SIMD prefix sum) and reads V only for those. The sums are the same integers. Decoding 4 files is 19 to 22% faster
+(<a href=#tab-23>Table 23</a>), and the full-slot 14-file decode goes from 1,887 to 2,423 tokens / s, +28%, every file exact
+(<a href=#tab-19>Table 19</a>, clean reruns). On the H100 ilogs-main found per-block and per-list skips slower inside tensor-core P&middot;V, so the
 change stays Mac-side.</p>
 {t1}
 {t2}

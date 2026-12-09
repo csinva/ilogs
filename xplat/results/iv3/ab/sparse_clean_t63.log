@@ -1,0 +1,7 @@
+== at64 14 files SPARSE=1 Wed Dec  9 05:25:44 EST 2026
+{'files': 14, 'coded_tokens': 2916839, 's': 1203.64, 'tokens_per_s': 2423.3, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.46, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 2
+IV2_UNZIP_ALL_OK
+== at64 14 files SPARSE=0 Wed Dec  9 05:45:49 EST 2026
+{'files': 14, 'coded_tokens': 2916839, 's': 1546.01, 'tokens_per_s': 1886.7, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.47, 'selfcheck_pct': None, 'batches': [{'slots': 96, 'spec': 3, 'steps': 2
+IV2_UNZIP_ALL_OK
+T63_DONE Wed Dec 9 06:11:37 EST 2026
