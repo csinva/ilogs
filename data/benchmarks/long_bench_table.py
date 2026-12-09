@@ -1109,8 +1109,40 @@ def html_esc(t):
     return str(t).replace("&", "&amp;").replace("<", "&lt;")
 
 
+MACGB = Path("data/benchmarks/results/mac/mac_per_gb_runs.json")  # measured per-GB Mac runs (copy of xplat/results/mac_per_gb_*.json)
+
+
+def fig_mac_gb():
+    """Fig. 2b from measured per-GB Mac runs: hours per GB = residual tokens per byte x 1e9 / steady rate + fixed costs once."""
+    D = json.load(open(MACGB))
+    C3 = {"ilogs-gpu-v14.1": "#257de0", "ilogs-gpu-v15.3": "#f47230", "ilogs-gpu-v15-l14": "#ee7fac", "ilogs-gpu-v15.4": "#f47230"}
+    pts = []
+    for r in D["runs"]:
+        if not r.get("hours_per_gb") or not r.get("exact"):
+            continue
+        arc = r["container"] == "gb"
+        name = r["version"].replace("ilogs-gpu-", "") + (" GB archive" if arc else " per input") + (f", {r['segments']:,}-token segments" if r.get("segments") else "")
+        tip = (f"{r['version']} {'GB archive' if arc else 'per-input containers'}: ratio {r['ratio']:.2f}, Mac unzip {r['hours_per_gb']:.1f} h per GB "
+               f"({r['steady_tok_s']:,.0f} tokens/s steady, {r.get('slots')} slots, draft depth {r.get('spec')}; measured on 64 MB, exact)")
+        pts.append(dict(label=name, x=r["hours_per_gb"] * 3600, y=r["ratio"], color=C3.get(r["version"], "#666"), tip=tip,
+                        marker="star" if arc else None))
+    if not pts:
+        return ""
+    panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
+    return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
+            'Metal integer decoder of report 03) decoding the H100&rsquo;s archives bit for bit; dots: per-input containers, stars: GB '
+            'archives. Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>).</figcaption><div class=sub>Measured on the first 1 MB of '
+            'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text). Time per GB = residual tokens per input byte &times; '
+            '10<sup>9</sup> / the steady decode rate (every slot busy) + one drain, model load, self-check and first step + expand, '
+            'detokenize and check scaled per byte (xplat/mac_per_gb.py; data/benchmarks/results/mac/mac_per_gb_runs.json). '
+            'Ratio: the archive&rsquo;s. Hover a point for its rate.</div>' + panel + "</figure>\n")
+
+
 def fig_mac():
-    """Fig. 2b: ratio against estimated unzip time per GB on the Mac (Apple M5 Max, Metal), recent versions on AgentTrove files."""
+    """Fig. 2b: ratio against unzip time per GB on the Mac (Apple M5 Max, Metal). Measured per-GB runs (MACGB) when present,
+    else the older per-file estimates (MACRES)."""
+    if MACGB.exists() and json.load(open(MACGB)).get("runs"):
+        return fig_mac_gb()
     if not MACRES.exists():
         return ""
     D = json.load(open(MACRES))

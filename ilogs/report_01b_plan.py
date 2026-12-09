@@ -171,14 +171,22 @@ capture, drain, gains tuning), linear in bytes (hoist, tokenize, copies), and GP
 <h3 id=sec-0-5>0.5 The MacBook</h3>
 <ul>
 <li><b>Access:</b> <code>ssh -p 2222 home@localhost</code> (a reverse tunnel from the user&rsquo;s MacBook, Apple M5 Max, 48 GB; it
-drops sometimes). Installs only under <code>~/ilogs-xplat</code> on the Mac; venvs <code>~/ilogs-xplat/venv</code> and
-<code>venv_old</code> (torch 2.5.1). The Mac login shell is zsh: put loops in bash scripts.</li>
+drops sometimes). Installs only under <code>~/ilogs-xplat</code> on the Mac. Everything current runs from
+<code>~/ilogs-xplat/ilogs</code> with <code>../venv/bin/python</code> (<code>venv_old</code>: torch 2.5.1, old-library tests only).
+The Mac login shell is zsh: put loops in bash scripts.</li>
 <li><b>Workflow:</b> edit in the xplat worktree, <code>scp</code> files to <code>~/ilogs-xplat/ilogs/xplat</code>, write a run
-script there first, then run it over ssh (a heredoc after a failed scp silently skips). Archives made on the H100 are copied
+script first (<code>~/ilogs-xplat/intv3/tNN.sh</code>), launch it with nohup over ssh, and chain scripts by waiting for the
+previous one&rsquo;s <code>TNN_DONE</code> line (a heredoc after a failed scp silently skips). Archives made on the H100 are copied
 over and decoded with <code>xplat/iv2_unzip.py</code> (Metal), checked byte for byte.</li>
 <li><b>Before any timing:</b> <code>ps -Ao pid,etime,command | grep -E "[i]v2_|[t][0-9]+\\.sh"</code> and kill leftovers;
 never run two GPU decodes at once. <code>pkill -f</code> over ssh can kill the ssh command itself.</li>
-<li>Results: report 03 (<code>reports/03_xcompatibility.html</code>) and Fig. 2b; notes in <code>xplat/NOTES.md</code> of the worktree.</li>
+<li><b>Switches:</b> <code>IV_PROF=N</code> (GPU time per phase), <code>--max-steps N</code> (quick ms-per-step probe),
+<code>--spec-drain</code>; kernel flags <code>IV_SPARSE</code>, <code>IV_RSPARSE</code>, <code>IV_TGS</code>, <code>IV_HGATHER</code> default to 1.</li>
+<li><b>Time per GB:</b> <code>xplat/mac_per_gb.py</code> (residual tokens per byte &times; 10<sup>9</sup> / steady rate, plus fixed costs once
+per archive) writes <code>xplat/results/mac_per_gb_DATE.json</code>; copy it to <code>data/benchmarks/results/mac/mac_per_gb_runs.json</code>
+for Fig. 2b. First result: v14.1 unzips 1 GB in 19.4 h per input and 22.7 h as a GB archive (AgentTrove, 64 MB), about 10x the H100.</li>
+<li>Results: reports 03 and 03b are generated in the worktree (<code>/data20/chandan.singh/worktrees/ilogs-xplat/reports/</code>,
+branch xplat) by <code>xplat/report_03.py</code> and <code>xplat/report_03_determinism.py</code>, not on main; notes in <code>xplat/NOTES.md</code>.</li>
 </ul>
 
 <h3 id=sec-0-6>0.6 Reports</h3>
