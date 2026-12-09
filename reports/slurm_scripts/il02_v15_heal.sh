@@ -27,7 +27,7 @@ NAME=${NAME:-v15_heal}
 # Splice B (ilogs-main, 2026-12-09; ilogs/finetune/splice.py): every eligible long repeat of a training unit is replaced by one input-only
 # marker token (id 151669, label masked), the parse seeing 65,536 tokens of shard context (the GB parse's hole density); the marker's
 # input embedding row trains (qwen3.enable_marker; merged onto the m63 grid). SPLICE=none: the plain K4 heal (the 500-step K4 probe).
-SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=${SPLICE_CTX:-65536} TRAIN_MARKER=1"; [ "${SPLICE:-B}" = none ] && SPL=""
+SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=${SPLICE_CTX:-65536} TRAIN_MARKER=1${SPLICE_MIN:+ SPLICE_MIN=$SPLICE_MIN}"; [ "${SPLICE:-B}" = none ] && SPL=""
 G=,g=k4; [ "${K4:-1}" = 0 ] && G=""   # K4=0: v14.1's spec (int8 keys everywhere)
 RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands only
 COMMON="MODEL=$R/v141_heal/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}

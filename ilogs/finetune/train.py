@@ -160,6 +160,8 @@ def main():
                     "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
     ap.add_argument("--splice-ctx", type=int, default=16384, help="tokens of the unit's shard before it that the splice parse sees (splice.CTX; "
                     "65536 matches the hole density of the GB parse)")
+    ap.add_argument("--splice-min", type=int, default=64, help="minimum copy length of the splice parse (splice.M_FAR; a copy from inside "
+                    "the unit needs max(192, this)): set it to the GB archive's m_far")
     ap.add_argument("--train-marker", action="store_true", help="--splice B: train the marker's input embedding row (splice.MARKER, "
                     "qwen3.enable_marker) with the other parameters; without it the marker keeps the frozen row")
     ap.add_argument("--splice-rate", type=float, default=1.0, help="share of the eligible repeats cut (--splice A / B)")
@@ -458,7 +460,7 @@ def main():
         return
 
     # ---------------------------------------------------------------- train
-    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed, ctx=a.splice_ctx) if a.splice != "none" else None  # training rows only (data path)
+    splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed, ctx=a.splice_ctx, m_far=a.splice_min) if a.splice != "none" else None  # training rows only (data path)
     loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
     if start == 0 and a.eval_every:
         evaluate(0)
