@@ -7,7 +7,7 @@ gptzip refuses GPU models, so GPUCoder below is its singleton coder with the mod
 GPU and its probabilities come back to the CPU for gptzip's own CDF and range coder (what a direct GPU port of the loop does).
 Run: .venv/bin/python data/benchmarks/gptzip_estimate.py MODEL CHUNK [CHUNKS_PER_FILE] [FILES_PER_PART]
 Writes data/benchmarks/results/gptzip_estimate/<model>_<chunk>.json."""
-import json, sys, time
+import json, os, sys, time
 from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -19,6 +19,7 @@ import gptzip  # noqa: E402
 name, chunk = sys.argv[1], int(sys.argv[2])
 per_file = int(sys.argv[3]) if len(sys.argv) > 3 else 2
 max_files = int(sys.argv[4]) if len(sys.argv) > 4 else 99
+TAG = os.environ.get("GZ_TAG")  # result file name when MODEL is a local path
 
 
 class GPUCoder(gptzip.ArithmeticCoder):
@@ -68,4 +69,4 @@ for part in PARTS:
                               tok_per_s=sum(r["tokens"] for r in rows) / z, roundtrip=all(r["roundtrip"] for r in u1))
     print(part, {k: v for k, v in res["parts"][part].items() if k != "rows"}, flush=True)
 out = ROOT / "data/benchmarks/results/gptzip_estimate"; out.mkdir(parents=True, exist_ok=True)
-json.dump(res, open(out / f"{name.split('/')[-1]}_{chunk}.json", "w"), indent=1)
+json.dump(res, open(out / f"{TAG or name.rstrip('/').split('/')[-1]}_{chunk}.json", "w"), indent=1)
