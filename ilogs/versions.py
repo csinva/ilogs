@@ -286,6 +286,16 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v16.4: v16.3 with v15w512, v15b healed 2,500 more steps with 512-token windows on the lower 8 windowed layers (1,024 on the
+    # rest; windows read from the integer file). Held-out 64 MB GB archives vs v15b, same job (2667935): unzip -4.5% (agent 16K
+    # and 32K) and -6.6% (syslog 16K), zip -3 to -4%, ratio -0.1 to -0.2%; exact. Same archive format.
+    "ilogs-gpu-v16.4": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15w512_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v15w512/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v15.4-l14a: v15.4-l14 with l14a (14 layers, agent-heavy heal from v15b, 5,000 steps; int sha 1f785d68). Held-out GB stream
     # bpb at 32K vs v14.1 + marker: agent +3.6%, syslog +0.9% (l14s about 1 point worse on both; ilogs-finetune 2026-12-09).
     "ilogs-gpu-v15.4-l14a": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",

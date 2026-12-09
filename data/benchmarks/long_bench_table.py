@@ -1285,7 +1285,7 @@ def levers_table():
         zp = f"{za / zb:.2f}x" if za and zb else ""
         rows.append(f"<tr><td>{lab}</td><td>{name}</td><td>{zp}</td><td>{sp}</td><td>{ca:.2f} to {cb:.2f} <span class=\"dd {cls}\">({d:+.1f}%)</span></td>"
                     f"<td>{'yes' if ra['roundtrip'] and rb['roundtrip'] else 'NO'}</td><td>{job}</td></tr>")
-    cap = ("<b>Table 1c.</b> Toward zip and unzip 2x faster per GB, at the 1-GB size, than the current best version (ilogs-gpu-v16.3: v15.4 at 32K segments plus per-archive "
+    cap = ("<b>Table 1c.</b> Toward zip and unzip 2x faster per GB, at the 1-GB size, than the current best version (ilogs-gpu-v16.3, now v16.4 with 5% faster windows: v15.4 at 32K segments plus per-archive "
            "gains; on Table 1&rsquo;s text about 57 min zip and 5.0 h unzip per GB on one H100, <a href=\"#fig-2a\">Fig. 2a</a>; "
            "the same archive at 16K takes 3.3 h for 2.6% less ratio and at 8K 2.4 h for 4.6% less) at a small loss of ratio: each lever against its reference in the "
            "same job, on GB archives of the held-out sets or 64 MB of PairLogs. Zip: the GPU time of zip, reference over lever. Speed: the steady unzip rate (tokens decoded while every "
