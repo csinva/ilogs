@@ -571,6 +571,25 @@ inline void scores_wide(long kbeg, long kend, uint tid, device const int* kpp, l
     }
 }
 
+inline void k4_score_p(device const uchar* kb, device const uchar* mb, uchar E, threadgroup const int* qp, thread int& s0, thread int& s1) {
+    // k4_score with both q heads packed in one int32 (qp[c] = q0[c] + q1[c] * 2^16): per 32-channel group
+    // |sum q0 k| <= 32 * 127 * 8 = 32512 < 2^15 and |sum q1 k| * 2^16 + 32512 < 2^31, so the packed sum is exact in int32;
+    // the low 16 bits (sign-extended) are sum q0 k, the rest sum q1 k. One multiply-add per channel for both heads.
+    s0 = 0; s1 = 0;
+    device const uint* kw = (device const uint*)kb;
+    for (int g = 0; g < 4; g++) {
+        int a = 0;
+        for (int w = 0; w < 4; w++) {
+            const int u = (int)kw[g * 4 + w], c = g * 32 + w * 8;
+            for (int n = 0; n < 8; n++) a += qp[c + n] * ((u << (28 - 4 * n)) >> 28);
+        }
+        const int lo = (int)(short)(a & 0xFFFF), hi = (a - lo) >> 16;
+        const int mg = (int)mb[g];
+        s0 += mg * lo; s1 += mg * hi;
+    }
+    s0 <<= (int)E; s1 <<= (int)E;
+}
+
 kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device const char* Vc [[buffer(2)]],
                    device int* S [[buffer(3)]], device long* O [[buffer(4)]], device const int* kpos [[buffer(5)]],
                    device const long* rslot [[buffer(6)]], device const long* rpos [[buffer(7)]], device const long* prm [[buffer(8)]],
@@ -599,7 +618,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
         q[tid >> 7][tid & 127] = (int)qv;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    const bool k4l = prm[9] != 0;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
     device const char* K = Kc + (b * 8 + j) * nslot * 128;
     device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
     device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
@@ -699,7 +718,13 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         q[tid >> 7][tid & 127] = (int)qv;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    const bool k4l = prm[9] != 0;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
+    threadgroup const int* qf = &q[0][0];
+    threadgroup int qp[128];
+    if (prm[9] == 2) {                                    // packed K4 scores (k4_score_p)
+        if (tid < 128) qp[tid] = (int)((uint)qf[tid] + ((uint)qf[128 + tid] << 16));
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
     device const char* K = Kc + (b * 8 + j) * nslot * 128;
     device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
     device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
@@ -715,7 +740,17 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
         int s0 = NEG, s1 = NEG;
         if (vis && k4l) {
-            k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[0][0], s0, s1);
+            if (prm[9] == 2) k4_score_p(K4 + k * 64, M4 + k * 4, E4[k], qp, s0, s1); else k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[0][0], s0, s1);
+            m0 = max(m0, s0); m1 = max(m1, s1);
+        } else if (vis && prm[9] == 3) {               // fp32 FMAs: |sum| <= 127 * 127 * 128 < 2^24, exact
+            device const char4* kr = (device const char4*)(K + k * 128);
+            threadgroup const int4* q4 = (threadgroup const int4*)(&q[0][0]);
+            float f0 = 0.0f, f1 = 0.0f;
+            for (int dd = 0; dd < 32; dd++) {
+                const float4 kv = float4(kr[dd]);
+                f0 += dot(float4(q4[dd]), kv); f1 += dot(float4(q4[32 + dd]), kv);
+            }
+            s0 = (int)f0; s1 = (int)f1;
             m0 = max(m0, s0); m1 = max(m1, s1);
         } else if (vis) {
             device const char4* kr = (device const char4*)(K + k * 128);
@@ -758,12 +793,24 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         // lane = 8 kph + cg: columns 16 cg .. 16 cg + 15 of both heads, keys k = 4 sg + kph mod 32 (a simdgroup reads 4
         // whole V rows per step). int32 per chunk: |sum| <= 1024 * 4095 * 127 < 2^31.
         int4 a0[4] = {int4(0), int4(0), int4(0), int4(0)}, a1[4] = {int4(0), int4(0), int4(0), int4(0)};
+        if (prm[9] == 3) {                                  // fp32 FMAs: <= 32 keys per lane and chunk, 32 * 4095 * 127 < 2^24
+            float4 f0[4] = {float4(0), float4(0), float4(0), float4(0)}, f1[4] = {float4(0), float4(0), float4(0), float4(0)};
+            for (long k = 4 * sg + kph; k < nb; k += 32) {
+                const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
+                const float p0 = (float)P[0][k], p1 = (float)P[1][k];
+                const float4 v0 = float4(as_type<char4>(w.x)), v1 = float4(as_type<char4>(w.y)), v2 = float4(as_type<char4>(w.z)), v3 = float4(as_type<char4>(w.w));
+                f0[0] += p0 * v0; f0[1] += p0 * v1; f0[2] += p0 * v2; f0[3] += p0 * v3;
+                f1[0] += p1 * v0; f1[1] += p1 * v1; f1[2] += p1 * v2; f1[3] += p1 * v3;
+            }
+            for (int i = 0; i < 4; i++) { a0[i] = int4(f0[i]); a1[i] = int4(f1[i]); }
+        } else {
         for (long k = 4 * sg + kph; k < nb; k += 32) {
-            const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
-            const int p0 = (int)P[0][k], p1 = (int)P[1][k];
-            const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y)), v2 = int4(as_type<char4>(w.z)), v3 = int4(as_type<char4>(w.w));
-            a0[0] += p0 * v0; a0[1] += p0 * v1; a0[2] += p0 * v2; a0[3] += p0 * v3;
-            a1[0] += p1 * v0; a1[1] += p1 * v1; a1[2] += p1 * v2; a1[3] += p1 * v3;
+                const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
+                const int p0 = (int)P[0][k], p1 = (int)P[1][k];
+                const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y)), v2 = int4(as_type<char4>(w.z)), v3 = int4(as_type<char4>(w.w));
+                a0[0] += p0 * v0; a0[1] += p0 * v1; a0[2] += p0 * v2; a0[3] += p0 * v3;
+                a1[0] += p1 * v0; a1[1] += p1 * v1; a1[2] += p1 * v2; a1[3] += p1 * v3;
+            }
         }
         for (int i = 0; i < 4; i++) {
             a0[i] += simd_shuffle_xor(a0[i], 8); a0[i] += simd_shuffle_xor(a0[i], 16);
@@ -839,7 +886,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         q[tid >> 7][tid & 127] = (int)qv;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    const bool k4l = prm[9] != 0;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
     device const char* K = Kc + (b * 8 + j) * nslot * 128;
     device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
     device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
@@ -928,7 +975,12 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     const int NEG = -2147483647 - 1;
     long sh0, sh1;
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
-    const bool k4l = prm[9] != 0;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
+    threadgroup int qp[128];
+    if (prm[9] == 2) {                                    // packed K4 scores (k4_score_p)
+        if (tid < 128) qp[tid] = (int)((uint)q[tid] + ((uint)q[128 + tid] << 16));
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
     device const char* K = Kc + (b * 8 + j) * nslot * 128;
     device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
     device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
@@ -941,7 +993,17 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
         const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
         int s0 = NEG, s1 = NEG;
         if (vis && k4l) {
-            k4_score(K4 + k * 64, M4 + k * 4, E4[k], q, s0, s1);
+            if (prm[9] == 2) k4_score_p(K4 + k * 64, M4 + k * 4, E4[k], qp, s0, s1); else k4_score(K4 + k * 64, M4 + k * 4, E4[k], q, s0, s1);
+            m0 = max(m0, s0); m1 = max(m1, s1);
+        } else if (vis && prm[9] == 3) {               // fp32 FMAs: |sum| <= 127 * 127 * 128 < 2^24, exact
+            device const char4* kr = (device const char4*)(K + k * 128);
+            threadgroup const int4* q4 = (threadgroup const int4*)(q);
+            float f0 = 0.0f, f1 = 0.0f;
+            for (int dd = 0; dd < 32; dd++) {
+                const float4 kv = float4(kr[dd]);
+                f0 += dot(float4(q4[dd]), kv); f1 += dot(float4(q4[32 + dd]), kv);
+            }
+            s0 = (int)f0; s1 = (int)f1;
             m0 = max(m0, s0); m1 = max(m1, s1);
         } else if (vis) {
             device const char4* kr = (device const char4*)(K + k * 128);
@@ -978,7 +1040,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     const int NEG = -2147483647 - 1;
     long sh0, sh1;
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
-    const bool k4l = prm[9] != 0;
+    const bool k4l = prm[9] == 1 || prm[9] == 2;
     device const char* K = Kc + (b * 8 + j) * nslot * 128;
     device const uchar* K4 = (device const uchar*)Kc + (b * 8 + j) * nslot * 64;
     device const uchar* M4 = Mc + (b * 8 + j) * nslot * 4;
@@ -1108,12 +1170,24 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
         // lane = 8 kp + cg: columns 16 cg .. 16 cg + 15 of both heads, keys k = 4 sg + kp mod 32 (a simdgroup reads 4
         // whole V rows per step). int32 per chunk: |sum| <= 1024 * 4095 * 127 < 2^31.
         int4 a0[4] = {int4(0), int4(0), int4(0), int4(0)}, a1[4] = {int4(0), int4(0), int4(0), int4(0)};
+        if (prm[9] == 3) {                                  // fp32 FMAs: <= 32 keys per lane and chunk, 32 * 4095 * 127 < 2^24
+            float4 f0[4] = {float4(0), float4(0), float4(0), float4(0)}, f1[4] = {float4(0), float4(0), float4(0), float4(0)};
+            for (long k = 4 * sg + kp; k < nb; k += 32) {
+                const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
+                const float p0 = (float)P[0][k], p1 = (float)P[1][k];
+                const float4 v0 = float4(as_type<char4>(w.x)), v1 = float4(as_type<char4>(w.y)), v2 = float4(as_type<char4>(w.z)), v3 = float4(as_type<char4>(w.w));
+                f0[0] += p0 * v0; f0[1] += p0 * v1; f0[2] += p0 * v2; f0[3] += p0 * v3;
+                f1[0] += p1 * v0; f1[1] += p1 * v1; f1[2] += p1 * v2; f1[3] += p1 * v3;
+            }
+            for (int i = 0; i < 4; i++) { a0[i] = int4(f0[i]); a1[i] = int4(f1[i]); }
+        } else {
         for (long k = 4 * sg + kp; k < nb; k += 32) {
-            const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
-            const int p0 = (int)P[0][k], p1 = (int)P[1][k];
-            const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y)), v2 = int4(as_type<char4>(w.z)), v3 = int4(as_type<char4>(w.w));
-            a0[0] += p0 * v0; a0[1] += p0 * v1; a0[2] += p0 * v2; a0[3] += p0 * v3;
-            a1[0] += p1 * v0; a1[1] += p1 * v1; a1[2] += p1 * v2; a1[3] += p1 * v3;
+                const uint4 w = *(device const uint4*)(V + (k0 + k) * 128 + 16 * cg);
+                const int p0 = (int)P[0][k], p1 = (int)P[1][k];
+                const int4 v0 = int4(as_type<char4>(w.x)), v1 = int4(as_type<char4>(w.y)), v2 = int4(as_type<char4>(w.z)), v3 = int4(as_type<char4>(w.w));
+                a0[0] += p0 * v0; a0[1] += p0 * v1; a0[2] += p0 * v2; a0[3] += p0 * v3;
+                a1[0] += p1 * v0; a1[1] += p1 * v1; a1[2] += p1 * v2; a1[3] += p1 * v3;
+            }
         }
         for (int i = 0; i < 4; i++) {
             a0[i] += simd_shuffle_xor(a0[i], 8); a0[i] += simd_shuffle_xor(a0[i], 16);
@@ -1379,8 +1453,10 @@ class MCache:
 SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention above this many keys (global layers)
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
+F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V on fp32 FMAs (exact: sums < 2^24)
+K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
-ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, or pv = s2 without P.V
+ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf
 MMA_PV = int(os.environ.get("IV_MMA", "2"))          # P.V: 0 = scalar 4-byte loads, 1 = matrix units (split-K, fp32 tiles of 6-bit P halves), 2 = wide (16-byte V loads, both heads per thread; default)
 V4_PROTO = int(os.environ.get("IV_V4", "0"))         # V4 PROTOTYPE for timing (global layers' V in 4 bits; no spec, not exact)
 GEMV_MAX = int(os.environ.get("IV_GEMV_MAX", "1"))  # int8 GEMV up to this many rows (0: off; B=1 -8%, slower from B=4)
@@ -1569,7 +1645,9 @@ class IV2Metal:
         m = self.m
         if Xh is not None:
             B = Xh.shape[0]
-            if HEAD16 and self.half and getattr(m, "q8", None) is not None:
+            if ABL == "headmm" and getattr(self, "_hacc", None) is not None and self._hacc.shape[-2] >= B:
+                pass                                 # timing only: reuse the last head output
+            elif HEAD16 and self.half and getattr(m, "q8", None) is not None:
                 self._hacc, self._hld = self._head16(Xh, B), self._hn
             else:
                 self._hacc = acc = self._buf("hacc", (B, m.V), torch.float32)
@@ -1583,6 +1661,8 @@ class IV2Metal:
             lib().head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
                            prm((m.V, mode, int(rows is not None), 0, 0, 0, 0), self.dev), sel, out, out,
                            threads=n * 1024, group_size=1024)
+        elif ABL == "cdf":                           # timing only: no CDF / search
+            pass
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
             lib().head_cdf(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
                            prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld), self.dev), sel, self._hrs, self._hrs0,
@@ -1652,10 +1732,10 @@ class IV2Metal:
                 C = min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
             else:                     # short or ring: split only to fill the GPU (about SPLIT_TG threadgroups), >= 256 keys a block
                 C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * 8)), SPLIT_MAX))
-            k4l = int(cache.k4[l])
+            k4l = int(cache.k4[l]) * (2 if K4P else 1) or (3 if F32 else 0)   # 1 K4, 2 packed K4 scores, 3 K8 with fp32 FMAs
             A, A16 = self._x("A8", (R, 2048))
             fa = (int(st(p)[2]) * FUSE_A, p.get("sa", 0))    # static a-site: the attention kernel writes A8 (no req8_rows)
-            ap = (p["SH"] + 8 * k4l, ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)   # K4: shift SH + 8 - e
+            ap = (p["SH"] + 8 * int(k4l in (1, 2)), ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)   # K4: shift SH + 8 - e
             if C == 1:
                 (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]),), dev),
                          cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * 8 * 256, group_size=256)
