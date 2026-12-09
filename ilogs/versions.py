@@ -208,6 +208,15 @@ VERSIONS = {
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.4: v15.3 with the vocabulary bitmap written for any chunk of at least 1.75M tokens (every Table 1 part: PairLogs 1.80M after
+    # hoisting) using at most 75% of the ids (v15.1-v15.3: 4M and 10%). Masking absent ids gains 0.5-0.7% bits on agent traces
+    # (probe) and the bitmap is at most ~19 KB, about 0.05% of a 1 GB archive. Same model, same decoder.
+    "ilogs-gpu-v15.4": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v15-l14 (fast line, alongside v15.3): 14 of the 20 layers (all 4 global), healed 15,000 steps from v14.1 then 2,500 with
     # holes and a trained marker (finetune b92e152, int sha ea604768). Held-out GB archive with marker, same job as v14.1: agent
     # 25.50 (v15.3 27.52, v14.1 per input 24.89), unzip 190 s vs 221 (v15) / 235; logs 22.82 (23.26, 21.42), 532 s vs 613 / 630
@@ -216,6 +225,13 @@ VERSIONS = {
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-l14s/model.safetensors",
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15.4-l14: the fast line with v15.4's vocabulary-bitmap rule
+    "ilogs-gpu-v15.4-l14": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14s/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l14s/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
