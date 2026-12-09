@@ -1,0 +1,146 @@
+{
+ "ref": "data/agent_logs/results/v11/v14_probes/zz15h_v15b_off.json",
+ "results": {
+  "zz15g_gkv4_h500_qat": {
+   "heldout_agent": {
+    "bpb8k": 0.44387,
+    "pct8k": 3.18,
+    "pct32k": 3.95
+   },
+   "heldout_syslog": {
+    "bpb8k": 0.41423,
+    "pct8k": 2.6,
+    "pct32k": 3.16
+   },
+   "heldout_code": {
+    "bpb8k": 0.47428,
+    "pct8k": 4.97,
+    "pct32k": 6.26
+   },
+   "heldout_json": {
+    "bpb8k": 0.82896,
+    "pct8k": 1.88,
+    "pct32k": 2.45
+   },
+   "fineweb_val": {
+    "bpb8k": 0.86191,
+    "pct8k": 1.82,
+    "pct32k": 1.87
+   },
+   "heldout_code2": {
+    "bpb8k": 0.44691,
+    "pct8k": 4.81,
+    "pct32k": 5.79
+   },
+   "multiling_val": {
+    "bpb8k": 0.92141,
+    "pct8k": 1.81,
+    "pct32k": 1.88
+   },
+   "zbench_enwik8": {
+    "bpb8k": 0.89462,
+    "pct8k": 2.76,
+    "pct32k": 3.33
+   },
+   "zbench_pairlogs_long": {
+    "bpb8k": 0.4799,
+    "pct8k": 3.2,
+    "pct32k": 5.04
+   }
+  },
+  "zz15g_gkv4_h5k_s2500": {
+   "heldout_agent": {
+    "bpb8k": 0.43552,
+    "pct8k": 1.23,
+    "pct32k": 1.38
+   },
+   "heldout_syslog": {
+    "bpb8k": 0.40725,
+    "pct8k": 0.87,
+    "pct32k": 1.02
+   },
+   "heldout_code": {
+    "bpb8k": 0.46237,
+    "pct8k": 2.33,
+    "pct32k": 2.67
+   },
+   "heldout_json": {
+    "bpb8k": 0.82088,
+    "pct8k": 0.89,
+    "pct32k": 1.03
+   },
+   "fineweb_val": {
+    "bpb8k": 0.85406,
+    "pct8k": 0.89,
+    "pct32k": 0.91
+   },
+   "heldout_code2": {
+    "bpb8k": 0.43666,
+    "pct8k": 2.41,
+    "pct32k": 2.67
+   },
+   "multiling_val": {
+    "bpb8k": 0.90765,
+    "pct8k": 0.29,
+    "pct32k": 0.3
+   },
+   "zbench_enwik8": {
+    "bpb8k": 0.88247,
+    "pct8k": 1.37,
+    "pct32k": 1.5
+   },
+   "zbench_pairlogs_long": {
+    "bpb8k": 0.46745,
+    "pct8k": 0.52,
+    "pct32k": 1.29
+   }
+  },
+  "zz15g_gkv4_h5k": {
+   "heldout_agent": {
+    "bpb8k": 0.43287,
+    "pct8k": 0.62,
+    "pct32k": 0.74
+   },
+   "heldout_syslog": {
+    "bpb8k": 0.40562,
+    "pct8k": 0.47,
+    "pct32k": 0.69
+   },
+   "heldout_code": {
+    "bpb8k": 0.46017,
+    "pct8k": 1.84,
+    "pct32k": 2.17
+   },
+   "heldout_json": {
+    "bpb8k": 0.81819,
+    "pct8k": 0.56,
+    "pct32k": 0.69
+   },
+   "fineweb_val": {
+    "bpb8k": 0.85191,
+    "pct8k": 0.64,
+    "pct32k": 0.66
+   },
+   "heldout_code2": {
+    "bpb8k": 0.43458,
+    "pct8k": 1.92,
+    "pct32k": 2.18
+   },
+   "multiling_val": {
+    "bpb8k": 0.90325,
+    "pct8k": -0.2,
+    "pct32k": -0.16
+   },
+   "zbench_enwik8": {
+    "bpb8k": 0.87974,
+    "pct8k": 1.05,
+    "pct32k": 1.12
+   },
+   "zbench_pairlogs_long": {
+    "bpb8k": 0.46536,
+    "pct8k": 0.07,
+    "pct32k": 0.78
+   }
+  }
+ }
+}

@@ -24,6 +24,9 @@
 # 1,024 elsewhere (LAYER_WINDOWS: train.py --layer-windows, real FA4 training path; config "ilogs_windows"), from v15b, KD from v15b, seed 10:
 #   START=$R/v15b_heal/merged TEACHER_MODEL=$R/v15b_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=10 LAYER_WINDOWS=0,2,3,4,5,7,9,10:512 \
 #   NAME=v15w512_heal STEPS=2500 SAVE_EVERY=1000 MERGE_EVERY=2500 TIME=01:30:00 bash reports/slurm_scripts/il02_v15_heal.sh
+# Probe B 5K heal (ilogs-main, 2026-12-09; v15g4 = globals at 4 KV heads): from the 500-step probe, KD from v15b, seed 9, 5,000 steps
+# (job 2667670, 1:07 on 1 node; jobs renamed il02-v15g-gkv4-h5k[-cache]):
+#   START=$R/v15_gkv4_probe/merged TEACHER_MODEL=$R/v15b_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=9 NAME=v15_gkv4_h5k STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
