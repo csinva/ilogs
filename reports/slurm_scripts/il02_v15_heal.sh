@@ -27,6 +27,9 @@
 # Probe B 5K heal (ilogs-main, 2026-12-09; v15g4 = globals at 4 KV heads): from the 500-step probe, KD from v15b, seed 9, 5,000 steps
 # (job 2667670, 1:07 on 1 node; jobs renamed il02-v15g-gkv4-h5k[-cache]):
 #   START=$R/v15_gkv4_probe/merged TEACHER_MODEL=$R/v15b_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=9 NAME=v15_gkv4_h5k STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
+# v18w (KV-read cuts, 2026-12-09; data/benchmarks/kv_probes.py): LAYER_WINDOWS takes several groups ("a,b:256;c:512") and windows on
+# global layers (qwen3.set_layer_windows turns the global into a windowed layer). JOB: job name (default il02-$NAME); SB_EXTRA: extra
+# sbatch args of the train job; KV_SHARE: cross-layer KV sharing "8:1,14:6" (train.py --kv-share); e.g. a 1-GPU smoke: NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G" STEPS=64.
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -47,7 +50,7 @@ TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (def
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}"
-C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-$NAME-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}"
+C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
-$RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=il02-$NAME --partition=${PART:-P4} --time=${TIME:-02:00:00} reports/slurm_scripts/il02_heal.sbatch
+$RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

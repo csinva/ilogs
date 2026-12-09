@@ -156,6 +156,8 @@ def main():
     ap.add_argument("--general-kd-alpha", type=float, default=None, help="--kd-alpha of the general-text rows (default: --kd-alpha)")
     ap.add_argument("--long-eval", action="store_true", help="also evaluate enwik8 and PairLogsLong at S = 32,768, with bits per token "
                     "by position bucket (needs B x T >= 32,769)")
+    ap.add_argument("--kv-share", default=None, help="cross-layer KV sharing, stored layer indices 'R:S[,R:S]' (reader R attends over "
+                    "source S's keys and values); qwen3.set_kv_share (config ilogs_kv_share)")
     ap.add_argument("--layer-windows", default=None, help="per-layer windows, stored layer indices: 'I,J,...:W[;I,...:W]' (e.g. "
                     "0,2,3,4,5,7,9,10:512); each must be a windowed layer; qwen3.set_layer_windows (config ilogs_windows)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
@@ -351,6 +353,10 @@ def main():
         from ilogs.finetune.qwen3 import set_layer_windows
         set_layer_windows(model, {int(i): int(w) for grp in a.layer_windows.split(";") for i in grp.split(":")[0].split(",") for w in [grp.split(":")[1]]})
         emit(dict(event="layer_windows", windows=model.config["ilogs_windows"]))
+    if a.kv_share:  # after the windows (set_kv_share checks that reader and source have the same window rule)
+        from ilogs.finetune.qwen3 import set_kv_share
+        set_kv_share(model, {int(r): int(s_) for r, s_ in (x.split(":") for x in a.kv_share.split(","))})
+        emit(dict(event="kv_share", share=model.config["ilogs_kv_share"]))
     if a.stride:
         assert a.attn == "fa4", "--stride needs --attn fa4"
         model.stride, model.stride_near = a.stride, a.stride_near
