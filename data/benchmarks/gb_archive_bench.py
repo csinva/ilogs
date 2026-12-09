@@ -14,11 +14,21 @@ from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 gset, mb = args[0], float(args[1])
-if any("/" in a for a in args[2:]):  # m_far/m_near[/select bits] per arm
-    arms = [tuple(int(v) for v in a.split("/")) for a in args[2:]]
+def _arm(a):  # m_far/m_near[/N or bN: select by bits][/m0: no vocabulary mask]
+    q = a.split("/"); thr, mask = None, True
+    for t in q[2:]:
+        if t == "m0":
+            mask = False
+        else:
+            thr = int(t.lstrip("b"))
+    return int(q[0]), int(q[1]), thr, mask
+
+
+if any("/" in a for a in args[2:]):
+    arms = [_arm(a) for a in args[2:]]
 else:  # older form: m_far m_near pairs
-    arms = [(int(args[k]), int(args[k + 1])) for k in range(2, len(args), 2)]
-arms = arms or [(64, 192)]
+    arms = [(int(args[k]), int(args[k + 1]), None, True) for k in range(2, len(args), 2)]
+arms = arms or [(64, 192, None, True)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 c = EngineCoder(V["model"], **V["coder"])
@@ -38,10 +48,9 @@ if "--no-base" not in sys.argv:
     torch.cuda.synchronize(); t = time.time(); b = c.compress_many(x); torch.cuda.synchronize(); z = time.time() - t
     t = time.time(); y = c.decompress_many(b); torch.cuda.synchronize(); u = time.time() - t
     emit(dict(arm="per-input", ratio=nb / sum(map(len, b)), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=sum(map(len, b))))
-for arm in arms:
-    mf, mn = arm[:2]; thr = arm[2] if len(arm) > 2 else None
-    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr); torch.cuda.synchronize(); z = time.time() - t
+for mf, mn, thr, mask in arms:
+    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))}))

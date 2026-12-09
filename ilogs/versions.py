@@ -171,6 +171,15 @@ VERSIONS = {
                                        int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
                                        zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                             minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v15: v14.1's model and coder; inputs of a chunk (up to 1 GB) go into one archive (ilogs/gb_archive.py): copies of 64+
+    # tokens (192+ within 32K tokens) found over the whole chunk, the residual of each input coded as in v14.1 without its own
+    # dedup, copies expanded after decode (no new dependencies). 64 MB: AgentTrove 23.68 -> 26.02, SWE-smith 36.01 -> 44.24
+    "ilogs-gpu-v15": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v141_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-l20h-full/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
 }
 
 
