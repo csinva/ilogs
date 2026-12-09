@@ -66,4 +66,5 @@ out = ROOT / "data/benchmarks/results/v14_int"; out.mkdir(parents=True, exist_ok
 name = "intv4_k4_check.json" if K4 else "intv3_check.json"
 if "full" in VEC.name:  # v14.1 full-vocabulary vector: its own result file
     name = name.replace("_check", "_full_check")
-json.dump(res, open(out / name, "w"), indent=1)
+dst = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else out / name  # --out: e.g. a per-model check file
+json.dump(res, open(dst, "w"), indent=1)
