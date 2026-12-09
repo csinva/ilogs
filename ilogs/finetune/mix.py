@@ -9,7 +9,7 @@ Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
   v2  (2026-12-08) code = code_python + code_permissive: the 15% code share is water-filled over the two, so each gets half
       (7.5%) unless code_python runs out (then it is used whole and code_permissive takes the rest)
   v3  (2026-12-08) v2 + classic system logs: syslog = heldout_eval.SYSLOG_TRAIN_V3 (SYSLOG_TRAIN + the round 7 sources
-      clp_openstack, pkgforge_logs, cam_lds, multisource_openstack, witfoo_syslog, beats_fixtures; those not yet built are
+      clp_openstack, pkgforge_logs, witfoo_syslog, beats_fixtures; CAM-LDS and Multi-source dropped 2026-12-09, Zenodo 403; unbuilt ones are
       skipped), shares syslog 0.10 -> 0.14 and agent 0.35 -> 0.31 (data/agent_logs/results/syslog_candidates.md).
       Full Qwen3 vocabulary roots (--tok-prefix qwen3): the round 7 sources exist only in tokens/qwen3_min_tokonly
 """
