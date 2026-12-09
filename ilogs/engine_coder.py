@@ -76,6 +76,12 @@ class EngineCoder(vc.VllmCoder):
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
             per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
         per_slot = per_pos * sum(lens)
+        if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":  # per-layer KV heads (v15g4) from the int file's metadata
+            from safetensors import safe_open as _so
+            with _so(int_model, "pt") as _f:
+                _hk = _j.loads((_f.metadata() or {}).get("ilogs", "{}")).get("num_key_value_heads")
+            if isinstance(_hk, list) and len(_hk) == len(lens):
+                per_slot = sum(2 * k * cfg["head_dim"] * n for k, n in zip(_hk, lens))
         if k4 and int_model:  # v15 K4: global layers keep K as 4-bit + 4 int32 scales and 1 int32 exponent per key head
             nk = cfg["num_key_value_heads"]
             per_slot = sum((hd // 2 + nk * 20 + hd) * n if n >= self.max_len else per_pos * n for n in lens)
