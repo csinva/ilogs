@@ -35,6 +35,8 @@ def _prep_fast(logits):
 vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its own copy of the module file)
 
 
+HYBRID = int(os.environ.get("ILOGS_HYBRID", "0"))  # with a draft head: use the n-gram chain when its matched order >= this (0: head only)
+
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
@@ -415,9 +417,9 @@ class EngineCoder(vc.VllmCoder):
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
         if self.drafter == "mg":
             from .gpu_draft_mg import GpuDrafterMG
-            dr = None if self.head else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
+            dr = None if self.head and not HYBRID else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         else:
-            dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
+            dr = None if self.head and not HYBRID else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         counts = [n for _, _, (n, _, _), *_ in jobs]
         self._mkt = None
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
@@ -546,6 +548,7 @@ class EngineCoder(vc.VllmCoder):
         tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
         lg = self._spec_logits(R * E)
         drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
+        ordb = torch.zeros(R, dtype=torch.int64, device=dev)  # matched n-gram order per row (HYBRID)
         jj = torch.arange(E, device=dev)
         hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none
         start = torch.arange(0, R * E, E, device=dev)
@@ -563,6 +566,10 @@ class EngineCoder(vc.VllmCoder):
             if D and head is None:
                 dr.draft(s, full)
                 drafts.copy_(full[:, :D])
+            elif D and HYBRID:  # order gate: the n-gram chain where its matched order is >= HYBRID, else the head's
+                dr.draft(s, full, order=ordb)
+                hp = head.propose(rsl, pos, tok, D)
+                drafts.copy_(torch.where((ordb >= HYBRID)[:, None], full[:, :D], hp))
             elif D:
                 drafts.copy_(head.propose(rsl, pos, tok, D))
             if mkt is None:
