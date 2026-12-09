@@ -176,7 +176,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     t0 = time.time(); steps = 0; rows_total = 0; tok_total = 0
     q = 0
     tg = 0.0                                      # seconds in GPU calls (enqueue + waits in the .cpu() reads)
-    trace = []                                    # every 512 steps: [step, s, rows alive, tokens so far, segments queued]
+    trace = []                                    # every 512 steps: [step, s, streams alive, tokens so far, segments queued, mean position]
     qe = None                                     # (s, tokens, steps) when the queue first empties: steady phase before, drain after
     first_step_s = None
     while q < len(order) or act:
@@ -255,7 +255,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         if steps == 1:
             torch.mps.synchronize(); first_step_s = time.time() - t0
         if steps % 512 == 0:
-            trace.append([steps, round(time.time() - t0, 2), len(ids), tok_total, len(order) - q])
+            trace.append([steps, round(time.time() - t0, 2), len(ids), tok_total, len(order) - q,
+                          round(sum(len(act[i]["toks"]) + act[i]["nm"] for i in ids) / max(len(ids), 1))])   # mean cache position
         for k, i in enumerate(ids):
             a = act[i]; b = base[k]
             got = [rt[b + j + 1] for j in range(int(cnt[k]))] + [int(r2[k, 0])]
