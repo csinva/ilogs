@@ -1,0 +1,64 @@
+== t76 Wed Dec  9 17:05:46 EST 2026
+ring layers: 16 slots per ring layer: 1031 bytes per slot 40.2 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.5 s)
+-- PASS g4 metal rows IV_GF32=1
+== g4 metal rows IV_SPARSE=0 IV_RSPARSE=0
+ring layers: 16 slots per ring layer: 1031 bytes per slot 40.2 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- PASS g4 metal rows IV_SPARSE=0 IV_RSPARSE=0
+== g4 metal rows IV_TGS=0
+ring layers: 16 slots per ring layer: 1031 bytes per slot 40.2 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- PASS g4 metal rows IV_TGS=0
+6beb9bdeaa89b168
+== v15b iv3 mps prefill
+load 0.5 s, device mps, vocab 151669, q8 True, static 20 sites
+short prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (0.4 s)
+long prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (2.1 s)
+IV3_VECTOR_OK
+-- PASS v15b iv3 mps prefill
+== v15b metal rows default
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.3 s)
+-- PASS v15b metal rows default
+== v15b metal rows IV_GROUP=0
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.5 s)
+-- PASS v15b metal rows IV_GROUP=0
+== v15b metal rows IV_SPLIT_TG=1
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.4 s)
+-- PASS v15b metal rows IV_SPLIT_TG=1
+== v15b metal rows IV_SPLIT_MIN=256 IV_SPLIT_CHUNK=256
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- PASS v15b metal rows IV_SPLIT_MIN=256 IV_SPLIT_CHUNK=256
+== v15b metal rows IV_MMA=0
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.5 s)
+-- PASS v15b metal rows IV_MMA=0
+== v15b metal rows IV_MMA=1
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- PASS v15b metal rows IV_MMA=1
+== v15b metal rows IV_WS=1
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.5 s)
+-- PASS v15b metal rows IV_WS=1
+== v15b metal rows IV_GF32=1
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.5 s)
+-- PASS v15b metal rows IV_GF32=1
+== v15b metal rows IV_SPARSE=0 IV_RSPARSE=0
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- PASS v15b metal rows IV_SPARSE=0 IV_RSPARSE=0
+== v15b metal rows IV_TGS=0
+ring layers: 16 slots per ring layer: 1031 bytes per slot 46.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.4 s)
+-- PASS v15b metal rows IV_TGS=0
+t76: 22 passed, 0 failed
+T76_ALL_OK
+== l14a rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.3 s)
+T78_DONE Wed Dec 9 17:08:09 EST 2026
