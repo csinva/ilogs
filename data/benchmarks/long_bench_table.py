@@ -1097,9 +1097,10 @@ def fig_mac():
             'containers bit for bit (the ratio is the container&rsquo;s). Zip stays on the H100 (<a href="#fig-2">Fig. 2</a>).</figcaption>'
             '<div class=sub>One point per Mac decode of AgentTrove agent traces (not Table 1&rsquo;s parts: the Mac runs use AgentTrove): '
             'dots per-input containers, stars GB archives, hollow rings estimated (the container exists, its Mac decode is pending; time '
-            'from v14.1&rsquo;s measured tokens/s on the same files, an upper bound for v15-l14, which has 14 of 20 layers). x: model load '
-            'once plus the measured decode time scaled to 10<sup>9</sup> bytes, log scale; this scales the decode tail with it, so it is an '
-            'upper bound for small sets. Ratios differ by set: the 16 MB archive has 626 short inputs. Data: '
+            'from v14.1&rsquo;s measured tokens/s on the same files, an upper bound for v15-l14, which has 14 of 20 layers). x: PROVISIONAL, '
+            'model load once plus the measured decode time scaled linearly to 10<sup>9</sup> bytes, log scale. These runs have fewer segments than '
+            'decode slots, so they never reach the steady rate and their tail is scaled up too: an upper bound. The per-part estimate of '
+            '<a href="#fig-2">Fig. 2</a> (load, setup and drain once, decode at the steady rate) replaces it when the Mac breakdown runs land. Ratios differ by set: the 16 MB archive has 626 short inputs. Data: '
             'data/benchmarks/results/mac/mac_per_gb.json (from xplat/results). Hover for tokens/s and settings.</div>'
             f'<div style="margin:.2rem 0">{leg}</div><div style="max-width:520px">{panel}</div></figure>\n')
 
