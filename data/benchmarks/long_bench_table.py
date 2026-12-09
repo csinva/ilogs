@@ -375,7 +375,8 @@ def figure(S, gpu_only=False):
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
         if kind == "gptzip":  # Fig. 1: the naive gptzip loop as one gray line over its models, each point labelled
-            pt.update(gord=u, group=("gptzip",), glabel=None, gcolor=COL["gptzip"], gdash=False, gkeep=True)
+            pt.update(gord=["GPT-2", "SmolLM2", "Qwen"].index(next(m for m in ("GPT-2", "SmolLM2", "Qwen") if m in label)),
+                      group=("gptzip",), glabel=None, gcolor=COL["gptzip"], gdash=False, gkeep=True)  # line in model order
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
             pt.update(gord=u, group=("sink",), glabel=None, gcolor=SINK_COL, gdash=True)
         elif gpu_only and kind == "spec":  # speculative unzip rings: v1's colour, no line, no label (legend)
