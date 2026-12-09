@@ -40,6 +40,10 @@ def arm(ver, kind, log, arc):
                 expand_detok_check_s=sm.get("phases", {}).get("expand_detok_check_s"),
                 unzip_s_excl_load=sm["s"], tok_s_excl_load=sm["tokens_per_s"], steps=b["steps"], slots=b["slots"], spec=b["spec"],
                 zip_s_h100=idx.get("zip_s"), segments=None if "gb" in idx else None,
+                tokens_per_input_byte=round(sm["coded_tokens"] / inb, 5),
+                hours_per_gb=round((sm["coded_tokens"] / inb * 1e9 / (stt / st) + (b.get("drain_s") or 0) + sm["load_s"]
+                                    + (sm.get("selfcheck_s") or 0) + (b.get("first_step_s") or 0)
+                                    + (sm.get("phases", {}).get("expand_detok_check_s") or 0) * 1e9 / inb) / 3600, 2) if st else None,
                 machine="Apple M5 Max (48 GB), Metal rows mode, xplat/iv2_unzip.py, default kernels (grouped + sparse P.V, RSPARSE, TGS)")
 
 
@@ -48,10 +52,12 @@ def main():
     rows = [a for a in (arm(*x) for x in ARMS) if a]
     out = os.path.join(HERE, "results", f"mac_per_gb_{date}.json")
     json.dump(dict(set=SET, note="unzip_s_excl_load = parse + decode + expand/detok/check; model load and self-check separate. "
-                   "steady = from the first step until the decode queue first empties (every slot busy); drain = after.",
+                   "steady = from the first step until the decode queue first empties (every slot busy); drain = after. "
+                   "hours_per_gb = (residual tokens per input byte x 1e9 / steady tok/s + one drain + model load + self-check + first step "
+                   "+ expand/detok/check scaled per byte) / 3600.",
                    runs=rows), open(out, "w"), indent=1)
     for r in rows:
-        print(r["version"], r["container"], r["ratio"], r["tok_s_excl_load"], r["steady_tok_s"], r["exact"])
+        print(r["version"], r["container"], r["ratio"], r["tok_s_excl_load"], r["steady_tok_s"], r["hours_per_gb"], r["exact"])
     print("wrote", out)
 
 
