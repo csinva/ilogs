@@ -3,6 +3,8 @@
 # queue, 2026-12-09). Start: v14.1 ($R/v141_heal/merged, full Qwen3 vocabulary). Spec: v14.1's QAT keys plus g=k4 (qwen3.set_qat: K4 fake
 # quantization of the keys of the global layers only, the draft's integer rounding, straight-through gradient) from step 0.
 # Teacher = the base model, KD 0.5, lr 3e-5 cosine, mix v3 on the qwen3 token roots, SEED=4 (0 = v11's pass, 1 = v12's, 2 = v14's, 3 = v14.1's).
+# Resumable state (lora_last.pt, 3.8 GB) every 1,000 steps, merged checkpoints every 2,500 (since 2026-12-09, after a P4 preemption lost 2,350
+# steps; the two runs launched before that saved both every 2,500). Resubmitting the same command resumes from the last save.
 # Step 1 builds the data cache on CPUs (about 2 min on 32 CPUs), step 2 trains after it.
 #   STEPS=500 WARMUP=50 NAME=v15_probe TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh     # probe
 #   STEPS=10000 TIME=04:00:00 bash reports/slurm_scripts/il02_v15_heal.sh                         # the heal (launched 2026-12-09): about 2.7 node-hours, merged midpoints every 2,500
@@ -31,7 +33,7 @@ RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands o
 COMMON="MODEL=$R/v141_heal/merged WINDOW_GLOBAL=1,6,11,21 TEACHER=$BASE GEN_TEACHER=$BASE KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL"
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL"
 C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-$NAME-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
 $RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=il02-$NAME --partition=${PART:-P4} --time=${TIME:-02:00:00} reports/slurm_scripts/il02_heal.sbatch

@@ -127,6 +127,8 @@ def main():
     ap.add_argument("--step-stats", action="store_true", help="train log lines also carry, over the steps since the last line, the "
                     "mean / std / min / max of the step loss (bits per token, all ranks) and of the step's mean unit length")
     ap.add_argument("--merge-saves", action="store_true", help="also write OUT/merged_step<N> at every --save-every")
+    ap.add_argument("--merge-every", type=int, default=0, help="with --merge-saves: write merged_step<N> only when N is a multiple of this "
+                    "(0: at every save), so the resumable state (lora_last.pt) can be saved more often than the merged checkpoints")
     ap.add_argument("--phase-times", action="store_true", help="log seconds per step by phase, mean / max / min over ranks (adds syncs)")
     ap.add_argument("--no-warmup", action="store_true", help="skip compiling every batch layout before the first step")
     ap.add_argument("--data-cache", default=None, help="directory: store / load the selected units, batches and validation units of this data spec")
@@ -445,7 +447,7 @@ def main():
             torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
-            if final or a.merge_saves:  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
+            if final or (a.merge_saves and (not a.merge_every or step % a.merge_every == 0)):  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
                 merge_and_save(model, a.model, out / ("merged" if final else f"merged_step{step}"))
         dist.barrier()
 
