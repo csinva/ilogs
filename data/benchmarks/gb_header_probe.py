@@ -33,7 +33,12 @@ TOK = "/data20/chandan.singh/models/ilogs-tok-p1/tokenizer.json"
 HELDOUT = Path("/data20/chandan.singh/data/heldout_engine")  # held-out engine sets (heldout_agent, heldout_syslog): not in any training mix
 
 
+TEMPLATE_OVERLAP = ("otrf_security", "logdx_ci", "cowrie")  # syslog sources that share templates with trained sources
+
+
 def _heldout(sub):
+    clean = sub.endswith("_clean")  # heldout_syslog_clean: without the template-overlap sources
+    sub = sub[:-len("_clean")] if clean else sub
     d = HELDOUT / sub
     pq_files = sorted(d.glob("part-*.parquet"))
     if pq_files:
@@ -42,6 +47,8 @@ def _heldout(sub):
                 yield from (t.encode() for t in b.column(0).to_pylist() if t)
         return
     for f in sorted(x for x in d.rglob("*") if x.is_file() and not x.name.startswith("manifest")):
+        if clean and any(t in f.name for t in TEMPLATE_OVERLAP):
+            continue
         yield f.read_bytes()
 
 
