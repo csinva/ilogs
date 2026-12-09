@@ -72,6 +72,12 @@ class IntV3M(iv2.IntV2M):
             self.head_mv = hm[:self.V].to(dev)
             self.mh, self.shh = (int(v) for v in g("head.q"))
             self.Gf = g("Gf").to(I64).to(dev)
+            # key / value heads per layer: a list in the file only when not uniform (v15g4: the global layers at 4); else 8
+            nkv = self.meta.get("num_key_value_heads")
+            self.hks = [int(v) for v in nkv] if isinstance(nkv, list) else None
+            if self.hks is not None:
+                assert len(self.hks) == self.meta["layers"] and all(H % k == 0 for k in self.hks), self.hks
+                assert self.q8, "per-layer key / value heads need int8 q (intv3_ref)"
             self.layers = []
             for i in range(self.meta["layers"]):
                 p = f"l{i}."
@@ -80,7 +86,7 @@ class IntV3M(iv2.IntV2M):
                 self.layers.append(dict(qkv=lin("qkv"), o=lin("o"), gu=lin("gu"), down=lin("down"),
                                         G1=g(p + "G1").to(I64).to(dev), G2=g(p + "G2").to(I64).to(dev),
                                         Gq=g(p + "Gq").to(I64).to(dev), Gk=g(p + "Gk").to(I64).to(dev),
-                                        ev=g(p + "ev").to(I64).repeat_interleave(G, 0).reshape(-1).to(dev),
+                                        ev=g(p + "ev").to(I64).repeat_interleave(H // self.hk(i), 0).reshape(-1).to(dev),
                                         mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4],
                                         static=[int(v) for v in g(p + "static")],
                                         n1=[int(v) for v in g(p + "n1")], n2=[int(v) for v in g(p + "n2")],
@@ -88,6 +94,10 @@ class IntV3M(iv2.IntV2M):
         w = self.meta.get("window") or None
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(len(self.layers))]
         self.L = len(self.layers)
+
+    def hk(self, l):
+        """Key / value heads of layer l."""
+        return HK if self.hks is None else self.hks[l]
 
     # ------------------------------------------------------------------ pieces
     def one(self, x):
@@ -133,7 +143,7 @@ class IntV3M(iv2.IntV2M):
 
     def new_cache(self, B, S, ring=False):
         c = super().new_cache(B, S, ring)
-        c.E = [torch.zeros(B, HK, S, dtype=I64, device=self.dev) if (self.k4 and w is None) else None for w in self.win]
+        c.E = [torch.zeros(B, self.hk(l), S, dtype=I64, device=self.dev) if (self.k4 and w is None) else None for l, w in enumerate(self.win)]
         return c
 
     def qk_pre(self, raw, Gn, m, pos0):
@@ -155,7 +165,8 @@ class IntV3M(iv2.IntV2M):
             X1 = self.norm8s(x, p["G1"], *p["n1"]) if s1 else self.norm8(x, p["G1"])
             qkv = p["qkv"](*X1).view(B, T, -1)
             q = self.qk(qkv[..., :H * HD].reshape(B, T, H, HD), p["Gq"], p["mq"], p["shq"], QMAX, pos0)
-            kraw = qkv[..., H * HD:(H + HK) * HD].reshape(B, T, HK, HD)
+            hk = self.hk(l)
+            kraw = qkv[..., H * HD:(H + hk) * HD].reshape(B, T, hk, HD)
             k4 = self.k4 and win is None
             if k4:
                 X = O.requant(self.qk_pre(kraw, p["Gk"], p["mk"], pos0), torch.tensor(p["shk"] - F4, device=self.dev))
@@ -165,7 +176,7 @@ class IntV3M(iv2.IntV2M):
                 k = K4 * m4.repeat_interleave(GROUP, -1)                     # K4 * m_g: what the score matmul reads
             else:
                 k = self.qk(kraw, p["Gk"], p["mk"], p["shk"], 127, pos0)
-            v = qkv[..., (H + HK) * HD:].clamp(-127, 127).reshape(B, T, HK, HD)
+            v = qkv[..., (H + hk) * HD:].clamp(-127, 127).reshape(B, T, hk, HD)
             SH = p["SH"]
             if self.q8:
                 q, e = self.q8_rows(q)

@@ -83,15 +83,17 @@ class Cache:
     """int8 K / V of every layer as fp32 (the form the matmuls read): Kt [B, 8, 128, n], V [B, 8, n, 128].
     ring: a windowed layer (window W, sinks s) keeps only s + W keys for one-token steps: key k at slot k if k < s + W,
     else s + (k - s) % W. At position p the slots 0 .. min(p, s + W - 1) hold exactly the keys the query sees (k <= p and
-    (k >= p - W + 1 or k < s)), so the attention runs over them without a mask; the integer sums do not depend on the order."""
+    (k >= p - W + 1 or k < s)), so the attention runs over them without a mask; the integer sums do not depend on the order.
+    hks: key / value heads per layer (int-v3 num_key_value_heads list, v15g4); default 8 in every layer."""
 
-    def __init__(self, B, S, L, dev, win=None, ring=False):
+    def __init__(self, B, S, L, dev, win=None, ring=False, hks=None):
         win = win or [None] * L
+        hks = hks or [HK] * L
         self.ring = [bool(ring and w is not None and w[0] + w[1] < S) for w in win]
         self.win = win
         n = [w[0] + w[1] if r else S for w, r in zip(win, self.ring)]
-        self.Kt = [torch.zeros(B, HK, HD, k, dtype=F32, device=dev) for k in n]
-        self.V = [torch.zeros(B, HK, k, HD, dtype=F32, device=dev) for k in n]
+        self.Kt = [torch.zeros(B, hk, HD, k, dtype=F32, device=dev) for k, hk in zip(n, hks)]
+        self.V = [torch.zeros(B, hk, k, HD, dtype=F32, device=dev) for k, hk in zip(n, hks)]
         self.S = S
 
     def slot(self, l, pos):
@@ -136,7 +138,7 @@ class IntV2M:
         self.L = len(self.layers)
 
     def new_cache(self, B, S, ring=False):
-        return Cache(B, S, self.L, self.dev, self.win, ring)
+        return Cache(B, S, self.L, self.dev, self.win, ring, getattr(self, "hks", None))
 
     # ------------------------------------------------------------------ pieces
     def norm8(self, x, Gn):
@@ -166,10 +168,13 @@ class IntV2M:
         return (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
 
     def attention(self, Q, cache, l, pos0, SH, win, chunk=256):
-        """Q int64 [B, T, 16, 128] (15-bit) at positions pos0.. over the cache's keys 0 .. pos0 + T - 1 -> [B, T, 2048]."""
+        """Q int64 [B, T, 16, 128] (15-bit) at positions pos0.. over the cache's keys 0 .. pos0 + T - 1 -> [B, T, 2048].
+        The layer's key / value heads HK = the cache's (8, or a per-layer count: query head h reads key head h // (16 / HK))."""
         B, T = Q.shape[:2]
         n_all = pos0 + T
         Kt, Vv = cache.Kt[l], cache.V[l]
+        HK = Kt.shape[1]
+        G = H // HK
         if cache.ring[l]:                      # one step over the ring: every filled slot is visible
             assert T == 1
             n_all = min(pos0 + 1, Kt.shape[-1])
