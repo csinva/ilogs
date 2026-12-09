@@ -1,0 +1,20 @@
+== s2v k4 split rows
+ring layers: 16 slots per ring layer: 1031 bytes per slot 137.4 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 43.1 s)
+== k4 P=32768 MMA=0
+1 {'ms': 6.69, 'tok_s': 149.5}
+16 {'ms': 19.36, 'tok_s': 826.5}
+64 {'ms': 56.52, 'tok_s': 1132.4}
+== k4 P=32768 MMA=2
+1 {'ms': 6.12, 'tok_s': 163.5}
+16 {'ms': 14.34, 'tok_s': 1116.1}
+64 {'ms': 39.78, 'tok_s': 1608.7}
+== k4 P=65536 MMA=0
+1 {'ms': 7.72, 'tok_s': 129.6}
+16 {'ms': 30.14, 'tok_s': 530.9}
+64 {'ms': 99.25, 'tok_s': 644.8}
+== k4 P=65536 MMA=2
+1 {'ms': 6.6, 'tok_s': 151.6}
+16 {'ms': 20.74, 'tok_s': 771.5}
+64 {'ms': 65.69, 'tok_s': 974.2}
+T39_DONE

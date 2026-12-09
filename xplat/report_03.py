@@ -643,21 +643,24 @@ def tab_v3v2(v):
             + "".join(tr) + "</tbody></table>")
 
 
-def v14_load():
-    """ilogs-gpu-v14 containers (H100) and their Mac decodes: xplat/results/iv3/v14 (missing files drop rows)."""
-    d = os.path.join(IV3, "v14")
+def v14_load(ver="v14"):
+    """ilogs-gpu-v14 (or v14.1: ver v141) containers (H100) and their Mac decodes: xplat/results/iv3/<ver> (missing files drop
+    rows). Runs with the suffix _wide used the wide P.V kernels (Sec. 7.2)."""
+    d = os.path.join(IV3, ver)
     j = lambda f: json.load(open(os.path.join(d, f))) if os.path.exists(os.path.join(d, f)) else None  # noqa: E731
     out = []
     for st in ("small_S8192", "small_S32768", "large_S8192", "large_S32768"):
-        idx = j(f"index_v14_{st}.json")
-        runs = [(f"{b} slots, {'no drafts' if sp == 0 else f'up to {sp} drafts, adaptive'}", r) for b, sp in ((64, 0), (128, 0), (64, 3))
-                if (r := j(f"mac_v14_{st}_b{b}_s{sp}.json"))]
+        idx = j(f"index_{ver}_{st}.json")
+        runs = [(f"{b} slots, {'no drafts' if sp == 0 else f'up to {sp} drafts, adaptive'}{', wide P&middot;V' if w else ''}", r)
+                for b, sp in ((64, 0), (128, 0), (64, 3)) for w in ("", "_wide")
+                if (r := j(f"mac_{ver}_{st}_b{b}_s{sp}{w}.json"))]
         if idx and runs:
             out.append((st, idx, runs))
     return out
 
 
-def tab_v14(rows):
+def tab_v14(rows, ver="ilogs-gpu-v14", tid=14, model="the final int-v3 model <code>ilogs-int-v3-l20h-p1</code>",
+            script="iv3_v14.sbatch"):
     if not rows:
         return ""
     tr = []
@@ -669,15 +672,15 @@ def tab_v14(rows):
         h = toks / idx["unzip_s"]
         tr.append(f"<tr class=sep><td colspan=5 style='white-space:normal'><b>{desc[kind]}, segments of {int(S):,} tokens</b>: "
                   f"ratio {rb / bb:.2f}, {toks:,} coded tokens</td></tr>")
-        tr.append(f"<tr class=ref><td>H100, ilogs-gpu-v14 (zip {idx['zip_s']:.1f} s)</td><td>{idx['unzip_s']:.1f}</td><td>{h:,.0f}</td>"
+        tr.append(f"<tr class=ref><td>H100, {ver} (zip {idx['zip_s']:.1f} s)</td><td>{idx['unzip_s']:.1f}</td><td>{h:,.0f}</td>"
                   f"<td></td><td></td></tr>")
         for lab, r in runs:
             sm = r["summary"]; ok = all(f["ok"] for f in r["files"])
             tr.append(f"<tr><td>Mac GPU, {lab}</td><td>{sm['s']:.1f}</td><td>{sm['tokens_per_s']:,.0f} "
                       f"<span class=dd>({sm['tokens_per_s'] / h:.2f}&times; H100)</span></td>"
                       f"<td>{sm['batches'][0]['tokens_per_step']:.1f}</td><td>{ok_mark(ok, sm['files'])}</td></tr>")
-    return ("<div class=wide><table id=tab-14><caption><b>Table 14.</b> Unzip of ilogs-gpu-v14 files (the final int-v3 model "
-            "<code>ilogs-int-v3-l20h-p1</code>) made on one H100 (<code>xplat/scripts/iv3_v14.sbatch</code>, 32K = the version's "
+    return (f"<div class=wide><table id=tab-{tid}><caption><b>Table {tid}.</b> Unzip of {ver} files ({model}) "
+            f"made on one H100 (<code>xplat/scripts/{script}</code>, 32K = the version's "
             "default build) and decoded on the Mac GPU by <code>xplat/iv2_unzip.py</code> (rows mode, Metal; model load and "
             "self-check excluded). Columns: seconds, coded tokens / s (in parentheses: as a fraction of the H100's), tokens per "
             "step, files whose bytes equal the original. Shaded: the H100 unzip in the job that made the files.</caption>"
@@ -857,6 +860,89 @@ about the same rate as a smaller S (<a href=#tab-15>Table 15</a>). ilogs-main ad
 tokens.</p>
 {tab_v14(rows)}
 {tab_cuts(cuts)}
+{v141_html()}
+{pv_html()}
+"""
+
+
+def v141_html():
+    rows = v14_load("v141")
+    if not rows:
+        return ""
+    alls = all(all(f["ok"] for f in r["files"]) for _, _, runs in rows for _, r in runs)
+    nf = sum(len(r["files"]) for _, _, runs in rows for _, r in runs)
+    return f"""<p>ilogs-gpu-v14.1 keeps v14's coder and swaps in the full-vocabulary int-v3 model (<code>ilogs-int-v3-l20h-full</code>,
+151,669 token ids, a 37% larger head). It equals <code>int_v3_full_test_vector.json</code> on the Linux CPU and on the Mac CPU,
+MPS and Metal rows mode; the larger head costs 2 to 4% of a Mac step. {'All' if alls else '<b>Not all</b>'} {nf} Mac decodes
+of its H100 files are exact (<a href=#tab-16>Table 16</a>).</p>
+{tab_v14(rows, "ilogs-gpu-v14.1", 16, "full vocabulary: <code>ilogs-int-v3-l20h-full</code>", "iv3_v141.sbatch")}"""
+
+
+def ab_load2(name, key):
+    """Log with '== <tag> P=<P> <key>=<val>' headers then 'B {'ms': ..}' lines -> {(tag, P, val): {B: ms}}."""
+    f = os.path.join(IV3, "ab", name)
+    if not os.path.exists(f):
+        return {}
+    cur, d = None, {}
+    for line in open(f):
+        mm = re.match(rf"== (k4|k8) P=(\d+) {key}=(\w+)", line)
+        if mm:
+            cur = (mm.group(1), int(mm.group(2)), mm.group(3)); d[cur] = {}
+            continue
+        mm = re.match(r"(\d+) \{'ms': ([\d.]+)", line)
+        if mm and cur:
+            d[cur][int(mm.group(1))] = float(mm.group(2))
+    return d
+
+
+def pv_html():
+    ab = ab_load2("attn_ablation.log", "abl")
+    w4, w8 = ab_load2("widepv_k4_ab.log", "MMA"), ab_load2("widepv_k8_ab.log", "MMA")
+    if not ab or not (w4 or w8):
+        return ""
+    tr = []
+    for (k, P, a), d in sorted(ab.items()):
+        if a != "none":
+            continue
+        for B, t in sorted(d.items()):
+            g = lambda x: ab.get((k, P, x), {}).get(B)  # noqa: E731
+            s1, s2, pv = g("s1"), g("s2"), g("pv")
+            if None in (s1, s2, pv):
+                continue
+            f = lambda x: f"{x:.1f} <span class=dd>({100 * x / t:.0f}%)</span>"  # noqa: E731
+            tr.append(f"<tr><td>{k.upper()}, {P // 1024}K</td><td>{B}</td><td>{t:.1f}</td><td>{f(t - s1)}</td>"
+                      f"<td>{f(pv - s2)}</td><td>{f(t - pv)}</td></tr>")
+    t1 = ("<div class=wide><table id=tab-17><caption><b>Table 17.</b> Where a long-context step goes (Mac GPU, rows mode, final int-v3 "
+          "model, B rows at position P, scalar P&middot;V). Each kernel's time is the step-time drop when it is skipped "
+          "(<code>IV_ABL</code>, timing only), in ms (share of the step): s1 = scores and block maxima, softmax = integer "
+          "exp of the scores (s2 without its P&middot;V loop), P&middot;V = the weighted sum of V. Log "
+          "<code>results/iv3/ab/attn_ablation.log</code>.</caption><thead><tr><th>Keys</th><th>B</th><th>step ms</th>"
+          "<th>scores (s1)</th><th>softmax</th><th>P&middot;V</th></tr></thead><tbody>" + "".join(tr) + "</tbody></table></div>")
+    tr = []
+    for lab, w in (("K8", w8), ("K4", w4)):
+        for (k, P, a), d in sorted(w.items()):
+            if a != "0" or (k, P, "2") not in w:
+                continue
+            for B, t in sorted(d.items()):
+                n = w[(k, P, "2")].get(B)
+                if n:
+                    tr.append(f"<tr><td>{lab}, {P:,}</td><td>{B}</td><td>{t:.2f}</td><td>{n:.2f} <span class='dd pos'>"
+                              f"({(n / t - 1) * 100:+.0f}%)</span></td></tr>")
+    t2 = ("<div class=wide><table id=tab-18><caption><b>Table 18.</b> Step time with the wide P&middot;V (default) against the "
+          "scalar one (<code>IV_MMA=0</code>), same run, Mac GPU, final int-v3 model, B rows at position P. Logs "
+          "<code>results/iv3/ab/widepv_k8_ab.log</code>, <code>widepv_k4_ab.log</code>.</caption><thead><tr><th>Keys, P</th>"
+          "<th>B</th><th>scalar ms</th><th>wide ms</th></tr></thead><tbody>" + "".join(tr) + "</tbody></table></div>")
+    return f"""<h3 id=sec-7-2>7.2 Where long-context steps go: P&middot;V</h3>
+<p>Skipping one attention kernel at a time inside a real step (<a href=#tab-17>Table 17</a>) shows that the weighted sum of V
+(P&middot;V) takes about half of a long-context step, the scores about a fifth to a quarter and the integer softmax well under a
+tenth. The old P&middot;V loop read V four bytes at a time with each head's threads reading it separately, about 290 GB/s.
+The wide P&middot;V reads 16 bytes per thread, serves both query heads of a KV head from one load, keeps int32 partial
+sums per 1,024-key chunk (below 2<sup>31</sup>) and adds them across lanes with simd shuffles, so the result is the same
+integer. Steps get 11 to 34% faster from B = 16 up (<a href=#tab-18>Table 18</a>); every test vector still matches and the
+v14.1 files still decode exactly, 2 to 6% faster end to end, because most of a decode runs with few rows or short context.
+An exact matrix-unit P&middot;V (6-bit halves of P on fp32 tiles) gained only 2 to 3% and stays off.</p>
+{t1}
+{t2}
 """
 
 

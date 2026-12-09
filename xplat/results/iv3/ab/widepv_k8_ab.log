@@ -1,0 +1,48 @@
+== v3 final rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.1 s)
+== v3 full rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.8 s)
+== k4 split rows
+rows mode E=4 slots=2: IV2_ROWS_OK (6381 steps, 47.0 s)
+== v2 rows
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 6.2 s)
+== v2 lockstep
+IV2_METAL_OK
+== selfcheck
+IV2_SELFCHECK_OK metal mps 0.47 s
+== k8 P=4000 MMA=0
+1 {'ms': 6.46, 'tok_s': 154.9}
+16 {'ms': 10.98, 'tok_s': 1457.6}
+64 {'ms': 20.11, 'tok_s': 3181.7}
+256 {'ms': 57.3, 'tok_s': 4467.5}
+== k8 P=4000 MMA=2
+1 {'ms': 6.43, 'tok_s': 155.5}
+16 {'ms': 9.73, 'tok_s': 1644.6}
+64 {'ms': 16.15, 'tok_s': 3963.6}
+256 {'ms': 45.82, 'tok_s': 5587.3}
+== k8 P=32768 MMA=0
+1 {'ms': 7.31, 'tok_s': 136.7}
+16 {'ms': 21.8, 'tok_s': 733.8}
+64 {'ms': 63.62, 'tok_s': 1006.0}
+== k8 P=32768 MMA=2
+1 {'ms': 7.02, 'tok_s': 142.4}
+16 {'ms': 17.43, 'tok_s': 918.0}
+64 {'ms': 44.28, 'tok_s': 1445.2}
+== k8 P=65536 MMA=0
+1 {'ms': 8.24, 'tok_s': 121.3}
+16 {'ms': 33.9, 'tok_s': 471.9}
+32 {'ms': 60.53, 'tok_s': 528.6}
+== k8 P=65536 MMA=2
+1 {'ms': 7.16, 'tok_s': 139.7}
+16 {'ms': 24.63, 'tok_s': 649.7}
+32 {'ms': 41.68, 'tok_s': 767.7}
+== v141_small_S32768 b64 s3
+{'files': 10, 'coded_tokens': 151972, 's': 253.36, 'tokens_per_s': 599.8, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.59, 'selfcheck_pc
+IV2_UNZIP_ALL_OK
+== v141_large_S8192 b128 s0
+{'files': 10, 'coded_tokens': 555805, 's': 178.79, 'tokens_per_s': 3108.6, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.58, 'selfcheck_p
+IV2_UNZIP_ALL_OK
+== v141_large_S32768 b64 s0
+{'files': 10, 'coded_tokens': 559618, 's': 490.45, 'tokens_per_s': 1141.0, 'path': 'metal', 'selfcheck_s': 0.0, 'load_s': 0.58, 'selfcheck_p
+IV2_UNZIP_ALL_OK
+T40_DONE
