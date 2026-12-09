@@ -15,8 +15,8 @@ from ilogs.engine_coder import EngineCoder  # noqa: E402
 MARKER = 151669  # splice marker id (ilogs/finetune SPLICE=B): the first embedding row with no tokenizer entry
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 gset, mb = args[0], float(args[1])
-def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies of L+][/m0: no vocabulary mask][/mk: splice marker]
-    q = a.split("/"); thr, mask, kl, mk = None, True, None, None
+def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies of L+][/m0: no vocabulary mask][/mk: splice marker][/gN: v16 gains on N MB]
+    q = a.split("/"); thr, mask, kl, mk, g = None, True, None, None, None
     for t in q[2:]:
         if t == "m0":
             mask = False
@@ -24,16 +24,18 @@ def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies o
             mk = MARKER
         elif t.startswith("k"):
             kl = int(t[1:])
+        elif t.startswith("g"):
+            g = int(t[1:])
         else:
             thr = int(t.lstrip("b"))
-    return int(q[0]), int(q[1]), thr, mask, kl, mk
+    return int(q[0]), int(q[1]), thr, mask, kl, mk, g
 
 
 if any("/" in a for a in args[2:]):
     arms = [_arm(a) for a in args[2:]]
 else:  # older form: m_far m_near pairs
-    arms = [(int(args[k]), int(args[k + 1]), None, True, None, None) for k in range(2, len(args), 2)]
-arms = arms or [(64, 192, None, True, None, None)]
+    arms = [(int(args[k]), int(args[k + 1]), None, True, None, None, None) for k in range(2, len(args), 2)]
+arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac")}  # the version's mask rule
@@ -81,13 +83,14 @@ if "--no-base" not in sys.argv:
     if FIT:
         r["quarter"] = quarter(c.compress_many, c.decompress_many)
     emit(r)
-for mf, mn, thr, mask, kl, mk in arms:
-    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM); torch.cuda.synchronize(); z = time.time() - t
+for mf, mn, thr, mask, kl, mk, g in arms:
+    GA = dict(gains=dict(sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", 1)))) if g else {}
+    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs")}  # unzip side
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
-              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
-              **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" if g else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
+              **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA),
                                      lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))

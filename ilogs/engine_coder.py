@@ -43,6 +43,7 @@ class EngineCoder(vc.VllmCoder):
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
+        self.int_model = int_model  # v16 per-archive gains: the Tuner reads the int file
         if self.spec + 1 > QPT:
             raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
         self.budget = None

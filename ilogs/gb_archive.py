@@ -124,10 +124,42 @@ def markers(keep, offs):
     return out
 
 
+def _set_gains(eng, deltas, sign):
+    """v16: add (sign=1) or remove (-1) per-archive norm-gain deltas in place (ilogs/finetune/archive_gains.py names: l{i}.G1/G2/
+    Gq/Gk, Gf), in the reference int64 G and the engine's int32 copies, so tensors keep their addresses."""
+    import torch
+    for n, d in (deltas or {}).items():
+        d = torch.as_tensor(np.asarray(d), dtype=torch.int64) * sign
+        if n == "Gf":
+            pairs = [eng.Gf, getattr(eng, "Gf32", None)]
+        else:
+            i, k = n[1:].split(".")
+            p = eng.layers[int(i)]
+            pairs = [p[k], p.get(k + "32")]
+        for t in pairs:
+            if t is not None:
+                t.add_(d.to(t.device, t.dtype))
+
+
+def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0):
+    """v16 zip side: tune the int model's norm gains on the first sample_bytes of the archive's texts (one Tuner per coder)."""
+    from .finetune import archive_gains as AG
+    if getattr(coder, "_gtuner", None) is None:
+        coder._gtuner = AG.Tuner(coder.int_model)
+    d, info = coder._gtuner.tune(list(texts), sample_bytes=sample_bytes, epochs=epochs, lr=lr, seed=seed)
+    return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
+
+
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
-                     vmask_min_tokens=None, vmask_max_frac=None):
+                     vmask_min_tokens=None, vmask_max_frac=None, gains=None):
     st = {}
     t = time.time()
+    gd, gb = None, b""
+    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header
+        from .finetune import archive_gains as AG
+        gd, ginfo = tune_gains(coder, texts, **gains)
+        gb = AG.serialize(gd)
+        st.update(gains_s=time.time() - t, gains_bytes=len(gb), gains_info=ginfo); t = time.time()
     flags = None
     if coder.hoist:
         hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
@@ -165,6 +197,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     coder.dedup = 0
     try:
         _set_mask(coder, present)
+        _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
         coder._hflags = flags
         coder.marker, coder._mk = marker, mk
@@ -173,9 +206,10 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         coder.dedup = saved
         coder.marker, coder._mk = None, None
         _set_mask(coder, None)
+        _set_gains(coder.eng, gd, -1)
     st.update(coder.stats)
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     for n, b in zip(counts.tolist(), bodies):
         if b[:12] != head:
             raise RuntimeError("unexpected single-input container head")
@@ -188,7 +222,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
 
 
 def decompress_archive(coder, blob):
-    if blob[:4] != AMAGIC or blob[4] != VERSION or blob[5:13] != coder.fp:
+    if blob[:4] != AMAGIC or blob[4] not in (VERSION, VERSION + 1) or blob[5:13] != coder.fp:
         raise ValueError("not a GB archive of this coder")
     pos = 13
     present, marker = None, None
@@ -199,6 +233,12 @@ def decompress_archive(coder, blob):
         pos += L
     if fl & 2:  # splice marker id
         marker, pos = _read_varint(blob, pos)
+    gd = None
+    if fl & 4:  # v16 (archive version 3): per-archive norm-gain deltas
+        from .finetune import archive_gains as AG
+        L, pos = _read_varint(blob, pos)
+        gd = {n: v for n, v in AG.deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
+        pos += L
     m_far, pos = _read_varint(blob, pos)
     m_near, pos = _read_varint(blob, pos)
     n, pos = _read_varint(blob, pos)
@@ -220,6 +260,7 @@ def decompress_archive(coder, blob):
     coder.dedup = 0
     try:
         _set_mask(coder, present)
+        _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()
         coder.marker, coder._mk = marker, mk
         res = coder.decompress_tokens_many(bodies)
@@ -227,6 +268,7 @@ def decompress_archive(coder, blob):
         coder.dedup = saved
         coder.marker, coder._mk = None, None
         _set_mask(coder, None)
+        _set_gains(coder.eng, gd, -1)
     flags = coder._hflags_dec if coder.hoist else None
     R = np.fromiter((v for r in res for v in r), dtype=np.int32, count=sum(map(len, res)))
     G = expand(R, copies, total)
