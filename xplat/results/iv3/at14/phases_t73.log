@@ -1,0 +1,7 @@
+== at14 v15.3 Wed Dec  9 09:37:20 EST 2026
+{'files': 14, 'coded_tokens': 2973442, 's': 991.71, 'tokens_per_s': 2998.3, 'path': 'metal', 'selfcheck_s': 0.40094470977783203, 'load_s': 0.92, 'phases': {'parse_s': 0.004, 'engine_init_s': 0.0, 'exp
+IV2_UNZIP_ALL_OK
+== at14 v15-l14 Wed Dec  9 09:53:54 EST 2026
+{'files': 14, 'coded_tokens': 2973442, 's': 900.83, 'tokens_per_s': 3300.8, 'path': 'metal', 'selfcheck_s': 0.44507598876953125, 'load_s': 1.0, 'phases': {'parse_s': 0.004, 'engine_init_s': 0.0, 'expa
+IV2_UNZIP_ALL_OK
+T73_DONE Wed Dec 9 10:08:58 EST 2026
