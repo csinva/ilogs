@@ -341,7 +341,15 @@ use 22-26% of the ids, and there the 10-12 KB bitmap costs about as much as it s
 writes the mask only for chunks of 4M or more tokens that use at most 10% of the ids. Two other changes were measured and not kept.
 Choosing copies by the coder&rsquo;s own bits (a first zip pass without dedup; copies of 64+ tokens always kept, shorter ones kept
 when the model spends over 52 bits on them) gains 2.7% on AgentTrove but loses 1.4% on SWE-smith and makes zip 2.4 times slower.
-A 256 MB chunk of AgentTrove reaches 26.10 against 26.03 for 64 MB, so most of the gain is already there at 64 MB.</p>"""
+A 256 MB chunk of AgentTrove reaches 26.10 against 26.03 for 64 MB, so most of the gain is already there at 64 MB.
+<b>ilogs-gpu-v15.2</b> teaches the model where the holes are. A copy removes text the model would have used as context, so the
+first tokens after a hole cost extra bits. The fine-tuning session trained v14.1 for 500 more steps on text with holes cut by the
+same parse and a marker token (id 151669, an embedding row with no tokenizer entry) before the first token after each hole; the
+archive then feeds that marker as an uncoded input position at every hole (both sides know the holes from the copy list, so it costs
+no bits). In the same job, the marker raises the CLP ratio from 43.01 to 46.24 (+7.5%) and AgentTrove from 26.03 to 26.25 (+0.8%),
+at the same speed and with exact round trips; the trained model without the marker gains only 0.1-0.7%. Both sets are in the
+fine-tuning mix, so a check on held-out logs and traces is running; on plain held-out text (no holes) the probe&rsquo;s bits per
+byte equal those of a control trained the same number of steps without holes.</p>"""
 
 
 def tab_archive(n):
