@@ -64,14 +64,23 @@ def set_qat(spec):
              per layer (two for n), values beyond 127 steps clamped (no gradient there), instead of x=int8's step per row.
              The steps are config "ilogs_static_steps" {"x1", "x2", "a", "d": [log2 step per layer]} of the checkpoint
              (static_steps.py calibrates them on validation text; load() puts them on the layers)
+    ilogs-int-v4 addition (v15), on top of k=c8:
+      g=k4   the keys of the GLOBAL layers of a local/global hybrid (the layers set_window leaves unwindowed, from config
+             "ilogs_window"; no effect on a model without windows) as intv4_k4_draft.py's K4: K / c on the layer's int8 step
+             with 8 more fraction bits (X), then per (token, KV head) one exponent E and one uint8 multiplier per 32
+             channels, values in [-7, 7] (k4_ints: the draft's integer rounding and ceiling rules; k4_grid: the forward
+             value K4 * (m << E) on X's grid, straight-through gradient). The windowed layers keep K8. A value has up to 16
+             significant bits, so the cast to bf16 for the attention kernel rounds it by at most 2^-9 relative (the K4
+             step is about 2^-4 relative)
     The power-of-two steps come from the absmax of the current batch (int_grid; the builder calibrates static ones on
     validation data). The integer attention weights (12-bit P) are not simulated: the softmax runs inside the attention
     kernel."""
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
     ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",),
-              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8",))
+              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8",), g=("k4",))
     assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
+    assert "g" not in QAT or QAT.get("k") == "c8", QAT
 
 
 def engine_tables(pos, inv_freq_unused=None, theta=1e6, hd=128):
@@ -161,6 +170,35 @@ def embed_qat(model, kind):
     q, s = model.embed_int[:2]
     model.embed.data.copy_((q.float() * s).to(model.embed.dtype))
     return model
+
+
+K4_F, K4_GROUP = 8, 32  # intv4_k4_draft.py: fraction bits of X below the K8 step; channels per multiplier
+
+
+def k4_ints(X):
+    """intv4_k4_draft.k4_quant (items 2 and 3 of its docstring) without data-dependent Python: X int64 [..., D] with
+    |X| <= 127 << 8 -> (K4 [..., D] in [-7, 7], m [..., D / 32] in [1, 255], E [..., 1] in [0, 5])."""
+    Xg = X.unflatten(-1, (-1, K4_GROUP))
+    A = Xg.abs().amax(-1)
+    T = A.amax(-1, keepdim=True)
+    c = (T + 1784) // 1785
+    E = sum((c > (1 << j)).long() for j in range(5))  # bitlen(c - 1) for c <= 32; 0 when T = 0
+    m = ((A + (7 << E) - 1) // (7 << E)).clamp(min=1)
+    S = (m << E)[..., None]
+    K4 = (torch.sign(Xg) * ((2 * Xg.abs() + S) // (2 * S))).clamp(-7, 7)
+    return K4.flatten(-2), m, E
+
+
+def k4_grid(x):
+    """g=k4: x (K / c of a global layer, [..., KV heads, D]) as the K4 cache holds it, straight-through gradient. The layer's
+    int8 step s is int_grid's (the smallest power of two with absmax <= 127 s over the batch); X = round half up of
+    x * 2^8 / s, clamped to 127 << 8 (int-v4 item 1); the value is K4 * (m << E) * s / 2^8."""
+    d = x.detach().double()
+    s = torch.pow(2.0, torch.ceil(torch.log2(d.abs().amax().clamp(min=1e-20) / 127))) / (1 << K4_F)
+    X = torch.floor(d / s + 0.5).clamp(-(127 << K4_F), 127 << K4_F).long()
+    K4, m, E = k4_ints(X)
+    y = (K4 * (m << E).repeat_interleave(K4_GROUP, -1)).double() * s
+    return y.to(x.dtype) + (x - x.detach())
 
 
 def pair_gain(g):
@@ -266,6 +304,7 @@ class Layer(nn.Module):
         assert nh % nkv == 0, (nh, nkv)
         self.nh, self.nkv, self.hd, self.attn = nh, nkv, hd, attn
         self.steps = None  # static int8 steps {"x1", "x2", "a", "d": log2 step} of this layer (config "ilogs_static_steps"; QAT n / a / d = s8)
+        self.glob = False  # True: a global layer of a local/global hybrid (set_window); QAT g=k4 acts on these only
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
@@ -291,7 +330,7 @@ class Layer(nn.Module):
                 k = engine_k(kraw, self.k_norm.weight, *rope32, self.k_norm.eps).to(k.dtype) + (k - k.detach())
             elif QAT.get("k") == "c8":  # K / c and q * c: the same scores, K on one int8 grid per layer
                 c = pair_gain(self.k_norm.weight)
-                k = int_grid((k.float() / c).to(k.dtype))
+                k = k4_grid(k.float() / c).to(k.dtype) if self.glob and QAT.get("g") == "k4" else int_grid((k.float() / c).to(k.dtype))
                 q = (q.float() * c).to(q.dtype)
                 q = int_grid(q, dims=None if QAT["q"] == "c8" else (-1,)) if "q" in QAT else q
             if "v" in QAT:
@@ -440,6 +479,7 @@ def set_window(m, global_base_layers):
     assert not missing, f"global layers {missing} are not in the kept stack {base}"
     for layer, b in zip(m.layers, base):
         layer.window = b not in global_base_layers
+        layer.glob = not layer.window
     m.config["ilogs_window"] = dict(window=WINDOW, sinks=SINKS, global_base_layers=sorted(global_base_layers),
                                     windowed_layers=[i for i, layer in enumerate(m.layers) if layer.window])
 
