@@ -1,0 +1,28 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-v18w3/model.safetensors",
+ "model_sha256": "85ec54ec9c9ac781b1389f9c556a47ccab6f600acb96daf82cb3fef6894bb51e",
+ "vector": "int_v3_v18w3_test_vector.json",
+ "short": {
+  "rows": 3,
+  "T": 96,
+  "prefill_chunk": 16,
+  "decoded": 48,
+  "ring_rows": 0,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long": {
+  "rows": 1,
+  "T": 8704,
+  "prefill_chunk": 256,
+  "decoded": 64,
+  "ring_rows": 256,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "head_ms_130": 0.2176046371459961,
+ "head_ms_520": 0.5018949508666992,
+ "head_ms_2048": 1.5904426574707031
+}
