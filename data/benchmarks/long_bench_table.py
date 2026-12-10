@@ -1130,8 +1130,12 @@ def gb_points(V15):
     # v16.3+: direct GB archives on Table 1's files with a 64 MB rate run of the same arm in the same job (one GPU per version)
     for kind, name, _, _, vers in NEWGB:
       for ver in vers:
+       # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
+       for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
+                         and r["arm"].startswith("gb64/192/marker")}, key=lambda z: -(z or 0)):
         for part in PARTS:
-            a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r["arm"].startswith("gb64/192/marker")), None)
+            a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
+                      and r["arm"].startswith("gb64/192/marker")), None)
             rate = a and next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
             e = rate and gb_estimate(a, rate)
             if not e:
