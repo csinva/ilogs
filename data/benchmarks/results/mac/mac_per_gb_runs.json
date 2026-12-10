@@ -321,6 +321,38 @@
    "tokens_per_input_byte": 0.20377,
    "hours_per_gb": 7.87,
    "machine": "Apple M5 Max (48 GB), Metal rows mode, xplat/iv2_unzip.py, default kernels (grouped + sparse P.V, RSPARSE, TGS)"
+  },
+  {
+   "version": "ilogs-gpu-v16.8 (v18wc_long) @8K B=192",
+   "container": "gb+marker",
+   "set": "agenttrove64: the first 1,000,000 bytes of each of 64 AgentTrove files (/data20/chandan.singh/data/agenttrove64/at_*.txt)",
+   "input_bytes": 64000000,
+   "archive_bytes": 2644463,
+   "ratio": 24.2015,
+   "inputs": 64,
+   "residual_tokens": 13041229,
+   "exact": true,
+   "model_load_s": 1.05,
+   "selfcheck_s": 0.38281893730163574,
+   "parse_s": 0.033,
+   "engine_init_s": 0.0,
+   "first_step_s": 0.253,
+   "steady_s": 1886.79,
+   "steady_tokens": 12533186,
+   "steady_tok_s": 6642.6,
+   "drain_s": 105.82,
+   "drain_tokens": 508043,
+   "expand_detok_check_s": 2.345,
+   "unzip_s_excl_load": 1995.07,
+   "tok_s_excl_load": 6536.7,
+   "steps": 53380,
+   "slots": 192,
+   "spec": 3,
+   "zip_s_h100": 131.34,
+   "segments": null,
+   "tokens_per_input_byte": 0.20377,
+   "hours_per_gb": 8.56,
+   "machine": "Apple M5 Max (48 GB), Metal rows mode, xplat/iv2_unzip.py, default kernels (grouped + sparse P.V, RSPARSE, TGS)"
   }
  ]
 }
