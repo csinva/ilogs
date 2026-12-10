@@ -1091,7 +1091,17 @@ all at one position, random keys so no zero-P skipping; <code>xplat/probes/iv_ro
 attention kernels are compiled for its head count) and per-layer windows (metadata <code>windows</code>). The real files
 v15g4 (global layers at 4 heads, sha256 a235e954...), v15w512 (the 8 lower windowed layers at 512, 6c0f7231...) and v15c
 (13e90f82...) and l14a (1f785d68...) equal their test vectors on the Linux CPU and on the Mac (MPS prefill, Metal rows mode in
-four kernel settings).</p>
+four kernel settings). Windows now also apply to global layers (ring caches of 2,048 to 8,192 keys plus 4 sinks): v17w,
+v18w1, v18w2 (ilogs-gpu-v16.5), v18w2q (v16.6), v18w3, v18wa and v18wc (v16.7) equal their vectors on the Linux CPU (including the
+8,704-token prefill that wraps every window) and on the Mac in Metal rows mode, through rows of up to 3,464 steps that cross the
+window boundaries. v18wf (4 key / value heads on one windowed global layer) equals its vector on the Linux CPU.</p>
+<p>Batch size is the cheapest lever left: the same l14 16K archive decodes in 12.7 h/GB at B = 192 against 14.8 at B = 96
+(steady 4,527 against 3,898 tokens / s, exact). The gain in a full decode (+15%) exceeds a 12,000-step probe (+5.5%) because the
+drain is a smaller share of the run and late positions favour wide batches. A head CDF rewritten over coalesced 1,024-key tiles
+(<code>IV_HCDF2</code>; exact on the head probe and three rows vectors) is 2% slower in the probe (27.0 against 26.5 ms per step)
+and stays off (<code>xplat/results/iv3/ab/hcdf2_t93.log</code>). The remaining small kernels each need a reduction wider than
+a GEMM output tile (a per-head norm with RoPE, a full-row norm, gate / up column pairs), so fusing them into GEMM epilogues is
+capped at about 3 ms of a 25 ms step and is parked.</p>
 """
 
 def v141_html():
