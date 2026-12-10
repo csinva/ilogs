@@ -104,6 +104,27 @@ def cells2():
     return c
 
 
+WIN12 = [0, 1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13]
+D256 = {i: 256 for i in ALL8}  # cell (d)
+
+
+def cells3():
+    """round 3 (on top of (d), to plan the heal after v23w_256): 128 windows, global cuts. Single-layer probes (one of the 12
+    windowed layers 256 -> 128) at 4K; (i) stored 0, 2, 4, 6 at 128; (ii) all 12 at 128; globals at 2048 / 1024; one global
+    at 1024 (either one). (iii), the cheapest half of the 12 by probe at 128, is cells4() after the probes."""
+    c = {f"d+p128_{i}": ({**D256, i: 128}, [4096]) for i in WIN12}
+    c.update({"d+lo128": ({**D256, **{i: 128 for i in (0, 2, 4, 6)}}, [4096, 8192]), "d+all128": ({i: 128 for i in WIN12}, [4096, 8192]),
+              "d+g2048": ({**D256, 3: 2048, 10: 2048}, [4096]), "d+g1024": ({**D256, 3: 1024, 10: 1024}, [4096]),
+              "d+g3_1024": ({**D256, 3: 1024}, [4096]), "d+g10_1024": ({**D256, 10: 1024}, [4096])})
+    return c
+
+
+def cells4():
+    pr = sorted(WIN12, key=lambda i: pct(f"d+p128_{i}", "4096")[0] - pct("d_all256", "4096")[0])
+    print("128 probes from d (bits % over d):", {i: round(pct(f"d+p128_{i}", "4096")[0] - pct("d_all256", "4096")[0], 3) for i in pr})
+    return {"d+half128": ({**D256, **{i: 128 for i in pr[:6]}}, [4096, 8192])}
+
+
 def submit(cells):
     (OUT / "cells.json").write_text(json.dumps({**(json.loads((OUT / "cells.json").read_text()) if (OUT / "cells.json").exists() else {}),
                                                 **{k: dict(over={str(i): v for i, v in o.items()}, S=s, windows=apply(o)) for k, (o, s) in cells.items()}}, indent=1) + "\n")
@@ -149,6 +170,6 @@ def table():
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "submit":
-        submit(cells1() if sys.argv[2] == "1" else cells2())
+        submit({"1": cells1, "2": cells2, "3": cells3, "4": cells4}[sys.argv[2]]())
     elif cmd == "table":
         table()
