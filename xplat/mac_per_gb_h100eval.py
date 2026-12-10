@@ -1,0 +1,62 @@
+"""Fig. 2b inputs on the H100 bench data (ilogs-main request 2026-12-10): Mac unzip per GB of the Pareto-front versions on
+rate_pairlogs_64 (266 PairLogs files, 67,403,803 B) and rate_enwik8_64 (65 files, 68,142,634 B), whole files, already minified.
+One GB archive per version and set, zipped on one H100 with the version's archive config (vmask, marker, gains kept always:
+ILOGS_GAINS_DROP_PCT=100) on the res64 engine (xplat/scripts/iv3_h100eval.sbatch), decoded on the Mac (xplat/iv2_unzip.py).
+Each row carries the raw 64 MB ratio and bench.jsonl's ratio for the same version, set and segment.
+
+    python xplat/mac_per_gb_h100eval.py
+"""
+import json, os
+
+import mac_per_gb as M
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUNS = "/data20/chandan.singh/runs/iv3/h100eval"
+BENCH = "/data/chandan.singh/misc/ilogs/data/benchmarks/results/v15_gb/bench.jsonl"
+SETS = {"rate_pairlogs_64": ("rate_pairlogs", "266 PairLogs sessions, 67,403,803 B"), "rate_enwik8_64": ("rate_enwik8", "65 enwik8 files, 68,142,634 B")}
+ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
+    ("ilogs-gpu-v17.0-l14-s4k (v19l14_8k)", "ilogs-gpu-v17.0-l14-s4k", 4096, "v19l14_8k_s4k", 512),
+    ("ilogs-gpu-v17.1-s4k (v20l14)", "ilogs-gpu-v17.1-s4k", 4096, "v20l14_s4k", 512),
+    ("ilogs-gpu-v16.8-l18 @4K (v18wd_long)", "ilogs-gpu-v16.8-l18-s8k", 4096, "v18wd_long_s4k", 512),
+    ("ilogs-gpu-v16.8w-l18-s8k (v18wd8k)", "ilogs-gpu-v16.8w-l18-s8k", 8192, "v18wd8k_s8k", 384),
+]
+
+
+def bench_ratio(ver, bset, seg):
+    """bench.jsonl's ratio of the plain gains arm (no [tag]) for this version, set and segment (the first such run)."""
+    for line in open(BENCH):
+        d = json.loads(line)
+        if d.get("version") == ver and d.get("set") == bset and d.get("segment") == seg and d.get("arm") == "gb64/192/marker/gains":
+            return round(d["ratio"], 4), d.get("job")
+    return None, None
+
+
+def main():
+    M.RUNS = RUNS
+    rows = []
+    for label, ver, seg, stem, B in ARMS:
+        for s, (bset, desc) in SETS.items():
+            arc = f"{stem}_{s}"
+            log = os.path.join("..", "h100eval", f"{arc}_b{B}.json")             # results/iv3/h100eval/<arc>_b<B>.json
+            M.SET = f"{s}: {desc} (/data20/chandan.singh/data/h100eval/{s})"
+            r = M.arm(f"{label} B={B}", "gb+marker+gains", log, arc)
+            if r is None:
+                continue
+            idx = json.load(open(os.path.join(RUNS, arc, "index.json")))
+            br, job = bench_ratio(ver, bset, seg)
+            r.update(set_id=s, version_key=ver, segment=seg, batch=B, gains=idx.get("gains"), vmask=idx.get("vmask"),
+                     gains_bytes=idx["stats"].get("gains_bytes"), h100_zip_job=idx.get("job"), h100_gpu_roundtrip=idx.get("gpu_roundtrip"),
+                     bench_ratio=br, bench_job=job, ratio_minus_bench=None if br is None else round(r["ratio"] - br, 4))
+            rows.append(r)
+    out = os.path.join(HERE, "results", "mac_per_gb_h100eval.json")
+    json.dump(dict(note="Mac (Apple M5 Max) unzip of H100 bench sets; hours_per_gb as in mac_per_gb.py; ratio = raw 64 MB archive "
+                   "(gains header included once); bench_ratio = bench.jsonl's gains arm for the same version / set / segment "
+                   "(those runs predate the res64 engine fix).", runs=rows), open(out, "w"), indent=1)
+    for r in rows:
+        print(f"{r['version']:48s} {r['set_id']:17s} ratio {r['ratio']:7.3f} (bench {r['bench_ratio']}) tok/s {r['tok_s_excl_load']:8.1f} "
+              f"h/GB {r['hours_per_gb']} exact {r['exact']} gains {r['gains']}")
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()
