@@ -1,0 +1,106 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": null,
+ "exit_layers": [
+  6,
+  8,
+  12
+ ],
+ "view": "main (S 8,192, heldout_eval.V6)",
+ "sets": {
+  "heldout_agent": {
+   "tokens": 1417311,
+   "final_pmax_ge_099": 0.4185,
+   "final_bits_per_token": 1.9854,
+   "by_exit_layer": {
+    "6": {
+     "argmax_correct": 0.0099,
+     "agrees_with_final": 0.0112,
+     "bits_per_token": 18.9588,
+     "bits_vs_final_pct": 854.9,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.0115,
+      "agrees_with_final": 0.0115
+     }
+    },
+    "8": {
+     "argmax_correct": 0.0202,
+     "agrees_with_final": 0.023,
+     "bits_per_token": 16.8983,
+     "bits_vs_final_pct": 751.1,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.0234,
+      "agrees_with_final": 0.0234
+     }
+    },
+    "12": {
+     "argmax_correct": 0.0822,
+     "agrees_with_final": 0.0953,
+     "bits_per_token": 13.26,
+     "bits_vs_final_pct": 567.9,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.0923,
+      "agrees_with_final": 0.0924
+     }
+    },
+    "20": {
+     "argmax_correct": 0.7167,
+     "agrees_with_final": 1.0,
+     "bits_per_token": 1.9854,
+     "bits_vs_final_pct": 0.0,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.9989,
+      "agrees_with_final": 1.0
+     }
+    }
+   }
+  },
+  "heldout_syslog": {
+   "tokens": 1825354,
+   "final_pmax_ge_099": 0.558,
+   "final_bits_per_token": 1.2015,
+   "by_exit_layer": {
+    "6": {
+     "argmax_correct": 0.0062,
+     "agrees_with_final": 0.0064,
+     "bits_per_token": 16.2269,
+     "bits_vs_final_pct": 1250.6,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.0079,
+      "agrees_with_final": 0.0079
+     }
+    },
+    "8": {
+     "argmax_correct": 0.0208,
+     "agrees_with_final": 0.0248,
+     "bits_per_token": 13.9864,
+     "bits_vs_final_pct": 1064.1,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.0238,
+      "agrees_with_final": 0.0238
+     }
+    },
+    "12": {
+     "argmax_correct": 0.0761,
+     "agrees_with_final": 0.0796,
+     "bits_per_token": 10.7851,
+     "bits_vs_final_pct": 797.7,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.0994,
+      "agrees_with_final": 0.0995
+     }
+    },
+    "20": {
+     "argmax_correct": 0.764,
+     "agrees_with_final": 1.0,
+     "bits_per_token": 1.2015,
+     "bits_vs_final_pct": 0.0,
+     "among_final_pmax_ge_099": {
+      "argmax_correct": 0.9991,
+      "agrees_with_final": 1.0
+     }
+    }
+   }
+  }
+ }
+}

@@ -44,7 +44,10 @@ def _k4_scores(QH, qbase, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr, R: tl
 @triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, sk_s, sk_p, sk_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
-           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0):
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0):
+    # BSKIP = 1 (zip, RECOMP): pass 1 keeps each row's largest visible score per key block in BMX; pass 2 skips the block (no K,
+    # no dot, no exp, no V) when p of that score is 0 for every row: p never grows as the score falls, so all its p are 0 and the
+    # integers are unchanged.
     # SKIP = 1 (v13): pass 2 skips the V load and both P.V dots of a key block whose P is 0 for every row (e >= 12 everywhere):
     # they would add exactly 0, so the integers are unchanged. RECOMP = 1: no score scratch, pass 2 recomputes the scores from K (same integers; for zip tiles, where the scratch of
     # R rows x keys outweighs a second read of K). PROBE (timing only, wrong results): 1 = no table gather, 2 = one dot in pass 1, 3 = no score scratch (pass 2 uses 0)
@@ -101,6 +104,8 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
         s = tl.where(vis, s, -2147483647)
         m = tl.maximum(m, tl.max(s, 1))
+        if BSKIP:
+            tl.store(BMX + ((t * tl.num_programs(1) + kh) * R + r) * NBM + j, tl.where(valid, tl.max(s, 1), -2147483647))
         if PROBE != 3 and RECOMP == 0:
             tl.store(sbase + (j * BN + tl.arange(0, BN))[None, :], s, mask=valid[:, None])  # only rows with a query
     l = tl.zeros([R], tl.int32)
@@ -108,54 +113,73 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     al = tl.zeros([R, D], tl.int32)
     for j in range(0, nblk - first + 1):  # pass 2: table exp, P.V
         blk = tl.where(j == 0, 0, first + j - 1)
-        kp = blk * BN + tl.arange(0, BN)
-        ci = kp
-        if RING > 0:
-            ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
-        if PROBE == 3:
-            s = tl.zeros([R, BN], tl.int32) + m[:, None]
-        elif RECOMP == 1:
-            k = tl.load(kb + ci[:, None] * sk_p + d[None, :], mask=((kp < end) & (K4 == 0))[:, None], other=0)
-            if K4:
-                s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
-            elif Q8:
-                s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
+        keep = 1
+        if BSKIP:
+            bx = tl.load(BMX + ((t * tl.num_programs(1) + kh) * R + r) * NBM + j)
+            bh = bx == -2147483647
+            bxd = m - tl.where(bh, m, bx)
+            if Q8:
+                bdd = tl.where(esh >= 0, bxd >> tl.maximum(esh, 0), bxd << tl.maximum(-esh, 0))
             else:
-                s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
-            vis = kp[None, :] <= qpos[:, None]
-            if W > 0:
-                vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
-            s = tl.where(vis & valid[:, None], s, -2147483647)
-        else:
-            s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
-        hid = s == -2147483647
-        xd = m[:, None] - tl.where(hid, m[:, None], s)  # masked keys: no overflow, index 0, p forced to 0 below
-        if Q8:
-            dd = tl.where(esh[:, None] >= 0, xd >> tl.maximum(esh, 0)[:, None], xd << tl.maximum(-esh, 0)[:, None])
-        else:
-            dd = xd >> SH
-        if PROBE == 1:
-            p = 4095 - tl.minimum(dd, 4095)
-        elif EXPM == 1:  # base 2: dd = 64 e + f; p = floor(2^15 * 2^(-f/64)) >> (e + 3), cubic in integer arithmetic
-            e = dd >> 6
-            f = dd & 63
-            y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
-            p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
-        else:
-            p = tl.load(TAB + tl.minimum(dd, NT - 1))
-        p = tl.where(hid, 0, p)
-        l += tl.sum(p, 1)
-        if SKIP == 1:
-            if tl.max(tl.max(p, 1), 0) > 0:
+                bdd = bxd >> SH
+            if EXPM == 1:
+                be = bdd >> 6
+                bf = bdd & 63
+                by = 32768 - ((bf * (C1 - ((bf * (C2 - ((bf * C3) >> 6))) >> 6))) >> 6)
+                bp = tl.minimum(by >> 3, 4095) >> tl.minimum(be, 31)
+            else:
+                bp = tl.load(TAB + tl.minimum(bdd, NT - 1))
+            bp = tl.where(bh, 0, bp)
+            keep = tl.max(bp, 0) > 0
+        if keep:
+            kp = blk * BN + tl.arange(0, BN)
+            ci = kp
+            if RING > 0:
+                ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
+            if PROBE == 3:
+                s = tl.zeros([R, BN], tl.int32) + m[:, None]
+            elif RECOMP == 1:
+                k = tl.load(kb + ci[:, None] * sk_p + d[None, :], mask=((kp < end) & (K4 == 0))[:, None], other=0)
+                if K4:
+                    s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
+                elif Q8:
+                    s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
+                else:
+                    s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32) * 128 + tl.dot(ql, tl.trans(k), out_dtype=tl.int32)
+                vis = kp[None, :] <= qpos[:, None]
+                if W > 0:
+                    vis = vis & ((kp[None, :] >= qpos[:, None] - W + 1) | (kp[None, :] < NSINK))
+                s = tl.where(vis & valid[:, None], s, -2147483647)
+            else:
+                s = tl.load(sbase + (j * BN + tl.arange(0, BN))[None, :], mask=valid[:, None], other=-2147483647)
+            hid = s == -2147483647
+            xd = m[:, None] - tl.where(hid, m[:, None], s)  # masked keys: no overflow, index 0, p forced to 0 below
+            if Q8:
+                dd = tl.where(esh[:, None] >= 0, xd >> tl.maximum(esh, 0)[:, None], xd << tl.maximum(-esh, 0)[:, None])
+            else:
+                dd = xd >> SH
+            if PROBE == 1:
+                p = 4095 - tl.minimum(dd, 4095)
+            elif EXPM == 1:  # base 2: dd = 64 e + f; p = floor(2^15 * 2^(-f/64)) >> (e + 3), cubic in integer arithmetic
+                e = dd >> 6
+                f = dd & 63
+                y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+                p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+            else:
+                p = tl.load(TAB + tl.minimum(dd, NT - 1))
+            p = tl.where(hid, 0, p)
+            l += tl.sum(p, 1)
+            if SKIP == 1:
+                if tl.max(tl.max(p, 1), 0) > 0:
+                    v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
+                    ah = tl.dot((p >> 6).to(tl.int8), v, ah, out_dtype=tl.int32)
+                    al = tl.dot((p & 63).to(tl.int8), v, al, out_dtype=tl.int32)
+            else:
                 v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-                ah = tl.dot((p >> 6).to(tl.int8), v, ah, out_dtype=tl.int32)
-                al = tl.dot((p & 63).to(tl.int8), v, al, out_dtype=tl.int32)
-        else:
-            v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=(kp < end)[:, None], other=0)
-            ph = (p >> 6).to(tl.int8)
-            pl = (p & 63).to(tl.int8)
-            ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
-            al = tl.dot(pl, v, al, out_dtype=tl.int32)
+                ph = (p >> 6).to(tl.int8)
+                pl = (p & 63).to(tl.int8)
+                ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
+                al = tl.dot(pl, v, al, out_dtype=tl.int32)
     acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
     l64 = tl.maximum(l, 1).to(tl.int64)[:, None]
     mag = tl.where(acc < 0, -acc, acc)
@@ -164,7 +188,7 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
     tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0, qe=None, km=None, ke=None):
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0, qe=None, km=None, ke=None, bskip=0):
     """qe int32 [M, NH] (ilogs-int-v3 int8 q): qh is the int8 q, ql unused, scores shifted by sh - qe per row."""
     """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
     T, NKV, D = tiles.shape[1], vc.shape[2], vc.shape[3]  # K4 packs K to D / 2 bytes
@@ -172,13 +196,15 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
     LMAX = triton.cdiv(L, BN) * BN
     R = qt * G
     sc = (torch.empty(T * NKV * R * LMAX if not recomp else 1, dtype=torch.int32, device=qh.device)) if scratch is None else scratch
+    bmx = torch.empty(T * NKV * R * (LMAX // BN) if bskip else 1, dtype=torch.int32, device=qh.device)
     o = torch.zeros(qh.shape[0], qh.shape[1] * D, dtype=torch.int32, device=qh.device)
     _iattn[(T, NKV)](qh, ql, kc, vc, sc, tab, o, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, tab.numel(), osh,
                      qh.stride(0), qh.stride(1), vc.stride(0), vc.stride(1), vc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2), o.stride(0), D, LMAX,
                      G=G, QT=qt, D=D, BN=BN, NSINK=nsink, RING=ring, num_warps=warps, num_stages=stages, PROBE=probe,
                      EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp), SKIP=int(skip), Q8=int(qe is not None), QE=qe if qe is not None else qh, NHQ=qh.shape[1],
                      K4=int(km is not None), KM=km if km is not None else qh, KE=ke if ke is not None else qh,
-                     km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0)
+                     km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0,
+                     BSKIP=int(bool(bskip)), BMX=bmx, NBM=LMAX // BN)
     return o
 
 

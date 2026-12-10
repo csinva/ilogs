@@ -14,7 +14,8 @@ token after a removed run (dedup_damage.py's rule). Reports extra bits per token
 65-256, > 256 (or no hole), the total extra bits per hole (sum of extra over all residual tokens / holes), holes per 1,000
 residual tokens, and bits per byte of both streams.
 Run (1 GPU): .venv/bin/python data/benchmarks/splice_damage.py --model DIR --name TAG [--marker A|B] [--S 8192 32768]
-Writes data/benchmarks/results/v15_splice/damage_<TAG>_<marker>.json.
+  [--windows "1:4096;0,2:256"] [--kv-share "8:1,14:6"] (untrained per-layer window override, qwen3.set_layer_windows; globals allowed) [--out DIR]
+Writes data/benchmarks/results/v15_splice/damage_<TAG>_<marker>.json (or --out).
 """
 import argparse, json, math, sys, time
 from pathlib import Path
@@ -27,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 from ilogs.finetune import heldout_eval as H, qwen3 as Q, prepare as P  # noqa: E402
 from ilogs.finetune.prepare_zip import zip_tokens  # noqa: E402
 from ilogs.finetune.splice import MARKER  # noqa: E402
+from ilogs.finetune.kernels import WINDOW  # noqa: E402
 from ilogs.gb_archive import parse  # noqa: E402
 
 OUT = ROOT / "data/benchmarks/results/v15_splice"
@@ -94,6 +96,9 @@ def main():
     ap.add_argument("--marker", default="A", choices=["A", "B"])
     ap.add_argument("--S", type=int, nargs="+", default=[8192, 32768])
     ap.add_argument("--tail", type=int, default=0, help="also feed the last K removed tokens of each hole (after the marker) as uncoded inputs")
+    ap.add_argument("--windows", default=None, help="per-layer window override on stored layers 'I,J:W[;K:W]' (a global layer becomes windowed)")
+    ap.add_argument("--kv-share", default=None, help="untrained cross-layer KV sharing 'R:S[,R:S]' (qwen3.set_kv_share)")
+    ap.add_argument("--out", default=None, help="result dir (default results/v15_splice)")
     ap.add_argument("--qat", default=None, help="QAT spec of the forward (default: the checkpoint's ilogs_qat)")
     a = ap.parse_args()
     cfg = json.loads((Path(a.model) / "config.json").read_text())
@@ -101,12 +106,18 @@ def main():
     tok = P.tokenizer(a.model)
     eos = tok.eos_token_id
     model = Q.load(a.model, 0, 0, torch.device("cuda"), attn="fa4")
+    if a.windows:
+        Q.set_layer_windows(model, {int(i): int(g.split(":")[1]) for g in a.windows.split(";") for i in g.split(":")[0].split(",")})
+        print("windows", model.config["ilogs_windows"], flush=True)
+    if a.kv_share:
+        Q.set_kv_share(model, {int(r): int(s_) for r, s_ in (x.split(":") for x in a.kv_share.split(","))})
+        print("kv_share", model.config["ilogs_kv_share"], flush=True)
     if "e=" in spec:
         Q.embed_qat(model, dict(x.split("=") for x in spec.split(","))["e"])
     Q.set_qat(spec or None)
     Q.MAX_UNIT = 32769
     sets = json.loads(H.SETS.read_text())["sets"]
-    res = dict(model=a.model, name=a.name, qat=spec, marker=a.marker, tail=a.tail, marker_id=MARKER if a.marker == "B" else None, dedup="gb_archive.parse m_far 64 m_near 192",
+    res = dict(model=a.model, name=a.name, windows=[0 if not l.window else (l.win or WINDOW) for l in model.layers], kv_heads=[l.nkv for l in model.layers], kv_share=model.config.get("ilogs_kv_share"), qat=spec, marker=a.marker, tail=a.tail, marker_id=MARKER if a.marker == "B" else None, dedup="gb_archive.parse m_far 64 m_near 192",
                sets={})
     for name in SETS:
         texts = [t for _, t in H.read_docs(sets[name]["docs"])]
@@ -150,8 +161,9 @@ def main():
             res["sets"].setdefault(name, {})[str(S)] = r
             print(name, S, {k: r[k] for k in ("holes", "holes_per_1k_residual", "extra_bits_per_hole", "bpb_orig", "bpb_gb_llm")},
                   {k: by[k]["extra_per_token"] for k in ("1", "2", "4", "8", "16")}, flush=True)
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"damage_{a.name}_{a.marker}{f'_t{a.tail}' if a.tail else ''}.json").write_text(json.dumps(res, indent=1) + "\n")
+    out = Path(a.out) if a.out else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"damage_{a.name}_{a.marker}{f'_t{a.tail}' if a.tail else ''}.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
 if __name__ == "__main__":

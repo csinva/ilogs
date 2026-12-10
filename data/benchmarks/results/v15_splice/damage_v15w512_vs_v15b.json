@@ -1,0 +1,108 @@
+{
+ "note": "v15w512 (512-token windows on stored layers 0,2,3,4,5,7,9,10) vs v15b: GB-stream (marker B, GB-deduped) bpb_gb_llm from splice_damage at 8K/16K/32K; engine held-out sets vs engine_w1024 (v15b) and engine_lo8_512 (untrained)",
+ "gb_stream_marker_B": [
+  {
+   "set": "heldout_agent",
+   "S": 8192,
+   "gb_bpb": 0.41195,
+   "gb_bpb_v15b": 0.41321,
+   "gb_pct": -0.3,
+   "orig_pct": -0.09,
+   "extra_per_hole": 2.043,
+   "extra_per_hole_v15b": 3.28,
+   "first16": 5.949,
+   "first16_v15b": 6.758
+  },
+  {
+   "set": "heldout_syslog",
+   "S": 8192,
+   "gb_bpb": 0.4011,
+   "gb_bpb_v15b": 0.40215,
+   "gb_pct": -0.26,
+   "orig_pct": 0.15,
+   "extra_per_hole": 3.326,
+   "extra_per_hole_v15b": 4.89,
+   "first16": 4.171,
+   "first16_v15b": 4.765
+  },
+  {
+   "set": "heldout_agent",
+   "S": 16384,
+   "gb_bpb": 0.39352,
+   "gb_bpb_v15b": 0.39434,
+   "gb_pct": -0.21,
+   "orig_pct": -0.02,
+   "extra_per_hole": -6.144,
+   "extra_per_hole_v15b": -4.62,
+   "first16": 5.577,
+   "first16_v15b": 6.398
+  },
+  {
+   "set": "heldout_syslog",
+   "S": 16384,
+   "gb_bpb": 0.37597,
+   "gb_bpb_v15b": 0.37677,
+   "gb_pct": -0.21,
+   "orig_pct": 0.2,
+   "extra_per_hole": 2.781,
+   "extra_per_hole_v15b": 4.295,
+   "first16": 4.28,
+   "first16_v15b": 4.813
+  },
+  {
+   "set": "heldout_agent",
+   "S": 32768,
+   "gb_bpb": 0.37988,
+   "gb_bpb_v15b": 0.3805,
+   "gb_pct": -0.16,
+   "orig_pct": 0.01,
+   "extra_per_hole": 0.187,
+   "extra_per_hole_v15b": 2.375,
+   "first16": 5.226,
+   "first16_v15b": 5.997
+  },
+  {
+   "set": "heldout_syslog",
+   "S": 32768,
+   "gb_bpb": 0.35836,
+   "gb_bpb_v15b": 0.35868,
+   "gb_pct": -0.09,
+   "orig_pct": 0.19,
+   "extra_per_hole": -1.62,
+   "extra_per_hole_v15b": -0.568,
+   "first16": 4.238,
+   "first16_v15b": 4.704
+  }
+ ],
+ "engine": {
+  "agent": {
+   "8192": {
+    "bpb": 0.351971,
+    "pct_vs_v15b": 0.14,
+    "pct_vs_lo8_512_untrained": -0.36,
+    "lo8_512_untrained_vs_v15b": 0.5
+   },
+   "32768": {
+    "bpb": 0.320371,
+    "pct_vs_v15b": 0.24,
+    "pct_vs_lo8_512_untrained": -0.35,
+    "lo8_512_untrained_vs_v15b": 0.59
+   }
+  },
+  "syslog": {
+   "8192": {
+    "bpb": 0.422688,
+    "pct_vs_v15b": 0.09,
+    "pct_vs_lo8_512_untrained": -0.2,
+    "lo8_512_untrained_vs_v15b": 0.29
+   },
+   "32768": {
+    "bpb": 0.372453,
+    "pct_vs_v15b": 0.19,
+    "pct_vs_lo8_512_untrained": -0.24,
+    "lo8_512_untrained_vs_v15b": 0.43
+   }
+  }
+ },
+ "int_windows_match_config": true
+}

@@ -93,7 +93,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
                          f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="1.5" stroke-opacity="0.7"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
         named = {G[g][0] for g in G}
-        pts = [dict(p, label=p["glabel"]) if i in named else (p if "group" not in p else dict(p, label=None)) for i, p in enumerate(pts)]
+        pts = [p if p.get("gkeep") or "group" not in p else dict(p, label=p["glabel"]) if i in named else dict(p, label=None)
+               for i, p in enumerate(pts)]  # gkeep: a grouped point keeps its own label
     # dots that touch (centres under 10 px apart, chained) share one label: the first point's, with "+k" for the others
     grp = list(range(len(pts)))
     find = lambda i: i if grp[i] == i else find(grp[i])  # noqa: E731

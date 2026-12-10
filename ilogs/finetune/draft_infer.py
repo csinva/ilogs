@@ -35,7 +35,7 @@ SLOPES = [0.0, 0.0, 0.0, 0.0, 2 ** -4, 2 ** -7, 2 ** -10, 2 ** -13]
 class _Head(nn.Module):
     """draft_head.DraftHead's parameters (same names), single-chain step functions."""
 
-    def __init__(self, d, w, ff, nb):
+    def __init__(self, d, w, ff, nb, layers=1):
         super().__init__()
         self.nh, self.ne, self.nq = nn.RMSNorm(d), nn.RMSNorm(d), nn.RMSNorm(w)
         self.inp, self.emb = nn.Linear(d, w), nn.Linear(d, w, bias=False)
@@ -43,6 +43,12 @@ class _Head(nn.Module):
         self.q, self.o = nn.Linear(w, NH * DH, bias=False), nn.Linear(NH * DH, w, bias=False)
         self.blocks = nn.ModuleList(nn.Sequential(nn.RMSNorm(w), nn.Linear(w, ff), nn.SiLU(), nn.Linear(ff, w)) for _ in range(nb))
         self.out, self.no = nn.Linear(w, d), nn.RMSNorm(d)
+        self.xl = nn.ModuleList()  # layers > 1 (draft_head.DraftHead xl.*): own query / output / blocks, the same memory
+        for _ in range(layers - 1):
+            m = nn.Module()
+            m.nq, m.q, m.o = nn.RMSNorm(w), nn.Linear(w, NH * DH, bias=False), nn.Linear(NH * DH, w, bias=False)
+            m.blocks = nn.ModuleList(nn.Sequential(nn.RMSNorm(w), nn.Linear(w, ff), nn.SiLU(), nn.Linear(ff, w)) for _ in range(nb))
+            self.xl.append(m)
 
 
 class Drafter:
@@ -53,7 +59,7 @@ class Drafter:
         self.dtype = dtype
         self.E = embed.detach().to(self.dev, dtype)  # [V, d] tied embedding of the trunk
         d = self.E.shape[1]
-        self.head = _Head(d, a["width"], a["ff"], a["blocks"]).to(self.dev, dtype).eval()
+        self.head = _Head(d, a["width"], a["ff"], a["blocks"], a.get("layers", 1)).to(self.dev, dtype).eval()
         self.head.load_state_dict(st["head"])
         self.keep = st["keep"].to(self.dev)  # fast vocabulary: head row i -> token id keep[i]; row K = escape
         self.K = len(self.keep)
@@ -108,6 +114,13 @@ class Drafter:
                 s = s + H.o(a)
             for blk in H.blocks:
                 s = s + blk(s)
+            for m in H.xl:
+                if k.shape[1]:
+                    q = m.q(m.nq(s)).view(NH, 1, DH)
+                    att = (q @ k.transpose(1, 2))[:, 0] / math.sqrt(DH) + bias
+                    s = s + m.o((att.softmax(-1)[:, None] @ v)[:, 0].reshape(NH * DH))
+                for blk in m.blocks:
+                    s = s + blk(s)
             lg = H.no(H.out(s)) @ self.Wh.T
             i = int(lg.argmax())
             if i == self.K:
@@ -140,7 +153,7 @@ def _selftest():
     dr = Drafter(a.head, m.model.embed_tokens.weight, device="cuda")
     # 1) teacher-forced agreement with the training code at depth 1..D
     from ilogs.finetune import draft_head as DHm
-    ref = DHm.DraftHead(h.shape[1], st["args"]["width"], st["args"]["ff"], st["args"]["blocks"]).cuda().eval()
+    ref = DHm.DraftHead(h.shape[1], st["args"]["width"], st["args"]["ff"], st["args"]["blocks"], layers=st["args"].get("layers", 1)).cuda().eval()
     ref.load_state_dict(st["head"])
     D = a.D
     P = T - D - 1
@@ -172,6 +185,12 @@ def _selftest():
             s = s + H.o((att.softmax(-1)[:, None] @ vv)[:, 0].reshape(NH * DH))
             for blk in H.blocks:
                 s = s + blk(s)
+            for m_ in H.xl:
+                q = m_.q(m_.nq(s)).view(NH, 1, DH)
+                att = (q @ kk.transpose(1, 2))[:, 0] / math.sqrt(DH) - dr.slopes[:, None] * (p - g)[None]
+                s = s + m_.o((att.softmax(-1)[:, None] @ vv)[:, 0].reshape(NH * DH))
+                for blk in m_.blocks:
+                    s = s + blk(s)
             i = int((H.no(H.out(s)) @ dr.Wh.T).argmax())
             agree += int(i == int(tf_ref[j, p])); n_chk += 1
             x = ids[p + j + 2]

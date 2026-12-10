@@ -323,6 +323,7 @@ class Layer(nn.Module):
         self.steps = None  # static int8 steps {"x1", "x2", "a", "d": log2 step} of this layer (config "ilogs_static_steps"; QAT n / a / d = s8)
         self.glob = False  # True: a global layer of a local/global hybrid (set_window); QAT g=k4 acts on these only
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
+        self.win = None  # this windowed layer's window when it differs from kernels.WINDOW (set_layer_windows)
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
         self.gate_up = LoRALinear(d, [ff, ff], r, alpha)
@@ -331,8 +332,12 @@ class Layer(nn.Module):
         self.input_layernorm, self.post_attention_layernorm = RMSNorm(d, eps), RMSNorm(d, eps)
         self.q_norm, self.k_norm = RMSNorm(hd, eps), RMSNorm(hd, eps)
 
-    def forward(self, x, cos, sin, mask, rope32=None):
+    def forward(self, x, cos, sin, mask, rope32=None, kv_in=None, kv_out=False):
+        """kv_in: (k, v, c) of an earlier layer (cross-layer KV sharing, set_kv_share): this layer attends with its own queries
+        over that layer's keys and values (post-RoPE, post-QAT; under k=c8 q is scaled by the source's c). kv_out: also
+        return this layer's (k, v, c)."""
         B, T, _ = x.shape
+        c = None
         xq = QAT and self.qkv.qat and "x" in QAT  # int8 GEMM inputs
         st = self.steps if QAT and self.qkv.qat and self.steps else None  # static steps replace the per-row ones where the spec says so
         sn, sa, sd_ = (st is not None and key in QAT for key in "nad")
@@ -348,10 +353,14 @@ class Layer(nn.Module):
             elif QAT.get("k") == "c8":  # K / c and q * c: the same scores, K on one int8 grid per layer
                 c = pair_gain(self.k_norm.weight)
                 k = k4_grid(k.float() / c).to(k.dtype) if self.glob and QAT.get("g") == "k4" else int_grid((k.float() / c).to(k.dtype))
-                q = (q.float() * c).to(q.dtype)
+                q = (q.float() * (c if kv_in is None else kv_in[2])).to(q.dtype)
                 q = int_grid(q, dims=None if QAT["q"] == "c8" else (-1,)) if "q" in QAT else q
             if "v" in QAT:
                 v = int_grid(v, dims=(0, 1)) if QAT["v"] == "s8" else fake_quant(v, QAT["v"])
+        kv = (k, v, c)
+        if kv_in is not None:  # the source layer's cache replaces this layer's keys and values
+            k, v = kv_in[0], kv_in[1]
+        nkv = k.shape[2]
         if QK_DIMS is not None:
             keep = torch.zeros(self.hd, dtype=q.dtype, device=q.device)
             for lo, hi in QK_DIMS:
@@ -366,23 +375,25 @@ class Layer(nn.Module):
         elif self.attn == "fa4":
             from .kernels import fa4_varlen, fa4_window
             cu, maxlen = mask[:2]
-            a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd),
-                           cu, maxlen, self.hd ** -0.5).view(B, T, self.nh, self.hd)
+            wk = dict(window=self.win) if self.window and self.win else {}  # per-layer window (set_layer_windows)
+            a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd), v.reshape(B * T, nkv, self.hd),
+                           cu, maxlen, self.hd ** -0.5, **wk).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
             a = flex_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=mask, enable_gqa=True,
                                scale=self.hd ** -0.5).transpose(1, 2)
         else:
             from torch.nn.attention.varlen import varlen_attn
             cu, maxlen = mask
-            a = varlen_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, self.nkv, self.hd),
-                            v.reshape(B * T, self.nkv, self.hd), cu, cu, maxlen, maxlen, window_size=(-1, 0),
+            a = varlen_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd),
+                            v.reshape(B * T, nkv, self.hd), cu, cu, maxlen, maxlen, window_size=(-1, 0),
                             enable_gqa=True, scale=self.hd ** -0.5).view(B, T, self.nh, self.hd)
         a = a.reshape(B, T, self.nh * self.hd)
         x = x + self.o(static_grid(a, st["a"]) if sa else fake_quant(a, "int8") if xq else a)
         h = self.post_attention_layernorm(x)
         g, u = self.gate_up(static_grid(h, st["x2"]) if sn else fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
         h = F.silu(g) * u
-        return x + self.down(static_grid(h, st["d"]) if sd_ else fake_quant(h, "int8") if xq else h)
+        x = x + self.down(static_grid(h, st["d"]) if sd_ else fake_quant(h, "int8") if xq else h)
+        return (x, kv) if kv_out else x
 
 
 class Qwen3LoRA(nn.Module):
@@ -399,6 +410,7 @@ class Qwen3LoRA(nn.Module):
         self.register_buffer("inv_freq", 1.0 / (c["rope_theta"] ** (torch.arange(0, hd, 2).float() / hd)), persistent=False)
         assert c.get("tie_word_embeddings", True), "untied lm_head not supported"
         self.marker, self.marker_id = None, None  # enable_marker: one trainable input-only embedding row
+        self.kv_share = {}  # cross-layer KV sharing {reader layer: source layer} (set_kv_share; config "ilogs_kv_share")
 
     def enable_marker(self, token_id):
         """One trainable input embedding row (the splice marker, splice.MARKER): hidden() looks token_id up in self.marker
@@ -425,8 +437,14 @@ class Qwen3LoRA(nn.Module):
         rope32 = None
         if QAT.get("k") == "fp8":  # the engine's fp32 RoPE tables [B, T, 1, D/2]
             rope32 = tuple(t[:, :, None, :] for t in engine_tables(pos, theta=self.config["rope_theta"], hd=self.config["head_dim"]))
-        for layer in self.layers:
-            x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)
+        if self.kv_share:  # cross-layer KV sharing: sources hand their (k, v, c) to their readers
+            kvs, srcs = {}, set(self.kv_share.values())
+            for i, layer in enumerate(self.layers):
+                out = layer(x, cos, sin, mask, rope32, kv_in=kvs.get(self.kv_share.get(i)) if i in self.kv_share else None, kv_out=i in srcs)
+                x, kvs[i] = out if i in srcs else (out, None)
+        else:
+            for layer in self.layers:
+                x = layer(x, cos, sin, mask, rope32) if rope32 is not None else layer(x, cos, sin, mask)
         if QAT.get("h") and self.layers[0].qkv.qat:
             return fake_quant(self.norm(x), "int8")
         return self.norm(x)
@@ -497,6 +515,15 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
             m.layers[j].steps = {key: int(v[i]) for key, v in ss.items()}
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
         set_window(m, [g for g in config["ilogs_window"]["global_base_layers"] if g in config["base_layers"]])  # keep= may drop a global layer
+    elif config.get("ilogs_windows"):  # per-layer windows (set_layer_windows): one entry per stored layer, 0 = global
+        ws = [int(w) for w in config["ilogs_windows"]]
+        assert len(ws) == len(m.layers), "ilogs_windows with keep= is not supported"
+        from .kernels import WINDOW
+        set_window(m, [b for b, w in zip(config["base_layers"], ws) if not w])
+        set_layer_windows(m, {i: w for i, w in enumerate(ws) if w and w != WINDOW})
+    if config.get("ilogs_kv_share"):  # cross-layer KV sharing {reader: source} (stored layer indices)
+        assert len(keep) == len(orig), "ilogs_kv_share with keep= is not supported"
+        set_kv_share(m, config["ilogs_kv_share"])
     m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
     m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
@@ -516,8 +543,49 @@ def set_window(m, global_base_layers):
     for layer, b in zip(m.layers, base):
         layer.window = b not in global_base_layers
         layer.glob = not layer.window
+        layer.win = None  # per-layer windows are set after this (set_layer_windows)
+    m.config.pop("ilogs_windows", None)
     m.config["ilogs_window"] = dict(window=WINDOW, sinks=SINKS, global_base_layers=sorted(global_base_layers),
                                     windowed_layers=[i for i, layer in enumerate(m.layers) if layer.window])
+
+
+def set_layer_windows(m, windows):
+    """Per-layer windows on a local/global hybrid (after set_window): windows {stored layer index: W}, each a windowed layer
+    that gets W keys (query included) plus the same SINKS sinks instead of kernels.WINDOW (kernels.fa4_window(window=W)).
+    The config then carries "ilogs_windows" (one entry per stored layer: W, 0 = global; what engine.layer_windows and
+    intv3_ref build read) instead of "ilogs_window". Empty windows: no change.
+    A window on a global layer (2026-12-09, KV-read cuts) turns it into a windowed layer (glob False, so QAT g=k4 no longer
+    acts on it); its KV heads stay as they are (config "ilogs_kv_heads")."""
+    from .kernels import WINDOW
+    if not windows:
+        return
+    conv = False
+    for i, w in windows.items():
+        assert 4 < int(w) <= 1 << 20, w
+        if not m.layers[i].window:  # a global layer becomes windowed
+            assert m.attn == "fa4", "windowed layers need --attn fa4"
+            m.layers[i].window, m.layers[i].glob, conv = True, False, True
+        m.layers[i].win = None if int(w) == WINDOW else int(w)
+    if conv or any(layer.win for layer in m.layers):  # all kernels.WINDOW and no global converted: the config keeps its uniform "ilogs_window"
+        m.config["ilogs_windows"] = [0 if not layer.window else (layer.win or WINDOW) for layer in m.layers]
+        m.config.pop("ilogs_window", None)
+
+
+def set_kv_share(m, share):
+    """Cross-layer KV sharing (2026-12-09, KV-read cuts): share {reader stored layer: source stored layer}; each reader attends
+    with its own queries over the source's keys and values (post-RoPE, post-QAT, same positions) instead of its own (its K / V
+    projection stays in the checkpoint, unused). Sources come before their readers and are not readers themselves; the two
+    must have the same window rule. Written to the config as "ilogs_kv_share" ({"reader": source}). Empty: no sharing."""
+    share = {int(r): int(s_) for r, s_ in dict(share).items()}
+    for r, s_ in share.items():
+        assert s_ < r and s_ not in share, (r, s_)
+        a, b = m.layers[r], m.layers[s_]
+        assert a.nh % b.nkv == 0 and a.window == b.window and a.win == b.win, (r, s_)
+    m.kv_share = share
+    if share:
+        m.config["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(share.items())}
+    else:
+        m.config.pop("ilogs_kv_share", None)
 
 
 def merge_and_save(m, src_dir, out_dir):
@@ -587,10 +655,18 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_kept_layers"] = m.config.get("base_layers", m.config["kept_layers"])
     if m.config.get("ilogs_window"):
         cfg["ilogs_window"] = m.config["ilogs_window"]
+        cfg.pop("ilogs_windows", None)  # a stale per-layer list from src_dir would contradict it
+    if m.config.get("ilogs_windows"):  # per-layer windows (set_layer_windows) replace the uniform "ilogs_window"
+        cfg["ilogs_windows"] = m.config["ilogs_windows"]
+        cfg.pop("ilogs_window", None)
     if m.config.get("ilogs_kv_heads"):  # per-layer KV heads (k_proj / v_proj of layer i have ilogs_kv_heads[i] * head_dim rows); the engine reads it
         cfg["ilogs_kv_heads"] = [layer.nkv for layer in m.layers]
     else:
         cfg.pop("ilogs_kv_heads", None)
+    if getattr(m, "kv_share", None):
+        cfg["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(m.kv_share.items())}
+    else:
+        cfg.pop("ilogs_kv_share", None)
     if getattr(m, "stride", 0):
         cfg["ilogs_stride"] = m.stride
         if getattr(m, "stride_near", 0):

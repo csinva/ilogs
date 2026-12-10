@@ -1,0 +1,379 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
+ "name": "lyr_l14a",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "marker": "B",
+ "tail": 0,
+ "marker_id": 151669,
+ "dedup": "gb_archive.parse m_far 64 m_near 192",
+ "sets": {
+  "heldout_agent": {
+   "8192": {
+    "tokens": 1837251,
+    "residual": 1384262,
+    "holes": 1630,
+    "holes_per_1k_residual": 1.178,
+    "bpb_orig": 0.48697,
+    "bpb_gb_llm": 0.42892,
+    "removed_bits_orig": 384640.5,
+    "extra_bits_total": 2572.0,
+    "extra_bits_per_hole": 1.578,
+    "extra_bits_per_hole_first16": 6.04,
+    "by_distance": {
+     "1": {
+      "tokens": 1630,
+      "extra_per_token": 2.1822
+     },
+     "2": {
+      "tokens": 1588,
+      "extra_per_token": 0.8207
+     },
+     "3": {
+      "tokens": 1529,
+      "extra_per_token": 0.5895
+     },
+     "4": {
+      "tokens": 1507,
+      "extra_per_token": 0.3087
+     },
+     "5": {
+      "tokens": 1485,
+      "extra_per_token": 0.2981
+     },
+     "6": {
+      "tokens": 1471,
+      "extra_per_token": 0.338
+     },
+     "7": {
+      "tokens": 1460,
+      "extra_per_token": 0.2513
+     },
+     "8": {
+      "tokens": 1444,
+      "extra_per_token": 0.3119
+     },
+     "9": {
+      "tokens": 1435,
+      "extra_per_token": 0.1607
+     },
+     "10": {
+      "tokens": 1418,
+      "extra_per_token": 0.2569
+     },
+     "11": {
+      "tokens": 1412,
+      "extra_per_token": 0.1863
+     },
+     "12": {
+      "tokens": 1409,
+      "extra_per_token": 0.245
+     },
+     "13": {
+      "tokens": 1403,
+      "extra_per_token": 0.2198
+     },
+     "14": {
+      "tokens": 1399,
+      "extra_per_token": 0.0619
+     },
+     "15": {
+      "tokens": 1396,
+      "extra_per_token": 0.1462
+     },
+     "16": {
+      "tokens": 1394,
+      "extra_per_token": 0.0426
+     },
+     "17-64": {
+      "tokens": 58537,
+      "extra_per_token": 0.0724
+     },
+     "65-256": {
+      "tokens": 165044,
+      "extra_per_token": -0.0021
+     },
+     "257-inf": {
+      "tokens": 1128939,
+      "extra_per_token": -0.0099
+     }
+    },
+    "seconds": 41
+   },
+   "32768": {
+    "tokens": 1837251,
+    "residual": 1422679,
+    "holes": 1180,
+    "holes_per_1k_residual": 0.829,
+    "bpb_orig": 0.42174,
+    "bpb_gb_llm": 0.39541,
+    "removed_bits_orig": 173054.0,
+    "extra_bits_total": -276.3,
+    "extra_bits_per_hole": -0.234,
+    "extra_bits_per_hole_first16": 5.427,
+    "by_distance": {
+     "1": {
+      "tokens": 1180,
+      "extra_per_token": 2.0868
+     },
+     "2": {
+      "tokens": 1154,
+      "extra_per_token": 0.7531
+     },
+     "3": {
+      "tokens": 1131,
+      "extra_per_token": 0.5142
+     },
+     "4": {
+      "tokens": 1116,
+      "extra_per_token": 0.2817
+     },
+     "5": {
+      "tokens": 1097,
+      "extra_per_token": 0.3042
+     },
+     "6": {
+      "tokens": 1084,
+      "extra_per_token": 0.2138
+     },
+     "7": {
+      "tokens": 1077,
+      "extra_per_token": 0.2096
+     },
+     "8": {
+      "tokens": 1065,
+      "extra_per_token": 0.2359
+     },
+     "9": {
+      "tokens": 1059,
+      "extra_per_token": 0.1433
+     },
+     "10": {
+      "tokens": 1041,
+      "extra_per_token": 0.1432
+     },
+     "11": {
+      "tokens": 1036,
+      "extra_per_token": 0.1004
+     },
+     "12": {
+      "tokens": 1034,
+      "extra_per_token": 0.3321
+     },
+     "13": {
+      "tokens": 1029,
+      "extra_per_token": 0.1667
+     },
+     "14": {
+      "tokens": 1025,
+      "extra_per_token": 0.075
+     },
+     "15": {
+      "tokens": 1023,
+      "extra_per_token": 0.0884
+     },
+     "16": {
+      "tokens": 1020,
+      "extra_per_token": 0.0456
+     },
+     "17-64": {
+      "tokens": 44216,
+      "extra_per_token": 0.0623
+     },
+     "65-256": {
+      "tokens": 133388,
+      "extra_per_token": -0.0043
+     },
+     "257-inf": {
+      "tokens": 1214053,
+      "extra_per_token": -0.0073
+     }
+    },
+    "seconds": 32
+   }
+  },
+  "heldout_syslog": {
+   "8192": {
+    "tokens": 3022908,
+    "residual": 2018999,
+    "holes": 5740,
+    "holes_per_1k_residual": 2.843,
+    "bpb_orig": 0.47921,
+    "bpb_gb_llm": 0.41018,
+    "removed_bits_orig": 396191.5,
+    "extra_bits_total": 20009.2,
+    "extra_bits_per_hole": 3.486,
+    "extra_bits_per_hole_first16": 4.21,
+    "by_distance": {
+     "1": {
+      "tokens": 5740,
+      "extra_per_token": 1.5407
+     },
+     "2": {
+      "tokens": 5275,
+      "extra_per_token": 1.3926
+     },
+     "3": {
+      "tokens": 5107,
+      "extra_per_token": 0.5882
+     },
+     "4": {
+      "tokens": 5016,
+      "extra_per_token": 0.2019
+     },
+     "5": {
+      "tokens": 4944,
+      "extra_per_token": 0.0536
+     },
+     "6": {
+      "tokens": 4896,
+      "extra_per_token": 0.1668
+     },
+     "7": {
+      "tokens": 4807,
+      "extra_per_token": 0.0883
+     },
+     "8": {
+      "tokens": 4747,
+      "extra_per_token": 0.0572
+     },
+     "9": {
+      "tokens": 4692,
+      "extra_per_token": 0.0351
+     },
+     "10": {
+      "tokens": 4354,
+      "extra_per_token": 0.0286
+     },
+     "11": {
+      "tokens": 4347,
+      "extra_per_token": 0.0129
+     },
+     "12": {
+      "tokens": 4305,
+      "extra_per_token": 0.0474
+     },
+     "13": {
+      "tokens": 4232,
+      "extra_per_token": 0.0869
+     },
+     "14": {
+      "tokens": 4169,
+      "extra_per_token": 0.1253
+     },
+     "15": {
+      "tokens": 4165,
+      "extra_per_token": 0.1457
+     },
+     "16": {
+      "tokens": 4159,
+      "extra_per_token": 0.0326
+     },
+     "17-64": {
+      "tokens": 179952,
+      "extra_per_token": -0.0049
+     },
+     "65-256": {
+      "tokens": 366017,
+      "extra_per_token": -0.0074
+     },
+     "257-inf": {
+      "tokens": 1397475,
+      "extra_per_token": -0.0004
+     }
+    },
+    "seconds": 54
+   },
+   "32768": {
+    "tokens": 3022908,
+    "residual": 2141560,
+    "holes": 4510,
+    "holes_per_1k_residual": 2.106,
+    "bpb_orig": 0.39745,
+    "bpb_gb_llm": 0.36569,
+    "removed_bits_orig": 164923.7,
+    "extra_bits_total": -8165.0,
+    "extra_bits_per_hole": -1.81,
+    "extra_bits_per_hole_first16": 4.262,
+    "by_distance": {
+     "1": {
+      "tokens": 4510,
+      "extra_per_token": 1.6643
+     },
+     "2": {
+      "tokens": 4206,
+      "extra_per_token": 1.2747
+     },
+     "3": {
+      "tokens": 4103,
+      "extra_per_token": 0.4786
+     },
+     "4": {
+      "tokens": 4018,
+      "extra_per_token": 0.2004
+     },
+     "5": {
+      "tokens": 3979,
+      "extra_per_token": 0.1195
+     },
+     "6": {
+      "tokens": 3942,
+      "extra_per_token": 0.1465
+     },
+     "7": {
+      "tokens": 3866,
+      "extra_per_token": 0.0893
+     },
+     "8": {
+      "tokens": 3822,
+      "extra_per_token": 0.0756
+     },
+     "9": {
+      "tokens": 3775,
+      "extra_per_token": 0.0273
+     },
+     "10": {
+      "tokens": 3441,
+      "extra_per_token": 0.0306
+     },
+     "11": {
+      "tokens": 3439,
+      "extra_per_token": 0.0401
+     },
+     "12": {
+      "tokens": 3402,
+      "extra_per_token": 0.0541
+     },
+     "13": {
+      "tokens": 3330,
+      "extra_per_token": 0.0831
+     },
+     "14": {
+      "tokens": 3270,
+      "extra_per_token": 0.1273
+     },
+     "15": {
+      "tokens": 3267,
+      "extra_per_token": 0.1604
+     },
+     "16": {
+      "tokens": 3264,
+      "extra_per_token": 0.0454
+     },
+     "17-64": {
+      "tokens": 143172,
+      "extra_per_token": 0.0172
+     },
+     "65-256": {
+      "tokens": 316938,
+      "extra_per_token": -0.0029
+     },
+     "257-inf": {
+      "tokens": 1621216,
+      "extra_per_token": -0.0178
+     }
+    },
+    "seconds": 51
+   }
+  }
+ }
+}

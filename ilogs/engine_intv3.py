@@ -19,6 +19,13 @@ from .engine import layer_windows, ring_sizes
 ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
 from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
+BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
+SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention also on windowed layers with W >= this (v18w: globals at 8,192)
+# BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
+# zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
+# 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)
+ZWARPS = int(_os.environ.get("ILOGS_IZWARPS", "8"))
+ZSTAGES = int(_os.environ.get("ILOGS_IZSTAGES", "3"))
 from .engine_intv2_fused import (_bitlen, _isqrt, _norm8, _req8_rows, QKR_WARPS, RECOMP, SPLIT, SPLIT_T, SATV, SATV_)
 from . import engine_intv2_coder as C2
 from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
@@ -191,21 +198,27 @@ def _silureq3(GU, SIG, D8, RS, RS0, SD, N: tl.constexpr, BLOCK: tl.constexpr, ST
 
 @triton.jit
 def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
-            VM=0, HASM: tl.constexpr = 0):
+            VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0):
     """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
     HASM (v15 GB archive): ids with VM[t] == 0 (absent from the archive's coded tokens) get -2^30, before the row max, so their
     CDF weight is exp_cdf[17407] = 0 and only the 2-unit floor is left: the same integers on every device."""
     pm, pn = tl.program_id(0), tl.program_id(1)
     rm = pm * BM + tl.arange(0, BM)
-    rn = pn * BN + tl.arange(0, BN)
+    if GATHER:  # v15.4 compact head: this program's columns are present ids COLS[pn*BN ...] (absent ids: _hfill)
+        rc = pn * BN + tl.arange(0, BN)
+        cv = rc < NC
+        rn = tl.load(COLS + rc, mask=cv, other=0).to(tl.int64)
+    else:
+        rn = pn * BN + tl.arange(0, BN)
+        cv = rn < N
     rk = tl.arange(0, BK)
     acc = tl.zeros([BM, BN], tl.int32)
     for k in range(0, K, BK):
         kk = k + rk
         x = tl.load(X + rm[:, None] * K + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
-        w = tl.load(W + rn[:, None] * K + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+        w = tl.load(W + rn[:, None] * K + kk[None, :], mask=cv[:, None] & (kk[None, :] < K), other=0)
         acc = tl.dot(x, tl.trans(w), acc, out_dtype=tl.int32)
-    mc = tl.load(MC + rn, mask=rn < N, other=0)
+    mc = tl.load(MC + rn, mask=cv, other=0)
     t = acc * mc[None, :]  # |t| < 2^30
     hr = tl.load(HR + rm, mask=rm < M, other=0).to(tl.int64)
     hs = tl.load(HS + rm, mask=rm < M, other=0).to(tl.int64)
@@ -217,13 +230,23 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
     if HASM:
         vm = tl.load(VM + rn, mask=rn < N, other=0)
         y = tl.where(vm[None, :] != 0, y, -(1 << 30))
-    ok = (rm[:, None] < M) & (rn[None, :] < N)
-    tl.store(OUT + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=ok)
+    ok = (rm[:, None] < M) & cv[None, :]
+    tl.store(OUT + rm[:, None].to(tl.int64) * N + rn[None, :], y.to(tl.int32), mask=ok)  # rows x V passes 2^31 at 16K rows
     if WMAX:
-        ym = tl.max(tl.where(rn[None, :] < N, y, -(1 << 31)), 1)
+        ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
         tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
 
 
+@triton.jit
+def _hfill(OUT, ABS, M, NA, N, BM: tl.constexpr, BN: tl.constexpr):
+    """Compact head: absent ids ABS[...] get -2^30 (what HASM writes), the same integers as the full head under the mask."""
+    rm = (tl.program_id(0) * BM + tl.arange(0, BM)).to(tl.int64)  # rows x V passes 2^31 at zip's 16K rows
+    ra = tl.program_id(1) * BN + tl.arange(0, BN)
+    col = tl.load(ABS + ra, mask=ra < NA, other=0).to(tl.int64)
+    tl.store(OUT + rm[:, None] * N + col[None, :], tl.full([BM, BN], -(1 << 30), tl.int32), mask=(rm[:, None] < M) & (ra[None, :] < NA))
+
+
+HGATHER = _os.environ.get("ILOGS_HGATHER", "0") == "1"  # compact head under the vocabulary mask (same integers; test, then default)
 HEAD8_CFG = (64, 128, 128, 4, 3)
 
 
@@ -244,15 +267,17 @@ class IntV3Fast(IntV3):
                 for k in ("G1", "G2", "Gq", "Gk", "ev"):
                     p[k + "32"] = p[k].to(torch.int32).contiguous()
         self.ring = list(ring) if ring else [0] * len(self.layers)
+        hk = getattr(self, "hk", None)  # per-layer key/value heads (v15g4: the 4 global layers at 4, int file metadata list)
+        self.hk = [int(v) for v in hk] if isinstance(hk, (list, tuple)) else [HK] * len(self.layers)
         lens = [64 + r if r else max_len for r in self.ring]
         g4 = [self.k4 and w is None for w in self.win]
         # K4 global layers (v17 packed): byte j of a key head holds channel j (low nibble) and channel 64 + j (high nibble), the
         # four group multipliers (each <= 255) one int32 word per key head, E one int8: 69 bytes per key head against int8's 128
-        self.kc = [torch.zeros(slots, n, HK, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
-                   for n, g in zip(lens, g4)]
-        self.vc = [torch.zeros(slots, n, HK, HD, dtype=torch.int8, device="cuda") for n in lens]
-        self.km = [torch.zeros(slots, n, HK, dtype=torch.int32, device="cuda") if g else None for n, g in zip(lens, g4)]
-        self.ke = [torch.zeros(slots, n, HK, dtype=torch.int8, device="cuda") if g else None for n, g in zip(lens, g4)]
+        self.kc = [torch.zeros(slots, n, k, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
+                   for n, g, k in zip(lens, g4, self.hk)]
+        self.vc = [torch.zeros(slots, n, k, HD, dtype=torch.int8, device="cuda") for n, k in zip(lens, self.hk)]
+        self.km = [torch.zeros(slots, n, k, dtype=torch.int32, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
+        self.ke = [torch.zeros(slots, n, k, dtype=torch.int8, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
@@ -284,6 +309,7 @@ class IntV3Fast(IntV3):
         y = None
         pos32, slot32 = pos.to(torch.int32).contiguous(), slots.to(torch.int32).contiguous()
         for i, (p, win) in enumerate(zip(self.layers, self.win)):
+            hk = self.hk[i]
             s1, s2, sa, sd = p["static"]
             yy = y if y is not None else x
             if s1:
@@ -293,9 +319,9 @@ class IntV3Fast(IntV3):
             qkv = self._gemm(p, "qkv", x8, rs, rs0)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
             if self.q8:
-                _qkrope3[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
+                _qkrope3[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
                                           qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                          NH=H, NKV=HK, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
+                                          NH=H, NKV=hk, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
                                           K4=int(km is not None), KM=km if km is not None else kc, KE=ke if ke is not None else kc,
                                           km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0,
                                           sv_s=vc.stride(0), sv_p=vc.stride(1), sv_h=vc.stride(2))
@@ -304,18 +330,19 @@ class IntV3Fast(IntV3):
                     ESH_HIST[i] = ESH_HIST.get(i, 0) + torch.bincount(e.long(), minlength=128).cpu()
             else:
                 from .engine_intv2_fused import _qkrope
-                _qkrope[(M, H + 2 * HK)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,
+                _qkrope[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, ql, kc, vc,
                                          qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
-                                         NH=H, NKV=HK, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
+                                         NH=H, NKV=hk, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
             rec = RECOMP and qt >= 16
-            scr = None if rec else self._scratch(tiles.shape[1] * HK * qt * (H // HK) * (triton.cdiv(kc.shape[1], 64) * 64))
-            if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
-                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // HK, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
+            scr = None if rec else self._scratch(tiles.shape[1] * hk * qt * (H // hk) * (triton.cdiv(kc.shape[1], 64) * 64))
+            if SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
+                o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
                                 scratch=scr)
             else:
-                o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // HK, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr)
+                o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
+                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP,
+                          **(dict(warps=ZWARPS, stages=ZSTAGES if W == 0 else 2) if rec and ZWARPS else {}))
             _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
             y = self._gemm(p, "o", a8, rs, rs0)
             if s2:
@@ -356,6 +383,28 @@ class IntV3Fast(IntV3):
         nt = triton.cdiv(V, BN)
         tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
         vm = getattr(self, "vmask", None)
+        if vm is not None and HGATHER:  # only the present ids' rows: GEMM over P of V columns, absent columns filled
+            key = vm.data_ptr()
+            if getattr(self, "_hg_key", None) != key:
+                self._hg_cols = torch.nonzero(vm != 0)[:, 0].to(torch.int32).contiguous()
+                self._hg_abs = torch.nonzero(vm == 0)[:, 0].to(torch.int32).contiguous()
+                self._hg_key = key
+                self._hg_filled = set()  # logits buffers whose absent columns already hold -2^30 for this mask
+            cols, ab = self._hg_cols, self._hg_abs
+            ntc = triton.cdiv(cols.numel(), BN)
+            if ab.numel():  # absent columns: written once per persistent buffer (_lg_rows), not on every call
+                base = next((b for b in getattr(self, "_lgbufs", []) if b.data_ptr() == y.data_ptr()), None)
+                if base is None:
+                    _hfill[(triton.cdiv(R, 32), triton.cdiv(ab.numel(), 256))](y, ab, R, ab.numel(), V, BM=32, BN=256, num_warps=4)
+                elif base.data_ptr() not in self._hg_filled:
+                    _hfill[(triton.cdiv(base.shape[0], 32), triton.cdiv(ab.numel(), 256))](base, ab, base.shape[0], ab.numel(), V, BM=32, BN=256, num_warps=4)
+                    self._hg_filled.add(base.data_ptr())
+            tm = torch.empty(R, ntc, dtype=torch.int32, device=x.device) if tmax else y
+            _ihead8[(triton.cdiv(R, BM), ntc)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
+                                               WMAX=int(tmax), num_warps=nw, num_stages=ns, VM=self.hm32, HASM=0,
+                                               COLS=cols, NC=cols.numel(), GATHER=1)
+            return (y, tm) if tmax else y
+        self._hg_filled = set()  # the full head writes every column: buffers must be refilled under the next mask
         _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                           WMAX=int(tmax), num_warps=nw, num_stages=ns,
                                           VM=vm if vm is not None else self.hm32, HASM=int(vm is not None))
@@ -372,7 +421,7 @@ class IntV3Engine(IntV3Fast):
         assert [w[0] if w else 0 for w in self.win] == list(win), (self.win, win)
         self.windows, self.nsink = list(win), int(nsink)
         self.G, self.NKV = 2, 8
-        self.qdec, self.qzip = 8, 16
+        self.qdec, self.qzip = 8, int(_os.environ.get("ILOGS_IQZIP", 64))  # zip tile queries (x G rows per tl.dot)
         self.embed = None
         self.exp_cdf32 = self.exp_cdf.to(torch.int32).contiguous()
         self._lg = {}

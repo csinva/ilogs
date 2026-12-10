@@ -1,4 +1,4 @@
-"""Secs. 8-9 of reports/01b_improvements.html: ilogs-gpu-v6 and v7 (fine-tuned, pruned models with v5's coder) and the
+"""Secs. 8-9 of the history (Sec. H) of reports/01b_plan.html: ilogs-gpu-v6 and v7 (fine-tuned, pruned models with v5's coder) and the
 coder without vLLM (ilogs/engine.py, ilogs/engine_coder.py; v8 work), rendered by ilogs/report_01b.py.
 
 Reads data/benchmarks/results/{v6_full, v7_lm002, v8_engine, v8_full}. Every function returns HTML; tables and figures take

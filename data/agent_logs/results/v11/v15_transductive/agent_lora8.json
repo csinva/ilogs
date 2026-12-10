@@ -1,0 +1,67 @@
+{
+ "set": "agent",
+ "adapter": "lora8",
+ "params": 3604480,
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "lr": 0.0002,
+ "epochs": 3,
+ "S": 8192,
+ "split": {
+  "tune": {
+   "files": 109,
+   "first": "0000_openhands_feedback.txt",
+   "last": "0108_tales_cc.txt",
+   "bytes": 10554318,
+   "residual_tokens": 2039182,
+   "holes": 1436,
+   "segments": 250
+  },
+  "test": {
+   "files": 101,
+   "first": "0109_tales_cc.txt",
+   "last": "0209_researcharena.txt",
+   "bytes": 10062961,
+   "residual_tokens": 1954221,
+   "holes": 4583,
+   "segments": 240
+  }
+ },
+ "note": "bpb = LM bits of the GB-dedup residual stream (marker fed, copies not charged) / bytes of the half",
+ "bpb": {
+  "untuned": {
+   "tune": 0.40649,
+   "test": 0.20629
+  },
+  "epoch1": {
+   "tune": 0.376,
+   "test": 0.20111
+  },
+  "epoch2": {
+   "tune": 0.36042,
+   "test": 0.1992
+  },
+  "epoch3": {
+   "tune": 0.35575,
+   "test": 0.19929
+  }
+ },
+ "pct_vs_untuned": {
+  "epoch1": {
+   "tune": -7.502,
+   "test": -2.511
+  },
+  "epoch2": {
+   "tune": -11.334,
+   "test": -3.44
+  },
+  "epoch3": {
+   "tune": -12.484,
+   "test": -3.396
+  }
+ },
+ "train_bits_per_token_epoch1": 2.0357,
+ "seconds": 355,
+ "train_bits_per_token_epoch2": 1.9196,
+ "train_bits_per_token_epoch3": 1.8594
+}

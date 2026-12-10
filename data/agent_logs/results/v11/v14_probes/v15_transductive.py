@@ -31,15 +31,27 @@ cut = int(np.searchsorted(np.cumsum(sizes), sum(sizes) / 2)) + 1
 halves = dict(tune=files[:cut], test=files[cut:])
 
 
+SRC = {}  # per half: (source names, source index of every stream token, bytes per source)
+
+
+def by_source(fs, tokbits):
+    names, idx, nb = SRC[id(fs)]
+    return {n: float(tokbits[idx == i].sum()) for i, n in enumerate(names)}
+
+
 def stream_of(fs):
     """-> (segments [(ids incl. [EOS] first, label mask)], bytes, residual tokens, holes)"""
     texts = [open(f"{ROOT}/{f}", encoding="utf-8", errors="replace").read() for f in fs]
-    G = np.concatenate([np.asarray(zip_tokens(tok, t, 8192, 0, 0)[0], np.int64) for t in texts])
+    toks = [np.asarray(zip_tokens(tok, t, 8192, 0, 0)[0], np.int64) for t in texts]
+    G = np.concatenate(toks)
+    names = sorted({f[5:-4] for f in fs})                                  # source = the file name without its number
+    src = np.concatenate([np.full(len(t), names.index(f[5:-4]), np.int32) for f, t in zip(fs, toks)])
     keep, _ = parse(G.astype(np.int32), S, 64, 192)
     first = np.zeros(len(G), bool); first[1:] = keep[1:] & ~keep[:-1]
     res = G[keep]
     at = np.flatnonzero(first[np.flatnonzero(keep)])
     st = np.insert(res, at, MARKER)
+    SRC[id(fs)] = (names, np.insert(src[keep], at, src[keep][at]), {n: sum(len(t.encode("utf-8")) for f, t in zip(fs, texts) if f[5:-4] == n) for n in names})
     segs = [st[a:a + S] for a in range(0, len(st), S)]
     return segs, sum(len(t.encode("utf-8")) for t in texts), len(res), len(at)
 
@@ -54,17 +66,22 @@ def rows(seg):
     return tuple(torch.from_numpy(x)[None].to(dev) for x in (ids, np.arange(T, dtype=np.int64), doc, lab))
 
 
-def score(m, segs):
+def score(m, segs, per_token=None):
     bits = 0.0
+    if per_token is not None:
+        per_token.clear()
     with torch.no_grad():
         for seg in segs:
             ids, pos, doc, lab = rows(seg)
             h = m.hidden(ids, pos, m.make_mask(doc, ids.shape[1], pos))[0]
             for c in range(0, len(seg), 2048):
-                y = lab[0, c:c + 2048]; ok = y >= 0
-                lg = (h[c:c + 2048] @ m.embed[:V].t()).float()
+                e = min(c + 2048, len(seg))
+                y = lab[0, c:e]; ok = y >= 0
+                lg = (h[c:e] @ m.embed[:V].t()).float()
                 nll = torch.logsumexp(lg, -1) - lg.gather(1, y.clamp(min=0)[:, None])[:, 0]
                 bits += float(nll[ok].double().sum()) / math.log(2)
+                if per_token is not None:
+                    per_token.append((nll * ok).double().cpu().numpy() / math.log(2))
     return bits
 
 
@@ -84,7 +101,11 @@ else:
 res = dict(set=name, adapter=kind, params=sum(p.numel() for p in params), model=MODEL, qat=spec, lr=LR, epochs=EP, S=S,
            split={k: dict(files=len(fs), first=fs[0], last=fs[-1], bytes=data[k][1], residual_tokens=data[k][2], holes=data[k][3], segments=len(data[k][0])) for k, fs in halves.items()},
            note="bpb = LM bits of the GB-dedup residual stream (marker fed, copies not charged) / bytes of the half", bpb={}, pct_vs_untuned={})
-base = {k: score(m, data[k][0]) for k in data}
+pt = []
+base = {k: score(m, data[k][0]) for k in ("tune",)}
+base["test"] = score(m, data["test"][0], pt)
+src0 = by_source(halves["test"], np.concatenate(pt))
+res["test_sources"] = dict(bytes=SRC[id(halves["test"])][2], in_tune={n: n in SRC[id(halves["tune"])][0] for n in src0}, bpb_untuned={n: round(b / SRC[id(halves["test"])][2][n], 5) for n, b in src0.items()}, pct_vs_untuned={})
 res["bpb"]["untuned"] = {k: round(base[k] / data[k][1], 5) for k in data}
 print(res["split"], res["bpb"], flush=True)
 opt = torch.optim.Adam(params, lr=LR, betas=(0.9, 0.99))
@@ -105,11 +126,12 @@ for ep in range(EP):
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step(); sched.step()
         tot += float(loss) * cnt; n += cnt
-    b = {k: score(m, data[k][0]) for k in data}
+    b = {"tune": score(m, data["tune"][0]), "test": score(m, data["test"][0], pt)}
     key = f"epoch{ep + 1}"
+    res["test_sources"]["pct_vs_untuned"][key] = {n: round(100 * (v / src0[n] - 1), 3) for n, v in by_source(halves["test"], np.concatenate(pt)).items()}
     res["bpb"][key] = {k: round(b[k] / data[k][1], 5) for k in data}
     res["pct_vs_untuned"][key] = {k: round(100 * (b[k] / base[k] - 1), 3) for k in data}
     res["train_bits_per_token_" + key] = round(tot / n / math.log(2), 4)
     res["seconds"] = round(time.time() - t0)
-    print(key, res["pct_vs_untuned"][key], res["train_bits_per_token_" + key], res["seconds"], flush=True)
+    print(key, res["pct_vs_untuned"][key], res["train_bits_per_token_" + key], res["seconds"], res["test_sources"]["pct_vs_untuned"][key], flush=True)
     json.dump(res, open(out, "w"), indent=1)

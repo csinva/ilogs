@@ -1,4 +1,4 @@
-"""Sec. 6 of reports/01b_improvements.html (ilogs-gpu-v4 and the v4 experiments), rendered by ilogs/report_01b.py.
+"""Sec. 6 of the history (Sec. H) of reports/01b_plan.html (ilogs-gpu-v4 and the v4 experiments), rendered by ilogs/report_01b.py.
 
 Reads data/benchmarks/results/{v3_trace/kernels, traffic_cuts, matchmix, v4_gate, v4_full, v4_kv, v4_slide, v4_slide_zip}.
 Every function returns HTML; tables take their number as argument.

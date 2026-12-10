@@ -1,0 +1,13 @@
+{
+ "head": "/data20/chandan.singh/runs/lp03_ft/draft_v15b_l2/head.pt",
+ "layers": 2,
+ "steps": 60,
+ "slots": 8,
+ "D": 7,
+ "W": 2048,
+ "drafts_compared": 71,
+ "drafts_equal": 69,
+ "share_equal": 0.9718,
+ "propose_ms_R64_D7_eager": 4.434,
+ "propose_ms_R512_D7_eager": 12.618
+}

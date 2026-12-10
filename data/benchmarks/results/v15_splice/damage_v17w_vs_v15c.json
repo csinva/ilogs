@@ -1,0 +1,109 @@
+{
+ "note": "v17w (v15c + 512 windows on stored 0,2,3,4,5,7,9,10, 2.5K heal) and v17f vs v15c: GB-stream (marker B) bpb_gb_llm at 8K/16K/32K; engine held-out sets vs engine_v15c",
+ "gb_stream_marker_B": [
+  {
+   "set": "heldout_agent",
+   "S": 8192,
+   "v17w": 0.41139,
+   "v17f": 0.41641,
+   "v15c": 0.41002,
+   "v17w_pct": 0.33,
+   "v17f_pct": 1.56,
+   "first16": 5.488,
+   "first16_v15c": 5.926
+  },
+  {
+   "set": "heldout_syslog",
+   "S": 8192,
+   "v17w": 0.40032,
+   "v17f": 0.40315,
+   "v15c": 0.39952,
+   "v17w_pct": 0.2,
+   "v17f_pct": 0.91,
+   "first16": 3.786,
+   "first16_v15c": 4.063
+  },
+  {
+   "set": "heldout_agent",
+   "S": 16384,
+   "v17w": 0.39298,
+   "v17f": 0.39848,
+   "v15c": 0.39159,
+   "v17w_pct": 0.35,
+   "v17f_pct": 1.76,
+   "first16": 5.184,
+   "first16_v15c": 5.603
+  },
+  {
+   "set": "heldout_syslog",
+   "S": 16384,
+   "v17w": 0.37513,
+   "v17f": 0.37814,
+   "v15c": 0.37442,
+   "v17w_pct": 0.19,
+   "v17f_pct": 0.99,
+   "first16": 3.909,
+   "first16_v15c": 4.203
+  },
+  {
+   "set": "heldout_agent",
+   "S": 32768,
+   "v17w": 0.37941,
+   "v17f": 0.38543,
+   "v15c": 0.37797,
+   "v17w_pct": 0.38,
+   "v17f_pct": 1.97,
+   "first16": 4.905,
+   "first16_v15c": 5.356
+  },
+  {
+   "set": "heldout_syslog",
+   "S": 32768,
+   "v17w": 0.3575,
+   "v17f": 0.36084,
+   "v15c": 0.35682,
+   "v17w_pct": 0.19,
+   "v17f_pct": 1.13,
+   "first16": 3.868,
+   "first16_v15c": 4.129
+  }
+ ],
+ "engine": {
+  "agent": {
+   "8192": {
+    "v17w": 0.352213,
+    "v15c": 0.350247,
+    "v17w_pct": 0.56,
+    "v17f_pct": 2.45
+   },
+   "32768": {
+    "v17w": 0.320549,
+    "v15c": 0.318565,
+    "v17w_pct": 0.62,
+    "v17f_pct": 3.09
+   }
+  },
+  "syslog": {
+   "8192": {
+    "v17w": 0.423505,
+    "v15c": 0.421759,
+    "v17w_pct": 0.41,
+    "v17f_pct": 1.02
+   },
+   "32768": {
+    "v17w": 0.373142,
+    "v15c": 0.371551,
+    "v17w_pct": 0.43,
+    "v17f_pct": 1.32
+   }
+  }
+ },
+ "int_vs_qat_pct": {
+  "heldout_agent": 0.2219,
+  "heldout_syslog": 0.0134,
+  "heldout_code": 0.0701,
+  "heldout_json": 0.0525,
+  "fineweb_val": -0.092,
+  "heldout_code2": 0.0948
+ }
+}

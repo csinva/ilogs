@@ -4,7 +4,7 @@ Reads data/benchmarks/results/vllm_spec/ (same-job GPU timings, unprofiled), vll
 implementation: v2_batched, v3_argmax_gate, v4_gap_gate; the no-spec reference at the top level), vllm_spec/waves/ (the
 first, per-wave implementation) and spec_sim/ (data/benchmarks/spec_sim.py, model-free simulation; top1__*.json from
 data/benchmarks/spec_top1.py). Replaces the blocks between the spec-section, spec-cost and spec-repro markers in
-reports/01_runs.html (inserted before Next steps, at the end of the cost list and of the reproducibility prompt on the
+reports/01b_plan.html (report 01b) (inserted before Next steps, at the end of the cost list and of the reproducibility prompt on the
 first run). Usage: python data/benchmarks/spec_table.py
 """
 import json
@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPORT = Path("reports/01_runs.html")
+from report_blocks import PLAN as REPORT, fix_links  # tables live in report 01b (reports/01b_plan.html)
 RES = Path("data/benchmarks/results")
 SPEC, PROF, SIM = RES / "vllm_spec", RES / "vllm_spec_profile", RES / "spec_sim"
 M = "Qwen3-0.6B-Base@fp8"
@@ -271,6 +271,7 @@ def main():
     h = put(h, "spec-cost", cost(), "</ul></details>\n<details><summary>Reproducibility</summary>")
     h = put(h, "spec-repro", repro(), '"</p></details>\n<script>')
     REPORT.write_text(h)
+    fix_links()
     subprocess.run([sys.executable, "reports/make_index.py"], check=True)
     print("wrote Sec. 3.3")
 

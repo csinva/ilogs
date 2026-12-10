@@ -143,13 +143,20 @@ def window(a):
         src = H.RES / "heldout" / f"win_{a.arm}.json"
         (OUT / src.name).write_text(src.read_text()); src.unlink()
     if a.engine:
+        score_engine(MODEL, a.arm, dict(arm=a.arm, windows=ARMS[a.arm]))
+
+
+def score_engine(path, tag, extra):
+    """Held-out engine sets at S 8,192 / 32,768 with the model at path (its config's windows; any override already applied)
+    under SPEC -> engine_<tag>.json."""
+    if True:
         dev = torch.device("cuda")
         tok = P.tokenizer(MODEL)
         Q.set_qat(SPEC)
-        model = Q.load(MODEL, 0, 0, dev, attn="fa4")
+        model = Q.load(path, 0, 0, dev, attn="fa4")
         Q.MAX_UNIT = 32769
         sets = engine_sets(tok)
-        res = dict(model=MODEL, arm=a.arm, windows=ARMS[a.arm], qat=SPEC, sets={})
+        res = dict(model=path, **extra, qat=SPEC, sets={})
         for name, by in sets.items():
             for S, (segs, nb, cb) in by.items():
                 t0 = time.time()
@@ -157,7 +164,7 @@ def window(a):
                 res["sets"].setdefault(name, {})[str(S)] = dict(bytes=nb, copy_bytes=cb, segments=len(segs), bits=round(b, 1),
                                                                 bpb_copies=round((b + 8 * cb) / nb, 6), seconds=round(time.time() - t0))
                 print(name, S, res["sets"][name][str(S)], flush=True)
-        (OUT / f"engine_{a.arm}.json").write_text(json.dumps(res, indent=1) + "\n")
+        (OUT / f"engine_{tag}.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
 # ------------------------------------------------------------------ C: logit lens
@@ -252,13 +259,15 @@ def table():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["window", "lens", "table"])
+    ap.add_argument("cmd", choices=["window", "lens", "table", "engine"])
+    ap.add_argument("--model", default=None, help="engine: a checkpoint scored with its own config (e.g. a heal with per-layer windows)")
     ap.add_argument("arm", nargs="?")
     ap.add_argument("--engine", action="store_true")
     ap.add_argument("--skip-gate", action="store_true")
     ap.add_argument("--layers", default="6,8,12")
     a = ap.parse_args()
-    {"window": window, "lens": lens, "table": lambda a: table()}[a.cmd](a)
+    {"window": window, "lens": lens, "table": lambda a: table(),
+     "engine": lambda a: score_engine(a.model, a.arm, dict(windows=json.loads((Path(a.model) / "config.json").read_text()).get("ilogs_windows")))}[a.cmd](a)
 
 
 if __name__ == "__main__":

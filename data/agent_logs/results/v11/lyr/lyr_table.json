@@ -139,6 +139,91 @@
     "32768/int8_gb70k": 1.067
    }
   },
+  "l14a": {
+   "layers": 14,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
+   "vs_v141": {
+    "agent": [
+     3.65,
+     2.35
+    ],
+    "syslog": [
+     1.78,
+     1.72
+    ],
+    "code": [
+     8.44,
+     8.18
+    ],
+    "json": [
+     2.28,
+     2.13
+    ],
+    "fineweb_val": [
+     5.43,
+     5.42
+    ],
+    "code2": [
+     10.52,
+     10.8
+    ],
+    "multiling_val": [
+     5.5,
+     5.52
+    ],
+    "zenwik8": [
+     7.67,
+     7.54
+    ],
+    "zpairlogs_long": [
+     3.31,
+     3.68
+    ]
+   },
+   "vs_l14s": {
+    "agent": [
+     -0.53,
+     -0.42
+    ],
+    "syslog": [
+     -0.4,
+     -0.37
+    ],
+    "code": [
+     -0.34,
+     -0.41
+    ],
+    "json": [
+     -0.08,
+     -0.11
+    ],
+    "fineweb_val": [
+     0.1,
+     0.11
+    ],
+    "code2": [
+     0.04,
+     0.02
+    ],
+    "multiling_val": [
+     -0.05,
+     -0.07
+    ],
+    "zenwik8": [
+     -0.16,
+     -0.13
+    ],
+    "zpairlogs_long": [
+     -0.85,
+     -0.88
+    ]
+   },
+   "loghub_mean_pct": 2.7,
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.184,
+    "32768/int8_gb70k": 1.067
+   }
+  },
   "l14s": {
    "layers": 14,
    "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14s/merged",
@@ -464,6 +549,99 @@
     "32768/int8_gb70k": 1.044
    }
   },
+  "l16a": {
+   "layers": 16,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l16a/merged",
+   "vs_v141": {
+    "agent": [
+     2.83,
+     2.04
+    ],
+    "syslog": [
+     1.33,
+     1.29
+    ],
+    "code": [
+     6.67,
+     6.64
+    ],
+    "json": [
+     1.82,
+     1.8
+    ],
+    "fineweb_val": [
+     4.39,
+     4.39
+    ],
+    "code2": [
+     8.37,
+     8.55
+    ],
+    "multiling_val": [
+     4.17,
+     4.2
+    ],
+    "zenwik8": [
+     5.79,
+     5.68
+    ],
+    "zpairlogs_long": [
+     2.29,
+     2.7
+    ]
+   },
+   "loghub_mean_pct": 2.17,
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.115,
+    "32768/int8_gb70k": 1.044
+   }
+  },
+  "l16a_s2500": {
+   "layers": 16,
+   "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l16a/merged_step2500",
+   "vs_v141": {
+    "agent": [
+     3.25,
+     2.73
+    ],
+    "syslog": [
+     1.61,
+     1.52
+    ],
+    "code": [
+     7.29,
+     7.19
+    ],
+    "json": [
+     1.88,
+     1.88
+    ],
+    "fineweb_val": [
+     4.58,
+     4.56
+    ],
+    "code2": [
+     8.77,
+     8.89
+    ],
+    "multiling_val": [
+     4.47,
+     4.5
+    ],
+    "zenwik8": [
+     6.18,
+     6.02
+    ],
+    "zpairlogs_long": [
+     2.7,
+     3.14
+    ]
+   },
+   "projected_speedup": {
+    "8192/int8_gb70k": 1.115,
+    "32768/int8_gb70k": 1.044
+   }
+  },
   "l18": {
    "layers": 18,
    "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l18/merged",
@@ -769,6 +947,50 @@
     "extra_bits_per_hole": -0.825,
     "bpb_gb": 0.36769,
     "bpb_orig": 0.39856
+   }
+  },
+  "lyr_l14a": {
+   "agent@8192": {
+    "extra_bits_per_hole": 1.578,
+    "bpb_gb": 0.42892,
+    "bpb_orig": 0.48697
+   },
+   "agent@32768": {
+    "extra_bits_per_hole": -0.234,
+    "bpb_gb": 0.39541,
+    "bpb_orig": 0.42174
+   },
+   "syslog@8192": {
+    "extra_bits_per_hole": 3.486,
+    "bpb_gb": 0.41018,
+    "bpb_orig": 0.47921
+   },
+   "syslog@32768": {
+    "extra_bits_per_hole": -1.81,
+    "bpb_gb": 0.36569,
+    "bpb_orig": 0.39745
+   }
+  },
+  "lyr_l16a": {
+   "agent@8192": {
+    "extra_bits_per_hole": 1.374,
+    "bpb_gb": 0.42554,
+    "bpb_orig": 0.48289
+   },
+   "agent@32768": {
+    "extra_bits_per_hole": 0.027,
+    "bpb_gb": 0.39261,
+    "bpb_orig": 0.41857
+   },
+   "syslog@8192": {
+    "extra_bits_per_hole": 3.401,
+    "bpb_gb": 0.40782,
+    "bpb_orig": 0.47648
+   },
+   "syslog@32768": {
+    "extra_bits_per_hole": -1.961,
+    "bpb_gb": 0.36373,
+    "bpb_orig": 0.39539
    }
   }
  }

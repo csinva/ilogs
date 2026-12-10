@@ -1,0 +1,256 @@
+{
+ "model": "openai-community/gpt2",
+ "chunk_tokens": 1024,
+ "device": "NVIDIA H100 80GB HBM3",
+ "load_s": 16.50088930130005,
+ "parts": {
+  "enwik8": {
+   "rows": [
+    {
+     "file": "enwik8_0.xml",
+     "start_token": 0,
+     "bytes": 2027,
+     "tokens": 1016,
+     "size": 227,
+     "zip_s": 3.496598243713379,
+     "unzip_s": 3.4605495929718018,
+     "roundtrip": true
+    },
+    {
+     "file": "enwik8_0.xml",
+     "start_token": 284964,
+     "bytes": 3856,
+     "tokens": 1016,
+     "size": 553,
+     "zip_s": 3.3123669624328613
+    },
+    {
+     "file": "enwik8_1.xml",
+     "start_token": 0,
+     "bytes": 2111,
+     "tokens": 1016,
+     "size": 465,
+     "zip_s": 3.349515438079834
+    },
+    {
+     "file": "enwik8_1.xml",
+     "start_token": 285899,
+     "bytes": 2935,
+     "tokens": 1016,
+     "size": 490,
+     "zip_s": 3.3474655151367188
+    },
+    {
+     "file": "enwik8_2.xml",
+     "start_token": 0,
+     "bytes": 3912,
+     "tokens": 1016,
+     "size": 556,
+     "zip_s": 3.3154549598693848
+    },
+    {
+     "file": "enwik8_2.xml",
+     "start_token": 277547,
+     "bytes": 4067,
+     "tokens": 1016,
+     "size": 582,
+     "zip_s": 3.326094627380371
+    },
+    {
+     "file": "enwik8_3.xml",
+     "start_token": 0,
+     "bytes": 2624,
+     "tokens": 1016,
+     "size": 350,
+     "zip_s": 3.3695900440216064
+    },
+    {
+     "file": "enwik8_3.xml",
+     "start_token": 289397,
+     "bytes": 4848,
+     "tokens": 1016,
+     "size": 569,
+     "zip_s": 3.3783130645751953
+    },
+    {
+     "file": "enwik8_4.xml",
+     "start_token": 0,
+     "bytes": 3752,
+     "tokens": 1016,
+     "size": 560,
+     "zip_s": 3.4233334064483643
+    },
+    {
+     "file": "enwik8_4.xml",
+     "start_token": 302077,
+     "bytes": 3241,
+     "tokens": 1016,
+     "size": 583,
+     "zip_s": 3.4736855030059814
+    },
+    {
+     "file": "enwik8_5.xml",
+     "start_token": 0,
+     "bytes": 3121,
+     "tokens": 1016,
+     "size": 524,
+     "zip_s": 3.447877883911133
+    },
+    {
+     "file": "enwik8_5.xml",
+     "start_token": 284772,
+     "bytes": 3751,
+     "tokens": 1016,
+     "size": 597,
+     "zip_s": 3.409742593765259
+    },
+    {
+     "file": "enwik8_6.xml",
+     "start_token": 0,
+     "bytes": 3294,
+     "tokens": 1016,
+     "size": 535,
+     "zip_s": 3.3854074478149414
+    },
+    {
+     "file": "enwik8_6.xml",
+     "start_token": 295975,
+     "bytes": 4457,
+     "tokens": 1016,
+     "size": 657,
+     "zip_s": 3.3748199939727783
+    },
+    {
+     "file": "enwik8_7.xml",
+     "start_token": 0,
+     "bytes": 3880,
+     "tokens": 1016,
+     "size": 557,
+     "zip_s": 3.377565860748291
+    },
+    {
+     "file": "enwik8_7.xml",
+     "start_token": 278268,
+     "bytes": 2460,
+     "tokens": 1016,
+     "size": 532,
+     "zip_s": 3.3626339435577393
+    }
+   ],
+   "bytes": 54336,
+   "ratio": 6.517452320978769,
+   "zip_s_per_GB": 996601.9228643057,
+   "unzip_s_per_GB": 1707243.7297851087,
+   "tok_per_s": 300.2005588201669,
+   "roundtrip": true
+  },
+  "pairlogs": {
+   "rows": [
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "start_token": 0,
+     "bytes": 3494,
+     "tokens": 1016,
+     "size": 624,
+     "zip_s": 3.3657875061035156,
+     "unzip_s": 3.3931710720062256,
+     "roundtrip": true
+    },
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "start_token": 357302,
+     "bytes": 2498,
+     "tokens": 1016,
+     "size": 504,
+     "zip_s": 3.3067755699157715
+    },
+    {
+     "file": "entire-962c011007c81d7c.jsonl",
+     "start_token": 0,
+     "bytes": 2591,
+     "tokens": 1016,
+     "size": 436,
+     "zip_s": 3.3762905597686768
+    },
+    {
+     "file": "entire-962c011007c81d7c.jsonl",
+     "start_token": 378289,
+     "bytes": 2394,
+     "tokens": 1016,
+     "size": 431,
+     "zip_s": 3.316279649734497
+    },
+    {
+     "file": "entire-97a8457ea218b225.jsonl",
+     "start_token": 0,
+     "bytes": 2869,
+     "tokens": 1016,
+     "size": 518,
+     "zip_s": 3.3692703247070312
+    },
+    {
+     "file": "entire-97a8457ea218b225.jsonl",
+     "start_token": 369359,
+     "bytes": 2536,
+     "tokens": 1016,
+     "size": 380,
+     "zip_s": 3.368065595626831
+    },
+    {
+     "file": "entire-9eb064acd0634165.jsonl",
+     "start_token": 0,
+     "bytes": 4448,
+     "tokens": 1016,
+     "size": 618,
+     "zip_s": 3.3705193996429443
+    },
+    {
+     "file": "entire-9eb064acd0634165.jsonl",
+     "start_token": 342052,
+     "bytes": 2705,
+     "tokens": 1016,
+     "size": 540,
+     "zip_s": 3.3507895469665527
+    },
+    {
+     "file": "entire-e389a4297c937e50.jsonl",
+     "start_token": 0,
+     "bytes": 2108,
+     "tokens": 1016,
+     "size": 287,
+     "zip_s": 3.3568434715270996
+    },
+    {
+     "file": "entire-e389a4297c937e50.jsonl",
+     "start_token": 383875,
+     "bytes": 1707,
+     "tokens": 1016,
+     "size": 248,
+     "zip_s": 3.299504280090332
+    },
+    {
+     "file": "entire-f509303d3b318fe5.jsonl",
+     "start_token": 0,
+     "bytes": 3155,
+     "tokens": 1016,
+     "size": 539,
+     "zip_s": 3.3676273822784424
+    },
+    {
+     "file": "entire-f509303d3b318fe5.jsonl",
+     "start_token": 382462,
+     "bytes": 3578,
+     "tokens": 1016,
+     "size": 740,
+     "zip_s": 3.3176209926605225
+    }
+   ],
+   "bytes": 34083,
+   "ratio": 5.811253196930946,
+   "zip_s_per_GB": 1178474.215263688,
+   "unzip_s_per_GB": 971158.7653444316,
+   "tok_per_s": 303.5450364611118,
+   "roundtrip": true
+  }
+ }
+}

@@ -191,8 +191,8 @@ def calibrate(model, dev, eos, prefix="qwen3"):
         PS.DOMAINS = {k: (r.replace("qwen3", prefix, 1), srcs) for k, (r, srcs) in PS.DOMAINS.items()}
     L = len(model.layers)
     z = lambda *s: torch.zeros(*s, device=dev)  # noqa: E731
-    STATE["stats"] = [dict(k=z(()), q=z(()), kc=z(()), qc=z(()), v=z(model.layers[0].nkv, model.layers[0].hd),
-                           k4err=[0.0] * len(SEXP), **{key + "max": z(()) for key in SKEYS}, **{key + "err": [0.0] * len(SEXP) for key in SKEYS}) for _ in range(L)]
+    STATE["stats"] = [dict(k=z(()), q=z(()), kc=z(()), qc=z(()), v=z(model.layers[i].nkv, model.layers[i].hd),
+                           k4err=[0.0] * len(SEXP), **{key + "max": z(()) for key in SKEYS}, **{key + "err": [0.0] * len(SEXP) for key in SKEYS}) for i in range(L)]  # v: per-layer KV heads
     STATE["lmax"] = []
     STATE["calib"], ntok = True, 0
     with torch.no_grad():

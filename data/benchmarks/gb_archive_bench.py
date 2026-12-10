@@ -15,8 +15,8 @@ from ilogs.engine_coder import EngineCoder  # noqa: E402
 MARKER = 151669  # splice marker id (ilogs/finetune SPLICE=B): the first embedding row with no tokenizer entry
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 gset, mb = args[0], float(args[1])
-def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies of L+][/m0: no vocabulary mask][/mk: splice marker]
-    q = a.split("/"); thr, mask, kl, mk = None, True, None, None
+def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies of L+][/m0: no vocabulary mask][/mk: splice marker][/gN: v16 gains on N MB]
+    q = a.split("/"); thr, mask, kl, mk, g = None, True, None, None, None
     for t in q[2:]:
         if t == "m0":
             mask = False
@@ -24,24 +24,33 @@ def _arm(a):  # m_far/m_near[/N or bN: select by bits][/kL: always keep copies o
             mk = MARKER
         elif t.startswith("k"):
             kl = int(t[1:])
+        elif t.startswith("g"):
+            g = int(t[1:])
         else:
             thr = int(t.lstrip("b"))
-    return int(q[0]), int(q[1]), thr, mask, kl, mk
+    return int(q[0]), int(q[1]), thr, mask, kl, mk, g
 
 
 if any("/" in a for a in args[2:]):
     arms = [_arm(a) for a in args[2:]]
 else:  # older form: m_far m_near pairs
-    arms = [(int(args[k]), int(args[k + 1]), None, True, None, None) for k in range(2, len(args), 2)]
-arms = arms or [(64, 192, None, True, None, None)]
+    arms = [(int(args[k]), int(args[k + 1]), None, True, None, None, None) for k in range(2, len(args), 2)]
+arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
 VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac")}  # the version's mask rule
+VGAINS = V.get("archive", {}).get("gains")  # v16: the version's per-archive gains (an arm's /gN overrides the sample size)
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)
 _t0 = time.time()
 c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"int_model": os.environ["GB_INT"]} if os.environ.get("GB_INT") else {}),
-                                                              **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {})))
+                                                              **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {}),
+                                                              **({"kv_gb": float(os.environ["GB_KVGB"])} if os.environ.get("GB_KVGB") else {}),
+                                                              **({"spec": int(os.environ["GB_SPEC"])} if os.environ.get("GB_SPEC") else {}),
+                                                              **({"draft_head": os.environ["GB_DHEAD"]} if os.environ.get("GB_DHEAD") else {})))
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
+XTUNE = None
+if os.environ.get("GB_GSPLIT") == "1":  # v16 out-of-sample: gains tuned on the first half of the files, every arm on the second half
+    XTUNE, x = x[0::2], x[1::2]  # alternate files: tune and test halves share sources, as a sample spread over one chunk
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 LOAD_S = time.time() - _t0  # model load + int file + first graphs: paid once per process, i.e. once per GB archive
@@ -58,7 +67,7 @@ out = ROOT / "data/benchmarks/results/v15_gb"; out.mkdir(parents=True, exist_ok=
 
 
 def emit(r):
-    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), load_s=round(LOAD_S, 2), job=os.environ.get("SLURM_JOB_ID"), segment=c.segment if hasattr(c, "segment") else None)
+    r.update(set=gset, mb=mb, version=VER, bytes=nb, inputs=len(x), load_s=round(LOAD_S, 2), slots=c.slots, kv_gb=os.environ.get("GB_KVGB"), job=os.environ.get("SLURM_JOB_ID"), segment=c.segment if hasattr(c, "segment") else None)
     if os.environ.get("GB_TAG"):  # another model (GB_MODEL / GB_INT): its arms are named "<arm> [<tag>]"
         r["arm"] = f"{r['arm']} [{os.environ['GB_TAG']}]"; r["model"] = os.environ.get("GB_MODEL")
     print(json.dumps(r), flush=True)
@@ -80,13 +89,19 @@ if "--no-base" not in sys.argv:
     if FIT:
         r["quarter"] = quarter(c.compress_many, c.decompress_many)
     emit(r)
-for mf, mn, thr, mask, kl, mk in arms:
-    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM); torch.cuda.synchronize(); z = time.time() - t
+for mf, mn, thr, mask, kl, mk, g in arms:
+    if g == 0:  # /g0: no gains even under a version that has them (the same-job reference)
+        GA = {}
+    elif g:  # /gN: gains on an N MB sample (the version's other gain settings, e.g. lr, kept)
+        GA = dict(gains=dict(VGAINS or {}, sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", (VGAINS or {}).get("epochs", 1))), sample_texts=XTUNE))
+    else:
+        GA = dict(gains=dict(VGAINS, sample_texts=XTUNE)) if VGAINS and mask else {}  # /m0 arms: neither mask nor gains
+    torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs")}  # unzip side
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask"), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
-              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
-              **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM),
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
+              **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA),
                                      lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))

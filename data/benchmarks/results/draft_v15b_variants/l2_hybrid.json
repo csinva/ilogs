@@ -1,0 +1,450 @@
+{
+ "doc": "Hybrid drafters for speculative unzip of v15b GB streams: n-gram x the v15b draft head (no training, CPU simulation).\n\nInputs (GPU stage, ilogs/finetune/draft_eval_v15b.py --dump --heldout-only, reports/slurm_scripts/il02_draft_eval.sbatch):\n/data20/chandan.singh/runs/draft_hybrid/<set>_<S>.npz for set in agent / syslog, S in 16K / 32K: the eval subset (first\n128 x 8192 / S segments of the GB stream, test half of the alternate-file split), the head reading the INT engine's hidden\nstate (int residual through the float final norm): ok[j, p] = depth-(j+1) draft of the chain at stream position p equals\nthe true token (the chain's earlier drafts being the true tokens), conf[j, p] = the head's top-1 probability there,\ntrunk_ok[p] = int v15b argmax == true token.\n\nStepping (as draft_ceiling.py): all segments of a set decode in lockstep, one shared n-gram table; a step at coded index i\ndrafts D - 1 tokens if a hole precedes i (marker row), never a token at or past the next hole; tokens/step = accepted + 1.\nThe head's chain for the step at coded i starts at stream position s(i) - 1 (s = stream index of the coded token), so its\ndepth-j draft is ok[j - 1, s(i) - 1]; it never knows the n-gram's choice, but while drafts are accepted they equal the true\ntokens, so per-depth mixing is exact.\n\nDrafters (per step):\n  ngram     GpuDrafter rule: orders 32/16/8/4/2/1 longest first, most recent occurrence in any segment's decoded tokens,\n            draft = the D tokens after it (cut at that segment's decoded length)\n  head      the head's greedy chain;   oracle  the int trunk's own argmax chain (ceiling)\n  a<k>      n-gram if its matched order >= k (k = 4, 8, 16), else the head\n  b<k>      per depth j: the n-gram's next token for the window ending at i + j (re-looked up with the accepted drafts\n            appended) if it matches with order >= k and has a continuation, else the head's depth-j token\n  c<t>      head if its depth-1 top-1 probability >= t (t = 0.5, 0.7, 0.9), else n-gram\nTwo n-gram tables:\n  exact     collision-free dict (draft_ceiling.py)\n  gpu       collision-faithful copy of ilogs/gpu_draft.py: one direct-mapped table of 2^20 slots per order (ILOGS_DRAFT_TBITS),\n            key = polynomial hash (x 1000003 + token + 1, int64 wrap, 0 -> 1), slot = draft.c mix() of the key & mask, a new\n            window overwrites the slot (eviction), a lookup hits only if the stored 64-bit key equals the window's key.\n            (Not modelled: concurrent insert / lookup races inside one GPU step.)\nAlso: the n-gram's longest matched order (teacher-forced, one token per step) at positions where the head's depth-1 draft is\nwrong, with the n-gram's accuracy per order; and n-gram-only tokens/step on the FULL test streams (task 1's npz) for both\ntables, where the table load is the engine's (thousands of windows per slot at 2^20).\n",
+ "full_ngram": {},
+ "orders": {
+  "agent_16384": {
+   "exact": {
+    "dist": {
+     "0": 0.0344,
+     "1": 0.2412,
+     "2": 0.3922,
+     "4": 0.1827,
+     "8": 0.0813,
+     "16": 0.0429,
+     "32": 0.0252
+    },
+    "head_wrong_share": 0.4637,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0677,
+     "2": 0.1409,
+     "4": 0.3473,
+     "8": 0.6035,
+     "16": 0.7435,
+     "32": 0.7806
+    },
+    "ngram_right_head_wrong": 0.1093
+   },
+   "gpu": {
+    "dist": {
+     "0": 0.0352,
+     "1": 0.25,
+     "2": 0.3981,
+     "4": 0.1769,
+     "8": 0.0776,
+     "16": 0.0398,
+     "32": 0.0224
+    },
+    "head_wrong_share": 0.4637,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0678,
+     "2": 0.1432,
+     "4": 0.3528,
+     "8": 0.6046,
+     "16": 0.7376,
+     "32": 0.7763
+    },
+    "ngram_right_head_wrong": 0.1067
+   }
+  },
+  "agent_32768": {
+   "exact": {
+    "dist": {
+     "0": 0.0345,
+     "1": 0.242,
+     "2": 0.3926,
+     "4": 0.1817,
+     "8": 0.0802,
+     "16": 0.0425,
+     "32": 0.0264
+    },
+    "head_wrong_share": 0.4596,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0696,
+     "2": 0.1425,
+     "4": 0.344,
+     "8": 0.5983,
+     "16": 0.7419,
+     "32": 0.7875
+    },
+    "ngram_right_head_wrong": 0.1083
+   },
+   "gpu": {
+    "dist": {
+     "0": 0.0352,
+     "1": 0.2505,
+     "2": 0.3969,
+     "4": 0.176,
+     "8": 0.077,
+     "16": 0.0401,
+     "32": 0.0243
+    },
+    "head_wrong_share": 0.4596,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0697,
+     "2": 0.1443,
+     "4": 0.3486,
+     "8": 0.5989,
+     "16": 0.7378,
+     "32": 0.787
+    },
+    "ngram_right_head_wrong": 0.1061
+   }
+  },
+  "syslog_16384": {
+   "exact": {
+    "dist": {
+     "0": 0.0258,
+     "1": 0.0864,
+     "2": 0.2191,
+     "4": 0.2639,
+     "8": 0.1448,
+     "16": 0.1597,
+     "32": 0.1004
+    },
+    "head_wrong_share": 0.2291,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0706,
+     "2": 0.1296,
+     "4": 0.2089,
+     "8": 0.6436,
+     "16": 0.6205,
+     "32": 0.693
+    },
+    "ngram_right_head_wrong": 0.0805
+   },
+   "gpu": {
+    "dist": {
+     "0": 0.0259,
+     "1": 0.0868,
+     "2": 0.2256,
+     "4": 0.2605,
+     "8": 0.1488,
+     "16": 0.1596,
+     "32": 0.0928
+    },
+    "head_wrong_share": 0.2291,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0707,
+     "2": 0.1295,
+     "4": 0.2157,
+     "8": 0.6456,
+     "16": 0.62,
+     "32": 0.6862
+    },
+    "ngram_right_head_wrong": 0.0802
+   }
+  },
+  "syslog_32768": {
+   "exact": {
+    "dist": {
+     "0": 0.0266,
+     "1": 0.089,
+     "2": 0.2136,
+     "4": 0.2545,
+     "8": 0.1412,
+     "16": 0.1594,
+     "32": 0.1158
+    },
+    "head_wrong_share": 0.2187,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0697,
+     "2": 0.1267,
+     "4": 0.2138,
+     "8": 0.6511,
+     "16": 0.6216,
+     "32": 0.711
+    },
+    "ngram_right_head_wrong": 0.0789
+   },
+   "gpu": {
+    "dist": {
+     "0": 0.0267,
+     "1": 0.0894,
+     "2": 0.2192,
+     "4": 0.2512,
+     "8": 0.1444,
+     "16": 0.159,
+     "32": 0.11
+    },
+    "head_wrong_share": 0.2187,
+    "ngram_acc": {
+     "0": null,
+     "1": 0.0697,
+     "2": 0.1263,
+     "4": 0.2196,
+     "8": 0.6526,
+     "16": 0.6207,
+     "32": 0.707
+    },
+    "ngram_right_head_wrong": 0.0787
+   }
+  }
+ },
+ "rank": {
+  "agent_16384": {
+   "5": [
+    "oracle",
+    "a4/exact",
+    "a4/gpu",
+    "a8/exact",
+    "a8/gpu",
+    "head",
+    "ngram/exact",
+    "ngram/gpu"
+   ],
+   "7": [
+    "oracle",
+    "a4/exact",
+    "a4/gpu",
+    "a8/exact",
+    "a8/gpu",
+    "head",
+    "ngram/exact",
+    "ngram/gpu"
+   ]
+  },
+  "agent_32768": {
+   "5": [
+    "oracle",
+    "a4/exact",
+    "a4/gpu",
+    "a8/exact",
+    "a8/gpu",
+    "head",
+    "ngram/exact",
+    "ngram/gpu"
+   ],
+   "7": [
+    "oracle",
+    "a4/exact",
+    "a4/gpu",
+    "a8/exact",
+    "a8/gpu",
+    "head",
+    "ngram/exact",
+    "ngram/gpu"
+   ]
+  },
+  "syslog_16384": {
+   "5": [
+    "oracle",
+    "a8/exact",
+    "a8/gpu",
+    "a4/gpu",
+    "a4/exact",
+    "head",
+    "ngram/exact",
+    "ngram/gpu"
+   ],
+   "7": [
+    "oracle",
+    "a8/exact",
+    "a8/gpu",
+    "a4/gpu",
+    "a4/exact",
+    "head",
+    "ngram/gpu",
+    "ngram/exact"
+   ]
+  },
+  "syslog_32768": {
+   "5": [
+    "oracle",
+    "a8/exact",
+    "a8/gpu",
+    "a4/gpu",
+    "a4/exact",
+    "head",
+    "ngram/exact",
+    "ngram/gpu"
+   ],
+   "7": [
+    "oracle",
+    "a8/exact",
+    "a8/gpu",
+    "a4/gpu",
+    "a4/exact",
+    "head",
+    "ngram/gpu",
+    "ngram/exact"
+   ]
+  }
+ },
+ "subset": {
+  "agent_16384": {
+   "a4/exact": {
+    "3": 1.9371,
+    "5": 2.0927,
+    "7": 2.1703
+   },
+   "a4/gpu": {
+    "3": 1.9335,
+    "5": 2.0884,
+    "7": 2.1656
+   },
+   "a8/exact": {
+    "3": 1.9205,
+    "5": 2.0583,
+    "7": 2.1266
+   },
+   "a8/gpu": {
+    "3": 1.9172,
+    "5": 2.0544,
+    "7": 2.1223
+   },
+   "head": {
+    "3": 1.8487,
+    "5": 1.9559,
+    "7": 2.0042
+   },
+   "ngram/exact": {
+    "3": 1.7089,
+    "5": 1.8243,
+    "7": 1.8774
+   },
+   "ngram/gpu": {
+    "3": 1.7023,
+    "5": 1.8168,
+    "7": 1.8698
+   },
+   "oracle": {
+    "3": 2.3638,
+    "5": 2.6909,
+    "7": 2.8667
+   }
+  },
+  "agent_32768": {
+   "a4/exact": {
+    "3": 1.9484,
+    "5": 2.105,
+    "7": 2.1841
+   },
+   "a4/gpu": {
+    "3": 1.9458,
+    "5": 2.1017,
+    "7": 2.1807
+   },
+   "a8/exact": {
+    "3": 1.9321,
+    "5": 2.0721,
+    "7": 2.1418
+   },
+   "a8/gpu": {
+    "3": 1.9293,
+    "5": 2.069,
+    "7": 2.1383
+   },
+   "head": {
+    "3": 1.8595,
+    "5": 1.9688,
+    "7": 2.0179
+   },
+   "ngram/exact": {
+    "3": 1.7235,
+    "5": 1.8421,
+    "7": 1.8967
+   },
+   "ngram/gpu": {
+    "3": 1.718,
+    "5": 1.8357,
+    "7": 1.8904
+   },
+   "oracle": {
+    "3": 2.4022,
+    "5": 2.7511,
+    "7": 2.9404
+   }
+  },
+  "syslog_16384": {
+   "a4/exact": {
+    "3": 2.5536,
+    "5": 3.0712,
+    "7": 3.3671
+   },
+   "a4/gpu": {
+    "3": 2.5575,
+    "5": 3.0768,
+    "7": 3.3752
+   },
+   "a8/exact": {
+    "3": 2.6503,
+    "5": 3.2119,
+    "7": 3.548
+   },
+   "a8/gpu": {
+    "3": 2.6488,
+    "5": 3.2093,
+    "7": 3.546
+   },
+   "head": {
+    "3": 2.5522,
+    "5": 2.999,
+    "7": 3.305
+   },
+   "ngram/exact": {
+    "3": 2.4632,
+    "5": 2.9373,
+    "7": 3.2061
+   },
+   "ngram/gpu": {
+    "3": 2.4621,
+    "5": 2.9358,
+    "7": 3.2063
+   },
+   "oracle": {
+    "3": 2.8862,
+    "5": 3.6196,
+    "7": 4.1431
+   }
+  },
+  "syslog_32768": {
+   "a4/exact": {
+    "3": 2.6311,
+    "5": 3.2005,
+    "7": 3.5354
+   },
+   "a4/gpu": {
+    "3": 2.6344,
+    "5": 3.206,
+    "7": 3.5447
+   },
+   "a8/exact": {
+    "3": 2.7253,
+    "5": 3.3397,
+    "7": 3.7161
+   },
+   "a8/gpu": {
+    "3": 2.7244,
+    "5": 3.3388,
+    "7": 3.7155
+   },
+   "head": {
+    "3": 2.6047,
+    "5": 3.0789,
+    "7": 3.4055
+   },
+   "ngram/exact": {
+    "3": 2.5353,
+    "5": 3.0568,
+    "7": 3.3615
+   },
+   "ngram/gpu": {
+    "3": 2.5344,
+    "5": 3.0567,
+    "7": 3.3622
+   },
+   "oracle": {
+    "3": 2.9671,
+    "5": 3.7667,
+    "7": 4.3495
+   }
+  }
+ }
+}
