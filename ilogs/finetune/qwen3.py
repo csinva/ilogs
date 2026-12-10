@@ -516,14 +516,15 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     if config.get("ilogs_window"):  # local/global hybrid: every layer but the global ones is windowed
         set_window(m, [g for g in config["ilogs_window"]["global_base_layers"] if g in config["base_layers"]])  # keep= may drop a global layer
     elif config.get("ilogs_windows"):  # per-layer windows (set_layer_windows): one entry per stored layer, 0 = global
-        ws = [int(w) for w in config["ilogs_windows"]]
-        assert len(ws) == len(m.layers), "ilogs_windows with keep= is not supported"
+        ws = [int(config["ilogs_windows"][i]) for i in keep]  # keep= (layer drop): the kept layers' own windows
         from .kernels import WINDOW
         set_window(m, [b for b, w in zip(config["base_layers"], ws) if not w])
         set_layer_windows(m, {i: w for i, w in enumerate(ws) if w and w != WINDOW})
-    if config.get("ilogs_kv_share"):  # cross-layer KV sharing {reader: source} (stored layer indices)
-        assert len(keep) == len(orig), "ilogs_kv_share with keep= is not supported"
-        set_kv_share(m, config["ilogs_kv_share"])
+    if config.get("ilogs_kv_share"):  # cross-layer KV sharing {reader: source} (stored layer indices; keep= renumbers them)
+        pos = {k: j for j, k in enumerate(keep)}
+        sh = {int(r): int(s_) for r, s_ in config["ilogs_kv_share"].items()}
+        assert all(r not in pos or s_ in pos for r, s_ in sh.items()), "keep= drops a KV-share source whose reader stays"
+        set_kv_share(m, {pos[r]: pos[s_] for r, s_ in sh.items() if r in pos})
     m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
     m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)

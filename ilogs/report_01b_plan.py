@@ -95,7 +95,8 @@ the points below are the ones that matter day to day.</p>
 
 <h3 id=sec-0-1>0.1 State</h3>
 <ul>
-<li><b>Current best version:</b> <code>ilogs-gpu-v16.6</code> (global layers 1 and 8 windowed at 4,096: unzip 5-9% faster than v16.5, which windowed them at 8,192, up to 16% faster than v16.4; v16.4 added 512-token lower windows to v16.3:) (<code>ilogs/versions.py</code>): the 20-layer integer model
+<li><b>Per GB on Table 1&rsquo;s text (2026-12-10, <a href="01_runs.html#fig-2a">Fig. 2a</a>):</b> v16.7-s16k zips in about 39 min and unzips in about 2.3 h at ratio 12.5, against 54 min and 4.9 h at 12.8 for v16.3: 2.1x faster unzip, 1.4x faster zip, -2.5% ratio. Next: an 18-layer heal (layers 3 and 16 dropped, about 10% less compute per token) and a longer consolidation heal to win back ratio.</li>
+<li><b>Current best version:</b> <code>ilogs-gpu-v16.7</code> (v18wc: global layers 1 and 8 windowed at 2,048 and the lower 8 windowed layers at 256: unzip 6-10% faster than v16.6 for -0.6 to -0.7% ratio; v16.6 windowed layers 1 and 8 at 4,096, v16.5 at 8,192; v16.4 added 512-token lower windows to v16.3:) (<code>ilogs/versions.py</code>): the 20-layer integer model
 ilogs-int-v3 healed with splice holes and a trained marker (v15.3&rsquo;s model), its GB archive (<code>ilogs/gb_archive.py</code>:
 copies over the whole chunk, vocabulary bitmap, splice markers; one header per GB), 32,768-token segments, and norm gains tuned
 per archive (<code>ilogs/finetune/archive_gains.py</code>, lr 1.2e-2 on a 16 MB strided sample, stored in the header). Every
@@ -135,6 +136,10 @@ heads training).</li>
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
 <code>ListAgents</code>; socket paths change when a session restarts). Each owns its paths and commits only them.</p>
+<p><b>2026-12-10 00:30 ET:</b> ilogs-finetune and ilogs-mac ended (machine restart). Their running chains continue: the Mac's
+<code>~/ilogs-xplat/intv3/t96.sh</code> decodes v18w2q at 16K with 192 slots. Until they are restarted, ilogs-main runs their next
+steps through background agents (layer-drop ranking on v18wc, see <a href="#sec-0-2">Sec. 0.2</a>) and collects Mac logs into
+<code>xplat/mac_per_gb.py</code> itself. A restarted session should read Sec. 0 and <code>git log</code> first.</p>
 <table id=tab-sessions><caption><b>Sessions.</b> Who does what.</caption>
 <thead><tr><th>session</th><th>owns</th><th>where</th></tr></thead><tbody>
 <tr><td>ilogs-main (this report)</td><td>the engine (<code>ilogs/engine_*.py</code>), GB archive, coder, versions, benchmarks, reports 00, 01, 01b</td><td>this checkout, job names il01-/il01b-</td></tr>
