@@ -1105,7 +1105,9 @@ capped at about 3 ms of a 25 ms step and is parked.</p>
 <p>Shorter segments and smaller models then did most of the work (<a href=#tab-25>Table 25</a>, all exact). The 18-layer
 ilogs-gpu-v16.8-l18 (v18wd_long: lower windows 256 / 1,024, layers 1 and 7 at 2,048, two full layers) in 8K segments decodes in
 7.87 h/GB at B = 192, 7.42 at B = 288 and 7.35 at B = 384 (the gain flattens above about 288), and in 4K segments in 6.01 h/GB at
-B = 384 for 8.5% less ratio (21.60 against 23.60): 2.6 times faster than v16.5 at 16K. The engine now reads hidden size, query
+B = 384 and 5.88 at B = 512 (B = 768 runs out of memory) for 8.5% less ratio (21.60 against 23.60): 2.7 times faster than v16.5
+at 16K. The 14-layer models are faster still once their archives were re-zipped on the fixed H100 engine (below):
+ilogs-gpu-v17.0-l14-s4k in 4.90 h/GB (11,229 tokens/s, ratio 19.86) and ilogs-gpu-v17.1-s4k in 5.25 (ratio 20.54), at B = 384. The engine now reads hidden size, query
 heads, key / value heads and the MLP width of each layer from the weights (Metal libraries compiled per shape; the source for
 today's shape is token for token unchanged); a synthetic hidden-768 file equals its spec vector on the Mac in seven kernel
 settings. Block-scaled MLP activations (int-v3 meta <code>d_block</code> = 128: one power-of-two exponent per row and 128-column
