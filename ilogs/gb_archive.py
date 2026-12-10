@@ -248,10 +248,14 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     st.update(coder.stats)
     head = MAGIC + coder.fp
     out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
+    body_bytes = []
     for n, b in zip(counts.tolist(), bodies):
         if b[:12] != head:
             raise RuntimeError("unexpected single-input container head")
-        out += _varint(n) + _varint(len(b) - 12) + b[12:]
+        piece = _varint(n) + _varint(len(b) - 12) + b[12:]
+        out += piece; body_bytes.append(len(piece))
+    st.update(hdr_bytes=hdr_bytes, body_bytes=body_bytes, in_bytes=[len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts])
     st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
               present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb),
               markers=int(sum(map(len, mk))) if mk is not None else None)

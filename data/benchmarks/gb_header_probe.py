@@ -52,6 +52,19 @@ def _heldout(sub):
         yield f.read_bytes()
 
 
+PAIRLOGS = "/data20/chandan.singh/data/pairlogs/sessions"
+AGENT_SETS = {f"{p}_{k}": v for p in ("t1", "rate") for k, v in (("opencode", "OpenCode"), ("claudecode", "Claude Code"), ("codex", "Codex"))}
+
+
+def _agent_of(name):
+    """the session's agent (first JSONL line of the PairLogs conversion: {"type": "session", "agent": ...})"""
+    import json as _j
+    from pathlib import Path as _P
+    f = _P(PAIRLOGS) / (_P(name).stem + ".jsonl")
+    with open(f) as h:
+        return _j.loads(h.readline()).get("agent")
+
+
 def docs(name, LIMIT):
     n = 0
     if name in ("rate_enwik8", "rate_pairlogs"):  # big enough to keep every slot busy: the steady rates behind per-GB estimates
@@ -65,6 +78,21 @@ def docs(name, LIMIT):
         else:  # all PairLogs sessions (OpenCode, Claude Code, Codex), one input each
             chunks = [f.read_bytes() for f in sorted(_P("/data20/chandan.singh/data/pairlogs/sessions").glob("*.jsonl"))]
         for raw in chunks:
+            x = minify_exact(raw)[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name in AGENT_SETS:  # one agent of PairLogs: t1_<agent> = its PairLogsLong 1 MB files (Table 1); rate_<agent> = all its sessions
+        agent = AGENT_SETS[name]
+        if name.startswith("t1_"):
+            from long_bench import inputs
+            raws = [v for k, v in inputs("pairlogs", "1m").items() if _agent_of(k) == agent]
+        else:
+            from pathlib import Path as _P
+            raws = (f.read_bytes() for f in sorted(_P(PAIRLOGS).glob("*.jsonl")) if _agent_of(f.name) == agent)
+        for raw in raws:
             x = minify_exact(raw)[0]
             yield x
             n += len(x)
