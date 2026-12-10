@@ -123,6 +123,14 @@ SITES = ("x1", "x2", "a", "d")
 D_BLOCK, E_CAP = 128, 20  # d=b128 (meta d_block): block of the MLP width per int8 step of D8; h saturated to +-127 << E_CAP first
 
 
+
+def win_map():
+    """ILOGS_WIN_MAP="1024:256,2048:512": replace each layer window W by the mapped one (speed probes; same model weights, so
+    the bits are the unhealed model's). Empty: off."""
+    import os
+    v = os.environ.get("ILOGS_WIN_MAP", "")
+    return {int(a): int(b) for a, b in (x.split(":") for x in v.split(",") if x)} if v else {}
+
 class IntV3(IntV2):
     def __init__(self, path, device="cpu"):
         from safetensors import safe_open
@@ -157,6 +165,9 @@ class IntV3(IntV2):
         ws = self.meta.get("windows")  # per-layer windows (config "ilogs_windows": W per layer, 0 = global; qwen3.set_layer_windows)
         if ws:
             self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
+        wm = win_map()
+        if wm:  # speed probes only (ILOGS_WIN_MAP): another window per layer than the model was healed with
+            self.win = [(wm.get(w[0], w[0]), w[1]) if w else None for w in self.win]
 
     def down_block(self, lin, h):
         """d_block path: hh = clamp(h, +-127 << E_CAP), per (row, block j of D_BLOCK channels) e = max(bitlen(block absmax) - 7, 0)

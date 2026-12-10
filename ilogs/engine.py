@@ -536,6 +536,13 @@ def layer_windows(cfg, windows=None, nsink=4):
     """(per-layer window list, sinks): 0 = global layer, W = sliding window of W keys incl. the query plus nsink sinks.
     From windows if given, else the checkpoint's config.json: "ilogs_window" {window, sinks, windowed_layers} (written by
     ilogs/finetune/train.py --window-global) or "ilogs_windows" (a list per layer); else all global."""
+    w, ns = _layer_windows(cfg, windows, nsink)
+    from .finetune.intv3_ref import win_map
+    wm = win_map()  # ILOGS_WIN_MAP speed probe (the same mapping as IntV3.win)
+    return ([wm.get(x, x) if x else x for x in w] if wm else w), ns
+
+
+def _layer_windows(cfg, windows=None, nsink=4):
     L = cfg["num_hidden_layers"]
     if windows is not None:
         return [int(x) for x in windows], nsink
