@@ -88,6 +88,32 @@ def select_by_bits(copies, bits, thr, keep_len=None):
     return copies[sel]
 
 
+def _vocab_enc(present):
+    """the archive's vocabulary record: the smallest of the bitmap (flag bits 16, 32 clear), the list of kept ids (16) or the
+    list of removed ids (16 | 32); a list is gaps between increasing ids as varints. All three are LZ-compressed."""
+    bm = dedup_mod._lz(np.packbits(present).tobytes())
+    best, fl = bm, 0
+    for rm in (False, True):
+        ids = np.nonzero(~present if rm else present)[0]
+        gaps = np.diff(np.concatenate([[-1], ids])) - 1
+        lb = dedup_mod._lz(b"".join(_varint(int(g)) for g in gaps))
+        if len(lb) < len(best):
+            best, fl = lb, 16 | 32 * int(rm)
+    return best, fl
+
+
+def _vocab_dec(blob, fl, V):
+    raw = dedup_mod._unlz(blob)
+    if not fl & 16:
+        return np.unpackbits(np.frombuffer(raw, dtype=np.uint8))[:V].astype(bool)
+    ids, pos, prev = [], 0, -1
+    while pos < len(raw):
+        g, pos = _read_varint(raw, pos)
+        prev += g + 1; ids.append(prev)
+    m = np.zeros(V, dtype=bool); m[np.asarray(ids, dtype=np.int64)] = True
+    return ~m if fl & 32 else m
+
+
 def _set_mask(coder, present, pack=False):
     """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active.
     pack (v17.5, header flag 8): a packed vocabulary instead (head, CDF and decode over the present ids only)."""
@@ -234,7 +260,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
     if present is not None and not pack and present.sum() > vfrac * len(present):
         present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
-    mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
+    mb, vfl = _vocab_enc(present) if present is not None else (b"", 0)
     mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup
     coder.dedup = 0
@@ -252,7 +278,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         _set_gains(coder.eng, gd, -1)
     st.update(coder.stats)
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
     body_bytes = []
     for n, b in zip(counts.tolist(), bodies):
@@ -274,13 +300,13 @@ def decompress_archive(coder, blob):
     pos = 13
     present, marker = None, None
     fl = blob[pos]; pos += 1
-    if fl & ~15:
+    if fl & ~63:
         raise ValueError(f"unknown GB archive flags {fl}")
     if fl & 8 and not fl & 1:
         raise ValueError("packed vocabulary without a bitmap")
     if fl & 1:
         L, pos = _read_varint(blob, pos)
-        present = np.unpackbits(np.frombuffer(dedup_mod._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:coder.eng.V].astype(bool)
+        present = _vocab_dec(bytes(blob[pos:pos + L]), fl, coder.eng.V)
         pos += L
     if fl & 2:  # splice marker id
         marker, pos = _read_varint(blob, pos)
