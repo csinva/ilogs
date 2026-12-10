@@ -134,20 +134,20 @@ reduction (h768: +21% / +10% bits after a 500-step heal, flat; a full fine-tune 
 </ul>
 
 <h3 id=sec-0-2>0.2 Plan to 25-30 min unzip per GB</h3>
-<p><b>Arithmetic (13:50 ET).</b> The fastest measured point is v17.0-l14-s4k at 1.17 h unzip and 23.5 min zip per GB (ratio
+<p><b>Arithmetic (12:10 ET).</b> The fastest measured point is v17.0-l14-s4k at 1.17 h unzip and 23.5 min zip per GB (ratio
 10.73), 4.2x faster unzip than v16.3. Gating (+9% at 4K) and the CPU drafter (+3%) apply on top, so about 1.05 h. v21l12 (12 layers)
 would give about -13%, to about 55 min. That leaves 2x to 25-30 min, which no lever in hand delivers: the width, two-level head and
 group model all failed. Remaining candidates are 10 layers (if 12 holds ratio), 2K segments (-15%, ratio -4.5%) and engine work on
 attention at short segments.</p>
 <style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){{text-align:left}} #tab-0-ladder td:nth-child(n+3){{white-space:nowrap}}</style>
 <table id=tab-0-plan><caption><b>Table 0b.</b> Levers toward 25-30 min, with owner, state and expected effect on unzip per GB (estimated from the profile unless a job is named).</caption>
-<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-10 13:50 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
+<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-10 12:10 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
 <tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k (14 layers) done: v17.0-l14 (<a href="#tab-0-ladder">Table 0</a>); v20l14 (14 layers from l14a, 8K windows, static n, block d) healing: +3.6 to +3.8% agent bits vs v18wd_long at 2.5K steps, already better than v19l14_8k</td><td>finetune</td><td>v20l14 packaged about 14:30 ET; v21l12 (12 layers from v20l14) heals next, about 3 node-h</td><td>v20l14 at 4K: about 65-68K tokens/s (v17.0-l14 4K: 71K at -0.5% ratio less)</td><td>cut v17.1 (v20l14, 4K and 8K) and v17.2 (v21l12) as they land</td></tr>
 <tr><td>2</td><td><b>Shorter segments</b> (4K, 2K)</td><td>main</td><td>measured for every model (<a href="#tab-0-ladder">Table 0</a>)</td><td>8K to 4K: unzip -17 to -18%, ratio -4.5%</td><td>4K is the default segment of the fast line</td></tr>
 <tr><td>3</td><td><b>Speculation gating</b> (<code>gate_k</code>): a global budget of R + K verified rows per step, given to the drafts with the highest calibrated P(accept)</td><td>main</td><td>done: steady unzip +6.5% at 8K, +9% at 4K (jobs 2669813, 2669892); same archive</td><td>-</td><td>on in every fast version (suffix -g)</td></tr>
 <tr><td>4</td><td><b>Speculation from the CPU</b> (user idea): CPU workers build context-hash draft tables (<code>ilogs/specx/cpu_draft.py</code>), looked up on the GPU, chosen per slot over the GPU chain</td><td>finetune prototype, ported by main (<code>cpu_draft</code> option)</td><td>+2.8% over gating at 8K (job 2669893), exact</td><td>-</td><td>default on in the next fast version; cut the 66K table rows copied per chunk</td></tr>
 <tr><td>5</td><td><b>Layer fusion</b>: fused gu + silu + block requant, down GEMM with per-128 K-block shifts (<code>dblock</code>)</td><td>main</td><td>done on v19b8: unzip +0.4%, zip GPU -4% (job 2669839); exact on CUDA, CPU, Metal</td><td>-</td><td>kept for the static-site models (v20l14 on)</td></tr>
-<tr><td>6</td><td><b>Zip prep</b>: tokenizer exactness check by NFC test instead of a full decode (2.5 s to 0.2 s per 64 MB)</td><td>main</td><td>A/B job 2669936</td><td>zip -2%</td><td>default if the archive sha is unchanged</td></tr>
+<tr><td>6</td><td><b>Zip prep</b>: tokenizer exactness check by NFC test instead of a full decode</td><td>main</td><td>done: tokenize 8.4 s to 7.0 s per 64 MB, same archive sha (job 2669936)</td><td>zip -1%</td><td>default (<code>ILOGS_TOK_CHECK=decode</code> for the old check)</td></tr>
 <tr><td>7</td><td><b>12 and 10 layers</b></td><td>finetune</td><td>v21l12 next; layer-drop probes running</td><td>unzip -12 to -15% per step down</td><td>stop when one step costs more than 4% ratio</td></tr>
 <tr class=sep><td colspan=6>Dropped (measured)</td></tr>
 <tr><td>-</td><td>Group model (01c Sec. 2.1): pooled, stale hidden, MTP local</td><td>finetune</td><td>closed, 3.4 node-h (<code>data/benchmarks/results/group/NOTE.md</code>)</td><td>bits 1.9-3.6x at B2-B16; bar was 1.05x at B2</td><td>needs joint pretraining</td></tr>

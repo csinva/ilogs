@@ -1092,6 +1092,19 @@ class VllmCoder:
         cuts.append(L)
         return [s[i:j] for i, j in zip(cuts, cuts[1:])]
 
+    @staticmethod
+    def _tok_roundtrips(fast, flat, enc):
+        """True iff decode(encode(piece)) == piece for every piece. For a tokenizer whose only lossy step is an NFC normalizer
+        (byte-level BPE pre-tokenizer and decoder: Qwen) that is exactly "every piece is NFC", which unicodedata checks in C
+        (0.1-0.3 s per 64 MB vs 2.5 s to decode; agreed with the decode check on all 2,005 test pieces, one failing on both).
+        ILOGS_TOK_CHECK=decode, or any other tokenizer: the full decode check."""
+        import unicodedata
+        nz = type(fast.normalizer).__name__ if fast.normalizer is not None else "None"
+        if (os.environ.get("ILOGS_TOK_CHECK", "nfc") == "nfc" and nz == "NFC" and type(fast.pre_tokenizer).__name__ == "ByteLevel"
+                and type(fast.decoder).__name__ == "ByteLevel"):
+            return all(unicodedata.is_normalized("NFC", q) for q in flat)
+        return fast.decode_batch(enc, skip_special_tokens=False) == flat
+
     def encode_texts(self, texts, chunk_chars=1 << 16):
         """encode_text for many texts at once on all cores (v13): ~64 KB pieces in one encode_batch / decode_batch."""
         fast = getattr(self.tok, "_tokenizer", None)
@@ -1100,11 +1113,11 @@ class VllmCoder:
         parts = [self._text_chunks(t, max(1, len(t) // chunk_chars)) for t in texts]
         flat = [c for p in parts for c in p]
         enc = [e.ids for e in fast.encode_batch(flat, add_special_tokens=False)]
-        if fast.decode_batch(enc, skip_special_tokens=False) != flat:
+        if not self._tok_roundtrips(fast, flat, enc):
             raise ValueError("text does not survive tokenization")
         out, k = [], 0
         for p in parts:
-            out.append([i for e in enc[k:k + len(p)] for i in e]); k += len(p)
+            out.append(list(itertools.chain.from_iterable(enc[k:k + len(p)]))); k += len(p)
         return out
 
     def _segments(self, tokens):
