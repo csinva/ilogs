@@ -1,0 +1,71 @@
+{
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v18wa/model.safetensors",
+ "int_sha256": "3da3e69a90de032fddf6168f29eaf9c268467105adcca41f81dd22a3e04d93db",
+ "float_model": "/data20/chandan.singh/runs/lp03_ft/v18wa_heal/merged",
+ "float_qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "docs_per_set": 3,
+ "segs_per_doc": 2,
+ "note": "float = the checkpoint's fa4 forward under set_qat(float_qat) (float softmax in the attention, float CE over the vocab tokens)",
+ "sets": {
+  "heldout_agent": {
+   "tokens": 32587,
+   "segments": 5,
+   "int_bits_per_token": 0.9761,
+   "qat_bits_per_token": 0.97645,
+   "float_bits_per_token": 0.97059,
+   "int_vs_qat_pct": -0.0365,
+   "int_vs_float_pct": 0.5669,
+   "seconds": 26
+  },
+  "heldout_syslog": {
+   "tokens": 20998,
+   "segments": 4,
+   "int_bits_per_token": 1.89427,
+   "qat_bits_per_token": 1.89315,
+   "float_bits_per_token": 1.89148,
+   "int_vs_qat_pct": 0.0589,
+   "int_vs_float_pct": 0.1471,
+   "seconds": 7
+  },
+  "heldout_code": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 2.07393,
+   "qat_bits_per_token": 2.07176,
+   "float_bits_per_token": 2.06164,
+   "int_vs_qat_pct": 0.1049,
+   "int_vs_float_pct": 0.5966,
+   "seconds": 19
+  },
+  "heldout_json": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.2952,
+   "qat_bits_per_token": 1.29411,
+   "float_bits_per_token": 1.29069,
+   "int_vs_qat_pct": 0.0844,
+   "int_vs_float_pct": 0.3497,
+   "seconds": 19
+  },
+  "fineweb_val": {
+   "tokens": 2523,
+   "segments": 3,
+   "int_bits_per_token": 4.3871,
+   "qat_bits_per_token": 4.38158,
+   "float_bits_per_token": 4.36613,
+   "int_vs_qat_pct": 0.1261,
+   "int_vs_float_pct": 0.4802,
+   "seconds": 1
+  },
+  "heldout_code2": {
+   "tokens": 49152,
+   "segments": 6,
+   "int_bits_per_token": 1.75762,
+   "qat_bits_per_token": 1.756,
+   "float_bits_per_token": 1.74697,
+   "int_vs_qat_pct": 0.0925,
+   "int_vs_float_pct": 0.6101,
+   "seconds": 19
+  }
+ }
+}
