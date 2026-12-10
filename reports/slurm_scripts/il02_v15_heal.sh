@@ -39,6 +39,7 @@
 # v18wc_long (2026-12-10): START=$R/v18wc_heal/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=22 '0,2,3,4,5,7,9,10:256;1,8:2048' STEPS=7500 MERGE_EVERY=2500 TIME=03:30:00
 # v18wd (layer drop, 2026-12-10): KEEP=0,1,2,4,...,15,17,18,19 (stored 3 and 16 out; train.py --keep-layers, qwen3.load(keep=) subsets ilogs_windows)
 #   START/TEACHER $R/v18wc_heal/merged SEED=23 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' (new stored indices) STEPS=5000 TIME=02:15:00
+# v18wd_long (2026-12-10): START=$R/v18wd_heal/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=24 (same LAYER_WINDOWS, no KEEP) STEPS=7500 TIME=03:30:00
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
