@@ -575,7 +575,8 @@ class IntV3Fast(IntV3):
         cols = torch.nonzero(torch.as_tensor(present[:self.V], device="cuda"))[:, 0].contiguous()
         inv = torch.zeros(self.V + 1, dtype=torch.int64, device="cuda")
         inv[cols] = torch.arange(cols.numel(), device="cuda")
-        self.pk = dict(P=int(cols.numel()), cols=cols, inv=inv, hw8=self.hw8.index_select(0, cols).contiguous(),
+        ok = torch.zeros(self.V + 1, dtype=torch.bool, device="cuda"); ok[cols] = True  # absent ids (drafts) get an empty interval
+        self.pk = dict(P=int(cols.numel()), cols=cols, inv=inv, ok=ok, hw8=self.hw8.index_select(0, cols).contiguous(),
                        hm32=self.hm32.index_select(0, cols).contiguous())
 
     def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG):

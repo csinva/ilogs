@@ -63,6 +63,15 @@ def _pk_in(t):
     return t if pk is None else pk["inv"][t.long().clamp(0, pk["inv"].numel() - 1)]
 
 
+def _pk_empty(tokens, lo, hi):
+    """v17.5: an absent id (a draft the archive never codes) gets the empty interval [lo, lo), so a draft is never accepted
+    in place of the present id at packed index 0"""
+    pk = getattr(_ENG[0], "pk", None)
+    if pk is None:
+        return lo, hi
+    return lo, torch.where(pk["ok"][tokens.long().clamp(0, pk["ok"].numel() - 1)], hi, lo)
+
+
 def _pk_out(t):
     """packed indices -> token ids"""
     pk = getattr(_ENG[0], "pk", None)
@@ -85,7 +94,7 @@ def bounds_int(lg, tokens, rows=256):
         t = _pk_in(tokens[a:a + rows]).long()[:, None]
         los.append(_q(P.gather(1, (t - 1).clamp(min=0)), t, k, Cs, Bq)[:, 0])
         his.append(_q(P.gather(1, t), t + 1, k, Cs, Bq)[:, 0])
-    return torch.cat(los), torch.cat(his)
+    return _pk_empty(tokens, torch.cat(los), torch.cat(his))
 
 
 def decode_int(lg, width, position):
@@ -188,7 +197,7 @@ def bounds_fused(lg, tokens):
     Pm1 = Pc.gather(1, (t // BLOCK)[:, None])[:, 0] + below
     lo = _q(Pm1[:, None], t[:, None], k, Cs, Bq)[:, 0]
     hi = _q((Pm1 + at)[:, None], t[:, None] + 1, k, Cs, Bq)[:, 0]
-    return lo, hi
+    return _pk_empty(tokens, lo, hi)
 
 
 def decode_fused(lg, width, position):
