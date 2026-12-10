@@ -157,7 +157,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
-GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut held-out bits by more than 0.1%
+GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut the archive's bytes (header included, est.) by more than 0.1%
 
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
@@ -170,10 +170,6 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         gd, ginfo = tune_gains(coder, texts, **gains)
         gb = AG.serialize(gd)
         st.update(gains_s=time.time() - t, gains_bytes=len(gb), gains_info=ginfo); t = time.time()
-        hg = ginfo.get("heldout_gain_pct")  # tuner's held-out bits % (tuned vs base gains); gains that do not help are dropped (no header)
-        if hg is not None and hg >= GAINS_DROP_PCT:
-            gd, gb = None, b""
-            st.update(gains_bytes=0, gains_dropped=True)
     flags = None
     if coder.hoist:
         hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
@@ -187,6 +183,13 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     del ids
     keep, copies = parse(G, coder.segment, m_far, m_near)
     st["parse_s"] = time.time() - t; t = time.time()
+    if gd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
+        from .finetune import archive_gains as AG
+        ng = AG.net_gain_pct(ginfo, int(keep.sum()))
+        st["gains_net_pct"] = ng
+        if ng is not None and ng >= GAINS_DROP_PCT:
+            gd, gb = None, b""
+            st.update(gains_bytes=0, gains_dropped=True)
     if select_thr is not None:  # v15.1: pass 1 codes everything to get each token's bits, then keeps the copies worth a hole
         bits = token_bits(coder, G, offs)
         st["candidates"] = int(len(copies)); st["bits_pass_s"] = time.time() - t; t = time.time()
