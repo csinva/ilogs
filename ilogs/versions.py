@@ -296,11 +296,29 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v16.5: v16.4 with v18w2 = v15c + 512 lower windows (v17w) + global layers 1 and 8 windowed at 8,192 (2.5K-step heals, KD).
+    # Held-out 64 MB GB archives vs v17w (jobs 2668304-05, exact): unzip -16% logs 32K, -7% logs 16K, -8% agent 32K, -1% agent
+    # 16K (agent rows rarely pass 8K); zip -1 to -10%; ratio -0.1 to -0.5%. v17w itself tied v16.4's model (ratio +-0.07%).
+    "ilogs-gpu-v16.5": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18w2_heal/merged",
+                          coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18w2/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v16.4-s16k: the fast line, v16.4 at 16,384-token segments: unzip 1.38-1.47x and zip 1.20-1.28x faster than 32K for -4 to
     # -5% ratio on held-out GB archives (jobs 2667571-72, 2667892, 2667935).
     "ilogs-gpu-v16.4-s16k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v15w512_heal/merged",
                           coder=dict(segment=16384, spec=3, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v15w512/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=16384),
+    # v16.5-s16k: the fast line on v16.5 (16,384-token segments).
+    "ilogs-gpu-v16.5-s16k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18w2_heal/merged",
+                          coder=dict(segment=16384, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18w2/model.safetensors",
                                      zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),

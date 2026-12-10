@@ -33,6 +33,8 @@
 # v18w1 / v18w2 (launched 2026-12-09, one node each, 0.7 node-h each): from v17w, KD from v17w, global 1 (v18w1) or globals 1 and 8 (v18w2) at 8,192:
 #   START=$R/v17w_heal/merged TEACHER_MODEL=$R/v17w_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=15 LAYER_WINDOWS='0,2,3,4,5,7,9,10:512;1:8192' \
 #   NAME=v18w1_heal JOB=il02-kv-v18w1 STEPS=2500 SAVE_EVERY=1000 MERGE_EVERY=2500 TIME=01:15:00 bash reports/slurm_scripts/il02_v15_heal.sh   (v18w2: SEED=16, '...;1,8:8192')
+# v18w3 / v18w2q (2026-12-09): from v18w2, KD from v18w2, SEED=17 '0,2,3,4,5,7,9,10:512;1,6,8:8192' (v18w3) / SEED=18 '0,2,3,4,5,7,9,10:512;1,8:4096' (v18w2q), same flags
+# v18wa / v18wc (round 3, 2026-12-09): from v18w2q, KD from v18w2q, SEED=19 '0,2,3,4,5,7,9,10:512;1,8:2048' (v18wa) / SEED=20 '0,2,3,4,5,7,9,10:256;1,8:2048' (v18wc)
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
