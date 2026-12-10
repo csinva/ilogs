@@ -1,0 +1,1 @@
+{"model": "/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged", "cache": "/data20/chandan.singh/runs/lp03_ft/data_cache/0cd9d3ea0332dfd7.pkl", "rows": 40, "T": 16512, "real_tokens": 650046, "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8", "score": "mean |silu(gate) * up| per channel (down_proj input)"}

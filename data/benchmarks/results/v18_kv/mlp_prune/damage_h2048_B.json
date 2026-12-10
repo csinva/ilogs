@@ -1,0 +1,424 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+ "name": "h2048",
+ "windows": [
+  256,
+  2048,
+  256,
+  256,
+  256,
+  256,
+  0,
+  256,
+  2048,
+  256,
+  256,
+  1024,
+  1024,
+  1024,
+  0,
+  1024,
+  1024,
+  1024,
+  1024,
+  1024
+ ],
+ "kv_heads": [
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8,
+  8
+ ],
+ "kv_share": null,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "marker": "B",
+ "tail": 0,
+ "marker_id": 151669,
+ "dedup": "gb_archive.parse m_far 64 m_near 192",
+ "sets": {
+  "heldout_agent": {
+   "16384": {
+    "tokens": 1837251,
+    "residual": 1405403,
+    "holes": 1395,
+    "holes_per_1k_residual": 0.993,
+    "bpb_orig": 0.4963,
+    "bpb_gb_llm": 0.45073,
+    "removed_bits_orig": 285987.9,
+    "extra_bits_total": -13916.9,
+    "extra_bits_per_hole": -9.976,
+    "extra_bits_per_hole_first16": 5.025,
+    "by_distance": {
+     "1": {
+      "tokens": 1395,
+      "extra_per_token": 1.6981
+     },
+     "2": {
+      "tokens": 1348,
+      "extra_per_token": 0.7956
+     },
+     "3": {
+      "tokens": 1320,
+      "extra_per_token": 0.5294
+     },
+     "4": {
+      "tokens": 1299,
+      "extra_per_token": 0.2892
+     },
+     "5": {
+      "tokens": 1275,
+      "extra_per_token": 0.2493
+     },
+     "6": {
+      "tokens": 1261,
+      "extra_per_token": 0.2707
+     },
+     "7": {
+      "tokens": 1254,
+      "extra_per_token": 0.1928
+     },
+     "8": {
+      "tokens": 1238,
+      "extra_per_token": 0.3075
+     },
+     "9": {
+      "tokens": 1231,
+      "extra_per_token": 0.1577
+     },
+     "10": {
+      "tokens": 1215,
+      "extra_per_token": 0.2195
+     },
+     "11": {
+      "tokens": 1206,
+      "extra_per_token": 0.1384
+     },
+     "12": {
+      "tokens": 1204,
+      "extra_per_token": 0.1397
+     },
+     "13": {
+      "tokens": 1198,
+      "extra_per_token": 0.1073
+     },
+     "14": {
+      "tokens": 1194,
+      "extra_per_token": 0.0576
+     },
+     "15": {
+      "tokens": 1192,
+      "extra_per_token": 0.1228
+     },
+     "16": {
+      "tokens": 1189,
+      "extra_per_token": 0.061
+     },
+     "17-64": {
+      "tokens": 49882,
+      "extra_per_token": 0.0978
+     },
+     "65-256": {
+      "tokens": 140237,
+      "extra_per_token": 0.006
+     },
+     "257-inf": {
+      "tokens": 1181414,
+      "extra_per_token": -0.0224
+     }
+    },
+    "seconds": 59
+   },
+   "32768": {
+    "tokens": 1837251,
+    "residual": 1422679,
+    "holes": 1180,
+    "holes_per_1k_residual": 0.829,
+    "bpb_orig": 0.46495,
+    "bpb_gb_llm": 0.43475,
+    "removed_bits_orig": 196473.5,
+    "extra_bits_total": -2350.2,
+    "extra_bits_per_hole": -1.992,
+    "extra_bits_per_hole_first16": 4.816,
+    "by_distance": {
+     "1": {
+      "tokens": 1180,
+      "extra_per_token": 1.7857
+     },
+     "2": {
+      "tokens": 1154,
+      "extra_per_token": 0.6546
+     },
+     "3": {
+      "tokens": 1131,
+      "extra_per_token": 0.471
+     },
+     "4": {
+      "tokens": 1116,
+      "extra_per_token": 0.2555
+     },
+     "5": {
+      "tokens": 1097,
+      "extra_per_token": 0.205
+     },
+     "6": {
+      "tokens": 1084,
+      "extra_per_token": 0.2191
+     },
+     "7": {
+      "tokens": 1077,
+      "extra_per_token": 0.1636
+     },
+     "8": {
+      "tokens": 1065,
+      "extra_per_token": 0.2721
+     },
+     "9": {
+      "tokens": 1059,
+      "extra_per_token": 0.1746
+     },
+     "10": {
+      "tokens": 1041,
+      "extra_per_token": 0.1399
+     },
+     "11": {
+      "tokens": 1036,
+      "extra_per_token": 0.0485
+     },
+     "12": {
+      "tokens": 1034,
+      "extra_per_token": 0.2509
+     },
+     "13": {
+      "tokens": 1029,
+      "extra_per_token": 0.1272
+     },
+     "14": {
+      "tokens": 1025,
+      "extra_per_token": 0.1161
+     },
+     "15": {
+      "tokens": 1023,
+      "extra_per_token": 0.094
+     },
+     "16": {
+      "tokens": 1020,
+      "extra_per_token": 0.0858
+     },
+     "17-64": {
+      "tokens": 44216,
+      "extra_per_token": 0.0671
+     },
+     "65-256": {
+      "tokens": 133388,
+      "extra_per_token": -0.0043
+     },
+     "257-inf": {
+      "tokens": 1214053,
+      "extra_per_token": -0.0087
+     }
+    },
+    "seconds": 40
+   }
+  },
+  "heldout_syslog": {
+   "16384": {
+    "tokens": 3022908,
+    "residual": 2068848,
+    "holes": 5222,
+    "holes_per_1k_residual": 2.524,
+    "bpb_orig": 0.44878,
+    "bpb_gb_llm": 0.3983,
+    "removed_bits_orig": 283501.2,
+    "extra_bits_total": 8368.9,
+    "extra_bits_per_hole": 1.603,
+    "extra_bits_per_hole_first16": 3.892,
+    "by_distance": {
+     "1": {
+      "tokens": 5222,
+      "extra_per_token": 1.4402
+     },
+     "2": {
+      "tokens": 4779,
+      "extra_per_token": 1.2231
+     },
+     "3": {
+      "tokens": 4615,
+      "extra_per_token": 0.5275
+     },
+     "4": {
+      "tokens": 4518,
+      "extra_per_token": 0.2039
+     },
+     "5": {
+      "tokens": 4467,
+      "extra_per_token": 0.1289
+     },
+     "6": {
+      "tokens": 4427,
+      "extra_per_token": 0.1774
+     },
+     "7": {
+      "tokens": 4347,
+      "extra_per_token": 0.0645
+     },
+     "8": {
+      "tokens": 4303,
+      "extra_per_token": 0.056
+     },
+     "9": {
+      "tokens": 4253,
+      "extra_per_token": 0.039
+     },
+     "10": {
+      "tokens": 3916,
+      "extra_per_token": 0.0491
+     },
+     "11": {
+      "tokens": 3911,
+      "extra_per_token": 0.0198
+     },
+     "12": {
+      "tokens": 3873,
+      "extra_per_token": 0.0278
+     },
+     "13": {
+      "tokens": 3799,
+      "extra_per_token": 0.0915
+     },
+     "14": {
+      "tokens": 3738,
+      "extra_per_token": 0.1099
+     },
+     "15": {
+      "tokens": 3733,
+      "extra_per_token": 0.1133
+     },
+     "16": {
+      "tokens": 3730,
+      "extra_per_token": -0.0014
+     },
+     "17-64": {
+      "tokens": 161850,
+      "extra_per_token": 0.0019
+     },
+     "65-256": {
+      "tokens": 344066,
+      "extra_per_token": -0.0093
+     },
+     "257-inf": {
+      "tokens": 1494701,
+      "extra_per_token": -0.006
+     }
+    },
+    "seconds": 65
+   },
+   "32768": {
+    "tokens": 3022908,
+    "residual": 2141560,
+    "holes": 4510,
+    "holes_per_1k_residual": 2.106,
+    "bpb_orig": 0.41413,
+    "bpb_gb_llm": 0.3786,
+    "removed_bits_orig": 179115.6,
+    "extra_bits_total": -14530.0,
+    "extra_bits_per_hole": -3.222,
+    "extra_bits_per_hole_first16": 3.904,
+    "by_distance": {
+     "1": {
+      "tokens": 4510,
+      "extra_per_token": 1.5242
+     },
+     "2": {
+      "tokens": 4206,
+      "extra_per_token": 1.1466
+     },
+     "3": {
+      "tokens": 4103,
+      "extra_per_token": 0.4466
+     },
+     "4": {
+      "tokens": 4018,
+      "extra_per_token": 0.1886
+     },
+     "5": {
+      "tokens": 3979,
+      "extra_per_token": 0.1347
+     },
+     "6": {
+      "tokens": 3942,
+      "extra_per_token": 0.1528
+     },
+     "7": {
+      "tokens": 3866,
+      "extra_per_token": 0.0798
+     },
+     "8": {
+      "tokens": 3822,
+      "extra_per_token": 0.0744
+     },
+     "9": {
+      "tokens": 3775,
+      "extra_per_token": 0.0457
+     },
+     "10": {
+      "tokens": 3441,
+      "extra_per_token": 0.0343
+     },
+     "11": {
+      "tokens": 3439,
+      "extra_per_token": 0.031
+     },
+     "12": {
+      "tokens": 3402,
+      "extra_per_token": 0.0383
+     },
+     "13": {
+      "tokens": 3330,
+      "extra_per_token": 0.0795
+     },
+     "14": {
+      "tokens": 3270,
+      "extra_per_token": 0.1006
+     },
+     "15": {
+      "tokens": 3267,
+      "extra_per_token": 0.132
+     },
+     "16": {
+      "tokens": 3264,
+      "extra_per_token": 0.0109
+     },
+     "17-64": {
+      "tokens": 143172,
+      "extra_per_token": 0.0108
+     },
+     "65-256": {
+      "tokens": 316938,
+      "extra_per_token": -0.0071
+     },
+     "257-inf": {
+      "tokens": 1621216,
+      "extra_per_token": -0.0194
+     }
+    },
+    "seconds": 63
+   }
+  }
+ }
+}
