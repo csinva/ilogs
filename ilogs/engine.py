@@ -537,7 +537,9 @@ def layer_windows(cfg, windows=None, nsink=4):
     From windows if given, else the checkpoint's config.json: "ilogs_window" {window, sinks, windowed_layers} (written by
     ilogs/finetune/train.py --window-global) or "ilogs_windows" (a list per layer); else all global."""
     w, ns = _layer_windows(cfg, windows, nsink)
-    from .finetune.intv3_ref import win_map
+    from .finetune.intv3_ref import win_list, win_map
+    if win_list():  # ILOGS_WIN_LIST speed probe (the same list as IntV3.win)
+        return win_list(), ns
     wm = win_map()  # ILOGS_WIN_MAP speed probe (the same mapping as IntV3.win)
     return ([wm.get(x, x) if x else x for x in w] if wm else w), ns
 

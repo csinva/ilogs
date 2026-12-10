@@ -105,6 +105,7 @@ The source side, model_int8.safetensors written by qwen3.merge_and_save under a 
    and says so in meta["embedding"].
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -122,6 +123,13 @@ MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need
 SITES = ("x1", "x2", "a", "d")
 D_BLOCK, E_CAP = 128, 20  # d=b128 (meta d_block): block of the MLP width per int8 step of D8; h saturated to +-127 << E_CAP first
 
+
+
+def win_list():
+    """ILOGS_WIN_LIST="256,512,...": an explicit window per layer, 0 = global (speed probes; unhealed bits). Empty: off."""
+    import os
+    v = os.environ.get("ILOGS_WIN_LIST", "")
+    return [int(x) for x in v.split(",")] if v else []
 
 
 def win_map():
@@ -168,6 +176,11 @@ class IntV3(IntV2):
         wm = win_map()
         if wm:  # speed probes only (ILOGS_WIN_MAP): another window per layer than the model was healed with
             self.win = [(wm.get(w[0], w[0]), w[1]) if w else None for w in self.win]
+        wl = win_list()
+        if wl:  # speed probes only (ILOGS_WIN_LIST): an explicit window per layer (0 = global)
+            assert len(wl) == len(self.win), (wl, self.win)
+            ns = next((w[1] for w in self.win if w), 4)
+            self.win = [(x, ns) if x else None for x in wl]
 
     def down_block(self, lin, h):
         """d_block path: hh = clamp(h, +-127 << E_CAP), per (row, block j of D_BLOCK channels) e = max(bitlen(block absmax) - 7, 0)
@@ -493,20 +506,70 @@ def vector(a):
                wrap=dict(tokens=wrap, note=f"1 row of {a.wrap_T} tokens (HDFS_2k.log): every windowed layer wraps its window many times; "
                          "devices: cuda unless --wrap-cpu (the same integer program as cpu)"))
     del m0
+    rows = [("short", short), ("long", long), ("wrap", wrap)]
+    if a.sat_npz:  # 2026-12-10: a row whose residual saturates (|x| = 2^31 - 1) at some layer: the H100 engine wrapped the int32 down
+        # output there (v18wd8k AgentTrove64 archive, segment 837 position 22) while this spec saturates. Token ids live in a side file
+        # (not in the vector: no document tokens in the repo); the vector keeps the file's path, the row's sha and the saturated positions.
+        sat, info = sat_row(a, eos)
+    if a.sat_npz and sat is not None:
+        rows.append(("sat", sat))
+        vec["sat"] = dict(tokens_file=a.sat_out, tokens_sha256=hashlib.sha256(np.asarray(sat, "<i8").tobytes()).hexdigest(), **info,
+                          note="1 row whose residual reaches +-(2^31 - 1) (SAT): the residual adds x = clamp(x + y, +-SAT) with y = the o / down "
+                               "output in int64 (no int32 wrap of y); tokens: int64 npy [1, T] in tokens_file")
     for d in a.devices:
         m = IntV3(a.model, d)
-        for name, ids in (("short", short), ("long", long), ("wrap", wrap)):
+        for name, ids in rows:
             if name == "wrap" and d == "cpu" and not a.wrap_cpu:
                 continue
             t0 = time.time()
             vec[name][d] = one_vector(m, ids)
+            if name == "sat":
+                vec[name]["tokens"] = ids  # in memory for this loop only; dropped before writing
             print(name, d, round(time.time() - t0), "s", vec[name][d]["logits"][:16], flush=True)
         del m
     if len(a.devices) > 1:
         vec["devices_agree"] = all(vec[n][a.devices[0]][k] == vec[n][d][k] for n in ("short", "long") for d in a.devices[1:]
                                    for k in ("embedding", "residual_after_layers", "logits", "bounds"))
         print("devices agree:", vec["devices_agree"], flush=True)
+    if "sat" in vec:
+        vec["sat"].pop("tokens", None)
     json.dump(vec, open(a.out, "w"), indent=1)
+
+
+def sat_positions(m, ids):
+    """[(layer, position)] where the residual after a layer has an entry at +-SAT (cuda forward, per-layer residuals)."""
+    keep, sha0 = [], globals()["sha"]
+    globals()["sha"] = lambda t, dt="<i8": t.clone()
+    try:
+        m.forward(torch.tensor(ids, device=m.dev), keep)
+    finally:
+        globals()["sha"] = sha0
+    out = []
+    for i, k in enumerate(keep):
+        k = k.reshape(-1, DM)
+        out += [(i, int(p)) for p in (k.abs() >= SAT).any(-1).nonzero()[:, 0].tolist()]
+    return out
+
+
+def sat_row(a, eos):
+    """The first segment of --sat-npz (arr_<k>, the H100 zip's coded ids; --sat-segs order) whose first --sat-T positions saturate
+    the residual under this model; saved as int64 [1, T] to --sat-out. Returns (row, info)."""
+    z = np.load(a.sat_npz)
+    m = IntV3(a.model, "cuda")
+    order = a.sat_segs if a.sat_segs else list(range(len(z.files)))
+    for k in order:
+        q = z[f"arr_{k}"]
+        if len(q) < a.sat_T - 1:
+            continue
+        ids = [[eos] + q[:a.sat_T - 1].tolist()]
+        hit = sat_positions(m, ids)
+        if hit:
+            np.save(a.sat_out, np.asarray(ids, np.int64))
+            del m
+            return ids, dict(source_segment=int(k), T=a.sat_T, saturated=[list(h) for h in hit[:32]], saturated_count=len(hit))
+    print(f"sat row: no segment of {a.sat_npz} saturates within {a.sat_T} positions; no sat row", flush=True)
+    del m
+    return None, None
 
 
 # ------------------------------------------------------------------ bits against the float checkpoint under its QAT spec
@@ -576,6 +639,9 @@ def main():
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
     v.add_argument("--wrap-T", type=int, default=8192); v.add_argument("--wrap-cpu", action="store_true")
+    v.add_argument("--sat-npz", default=None, help="npz of coded segments (gb_zip_vs_spec.py --segs-out) to draw a saturating row from")
+    v.add_argument("--sat-segs", nargs="*", type=int, default=None); v.add_argument("--sat-T", type=int, default=64)
+    v.add_argument("--sat-out", default=None, help="where the saturating row's token ids go (int64 npy)")
     e = sub.add_parser("eval"); e.add_argument("--model", required=True); e.add_argument("--src", required=True); e.add_argument("--out", required=True)
     e.add_argument("--qat", default=None, help="QAT spec of the float comparison (default: the checkpoint's ilogs_qat)")
     e.add_argument("--sets", default=str(Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "results" / "heldout_sets.json"))
