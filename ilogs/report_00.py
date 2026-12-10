@@ -66,9 +66,10 @@ def data():
         add("gptzip loop", "gptzip", {p: (v["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"]) for p, v in g["parts"].items()})
     gb = {}
     for (kind, label), d in L.gb_points(L.load_v15()).items():
-        if kind.startswith("v16") and len(d) == len(P):
+        if kind.startswith("v16") and label.startswith("v16") and len(d) == len(P):
             add(f"ilogs-gpu-{label.replace(' ', ', ')} segments", "gb", d)
-            gb[label] = pts[f"ilogs-gpu-{label.replace(' ', ', ')} segments"]
+            gb[label] = dict(pts[f"ilogs-gpu-{label.replace(' ', ', ')} segments"], col=L.COL.get(kind, "#888"), model=label.split(" ")[0],
+                             seg=int(label.split(" ")[1].rstrip("K")) * 1024)
     new = {k: v for k, v in pts.items() if v["kind"] == "gb" and v["ok"]}
     fast = min(new, key=lambda k: new[k]["unzip"])
     top = max(v["ratio"] for v in new.values())  # best ratio: the fastest point within 0.25% of the highest ratio
@@ -80,7 +81,14 @@ def data():
         bc = max(b / r[m]["bytes"] for m in D.CLASSICAL if r.get(m))
         bi = max(b / r[m]["bytes"] for m in D.ILOGS if r.get(m))
         small["Loghub logs" if f.endswith(".log") else "agent sessions"].append(bi / bc)
-    return dict(pts=pts, fast=fast, best=best, gb=gb, small={k: (gm(v), min(v), max(v), len(v)) for k, v in small.items() if v},
+    path = path_points(L, P, pts["ilogs-gpu-v1"])
+    for lab, short, ml, what in (("v16.8 8K", "v16.8", "", "one archive per GB, per-archive norm gains, 256-token windows"),
+                                 ("v16.8-l18 8K", "l18", "today", "18 layers (two dropped, healed)")):
+        if lab in gb:
+            path.append(dict(name="ilogs-gpu-" + lab.replace(" 8K", "-s8k"), short=short, label=ml, what=what, unzip=gb[lab]["unzip"], ratio=gb[lab]["ratio"]))
+    import json
+    mac = min(r["hours_per_gb"] for r in json.load(open(L.MACGB))["runs"] if r["version"].startswith("ilogs-gpu-v16.8-l18"))
+    return dict(pts=pts, fast=fast, best=best, gb=gb, path=path, mac=mac, small={k: (gm(v), min(v), max(v), len(v)) for k, v in small.items() if v},
                 P=P, PN=L.PART_NAME, tick=L.tick)
 
 
@@ -100,13 +108,59 @@ def fig_tradeoff(d):
                f"); zip {hours(x['zip'])}, unzip {hours(x['unzip'])} per GB")
         pts.append(dict(label=short.get(n, n), zip=x["zip"], unzip=x["unzip"], y=x["ratio"], color=col[x["kind"]], tip=tip))
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k} time per GB (log scale)",
-                      "compression ratio (higher is better)", d["tick"], 2) for k in ("zip", "unzip")]
+                      "compression ratio (higher is better)", d["tick"], 2, H=490) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'<i style="width:10px;height:10px;border-radius:50%;background:{c};display:inline-block"></i>{k}</span>'
                   for k, c in (("classical compressors, 8 CPU cores", col["classical"]), ("gptzip&rsquo;s loop, Qwen3-0.6B-Base, one H100", col["gptzip"]),
                                ("ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, one H100", col["v1"]), ("ilogs today, one H100", col["gb"])))
+    ins = [fig_inset(d, k) for k in ("zip", "unzip")]
+    seen = {}
+    for g in d["gb"].values():
+        seen.setdefault(g["model"], g["col"])
+    leg2 = "".join(f'<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px;color:var(--text-2)">'
+                   f'<i style="width:14px;height:2px;background:{c};display:inline-block"></i>{E(m)}</span>' for m, c in seen.items())
     return (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
-            "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div>")
+            "".join(f'<div style="flex:1 1 0;min-width:0;position:relative">{p}<div class=inset>{i}</div></div>' for p, i in zip(panels, ins)) +
+            f'</div><div style="margin:.3rem 0 0;font-size:12px;color:var(--text-3)">Insets, ilogs versions on a linear time axis '
+            f'(one line per model, dots at 32K, 16K and 8K-token segments): {leg2}</div>')
+
+
+def fig_inset(d, key):
+    """Inset of Fig. 2: the v16 GB-archive points on a linear time axis (zip: minutes, unzip: hours), one line per model."""
+    G = list(d["gb"].values())
+    div, unit = (60, "min") if key == "zip" else (3600, "h")
+    xs = [g[key] / div for g in G]; ys = [g["ratio"] for g in G]
+    W, H, L0, R0, T0, B0 = 210, 156, 34, 14, 19, 27
+    x0, x1 = math.floor(min(xs) * 0.95), math.ceil(max(xs) * 1.03)
+    y0, y1 = math.floor(min(ys) * 10 - 1) / 10, math.ceil(max(ys) * 10 + 1) / 10
+    X = lambda v: L0 + (v - x0) / (x1 - x0) * (W - L0 - R0)
+    Y = lambda v: T0 + (y1 - v) / (y1 - y0) * (H - T0 - B0)
+    o = [f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="5" fill="var(--surface-0)" stroke="var(--border)"/>',
+         f'<text x="{L0}" y="12" font-size="11" font-weight="600" fill="var(--text-2)">ilogs, linear scale</text>']
+    xstep = next(s for s in (1, 2, 5, 10, 15, 20, 30) if (x1 - x0) / s <= 4)
+    for v in range(int(math.ceil(x0 / xstep) * xstep), int(x1) + 1, xstep):
+        o.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T0}" y2="{H - B0}" stroke="var(--track)"/>'
+                 f'<text x="{X(v):.1f}" y="{H - B0 + 11}" text-anchor="middle" font-size="10" fill="var(--text-3)">{v} {unit}</text>')
+    v = y0
+    while v <= y1 + 1e-9:
+        if round(v * 10) % 2 == 0:
+            o.append(f'<line x1="{L0}" x2="{W - R0}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
+                     f'<text x="{L0 - 3}" y="{Y(v) + 3:.1f}" text-anchor="end" font-size="10" fill="var(--text-3)">{v:.1f}x</text>')
+        v = round(v + 0.1, 1)
+    o.append(f'<text x="{(L0 + W - R0) / 2}" y="{H - 4}" text-anchor="middle" font-size="10" fill="var(--text-3)">{key} time per GB</text>')
+    by = {}
+    for g in G:
+        by.setdefault(g["model"], []).append(g)
+    for m, gs in by.items():
+        gs.sort(key=lambda g: -g["seg"])
+        if len(gs) > 1:
+            o.append(f'<polyline fill="none" stroke="{gs[0]["col"]}" stroke-width="1.5" points="' +
+                     " ".join(f'{X(g[key] / div):.1f},{Y(g["ratio"]):.1f}' for g in gs) + '"/>')
+        for g in gs:
+            tip = f'{m}, {g["seg"] // 1024}K segments: ratio {g["ratio"]:.2f}, zip {hours(g["zip"])}, unzip {hours(g["unzip"])} per GB'
+            o.append(f'<circle cx="{X(g[key] / div):.1f}" cy="{Y(g["ratio"]):.1f}" r="3.2" fill="{g["col"]}" stroke="var(--surface-0)">'
+                     f'<title>{E(tip)}</title></circle>')
+    return f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="inset: ilogs versions, linear {key} time" style="font-family:system-ui,sans-serif">{"".join(o)}</svg>'
 
 
 def tab_results(d):
@@ -174,6 +228,189 @@ def tab_opt(d):
     for name, ver, what, sp, rc in OPT:
         o.append(f"<tr><td>{name}</td><td>{ver}</td><td>{what}</td><td>{sub.get(sp, sp)}</td><td>{sub.get(rc, rc)}</td></tr>")
     return "".join(o) + "</table>"
+
+
+# ---- diagrams (inline SVG, theme colours; hover a part for its detail) ----
+ARROW = ('<defs><marker id="{id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+         '<path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker></defs>')
+
+
+def _svg(W, H, label, body):
+    return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(label)}" '
+            f'style="max-width:{W}px;font:12px system-ui,sans-serif">{body}</svg>')
+
+
+def _box(x, y, w, h, title, sub, tip, hl=False):
+    fill = "var(--callout)" if hl else "var(--surface-0)"
+    s = (f'<g><title>{E(tip)}</title><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{fill}" stroke="var(--border)"/>'
+         f'<text x="{x + w / 2}" y="{y + (h / 2 - 3 if sub else h / 2 + 4)}" text-anchor="middle" font-weight="600" fill="var(--text-1)">{E(title)}</text>')
+    if sub:
+        s += f'<text x="{x + w / 2}" y="{y + h / 2 + 13}" text-anchor="middle" font-size="11" fill="var(--text-2)">{E(sub)}</text>'
+    return s + "</g>"
+
+
+def _arrow(x1, y1, x2, y2, mid="a0", c="var(--text-3)"):
+    return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{c}" stroke-width="2" marker-end="url(#{mid})"/>'
+
+
+def fig_how():
+    """Fig. 1: zip runs the model once over the text; unzip runs it once per token, feeding each decoded token back in."""
+    W, H, w, h = 800, 250, 136, 50
+    xs = [6, 168, 330, 492, 654]
+    o = [ARROW.format(id="a0", c="var(--text-3)"), ARROW.format(id="a1", c="var(--accent)"),
+         '<text x="6" y="16" font-weight="600" fill="var(--text-1)">Zip</text>',
+         '<text x="6" y="146" font-weight="600" fill="var(--text-1)">Unzip</text>']
+    zip_ = [("text", "1 GB of logs", "the input bytes"), ("tokens", "token ids", "the tokenizer splits the text into token ids"),
+            ("model", "all tokens at once", "one forward pass scores every token of a segment, as in training"),
+            ("probabilities", "of each real token", "the probability the model gave to the token that actually came next"),
+            ("arithmetic coder", "-> bits", "a token with probability p costs about log2(1/p) bits")]
+    for i, (t, s, tip) in enumerate(zip_):
+        o.append(_box(xs[i], 26, w, h, t, s, tip, hl=t in ("model", "arithmetic coder")))
+        if i:
+            o.append(_arrow(xs[i] - 24, 51, xs[i] - 3, 51))
+    unz = [("bits", "the archive", "the compressed bytes"), ("arithmetic decoder", "finds the token", "the decoder finds which token's interval holds the code value"),
+           ("next token", "appended to text", "the recovered token, which is also the model's next input"),
+           ("model", "one token per step", "the same weights as the encoder; one step per token, with a KV cache"),
+           ("probabilities", "same as at zip", "bit-identical to the encoder's, or decoding fails (Sec. 4)")]
+    for i, (t, s, tip) in enumerate(unz):
+        o.append(_box(xs[i], 156, w, h, t, s, tip, hl=t in ("model", "arithmetic decoder")))
+        if 0 < i < 4:
+            o.append(_arrow(xs[i] - 24, 181, xs[i] - 3, 181))
+    o.append(_arrow(xs[4] - 24, 181, xs[4] - 3, 181))
+    o.append(f'<path d="M {xs[4] + w / 2} {156 + h} L {xs[4] + w / 2} 234 L {xs[1] + w / 2} 234 L {xs[1] + w / 2} {158 + h}" fill="none" '
+             'stroke="var(--accent)" stroke-width="2" marker-end="url(#a1)"/>'
+             f'<text x="{(xs[1] + xs[4] + w) / 2}" y="229" text-anchor="middle" fill="var(--accent)">repeat once per token</text>'
+             f'<line x1="{xs[2] + w / 2}" y1="{26 + h + 2}" x2="{xs[3] + w / 2}" y2="154" stroke="var(--text-3)" stroke-dasharray="4 3"/>'
+             f'<text x="{(xs[2] + xs[3]) / 2 + w / 2 + 12}" y="118" fill="var(--text-2)">same fixed weights</text>')
+    return _svg(W, H, "how zip and unzip use the model", "".join(o))
+
+
+def fig_segments():
+    """Fig. 3: zip fills every position of a segment in one pass; unzip adds one token to every segment per GPU step."""
+    W, H, n, rows, c = 780, 150, 14, 4, 15
+    o = []
+    for side, x0, title in ((0, 10, "Zip: one forward pass per segment"), (1, 400, "Unzip: one GPU step per token")):
+        o.append(f'<text x="{x0}" y="16" font-weight="600" fill="var(--text-1)">{title}</text>')
+        for r in range(rows):
+            for j in range(n):
+                done = side == 0 or j < 5
+                cur = side == 1 and j == 5
+                fill = "var(--bar)" if done else ("var(--accent)" if cur else "var(--track)")
+                op = ' fill-opacity="0.85"' if done else ""
+                tip = (f"segment {r + 1}, token {j + 1}: scored in the same pass" if side == 0 else
+                       f"segment {r + 1}, token {j + 1}: " + ("decoded" if done else "decoded in the current step" if cur else "not decoded yet"))
+                o.append(f'<rect x="{x0 + j * (c + 2) + 80}" y="{30 + r * (c + 4)}" width="{c}" height="{c}" rx="2" fill="{fill}"{op}>'
+                         f'<title>{tip}</title></rect>')
+            o.append(f'<text x="{x0 + 74}" y="{30 + r * (c + 4) + 12}" text-anchor="end" fill="var(--text-2)" font-size="11">segment {r + 1}</text>')
+        o.append(f'<text x="{x0 + 80}" y="{30 + rows * (c + 4) + 14}" fill="var(--text-3)" font-size="11">'
+                 + ("all positions known, scored together" if side == 0 else "step 6 decodes token 6 of every segment") + "</text>")
+    o.append(f'<text x="400" y="{H - 8}" fill="var(--text-2)" font-size="11">In practice thousands of segments share each step.</text>')
+    return _svg(W, H, "zip and unzip over segments", "".join(o))
+
+
+def fig_path(d):
+    """Fig. 4: estimated unzip hours per GB of each version at 8,192-token segments (log scale), milestones labelled."""
+    P = d["path"]
+    W, H, L0, R0, T0, B0 = 780, 290, 46, 12, 34, 52
+    lo, hi = math.log(1.2 * 3600), math.log(24 * 3600)
+    y = lambda s: T0 + (hi - math.log(s)) / (hi - lo) * (H - T0 - B0)
+    step = (W - L0 - R0) / len(P)
+    x = lambda i: L0 + step * (i + 0.5)
+    o = []
+    for t in (1.5, 2, 3, 5, 10, 20):
+        yy = y(t * 3600)
+        o.append(f'<line x1="{L0}" x2="{W - R0}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="var(--track)"/>'
+                 f'<text x="{L0 - 5}" y="{yy + 4:.1f}" text-anchor="end" fill="var(--text-3)" font-size="11">{t:g} h</text>')
+    o.append(f'<text x="12" y="{(T0 + H - B0) / 2}" transform="rotate(-90 12 {(T0 + H - B0) / 2})" text-anchor="middle" '
+             'fill="var(--text-3)" font-size="11">unzip time per GB (log)</text>')
+    o.append('<polyline fill="none" stroke="var(--text-3)" stroke-width="1.5" points="' +
+             " ".join(f"{x(i):.1f},{y(p['unzip']):.1f}" for i, p in enumerate(P)) + '"/>')
+    for i, p in enumerate(P):
+        hl = bool(p["label"])
+        tip = f"{p['name']}: unzip {p['unzip'] / 3600:.1f} h per GB, ratio {p['ratio']:.2f}. {p['what']}"
+        o.append(f'<g><title>{E(tip)}</title><circle cx="{x(i):.1f}" cy="{y(p["unzip"]):.1f}" r="{6 if hl else 4.5}" '
+                 f'fill="{"var(--accent)" if hl else "var(--surface-0)"}" stroke="{"var(--accent)" if hl else "var(--text-3)"}" stroke-width="1.5"/></g>')
+        o.append(f'<text x="{x(i):.1f}" y="{H - B0 + 16}" text-anchor="middle" font-size="11" fill="var(--text-2)">{E(p["short"])}</text>')
+        if hl:
+            up = p["short"] != "v6"
+            ly = y(p["unzip"]) + (-12 if up else 20)
+            anc = "start" if i == 0 else "end" if i == len(P) - 1 else "middle"
+            xx = x(i) - 6 if i == 0 else x(i) + 4 if i == len(P) - 1 else x(i)
+            o.append(f'<text x="{xx:.1f}" y="{ly:.1f}" text-anchor="{anc}" font-size="11" font-weight="600" fill="var(--text-1)">{E(p["label"])}</text>')
+    o.append(f'<text x="{L0}" y="{H - 10}" fill="var(--text-3)" font-size="11">version (left to right in time); ratio rises from '
+             f'{P[0]["ratio"]:.1f} (v1) to {P[-1]["ratio"]:.1f} (today)</text>')
+    return _svg(W, H, "unzip time per GB by version", "".join(o))
+
+
+def fig_determinism(d):
+    """Fig. 5: why floats differ, the three fixes, and the devices that decode the integer model's archives bit for bit."""
+    W, H = 780, 250
+    o = [ARROW.format(id="a2", c="var(--text-3)"),
+         '<text x="6" y="18" fill="var(--text-1)" font-weight="600">The problem</text>'
+         '<text x="110" y="18" fill="var(--text-2)">floating-point sums depend on order: '
+         '(0.1 + 0.2) + 0.3 = 0.6000000000000001 but 0.1 + (0.2 + 0.3) = 0.6</text>']
+    steps = [("1. batch-invariant vLLM", "v1", "same bits at any batch size",
+              "vLLM's batch-invariant mode fixes each kernel's summation order; decode steps 2.3x slower than stock"),
+             ("2. fixed kernel tiles", "v8", "same bits for zip, unzip and drafts",
+              "our Triton engine uses one tile shape and one attention order for every batch: 0 of 2,404 rows differ"),
+             ("3. integer model", "v12 onward", "same bits on any device",
+              "int8 matrix multiplies, int8 K/V, integer softmax and CDF; integer sums are exact in any order")]
+    xs = [6, 268, 530]
+    for i, (t, v, s, tip) in enumerate(steps):
+        o.append(f'<g><title>{E(tip)}</title><rect x="{xs[i]}" y="40" width="244" height="66" rx="6" '
+                 f'fill="{"var(--callout)" if i == 2 else "var(--surface-0)"}" stroke="var(--border)"/>'
+                 f'<text x="{xs[i] + 12}" y="62" font-weight="600" fill="var(--text-1)">{E(t)}</text>'
+                 f'<text x="{xs[i] + 232}" y="62" text-anchor="end" font-size="11" fill="var(--text-3)">{E(v)}</text>'
+                 f'<text x="{xs[i] + 12}" y="88" fill="var(--text-2)">{E(s)}</text></g>')
+        if i:
+            o.append(_arrow(xs[i] - 17, 73, xs[i] - 3, 73, "a2"))
+    o.append('<text x="6" y="140" fill="var(--text-1)" font-weight="600">Decodes the H100&#8217;s archives bit for bit</text>')
+    dev = [("H100", "CUDA engine"), ("Linux CPU", "int64 reference"), ("MacBook CPU", "Apple M5 Max"),
+           ("MacBook MPS", "PyTorch, Apple GPU"), ("MacBook Metal", f"our kernels, {d['mac']:.0f} h per GB")]
+    for i, (t, s) in enumerate(dev):
+        x0 = 6 + i * 155
+        o.append(f'<g><title>{E(t)}: {E(s)}</title><rect x="{x0}" y="152" width="146" height="54" rx="6" fill="var(--surface-0)" stroke="var(--border)"/>'
+                 f'<text x="{x0 + 10}" y="174" font-weight="600" fill="var(--text-1)"><tspan fill="var(--good)">&#10003;</tspan> {E(t)}</text>'
+                 f'<text x="{x0 + 10}" y="194" font-size="11" fill="var(--text-2)">{E(s)}</text></g>')
+    o.append('<text x="6" y="236" font-size="11" fill="var(--text-3)">The archive header carries the integer model&#8217;s sha256, '
+             'so a decoder can check it has the right model.</text>')
+    return _svg(W, H, "three steps to deterministic decoding", "".join(o))
+
+
+PATH = [  # Fig. 4: (version, loader, best-run fn, short x label, milestone label or "", what changed)
+    ("ilogs-gpu-v2", "load_v2", "v2_best", "v2", "", "CUDA graphs and n-gram drafts in vLLM"),
+    ("ilogs-gpu-v3", "load_v3", "v3_best", "v3", "", "CDF, range decoder and drafter on the GPU"),
+    ("ilogs-gpu-v5", "load_v5", "v5_best", "v5", "", "copies of repeated lines (dedup, hoist)"),
+    ("ilogs-gpu-v6", "load_v6", "v6_best", "v6", "smaller model", "12-layer prune of Qwen3-0.6B-Base, fine-tuned"),
+    ("ilogs-gpu-v7", "load_v6", "v7_best", "v7", "", "the pruned model retrained (ilogs-lm-0.02)"),
+    ("ilogs-gpu-v8", "load_v8", "v8_best", "v8", "own engine", "our Triton engine instead of vLLM"),
+    ("ilogs-gpu-v9", "load_v9", "v9_best", "v9", "", "18 layers trained on long segments"),
+    ("ilogs-gpu-v10", "load_v10", "v10_best", "v10", "windows", "most layers attend to a sliding window"),
+    ("ilogs-gpu-v11", "load_v11", "v11_best", "v11", "", "20 layers, more training data"),
+    ("ilogs-gpu-v12", "load_v12", "v12_best", "v12", "integer", "the model in integer arithmetic (exact on any device)"),
+    ("ilogs-gpu-v13", "load_v14", "v13_best", "v13", "", "a faster integer engine"),
+    ("ilogs-gpu-v14.1", "load_v14", "v141_best", "v14.1", "", "int-v3 model, full vocabulary"),
+    ("ilogs-gpu-v15.3", "load_v15", "v153_best", "v15.3", "", "healed with splice markers"),
+]
+
+
+def path_points(L, P, v1):
+    """Unzip time per GB and ratio of each version at 8,192-token segments (mean of the parts' per-GB estimates; only exact runs)."""
+    def pt(g):
+        nb = sum(f["bytes"] for f in g["files"].values())
+        return gm([f["ratio"] for f in g["files"].values()]), g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"]
+    out = [dict(name="ilogs-gpu-v1", short="v1", label="stock model", what="stock Qwen3-0.6B-Base in batch-invariant vLLM",
+                unzip=v1["unzip"], ratio=v1["ratio"])]
+    cache = {}
+    for name, ld, fn, short, lab, what in PATH:
+        VV = cache.setdefault(ld, getattr(L, ld)())
+        runs = {p: getattr(L, fn)(VV, p, 8192) for p in P}
+        if not all(runs.values()):
+            continue
+        q = [pt(runs[p][0]) for p in P]
+        if all(x[2] for x in q):
+            out.append(dict(name=name, short=short, label=lab, what=what, unzip=sum(x[1] for x in q) / len(q), ratio=gm([x[0] for x in q])))
+    return out
 
 
 def fig_pipeline():
@@ -263,116 +500,136 @@ def page():
     now = subprocess.run(["date", "+%Y-%m-%d %H:%M"], capture_output=True, text=True,
                          env={**os.environ, "TZ": "America/New_York"}).stdout.strip()
     P, pts = d["P"], d["pts"]
-    F, B, V1, GZ = pts[d["fast"]], pts[d["best"]], pts.get("ilogs-gpu-v1"), pts.get("gptzip loop")
-    pq, zs = pts.get("paq8px -8LT"), pts.get("zstd -19 --long")
+    F, B, V1, GZ = pts[d["fast"]], pts[d["best"]], pts["ilogs-gpu-v1"], pts.get("gptzip loop")
+    pq, zs = pts["paq8px -8LT"], pts["zstd -19 --long"]
     en, pl = P  # enwik8, pairlogs
-    sa, sl = d["small"].get("agent sessions"), d["small"].get("Loghub logs")
-    fname = d["fast"].replace("ilogs-gpu-", "ilogs ").replace(" segments", " segments")
+    sa, sl = d["small"]["agent sessions"], d["small"]["Loghub logs"]
+    fname = d["fast"].replace("ilogs-gpu-", "ilogs ")
     bname = d["best"].replace("ilogs-gpu-", "ilogs ")
+    lo_pl, hi_pl = sorted((F["parts"][pl], B["parts"][pl]))
+    lo_en, hi_en = sorted((F["parts"][en], B["parts"][en]))
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>ilogs: compressing agent logs with a language model</title><link rel=stylesheet href="theme.css"><style>
-table.text td:nth-child(3){{min-width:30ch;max-width:58ch}} ol.steps li{{margin:.15rem 0}} p.post{{max-width:80ch}}</style></head><body>
+<title>ilogs: Lossless, efficient compression with an LLM</title><link rel=stylesheet href="theme.css"><style>
+table.text td:nth-child(3){{min-width:30ch;max-width:58ch}} ol.steps li{{margin:.25rem 0;max-width:80ch}} p{{max-width:80ch}}
+.callout p{{margin:.3rem 0}} .inset{{position:absolute;left:55%;bottom:10.5%;width:43%}}</style></head><body>
 <nav class=topnav><a href="index.html">&larr; All reports</a></nav>
-<h1>00. ilogs: compressing AI-agent logs with a language model</h1>
-<p class=box><b>Summary.</b> ilogs compresses text losslessly by letting a small language model predict each next token and
-coding the actual token with an arithmetic coder. It only runs the model (inference): the weights are fixed, and the only
-thing fit to an archive is a small set of normalization gains. On one H100, the fastest version zips 1 GB in {hours(F['zip'])} and unzips it in {hours(F['unzip'])}, at a compression
-ratio of {F['parts'][pl]:.1f} on coding-agent logs and {F['parts'][en]:.1f} on Wikipedia text. The strongest classical compressor,
-paq8px, reaches {pq['parts'][pl]:.1f} and {pq['parts'][en]:.1f} and needs about {hours(pq['unzip'])} per GB each way; zstd reaches
-{zs['parts'][pl]:.1f} and {zs['parts'][en]:.1f} in under a minute. Most of the speed came from a smaller model, our own GPU engine,
-and sliding-window attention; the model runs in integer arithmetic, so a file zipped on an H100 unzips bit for bit on a laptop.
-Generated {now} ET.</p>
+<h1>00. ilogs: Lossless, efficient compression with an LLM</h1>
+<p class=box><b>Summary.</b> ilogs is a lossless compressor for AI-agent logs. A small language model predicts each next token,
+and an arithmetic coder stores the token that actually came next. On one H100, our fastest version compresses 1 GB in
+{hours(F['zip'])} and decompresses it in {hours(F['unzip'])}. Its compression ratio is {F['parts'][pl]:.1f} on coding-agent
+sessions and {F['parts'][en]:.1f} on Wikipedia. paq8px, the best classical compressor we tried, gets {pq['parts'][pl]:.1f} and
+{pq['parts'][en]:.1f} and needs about {hours(pq['unzip'])} per GB in each direction. Archives made on the H100 also decompress
+exactly on a MacBook. Generated {now} ET.</p>
 <ul class=lead>
-<li><b>Goal:</b> store large volumes of AI-agent logs (coding-agent sessions, tool calls, system logs) in as few bytes as
-possible, at a speed that is practical for 1 GB on one GPU.</li>
-<li><b>Data:</b> 1 MB pieces of Wikipedia text (8 slices of <a href="https://mattmahoney.net/dc/textdata.html">enwik8</a>) and of
-6 coding-agent sessions (PairLogsLong, from <a href="https://huggingface.co/datasets/zanwenfu/PairLogs">PairLogs</a>), timed per GB;
-the model was never trained on either.</li>
-<li><b>Hardware:</b> one H100 80GB for every LLM number; one 8-core Intel Xeon Platinum 8468V CPU job for the classical compressors.</li>
-<li><b>Details:</b> every run in <a href="{R01}">report 01</a>; the plan and the version history in <a href="{R01B}">report 01b</a>;
-the model training in <a href="{R02}">report 02</a>.</li>
+<li><b>Goal:</b> store large amounts of agent logs in as few bytes as we can, fast enough that 1 GB is practical on one GPU.</li>
+<li><b>Data:</b> 1 MB pieces of Wikipedia (8 slices of <a href="https://mattmahoney.net/dc/textdata.html">enwik8</a>) and of
+6 coding-agent sessions (PairLogsLong, from <a href="https://huggingface.co/datasets/zanwenfu/PairLogs">PairLogs</a>). The model
+never saw either during training.</li>
+<li><b>Hardware:</b> one H100 for every ilogs number; one CPU job with 8 cores (Intel Xeon Platinum 8468V) for the classical
+compressors; a MacBook (Apple M5 Max) for the decoding checks.</li>
+<li><b>More detail:</b> all runs in <a href="{R01}">report 01</a>, the plan and version history in <a href="{R01B}">report 01b</a>,
+model training in <a href="{R02}">report 02</a>.</li>
 </ul>
 
-<h2 id=sec-1>1. The idea</h2>
-<p class=post>A language model turns text into a probability for each possible next token. An arithmetic coder can store a token
-that had probability <i>p</i> in about log<sub>2</sub>(1/<i>p</i>) bits, so text the model finds predictable costs very few bits.
-To unzip, the decoder runs the same model on the tokens it has already recovered, gets the same probabilities, and reads the next
-token back out of the bits. The coder itself adds almost nothing: it emits 716 bits where the model&rsquo;s cross-entropy is 716.8 bits.
-So the file size is set by the model, and the time by how fast the model runs.</p>
-<p class=post><b>Inference only.</b> The model&rsquo;s weights are fixed and both sides already have them: a 0.6B-parameter
-open model (<a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>) that we pruned to 18 to 20 layers and
-fine-tuned once, offline, on agent logs and web text (<a href="{R02}">report 02</a>; the test files are not in its training data).
-The only thing fit to a file is a small set of 47K normalization gains per archive (about 2 min per GB, 33 to 66 KB in the
-header). This is the main difference from the compressors that lead the Hutter Prize benchmark on Wikipedia
-(<a href="{LTCB}">enwik9</a>): <a href="{TUFA}">tufazip</a>, for example, trains a 163M-parameter transformer on the file itself
-while coding it and has the decoder repeat that training, so the model memorizes the data; that pays on one fixed file, but
-decompressing 1 GB is reported to take about 7.5 days on two B200 GPUs. ilogs instead aims at many files, each coded with the same
-fixed model (our side project on the Hutter Prize: <a href="{HP}">Hutter Prize report 01</a>).</p>
+<h2 id=sec-1>1. How it works</h2>
+<p>A language model reads text and gives a probability to every token that could come next. An arithmetic coder turns those
+probabilities into bits. A token the model gave probability <i>p</i> costs about log<sub>2</sub>(1/<i>p</i>) bits, so when the
+model guesses well, the text gets very small.</p>
+<p>To decompress, we run the same model again. The decoder reads enough bits to recover the first token, feeds it to the model,
+gets the same probabilities the encoder saw, recovers the second token, and so on (<a href="#fig-1">Fig. 1</a>). The coder adds
+almost nothing on top of the model: on a GPT-2 test it wrote 716 bits where the model&rsquo;s cross-entropy was 716.8 bits. The
+model decides how small the file gets, and how fast the model runs decides how long it takes.</p>
+<figure id=fig-1><figcaption>Fig. 1. How zip and unzip use the model.</figcaption><div class=sub>Zip scores the whole text in
+one pass. Unzip has to go one token at a time, because each token is the model&rsquo;s input for the next one. Both sides use
+the same fixed weights. Shaded boxes do the work; hover a box for details.</div>{fig_how()}</figure>
+<p>We only run the model. We never train it on the file being compressed. Both sides come with the same weights:
+<a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a>, pruned to 18 or 20 layers and fine-tuned once on
+agent logs and web text (<a href="{R02}">report 02</a>). The test files were not part of that training data. The one thing we
+fit per archive is a set of 47K normalization gains, which takes about 2 minutes per GB and adds 33 to 66 KB to the header.</p>
+<p>This is the main difference from the programs at the top of the <a href="https://en.wikipedia.org/wiki/Hutter_Prize">Hutter
+Prize</a> benchmark (<a href="{LTCB}">enwik9</a>, 1 GB of Wikipedia). <a href="{TUFA}">tufazip</a>, for example, trains a
+163M-parameter transformer on the file while compressing it, and the decoder repeats the same training, so the model ends up
+memorizing the data. That pays off on a single fixed file, but decompressing the 1 GB reportedly takes about 7.5 days on two
+B200 GPUs. We want one fixed model that handles many different files. (We also tried the Hutter Prize setting as a side
+project: <a href="{HP}">Hutter Prize report 01</a>.)</p>
 
-<h2 id=sec-2>2. Compression ratio against speed</h2>
-<figure id=fig-1><figcaption>Fig. 1. Compression ratio against the estimated time to zip (left) and unzip (right) 1 GB, for the
-classical compressors, gptzip&rsquo;s original coding loop, ilogs-gpu-v1 (the stock model in vLLM) and two operating points of today&rsquo;s ilogs:
-the fastest ({E(fname)}) and the best ratio ({E(bname)}).</figcaption><div class=sub>y: ratio (original / compressed bytes), geometric mean of the Wikipedia
-and agent-log ratios of <a href="#tab-1">Table 1</a>; x: mean of the two estimated times per GB, log scale (model load counted
-once, plus the measured time per byte scaled to 10<sup>9</sup> bytes). Up and to the left is better. Hover a dot for its values.
-Every other version is in <a href="{R01}#fig-2a">report 01, Fig. 2a</a>.</div>{fig_tradeoff(d)}</figure>
+<h2 id=sec-2>2. How it compares</h2>
+<figure id=fig-2><figcaption>Fig. 2. Compression ratio against the time to zip (left) and unzip (right) 1 GB.</figcaption>
+<div class=sub>Classical compressors, gptzip&rsquo;s original loop, ilogs-gpu-v1 (the stock model in vLLM) and today&rsquo;s
+fastest ({E(fname)}) and best-ratio ({E(bname)}) versions of ilogs. y: ratio (original / compressed bytes), the geometric mean of
+the Wikipedia and agent-log ratios in <a href="#tab-1">Table 1</a>. x: the mean of the two estimated times per GB, log scale
+(model load once plus the measured time per byte, scaled to 10<sup>9</sup> bytes). Up and to the left is better. The insets zoom in on the ilogs v16 versions
+with a linear time axis (zip in minutes, unzip in hours), one line per model over 32K, 16K and 8K-token segments, as in
+<a href="{R01}#fig-2a">report 01, Fig. 2a</a>, which also has every older version.</div>{fig_tradeoff(d)}</figure>
+<p>On the same 1 MB inputs, ilogs reaches a ratio of {F['ratio']:.1f} to {B['ratio']:.1f}, against {pq['ratio']:.1f} for
+paq8px (<a href="#fig-2">Fig. 2</a>, <a href="#tab-1">Table 1</a>). It is also about {pq['unzip'] / F['unzip']:.0f}x faster
+than paq8px. The tools that finish in seconds, such as zstd and xz, stop around {zs['ratio']:.1f}.</p>
+<p>Logs are where this works best. Agent sessions repeat the same commands, file paths and tool output over and over, and the
+model learns to expect them. ilogs gets {lo_pl:.1f} to {hi_pl:.1f} on the agent sessions and {lo_en:.1f} to {hi_en:.1f} on
+Wikipedia. The gap to classical compressors is widest on short inputs, where they have little earlier text to copy from. On
+10 KB pieces, our best ratio is {sa[0]:.2f}x the best classical ratio on agent sessions and {sl[0]:.2f}x on Loghub system
+logs (<a href="{R01}#tab-5">report 01, Table 5</a>). On 1 MB inputs paq8px finds more of the repeats, and our lead over it is
+smaller on logs ({F['parts'][pl] / pq['parts'][pl]:.2f}x) than on Wikipedia ({F['parts'][en] / pq['parts'][en]:.2f}x).</p>
 {tab_results(d)}
-<p class=post>Three things stand out (<a href="#fig-1">Fig. 1</a>, <a href="#tab-1">Table 1</a>):</p>
-<ul class=post>
-<li><b>ilogs has the highest ratio of any method here</b>, {F['ratio']:.1f} to {B['ratio']:.1f} against {pq['ratio']:.1f} for paq8px
--8LT, and it is also faster than paq8px ({hours(F['unzip'])} against {hours(pq['unzip'])} to unzip 1 GB). The classical tools
-that run in seconds stop at a ratio of {zs['ratio']:.1f} (zstd).</li>
-<li><b>Logs compress far better than prose.</b> Agent sessions repeat the same commands, paths and tool output, so ilogs reaches
-{F['parts'][pl]:.1f} to {B['parts'][pl]:.1f} on them against {F['parts'][en]:.1f} to {B['parts'][en]:.1f} on Wikipedia. On short
-inputs, where a classical compressor has little earlier text to match against, ilogs&rsquo;s lead is largest on agent sessions:
-on 10 KB pieces (early CPU and GPU coders) its best ratio is {sa[0]:.2f}x the best classical one on agent sessions (geometric mean of {sa[3]}; {sa[1]:.2f}x to
-{sa[2]:.2f}x) against {sl[0]:.2f}x on Loghub system logs (<a href="{R01}#tab-5">report 01, Table 5</a>). At 1 MB, paq8px catches up
-part of the way on logs, because its context models also find long repeats ({F['parts'][pl] / pq['parts'][pl]:.2f}x paq8px on logs,
-{F['parts'][en] / pq['parts'][en]:.2f}x on Wikipedia).</li>
-<li><b>The speed came from engineering, not from giving up ratio.</b> gptzip&rsquo;s loop, one model call per token,
-needs {hours(GZ['zip'])} per GB each way; the stock model batched in vLLM (v1) needs {hours(V1['zip'])} and {hours(V1['unzip'])};
-today&rsquo;s fastest version {hours(F['zip'])} and {hours(F['unzip'])}, {V1['unzip'] / F['unzip']:.1f}x faster to unzip than v1 at a
-{100 * (F['ratio'] / V1['ratio'] - 1):+.0f}% ratio.</li>
-</ul>
+<p>Speed is where most of the work went. Coding with gptzip&rsquo;s original loop, one model call per token, would take
+{hours(GZ['zip'])} per GB in each direction. Running the stock model in large batches on vLLM (v1) brought that to
+{hours(V1['zip'])} to zip and {hours(V1['unzip'])} to unzip. Today it is {hours(F['zip'])} and {hours(F['unzip'])}, with a
+{100 * (F['ratio'] / V1['ratio'] - 1):.0f}% better ratio than v1.</p>
 
-<h2 id=sec-3>3. What made it fast</h2>
-<p class=post>Zip is the easy direction: the encoder knows every token, so it can score a whole segment in one forward pass, as in
-training. Unzip cannot: each token must be decoded before the model can be asked about the next one, so unzip is one model step
-per token. ilogs cuts every input into independent segments and decodes thousands of them side by side, so each GPU step advances
-all of them by one token. What remains is making each step cheap and taking fewer of them (<a href="#tab-2">Table 2</a>).</p>
-{tab_opt(d)}
-<p class=post>One change went the other way on purpose: the integer model of <a href="#sec-4">Sec. 4</a> made unzip 1.11x to 1.19x
-slower when it was introduced (v12), the price of files that decode on any device; later engine work won part of that back.</p>
+<h2 id=sec-3>3. Where the speed came from</h2>
+<p>Compressing is the easy direction. The encoder already has every token, so it can score a whole segment in one forward
+pass, the way a model is trained. Decompressing is harder: the decoder doesn&rsquo;t know token 2 until it has decoded token 1.
+So we cut the input into independent segments and decode thousands of them together. Each GPU step adds one token to every
+segment (<a href="#fig-3">Fig. 3</a>), and the job is to make each step cheap.</p>
+<figure id=fig-3><figcaption>Fig. 3. Zip and unzip over segments.</figcaption><div class=sub>Four segments of 14 tokens,
+as a sketch. Blue: tokens done; dark blue: the current unzip step; gray: not decoded yet.</div>{fig_segments()}</figure>
+<p><a href="#fig-4">Fig. 4</a> follows unzip time through the versions at the same segment length. Four changes did most of the
+work: a smaller model (v6), our own engine instead of vLLM (v8), attention over a sliding window of recent tokens (v10, then
+shorter windows in v16), and keeping the coder on the GPU so a step never waits for the CPU (v3). The jumps up are deliberate.
+v7 and v9 bought back ratio with bigger or longer-trained models, and v12 switched to integer arithmetic, which costs 11 to 19%
+in speed but makes the archives decode on any device (<a href="#sec-4">Sec. 4</a>).</p>
+<figure id=fig-4><figcaption>Fig. 4. Unzip time per GB for each version, at 8,192-token segments.</figcaption><div class=sub>
+Estimated hours to unzip 1 GB on one H100 (mean of the enwik8 and PairLogsLong estimates, log scale); filled dots mark the
+changes named in the text. From v15.4 on, inputs go into one archive per GB, so the last two points are not quite the same
+setup as the rest. Hover a dot for its ratio and what changed.</div>{fig_path(d)}</figure>
+<details class=more><summary>Table 2: the six biggest speed-ups, with the measured numbers</summary>
+{tab_opt(d)}</details>
 
-<h2 id=sec-4>4. Making the GPU deterministic</h2>
-<p class=post>The decoder must compute exactly the encoder&rsquo;s probabilities, to the last bit; one differing bit in one
-probability and every later token comes out wrong. GPUs do not give that for free: a matrix product adds its terms in an order
-that depends on the kernel the library picks, and that choice changes with the batch size and with whether the model scores many
-tokens at once (zip) or one at a time (unzip). Floating-point addition is not associative, so the results differ in the last bits.
-ilogs got to exact results in three steps:</p>
+<h2 id=sec-4>4. Getting the same bits on every machine</h2>
+<p>The decoder has to compute exactly the probabilities the encoder used, down to the last bit. If one probability is off by
+a single bit, the decoder can pick the wrong token, and everything after it comes out wrong.</p>
+<p>GPUs don&rsquo;t give you this for free. Floating-point addition depends on the order of the terms, and a GPU kernel picks
+its order based on the shapes it gets. Those shapes differ between compressing (many tokens per call) and decompressing (one
+token per segment per call). We fixed this in three steps (<a href="#fig-5">Fig. 5</a>):</p>
 <ol class=steps>
-<li><b>Batch-invariant vLLM (v1).</b> vLLM&rsquo;s batch-invariant mode fixes the reduction order of every kernel, so a token&rsquo;s
-probabilities no longer depend on what else is in the batch. Scoring a whole prompt then equals decoding it token by token on all
-512 of 512 positions tested, at the cost of decode steps 2.3x slower than stock vLLM
+<li><b>Batch-invariant vLLM (v1).</b> vLLM has a mode that fixes the summation order of every kernel. With it, scoring a
+prompt in one pass matched decoding it token by token at all 512 positions we tested. Decoding got 2.3x slower
 (<a href="{R01}#tab-8">report 01, Table 8</a>).</li>
-<li><b>Fixed tiles in our own engine (v8).</b> Our Triton kernels use one fixed tile shape and one fixed attention order for every
-batch, so zip, unzip and the check of speculative drafts compute the same bits: 0 of 2,404 rows differ
+<li><b>Fixed tiles in our own engine (v8).</b> Our Triton kernels always use the same tile shape and attention order,
+whatever the batch. Zip, unzip and the check of speculative drafts then agreed on every row: 0 of 2,404 differed
 (<a href="{R01B}">report 01b</a>).</li>
-<li><b>Integer arithmetic (v12 onward).</b> The model is converted to integers after quantization-aware training: int8 matrix
-products with integer rescaling, int8 keys and values, attention with an integer polynomial for the exponential, and an integer
-CDF for the coder. Integer sums are exact in any order, so the result no longer depends on the hardware at all: the CUDA engine
-equals an int64 reference, and files zipped on the H100 unzip to identical tokens on a MacBook (CPU, MPS and Metal, 50 of 50 files).
-The archive header holds the integer model&rsquo;s sha256, and every engine change must reproduce the same archive bytes.</li>
+<li><b>An integer model (v12 on).</b> We trained the model to tolerate quantization, then converted every operation to
+integers: int8 matrix multiplies, int8 keys and values, an integer polynomial for the exponential in attention, and an
+integer CDF for the coder. Integer sums give the same answer in any order, so the hardware no longer matters.</li>
 </ol>
+<figure id=fig-5><figcaption>Fig. 5. Three steps to exact decoding, and where the integer model has been checked.</figcaption>
+<div class=sub>Top: what each step made identical. Bottom: devices that decode the H100&rsquo;s archives to the same tokens.
+Hover a box for details.</div>{fig_determinism(d)}</figure>
+<div class=callout id=mac><p><b>Tested on Mac and CPU.</b> We check the integer model away from the H100 too. An int64
+reference forward on a Linux CPU produces the same logits as the CUDA engine. Archives compressed on the H100 decompress bit for
+bit on a MacBook (Apple M5 Max) on its CPU, through PyTorch MPS, and with our own Metal kernels (50 of 50 files in one test,
+and each new model is checked again). The Metal decoder is fast enough to use: it decompresses v16.8-l18 archives at about
+{d['mac']:.0f} h per GB, measured on 64 MB of AgentTrove agent traces (<a href="{R01}#fig-2b">report 01, Fig. 2b</a>).</p></div>
 
 <h2 id=sec-5>5. Next</h2>
-<p class=post>The target is about 25 to 30 minutes to unzip 1 GB on one GPU, {F['unzip'] / 1800:.1f}x to {F['unzip'] / 1500:.1f}x faster than today, for a small loss in
-ratio and with zip no slower. The plan, the levers we have and who owns each are in <a href="{R01B}">report 01b, Sec. 0</a>.</p>
+<p>Unzip still takes {hours(F['unzip'])} per GB. Our target is 25 to 30 minutes, about {F['unzip'] / 1800:.1f}x to
+{F['unzip'] / 1500:.1f}x faster, giving up a little ratio if we have to and without making zip slower. The plan is in
+<a href="{R01B}">report 01b, Sec. 0</a>.</p>
 
-<details class=more><summary>Appendix: how the coder works, and the early changes ilogs made to gptzip</summary>
+<details class=more><summary>Appendix: the coding loop we started from, and our early changes to it</summary>
 <p>ilogs started from <a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> (commit <code>1c3a8e7</code>,
 Apache-2.0). Its coding loop:</p>
-<figure id=fig-2><figcaption>Fig. 2. One iteration per token; encoder and decoder run the same loop.</figcaption>
+<figure id=fig-6><figcaption>Fig. 6. One iteration per token; encoder and decoder run the same loop.</figcaption>
 <div class=sub>Shaded: the step that costs time (the model forward) and the step that fixes the bit format (the range coder). Hover a
 box for its detail.</div>{fig_pipeline()}</figure>
 <ol class=steps>
@@ -382,9 +639,9 @@ token, so no token gets zero width.</li>
 <li><b>Range coder</b> (<code>native/range.c</code>): 32-bit bounds with E1/E2/E3 renormalization. The encoder narrows the interval to
 the token&rsquo;s slice; the decoder finds the slice that holds the code value, which gives the token.</li>
 </ol>
-<p>Every token keeps an interval of at least 2 integers and the bounds cannot overflow, so the coder is lossless; it emits 716 bits
-for 716.8 bits of GPT-2 cross-entropy on 712 tokens and takes under 1% of run time. <a href="#tab-3">Table 3</a> lists the early
-changes to this loop on CPU; the GPU coder and its versions are in <a href="{R01B}">report 01b</a>.</p>
+<p>Every token keeps an interval of at least 2 integers and the bounds cannot overflow, so the coder is lossless. It takes under
+1% of run time. <a href="#tab-3">Table 3</a> lists the early changes to this loop on CPU; the GPU coder and its versions are in
+<a href="{R01B}">report 01b</a>.</p>
 {tab_changes()}
 </details>
 
@@ -392,7 +649,7 @@ changes to this loop on CPU; the GPU coder and its versions are in <a href="{R01
 (costs in <a href="{R01}#cost">report 01, Computational cost</a>).</p></details>
 <details><summary>Reproducibility</summary>
 <p>Regenerate: <code>.venv/bin/python -m ilogs.report_00</code>.</p>
-<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/00_overview.html with a generator ilogs/report_00.py: a short blog post on ilogs that starts at the high level and then goes into detail. Sections: (1) the idea (language model + arithmetic coder; inference only, fixed weights, only per-archive norm gains fit at zip time; one sentence contrasting Hutter Prize compressors such as tufazip, which train a transformer on the file as they code and so memorize it, with days of decompression); (2) compression ratio against speed: a two-panel figure (ratio vs zip / unzip time per GB, log x) and a table (enwik8 and PairLogsLong ratios with the multiple of paq8px -8LT, zip and unzip per GB) for zstd, paq8px, gptzip's loop, ilogs-gpu-v1 and the fastest and best-ratio v16 GB-archive points, all read with the loaders of data/benchmarks/long_bench_table.py (load_classical, load_gpu, gb_points(load_v15()), results/gptzip_estimate), plus the 10 KB per-input multiples from data/benchmarks/sec1_data.py; say that logs reach a much higher ratio, that ilogs's lead is largest on agent sessions at 10 KB, and that at 1 MB paq8px narrows it on logs; (3) the changes that saved the most time, ranked (pruned fine-tuned model v6, own engine v8, sliding windows v16.3-v16.8 and 32K to 8K segments computed from the GB points, GPU-side CDF and range decoder v3, speculative unzip; the integer model's cost), quoting ilogs/versions.py; (4) GPU determinism: batch-invariant vLLM, fixed-tile engine, integer model exact across H100 and Mac; (5) next: 25-30 min unzip per GB (report 01b Sec. 0). Keep the gptzip coding loop and the table of early changes in a collapsed appendix. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
+<pre class=prompt style="white-space:pre-wrap">In /data/chandan.singh/misc/ilogs, write reports/00_overview.html with a generator ilogs/report_00.py: a short blog post on ilogs in plain language, high level first. Sections: (1) how it works, with a zip/unzip diagram; say early that ilogs only runs inference with fixed weights (only per-archive norm gains are fit) and contrast it in one sentence with Hutter Prize compressors such as tufazip, which train on the file as they code and so memorize it; (2) how it compares: the ratio vs zip / unzip time per GB scatter and a small table (enwik8 and PairLogsLong ratios as multiples of paq8px -8LT, zip and unzip per GB) for zstd, paq8px, gptzip's loop, ilogs-gpu-v1 and the fastest and best-ratio v16 GB-archive points, read with data/benchmarks/long_bench_table.py (load_classical, load_gpu, gb_points(load_v15()), results/gptzip_estimate), plus the 10 KB multiples from data/benchmarks/sec1_data.py; (3) where the speed came from: a segment diagram, a chart of each version's unzip time per GB at 8,192-token segments (the vN_best loaders of long_bench_table, then the v16.8 GB points) and a collapsed table of the biggest speed-ups quoting ilogs/versions.py; (4) GPU determinism: a diagram of batch-invariant vLLM, fixed tiles, integer model, plus a note on the Linux CPU and MacBook (CPU, MPS, Metal) checks with the Mac unzip time from data/benchmarks/results/mac/mac_per_gb_runs.json; (5) next: 25-30 min unzip per GB (report 01b Sec. 0). Keep gptzip's coding loop and the early change table in a collapsed appendix. Follow AGENTS.md report rules, then run reports/make_index.py.</pre></details>
 <script>function openTo(h){{const el=h&&document.getElementById(h.slice(1));if(!el)return;for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;el.scrollIntoView();}}
 addEventListener("hashchange",()=>openTo(location.hash));openTo(location.hash);
 document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');if(a)setTimeout(()=>openTo(a.getAttribute("href")),0);}});</script>
