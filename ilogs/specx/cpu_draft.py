@@ -174,6 +174,11 @@ def work_epoch(w, W, tok, off, n, seen, key, dtok, dsc, dirty, pub, lkey, lpos, 
 
 def _shm(name, shape, dtype):
     sh = shared_memory.SharedMemory(name=name)
+    try:  # the creator owns the segment: a worker must not let its resource tracker unlink it at exit (py3.12 has no track=False)
+        from multiprocessing import resource_tracker
+        resource_tracker.unregister(sh._name, "shared_memory")
+    except Exception:  # noqa: BLE001
+        pass
     return sh, np.ndarray(shape, dtype=dtype, buffer=sh.buf)
 
 
@@ -276,4 +281,8 @@ class CpuDrafter:
             if p.is_alive():
                 p.terminate()
         for h in self.shm:
-            h.close(); h.unlink()
+            h.close()
+            try:
+                h.unlink()
+            except FileNotFoundError:
+                pass
