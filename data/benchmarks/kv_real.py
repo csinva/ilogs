@@ -57,6 +57,8 @@ CONFIGS["v18wd"] = cfg(WC)
 DROP = {"v18wd": {3, 16}}
 for _w in (4096, 8192):  # mlp_prune.py window arms on v18wc_long (= v18wc windows): global 6 windowed
     CONFIGS[f"v18wc_g6w{_w}"] = cfg(WC + [([6], _w)])
+for _w in (1024, 512):  # 8K-shaped heal probes on v18wc_long: globals 1, 8 at _w
+    CONFIGS[f"v18wc_g18w{_w}"] = cfg([([1, 8], _w), (LO8, 256)])
 CONFIGS["v18wg_kv4g6"] = cfg(WC + [([6], 8192)])  # v18wg (= v18wc_g6w8192) with 4 KV heads on stored 6 (kv_merge --init mean)
 HEADS["v18wg_kv4g6"] = [4 if i == 6 else HK for i in range(20)]
 for _j in (4, 7, 9, 10, 11, 12, 15, 17):  # layerdrop_probes.py LD_BASE=v18wd single drops (v18wc numbering)

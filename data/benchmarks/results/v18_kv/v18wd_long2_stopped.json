@@ -1,0 +1,22 @@
+{
+ "run": "v18wd_long2",
+ "start": "/data20/chandan.singh/runs/lp03_ft/v18wd_long/merged",
+ "teacher": "v15c_heal/merged",
+ "seed": 27,
+ "steps_planned": 7500,
+ "stopped": "2026-12-10 ~05:40 ET by ilogs-main/coordinator after the 2.5K point (job 2669122)",
+ "note": "second-round KD-v15c heal: no gain",
+ "point_2500_16k": {
+  "agent": {
+   "bpb_gb_llm": 0.40118,
+   "vs_v18wd_long_pct": 0.26,
+   "vs_v18wc_long_pct": 1.983
+  },
+  "syslog": {
+   "bpb_gb_llm": 0.38125,
+   "vs_v18wd_long_pct": 0.184,
+   "vs_v18wc_long_pct": 1.445
+  }
+ },
+ "damage_file": "data/benchmarks/results/v18_kv/damage_v18wdL2_s2500_B.json"
+}
