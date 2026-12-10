@@ -434,7 +434,7 @@ def figure(S, gpu_only=False):
                                                                             ("v154l14gb", "ilogs-gpu-v15.4-l14: v15-l14 in its GB archive (per-GB estimate)"),
                                                                             ("v154l14agb", "ilogs-gpu-v15.4-l14a: 14 layers (l14a) in its GB archive (per-GB estimate)"),
                                                                             ("v161gb", "ilogs-gpu-v16.1: v15.4 plus per-archive gains (per-GB estimate)"))
-                                                                            + tuple((k, f"{v}: {d} (per-GB estimate; line over 32K / 16K / 8K segments)") for k, v, d, _, _ in NEWGB)
+                                                                            + tuple((k, f"{v}: {d} (per-GB estimate; one star per segment length, joined; hover for each)") for k, v, d, _, _ in NEWGB)
                     if gpu_only and any(p.get("marker") == "star" and p["color"] == COL[k] for p in pts))
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
