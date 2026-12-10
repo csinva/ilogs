@@ -1,0 +1,18 @@
+{
+ "slots": 776,
+ "V": 151669,
+ "steady_tok_s": 48300.0,
+ "today_ms_per_slot_token": 16.06625258799172,
+ "head1024_ms": 0.6910357157389323,
+ "head256_ms": 0.428382937113444,
+ "cdf_bounds_ms": 0.3123807907104492,
+ "local2x256_gemms_ms": 0.15953173637390136,
+ "local_ms_kernels": 0.9002954641977946,
+ "local_ms_est": 1.4002954641977947,
+ "heavy_1row_ms": 19.786,
+ "B8_ms_per_slot_token": 3.873545464197795,
+ "B8_speedup_vs_today": 4.147686592680542,
+ "B16_ms_per_slot_token": 2.636920464197795,
+ "B16_speedup_vs_today": 6.092808943662774,
+ "local_frac_of_today": 0.08715756561952769
+}
