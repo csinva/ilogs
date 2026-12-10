@@ -1,0 +1,3 @@
+-- v18wd_long long8k rows
+rows mode E=4 slots=2: IV2_ROWS_OK (3263 steps, 23.9 s)
+-- v18wd8k long8k rows (default, IV_GROUP=0, IV_TGS=0): IV2_ROWS_OK x3 (3263 steps)
