@@ -1115,8 +1115,14 @@ equal the spec on the Mac for the smoke file and the healed v19b8.</p>
 stream, though each passes its own H100 round trip. Both put 1,024-key windows on low layers (1 and 7, or 1 and 5), which the
 working v18wd_long keeps at 2,048. The Mac follows the spec there: on a real 8,192-token row with bounds from the CPU reference
 (<code>xplat/probes/make_long_vector.py</code>), Metal rows mode equals the reference through 3,263 steps and eight wraps of those
-windows in three kernel settings. The models' own test vectors could not catch this (their long row has 1,536 tokens); the H100
-engine is being checked against the reference on the long rows.</p>
+windows in three kernel settings, and slot reuse after wrapped rings is exact too. The failure dump (<code>IV_FAILDUMP</code>) diffed
+against the H100's segment tokens isolated one stream of 384 (segment 837, residual position 22, no window wrap): there the Mac's
+logits in the batch are bit-identical to a single-row decode and its interval equals the CPU reference, while a replay of the
+native range decoder over the archive bytes with the reference's intervals (identical on x86 and arm64,
+<code>xplat/probes/rc_replay.py</code>) shows the bytes were written with a different interval. The cause was on the H100: its
+int32 residual wrapped around where the spec saturates to &plusmn;(2<sup>31</sup> &minus; 1) after the o / down additions (242 rows of
+that segment); the Mac saturates as the spec does. The engine is fixed and the archives are re-zipped; the test vectors gain a
+saturating row.</p>
 """
 
 def v141_html():
