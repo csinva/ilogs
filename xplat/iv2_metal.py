@@ -28,17 +28,31 @@ using namespace metal;
 
 // Key / value heads of the layers this library is compiled for (lib(hk)): NKV 8 is every uniform model (and the int-v2
 // step kernels, which assume 8). A threadgroup of the rows-mode attention kernels serves query heads 2 j, 2 j + 1
-// (j = 0 .. 7) and reads key / value head KVJ(j) = j / (8 / NKV) of the cache [slots, NKV, n, 128] (query head h reads
-// key head h // (16 / NKV)). For NKV 8 the macros expand to the literal indices of the uniform kernels.
+// (j = 0 .. NJ - 1) and reads key / value head KVJ(j) = j / (NJ / NKV) of the cache [slots, NKV, n, 128] (query head h
+// reads key head h // (NQH / NKV)). For NKV 8 the macros expand to the literal indices of the uniform kernels.
 #ifndef NKV
 #define NKV 8
 #endif
-#if NKV == 8
+// Model shape (lib(hk, shape), int-v3 rows mode): NQH query heads (NJ = NQH / 2 pairs: the attention threadgroups of a
+// row), attention output width OW = NQH * 128, hidden HID, MLP width FFW. Defaults Qwen3-0.6B (16, 8, 2048, 1024, 3072)
+// as literals: with them the preprocessed source is token for token the one before these macros.
+#ifndef NQH
+#define NQH 16
+#define NJ 8
+#define OW 2048
+#endif
+#ifndef HID
+#define HID 1024
+#endif
+#ifndef FFW
+#define FFW 3072
+#endif
+#if NKV == NJ
 #define KVJ(j) (j)
 #else
-#define KVJ(j) ((j) / (8 / NKV))
+#define KVJ(j) ((j) / (NJ / NKV))
 #endif
-#define NQKV (16 + 2 * NKV)
+#define NQKV (NQH + 2 * NKV)
 
 inline long lmax(long a, long b) { return a > b ? a : b; }
 inline long lmin(long a, long b) { return a < b ? a : b; }
@@ -163,9 +177,13 @@ inline void norm8s_row(device const long* xr, device const long* G, long d, long
 // int-v3 embedding rows (iv3.IntV3M.embed): x[r, i] = requant(W8[t_r, i] * m[t_r], sh) (rounding half up; sh < 0 shifts left)
 kernel void embed8(device const char* W [[buffer(0)]], device const long* Mh [[buffer(1)]], device const long* tok [[buffer(2)]],
                    device long* x [[buffer(3)]], device const long* prm [[buffer(4)]], uint gid [[thread_position_in_grid]]) {
+#if HID == 1024
     const long r = gid >> 10, i = gid & 1023, sh = prm[0];
+#else
+    const long r = gid / HID, i = gid % HID, sh = prm[0];
+#endif
     const long t = tok[r];
-    const long p = (long)W[t * 1024 + i] * (long)Mh[t];
+    const long p = (long)W[t * HID + i] * (long)Mh[t];
     x[gid] = sh >= 0 ? ((p + ((1L << sh) >> 1)) >> sh) : (p << (-sh));
 }
 
@@ -203,8 +221,8 @@ kernel void req8_rows(device const long* u [[buffer(0)]], device const long* ev 
     if (tid == 0) { const long r0 = lmax(bitlen(M) - 16, 0L); rs[row] = M >> r0; rs0[row] = r0; }
 }
 
-// x [R, 1024] += requant(GEMM) (saturated), then norm8(x, G) (mode 0) or the head's l2n(x, t) (mode 1).
-// acc [kc, R, 1024]; prm {kc, R, t, mode, mN, shN}; mode 2: int-v3 static norm8 (mN, shN)
+// x [R, HID] += requant(GEMM) (saturated), then norm8(x, G) (mode 0) or the head's l2n(x, t) (mode 1).
+// acc [kc, R, HID]; prm {kc, R, t, mode, mN, shN}; mode 2: int-v3 static norm8 (mN, shN)
 kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
                       device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device long* x [[buffer(5)]],
                       device const long* G [[buffer(6)]], device float* X [[buffer(7)]], device long* rs [[buffer(8)]],
@@ -212,7 +230,7 @@ kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* 
                       uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[8];
-    const long d = 1024, kc = prm[0], RN = prm[1] * d;
+    const long d = HID, kc = prm[0], RN = prm[1] * d;
     const long a = rs_i[row], a0 = rs0_i[row];
     device long* xr = x + row * d;
     const long SAT = 2147483647L;
@@ -226,8 +244,8 @@ kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* 
     else l2n_row<256>(xr, d, prm[2], X, X16, row, tid, sg, ln, red);
 }
 
-// gate / up = requant(GEMM) [R, 2 * 3072]; h = silu_mul(g, u) -> D8 = req8(h), rowscale(M). h: scratch [R, 3072].
-// acc [kc, R, 6144]; prm {kc, R, static, sd}; static: D8 = clamp(requant(h, sd)), rs 1
+// gate / up = requant(GEMM) [R, 2 * FFW]; h = silu_mul(g, u) -> D8 = req8(h), rowscale(M). h: scratch [R, FFW].
+// acc [kc, R, 2 * FFW]; prm {kc, R, static, sd}; static: D8 = clamp(requant(h, sd)), rs 1
 kernel void gu_silu(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
                     device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device const long* sig [[buffer(5)]],
                     device long* h [[buffer(6)]], device float* X [[buffer(7)]], device long* rs [[buffer(8)]],
@@ -235,7 +253,7 @@ kernel void gu_silu(device const float* acc [[buffer(0)]], device const long* rs
                     uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                     uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[8];
-    const long F = 3072, kc = prm[0], RN = prm[1] * 2 * F;
+    const long F = FFW, kc = prm[0], RN = prm[1] * 2 * F;
     const long a = rs_i[row], a0 = rs0_i[row];
     device long* hr = h + row * F;
     long mu = 0;
@@ -522,7 +540,7 @@ kernel void head_cdf2(device const float* acc [[buffer(0)]], device const long* 
 inline long ring_slot(long p, long ring, long sinks, long Wr) { return (!ring || p < sinks + Wr) ? p : sinks + (p - sinks) % Wr; }
 
 // as qkv_post; K8 / V8 at (rslot[r], ring_slot(rpos[r])), kpos[rslot[r], slot] = rpos[r]. prm {kc, R, ring, sinks, Wr, nslot, mq, shq, mk, shk}
-// NKV key / value heads: GEMM rows [q 16 * 128 | k NKV * 128 | v NKV * 128], R * NQKV threadgroups of 128
+// NKV key / value heads: GEMM rows [q NQH * 128 | k NKV * 128 | v NKV * 128], R * NQKV threadgroups of 128
 kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
                        device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device const long* Gq [[buffer(5)]],
                        device const long* Gk [[buffer(6)]], device const long* cosT [[buffer(7)]], device const long* sinT [[buffer(8)]],
@@ -539,8 +557,8 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
     const long pos = rpos[row], b = rslot[row], slot = ring_slot(pos, prm[2], prm[3], prm[4]);
     const long c = hh * 128 + d;
     const long y = gemm_out(acc, kc, RN, row * (NQKV * 128) + c, rs_i[row], rs0_i[row], m[c], sh[c]);
-    if (hh >= 16 + NKV) {
-        const long v8 = lclamp(y, -127L, 127L), base = (b * NKV + (hh - 16 - NKV)) * nslot + slot;
+    if (hh >= NQH + NKV) {
+        const long v8 = lclamp(y, -127L, 127L), base = (b * NKV + (hh - NQH - NKV)) * nslot + slot;
         if (prm[11]) {      // V4 PROTOTYPE (timing only, no spec): m_g = max(1, ceil(max |V8_g| / 7)), V4 = round(V8 / m_g)
             const int av = (int)(v8 < 0 ? -v8 : v8), mg = max(1, (simd_max(av) + 6) / 7);
             const int q4 = (2 * av + mg) / (2 * mg), v4 = v8 < 0 ? -q4 : q4;
@@ -550,10 +568,10 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
         } else {
             Vc[base * 128 + d] = (char)v8;
         }
-        if (hh == 16 + NKV && d == 0) kpos[b * nslot + slot] = (int)pos;
+        if (hh == NQH + NKV && d == 0) kpos[b * nslot + slot] = (int)pos;
         return;
     }
-    const bool isq = hh < 16;
+    const bool isq = hh < NQH;
     const long a = y < 0 ? -y : y;
     const long s0 = lmax(tg_max<128>(bitlen(a), red, sg, ln) - 18, 0L);
     const long xs = fshr(y, s0);
@@ -565,8 +583,8 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
     const long j = d & 63, cs = cosT[pos * 64 + j], sn = sinT[pos * 64 + j];
     const long av = buf[j], bv = buf[j + 64];
     const long r = d < 64 ? fshr(av * cs - bv * sn + (1L << 13), 14) : fshr(bv * cs + av * sn + (1L << 13), 14);
-    if (isq) Q[(row * 16 + hh) * 128 + d] = lclamp(requant(r * prm[6], prm[7]), -16383L, 16383L);
-    else if (!prm[10]) Kc[((b * NKV + (hh - 16)) * nslot + slot) * 128 + d] = (char)lclamp(requant(r * prm[8], prm[9]), -127L, 127L);
+    if (isq) Q[(row * NQH + hh) * 128 + d] = lclamp(requant(r * prm[6], prm[7]), -16383L, 16383L);
+    else if (!prm[10]) Kc[((b * NKV + (hh - NQH)) * nslot + slot) * 128 + d] = (char)lclamp(requant(r * prm[8], prm[9]), -127L, 127L);
     else {
         // int-v4 draft K4 (intv4_k4_draft items 1-3, 7): X on the K8 grid with 8 more fraction bits; group g = d / 32 is
         // simdgroup sg; E per (token, head), m_g per group, K4 rounded half away from zero, packed as nibbles (low = even d)
@@ -581,7 +599,7 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
         const long q4 = divp(2 * ax + S, 2 * S);
         const int k4 = (int)(Xv < 0 ? -q4 : q4);
         const int nb = simd_shuffle_xor(k4, (ushort)1);
-        const long base = (b * NKV + (hh - 16)) * nslot + slot;
+        const long base = (b * NKV + (hh - NQH)) * nslot + slot;
         if ((d & 1) == 0) ((device uchar*)Kc)[base * 64 + d / 2] = (uchar)((k4 & 15) | ((nb & 15) << 4));
         if (ln == 0) Mc[base * 4 + sg] = (uchar)mg;
         if (d == 0) Ec[base] = (uchar)E;
@@ -600,13 +618,13 @@ inline int4 vload(device const char* V, device const uchar* MV, bool v4l, long k
     return int4((u << 28) >> 28, (u << 24) >> 28, (u << 20) >> 28, (u << 16) >> 28) * mg;
 }
 
-// attention output o of row r, column c (of 2,048); static a-site (prm[10], int-v3 sa = prm[11]): also the o GEMM's input
+// attention output o of row r, column c (of OW = 2,048 for 16 query heads); static a-site (prm[10], int-v3 sa = prm[11]): also the o GEMM's input
 // A8 = clamp(requant(o << ev, sa)) (fp32 + fp16) and rowscale 1, as req8_rows (one dispatch less per layer)
 inline void put_o(long v, long r, long c, device long* O, device const long* prm, device const long* ev, device float* X,
                   device half* X16, device long* rs, device long* rs0, bool first) {
-    O[r * 2048 + c] = v;
+    O[r * OW + c] = v;
     if (prm[10]) {
-        WX(r * 2048 + c, lclamp(requant(v * (1L << ev[c]), prm[11]), -127L, 127L));
+        WX(r * OW + c, lclamp(requant(v * (1L << ev[c]), prm[11]), -127L, 127L));
         if (first) { rs[r] = 1; rs0[r] = 0; }
     }
 }
@@ -709,11 +727,11 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     threadgroup ushort P[2][1024];
     threadgroup long4 part[256];
     threadgroup long red[8];
-    const long r = gid / 8, j = gid % 8, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const int NEG = -2147483647 - 1;
-    const long qv = Q[(r * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
+    const long qv = Q[(r * NQH + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
     long sh0 = SH, sh1 = SH;
     if (prm[6]) {
         const long aq = qv < 0 ? -qv : qv;
@@ -734,7 +752,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
     device const int* kp = kpos + b * nslot;
-    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device int* Sr = S + (r * NJ + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
     for (long k = tid; k < n; k += 256) {
         const long kk = kp[k];
@@ -809,11 +827,11 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup ushort P[2][1024];
     threadgroup long part[8][256];
     threadgroup long red[8];
-    const long r = gid / 8, j = gid % 8, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const int NEG = -2147483647 - 1;
-    const long qv = Q[(r * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
+    const long qv = Q[(r * NQH + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
     long sh0 = SH, sh1 = SH;
     if (prm[6]) {
         const long aq = qv < 0 ? -qv : qv;
@@ -840,7 +858,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
     device const int* kp = kpos + b * nslot;
-    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device int* Sr = S + (r * NJ + j) * 2 * nslot;
     const bool TGS = prm[14] != 0 && n <= 2048;          // scores in threadgroup memory (aliasing part, used only after the passes)
     threadgroup int* St = (threadgroup int*)&part[0][0];
     int m0 = NEG, m1 = NEG;
@@ -969,7 +987,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
 // bit-identical to attn_r. prm as attn_r plus {C, chunk} at [7], [8].
 inline void load_q2(device const long* Q, long r, long j, uint tid, threadgroup int* q, threadgroup long* red, uint sg, uint ln,
                     long q8, long SH, thread long& sh0, thread long& sh1) {
-    const long qv = Q[(r * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
+    const long qv = Q[(r * NQH + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
     sh0 = SH; sh1 = SH;
     if (q8) {
         const long aq = qv < 0 ? -qv : qv;
@@ -997,11 +1015,11 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup ushort P[2][1024];
     threadgroup long part[8][256];
     threadgroup long red[8];
-    const long r = gid / 8, j = gid % 8, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const int NEG = -2147483647 - 1;
-    const long qv = Q[(r * 16 + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
+    const long qv = Q[(r * NQH + 2 * j + (tid >> 7)) * 128 + (tid & 127)];
     long sh0 = SH, sh1 = SH;
     if (prm[6]) {
         const long aq = qv < 0 ? -qv : qv;
@@ -1022,7 +1040,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
     device const int* kp = kpos + b * nslot;
-    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device int* Sr = S + (r * NJ + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
     scores_wide(0, n, tid, kp, p, win, W, sinks, k4l, K, K4, M4, E4, &q[0][0], Sr, nslot, m0, m1);
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
@@ -1095,8 +1113,8 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
     const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
-    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
+    const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1115,7 +1133,7 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     device const uchar* M4 = Mc + (b * NKV + KVJ(j)) * nslot * 4;
     device const uchar* E4 = Ec + (b * NKV + KVJ(j)) * nslot;
     device const int* kp = kpos + b * nslot;
-    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device int* Sr = S + (r * NJ + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
     for (long k = k0 + tid; k < k1; k += 256) {
         const long kk = kp[k];
@@ -1148,7 +1166,7 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     }
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
-    if (tid == 0) { Mp[((r * 8 + j) * C + c) * 2] = M0; Mp[((r * 8 + j) * C + c) * 2 + 1] = M1; }
+    if (tid == 0) { Mp[((r * NJ + j) * C + c) * 2] = M0; Mp[((r * NJ + j) * C + c) * 2 + 1] = M1; }
 }
 
 kernel void attn_s1w(   // attn_s1 with scores_wide
@@ -1162,8 +1180,8 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
     const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
-    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
+    const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1177,12 +1195,12 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     device const uchar* M4 = Mc + (b * NKV + KVJ(j)) * nslot * 4;
     device const uchar* E4 = Ec + (b * NKV + KVJ(j)) * nslot;
     device const int* kp = kpos + b * nslot;
-    device int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device int* Sr = S + (r * NJ + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
     scores_wide(k0, k1, tid, kp, p, win, W, sinks, k4l, K, K4, M4, E4, q, Sr, nslot, m0, m1);
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
-    if (tid == 0) { Mp[((r * 8 + j) * C + c) * 2] = M0; Mp[((r * 8 + j) * C + c) * 2 + 1] = M1; }
+    if (tid == 0) { Mp[((r * NJ + j) * C + c) * 2] = M0; Mp[((r * NJ + j) * C + c) * 2 + 1] = M1; }
 }
 
 kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
@@ -1197,8 +1215,8 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
     const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
-    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
+    const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1207,11 +1225,11 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     long sh0, sh1;
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
     long M0 = -(1L << 62), M1 = -(1L << 62);
-    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
+    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * NJ + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * NJ + j) * C + cc) * 2 + 1]); }
     const bool v4l = prm[12] != 0;
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
-    device const int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device const int* Sr = S + (r * NJ + j) * 2 * nslot;
     long lsum0 = 0, lsum1 = 0;
     long4 acc4 = long4(0);
     const int g = tid >> 7, dcol = tid & 127;
@@ -1246,8 +1264,8 @@ kernel void attn_s2(device const long* Q [[buffer(0)]], device const char* Vc [[
     for (int q = 0; q < 4; q++) acc += part[g * 128 + (dcol >> 2) * 4 + q][dcol & 3];
     const long l0 = tg_sum<256>(lsum0, red, sg, ln);
     const long l1 = tg_sum<256>(lsum1, red, sg, ln);
-    Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
-    if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
+    Ap[((r * NJ + j) * C + c) * 256 + tid] = acc;
+    if (tid == 0) { Lp[((r * NJ + j) * C + c) * 2] = l0; Lp[((r * NJ + j) * C + c) * 2 + 1] = l1; }
 }
 
 kernel void attn_s2v(   // attn_s2 with a wide P . V: 16-byte V loads, both heads per thread, simd reductions (K8 / V8)
@@ -1263,8 +1281,8 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
     const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
-    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
+    const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1273,11 +1291,11 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     long sh0, sh1;
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
     long M0 = -(1L << 62), M1 = -(1L << 62);
-    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
+    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * NJ + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * NJ + j) * C + cc) * 2 + 1]); }
     const bool v4l = prm[12] != 0;
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
-    device const int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device const int* Sr = S + (r * NJ + j) * 2 * nslot;
     long lsum0 = 0, lsum1 = 0;
     long4 h0 = long4(0), h1 = long4(0);
     const int kp = (int)ln >> 3, cg = (int)ln & 7;
@@ -1343,8 +1361,8 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     for (int q = 0; q < 8; q++) acc += part[q][tid];
     const long l0 = tg_sum<256>(lsum0, red, sg, ln);
     const long l1 = tg_sum<256>(lsum1, red, sg, ln);
-    Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
-    if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
+    Ap[((r * NJ + j) * C + c) * 256 + tid] = acc;
+    if (tid == 0) { Lp[((r * NJ + j) * C + c) * 2] = l0; Lp[((r * NJ + j) * C + c) * 2 + 1] = l1; }
 }
 
 kernel void attn_s2x(   // timing only: attn_s2 without the P . V loop
@@ -1360,8 +1378,8 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8];
     const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
-    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
+    const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1370,11 +1388,11 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     long sh0, sh1;
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
     long M0 = -(1L << 62), M1 = -(1L << 62);
-    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
+    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * NJ + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * NJ + j) * C + cc) * 2 + 1]); }
     const bool v4l = prm[12] != 0;
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
-    device const int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device const int* Sr = S + (r * NJ + j) * 2 * nslot;
     long lsum0 = 0, lsum1 = 0;
     long4 acc4 = long4(0);
     const int g = tid >> 7, dcol = tid & 127;
@@ -1409,8 +1427,8 @@ device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device 
     for (int q = 0; q < 4; q++) acc += part[g * 128 + (dcol >> 2) * 4 + q][dcol & 3];
     const long l0 = tg_sum<256>(lsum0, red, sg, ln);
     const long l1 = tg_sum<256>(lsum1, red, sg, ln);
-    Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
-    if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
+    Ap[((r * NJ + j) * C + c) * 256 + tid] = acc;
+    if (tid == 0) { Lp[((r * NJ + j) * C + c) * 2] = l0; Lp[((r * NJ + j) * C + c) * 2 + 1] = l1; }
 }
 
 kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [[buffer(1)]], device const int* S [[buffer(2)]],
@@ -1427,8 +1445,8 @@ kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [
     threadgroup float Ot[2][8 * 128];                      // tile results (high, low)
     const long C = prm[7], chunk = prm[8];
     const long RR = prm[14];                               // prm[13]: launch order with the row fastest (a slot's rows adjacent)
-    const long r = prm[13] ? (long)(gid % RR) : gid / (8 * C), j = prm[13] ? (long)((gid / RR) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * RR)) : gid % C;
+    const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
@@ -1437,11 +1455,11 @@ kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [
     long sh0, sh1;
     load_q2(Q, r, j, tid, q, red, sg, ln, prm[6], SH, sh0, sh1);
     long M0 = -(1L << 62), M1 = -(1L << 62);
-    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * 8 + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * 8 + j) * C + cc) * 2 + 1]); }
+    for (long cc = 0; cc < C; cc++) { M0 = lmax(M0, Mp[((r * NJ + j) * C + cc) * 2]); M1 = lmax(M1, Mp[((r * NJ + j) * C + cc) * 2 + 1]); }
     const bool v4l = prm[12] != 0;
     device const char* V = Vc + (b * NKV + KVJ(j)) * nslot * (v4l ? 64 : 128);
     device const uchar* MV = Mvc + (b * NKV + KVJ(j)) * nslot * 4;
-    device const int* Sr = S + (r * 8 + j) * 2 * nslot;
+    device const int* Sr = S + (r * NJ + j) * 2 * nslot;
     long lsum0 = 0, lsum1 = 0;
     long acc = 0;                                          // thread: head g, column dcol
     const int g = tid >> 7, dcol = tid & 127;
@@ -1500,8 +1518,8 @@ kernel void attn_s2m(device const long* Q [[buffer(0)]], device const char* Vc [
     threadgroup_barrier(mem_flags::mem_threadgroup);
     const long l0 = tg_sum<256>(lsum0, red, sg, ln);
     const long l1 = tg_sum<256>(lsum1, red, sg, ln);
-    Ap[((r * 8 + j) * C + c) * 256 + tid] = acc;
-    if (tid == 0) { Lp[((r * 8 + j) * C + c) * 2] = l0; Lp[((r * 8 + j) * C + c) * 2 + 1] = l1; }
+    Ap[((r * NJ + j) * C + c) * 256 + tid] = acc;
+    if (tid == 0) { Lp[((r * NJ + j) * C + c) * 2] = l0; Lp[((r * NJ + j) * C + c) * 2 + 1] = l1; }
 }
 
 // ---- grouped split-K attention: the E verify rows of one slot (rows g0[g] .. g0[g] + gn[g] - 1, consecutive positions)
@@ -1534,8 +1552,8 @@ kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc
     threadgroup int q[1][256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -1592,13 +1610,13 @@ kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc
         for (int t = 0; t < 1; t++) {
             const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
             if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
-            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * NJ + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
         }
     }
     for (int t = 0; t < 1; t++) {
         const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
         const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
-        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * NJ + j) * C + c) * 2] = M0; Mp[(((r0 + t) * NJ + j) * C + c) * 2 + 1] = M1; }
     }
 }
 
@@ -1613,8 +1631,8 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
     threadgroup int part[4][1024];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -1630,8 +1648,8 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         pmx = lmax(pmx, rpos[r0 + t]);
         for (long cc = 0; cc < C; cc++) {
-            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
-            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * NJ + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * NJ + j) * C + cc) * 2 + 1]);
         }
     }
     const long n = ring ? nslot : lmin(pmx + 1, nslot);
@@ -1650,7 +1668,7 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
         if ((long)tid < nb) {
             for (int h = 0; h < 2; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
-                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                const int sv = h < np ? S[((r0 + t) * NJ + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
                 if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
                 if (sv != NEG && !P32) {
@@ -1709,11 +1727,11 @@ kernel void attn_s2g_1(device const long* Q [[buffer(0)]], device const char* Vc
     for (int o = (int)tid; o < np * 128; o += 256) {
         const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
         const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
-        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+        Ap[(((r0 + t) * NJ + j) * C + c) * 256 + rem] = acc;
     }
     for (int h = 0; h < 2; h++) {
         const long l = tg_sum<256>(lsum[h], red, sg, ln);
-        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * NJ + j) * C + c) * 2 + (h & 1)] = l;
     }
 }
 
@@ -1727,8 +1745,8 @@ kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc
     threadgroup int q[2][256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -1785,13 +1803,13 @@ kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc
         for (int t = 0; t < 2; t++) {
             const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
             if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
-            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * NJ + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
         }
     }
     for (int t = 0; t < 2; t++) {
         const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
         const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
-        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * NJ + j) * C + c) * 2] = M0; Mp[(((r0 + t) * NJ + j) * C + c) * 2 + 1] = M1; }
     }
 }
 
@@ -1806,8 +1824,8 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
     threadgroup int part[4][1024];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -1823,8 +1841,8 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         pmx = lmax(pmx, rpos[r0 + t]);
         for (long cc = 0; cc < C; cc++) {
-            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
-            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * NJ + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * NJ + j) * C + cc) * 2 + 1]);
         }
     }
     const long n = ring ? nslot : lmin(pmx + 1, nslot);
@@ -1843,7 +1861,7 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
         if ((long)tid < nb) {
             for (int h = 0; h < 4; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
-                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                const int sv = h < np ? S[((r0 + t) * NJ + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
                 if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
                 if (sv != NEG && !P32) {
@@ -1902,11 +1920,11 @@ kernel void attn_s2g_2(device const long* Q [[buffer(0)]], device const char* Vc
     for (int o = (int)tid; o < np * 128; o += 256) {
         const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
         const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
-        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+        Ap[(((r0 + t) * NJ + j) * C + c) * 256 + rem] = acc;
     }
     for (int h = 0; h < 4; h++) {
         const long l = tg_sum<256>(lsum[h], red, sg, ln);
-        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * NJ + j) * C + c) * 2 + (h & 1)] = l;
     }
 }
 
@@ -1920,8 +1938,8 @@ kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc
     threadgroup int q[3][256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -1978,13 +1996,13 @@ kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc
         for (int t = 0; t < 3; t++) {
             const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
             if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
-            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * NJ + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
         }
     }
     for (int t = 0; t < 3; t++) {
         const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
         const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
-        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * NJ + j) * C + c) * 2] = M0; Mp[(((r0 + t) * NJ + j) * C + c) * 2 + 1] = M1; }
     }
 }
 
@@ -1999,8 +2017,8 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
     threadgroup int part[4][1024];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -2016,8 +2034,8 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         pmx = lmax(pmx, rpos[r0 + t]);
         for (long cc = 0; cc < C; cc++) {
-            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
-            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * NJ + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * NJ + j) * C + cc) * 2 + 1]);
         }
     }
     const long n = ring ? nslot : lmin(pmx + 1, nslot);
@@ -2036,7 +2054,7 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
         if ((long)tid < nb) {
             for (int h = 0; h < 6; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
-                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                const int sv = h < np ? S[((r0 + t) * NJ + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
                 if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
                 if (sv != NEG && !P32) {
@@ -2095,11 +2113,11 @@ kernel void attn_s2g_3(device const long* Q [[buffer(0)]], device const char* Vc
     for (int o = (int)tid; o < np * 128; o += 256) {
         const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
         const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
-        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+        Ap[(((r0 + t) * NJ + j) * C + c) * 256 + rem] = acc;
     }
     for (int h = 0; h < 6; h++) {
         const long l = tg_sum<256>(lsum[h], red, sg, ln);
-        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * NJ + j) * C + c) * 2 + (h & 1)] = l;
     }
 }
 
@@ -2113,8 +2131,8 @@ kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc
     threadgroup int q[4][256];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -2171,13 +2189,13 @@ kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc
         for (int t = 0; t < 4; t++) {
             const int s0 = vis[t] ? a[t][0] : NEG, s1 = vis[t] ? a[t][1] : NEG;
             if (vis[t]) { m[t][0] = max(m[t][0], s0); m[t][1] = max(m[t][1], s1); }
-            if (t < nr) { device int* Sr = S + ((r0 + t) * 8 + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
+            if (t < nr) { device int* Sr = S + ((r0 + t) * NJ + j) * 2 * nslot; Sr[k] = s0; Sr[nslot + k] = s1; }
         }
     }
     for (int t = 0; t < 4; t++) {
         const long M0 = tg_max<256>((long)m[t][0], red, sg, ln);
         const long M1 = tg_max<256>((long)m[t][1], red, sg, ln);
-        if (tid == 0 && t < nr) { Mp[(((r0 + t) * 8 + j) * C + c) * 2] = M0; Mp[(((r0 + t) * 8 + j) * C + c) * 2 + 1] = M1; }
+        if (tid == 0 && t < nr) { Mp[(((r0 + t) * NJ + j) * C + c) * 2] = M0; Mp[(((r0 + t) * NJ + j) * C + c) * 2 + 1] = M1; }
     }
 }
 
@@ -2192,8 +2210,8 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
     threadgroup int part[4][1024];
     threadgroup long red[8];
     const long C = prm[7], chunk = prm[8], GG = prm[14];
-    const long g = prm[13] ? (long)(gid % GG) : gid / (8 * C), j = prm[13] ? (long)((gid / GG) % 8) : (gid / C) % 8;
-    const long c = prm[13] ? (long)(gid / (8 * GG)) : gid % C;
+    const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
+    const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2];
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
@@ -2209,8 +2227,8 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
         threadgroup_barrier(mem_flags::mem_threadgroup);
         pmx = lmax(pmx, rpos[r0 + t]);
         for (long cc = 0; cc < C; cc++) {
-            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * 8 + j) * C + cc) * 2]);
-            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * 8 + j) * C + cc) * 2 + 1]);
+            M[t][0] = lmax(M[t][0], Mp[(((r0 + t) * NJ + j) * C + cc) * 2]);
+            M[t][1] = lmax(M[t][1], Mp[(((r0 + t) * NJ + j) * C + cc) * 2 + 1]);
         }
     }
     const long n = ring ? nslot : lmin(pmx + 1, nslot);
@@ -2229,7 +2247,7 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
         if ((long)tid < nb) {
             for (int h = 0; h < 8; h++) {                    // all (row, head) pairs of the group
                 const int t = h >> 1, hd = h & 1;
-                const int sv = h < np ? S[((r0 + t) * 8 + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
+                const int sv = h < np ? S[((r0 + t) * NJ + j) * 2 * nslot + hd * nslot + k0 + tid] : NEG;
                 int p_ = 0;
                 if (sv != NEG) p_ = P32 ? p_of(M[t][hd], sv, sh[t][hd]) : 0;
                 if (sv != NEG && !P32) {
@@ -2288,11 +2306,11 @@ kernel void attn_s2g_4(device const long* Q [[buffer(0)]], device const char* Vc
     for (int o = (int)tid; o < np * 128; o += 256) {
         const long acc = (long)part[0][o] + (long)part[1][o] + (long)part[2][o] + (long)part[3][o];
         const int t = o >> 8, rem = o & 255;                    // o = (2 t + head) * 128 + col = 256 t + rem
-        Ap[(((r0 + t) * 8 + j) * C + c) * 256 + rem] = acc;
+        Ap[(((r0 + t) * NJ + j) * C + c) * 256 + rem] = acc;
     }
     for (int h = 0; h < 8; h++) {
         const long l = tg_sum<256>(lsum[h], red, sg, ln);
-        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * 8 + j) * C + c) * 2 + (h & 1)] = l;
+        if (tid == 0 && h < np) Lp[(((r0 + (h >> 1)) * NJ + j) * C + c) * 2 + (h & 1)] = l;
     }
 }
 
@@ -2301,10 +2319,10 @@ kernel void attn_s3(device const long* Ap [[buffer(0)]], device const long* Lp [
                     device half* X16 [[buffer(6)]], device long* rs [[buffer(7)]], device long* rs0 [[buffer(8)]],
                     uint gid [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]]) {
     const long C = prm[7];
-    const long r = gid / 8, j = gid % 8;
+    const long r = gid / NJ, j = gid % NJ;
     const int g = tid >> 7, dcol = tid & 127;
     long acc = 0, l = 0;
-    for (long cc = 0; cc < C; cc++) { acc += Ap[((r * 8 + j) * C + cc) * 256 + tid]; l += Lp[((r * 8 + j) * C + cc) * 2 + g]; }
+    for (long cc = 0; cc < C; cc++) { acc += Ap[((r * NJ + j) * C + cc) * 256 + tid]; l += Lp[((r * NJ + j) * C + cc) * 2 + g]; }
     l = lmax(l, 1L);
     const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
     put_o(o < 0 ? -rr : rr, r, (2 * j + g) * 128 + dcol, O, prm, ev, X, X16, rs, rs0, j == 0 && tid == 0);
@@ -2345,14 +2363,23 @@ kernel void gemv8(device const half* X [[buffer(0)]], device const char* W [[buf
 """
 
 _LIB = {}
+SHAPE0 = (16, 1024, 3072)      # (query heads, hidden, MLP width) of Qwen3-0.6B: SRC's default NQH, HID, FFW
 
 
-def lib(hk=8):
-    """The kernels compiled for layers with hk key / value heads (SRC's NKV; 8: SRC as is, every uniform model)."""
-    if hk not in _LIB:
-        assert hk in (1, 2, 4, 8), hk
-        _LIB[hk] = torch.mps.compile_shader(SRC if hk == 8 else f"#define NKV {hk}\n" + SRC)
-    return _LIB[hk]
+def lib(hk=8, shape=SHAPE0):
+    """The kernels compiled for layers with hk key / value heads (SRC's NKV) of a model of shape (query heads, hidden,
+    MLP width) (SRC's NQH, HID, FFW); hk 8 and SHAPE0: SRC as is, every uniform Qwen3-0.6B model."""
+    shape = tuple(int(v) for v in shape)
+    nqh, hid, ffw = shape
+    if (hk, shape) not in _LIB:
+        # a threadgroup serves query heads 2 j, 2 j + 1: both must read one key / value head (hk divides nqh / 2)
+        assert nqh % 2 == 0 and 0 < hk <= nqh // 2 and (nqh // 2) % hk == 0, (hk, shape)
+        assert hid % 4 == 0 and ffw % 4 == 0 and hid <= 1024, shape        # gemv8 char4 loads; the head is one K chunk
+        pre = "" if hk == 8 else f"#define NKV {hk}\n"
+        if shape != SHAPE0:
+            pre += f"#define NQH {nqh}\n#define NJ {nqh // 2}\n#define OW {nqh * 128}\n#define HID {hid}\n#define FFW {ffw}\n"
+        _LIB[(hk, shape)] = torch.mps.compile_shader(pre + SRC)
+    return _LIB[(hk, shape)]
 
 
 _PRM = {}
@@ -2453,7 +2480,13 @@ class IV2Metal:
         self.m, self.dev = m, m.dev
         self.L = m.L
         self.mx = 0
-        lib()
+        # shape from the model (int-v3: from its weights; int-v2: Qwen3-0.6B): query heads, hidden, MLP width per layer
+        self.nqh, self.dm = m.nh, m.dm
+        self.nj, self.ow = self.nqh // 2, self.nqh * 128
+        self.ffs = [p["down"].K for p in m.layers]
+        hks = getattr(m, "hks", None) or [8] * m.L
+        self.libs = [lib(hk, (self.nqh, self.dm, ff)) for hk, ff in zip(hks, self.ffs)]   # per layer (SRC as is: lib())
+        self.lib0 = self.libs[0]                     # shape-free kernels (gemv8, head_cdf): any of the model's libraries
         # half: the int8 GEMMs as fp16 x fp16 -> fp32 tile kernels (Metal 4, xplat/mps_kernels.py SRC_T) with every inner
         # chunk <= 1024 terms (exact); int8 values are exact in fp16. Else fp32 torch matmuls.
         import mps_kernels as MK
@@ -2531,7 +2564,7 @@ class IV2Metal:
             w8 = self._w8(lin)
             ks = -(-K // 1024)
             C = self._buf(key + ".C", (ks, B, N), torch.float32)
-            lib().gemv8(A, w8, C, prm((B, N, K), self.dev), threads=N // 16 * 128, group_size=128)
+            self.lib0.gemv8(A, w8, C, prm((B, N, K), self.dev), threads=N // 16 * 128, group_size=128)
             return C, ks
         ks = 1
         if N <= 1024 and B <= 512:
@@ -2556,6 +2589,7 @@ class IV2Metal:
         """tok int64 [B] at position pos -> X fp32 [B, 1024], the head's l2n input (iv2.IntV2M.logits takes it)."""
         m, dev, L = self.m, self.dev, lib()
         assert getattr(m, "hks", None) is None, "step (int-v2 B mode): 8 key / value heads in every layer"
+        assert (self.nqh, self.dm) == SHAPE0[:2] and set(self.ffs) == {SHAPE0[2]}, "step (int-v2 B mode): Qwen3-0.6B shape"
         B = tok.shape[0]
         x = m.emb[tok.to(dev)].to(torch.int64).contiguous()
         X, X16 = self._x("Xq", (B, 1024))
@@ -2593,7 +2627,7 @@ class IV2Metal:
 
     @torch.no_grad()
     def head_cdf(self, Xh, key, mode=0, rows=None):
-        """Xh fp32 [B, 1024] (head input), key int64 [B] (b* for mode 0, the token for mode 1) -> int64 [B, 3]
+        """Xh fp32 [B, dm] (head input), key int64 [B] (b* for mode 0, the token for mode 1) -> int64 [B, 3]
         (symbol, cdf(s), cdf(s + 1)) by one fused kernel per row after the fp32 head matmul. Xh None and rows int64 [n]:
         rows of the previous call's head output (no new matmul); key then has n entries."""
         self._pm("host_between")
@@ -2613,13 +2647,13 @@ class IV2Metal:
         out = self._buf(f"hout{int(rows is not None)}", (n, 3), torch.int64)
         sel = rows.to(self.dev).contiguous() if rows is not None else out
         if getattr(m, "q8", None) is None:          # int-v2: per-column requant
-            lib().head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
+            self.lib0.head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
                            prm((m.V, mode, int(rows is not None), 0, 0, 0, 0, 0), self.dev), sel, out, out, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
         elif ABL == "cdf":                           # timing only: no CDF / search
             pass
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
-            (lib().head_cdf2 if HCDF2 else lib().head_cdf)(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
+            (self.lib0.head_cdf2 if HCDF2 else self.lib0.head_cdf)(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
                            prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None)), self.dev),
                            sel, self._hrs, self._hrs0, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
@@ -2627,17 +2661,17 @@ class IV2Metal:
         return out
 
     def _head16(self, Xh, B):
-        """int-v3 head X8 . W8 with the fp16 tile kernels, one K chunk of 1,024 (|sum| <= 127 * 127 * 1024 < 2^24: exact in
+        """int-v3 head X8 . W8 with the fp16 tile kernels, one K chunk of dm <= 1,024 (|sum| <= 127 * 127 * 1024 < 2^24: exact in
         fp32), over the int8 head padded to a multiple of 32 rows (110,784): fp32 [B, Np], half the bytes of head_wt."""
         m, MK = self.m, self.MK
         L = MK.lib_t()
         if not hasattr(self, "_hw16"):
-            self._hw16 = m.head_w8.to(torch.float16).contiguous()               # [Np, 1024]
+            self._hw16 = m.head_w8.to(torch.float16).contiguous()               # [Np, dm]
             self._hn = self._hw16.shape[0]
             assert self._hn % 32 == 0 and self._hn >= m.V
         A = getattr(self, "_twin", {}).get((Xh.data_ptr(), tuple(Xh.shape)))
         if A is None:
-            A = self._buf("hA", (B, 1024), torch.float16)
+            A = self._buf("hA", (B, self.dm), torch.float16)
             A.copy_(Xh)
         N = self._hn
         if self._vmask is not None and HGATHER:      # vocab mask: only the present ids' columns (absent ones are never read)
@@ -2646,21 +2680,21 @@ class IV2Metal:
             Nc = w16c.shape[0]
             Cc = self._buf("hacc16c", (1, B, Nc), torch.float32)
             if B <= GEMV_MAX:
-                lib().gemv8(A, w8c, Cc, prm((B, Nc, 1024), self.dev), threads=Nc // 16 * 128, group_size=128)
+                self.lib0.gemv8(A, w8c, Cc, prm((B, Nc, self.dm), self.dev), threads=Nc // 16 * 128, group_size=128)
             else:
                 tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
                     (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
-                f(A, w16c, Cc, B, Nc, 1024, 1024, threads=[Nc // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+                f(A, w16c, Cc, B, Nc, self.dm, self.dm, threads=[Nc // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
             C[0].index_copy_(1, idx, Cc[0][:, :idx.numel()])
             return C[0]
         if B <= GEMV_MAX:
             C = self._buf("hacc16", (1, B, N), torch.float32)
-            lib().gemv8(A, m.head_w8, C, prm((B, N, 1024), self.dev), threads=N // 16 * 128, group_size=128)
+            self.lib0.gemv8(A, m.head_w8, C, prm((B, N, self.dm), self.dev), threads=N // 16 * 128, group_size=128)
             return C[0]
         tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
             (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
         C = self._buf("hacc16", (1, B, N), torch.float32)
-        f(A, self._hw16, C, B, N, 1024, 1024, threads=[N // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+        f(A, self._hw16, C, B, N, self.dm, self.dm, threads=[N // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
         return C[0]
 
     _vmask = None
@@ -2696,9 +2730,10 @@ class IV2Metal:
             self.prof[key] = self.prof.get(key, 0.0) + t - self._pt; self._pt = t
 
     def step_rows(self, tok, rslot, rpos, cache):
-        """Rows mode: tok, rslot, rpos int64 [R] (token, cache slot, position of each row) -> head input Xh fp32 [R, 1024].
+        """Rows mode: tok, rslot, rpos int64 [R] (token, cache slot, position of each row) -> head input Xh fp32 [R, dm].
         A slot's rows of one step must have distinct positions; positions below them must be in the cache already."""
-        m, dev, L = self.m, self.dev, lib()
+        m, dev, L = self.m, self.dev, self.libs[0]
+        dm, nj = self.dm, self.nj
         R = tok.shape[0]
         self._pstep = getattr(self, "_pstep", -1) + 1
         self._pon = PROF > 0 and self._pstep % PROF == 0
@@ -2723,25 +2758,24 @@ class IV2Metal:
         rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
         v3 = getattr(m, "q8", None) is not None
         if v3 and EMB8 and m.head_m.dtype == torch.int64 and m.head_w8.dtype == torch.int8:
-            x = self._buf("xemb", (R, 1024), torch.int64)
-            L.embed8(m.head_w8, m.head_m, tok.to(dev), x, prm((-(16 + m.E),), dev), threads=R * 1024, group_size=256)
+            x = self._buf("xemb", (R, dm), torch.int64)
+            L.embed8(m.head_w8, m.head_m, tok.to(dev), x, prm((-(16 + m.E),), dev), threads=R * dm, group_size=256)
         else:
             x = (m.embed(tok) if v3 else m.emb[tok.to(dev)].to(torch.int64)).contiguous()
-        X, X16 = self._x("Xq", (R, 1024))
+        X, X16 = self._x("Xq", (R, dm))
         rs, rs0 = self._buf("rs", (R,), torch.int64), self._buf("rs0", (R,), torch.int64)
-        Q = self._buf("Q", (R, 16, 128), torch.int64)
-        O = self._buf("O", (R, 2048), torch.int64)
-        h = self._buf("h", (R, 3072), torch.int64)
-        Xh, Xh16 = self._x("Xh", (R, 1024))
+        Q = self._buf("Q", (R, self.nqh, 128), torch.int64)
+        O = self._buf("O", (R, self.ow), torch.int64)
+        h = self._buf("h", (R, max(self.ffs)), torch.int64)       # gu_silu scratch, rows of the layer's width
+        Xh, Xh16 = self._x("Xh", (R, dm))
         st = lambda p: p.get("static", (0, 0, 0, 0))  # noqa: E731
         p0 = m.layers[0]
-        L.norm8(x, p0["G1"], X, rs, rs0, prm((1024, st(p0)[0], *(p0["n1"] if st(p0)[0] else (0, 0))), dev), X16,
+        L.norm8(x, p0["G1"], X, rs, rs0, prm((dm, st(p0)[0], *(p0["n1"] if st(p0)[0] else (0, 0))), dev), X16,
                 threads=R * 256, group_size=256)
         q8 = int(bool(v3 and m.q8))
-        L8 = L
         for l, p in enumerate(m.layers):
             hk = cache.hk[l]
-            L = L8 if hk == 8 else lib(hk)                 # the layer's key / value heads (SRC NKV); norms / GEMMs: any library
+            L = self.libs[l]                               # the layer's key / value heads and MLP width (SRC NKV, FFW)
             self._pm("embed_norm" if l == 0 else "res_norm")
             acc, kc = self._gemm(p["qkv"], X, R, "aqkv")
             self._pm("gemm_qkv")
@@ -2750,66 +2784,66 @@ class IV2Metal:
                          cache.kpos[l], rslot, rpos,
                          prm((kc, R, ring, w[1] if ring else 0, cache.Wr[l], ns, p["mq"], p["shq"], p["mk"], p["shk"],
                               int(cache.k4[l]), int(cache.v4[l])), dev), cache.M[l], cache.Ek[l], cache.Mv[l],
-                         threads=R * (16 + 2 * hk) * 128, group_size=128)
+                         threads=R * (self.nqh + 2 * hk) * 128, group_size=128)
             self._pm("qkv_post")
-            S = self._buf("Sr", (R, 8, 2, ns), torch.int32)
+            S = self._buf("Sr", (R, nj, 2, ns), torch.int32)
             pmax = self._pmax                                   # an upper bound on the rows' positions (host side)
             nk = ns if ring else min(pmax + 1, ns)
             if nk > SPLIT_MIN:        # long global layer: blocks of SPLIT_CHUNK keys
                 C = min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
             else:                     # short or ring: split only to fill the GPU (about SPLIT_TG threadgroups), >= 256 keys a block
-                C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * 8)), SPLIT_MAX))
+                C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * nj)), SPLIT_MAX))
             if GRING and ring and GROUP and self._groups is not None:
                 C = max(C, GRING)     # ring layers with draft rows: the grouped kernels (the window read once per slot)
             k4l = int(cache.k4[l]) * (2 if K4P else 1) or (3 if F32 else 0)   # 1 K4, 2 packed K4 scores, 3 K8 with fp32 FMAs
-            A, A16 = self._x("A8", (R, 2048))
+            A, A16 = self._x("A8", (R, self.ow))
             fa = (int(st(p)[2]) * FUSE_A, p.get("sa", 0))    # static a-site: the attention kernel writes A8 (no req8_rows)
             ap = (p["SH"] + 8 * int(k4l in (1, 2)), ns, ring, w[0] if w else 0, w[1] if w else 0, int(w is not None), q8)   # K4: shift SH + 8 - e
             if C == 1 and ABL == "ring":
                 pass                                        # timing only: no attention in single-chunk (ring) layers
             elif C == 1:
                 (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]), RSPARSE, TGS), dev),
-                         cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * 8 * 256, group_size=256)
+                         cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * nj * 256, group_size=256)
             else:
                 chunk = -(-nk // C)
                 grp = self._groups if (GROUP and self._groups is not None and not cache.v4[l] and k4l in (0, 1) and chunk <= 8192) else None
                 pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R), dev)
-                Mp = self._buf("Mp", (R, 8, C, 2), torch.int64)
-                Ap = self._buf("Ap", (R, 8, C, 256), torch.int64)
-                Lp = self._buf("Lp", (R, 8, C, 2), torch.int64)
+                Mp = self._buf("Mp", (R, nj, C, 2), torch.int64)
+                Ap = self._buf("Ap", (R, nj, C, 256), torch.int64)
+                Lp = self._buf("Lp", (R, nj, C, 2), torch.int64)
                 if grp is not None:
                     for nr, gg0, ggn, G in grp:
                         pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G), dev)
                         if ABL != "s1g": getattr(L, f"attn_s1g_{nr}")(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pg, cache.M[l], cache.Ek[l],
-                                                                     gg0, ggn, threads=G * 8 * C * 256, group_size=256)
+                                                                     gg0, ggn, threads=G * nj * C * 256, group_size=256)
                     for nr, gg0, ggn, G in grp:
                         pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G), dev)
                         if ABL != "s2g": getattr(L, f"attn_s2g_{nr}")(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pg, gg0, ggn,
-                                                                     threads=G * 8 * C * 256, group_size=256)
+                                                                     threads=G * nj * C * 256, group_size=256)
                 elif ABL != "s1": (L.attn_s1w if WIDE_S else L.attn_s1)(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],
-                          threads=R * 8 * C * 256, group_size=256)
-                if grp is None and ABL != "s2": (L.attn_s2x if ABL == "pv" else L.attn_s2m if MMA_PV == 1 and not cache.v4[l] else L.attn_s2v if MMA_PV == 2 and not cache.v4[l] else L.attn_s2)(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * 8 * C * 256, group_size=256)
-                L.attn_s3(Ap, Lp, O, pr, p["ev"], A, A16, rs, rs0, threads=R * 8 * 256, group_size=256)
+                          threads=R * nj * C * 256, group_size=256)
+                if grp is None and ABL != "s2": (L.attn_s2x if ABL == "pv" else L.attn_s2m if MMA_PV == 1 and not cache.v4[l] else L.attn_s2v if MMA_PV == 2 and not cache.v4[l] else L.attn_s2)(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pr, cache.Mv[l], threads=R * nj * C * 256, group_size=256)
+                L.attn_s3(Ap, Lp, O, pr, p["ev"], A, A16, rs, rs0, threads=R * nj * 256, group_size=256)
             self._pm(("attn_ring" if ring else "attn_global") + ("_1" if C == 1 else "_split"))
             if not fa[0]:
-                L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
+                L.req8_rows(O, p["ev"], A, rs, rs0, prm((self.ow, st(p)[2], p.get("sa", 0)), dev), A16, threads=R * 256, group_size=256)
             self._pm("req8")
             acc, kc = self._gemm(p["o"], A, R, "ao")
             self._pm("gemm_o")
-            Xn, Xn16 = self._x("Xn", (R, 1024))
+            Xn, Xn16 = self._x("Xn", (R, dm))
             L.res_norm8(acc, rs, rs0, p["o"].m, p["o"].sh, x, p["G2"], Xn, rs, rs0, prm((kc, R, 0, 2 if st(p)[1] else 0, *(p["n2"] if st(p)[1] else (0, 0))), dev), Xn16,
                         threads=R * 256, group_size=256)
             self._pm("res_norm")
             acc, kc = self._gemm(p["gu"], Xn, R, "agu")
             self._pm("gemm_gu")
-            D, D16 = self._x("D8", (R, 3072))
+            D, D16 = self._x("D8", (R, self.ffs[l]))
             L.gu_silu(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, h, D, rs, rs0, prm((kc, R, st(p)[3], p.get("sd", 0)), dev), D16,
                       threads=R * 256, group_size=256)
             self._pm("gu_silu")
             acc, kc = self._gemm(p["down"], D, R, "adown")
             self._pm("gemm_down")
             last = l == self.L - 1
-            nxt, nxt16 = (Xh, Xh16) if last else self._x("Xq", (R, 1024))
+            nxt, nxt16 = (Xh, Xh16) if last else self._x("Xq", (R, dm))
             if last:   # the head's input: int-v2 l2n (mode 1); int-v3 norm8 with Gf (mode 0, rs / rs0 kept for the head)
                 Gn, md, nn = (m.Gf, 0, (0, 0)) if v3 else (p["G1"], 1, (0, 0))
             else:

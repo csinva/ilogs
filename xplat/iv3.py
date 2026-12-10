@@ -66,17 +66,31 @@ class IntV3M(iv2.IntV2M):
             self.V, self.E = int(self.meta["vocab"]), int(self.meta["emb_log2step"])
             self.q8 = self.meta.get("q") == "r8"
             hw, hm = g("head.w"), g("head.m").to(I64)
-            self.head_w8 = hw.to(dev)                                       # int8 [rows, 1024]: embedding rows
+            # shapes from the weights (Qwen3-0.6B: hidden 1024, 16 query heads, MLP 3072; smaller int-v3 files differ):
+            # hidden = head.w columns, query heads = o.w columns / 128, KV heads per layer from qkv.w rows, MLP from down.w
+            L = self.meta["layers"]
+            self.dm, self.nh = hw.shape[1], f.get_slice("l0.o.w").get_shape()[1] // HD
+            hks = [(f.get_slice(f"l{i}.qkv.w").get_shape()[0] // HD - self.nh) // 2 for i in range(L)]
+            self.ffs = [f.get_slice(f"l{i}.down.w").get_shape()[1] for i in range(L)]
+            for i in range(L):
+                assert f.get_slice(f"l{i}.o.w").get_shape() == [self.dm, self.nh * HD], i
+                assert f.get_slice(f"l{i}.qkv.w").get_shape() == [(self.nh + 2 * hks[i]) * HD, self.dm], i
+                assert f.get_slice(f"l{i}.gu.w").get_shape() == [2 * self.ffs[i], self.dm], i
+            assert self.dm <= 1024, "the head's X8 . W8 is one fp32 chunk (127^2 * dm < 2^24)"
+            for k, v in (("hidden_size", self.dm), ("num_attention_heads", self.nh), ("intermediate", self.ffs)):
+                assert self.meta.get(k, v) == v, (k, self.meta[k], v)
+            self.head_w8 = hw.to(dev)                                       # int8 [rows, dm]: embedding rows
             self.head_m = hm.to(dev)                                        # [rows]
-            self.head_wt = hw[:self.V].to(F32).t().contiguous().to(dev)     # fp32 [1024, V]: the real tokens only
+            self.head_wt = hw[:self.V].to(F32).t().contiguous().to(dev)     # fp32 [dm, V]: the real tokens only
             self.head_mv = hm[:self.V].to(dev)
             self.mh, self.shh = (int(v) for v in g("head.q"))
             self.Gf = g("Gf").to(I64).to(dev)
-            # key / value heads per layer: a list in the file only when not uniform (v15g4: the global layers at 4); else 8
+            # key / value heads per layer (from qkv.w; meta lists them only when not uniform 8, v15g4); None: 8 everywhere
             nkv = self.meta.get("num_key_value_heads")
-            self.hks = [int(v) for v in nkv] if isinstance(nkv, list) else None
+            assert nkv is None or [int(v) for v in (nkv if isinstance(nkv, list) else [nkv] * L)] == hks, (nkv, hks)
+            self.hks = hks if hks != [HK] * L else None
             if self.hks is not None:
-                assert len(self.hks) == self.meta["layers"] and all(H % k == 0 for k in self.hks), self.hks
+                assert all(k > 0 and self.nh % k == 0 for k in self.hks), self.hks
                 assert self.q8, "per-layer key / value heads need int8 q (intv3_ref)"
             self.layers = []
             for i in range(self.meta["layers"]):
@@ -86,7 +100,7 @@ class IntV3M(iv2.IntV2M):
                 self.layers.append(dict(qkv=lin("qkv"), o=lin("o"), gu=lin("gu"), down=lin("down"),
                                         G1=g(p + "G1").to(I64).to(dev), G2=g(p + "G2").to(I64).to(dev),
                                         Gq=g(p + "Gq").to(I64).to(dev), Gk=g(p + "Gk").to(I64).to(dev),
-                                        ev=g(p + "ev").to(I64).repeat_interleave(H // self.hk(i), 0).reshape(-1).to(dev),
+                                        ev=g(p + "ev").to(I64).repeat_interleave(self.nh // self.hk(i), 0).reshape(-1).to(dev),
                                         mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4],
                                         static=[int(v) for v in g(p + "static")],
                                         n1=[int(v) for v in g(p + "n1")], n2=[int(v) for v in g(p + "n2")],
@@ -162,6 +176,7 @@ class IntV3M(iv2.IntV2M):
     @torch.no_grad()
     def forward(self, tokens, cache, pos0=0, per_layer=None):
         B, T = tokens.shape
+        H, DM = self.nh, self.dm
         x = self.embed(tokens).view(B * T, DM)
         for l, (p, win) in enumerate(zip(self.layers, self.win)):
             s1, s2, sa, sd = p["static"]
@@ -202,7 +217,7 @@ class IntV3M(iv2.IntV2M):
 
     @torch.no_grad()
     def logits(self, x, rows=512):
-        """x int64 [R, 1024] -> int64 [R, V] logits in Q.10 (spec point 4), the V real tokens only."""
+        """x int64 [R, dm] -> int64 [R, V] logits in Q.10 (spec point 4), the V real tokens only."""
         X8, rs, rs0 = self.norm8(x, self.Gf)
         hs = rs * self.mh
         hb = (O.bitlen(hs) - 15).clamp(min=0)
@@ -225,7 +240,7 @@ def one_vector(m, ids, step=False):
     else:
         x = m.forward(tok, c, 0, per)
     # head and bounds in blocks of 2,048 rows (a 16K-row CDF at vocab 110,760 is 14.5 GB in int64), hashes built incrementally
-    xs, nx = x.reshape(-1, DM), torch.roll(tok, -1, 1).reshape(-1)
+    xs, nx = x.reshape(-1, m.dm), torch.roll(tok, -1, 1).reshape(-1)
     hl, per2k, los, his = hashlib.sha256(), [], [], []
     for i in range(0, xs.shape[0], 2048):
         lg = m.logits(xs[i:i + 2048])
@@ -250,7 +265,8 @@ def main():
     V = json.load(open(a.vector))
     t0 = time.time()
     m = IntV3M(a.model, a.device, k4=a.k4)
-    print(f"load {time.time() - t0:.1f} s, device {a.device}, vocab {m.V}, q8 {m.q8}, static "
+    print(f"load {time.time() - t0:.1f} s, device {a.device}, vocab {m.V}, hidden {m.dm}, heads {m.nh}, kv {m.hks or HK}, "
+          f"mlp {sorted(set(m.ffs))}, q8 {m.q8}, static "
           f"{sum(sum(p['static']) for p in m.layers)} sites", flush=True)
     ok = True
     for name in [n for n in ("short", "long", "split") if n in V]:

@@ -102,6 +102,8 @@ class Cache:
 
 
 class IntV2M:
+    nh, dm = H, DM          # query heads, hidden size (int-v2: fixed; iv3.IntV3M reads them from the file's weights)
+
     def __init__(self, path, device="cpu", int_mm=None):
         from safetensors import safe_open
         self.dev = dev = torch.device(device)
@@ -177,6 +179,7 @@ class IntV2M:
         n_all = pos0 + T
         Kt, Vv = cache.Kt[l], cache.V[l]
         HK = Kt.shape[1]
+        H = self.nh
         G = H // HK
         if cache.ring[l]:                      # one step over the ring: every filled slot is visible
             assert T == 1
