@@ -30,6 +30,10 @@
 # v18w (KV-read cuts, 2026-12-09; data/benchmarks/kv_probes.py): LAYER_WINDOWS takes several groups ("a,b:256;c:512") and windows on
 # global layers (qwen3.set_layer_windows turns the global into a windowed layer). JOB: job name (default il02-$NAME); SB_EXTRA: extra
 # sbatch args of the train job; KV_SHARE: cross-layer KV sharing "8:1,14:6" (train.py --kv-share); e.g. a 1-GPU smoke: NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G" STEPS=64.
+# v18w1 / v18w2 (launched 2026-12-09, one node each, 0.7 node-h each): from v17w, KD from v17w, global 1 (v18w1) or globals 1 and 8 (v18w2) at 8,192:
+#   START=$R/v17w_heal/merged TEACHER_MODEL=$R/v17w_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=15 LAYER_WINDOWS='0,2,3,4,5,7,9,10:512;1:8192' \
+#   NAME=v18w1_heal JOB=il02-kv-v18w1 STEPS=2500 SAVE_EVERY=1000 MERGE_EVERY=2500 TIME=01:15:00 bash reports/slurm_scripts/il02_v15_heal.sh   (v18w2: SEED=16, '...;1,8:8192')
+# KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
