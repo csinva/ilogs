@@ -55,6 +55,8 @@ for b, w in (("v18wa", WA), ("v18wc", WC)):
 # layer drop (v18wd = v18wc without stored layers 3 and 16): DROP {config: stored layers removed}
 CONFIGS["v18wd"] = cfg(WC)
 DROP = {"v18wd": {3, 16}}
+for _j in (4, 7, 9, 10, 11, 12, 15, 17):  # layerdrop_probes.py LD_BASE=v18wd single drops (v18wc numbering)
+    CONFIGS[f"v18wd_d{_j}"], DROP[f"v18wd_d{_j}"] = cfg(WC), {3, 16, _j}
 
 
 def reads_per_row(n, W):
