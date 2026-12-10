@@ -32,6 +32,12 @@ GB-stream bits: splice_damage.py (marker B, gb_archive dedup, bpb_gb_llm) at S =
   write ARM OUT         a projected merged checkpoint (int8 weights + model_int8.safetensors) at OUT
   table                 results/width/width_v18wd_long.json + printed table (bits, MACs, int8 weight bytes, KV bytes)
 Run: reports/slurm_scripts/il02_width.sbatch (CMD=stats|run|write|table, ARMS=...)
+
+Result (2026-12-10, results/width_v18wd_long.json): r1024 +0.2% (the fold is exact up to int8 / bf16 rounding); untrained f768
++71% agent / +38% syslog; the 500-step heal of f768 (w768f_probe: KD v18wd_long, 8K cuts, lr 3e-5 cosine) reaches +22.7 / +10.9%
+at step 250 and +21.3 / +10.4% at step 500, i.e. it flattens. Extrapolated to 7.5K steps (layer-drop calibration v18wc -> v18wd:
+-25% of the gap per doubling of steps from 2.5K to 5K, an optimistic rate for this run): about +7% agent / +3.4% syslog at best,
++17% / +8.5% at the probe's own rate. No-go at d = 768 for the +3% bar with this recipe.
 """
 import json, math, subprocess, sys
 from pathlib import Path
