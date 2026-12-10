@@ -151,20 +151,16 @@ SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
 COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"], v154l14agb="#a3358a", v161gb="#f47230")
 # v16.3+ (direct GB-archive runs on Table 1's files): one red-purple sequence, later versions darker
-NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at lr 1.2e-2", "#e8590c"),
-         ("v164gb", "ilogs-gpu-v16.4", "v16.3 + 512-token lower windows", "#d9480f"),
-         ("v165gb", "ilogs-gpu-v16.5", "v16.4 + global layers 1 and 8 windowed at 8,192", "#c92a2a"),
-         ("v166gb", "ilogs-gpu-v16.6", "global layers 1 and 8 at 4,096", "#a61e4d"),
-         ("v167gb", "ilogs-gpu-v16.7", "global layers 1 and 8 at 2,048, lower windows at 256", "#862e9c"),
-         ("v167sgb", "ilogs-gpu-v16.7-s16k", "v16.7 at 16,384-token segments, the fast line", "#5f3dc4"),
-         ("v168gb", "ilogs-gpu-v16.8", "v16.7 healed 7,500 more steps (same speed)", "#4c2a85"),
-         ("v168sgb", "ilogs-gpu-v16.8-s16k", "v16.8 at 16,384-token segments, the fast line", "#3b5bdb"),
-         ("v168lsgb", "ilogs-gpu-v16.8-l18-s16k", "18 layers (v18wd_long) at 16,384-token segments", "#1c7ed6"),
-         ("v1688gb", "ilogs-gpu-v16.8-s8k", "v16.8 at 8,192-token segments", "#1098ad"),
-         ("v168l8gb", "ilogs-gpu-v16.8-l18-s8k", "18 layers at 8,192-token segments", "#0ca678"),
-         ("v169gb", "ilogs-gpu-v16.9", "v16.8 + global layer 6 windowed at 8,192", "#2b8a3e"),
-         ("v169sgb", "ilogs-gpu-v16.9-s16k", "v16.9 at 16,384-token segments", "#5c940d")]
-COL.update({k: c for k, _, _, c in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
+# v16.3+: one line per model over segment lengths (each version name a segment length of that model), as the older versions
+NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at lr 1.2e-2", "#e8590c", ["ilogs-gpu-v16.3"]),
+         ("v164gb", "ilogs-gpu-v16.4", "v16.3 + 512-token lower windows", "#d9480f", ["ilogs-gpu-v16.4"]),
+         ("v165gb", "ilogs-gpu-v16.5", "v16.4 + global layers 1 and 8 windowed at 8,192", "#c92a2a", ["ilogs-gpu-v16.5"]),
+         ("v166gb", "ilogs-gpu-v16.6", "global layers 1 and 8 at 4,096", "#a61e4d", ["ilogs-gpu-v16.6"]),
+         ("v167gb", "ilogs-gpu-v16.7", "global layers 1 and 8 at 2,048, lower windows at 256", "#862e9c", ["ilogs-gpu-v16.7", "ilogs-gpu-v16.7-s16k"]),
+         ("v168gb", "ilogs-gpu-v16.8", "v16.7 healed 7,500 more steps", "#3b5bdb", ["ilogs-gpu-v16.8", "ilogs-gpu-v16.8-s16k", "ilogs-gpu-v16.8-s8k"]),
+         ("v168lgb", "ilogs-gpu-v16.8-l18", "18 layers (two dropped, healed)", "#0ca678", ["ilogs-gpu-v16.8-l18-s16k", "ilogs-gpu-v16.8-l18-s8k"]),
+         ("v169gb", "ilogs-gpu-v16.9", "v16.8 + global layer 6 windowed at 8,192", "#5c940d", ["ilogs-gpu-v16.9", "ilogs-gpu-v16.9-s16k"])]
+COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
@@ -380,6 +376,7 @@ def figure(S, gpu_only=False):
             "gptzip": "the original gptzip loop on one H100 (one forward per token, no batching; inputs cut into chunks of the model context or 8,192 tokens; estimated from a sample)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
+    what.update({k: f"{v}: {d} (GB archive on Table 1&rsquo;s files, one star per segment length; ratio on Table 1&rsquo;s scale)" for k, v, d, _, _ in NEWGB})
     pts = []
     for (kind, label), d in per.items():
         if gpu_only and kind in ("classical", "cpu", "gptzip"):
@@ -397,6 +394,9 @@ def figure(S, gpu_only=False):
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
         if kind.endswith("gb"):  # GB archive: a star in its version's colour
             pt["marker"] = "star"
+        if gpu_only and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
+            sg = int(re.findall(r"(\d+)K$", label)[0])
+            pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
         if not gpu_only and kind not in ("classical", "cpu", "gptzip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
@@ -427,7 +427,7 @@ def figure(S, gpu_only=False):
                                                                             ("v154l14gb", "ilogs-gpu-v15.4-l14: v15-l14 in its GB archive (per-GB estimate)"),
                                                                             ("v154l14agb", "ilogs-gpu-v15.4-l14a: 14 layers (l14a) in its GB archive (per-GB estimate)"),
                                                                             ("v161gb", "ilogs-gpu-v16.1: v15.4 plus per-archive gains (per-GB estimate)"))
-                                                                            + tuple((k, f"{v}: {d} (per-GB estimate)") for k, v, d, _ in NEWGB)
+                                                                            + tuple((k, f"{v}: {d} (per-GB estimate; line over 32K / 16K / 8K segments)") for k, v, d, _, _ in NEWGB)
                     if gpu_only and any(p.get("marker") == "star" and p["color"] == COL[k] for p in pts))
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
@@ -1127,7 +1127,8 @@ def gb_points(V15):
         r = 1e9 / (1e9 / (r0 * gain) + gb_)
         out.setdefault(("v161gb", "GB archive 32,768"), {})[part] = (r, z0 + gs, u0, ok0 and g0["roundtrip"] and g1["roundtrip"])
     # v16.3+: direct GB archives on Table 1's files with a 64 MB rate run of the same arm in the same job (one GPU per version)
-    for kind, ver, _, _ in NEWGB:
+    for kind, name, _, _, vers in NEWGB:
+      for ver in vers:
         for part in PARTS:
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r["arm"].startswith("gb64/192/marker")), None)
             rate = a and next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
@@ -1145,7 +1146,7 @@ def gb_points(V15):
             if ref and st4:
                 m4 = (ref.get("stats") or {}).get("mask_bytes") or 0
                 ra *= st4[0] / (ref["bytes"] / (ref["bytes"] / ref["ratio"] - m4 * (1 - ref["bytes"] / 1e9)))
-            out.setdefault((kind, f"{ver[10:]} {seg // 1024}K"), {})[part] = (ra, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
+            out.setdefault((kind, f"{name[10:]} {seg // 1024}K"), {})[part] = (ra, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
     return out
 
 
