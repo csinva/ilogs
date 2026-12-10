@@ -53,7 +53,20 @@ def _weights(lg):
 
 def _quant(C):
     k = (bitlen(C) - 32).clamp(min=0)
-    return k, C >> k, TOTAL - 2 * _ENG[0].V
+    e = _ENG[0]
+    return k, C >> k, TOTAL - 2 * getattr(e, "VL", e.V)  # v17.5 packed vocabulary: the floor covers the P present ids only
+
+
+def _pk_in(t):
+    """token ids -> packed indices (v17.5; identity without a packed vocabulary; absent ids map to 0, never coded)"""
+    pk = getattr(_ENG[0], "pk", None)
+    return t if pk is None else pk["inv"][t.long().clamp(0, pk["inv"].numel() - 1)]
+
+
+def _pk_out(t):
+    """packed indices -> token ids"""
+    pk = getattr(_ENG[0], "pk", None)
+    return t if pk is None else pk["cols"][t]
 
 
 def _q(Pm1, j, k, Cs, Bq):
@@ -69,7 +82,7 @@ def bounds_int(lg, tokens, rows=256):
         c = _weights(lg[a:a + rows]).long()
         P = torch.cumsum(c, -1)
         k, Cs, Bq = _quant(P[:, -1:])
-        t = tokens[a:a + rows].long()[:, None]
+        t = _pk_in(tokens[a:a + rows]).long()[:, None]
         los.append(_q(P.gather(1, (t - 1).clamp(min=0)), t, k, Cs, Bq)[:, 0])
         his.append(_q(P.gather(1, t), t + 1, k, Cs, Bq)[:, 0])
     return torch.cat(los), torch.cat(his)
@@ -99,7 +112,7 @@ def decode_int(lg, width, position):
     ok = (jf < V) & (sc(_q(Pf, jf.clamp(max=V), k, Cs, Bq)) <= p)
     off = ok.sum(-1, keepdim=True) - 1
     tok = (kb * BLOCK + off)[:, 0]
-    return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
+    return _pk_out(tok), _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
 
 
 TMAX = int(__import__('os').environ.get('ILOGS_ITMAX', '1'))
@@ -169,7 +182,7 @@ def bounds_fused(lg, tokens):
     mx, Pc, nb = _prefix(lg)
     k, Cs, Bq = _quant(Pc[:, -1:])
     e.pref = (lg, mx, Pc, nb, k, Cs, Bq)  # v13: decode_sel on rows of the same logits reuses this prefix
-    t = tokens.long().contiguous()
+    t = _pk_in(tokens).long().contiguous()
     below = torch.empty(R, dtype=torch.int64, device=lg.device); at = torch.empty_like(below)
     _ipart[(R,)](lg, mx, e.exp_cdf32, t, below, at, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
     Pm1 = Pc.gather(1, (t // BLOCK)[:, None])[:, 0] + below
@@ -198,7 +211,7 @@ def decode_fused(lg, width, position):
     ok = (jf < V) & (sc(_q(Pf, jf.clamp(max=V), k, Cs, Bq)) <= p)
     off = ok.sum(-1, keepdim=True) - 1
     tok = (kb * BLOCK + off)[:, 0]
-    return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
+    return _pk_out(tok), _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
 
 
 def install_fused(vc):
@@ -244,7 +257,7 @@ def decode_sel(lg, rows, width, position):
     ok = (jf < V) & (sc(_q(Pf, jf.clamp(max=V), k, Cs, Bq)) <= p)
     off = ok.sum(-1, keepdim=True) - 1
     tok = (kb * BLOCK + off)[:, 0]
-    return tok, _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
+    return _pk_out(tok), _q(Pf.gather(1, off), tok[:, None], k, Cs, Bq)[:, 0], _q(base + inner.gather(1, off), tok[:, None] + 1, k, Cs, Bq)[:, 0]
 
 def _lg_rows(eng, R, dev):
     """v17: logits rows [R, V] int32 as a slice of a few large buffers (one per row count leaked GB on long inputs:

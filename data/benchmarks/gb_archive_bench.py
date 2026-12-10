@@ -38,7 +38,9 @@ else:  # older form: m_far m_near pairs
 arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
-VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac")}  # the version's mask rule
+VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack")}  # the version's mask rule
+if os.environ.get("GB_VPACK"):  # v17.5 probe: packed vocabulary on any version
+    VM["vpack"] = os.environ["GB_VPACK"] == "1"
 VGAINS = V.get("archive", {}).get("gains")  # v16: the version's per-archive gains (an arm's /gN overrides the sample size)
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)
 _t0 = time.time()

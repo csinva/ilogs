@@ -88,13 +88,16 @@ def select_by_bits(copies, bits, thr, keep_len=None):
     return copies[sel]
 
 
-def _set_mask(coder, present):
-    """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active."""
+def _set_mask(coder, present, pack=False):
+    """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active.
+    pack (v17.5, header flag 8): a packed vocabulary instead (head, CDF and decode over the present ids only)."""
     eng = coder.eng
     eng._hg_key = None  # the compact head (ILOGS_HGATHER) recomputes its column lists and refills its buffers
-    if present is None or not hasattr(eng, "head_logits"):
+    if hasattr(eng, "set_pack"):
+        eng.set_pack(present if pack else None)
+    if present is None or not hasattr(eng, "head_logits") or pack:
         eng.vmask = None
-        return False
+        return present is not None and pack
     import torch
     eng.vmask = torch.from_numpy(present[:eng.V].astype(np.int8)).cuda()
     return True
@@ -162,7 +165,7 @@ GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep t
 
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
-                     vmask_min_tokens=None, vmask_max_frac=None, gains=None):
+                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False):
     st = {}
     t = time.time()
     gd, gb = None, b""
@@ -227,14 +230,16 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     if vmask and hasattr(coder.eng, "head_logits") and len(G) >= vmin:
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep]] = True
-    if present is not None and present.sum() > vfrac * len(present):
+    pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap
+    # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
+    if present is not None and not pack and present.sum() > vfrac * len(present):
         present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
     mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
     mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup
     coder.dedup = 0
     try:
-        _set_mask(coder, present)
+        _set_mask(coder, present, pack)
         _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
         coder._hflags = flags
@@ -247,7 +252,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         _set_gains(coder.eng, gd, -1)
     st.update(coder.stats)
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
     body_bytes = []
     for n, b in zip(counts.tolist(), bodies):
@@ -257,7 +262,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         out += piece; body_bytes.append(len(piece))
     st.update(hdr_bytes=hdr_bytes, body_bytes=body_bytes, in_bytes=[len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts])
     st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
-              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb),
+              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb), vpack=pack,
               markers=int(sum(map(len, mk))) if mk is not None else None)
     coder.archive_stats = st
     return bytes(out)
@@ -269,6 +274,10 @@ def decompress_archive(coder, blob):
     pos = 13
     present, marker = None, None
     fl = blob[pos]; pos += 1
+    if fl & ~15:
+        raise ValueError(f"unknown GB archive flags {fl}")
+    if fl & 8 and not fl & 1:
+        raise ValueError("packed vocabulary without a bitmap")
     if fl & 1:
         L, pos = _read_varint(blob, pos)
         present = np.unpackbits(np.frombuffer(dedup_mod._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:coder.eng.V].astype(bool)
@@ -301,7 +310,7 @@ def decompress_archive(coder, blob):
     saved = coder.dedup
     coder.dedup = 0
     try:
-        _set_mask(coder, present)
+        _set_mask(coder, present, bool(fl & 8))
         _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()
         coder.marker, coder._mk = marker, mk

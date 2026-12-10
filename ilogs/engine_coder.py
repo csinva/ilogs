@@ -480,7 +480,7 @@ class EngineCoder(vc.VllmCoder):
         st["stream"].fill_(-1)
         order = sorted(range(len(jobs)), key=lambda j: -counts[j])
         # logits rows (slots x (drafts + 1)) x vocabulary must stay below 2**31 elements (int32 offsets in the kernels)
-        cap = max(8, min(S, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
+        cap = max(8, min(S, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
         free = list(range(cap))
         active = {}  # slot -> stream
         q = 0
@@ -601,9 +601,9 @@ class EngineCoder(vc.VllmCoder):
         largest bucket; each graph used to allocate its own, which ran out of memory at short segments (many slots, many buckets)."""
         dt = getattr(self.eng, "logits_dtype", torch.bfloat16)
         b = getattr(self, "_slg", None)
-        if b is None or b.shape[0] < rows or b.dtype != dt:
-            cap = max(8, min(self.slots, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
-            self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), self.eng.V, dtype=dt, device="cuda")
+        if b is None or b.shape[0] < rows or b.dtype != dt or b.shape[1] != getattr(self.eng, "VL", self.eng.V):
+            cap = max(8, min(self.slots, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
+            self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), getattr(self.eng, "VL", self.eng.V), dtype=dt, device="cuda")
         return b[:rows]
 
     def _graph_gate(self, R, g, st, dr):
@@ -864,7 +864,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(R, dtype=torch.int32, device=dev); tiles[2] = 1
-        lg = torch.empty(R, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
+        lg = torch.empty(R, getattr(eng, "VL", eng.V), dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         maxp = self.max_len - 1
 
         def step():

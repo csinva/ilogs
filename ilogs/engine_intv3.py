@@ -559,9 +559,32 @@ class IntV3Fast(IntV3):
                 self._scr = b = torch.empty(self.kc[0].shape[0] * HK * 32 * (triton.cdiv(L, 64) * 64), dtype=torch.int32, device="cuda")
         return b[:n] if n <= b.numel() else None
 
+    @property
+    def VL(self):
+        """logits row width: the archive's present ids under a packed vocabulary (v17.5), else the full vocabulary"""
+        pk = getattr(self, "pk", None)
+        return pk["P"] if pk is not None else self.V
+
+    def set_pack(self, present):
+        """v17.5 packed vocabulary: present = bool [V] (ids the archive codes) or None. Logits, CDF and decode then run over
+        the P present ids in id order (packed index i = id cols[i]); absent ids cannot be coded. Same logits for present ids as the
+        masked full head; the CDF differs only in the 2-unit floor (2 P instead of 2 V), so a packed archive is its own format."""
+        if present is None:
+            self.pk = None
+            return
+        cols = torch.nonzero(torch.as_tensor(present[:self.V], device="cuda"))[:, 0].contiguous()
+        inv = torch.zeros(self.V + 1, dtype=torch.int64, device="cuda")
+        inv[cols] = torch.arange(cols.numel(), device="cuda")
+        self.pk = dict(P=int(cols.numel()), cols=cols, inv=inv, hw8=self.hw8.index_select(0, cols).contiguous(),
+                       hm32=self.hm32.index_select(0, cols).contiguous())
+
     def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG):
         """x int64 [R, 1024] -> int32 [R, V] (Q.10), equal to IntV3.logits; tmax: also the row max per column tile."""
         R, V = x.shape[0], self.V
+        pk = getattr(self, "pk", None)  # v17.5 packed vocabulary: a dense head over the archive's present ids only
+        hw8, hm32 = (pk["hw8"], pk["hm32"]) if pk is not None else (self.hw8, self.hm32)
+        if pk is not None:
+            V = pk["P"]
         xi = x.clamp(-SATV, SATV).to(torch.int32).contiguous()
         x8 = torch.empty(R, 1024, dtype=torch.int8, device=x.device)
         rs = torch.empty(R, dtype=torch.int32, device=x.device); rs0 = torch.empty_like(rs)
@@ -573,7 +596,7 @@ class IntV3Fast(IntV3):
         BM, BN, BK, nw, ns = cfg
         nt = triton.cdiv(V, BN)
         tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
-        vm = getattr(self, "vmask", None)
+        vm = getattr(self, "vmask", None) if pk is None else None
         if vm is not None and HGATHER:  # only the present ids' rows: GEMM over P of V columns, absent columns filled
             key = vm.data_ptr()
             if getattr(self, "_hg_key", None) != key:
@@ -596,9 +619,9 @@ class IntV3Fast(IntV3):
                                                COLS=cols, NC=cols.numel(), GATHER=1)
             return (y, tm) if tmax else y
         self._hg_filled = set()  # the full head writes every column: buffers must be refilled under the next mask
-        _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
+        _ihead8[(triton.cdiv(R, BM), nt)](x8, hw8, hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                           WMAX=int(tmax), num_warps=nw, num_stages=ns,
-                                          VM=vm if vm is not None else self.hm32, HASM=int(vm is not None))
+                                          VM=vm if vm is not None else hm32, HASM=int(vm is not None))
         return (y, tm) if tmax else y
 
 
@@ -642,9 +665,10 @@ def _lg_rows(eng, R, dev):
     every zip group ends with an odd row count). A buffer is never freed (step graphs may point into it); a call
     needing more rows than any buffer adds one of max(R, 2048) rows."""
     bufs = eng.__dict__.setdefault("_lgbufs", [])
+    W = getattr(eng, "VL", eng.V)  # v17.5: packed archives use narrower rows
     for b in bufs:
-        if b.shape[0] >= R:
+        if b.shape[0] >= R and b.shape[1] == W:
             return b[:R]
-    b = torch.empty(max(R, 2048), eng.V, dtype=torch.int32, device=dev)
+    b = torch.empty(max(R, 2048), W, dtype=torch.int32, device=dev)
     bufs.append(b)
     return b[:R]
