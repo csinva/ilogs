@@ -180,7 +180,8 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v168wlggb", "ilogs-gpu-v16.8w-l18-g", "v16.8w-l18 + speculation gating", "#d9480f", ["ilogs-gpu-v16.8w-l18-s8k-g", "ilogs-gpu-v16.8w-l18-s4k-g"]),
          ("v170ggb", "ilogs-gpu-v17.0-l14-g", "v17.0-l14 + gating + CPU drafts", "#5f3dc4", ["ilogs-gpu-v17.0-l14-s4k-g"]),
          ("v171gb", "ilogs-gpu-v17.1", "v17.1: v20l14 (14 layers, static n, block d) + gating + CPU drafts", "#0b7285", ["ilogs-gpu-v17.1-s8k", "ilogs-gpu-v17.1-s4k"]),
-         ("v172gb", "ilogs-gpu-v17.2", "v17.2: v21l12 (12 layers) + gating + CPU drafts", "#e67700", ["ilogs-gpu-v17.2-s4k"])]
+         ("v172gb", "ilogs-gpu-v17.2", "v17.2: v21l12 (12 layers) + gating + CPU drafts", "#e67700", ["ilogs-gpu-v17.2-s4k"]),
+         ("v171pgb", "ilogs-gpu-v17.1p", "v17.1p: v17.1 + packed vocabulary (only the archive's ids)", "#5c940d", ["ilogs-gpu-v17.1p-s4k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
