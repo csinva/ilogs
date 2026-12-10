@@ -1,0 +1,201 @@
+{
+ "doc": "specx task 1: cost of one verify step of the int-v3 engine vs rows per slot r and active slots (1 GPU).\n\nEngine: engine_intv3.IntV3Engine on the v18wd_long int file (the 18-layer model of ilogs-gpu-v16.8-l18-s8k), ring_rows 256,\ncaches sized for 777 slots x (8192 + 2 + 32) positions. Realistic fill: 8 real held-out agent segments (specx.data, 8K\ntokens each) are prefilled through the engine into slots 0-7 in 256-row calls, then every slot's KV is a copy of one of them.\nSlot s sits at position p_s, uniform in [64, 8192 - 40] (a lockstep decode has slots spread over the segment).\n\nStep (one CUDA graph per config, as engine_coder._graph_spec without the drafter and GpuRange bookkeeping):\n  forward   eng.forward over slots x r rows (tiles of <= 16 rows per slot, positions p_s .. p_s + r - 1, qt = max(8, min(r, 16)):\n            r <= 8 runs the decode attention path, r >= 16 the zip path (RECOMP), as the coder would)\n  verify    head logits (int32, row max per tile) + bounds_fused of each row's draft token + decode_sel of one row per slot,\n            in chunks of at most CH rows (whole slots per chunk; one logits buffer of CH x V: rows x V must stay < 2^31)\nTimes: median of 3 x 10 replays (CUDA events), ms per step, for forward, verify and the whole step graph.\nAlso: row invariance. For 8 slots, the hidden state and the decoded bounds of each row of an r-row chain (true tokens as\ndrafts) are compared bit for bit against r one-row steps run one after another, inside batches of other slots with other r.\n\nRun: .venv/bin/python -P data/benchmarks/specx/verify_cost.py [out.json]   (sbatch reports/slurm_scripts/il02_specx_cost.sbatch)\n",
+ "int": "/data20/chandan.singh/models/ilogs-int-v3-v18wd_long/model.safetensors",
+ "V": 151669,
+ "slots": [
+  256,
+  512,
+  776
+ ],
+ "r": [
+  1,
+  2,
+  4,
+  8,
+  16,
+  32
+ ],
+ "CH": 6144,
+ "fill_s": 7.1,
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2669770",
+ "env": {},
+ "rows": [
+  {
+   "slots": 256,
+   "r": 1,
+   "rows": 256,
+   "fwd_ms": 7.151264190673828,
+   "ver_ms": 0.5491072177886963,
+   "step_ms": 7.729500579833984
+  },
+  {
+   "slots": 256,
+   "r": 2,
+   "rows": 512,
+   "fwd_ms": 7.941677093505859,
+   "ver_ms": 0.8153504371643067,
+   "step_ms": 8.885282897949219
+  },
+  {
+   "slots": 256,
+   "r": 4,
+   "rows": 1024,
+   "fwd_ms": 9.548537445068359,
+   "ver_ms": 1.3072928428649901,
+   "step_ms": 10.850569915771484
+  },
+  {
+   "slots": 256,
+   "r": 8,
+   "rows": 2048,
+   "fwd_ms": 13.241465759277343,
+   "ver_ms": 2.2313247680664063,
+   "step_ms": 15.545823669433593
+  },
+  {
+   "slots": 256,
+   "r": 16,
+   "rows": 4096,
+   "fwd_ms": 27.35334167480469,
+   "ver_ms": 4.214287948608399,
+   "step_ms": 31.53162841796875
+  },
+  {
+   "slots": 256,
+   "r": 32,
+   "rows": 8192,
+   "fwd_ms": 52.09085693359375,
+   "ver_ms": 8.372249603271484,
+   "step_ms": 60.69637451171875
+  },
+  {
+   "slots": 512,
+   "r": 1,
+   "rows": 512,
+   "fwd_ms": 12.859896850585937,
+   "ver_ms": 0.8474687576293946,
+   "step_ms": 13.692329406738281
+  },
+  {
+   "slots": 512,
+   "r": 2,
+   "rows": 1024,
+   "fwd_ms": 14.369833374023438,
+   "ver_ms": 1.3414015769958496,
+   "step_ms": 15.811203002929688
+  },
+  {
+   "slots": 512,
+   "r": 4,
+   "rows": 2048,
+   "fwd_ms": 17.749171447753906,
+   "ver_ms": 2.2612991333007812,
+   "step_ms": 20.070707702636717
+  },
+  {
+   "slots": 512,
+   "r": 8,
+   "rows": 4096,
+   "fwd_ms": 25.434381103515626,
+   "ver_ms": 4.166764831542968,
+   "step_ms": 29.59093322753906
+  },
+  {
+   "slots": 512,
+   "r": 16,
+   "rows": 8192,
+   "fwd_ms": 52.80770263671875,
+   "ver_ms": 8.36739501953125,
+   "step_ms": 61.14381103515625
+  },
+  {
+   "slots": 512,
+   "r": 32,
+   "rows": 16384,
+   "fwd_ms": 103.189306640625,
+   "ver_ms": 16.214518737792968,
+   "step_ms": 119.366015625
+  },
+  {
+   "slots": 776,
+   "r": 1,
+   "rows": 776,
+   "fwd_ms": 18.855194091796875,
+   "ver_ms": 1.1262944221496582,
+   "step_ms": 20.00049285888672
+  },
+  {
+   "slots": 776,
+   "r": 2,
+   "rows": 1552,
+   "fwd_ms": 21.284442138671874,
+   "ver_ms": 1.8720127105712892,
+   "step_ms": 23.14873352050781
+  },
+  {
+   "slots": 776,
+   "r": 4,
+   "rows": 3104,
+   "fwd_ms": 26.645501708984376,
+   "ver_ms": 3.3048320770263673,
+   "step_ms": 29.942965698242187
+  },
+  {
+   "slots": 776,
+   "r": 8,
+   "rows": 6208,
+   "fwd_ms": 37.89066162109375,
+   "ver_ms": 6.489881896972657,
+   "step_ms": 44.37876586914062
+  },
+  {
+   "slots": 776,
+   "r": 16,
+   "rows": 12416,
+   "fwd_ms": 79.12122802734375,
+   "ver_ms": 12.668704223632812,
+   "step_ms": 91.77202758789062
+  },
+  {
+   "slots": 776,
+   "r": 32,
+   "rows": 24832,
+   "fwd_ms": 160.13072509765624,
+   "ver_ms": 24.986851501464844,
+   "step_ms": 185.27127685546876
+  }
+ ],
+ "invariance": [
+  {
+   "r": 2,
+   "h_equal": true,
+   "logits_equal": true,
+   "rows_differ": 0
+  },
+  {
+   "r": 4,
+   "h_equal": true,
+   "logits_equal": true,
+   "rows_differ": 0
+  },
+  {
+   "r": 8,
+   "h_equal": true,
+   "logits_equal": true,
+   "rows_differ": 0
+  },
+  {
+   "r": 16,
+   "h_equal": true,
+   "logits_equal": true,
+   "rows_differ": 0
+  },
+  {
+   "r": 32,
+   "h_equal": true,
+   "logits_equal": true,
+   "rows_differ": 0
+  }
+ ]
+}

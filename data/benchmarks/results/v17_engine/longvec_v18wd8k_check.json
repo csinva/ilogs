@@ -1,0 +1,68 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+ "model_sha256": "7bc49363adf52ace414c0cd833e7cabe2edda0c868ad372a0626cab4cf4c428e",
+ "vector": "v18wd8k_long8k.json",
+ "short": {
+  "rows": 3,
+  "T": 96,
+  "prefill_chunk": 16,
+  "decoded": 48,
+  "ring_rows": 0,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 256,
+  "decoded": 64,
+  "ring_rows": 256,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long_2048_2048_64": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 2048,
+  "decoded": 64,
+  "ring_rows": 2048,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long_8192_0_0": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 8192,
+  "decoded": 0,
+  "ring_rows": 0,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long_1024_1024_1024": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 1024,
+  "decoded": 1024,
+  "ring_rows": 1024,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long_16_16_4096": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 16,
+  "decoded": 4096,
+  "ring_rows": 16,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "head_ms_130": 0.21706819534301758,
+ "head_ms_520": 0.49954652786254883,
+ "head_ms_2048": 1.5793085098266602
+}

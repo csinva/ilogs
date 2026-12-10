@@ -1,0 +1,82 @@
+{
+ "doc": "specx task 4: the CPU-drafter prototype (ilogs/specx/engine.SpecXCoder) on held-out GB archives, 1 GPU, 8 CPU workers.\n\nOne coder (ilogs-gpu-v16.8-l18-s8k's config) zips the set once (gb_archive.compress_archive with the version's archive\noptions: vocabulary mask, splice marker, per-archive gains), then unzips the same blob several times in the same job:\n  base          EngineCoder._decode_spec (today: GPU n-gram chain, spec 3, spec_adapt)\n  gpu r<x>      SpecXCoder without the CPU drafter (GPU chain scored per order, global budget of x rows per slot)\n  cpu r<x>      SpecXCoder with the CPU drafter (8 worker processes) and a budget of x rows per slot\nEach arm: unzip wall time (model load excluded), steady tok/s, accepted drafts and rows per slot-step, sha256 of the\ndecoded texts vs the input (exactness), CPU worker busy time and host time per chunk.\nWrites data/benchmarks/results/specx/proto/<set>.json. Run: .venv/bin/python -P data/benchmarks/specx/proto.py SET [MB] [ARMS, e.g. base,cpu:3.0]\n",
+ "set": "heldout_agent",
+ "mb": 8.0,
+ "version": "ilogs-gpu-v16.8-l18-s8k",
+ "bytes": 8685827,
+ "inputs": 86,
+ "out_bytes": 498383,
+ "ratio": 17.428016204405047,
+ "zip_s": 93.6,
+ "load_s": 4.8,
+ "sha_in": "640d6cc07693e0b0",
+ "job": "2669791",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "cpus": 8,
+ "arms": [
+  {
+   "arm": "cpu:3.0",
+   "unzip_s": 49.46,
+   "sha": "640d6cc07693e0b0",
+   "exact": true,
+   "steady_tok_s": null,
+   "tok_s": 33167,
+   "stats": {
+    "drain_s": 48.25,
+    "drain_steps": 6256,
+    "steady_s": 0.0,
+    "steady_tokens": 0,
+    "tokens_total": 1600390,
+    "capture_s": 0.27,
+    "cap_slots": 776,
+    "n_jobs": 245,
+    "unzip_gpu_s": 48.25193500518799,
+    "unzip_steps": 6256,
+    "syncs": 391,
+    "slots": 776,
+    "accepted_per_step": 0.7037,
+    "slot_steps": 939375,
+    "specx": {
+     "ravg": 3.0,
+     "drafts_rows_per_slot_step": 2.6398,
+     "cpu_chosen_share": 0.679,
+     "host_s": 15.33,
+     "table_rows_pulled": 10651554,
+     "cpu": {
+      "workers": 8,
+      "busy_s": [
+       5.754,
+       5.688,
+       5.78,
+       5.692,
+       5.812,
+       5.916,
+       5.707,
+       5.765
+      ],
+      "entries": 12765264,
+      "epochs_done": [
+       390,
+       390,
+       390,
+       390,
+       390,
+       390,
+       390,
+       390
+      ],
+      "epochs": 390
+     }
+    }
+   }
+  },
+  {
+   "arm": "gpu:3.0",
+   "error": "RuntimeError('it->second->use_count > 0 INTERNAL ASSERT FAILED at \"/__w/pytorch/pytorch/c10/cuda/CUDACachingAllocator.cpp\":3473, please report a bug to PyTorch. ')"
+  },
+  {
+   "arm": "base",
+   "error": "RuntimeError('it->second->use_count > 0 INTERNAL ASSERT FAILED at \"/__w/pytorch/pytorch/c10/cuda/CUDACachingAllocator.cpp\":3473, please report a bug to PyTorch. ')"
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "set": "heldout_syslog",
+ "step": 500,
+ "run": "group_st2_b8_fh",
+ "B": 8,
+ "rank_head": 128,
+ "tokens": 2018999,
+ "bits_per_token_group": 4.936688130376371,
+ "bits_per_token_base": 1.0951236733294765,
+ "bits_ratio": 4.507881849880466,
+ "bpb_group": 1.8289855638906993,
+ "bpb_base": 0.40573059028581193,
+ "by_j": {
+  "0": {
+   "tokens": 252393,
+   "bits_group": 1.1,
+   "bits_base": 1.1
+  },
+  "1": {
+   "tokens": 252355,
+   "bits_group": 4.6273,
+   "bits_base": 1.0985
+  },
+  "2": {
+   "tokens": 252402,
+   "bits_group": 5.225,
+   "bits_base": 1.0975
+  },
+  "3": {
+   "tokens": 252316,
+   "bits_group": 5.514,
+   "bits_base": 1.0967
+  },
+  "4": {
+   "tokens": 252371,
+   "bits_group": 5.5957,
+   "bits_base": 1.0913
+  },
+  "5": {
+   "tokens": 252383,
+   "bits_group": 5.7194,
+   "bits_base": 1.0943
+  },
+  "6": {
+   "tokens": 252420,
+   "bits_group": 5.8291,
+   "bits_base": 1.0907
+  },
+  "7": {
+   "tokens": 252359,
+   "bits_group": 5.8832,
+   "bits_base": 1.092
+  }
+ },
+ "seconds": 27.2,
+ "time_et": "2026-12-10 11:30:23"
+}

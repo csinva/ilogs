@@ -88,13 +88,42 @@ def select_by_bits(copies, bits, thr, keep_len=None):
     return copies[sel]
 
 
-def _set_mask(coder, present):
-    """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active."""
+def _vocab_enc(present):
+    """the archive's vocabulary record: the smallest of the bitmap (flag bits 16, 32 clear), the list of kept ids (16) or the
+    list of removed ids (16 | 32); a list is gaps between increasing ids as varints. All three are LZ-compressed."""
+    bm = dedup_mod._lz(np.packbits(present).tobytes())
+    best, fl = bm, 0
+    for rm in (False, True):
+        ids = np.nonzero(~present if rm else present)[0]
+        gaps = np.diff(np.concatenate([[-1], ids])) - 1
+        lb = dedup_mod._lz(b"".join(_varint(int(g)) for g in gaps))
+        if len(lb) < len(best):
+            best, fl = lb, 16 | 32 * int(rm)
+    return best, fl
+
+
+def _vocab_dec(blob, fl, V):
+    raw = dedup_mod._unlz(blob)
+    if not fl & 16:
+        return np.unpackbits(np.frombuffer(raw, dtype=np.uint8))[:V].astype(bool)
+    ids, pos, prev = [], 0, -1
+    while pos < len(raw):
+        g, pos = _read_varint(raw, pos)
+        prev += g + 1; ids.append(prev)
+    m = np.zeros(V, dtype=bool); m[np.asarray(ids, dtype=np.int64)] = True
+    return ~m if fl & 32 else m
+
+
+def _set_mask(coder, present, pack=False):
+    """present: bool [V] or None; sets the engine's head mask (int-v3 engines only). Returns whether a mask is active.
+    pack (v17.5, header flag 8): a packed vocabulary instead (head, CDF and decode over the present ids only)."""
     eng = coder.eng
     eng._hg_key = None  # the compact head (ILOGS_HGATHER) recomputes its column lists and refills its buffers
-    if present is None or not hasattr(eng, "head_logits"):
+    if hasattr(eng, "set_pack"):
+        eng.set_pack(present if pack else None)
+    if present is None or not hasattr(eng, "head_logits") or pack:
         eng.vmask = None
-        return False
+        return present is not None and pack
     import torch
     eng.vmask = torch.from_numpy(present[:eng.V].astype(np.int8)).cuda()
     return True
@@ -157,32 +186,53 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
+PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1"  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
 GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut the archive's bytes (header included, est.) by more than 0.1%
 
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
-                     vmask_min_tokens=None, vmask_max_frac=None, gains=None):
+                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False):
     st = {}
     t = time.time()
     gd, gb = None, b""
-    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header
+
+    def prep(texts):
+        """hoist, tokenize and the global copy parse (CPU; the Rust tokenizer runs without the GIL)."""
+        pst, t = {}, time.time()
+        flags = None
+        if coder.hoist:
+            hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
+            texts, flags = [o for o, _ in hs], [f for _, f in hs]
+        pst["hoist_s"] = time.time() - t; t = time.time()
+        ids = coder.encode_texts(texts)
+        pst["tokenize_s"] = time.time() - t; t = time.time()
+        counts = np.array([len(x) for x in ids], dtype=np.int64)
+        offs = np.concatenate([[0], np.cumsum(counts)])
+        G = (np.concatenate([np.asarray(x, dtype=np.int32) for x in ids]) if len(ids) else np.zeros(0, np.int32)).astype(np.int32, copy=False)
+        del ids
+        keep, copies = parse(G, coder.segment, m_far, m_near)
+        pst["parse_s"] = time.time() - t
+        return texts, flags, counts, offs, G, keep, copies, pst
+
+    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header.
+        # ILOGS_PREP_OVERLAP (default on): the CPU prep runs in a worker thread while the GPU tunes the gains (same bytes)
         from .finetune import archive_gains as AG
-        gd, ginfo = tune_gains(coder, texts, **gains)
+        if PREP_OVERLAP:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(1) as ex:
+                fut = ex.submit(prep, texts)
+                gd, ginfo = tune_gains(coder, texts, **gains)
+                tg = time.time() - t
+                texts, flags, counts, offs, G, keep, copies, pst = fut.result()
+            st.update(gains_s=tg, gains_info=ginfo, prep_overlap_s=round(time.time() - t, 2))
+        else:
+            gd, ginfo = tune_gains(coder, texts, **gains)
+            st.update(gains_s=time.time() - t, gains_info=ginfo)
         gb = AG.serialize(gd)
-        st.update(gains_s=time.time() - t, gains_bytes=len(gb), gains_info=ginfo); t = time.time()
-    flags = None
-    if coder.hoist:
-        hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
-        texts, flags = [o for o, _ in hs], [f for _, f in hs]
-    st["hoist_s"] = time.time() - t; t = time.time()
-    ids = coder.encode_texts(texts)
-    st["tokenize_s"] = time.time() - t; t = time.time()
-    counts = np.array([len(x) for x in ids], dtype=np.int64)
-    offs = np.concatenate([[0], np.cumsum(counts)])
-    G = np.fromiter((v for x in ids for v in x), dtype=np.int32, count=int(offs[-1])) if len(ids) else np.zeros(0, np.int32)
-    del ids
-    keep, copies = parse(G, coder.segment, m_far, m_near)
-    st["parse_s"] = time.time() - t; t = time.time()
+        st["gains_bytes"] = len(gb); t = time.time()
+    if not gains or not PREP_OVERLAP:
+        texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
+    st.update(pst); t = time.time()
     if gd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
         from .finetune import archive_gains as AG
         ng = AG.net_gain_pct(ginfo, int(keep.sum()))
@@ -206,14 +256,16 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     if vmask and hasattr(coder.eng, "head_logits") and len(G) >= vmin:
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep]] = True
-    if present is not None and present.sum() > vfrac * len(present):
+    pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap
+    # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
+    if present is not None and not pack and present.sum() > vfrac * len(present):
         present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
-    mb = dedup_mod._lz(np.packbits(present).tobytes()) if present is not None else b""
+    mb, vfl = _vocab_enc(present) if present is not None else (b"", 0)
     mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup
     coder.dedup = 0
     try:
-        _set_mask(coder, present)
+        _set_mask(coder, present, pack)
         _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
         coder._hflags = flags
@@ -226,13 +278,17 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         _set_gains(coder.eng, gd, -1)
     st.update(coder.stats)
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None)]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
+    body_bytes = []
     for n, b in zip(counts.tolist(), bodies):
         if b[:12] != head:
             raise RuntimeError("unexpected single-input container head")
-        out += _varint(n) + _varint(len(b) - 12) + b[12:]
+        piece = _varint(n) + _varint(len(b) - 12) + b[12:]
+        out += piece; body_bytes.append(len(piece))
+    st.update(hdr_bytes=hdr_bytes, body_bytes=body_bytes, in_bytes=[len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts])
     st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
-              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb),
+              present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb), vpack=pack,
               markers=int(sum(map(len, mk))) if mk is not None else None)
     coder.archive_stats = st
     return bytes(out)
@@ -244,9 +300,13 @@ def decompress_archive(coder, blob):
     pos = 13
     present, marker = None, None
     fl = blob[pos]; pos += 1
+    if fl & ~63:
+        raise ValueError(f"unknown GB archive flags {fl}")
+    if fl & 8 and not fl & 1:
+        raise ValueError("packed vocabulary without a bitmap")
     if fl & 1:
         L, pos = _read_varint(blob, pos)
-        present = np.unpackbits(np.frombuffer(dedup_mod._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:coder.eng.V].astype(bool)
+        present = _vocab_dec(bytes(blob[pos:pos + L]), fl, coder.eng.V)
         pos += L
     if fl & 2:  # splice marker id
         marker, pos = _read_varint(blob, pos)
@@ -276,7 +336,7 @@ def decompress_archive(coder, blob):
     saved = coder.dedup
     coder.dedup = 0
     try:
-        _set_mask(coder, present)
+        _set_mask(coder, present, bool(fl & 8))
         _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()
         coder.marker, coder._mk = marker, mk

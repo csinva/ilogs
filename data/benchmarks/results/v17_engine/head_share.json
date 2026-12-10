@@ -1,0 +1,83 @@
+[
+ {
+  "R": 1024,
+  "frac": 0.3,
+  "P": 46025,
+  "full_ms": 0.875,
+  "masked_ms": 0.926,
+  "gather_ms": 1.398,
+  "packed_ms": 0.31
+ },
+ {
+  "R": 1024,
+  "frac": 0.45,
+  "P": 68575,
+  "full_ms": 0.875,
+  "masked_ms": 0.926,
+  "gather_ms": 1.488,
+  "packed_ms": 0.432
+ },
+ {
+  "R": 1024,
+  "frac": 0.6,
+  "P": 91083,
+  "full_ms": 0.875,
+  "masked_ms": 0.928,
+  "gather_ms": 1.551,
+  "packed_ms": 0.551
+ },
+ {
+  "R": 2048,
+  "frac": 0.3,
+  "P": 45831,
+  "full_ms": 1.589,
+  "masked_ms": 1.689,
+  "gather_ms": 2.689,
+  "packed_ms": 0.535
+ },
+ {
+  "R": 2048,
+  "frac": 0.45,
+  "P": 68625,
+  "full_ms": 1.589,
+  "masked_ms": 1.67,
+  "gather_ms": 2.868,
+  "packed_ms": 0.75
+ },
+ {
+  "R": 2048,
+  "frac": 0.6,
+  "P": 90966,
+  "full_ms": 1.589,
+  "masked_ms": 1.721,
+  "gather_ms": 2.981,
+  "packed_ms": 0.995
+ },
+ {
+  "R": 4096,
+  "frac": 0.3,
+  "P": 45490,
+  "full_ms": 3.028,
+  "masked_ms": 3.216,
+  "gather_ms": 5.344,
+  "packed_ms": 0.978
+ },
+ {
+  "R": 4096,
+  "frac": 0.45,
+  "P": 68539,
+  "full_ms": 3.028,
+  "masked_ms": 3.221,
+  "gather_ms": 5.623,
+  "packed_ms": 1.413
+ },
+ {
+  "R": 4096,
+  "frac": 0.6,
+  "P": 91238,
+  "full_ms": 3.028,
+  "masked_ms": 3.216,
+  "gather_ms": 5.785,
+  "packed_ms": 1.834
+ }
+]

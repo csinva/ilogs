@@ -93,27 +93,82 @@ HANDOFF = f"""
 <p>Everything another agent needs to continue. The rules of the repository are in <code>AGENTS.md</code> (read it first);
 the points below are the ones that matter day to day.</p>
 
-<h3 id=sec-0-1>0.1 State</h3>
+<h3 id=sec-0-1>0.1 State (2026-12-10, 11:00 ET)</h3>
 <ul>
-<li><b>Per GB on Table 1&rsquo;s text (2026-12-10, <a href="01_runs.html#fig-2a">Fig. 2a</a>):</b> unzip per GB fell from 4.9 h (v16.3) to 3.2 h at the same ratio (v16.8, 32K), 2.3 h at 16K (12.5), 1.85 h at 8K (v16.8-s8k, 12.3) and 1.74 h with 18 layers at 8K (v16.8-l18-s8k, 12.0); zip from 54 to 33-44 min. v16.9 adds global layer 6 windowed at 8,192 (32K unzip -6 to -11% for -0.5%). Did not pay: MLP pruning, 4 KV heads on global layers, a second consolidation heal, 8K-native training for ratio (the 8K loss is missing context), lower copy thresholds at 8K, warp tuning of the small kernels.</li>
-<li><b>Current best version:</b> <code>ilogs-gpu-v16.8</code> (v16.7&rsquo;s model healed 7,500 more steps: ratio +0.6 to +0.9% at the same speed; v16.7 = v18wc: global layers 1 and 8 windowed at 2,048 and the lower 8 windowed layers at 256: unzip 6-10% faster than v16.6 for -0.6 to -0.7% ratio; v16.6 windowed layers 1 and 8 at 4,096, v16.5 at 8,192; v16.4 added 512-token lower windows to v16.3:) (<code>ilogs/versions.py</code>): the 20-layer integer model
-ilogs-int-v3 healed with splice holes and a trained marker (v15.3&rsquo;s model), its GB archive (<code>ilogs/gb_archive.py</code>:
-copies over the whole chunk, vocabulary bitmap, splice markers; one header per GB), 32,768-token segments, and norm gains tuned
-per archive (<code>ilogs/finetune/archive_gains.py</code>, lr 1.2e-2 on a 16 MB strided sample, stored in the header). Every
-version back to v1 is defined in <code>ilogs/versions.py</code> with a comment saying what it adds and why.</li>
-<li><b>Speed of the best version</b> on Table 1&rsquo;s text (enwik8 and PairLogsLong), per GB on one H100: about 57 min zip and
-5.0 h unzip (<a href="#fig-2a">Fig. 2a</a> stars, <a href="#tab-1-gb">Table 1b</a>). Exact round trips on the H100 and,
-for the integer versions, on a MacBook (report 03).</li>
-<li><b>The goal (user, 2026-12-09):</b> minimize zip and unzip time <b>at the 1-GB size</b> with a high ratio; next, 2x faster
-than the current best version for a small ratio loss (a few percent, not 10%). Speed matters more than ratio, but only at 1 GB:
-measure every change in a GB archive (<code>gb_archive_bench.py</code>, per-GB estimate) and report it as time per GB and ratio. Target: about 28 min zip and 2.5 h unzip per GB.
-Every lever is measured against a reference in the same job in <a href="#tab-1c">Table 1c</a>.</li>
-<li><b>What is known:</b> unzip is bound by reading the KV cache (17 ms per step at 32K with 175 slots, about half the H100&rsquo;s
-bandwidth); zip spends 63% of its GPU time in attention (profiles <code>data/benchmarks/results/v15_gb/prof_*.json</code>).
-Shorter segments trade ratio for speed (16K: 1.47x unzip for -5%); more slots, bigger zip tiles and the compact head did not pay.</li>
+<li><b>The goal (user, 2026-12-10):</b> about <b>25-30 min unzip per GB</b> in <a href="01_runs.html#fig-2a">Fig. 2a</a>
+(one H100, Table 1&rsquo;s text), losing as little ratio as possible; &ldquo;it&rsquo;s okay if the compression ratio falls a
+little&rdquo;. The fastest version today, v16.8-l18-s8k, unzips in 1.74 h, so the target is 3.5-4x faster. Zip (33 min today) must
+not grow. Every change is measured in a GB archive on one GPU (<code>gb_archive_bench.py</code>; per-GB estimate from the 64 MB
+steady rate) and banked as a version as soon as it pays (memory: step by step, co-designing model and engine).</li>
+<li><b>Per GB on Table 1&rsquo;s text</b> (<a href="01_runs.html#fig-2a">Fig. 2a</a>, all round trips exact):
+<table id=tab-0-ladder><caption><b>Table 0.</b> Versions since v16.3 (start of 2026-12-10), per GB on one H100. Ratio on Table
+1&rsquo;s scale (geometric mean of enwik8 and PairLogsLong); unzip speedup against v16.3.</caption>
+<thead><tr><th>version</th><th>model</th><th>segment</th><th>ratio</th><th>zip</th><th>unzip</th><th>unzip speedup</th></tr></thead><tbody>
+<tr class=ref><td>v16.3</td><td>v15c, 20 layers, gains</td><td>32K</td><td>12.82</td><td>54 min</td><td>4.93 h</td><td>1.0x</td></tr>
+<tr><td>v16.8</td><td>v18wc_long: globals 1, 8 at 2,048, lower windows 256, 7.5K-step heal</td><td>32K</td><td>12.81</td><td>44 min</td><td>3.18 h</td><td>1.55x</td></tr>
+<tr><td>v16.9</td><td>v18wg_long: + global 6 at 8,192</td><td>32K</td><td>12.78</td><td>42 min</td><td>2.72 h</td><td>1.8x</td></tr>
+<tr><td>v16.8-s16k</td><td>v18wc_long</td><td>16K</td><td>12.54</td><td>39 min</td><td>2.27 h</td><td>2.2x</td></tr>
+<tr><td>v16.8-l18-s16k</td><td>v18wd_long: 18 layers (stored 3, 16 dropped)</td><td>16K</td><td>12.21</td><td>37 min</td><td>2.14 h</td><td>2.3x</td></tr>
+<tr><td>v16.8-s8k</td><td>v18wc_long</td><td>8K</td><td>12.33</td><td>36 min</td><td>1.85 h</td><td>2.7x</td></tr>
+<tr><td>v16.8-l18-s8k</td><td>v18wd_long</td><td>8K</td><td>12.01</td><td>33 min</td><td>1.74 h</td><td>2.8x</td></tr>
+<tr><td>v16.8w-s8k</td><td>v18w8k: v18wc_long healed at 8K, globals 1, 8 at 1,024</td><td>8K</td><td>12.33</td><td>34.5 min</td><td>1.78 h</td><td>2.8x</td></tr>
+<tr><td>v16.8w-l18-s8k</td><td>v18wd8k: v18wd_long healed at 8K, globals 1, 8 at 1,024</td><td>8K</td><td>12.05</td><td>29.5 min</td><td>1.65 h</td><td>3.0x</td></tr>
+<tr><td>v16.8-l18-s4k</td><td>v18wd_long</td><td>4K</td><td>11.45</td><td>28 min</td><td>1.44 h</td><td>3.4x</td></tr>
+<tr><td>v16.8w-l18-s4k</td><td>v18wd8k</td><td>4K</td><td>11.50</td><td>27.7 min</td><td>1.38 h</td><td>3.6x</td></tr>
+<tr><td>v16.8w-l18-s4k-g</td><td>v18wd8k + speculation gating (unzip only, same archive)</td><td>4K</td><td>11.50</td><td>30 min</td><td>1.31 h</td><td>3.8x</td></tr>
+<tr><td>v16.8-l18-s2k</td><td>v18wd_long</td><td>2K</td><td>10.94</td><td>27 min</td><td>1.23 h</td><td>4.0x</td></tr>
+<tr><td>v17.0-l14-s8k</td><td>v19l14_8k: 14 layers (18-layer positions 3, 6, 9, 15 dropped), 7.5K-step heal</td><td>8K</td><td>11.23</td><td>25 min</td><td>1.43 h</td><td>3.4x</td></tr>
+<tr><td>v17.0-l14-s4k</td><td>v19l14_8k</td><td>4K</td><td>10.73</td><td>23.5 min</td><td>1.17 h</td><td>4.2x</td></tr>
+<tr><td>v17.0-l14-s4k-g</td><td>v19l14_8k + gating + CPU drafts (unzip only, same archive)</td><td>4K</td><td>10.73</td><td>26 min</td><td>1.10 h</td><td>4.5x</td></tr>
+<tr><td>v17.1-s8k</td><td>v20l14: 14 layers from l14a, 8K windows, static n, block d; + gating + CPU drafts</td><td>8K</td><td>11.51</td><td>27.4 min</td><td>1.35 h</td><td>3.7x</td></tr>
+<tr><td>v17.1-s4k</td><td>v20l14 + gating + CPU drafts</td><td>4K</td><td>10.99</td><td>25.7 min</td><td>1.10 h</td><td>4.5x</td></tr>
+</tbody></table></li>
+<li><b>Where unzip time goes</b> (v16.8-l18-s8k, 8K, 776 slots, steady 48-49K tokens/s, profile job 2669737,
+<code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v16.8-l18-s8k_rate_pairlogs_mk.json</code>): integer GEMMs 24.6%, attention
+31.5% (<code>_iattn</code> 22.7%, helpers 8.8%), head 13.4%, silu + requant 9.8%, qk-rope 8.0%, norm 5.9%, attention-output
+requant 1.4%, memsets and torch glue about 4%. The GEMMs run at only about 41 TMAC/s: rows per step are too few to fill the
+tensor cores. Coded tokens per GB: about 272M (PairLogs) to 283M (enwik8) after copies; 25-30 min per GB needs 150-180K tokens/s.</li>
+<li><b>Measured today and not kept</b> (same-job A/Bs, <a href="#tab-1c">Table 1c</a>): compact head under the vocabulary mask
+(<code>ILOGS_HGATHER=1</code>: steady -4%); fewer slots (564: -6.5%); the fused gu+silu kernel (<code>ILOGS_GUFUSE</code>,
+committed) cannot run on v16.8-l18 because none of its d sites is static; a second consolidation heal (worse); 4 KV heads on
+global 6 (+17 to +32% bits); 8K-native training to win back ratio (the 8K loss is missing context, not training); lower copy
+thresholds at 8K (-0.5 to -26% ratio); priming segments with the previous tail (serializes unzip of long inputs); width
+reduction (h768: +21% / +10% bits after a 500-step heal, flat; a full fine-tune recheck is running).</li>
 </ul>
 
-<h3 id=sec-0-2>0.2 Plan and next steps</h3>
+<h3 id=sec-0-2>0.2 Plan to 25-30 min unzip per GB</h3>
+<p><b>Arithmetic (2026-12-10 afternoon).</b> The fastest measured point is v17.1-s4k at 1.10 h unzip and 25.7 min zip per GB (ratio
+10.99), 4.5x faster unzip than v16.3 and 2.4% more ratio than v17.0-l14-s4k-g at the same speed. v21l12 (12 layers) would give
+about -13%, to about 57 min. That leaves 2x to 25-30 min, which no lever in hand delivers: the width, two-level head and group
+model all failed. Remaining candidates are 10 layers (if 12 holds ratio), 2K segments (-15%, ratio -4.5%) and engine work on
+attention at short segments.</p>
+<style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){{text-align:left}} #tab-0-ladder td:nth-child(n+3){{white-space:nowrap}}</style>
+<table id=tab-0-plan><caption><b>Table 0b.</b> Levers toward 25-30 min, with owner, state and expected effect on unzip per GB (estimated from the profile unless a job is named).</caption>
+<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-10 12:10 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
+<tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k gave v17.0-l14; v20l14 (14 layers from l14a, 8K windows, static n, block d; +3.1 to +3.3% agent bits vs v18wd_long) gave v17.1 (<a href="#tab-0-ladder">Table 0</a>)</td><td>finetune</td><td>done: v17.1-s4k 1.10 h / 25.7 min at 10.99 (jobs 2669980-81); v21l12 (12 layers from v20l14) healing (job 2669961), packaged about 16:00 ET</td><td>v21l12: unzip about -13%</td><td>cut v17.2 (v21l12) at 4K and 8K when it lands</td></tr>
+<tr><td>2</td><td><b>Shorter segments</b> (4K, 2K)</td><td>main</td><td>measured for every model (<a href="#tab-0-ladder">Table 0</a>)</td><td>8K to 4K: unzip -17 to -18%, ratio -4.5%</td><td>4K is the default segment of the fast line</td></tr>
+<tr><td>3</td><td><b>Speculation gating</b> (<code>gate_k</code>): a global budget of R + K verified rows per step, given to the drafts with the highest calibrated P(accept)</td><td>main</td><td>done: steady unzip +6.5% at 8K, +9% at 4K (jobs 2669813, 2669892); same archive</td><td>-</td><td>on in every fast version (suffix -g)</td></tr>
+<tr><td>4</td><td><b>Speculation from the CPU</b> (user idea): CPU workers build context-hash draft tables (<code>ilogs/specx/cpu_draft.py</code>), looked up on the GPU, chosen per slot over the GPU chain</td><td>finetune prototype, ported by main (<code>cpu_draft</code> option)</td><td>+2.8% over gating at 8K (job 2669893), exact</td><td>-</td><td>default on in the next fast version; cut the 66K table rows copied per chunk</td></tr>
+<tr><td>5</td><td><b>Layer fusion</b>: fused gu + silu + block requant, down GEMM with per-128 K-block shifts (<code>dblock</code>)</td><td>main</td><td>done on v19b8: unzip +0.4%, zip GPU -4% (job 2669839); exact on CUDA, CPU, Metal</td><td>-</td><td>kept for the static-site models (v20l14 on)</td></tr>
+<tr><td>6</td><td><b>Zip prep</b>: tokenizer exactness check by NFC test instead of a full decode</td><td>main</td><td>no gain: tokenize 7.0 / 8.5 s (NFC) vs 8.4 / 8.3 s (decode) in 2 interleaved pairs, same archive sha (job 2669936)</td><td>-</td><td>off (<code>ILOGS_TOK_CHECK=nfc</code>); the decode check stays the default</td></tr>
+<tr><td>7</td><td><b>12 and 10 layers</b></td><td>finetune</td><td>v21l12 next; layer-drop probes running</td><td>unzip -12 to -15% per step down</td><td>stop when one step costs more than 4% ratio</td></tr>
+<tr class=sep><td colspan=6>Dropped (measured)</td></tr>
+<tr><td>-</td><td>Group model (01c Sec. 2.1): pooled, stale hidden, MTP local</td><td>finetune</td><td>closed, 3.4 node-h (<code>data/benchmarks/results/group/NOTE.md</code>)</td><td>bits 1.9-3.6x at B2-B16; bar was 1.05x at B2</td><td>needs joint pretraining</td></tr>
+<tr><td>-</td><td>Two-level head; width 896 / 768; segment router; static d; more slots; zip prep overlap with gains tuning; compact head</td><td>both</td><td>measured 2026-12-10</td><td>head best 1.13x (parked); width +13% bits; static d +35% bits; slots under 1%; overlap 0%; compact head -4%</td><td>-</td></tr>
+</tbody></table>
+<p><b>Order of work for ilogs-main:</b> (a) when v19b8&rsquo;s integer file and vector land, write the block-d fused kernels
+(lever 3) and A/B them on 64 MB at 8K; (b) A/B every new model the finetune session sends (v19l14_8k, v18wd8k, v19b8) against
+v16.8-l18-s8k on held-out agent and syslog at 8K, cut a version for each that pays and run its Fig. 2a points
+(<code>t1_*</code> + <code>rate_*</code>, <code>ILOGS_GAINS_DROP_PCT=100</code>); (c) the two-level head kernels once the probe
+passes; (d) the CPU speculation prototype with the finetune agent if its model predicts 1.2x or more. Each result goes into
+<a href="#tab-1c">Table 1c</a>, Fig. 2a (one line per model over segment lengths), report 01&rsquo;s summary and this section.</p>
+<p><b>Agreed integer spec for block-scaled d</b> (for intv3_ref, CUDA and Metal): per row and 128-column block of the MLP width,
+e = max(bitlen(block absmax of h) - 7, 0) with h saturated to &plusmn;(127 &lt;&lt; E_CAP) first (E_CAP about 20, from the
+calibration maximum); d8 = clamp(rq(h, e), -127, 127) with round half up; the down GEMM sums each 128-wide K-block&rsquo;s int32
+product shifted left by e in int64, then applies its (m, sh) epilogue with rowscale 1 / 0; metadata d_block = 128, static d = 0;
+the test vector adds a sha of layer 0&rsquo;s exponents.</p>
+<details><summary>Earlier plan (2026-12-09: 2x at a small ratio loss; done, about 1.8x at 32K and 2.8x at 8K)</summary>
+
 <p>Measured on 2026-12-09 (held-out 64 MB GB archives, same-job references, <a href="#tab-1c">Table 1c</a>): 16K segments
 1.4-1.5x unzip for -4% to -5% ratio; 512-token lower windows (now v16.4) 1.05-1.07x for -0.15%; 4 global KV heads 0.97-1.09x for
 -0.5% to -1.9%. Did not pay: the zip block skip (zip 10-13% slower: few 64-key blocks are all zero for 32 rows), bigger zip tiles,
@@ -130,16 +185,19 @@ the two-pass integer rule.</li>
 <li><b>Drafts</b> only if a head reaches well above 2.1 tokens per slot-step on agent traces at low proposal cost (KD and 2-layer
 heads training).</li>
 </ol>
+</details>
 {{ideas}}
 {{jobs}}
 
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
 <code>ListAgents</code>; socket paths change when a session restarts). Each owns its paths and commits only them.</p>
-<p><b>2026-12-10 00:30 ET:</b> ilogs-finetune and ilogs-mac ended (machine restart). Their running chains continue: the Mac's
-<code>~/ilogs-xplat/intv3/t96.sh</code> decodes v18w2q at 16K with 192 slots. Until they are restarted, ilogs-main runs their next
-steps through background agents (layer-drop ranking on v18wc, see <a href="#sec-0-2">Sec. 0.2</a>) and collects Mac logs into
-<code>xplat/mac_per_gb.py</code> itself. A restarted session should read Sec. 0 and <code>git log</code> first.</p>
+<p><b>2026-12-10:</b> all three sessions are live again (the user restarted ilogs-finetune and ilogs-mac in the morning;
+the Mac tunnel, <code>ssh -p 2222 home@localhost</code>, was down 02:20 to 09:00 ET). ilogs-finetune consults Fable for plans
+and runs an agent on CPU speculation (<code>ilogs/specx/</code>). ilogs-mac runs its chain <code>t105</code> under
+<code>caffeinate -i</code>: Metal checks of v18wc_long, v18wd_long, v18wg_long and v18w8k (all exact), then 192-slot decodes of
+v16.8-l18-s8k, v16.8-s8k and v16.8-s16k for Fig. 2b; its Metal kernels are parametrized on hidden size, heads and MLP width.
+A restarted session should read Sec. 0 and <code>git log</code> first.</p>
 <table id=tab-sessions><caption><b>Sessions.</b> Who does what.</caption>
 <thead><tr><th>session</th><th>owns</th><th>where</th></tr></thead><tbody>
 <tr><td>ilogs-main (this report)</td><td>the engine (<code>ilogs/engine_*.py</code>), GB archive, coder, versions, benchmarks, reports 00, 01, 01b</td><td>this checkout, job names il01-/il01b-</td></tr>

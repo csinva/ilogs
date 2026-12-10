@@ -2,7 +2,7 @@
 # Probe B int path (ilogs/finetune/intv3_ref.py with per-layer KV heads). MODE=test: rebuild v15b's int (its original args and note)
 # and check the sha256 against 6beb9bde..., then build/vector/engine-check the 500-step probe (v15_gkv4_probe) as a smoke test.
 # MODE=final: build SRC into /data20/chandan.singh/models/ilogs-int-v3-$TAG (TAG default v15g4; v15w512 for the 512-window heal),
-# test vector (cpu, cuda), engine check, intv3_ref eval.
+# test vector (cpu, cuda), engine check (SKIP_CHECK=1: none, e.g. d_block before IntV3Fast has it), intv3_ref eval.
 # Submit: MODE=final TAG=v15w512 SRC=<merged> NOTE="..." sbatch --job-name=il02-v15w512-int reports/slurm_scripts/il02_v15g4_int.sbatch
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:1
@@ -24,7 +24,10 @@ if [ "${MODE:-test}" = test ]; then
 else
   TAG=${TAG:-v15g4}; O=/data20/chandan.singh/models/ilogs-int-v3-$TAG
   $PY -m ilogs.finetune.intv3_ref build --src $SRC --out $O --vocab 151669 --input-rows 151669 ${NOTE:+--note "$NOTE"}
-  $PY -m ilogs.finetune.intv3_ref vector --model $O/model.safetensors --out $R11/int_v3_${TAG}_test_vector.json --devices cpu cuda
-  $PY data/benchmarks/intv3_check.py --vec $R11/int_v3_${TAG}_test_vector.json --out data/benchmarks/results/v14_int/intv3_${TAG}_check.json
+  # sat row (2026-12-10): a residual-saturating row drawn from the H100 AgentTrove64 zip's coded segments (ids in $O/sat_row.npy, not in git)
+  SATN=${SAT_NPZ:-/data20/chandan.singh/runs/iv3/faildump/h100_segs_v18wd8k_at64.npz}
+  $PY -m ilogs.finetune.intv3_ref vector --model $O/model.safetensors --out $R11/int_v3_${TAG}_test_vector.json --devices cpu cuda \
+    ${SATN:+--sat-npz $SATN --sat-segs 837 $(seq 0 1624) --sat-T ${SAT_T:-512} --sat-out $O/sat_row.npy}
+  [ -z "${SKIP_CHECK:-}" ] && $PY data/benchmarks/intv3_check.py --vec $R11/int_v3_${TAG}_test_vector.json --out data/benchmarks/results/v14_int/intv3_${TAG}_check.json
   $PY -m ilogs.finetune.intv3_ref eval --model $O/model.safetensors --src $SRC --out $R11/int_v3_${TAG}_heldout_subset.json
 fi
