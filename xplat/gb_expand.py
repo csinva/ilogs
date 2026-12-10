@@ -105,8 +105,11 @@ def parse_gb(blob, D, V):
         L, pos = _varint(blob, pos)
         gains = {n: v for n, v in gains_deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
         pos += L
-    if fl & ~7:
+    if fl & ~15:
         raise ValueError(f"unknown GB flags {fl}")
+    if fl & 8 and not fl & 1:
+        raise ValueError("packed vocabulary without a bitmap")
+    vpack = bool(fl & 8)                                 # v17.5: packed vocabulary (head / CDF over the present ids only)
     m_far, pos = _varint(blob, pos)
     m_near, pos = _varint(blob, pos)
     n, pos = _varint(blob, pos)
@@ -121,7 +124,7 @@ def parse_gb(blob, D, V):
     if pos != len(blob):
         raise ValueError("trailing data in GB archive")
     D.check_copies(copies, sum(counts))
-    return dict(fp=fp, present=present, marker=marker, gains=gains, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
+    return dict(fp=fp, present=present, marker=marker, gains=gains, vpack=vpack, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
 
 
 def keep_from(copies, total):

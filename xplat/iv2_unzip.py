@@ -382,7 +382,7 @@ def main():
         metal = iv2_metal.IV2Metal(m)
         phases["engine_init_s"] = round(time.time() - t1, 3)
         if gb is not None and gb["present"] is not None:
-            metal.set_vmask(gb["present"])
+            (metal.set_vpack if gb["vpack"] else metal.set_vmask)(gb["present"])
     if gb is not None and gb["present"] is not None and metal is None:
         sys.exit("GB archive with a vocabulary mask: the Metal path only")
     mks = None

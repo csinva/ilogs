@@ -2727,7 +2727,7 @@ class IV2Metal:
             if ABL == "headmm" and getattr(self, "_hacc", None) is not None and self._hacc.shape[-2] >= B:
                 pass                                 # timing only: reuse the last head output
             elif HEAD16 and self.half and getattr(m, "q8", None) is not None:
-                self._hacc, self._hld = self._head16(Xh, B), self._hn
+                self._hacc, self._hld = self._head16(Xh, B), (self._pk["Np"] if self._pk is not None else self._hn)
             else:
                 self._hacc = acc = self._buf("hacc", (B, m.V), torch.float32)
                 torch.matmul(Xh, m.head_wt, out=acc)
@@ -2742,6 +2742,19 @@ class IV2Metal:
                            threads=n * 1024, group_size=1024)
         elif ABL == "cdf":                           # timing only: no CDF / search
             pass
+        elif self._pk is not None:                   # packed vocabulary (v17.5): V = P, packed keys / symbols
+            pk = self._pk
+            kd = key.to(self.dev).long()
+            kp = pk["inv"][kd.clamp(0, m.V)].contiguous() if mode == 1 else kd.contiguous()
+            (self.lib0.head_cdf2 if HCDF2 else self.lib0.head_cdf)(acc, pk["mv"], pk["mv"], pk["mv"], m.exp_cdf, kp, out,
+                           prm((pk["P"], mode, int(rows is not None), 1, m.mh, m.shh, self._hld, 0), self.dev),
+                           sel, self._hrs, self._hrs0, self._vmask_buf(),
+                           threads=n * 1024, group_size=1024)
+            if mode == 1:
+                out[:, 0] = kd
+                out[:, 2] = torch.where(pk["ok"][kd.clamp(0, m.V)], out[:, 2], out[:, 1])
+            else:
+                out[:, 0] = pk["cols"][out[:, 0]]
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
             (self.lib0.head_cdf2 if HCDF2 else self.lib0.head_cdf)(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
                            prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None)), self.dev),
@@ -2763,6 +2776,16 @@ class IV2Metal:
         if A is None:
             A = self._buf("hA", (B, self.dm), torch.float16)
             A.copy_(Xh)
+        if self._pk is not None:                     # packed vocabulary: the GEMM over the present ids, no scatter
+            pk = self._pk; Np = pk["Np"]
+            C = self._buf("hacc16p", (1, B, Np), torch.float32)
+            if B <= GEMV_MAX:
+                self.lib0.gemv8(A, pk["w8"], C, prm((B, Np, self.dm), self.dev), threads=Np // 16 * 128, group_size=128)
+            else:
+                tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
+                    (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
+                f(A, pk["w16"], C, B, Np, self.dm, self.dm, threads=[Np // tn * 32 * sg, (B + tm - 1) // tm, 1], group_size=[32 * sg, 1, 1])
+            return C[0]
         N = self._hn
         if self._vmask is not None and HGATHER:      # vocab mask: only the present ids' columns (absent ones are never read)
             C = self._buf("hacc16", (1, B, N), torch.float32)
@@ -2801,6 +2824,32 @@ class IV2Metal:
         pad = (-idx.numel()) % 32                       # tile kernels: rows a multiple of 32 (padding rows: copies of id 0, unused)
         gi = torch.cat([idx, idx[:1].expand(pad)]) if pad else idx
         self._vmc = (idx, self.m.head_w8.index_select(0, gi).contiguous(), self.m.head_w8.index_select(0, gi).to(torch.float16).contiguous())
+
+    _pk = None
+
+    def set_vpack(self, present):
+        """v17.5 packed vocabulary (GB header flag 8; ilogs engine_intv3.set_pack): the head and the CDF run over the P present ids
+        in increasing id order (packed index i = id cols[i]): logits from the head rows head_w8[cols] with multipliers head_mv[cols]
+        (equal to the full head's for those ids), CDF floor 2 P (Bq = 2^30 - 2 P) and +2 j with the packed index j. head_cdf maps
+        keys and symbols: mode 1 keys (true token / draft ids) -> inv[id], an absent id gets the empty interval [lo, lo) (never
+        accepted); mode 0 symbols -> cols[s]. None clears."""
+        if present is None:
+            self._pk = None
+            return
+        m = self.m
+        assert getattr(m, "q8", None) is not None and HEAD16, "packed vocabulary: int-v3 heads on the fp16 tile path only"
+        self._vmask = None
+        cols = torch.from_numpy(np.flatnonzero(present[:m.V]).astype(np.int64)).to(self.dev)
+        P = int(cols.numel())
+        pad = (-P) % 32                                 # tile kernels: rows a multiple of 32 (padding rows: copies of cols[0], never read)
+        gi = torch.cat([cols, cols[:1].expand(pad)]) if pad else cols
+        inv = torch.zeros(m.V + 1, dtype=torch.int64, device=self.dev)
+        inv[cols] = torch.arange(P, device=self.dev)
+        ok = torch.zeros(m.V + 1, dtype=torch.bool, device=self.dev)
+        ok[cols] = True
+        w8 = m.head_w8.index_select(0, gi).contiguous()
+        self._pk = dict(P=P, Np=P + pad, cols=cols, inv=inv, ok=ok, w8=w8, w16=w8.to(torch.float16).contiguous(),
+                        mv=m.head_mv.index_select(0, gi).contiguous())
 
     def _vmask_buf(self):
         if self._vmask is not None:
