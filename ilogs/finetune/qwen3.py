@@ -61,8 +61,8 @@ def set_qat(spec):
              embedding is frozen, so it is rounded once: embed_qat(model, kind) (train.py calls it at the start of a run
              whose --qat has e; merge_and_save stores the integers in model_int8.safetensors)
       d=b128 SiLU(gate) * up as int8 with one power-of-two step per (row, block of 128 channels of the MLP width),
-             2^ceil(log2(block absmax / 127)) (MX-style; the down GEMM applies it per K-block of 128; nothing clamps; no
-             static steps needed)
+             2^max(floor(log2 block absmax) - 6, -12), round half up, values first saturated to +-127 * 2^8 (block_grid:
+             intv3_ref's d_block rule; the down GEMM applies it per K-block of 128; no static steps needed)
       n=s8, a=s8, d=s8   the RMSNorm outputs / the attention output / SiLU(gate) * up as int8 on a STATIC power-of-two step
              per layer (two for n), values beyond 127 steps clamped (no gradient there), instead of x=int8's step per row.
              The steps are config "ilogs_static_steps" {"x1", "x2", "a", "d": [log2 step per layer]} of the checkpoint
@@ -141,13 +141,16 @@ def int_grid(x, n=127, dims=None):
     return (torch.round(d / s).clamp(-n, n) * s).to(x.dtype) + (x - x.detach())
 
 
-def block_grid(x, n=127, blk=128):
-    """x on a symmetric integer grid [-n, n] * s per block of blk values along the last dim (straight-through gradient),
-    s = 2^ceil(log2(block absmax / n)) per (row, block): QAT d=b128."""
-    d = x.detach().float()
+def block_grid(x, n=127, blk=128, emin=-12, ecap=8):
+    """x on a symmetric integer grid [-n, n] * s per block of blk values along the last dim (straight-through gradient):
+    QAT d=b128, matching intv3_ref's d_block path on its float grid (h in Q.12: e_int = max(bitlen(block absmax) - 7, 0),
+    i.e. s = 2^max(floor(log2 absmax) - 6, -12)); values saturated to +-127 * 2^ecap first (the int's +-127 << 20 in Q.12),
+    rounding half up."""
+    d = x.detach().float().clamp(-127 * 2.0 ** ecap, 127 * 2.0 ** ecap)
     g = d.unflatten(-1, (-1, blk))
-    s = torch.pow(2.0, torch.ceil(torch.log2(g.abs().amax(-1, keepdim=True).clamp(min=1e-20) / n)))
-    return (torch.round(g / s).clamp(-n, n) * s).reshape(x.shape).to(x.dtype) + (x - x.detach())
+    _, E = torch.frexp(g.abs().amax(-1, keepdim=True))  # absmax = m 2^E, m in [0.5, 1): floor(log2 absmax) = E - 1
+    s = torch.pow(2.0, (E - 7).clamp(min=emin).float())
+    return (torch.floor(g / s + 0.5).clamp(-n, n) * s).reshape(x.shape).to(x.dtype) + (x - x.detach())
 
 
 def static_grid(x, log2s):

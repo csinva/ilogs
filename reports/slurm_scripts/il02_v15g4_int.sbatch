@@ -2,7 +2,7 @@
 # Probe B int path (ilogs/finetune/intv3_ref.py with per-layer KV heads). MODE=test: rebuild v15b's int (its original args and note)
 # and check the sha256 against 6beb9bde..., then build/vector/engine-check the 500-step probe (v15_gkv4_probe) as a smoke test.
 # MODE=final: build SRC into /data20/chandan.singh/models/ilogs-int-v3-$TAG (TAG default v15g4; v15w512 for the 512-window heal),
-# test vector (cpu, cuda), engine check, intv3_ref eval.
+# test vector (cpu, cuda), engine check (SKIP_CHECK=1: none, e.g. d_block before IntV3Fast has it), intv3_ref eval.
 # Submit: MODE=final TAG=v15w512 SRC=<merged> NOTE="..." sbatch --job-name=il02-v15w512-int reports/slurm_scripts/il02_v15g4_int.sbatch
 #SBATCH --partition=P4
 #SBATCH --gres=gpu:1
@@ -25,6 +25,6 @@ else
   TAG=${TAG:-v15g4}; O=/data20/chandan.singh/models/ilogs-int-v3-$TAG
   $PY -m ilogs.finetune.intv3_ref build --src $SRC --out $O --vocab 151669 --input-rows 151669 ${NOTE:+--note "$NOTE"}
   $PY -m ilogs.finetune.intv3_ref vector --model $O/model.safetensors --out $R11/int_v3_${TAG}_test_vector.json --devices cpu cuda
-  $PY data/benchmarks/intv3_check.py --vec $R11/int_v3_${TAG}_test_vector.json --out data/benchmarks/results/v14_int/intv3_${TAG}_check.json
+  [ -z "${SKIP_CHECK:-}" ] && $PY data/benchmarks/intv3_check.py --vec $R11/int_v3_${TAG}_test_vector.json --out data/benchmarks/results/v14_int/intv3_${TAG}_check.json
   $PY -m ilogs.finetune.intv3_ref eval --model $O/model.safetensors --src $SRC --out $R11/int_v3_${TAG}_heldout_subset.json
 fi

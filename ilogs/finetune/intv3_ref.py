@@ -34,6 +34,11 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
          X8 = clamp((y * G + 2^(shN - 1)) >> shN, -127, 127)                                (G the Q1.14 gain as v2; shN >= 1)
      a (the input of o), l{i}.sa int64 [1]:  u = o << ev[channel] (as v2), A8 = clamp(requant(u, sa), -127, 127)
      d (the input of down), l{i}.sd int64 [1]:  h = silu_mul(gate, up) (Q.12), D8 = clamp(requant(h, sd), -127, 127)
+     d with meta["d_block"] = 128 (QAT d=b128; l{i}.static d = 0, sd = 0): per row and block j of 128 channels of h,
+         hh = clamp(h, +-(127 << d_ecap)) (d_ecap = 20), e[row, j] = max(bitlen(max_j |hh|) - 7, 0) <= 20,
+         D8 = clamp(requant(hh, e), -127, 127); the down GEMM runs K-blocks of 128: acc_j = D8_j . down.w_j (int32,
+         |acc_j| <= 128 * 127^2 < 2^21), acc64 = sum_j acc_j << e[row, j] (< 2^46 for 24 blocks), y = requant(acc64 * m, sh)
+         with rs = 1, rs0 = 0 (|acc64 * m| < 2^61). The exponents are not stored; the test vector has a sha of layer 0's (int8 [rows, T, nb]).
    requant(p, s) = ((p + half) >> r) << left as in v2 (round half up, arithmetic shift; s may be negative: a left shift).
    Values beyond +-127 steps are clamped. The steps come from the checkpoint's config "ilogs_static_steps"
    {"x1", "x2", "a", "d": [log2 step per layer]} (qwen3.set_qat n / a / d = s8 trains with them; static_steps.py
@@ -115,6 +120,7 @@ from ilogs.finetune.intv2_ref import (DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, H
 FORMAT = "ilogs-int-v3"
 MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need no format change
 SITES = ("x1", "x2", "a", "d")
+D_BLOCK, E_CAP = 128, 20  # d=b128 (meta d_block): block of the MLP width per int8 step of D8; h saturated to +-127 << E_CAP first
 
 
 class IntV3(IntV2):
@@ -144,11 +150,31 @@ class IntV3(IntV2):
                                         mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4],
                                         static=[int(v) for v in f.get_tensor(p + "static")], n1=[int(v) for v in f.get_tensor(p + "n1")],
                                         n2=[int(v) for v in f.get_tensor(p + "n2")], sa=int(f.get_tensor(p + "sa")[0]), sd=int(f.get_tensor(p + "sd")[0])))
+        self.dblock = int(self.meta.get("d_block") or 0)
+        self.dexp_max, self.dexp0, self.dsat, self.dn = 0, None, 0, 0  # d_block: the largest block exponent seen; layer 0's exponents of the last forward; values saturated / seen
         w = self.meta.get("window") or None
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(self.meta["layers"])]
         ws = self.meta.get("windows")  # per-layer windows (config "ilogs_windows": W per layer, 0 = global; qwen3.set_layer_windows)
         if ws:
             self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
+
+    def down_block(self, lin, h):
+        """d_block path: hh = clamp(h, +-127 << E_CAP), per (row, block j of D_BLOCK channels) e = max(bitlen(block absmax) - 7, 0)
+        (<= E_CAP), D8 = clamp(requant(hh, e), -127, 127); acc_j = D8_j . down.w_j (int32), acc64 = sum_j acc_j << e_j
+        (|acc64| < 2^21 * 2^20 * 24 < 2^46), y = requant(acc64 * m, sh) (rs = 1, rs0 = 0). Returns (y, e int64 [..., nb])."""
+        hh = h.clamp(-(127 << E_CAP), 127 << E_CAP)
+        self.dsat += int((hh != h).sum()); self.dn += h.numel()
+        hb = hh.unflatten(-1, (-1, D_BLOCK))
+        e = (bitlen(hb.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)
+        d8 = requant(hb, e).clamp(-127, 127)
+        nb = hb.shape[-2]
+        wb = lin.w.view(nb, D_BLOCK, -1)
+        acc = torch.zeros(*h.shape[:-1], wb.shape[-1], dtype=I64, device=h.device)
+        for j in range(nb):
+            acc += torch.matmul(d8[..., j, :].to(F64), wb[j]).to(I64) << e[..., j, :]
+        e = e[..., 0]
+        self.dexp_max = max(self.dexp_max, int(e.max()))
+        return requant(acc * lin.m, lin.sh), e
 
     @staticmethod
     def one(x):
@@ -225,7 +251,12 @@ class IntV3(IntV2):
                 x = (x + p["o"](A8, *rowscale(M))).clamp(-SAT, SAT)
             g, up = p["gu"](*(self.norm8s(x, p["G2"], *p["n2"]) if s2 else self.norm8(x, p["G2"]))).chunk(2, -1)
             h = self.silu_mul(g, up)
-            if sd:
+            if self.dblock:
+                y, e = self.down_block(p["down"], h)
+                if p is self.layers[0]:
+                    self.dexp0 = e
+                x = (x + y).clamp(-SAT, SAT)
+            elif sd:
                 x = (x + p["down"](requant(h, torch.tensor(p["sd"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
             else:
                 D8, M = req8(h)
@@ -274,8 +305,10 @@ def build(a):
     hks = [int(v) for v in cfg.get("ilogs_kv_heads") or [HK] * L]  # per-layer KV heads (kv_merge.py: config "ilogs_kv_heads")
     assert len(hks) == L and all(H % k == 0 for k in hks), hks
     assert hks == [HK] * L or qfmt_r8(a, qat), "per-layer KV heads need int8 q (r8)"
-    assert qat.get("d") != "b128", "d=b128 (block-scaled d) is not in the int format yet"
-    keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat)
+    dblk = qat.get("d") == "b128"  # block-scaled D8 (meta d_block): no static d step, the exponents are computed per row and block
+    assert not dblk or all(f % D_BLOCK == 0 for f in ffs), ffs
+    keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat and qat[k] == "s8")
+    assert not (dblk and "d" in keys), keys
     static = dict(x1="n" in keys, x2="n" in keys, a="a" in keys, d="d" in keys)
     qfmt = "r8" if (a.q8 or qat.get("q") == "r8") else "int16"
     steps = cfg.get("ilogs_static_steps")
@@ -339,7 +372,7 @@ def build(a):
         n1 = 2.0 ** e["x1"] if static["x1"] else float(g1.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30)
         n2 = 2.0 ** e["x2"] if static["x2"] else float(g2.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30)
         fa = 2.0 ** e["a"] if static["a"] else 2.0 ** (emin - OSH) / 127
-        fd = 2.0 ** e["d"] if static["d"] else 2.0 ** -FACT / 127
+        fd = 2.0 ** e["d"] if static["d"] else 2.0 ** -FACT if dblk else 2.0 ** -FACT / 127  # d_block: D8 << e is h in Q.12
         vcol = torch.pow(torch.tensor(2.0, dtype=F64), -ev.double()).reshape(-1)
         assert sd[p + "self_attn.k_proj.weight"].shape[0] == hks[i] * HD and ev.shape == (hks[i], HD), (i, hks[i])
         lin(o + "qkv", [p + f"self_attn.{n}_proj.weight" for n in "qkv"], n1 * torch.cat([torch.full(((H + hks[i]) * HD,), 2.0 ** FQK, dtype=F64), vcol]))  # rows q | k | v: H*HD + 2*hk*HD
@@ -386,6 +419,7 @@ def build(a):
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
+                **(dict(d_block=D_BLOCK, d_ecap=E_CAP) if dblk else {}),  # block-scaled D8 (IntV3.down_block)
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
                 stats=[dict(kc=s["kc"], qc=s["qc"], v=s["v"].tolist()) for s in stats], **(dict(note=a.note) if a.note else {}))
@@ -408,8 +442,14 @@ def one_vector(m, ids):
     x = m.forward(tok, per)
     lg = m.logits(x.reshape(-1, DM))
     lo, hi = m.bounds(lg, torch.roll(tok, -1, 1).reshape(-1))
-    return dict(device=str(m.dev), embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"), bounds=sha(torch.stack([lo, hi])),
-                logits_row0_first8=lg[0, :8].tolist(), bounds_row0=[int(lo[0]), int(hi[0])])
+    out = dict(device=str(m.dev), embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"), bounds=sha(torch.stack([lo, hi])),
+               logits_row0_first8=lg[0, :8].tolist(), bounds_row0=[int(lo[0]), int(hi[0])])
+    if m.dblock:  # layer 0's D8 block exponents, int8 [rows, T, nb]
+        out["d_exp_l0"] = sha(m.dexp0, "<i1")
+        out["d_exp_max"] = m.dexp_max
+        if tok.shape[1] <= 128:
+            out["d_exp_l0_values"] = m.dexp0.to(torch.int8).tolist()
+    return out
 
 
 def vector(a):
@@ -426,7 +466,9 @@ def vector(a):
     vec = dict(model=a.model, model_sha256=file_sha256(a.model), format=meta["format"], source=meta["source"], embedding=meta["embedding"],
                **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
                emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
-               window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}), static=meta["static"], static_log2=meta["static_log2"],
+               window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}),
+               **(dict(d_block=meta["d_block"], d_ecap=meta["d_ecap"], d_exp_note="d_exp_l0 = sha256 of layer 0's D8 block exponents int8 [rows, T, nb] "
+                       "(e = max(bitlen(block absmax of clamp(h, +-127 << d_ecap)) - 7, 0)); d_exp_l0_values: the exponents (short rows)") if meta.get("d_block") else {}), static=meta["static"], static_log2=meta["static_log2"],
                **(dict(num_key_value_heads=meta["num_key_value_heads"]) if isinstance(meta.get("num_key_value_heads"), list) else {}), SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
                note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
@@ -493,7 +535,8 @@ def evaluate(a):
                 n += T
             res["sets"][name] = dict(tokens=int(n), segments=len(segs), int_bits_per_token=round(bi / n, 5), qat_bits_per_token=round(bq / n, 5),
                                      float_bits_per_token=round(bf / n, 5), int_vs_qat_pct=round(100 * (bi / bq - 1), 4),
-                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), seconds=round(time.time() - t0))
+                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), seconds=round(time.time() - t0),
+                                     **(dict(d_exp_max=m.dexp_max, d_saturated=m.dsat, d_values=m.dn) if m.dblock else {}))
             print(name, res["sets"][name], flush=True)
             json.dump(res, open(a.out, "w"), indent=1)
 
