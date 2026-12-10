@@ -33,7 +33,7 @@
   <div class="t">2026-12-10 &middot; 00. ilogs: Compressing agent logs with a language model</div>
   <div class="f">reports/00_overview.html</div>
   <div class="d">The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every change ilogs made to it, with the measured effect of each on size and zip / unzip time.</div>
-  <div class="h"><b>Highlight:</b> On six coding-agent sessions, our fastest ilogs model achieved a compression ratio of 13.5 to 1. On Wikipedia the ratio was 8.9 to 1. We estimate that one H100 can zip a gigabyte of this mix in 27 min and unzip it in 1.2 h. The strongest classical compressor we tested, paq8px, reached 10.9 to 1 on the logs and 5.2 to ...</div>
+  <div class="h"><b>Highlight:</b> On coding-agent sessions, our current best ilogs model (ilogs-gpu-v17.1-s4k) achieved compression ratios of 17.5 to 1 on OpenCode, 12.5 on Claude Code and 11.6 on Codex. On Wikipedia the ratio was 8.7 to 1. Weighting the four equally, the ratio is 12.2, and we estimate that one H100 can zip a gigabyte of this mix in ...</div>
 </a>
 <h2>Hutter Prize</h2>
 <a class="card" href="../research/hutter_prize/reports/02_examples_of_failure.html">

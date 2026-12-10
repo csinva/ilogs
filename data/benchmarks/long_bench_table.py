@@ -2120,11 +2120,11 @@ def _pt_files(r):
     return [i / (b + shared * i / B) for b, i in zip(r["per_input"]["body"], r["per_input"]["inp"])]
 
 
-def per_type_block():
-    """Table 1d (report 01, under Fig. 2b): the current best version per eval type, weighted 1/4 each, with the checks behind
-    the weighting of older points and the per-GB estimates."""
+def per_type_data():
+    """The numbers of Table 1d (also read by ilogs/report_00.py): ratio {type: r}, times {type: (zip s/GB, unzip s/GB)}, the
+    weighted mean (wr, wz, wu) and the checks; None until the runs exist."""
     if not GBRES.exists():
-        return ""
+        return None
     from long_bench import inputs
     from ablations_table import AGENT
     R = [json.loads(l) for l in open(GBRES)]
@@ -2136,7 +2136,7 @@ def per_type_block():
                                        and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7)), None)
     rp, re_ = rate("rate_pairlogs"), rate("rate_enwik8")
     if not (e and p and rp and re_):
-        return ""
+        return None
     ag = {}
     for n, x in zip(inputs("pairlogs", "1m").keys(), _pt_files(p)):
         ag.setdefault(AGENT[n], []).append(x)
@@ -2147,7 +2147,7 @@ def per_type_block():
     for a, t1, rs in PT_TYPES[1:]:
         r, rr = pick(t1), pick(rs)
         if not (r and rr):
-            return ""
+            return None
         sep[a] = gm(_pt_files(r)); sep_t[a] = r["unzip_s"]
         # the agent's steady unzip rate: PairLogs' (all agents, every slot busy) times its tokens per slot-step over PairLogs'
         # (too few bytes per agent to fill ~1,800 slots); its zip GPU rate from its own run
@@ -2175,6 +2175,18 @@ def per_type_block():
         zp = (small["zip_s"] - S["zip_gpu_s"] - S["gains_s"]) / small["bytes"] * Bb + S["gains_s"] + tok / (S["residual"] / S["zip_gpu_s"])
         up = (small["unzip_s"] - u["unzip_gpu_s"]) / small["bytes"] * Bb + u["capture_s"] + u["drain_s"] + tok / gb_steady(small)
         val.append((GB_SET.get(st, st), small["bytes"], Bb, (zp / big["zip_s"] - 1) * 100, (up / big["unzip_s"] - 1) * 100, S["gains_s"], big["stats"]["gains_s"]))
+    return dict(ratio=ratio, times=times, sep=sep, sep_t=sep_t, chk=chk, wr=wr, wz=wz, wu=wu, approx=approx, old=old, fpl=fpl,
+                val=val, p=p)
+
+
+def per_type_block():
+    """Table 1d (report 01, under Fig. 2b): the current best version per eval type, weighted 1/4 each, with the checks behind
+    the weighting of older points and the per-GB estimates."""
+    D = per_type_data()
+    if not D:
+        return ""
+    ratio, times, sep, sep_t, chk, wr, wz, wu, approx, old, fpl, val, p = (D[k] for k in (
+        "ratio", "times", "sep", "sep_t", "chk", "wr", "wz", "wu", "approx", "old", "fpl", "val", "p"))
     cols = [k for k, *_ in PT_TYPES]
     rows = "".join(f"<tr><td>{k}</td><td>{ratio[k]:.2f}</td><td>{fmt(times[k][0])}</td><td>{fmt(times[k][1])}</td>"
                    + (f"<td>{sep[k]:.2f} ({(sep[k] / ratio[k] - 1) * 100:+.1f}%)</td>" if k in sep else "<td>-</td>") + "</tr>" for k in cols)
