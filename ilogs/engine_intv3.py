@@ -20,6 +20,7 @@ ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
 from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
 BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
+SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention also on windowed layers with W >= this (v18w: globals at 8,192)
 # BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
 # zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
 # 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)
@@ -335,7 +336,7 @@ class IntV3Fast(IntV3):
             W, ns = (win if win is not None else (0, 4))
             rec = RECOMP and qt >= 16
             scr = None if rec else self._scratch(tiles.shape[1] * hk * qt * (H // hk) * (triton.cdiv(kc.shape[1], 64) * 64))
-            if SPLIT and W == 0 and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
+            if SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
                 o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
                                 scratch=scr)
             else:
