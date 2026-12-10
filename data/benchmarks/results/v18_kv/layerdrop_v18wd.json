@@ -1,0 +1,360 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wd_heal/merged",
+ "metric": "GB-stream bits % vs v18wd (splice_damage.py marker B, deduped, bpb_gb_llm), untrained layer drop",
+ "bits_pct_mean": "mean of agent/syslog x 16K/32K",
+ "ref_vs_kv_dmg": {
+  "heldout_agent": {
+   "16384": [
+    0.40546,
+    0.40546
+   ],
+   "32768": [
+    0.39177,
+    0.39177
+   ]
+  },
+  "heldout_syslog": {
+   "16384": [
+    0.38431,
+    0.38431
+   ],
+   "32768": [
+    0.36651,
+    0.36651
+   ]
+  }
+ },
+ "rows": [
+  {
+   "arm": "ref",
+   "drop": [],
+   "drop_v18wc": [],
+   "layers": 18,
+   "flops_saved_pct": 0.0,
+   "bits_pct": {
+    "agent_16k": 0.0,
+    "agent_32k": 0.0,
+    "syslog_16k": 0.0,
+    "syslog_32k": 0.0
+   },
+   "bits_pct_mean": 0.0,
+   "bits_pct_per_layer": null,
+   "kv_saved_pct_16k": 0.0,
+   "kv_saved_pct_32k": 0.0,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.40546,
+     "32768": 0.39177
+    },
+    "heldout_syslog": {
+     "16384": 0.38431,
+     "32768": 0.36651
+    }
+   }
+  },
+  {
+   "arm": "d9",
+   "drop": [
+    9
+   ],
+   "drop_v18wc": [
+    10
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 8.186,
+    "agent_32k": 8.242,
+    "syslog_16k": 5.597,
+    "syslog_32k": 5.555
+   },
+   "bits_pct_mean": 6.895,
+   "bits_pct_per_layer": 6.895,
+   "kv_saved_pct_16k": 0.57,
+   "kv_saved_pct_32k": 0.33,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.43865,
+     "32768": 0.42406
+    },
+    "heldout_syslog": {
+     "16384": 0.40582,
+     "32768": 0.38687
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 0.89,
+    "agent_32k": 0.57,
+    "syslog_16k": 0.89,
+    "syslog_32k": 0.57
+   },
+   "v18wc_single_bits_pct_mean": 6.43
+  },
+  {
+   "arm": "d8",
+   "drop": [
+    8
+   ],
+   "drop_v18wc": [
+    9
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 10.531,
+    "agent_32k": 10.828,
+    "syslog_16k": 5.462,
+    "syslog_32k": 5.522
+   },
+   "bits_pct_mean": 8.086,
+   "bits_pct_per_layer": 8.086,
+   "kv_saved_pct_16k": 0.57,
+   "kv_saved_pct_32k": 0.33,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.44816,
+     "32768": 0.43419
+    },
+    "heldout_syslog": {
+     "16384": 0.4053,
+     "32768": 0.38675
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 0.89,
+    "agent_32k": 0.57,
+    "syslog_16k": 0.89,
+    "syslog_32k": 0.57
+   },
+   "v18wc_single_bits_pct_mean": 7.638
+  },
+  {
+   "arm": "d6",
+   "drop": [
+    6
+   ],
+   "drop_v18wc": [
+    7
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 9.912,
+    "agent_32k": 10.59,
+    "syslog_16k": 6.781,
+    "syslog_32k": 7.443
+   },
+   "bits_pct_mean": 8.681,
+   "bits_pct_per_layer": 8.681,
+   "kv_saved_pct_16k": 0.57,
+   "kv_saved_pct_32k": 0.33,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.44565,
+     "32768": 0.43326
+    },
+    "heldout_syslog": {
+     "16384": 0.41037,
+     "32768": 0.39379
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 0.89,
+    "agent_32k": 0.57,
+    "syslog_16k": 0.89,
+    "syslog_32k": 0.57
+   },
+   "v18wc_single_bits_pct_mean": 7.88
+  },
+  {
+   "arm": "d10",
+   "drop": [
+    10
+   ],
+   "drop_v18wc": [
+    11
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 9.342,
+    "agent_32k": 9.47,
+    "syslog_16k": 8.189,
+    "syslog_32k": 8.324
+   },
+   "bits_pct_mean": 8.831,
+   "bits_pct_per_layer": 8.831,
+   "kv_saved_pct_16k": 2.24,
+   "kv_saved_pct_32k": 1.31,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.44334,
+     "32768": 0.42887
+    },
+    "heldout_syslog": {
+     "16384": 0.41578,
+     "32768": 0.39702
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 3.44,
+    "agent_32k": 2.23,
+    "syslog_16k": 3.44,
+    "syslog_32k": 2.22
+   },
+   "v18wc_single_bits_pct_mean": 8.148
+  },
+  {
+   "arm": "d3",
+   "drop": [
+    3
+   ],
+   "drop_v18wc": [
+    4
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 10.652,
+    "agent_32k": 10.792,
+    "syslog_16k": 7.13,
+    "syslog_32k": 7.048
+   },
+   "bits_pct_mean": 8.905,
+   "bits_pct_per_layer": 8.905,
+   "kv_saved_pct_16k": 0.57,
+   "kv_saved_pct_32k": 0.33,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.44865,
+     "32768": 0.43405
+    },
+    "heldout_syslog": {
+     "16384": 0.41171,
+     "32768": 0.39234
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 0.89,
+    "agent_32k": 0.57,
+    "syslog_16k": 0.89,
+    "syslog_32k": 0.57
+   },
+   "v18wc_single_bits_pct_mean": 7.63
+  },
+  {
+   "arm": "d15",
+   "drop": [
+    15
+   ],
+   "drop_v18wc": [
+    17
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 10.425,
+    "agent_32k": 10.322,
+    "syslog_16k": 7.692,
+    "syslog_32k": 7.195
+   },
+   "bits_pct_mean": 8.909,
+   "bits_pct_per_layer": 8.909,
+   "kv_saved_pct_16k": 2.24,
+   "kv_saved_pct_32k": 1.31,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.44773,
+     "32768": 0.43221
+    },
+    "heldout_syslog": {
+     "16384": 0.41387,
+     "32768": 0.39288
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 3.44,
+    "agent_32k": 2.23,
+    "syslog_16k": 3.44,
+    "syslog_32k": 2.22
+   },
+   "v18wc_single_bits_pct_mean": 5.738
+  },
+  {
+   "arm": "d11",
+   "drop": [
+    11
+   ],
+   "drop_v18wc": [
+    12
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 11.461,
+    "agent_32k": 11.675,
+    "syslog_16k": 7.018,
+    "syslog_32k": 7.211
+   },
+   "bits_pct_mean": 9.341,
+   "bits_pct_per_layer": 9.341,
+   "kv_saved_pct_16k": 2.24,
+   "kv_saved_pct_32k": 1.31,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.45193,
+     "32768": 0.43751
+    },
+    "heldout_syslog": {
+     "16384": 0.41128,
+     "32768": 0.39294
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 3.44,
+    "agent_32k": 2.23,
+    "syslog_16k": 3.44,
+    "syslog_32k": 2.22
+   },
+   "v18wc_single_bits_pct_mean": 8.768
+  },
+  {
+   "arm": "d14",
+   "drop": [
+    14
+   ],
+   "drop_v18wc": [
+    15
+   ],
+   "layers": 17,
+   "flops_saved_pct": 2.89,
+   "bits_pct": {
+    "agent_16k": 12.07,
+    "agent_32k": 12.181,
+    "syslog_16k": 8.688,
+    "syslog_32k": 8.485
+   },
+   "bits_pct_mean": 10.356,
+   "bits_pct_per_layer": 10.356,
+   "kv_saved_pct_16k": 2.24,
+   "kv_saved_pct_32k": 1.31,
+   "bpb_gb_llm": {
+    "heldout_agent": {
+     "16384": 0.4544,
+     "32768": 0.43949
+    },
+    "heldout_syslog": {
+     "16384": 0.4177,
+     "32768": 0.39761
+    }
+   },
+   "kv_real_saved_pct": {
+    "agent_16k": 3.44,
+    "agent_32k": 2.23,
+    "syslog_16k": 3.44,
+    "syslog_32k": 2.22
+   },
+   "v18wc_single_bits_pct_mean": 7.602
+  }
+ ]
+}

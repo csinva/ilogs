@@ -1,0 +1,28 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-mlp_smoke_h2048/model.safetensors",
+ "model_sha256": "45b0c716e90fe538e8c5f3c59a7046e896902783b82e2308bcca964f3043b1b5",
+ "vector": "int_v3_mlp_smoke_h2048_test_vector.json",
+ "short": {
+  "rows": 3,
+  "T": 96,
+  "prefill_chunk": 16,
+  "decoded": 48,
+  "ring_rows": 0,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "long": {
+  "rows": 1,
+  "T": 2560,
+  "prefill_chunk": 256,
+  "decoded": 64,
+  "ring_rows": 256,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "head_ms_130": 0.21742582321166992,
+ "head_ms_520": 0.5043148994445801,
+ "head_ms_2048": 1.579272747039795
+}
