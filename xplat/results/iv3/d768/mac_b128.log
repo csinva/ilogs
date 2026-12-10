@@ -1,0 +1,45 @@
+f24746b xplat: reports for format v2 + self-check + other machines (03b Sec. 6, Tables 5-6), report 03 v10
+a56c7d882fd5d339
+== b128_smoke iv3 mps prefill
+load 0.5 s, device mps, vocab 151669, hidden 1024, heads 16, kv 8, mlp [3072], q8 True, static 18 sites, d_block 128
+short prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True, 'd_exp_l0': True, 'd_exp_l0_values': True} (0.5 s)
+long prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True, 'd_exp_l0': True} (4.0 s)
+IV3_VECTOR_OK
+-- PASS b128_smoke iv3 mps prefill
+== b128_smoke metal rows default
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 8.2 s)
+-- PASS b128_smoke metal rows default
+== b128_smoke metal rows IV_GROUP=0
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 7.0 s)
+-- PASS b128_smoke metal rows IV_GROUP=0
+== b128_smoke metal rows IV_TGS=0
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 8.6 s)
+-- PASS b128_smoke metal rows IV_TGS=0
+== b128_smoke metal rows IV_GEMV_MAX=0
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 8.1 s)
+-- PASS b128_smoke metal rows IV_GEMV_MAX=0
+d7915af0231bfdad
+== v18wd_long iv3 mps prefill
+load 0.5 s, device mps, vocab 151669, hidden 1024, heads 16, kv 8, mlp [3072], q8 True, static 18 sites, d_block 0
+short prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (0.4 s)
+long prefill: {'embedding': True, 'residual_after_layers': True, 'logits': True, 'bounds': True} (3.9 s)
+IV3_VECTOR_OK
+-- PASS v18wd_long iv3 mps prefill
+== v18wd_long metal rows default
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 7.8 s)
+-- PASS v18wd_long metal rows default
+== v18wd_long metal rows IV_GROUP=0
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 6.7 s)
+-- PASS v18wd_long metal rows IV_GROUP=0
+== v18wd_long metal rows IV_TGS=0
+ring layers: 16 slots per ring layer: 263 bytes per slot 37.5 MB
+rows mode E=4 slots=2: IV2_ROWS_OK (1053 steps, 7.8 s)
+-- PASS v18wd_long metal rows IV_TGS=0
+mac_b128: 9 passed, 0 failed
+MAC_B128_ALL_OK
