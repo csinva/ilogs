@@ -274,6 +274,7 @@ def build(a):
     hks = [int(v) for v in cfg.get("ilogs_kv_heads") or [HK] * L]  # per-layer KV heads (kv_merge.py: config "ilogs_kv_heads")
     assert len(hks) == L and all(H % k == 0 for k in hks), hks
     assert hks == [HK] * L or qfmt_r8(a, qat), "per-layer KV heads need int8 q (r8)"
+    assert qat.get("d") != "b128", "d=b128 (block-scaled d) is not in the int format yet"
     keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat)
     static = dict(x1="n" in keys, x2="n" in keys, a="a" in keys, d="d" in keys)
     qfmt = "r8" if (a.q8 or qat.get("q") == "r8") else "int16"

@@ -60,6 +60,9 @@ def set_qat(spec):
              an integer multiplier m <= 63 (or 255) of one power-of-two step (with 63, acc * m of the int8 head fits int32). The
              embedding is frozen, so it is rounded once: embed_qat(model, kind) (train.py calls it at the start of a run
              whose --qat has e; merge_and_save stores the integers in model_int8.safetensors)
+      d=b128 SiLU(gate) * up as int8 with one power-of-two step per (row, block of 128 channels of the MLP width),
+             2^ceil(log2(block absmax / 127)) (MX-style; the down GEMM applies it per K-block of 128; nothing clamps; no
+             static steps needed)
       n=s8, a=s8, d=s8   the RMSNorm outputs / the attention output / SiLU(gate) * up as int8 on a STATIC power-of-two step
              per layer (two for n), values beyond 127 steps clamped (no gradient there), instead of x=int8's step per row.
              The steps are config "ilogs_static_steps" {"x1", "x2", "a", "d": [log2 step per layer]} of the checkpoint
@@ -78,7 +81,7 @@ def set_qat(spec):
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
     ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",),
-              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8",), g=("k4",))
+              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8", "b128"), g=("k4",))
     assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
     assert "g" not in QAT or QAT.get("k") == "c8", QAT
 
@@ -136,6 +139,15 @@ def int_grid(x, n=127, dims=None):
     mx = d.abs().amax() if dims is None else d.abs().amax(dims, keepdim=True)
     s = torch.pow(2.0, torch.ceil(torch.log2(mx.clamp(min=1e-20) / n)))
     return (torch.round(d / s).clamp(-n, n) * s).to(x.dtype) + (x - x.detach())
+
+
+def block_grid(x, n=127, blk=128):
+    """x on a symmetric integer grid [-n, n] * s per block of blk values along the last dim (straight-through gradient),
+    s = 2^ceil(log2(block absmax / n)) per (row, block): QAT d=b128."""
+    d = x.detach().float()
+    g = d.unflatten(-1, (-1, blk))
+    s = torch.pow(2.0, torch.ceil(torch.log2(g.abs().amax(-1, keepdim=True).clamp(min=1e-20) / n)))
+    return (torch.round(g / s).clamp(-n, n) * s).reshape(x.shape).to(x.dtype) + (x - x.detach())
 
 
 def static_grid(x, log2s):
@@ -343,7 +355,8 @@ class Layer(nn.Module):
         c = None
         xq = QAT and self.qkv.qat and "x" in QAT  # int8 GEMM inputs
         st = self.steps if QAT and self.qkv.qat and self.steps else None  # static steps replace the per-row ones where the spec says so
-        sn, sa, sd_ = (st is not None and key in QAT for key in "nad")
+        sn, sa, sd_ = (st is not None and key in QAT and QAT[key] == "s8" for key in "nad")
+        sdb = QAT and self.qkv.qat and QAT.get("d") == "b128"  # block-scaled d (no static step)
         h = self.input_layernorm(x)
         q, k, v = self.qkv(static_grid(h, st["x1"]) if sn else fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
@@ -395,7 +408,7 @@ class Layer(nn.Module):
         h = self.post_attention_layernorm(x)
         g, u = self.gate_up(static_grid(h, st["x2"]) if sn else fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
         h = F.silu(g) * u
-        x = x + self.down(static_grid(h, st["d"]) if sd_ else fake_quant(h, "int8") if xq else h)
+        x = x + self.down(static_grid(h, st["d"]) if sd_ else block_grid(h) if sdb else fake_quant(h, "int8") if xq else h)
         return (x, kv) if kv_out else x
 
 
