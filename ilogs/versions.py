@@ -312,10 +312,12 @@ VERSIONS = {
     "ilogs-gpu-v16.6": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18w2q_heal/merged",
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v18w2q/model.safetensors",
-                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # kv_gb 48 at 32K for v16.6+: the smaller per-slot KV gives more slots, whose other buffers left the gains tuner out of memory
+    # at 55 (jobs 2668849-50).
     # v16.7: v16.6 with v18wc = v18w2q + global layers 1 and 8 at 2,048 (v18wa) + lower 8 windowed layers at 256 (2.5K-step heals,
     # KD). Held-out 64 MB GB archives vs v18w2q (jobs 2668496-97, exact): unzip -6% agent 16K, -8% agent 32K, -10% logs 16K, -9% logs
     # 32K; zip -5 to -6%; ratio -0.6 to -0.7%. (v18wa alone: unzip -3 to -5%, ratio -0.1 to -0.4%. v18wf, 4 KV heads on global
@@ -323,7 +325,7 @@ VERSIONS = {
     "ilogs-gpu-v16.7": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_heal/merged",
                           coder=dict(segment=32768, spec=3, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc/model.safetensors",
-                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=32768),
