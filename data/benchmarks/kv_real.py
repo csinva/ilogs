@@ -52,6 +52,9 @@ for b, w in (("v18wa", WA), ("v18wc", WC)):
     CONFIGS[f"{b}_e"], CONFIGS[f"{b}_f"] = cfg(w), cfg(w + [([6], 8192)])
     HEADS[f"{b}_e"] = [4 if i in (6, 14) else HK for i in range(20)]
     HEADS[f"{b}_f"] = [4 if i == 14 else HK for i in range(20)]
+# layer drop (v18wd = v18wc without stored layers 3 and 16): DROP {config: stored layers removed}
+CONFIGS["v18wd"] = cfg(WC)
+DROP = {"v18wd": {3, 16}}
 
 
 def reads_per_row(n, W):
@@ -83,7 +86,8 @@ def main():
                 r = dict(rows=len(ns), tokens=ntok, mean_row=round(ntok / len(ns), 1), full_rows=sum(n == S for n in ns), configs={})
                 for c, w in CONFIGS.items():
                     hk = HEADS.get(c, [HK] * 20)
-                    g = {k: round(2 * sum(hk[i] * reads_per_row(n, w[i]) for i in ids for n in ns) / ntok, 1) for k, ids in GROUPS.items()}
+                    dr = DROP.get(c, set())
+                    g = {k: round(2 * sum(hk[i] * reads_per_row(n, w[i]) for i in ids if i not in dr for n in ns) / ntok, 1) for k, ids in GROUPS.items()}
                     g["total"] = round(sum(g.values()), 1)
                     r["configs"][c] = g
                 out.setdefault(name, {}).setdefault(str(S), {})[mode] = r
