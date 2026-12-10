@@ -41,6 +41,8 @@
 #   START/TEACHER $R/v18wc_heal/merged SEED=23 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' (new stored indices) STEPS=5000 TIME=02:15:00
 # v18wd_long (2026-12-10): START=$R/v18wd_heal/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=24 (same LAYER_WINDOWS, no KEEP) STEPS=7500 TIME=03:30:00
 # v18wg (global 6 at 8192 on v18wc_long, 2026-12-10): START/TEACHER $R/v18wc_long/merged SEED=25 LAYER_WINDOWS='0,2,3,4,5,7,9,10:256;1,8:2048;6:8192' STEPS=2500
+# v18w8k (8K-shaped heal, 2026-12-10): START=$R/v18wc_long/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=28 CUTS=logu:512:8192 (units <= 8,192: no long rows; same T, B, LR) SPLICE_CTX=8192
+#   LAYER_WINDOWS='0,2,3,4,5,7,9,10:256;1,8:1024' STEPS=7500 TIME=03:30:00
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
@@ -60,7 +62,7 @@ G=,g=k4; [ "${K4:-1}" = 0 ] && G=""   # K4=0: v14.1's spec (int8 keys everywhere
 RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands only
 TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (default the base model)
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
-    TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
+    TOK_ROOT=qwen3_zip32 CUTS=${CUTS:-logu:512:32768} B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
     MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}"
 C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
