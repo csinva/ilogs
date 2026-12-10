@@ -1102,6 +1102,21 @@ drain is a smaller share of the run and late positions favour wide batches. A he
 and stays off (<code>xplat/results/iv3/ab/hcdf2_t93.log</code>). The remaining small kernels each need a reduction wider than
 a GEMM output tile (a per-head norm with RoPE, a full-row norm, gate / up column pairs), so fusing them into GEMM epilogues is
 capped at about 3 ms of a 25 ms step and is parked.</p>
+<p>Shorter segments and smaller models then did most of the work (<a href=#tab-25>Table 25</a>, all exact). The 18-layer
+ilogs-gpu-v16.8-l18 (v18wd_long: lower windows 256 / 1,024, layers 1 and 7 at 2,048, two full layers) in 8K segments decodes in
+7.87 h/GB at B = 192, 7.42 at B = 288 and 7.35 at B = 384 (the gain flattens above about 288), and in 4K segments in 6.01 h/GB at
+B = 384 for 8.5% less ratio (21.60 against 23.60): 2.6 times faster than v16.5 at 16K. The engine now reads hidden size, query
+heads, key / value heads and the MLP width of each layer from the weights (Metal libraries compiled per shape; the source for
+today's shape is token for token unchanged); a synthetic hidden-768 file equals its spec vector on the Mac in seven kernel
+settings. Block-scaled MLP activations (int-v3 meta <code>d_block</code> = 128: one power-of-two exponent per row and 128-column
+block, the down GEMM in 128-wide chunks shifted by their exponents, exact since 128 &times; 127<sup>2</sup> &lt; 2<sup>24</sup>)
+equal the spec on the Mac for the smoke file and the healed v19b8.</p>
+<p>Two H100 archives do not decode on the Mac: v18wd8k (8K) and v19l14_8k (4K) stop with the arithmetic decoder past the end of a
+stream, though each passes its own H100 round trip. Both put 1,024-key windows on low layers (1 and 7, or 1 and 5), which the
+working v18wd_long keeps at 2,048. The Mac follows the spec there: on a real 8,192-token row with bounds from the CPU reference
+(<code>xplat/probes/make_long_vector.py</code>), Metal rows mode equals the reference through 3,263 steps and eight wraps of those
+windows in three kernel settings. The models' own test vectors could not catch this (their long row has 1,536 tokens); the H100
+engine is being checked against the reference on the long rows.</p>
 """
 
 def v141_html():
