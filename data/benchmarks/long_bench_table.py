@@ -161,7 +161,9 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v168sgb", "ilogs-gpu-v16.8-s16k", "v16.8 at 16,384-token segments, the fast line", "#3b5bdb"),
          ("v168lsgb", "ilogs-gpu-v16.8-l18-s16k", "18 layers (v18wd_long) at 16,384-token segments", "#1c7ed6"),
          ("v1688gb", "ilogs-gpu-v16.8-s8k", "v16.8 at 8,192-token segments", "#1098ad"),
-         ("v168l8gb", "ilogs-gpu-v16.8-l18-s8k", "18 layers at 8,192-token segments", "#0ca678")]
+         ("v168l8gb", "ilogs-gpu-v16.8-l18-s8k", "18 layers at 8,192-token segments", "#0ca678"),
+         ("v169gb", "ilogs-gpu-v16.9", "v16.8 + global layer 6 windowed at 8,192", "#2b8a3e"),
+         ("v169sgb", "ilogs-gpu-v16.9-s16k", "v16.9 at 16,384-token segments", "#5c940d")]
 COL.update({k: c for k, _, _, c in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -370,6 +372,8 @@ def figure(S, gpu_only=False):
             "v168lsgb": "ilogs-gpu-v16.8-l18-s16k: 18 layers (two dropped, healed) at 16,384-token segments (GB archive on Table 1's files; ratio on Table 1's scale: the archive's with the bitmap and gains header charged once per GB, times v15.4's Table 1 star over its own archive ratio)",
             "v1688gb": "ilogs-gpu-v16.8-s8k: v16.8 at 8,192-token segments (GB archive on Table 1's files; ratio on Table 1's scale: the archive's with the bitmap and gains header charged once per GB, times v15.4's Table 1 star over its own archive ratio)",
             "v168l8gb": "ilogs-gpu-v16.8-l18-s8k: 18 layers at 8,192-token segments (GB archive on Table 1's files; ratio on Table 1's scale: the archive's with the bitmap and gains header charged once per GB, times v15.4's Table 1 star over its own archive ratio)",
+            "v169gb": "ilogs-gpu-v16.9: v16.8 + global layer 6 windowed at 8,192 (GB archive on Table 1's files; ratio on Table 1's scale: the archive's with the bitmap and gains header charged once per GB, times v15.4's Table 1 star over its own archive ratio)",
+            "v169sgb": "ilogs-gpu-v16.9-s16k: v16.9 at 16,384-token segments (GB archive on Table 1's files; ratio on Table 1's scale: the archive's with the bitmap and gains header charged once per GB, times v15.4's Table 1 star over its own archive ratio)",
             "v161gb": "ilogs-gpu-v16.1: v15.4 plus norm gains tuned per archive (ratio: the v15.4 star times the gains' gain on 64 MB of the same text, tuned on alternate files and measured on the others, header once per GB; zip adds the tuning once)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
@@ -1302,6 +1306,8 @@ LEVERS = [
     ("8K segments vs 16K (v16.8-l18)", "2669119", "heldout_agent", dict(arm="gb64/192/marker/gains [v16.8-l18]", segment=16384), dict(arm="gb64/192/marker/gains [v16.8-l18]", segment=8192)),
     ("8K segments vs 16K (v16.8)", "2669120", "heldout_syslog", dict(arm="gb64/192/marker/gains [v16.8]", segment=16384), dict(arm="gb64/192/marker/gains [v16.8]", segment=8192)),
     ("8K segments vs 16K (v16.8-l18)", "2669120", "heldout_syslog", dict(arm="gb64/192/marker/gains [v16.8-l18]", segment=16384), dict(arm="gb64/192/marker/gains [v16.8-l18]", segment=8192)),
+    ("v18w8k: 8K heal, global layers 1 and 8 at 1,024 vs v16.8's model, 8K", "2669587", "heldout_agent", dict(arm="gb64/192/marker [v18wc_long]", segment=8192), dict(arm="gb64/192/marker [v18w8k]", segment=8192)),
+    ("v18w8k: 8K heal, global layers 1 and 8 at 1,024 vs v16.8's model, 8K", "2669588", "heldout_syslog", dict(arm="gb64/192/marker [v18wc_long]", segment=8192), dict(arm="gb64/192/marker [v18w8k]", segment=8192)),
     ("v18wg_long: v18wg + 7.5K-step consolidation vs v16.8's model, 16K", "2669313", "heldout_agent", dict(arm="gb64/192/marker [v18wc_long]", segment=16384), dict(arm="gb64/192/marker [v18wg_long]", segment=16384)),
     ("v18wg_long: v18wg + 7.5K-step consolidation vs v16.8's model, 32K", "2669313", "heldout_agent", dict(arm="gb64/192/marker [v18wc_long]", segment=32768), dict(arm="gb64/192/marker [v18wg_long]", segment=32768)),
     ("v18wg_long: v18wg + 7.5K-step consolidation vs v16.8's model, 16K", "2669314", "heldout_syslog", dict(arm="gb64/192/marker [v18wc_long]", segment=16384), dict(arm="gb64/192/marker [v18wg_long]", segment=16384)),
