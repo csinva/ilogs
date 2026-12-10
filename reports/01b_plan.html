@@ -20,7 +20,7 @@ constraint, so all results are comparable; training and other optimization jobs 
 H100 (<a href="#tab-1-gb">Table 1b</a>); the goal is 2x faster at a small ratio loss, with every lever measured against a
 reference in the same job (<a href="#tab-1c">Table 1c</a>). <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
 how to run, the MacBook. Secs. 1-3 hold the tables behind <a href="01_runs.html">report 01</a>&rsquo;s figures; Sec. H the
-history of versions v2 to v16. Generated 2026-12-10 14:57 ET.</p>
+history of versions v2 to v16. Generated 2026-12-10 17:00 ET.</p>
 <ul class=lead>
 <li><b>Layout:</b> <a href="#sec-0">Sec. 0</a> handoff and plan; <a href="#sec-1">Sec. 1</a> long-context results
 (<a href="#tab-1">Table 1</a> on 1 MB inputs, <a href="#tab-1-gb">Table 1b</a> GB archives, <a href="#tab-1c">Table 1c</a> speed levers,
@@ -52,7 +52,14 @@ steady rate) and banked as a version as soon as it pays (memory: step by step, c
 <tr><td>v16.8-l18-s16k</td><td>v18wd_long: 18 layers (stored 3, 16 dropped)</td><td>16K</td><td>12.21</td><td>37 min</td><td>2.14 h</td><td>2.3x</td></tr>
 <tr><td>v16.8-s8k</td><td>v18wc_long</td><td>8K</td><td>12.33</td><td>36 min</td><td>1.85 h</td><td>2.7x</td></tr>
 <tr><td>v16.8-l18-s8k</td><td>v18wd_long</td><td>8K</td><td>12.01</td><td>33 min</td><td>1.74 h</td><td>2.8x</td></tr>
-<tr><td>v16.8w-s8k</td><td>v18w8k: v18wc_long healed at 8K, globals 1, 8 at 1,024</td><td>8K</td><td colspan=3>measuring (job 2669733); held-out: unzip -2 to -4%, ratio -0.2%</td><td></td></tr>
+<tr><td>v16.8w-s8k</td><td>v18w8k: v18wc_long healed at 8K, globals 1, 8 at 1,024</td><td>8K</td><td>12.33</td><td>34.5 min</td><td>1.78 h</td><td>2.8x</td></tr>
+<tr><td>v16.8w-l18-s8k</td><td>v18wd8k: v18wd_long healed at 8K, globals 1, 8 at 1,024</td><td>8K</td><td>12.05</td><td>29.5 min</td><td>1.65 h</td><td>3.0x</td></tr>
+<tr><td>v16.8-l18-s4k</td><td>v18wd_long</td><td>4K</td><td>11.45</td><td>28 min</td><td>1.44 h</td><td>3.4x</td></tr>
+<tr><td>v16.8w-l18-s4k</td><td>v18wd8k</td><td>4K</td><td>11.50</td><td>27.7 min</td><td>1.38 h</td><td>3.6x</td></tr>
+<tr><td>v16.8w-l18-s4k-g</td><td>v18wd8k + speculation gating (unzip only, same archive)</td><td>4K</td><td>11.50</td><td>30 min</td><td>1.31 h</td><td>3.8x</td></tr>
+<tr><td>v16.8-l18-s2k</td><td>v18wd_long</td><td>2K</td><td>10.94</td><td>27 min</td><td>1.23 h</td><td>4.0x</td></tr>
+<tr><td>v17.0-l14-s8k</td><td>v19l14_8k: 14 layers (18-layer positions 3, 6, 9, 15 dropped), 7.5K-step heal</td><td>8K</td><td>11.23</td><td>25 min</td><td>1.43 h</td><td>3.4x</td></tr>
+<tr><td>v17.0-l14-s4k</td><td>v19l14_8k</td><td>4K</td><td>10.73</td><td>23.5 min</td><td>1.17 h</td><td>4.2x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v16.8-l18-s8k, 8K, 776 slots, steady 48-49K tokens/s, profile job 2669737,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v16.8-l18-s8k_rate_pairlogs_mk.json</code>): integer GEMMs 24.6%, attention
@@ -68,24 +75,24 @@ reduction (h768: +21% / +10% bits after a 500-step heal, flat; a full fine-tune 
 </ul>
 
 <h3 id=sec-0-2>0.2 Plan to 25-30 min unzip per GB</h3>
-<p><b>Honest arithmetic.</b> Fable&rsquo;s ladder (v17.0 14 layers about 1.2 h; v17.1 12 layers + layer fusion 55-60 min; v17.2 a
-768-wide student 40-45 min; v17.3 10 layers + two-level head + more slots 25-30 min, at -10 to -15% ratio) relied on a narrower
-model, which the width probe has not borne out. Without width, the measured and planned levers below multiply to about
-2-2.5x (to roughly 45-55 min). Reaching 25-30 min needs two of: a working width or depth cut below 12 layers, the two-level head,
-and speculation paying at least 1.3x. Each lever is banked as a version as it lands; the order is by expected gain per day.</p>
-<style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){text-align:left}</style>
+<p><b>Arithmetic (13:50 ET).</b> The fastest measured point is v17.0-l14-s4k at 1.17 h unzip and 23.5 min zip per GB (ratio
+10.73), 4.2x faster unzip than v16.3. Gating (+9% at 4K) and the CPU drafter (+3%) apply on top, so about 1.05 h. v21l12 (12 layers)
+would give about -13%, to about 55 min. That leaves 2x to 25-30 min, which no lever in hand delivers: the width, two-level head and
+group model all failed. Remaining candidates are 10 layers (if 12 holds ratio), 2K segments (-15%, ratio -4.5%) and engine work on
+attention at short segments.</p>
+<style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){text-align:left} #tab-0-ladder td:nth-child(n+3){white-space:nowrap}</style>
 <table id=tab-0-plan><caption><b>Table 0b.</b> Levers toward 25-30 min, with owner, state and expected effect on unzip per GB (estimated from the profile unless a job is named).</caption>
-<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-10 11:00 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
-<tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k (14 layers from v18wd_long, dropping 18-layer positions 3, 6, 9, 15; 8K shape, KD v15c, 7.5K steps)</td><td>finetune</td><td>healing (job 2669769); +62% / +51% bits untrained</td><td>unzip -20%, ratio -2 to -3%</td><td>stop at 2.5K if above +4% at 8K; else cut v17.0 (14 layers, 8K)</td></tr>
-<tr><td>2</td><td><b>Static sites for fusion</b>: v19s8 (n and d static) and v19b8 (n static, d block-scaled per 128 columns), from v18wd_long at 8K, 2.5K steps</td><td>finetune</td><td>healing (jobs 2669775, 2669777); untrained d=b128 -0.08%, n=s8 + d=b128 +1.0 to +1.75%</td><td>enables lever 3</td><td>pick b8 if healed within +0.3%; fold the winning spec into every later heal</td></tr>
-<tr><td>3</td><td><b>Layer fusion</b> (engine): gu GEMM + silu + block requant in one kernel writing int8 d and its per-block exponents; down GEMM with per-128 K-block shifts; then norm into the qkv/gu prologue (static n), attention-output requant into attention, rope + quant into the qkv epilogue</td><td>main</td><td>gu kernel written (<code>_igemm_gu_silu</code>, static d); block-d version waits on the intv3_ref spec and test vector from v19b8</td><td>unzip -12 to -17% (silu 9.8% + norm 5.9% + oreq 1.4% + rowscale traffic)</td><td>exact against the test vector and same archive sha; then default</td></tr>
-<tr><td>4</td><td><b>Two-level head</b>: p(t) = p(c | h) &middot; softmax over cluster c&rsquo;s members of the tied logits; code c, then t in c; C + |c| rows instead of 151K</td><td>finetune probe, then main (kernels + two-stage integer CDF)</td><td>probe running on frozen v18wd_long states (C 256 / 512 / 1,024; k-means, frequency-balanced, refined maps)</td><td>unzip -10 to -12% now, about -20% at 10-12 layers (head share grows); zip similar</td><td>go if bits within +0.5%; then a heal with the factorized loss</td></tr>
-<tr><td>5</td><td><b>Speculation from the CPU</b> (user idea, 2026-12-10): CPU cores draft continuously (archive-wide n-grams, suffix automata, several branches per slot), lag-k so the GPU never waits, verified as extra rows (GEMMs are row-starved)</td><td>finetune agent (<code>ilogs/specx/</code>), then main</td><td>measuring step time vs rows per slot, offline tree acceptance vs row budget; today 0.72 accepted drafts per slot-step at spec 3 (GPU drafter)</td><td>unknown; prototype only if the model predicts 1.2x or more</td><td>tree drafts need an ancestor mask in <code>iattn</code> and write-after-accept KV (about a day)</td></tr>
-<tr><td>6</td><td><b>8K windows</b>: v18wd8k (18 layers, globals 1, 8 at 1,024, 8K heal)</td><td>finetune</td><td>healing (job 2669736)</td><td>unzip -2 to -4%, ratio -0.2% (as v18w8k)</td><td>cut v16.8w-l18-s8k if it repeats v18w8k</td></tr>
-<tr><td>7</td><td><b>12 and 10 layers</b> after 14, with the static-site spec and KD v15c from the start</td><td>finetune</td><td>after lever 1</td><td>unzip -15% per step down, ratio -2 to -4% each</td><td>stop when one step costs more than 4% ratio</td></tr>
-<tr><td>8</td><td><b>Slots</b>: more than 776 at 8K</td><td>main</td><td>job 2669782 (KV 55 / 62 / 66 GB, gains off)</td><td>0 to +3% (564 slots was -6.5%)</td><td>raise the version&rsquo;s kv_gb if it pays and the gains tuner fits</td></tr>
-<tr><td>9</td><td><b>Width</b> (hidden 896 / 768)</td><td>finetune</td><td>full fine-tune recheck (lr 1e-4, 1K steps) running</td><td>linear MACs to 63%, KV to 75%</td><td>dead unless agent is at most about +8% with a falling curve; only then parametrize the CUDA engine on hidden size (Metal already is)</td></tr>
-<tr><td>10</td><td><b>Zip</b>: per-archive gains tuning is a fixed 2 min per archive; prefill attention tiles</td><td>main</td><td>after unzip levers</td><td>zip stays at or under 33 min</td><td>-</td></tr>
+<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-10 13:50 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
+<tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k (14 layers) done: v17.0-l14 (<a href="#tab-0-ladder">Table 0</a>); v20l14 (14 layers from l14a, 8K windows, static n, block d) healing: +3.6 to +3.8% agent bits vs v18wd_long at 2.5K steps, already better than v19l14_8k</td><td>finetune</td><td>v20l14 packaged about 14:30 ET; v21l12 (12 layers from v20l14) heals next, about 3 node-h</td><td>v20l14 at 4K: about 65-68K tokens/s (v17.0-l14 4K: 71K at -0.5% ratio less)</td><td>cut v17.1 (v20l14, 4K and 8K) and v17.2 (v21l12) as they land</td></tr>
+<tr><td>2</td><td><b>Shorter segments</b> (4K, 2K)</td><td>main</td><td>measured for every model (<a href="#tab-0-ladder">Table 0</a>)</td><td>8K to 4K: unzip -17 to -18%, ratio -4.5%</td><td>4K is the default segment of the fast line</td></tr>
+<tr><td>3</td><td><b>Speculation gating</b> (<code>gate_k</code>): a global budget of R + K verified rows per step, given to the drafts with the highest calibrated P(accept)</td><td>main</td><td>done: steady unzip +6.5% at 8K, +9% at 4K (jobs 2669813, 2669892); same archive</td><td>-</td><td>on in every fast version (suffix -g)</td></tr>
+<tr><td>4</td><td><b>Speculation from the CPU</b> (user idea): CPU workers build context-hash draft tables (<code>ilogs/specx/cpu_draft.py</code>), looked up on the GPU, chosen per slot over the GPU chain</td><td>finetune prototype, ported by main (<code>cpu_draft</code> option)</td><td>+2.8% over gating at 8K (job 2669893), exact</td><td>-</td><td>default on in the next fast version; cut the 66K table rows copied per chunk</td></tr>
+<tr><td>5</td><td><b>Layer fusion</b>: fused gu + silu + block requant, down GEMM with per-128 K-block shifts (<code>dblock</code>)</td><td>main</td><td>done on v19b8: unzip +0.4%, zip GPU -4% (job 2669839); exact on CUDA, CPU, Metal</td><td>-</td><td>kept for the static-site models (v20l14 on)</td></tr>
+<tr><td>6</td><td><b>Zip prep</b>: tokenizer exactness check by NFC test instead of a full decode (2.5 s to 0.2 s per 64 MB)</td><td>main</td><td>A/B job 2669936</td><td>zip -2%</td><td>default if the archive sha is unchanged</td></tr>
+<tr><td>7</td><td><b>12 and 10 layers</b></td><td>finetune</td><td>v21l12 next; layer-drop probes running</td><td>unzip -12 to -15% per step down</td><td>stop when one step costs more than 4% ratio</td></tr>
+<tr class=sep><td colspan=6>Dropped (measured)</td></tr>
+<tr><td>-</td><td>Group model (01c Sec. 2.1): pooled, stale hidden, MTP local</td><td>finetune</td><td>closed, 3.4 node-h (<code>data/benchmarks/results/group/NOTE.md</code>)</td><td>bits 1.9-3.6x at B2-B16; bar was 1.05x at B2</td><td>needs joint pretraining</td></tr>
+<tr><td>-</td><td>Two-level head; width 896 / 768; segment router; static d; more slots; zip prep overlap with gains tuning; compact head</td><td>both</td><td>measured 2026-12-10</td><td>head best 1.13x (parked); width +13% bits; static d +35% bits; slots under 1%; overlap 0%; compact head -4%</td><td>-</td></tr>
 </tbody></table>
 <p><b>Order of work for ilogs-main:</b> (a) when v19b8&rsquo;s integer file and vector land, write the block-d fused kernels
 (lever 3) and A/B them on 64 MB at 8K; (b) A/B every new model the finetune session sends (v19l14_8k, v18wd8k, v19b8) against
@@ -134,7 +141,7 @@ heads training).</li>
 </ul>
 </details>
 <!-- r01-ideas:end -->
-<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2669784</td><td>il02-head2-cache</td><td>RUNNING</td><td>0:04</td><td>P4</td></tr><tr><td>2669782</td><td>il01b-slots-g0</td><td>RUNNING</td><td>2:29</td><td>P4</td></tr><tr><td>2669781</td><td>il02-width-heal2</td><td>RUNNING</td><td>2:33</td><td>P4</td></tr><tr><td>2669779</td><td>il02-kv-dmg-wd8k2500</td><td>RUNNING</td><td>4:35</td><td>P4</td></tr><tr><td>2669777</td><td>il02-kv-v19b8</td><td>RUNNING</td><td>7:22</td><td>P4</td></tr><tr><td>2669775</td><td>il02-kv-v19s8</td><td>RUNNING</td><td>16:32</td><td>P4</td></tr><tr><td>2669769</td><td>il02-kv-v19l14</td><td>RUNNING</td><td>27:08</td><td>P4</td></tr><tr><td>2669736</td><td>il02-kv-v18wd8k</td><td>RUNNING</td><td>40:31</td><td>P4</td></tr></tbody></table>
+<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2669936</td><td>il01b-tokcheck</td><td>RUNNING</td><td>11:32</td><td>P4</td></tr><tr><td>2669933</td><td>il02-ldrop-v20p</td><td>RUNNING</td><td>11:54</td><td>P4</td></tr><tr><td>2669865</td><td>il02-kv-v20l14</td><td>RUNNING</td><td>1:04:13</td><td>P4</td></tr></tbody></table>
 
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
