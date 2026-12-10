@@ -24,6 +24,7 @@ SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention 
 # warps of the per-row small kernels (0: Triton default 4); same integers, launch shape only (v16.7 unzip profile: 34% small kernels)
 _W = lambda k: (dict(num_warps=int(_os.environ[k])) if int(_os.environ.get(k, "0")) else {})  # noqa: E731
 SILU_W, NORM_W, OREQ_W = _W("ILOGS_SILU_WARPS"), _W("ILOGS_NORM_WARPS"), _W("ILOGS_OREQ_WARPS")
+GUFUSE = _os.environ.get("ILOGS_GUFUSE", "0") == "1"  # gu GEMM + silu + static requant in one kernel (same integers; A/B, then default)
 # BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
 # zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
 # 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)
@@ -200,6 +201,53 @@ def _silureq3(GU, SIG, D8, RS, RS0, SD, N: tl.constexpr, BLOCK: tl.constexpr, ST
 
 
 @triton.jit
+def _igemm_gu_silu(A, W, RS, RS0, MQ, SH, SIG, D8, SD, M, NI, K, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    """ILOGS_GUFUSE: the gu GEMM (columns c of g and NI + c of u in one tile) with _igemm_rq's requant, then _silureq3's
+    STATIC body in the epilogue, writing D8 int8 [M, NI] directly (no int32 gu in memory, one launch less per layer).
+    Same integers: each g, u passes the same int64 -> int32 store cast as the unfused path."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, BK)
+    ag = tl.zeros([BM, BN], tl.int32)
+    au = tl.zeros([BM, BN], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        wg = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
+        au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
+    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
+    g = _rq_cols(ag, rs, rs0, MQ, SH, rn, NI)
+    u = _rq_cols(au, rs, rs0, MQ + NI, SH + NI, rn, NI)
+    a_ = tl.abs(g)
+    idx = tl.minimum(a_ >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a_ & 63)
+    s0 = tl.load(SIG + idx).to(tl.int64)
+    s1 = tl.load(SIG + idx + 1).to(tl.int64)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    hh = (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+    d = tl.minimum(tl.maximum(_rq(hh, tl.load(SD).to(tl.int64)), -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+
+
+@triton.jit
+def _rq_cols(acc, rs, rs0, MQ, SH, rn, N):
+    """_igemm_rq's epilogue on one int32 tile, then its int32 store cast, back to int64."""
+    mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+    sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+    p = acc.to(tl.int64) * rs[:, None] * mq[None, :]
+    s = sh[None, :] - rs0[:, None]
+    r = tl.maximum(s, 0)
+    lft = tl.maximum(-s, 0)
+    half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    return (((p + half) >> r) << lft).to(tl.int32).to(tl.int64)
+
+
+@triton.jit
 def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
             VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0):
     """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
@@ -282,6 +330,7 @@ class IntV3Fast(IntV3):
         self.km = [torch.zeros(slots, n, k, dtype=torch.int32, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self.ke = [torch.zeros(slots, n, k, dtype=torch.int8, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
+        self._ones01(1)
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
@@ -354,12 +403,32 @@ class IntV3Fast(IntV3):
                 _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
+            if GUFUSE and sd:
+                w, mq, sh = p["gu8"]
+                nI = w.shape[0] // 2
+                d8 = dbuf[:M * nI].view(M, nI)
+                BM, BN, BK = self.gcfg if M < 512 else self.gcfg_big
+                _igemm_gu_silu[(triton.cdiv(M, BM), triton.cdiv(nI, BN))](x8, w, rs, rs0, mq, sh, self.sig32, d8, p["sd"], M, nI, 1024,
+                                                                          x8.stride(0), w.stride(0), BM=BM, BN=BN, BK=BK,
+                                                                          num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=3)
+                o1, o0 = self._ones01(M)
+                y = self._gemm(p, "down", d8, o1, o0)
+                continue
             gu = self._gemm(p, "gu", x8, rs, rs0)
             nI = gu.shape[1] // 2  # this layer's MLP width
             d8 = dbuf[:M * nI].view(M, nI)
             _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=nI, BLOCK=triton.next_power_of_2(nI), STATIC=bool(sd), **SILU_W)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+    def _ones01(self, M):
+        """Persistent rowscale 1 / 0 for a static site read by the next GEMM (the fused gu kernel can't write rs in place:
+        its other column tiles still read the norm's rs). Allocated before graph capture at the largest M seen."""
+        b = getattr(self, "_o01", None)
+        if b is None or b[0].numel() < M:
+            n = max(M, int(self.kc[0].shape[0]) * 32)
+            self._o01 = b = (torch.ones(n, dtype=torch.int32, device="cuda"), torch.zeros(n, dtype=torch.int32, device="cuda"))
+        return b[0][:M], b[1][:M]
 
     def _scratch(self, n):
         """v17: one persistent int32 score scratch shared by every attention call and every captured step graph (a
