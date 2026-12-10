@@ -24,10 +24,10 @@
   <div class="h"><b>Highlight:</b> On 1 GB of text and agent logs (Table 1&rsquo;s enwik8 and PairLogsLong), the best version, ilogs-gpu-v16.3 in its GB archive, reaches ratio 12.7 and takes about 57 min to zip and 5.0 h to unzip on one H100 (Fig. 2a; Fig. 1 shows the same archive without the per-archive gains, 12.6). Against a plain LLM coder ...</div>
 </a>
 <a class="card" href="00_overview.html">
-  <div class="t">2026-12-05 &middot; 00. The algorithm: an overview</div>
+  <div class="t">2026-12-09 &middot; 00. ilogs: compressing AI-agent logs with a language model</div>
   <div class="f">reports/00_overview.html</div>
   <div class="d">The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every change ilogs made to it, with the measured effect of each on size and zip / unzip time.</div>
-  <div class="h"><b>Highlight:</b> ilogs compresses text losslessly by letting a language model predict each next token and coding the actual token with an arithmetic coder, so likely text costs few bits. It starts from gptzip, whose coder is already within 1 bit of the model&rsquo;s cross-entropy, and changes what surrounds it: any input length, a ...</div>
+  <div class="h"><b>Highlight:</b> ilogs compresses text losslessly by letting a small language model predict each next token and coding the actual token with an arithmetic coder. It only runs the model (inference): the weights are fixed, and the only thing fit to an archive is a small set of normalization gains. On one H100, the fastest version zips 1 ...</div>
 </a>
 <h2>Hutter Prize</h2>
 <a class="card" href="../research/hutter_prize/reports/02_examples_of_failure.html">
