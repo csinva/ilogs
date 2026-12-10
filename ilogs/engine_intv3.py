@@ -20,7 +20,7 @@ ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
 from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
 BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
-SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention also on windowed layers with W >= this (v18w: globals at 8,192)
+SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention also on windowed layers with W >= this (v18w2 globals at 8,192: same speed, job 2668337; off)
 # BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
 # zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
 # 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)

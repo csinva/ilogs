@@ -95,7 +95,7 @@ the points below are the ones that matter day to day.</p>
 
 <h3 id=sec-0-1>0.1 State</h3>
 <ul>
-<li><b>Current best version:</b> <code>ilogs-gpu-v16.4</code> (v16.3 with 512-token lower windows; v16.3:) (<code>ilogs/versions.py</code>): the 20-layer integer model
+<li><b>Current best version:</b> <code>ilogs-gpu-v16.5</code> (v16.4 with v18w2: global layers 1 and 8 windowed at 8,192, unzip up to 16% faster; v16.4 added 512-token lower windows to v16.3:) (<code>ilogs/versions.py</code>): the 20-layer integer model
 ilogs-int-v3 healed with splice holes and a trained marker (v15.3&rsquo;s model), its GB archive (<code>ilogs/gb_archive.py</code>:
 copies over the whole chunk, vocabulary bitmap, splice markers; one header per GB), 32,768-token segments, and norm gains tuned
 per archive (<code>ilogs/finetune/archive_gains.py</code>, lr 1.2e-2 on a 16 MB strided sample, stored in the header). Every
