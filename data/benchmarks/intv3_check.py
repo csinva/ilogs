@@ -49,7 +49,9 @@ def run(name, chunk, decode_from, ring_rows):
 
 
 res["short"], m, X = run("short", 16, V["short"]["tokens"] and len(V["short"]["tokens"][0]) // 2, 0)
-res["long"], _, _ = run("long", 256, len(V["long"]["tokens"][0]) - 64, 256)
+LC = [tuple(int(v) for v in x.split(",")) for x in sys.argv[sys.argv.index("--long") + 1].split(";")] if "--long" in sys.argv else [(256, 256, 64)]
+for k, (ch, rr, dec) in enumerate(LC):  # --long "chunk,ring_rows,decoded;...": the long row under several zip/unzip shapes
+    res["long" if k == 0 else f"long_{ch}_{rr}_{dec}"], _, _ = run("long", ch, len(V["long"]["tokens"][0]) - dec, rr)
 if "split" in V:  # 16,384 tokens: its decode steps use split-K attention on the global layers (>= 8,192 keys)
     res["split"], _, _ = run("split", 1024, len(V["split"]["tokens"][0]) - 64, 1024)  # ring rows >= rows per call
 # head time: int8 head of v3 for 130 and 2,048 rows
