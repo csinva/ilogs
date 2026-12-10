@@ -31,13 +31,14 @@ Also: the n-gram's longest matched order (teacher-forced, one token per step) at
 wrong, with the n-gram's accuracy per order; and n-gram-only tokens/step on the FULL test streams (task 1's npz) for both
 tables, where the table load is the engine's (thousands of windows per slot at 2^20).
 Run: python draft_hybrid.py [out.json]   (CPU, multiprocessing)
+     HYBRID_DUMP=<dir> HYBRID_RULES=head,ngram,oracle,a4,a8 python draft_hybrid.py out.json   (another head, some rules, no full-stream runs)
 """
 import json, os, sys, time
 from multiprocessing import Pool
 
 import numpy as np
 
-RUN = "/data20/chandan.singh/runs/draft_hybrid"
+RUN = os.environ.get("HYBRID_DUMP", "/data20/chandan.singh/runs/draft_hybrid")  # another head's dump: HYBRID_DUMP=<dir>
 CEIL = "/data20/chandan.singh/runs/draft_ceiling"
 MARKER = 151669
 ORDERS = (32, 16, 8, 4, 2, 1)
@@ -259,12 +260,12 @@ def main():
     for name in ("agent", "syslog"):
         for S in (16384, 32768):
             for D in SPECS:
-                for rule in RULES:
+                for rule in (os.environ["HYBRID_RULES"].split(",") if os.environ.get("HYBRID_RULES") else RULES):
                     for gpu in ((False,) if rule in ("head", "oracle") else (False, True)):
                         jobs.append(("sub", name, S, D, rule, gpu))
             for gpu in (False, True):
                 jobs.append(("sub", name, S, 0, "orders", gpu))
-        for S in (8192, 16384, 32768):
+        for S in (() if os.environ.get("HYBRID_RULES") else (8192, 16384, 32768)):
             for D in SPECS:
                 for gpu in (False, True):
                     jobs.append(("full", name, S, D, "ngram", gpu))

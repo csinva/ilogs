@@ -88,7 +88,7 @@ def main():
         Q.set_qat(",".join(f"{k}={v}" for k, v in c["ilogs_qat"].items()))
     E = trunk.embed
     V, d = E.shape
-    head = DraftHead(d, ha["width"], ha["ff"], ha["blocks"]).to(dev)
+    head = DraftHead(d, ha["width"], ha["ff"], ha["blocks"], layers=ha.get("layers", 1)).to(dev)
     head.load_state_dict(st["head"]); head.eval()
     keep = st["keep"].to(dev); K = len(keep)
     vmap = torch.full((V,), K, dtype=torch.long, device=dev); vmap[keep] = torch.arange(K, device=dev)

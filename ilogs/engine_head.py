@@ -71,6 +71,7 @@ class EngineHead:
         self.dev, self.dt, self.S = dev, dtype, int(slots)
         self.W = int(W or a.get("mem_window") or 2048)  # as gpu_head (v6 simulation)
         self.nb, self.depth = int(a["blocks"]), int(a["depth"])
+        self.layers = int(a.get("layers", 1))  # > 1: xl.{l}.* (draft_head.DraftHead): more memory reads + blocks per draft
         self.P = {k: v.to(dev, dtype) for k, v in st["head"].items()}
         self.eps = torch.finfo(torch.float32).eps
         self.E = embed.detach().to(dtype)
@@ -150,6 +151,17 @@ class EngineHead:
                 pre = f"blocks.{b}."
                 u = _rms(s, P[pre + "0.weight"], self.eps)
                 s = s + F.linear(F.silu(F.linear(u, P[pre + "1.weight"], P[pre + "1.bias"])), P[pre + "3.weight"], P[pre + "3.bias"])
+            for li in range(self.layers - 1):
+                x0 = f"xl.{li}."
+                q = F.linear(_rms(s, P[x0 + "nq.weight"], self.eps), P[x0 + "q.weight"]).contiguous()
+                _mem_attn[(R, NH)](q, self.mk, self.mv, self.pos, sl, p, a, self.slopes, 1.0 / math.sqrt(DH), self.W, q.stride(0),
+                                   self.mk.stride(0), self.mk.stride(1), self.mk.stride(2), self.pos.stride(0), a.stride(0),
+                                   W=self.W, DH=DH, BW=128, num_warps=4)
+                s = s + F.linear(a, P[x0 + "o.weight"])
+                for b in range(self.nb):
+                    pre = f"{x0}blocks.{b}."
+                    u = _rms(s, P[pre + "0.weight"], self.eps)
+                    s = s + F.linear(F.silu(F.linear(u, P[pre + "1.weight"], P[pre + "1.bias"])), P[pre + "3.weight"], P[pre + "3.bias"])
             lg = F.linear(_rms(self._lin(s, "out"), P["no.weight"], self.eps), self.Wh, self.Whb)
             i = lg.argmax(-1)
             x = self.keep[i.clamp(max=self.K - 1)]

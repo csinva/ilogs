@@ -1,0 +1,13 @@
+{
+ "head": "/data20/chandan.singh/models/ilogs-draft-v15b/head.pt",
+ "layers": 1,
+ "steps": 60,
+ "slots": 8,
+ "D": 7,
+ "W": 2048,
+ "drafts_compared": 2073,
+ "drafts_equal": 1984,
+ "share_equal": 0.9571,
+ "propose_ms_R64_D7_eager": 2.786,
+ "propose_ms_R512_D7_eager": 6.768
+}
