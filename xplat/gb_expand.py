@@ -44,6 +44,43 @@ def _varint(data, pos):
             return v, pos
 
 
+def gains_deserialize(blob):
+    """ilogs/finetune/archive_gains.py deserialize (blob version 1), without torch: b"IG" | 1 | layers | raw LZMA2 of, per name in
+    l{i}.G1, G2, Gq, Gk (i < layers), Gf order: shift u8 (255 = all zero) | wide u8 (0 int8, 1 int16, 2 int32) | count u32 | values;
+    delta = value << shift. -> {name: int32 array} of the nonzero tensors."""
+    import lzma, struct
+    assert blob[:2] == b"IG" and blob[2] == 1, "not an archive-gains blob (version 1)"
+    L = blob[3]
+    body = lzma.decompress(blob[4:], format=lzma.FORMAT_RAW, filters=[{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}])
+    names = [f"l{i}.{k}" for i in range(L) for k in ("G1", "G2", "Gq", "Gk")] + ["Gf"]
+    out, o = {}, 0
+    for n in names:
+        sh = body[o]; o += 1
+        if sh == 255:
+            continue
+        wide, cnt = body[o], struct.unpack_from("<I", body, o + 1)[0]; o += 5
+        dt = np.dtype(("i1", "<i2", "<i4")[wide])
+        out[n] = (np.frombuffer(body, dt, cnt, o).astype(np.int64) << sh).astype(np.int32); o += cnt * dt.itemsize
+    assert o == len(body)
+    return out
+
+
+def apply_gains(m, deltas, sign=1, gmax=(1 << 15) - 1):
+    """Add (sign 1) or remove (-1) per-archive norm-gain deltas in place on a loaded xplat model (iv3.IntV3M: int64 G1 / G2 / Gq /
+    Gk per layer and Gf; the Metal engine reads these same tensors), as ilogs/gb_archive.py _set_gains on the H100."""
+    import torch
+    for n, d in deltas.items():
+        d = torch.as_tensor(np.asarray(d, dtype=np.int64)) * sign
+        if n == "Gf":
+            t = m.Gf
+        else:
+            i, k = n[1:].split(".")
+            t = m.layers[int(i)][k]
+        assert tuple(t.shape) == tuple(d.shape), (n, tuple(t.shape), tuple(d.shape))
+        t.add_(d.to(t.device, t.dtype))
+        assert int(t.abs().max()) <= gmax, f"{n}: |G| > {gmax}"
+
+
 def parse_gb(blob, D, V):
     """v15 GB archive, version 2 (ilogs/gb_archive.py): b"ILGB" | 2 | fp (8) | flags | [bit 0: varint len + LZMA bitmap of
     present ids] | [bit 1: varint marker id] | varint m_far | varint m_near | varint n | varint len(copies) | copies
@@ -51,8 +88,8 @@ def parse_gb(blob, D, V):
     single-input container without its 12-byte magic and fingerprint, per-input dedup off).
     D: ilogs.dedup (decoder side: _unlz, decode_copies_cols, check_copies). -> dict(fp, present bool [V] or None, marker,
     counts, bodies, copies)."""
-    if blob[:4] != AMAGIC or blob[4] != 2:
-        raise ValueError("not a version-2 GB archive")
+    if blob[:4] != AMAGIC or blob[4] not in (2, 3):
+        raise ValueError("not a version-2 / 3 GB archive")
     fp = bytes(blob[5:13])
     pos = 13
     fl = blob[pos]; pos += 1
@@ -63,7 +100,12 @@ def parse_gb(blob, D, V):
         pos += L
     if fl & 2:
         marker, pos = _varint(blob, pos)
-    if fl & ~3:
+    gains = None
+    if fl & 4:                                           # v16 (version 3): per-archive norm-gain deltas
+        L, pos = _varint(blob, pos)
+        gains = {n: v for n, v in gains_deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
+        pos += L
+    if fl & ~7:
         raise ValueError(f"unknown GB flags {fl}")
     m_far, pos = _varint(blob, pos)
     m_near, pos = _varint(blob, pos)
@@ -79,7 +121,7 @@ def parse_gb(blob, D, V):
     if pos != len(blob):
         raise ValueError("trailing data in GB archive")
     D.check_copies(copies, sum(counts))
-    return dict(fp=fp, present=present, marker=marker, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
+    return dict(fp=fp, present=present, marker=marker, gains=gains, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
 
 
 def keep_from(copies, total):

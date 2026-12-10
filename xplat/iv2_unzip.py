@@ -364,6 +364,9 @@ def main():
         if only:
             sys.exit("--only: not with a GB archive (the copies span all inputs)")
         gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, m.V)
+        if gb["gains"]:                                  # v16: per-archive norm gains, added to the loaded model's G tensors
+            gb_expand.apply_gains(m, gb["gains"])
+            print(f"archive gains: {len(gb['gains'])} tensors", flush=True)
         if len(gb["bodies"]) != len(files):
             raise ValueError("GB archive and index disagree on the number of inputs")
         cs = [parse(MAGIC + gb["fp"] + b, seg, D, dedup=False) for b in gb["bodies"]]
