@@ -6,7 +6,7 @@ and tokenized, concatenated into G, gb_archive.parse m_far 64 / m_near 192, one 
   doc   each document's own residual stream cut into S-token rows (row ends at file boundaries, as the per-file engine sets do)
 Each row is [EOS] + n tokens; the token at position p (1..n) reads, per layer and KV head, p + 1 positions on a global layer and
 min(p + 1, W) + min(4, max(0, p + 1 - W)) on a layer with window W (W keys incl. the query, plus 4 sinks). K + V: x 2; bytes: x 128.
-Per config, the mean K+V head-positions read per coded token, by layer group: lower-8 windowed (stored 0,2,3,4,5,7,9,10), upper-8
+Per config (KV heads per layer: 8, or HEADS), the mean K+V head-positions read per coded token, by layer group: lower-8 windowed (stored 0,2,3,4,5,7,9,10), upper-8
 windowed (11,12,13,15-19), globals 1/8, globals 6/14. Writes data/benchmarks/results/v18_kv/kv_real.json and prints a table.
 Run: .venv/bin/python data/benchmarks/kv_real.py
 """
@@ -44,6 +44,14 @@ CONFIGS = {"v17w": cfg([]), "v18w2": cfg([([1, 8], 8192)]), "v18w2q": cfg([([1, 
            "v18w2q_a": cfg([([1, 8], 2048)]), "v18w2q_b": cfg([([1, 8], 4096), (LO8, 256)]),
            "v18w2q_c": cfg([([1, 8], 2048), (LO8, 256)]), "v18w2q_d": cfg([([1, 8], 4096), (HI8, 512)]),
            "v18w3": cfg([([1, 6, 8], 8192)])}
+WA, WC = [([1, 8], 2048)], [([1, 8], 2048), (LO8, 256)]
+CONFIGS.update({"v18wa": cfg(WA), "v18wc": cfg(WC)})
+# round 4 (KV heads on the full globals 6, 14): HEADS {config: per-layer KV heads}; e = 4 heads on 6 and 14, f = 4 heads on 14 + 6 at 8192
+HEADS = {}
+for b, w in (("v18wa", WA), ("v18wc", WC)):
+    CONFIGS[f"{b}_e"], CONFIGS[f"{b}_f"] = cfg(w), cfg(w + [([6], 8192)])
+    HEADS[f"{b}_e"] = [4 if i in (6, 14) else HK for i in range(20)]
+    HEADS[f"{b}_f"] = [4 if i == 14 else HK for i in range(20)]
 
 
 def reads_per_row(n, W):
@@ -74,7 +82,8 @@ def main():
                 ntok = sum(ns)
                 r = dict(rows=len(ns), tokens=ntok, mean_row=round(ntok / len(ns), 1), full_rows=sum(n == S for n in ns), configs={})
                 for c, w in CONFIGS.items():
-                    g = {k: round(2 * HK * sum(reads_per_row(n, w[i]) for i in ids for n in ns) / ntok, 1) for k, ids in GROUPS.items()}
+                    hk = HEADS.get(c, [HK] * 20)
+                    g = {k: round(2 * sum(hk[i] * reads_per_row(n, w[i]) for i in ids for n in ns) / ntok, 1) for k, ids in GROUPS.items()}
                     g["total"] = round(sum(g.values()), 1)
                     r["configs"][c] = g
                 out.setdefault(name, {}).setdefault(str(S), {})[mode] = r
