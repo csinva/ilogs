@@ -1,0 +1,31 @@
+== hcdf2 vmask/head probe
+batched head, 96 rows: match
+mask=False: match; mean interval width 103950
+batched head, 96 rows: match
+mask=True: match; mean interval width 758903
+IV_VMASK_OK
+-- hcdf2 rows v15b
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 5.2 s)
+-- hcdf2 rows l14s
+rows mode E=4 slots=2: IV2_ROWS_OK (647 steps, 4.2 s)
+-- hcdf2 rows v18w2
+rows mode E=4 slots=2: IV2_ROWS_OK (3464 steps, 27.9 s)
+-- probe HCDF2=0
+96 {'ms': 26.52, 'tok_s': 3620.3, 'rows_s': 3620.3}
+-- probe HCDF2=1
+96 {'ms': 27.06, 'tok_s': 3547.8, 'rows_s': 3547.8}
+-- probe HCDF2=0
+96 {'ms': 26.5, 'tok_s': 3622.4, 'rows_s': 3622.4}
+-- probe HCDF2=1
+96 {'ms': 26.99, 'tok_s': 3557.1, 'rows_s': 3557.1}
+-- real HCDF2=1
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 31.979, "tok_s": 4029.9, "alive": 96, "mean_pos": 7909}
+-- real HCDF2=0
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 26.116, "tok_s": 4934.6, "alive": 96, "mean_pos": 7909}
+-- real HCDF2=1
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 29.163, "tok_s": 4419.0, "alive": 96, "mean_pos": 7909}
+-- real HCDF2=1
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 32.627, "tok_s": 3949.9, "alive": 96, "mean_pos": 7909}
+-- real HCDF2=0
+IV2_MAXSTEPS {"steps": 6000, "ms_per_step": 31.71, "tok_s": 4064.1, "alive": 96, "mean_pos": 7909}
+T93_DONE Wed Dec 9 21:48:14 EST 2026

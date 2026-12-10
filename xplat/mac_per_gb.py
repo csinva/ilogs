@@ -17,6 +17,7 @@ ARMS = [  # (version, container, Mac log, H100 archive dir)
     ("ilogs-gpu-v15-l14", "gb+marker", "set64_v15-l14_at64gb.json", "ilogs-gpu-v15-l14_at64gb"),
     ("ilogs-gpu-v15.3", "per-input", "set64_v15.3_at64pi.json", "ilogs-gpu-v15.3_at64pi"),
     ("ilogs-gpu-v15-l14 @16K", "gb+marker", "set64_v15-l14_s16k_at64gb.json", "ilogs-gpu-v15-l14_s16k_at64gb"),
+    ("ilogs-gpu-v15-l14 @16K B=192", "gb+marker", "set64_v15-l14_s16k_at64gb_b192.json", "ilogs-gpu-v15-l14_s16k_at64gb"),
 ]
 
 
