@@ -157,6 +157,9 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
+GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut held-out bits by more than 0.1%
+
+
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None):
     st = {}
@@ -167,6 +170,10 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         gd, ginfo = tune_gains(coder, texts, **gains)
         gb = AG.serialize(gd)
         st.update(gains_s=time.time() - t, gains_bytes=len(gb), gains_info=ginfo); t = time.time()
+        hg = ginfo.get("heldout_gain_pct")  # tuner's held-out bits % (tuned vs base gains); gains that do not help are dropped (no header)
+        if hg is not None and hg >= GAINS_DROP_PCT:
+            gd, gb = None, b""
+            st.update(gains_bytes=0, gains_dropped=True)
     flags = None
     if coder.hoist:
         hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
