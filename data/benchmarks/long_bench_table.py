@@ -160,7 +160,10 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v168gb", "ilogs-gpu-v16.8", "v16.7 healed 7,500 more steps", "#3b5bdb", ["ilogs-gpu-v16.8", "ilogs-gpu-v16.8-s16k", "ilogs-gpu-v16.8-s8k"]),
          ("v168lgb", "ilogs-gpu-v16.8-l18", "18 layers (two dropped, healed)", "#0ca678", ["ilogs-gpu-v16.8-l18-s16k", "ilogs-gpu-v16.8-l18-s8k"]),
          ("v169gb", "ilogs-gpu-v16.9", "v16.8 + global layer 6 windowed at 8,192", "#5c940d", ["ilogs-gpu-v16.9", "ilogs-gpu-v16.9-s16k"]),
-         ("v168wgb", "ilogs-gpu-v16.8w", "v16.8 healed at 8K with global layers 1 and 8 at 1,024", "#e64980", ["ilogs-gpu-v16.8w-s8k"])]
+         ("v168wgb", "ilogs-gpu-v16.8w", "v16.8 healed at 8K with global layers 1 and 8 at 1,024", "#e64980", ["ilogs-gpu-v16.8w-s8k"]),
+         ("v168wlgb", "ilogs-gpu-v16.8w-l18", "18 layers healed at 8K, global layers at 1,024", "#f76707", ["ilogs-gpu-v16.8w-l18-s8k", "ilogs-gpu-v16.8w-l18-s4k"]),
+         ("v170gb", "ilogs-gpu-v17.0-l14", "14 layers (from the 18-layer line), 8K heal", "#ae3ec9", ["ilogs-gpu-v17.0-l14-s8k", "ilogs-gpu-v17.0-l14-s4k"]),
+         ("l14agb", "ilogs-gpu-v15.4-l14a", "l14a: 14 layers, no windows", "#868e96", ["ilogs-gpu-v15.4-l14a-s16k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline

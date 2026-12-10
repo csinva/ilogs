@@ -441,6 +441,38 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-l18-s8k: the 18-layer 8K line healed at 8K (v18wd8k: stored 18-layer 1 and 7 windowed at 1,024, KD v15c, 7.5K steps): -0.2% bits vs v18wd_long at 8K.
+    "ilogs-gpu-v16.8w-l18-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+                          coder=dict(segment=8192, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-l18-s4k: v18wd8k at 4,096-token segments.
+    "ilogs-gpu-v16.8w-l18-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+                          coder=dict(segment=4096, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.0-l14-s8k: 14 layers (v19l14_8k: 18-layer positions 3, 6, 9, 15 dropped from v18wd_long, 8K heal): +6.0% / +3.3% bits vs v18wd_long at 8K (agent / syslog).
+    "ilogs-gpu-v17.0-l14-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v19l14_8k_heal/merged",
+                          coder=dict(segment=8192, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v19l14_8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v17.0-l14-s4k: v19l14_8k at 4,096-token segments.
+    "ilogs-gpu-v17.0-l14-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v19l14_8k_heal/merged",
+                          coder=dict(segment=4096, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v19l14_8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v15.4-l14a: v15.4-l14 with l14a (14 layers, agent-heavy heal from v15b, 5,000 steps; int sha 1f785d68). Held-out GB stream
     # bpb at 32K vs v14.1 + marker: agent +3.6%, syslog +0.9% (l14s about 1 point worse on both; ilogs-finetune 2026-12-09).
     "ilogs-gpu-v15.4-l14a": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
