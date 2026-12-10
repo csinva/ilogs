@@ -89,9 +89,55 @@ class LocalBlock(nn.Module):
         return z + self.down(F.silu(g) * u)
 
 
-class GroupModel(nn.Module):
-    def __init__(self, body, B, r=256, d=256, layers=2, ff=768, local_prev=False, group_logits=False, full_head=False, stale=False):
+class MTPBlock(nn.Module):
+    """--mtp local (DeepSeek-V3 MTP depth-1 shape, inside a group): x_p = M [norm(o_g); norm(E x_p)] (2048 -> 1024, init [I; 0]
+    so x starts as the stale hidden), then one full-width Qwen3 layer initialised from the body's last layer (fp32 copies,
+    trained), causal over the group's true prefix (rope over j), then the body's final norm (copy, trained). Output: the
+    1024 hidden for the tied head."""
+
+    def __init__(self, body, B):
         super().__init__()
+        c, L = body.config, body.layers[-1]
+        D_, self.nh, self.nkv, self.hd = c["hidden_size"], L.nh, L.nkv, L.hd
+        self.n_o, self.n_e = RMS(D_), RMS(D_)
+        self.M = nn.Linear(2 * D_, D_, bias=False)
+        with torch.no_grad():
+            self.M.weight.zero_(); self.M.weight[:, :D_].copy_(torch.eye(D_))
+        cp = lambda w: nn.Parameter(w.detach().float().clone())  # noqa: E731
+        self.qkv, self.o, self.gu, self.down = (cp(getattr(L, n).weight) for n in ("qkv", "o", "gate_up", "down"))
+        self.ln1, self.ln2, self.qn, self.kn = (cp(getattr(L, n).weight) for n in ("input_layernorm", "post_attention_layernorm", "q_norm", "k_norm"))
+        self.fn = cp(body.norm.weight)
+        inv = body.inv_freq.float()
+        f = torch.arange(B, device=inv.device).float()[:, None] * inv
+        emb = torch.cat((f, f), -1)
+        self.register_buffer("cos", emb.cos()[None, None], persistent=False)
+        self.register_buffer("sin", emb.sin()[None, None], persistent=False)
+
+    @staticmethod
+    def rms(x, w):
+        xf = x.float()
+        return xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + 1e-6) * w
+
+    def forward(self, o, emb):  # o [G, 1024] (stale hidden), emb [G, B, 1024] -> [G, B, 1024]
+        G, B, D_ = emb.shape
+        x = self.M(torch.cat([self.n_o(o.float())[:, None].expand(G, B, D_), self.n_e(emb.float())], -1))
+        h = self.rms(x, self.ln1).to(torch.bfloat16)
+        q, k, v = F.linear(h, self.qkv.to(torch.bfloat16)).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
+        q = Q.rope(self.rms(q.view(G, B, self.nh, self.hd), self.qn).to(torch.bfloat16).transpose(1, 2), self.cos, self.sin)
+        k = Q.rope(self.rms(k.view(G, B, self.nkv, self.hd), self.kn).to(torch.bfloat16).transpose(1, 2), self.cos, self.sin)
+        v = v.view(G, B, self.nkv, self.hd).transpose(1, 2)
+        q, k = q.to(torch.bfloat16), k.to(torch.bfloat16)
+        a = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True).transpose(1, 2).reshape(G, B, -1)
+        x = x + F.linear(a, self.o.to(torch.bfloat16)).float()
+        g, u = F.linear(self.rms(x, self.ln2).to(torch.bfloat16), self.gu.to(torch.bfloat16)).chunk(2, -1)
+        x = x + F.linear(F.silu(g) * u, self.down.to(torch.bfloat16)).float()
+        return self.rms(x, self.fn)
+
+
+class GroupModel(nn.Module):
+    def __init__(self, body, B, r=256, d=256, layers=2, ff=768, local_prev=False, group_logits=False, full_head=False, stale=False, mtp=False):
+        super().__init__()
+        self.mtp = MTPBlock(body, B) if mtp else None
         self.stale = stale  # --stale (pivot, 2026-12-10): no pooling; the body runs token-level unchanged and group g's state is its
         # final hidden at the group's first position gB (unzip: the heavy update ingests the decoded group as B rows at once)
         self.local_prev, self.group_logits, self.full_head = local_prev, group_logits, full_head
@@ -191,6 +237,12 @@ class GroupModel(nn.Module):
         if self.stale:
             first = lay["lcol"] == 0
             o = hb.new_zeros(NG, hb.shape[-1]); o[lay["lrow"][first]] = hb[first]
+            if self.mtp is not None:  # full-width local; j = 0 keeps the body's hidden exactly
+                EG = emb.new_zeros(NG, B, emb.shape[1]); EG[lay["lrow"], lay["lcol"]] = emb
+                hm = self.mtp(o, EG)
+                hm = torch.where((torch.arange(B, device=hm.device) == 0)[None, :, None], o.float()[:, None], hm)
+                h = hm[lay["lrow"], lay["lcol"]].to(torch.bfloat16)
+                return Q.fake_quant(h, "int8") if Q.QAT.get("h") else h
             return self.local_head(e256, o, lay)
         # pooling: grid [NG, B] of the inputs ending at each group's first position
         PE = emb.new_zeros(NG, B, emb.shape[1]); PE[lay["prow"], lay["pcol"]] = emb[lay["pval"]]
@@ -223,7 +275,7 @@ class GroupModel(nn.Module):
         return h
 
 
-def build(B, r, layers, lora, dev, body_path=BODY, full_ft=False, local_prev=False, group_logits=False, full_head=False, stale=False):
+def build(B, r, layers, lora, dev, body_path=BODY, full_ft=False, local_prev=False, group_logits=False, full_head=False, stale=False, mtp=False):
     body = Q.load(body_path, lora, lora, dev, attn="fa4")
     Q.embed_qat(body, QAT_SPEC.split("e=")[1].split(",")[0])
     if full_ft:  # stage 2 (user, 2026-12-10): the body unfrozen as the heals do (fp32 master of every layer weight and norm; tied embedding frozen)
@@ -238,7 +290,7 @@ def build(B, r, layers, lora, dev, body_path=BODY, full_ft=False, local_prev=Fal
     else:
         for p in body.parameters():
             p.requires_grad_(False)
-    return GroupModel(body, B, r, layers=layers, local_prev=local_prev, group_logits=group_logits, full_head=full_head, stale=stale).to(dev)
+    return GroupModel(body, B, r, layers=layers, local_prev=local_prev, group_logits=group_logits, full_head=full_head, stale=stale, mtp=mtp).to(dev)
 
 
 # ------------------------------------------------------------------ check (1 GPU)
@@ -334,7 +386,8 @@ def train(a):
 
     corpus, units, batches = load_cache()
     T, eos = 16512, 151643
-    gm = build(a.B, a.rank_head, a.layers, a.lora, dev, a.body, a.full_ft, a.local_prev, a.group_logits, a.full_head, a.stale)
+    gm = build(a.B, a.rank_head, a.layers, a.lora, dev, a.body, a.full_ft, a.local_prev, a.group_logits, a.full_head, a.stale, a.mtp)
+    assert not a.mtp or (a.stale and a.full_head), "--mtp needs --stale --full-head"
     assert not (a.stale and (a.full_ft or a.lora)), "--stale keeps the body frozen (it is the teacher)"
     if a.init:
         gm.load_state_dict(torch.load(a.init, map_location=dev), strict=False)
@@ -346,8 +399,10 @@ def train(a):
     t_hid = torch.compile(teacher.hidden, dynamic=False)
     params = gm.trainable() + (gm.body.lora_parameters() if a.lora else [])
     hp = [gm.P, gm.skip.weight] + ([gm.ug.weight] if a.group_logits else [])
-    if a.stale:  # the gate on the stale hidden: lr 1e-2
+    if a.stale:  # the gate on the stale hidden: lr 1e-2; --mtp: the copied layer at --lr-mtp (M and its norms at --lr)
         groups_extra = [dict(params=[gm.og], lr=1e-2)]
+        if a.mtp:
+            groups_extra.append(dict(params=[gm.mtp.qkv, gm.mtp.o, gm.mtp.gu, gm.mtp.down, gm.mtp.ln1, gm.mtp.ln2, gm.mtp.qn, gm.mtp.kn, gm.mtp.fn], lr=a.lr_mtp))
     else:
         groups_extra = []
     ex = [p for g_ in groups_extra for p in g_["params"]]
@@ -501,8 +556,8 @@ def evaluate(a):
             del bm; torch.cuda.empty_cache()
         base[name] = np.load(f)
     ft = args.get("full_ft", False)
-    lp, gl, fh, sl = args.get("local_prev", False), args.get("group_logits", False), args.get("full_head", False), args.get("stale", False)
-    gm = build(args["B"], args["rank_head"], args["layers"], args["lora"], dev, args.get("body", str(BODY)), ft, lp, gl, fh, sl)
+    lp, gl, fh, sl, mt = (args.get(k, False) for k in ("local_prev", "group_logits", "full_head", "stale", "mtp"))
+    gm = build(args["B"], args["rank_head"], args["layers"], args["lora"], dev, args.get("body", str(BODY)), ft, lp, gl, fh, sl, mt)
     B = args["B"]
     steps = [0] + sorted(int(p.stem[4:]) for p in run.glob("step*.pt"))  # 0: the untrained group model (build's init, seed 0)
     for st in steps:
@@ -510,7 +565,7 @@ def evaluate(a):
             continue
         if st == 0:
             torch.manual_seed(0)
-            gm = build(args["B"], args["rank_head"], args["layers"], args["lora"], dev, args.get("body", str(BODY)), ft, lp, gl, fh, sl)
+            gm = build(args["B"], args["rank_head"], args["layers"], args["lora"], dev, args.get("body", str(BODY)), ft, lp, gl, fh, sl, mt)
             if args.get("init"):  # a stage-2 run starts from its stage-1 state
                 gm.load_state_dict(torch.load(args["init"], map_location=dev), strict=False)
         sd = torch.load(run / f"step{st}.pt", map_location=dev) if st else {}
@@ -649,6 +704,8 @@ def main():
     ap.add_argument("--lr-lora", type=float, default=3e-5)
     ap.add_argument("--full-ft", action="store_true", help="unfreeze the body (full fine-tune, fp32 master, as the heals)")
     ap.add_argument("--lr-body", type=float, default=1e-5)
+    ap.add_argument("--mtp", action="store_true", help="with --stale --full-head: one full-width local layer from the body's last layer (MTP shape)")
+    ap.add_argument("--lr-mtp", type=float, default=1e-4)
     ap.add_argument("--stale", action="store_true", help="pivot: token-level body (frozen), group state = its hidden at the group's first position")
     ap.add_argument("--full-head", action="store_true", help="head: local output up-projected to 1024 plus norm(o_g), then the tied E")
     ap.add_argument("--group-logits", action="store_true", help="head: full-rank logits of u_g once per group + a rank-r per-token correction")

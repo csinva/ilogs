@@ -1,0 +1,27 @@
+{
+ "set": "heldout_agent",
+ "step": 0,
+ "run": "group_mtp_b2",
+ "B": 2,
+ "rank_head": 128,
+ "tokens": 1384262,
+ "bits_per_token_group": 15.39210561577358,
+ "bits_per_token_base": 1.9888803893405804,
+ "bits_ratio": 7.739080589394761,
+ "bpb_group": 3.2370505416329847,
+ "bpb_base": 0.4182732695753127,
+ "by_j": {
+  "0": {
+   "tokens": 692104,
+   "bits_group": 1.9898,
+   "bits_base": 1.9898
+  },
+  "1": {
+   "tokens": 692158,
+   "bits_group": 28.7934,
+   "bits_base": 1.988
+  }
+ },
+ "seconds": 36.1,
+ "time_et": "2026-12-10 11:48:48"
+}
