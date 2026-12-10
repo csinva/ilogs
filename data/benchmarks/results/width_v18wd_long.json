@@ -1,0 +1,391 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wd_long/merged",
+ "metric": "GB-stream bits % vs v18wd_long at S 8K (splice_damage.py marker B, deduped, bpb_gb_llm), untrained projection",
+ "costs": "per token: mac_linear = 18 layers + int8 head (151,680 rows); weight_bytes int8 (layers + tied embedding); attention MACs and KV bytes per visible key per layer",
+ "rows": [
+  {
+   "arm": "ref",
+   "d": 1024,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 3072,
+   "bits_pct_8k": {
+    "agent": 0.0,
+    "syslog": 0.0
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.41827,
+    "heldout_syslog": 0.40573
+   },
+   "mac_linear": 438435840,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 438435840,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 1.0,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 1.0,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "r1024",
+   "d": 1024,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 3072,
+   "bits_pct_8k": {
+    "agent": 0.19,
+    "syslog": 0.16
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.41905,
+    "heldout_syslog": 0.40638
+   },
+   "mac_linear": 438435840,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 438435840,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 1.0,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 1.0,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "h896",
+   "d": 896,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 3072,
+   "bits_pct_8k": {
+    "agent": 13.03,
+    "syslog": 5.79
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.47276,
+    "heldout_syslog": 0.42921
+   },
+   "mac_linear": 383631360,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 383631360,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.875,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.875,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "m896",
+   "d": 896,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 2688,
+   "bits_pct_8k": {
+    "agent": 19.04,
+    "syslog": 7.53
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.49789,
+    "heldout_syslog": 0.4363
+   },
+   "mac_linear": 365051904,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 365051904,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.8326,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.8326,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "f896",
+   "d": 896,
+   "q_heads": 14,
+   "kv_heads": 7,
+   "ff": 2688,
+   "bits_pct_8k": {
+    "agent": 28.89,
+    "syslog": 11.03
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.5391,
+    "heldout_syslog": 0.45047
+   },
+   "mac_linear": 352665600,
+   "mac_attn_per_key_layer": 3584,
+   "weight_bytes": 352665600,
+   "kv_bytes_per_key_layer": 1792,
+   "rel": {
+    "mac_linear": 0.8044,
+    "mac_attn_per_key_layer": 0.875,
+    "weight_bytes": 0.8044,
+    "kv_bytes_per_key_layer": 0.875
+   }
+  },
+  {
+   "arm": "h768",
+   "d": 768,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 3072,
+   "bits_pct_8k": {
+    "agent": 35.95,
+    "syslog": 13.61
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.56864,
+    "heldout_syslog": 0.46097
+   },
+   "mac_linear": 328826880,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 328826880,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.75,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.75,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "m768",
+   "d": 768,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 2304,
+   "bits_pct_8k": {
+    "agent": 43.13,
+    "syslog": 15.53
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.59869,
+    "heldout_syslog": 0.46875
+   },
+   "mac_linear": 296976384,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 296976384,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.6774,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.6774,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "f768",
+   "d": 768,
+   "q_heads": 12,
+   "kv_heads": 6,
+   "ff": 2304,
+   "bits_pct_8k": {
+    "agent": 71.07,
+    "syslog": 38.42
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.71555,
+    "heldout_syslog": 0.56162
+   },
+   "mac_linear": 275742720,
+   "mac_attn_per_key_layer": 3072,
+   "weight_bytes": 275742720,
+   "kv_bytes_per_key_layer": 1536,
+   "rel": {
+    "mac_linear": 0.6289,
+    "mac_attn_per_key_layer": 0.75,
+    "weight_bytes": 0.6289,
+    "kv_bytes_per_key_layer": 0.75
+   }
+  },
+  {
+   "arm": "h640",
+   "d": 640,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 3072,
+   "bits_pct_8k": {
+    "agent": 67.32,
+    "syslog": 27.59
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.69986,
+    "heldout_syslog": 0.51767
+   },
+   "mac_linear": 274022400,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 274022400,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.625,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.625,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "m640",
+   "d": 640,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 1920,
+   "bits_pct_8k": {
+    "agent": 70.35,
+    "syslog": 27.8
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.71253,
+    "heldout_syslog": 0.51854
+   },
+   "mac_linear": 234209280,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 234209280,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.5342,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.5342,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "f640",
+   "d": 640,
+   "q_heads": 10,
+   "kv_heads": 5,
+   "ff": 1920,
+   "bits_pct_8k": {
+    "agent": 130.46,
+    "syslog": 91.98
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.96395,
+    "heldout_syslog": 0.77892
+   },
+   "mac_linear": 207667200,
+   "mac_attn_per_key_layer": 2560,
+   "weight_bytes": 207667200,
+   "kv_bytes_per_key_layer": 1280,
+   "rel": {
+    "mac_linear": 0.4737,
+    "mac_attn_per_key_layer": 0.625,
+    "weight_bytes": 0.4737,
+    "kv_bytes_per_key_layer": 0.625
+   }
+  },
+  {
+   "arm": "h512",
+   "d": 512,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 3072,
+   "bits_pct_8k": {
+    "agent": 119.12,
+    "syslog": 66.8
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.9165,
+    "heldout_syslog": 0.67674
+   },
+   "mac_linear": 219217920,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 219217920,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.5,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.5,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "m512",
+   "d": 512,
+   "q_heads": 16,
+   "kv_heads": 8,
+   "ff": 1536,
+   "bits_pct_8k": {
+    "agent": 110.53,
+    "syslog": 55.91
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 0.8806,
+    "heldout_syslog": 0.63256
+   },
+   "mac_linear": 176750592,
+   "mac_attn_per_key_layer": 4096,
+   "weight_bytes": 176750592,
+   "kv_bytes_per_key_layer": 2048,
+   "rel": {
+    "mac_linear": 0.4031,
+    "mac_attn_per_key_layer": 1.0,
+    "weight_bytes": 0.4031,
+    "kv_bytes_per_key_layer": 1.0
+   }
+  },
+  {
+   "arm": "f512",
+   "d": 512,
+   "q_heads": 8,
+   "kv_heads": 4,
+   "ff": 1536,
+   "bits_pct_8k": {
+    "agent": 307.63,
+    "syslog": 343.3
+   },
+   "bpb_gb_llm_8k": {
+    "heldout_agent": 1.70501,
+    "heldout_syslog": 1.7986
+   },
+   "mac_linear": 148439040,
+   "mac_attn_per_key_layer": 2048,
+   "weight_bytes": 148439040,
+   "kv_bytes_per_key_layer": 1024,
+   "rel": {
+    "mac_linear": 0.3386,
+    "mac_attn_per_key_layer": 0.5,
+    "weight_bytes": 0.3386,
+    "kv_bytes_per_key_layer": 0.5
+   }
+  }
+ ],
+ "probe": {
+  "run": "/data20/chandan.singh/runs/lp03_ft/w768f_probe",
+  "steps": {
+   "0": {
+    "agent": 71.07,
+    "syslog": 38.42
+   },
+   "250": {
+    "agent": 22.72,
+    "syslog": 10.87
+   },
+   "500": {
+    "agent": 21.28,
+    "syslog": 10.35
+   }
+  },
+  "layerdrop_calibration_16k": {
+   "what": "v18wc minus stored layers 3, 16 (untrained), healed 5,000 steps (v18wd_heal: lr 3e-5 cosine, KD v18wc): GB bits % vs v18wc at 16K",
+   "steps": {
+    "0": {
+     "agent": 13.26,
+     "syslog": 9.56
+    },
+    "2500": {
+     "agent": 2.82,
+     "syslog": 2.29
+    },
+    "5000": {
+     "agent": 2.2,
+     "syslog": 1.67
+    }
+   }
+  }
+ }
+}

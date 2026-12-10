@@ -382,6 +382,8 @@ def main():
         tm = Q.no_qat(load(tp, 0, 0, dev, attn=a.attn))
         teachers[tp] = (tm, tm.hidden if a.no_compile else torch.compile(tm.hidden, dynamic=False, mode=a.compile_mode))
     t_hid = {k: teachers[v][1] if v in teachers else None for k, v in tpath.items()}
+    # teacher head per row kind: its own tied embedding when it is wider than the student (width_project.py), else the student's (as before)
+    t_W = {k: teachers[v][0].embed if v in teachers and teachers[v][0].config["hidden_size"] != model.config["hidden_size"] else None for k, v in tpath.items()}
     fl = {k: flops_per_token(model.config, a.rank, a.full_ft, teachers[v][0].config["num_hidden_layers"] if v in teachers else 0)
           for k, v in tpath.items()}
     fpt, fpp = fl[0]
@@ -525,7 +527,7 @@ def main():
                 if t_hid[kind] is not None:
                     with torch.no_grad():
                         ht = t_hid[kind](ids, pos, mask[:2])  # teachers are not strided
-                    fused_kd(h, ht, model.embed, lab, kd_a[kind])[0].backward()
+                    fused_kd(h, ht, model.embed, lab, kd_a[kind], Wt=t_W[kind])[0].backward()
                 else:
                     fused_ce(h, model.embed, lab, a.T // 4).backward()
         Q.set_qat(None)
@@ -576,7 +578,7 @@ def main():
             if t_hid[kind] is not None:
                 with torch.no_grad():
                     ht = t_hid[kind](ids, pos, mask[:2])  # teachers are not strided
-                loss, nll = fused_kd(h, ht, model.embed, lab, kd_a[kind])
+                loss, nll = fused_kd(h, ht, model.embed, lab, kd_a[kind], Wt=t_W[kind])
                 loss.backward()
                 loss_win += nll  # logged loss stays the hard-label NLL per token
             else:

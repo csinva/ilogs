@@ -49,6 +49,9 @@
 #   the cheapest of 3 non-adjacent sets) TEACHER_MODEL=$R/v15c_heal/merged SEED=30 CUTS=logu:512:8192 SPLICE_CTX=8192 LAYER_WINDOWS='0,2,3,6:256;1,5:1024' (14L 4,10 = base 6,21 full) STEPS=7500 TIME=03:00:00
 # v19s8 (static n/d probe, 2026-12-10): START=$R/v19s8_start (v18wd_long/merged + static_steps.py's ilogs_static_steps) QAT_EXTRA=n=s8,d=s8 SEED=31,
 #   v18wd8k's shape and windows, STEPS=2500 SAVE_EVERY=500 TIME=01:45:00. d=b128 (block-scaled d, qwen3.block_grid): QAT_EXTRA=n=s8,d=b128
+# width probe (2026-12-10, data/benchmarks/width_project.py write f768: hidden 768, 12 / 6 heads, MLP 2,304), KD from v18wd_long, 8K-shaped, 500 steps (job 2669767, 17 min on 1 node):
+#   START=$R/w768f_start TEACHER_MODEL=$R/v18wd_long/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=8192 CUTS=logu:512:8192 SEED=30 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' \
+#   NAME=w768f_probe JOB=il02-width-heal STEPS=500 WARMUP=50 SAVE_EVERY=250 MERGE_EVERY=250 TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs

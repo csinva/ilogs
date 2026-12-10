@@ -669,6 +669,8 @@ def merge_and_save(m, src_dir, out_dir):
     cfg = json.loads((out / "config.json").read_text())  # pruned model: layer count (and per-layer lists) of the kept stack
     n = len(m.layers)
     cfg["num_hidden_layers"] = n
+    for k in ("hidden_size", "intermediate_size", "num_attention_heads", "num_key_value_heads"):  # a narrower model (width_project.py) differs from src_dir
+        cfg[k] = m.config[k]
     cfg["max_window_layers"] = min(cfg.get("max_window_layers", n), n)
     if isinstance(cfg.get("layer_types"), list):
         cfg["layer_types"] = cfg["layer_types"][:n]
@@ -809,13 +811,14 @@ def fused_ce(h, W, y, chunk=4096):
 
 # ------------------------------------------------------------------ fused chunked distillation loss (pruned-model healing)
 @torch.compile(dynamic=False)
-def _kd_chunk(h, ht, W, y, alpha):
-    """Student h, teacher ht [n, d] bf16, tied W [V, d], labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
+def _kd_chunk(h, ht, W, Wt, y, alpha):
+    """Student h [n, d], teacher ht [n, d_t] bf16, tied W [V, d] (student), Wt [V, d_t] (teacher head: W itself unless the
+    teacher is wider, width_project.py), labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
     Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16). dL/dlogits = p - q."""
     logits = (h @ W.t()).float()
     lse = torch.logsumexp(logits, dim=-1)
     lp = logits - lse[:, None]
-    pt = torch.softmax((ht @ W.t()).float(), dim=-1)
+    pt = torch.softmax((ht @ Wt.t()).float(), dim=-1)
     valid = (y >= 0)
     yc = y.clamp(min=0)
     oh = F.one_hot(yc, logits.shape[1]).to(lp.dtype)
@@ -828,11 +831,11 @@ def _kd_chunk(h, ht, W, y, alpha):
 
 class FusedKD(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, h, ht, W, y, alpha, chunk):
+    def forward(ctx, h, ht, W, y, alpha, chunk, Wt=None):
         loss = torch.zeros((), device=h.device, dtype=torch.float32); nll = torch.zeros_like(loss)
         grad = torch.empty_like(h)
         for s in range(0, h.shape[0], chunk):
-            l, n, g = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, y[s:s + chunk], alpha)
+            l, n, g = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, W if Wt is None else Wt, y[s:s + chunk], alpha)
             loss += l; nll += n
             grad[s:s + chunk] = g
         ctx.save_for_backward(grad)
@@ -842,10 +845,11 @@ class FusedKD(torch.autograd.Function):
     @staticmethod
     def backward(ctx, go, gn):
         (grad,) = ctx.saved_tensors
-        return grad * go.to(grad.dtype), None, None, None, None, None
+        return grad * go.to(grad.dtype), None, None, None, None, None, None
 
 
-def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048):
-    """(distillation loss, hard-label NLL), both summed over tokens; teacher hidden ht carries no gradient."""
+def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048, Wt=None):
+    """(distillation loss, hard-label NLL), both summed over tokens; teacher hidden ht carries no gradient. Wt: the teacher's
+    own tied head when its width differs from the student's (default: the student's W)."""
     d = h.shape[-1]
-    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, d).detach(), W, y.reshape(-1), float(alpha), chunk)
+    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, ht.shape[-1]).detach(), W, y.reshape(-1), float(alpha), chunk, Wt)

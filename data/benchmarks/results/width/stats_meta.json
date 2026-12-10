@@ -1,0 +1,10 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wd_long/merged",
+ "cache": "/data20/chandan.singh/runs/lp03_ft/data_cache/c8b1ca76082f4f6c.pkl",
+ "rows": 40,
+ "T": 16512,
+ "tokens": 660480,
+ "real_tokens": 648129,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "hook_points": 37
+}
