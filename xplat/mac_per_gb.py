@@ -29,6 +29,8 @@ ARMS = [  # (version, container, Mac log, H100 archive dir)
     ("v18wd8k @8K B=384 (res64)", "gb+marker", "set64_v18wd8k_s8k_at64gb_b384.json", "v18wd8k_s8k_at64gb_res64"),
     ("ilogs-gpu-v17.0-l14 (v19l14_8k) @4K B=384 (res64)", "gb+marker", "set64_v19l14_8k_s4k_at64gb_b384.json", "v19l14_8k_s4k_at64gb_res64"),
     ("ilogs-gpu-v17.1-s4k (v20l14) @4K B=384 (res64)", "gb+marker", "set64_v20l14_s4k_at64gb_b384.json", "v20l14_s4k_at64gb_res64"),
+    ("ilogs-gpu-v17.0-l14 (v19l14_8k) @4K B=512 (res64)", "gb+marker", "set64_v19l14_8k_s4k_at64gb_b512.json", "v19l14_8k_s4k_at64gb_res64"),
+    ("ilogs-gpu-v17.1-s4k (v20l14) @4K B=512 (res64)", "gb+marker", "set64_v20l14_s4k_at64gb_b512.json", "v20l14_s4k_at64gb_res64"),
     ("ilogs-gpu-v16.8 (v18wc_long) @8K B=192", "gb+marker", "set64_v18wc_long_s8k_at64gb_b192.json", "v18wc_long_s8k_at64gb"),
     ("ilogs-gpu-v16.8 (v18wc_long) @16K B=192", "gb+marker", "set64_v18wc_long_s16k_at64gb_b192.json", "v18wc_long_s16k_at64gb"),
 ]
