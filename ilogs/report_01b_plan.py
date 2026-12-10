@@ -135,6 +135,10 @@ heads training).</li>
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
 <code>ListAgents</code>; socket paths change when a session restarts). Each owns its paths and commits only them.</p>
+<p><b>2026-12-10 00:30 ET:</b> ilogs-finetune and ilogs-mac ended (machine restart). Their running chains continue: the Mac's
+<code>~/ilogs-xplat/intv3/t96.sh</code> decodes v18w2q at 16K with 192 slots. Until they are restarted, ilogs-main runs their next
+steps through background agents (layer-drop ranking on v18wc, see <a href="#sec-0-2">Sec. 0.2</a>) and collects Mac logs into
+<code>xplat/mac_per_gb.py</code> itself. A restarted session should read Sec. 0 and <code>git log</code> first.</p>
 <table id=tab-sessions><caption><b>Sessions.</b> Who does what.</caption>
 <thead><tr><th>session</th><th>owns</th><th>where</th></tr></thead><tbody>
 <tr><td>ilogs-main (this report)</td><td>the engine (<code>ilogs/engine_*.py</code>), GB archive, coder, versions, benchmarks, reports 00, 01, 01b</td><td>this checkout, job names il01-/il01b-</td></tr>

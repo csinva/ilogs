@@ -20,7 +20,7 @@ constraint, so all results are comparable; training and other optimization jobs 
 H100 (<a href="#tab-1-gb">Table 1b</a>); the goal is 2x faster at a small ratio loss, with every lever measured against a
 reference in the same job (<a href="#tab-1c">Table 1c</a>). <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
 how to run, the MacBook. Secs. 1-3 hold the tables behind <a href="01_runs.html">report 01</a>&rsquo;s figures; Sec. H the
-history of versions v2 to v16. Generated 2026-12-10 05:27 ET.</p>
+history of versions v2 to v16. Generated 2026-12-10 05:29 ET.</p>
 <ul class=lead>
 <li><b>Layout:</b> <a href="#sec-0">Sec. 0</a> handoff and plan; <a href="#sec-1">Sec. 1</a> long-context results
 (<a href="#tab-1">Table 1</a> on 1 MB inputs, <a href="#tab-1-gb">Table 1b</a> GB archives, <a href="#tab-1c">Table 1c</a> speed levers,
@@ -87,11 +87,15 @@ heads training).</li>
 </ul>
 </details>
 <!-- r01-ideas:end -->
-<p class=sub>No ilogs jobs in the queue when this page was rendered.</p>
+<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2668835</td><td>il02-ldrop-1</td><td>RUNNING</td><td>0:14</td><td>P4</td></tr><tr><td>2668836</td><td>il02-ldrop-2</td><td>RUNNING</td><td>0:14</td><td>P4</td></tr><tr><td>2668837</td><td>il02-ldrop-3</td><td>RUNNING</td><td>0:14</td><td>P4</td></tr><tr><td>2668838</td><td>il02-ldrop-4</td><td>RUNNING</td><td>0:14</td><td>P4</td></tr><tr><td>2668831</td><td>il01b-prof167</td><td>RUNNING</td><td>1:14</td><td>P4</td></tr></tbody></table>
 
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
 <code>ListAgents</code>; socket paths change when a session restarts). Each owns its paths and commits only them.</p>
+<p><b>2026-12-10 00:30 ET:</b> ilogs-finetune and ilogs-mac ended (machine restart). Their running chains continue: the Mac's
+<code>~/ilogs-xplat/intv3/t96.sh</code> decodes v18w2q at 16K with 192 slots. Until they are restarted, ilogs-main runs their next
+steps through background agents (layer-drop ranking on v18wc, see <a href="#sec-0-2">Sec. 0.2</a>) and collects Mac logs into
+<code>xplat/mac_per_gb.py</code> itself. A restarted session should read Sec. 0 and <code>git log</code> first.</p>
 <table id=tab-sessions><caption><b>Sessions.</b> Who does what.</caption>
 <thead><tr><th>session</th><th>owns</th><th>where</th></tr></thead><tbody>
 <tr><td>ilogs-main (this report)</td><td>the engine (<code>ilogs/engine_*.py</code>), GB archive, coder, versions, benchmarks, reports 00, 01, 01b</td><td>this checkout, job names il01-/il01b-</td></tr>
