@@ -15,19 +15,21 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-DEF = dict(NKV=8, NQH=16, NJ=8, OW=2048, HID=1024, FFW=3072)
+DEF = dict(NKV=8, NQH=16, NJ=8, OW=2048, HID=1024, FFW=3072, DBLK=0)
 SEEN = {}
 
 
 class MockLib:
     def __init__(self, src):
         self.mac = dict(DEF)
-        for k, v in re.findall(r"^#define (NKV|NQH|NJ|OW|HID|FFW) (\d+)$", src.split("#include")[0], re.M):
+        for k, v in re.findall(r"^#define (NKV|NQH|NJ|OW|HID|FFW|DBLK) (\d+)$", src.split("#include")[0], re.M):
             self.mac[k] = int(v)
         M = self.mac
         assert M["NJ"] * 2 == M["NQH"] and M["OW"] == M["NQH"] * 128 and M["NJ"] % M["NKV"] == 0, M
 
     def __getattr__(self, name):
+        if name in ("gu_silub", "res_norm8b"):
+            assert self.mac["DBLK"], f"{name} is compiled only with DBLK"
         return lambda *a, **kw: check(self.mac, name, a, kw)
 
 
@@ -83,6 +85,16 @@ def check(M, name, a, kw):
         R = D.shape[0]
         assert acc.shape[-1] == 2 * M["FFW"] == m.numel() and D.shape[-1] == M["FFW"] and h.numel() >= R * M["FFW"], (acc.shape, D.shape, M)
         assert th == R * 256
+    elif name == "gu_silub":                  # block-scaled D8: D8 [R, FFW], exponents [R, FFW / DBLK]
+        acc, m, E, D, pr = a[0], a[3], a[6], a[7], a[8]
+        R = D.shape[0]
+        assert M["FFW"] % M["DBLK"] == 0 and acc.shape == (int(pr[0]), R, 2 * M["FFW"]) and m.numel() == 2 * M["FFW"], (acc.shape, M)
+        assert D.shape == (R, M["FFW"]) and E.shape == (R, M["FFW"] // M["DBLK"]) and a[9].shape == D.shape and th == R * 256 and gs == 256
+    elif name == "res_norm8b":                # acc: one partial per block of DBLK inner terms
+        acc, E, m, x, G, X = a[0], a[1], a[2], a[4], a[5], a[6]
+        R, NB = x.shape[0], M["FFW"] // M["DBLK"]
+        assert acc.shape == (NB, R, M["HID"]) and E.shape == (R, NB) and int(a[9][0]) == NB, (acc.shape, E.shape, M)
+        assert m.numel() == M["HID"] == x.shape[-1] == G.numel() == X.shape[-1] and th == R * 256, (x.shape, X.shape, M)
     elif name == "gemv8":
         X, W, C, prm = a[0], a[1], a[2], a[3]
         B, N, K = (int(v) for v in prm)
@@ -113,7 +125,7 @@ def run(path):
     m.dev = types.SimpleNamespace(type="mps")
     e = IM.IV2Metal(m, half=True)
     m.dev = e.dev = dev
-    print(os.path.basename(os.path.dirname(path)), "shape", (e.nqh, e.dm), "ffs", sorted(set(e.ffs)), "hks", getattr(m, "hks", None),
+    print(os.path.basename(os.path.dirname(path)), "shape", (e.nqh, e.dm), "ffs", sorted(set(e.ffs)), "hks", getattr(m, "hks", None), "d_block", e.dblk,
           "libraries", sorted(k for k in IM._LIB), flush=True)
     SEEN.clear()
     S = 9000
@@ -124,12 +136,20 @@ def run(path):
         ([5, 6, 7, 8], [0, 0, 1, 3], [5000, 5001, 8000, 100]),
         ([1, 2, 3, 4, 5, 6, 7, 8] * 4, [0] * 32, list(range(32))),
     ]
-    for gemv in (1, 0):
-        IM.GEMV_MAX = gemv
+    for half, gemv in ((True, 1), (True, 0), (False, 0)):   # half False: _gemm's torch fp32 chunks (these run on the CPU)
+        IM.GEMV_MAX, e.half = gemv, half
         for tok, sl, ps in cases:
             Xh = e.step_rows(torch.tensor(tok), torch.tensor(sl), torch.tensor(ps), c)
             assert Xh.shape == (len(tok), e.dm)
             e.head_cdf(Xh, torch.tensor(tok), 1)
+    if e.dblk:   # the block-scaled down GEMM's partials: block c of exactly DBLK inner terms
+        R, K = 5, e.ffs[0]
+        lin = m.layers[0]["down"]
+        D = torch.randint(-127, 128, (R, K)).to(torch.float32)
+        C, kc = e._gemm(lin, D, R, "chk", e.dblk)
+        W = torch.cat(lin.wt, 0)
+        assert kc == K // e.dblk and all(torch.equal(C[j], D[:, j * e.dblk:(j + 1) * e.dblk] @ W[j * e.dblk:(j + 1) * e.dblk]) for j in range(kc))
+        print("  block-chunked down GEMM (torch fp32 path): partial c = block c", flush=True)
     print("  kernels checked:", dict(sorted(SEEN.items())), flush=True)
     return True
 

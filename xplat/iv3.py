@@ -8,7 +8,10 @@ chunked fp32 GEMMs, no float64). What int-v3 changes, and why it stays exact her
     clamp(requant(t * hr, shh - rs0 - hb), +-2^30) in int64 (|t * hr| < 2^45);
   - int8 q per row (meta q = r8): Q8 = clamp(requant(Q15, e), +-127), e = max(0, bitlen(max |Q15|) - 7); scores Q8 . K8
     (127^2 * 128 < 2^24: one fp32 matmul) and the row's shift SH - e (a left shift when negative);
-  - RoPE tables of 131,072 rows.
+  - RoPE tables of 131,072 rows;
+  - block-scaled D8 (meta d_block = 128, d_ecap = 20; intv3_ref IntV3.down_block): hh = clamp(h, +-127 << d_ecap), per row and
+    block j of 128 MLP channels e = max(bitlen(block max |hh|) - 7, 0), D8 = clamp(requant(hh, e), +-127); acc_j = D8_j . down.w_j
+    (127^2 * 128 < 2^24: one fp32 matmul per block), acc = sum_j acc_j << e_j, y = requant(acc * m, sh) (rs = 1, rs0 = 0).
 
     python xplat/iv3.py --model <int-v3 model.safetensors> --vector <int_v3_test_vector.json> [--device mps] [--step-long]
 """
@@ -111,6 +114,11 @@ class IntV3M(iv2.IntV2M):
         if ws:
             self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
         self.L = len(self.layers)
+        self.dblock = int(self.meta.get("d_block") or 0)          # 0: v2 / static site d (every model before d=b128)
+        self.decap = int(self.meta.get("d_ecap", 20))
+        if self.dblock:
+            assert self.dblock == 128 and all(f % self.dblock == 0 for f in self.ffs), (self.dblock, self.ffs)
+        self.dexp0, self.dexp_max = None, 0                        # layer 0's block exponents of the last forward; the largest seen
 
     def hk(self, l):
         """Key / value heads of layer l."""
@@ -135,6 +143,24 @@ class IntV3M(iv2.IntV2M):
             return (O.requant(u, torch.tensor(step, device=u.device)).clamp(-127, 127), *self.one(u))
         A8, M = req8(u)
         return (A8, *rowscale(M))
+
+    def down_block(self, lin, h):
+        """Block-scaled D8 (meta d_block) -> (y = requant(sum_j (D8_j . W_j) << e_j * m, sh), e int64 [R, nb])."""
+        cap = 127 << self.decap
+        hb = h.clamp(-cap, cap).unflatten(-1, (-1, self.dblock))                    # [R, nb, 128]
+        e = (O.bitlen(hb.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)          # [R, nb, 1]
+        d8 = O.requant(hb, e).clamp(-127, 127)
+        acc = None
+        for j in range(hb.shape[-2]):
+            k0 = j * self.dblock
+            if lin.int_mm:
+                a = torch._int_mm(d8[:, j].to(torch.int8).contiguous(), lin.wt[k0:k0 + self.dblock].contiguous()).to(I64)
+            else:
+                w = lin.wt[k0 // iv2.KC]
+                a = torch.matmul(d8[:, j].to(F32), w[k0 % iv2.KC:k0 % iv2.KC + self.dblock]).to(I64)
+            a = a << e[:, j]
+            acc = a if acc is None else acc + a
+        return O.requant(acc * lin.m, lin.sh), e[..., 0]
 
     def embed(self, tokens):
         t = tokens.to(self.dev)
@@ -210,7 +236,14 @@ class IntV3M(iv2.IntV2M):
             x = (x + p["o"](*self.site8(o << p["ev"], sa, p["sa"]))).clamp(-SAT, SAT)
             X2 = self.norm8s(x, p["G2"], *p["n2"]) if s2 else self.norm8(x, p["G2"])
             gg, u = p["gu"](*X2).chunk(2, -1)
-            x = (x + p["down"](*self.site8(self.silu_mul(gg, u), sd, p["sd"]))).clamp(-SAT, SAT)
+            if self.dblock:
+                y, e = self.down_block(p["down"], self.silu_mul(gg, u))
+                if l == 0:
+                    self.dexp0 = e.view(B, T, -1)
+                self.dexp_max = max(self.dexp_max, int(e.max()))
+                x = (x + y).clamp(-SAT, SAT)
+            else:
+                x = (x + p["down"](*self.site8(self.silu_mul(gg, u), sd, p["sd"]))).clamp(-SAT, SAT)
             if per_layer is not None:
                 per_layer.append(sha(x.view(B, T, DM)))
         return x.view(B, T, DM)
@@ -249,8 +282,12 @@ def one_vector(m, ids, step=False):
         lo, hi = m.bounds(lg, nx[i:i + 2048])
         los.append(lo.cpu()); his.append(hi.cpu())
         del lg
-    return dict(embedding=sha(m.embed(tok)), residual_after_layers=per, logits=hl.hexdigest(),
-                bounds=sha(torch.stack([torch.cat(los), torch.cat(his)])), logits_per_2048_rows=per2k)
+    out = dict(embedding=sha(m.embed(tok)), residual_after_layers=per, logits=hl.hexdigest(),
+               bounds=sha(torch.stack([torch.cat(los), torch.cat(his)])), logits_per_2048_rows=per2k)
+    if m.dblock and not step:  # layer 0's D8 block exponents, int8 [rows, T, nb] (intv3_ref one_vector)
+        out["d_exp_l0"] = sha(m.dexp0, "<i1")
+        out["d_exp_l0_values"] = m.dexp0.to(torch.int8).tolist()
+    return out
 
 
 def main():
@@ -267,7 +304,7 @@ def main():
     m = IntV3M(a.model, a.device, k4=a.k4)
     print(f"load {time.time() - t0:.1f} s, device {a.device}, vocab {m.V}, hidden {m.dm}, heads {m.nh}, kv {m.hks or HK}, "
           f"mlp {sorted(set(m.ffs))}, q8 {m.q8}, static "
-          f"{sum(sum(p['static']) for p in m.layers)} sites", flush=True)
+          f"{sum(sum(p['static']) for p in m.layers)} sites, d_block {m.dblock}", flush=True)
     ok = True
     for name in [n for n in ("short", "long", "split") if n in V]:
         ref = V[name]["cpu"]
@@ -280,6 +317,10 @@ def main():
             good["logits_per_2048"] = not bad and len(got["logits_per_2048_rows"]) == len(ref["logits_per_2048_rows"])
             if bad:
                 print(f"  {name}: first 2,048-row block that differs: {bad[0]}")
+        if "d_exp_l0" in ref:
+            good["d_exp_l0"] = got["d_exp_l0"] == ref["d_exp_l0"]
+            if "d_exp_l0_values" in ref:
+                good["d_exp_l0_values"] = got["d_exp_l0_values"] == ref["d_exp_l0_values"]
         if a.k4:
             kc = {str(l): sha(torch.cat([t.reshape(-1) for t in m.k4_dbg[l]])) for l in m.k4_dbg}
             good["k4_cache"] = all(kc.get(str(l)) == h for l, h in ref["k4_cache_sha256"].items())

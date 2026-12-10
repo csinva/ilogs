@@ -8,6 +8,8 @@ head), so no int64 tensor op of torch runs on the GPU:
   req8_rows   A8 = req8(o << ev) and rowscale for the o_proj GEMM
   res_norm8   requant of a GEMM, x = sat(x + y), then norm8 of the new x (or the head's l2n after the last layer)
   gu_silu     requant of gate / up, silu_mul from the table, D8 = req8 and rowscale for the down GEMM
+  gu_silub, res_norm8b   int-v3 block-scaled D8 (meta d_block): D8 and an exponent per 128 MLP channels; the down GEMM in
+              inner chunks of 128 (one partial per block), summed as sum_c acc_c << e_c
 The integer formulas are those of xplat/iv2.py (and ilogs/finetune/intv2_ref.py); every shift of a negative number is
 floor (fshr), every division is of a non-negative by a positive number (divp: float guess, exact integer correction).
 """
@@ -2360,26 +2362,99 @@ kernel void gemv8(device const half* X [[buffer(0)]], device const char* W [[buf
         }
     }
 }
+
+#ifdef DBLK
+// Block-scaled D8 (int-v3 meta d_block = DBLK = 128, d_ecap; ilogs/finetune/intv3_ref.py IntV3.down_block). Compiled only for
+// such models (lib(.., dblk)): every other model's preprocessed source is the one without this block.
+inline long silu_mul1(long g, long u, device const long* sig) {      // gu_silu's silu_mul
+    const long ag = g < 0 ? -g : g;
+    const long idx = lmin(ag >> 6, 1024L);
+    const long fr = idx >= 1024 ? 0 : (ag & 63);
+    const long s0 = sig[idx];
+    long sgm = s0 + fshr((sig[idx + 1] - s0) * fr + 32, 6);
+    if (g < 0) sgm = 65536 - sgm;
+    return fshr(fshr(g * sgm + (1L << 15), 16) * u + (1L << 11), 12);
+}
+
+// gate / up = requant(GEMM) [R, 2 * FFW]; h = silu_mul(g, u), hh = clamp(h, +-(127 << ecap)); per block j of DBLK channels
+// e = max(bitlen(max |hh|) - 7, 0), D8 = clamp(requant(hh, e), +-127) -> X / X16 [R, FFW], e -> E [R, FFW / DBLK].
+// One simdgroup per block (DBLK / 32 channels a lane, coalesced). acc [kc, R, 2 * FFW]; prm {kc, R, ecap}
+kernel void gu_silub(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
+                     device const long* m [[buffer(3)]], device const long* sh [[buffer(4)]], device const long* sig [[buffer(5)]],
+                     device long* E [[buffer(6)]], device float* X [[buffer(7)]], device const long* prm [[buffer(8)]],
+                     device half* X16 [[buffer(9)]],
+                     uint row [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],
+                     uint ln [[thread_index_in_simdgroup]]) {
+    const long F = FFW, NB = FFW / DBLK, kc = prm[0], RN = prm[1] * 2 * F, cap = 127L << prm[2];
+    const long a = rs_i[row], a0 = rs0_i[row];
+    for (long j = sg; j < NB; j += 8) {                // 256 threads: 8 simdgroups (uniform per simdgroup: shuffles are safe)
+        long v[DBLK / 32];
+        long mu = 0;
+        for (int t = 0; t < DBLK / 32; t++) {
+            const long i = j * DBLK + t * 32 + ln;
+            const long g = gemm_out(acc, kc, RN, row * 2 * F + i, a, a0, m[i], sh[i]);
+            const long u = gemm_out(acc, kc, RN, row * 2 * F + F + i, a, a0, m[F + i], sh[F + i]);
+            v[t] = lclamp(silu_mul1(g, u, sig), -cap, cap);
+            mu = lmax(mu, v[t] < 0 ? -v[t] : v[t]);
+        }
+        const long e = lmax(bitlen(simd_max_l(mu)) - 7, 0L);
+        for (int t = 0; t < DBLK / 32; t++) WX(row * F + j * DBLK + t * 32 + ln, lclamp(requant(v[t], e), -127L, 127L));
+        if (ln == 0) E[row * NB + j] = e;
+    }
+}
+
+// res_norm8 after the block-scaled down GEMM: acc [NB, R, HID] with chunk c = block c's dot D8_c . W_c (|.| < 2^21, exact
+// in fp32), E [R, NB]; y = requant((sum_c acc_c 2^E[row, c]) m, sh) (rs = 1, rs0 = 0: |sum| < 2^46), x = sat(x + y), then
+// norm8 / norm8s / l2n of the new x as res_norm8. prm {NB, R, t, mode, mN, shN}
+kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long* E [[buffer(1)]],
+                       device const long* m [[buffer(2)]], device const long* sh [[buffer(3)]], device long* x [[buffer(4)]],
+                       device const long* G [[buffer(5)]], device float* X [[buffer(6)]], device long* rs [[buffer(7)]],
+                       device long* rs0 [[buffer(8)]], device const long* prm [[buffer(9)]], device half* X16 [[buffer(10)]],
+                       uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[8];
+    threadgroup long sc[FFW / DBLK];
+    const long d = HID, NB = FFW / DBLK, RN = prm[1] * d;
+    for (long c = tid; c < NB; c += 256) sc[c] = 1L << E[row * NB + c];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    device long* xr = x + row * d;
+    const long SAT = 2147483647L;
+    for (long i = tid; i < d; i += 256) {
+        long p = 0;
+        for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
+        xr[i] = lclamp(xr[i] + requant(p * m[i], sh[i]), -SAT, SAT);
+    }
+    threadgroup_barrier(mem_flags::mem_device);
+    if (prm[3] == 0) norm8_row<256>(xr, G, d, X, X16, rs, rs0, row, tid, sg, ln, red);
+    else if (prm[3] == 2) norm8s_row<256>(xr, G, d, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red);
+    else l2n_row<256>(xr, d, prm[2], X, X16, row, tid, sg, ln, red);
+}
+#endif
 """
 
 _LIB = {}
 SHAPE0 = (16, 1024, 3072)      # (query heads, hidden, MLP width) of Qwen3-0.6B: SRC's default NQH, HID, FFW
 
 
-def lib(hk=8, shape=SHAPE0):
+def lib(hk=8, shape=SHAPE0, dblk=0):
     """The kernels compiled for layers with hk key / value heads (SRC's NKV) of a model of shape (query heads, hidden,
-    MLP width) (SRC's NQH, HID, FFW); hk 8 and SHAPE0: SRC as is, every uniform Qwen3-0.6B model."""
+    MLP width) (SRC's NQH, HID, FFW); hk 8 and SHAPE0: SRC as is, every uniform Qwen3-0.6B model. dblk: int-v3 meta
+    d_block (128; SRC's DBLK: adds gu_silub / res_norm8b), 0 for every other model (the source as before)."""
     shape = tuple(int(v) for v in shape)
     nqh, hid, ffw = shape
-    if (hk, shape) not in _LIB:
+    key = (hk, shape) if not dblk else (hk, shape, dblk)
+    if key not in _LIB:
         # a threadgroup serves query heads 2 j, 2 j + 1: both must read one key / value head (hk divides nqh / 2)
         assert nqh % 2 == 0 and 0 < hk <= nqh // 2 and (nqh // 2) % hk == 0, (hk, shape)
         assert hid % 4 == 0 and ffw % 4 == 0 and hid <= 1024, shape        # gemv8 char4 loads; the head is one K chunk
         pre = "" if hk == 8 else f"#define NKV {hk}\n"
         if shape != SHAPE0:
             pre += f"#define NQH {nqh}\n#define NJ {nqh // 2}\n#define OW {nqh * 128}\n#define HID {hid}\n#define FFW {ffw}\n"
-        _LIB[(hk, shape)] = torch.mps.compile_shader(pre + SRC)
-    return _LIB[(hk, shape)]
+        if dblk:
+            assert dblk == 128 and ffw % dblk == 0, (dblk, ffw)              # 4 channels a lane in gu_silub
+            pre += f"#define DBLK {dblk}\n"
+        _LIB[key] = torch.mps.compile_shader(pre + SRC)
+    return _LIB[key]
 
 
 _PRM = {}
@@ -2485,7 +2560,9 @@ class IV2Metal:
         self.nj, self.ow = self.nqh // 2, self.nqh * 128
         self.ffs = [p["down"].K for p in m.layers]
         hks = getattr(m, "hks", None) or [8] * m.L
-        self.libs = [lib(hk, (self.nqh, self.dm, ff)) for hk, ff in zip(hks, self.ffs)]   # per layer (SRC as is: lib())
+        self.dblk = int(getattr(m, "dblock", 0) or 0)          # int-v3 block-scaled D8 (meta d_block): gu_silub, res_norm8b
+        self.decap = int(getattr(m, "decap", 20))
+        self.libs = [lib(hk, (self.nqh, self.dm, ff), self.dblk) for hk, ff in zip(hks, self.ffs)]   # per layer (SRC as is: lib())
         self.lib0 = self.libs[0]                     # shape-free kernels (gemv8, head_cdf): any of the model's libraries
         # half: the int8 GEMMs as fp16 x fp16 -> fp32 tile kernels (Metal 4, xplat/mps_kernels.py SRC_T) with every inner
         # chunk <= 1024 terms (exact); int8 values are exact in fp16. Else fp32 torch matmuls.
@@ -2516,18 +2593,27 @@ class IV2Metal:
             b[k] = torch.empty(max(n, 1), dtype=dtype, device=self.dev)
         return b[k][:n].view(*shape)
 
-    def _gemm(self, lin, X, B, key):
-        """fp32 chunk partials [kc, B, N] of X [B, K] . W (each chunk of <= 1024 inner terms: exact)."""
+    def _gemm(self, lin, X, B, key, kchunk=0):
+        """fp32 chunk partials [kc, B, N] of X [B, K] . W (each chunk of <= 1024 inner terms: exact). kchunk: chunks of
+        exactly kchunk terms (a divisor of 1024 and K; the block-scaled down GEMM: 128, partial c = block c)."""
         if ABL == "gemm":                                   # timing only: the previous call's output, no GEMM
             self._gl = getattr(self, "_gl", {})
             k = (id(lin), B)
             if k in self._gl:
                 return self._gl[k]
-            r = self._gemm_h(lin, X, B, key) if self.half else None
+            r = self._gemm_h(lin, X, B, key, kchunk) if self.half else None
             self._gl[k] = (r[0].clone(), r[1])
             return self._gl[k]
         if self.half:
-            return self._gemm_h(lin, X, B, key)
+            return self._gemm_h(lin, X, B, key, kchunk)
+        if kchunk:
+            assert 1024 % kchunk == 0 and lin.K % kchunk == 0, (kchunk, lin.K)
+            kc = lin.K // kchunk
+            out = self._buf(key, (kc, B, lin.N), torch.float32)
+            for c in range(kc):
+                k0 = c * kchunk
+                torch.matmul(X[:, k0:k0 + kchunk], lin.wt[k0 // 1024][k0 % 1024:k0 % 1024 + kchunk], out=out[c])
+            return out, kc
         kc = len(lin.wt)
         out = self._buf(key, (kc, B, lin.N), torch.float32)
         for i, w in enumerate(lin.wt):
@@ -2551,16 +2637,16 @@ class IV2Metal:
         self._twin[(X.data_ptr(), tuple(X.shape))] = X16
         return X, X16
 
-    def _gemm_h(self, lin, X, B, key):
+    def _gemm_h(self, lin, X, B, key, kchunk=0):
         """As _gemm with the fp16 tile kernels of mps_kernels (tiles and K splits chosen as its _gemm_h, then every K
-        chunk capped at 1024 terms)."""
+        chunk capped at 1024 terms; kchunk: every chunk exactly kchunk terms, no gemv8)."""
         MK, L = self.MK, self.MK.lib_t()
         N, K = lin.N, lin.K
         A = getattr(self, "_twin", {}).get((X.data_ptr(), tuple(X.shape)))
         if A is None or not X.is_contiguous():
             A = self._buf(key + ".A", (B, K), torch.float16)
             A.copy_(X)
-        if B <= GEMV_MAX and N % 16 == 0 and K % 4 == 0:
+        if B <= GEMV_MAX and N % 16 == 0 and K % 4 == 0 and not kchunk:
             w8 = self._w8(lin)
             ks = -(-K // 1024)
             C = self._buf(key + ".C", (ks, B, N), torch.float32)
@@ -2578,6 +2664,9 @@ class IV2Metal:
                 (64, 32, 2, L.gemm_hs_64x32s2) if B <= 256 else (64, 32, 1, L.gemm_hs_64x32s1)
         ks = max(ks, -(-K // 1024))
         Kc = (-(-K // ks) + 31) // 32 * 32
+        if kchunk:
+            assert kchunk % 32 == 0 and K % kchunk == 0, (kchunk, K)
+            Kc = kchunk
         assert Kc <= 1024
         ks = -(-K // Kc)
         C = self._buf(key + ".C", (ks, B, N), torch.float32)
@@ -2589,6 +2678,7 @@ class IV2Metal:
         """tok int64 [B] at position pos -> X fp32 [B, 1024], the head's l2n input (iv2.IntV2M.logits takes it)."""
         m, dev, L = self.m, self.dev, lib()
         assert getattr(m, "hks", None) is None, "step (int-v2 B mode): 8 key / value heads in every layer"
+        assert not self.dblk, "step (int-v2 B mode): no block-scaled D8 (rows mode: step_rows)"
         assert (self.nqh, self.dm) == SHAPE0[:2] and set(self.ffs) == {SHAPE0[2]}, "step (int-v2 B mode): Qwen3-0.6B shape"
         B = tok.shape[0]
         x = m.emb[tok.to(dev)].to(torch.int64).contiguous()
@@ -2837,10 +2927,15 @@ class IV2Metal:
             acc, kc = self._gemm(p["gu"], Xn, R, "agu")
             self._pm("gemm_gu")
             D, D16 = self._x("D8", (R, self.ffs[l]))
-            L.gu_silu(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, h, D, rs, rs0, prm((kc, R, st(p)[3], p.get("sd", 0)), dev), D16,
-                      threads=R * 256, group_size=256)
+            if self.dblk:      # block-scaled D8: an exponent per row and 128 channels (rs = 1, rs0 = 0 for the down GEMM)
+                Eb = self._buf("Eb", (R, self.ffs[l] // self.dblk), torch.int64)
+                L.gu_silub(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, Eb, D, prm((kc, R, self.decap), dev), D16,
+                           threads=R * 256, group_size=256)
+            else:
+                L.gu_silu(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, h, D, rs, rs0, prm((kc, R, st(p)[3], p.get("sd", 0)), dev), D16,
+                          threads=R * 256, group_size=256)
             self._pm("gu_silu")
-            acc, kc = self._gemm(p["down"], D, R, "adown")
+            acc, kc = self._gemm(p["down"], D, R, "adown", self.dblk)
             self._pm("gemm_down")
             last = l == self.L - 1
             nxt, nxt16 = (Xh, Xh16) if last else self._x("Xq", (R, dm))
@@ -2849,8 +2944,13 @@ class IV2Metal:
             else:
                 pn = m.layers[l + 1]
                 Gn, md, nn = pn["G1"], 2 if st(pn)[0] else 0, pn["n1"] if st(pn)[0] else (0, 0)
-            L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
-                        prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
+            if self.dblk:
+                assert kc == self.ffs[l] // self.dblk, (kc, self.ffs[l])
+                L.res_norm8b(acc, Eb, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
+                             prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
+            else:
+                L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
+                            prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
             X = nxt
         self._pm("res_norm")
         self._hrs, self._hrs0 = rs, rs0
