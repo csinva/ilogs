@@ -181,7 +181,8 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v170ggb", "ilogs-gpu-v17.0-l14-g", "v17.0-l14 + gating + CPU drafts", "#5f3dc4", ["ilogs-gpu-v17.0-l14-s4k-g"]),
          ("v171gb", "ilogs-gpu-v17.1", "v17.1: v20l14 (14 layers, static n, block d) + gating + CPU drafts", "#0b7285", ["ilogs-gpu-v17.1-s8k", "ilogs-gpu-v17.1-s4k"]),
          ("v172gb", "ilogs-gpu-v17.2", "v17.2: v21l12 (12 layers) + gating + CPU drafts", "#e67700", ["ilogs-gpu-v17.2-s4k"]),
-         ("v171pgb", "ilogs-gpu-v17.1p", "v17.1p: v17.1 + packed vocabulary (only the archive's ids)", "#5c940d", ["ilogs-gpu-v17.1p-s4k"])]
+         ("v171pgb", "ilogs-gpu-v17.1p", "v17.1p: v17.1 + packed vocabulary (only the archive's ids)", "#5c940d", ["ilogs-gpu-v17.1p-s4k"]),
+         ("v173mgb", "ilogs-gpu-v17.3m", "v17.3m: v17.1p with smaller windows (v23w_mix, mostly 256, healed)", "#1864ab", ["ilogs-gpu-v17.3m-s4k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -2107,7 +2108,7 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.1-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v17.1p-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2208,8 +2209,10 @@ def per_type_block():
             f'<li><b>Merged, not separate:</b> each agent in an archive of its own codes {", ".join(f"{a} {(sep[a] / ratio[a] - 1) * 100:+.1f}%" for a in sep)} against '
             'the merged archive (cross-session copies; at about 2 MB an agent stays under the bitmap threshold of 1.75M tokens, so separate '
             f'vocabularies would not be pruned at all). Nor is it faster: the three archives unzip in {sum(sep_t.values()):.0f} s together against '
-            f'{p["unzip_s"]:.0f} s merged (each pays its own drain), and a bitmap only sets which ids get probability, not the work per token. '
-            'So the merged archive is kept.</li>'
+            f'{p["unzip_s"]:.0f} s merged (each pays its own drain). So the merged archive is kept. With a packed vocabulary the work per '
+            'token does depend on the ids an archive uses: a GB of one agent would use fewer ids than PairLogs&rsquo; mix (64,569 at 64 MB; '
+            'agent logs reach 71,816 at 1 GB, enwik9 100,116), so the per-agent unzip times, scaled from the mixed PairLogs rate, can be '
+            'a little slow: the head and CDF are about 7-14% of a step, so 10-20% fewer ids would be worth 1-3%.</li>'
             + (f'<li><b>Older points:</b> versions before this one have no per-file bytes, so <a href="#fig-1">Fig. 1</a> and <a href="#fig-2a">Fig. 2a</a> '
                f'weight their two parts 1/4 enwik8 and 3/4 PairLogsLong. For this version that gives {approx:.2f} against the exact {wr:.2f} '
                f'({(approx / wr - 1) * 100:+.1f}%). The weighting itself loses nothing (PairLogsLong has two sessions per agent, so 3/4 of its '
