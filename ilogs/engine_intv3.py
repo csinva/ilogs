@@ -491,15 +491,17 @@ class IntV3Fast(IntV3):
                 NB = nI // DB
                 d8 = dbuf[:M * nI].view(M, nI)
                 de = self._dexp(M * NB).view(M, NB)
+                # tiles from data/benchmarks/dblk_kernel_bench.py (job 2669800): gu 64 x 128 x 8 warps x 3 stages at 3,104 and 16,384 rows;
+                # down 64 x 64 x 4 x 3 (unzip) / 128 x 64 x 4 x 4 (zip): MLP -14.5% / -12.5% vs gu GEMM + _silureq3 + down GEMM
                 BM = 32 if M < 512 else 64
                 _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sig32, d8, de, M, nI, 1024, self.decap,
-                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=2)
+                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=3)
                 wd, md, shd = p["down8"]
                 N = wd.shape[0]
                 y = self._dbuf(M, N)
-                BMd, BNd = (32, 64) if M < 512 else (128, 64)
+                BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
                 _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
-                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4 if BMd * BNd <= 64 * 128 else 8, num_stages=3)
+                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd)
                 continue
             if GUFUSE and sd:
                 w, mq, sh = p["gu8"]
