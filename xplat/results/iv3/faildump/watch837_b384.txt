@@ -1,0 +1,42 @@
+1
+IV_WATCH {"step": 0, "p": 0, "k": 186, "streams": 384, "rows": 385, "base": 186, "nrow": 1, "mk": 0, "rt": [151643], "rp": [0], "draft_iv": [], "acc": 0, "search": [1793, 445418056, 445432413]}
+IV_WATCH {"step": 1, "p": 1, "k": 186, "streams": 384, "rows": 386, "base": 187, "nrow": 1, "mk": 0, "rt": [1793], "rp": [1], "draft_iv": [], "acc": 0, "search": [76, 445743346, 451211029]}
+IV_WATCH {"step": 2, "p": 2, "k": 186, "streams": 384, "rows": 598, "base": 294, "nrow": 1, "mk": 0, "rt": [76], "rp": [2], "draft_iv": [], "acc": 0, "search": [21, 186243220, 212278520]}
+IV_WATCH {"step": 3, "p": 3, "k": 186, "streams": 384, "rows": 710, "base": 344, "nrow": 3, "mk": 0, "rt": [21, 18, 67], "rp": [3, 4, 5], "draft_iv": [[18, 80189598, 99328045], [67, 497476008, 511897861]], "acc": 0, "search": [52, 410350659, 420624788]}
+IV_WATCH {"step": 4, "p": 4, "k": 186, "streams": 384, "rows": 770, "base": 366, "nrow": 1, "mk": 0, "rt": [52], "rp": [4], "draft_iv": [], "acc": 0, "search": [17, 88307189, 118436844]}
+IV_WATCH {"step": 5, "p": 5, "k": 186, "streams": 384, "rows": 759, "base": 373, "nrow": 2, "mk": 0, "rt": [17, 16], "rp": [5, 6], "draft_iv": [[16, 28302166, 52872387]], "acc": 0, "search": [6582, 865194484, 865440114]}
+IV_WATCH {"step": 6, "p": 6, "k": 186, "streams": 384, "rows": 794, "base": 374, "nrow": 1, "mk": 0, "rt": [6582], "rp": [6], "draft_iv": [], "acc": 0, "search": [22, 113387400, 130172972]}
+IV_WATCH {"step": 7, "p": 7, "k": 186, "streams": 384, "rows": 797, "base": 383, "nrow": 2, "mk": 0, "rt": [22, 19], "rp": [7, 8], "draft_iv": [[19, 74767205, 91001798]], "acc": 0, "search": [76, 566171647, 581467382]}
+IV_WATCH {"step": 8, "p": 8, "k": 186, "streams": 384, "rows": 824, "base": 393, "nrow": 3, "mk": 0, "rt": [76, 10, 17], "rp": [8, 9, 10], "draft_iv": [[10, 664225, 14079452], [17, 45694284, 70857635]], "acc": 0, "search": [21, 176497157, 203385770]}
+IV_WATCH {"step": 9, "p": 9, "k": 186, "streams": 384, "rows": 789, "base": 376, "nrow": 3, "mk": 0, "rt": [21, 52, 17], "rp": [9, 10, 11], "draft_iv": [[52, 367697256, 391829101], [17, 80264223, 662728755]], "acc": 0, "search": [55, 423329528, 439499271]}
+IV_WATCH {"step": 10, "p": 10, "k": 186, "streams": 384, "rows": 748, "base": 367, "nrow": 1, "mk": 0, "rt": [55], "rp": [10], "draft_iv": [], "acc": 0, "search": [66, 410479537, 425525982]}
+IV_WATCH {"step": 11, "p": 11, "k": 186, "streams": 384, "rows": 758, "base": 364, "nrow": 2, "mk": 0, "rt": [66, 56489], "rp": [11, 12], "draft_iv": [[56489, 1010750126, 1010750141]], "acc": 0, "search": [37325, 970524483, 970708301]}
+IV_WATCH {"step": 12, "p": 12, "k": 186, "streams": 384, "rows": 758, "base": 370, "nrow": 1, "mk": 0, "rt": [37325], "rp": [12], "draft_iv": [], "acc": 0, "search": [19, 116445542, 142280411]}
+IV_WATCH {"step": 13, "p": 13, "k": 186, "streams": 384, "rows": 708, "base": 343, "nrow": 2, "mk": 0, "rt": [19, 68], "rp": [13, 14], "draft_iv": [[68, 504454940, 514737117]], "acc": 0, "search": [1011, 787928362, 788145972]}
+IV_WATCH {"step": 14, "p": 14, "k": 186, "streams": 384, "rows": 718, "base": 351, "nrow": 1, "mk": 0, "rt": [1011], "rp": [14], "draft_iv": [], "acc": 0, "search": [89, 737890794, 751189233]}
+IV_WATCH {"step": 15, "p": 15, "k": 186, "streams": 384, "rows": 712, "base": 342, "nrow": 2, "mk": 0, "rt": [89, 8], "rp": [15, 16], "draft_iv": [[8, 264268, 274418]], "acc": 0, "search": [57, 586499574, 610715033]}
+IV_WATCH {"step": 16, "p": 16, "k": 186, "streams": 384, "rows": 699, "base": 337, "nrow": 1, "mk": 0, "rt": [57], "rp": [16], "draft_iv": [], "acc": 0, "search": [81165, 1058616412, 1058763576]}
+IV_WATCH {"step": 17, "p": 17, "k": 186, "streams": 384, "rows": 655, "base": 316, "nrow": 1, "mk": 0, "rt": [81165], "rp": [17], "draft_iv": [], "acc": 0, "search": [45, 464308161, 482050464]}
+IV_WATCH {"step": 18, "p": 18, "k": 186, "streams": 384, "rows": 646, "base": 309, "nrow": 2, "mk": 0, "rt": [45, 320], "rp": [18, 19], "draft_iv": [[320, 644405198, 644407234]], "acc": 0, "search": [18, 113825416, 140691085]}
+IV_WATCH {"step": 19, "p": 19, "k": 186, "streams": 384, "rows": 613, "base": 291, "nrow": 2, "mk": 0, "rt": [18, 6291], "rp": [19, 20], "draft_iv": [[6291, 875809733, 875809735]], "acc": 0, "search": [80, 660844880, 669548736]}
+IV_WATCH {"step": 20, "p": 20, "k": 186, "streams": 384, "rows": 579, "base": 282, "nrow": 2, "mk": 0, "rt": [80, 2057], "rp": [20, 21], "draft_iv": [[2057, 781174751, 781174755]], "acc": 0, "search": [55, 570173868, 587794932]}
+IV_WATCH {"step": 21, "p": 21, "k": 186, "streams": 384, "rows": 574, "base": 268, "nrow": 2, "mk": 0, "rt": [55, 66], "rp": [21, 22], "draft_iv": [[66, 396261357, 413256382]], "acc": 0, "search": [17, 46504085, 65950957]}
+IV_WATCH {"step": 22, "p": 22, "k": 186, "streams": 384, "rows": 519, "base": 248, "nrow": 1, "mk": 0, "rt": [17], "rp": [22], "draft_iv": [], "acc": 0, "search": [77830, 1058317331, 1058475429]}
+IV_WATCH {"step": 23, "p": 23, "k": 186, "streams": 384, "rows": 508, "base": 243, "nrow": 1, "mk": 0, "rt": [77830], "rp": [23], "draft_iv": [], "acc": 0, "search": [1323, 747663825, 747967098]}
+IV_WATCH {"step": 24, "p": 24, "k": 186, "streams": 384, "rows": 724, "base": 353, "nrow": 2, "mk": 0, "rt": [1323, 10], "rp": [24, 25], "draft_iv": [[10, 67214, 7744278]], "acc": 0, "search": [22, 126494780, 142874591]}
+IV_WATCH {"step": 25, "p": 25, "k": 186, "streams": 384, "rows": 526, "base": 252, "nrow": 1, "mk": 0, "rt": [22], "rp": [25], "draft_iv": [], "acc": 0, "search": [49737, 1022655798, 1022812343]}
+IV_WATCH {"step": 26, "p": 26, "k": 186, "streams": 384, "rows": 510, "base": 239, "nrow": 1, "mk": 0, "rt": [49737], "rp": [26], "draft_iv": [], "acc": 0, "search": [47, 484978052, 499397783]}
+IV_WATCH {"step": 27, "p": 27, "k": 186, "streams": 384, "rows": 485, "base": 229, "nrow": 1, "mk": 0, "rt": [47], "rp": [27], "draft_iv": [], "acc": 0, "search": [449, 738676969, 738896228]}
+IV_WATCH {"step": 28, "p": 28, "k": 186, "streams": 384, "rows": 479, "base": 230, "nrow": 1, "mk": 0, "rt": [449], "rp": [28], "draft_iv": [], "acc": 0, "search": [18, 78291412, 100646455]}
+IV_WATCH {"step": 29, "p": 29, "k": 186, "streams": 384, "rows": 465, "base": 221, "nrow": 1, "mk": 0, "rt": [18], "rp": [29], "draft_iv": [], "acc": 0, "search": [49, 393724958, 404191169]}
+IV_WATCH {"step": 30, "p": 30, "k": 186, "streams": 384, "rows": 458, "base": 215, "nrow": 1, "mk": 0, "rt": [49], "rp": [30], "draft_iv": [], "acc": 0, "search": [16, 51433047, 80116612]}
+IV_WATCH {"step": 31, "p": 31, "k": 186, "streams": 384, "rows": 449, "base": 214, "nrow": 1, "mk": 0, "rt": [16], "rp": [31], "draft_iv": [], "acc": 0, "search": [75, 667924511, 676627747]}
+IV_WATCH {"step": 32, "p": 32, "k": 186, "streams": 384, "rows": 730, "base": 348, "nrow": 2, "mk": 0, "rt": [75, 5318], "rp": [32, 33], "draft_iv": [[5318, 822540218, 822542888]], "acc": 0, "search": [21, 189287084, 216363748]}
+IV_WATCH {"step": 33, "p": 33, "k": 186, "streams": 384, "rows": 514, "base": 246, "nrow": 1, "mk": 0, "rt": [21], "rp": [33], "draft_iv": [], "acc": 0, "search": [17, 62738905, 85598063]}
+IV_WATCH {"step": 34, "p": 34, "k": 186, "streams": 384, "rows": 493, "base": 240, "nrow": 1, "mk": 0, "rt": [17], "rp": [34], "draft_iv": [], "acc": 0, "search": [35, 267185814, 275031402]}
+IV_WATCH {"step": 35, "p": 35, "k": 186, "streams": 384, "rows": 472, "base": 225, "nrow": 1, "mk": 0, "rt": [35], "rp": [35], "draft_iv": [], "acc": 0, "search": [17, 83292141, 121598083]}
+IV_WATCH {"step": 36, "p": 36, "k": 186, "streams": 384, "rows": 470, "base": 225, "nrow": 1, "mk": 0, "rt": [17], "rp": [36], "draft_iv": [], "acc": 0, "search": [17, 71872646, 97224481]}
+IV_WATCH {"step": 37, "p": 37, "k": 186, "streams": 384, "rows": 467, "base": 225, "nrow": 1, "mk": 0, "rt": [17], "rp": [37], "draft_iv": [], "acc": 0, "search": [10, 9709, 14493377]}
+IV_WATCH {"step": 38, "p": 38, "k": 186, "streams": 384, "rows": 459, "base": 221, "nrow": 1, "mk": 0, "rt": [10], "rp": [38], "draft_iv": [], "acc": 0, "search": [48, 498118702, 511942822]}
+IV_WATCH {"step": 39, "p": 39, "k": 186, "streams": 384, "rows": 453, "base": 216, "nrow": 1, "mk": 0, "rt": [48], "rp": [39], "draft_iv": [], "acc": 0, "search": [72, 541344466, 542455783]}
+IV_WATCH {"step": 40, "p": 40, "k": 186, "streams": 384, "rows": 733, "base": 353, "nrow": 2, "mk": 0, "rt": [72, 6098], "rp": [40, 41], "draft_iv": [[6098, 856748041, 856748052]], "acc": 0, "search": [52, 635350971, 650027324]}

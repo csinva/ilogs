@@ -150,6 +150,9 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
 ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
 
 
+WATCH = int(os.environ["IV_WATCH"]) if os.environ.get("IV_WATCH") else None   # debug: trace one segment's rows (first 40 tokens)
+
+
 def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None, D2=None):
     """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
     speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
@@ -250,6 +253,17 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         g1 = time.perf_counter()
         r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
         tg += time.perf_counter() - g1
+        if WATCH is not None and WATCH in act and len(act[WATCH]["toks"]) <= 40:
+            k = ids.index(WATCH); b0 = base[k]; nr = nrow[k]
+            j1 = sum(n - 1 for n in nrow[:k])                       # its draft rows' offset in r1
+            print("IV_WATCH", json.dumps(dict(step=steps, p=len(act[WATCH]["toks"]), k=k, streams=len(ids), rows=len(rt),
+                  base=b0, nrow=nr, mk=mkr[k], rt=rt[b0 - mkr[k]:b0 + nr], rp=rp[b0 - mkr[k]:b0 + nr],
+                  draft_iv=(r1[j1:j1 + nr - 1].tolist() if any(n > 1 for n in nrow) else []), acc=int(cnt[k]), search=r2[k].tolist())), flush=True)
+        if WATCH is not None and WATCH in act and os.environ.get("IV_WATCH_P") and len(act[WATCH]["toks"]) == int(os.environ["IV_WATCH_P"]):
+            k = ids.index(WATCH); row = int(rsel2[k])
+            np.savez(os.environ.get("IV_WATCH_OUT", "/tmp/watch.npz"), xh=Xh[row].float().cpu().numpy(), acc=e._hacc[row].float().cpu().numpy(),
+                     row=row, rows=len(rt), rt=np.array(rt), rp=np.array(rp), rsl=np.array(rsl), search=r2[k])
+            print("IV_WATCH_OUT written row", row, flush=True)
         one = np.ones(len(ids), dtype=np.int32)
         try:
             N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
