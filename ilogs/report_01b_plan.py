@@ -190,7 +190,7 @@ mode. The Mac warms up for about 10 minutes after a probe: every A-B-B-A compari
 <code>--spec-drain</code>; kernel flags <code>IV_SPARSE</code>, <code>IV_RSPARSE</code>, <code>IV_TGS</code>, <code>IV_HGATHER</code> default to 1.</li>
 <li><b>Time per GB:</b> <code>xplat/mac_per_gb.py</code> (residual tokens per byte &times; 10<sup>9</sup> / steady rate, plus fixed costs once
 per archive) writes <code>xplat/results/mac_per_gb_DATE.json</code>; copy it to <code>data/benchmarks/results/mac/mac_per_gb_runs.json</code>
-for Fig. 2b. First result: v14.1 unzips 1 GB in 19.4 h per input and 22.7 h as a GB archive (AgentTrove, 64 MB), about 10x the H100. Best so far: the 14-layer model at 16K, 14.8 h per GB.</li>
+for Fig. 2b. First result: v14.1 unzips 1 GB in 19.4 h per input and 22.7 h as a GB archive (AgentTrove, 64 MB), about 10x the H100. Best so far: the 14-layer model at 16K with 192 slots, 12.7 h per GB (14.8 h at 96 slots).</li>
 <li>Results: reports 03 and 03b are generated in the worktree (<code>/data20/chandan.singh/worktrees/ilogs-xplat/reports/</code>,
 branch xplat) by <code>xplat/report_03.py</code> and <code>xplat/report_03_determinism.py</code>, not on main; notes in <code>xplat/NOTES.md</code>.</li>
 </ul>
