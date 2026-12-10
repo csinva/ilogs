@@ -159,7 +159,8 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v167gb", "ilogs-gpu-v16.7", "global layers 1 and 8 at 2,048, lower windows at 256", "#862e9c", ["ilogs-gpu-v16.7", "ilogs-gpu-v16.7-s16k"]),
          ("v168gb", "ilogs-gpu-v16.8", "v16.7 healed 7,500 more steps", "#3b5bdb", ["ilogs-gpu-v16.8", "ilogs-gpu-v16.8-s16k", "ilogs-gpu-v16.8-s8k"]),
          ("v168lgb", "ilogs-gpu-v16.8-l18", "18 layers (two dropped, healed)", "#0ca678", ["ilogs-gpu-v16.8-l18-s16k", "ilogs-gpu-v16.8-l18-s8k"]),
-         ("v169gb", "ilogs-gpu-v16.9", "v16.8 + global layer 6 windowed at 8,192", "#5c940d", ["ilogs-gpu-v16.9", "ilogs-gpu-v16.9-s16k"])]
+         ("v169gb", "ilogs-gpu-v16.9", "v16.8 + global layer 6 windowed at 8,192", "#5c940d", ["ilogs-gpu-v16.9", "ilogs-gpu-v16.9-s16k"]),
+         ("v168wgb", "ilogs-gpu-v16.8w", "v16.8 healed at 8K with global layers 1 and 8 at 1,024", "#e64980", ["ilogs-gpu-v16.8w-s8k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline

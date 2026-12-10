@@ -416,6 +416,15 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-s8k: the 8K line on v18w8k (v16.8 healed at 8K with global layers 1 and 8 at 1,024, KD v15c, 7.5K steps). Held-out 64 MB
+    # vs v16.8-s8k (jobs 2669587-88, exact): unzip -2% agent / -4% logs, zip -2%, ratio -0.2%.
+    "ilogs-gpu-v16.8w-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18w8k_heal/merged",
+                          coder=dict(segment=8192, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18w8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
     # v16.8-l18-s16k: the 18-layer fast line at 16,384-token segments.
     "ilogs-gpu-v16.8-l18-s16k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd_long/merged",
                           coder=dict(segment=16384, spec=3, spec_adapt=True, n3=0.0,

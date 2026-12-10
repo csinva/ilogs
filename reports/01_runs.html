@@ -17,7 +17,7 @@ gptzip loop with the same base model (ratio 9.4, about 56 days zip and 53 days u
 4.4 in 41 s. <b>Toward 2x (2026-12-10):</b> versions v16.4 to v16.9 shorten attention (sliding windows on 3 of the 4 global
 layers and on the lower layers, each healed) and add fast lines at shorter segments and 18 layers. Per GB of Table 1&rsquo;s text
 on one H100 (<a href="#fig-2a">Fig. 2a</a>), against v16.3&rsquo;s 54 min zip, 4.9 h unzip and ratio 12.8: v16.8 at 32K: 44 min,
-3.2 h, 12.8 (1.55x unzip at the same ratio); v16.8-s16k: 39 min, 2.3 h, 12.5 (2.2x); v16.8-s8k: 36 min, 1.85 h, 12.3 (2.7x
+3.2 h, 12.8 (1.55x unzip at the same ratio); v16.9 at 32K: 42 min, 2.7 h, 12.8 (1.8x); v16.8-s16k: 39 min, 2.3 h, 12.5 (2.2x); v16.8-s8k: 36 min, 1.85 h, 12.3 (2.7x
 unzip, 1.5x zip, -4% ratio); v16.8-l18-s8k (18 layers): 33 min, 1.74 h, 12.0 (2.8x, 1.6x, -6%). Plan in
 <a href="01b_plan.html#sec-0-2">report 01b</a>. Generated 2026-12-10 ET.</p>
 <ul class=lead>
