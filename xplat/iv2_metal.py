@@ -3013,6 +3013,11 @@ def check_rows(model, vector, E=4, slots=2, wrong=0.3, seed=0, k4=False, split=F
     m = load_model(model, "mps", k4=k4)
     e = IV2Metal(m)
     sets = ["split"] if split else ["short", "long"]                  # split: int-v4's 16K-token row (split-K attention)
+    if not split and "sat" in V and V["sat"].get("cpu"):                 # 2026-12-10: a row whose residual saturates (+-(2^31 - 1))
+        f = V["sat"]["tokens_file"]                                     # token ids in a side file (Linux path; else next to the model)
+        f = f if os.path.exists(f) else os.path.join(os.path.dirname(os.path.abspath(model)), os.path.basename(f))
+        V["sat"]["tokens"] = np.load(f).tolist()
+        sets.append("sat")
     streams = [r for n in sets for r in V[n]["tokens"]]
     refs = [(V[n]["cpu"]["bounds"], len(V[n]["tokens"])) for n in sets]
     T = max(len(r) for r in streams)
