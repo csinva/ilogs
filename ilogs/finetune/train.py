@@ -58,6 +58,9 @@ def flops_per_token(c, r, full=False, teacher_layers=0):
     per_layer = sum(i * o for i, o in shapes)
     lin = nl * per_layer
     lora = nl * sum(r * (i + o) for i, o in shapes)
+    for f in c.get("ilogs_intermediate") or []:  # pruned MLPs: that layer's gate / up / down
+        lin += 3 * d * (f - ff)
+        lora += 3 * r * (f - ff)
     for n in c.get("ilogs_kv_heads") or []:  # per-layer KV heads: that layer's k / v projections
         lin += 2 * d * (n - nkv) * hd
         lora += 2 * r * (n - nkv) * hd

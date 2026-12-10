@@ -303,7 +303,9 @@ class IntV3Fast(IntV3):
         x = self.emb32[tokens]
         x8 = torch.empty(M, 1024, dtype=torch.int8, device=dev)
         a8 = torch.empty(M, 2048, dtype=torch.int8, device=dev)
-        d8 = torch.empty(M, 3072, dtype=torch.int8, device=dev)
+        im = getattr(self, "_im", None) or max(int(q["gu8"][0].shape[0]) // 2 for q in self.layers)  # MLP width (pruned: < 3072)
+        self._im = im
+        dbuf = torch.empty(M * im, dtype=torch.int8, device=dev)
         rs = torch.empty(M, dtype=torch.int32, device=dev)
         rs0 = torch.empty_like(rs)
         q8 = torch.empty(M, H, HD, dtype=torch.int8, device=dev)
@@ -353,7 +355,9 @@ class IntV3Fast(IntV3):
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
             gu = self._gemm(p, "gu", x8, rs, rs0)
-            _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=3072, BLOCK=4096, STATIC=bool(sd), **SILU_W)
+            nI = gu.shape[1] // 2  # this layer's MLP width
+            d8 = dbuf[:M * nI].view(M, nI)
+            _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=nI, BLOCK=triton.next_power_of_2(nI), STATIC=bool(sd), **SILU_W)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
 

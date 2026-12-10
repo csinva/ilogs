@@ -1,0 +1,21 @@
+set             arm                     heldout%  net est% real coded% real total%  header B  tune s guard s  guard(-0.1) net-guard real
+heldout_agent   nogains                ratio 26.277, 772046 B, zip 49s, residual tokens 3817270
+heldout_agent   S16384/lr0.003/ho0.1      -1.649    +5.403      -1.422      +4.069     42393    71.7     9.4  keep        drop      drop
+heldout_agent   S16384/lr0.006/ho0.1      -2.078    +6.217      -1.825      +4.635     49865    59.9     9.4  keep        drop      drop
+heldout_agent   S16384/lr0.012/ho0.1      -2.424    +7.002      -2.170      +5.170     56669    60.1     9.4  keep        drop      drop
+heldout_agent   S8192/lr0.012/ho0.1       -3.263    +6.212      -2.460      +5.443     61012    62.7     9.9  keep        drop      drop
+heldout_agent   S8192/lr0.012/ho0           +nan      +nan      -2.607      +5.407     61863    69.6     0.0  -           -         drop
+heldout_agent   nogains                ratio 26.277, 772046 B, zip 42s, residual tokens 3817270
+heldout_agent   S16384/lr0.003/ho0.1/spread    -1.449    +4.332      -1.497      +4.065     42942    71.9     9.8  keep        drop      drop
+heldout_agent   S16384/lr0.006/ho0.1/spread    -1.745    +4.996      -1.901      +4.585     50078    59.9     9.8  keep        drop      drop
+heldout_agent   S16384/lr0.012/ho0.1/spread    -1.928    +5.801      -2.248      +5.189     57421    59.9     9.8  keep        drop      drop
+heldout_syslog  nogains                ratio 22.075, 1531306 B, zip 128s, residual tokens 12022939
+heldout_syslog  S16384/lr0.003/ho0.1      -3.352    +4.568      -8.296      -4.617     56336   132.8    19.0  keep        drop      keep
+heldout_syslog  S16384/lr0.006/ho0.1      -4.007    +4.736      -9.506      -5.444     62191   120.7    19.0  keep        drop      keep
+heldout_syslog  S16384/lr0.012/ho0.1      -4.702    +4.851     -10.748      -6.310     67958   120.5    19.0  keep        drop      keep
+heldout_syslog  S8192/lr0.012/ho0.1       -6.075    +2.428     -11.903      -7.155     72710   126.0    16.5  keep        drop      keep
+heldout_syslog  S8192/lr0.012/ho0           +nan      +nan     -13.048      -8.236     73692   140.1     0.0  -           -         keep
+heldout_syslog  nogains                ratio 22.075, 1531306 B, zip 128s, residual tokens 12022939
+heldout_syslog  S16384/lr0.003/ho0.1/spread   -10.461    -6.431      -8.542      -4.889     55935   133.0    19.3  keep        keep      keep
+heldout_syslog  S16384/lr0.006/ho0.1/spread   -12.056    -7.548      -9.888      -5.802     62565   120.9    19.3  keep        keep      keep
+heldout_syslog  S16384/lr0.012/ho0.1/spread   -13.489    -8.592     -11.056      -6.618     67953   121.0    19.3  keep        keep      keep

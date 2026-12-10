@@ -269,6 +269,8 @@ def build(a):
     assert (cfg["hidden_size"], cfg["num_attention_heads"], cfg["num_key_value_heads"], cfg["head_dim"], cfg["intermediate_size"]) == (DM, H, HK, HD, FF)
     assert qat.get("w") == "int8", "needs a w=int8 QAT checkpoint"
     L, window = cfg["num_hidden_layers"], cfg.get("ilogs_window")
+    ffs = [int(v) for v in cfg.get("ilogs_intermediate") or [FF] * L]  # per-layer MLP widths (mlp_prune.py: config "ilogs_intermediate")
+    assert len(ffs) == L and all(0 < f <= FF and f % 128 == 0 for f in ffs), ffs  # gu.w [2 f, 1024], down.w [1024, f]
     hks = [int(v) for v in cfg.get("ilogs_kv_heads") or [HK] * L]  # per-layer KV heads (kv_merge.py: config "ilogs_kv_heads")
     assert len(hks) == L and all(H % k == 0 for k in hks), hks
     assert hks == [HK] * L or qfmt_r8(a, qat), "per-layer KV heads need int8 q (r8)"
@@ -382,6 +384,7 @@ def build(a):
                 **(dict(windows=[int(x) for x in cfg["ilogs_windows"]], window_sinks=4) if cfg.get("ilogs_windows") else {}), static=static, static_log2=steps if any(static.values()) else None,
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
+                **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
                 stats=[dict(kc=s["kc"], qc=s["qc"], v=s["v"].tolist()) for s in stats], **(dict(note=a.note) if a.note else {}))

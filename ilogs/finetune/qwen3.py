@@ -313,10 +313,13 @@ def rope(x, cos, sin):  # x [..., T, H, D] layout given by caller; cos/sin broad
 
 
 class Layer(nn.Module):
-    def __init__(self, c, r, alpha, attn, nkv=None):
-        """nkv: this layer's KV heads (config "ilogs_kv_heads"[layer]; default num_key_value_heads). nh / nkv query heads share one."""
+    def __init__(self, c, r, alpha, attn, nkv=None, ff=None):
+        """nkv: this layer's KV heads (config "ilogs_kv_heads"[layer]; default num_key_value_heads). nh / nkv query heads share one.
+        ff: this layer's MLP width (config "ilogs_intermediate"[layer], a pruned MLP; default intermediate_size)."""
         super().__init__()
-        d, hd, nh, ff = c["hidden_size"], c["head_dim"], c["num_attention_heads"], c["intermediate_size"]
+        d, hd, nh = c["hidden_size"], c["head_dim"], c["num_attention_heads"]
+        ff = c["intermediate_size"] if ff is None else int(ff)
+        self.ff = ff
         nkv = c["num_key_value_heads"] if nkv is None else int(nkv)
         assert nh % nkv == 0, (nh, nkv)
         self.nh, self.nkv, self.hd, self.attn = nh, nkv, hd, attn
@@ -404,7 +407,9 @@ class Qwen3LoRA(nn.Module):
         self.embed = nn.Parameter(torch.empty(c["vocab_size"], c["hidden_size"], dtype=torch.bfloat16), requires_grad=False)
         kvh = c.get("ilogs_kv_heads")  # per-layer KV heads (one entry per layer of this stack); None: num_key_value_heads everywhere
         assert kvh is None or len(kvh) == c["num_hidden_layers"], (kvh, c["num_hidden_layers"])
-        self.layers = nn.ModuleList(Layer(c, r, alpha, attn, kvh[i] if kvh else None) for i in range(c["num_hidden_layers"]))
+        ffs = c.get("ilogs_intermediate")  # per-layer MLP widths (mlp_prune.py); None: intermediate_size everywhere
+        assert ffs is None or len(ffs) == c["num_hidden_layers"], (ffs, c["num_hidden_layers"])
+        self.layers = nn.ModuleList(Layer(c, r, alpha, attn, kvh[i] if kvh else None, ffs[i] if ffs else None) for i in range(c["num_hidden_layers"]))
         self.norm = RMSNorm(c["hidden_size"], c["rms_norm_eps"])
         hd = c["head_dim"]
         self.register_buffer("inv_freq", 1.0 / (c["rope_theta"] ** (torch.arange(0, hd, 2).float() / hd)), persistent=False)
@@ -491,6 +496,8 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     config = dict(config, num_hidden_layers=len(keep), kept_layers=keep, base_layers=[orig[i] for i in keep])
     if config.get("ilogs_kv_heads"):  # one entry per stored layer -> per kept layer
         config["ilogs_kv_heads"] = [int(config["ilogs_kv_heads"][i]) for i in keep]
+    if config.get("ilogs_intermediate"):  # per-layer MLP widths, one entry per stored layer -> per kept layer
+        config["ilogs_intermediate"] = [int(config["ilogs_intermediate"][i]) for i in keep]
     with torch.device("meta"):
         m = Qwen3LoRA(config, r, alpha, attn)
     m = m.to_empty(device=device)
@@ -664,6 +671,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_kv_heads"] = [layer.nkv for layer in m.layers]
     else:
         cfg.pop("ilogs_kv_heads", None)
+    if any(layer.ff != m.config["intermediate_size"] for layer in m.layers):  # pruned MLPs (mlp_prune.py): gate/up/down of layer i have ilogs_intermediate[i] channels
+        cfg["ilogs_intermediate"] = [layer.ff for layer in m.layers]
+    else:
+        cfg.pop("ilogs_intermediate", None)
     if getattr(m, "kv_share", None):
         cfg["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(m.kv_share.items())}
     else:
