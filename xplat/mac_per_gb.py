@@ -25,9 +25,10 @@ ARMS = [  # (version, container, Mac log, H100 archive dir)
     ("ilogs-gpu-v16.8-l18 (v18wd_long) @8K B=288", "gb+marker", "set64_v18wd_long_s8k_at64gb_b288.json", "v18wd_long_s8k_at64gb"),
     ("ilogs-gpu-v16.8-l18 (v18wd_long) @4K B=384", "gb+marker", "set64_v18wd_long_s4k_at64gb_b384.json", "v18wd_long_s4k_at64gb"),
     ("ilogs-gpu-v16.8-l18 (v18wd_long) @4K B=512", "gb+marker", "set64_v18wd_long_s4k_at64gb_b512.json", "v18wd_long_s4k_at64gb"),
-    ("v18wd8k @8K", "gb+marker", "set64_v18wd8k_s8k_at64gb_b{B}.json", "v18wd8k_s8k_at64gb"),
-    ("ilogs-gpu-v17.0-l14 (v19l14_8k) @4K B=512", "gb+marker", "set64_v19l14_8k_s4k_at64gb_b512.json", "v19l14_8k_s4k_at64gb"),
-    ("ilogs-gpu-v17.0-l14 (v19l14_8k) @4K B=768", "gb+marker", "set64_v19l14_8k_s4k_at64gb_b768.json", "v19l14_8k_s4k_at64gb"),
+    # res64: archives re-zipped on the fixed H100 engine (main 140a8b2: int64 o / down outputs before the saturating add)
+    ("v18wd8k @8K B=384 (res64)", "gb+marker", "set64_v18wd8k_s8k_at64gb_b384.json", "v18wd8k_s8k_at64gb_res64"),
+    ("ilogs-gpu-v17.0-l14 (v19l14_8k) @4K B=384 (res64)", "gb+marker", "set64_v19l14_8k_s4k_at64gb_b384.json", "v19l14_8k_s4k_at64gb_res64"),
+    ("ilogs-gpu-v17.1-s4k (v20l14) @4K B=384 (res64)", "gb+marker", "set64_v20l14_s4k_at64gb_b384.json", "v20l14_s4k_at64gb_res64"),
     ("ilogs-gpu-v16.8 (v18wc_long) @8K B=192", "gb+marker", "set64_v18wc_long_s8k_at64gb_b192.json", "v18wc_long_s8k_at64gb"),
     ("ilogs-gpu-v16.8 (v18wc_long) @16K B=192", "gb+marker", "set64_v18wc_long_s16k_at64gb_b192.json", "v18wc_long_s16k_at64gb"),
 ]
