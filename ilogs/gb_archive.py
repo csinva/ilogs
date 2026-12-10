@@ -157,6 +157,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
+PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "1") == "1"  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes)
 GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut the archive's bytes (header included, est.) by more than 0.1%
 
 
@@ -165,24 +166,44 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     st = {}
     t = time.time()
     gd, gb = None, b""
-    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header
+
+    def prep(texts):
+        """hoist, tokenize and the global copy parse (CPU; the Rust tokenizer runs without the GIL)."""
+        pst, t = {}, time.time()
+        flags = None
+        if coder.hoist:
+            hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
+            texts, flags = [o for o, _ in hs], [f for _, f in hs]
+        pst["hoist_s"] = time.time() - t; t = time.time()
+        ids = coder.encode_texts(texts)
+        pst["tokenize_s"] = time.time() - t; t = time.time()
+        counts = np.array([len(x) for x in ids], dtype=np.int64)
+        offs = np.concatenate([[0], np.cumsum(counts)])
+        G = np.fromiter((v for x in ids for v in x), dtype=np.int32, count=int(offs[-1])) if len(ids) else np.zeros(0, np.int32)
+        del ids
+        keep, copies = parse(G, coder.segment, m_far, m_near)
+        pst["parse_s"] = time.time() - t
+        return texts, flags, counts, offs, G, keep, copies, pst
+
+    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header.
+        # ILOGS_PREP_OVERLAP (default on): the CPU prep runs in a worker thread while the GPU tunes the gains (same bytes)
         from .finetune import archive_gains as AG
-        gd, ginfo = tune_gains(coder, texts, **gains)
+        if PREP_OVERLAP:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(1) as ex:
+                fut = ex.submit(prep, texts)
+                gd, ginfo = tune_gains(coder, texts, **gains)
+                tg = time.time() - t
+                texts, flags, counts, offs, G, keep, copies, pst = fut.result()
+            st.update(gains_s=tg, gains_info=ginfo, prep_overlap_s=round(time.time() - t, 2))
+        else:
+            gd, ginfo = tune_gains(coder, texts, **gains)
+            st.update(gains_s=time.time() - t, gains_info=ginfo)
         gb = AG.serialize(gd)
-        st.update(gains_s=time.time() - t, gains_bytes=len(gb), gains_info=ginfo); t = time.time()
-    flags = None
-    if coder.hoist:
-        hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
-        texts, flags = [o for o, _ in hs], [f for _, f in hs]
-    st["hoist_s"] = time.time() - t; t = time.time()
-    ids = coder.encode_texts(texts)
-    st["tokenize_s"] = time.time() - t; t = time.time()
-    counts = np.array([len(x) for x in ids], dtype=np.int64)
-    offs = np.concatenate([[0], np.cumsum(counts)])
-    G = np.fromiter((v for x in ids for v in x), dtype=np.int32, count=int(offs[-1])) if len(ids) else np.zeros(0, np.int32)
-    del ids
-    keep, copies = parse(G, coder.segment, m_far, m_near)
-    st["parse_s"] = time.time() - t; t = time.time()
+        st["gains_bytes"] = len(gb); t = time.time()
+    if not gains or not PREP_OVERLAP:
+        texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
+    st.update(pst); t = time.time()
     if gd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
         from .finetune import archive_gains as AG
         ng = AG.net_gain_pct(ginfo, int(keep.sum()))
