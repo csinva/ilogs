@@ -21,6 +21,9 @@ from .engine_int import igemm_rq
 from .engine_int_attn import iattn, iattn_split
 BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
 SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention also on windowed layers with W >= this (v18w2 globals at 8,192: same speed, job 2668337; off)
+# warps of the per-row small kernels (0: Triton default 4); same integers, launch shape only (v16.7 unzip profile: 34% small kernels)
+_W = lambda k: (dict(num_warps=int(_os.environ[k])) if int(_os.environ.get(k, "0")) else {})  # noqa: E731
+SILU_W, NORM_W, OREQ_W = _W("ILOGS_SILU_WARPS"), _W("ILOGS_NORM_WARPS"), _W("ILOGS_OREQ_WARPS")
 # BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
 # zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
 # 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)
@@ -315,7 +318,7 @@ class IntV3Fast(IntV3):
             if s1:
                 _norm8s[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, p["n1"][0], p["n1"][1], HAS_Y=y is not None, BLOCK=1024)
             else:
-                _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024)
+                _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024, **NORM_W)
             qkv = self._gemm(p, "qkv", x8, rs, rs0)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
             if self.q8:
@@ -343,14 +346,14 @@ class IntV3Fast(IntV3):
                 o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
                           recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP,
                           **(dict(warps=ZWARPS, stages=ZSTAGES if W == 0 else 2) if rec and ZWARPS else {}))
-            _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa))
+            _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa), **OREQ_W)
             y = self._gemm(p, "o", a8, rs, rs0)
             if s2:
                 _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
             else:
-                _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024)
+                _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
             gu = self._gemm(p, "gu", x8, rs, rs0)
-            _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=3072, BLOCK=4096, STATIC=bool(sd))
+            _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=3072, BLOCK=4096, STATIC=bool(sd), **SILU_W)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
 

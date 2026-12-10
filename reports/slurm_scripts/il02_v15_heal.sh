@@ -36,6 +36,9 @@
 # v18w3 / v18w2q (2026-12-09): from v18w2, KD from v18w2, SEED=17 '0,2,3,4,5,7,9,10:512;1,6,8:8192' (v18w3) / SEED=18 '0,2,3,4,5,7,9,10:512;1,8:4096' (v18w2q), same flags
 # v18wa / v18wc (round 3, 2026-12-09): from v18w2q, KD from v18w2q, SEED=19 '0,2,3,4,5,7,9,10:512;1,8:2048' (v18wa) / SEED=20 '0,2,3,4,5,7,9,10:256;1,8:2048' (v18wc)
 # v18wf (round 4): START=$R/v18wa_kv4f (kv_merge --kv 4 --init mean --layers 14 of v18wa) TEACHER_MODEL=$R/v18wa_heal/merged SEED=21 '0,2,3,4,5,7,9,10:512;1,8:2048;6:8192'
+# v18wc_long (2026-12-10): START=$R/v18wc_heal/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=22 '0,2,3,4,5,7,9,10:256;1,8:2048' STEPS=7500 MERGE_EVERY=2500 TIME=03:30:00
+# v18wd (layer drop, 2026-12-10): KEEP=0,1,2,4,...,15,17,18,19 (stored 3 and 16 out; train.py --keep-layers, qwen3.load(keep=) subsets ilogs_windows)
+#   START/TEACHER $R/v18wc_heal/merged SEED=23 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' (new stored indices) STEPS=5000 TIME=02:15:00
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs

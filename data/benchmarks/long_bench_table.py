@@ -149,7 +149,15 @@ VERSIONS = ["gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11",
 RAMP = [viridis(0.72 - 0.66 * i / max(len(VERSIONS) - 1, 1)) for i in range(len(VERSIONS))]
 SHAPE = dict(zip(VERSIONS[-3:], ["square", "diamond", "triangle"]))  # Figs. 1-2: the last three versions get their own marker; older ones are dots
 COL = {"classical": "#257de0", "cpu": "#f47230", **dict(zip(VERSIONS, RAMP)), "smol": "#ee7fac"}
-COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"], v154l14agb="#a3358a", v161gb="#f47230")  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
+COL.update(v154gb=COL["v153"], v154l14gb=COL["v15l14"], v154l14agb="#a3358a", v161gb="#f47230")
+# v16.3+ (direct GB-archive runs on Table 1's files): one red-purple sequence, later versions darker
+NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at lr 1.2e-2", "#e8590c"),
+         ("v164gb", "ilogs-gpu-v16.4", "v16.3 + 512-token lower windows", "#d9480f"),
+         ("v165gb", "ilogs-gpu-v16.5", "v16.4 + global layers 1 and 8 windowed at 8,192", "#c92a2a"),
+         ("v166gb", "ilogs-gpu-v16.6", "global layers 1 and 8 at 4,096", "#a61e4d"),
+         ("v167gb", "ilogs-gpu-v16.7", "global layers 1 and 8 at 2,048, lower windows at 256", "#862e9c"),
+         ("v167sgb", "ilogs-gpu-v16.7-s16k", "v16.7 at 16,384-token segments, the fast line", "#5f3dc4")]
+COL.update({k: c for k, _, _, c in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
@@ -346,6 +354,12 @@ def figure(S, gpu_only=False):
             "v154gb": "ilogs-gpu-v15.4 in its GB archive (v15.3's model; one archive per part with copies, vocabulary bitmap and splice markers; ratio: Table 1's v15.3 ratio times the archive's gain in the same job; times: per-GB estimate by parts)",
             "v154l14gb": "ilogs-gpu-v15.4-l14 in its GB archive (v15-l14's model; as v15.4)",
             "v154l14agb": "ilogs-gpu-v15.4-l14a in its GB archive (l14a: 14 layers healed on agent-heavy data; ratio: the archive's own, with the bitmap charged once per GB)",
+            "v163gb": "ilogs-gpu-v16.3: v15.4 + per-archive norm gains tuned at lr 1.2e-2 (GB archive on Table 1's files; ratio: the archive's own, bitmap charged once per GB)",
+            "v164gb": "ilogs-gpu-v16.4: v16.3 + 512-token lower windows (GB archive on Table 1's files; ratio: the archive's own, bitmap charged once per GB)",
+            "v165gb": "ilogs-gpu-v16.5: v16.4 + global layers 1 and 8 windowed at 8,192 (GB archive on Table 1's files; ratio: the archive's own, bitmap charged once per GB)",
+            "v166gb": "ilogs-gpu-v16.6: global layers 1 and 8 at 4,096 (GB archive on Table 1's files; ratio: the archive's own, bitmap charged once per GB)",
+            "v167gb": "ilogs-gpu-v16.7: global layers 1 and 8 at 2,048, lower windows at 256 (GB archive on Table 1's files; ratio: the archive's own, bitmap charged once per GB)",
+            "v167sgb": "ilogs-gpu-v16.7-s16k: v16.7 at 16,384-token segments (GB archive on Table 1's files; ratio: the archive's own, bitmap charged once per GB)",
             "v161gb": "ilogs-gpu-v16.1: v15.4 plus norm gains tuned per archive (ratio: the v15.4 star times the gains' gain on 64 MB of the same text, tuned on alternate files and measured on the others, header once per GB; zip adds the tuning once)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
@@ -399,6 +413,7 @@ def figure(S, gpu_only=False):
                                                                             ("v154l14gb", "ilogs-gpu-v15.4-l14: v15-l14 in its GB archive (per-GB estimate)"),
                                                                             ("v154l14agb", "ilogs-gpu-v15.4-l14a: 14 layers (l14a) in its GB archive (per-GB estimate)"),
                                                                             ("v161gb", "ilogs-gpu-v16.1: v15.4 plus per-archive gains (per-GB estimate)"))
+                                                                            + tuple((k, f"{v}: {d} (per-GB estimate)") for k, v, d, _ in NEWGB)
                     if gpu_only and any(p.get("marker") == "star" and p["color"] == COL[k] for p in pts))
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
@@ -448,7 +463,7 @@ def figure(S, gpu_only=False):
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
                 'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
-                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.4 and v15.4-l14 (v15.3&rsquo;s and v15-l14&rsquo;s models in the per-GB archive, with the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids) at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job, with the bitmap (14 KB) charged once per GB rather than once per part; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from Table 1&rsquo;s files; the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Hover a dot for its segment length and values.</div>' + body)
+                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.4 and v15.4-l14 (v15.3&rsquo;s and v15-l14&rsquo;s models in the per-GB archive, with the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids) at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job, with the bitmap (14 KB) charged once per GB rather than once per part; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from Table 1&rsquo;s files; the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Stars ilogs-gpu-v16.3 to v16.7-s16k (orange to blue-purple, later versions darker): each version&rsquo;s own GB archive of Table 1&rsquo;s files and its 64 MB rate run in one 1-GPU job, the bitmap and the per-archive gains header (about 60 KB) charged once per GB, the ratio put on Table 1&rsquo;s scale with v15.4&rsquo;s factor between the two. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, averaged over enwik8 and PairLogsLong ({KB} inputs). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v15.3: its integer '
@@ -1097,6 +1112,26 @@ def gb_points(V15):
         r0, z0, u0, ok0 = v154[part]
         r = 1e9 / (1e9 / (r0 * gain) + gb_)
         out.setdefault(("v161gb", "GB archive 32,768"), {})[part] = (r, z0 + gs, u0, ok0 and g0["roundtrip"] and g1["roundtrip"])
+    # v16.3+: direct GB archives on Table 1's files with a 64 MB rate run of the same arm in the same job (one GPU per version)
+    for kind, ver, _, _ in NEWGB:
+        for part in PARTS:
+            a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r["arm"].startswith("gb64/192/marker")), None)
+            rate = a and next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
+            e = rate and gb_estimate(a, rate)
+            if not e:
+                continue
+            # the bitmap and the gains header (about 60 KB) are paid once per archive: charge them once per GB, not once per part
+            mb = ((a.get("stats") or {}).get("mask_bytes") or 0) + ((a.get("stats") or {}).get("gains_bytes") or 0)
+            ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
+            seg = a.get("segment") or 32768
+            # Table 1's scale (geometric mean over files, as the v15.4 stars): times v15.4's star / its own raw archive ratio here
+            ref = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == "ilogs-gpu-v15.4"
+                        and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == seg), None)
+            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)
+            if ref and st4:
+                m4 = (ref.get("stats") or {}).get("mask_bytes") or 0
+                ra *= st4[0] / (ref["bytes"] / (ref["bytes"] / ref["ratio"] - m4 * (1 - ref["bytes"] / 1e9)))
+            out.setdefault((kind, f"{ver[10:]} {seg // 1024}K"), {})[part] = (ra, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
     return out
 
 
@@ -1119,6 +1154,8 @@ def fig_mac_gb():
     C3 = {"ilogs-gpu-v14.1": "#257de0", "ilogs-gpu-v15.3": "#f47230", "ilogs-gpu-v15-l14": "#ee7fac", "ilogs-gpu-v15.4": "#f47230"}
     pts = []
     for r in D["runs"]:
+        if not r["version"].startswith("ilogs-"):  # same-session references (v17w) stay in the JSON only
+            continue
         if not r.get("hours_per_gb") or not r.get("exact"):
             continue
         arc = r["container"].startswith("gb")
@@ -1251,6 +1288,10 @@ LEVERS = [
     ("512-token windows on the lower 8 layers (healed v15w512), 32K", "2667935", "heldout_syslog", dict(arm="gb64/192/marker [v15b]", segment=32768), dict(arm="gb64/192/marker [v15w512]", segment=32768)),
     ("longer heal (v15c vs v15b), 32K: ratio", "2667892", "heldout_agent", dict(arm="gb64/192/marker [v15b]", segment=32768), dict(arm="gb64/192/marker [v15c]", segment=32768)),
     ("longer heal (v15c vs v15b), 32K: ratio", "2667892", "heldout_syslog", dict(arm="gb64/192/marker [v15b]", segment=32768), dict(arm="gb64/192/marker [v15c]", segment=32768)),
+    ("v18wf: v18wa + 4 KV heads on global layer 14, global layer 6 at 8,192 vs v18wa, 16K", "2668764", "heldout_agent", dict(arm="gb64/192/marker [v18wa]", segment=16384), dict(arm="gb64/192/marker [v18wf]", segment=16384)),
+    ("v18wf: v18wa + 4 KV heads on global layer 14, global layer 6 at 8,192 vs v18wa, 32K", "2668764", "heldout_agent", dict(arm="gb64/192/marker [v18wa]", segment=32768), dict(arm="gb64/192/marker [v18wf]", segment=32768)),
+    ("v18wf: v18wa + 4 KV heads on global layer 14, global layer 6 at 8,192 vs v18wa, 16K", "2668765", "heldout_syslog", dict(arm="gb64/192/marker [v18wa]", segment=16384), dict(arm="gb64/192/marker [v18wf]", segment=16384)),
+    ("v18wf: v18wa + 4 KV heads on global layer 14, global layer 6 at 8,192 vs v18wa, 32K", "2668765", "heldout_syslog", dict(arm="gb64/192/marker [v18wa]", segment=32768), dict(arm="gb64/192/marker [v18wf]", segment=32768)),
     ("v18wa: global layers 1 and 8 at 2,048 vs v18w2q, 16K", "2668496", "heldout_agent", dict(arm="gb64/192/marker [v18w2q]", segment=16384), dict(arm="gb64/192/marker [v18wa]", segment=16384)),
     ("v18wa: global layers 1 and 8 at 2,048 vs v18w2q, 32K", "2668496", "heldout_agent", dict(arm="gb64/192/marker [v18w2q]", segment=32768), dict(arm="gb64/192/marker [v18wa]", segment=32768)),
     ("v18wc: v18wa + lower 8 layers at 256 vs v18w2q, 16K", "2668496", "heldout_agent", dict(arm="gb64/192/marker [v18w2q]", segment=16384), dict(arm="gb64/192/marker [v18wc]", segment=16384)),
