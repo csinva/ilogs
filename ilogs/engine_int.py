@@ -107,14 +107,16 @@ def _igemm_rq(A, W, RS, RS0, MQ, SH, Y, M, N, K, sa_m, sw_n, BM: tl.constexpr, B
     lft = tl.maximum(-s, 0)
     half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
     y = ((p + half) >> r) << lft
-    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=(rm[:, None] < M) & (rn[None, :] < N))
+    # stored in Y's dtype: int32 (wraps past 2^31, as the int-v2 engines always did) or int64 (the int-v3 residual sites o and
+    # down: the reference adds the full int64 product before saturating the residual, intv3_ref.forward)
+    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
 
 
-def igemm_rq(a, w, rs, rs0, mq, sh, cfg=(64, 64, 128), out=None):
+def igemm_rq(a, w, rs, rs0, mq, sh, cfg=(64, 64, 128), out=None, dtype=torch.int32):
     M, K = a.shape
     N = w.shape[0]
     BM, BN, BK = cfg
-    y = torch.empty(M, N, dtype=torch.int32, device=a.device) if out is None else out
+    y = torch.empty(M, N, dtype=dtype, device=a.device) if out is None else out
     _igemm_rq[(triton.cdiv(M, BM), triton.cdiv(N, BN))](a, w, rs, rs0, mq, sh, y, M, N, K, a.stride(0), w.stride(0), BM=BM, BN=BN,
                                                         BK=BK, num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=4)
     return y

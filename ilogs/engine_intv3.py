@@ -36,6 +36,8 @@ from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requa
 from .finetune.intv3_ref import IntV3
 
 
+RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
+
 @triton.jit
 def _rq(u, s):
     """requant(u, s) of intv2_ref: round half up then arithmetic shift right by s, or shift left by -s (s int64 scalar)."""
@@ -307,7 +309,7 @@ def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr
     lft = tl.maximum(-s, 0)
     half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
     y = ((p + half) >> r) << lft
-    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=(rm[:, None] < M) & (rn[None, :] < N))
+    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
 
 
 @triton.jit
@@ -423,8 +425,11 @@ class IntV3Fast(IntV3):
         self.emb32 = rq_ref(self.head_w.to(I64) * self.head_m[:, None], sh).clamp(-SATV, SATV).to(torch.int32).contiguous()
 
     def _gemm(self, p, k, X8, rs, rs0, out=None):
+        """igemm_rq of site k; o and down (the residual adds) in int64, as intv3_ref: an int32 store wrapped |y| >= 2^31 before
+        the saturating add (Mac / CPU mismatch on v18wd8k seg 837, 2026-12-10). Other sites stay int32."""
         w, m, sh = p[k + "8"]
-        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg if X8.shape[0] < 512 else self.gcfg_big, out=out)
+        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg if X8.shape[0] < 512 else self.gcfg_big, out=out,
+                        dtype=torch.int64 if k in ("o", "down") and RES64 else torch.int32)
 
     @torch.no_grad()
     def forward_rows(self, tokens, slots, pos, tiles, qt):
@@ -529,7 +534,7 @@ class IntV3Fast(IntV3):
         return b[:n]
 
     def _dbuf(self, M, N):
-        return torch.empty(M, N, dtype=torch.int32, device="cuda")
+        return torch.empty(M, N, dtype=torch.int64 if RES64 else torch.int32, device="cuda")  # the down output (residual site)
 
     def _ones01(self, M):
         """Persistent rowscale 1 / 0 for a static site read by the next GEMM (the fused gu kernel can't write rs in place:
