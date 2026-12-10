@@ -103,5 +103,6 @@ for mf, mn, thr, mask, kl, mk, g in arms:
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs")}  # unzip side
     emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
+              per_input=dict(body=st.get("body_bytes"), inp=st.get("in_bytes")) if st.get("body_bytes") else None,
               **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA),
                                      lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))
