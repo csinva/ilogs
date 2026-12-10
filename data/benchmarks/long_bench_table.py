@@ -1119,6 +1119,8 @@ def fig_mac_gb():
     C3 = {"ilogs-gpu-v14.1": "#257de0", "ilogs-gpu-v15.3": "#f47230", "ilogs-gpu-v15-l14": "#ee7fac", "ilogs-gpu-v15.4": "#f47230"}
     pts = []
     for r in D["runs"]:
+        if not r["version"].startswith("ilogs-"):  # same-session references (v17w) stay in the JSON only
+            continue
         if not r.get("hours_per_gb") or not r.get("exact"):
             continue
         arc = r["container"].startswith("gb")
