@@ -1,13 +1,13 @@
 """Render report 01's Sec. 3.2 (bit-identical prefill and decode in vLLM: Table 8) from data/benchmarks/results/vllm_bitwise/*.json.
 
-Replaces the block between the vllm-bitwise markers in reports/01_runs.html; rerun after
+Replaces the block between the vllm-bitwise markers in reports/01b_plan.html (report 01b); rerun after
 reports/slurm_scripts/il01_vllm_bitwise.sbatch (STAGE=1: 256-token prompts, both models; STAGE=2: 1,500-token prompts).
 Usage: python data/benchmarks/vllm_bitwise_table.py
 """
 import json
 from pathlib import Path
 
-REPORT = Path("reports/01_runs.html")
+from report_blocks import PLAN as REPORT, fix_links  # tables live in report 01b (reports/01b_plan.html)
 RES = Path("data/benchmarks/results/vllm_bitwise")
 S = json.loads((RES / "summary.json").read_text())
 
@@ -101,6 +101,7 @@ issue for it. A CPU route that handles these layers is being explored separately
         body += "\n\n"
     html = html[:a] + body + html[b:]
     REPORT.write_text(html)
+    fix_links()
     print("wrote Sec. 3 / Table 8; zip speedups:", {k: round(v, 1) for k, v in speed.items()})
 
 

@@ -1,0 +1,131 @@
+{
+ "seg": 16384,
+ "head": "/data20/chandan.singh/runs/lp03_ft/draft_v15b_kl/head.pt",
+ "trunk": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-v15b-l20h-full/model.safetensors",
+ "head_args": {
+  "width": 1536,
+  "ff": 4096,
+  "blocks": 2,
+  "depth": 8,
+  "vocab": 32768,
+  "steps": 9000,
+  "kd": 0.0
+ },
+ "note": "Draft head (draft_head.py, v15b mode) on segments of S = 8K / 16K / 32K tokens (--seg), reading the float trunk's hidden state or the int engine's.\n\nSets: held-out engine GB streams (agent, syslog: test half of the alternate-file split, markers fed, marker targets\nmasked; first --segs x 8,192 / S segments), PairLogsLong (2 files) and enwik8 (2 x 1 MB), minified tokens cut every S (same cap).\nHidden states per segment ([EOS] + segment, one row):\n  float  qwen3.hidden of the v15b merged checkpoint under its QAT spec (what the head was trained on)\n  int    engine_intv3.IntV3Fast.forward_rows residual through the float final norm, as engine_coder feeds EngineHead (hfn)\nPer chain start p (every position; depth j predicts lab[p + j]): ok_j = head argmax == true token.\nMetrics: top-1 at depth 1 / 4 / 8; accepted-of-k (k = 3, 5, 7) = mean over starts of the matching prefix of a k-token\nchain; stepping tokens/step: from position 1, a step at i proposes the chain of p = i - 1 and advances (accepted + 1);\na marker target is skipped (the engine feeds it in the same step) and that step has k - 1 drafts, as engine_coder.\nTrunk top-1 (float: h E^T argmax; int: int logits argmax) on the same targets.\n",
+ "sets": {
+  "heldout_agent": {
+   "float": {
+    "top1_d1": 0.5107,
+    "top1_d4": 0.4667,
+    "top1_d8": 0.453,
+    "top1_by_depth": [
+     0.5107,
+     0.4829,
+     0.4723,
+     0.4667,
+     0.4638,
+     0.4606,
+     0.4565,
+     0.453
+    ],
+    "accepted_of_k": {
+     "3": 1.0345,
+     "5": 1.3126,
+     "7": 1.479
+    },
+    "tokens_per_step": {
+     "3": 1.7805,
+     "5": 1.8717,
+     "7": 1.9118
+    },
+    "trunk_top1": 0.6954
+   },
+   "int": {
+    "top1_d1": 0.5115,
+    "top1_d4": 0.4673,
+    "top1_d8": 0.4531,
+    "top1_by_depth": [
+     0.5115,
+     0.4836,
+     0.4728,
+     0.4673,
+     0.4642,
+     0.4609,
+     0.4568,
+     0.4531
+    ],
+    "accepted_of_k": {
+     "3": 1.0369,
+     "5": 1.3155,
+     "7": 1.4821
+    },
+    "tokens_per_step": {
+     "3": 1.782,
+     "5": 1.8733,
+     "7": 1.9131
+    },
+    "trunk_top1": 0.6953
+   },
+   "segments": 64,
+   "targets": 1048026
+  },
+  "heldout_syslog": {
+   "float": {
+    "top1_d1": 0.7576,
+    "top1_d4": 0.7348,
+    "top1_d8": 0.7251,
+    "top1_by_depth": [
+     0.7576,
+     0.7458,
+     0.7385,
+     0.7348,
+     0.7315,
+     0.7306,
+     0.7271,
+     0.7251
+    ],
+    "accepted_of_k": {
+     "3": 1.9982,
+     "5": 2.9822,
+     "7": 3.7842
+    },
+    "tokens_per_step": {
+     "3": 2.5039,
+     "5": 2.9181,
+     "7": 3.1915
+    },
+    "trunk_top1": 0.8501
+   },
+   "int": {
+    "top1_d1": 0.758,
+    "top1_d4": 0.7351,
+    "top1_d8": 0.7253,
+    "top1_by_depth": [
+     0.758,
+     0.7461,
+     0.7391,
+     0.7351,
+     0.7318,
+     0.731,
+     0.7275,
+     0.7253
+    ],
+    "accepted_of_k": {
+     "3": 1.9991,
+     "5": 2.9834,
+     "7": 3.7854
+    },
+    "tokens_per_step": {
+     "3": 2.506,
+     "5": 2.9203,
+     "7": 3.1948
+    },
+    "trunk_top1": 0.8502
+   },
+   "segments": 64,
+   "targets": 1043580
+  }
+ },
+ "seconds": 126.4
+}

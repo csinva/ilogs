@@ -35,6 +35,8 @@ def _prep_fast(logits):
 vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its own copy of the module file)
 
 
+HYBRID = int(os.environ.get("ILOGS_HYBRID", "0"))  # with a draft head: use the n-gram chain when its matched order >= this (0: head only)
+
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
@@ -43,6 +45,7 @@ class EngineCoder(vc.VllmCoder):
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
+        self.int_model = int_model  # v16 per-archive gains: the Tuner reads the int file
         if self.spec + 1 > QPT:
             raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
         self.budget = None
@@ -75,6 +78,12 @@ class EngineCoder(vc.VllmCoder):
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
             per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
         per_slot = per_pos * sum(lens)
+        if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":  # per-layer KV heads (v15g4) from the int file's metadata
+            from safetensors import safe_open as _so
+            with _so(int_model, "pt") as _f:
+                _hk = _j.loads((_f.metadata() or {}).get("ilogs", "{}")).get("num_key_value_heads")
+            if isinstance(_hk, list) and len(_hk) == len(lens):
+                per_slot = sum(2 * k * cfg["head_dim"] * n for k, n in zip(_hk, lens))
         if k4 and int_model:  # v15 K4: global layers keep K as 4-bit + 4 int32 scales and 1 int32 exponent per key head
             nk = cfg["num_key_value_heads"]
             per_slot = sum((hd // 2 + nk * 20 + hd) * n if n >= self.max_len else per_pos * n for n in lens)
@@ -105,7 +114,23 @@ class EngineCoder(vc.VllmCoder):
         self.head = None
         if draft_head:
             from .engine_head import EngineHead
-            self.head = EngineHead(draft_head, self.eng.embed, self.slots + 1)
+            emb, hfn = self.eng.embed, None
+            if emb is None:  # integer engines: the head reads the float model's embedding, and the trunk's integer residual
+                # through the float final norm (RMS norm ignores the residual's fixed-point scale)
+                from safetensors import safe_open
+                import glob as _glob
+                fs = sorted(_glob.glob(os.path.join(model, "*.safetensors")))
+                for f in fs:
+                    with safe_open(f, "pt", device="cuda") as fh:
+                        ks = set(fh.keys())
+                        if "model.embed_tokens.weight" in ks:
+                            emb = fh.get_tensor("model.embed_tokens.weight")
+                        if "model.norm.weight" in ks:
+                            gam = fh.get_tensor("model.norm.weight").float()
+                eps = float(_json.load(open(os.path.join(model, "config.json"))).get("rms_norm_eps", 1e-6))
+                hfn = lambda h, g_=gam, e_=eps: torch.nn.functional.rms_norm(h.float(), (h.shape[-1],), g_, e_)  # noqa: E731
+            self.head = EngineHead(draft_head, emb, self.slots + 1)
+            self.head.hfn = hfn
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if int_model:
@@ -392,13 +417,13 @@ class EngineCoder(vc.VllmCoder):
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
         if self.drafter == "mg":
             from .gpu_draft_mg import GpuDrafterMG
-            dr = None if self.head else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
+            dr = None if self.head and not HYBRID else GpuDrafterMG(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         else:
-            dr = None if self.head else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
+            dr = None if self.head and not HYBRID else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         counts = [n for _, _, (n, _, _), *_ in jobs]
         self._mkt = None
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
-            assert self.head is None, "splice markers need the n-gram drafter"
+            # with a draft head, marker steps leave its memory slightly misaligned: drafts get worse there, bytes never change
             flat, ptr, done = [], [], {}
             for (i, _c, (n, _d, _p), *_r) in jobs:
                 a = done.get(i, 0); done[i] = a + n
@@ -523,6 +548,7 @@ class EngineCoder(vc.VllmCoder):
         tiles[1] = torch.arange(0, R * E, E, dtype=torch.int32, device=dev); tiles[2] = E
         lg = self._spec_logits(R * E)
         drafts = torch.zeros(R, D, dtype=torch.int64, device=dev)
+        ordb = torch.zeros(R, dtype=torch.int64, device=dev)  # matched n-gram order per row (HYBRID)
         jj = torch.arange(E, device=dev)
         hasd = (jj < D).repeat(R)  # row j of a slot checks draft j (the input of row j + 1); the last row has none
         start = torch.arange(0, R * E, E, device=dev)
@@ -540,6 +566,10 @@ class EngineCoder(vc.VllmCoder):
             if D and head is None:
                 dr.draft(s, full)
                 drafts.copy_(full[:, :D])
+            elif D and HYBRID:  # order gate: the n-gram chain where its matched order is >= HYBRID, else the head's
+                dr.draft(s, full, order=ordb)
+                hp = head.propose(rsl, pos, tok, D)
+                drafts.copy_(torch.where((ordb >= HYBRID)[:, None], full[:, :D], hp))
             elif D:
                 drafts.copy_(head.propose(rsl, pos, tok, D))
             if mkt is None:

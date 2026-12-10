@@ -1,0 +1,73 @@
+chunk                              MB src split      sl/tu/te MB |  slice2   test2 g2 ok |  slice4   test4 g4 ok | pick  best
+-----------------------------------------------------------------------------------------------------------------------------
+agent                           19.66   8 rule  1.80/15.26/ 2.55 |   -1.59   -1.35 on  y  |   -1.89   -1.55 on  y  | 0.004 0.004
+agent_cap1                       5.12   8 alt   0.47/ 2.46/ 2.19 |   -1.02   -0.80 on  y  |   -1.48   -1.14 on  y  | 0.004 0.004
+agent_small                      3.59   6 alt   0.34/ 1.66/ 1.59 |   -0.94   -1.05 on  y  |   -1.36   -1.60 on  y  | 0.004 0.004
+both_cap1                       10.74  15 alt   1.02/ 5.22/ 4.51 |   -2.56   -1.65 on  y  |   -3.64   -2.14 on  y  | 0.004 0.004
+src:agent/harvey_glm             6.26   1 alt   0.55/ 2.85/ 2.85 |   -0.73   -0.83 on  y  |   -1.03   -1.10 on  y  | 0.004 0.004
+src:agent/openhands_feedback     1.13   1 alt   0.11/ 0.56/ 0.46 |   -0.72   -0.56 on  y  |   -1.63   -1.10 on  y  | 0.004 0.004
+src:agent/researcharena          0.81   1 alt   0.12/ 0.36/ 0.32 |   -0.71   -0.64 on  y  |   -1.32   -0.94 on  y  | 0.004 0.004
+src:agent/tales_cc               9.82   1 alt   1.17/ 4.24/ 4.41 |   -2.09   -2.36 on  y  |   -3.11   -3.45 on  y  | 0.004 0.004
+src:agent/toucan                 1.34   1 alt   0.17/ 0.58/ 0.59 |   -0.18   -0.24 on  y  |   -0.60   -0.61 on  y  | 0.004 0.004
+src:syslog/clp_hive             10.72   1 alt   0.85/ 5.03/ 4.84 |  -13.77  -13.71 on  y  |  -21.14  -21.02 on  y  | 0.004 0.004
+src:syslog/clp_postgresql        2.00   1 alt   0.25/ 0.87/ 0.87 |   -4.86   -6.63 on  y  |   -7.08   -9.75 on  y  | 0.004 0.004
+src:syslog/cowrie_honeypot       0.07   1 alt   0.03/ 0.02/ 0.01 |   +0.05   -0.06 OFF N  |   -0.06   +0.06 on  N  | 0.004 0.002
+src:syslog/elastic_examples_logs   2.75   1 alt   0.37/ 1.08/ 1.30 |   -2.35   -2.31 on  y  |   -3.94   -3.71 on  y  | 0.004 0.004
+src:syslog/logdx_ci              0.56   1 alt   0.12/ 0.28/ 0.16 |   -0.09   -0.34 on  y  |   -0.23   -0.25 on  y  | 0.004 0.002
+src:syslog/nezha_rca            10.94   1 alt   1.25/ 4.78/ 4.91 |  -11.97  -11.87 on  y  |  -14.88  -14.45 on  y  | 0.004 0.004
+src:syslog/otrf_security         5.24   1 alt   0.48/ 2.32/ 2.43 |   -0.91   -1.12 on  y  |   -1.41   -1.79 on  y  | 0.004 0.004
+syslog                          32.27   7 rule  1.18/15.26/15.75 |   -6.89  -10.82 on  y  |   -8.58  -13.27 on  y  | 0.004 0.004
+syslog_cap1                      5.62   7 alt   0.55/ 2.76/ 2.32 |   -4.15   -3.15 on  y  |   -5.82   -4.29 on  y  | 0.004 0.004
+syslog_cap2                     10.62   7 alt   1.23/ 4.70/ 4.69 |   -5.39   -5.70 on  y  |   -6.90   -7.06 on  y  | 0.004 0.004
+syslog_small                     8.61   4 alt   0.80/ 4.12/ 3.70 |   -3.02   -2.23 on  y  |   -4.42   -3.10 on  y  | 0.004 0.004
+syslog_small_cap1                2.62   4 alt   0.19/ 1.27/ 1.17 |   -1.31   -1.19 on  y  |   -2.06   -1.86 on  y  | 0.004 0.004
+tiny_both                        1.74   6 alt   0.12/ 0.84/ 0.79 |   -0.45   -0.83 on  y  |   -0.93   -1.31 on  y  | 0.004 0.004
+{
+ "chunks": 22,
+ "0.002": {
+  "switch_off": 1,
+  "correct": 21,
+  "test_worse": 0,
+  "false_off": 1,
+  "false_on": 0,
+  "mean_no_guard": -3.156,
+  "mean_guard": -3.154,
+  "wmean_no_guard": -6.066,
+  "wmean_guard": -6.066
+ },
+ "0.004": {
+  "switch_off": 0,
+  "correct": 21,
+  "test_worse": 1,
+  "false_off": 0,
+  "false_on": 1,
+  "mean_no_guard": -4.338,
+  "mean_guard": -4.338,
+  "wmean_no_guard": -7.935,
+  "wmean_guard": -7.935
+ },
+ "lr_pick": {
+  "off": 0,
+  "matches_test_best": 20,
+  "mean": -4.338,
+  "wmean": -7.935,
+  "oracle_mean": -4.347,
+  "oracle_wmean": -7.935
+ },
+ "cost": {
+  "slice_MB_total": 13.17,
+  "slice_seconds_untuned": 58.7,
+  "slice_seconds_tuned": {
+   "0.002": 51.9,
+   "0.004": 51.9
+  },
+  "slice_s_per_MB": 4.11,
+  "tune_seconds": {
+   "0.002": 671.7,
+   "0.004": 556.7
+  },
+  "guard_extra_over_tune_pct": 19.9,
+  "lr_variant_extra_over_single_tune_pct": 149.8,
+  "model_load_seconds_mean": 1.22
+ }
+}

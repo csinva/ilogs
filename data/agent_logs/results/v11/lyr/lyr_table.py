@@ -35,20 +35,25 @@ for k, e in engine.items():
     e['passes'] = -e['ratio'] <= -e['unzip_s'] / 2
 lh = {k: v for f in sorted(here.glob('lyr_loghub*.json')) for k, v in L(f)['sets'].items()}; sp = L(here / 'lyr_speed.json')
 held = {}
+l14s = L(R / 'heldout/zzlyr_l14s.json')
 for f in sorted((R / 'heldout').glob('zzlyr_*.json')):
     n = f.stem[6:]; x = L(f)
     row = dict(layers=x.get('layers'), model=x['model'], vs_v141=pct(x, ref))
+    if n.startswith('l14a') and l14s:
+        row['vs_l14s'] = pct(x, l14s)
     if lh and n in lh and 'v141' in lh:
         row['loghub_mean_pct'] = round(100 * (sum(lh[n][k]['bpb_copies'] / lh['v141'][k]['bpb_copies'] for k in lh['v141']) / len(lh['v141']) - 1), 2)
     if sp:
         row['projected_speedup'] = {k: sp['steps'][k][str(x['layers'])]['speedup_vs_20'] for k in ('8192/int8_gb70k', '32768/int8_gb70k')}
     held[n] = row
     print(f'{n:10s} L={row["layers"]}', ' '.join(f'{s}={a[0]:+.2f}/{a[1]:+.2f}' for s, a in row['vs_v141'].items()), f'loghub={row.get("loghub_mean_pct")}')
+    if 'vs_l14s' in row:
+        print(f'{"  vs l14s":10s}', ' '.join(f'{s}={a[0]:+.2f}/{a[1]:+.2f}' for s, a in row['vs_l14s'].items()))
 for k, e in engine.items():
     print(f'engine {k:16s} ratio {e["ratio"]:+.2f}% zip {e["zip_s"]:+.2f}% unzip {e["unzip_s"]:+.2f}% (n={e["n"]}) passes={e["passes"]}')
 # splice damage with marker B (data/benchmarks/splice_damage.py): extra bits per GB-dedup hole and bits per byte of the GB residual stream
 damage = {}
-for n in ('v141', 'v15b', 'lyr_l14s'):
+for n in ('v141', 'v15b', 'lyr_l14s', 'lyr_l14a', 'lyr_l16a'):
     d = L(R.parents[1] / f'benchmarks/results/v15_splice/damage_{n}_B.json')
     if d:
         damage[n] = {f'{st[8:]}@{S}': dict(extra_bits_per_hole=x['extra_bits_per_hole'], bpb_gb=x['bpb_gb_llm'], bpb_orig=x['bpb_orig'])

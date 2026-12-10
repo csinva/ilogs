@@ -1,0 +1,29 @@
+agent                                2.55MB test4   -1.55 test8   -1.65 slice4   -1.89 slice8   -2.01 pick 8 rule   -1.65 oracle   -1.65
+agent_cap1                           2.19MB test4   -1.14 test8   -1.42 slice4   -1.48 slice8   -2.05 pick 8 rule   -1.42 oracle   -1.42
+agent_small                          1.59MB test4   -1.60 test8   -2.19 slice4   -1.36 slice8   -1.77 pick 8 rule   -2.19 oracle   -2.19
+both_cap1                            4.51MB test4   -2.14 test8   -2.49 slice4   -3.64 slice8   -4.45 pick 8 rule   -2.49 oracle   -2.49
+src:agent/harvey_glm                 2.85MB test4   -1.10 test8   -1.41 slice4   -1.03 slice8   -1.33 pick 8 rule   -1.41 oracle   -1.41
+src:agent/openhands_feedback         0.46MB test4   -1.10 test8   -1.89 slice4   -1.63 slice8   -2.63 pick 8 rule   -1.89 oracle   -1.89
+src:agent/researcharena              0.32MB test4   -0.94 test8   -1.58 slice4   -1.32 slice8   -2.28 pick 8 rule   -1.58 oracle   -1.58
+src:agent/tales_cc                   4.41MB test4   -3.45 test8   -4.76 slice4   -3.11 slice8   -4.23 pick 8 rule   -4.76 oracle   -4.76
+src:agent/toucan                     0.59MB test4   -0.61 test8   -1.24 slice4   -0.60 slice8   -0.97 pick 8 rule   -1.24 oracle   -1.24
+src:syslog/clp_hive                  4.84MB test4  -21.02 test8  -30.49 slice4  -21.14 slice8  -30.25 pick 8 rule  -30.49 oracle  -30.49
+src:syslog/clp_postgresql            0.87MB test4   -9.75 test8  -13.69 slice4   -7.08 slice8   -9.53 pick 8 rule  -13.69 oracle  -13.69
+src:syslog/cowrie_honeypot           0.01MB test4   +0.06 test8   -0.46 slice4   -0.06 slice8   +0.12 pick 4 rule   +0.06 oracle   -0.46
+src:syslog/elastic_examples_logs     1.30MB test4   -3.71 test8   -5.56 slice4   -3.94 slice8   -6.23 pick 8 rule   -5.56 oracle   -5.56
+src:syslog/logdx_ci                  0.16MB test4   -0.25 test8   -0.67 slice4   -0.23 slice8   -0.78 pick 8 rule   -0.67 oracle   -0.67
+src:syslog/nezha_rca                 4.91MB test4  -14.45 test8  -17.19 slice4  -14.88 slice8  -18.02 pick 8 rule  -17.19 oracle  -17.19
+src:syslog/otrf_security             2.43MB test4   -1.79 test8   -2.79 slice4   -1.41 slice8   -2.40 pick 8 rule   -2.79 oracle   -2.79
+syslog                              15.75MB test4  -13.27 test8  -15.79 slice4   -8.58 slice8  -10.34 pick 8 rule  -15.79 oracle  -15.79
+syslog_cap1                          2.32MB test4   -4.29 test8   -5.29 slice4   -5.82 slice8   -7.20 pick 8 rule   -5.29 oracle   -5.29
+syslog_cap2                          4.69MB test4   -7.06 test8   -8.18 slice4   -6.90 slice8   -8.34 pick 8 rule   -8.18 oracle   -8.18
+syslog_small                         3.70MB test4   -3.10 test8   -3.96 slice4   -4.42 slice8   -5.56 pick 8 rule   -3.96 oracle   -3.96
+syslog_small_cap1                    1.17MB test4   -1.86 test8   -2.49 slice4   -2.06 slice8   -2.79 pick 8 rule   -2.49 oracle   -2.49
+tiny_both                            0.79MB test4   -1.31 test8   -1.87 slice4   -0.93 slice8   -1.24 pick 8 rule   -1.87 oracle   -1.87
+fixed 4e-3   mean -4.338  byte-weighted -7.935  worse-than-untuned 1
+fixed 8e-3   mean -5.776  byte-weighted -10.024  worse-than-untuned 0
+slice rule   mean -5.753  byte-weighted -10.023  worse-than-untuned 1
+oracle       mean -5.776  byte-weighted -10.024  worse-than-untuned 0
+switch-offs 0 of 22 | picked 8e-3: 21
+
+[exited with code 0]

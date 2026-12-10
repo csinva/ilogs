@@ -1,0 +1,67 @@
+{
+ "set": "syslog",
+ "adapter": "lora8",
+ "params": 3604480,
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "lr": 0.0002,
+ "epochs": 3,
+ "S": 8192,
+ "split": {
+  "tune": {
+   "files": 75,
+   "first": "0000_cowrie_honeypot.txt",
+   "last": "0074_nezha_rca.txt",
+   "bytes": 17084542,
+   "residual_tokens": 6704014,
+   "holes": 15147,
+   "segments": 821
+  },
+  "test": {
+   "files": 119,
+   "first": "0075_nezha_rca.txt",
+   "last": "0193_clp_hive.txt",
+   "bytes": 16753779,
+   "residual_tokens": 5255179,
+   "holes": 12077,
+   "segments": 643
+  }
+ },
+ "note": "bpb = LM bits of the GB-dedup residual stream (marker fed, copies not charged) / bytes of the half",
+ "bpb": {
+  "untuned": {
+   "tune": 0.46646,
+   "test": 0.2649
+  },
+  "epoch1": {
+   "tune": 0.36037,
+   "test": 0.23071
+  },
+  "epoch2": {
+   "tune": 0.35062,
+   "test": 0.23035
+  },
+  "epoch3": {
+   "tune": 0.34753,
+   "test": 0.23456
+  }
+ },
+ "pct_vs_untuned": {
+  "epoch1": {
+   "tune": -22.744,
+   "test": -12.907
+  },
+  "epoch2": {
+   "tune": -24.833,
+   "test": -13.043
+  },
+  "epoch3": {
+   "tune": -25.497,
+   "test": -11.451
+  }
+ },
+ "train_bits_per_token_epoch1": 0.9777,
+ "seconds": 1099,
+ "train_bits_per_token_epoch2": 0.908,
+ "train_bits_per_token_epoch3": 0.8908
+}

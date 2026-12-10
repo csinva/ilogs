@@ -186,6 +186,10 @@ document.addEventListener("click",e=>{{const a=e.target.closest('a[href^="#"]');
 def main():
     open(OUT, "w").write(page())
     print("wrote", OUT)
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
+    from report_blocks import fix_links  # tables moved to report 01b: point links there
+    fix_links()
     subprocess.run(["python3", os.path.join(ROOT, "reports", "make_index.py")], check=True)
 
 

@@ -20,6 +20,23 @@
 #   K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=5 NAME=v15b_heal STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
 # 14L splice heal (ilogs-main, 2026-12-09; START / TEACHER_MODEL overrides, defaults unchanged): from the 14-layer l14x, teacher v14.1, seed 6, 2,500 steps:
 #   START=$R/lyr_l14x/merged TEACHER_MODEL=$R/v141_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=6 NAME=lyr_l14s STEPS=2500 TIME=01:15:00 bash reports/slurm_scripts/il02_v15_heal.sh
+# v15w512 (ilogs-main, 2026-12-09; v16 probe A): graded windows, 512 keys on the lower 8 of v15b's 16 windowed layers (stored 0,2,3,4,5,7,9,10),
+# 1,024 elsewhere (LAYER_WINDOWS: train.py --layer-windows, real FA4 training path; config "ilogs_windows"), from v15b, KD from v15b, seed 10:
+#   START=$R/v15b_heal/merged TEACHER_MODEL=$R/v15b_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=10 LAYER_WINDOWS=0,2,3,4,5,7,9,10:512 \
+#   NAME=v15w512_heal STEPS=2500 SAVE_EVERY=1000 MERGE_EVERY=2500 TIME=01:30:00 bash reports/slurm_scripts/il02_v15_heal.sh
+# Probe B 5K heal (ilogs-main, 2026-12-09; v15g4 = globals at 4 KV heads): from the 500-step probe, KD from v15b, seed 9, 5,000 steps
+# (job 2667670, 1:07 on 1 node; jobs renamed il02-v15g-gkv4-h5k[-cache]):
+#   START=$R/v15_gkv4_probe/merged TEACHER_MODEL=$R/v15b_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=9 NAME=v15_gkv4_h5k STEPS=5000 TIME=02:00:00 bash reports/slurm_scripts/il02_v15_heal.sh
+# v18w (KV-read cuts, 2026-12-09; data/benchmarks/kv_probes.py): LAYER_WINDOWS takes several groups ("a,b:256;c:512") and windows on
+# global layers (qwen3.set_layer_windows turns the global into a windowed layer). JOB: job name (default il02-$NAME); SB_EXTRA: extra
+# sbatch args of the train job; KV_SHARE: cross-layer KV sharing "8:1,14:6" (train.py --kv-share); e.g. a 1-GPU smoke: NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G" STEPS=64.
+# v18w1 / v18w2 (launched 2026-12-09, one node each, 0.7 node-h each): from v17w, KD from v17w, global 1 (v18w1) or globals 1 and 8 (v18w2) at 8,192:
+#   START=$R/v17w_heal/merged TEACHER_MODEL=$R/v17w_heal/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=16384 SEED=15 LAYER_WINDOWS='0,2,3,4,5,7,9,10:512;1:8192' \
+#   NAME=v18w1_heal JOB=il02-kv-v18w1 STEPS=2500 SAVE_EVERY=1000 MERGE_EVERY=2500 TIME=01:15:00 bash reports/slurm_scripts/il02_v15_heal.sh   (v18w2: SEED=16, '...;1,8:8192')
+# v18w3 / v18w2q (2026-12-09): from v18w2, KD from v18w2, SEED=17 '0,2,3,4,5,7,9,10:512;1,6,8:8192' (v18w3) / SEED=18 '0,2,3,4,5,7,9,10:512;1,8:4096' (v18w2q), same flags
+# v18wa / v18wc (round 3, 2026-12-09): from v18w2q, KD from v18w2q, SEED=19 '0,2,3,4,5,7,9,10:512;1,8:2048' (v18wa) / SEED=20 '0,2,3,4,5,7,9,10:256;1,8:2048' (v18wc)
+# v18wf (round 4): START=$R/v18wa_kv4f (kv_merge --kv 4 --init mean --layers 14 of v18wa) TEACHER_MODEL=$R/v18wa_heal/merged SEED=21 '0,2,3,4,5,7,9,10:512;1,8:2048;6:8192'
+# KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -40,7 +57,7 @@ TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (def
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=logu:512:32768 B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL"
-C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=il02-$NAME-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}"
+C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
-$RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=il02-$NAME --partition=${PART:-P4} --time=${TIME:-02:00:00} reports/slurm_scripts/il02_heal.sbatch
+$RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

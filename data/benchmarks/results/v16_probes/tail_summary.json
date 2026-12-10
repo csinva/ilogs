@@ -1,0 +1,109 @@
+{
+ "note": "v16 probe E: v15b, marker B plus the last K removed tokens of each hole as uncoded inputs (splice_damage.py --tail K); GB parse m_far 64 / m_near 192; LLM bits only (copy bytes equal in all rows)",
+ "rows": {
+  "agent_8K": {
+   "0": {
+    "bpb_gb_llm": 0.41321,
+    "pct_vs_K0": 0.0,
+    "extra_bits_per_hole": 3.28,
+    "extra_bits_per_hole_first16": 6.758,
+    "d1": 2.3761,
+    "inputs_added_per_1k_residual": 1.2
+   },
+   "16": {
+    "bpb_gb_llm": 0.41046,
+    "pct_vs_K0": -0.67,
+    "extra_bits_per_hole": -7.822,
+    "extra_bits_per_hole_first16": -0.226,
+    "d1": -0.4657,
+    "inputs_added_per_1k_residual": 20.0
+   },
+   "32": {
+    "bpb_gb_llm": 0.41001,
+    "pct_vs_K0": -0.77,
+    "extra_bits_per_hole": -9.635,
+    "extra_bits_per_hole_first16": -0.963,
+    "d1": -0.514,
+    "inputs_added_per_1k_residual": 38.9
+   }
+  },
+  "agent_32K": {
+   "0": {
+    "bpb_gb_llm": 0.3805,
+    "pct_vs_K0": 0.0,
+    "extra_bits_per_hole": 2.375,
+    "extra_bits_per_hole_first16": 5.997,
+    "d1": 2.2935,
+    "inputs_added_per_1k_residual": 0.8
+   },
+   "16": {
+    "bpb_gb_llm": 0.37873,
+    "pct_vs_K0": -0.47,
+    "extra_bits_per_hole": -7.523,
+    "extra_bits_per_hole_first16": -0.443,
+    "d1": -0.6578,
+    "inputs_added_per_1k_residual": 14.1
+   },
+   "32": {
+    "bpb_gb_llm": 0.37838,
+    "pct_vs_K0": -0.56,
+    "extra_bits_per_hole": -9.447,
+    "extra_bits_per_hole_first16": -1.071,
+    "d1": -0.6088,
+    "inputs_added_per_1k_residual": 27.4
+   }
+  },
+  "syslog_8K": {
+   "0": {
+    "bpb_gb_llm": 0.40215,
+    "pct_vs_K0": 0.0,
+    "extra_bits_per_hole": 4.89,
+    "extra_bits_per_hole_first16": 4.765,
+    "d1": 1.6837,
+    "inputs_added_per_1k_residual": 2.8
+   },
+   "16": {
+    "bpb_gb_llm": 0.39648,
+    "pct_vs_K0": -1.41,
+    "extra_bits_per_hole": -0.486,
+    "extra_bits_per_hole_first16": 0.271,
+    "d1": -0.0983,
+    "inputs_added_per_1k_residual": 48.3
+   },
+   "32": {
+    "bpb_gb_llm": 0.39617,
+    "pct_vs_K0": -1.49,
+    "extra_bits_per_hole": -0.785,
+    "extra_bits_per_hole_first16": 0.016,
+    "d1": -0.1127,
+    "inputs_added_per_1k_residual": 93.8
+   }
+  },
+  "syslog_32K": {
+   "0": {
+    "bpb_gb_llm": 0.35868,
+    "pct_vs_K0": 0.0,
+    "extra_bits_per_hole": -0.568,
+    "extra_bits_per_hole_first16": 4.704,
+    "d1": 1.7836,
+    "inputs_added_per_1k_residual": 2.1
+   },
+   "16": {
+    "bpb_gb_llm": 0.35636,
+    "pct_vs_K0": -0.65,
+    "extra_bits_per_hole": -3.373,
+    "extra_bits_per_hole_first16": 0.377,
+    "d1": -0.0719,
+    "inputs_added_per_1k_residual": 35.8
+   },
+   "32": {
+    "bpb_gb_llm": 0.35858,
+    "pct_vs_K0": -0.03,
+    "extra_bits_per_hole": -0.683,
+    "extra_bits_per_hole_first16": 0.249,
+    "d1": -0.0926,
+    "inputs_added_per_1k_residual": 69.5
+   }
+  }
+ }
+}

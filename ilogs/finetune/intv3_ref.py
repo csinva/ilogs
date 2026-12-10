@@ -131,17 +131,24 @@ class IntV3(IntV2):
             self.mh, self.shh = (int(v) for v in f.get_tensor("head.q"))
             self.V, self.E, self.q8 = int(self.meta["vocab"]), int(self.meta["emb_log2step"]), self.meta.get("q") == "r8"
             self.layers = []
+            nkv = self.meta.get("num_key_value_heads")  # a list: per-layer KV heads (v15g4); absent / scalar: HK in every layer
+            if isinstance(nkv, list):
+                self.hk = [int(v) for v in nkv]  # read by the engine (IntV3Fast)
+            hks = [int(v) for v in nkv] if isinstance(nkv, list) else [HK] * self.meta["layers"]
             for i in range(self.meta["layers"]):
                 p = f"l{i}."
                 qk = [int(v) for v in f.get_tensor(p + "qk")]
                 self.layers.append(dict(qkv=Lin(f, p + "qkv", dev), o=Lin(f, p + "o", dev), gu=Lin(f, p + "gu", dev), down=Lin(f, p + "down", dev),
                                         G1=g(p + "G1").to(I64), G2=g(p + "G2").to(I64), Gq=g(p + "Gq").to(I64), Gk=g(p + "Gk").to(I64),
-                                        ev=g(p + "ev").to(I64).repeat_interleave(H // HK, 0).reshape(-1),
+                                        ev=g(p + "ev").to(I64).repeat_interleave(H // hks[i], 0).reshape(-1), hk=hks[i],
                                         mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4],
                                         static=[int(v) for v in f.get_tensor(p + "static")], n1=[int(v) for v in f.get_tensor(p + "n1")],
                                         n2=[int(v) for v in f.get_tensor(p + "n2")], sa=int(f.get_tensor(p + "sa")[0]), sd=int(f.get_tensor(p + "sd")[0])))
         w = self.meta.get("window") or None
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(self.meta["layers"])]
+        ws = self.meta.get("windows")  # per-layer windows (config "ilogs_windows": W per layer, 0 = global; qwen3.set_layer_windows)
+        if ws:
+            self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
 
     @staticmethod
     def one(x):
@@ -155,8 +162,10 @@ class IntV3(IntV2):
         return (((y * G + (1 << (shN - 1))) >> shN).clamp(-127, 127), *self.one(x))
 
     def attention(self, Q, K, V, SH, win, chunk=256):
-        """Q [T, 16, 128] (15-bit), K, V [T, 8, 128] (int8 values) of one row -> o int64 [T, 16 * 128]."""
+        """Q [T, 16, 128] (15-bit), K, V [T, hk, 128] (int8 values; hk = 8, or the layer's KV heads) of one row -> o int64 [T, 16 * 128]."""
+        HK = K.shape[1]
         if not self.q8:
+            assert HK == 8, "per-layer KV heads need int8 q"
             return IntV2.attention(self, Q, K, V, SH, win, chunk)
         T, G = Q.shape[0], H // HK
         e = (bitlen(Q.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)          # [T, 16, 1]
@@ -205,8 +214,9 @@ class IntV3(IntV2):
             s1, s2, sa, sd = p["static"]
             qkv = p["qkv"](*(self.norm8s(x, p["G1"], *p["n1"]) if s1 else self.norm8(x, p["G1"])))
             q = self.qk(qkv[..., :H * HD].view(B, T, H, HD), p["Gq"], p["mq"], p["shq"], QMAX)
-            k = self.qk(qkv[..., H * HD:(H + HK) * HD].view(B, T, HK, HD), p["Gk"], p["mk"], p["shk"], 127)
-            v = qkv[..., (H + HK) * HD:].clamp(-127, 127).view(B, T, HK, HD)
+            hk = p["hk"]
+            k = self.qk(qkv[..., H * HD:(H + hk) * HD].view(B, T, hk, HD), p["Gk"], p["mk"], p["shk"], 127)
+            v = qkv[..., (H + hk) * HD:].clamp(-127, 127).view(B, T, hk, HD)
             u = torch.stack([self.attention(q[b], k[b], v[b], p["SH"], win) for b in range(B)]) << p["ev"]
             if sa:
                 x = (x + p["o"](requant(u, torch.tensor(p["sa"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
@@ -246,6 +256,10 @@ class IntV3(IntV2):
 
 
 # ------------------------------------------------------------------ builder
+def qfmt_r8(a, qat):
+    return bool(a.q8 or qat.get("q") == "r8")
+
+
 def build(a):
     from safetensors.torch import load_file, save_file
     from ilogs.finetune import intfmt, qwen3 as Q
@@ -253,8 +267,11 @@ def build(a):
     cfg = json.loads((src / "config.json").read_text())
     qat = cfg.get("ilogs_qat", {})
     assert (cfg["hidden_size"], cfg["num_attention_heads"], cfg["num_key_value_heads"], cfg["head_dim"], cfg["intermediate_size"]) == (DM, H, HK, HD, FF)
-    assert not cfg.get("ilogs_kv_heads") and qat.get("w") == "int8", "needs a w=int8 QAT checkpoint with 8 KV heads in every layer"
+    assert qat.get("w") == "int8", "needs a w=int8 QAT checkpoint"
     L, window = cfg["num_hidden_layers"], cfg.get("ilogs_window")
+    hks = [int(v) for v in cfg.get("ilogs_kv_heads") or [HK] * L]  # per-layer KV heads (kv_merge.py: config "ilogs_kv_heads")
+    assert len(hks) == L and all(H % k == 0 for k in hks), hks
+    assert hks == [HK] * L or qfmt_r8(a, qat), "per-layer KV heads need int8 q (r8)"
     keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat)
     static = dict(x1="n" in keys, x2="n" in keys, a="a" in keys, d="d" in keys)
     qfmt = "r8" if (a.q8 or qat.get("q") == "r8") else "int16"
@@ -321,7 +338,8 @@ def build(a):
         fa = 2.0 ** e["a"] if static["a"] else 2.0 ** (emin - OSH) / 127
         fd = 2.0 ** e["d"] if static["d"] else 2.0 ** -FACT / 127
         vcol = torch.pow(torch.tensor(2.0, dtype=F64), -ev.double()).reshape(-1)
-        lin(o + "qkv", [p + f"self_attn.{n}_proj.weight" for n in "qkv"], n1 * torch.cat([torch.full(((H + HK) * HD,), 2.0 ** FQK, dtype=F64), vcol]))
+        assert sd[p + "self_attn.k_proj.weight"].shape[0] == hks[i] * HD and ev.shape == (hks[i], HD), (i, hks[i])
+        lin(o + "qkv", [p + f"self_attn.{n}_proj.weight" for n in "qkv"], n1 * torch.cat([torch.full(((H + hks[i]) * HD,), 2.0 ** FQK, dtype=F64), vcol]))  # rows q | k | v: H*HD + 2*hk*HD
         lin(o + "o", [p + "self_attn.o_proj.weight"], fa * 2.0 ** FRES)
         lin(o + "gu", [p + "mlp.gate_proj.weight", p + "mlp.up_proj.weight"], n2 * 2.0 ** FACT)
         lin(o + "down", [p + "mlp.down_proj.weight"], fd * 2.0 ** FRES)
@@ -360,8 +378,10 @@ def build(a):
     sha_f = src / "model.safetensors.sha256"
     meta = dict(format=FORMAT, source=str(src), source_sha256=sha_f.read_text().split()[0] if sha_f.exists() else file_sha256(src / "model.safetensors"),
                 vocab=V, vocab_rows=int(hw.shape[0]), emb_log2step=E, embedding=how, q=qfmt, layers=L, kept_layers=cfg.get("ilogs_kept_layers"), window=window,
-                **(dict(window_rule=WINDOW_RULE) if window else {}), static=static, static_log2=steps if any(static.values()) else None,
+                **(dict(window_rule=WINDOW_RULE) if window or cfg.get("ilogs_windows") else {}),
+                **(dict(windows=[int(x) for x in cfg["ilogs_windows"]], window_sinks=4) if cfg.get("ilogs_windows") else {}), static=static, static_log2=steps if any(static.values()) else None,
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
+                **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
                 stats=[dict(kc=s["kc"], qc=s["qc"], v=s["v"].tolist()) for s in stats], **(dict(note=a.note) if a.note else {}))
@@ -397,12 +417,13 @@ def vector(a):
     text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()[:60000]
     t = tok(text, add_special_tokens=False)["input_ids"]
     short = [[eos] + t[i * 95:(i + 1) * 95] for i in range(3)]
-    n = (meta["window"]["window"] if meta.get("window") else 1024) + 512
+    n = (meta["window"]["window"] if meta.get("window") else max(meta.get("windows") or [1024])) + 512
     long = [[eos] + t[:n - 1]]
     vec = dict(model=a.model, model_sha256=file_sha256(a.model), format=meta["format"], source=meta["source"], embedding=meta["embedding"],
                **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
                emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
-               window_rule=meta.get("window_rule"), static=meta["static"], static_log2=meta["static_log2"], SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
+               window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}), static=meta["static"], static_log2=meta["static_log2"],
+               **(dict(num_key_value_heads=meta["num_key_value_heads"]) if isinstance(meta.get("num_key_value_heads"), list) else {}), SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
                note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
                     "[rows * T, vocab] (Q.10, the padding rows left out); bounds = sha256 of int64 [2, rows * T] (lo, hi) of the next token of the row "

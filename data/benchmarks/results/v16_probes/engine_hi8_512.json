@@ -1,0 +1,53 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+ "arm": "hi8_512",
+ "windows": {
+  "11": 512,
+  "12": 512,
+  "13": 512,
+  "15": 512,
+  "16": 512,
+  "17": 512,
+  "18": 512,
+  "19": 512
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "sets": {
+  "agent": {
+   "8192": {
+    "bytes": 20287155,
+    "copy_bytes": 18768,
+    "segments": 624,
+    "bits": 7056949.0,
+    "bpb_copies": 0.355254,
+    "seconds": 67
+   },
+   "32768": {
+    "bytes": 20287155,
+    "copy_bytes": 14975,
+    "segments": 268,
+    "bits": 6439485.8,
+    "bpb_copies": 0.323322,
+    "seconds": 98
+   }
+  },
+  "syslog": {
+   "8192": {
+    "bytes": 33804045,
+    "copy_bytes": 170186,
+    "segments": 1561,
+    "bits": 12988176.3,
+    "bpb_copies": 0.424495,
+    "seconds": 162
+   },
+   "32768": {
+    "bytes": 33804045,
+    "copy_bytes": 137508,
+    "segments": 498,
+    "bits": 11533490.1,
+    "bpb_copies": 0.373729,
+    "seconds": 190
+   }
+  }
+ }
+}
