@@ -41,11 +41,12 @@ GATE_K = float(os.environ.get("ILOGS_GATE_K", "0"))  # speculative unzip with a 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, **unused):
+                 spec=0, gate_k=None, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
+        self.gate_k = GATE_K if gate_k is None else float(gate_k)  # version option (coder gate_k) or ILOGS_GATE_K: _graph_gate
         self.int_model = int_model  # v16 per-archive gains: the Tuner reads the int file
         if self.spec + 1 > QPT:
             raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
@@ -472,7 +473,7 @@ class EngineCoder(vc.VllmCoder):
             fresh = ("spec", R, D) not in self._graphs
             if fresh:
                 torch.cuda.synchronize(); tc = time.time()
-            gr = self._graph_gate(R, g, st, dr) if GATE_K else self._graph_spec(R, g, st, dr, D)
+            gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
             if fresh:
                 torch.cuda.synchronize(); cap_s += time.time() - tc
             gr["row_slot"].copy_(torch.tensor(rows, device=dev))
@@ -549,7 +550,7 @@ class EngineCoder(vc.VllmCoder):
         assert self.head is None and dr is not None, "ILOGS_GATE_K: n-gram drafter only"
         dev, eng = "cuda", self.eng
         Dm = self.spec
-        K = min(max(int(round(GATE_K * R)), R if self._mkt is not None else 1), R * Dm)
+        K = min(max(int(round(self.gate_k * R)), R if self._mkt is not None else 1), R * Dm)
         Rt = R + K
         full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
         ordb = torch.zeros(R, dtype=torch.int64, device=dev)

@@ -157,7 +157,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
-PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "1") == "1"  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes)
+PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1"  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
 GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut the archive's bytes (header included, est.) by more than 0.1%
 
 
