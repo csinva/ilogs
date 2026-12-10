@@ -1097,10 +1097,11 @@ class VllmCoder:
         """True iff decode(encode(piece)) == piece for every piece. For a tokenizer whose only lossy step is an NFC normalizer
         (byte-level BPE pre-tokenizer and decoder: Qwen) that is exactly "every piece is NFC", which unicodedata checks in C
         (0.1-0.3 s per 64 MB vs 2.5 s to decode; agreed with the decode check on all 2,005 test pieces, one failing on both).
-        ILOGS_TOK_CHECK=decode, or any other tokenizer: the full decode check."""
+        Default off (ILOGS_TOK_CHECK=nfc to use it): no measurable zip gain in 2 interleaved pairs (job 2669936), and the decode check
+        is the stronger guarantee. Otherwise, or for any other tokenizer: the full decode check."""
         import unicodedata
         nz = type(fast.normalizer).__name__ if fast.normalizer is not None else "None"
-        if (os.environ.get("ILOGS_TOK_CHECK", "nfc") == "nfc" and nz == "NFC" and type(fast.pre_tokenizer).__name__ == "ByteLevel"
+        if (os.environ.get("ILOGS_TOK_CHECK", "decode") == "nfc" and nz == "NFC" and type(fast.pre_tokenizer).__name__ == "ByteLevel"
                 and type(fast.decoder).__name__ == "ByteLevel"):
             return all(unicodedata.is_normalized("NFC", q) for q in flat)
         return fast.decode_batch(enc, skip_special_tokens=False) == flat
