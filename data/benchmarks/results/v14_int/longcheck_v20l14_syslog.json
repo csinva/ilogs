@@ -1,0 +1,58 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-v20l14/model.safetensors",
+ "model_sha256": "9d11d260c13b437aaba6985693325985bb9a5c16545e009e4da443b4cdedd343",
+ "set": "heldout_syslog",
+ "T": 8192,
+ "windows": [
+  256,
+  1024,
+  256,
+  0,
+  256,
+  1024,
+  256,
+  1024,
+  1024,
+  1024,
+  0,
+  1024,
+  1024,
+  1024
+ ],
+ "dblock": 128,
+ "arms": {
+  "256:256": {
+   "chunk": 256,
+   "ring_rows": 256,
+   "rings": [
+    512,
+    1280,
+    512,
+    0,
+    512,
+    1280,
+    512,
+    1280,
+    1280,
+    1280,
+    0,
+    1280,
+    1280,
+    1280
+   ],
+   "positions_bad": 0,
+   "first_bad": null,
+   "residual_positions_bad": 0,
+   "first_residual_bad": null
+  },
+  "256:0": {
+   "chunk": 256,
+   "ring_rows": 0,
+   "rings": null,
+   "positions_bad": 0,
+   "first_bad": null,
+   "residual_positions_bad": 0,
+   "first_residual_bad": null
+  }
+ }
+}

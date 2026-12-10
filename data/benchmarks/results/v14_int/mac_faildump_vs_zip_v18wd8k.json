@@ -1,0 +1,33 @@
+{
+ "dump": "/data20/chandan.singh/runs/iv3/faildump/faildump_v18wd8k_b384.json",
+ "step": 5434,
+ "B": 384,
+ "spec": 3,
+ "streams": 384,
+ "streams_divergent": 1,
+ "reused_slots": 19,
+ "divergent_in_reused": 0,
+ "seg_len_matches_n": 1,
+ "divergent": [
+  {
+   "seg": 837,
+   "n": 8182,
+   "seg_len": 8192,
+   "markers_in_seg": 10,
+   "decoded": 5448,
+   "pos": 5453,
+   "slot": 186,
+   "slot_use": 1,
+   "compare": "with_markers",
+   "first_diff": 22,
+   "pos_mod_W": {
+    "256": 22,
+    "1024": 22
+   },
+   "wraps": {
+    "256": 0,
+    "1024": 0
+   }
+  }
+ ]
+}

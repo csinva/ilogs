@@ -458,8 +458,12 @@ def vector(a):
     meta = m0.meta
     tok = AutoTokenizer.from_pretrained(meta["source"])
     eos = tok.eos_token_id
-    text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()[:60000]
-    t = tok(text, add_special_tokens=False)["input_ids"]
+    text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()
+    t = tok(text[:60000], add_special_tokens=False)["input_ids"]
+    tw = tok(text, add_special_tokens=False)["input_ids"]
+    assert len(tw) >= a.wrap_T - 1, (len(tw), a.wrap_T)
+    wrap = [[eos] + tw[:a.wrap_T - 1]]  # 2026-12-10: one row of wrap_T (8,192) tokens, many window wraps (ilogs-mac found H100 / Mac
+    # archives disagreeing on 1024-window models; the 1,536-token long row wraps a 1024 window only once)
     short = [[eos] + t[i * 95:(i + 1) * 95] for i in range(3)]
     n = (meta["window"]["window"] if meta.get("window") else max(meta.get("windows") or [1024])) + 512
     long = [[eos] + t[:n - 1]]
@@ -474,11 +478,15 @@ def vector(a):
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
                     "[rows * T, vocab] (Q.10, the padding rows left out); bounds = sha256 of int64 [2, rows * T] (lo, hi) of the next token of the row "
                     "(the last position wraps to the row's first token). ilogs/finetune/intv3_ref.py",
-               short=dict(tokens=short), long=dict(tokens=long, note=f"1 row of {n} tokens: crosses the window"))
+               short=dict(tokens=short), long=dict(tokens=long, note=f"1 row of {n} tokens: crosses the window"),
+               wrap=dict(tokens=wrap, note=f"1 row of {a.wrap_T} tokens (HDFS_2k.log): every windowed layer wraps its window many times; "
+                         "devices: cuda unless --wrap-cpu (the same integer program as cpu)"))
     del m0
     for d in a.devices:
         m = IntV3(a.model, d)
-        for name, ids in (("short", short), ("long", long)):
+        for name, ids in (("short", short), ("long", long), ("wrap", wrap)):
+            if name == "wrap" and d == "cpu" and not a.wrap_cpu:
+                continue
             t0 = time.time()
             vec[name][d] = one_vector(m, ids)
             print(name, d, round(time.time() - t0), "s", vec[name][d]["logits"][:16], flush=True)
@@ -556,6 +564,7 @@ def main():
     b.add_argument("--note", default=None)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
+    v.add_argument("--wrap-T", type=int, default=8192); v.add_argument("--wrap-cpu", action="store_true")
     e = sub.add_parser("eval"); e.add_argument("--model", required=True); e.add_argument("--src", required=True); e.add_argument("--out", required=True)
     e.add_argument("--qat", default=None, help="QAT spec of the float comparison (default: the checkpoint's ilogs_qat)")
     e.add_argument("--sets", default=str(Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "results" / "heldout_sets.json"))

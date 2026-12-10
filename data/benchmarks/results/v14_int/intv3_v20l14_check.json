@@ -22,7 +22,17 @@
   "logits": true,
   "bounds": true
  },
- "head_ms_130": 0.21526813507080078,
- "head_ms_520": 0.49980878829956055,
- "head_ms_2048": 1.569056510925293
+ "wrap": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 256,
+  "decoded": 64,
+  "ring_rows": 256,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "head_ms_130": 0.21728277206420898,
+ "head_ms_520": 0.5029082298278809,
+ "head_ms_2048": 1.590883731842041
 }
