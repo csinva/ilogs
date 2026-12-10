@@ -1,0 +1,82 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+ "int": "/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+ "int_sha256": "7bc49363adf52ace414c0cd833e7cabe2edda0c868ad372a0626cab4cf4c428e",
+ "T": 8192,
+ "ring_rows": 256,
+ "slots": 8,
+ "zip_rows": 16384,
+ "qzip": 64,
+ "windows": [
+  256,
+  1024,
+  256,
+  256,
+  256,
+  0,
+  256,
+  1024,
+  256,
+  256,
+  1024,
+  1024,
+  1024,
+  0,
+  1024,
+  1024,
+  1024,
+  1024
+ ],
+ "rows": [
+  {
+   "set": "heldout_agent",
+   "tokens": 8191,
+   "positions_bad": 0,
+   "first_bad": null,
+   "bad_first8": []
+  },
+  {
+   "set": "heldout_agent",
+   "tokens": 8191,
+   "positions_bad": 0,
+   "first_bad": null,
+   "bad_first8": []
+  },
+  {
+   "set": "heldout_syslog",
+   "tokens": 8191,
+   "positions_bad": 0,
+   "first_bad": null,
+   "bad_first8": []
+  },
+  {
+   "set": "heldout_syslog",
+   "tokens": 8191,
+   "positions_bad": 0,
+   "first_bad": null,
+   "bad_first8": []
+  }
+ ],
+ "roundtrip": [
+  {
+   "set": "heldout_agent",
+   "ok": true,
+   "first_diff": null
+  },
+  {
+   "set": "heldout_agent",
+   "ok": true,
+   "first_diff": null
+  },
+  {
+   "set": "heldout_syslog",
+   "ok": true,
+   "first_diff": null
+  },
+  {
+   "set": "heldout_syslog",
+   "ok": true,
+   "first_diff": null
+  }
+ ]
+}

@@ -11,6 +11,8 @@ at 256, upper 8 (11,12,13,15..19) at 1,024 (+4 sinks); 8 KV heads everywhere. An
 KV reads per token at context S as in kv_probes.py (2 x KV heads x visible positions; windowed: min(S, W + 4 sinks)).
   run ARM [ARM ...]   splice_damage on each arm (S 16384 32768, marker B) -> results/v18_kv/layerdrop/damage_<ARM>_B.json
   table               results/v18_kv/layerdrop_<LD_BASE>.json and the ranking (printed)
+  write SRC I,J OUT   a merged checkpoint SRC without stored layers I, J (qwen3.load keep=, merge_and_save under SRC's QAT spec:
+                      windows, KV heads, static steps and kept_layers subset; recalibrate static steps after: static_steps.py)
 Run: reports/slurm_scripts/il02_layerdrop.sbatch (ARMS="ref d0 d2" ...)
 """
 import json, os, subprocess, sys
@@ -111,8 +113,23 @@ def table():
               f"{r['bits_pct_mean']:7.3f} {r['bits_pct_per_layer'] or 0:7.3f} {r['kv_saved_pct_16k']:6.2f} {r['flops_saved_pct']:5.2f} {r.get('v18wc_single_bits_pct_mean')}")
 
 
+def write(src, drop, out):
+    import torch
+    from ilogs.finetune import qwen3 as Q
+    cfg = json.loads((Path(src) / "config.json").read_text())
+    keep = [i for i in range(cfg["num_hidden_layers"]) if i not in drop]
+    m = Q.load(src, 0, 0, torch.device("cuda"), attn="fa4", keep=keep)
+    Q.set_qat(",".join(f"{k}={v}" for k, v in cfg.get("ilogs_qat", {}).items()) or None)  # w=int8: also model_int8.safetensors
+    Q.merge_and_save(m, src, out)
+    c2 = json.loads((Path(out) / "config.json").read_text())
+    assert c2["num_hidden_layers"] == len(keep) and c2.get("ilogs_windows") == [cfg["ilogs_windows"][i] for i in keep], c2.get("ilogs_windows")
+    print("wrote", out, "kept", keep, "base", c2.get("ilogs_kept_layers"), "windows", c2.get("ilogs_windows"), flush=True)
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "run":
+    if sys.argv[1] == "write":
+        write(sys.argv[2], [int(x) for x in sys.argv[3].split(",")], sys.argv[4])
+    elif sys.argv[1] == "run":
         run(sys.argv[2:])
     elif sys.argv[1] == "_damage":
         damage([int(x) for x in sys.argv[2].split(",") if x], sys.argv[3:])

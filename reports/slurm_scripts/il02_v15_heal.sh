@@ -43,6 +43,22 @@
 # v18wg (global 6 at 8192 on v18wc_long, 2026-12-10): START/TEACHER $R/v18wc_long/merged SEED=25 LAYER_WINDOWS='0,2,3,4,5,7,9,10:256;1,8:2048;6:8192' STEPS=2500
 # v18w8k (8K-shaped heal, 2026-12-10): START=$R/v18wc_long/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=28 CUTS=logu:512:8192 (units <= 8,192: no long rows; same T, B, LR) SPLICE_CTX=8192
 #   LAYER_WINDOWS='0,2,3,4,5,7,9,10:256;1,8:1024' STEPS=7500 TIME=03:30:00
+# v18wd8k (18-layer 8K heal, 2026-12-10): START=$R/v18wd_long/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=29 CUTS=logu:512:8192 SPLICE_CTX=8192
+#   LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:1024' (18L 1,7 = stored 1,8 = base 1,11; 18L 5,13 = base 6,21 stay full) STEPS=7500 TIME=03:30:00 (same NAME again resumes from lora_last.pt)
+# v19l14_8k (14 layers, 2026-12-10): START=$R/v18wd_long/merged KEEP=0,1,2,4,5,7,8,10,11,12,13,14,16,17 (18L 3,6,9,15 out = base 4,10,17,25; untrained 8K +62.0/+50.9 vs v18wd_long,
+#   the cheapest of 3 non-adjacent sets) TEACHER_MODEL=$R/v15c_heal/merged SEED=30 CUTS=logu:512:8192 SPLICE_CTX=8192 LAYER_WINDOWS='0,2,3,6:256;1,5:1024' (14L 4,10 = base 6,21 full) STEPS=7500 TIME=03:00:00
+# v19s8 (static n/d probe, 2026-12-10): START=$R/v19s8_start (v18wd_long/merged + static_steps.py's ilogs_static_steps) QAT_EXTRA=n=s8,d=s8 SEED=31,
+#   v18wd8k's shape and windows, STEPS=2500 SAVE_EVERY=500 TIME=01:45:00. d=b128 (block-scaled d, qwen3.block_grid): QAT_EXTRA=n=s8,d=b128
+# v20l14 (14L 8K line from l14a, prepared 2026-12-10, launch on ilogs-main's go): START=$R/v20l14_start (lyr_l14a/merged + static_steps.py)
+#   stored->base [0,1,2,6,10,11,16,18,19,20,21,22,26,27]; globals stored 1,3,5,10 = base 1,6,11,21; LAYER_WINDOWS='0,2,4,6:256;1,5:1024'
+#   (lower = base <= 16 at 256, base 1/11 globals at 1024, base 6/21 full, upper base >= 18 at 1024) QAT_EXTRA=n=s8,d=b128 SEED=33
+#   TEACHER_MODEL=$R/v15c_heal/merged CUTS=logu:512:8192 SPLICE_CTX=8192 STEPS=7500 TIME=03:30:00
+# v21l12 (12L from v20l14's 7.5K merge, 2026-12-10): START=$R/v21l12_start (layerdrop_probes.py write <v20l14 merged> 4,6 + static_steps.py;
+#   14L stored 4, 6 = base 10, 16 out, untrained +28.7% mean of agent/syslog 4K/8K on the 2.5K merge, the cheapest pair) base [0,1,2,6,11,18,19,20,21,22,26,27]
+#   LAYER_WINDOWS='0,2:256;1,4:1024' (12L 3, 8 = base 6, 21 full) QAT_EXTRA=n=s8,d=b128 SEED=34 TEACHER_MODEL=$R/v15c_heal/merged CUTS=logu:512:8192 SPLICE_CTX=8192 STEPS=7500 TIME=03:30:00
+# width probe (2026-12-10, data/benchmarks/width_project.py write f768: hidden 768, 12 / 6 heads, MLP 2,304), KD from v18wd_long, 8K-shaped, 500 steps (job 2669767, 17 min on 1 node):
+#   START=$R/w768f_start TEACHER_MODEL=$R/v18wd_long/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=8192 CUTS=logu:512:8192 SEED=30 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' \
+#   NAME=w768f_probe JOB=il02-width-heal STEPS=500 WARMUP=50 SAVE_EVERY=250 MERGE_EVERY=250 TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
@@ -63,8 +79,8 @@ RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands o
 TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (default the base model)
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=${CUTS:-logu:512:32768} B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
-    QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}"
+    QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G${QAT_EXTRA:+,$QAT_EXTRA} QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${TRAIN_EMBED:+ TRAIN_EMBED=1}"
 C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
 $RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

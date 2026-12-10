@@ -34,6 +34,11 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
          X8 = clamp((y * G + 2^(shN - 1)) >> shN, -127, 127)                                (G the Q1.14 gain as v2; shN >= 1)
      a (the input of o), l{i}.sa int64 [1]:  u = o << ev[channel] (as v2), A8 = clamp(requant(u, sa), -127, 127)
      d (the input of down), l{i}.sd int64 [1]:  h = silu_mul(gate, up) (Q.12), D8 = clamp(requant(h, sd), -127, 127)
+     d with meta["d_block"] = 128 (QAT d=b128; l{i}.static d = 0, sd = 0): per row and block j of 128 channels of h,
+         hh = clamp(h, +-(127 << d_ecap)) (d_ecap = 20), e[row, j] = max(bitlen(max_j |hh|) - 7, 0) <= 20,
+         D8 = clamp(requant(hh, e), -127, 127); the down GEMM runs K-blocks of 128: acc_j = D8_j . down.w_j (int32,
+         |acc_j| <= 128 * 127^2 < 2^21), acc64 = sum_j acc_j << e[row, j] (< 2^46 for 24 blocks), y = requant(acc64 * m, sh)
+         with rs = 1, rs0 = 0 (|acc64 * m| < 2^61). The exponents are not stored; the test vector has a sha of layer 0's (int8 [rows, T, nb]).
    requant(p, s) = ((p + half) >> r) << left as in v2 (round half up, arithmetic shift; s may be negative: a left shift).
    Values beyond +-127 steps are clamped. The steps come from the checkpoint's config "ilogs_static_steps"
    {"x1", "x2", "a", "d": [log2 step per layer]} (qwen3.set_qat n / a / d = s8 trains with them; static_steps.py
@@ -100,6 +105,7 @@ The source side, model_int8.safetensors written by qwen3.merge_and_save under a 
    and says so in meta["embedding"].
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -115,7 +121,23 @@ from ilogs.finetune.intv2_ref import (DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, H
 FORMAT = "ilogs-int-v3"
 MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need no format change
 SITES = ("x1", "x2", "a", "d")
+D_BLOCK, E_CAP = 128, 20  # d=b128 (meta d_block): block of the MLP width per int8 step of D8; h saturated to +-127 << E_CAP first
 
+
+
+def win_list():
+    """ILOGS_WIN_LIST="256,512,...": an explicit window per layer, 0 = global (speed probes; unhealed bits). Empty: off."""
+    import os
+    v = os.environ.get("ILOGS_WIN_LIST", "")
+    return [int(x) for x in v.split(",")] if v else []
+
+
+def win_map():
+    """ILOGS_WIN_MAP="1024:256,2048:512": replace each layer window W by the mapped one (speed probes; same model weights, so
+    the bits are the unhealed model's). Empty: off."""
+    import os
+    v = os.environ.get("ILOGS_WIN_MAP", "")
+    return {int(a): int(b) for a, b in (x.split(":") for x in v.split(",") if x)} if v else {}
 
 class IntV3(IntV2):
     def __init__(self, path, device="cpu"):
@@ -144,11 +166,39 @@ class IntV3(IntV2):
                                         mq=qk[0], shq=qk[1], mk=qk[2], shk=qk[3], SH=qk[4],
                                         static=[int(v) for v in f.get_tensor(p + "static")], n1=[int(v) for v in f.get_tensor(p + "n1")],
                                         n2=[int(v) for v in f.get_tensor(p + "n2")], sa=int(f.get_tensor(p + "sa")[0]), sd=int(f.get_tensor(p + "sd")[0])))
+        self.dblock = int(self.meta.get("d_block") or 0)
+        self.dexp_max, self.dexp0, self.dsat, self.dn = 0, None, 0, 0  # d_block: the largest block exponent seen; layer 0's exponents of the last forward; values saturated / seen
         w = self.meta.get("window") or None
         self.win = [(w["window"], w["sinks"]) if w and i in w["windowed_layers"] else None for i in range(self.meta["layers"])]
         ws = self.meta.get("windows")  # per-layer windows (config "ilogs_windows": W per layer, 0 = global; qwen3.set_layer_windows)
         if ws:
             self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
+        wm = win_map()
+        if wm:  # speed probes only (ILOGS_WIN_MAP): another window per layer than the model was healed with
+            self.win = [(wm.get(w[0], w[0]), w[1]) if w else None for w in self.win]
+        wl = win_list()
+        if wl:  # speed probes only (ILOGS_WIN_LIST): an explicit window per layer (0 = global)
+            assert len(wl) == len(self.win), (wl, self.win)
+            ns = next((w[1] for w in self.win if w), 4)
+            self.win = [(x, ns) if x else None for x in wl]
+
+    def down_block(self, lin, h):
+        """d_block path: hh = clamp(h, +-127 << E_CAP), per (row, block j of D_BLOCK channels) e = max(bitlen(block absmax) - 7, 0)
+        (<= E_CAP), D8 = clamp(requant(hh, e), -127, 127); acc_j = D8_j . down.w_j (int32), acc64 = sum_j acc_j << e_j
+        (|acc64| < 2^21 * 2^20 * 24 < 2^46), y = requant(acc64 * m, sh) (rs = 1, rs0 = 0). Returns (y, e int64 [..., nb])."""
+        hh = h.clamp(-(127 << E_CAP), 127 << E_CAP)
+        self.dsat += int((hh != h).sum()); self.dn += h.numel()
+        hb = hh.unflatten(-1, (-1, D_BLOCK))
+        e = (bitlen(hb.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)
+        d8 = requant(hb, e).clamp(-127, 127)
+        nb = hb.shape[-2]
+        wb = lin.w.view(nb, D_BLOCK, -1)
+        acc = torch.zeros(*h.shape[:-1], wb.shape[-1], dtype=I64, device=h.device)
+        for j in range(nb):
+            acc += torch.matmul(d8[..., j, :].to(F64), wb[j]).to(I64) << e[..., j, :]
+        e = e[..., 0]
+        self.dexp_max = max(self.dexp_max, int(e.max()))
+        return requant(acc * lin.m, lin.sh), e
 
     @staticmethod
     def one(x):
@@ -225,7 +275,12 @@ class IntV3(IntV2):
                 x = (x + p["o"](A8, *rowscale(M))).clamp(-SAT, SAT)
             g, up = p["gu"](*(self.norm8s(x, p["G2"], *p["n2"]) if s2 else self.norm8(x, p["G2"]))).chunk(2, -1)
             h = self.silu_mul(g, up)
-            if sd:
+            if self.dblock:
+                y, e = self.down_block(p["down"], h)
+                if p is self.layers[0]:
+                    self.dexp0 = e
+                x = (x + y).clamp(-SAT, SAT)
+            elif sd:
                 x = (x + p["down"](requant(h, torch.tensor(p["sd"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
             else:
                 D8, M = req8(h)
@@ -274,7 +329,10 @@ def build(a):
     hks = [int(v) for v in cfg.get("ilogs_kv_heads") or [HK] * L]  # per-layer KV heads (kv_merge.py: config "ilogs_kv_heads")
     assert len(hks) == L and all(H % k == 0 for k in hks), hks
     assert hks == [HK] * L or qfmt_r8(a, qat), "per-layer KV heads need int8 q (r8)"
-    keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat)
+    dblk = qat.get("d") == "b128"  # block-scaled D8 (meta d_block): no static d step, the exponents are computed per row and block
+    assert not dblk or all(f % D_BLOCK == 0 for f in ffs), ffs
+    keys = a.static if a.static is not None else "".join(k for k in "nad" if k in qat and qat[k] == "s8")
+    assert not (dblk and "d" in keys), keys
     static = dict(x1="n" in keys, x2="n" in keys, a="a" in keys, d="d" in keys)
     qfmt = "r8" if (a.q8 or qat.get("q") == "r8") else "int16"
     steps = cfg.get("ilogs_static_steps")
@@ -338,7 +396,7 @@ def build(a):
         n1 = 2.0 ** e["x1"] if static["x1"] else float(g1.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30)
         n2 = 2.0 ** e["x2"] if static["x2"] else float(g2.abs().max()) * math.sqrt(DM) / (127 * 2.0 ** 30)
         fa = 2.0 ** e["a"] if static["a"] else 2.0 ** (emin - OSH) / 127
-        fd = 2.0 ** e["d"] if static["d"] else 2.0 ** -FACT / 127
+        fd = 2.0 ** e["d"] if static["d"] else 2.0 ** -FACT if dblk else 2.0 ** -FACT / 127  # d_block: D8 << e is h in Q.12
         vcol = torch.pow(torch.tensor(2.0, dtype=F64), -ev.double()).reshape(-1)
         assert sd[p + "self_attn.k_proj.weight"].shape[0] == hks[i] * HD and ev.shape == (hks[i], HD), (i, hks[i])
         lin(o + "qkv", [p + f"self_attn.{n}_proj.weight" for n in "qkv"], n1 * torch.cat([torch.full(((H + hks[i]) * HD,), 2.0 ** FQK, dtype=F64), vcol]))  # rows q | k | v: H*HD + 2*hk*HD
@@ -385,6 +443,7 @@ def build(a):
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
+                **(dict(d_block=D_BLOCK, d_ecap=E_CAP) if dblk else {}),  # block-scaled D8 (IntV3.down_block)
                 FRES=FRES, FQK=FQK, FACT=FACT, FLOGIT=FLOGIT, TQ=TQ, QMAX=QMAX, OSH=OSH, POLY=POLY, MAXPOS=MAXPOS, qat=qat,
                 calib="ilogs.finetune.intfmt.calibrate", calib_src=str(csrc), calib_tok_prefix=a.tok_prefix, calib_tokens_per_domain=intfmt.CALIB,
                 stats=[dict(kc=s["kc"], qc=s["qc"], v=s["v"].tolist()) for s in stats], **(dict(note=a.note) if a.note else {}))
@@ -407,8 +466,14 @@ def one_vector(m, ids):
     x = m.forward(tok, per)
     lg = m.logits(x.reshape(-1, DM))
     lo, hi = m.bounds(lg, torch.roll(tok, -1, 1).reshape(-1))
-    return dict(device=str(m.dev), embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"), bounds=sha(torch.stack([lo, hi])),
-                logits_row0_first8=lg[0, :8].tolist(), bounds_row0=[int(lo[0]), int(hi[0])])
+    out = dict(device=str(m.dev), embedding=sha(m.embed(tok)), residual_after_layers=per, logits=sha(lg, "<i4"), bounds=sha(torch.stack([lo, hi])),
+               logits_row0_first8=lg[0, :8].tolist(), bounds_row0=[int(lo[0]), int(hi[0])])
+    if m.dblock:  # layer 0's D8 block exponents, int8 [rows, T, nb]
+        out["d_exp_l0"] = sha(m.dexp0, "<i1")
+        out["d_exp_max"] = m.dexp_max
+        if tok.shape[1] <= 128:
+            out["d_exp_l0_values"] = m.dexp0.to(torch.int8).tolist()
+    return out
 
 
 def vector(a):
@@ -417,34 +482,94 @@ def vector(a):
     meta = m0.meta
     tok = AutoTokenizer.from_pretrained(meta["source"])
     eos = tok.eos_token_id
-    text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()[:60000]
-    t = tok(text, add_special_tokens=False)["input_ids"]
+    text = open(Path(__file__).resolve().parents[2] / "data" / "sample_texts" / "HDFS_2k.log", encoding="utf-8", errors="replace").read()
+    t = tok(text[:60000], add_special_tokens=False)["input_ids"]
+    tw = tok(text, add_special_tokens=False)["input_ids"]
+    assert len(tw) >= a.wrap_T - 1, (len(tw), a.wrap_T)
+    wrap = [[eos] + tw[:a.wrap_T - 1]]  # 2026-12-10: one row of wrap_T (8,192) tokens, many window wraps (ilogs-mac found H100 / Mac
+    # archives disagreeing on 1024-window models; the 1,536-token long row wraps a 1024 window only once)
     short = [[eos] + t[i * 95:(i + 1) * 95] for i in range(3)]
     n = (meta["window"]["window"] if meta.get("window") else max(meta.get("windows") or [1024])) + 512
     long = [[eos] + t[:n - 1]]
     vec = dict(model=a.model, model_sha256=file_sha256(a.model), format=meta["format"], source=meta["source"], embedding=meta["embedding"],
                **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
                emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
-               window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}), static=meta["static"], static_log2=meta["static_log2"],
+               window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}),
+               **(dict(d_block=meta["d_block"], d_ecap=meta["d_ecap"], d_exp_note="d_exp_l0 = sha256 of layer 0's D8 block exponents int8 [rows, T, nb] "
+                       "(e = max(bitlen(block absmax of clamp(h, +-127 << d_ecap)) - 7, 0)); d_exp_l0_values: the exponents (short rows)") if meta.get("d_block") else {}), static=meta["static"], static_log2=meta["static_log2"],
                **(dict(num_key_value_heads=meta["num_key_value_heads"]) if isinstance(meta.get("num_key_value_heads"), list) else {}), SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,
                note="rows are segments from position 0 ([EOS] first; token ids of the tokenizer in source). embedding = sha256 of the int64 (little endian) "
                     "residual [rows, T, 1024] before layer 0; residual_after_layers[i] = the same after layer i; logits = sha256 of the int32 logits "
                     "[rows * T, vocab] (Q.10, the padding rows left out); bounds = sha256 of int64 [2, rows * T] (lo, hi) of the next token of the row "
                     "(the last position wraps to the row's first token). ilogs/finetune/intv3_ref.py",
-               short=dict(tokens=short), long=dict(tokens=long, note=f"1 row of {n} tokens: crosses the window"))
+               short=dict(tokens=short), long=dict(tokens=long, note=f"1 row of {n} tokens: crosses the window"),
+               wrap=dict(tokens=wrap, note=f"1 row of {a.wrap_T} tokens (HDFS_2k.log): every windowed layer wraps its window many times; "
+                         "devices: cuda unless --wrap-cpu (the same integer program as cpu)"))
     del m0
+    rows = [("short", short), ("long", long), ("wrap", wrap)]
+    if a.sat_npz:  # 2026-12-10: a row whose residual saturates (|x| = 2^31 - 1) at some layer: the H100 engine wrapped the int32 down
+        # output there (v18wd8k AgentTrove64 archive, segment 837 position 22) while this spec saturates. Token ids live in a side file
+        # (not in the vector: no document tokens in the repo); the vector keeps the file's path, the row's sha and the saturated positions.
+        sat, info = sat_row(a, eos)
+    if a.sat_npz and sat is not None:
+        rows.append(("sat", sat))
+        vec["sat"] = dict(tokens_file=a.sat_out, tokens_sha256=hashlib.sha256(np.asarray(sat, "<i8").tobytes()).hexdigest(), **info,
+                          note="1 row whose residual reaches +-(2^31 - 1) (SAT): the residual adds x = clamp(x + y, +-SAT) with y = the o / down "
+                               "output in int64 (no int32 wrap of y); tokens: int64 npy [1, T] in tokens_file")
     for d in a.devices:
         m = IntV3(a.model, d)
-        for name, ids in (("short", short), ("long", long)):
+        for name, ids in rows:
+            if name == "wrap" and d == "cpu" and not a.wrap_cpu:
+                continue
             t0 = time.time()
             vec[name][d] = one_vector(m, ids)
+            if name == "sat":
+                vec[name]["tokens"] = ids  # in memory for this loop only; dropped before writing
             print(name, d, round(time.time() - t0), "s", vec[name][d]["logits"][:16], flush=True)
         del m
     if len(a.devices) > 1:
         vec["devices_agree"] = all(vec[n][a.devices[0]][k] == vec[n][d][k] for n in ("short", "long") for d in a.devices[1:]
                                    for k in ("embedding", "residual_after_layers", "logits", "bounds"))
         print("devices agree:", vec["devices_agree"], flush=True)
+    if "sat" in vec:
+        vec["sat"].pop("tokens", None)
     json.dump(vec, open(a.out, "w"), indent=1)
+
+
+def sat_positions(m, ids):
+    """[(layer, position)] where the residual after a layer has an entry at +-SAT (cuda forward, per-layer residuals)."""
+    keep, sha0 = [], globals()["sha"]
+    globals()["sha"] = lambda t, dt="<i8": t.clone()
+    try:
+        m.forward(torch.tensor(ids, device=m.dev), keep)
+    finally:
+        globals()["sha"] = sha0
+    out = []
+    for i, k in enumerate(keep):
+        k = k.reshape(-1, DM)
+        out += [(i, int(p)) for p in (k.abs() >= SAT).any(-1).nonzero()[:, 0].tolist()]
+    return out
+
+
+def sat_row(a, eos):
+    """The first segment of --sat-npz (arr_<k>, the H100 zip's coded ids; --sat-segs order) whose first --sat-T positions saturate
+    the residual under this model; saved as int64 [1, T] to --sat-out. Returns (row, info)."""
+    z = np.load(a.sat_npz)
+    m = IntV3(a.model, "cuda")
+    order = a.sat_segs if a.sat_segs else list(range(len(z.files)))
+    for k in order:
+        q = z[f"arr_{k}"]
+        if len(q) < a.sat_T - 1:
+            continue
+        ids = [[eos] + q[:a.sat_T - 1].tolist()]
+        hit = sat_positions(m, ids)
+        if hit:
+            np.save(a.sat_out, np.asarray(ids, np.int64))
+            del m
+            return ids, dict(source_segment=int(k), T=a.sat_T, saturated=[list(h) for h in hit[:32]], saturated_count=len(hit))
+    print(f"sat row: no segment of {a.sat_npz} saturates within {a.sat_T} positions; no sat row", flush=True)
+    del m
+    return None, None
 
 
 # ------------------------------------------------------------------ bits against the float checkpoint under its QAT spec
@@ -492,7 +617,8 @@ def evaluate(a):
                 n += T
             res["sets"][name] = dict(tokens=int(n), segments=len(segs), int_bits_per_token=round(bi / n, 5), qat_bits_per_token=round(bq / n, 5),
                                      float_bits_per_token=round(bf / n, 5), int_vs_qat_pct=round(100 * (bi / bq - 1), 4),
-                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), seconds=round(time.time() - t0))
+                                     int_vs_float_pct=round(100 * (bi / bf - 1), 4), seconds=round(time.time() - t0),
+                                     **(dict(d_exp_max=m.dexp_max, d_saturated=m.dsat, d_values=m.dn) if m.dblock else {}))
             print(name, res["sets"][name], flush=True)
             json.dump(res, open(a.out, "w"), indent=1)
 
@@ -512,6 +638,10 @@ def main():
     b.add_argument("--note", default=None)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
+    v.add_argument("--wrap-T", type=int, default=8192); v.add_argument("--wrap-cpu", action="store_true")
+    v.add_argument("--sat-npz", default=None, help="npz of coded segments (gb_zip_vs_spec.py --segs-out) to draw a saturating row from")
+    v.add_argument("--sat-segs", nargs="*", type=int, default=None); v.add_argument("--sat-T", type=int, default=64)
+    v.add_argument("--sat-out", default=None, help="where the saturating row's token ids go (int64 npy)")
     e = sub.add_parser("eval"); e.add_argument("--model", required=True); e.add_argument("--src", required=True); e.add_argument("--out", required=True)
     e.add_argument("--qat", default=None, help="QAT spec of the float comparison (default: the checkpoint's ilogs_qat)")
     e.add_argument("--sets", default=str(Path(__file__).resolve().parents[2] / "data" / "agent_logs" / "results" / "heldout_sets.json"))

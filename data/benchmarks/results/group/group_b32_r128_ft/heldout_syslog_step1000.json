@@ -1,0 +1,177 @@
+{
+ "set": "heldout_syslog",
+ "step": 1000,
+ "run": "group_b32_r128_ft",
+ "B": 32,
+ "rank_head": 128,
+ "tokens": 2018999,
+ "bits_per_token_group": 5.246081121711316,
+ "bits_per_token_base": 1.0951236733294765,
+ "bits_ratio": 4.79040061818935,
+ "bpb_group": 1.9436120705234836,
+ "bpb_base": 0.40573059028581193,
+ "by_j": {
+  "0": {
+   "tokens": 63090,
+   "bits_group": 5.8343,
+   "bits_base": 1.1172
+  },
+  "1": {
+   "tokens": 63101,
+   "bits_group": 5.5494,
+   "bits_base": 1.1089
+  },
+  "2": {
+   "tokens": 63094,
+   "bits_group": 5.3508,
+   "bits_base": 1.1067
+  },
+  "3": {
+   "tokens": 63087,
+   "bits_group": 5.3398,
+   "bits_base": 1.1039
+  },
+  "4": {
+   "tokens": 63113,
+   "bits_group": 5.2658,
+   "bits_base": 1.1
+  },
+  "5": {
+   "tokens": 63112,
+   "bits_group": 5.2243,
+   "bits_base": 1.0917
+  },
+  "6": {
+   "tokens": 63116,
+   "bits_group": 5.2024,
+   "bits_base": 1.1051
+  },
+  "7": {
+   "tokens": 63081,
+   "bits_group": 5.1867,
+   "bits_base": 1.0958
+  },
+  "8": {
+   "tokens": 63104,
+   "bits_group": 5.1963,
+   "bits_base": 1.0847
+  },
+  "9": {
+   "tokens": 63063,
+   "bits_group": 5.1698,
+   "bits_base": 1.0944
+  },
+  "10": {
+   "tokens": 63108,
+   "bits_group": 5.1727,
+   "bits_base": 1.0925
+  },
+  "11": {
+   "tokens": 63064,
+   "bits_group": 5.1613,
+   "bits_base": 1.0916
+  },
+  "12": {
+   "tokens": 63100,
+   "bits_group": 5.1383,
+   "bits_base": 1.0951
+  },
+  "13": {
+   "tokens": 63080,
+   "bits_group": 5.1594,
+   "bits_base": 1.1006
+  },
+  "14": {
+   "tokens": 63103,
+   "bits_group": 5.1605,
+   "bits_base": 1.0919
+  },
+  "15": {
+   "tokens": 63101,
+   "bits_group": 5.1743,
+   "bits_base": 1.0952
+  },
+  "16": {
+   "tokens": 63101,
+   "bits_group": 5.1806,
+   "bits_base": 1.0982
+  },
+  "17": {
+   "tokens": 63104,
+   "bits_group": 5.1659,
+   "bits_base": 1.0954
+  },
+  "18": {
+   "tokens": 63089,
+   "bits_group": 5.1724,
+   "bits_base": 1.0994
+  },
+  "19": {
+   "tokens": 63089,
+   "bits_group": 5.182,
+   "bits_base": 1.1005
+  },
+  "20": {
+   "tokens": 63075,
+   "bits_group": 5.1483,
+   "bits_base": 1.085
+  },
+  "21": {
+   "tokens": 63099,
+   "bits_group": 5.1863,
+   "bits_base": 1.1031
+  },
+  "22": {
+   "tokens": 63110,
+   "bits_group": 5.2072,
+   "bits_base": 1.094
+  },
+  "23": {
+   "tokens": 63096,
+   "bits_group": 5.2074,
+   "bits_base": 1.0976
+  },
+  "24": {
+   "tokens": 63098,
+   "bits_group": 5.2117,
+   "bits_base": 1.1
+  },
+  "25": {
+   "tokens": 63087,
+   "bits_group": 5.2472,
+   "bits_base": 1.0954
+  },
+  "26": {
+   "tokens": 63111,
+   "bits_group": 5.2342,
+   "bits_base": 1.0913
+  },
+  "27": {
+   "tokens": 63076,
+   "bits_group": 5.2536,
+   "bits_base": 1.0907
+  },
+  "28": {
+   "tokens": 63083,
+   "bits_group": 5.2698,
+   "bits_base": 1.0852
+  },
+  "29": {
+   "tokens": 63092,
+   "bits_group": 5.2898,
+   "bits_base": 1.0819
+  },
+  "30": {
+   "tokens": 63091,
+   "bits_group": 5.3118,
+   "bits_base": 1.0718
+  },
+  "31": {
+   "tokens": 63081,
+   "bits_group": 5.3203,
+   "bits_base": 1.0794
+  }
+ },
+ "seconds": 13.6,
+ "time_et": "2026-12-10 11:08:08"
+}

@@ -1,0 +1,97 @@
+{
+ "set": "heldout_syslog",
+ "step": 0,
+ "run": "group_b16_fh_ft",
+ "B": 16,
+ "rank_head": 128,
+ "tokens": 2018999,
+ "bits_per_token_group": 7.607752904602731,
+ "bits_per_token_base": 1.0951236733294765,
+ "bits_ratio": 6.946934935186886,
+ "bpb_group": 2.818584011930504,
+ "bpb_base": 0.40573059028581193,
+ "by_j": {
+  "0": {
+   "tokens": 126191,
+   "bits_group": 6.4954,
+   "bits_base": 1.1077
+  },
+  "1": {
+   "tokens": 126205,
+   "bits_group": 7.6257,
+   "bits_base": 1.1021
+  },
+  "2": {
+   "tokens": 126183,
+   "bits_group": 7.829,
+   "bits_base": 1.103
+  },
+  "3": {
+   "tokens": 126176,
+   "bits_group": 7.6763,
+   "bits_base": 1.1022
+  },
+  "4": {
+   "tokens": 126188,
+   "bits_group": 7.7017,
+   "bits_base": 1.0925
+  },
+  "5": {
+   "tokens": 126211,
+   "bits_group": 7.8978,
+   "bits_base": 1.0974
+  },
+  "6": {
+   "tokens": 126226,
+   "bits_group": 7.7408,
+   "bits_base": 1.0995
+  },
+  "7": {
+   "tokens": 126177,
+   "bits_group": 7.8244,
+   "bits_base": 1.0967
+  },
+  "8": {
+   "tokens": 126202,
+   "bits_group": 7.863,
+   "bits_base": 1.0924
+  },
+  "9": {
+   "tokens": 126150,
+   "bits_group": 7.7371,
+   "bits_base": 1.0949
+  },
+  "10": {
+   "tokens": 126219,
+   "bits_group": 7.828,
+   "bits_base": 1.0919
+  },
+  "11": {
+   "tokens": 126140,
+   "bits_group": 7.8079,
+   "bits_base": 1.0911
+  },
+  "12": {
+   "tokens": 126183,
+   "bits_group": 7.6535,
+   "bits_base": 1.0901
+  },
+  "13": {
+   "tokens": 126172,
+   "bits_group": 7.7168,
+   "bits_base": 1.0912
+  },
+  "14": {
+   "tokens": 126194,
+   "bits_group": 7.7118,
+   "bits_base": 1.0818
+  },
+  "15": {
+   "tokens": 126182,
+   "bits_group": 6.6149,
+   "bits_base": 1.0873
+  }
+ },
+ "seconds": 14.5,
+ "time_et": "2026-12-10 11:14:35"
+}

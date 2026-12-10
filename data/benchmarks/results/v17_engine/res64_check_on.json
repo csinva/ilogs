@@ -1,0 +1,13 @@
+{
+ "res64": true,
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+ "T": 64,
+ "chunk64": {
+  "bad_positions": [],
+  "ok": true
+ },
+ "chunk16": {
+  "bad_positions": [],
+  "ok": true
+ }
+}

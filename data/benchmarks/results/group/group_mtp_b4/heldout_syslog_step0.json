@@ -1,0 +1,37 @@
+{
+ "set": "heldout_syslog",
+ "step": 0,
+ "run": "group_mtp_b4",
+ "B": 4,
+ "rank_head": 128,
+ "tokens": 2018999,
+ "bits_per_token_group": 22.085273381631247,
+ "bits_per_token_base": 1.0951236733294765,
+ "bits_ratio": 20.166921708929873,
+ "bpb_group": 8.182337049211872,
+ "bpb_base": 0.40573059028581193,
+ "by_j": {
+  "0": {
+   "tokens": 504764,
+   "bits_group": 1.0957,
+   "bits_base": 1.0957
+  },
+  "1": {
+   "tokens": 504738,
+   "bits_group": 28.89,
+   "bits_base": 1.0964
+  },
+  "2": {
+   "tokens": 504822,
+   "bits_group": 29.1902,
+   "bits_base": 1.0941
+  },
+  "3": {
+   "tokens": 504675,
+   "bits_group": 29.1661,
+   "bits_base": 1.0943
+  }
+ },
+ "seconds": 28.4,
+ "time_et": "2026-12-10 11:49:53"
+}

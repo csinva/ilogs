@@ -1,0 +1,8893 @@
+{
+ "doc": "specx, for ilogs-main's in-graph gating: calibration of today's GPU n-gram chain and the best global row budget.\n\nPolicy (ilogs/specx/sim.run_budget): every live slot gets its row (+ the marker row after a hole) and K = kf x live extra\nrows go to the (slot, depth) drafts of the GPU chain (most recent occurrence, orders 32/16/8/4/2/1, <= 7 drafts: one\n8-row tile) with the highest cumulative P(accept) = product of table[order, run, cnt, depth] (each P(draft j accepted |\ndrafts < j accepted)). Features: order (matched), depth, run (the slot's previous step verified >= 1 draft and accepted\nall; 0 after admission), cnt (earlier occurrences of the matched window: 1, 2, 3+; needs an occurrence count in the drafter).\nTables: pass 1 learns counts under today's spec 3 (fixed D = 3), pass 2 relearns under the budget policy (kf 2) with the\npass-1 table (the run flag depends on the policy); the pass-2 counts are the published table (per set and pooled).\nFeature variants: od (order, depth), odr (+ run), odrc (+ run + cnt); a variant pools the counts over the features it drops.\nModel time per step: a + b x live + c x rows (verify_cost.json fit, r <= 8), so tok/s covers the drain too.\nWrites data/benchmarks/results/specx/gpu_chain_calib.json. Run: .venv/bin/python -P data/benchmarks/specx/gpu_calib.py\n",
+ "fit": {
+  "a": 1.5453095872156097,
+  "b": 0.01900227282145649,
+  "c": 0.004479514523217046,
+  "max_err_ms": 0.3778113127131242,
+  "points": 12
+ },
+ "orders": [
+  32,
+  16,
+  8,
+  4,
+  2,
+  1
+ ],
+ "dims": [
+  "order",
+  "run",
+  "cnt (1,2,3+)",
+  "depth 1..7"
+ ],
+ "sets": {
+  "agent": {
+   "today": {
+    "tokens_per_slot_step": 1.8823,
+    "rows_per_slot_step": 4.0,
+    "steps": 6409,
+    "model_s": 84.19,
+    "tok_s": 44984,
+    "set": "agent",
+    "table": "today",
+    "variant": "-",
+    "kf": 0,
+    "fixed_d": 3,
+    "speedup": 1.0
+   },
+   "best": {
+    "od own": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 49525,
+     "speedup": 1.1009,
+     "tokens_per_slot_step": 1.8097,
+     "rows_per_slot_step": 2.7499
+    },
+    "od pooled": {
+     "kf": 2.0,
+     "K_at_776": 1552,
+     "R_at_776": 776,
+     "tok_s": 49464,
+     "speedup": 1.0996,
+     "tokens_per_slot_step": 1.8668,
+     "rows_per_slot_step": 3.0
+    },
+    "odr own": {
+     "kf": 2.0,
+     "K_at_776": 1552,
+     "R_at_776": 776,
+     "tok_s": 49631,
+     "speedup": 1.1033,
+     "tokens_per_slot_step": 1.873,
+     "rows_per_slot_step": 3.0
+    },
+    "odr pooled": {
+     "kf": 2.0,
+     "K_at_776": 1552,
+     "R_at_776": 776,
+     "tok_s": 49363,
+     "speedup": 1.0973,
+     "tokens_per_slot_step": 1.8628,
+     "rows_per_slot_step": 3.0
+    },
+    "odrc own": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 49802,
+     "speedup": 1.1071,
+     "tokens_per_slot_step": 1.819,
+     "rows_per_slot_step": 2.7498
+    },
+    "odrc pooled": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 49581,
+     "speedup": 1.1022,
+     "tokens_per_slot_step": 1.8105,
+     "rows_per_slot_step": 2.7498
+    }
+   },
+   "runs": [
+    {
+     "tokens_per_slot_step": 1.4774,
+     "rows_per_slot_step": 2.0,
+     "steps": 6851,
+     "model_s": 82.26,
+     "tok_s": 46036,
+     "set": "agent",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 1,
+     "speedup": 1.0234
+    },
+    {
+     "tokens_per_slot_step": 1.7328,
+     "rows_per_slot_step": 3.0,
+     "steps": 6560,
+     "model_s": 81.04,
+     "tok_s": 46733,
+     "set": "agent",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 2,
+     "speedup": 1.0389
+    },
+    {
+     "tokens_per_slot_step": 1.8823,
+     "rows_per_slot_step": 4.0,
+     "steps": 6409,
+     "model_s": 84.19,
+     "tok_s": 44984,
+     "set": "agent",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 3,
+     "speedup": 1.0
+    },
+    {
+     "tokens_per_slot_step": 1.3617,
+     "rows_per_slot_step": 1.5006,
+     "steps": 7930,
+     "model_s": 83.8,
+     "tok_s": 45193,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0046
+    },
+    {
+     "tokens_per_slot_step": 1.4788,
+     "rows_per_slot_step": 1.7498,
+     "steps": 7749,
+     "model_s": 80.71,
+     "tok_s": 46922,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0431
+    },
+    {
+     "tokens_per_slot_step": 1.5852,
+     "rows_per_slot_step": 2.0,
+     "steps": 7553,
+     "model_s": 78.47,
+     "tok_s": 48261,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0728
+    },
+    {
+     "tokens_per_slot_step": 1.674,
+     "rows_per_slot_step": 2.2501,
+     "steps": 7361,
+     "model_s": 77.17,
+     "tok_s": 49076,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.091
+    },
+    {
+     "tokens_per_slot_step": 1.7443,
+     "rows_per_slot_step": 2.4996,
+     "steps": 7240,
+     "model_s": 76.75,
+     "tok_s": 49341,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0969
+    },
+    {
+     "tokens_per_slot_step": 1.8097,
+     "rows_per_slot_step": 2.7499,
+     "steps": 7071,
+     "model_s": 76.47,
+     "tok_s": 49525,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1009
+    },
+    {
+     "tokens_per_slot_step": 1.8681,
+     "rows_per_slot_step": 3.0,
+     "steps": 6940,
+     "model_s": 76.49,
+     "tok_s": 49511,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1006
+    },
+    {
+     "tokens_per_slot_step": 1.9551,
+     "rows_per_slot_step": 3.5004,
+     "steps": 6712,
+     "model_s": 77.55,
+     "tok_s": 48832,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0855
+    },
+    {
+     "tokens_per_slot_step": 2.0155,
+     "rows_per_slot_step": 4.0,
+     "steps": 6535,
+     "model_s": 79.47,
+     "tok_s": 47654,
+     "set": "agent",
+     "table": "own",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0594
+    },
+    {
+     "tokens_per_slot_step": 1.3581,
+     "rows_per_slot_step": 1.5006,
+     "steps": 7977,
+     "model_s": 84.06,
+     "tok_s": 45053,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0015
+    },
+    {
+     "tokens_per_slot_step": 1.4682,
+     "rows_per_slot_step": 1.7498,
+     "steps": 7797,
+     "model_s": 81.28,
+     "tok_s": 46591,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0357
+    },
+    {
+     "tokens_per_slot_step": 1.5609,
+     "rows_per_slot_step": 2.0,
+     "steps": 7661,
+     "model_s": 79.68,
+     "tok_s": 47529,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0566
+    },
+    {
+     "tokens_per_slot_step": 1.6529,
+     "rows_per_slot_step": 2.2502,
+     "steps": 7443,
+     "model_s": 78.13,
+     "tok_s": 48469,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0775
+    },
+    {
+     "tokens_per_slot_step": 1.7378,
+     "rows_per_slot_step": 2.4996,
+     "steps": 7270,
+     "model_s": 77.05,
+     "tok_s": 49154,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0927
+    },
+    {
+     "tokens_per_slot_step": 1.806,
+     "rows_per_slot_step": 2.7498,
+     "steps": 7088,
+     "model_s": 76.63,
+     "tok_s": 49419,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.0986
+    },
+    {
+     "tokens_per_slot_step": 1.8668,
+     "rows_per_slot_step": 3.0,
+     "steps": 6957,
+     "model_s": 76.56,
+     "tok_s": 49464,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.0996
+    },
+    {
+     "tokens_per_slot_step": 1.9467,
+     "rows_per_slot_step": 3.5004,
+     "steps": 6773,
+     "model_s": 77.94,
+     "tok_s": 48592,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0802
+    },
+    {
+     "tokens_per_slot_step": 1.9919,
+     "rows_per_slot_step": 4.0,
+     "steps": 6652,
+     "model_s": 80.48,
+     "tok_s": 47059,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0461
+    },
+    {
+     "tokens_per_slot_step": 1.3519,
+     "rows_per_slot_step": 1.5005,
+     "steps": 7968,
+     "model_s": 84.37,
+     "tok_s": 44885,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9978
+    },
+    {
+     "tokens_per_slot_step": 1.4828,
+     "rows_per_slot_step": 1.7498,
+     "steps": 7760,
+     "model_s": 80.54,
+     "tok_s": 47019,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0452
+    },
+    {
+     "tokens_per_slot_step": 1.5856,
+     "rows_per_slot_step": 2.0,
+     "steps": 7600,
+     "model_s": 78.53,
+     "tok_s": 48225,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.072
+    },
+    {
+     "tokens_per_slot_step": 1.6757,
+     "rows_per_slot_step": 2.2502,
+     "steps": 7363,
+     "model_s": 77.1,
+     "tok_s": 49117,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0919
+    },
+    {
+     "tokens_per_slot_step": 1.7462,
+     "rows_per_slot_step": 2.4997,
+     "steps": 7242,
+     "model_s": 76.69,
+     "tok_s": 49385,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0978
+    },
+    {
+     "tokens_per_slot_step": 1.8119,
+     "rows_per_slot_step": 2.7498,
+     "steps": 7064,
+     "model_s": 76.38,
+     "tok_s": 49583,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1022
+    },
+    {
+     "tokens_per_slot_step": 1.873,
+     "rows_per_slot_step": 3.0,
+     "steps": 6931,
+     "model_s": 76.3,
+     "tok_s": 49631,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1033
+    },
+    {
+     "tokens_per_slot_step": 1.9596,
+     "rows_per_slot_step": 3.5004,
+     "steps": 6675,
+     "model_s": 77.34,
+     "tok_s": 48966,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0885
+    },
+    {
+     "tokens_per_slot_step": 2.0207,
+     "rows_per_slot_step": 4.0,
+     "steps": 6505,
+     "model_s": 79.25,
+     "tok_s": 47788,
+     "set": "agent",
+     "table": "own",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0623
+    },
+    {
+     "tokens_per_slot_step": 1.3625,
+     "rows_per_slot_step": 1.5005,
+     "steps": 7973,
+     "model_s": 83.82,
+     "tok_s": 45180,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0044
+    },
+    {
+     "tokens_per_slot_step": 1.4736,
+     "rows_per_slot_step": 1.7498,
+     "steps": 7810,
+     "model_s": 81.05,
+     "tok_s": 46725,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0387
+    },
+    {
+     "tokens_per_slot_step": 1.5659,
+     "rows_per_slot_step": 2.0,
+     "steps": 7674,
+     "model_s": 79.48,
+     "tok_s": 47647,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0592
+    },
+    {
+     "tokens_per_slot_step": 1.6577,
+     "rows_per_slot_step": 2.2502,
+     "steps": 7433,
+     "model_s": 77.92,
+     "tok_s": 48600,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0804
+    },
+    {
+     "tokens_per_slot_step": 1.7382,
+     "rows_per_slot_step": 2.4996,
+     "steps": 7272,
+     "model_s": 77.03,
+     "tok_s": 49161,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0929
+    },
+    {
+     "tokens_per_slot_step": 1.8017,
+     "rows_per_slot_step": 2.7498,
+     "steps": 7078,
+     "model_s": 76.77,
+     "tok_s": 49329,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.0966
+    },
+    {
+     "tokens_per_slot_step": 1.8628,
+     "rows_per_slot_step": 3.0,
+     "steps": 6967,
+     "model_s": 76.72,
+     "tok_s": 49363,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.0973
+    },
+    {
+     "tokens_per_slot_step": 1.9468,
+     "rows_per_slot_step": 3.5004,
+     "steps": 6783,
+     "model_s": 77.95,
+     "tok_s": 48585,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0801
+    },
+    {
+     "tokens_per_slot_step": 1.9938,
+     "rows_per_slot_step": 4.0,
+     "steps": 6637,
+     "model_s": 80.38,
+     "tok_s": 47112,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0473
+    },
+    {
+     "tokens_per_slot_step": 1.3536,
+     "rows_per_slot_step": 1.5006,
+     "steps": 7947,
+     "model_s": 84.25,
+     "tok_s": 44950,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9992
+    },
+    {
+     "tokens_per_slot_step": 1.4878,
+     "rows_per_slot_step": 1.7499,
+     "steps": 7753,
+     "model_s": 80.3,
+     "tok_s": 47161,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0484
+    },
+    {
+     "tokens_per_slot_step": 1.5922,
+     "rows_per_slot_step": 2.0,
+     "steps": 7532,
+     "model_s": 78.15,
+     "tok_s": 48461,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0773
+    },
+    {
+     "tokens_per_slot_step": 1.6824,
+     "rows_per_slot_step": 2.2502,
+     "steps": 7345,
+     "model_s": 76.82,
+     "tok_s": 49301,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.096
+    },
+    {
+     "tokens_per_slot_step": 1.7535,
+     "rows_per_slot_step": 2.4997,
+     "steps": 7170,
+     "model_s": 76.3,
+     "tok_s": 49633,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1033
+    },
+    {
+     "tokens_per_slot_step": 1.819,
+     "rows_per_slot_step": 2.7498,
+     "steps": 7011,
+     "model_s": 76.04,
+     "tok_s": 49802,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1071
+    },
+    {
+     "tokens_per_slot_step": 1.8768,
+     "rows_per_slot_step": 3.0,
+     "steps": 6883,
+     "model_s": 76.1,
+     "tok_s": 49768,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1063
+    },
+    {
+     "tokens_per_slot_step": 1.9602,
+     "rows_per_slot_step": 3.5004,
+     "steps": 6659,
+     "model_s": 77.3,
+     "tok_s": 48995,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0892
+    },
+    {
+     "tokens_per_slot_step": 2.0185,
+     "rows_per_slot_step": 4.0,
+     "steps": 6537,
+     "model_s": 79.37,
+     "tok_s": 47713,
+     "set": "agent",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0607
+    },
+    {
+     "tokens_per_slot_step": 1.3606,
+     "rows_per_slot_step": 1.5005,
+     "steps": 7984,
+     "model_s": 83.94,
+     "tok_s": 45118,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.003
+    },
+    {
+     "tokens_per_slot_step": 1.4763,
+     "rows_per_slot_step": 1.7498,
+     "steps": 7811,
+     "model_s": 80.92,
+     "tok_s": 46797,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0403
+    },
+    {
+     "tokens_per_slot_step": 1.5748,
+     "rows_per_slot_step": 2.0,
+     "steps": 7617,
+     "model_s": 79.01,
+     "tok_s": 47929,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0655
+    },
+    {
+     "tokens_per_slot_step": 1.6637,
+     "rows_per_slot_step": 2.2502,
+     "steps": 7401,
+     "model_s": 77.64,
+     "tok_s": 48780,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0844
+    },
+    {
+     "tokens_per_slot_step": 1.7432,
+     "rows_per_slot_step": 2.4997,
+     "steps": 7218,
+     "model_s": 76.76,
+     "tok_s": 49335,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0967
+    },
+    {
+     "tokens_per_slot_step": 1.8105,
+     "rows_per_slot_step": 2.7498,
+     "steps": 7032,
+     "model_s": 76.38,
+     "tok_s": 49581,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1022
+    },
+    {
+     "tokens_per_slot_step": 1.8665,
+     "rows_per_slot_step": 3.0,
+     "steps": 6912,
+     "model_s": 76.5,
+     "tok_s": 49503,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1005
+    },
+    {
+     "tokens_per_slot_step": 1.9496,
+     "rows_per_slot_step": 3.5004,
+     "steps": 6755,
+     "model_s": 77.81,
+     "tok_s": 48672,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.082
+    },
+    {
+     "tokens_per_slot_step": 1.9983,
+     "rows_per_slot_step": 4.0,
+     "steps": 6595,
+     "model_s": 80.16,
+     "tok_s": 47244,
+     "set": "agent",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0502
+    }
+   ],
+   "hits": [
+    [
+     [
+      [
+       1662.0,
+       1373.0,
+       1275.0,
+       1220.0,
+       1099.0,
+       948.0,
+       852.0
+      ],
+      [
+       709.0,
+       589.0,
+       568.0,
+       550.0,
+       505.0,
+       403.0,
+       369.0
+      ],
+      [
+       2697.0,
+       2209.0,
+       2124.0,
+       2016.0,
+       1746.0,
+       1308.0,
+       1088.0
+      ]
+     ],
+     [
+      [
+       17419.0,
+       16188.0,
+       15211.0,
+       14500.0,
+       13856.0,
+       13193.0,
+       12579.0
+      ],
+      [
+       4207.0,
+       3821.0,
+       3398.0,
+       3188.0,
+       2981.0,
+       2725.0,
+       2528.0
+      ],
+      [
+       14422.0,
+       12886.0,
+       11417.0,
+       10235.0,
+       9327.0,
+       8333.0,
+       7351.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       6620.0,
+       5894.0,
+       5537.0,
+       5218.0,
+       4734.0,
+       4480.0,
+       4275.0
+      ],
+      [
+       2884.0,
+       2590.0,
+       2447.0,
+       2306.0,
+       2102.0,
+       1987.0,
+       1912.0
+      ],
+      [
+       15205.0,
+       13541.0,
+       12908.0,
+       12366.0,
+       10496.0,
+       9551.0,
+       8917.0
+      ]
+     ],
+     [
+      [
+       15642.0,
+       14314.0,
+       12833.0,
+       11655.0,
+       10800.0,
+       9760.0,
+       8984.0
+      ],
+      [
+       5701.0,
+       5222.0,
+       4566.0,
+       4086.0,
+       3669.0,
+       3271.0,
+       2970.0
+      ],
+      [
+       36959.0,
+       33585.0,
+       29849.0,
+       26356.0,
+       23882.0,
+       20884.0,
+       19350.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       15993.0,
+       12684.0,
+       10874.0,
+       9430.0,
+       7768.0,
+       6456.0,
+       5830.0
+      ],
+      [
+       6970.0,
+       5488.0,
+       4796.0,
+       4186.0,
+       3515.0,
+       2900.0,
+       2607.0
+      ],
+      [
+       29239.0,
+       23081.0,
+       20081.0,
+       18606.0,
+       17283.0,
+       15542.0,
+       14699.0
+      ]
+     ],
+     [
+      [
+       16712.0,
+       13628.0,
+       11170.0,
+       9487.0,
+       8181.0,
+       7112.0,
+       6299.0
+      ],
+      [
+       6837.0,
+       5553.0,
+       4522.0,
+       3770.0,
+       3287.0,
+       2867.0,
+       2497.0
+      ],
+      [
+       30776.0,
+       25820.0,
+       21887.0,
+       18661.0,
+       16318.0,
+       14329.0,
+       12579.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       38095.0,
+       24109.0,
+       17184.0,
+       12934.0,
+       10103.0,
+       8045.0,
+       6521.0
+      ],
+      [
+       18719.0,
+       11807.0,
+       8423.0,
+       6160.0,
+       4711.0,
+       3615.0,
+       2868.0
+      ],
+      [
+       82944.0,
+       51503.0,
+       37064.0,
+       28494.0,
+       22436.0,
+       17271.0,
+       14489.0
+      ]
+     ],
+     [
+      [
+       25004.0,
+       17612.0,
+       13275.0,
+       10512.0,
+       8588.0,
+       7221.0,
+       6095.0
+      ],
+      [
+       11030.0,
+       7545.0,
+       5609.0,
+       4418.0,
+       3598.0,
+       2966.0,
+       2486.0
+      ],
+      [
+       50296.0,
+       32392.0,
+       22342.0,
+       16762.0,
+       13075.0,
+       10547.0,
+       8787.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       37139.0,
+       19822.0,
+       12853.0,
+       9245.0,
+       7050.0,
+       5646.0,
+       4635.0
+      ],
+      [
+       20340.0,
+       10414.0,
+       6552.0,
+       4557.0,
+       3405.0,
+       2689.0,
+       2190.0
+      ],
+      [
+       151150.0,
+       68754.0,
+       38665.0,
+       25230.0,
+       18749.0,
+       14602.0,
+       11472.0
+      ]
+     ],
+     [
+      [
+       2861.0,
+       1639.0,
+       1113.0,
+       778.0,
+       596.0,
+       481.0,
+       399.0
+      ],
+      [
+       1530.0,
+       830.0,
+       538.0,
+       368.0,
+       271.0,
+       199.0,
+       161.0
+      ],
+      [
+       10454.0,
+       4814.0,
+       2677.0,
+       1761.0,
+       1280.0,
+       991.0,
+       779.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       3572.0,
+       1526.0,
+       883.0,
+       592.0,
+       445.0,
+       353.0,
+       266.0
+      ],
+      [
+       2408.0,
+       924.0,
+       532.0,
+       352.0,
+       251.0,
+       180.0,
+       141.0
+      ],
+      [
+       44566.0,
+       13730.0,
+       6861.0,
+       4300.0,
+       2669.0,
+       1929.0,
+       1452.0
+      ]
+     ],
+     [
+      [
+       201.0,
+       87.0,
+       50.0,
+       35.0,
+       28.0,
+       23.0,
+       18.0
+      ],
+      [
+       154.0,
+       67.0,
+       37.0,
+       24.0,
+       17.0,
+       15.0,
+       13.0
+      ],
+      [
+       2971.0,
+       959.0,
+       501.0,
+       292.0,
+       191.0,
+       142.0,
+       104.0
+      ]
+     ]
+    ]
+   ],
+   "trials": [
+    [
+     [
+      [
+       3143.0,
+       1661.0,
+       1373.0,
+       1275.0,
+       1220.0,
+       1099.0,
+       948.0
+      ],
+      [
+       1338.0,
+       709.0,
+       589.0,
+       568.0,
+       550.0,
+       505.0,
+       403.0
+      ],
+      [
+       4640.0,
+       2694.0,
+       2209.0,
+       2124.0,
+       2015.0,
+       1746.0,
+       1308.0
+      ]
+     ],
+     [
+      [
+       19221.0,
+       17412.0,
+       16180.0,
+       15205.0,
+       14494.0,
+       13852.0,
+       13188.0
+      ],
+      [
+       4901.0,
+       4205.0,
+       3821.0,
+       3397.0,
+       3185.0,
+       2980.0,
+       2724.0
+      ],
+      [
+       16290.0,
+       14351.0,
+       12882.0,
+       11414.0,
+       10228.0,
+       9325.0,
+       8326.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       10181.0,
+       6615.0,
+       5892.0,
+       5536.0,
+       5217.0,
+       4732.0,
+       4479.0
+      ],
+      [
+       4828.0,
+       2883.0,
+       2589.0,
+       2447.0,
+       2305.0,
+       2099.0,
+       1986.0
+      ],
+      [
+       22341.0,
+       15135.0,
+       13526.0,
+       12901.0,
+       12353.0,
+       10472.0,
+       9534.0
+      ]
+     ],
+     [
+      [
+       18033.0,
+       15621.0,
+       14303.0,
+       12827.0,
+       11650.0,
+       10799.0,
+       9755.0
+      ],
+      [
+       6801.0,
+       5698.0,
+       5219.0,
+       4563.0,
+       4082.0,
+       3667.0,
+       3271.0
+      ],
+      [
+       41284.0,
+       36380.0,
+       33420.0,
+       29768.0,
+       26287.0,
+       23850.0,
+       20848.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       26096.0,
+       15984.0,
+       12680.0,
+       10867.0,
+       9428.0,
+       7766.0,
+       6454.0
+      ],
+      [
+       12242.0,
+       6969.0,
+       5487.0,
+       4795.0,
+       4183.0,
+       3515.0,
+       2898.0
+      ],
+      [
+       51767.0,
+       29082.0,
+       23037.0,
+       20040.0,
+       18587.0,
+       17249.0,
+       15484.0
+      ]
+     ],
+     [
+      [
+       21725.0,
+       16680.0,
+       13614.0,
+       11157.0,
+       9484.0,
+       8175.0,
+       7100.0
+      ],
+      [
+       8977.0,
+       6832.0,
+       5541.0,
+       4516.0,
+       3765.0,
+       3285.0,
+       2863.0
+      ],
+      [
+       39055.0,
+       30432.0,
+       25694.0,
+       21826.0,
+       18596.0,
+       16231.0,
+       14295.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       84406.0,
+       38057.0,
+       24084.0,
+       17182.0,
+       12927.0,
+       10097.0,
+       8040.0
+      ],
+      [
+       43407.0,
+       18711.0,
+       11803.0,
+       8419.0,
+       6158.0,
+       4705.0,
+       3614.0
+      ],
+      [
+       188530.0,
+       82501.0,
+       51301.0,
+       36873.0,
+       28388.0,
+       22337.0,
+       17233.0
+      ]
+     ],
+     [
+      [
+       41559.0,
+       24966.0,
+       17586.0,
+       13265.0,
+       10505.0,
+       8581.0,
+       7213.0
+      ],
+      [
+       18657.0,
+       11018.0,
+       7529.0,
+       5604.0,
+       4415.0,
+       3595.0,
+       2963.0
+      ],
+      [
+       89827.0,
+       49120.0,
+       31871.0,
+       22052.0,
+       16599.0,
+       12979.0,
+       10498.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       106658.0,
+       37085.0,
+       19789.0,
+       12839.0,
+       9234.0,
+       7045.0,
+       5641.0
+      ],
+      [
+       62246.0,
+       20315.0,
+       10390.0,
+       6545.0,
+       4551.0,
+       3402.0,
+       2687.0
+      ],
+      [
+       592511.0,
+       147154.0,
+       67555.0,
+       38164.0,
+       24995.0,
+       18597.0,
+       14468.0
+      ]
+     ],
+     [
+      [
+       7242.0,
+       2855.0,
+       1639.0,
+       1109.0,
+       775.0,
+       596.0,
+       480.0
+      ],
+      [
+       4239.0,
+       1523.0,
+       829.0,
+       536.0,
+       367.0,
+       271.0,
+       199.0
+      ],
+      [
+       39310.0,
+       10196.0,
+       4697.0,
+       2628.0,
+       1740.0,
+       1263.0,
+       968.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       16795.0,
+       3535.0,
+       1521.0,
+       881.0,
+       590.0,
+       444.0,
+       353.0
+      ],
+      [
+       12234.0,
+       2388.0,
+       921.0,
+       526.0,
+       351.0,
+       251.0,
+       180.0
+      ],
+      [
+       345291.0,
+       41351.0,
+       13298.0,
+       6708.0,
+       4242.0,
+       2652.0,
+       1916.0
+      ]
+     ],
+     [
+      [
+       823.0,
+       198.0,
+       86.0,
+       50.0,
+       35.0,
+       28.0,
+       23.0
+      ],
+      [
+       643.0,
+       154.0,
+       66.0,
+       35.0,
+       24.0,
+       17.0,
+       14.0
+      ],
+      [
+       20073.0,
+       2781.0,
+       929.0,
+       488.0,
+       288.0,
+       189.0,
+       140.0
+      ]
+     ]
+    ]
+   ],
+   "p": [
+    [
+     [
+      [
+       0.5288,
+       0.8262,
+       0.928,
+       0.9561,
+       0.9002,
+       0.8619,
+       0.8979
+      ],
+      [
+       0.5299,
+       0.8298,
+       0.9628,
+       0.9667,
+       0.9167,
+       0.7968,
+       0.9136
+      ],
+      [
+       0.5812,
+       0.8197,
+       0.9611,
+       0.9487,
+       0.8661,
+       0.7489,
+       0.8313
+      ]
+     ],
+     [
+      [
+       0.9062,
+       0.9297,
+       0.9401,
+       0.9536,
+       0.9559,
+       0.9524,
+       0.9538
+      ],
+      [
+       0.8583,
+       0.9085,
+       0.8891,
+       0.9382,
+       0.9357,
+       0.9142,
+       0.9277
+      ],
+      [
+       0.8853,
+       0.8979,
+       0.8862,
+       0.8966,
+       0.9118,
+       0.8935,
+       0.8828
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.6502,
+       0.8909,
+       0.9396,
+       0.9424,
+       0.9073,
+       0.9466,
+       0.9543
+      ],
+      [
+       0.5973,
+       0.8981,
+       0.9448,
+       0.942,
+       0.9116,
+       0.9462,
+       0.9623
+      ],
+      [
+       0.6806,
+       0.8946,
+       0.9542,
+       0.9585,
+       0.8496,
+       0.912,
+       0.9352
+      ]
+     ],
+     [
+      [
+       0.8674,
+       0.9163,
+       0.8972,
+       0.9086,
+       0.927,
+       0.9037,
+       0.9209
+      ],
+      [
+       0.8382,
+       0.9163,
+       0.8747,
+       0.8953,
+       0.8986,
+       0.8918,
+       0.9077
+      ],
+      [
+       0.8952,
+       0.9231,
+       0.8931,
+       0.8854,
+       0.9085,
+       0.8756,
+       0.9281
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.6128,
+       0.7935,
+       0.8575,
+       0.8677,
+       0.8239,
+       0.8312,
+       0.9032
+      ],
+      [
+       0.5693,
+       0.7874,
+       0.8739,
+       0.8728,
+       0.8401,
+       0.8249,
+       0.8993
+      ],
+      [
+       0.5648,
+       0.7936,
+       0.8717,
+       0.9284,
+       0.9298,
+       0.901,
+       0.9492
+      ]
+     ],
+     [
+      [
+       0.7692,
+       0.817,
+       0.8204,
+       0.8503,
+       0.8625,
+       0.8699,
+       0.8871
+      ],
+      [
+       0.7616,
+       0.8127,
+       0.816,
+       0.8347,
+       0.8728,
+       0.8725,
+       0.8719
+      ],
+      [
+       0.788,
+       0.8484,
+       0.8518,
+       0.855,
+       0.8775,
+       0.8828,
+       0.8799
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.4513,
+       0.6335,
+       0.7135,
+       0.7527,
+       0.7815,
+       0.7967,
+       0.811
+      ],
+      [
+       0.4312,
+       0.631,
+       0.7136,
+       0.7316,
+       0.7649,
+       0.7682,
+       0.7934
+      ],
+      [
+       0.44,
+       0.6243,
+       0.7225,
+       0.7727,
+       0.7903,
+       0.7732,
+       0.8407
+      ]
+     ],
+     [
+      [
+       0.6016,
+       0.7054,
+       0.7548,
+       0.7924,
+       0.8175,
+       0.8414,
+       0.8449
+      ],
+      [
+       0.5912,
+       0.6848,
+       0.7449,
+       0.7883,
+       0.8148,
+       0.8249,
+       0.8388
+      ],
+      [
+       0.5599,
+       0.6594,
+       0.701,
+       0.7601,
+       0.7877,
+       0.8126,
+       0.837
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.3482,
+       0.5345,
+       0.6495,
+       0.72,
+       0.7634,
+       0.8013,
+       0.8215
+      ],
+      [
+       0.3268,
+       0.5126,
+       0.6306,
+       0.6962,
+       0.7481,
+       0.7902,
+       0.8148
+      ],
+      [
+       0.2551,
+       0.4672,
+       0.5723,
+       0.6611,
+       0.7501,
+       0.7851,
+       0.7929
+      ]
+     ],
+     [
+      [
+       0.3951,
+       0.574,
+       0.6789,
+       0.7012,
+       0.7683,
+       0.806,
+       0.8299
+      ],
+      [
+       0.361,
+       0.5449,
+       0.6486,
+       0.6859,
+       0.7371,
+       0.7326,
+       0.806
+      ],
+      [
+       0.2659,
+       0.4722,
+       0.5699,
+       0.67,
+       0.7354,
+       0.7842,
+       0.8041
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.2127,
+       0.4317,
+       0.5804,
+       0.6716,
+       0.7534,
+       0.7937,
+       0.7521
+      ],
+      [
+       0.1969,
+       0.387,
+       0.5775,
+       0.6686,
+       0.7139,
+       0.7154,
+       0.7802
+      ],
+      [
+       0.1291,
+       0.332,
+       0.5159,
+       0.641,
+       0.6291,
+       0.7272,
+       0.7576
+      ]
+     ],
+     [
+      [
+       0.2448,
+       0.44,
+       0.5795,
+       0.6923,
+       0.7838,
+       0.8,
+       0.76
+      ],
+      [
+       0.2403,
+       0.4359,
+       0.5588,
+       0.6757,
+       0.6923,
+       0.8421,
+       0.875
+      ],
+      [
+       0.148,
+       0.345,
+       0.5392,
+       0.598,
+       0.6621,
+       0.7487,
+       0.7394
+      ]
+     ]
+    ]
+   ]
+  },
+  "syslog": {
+   "today": {
+    "tokens_per_slot_step": 2.1256,
+    "rows_per_slot_step": 4.0,
+    "steps": 10328,
+    "model_s": 222.49,
+    "tok_s": 53443,
+    "set": "syslog",
+    "table": "today",
+    "variant": "-",
+    "kf": 0,
+    "fixed_d": 3,
+    "speedup": 1.0
+   },
+   "best": {
+    "od own": {
+     "kf": 2.5,
+     "K_at_776": 1940,
+     "R_at_776": 776,
+     "tok_s": 58264,
+     "speedup": 1.0902,
+     "tokens_per_slot_step": 2.1945,
+     "rows_per_slot_step": 3.5
+    },
+    "od pooled": {
+     "kf": 2.5,
+     "K_at_776": 1940,
+     "R_at_776": 776,
+     "tok_s": 58585,
+     "speedup": 1.0962,
+     "tokens_per_slot_step": 2.2068,
+     "rows_per_slot_step": 3.5
+    },
+    "odr own": {
+     "kf": 2.5,
+     "K_at_776": 1940,
+     "R_at_776": 776,
+     "tok_s": 59059,
+     "speedup": 1.1051,
+     "tokens_per_slot_step": 2.2248,
+     "rows_per_slot_step": 3.5
+    },
+    "odr pooled": {
+     "kf": 2.5,
+     "K_at_776": 1940,
+     "R_at_776": 776,
+     "tok_s": 59749,
+     "speedup": 1.118,
+     "tokens_per_slot_step": 2.251,
+     "rows_per_slot_step": 3.5
+    },
+    "odrc own": {
+     "kf": 2.5,
+     "K_at_776": 1940,
+     "R_at_776": 776,
+     "tok_s": 59400,
+     "speedup": 1.1115,
+     "tokens_per_slot_step": 2.2367,
+     "rows_per_slot_step": 3.5
+    },
+    "odrc pooled": {
+     "kf": 2.5,
+     "K_at_776": 1940,
+     "R_at_776": 776,
+     "tok_s": 59789,
+     "speedup": 1.1187,
+     "tokens_per_slot_step": 2.252,
+     "rows_per_slot_step": 3.5
+    }
+   },
+   "runs": [
+    {
+     "tokens_per_slot_step": 1.56,
+     "rows_per_slot_step": 2.0,
+     "steps": 12120,
+     "model_s": 231.86,
+     "tok_s": 51284,
+     "set": "syslog",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 1,
+     "speedup": 0.9596
+    },
+    {
+     "tokens_per_slot_step": 1.9053,
+     "rows_per_slot_step": 3.0,
+     "steps": 10915,
+     "model_s": 219.33,
+     "tok_s": 54214,
+     "set": "syslog",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 2,
+     "speedup": 1.0144
+    },
+    {
+     "tokens_per_slot_step": 2.1256,
+     "rows_per_slot_step": 4.0,
+     "steps": 10328,
+     "model_s": 222.49,
+     "tok_s": 53443,
+     "set": "syslog",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 3,
+     "speedup": 1.0
+    },
+    {
+     "tokens_per_slot_step": 1.4035,
+     "rows_per_slot_step": 1.5,
+     "steps": 13838,
+     "model_s": 239.3,
+     "tok_s": 49690,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9298
+    },
+    {
+     "tokens_per_slot_step": 1.5729,
+     "rows_per_slot_step": 1.7501,
+     "steps": 12906,
+     "model_s": 222.86,
+     "tok_s": 53356,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 0.9984
+    },
+    {
+     "tokens_per_slot_step": 1.7141,
+     "rows_per_slot_step": 2.0,
+     "steps": 12458,
+     "model_s": 213.22,
+     "tok_s": 55767,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0435
+    },
+    {
+     "tokens_per_slot_step": 1.8255,
+     "rows_per_slot_step": 2.2499,
+     "steps": 12071,
+     "model_s": 208.07,
+     "tok_s": 57147,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0693
+    },
+    {
+     "tokens_per_slot_step": 1.9141,
+     "rows_per_slot_step": 2.5,
+     "steps": 11712,
+     "model_s": 205.71,
+     "tok_s": 57803,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0816
+    },
+    {
+     "tokens_per_slot_step": 1.986,
+     "rows_per_slot_step": 2.75,
+     "steps": 11384,
+     "model_s": 205.12,
+     "tok_s": 57971,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.0847
+    },
+    {
+     "tokens_per_slot_step": 2.0551,
+     "rows_per_slot_step": 3.0,
+     "steps": 11060,
+     "model_s": 204.79,
+     "tok_s": 58062,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.0864
+    },
+    {
+     "tokens_per_slot_step": 2.1945,
+     "rows_per_slot_step": 3.5,
+     "steps": 10466,
+     "model_s": 204.08,
+     "tok_s": 58264,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0902
+    },
+    {
+     "tokens_per_slot_step": 2.3077,
+     "rows_per_slot_step": 4.0,
+     "steps": 9941,
+     "model_s": 205.6,
+     "tok_s": 57835,
+     "set": "syslog",
+     "table": "own",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0822
+    },
+    {
+     "tokens_per_slot_step": 1.4035,
+     "rows_per_slot_step": 1.5,
+     "steps": 13841,
+     "model_s": 239.3,
+     "tok_s": 49689,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9298
+    },
+    {
+     "tokens_per_slot_step": 1.573,
+     "rows_per_slot_step": 1.75,
+     "steps": 12896,
+     "model_s": 222.83,
+     "tok_s": 53363,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 0.9985
+    },
+    {
+     "tokens_per_slot_step": 1.7135,
+     "rows_per_slot_step": 2.0,
+     "steps": 12483,
+     "model_s": 213.33,
+     "tok_s": 55739,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.043
+    },
+    {
+     "tokens_per_slot_step": 1.8247,
+     "rows_per_slot_step": 2.2499,
+     "steps": 12068,
+     "model_s": 208.15,
+     "tok_s": 57125,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0689
+    },
+    {
+     "tokens_per_slot_step": 1.9145,
+     "rows_per_slot_step": 2.5,
+     "steps": 11711,
+     "model_s": 205.67,
+     "tok_s": 57813,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0818
+    },
+    {
+     "tokens_per_slot_step": 1.9927,
+     "rows_per_slot_step": 2.75,
+     "steps": 11348,
+     "model_s": 204.43,
+     "tok_s": 58165,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.0884
+    },
+    {
+     "tokens_per_slot_step": 2.0687,
+     "rows_per_slot_step": 3.0,
+     "steps": 10977,
+     "model_s": 203.43,
+     "tok_s": 58450,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.0937
+    },
+    {
+     "tokens_per_slot_step": 2.2068,
+     "rows_per_slot_step": 3.5,
+     "steps": 10420,
+     "model_s": 202.96,
+     "tok_s": 58585,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0962
+    },
+    {
+     "tokens_per_slot_step": 2.3155,
+     "rows_per_slot_step": 4.0,
+     "steps": 9930,
+     "model_s": 204.94,
+     "tok_s": 58019,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0856
+    },
+    {
+     "tokens_per_slot_step": 1.3848,
+     "rows_per_slot_step": 1.5001,
+     "steps": 13539,
+     "model_s": 241.78,
+     "tok_s": 49180,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9202
+    },
+    {
+     "tokens_per_slot_step": 1.5629,
+     "rows_per_slot_step": 1.7501,
+     "steps": 12834,
+     "model_s": 224.04,
+     "tok_s": 53073,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 0.9931
+    },
+    {
+     "tokens_per_slot_step": 1.7104,
+     "rows_per_slot_step": 2.0,
+     "steps": 12354,
+     "model_s": 213.47,
+     "tok_s": 55701,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0423
+    },
+    {
+     "tokens_per_slot_step": 1.8306,
+     "rows_per_slot_step": 2.25,
+     "steps": 11978,
+     "model_s": 207.41,
+     "tok_s": 57331,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0728
+    },
+    {
+     "tokens_per_slot_step": 1.9293,
+     "rows_per_slot_step": 2.5,
+     "steps": 11591,
+     "model_s": 204.04,
+     "tok_s": 58275,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0904
+    },
+    {
+     "tokens_per_slot_step": 2.0086,
+     "rows_per_slot_step": 2.75,
+     "steps": 11282,
+     "model_s": 202.85,
+     "tok_s": 58617,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.0968
+    },
+    {
+     "tokens_per_slot_step": 2.0861,
+     "rows_per_slot_step": 3.0,
+     "steps": 10947,
+     "model_s": 201.83,
+     "tok_s": 58915,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1024
+    },
+    {
+     "tokens_per_slot_step": 2.2248,
+     "rows_per_slot_step": 3.5,
+     "steps": 10344,
+     "model_s": 201.34,
+     "tok_s": 59059,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.1051
+    },
+    {
+     "tokens_per_slot_step": 2.3382,
+     "rows_per_slot_step": 4.0,
+     "steps": 9812,
+     "model_s": 202.92,
+     "tok_s": 58598,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0965
+    },
+    {
+     "tokens_per_slot_step": 1.3884,
+     "rows_per_slot_step": 1.5,
+     "steps": 14244,
+     "model_s": 242.29,
+     "tok_s": 49076,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9183
+    },
+    {
+     "tokens_per_slot_step": 1.5706,
+     "rows_per_slot_step": 1.75,
+     "steps": 13030,
+     "model_s": 223.34,
+     "tok_s": 53240,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 0.9962
+    },
+    {
+     "tokens_per_slot_step": 1.7172,
+     "rows_per_slot_step": 2.0,
+     "steps": 12308,
+     "model_s": 212.63,
+     "tok_s": 55921,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0464
+    },
+    {
+     "tokens_per_slot_step": 1.8371,
+     "rows_per_slot_step": 2.25,
+     "steps": 11943,
+     "model_s": 206.68,
+     "tok_s": 57531,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0765
+    },
+    {
+     "tokens_per_slot_step": 1.9405,
+     "rows_per_slot_step": 2.5,
+     "steps": 11565,
+     "model_s": 202.94,
+     "tok_s": 58593,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0964
+    },
+    {
+     "tokens_per_slot_step": 2.0303,
+     "rows_per_slot_step": 2.75,
+     "steps": 11223,
+     "model_s": 200.78,
+     "tok_s": 59223,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1082
+    },
+    {
+     "tokens_per_slot_step": 2.1121,
+     "rows_per_slot_step": 3.0,
+     "steps": 10852,
+     "model_s": 199.4,
+     "tok_s": 59631,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1158
+    },
+    {
+     "tokens_per_slot_step": 2.251,
+     "rows_per_slot_step": 3.5,
+     "steps": 10234,
+     "model_s": 199.01,
+     "tok_s": 59749,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.118
+    },
+    {
+     "tokens_per_slot_step": 2.354,
+     "rows_per_slot_step": 4.0,
+     "steps": 9687,
+     "model_s": 201.46,
+     "tok_s": 59022,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.1044
+    },
+    {
+     "tokens_per_slot_step": 1.387,
+     "rows_per_slot_step": 1.5,
+     "steps": 14197,
+     "model_s": 242.45,
+     "tok_s": 49043,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9177
+    },
+    {
+     "tokens_per_slot_step": 1.5606,
+     "rows_per_slot_step": 1.7501,
+     "steps": 13091,
+     "model_s": 224.74,
+     "tok_s": 52908,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 0.99
+    },
+    {
+     "tokens_per_slot_step": 1.7052,
+     "rows_per_slot_step": 2.0,
+     "steps": 12288,
+     "model_s": 213.97,
+     "tok_s": 55571,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0398
+    },
+    {
+     "tokens_per_slot_step": 1.831,
+     "rows_per_slot_step": 2.2499,
+     "steps": 11915,
+     "model_s": 207.27,
+     "tok_s": 57368,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.0734
+    },
+    {
+     "tokens_per_slot_step": 1.9417,
+     "rows_per_slot_step": 2.5,
+     "steps": 11532,
+     "model_s": 202.77,
+     "tok_s": 58641,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.0973
+    },
+    {
+     "tokens_per_slot_step": 2.0242,
+     "rows_per_slot_step": 2.75,
+     "steps": 11199,
+     "model_s": 201.3,
+     "tok_s": 59070,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1053
+    },
+    {
+     "tokens_per_slot_step": 2.099,
+     "rows_per_slot_step": 3.0,
+     "steps": 10855,
+     "model_s": 200.55,
+     "tok_s": 59289,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1094
+    },
+    {
+     "tokens_per_slot_step": 2.2367,
+     "rows_per_slot_step": 3.5,
+     "steps": 10231,
+     "model_s": 200.18,
+     "tok_s": 59400,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.1115
+    },
+    {
+     "tokens_per_slot_step": 2.3425,
+     "rows_per_slot_step": 4.0,
+     "steps": 9762,
+     "model_s": 202.5,
+     "tok_s": 58720,
+     "set": "syslog",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0987
+    },
+    {
+     "tokens_per_slot_step": 1.3814,
+     "rows_per_slot_step": 1.5,
+     "steps": 14198,
+     "model_s": 243.34,
+     "tok_s": 48865,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 0.9143
+    },
+    {
+     "tokens_per_slot_step": 1.5625,
+     "rows_per_slot_step": 1.75,
+     "steps": 12983,
+     "model_s": 224.33,
+     "tok_s": 53006,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 0.9918
+    },
+    {
+     "tokens_per_slot_step": 1.7124,
+     "rows_per_slot_step": 2.0,
+     "steps": 12321,
+     "model_s": 213.2,
+     "tok_s": 55772,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.0436
+    },
+    {
+     "tokens_per_slot_step": 1.8403,
+     "rows_per_slot_step": 2.25,
+     "steps": 11970,
+     "model_s": 206.4,
+     "tok_s": 57610,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.078
+    },
+    {
+     "tokens_per_slot_step": 1.9489,
+     "rows_per_slot_step": 2.5,
+     "steps": 11571,
+     "model_s": 202.15,
+     "tok_s": 58822,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1006
+    },
+    {
+     "tokens_per_slot_step": 2.0371,
+     "rows_per_slot_step": 2.75,
+     "steps": 11205,
+     "model_s": 200.14,
+     "tok_s": 59413,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1117
+    },
+    {
+     "tokens_per_slot_step": 2.1174,
+     "rows_per_slot_step": 3.0,
+     "steps": 10848,
+     "model_s": 198.94,
+     "tok_s": 59770,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1184
+    },
+    {
+     "tokens_per_slot_step": 2.252,
+     "rows_per_slot_step": 3.5,
+     "steps": 10202,
+     "model_s": 198.88,
+     "tok_s": 59789,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.1187
+    },
+    {
+     "tokens_per_slot_step": 2.3542,
+     "rows_per_slot_step": 4.0,
+     "steps": 9689,
+     "model_s": 201.45,
+     "tok_s": 59025,
+     "set": "syslog",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.1044
+    }
+   ],
+   "hits": [
+    [
+     [
+      [
+       15541.0,
+       10871.0,
+       8036.0,
+       7050.0,
+       6492.0,
+       5811.0,
+       5290.0
+      ],
+      [
+       7232.0,
+       4804.0,
+       3484.0,
+       3002.0,
+       2685.0,
+       2442.0,
+       2216.0
+      ],
+      [
+       48274.0,
+       33652.0,
+       21794.0,
+       17715.0,
+       14441.0,
+       11925.0,
+       10142.0
+      ]
+     ],
+     [
+      [
+       55949.0,
+       50529.0,
+       45627.0,
+       41789.0,
+       38566.0,
+       35476.0,
+       33034.0
+      ],
+      [
+       23734.0,
+       21557.0,
+       19415.0,
+       17777.0,
+       16446.0,
+       15069.0,
+       13935.0
+      ],
+      [
+       102382.0,
+       88412.0,
+       76635.0,
+       68160.0,
+       60934.0,
+       55422.0,
+       49984.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       29680.0,
+       23061.0,
+       17407.0,
+       16016.0,
+       14030.0,
+       12496.0,
+       10973.0
+      ],
+      [
+       13692.0,
+       9644.0,
+       7340.0,
+       6629.0,
+       5697.0,
+       5335.0,
+       5028.0
+      ],
+      [
+       171538.0,
+       132439.0,
+       103957.0,
+       91924.0,
+       78203.0,
+       68688.0,
+       59122.0
+      ]
+     ],
+     [
+      [
+       52728.0,
+       48120.0,
+       44547.0,
+       42051.0,
+       39782.0,
+       37676.0,
+       35346.0
+      ],
+      [
+       22197.0,
+       20225.0,
+       18919.0,
+       18006.0,
+       17202.0,
+       16303.0,
+       15199.0
+      ],
+      [
+       264091.0,
+       232940.0,
+       205865.0,
+       183646.0,
+       164069.0,
+       148092.0,
+       132737.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       99744.0,
+       78311.0,
+       67243.0,
+       59946.0,
+       54380.0,
+       48257.0,
+       44207.0
+      ],
+      [
+       43077.0,
+       34483.0,
+       29492.0,
+       26181.0,
+       23431.0,
+       21103.0,
+       19919.0
+      ],
+      [
+       263631.0,
+       198263.0,
+       155662.0,
+       129885.0,
+       112728.0,
+       103276.0,
+       96773.0
+      ]
+     ],
+     [
+      [
+       29050.0,
+       24731.0,
+       20240.0,
+       15680.0,
+       12096.0,
+       10056.0,
+       9230.0
+      ],
+      [
+       12209.0,
+       11062.0,
+       10422.0,
+       9960.0,
+       9486.0,
+       9091.0,
+       8840.0
+      ],
+      [
+       205204.0,
+       174963.0,
+       152787.0,
+       134881.0,
+       121852.0,
+       110100.0,
+       101464.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       45839.0,
+       38635.0,
+       35827.0,
+       34419.0,
+       33432.0,
+       32461.0,
+       31104.0
+      ],
+      [
+       27877.0,
+       22612.0,
+       20604.0,
+       19619.0,
+       18744.0,
+       18189.0,
+       17494.0
+      ],
+      [
+       823375.0,
+       536748.0,
+       452700.0,
+       404091.0,
+       364358.0,
+       335902.0,
+       310423.0
+      ]
+     ],
+     [
+      [
+       2346.0,
+       1979.0,
+       1732.0,
+       1531.0,
+       1385.0,
+       1219.0,
+       1075.0
+      ],
+      [
+       1537.0,
+       1407.0,
+       1309.0,
+       1197.0,
+       1121.0,
+       1086.0,
+       1045.0
+      ],
+      [
+       21674.0,
+       16449.0,
+       14250.0,
+       13123.0,
+       12086.0,
+       10795.0,
+       9573.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       4511.0,
+       3448.0,
+       2989.0,
+       2712.0,
+       2535.0,
+       2389.0,
+       2256.0
+      ],
+      [
+       2827.0,
+       2043.0,
+       1783.0,
+       1619.0,
+       1514.0,
+       1418.0,
+       1335.0
+      ],
+      [
+       77502.0,
+       46582.0,
+       39698.0,
+       35868.0,
+       33083.0,
+       30799.0,
+       28700.0
+      ]
+     ],
+     [
+      [
+       222.0,
+       184.0,
+       165.0,
+       147.0,
+       130.0,
+       119.0,
+       112.0
+      ],
+      [
+       105.0,
+       88.0,
+       79.0,
+       72.0,
+       68.0,
+       64.0,
+       57.0
+      ],
+      [
+       1062.0,
+       694.0,
+       602.0,
+       541.0,
+       509.0,
+       448.0,
+       422.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       742.0,
+       456.0,
+       352.0,
+       298.0,
+       257.0,
+       235.0,
+       210.0
+      ],
+      [
+       408.0,
+       250.0,
+       192.0,
+       159.0,
+       150.0,
+       130.0,
+       119.0
+      ],
+      [
+       6320.0,
+       3631.0,
+       2756.0,
+       2327.0,
+       2090.0,
+       1876.0,
+       1727.0
+      ]
+     ],
+     [
+      [
+       23.0,
+       16.0,
+       11.0,
+       9.0,
+       8.0,
+       8.0,
+       8.0
+      ],
+      [
+       11.0,
+       8.0,
+       6.0,
+       5.0,
+       4.0,
+       4.0,
+       4.0
+      ],
+      [
+       185.0,
+       118.0,
+       101.0,
+       87.0,
+       76.0,
+       71.0,
+       64.0
+      ]
+     ]
+    ]
+   ],
+   "trials": [
+    [
+     [
+      [
+       31414.0,
+       15530.0,
+       10868.0,
+       8031.0,
+       7047.0,
+       6487.0,
+       5811.0
+      ],
+      [
+       15409.0,
+       7231.0,
+       4803.0,
+       3482.0,
+       3001.0,
+       2684.0,
+       2441.0
+      ],
+      [
+       82442.0,
+       48161.0,
+       33588.0,
+       21728.0,
+       17691.0,
+       14422.0,
+       11910.0
+      ]
+     ],
+     [
+      [
+       64517.0,
+       55921.0,
+       50495.0,
+       45609.0,
+       41768.0,
+       38550.0,
+       35466.0
+      ],
+      [
+       27110.0,
+       23723.0,
+       21551.0,
+       19408.0,
+       17765.0,
+       16443.0,
+       15063.0
+      ],
+      [
+       119435.0,
+       101891.0,
+       87863.0,
+       76352.0,
+       67995.0,
+       60775.0,
+       55235.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       50743.0,
+       29658.0,
+       23041.0,
+       17396.0,
+       16010.0,
+       14026.0,
+       12490.0
+      ],
+      [
+       25856.0,
+       13680.0,
+       9640.0,
+       7336.0,
+       6628.0,
+       5694.0,
+       5332.0
+      ],
+      [
+       254062.0,
+       170387.0,
+       131642.0,
+       103007.0,
+       91591.0,
+       77792.0,
+       68356.0
+      ]
+     ],
+     [
+      [
+       60543.0,
+       52691.0,
+       48088.0,
+       44518.0,
+       42024.0,
+       39760.0,
+       37658.0
+      ],
+      [
+       25419.0,
+       22181.0,
+       20210.0,
+       18905.0,
+       17998.0,
+       17192.0,
+       16294.0
+      ],
+      [
+       301383.0,
+       260831.0,
+       229357.0,
+       203017.0,
+       181077.0,
+       162101.0,
+       146351.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       149513.0,
+       99636.0,
+       78261.0,
+       67200.0,
+       59918.0,
+       54350.0,
+       48230.0
+      ],
+      [
+       62959.0,
+       43057.0,
+       34463.0,
+       29472.0,
+       26169.0,
+       23418.0,
+       21095.0
+      ],
+      [
+       405715.0,
+       259101.0,
+       196470.0,
+       154397.0,
+       129148.0,
+       112049.0,
+       102940.0
+      ]
+     ],
+     [
+      [
+       34613.0,
+       29007.0,
+       24702.0,
+       20218.0,
+       15663.0,
+       12081.0,
+       10045.0
+      ],
+      [
+       14309.0,
+       12200.0,
+       11053.0,
+       10415.0,
+       9953.0,
+       9479.0,
+       9082.0
+      ],
+      [
+       238756.0,
+       193010.0,
+       167436.0,
+       147446.0,
+       130920.0,
+       118471.0,
+       107479.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       119968.0,
+       45713.0,
+       38568.0,
+       35767.0,
+       34382.0,
+       33401.0,
+       32448.0
+      ],
+      [
+       83137.0,
+       27816.0,
+       22570.0,
+       20588.0,
+       19603.0,
+       18736.0,
+       18179.0
+      ],
+      [
+       2980871.0,
+       757817.0,
+       514075.0,
+       440344.0,
+       395318.0,
+       356929.0,
+       329617.0
+      ]
+     ],
+     [
+      [
+       3203.0,
+       2326.0,
+       1970.0,
+       1730.0,
+       1525.0,
+       1383.0,
+       1217.0
+      ],
+      [
+       2086.0,
+       1531.0,
+       1401.0,
+       1303.0,
+       1195.0,
+       1121.0,
+       1086.0
+      ],
+      [
+       48366.0,
+       19862.0,
+       15688.0,
+       13890.0,
+       12900.0,
+       11790.0,
+       10539.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       13262.0,
+       4471.0,
+       3430.0,
+       2981.0,
+       2704.0,
+       2528.0,
+       2382.0
+      ],
+      [
+       9651.0,
+       2798.0,
+       2026.0,
+       1777.0,
+       1613.0,
+       1513.0,
+       1410.0
+      ],
+      [
+       421656.0,
+       66601.0,
+       44265.0,
+       38185.0,
+       34657.0,
+       32256.0,
+       30337.0
+      ]
+     ],
+     [
+      [
+       357.0,
+       219.0,
+       183.0,
+       164.0,
+       147.0,
+       130.0,
+       119.0
+      ],
+      [
+       202.0,
+       104.0,
+       87.0,
+       77.0,
+       72.0,
+       68.0,
+       62.0
+      ],
+      [
+       3960.0,
+       904.0,
+       663.0,
+       579.0,
+       525.0,
+       493.0,
+       439.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       3391.0,
+       721.0,
+       449.0,
+       348.0,
+       296.0,
+       256.0,
+       231.0
+      ],
+      [
+       2333.0,
+       401.0,
+       247.0,
+       187.0,
+       158.0,
+       149.0,
+       128.0
+      ],
+      [
+       44611.0,
+       5493.0,
+       3417.0,
+       2624.0,
+       2247.0,
+       2002.0,
+       1803.0
+      ]
+     ],
+     [
+      [
+       62.0,
+       23.0,
+       16.0,
+       11.0,
+       9.0,
+       8.0,
+       8.0
+      ],
+      [
+       40.0,
+       11.0,
+       8.0,
+       6.0,
+       5.0,
+       4.0,
+       4.0
+      ],
+      [
+       722.0,
+       171.0,
+       112.0,
+       98.0,
+       85.0,
+       73.0,
+       68.0
+      ]
+     ]
+    ]
+   ],
+   "p": [
+    [
+     [
+      [
+       0.4947,
+       0.7,
+       0.7394,
+       0.8778,
+       0.9211,
+       0.8957,
+       0.9102
+      ],
+      [
+       0.4693,
+       0.6643,
+       0.7253,
+       0.8619,
+       0.8944,
+       0.9095,
+       0.9075
+      ],
+      [
+       0.5855,
+       0.6987,
+       0.6489,
+       0.8153,
+       0.8163,
+       0.8268,
+       0.8515
+      ]
+     ],
+     [
+      [
+       0.8672,
+       0.9036,
+       0.9036,
+       0.9162,
+       0.9233,
+       0.9202,
+       0.9314
+      ],
+      [
+       0.8754,
+       0.9087,
+       0.9008,
+       0.9159,
+       0.9257,
+       0.9164,
+       0.9251
+      ],
+      [
+       0.8572,
+       0.8677,
+       0.8722,
+       0.8927,
+       0.8961,
+       0.9119,
+       0.9049
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.5849,
+       0.7775,
+       0.7555,
+       0.9206,
+       0.8763,
+       0.8909,
+       0.8785
+      ],
+      [
+       0.5295,
+       0.7049,
+       0.7614,
+       0.9035,
+       0.8594,
+       0.9368,
+       0.9428
+      ],
+      [
+       0.6752,
+       0.7773,
+       0.7897,
+       0.8924,
+       0.8538,
+       0.883,
+       0.8649
+      ]
+     ],
+     [
+      [
+       0.8709,
+       0.9132,
+       0.9263,
+       0.9446,
+       0.9466,
+       0.9476,
+       0.9386
+      ],
+      [
+       0.8732,
+       0.9118,
+       0.9361,
+       0.9524,
+       0.9557,
+       0.9482,
+       0.9327
+      ],
+      [
+       0.8763,
+       0.8931,
+       0.8976,
+       0.9046,
+       0.9061,
+       0.9136,
+       0.907
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.6671,
+       0.786,
+       0.8592,
+       0.892,
+       0.9076,
+       0.8879,
+       0.9166
+      ],
+      [
+       0.6842,
+       0.8009,
+       0.8557,
+       0.8883,
+       0.8953,
+       0.9011,
+       0.9442
+      ],
+      [
+       0.6498,
+       0.7652,
+       0.7923,
+       0.8412,
+       0.8729,
+       0.9217,
+       0.9401
+      ]
+     ],
+     [
+      [
+       0.8393,
+       0.8526,
+       0.8193,
+       0.7755,
+       0.7722,
+       0.8323,
+       0.9188
+      ],
+      [
+       0.8532,
+       0.9067,
+       0.9428,
+       0.9562,
+       0.953,
+       0.959,
+       0.9732
+      ],
+      [
+       0.8595,
+       0.9065,
+       0.9125,
+       0.9148,
+       0.9307,
+       0.9293,
+       0.944
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.3821,
+       0.8451,
+       0.9289,
+       0.9623,
+       0.9723,
+       0.9718,
+       0.9586
+      ],
+      [
+       0.3353,
+       0.8129,
+       0.9129,
+       0.9529,
+       0.9561,
+       0.9708,
+       0.9623
+      ],
+      [
+       0.2762,
+       0.7083,
+       0.8806,
+       0.9177,
+       0.9217,
+       0.9411,
+       0.9418
+      ]
+     ],
+     [
+      [
+       0.7323,
+       0.8505,
+       0.8788,
+       0.8845,
+       0.9077,
+       0.8809,
+       0.8827
+      ],
+      [
+       0.7366,
+       0.9185,
+       0.9337,
+       0.918,
+       0.9373,
+       0.9679,
+       0.9614
+      ],
+      [
+       0.4481,
+       0.8281,
+       0.9083,
+       0.9447,
+       0.9368,
+       0.9155,
+       0.9083
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.3402,
+       0.7711,
+       0.8712,
+       0.9095,
+       0.9372,
+       0.9447,
+       0.9467
+      ],
+      [
+       0.293,
+       0.73,
+       0.8797,
+       0.9106,
+       0.9381,
+       0.9366,
+       0.9462
+      ],
+      [
+       0.1838,
+       0.6994,
+       0.8968,
+       0.9393,
+       0.9546,
+       0.9548,
+       0.946
+      ]
+     ],
+     [
+      [
+       0.6212,
+       0.8371,
+       0.8973,
+       0.8916,
+       0.8792,
+       0.9091,
+       0.9339
+      ],
+      [
+       0.5196,
+       0.8396,
+       0.8989,
+       0.9241,
+       0.9324,
+       0.9286,
+       0.9062
+      ],
+      [
+       0.2683,
+       0.7671,
+       0.9068,
+       0.9329,
+       0.9677,
+       0.9071,
+       0.9592
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.219,
+       0.6321,
+       0.7827,
+       0.8543,
+       0.8658,
+       0.9147,
+       0.9056
+      ],
+      [
+       0.1752,
+       0.6228,
+       0.7751,
+       0.8466,
+       0.9438,
+       0.8675,
+       0.9231
+      ],
+      [
+       0.1417,
+       0.661,
+       0.8064,
+       0.8865,
+       0.9297,
+       0.9366,
+       0.9573
+      ]
+     ],
+     [
+      [
+       0.375,
+       0.68,
+       0.6667,
+       0.7692,
+       0.8182,
+       0.9,
+       0.9
+      ],
+      [
+       0.2857,
+       0.6923,
+       0.7,
+       0.75,
+       0.7143,
+       0.8333,
+       0.8333
+      ],
+      [
+       0.2569,
+       0.6879,
+       0.8947,
+       0.88,
+       0.8851,
+       0.96,
+       0.9286
+      ]
+     ]
+    ]
+   ]
+  },
+  "enwik8": {
+   "today": {
+    "tokens_per_slot_step": 1.3416,
+    "rows_per_slot_step": 4.0,
+    "steps": 12756,
+    "model_s": 274.78,
+    "tok_s": 33731,
+    "set": "enwik8",
+    "table": "today",
+    "variant": "-",
+    "kf": 0,
+    "fixed_d": 3,
+    "speedup": 1.0
+   },
+   "best": {
+    "od own": {
+     "kf": 0.75,
+     "K_at_776": 582,
+     "R_at_776": 776,
+     "tok_s": 40896,
+     "speedup": 1.2124,
+     "tokens_per_slot_step": 1.2159,
+     "rows_per_slot_step": 1.75
+    },
+    "od pooled": {
+     "kf": 0.5,
+     "K_at_776": 388,
+     "R_at_776": 776,
+     "tok_s": 40591,
+     "speedup": 1.2034,
+     "tokens_per_slot_step": 1.1603,
+     "rows_per_slot_step": 1.5
+    },
+    "odr own": {
+     "kf": 0.5,
+     "K_at_776": 388,
+     "R_at_776": 776,
+     "tok_s": 40928,
+     "speedup": 1.2134,
+     "tokens_per_slot_step": 1.1701,
+     "rows_per_slot_step": 1.5
+    },
+    "odr pooled": {
+     "kf": 0.5,
+     "K_at_776": 388,
+     "R_at_776": 776,
+     "tok_s": 40648,
+     "speedup": 1.2051,
+     "tokens_per_slot_step": 1.1621,
+     "rows_per_slot_step": 1.5
+    },
+    "odrc own": {
+     "kf": 0.5,
+     "K_at_776": 388,
+     "R_at_776": 776,
+     "tok_s": 41091,
+     "speedup": 1.2182,
+     "tokens_per_slot_step": 1.1747,
+     "rows_per_slot_step": 1.5
+    },
+    "odrc pooled": {
+     "kf": 0.5,
+     "K_at_776": 388,
+     "R_at_776": 776,
+     "tok_s": 40811,
+     "speedup": 1.2099,
+     "tokens_per_slot_step": 1.1666,
+     "rows_per_slot_step": 1.5
+    }
+   },
+   "runs": [
+    {
+     "tokens_per_slot_step": 1.231,
+     "rows_per_slot_step": 2.0,
+     "steps": 13640,
+     "model_s": 231.62,
+     "tok_s": 40017,
+     "set": "enwik8",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 1,
+     "speedup": 1.1864
+    },
+    {
+     "tokens_per_slot_step": 1.3085,
+     "rows_per_slot_step": 3.0,
+     "steps": 13002,
+     "model_s": 249.88,
+     "tok_s": 37093,
+     "set": "enwik8",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 2,
+     "speedup": 1.0997
+    },
+    {
+     "tokens_per_slot_step": 1.3416,
+     "rows_per_slot_step": 4.0,
+     "steps": 12756,
+     "model_s": 274.78,
+     "tok_s": 33731,
+     "set": "enwik8",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 3,
+     "speedup": 1.0
+    },
+    {
+     "tokens_per_slot_step": 1.1687,
+     "rows_per_slot_step": 1.5,
+     "steps": 14716,
+     "model_s": 226.73,
+     "tok_s": 40880,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.2119
+    },
+    {
+     "tokens_per_slot_step": 1.2159,
+     "rows_per_slot_step": 1.75,
+     "steps": 14254,
+     "model_s": 226.65,
+     "tok_s": 40896,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.2124
+    },
+    {
+     "tokens_per_slot_step": 1.2569,
+     "rows_per_slot_step": 2.0,
+     "steps": 13622,
+     "model_s": 227.25,
+     "tok_s": 40787,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.2092
+    },
+    {
+     "tokens_per_slot_step": 1.2841,
+     "rows_per_slot_step": 2.25,
+     "steps": 13363,
+     "model_s": 230.56,
+     "tok_s": 40201,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1918
+    },
+    {
+     "tokens_per_slot_step": 1.3067,
+     "rows_per_slot_step": 2.5001,
+     "steps": 13177,
+     "model_s": 234.59,
+     "tok_s": 39511,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1714
+    },
+    {
+     "tokens_per_slot_step": 1.3212,
+     "rows_per_slot_step": 2.75,
+     "steps": 13017,
+     "model_s": 239.86,
+     "tok_s": 38644,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1457
+    },
+    {
+     "tokens_per_slot_step": 1.3338,
+     "rows_per_slot_step": 3.0,
+     "steps": 12896,
+     "model_s": 245.37,
+     "tok_s": 37775,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1199
+    },
+    {
+     "tokens_per_slot_step": 1.3488,
+     "rows_per_slot_step": 3.5,
+     "steps": 12752,
+     "model_s": 258.02,
+     "tok_s": 35923,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.065
+    },
+    {
+     "tokens_per_slot_step": 1.359,
+     "rows_per_slot_step": 4.0,
+     "steps": 12690,
+     "model_s": 271.42,
+     "tok_s": 34150,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0124
+    },
+    {
+     "tokens_per_slot_step": 1.1603,
+     "rows_per_slot_step": 1.5,
+     "steps": 14805,
+     "model_s": 228.35,
+     "tok_s": 40591,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.2034
+    },
+    {
+     "tokens_per_slot_step": 1.204,
+     "rows_per_slot_step": 1.75,
+     "steps": 14382,
+     "model_s": 228.86,
+     "tok_s": 40500,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.2007
+    },
+    {
+     "tokens_per_slot_step": 1.2491,
+     "rows_per_slot_step": 2.0,
+     "steps": 14039,
+     "model_s": 229.17,
+     "tok_s": 40445,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.199
+    },
+    {
+     "tokens_per_slot_step": 1.2803,
+     "rows_per_slot_step": 2.25,
+     "steps": 13390,
+     "model_s": 231.22,
+     "tok_s": 40086,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1884
+    },
+    {
+     "tokens_per_slot_step": 1.2926,
+     "rows_per_slot_step": 2.5,
+     "steps": 13292,
+     "model_s": 237.1,
+     "tok_s": 39092,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1589
+    },
+    {
+     "tokens_per_slot_step": 1.3005,
+     "rows_per_slot_step": 2.75,
+     "steps": 13249,
+     "model_s": 243.7,
+     "tok_s": 38034,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1276
+    },
+    {
+     "tokens_per_slot_step": 1.3132,
+     "rows_per_slot_step": 3.0,
+     "steps": 13149,
+     "model_s": 249.3,
+     "tok_s": 37180,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1023
+    },
+    {
+     "tokens_per_slot_step": 1.3437,
+     "rows_per_slot_step": 3.5,
+     "steps": 12823,
+     "model_s": 259.05,
+     "tok_s": 35781,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0608
+    },
+    {
+     "tokens_per_slot_step": 1.3583,
+     "rows_per_slot_step": 4.0,
+     "steps": 12694,
+     "model_s": 271.56,
+     "tok_s": 34131,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0119
+    },
+    {
+     "tokens_per_slot_step": 1.1701,
+     "rows_per_slot_step": 1.5,
+     "steps": 14705,
+     "model_s": 226.47,
+     "tok_s": 40928,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.2134
+    },
+    {
+     "tokens_per_slot_step": 1.2162,
+     "rows_per_slot_step": 1.75,
+     "steps": 14218,
+     "model_s": 226.54,
+     "tok_s": 40915,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.213
+    },
+    {
+     "tokens_per_slot_step": 1.2588,
+     "rows_per_slot_step": 2.0,
+     "steps": 13716,
+     "model_s": 227.09,
+     "tok_s": 40816,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.21
+    },
+    {
+     "tokens_per_slot_step": 1.2859,
+     "rows_per_slot_step": 2.25,
+     "steps": 13339,
+     "model_s": 230.22,
+     "tok_s": 40260,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1936
+    },
+    {
+     "tokens_per_slot_step": 1.3073,
+     "rows_per_slot_step": 2.5,
+     "steps": 13151,
+     "model_s": 234.44,
+     "tok_s": 39536,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1721
+    },
+    {
+     "tokens_per_slot_step": 1.3224,
+     "rows_per_slot_step": 2.75,
+     "steps": 13002,
+     "model_s": 239.63,
+     "tok_s": 38681,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1467
+    },
+    {
+     "tokens_per_slot_step": 1.3357,
+     "rows_per_slot_step": 3.0,
+     "steps": 12854,
+     "model_s": 244.98,
+     "tok_s": 37836,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1217
+    },
+    {
+     "tokens_per_slot_step": 1.3501,
+     "rows_per_slot_step": 3.5,
+     "steps": 12733,
+     "model_s": 257.77,
+     "tok_s": 35958,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.066
+    },
+    {
+     "tokens_per_slot_step": 1.36,
+     "rows_per_slot_step": 4.0,
+     "steps": 12674,
+     "model_s": 271.21,
+     "tok_s": 34176,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0132
+    },
+    {
+     "tokens_per_slot_step": 1.1621,
+     "rows_per_slot_step": 1.5,
+     "steps": 14804,
+     "model_s": 228.03,
+     "tok_s": 40648,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.2051
+    },
+    {
+     "tokens_per_slot_step": 1.2046,
+     "rows_per_slot_step": 1.75,
+     "steps": 14291,
+     "model_s": 228.62,
+     "tok_s": 40542,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.2019
+    },
+    {
+     "tokens_per_slot_step": 1.2472,
+     "rows_per_slot_step": 2.0,
+     "steps": 14023,
+     "model_s": 229.47,
+     "tok_s": 40392,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1975
+    },
+    {
+     "tokens_per_slot_step": 1.2794,
+     "rows_per_slot_step": 2.25,
+     "steps": 13423,
+     "model_s": 231.42,
+     "tok_s": 40051,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1874
+    },
+    {
+     "tokens_per_slot_step": 1.2929,
+     "rows_per_slot_step": 2.5,
+     "steps": 13301,
+     "model_s": 237.07,
+     "tok_s": 39097,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1591
+    },
+    {
+     "tokens_per_slot_step": 1.3017,
+     "rows_per_slot_step": 2.75,
+     "steps": 13223,
+     "model_s": 243.46,
+     "tok_s": 38071,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1287
+    },
+    {
+     "tokens_per_slot_step": 1.3136,
+     "rows_per_slot_step": 3.0,
+     "steps": 13131,
+     "model_s": 249.2,
+     "tok_s": 37195,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1027
+    },
+    {
+     "tokens_per_slot_step": 1.3439,
+     "rows_per_slot_step": 3.5,
+     "steps": 12818,
+     "model_s": 258.99,
+     "tok_s": 35788,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.061
+    },
+    {
+     "tokens_per_slot_step": 1.3584,
+     "rows_per_slot_step": 4.0,
+     "steps": 12694,
+     "model_s": 271.54,
+     "tok_s": 34134,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0119
+    },
+    {
+     "tokens_per_slot_step": 1.1747,
+     "rows_per_slot_step": 1.5,
+     "steps": 14632,
+     "model_s": 225.57,
+     "tok_s": 41091,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.2182
+    },
+    {
+     "tokens_per_slot_step": 1.219,
+     "rows_per_slot_step": 1.75,
+     "steps": 14147,
+     "model_s": 225.95,
+     "tok_s": 41021,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.2161
+    },
+    {
+     "tokens_per_slot_step": 1.26,
+     "rows_per_slot_step": 2.0,
+     "steps": 13641,
+     "model_s": 226.76,
+     "tok_s": 40874,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.2118
+    },
+    {
+     "tokens_per_slot_step": 1.2863,
+     "rows_per_slot_step": 2.25,
+     "steps": 13349,
+     "model_s": 230.19,
+     "tok_s": 40266,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1937
+    },
+    {
+     "tokens_per_slot_step": 1.3075,
+     "rows_per_slot_step": 2.5001,
+     "steps": 13146,
+     "model_s": 234.4,
+     "tok_s": 39542,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1723
+    },
+    {
+     "tokens_per_slot_step": 1.3229,
+     "rows_per_slot_step": 2.75,
+     "steps": 12996,
+     "model_s": 239.54,
+     "tok_s": 38694,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1471
+    },
+    {
+     "tokens_per_slot_step": 1.3353,
+     "rows_per_slot_step": 3.0,
+     "steps": 12877,
+     "model_s": 245.09,
+     "tok_s": 37818,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1212
+    },
+    {
+     "tokens_per_slot_step": 1.3507,
+     "rows_per_slot_step": 3.5,
+     "steps": 12727,
+     "model_s": 257.65,
+     "tok_s": 35975,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0665
+    },
+    {
+     "tokens_per_slot_step": 1.3598,
+     "rows_per_slot_step": 4.0,
+     "steps": 12683,
+     "model_s": 271.26,
+     "tok_s": 34170,
+     "set": "enwik8",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.013
+    },
+    {
+     "tokens_per_slot_step": 1.1666,
+     "rows_per_slot_step": 1.5,
+     "steps": 14728,
+     "model_s": 227.12,
+     "tok_s": 40811,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.2099
+    },
+    {
+     "tokens_per_slot_step": 1.2072,
+     "rows_per_slot_step": 1.75,
+     "steps": 14286,
+     "model_s": 228.16,
+     "tok_s": 40624,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.2044
+    },
+    {
+     "tokens_per_slot_step": 1.2476,
+     "rows_per_slot_step": 2.0,
+     "steps": 13801,
+     "model_s": 229.07,
+     "tok_s": 40463,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1996
+    },
+    {
+     "tokens_per_slot_step": 1.28,
+     "rows_per_slot_step": 2.25,
+     "steps": 13450,
+     "model_s": 231.38,
+     "tok_s": 40060,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1876
+    },
+    {
+     "tokens_per_slot_step": 1.294,
+     "rows_per_slot_step": 2.5001,
+     "steps": 13289,
+     "model_s": 236.87,
+     "tok_s": 39130,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1601
+    },
+    {
+     "tokens_per_slot_step": 1.3033,
+     "rows_per_slot_step": 2.75,
+     "steps": 13209,
+     "model_s": 243.17,
+     "tok_s": 38117,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.13
+    },
+    {
+     "tokens_per_slot_step": 1.3141,
+     "rows_per_slot_step": 3.0,
+     "steps": 13117,
+     "model_s": 249.08,
+     "tok_s": 37212,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1032
+    },
+    {
+     "tokens_per_slot_step": 1.3438,
+     "rows_per_slot_step": 3.4999,
+     "steps": 12824,
+     "model_s": 259.02,
+     "tok_s": 35784,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0609
+    },
+    {
+     "tokens_per_slot_step": 1.3583,
+     "rows_per_slot_step": 4.0,
+     "steps": 12693,
+     "model_s": 271.55,
+     "tok_s": 34133,
+     "set": "enwik8",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0119
+    }
+   ],
+   "hits": [
+    [
+     [
+      [
+       338.0,
+       283.0,
+       249.0,
+       226.0,
+       209.0,
+       188.0,
+       173.0
+      ],
+      [
+       112.0,
+       89.0,
+       78.0,
+       71.0,
+       65.0,
+       56.0,
+       50.0
+      ],
+      [
+       247.0,
+       183.0,
+       148.0,
+       124.0,
+       115.0,
+       109.0,
+       103.0
+      ]
+     ],
+     [
+      [
+       3069.0,
+       2835.0,
+       2619.0,
+       2392.0,
+       2185.0,
+       2013.0,
+       1864.0
+      ],
+      [
+       822.0,
+       765.0,
+       693.0,
+       644.0,
+       583.0,
+       540.0,
+       494.0
+      ],
+      [
+       1784.0,
+       1608.0,
+       1399.0,
+       1251.0,
+       1126.0,
+       1007.0,
+       878.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       3948.0,
+       2405.0,
+       1604.0,
+       1395.0,
+       1205.0,
+       1038.0,
+       928.0
+      ],
+      [
+       1673.0,
+       937.0,
+       582.0,
+       505.0,
+       414.0,
+       331.0,
+       277.0
+      ],
+      [
+       6810.0,
+       3604.0,
+       1593.0,
+       1243.0,
+       929.0,
+       699.0,
+       582.0
+      ]
+     ],
+     [
+      [
+       7889.0,
+       6797.0,
+       5933.0,
+       5219.0,
+       4628.0,
+       4134.0,
+       3701.0
+      ],
+      [
+       2586.0,
+       2215.0,
+       1928.0,
+       1664.0,
+       1471.0,
+       1300.0,
+       1149.0
+      ],
+      [
+       7669.0,
+       6472.0,
+       5597.0,
+       4922.0,
+       4266.0,
+       3822.0,
+       3460.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       15320.0,
+       10752.0,
+       7926.0,
+       5933.0,
+       4848.0,
+       3583.0,
+       2848.0
+      ],
+      [
+       5918.0,
+       4221.0,
+       3084.0,
+       2356.0,
+       1937.0,
+       1426.0,
+       1092.0
+      ],
+      [
+       23126.0,
+       14925.0,
+       9737.0,
+       7416.0,
+       5869.0,
+       3899.0,
+       2987.0
+      ]
+     ],
+     [
+      [
+       15000.0,
+       11617.0,
+       9302.0,
+       7793.0,
+       6609.0,
+       5427.0,
+       4437.0
+      ],
+      [
+       6189.0,
+       4819.0,
+       3915.0,
+       3309.0,
+       2850.0,
+       2278.0,
+       1800.0
+      ],
+      [
+       28750.0,
+       23692.0,
+       20265.0,
+       16643.0,
+       14106.0,
+       11834.0,
+       8761.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       76532.0,
+       40536.0,
+       24320.0,
+       16208.0,
+       11608.0,
+       8730.0,
+       6781.0
+      ],
+      [
+       31666.0,
+       16972.0,
+       10004.0,
+       6723.0,
+       4985.0,
+       3852.0,
+       3076.0
+      ],
+      [
+       128507.0,
+       68598.0,
+       41245.0,
+       28928.0,
+       21920.0,
+       17426.0,
+       14554.0
+      ]
+     ],
+     [
+      [
+       26281.0,
+       15554.0,
+       10277.0,
+       7227.0,
+       5243.0,
+       3994.0,
+       3170.0
+      ],
+      [
+       11726.0,
+       6906.0,
+       4510.0,
+       3202.0,
+       2271.0,
+       1720.0,
+       1319.0
+      ],
+      [
+       75633.0,
+       46568.0,
+       31499.0,
+       22384.0,
+       17590.0,
+       14218.0,
+       11598.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       103984.0,
+       38111.0,
+       18411.0,
+       10954.0,
+       7346.0,
+       5223.0,
+       3615.0
+      ],
+      [
+       55912.0,
+       20007.0,
+       9607.0,
+       5656.0,
+       3673.0,
+       2555.0,
+       1736.0
+      ],
+      [
+       468870.0,
+       164293.0,
+       79208.0,
+       46054.0,
+       31760.0,
+       21544.0,
+       15990.0
+      ]
+     ],
+     [
+      [
+       7102.0,
+       3140.0,
+       1719.0,
+       1119.0,
+       765.0,
+       546.0,
+       388.0
+      ],
+      [
+       3892.0,
+       1648.0,
+       890.0,
+       553.0,
+       376.0,
+       270.0,
+       185.0
+      ],
+      [
+       48441.0,
+       17848.0,
+       8958.0,
+       5158.0,
+       3522.0,
+       2699.0,
+       2048.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       5948.0,
+       1787.0,
+       713.0,
+       416.0,
+       275.0,
+       205.0,
+       167.0
+      ],
+      [
+       4870.0,
+       1470.0,
+       564.0,
+       325.0,
+       227.0,
+       169.0,
+       125.0
+      ],
+      [
+       166367.0,
+       38512.0,
+       14375.0,
+       7220.0,
+       4400.0,
+       2890.0,
+       2103.0
+      ]
+     ],
+     [
+      [
+       272.0,
+       70.0,
+       28.0,
+       18.0,
+       12.0,
+       11.0,
+       7.0
+      ],
+      [
+       215.0,
+       69.0,
+       29.0,
+       13.0,
+       6.0,
+       1.0,
+       1.0
+      ],
+      [
+       8083.0,
+       1943.0,
+       740.0,
+       377.0,
+       218.0,
+       137.0,
+       103.0
+      ]
+     ]
+    ]
+   ],
+   "trials": [
+    [
+     [
+      [
+       527.0,
+       338.0,
+       283.0,
+       249.0,
+       226.0,
+       209.0,
+       188.0
+      ],
+      [
+       169.0,
+       112.0,
+       89.0,
+       78.0,
+       71.0,
+       65.0,
+       56.0
+      ],
+      [
+       382.0,
+       246.0,
+       183.0,
+       148.0,
+       123.0,
+       115.0,
+       109.0
+      ]
+     ],
+     [
+      [
+       3336.0,
+       3067.0,
+       2834.0,
+       2617.0,
+       2391.0,
+       2183.0,
+       2013.0
+      ],
+      [
+       912.0,
+       821.0,
+       764.0,
+       693.0,
+       642.0,
+       583.0,
+       540.0
+      ],
+      [
+       1962.0,
+       1783.0,
+       1608.0,
+       1399.0,
+       1247.0,
+       1123.0,
+       1006.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       8132.0,
+       3948.0,
+       2405.0,
+       1604.0,
+       1395.0,
+       1204.0,
+       1038.0
+      ],
+      [
+       3356.0,
+       1673.0,
+       937.0,
+       582.0,
+       505.0,
+       414.0,
+       331.0
+      ],
+      [
+       14566.0,
+       6799.0,
+       3599.0,
+       1584.0,
+       1235.0,
+       926.0,
+       699.0
+      ]
+     ],
+     [
+      [
+       9990.0,
+       7888.0,
+       6796.0,
+       5928.0,
+       5218.0,
+       4627.0,
+       4129.0
+      ],
+      [
+       3449.0,
+       2585.0,
+       2214.0,
+       1925.0,
+       1664.0,
+       1469.0,
+       1298.0
+      ],
+      [
+       11380.0,
+       7650.0,
+       6456.0,
+       5569.0,
+       4872.0,
+       4263.0,
+       3819.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       31832.0,
+       15312.0,
+       10749.0,
+       7924.0,
+       5932.0,
+       4845.0,
+       3579.0
+      ],
+      [
+       12145.0,
+       5916.0,
+       4217.0,
+       3080.0,
+       2356.0,
+       1937.0,
+       1426.0
+      ],
+      [
+       50426.0,
+       23033.0,
+       14833.0,
+       9662.0,
+       7391.0,
+       5854.0,
+       3887.0
+      ]
+     ],
+     [
+      [
+       21436.0,
+       14985.0,
+       11607.0,
+       9295.0,
+       7788.0,
+       6607.0,
+       5424.0
+      ],
+      [
+       8624.0,
+       6187.0,
+       4814.0,
+       3911.0,
+       3306.0,
+       2848.0,
+       2277.0
+      ],
+      [
+       37452.0,
+       28512.0,
+       23488.0,
+       20068.0,
+       16406.0,
+       14000.0,
+       11723.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       244503.0,
+       76505.0,
+       40527.0,
+       24310.0,
+       16199.0,
+       11604.0,
+       8729.0
+      ],
+      [
+       106117.0,
+       31652.0,
+       16969.0,
+       10002.0,
+       6720.0,
+       4984.0,
+       3847.0
+      ],
+      [
+       486165.0,
+       127443.0,
+       68331.0,
+       41149.0,
+       28481.0,
+       21809.0,
+       17350.0
+      ]
+     ],
+     [
+      [
+       61093.0,
+       26260.0,
+       15538.0,
+       10271.0,
+       7218.0,
+       5241.0,
+       3989.0
+      ],
+      [
+       27146.0,
+       11712.0,
+       6898.0,
+       4506.0,
+       3197.0,
+       2267.0,
+       1718.0
+      ],
+      [
+       169731.0,
+       74028.0,
+       45987.0,
+       31164.0,
+       22087.0,
+       17439.0,
+       14090.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       473694.0,
+       103905.0,
+       38074.0,
+       18402.0,
+       10944.0,
+       7343.0,
+       5221.0
+      ],
+      [
+       268555.0,
+       55869.0,
+       19995.0,
+       9600.0,
+       5651.0,
+       3672.0,
+       2553.0
+      ],
+      [
+       2695322.0,
+       454794.0,
+       161317.0,
+       77716.0,
+       45623.0,
+       31585.0,
+       21388.0
+      ]
+     ],
+     [
+      [
+       28575.0,
+       7094.0,
+       3131.0,
+       1717.0,
+       1116.0,
+       764.0,
+       546.0
+      ],
+      [
+       16811.0,
+       3882.0,
+       1647.0,
+       889.0,
+       552.0,
+       376.0,
+       270.0
+      ],
+      [
+       230309.0,
+       46208.0,
+       17111.0,
+       8661.0,
+       5087.0,
+       3502.0,
+       2680.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       44569.0,
+       5911.0,
+       1780.0,
+       711.0,
+       413.0,
+       275.0,
+       203.0
+      ],
+      [
+       37100.0,
+       4841.0,
+       1467.0,
+       562.0,
+       324.0,
+       227.0,
+       169.0
+      ],
+      [
+       1689188.0,
+       149324.0,
+       36412.0,
+       13955.0,
+       7085.0,
+       4342.0,
+       2876.0
+      ]
+     ],
+     [
+      [
+       2064.0,
+       272.0,
+       70.0,
+       28.0,
+       18.0,
+       12.0,
+       11.0
+      ],
+      [
+       1702.0,
+       215.0,
+       69.0,
+       28.0,
+       13.0,
+       6.0,
+       1.0
+      ],
+      [
+       72053.0,
+       7460.0,
+       1856.0,
+       719.0,
+       364.0,
+       217.0,
+       136.0
+      ]
+     ]
+    ]
+   ],
+   "p": [
+    [
+     [
+      [
+       0.6408,
+       0.8353,
+       0.8772,
+       0.9044,
+       0.9211,
+       0.8957,
+       0.9158
+      ],
+      [
+       0.6608,
+       0.7895,
+       0.8681,
+       0.9,
+       0.9041,
+       0.8507,
+       0.8793
+      ],
+      [
+       0.6458,
+       0.7419,
+       0.8054,
+       0.8333,
+       0.928,
+       0.9402,
+       0.9369
+      ]
+     ],
+     [
+      [
+       0.9197,
+       0.9241,
+       0.9238,
+       0.9137,
+       0.9135,
+       0.9217,
+       0.9256
+      ],
+      [
+       0.9004,
+       0.9307,
+       0.906,
+       0.9281,
+       0.9068,
+       0.9248,
+       0.9133
+      ],
+      [
+       0.9089,
+       0.9014,
+       0.8696,
+       0.8936,
+       0.9023,
+       0.896,
+       0.872
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.4855,
+       0.6091,
+       0.6668,
+       0.8692,
+       0.8633,
+       0.8615,
+       0.8933
+      ],
+      [
+       0.4985,
+       0.56,
+       0.6209,
+       0.8664,
+       0.8185,
+       0.7981,
+       0.8348
+      ],
+      [
+       0.4675,
+       0.5301,
+       0.4427,
+       0.7844,
+       0.7518,
+       0.7543,
+       0.8317
+      ]
+     ],
+     [
+      [
+       0.7896,
+       0.8616,
+       0.8729,
+       0.8803,
+       0.8868,
+       0.8933,
+       0.8962
+      ],
+      [
+       0.7496,
+       0.8566,
+       0.8705,
+       0.864,
+       0.8836,
+       0.8844,
+       0.8846
+      ],
+      [
+       0.6739,
+       0.8459,
+       0.8668,
+       0.8837,
+       0.8755,
+       0.8964,
+       0.9058
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.4813,
+       0.7022,
+       0.7373,
+       0.7487,
+       0.8172,
+       0.7394,
+       0.7956
+      ],
+      [
+       0.4873,
+       0.7134,
+       0.7312,
+       0.7648,
+       0.8219,
+       0.7359,
+       0.7654
+      ],
+      [
+       0.4586,
+       0.648,
+       0.6564,
+       0.7675,
+       0.794,
+       0.666,
+       0.7683
+      ]
+     ],
+     [
+      [
+       0.6997,
+       0.7752,
+       0.8014,
+       0.8383,
+       0.8485,
+       0.8213,
+       0.8179
+      ],
+      [
+       0.7176,
+       0.7788,
+       0.8131,
+       0.8459,
+       0.8619,
+       0.7996,
+       0.7903
+      ],
+      [
+       0.7676,
+       0.8309,
+       0.8628,
+       0.8293,
+       0.8598,
+       0.8452,
+       0.7473
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.313,
+       0.5298,
+       0.6001,
+       0.6667,
+       0.7166,
+       0.7523,
+       0.7768
+      ],
+      [
+       0.2984,
+       0.5362,
+       0.5895,
+       0.6721,
+       0.7417,
+       0.7728,
+       0.7994
+      ],
+      [
+       0.2643,
+       0.5383,
+       0.6036,
+       0.703,
+       0.7696,
+       0.799,
+       0.8388
+      ]
+     ],
+     [
+      [
+       0.4302,
+       0.5923,
+       0.6614,
+       0.7036,
+       0.7263,
+       0.762,
+       0.7945
+      ],
+      [
+       0.432,
+       0.5896,
+       0.6538,
+       0.7105,
+       0.7102,
+       0.7585,
+       0.7674
+      ],
+      [
+       0.4456,
+       0.6291,
+       0.6849,
+       0.7183,
+       0.7964,
+       0.8153,
+       0.8231
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.2195,
+       0.3668,
+       0.4836,
+       0.5953,
+       0.6712,
+       0.7112,
+       0.6923
+      ],
+      [
+       0.2082,
+       0.3581,
+       0.4805,
+       0.5891,
+       0.6499,
+       0.6957,
+       0.6798
+      ],
+      [
+       0.174,
+       0.3612,
+       0.491,
+       0.5926,
+       0.6961,
+       0.6821,
+       0.7476
+      ]
+     ],
+     [
+      [
+       0.2486,
+       0.4426,
+       0.549,
+       0.6515,
+       0.6852,
+       0.7141,
+       0.7099
+      ],
+      [
+       0.2315,
+       0.4246,
+       0.5403,
+       0.6218,
+       0.6805,
+       0.7169,
+       0.6838
+      ],
+      [
+       0.2103,
+       0.3863,
+       0.5235,
+       0.5955,
+       0.6923,
+       0.7705,
+       0.764
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.1335,
+       0.3024,
+       0.4007,
+       0.5849,
+       0.6651,
+       0.7437,
+       0.8195
+      ],
+      [
+       0.1313,
+       0.3037,
+       0.3846,
+       0.578,
+       0.6994,
+       0.7424,
+       0.7368
+      ],
+      [
+       0.0985,
+       0.2579,
+       0.3948,
+       0.5174,
+       0.621,
+       0.6655,
+       0.7311
+      ]
+     ],
+     [
+      [
+       0.1321,
+       0.2591,
+       0.4028,
+       0.6333,
+       0.65,
+       0.8571,
+       0.6154
+      ],
+      [
+       0.1268,
+       0.3226,
+       0.4225,
+       0.4667,
+       0.4667,
+       0.25,
+       0.6667
+      ],
+      [
+       0.1122,
+       0.2605,
+       0.3988,
+       0.5243,
+       0.5984,
+       0.6301,
+       0.7536
+      ]
+     ]
+    ]
+   ]
+  },
+  "pairlogs": {
+   "today": {
+    "tokens_per_slot_step": 1.7711,
+    "rows_per_slot_step": 4.0,
+    "steps": 9883,
+    "model_s": 196.89,
+    "tok_s": 44249,
+    "set": "pairlogs",
+    "table": "today",
+    "variant": "-",
+    "kf": 0,
+    "fixed_d": 3,
+    "speedup": 1.0
+   },
+   "best": {
+    "od own": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 50895,
+     "speedup": 1.1502,
+     "tokens_per_slot_step": 1.7535,
+     "rows_per_slot_step": 2.75
+    },
+    "od pooled": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 50876,
+     "speedup": 1.1498,
+     "tokens_per_slot_step": 1.7531,
+     "rows_per_slot_step": 2.75
+    },
+    "odr own": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 50932,
+     "speedup": 1.151,
+     "tokens_per_slot_step": 1.755,
+     "rows_per_slot_step": 2.75
+    },
+    "odr pooled": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 50985,
+     "speedup": 1.1522,
+     "tokens_per_slot_step": 1.7569,
+     "rows_per_slot_step": 2.75
+    },
+    "odrc own": {
+     "kf": 1.5,
+     "K_at_776": 1164,
+     "R_at_776": 776,
+     "tok_s": 50854,
+     "speedup": 1.1493,
+     "tokens_per_slot_step": 1.6949,
+     "rows_per_slot_step": 2.5
+    },
+    "odrc pooled": {
+     "kf": 1.75,
+     "K_at_776": 1358,
+     "R_at_776": 776,
+     "tok_s": 51010,
+     "speedup": 1.1528,
+     "tokens_per_slot_step": 1.7582,
+     "rows_per_slot_step": 2.75
+    }
+   },
+   "runs": [
+    {
+     "tokens_per_slot_step": 1.4311,
+     "rows_per_slot_step": 2.0,
+     "steps": 11822,
+     "model_s": 188.5,
+     "tok_s": 46220,
+     "set": "pairlogs",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 1,
+     "speedup": 1.0445
+    },
+    {
+     "tokens_per_slot_step": 1.6468,
+     "rows_per_slot_step": 3.0,
+     "steps": 10494,
+     "model_s": 187.85,
+     "tok_s": 46380,
+     "set": "pairlogs",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 2,
+     "speedup": 1.0482
+    },
+    {
+     "tokens_per_slot_step": 1.7711,
+     "rows_per_slot_step": 4.0,
+     "steps": 9883,
+     "model_s": 196.89,
+     "tok_s": 44249,
+     "set": "pairlogs",
+     "table": "today",
+     "variant": "-",
+     "kf": 0,
+     "fixed_d": 3,
+     "speedup": 1.0
+    },
+    {
+     "tokens_per_slot_step": 1.3491,
+     "rows_per_slot_step": 1.5,
+     "steps": 12708,
+     "model_s": 185.74,
+     "tok_s": 46906,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.06
+    },
+    {
+     "tokens_per_slot_step": 1.4672,
+     "rows_per_slot_step": 1.75,
+     "steps": 11751,
+     "model_s": 177.55,
+     "tok_s": 49071,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.109
+    },
+    {
+     "tokens_per_slot_step": 1.5607,
+     "rows_per_slot_step": 2.0,
+     "steps": 11191,
+     "model_s": 173.38,
+     "tok_s": 50249,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1356
+    },
+    {
+     "tokens_per_slot_step": 1.6238,
+     "rows_per_slot_step": 2.25,
+     "steps": 10866,
+     "model_s": 172.82,
+     "tok_s": 50413,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1393
+    },
+    {
+     "tokens_per_slot_step": 1.6903,
+     "rows_per_slot_step": 2.5,
+     "steps": 10387,
+     "model_s": 171.72,
+     "tok_s": 50737,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1466
+    },
+    {
+     "tokens_per_slot_step": 1.7535,
+     "rows_per_slot_step": 2.75,
+     "steps": 10070,
+     "model_s": 171.18,
+     "tok_s": 50895,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1502
+    },
+    {
+     "tokens_per_slot_step": 1.7981,
+     "rows_per_slot_step": 3.0,
+     "steps": 9915,
+     "model_s": 172.51,
+     "tok_s": 50504,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1414
+    },
+    {
+     "tokens_per_slot_step": 1.8371,
+     "rows_per_slot_step": 3.4999,
+     "steps": 9727,
+     "model_s": 179.5,
+     "tok_s": 48536,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0969
+    },
+    {
+     "tokens_per_slot_step": 1.8764,
+     "rows_per_slot_step": 4.0,
+     "steps": 9494,
+     "model_s": 186.1,
+     "tok_s": 46816,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.058
+    },
+    {
+     "tokens_per_slot_step": 1.3466,
+     "rows_per_slot_step": 1.5,
+     "steps": 12736,
+     "model_s": 186.09,
+     "tok_s": 46817,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.058
+    },
+    {
+     "tokens_per_slot_step": 1.4486,
+     "rows_per_slot_step": 1.75,
+     "steps": 11852,
+     "model_s": 179.75,
+     "tok_s": 48470,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0954
+    },
+    {
+     "tokens_per_slot_step": 1.5441,
+     "rows_per_slot_step": 2.0,
+     "steps": 11233,
+     "model_s": 175.13,
+     "tok_s": 49748,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1243
+    },
+    {
+     "tokens_per_slot_step": 1.6234,
+     "rows_per_slot_step": 2.25,
+     "steps": 10847,
+     "model_s": 172.83,
+     "tok_s": 50409,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1392
+    },
+    {
+     "tokens_per_slot_step": 1.6901,
+     "rows_per_slot_step": 2.5,
+     "steps": 10323,
+     "model_s": 171.63,
+     "tok_s": 50762,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1472
+    },
+    {
+     "tokens_per_slot_step": 1.7531,
+     "rows_per_slot_step": 2.75,
+     "steps": 10090,
+     "model_s": 171.25,
+     "tok_s": 50876,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1498
+    },
+    {
+     "tokens_per_slot_step": 1.798,
+     "rows_per_slot_step": 3.0,
+     "steps": 9912,
+     "model_s": 172.51,
+     "tok_s": 50502,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1413
+    },
+    {
+     "tokens_per_slot_step": 1.8358,
+     "rows_per_slot_step": 3.5,
+     "steps": 9728,
+     "model_s": 179.62,
+     "tok_s": 48506,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0962
+    },
+    {
+     "tokens_per_slot_step": 1.8747,
+     "rows_per_slot_step": 4.0,
+     "steps": 9513,
+     "model_s": 186.28,
+     "tok_s": 46771,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "od",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.057
+    },
+    {
+     "tokens_per_slot_step": 1.3485,
+     "rows_per_slot_step": 1.5,
+     "steps": 12682,
+     "model_s": 185.78,
+     "tok_s": 46895,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0598
+    },
+    {
+     "tokens_per_slot_step": 1.454,
+     "rows_per_slot_step": 1.75,
+     "steps": 11800,
+     "model_s": 179.07,
+     "tok_s": 48652,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0995
+    },
+    {
+     "tokens_per_slot_step": 1.5563,
+     "rows_per_slot_step": 2.0,
+     "steps": 11235,
+     "model_s": 173.9,
+     "tok_s": 50101,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1323
+    },
+    {
+     "tokens_per_slot_step": 1.6292,
+     "rows_per_slot_step": 2.25,
+     "steps": 10814,
+     "model_s": 172.23,
+     "tok_s": 50586,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1432
+    },
+    {
+     "tokens_per_slot_step": 1.693,
+     "rows_per_slot_step": 2.5,
+     "steps": 10373,
+     "model_s": 171.45,
+     "tok_s": 50815,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1484
+    },
+    {
+     "tokens_per_slot_step": 1.755,
+     "rows_per_slot_step": 2.75,
+     "steps": 10078,
+     "model_s": 171.06,
+     "tok_s": 50932,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.151
+    },
+    {
+     "tokens_per_slot_step": 1.8,
+     "rows_per_slot_step": 3.0,
+     "steps": 9893,
+     "model_s": 172.31,
+     "tok_s": 50562,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1427
+    },
+    {
+     "tokens_per_slot_step": 1.8481,
+     "rows_per_slot_step": 3.4999,
+     "steps": 9650,
+     "model_s": 178.41,
+     "tok_s": 48834,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.1036
+    },
+    {
+     "tokens_per_slot_step": 1.8822,
+     "rows_per_slot_step": 4.0,
+     "steps": 9471,
+     "model_s": 185.54,
+     "tok_s": 46958,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0612
+    },
+    {
+     "tokens_per_slot_step": 1.3431,
+     "rows_per_slot_step": 1.5,
+     "steps": 12726,
+     "model_s": 186.52,
+     "tok_s": 46710,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0556
+    },
+    {
+     "tokens_per_slot_step": 1.4488,
+     "rows_per_slot_step": 1.75,
+     "steps": 11855,
+     "model_s": 179.73,
+     "tok_s": 48475,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0955
+    },
+    {
+     "tokens_per_slot_step": 1.554,
+     "rows_per_slot_step": 2.0,
+     "steps": 11189,
+     "model_s": 174.06,
+     "tok_s": 50055,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1312
+    },
+    {
+     "tokens_per_slot_step": 1.6293,
+     "rows_per_slot_step": 2.25,
+     "steps": 10887,
+     "model_s": 172.33,
+     "tok_s": 50556,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1425
+    },
+    {
+     "tokens_per_slot_step": 1.6933,
+     "rows_per_slot_step": 2.5,
+     "steps": 10389,
+     "model_s": 171.45,
+     "tok_s": 50816,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1484
+    },
+    {
+     "tokens_per_slot_step": 1.7569,
+     "rows_per_slot_step": 2.75,
+     "steps": 10070,
+     "model_s": 170.88,
+     "tok_s": 50985,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1522
+    },
+    {
+     "tokens_per_slot_step": 1.8017,
+     "rows_per_slot_step": 3.0,
+     "steps": 9877,
+     "model_s": 172.14,
+     "tok_s": 50613,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1438
+    },
+    {
+     "tokens_per_slot_step": 1.8391,
+     "rows_per_slot_step": 3.5,
+     "steps": 9687,
+     "model_s": 179.26,
+     "tok_s": 48603,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.0984
+    },
+    {
+     "tokens_per_slot_step": 1.8754,
+     "rows_per_slot_step": 4.0,
+     "steps": 9489,
+     "model_s": 186.18,
+     "tok_s": 46795,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odr",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0575
+    },
+    {
+     "tokens_per_slot_step": 1.3496,
+     "rows_per_slot_step": 1.5,
+     "steps": 12692,
+     "model_s": 185.66,
+     "tok_s": 46928,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0605
+    },
+    {
+     "tokens_per_slot_step": 1.4613,
+     "rows_per_slot_step": 1.75,
+     "steps": 11714,
+     "model_s": 178.14,
+     "tok_s": 48908,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.1053
+    },
+    {
+     "tokens_per_slot_step": 1.5594,
+     "rows_per_slot_step": 2.0,
+     "steps": 11205,
+     "model_s": 173.54,
+     "tok_s": 50204,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1346
+    },
+    {
+     "tokens_per_slot_step": 1.6366,
+     "rows_per_slot_step": 2.25,
+     "steps": 10778,
+     "model_s": 171.47,
+     "tok_s": 50810,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1483
+    },
+    {
+     "tokens_per_slot_step": 1.6949,
+     "rows_per_slot_step": 2.5,
+     "steps": 10405,
+     "model_s": 171.32,
+     "tok_s": 50854,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1493
+    },
+    {
+     "tokens_per_slot_step": 1.7513,
+     "rows_per_slot_step": 2.75,
+     "steps": 10210,
+     "model_s": 171.6,
+     "tok_s": 50773,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1474
+    },
+    {
+     "tokens_per_slot_step": 1.8008,
+     "rows_per_slot_step": 3.0,
+     "steps": 9913,
+     "model_s": 172.27,
+     "tok_s": 50573,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1429
+    },
+    {
+     "tokens_per_slot_step": 1.8497,
+     "rows_per_slot_step": 3.4999,
+     "steps": 9698,
+     "model_s": 178.33,
+     "tok_s": 48854,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.1041
+    },
+    {
+     "tokens_per_slot_step": 1.8828,
+     "rows_per_slot_step": 4.0,
+     "steps": 9477,
+     "model_s": 185.49,
+     "tok_s": 46969,
+     "set": "pairlogs",
+     "table": "own",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.0615
+    },
+    {
+     "tokens_per_slot_step": 1.3438,
+     "rows_per_slot_step": 1.5,
+     "steps": 12691,
+     "model_s": 186.37,
+     "tok_s": 46747,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.5,
+     "fixed_d": -1,
+     "speedup": 1.0565
+    },
+    {
+     "tokens_per_slot_step": 1.4535,
+     "rows_per_slot_step": 1.75,
+     "steps": 11765,
+     "model_s": 179.07,
+     "tok_s": 48654,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 0.75,
+     "fixed_d": -1,
+     "speedup": 1.0996
+    },
+    {
+     "tokens_per_slot_step": 1.5569,
+     "rows_per_slot_step": 2.0,
+     "steps": 11242,
+     "model_s": 173.84,
+     "tok_s": 50116,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.0,
+     "fixed_d": -1,
+     "speedup": 1.1326
+    },
+    {
+     "tokens_per_slot_step": 1.6371,
+     "rows_per_slot_step": 2.25,
+     "steps": 10798,
+     "model_s": 171.45,
+     "tok_s": 50816,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.25,
+     "fixed_d": -1,
+     "speedup": 1.1484
+    },
+    {
+     "tokens_per_slot_step": 1.6998,
+     "rows_per_slot_step": 2.5001,
+     "steps": 10445,
+     "model_s": 170.94,
+     "tok_s": 50967,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.5,
+     "fixed_d": -1,
+     "speedup": 1.1518
+    },
+    {
+     "tokens_per_slot_step": 1.7582,
+     "rows_per_slot_step": 2.75,
+     "steps": 10092,
+     "model_s": 170.8,
+     "tok_s": 51010,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 1.75,
+     "fixed_d": -1,
+     "speedup": 1.1528
+    },
+    {
+     "tokens_per_slot_step": 1.8028,
+     "rows_per_slot_step": 3.0,
+     "steps": 9878,
+     "model_s": 172.04,
+     "tok_s": 50642,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.0,
+     "fixed_d": -1,
+     "speedup": 1.1445
+    },
+    {
+     "tokens_per_slot_step": 1.843,
+     "rows_per_slot_step": 3.5,
+     "steps": 9687,
+     "model_s": 178.91,
+     "tok_s": 48696,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 2.5,
+     "fixed_d": -1,
+     "speedup": 1.1005
+    },
+    {
+     "tokens_per_slot_step": 1.8784,
+     "rows_per_slot_step": 4.0,
+     "steps": 9501,
+     "model_s": 185.93,
+     "tok_s": 46858,
+     "set": "pairlogs",
+     "table": "pooled",
+     "variant": "odrc",
+     "kf": 3.0,
+     "fixed_d": -1,
+     "speedup": 1.059
+    }
+   ],
+   "hits": [
+    [
+     [
+      [
+       3228.0,
+       2581.0,
+       1930.0,
+       1659.0,
+       1352.0,
+       1096.0,
+       973.0
+      ],
+      [
+       1469.0,
+       1142.0,
+       783.0,
+       654.0,
+       509.0,
+       383.0,
+       318.0
+      ],
+      [
+       7423.0,
+       5800.0,
+       3971.0,
+       3432.0,
+       2527.0,
+       1742.0,
+       1533.0
+      ]
+     ],
+     [
+      [
+       24223.0,
+       21549.0,
+       19154.0,
+       17371.0,
+       16036.0,
+       14951.0,
+       13946.0
+      ],
+      [
+       6398.0,
+       5817.0,
+       5320.0,
+       4904.0,
+       4538.0,
+       4189.0,
+       3923.0
+      ],
+      [
+       21470.0,
+       18930.0,
+       16150.0,
+       14014.0,
+       12303.0,
+       10988.0,
+       10039.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       16363.0,
+       14477.0,
+       12452.0,
+       11378.0,
+       9849.0,
+       8796.0,
+       8041.0
+      ],
+      [
+       6340.0,
+       5249.0,
+       4195.0,
+       3736.0,
+       3180.0,
+       2759.0,
+       2427.0
+      ],
+      [
+       68230.0,
+       55487.0,
+       43192.0,
+       37727.0,
+       30646.0,
+       25391.0,
+       22129.0
+      ]
+     ],
+     [
+      [
+       42286.0,
+       38662.0,
+       35335.0,
+       32432.0,
+       29787.0,
+       27605.0,
+       25222.0
+      ],
+      [
+       10577.0,
+       9414.0,
+       8415.0,
+       7577.0,
+       6805.0,
+       6221.0,
+       5565.0
+      ],
+      [
+       64369.0,
+       53284.0,
+       44229.0,
+       37775.0,
+       33338.0,
+       29750.0,
+       26219.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       25450.0,
+       19997.0,
+       17057.0,
+       14875.0,
+       12989.0,
+       11437.0,
+       9991.0
+      ],
+      [
+       9318.0,
+       6957.0,
+       5749.0,
+       4865.0,
+       4109.0,
+       3538.0,
+       3036.0
+      ],
+      [
+       51199.0,
+       43069.0,
+       37274.0,
+       30917.0,
+       24394.0,
+       20355.0,
+       17748.0
+      ]
+     ],
+     [
+      [
+       42431.0,
+       36076.0,
+       31164.0,
+       27255.0,
+       23734.0,
+       20818.0,
+       18542.0
+      ],
+      [
+       12958.0,
+       10927.0,
+       9404.0,
+       8054.0,
+       6896.0,
+       6023.0,
+       5326.0
+      ],
+      [
+       68213.0,
+       56597.0,
+       47293.0,
+       38963.0,
+       31909.0,
+       27135.0,
+       23329.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       73673.0,
+       48948.0,
+       37035.0,
+       29364.0,
+       24328.0,
+       20777.0,
+       17860.0
+      ],
+      [
+       33427.0,
+       20918.0,
+       15453.0,
+       11849.0,
+       9675.0,
+       8198.0,
+       6995.0
+      ],
+      [
+       169413.0,
+       91523.0,
+       66304.0,
+       53463.0,
+       45752.0,
+       39811.0,
+       34788.0
+      ]
+     ],
+     [
+      [
+       62830.0,
+       45645.0,
+       35518.0,
+       28851.0,
+       23990.0,
+       20475.0,
+       17688.0
+      ],
+      [
+       27084.0,
+       19175.0,
+       14649.0,
+       11730.0,
+       9722.0,
+       8177.0,
+       7017.0
+      ],
+      [
+       136468.0,
+       94628.0,
+       73476.0,
+       60437.0,
+       50151.0,
+       39834.0,
+       33863.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       81845.0,
+       45918.0,
+       30980.0,
+       23135.0,
+       18201.0,
+       14883.0,
+       12534.0
+      ],
+      [
+       43716.0,
+       23403.0,
+       15332.0,
+       11107.0,
+       8536.0,
+       6865.0,
+       5656.0
+      ],
+      [
+       308053.0,
+       143908.0,
+       91868.0,
+       65672.0,
+       49926.0,
+       40477.0,
+       33069.0
+      ]
+     ],
+     [
+      [
+       6549.0,
+       4146.0,
+       3033.0,
+       2359.0,
+       1971.0,
+       1643.0,
+       1384.0
+      ],
+      [
+       3505.0,
+       2121.0,
+       1449.0,
+       1094.0,
+       880.0,
+       714.0,
+       602.0
+      ],
+      [
+       24541.0,
+       12314.0,
+       7933.0,
+       5709.0,
+       4376.0,
+       3510.0,
+       2881.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       4604.0,
+       1874.0,
+       1060.0,
+       711.0,
+       523.0,
+       409.0,
+       328.0
+      ],
+      [
+       3458.0,
+       1338.0,
+       730.0,
+       466.0,
+       327.0,
+       246.0,
+       194.0
+      ],
+      [
+       83787.0,
+       26909.0,
+       14337.0,
+       9540.0,
+       6908.0,
+       5260.0,
+       4192.0
+      ]
+     ],
+     [
+      [
+       274.0,
+       111.0,
+       61.0,
+       40.0,
+       23.0,
+       17.0,
+       14.0
+      ],
+      [
+       200.0,
+       87.0,
+       51.0,
+       29.0,
+       21.0,
+       12.0,
+       9.0
+      ],
+      [
+       5374.0,
+       1863.0,
+       983.0,
+       645.0,
+       488.0,
+       363.0,
+       286.0
+      ]
+     ]
+    ]
+   ],
+   "trials": [
+    [
+     [
+      [
+       5248.0,
+       3224.0,
+       2581.0,
+       1930.0,
+       1659.0,
+       1352.0,
+       1095.0
+      ],
+      [
+       2424.0,
+       1467.0,
+       1142.0,
+       783.0,
+       654.0,
+       509.0,
+       383.0
+      ],
+      [
+       9955.0,
+       7408.0,
+       5799.0,
+       3970.0,
+       3430.0,
+       2511.0,
+       1741.0
+      ]
+     ],
+     [
+      [
+       27405.0,
+       24191.0,
+       21539.0,
+       19144.0,
+       17366.0,
+       16027.0,
+       14946.0
+      ],
+      [
+       7177.0,
+       6396.0,
+       5816.0,
+       5318.0,
+       4904.0,
+       4537.0,
+       4188.0
+      ],
+      [
+       23530.0,
+       21325.0,
+       18904.0,
+       16133.0,
+       13991.0,
+       12234.0,
+       10974.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       20879.0,
+       16344.0,
+       14474.0,
+       12446.0,
+       11374.0,
+       9847.0,
+       8794.0
+      ],
+      [
+       8986.0,
+       6340.0,
+       5248.0,
+       4192.0,
+       3736.0,
+       3178.0,
+       2757.0
+      ],
+      [
+       83461.0,
+       67904.0,
+       54997.0,
+       42964.0,
+       37579.0,
+       30481.0,
+       25354.0
+      ]
+     ],
+     [
+      [
+       47488.0,
+       42223.0,
+       38635.0,
+       35314.0,
+       32408.0,
+       29769.0,
+       27591.0
+      ],
+      [
+       12367.0,
+       10567.0,
+       9405.0,
+       8407.0,
+       7573.0,
+       6798.0,
+       6218.0
+      ],
+      [
+       74318.0,
+       63177.0,
+       52650.0,
+       43946.0,
+       37579.0,
+       33123.0,
+       29645.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       40670.0,
+       25391.0,
+       19983.0,
+       17051.0,
+       14872.0,
+       12979.0,
+       11434.0
+      ],
+      [
+       16006.0,
+       9315.0,
+       6954.0,
+       5747.0,
+       4858.0,
+       4106.0,
+       3535.0
+      ],
+      [
+       68433.0,
+       50366.0,
+       42201.0,
+       36376.0,
+       29937.0,
+       23800.0,
+       20090.0
+      ]
+     ],
+     [
+      [
+       53207.0,
+       42358.0,
+       36046.0,
+       31137.0,
+       27236.0,
+       23709.0,
+       20803.0
+      ],
+      [
+       16566.0,
+       12929.0,
+       10925.0,
+       9399.0,
+       8044.0,
+       6889.0,
+       6023.0
+      ],
+      [
+       80245.0,
+       65732.0,
+       54497.0,
+       45691.0,
+       37315.0,
+       30726.0,
+       26569.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       170747.0,
+       73586.0,
+       48910.0,
+       37009.0,
+       29357.0,
+       24312.0,
+       20771.0
+      ],
+      [
+       86174.0,
+       33408.0,
+       20913.0,
+       15435.0,
+       11843.0,
+       9666.0,
+       8194.0
+      ],
+      [
+       465177.0,
+       167859.0,
+       90447.0,
+       65854.0,
+       53138.0,
+       45470.0,
+       39622.0
+      ]
+     ],
+     [
+      [
+       101671.0,
+       62690.0,
+       45577.0,
+       35477.0,
+       28830.0,
+       23965.0,
+       20457.0
+      ],
+      [
+       45328.0,
+       27055.0,
+       19168.0,
+       14643.0,
+       11723.0,
+       9716.0,
+       8172.0
+      ],
+      [
+       238895.0,
+       134046.0,
+       93162.0,
+       72681.0,
+       59806.0,
+       49375.0,
+       39047.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       264520.0,
+       81665.0,
+       45856.0,
+       30934.0,
+       23113.0,
+       18191.0,
+       14869.0
+      ],
+      [
+       157310.0,
+       43663.0,
+       23369.0,
+       15316.0,
+       11102.0,
+       8530.0,
+       6862.0
+      ],
+      [
+       1454107.0,
+       299460.0,
+       141441.0,
+       91218.0,
+       65263.0,
+       49669.0,
+       40257.0
+      ]
+     ],
+     [
+      [
+       16927.0,
+       6536.0,
+       4143.0,
+       3028.0,
+       2357.0,
+       1970.0,
+       1641.0
+      ],
+      [
+       9975.0,
+       3497.0,
+       2121.0,
+       1448.0,
+       1093.0,
+       879.0,
+       714.0
+      ],
+      [
+       103233.0,
+       23865.0,
+       12124.0,
+       7862.0,
+       5677.0,
+       4361.0,
+       3495.0
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       28419.0,
+       4563.0,
+       1865.0,
+       1056.0,
+       710.0,
+       521.0,
+       409.0
+      ],
+      [
+       22758.0,
+       3426.0,
+       1335.0,
+       728.0,
+       465.0,
+       326.0,
+       245.0
+      ],
+      [
+       980464.0,
+       77498.0,
+       26133.0,
+       14062.0,
+       9439.0,
+       6827.0,
+       5184.0
+      ]
+     ],
+     [
+      [
+       1428.0,
+       273.0,
+       111.0,
+       60.0,
+       40.0,
+       23.0,
+       17.0
+      ],
+      [
+       1196.0,
+       197.0,
+       87.0,
+       51.0,
+       29.0,
+       21.0,
+       12.0
+      ],
+      [
+       52160.0,
+       5012.0,
+       1813.0,
+       960.0,
+       638.0,
+       485.0,
+       354.0
+      ]
+     ]
+    ]
+   ],
+   "p": [
+    [
+     [
+      [
+       0.615,
+       0.8004,
+       0.7476,
+       0.8592,
+       0.8146,
+       0.8102,
+       0.8879
+      ],
+      [
+       0.6059,
+       0.7781,
+       0.6853,
+       0.8344,
+       0.7774,
+       0.7515,
+       0.8286
+      ],
+      [
+       0.7456,
+       0.7829,
+       0.6847,
+       0.8643,
+       0.7366,
+       0.6936,
+       0.8801
+      ]
+     ],
+     [
+      [
+       0.8839,
+       0.8908,
+       0.8892,
+       0.9073,
+       0.9234,
+       0.9328,
+       0.933
+      ],
+      [
+       0.8913,
+       0.9093,
+       0.9146,
+       0.922,
+       0.9252,
+       0.9231,
+       0.9365
+      ],
+      [
+       0.9124,
+       0.8877,
+       0.8543,
+       0.8686,
+       0.8793,
+       0.8981,
+       0.9147
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.7837,
+       0.8857,
+       0.8603,
+       0.9141,
+       0.8659,
+       0.8932,
+       0.9143
+      ],
+      [
+       0.7055,
+       0.8278,
+       0.7992,
+       0.891,
+       0.851,
+       0.8679,
+       0.88
+      ],
+      [
+       0.8175,
+       0.8171,
+       0.7853,
+       0.8781,
+       0.8155,
+       0.833,
+       0.8728
+      ]
+     ],
+     [
+      [
+       0.8904,
+       0.9156,
+       0.9146,
+       0.9184,
+       0.9191,
+       0.9273,
+       0.9141
+      ],
+      [
+       0.8552,
+       0.8908,
+       0.8947,
+       0.9012,
+       0.8985,
+       0.915,
+       0.8949
+      ],
+      [
+       0.8661,
+       0.8434,
+       0.84,
+       0.8596,
+       0.8871,
+       0.8981,
+       0.8844
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.6258,
+       0.7875,
+       0.8535,
+       0.8723,
+       0.8733,
+       0.8811,
+       0.8737
+      ],
+      [
+       0.5821,
+       0.7468,
+       0.8266,
+       0.8464,
+       0.8457,
+       0.8615,
+       0.8586
+      ],
+      [
+       0.7482,
+       0.8551,
+       0.8832,
+       0.8499,
+       0.8148,
+       0.8552,
+       0.8834
+      ]
+     ],
+     [
+      [
+       0.7975,
+       0.8517,
+       0.8645,
+       0.8753,
+       0.8714,
+       0.878,
+       0.8913
+      ],
+      [
+       0.7822,
+       0.8451,
+       0.8607,
+       0.8568,
+       0.8572,
+       0.8742,
+       0.8841
+      ],
+      [
+       0.8501,
+       0.861,
+       0.8678,
+       0.8527,
+       0.8551,
+       0.8831,
+       0.878
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.4315,
+       0.6652,
+       0.7572,
+       0.7934,
+       0.8287,
+       0.8546,
+       0.8598
+      ],
+      [
+       0.3879,
+       0.6261,
+       0.7389,
+       0.7676,
+       0.8169,
+       0.8481,
+       0.8536
+      ],
+      [
+       0.3642,
+       0.5452,
+       0.7331,
+       0.8118,
+       0.861,
+       0.8755,
+       0.878
+      ]
+     ],
+     [
+      [
+       0.618,
+       0.7281,
+       0.7793,
+       0.8132,
+       0.8321,
+       0.8543,
+       0.8646
+      ],
+      [
+       0.5975,
+       0.7087,
+       0.7642,
+       0.801,
+       0.8293,
+       0.8415,
+       0.8586
+      ],
+      [
+       0.5712,
+       0.7059,
+       0.7887,
+       0.8315,
+       0.8386,
+       0.8068,
+       0.8672
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.3094,
+       0.5623,
+       0.6756,
+       0.7479,
+       0.7875,
+       0.8181,
+       0.8429
+      ],
+      [
+       0.2779,
+       0.536,
+       0.6561,
+       0.7252,
+       0.7688,
+       0.8047,
+       0.8242
+      ],
+      [
+       0.2119,
+       0.4806,
+       0.6495,
+       0.7199,
+       0.765,
+       0.8149,
+       0.8214
+      ]
+     ],
+     [
+      [
+       0.3869,
+       0.6343,
+       0.732,
+       0.7789,
+       0.8359,
+       0.8337,
+       0.843
+      ],
+      [
+       0.3514,
+       0.6065,
+       0.683,
+       0.7552,
+       0.8046,
+       0.8116,
+       0.8422
+      ],
+      [
+       0.2377,
+       0.516,
+       0.6543,
+       0.7261,
+       0.7707,
+       0.8047,
+       0.8241
+      ]
+     ]
+    ],
+    [
+     [
+      [
+       0.162,
+       0.4107,
+       0.5683,
+       0.673,
+       0.736,
+       0.7839,
+       0.8005
+      ],
+      [
+       0.152,
+       0.3906,
+       0.5467,
+       0.6397,
+       0.7024,
+       0.753,
+       0.7895
+      ],
+      [
+       0.0855,
+       0.3472,
+       0.5486,
+       0.6784,
+       0.7318,
+       0.7704,
+       0.8085
+      ]
+     ],
+     [
+      [
+       0.1923,
+       0.4073,
+       0.5487,
+       0.6613,
+       0.5714,
+       0.72,
+       0.7895
+      ],
+      [
+       0.1678,
+       0.4422,
+       0.5843,
+       0.566,
+       0.7097,
+       0.5652,
+       0.7143
+      ],
+      [
+       0.103,
+       0.3718,
+       0.5421,
+       0.6715,
+       0.7641,
+       0.7474,
+       0.8062
+      ]
+     ]
+    ]
+   ]
+  }
+ },
+ "pooled": {
+  "hits": [
+   [
+    [
+     [
+      20769.0,
+      15108.0,
+      11490.0,
+      10155.0,
+      9152.0,
+      8043.0,
+      7288.0
+     ],
+     [
+      9522.0,
+      6624.0,
+      4913.0,
+      4277.0,
+      3764.0,
+      3284.0,
+      2953.0
+     ],
+     [
+      58641.0,
+      41844.0,
+      28037.0,
+      23287.0,
+      18829.0,
+      15084.0,
+      12866.0
+     ]
+    ],
+    [
+     [
+      100660.0,
+      91101.0,
+      82611.0,
+      76052.0,
+      70643.0,
+      65633.0,
+      61423.0
+     ],
+     [
+      35161.0,
+      31960.0,
+      28826.0,
+      26513.0,
+      24548.0,
+      22523.0,
+      20880.0
+     ],
+     [
+      140058.0,
+      121836.0,
+      105601.0,
+      93660.0,
+      83690.0,
+      75750.0,
+      68252.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      56611.0,
+      45837.0,
+      37000.0,
+      34007.0,
+      29818.0,
+      26810.0,
+      24217.0
+     ],
+     [
+      24589.0,
+      18420.0,
+      14564.0,
+      13176.0,
+      11393.0,
+      10412.0,
+      9644.0
+     ],
+     [
+      261783.0,
+      205071.0,
+      161650.0,
+      143260.0,
+      120274.0,
+      104329.0,
+      90750.0
+     ]
+    ],
+    [
+     [
+      118545.0,
+      107893.0,
+      98648.0,
+      91357.0,
+      84997.0,
+      79175.0,
+      73253.0
+     ],
+     [
+      41061.0,
+      37076.0,
+      33828.0,
+      31333.0,
+      29147.0,
+      27095.0,
+      24883.0
+     ],
+     [
+      373088.0,
+      326281.0,
+      285540.0,
+      252699.0,
+      225555.0,
+      202548.0,
+      181766.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      156507.0,
+      121744.0,
+      103100.0,
+      90184.0,
+      79985.0,
+      69733.0,
+      62876.0
+     ],
+     [
+      65283.0,
+      51149.0,
+      43121.0,
+      37588.0,
+      32992.0,
+      28967.0,
+      26654.0
+     ],
+     [
+      367195.0,
+      279338.0,
+      222754.0,
+      186824.0,
+      160274.0,
+      143072.0,
+      132207.0
+     ]
+    ],
+    [
+     [
+      103193.0,
+      86052.0,
+      71876.0,
+      60215.0,
+      50620.0,
+      43413.0,
+      38508.0
+     ],
+     [
+      38193.0,
+      32361.0,
+      28263.0,
+      25093.0,
+      22519.0,
+      20259.0,
+      18463.0
+     ],
+     [
+      332943.0,
+      281072.0,
+      242232.0,
+      209148.0,
+      184185.0,
+      163398.0,
+      146133.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      234139.0,
+      152228.0,
+      114366.0,
+      92925.0,
+      79471.0,
+      70013.0,
+      62266.0
+     ],
+     [
+      111689.0,
+      72309.0,
+      54484.0,
+      44351.0,
+      38115.0,
+      33854.0,
+      30433.0
+     ],
+     [
+      1204239.0,
+      748372.0,
+      597313.0,
+      514976.0,
+      454466.0,
+      410410.0,
+      374254.0
+     ]
+    ],
+    [
+     [
+      116461.0,
+      80790.0,
+      60802.0,
+      48121.0,
+      39206.0,
+      32909.0,
+      28028.0
+     ],
+     [
+      51377.0,
+      35033.0,
+      26077.0,
+      20547.0,
+      16712.0,
+      13949.0,
+      11867.0
+     ],
+     [
+      284071.0,
+      190037.0,
+      141567.0,
+      112706.0,
+      92902.0,
+      75394.0,
+      63821.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      227479.0,
+      107299.0,
+      65233.0,
+      46046.0,
+      35132.0,
+      28141.0,
+      23040.0
+     ],
+     [
+      122795.0,
+      55867.0,
+      33274.0,
+      22939.0,
+      17128.0,
+      13527.0,
+      10917.0
+     ],
+     [
+      1005575.0,
+      423537.0,
+      249439.0,
+      172824.0,
+      133518.0,
+      107422.0,
+      89231.0
+     ]
+    ],
+    [
+     [
+      16734.0,
+      9109.0,
+      6030.0,
+      4403.0,
+      3462.0,
+      2789.0,
+      2283.0
+     ],
+     [
+      9032.0,
+      4687.0,
+      2956.0,
+      2087.0,
+      1595.0,
+      1247.0,
+      1005.0
+     ],
+     [
+      84498.0,
+      35670.0,
+      20170.0,
+      13169.0,
+      9687.0,
+      7648.0,
+      6130.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      14866.0,
+      5643.0,
+      3008.0,
+      2017.0,
+      1500.0,
+      1202.0,
+      971.0
+     ],
+     [
+      11144.0,
+      3982.0,
+      2018.0,
+      1302.0,
+      955.0,
+      725.0,
+      579.0
+     ],
+     [
+      301040.0,
+      82782.0,
+      38329.0,
+      23387.0,
+      16067.0,
+      11955.0,
+      9474.0
+     ]
+    ],
+    [
+     [
+      770.0,
+      284.0,
+      150.0,
+      102.0,
+      71.0,
+      59.0,
+      47.0
+     ],
+     [
+      580.0,
+      231.0,
+      123.0,
+      71.0,
+      48.0,
+      32.0,
+      27.0
+     ],
+     [
+      16613.0,
+      4883.0,
+      2325.0,
+      1401.0,
+      973.0,
+      713.0,
+      557.0
+     ]
+    ]
+   ]
+  ],
+  "trials": [
+   [
+    [
+     [
+      40332.0,
+      20753.0,
+      15105.0,
+      11485.0,
+      10152.0,
+      9147.0,
+      8042.0
+     ],
+     [
+      19340.0,
+      9519.0,
+      6623.0,
+      4911.0,
+      4276.0,
+      3763.0,
+      3283.0
+     ],
+     [
+      97419.0,
+      58509.0,
+      41779.0,
+      27970.0,
+      23259.0,
+      18794.0,
+      15068.0
+     ]
+    ],
+    [
+     [
+      114479.0,
+      100591.0,
+      91048.0,
+      82575.0,
+      76019.0,
+      70612.0,
+      65613.0
+     ],
+     [
+      40100.0,
+      35145.0,
+      31952.0,
+      28816.0,
+      26496.0,
+      24543.0,
+      22515.0
+     ],
+     [
+      161217.0,
+      139350.0,
+      121257.0,
+      105298.0,
+      93461.0,
+      83457.0,
+      75541.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      89935.0,
+      56565.0,
+      45812.0,
+      36982.0,
+      33996.0,
+      29809.0,
+      26801.0
+     ],
+     [
+      43026.0,
+      24576.0,
+      18414.0,
+      14557.0,
+      13174.0,
+      11385.0,
+      10406.0
+     ],
+     [
+      374430.0,
+      260225.0,
+      203764.0,
+      160456.0,
+      142758.0,
+      119671.0,
+      103943.0
+     ]
+    ],
+    [
+     [
+      136054.0,
+      118423.0,
+      107822.0,
+      98587.0,
+      91300.0,
+      84955.0,
+      79133.0
+     ],
+     [
+      48036.0,
+      41031.0,
+      37048.0,
+      33800.0,
+      31317.0,
+      29126.0,
+      27081.0
+     ],
+     [
+      428365.0,
+      368038.0,
+      321883.0,
+      282300.0,
+      249815.0,
+      223337.0,
+      200663.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      248111.0,
+      156323.0,
+      121673.0,
+      103042.0,
+      90150.0,
+      79940.0,
+      69697.0
+     ],
+     [
+      103352.0,
+      65257.0,
+      51121.0,
+      43094.0,
+      37566.0,
+      32976.0,
+      28954.0
+     ],
+     [
+      576341.0,
+      361582.0,
+      276541.0,
+      220475.0,
+      185063.0,
+      158952.0,
+      142401.0
+     ]
+    ],
+    [
+     [
+      130981.0,
+      103030.0,
+      85969.0,
+      71807.0,
+      60171.0,
+      50572.0,
+      43372.0
+     ],
+     [
+      48476.0,
+      38148.0,
+      32333.0,
+      28241.0,
+      25068.0,
+      22501.0,
+      20245.0
+     ],
+     [
+      395508.0,
+      317686.0,
+      271115.0,
+      235031.0,
+      203237.0,
+      179428.0,
+      160066.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      619624.0,
+      233861.0,
+      152089.0,
+      114268.0,
+      92865.0,
+      79414.0,
+      69988.0
+     ],
+     [
+      318835.0,
+      111587.0,
+      72255.0,
+      54444.0,
+      44324.0,
+      38091.0,
+      33834.0
+     ],
+     [
+      4120743.0,
+      1135620.0,
+      724154.0,
+      584220.0,
+      505325.0,
+      446545.0,
+      403822.0
+     ]
+    ],
+    [
+     [
+      207526.0,
+      116242.0,
+      80671.0,
+      60743.0,
+      48078.0,
+      39170.0,
+      32876.0
+     ],
+     [
+      93217.0,
+      51316.0,
+      34996.0,
+      26056.0,
+      20530.0,
+      16699.0,
+      13939.0
+     ],
+     [
+      546819.0,
+      277056.0,
+      186708.0,
+      139787.0,
+      111392.0,
+      91583.0,
+      74174.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      858134.0,
+      227126.0,
+      107149.0,
+      65156.0,
+      45995.0,
+      35107.0,
+      28113.0
+     ],
+     [
+      497762.0,
+      122645.0,
+      55780.0,
+      33238.0,
+      22917.0,
+      17117.0,
+      13512.0
+     ],
+     [
+      5163596.0,
+      968009.0,
+      414578.0,
+      245283.0,
+      170538.0,
+      132107.0,
+      106450.0
+     ]
+    ],
+    [
+     [
+      53101.0,
+      16704.0,
+      9096.0,
+      6018.0,
+      4395.0,
+      3460.0,
+      2786.0
+     ],
+     [
+      31227.0,
+      9006.0,
+      4684.0,
+      2950.0,
+      2084.0,
+      1594.0,
+      1245.0
+     ],
+     [
+      376812.0,
+      81173.0,
+      34595.0,
+      19730.0,
+      13029.0,
+      9619.0,
+      7582.0
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      93174.0,
+      14730.0,
+      5615.0,
+      2996.0,
+      2009.0,
+      1496.0,
+      1196.0
+     ],
+     [
+      74425.0,
+      11056.0,
+      3970.0,
+      2003.0,
+      1298.0,
+      953.0,
+      722.0
+     ],
+     [
+      3059554.0,
+      273666.0,
+      79260.0,
+      37349.0,
+      23013.0,
+      15823.0,
+      11779.0
+     ]
+    ],
+    [
+     [
+      4377.0,
+      766.0,
+      283.0,
+      149.0,
+      102.0,
+      71.0,
+      59.0
+     ],
+     [
+      3581.0,
+      577.0,
+      230.0,
+      120.0,
+      71.0,
+      48.0,
+      31.0
+     ],
+     [
+      145008.0,
+      15424.0,
+      4710.0,
+      2265.0,
+      1375.0,
+      964.0,
+      698.0
+     ]
+    ]
+   ]
+  ],
+  "p": [
+   [
+    [
+     [
+      0.515,
+      0.728,
+      0.7606,
+      0.8841,
+      0.9014,
+      0.8792,
+      0.9061
+     ],
+     [
+      0.4923,
+      0.6958,
+      0.7417,
+      0.8708,
+      0.8801,
+      0.8725,
+      0.8992
+     ],
+     [
+      0.6019,
+      0.7152,
+      0.6711,
+      0.8325,
+      0.8095,
+      0.8026,
+      0.8538
+     ]
+    ],
+    [
+     [
+      0.8793,
+      0.9056,
+      0.9073,
+      0.921,
+      0.9293,
+      0.9295,
+      0.9361
+     ],
+     [
+      0.8768,
+      0.9094,
+      0.9021,
+      0.92,
+      0.9264,
+      0.9177,
+      0.9273
+     ],
+     [
+      0.8687,
+      0.8743,
+      0.8709,
+      0.8895,
+      0.8954,
+      0.9076,
+      0.9035
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      0.6295,
+      0.8103,
+      0.8076,
+      0.9195,
+      0.8771,
+      0.8994,
+      0.9036
+     ],
+     [
+      0.5715,
+      0.7495,
+      0.7909,
+      0.9051,
+      0.8648,
+      0.9145,
+      0.9267
+     ],
+     [
+      0.6991,
+      0.7881,
+      0.7933,
+      0.8928,
+      0.8425,
+      0.8718,
+      0.8731
+     ]
+    ],
+    [
+     [
+      0.8713,
+      0.9111,
+      0.9149,
+      0.9267,
+      0.931,
+      0.932,
+      0.9257
+     ],
+     [
+      0.8548,
+      0.9036,
+      0.9131,
+      0.927,
+      0.9307,
+      0.9302,
+      0.9188
+     ],
+     [
+      0.871,
+      0.8865,
+      0.8871,
+      0.8951,
+      0.9029,
+      0.9069,
+      0.9058
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      0.6308,
+      0.7788,
+      0.8473,
+      0.8752,
+      0.8872,
+      0.8723,
+      0.9021
+     ],
+     [
+      0.6317,
+      0.7838,
+      0.8435,
+      0.8722,
+      0.8782,
+      0.8784,
+      0.9205
+     ],
+     [
+      0.6371,
+      0.7725,
+      0.8055,
+      0.8474,
+      0.866,
+      0.9001,
+      0.9284
+     ]
+    ],
+    [
+     [
+      0.7878,
+      0.8352,
+      0.8361,
+      0.8386,
+      0.8413,
+      0.8584,
+      0.8878
+     ],
+     [
+      0.7879,
+      0.8483,
+      0.8741,
+      0.8885,
+      0.8983,
+      0.9003,
+      0.9119
+     ],
+     [
+      0.8418,
+      0.8847,
+      0.8935,
+      0.8899,
+      0.9063,
+      0.9107,
+      0.9129
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      0.3779,
+      0.6509,
+      0.752,
+      0.8132,
+      0.8558,
+      0.8816,
+      0.8897
+     ],
+     [
+      0.3503,
+      0.648,
+      0.754,
+      0.8146,
+      0.8599,
+      0.8887,
+      0.8995
+     ],
+     [
+      0.2922,
+      0.659,
+      0.8248,
+      0.8815,
+      0.8994,
+      0.9191,
+      0.9268
+     ]
+    ],
+    [
+     [
+      0.5612,
+      0.695,
+      0.7537,
+      0.7922,
+      0.8155,
+      0.8401,
+      0.8525
+     ],
+     [
+      0.5512,
+      0.6827,
+      0.7451,
+      0.7885,
+      0.814,
+      0.8353,
+      0.8513
+     ],
+     [
+      0.5195,
+      0.6859,
+      0.7582,
+      0.8063,
+      0.834,
+      0.8232,
+      0.8604
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      0.2651,
+      0.4724,
+      0.6088,
+      0.7067,
+      0.7638,
+      0.8016,
+      0.8195
+     ],
+     [
+      0.2467,
+      0.4555,
+      0.5965,
+      0.6901,
+      0.7474,
+      0.7902,
+      0.8079
+     ],
+     [
+      0.1947,
+      0.4375,
+      0.6017,
+      0.7046,
+      0.7829,
+      0.8131,
+      0.8382
+     ]
+    ],
+    [
+     [
+      0.3151,
+      0.5453,
+      0.6629,
+      0.7316,
+      0.7876,
+      0.8059,
+      0.8192
+     ],
+     [
+      0.2893,
+      0.5204,
+      0.631,
+      0.7073,
+      0.7651,
+      0.782,
+      0.8067
+     ],
+     [
+      0.2242,
+      0.4394,
+      0.583,
+      0.6674,
+      0.7435,
+      0.795,
+      0.8084
+     ]
+    ]
+   ],
+   [
+    [
+     [
+      0.1596,
+      0.3831,
+      0.5357,
+      0.6731,
+      0.7464,
+      0.8031,
+      0.8114
+     ],
+     [
+      0.1497,
+      0.3602,
+      0.5083,
+      0.6499,
+      0.7354,
+      0.7602,
+      0.8011
+     ],
+     [
+      0.0984,
+      0.3025,
+      0.4836,
+      0.6262,
+      0.6982,
+      0.7555,
+      0.8043
+     ]
+    ],
+    [
+     [
+      0.1761,
+      0.3711,
+      0.5298,
+      0.6821,
+      0.6923,
+      0.8219,
+      0.7869
+     ],
+     [
+      0.1622,
+      0.4007,
+      0.5345,
+      0.5902,
+      0.6712,
+      0.66,
+      0.8485
+     ],
+     [
+      0.1146,
+      0.3166,
+      0.4936,
+      0.6184,
+      0.7073,
+      0.7391,
+      0.7971
+     ]
+    ]
+   ]
+  ],
+  "p_od": [
+   [
+    0.7715,
+    0.8478,
+    0.8496,
+    0.8961,
+    0.9014,
+    0.9049,
+    0.9137
+   ],
+   [
+    0.782,
+    0.8524,
+    0.8591,
+    0.9029,
+    0.8912,
+    0.9038,
+    0.9029
+   ],
+   [
+    0.7076,
+    0.8174,
+    0.8481,
+    0.868,
+    0.8824,
+    0.8941,
+    0.9142
+   ],
+   [
+    0.3389,
+    0.6641,
+    0.7951,
+    0.8511,
+    0.8764,
+    0.8946,
+    0.9078
+   ],
+   [
+    0.21,
+    0.4465,
+    0.6025,
+    0.7022,
+    0.7743,
+    0.8079,
+    0.8304
+   ],
+   [
+    0.1021,
+    0.3093,
+    0.4885,
+    0.6301,
+    0.7038,
+    0.7587,
+    0.8046
+   ]
+  ],
+  "p_odr": [
+   [
+    [
+     0.5661,
+     0.7161,
+     0.6998,
+     0.8502,
+     0.8423,
+     0.833,
+     0.8755
+    ],
+    [
+     0.8736,
+     0.8903,
+     0.8886,
+     0.9056,
+     0.9128,
+     0.9177,
+     0.9199
+    ]
+   ],
+   [
+    [
+     0.676,
+     0.789,
+     0.7956,
+     0.8983,
+     0.8502,
+     0.8799,
+     0.8828
+    ],
+    [
+     0.8698,
+     0.8934,
+     0.8956,
+     0.9052,
+     0.9121,
+     0.9152,
+     0.9121
+    ]
+   ],
+   [
+    [
+     0.6348,
+     0.7755,
+     0.8212,
+     0.8581,
+     0.8736,
+     0.8893,
+     0.9199
+    ],
+    [
+     0.825,
+     0.8706,
+     0.8792,
+     0.8788,
+     0.892,
+     0.8993,
+     0.908
+    ]
+   ],
+   [
+    [
+     0.3064,
+     0.6569,
+     0.8078,
+     0.8663,
+     0.8903,
+     0.9118,
+     0.9198
+    ],
+    [
+     0.5332,
+     0.6879,
+     0.7555,
+     0.8005,
+     0.8268,
+     0.8291,
+     0.8572
+    ]
+   ],
+   [
+    [
+     0.208,
+     0.4452,
+     0.6025,
+     0.7036,
+     0.7759,
+     0.8088,
+     0.8319
+    ],
+    [
+     0.2391,
+     0.4628,
+     0.6027,
+     0.685,
+     0.7558,
+     0.7963,
+     0.8109
+    ]
+   ],
+   [
+    [
+     0.1013,
+     0.3086,
+     0.488,
+     0.6306,
+     0.7037,
+     0.7597,
+     0.8048
+    ],
+    [
+     0.1174,
+     0.322,
+     0.4974,
+     0.6211,
+     0.7052,
+     0.7419,
+     0.8
+    ]
+   ]
+  ]
+ },
+ "eval_s": 86.8
+}

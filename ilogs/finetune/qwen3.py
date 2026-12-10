@@ -60,6 +60,9 @@ def set_qat(spec):
              an integer multiplier m <= 63 (or 255) of one power-of-two step (with 63, acc * m of the int8 head fits int32). The
              embedding is frozen, so it is rounded once: embed_qat(model, kind) (train.py calls it at the start of a run
              whose --qat has e; merge_and_save stores the integers in model_int8.safetensors)
+      d=b128 SiLU(gate) * up as int8 with one power-of-two step per (row, block of 128 channels of the MLP width),
+             2^max(floor(log2 block absmax) - 6, -12), round half up, values first saturated to +-127 * 2^8 (block_grid:
+             intv3_ref's d_block rule; the down GEMM applies it per K-block of 128; no static steps needed)
       n=s8, a=s8, d=s8   the RMSNorm outputs / the attention output / SiLU(gate) * up as int8 on a STATIC power-of-two step
              per layer (two for n), values beyond 127 steps clamped (no gradient there), instead of x=int8's step per row.
              The steps are config "ilogs_static_steps" {"x1", "x2", "a", "d": [log2 step per layer]} of the checkpoint
@@ -78,7 +81,7 @@ def set_qat(spec):
     QAT.clear()
     QAT.update(dict(x.split("=") for x in spec.split(",")) if spec else {})
     ok = dict(k=("fp8", "c8"), q=("c8", "r8"), v=("int8", "fp8", "int4", "s8"), w=("int8",), x=("int8",),
-              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8",), g=("k4",))
+              h=("int8",), e=("int8", "m63", "m255"), n=("s8",), a=("s8",), d=("s8", "b128"), g=("k4",))
     assert all(v in ok.get(k, ()) for k, v in QAT.items()) and ("q" not in QAT or QAT.get("k") == "c8"), QAT
     assert "g" not in QAT or QAT.get("k") == "c8", QAT
 
@@ -136,6 +139,18 @@ def int_grid(x, n=127, dims=None):
     mx = d.abs().amax() if dims is None else d.abs().amax(dims, keepdim=True)
     s = torch.pow(2.0, torch.ceil(torch.log2(mx.clamp(min=1e-20) / n)))
     return (torch.round(d / s).clamp(-n, n) * s).to(x.dtype) + (x - x.detach())
+
+
+def block_grid(x, n=127, blk=128, emin=-12, ecap=8):
+    """x on a symmetric integer grid [-n, n] * s per block of blk values along the last dim (straight-through gradient):
+    QAT d=b128, matching intv3_ref's d_block path on its float grid (h in Q.12: e_int = max(bitlen(block absmax) - 7, 0),
+    i.e. s = 2^max(floor(log2 absmax) - 6, -12)); values saturated to +-127 * 2^ecap first (the int's +-127 << 20 in Q.12),
+    rounding half up."""
+    d = x.detach().float().clamp(-127 * 2.0 ** ecap, 127 * 2.0 ** ecap)
+    g = d.unflatten(-1, (-1, blk))
+    _, E = torch.frexp(g.abs().amax(-1, keepdim=True))  # absmax = m 2^E, m in [0.5, 1): floor(log2 absmax) = E - 1
+    s = torch.pow(2.0, (E - 7).clamp(min=emin).float())
+    return (torch.floor(g / s + 0.5).clamp(-n, n) * s).reshape(x.shape).to(x.dtype) + (x - x.detach())
 
 
 def static_grid(x, log2s):
@@ -343,7 +358,8 @@ class Layer(nn.Module):
         c = None
         xq = QAT and self.qkv.qat and "x" in QAT  # int8 GEMM inputs
         st = self.steps if QAT and self.qkv.qat and self.steps else None  # static steps replace the per-row ones where the spec says so
-        sn, sa, sd_ = (st is not None and key in QAT for key in "nad")
+        sn, sa, sd_ = (st is not None and key in QAT and QAT[key] == "s8" for key in "nad")
+        sdb = QAT and self.qkv.qat and QAT.get("d") == "b128"  # block-scaled d (no static step)
         h = self.input_layernorm(x)
         q, k, v = self.qkv(static_grid(h, st["x1"]) if sn else fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
@@ -395,7 +411,7 @@ class Layer(nn.Module):
         h = self.post_attention_layernorm(x)
         g, u = self.gate_up(static_grid(h, st["x2"]) if sn else fake_quant(h, "int8") if xq else h).chunk(2, dim=-1)
         h = F.silu(g) * u
-        x = x + self.down(static_grid(h, st["d"]) if sd_ else fake_quant(h, "int8") if xq else h)
+        x = x + self.down(static_grid(h, st["d"]) if sd_ else block_grid(h) if sdb else fake_quant(h, "int8") if xq else h)
         return (x, kv) if kv_out else x
 
 
@@ -435,7 +451,7 @@ class Qwen3LoRA(nn.Module):
 
     def hidden(self, ids, pos, mask):
         """ids/pos [B, T]; mask = make_mask(doc) -> final normed hidden states [B, T, d] (bf16)."""
-        x = F.embedding(ids, self.embed)
+        x = F.embedding(ids, self.embed).to(torch.bfloat16)  # a trained embedding (train.py --train-embed) is an fp32 master
         if self.marker is not None:
             x = torch.where((ids == self.marker_id).unsqueeze(-1), self.marker_value()[0].to(x.dtype), x)
         cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
@@ -656,6 +672,8 @@ def merge_and_save(m, src_dir, out_dir):
     cfg = json.loads((out / "config.json").read_text())  # pruned model: layer count (and per-layer lists) of the kept stack
     n = len(m.layers)
     cfg["num_hidden_layers"] = n
+    for k in ("hidden_size", "intermediate_size", "num_attention_heads", "num_key_value_heads"):  # a narrower model (width_project.py) differs from src_dir
+        cfg[k] = m.config[k]
     cfg["max_window_layers"] = min(cfg.get("max_window_layers", n), n)
     if isinstance(cfg.get("layer_types"), list):
         cfg["layer_types"] = cfg["layer_types"][:n]
@@ -796,13 +814,15 @@ def fused_ce(h, W, y, chunk=4096):
 
 # ------------------------------------------------------------------ fused chunked distillation loss (pruned-model healing)
 @torch.compile(dynamic=False)
-def _kd_chunk(h, ht, W, y, alpha):
-    """Student h, teacher ht [n, d] bf16, tied W [V, d], labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
-    Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16). dL/dlogits = p - q."""
+def _kd_chunk(h, ht, W, Wt, y, alpha, want_w=False):
+    """Student h [n, d], teacher ht [n, d_t] bf16, tied W [V, d] (student), Wt [V, d_t] (teacher head: W itself unless the
+    teacher is wider, width_project.py), labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
+    Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16, dL/dW [V, d] fp32 or None
+    (want_w: a trained tied head, train.py --train-embed)). dL/dlogits = p - q."""
     logits = (h @ W.t()).float()
     lse = torch.logsumexp(logits, dim=-1)
     lp = logits - lse[:, None]
-    pt = torch.softmax((ht @ W.t()).float(), dim=-1)
+    pt = torch.softmax((ht @ Wt.t()).float(), dim=-1)
     valid = (y >= 0)
     yc = y.clamp(min=0)
     oh = F.one_hot(yc, logits.shape[1]).to(lp.dtype)
@@ -810,29 +830,35 @@ def _kd_chunk(h, ht, W, y, alpha):
     loss = (-(q * lp).sum(-1) * valid).sum()
     nll = (-lp.gather(1, yc[:, None]).squeeze(1) * valid).sum()
     g = (torch.exp(lp) - q) * valid[:, None]
-    return loss, nll, (g.to(h.dtype) @ W)
+    gb = g.to(h.dtype)
+    return loss, nll, gb @ W, (gb.t() @ h).float() if want_w else None
 
 
 class FusedKD(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, h, ht, W, y, alpha, chunk):
+    def forward(ctx, h, ht, W, y, alpha, chunk, Wt=None):
         loss = torch.zeros((), device=h.device, dtype=torch.float32); nll = torch.zeros_like(loss)
         grad = torch.empty_like(h)
+        want_w = ctx.needs_input_grad[2]
+        gW = torch.zeros(W.shape, dtype=torch.float32, device=W.device) if want_w else None
         for s in range(0, h.shape[0], chunk):
-            l, n, g = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, y[s:s + chunk], alpha)
+            l, n, g, gw = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, W if Wt is None else Wt, y[s:s + chunk], alpha, want_w)
             loss += l; nll += n
             grad[s:s + chunk] = g
-        ctx.save_for_backward(grad)
+            if want_w:
+                gW += gw
+        ctx.save_for_backward(grad, *([gW.to(W.dtype)] if want_w else []))
         ctx.mark_non_differentiable(nll)
         return loss, nll
 
     @staticmethod
     def backward(ctx, go, gn):
-        (grad,) = ctx.saved_tensors
-        return grad * go.to(grad.dtype), None, None, None, None, None
+        grad, *gW = ctx.saved_tensors
+        return grad * go.to(grad.dtype), None, gW[0] * go.to(gW[0].dtype) if gW else None, None, None, None, None
 
 
-def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048):
-    """(distillation loss, hard-label NLL), both summed over tokens; teacher hidden ht carries no gradient."""
+def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048, Wt=None):
+    """(distillation loss, hard-label NLL), both summed over tokens; teacher hidden ht carries no gradient. Wt: the teacher's
+    own tied head when its width differs from the student's (default: the student's W)."""
     d = h.shape[-1]
-    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, d).detach(), W, y.reshape(-1), float(alpha), chunk)
+    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, ht.shape[-1]).detach(), W, y.reshape(-1), float(alpha), chunk, Wt)

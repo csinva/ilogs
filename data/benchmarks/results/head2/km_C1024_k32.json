@@ -1,0 +1,141 @@
+{
+ "map": "km",
+ "C": 1024,
+ "r": 1,
+ "k": 32,
+ "V": 151669,
+ "train_positions": 2068127,
+ "epochs": 4,
+ "C_eff": 1024,
+ "R": 0,
+ "sizes": {
+  "min": 148,
+  "max": 149
+ },
+ "oracle": {
+  "heldout_agent": {
+   "positions": 1384262,
+   "bits_full": 2752765.4041906563,
+   "bits_fact": 2752765.5324334805,
+   "bits_oracle": 2752765.5324334805,
+   "pct": 0.0,
+   "pct_oracle": 5e-06,
+   "rows_per_token": 1172.4,
+   "mean_cluster_rows": 148.4,
+   "top_k": {
+    "1": {
+     "target_in": 0.7996,
+     "argmax_in": 0.9492,
+     "rows_per_token": 1172.5
+    },
+    "2": {
+     "target_in": 0.8556,
+     "argmax_in": 0.9925,
+     "rows_per_token": 1320.7
+    },
+    "4": {
+     "target_in": 0.8937,
+     "argmax_in": 0.9993,
+     "rows_per_token": 1617.1
+    }
+   }
+  },
+  "heldout_syslog": {
+   "positions": 2018999,
+   "bits_full": 2210655.6945623625,
+   "bits_fact": 2210655.852991012,
+   "bits_oracle": 2210655.852991012,
+   "pct": 0.0,
+   "pct_oracle": 7e-06,
+   "rows_per_token": 1172.7,
+   "mean_cluster_rows": 148.7,
+   "top_k": {
+    "1": {
+     "target_in": 0.9499,
+     "argmax_in": 0.989,
+     "rows_per_token": 1172.8
+    },
+    "2": {
+     "target_in": 0.966,
+     "argmax_in": 0.9985,
+     "rows_per_token": 1320.9
+    },
+    "4": {
+     "target_in": 0.9777,
+     "argmax_in": 0.9998,
+     "rows_per_token": 1617.2
+    }
+   }
+  }
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "train": {
+    "epoch": 3,
+    "kl_bits": 0.08169672317544689
+   },
+   "eval": {
+    "heldout_agent": 7.825,
+    "heldout_syslog": 3.884
+   }
+  }
+ ],
+ "eval": {
+  "heldout_agent": {
+   "positions": 1384262,
+   "bits_full": 2752765.4041906563,
+   "bits_fact": 2968182.20276176,
+   "bits_oracle": 2752765.532851647,
+   "pct": 7.825,
+   "pct_oracle": 5e-06,
+   "rows_per_token": 5773.1,
+   "mean_cluster_rows": 4749.1,
+   "top_k": {
+    "1": {
+     "target_in": 0.7927,
+     "argmax_in": 0.9369,
+     "rows_per_token": 1172.5
+    },
+    "2": {
+     "target_in": 0.8476,
+     "argmax_in": 0.9789,
+     "rows_per_token": 1320.7
+    },
+    "4": {
+     "target_in": 0.8843,
+     "argmax_in": 0.9852,
+     "rows_per_token": 1617.1
+    }
+   }
+  },
+  "heldout_syslog": {
+   "positions": 2018999,
+   "bits_full": 2210655.6945623625,
+   "bits_fact": 2296515.652080474,
+   "bits_oracle": 2210655.8523110594,
+   "pct": 3.884,
+   "pct_oracle": 7e-06,
+   "rows_per_token": 5766.3,
+   "mean_cluster_rows": 4742.3,
+   "top_k": {
+    "1": {
+     "target_in": 0.9477,
+     "argmax_in": 0.9857,
+     "rows_per_token": 1172.8
+    },
+    "2": {
+     "target_in": 0.9635,
+     "argmax_in": 0.9947,
+     "rows_per_token": 1321.0
+    },
+    "4": {
+     "target_in": 0.9748,
+     "argmax_in": 0.9958,
+     "rows_per_token": 1617.2
+    }
+   }
+  }
+ },
+ "seconds": 229
+}

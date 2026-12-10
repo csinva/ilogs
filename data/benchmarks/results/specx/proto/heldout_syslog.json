@@ -1,0 +1,277 @@
+{
+ "doc": "specx task 4: the CPU-drafter prototype (ilogs/specx/engine.SpecXCoder) on held-out GB archives, 1 GPU, 8 CPU workers.\n\nOne coder (ilogs-gpu-v16.8-l18-s8k's config) zips the set once (gb_archive.compress_archive with the version's archive\noptions: vocabulary mask, splice marker, per-archive gains), then unzips the same blob several times in the same job:\n  base          EngineCoder._decode_spec (today: GPU n-gram chain, spec 3, spec_adapt)\n  gpu r<x>      SpecXCoder without the CPU drafter (GPU chain scored per order, global budget of x rows per slot)\n  cpu r<x>      SpecXCoder with the CPU drafter (8 worker processes) and a budget of x rows per slot\nEach arm: unzip wall time (model load excluded), steady tok/s, accepted drafts and rows per slot-step, sha256 of the\ndecoded texts vs the input (exactness), CPU worker busy time and host time per chunk.\nWrites data/benchmarks/results/specx/proto/<set>.json. Run: .venv/bin/python -P data/benchmarks/specx/proto.py SET [MB] [ARMS, e.g. base,cpu:3.0]\n",
+ "set": "heldout_syslog",
+ "mb": 64.0,
+ "version": "ilogs-gpu-v16.8-l18-s8k",
+ "bytes": 33804045,
+ "inputs": 194,
+ "out_bytes": 1486960,
+ "ratio": 22.73366129552913,
+ "zip_s": 256.7,
+ "load_s": 5.3,
+ "sha_in": "6c712a3346c353e4",
+ "job": "2669814",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "cpus": 8,
+ "arms": [
+  {
+   "arm": "cpu:3.0",
+   "unzip_s": 206.15,
+   "sha": "6c712a3346c353e4",
+   "exact": true,
+   "steady_tok_s": 63747,
+   "tok_s": 58616,
+   "stats": {
+    "drain_s": 60.86,
+    "drain_steps": 6320,
+    "steady_s": 141.864,
+    "steady_tokens": 9043470,
+    "tokens_total": 11890699,
+    "capture_s": 0.3,
+    "cap_slots": 776,
+    "n_jobs": 1535,
+    "unzip_gpu_s": 202.8560128211975,
+    "unzip_steps": 11776,
+    "syncs": 736,
+    "slots": 776,
+    "accepted_per_step": 1.196,
+    "slot_steps": 5414591,
+    "specx": {
+     "ravg": 3.0,
+     "drafts_rows_per_slot_step": 2.1222,
+     "cpu_chosen_share": 0.4472,
+     "host_s": 41.2,
+     "table_rows_pulled": 48972890,
+     "cpu": {
+      "workers": 8,
+      "busy_s": [
+       32.896,
+       33.518,
+       32.844,
+       32.902,
+       32.068,
+       33.434,
+       33.841,
+       33.274
+      ],
+      "entries": 94708654,
+      "epochs_done": [
+       735,
+       735,
+       735,
+       735,
+       735,
+       735,
+       735,
+       735
+      ],
+      "epochs": 735
+     }
+    }
+   }
+  },
+  {
+   "arm": "gpu:2.25",
+   "unzip_s": 216.56,
+   "sha": "6c712a3346c353e4",
+   "exact": true,
+   "steady_tok_s": 59612,
+   "tok_s": 55571,
+   "stats": {
+    "drain_s": 69.01,
+    "drain_steps": 6384,
+    "steady_s": 144.929,
+    "steady_tokens": 8639473,
+    "tokens_total": 11890699,
+    "capture_s": 0.16,
+    "cap_slots": 776,
+    "n_jobs": 1535,
+    "unzip_gpu_s": 213.97169947624207,
+    "unzip_steps": 12608,
+    "syncs": 788,
+    "slots": 776,
+    "accepted_per_step": 0.8453,
+    "slot_steps": 6443840,
+    "specx": {
+     "ravg": 2.25,
+     "drafts_rows_per_slot_step": 1.3266,
+     "cpu_chosen_share": 0.0,
+     "host_s": 0.0,
+     "table_rows_pulled": 0,
+     "cpu": null
+    }
+   }
+  },
+  {
+   "arm": "cpu:2.25",
+   "unzip_s": 211.27,
+   "sha": "6c712a3346c353e4",
+   "exact": true,
+   "steady_tok_s": 61721,
+   "tok_s": 57166,
+   "stats": {
+    "drain_s": 67.12,
+    "drain_steps": 6320,
+    "steady_s": 140.834,
+    "steady_tokens": 8692433,
+    "tokens_total": 11890699,
+    "capture_s": 0.2,
+    "cap_slots": 776,
+    "n_jobs": 1535,
+    "unzip_gpu_s": 208.00286197662354,
+    "unzip_steps": 12368,
+    "syncs": 773,
+    "slots": 776,
+    "accepted_per_step": 0.9023,
+    "slot_steps": 6250578,
+    "specx": {
+     "ravg": 2.25,
+     "drafts_rows_per_slot_step": 1.3147,
+     "cpu_chosen_share": 0.3866,
+     "host_s": 44.23,
+     "table_rows_pulled": 50635453,
+     "cpu": {
+      "workers": 8,
+      "busy_s": [
+       30.502,
+       30.933,
+       31.722,
+       30.298,
+       30.436,
+       30.389,
+       31.91,
+       31.713
+      ],
+      "entries": 94691949,
+      "epochs_done": [
+       772,
+       772,
+       772,
+       772,
+       772,
+       772,
+       772,
+       772
+      ],
+      "epochs": 772
+     }
+    }
+   }
+  },
+  {
+   "arm": "base",
+   "unzip_s": 231.19,
+   "sha": "6c712a3346c353e4",
+   "exact": true,
+   "steady_tok_s": 55256,
+   "tok_s": 52027,
+   "stats": {
+    "drain_s": 76.49,
+    "drain_steps": 6400,
+    "steady_s": 151.926,
+    "steady_tokens": 8394866,
+    "tokens_total": 11890699,
+    "capture_s": 0.56,
+    "cap_slots": 776,
+    "n_jobs": 1535,
+    "unzip_gpu_s": 228.54931378364563,
+    "unzip_steps": 12160,
+    "syncs": 760,
+    "slots": 776,
+    "spec": 3,
+    "accepted_per_step": 0.9667,
+    "slot_steps": 6046513,
+    "head": false,
+    "spec_adapt": {
+     "chunks_per_D": {
+      "0": 0,
+      "1": 188,
+      "2": 298,
+      "3": 274
+     },
+     "rate": {
+      "R8_D1": 762,
+      "R8_D2": 846,
+      "R8_D3": 824,
+      "R16_D1": 5605,
+      "R16_D2": 5255,
+      "R16_D3": 4165,
+      "R32_D1": 12083,
+      "R32_D2": 9300,
+      "R64_D1": 15511,
+      "R64_D2": 14879,
+      "R64_D3": 16237,
+      "R128_D1": 18264,
+      "R128_D2": 16923,
+      "R128_D3": 17804,
+      "R256_D1": 25198,
+      "R256_D2": 24827,
+      "R256_D3": 24529,
+      "R512_D1": 36090,
+      "R512_D2": 34170,
+      "R512_D3": 35499,
+      "R776_D1": 42959,
+      "R776_D2": 45153,
+      "R776_D3": 44568
+     }
+    }
+   }
+  },
+  {
+   "arm": "cpu:2.5",
+   "unzip_s": 205.88,
+   "sha": "6c712a3346c353e4",
+   "exact": true,
+   "steady_tok_s": 63484,
+   "tok_s": 58678,
+   "stats": {
+    "drain_s": 62.89,
+    "drain_steps": 6288,
+    "steady_s": 139.704,
+    "steady_tokens": 8868929,
+    "tokens_total": 11890699,
+    "capture_s": 0.2,
+    "cap_slots": 776,
+    "n_jobs": 1535,
+    "unzip_gpu_s": 202.64215517044067,
+    "unzip_steps": 12112,
+    "syncs": 757,
+    "slots": 776,
+    "accepted_per_step": 1.0173,
+    "slot_steps": 5894242,
+    "specx": {
+     "ravg": 2.5,
+     "drafts_rows_per_slot_step": 1.5835,
+     "cpu_chosen_share": 0.4114,
+     "host_s": 43.34,
+     "table_rows_pulled": 50149189,
+     "cpu": {
+      "workers": 8,
+      "busy_s": [
+       31.159,
+       30.601,
+       31.037,
+       30.153,
+       30.644,
+       30.493,
+       30.962,
+       31.362
+      ],
+      "entries": 94697278,
+      "epochs_done": [
+       756,
+       756,
+       756,
+       756,
+       756,
+       756,
+       756,
+       756
+      ],
+      "epochs": 756
+     }
+    }
+   }
+  }
+ ]
+}

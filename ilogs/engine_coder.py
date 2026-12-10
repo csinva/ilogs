@@ -18,6 +18,9 @@ from . import gpu_range
 from . import vllm_coder as vc
 from .engine import BN_ATT, Qwen3Engine, layer_windows, ring_sizes, tiles_for, QPT
 from .vllm_coder import MAGIC, _varint, _read_varint
+import triton
+import triton.language as tl
+from .gpu_draft import _hash as _ghash, _slot as _gslot
 
 ENGINE = "ilogs-engine-0"
 ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
@@ -36,15 +39,45 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 
 
 HYBRID = int(os.environ.get("ILOGS_HYBRID", "0"))  # with a draft head: use the n-gram chain when its matched order >= this (0: head only)
+GATE_K = float(os.environ.get("ILOGS_GATE_K", "0"))  # speculative unzip with a global row budget of (1 + GATE_K) rows per slot (_graph_gate); 0: off
+
+
+@triton.jit
+def _clook(S, OUTT, OUTS, TOK, OFF, N, ORD, KEY, DTOK, DSC, NORD: tl.constexpr, T, MASK, DMC: tl.constexpr, DMP: tl.constexpr):
+    """cpu_draft: the CPU table entry (draft tokens, scores) of each row's fresh context, longest order first (ilogs/specx/engine.py)."""
+    r = tl.program_id(0)
+    ar = tl.arange(0, DMP)
+    s = tl.load(S + r)
+    ot = tl.full((DMP,), -1, tl.int64)
+    osc = tl.zeros((DMP,), tl.float32)
+    if s >= 0:
+        off = tl.load(OFF + s)
+        n = tl.load(N + s)
+        found = 0
+        for o in tl.static_range(NORD):
+            m = tl.load(ORD + o)
+            if (found == 0) & (m <= n):
+                key = _ghash(TOK, off + n - m, m)
+                sl = _gslot(key, MASK)
+                if tl.load(KEY + o * T + sl) == key:
+                    base = (o * T + sl) * DMC
+                    ot = tl.load(DTOK + base + ar, mask=ar < DMC, other=-1).to(tl.int64)
+                    osc = tl.load(DSC + base + ar, mask=ar < DMC, other=0.0)
+                    found = 1
+    tl.store(OUTT + r * DMC + ar, ot, mask=ar < DMC)
+    tl.store(OUTS + r * DMC + ar, osc, mask=ar < DMC)
+
 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, **unused):
+                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
+        self.gate_k = GATE_K if gate_k is None or "ILOGS_GATE_K" in os.environ else float(gate_k)  # ILOGS_GATE_K (sweeps) over the version option (coder gate_k): _graph_gate
+        self.cpu_draft = int(os.environ.get("ILOGS_CPU_DRAFT", cpu_draft) or 0)  # with gate_k: CPU draft workers (ilogs/specx/cpu_draft.py); 0: off
         self.int_model = int_model  # v16 per-archive gains: the Tuner reads the int file
         if self.spec + 1 > QPT:
             raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
@@ -421,6 +454,17 @@ class EngineCoder(vc.VllmCoder):
         else:
             dr = None if self.head and not HYBRID else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         counts = [n for _, _, (n, _, _), *_ in jobs]
+        cpu, off_np, n_host, pend, pulled, host_s = None, None, None, None, 0, 0.0
+        self._ct = None
+        if self.gate_k and self.cpu_draft:  # CPU drafter (ilogs-finetune specx): workers build context-hash -> chain tables
+            from .specx import cpu_draft as CD
+            assert self.spec == CD.DM, f"cpu_draft needs spec = {CD.DM}"
+            off_np = g.off.cpu().numpy()
+            cpu = CD.CpuDrafter(len(g.tok), len(counts), np.r_[off_np, len(g.tok) - 1], W=self.cpu_draft, tbits=19, DEPTH=CD.DM)
+            O, T = len(CD.ORDERS), 1 << 19
+            self._ct = dict(key=torch.zeros(O * T, dtype=torch.int64, device=dev), dtok=torch.full((O * T, CD.DM), -1, dtype=torch.int32, device=dev),
+                            dsc=torch.zeros(O * T, CD.DM, dtype=torch.float32, device=dev), ord=torch.tensor(CD.ORDERS, dtype=torch.int64, device=dev), T=T, CD=CD)
+            n_host = np.zeros(len(counts), np.int64)
         self._mkt = None
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
             # with a draft head, marker steps leave its memory slightly misaligned: drafts get worse there, bytes never change
@@ -436,13 +480,13 @@ class EngineCoder(vc.VllmCoder):
         st["stream"].fill_(-1)
         order = sorted(range(len(jobs)), key=lambda j: -counts[j])
         # logits rows (slots x (drafts + 1)) x vocabulary must stay below 2**31 elements (int32 offsets in the kernels)
-        cap = max(8, min(S, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
+        cap = max(8, min(S, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
         free = list(range(cap))
         active = {}  # slot -> stream
         q = 0
         t0 = time.time(); replays = 0; syncs = 0
         t_drain, drain_step, drain_tok0, cap_s, cap0 = None, 0, 0, 0.0, 0.0  # cap_s: time capturing new CUDA graphs (once per shape)
-        ad = _SpecAdapt(self.spec, t0) if self.spec_adapt else None
+        ad = _SpecAdapt(self.spec, t0) if self.spec_adapt and not self.gate_k else None  # gate_k: the budget, not D, sets the rows
         if ad and self._mkt is not None:
             ad.Ds = [D for D in ad.Ds if D >= 1]  # a marker step needs a second row
         while q < len(order) or active:
@@ -471,7 +515,7 @@ class EngineCoder(vc.VllmCoder):
             fresh = ("spec", R, D) not in self._graphs
             if fresh:
                 torch.cuda.synchronize(); tc = time.time()
-            gr = self._graph_spec(R, g, st, dr, D)
+            gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
             if fresh:
                 torch.cuda.synchronize(); cap_s += time.time() - tc
             gr["row_slot"].copy_(torch.tensor(rows, device=dev))
@@ -485,6 +529,19 @@ class EngineCoder(vc.VllmCoder):
                 else:
                     gr["step"]()
                 replays += 1
+            if cpu is not None:  # while the GPU runs this chunk: last chunk's tokens to the workers, their rewritten rows to the GPU table
+                th = time.time()
+                if pend is not None:
+                    cpu.publish(*pend); pend = None
+                rws = cpu.pull()
+                if len(rws):
+                    pulled += len(rws)
+                    ca, ct, DMc = cpu.a, self._ct, self._ct["CD"].DM
+                    ri = torch.from_numpy(rws).pin_memory().to(dev, non_blocking=True)
+                    ct["dtok"].index_copy_(0, ri, torch.from_numpy(ca["dtok"].reshape(-1, DMc)[rws]).pin_memory().to(dev, non_blocking=True))
+                    ct["dsc"].index_copy_(0, ri, torch.from_numpy(ca["dsc"].reshape(-1, DMc)[rws]).pin_memory().to(dev, non_blocking=True))
+                    ct["key"].index_copy_(0, ri, torch.from_numpy(ca["key"].reshape(-1)[rws]).pin_memory().to(dev, non_blocking=True))
+                host_s += time.time() - th
             if prof is not None:
                 torch.cuda.synchronize(); prof.__exit__(None, None, None)
                 agg = self.stats.setdefault("prof", {})
@@ -499,6 +556,17 @@ class EngineCoder(vc.VllmCoder):
                 both = torch.cat([(g.n[sa] >= g.count[sa]).long(), st["cnt"]]).cpu().tolist(); syncs += 1
                 done, cn = both[:-2], both[-2:]
                 ad.measure(R, D, cn[0] + cn[1], time.time(), fresh or bool(adm_s))
+            elif cpu is not None:
+                nn_c = torch.stack([g.n[sa], g.count[sa]]).cpu().numpy(); syncs += 1
+                done = (nn_c[0] >= nn_c[1]).tolist()
+                th = time.time()
+                sa_np = sa.cpu().numpy()
+                lens = nn_c[0] - n_host[sa_np]
+                if lens.sum():  # the tokens decoded since the last chunk (one small gather and copy)
+                    idx = np.repeat(off_np[sa_np] + n_host[sa_np] - (np.cumsum(lens) - lens), lens) + np.arange(lens.sum())
+                    pend = (sa_np, nn_c[0].copy(), g.tok[torch.from_numpy(idx).to(dev)].cpu().numpy())
+                    n_host[sa_np] = nn_c[0]
+                host_s += time.time() - th
             else:
                 done = (g.n[sa] >= g.count[sa]).cpu().tolist(); syncs += 1
             for s, d in zip(act, done):
@@ -506,6 +574,9 @@ class EngineCoder(vc.VllmCoder):
                     del active[s]; free.append(s)
                     st["stream"][s] = -1
         torch.cuda.synchronize()
+        if cpu is not None:
+            self.stats["cpu_draft"] = dict(workers=self.cpu_draft, host_s=round(host_s, 2), rows_pulled=pulled)
+            cpu.close()
         cn = st["cnt"].tolist(); st["cnt"].zero_()
         t_end = time.time()
         tot = int(g.count.sum())
@@ -530,10 +601,135 @@ class EngineCoder(vc.VllmCoder):
         largest bucket; each graph used to allocate its own, which ran out of memory at short segments (many slots, many buckets)."""
         dt = getattr(self.eng, "logits_dtype", torch.bfloat16)
         b = getattr(self, "_slg", None)
-        if b is None or b.shape[0] < rows or b.dtype != dt:
-            cap = max(8, min(self.slots, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
-            self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), self.eng.V, dtype=dt, device="cuda")
+        if b is None or b.shape[0] < rows or b.dtype != dt or b.shape[1] != getattr(self.eng, "VL", self.eng.V):
+            cap = max(8, min(self.slots, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
+            self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), getattr(self.eng, "VL", self.eng.V), dtype=dt, device="cuda")
         return b[:rows]
+
+    def _graph_gate(self, R, g, st, dr):
+        """ILOGS_GATE_K = k: speculative unzip with a global row budget. Each step verifies R + K rows, K = round(k R)
+        (k >= 1 so a marker always fits): every slot's current token plus the K drafts with the highest calibrated
+        cumulative P(accept) over all slots and depths (top-K; scores strictly decrease along a chain, so each slot takes a
+        prefix: ragged tiles of 1 + d_r rows). P(accept) is measured in the graph per (matched n-gram order, depth):
+        conditional rates (accepted + 1) / (reached + 2), multiplied along the chain. Drafts decide only how many tokens a
+        step may take, never the decoded bytes, so the choice need not be deterministic."""
+        key = ("gate", R)
+        if key in self._graphs:
+            return self._graphs[key]
+        assert self.head is None and dr is not None, "ILOGS_GATE_K: n-gram drafter only"
+        dev, eng = "cuda", self.eng
+        Dm = self.spec
+        K = min(max(int(round(self.gate_k * R)), R if self._mkt is not None else 1), R * Dm)
+        Rt = R + K
+        full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
+        ordb = torch.zeros(R, dtype=torch.int64, device=dev)
+        row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
+        tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
+        lg = self._spec_logits(Rt)
+        jj = torch.arange(Dm + 1, device=dev)
+        jd = torch.arange(Dm, device=dev)
+        rid = torch.arange(Rt, device=dev)
+        maxp = self.max_len - 1
+        cnt = st["cnt"]
+        mkt = self._mkt
+        mkf, mkp = mkt if mkt is not None else (None, None)
+        if "gate_cal" not in st:  # per (order, depth): reached, accepted (shared by every row bucket's graph)
+            no = max(vc._NgramDrafter.ORDERS) + 1
+            st["gate_cal"] = torch.zeros(2, no, Dm, dtype=torch.float32, device=dev)
+        cal = st["gate_cal"]
+        BIG = 1 << 40
+        ct = self._ct
+        ctk = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
+        csc = torch.zeros(R, Dm, dtype=torch.float32, device=dev)
+
+        def step():
+            rsl = row_slot
+            s = st["stream"][rsl]
+            pos = st["pos"][rsl]
+            tok = st["tok"][rsl]
+            sc = s.clamp(min=0)
+            ok = (s >= 0) & (g.n[sc] < g.count[sc])
+            dr.draft(s, full, order=ordb)
+            cp = torch.cumprod((cal[1] + 1) / (cal[0] + 2), 1)  # [orders, Dm]: P(depths 1..j all accepted)
+            pr = torch.where((ordb[:, None] > 0) & (full != self.start), cp[ordb], torch.zeros_like(cp[ordb]))
+            usec = torch.zeros(R, dtype=torch.bool, device=dev)
+            if ct is not None:  # the CPU chain of the slot's fresh context, when its depth-1 score beats the GPU chain's
+                _clook[(R,)](s.contiguous(), ctk, csc, g.tok, g.off, g.n, ct["ord"], ct["key"], ct["dtok"], ct["dsc"],
+                             NORD=len(ct["CD"].ORDERS), T=ct["T"], MASK=ct["T"] - 1, DMC=Dm, DMP=triton.next_power_of_2(Dm))
+                csv = torch.where(ctk >= 0, csc, torch.zeros_like(csc))
+                usec = csv[:, 0] > pr[:, 0]
+                full.copy_(torch.where(usec[:, None], ctk.clamp(min=0), full))
+                pr = torch.cummin(torch.where(usec[:, None], csv, pr), 1).values
+            sco = (pr * (1 << 20)).long() * 64 + (Dm - jd)[None]  # strictly decreasing along the chain
+            if mkt is None:
+                cand = full
+                mkl = torch.zeros(R, dtype=torch.int64, device=dev)
+                lim = torch.full((R,), BIG, dtype=torch.int64, device=dev)
+            else:  # a slot whose next token follows a hole feeds [tok, MARKER, drafts...]: the marker row is forced
+                nb0 = g.n[sc]
+                pidx = torch.where(s >= 0, mkp[sc], mkp[-1])
+                mk = ok & (mkf[pidx] == nb0)
+                mnext = mkf[pidx + mk.long()]
+                mkl = mk.long()
+                cand = torch.where(mk[:, None], torch.cat([torch.full_like(full[:, :1], self.marker), full[:, :Dm - 1]], 1), full)
+                sco = torch.where(mk[:, None], torch.cat([torch.full_like(sco[:, :1], BIG * 64), sco[:, :Dm - 1]], 1), sco)
+                lim = (mnext - 1 - g.n[sc]).clamp(min=0)
+            sco = torch.where(ok[:, None], sco, -BIG * 64 - jd[None])
+            sel = torch.zeros(R * Dm, dtype=torch.bool, device=dev)
+            sel[torch.topk(sco.reshape(-1), K, sorted=False).indices] = True
+            d = sel.view(R, Dm).sum(1)
+            n = d + 1
+            off = torch.cumsum(n, 0) - n
+            rr = torch.repeat_interleave(torch.arange(R, device=dev), n, output_size=Rt)
+            jr = rid - off[rr]
+            x = torch.where(jr == 0, tok[rr], cand[rr, (jr - 1).clamp(min=0)])
+            rpos = (pos[rr].long() + jr).clamp(max=maxp).to(torch.int32)
+            rslot = rsl[rr].to(torch.int32)
+            tiles[0].copy_(rsl.to(torch.int32)); tiles[1].copy_(off.to(torch.int32)); tiles[2].copy_(n.to(torch.int32)); tiles[3].copy_(pos)
+            h = eng.forward(x, rslot, rpos, tiles, qt=self.qt)
+            eng.logits(h, out=lg)
+            dnext = torch.cat([x[1:], x[:1]])  # row i checks the next row's token (the last row of a slot has no draft)
+            hd = (jr < d[rr]) & (jr >= mkl[rr]) & ((jr - mkl[rr]) < lim[rr])
+            st0 = off + mkl
+            blo, bhi = vc.bounds_rows_block(lg, dnext.clamp(0, eng.V - 1))
+            nb = g.n[sc].clone()
+            acc = g.accept(st0, sc, ok, hd, blo, bhi)
+            cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()
+            dl = (d - mkl).clamp(min=0)  # drafts offered (beyond the marker)
+            reach = (ok & ~usec)[:, None] & (jd[None] < dl[:, None]) & (jd[None] <= acc[:, None])  # GPU chains only
+            took = reach & (jd[None] < acc[:, None])
+            oi = ordb[:, None].expand(R, Dm)
+            ix = (oi.reshape(-1), jd.expand(R, Dm).reshape(-1))  # dense (no boolean indexing: graph capture)
+            cal[0].index_put_(ix, reach.reshape(-1).float(), accumulate=True)
+            cal[1].index_put_(ix, took.reshape(-1).float(), accumulate=True)
+            ok2 = ok & (g.n[sc] < g.count[sc])
+            w, p = g.window(sc)
+            sel_ = getattr(vc, "decode_rows_sel", None)
+            tokens, lo, hi = sel_(lg, st0 + acc, w, p) if sel_ is not None else vc.decode_rows_block(lg[st0 + acc], w, p)
+            g.narrow(sc, ok2, lo, hi)
+            dv = dnext[(st0[:, None] + jj[None]).clamp(max=Rt - 1)]  # [R, Dm + 1]: the drafts taken, in order
+            forced = torch.where(jj[None] < acc[:, None], dv, tokens[:, None])
+            keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
+            g.record(sc.repeat_interleave(Dm + 1), (nb[:, None] + jj[None]).reshape(-1), forced.reshape(-1), keep.reshape(-1))
+            st["tok"][rsl] = torch.where(ok2, tokens, tok)
+            adv = acc + ok2.long() + mkl * ok.long()
+            st["pos"][rsl] = torch.where(ok, (pos.long() + adv).clamp(max=maxp).to(torch.int32), pos)
+            if mkt is not None:
+                hit = ok & mk
+                mkp.index_add_(0, torch.where(hit, sc, torch.full_like(sc, mkp.numel() - 1)), hit.long())
+
+        if not self.graphs:
+            self._graphs[key] = dict(step=step, row_slot=row_slot, tiles=tiles, lg=lg)
+            return self._graphs[key]
+        sm = torch.cuda.Stream(); sm.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(sm):
+            step()
+        torch.cuda.current_stream().wait_stream(sm)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, pool=self._gpool()):
+            step()
+        self._graphs[key] = dict(graph=graph, step=step, row_slot=row_slot, tiles=tiles, lg=lg)
+        return self._graphs[key]
 
     def _graph_spec(self, R, g, st, dr, D=None):
         D = self.spec if D is None else int(D)
@@ -668,7 +864,7 @@ class EngineCoder(vc.VllmCoder):
         row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
         tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
         tiles[1] = torch.arange(R, dtype=torch.int32, device=dev); tiles[2] = 1
-        lg = torch.empty(R, eng.V, dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
+        lg = torch.empty(R, getattr(eng, "VL", eng.V), dtype=getattr(eng, "logits_dtype", torch.bfloat16), device=dev)
         maxp = self.max_len - 1
 
         def step():

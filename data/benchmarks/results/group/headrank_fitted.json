@@ -1,0 +1,18 @@
+{
+ "heldout_agent_r128": {
+  "bits_per_token": 2.586279420312485,
+  "bits_ratio": 1.3003695114968548
+ },
+ "heldout_syslog_r128": {
+  "bits_per_token": 1.2481299124591623,
+  "bits_ratio": 1.1397159451996
+ },
+ "heldout_agent_r256": {
+  "bits_per_token": 2.359140647984467,
+  "bits_ratio": 1.18616517143429
+ },
+ "heldout_syslog_r256": {
+  "bits_per_token": 1.189632185375031,
+  "bits_ratio": 1.0862993964491905
+ }
+}

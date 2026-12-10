@@ -24,6 +24,7 @@ SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention 
 # warps of the per-row small kernels (0: Triton default 4); same integers, launch shape only (v16.7 unzip profile: 34% small kernels)
 _W = lambda k: (dict(num_warps=int(_os.environ[k])) if int(_os.environ.get(k, "0")) else {})  # noqa: E731
 SILU_W, NORM_W, OREQ_W = _W("ILOGS_SILU_WARPS"), _W("ILOGS_NORM_WARPS"), _W("ILOGS_OREQ_WARPS")
+GUFUSE = _os.environ.get("ILOGS_GUFUSE", "0") == "1"  # gu GEMM + silu + static requant in one kernel (same integers; A/B, then default)
 # BSKIP: zip attention: skip key blocks whose every p is 0 (same integers; slower, off)
 # zip attention tiles: 64 queries x 8 warps (ILOGS_IQZIP / ILOGS_IZWARPS; was 16 x 4): same archives, zip GPU time -2 to -4% at
 # 1 GB (job 2668020; kernel sweep data/benchmarks/results/v17_engine/zip_attn_sweep.json)
@@ -34,6 +35,8 @@ from . import engine_intv2_coder as C2
 from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requant as rq_ref
 from .finetune.intv3_ref import IntV3
 
+
+RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 
 @triton.jit
 def _rq(u, s):
@@ -200,6 +203,129 @@ def _silureq3(GU, SIG, D8, RS, RS0, SD, N: tl.constexpr, BLOCK: tl.constexpr, ST
 
 
 @triton.jit
+def _igemm_gu_silu(A, W, RS, RS0, MQ, SH, SIG, D8, SD, M, NI, K, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    """ILOGS_GUFUSE: the gu GEMM (columns c of g and NI + c of u in one tile) with _igemm_rq's requant, then _silureq3's
+    STATIC body in the epilogue, writing D8 int8 [M, NI] directly (no int32 gu in memory, one launch less per layer).
+    Same integers: each g, u passes the same int64 -> int32 store cast as the unfused path."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, BK)
+    ag = tl.zeros([BM, BN], tl.int32)
+    au = tl.zeros([BM, BN], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        wg = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
+        au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
+    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
+    g = _rq_cols(ag, rs, rs0, MQ, SH, rn, NI)
+    u = _rq_cols(au, rs, rs0, MQ + NI, SH + NI, rn, NI)
+    a_ = tl.abs(g)
+    idx = tl.minimum(a_ >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a_ & 63)
+    s0 = tl.load(SIG + idx).to(tl.int64)
+    s1 = tl.load(SIG + idx + 1).to(tl.int64)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    hh = (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+    d = tl.minimum(tl.maximum(_rq(hh, tl.load(SD).to(tl.int64)), -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+
+
+@triton.jit
+def _bitlen_v(v):
+    """bitlen of each element of v >= 0 (int64 tensor): the number of k in 0..62 with v >= 2^k (intv2_ref.bitlen)."""
+    b = tl.zeros(v.shape, tl.int64)
+    for k in tl.static_range(63):
+        b += (v >= (tl.full((), 1, tl.int64) << k)).to(tl.int64)
+    return b
+
+
+@triton.jit
+def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, sw_n, NB, BM: tl.constexpr, BK: tl.constexpr,
+                     DB: tl.constexpr):
+    """d_block (meta d_block = DB = 128): the gu GEMM for one block of DB MLP channels (g and u), _silureq3's h in the
+    epilogue, then IntV3.down_block's int8 step: hh = clamp(h, +-127 << ECAP), e = max(bitlen(row's block absmax) - 7, 0),
+    D8 = clamp(rq(hh, e), -127, 127); writes D8 int8 [M, NI] and DE int8 [M, NB] (column pn)."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * DB + tl.arange(0, DB)
+    rk = tl.arange(0, BK)
+    ag = tl.zeros([BM, DB], tl.int32)
+    au = tl.zeros([BM, DB], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        wg = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
+        au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
+    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
+    g = _rq_cols(ag, rs, rs0, MQ, SH, rn, NI)
+    u = _rq_cols(au, rs, rs0, MQ + NI, SH + NI, rn, NI)
+    a_ = tl.abs(g)
+    idx = tl.minimum(a_ >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a_ & 63)
+    s0 = tl.load(SIG + idx).to(tl.int64)
+    s1 = tl.load(SIG + idx + 1).to(tl.int64)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    hh = (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+    lim = tl.full((), 127, tl.int64) << ECAP.to(tl.int64)
+    hh = tl.minimum(tl.maximum(hh, -lim), lim)
+    hh = tl.where(rn[None, :] < NI, hh, 0)
+    e = tl.maximum(_bitlen_v(tl.max(tl.abs(hh), 1)) - 7, 0)
+    d = tl.minimum(tl.maximum(_rq(hh, e[:, None]), -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+    tl.store(DE + rm * NB + pn, e.to(tl.int8), mask=rm < M)
+
+
+@triton.jit
+def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr):
+    """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
+    DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, DB)
+    acc = tl.zeros([BM, BN], tl.int64)
+    for j in range(0, NB):
+        kk = j * DB + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+        aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+        e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+        acc += aj.to(tl.int64) << e[:, None]
+    mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+    sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+    p = acc * mq[None, :]
+    s = sh[None, :] + tl.zeros([BM, BN], tl.int64)
+    r = tl.maximum(s, 0)
+    lft = tl.maximum(-s, 0)
+    half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    y = ((p + half) >> r) << lft
+    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
+
+
+@triton.jit
+def _rq_cols(acc, rs, rs0, MQ, SH, rn, N):
+    """_igemm_rq's epilogue on one int32 tile, then its int32 store cast, back to int64."""
+    mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+    sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+    p = acc.to(tl.int64) * rs[:, None] * mq[None, :]
+    s = sh[None, :] - rs0[:, None]
+    r = tl.maximum(s, 0)
+    lft = tl.maximum(-s, 0)
+    half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    return (((p + half) >> r) << lft).to(tl.int32).to(tl.int64)
+
+
+@triton.jit
 def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
             VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0):
     """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
@@ -282,6 +408,12 @@ class IntV3Fast(IntV3):
         self.km = [torch.zeros(slots, n, k, dtype=torch.int32, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self.ke = [torch.zeros(slots, n, k, dtype=torch.int8, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
+        self._ones01(1)
+        self.dblock = int((getattr(self, "meta", None) or {}).get("d_block") or 0)
+        self.decap = int((getattr(self, "meta", None) or {}).get("d_ecap") or 20)
+        if self.dblock:
+            assert self.dblock == 128 and all(int(q["gu8"][0].shape[0]) // 2 % 128 == 0 for q in self.layers), "d_block 128 needs MLP widths in 128s"
+            self._dexp(1)
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
@@ -293,8 +425,11 @@ class IntV3Fast(IntV3):
         self.emb32 = rq_ref(self.head_w.to(I64) * self.head_m[:, None], sh).clamp(-SATV, SATV).to(torch.int32).contiguous()
 
     def _gemm(self, p, k, X8, rs, rs0, out=None):
+        """igemm_rq of site k; o and down (the residual adds) in int64, as intv3_ref: an int32 store wrapped |y| >= 2^31 before
+        the saturating add (Mac / CPU mismatch on v18wd8k seg 837, 2026-12-10). Other sites stay int32."""
         w, m, sh = p[k + "8"]
-        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg if X8.shape[0] < 512 else self.gcfg_big, out=out)
+        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg if X8.shape[0] < 512 else self.gcfg_big, out=out,
+                        dtype=torch.int64 if k in ("o", "down") and RES64 else torch.int32)
 
     @torch.no_grad()
     def forward_rows(self, tokens, slots, pos, tiles, qt):
@@ -354,12 +489,61 @@ class IntV3Fast(IntV3):
                 _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
+            if getattr(self, "dblock", 0):  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
+                w, mq, sh = p["gu8"]
+                nI = w.shape[0] // 2
+                DB = self.dblock
+                NB = nI // DB
+                d8 = dbuf[:M * nI].view(M, nI)
+                de = self._dexp(M * NB).view(M, NB)
+                # tiles from data/benchmarks/dblk_kernel_bench.py (job 2669800): gu 64 x 128 x 8 warps x 3 stages at 3,104 and 16,384 rows;
+                # down 64 x 64 x 4 x 3 (unzip) / 128 x 64 x 4 x 4 (zip): MLP -14.5% / -12.5% vs gu GEMM + _silureq3 + down GEMM
+                BM = 32 if M < 512 else 64
+                _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sig32, d8, de, M, nI, 1024, self.decap,
+                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=3)
+                wd, md, shd = p["down8"]
+                N = wd.shape[0]
+                y = self._dbuf(M, N)
+                BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
+                _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
+                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd)
+                continue
+            if GUFUSE and sd:
+                w, mq, sh = p["gu8"]
+                nI = w.shape[0] // 2
+                d8 = dbuf[:M * nI].view(M, nI)
+                BM, BN, BK = self.gcfg if M < 512 else self.gcfg_big
+                _igemm_gu_silu[(triton.cdiv(M, BM), triton.cdiv(nI, BN))](x8, w, rs, rs0, mq, sh, self.sig32, d8, p["sd"], M, nI, 1024,
+                                                                          x8.stride(0), w.stride(0), BM=BM, BN=BN, BK=BK,
+                                                                          num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=3)
+                o1, o0 = self._ones01(M)
+                y = self._gemm(p, "down", d8, o1, o0)
+                continue
             gu = self._gemm(p, "gu", x8, rs, rs0)
             nI = gu.shape[1] // 2  # this layer's MLP width
             d8 = dbuf[:M * nI].view(M, nI)
             _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=nI, BLOCK=triton.next_power_of_2(nI), STATIC=bool(sd), **SILU_W)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+    def _dexp(self, n):
+        """d_block: the per-(row, block) D8 exponents, int8, one persistent buffer (graph capture)."""
+        b = getattr(self, "_de", None)
+        if b is None or b.numel() < n:
+            self._de = b = torch.empty(max(n, int(self.kc[0].shape[0]) * 32 * 24), dtype=torch.int8, device="cuda")
+        return b[:n]
+
+    def _dbuf(self, M, N):
+        return torch.empty(M, N, dtype=torch.int64 if RES64 else torch.int32, device="cuda")  # the down output (residual site)
+
+    def _ones01(self, M):
+        """Persistent rowscale 1 / 0 for a static site read by the next GEMM (the fused gu kernel can't write rs in place:
+        its other column tiles still read the norm's rs). Allocated before graph capture at the largest M seen."""
+        b = getattr(self, "_o01", None)
+        if b is None or b[0].numel() < M:
+            n = max(M, int(self.kc[0].shape[0]) * 32)
+            self._o01 = b = (torch.ones(n, dtype=torch.int32, device="cuda"), torch.zeros(n, dtype=torch.int32, device="cuda"))
+        return b[0][:M], b[1][:M]
 
     def _scratch(self, n):
         """v17: one persistent int32 score scratch shared by every attention call and every captured step graph (a
@@ -375,9 +559,33 @@ class IntV3Fast(IntV3):
                 self._scr = b = torch.empty(self.kc[0].shape[0] * HK * 32 * (triton.cdiv(L, 64) * 64), dtype=torch.int32, device="cuda")
         return b[:n] if n <= b.numel() else None
 
+    @property
+    def VL(self):
+        """logits row width: the archive's present ids under a packed vocabulary (v17.5), else the full vocabulary"""
+        pk = getattr(self, "pk", None)
+        return pk["P"] if pk is not None else self.V
+
+    def set_pack(self, present):
+        """v17.5 packed vocabulary: present = bool [V] (ids the archive codes) or None. Logits, CDF and decode then run over
+        the P present ids in id order (packed index i = id cols[i]); absent ids cannot be coded. Same logits for present ids as the
+        masked full head; the CDF differs only in the 2-unit floor (2 P instead of 2 V), so a packed archive is its own format."""
+        if present is None:
+            self.pk = None
+            return
+        cols = torch.nonzero(torch.as_tensor(present[:self.V], device="cuda"))[:, 0].contiguous()
+        inv = torch.zeros(self.V + 1, dtype=torch.int64, device="cuda")
+        inv[cols] = torch.arange(cols.numel(), device="cuda")
+        ok = torch.zeros(self.V + 1, dtype=torch.bool, device="cuda"); ok[cols] = True  # absent ids (drafts) get an empty interval
+        self.pk = dict(P=int(cols.numel()), cols=cols, inv=inv, ok=ok, hw8=self.hw8.index_select(0, cols).contiguous(),
+                       hm32=self.hm32.index_select(0, cols).contiguous())
+
     def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG):
         """x int64 [R, 1024] -> int32 [R, V] (Q.10), equal to IntV3.logits; tmax: also the row max per column tile."""
         R, V = x.shape[0], self.V
+        pk = getattr(self, "pk", None)  # v17.5 packed vocabulary: a dense head over the archive's present ids only
+        hw8, hm32 = (pk["hw8"], pk["hm32"]) if pk is not None else (self.hw8, self.hm32)
+        if pk is not None:
+            V = pk["P"]
         xi = x.clamp(-SATV, SATV).to(torch.int32).contiguous()
         x8 = torch.empty(R, 1024, dtype=torch.int8, device=x.device)
         rs = torch.empty(R, dtype=torch.int32, device=x.device); rs0 = torch.empty_like(rs)
@@ -389,7 +597,7 @@ class IntV3Fast(IntV3):
         BM, BN, BK, nw, ns = cfg
         nt = triton.cdiv(V, BN)
         tm = torch.empty(R, nt, dtype=torch.int32, device=x.device) if tmax else y
-        vm = getattr(self, "vmask", None)
+        vm = getattr(self, "vmask", None) if pk is None else None
         if vm is not None and HGATHER:  # only the present ids' rows: GEMM over P of V columns, absent columns filled
             key = vm.data_ptr()
             if getattr(self, "_hg_key", None) != key:
@@ -412,9 +620,9 @@ class IntV3Fast(IntV3):
                                                COLS=cols, NC=cols.numel(), GATHER=1)
             return (y, tm) if tmax else y
         self._hg_filled = set()  # the full head writes every column: buffers must be refilled under the next mask
-        _ihead8[(triton.cdiv(R, BM), nt)](x8, self.hw8, self.hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
+        _ihead8[(triton.cdiv(R, BM), nt)](x8, hw8, hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                           WMAX=int(tmax), num_warps=nw, num_stages=ns,
-                                          VM=vm if vm is not None else self.hm32, HASM=int(vm is not None))
+                                          VM=vm if vm is not None else hm32, HASM=int(vm is not None))
         return (y, tm) if tmax else y
 
 
@@ -458,9 +666,10 @@ def _lg_rows(eng, R, dev):
     every zip group ends with an odd row count). A buffer is never freed (step graphs may point into it); a call
     needing more rows than any buffer adds one of max(R, 2048) rows."""
     bufs = eng.__dict__.setdefault("_lgbufs", [])
+    W = getattr(eng, "VL", eng.V)  # v17.5: packed archives use narrower rows
     for b in bufs:
-        if b.shape[0] >= R:
+        if b.shape[0] >= R and b.shape[1] == W:
             return b[:R]
-    b = torch.empty(max(R, 2048), eng.V, dtype=torch.int32, device=dev)
+    b = torch.empty(max(R, 2048), W, dtype=torch.int32, device=dev)
     bufs.append(b)
     return b[:R]

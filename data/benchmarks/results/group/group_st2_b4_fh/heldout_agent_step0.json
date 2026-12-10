@@ -1,0 +1,37 @@
+{
+ "set": "heldout_agent",
+ "step": 0,
+ "run": "group_st2_b4_fh",
+ "B": 4,
+ "rank_head": 128,
+ "tokens": 1384262,
+ "bits_per_token_group": 16.078022883667444,
+ "bits_per_token_base": 1.9888803893405804,
+ "bits_ratio": 8.083956667197148,
+ "bpb_group": 3.381302986293699,
+ "bpb_base": 0.4182732695753127,
+ "by_j": {
+  "0": {
+   "tokens": 346046,
+   "bits_group": 1.9935,
+   "bits_base": 1.9935
+  },
+  "1": {
+   "tokens": 346101,
+   "bits_group": 19.302,
+   "bits_base": 1.9865
+  },
+  "2": {
+   "tokens": 346058,
+   "bits_group": 21.1978,
+   "bits_base": 1.986
+  },
+  "3": {
+   "tokens": 346057,
+   "bits_group": 21.8179,
+   "bits_base": 1.9895
+  }
+ },
+ "seconds": 33.3,
+ "time_et": "2026-12-10 11:29:10"
+}

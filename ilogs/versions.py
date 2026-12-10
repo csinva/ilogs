@@ -416,6 +416,15 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-s8k: the 8K line on v18w8k (v16.8 healed at 8K with global layers 1 and 8 at 1,024, KD v15c, 7.5K steps). Held-out 64 MB
+    # vs v16.8-s8k (jobs 2669587-88, exact): unzip -2% agent / -4% logs, zip -2%, ratio -0.2%.
+    "ilogs-gpu-v16.8w-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18w8k_heal/merged",
+                          coder=dict(segment=8192, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18w8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
     # v16.8-l18-s16k: the 18-layer fast line at 16,384-token segments.
     "ilogs-gpu-v16.8-l18-s16k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd_long/merged",
                           coder=dict(segment=16384, spec=3, spec_adapt=True, n3=0.0,
@@ -432,6 +441,118 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-l18-s8k: the 18-layer 8K line healed at 8K (v18wd8k: stored 18-layer 1 and 7 windowed at 1,024, KD v15c, 7.5K steps): -0.2% bits vs v18wd_long at 8K.
+    "ilogs-gpu-v16.8w-l18-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+                          coder=dict(segment=8192, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-l18-s4k: v18wd8k at 4,096-token segments.
+    "ilogs-gpu-v16.8w-l18-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+                          coder=dict(segment=4096, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v16.8w-l18-s8k-g: + speculation gating (coder gate_k = 1.0, spec 7): R + R rows per step to the drafts with the highest calibrated
+    # P(accept) per n-gram order and depth (engine_coder._graph_gate); PairLogs 64 MB 8K steady unzip +6.5% (job 2669813), same bytes.
+    "ilogs-gpu-v16.8w-l18-s8k-g": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=1.0, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v16.8w-l18-s4k-g: + speculation gating (coder gate_k = 1.0, spec 7): R + R rows per step to the drafts with the highest calibrated
+    # P(accept) per n-gram order and depth (engine_coder._graph_gate); PairLogs 64 MB 8K steady unzip +6.5% (job 2669813), same bytes.
+    "ilogs-gpu-v16.8w-l18-s4k-g": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wd8k_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wd8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.0-l14-s8k: 14 layers (v19l14_8k: 18-layer positions 3, 6, 9, 15 dropped from v18wd_long, 8K heal): +6.0% / +3.3% bits vs v18wd_long at 8K (agent / syslog).
+    "ilogs-gpu-v17.0-l14-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v19l14_8k_heal/merged",
+                          coder=dict(segment=8192, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v19l14_8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v17.0-l14-s4k: v19l14_8k at 4,096-token segments.
+    "ilogs-gpu-v17.0-l14-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v19l14_8k_heal/merged",
+                          coder=dict(segment=4096, spec=3, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v19l14_8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.1-s8k: v20l14 (14 layers from l14a, 8K windows, static n, block d 128; 7.5K-step heal; int sha 9d11d260) at 8,192-token
+    # segments, speculation gating + CPU draft tables. Held-out GB stream vs v18wd_long: +3.1 to +3.3% agent bits.
+    "ilogs-gpu-v17.1-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v20l14_heal/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v20l14/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v17.1-s4k: v20l14 (14 layers from l14a, 8K windows, static n, block d 128; 7.5K-step heal; int sha 9d11d260) at 4,096-token
+    # segments, speculation gating + CPU draft tables. Held-out GB stream vs v18wd_long: +3.1 to +3.3% agent bits.
+    "ilogs-gpu-v17.1-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v20l14_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v20l14/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.1p-s4k: v17.1-s4k + packed vocabulary (head, CDF and decode over the archive's present ids; header flag 8): 64 MB
+    # A/Bs steady unzip +6.0% PairLogs, +5.3% enwik8, +7.5% at 256 windows; zip GPU -11 to -14%; ratio unchanged (jobs 2671188/360/453).
+    "ilogs-gpu-v17.1p-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v20l14_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v20l14/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.3m-s4k: v23w_mix (v20l14 with windows 256/512/1024 by layer, mostly 256; 5K-step heal; int sha dbd30fb9) + packed vocabulary,
+    # gating, CPU drafts. Held-out bits vs v20l14 +0.63% at 4K; unhealed window map 1.19x steady unzip.
+    "ilogs-gpu-v17.3m-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v23w_mix_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v23w_mix/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.2-s8k: v21l12 (12 layers from v20l14, dropping its stored layers 4 and 6; 7.5K-step heal; int sha 5995a49c) at
+    # 8,192-token segments, gating + CPU drafts. Held-out GB stream vs v18wd_long: +6.8 to +7.2% agent bits (+3.6% vs v20l14).
+    "ilogs-gpu-v17.2-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v21l12_heal/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v21l12/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=8192),
+    # v17.2-s4k: v21l12 (12 layers from v20l14, dropping its stored layers 4 and 6; 7.5K-step heal; int sha 5995a49c) at
+    # 4,096-token segments, gating + CPU drafts. Held-out GB stream vs v18wd_long: +6.8 to +7.2% agent bits (+3.6% vs v20l14).
+    "ilogs-gpu-v17.2-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v21l12_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v21l12/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.0-l14-s4k-g: v17.0-l14-s4k + speculation gating (gate_k 1.0, spec 7) + CPU draft tables (cpu_draft 8 workers); unzip only, same archive.
+    "ilogs-gpu-v17.0-l14-s4k-g": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v19l14_8k_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v19l14_8k/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v15.4-l14a: v15.4-l14 with l14a (14 layers, agent-heavy heal from v15b, 5,000 steps; int sha 1f785d68). Held-out GB stream
     # bpb at 32K vs v14.1 + marker: agent +3.6%, syslog +0.9% (l14s about 1 point worse on both; ilogs-finetune 2026-12-09).
     "ilogs-gpu-v15.4-l14a": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/lyr_l14a/merged",
