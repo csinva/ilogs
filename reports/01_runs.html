@@ -14,10 +14,12 @@ ilogs-gpu-v16.3 in its GB archive, reaches ratio 12.7 and takes about 57 min to 
 17 h unzip at 8,192-token segments) that is 1.12x the ratio with 1.3x faster zip and 3.4x faster unzip; against the original
 gptzip loop with the same base model (ratio 9.4, about 56 days zip and 53 days unzip per GB, estimated) about 1,400x faster zip and
 250x faster unzip. The best classical compressor, paq8px -8LT, reaches 7.5 in about 20 h each way on 8 CPU cores; zstd -19 --long
-4.4 in 41 s. <b>Toward 2x (2026-12-10):</b> the fast line ilogs-gpu-v16.7-s16k (global attention layers 1 and 8 windowed at
-2,048 tokens, lower windows at 256, 16K segments) unzips 1 GB in about 2.3 h and zips it in about 39 min at ratio 12.5: 2.1x faster
-unzip and 1.4x faster zip than v16.3 for 2.5% less ratio (<a href="#fig-2a">Fig. 2a</a>, blue-purple star; plan in
-<a href="01b_plan.html#sec-0-2">report 01b</a>). Generated 2026-12-10 ET.</p>
+4.4 in 41 s. <b>Toward 2x (2026-12-10):</b> versions v16.4 to v16.9 shorten attention (sliding windows on 3 of the 4 global
+layers and on the lower layers, each healed) and add fast lines at shorter segments and 18 layers. Per GB of Table 1&rsquo;s text
+on one H100 (<a href="#fig-2a">Fig. 2a</a>), against v16.3&rsquo;s 54 min zip, 4.9 h unzip and ratio 12.8: v16.8 at 32K: 44 min,
+3.2 h, 12.8 (1.55x unzip at the same ratio); v16.8-s16k: 39 min, 2.3 h, 12.5 (2.2x); v16.8-s8k: 36 min, 1.85 h, 12.3 (2.7x
+unzip, 1.5x zip, -4% ratio); v16.8-l18-s8k (18 layers): 33 min, 1.74 h, 12.0 (2.8x, 1.6x, -6%). Plan in
+<a href="01b_plan.html#sec-0-2">report 01b</a>. Generated 2026-12-10 ET.</p>
 <ul class=lead>
 <li><b>This report:</b> the figures. Every table behind them (Tables 1-10), the plan, a handoff for the next agent and the
 version history are in <a href="01b_plan.html">report 01b</a>; the algorithm in <a href="00_overview.html">report 00</a>.</li>
