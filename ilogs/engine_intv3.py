@@ -235,6 +235,82 @@ def _igemm_gu_silu(A, W, RS, RS0, MQ, SH, SIG, D8, SD, M, NI, K, sa_m, sw_n, BM:
 
 
 @triton.jit
+def _bitlen_v(v):
+    """bitlen of each element of v >= 0 (int64 tensor): the number of k in 0..62 with v >= 2^k (intv2_ref.bitlen)."""
+    b = tl.zeros(v.shape, tl.int64)
+    for k in tl.static_range(63):
+        b += (v >= (tl.full((), 1, tl.int64) << k)).to(tl.int64)
+    return b
+
+
+@triton.jit
+def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, sw_n, NB, BM: tl.constexpr, BK: tl.constexpr,
+                     DB: tl.constexpr):
+    """d_block (meta d_block = DB = 128): the gu GEMM for one block of DB MLP channels (g and u), _silureq3's h in the
+    epilogue, then IntV3.down_block's int8 step: hh = clamp(h, +-127 << ECAP), e = max(bitlen(row's block absmax) - 7, 0),
+    D8 = clamp(rq(hh, e), -127, 127); writes D8 int8 [M, NI] and DE int8 [M, NB] (column pn)."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * DB + tl.arange(0, DB)
+    rk = tl.arange(0, BK)
+    ag = tl.zeros([BM, DB], tl.int32)
+    au = tl.zeros([BM, DB], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        wg = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
+        ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
+        au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
+    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
+    g = _rq_cols(ag, rs, rs0, MQ, SH, rn, NI)
+    u = _rq_cols(au, rs, rs0, MQ + NI, SH + NI, rn, NI)
+    a_ = tl.abs(g)
+    idx = tl.minimum(a_ >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a_ & 63)
+    s0 = tl.load(SIG + idx).to(tl.int64)
+    s1 = tl.load(SIG + idx + 1).to(tl.int64)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    hh = (((g * sg + (1 << 15)) >> 16) * u + (1 << 11)) >> 12
+    lim = tl.full((), 127, tl.int64) << ECAP.to(tl.int64)
+    hh = tl.minimum(tl.maximum(hh, -lim), lim)
+    hh = tl.where(rn[None, :] < NI, hh, 0)
+    e = tl.maximum(_bitlen_v(tl.max(tl.abs(hh), 1)) - 7, 0)
+    d = tl.minimum(tl.maximum(_rq(hh, e[:, None]), -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+    tl.store(DE + rm * NB + pn, e.to(tl.int8), mask=rm < M)
+
+
+@triton.jit
+def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr):
+    """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
+    DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq."""
+    pm, pn = tl.program_id(0), tl.program_id(1)
+    rm = pm * BM + tl.arange(0, BM)
+    rn = pn * BN + tl.arange(0, BN)
+    rk = tl.arange(0, DB)
+    acc = tl.zeros([BM, BN], tl.int64)
+    for j in range(0, NB):
+        kk = j * DB + rk
+        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+        w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+        aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+        e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+        acc += aj.to(tl.int64) << e[:, None]
+    mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+    sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+    p = acc * mq[None, :]
+    s = sh[None, :] + tl.zeros([BM, BN], tl.int64)
+    r = tl.maximum(s, 0)
+    lft = tl.maximum(-s, 0)
+    half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    y = ((p + half) >> r) << lft
+    tl.store(Y + rm[:, None] * N + rn[None, :], y.to(tl.int32), mask=(rm[:, None] < M) & (rn[None, :] < N))
+
+
+@triton.jit
 def _rq_cols(acc, rs, rs0, MQ, SH, rn, N):
     """_igemm_rq's epilogue on one int32 tile, then its int32 store cast, back to int64."""
     mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
@@ -331,6 +407,11 @@ class IntV3Fast(IntV3):
         self.ke = [torch.zeros(slots, n, k, dtype=torch.int8, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
         self._ones01(1)
+        self.dblock = int((getattr(self, "meta", None) or {}).get("d_block") or 0)
+        self.decap = int((getattr(self, "meta", None) or {}).get("d_ecap") or 20)
+        if self.dblock:
+            assert self.dblock == 128 and all(int(q["gu8"][0].shape[0]) // 2 % 128 == 0 for q in self.layers), "d_block 128 needs MLP widths in 128s"
+            self._dexp(1)
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
@@ -403,6 +484,23 @@ class IntV3Fast(IntV3):
                 _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
+            if getattr(self, "dblock", 0):  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
+                w, mq, sh = p["gu8"]
+                nI = w.shape[0] // 2
+                DB = self.dblock
+                NB = nI // DB
+                d8 = dbuf[:M * nI].view(M, nI)
+                de = self._dexp(M * NB).view(M, NB)
+                BM = 32 if M < 512 else 64
+                _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sig32, d8, de, M, nI, 1024, self.decap,
+                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=2)
+                wd, md, shd = p["down8"]
+                N = wd.shape[0]
+                y = self._dbuf(M, N)
+                BMd, BNd = (32, 64) if M < 512 else (128, 64)
+                _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
+                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4 if BMd * BNd <= 64 * 128 else 8, num_stages=3)
+                continue
             if GUFUSE and sd:
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
@@ -420,6 +518,16 @@ class IntV3Fast(IntV3):
             _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=nI, BLOCK=triton.next_power_of_2(nI), STATIC=bool(sd), **SILU_W)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+    def _dexp(self, n):
+        """d_block: the per-(row, block) D8 exponents, int8, one persistent buffer (graph capture)."""
+        b = getattr(self, "_de", None)
+        if b is None or b.numel() < n:
+            self._de = b = torch.empty(max(n, int(self.kc[0].shape[0]) * 32 * 24), dtype=torch.int8, device="cuda")
+        return b[:n]
+
+    def _dbuf(self, M, N):
+        return torch.empty(M, N, dtype=torch.int32, device="cuda")
 
     def _ones01(self, M):
         """Persistent rowscale 1 / 0 for a static site read by the next GEMM (the fused gu kernel can't write rs in place:
