@@ -1154,8 +1154,10 @@ def gb_points(V15):
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
                          and r["arm"].startswith("gb64/192/marker")}, key=lambda z: -(z or 0)):
         for part in PARTS:
+            # the latest Table 1 run with a rate run of the same part in the same job (per-type reruns without one are skipped)
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
-                      and r["arm"].startswith("gb64/192/marker")), None)
+                      and r["arm"].startswith("gb64/192/marker")
+                      and any(x["set"] == f"rate_{part}" and x["job"] == r["job"] and x["arm"] == r["arm"] for x in R)), None)
             rate = a and next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
             e = rate and gb_estimate(a, rate)
             if not e:
@@ -2103,9 +2105,119 @@ def shift_section(S):
 </ul>''')
 
 
+
+PT_VER = "ilogs-gpu-v17.1-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
+            ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
+
+
+def _pt_files(r):
+    """per-input ratios of a GB archive row: input bytes / (its body + its share, by bytes, of the shared header), with the bitmap
+    and gains charged once per GB (as Fig. 2a)"""
+    s, B = r["stats"], r["bytes"]
+    mg = (s.get("mask_bytes") or 0) + (s.get("gains_bytes") or 0)
+    shared = s["hdr_bytes"] - mg * (1 - B / 1e9)
+    return [i / (b + shared * i / B) for b, i in zip(r["per_input"]["body"], r["per_input"]["inp"])]
+
+
+def per_type_block():
+    """Table 1d (report 01, under Fig. 2b): the current best version per eval type, weighted 1/4 each, with the checks behind
+    the weighting of older points and the per-GB estimates."""
+    if not GBRES.exists():
+        return ""
+    from long_bench import inputs
+    from ablations_table import AGENT
+    R = [json.loads(l) for l in open(GBRES)]
+    pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == "gb64/192/marker/gains"  # noqa: E731
+                                                and (r.get("per_input") or not pi) and (job is None or r.get("job") == job)), None)
+    e, p = pick("t1_enwik8", True), pick("t1_pairlogs", True)
+    ARM = "gb64/192/marker/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
+    rate = lambda st, big=False: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == ARM  # noqa: E731
+                                       and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7)), None)
+    rp, re_ = rate("rate_pairlogs"), rate("rate_enwik8")
+    if not (e and p and rp and re_):
+        return ""
+    ag = {}
+    for n, x in zip(inputs("pairlogs", "1m").keys(), _pt_files(p)):
+        ag.setdefault(AGENT[n], []).append(x)
+    ratio = {"enwik8": gm(_pt_files(e)), **{a: gm(v) for a, v in ag.items()}}
+    acc = lambda r: (r.get("unzip_stats") or {}).get("accepted_per_step") or 0  # noqa: E731
+    times, sep, sep_t, chk = {}, {}, {}, None
+    times["enwik8"] = gb_estimate(e, re_)[:2]
+    for a, t1, rs in PT_TYPES[1:]:
+        r, rr = pick(t1), pick(rs)
+        if not (r and rr):
+            return ""
+        sep[a] = gm(_pt_files(r)); sep_t[a] = r["unzip_s"]
+        # the agent's steady unzip rate: PairLogs' (all agents, every slot busy) times its tokens per slot-step over PairLogs'
+        # (too few bytes per agent to fill ~1,800 slots); its zip GPU rate from its own run
+        f = (1 + acc(rr)) / (1 + acc(rp))
+        syn = dict(rp, stats=dict(rp["stats"], residual=rr["stats"]["residual"], zip_gpu_s=rr["stats"]["zip_gpu_s"]),
+                   unzip_stats=dict(rp["unzip_stats"], steady_tokens=rp["unzip_stats"]["steady_tokens"] * f))
+        times[a] = gb_estimate(r, syn)[:2]
+        if gb_steady(rr):
+            chk = (a, gb_steady(rp) * f, gb_steady(rr))
+    w = {k: 0.25 for k in ratio}
+    wr = math.exp(sum(w[k] * math.log(v) for k, v in ratio.items()))
+    wz, wu = sum(w[k] * times[k][0] for k in times), sum(w[k] * times[k][1] for k in times)
+    pts = gb_points(load_v15())
+    old = next((v for k, v in pts.items() if k[1] == "v17.1 4K"), None)
+    approx = math.exp(0.25 * math.log(old["enwik8"][0]) + 0.75 * math.log(old["pairlogs"][0])) if old else None
+    fpl = gm(_pt_files(p))  # PairLogsLong as one part, from the same per-file ratios
+    # the per-GB time model against a bigger measured run of the same text (64 MB -> about 100 MB)
+    val = []
+    for st in ("rate_pairlogs", "rate_enwik8"):
+        big = rate(st, True)
+        small = big and next((r for r in R if r["set"] == st and r.get("job") == big.get("job") and r["arm"] == ARM and r["bytes"] < 8e7), None)
+        if not (small and big):
+            continue
+        S, u, Bb, tok = small["stats"], small["unzip_stats"], big["bytes"], big["stats"]["residual"]
+        zp = (small["zip_s"] - S["zip_gpu_s"] - S["gains_s"]) / small["bytes"] * Bb + S["gains_s"] + tok / (S["residual"] / S["zip_gpu_s"])
+        up = (small["unzip_s"] - u["unzip_gpu_s"]) / small["bytes"] * Bb + u["capture_s"] + u["drain_s"] + tok / gb_steady(small)
+        val.append((GB_SET.get(st, st), small["bytes"], Bb, (zp / big["zip_s"] - 1) * 100, (up / big["unzip_s"] - 1) * 100, S["gains_s"], big["stats"]["gains_s"]))
+    cols = [k for k, *_ in PT_TYPES]
+    rows = "".join(f"<tr><td>{k}</td><td>{ratio[k]:.2f}</td><td>{fmt(times[k][0])}</td><td>{fmt(times[k][1])}</td>"
+                   + (f"<td>{sep[k]:.2f} ({(sep[k] / ratio[k] - 1) * 100:+.1f}%)</td>" if k in sep else "<td>-</td>") + "</tr>" for k in cols)
+    rows += f"<tr class=mean><td>weighted (1/4 each)</td><td>{wr:.2f}</td><td>{fmt(wz)}</td><td>{fmt(wu)}</td><td></td></tr>"
+    vtxt = "; ".join(f"{n}: {a / 1e6:.0f} MB predicts {b / 1e6:.0f} MB with zip {z:+.1f}% and unzip {uu:+.1f}% (gain tuning, a fixed cost, took {g1:.0f} s and {g2:.0f} s)"
+                     for n, a, b, z, uu, g1, g2 in val)
+    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers at 4,096-token segments, '
+            'speculation gating and CPU drafts), per eval type: compression ratio (geometric mean over the type&rsquo;s files) and estimated '
+            'zip and unzip time per GB on one H100; the last row weights the four types 1/4 each, the weighting of <a href="#fig-1">Fig. 1</a> '
+            'and <a href="#fig-2a">Fig. 2a</a>. Ratios come from inside the two archives of Table 1&rsquo;s files (enwik8; the six PairLogsLong '
+            'sessions together), each file charged its own coded bytes plus its share, by bytes, of the archive&rsquo;s shared header, with the '
+            'vocabulary bitmap and gains charged once per GB. Last column: the same agent&rsquo;s two files in an archive of their own, against the '
+            'merged one in parentheses. Times: fixed costs once (model load, gain tuning, graph capture, the final drain) plus per-byte CPU work '
+            'and residual tokens per GB at the steady rate (<a href="#tab-1d-notes">notes</a>).</caption>'
+            '<thead><tr><th>type</th><th>ratio</th><th>zip / GB</th><th>unzip / GB</th><th>own archive</th></tr></thead><tbody>'
+            f'{rows}</tbody></table>\n'
+            '<details id=tab-1d-notes><summary>Table 1d notes</summary><ul>'
+            f'<li><b>Merged, not separate:</b> each agent in an archive of its own codes {", ".join(f"{a} {(sep[a] / ratio[a] - 1) * 100:+.1f}%" for a in sep)} against '
+            'the merged archive (cross-session copies; at about 2 MB an agent stays under the bitmap threshold of 1.75M tokens, so separate '
+            f'vocabularies would not be pruned at all). Nor is it faster: the three archives unzip in {sum(sep_t.values()):.0f} s together against '
+            f'{p["unzip_s"]:.0f} s merged (each pays its own drain), and a bitmap only sets which ids get probability, not the work per token. '
+            'So the merged archive is kept.</li>'
+            + (f'<li><b>Older points:</b> versions before this one have no per-file bytes, so <a href="#fig-1">Fig. 1</a> and <a href="#fig-2a">Fig. 2a</a> '
+               f'weight their two parts 1/4 enwik8 and 3/4 PairLogsLong. For this version that gives {approx:.2f} against the exact {wr:.2f} '
+               f'({(approx / wr - 1) * 100:+.1f}%). The weighting itself loses nothing (PairLogsLong has two sessions per agent, so 3/4 of its '
+               f'per-file geometric mean is exactly 1/4 per agent); the gap is in the parts: the GB stars put PairLogsLong on Table 1&rsquo;s scale '
+               f'with v15.4&rsquo;s factor, {old["pairlogs"][0]:.2f} against {fpl:.2f} inside this archive ({(old["pairlogs"][0] / fpl - 1) * 100:+.1f}%), '
+               f'while enwik8 agrees ({old["enwik8"][0]:.2f} against {ratio["enwik8"]:.2f}). Their times come from batches that mix the three agents.</li>' if approx else '')
+            + (f'<li><b>Per-agent unzip rate:</b> no agent has enough PairLogs data to keep about 1,800 slots busy, so each uses PairLogs&rsquo; steady rate '
+               f'times its tokens per slot-step over PairLogs&rsquo;. On {chk[0]} (41 MB, steady for 83% of its tokens) that predicts {chk[1] / 1e3:.1f}K tokens/s '
+               f'against {chk[2] / 1e3:.1f}K measured ({(chk[1] / chk[2] - 1) * 100:+.1f}%), so the agents&rsquo; unzip times carry about that error.</li>' if chk else '')
+            + (f'<li><b>Per-GB time model:</b> {vtxt}. So unzip estimates run 7-10% high at this scale (the drain and per-byte CPU terms '
+               'shrink per byte as inputs grow); zip is within 1% when gain tuning takes the same time, and PairLogs&rsquo; +11% is that '
+               'tuning time alone.</li>' if vtxt else '')
+            + f'<li>Runs: GB archives from <code>data/benchmarks/gb_archive_bench.py</code> (sets <code>t1_*</code>, <code>rate_*</code>; per-agent sets in '
+            '<code>gb_header_probe.py</code>), rows in <code>data/benchmarks/results/v15_gb/bench.jsonl</code>; every round trip exact; '
+            'about 1.2 H100-hours.</li></ul></details>\n')
+
+
 def main():
     """Figs. 1, 2a and 2b into report 01; Table 1 (with its notes), Tables 1b and 1c and Sec. 1.7 into report 01b."""
     figs, tabs, S = table()
+    figs += per_type_block()
     put(REPORT, START, END, f"{START}\n{figs}\n{END}")
     put(PLAN, TSTART, TEND, f"{TSTART}\n{tabs}\n{TEND}")
     put(PLAN, SSTART, SEND, f"{SSTART}\n{shift_section(S or {})}\n{SEND}")
