@@ -16,5 +16,5 @@ export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton TORCHI
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname) main $(git -C $LC rev-parse --short HEAD)"
 $LC/.venv/bin/python $X/xplat/probes/gb_zip_vs_spec_gains.py --version ilogs-gpu-v17.0-l14-s4k --archive-config --kb 0 \
     --files $(ls /data20/chandan.singh/data/h100eval/rate_pairlogs_64/*.txt) --archive $O/h100eval/v19l14_8k_s4k_rate_pairlogs_64/archive.ilgb \
-    --bounds --check-segs $(seq 3735 3747) --segs-out $O/faildump/segs_v19l14_pairlogs.npz --out $O/faildump/zvs_v19l14_pairlogs_0232.json 2>&1 | grep -vE "Token indices|^\s*$|arn" | tail -40
+    --gains-from $O/h100eval/v19l14_8k_s4k_rate_pairlogs_64/archive.ilgb --bounds --check-segs $(seq 3735 3747) --segs-out $O/faildump/segs_v19l14_pairlogs_orig.npz --out $O/faildump/zvs_v19l14_pairlogs_0232_origgains.json 2>&1 | grep -vE "Token indices|^\s*$|arn" | tail -40
 echo "end $(TZ=America/New_York date)"

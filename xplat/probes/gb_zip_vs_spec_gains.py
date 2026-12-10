@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--bounds", action="store_true", help="also compare the archive's coded (lo, hi) per row with the spec's (vmask applied)")
     ap.add_argument("--dump-rows", nargs="*", default=None, help="SEG:POS rows whose engine logits are compared column by column")
     ap.add_argument("--check-segs", nargs="*", type=int, default=None, help="only these segments in the spec pass")
+    ap.add_argument("--gains-from", default=None, help="use this GB archive's gain deltas instead of tuning (tuning is not bit-reproducible)")
     ap.add_argument("--archive-config", action="store_true", help="the version's archive dict (gains, vmask thresholds, marker)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -116,6 +117,13 @@ def main():
             gcap["d"] = deltas
         return sg(eng, deltas, sign)
     gb_archive._set_gains = set_gains
+    if a.gains_from:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import gb_expand
+        from ilogs import dedup as Dd
+        fixed = gb_expand.parse_gb(open(a.gains_from, "rb").read(), Dd, 151669)["gains"]
+        gb_archive.tune_gains = lambda coder, texts, **kw: (dict(fixed), {})
+        print("gains from", a.gains_from, len(fixed), "tensors", flush=True)
     ACFG = dict(V["archive"]) if a.archive_config else dict(vmask=not a.no_vmask, marker=a.marker)
     if a.archive_config:
         a.marker = ACFG.get("marker")

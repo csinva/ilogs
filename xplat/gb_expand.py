@@ -81,6 +81,19 @@ def apply_gains(m, deltas, sign=1, gmax=(1 << 15) - 1):
         assert int(t.abs().max()) <= gmax, f"{n}: |G| > {gmax}"
 
 
+def vocab_dec(raw, fl, V):
+    """The vocabulary record after LZ (ilogs gb_archive._vocab_dec, main d3e3026): flag 16 clear: a bitmap; flag 16: increasing ids
+    as varint gaps (id_k = id_(k-1) + g_k + 1 from -1), the present ids, or with flag 32 the removed ids. -> bool [V]."""
+    if not fl & 16:
+        return np.unpackbits(np.frombuffer(raw, dtype=np.uint8))[:V].astype(bool)
+    ids, pos, prev = [], 0, -1
+    while pos < len(raw):
+        g, pos = _varint(raw, pos)
+        prev += g + 1; ids.append(prev)
+    m = np.zeros(V, dtype=bool); m[np.asarray(ids, dtype=np.int64)] = True
+    return ~m if fl & 32 else m
+
+
 def parse_gb(blob, D, V):
     """v15 GB archive, version 2 (ilogs/gb_archive.py): b"ILGB" | 2 | fp (8) | flags | [bit 0: varint len + LZMA bitmap of
     present ids] | [bit 1: varint marker id] | varint m_far | varint m_near | varint n | varint len(copies) | copies
@@ -93,10 +106,14 @@ def parse_gb(blob, D, V):
     fp = bytes(blob[5:13])
     pos = 13
     fl = blob[pos]; pos += 1
+    if fl & ~63:
+        raise ValueError(f"unknown GB flags {fl}")
+    if fl & 8 and not fl & 1:
+        raise ValueError("packed vocabulary without a bitmap")
     present = marker = None
-    if fl & 1:
+    if fl & 1:                                           # vocabulary record (ilogs gb_archive._vocab_dec)
         L, pos = _varint(blob, pos)
-        present = np.unpackbits(np.frombuffer(D._unlz(bytes(blob[pos:pos + L])), dtype=np.uint8))[:V].astype(bool)
+        present = vocab_dec(D._unlz(bytes(blob[pos:pos + L])), fl, V)
         pos += L
     if fl & 2:
         marker, pos = _varint(blob, pos)
@@ -105,10 +122,6 @@ def parse_gb(blob, D, V):
         L, pos = _varint(blob, pos)
         gains = {n: v for n, v in gains_deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
         pos += L
-    if fl & ~15:
-        raise ValueError(f"unknown GB flags {fl}")
-    if fl & 8 and not fl & 1:
-        raise ValueError("packed vocabulary without a bitmap")
     vpack = bool(fl & 8)                                 # v17.5: packed vocabulary (head / CDF over the present ids only)
     m_far, pos = _varint(blob, pos)
     m_near, pos = _varint(blob, pos)
