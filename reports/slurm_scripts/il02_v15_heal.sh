@@ -73,7 +73,7 @@ TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (def
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=${CUTS:-logu:512:32768} B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G${QAT_EXTRA:+,$QAT_EXTRA} QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}"
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${TRAIN_EMBED:+ TRAIN_EMBED=1}"
 C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
 $RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

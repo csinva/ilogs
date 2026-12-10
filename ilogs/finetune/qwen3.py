@@ -451,7 +451,7 @@ class Qwen3LoRA(nn.Module):
 
     def hidden(self, ids, pos, mask):
         """ids/pos [B, T]; mask = make_mask(doc) -> final normed hidden states [B, T, d] (bf16)."""
-        x = F.embedding(ids, self.embed)
+        x = F.embedding(ids, self.embed).to(torch.bfloat16)  # a trained embedding (train.py --train-embed) is an fp32 master
         if self.marker is not None:
             x = torch.where((ids == self.marker_id).unsqueeze(-1), self.marker_value()[0].to(x.dtype), x)
         cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
@@ -814,10 +814,11 @@ def fused_ce(h, W, y, chunk=4096):
 
 # ------------------------------------------------------------------ fused chunked distillation loss (pruned-model healing)
 @torch.compile(dynamic=False)
-def _kd_chunk(h, ht, W, Wt, y, alpha):
+def _kd_chunk(h, ht, W, Wt, y, alpha, want_w=False):
     """Student h [n, d], teacher ht [n, d_t] bf16, tied W [V, d] (student), Wt [V, d_t] (teacher head: W itself unless the
     teacher is wider, width_project.py), labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
-    Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16). dL/dlogits = p - q."""
+    Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16, dL/dW [V, d] fp32 or None
+    (want_w: a trained tied head, train.py --train-embed)). dL/dlogits = p - q."""
     logits = (h @ W.t()).float()
     lse = torch.logsumexp(logits, dim=-1)
     lp = logits - lse[:, None]
@@ -829,7 +830,8 @@ def _kd_chunk(h, ht, W, Wt, y, alpha):
     loss = (-(q * lp).sum(-1) * valid).sum()
     nll = (-lp.gather(1, yc[:, None]).squeeze(1) * valid).sum()
     g = (torch.exp(lp) - q) * valid[:, None]
-    return loss, nll, (g.to(h.dtype) @ W)
+    gb = g.to(h.dtype)
+    return loss, nll, gb @ W, (gb.t() @ h).float() if want_w else None
 
 
 class FusedKD(torch.autograd.Function):
@@ -837,18 +839,22 @@ class FusedKD(torch.autograd.Function):
     def forward(ctx, h, ht, W, y, alpha, chunk, Wt=None):
         loss = torch.zeros((), device=h.device, dtype=torch.float32); nll = torch.zeros_like(loss)
         grad = torch.empty_like(h)
+        want_w = ctx.needs_input_grad[2]
+        gW = torch.zeros(W.shape, dtype=torch.float32, device=W.device) if want_w else None
         for s in range(0, h.shape[0], chunk):
-            l, n, g = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, W if Wt is None else Wt, y[s:s + chunk], alpha)
+            l, n, g, gw = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, W if Wt is None else Wt, y[s:s + chunk], alpha, want_w)
             loss += l; nll += n
             grad[s:s + chunk] = g
-        ctx.save_for_backward(grad)
+            if want_w:
+                gW += gw
+        ctx.save_for_backward(grad, *([gW.to(W.dtype)] if want_w else []))
         ctx.mark_non_differentiable(nll)
         return loss, nll
 
     @staticmethod
     def backward(ctx, go, gn):
-        (grad,) = ctx.saved_tensors
-        return grad * go.to(grad.dtype), None, None, None, None, None, None
+        grad, *gW = ctx.saved_tensors
+        return grad * go.to(grad.dtype), None, gW[0] * go.to(gW[0].dtype) if gW else None, None, None, None, None
 
 
 def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048, Wt=None):

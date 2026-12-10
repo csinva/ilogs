@@ -370,6 +370,24 @@
     "syslog": 10.35
    }
   },
+  "full_embed": {
+   "run": "/data20/chandan.singh/runs/lp03_ft/w768fe_probe",
+   "recipe": "full FT incl. the tied embedding / head (train.py --train-embed), lr 1e-4 cosine, warmup 50, 1,000 steps",
+   "steps": {
+    "0": {
+     "agent": 71.07,
+     "syslog": 38.42
+    },
+    "500": {
+     "agent": 15.69,
+     "syslog": 7.86
+    },
+    "1000": {
+     "agent": 13.28,
+     "syslog": 6.4
+    }
+   }
+  },
   "layerdrop_calibration_16k": {
    "what": "v18wc minus stored layers 3, 16 (untrained), healed 5,000 steps (v18wd_heal: lr 3e-5 cosine, KD v18wc): GB bits % vs v18wc at 16K",
    "steps": {

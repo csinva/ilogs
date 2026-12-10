@@ -38,6 +38,8 @@ Result (2026-12-10, results/width_v18wd_long.json): r1024 +0.2% (the fold is exa
 at step 250 and +21.3 / +10.4% at step 500, i.e. it flattens. Extrapolated to 7.5K steps (layer-drop calibration v18wc -> v18wd:
 -25% of the gap per doubling of steps from 2.5K to 5K, an optimistic rate for this run): about +7% agent / +3.4% syslog at best,
 +17% / +8.5% at the probe's own rate. No-go at d = 768 for the +3% bar with this recipe.
+Follow-up w768fe_probe (embedding / head trained too, lr 1e-4, 1,000 steps): +15.7 / +7.9% at step 500, +13.3 / +6.4% at 1,000
+(still falling, about -15% of the gap per doubling; 7.5K extrapolation about +6 to +9% agent). Misses the +8% agent bar at 1,000: width is dropped.
 """
 import json, math, subprocess, sys
 from pathlib import Path
@@ -244,6 +246,12 @@ def probe(ref):
         f = OUT / f"damage_{tag}_B.json"
         if f.exists():
             out["steps"][st] = {s.split("_")[1]: pct(json.loads(f.read_text()), ref, s, "8192") for s in sets}
+    out["full_embed"] = dict(run="/data20/chandan.singh/runs/lp03_ft/w768fe_probe", recipe="full FT incl. the tied embedding / head (train.py --train-embed), lr 1e-4 cosine, warmup 50, 1,000 steps",
+                             steps={0: out["steps"].get(0)})
+    for st, tag in ((500, "w768fe_probe_merged_step500"), (1000, "w768fe_probe_merged")):
+        f = OUT / f"damage_{tag}_B.json"
+        if f.exists():
+            out["full_embed"]["steps"][st] = {s.split("_")[1]: pct(json.loads(f.read_text()), ref, s, "8192") for s in sets}
     V = ROOT / "data/benchmarks/results/v15_splice"
     wc = json.loads((V / "damage_v18wc_B.json").read_text())
     cal = {0: json.loads((OUT.parent / "v18_kv/layerdrop/damage_d3_16_B.json").read_text()), 2500: json.loads((V / "damage_v18wdmid2500_B.json").read_text()),
@@ -259,7 +267,7 @@ def table():
     c0 = costs(D, NH, NKV, FF)
     for f in sorted(OUT.glob("damage_*_B.json")):
         arm = f.name[len("damage_"):-len("_B.json")]
-        if arm.startswith("w768f_probe"):
+        if arm.startswith("w768"):
             continue  # the healed probe (probe section below)
         dd = json.loads(f.read_text())
         sp = arm_spec(arm) or (D, NKV, FF)

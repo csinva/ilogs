@@ -122,6 +122,8 @@ def main():
     ap.add_argument("--fa4", action="store_true", help="varlen attention through FlashAttention-4 (flash-attn-4, CuTe DSL)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--keep-layers", default=None, help="layer pruning: comma list of original layer indices to keep, or a JSON file with {'keep': [...]}")
+    ap.add_argument("--train-embed", action="store_true", help="with --full-ft: also train the tied embedding / LM head (fp32 master; "
+                    "QAT e=... rounds it only when merged); for a projected narrower model (width_project.py)")
     ap.add_argument("--full-ft", action="store_true", help="train all layer weights and norms (fp32 master); use --rank 0")
     ap.add_argument("--one-layout", action="store_true", help="fa4: one compiled graph for every micro-batch (one row of B x T "
                     "tokens, unit boundaries padded to a fixed length, tight kernel arguments chosen inside the kernel call)")
@@ -370,6 +372,10 @@ def main():
         params = model.trainable_parameters()
     else:
         params = model.lora_parameters()
+    if a.train_embed:  # the tied embedding / head trains too (the frozen-head assumption of enable_full_ft dropped)
+        assert a.full_ft, "--train-embed needs --full-ft"
+        model.embed = torch.nn.Parameter(model.embed.data.float(), requires_grad=True)
+        params = params + [model.embed]
     if a.train_marker:
         from ilogs.finetune.splice import MARKER
         assert a.splice == "B", "--train-marker needs --splice B"
@@ -421,7 +427,7 @@ def main():
                 arr = [D.make_row(c, u, x, a.T, eos) for x in rs]
                 ids, pos, doc, lab = to_dev([torch.from_numpy(np.stack(x)) for x in zip(*arr)])
                 h = hidden(ids, pos, model.make_mask(doc, a.T, pos))
-                tot[0] += fused_ce(h, model.embed, lab, a.T // 4).double()
+                tot[0] += fused_ce(h, model.embed.to(torch.bfloat16), lab, a.T // 4).double()
                 tot[1] += (lab >= 0).sum()
             dist.all_reduce(tot)
             bpb = tot[0].item() / math.log(2) / nb
@@ -437,7 +443,7 @@ def main():
                 bk = torch.bucketize(pos, edges, right=True)
                 for b in range(len(BUCKETS) - 1):
                     lb = torch.where(bk == b, lab, torch.full_like(lab, -100))
-                    tot[0, b] += fused_ce(h, model.embed, lb, a.T // 4).double(); tot[1, b] += (lb >= 0).sum()
+                    tot[0, b] += fused_ce(h, model.embed.to(torch.bfloat16), lb, a.T // 4).double(); tot[1, b] += (lb >= 0).sum()
             dist.all_reduce(tot)
             bits = tot[0] / math.log(2)
             bpb = bits.sum().item() / nb
@@ -467,6 +473,8 @@ def main():
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
             if final or (a.merge_saves and (not a.merge_every or step % a.merge_every == 0)):  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
+                if a.train_embed and a.qat and "e" in dict(x.split("=") for x in a.qat.split(",")):  # the trained rows on the int8 grid at merge
+                    model.embed_int = Q.embed_rows(model.embed.data, dict(x.split("=") for x in a.qat.split(","))["e"])
                 merge_and_save(model, a.model, out / ("merged" if final else f"merged_step{step}"))
         dist.barrier()
 
@@ -527,9 +535,9 @@ def main():
                 if t_hid[kind] is not None:
                     with torch.no_grad():
                         ht = t_hid[kind](ids, pos, mask[:2])  # teachers are not strided
-                    fused_kd(h, ht, model.embed, lab, kd_a[kind], Wt=t_W[kind])[0].backward()
+                    fused_kd(h, ht, model.embed.to(torch.bfloat16), lab, kd_a[kind], Wt=t_W[kind])[0].backward()
                 else:
-                    fused_ce(h, model.embed, lab, a.T // 4).backward()
+                    fused_ce(h, model.embed.to(torch.bfloat16), lab, a.T // 4).backward()
         Q.set_qat(None)
         flat.zero_()
         mine = torch.tensor([len(first), time.time() - tw], device=dev, dtype=torch.float64)
@@ -578,11 +586,11 @@ def main():
             if t_hid[kind] is not None:
                 with torch.no_grad():
                     ht = t_hid[kind](ids, pos, mask[:2])  # teachers are not strided
-                loss, nll = fused_kd(h, ht, model.embed, lab, kd_a[kind], Wt=t_W[kind])
+                loss, nll = fused_kd(h, ht, model.embed.to(torch.bfloat16), lab, kd_a[kind], Wt=t_W[kind])
                 loss.backward()
                 loss_win += nll  # logged loss stays the hard-label NLL per token
             else:
-                loss = fused_ce(h, model.embed, lab, a.T // 4)
+                loss = fused_ce(h, model.embed.to(torch.bfloat16), lab, a.T // 4)
                 loss.backward()  # sum of token NLLs; divided by the global token count after the all-reduce
                 loss_win += loss.detach()
             tok_win += real; flop_win += real * fl[kind][0] + pairs * fl[kind][1]
