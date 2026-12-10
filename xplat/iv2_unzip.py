@@ -172,6 +172,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     out = [None] * len(segs)
     act = {}                                     # stream -> dict(slot, dec, toks)
     free = list(range(slots))[::-1]
+    use = np.zeros(slots, dtype=np.int64)          # segments started per slot (IV_FAILDUMP)
     pushed = {}
     win = np.zeros((slots, 2), dtype=np.float64)
     t0 = time.time(); steps = 0; rows_total = 0; tok_total = 0
@@ -187,7 +188,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             i = order[q]; q += 1
             if segs[i][0] == 0:
                 out[i] = []; continue
-            sl = free.pop()
+            sl = free.pop(); use[sl] += 1
             act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[], ema=float(D), n=0, nm=0,
                           mk=(mks[i].tolist() if mks is not None else []) + [1 << 40])
             new.append(sl)
@@ -250,7 +251,16 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
         tg += time.perf_counter() - g1
         one = np.ones(len(ids), dtype=np.int32)
-        N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
+        try:
+            N.decoders_accept(ld, one, np.ascontiguousarray(r2[:, 1]), np.ascontiguousarray(r2[:, 2]))
+        except StopIteration:                     # a stream's code ran out: the CDFs differ from the encoder's somewhere
+            fd = os.environ.get("IV_FAILDUMP")
+            if fd:                                # every live stream: segment index, length, tokens decoded, slot reuse
+                json.dump(dict(step=steps, B=slots, spec=D, streams=[dict(seg=int(i), n=int(segs[i][0]), decoded=len(act[i]["toks"]),
+                          pos=len(act[i]["toks"]) + act[i]["nm"], markers=act[i]["mk"][:-1], slot=act[i]["slot"],
+                          slot_use=int(use[act[i]["slot"]]), toks=[int(t) for t in act[i]["toks"]]) for i in ids]), open(fd, "w"))
+                print("IV_FAILDUMP written:", fd, flush=True)
+            raise
         if (one != 1).any():
             raise ValueError("range decoder rejected a searched interval: GPU search and CPU arithmetic disagree")
         steps += 1
