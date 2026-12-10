@@ -119,6 +119,9 @@ steady rate) and banked as a version as soon as it pays (memory: step by step, c
 <tr><td>v16.8-l18-s2k</td><td>v18wd_long</td><td>2K</td><td>10.94</td><td>27 min</td><td>1.23 h</td><td>4.0x</td></tr>
 <tr><td>v17.0-l14-s8k</td><td>v19l14_8k: 14 layers (18-layer positions 3, 6, 9, 15 dropped), 7.5K-step heal</td><td>8K</td><td>11.23</td><td>25 min</td><td>1.43 h</td><td>3.4x</td></tr>
 <tr><td>v17.0-l14-s4k</td><td>v19l14_8k</td><td>4K</td><td>10.73</td><td>23.5 min</td><td>1.17 h</td><td>4.2x</td></tr>
+<tr><td>v17.0-l14-s4k-g</td><td>v19l14_8k + gating + CPU drafts (unzip only, same archive)</td><td>4K</td><td>10.73</td><td>26 min</td><td>1.10 h</td><td>4.5x</td></tr>
+<tr><td>v17.1-s8k</td><td>v20l14: 14 layers from l14a, 8K windows, static n, block d; + gating + CPU drafts</td><td>8K</td><td>11.51</td><td>27.4 min</td><td>1.35 h</td><td>3.7x</td></tr>
+<tr><td>v17.1-s4k</td><td>v20l14 + gating + CPU drafts</td><td>4K</td><td>10.99</td><td>25.7 min</td><td>1.10 h</td><td>4.5x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v16.8-l18-s8k, 8K, 776 slots, steady 48-49K tokens/s, profile job 2669737,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v16.8-l18-s8k_rate_pairlogs_mk.json</code>): integer GEMMs 24.6%, attention
@@ -134,15 +137,15 @@ reduction (h768: +21% / +10% bits after a 500-step heal, flat; a full fine-tune 
 </ul>
 
 <h3 id=sec-0-2>0.2 Plan to 25-30 min unzip per GB</h3>
-<p><b>Arithmetic (12:10 ET).</b> The fastest measured point is v17.0-l14-s4k at 1.17 h unzip and 23.5 min zip per GB (ratio
-10.73), 4.2x faster unzip than v16.3. Gating (+9% at 4K) and the CPU drafter (+3%) apply on top, so about 1.05 h. v21l12 (12 layers)
-would give about -13%, to about 55 min. That leaves 2x to 25-30 min, which no lever in hand delivers: the width, two-level head and
-group model all failed. Remaining candidates are 10 layers (if 12 holds ratio), 2K segments (-15%, ratio -4.5%) and engine work on
+<p><b>Arithmetic (2026-12-10 afternoon).</b> The fastest measured point is v17.1-s4k at 1.10 h unzip and 25.7 min zip per GB (ratio
+10.99), 4.5x faster unzip than v16.3 and 2.4% more ratio than v17.0-l14-s4k-g at the same speed. v21l12 (12 layers) would give
+about -13%, to about 57 min. That leaves 2x to 25-30 min, which no lever in hand delivers: the width, two-level head and group
+model all failed. Remaining candidates are 10 layers (if 12 holds ratio), 2K segments (-15%, ratio -4.5%) and engine work on
 attention at short segments.</p>
 <style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){{text-align:left}} #tab-0-ladder td:nth-child(n+3){{white-space:nowrap}}</style>
 <table id=tab-0-plan><caption><b>Table 0b.</b> Levers toward 25-30 min, with owner, state and expected effect on unzip per GB (estimated from the profile unless a job is named).</caption>
 <thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-10 12:10 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
-<tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k (14 layers) done: v17.0-l14 (<a href="#tab-0-ladder">Table 0</a>); v20l14 (14 layers from l14a, 8K windows, static n, block d) healing: +3.6 to +3.8% agent bits vs v18wd_long at 2.5K steps, already better than v19l14_8k</td><td>finetune</td><td>v20l14 packaged about 14:30 ET; v21l12 (12 layers from v20l14) heals next, about 3 node-h</td><td>v20l14 at 4K: about 65-68K tokens/s (v17.0-l14 4K: 71K at -0.5% ratio less)</td><td>cut v17.1 (v20l14, 4K and 8K) and v17.2 (v21l12) as they land</td></tr>
+<tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k gave v17.0-l14; v20l14 (14 layers from l14a, 8K windows, static n, block d; +3.1 to +3.3% agent bits vs v18wd_long) gave v17.1 (<a href="#tab-0-ladder">Table 0</a>)</td><td>finetune</td><td>done: v17.1-s4k 1.10 h / 25.7 min at 10.99 (jobs 2669980-81); v21l12 (12 layers from v20l14) healing (job 2669961), packaged about 16:00 ET</td><td>v21l12: unzip about -13%</td><td>cut v17.2 (v21l12) at 4K and 8K when it lands</td></tr>
 <tr><td>2</td><td><b>Shorter segments</b> (4K, 2K)</td><td>main</td><td>measured for every model (<a href="#tab-0-ladder">Table 0</a>)</td><td>8K to 4K: unzip -17 to -18%, ratio -4.5%</td><td>4K is the default segment of the fast line</td></tr>
 <tr><td>3</td><td><b>Speculation gating</b> (<code>gate_k</code>): a global budget of R + K verified rows per step, given to the drafts with the highest calibrated P(accept)</td><td>main</td><td>done: steady unzip +6.5% at 8K, +9% at 4K (jobs 2669813, 2669892); same archive</td><td>-</td><td>on in every fast version (suffix -g)</td></tr>
 <tr><td>4</td><td><b>Speculation from the CPU</b> (user idea): CPU workers build context-hash draft tables (<code>ilogs/specx/cpu_draft.py</code>), looked up on the GPU, chosen per slot over the GPU chain</td><td>finetune prototype, ported by main (<code>cpu_draft</code> option)</td><td>+2.8% over gating at 8K (job 2669893), exact</td><td>-</td><td>default on in the next fast version; cut the 66K table rows copied per chunk</td></tr>
