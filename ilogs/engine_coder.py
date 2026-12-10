@@ -76,7 +76,7 @@ class EngineCoder(vc.VllmCoder):
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
-        self.gate_k = GATE_K if gate_k is None else float(gate_k)  # version option (coder gate_k) or ILOGS_GATE_K: _graph_gate
+        self.gate_k = GATE_K if gate_k is None or "ILOGS_GATE_K" in os.environ else float(gate_k)  # ILOGS_GATE_K (sweeps) over the version option (coder gate_k): _graph_gate
         self.cpu_draft = int(os.environ.get("ILOGS_CPU_DRAFT", cpu_draft) or 0)  # with gate_k: CPU draft workers (ilogs/specx/cpu_draft.py); 0: off
         self.int_model = int_model  # v16 per-archive gains: the Tuner reads the int file
         if self.spec + 1 > QPT:
