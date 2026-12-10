@@ -43,6 +43,10 @@
 # v18wg (global 6 at 8192 on v18wc_long, 2026-12-10): START/TEACHER $R/v18wc_long/merged SEED=25 LAYER_WINDOWS='0,2,3,4,5,7,9,10:256;1,8:2048;6:8192' STEPS=2500
 # v18w8k (8K-shaped heal, 2026-12-10): START=$R/v18wc_long/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=28 CUTS=logu:512:8192 (units <= 8,192: no long rows; same T, B, LR) SPLICE_CTX=8192
 #   LAYER_WINDOWS='0,2,3,4,5,7,9,10:256;1,8:1024' STEPS=7500 TIME=03:30:00
+# v18wd8k (18-layer 8K heal, 2026-12-10): START=$R/v18wd_long/merged TEACHER_MODEL=$R/v15c_heal/merged SEED=29 CUTS=logu:512:8192 SPLICE_CTX=8192
+#   LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:1024' (18L 1,7 = stored 1,8 = base 1,11; 18L 5,13 = base 6,21 stay full) STEPS=7500 TIME=03:30:00 (same NAME again resumes from lora_last.pt)
+# v19l14_8k (14 layers, 2026-12-10): START=$R/v18wd_long/merged KEEP=0,1,2,4,5,7,8,10,11,12,13,14,16,17 (18L 3,6,9,15 out = base 4,10,17,25; untrained 8K +62.0/+50.9 vs v18wd_long,
+#   the cheapest of 3 non-adjacent sets) TEACHER_MODEL=$R/v15c_heal/merged SEED=30 CUTS=logu:512:8192 SPLICE_CTX=8192 LAYER_WINDOWS='0,2,3,6:256;1,5:1024' (14L 4,10 = base 6,21 full) STEPS=7500 TIME=03:00:00
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
