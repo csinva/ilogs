@@ -440,6 +440,84 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
 }
 #undef LOGIT
 
+// head_cdf with coalesced tiles (same integer results): element j = 1024 t + tid of tile t. Pass 1 row max M; pass 2 the
+// tile sums of w_j = tab[min(M - l_j, 17407)] (kept in threadgroup memory: P before tile t = their prefix); pass 3 (mode 0 only)
+// a block scan per tile (32-key simdgroup sums < 2^29 fit uint) to count cdf(j) <= b*; then P_{s-1}, P_s from one tile each.
+kernel void head_cdf2(device const float* acc [[buffer(0)]], device const long* hm [[buffer(1)]], device const long* hhalf [[buffer(2)]],
+                      device const long* hsh [[buffer(3)]], device const long* tab [[buffer(4)]], device const long* key [[buffer(5)]],
+                      device long* out [[buffer(6)]], device const long* prm [[buffer(7)]], device const long* rsel [[buffer(8)]],
+                      device const long* hrs [[buffer(9)]], device const long* hrs0 [[buffer(10)]],
+                      device const char* vm [[buffer(11)]],
+                      uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
+                      uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
+    threadgroup long red[32];
+    threadgroup long tsum[256];
+    threadgroup long sgs[32];
+    threadgroup long found[2];
+    const long V = prm[0], mode = prm[1];
+    const long arow = prm[2] ? rsel[row] : (long)row;
+    device const float* a = acc + arow * (prm[6] ? prm[6] : V);
+    long hr = 0, hs_ = 0;
+    { const long hsv = hrs[arow] * prm[4], hb = lmax(bitlen(hsv) - 15, 0L); hr = hsv >> hb; hs_ = prm[5] - hrs0[arow] - hb; }
+    const bool vmk = prm[7] != 0;
+#define LOGIT3(j) ((vmk && vm[j] == 0) ? -(1L << 30) : lclamp(requant((long)a[j] * hm[j] * hr, hs_), -(1L << 30), 1L << 30))
+    const long nt = (V + 1023) / 1024;
+    long mx = -(1L << 62);
+    for (long j = tid; j < V; j += 1024) mx = lmax(mx, LOGIT3(j));
+    const long M = tg_max<1024>(mx, red, sg, ln);
+    for (long t = 0; t < nt; t++) {                       // tile sums
+        const long j = t * 1024 + tid;
+        const long w = j < V ? tab[lmin(M - LOGIT3(j), 17407L)] : 0;
+        const long ts = tg_sum<1024>(w, red, sg, ln);
+        if (tid == 0) tsum[t] = ts;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long C = 0;
+    for (long t = 0; t < nt; t++) C += tsum[t];
+    const long k = lmax(bitlen(C) - 32, 0L), Cs = C >> k, Bq = (1L << 30) - 2 * V;
+    long s;
+    if (mode == 0) {
+        const long b = key[row];
+        long cnt = 0, base = 0;
+        for (long t = 0; t < nt; t++) {
+            const long j = t * 1024 + tid;
+            const long w = j < V ? tab[lmin(M - LOGIT3(j), 17407L)] : 0;
+            const uint ps = simd_prefix_inclusive_sum((uint)w);        // <= 32 * 2^24 < 2^32
+            if (ln == 31) sgs[sg] = (long)ps;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            long off = 0;
+            for (uint u = 0; u < sg; u++) off += sgs[u];
+            const long P = base + off + (long)ps;                       // P_j: prefix through j
+            if (j < V) cnt += ((P >> k) * Bq < (b - 2 * (j + 1) + 1) * Cs) ? 1 : 0;
+            base += tsum[t];
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
+        s = tg_sum<1024>(cnt, red, sg, ln);
+    } else {
+        s = key[row];
+    }
+    // P_{s-1}, P_s: prefix of tile sums + an in-tile prefix (the tiles of s - 1 and s)
+    for (int q = 0; q < 2; q++) {
+        const long jt = s - 1 + q;                         // the index whose prefix P_jt = sum w_0..w_jt
+        long r = 0;
+        if (jt >= 0 && jt < V) {                          // as head_cdf: an index outside 0 .. V - 1 leaves 0
+            const long t = jt / 1024;
+            const long j = t * 1024 + tid;
+            const long w = (j < V && j <= jt) ? tab[lmin(M - LOGIT3(j), 17407L)] : 0;
+            r = tg_sum<1024>(w, red, sg, ln);
+            for (long u = 0; u < t; u++) r += tsum[u];
+        }
+        if (tid == 0) found[q] = r;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        const long lo = s <= 0 ? 0 : divp((found[0] >> k) * Bq, Cs) + 2 * s;
+        const long hi = divp((found[1] >> k) * Bq, Cs) + 2 * (s + 1);
+        out[row * 3] = s; out[row * 3 + 1] = lo; out[row * 3 + 2] = hi;
+    }
+}
+#undef LOGIT3
+
 // ---- rows mode: every row r has its own cache slot rslot[r] and position rpos[r] (speculative verify rows, slot refill) ----
 inline long ring_slot(long p, long ring, long sinks, long Wr) { return (!ring || p < sinks + Wr) ? p : sinks + (p - sinks) % Wr; }
 
@@ -2320,6 +2398,7 @@ F32 = int(os.environ.get("IV_F32", "0"))               # K8 scores and wide P.V 
 K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q heads packed in one int32 lane
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
+HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
 PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off
 ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf, s1g, s2g, ring, gemm
 MMA_PV = int(os.environ.get("IV_MMA", "2"))          # P.V: 0 = scalar 4-byte loads, 1 = matrix units (split-K, fp32 tiles of 6-bit P halves), 2 = wide (16-byte V loads, both heads per thread; default)
@@ -2540,7 +2619,7 @@ class IV2Metal:
         elif ABL == "cdf":                           # timing only: no CDF / search
             pass
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
-            lib().head_cdf(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
+            (lib().head_cdf2 if HCDF2 else lib().head_cdf)(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
                            prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None)), self.dev),
                            sel, self._hrs, self._hrs0, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
