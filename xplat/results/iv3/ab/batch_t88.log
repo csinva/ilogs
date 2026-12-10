@@ -1,0 +1,11 @@
+-- l14 s16k B=96 Wed Dec  9 19:39:25 EST 2026
+IV2_MAXSTEPS {"steps": 12000, "ms_per_step": 31.11, "tok_s": 4207.8, "alive": 96, "mean_pos": 10414}
+-- l14 s16k B=192 Wed Dec  9 19:46:23 EST 2026
+IV2_MAXSTEPS {"steps": 12000, "ms_per_step": 60.967, "tok_s": 4276.3, "alive": 192, "mean_pos": 10356}
+-- l14 s16k B=192 Wed Dec  9 19:59:06 EST 2026
+IV2_MAXSTEPS {"steps": 12000, "ms_per_step": 56.283, "tok_s": 4632.2, "alive": 192, "mean_pos": 10356}
+-- l14 s16k B=96 Wed Dec  9 20:10:58 EST 2026
+IV2_MAXSTEPS {"steps": 12000, "ms_per_step": 30.947, "tok_s": 4230.0, "alive": 96, "mean_pos": 10414}
+-- l14 s16k B=144 Wed Dec  9 20:17:58 EST 2026
+IV2_MAXSTEPS {"steps": 12000, "ms_per_step": 44.865, "tok_s": 4353.5, "alive": 144, "mean_pos": 10676}
+T88_DONE Wed Dec 9 20:26:38 EST 2026
