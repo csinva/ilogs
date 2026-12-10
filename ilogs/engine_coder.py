@@ -36,6 +36,7 @@ vc.fused_cdf._prep = _prep_fast  # this process only (the vLLM coder keeps its o
 
 
 HYBRID = int(os.environ.get("ILOGS_HYBRID", "0"))  # with a draft head: use the n-gram chain when its matched order >= this (0: head only)
+GATE_K = float(os.environ.get("ILOGS_GATE_K", "0"))  # speculative unzip with a global row budget of (1 + GATE_K) rows per slot (_graph_gate); 0: off
 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
@@ -471,7 +472,7 @@ class EngineCoder(vc.VllmCoder):
             fresh = ("spec", R, D) not in self._graphs
             if fresh:
                 torch.cuda.synchronize(); tc = time.time()
-            gr = self._graph_spec(R, g, st, dr, D)
+            gr = self._graph_gate(R, g, st, dr) if GATE_K else self._graph_spec(R, g, st, dr, D)
             if fresh:
                 torch.cuda.synchronize(); cap_s += time.time() - tc
             gr["row_slot"].copy_(torch.tensor(rows, device=dev))
@@ -534,6 +535,118 @@ class EngineCoder(vc.VllmCoder):
             cap = max(8, min(self.slots, (2 ** 31 - 1) // (self.eng.V * (self.spec + 1))))
             self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), self.eng.V, dtype=dt, device="cuda")
         return b[:rows]
+
+    def _graph_gate(self, R, g, st, dr):
+        """ILOGS_GATE_K = k: speculative unzip with a global row budget. Each step verifies R + K rows, K = round(k R)
+        (k >= 1 so a marker always fits): every slot's current token plus the K drafts with the highest calibrated
+        cumulative P(accept) over all slots and depths (top-K; scores strictly decrease along a chain, so each slot takes a
+        prefix: ragged tiles of 1 + d_r rows). P(accept) is measured in the graph per (matched n-gram order, depth):
+        conditional rates (accepted + 1) / (reached + 2), multiplied along the chain. Drafts decide only how many tokens a
+        step may take, never the decoded bytes, so the choice need not be deterministic."""
+        key = ("gate", R)
+        if key in self._graphs:
+            return self._graphs[key]
+        assert self.head is None and dr is not None, "ILOGS_GATE_K: n-gram drafter only"
+        dev, eng = "cuda", self.eng
+        Dm = self.spec
+        K = min(max(int(round(GATE_K * R)), R if self._mkt is not None else 1), R * Dm)
+        Rt = R + K
+        full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
+        ordb = torch.zeros(R, dtype=torch.int64, device=dev)
+        row_slot = torch.full((R,), self.slots, dtype=torch.int64, device=dev)
+        tiles = torch.zeros(4, R, dtype=torch.int32, device=dev)
+        lg = self._spec_logits(Rt)
+        jj = torch.arange(Dm + 1, device=dev)
+        jd = torch.arange(Dm, device=dev)
+        rid = torch.arange(Rt, device=dev)
+        maxp = self.max_len - 1
+        cnt = st["cnt"]
+        mkt = self._mkt
+        mkf, mkp = mkt if mkt is not None else (None, None)
+        if "gate_cal" not in st:  # per (order, depth): reached, accepted (shared by every row bucket's graph)
+            no = max(vc._NgramDrafter.ORDERS) + 1
+            st["gate_cal"] = torch.zeros(2, no, Dm, dtype=torch.float32, device=dev)
+        cal = st["gate_cal"]
+        BIG = 1 << 40
+
+        def step():
+            rsl = row_slot
+            s = st["stream"][rsl]
+            pos = st["pos"][rsl]
+            tok = st["tok"][rsl]
+            sc = s.clamp(min=0)
+            ok = (s >= 0) & (g.n[sc] < g.count[sc])
+            dr.draft(s, full, order=ordb)
+            cp = torch.cumprod((cal[1] + 1) / (cal[0] + 2), 1)  # [orders, Dm]: P(depths 1..j all accepted)
+            sco = (cp[ordb] * (1 << 20)).long() * 64 + (Dm - jd)[None]  # strictly decreasing along the chain
+            if mkt is None:
+                cand = full
+                mkl = torch.zeros(R, dtype=torch.int64, device=dev)
+                lim = torch.full((R,), BIG, dtype=torch.int64, device=dev)
+            else:  # a slot whose next token follows a hole feeds [tok, MARKER, drafts...]: the marker row is forced
+                nb0 = g.n[sc]
+                pidx = torch.where(s >= 0, mkp[sc], mkp[-1])
+                mk = ok & (mkf[pidx] == nb0)
+                mnext = mkf[pidx + mk.long()]
+                mkl = mk.long()
+                cand = torch.where(mk[:, None], torch.cat([torch.full_like(full[:, :1], self.marker), full[:, :Dm - 1]], 1), full)
+                sco = torch.where(mk[:, None], torch.cat([torch.full_like(sco[:, :1], BIG * 64), sco[:, :Dm - 1]], 1), sco)
+                lim = (mnext - 1 - g.n[sc]).clamp(min=0)
+            sco = torch.where(ok[:, None], sco, -BIG * 64 - jd[None])
+            sel = torch.zeros(R * Dm, dtype=torch.bool, device=dev)
+            sel[torch.topk(sco.reshape(-1), K, sorted=False).indices] = True
+            d = sel.view(R, Dm).sum(1)
+            n = d + 1
+            off = torch.cumsum(n, 0) - n
+            rr = torch.repeat_interleave(torch.arange(R, device=dev), n, output_size=Rt)
+            jr = rid - off[rr]
+            x = torch.where(jr == 0, tok[rr], cand[rr, (jr - 1).clamp(min=0)])
+            rpos = (pos[rr].long() + jr).clamp(max=maxp).to(torch.int32)
+            rslot = rsl[rr].to(torch.int32)
+            tiles[0].copy_(rsl.to(torch.int32)); tiles[1].copy_(off.to(torch.int32)); tiles[2].copy_(n.to(torch.int32)); tiles[3].copy_(pos)
+            h = eng.forward(x, rslot, rpos, tiles, qt=self.qt)
+            eng.logits(h, out=lg)
+            dnext = torch.cat([x[1:], x[:1]])  # row i checks the next row's token (the last row of a slot has no draft)
+            hd = (jr < d[rr]) & (jr >= mkl[rr]) & ((jr - mkl[rr]) < lim[rr])
+            st0 = off + mkl
+            blo, bhi = vc.bounds_rows_block(lg, dnext.clamp(0, eng.V - 1))
+            nb = g.n[sc].clone()
+            acc = g.accept(st0, sc, ok, hd, blo, bhi)
+            cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()
+            dl = (d - mkl).clamp(min=0)  # drafts offered (beyond the marker)
+            reach = ok[:, None] & (jd[None] < dl[:, None]) & (jd[None] <= acc[:, None])
+            took = reach & (jd[None] < acc[:, None])
+            oi = ordb[:, None].expand(R, Dm)
+            cal[0].index_put_((oi[reach], jd.expand(R, Dm)[reach]), torch.ones_like(oi[reach], dtype=torch.float32), accumulate=True)
+            cal[1].index_put_((oi[took], jd.expand(R, Dm)[took]), torch.ones_like(oi[took], dtype=torch.float32), accumulate=True)
+            ok2 = ok & (g.n[sc] < g.count[sc])
+            w, p = g.window(sc)
+            sel_ = getattr(vc, "decode_rows_sel", None)
+            tokens, lo, hi = sel_(lg, st0 + acc, w, p) if sel_ is not None else vc.decode_rows_block(lg[st0 + acc], w, p)
+            g.narrow(sc, ok2, lo, hi)
+            dv = dnext[(st0[:, None] + jj[None]).clamp(max=Rt - 1)]  # [R, Dm + 1]: the drafts taken, in order
+            forced = torch.where(jj[None] < acc[:, None], dv, tokens[:, None])
+            keep = ok[:, None] & (jj[None] < (acc + ok2.long())[:, None])
+            g.record(sc.repeat_interleave(Dm + 1), (nb[:, None] + jj[None]).reshape(-1), forced.reshape(-1), keep.reshape(-1))
+            st["tok"][rsl] = torch.where(ok2, tokens, tok)
+            adv = acc + ok2.long() + mkl * ok.long()
+            st["pos"][rsl] = torch.where(ok, (pos.long() + adv).clamp(max=maxp).to(torch.int32), pos)
+            if mkt is not None:
+                hit = ok & mk
+                mkp.index_add_(0, torch.where(hit, sc, torch.full_like(sc, mkp.numel() - 1)), hit.long())
+
+        if not self.graphs:
+            self._graphs[key] = dict(step=step, row_slot=row_slot, tiles=tiles, lg=lg)
+            return self._graphs[key]
+        sm = torch.cuda.Stream(); sm.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(sm):
+            step()
+        torch.cuda.current_stream().wait_stream(sm)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, pool=self._gpool()):
+            step()
+        self._graphs[key] = dict(graph=graph, step=step, row_slot=row_slot, tiles=tiles, lg=lg)
+        return self._graphs[key]
 
     def _graph_spec(self, R, g, st, dr, D=None):
         D = self.spec if D is None else int(D)
