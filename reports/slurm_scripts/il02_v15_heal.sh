@@ -53,6 +53,9 @@
 #   stored->base [0,1,2,6,10,11,16,18,19,20,21,22,26,27]; globals stored 1,3,5,10 = base 1,6,11,21; LAYER_WINDOWS='0,2,4,6:256;1,5:1024'
 #   (lower = base <= 16 at 256, base 1/11 globals at 1024, base 6/21 full, upper base >= 18 at 1024) QAT_EXTRA=n=s8,d=b128 SEED=33
 #   TEACHER_MODEL=$R/v15c_heal/merged CUTS=logu:512:8192 SPLICE_CTX=8192 STEPS=7500 TIME=03:30:00
+# v21l12 (12L from v20l14's 7.5K merge, 2026-12-10): START=$R/v21l12_start (layerdrop_probes.py write <v20l14 merged> 4,6 + static_steps.py;
+#   14L stored 4, 6 = base 10, 16 out, untrained +28.7% mean of agent/syslog 4K/8K on the 2.5K merge, the cheapest pair) base [0,1,2,6,11,18,19,20,21,22,26,27]
+#   LAYER_WINDOWS='0,2:256;1,4:1024' (12L 3, 8 = base 6, 21 full) QAT_EXTRA=n=s8,d=b128 SEED=34 TEACHER_MODEL=$R/v15c_heal/merged CUTS=logu:512:8192 SPLICE_CTX=8192 STEPS=7500 TIME=03:30:00
 # width probe (2026-12-10, data/benchmarks/width_project.py write f768: hidden 768, 12 / 6 heads, MLP 2,304), KD from v18wd_long, 8K-shaped, 500 steps (job 2669767, 17 min on 1 node):
 #   START=$R/w768f_start TEACHER_MODEL=$R/v18wd_long/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=8192 CUTS=logu:512:8192 SEED=30 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' \
 #   NAME=w768f_probe JOB=il02-width-heal STEPS=500 WARMUP=50 SAVE_EVERY=250 MERGE_EVERY=250 TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh
