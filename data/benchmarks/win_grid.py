@@ -167,9 +167,31 @@ def table():
             print(f"      {r['cell']:<18}{r['P']:>7}{r['P_saved_pct']:>10.1f}{r['bits_pct']:>9.3f}{(r['bits_per_pct_P'] or 0):>9.4f}  {'*' if r['frontier'] else ''}")
 
 
+def heals():
+    """healed (and probe) runs vs v20l14 (ref) and vs v23w_256 at the same step: bits % (mean of the two sets) and P from each run's windows"""
+    rows = []
+    for f in sorted(OUT.glob("damage_v2[3-9]*_B.json")):
+        name = f.name[len("damage_"):-len("_B.json")]
+        d = json.loads(f.read_text())
+        for S in d["sets"]["heldout_agent"]:
+            r = dict(run=name, S=int(S), windows=d["windows"], P=round(P(d["windows"], int(S))), P_saved_pct=round((1 - P(d["windows"], int(S)) / P(BASE, int(S))) * 100, 1),
+                     bits_pct=round(pct(name, S)[0], 3), bits_pct_agent=round(pct(name, S)[1]["heldout_agent"], 3), bits_pct_syslog=round(pct(name, S)[1]["heldout_syslog"], 3))
+            step = name.rsplit("s", 1)[-1] if name.endswith("on_v23w256s2500") else (name.rsplit("_s", 1)[-1] if "_s" in name else None)
+            if not name.startswith("v23w_256") and step and (OUT / f"damage_v23w_256_s{step}_B.json").exists():
+                b, r0 = bits(name)[S], bits(f"v23w_256_s{step}")[S]
+                r["bits_pct_vs_v23w_256"] = round(float(np.mean([(b[k] / r0[k] - 1) * 100 for k in b])), 3)
+            rows.append(r)
+    (OUT / "heals.json").write_text(json.dumps(rows, indent=1) + "\n")
+    for r in rows:
+        print(r["run"], r["S"], "P", r["P"], f"({r['P_saved_pct']}% saved)", "bits%", r["bits_pct"], "agent", r["bits_pct_agent"], "syslog", r["bits_pct_syslog"],
+              "vs v23w_256", r.get("bits_pct_vs_v23w_256"))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "submit":
         submit({"1": cells1, "2": cells2, "3": cells3, "4": cells4}[sys.argv[2]]())
     elif cmd == "table":
         table()
+    elif cmd == "heals":
+        heals()
