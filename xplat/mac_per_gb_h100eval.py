@@ -15,8 +15,8 @@ RUNS = "/data20/chandan.singh/runs/iv3/h100eval"
 BENCH = "/data/chandan.singh/misc/ilogs/data/benchmarks/results/v15_gb/bench.jsonl"
 SETS = {"rate_pairlogs_64": ("rate_pairlogs", "266 PairLogs sessions, 67,403,803 B"), "rate_enwik8_64": ("rate_enwik8", "65 enwik8 files, 68,142,634 B")}
 ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
-    ("ilogs-gpu-v17.0-l14-s4k (v19l14_8k)", "ilogs-gpu-v17.0-l14-s4k", 4096, "v19l14_8k_s4k", 512),
-    ("ilogs-gpu-v17.1-s4k (v20l14)", "ilogs-gpu-v17.1-s4k", 4096, "v20l14_s4k", 512),
+    ("ilogs-gpu-v17.0-l14-s4k (v19l14_8k)", "ilogs-gpu-v17.0-l14-s4k", 4096, "v19l14_8k_s4k", 384),
+    ("ilogs-gpu-v17.1-s4k (v20l14)", "ilogs-gpu-v17.1-s4k", 4096, "v20l14_s4k", 384),
     ("ilogs-gpu-v16.8-l18 @4K (v18wd_long)", "ilogs-gpu-v16.8-l18-s8k", 4096, "v18wd_long_s4k", 512),
     ("ilogs-gpu-v16.8w-l18-s8k (v18wd8k)", "ilogs-gpu-v16.8w-l18-s8k", 8192, "v18wd8k_s8k", 384),
 ]
