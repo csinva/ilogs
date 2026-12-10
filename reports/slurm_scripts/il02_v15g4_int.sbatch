@@ -24,7 +24,10 @@ if [ "${MODE:-test}" = test ]; then
 else
   TAG=${TAG:-v15g4}; O=/data20/chandan.singh/models/ilogs-int-v3-$TAG
   $PY -m ilogs.finetune.intv3_ref build --src $SRC --out $O --vocab 151669 --input-rows 151669 ${NOTE:+--note "$NOTE"}
-  $PY -m ilogs.finetune.intv3_ref vector --model $O/model.safetensors --out $R11/int_v3_${TAG}_test_vector.json --devices cpu cuda
+  # sat row (2026-12-10): a residual-saturating row drawn from the H100 AgentTrove64 zip's coded segments (ids in $O/sat_row.npy, not in git)
+  SATN=${SAT_NPZ:-/data20/chandan.singh/runs/iv3/faildump/h100_segs_v18wd8k_at64.npz}
+  $PY -m ilogs.finetune.intv3_ref vector --model $O/model.safetensors --out $R11/int_v3_${TAG}_test_vector.json --devices cpu cuda \
+    ${SATN:+--sat-npz $SATN --sat-segs 837 $(seq 0 1624) --sat-T ${SAT_T:-512} --sat-out $O/sat_row.npy}
   [ -z "${SKIP_CHECK:-}" ] && $PY data/benchmarks/intv3_check.py --vec $R11/int_v3_${TAG}_test_vector.json --out data/benchmarks/results/v14_int/intv3_${TAG}_check.json
   $PY -m ilogs.finetune.intv3_ref eval --model $O/model.safetensors --src $SRC --out $R11/int_v3_${TAG}_heldout_subset.json
 fi

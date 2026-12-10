@@ -22,7 +22,27 @@
   "logits": true,
   "bounds": true
  },
- "head_ms_130": 0.2152562141418457,
- "head_ms_520": 0.4988551139831543,
- "head_ms_2048": 1.5862464904785156
+ "wrap": {
+  "rows": 1,
+  "T": 8192,
+  "prefill_chunk": 256,
+  "decoded": 64,
+  "ring_rows": 256,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "sat": {
+  "rows": 1,
+  "T": 64,
+  "prefill_chunk": 16,
+  "decoded": 16,
+  "ring_rows": 256,
+  "embedding": true,
+  "logits": true,
+  "bounds": true
+ },
+ "head_ms_130": 0.21973848342895508,
+ "head_ms_520": 0.504601001739502,
+ "head_ms_2048": 1.5707135200500488
 }
