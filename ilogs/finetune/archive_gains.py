@@ -19,6 +19,9 @@ during tuning uses the base pair gain c too (k=c8), as the int file does.
 
 API
     tune(data, int_model, sample_bytes=None, epochs=1, lr=1e-3, seed=0, ...) -> {name: int32 delta array}
+    Tuner(int_model).tune(...) -> (deltas, info); held-out guard on ~10% of the sample's segments (heldout_frac, evenly spaced):
+        info["heldout_gain_pct"] (tuned vs base int-exact bits, header excluded), heldout_bits_base / _tuned, header_bytes;
+        net_gain_pct(info, tokens) adds the header for an archive of that many residual-stream tokens
     apply(tensors, deltas) -> tensors          (the int file's state dict -> patched copy; zero deltas: bit-identical)
     apply_ref(m, deltas)                        (patch a loaded intv3_ref.IntV3 / engine object in place, for tests)
     serialize(deltas) -> bytes, deserialize(bytes) -> deltas     (exact round trip)
@@ -270,6 +273,7 @@ class Tuner:
         from ilogs.finetune import qwen3 as Q  # noqa: I001  (before prepare: prepare puts data/agent_logs, which has a profile.py, on sys.path)
         from ilogs.finetune import prepare as P
         self.Q = Q
+        self.int_path = str(int_model) if isinstance(int_model, (str, Path)) else None
         if isinstance(int_model, (str, Path)):
             self.tensors, meta = load_int(int_model)
         else:
@@ -312,23 +316,26 @@ class Tuner:
     def stream(self, texts, S=8192):
         return stream_of_texts(self.tok, texts, S)
 
-    def score(self, texts, deltas=None, S=8192, tmp_dir="/tmp"):
-        """Int-exact bits of texts (GB residual stream, marker positions excluded) under the int model with deltas applied
-        (None = untuned); the zip-time slice check of v16.2 (keep gains / pick lr by the held-back slice). Uses the
-        engine (engine_intv3.IntV3Fast) via a temporary int file; same scoring as v16_gains_sweep / the guard study."""
+    def _engine(self, S, tmp_dir="/tmp"):
+        """An engine_intv3.IntV3Fast of the BASE int file (1 slot, S + 8 rows): the int file's own path when the Tuner was
+        given one, else a temporary copy of self.tensors."""
         import os
         import tempfile
-        from ilogs.engine_intv2 import tiles_for
         from ilogs.engine_intv3 import IntV3Fast
-        from ilogs.finetune.splice import MARKER
-        st, _, _ = stream_of_texts(self.tok, texts, S)
-        segs = segments(st, S)
+        if self.int_path is not None:
+            return IntV3Fast(self.int_path, 1, S + 8)
         fd, path = tempfile.mkstemp(suffix=".safetensors", dir=tmp_dir); os.close(fd)
         try:
-            save_int(apply(self.tensors, deltas) if deltas else self.tensors, self.raw_meta, path)
-            m = IntV3Fast(path, 1, S + 8)
+            save_int(self.tensors, self.raw_meta, path)
+            return IntV3Fast(path, 1, S + 8)
         finally:
             os.remove(path)
+
+    def _bits(self, m, segs, S):
+        """Int-exact bits of residual-stream segments under engine m (each segment its own row from position 0, fed after
+        EOS; MARKER positions fed, not coded): -log2((hi - lo) / 2^30) per token, summed per segment in float64."""
+        from ilogs.engine_intv2 import tiles_for
+        from ilogs.finetune.splice import MARKER
         tot = 0.0
         with torch.no_grad():
             for seg in segs:
@@ -347,13 +354,57 @@ class Tuner:
                     lo, hi = m.bounds(lg, torch.where(ok[a:a + 512], y[a:a + 512], 0))
                     b[a:a + 512] = -(torch.log2((hi - lo).double()) - 30) * ok[a:a + 512]
                 tot += float(b.sum())
+        return tot
+
+    def score(self, data, deltas=None, S=8192, tmp_dir="/tmp"):
+        """Int-exact bits of data (texts -> GB residual stream with markers, or such a stream as an int array; marker positions
+        excluded) under the int model with deltas applied (None = untuned); the zip-time slice check of v16.2. Uses the
+        engine (engine_intv3.IntV3Fast) via a temporary int file (apply + save, independent of the in-place patch the
+        held-out guard of tune() uses); same scoring as v16_gains_sweep / the guard study."""
+        import os
+        import tempfile
+        from ilogs.engine_intv3 import IntV3Fast
+        if isinstance(data, (list, tuple)) and data and isinstance(data[0], str):
+            st, _, _ = stream_of_texts(self.tok, data, S)
+        else:
+            st = np.asarray(data, np.int64)
+        segs = segments(st, S)
+        fd, path = tempfile.mkstemp(suffix=".safetensors", dir=tmp_dir); os.close(fd)
+        try:
+            save_int(apply(self.tensors, deltas) if deltas else self.tensors, self.raw_meta, path)
+            m = IntV3Fast(path, 1, S + 8)
+        finally:
+            os.remove(path)
+        tot = self._bits(m, segs, S)
         del m
         torch.cuda.empty_cache()
         return tot
 
-    def tune(self, data, sample_bytes=None, sample_tokens=None, epochs=1, lr=1e-3, seed=0, S=8192, warmup=20, log=None):
+    def heldout_check(self, segs, deltas, S, tmp_dir="/tmp"):
+        """The held-out guard: int-exact bits of segs with the base gains and with deltas added in place to the engine's G
+        tensors (gb_archive._set_gains, as the archive codes). -> (bits_base, bits_tuned)."""
+        from ilogs.gb_archive import _set_gains
+        m = self._engine(S, tmp_dir)
+        base = self._bits(m, segs, S)
+        _set_gains(m, deltas, 1)
+        tuned = self._bits(m, segs, S)
+        del m
+        torch.cuda.empty_cache()
+        return base, tuned
+
+    def tune(self, data, sample_bytes=None, sample_tokens=None, epochs=1, lr=1e-3, seed=0, S=8192, warmup=20, log=None,
+             heldout_frac=0.1, heldout_mode="spread", tmp_dir="/tmp"):
         """data: list of texts (cut to sample_bytes, then hoist / tokenize / GB parse / markers) or a residual stream
-        (int array with markers, cut to sample_tokens). -> (deltas {name: int32 array}, info)."""
+        (int array with markers, cut to sample_tokens). -> (deltas {name: int32 array}, info).
+
+        Held-out guard (heldout_frac > 0 and at least 2 segments): k = max(1, round(heldout_frac * n)) of the sample's n
+        segments are held out (heldout_split: heldout_mode "tail" = the last k, "spread" = k segments evenly spaced over the
+        sample; the default: the tail of a strided sample is the last files of one pass, often one source, e.g. 0.47 vs
+        1.02 bits/token on heldout_syslog, so it misjudges the archive), the gains are tuned on the other n - k, and the
+        held-out ones are scored forward-only, int-exact, with the base and the tuned gains (heldout_check). info gets heldout_gain_pct = 100 * (bits_tuned - bits_base) / bits_base (negative:
+        the gains help; header not counted), heldout_bits_base / _tuned, heldout_segments / _tokens (stream tokens, markers
+        included), train_segments, header_bytes (len(serialize(deltas))), guard_seconds. With heldout_frac=0 the gains are
+        tuned on every segment and heldout_gain_pct is None (as before the guard). net_gain_pct(info, tokens) adds the header."""
         Q, m = self.Q, self.m
         if isinstance(data, (list, tuple)) and data and isinstance(data[0], str):
             texts = cut_texts(data, sample_bytes) if sample_bytes else list(data)
@@ -361,7 +412,8 @@ class Tuner:
         else:
             st = np.asarray(data, np.int64)[:sample_tokens]
             nb, sinfo = None, {}
-        segs = segments(st, S)
+        segs, held = heldout_split(st, S, heldout_frac, heldout_mode)
+        k = len(held)
         torch.manual_seed(seed)
         self.reset()
         opt = torch.optim.Adam(self.params, lr=lr, betas=(0.9, 0.99))
@@ -390,10 +442,48 @@ class Tuner:
         tuned = {n: mod.weight.detach().to(torch.bfloat16).to(torch.float64).cpu() for n, mod in self.mods.items()}  # the forward's bf16 gain
         G = quantize(tuned, self.base)
         d = deltas_of(G, self.tensors)
-        info = dict(sample_bytes=nb, sample_tokens=int(len(st)), segments=len(segs), epochs=epochs, lr=lr, seed=seed, tune_seconds=round(sec, 2),
-                    train_bits_per_token=hist, saturated=int(sum(int((g.abs() >= G_MAX).sum()) for g in G.values())), **sinfo)
         self.reset()
+        info = dict(sample_bytes=nb, sample_tokens=int(len(st)), segments=len(segs) + k, train_segments=len(segs), heldout_mode=heldout_mode, epochs=epochs, lr=lr,
+                    seed=seed, S=S, tune_seconds=round(sec, 2), train_bits_per_token=hist,
+                    saturated=int(sum(int((g.abs() >= G_MAX).sum()) for g in G.values())), header_bytes=len(serialize(d)),
+                    heldout_gain_pct=None, heldout_bits_base=None, heldout_bits_tuned=None, heldout_segments=k,
+                    heldout_tokens=int(sum(len(x) for x in held)), guard_seconds=0.0, **sinfo)
+        if k:
+            torch.cuda.synchronize(); t0 = time.time()
+            b0, b1 = self.heldout_check(held, d, S, tmp_dir)
+            torch.cuda.synchronize()
+            info.update(heldout_bits_base=b0, heldout_bits_tuned=b1, heldout_gain_pct=round(100 * (b1 - b0) / b0, 4) if b0 > 0 else 0.0,
+                        guard_seconds=round(time.time() - t0, 2))
+            if log:
+                log(f"held-out {k} segments: {b0:.0f} -> {b1:.0f} bits ({info['heldout_gain_pct']:+.3f}%)  {info['guard_seconds']}s")
         return d, info
+
+
+def heldout_split(stream, S=8192, heldout_frac=0.1, mode="spread"):
+    """(train segments, held-out segments) of a residual stream, as Tuner.tune splits it: k = max(1, round(heldout_frac * n))
+    of the n segments (none if heldout_frac is 0 or n < 2); mode "tail" = the last k, "spread" = segments
+    floor((j + 0.5) * n / k), j < k (evenly spaced, so the held-out mix of sources follows the sample's)."""
+    segs = segments(np.asarray(stream, np.int64), S)
+    n = len(segs)
+    k = max(1, int(round(heldout_frac * n))) if heldout_frac and n >= 2 else 0
+    if mode == "tail":
+        idx = set(range(n - k, n))
+    elif mode == "spread":
+        idx = {int((j + 0.5) * n / k) for j in range(k)}
+    else:
+        raise ValueError(mode)
+    return [x for i, x in enumerate(segs) if i not in idx], [x for i, x in enumerate(segs) if i in idx]
+
+
+def net_gain_pct(info, tokens):
+    """Estimated % change of an archive's coded bytes from keeping the gains, header included: the held-out bits per stream
+    token (base and tuned) scaled to the archive's tokens (its residual stream length), plus 8 * header_bytes. None without
+    a held-out check. The gains pay off only when this is negative."""
+    if info.get("heldout_gain_pct") is None or not info.get("heldout_tokens"):
+        return None
+    b0 = info["heldout_bits_base"] / info["heldout_tokens"] * tokens
+    b1 = info["heldout_bits_tuned"] / info["heldout_tokens"] * tokens
+    return round(100 * (b1 + 8 * info["header_bytes"] - b0) / b0, 4)
 
 
 def tune(data, int_model, sample_bytes=None, epochs=1, lr=1e-3, seed=0, src=None, sample_tokens=None, S=8192, device="cuda"):

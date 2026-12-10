@@ -1,0 +1,3 @@
+v16.3 heldout_agent: input 20.3 MB, ratio 26.28 -> 24.94 (-5.09%); header 61410 B = 7.95% of the nogains archive; coded bytes -2.59%; tune S = 8174 (segments 352), sample = 75% of the archive's tokens
+v16.3 heldout_syslog: input 33.8 MB, ratio 22.08 -> 24.02 (+8.81%); header 73489 B = 4.80% of the nogains archive; coded bytes -12.90%; tune S = 8182 (segments 707), sample = 48% of the archive's tokens
+v16.7 heldout_syslog: input 33.8 MB, ratio 21.84 -> 24.09 (+10.27%); header 73411 B = 4.74% of the nogains archive; coded bytes -14.05%; tune S = 8182 (segments 707), sample = 48% of the archive's tokens
