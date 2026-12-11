@@ -108,6 +108,13 @@ OpenCode, Claude Code and Codex weighted 1/4): <b>11.97, 22 min zip, 41 min unzi
 slots (KV 45 GB), packed vocabulary (only the archive&rsquo;s ids in the head and CDF), per-archive norm gains, speculation gating
 (gate_k 1.0, depth 7) with GPU and CPU drafts. Since the Table 1d run the <b>fused gated step</b> (Table 0b row 9, +3.6 to +4.0%
 steady unzip) is the default, so v17.4-s4k is now about 39-40 min; its per-type numbers are re-measured with v17.4q below.</li>
+<li><b>New fastest (2026-12-11 10:00 ET): v17.6-s4k</b> = v17.5f-s4k on the v26s10 pair model (finetune pair_v26p4096: +1.86 / +1.24 / +1.67 / +0.46%
+bits enwik8 / PairLogs / agent / syslog). Fig. 2a: 11.77, <b>18.5 min zip, 30.5 min unzip</b> per GB (9.1x unzip, 3.0x zip vs v16.3); Table 1d:
+11.37, 19.8 min, 30.7 min (enwik8 39.4, OpenCode 25.0, Claude Code 29.1, Codex 29.2 min unzip). Same-job A/B vs v17.5f (job 2673935, 64 MB x2):
+unzip -13% PairLogs, -7% enwik8, -13% agent, -32% syslog; zip -14% / -6% / -3% / -23%; ratio -1.8% / -1.9% / -2.2% / -1.9%. Exact on the Mac (all
+files equal on both sets). Not kept: v17.6q (the corpus index rebuilt on pair events, ix_a1bgp4096): steady unzip +0.6% / +1.0%, wall time equal
+(job 2673979); pairs already cover much of what the index predicted. Next: the enwik8 step is 17% slower with pairs (bigger packed head): pack only
+the pairs an archive uses often.</li>
 <li><b>Token pairs (2026-12-11 08:00 ET): v17.4p-s4k</b> = v17.4-s4k + the shared 4,096-pair dictionary (finetune (A), 4K steps, +1.8 to +2.3% bits).
 Fig. 2a: 11.90, 18.8 min zip, 35.5 min unzip per GB vs v17.4&rsquo;s 12.14, 21.8, 41.6 (-14% zip, -15% unzip, -2.0% ratio); Table 1d: 11.72, 19.9 min,
 36.0 min vs 11.97, 22.3, 41.2. Same-job A/B, gains off (job 2673510): unzip -14% PairLogs, -8% enwik8, -9% agent. Fixes on the way: gains tuning on pair
@@ -162,6 +169,7 @@ notes under the Fig. 1 caption).</li>
 <tr><td>v17.4p-s4k</td><td>v17.4-s4k + token pairs (A: shared 4,096-pair dictionary, trained untied rows, 4,096-event segments; no index)</td><td>4K</td><td>11.90</td><td>18.8 min</td><td>0.59 h</td><td>7.8x</td></tr>
 <tr><td>v17.5-s4k</td><td>v26s10 (healed mix_s10: locals 64 / 128, globals 1,024 and 2,048; K8) + packed + index, KV 35 GB</td><td>4K</td><td>11.94</td><td>22.3 min</td><td>0.62 h</td><td>7.5x</td></tr>
 <tr><td>v17.5f-s4k</td><td>v17.5-s4k + typed-field side streams (timestamps, hex, API ids) + copies 48 / 128</td><td>4K</td><td>11.86</td><td>20.5 min</td><td>0.58 h</td><td>8.1x</td></tr>
+<tr><td>v17.6-s4k</td><td>v17.5f-s4k on the v26s10 pair model (token pairs A: shared 4,096-pair dictionary, trained rows, 4,096-event segments; no index)</td><td>4K</td><td>11.77</td><td>18.5 min</td><td>0.51 h</td><td>9.1x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v17.3-s4k, 4K, 1,614 slots, profile job 2672354,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v17.3-s4k_rate_pairlogs_64-192-mk-g0.json</code>): attention 39.1%
