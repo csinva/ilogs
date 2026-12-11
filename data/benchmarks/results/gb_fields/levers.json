@@ -1,0 +1,37 @@
+[
+ {
+  "lever": "<b>Typed-field side streams</b>, <code>fields=(\"auto\",)</code>: timestamps (when they cover at least 1% of characters), hex / UUIDs and random API ids (<code>toolu_</code>, <code>call_</code>, <code>msg_</code>) replaced by one placeholder character after hoist, coded in LZMA side streams (timestamps as deltas, hex and ids through an LRU)",
+  "measured": "ABAB job 2673143, 2 reps: PairLogs unzip -13.0%, zip -11.9%, ratio -0.14% (residual tokens -19%, GB copies 11.8K to 23.7K: record skeletons become long copies); held-out syslog unzip -51%, zip -44%, ratio +8.4%; held-out agent unzip -1.1%, zip +5.7%, ratio +0.11%; enwik8 unzip +0.2%, zip +6.0%, ratio -0.01% (zip: the regex scan ran serially in that snapshot; the forked scan since then takes about 2.3 s per 64 MB on the login node). Side streams are 8% of the PairLogs archive; every round trip exact",
+  "verdict": "adopt: the largest zero-ratio unzip gain measured on PairLogs, and halves unzip on syslog"
+ },
+ {
+  "lever": "<b>Lower GB copy thresholds</b>, 48 far / 128 near tokens instead of 64 / 192",
+  "measured": "ABAB job 2673040, 2 reps: PairLogs unzip -2.2%, zip -2.5%, ratio +0.66%; held-out syslog unzip -7.7%, zip -9.3%, ratio +0.05%; enwik8 not measured (the job was preempted after 1:03; CPU estimate -0.4% steps, ratio about +0.1%). The CPU estimate with 44 bits of splice damage per new copy had predicted -0.14% on PairLogs, so the damage per hole is smaller than assumed",
+  "verdict": "adopt; next: 32/96 and 24/64 together with the field streams (CPU: -9.5% / -14.6% steps on PairLogs if the ratio holds)"
+ },
+ {
+  "lever": "Timestamps only / hex only (components of the first row)",
+  "measured": "job 2673040: PairLogs ts unzip -7.8%, zip -6.5%, ratio -0.16%; ts+hex unzip -8.5%, ratio -0.10%; syslog ts -19% / +4.4%, ts+hex -50% / +8.4%; enwik8 ts+hex (1 rep) unzip -0.3%, ratio -0.16% (hence the 1% rule for timestamps); random ids add the rest of the PairLogs gain (score job 2673059: ids alone -3.8% residual, -4.0% simulated steps, -0.15% ratio)",
+  "verdict": "folded into auto"
+ },
+ {
+  "lever": "Per-archive draft table (zip-time 4-gram to next-token table in the header)",
+  "measured": "CPU upper bound on PairLogs (in-sample table, no corpus index): 10K entries -1.0% simulated steps for a 48 KB table, 40K -2.2% for 247 KB, 164K -4.6% for 1 MB (about 1.4% of a 1 GB archive)",
+  "verdict": "not built: the corpus n-gram index and CPU drafts already cover much of it"
+ },
+ {
+  "lever": "Whitespace / indentation side stream",
+  "measured": "CPU, PairLogs: ideal -5.6% steps, but the side stream (210 KB) costs more than the model's bits on those tokens (190 KB) before any context damage",
+  "verdict": "dropped"
+ },
+ {
+  "lever": "Number side stream (all digit runs)",
+  "measured": "CPU, PairLogs: ideal -7.7% steps; side stream 660 KB vs 196 KB of model bits; the bits spread over hundreds of keys (largest: <code>elapsed_seconds</code>, 4 KB)",
+  "verdict": "dropped"
+ },
+ {
+  "lever": "Base64 blobs; segment ordering",
+  "measured": "base64 of 40+ characters is 0.4-0.6% of agent characters (2.9% of syslog, PowerShell); segments are cut per input and decoded independently, so ordering only moves copy sources",
+  "verdict": "not pursued"
+ }
+]

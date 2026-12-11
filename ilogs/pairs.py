@@ -16,8 +16,9 @@ Dictionaries. "shared": a ranked pairs.npy (int32 [N, 2]); the archive names it 
 "archive": the top N pairs of this archive's residual stream (counts over the packable positions; ties by key), stored in
 the header (varints, LZMA). "model": the dictionary named by the int file's metadata ("pairs": {"path", "n"}).
 
-Rows of the model. The int file either has trained rows for ids BASE .. BASE + N - 1 (meta "vocab" >= BASE + N: rule
-"file"), or the engine builds them at load from the constituents' rows (ROW_RULES; untrained rows for speed tests):
+Rows of the model. The int file either has trained pair rows (intv3_ref 1b: meta "pairs", tensors pair.in.* for the input
+rows and pair.out.* for the head rows: rule "file"), or the engine builds them at load from the constituents' rows (ROW_RULES;
+untrained rows for speed tests):
   "a"    : embedding row and head row of the pair = constituent a's rows
   "mean" : embedding row = floor((x0[a] + x0[b]) / 2) (integer, exact), head row = a's
 A compositional trained model adds its own exact integer rule to ROW_RULES and names it in the archive (rule byte).
@@ -37,7 +38,7 @@ import numpy as np
 
 BASE, SPECIAL = 151936, 151643
 PAIRS_DIR = os.environ.get("ILOGS_PAIRS_DIR", "/data20/chandan.singh/models/ilogs-pairs")
-RULES = ("file", "a", "mean")  # rule byte = index
+RULES = ("file", "a", "mean", "c1")  # rule byte = index (append only: the byte is in archive headers)
 SEGS = ("tokens", "events")
 
 
@@ -182,37 +183,70 @@ def torch_long(x, dev):
 
 
 def file_pairs(eng):
-    """The dictionary of an int file trained with pair rows (meta "pairs": {"path": dir or pairs.npy, "n", ...}, as
-    ilogs/finetune/pairs.config_meta writes it), else None."""
+    """The dictionary of an int file with trained pair rows (ilogs/finetune/intv3_ref.py 1b: meta "pairs" = {base, n,
+    dict_path (a dir with pairs.npy), dict_sha256, ...}; tensors pair.in.w / pair.in.m (untied input rows) and pair.out.w /
+    pair.out.m (head rows)), else None."""
     m = (getattr(eng, "meta", None) or {}).get("pairs")
     if not m:
         return None
-    return load_shared(m["path"], int(m["n"]))
+    assert int(m.get("base", BASE)) == BASE, m
+    return load_shared(m.get("dict_path") or m["path"], int(m["n"]))
 
 
-def _file_input_rows(eng, int_path, N):
-    """Trained untied input rows of the pairs, when the int file has them: pair_in.w int8 [N, 1024], pair_in.m int32 [N]
-    (x0 = requant(w * m, -(16 + E)), as every embedding row). None: the input rows are the file's tied rows BASE ...."""
-    if not int_path:
-        return None
-    from safetensors import safe_open
-    with safe_open(int_path, "pt", device="cuda") as f:
-        if "pair_in.w" not in f.keys():
-            return None
-        w, m = f.get_tensor("pair_in.w")[:N], f.get_tensor("pair_in.m")[:N]
+def _rows_file(eng, pairs, emb, hw, hm):
+    """rule "file": the int file's trained rows (pair.in.* as embedding rows, x0 = requant(w m, -(FRES + E)) as every
+    embedding row; pair.out.* as head rows; IntV3.embed / IntV3.logits of intv3_ref 1b)."""
+    fp = file_pairs(eng)
+    N = len(pairs)
+    if fp is None or len(fp) < N or not np.array_equal(fp[:N], pairs):
+        raise ValueError("the int file has no trained rows for this pair dictionary")
     from .finetune.intv2_ref import FRES, I64, requant as rq_ref
     from .engine_intv2_fused import SATV
     import torch
-    sh = torch.tensor(-(FRES + eng.E), device="cuda")  # the engine's emb32 rule (engine_intv3.IntV3Fast)
-    return rq_ref(w.to(I64) * m.to(I64)[:, None], sh).clamp(-SATV, SATV).to(torch.int32)
+    sh = torch.tensor(-(FRES + eng.E), device=emb.device)  # engine_intv3.IntV3Fast's emb32 rule
+    x = rq_ref(eng.pin_w[:N].to(emb.device).to(I64) * eng.pin_m[:N].to(emb.device).to(I64)[:, None], sh).clamp(-SATV, SATV).to(emb.dtype)
+    return x, eng.pout_w[:N].to(hw.device).to(hw.dtype), eng.pout_m[:N].to(hm.device).to(hm.dtype)
+
+
+ROW_RULES["file"] = _rows_file
+
+
+def _rows_c1(eng, pairs, emb, hw, hm):
+    """rule "c1" (pairs B: per-archive dictionaries): exact integer composition of each pair's rows from its constituents'
+    int8 head rows (ilogs/finetune/pairs.py c1_rows; int file tensors pair.c1.{F1, F2, G1, G2}, meta pair_rule {s1, t1}).
+    Input rows are in x0 units (the emb32 rule, saturated at SATV as every embedding row); head rows are int8 w with m."""
+    import torch
+    from safetensors import safe_open
+    from .finetune.pairs import c1_rows
+    from .finetune.intv2_ref import FRES
+    from .engine_intv2_fused import SATV
+    path = getattr(eng, "_pair_int_path", None)
+    rule = ((getattr(eng, "meta", None) or {}).get("pair_rule") or {})
+    if not path or "s1" not in rule:
+        raise ValueError("rule c1 needs an int file with pair.c1.* tensors and meta pair_rule {s1, t1}")
+    with safe_open(path, "pt", device=str(emb.device)) as f:
+        cw = {k: f.get_tensor(f"pair.c1.{k}").to(torch.int64) for k in ("F1", "F2", "G1", "G2")}
+    cw.update(s1=int(rule["s1"]), t1=int(rule["t1"]))
+    a, b = torch_long(pairs[:, 0], hw.device), torch_long(pairs[:, 1], hw.device)
+    u = lambda t: hw.index_select(0, t).to(torch.int64) * hm.index_select(0, t).to(torch.int64)[:, None]  # noqa: E731
+    x, w, m = c1_rows(cw, u(a), u(b), FRES + eng.E)
+    return x.clamp(-SATV, SATV).to(emb.dtype), w.to(hw.dtype), m.to(hm.dtype)
+
+
+ROW_RULES["c1"] = _rows_c1
 
 
 def set_engine(eng, pairs, rule, int_path=None):
     """Point the int-v3 engine at a pair dictionary (pairs int32 [N, 2]) or back to its own vocabulary (pairs None).
-    rule "file": the file's trained rows (its vocab must cover BASE + N); else ROW_RULES[rule] builds rows BASE .. BASE + N - 1
-    from the constituents (rows between the file's vocabulary and BASE are zero, never present in a packed vocabulary).
+    Ids are then 0 .. BASE + N - 1 (eng.V = BASE + N): rows < the file's vocabulary are the file's, BASE + r is pair r, rows
+    between are zero and never present. ROW_RULES[rule] gives the pair rows: "file" (trained, from the int file), "a" /
+    "mean" (untrained, from the constituents). Coding always runs under a packed vocabulary (set_pack with the present ids),
+    so the head and CDF cover exactly the archive's tokens and pairs; with every token id < V and every pair present, the
+    packed CDF equals intv3_ref 1b's [V + n] columns (same logits, same 2 (V + n) floor; see full_pack).
     Call before set_pack / the vocabulary record (both depend on eng.V); captured graphs must be rebuilt after."""
     import torch
+    if int_path:
+        eng._pair_int_path = int_path
     if not hasattr(eng, "_pair_base"):
         eng._pair_base = (eng.V, eng.emb32, eng.hw8, eng.hm32)
     V0, emb, hw, hm = eng._pair_base
@@ -220,22 +254,13 @@ def set_engine(eng, pairs, rule, int_path=None):
         eng.V, eng.emb32, eng.hw8, eng.hm32 = V0, emb, hw, hm
         return
     N = len(pairs)
-    if rule == "file":
-        fp = file_pairs(eng)
-        if fp is None or len(fp) < N or not np.array_equal(fp[:N], pairs) or V0 < BASE + N:
-            raise ValueError("the int file has no trained rows for this pair dictionary")
-        eng.V, eng.emb32, eng.hw8, eng.hm32 = V0, emb, hw, hm
-        if getattr(eng, "_pair_in", None) is None:
-            x = _file_input_rows(eng, int_path, len(fp))
-            eng._pair_in = False if x is None else emb.clone().index_copy_(0, torch_long(np.arange(BASE, BASE + len(x)), emb.device), x)
-        if eng._pair_in is not False:
-            eng.emb32 = eng._pair_in
-        return
     if V0 > BASE:
-        raise ValueError("an int file with pair rows uses rule 'file'")
+        raise ValueError("vocabulary overlaps the pair ids")
     V = BASE + N
     key = (sha8(pairs), rule)
     if getattr(eng, "_pair_key", None) != key:
+        eng._pair_ext = None
+        torch.cuda.empty_cache()
         e2 = torch.zeros(V, emb.shape[1], dtype=emb.dtype, device=emb.device); e2[:emb.shape[0]] = emb
         w2 = torch.zeros(V, hw.shape[1], dtype=hw.dtype, device=hw.device); w2[:hw.shape[0]] = hw
         m2 = torch.ones(V, dtype=hm.dtype, device=hm.device); m2[:hm.shape[0]] = hm
@@ -244,6 +269,16 @@ def set_engine(eng, pairs, rule, int_path=None):
         eng._pair_ext, eng._pair_key = (e2.contiguous(), w2.contiguous(), m2.contiguous()), key
     eng.V = V
     eng.emb32, eng.hw8, eng.hm32 = eng._pair_ext
+
+
+def full_pack(eng, rule="file", n=None, int_path=None):
+    """Engine check against intv3_ref 1b: the file's dictionary with every token id < V and every pair present, so logits
+    [rows, V + n] and bounds equal IntV3.logits / IntV3.bounds (pair id BASE + r = column V + r)."""
+    pairs = file_pairs(eng)[:n] if rule in ("file", "c1") else None
+    set_engine(eng, pairs, rule, int_path)
+    present = np.zeros(eng.V, dtype=bool); present[:eng._pair_base[0]] = True; present[BASE:] = True
+    eng.set_pack(present)
+    return pairs
 
 
 # ---------------------------------------------------------------- archive side

@@ -228,7 +228,9 @@ def stream_of_texts(tok, texts, S=8192, m_far=64, m_near=192, sources=None):
     res = G[keep]
     at = np.flatnonzero(first[np.flatnonzero(keep)])
     st = np.insert(res, at, MARKER)
-    info = dict(residual_tokens=int(len(res)), holes=int(len(at)), tokens=int(len(G)))
+    rk = np.concatenate([[0], np.cumsum(keep)])[np.concatenate([[0], np.cumsum([len(t) for t in toks])])[:-1]] if toks else np.zeros(0, np.int64)
+    info = dict(residual_tokens=int(len(res)), holes=int(len(at)), tokens=int(len(G)),
+                text_starts=(rk + np.searchsorted(at, rk, "left")).astype(np.int64))  # stream position where each text begins (pairs never cross it)
     if sources is not None:
         names = sorted(set(sources))
         src = np.concatenate([np.full(len(t), names.index(s), np.int32) for s, t in zip(sources, toks)])
@@ -252,6 +254,53 @@ def cut_texts(texts, nbytes):
 
 def segments(stream, S=8192):
     return [stream[a:a + S] for a in range(0, len(stream), S)]
+
+
+def pair_option(meta):
+    """The token-pair archive option the tuner mirrors for an int file (ILOGS_GAINS_PAIRS=0: none): a file with trained pair
+    rows (meta "pairs", rule "file") codes with its own dictionary, as ilogs/versions.py's pair versions (dict "model", seg
+    "events"); a compositional one (meta pair_rule c1) with the archive's own top pairs. None for a file without pairs."""
+    import os
+    if os.environ.get("ILOGS_GAINS_PAIRS", "1") == "0" or not meta.get("pairs"):
+        return None
+    if (meta.get("pair_rule") or {}).get("rule") == "c1":
+        return dict(dict="archive", n=int(meta["pairs"]["n"]), seg="events", rule="c1")
+    return dict(dict="model", n=int(meta["pairs"]["n"]), seg="events", rule="file")
+
+
+def pair_segments(st, S, opt, meta, starts=None):
+    """Residual stream with markers -> (segments of events, pairs int32 [N, 2]) as the archive packs it (ilogs/pairs.py,
+    canonical rule): regions start at the texts' starts (and, seg "tokens", at every S-token cut); dictionary: the int file's
+    ("model"), a shared pairs.npy (path) or the stream's own top n ("archive")."""
+    from ilogs import pairs as P
+    st = np.asarray(st, np.int64)
+    n = int(opt.get("n", 4096))
+    cuts = [np.zeros(1, np.int64)] + ([np.asarray(starts, np.int64)] if starts is not None else [])
+    if opt.get("seg", "tokens") == "tokens":
+        cuts.append(np.arange(0, len(st), S, dtype=np.int64))
+    ok = P.packable(st, np.unique(np.concatenate(cuts)))
+    d = opt.get("dict", "archive")
+    pairs = P.top_pairs(st, ok, n) if d == "archive" else P.load_shared(meta["pairs"]["dict_path"] if d == "model" else d, n)
+    pairs = np.asarray(pairs, np.int32)
+    ev, pick = P.pack(st, ok, pairs)
+    if opt.get("seg", "tokens") == "tokens":
+        cp = np.concatenate([[0], np.cumsum(pick)])
+        b = [a - cp[a] for a in range(0, len(st), S)] + [len(ev)]
+        return [ev[b[i]:b[i + 1]] for i in range(len(b) - 1)], pairs
+    return segments(ev, S), pairs
+
+
+def split_segments(segs, heldout_frac=0.1, mode="spread"):
+    """heldout_split on a list of segments."""
+    n = len(segs)
+    k = max(1, int(round(heldout_frac * n))) if heldout_frac and n >= 2 else 0
+    if mode == "tail":
+        idx = set(range(n - k, n))
+    elif mode == "spread":
+        idx = {int((j + 0.5) * n / k) for j in range(k)} if k else set()
+    else:
+        raise ValueError(mode)
+    return [x for i, x in enumerate(segs) if i not in idx], [x for i, x in enumerate(segs) if i in idx]
 
 
 # ------------------------------------------------------------------ tuning (float QAT forward of the source checkpoint)
@@ -292,6 +341,8 @@ class Tuner:
         assert not bad, f"base gains do not round to the int file's G (wrong source?): {bad[:4]}"
         self.m = m = Q.load(self.src, 0, 0, self.dev, attn="fa4")
         Q.set_qat(self.spec)
+        self.pair_opt = pair_option(self.meta)  # token pairs: tune and score on the event stream the archive codes
+        self.pairs = None
         self.mods = {}
         for i, layer in enumerate(m.layers):
             for k, mod in zip(KINDS, (layer.input_layernorm, layer.post_attention_layernorm, layer.q_norm, layer.k_norm)):
@@ -331,11 +382,56 @@ class Tuner:
         finally:
             os.remove(path)
 
+    def _pair_engine(self, m):
+        """Point engine m at self.pairs (ilogs/pairs.set_engine, rule of self.pair_opt) with every token id < V and every pair
+        present (packed columns: ids < V in order, then the pairs), as pairs.full_pack; no-op without pairs."""
+        if self.pairs is None:
+            return
+        from ilogs import pairs as P
+        P.set_engine(m, self.pairs, self.pair_opt.get("rule", "file"), self.int_path)
+        present = np.zeros(m.V, dtype=bool); present[:m._pair_base[0]] = True; present[P.BASE:] = True
+        m.set_pack(present)
+
+    def _float_pairs(self, pairs, rule):
+        """The float tuning model's pair rows for dictionary pairs: rule "file" = the merge's trained rows (the int file's
+        dictionary, first len(pairs)); "c1" = the composer's exact integer rows (ilogs/finetune/pairs.c1_rows); "mean" /
+        "a" = the untrained inits (qwen3.enable_pairs "untied" / "tied_first")."""
+        m = self.m
+        n = len(pairs)
+        with torch.no_grad():
+            if rule == "file":
+                pin, pout = getattr(m, "_pair_rows0", None) or (m.pair_in.data.clone(), m.pair_out.data.clone())
+                m._pair_rows0 = (pin, pout)
+                assert len(pin) >= n, "the merge has fewer pair rows than the dictionary"
+                m.enable_pairs(pairs, "untied", rows=(pin[:n].float(), pout[:n].float()))
+            elif rule == "c1":
+                from ilogs.finetune import pairs as PP
+                from safetensors import safe_open
+                cw = {}
+                with safe_open(self.int_path, "pt") as f:
+                    for k in ("F1", "F2", "G1", "G2"):
+                        cw[k] = f.get_tensor(f"pair.c1.{k}").to(self.dev).long()
+                pr = self.meta["pair_rule"]; cw.update(s1=int(pr["s1"]), t1=int(pr["t1"]))
+                hw, hm = self.tensors["head.w"].to(self.dev).long(), self.tensors["head.m"].to(self.dev).long()
+                E = int(self.meta["emb_log2step"])
+                p = torch.as_tensor(np.asarray(pairs, np.int64), device=self.dev)
+                u = lambda t: hw[t] * hm[t][:, None]  # noqa: E731
+                x, w, mm = PP.c1_rows(cw, u(p[:, 0]), u(p[:, 1]), 16 + E)
+                m.enable_pairs(pairs, "untied", rows=((x.double() / 2 ** 16).float(), (w * mm[:, None]).double().mul(2.0 ** E).float()))
+                m.pair_exact = True
+            else:
+                m.enable_pairs(pairs, {"mean": "untied", "a": "tied_first"}[rule])
+            for prm in (m.pair_in, m.pair_out):
+                prm.requires_grad_(False)
+
     def _bits(self, m, segs, S):
         """Int-exact bits of residual-stream segments under engine m (each segment its own row from position 0, fed after
         EOS; MARKER positions fed, not coded): -log2((hi - lo) / 2^30) per token, summed per segment in float64."""
         from ilogs.engine_intv2 import tiles_for
+        from ilogs.finetune.intv2_ref import IntV2
         from ilogs.finetune.splice import MARKER
+        BASE_PAIR = 151936
+        self._pair_engine(m)
         tot = 0.0
         with torch.no_grad():
             for seg in segs:
@@ -351,7 +447,10 @@ class Tuner:
                 ok = y != MARKER
                 for a in range(0, n, 512):
                     lg = m.head_logits(X[a:a + 512]).to(torch.int64)
-                    lo, hi = m.bounds(lg, torch.where(ok[a:a + 512], y[a:a + 512], 0))
+                    t = torch.where(ok[a:a + 512], y[a:a + 512], 0)
+                    if self.pairs is not None:  # packed columns (_pair_engine): ids < V, then pair r at V + r
+                        t = torch.where(t >= BASE_PAIR, m._pair_base[0] + t - BASE_PAIR, t)
+                    lo, hi = IntV2.bounds(m, lg, t)  # over lg's columns (IntV3.bounds asserts the reference's [V + n] layout)
                     b[a:a + 512] = -(torch.log2((hi - lo).double()) - 30) * ok[a:a + 512]
                 tot += float(b.sum())
         return tot
@@ -364,11 +463,16 @@ class Tuner:
         import os
         import tempfile
         from ilogs.engine_intv3 import IntV3Fast
+        starts = None
         if isinstance(data, (list, tuple)) and data and isinstance(data[0], str):
-            st, _, _ = stream_of_texts(self.tok, data, S)
+            st, _, si = stream_of_texts(self.tok, data, S)
+            starts = si["text_starts"]
         else:
             st = np.asarray(data, np.int64)
-        segs = segments(st, S)
+        if self.pair_opt:
+            segs, self.pairs = pair_segments(st, S, self.pair_opt, self.meta, starts)
+        else:
+            segs = segments(st, S)
         fd, path = tempfile.mkstemp(suffix=".safetensors", dir=tmp_dir); os.close(fd)
         try:
             save_int(apply(self.tensors, deltas) if deltas else self.tensors, self.raw_meta, path)
@@ -412,7 +516,14 @@ class Tuner:
         else:
             st = np.asarray(data, np.int64)[:sample_tokens]
             nb, sinfo = None, {}
-        segs, held = heldout_split(st, S, heldout_frac, heldout_mode)
+        starts = sinfo.pop("text_starts", None)
+        if self.pair_opt:  # token pairs: tune, guard and estimate on the event stream (dictionary as the archive's)
+            allsegs, self.pairs = pair_segments(st, S, self.pair_opt, self.meta, starts)
+            self._float_pairs(self.pairs, self.pair_opt.get("rule", "file"))
+            segs, held = split_segments(allsegs, heldout_frac, heldout_mode)
+            sinfo.update(pair_events=int(sum(len(x) for x in allsegs)), pair_n=len(self.pairs), pair_opt=dict(self.pair_opt))
+        else:
+            segs, held = heldout_split(st, S, heldout_frac, heldout_mode)
         k = len(held)
         torch.manual_seed(seed)
         self.reset()
@@ -428,7 +539,7 @@ class Tuner:
                 ids, pos, doc, lab = _rows(segs[i], self.eos, S, self.dev)
                 h = m.hidden(ids, pos, m.make_mask(doc, ids.shape[1], pos))
                 cnt = int((lab >= 0).sum())
-                loss = Q.fused_ce(h, m.embed, lab) / cnt
+                loss = Q.fused_ce(h, m.head_weight() if self.pairs is not None else m.embed, lab) / cnt
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.params, 1.0)
@@ -448,6 +559,8 @@ class Tuner:
                     saturated=int(sum(int((g.abs() >= G_MAX).sum()) for g in G.values())), header_bytes=len(serialize(d)),
                     heldout_gain_pct=None, heldout_bits_base=None, heldout_bits_tuned=None, heldout_segments=k,
                     heldout_tokens=int(sum(len(x) for x in held)), guard_seconds=0.0, **sinfo)
+        if self.pairs is not None and sinfo.get("pair_events"):  # net_gain_pct scales per stream TOKEN: held-out events -> tokens
+            info.update(heldout_events=info["heldout_tokens"], heldout_tokens=int(round(info["heldout_tokens"] * len(st) / sinfo["pair_events"])))
         if k:
             torch.cuda.synchronize(); t0 = time.time()
             b0, b1 = self.heldout_check(held, d, S, tmp_dir)

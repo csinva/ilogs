@@ -186,7 +186,10 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v173gb", "ilogs-gpu-v17.3", "v17.3: v17.1p with every windowed layer at 256 (v23w_256, healed)", "#c2255c", ["ilogs-gpu-v17.3-s4k"]),
          ("v174gb", "ilogs-gpu-v17.4", "v17.4: v17.3 with six windows at 128 and the globals at 2,048 (v24w, healed)", "#5f3dc4", ["ilogs-gpu-v17.4-s4k"]),
          ("v174qgb", "ilogs-gpu-v17.4q", "v17.4q: v17.4 + corpus n-gram index for drafts (480 MB)", "#862e9c", ["ilogs-gpu-v17.4q-s4k"]),
-         ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"])]
+         ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"]),
+         ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"]),
+         ("v174pgb", "ilogs-gpu-v17.4p", "v17.4p: v17.4 + token pairs (shared 4,096, trained rows)", "#1971c2", ["ilogs-gpu-v17.4p-s4k"]),
+         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -1121,11 +1124,12 @@ def gb_estimate(r, rate=None):
         return None
     ss, su = src["stats"], src["unzip_stats"]
     per = 1e9 / r["bytes"]
-    tok = st["residual"] * per
+    ev = lambda d: d.get("events") or d["residual"]  # noqa: E731  coded positions: events with token pairs (the engine counts events)
+    tok = ev(st) * per
     load = src.get("load_s", 0.0)
     gains = st.get("gains_s", 0.0)  # v16: gains tuned once per archive on a fixed-size sample, paid once per GB, not per byte
     z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains, 0.0) * per
-    z_gpu = tok / (ss["residual"] / ss["zip_gpu_s"])
+    z_gpu = tok / (ev(ss) / ss["zip_gpu_s"])
     u_cpu = max(r["unzip_s"] - u["unzip_gpu_s"], 0.0) * per
     u_gpu = tok / gb_steady(src)
     parts = dict(load=load, gains=gains, zip_cpu=z_cpu, zip_gpu=z_gpu, capture=su.get("capture_s", 0.0), unzip_cpu=u_cpu, unzip_steady=u_gpu,
@@ -1178,7 +1182,7 @@ def gb_points(V15):
       for ver in vers:
        # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
-                         and r["arm"].startswith("gb64/192/marker")}, key=lambda z: -(z or 0)):
+                         and r["arm"].startswith(_varm(ver))}, key=lambda z: -(z or 0)):
         for part in PARTS:
             # the latest Table 1 run with a 64 MB rate run of the same part: from the same job if there is one, else the latest of
             # the same version, segment and arm (the per-type evals run the two in parallel jobs)
@@ -1189,7 +1193,7 @@ def gb_points(V15):
                 return next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == sg
                              and x["arm"] == r["arm"] and x["bytes"] < 8e7), None)
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
-                      and r["arm"].startswith("gb64/192/marker") and _rate(r)), None)
+                      and r["arm"].startswith(_varm(ver)) and _rate(r)), None)
             rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
             if not e:
@@ -2138,7 +2142,7 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.4-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v17.6-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2152,6 +2156,13 @@ def _pt_files(r):
     return [i / (b + shared * i / B) for b, i in zip(r["per_input"]["body"], r["per_input"]["inp"])]
 
 
+def _varm(ver):
+    """A version's own GB arm prefix: its archive copy thresholds (64/192 unless the version sets m_far / m_near)."""
+    from ilogs.versions import VERSIONS
+    a = (VERSIONS.get(ver) or {}).get("archive") or {}
+    return f"gb{a.get('m_far', 64)}/{a.get('m_near', 192)}/marker"
+
+
 def per_type_data():
     """The numbers of Table 1d (also read by ilogs/report_00.py): ratio {type: r}, times {type: (zip s/GB, unzip s/GB)}, the
     weighted mean (wr, wz, wu) and the checks; None until the runs exist."""
@@ -2160,10 +2171,10 @@ def per_type_data():
     from long_bench import inputs
     from ablations_table import AGENT
     R = [json.loads(l) for l in open(GBRES)]
-    pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == "gb64/192/marker/gains"  # noqa: E731
+    pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == _varm(PT_VER) + "/gains"  # noqa: E731
                                                 and (r.get("per_input") or not pi) and (job is None or r.get("job") == job)), None)
     e, p = pick("t1_enwik8", True), pick("t1_pairlogs", True)
-    ARM = "gb64/192/marker/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
+    ARM = _varm(PT_VER) + "/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
     rate = lambda st, big=False: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == ARM  # noqa: E731
                                        and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7)), None)
     rp, re_ = rate("rate_pairlogs"), rate("rate_enwik8")
@@ -2184,7 +2195,7 @@ def per_type_data():
         # the agent's steady unzip rate: PairLogs' (all agents, every slot busy) times its tokens per slot-step over PairLogs'
         # (too few bytes per agent to fill ~1,800 slots); its zip GPU rate from its own run
         f = (1 + acc(rr)) / (1 + acc(rp))
-        syn = dict(rp, stats=dict(rp["stats"], residual=rr["stats"]["residual"], zip_gpu_s=rr["stats"]["zip_gpu_s"]),
+        syn = dict(rp, stats=dict(rp["stats"], residual=rr["stats"]["residual"], events=rr["stats"].get("events"), zip_gpu_s=rr["stats"]["zip_gpu_s"]),
                    unzip_stats=dict(rp["unzip_stats"], steady_tokens=rp["unzip_stats"]["steady_tokens"] * f))
         times[a] = gb_estimate(r, syn)[:2]
         if gb_steady(rr):
@@ -2225,7 +2236,7 @@ def per_type_block():
     rows += f"<tr class=mean><td>weighted (1/4 each)</td><td>{wr:.2f}</td><td>{fmt(wz)}</td><td>{fmt(wu)}</td><td></td></tr>"
     vtxt = "; ".join(f"{n}: {a / 1e6:.0f} MB predicts {b / 1e6:.0f} MB with zip {z:+.1f}% and unzip {uu:+.1f}% (gain tuning, a fixed cost, took {g1:.0f} s and {g2:.0f} s)"
                      for n, a, b, z, uu, g1, g2 in val)
-    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with windows of 128 and 256 tokens and the two global layers at 2,048, packed vocabulary, 4,096-token segments, '
+    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with local windows of 64 and 128 tokens and global windows of 1,024 and 2,048 (v26s10), token pairs (a shared 4,096-pair dictionary with trained rows, coded as single events; 4,096-event segments), typed-field side streams for timestamps, hex ids and API ids, GB copies of 48+ / 128+ tokens, packed vocabulary, '
             'speculation gating and CPU drafts), per eval type: compression ratio (geometric mean over the type&rsquo;s files) and estimated '
             'zip and unzip time per GB on one H100; the last row weights the four types 1/4 each, the weighting of <a href="#fig-1">Fig. 1</a> '
             'and <a href="#fig-2a">Fig. 2a</a>. Ratios come from inside the two archives of Table 1&rsquo;s files (enwik8; the six PairLogsLong '

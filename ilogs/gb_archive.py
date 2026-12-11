@@ -275,7 +275,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     present = None
     vmin = VMASK_MIN_TOKENS if vmask_min_tokens is None else vmask_min_tokens  # per version (ilogs/versions.py archive=...)
     vfrac = VMASK_MAX_FRAC if vmask_max_frac is None else vmask_max_frac
-    if vmask and hasattr(coder.eng, "head_logits") and len(G) >= vmin:
+    if vmask and hasattr(coder.eng, "head_logits") and (len(G) >= vmin or pr is not None):  # pairs: always (the head must cover the pair ids)
         present = np.zeros(coder.eng.V, dtype=bool)
         present[G[keep] if pr is None else Ev] = True
     pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap

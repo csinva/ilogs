@@ -1,0 +1,29 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_smoke_c1train/merged",
+ "name": "pair_smoke_c1train",
+ "set": "syslog",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 487,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1053269,
+ "pair_events": 932242,
+ "events_per_token": 0.53048,
+ "bits": 8069733.7,
+ "bpb": 1.480804,
+ "bits_per_orig_token": 4.06431,
+ "dict": {
+  "path": null,
+  "sha256": "5625dc74ecec4a193ef8e8dfdc3ae38ea26a222dfa4a342b0dc2d9804794dcbf",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": null,
+ "seconds": 19,
+ "perset": 4096,
+ "rows": "c1",
+ "c1_matches_training_forward": true
+}

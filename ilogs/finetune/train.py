@@ -176,6 +176,18 @@ def main():
     ap.add_argument("--train-marker", action="store_true", help="--splice B: train the marker's input embedding row (splice.MARKER, "
                     "qwen3.enable_marker) with the other parameters; without it the marker keeps the frozen row")
     ap.add_argument("--splice-rate", type=float, default=1.0, help="share of the eligible repeats cut (--splice A / B)")
+    ap.add_argument("--pairs", default=None, help="token pairs (ilogs/finetune/pairs.py): a dictionary dir (pairs.npy; pair id = 151936 + "
+                    "rank) or 'none' (the literal control on the same loss path); student rows are packed, the teacher sees the original rows")
+    ap.add_argument("--pair-init", default="untied", choices=["untied", "tied_mean", "tied_first"], help="pair rows (qwen3.enable_pairs)")
+    ap.add_argument("--pair-lr-mult", type=float, default=1.0, help="learning-rate multiplier of the pair rows")
+    ap.add_argument("--pair-compose", type=int, default=0, help="> 0: compositional pair rows (pairs.Composer, hidden width r): every "
+                    "micro-batch packs with its own dictionary (pairs.rand_dict from --pair-pool); saves composer.pt (needs --pairs none)")
+    ap.add_argument("--pair-compose-init", default=None, help="--pair-compose: start the composer from this composer.pt (state dict)")
+    ap.add_argument("--pair-freeze-trunk", action="store_true", help="--pair-compose: train only the composer (layers frozen; gradients still flow through them)")
+    ap.add_argument("--pair-seg-events", type=int, default=0, help="> 0: train on event segments: each unit keeps its first this many events")
+    ap.add_argument("--pair-init-from", default=None, help="pair checkpoint whose trained pair rows (same dictionary) start this run's rows")
+    ap.add_argument("--pair-pool", default="/data20/chandan.singh/models/ilogs-pairs/p65536_a1bg", help="corpus pairs of the random dictionaries")
+    ap.add_argument("--pair-rand", default="4096,1024,16384", help="pairs per batch, corpus-part size, pool ranks sampled")
     a = ap.parse_args()
 
     if a.data_cache_only and not torch.cuda.is_available():  # CPU-only job: python -m ilogs.finetune.train, no launcher
@@ -386,6 +398,45 @@ def main():
         from ilogs.finetune.splice import MARKER
         assert a.splice == "B", "--train-marker needs --splice B"
         params = params + [model.enable_marker(MARKER)]
+    pd, pair_params = None, []
+    if a.pairs:  # token pairs: new input / output rows (trainable), packed student rows, pair_kd loss
+        from ilogs.finetune import pairs as PP
+        assert a.splice in ("none", "B") and not a.long_eval, "--pairs: plain or splice B rows"
+        pd = PP.PairDict(a.pairs)
+        if pd.N:
+            rows = None
+            if a.pair_init_from:  # warm start: the rows of another trunk with the same tied embedding and dictionary
+                from safetensors.torch import load_file
+                pc = json.loads((Path(a.pair_init_from) / "config.json").read_text())["ilogs_pairs"]
+                assert pc["sha256"] == pd.sha256 and pc["init"] == a.pair_init, (pc, pd.sha256)
+                sd0 = load_file(str(Path(a.pair_init_from) / "model.safetensors"))
+                V0 = sd0["model.embed_tokens.weight"].shape[0] - pd.N
+                e0, e1 = sd0["model.embed_tokens.weight"][:V0].to(dev), model.embed.data.to(sd0["model.embed_tokens.weight"].dtype)
+                same = (e0 == e1).all(-1); same[151669] = True  # the splice marker's input row is trained per run
+                assert bool(same.all()), f"tied embeddings differ in {int((~same).sum())} rows"
+                rows = (sd0["ilogs.pair_in.weight"].to(dev), sd0["model.embed_tokens.weight"][V0:].to(dev))
+            pair_params = model.enable_pairs(pd.pairs, a.pair_init, rows=rows)
+            model.pair_meta = PP.config_meta(pd, a.pair_init)
+            params = params + pair_params
+        composer, rand = None, None
+        if a.pair_compose:  # compositional rows: a fixed-size input leaf (refilled every step), output rows passed to pair_kd
+            assert pd.N == 0, "--pair-compose takes --pairs none"
+            nr, nc, top = (int(x) for x in a.pair_rand.split(","))
+            rand = dict(pool=np.load(Path(a.pair_pool) / "pairs.npy").astype(np.int64), n=nr, corpus=nc, top=top, seed=a.seed)
+            composer = PP.IntComposer(model.config["hidden_size"], a.pair_compose).to(dev)
+            if a.pair_compose_init:
+                composer.load_state_dict(torch.load(a.pair_compose_init, map_location=dev))
+            model.pair_exact = True  # c1 rows are exact integers: no further rounding
+            pair_params = list(composer.parameters())
+            if a.pair_freeze_trunk:
+                for p_ in params:
+                    p_.requires_grad_(False)
+                params = []
+            params = params + pair_params
+            model.pair_out = None
+            model.pair_in = torch.nn.Parameter(torch.zeros(nr, model.config["hidden_size"], device=dev), requires_grad=True)
+        a.eval_every = 0  # the in-run evals score literal rows; packed evals: data/benchmarks/pair_eval.py
+        emit(dict(event="pairs", **pd.meta(), init=a.pair_init, lr_mult=a.pair_lr_mult, K=pd.K))
     n_lora = sum(p.numel() for p in params)
     # teacher per row kind (0 agent, 1 general text): None = plain CE
     tpath = {0: a.teacher, 1: None if a.general_teacher == "none" else (a.general_teacher or a.teacher)}
@@ -404,7 +455,8 @@ def main():
     start = 0
     ck = out / "lora_last.pt"
     if not a.eval_only:
-        opt = torch.optim.AdamW(params, lr=a.lr, betas=(0.9, 0.99), weight_decay=0.0, fused=True)
+        groups = [{"params": [p for p in params if all(p is not q for q in pair_params)]}] + ([{"params": pair_params, "lr": a.lr * a.pair_lr_mult}] if pair_params else [])
+        opt = torch.optim.AdamW(groups if pair_params else params, lr=a.lr, betas=(0.9, 0.99), weight_decay=0.0, fused=True)
         sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / a.warmup) *
                                                   (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / max(1, steps))))))
     if ck.exists() and not a.eval_only:
@@ -412,6 +464,9 @@ def main():
         for p, v in zip(params, st["lora"]):
             p.data.copy_(v)
         opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"]); start = st["step"]
+        if composer is not None and "composer_buffers" in st:  # the composer's calibrated shifts
+            for b, v in zip(composer.buffers(), st["composer_buffers"]):
+                b.copy_(v)
     emit(dict(event="model", lora_params=n_lora, trainable_params=n_lora, layers=model.config["num_hidden_layers"], kept_layers=model.config.get("kept_layers"),
               full_ft=a.full_ft, teacher=a.teacher, general_teacher=tpath[1], kd_alpha=a.kd_alpha if teachers else None, rank=a.rank, alpha=a.alpha,
               general_kd_alpha=kd_a[1] if tpath[1] in teachers else None,
@@ -475,13 +530,23 @@ def main():
 
     def save(step, final=False):
         if rank == 0:
-            torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
+            torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step,
+                            **(dict(composer_buffers=[b.detach() for b in composer.buffers()]) if composer is not None else {})),
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
             if final or (a.merge_saves and (not a.merge_every or step % a.merge_every == 0)):  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
                 if a.train_embed and a.qat and "e" in dict(x.split("=") for x in a.qat.split(",")):  # the trained rows on the int8 grid at merge
                     model.embed_int = Q.embed_rows(model.embed.data, dict(x.split("=") for x in a.qat.split(","))["e"])
                 merge_and_save(model, a.model, out / ("merged" if final else f"merged_step{step}"))
+                if a.pairs and a.pair_compose:  # compositional rows: a literal-vocabulary checkpoint plus composer.pt (pair_eval.py --compose)
+                    md = out / ("merged" if final else f"merged_step{step}")
+                    torch.save({k: v.detach().cpu() for k, v in composer.state_dict().items()}, md / "composer.pt")
+                    torch.save(composer.export(), md / "composer_c1.pt")  # integer weights of rule c1 (pairs.c1_rows)
+                    cfg = json.loads((md / "config.json").read_text())
+                    cfg["vocab_size"] = int(model.embed.shape[0]); cfg.pop("ilogs_pairs", None)
+                    cfg["ilogs_pair_compose"] = dict(r=a.pair_compose, pool=a.pair_pool, rand=a.pair_rand, composer="composer.pt",
+                                                     rule="c1", int_weights="composer_c1.pt")
+                    (md / "config.json").write_text(json.dumps(cfg, indent=2))
         dist.barrier()
 
     if a.eval_only:
@@ -492,7 +557,14 @@ def main():
 
     # ---------------------------------------------------------------- train
     splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed, ctx=a.splice_ctx, m_far=a.splice_min) if a.splice != "none" else None  # training rows only (data path)
-    loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
+    if pd is not None:
+        loader = iter(PP.PairBatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, pd, splice=splice, rand=rand, max_events=a.pair_seg_events))
+        PD = pd.dev(dev)
+        t_E = {k: teachers[v][0].embed for k, v in tpath.items() if v in teachers}
+        assert all(t_hid[k] is not None for k in (0, 1)), "--pairs needs a teacher for both row kinds"
+        orig_win = torch.zeros((), device=dev, dtype=torch.float64)
+    else:
+        loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
     if start == 0 and a.eval_every:
         evaluate(0)
     # LoRA grads live in one flat fp32 buffer (p.grad are views into it; autograd accumulates in place), with the step's
@@ -582,6 +654,31 @@ def main():
         if a.phase_times:
             torch.cuda.synchronize(); ph = [time.time()]
         for _ in range(a.accum):
+            if pd is not None:  # packed student row, original teacher row (same slots, positions and mask)
+                batch, real, pairs, kind, _nev, *pdb = next(loader)
+                cnt += int((batch[3] >= 0).sum()); st_real += real
+                ids_s, pos, doc, lab, ids_t, i1, a1, v2 = (x.to(dev, non_blocking=True) for x in batch)
+                ids_s, pos, lab, mask = one(ids_s, pos, doc.to(torch.int32), lab)
+                if composer is not None:  # this batch's dictionary: rows from the composer (QAT-rounded, straight-through)
+                    pdb = pdb[0]
+                    fin, gout = PP.compose_float_rows(composer, model, pdb.pairs)
+                    model.pair_in.data.copy_(fin.detach())
+                h = hidden(ids_s, pos, mask)
+                with torch.no_grad():
+                    ht = t_hid[kind](ids_t.view_as(ids_s), pos, mask[:2])
+                if composer is not None:
+                    loss, nll = PP.pair_kd(h, gout.to(torch.bfloat16), model.embed, t_E[kind], ht, lab, i1, a1, v2, kd_a[kind], pdb.dev(dev))
+                elif pd.N:
+                    loss, nll = PP.pair_kd(h, model.pair_rows("out").to(torch.bfloat16), model.embed, t_E[kind], ht, lab, i1, a1, v2, kd_a[kind], PD)
+                else:  # literal control: student row = teacher row, pair_kd = fused_kd exactly (checked to 1e-7 relative); the fused kernel is faster
+                    loss, nll = fused_kd(h, ht, model.embed.to(torch.bfloat16), lab, kd_a[kind], Wt=t_E[kind])
+                loss.backward()
+                if composer is not None:  # the input rows' gradient (on the leaf hidden() read) into the composer
+                    fin.backward(model.pair_in.grad); model.pair_in.grad = None
+                loss_win += nll
+                orig_win += ((lab >= 0).sum() + (lab >= PP.BASE).sum()).double()
+                tok_win += real; flop_win += real * fl[kind][0] + pairs * fl[kind][1]
+                continue
             batch, real, pairs, kind = next(loader)
             if a.phase_times:
                 ph.append(time.time()); ph_pairs = pairs
@@ -636,6 +733,10 @@ def main():
                 extra = dict(step_bits_mean=float(h[:, 0].mean()), step_bits_std=float(h[:, 0].std()), step_bits_min=float(h[:, 0].min()),
                              step_bits_max=float(h[:, 0].max()), unit_len_mean=float(h[:, 1].mean()), unit_len_step_std=float(h[:, 1].std()),
                              unit_len_step_min=float(h[:, 1].min()), unit_len_step_max=float(h[:, 1].max()))
+            if pd is not None:  # bits per original token = event NLL sum / original tokens of the label events
+                extra["events_per_orig_token"] = n_win / max(1.0, orig_win.item())
+                extra["bits_per_orig_token"] = loss_win.item() / math.log(2) / max(1.0, orig_win.item())
+                orig_win.zero_()
             emit(dict(event="train", step=step + 1, loss=loss_win.item() / max(1, n_win), lr=sched.get_last_lr()[0],
                       tok_s_gpu=tok_win / dt, mfu=flop_win / dt / PEAK, mem_gb=torch.cuda.max_memory_allocated() / 1e9,
                       tokens_seen=(step + 1) * a.B * a.accum * world * a.T, **extra))

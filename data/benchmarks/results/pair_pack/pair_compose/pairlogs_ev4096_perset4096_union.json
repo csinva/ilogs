@@ -1,0 +1,49 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_compose/merged",
+ "name": "pair_compose",
+ "set": "pairlogs",
+ "mode": "ev",
+ "S": 4096,
+ "segments": 1565,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6402918,
+ "pair_events": 2276959,
+ "events_per_token": 0.73767,
+ "bits": 19470174.1,
+ "bpb": 0.578012,
+ "bits_per_orig_token": 2.24314,
+ "dict": {
+  "path": null,
+  "sha256": "05836b6da45de60d08c54da9daa5359c84896f588e38695e35e4ae5691ff3e7e",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": null,
+ "seconds": 80,
+ "perset": 4096,
+ "rows": "c1",
+ "c1_matches_training_forward": true,
+ "hybrid": "/data20/chandan.singh/runs/lp03_ft/pair_p4096/merged",
+ "hybrid_mode": "union",
+ "shared_pairs_in_dict": 3105,
+ "bits_by_class": {
+  "token": {
+   "bits": 15086137.9,
+   "events": 4125959,
+   "bits_per_event": 3.6564
+  },
+  "shared_row": {
+   "bits": 3464542.5,
+   "events": 1778838,
+   "bits_per_event": 1.9476
+  },
+  "composed_row": {
+   "bits": 919493.6,
+   "events": 498121,
+   "bits_per_event": 1.8459
+  }
+ }
+}

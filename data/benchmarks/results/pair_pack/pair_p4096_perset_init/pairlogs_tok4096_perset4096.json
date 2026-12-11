@@ -1,0 +1,28 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_p4096/merged",
+ "name": "pair_p4096_perset_init",
+ "set": "pairlogs",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 2121,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6240975,
+ "pair_events": 2438902,
+ "events_per_token": 0.71902,
+ "bits": 37313355.4,
+ "bpb": 1.107723,
+ "bits_per_orig_token": 4.29883,
+ "dict": {
+  "path": null,
+  "sha256": "0976d41a26823aef357ada2b20a08815416810755693a2df79fdbd894b1ec59a",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": "untied",
+ "seconds": 103,
+ "perset": 4096,
+ "rows": null
+}
