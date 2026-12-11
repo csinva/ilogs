@@ -305,7 +305,8 @@ fine-tuning report: its results are reported here). Bits change at 4K-token segm
 <tr><td>p16384</td><td>16,384-pair dictionary</td><td>-</td><td>dominated by p4096</td></tr>
 <tr><td>c1 composer</td><td>per-archive pairs composed from trained rows; hybrid / union with the shared set</td><td>+13 to +28%; best hybrid +7.7% on agent</td><td>parked</td></tr>
 <tr><td>fixes</td><td>gains on pair models (86b29c3, de1502d); row-max-logit zeros found harmless; pair-event corpus index ix_a1bgp4096 (b9cd8fd)</td><td>-</td><td>index tried as v17.6q, dropped</td><td>-</td></tr>
-<tr class=mean><td>total</td><td></td><td></td><td></td><td>~7.4</td></tr>
+<tr><td>v27g</td><td>pair_v26p4096 with globals 3: 1,024 &rarr; 512 and 10: 2,048 &rarr; 1,024, 5K-step heal (read at 2.5K: +2.81%) (int 41b9f947, f04bfe5)</td><td>agent +2.24, syslog +2.16, PairLogs +2.21, enwik8 +0.51% (unhealed +7.27 / - / +4.10 / +1.16)</td><td>gate +2.20%, 0.2 over the +2% bar; A/B on v18.2 as v18.3c</td><td>1.4</td></tr>
+<tr class=mean><td>total</td><td></td><td></td><td></td><td>~8.8</td></tr>
 </table>
 <p>Results tables: <code>data/benchmarks/results/pair_pack/</code> (<code>pair_table.py</code>), <code>v26_probe/table.json</code>,
 <code>v20_win/heals.json</code>, <code>v24_glob/table.json</code>.</p>
