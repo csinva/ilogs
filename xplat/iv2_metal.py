@@ -2576,6 +2576,9 @@ class IV2Metal:
                     lin = p[n]
                     self.w16[id(lin)] = torch.cat(lin.wt, 0).t().to(torch.float16).contiguous()   # [N, K]
 
+        if getattr(m, "pairs", None):                      # token pairs: code over every token and pair until an archive packs its own
+            self.set_full_pack()
+
     def new_cache(self, B, S):
         return MCache(B, S, self.m.win, self.dev)
 
@@ -2745,14 +2748,14 @@ class IV2Metal:
         elif self._pk is not None:                   # packed vocabulary (v17.5): V = P, packed keys / symbols
             pk = self._pk
             kd = key.to(self.dev).long()
-            kp = pk["inv"][kd.clamp(0, m.V)].contiguous() if mode == 1 else kd.contiguous()
+            kp = pk["inv"][kd.clamp(0, pk["Vid"])].contiguous() if mode == 1 else kd.contiguous()
             (self.lib0.head_cdf2 if HCDF2 else self.lib0.head_cdf)(acc, pk["mv"], pk["mv"], pk["mv"], m.exp_cdf, kp, out,
                            prm((pk["P"], mode, int(rows is not None), 1, m.mh, m.shh, self._hld, 0), self.dev),
                            sel, self._hrs, self._hrs0, self._vmask_buf(),
                            threads=n * 1024, group_size=1024)
             if mode == 1:
                 out[:, 0] = kd
-                out[:, 2] = torch.where(pk["ok"][kd.clamp(0, m.V)], out[:, 2], out[:, 1])
+                out[:, 2] = torch.where(pk["ok"][kd.clamp(0, pk["Vid"])], out[:, 2], out[:, 1])
             else:
                 out[:, 0] = pk["cols"][out[:, 0]]
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
@@ -2839,17 +2842,26 @@ class IV2Metal:
         m = self.m
         assert getattr(m, "q8", None) is not None and HEAD16, "packed vocabulary: int-v3 heads on the fp16 tile path only"
         self._vmask = None
-        cols = torch.from_numpy(np.flatnonzero(present[:m.V]).astype(np.int64)).to(self.dev)
+        Vid = getattr(m, "Vid", m.V)                    # id space: V, or base + n with token pairs (ids >= V: pairs only)
+        cols = torch.from_numpy(np.flatnonzero(present[:Vid]).astype(np.int64)).to(self.dev)
         P = int(cols.numel())
         pad = (-P) % 32                                 # tile kernels: rows a multiple of 32 (padding rows: copies of cols[0], never read)
         gi = torch.cat([cols, cols[:1].expand(pad)]) if pad else cols
-        inv = torch.zeros(m.V + 1, dtype=torch.int64, device=self.dev)
+        inv = torch.zeros(Vid + 1, dtype=torch.int64, device=self.dev)
         inv[cols] = torch.arange(P, device=self.dev)
-        ok = torch.zeros(m.V + 1, dtype=torch.bool, device=self.dev)
+        ok = torch.zeros(Vid + 1, dtype=torch.bool, device=self.dev)
         ok[cols] = True
-        w8 = m.head_w8.index_select(0, gi).contiguous()
+        hw, hmv = getattr(m, "hid_w8", m.head_w8), getattr(m, "hid_mv", m.head_mv)   # head rows by id (pairs: pair.out at base + r)
+        w8 = hw.index_select(0, gi).contiguous()
         self._pk = dict(P=P, Np=P + pad, cols=cols, inv=inv, ok=ok, w8=w8, w16=w8.to(torch.float16).contiguous(),
-                        mv=m.head_mv.index_select(0, gi).contiguous())
+                        mv=hmv.index_select(0, gi).contiguous(), Vid=Vid)
+
+    def set_full_pack(self):
+        """Token pairs: the packed vocabulary of every token id < V and every pair (ilogs pairs.full_pack): its CDF equals
+        intv3_ref 1b's over the V + n columns, so the test vector and the self-check run through it."""
+        m = self.m
+        present = np.zeros(m.Vid, dtype=bool); present[:m.V] = True; present[m.pbase:] = True
+        self.set_vpack(present)
 
     def _vmask_buf(self):
         if self._vmask is not None:
@@ -2896,9 +2908,9 @@ class IV2Metal:
                                 for nr in (1, 2, 3, 4) if gn.count(nr)]
         rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
         v3 = getattr(m, "q8", None) is not None
-        if v3 and EMB8 and m.head_m.dtype == torch.int64 and m.head_w8.dtype == torch.int8:
-            x = self._buf("xemb", (R, dm), torch.int64)
-            L.embed8(m.head_w8, m.head_m, tok.to(dev), x, prm((-(16 + m.E),), dev), threads=R * dm, group_size=256)
+        if v3 and EMB8 and m.emb_m.dtype == torch.int64 and m.emb_w8.dtype == torch.int8:
+            x = self._buf("xemb", (R, dm), torch.int64)       # embedding rows by id (token pairs: pair.in rows at base + r)
+            L.embed8(m.emb_w8, m.emb_m, tok.to(dev), x, prm((-(16 + m.E),), dev), threads=R * dm, group_size=256)
         else:
             x = (m.embed(tok) if v3 else m.emb[tok.to(dev)].to(torch.int64)).contiguous()
         X, X16 = self._x("Xq", (R, dm))

@@ -50,6 +50,20 @@ def k4_quant(X):
     return K4.reshape(X.shape), m, E
 
 
+def load_pair_dict(model_path, meta):
+    """The int file's pair dictionary int32 [n, 2] (meta "pairs": dict_path with pairs.npy, dict_sha256 of that file): dict_path
+    when it exists, else pairs.npy next to the model (the Mac copy); the file's sha256 must match."""
+    import hashlib
+    import numpy as np
+    cands = [os.path.join(meta.get("dict_path") or "", "pairs.npy"), os.path.join(os.path.dirname(os.path.abspath(model_path)), "pairs.npy")]
+    f = next((c for c in cands if os.path.exists(c)), None)
+    if f is None:
+        raise FileNotFoundError(f"pair dictionary not found: {cands}")
+    if meta.get("dict_sha256") and hashlib.sha256(open(f, "rb").read()).hexdigest() != meta["dict_sha256"]:
+        raise ValueError(f"pair dictionary {f}: sha256 differs from the int file's dict_sha256")
+    return np.load(f).astype(np.int32)[:int(meta["n"])]
+
+
 class IntV3M(iv2.IntV2M):
     def __init__(self, path, device="cpu", int_mm=None, k4=False):
         """k4: the global layers' keys as K4 (int-v4 draft, intv4_k4_draft.py)."""
@@ -87,6 +101,26 @@ class IntV3M(iv2.IntV2M):
             self.head_wt = hw[:self.V].to(F32).t().contiguous().to(dev)     # fp32 [dm, V]: the real tokens only
             self.head_mv = hm[:self.V].to(dev)
             self.mh, self.shh = (int(v) for v in g("head.q"))
+            # token pairs (intv3_ref 1b; ilogs/pairs.py): ids base .. base + n - 1 are pairs with untied input rows pair.in.* and
+            # head rows pair.out.*; the coded distribution is the V tokens followed by the n pairs (column V + r = id base + r).
+            # emb_w8 / emb_m: embedding rows by id; hid_w8 / hid_mv: head rows by id (the packed vocabulary indexes them by id);
+            # rows between V and base are zero and never present. Without pairs all four alias the head's.
+            self.emb_w8, self.emb_m, self.hid_w8, self.hid_mv = self.head_w8, self.head_m, self.head_w8, self.head_mv
+            self.pairs, self.Vid = self.meta.get("pairs"), self.V
+            if self.pairs:
+                pb, NP = int(self.pairs["base"]), int(self.pairs["n"])
+                assert self.V <= pb and hw.shape[0] <= pb, (self.V, hw.shape, pb)
+                pin_w, pin_m, pout_w, pout_m = g("pair.in.w"), g("pair.in.m").to(I64), g("pair.out.w"), g("pair.out.m").to(I64)
+                assert pin_w.shape == pout_w.shape == (NP, self.dm), (pin_w.shape, NP)
+                self.pbase, self.NP, self.Vid = pb, NP, pb + NP
+                ew = torch.zeros(self.Vid, self.dm, dtype=torch.int8); ew[:hw.shape[0]] = hw; ew[pb:] = pin_w
+                em = torch.ones(self.Vid, dtype=I64); em[:hw.shape[0]] = hm; em[pb:] = pin_m
+                ow = torch.zeros(self.Vid, self.dm, dtype=torch.int8); ow[:self.V] = hw[:self.V]; ow[pb:] = pout_w
+                om = torch.ones(self.Vid, dtype=I64); om[:self.V] = hm[:self.V]; om[pb:] = pout_m
+                self.emb_w8, self.emb_m, self.hid_w8, self.hid_mv = ew.to(dev), em.to(dev), ow.to(dev), om.to(dev)
+                self.pair_wt = torch.cat([self.head_wt, pout_w.to(F32).t().to(dev)], 1).contiguous()   # fp32 [dm, V + n]
+                self.pair_mv = torch.cat([self.head_mv, pout_m.to(dev)])
+                self.pair_dict = load_pair_dict(path, self.pairs)
             self.Gf = g("Gf").to(I64).to(dev)
             # key / value heads per layer (from qkv.w; meta lists them only when not uniform 8, v15g4); None: 8 everywhere
             nkv = self.meta.get("num_key_value_heads")
@@ -164,7 +198,20 @@ class IntV3M(iv2.IntV2M):
 
     def embed(self, tokens):
         t = tokens.to(self.dev)
-        return O.requant(self.head_w8[t].to(I64) * self.head_m[t][..., None], torch.tensor(-(FRES + self.E), device=self.dev))
+        return O.requant(self.emb_w8[t].to(I64) * self.emb_m[t][..., None], torch.tensor(-(FRES + self.E), device=self.dev))
+
+    def cdf_parts(self, lg):
+        """iv2's CDF parts with the floor over the logits' columns (V, or V + n with pairs: intv3_ref 1b)."""
+        P, k, Cs, _ = super().cdf_parts(lg)
+        return P, k, Cs, iv2.TOTAL - 2 * lg.shape[-1]
+
+    def bounds(self, lg, tokens):
+        """(lo, hi) of each row's token; with pairs id base + r is column V + r (intv3_ref 1b)."""
+        if self.pairs:
+            assert lg.shape[1] == self.V + self.NP
+            t = tokens.to(I64).to(lg.device)
+            tokens = torch.where(t >= self.pbase, self.V + t - self.pbase, t)
+        return super().bounds(lg, tokens)
 
     def q8_rows(self, Q):
         """Q15 [..., 128] -> (Q8, e [..., 1]) with one power-of-two step per row (spec point 5)."""
@@ -256,8 +303,9 @@ class IntV3M(iv2.IntV2M):
         hb = (O.bitlen(hs) - 15).clamp(min=0)
         hr, s = hs >> hb, self.shh - rs0 - hb
         out = []
+        W, mv = (self.pair_wt, self.pair_mv) if self.pairs else (self.head_wt, self.head_mv)   # pairs: [R, V + n]
         for i in range(0, X8.shape[0], rows):
-            t = torch.matmul(X8[i:i + rows].to(F32), self.head_wt).to(I64) * self.head_mv
+            t = torch.matmul(X8[i:i + rows].to(F32), W).to(I64) * mv
             out.append(O.requant(t * hr[i:i + rows], s[i:i + rows]).clamp(-(1 << 30), 1 << 30))
         return torch.cat(out)
 
@@ -306,8 +354,8 @@ def main():
           f"mlp {sorted(set(m.ffs))}, q8 {m.q8}, static "
           f"{sum(sum(p['static']) for p in m.layers)} sites, d_block {m.dblock}", flush=True)
     ok = True
-    for name in [n for n in ("short", "long", "split") if n in V]:
-        ref = V[name]["cpu"]
+    for name in [n for n in ("short", "long", "split", "wrap") if n in V]:
+        ref = V[name].get("cpu") or V[name]["cuda"]   # wrap: the reference runs it on CUDA only (devices_agree)
         t0 = time.time()
         m.k4_dbg = {} if a.k4 else None
         got = one_vector(m, V[name]["tokens"])

@@ -369,10 +369,25 @@ def main():
         import gb_expand
         if only:
             sys.exit("--only: not with a GB archive (the copies span all inputs)")
-        gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, m.V)
+        gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, getattr(m, "Vid", m.V))   # ids: base + n with pairs
         if gb["gains"]:                                  # v16: per-archive norm gains, added to the loaded model's G tensors
             gb_expand.apply_gains(m, gb["gains"])
             print(f"archive gains: {len(gb['gains'])} tensors", flush=True)
+        if gb["pairs"] is not None:                      # token pairs (flag 64; ilogs/pairs.py): the model's own dictionary, trained rows
+            from ilogs import pairs as PR
+            if not getattr(m, "pairs", None):
+                sys.exit("GB archive with token pairs: the model has no pair rows")
+            md = m.pair_dict
+            def _find(sha, n):                            # dictionary mode 1 names it by sha8 of its first n rows: the model's
+                if n > len(md) or PR.sha8(md[:n]) != sha:
+                    raise ValueError("the archive's pair dictionary is not the model's")
+                return md[:n]
+            PR.find_shared = _find
+            pr, pseg, prule, mkp = PR.decode_record(gb["pairs"])
+            if prule != "file" or len(pr) != m.NP:        # rows other than the file's (rules a / mean / c1) or a shorter dictionary: not ported
+                sys.exit(f"pair rule {prule} with {len(pr)} pairs: this decoder supports the int file's trained rows (rule file, n {m.NP})")
+            gb["pair_dict"], gb["pair_mk"] = pr, mkp
+            print(f"token pairs: {len(pr)}, segments by {pseg}", flush=True)
         if len(gb["bodies"]) != len(files):
             raise ValueError("GB archive and index disagree on the number of inputs")
         cs = [parse(MAGIC + gb["fp"] + b, seg, D, dedup=False) for b in gb["bodies"]]
@@ -396,6 +411,8 @@ def main():
         if metal is None or a.spec < 1:
             sys.exit("GB archive with splice markers: needs the Metal path and --spec >= 1")
         mi = gb_expand.markers(gb_expand.keep_from(gb["copies"], sum(gb["counts"])), np.concatenate([[0], np.cumsum(gb["counts"])]).astype(np.int64))
+        if gb.get("pair_dict") is not None:              # marker token positions -> event positions (pairs packed before each)
+            mi = PR.unzip_mk(mi, gb["pair_mk"])
         mks, done = [], {}
         for i, (n, _, _) in jobs:
             s0 = done.get(i, 0); done[i] = s0 + n
@@ -414,13 +431,19 @@ def main():
             r = D.expand(r, c["copies"], total=c["total"])
         if len(r) != c["total"]:
             raise ValueError("token count mismatch")
+        if gb is not None and gb.get("pair_dict") is not None:   # events -> residual tokens, before the copies are spliced in
+            r = PR.expand(r, gb["pair_dict"]).tolist()
         rs.append(r)
     if gb is not None:                                   # residuals of all inputs -> the archive's token stream -> inputs
         G = gb_expand.expand(np.fromiter((x for r in rs for x in r), dtype=np.int32, count=sum(map(len, rs))), gb["copies"], sum(gb["counts"]))
         rs = gb_expand.split(G, gb["counts"])
+    texts = tok.decode_batch([list(r) for r in rs], skip_special_tokens=False)
+    if gb is not None and gb["fields"] is not None:     # typed-field side streams back in, before unhoist (ilogs gb_fields.restore)
+        from ilogs import gb_fields
+        texts = gb_fields.restore(texts, gb["fields"])
     for i, (f, c) in enumerate(zip(files, cs)):
         r = rs[i]
-        text = tok.decode(r, skip_special_tokens=False)
+        text = texts[i]
         if c["hflag"]:
             text = Hm.unhoist(text)
         ok = hashlib.sha256(text.encode()).hexdigest() == f["coded_sha256"]
