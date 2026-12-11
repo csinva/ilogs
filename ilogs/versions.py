@@ -609,6 +609,26 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18-short-window-model: the short end of the v18 curve, the same config as ilogs-gpu-v18 (v26s10 pair model: windows 64-2,048)
+    # at 2K-8K segments (its bench rows are filed under ilogs-gpu-v18).
+    "ilogs-gpu-v18-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-pair_v26p4096/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto",), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18-long-window-model: the high-ratio end of the v18 curve (8K-32K segments): v16.8's model (v18wc_long, 20 layers, windows
+    # 256-2,048 and two full-attention layers) with the v18 pipeline except token pairs (they need a pair-trained model): gating +
+    # CPU drafts, typed-field side streams, packed vocabulary, gains; copies at the long model's 64/192.
+    "ilogs-gpu-v18-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+                          coder=dict(segment=32768, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, fields=("auto",), vmask=True, marker=151669, vmask_min_tokens=1_750_000,
+                                       vmask_max_frac=0.75, vpack=True, gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     "ilogs-gpu-v17.6-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged",
                           coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-pair_v26p4096/model.safetensors",
