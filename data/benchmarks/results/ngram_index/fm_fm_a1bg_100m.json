@@ -1,0 +1,75 @@
+{
+ "index": {
+  "name": "fm_a1bg_100m",
+  "format": "ilogs-fm-1 (reversed tokens, wavelet matrix, 256-bit rank blocks)",
+  "corpus": "a1bg_100m",
+  "n": 100002764,
+  "tokens": 99930814,
+  "sigma": 99716,
+  "levels": 17,
+  "bytes": 241064552,
+  "mb": 241.1,
+  "bytes_per_token": 2.412,
+  "tokens_per_mb": 414540,
+  "sa_s": 21.0,
+  "build_s": 51.0
+ },
+ "sets": {
+  "pairlogs": {
+   "positions": 8679877,
+   "seconds": 54.7,
+   "positions_per_s": 158657,
+   "extensions": 42310068,
+   "extensions_per_token": 4.875,
+   "answer_share": 0.8304,
+   "top1_acc": 0.2916,
+   "mean_match": 3.88,
+   "share_match_ge": {
+    "2": 0.8315,
+    "4": 0.3824,
+    "8": 0.0942,
+    "16": 0.0086,
+    "32": 0.0012,
+    "64": 0.0006,
+    "128": 0.0004,
+    "256": 0.0002
+   },
+   "acc_by_len": {
+    "2-3": 0.196,
+    "4-7": 0.3619,
+    "8-15": 0.5061,
+    "16-31": 0.7531,
+    "32-63": 0.8977,
+    "64-127": 0.9815,
+    "128-1073741823": 0.9968
+   }
+  },
+  "enwik8": {
+   "positions": 9265386,
+   "seconds": 57.5,
+   "positions_per_s": 161057,
+   "extensions": 31235644,
+   "extensions_per_token": 3.371,
+   "answer_share": 0.7397,
+   "top1_acc": 0.1689,
+   "mean_match": 2.38,
+   "share_match_ge": {
+    "2": 0.7407,
+    "4": 0.1515,
+    "8": 0.0076,
+    "16": 0.0001,
+    "32": 0.0,
+    "64": 0.0,
+    "128": 0.0,
+    "256": 0.0
+   },
+   "acc_by_len": {
+    "2-3": 0.159,
+    "4-7": 0.1995,
+    "8-15": 0.3516,
+    "16-31": 0.7144,
+    "32-63": 0.5294
+   }
+  }
+ }
+}

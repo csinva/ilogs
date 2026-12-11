@@ -1,0 +1,70 @@
+{
+ "index": {
+  "name": "fm_a1bg_200m",
+  "format": "ilogs-fm-1 (reversed tokens, wavelet matrix, 256-bit rank blocks)",
+  "corpus": "a1bg_200m",
+  "n": 200001873,
+  "tokens": 199858387,
+  "sigma": 107381,
+  "levels": 17,
+  "bytes": 480278516,
+  "mb": 480.3,
+  "bytes_per_token": 2.403,
+  "tokens_per_mb": 416130,
+  "sa_s": 46.1,
+  "build_s": 106.4
+ },
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "runs": [
+  {
+   "K": 2,
+   "rows": 1536,
+   "live_rows": 1324,
+   "parity_mismatch": 0,
+   "chain7_us": 284.7,
+   "chain_extensions_per_s": 37765385,
+   "extend1_us": 21.8,
+   "extensions_per_s": 70440093
+  },
+  {
+   "K": 4,
+   "rows": 1536,
+   "live_rows": 636,
+   "parity_mismatch": 0,
+   "chain7_us": 256.4,
+   "chain_extensions_per_s": 41936019,
+   "extend1_us": 20.9,
+   "extensions_per_s": 73594368
+  },
+  {
+   "K": 8,
+   "rows": 1536,
+   "live_rows": 175,
+   "parity_mismatch": 0,
+   "chain7_us": 254.3,
+   "chain_extensions_per_s": 42280434,
+   "extend1_us": 20.5,
+   "extensions_per_s": 75104348
+  },
+  {
+   "K": 16,
+   "rows": 1536,
+   "live_rows": 25,
+   "parity_mismatch": 0,
+   "chain7_us": 254.2,
+   "chain_extensions_per_s": 42293123,
+   "extend1_us": 20.5,
+   "extensions_per_s": 75069342
+  },
+  {
+   "K": 32,
+   "rows": 1536,
+   "live_rows": 1,
+   "parity_mismatch": 0,
+   "chain7_us": 248.0,
+   "chain_extensions_per_s": 43358481,
+   "extend1_us": 20.4,
+   "extensions_per_s": 75420873
+  }
+ ]
+}

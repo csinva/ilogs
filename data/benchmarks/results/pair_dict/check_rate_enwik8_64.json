@@ -1,0 +1,64 @@
+{
+ "set": "rate_enwik8",
+ "mb": 64.0,
+ "inputs": 65,
+ "tokens": 18269441,
+ "residual": 18099798,
+ "markers": 1817,
+ "arms": {
+  "shared4096/tokens": {
+   "segments": 4450,
+   "max_positions": 4085,
+   "events": 16130812,
+   "saved_pct": 10.88,
+   "record_bytes": 2494,
+   "zip_side_s": 1.91,
+   "ok": true
+  },
+  "shared4096/events": {
+   "segments": 3973,
+   "max_positions": 4096,
+   "events": 16130460,
+   "saved_pct": 10.88,
+   "record_bytes": 2493,
+   "zip_side_s": 1.74,
+   "ok": true
+  },
+  "shared16384/tokens": {
+   "segments": 4450,
+   "max_positions": 4057,
+   "events": 15472815,
+   "saved_pct": 14.51,
+   "record_bytes": 2582,
+   "zip_side_s": 1.86,
+   "ok": true
+  },
+  "shared16384/events": {
+   "segments": 3809,
+   "max_positions": 4096,
+   "events": 15472399,
+   "saved_pct": 14.52,
+   "record_bytes": 2584,
+   "zip_side_s": 1.82,
+   "ok": true
+  },
+  "archive4096/tokens": {
+   "segments": 4450,
+   "max_positions": 3563,
+   "events": 13710559,
+   "saved_pct": 24.25,
+   "record_bytes": 14699,
+   "zip_side_s": 2.95,
+   "ok": true
+  },
+  "archive4096/events": {
+   "segments": 3377,
+   "max_positions": 4096,
+   "events": 13709894,
+   "saved_pct": 24.25,
+   "record_bytes": 14707,
+   "zip_side_s": 2.54,
+   "ok": true
+  }
+ }
+}

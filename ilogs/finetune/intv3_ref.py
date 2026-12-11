@@ -65,6 +65,11 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
 
 6. RoPE tables have MAXPOS = 131,072 rows (v2: 32,768): same values in the first 32,768 rows.
 
+7. K4 keys (v17.5, 2026-12-11; optional): the stored layers k4_layer_list (meta["k4_layers"], or the engine's k4 option) keep
+   their keys as K4 of ilogs/finetune/intv4_k4_draft.py items 1-4 (X = clamp(requant(R mk, shk - 8), +-(127 << 8)), m per 32
+   channels, E per key; s = (sum_g m_g Q8_g . K4_g) << E, dd = (m - s) >> (SH + 8 - e)), windowed or not: a windowed K4
+   layer has the same visibility rule as its K8 form. Every other step is unchanged. Files without "k4_layers" have none.
+
 v15 DRAFT, not part of ilogs-int-v3 and not implemented below: 7-bit P with a shift per block of keys ("p7b"; simulated
 by intfmt.py's p7b tag: on v12 untrained +0.00% at 128K and within 0.1% at 8K / 32K against the 12-bit P). It makes
 P . V one int8 dot per block instead of the (P >> 6, P & 63) pair:
@@ -116,13 +121,46 @@ import numpy as np
 import torch
 
 from ilogs.finetune.intv2_ref import (DM, F64, FACT, FF, FLOGIT, FQK, FRES, H, HD, HK, I64, OSH, POLY, QMAX, SAT, TOTAL, TQ, WINDOW_RULE,
-                                      IntV2, Lin, bitlen, file_sha256, isqrt, mm, mult, pow2_exp, req8, requant, rowscale, sha)
+                                      IntV2, Lin, bitlen, file_sha256, isqrt, l2n, mm, mult, pow2_exp, req8, requant, rowscale, sha)
 
 FORMAT = "ilogs-int-v3"
 MAXPOS = 131072  # RoPE table rows (v2: 32,768): segments up to 128K tokens need no format change
 SITES = ("x1", "x2", "a", "d")
 D_BLOCK, E_CAP = 128, 20  # d=b128 (meta d_block): block of the MLP width per int8 step of D8; h saturated to +-127 << E_CAP first
 
+
+K4F, K4GROUP = 8, 32  # K4 keys (ilogs/finetune/intv4_k4_draft.py items 1-4): X has F = 8 fraction bits below the K8 step; m per 32 channels
+
+
+def k4_layer_list(meta, win, k4=None):
+    """Stored layers whose keys are K4 (v17.5, 2026-12-11; windowed or not). k4: a list (explicit layers), True (meta's
+    "k4_layers", else every unwindowed layer: the v15 draft), None / False (meta's "k4_layers", [] when absent: every file
+    without the key keeps K8 keys everywhere). ILOGS_K4_LAYERS="3,10" overrides (probes)."""
+    env = os.environ.get("ILOGS_K4_LAYERS")
+    if env is not None:
+        return sorted(int(i) for i in env.split(",") if i != "")
+    if isinstance(k4, (list, tuple)):
+        return sorted(int(i) for i in k4)
+    ml = meta.get("k4_layers")
+    if ml is not None:
+        return sorted(int(i) for i in ml)
+    return [i for i, w in enumerate(win) if not w] if k4 is True else []
+
+
+def k4_quant(X):
+    """X int64 [..., 128] (|X| <= 127 << K4F) -> (K4 [..., 128] in [-7, 7], m [..., 4] in [1, 255], E [..., 1] in [0, 5]);
+    intv4_k4_draft item 2-3: T = max_g A_g, E = bitlen(ceil(T / 1785) - 1), m_g = max(1, ceil(A_g / (7 << E))), round half away."""
+    Xg = X.view(*X.shape[:-1], HD // K4GROUP, K4GROUP)
+    A = Xg.abs().amax(-1)
+    T = A.amax(-1, keepdim=True)
+    c = (T + 1784) // 1785
+    E = torch.where(T > 0, bitlen((c - 1).clamp(min=0)), torch.zeros_like(T))
+    d7 = torch.full_like(A, 7) << E
+    m = ((A + d7 - 1) // d7).clamp(min=1)
+    S = (m << E)[..., None]
+    K4 = (torch.sign(Xg) * ((2 * Xg.abs() + S) // (2 * S))).clamp(-7, 7)
+    assert int(m.max()) <= 255 and int(E.max()) <= 5
+    return K4.reshape(X.shape), m, E
 
 
 def win_list():
@@ -140,7 +178,7 @@ def win_map():
     return {int(a): int(b) for a, b in (x.split(":") for x in v.split(",") if x)} if v else {}
 
 class IntV3(IntV2):
-    def __init__(self, path, device="cpu"):
+    def __init__(self, path, device="cpu", k4=None):
         from safetensors import safe_open
         self.dev = dev = torch.device(device)
         with safe_open(path, "pt") as f:
@@ -181,6 +219,7 @@ class IntV3(IntV2):
             assert len(wl) == len(self.win), (wl, self.win)
             ns = next((w[1] for w in self.win if w), 4)
             self.win = [(x, ns) if x else None for x in wl]
+        self.k4_layers = k4_layer_list(self.meta, self.win, k4)
 
     def down_block(self, lin, h):
         """d_block path: hh = clamp(h, +-127 << E_CAP), per (row, block j of D_BLOCK channels) e = max(bitlen(block absmax) - 7, 0)
@@ -211,8 +250,24 @@ class IntV3(IntV2):
         y = (xs * ((mN << 30) // n) + (1 << 15)) >> 16
         return (((y * G + (1 << (shN - 1))) >> shN).clamp(-127, 127), *self.one(x))
 
+    def k4_keys(self, raw, G, mk, shk):
+        """K4 keys of a k4 layer: X = clamp(requant(R mk, shk - F), +-(127 << F)) (R as qk: l2n, Gk, RoPE), then k4_quant ->
+        (K4 * m per group [B, T, hk, 128] (|.| <= 1785), E [B, T, hk, 1])."""
+        X = (l2n(raw, TQ) * G + (1 << 13)) >> 14
+        T = raw.shape[1]
+        c, s = self.cos[:T, None, :], self.sin[:T, None, :]
+        a, b = X[..., :HD // 2], X[..., HD // 2:]
+        R = torch.cat([(a * c - b * s + (1 << 13)) >> 14, (b * c + a * s + (1 << 13)) >> 14], -1)
+        X = requant(R * mk, torch.tensor(shk - K4F, device=R.device)).clamp(-(127 << K4F), 127 << K4F)
+        K4, m, E = k4_quant(X)
+        return K4 * m.repeat_interleave(K4GROUP, -1), E
+
     def attention(self, Q, K, V, SH, win, chunk=256):
-        """Q [T, 16, 128] (15-bit), K, V [T, hk, 128] (int8 values; hk = 8, or the layer's KV heads) of one row -> o int64 [T, 16 * 128]."""
+        """Q [T, 16, 128] (15-bit), K, V [T, hk, 128] (int8 values; hk = 8, or the layer's KV heads) of one row -> o int64 [T, 16 * 128].
+        K4 layer: K = (K4 * m [T, hk, 128], E [T, hk, 1]) and SH = the layer's SH + F: s = (Q8 . K4 m) << E (int32 exact)."""
+        KE = None
+        if isinstance(K, tuple):
+            K, KE = K
         HK = K.shape[1]
         if not self.q8:
             assert HK == 8, "per-layer KV heads need int8 q"
@@ -231,6 +286,9 @@ class IntV3(IntV2):
             grp = lambda t: t.view(Tc, HK, G, -1).permute(1, 2, 0, 3).reshape(HK, G * Tc, -1)  # noqa: E731
             n = t0 + Tc
             s = torch.matmul(grp(q).to(F64), Kt[:, :, :n]).to(I64)
+            if KE is not None:
+                s = s << KE[:n, :, 0].permute(1, 0)[:, None, :]
+                assert int(s.abs().max()) < 1 << 30
             shg = grp(sh[t0:t0 + chunk])
             pp = (t0 + torch.arange(Tc, device=Q.device))[:, None]
             vis = kk[:, :n] <= pp
@@ -260,14 +318,19 @@ class IntV3(IntV2):
         B, T = tokens.shape
         x = self.embed(tokens)
         dev = self.dev
-        for p, win in zip(self.layers, self.win):
+        for li, (p, win) in enumerate(zip(self.layers, self.win)):
             s1, s2, sa, sd = p["static"]
             qkv = p["qkv"](*(self.norm8s(x, p["G1"], *p["n1"]) if s1 else self.norm8(x, p["G1"])))
             q = self.qk(qkv[..., :H * HD].view(B, T, H, HD), p["Gq"], p["mq"], p["shq"], QMAX)
             hk = p["hk"]
-            k = self.qk(qkv[..., H * HD:(H + hk) * HD].view(B, T, hk, HD), p["Gk"], p["mk"], p["shk"], 127)
             v = qkv[..., (H + hk) * HD:].clamp(-127, 127).view(B, T, hk, HD)
-            u = torch.stack([self.attention(q[b], k[b], v[b], p["SH"], win) for b in range(B)]) << p["ev"]
+            if li in self.k4_layers:  # K4 keys (k4_layer_list; windowed or not)
+                assert self.q8, "K4 keys need int8 q"
+                km, ke = self.k4_keys(qkv[..., H * HD:(H + hk) * HD].view(B, T, hk, HD), p["Gk"], p["mk"], p["shk"])
+                u = torch.stack([self.attention(q[b], (km[b], ke[b]), v[b], p["SH"] + K4F, win) for b in range(B)]) << p["ev"]
+            else:
+                k = self.qk(qkv[..., H * HD:(H + hk) * HD].view(B, T, hk, HD), p["Gk"], p["mk"], p["shk"], 127)
+                u = torch.stack([self.attention(q[b], k[b], v[b], p["SH"], win) for b in range(B)]) << p["ev"]
             if sa:
                 x = (x + p["o"](requant(u, torch.tensor(p["sa"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
             else:
@@ -441,6 +504,7 @@ def build(a):
                 **(dict(window_rule=WINDOW_RULE) if window or cfg.get("ilogs_windows") else {}),
                 **(dict(windows=[int(x) for x in cfg["ilogs_windows"]], window_sinks=4) if cfg.get("ilogs_windows") else {}), static=static, static_log2=steps if any(static.values()) else None,
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
+                **(dict(k4_layers=[int(i) for i in cfg["ilogs_k4_layers"]]) if cfg.get("ilogs_k4_layers") else {}),  # K4 key layers (qwen3.set_k4_layers; k4_layer_list reads it)
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
                 **(dict(d_block=D_BLOCK, d_ecap=E_CAP) if dblk else {}),  # block-scaled D8 (IntV3.down_block)

@@ -71,13 +71,15 @@ def _clook(S, OUTT, OUTS, TOK, OFF, N, ORD, KEY, DTOK, DSC, NORD: tl.constexpr, 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, **unused):
+                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
         self.gate_k = GATE_K if gate_k is None or "ILOGS_GATE_K" in os.environ else float(gate_k)  # ILOGS_GATE_K (sweeps) over the version option (coder gate_k): _graph_gate
         self.cpu_draft = int(os.environ.get("ILOGS_CPU_DRAFT", cpu_draft) or 0)  # with gate_k: CPU draft workers (ilogs/specx/cpu_draft.py); 0: off
+        ix = os.environ.get("ILOGS_NGRAM_INDEX", ngram_index or "")  # with gate_k: corpus n-gram index dir (ilogs/specx/ngram_gpu.py); "0" / "": off
+        self.ngram_index = ix if ix and ix != "0" else None
         self.int_model = int_model  # v16 per-archive gains: the Tuner reads the int file
         if self.spec + 1 > QPT:
             raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
@@ -111,15 +113,20 @@ class EngineCoder(vc.VllmCoder):
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
             per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
         per_slot = per_pos * sum(lens)
+        k4l = []  # stored layers with K4 keys (int-v3 files: intv3_ref.k4_layer_list of the k4 option and the file's metadata)
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":  # per-layer KV heads (v15g4) from the int file's metadata
             from safetensors import safe_open as _so
             with _so(int_model, "pt") as _f:
-                _hk = _j.loads((_f.metadata() or {}).get("ilogs", "{}")).get("num_key_value_heads")
+                _meta = _j.loads((_f.metadata() or {}).get("ilogs", "{}"))
+            _hk = _meta.get("num_key_value_heads")
             if isinstance(_hk, list) and len(_hk) == len(lens):
                 per_slot = sum(2 * k * cfg["head_dim"] * n for k, n in zip(_hk, lens))
-        if k4 and int_model:  # v15 K4: global layers keep K as 4-bit + 4 int32 scales and 1 int32 exponent per key head
-            nk = cfg["num_key_value_heads"]
-            per_slot = sum((hd // 2 + nk * 20 + hd) * n if n >= self.max_len else per_pos * n for n in lens)
+            if _meta.get("format") == "ilogs-int-v3":
+                from .finetune.intv3_ref import k4_layer_list
+                k4l = k4_layer_list(_meta, win, k4 if k4 else None)
+                _hk = _hk if isinstance(_hk, list) else [cfg["num_key_value_heads"]] * len(lens)
+                # K4 keys (windowed or not): 64 packed bytes + one int32 m word + one int8 E per key head, against K8's 128
+                per_slot -= sum(_hk[i] * (cfg["head_dim"] - cfg["head_dim"] // 2 - 5) * lens[i] for i in k4l)
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // per_slot)))
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
@@ -127,7 +134,7 @@ class EngineCoder(vc.VllmCoder):
             from . import engine_intv3 as _I3
             _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
             self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                          windows=windows, ring_rows=self.ring_rows, **({"k4": True} if k4 else {}))
+                          windows=windows, ring_rows=self.ring_rows, **({"k4": k4l} if k4l else {}))
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -202,8 +209,8 @@ class EngineCoder(vc.VllmCoder):
         self.marker, self._mk = None, None
         if hoist:
             self.config["hoist"] = 1
-        if k4:
-            self.config["k4"] = 1
+        if k4l:
+            self.config["k4"] = ",".join(str(i) for i in k4l)  # which layers keep K4 keys (fingerprint)
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
         self._graphs = {}
         self.stats = {}
@@ -264,6 +271,8 @@ class EngineCoder(vc.VllmCoder):
         if self._mk is not None:  # segments hold at most `segment` positions, markers included
             assert not self.n3
             cuts = [self._mk_cuts(len(t), np.asarray(m, dtype=np.int64)) for t, m in zip(token_lists, self._mk)]
+        if getattr(self, "_cuts", None) is not None:  # token pairs, seg "tokens" (ilogs/pairs.py): the archive's own event cuts
+            cuts = self._cuts
         uniform = self.frame2 and cuts is None
         if self.frame2:
             heads = [h + (_varint(len(t) + 1) if uniform else b"\x00") for h, t in zip(heads, token_lists)]
@@ -465,6 +474,11 @@ class EngineCoder(vc.VllmCoder):
             self._ct = dict(key=torch.zeros(O * T, dtype=torch.int64, device=dev), dtok=torch.full((O * T, CD.DM), -1, dtype=torch.int32, device=dev),
                             dsc=torch.zeros(O * T, CD.DM, dtype=torch.float32, device=dev), ord=torch.tensor(CD.ORDERS, dtype=torch.int64, device=dev), T=T, CD=CD)
             n_host = np.zeros(len(counts), np.int64)
+        self._ix = None
+        if self.gate_k and self.ngram_index:  # corpus index drafts, mixed per token with the in-archive chain
+            from .specx import ngram_gpu as NG
+            self._ix = NG.IxMix(self.ngram_index, self.spec, dev=dev)
+            self._ix.bind(g)
         self._mkt = None
         if self._mk is not None:  # per job: its markers (segment indices), each list closed by a sentinel; ptr[j] = next marker
             # with a draft head, marker steps leave its memory slightly misaligned: drafts get worse there, bytes never change
@@ -577,6 +591,9 @@ class EngineCoder(vc.VllmCoder):
         if cpu is not None:
             self.stats["cpu_draft"] = dict(workers=self.cpu_draft, host_s=round(host_s, 2), rows_pulled=pulled)
             cpu.close()
+        if self._ix is not None:
+            self.stats["ngram_index"] = self._ix.summary()
+            self._ix = None
         cn = st["cnt"].tolist(); st["cnt"].zero_()
         t_end = time.time()
         tot = int(g.count.sum())
@@ -639,6 +656,7 @@ class EngineCoder(vc.VllmCoder):
         cal = st["gate_cal"]
         BIG = 1 << 40
         ct = self._ct
+        ixm = self._ix
         ctk = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
         csc = torch.zeros(R, Dm, dtype=torch.float32, device=dev)
 
@@ -660,6 +678,12 @@ class EngineCoder(vc.VllmCoder):
                 usec = csv[:, 0] > pr[:, 0]
                 full.copy_(torch.where(usec[:, None], ctk.clamp(min=0), full))
                 pr = torch.cummin(torch.where(usec[:, None], csv, pr), 1).values
+            if ixm is not None:  # per token: in-archive chain token vs the index's answer, calibrated mix (ngram_gpu._ixmix)
+                prv = pr / torch.cat([torch.ones_like(pr[:, :1]), pr[:, :-1]], 1).clamp(min=1e-12)  # the chain's conditional P
+                cix, pix = ixm.chain(s.contiguous(), torch.where(pr > 0, full, self.start), prv, usec.long(), self.start)
+                igt = ixm.last[2]
+                full.copy_(cix)
+                pr = torch.cumprod(pix, 1)
             sco = (pr * (1 << 20)).long() * 64 + (Dm - jd)[None]  # strictly decreasing along the chain
             if mkt is None:
                 cand = full
@@ -696,16 +720,23 @@ class EngineCoder(vc.VllmCoder):
             acc = g.accept(st0, sc, ok, hd, blo, bhi)
             cnt[0] += torch.where(ok, acc, torch.zeros_like(acc)).sum(); cnt[1] += ok.sum()
             dl = (d - mkl).clamp(min=0)  # drafts offered (beyond the marker)
-            reach = (ok & ~usec)[:, None] & (jd[None] < dl[:, None]) & (jd[None] <= acc[:, None])  # GPU chains only
-            took = reach & (jd[None] < acc[:, None])
-            oi = ordb[:, None].expand(R, Dm)
-            ix = (oi.reshape(-1), jd.expand(R, Dm).reshape(-1))  # dense (no boolean indexing: graph capture)
-            cal[0].index_put_(ix, reach.reshape(-1).float(), accumulate=True)
-            cal[1].index_put_(ix, took.reshape(-1).float(), accumulate=True)
             ok2 = ok & (g.n[sc] < g.count[sc])
             w, p = g.window(sc)
             sel_ = getattr(vc, "decode_rows_sel", None)
             tokens, lo, hi = sel_(lg, st0 + acc, w, p) if sel_ is not None else vc.decode_rows_block(lg[st0 + acc], w, p)
+            if ixm is None:
+                reach = (ok & ~usec)[:, None] & (jd[None] < dl[:, None]) & (jd[None] <= acc[:, None])  # GPU chains only
+                took = reach & (jd[None] < acc[:, None])
+            else:  # every depth whose true token is known: accepted drafts (d < acc) and the decoded token (d = acc)
+                kn = ok[:, None] & ((jd[None] < acc[:, None]) | ((jd[None] == acc[:, None]) & ok2[:, None]))
+                truth = torch.where(jd[None] < acc[:, None], full, tokens[:, None])
+                ixm.learn(truth, kn)
+                reach = kn & ~usec[:, None] & (igt >= 0)  # the GPU chain's own (order, depth) rates, for the usec rule
+                took = reach & (igt == truth)
+            oi = ordb[:, None].expand(R, Dm)
+            ix = (oi.reshape(-1), jd.expand(R, Dm).reshape(-1))  # dense (no boolean indexing: graph capture)
+            cal[0].index_put_(ix, reach.reshape(-1).float(), accumulate=True)
+            cal[1].index_put_(ix, took.reshape(-1).float(), accumulate=True)
             g.narrow(sc, ok2, lo, hi)
             dv = dnext[(st0[:, None] + jj[None]).clamp(max=Rt - 1)]  # [R, Dm + 1]: the drafts taken, in order
             forced = torch.where(jj[None] < acc[:, None], dv, tokens[:, None])
@@ -717,6 +748,10 @@ class EngineCoder(vc.VllmCoder):
             if mkt is not None:
                 hit = ok & mk
                 mkp.index_add_(0, torch.where(hit, sc, torch.full_like(sc, mkp.numel() - 1)), hit.long())
+
+        if os.environ.get("ILOGS_FUSE_GATE", "1") == "1":  # the same step with its small torch ops in Triton kernels (ilogs/gate_fused.py); 0: torch
+            from . import gate_fused
+            step = gate_fused.make_step(self, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal, cnt, mkt, maxp, vc)
 
         if not self.graphs:
             self._graphs[key] = dict(step=step, row_slot=row_slot, tiles=tiles, lg=lg)

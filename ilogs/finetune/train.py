@@ -163,6 +163,8 @@ def main():
                     "by position bucket (needs B x T >= 32,769)")
     ap.add_argument("--kv-share", default=None, help="cross-layer KV sharing, stored layer indices 'R:S[,R:S]' (reader R attends over "
                     "source S's keys and values); qwen3.set_kv_share (config ilogs_kv_share)")
+    ap.add_argument("--k4-layers", default=None, help="stored layers 'I,J' whose keys QAT g=k4 quantizes (windowed or not; "
+                    "qwen3.set_k4_layers, config ilogs_k4_layers); needs g=k4 in --qat")
     ap.add_argument("--layer-windows", default=None, help="per-layer windows, stored layer indices: 'I,J,...:W[;I,...:W]' (e.g. "
                     "0,2,3,4,5,7,9,10:512); each must be a windowed layer; qwen3.set_layer_windows (config ilogs_windows)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
@@ -358,6 +360,10 @@ def main():
         from ilogs.finetune.qwen3 import set_layer_windows
         set_layer_windows(model, {int(i): int(w) for grp in a.layer_windows.split(";") for i in grp.split(":")[0].split(",") for w in [grp.split(":")[1]]})
         emit(dict(event="layer_windows", windows=model.config["ilogs_windows"]))
+    if a.k4_layers:  # after the windows (set_layer_windows clears the global mark of a windowed global)
+        assert a.qat and "g=k4" in a.qat, "--k4-layers needs g=k4 in --qat"
+        Q.set_k4_layers(model, [int(x) for x in a.k4_layers.split(",")])
+        emit(dict(event="k4_layers", layers=model.config["ilogs_k4_layers"]))
     if a.kv_share:  # after the windows (set_kv_share checks that reader and source have the same window rule)
         from ilogs.finetune.qwen3 import set_kv_share
         set_kv_share(model, {int(r): int(s_) for r, s_ in (x.split(":") for x in a.kv_share.split(","))})

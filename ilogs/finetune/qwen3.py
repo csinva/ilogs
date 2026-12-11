@@ -543,6 +543,9 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
         from .kernels import WINDOW
         set_window(m, [b for b, w in zip(config["base_layers"], ws) if not w])
         set_layer_windows(m, {i: w for i, w in enumerate(ws) if w and w != WINDOW})
+    if config.get("ilogs_k4_layers"):  # K4 keys on these stored layers (set_k4_layers); keep= renumbers them
+        pos = {k: j for j, k in enumerate(keep)}
+        set_k4_layers(m, [pos[i] for i in config["ilogs_k4_layers"] if i in pos])
     if config.get("ilogs_kv_share"):  # cross-layer KV sharing {reader: source} (stored layer indices; keep= renumbers them)
         pos = {k: j for j, k in enumerate(keep)}
         sh = {int(r): int(s_) for r, s_ in config["ilogs_kv_share"].items()}
@@ -593,6 +596,18 @@ def set_layer_windows(m, windows):
     if conv or any(layer.win for layer in m.layers):  # all kernels.WINDOW and no global converted: the config keeps its uniform "ilogs_window"
         m.config["ilogs_windows"] = [0 if not layer.window else (layer.win or WINDOW) for layer in m.layers]
         m.config.pop("ilogs_window", None)
+
+
+def set_k4_layers(m, layers):
+    """K4 keys on chosen stored layers (2026-12-11, v25k4): QAT g=k4 acts on layers with glob True; set_window marks the
+    unwindowed layers, and a global windowed by set_layer_windows loses the mark. This sets it on `layers` (windowed or not)
+    and writes config "ilogs_k4_layers" (stored indices; the int builder copies it to the int file's meta "k4_layers").
+    Call after set_layer_windows. Empty: no change."""
+    if not layers:
+        return
+    for i in layers:
+        m.layers[int(i)].glob = True
+    m.config["ilogs_k4_layers"] = sorted(int(i) for i in layers)
 
 
 def set_kv_share(m, share):
@@ -693,6 +708,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_intermediate"] = [layer.ff for layer in m.layers]
     else:
         cfg.pop("ilogs_intermediate", None)
+    if m.config.get("ilogs_k4_layers"):  # K4 key layers (set_k4_layers); the int builder reads it
+        cfg["ilogs_k4_layers"] = m.config["ilogs_k4_layers"]
+    else:
+        cfg.pop("ilogs_k4_layers", None)
     if getattr(m, "kv_share", None):
         cfg["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(m.kv_share.items())}
     else:
