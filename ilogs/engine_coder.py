@@ -27,6 +27,7 @@ ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the nex
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
+PROF_EVERY = int(os.environ.get("ILOGS_ENGINE_PROF_EVERY", "0"))  # with PROF, spec unzip: profile every N-th chunk (sync % N == 4) instead of 4-6
 
 
 def _prep_fast(logits):
@@ -535,7 +536,7 @@ class EngineCoder(vc.VllmCoder):
                 torch.cuda.synchronize(); cap_s += time.time() - tc
             gr["row_slot"].copy_(torch.tensor(rows, device=dev))
             prof = None
-            if PROF and syncs in (4, 5, 6):
+            if PROF and (syncs % PROF_EVERY == 4 if PROF_EVERY else syncs in (4, 5, 6)):
                 from torch.profiler import profile, ProfilerActivity
                 prof = profile(activities=[ProfilerActivity.CUDA]); prof.__enter__()
             for _ in range(chunk):
