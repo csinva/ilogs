@@ -84,7 +84,7 @@ def main():
     comp = None
     if cfg.get("ilogs_pair_compose"):
         cc = cfg["ilogs_pair_compose"]
-        comp = PP.Composer(cfg["hidden_size"], cc["r"]).cuda()
+        comp = PP.IntComposer(cfg["hidden_size"], cc["r"]).cuda()
         comp.load_state_dict(torch.load(Path(a.model) / cc["composer"]))
     Q.set_qat(spec or None)
     Q.MAX_UNIT = 8193 * 2
@@ -99,12 +99,17 @@ def main():
         if a.perset:  # this set's own dictionary; rows from the composer (rounded once at load) or an untrained init
             pd = PP.PairDict(None, pairs=PP.top_pairs(segs, a.perset))
             if comp is not None:
-                with torch.no_grad():
+                with torch.no_grad():  # rule c1 on the exported integer weights (pairs.c1_rows), checked equal to the training forward
+                    q, _, mm_, E = model.embed_int
                     pr = torch.as_tensor(pd.pairs, device="cuda")
-                    fin, gout = comp(model.embed[pr[:, 0]].float(), model.embed[pr[:, 1]].float())
-                    if "e" in Q.QAT:
-                        fin, gout = (Q.marker_row(x, Q.QAT["e"], model.embed_int[3])[0] for x in (fin, gout))
+                    u = q.long() * mm_.long()
+                    cw = {k: (v.cuda() if torch.is_tensor(v) else v) for k, v in torch.load(Path(a.model) / "composer_c1.pt").items()}
+                    x, w, m = PP.c1_rows(cw, u[pr[:, 0]], u[pr[:, 1]], 16 + E)
+                    fin, gout = (x.double() / 2 ** 16).float(), (w * m[:, None] * 2.0 ** E).float()
+                    fx, fw = PP.compose_float_rows(comp, model, pd.pairs)
+                    c1_match = bool(torch.equal(fx, fin) and torch.equal(fw, gout))
                 model.enable_pairs(pd.pairs, "untied", rows=(fin, gout))
+                model.pair_exact = True
             else:
                 model.enable_pairs(pd.pairs, a.init or "untied")
         for mode in todo:
@@ -129,7 +134,8 @@ def main():
                      events=int(n_ev), pair_events=int(n_pair), events_per_token=round(n_ev / n_tok, 5), bits=round(bits, 1),
                      bpb=round(bits / nbytes, 6), bits_per_orig_token=round(bits / n_tok, 5), dict=pd.meta(), qat=spec,
                      init=(pmeta or {}).get("init") or (a.init if a.pairs else None), seconds=round(time.time() - t0),
-                     perset=a.perset, rows="composer" if (a.perset and comp is not None) else None)
+                     perset=a.perset, rows="c1" if (a.perset and comp is not None) else None,
+                     c1_matches_training_forward=c1_match if (a.perset and comp is not None) else None)
             (od / f"{name}_{mode}{S}{suf}.json").write_text(json.dumps(r, indent=1) + "\n")
             print(name, mode, {k: r[k] for k in ("bpb", "events_per_token", "segments", "seconds")}, flush=True)
 

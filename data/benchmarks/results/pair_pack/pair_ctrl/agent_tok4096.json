@@ -1,0 +1,28 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_ctrl/merged",
+ "name": "pair_ctrl",
+ "set": "agent",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 335,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1369339,
+ "pair_events": 0,
+ "events_per_token": 1.0,
+ "bits": 3047099.1,
+ "bpb": 0.462935,
+ "bits_per_orig_token": 2.22523,
+ "dict": {
+  "path": null,
+  "sha256": null,
+  "n": 0,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": null,
+ "seconds": 18,
+ "perset": 0,
+ "rows": null
+}

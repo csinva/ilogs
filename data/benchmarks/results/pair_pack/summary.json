@@ -1,0 +1,194 @@
+[
+ {
+  "model": "pair_p4096",
+  "key": "enwik8_ev4096",
+  "set": "enwik8",
+  "bpb": 0.977386,
+  "vs_v24w_pct": 2.25,
+  "events_per_token": 0.88934
+ },
+ {
+  "model": "pair_p16384",
+  "key": "enwik8_ev4096",
+  "set": "enwik8",
+  "bpb": 0.991505,
+  "vs_v24w_pct": 3.73,
+  "events_per_token": 0.85317
+ },
+ {
+  "model": "pair_p4096",
+  "key": "pairlogs_ev4096",
+  "set": "pairlogs",
+  "bpb": 0.546612,
+  "vs_v24w_pct": 1.83,
+  "events_per_token": 0.78532
+ },
+ {
+  "model": "pair_p16384",
+  "key": "pairlogs_ev4096",
+  "set": "pairlogs",
+  "bpb": 0.557461,
+  "vs_v24w_pct": 3.85,
+  "events_per_token": 0.73638
+ },
+ {
+  "model": "pair_p4096",
+  "key": "agent_ev4096",
+  "set": "agent",
+  "bpb": 0.47461,
+  "vs_v24w_pct": 2.33,
+  "events_per_token": 0.79913
+ },
+ {
+  "model": "pair_p16384",
+  "key": "agent_ev4096",
+  "set": "agent",
+  "bpb": 0.483937,
+  "vs_v24w_pct": 4.34,
+  "events_per_token": 0.74246
+ },
+ {
+  "model": "pair_p4096",
+  "key": "syslog_ev4096",
+  "set": "syslog",
+  "bpb": 0.465199,
+  "vs_v24w_pct": 0.19,
+  "events_per_token": 0.6374
+ },
+ {
+  "model": "pair_p16384",
+  "key": "syslog_ev4096",
+  "set": "syslog",
+  "bpb": 0.468847,
+  "vs_v24w_pct": 0.97,
+  "events_per_token": 0.61231
+ },
+ {
+  "model": "v24w",
+  "key": "enwik8_tok4096",
+  "set": "enwik8",
+  "bpb": 0.955887,
+  "vs_v24w_pct": 0.0,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_ctrl",
+  "key": "enwik8_tok4096",
+  "set": "enwik8",
+  "bpb": 0.954271,
+  "vs_v24w_pct": -0.17,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_p4096",
+  "key": "enwik8_tok4096",
+  "set": "enwik8",
+  "bpb": 0.979521,
+  "vs_v24w_pct": 2.47,
+  "events_per_token": 0.88936
+ },
+ {
+  "model": "pair_p16384",
+  "key": "enwik8_tok4096",
+  "set": "enwik8",
+  "bpb": 0.994348,
+  "vs_v24w_pct": 4.02,
+  "events_per_token": 0.8532
+ },
+ {
+  "model": "v24w",
+  "key": "pairlogs_tok4096",
+  "set": "pairlogs",
+  "bpb": 0.536783,
+  "vs_v24w_pct": 0.0,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_ctrl",
+  "key": "pairlogs_tok4096",
+  "set": "pairlogs",
+  "bpb": 0.53502,
+  "vs_v24w_pct": -0.33,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_p4096",
+  "key": "pairlogs_tok4096",
+  "set": "pairlogs",
+  "bpb": 0.553765,
+  "vs_v24w_pct": 3.16,
+  "events_per_token": 0.78535
+ },
+ {
+  "model": "pair_p16384",
+  "key": "pairlogs_tok4096",
+  "set": "pairlogs",
+  "bpb": 0.566579,
+  "vs_v24w_pct": 5.55,
+  "events_per_token": 0.73642
+ },
+ {
+  "model": "v24w",
+  "key": "agent_tok4096",
+  "set": "agent",
+  "bpb": 0.463822,
+  "vs_v24w_pct": 0.0,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_ctrl",
+  "key": "agent_tok4096",
+  "set": "agent",
+  "bpb": 0.462935,
+  "vs_v24w_pct": -0.19,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_p4096",
+  "key": "agent_tok4096",
+  "set": "agent",
+  "bpb": 0.480499,
+  "vs_v24w_pct": 3.6,
+  "events_per_token": 0.79916
+ },
+ {
+  "model": "pair_p16384",
+  "key": "agent_tok4096",
+  "set": "agent",
+  "bpb": 0.490509,
+  "vs_v24w_pct": 5.75,
+  "events_per_token": 0.7425
+ },
+ {
+  "model": "v24w",
+  "key": "syslog_tok4096",
+  "set": "syslog",
+  "bpb": 0.464336,
+  "vs_v24w_pct": 0.0,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_ctrl",
+  "key": "syslog_tok4096",
+  "set": "syslog",
+  "bpb": 0.463339,
+  "vs_v24w_pct": -0.21,
+  "events_per_token": 1.0
+ },
+ {
+  "model": "pair_p4096",
+  "key": "syslog_tok4096",
+  "set": "syslog",
+  "bpb": 0.488965,
+  "vs_v24w_pct": 5.3,
+  "events_per_token": 0.63745
+ },
+ {
+  "model": "pair_p16384",
+  "key": "syslog_tok4096",
+  "set": "syslog",
+  "bpb": 0.494061,
+  "vs_v24w_pct": 6.4,
+  "events_per_token": 0.61237
+ }
+]

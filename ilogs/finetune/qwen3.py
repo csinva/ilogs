@@ -472,6 +472,8 @@ class Qwen3LoRA(nn.Module):
         """Pair input / output rows as the forward uses them: on the embedding's int8 grid under QAT e=... (marker_row:
         one m <= 63 per row with the embedding's log2 step, straight-through gradient), else the fp32 masters."""
         w = self.pair_in if which == "in" else self.pair_out
+        if getattr(self, "pair_exact", False):  # rows already on the integer grid (pairs.IntComposer: exact rule c1)
+            return w
         on = "e" in QAT and self.layers[0].qkv.qat
         ei = getattr(self, "embed_int", None)
         return marker_row(w, QAT["e"] if on else None, ei[3] if on and ei is not None and ei[3] is not None else None)[0]

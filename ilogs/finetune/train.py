@@ -183,6 +183,8 @@ def main():
     ap.add_argument("--pair-compose", type=int, default=0, help="> 0: compositional pair rows (pairs.Composer, hidden width r): every "
                     "micro-batch packs with its own dictionary (pairs.rand_dict from --pair-pool); saves composer.pt (needs --pairs none)")
     ap.add_argument("--pair-freeze-trunk", action="store_true", help="--pair-compose: train only the composer (layers frozen; gradients still flow through them)")
+    ap.add_argument("--pair-seg-events", type=int, default=0, help="> 0: train on event segments: each unit keeps its first this many events")
+    ap.add_argument("--pair-init-from", default=None, help="pair checkpoint whose trained pair rows (same dictionary) start this run's rows")
     ap.add_argument("--pair-pool", default="/data20/chandan.singh/models/ilogs-pairs/p65536_a1bg", help="corpus pairs of the random dictionaries")
     ap.add_argument("--pair-rand", default="4096,1024,16384", help="pairs per batch, corpus-part size, pool ranks sampled")
     a = ap.parse_args()
@@ -401,7 +403,18 @@ def main():
         assert a.splice in ("none", "B") and not a.long_eval, "--pairs: plain or splice B rows"
         pd = PP.PairDict(a.pairs)
         if pd.N:
-            pair_params = model.enable_pairs(pd.pairs, a.pair_init)
+            rows = None
+            if a.pair_init_from:  # warm start: the rows of another trunk with the same tied embedding and dictionary
+                from safetensors.torch import load_file
+                pc = json.loads((Path(a.pair_init_from) / "config.json").read_text())["ilogs_pairs"]
+                assert pc["sha256"] == pd.sha256 and pc["init"] == a.pair_init, (pc, pd.sha256)
+                sd0 = load_file(str(Path(a.pair_init_from) / "model.safetensors"))
+                V0 = sd0["model.embed_tokens.weight"].shape[0] - pd.N
+                e0, e1 = sd0["model.embed_tokens.weight"][:V0].to(dev), model.embed.data.to(sd0["model.embed_tokens.weight"].dtype)
+                same = (e0 == e1).all(-1); same[151669] = True  # the splice marker's input row is trained per run
+                assert bool(same.all()), f"tied embeddings differ in {int((~same).sum())} rows"
+                rows = (sd0["ilogs.pair_in.weight"].to(dev), sd0["model.embed_tokens.weight"][V0:].to(dev))
+            pair_params = model.enable_pairs(pd.pairs, a.pair_init, rows=rows)
             model.pair_meta = PP.config_meta(pd, a.pair_init)
             params = params + pair_params
         composer, rand = None, None
@@ -409,7 +422,8 @@ def main():
             assert pd.N == 0, "--pair-compose takes --pairs none"
             nr, nc, top = (int(x) for x in a.pair_rand.split(","))
             rand = dict(pool=np.load(Path(a.pair_pool) / "pairs.npy").astype(np.int64), n=nr, corpus=nc, top=top, seed=a.seed)
-            composer = PP.Composer(model.config["hidden_size"], a.pair_compose).to(dev)
+            composer = PP.IntComposer(model.config["hidden_size"], a.pair_compose).to(dev)
+            model.pair_exact = True  # c1 rows are exact integers: no further rounding
             pair_params = list(composer.parameters())
             if a.pair_freeze_trunk:
                 for p_ in params:
@@ -520,10 +534,11 @@ def main():
                 if a.pairs and a.pair_compose:  # compositional rows: a literal-vocabulary checkpoint plus composer.pt (pair_eval.py --compose)
                     md = out / ("merged" if final else f"merged_step{step}")
                     torch.save({k: v.detach().cpu() for k, v in composer.state_dict().items()}, md / "composer.pt")
+                    torch.save(composer.export(), md / "composer_c1.pt")  # integer weights of rule c1 (pairs.c1_rows)
                     cfg = json.loads((md / "config.json").read_text())
                     cfg["vocab_size"] = int(model.embed.shape[0]); cfg.pop("ilogs_pairs", None)
                     cfg["ilogs_pair_compose"] = dict(r=a.pair_compose, pool=a.pair_pool, rand=a.pair_rand, composer="composer.pt",
-                                                     f="(e_a + e_b) / 2 + F2 relu(F1 [e_a; e_b])", g="e_a + G2 relu(G1 [e_a; e_b])")
+                                                     rule="c1", int_weights="composer_c1.pt")
                     (md / "config.json").write_text(json.dumps(cfg, indent=2))
         dist.barrier()
 
@@ -536,7 +551,7 @@ def main():
     # ---------------------------------------------------------------- train
     splice = dict(mode=a.splice, rate=a.splice_rate, seed=a.seed, ctx=a.splice_ctx, m_far=a.splice_min) if a.splice != "none" else None  # training rows only (data path)
     if pd is not None:
-        loader = iter(PP.PairBatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, pd, splice=splice, rand=rand))
+        loader = iter(PP.PairBatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, pd, splice=splice, rand=rand, max_events=a.pair_seg_events))
         PD = pd.dev(dev)
         t_E = {k: teachers[v][0].embed for k, v in tpath.items() if v in teachers}
         assert all(t_hid[k] is not None for k in (0, 1)), "--pairs needs a teacher for both row kinds"
@@ -639,10 +654,7 @@ def main():
                 ids_s, pos, lab, mask = one(ids_s, pos, doc.to(torch.int32), lab)
                 if composer is not None:  # this batch's dictionary: rows from the composer (QAT-rounded, straight-through)
                     pdb = pdb[0]
-                    pr = torch.as_tensor(pdb.pairs, device=dev)
-                    fin, gout = composer(model.embed[pr[:, 0]].float(), model.embed[pr[:, 1]].float())
-                    if "e" in Q.QAT:
-                        fin, gout = (Q.marker_row(x, Q.QAT["e"], model.embed_int[3])[0] for x in (fin, gout))
+                    fin, gout = PP.compose_float_rows(composer, model, pdb.pairs)
                     model.pair_in.data.copy_(fin.detach())
                 h = hidden(ids_s, pos, mask)
                 with torch.no_grad():

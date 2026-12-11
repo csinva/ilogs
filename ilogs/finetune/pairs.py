@@ -23,7 +23,7 @@ the first term is the hard label and the bracket is KL(teacher event dist || stu
 branch taken at the observed a (the branches of other first tokens would need a teacher pass per candidate). With an
 empty dictionary (the literal control) this is exactly qwen3.fused_kd's loss.
 """
-import hashlib, json
+import hashlib, json, math
 from pathlib import Path
 
 import numpy as np
@@ -135,7 +135,7 @@ def pack_ref(t, pd):
 
 
 # ------------------------------------------------------------------ rows
-def make_rows(corpus, units, row, T, eos, pd, splice=None, spl=None):
+def make_rows(corpus, units, row, T, eos, pd, splice=None, spl=None, max_events=0):
     """One training row as data.make_row builds it (the teacher's original row, spliced as with splice=...), plus the
     packed student row in the same unit slots (n + 1 positions, same doc ids and positions; the packed unit's events fill
     the start of its slot, [EOS] filler inputs with masked labels after them). Returns
@@ -158,6 +158,8 @@ def make_rows(corpus, units, row, T, eos, pd, splice=None, spl=None):
         m = len(t)
         ids_t[p + 1:p + 1 + m] = t
         ev, st = pd.pack(t)
+        if max_events and len(ev) > max_events:  # event segments: the unit's first max_events events (the teacher's row keeps the
+            ev, st = ev[:max_events], st[:max_events]  # whole unit; causal, so its predictions there are unchanged)
         k = len(ev)
         ids_s[p + 1:p + 1 + k] = ev
         lab_s[p:p + k] = np.where(ok[st], ev, -100)
@@ -178,17 +180,17 @@ class PairBatchLoader:
     """data.BatchLoader for pair training: yields ((ids_s, pos, doc, lab_s, ids_t, i1, a1, v2) [B, T] pinned, real tokens,
     causal pairs, kind, label events)."""
 
-    def __init__(self, corpus, units, batches, T, eos, pd, depth=8, splice=None, rand=None):
+    def __init__(self, corpus, units, batches, T, eos, pd, depth=8, splice=None, rand=None, max_events=0):
         """rand: dict(pool=[P, 2] corpus pairs in rank order, n=pairs per batch, corpus=corpus-part size, top=pool ranks sampled,
         seed) for compositional rows: every micro-batch packs with its own dictionary (RandDict) and also yields it."""
         import queue, threading
         self.q = queue.Queue(depth)
-        self.args = (corpus, units, batches, T, eos, pd, splice, rand)
+        self.args = (corpus, units, batches, T, eos, pd, splice, rand, max_events)
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
         from ilogs.finetune.data import attn_pairs
-        corpus, units, batches, T, eos, pd, splice, rand = self.args
+        corpus, units, batches, T, eos, pd, splice, rand, mx = self.args
         rng = np.random.default_rng([rand["seed"], 11]) if rand else None
         for kind, rs in batches:
             if rand:  # per-batch dictionary: a random corpus part plus the batch's own most frequent pairs
@@ -196,9 +198,9 @@ class PairBatchLoader:
                 spls = [row_tokens(corpus, units, r, splice) if splice else
                         [(np.asarray(corpus.tokens(*(int(x) for x in units[u]))), None, None, None) for u in r] for r in rs]
                 pd = rand_dict([np.asarray(t) for sp in spls for t, *_ in sp], rand, rng)
-                arr = [make_rows(corpus, units, r, T, eos, pd, splice, spl=sp if splice else None) for r, sp in zip(rs, spls)]
+                arr = [make_rows(corpus, units, r, T, eos, pd, splice, spl=sp if splice else None, max_events=mx) for r, sp in zip(rs, spls)]
             else:
-                arr = [make_rows(corpus, units, r, T, eos, pd, splice) for r in rs]
+                arr = [make_rows(corpus, units, r, T, eos, pd, splice, max_events=mx) for r in rs]
             for j, x in enumerate(arr):  # teacher index into the flattened [B * T] teacher row
                 x[5][:] += j * T
             out = [torch.from_numpy(np.stack(x)).pin_memory() for x in zip(*arr)]
@@ -358,17 +360,86 @@ def rand_dict(seqs, rand, rng):
     return PairDict(None, pairs=p[rng.permutation(n)], pad=(n, rand.get("K", 1024)))
 
 
-class Composer(torch.nn.Module):
-    """Pair rows from the constituents' (frozen, tied) rows: input f(a, b) = (e_a + e_b) / 2 + F2 relu(F1 [e_a; e_b]),
-    output g(a, b) = e_a + G2 relu(G1 [e_a; e_b]); F2 = G2 = 0 at init (the untied init of the shared rows). fp32."""
+def _ste(x, y):
+    """value y, gradient of x (straight-through)."""
+    return x + (y - x).detach()
+
+
+C1_S2, C1_T2 = 4, 4  # fixed right shifts of the two correction GEMMs (input rows in x0 units, head rows in w * m units)
+
+
+def c1_rows(cw, ua, ub, sh_x0):
+    """Rule "c1" (exact integers, int64 torch; any device): the pair rows from the constituents' int8 head rows.
+    ua, ub int64 [n, d] = head.w[t] * head.m[t] of a and b (|u| <= 127 * 63); sh_x0 = FRES + E (x0[t] = u << sh_x0, or a
+    right requant when negative); cw: dict of int64 tensors F1 [r, 2d], F2 [d, r], G1 [r, 2d], G2 [d, r] (int8 values) and
+    ints s1, t1 (right shifts of the hidden), C1_S2 / C1_T2 (right shifts of the corrections). Round half up as intv3_ref.requant.
+        U  = [ua; ub]
+        hf = clamp((F1 U + 2^(s1-1)) >> s1, 0, 127);  x   = floor((x0[a] + x0[b]) / 2) + ((F2 hf + 2^(S2-1)) >> S2)
+        hg = clamp((G1 U + 2^(t1-1)) >> t1, 0, 127);  v   = ua + ((G2 hg + 2^(T2-1)) >> T2)
+        m  = clamp(ceil(max|v| / 127), 1, 63);        w   = clamp(sign(v) ((2 |v| + m) // (2 m)), -127, 127)
+    Returns (x int64 [n, d] (input rows in x0 units), w int64 [n, d], m int64 [n]). |F1 U| <= 2048 * 127 * 8001 < 2^31."""
+    from ilogs.finetune.intv2_ref import requant, mm
+    dev = ua.device
+    T = lambda v: torch.tensor(v, device=dev)  # noqa: E731
+    U = torch.cat([ua, ub], 1)
+    x0 = lambda u: requant(u, T(-sh_x0))  # noqa: E731
+    hf = requant(mm(U, cw["F1"].t()), T(cw["s1"])).clamp(0, 127)
+    x = torch.div(x0(ua) + x0(ub), 2, rounding_mode="floor") + requant(mm(hf, cw["F2"].t()), T(C1_S2))
+    hg = requant(mm(U, cw["G1"].t()), T(cw["t1"])).clamp(0, 127)
+    v = ua + requant(mm(hg, cw["G2"].t()), T(C1_T2))
+    m = ((v.abs().amax(-1) + 126) // 127).clamp(1, 63)
+    w = (torch.sign(v) * ((2 * v.abs() + m[:, None]) // (2 * m[:, None]))).clamp(-127, 127)
+    return x, w, m
+
+
+class IntComposer(torch.nn.Module):
+    """Trainable form of rule "c1" (c1_rows): weights are float parameters P with integer value round(SCALE P) (int8,
+    straight-through), the forward runs c1_rows' integer program in float64 (every value an exact integer below 2^53) with
+    straight-through rounding, so training sees the exact integer rows. F2 = G2 = 0 at init: x = mean of x0, head = a's row
+    (the untied init of the shared rows). s1, t1: fixed at the first call from the hidden pre-activations (0.999 quantile
+    to 127). export() gives the integer weights for c1_rows and the int file."""
+    SCALE = 64.0
 
     def __init__(self, d=1024, r=256):
         super().__init__()
-        self.f1, self.f2 = torch.nn.Linear(2 * d, r, bias=False), torch.nn.Linear(r, d, bias=False)
-        self.g1, self.g2 = torch.nn.Linear(2 * d, r, bias=False), torch.nn.Linear(r, d, bias=False)
-        torch.nn.init.zeros_(self.f2.weight); torch.nn.init.zeros_(self.g2.weight)
+        g = lambda *sh: torch.nn.Parameter(torch.randn(*sh) * (2.0 / self.SCALE))  # noqa: E731  int values ~ N(0, 2)
+        self.F1, self.G1 = g(r, 2 * d), g(r, 2 * d)
+        self.F2, self.G2 = torch.nn.Parameter(torch.zeros(d, r)), torch.nn.Parameter(torch.zeros(d, r))
+        self.register_buffer("shifts", torch.tensor([-1, -1], dtype=torch.long))  # s1, t1 (-1: not calibrated)
         self.r = r
 
-    def forward(self, ea, eb):
-        x = torch.cat([ea, eb], -1)
-        return (ea + eb) / 2 + self.f2(torch.relu(self.f1(x))), ea + self.g2(torch.relu(self.g1(x)))
+    def q(self, P):
+        x = P.double() * self.SCALE
+        return _ste(x, torch.round(x).clamp(-127, 127))
+
+    def forward(self, ua, ub, sh_x0):
+        """ua, ub: float64 integer tensors [n, d] (head.w * head.m). -> (x float64 [n, d] x0 units, w * m float64 [n, d])."""
+        U = torch.cat([ua, ub], 1)
+        Af, Ag = U @ self.q(self.F1).t(), U @ self.q(self.G1).t()
+        if int(self.shifts[0]) < 0:
+            for k, A in enumerate((Af, Ag)):
+                qv = float(torch.quantile(A.detach().abs().flatten()[:1 << 22].float(), 0.999))
+                self.shifts[k] = max(0, int(math.ceil(math.log2(max(qv, 1.0) / 127))))
+        rq = lambda A, s: _ste(A / 2 ** s, torch.floor((A + (2 ** s // 2)) / 2 ** s)) if s else A  # noqa: E731  round half up
+        hf, hg = rq(Af, int(self.shifts[0])).clamp(0, 127), rq(Ag, int(self.shifts[1])).clamp(0, 127)
+        x0 = lambda u: u * 2.0 ** sh_x0 if sh_x0 >= 0 else torch.floor((u + 2 ** (-sh_x0 - 1)) / 2 ** -sh_x0)  # noqa: E731
+        x = torch.floor((x0(ua) + x0(ub)) / 2) + rq(hf @ self.q(self.F2).t(), C1_S2)
+        v = ua + rq(hg @ self.q(self.G2).t(), C1_T2)
+        m = torch.clamp(torch.ceil(v.detach().abs().amax(-1, keepdim=True) / 127), 1, 63)
+        w = _ste(v / m, torch.sign(v) * torch.floor((2 * v.abs() + m) / (2 * m))).clamp(-127, 127)
+        return x, w * m
+
+    def export(self):
+        with torch.no_grad():
+            cw = {k: torch.round(getattr(self, k).double() * self.SCALE).clamp(-127, 127).long().cpu() for k in ("F1", "F2", "G1", "G2")}
+        cw.update(s1=int(self.shifts[0]), t1=int(self.shifts[1]), S2=C1_S2, T2=C1_T2, rule="c1")
+        return cw
+
+
+def compose_float_rows(comp, model, pairs):
+    """(input rows, head rows) as the float model uses them (fp32 [n, d]): x0 / 2^16 and w m 2^E, from model.embed_int."""
+    q, _, m, E = model.embed_int
+    pr = torch.as_tensor(np.asarray(pairs), device=q.device)
+    u = q.long() * m.long()
+    x, wm = comp(u[pr[:, 0]].double(), u[pr[:, 1]].double(), 16 + E)
+    return (x / 2.0 ** 16).float(), (wm * 2.0 ** E).float()
