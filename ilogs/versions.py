@@ -528,6 +528,15 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.3-s4k: v23w_256 (v20l14 with every windowed layer at 256; 5K-step heal) + packed vocabulary, gating, CPU drafts, kv_gb 50.
+    # Held-out bits vs v20l14 +1.62% at 4K; unhealed window map 1.29x steady unzip (v17.3m's map: 1.19x).
+    "ilogs-gpu-v17.3-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v23w_256_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v23w_256/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=50.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v17.2-s8k: v21l12 (12 layers from v20l14, dropping its stored layers 4 and 6; 7.5K-step heal; int sha 5995a49c) at
     # 8,192-token segments, gating + CPU drafts. Held-out GB stream vs v18wd_long: +6.8 to +7.2% agent bits (+3.6% vs v20l14).
     "ilogs-gpu-v17.2-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v21l12_heal/merged",
