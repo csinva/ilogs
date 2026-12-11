@@ -44,6 +44,13 @@ GEMM_EPI = _os.environ.get("ILOGS_GEMM_EPI", "1") == "1"
 # ILOGS_KV_HMAJ=N (probe, off): K / V of int8-key layers whose cache holds >= N positions are stored head-major ([slot, head,
 # position, 128]; a permuted view, the kernels take strides), so one (tile, KV head) program reads contiguous bytes. Same integers.
 KV_HMAJ = int(_os.environ.get("ILOGS_KV_HMAJ", "0"))
+# Phase-2 kernel flags (GPU-kernel memo, 2026-12-11; all the same integers, off until A/B'd):
+# ILOGS_GU_EPI2=1   _gu_epi2: the gu epilogue with one packed sigmoid gather and a 32-bit g * sigmoid(g) (needs self.epi2)
+# ILOGS_QKR32=1     _qkrope3n: q/k norm + RoPE + KV write in int32 where the values provably fit (needs p["qkr32"])
+# ILOGS_IATT_OREQ=1 the attention kernels write A8 themselves (engine_int_attn OREQ) at static a sites: no o buffer, no _oreq3
+GU_EPI2 = _os.environ.get("ILOGS_GU_EPI2", "0") == "1"
+QKR32 = _os.environ.get("ILOGS_QKR32", "0") == "1"
+from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 
 @triton.jit
@@ -177,6 +184,80 @@ def _qkrope3(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p,
 
 
 @triton.jit
+def _qkrope3n(QKV, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, sqkv, sc_s, sc_p, sc_h, mq, shq, mk, shk,
+              NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, QMX: tl.constexpr, RING=0, sv_s=0, sv_p=0, sv_h=0):
+    """_qkrope3 (int8 K, no K4) with int32 arithmetic wherever the int64 value provably fits (ILOGS_QKR32; IntV3Fast._qkr32_ok
+    checks the bounds per layer at load, else _qkrope3 runs). Same integers:
+      max |x|   from the int32 max and min, widened (|-2^31| = 2^31 as in int64);
+      x >> s0   int32 arithmetic shift of the same value, |x| <= 2^18;
+      sum x^2   int64 (32 x 32 -> 64 products);
+      x R       int64 (R = (TQ << 30) // s up to 2^45); |result| <= TQ since |x| < s;
+      * G       |x G| + 2^13 <= TQ max|G| + 2^13 < 2^31 (checked), result |x| <= A = (TQ max|G| + 2^13) >> 14;
+      RoPE      |a c -+ b s| + 2^13 <= 2 A max|cos, sin| + 2^13 < 2^31 (checked), result |r| <= 2 A + 1;
+      r m       (2 A + 1) max(mq, mk) + 2^(sh - 1) < 2^31, sh >= 1 (checked): (r m + half) >> sh in int32;
+      q         clamp to +-QMX, e and the second requant, clamp +-127: int32 (as _qkrope3 after its clamp)."""
+    row = tl.program_id(0).to(tl.int64)
+    h = tl.program_id(1)
+    HALF: tl.constexpr = D // 2
+    j = tl.arange(0, HALF)
+    base = QKV + row * sqkv + h * D
+    a = tl.load(base + j)
+    b = tl.load(base + HALF + j)
+    pos = tl.load(POS + row).to(tl.int64)
+    slot = tl.load(SLOT + row).to(tl.int64)
+    cp = pos
+    if RING > 0:
+        cp = tl.where(pos < 64, pos, 64 + (pos - 64) % RING)
+    if h >= NH + NKV:
+        kh = h - NH - NKV
+        dst = VC + slot * sv_s + cp * sv_p + kh * sv_h
+        tl.store(dst + j, tl.minimum(tl.maximum(a, -127), 127).to(tl.int8))
+        tl.store(dst + HALF + j, tl.minimum(tl.maximum(b, -127), 127).to(tl.int8))
+    else:
+        isq = h < NH
+        hi = tl.maximum(tl.max(a, 0), tl.max(b, 0)).to(tl.int64)
+        lo = tl.minimum(tl.min(a, 0), tl.min(b, 0)).to(tl.int64)
+        mx = tl.maximum(hi, -lo)
+        s0 = tl.maximum(_bitlen(mx) - 18, 0).to(tl.int32)
+        a = a >> s0
+        b = b >> s0
+        a64 = a.to(tl.int64)
+        b64 = b.to(tl.int64)
+        s = _isqrt(tl.sum(a64 * a64, 0) + tl.sum(b64 * b64, 0)) + 1
+        R = (TQ_ << 30) // s
+        a = ((a64 * R + (1 << 29)) >> 30).to(tl.int32)
+        b = ((b64 * R + (1 << 29)) >> 30).to(tl.int32)
+        gp = tl.where(isq, GQ, GK)
+        a = (a * tl.load(gp + j) + (1 << 13)) >> 14
+        b = (b * tl.load(gp + HALF + j) + (1 << 13)) >> 14
+        c = tl.load(COS + pos * HALF + j)
+        sn = tl.load(SIN + pos * HALF + j)
+        r1 = (a * c - b * sn + (1 << 13)) >> 14
+        r2 = (b * c + a * sn + (1 << 13)) >> 14
+        m = tl.where(isq, mq, mk).to(tl.int32)
+        sh = tl.where(isq, shq, shk).to(tl.int32)
+        half = tl.full((), 1, tl.int32) << (sh - 1)
+        y1 = (r1 * m + half) >> sh
+        y2 = (r2 * m + half) >> sh
+        if isq:
+            y1 = tl.minimum(tl.maximum(y1, -QMX), QMX)
+            y2 = tl.minimum(tl.maximum(y2, -QMX), QMX)
+            e = tl.maximum(_bitlen(tl.maximum(tl.max(tl.abs(y1), 0), tl.max(tl.abs(y2), 0)).to(tl.int64)) - 7, 0).to(tl.int32)
+            he = tl.where(e > 0, tl.full((), 1, tl.int32) << tl.maximum(e - 1, 0), 0)
+            z1 = tl.minimum(tl.maximum((y1 + he) >> e, -127), 127)
+            z2 = tl.minimum(tl.maximum((y2 + he) >> e, -127), 127)
+            qb = row * NH * D + h * D
+            tl.store(Q8 + qb + j, z1.to(tl.int8))
+            tl.store(Q8 + qb + HALF + j, z2.to(tl.int8))
+            tl.store(QE + row * NH + h, e)
+        else:
+            kh = h - NH
+            dst = KC + slot * sc_s + cp * sc_p + kh * sc_h
+            tl.store(dst + j, tl.minimum(tl.maximum(y1, -127), 127).to(tl.int8))
+            tl.store(dst + HALF + j, tl.minimum(tl.maximum(y2, -127), 127).to(tl.int8))
+
+
+@triton.jit
 def _oreq3(O, EV, A8, RS, RS0, SA, N: tl.constexpr, STATIC: tl.constexpr):
     row = tl.program_id(0).to(tl.int64)
     c = tl.arange(0, N)
@@ -272,6 +353,9 @@ def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, s
         wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
         ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
         au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    if EPI == 2:  # SIG is the packed table
+        _gu_epi2(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn)
+        return
     if EPI:
         _gu_epi32(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn)
         return
@@ -332,6 +416,42 @@ def _gu_epi32(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn):
 
 
 @triton.jit
+def _gu_epi2(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn):
+    """_gu_epi32 with (ILOGS_GU_EPI2; IntV3Fast.epi2 checks the table at load):
+      one gather  SIGP[idx] = s0 | (s1 - s0) << 17 for idx 0 .. 1024 (s0 <= 2^16, 0 <= s1 - s0 < 2^9): sg as before;
+      t           for |g| < 2^16 (idx < 1024) in unsigned 32 bits: with x = |g| sg' <= (2^16 - 1) 2^16 (sg' = sg or 2^16 - sg),
+                  (g sg' + 2^15) >> 16 = (x + 2^15) >> 16 for g >= 0 and -((x + 2^15 - 1) >> 16) for g < 0 (floor of a
+                  negative = -ceil); for idx = 1024, SIG[1024] = 2^16 (checked) gives t = g (g > 0) or 0 (g < 0) exactly."""
+    mg = tl.load(MQ + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    sg_ = tl.load(SH + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    mu = tl.load(MQ + NI + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    su = tl.load(SH + NI + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    g = _rq_c(ag, mg, sg_).to(tl.int32)
+    u = _rq_c(au, mu, su).to(tl.int32)
+    a_ = tl.abs(tl.maximum(g, -2147483647))
+    idx = tl.minimum(a_ >> 6, 1024)
+    big = idx >= 1024
+    fr = tl.where(big, 0, a_ & 63)
+    w = tl.load(SIGP + idx)
+    sg = (w & 131071) + ((((w >> 17) * fr) + 32) >> 6)
+    neg = g < 0
+    sg = tl.where(neg, 65536 - sg, sg)
+    x = tl.where(big, 0, a_).to(tl.uint32) * sg.to(tl.uint32)
+    tp = ((x + 32768) >> 16).to(tl.int32)
+    tn = ((x + 32767) >> 16).to(tl.int32)
+    t = tl.where(big, tl.where(neg, 0, g), tl.where(neg, -tn, tp))
+    hh = (t.to(tl.int64) * u.to(tl.int64) + (1 << 11)) >> 12
+    lim = tl.full((), 127, tl.int64) << ECAP.to(tl.int64)
+    h = tl.minimum(tl.maximum(hh, -lim), lim).to(tl.int32)
+    h = tl.where(rn[None, :] < NI, h, 0)
+    e = tl.maximum(_bitlen_v(tl.max(tl.abs(h), 1).to(tl.int64)) - 7, 0).to(tl.int32)
+    half = tl.where(e > 0, tl.full(e.shape, 1, tl.int32) << tl.maximum(e - 1, 0), 0)
+    d = tl.minimum(tl.maximum((h + half[:, None]) >> e[:, None], -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+    tl.store(DE + rm * NB + pn, e.to(tl.int8), mask=rm < M)
+
+
+@triton.jit
 def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr):
     """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
     DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq."""
@@ -373,7 +493,7 @@ def _rq_cols(acc, rs, rs0, MQ, SH, rn, N):
 
 @triton.jit
 def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
-            VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0):
+            VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0, U16: tl.constexpr = 0, CAP=0):
     """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
     HASM (v15 GB archive): ids with VM[t] == 0 (absent from the archive's coded tokens) get -2^30, before the row max, so their
     CDF weight is exp_cdf[17407] = 0 and only the 2-unit floor is left: the same integers on every device."""
@@ -406,6 +526,12 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
         vm = tl.load(VM + rn, mask=rn < N, other=0)
         y = tl.where(vm[None, :] != 0, y, -(1 << 30))
     ok = (rm[:, None] < M) & cv[None, :]
+    if U16:  # ILOGS_LG16 (gate_fused): OUT uint16 = min(tile max - logit, CAP) in int64, CAP = NT - 1 <= 65535; with TMAX the CDF
+        # index min(row max - logit, CAP) = min((row max - tile max) + OUT, CAP) exactly (both terms >= 0)
+        ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
+        tl.store(OUT + rm[:, None].to(tl.int64) * N + rn[None, :], tl.minimum(ym[:, None] - y, CAP).to(tl.uint16), mask=ok)
+        tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
+        return
     tl.store(OUT + rm[:, None].to(tl.int64) * N + rn[None, :], y.to(tl.int32), mask=ok)  # rows x V passes 2^31 at 16K rows
     if WMAX:
         ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
@@ -473,6 +599,19 @@ class IntV3Fast(IntV3):
         self.sig32 = self.sig.to(torch.int32).contiguous()
         # _gu_epi32's int32 bounds: SIG in [0, 2^16], 127 << d_ecap < 2^30
         self.epi32 = bool(int(self.sig32.min()) >= 0 and int(self.sig32.max()) <= 65536 and self.decap <= 23)
+        # _gu_epi2: packed (s0, s1 - s0) for idx 0 .. 1024 and its conditions
+        sg = self.sig.to(I64)
+        dl = sg[1:1026] - sg[:1025]
+        self.epi2 = bool(self.epi32 and sg.numel() >= 1026 and int(sg[1024]) == 65536 and int(dl.min()) >= 0 and int(dl.max()) < 512)
+        self.sigp = (sg[:1025] | (dl.clamp(0, 511) << 17)).to(torch.int32).contiguous()
+        cmax = max(int(self.cos.abs().max()), int(self.sin.abs().max()))
+        for i, p in enumerate(self.layers):  # _qkrope3n's int32 bounds (see its docstring)
+            gmax = max(int(p["Gq"].abs().max()), int(p["Gk"].abs().max()))
+            A = (TQ * gmax + (1 << 13)) >> 14
+            ok = TQ * gmax + (1 << 13) < (1 << 31) and 2 * A * cmax + (1 << 13) < (1 << 31)
+            for m_, sh_ in ((int(p["mq"]), int(p["shq"])), (int(p["mk"]), int(p["shk"]))):
+                ok = ok and 1 <= sh_ <= 30 and 0 <= m_ and (2 * A + 1) * m_ + (1 << (sh_ - 1)) < (1 << 31)
+            p["qkr32"] = bool(ok and self.q8 and i not in self.k4_layers and QMAX < (1 << 24))
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
         self.gcfg, self.gcfg_big = (32, 64, 128), (128, 64, 128)
         self.hw8 = self.head_w.contiguous()
@@ -509,6 +648,8 @@ class IntV3Fast(IntV3):
         qe = torch.empty(M, H, dtype=torch.int32, device=dev) if self.q8 else None
         ql = torch.empty_like(q8) if not self.q8 else q8
         y = None
+        if IATT_OREQ and not torch.cuda.is_current_stream_capturing():  # the fused o requant writes a8 only for rows in tiles
+            assert int(tiles[2].sum()) == M, "attention tiles must cover every row (ILOGS_IATT_OREQ)"
         pos32, slot32 = pos.to(torch.int32).contiguous(), slots.to(torch.int32).contiguous()
         for i, (p, win) in enumerate(zip(self.layers, self.win)):
             hk = self.hk[i]
@@ -520,7 +661,12 @@ class IntV3Fast(IntV3):
                 _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024, **NORM_W)
             qkv = self._gemm(p, "qkv", x8, rs, rs0, static=s1)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
-            if self.q8:
+            if self.q8 and QKR32 and p["qkr32"]:
+                _qkrope3n[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
+                                           qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
+                                           NH=H, NKV=hk, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
+                                           sv_s=vc.stride(0), sv_p=vc.stride(1), sv_h=vc.stride(2))
+            elif self.q8:
                 _qkrope3[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
                                           qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                           NH=H, NKV=hk, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
@@ -538,14 +684,18 @@ class IntV3Fast(IntV3):
             W, ns = (win if win is not None else (0, 4))
             rec = RECOMP and qt >= 16
             scr = None if rec else self._scratch(tiles.shape[1] * hk * qt * (H // hk) * (triton.cdiv(kc.shape[1], 64) * 64))
+            # fused o requant: static a site and an o GEMM that ignores the row scales (GEMM_EPI); the tiles cover every row
+            orq = (a8, p["ev32"], int(p["sa"])) if IATT_OREQ and sa and GEMM_EPI and self.q8 else None
             if SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
+                orq = None
                 o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
                                 scratch=scr)
             else:
                 o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, nsink=ns, ring=self.ring[i], poly=POLY,
-                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP,
+                          recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP, oreq=orq,
                           **(dict(warps=ZWARPS, stages=ZSTAGES if W == 0 else 2) if rec and ZWARPS else {}))
-            _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa), **OREQ_W)
+            if orq is None:
+                _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa), **OREQ_W)
             y = self._gemm(p, "o", a8, rs, rs0, static=sa)
             if s2:
                 _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
@@ -561,9 +711,12 @@ class IntV3Fast(IntV3):
                 # tiles from data/benchmarks/dblk_kernel_bench.py (job 2669800): gu 64 x 128 x 8 warps x 3 stages at 3,104 and 16,384 rows;
                 # down 64 x 64 x 4 x 3 (unzip) / 128 x 64 x 4 x 4 (zip): MLP -14.5% / -12.5% vs gu GEMM + _silureq3 + down GEMM
                 BM = 32 if M < 512 else 64
-                _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sig32, d8, de, M, nI, 1024, self.decap,
-                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=3,
-                                                           EPI=int(GEMM_EPI and bool(s2) and self.epi32))
+                epi = int(GEMM_EPI and bool(s2) and self.epi32)
+                if epi and GU_EPI2 and self.epi2:
+                    epi = 2
+                _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sigp if epi == 2 else self.sig32, d8, de, M, nI, 1024,
+                                                           self.decap, x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8,
+                                                           num_stages=3, EPI=epi)
                 wd, md, shd = p["down8"]
                 N = wd.shape[0]
                 y = self._dbuf(M, N)
@@ -642,7 +795,11 @@ class IntV3Fast(IntV3):
         self.pk = dict(P=int(cols.numel()), cols=cols, inv=inv, ok=ok, hw8=self.hw8.index_select(0, cols).contiguous(),
                        hm32=self.hm32.index_select(0, cols).contiguous())
 
-    def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG):
+    def head_u16_ok(self):
+        """Whether head_logits(u16=...) can run now (the dense head: packed vocabulary, or no compact gather)."""
+        return getattr(self, "pk", None) is not None or getattr(self, "vmask", None) is None or not HGATHER
+
+    def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG, u16=None):
         """x int64 [R, 1024] -> int32 [R, V] (Q.10), equal to IntV3.logits; tmax: also the row max per column tile."""
         R, V = x.shape[0], self.V
         pk = getattr(self, "pk", None)  # v17.5 packed vocabulary: a dense head over the archive's present ids only
@@ -683,9 +840,12 @@ class IntV3Fast(IntV3):
                                                COLS=cols, NC=cols.numel(), GATHER=1)
             return (y, tm) if tmax else y
         self._hg_filled = set()  # the full head writes every column: buffers must be refilled under the next mask
+        if u16 is not None:  # out: uint16 [R, V] tile-relative (see _ihead8 U16); u16 = the cap (NT - 1)
+            assert tmax and y.dtype == torch.uint16 and y.shape[1] == V and 0 < u16 <= 65535, (y.dtype, y.shape, V, u16)
         _ihead8[(triton.cdiv(R, BM), nt)](x8, hw8, hm32, hr, sh, y, tm, R, V, 1024, BM=BM, BN=BN, BK=BK,
                                           WMAX=int(tmax), num_warps=nw, num_stages=ns,
-                                          VM=vm if vm is not None else hm32, HASM=int(vm is not None))
+                                          VM=vm if vm is not None else hm32, HASM=int(vm is not None),
+                                          U16=int(u16 is not None), CAP=int(u16 or 0))
         return (y, tm) if tmax else y
 
 

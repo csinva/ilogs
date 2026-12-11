@@ -25,6 +25,9 @@ from .gpu_draft import _hash as _ghash, _slot as _gslot
 ENGINE = "ilogs-engine-0"
 ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
 ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "0") == "1"  # GB archive zip: residual segments stay numpy arrays (no per-token lists)
+# ILOGS_ZIP_GRAPH=N (off = 0; GPU-kernel memo): a zip forward call + its logits / CDF bounds replays one CUDA graph per
+# (rows, tiles) shape seen twice within a _zip_bounds call, at most N graphs (same kernels on the same rows; freed at its end)
+ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
@@ -351,10 +354,17 @@ class EngineCoder(vc.VllmCoder):
         hi_all = torch.empty_like(lo_all)
         offs = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
         r0 = 0
+        zg = dict(g={}, seen={})  # ILOGS_ZIP_GRAPH: this call's graphs
         for call in calls:
             M = sum(t for _, _, t in call)
             rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=self.eng.qzip)
             idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
+            if ZIP_GRAPH and M >= 2048:
+                zr = self._zip_graph_call(zg, tin[idx], rs, rp, tl_, ttg[idx])
+                if zr is not None:
+                    lo_all[idx] = zr[0]; hi_all[idx] = zr[1]
+                    r0 += M
+                    continue
             h = self.eng.forward(tin[idx], rs, rp, tl_, qt=self.eng.qzip)
             for c in range(0, M, 2048):
                 lg = self.eng.logits(h[c:c + 2048])
@@ -362,7 +372,41 @@ class EngineCoder(vc.VllmCoder):
                 lo_all[idx[c:c + 2048]] = lo; hi_all[idx[c:c + 2048]] = hi
             r0 += M
         lo_h, hi_h = lo_all.cpu().numpy(), hi_all.cpu().numpy()
+        if zg["g"]:
+            self.stats["zip_graph"] = dict(graphs=len(zg["g"]), replays=sum(e["n"] for e in zg["g"].values()), calls=len(calls))
+            zg.clear()
+            self.eng.last = self.eng.last_tmax = self.eng.pref = None
         return [(lo_h[offs[k]:offs[k + 1]], hi_h[offs[k]:offs[k + 1]]) for k in range(len(segs))]
+
+    def _zip_graph_call(self, zg, tok, rs, rp, tl_, tg):
+        """One zip call (forward at qzip + logits + bounds in 2048-row chunks, as _zip_bounds) through a CUDA graph of its
+        (rows, tiles) shape: -> (lo, hi) int64 [M] views of the graph's buffers (read before the next call), or None (run it
+        directly: first sighting of the shape, which also compiles the kernels and sizes the persistent buffers, or no room)."""
+        eng, key = self.eng, (int(tok.shape[0]), int(tl_.shape[1]))
+        e = zg["g"].get(key)
+        if e is None:
+            zg["seen"][key] = zg["seen"].get(key, 0) + 1
+            if zg["seen"][key] < 2 or len(zg["g"]) >= ZIP_GRAPH:
+                return None
+            M = key[0]
+            b = dict(tok=tok.clone(), rs=rs.clone(), rp=rp.clone(), tl=tl_.clone(), tg=tg.clone(),
+                     lo=torch.zeros(M, dtype=torch.int64, device=tok.device), hi=torch.zeros(M, dtype=torch.int64, device=tok.device))
+            torch.cuda.synchronize()
+            g = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(g):
+                h = eng.forward(b["tok"], b["rs"], b["rp"], b["tl"], qt=eng.qzip)
+                for c in range(0, M, 2048):
+                    lg = eng.logits(h[c:c + 2048])
+                    lo, hi = vc.bounds_rows_block(lg, b["tg"][c:c + 2048])
+                    b["lo"][c:c + 2048] = lo; b["hi"][c:c + 2048] = hi
+                del h, lg, lo, hi
+            eng.last = eng.last_tmax = eng.pref = None  # tensors of the graph's pool
+            e = zg["g"][key] = dict(g=g, b=b, n=0)
+        b = e["b"]
+        b["tok"].copy_(tok); b["rs"].copy_(rs); b["rp"].copy_(rp); b["tl"].copy_(tl_); b["tg"].copy_(tg)
+        e["g"].replay()
+        e["n"] += 1
+        return b["lo"], b["hi"]
 
     def _zip_calls(self, lens, S):
         """Forward calls [[(segment, first position, rows), ..], ..] of at most zip_rows rows and S - 1 segments (slot =
