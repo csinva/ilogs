@@ -189,7 +189,8 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"]),
          ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"]),
          ("v174pgb", "ilogs-gpu-v17.4p", "v17.4p: v17.4 + token pairs (shared 4,096, trained rows)", "#1971c2", ["ilogs-gpu-v17.4p-s4k"]),
-         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"])]
+         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"]),
+         ("v18gb", "ilogs-gpu-v18", "v18: the current best (v17.6) over segment lengths 2K-32K", "#d6336c", ["ilogs-gpu-v18"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -1196,6 +1197,14 @@ def gb_points(V15):
                       and r["arm"].startswith(_varm(ver)) and _rate(r)), None)
             rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
+            if rate and not e and (sg or 0) > 4096:  # long segments: a 64-100 MB run never fills every slot (v18: 2,007 slots)
+                r4 = next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == 4096
+                           and x["arm"] == rate["arm"] and gb_steady(x)), None)
+                if r4:  # the per-step steady rate of the same version at 4K; the drain (once per GB) from this segment length's own
+                    # run, where every segment starts at once and the decode is one segment's tail (an upper bound on the drain)
+                    u = rate["unzip_stats"]
+                    syn = dict(r4, stats=rate["stats"], unzip_stats=dict(r4["unzip_stats"], drain_s=u.get("drain_s") or u["unzip_gpu_s"]))
+                    e = gb_estimate(a, syn)
             if not e:
                 continue
             # the bitmap and the gains header (about 60 KB) are paid once per archive: charge them once per GB, not once per part
@@ -1205,7 +1214,7 @@ def gb_points(V15):
             # Table 1's scale (geometric mean over files, as the v15.4 stars): times v15.4's star / its own raw archive ratio here
             ref = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == "ilogs-gpu-v15.4"
                         and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == seg), None)
-            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)
+            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)  # (none above 8K: those points stay on their own archive scale)
             if ref and st4:
                 m4 = (ref.get("stats") or {}).get("mask_bytes") or 0
                 ra *= st4[0] / (ref["bytes"] / (ref["bytes"] / ref["ratio"] - m4 * (1 - ref["bytes"] / 1e9)))
