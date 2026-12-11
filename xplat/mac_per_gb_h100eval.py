@@ -28,6 +28,7 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.5f-s4k (v26s10, typed fields)", "ilogs-gpu-v17.5f-s4k", 4096, "v26s10f_s4k", 384),
     # v17.4p zipped without per-archive gains (main's gain tuner fails on pair models, 2026-12-11): ratio below the bench's
     ("ilogs-gpu-v17.4p-s4k (pair_p4096, token pairs, no gains)", "ilogs-gpu-v17.4p-s4k", 4096, "pair_p4096_s4k_ng", 384),
+    ("ilogs-gpu-v17.6-s4k (pair_v26p4096, pairs + fields + gains)", "ilogs-gpu-v17.6-s4k", 4096, "pair_v26p4096_s4k", 384),
 ]
 
 

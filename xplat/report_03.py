@@ -1146,7 +1146,9 @@ embedding and the packed head, splice markers counted in events, events expanded
 int file's test vector is exact on the Linux CPU (including its 8,192-token row) and on Metal (MPS prefill, rows mode in three kernel
 settings), and both sets decode exactly (ratios 14.451 / 8.197; Mac 3.9 / 4.9 h/GB). These v17.4p archives were zipped without
 per-archive gains, because main's gain tuner fails on pair models (a bug owned by the finetune session); gains are verified on the
-other versions.</p>
+other versions. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
+(ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
 
 def v141_html():
