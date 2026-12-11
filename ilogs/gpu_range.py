@@ -104,33 +104,36 @@ if HAVE:
     def _narrow(S, OK, LO, HI, BITS, POS, END, TRAIL, LOW, HIGH, CODE, N, ERR):
         r = tl.program_id(0)
         if tl.load(OK + r) != 0:
-            s = tl.load(S + r)
-            a = tl.load(LO + r).to(tl.int64)
-            b = tl.load(HI + r).to(tl.int64)
-            low = tl.load(LOW + s)
-            high = tl.load(HIGH + s)
-            code = tl.load(CODE + s)
-            pos = tl.load(POS + s)
-            end = tl.load(END + s)
-            trail = tl.load(TRAIL + s)
-            err = tl.load(ERR + s)
-            width = high - low + 1
-            lower = (a.to(tl.float64) / 1073741824.0 * width.to(tl.float64)).to(tl.int64)
-            upper = (b.to(tl.float64) / 1073741824.0 * width.to(tl.float64)).to(tl.int64)
-            cp = code - low
-            bad = (a < 0) | (a >= b) | (b > 1073741824) | (lower >= upper) | (upper > width) | (cp < lower) | (cp >= upper)
-            err = err | bad.to(tl.int32)
-            old = low
-            low = tl.where(bad, low, old + lower)
-            high = tl.where(bad, high, old + upper - 1)
-            low, high, code, pos, trail, err = _normalize(BITS, low, high, code, pos, end, trail, err)
-            tl.store(LOW + s, low)
-            tl.store(HIGH + s, high)
-            tl.store(CODE + s, code)
-            tl.store(POS + s, pos)
-            tl.store(TRAIL + s, trail)
-            tl.store(ERR + s, err)
-            tl.store(N + s, tl.load(N + s) + 1)
+            _narrow_at(tl.load(S + r), tl.load(LO + r).to(tl.int64), tl.load(HI + r).to(tl.int64), BITS, POS, END, TRAIL, LOW,
+                       HIGH, CODE, N, ERR)
+
+    @triton.jit
+    def _narrow_at(s, a, b, BITS, POS, END, TRAIL, LOW, HIGH, CODE, N, ERR):
+        """Stream s takes [a, b) (int64): _narrow's body, also called by the fused gated step (ilogs/gate_fused.py)."""
+        low = tl.load(LOW + s)
+        high = tl.load(HIGH + s)
+        code = tl.load(CODE + s)
+        pos = tl.load(POS + s)
+        end = tl.load(END + s)
+        trail = tl.load(TRAIL + s)
+        err = tl.load(ERR + s)
+        width = high - low + 1
+        lower = (a.to(tl.float64) / 1073741824.0 * width.to(tl.float64)).to(tl.int64)
+        upper = (b.to(tl.float64) / 1073741824.0 * width.to(tl.float64)).to(tl.int64)
+        cp = code - low
+        bad = (a < 0) | (a >= b) | (b > 1073741824) | (lower >= upper) | (upper > width) | (cp < lower) | (cp >= upper)
+        err = err | bad.to(tl.int32)
+        old = low
+        low = tl.where(bad, low, old + lower)
+        high = tl.where(bad, high, old + upper - 1)
+        low, high, code, pos, trail, err = _normalize(BITS, low, high, code, pos, end, trail, err)
+        tl.store(LOW + s, low)
+        tl.store(HIGH + s, high)
+        tl.store(CODE + s, code)
+        tl.store(POS + s, pos)
+        tl.store(TRAIL + s, trail)
+        tl.store(ERR + s, err)
+        tl.store(N + s, tl.load(N + s) + 1)
 
 
 def _start(data, padding):

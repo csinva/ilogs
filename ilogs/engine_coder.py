@@ -747,6 +747,10 @@ class EngineCoder(vc.VllmCoder):
                 hit = ok & mk
                 mkp.index_add_(0, torch.where(hit, sc, torch.full_like(sc, mkp.numel() - 1)), hit.long())
 
+        if os.environ.get("ILOGS_FUSE_GATE", "1") == "1":  # the same step with its small torch ops in Triton kernels (ilogs/gate_fused.py); 0: torch
+            from . import gate_fused
+            step = gate_fused.make_step(self, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal, cnt, mkt, maxp, vc)
+
         if not self.graphs:
             self._graphs[key] = dict(step=step, row_slot=row_slot, tiles=tiles, lg=lg)
             return self._graphs[key]

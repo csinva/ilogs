@@ -1,0 +1,15 @@
+{
+ "version": "ilogs-gpu-v17.4-s4k",
+ "set": "rate_pairlogs",
+ "mb": 4.0,
+ "every": 37,
+ "replays": 3760,
+ "checks": 101,
+ "roundtrip": true,
+ "nondeterministic_in_torch_step": {},
+ "differs_fused_vs_torch": {},
+ "bad": [],
+ "unexplained": [],
+ "unzip_s": 23.3,
+ "cpu_draft_env": null
+}

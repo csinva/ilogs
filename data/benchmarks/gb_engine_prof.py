@@ -61,4 +61,4 @@ for k, v in res["unzip"]["top"][:12]:
 for k, v in res["zip"]["top"][:12]:
     print("  Z", v, k)
 out = ROOT / "data/benchmarks/results/v15_gb"
-json.dump(res, open(out / f"prof_{ver}_{gset}_{arm.replace('/', '-')}.json", "w"), indent=1)
+json.dump(res, open(out / f"prof_{ver}_{gset}_{arm.replace('/', '-')}{os.environ.get('PROF_TAG', '')}.json", "w"), indent=1)  # PROF_TAG: an A/B arm
