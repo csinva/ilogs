@@ -21,7 +21,7 @@ H100 at ratio 11.77 (<a href="01_runs.html#fig-2a">report 01 Fig. 2a</a>; Table 
 zip than v16.3 (4.6 h, 55 min, 14.78) for -20% ratio, and bit-exact on a MacBook. The goal (user, 2026-12-10) is 20-30 min unzip per GB;
 the remaining levers and their state are in <a href="#tab-0-plan">Table 0b</a>, with every lever measured against a reference in the same job. <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
 how to run, the MacBook. Secs. 1-3 hold the tables behind <a href="01_runs.html">report 01</a>&rsquo;s figures; Sec. H the
-history of versions v2 to v16. Generated 2026-12-11 15:02 ET.</p>
+history of versions v2 to v16. Generated 2026-12-11 15:27 ET.</p>
 <ul class=lead>
 <li><b>Layout:</b> <a href="#sec-0">Sec. 0</a> handoff and plan; <a href="#sec-1">Sec. 1</a> long-context results
 (<a href="#tab-1">Table 1</a> on 1 MB inputs, <a href="#tab-1-gb">Table 1b</a> GB archives, <a href="#tab-1c">Table 1c</a> speed levers,
@@ -35,7 +35,7 @@ history of versions v2 to v16. Generated 2026-12-11 15:02 ET.</p>
 <p>Everything another agent needs to continue. The rules of the repository are in <code>AGENTS.md</code> (read it first);
 the points below are the ones that matter day to day.</p>
 
-<h3 id=sec-0-1>0.1 State (2026-12-11, 12:00 ET)</h3>
+<h3 id=sec-0-1>0.1 State (2026-12-11, 10:00 ET)</h3>
 <ul>
 <li><b>The goal (user, 2026-12-10; restated 23:00 ET):</b> <b>20-30 min unzip per GB</b> in <a href="01_runs.html#fig-2a">Fig. 2a</a>
 (one H100), losing as little ratio as possible. Speed-only levers: anything slower is dropped. Every change is measured in a GB
@@ -49,7 +49,7 @@ OpenCode, Claude Code and Codex weighted 1/4): <b>11.37, 20 min zip, 31 min unzi
 Archive: hoist, typed-field side streams, GB copies of 48+ / 128+ tokens, token pairs (4,096-event segments), packed vocabulary, per-archive
 norm gains. Coder: about 2,007 slots (KV 35 GB), speculation gating (depth 7) with GPU and CPU drafts, fused gated step. Since 2026-12-10 23:00
 ET (v17.4-s4k, Table 1d 41 min): unzip -25%, zip -11%, ratio -5% on Table 1d (<a href="#tab-0-ladder">Table 0</a>).</li>
-<li><b>Running now (12:00 ET):</b> v18 segment sweep (row 19; 2K and 4K done, 8K-32K queued, jobs 2674916-18); copy thresholds 32/96 and
+<li><b>Running now (10:00 ET):</b> v18 segment sweep (row 19; 2K and 4K done, 8K-32K queued, jobs 2674916-18); copy thresholds 32/96 and
 24/64 on v17.6 (row 15, job 2674902; PairLogs so far: unzip 102 to 99 s at 32/96 with ratio +0.1%, to 95 s at 24/64 with ratio -0.4%);
 pair thinning (row 18, job 2674907); in-graph GEMM epilogue fusion (row 12, jobs 2674951-52: profile step 17.9 to about 16 ms).</li>
 <li><b>New fastest (2026-12-11 10:00 ET): v17.6-s4k</b> = v17.5f-s4k on the v26s10 pair model (finetune pair_v26p4096: +1.86 / +1.24 / +1.67 / +0.46%
@@ -132,7 +132,7 @@ width reduction (h768: +21% / +10% bits).</li>
 </ul>
 
 <h3 id=sec-0-2>0.2 Plan to 20-30 min unzip per GB</h3>
-<p><b>Arithmetic (2026-12-11 12:00 ET).</b> v17.6-s4k unzips 1 GB in 30.5 min (Fig. 2a), at the top of the target range. Zero ratio
+<p><b>Arithmetic (2026-12-11 10:00 ET).</b> v17.6-s4k unzips 1 GB in 30.5 min (Fig. 2a), at the top of the target range. Zero ratio
 cost left: in-graph GEMM rate (row 12, profile -10% per step, so about 27-28 min), pair thinning on enwik8 (row 18, up to the 17% step
 cost pairs add there). Small ratio cost: copies at 24/64 (row 15, -7% PairLogs unzip for -0.4% ratio so far), together about 25-26 min.
 Larger ratio cost: 2K segments (row 19: -4.6% unzip for -3.5% ratio, a poor trade), 13 layers (row 13, est. +2.3 to +3.4% bits for -10%
@@ -140,7 +140,7 @@ per step). Longer segments (8K-32K, row 19) go the other way: better ratio for a
 20 min needs all of the zero-cost levers plus the 13-layer heal.</p>
 <style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){text-align:left} #tab-0-ladder td:nth-child(n+3){white-space:nowrap}</style>
 <table id=tab-0-plan><caption><b>Table 0b.</b> Levers toward 20-30 min, with owner, state and expected effect on unzip per GB (estimated from the profile unless a job is named).</caption>
-<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-11 12:00 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
+<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-11 10:00 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
 <tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k gave v17.0-l14; v20l14 (14 layers from l14a, 8K windows, static n, block d; +3.1 to +3.3% agent bits vs v18wd_long) gave v17.1 (<a href="#tab-0-ladder">Table 0</a>)</td><td>finetune</td><td>done: v17.1-s4k 1.10 h / 25.7 min at 10.99 (jobs 2669980-81); v21l12 (12 layers) measured as v17.2-s4k: about +9% steady unzip for -3% enwik8 ratio vs v17.1; superseded by the windowed line (v17.3, v17.4)</td><td>-</td><td>layer cuts now probed on the windowed model (row 13)</td></tr>
 <tr><td>2</td><td><b>Shorter segments</b> (4K, 2K)</td><td>main</td><td>measured for every model (<a href="#tab-0-ladder">Table 0</a>)</td><td>8K to 4K: unzip -17 to -18%, ratio -4.5%</td><td>4K is the default segment of the fast line</td></tr>
 <tr><td>3</td><td><b>Speculation gating</b> (<code>gate_k</code>): a global budget of R + K verified rows per step, given to the drafts with the highest calibrated P(accept)</td><td>main</td><td>done: steady unzip +6.5% at 8K, +9% at 4K (jobs 2669813, 2669892); same archive</td><td>-</td><td>on in every fast version (suffix -g)</td></tr>
@@ -189,7 +189,7 @@ c48 = GB copies of 48+ far / 128+ near tokens instead of 64 / 192.</caption>
 <thead><tr><th>job</th><th>set</th><th>arm</th><th>n</th><th>ref zip / unzip s</th><th>zip</th><th>unzip</th><th>ratio</th><th>round trip</th></tr></thead>
 <tbody><tr><td>2673143</td><td>PairLogs</td><td>auto</td><td>2</td><td>79 / 152</td><td><span class="dd pos">-11.9%</span></td><td><span class="dd pos">-13.0%</span></td><td><span class="dd neg">-0.14%</span></td><td>exact</td></tr><tr><td>2673143</td><td>held-out agent</td><td>auto</td><td>2</td><td>17 / 34</td><td><span class="dd neg">+5.7%</span></td><td><span class="dd pos">-1.1%</span></td><td><span class="dd pos">+0.11%</span></td><td>exact</td></tr><tr><td>2673143</td><td>held-out syslog</td><td>auto</td><td>2</td><td>48 / 89</td><td><span class="dd pos">-44.0%</span></td><td><span class="dd pos">-51.3%</span></td><td><span class="dd pos">+8.37%</span></td><td>exact</td></tr><tr><td>2673143</td><td>enwik8</td><td>auto</td><td>2</td><td>80 / 192</td><td><span class="dd neg">+6.0%</span></td><td><span class="dd neg">+0.2%</span></td><td><span class="dd neg">-0.01%</span></td><td>exact</td></tr><tr><td>2673040</td><td>PairLogs</td><td>ts</td><td>2</td><td>82 / 152</td><td><span class="dd pos">-6.5%</span></td><td><span class="dd pos">-7.8%</span></td><td><span class="dd neg">-0.16%</span></td><td>exact</td></tr><tr><td>2673040</td><td>PairLogs</td><td>tshex</td><td>2</td><td>82 / 152</td><td><span class="dd pos">-4.9%</span></td><td><span class="dd pos">-8.5%</span></td><td><span class="dd neg">-0.10%</span></td><td>exact</td></tr><tr><td>2673040</td><td>PairLogs</td><td>c48</td><td>2</td><td>82 / 152</td><td><span class="dd pos">-2.5%</span></td><td><span class="dd pos">-2.2%</span></td><td><span class="dd pos">+0.66%</span></td><td>exact</td></tr><tr><td>2673040</td><td>held-out syslog</td><td>ts</td><td>2</td><td>50 / 89</td><td><span class="dd pos">-13.9%</span></td><td><span class="dd pos">-19.0%</span></td><td><span class="dd pos">+4.39%</span></td><td>exact</td></tr><tr><td>2673040</td><td>held-out syslog</td><td>tshex</td><td>2</td><td>50 / 89</td><td><span class="dd pos">-42.5%</span></td><td><span class="dd pos">-50.3%</span></td><td><span class="dd pos">+8.37%</span></td><td>exact</td></tr><tr><td>2673040</td><td>held-out syslog</td><td>c48</td><td>2</td><td>50 / 89</td><td><span class="dd pos">-9.3%</span></td><td><span class="dd pos">-7.7%</span></td><td><span class="dd pos">+0.05%</span></td><td>exact</td></tr><tr><td>2673040</td><td>enwik8</td><td>ts</td><td>1</td><td>83 / 193</td><td><span class="dd neg">+2.4%</span></td><td><span class="dd pos">-0.4%</span></td><td><span class="dd neg">-0.15%</span></td><td>exact</td></tr><tr><td>2673040</td><td>enwik8</td><td>tshex</td><td>1</td><td>83 / 193</td><td><span class="dd neg">+4.9%</span></td><td><span class="dd pos">-0.3%</span></td><td><span class="dd neg">-0.16%</span></td><td>exact</td></tr></tbody></table>
 </details>
-<p><b>Order of work for ilogs-main (2026-12-11 12:00 ET):</b> (a) read the copy-threshold (row 15), thinning (row 18) and GEMM
+<p><b>Order of work for ilogs-main (2026-12-11 10:00 ET):</b> (a) read the copy-threshold (row 15), thinning (row 18) and GEMM
 (row 12) A/Bs and cut v17.7-s4k = v17.6 + whichever pay (fold them into v18 and rerun its curve); (b) finish the v18 segment curve
 (row 19) and put it in Fig. 2a; (c) Mac exactness check of v17.7; (d) then the 13-layer heal on the pair model (row 13, finetune) as
 the next step toward 20-25 min; (e) zip: gains tuning is 8-27% slower on the 64-token windows (float attention path), fix it. Each
@@ -259,7 +259,7 @@ heads training).</li>
 </ul>
 </details>
 <!-- r01-ideas:end -->
-<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2674918</td><td>il01-v18-s32768</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674916</td><td>il01-v18-s8192</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674917</td><td>il01-v18-s16384</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674952</td><td>il01b-gemmepi176</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674951</td><td>il01b-gemmepi</td><td>RUNNING</td><td>0:01</td><td>P4</td></tr><tr><td>2674902</td><td>il01b-copythr</td><td>RUNNING</td><td>29:19</td><td>P4</td></tr><tr><td>2674907</td><td>il01b-pairthin</td><td>RUNNING</td><td>29:19</td><td>P4</td></tr></tbody></table>
+<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2674916</td><td>il01-v18-s8192</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674917</td><td>il01-v18-s16384</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674918</td><td>il01-v18-s32768</td><td>PENDING</td><td>0:00</td><td>P4</td></tr><tr><td>2674952</td><td>il01b-gemmepi176</td><td>RUNNING</td><td>21:34</td><td>P4</td></tr><tr><td>2674951</td><td>il01b-gemmepi</td><td>RUNNING</td><td>25:36</td><td>P4</td></tr><tr><td>2674902</td><td>il01b-copythr</td><td>RUNNING</td><td>54:54</td><td>P4</td></tr><tr><td>2674907</td><td>il01b-pairthin</td><td>RUNNING</td><td>54:54</td><td>P4</td></tr></tbody></table>
 
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by

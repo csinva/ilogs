@@ -95,7 +95,7 @@ HANDOFF = f"""
 <p>Everything another agent needs to continue. The rules of the repository are in <code>AGENTS.md</code> (read it first);
 the points below are the ones that matter day to day.</p>
 
-<h3 id=sec-0-1>0.1 State (2026-12-11, 12:00 ET)</h3>
+<h3 id=sec-0-1>0.1 State (2026-12-11, 10:00 ET)</h3>
 <ul>
 <li><b>The goal (user, 2026-12-10; restated 23:00 ET):</b> <b>20-30 min unzip per GB</b> in <a href="01_runs.html#fig-2a">Fig. 2a</a>
 (one H100), losing as little ratio as possible. Speed-only levers: anything slower is dropped. Every change is measured in a GB
@@ -109,7 +109,7 @@ OpenCode, Claude Code and Codex weighted 1/4): <b>11.37, 20 min zip, 31 min unzi
 Archive: hoist, typed-field side streams, GB copies of 48+ / 128+ tokens, token pairs (4,096-event segments), packed vocabulary, per-archive
 norm gains. Coder: about 2,007 slots (KV 35 GB), speculation gating (depth 7) with GPU and CPU drafts, fused gated step. Since 2026-12-10 23:00
 ET (v17.4-s4k, Table 1d 41 min): unzip -25%, zip -11%, ratio -5% on Table 1d (<a href="#tab-0-ladder">Table 0</a>).</li>
-<li><b>Running now (12:00 ET):</b> v18 segment sweep (row 19; 2K and 4K done, 8K-32K queued, jobs 2674916-18); copy thresholds 32/96 and
+<li><b>Running now (10:00 ET):</b> v18 segment sweep (row 19; 2K and 4K done, 8K-32K queued, jobs 2674916-18); copy thresholds 32/96 and
 24/64 on v17.6 (row 15, job 2674902; PairLogs so far: unzip 102 to 99 s at 32/96 with ratio +0.1%, to 95 s at 24/64 with ratio -0.4%);
 pair thinning (row 18, job 2674907); in-graph GEMM epilogue fusion (row 12, jobs 2674951-52: profile step 17.9 to about 16 ms).</li>
 <li><b>New fastest (2026-12-11 10:00 ET): v17.6-s4k</b> = v17.5f-s4k on the v26s10 pair model (finetune pair_v26p4096: +1.86 / +1.24 / +1.67 / +0.46%
@@ -192,7 +192,7 @@ width reduction (h768: +21% / +10% bits).</li>
 </ul>
 
 <h3 id=sec-0-2>0.2 Plan to 20-30 min unzip per GB</h3>
-<p><b>Arithmetic (2026-12-11 12:00 ET).</b> v17.6-s4k unzips 1 GB in 30.5 min (Fig. 2a), at the top of the target range. Zero ratio
+<p><b>Arithmetic (2026-12-11 10:00 ET).</b> v17.6-s4k unzips 1 GB in 30.5 min (Fig. 2a), at the top of the target range. Zero ratio
 cost left: in-graph GEMM rate (row 12, profile -10% per step, so about 27-28 min), pair thinning on enwik8 (row 18, up to the 17% step
 cost pairs add there). Small ratio cost: copies at 24/64 (row 15, -7% PairLogs unzip for -0.4% ratio so far), together about 25-26 min.
 Larger ratio cost: 2K segments (row 19: -4.6% unzip for -3.5% ratio, a poor trade), 13 layers (row 13, est. +2.3 to +3.4% bits for -10%
@@ -200,7 +200,7 @@ per step). Longer segments (8K-32K, row 19) go the other way: better ratio for a
 20 min needs all of the zero-cost levers plus the 13-layer heal.</p>
 <style>#tab-0-plan td,#tab-0-plan th,#tab-0-ladder td:nth-child(2),#tab-0-ladder th:nth-child(2){{text-align:left}} #tab-0-ladder td:nth-child(n+3){{white-space:nowrap}}</style>
 <table id=tab-0-plan><caption><b>Table 0b.</b> Levers toward 20-30 min, with owner, state and expected effect on unzip per GB (estimated from the profile unless a job is named).</caption>
-<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-11 12:00 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
+<thead><tr><th>#</th><th>lever</th><th>owner</th><th>state (2026-12-11 10:00 ET)</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
 <tr><td>1</td><td><b>Fewer layers</b>: v19l14_8k gave v17.0-l14; v20l14 (14 layers from l14a, 8K windows, static n, block d; +3.1 to +3.3% agent bits vs v18wd_long) gave v17.1 (<a href="#tab-0-ladder">Table 0</a>)</td><td>finetune</td><td>done: v17.1-s4k 1.10 h / 25.7 min at 10.99 (jobs 2669980-81); v21l12 (12 layers) measured as v17.2-s4k: about +9% steady unzip for -3% enwik8 ratio vs v17.1; superseded by the windowed line (v17.3, v17.4)</td><td>-</td><td>layer cuts now probed on the windowed model (row 13)</td></tr>
 <tr><td>2</td><td><b>Shorter segments</b> (4K, 2K)</td><td>main</td><td>measured for every model (<a href="#tab-0-ladder">Table 0</a>)</td><td>8K to 4K: unzip -17 to -18%, ratio -4.5%</td><td>4K is the default segment of the fast line</td></tr>
 <tr><td>3</td><td><b>Speculation gating</b> (<code>gate_k</code>): a global budget of R + K verified rows per step, given to the drafts with the highest calibrated P(accept)</td><td>main</td><td>done: steady unzip +6.5% at 8K, +9% at 4K (jobs 2669813, 2669892); same archive</td><td>-</td><td>on in every fast version (suffix -g)</td></tr>
@@ -227,7 +227,7 @@ per step). Longer segments (8K-32K, row 19) go the other way: better ratio for a
 <tr><td>-</td><td><b>K4 keys on the windowed global layers</b> (stored 3, 10 of v24w at 2,048: 4-bit keys in the ring caches, <code>k4=[3, 10]</code> or int meta <code>k4_layers</code>; derived at load, unhealed)</td><td>main</td><td>exact (<code>data/benchmarks/k4_ring_check.py</code>: 96 / 2,560 / 8,192 tokens, ring wraps in prefill and decode; jobs 2672584, 2672622); slots 2,019 to 2,244 (+11%)</td><td>unhealed: steady unzip -6.0% PairLogs, -6.5% enwik8, zip +5.5%, ratio -0.23% / -0.12% (ABAB, job 2672622); healed v25k4 (int meta k4_layers): steady unzip -7.2% on both, zip +6%, ratio -0.01% / -0.02%, all round trips exact (job 2672797)</td><td>dropped: the K4 unpack costs more than the K bytes saved (attention kernel of one ring layer 5.5 vs 4.9 ms; the int32 score scratch is as large as K8, so K4 cuts only 15% of its traffic; <code>k4_attn_bench.py</code>)</td></tr>
 </tbody></table>
 {fields_note()}
-<p><b>Order of work for ilogs-main (2026-12-11 12:00 ET):</b> (a) read the copy-threshold (row 15), thinning (row 18) and GEMM
+<p><b>Order of work for ilogs-main (2026-12-11 10:00 ET):</b> (a) read the copy-threshold (row 15), thinning (row 18) and GEMM
 (row 12) A/Bs and cut v17.7-s4k = v17.6 + whichever pay (fold them into v18 and rerun its curve); (b) finish the v18 segment curve
 (row 19) and put it in Fig. 2a; (c) Mac exactness check of v17.7; (d) then the 13-layer heal on the pair model (row 13, finetune) as
 the next step toward 20-25 min; (e) zip: gains tuning is 8-27% slower on the 64-token windows (float attention path), fix it. Each
