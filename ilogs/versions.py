@@ -659,6 +659,16 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.3c (candidate): v18.2-short-window-model on v27g = pair_v26p4096 with globals 3 at 512 and 10 at 1,024, 5K-step heal
+    # (finetune f04bfe5, int 41b9f947): healed bits +2.20% (agent / syslog / PairLogs mean), +0.51% enwik8; projected +12% / +9% steady
+    "ilogs-gpu-v18.3c-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v27g_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v27g/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     "ilogs-gpu-v18.2-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
                           coder=dict(segment=32768, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
