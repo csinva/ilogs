@@ -2115,7 +2115,7 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.3m-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v17.3-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2202,7 +2202,7 @@ def per_type_block():
     rows += f"<tr class=mean><td>weighted (1/4 each)</td><td>{wr:.2f}</td><td>{fmt(wz)}</td><td>{fmt(wu)}</td><td></td></tr>"
     vtxt = "; ".join(f"{n}: {a / 1e6:.0f} MB predicts {b / 1e6:.0f} MB with zip {z:+.1f}% and unzip {uu:+.1f}% (gain tuning, a fixed cost, took {g1:.0f} s and {g2:.0f} s)"
                      for n, a, b, z, uu, g1, g2 in val)
-    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with mostly 256-token windows, packed vocabulary, 4,096-token segments, '
+    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with every windowed layer at 256 tokens, packed vocabulary, 4,096-token segments, '
             'speculation gating and CPU drafts), per eval type: compression ratio (geometric mean over the type&rsquo;s files) and estimated '
             'zip and unzip time per GB on one H100; the last row weights the four types 1/4 each, the weighting of <a href="#fig-1">Fig. 1</a> '
             'and <a href="#fig-2a">Fig. 2a</a>. Ratios come from inside the two archives of Table 1&rsquo;s files (enwik8; the six PairLogsLong '
