@@ -1232,6 +1232,7 @@ def html_esc(t):
     return str(t).replace("&", "&amp;").replace("<", "&lt;")
 
 
+MACH = Path("data/benchmarks/results/mac/mac_per_gb_h100eval.json")  # Mac decodes of the H100 bench sets (copy of xplat/results)
 MACGB = Path("data/benchmarks/results/mac/mac_per_gb_runs.json")  # measured per-GB Mac runs (copy of xplat/results/mac_per_gb_*.json)
 
 
@@ -1251,19 +1252,41 @@ def fig_mac_gb():
                f"({r['steady_tok_s']:,.0f} tokens/s steady, {r.get('slots')} slots, draft depth {r.get('spec')}; measured on 64 MB, exact)")
         pts.append(dict(label=f"{name}, {r['hours_per_gb']:.1f} h", x=r["hours_per_gb"] * 3600, y=r["ratio"], color=C3.get(r["version"], "#666"), tip=tip,
                         marker="star" if arc else None))
+    # v17.0 on: the Mac decodes of the H100 bench archives (rate_pairlogs_64, rate_enwik8_64; xplat/results/mac_per_gb_h100eval.json),
+    # one star per version weighted as Fig. 2a (geometric ratio and hours per GB: enwik8 1/4, PairLogs 3/4)
+    hpts = []
+    if MACH.exists():
+        by = {}
+        for r in json.load(open(MACH))["runs"]:
+            if r.get("hours_per_gb") and (r.get("exact") or r.get("exact_but_old_tokenizer")):
+                by.setdefault(r["version"], {})["enwik8" if "enwik8" in r["set"] else "pairlogs"] = r
+        for v, d in by.items():
+            if len(d) < 2:
+                continue
+            e, p_ = d["enwik8"], d["pairlogs"]
+            ratio = math.exp(0.25 * math.log(e["ratio"]) + 0.75 * math.log(p_["ratio"]))
+            h = 0.25 * e["hours_per_gb"] + 0.75 * p_["hours_per_gb"]
+            nm = v.split(" (")[0].replace("ilogs-gpu-", "")
+            tip = (f"{v}: ratio {ratio:.2f} (enwik8 {e['ratio']:.2f}, PairLogs {p_['ratio']:.2f}; raw 64 MB archives), Mac unzip {h:.1f} h per GB "
+                   f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; exact)")
+            hpts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star"))
     if not pts:
         return ""
     # label only the Pareto front (no other exact point both faster and higher in ratio); the rest are hover-only
-    for p in pts:
-        if any(q["x"] < p["x"] and q["y"] >= p["y"] - 0.05 for q in pts):
-            p["label"] = None
-    panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
+    for P_ in (pts, hpts):
+        for p in P_:
+            if any(q["x"] < p["x"] and q["y"] >= p["y"] - 0.05 for q in P_):
+                p["label"] = None
+    panel = scatter(pts, "AgentTrove 64 MB (v14.1-v17.1)", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
+    if hpts:
+        panel = ("<div class=two><div>" + panel + "</div><div>" + scatter(hpts, "H100 bench sets, 1/4 enwik8 + 3/4 PairLogs (v16.8 on)",
+                 "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt) + "</div></div>")
     return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
             'Metal integer decoder of report 03) decoding the H100&rsquo;s archives bit for bit; dots: per-input containers, stars: GB '
             'archives. Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>). Mac times are &plusmn;10%: the laptop drifts 10-15% over hours (a '
             '25K-step rerun reversed the GB vs per-input gap), so differences under ~10% between these points are not significant; '
             'later Mac comparisons use interleaved ABBA runs. Labelled: points that no other point beats on both axes (hover the rest).</figcaption><div class=sub>Measured on the first 1 MB of '
-            'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text, and it compresses better than PairLogs, so these per-GB times are lower than they would be on Fig. 2a&rsquo;s text; a redo on the H100&rsquo;s 64 MB PairLogs and enwik8 sets is under way). From 2026-12-11 the Mac is an exactness check of each new Pareto-optimal version, not tuned for speed. Time per GB = residual tokens per input byte &times; '
+            'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text, and it compresses better than PairLogs; left panel). Right panel: from 2026-12-10 the Mac decodes the H100&rsquo;s own 64 MB archives of rate_pairlogs and rate_enwik8 (one purple star per version: geometric ratio and hours per GB weighted 1/4 enwik8, 3/4 PairLogs as <a href="#fig-2a">Fig. 2a</a>; ratio of the raw 64 MB archives, so not on Table 1&rsquo;s scale; data/benchmarks/results/mac/mac_per_gb_h100eval.json, copied from xplat/results). From 2026-12-11 the Mac is an exactness check of each new Pareto-optimal version, not tuned for speed. Time per GB = residual tokens per input byte &times; '
             '10<sup>9</sup> / the steady decode rate (every slot busy) + one drain, model load, self-check and first step + expand, '
             'detokenize and check scaled per byte (xplat/mac_per_gb.py; data/benchmarks/results/mac/mac_per_gb_runs.json). '
             'Ratio: the archive&rsquo;s. Hover a point for its rate.</div>' + panel + "</figure>\n")
