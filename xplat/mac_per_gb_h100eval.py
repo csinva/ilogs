@@ -24,6 +24,7 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.4-s4k (v24w, packed)", "ilogs-gpu-v17.4-s4k", 4096, "v24w_s4k", 384),
     ("ilogs-gpu-v17.3m-s4k (v23w_mix, packed)", "ilogs-gpu-v17.3m-s4k", 4096, "v23w_mix_s4k", 384),
     ("ilogs-gpu-v17.3-s4k (v23w_256, packed)", "ilogs-gpu-v17.3-s4k", 4096, "v23w_256_s4k", 384),
+    ("ilogs-gpu-v17.5-s4k (v26s10, packed)", "ilogs-gpu-v17.5-s4k", 4096, "v26s10_s4k", 384),
 ]
 
 
