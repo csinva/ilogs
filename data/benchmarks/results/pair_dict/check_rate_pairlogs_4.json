@@ -1,0 +1,64 @@
+{
+ "set": "rate_pairlogs",
+ "mb": 4.0,
+ "inputs": 40,
+ "tokens": 1360042,
+ "residual": 1048855,
+ "markers": 1291,
+ "arms": {
+  "shared4096/tokens": {
+   "segments": 278,
+   "max_positions": 3716,
+   "events": 803614,
+   "saved_pct": 23.38,
+   "record_bytes": 1283,
+   "zip_side_s": 0.09,
+   "ok": true
+  },
+  "shared4096/events": {
+   "segments": 216,
+   "max_positions": 4096,
+   "events": 803580,
+   "saved_pct": 23.39,
+   "record_bytes": 1283,
+   "zip_side_s": 0.07,
+   "ok": true
+  },
+  "shared16384/tokens": {
+   "segments": 278,
+   "max_positions": 3578,
+   "events": 756763,
+   "saved_pct": 27.85,
+   "record_bytes": 1320,
+   "zip_side_s": 0.06,
+   "ok": true
+  },
+  "shared16384/events": {
+   "segments": 205,
+   "max_positions": 4096,
+   "events": 756722,
+   "saved_pct": 27.85,
+   "record_bytes": 1318,
+   "zip_side_s": 0.05,
+   "ok": true
+  },
+  "archive4096/tokens": {
+   "segments": 278,
+   "max_positions": 3389,
+   "events": 678689,
+   "saved_pct": 35.29,
+   "record_bytes": 14946,
+   "zip_side_s": 0.08,
+   "ok": true
+  },
+  "archive4096/events": {
+   "segments": 185,
+   "max_positions": 4096,
+   "events": 678646,
+   "saved_pct": 35.3,
+   "record_bytes": 14931,
+   "zip_side_s": 0.08,
+   "ok": true
+  }
+ }
+}

@@ -191,7 +191,12 @@ GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep t
 
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
-                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False):
+                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None):
+    """pairs (ilogs/pairs.py; header flag 64): token-pair packing of the residual, dict(dict="archive" | "model" | path of a
+    shared pairs.npy, n=4096, seg="tokens" | "events", rule="file" | "a" | "mean"); needs the packed vocabulary (vpack).
+    fields (ilogs/gb_fields.py; header flag 128): kinds of typed fields ("ts", "hex") moved from the hoisted texts into side
+    streams before tokenization."""
+    fside = [b""]
     st = {}
     t = time.time()
     gd, gb = None, b""
@@ -204,6 +209,10 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
             texts, flags = [o for o, _ in hs], [f for _, f in hs]
         pst["hoist_s"] = time.time() - t; t = time.time()
+        if fields:  # typed fields -> placeholders + side streams (after hoist: hoisted JSON stays valid)
+            from . import gb_fields
+            texts, fside[0] = gb_fields.extract(texts, tuple(fields))
+            pst["fields_s"] = time.time() - t; pst["fields_bytes"] = len(fside[0]); t = time.time()
         ids = coder.encode_texts(texts)
         pst["tokenize_s"] = time.time() - t; t = time.time()
         counts = np.array([len(x) for x in ids], dtype=np.int64)
@@ -247,7 +256,20 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         keep = np.ones(len(G), dtype=bool)
         for i, j, L in copies.tolist():
             keep[i:i + L] = False
-    res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]].tolist() for k in range(len(counts))]
+    mk = markers(keep, offs) if marker is not None else None
+    pr, prec, pst_ = None, b"", {}
+    if pairs:  # token pairs: residual -> events (markers and token-mode segment cuts move to event coordinates)
+        from . import pairs as P
+        if not (vpack and vmask and hasattr(coder.eng, "set_pack")):
+            raise ValueError("pair packing needs the packed vocabulary")
+        resn = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]] for k in range(len(counts))]
+        evs, mk, ecuts, pr, prule, prec, pst_ = P.zip_side(coder, pairs, resn, mk, [len(r) for r in resn])
+        st.update(pst_, pair_s=round(time.time() - t, 2))
+        P.set_engine(coder.eng, pr, prule, getattr(coder, "int_model", None))
+        res = [e.tolist() for e in evs]
+        Ev = np.concatenate(evs) if len(evs) else np.zeros(0, np.int64)
+    else:
+        res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]].tolist() for k in range(len(counts))]
     cb = dedup_mod.encode_copies_cols(copies)
     st["copies_s"] = time.time() - t
     present = None
@@ -255,13 +277,15 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     vfrac = VMASK_MAX_FRAC if vmask_max_frac is None else vmask_max_frac
     if vmask and hasattr(coder.eng, "head_logits") and len(G) >= vmin:
         present = np.zeros(coder.eng.V, dtype=bool)
-        present[G[keep]] = True
+        present[G[keep] if pr is None else Ev] = True
     pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap
     # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
     if present is not None and not pack and present.sum() > vfrac * len(present):
         present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
+    if pr is not None and not pack:
+        P.set_engine(coder.eng, None, None)
+        raise ValueError("pair packing needs the packed vocabulary (archive too small for the vocabulary record?)")
     mb, vfl = _vocab_enc(present) if present is not None else (b"", 0)
-    mk = markers(keep, offs) if marker is not None else None
     saved = coder.dedup
     coder.dedup = 0
     try:
@@ -270,15 +294,18 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
         coder._hflags = flags
         coder.marker, coder._mk = marker, mk
+        coder._cuts = ecuts if pr is not None else None  # pairs, seg "tokens": the segments of today's token cuts
         bodies = coder.compress_tokens_many(res)
     finally:
         coder.dedup = saved
-        coder.marker, coder._mk = None, None
+        coder.marker, coder._mk, coder._cuts = None, None, None
         _set_mask(coder, None)
         _set_gains(coder.eng, gd, -1)
+        if pr is not None:
+            P.set_engine(coder.eng, None, None)
     st.update(coder.stats)
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl | 64 * int(pr is not None) | 128 * int(bool(fside[0]))]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + (_varint(len(prec)) + prec if pr is not None else b"") + (_varint(len(fside[0])) + fside[0] if fside[0] else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
     body_bytes = []
     for n, b in zip(counts.tolist(), bodies):
@@ -300,13 +327,13 @@ def decompress_archive(coder, blob):
     pos = 13
     present, marker = None, None
     fl = blob[pos]; pos += 1
-    if fl & ~63:
+    if fl & ~255:
         raise ValueError(f"unknown GB archive flags {fl}")
     if fl & 8 and not fl & 1:
         raise ValueError("packed vocabulary without a bitmap")
     if fl & 1:
         L, pos = _read_varint(blob, pos)
-        present = _vocab_dec(bytes(blob[pos:pos + L]), fl, coder.eng.V)
+        mblob = bytes(blob[pos:pos + L])  # decoded below, once the pair record has set the vocabulary size
         pos += L
     if fl & 2:  # splice marker id
         marker, pos = _read_varint(blob, pos)
@@ -316,6 +343,16 @@ def decompress_archive(coder, blob):
         L, pos = _read_varint(blob, pos)
         gd = {n: v for n, v in AG.deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
         pos += L
+    pr = None
+    if fl & 64:  # token pairs (ilogs/pairs.py)
+        from . import pairs as P
+        L, pos = _read_varint(blob, pos)
+        pr, pseg, prule, mkp = P.decode_record(bytes(blob[pos:pos + L]))
+        pos += L
+    fside = None
+    if fl & 128:  # typed-field side streams (ilogs/gb_fields.py)
+        L, pos = _read_varint(blob, pos)
+        fside = bytes(blob[pos:pos + L]); pos += L
     m_far, pos = _read_varint(blob, pos)
     m_near, pos = _read_varint(blob, pos)
     n, pos = _read_varint(blob, pos)
@@ -333,6 +370,12 @@ def decompress_archive(coder, blob):
     dedup_mod.check_copies(copies, total)
     offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
     mk = markers(_keep_from(copies, total), offs) if marker is not None else None
+    if pr is not None:
+        P.set_engine(coder.eng, pr, prule, getattr(coder, "int_model", None))
+        if mk is not None:
+            mk = P.unzip_mk(mk, mkp)
+    if fl & 1:
+        present = _vocab_dec(mblob, fl, coder.eng.V)
     saved = coder.dedup
     coder.dedup = 0
     try:
@@ -346,14 +389,21 @@ def decompress_archive(coder, blob):
         coder.marker, coder._mk = None, None
         _set_mask(coder, None)
         _set_gains(coder.eng, gd, -1)
+        if pr is not None:
+            P.set_engine(coder.eng, None, None)
+    if pr is not None:  # events -> residual tokens, before the copies are spliced in
+        res = [P.expand(r, pr) for r in res]
     flags = coder._hflags_dec if coder.hoist else None
-    R = np.fromiter((v for r in res for v in r), dtype=np.int32, count=sum(map(len, res)))
+    R = np.concatenate([np.asarray(r, dtype=np.int32) for r in res]) if res else np.zeros(0, np.int32)
     G = expand(R, copies, total)
     offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
     toks = [G[offs[k]:offs[k + 1]].tolist() for k in range(n)]
     fast = getattr(coder.tok, "_tokenizer", None)
     out = fast.decode_batch(toks, skip_special_tokens=False) if fast is not None and not getattr(coder.tok, "clean_up_tokenization_spaces", False) \
         else [coder.tok.decode(t, clean_up_tokenization_spaces=False) for t in toks]
+    if fside is not None:  # fields back in before unhoist (extraction ran on the hoisted texts)
+        from . import gb_fields
+        out = gb_fields.restore(out, fside)
     if flags is not None:
         out = [hoist_mod.unhoist(x) if f else x for x, f in zip(out, flags)]
     return out

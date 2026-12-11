@@ -271,6 +271,8 @@ class EngineCoder(vc.VllmCoder):
         if self._mk is not None:  # segments hold at most `segment` positions, markers included
             assert not self.n3
             cuts = [self._mk_cuts(len(t), np.asarray(m, dtype=np.int64)) for t, m in zip(token_lists, self._mk)]
+        if getattr(self, "_cuts", None) is not None:  # token pairs, seg "tokens" (ilogs/pairs.py): the archive's own event cuts
+            cuts = self._cuts
         uniform = self.frame2 and cuts is None
         if self.frame2:
             heads = [h + (_varint(len(t) + 1) if uniform else b"\x00") for h, t in zip(heads, token_lists)]

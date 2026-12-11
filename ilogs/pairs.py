@@ -1,0 +1,353 @@
+"""Token-pair packing for the GB archive (report 01c Sec. 2; report 01b Table 0b): one model step per common adjacent pair.
+
+Ids. A pair of rank r in the archive's dictionary is the event id BASE + r (BASE = 151936, one past Qwen3's embedding rows).
+Ids >= SPECIAL (Qwen3's added tokens, the splice marker 151669) are never packed.
+
+Packing rule (canonical; the same as data/benchmarks/pair_dict.py and training): scan a region left to right; at position i,
+if (t[i], t[i + 1]) is in the dictionary emit BASE + rank and skip two, else emit t[i]. Regions: a pair never crosses
+  - an input's end,
+  - a splice marker (the marker sits before the first residual token after a hole, so the pair (h - 1, h) is not formed),
+  - a segment cut when segments count original tokens (seg "tokens": today's cuts, <= `segment` tokens + markers, then
+    packed inside each segment). With seg "events" an input is packed whole and the coder cuts the event stream into
+    segments of <= `segment` events + markers.
+Greedy left to right on a run of consecutive packable positions s .. e takes s, s + 2, s + 4, .. (vectorized below).
+
+Dictionaries. "shared": a ranked pairs.npy (int32 [N, 2]); the archive names it by sha256 of its first N rows (8 bytes).
+"archive": the top N pairs of this archive's residual stream (counts over the packable positions; ties by key), stored in
+the header (varints, LZMA). "model": the dictionary named by the int file's metadata ("pairs": {"path", "n"}).
+
+Rows of the model. The int file either has trained rows for ids BASE .. BASE + N - 1 (meta "vocab" >= BASE + N: rule
+"file"), or the engine builds them at load from the constituents' rows (ROW_RULES; untrained rows for speed tests):
+  "a"    : embedding row and head row of the pair = constituent a's rows
+  "mean" : embedding row = floor((x0[a] + x0[b]) / 2) (integer, exact), head row = a's
+A compositional trained model adds its own exact integer rule to ROW_RULES and names it in the archive (rule byte).
+
+Header record (GB archive flag 64), after the gains record:
+  byte dict mode (1 shared, 2 archive) | byte seg (0 tokens, 1 events) | byte rule (ROW_RULES index) |
+  shared: 8-byte sha + varint N | archive: varint N + varint len + LZ(varints a, b per pair) |
+  varint len + LZ(varints): per splice marker, the pairs packed between the previous marker of its input (or the input
+  start) and it, so unzip knows each marker's event index before decoding (a GPU-side token counter would make this
+  record unnecessary; see report 01b Table 0b).
+"""
+import glob
+import hashlib
+import os
+
+import numpy as np
+
+BASE, SPECIAL = 151936, 151643
+PAIRS_DIR = os.environ.get("ILOGS_PAIRS_DIR", "/data20/chandan.singh/models/ilogs-pairs")
+RULES = ("file", "a", "mean")  # rule byte = index
+SEGS = ("tokens", "events")
+
+
+def _varint(v):
+    out = bytearray()
+    while True:
+        b, v = v & 0x7F, v >> 7
+        out.append(b | (0x80 if v else 0))
+        if not v:
+            return bytes(out)
+
+
+def _read_varint(data, pos):
+    v = shift = 0
+    while True:
+        b = data[pos]; pos += 1
+        v |= (b & 0x7F) << shift; shift += 7
+        if not b & 0x80:
+            return v, pos
+
+
+def _varints(a):
+    return b"".join(_varint(int(v)) for v in np.asarray(a, dtype=np.int64).tolist())
+
+
+def _read_varints(raw):
+    out, pos = [], 0
+    while pos < len(raw):
+        v, pos = _read_varint(raw, pos); out.append(v)
+    return np.asarray(out, dtype=np.int64)
+
+
+def sha8(pairs):
+    return hashlib.sha256(np.ascontiguousarray(pairs, dtype="<i4").tobytes()).digest()[:8]
+
+
+def load_shared(path, n=None):
+    """a pairs.npy, or a dictionary dir holding one (ilogs/finetune/pairs.PairDict's meta "path")"""
+    if os.path.isdir(path):
+        path = os.path.join(path, "pairs.npy")
+    p = np.load(path).astype(np.int32)
+    return p[:n] if n else p
+
+
+def find_shared(sha, n):
+    """The first n rows of a pairs.npy under PAIRS_DIR whose sha8 is sha (the archive names its shared dictionary so)."""
+    for f in sorted(glob.glob(os.path.join(PAIRS_DIR, "*", "pairs.npy"))):
+        p = np.load(f).astype(np.int32)
+        if len(p) >= n and sha8(p[:n]) == sha:
+            return p[:n]
+    raise ValueError(f"shared pair dictionary {sha.hex()} (N={n}) not found under {PAIRS_DIR}")
+
+
+def _keys(a, b):
+    return (np.asarray(a, dtype=np.int64) << 20) | np.asarray(b, dtype=np.int64)
+
+
+def packable(t, starts):
+    """bool [n - 1]: (t[i], t[i + 1]) may be packed: both ids < SPECIAL and i + 1 does not start a region (starts: sorted
+    positions where a region begins: inputs, markers, token-mode segment cuts)."""
+    n = len(t)
+    ok = (t[:-1] < SPECIAL) & (t[1:] < SPECIAL) if n > 1 else np.zeros(0, dtype=bool)
+    s = np.asarray(starts, dtype=np.int64)
+    s = s[(s >= 1) & (s < n)]
+    ok[s - 1] = False
+    return ok
+
+
+def top_pairs(t, ok, n):
+    """The archive's own dictionary: the n most frequent packable pairs (count desc, then key asc)."""
+    k = _keys(t[:-1][ok], t[1:][ok])
+    u, c = np.unique(k, return_counts=True)
+    o = np.lexsort((u, -c))[:n]
+    return np.stack([u[o] >> 20, u[o] & ((1 << 20) - 1)], 1).astype(np.int32)
+
+
+def pack(t, ok, pairs):
+    """Greedy left-to-right packing of t (int array, all regions concatenated) under the packable mask ok, with pairs
+    (int32 [N, 2], rank order). Returns (events int64, pick bool [n]: token i is the first of a packed pair)."""
+    n = len(t)
+    pick = np.zeros(n, dtype=bool)
+    if n < 2 or not len(pairs):
+        return np.asarray(t, dtype=np.int64), pick
+    pk = _keys(pairs[:, 0], pairs[:, 1])
+    order = np.argsort(pk, kind="stable"); sk = pk[order]
+    q = _keys(t[:-1], t[1:])
+    j = np.searchsorted(sk, q).clip(max=len(sk) - 1)
+    c = ok & (sk[j] == q)
+    rank = order[j]
+    idx = np.arange(n - 1)
+    st = c & ~np.concatenate([[False], c[:-1]])  # run starts
+    rs = np.maximum.accumulate(np.where(st, idx, 0))
+    p = c & (((idx - rs) & 1) == 0)
+    pick[:-1] = p
+    drop = np.zeros(n, dtype=bool); drop[1:] = p
+    ev = np.asarray(t, dtype=np.int64).copy()
+    ev[:-1][p] = BASE + rank[p]
+    return ev[~drop], pick
+
+
+def expand(ev, pairs):
+    """Inverse of pack: events -> tokens."""
+    ev = np.asarray(ev, dtype=np.int64)
+    isp = ev >= BASE
+    if not isp.any():
+        return ev.astype(np.int32)
+    r = ev[isp] - BASE
+    if r.max() >= len(pairs):
+        raise ValueError("pair id outside the dictionary")
+    w = 1 + isp.astype(np.int64)
+    at = np.cumsum(w) - w
+    out = np.empty(int(w.sum()), dtype=np.int32)
+    out[at] = np.where(isp, 0, ev)
+    out[at[isp]] = pairs[r, 0]; out[at[isp] + 1] = pairs[r, 1]
+    return out
+
+
+def to_events(pos, pick):
+    """Token positions that start a region (never the second token of a pair) -> event positions."""
+    cp = np.concatenate([[0], np.cumsum(pick)])
+    return np.asarray(pos, dtype=np.int64) - cp[np.asarray(pos, dtype=np.int64)]
+
+
+# ---------------------------------------------------------------- engine rows
+def _rule_a(eng, pairs, emb, hw, hm):
+    a = torch_long(pairs[:, 0], emb.device)
+    return emb.index_select(0, a), hw.index_select(0, a), hm.index_select(0, a)
+
+
+def _rule_mean(eng, pairs, emb, hw, hm):
+    a, b = torch_long(pairs[:, 0], emb.device), torch_long(pairs[:, 1], emb.device)
+    x = (emb.index_select(0, a).long() + emb.index_select(0, b).long()).div(2, rounding_mode="floor").to(emb.dtype)
+    return x, hw.index_select(0, a), hm.index_select(0, a)
+
+
+ROW_RULES = {"a": _rule_a, "mean": _rule_mean}
+
+
+def torch_long(x, dev):
+    import torch
+    return torch.as_tensor(np.asarray(x, dtype=np.int64), device=dev)
+
+
+def file_pairs(eng):
+    """The dictionary of an int file trained with pair rows (meta "pairs": {"path": dir or pairs.npy, "n", ...}, as
+    ilogs/finetune/pairs.config_meta writes it), else None."""
+    m = (getattr(eng, "meta", None) or {}).get("pairs")
+    if not m:
+        return None
+    return load_shared(m["path"], int(m["n"]))
+
+
+def _file_input_rows(eng, int_path, N):
+    """Trained untied input rows of the pairs, when the int file has them: pair_in.w int8 [N, 1024], pair_in.m int32 [N]
+    (x0 = requant(w * m, -(16 + E)), as every embedding row). None: the input rows are the file's tied rows BASE ...."""
+    if not int_path:
+        return None
+    from safetensors import safe_open
+    with safe_open(int_path, "pt", device="cuda") as f:
+        if "pair_in.w" not in f.keys():
+            return None
+        w, m = f.get_tensor("pair_in.w")[:N], f.get_tensor("pair_in.m")[:N]
+    from .finetune.intv2_ref import FRES, I64, requant as rq_ref
+    from .engine_intv2_fused import SATV
+    import torch
+    sh = torch.tensor(-(FRES + eng.E), device="cuda")  # the engine's emb32 rule (engine_intv3.IntV3Fast)
+    return rq_ref(w.to(I64) * m.to(I64)[:, None], sh).clamp(-SATV, SATV).to(torch.int32)
+
+
+def set_engine(eng, pairs, rule, int_path=None):
+    """Point the int-v3 engine at a pair dictionary (pairs int32 [N, 2]) or back to its own vocabulary (pairs None).
+    rule "file": the file's trained rows (its vocab must cover BASE + N); else ROW_RULES[rule] builds rows BASE .. BASE + N - 1
+    from the constituents (rows between the file's vocabulary and BASE are zero, never present in a packed vocabulary).
+    Call before set_pack / the vocabulary record (both depend on eng.V); captured graphs must be rebuilt after."""
+    import torch
+    if not hasattr(eng, "_pair_base"):
+        eng._pair_base = (eng.V, eng.emb32, eng.hw8, eng.hm32)
+    V0, emb, hw, hm = eng._pair_base
+    if pairs is None:
+        eng.V, eng.emb32, eng.hw8, eng.hm32 = V0, emb, hw, hm
+        return
+    N = len(pairs)
+    if rule == "file":
+        fp = file_pairs(eng)
+        if fp is None or len(fp) < N or not np.array_equal(fp[:N], pairs) or V0 < BASE + N:
+            raise ValueError("the int file has no trained rows for this pair dictionary")
+        eng.V, eng.emb32, eng.hw8, eng.hm32 = V0, emb, hw, hm
+        if getattr(eng, "_pair_in", None) is None:
+            x = _file_input_rows(eng, int_path, len(fp))
+            eng._pair_in = False if x is None else emb.clone().index_copy_(0, torch_long(np.arange(BASE, BASE + len(x)), emb.device), x)
+        if eng._pair_in is not False:
+            eng.emb32 = eng._pair_in
+        return
+    if V0 > BASE:
+        raise ValueError("an int file with pair rows uses rule 'file'")
+    V = BASE + N
+    key = (sha8(pairs), rule)
+    if getattr(eng, "_pair_key", None) != key:
+        e2 = torch.zeros(V, emb.shape[1], dtype=emb.dtype, device=emb.device); e2[:emb.shape[0]] = emb
+        w2 = torch.zeros(V, hw.shape[1], dtype=hw.dtype, device=hw.device); w2[:hw.shape[0]] = hw
+        m2 = torch.ones(V, dtype=hm.dtype, device=hm.device); m2[:hm.shape[0]] = hm
+        x, w, m = ROW_RULES[rule](eng, pairs, emb, hw, hm)
+        e2[BASE:] = x; w2[BASE:] = w; m2[BASE:] = m
+        eng._pair_ext, eng._pair_key = (e2.contiguous(), w2.contiguous(), m2.contiguous()), key
+    eng.V = V
+    eng.emb32, eng.hw8, eng.hm32 = eng._pair_ext
+
+
+# ---------------------------------------------------------------- archive side
+def resolve(opt, eng, R, ok):
+    """(pairs, mode byte) for the archive option opt (dict: dict="shared" path | "archive" | "model", n)."""
+    d, n = opt.get("dict", "archive"), int(opt.get("n", 4096))
+    if d == "archive":
+        return top_pairs(R, ok, n), 2
+    if d == "model":
+        return file_pairs(eng)[:n], 1
+    return load_shared(d, n), 1
+
+
+def encode_record(mode, seg, rule, pairs, mk_pairs):
+    out = bytearray([mode, SEGS.index(seg), RULES.index(rule)])
+    if mode == 1:
+        out += sha8(pairs) + _varint(len(pairs))
+    else:
+        from .dedup import _lz
+        b = _lz(_varints(pairs.reshape(-1)))
+        out += _varint(len(pairs)) + _varint(len(b)) + b
+    from .dedup import _lz
+    b = _lz(_varints(mk_pairs)) if mk_pairs is not None and len(mk_pairs) else b""
+    out += _varint(len(b)) + b
+    return bytes(out)
+
+
+def decode_record(blob):
+    from .dedup import _unlz
+    mode, seg, rule = blob[0], SEGS[blob[1]], RULES[blob[2]]
+    pos = 3
+    if mode == 1:
+        sha = bytes(blob[pos:pos + 8]); pos += 8
+        n, pos = _read_varint(blob, pos)
+        pairs = find_shared(sha, n)
+    elif mode == 2:
+        n, pos = _read_varint(blob, pos)
+        L, pos = _read_varint(blob, pos)
+        pairs = _read_varints(_unlz(bytes(blob[pos:pos + L]))).reshape(n, 2).astype(np.int32); pos += L
+    else:
+        raise ValueError(f"unknown pair dictionary mode {mode}")
+    L, pos = _read_varint(blob, pos)
+    mkp = _read_varints(_unlz(bytes(blob[pos:pos + L]))) if L else np.zeros(0, dtype=np.int64)
+    pos += L
+    if pos != len(blob):
+        raise ValueError("bad pair record")
+    return pairs, seg, rule, mkp
+
+
+def zip_side(coder, opt, res, mk, counts_res):
+    """Pack the residual of every input. res: list of int32 arrays (residual tokens per input); mk: per input the residual
+    indices that follow a hole (splice markers) or None. Returns (events per input as lists, event markers per input or None,
+    event cuts per input or None (seg "tokens"), record bytes, stats)."""
+    seg = opt.get("seg", "tokens")
+    rule = opt.get("rule", "a")
+    offs = np.concatenate([[0], np.cumsum(counts_res)]).astype(np.int64)
+    R = np.concatenate(res).astype(np.int64) if len(res) else np.zeros(0, np.int64)
+    starts = [offs[:-1]]
+    tcuts = None
+    if mk is not None:
+        starts += [np.asarray(m, dtype=np.int64) + offs[k] for k, m in enumerate(mk)]
+    if seg == "tokens":  # today's segment cuts over tokens + markers, then packed inside each segment
+        tcuts = []
+        for k in range(len(res)):
+            n = int(counts_res[k])
+            if mk is not None:
+                cu = coder._mk_cuts(n, np.asarray(mk[k], dtype=np.int64))
+            else:
+                cu = list(range(0, n, coder.segment)) + [n]
+            tcuts.append(np.asarray(cu, dtype=np.int64))
+            starts.append(tcuts[-1][:-1] + offs[k])
+    st = np.unique(np.concatenate(starts)) if starts else np.zeros(0, np.int64)
+    ok = packable(R, st)
+    pairs, mode = resolve(opt, coder.eng, R, ok)
+    pairs = np.asarray(pairs, dtype=np.int32)
+    ev, pick = pack(R, ok, pairs)
+    cp = np.concatenate([[0], np.cumsum(pick)])
+    eoffs = offs - cp[offs]
+    evs = [ev[eoffs[k]:eoffs[k + 1]] for k in range(len(res))]
+    emk, mkp = None, None
+    if mk is not None:
+        emk, mkp = [], []
+        for k, m in enumerate(mk):
+            g = np.asarray(m, dtype=np.int64) + offs[k]
+            emk.append(g - cp[g] - eoffs[k])
+            c = cp[g] - cp[offs[k]]
+            mkp.append(np.diff(np.concatenate([[0], c])))
+        mkp = np.concatenate(mkp) if mkp else np.zeros(0, np.int64)
+    ecuts = None
+    if tcuts is not None:
+        ecuts = [(tc + offs[k] - cp[tc + offs[k]] - eoffs[k]).tolist() for k, tc in enumerate(tcuts)]
+    rec = encode_record(mode, seg, rule, pairs, mkp)
+    stats = dict(pair_n=len(pairs), pair_mode="shared" if mode == 1 else "archive", pair_seg=seg, pair_rule=rule,
+                 events=int(len(ev)), pairs_packed=int(pick.sum()), events_saved_pct=round(100 * pick.sum() / max(len(R), 1), 2),
+                 pair_rec_bytes=len(rec), pair_mk_bytes=len(rec) - 3 - (9 if mode == 1 else 0))
+    return evs, emk, ecuts, pairs, rule, rec, stats
+
+
+def unzip_mk(mk_tok, mkp):
+    """Event marker positions per input from the token positions and the record's per-marker pair counts."""
+    out, q = [], 0
+    for m in mk_tok:
+        c = np.cumsum(mkp[q:q + len(m)]); q += len(m)
+        out.append(np.asarray(m, dtype=np.int64) - c)
+    if q != len(mkp):
+        raise ValueError("marker record length mismatch")
+    return out
