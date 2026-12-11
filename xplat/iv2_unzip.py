@@ -420,6 +420,9 @@ def main():
         ok = hashlib.sha256(text.encode()).hexdigest() == f["coded_sha256"]
         if not ok and os.environ.get("IV_DUMPFAIL"):    # debug: a failing input's decoded tokens (ids only, no text)
             np.save(os.path.join(os.environ["IV_DUMPFAIL"], f"fail_{f['name']}.npy"), np.asarray(r, dtype=np.int32))
+            ks = [k for k, (j, _) in enumerate(jobs) if j == i]      # this input's segments: global index and residual tokens
+            np.savez(os.path.join(os.environ["IV_DUMPFAIL"], f"fail_{f['name']}_segs.npz"), segs=np.array(ks),
+                     **{f"s{k}": np.asarray(parts[k], dtype=np.int32) for k in ks})
         res.append(dict(name=f["name"], ok=ok, bytes=f["coded_bytes"], ratio=f.get("ratio"), tokens=len(r),
                         coded_tokens=sum(s[0] for s in c["segs"]), segments=len(c["segs"])))
         print(res[-1], flush=True)
