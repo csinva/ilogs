@@ -2194,7 +2194,7 @@ def per_type_data():
         # the agent's steady unzip rate: PairLogs' (all agents, every slot busy) times its tokens per slot-step over PairLogs'
         # (too few bytes per agent to fill ~1,800 slots); its zip GPU rate from its own run
         f = (1 + acc(rr)) / (1 + acc(rp))
-        syn = dict(rp, stats=dict(rp["stats"], residual=rr["stats"]["residual"], zip_gpu_s=rr["stats"]["zip_gpu_s"]),
+        syn = dict(rp, stats=dict(rp["stats"], residual=rr["stats"]["residual"], events=rr["stats"].get("events"), zip_gpu_s=rr["stats"]["zip_gpu_s"]),
                    unzip_stats=dict(rp["unzip_stats"], steady_tokens=rp["unzip_stats"]["steady_tokens"] * f))
         times[a] = gb_estimate(r, syn)[:2]
         if gb_steady(rr):

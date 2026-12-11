@@ -108,6 +108,11 @@ OpenCode, Claude Code and Codex weighted 1/4): <b>11.97, 22 min zip, 41 min unzi
 slots (KV 45 GB), packed vocabulary (only the archive&rsquo;s ids in the head and CDF), per-archive norm gains, speculation gating
 (gate_k 1.0, depth 7) with GPU and CPU drafts. Since the Table 1d run the <b>fused gated step</b> (Table 0b row 9, +3.6 to +4.0%
 steady unzip) is the default, so v17.4-s4k is now about 39-40 min; its per-type numbers are re-measured with v17.4q below.</li>
+<li><b>Token pairs (2026-12-11 08:00 ET): v17.4p-s4k</b> = v17.4-s4k + the shared 4,096-pair dictionary (finetune (A), 4K steps, +1.8 to +2.3% bits).
+Fig. 2a: 11.90, 18.8 min zip, 35.5 min unzip per GB vs v17.4&rsquo;s 12.14, 21.8, 41.6 (-14% zip, -15% unzip, -2.0% ratio); Table 1d: 11.72, 19.9 min,
+36.0 min vs 11.97, 22.3, 41.2. Same-job A/B, gains off (job 2673510): unzip -14% PairLogs, -8% enwik8, -9% agent. Fixes on the way: gains tuning on pair
+models (finetune 86b29c3, de1502d), the GB estimate now counts events, small pair archives always write the vocabulary record (c94a3ce).
+Next: v17.6 = v17.5f-s4k on the v26s10 pair model (expected near 30 min unzip per GB).</li>
 <li><b>New fastest (2026-12-11 02:00 ET): v17.5f-s4k</b> = v26s10 (healed mix_s10 windows, +2.31% bits vs v24w) + packed vocabulary + corpus
 index + typed-field side streams + copies 48/128. Fig. 2a: 11.86, <b>20.5 min zip, 34.5 min unzip</b> per GB (8.1x vs v16.3). Table 1d:
 11.46, 21.4 min, 36.2 min (enwik8 41.5, OpenCode 31.8, Claude Code 35.2, Codex 36.3 min unzip). Same-job A/Bs: v17.5 vs v17.4q steady unzip
@@ -154,6 +159,7 @@ notes under the Fig. 1 caption).</li>
 <tr><td>v17.3-s4k</td><td>v23w_256 (healed, every windowed layer at 256) + packed vocabulary, KV 50 GB</td><td>4K</td><td>12.23</td><td>22.2 min</td><td>0.78 h</td><td>6.0x</td></tr>
 <tr><td>v17.4-s4k</td><td>v24w (healed; six windows at 128, globals at 2,048, rest 256) + packed vocabulary, KV 45 GB</td><td>4K</td><td>12.14</td><td>21.8 min</td><td>0.69 h</td><td>6.7x</td></tr>
 <tr><td>v17.4q-s4k</td><td>v17.4-s4k + corpus n-gram index (480 MB, not in the archive), fused gated step</td><td>4K</td><td>12.14</td><td>21.6 min</td><td>0.66 h</td><td>7.0x</td></tr>
+<tr><td>v17.4p-s4k</td><td>v17.4-s4k + token pairs (A: shared 4,096-pair dictionary, trained untied rows, 4,096-event segments; no index)</td><td>4K</td><td>11.90</td><td>18.8 min</td><td>0.59 h</td><td>7.8x</td></tr>
 <tr><td>v17.5-s4k</td><td>v26s10 (healed mix_s10: locals 64 / 128, globals 1,024 and 2,048; K8) + packed + index, KV 35 GB</td><td>4K</td><td>11.94</td><td>22.3 min</td><td>0.62 h</td><td>7.5x</td></tr>
 <tr><td>v17.5f-s4k</td><td>v17.5-s4k + typed-field side streams (timestamps, hex, API ids) + copies 48 / 128</td><td>4K</td><td>11.86</td><td>20.5 min</td><td>0.58 h</td><td>8.1x</td></tr>
 </tbody></table></li>
