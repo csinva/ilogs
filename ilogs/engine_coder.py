@@ -28,6 +28,44 @@ ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # GB archive zip: residual 
 # ILOGS_ZIP_GRAPH=N (off = 0; GPU-kernel memo): a zip forward call + its logits / CDF bounds replays one CUDA graph per
 # (rows, tiles) shape seen twice within a _zip_bounds call, at most N graphs (same kernels on the same rows; freed at its end)
 ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
+ZIP_PREP = os.environ.get("ILOGS_ZIP_PREP", "0") == "1"  # zip: all forward calls' rows / tiles / gather indices in one vectorized build + upload
+
+
+def _zip_call_arrays(calls, offs, S, qt, dev):
+    """tiles_for and the gather indices of every zip call, vectorized over all calls and uploaded in one pinned copy:
+    -> f(ci) = (row slot int32, row position int32, tiles int32 [4, T], gather idx int64) on dev, the same values tiles_for
+    and _zip_bounds build per call."""
+    ck = np.array([len(c) for c in calls], dtype=np.int64)
+    K = np.array([k for c in calls for k, _, _ in c], dtype=np.int64)
+    A = np.array([a for c in calls for _, a, _ in c], dtype=np.int64)
+    N = np.array([t for c in calls for _, _, t in c], dtype=np.int64)
+    cid = np.repeat(np.arange(len(calls)), ck)
+    M = np.bincount(cid, weights=N, minlength=len(calls)).astype(np.int64)  # rows per call
+    cstart = np.concatenate([[0], np.cumsum(M)[:-1]])
+    pstart = np.cumsum(N) - N  # global row of each piece
+    rowin = pstart - cstart[cid]  # row of each piece within its call
+    tot = int(N.sum())
+    ar = np.arange(tot, dtype=np.int64)
+    rs = np.repeat(K % S, N).astype(np.int32)
+    rp = (np.repeat(A - pstart, N) + ar).astype(np.int32)
+    idx = np.repeat(offs[K] + A - pstart, N) + ar
+    nt = (N + qt - 1) // qt  # tiles per piece
+    tcid = np.repeat(cid, nt)
+    ta = (np.arange(int(nt.sum()), dtype=np.int64) - np.repeat(np.cumsum(nt) - nt, nt)) * qt  # first row of each tile in its piece
+    tiles = np.stack([np.repeat(K % S, nt), np.repeat(rowin, nt) + ta, np.minimum(qt, np.repeat(N, nt) - ta), np.repeat(A, nt) + ta]).astype(np.int32)
+    tcnt = np.bincount(tcid, minlength=len(calls)).astype(np.int64)
+    tst = np.concatenate([[0], np.cumsum(tcnt)[:-1]])
+    tflat = np.concatenate([tiles[:, tst[c]:tst[c] + tcnt[c]].ravel() for c in range(len(calls))]) if len(calls) else np.zeros(0, np.int32)
+    g = lambda x: torch.from_numpy(np.ascontiguousarray(x)).pin_memory().to(dev, non_blocking=True)  # noqa: E731
+    rs_d, rp_d, idx_d, t_d = g(rs), g(rp), g(idx), g(tflat)
+
+    def f(c):
+        a, b = int(cstart[c]), int(cstart[c] + M[c])
+        t0, n = 4 * int(tst[c]), int(tcnt[c])
+        return rs_d[a:b], rp_d[a:b], t_d[t0:t0 + 4 * n].view(4, n), idx_d[a:b]
+    return f
+
+
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
@@ -355,10 +393,14 @@ class EngineCoder(vc.VllmCoder):
         offs = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
         r0 = 0
         zg = dict(g={}, seen={})  # ILOGS_ZIP_GRAPH: this call's graphs
-        for call in calls:
+        pre = _zip_call_arrays(calls, offs, S, self.eng.qzip, dev) if ZIP_PREP else None
+        for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
-            rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=self.eng.qzip)
-            idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
+            if pre is not None:  # ILOGS_ZIP_PREP: every call's rows and tiles built at once and uploaded once (no host sync per call)
+                rs, rp, tl_, idx = pre(ci)
+            else:
+                rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=self.eng.qzip)
+                idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
             if ZIP_GRAPH and M >= 2048:
                 zr = self._zip_graph_call(zg, tin[idx], rs, rp, tl_, ttg[idx])
                 if zr is not None:
