@@ -28,6 +28,7 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.5f-s4k (v26s10, typed fields)", "ilogs-gpu-v17.5f-s4k", 4096, "v26s10f_s4k", 384),
     ("ilogs-gpu-v17.4p-s4k (pair_p4096, token pairs)", "ilogs-gpu-v17.4p-s4k", 4096, "pair_p4096_s4k", 384),   # with gains (main de1502d); the no-gains run: results/iv3/h100eval/pair_p4096_s4k_ng_*
     ("ilogs-gpu-v17.6-s4k (pair_v26p4096, pairs + fields + gains)", "ilogs-gpu-v17.6-s4k", 4096, "pair_v26p4096_s4k", 384),
+    ("ilogs-gpu-v18.1-short-window-model (pair_v26p4096, + lnum2 side blob)", "ilogs-gpu-v18.1-short-window-model", 4096, "pair_v26p4096_v181_s4k", 384),
 ]
 
 

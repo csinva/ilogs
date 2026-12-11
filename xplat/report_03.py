@@ -1170,7 +1170,9 @@ embedding and the packed head, splice markers counted in events, events expanded
 int file's test vector is exact on the Linux CPU (including its 8,192-token row) and on Metal (MPS prefill, rows mode in three kernel
 settings), and both sets decode exactly (ratios 14.396 / 8.365 with per-archive gains, after main fixed its gain tuner for pair models; Mac 3.6 / 4.7 h/GB; a first
 zip without gains, 14.451 / 8.197, decoded exactly too). After the tokenizer fix every PairLogs decode was rerun, and all 12 versions
-are exact on both sets. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+are exact on both sets. ilogs-gpu-v18.1-short-window-model adds a numeric-field transform of the side streams (main's
+<code>gb_xforms.py</code>, kind lnum2, restored inside <code>gb_fields.restore</code>; the Mac imports both unchanged) on the v17.6
+model: exact on both sets (ratios 14.482 / 8.313; Mac 2.7 / 4.5 h/GB). ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
 v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
 (ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
