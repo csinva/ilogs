@@ -16,13 +16,26 @@ Kinds:
          placeholder character absent from the archive; the side stream holds each one's recency rank among the distinct
          eligible lines (the gb_fields LRU / Fenwick tree), LZMA-coded. Catches repeats below the GB copy threshold.
 
+  wdict: recurring long strings (round 3, data/benchmarks/gb_header3_*.py): maximal runs of non-delimiter characters
+         (no whitespace, quotes, brackets, ",;=|" or control characters) of >= WD_MINLEN characters that occur >= WD_MINCNT
+         times in the archive are all (first occurrence included, so repeated regions stay repeated and GB copies hold)
+         replaced by one placeholder absent from the archive. Per occurrence the side stream codes which string it is,
+         predicted from the preceding text: 0/1/2 = the string last seen after the same 32/12/4 preceding characters,
+         3 = the next new string of the dictionary, 4 + r = move-to-front rank r; the dictionary (strings in order of first
+         use) follows. LZMA-coded. Data agnostic; no-op when no string recurs enough. Falsified (round 3,
+         results/gb_header3/summary.json): the removed tokens are mostly model hits while each placeholder is a miss, so
+         simulated steps drop <= 0.4% on PairLogs at 1.3-12% ratio loss; syslog gains (wd16.8: -11% steps, +4.6% ratio)
+         but clp_logs loses (+16-29% steps: shortened repeats fall below the GB copy threshold).
+  wline: wdict on whole lines (>= WL_MINLEN characters, >= WL_MINCNT occurrences; ILOGS_WLINE="MINLEN,MINCNT").
+         Falsified the same way (<= 1% fewer steps for 2.5-4.5% ratio loss on PairLogs / agent).
+
     texts2, pay = extract("lnum", texts); restore("lnum", texts2, pay) == texts
 """
 import lzma
 import os
 import re
 
-KINDS = ("lnum", "dline", "lnum2", "jkeys")
+KINDS = ("lnum", "dline", "lnum2", "jkeys", "wdict", "wline")
 CODE0 = 16  # kind byte in the gb_fields side blob = CODE0 + KINDS.index(kind)
 
 MIN_RUN = int(os.environ.get("ILOGS_LNUM_MIN_RUN", "3"))
@@ -419,8 +432,95 @@ def _jkeys_restore(texts, raw):
     return out
 
 
+WD_DEFAULT = "16,8"  # ILOGS_WDICT="MINLEN,MINCNT" (read at extract time; the decoder does not need them)
+WD_DELIM = "\\s\"'`<>()\\[\\]{},;=|\x00-\x1f"
+WD_ORD = (32, 12, 4)
+WD_PH = ("\x1a", "\x19", "\x18", "\x0e", "\x01", "\x02")
+
+
+def _wd_re(minlen):
+    return re.compile(f"(?<![^{WD_DELIM}])[^{WD_DELIM}]{{{minlen},}}")
+
+
+class _WdModel:
+    def __init__(self):
+        self.ctx = [{} for _ in WD_ORD]
+        self.mtf = []
+
+    def keys(self, pre):
+        return [pre[-o:] if len(pre) >= o else None for o in WD_ORD]
+
+    def update(self, keys, w):
+        for q, k in enumerate(keys):
+            if k is not None:
+                self.ctx[q][k] = w
+        self.mtf.insert(0, w)
+
+
+WL_DEFAULT = "24,4"
+
+
+def _wdict_extract(texts, line=False):
+    import collections
+    WD_MINLEN, WD_MINCNT = (int(x) for x in os.environ.get("ILOGS_WLINE" if line else "ILOGS_WDICT", WL_DEFAULT if line else WD_DEFAULT).split(","))
+    rx = re.compile(f"(?m)^[^\n]{{{WD_MINLEN},}}$") if line else _wd_re(WD_MINLEN)
+    cnt = collections.Counter(w for t in texts for w in rx.findall(t))
+    D = {w for w, c in cnt.items() if c >= WD_MINCNT}
+    ph = next((c for c in WD_PH if not any(c in t for t in texts)), None)
+    if not D or ph is None:
+        return texts, b""
+    M, codes, dic, seen, out = _WdModel(), bytearray(), [], set(), []
+    for t in texts:
+        parts, a = [], 0
+        for m in rx.finditer(t):
+            w = m.group()
+            if w not in D:
+                continue
+            s = m.start(); keys = M.keys(t[max(0, s - WD_ORD[0]):s])
+            code = next((q for q, k in enumerate(keys) if k is not None and M.ctx[q].get(k) == w), None)
+            if w not in seen:  # the context model only predicts strings seen before
+                seen.add(w); dic.append(w); code = 3
+            else:
+                r = M.mtf.index(w); M.mtf.pop(r)
+                if code is None:
+                    code = 4 + r
+            _uv(code, codes); M.update(keys, w)
+            parts.append(t[a:s]); parts.append(ph); a = m.end()
+        parts.append(t[a:])
+        out.append("".join(parts))
+    e = ph.encode(); hb = bytearray([len(e)]) + e; _uv(len(codes), hb)
+    return out, bytes(hb + codes) + "\x00".join(dic).encode("utf-8", "surrogatepass")
+
+
+def _wdict_restore(texts, raw):
+    L = raw[0]; ph = raw[1:1 + L].decode(); p = 1 + L
+    n, p = _ruv(raw, p)
+    cp, end = p, p + n
+    dic = raw[end:].decode("utf-8", "surrogatepass").split("\x00")
+    M, nd, out = _WdModel(), 0, []
+    for t in texts:
+        if ph not in t:
+            out.append(t); continue
+        segs = t.split(ph)
+        res, tail = [segs[0]], segs[0][-WD_ORD[0]:]
+        for seg in segs[1:]:
+            code, cp = _ruv(raw, cp)
+            keys = M.keys(tail)
+            if code == 3:
+                w = dic[nd]; nd += 1
+            else:
+                w = M.ctx[code][keys[code]] if code < 3 else M.mtf[code - 4]
+                M.mtf.remove(w) if code < 3 else M.mtf.pop(code - 4)
+            M.update(keys, w)
+            res.append(w); res.append(seg)
+            tail = (tail + w + seg)[-WD_ORD[0]:]
+        out.append("".join(res))
+    return out
+
+
 _X = {"lnum": (_lnum_extract, _lnum_restore), "dline": (_dline_extract, _dline_restore), "lnum2": (_lnum2_extract, _lnum2_restore),
-      "jkeys": (_jkeys_extract, _jkeys_restore)}
+      "jkeys": (_jkeys_extract, _jkeys_restore), "wdict": (_wdict_extract, _wdict_restore),
+      "wline": (lambda t: _wdict_extract(t, True), _wdict_restore)}
 
 
 def extract(kind, texts):
