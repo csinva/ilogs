@@ -447,7 +447,7 @@ class Qwen3LoRA(nn.Module):
         """(value [1, d], q, scale, m) of the marker row under the current QAT spec (marker_row)."""
         on = "e" in QAT and self.layers[0].qkv.qat
         ei = getattr(self, "embed_int", None)
-        return marker_row(self.marker, QAT["e"] if on else None, ei[3] if on and ei is not None and ei[3] is not None else None)
+        return marker_row(self.marker, *((QAT["e"], ei[3]) if on and ei is not None and ei[3] is not None else (None, None)))  # no known log2 step (e.g. a merged checkpoint loaded for archive_gains): rows are already on the grid, use them as stored
 
     def enable_pairs(self, pairs, init="untied", rows=None):
         """Token pairs (ilogs/finetune/pairs.py): ids V .. V + N - 1 are the pairs [N, 2] (V = the embedding's rows). Original
@@ -476,7 +476,7 @@ class Qwen3LoRA(nn.Module):
             return w
         on = "e" in QAT and self.layers[0].qkv.qat
         ei = getattr(self, "embed_int", None)
-        return marker_row(w, QAT["e"] if on else None, ei[3] if on and ei is not None and ei[3] is not None else None)[0]
+        return marker_row(w, *((QAT["e"], ei[3]) if on and ei is not None and ei[3] is not None else (None, None)))[0]  # no known log2 step (e.g. a merged checkpoint loaded for archive_gains): rows are already on the grid, use them as stored
 
     def head_weight(self):
         """The LM head [V (+ N pairs), d] in bf16."""
