@@ -289,7 +289,7 @@ CHK = (1 << 38) - 1
 
 
 @nb.njit(cache=True)
-def _fill(tab, NB, ident, code, tok):
+def _fill(tab, NB, ident, code, tok, BW):
     """Insert entries in the given (priority) order; a full bucket drops the entry. Returns entries kept."""
     kept = 0
     for i in range(len(ident)):
@@ -302,7 +302,7 @@ def _fill(tab, NB, ident, code, tok):
     return kept
 
 
-def build(tag, orders=IX_ORDERS, minc=2, minp=0.0, budget_mb=500.0, load=0.9, name=None):
+def build(tag, orders=IX_ORDERS, minc=2, minp=0.0, budget_mb=500.0, load=0.9, name=None, bw=BW):
     """Counts -> OUT/<name>/table.npy (int64, concatenated per order) + meta.json. Entries above the budget are dropped by
     lowest total count first (globally); returns the meta dict."""
     name = name or f"ix_{tag}_c{minc}"
@@ -329,16 +329,16 @@ def build(tag, orders=IX_ORDERS, minc=2, minp=0.0, budget_mb=500.0, load=0.9, na
         idt, top, tc, tot = (d[k][o] for k in ("ident", "top", "topcnt", "tot"))
         sb = np.digitize(tc / tot, [0.3, 0.5, 0.7, 0.9]); cb = np.digitize(tot, [2, 4, 16])
         code = (sb * NCB + cb).astype(np.int64)
-        NB = max(1, int(np.ceil(len(idt) / BW / load)))
-        tab = np.zeros(NB * BW, np.int64)
-        kept[m] = int(_fill(tab, NB, idt, code, top.astype(np.int64)))
-        parts.append(tab); nbs.append(NB); offs.append(offs[-1] + NB * BW)
+        NB = max(1, int(np.ceil(len(idt) / bw / load)))
+        tab = np.zeros(NB * bw, np.int64)
+        kept[m] = int(_fill(tab, NB, idt, code, top.astype(np.int64), bw))
+        parts.append(tab); nbs.append(NB); offs.append(offs[-1] + NB * bw)
     table = np.concatenate(parts)
     od = OUT / name
     od.mkdir(parents=True, exist_ok=True)
     np.save(od / "table.npy", table)
     corpus = json.load(open(WORK / f"corpus_{tag}.json"))
-    meta = dict(name=name, format="ilogs-ngram-index-1", orders=[int(m) for m in D], nb=nbs, off=offs[:-1], bw=BW, nsb=NSB, ncb=NCB,
+    meta = dict(name=name, format="ilogs-ngram-index-1", orders=[int(m) for m in D], nb=nbs, off=offs[:-1], bw=bw, nsb=NSB, ncb=NCB,
                 minc=minc, minp=minp, min_total_kept=thr, entries=kept, entries_total=int(sum(kept.values())), candidates=int(n_all),
                 bytes=int(table.nbytes), corpus=dict(tag=tag, tokens=corpus["tokens"], units=corpus["units"], agent_share=corpus["agent_share"],
                                                        cache=corpus["cache"], split=corpus["split"]),
@@ -358,7 +358,7 @@ def load_table(path):
 
 
 @nb.njit(cache=True)
-def lookup_ctx(table, orders, nb_, off_, ctx, n):
+def lookup_ctx(table, orders, nb_, off_, ctx, n, BW=BW):
     """Reference lookup (CPU): the longest stored order whose context ctx[n - m:n] is found -> (token, order index, code); (-1, -1, 0)."""
     for o in range(len(orders)):
         m = orders[o]

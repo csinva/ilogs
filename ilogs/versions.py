@@ -518,6 +518,18 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.1q-s4k: v17.1p-s4k + corpus n-gram index drafts (ilogs/specx/ngram_gpu.py): a 480 MB decoder-side table (ix_a1bg: 42M
+    # contexts of orders 2-32 with >= 10 occurrences in 1B eval-filtered training tokens) mixed per token with the in-archive chain.
+    # 64 MB A/Bs (2 ABAB pairs each): steady unzip +3.0% PairLogs, +2.1% enwik8, accepted/step +10% / +13%; same archive (job 2672351).
+    # The index is not in the archive: unzip without it gives the same bytes (coder ngram_index=None or ILOGS_NGRAM_INDEX=0).
+    "ilogs-gpu-v17.1q-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v20l14_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v20l14/model.safetensors",
+                                     ngram_index="/data20/chandan.singh/models/ilogs-ngram-index/ix_a1bg",
+                                     zip_rows=16384, portable=True, kv_gb=55.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v17.3m-s4k: v23w_mix (v20l14 with windows 256/512/1024 by layer, mostly 256; 5K-step heal; int sha dbd30fb9) + packed vocabulary,
     # gating, CPU drafts. Held-out bits vs v20l14 +0.63% at 4K; unhealed window map 1.19x steady unzip. kv_gb 50: at 55 the
     # extra slots the small windows allow leave gains tuning ~1 GB short (OOM, job 2672045).

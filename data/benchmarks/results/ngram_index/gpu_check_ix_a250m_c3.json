@@ -1,0 +1,22 @@
+{
+ "index": "ix_a250m_c3",
+ "R": 1536,
+ "sets": {
+  "pairlogs": {
+   "match_tokens": 0.88449,
+   "match_features": 0.80869,
+   "keep_chain_when_no_answer": 1.0,
+   "answer_depth0": 0.6029,
+   "kernel_us": 132.4,
+   "lookups_per_s": 81197617
+  },
+  "enwik8": {
+   "match_tokens": 0.93992,
+   "match_features": 0.92234,
+   "keep_chain_when_no_answer": 1.0,
+   "answer_depth0": 0.4401,
+   "kernel_us": 131.6,
+   "lookups_per_s": 81706629
+  }
+ }
+}

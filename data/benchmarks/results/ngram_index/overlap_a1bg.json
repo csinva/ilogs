@@ -1,0 +1,25 @@
+{
+ "tag": "a1bg",
+ "sets": {
+  "pairlogs": {
+   "positions": 8679877,
+   "segments": 2121,
+   "found32": 0.0071,
+   "found16": 0.02388,
+   "seg_share32_max": 0.8152,
+   "seg_share32_p99": 0.1718,
+   "segments_over_50pct": 5,
+   "segments_over_20pct": 16
+  },
+  "enwik8": {
+   "positions": 9265386,
+   "segments": 2263,
+   "found32": 6e-05,
+   "found16": 0.00085,
+   "seg_share32_max": 0.0121,
+   "seg_share32_p99": 0.0019,
+   "segments_over_50pct": 0,
+   "segments_over_20pct": 0
+  }
+ }
+}

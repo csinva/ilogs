@@ -1,0 +1,22 @@
+{
+ "index": "ix_a1bg",
+ "R": 1536,
+ "sets": {
+  "pairlogs": {
+   "match_tokens": 0.9029,
+   "match_features": 0.84338,
+   "keep_chain_when_no_answer": 1.0,
+   "answer_depth0": 0.6178,
+   "kernel_us": 132.0,
+   "lookups_per_s": 81476344
+  },
+  "enwik8": {
+   "match_tokens": 0.94922,
+   "match_features": 0.92959,
+   "keep_chain_when_no_answer": 1.0,
+   "answer_depth0": 0.4648,
+   "kernel_us": 128.5,
+   "lookups_per_s": 83680614
+  }
+ }
+}

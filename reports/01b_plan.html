@@ -20,7 +20,7 @@ constraint, so all results are comparable; training and other optimization jobs 
 H100 (<a href="#tab-1-gb">Table 1b</a>); the goal is 2x faster at a small ratio loss, with every lever measured against a
 reference in the same job (<a href="#tab-1c">Table 1c</a>). <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
 how to run, the MacBook. Secs. 1-3 hold the tables behind <a href="01_runs.html">report 01</a>&rsquo;s figures; Sec. H the
-history of versions v2 to v16. Generated 2026-12-11 01:17 ET.</p>
+history of versions v2 to v16. Generated 2026-12-11 02:02 ET.</p>
 <ul class=lead>
 <li><b>Layout:</b> <a href="#sec-0">Sec. 0</a> handoff and plan; <a href="#sec-1">Sec. 1</a> long-context results
 (<a href="#tab-1">Table 1</a> on 1 MB inputs, <a href="#tab-1-gb">Table 1b</a> GB archives, <a href="#tab-1c">Table 1c</a> speed levers,
@@ -98,6 +98,7 @@ attention at short segments.</p>
 <tr><td>5</td><td><b>Layer fusion</b>: fused gu + silu + block requant, down GEMM with per-128 K-block shifts (<code>dblock</code>)</td><td>main</td><td>done on v19b8: unzip +0.4%, zip GPU -4% (job 2669839); exact on CUDA, CPU, Metal</td><td>-</td><td>kept for the static-site models (v20l14 on)</td></tr>
 <tr><td>6</td><td><b>Zip prep</b>: tokenizer exactness check by NFC test instead of a full decode</td><td>main</td><td>no gain: tokenize 7.0 / 8.5 s (NFC) vs 8.4 / 8.3 s (decode) in 2 interleaved pairs, same archive sha (job 2669936)</td><td>-</td><td>off (<code>ILOGS_TOK_CHECK=nfc</code>); the decode check stays the default</td></tr>
 <tr><td>7</td><td><b>12 and 10 layers</b></td><td>finetune</td><td>v21l12 next; layer-drop probes running</td><td>unzip -12 to -15% per step down</td><td>stop when one step costs more than 4% ratio</td></tr>
+<tr><td>8</td><td><b>Corpus n-gram index drafts</b> (infini-gram style answers, materialized): a 480 MB decoder-side table of 42M contexts (orders 2-32, &ge; 10 occurrences in 1B training tokens, 3/4 agent logs and 1/4 FineWeb-Edu, units with eval text dropped), looked up on the GPU along the draft chain and mixed per token with the in-archive chain by calibrated agreement cells (<code>ilogs/specx/ngram_gpu.py</code>, coder <code>ngram_index</code>)</td><td>specx agent</td><td>done: 64 MB A/Bs at 4K steady unzip +3.0% PairLogs, +2.1% enwik8, accepted per step +10% / +13%, same archive (job 2672351); offline projection vs the GPU chain alone +5.0% / +3.3%; picking the better of two chains per slot instead of mixing: +1.1% / +1.4% offline</td><td>-</td><td>version <code>ilogs-gpu-v17.1q-s4k</code>; port to v17.3m once A/Bed there</td></tr>
 <tr class=sep><td colspan=6>Dropped (measured)</td></tr>
 <tr><td>-</td><td>Group model (01c Sec. 2.1): pooled, stale hidden, MTP local</td><td>finetune</td><td>closed, 3.4 node-h (<code>data/benchmarks/results/group/NOTE.md</code>)</td><td>bits 1.9-3.6x at B2-B16; bar was 1.05x at B2</td><td>needs joint pretraining</td></tr>
 <tr><td>-</td><td>Two-level head; width 896 / 768; segment router; static d; more slots; zip prep overlap with gains tuning; compact head</td><td>both</td><td>measured 2026-12-10</td><td>head best 1.13x (parked); width +13% bits; static d +35% bits; slots under 1%; overlap 0%; compact head -4%</td><td>-</td></tr>
@@ -149,7 +150,7 @@ heads training).</li>
 </ul>
 </details>
 <!-- r01-ideas:end -->
-<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2672351</td><td>il01b-ngidx</td><td>RUNNING</td><td>1:47</td><td>P4</td></tr><tr><td>2672346</td><td>il02-win-dmg-v24w2500</td><td>RUNNING</td><td>3:17</td><td>P4</td></tr><tr><td>2672258</td><td>il02-win-v24w</td><td>RUNNING</td><td>38:19</td><td>P4</td></tr><tr><td>2672127</td><td>il01-tufazip</td><td>RUNNING</td><td>1:04:21</td><td>P4</td></tr><tr><td>2672126</td><td>il01-tufazip</td><td>RUNNING</td><td>1:12:21</td><td>P4</td></tr></tbody></table>
+<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2672476</td><td>il01-pt-v174-b</td><td>RUNNING</td><td>7:41</td><td>P4</td></tr><tr><td>2672477</td><td>il01-pt-v174-a</td><td>RUNNING</td><td>7:41</td><td>P4</td></tr><tr><td>2672403</td><td>il01b-ngidx</td><td>RUNNING</td><td>26:42</td><td>P4</td></tr><tr><td>2672399</td><td>il01-tufazip</td><td>RUNNING</td><td>29:12</td><td>P4</td></tr><tr><td>2672400</td><td>il01-tufazip</td><td>RUNNING</td><td>29:12</td><td>P4</td></tr></tbody></table>
 
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by

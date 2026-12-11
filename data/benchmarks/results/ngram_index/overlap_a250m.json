@@ -1,0 +1,25 @@
+{
+ "tag": "a250m",
+ "sets": {
+  "pairlogs": {
+   "positions": 8679877,
+   "segments": 2121,
+   "found32": 0.00986,
+   "found16": 0.0214,
+   "seg_share32_max": 0.9766,
+   "seg_share32_p99": 0.3311,
+   "segments_over_50pct": 10,
+   "segments_over_20pct": 31
+  },
+  "enwik8": {
+   "positions": 9265386,
+   "segments": 2263,
+   "found32": 0.00017,
+   "found16": 0.00056,
+   "seg_share32_max": 0.1641,
+   "seg_share32_p99": 0.0015,
+   "segments_over_50pct": 0,
+   "segments_over_20pct": 0
+  }
+ }
+}

@@ -44,7 +44,7 @@ def main():
             ctx = np.concatenate([logs[r], np.zeros(DM, np.int32)]).astype(np.int64)
             n = ns[r]
             for d in range(DM):
-                t, o, code = NI.lookup_ctx(table, orders, nb_, off_, ctx, n + d)
+                t, o, code = NI.lookup_ctx(table, orders, nb_, off_, ctx, n + d, meta["bw"])
                 if t < 0:
                     break
                 ref[r, d] = t; reff[r, d] = (o * meta["nsb"] * meta["ncb"] + code + 1)
