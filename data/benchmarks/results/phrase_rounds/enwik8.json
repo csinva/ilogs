@@ -1,0 +1,27 @@
+{
+  "dataset": "enwik8",
+  "segment": 4096,
+  "build_segments": 256,
+  "test_segments": 96,
+  "data_tokens": 390189,
+  "original_rounds": 305943,
+  "exact_ids": true,
+  "books": {
+    "frequency": {
+      "pairs": 4096,
+      "header_bytes": 14520,
+      "events": 299496,
+      "rounds": 258794,
+      "pack_s": 0.05855940605397336,
+      "expand_s": 0.01737657599733211
+    },
+    "two_misses": {
+      "pairs": 4096,
+      "header_bytes": 14176,
+      "events": 299282,
+      "rounds": 257335,
+      "pack_s": 0.057741217024158686,
+      "expand_s": 0.014490414032479748
+    }
+  }
+}

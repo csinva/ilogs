@@ -1,0 +1,245 @@
+{
+ "version": "ilogs-gpu-v17.3-s4k",
+ "set": "rate_pairlogs",
+ "mb": 64.0,
+ "arm": "64/192/mk/g0",
+ "bytes": 67403803,
+ "ratio": 14.901515823124123,
+ "roundtrip": true,
+ "zip_s": 209.85749793052673,
+ "unzip_s": 177.11715722084045,
+ "slots": 1614,
+ "present_ids": 64569,
+ "mask_bytes": 14687,
+ "zip": {
+  "total_s": 131.98622372901318,
+  "groups": {
+   "other": 0.4536,
+   "GEMM": 0.2352,
+   "attention": 0.1916,
+   "norm / rope / quant": 0.0736,
+   "head + CDF": 0.0461
+  },
+  "top": [
+   [
+    "_iattn",
+    0.1431
+   ],
+   [
+    "_igemm_gu_silu_b",
+    0.1025
+   ],
+   [
+    "_igemm_rq",
+    0.0699
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<a",
+    0.0674
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<a",
+    0.0538
+   ],
+   [
+    "_qkrope3",
+    0.0499
+   ],
+   [
+    "_ihead8",
+    0.0461
+   ],
+   [
+    "kernel_cutlass_kernel_flash_attncuteflash_bwd_sm90FlashAttentionBackwardSm90_obj",
+    0.034
+   ],
+   [
+    "_igemm_down_b",
+    0.033
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c1",
+    0.025
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_ke",
+    0.0239
+   ],
+   [
+    "_norm8s",
+    0.0225
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::converting_copy_ke",
+    0.0205
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespa",
+    0.0199
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<floa",
+    0.0179
+   ],
+   [
+    "nvjet_sm90_tst_256x128_64x4_1x2_h_bz_coopA_NNT",
+    0.0169
+   ],
+   [
+    "kernel_cutlass_kernel_quackepiloguefrontendGemmMod__lce_vscale_epi_08b0c1173177e",
+    0.0159
+   ],
+   [
+    "kernel_cutlass_kernel_quackepiloguefrontendGemmMod_scaled_exp_target_epi_5e0ea18",
+    0.0139
+   ],
+   [
+    "_iblk",
+    0.013
+   ],
+   [
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::f",
+    0.0126
+   ],
+   [
+    "void at::native::reduce_kernel<128, 4, at::native::ReduceOp<c10::BFloat16, at::n",
+    0.0125
+   ],
+   [
+    "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymo",
+    0.0109
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::round_kernel_cuda(",
+    0.0107
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<floa",
+    0.0106
+   ],
+   [
+    "nvjet_sm90_tst_256x128_64x4_1x2_h_bz_coopA_TNT",
+    0.0101
+   ]
+  ]
+ },
+ "unzip": {
+  "total_s": 15.659741666666728,
+  "groups": {
+   "attention": 0.3906,
+   "GEMM": 0.3213,
+   "norm / rope / quant": 0.1125,
+   "other": 0.1109,
+   "head + CDF": 0.0627,
+   "draft": 0.0021
+  },
+  "top": [
+   [
+    "_iattn",
+    0.3906
+   ],
+   [
+    "_igemm_gu_silu_b",
+    0.1666
+   ],
+   [
+    "_igemm_rq",
+    0.1028
+   ],
+   [
+    "_qkrope3",
+    0.0739
+   ],
+   [
+    "_ihead8",
+    0.0627
+   ],
+   [
+    "_igemm_down_b",
+    0.0518
+   ],
+   [
+    "_norm8s",
+    0.0369
+   ],
+   [
+    "_iblk",
+    0.0199
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<2, at::native",
+    0.0183
+   ],
+   [
+    "_oreq3",
+    0.013
+   ],
+   [
+    "void at::native::index_elementwise_kernel<128, 4, at::native",
+    0.0097
+   ],
+   [
+    "Memset (Device)",
+    0.0085
+   ],
+   [
+    "void at::native::sbtopk::gatherTopK<long, unsigned int, 1, f",
+    0.0068
+   ],
+   [
+    "void (anonymous namespace)::indexing_backward_kernel_stride_",
+    0.006
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+    0.0037
+   ],
+   [
+    "void at::native::unrolled_elementwise_kernel<at::native::dir",
+    0.0034
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native",
+    0.0034
+   ],
+   [
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<",
+    0.0027
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+    0.0022
+   ],
+   [
+    "void at::native::_scatter_gather_elementwise_kernel<128, 8, ",
+    0.0022
+   ],
+   [
+    "_draft",
+    0.0021
+   ],
+   [
+    "void at::native::tensor_kernel_scan_innermost_dim<long, std:",
+    0.0017
+   ],
+   [
+    "_norm8",
+    0.0017
+   ],
+   [
+    "void at_cuda_detail::cub::detail::radix_sort::DeviceRadixSor",
+    0.0013
+   ],
+   [
+    "void at::native::_assert_async_cuda_kernel<bool>(bool const*",
+    0.0011
+   ]
+  ]
+ },
+ "unzip_stats": {
+  "steady_s": 138.321,
+  "steady_tokens": 14991686,
+  "tokens_total": 17364515,
+  "drain_s": 31.57
+ }
+}

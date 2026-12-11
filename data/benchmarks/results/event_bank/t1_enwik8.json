@@ -1,0 +1,56 @@
+{
+  "dataset": "t1_enwik8",
+  "version": "ilogs-gpu-v17.6-s4k",
+  "input_bytes": 7996899,
+  "residual": 2127487,
+  "arms": {
+    "shipped": {
+      "events": 1898489,
+      "active_ids": 51142,
+      "pairs_present": 1538,
+      "vocabulary_record_bytes": 14230,
+      "exact_ids": true,
+      "sim_rounds": 1513481
+    },
+    "entire_pool": {
+      "events": 1705068,
+      "active_ids": 76413,
+      "pairs_present": 27044,
+      "vocabulary_record_bytes": 21852,
+      "exact_ids": true,
+      "sim_rounds": 1382445
+    },
+    "chosen": {
+      "events": 1778483,
+      "active_ids": 53699,
+      "pairs_present": 4096,
+      "vocabulary_record_bytes": 16301,
+      "exact_ids": true,
+      "sim_rounds": 1444393
+    }
+  },
+  "rank_probe": {
+    "segments": 96,
+    "label_counts": [
+      292542,
+      79848,
+      11149,
+      1142,
+      214
+    ],
+    "deflate_bytes": 55843,
+    "exact_ids": true
+  },
+  "cached_contexts": {
+    "2": 51766,
+    "3": 4109
+  },
+  "alternate_parse": {
+    "events_changed": 99502,
+    "possible_segments": 428,
+    "right_preferred": 152,
+    "total_segments": 468,
+    "best_rounds": 1512591
+  },
+  "cpu_wall_s": 11.504
+}

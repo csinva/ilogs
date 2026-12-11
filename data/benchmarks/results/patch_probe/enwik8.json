@@ -1,0 +1,9 @@
+{
+  "dataset": "enwik8",
+  "tokens": 1048576,
+  "blocks": 32768,
+  "edited": 4,
+  "exact": 3,
+  "edit_literals": 10,
+  "covered_tokens": 224
+}

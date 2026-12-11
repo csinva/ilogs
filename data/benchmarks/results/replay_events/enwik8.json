@@ -1,0 +1,32 @@
+{
+  "dataset": "enwik8",
+  "samples": 96,
+  "segment": 4096,
+  "markers": 34,
+  "data_tokens": 390190,
+  "original_rounds": 305917,
+  "depth": 7,
+  "orders": [
+    4,
+    2,
+    1
+  ],
+  "max_run": 16,
+  "min_runs": {
+    "3": {
+      "events": 350911,
+      "runs": 9126,
+      "rounds": 311915,
+      "fold_s": 0.7162631349638104,
+      "expand_s": 0.40053332298703026
+    },
+    "6": {
+      "events": 368303,
+      "runs": 2667,
+      "rounds": 306758,
+      "fold_s": 0.7228781588055426,
+      "expand_s": 0.38144370303780306
+    }
+  },
+  "exact_ids": true
+}
