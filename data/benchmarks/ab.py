@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "data/benchmarks/results/v15_gb/bench.jsonl"
-SLURM = ("-p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=240G --exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-8,"
+SLURM = ("-p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=240G --exclude=voyage-gpu-[1-2],voyage-gpu-5,voyage-gpu-6,voyage-gpu-8,"
          "voyage-gpu-34,voyage-gpu-41 -o reports/slurm_scripts/slurm_logs/%x_%j.out")
 
 
