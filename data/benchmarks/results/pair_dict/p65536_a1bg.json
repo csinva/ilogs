@@ -1,0 +1,21 @@
+{
+ "n": 65536,
+ "base": 151936,
+ "special": 151643,
+ "sample_tokens": 249608280,
+ "corpus": "/data20/chandan.singh/runs/ngram_index/corpus_a1bg.npy",
+ "pair_share_of_sample": 0.6590505161232193,
+ "build_s": 8.4,
+ "heldout": {
+  "enwik8": {
+   "tokens": 1638400,
+   "events": 1306430,
+   "events_saved_pct": 20.26
+  },
+  "pairlogs": {
+   "tokens": 1638400,
+   "events": 1122996,
+   "events_saved_pct": 31.46
+  }
+ }
+}

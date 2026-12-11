@@ -1,0 +1,161 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-v24w/model.safetensors",
+ "vector": "int_v3_v24w_test_vector.json",
+ "k4": [
+  3,
+  10
+ ],
+ "rows": {
+  "short": {
+   "row": "short",
+   "rows": 3,
+   "T": 96,
+   "prefill_chunk": 16,
+   "decoded": 48,
+   "decode_step": 1,
+   "ring_rows": 0,
+   "rings": [
+    0,
+    0
+   ],
+   "k4_layers": [
+    3,
+    10
+   ],
+   "k4_cache_bytes": [
+    172224,
+    172224
+   ],
+   "logits": true,
+   "bounds": true
+  },
+  "long": {
+   "row": "long",
+   "rows": 1,
+   "T": 2560,
+   "prefill_chunk": 256,
+   "decoded": 64,
+   "decode_step": 1,
+   "ring_rows": 256,
+   "rings": [
+    2304,
+    2304
+   ],
+   "k4_layers": [
+    3,
+    10
+   ],
+   "k4_cache_bytes": [
+    1307136,
+    1307136
+   ],
+   "logits": true,
+   "bounds": true
+  },
+  "long_dec": {
+   "row": "long",
+   "rows": 1,
+   "T": 2560,
+   "prefill_chunk": 256,
+   "decoded": 640,
+   "decode_step": 1,
+   "ring_rows": 256,
+   "rings": [
+    2304,
+    2304
+   ],
+   "k4_layers": [
+    3,
+    10
+   ],
+   "k4_cache_bytes": [
+    1307136,
+    1307136
+   ],
+   "logits": true,
+   "bounds": true
+  },
+  "wrap": {
+   "row": "wrap",
+   "rows": 1,
+   "T": 8192,
+   "prefill_chunk": 256,
+   "decoded": 64,
+   "decode_step": 1,
+   "ring_rows": 256,
+   "rings": [
+    2304,
+    2304
+   ],
+   "k4_layers": [
+    3,
+    10
+   ],
+   "k4_cache_bytes": [
+    1307136,
+    1307136
+   ],
+   "logits": true,
+   "bounds": true
+  },
+  "wrap_d8": {
+   "row": "wrap",
+   "rows": 1,
+   "T": 8192,
+   "prefill_chunk": 256,
+   "decoded": 512,
+   "decode_step": 8,
+   "ring_rows": 256,
+   "rings": [
+    2304,
+    2304
+   ],
+   "k4_layers": [
+    3,
+    10
+   ],
+   "k4_cache_bytes": [
+    1307136,
+    1307136
+   ],
+   "logits": true,
+   "bounds": true
+  },
+  "wrap_1024": {
+   "row": "wrap",
+   "rows": 1,
+   "T": 8192,
+   "prefill_chunk": 1024,
+   "decoded": 64,
+   "decode_step": 1,
+   "ring_rows": 1024,
+   "rings": [
+    3072,
+    3072
+   ],
+   "k4_layers": [
+    3,
+    10
+   ],
+   "k4_cache_bytes": [
+    1731072,
+    1731072
+   ],
+   "logits": true,
+   "bounds": true
+  }
+ },
+ "k4_layers": [
+  3,
+  10
+ ],
+ "k4_ref_short_logits_differ_from_k8": true,
+ "k8_ref_short_matches_vector": true,
+ "k8_ref_long_matches_vector": true,
+ "k8_ref_wrap_matches_vector": true,
+ "k4_ref_long_logits_differ_from_k8": true,
+ "k4_ref_wrap_logits_differ_from_k8": true,
+ "k4_ref_cpu_cuda_agree": true,
+ "all_exact": true,
+ "seconds": 96
+}

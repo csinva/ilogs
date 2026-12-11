@@ -60,6 +60,10 @@
 #   START=$R/w768f_start TEACHER_MODEL=$R/v18wd_long/merged K4=0 SPLICE_RATE=1.0 SPLICE_CTX=8192 CUTS=logu:512:8192 SEED=30 LAYER_WINDOWS='0,2,3,4,6,8,9:256;1,7:2048' \
 #   NAME=w768f_probe JOB=il02-width-heal STEPS=500 WARMUP=50 SAVE_EVERY=250 MERGE_EVERY=250 TIME=00:40:00 bash reports/slurm_scripts/il02_v15_heal.sh
 # KV-sharing short heal: START/TEACHER v17f, LAYER_WINDOWS='0,2,3,4,5,7,9,10:512' KV_SHARE=8:1,14:6 SEED=14 NAME=v18s_share400 STEPS=400 WARMUP=40 SAVE_EVERY=100 MERGE_EVERY=100
+# v25k4 (2026-12-11, ilogs-main): K4 keys on v24w's two 2048-window globals (stored 3, 10), K4_LAYERS (train.py --k4-layers); unhealed +0.21% at 4K
+#   (data/benchmarks/glob_grid.py). From v24w, KD from v15c as v24w, v24w's windows and cuts; driven by reports/slurm_scripts/il02_resubmit.sh:
+#   START=$R/v24w_heal/merged TEACHER_MODEL=$R/v15c_heal/merged K4=0 QAT_EXTRA=n=s8,d=b128,g=k4 K4_LAYERS=3,10 SPLICE_RATE=1.0 SPLICE_CTX=8192
+#   CUTS=logu:512:8192 SEED=39 LAYER_WINDOWS='0,2,4,6,9,13:128;1,5,7,8,11,12:256;3,10:2048' NAME=v25k4_heal JOB=il02-glob-v25k4 STEPS=2500 MERGE_EVERY=2500
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -67,7 +71,7 @@ BASE=/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/
 # MIX_SHARES: domain shares of mix v3 as JSON (mix.py --shares; default v3's: agent 31%, syslog 14%, prose 20%, code 15%, structured 10%, multilingual 10%)
 eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 4.76e9 --version v3 ${MIX_SHARES:+--shares "$MIX_SHARES"} | grep -v '^#')"
 export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
-X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41"
+X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41,voyage-gpu-8"
 STEPS=${STEPS:-5000}
 NAME=${NAME:-v15_heal}
 # Splice B (ilogs-main, 2026-12-09; ilogs/finetune/splice.py): every eligible long repeat of a training unit is replaced by one input-only
@@ -80,7 +84,8 @@ TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (def
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=${CUTS:-logu:512:32768} B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G${QAT_EXTRA:+,$QAT_EXTRA} QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${TRAIN_EMBED:+ TRAIN_EMBED=1}"
-C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${K4_LAYERS:+ K4_LAYERS=$K4_LAYERS}${TRAIN_EMBED:+ TRAIN_EMBED=1}"
+# SKIP_CACHE=1: no cache job (resubmits of a run whose data cache exists; il02_resubmit.sh)
+[ "${SKIP_CACHE:-0}" = 1 ] && C=none || C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
-$RUN env $COMMON sbatch --parsable $X --dependency=afterok:${C%% *} --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch
+$RUN env $COMMON sbatch --parsable $X $([ "$C" = none ] || echo --dependency=afterok:${C%% *}) --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

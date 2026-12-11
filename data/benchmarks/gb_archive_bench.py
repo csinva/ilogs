@@ -38,7 +38,9 @@ else:  # older form: m_far m_near pairs
 arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
-VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack")}  # the version's mask rule
+VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs")}  # the version's mask rule
+if os.environ.get("GB_PAIRS"):  # token pairs (ilogs/pairs.py): GB_PAIRS="dict=archive|model|<pairs.npy>,n=4096,seg=tokens|events,rule=a|mean|file"
+    VM["pairs"] = dict(x.split("=", 1) for x in os.environ["GB_PAIRS"].replace(";", ",").split(",") if x)  # ";" also separates (ab.py arms)
 if os.environ.get("GB_VPACK"):  # v17.5 probe: packed vocabulary on any version
     VM["vpack"] = os.environ["GB_VPACK"] == "1"
 VGAINS = V.get("archive", {}).get("gains")  # v16: the version's per-archive gains (an arm's /gN overrides the sample size)
@@ -48,7 +50,9 @@ c = EngineCoder(os.environ.get("GB_MODEL", V["model"]), **dict(V["coder"], **({"
                                                               **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {}),
                                                               **({"kv_gb": float(os.environ["GB_KVGB"])} if os.environ.get("GB_KVGB") else {}),
                                                               **({"spec": int(os.environ["GB_SPEC"])} if os.environ.get("GB_SPEC") else {}),
-                                                              **({"draft_head": os.environ["GB_DHEAD"]} if os.environ.get("GB_DHEAD") else {})))
+                                                              **({"draft_head": os.environ["GB_DHEAD"]} if os.environ.get("GB_DHEAD") else {}),
+                                                              # GB_K4="3,10": K4 keys on these stored layers (v17.5; windowed or not)
+                                                              **({"k4": [int(i) for i in os.environ["GB_K4"].split(",") if i]} if os.environ.get("GB_K4") else {})))
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
 XTUNE = None
 if os.environ.get("GB_GSPLIT") == "1":  # v16 out-of-sample: gains tuned on the first half of the files, every arm on the second half
@@ -102,7 +106,9 @@ for mf, mn, thr, mask, kl, mk, g in arms:
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
-                                       "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs")}  # unzip side
+                                       "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs", "ngram_index", "slot_steps")}  # unzip side
+    if st.get("events"):  # token pairs: the coder's counts are events; steady rate in original residual tokens (archive-wide tokens per event)
+        ust["tokens_per_event"] = round(st["residual"] / st["events"], 5)
     emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
               sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
               per_input=dict(body=st.get("body_bytes"), inp=st.get("in_bytes")) if st.get("body_bytes") else None,

@@ -1,0 +1,191 @@
+{
+ "job": "2672351",
+ "sets": {
+  "rate_enwik8": {
+   "arms": [
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-off]",
+     "index": null,
+     "ratio": 8.4542,
+     "roundtrip": true,
+     "sha": "9c37644903adb593",
+     "zip_s": 89.4,
+     "unzip_s": 285.9,
+     "steady_tok_s": 66538,
+     "accepted_per_step": 0.2782,
+     "steps": 13232,
+     "ms_per_step": 21.266,
+     "ngram_index": null
+    },
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-a1bg]",
+     "index": "ix_a1bg",
+     "ratio": 8.4542,
+     "roundtrip": true,
+     "sha": "9c37644903adb593",
+     "zip_s": 91.1,
+     "unzip_s": 281.5,
+     "steady_tok_s": 67876,
+     "accepted_per_step": 0.314,
+     "steps": 12864,
+     "ms_per_step": 21.457,
+     "ngram_index": {
+      "index": "ix_a1bg",
+      "entries": 42080563,
+      "mb": 480.0,
+      "trials_ix": 7973696.0,
+      "hits_ix": 1537577.0,
+      "agree_trials": 1718449.0,
+      "agree_hits": 919121.0,
+      "dis_trials": 6082590.0,
+      "dis_hits_g": 1233379.0,
+      "dis_hits_ix": 570251.0
+     }
+    },
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-off]",
+     "index": null,
+     "ratio": 8.4542,
+     "roundtrip": true,
+     "sha": "9c37644903adb593",
+     "zip_s": 89.9,
+     "unzip_s": 285.6,
+     "steady_tok_s": 66604,
+     "accepted_per_step": 0.2781,
+     "steps": 13248,
+     "ms_per_step": 21.204,
+     "ngram_index": null
+    },
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-a1bg]",
+     "index": "ix_a1bg",
+     "ratio": 8.4542,
+     "roundtrip": true,
+     "sha": "9c37644903adb593",
+     "zip_s": 89.9,
+     "unzip_s": 280.7,
+     "steady_tok_s": 68048,
+     "accepted_per_step": 0.314,
+     "steps": 12864,
+     "ms_per_step": 21.413,
+     "ngram_index": {
+      "index": "ix_a1bg",
+      "entries": 42080563,
+      "mb": 480.0,
+      "trials_ix": 7973751.0,
+      "hits_ix": 1537663.0,
+      "agree_trials": 1719796.0,
+      "agree_hits": 919341.0,
+      "dis_trials": 6081328.0,
+      "dis_hits_g": 1233794.0,
+      "dis_hits_ix": 570035.0
+     }
+    }
+   ],
+   "n_pairs": 2,
+   "steady_gain": 0.0209,
+   "steady_gain_pairs": [
+    0.0201,
+    0.0217
+   ],
+   "accepted_gain": 0.1289,
+   "step_ms_change": 0.0094,
+   "unzip_s_change": -0.0163,
+   "same_archive": true,
+   "all_roundtrip": true
+  },
+  "rate_pairlogs": {
+   "arms": [
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-off]",
+     "index": null,
+     "ratio": 15.0826,
+     "roundtrip": true,
+     "sha": "1b1950765fed5581",
+     "zip_s": 87.4,
+     "unzip_s": 220.3,
+     "steady_tok_s": 84223,
+     "accepted_per_step": 0.5729,
+     "steps": 10576,
+     "ms_per_step": 20.322,
+     "ngram_index": null
+    },
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-a1bg]",
+     "index": "ix_a1bg",
+     "ratio": 15.0826,
+     "roundtrip": true,
+     "sha": "1b1950765fed5581",
+     "zip_s": 87.1,
+     "unzip_s": 215.3,
+     "steady_tok_s": 86681,
+     "accepted_per_step": 0.6312,
+     "steps": 10272,
+     "ms_per_step": 20.395,
+     "ngram_index": {
+      "index": "ix_a1bg",
+      "entries": 42080563,
+      "mb": 480.0,
+      "trials_ix": 10267343.0,
+      "hits_ix": 3263136.0,
+      "agree_trials": 3275500.0,
+      "agree_hits": 2701642.0,
+      "dis_trials": 6900401.0,
+      "dis_hits_g": 2744183.0,
+      "dis_hits_ix": 515058.0
+     }
+    },
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-off]",
+     "index": null,
+     "ratio": 15.0826,
+     "roundtrip": true,
+     "sha": "1b1950765fed5581",
+     "zip_s": 87.2,
+     "unzip_s": 220.2,
+     "steady_tok_s": 84383,
+     "accepted_per_step": 0.5732,
+     "steps": 10592,
+     "ms_per_step": 20.267,
+     "ngram_index": null
+    },
+    {
+     "arm": "gb64/192/marker/nogains [ngidx-a1bg]",
+     "index": "ix_a1bg",
+     "ratio": 15.0826,
+     "roundtrip": true,
+     "sha": "1b1950765fed5581",
+     "zip_s": 87.5,
+     "unzip_s": 214.5,
+     "steady_tok_s": 86992,
+     "accepted_per_step": 0.6311,
+     "steps": 10272,
+     "ms_per_step": 20.319,
+     "ngram_index": {
+      "index": "ix_a1bg",
+      "entries": 42080563,
+      "mb": 480.0,
+      "trials_ix": 10267288.0,
+      "hits_ix": 3262828.0,
+      "agree_trials": 3274139.0,
+      "agree_hits": 2700503.0,
+      "dis_trials": 6901457.0,
+      "dis_hits_g": 2745709.0,
+      "dis_hits_ix": 515781.0
+     }
+    }
+   ],
+   "n_pairs": 2,
+   "steady_gain": 0.0301,
+   "steady_gain_pairs": [
+    0.0292,
+    0.0309
+   ],
+   "accepted_gain": 0.1014,
+   "step_ms_change": 0.0031,
+   "unzip_s_change": -0.0243,
+   "same_archive": true,
+   "all_roundtrip": true
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "job": "2672403",
+ "doc": "one pair each: off, ix_a1bg (4-slot buckets), ix_a1bg8 (8-slot buckets, 46.8M entries), ix_a1bg8 at gate_k 1.25",
+ "arms": [
+  {
+   "set": "rate_pairlogs",
+   "arm": "gb64/192/marker/nogains [ngidx-off]",
+   "ratio": 15.082612474362124,
+   "roundtrip": true,
+   "sha": "1b1950765fed5581",
+   "unzip_s": 218.9691412448883,
+   "steady_tok_s": 84718.21466918838,
+   "accepted_per_step": 0.5728
+  },
+  {
+   "set": "rate_pairlogs",
+   "arm": "gb64/192/marker/nogains [ngidx-ix_a1bg]",
+   "ratio": 15.082612474362124,
+   "roundtrip": true,
+   "sha": "1b1950765fed5581",
+   "unzip_s": 215.97018146514893,
+   "steady_tok_s": 86626.35205959098,
+   "accepted_per_step": 0.6309
+  },
+  {
+   "set": "rate_pairlogs",
+   "arm": "gb64/192/marker/nogains [ngidx-ix_a1bg8]",
+   "ratio": 15.082612474362124,
+   "roundtrip": true,
+   "sha": "1b1950765fed5581",
+   "unzip_s": 213.82871437072754,
+   "steady_tok_s": 87215.66866827544,
+   "accepted_per_step": 0.6313
+  },
+  {
+   "set": "rate_pairlogs",
+   "arm": "gb64/192/marker/nogains [ngidx-ix_a1bg8-gk1.25]",
+   "ratio": 15.082612474362124,
+   "roundtrip": true,
+   "sha": "1b1950765fed5581",
+   "unzip_s": 214.24389672279358,
+   "steady_tok_s": 87198.15221677652,
+   "accepted_per_step": 0.6961
+  },
+  {
+   "set": "rate_enwik8",
+   "arm": "gb64/192/marker/nogains [ngidx-off]",
+   "ratio": 8.45421026100962,
+   "roundtrip": true,
+   "sha": "9c37644903adb593",
+   "unzip_s": 284.7640211582184,
+   "steady_tok_s": 66814.64782022435,
+   "accepted_per_step": 0.278
+  },
+  {
+   "set": "rate_enwik8",
+   "arm": "gb64/192/marker/nogains [ngidx-ix_a1bg]",
+   "ratio": 8.45421026100962,
+   "roundtrip": true,
+   "sha": "9c37644903adb593",
+   "unzip_s": 279.9170560836792,
+   "steady_tok_s": 68196.84491560062,
+   "accepted_per_step": 0.314
+  },
+  {
+   "set": "rate_enwik8",
+   "arm": "gb64/192/marker/nogains [ngidx-ix_a1bg8]",
+   "ratio": 8.45421026100962,
+   "roundtrip": true,
+   "sha": "9c37644903adb593",
+   "unzip_s": 280.5977318286896,
+   "steady_tok_s": 68070.15275125846,
+   "accepted_per_step": 0.3142
+  },
+  {
+   "set": "rate_enwik8",
+   "arm": "gb64/192/marker/nogains [ngidx-ix_a1bg8-gk1.25]",
+   "ratio": 8.45421026100962,
+   "roundtrip": true,
+   "sha": "9c37644903adb593",
+   "unzip_s": 286.9617598056793,
+   "steady_tok_s": 66653.21528860492,
+   "accepted_per_step": 0.3412
+  }
+ ]
+}

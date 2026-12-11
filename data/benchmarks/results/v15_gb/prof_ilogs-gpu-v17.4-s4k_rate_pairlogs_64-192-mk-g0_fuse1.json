@@ -1,0 +1,246 @@
+{
+ "version": "ilogs-gpu-v17.4-s4k",
+ "set": "rate_pairlogs",
+ "mb": 64.0,
+ "arm": "64/192/mk/g0",
+ "bytes": 67403803,
+ "ratio": 14.737781341272337,
+ "roundtrip": true,
+ "zip_s": 215.9646909236908,
+ "unzip_s": 153.83769726753235,
+ "slots": 2019,
+ "present_ids": 64569,
+ "mask_bytes": 14687,
+ "zip": {
+  "total_s": 129.51044282301115,
+  "groups": {
+   "other": 0.4628,
+   "GEMM": 0.2398,
+   "attention": 0.1754,
+   "norm / rope / quant": 0.0752,
+   "head + CDF": 0.0469
+  },
+  "top": [
+   [
+    "_iattn",
+    0.1296
+   ],
+   [
+    "_igemm_gu_silu_b",
+    0.1047
+   ],
+   [
+    "_igemm_rq",
+    0.0713
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<a",
+    0.0686
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<a",
+    0.0547
+   ],
+   [
+    "_qkrope3",
+    0.051
+   ],
+   [
+    "_ihead8",
+    0.0469
+   ],
+   [
+    "_igemm_down_b",
+    0.0335
+   ],
+   [
+    "kernel_cutlass_kernel_flash_attncuteflash_bwd_sm90FlashAttentionBackwardSm90_obj",
+    0.0322
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c1",
+    0.0255
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_ke",
+    0.0244
+   ],
+   [
+    "_norm8s",
+    0.0229
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::converting_copy_ke",
+    0.0209
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespa",
+    0.0203
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<floa",
+    0.0182
+   ],
+   [
+    "nvjet_sm90_tst_256x128_64x4_1x2_h_bz_coopA_NNT",
+    0.0172
+   ],
+   [
+    "kernel_cutlass_kernel_quackepiloguefrontendGemmMod__lce_vscale_epi_08b0c1173177e",
+    0.016
+   ],
+   [
+    "kernel_cutlass_kernel_quackepiloguefrontendGemmMod_scaled_exp_target_epi_5e0ea18",
+    0.0143
+   ],
+   [
+    "_iblk",
+    0.0133
+   ],
+   [
+    "void at::native::reduce_kernel<128, 4, at::native::ReduceOp<c10::BFloat16, at::n",
+    0.0129
+   ],
+   [
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::f",
+    0.0129
+   ],
+   [
+    "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymo",
+    0.0111
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::round_kernel_cuda(",
+    0.0109
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<floa",
+    0.0108
+   ],
+   [
+    "nvjet_sm90_tst_256x128_64x4_1x2_h_bz_coopA_TNT",
+    0.0103
+   ]
+  ]
+ },
+ "unzip": {
+  "total_s": 18.125883958333315,
+  "groups": {
+   "attention": 0.4208,
+   "GEMM": 0.324,
+   "norm / rope / quant": 0.1206,
+   "head + CDF": 0.0671,
+   "other": 0.0643,
+   "draft": 0.002,
+   "range coder": 0.0012
+  },
+  "top": [
+   [
+    "_iattn",
+    0.4208
+   ],
+   [
+    "_igemm_gu_silu_b",
+    0.1708
+   ],
+   [
+    "_igemm_rq",
+    0.1023
+   ],
+   [
+    "_qkrope3",
+    0.0796
+   ],
+   [
+    "_ihead8",
+    0.0671
+   ],
+   [
+    "_igemm_down_b",
+    0.0509
+   ],
+   [
+    "_norm8s",
+    0.0392
+   ],
+   [
+    "_iblk",
+    0.0214
+   ],
+   [
+    "_oreq3",
+    0.0129
+   ],
+   [
+    "Memset (Device)",
+    0.0073
+   ],
+   [
+    "void at::native::sbtopk::gatherTopK<long, unsigned int, 1, f",
+    0.0066
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<2, at::native",
+    0.0058
+   ],
+   [
+    "_build",
+    0.0024
+   ],
+   [
+    "_draft",
+    0.002
+   ],
+   [
+    "_norm8",
+    0.0018
+   ],
+   [
+    "_bnd",
+    0.0012
+   ],
+   [
+    "_dec",
+    0.0012
+   ],
+   [
+    "Memcpy HtoD (Pinned -> Device)",
+    0.0012
+   ],
+   [
+    "_clook",
+    0.0009
+   ],
+   [
+    "void at::native::unrolled_elementwise_kernel<at::native::dir",
+    0.0008
+   ],
+   [
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<",
+    0.0006
+   ],
+   [
+    "_post",
+    0.0004
+   ],
+   [
+    "void at::native::vectorized_gather_kernel<16, long>(char*, c",
+    0.0004
+   ],
+   [
+    "_accept",
+    0.0004
+   ],
+   [
+    "_count",
+    0.0004
+   ]
+  ]
+ },
+ "unzip_stats": {
+  "steady_s": 110.317,
+  "steady_tokens": 14059797,
+  "tokens_total": 17364515,
+  "drain_s": 35.95
+ }
+}

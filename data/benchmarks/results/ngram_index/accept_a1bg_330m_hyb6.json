@@ -1,0 +1,689 @@
+{
+ "doc": "Offline acceptance of corpus-index drafts (ilogs/specx/ngram_index.py) next to today's in-archive GPU chain, under the\nengine's global row budget (gate_k 1: R + K rows per step, K = live slots, top-K drafts by calibrated cumulative P(accept)).\n\nStreams: specx.data held-out residual streams at 4,096-token segments (rate_pairlogs, rate_enwik8, first 32 MB each; coded\ntokens, markers removed; a step never drafts at or past the next hole and the marker after a hole takes one row, as\nsim.run_budget). Slots: SLOTS live at once (longest segment first, a freed slot takes the next segment).\n\nDrafts per slot and step (a draft is accepted iff it equals the true token, as in the engine):\n  gpu   gpu_draft rule (most recent occurrence of the longest matching order 32/16/8/4/2/1 in any segment's decoded tokens,\n        <= 7 tokens, cut at that segment's decoded length); calibrated per (order, depth): conditional rate (hit+1)/(trial+2).\n  ix    the index's greedy chain: at depth d the stored answer for the context ending at d (index lookup after appending the\n        drafts so far; while drafts are accepted they equal the true tokens, so the per-position teacher-forced answer is\n        exact); calibrated per feature f = (matched index order, top-1 share bucket, count bucket).\nModes:\n  gpu   gpu chain only (today, minus the CPU drafter, which this simulation does not model)\n  sep   per slot the chain whose depth-1 P is higher (the engine's usec rule for the CPU chain), cumulative P along it\n  mix   per token: candidates gpu[d] (while the gpu chain agrees with the tokens chosen before it) and ix[d]; agreement and\n        disagreement have their own calibration cells P[go, d, f] (go = gpu order or none); the higher-P candidate is taken,\n        the chain's cumulative P is the product (a PPM-like blend of the in-context repeat and the corpus counts)\n  ix    index chain only\nCalibration is online (counts of every reachable draft against the truth, as the engine learns), starting at 0.5.\nModel time per step: a + b x live + c x rows (specx/throughput.fit()); tokens per model second -> speedup vs mode gpu.\nRun: .venv/bin/python -P data/benchmarks/specx/ngram_accept.py <corpus tag> [minc minp ...]\nWrites data/benchmarks/results/ngram_index/accept_<tag>.json\n",
+ "corpus": {
+  "tag": "a1bg_330m",
+  "tokens": 329766691,
+  "units": 236656,
+  "agent_share": 0.75,
+  "seed": 1,
+  "cache": "/data20/chandan.singh/runs/lp03_ft/data_cache/db036cfd428eedd5.pkl",
+  "split": "train (cache units; vals excluded)",
+  "eval_filter": {
+   "window": 32,
+   "max_docs": 20,
+   "max_share": 0.01,
+   "eval_docs": 752,
+   "eval_tokens": 83301821,
+   "eval_windows": 83278534,
+   "fingerprints": 62962871,
+   "units_with_hits": 8469,
+   "units_dropped": 4466,
+   "tokens_dropped": 11690255,
+   "window_hits_total": 654219,
+   "window_hits_kept": 55426,
+   "seconds": 157
+  },
+  "parent": "a1bg",
+  "subsample_seed": 0
+ },
+ "segment": 4096,
+ "slots": 1536,
+ "fit": {
+  "a": 1.5453095872156097,
+  "b": 0.01900227282145649,
+  "c": 0.004479514523217046,
+  "max_err_ms": 0.3778113127131242,
+  "points": 12
+ },
+ "oracle_orders": [
+  128,
+  96,
+  64,
+  48,
+  32,
+  24,
+  16,
+  12,
+  10,
+  8,
+  6,
+  5,
+  4,
+  3,
+  2
+ ],
+ "hybrid": "a1bg,10,6",
+ "length_bins": [
+  2,
+  3,
+  4,
+  5,
+  8,
+  12,
+  24,
+  48,
+  96
+ ],
+ "sets": {
+  "pairlogs": {
+   "positions": 8679877,
+   "coverage": {
+    "128": {
+     "found": 0.001,
+     "top1_acc": 0.9968
+    },
+    "96": {
+     "found": 0.0012,
+     "top1_acc": 0.9959
+    },
+    "64": {
+     "found": 0.0014,
+     "top1_acc": 0.9926
+    },
+    "48": {
+     "found": 0.0017,
+     "top1_acc": 0.9793
+    },
+    "32": {
+     "found": 0.0027,
+     "top1_acc": 0.9509
+    },
+    "24": {
+     "found": 0.0049,
+     "top1_acc": 0.895
+    },
+    "16": {
+     "found": 0.014,
+     "top1_acc": 0.7912
+    },
+    "12": {
+     "found": 0.0405,
+     "top1_acc": 0.6238
+    },
+    "10": {
+     "found": 0.0704,
+     "top1_acc": 0.5958
+    },
+    "8": {
+     "found": 0.1283,
+     "top1_acc": 0.5399
+    },
+    "6": {
+     "found": 0.2312,
+     "top1_acc": 0.4986
+    },
+    "5": {
+     "found": 0.3146,
+     "top1_acc": 0.4433
+    },
+    "4": {
+     "found": 0.4369,
+     "top1_acc": 0.3766
+    },
+    "3": {
+     "found": 0.6251,
+     "top1_acc": 0.3127
+    },
+    "2": {
+     "found": 0.8781,
+     "top1_acc": 0.2345
+    }
+   },
+   "runs": [
+    {
+     "mode": "gpu",
+     "minc": 1,
+     "minp": 0.0,
+     "orders": "all",
+     "tokens_per_slot_step": 1.6607,
+     "rows_per_slot_step": 2.0,
+     "steps": 5377,
+     "tok_s": 56198,
+     "acc_gpu": 3453305,
+     "acc_ix": 0,
+     "acc_both": 0,
+     "ix_answer_share": 0.8813,
+     "ix_top1_acc": 0.3069,
+     "sim_s": 5.1,
+     "accepted_by_len": {
+      ">=2": [
+       829059,
+       0,
+       0
+      ],
+      ">=3": [
+       500122,
+       0,
+       0
+      ],
+      ">=4": [
+       391054,
+       0,
+       0
+      ],
+      ">=5": [
+       722244,
+       0,
+       0
+      ],
+      ">=8": [
+       457437,
+       0,
+       0
+      ],
+      ">=12": [
+       200050,
+       0,
+       0
+      ],
+      ">=24": [
+       21005,
+       0,
+       0
+      ],
+      ">=48": [
+       0,
+       0,
+       0
+      ],
+      ">=96": [
+       0,
+       0,
+       0
+      ],
+      "none": [
+       332334,
+       0,
+       0
+      ]
+     },
+     "answers_by_len": {
+      ">=2": 2692693,
+      ">=3": 1517376,
+      ">=4": 910776,
+      ">=5": 1409080,
+      ">=8": 766666,
+      ">=12": 310193,
+      ">=24": 42987,
+      ">=48": 0,
+      ">=96": 0,
+      "none": 1030106
+     },
+     "speedup": 1.0
+    },
+    {
+     "mode": "mix",
+     "minc": 1,
+     "minp": 0.0,
+     "orders": "all",
+     "tokens_per_slot_step": 1.7528,
+     "rows_per_slot_step": 2.0,
+     "steps": 5150,
+     "tok_s": 59278,
+     "acc_gpu": 1863842,
+     "acc_ix": 169780,
+     "acc_both": 1694137,
+     "ix_answer_share": 0.8813,
+     "ix_top1_acc": 0.3069,
+     "sim_s": 4.8,
+     "accepted_by_len": {
+      ">=2": [
+       636483,
+       10321,
+       324971
+      ],
+      ">=3": [
+       262783,
+       22125,
+       282552
+      ],
+      ">=4": [
+       159928,
+       16102,
+       211025
+      ],
+      ">=5": [
+       267596,
+       46878,
+       445584
+      ],
+      ">=8": [
+       140916,
+       36353,
+       279479
+      ],
+      ">=12": [
+       47450,
+       21903,
+       133301
+      ],
+      ">=24": [
+       950,
+       16098,
+       17225
+      ],
+      ">=48": [
+       0,
+       0,
+       0
+      ],
+      ">=96": [
+       0,
+       0,
+       0
+      ],
+      "none": [
+       347736,
+       0,
+       0
+      ]
+     },
+     "answers_by_len": {
+      ">=2": 2692693,
+      ">=3": 1517376,
+      ">=4": 910776,
+      ">=5": 1409080,
+      ">=8": 766666,
+      ">=12": 310193,
+      ">=24": 42987,
+      ">=48": 0,
+      ">=96": 0,
+      "none": 1030106
+     },
+     "speedup": 1.0548
+    },
+    {
+     "mode": "mixp",
+     "minc": 1,
+     "minp": 0.0,
+     "orders": "all",
+     "tokens_per_slot_step": 1.7487,
+     "rows_per_slot_step": 2.0,
+     "steps": 5148,
+     "tok_s": 59148,
+     "acc_gpu": 1858378,
+     "acc_ix": 152127,
+     "acc_both": 1705649,
+     "ix_answer_share": 0.8813,
+     "ix_top1_acc": 0.3069,
+     "sim_s": 4.9,
+     "accepted_by_len": {
+      ">=2": [
+       640773,
+       10243,
+       326356
+      ],
+      ">=3": [
+       263703,
+       19407,
+       282041
+      ],
+      ">=4": [
+       158441,
+       13794,
+       212957
+      ],
+      ">=5": [
+       267509,
+       43620,
+       447022
+      ],
+      ">=8": [
+       139344,
+       30602,
+       283037
+      ],
+      ">=12": [
+       47141,
+       18532,
+       136809
+      ],
+      ">=24": [
+       810,
+       15929,
+       17427
+      ],
+      ">=48": [
+       0,
+       0,
+       0
+      ],
+      ">=96": [
+       0,
+       0,
+       0
+      ],
+      "none": [
+       340657,
+       0,
+       0
+      ]
+     },
+     "answers_by_len": {
+      ">=2": 2692693,
+      ">=3": 1517376,
+      ">=4": 910776,
+      ">=5": 1409080,
+      ">=8": 766666,
+      ">=12": 310193,
+      ">=24": 42987,
+      ">=48": 0,
+      ">=96": 0,
+      "none": 1030106
+     },
+     "speedup": 1.0525
+    }
+   ]
+  },
+  "enwik8": {
+   "positions": 9265386,
+   "coverage": {
+    "128": {
+     "found": 0.0,
+     "top1_acc": 0.0
+    },
+    "96": {
+     "found": 0.0,
+     "top1_acc": 0.0
+    },
+    "64": {
+     "found": 0.0,
+     "top1_acc": 0.0
+    },
+    "48": {
+     "found": 0.0,
+     "top1_acc": 0.9286
+    },
+    "32": {
+     "found": 0.0,
+     "top1_acc": 0.7857
+    },
+    "24": {
+     "found": 0.0001,
+     "top1_acc": 0.8451
+    },
+    "16": {
+     "found": 0.0005,
+     "top1_acc": 0.5489
+    },
+    "12": {
+     "found": 0.0025,
+     "top1_acc": 0.6282
+    },
+    "10": {
+     "found": 0.0063,
+     "top1_acc": 0.5728
+    },
+    "8": {
+     "found": 0.0196,
+     "top1_acc": 0.4673
+    },
+    "6": {
+     "found": 0.0583,
+     "top1_acc": 0.3989
+    },
+    "5": {
+     "found": 0.1077,
+     "top1_acc": 0.3207
+    },
+    "4": {
+     "found": 0.2184,
+     "top1_acc": 0.2508
+    },
+    "3": {
+     "found": 0.4521,
+     "top1_acc": 0.1971
+    },
+    "2": {
+     "found": 0.8124,
+     "top1_acc": 0.1634
+    }
+   },
+   "runs": [
+    {
+     "mode": "gpu",
+     "minc": 1,
+     "minp": 0.0,
+     "orders": "all",
+     "tokens_per_slot_step": 1.2923,
+     "rows_per_slot_step": 2.0,
+     "steps": 6717,
+     "tok_s": 43943,
+     "acc_gpu": 2095776,
+     "acc_ix": 0,
+     "acc_both": 0,
+     "ix_answer_share": 0.8157,
+     "ix_top1_acc": 0.1906,
+     "sim_s": 5.7,
+     "accepted_by_len": {
+      ">=2": [
+       883404,
+       0,
+       0
+      ],
+      ">=3": [
+       377302,
+       0,
+       0
+      ],
+      ">=4": [
+       150721,
+       0,
+       0
+      ],
+      ">=5": [
+       189720,
+       0,
+       0
+      ],
+      ">=8": [
+       72267,
+       0,
+       0
+      ],
+      ">=12": [
+       10142,
+       0,
+       0
+      ],
+      ">=24": [
+       177,
+       0,
+       0
+      ],
+      ">=48": [
+       0,
+       0,
+       0
+      ],
+      ">=96": [
+       0,
+       0,
+       0
+      ],
+      "none": [
+       412043,
+       0,
+       0
+      ]
+     },
+     "answers_by_len": {
+      ">=2": 4187479,
+      ">=3": 1905595,
+      ">=4": 691603,
+      ">=5": 591727,
+      ">=8": 158349,
+      ">=12": 22702,
+      ">=24": 607,
+      ">=48": 0,
+      ">=96": 0,
+      "none": 1707324
+     },
+     "speedup": 1.0
+    },
+    {
+     "mode": "mix",
+     "minc": 1,
+     "minp": 0.0,
+     "orders": "all",
+     "tokens_per_slot_step": 1.3435,
+     "rows_per_slot_step": 2.0,
+     "steps": 6512,
+     "tok_s": 45665,
+     "acc_gpu": 1330050,
+     "acc_ix": 260102,
+     "acc_both": 778739,
+     "ix_answer_share": 0.8157,
+     "ix_top1_acc": 0.1906,
+     "sim_s": 5.7,
+     "accepted_by_len": {
+      ">=2": [
+       548838,
+       98433,
+       358635
+      ],
+      ">=3": [
+       179123,
+       76543,
+       176290
+      ],
+      ">=4": [
+       71121,
+       30400,
+       75002
+      ],
+      ">=5": [
+       50683,
+       36229,
+       119123
+      ],
+      ">=8": [
+       16871,
+       13547,
+       41873
+      ],
+      ">=12": [
+       699,
+       4586,
+       7729
+      ],
+      ">=24": [
+       10,
+       364,
+       87
+      ],
+      ">=48": [
+       0,
+       0,
+       0
+      ],
+      ">=96": [
+       0,
+       0,
+       0
+      ],
+      "none": [
+       462705,
+       0,
+       0
+      ]
+     },
+     "answers_by_len": {
+      ">=2": 4187479,
+      ">=3": 1905595,
+      ">=4": 691603,
+      ">=5": 591727,
+      ">=8": 158349,
+      ">=12": 22702,
+      ">=24": 607,
+      ">=48": 0,
+      ">=96": 0,
+      "none": 1707324
+     },
+     "speedup": 1.0392
+    },
+    {
+     "mode": "mixp",
+     "minc": 1,
+     "minp": 0.0,
+     "orders": "all",
+     "tokens_per_slot_step": 1.3414,
+     "rows_per_slot_step": 2.0,
+     "steps": 6522,
+     "tok_s": 45593,
+     "acc_gpu": 1326027,
+     "acc_ix": 254260,
+     "acc_both": 777599,
+     "ix_answer_share": 0.8157,
+     "ix_top1_acc": 0.1906,
+     "sim_s": 5.7,
+     "accepted_by_len": {
+      ">=2": [
+       544231,
+       97081,
+       359036
+      ],
+      ">=3": [
+       181905,
+       76420,
+       175291
+      ],
+      ">=4": [
+       70447,
+       28494,
+       74111
+      ],
+      ">=5": [
+       49170,
+       36246,
+       118789
+      ],
+      ">=8": [
+       17448,
+       11362,
+       42181
+      ],
+      ">=12": [
+       612,
+       4295,
+       8099
+      ],
+      ">=24": [
+       8,
+       362,
+       92
+      ],
+      ">=48": [
+       0,
+       0,
+       0
+      ],
+      ">=96": [
+       0,
+       0,
+       0
+      ],
+      "none": [
+       462206,
+       0,
+       0
+      ]
+     },
+     "answers_by_len": {
+      ">=2": 4187479,
+      ">=3": 1905595,
+      ">=4": 691603,
+      ">=5": 591727,
+      ">=8": 158349,
+      ">=12": 22702,
+      ">=24": 607,
+      ">=48": 0,
+      ">=96": 0,
+      "none": 1707324
+     },
+     "speedup": 1.0375
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "index": {
+  "name": "fm_a1bg_200m",
+  "format": "ilogs-fm-1 (reversed tokens, wavelet matrix, 256-bit rank blocks)",
+  "corpus": "a1bg_200m",
+  "n": 200001873,
+  "tokens": 199858387,
+  "sigma": 107381,
+  "levels": 17,
+  "bytes": 480278516,
+  "mb": 480.3,
+  "bytes_per_token": 2.403,
+  "tokens_per_mb": 416130,
+  "sa_s": 46.1,
+  "build_s": 106.4
+ },
+ "sets": {
+  "pairlogs": {
+   "positions": 8679877,
+   "seconds": 65.1,
+   "positions_per_s": 133355,
+   "extensions": 45039618,
+   "extensions_per_token": 5.189,
+   "answer_share": 0.8584,
+   "top1_acc": 0.3004,
+   "mean_match": 4.2,
+   "share_match_ge": {
+    "2": 0.8596,
+    "4": 0.4136,
+    "8": 0.114,
+    "16": 0.0111,
+    "32": 0.0018,
+    "64": 0.0008,
+    "128": 0.0006,
+    "256": 0.0003
+   },
+   "acc_by_len": {
+    "2-3": 0.1985,
+    "4-7": 0.3623,
+    "8-15": 0.5094,
+    "16-31": 0.7457,
+    "32-63": 0.9068,
+    "64-127": 0.9806,
+    "128-1073741823": 0.9957
+   }
+  },
+  "enwik8": {
+   "positions": 9265386,
+   "seconds": 67.3,
+   "positions_per_s": 137724,
+   "extensions": 33544617,
+   "extensions_per_token": 3.62,
+   "answer_share": 0.7865,
+   "top1_acc": 0.189,
+   "mean_match": 2.62,
+   "share_match_ge": {
+    "2": 0.7874,
+    "4": 0.1981,
+    "8": 0.0177,
+    "16": 0.0004,
+    "32": 0.0,
+    "64": 0.0,
+    "128": 0.0,
+    "256": 0.0
+   },
+   "acc_by_len": {
+    "2-3": 0.1609,
+    "4-7": 0.2524,
+    "8-15": 0.4776,
+    "16-31": 0.4909,
+    "32-63": 0.8068
+   }
+  }
+ }
+}

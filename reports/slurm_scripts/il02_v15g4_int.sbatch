@@ -9,7 +9,7 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=160G
 #SBATCH --time=03:00:00
-#SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41
+#SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41,voyage-gpu-8
 #SBATCH --output=/data20/chandan.singh/models/tmp_intv3_check/%x_%j.log
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs

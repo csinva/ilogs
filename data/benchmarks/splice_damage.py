@@ -15,6 +15,7 @@ token after a removed run (dedup_damage.py's rule). Reports extra bits per token
 residual tokens, and bits per byte of both streams.
 Run (1 GPU): .venv/bin/python data/benchmarks/splice_damage.py --model DIR --name TAG [--marker A|B] [--S 8192 32768]
   [--windows "1:4096;0,2:256"] [--kv-share "8:1,14:6"] (untrained per-layer window override, qwen3.set_layer_windows; globals allowed) [--out DIR]
+  [--k4-layers 3,10 --qat <spec>,g=k4] (QAT g=k4 on these stored layers whatever their window: K4 keys on them only)
 Writes data/benchmarks/results/v15_splice/damage_<TAG>_<marker>.json (or --out).
 """
 import argparse, json, math, sys, time
@@ -99,6 +100,7 @@ def main():
     ap.add_argument("--windows", default=None, help="per-layer window override on stored layers 'I,J:W[;K:W]' (a global layer becomes windowed)")
     ap.add_argument("--kv-share", default=None, help="untrained cross-layer KV sharing 'R:S[,R:S]' (qwen3.set_kv_share)")
     ap.add_argument("--out", default=None, help="result dir (default results/v15_splice)")
+    ap.add_argument("--k4-layers", default=None, help="stored layers 'I,J' that QAT g=k4 acts on (layer.glob = True), windowed or not")
     ap.add_argument("--qat", default=None, help="QAT spec of the forward (default: the checkpoint's ilogs_qat)")
     a = ap.parse_args()
     cfg = json.loads((Path(a.model) / "config.json").read_text())
@@ -112,12 +114,16 @@ def main():
     if a.kv_share:
         Q.set_kv_share(model, {int(r): int(s_) for r, s_ in (x.split(":") for x in a.kv_share.split(","))})
         print("kv_share", model.config["ilogs_kv_share"], flush=True)
+    if a.k4_layers:
+        assert "g=k4" in spec, "--k4-layers needs g=k4 in --qat"
+        for i in a.k4_layers.split(","):
+            model.layers[int(i)].glob = True
     if "e=" in spec:
         Q.embed_qat(model, dict(x.split("=") for x in spec.split(","))["e"])
     Q.set_qat(spec or None)
     Q.MAX_UNIT = 32769
     sets = json.loads(H.SETS.read_text())["sets"]
-    res = dict(model=a.model, name=a.name, windows=[0 if not l.window else (l.win or WINDOW) for l in model.layers], kv_heads=[l.nkv for l in model.layers], kv_share=model.config.get("ilogs_kv_share"), qat=spec, marker=a.marker, tail=a.tail, marker_id=MARKER if a.marker == "B" else None, dedup="gb_archive.parse m_far 64 m_near 192",
+    res = dict(model=a.model, name=a.name, windows=[0 if not l.window else (l.win or WINDOW) for l in model.layers], kv_heads=[l.nkv for l in model.layers], kv_share=model.config.get("ilogs_kv_share"), qat=spec, k4_layers=[i for i, l in enumerate(model.layers) if l.glob] if "g=k4" in spec else [], marker=a.marker, tail=a.tail, marker_id=MARKER if a.marker == "B" else None, dedup="gb_archive.parse m_far 64 m_near 192",
                sets={})
     for name in SETS:
         texts = [t for _, t in H.read_docs(sets[name]["docs"])]
