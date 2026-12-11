@@ -2171,7 +2171,8 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.6-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v18.2-short-window-model"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_SEG = 4096  # its segment length (versions swept over segment lengths have runs at several)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2201,11 +2202,11 @@ def per_type_data():
     from ablations_table import AGENT
     R = [json.loads(l) for l in open(GBRES)]
     pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == _varm(PT_VER) + "/gains"  # noqa: E731
-                                                and (r.get("per_input") or not pi) and (job is None or r.get("job") == job)), None)
+                                                and (r.get("per_input") or not pi) and (job is None or r.get("job") == job) and (r.get("segment") or PT_SEG) == PT_SEG), None)
     e, p = pick("t1_enwik8", True), pick("t1_pairlogs", True)
     ARM = _varm(PT_VER) + "/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
     rate = lambda st, big=False: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == ARM  # noqa: E731
-                                       and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7)), None)
+                                       and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7) and (r.get("segment") or PT_SEG) == PT_SEG), None)
     rp, re_ = rate("rate_pairlogs"), rate("rate_enwik8")
     if not (e and p and rp and re_):
         return None
