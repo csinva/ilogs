@@ -189,8 +189,7 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"]),
          ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"]),
          ("v174pgb", "ilogs-gpu-v17.4p", "v17.4p: v17.4 + token pairs (shared 4,096, trained rows)", "#1971c2", ["ilogs-gpu-v17.4p-s4k"]),
-         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"]),
-         ("v176qgb", "ilogs-gpu-v17.6q", "v17.6q: v17.6 + corpus n-gram index on pair events", "#5f3dc4", ["ilogs-gpu-v17.6q-s4k"])]
+         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -2143,7 +2142,7 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.5f-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v17.6-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2237,7 +2236,7 @@ def per_type_block():
     rows += f"<tr class=mean><td>weighted (1/4 each)</td><td>{wr:.2f}</td><td>{fmt(wz)}</td><td>{fmt(wu)}</td><td></td></tr>"
     vtxt = "; ".join(f"{n}: {a / 1e6:.0f} MB predicts {b / 1e6:.0f} MB with zip {z:+.1f}% and unzip {uu:+.1f}% (gain tuning, a fixed cost, took {g1:.0f} s and {g2:.0f} s)"
                      for n, a, b, z, uu, g1, g2 in val)
-    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with local windows of 64 and 128 tokens and global windows of 1,024 and 2,048 (v26s10), typed-field side streams for timestamps, hex ids and API ids, GB copies of 48+ / 128+ tokens, corpus n-gram drafts, packed vocabulary, 4,096-token segments, '
+    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with local windows of 64 and 128 tokens and global windows of 1,024 and 2,048 (v26s10), token pairs (a shared 4,096-pair dictionary with trained rows, coded as single events; 4,096-event segments), typed-field side streams for timestamps, hex ids and API ids, GB copies of 48+ / 128+ tokens, packed vocabulary, '
             'speculation gating and CPU drafts), per eval type: compression ratio (geometric mean over the type&rsquo;s files) and estimated '
             'zip and unzip time per GB on one H100; the last row weights the four types 1/4 each, the weighting of <a href="#fig-1">Fig. 1</a> '
             'and <a href="#fig-2a">Fig. 2a</a>. Ratios come from inside the two archives of Table 1&rsquo;s files (enwik8; the six PairLogsLong '
