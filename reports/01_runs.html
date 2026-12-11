@@ -26,8 +26,10 @@ global layers at 2,048, healed): 21.8 min, 0.69 h, 12.1 (6.7x unzip, 2.5x zip, -
 step): 21.6 min, 0.66 h, 12.1 (7.0x); v17.5-s4k (locals at 64 and 128, global windows 1,024 and 2,048, healed): 22.3 min, 0.62 h, 11.9
 (7.5x); v17.5f-s4k (+ typed-field side streams and copies of 48/128 tokens): 20.5 min, 0.58 h (34.5 min), 11.9 (8.1x unzip, 2.7x zip,
 -20% ratio); v17.6-s4k (+ token pairs: a shared 4,096-pair dictionary, trained rows; remeasured 2026-12-11 with cheaper integer GEMM
-epilogues, same archive bytes): 17.6 min, 0.47 h (28.4 min), 11.8 (9.8x unzip, 3.2x zip, -20% ratio); v18 (v17.6 swept over segment
-length, the v18 curve in <a href="#fig-2a">Fig. 2a</a>): 2K 27.2 min unzip at 11.4, 8K 30.1 min at 12.2. Ratios here weight enwik8 1/4 and each PairLogs agent 1/4 (<a href="#tab-1d">Table 1d</a>, exact per type and
+epilogues, same archive bytes): 17.6 min, 0.47 h (28.4 min), 11.8 (9.8x unzip, 3.2x zip, -20% ratio); v18 (one curve in <a href="#fig-2a">Fig. 2a</a>: the
+short-window v17.6 model at 2K-8K segments, then v16.8's long-window model at 8K-32K): 27.2 min unzip at 11.4 up to 2.6 h at 14.5;
+v18.1 (+ line-number prefix removal, half the extra verification rows): 2K 16.5 min zip, 24.6 min unzip at 11.6; 4K 26.3 min at 12.0;
+long-window 32K 2.55 h at 14.75. Ratios here weight enwik8 1/4 and each PairLogs agent 1/4 (<a href="#tab-1d">Table 1d</a>, exact per type and
 on a Mac: v17.6-s4k 11.37, 19 min zip and 29 min unzip per GB on the cheaper GEMM epilogues; v17.5f-s4k 11.46, 21 and 36 min; v17.4-s4k 11.97, 22 and 41 min). Plan in
 <a href="01b_plan.html#sec-0-2">report 01b</a>. Generated 2026-12-11 ET.</p>
 <ul class=lead>
