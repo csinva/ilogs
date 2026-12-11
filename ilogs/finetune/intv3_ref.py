@@ -441,6 +441,7 @@ def build(a):
                 **(dict(window_rule=WINDOW_RULE) if window or cfg.get("ilogs_windows") else {}),
                 **(dict(windows=[int(x) for x in cfg["ilogs_windows"]], window_sinks=4) if cfg.get("ilogs_windows") else {}), static=static, static_log2=steps if any(static.values()) else None,
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
+                **(dict(k4_layers=[int(i) for i in cfg["ilogs_k4_layers"]]) if cfg.get("ilogs_k4_layers") else {}),  # K4 key layers (qwen3.set_k4_layers; k4_layer_list reads it)
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
                 **(dict(d_block=D_BLOCK, d_ecap=E_CAP) if dblk else {}),  # block-scaled D8 (IntV3.down_block)

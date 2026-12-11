@@ -28,6 +28,7 @@ B8, B4 = 256, 200  # KV bytes per (token, KV head): K8 + V8; K4 record + V8
 
 WIN = {"g3_1024": {3: 1024}, "g3_512": {3: 512}, "g3_256": {3: 256}, "g10_1024": {10: 1024}, "both_1024": {3: 1024, 10: 1024}}
 CELLS = {"ref": ({}, False), **{k: (o, False) for k, o in WIN.items()}, "k4": ({}, True), **{f"k4+{k}": (o, True) for k, o in WIN.items()}}
+HEALS = {"v25k4_s2500": ({}, True)}  # healed: v24w + 2.5K steps with K4 keys on 3, 10 (v25k4_package.py), vs the same v24w reference
 
 
 def mean_read(w):
@@ -76,7 +77,7 @@ def table():
     ref, p0, b0 = bits("ref"), sum(map(mean_read, BASE)), kv_bytes(BASE, False)
     g0 = sum(mean_read(BASE[i]) for i in GLOB) * B8  # the globals' KV bytes in v24w
     rows = []
-    for name, (over, k4) in CELLS.items():
+    for name, (over, k4) in {**CELLS, **HEALS}.items():
         b = bits(name)
         if not b or not ref:
             continue
