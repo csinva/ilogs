@@ -290,6 +290,22 @@ heads training).</li>
 {{ideas}}
 {{jobs}}
 
+<table id=tab-0-ft class=text><caption><b>Table 0c.</b> Fine-tuning results of the ilogs-finetune session, 2026-12-10 to 12-11 (no separate
+fine-tuning report: its results are reported here). Bits change at 4K-token segments on held-out data against the named reference
+(lower is better); int = sha prefix of the integer model file; node-hours of H100 training.</caption>
+<tr><th>run</th><th>what</th><th>bits change (healed)</th><th>outcome</th><th>node-h</th></tr>
+<tr><td>v25k4</td><td>K4 keys on the two global layers (int eea98528)</td><td>+0.01%</td><td>dropped: the engine is 7% slower</td><td>~0.7</td></tr>
+<tr><td>v26 probes, v26s10</td><td>window probes (970161a); v26s10 = mix_s10 windows: locals 64/128, globals 1,024/2,048 (K8 int c7a8a718)</td><td>+2.31% vs v24w</td><td>&rarr; ilogs-gpu-v17.5</td><td>~0.5 + 1.1</td></tr>
+<tr><td>pair A</td><td>shared 4,096-pair dictionary, trained rows, on v24w (int 8d1479bc)</td><td>+1.8 to +2.3% vs v24w</td><td>&rarr; ilogs-gpu-v17.4p</td><td rowspan=4>5.1</td></tr>
+<tr><td>pair_v26p4096</td><td>the same on v26s10 (int a9df3e79)</td><td>+0.5 to +1.9% vs literal v26s10</td><td>&rarr; ilogs-gpu-v17.6, v18</td></tr>
+<tr><td>p16384</td><td>16,384-pair dictionary</td><td>-</td><td>dominated by p4096</td></tr>
+<tr><td>c1 composer</td><td>per-archive pairs composed from trained rows; hybrid / union with the shared set</td><td>+13 to +28%; best hybrid +7.7% on agent</td><td>parked</td></tr>
+<tr><td>fixes</td><td>gains on pair models (86b29c3, de1502d); row-max-logit zeros found harmless; pair-event corpus index ix_a1bgp4096 (b9cd8fd)</td><td>-</td><td>index tried as v17.6q, dropped</td><td>-</td></tr>
+<tr class=mean><td>total</td><td></td><td></td><td></td><td>~7.4</td></tr>
+</table>
+<p>Results tables: <code>data/benchmarks/results/pair_pack/</code> (<code>pair_table.py</code>), <code>v26_probe/table.json</code>,
+<code>v20_win/heals.json</code>, <code>v24_glob/table.json</code>.</p>
+
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
 <code>ListAgents</code>; socket paths change when a session restarts). Each owns its paths and commits only them.</p>
