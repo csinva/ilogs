@@ -38,11 +38,13 @@ else:  # older form: m_far m_near pairs
 arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
-VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs")}  # the version's mask rule
+VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields")}  # the version's mask rule
 if os.environ.get("GB_PAIRS"):  # token pairs (ilogs/pairs.py): GB_PAIRS="dict=archive|model|<pairs.npy>,n=4096,seg=tokens|events,rule=a|mean|file"
     VM["pairs"] = dict(x.split("=", 1) for x in os.environ["GB_PAIRS"].replace(";", ",").split(",") if x)  # ";" also separates (ab.py arms)
 if os.environ.get("GB_VPACK"):  # v17.5 probe: packed vocabulary on any version
     VM["vpack"] = os.environ["GB_VPACK"] == "1"
+if os.environ.get("GB_FIELDS"):  # typed-field side streams (ilogs/gb_fields.py): GB_FIELDS="ts+hex+id" or "auto"
+    VM["fields"] = tuple(os.environ["GB_FIELDS"].split("+"))
 VGAINS = V.get("archive", {}).get("gains")  # v16: the version's per-archive gains (an arm's /gN overrides the sample size)
 # GB_MODEL / GB_INT: another merged checkpoint and int file with the version's coder (the splice-trained probes)
 _t0 = time.time()
@@ -96,6 +98,8 @@ if "--no-base" not in sys.argv:
         r["quarter"] = quarter(c.compress_many, c.decompress_many)
     emit(r)
 for mf, mn, thr, mask, kl, mk, g in arms:
+    if os.environ.get("GB_COPY"):  # copy thresholds per arm env (ab.py arms): GB_COPY="48/128"
+        mf, mn = map(int, os.environ["GB_COPY"].split("/"))
     if g == 0:  # /g0: no gains even under a version that has them (the same-job reference)
         GA = {}
     elif g:  # /gN: gains on an N MB sample (the version's other gain settings, e.g. lr, kept)
