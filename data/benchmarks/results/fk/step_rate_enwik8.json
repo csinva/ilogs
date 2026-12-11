@@ -1,0 +1,2428 @@
+{
+ "version": "ilogs-gpu-v18.2-short-window-model",
+ "set": "rate_enwik8",
+ "mb": 64.0,
+ "tag": "",
+ "bytes": 68142634,
+ "ratio": 8.13682544963059,
+ "roundtrip": true,
+ "zip_s": 70.6,
+ "unzip_s": 128.3,
+ "zip_gpu_s": 52.85816287994385,
+ "stats": {
+  "steady_s": 65.376,
+  "steady_tokens": 9034759,
+  "tokens_total": 16023282,
+  "drain_s": 56.4,
+  "drain_steps": 3776,
+  "unzip_steps": 7664,
+  "slots": 2007,
+  "cap_slots": 2007,
+  "accepted_per_step": 0.1802,
+  "slot_steps": 13577636,
+  "unzip_gpu_s": 121.9632682800293,
+  "capture_s": 0.42,
+  "cpu_draft": {
+   "workers": 8,
+   "host_s": 60.99,
+   "rows_pulled": 104664468
+  },
+  "syncs": 479
+ },
+ "rows_per_step": null,
+ "vocab_packed": 151669,
+ "timing": {
+  "steady_chunks": 243,
+  "clean_chunks": 182,
+  "wall_ms_per_step_mean": 14.84880418197313,
+  "wall_ms_per_step_median": 15.423101062879141,
+  "pure_gpu_ms_per_step_mean": 14.57534645763395,
+  "pure_gpu_ms_per_step_median": 15.213641938316869,
+  "host_tail_after_sync_ms_per_chunk_median": 138.16322502680123,
+  "host_tail_after_sync_ms_per_chunk_mean": 135.86584048443322,
+  "enqueue_16_replays_ms_median": 0.8356489997822791,
+  "sync_wait_at_chunk_start_ms_median": 0.015481506125070155,
+  "by_chunk": {
+   "clean": [
+    [
+     1,
+     10.957
+    ],
+    [
+     2,
+     11.014
+    ],
+    [
+     3,
+     11.158
+    ],
+    [
+     5,
+     24.147
+    ],
+    [
+     6,
+     11.449
+    ],
+    [
+     7,
+     11.416
+    ],
+    [
+     9,
+     11.649
+    ],
+    [
+     10,
+     11.59
+    ],
+    [
+     11,
+     11.734
+    ],
+    [
+     13,
+     11.841
+    ],
+    [
+     14,
+     11.827
+    ],
+    [
+     15,
+     11.923
+    ],
+    [
+     17,
+     12.075
+    ],
+    [
+     18,
+     12.061
+    ],
+    [
+     19,
+     12.217
+    ],
+    [
+     21,
+     12.226
+    ],
+    [
+     22,
+     12.307
+    ],
+    [
+     23,
+     12.389
+    ],
+    [
+     25,
+     12.569
+    ],
+    [
+     26,
+     12.534
+    ],
+    [
+     27,
+     12.663
+    ],
+    [
+     29,
+     12.804
+    ],
+    [
+     30,
+     12.786
+    ],
+    [
+     31,
+     12.837
+    ],
+    [
+     33,
+     13.044
+    ],
+    [
+     34,
+     13.008
+    ],
+    [
+     35,
+     13.132
+    ],
+    [
+     37,
+     13.171
+    ],
+    [
+     38,
+     13.247
+    ],
+    [
+     39,
+     13.296
+    ],
+    [
+     41,
+     13.458
+    ],
+    [
+     42,
+     13.47
+    ],
+    [
+     43,
+     13.571
+    ],
+    [
+     45,
+     13.622
+    ],
+    [
+     46,
+     13.691
+    ],
+    [
+     47,
+     13.742
+    ],
+    [
+     49,
+     13.962
+    ],
+    [
+     50,
+     13.922
+    ],
+    [
+     51,
+     14.014
+    ],
+    [
+     53,
+     14.099
+    ],
+    [
+     54,
+     14.126
+    ],
+    [
+     55,
+     14.177
+    ],
+    [
+     57,
+     14.368
+    ],
+    [
+     58,
+     14.329
+    ],
+    [
+     59,
+     14.435
+    ],
+    [
+     61,
+     14.562
+    ],
+    [
+     62,
+     14.522
+    ],
+    [
+     63,
+     14.561
+    ],
+    [
+     65,
+     14.715
+    ],
+    [
+     66,
+     14.679
+    ],
+    [
+     67,
+     14.752
+    ],
+    [
+     69,
+     14.815
+    ],
+    [
+     70,
+     14.785
+    ],
+    [
+     71,
+     14.822
+    ],
+    [
+     73,
+     14.944
+    ],
+    [
+     74,
+     14.902
+    ],
+    [
+     75,
+     14.982
+    ],
+    [
+     77,
+     15.002
+    ],
+    [
+     78,
+     15.024
+    ],
+    [
+     79,
+     15.049
+    ],
+    [
+     81,
+     15.208
+    ],
+    [
+     82,
+     15.133
+    ],
+    [
+     83,
+     15.212
+    ],
+    [
+     85,
+     15.335
+    ],
+    [
+     86,
+     15.258
+    ],
+    [
+     87,
+     15.285
+    ],
+    [
+     89,
+     15.431
+    ],
+    [
+     90,
+     15.362
+    ],
+    [
+     91,
+     15.45
+    ],
+    [
+     93,
+     15.448
+    ],
+    [
+     94,
+     15.485
+    ],
+    [
+     95,
+     15.506
+    ],
+    [
+     97,
+     15.639
+    ],
+    [
+     98,
+     15.595
+    ],
+    [
+     99,
+     15.671
+    ],
+    [
+     101,
+     15.663
+    ],
+    [
+     102,
+     15.685
+    ],
+    [
+     103,
+     15.711
+    ],
+    [
+     105,
+     15.813
+    ],
+    [
+     106,
+     15.79
+    ],
+    [
+     107,
+     15.859
+    ],
+    [
+     109,
+     15.883
+    ],
+    [
+     110,
+     15.879
+    ],
+    [
+     111,
+     15.905
+    ],
+    [
+     113,
+     16.003
+    ],
+    [
+     114,
+     15.974
+    ],
+    [
+     115,
+     16.045
+    ],
+    [
+     117,
+     16.146
+    ],
+    [
+     118,
+     16.039
+    ],
+    [
+     119,
+     16.045
+    ],
+    [
+     121,
+     16.194
+    ],
+    [
+     122,
+     16.076
+    ],
+    [
+     123,
+     16.143
+    ],
+    [
+     125,
+     16.101
+    ],
+    [
+     126,
+     16.093
+    ],
+    [
+     127,
+     16.103
+    ],
+    [
+     129,
+     16.199
+    ],
+    [
+     130,
+     16.108
+    ],
+    [
+     131,
+     16.152
+    ],
+    [
+     133,
+     16.103
+    ],
+    [
+     134,
+     16.106
+    ],
+    [
+     135,
+     16.107
+    ],
+    [
+     137,
+     16.161
+    ],
+    [
+     138,
+     16.11
+    ],
+    [
+     139,
+     16.174
+    ],
+    [
+     141,
+     16.214
+    ],
+    [
+     142,
+     16.104
+    ],
+    [
+     143,
+     16.106
+    ],
+    [
+     145,
+     16.184
+    ],
+    [
+     146,
+     16.095
+    ],
+    [
+     147,
+     16.151
+    ],
+    [
+     149,
+     16.091
+    ],
+    [
+     150,
+     16.095
+    ],
+    [
+     151,
+     16.096
+    ],
+    [
+     153,
+     16.185
+    ],
+    [
+     154,
+     16.107
+    ],
+    [
+     155,
+     16.148
+    ],
+    [
+     157,
+     16.157
+    ],
+    [
+     158,
+     16.097
+    ],
+    [
+     159,
+     16.108
+    ],
+    [
+     161,
+     16.166
+    ],
+    [
+     162,
+     16.102
+    ],
+    [
+     163,
+     16.146
+    ],
+    [
+     165,
+     16.206
+    ],
+    [
+     166,
+     16.087
+    ],
+    [
+     167,
+     16.102
+    ],
+    [
+     169,
+     16.171
+    ],
+    [
+     170,
+     16.08
+    ],
+    [
+     171,
+     16.138
+    ],
+    [
+     173,
+     16.069
+    ],
+    [
+     174,
+     16.067
+    ],
+    [
+     175,
+     16.066
+    ],
+    [
+     177,
+     16.11
+    ],
+    [
+     178,
+     16.033
+    ],
+    [
+     179,
+     16.071
+    ],
+    [
+     181,
+     16.046
+    ],
+    [
+     182,
+     15.973
+    ],
+    [
+     183,
+     15.941
+    ],
+    [
+     185,
+     16.039
+    ],
+    [
+     186,
+     15.912
+    ],
+    [
+     187,
+     15.954
+    ],
+    [
+     189,
+     15.975
+    ],
+    [
+     190,
+     15.882
+    ],
+    [
+     191,
+     15.879
+    ],
+    [
+     193,
+     15.923
+    ],
+    [
+     194,
+     15.817
+    ],
+    [
+     195,
+     15.842
+    ],
+    [
+     197,
+     15.737
+    ],
+    [
+     198,
+     15.733
+    ],
+    [
+     199,
+     15.723
+    ],
+    [
+     201,
+     15.768
+    ],
+    [
+     202,
+     15.648
+    ],
+    [
+     203,
+     15.694
+    ],
+    [
+     205,
+     15.565
+    ],
+    [
+     206,
+     15.535
+    ],
+    [
+     207,
+     15.517
+    ],
+    [
+     209,
+     15.546
+    ],
+    [
+     210,
+     15.404
+    ],
+    [
+     211,
+     15.415
+    ],
+    [
+     213,
+     15.274
+    ],
+    [
+     214,
+     15.137
+    ],
+    [
+     215,
+     15.115
+    ],
+    [
+     217,
+     15.059
+    ],
+    [
+     218,
+     14.872
+    ],
+    [
+     219,
+     14.81
+    ],
+    [
+     221,
+     14.693
+    ],
+    [
+     222,
+     14.41
+    ],
+    [
+     223,
+     14.312
+    ],
+    [
+     225,
+     14.124
+    ],
+    [
+     226,
+     13.945
+    ],
+    [
+     227,
+     13.822
+    ],
+    [
+     229,
+     13.625
+    ],
+    [
+     230,
+     13.452
+    ],
+    [
+     231,
+     13.344
+    ],
+    [
+     233,
+     13.274
+    ],
+    [
+     234,
+     13.063
+    ],
+    [
+     235,
+     13.069
+    ],
+    [
+     237,
+     12.865
+    ],
+    [
+     238,
+     12.72
+    ],
+    [
+     239,
+     12.672
+    ],
+    [
+     241,
+     12.638
+    ],
+    [
+     242,
+     12.606
+    ]
+   ],
+   "pure": [
+    [
+     0,
+     11.054
+    ],
+    [
+     8,
+     11.434
+    ],
+    [
+     16,
+     11.883
+    ],
+    [
+     24,
+     12.335
+    ],
+    [
+     32,
+     12.787
+    ],
+    [
+     40,
+     13.248
+    ],
+    [
+     48,
+     13.701
+    ],
+    [
+     56,
+     14.134
+    ],
+    [
+     64,
+     14.505
+    ],
+    [
+     72,
+     14.755
+    ],
+    [
+     80,
+     14.983
+    ],
+    [
+     88,
+     15.214
+    ],
+    [
+     96,
+     15.432
+    ],
+    [
+     104,
+     15.643
+    ],
+    [
+     112,
+     15.826
+    ],
+    [
+     120,
+     15.959
+    ],
+    [
+     128,
+     16.008
+    ],
+    [
+     136,
+     16.011
+    ],
+    [
+     144,
+     16.006
+    ],
+    [
+     152,
+     15.999
+    ],
+    [
+     160,
+     15.994
+    ],
+    [
+     168,
+     15.986
+    ],
+    [
+     176,
+     15.944
+    ],
+    [
+     184,
+     15.825
+    ],
+    [
+     192,
+     15.727
+    ],
+    [
+     200,
+     15.582
+    ],
+    [
+     208,
+     15.368
+    ],
+    [
+     216,
+     14.891
+    ],
+    [
+     224,
+     14.059
+    ],
+    [
+     232,
+     13.099
+    ],
+    [
+     240,
+     12.447
+    ]
+   ],
+   "tail": [
+    [
+     0,
+     1.842
+    ],
+    [
+     8,
+     139.717
+    ],
+    [
+     16,
+     143.89
+    ],
+    [
+     24,
+     138.163
+    ],
+    [
+     32,
+     135.092
+    ],
+    [
+     40,
+     114.667
+    ],
+    [
+     48,
+     139.491
+    ],
+    [
+     56,
+     124.373
+    ],
+    [
+     64,
+     151.148
+    ],
+    [
+     72,
+     141.812
+    ],
+    [
+     80,
+     150.364
+    ],
+    [
+     88,
+     161.55
+    ],
+    [
+     96,
+     154.545
+    ],
+    [
+     104,
+     129.808
+    ],
+    [
+     112,
+     123.182
+    ],
+    [
+     120,
+     129.91
+    ],
+    [
+     128,
+     152.298
+    ],
+    [
+     136,
+     132.614
+    ],
+    [
+     144,
+     137.002
+    ],
+    [
+     152,
+     138.519
+    ],
+    [
+     160,
+     159.61
+    ],
+    [
+     168,
+     155.036
+    ],
+    [
+     176,
+     127.907
+    ],
+    [
+     184,
+     137.655
+    ],
+    [
+     192,
+     149.669
+    ],
+    [
+     200,
+     124.868
+    ],
+    [
+     208,
+     134.971
+    ],
+    [
+     216,
+     178.537
+    ],
+    [
+     224,
+     125.372
+    ],
+    [
+     232,
+     130.923
+    ],
+    [
+     240,
+     147.304
+    ]
+   ]
+  }
+ },
+ "unzip_prof": {
+  "steps": 480,
+  "launches_per_step": 185.4,
+  "busy_ms_per_step": 14.738,
+  "idle_in_step_ms": 0.07,
+  "idle_between_steps_ms": 0.005,
+  "span_ms_per_step": 14.783,
+  "kernels": {
+   "_iattn": {
+    "ms": 4.117,
+    "launches": 2.0
+   },
+   "_iattn_loc": {
+    "ms": 3.5737,
+    "launches": 12.0
+   },
+   "_igemm_gu_silu_b": {
+    "ms": 1.7075,
+    "launches": 14.0
+   },
+   "_ihead8": {
+    "ms": 1.1103,
+    "launches": 1.0
+   },
+   "_qkrope3": {
+    "ms": 1.0724,
+    "launches": 14.0
+   },
+   "_igemm_rq": {
+    "ms": 0.8619,
+    "launches": 28.0
+   },
+   "_igemm_down_b": {
+    "ms": 0.7101,
+    "launches": 14.0
+   },
+   "_norm8s": {
+    "ms": 0.5192,
+    "launches": 28.0
+   },
+   "_iblk": {
+    "ms": 0.3335,
+    "launches": 1.0
+   },
+   "_oreq3": {
+    "ms": 0.1828,
+    "launches": 14.0
+   },
+   "void at::native::sbtopk::gatherTopK<long, unsigned int, 1, false>(at::cuda::deta": {
+    "ms": 0.1139,
+    "launches": 1.0
+   },
+   "Memset (Device)": {
+    "ms": 0.1019,
+    "launches": 14.0
+   },
+   "_build": {
+    "ms": 0.0395,
+    "launches": 1.0
+   },
+   "_draft": {
+    "ms": 0.0327,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespa": {
+    "ms": 0.0016,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<lo": {
+    "ms": 0.024,
+    "launches": 2.0
+   },
+   "_norm8": {
+    "ms": 0.0237,
+    "launches": 1.0
+   },
+   "Memcpy HtoD (Pinned -> Device)": {
+    "ms": 0.0232,
+    "launches": 0.24
+   },
+   "_dec": {
+    "ms": 0.023,
+    "launches": 1.0
+   },
+   "_bnd": {
+    "ms": 0.0172,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_ke": {
+    "ms": 0.0017,
+    "launches": 1.0
+   },
+   "_clook": {
+    "ms": 0.0162,
+    "launches": 1.0
+   },
+   "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda": {
+    "ms": 0.0087,
+    "launches": 1.0
+   },
+   "_post": {
+    "ms": 0.0084,
+    "launches": 1.0
+   },
+   "_accept": {
+    "ms": 0.0071,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, lo": {
+    "ms": 0.007,
+    "launches": 1.0
+   },
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<int, at::native::fun": {
+    "ms": 0.007,
+    "launches": 1.0
+   },
+   "_count": {
+    "ms": 0.0066,
+    "launches": 1.0
+   },
+   "_mid": {
+    "ms": 0.0034,
+    "launches": 1.0
+   },
+   "_score": {
+    "ms": 0.0032,
+    "launches": 1.0
+   },
+   "void at::native::index_elementwise_kernel<128, 4, at::native::index_copy_kernel_": {
+    "ms": 0.0008,
+    "launches": 0.06
+   },
+   "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespa": {
+    "ms": 0.0028,
+    "launches": 2.0
+   },
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::fu": {
+    "ms": 0.0028,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<8, at::native::AUnaryFunctor<int,": {
+    "ms": 0.0027,
+    "launches": 2.0
+   },
+   "_rows": {
+    "ms": 0.0027,
+    "launches": 1.0
+   },
+   "_cand": {
+    "ms": 0.0027,
+    "launches": 1.0
+   },
+   "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<a": {
+    "ms": 0.0023,
+    "launches": 1.0
+   },
+   "void at::native::tensor_kernel_scan_innermost_dim<float, std::multiplies<float> ": {
+    "ms": 0.0019,
+    "launches": 1.0
+   },
+   "_fold": {
+    "ms": 0.0017,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<floa": {
+    "ms": 0.0016,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::BinaryFunctor<long": {
+    "ms": 0.0015,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<long": {
+    "ms": 0.0014,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<8, at::native::BinaryFunctor<bool": {
+    "ms": 0.0014,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnSelf_": {
+    "ms": 0.0014,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnOther": {
+    "ms": 0.0013,
+    "launches": 1.0
+   },
+   "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_": {
+    "ms": 0.0012,
+    "launches": 1.0
+   },
+   "void at::native::unrolled_elementwise_kernel<at::native::CUDAFunctorOnSelf_add<f": {
+    "ms": 0.001,
+    "launches": 1.0
+   }
+  },
+  "by_occurrence": {
+   "_norm8s": [
+    0.0112,
+    0.0184,
+    0.0192,
+    0.0185,
+    0.0192,
+    0.0184,
+    0.0193,
+    0.0184,
+    0.0193,
+    0.0185,
+    0.0191,
+    0.0186,
+    0.0193,
+    0.0185,
+    0.0192,
+    0.0184,
+    0.0192,
+    0.0185,
+    0.0191,
+    0.0184,
+    0.0194,
+    0.0183,
+    0.0193,
+    0.0186,
+    0.0193,
+    0.0186,
+    0.019,
+    0.0184
+   ],
+   "_igemm_rq": [
+    0.036,
+    0.0256,
+    0.036,
+    0.0256,
+    0.0362,
+    0.0255,
+    0.0361,
+    0.0254,
+    0.0361,
+    0.0256,
+    0.036,
+    0.0255,
+    0.0361,
+    0.0254,
+    0.036,
+    0.0255,
+    0.0361,
+    0.0254,
+    0.0361,
+    0.0255,
+    0.0361,
+    0.0254,
+    0.036,
+    0.0255,
+    0.0361,
+    0.0254,
+    0.0361,
+    0.0255
+   ],
+   "_qkrope3": [
+    0.0789,
+    0.0765,
+    0.0765,
+    0.0764,
+    0.0764,
+    0.0764,
+    0.0765,
+    0.0764,
+    0.0764,
+    0.0764,
+    0.0764,
+    0.0764,
+    0.0764,
+    0.0764
+   ],
+   "Memset (Device)": [
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0072,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073,
+    0.0073
+   ],
+   "_iattn_loc": [
+    0.2525,
+    0.4355,
+    0.2522,
+    0.252,
+    0.4349,
+    0.252,
+    0.2519,
+    0.252,
+    0.252,
+    0.2519,
+    0.4348,
+    0.2519
+   ],
+   "_oreq3": [
+    0.0129,
+    0.0132,
+    0.013,
+    0.0136,
+    0.0129,
+    0.0132,
+    0.0129,
+    0.0129,
+    0.013,
+    0.013,
+    0.0135,
+    0.0129,
+    0.0132,
+    0.0129
+   ],
+   "_igemm_gu_silu_b": [
+    0.119,
+    0.1226,
+    0.1212,
+    0.1206,
+    0.1212,
+    0.1206,
+    0.121,
+    0.1222,
+    0.1225,
+    0.1227,
+    0.1227,
+    0.1228,
+    0.1232,
+    0.1253
+   ],
+   "_igemm_down_b": [
+    0.0508,
+    0.0509,
+    0.0507,
+    0.0507,
+    0.0508,
+    0.0508,
+    0.0506,
+    0.0507,
+    0.0507,
+    0.0507,
+    0.0507,
+    0.0507,
+    0.0507,
+    0.0507
+   ],
+   "_iattn": [
+    1.6128,
+    2.5042
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<lo": [
+    0.0226,
+    0.0014
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespa": [
+    0.0138,
+    0.013,
+    0.0013
+   ],
+   "Memcpy HtoD (Pinned -> Device)": [
+    0.0391,
+    0.1322,
+    0.1483,
+    0.0639
+   ]
+  },
+  "sequence": [
+   "_rows",
+   "_draft",
+   "void at::native::unrolled_elementwise_kernel<at::native::CUD",
+   "void at::native::vectorized_elementwise_kernel<4, at::native",
+   "void at::native::vectorized_elementwise_kernel<4, at::native",
+   "void at::native::tensor_kernel_scan_innermost_dim<float, std",
+   "_clook",
+   "_score",
+   "_cand",
+   "void at::native::sbtopk::gatherTopK<long, unsigned int, 1, f",
+   "_count",
+   "void at::native::vectorized_elementwise_kernel<8, at::native",
+   "void at::native::vectorized_elementwise_kernel<8, at::native",
+   "void at::native::vectorized_elementwise_kernel<8, at::native",
+   "void at::native::vectorized_elementwise_kernel<4, at::native",
+   "void at::native::vectorized_elementwise_kernel<4, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "_build",
+   "void at::native::vectorized_gather_kernel<16, long>(char*, c",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "_norm8s",
+   "_igemm_rq",
+   "_qkrope3",
+   "Memset (Device)",
+   "_iattn_loc",
+   "_oreq3",
+   "_igemm_rq",
+   "_norm8s",
+   "_igemm_gu_silu_b",
+   "_igemm_down_b",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::unrolled_elementwise_kernel<at::native::dir",
+   "_norm8",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "void at::native::vectorized_elementwise_kernel<2, at::native",
+   "_ihead8",
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<",
+   "_iblk",
+   "_bnd",
+   "_accept",
+   "_mid",
+   "_dec",
+   "_post",
+   "_fold",
+   "Memcpy HtoD (Pinned -> Device)",
+   "Memcpy HtoD (Pinned -> Device)",
+   "void at::native::index_elementwise_kernel<128, 4, at::native",
+   "Memcpy HtoD (Pinned -> Device)",
+   "void at::native::index_elementwise_kernel<128, 4, at::native",
+   "Memcpy HtoD (Pinned -> Device)",
+   "void at::native::index_elementwise_kernel<128, 4, at::native"
+  ],
+  "per_window": [
+   [
+    4,
+    16,
+    11.188
+   ],
+   [
+    12,
+    16,
+    11.728
+   ],
+   [
+    20,
+    16,
+    12.175
+   ],
+   [
+    28,
+    16,
+    12.624
+   ],
+   [
+    36,
+    16,
+    13.093
+   ],
+   [
+    44,
+    16,
+    13.539
+   ],
+   [
+    52,
+    16,
+    13.989
+   ],
+   [
+    60,
+    16,
+    14.401
+   ],
+   [
+    68,
+    16,
+    14.703
+   ],
+   [
+    76,
+    16,
+    14.938
+   ],
+   [
+    84,
+    16,
+    15.167
+   ],
+   [
+    92,
+    16,
+    15.393
+   ],
+   [
+    100,
+    16,
+    15.608
+   ],
+   [
+    108,
+    16,
+    15.81
+   ],
+   [
+    116,
+    16,
+    15.968
+   ],
+   [
+    124,
+    16,
+    16.065
+   ],
+   [
+    132,
+    16,
+    16.074
+   ],
+   [
+    140,
+    16,
+    16.072
+   ],
+   [
+    148,
+    16,
+    16.069
+   ],
+   [
+    156,
+    16,
+    16.064
+   ],
+   [
+    164,
+    16,
+    16.059
+   ],
+   [
+    172,
+    16,
+    16.032
+   ],
+   [
+    180,
+    16,
+    15.962
+   ],
+   [
+    188,
+    16,
+    15.857
+   ],
+   [
+    196,
+    16,
+    15.732
+   ],
+   [
+    204,
+    16,
+    15.548
+   ],
+   [
+    212,
+    16,
+    15.247
+   ],
+   [
+    220,
+    16,
+    14.605
+   ],
+   [
+    228,
+    16,
+    13.578
+   ],
+   [
+    236,
+    16,
+    12.84
+   ]
+  ]
+ },
+ "zip": {
+  "calls": 991,
+  "rows_total": 16016904,
+  "wall_s_calls": 47.99,
+  "full_call_rows": 16384,
+  "full_call_ms_median": 48.7,
+  "us_per_row": 2.996,
+  "prof": {
+   "calls": 3,
+   "rows": [
+    16384,
+    16128,
+    16384
+   ],
+   "call_ids": [
+    40,
+    200,
+    400
+   ],
+   "busy_ms_per_call": 45.51,
+   "span_ms_per_call": 48.44,
+   "kernels": {
+    "_igemm_gu_silu_b": {
+     "ms": 8.869,
+     "launches": 14.0
+    },
+    "_iattn": {
+     "ms": 8.614,
+     "launches": 14.0
+    },
+    "_ihead8": {
+     "ms": 6.195,
+     "launches": 8.0
+    },
+    "_qkrope3": {
+     "ms": 5.941,
+     "launches": 14.0
+    },
+    "_igemm_rq": {
+     "ms": 4.581,
+     "launches": 28.0
+    },
+    "_igemm_down_b": {
+     "ms": 3.828,
+     "launches": 14.0
+    },
+    "_norm8s": {
+     "ms": 2.626,
+     "launches": 28.0
+    },
+    "_iblk": {
+     "ms": 1.851,
+     "launches": 8.0
+    },
+    "_oreq3": {
+     "ms": 0.867,
+     "launches": 14.0
+    },
+    "Memset (Device)": {
+     "ms": 0.592,
+     "launches": 38.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespa": {
+     "ms": 0.033,
+     "launches": 24.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<lo": {
+     "ms": 0.185,
+     "launches": 41.0
+    },
+    "_norm8": {
+     "ms": 0.145,
+     "launches": 8.0
+    },
+    "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<a": {
+     "ms": 0.039,
+     "launches": 8.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_ke": {
+     "ms": 0.024,
+     "launches": 16.0
+    },
+    "void at::native::tensor_kernel_scan_innermost_dim<long, std::plus<long> >(long*,": {
+     "ms": 0.07,
+     "launches": 8.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::BinaryFunctor<long": {
+     "ms": 0.034,
+     "launches": 24.0
+    },
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::fu": {
+     "ms": 0.053,
+     "launches": 16.0
+    },
+    "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda": {
+     "ms": 0.052,
+     "launches": 10.0
+    },
+    "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<int, at::native::fun": {
+     "ms": 0.051,
+     "launches": 8.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<long": {
+     "ms": 0.048,
+     "launches": 40.0
+    },
+    "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<a": {
+     "ms": 0.045,
+     "launches": 16.0
+    },
+    "void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_sc": {
+     "ms": 0.044,
+     "launches": 8.0
+    },
+    "_ipart": {
+     "ms": 0.042,
+     "launches": 8.0
+    },
+    "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, lo": {
+     "ms": 0.032,
+     "launches": 1.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnSelf_": {
+     "ms": 0.031,
+     "launches": 24.0
+    },
+    "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::": {
+     "ms": 0.023,
+     "launches": 8.0
+    },
+    "void at::native::vectorized_elementwise_kernel<8, at::native::compare_scalar_ker": {
+     "ms": 0.021,
+     "launches": 16.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<long": {
+     "ms": 0.02,
+     "launches": 8.0
+    },
+    "Memcpy HtoD (Pageable -> Device)": {
+     "ms": 0.016,
+     "launches": 4.0
+    },
+    "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<a": {
+     "ms": 0.014,
+     "launches": 8.0
+    },
+    "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnOther": {
+     "ms": 0.01,
+     "launches": 8.0
+    }
+   }
+  },
+  "by_occurrence": {
+   "void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_ke": [
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015,
+    0.0015
+   ],
+   "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda": [
+    0.0024,
+    0.0022,
+    0.0061,
+    0.0059,
+    0.0058,
+    0.0059,
+    0.006,
+    0.0058,
+    0.0059,
+    0.0057
+   ],
+   "_norm8s": [
+    0.0567,
+    0.0965,
+    0.0936,
+    0.0965,
+    0.0937,
+    0.0968,
+    0.0936,
+    0.0964,
+    0.0941,
+    0.0965,
+    0.0939,
+    0.0962,
+    0.0936,
+    0.0962,
+    0.0938,
+    0.0968,
+    0.0938,
+    0.0963,
+    0.0932,
+    0.0964,
+    0.0935,
+    0.0965,
+    0.0941,
+    0.0966,
+    0.0935,
+    0.0967,
+    0.0941,
+    0.0968
+   ],
+   "_igemm_rq": [
+    0.213,
+    0.1137,
+    0.2133,
+    0.1139,
+    0.215,
+    0.1139,
+    0.2134,
+    0.1134,
+    0.2138,
+    0.1134,
+    0.2129,
+    0.1142,
+    0.2131,
+    0.1134,
+    0.213,
+    0.114,
+    0.2132,
+    0.1134,
+    0.2135,
+    0.1141,
+    0.2147,
+    0.1136,
+    0.2128,
+    0.1145,
+    0.2124,
+    0.1143,
+    0.2129,
+    0.1138
+   ],
+   "_qkrope3": [
+    0.4245,
+    0.4243,
+    0.4244,
+    0.4244,
+    0.4243,
+    0.4243,
+    0.4243,
+    0.4243,
+    0.4243,
+    0.4244,
+    0.4247,
+    0.4243,
+    0.4243,
+    0.4243
+   ],
+   "Memset (Device)": [
+    0.0408,
+    0.0402,
+    0.0404,
+    0.0403,
+    0.0407,
+    0.0404,
+    0.0404,
+    0.0407,
+    0.0404,
+    0.04,
+    0.04,
+    0.0403,
+    0.0402,
+    0.0405,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0012,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0012,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0011,
+    0.0013,
+    0.0011,
+    0.0011
+   ],
+   "_iattn": [
+    0.406,
+    0.4743,
+    0.4059,
+    1.3047,
+    0.4059,
+    0.474,
+    0.405,
+    0.4053,
+    0.4041,
+    0.4062,
+    2.2347,
+    0.406,
+    0.4762,
+    0.4062
+   ],
+   "_oreq3": [
+    0.0621,
+    0.0622,
+    0.0623,
+    0.0614,
+    0.062,
+    0.0613,
+    0.062,
+    0.0623,
+    0.0622,
+    0.0615,
+    0.0613,
+    0.0621,
+    0.0621,
+    0.0619
+   ],
+   "_igemm_gu_silu_b": [
+    0.6195,
+    0.6369,
+    0.6294,
+    0.6285,
+    0.6285,
+    0.6258,
+    0.6286,
+    0.6332,
+    0.6358,
+    0.6372,
+    0.6378,
+    0.6382,
+    0.639,
+    0.6505
+   ],
+   "_igemm_down_b": [
+    0.2739,
+    0.2735,
+    0.2743,
+    0.2713,
+    0.2726,
+    0.273,
+    0.2722,
+    0.2749,
+    0.273,
+    0.2742,
+    0.2741,
+    0.2749,
+    0.2742,
+    0.2724
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<lo": [
+    0.1327,
+    0.0015,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0013
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespa": [
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0014,
+    0.0013,
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0014,
+    0.0013,
+    0.0013,
+    0.0015,
+    0.0015,
+    0.0015
+   ],
+   "_norm8": [
+    0.0182,
+    0.0182,
+    0.0182,
+    0.0182,
+    0.0182,
+    0.0182,
+    0.0182,
+    0.0176
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<long": [
+    0.0013,
+    0.0012,
+    0.0012,
+    0.0011,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0011,
+    0.0012,
+    0.0012,
+    0.0013,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0011,
+    0.0012,
+    0.0011,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0011,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0013,
+    0.0011,
+    0.0012,
+    0.0012,
+    0.0013,
+    0.0012,
+    0.0012,
+    0.0012,
+    0.0012
+   ],
+   "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<a": [
+    0.0028,
+    0.003,
+    0.0026,
+    0.003,
+    0.0026,
+    0.003,
+    0.0027,
+    0.0029,
+    0.0026,
+    0.0029,
+    0.0027,
+    0.003,
+    0.0025,
+    0.003,
+    0.0026,
+    0.003
+   ],
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::fu": [
+    0.0034,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0034,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033,
+    0.0033
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnSelf_": [
+    0.0013,
+    0.0013,
+    0.0012,
+    0.0014,
+    0.0014,
+    0.0012,
+    0.0014,
+    0.0014,
+    0.0012,
+    0.0014,
+    0.0013,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0012,
+    0.0013,
+    0.0013,
+    0.0012
+   ],
+   "void at::native::vectorized_elementwise_kernel<2, at::native::BinaryFunctor<long": [
+    0.0037,
+    0.0033,
+    0.0037,
+    0.0033,
+    0.0037,
+    0.0033,
+    0.0038,
+    0.0033,
+    0.0037,
+    0.0033,
+    0.0037,
+    0.0033,
+    0.0037,
+    0.0033,
+    0.0037,
+    0.0033
+   ],
+   "_ihead8": [
+    0.7784,
+    0.7786,
+    0.7772,
+    0.778,
+    0.7793,
+    0.7774,
+    0.7781,
+    0.7477
+   ],
+   "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<a": [
+    0.0045,
+    0.003,
+    0.0046,
+    0.003,
+    0.0045,
+    0.003,
+    0.0046,
+    0.003,
+    0.0045,
+    0.003,
+    0.0045,
+    0.003,
+    0.0044,
+    0.003,
+    0.0044,
+    0.0031
+   ],
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<int, at::native::fun": [
+    0.0064,
+    0.0063,
+    0.0063,
+    0.0064,
+    0.0062,
+    0.0064,
+    0.0064,
+    0.0062
+   ],
+   "_iblk": [
+    0.2327,
+    0.2328,
+    0.2326,
+    0.2326,
+    0.2323,
+    0.2325,
+    0.2329,
+    0.223
+   ],
+   "void at::native::tensor_kernel_scan_innermost_dim<long, std::plus<long> >(long*,": [
+    0.0088,
+    0.0088,
+    0.0087,
+    0.0088,
+    0.0088,
+    0.0089,
+    0.0089,
+    0.0088
+   ],
+   "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::": [
+    0.0029,
+    0.0029,
+    0.0029,
+    0.003,
+    0.0029,
+    0.0029,
+    0.0029,
+    0.0029
+   ],
+   "_ipart": [
+    0.0053,
+    0.0053,
+    0.0052,
+    0.0051,
+    0.0052,
+    0.0053,
+    0.0054,
+    0.0051
+   ],
+   "void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_sc": [
+    0.0055,
+    0.0056,
+    0.0055,
+    0.0056,
+    0.0056,
+    0.0055,
+    0.0054,
+    0.0055
+   ],
+   "void at::native::vectorized_elementwise_kernel<8, at::native::compare_scalar_ker": [
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013,
+    0.0013
+   ]
+  },
+  "idle_in_call_ms": 2.933
+ },
+ "env": {
+  "ILOGS_ENGINE_PROF_EVERY": "8",
+  "ILOGS_ENGINE_PROF": "1"
+ },
+ "job": "2676198",
+ "node": "voyage-gpu-15"
+}

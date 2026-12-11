@@ -41,6 +41,9 @@ from .finetune.intv3_ref import IntV3
 # ABAB (job 2674951): steady unzip +7.3% PairLogs, +6.9% enwik8, zip GPU -11%, same archives; v17.6-s4k +8.3% / +8.0% (job
 # 2674952). Default on; 0: the old epilogues
 GEMM_EPI = _os.environ.get("ILOGS_GEMM_EPI", "1") == "1"
+# ILOGS_KV_HMAJ=N (probe, off): K / V of int8-key layers whose cache holds >= N positions are stored head-major ([slot, head,
+# position, 128]; a permuted view, the kernels take strides), so one (tile, KV head) program reads contiguous bytes. Same integers.
+KV_HMAJ = int(_os.environ.get("ILOGS_KV_HMAJ", "0"))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 
 @triton.jit
@@ -451,6 +454,12 @@ class IntV3Fast(IntV3):
         self.kc = [torch.zeros(slots, n, k, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
                    for n, g, k in zip(lens, g4, self.hk)]
         self.vc = [torch.zeros(slots, n, k, HD, dtype=torch.int8, device="cuda") for n, k in zip(lens, self.hk)]
+        if KV_HMAJ:
+            hm = [n >= KV_HMAJ and not g for n, g in zip(lens, g4)]
+            self.kc = [torch.zeros(slots, k, n, HD, dtype=torch.int8, device="cuda").permute(0, 2, 1, 3) if h else c
+                       for c, h, n, k in zip(self.kc, hm, lens, self.hk)]
+            self.vc = [torch.zeros(slots, k, n, HD, dtype=torch.int8, device="cuda").permute(0, 2, 1, 3) if h else c
+                       for c, h, n, k in zip(self.vc, hm, lens, self.hk)]
         self.km = [torch.zeros(slots, n, k, dtype=torch.int32, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self.ke = [torch.zeros(slots, n, k, dtype=torch.int8, device="cuda") if g else None for n, g, k in zip(lens, g4, self.hk)]
         self._scratch(0)  # the shared attention scratch, allocated before any graph capture
