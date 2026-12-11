@@ -367,6 +367,10 @@ def _spans(kind, texts):
 def extract(texts, kinds=KINDS):
     """(texts with fields replaced by placeholders, side blob). kinds: a tuple of KINDS, or ("auto",)."""
     texts = list(texts)
+    # [gb_xforms hook, header round 2] kinds of ilogs/gb_xforms.py (e.g. "lnum") run after the field kinds; "auto" may be combined
+    from . import gb_xforms
+    xk = [k for k in kinds if k in gb_xforms.KINDS]
+    kinds = tuple(k for k in kinds if k not in gb_xforms.KINDS)
     auto = tuple(kinds) == ("auto",)
     kinds = KINDS if auto else kinds
     nchar = sum(len(t) for t in texts)
@@ -396,22 +400,31 @@ def extract(texts, kinds=KINDS):
         texts = out
         pay = lzma.compress(enc.payload(), preset=9 | lzma.PRESET_EXTREME)
         pieces.append((kind, ph, pay))
+    for kind in xk:  # [gb_xforms hook] no placeholder; kind byte gb_xforms.CODE0 + index
+        texts, pay = gb_xforms.extract(kind, texts)
+        if pay is not None:
+            pieces.append((kind, "", pay))
     _uv(len(pieces), head)
     for kind, ph, pay in pieces:
-        head.append(KINDS.index(kind)); e = ph.encode(); _uv(len(e), head); head += e; _uv(len(pay), head); head += pay
+        head.append(KINDS.index(kind) if kind in KINDS else gb_xforms.CODE0 + gb_xforms.KINDS.index(kind))
+        e = ph.encode(); _uv(len(e), head); head += e; _uv(len(pay), head); head += pay
     return texts, bytes(head)
 
 
 def restore(texts, side):
     n, p = _ruv(side, 0)
     pieces = []
+    from . import gb_xforms  # [gb_xforms hook]
     for _ in range(n):
-        kind = KINDS[side[p]]; p += 1
+        kb = side[p]; p += 1
+        kind = KINDS[kb] if kb < gb_xforms.CODE0 else gb_xforms.KINDS[kb - gb_xforms.CODE0]
         L, p = _ruv(side, p); ph = side[p:p + L].decode(); p += L
-        L, p = _ruv(side, p); raw = lzma.decompress(side[p:p + L]); p += L
+        L, p = _ruv(side, p); raw = side[p:p + L] if kind in gb_xforms.KINDS else lzma.decompress(side[p:p + L]); p += L
         pieces.append((kind, ph, raw))
     texts = list(texts)
     for kind, ph, raw in reversed(pieces):  # undo in reverse order of extraction
+        if kind in gb_xforms.KINDS:  # [gb_xforms hook]
+            texts = gb_xforms.restore(kind, texts, raw); continue
         dec = DEC[kind](raw, sum(t.count(ph) for t in texts) + 16)
         out = []
         for t in texts:

@@ -1,0 +1,35 @@
+{
+ "doc": "c3 cost probe (report 01c Sec. 2.1 group model; per-model step costs for the Sec. 2.2 router), one H100, no training.\n\nEngine: engine_intv3.IntV3Engine on an int-v3 file, caches for SLOTS + 1 slots x (4,096 + 2 + 7) positions, ring_rows 256 (as\nEngineCoder for ilogs-gpu-v17.6-s4k). Realistic fill: 8 real 4,096-token PairLogs residual segments are prefilled into slots 0-7\n(256-row calls), every other slot's KV is a copy; slot s sits at position p_s uniform in [64, 4,056]. Packed vocabulary (v17.5\nvpack) with PRESENT random present ids (rate_pairlogs 64 MB: 67K present). Every timed function is one CUDA graph; median of 3 x 10\nreplays (CUDA events).\n\nTimed, all at SLOTS slots:\n  fwd_r{r}      eng.forward over SLOTS x r rows (r = 1: one heavy group update per slot; r = 2: today's R + K rows; r = 4/8/16: a\n                heavy update that ingests the B decoded rows of a group, the \"stale hidden\" design)\n  step_r2       forward + packed head (K = 1024) + fused CDF bounds of every row + decode of one row per slot: today's verify step\n                without drafter / GpuRange bookkeeping (calibrates against the engine profile, moe/step_rate_*.json)\n  drop_layer_i  step_r2 with stored layer i removed (per-layer cost; any layer drop is ref - sum of its layers' savings)\n  local_*       one group-model local step per slot (1 row each): embed lookup (int8 table [P, w]) + group-vector add, L layers of\n                width w (int8 GEMMs qkv / o / gate-up / down via engine_int.igemm_rq, _norm8 rms quant, local attention over a\n                16-key per-slot cache in fp16 torch, SiLU requant in torch), (w = 512: a 512 -> 256 int8 projection), tied low-rank\n                head: _ihead8 with K = 256 over the P packed rows, then the fused CDF decode (decode_fused: block prefix, block\n                search, in-block search, interval) and a range-coder state update. Also the head + decode alone at K = 1024 (today's).\nNot exact, not trained: shapes, kernels and launches are representative; weights are random int8.\nRun: .venv/bin/python -P data/benchmarks/c3/cost_probe.py NAME INT_FILE MODEL_DIR OUT.json [--full] [--win-cap W]\n  --full: also r = 1/4/8/16 forwards, layer drops and the local decoder variants (the reference model).",
+ "name": "pair_w256",
+ "int": "/data20/chandan.singh/models/ilogs-int-v3-pair_v26p4096/model.safetensors",
+ "slots": 2007,
+ "win": [
+  64,
+  128,
+  64,
+  256,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  256,
+  64,
+  128,
+  64
+ ],
+ "layers": 14,
+ "win_cap": 256,
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2675562",
+ "env": {
+  "ILOGS_WIN_LIST": "64,128,64,256,64,128,64,64,64,64,256,64,128,64"
+ },
+ "fill_s": 2.3,
+ "P": 68535,
+ "fwd_r2_ms": 15.4911,
+ "step_r2_ms": 17.6295,
+ "fwd_r1_ms": 12.3106,
+ "step_r1_ms": 13.6095
+}

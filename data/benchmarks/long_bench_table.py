@@ -190,7 +190,17 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"]),
          ("v174pgb", "ilogs-gpu-v17.4p", "v17.4p: v17.4 + token pairs (shared 4,096, trained rows)", "#1971c2", ["ilogs-gpu-v17.4p-s4k"]),
          ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"]),
-         ("v18gb", "ilogs-gpu-v18", "v18: the current best (v17.6) over segment lengths 2K-32K", "#d6336c", ["ilogs-gpu-v18"])]
+         ("v18sgb", "ilogs-gpu-v18-short-window-model", "v18 with the short-window model (v17.6: v26s10 pair model, windows 64-2,048) at 2K-8K segments", "#d6336c", ["ilogs-gpu-v18", "ilogs-gpu-v18-short-window-model"]),
+         ("v18lgb", "ilogs-gpu-v18-long-window-model", "v18 with the long-window model (v16.8's v18wc_long, two full-attention layers; no token pairs) at 8K-32K segments", "#7048e8", ["ilogs-gpu-v18-long-window-model"])]
+NEWGB += [("v181sgb", "ilogs-gpu-v18.1-short-window-model", "v18 + line-number prefix removal (lnum2) + extra-row budget 0.5, short-window model, 2K-8K", "#e03131", ["ilogs-gpu-v18.1-short-window-model"]),
+          ("v181lgb", "ilogs-gpu-v18.1-long-window-model", "the same on the long-window model, 8K-32K", "#9c36b5", ["ilogs-gpu-v18.1-long-window-model"])]
+NEWGB += [("v182sgb", "ilogs-gpu-v18.2-short-window-model", "v18.1 on faster exact attention kernels (one-pass local layers, float64 rounding), short-window model, 2K-8K", "#c2255c", ["ilogs-gpu-v18.2-short-window-model"]),
+          ("v182lgb", "ilogs-gpu-v18.2-long-window-model", "the same on the long-window model, 8K-32K", "#6741d9", ["ilogs-gpu-v18.2-long-window-model"])]
+# families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
+JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
+        "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
+        "v182sgb": ("v18.2", 0, (2048, 8192)), "v182lgb": ("v18.2", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -435,6 +445,8 @@ def figure(S, gpu_only=False):
         if gpu_only and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
+            if kind in JOIN:  # one line through both models (longest segment of the long model first)
+                pt.update(gord=JOIN[kind][1] - sg, group=(JOIN[kind][0], False), gcolor=JOINCOL[JOIN[kind][0]])
         if not gpu_only and kind not in ("classical", "cpu", "gptzip", "tufazip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
@@ -1184,6 +1196,8 @@ def gb_points(V15):
        # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
                          and r["arm"].startswith(_varm(ver))}, key=lambda z: -(z or 0)):
+        if kind in JOIN and not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:
+            continue
         for part in PARTS:
             # the latest Table 1 run with a 64 MB rate run of the same part: from the same job if there is one, else the latest of
             # the same version, segment and arm (the per-type evals run the two in parallel jobs)
@@ -1268,7 +1282,7 @@ def fig_mac_gb():
             '<a href="#fig-2a">Fig. 2a</a> (one star per version, enwik8 1/4 and PairLogs 3/4). Zip stays on the H100 (Fig. 2a). Mac times '
             'are &plusmn;10% (the laptop drifts over hours). Labelled: points that no other point beats on both axes (hover the rest).</figcaption>'
             '<div class=sub>The Mac decodes the H100&rsquo;s own 64 MB archives of rate_pairlogs and rate_enwik8 (one per set and version; every '
-            'file&rsquo;s sha256 equal to the original, except four older versions run before a tokenizer fix whose one failing file is being rerun, marked in their tooltips); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
+            'file&rsquo;s sha256 equal to the original for all 24 runs; the four oldest PairLogs runs redone after a tokenizer fix, 2026-12-11); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
             'Table 1&rsquo;s scale; time per GB = residual tokens per input byte &times; 10<sup>9</sup> / the steady decode rate (every slot '
             'busy) + one drain, model load, self-check and first step + expand, detokenize and check scaled per byte (xplat/mac_per_gb.py; '
             'data/benchmarks/results/mac/mac_per_gb_h100eval.json, copied from xplat/results). Since 2026-12-11 the Mac is an exactness check of '
@@ -2157,7 +2171,8 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.6-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v18.2-short-window-model"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_SEG = 4096  # its segment length (versions swept over segment lengths have runs at several)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2187,11 +2202,11 @@ def per_type_data():
     from ablations_table import AGENT
     R = [json.loads(l) for l in open(GBRES)]
     pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == _varm(PT_VER) + "/gains"  # noqa: E731
-                                                and (r.get("per_input") or not pi) and (job is None or r.get("job") == job)), None)
+                                                and (r.get("per_input") or not pi) and (job is None or r.get("job") == job) and (r.get("segment") or PT_SEG) == PT_SEG), None)
     e, p = pick("t1_enwik8", True), pick("t1_pairlogs", True)
     ARM = _varm(PT_VER) + "/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
     rate = lambda st, big=False: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == ARM  # noqa: E731
-                                       and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7)), None)
+                                       and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7) and (r.get("segment") or PT_SEG) == PT_SEG), None)
     rp, re_ = rate("rate_pairlogs"), rate("rate_enwik8")
     if not (e and p and rp and re_):
         return None

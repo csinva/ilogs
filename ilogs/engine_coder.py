@@ -25,7 +25,9 @@ from .gpu_draft import _hash as _ghash, _slot as _gslot
 ENGINE = "ilogs-engine-0"
 ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
+SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
+PROF_EVERY = int(os.environ.get("ILOGS_ENGINE_PROF_EVERY", "0"))  # with PROF, spec unzip: profile every N-th chunk (sync % N == 4) instead of 4-6
 
 
 def _prep_fast(logits):
@@ -534,7 +536,7 @@ class EngineCoder(vc.VllmCoder):
                 torch.cuda.synchronize(); cap_s += time.time() - tc
             gr["row_slot"].copy_(torch.tensor(rows, device=dev))
             prof = None
-            if PROF and syncs in (4, 5, 6):
+            if PROF and (syncs % PROF_EVERY == 4 if PROF_EVERY else syncs in (4, 5, 6)):
                 from torch.profiler import profile, ProfilerActivity
                 prof = profile(activities=[ProfilerActivity.CUDA]); prof.__enter__()
             for _ in range(chunk):
@@ -543,6 +545,8 @@ class EngineCoder(vc.VllmCoder):
                 else:
                     gr["step"]()
                 replays += 1
+                if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: log sampled steady steps (ilogs/sel_log.py)
+                    from . import sel_log; sel_log.after_step(self, R, cap, replays, t_drain is None, chunk)
             if cpu is not None:  # while the GPU runs this chunk: last chunk's tokens to the workers, their rewritten rows to the GPU table
                 th = time.time()
                 if pend is not None:
@@ -606,6 +610,8 @@ class EngineCoder(vc.VllmCoder):
         self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
                           accepted_per_step=round(cn[0] / max(cn[1], 1), 4), slot_steps=cn[1], head=self.head is not None,
                           spec_adapt=ad.summary() if ad else None)
+        if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: add the decoded events and write the sampled steps (ilogs/sel_log.py)
+            from . import sel_log; sel_log.finish(self, g)
         g.check()
         logged = g.logged()
         for j, (i, *_rest) in enumerate(jobs):
@@ -636,7 +642,9 @@ class EngineCoder(vc.VllmCoder):
         assert self.head is None and dr is not None, "ILOGS_GATE_K: n-gram drafter only"
         dev, eng = "cuda", self.eng
         Dm = self.spec
-        K = min(max(int(round(self.gate_k * R)), R if self._mkt is not None else 1), R * Dm)
+        # K < R with splice markers: a marker slot whose forced marker row does not fit in the top K (more markers than K in one
+        # step) is deferred (not ok this step: no advance, retried next step), so any K >= 1 is exact. Before 2026-12-11: K >= R.
+        K = min(max(int(round(self.gate_k * R)), 1), R * Dm)
         Rt = R + K
         full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
         ordb = torch.zeros(R, dtype=torch.int64, device=dev)
@@ -702,6 +710,11 @@ class EngineCoder(vc.VllmCoder):
             sel = torch.zeros(R * Dm, dtype=torch.bool, device=dev)
             sel[torch.topk(sco.reshape(-1), K, sorted=False).indices] = True
             d = sel.view(R, Dm).sum(1)
+            if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step
+                dfr = mk & (d == 0)
+                ok = ok & ~dfr
+                mk = mk & ~dfr
+                mkl = mk.long()
             n = d + 1
             off = torch.cumsum(n, 0) - n
             rr = torch.repeat_interleave(torch.arange(R, device=dev), n, output_size=Rt)

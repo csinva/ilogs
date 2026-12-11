@@ -45,7 +45,7 @@ tr.ref td { background:var(--surface-2); }
 td:has(> .dd), td:first-child { white-space:nowrap; }
 .wide { overflow-x:auto; }
 /* prose tables (change / why): left-aligned and wrapping, label column kept narrow */
-table.text td, table.text th { text-align:left; white-space:normal; } table.text td:first-child { width:30%; }
+table.text td, table.text th { text-align:left; white-space:normal; } table.text td:first-child { width:30%; } #tab-0-ft td:first-child { width:auto; }
 tr.sep td { background:var(--surface-2); font-weight:700; text-align:left; padding:.3rem .5rem; }
 /* opening summary: bullets with bold labels (Goal, Data, Setup, Results, Layout) */
 ul.lead { margin:.4rem 0 1rem; padding-left:1.2rem; line-height:1.45; } ul.lead li { margin:.15rem 0; }
