@@ -32,10 +32,10 @@ K4V_DEC, K4V_ZIP = (int(v) for v in os.environ.get("ILOGS_K4V", "2,1").split(","
 # P = 0 on every row adds exactly 0 to PH.V and PL.V whatever its V, so the integers are unchanged. ILOGS_IATT_LOC_VKEY: _iattn_loc
 VKEY = int(os.environ.get("ILOGS_IATT_VKEY", "0"))
 LOC_VKEY = int(os.environ.get("ILOGS_IATT_LOC_VKEY", "0"))
-# ILOGS_IATT_LOC_AUX=1 (probe, off): _iattn_loc with a window tile of exactly W keys [start, start + W) and the 32-key side tile
+# ILOGS_IATT_LOC_AUX=1 (default on since 2026-12-11): _iattn_loc with a window tile of exactly W keys [start, start + W) and the 32-key side tile
 # holding the QT - 1 overflow window keys start + W + i as well as the sinks (instead of next_power_of_2(W + QT - 1) = 2 W window
 # keys): the same visible keys in another partition, so the same integer max and sums. data/benchmarks/fk_loc_bench.py
-LOC_AUX = int(os.environ.get("ILOGS_IATT_LOC_AUX", "0"))
+LOC_AUX = int(os.environ.get("ILOGS_IATT_LOC_AUX", "1"))  # default on since 2026-12-11 (v18.4; A/B 2676234 +7.5% steady, same bytes)
 
 
 @triton.jit
