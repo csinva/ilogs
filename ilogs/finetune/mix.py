@@ -12,6 +12,8 @@ Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
       clp_openstack, pkgforge_logs, witfoo_syslog, beats_fixtures; CAM-LDS and Multi-source dropped 2026-12-09, Zenodo 403; unbuilt ones are
       skipped), shares syslog 0.10 -> 0.14 and agent 0.35 -> 0.31 (data/agent_logs/results/syslog_candidates.md).
       Full Qwen3 vocabulary roots (--tok-prefix qwen3): the round 7 sources exist only in tokens/qwen3_min_tokonly
+  v4  (2026-12-11, v28q heal) v3's sources, shares reweighted toward the eval domains: agent 0.50, syslog 0.20, and the general
+      domains 0.30 in v3's proportions (prose 0.109, code 0.082, structured 0.055, multilingual 0.055). v3 realised 30.9 / 14.0 / 55.1
 """
 import argparse, glob, json, sys
 from pathlib import Path
@@ -26,7 +28,9 @@ SHARES = {"agent": 0.35, "prose": 0.20, "code": 0.15, "structured": 0.10, "syslo
 AGENT_KIND = ("agent", "syslog")  # domains packed as agent rows; the others are general rows
 VERSIONS = {"v1": {}, "v2": {"code": ["code_python", "code_permissive"]},  # domain -> sources, replacing prune_scan.DOMAINS
             "v3": {"code": ["code_python", "code_permissive"], "syslog": "SYSLOG_TRAIN_V3"}}
-VERSION_SHARES = {"v3": dict(SHARES, agent=0.31, syslog=0.14)}  # default shares of a version (else SHARES)
+VERSIONS["v4"] = VERSIONS["v3"]
+VERSION_SHARES = {"v3": dict(SHARES, agent=0.31, syslog=0.14)}
+VERSION_SHARES["v4"] = dict({k: round(v * 0.30 / 0.55, 4) for k, v in VERSION_SHARES["v3"].items() if k not in AGENT_KIND}, agent=0.50, syslog=0.20)  # default shares of a version (else SHARES)
 
 
 def main():
@@ -72,7 +76,7 @@ def main():
         general += [] if dom in AGENT_KIND else list(have)
         tokonly += list(have) if "tokonly" in str(root) else []
     print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
-    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V3}, file=sys.stderr) if a.version == "v3" else None
+    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V3}, file=sys.stderr) if a.version in ("v3", "v4") else None
     print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
 
 
