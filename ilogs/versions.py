@@ -558,6 +558,15 @@ VERSIONS = {
                           archive=dict(m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.4p-s4k: v17.4-s4k with token pairs (A): pair_p4096 (v24w + 4K-step heal with the shared 4,096-pair dictionary
+    # p4096_a1bg, untied pair rows; int sha 8d1479bc), 4,096-event segments, pairs never across markers (ilogs/pairs.py, flag 64).
+    "ilogs-gpu-v17.4p-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/pair_p4096/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-pair_p4096/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=45.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=64, m_near=192, vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v17.4q-s4k: v17.4-s4k + corpus n-gram index ix_a1bg (480 MB, not in the archive): steady unzip +3.0% PairLogs, +1.8% enwik8 on v17.3.
     "ilogs-gpu-v17.4q-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v24w_heal/merged",
                           coder=dict(ngram_index="/data20/chandan.singh/models/ilogs-ngram-index/ix_a1bg", segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
