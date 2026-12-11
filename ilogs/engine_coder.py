@@ -25,6 +25,7 @@ from .gpu_draft import _hash as _ghash, _slot as _gslot
 ENGINE = "ilogs-engine-0"
 ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
+SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
 
 
@@ -543,6 +544,8 @@ class EngineCoder(vc.VllmCoder):
                 else:
                     gr["step"]()
                 replays += 1
+                if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: log sampled steady steps (ilogs/sel_log.py)
+                    from . import sel_log; sel_log.after_step(self, R, cap, replays, t_drain is None, chunk)
             if cpu is not None:  # while the GPU runs this chunk: last chunk's tokens to the workers, their rewritten rows to the GPU table
                 th = time.time()
                 if pend is not None:
@@ -606,6 +609,8 @@ class EngineCoder(vc.VllmCoder):
         self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
                           accepted_per_step=round(cn[0] / max(cn[1], 1), 4), slot_steps=cn[1], head=self.head is not None,
                           spec_adapt=ad.summary() if ad else None)
+        if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: add the decoded events and write the sampled steps (ilogs/sel_log.py)
+            from . import sel_log; sel_log.finish(self, g)
         g.check()
         logged = g.logged()
         for j, (i, *_rest) in enumerate(jobs):
