@@ -485,6 +485,30 @@ def tab_iv2_speed(v):
             + "".join(tr) + "</tbody></table>")
 
 
+def h100eval_summary():
+    """Summary sentence from results/mac_per_gb_h100eval.json: the Pareto versions' Mac decodes of the H100's 64 MB evaluation sets
+    (report 01 Fig. 2b reads the same file; Mac time weighted 3/4 PairLogs + 1/4 enwik8 as there)."""
+    f = os.path.join(HERE, "results", "mac_per_gb_h100eval.json")
+    if not os.path.exists(f):
+        return ""
+    runs = json.load(open(f))["runs"]
+    by = {}
+    for r in runs:
+        by.setdefault(r["version"], {})[r["set_id"]] = r
+    full = {v: d for v, d in by.items() if {"rate_pairlogs_64", "rate_enwik8_64"} <= set(d)}
+    ok = [v for v, d in full.items() if all(x["exact"] for x in d.values())]
+    old = [v for v, d in full.items() if v not in ok and all(x["exact"] or x.get("exact_but_old_tokenizer") for x in d.values())]
+    last = list(full)[-1]
+    d = full[last]
+    h = 0.75 * d["rate_pairlogs_64"]["hours_per_gb"] + 0.25 * d["rate_enwik8_64"]["hours_per_gb"]
+    return (f"On the H100's own 64 MB evaluation sets (PairLogs and enwik8, whole files), the H100 archives of {len(ok)} versions decode "
+            f"exactly on the Mac GPU, up to {last.split(' (')[0]} (token pairs, typed-field side streams and per-archive gains), which "
+            f"the Mac unzips at {h:.1f} h per GB (3/4 PairLogs + 1/4 enwik8; <a href=#sec-7-6>Sec. 7.6</a>). "
+            f"One PairLogs file first decoded to a wrong text without an error, because the Mac's tokenizer file lacked Qwen3's "
+            f"&lt;think&gt; tokens; the decoder now refuses such a tokenizer"
+            + (f" ({len(old)} older versions were run only before this fix and are exact on every other file)" if old else "") + ". ")
+
+
 def iv2_summary(v):
     l = [r[2]["summary"]["tokens_per_s"] for r in v["rows"] if r[0] == "large"]
     if not l or not v["large"]:
@@ -1267,10 +1291,7 @@ def render(b, refs, ri, rt, costs, sp):
                   f"({64000 / sp['steps'][-1]['mps_ms']:,.0f} tokens/s) and a Mac CPU step from {cpu_steps[0]['cpu_ms']:.0f} to "
                   f"{cpu_steps[-1]['cpu_ms']:.0f} ms, with the same bits (<a href=#fig-2>Fig. 2</a>){v2txt}. ")
                + iv2_summary(iv2_load())
-               + ("The current version, ilogs-gpu-v15.3 (GB archives with splice markers), equals its test vector on the Mac and its "
-                  "H100 archives decode exactly there (<a href=#sec-7-5>Sec. 7.5</a>); on a full-slot Mac decode, grouped attention with "
-                  "P&middot;V over the keys with a nonzero integer softmax weight runs at 2,423 tokens / s, +28% over dense P&middot;V "
-                  "(<a href=#sec-7-4>Sec. 7.4</a>). ")
+               + h100eval_summary()
                + f"Generated {tz} ET.")
     gem = tab_gemm(b)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
