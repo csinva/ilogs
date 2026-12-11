@@ -1227,7 +1227,7 @@ def fig_mac_gb():
             'archives. Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>). Mac times are &plusmn;10%: the laptop drifts 10-15% over hours (a '
             '25K-step rerun reversed the GB vs per-input gap), so differences under ~10% between these points are not significant; '
             'later Mac comparisons use interleaved ABBA runs. Labelled: points that no other point beats on both axes (hover the rest).</figcaption><div class=sub>Measured on the first 1 MB of '
-            'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text). Time per GB = residual tokens per input byte &times; '
+            'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text, and it compresses better than PairLogs, so these per-GB times are lower than they would be on Fig. 2a&rsquo;s text; a redo on the H100&rsquo;s 64 MB PairLogs and enwik8 sets is under way). From 2026-12-11 the Mac is an exactness check of each new Pareto-optimal version, not tuned for speed. Time per GB = residual tokens per input byte &times; '
             '10<sup>9</sup> / the steady decode rate (every slot busy) + one drain, model load, self-check and first step + expand, '
             'detokenize and check scaled per byte (xplat/mac_per_gb.py; data/benchmarks/results/mac/mac_per_gb_runs.json). '
             'Ratio: the archive&rsquo;s. Hover a point for its rate.</div>' + panel + "</figure>\n")
@@ -2237,10 +2237,91 @@ def per_type_block():
             'about 1.2 H100-hours.</li></ul></details>\n')
 
 
+
+# Table 1e: the 64 MB speed A/Bs of 2026-12-10/11 on v17.1-s4k's engine (PairLogs or enwik8 sessions, 4K segments, one H100).
+# (lever, set, reference arms [(job, tag)], test arms, kept?, note); a tag is the [..] suffix of the bench arm
+SPEED_AB = [
+    ("Packed vocabulary (head, CDF, decode over the archive's ids)", "rate_pairlogs", [("2671360", "base")], [("2671360", "pack")], True, "64,569 of 151,669 ids"),
+    ("Packed vocabulary", "rate_enwik8", [("2671188", "base")], [("2671188", "pack")], True, "75,129 ids"),
+    ("Packed vocabulary, windows at 256", "rate_pairlogs", [("2671453", "w256")], [("2671453", "w256pack")], True, "head a larger share of a shorter step"),
+    ("Windows: mixed 256/512/1024 (v23w_mix map, unhealed)", "rate_pairlogs", [("2670750", "w1024")], [("2670750", "emix")], True, "healed as v17.3m: +0.6% bits"),
+    ("Windows: 512 for the 1,024 layers (unhealed)", "rate_pairlogs", [("2670628", "w1024")], [("2670628", "w512")], True, ""),
+    ("Windows: all 256 (unhealed)", "rate_pairlogs", [("2670628", "w1024")], [("2670628", "w256")], True, "healed as v17.3: +1.6% bits"),
+    ("Windows: v24w (six layers 128, globals 2,048, rest 256; unhealed)", "rate_pairlogs", [("2670853", "w256")], [("2670853", "v24w")], True, "vs all 256; healing as v17.4"),
+    ("Windows: all 12 windowed layers at 128 (unhealed)", "rate_pairlogs", [("2670778", "w256")], [("2670778", "w128all")], False, "vs all 256; +12% bits unhealed"),
+    ("12 layers (v21l12 = v17.2)", "rate_pairlogs", [("2670851", "v171")], [("2670851", "v172")], False, "-3.7% ratio for 1.08x: depth is the worst trade"),
+    ("12 layers, windows at 256", "rate_pairlogs", [("2670851", "v171w256")], [("2670851", "v172w256")], False, "vs 14 layers at 256"),
+    ("Gating budget 0.5x (gate_k 0.5)", "rate_pairlogs", [("2670778", "w256")], [("2670778", "w256g05")], False, "no change"),
+    ("Gating budget 2x (gate_k 2.0): more speculation", "rate_pairlogs", [("2670778", "w256")], [("2670778", "w256g2")], False, "more rows verified than accepted"),
+    ("Fewer slots (KV 40 GB: 1,291 slots vs 1,775)", "rate_pairlogs", [("2670778", "w256")], [("2670778", "w256kv40")], False, ""),
+    ("int64 o/down outputs (exactness fix, 140a8b2)", "rate_pairlogs", [("2670677", "res32")], [("2670677", "res64")], True, "kept for exactness (H100 = spec = Mac)"),
+]
+
+
+def _mean(xs):
+    return sum(xs) / len(xs)
+
+
+def lever_block():
+    """Table 1e (report 01): today's speed A/Bs, steady unzip rate and ratio of each test arm against its same-job reference."""
+    if not GBRES.exists():
+        return ""
+    import re as _re
+    R = [json.loads(l) for l in open(GBRES)]
+    def arms(st, keys):
+        out = []
+        for r in R:
+            m = _re.search(r"\[(.*)\]", r["arm"])
+            if r["set"] == st and (r.get("job"), m.group(1) if m else None) in keys and gb_steady(r):
+                out.append(r)
+        return out
+    rows = {True: [], False: []}
+    for lever, st, ref, new, kept, note in SPEED_AB:
+        a, b = arms(st, ref), arms(st, new)
+        if not (a and b):
+            continue
+        sa, sb = _mean([gb_steady(r) for r in a]), _mean([gb_steady(r) for r in b])
+        ra, rb = _mean([r["ratio"] for r in a]), _mean([r["ratio"] for r in b])
+        ok = all(r["roundtrip"] for r in a + b)
+        rows[kept].append(f"<tr><td>{lever}</td><td>{'PairLogs' if 'pairlogs' in st else 'enwik8'}</td><td>{sa / 1e3:.1f}K</td><td>{sb / 1e3:.1f}K</td>"
+                          f"<td>{sb / sa:.2f}x</td><td>{(rb / ra - 1) * 100:+.1f}%</td><td>{'yes' if ok else 'NO'}</td><td style=\"text-align:left;min-width:16em\">{note}</td>"
+                          f"<td>{', '.join(sorted({j for j, _ in ref + new}))}</td></tr>")
+    head = ("<thead><tr><th>lever</th><th>set</th><th>reference</th><th>with lever</th><th>speedup</th><th>ratio</th><th>exact</th>"
+            "<th style=\"text-align:left\">note</th><th>jobs</th></tr></thead>")
+    cap = ('<caption><b>Table 1e.</b> Speed levers measured on 2026-12-10/11: steady unzip rate (tokens/s with every slot busy) of each change '
+           'against a reference arm in the same job (mean when repeated), on 64 MB of PairLogs sessions or enwik8, 4,096-token segments, '
+           'v17.1-s4k&rsquo;s model and engine (speculation gating, CPU drafts), one H100; ratio: the 64 MB archive&rsquo;s, change against the '
+           'reference (window rows are unhealed; healing recovers most of the loss, see notes). Kept levers are in v17.1p and v17.3m; the rest, '
+           'collapsed below, were slower or not worth their ratio.</caption>')
+    fail = (f'<details class="more fail"><summary>Unsuccessful: 12 layers, 128-token windows, a larger or smaller speculation budget, fewer slots '
+            f'({len(rows[False])} rows)</summary><table id=tab-1e-fail>{head}<tbody>{"".join(rows[False])}</tbody></table>'
+            '<p>More speculation does not pay because drafts are rarely right: a step takes about 0.57 extra tokens per slot on PairLogs and '
+            '0.28 on enwik8 (the archive already removes exact repeats of 48+ tokens as copies), and each verified draft costs a full row of '
+            'model compute.</p></details>\n') if rows[False] else ""
+    notes = ('<details id=tab-1e-notes><summary>Table 1e notes</summary><ul>'
+             '<li><b>Packed vocabulary</b> (archive option <code>vpack</code>, header flag 8; <code>ilogs/engine_intv3.py</code> '
+             '<code>set_pack</code>): when the archive carries its vocabulary record, the head computes logits only for the present ids '
+             '(a dense copy of their weight rows), and the CDF and the decode search run over those ids; a draft of an absent id gets an empty '
+             'interval. The present ids&rsquo; logits equal the full head&rsquo;s, only the CDF&rsquo;s 2-unit floor shrinks from 2V to 2P, so '
+             'it is its own archive format. A kernel-launch check (<code>data/benchmarks/vpack_check.py</code>) confirms every head and CDF launch '
+             'of a zip and an unzip runs over the P present ids only. The head is 7-14% of an unzip step at 2,048-4,096 rows (1.6 to 3.0 ms; '
+             '<code>results/v17_engine/head_share.json</code>), and an archive uses fewer ids than the vocabulary: at 1 GB, agent logs 71,816 '
+             '(47%) and enwik9 100,116 (66%) (<code>results/v17_engine/vocab_growth.json</code>), so logs gain more. The record stores the '
+             'smallest of a bitmap, the kept ids or the removed ids (flags 16, 32).</li>'
+             '<li><b>Window heals</b> (finetune session, 5,000 steps from v20l14): mixed windows (v23w_mix) cost +0.63% bits at 4K against '
+             'v20l14, all 256 (v23w_256) +1.62%; unhealed they cost +1.67% and +5.01%. v24w (from v23w_256) is healing.</li>'
+             '<li><b>Exactness fix:</b> the H100 engine stored the o and down projection outputs in int32 and wrapped values past 2^31 before the '
+             'saturating add of the int-v3 spec, which the Mac decoder implements exactly; one segment of a 64 GB test archive diverged. Storing '
+             'them in int64 makes the H100 match the spec on all 1,625 segments, at about 1% unzip speed.</li>'
+             '<li>Cost: about 6 H100-hours for these A/Bs.</li></ul></details>\n')
+    return f"<table id=tab-1e>{cap}{head}<tbody>{''.join(rows[True])}</tbody></table>\n{fail}{notes}"
+
+
 def main():
     """Figs. 1, 2a and 2b into report 01; Table 1 (with its notes), Tables 1b and 1c and Sec. 1.7 into report 01b."""
     figs, tabs, S = table()
     figs += per_type_block()
+    figs += lever_block()
     put(REPORT, START, END, f"{START}\n{figs}\n{END}")
     put(PLAN, TSTART, TEND, f"{TSTART}\n{tabs}\n{TEND}")
     put(PLAN, SSTART, SEND, f"{SSTART}\n{shift_section(S or {})}\n{SEND}")

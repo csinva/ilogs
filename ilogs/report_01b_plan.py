@@ -122,6 +122,10 @@ steady rate) and banked as a version as soon as it pays (memory: step by step, c
 <tr><td>v17.0-l14-s4k-g</td><td>v19l14_8k + gating + CPU drafts (unzip only, same archive)</td><td>4K</td><td>10.73</td><td>26 min</td><td>1.10 h</td><td>4.5x</td></tr>
 <tr><td>v17.1-s8k</td><td>v20l14: 14 layers from l14a, 8K windows, static n, block d; + gating + CPU drafts</td><td>8K</td><td>11.51</td><td>27.4 min</td><td>1.35 h</td><td>3.7x</td></tr>
 <tr><td>v17.1-s4k</td><td>v20l14 + gating + CPU drafts</td><td>4K</td><td>10.99</td><td>25.7 min</td><td>1.10 h</td><td>4.5x</td></tr>
+<tr class=sep><td colspan=7>From 2026-12-11 the evals weight enwik8 1/4 and each PairLogs agent 1/4 (report 01 Fig. 2a; v16.3 on this scale: 14.78, 55 min, 4.64 h); speedup against that v16.3</td></tr>
+<tr><td>v17.1-s4k</td><td>as above, reweighted</td><td>4K</td><td>12.37</td><td>27 min</td><td>1.04 h</td><td>4.5x</td></tr>
+<tr><td>v17.1p-s4k</td><td>v17.1-s4k + packed vocabulary (only the archive&rsquo;s ids computed)</td><td>4K</td><td>12.37</td><td>24 min</td><td>0.99 h</td><td>4.7x</td></tr>
+<tr><td>v17.3m-s4k</td><td>v23w_mix (healed windows, mostly 256) + packed vocabulary, KV 50 GB</td><td>4K</td><td>12.31</td><td>23.6 min</td><td>0.83 h</td><td>5.6x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v16.8-l18-s8k, 8K, 776 slots, steady 48-49K tokens/s, profile job 2669737,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v16.8-l18-s8k_rate_pairlogs_mk.json</code>): integer GEMMs 24.6%, attention
