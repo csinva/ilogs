@@ -1,0 +1,9 @@
+{
+  "dataset": "syslog",
+  "tokens": 1048576,
+  "blocks": 32768,
+  "edited": 247,
+  "exact": 113,
+  "edit_literals": 569,
+  "covered_tokens": 11520
+}

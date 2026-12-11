@@ -1,0 +1,3602 @@
+{
+ "4014": {
+  "dense": {
+   "gu_ms": 0.0772,
+   "gu_cfg": [
+    128,
+    128,
+    128,
+    8,
+    3
+   ],
+   "down_ms": 0.0303,
+   "down_cfg": [
+    128,
+    128,
+    128,
+    8,
+    3
+   ],
+   "total_ms": 0.1075,
+   "int_mm_gu_ms": 0.0881,
+   "int_mm_down_ms": 0.044,
+   "tmacs": 352.4
+  },
+  "E8_k1_s0_unif": {
+   "E": 8,
+   "k": 1,
+   "shared": 0,
+   "n": 384,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.0881913303437967,
+   "ms": {
+    "gu": 0.0172,
+    "down": 0.018,
+    "router": 0.1213,
+    "combine": 0.0283
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1848,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.7191,
+   "efficiency_vs_dense_per_mac": 0.0727
+  },
+  "E8_k1_s0_skew": {
+   "E": 8,
+   "k": 1,
+   "shared": 0,
+   "n": 384,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 2.258096661684106,
+   "ms": {
+    "gu": 0.0171,
+    "down": 0.0177,
+    "router": 0.1222,
+    "combine": 0.0283
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1853,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.7237,
+   "efficiency_vs_dense_per_mac": 0.0725
+  },
+  "E8_k2_s0_unif": {
+   "E": 8,
+   "k": 2,
+   "shared": 0,
+   "n": 384,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0174389636273045,
+   "ms": {
+    "gu": 0.0278,
+    "down": 0.0247,
+    "router": 0.1772,
+    "combine": 0.041
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2707,
+   "active_frac": 0.25,
+   "check": true,
+   "vs_dense": 2.5181,
+   "efficiency_vs_dense_per_mac": 0.0993
+  },
+  "E8_k2_s0_skew": {
+   "E": 8,
+   "k": 2,
+   "shared": 0,
+   "n": 384,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.9581464872944694,
+   "ms": {
+    "gu": 0.0277,
+    "down": 0.0272,
+    "router": 0.1784,
+    "combine": 0.041
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2742,
+   "active_frac": 0.25,
+   "check": null,
+   "vs_dense": 2.5507,
+   "efficiency_vs_dense_per_mac": 0.098
+  },
+  "E8_k4_s0_unif": {
+   "E": 8,
+   "k": 4,
+   "shared": 0,
+   "n": 384,
+   "skew": false,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 1.0249128051818635,
+   "ms": {
+    "gu": 0.0438,
+    "down": 0.0434,
+    "router": 0.181,
+    "combine": 0.0656
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3337,
+   "active_frac": 0.5,
+   "check": null,
+   "vs_dense": 3.1042,
+   "efficiency_vs_dense_per_mac": 0.1611
+  },
+  "E8_k4_s0_skew": {
+   "E": 8,
+   "k": 4,
+   "shared": 0,
+   "n": 384,
+   "skew": true,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 1.6033881415047335,
+   "ms": {
+    "gu": 0.0436,
+    "down": 0.0434,
+    "router": 0.1809,
+    "combine": 0.0659
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3337,
+   "active_frac": 0.5,
+   "check": null,
+   "vs_dense": 3.1042,
+   "efficiency_vs_dense_per_mac": 0.1611
+  },
+  "E16_k1_s0_unif": {
+   "E": 16,
+   "k": 1,
+   "shared": 0,
+   "n": 192,
+   "skew": false,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 1.1121076233183858,
+   "ms": {
+    "gu": 0.0148,
+    "down": 0.0169,
+    "router": 0.1236,
+    "combine": 0.0285
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1838,
+   "active_frac": 0.0625,
+   "check": null,
+   "vs_dense": 1.7098,
+   "efficiency_vs_dense_per_mac": 0.0366
+  },
+  "E16_k1_s0_skew": {
+   "E": 16,
+   "k": 1,
+   "shared": 0,
+   "n": 192,
+   "skew": true,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 3.216741405082212,
+   "ms": {
+    "gu": 0.0148,
+    "down": 0.0169,
+    "router": 0.1237,
+    "combine": 0.0282
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1837,
+   "active_frac": 0.0625,
+   "check": null,
+   "vs_dense": 1.7088,
+   "efficiency_vs_dense_per_mac": 0.0366
+  },
+  "E16_k2_s0_unif": {
+   "E": 16,
+   "k": 2,
+   "shared": 0,
+   "n": 192,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.0782262082710514,
+   "ms": {
+    "gu": 0.0182,
+    "down": 0.0231,
+    "router": 0.178,
+    "combine": 0.041
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2602,
+   "active_frac": 0.125,
+   "check": true,
+   "vs_dense": 2.4205,
+   "efficiency_vs_dense_per_mac": 0.0516
+  },
+  "E16_k2_s0_skew": {
+   "E": 16,
+   "k": 2,
+   "shared": 0,
+   "n": 192,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 3.085201793721973,
+   "ms": {
+    "gu": 0.0179,
+    "down": 0.0228,
+    "router": 0.1787,
+    "combine": 0.0415
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.261,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 2.4279,
+   "efficiency_vs_dense_per_mac": 0.0515
+  },
+  "E16_k4_s0_unif": {
+   "E": 16,
+   "k": 4,
+   "shared": 0,
+   "n": 192,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0503238664673642,
+   "ms": {
+    "gu": 0.028,
+    "down": 0.0388,
+    "router": 0.1821,
+    "combine": 0.0657
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3146,
+   "active_frac": 0.25,
+   "check": null,
+   "vs_dense": 2.9265,
+   "efficiency_vs_dense_per_mac": 0.0854
+  },
+  "E16_k4_s0_skew": {
+   "E": 16,
+   "k": 4,
+   "shared": 0,
+   "n": 192,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 2.591928251121076,
+   "ms": {
+    "gu": 0.028,
+    "down": 0.0384,
+    "router": 0.1836,
+    "combine": 0.0654
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3155,
+   "active_frac": 0.25,
+   "check": null,
+   "vs_dense": 2.9349,
+   "efficiency_vs_dense_per_mac": 0.0852
+  },
+  "E24_k1_s0_unif": {
+   "E": 24,
+   "k": 1,
+   "shared": 0,
+   "n": 128,
+   "skew": false,
+   "rows_per_expert_mean": 167.25,
+   "max_over_mean": 1.1539611360239164,
+   "ms": {
+    "gu": 0.0147,
+    "down": 0.0163,
+    "router": 0.1232,
+    "combine": 0.0287
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1828,
+   "active_frac": 0.041666666666666664,
+   "check": null,
+   "vs_dense": 1.7005,
+   "efficiency_vs_dense_per_mac": 0.0245
+  },
+  "E24_k1_s0_skew": {
+   "E": 24,
+   "k": 1,
+   "shared": 0,
+   "n": 128,
+   "skew": true,
+   "rows_per_expert_mean": 167.25,
+   "max_over_mean": 4.125560538116592,
+   "ms": {
+    "gu": 0.0148,
+    "down": 0.0161,
+    "router": 0.1236,
+    "combine": 0.0286
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.183,
+   "active_frac": 0.041666666666666664,
+   "check": null,
+   "vs_dense": 1.7023,
+   "efficiency_vs_dense_per_mac": 0.0245
+  },
+  "E24_k2_s0_unif": {
+   "E": 24,
+   "k": 2,
+   "shared": 0,
+   "n": 128,
+   "skew": false,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 1.0822122571001496,
+   "ms": {
+    "gu": 0.0163,
+    "down": 0.0225,
+    "router": 0.1774,
+    "combine": 0.0416
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2578,
+   "active_frac": 0.08333333333333333,
+   "check": true,
+   "vs_dense": 2.3981,
+   "efficiency_vs_dense_per_mac": 0.0347
+  },
+  "E24_k2_s0_skew": {
+   "E": 24,
+   "k": 2,
+   "shared": 0,
+   "n": 128,
+   "skew": true,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 4.029895366218236,
+   "ms": {
+    "gu": 0.0163,
+    "down": 0.0224,
+    "router": 0.1772,
+    "combine": 0.0416
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2574,
+   "active_frac": 0.08333333333333333,
+   "check": null,
+   "vs_dense": 2.3944,
+   "efficiency_vs_dense_per_mac": 0.0348
+  },
+  "E24_k4_s0_unif": {
+   "E": 24,
+   "k": 4,
+   "shared": 0,
+   "n": 128,
+   "skew": false,
+   "rows_per_expert_mean": 669.0,
+   "max_over_mean": 1.1136023916292974,
+   "ms": {
+    "gu": 0.0231,
+    "down": 0.037,
+    "router": 0.182,
+    "combine": 0.0658
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3078,
+   "active_frac": 0.16666666666666666,
+   "check": null,
+   "vs_dense": 2.8633,
+   "efficiency_vs_dense_per_mac": 0.0582
+  },
+  "E24_k4_s0_skew": {
+   "E": 24,
+   "k": 4,
+   "shared": 0,
+   "n": 128,
+   "skew": true,
+   "rows_per_expert_mean": 669.0,
+   "max_over_mean": 3.406576980568012,
+   "ms": {
+    "gu": 0.0227,
+    "down": 0.0352,
+    "router": 0.1819,
+    "combine": 0.0657
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3055,
+   "active_frac": 0.16666666666666666,
+   "check": null,
+   "vs_dense": 2.8419,
+   "efficiency_vs_dense_per_mac": 0.0586
+  },
+  "E32_k1_s0_unif": {
+   "E": 32,
+   "k": 1,
+   "shared": 0,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 125.4375,
+   "max_over_mean": 1.2914798206278026,
+   "ms": {
+    "gu": 0.0143,
+    "down": 0.0142,
+    "router": 0.1238,
+    "combine": 0.0285
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1808,
+   "active_frac": 0.03125,
+   "check": null,
+   "vs_dense": 1.6819,
+   "efficiency_vs_dense_per_mac": 0.0186
+  },
+  "E32_k1_s0_skew": {
+   "E": 32,
+   "k": 1,
+   "shared": 0,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 125.4375,
+   "max_over_mean": 5.325361235675137,
+   "ms": {
+    "gu": 0.0143,
+    "down": 0.0141,
+    "router": 0.124,
+    "combine": 0.0282
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.1807,
+   "active_frac": 0.03125,
+   "check": null,
+   "vs_dense": 1.6809,
+   "efficiency_vs_dense_per_mac": 0.0186
+  },
+  "E32_k2_s0_unif": {
+   "E": 32,
+   "k": 2,
+   "shared": 0,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 1.1360239162929746,
+   "ms": {
+    "gu": 0.0154,
+    "down": 0.0216,
+    "router": 0.1782,
+    "combine": 0.0414
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2565,
+   "active_frac": 0.0625,
+   "check": true,
+   "vs_dense": 2.386,
+   "efficiency_vs_dense_per_mac": 0.0262
+  },
+  "E32_k2_s0_skew": {
+   "E": 32,
+   "k": 2,
+   "shared": 0,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 4.791230692575984,
+   "ms": {
+    "gu": 0.0154,
+    "down": 0.0216,
+    "router": 0.179,
+    "combine": 0.041
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.257,
+   "active_frac": 0.0625,
+   "check": null,
+   "vs_dense": 2.3907,
+   "efficiency_vs_dense_per_mac": 0.0261
+  },
+  "E32_k4_s0_unif": {
+   "E": 32,
+   "k": 4,
+   "shared": 0,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.0642750373692078,
+   "ms": {
+    "gu": 0.0225,
+    "down": 0.0337,
+    "router": 0.1825,
+    "combine": 0.0657
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3044,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 2.8316,
+   "efficiency_vs_dense_per_mac": 0.0441
+  },
+  "E32_k4_s0_skew": {
+   "E": 32,
+   "k": 4,
+   "shared": 0,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 4.279023418036871,
+   "ms": {
+    "gu": 0.0221,
+    "down": 0.0341,
+    "router": 0.1827,
+    "combine": 0.0659
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3048,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 2.8353,
+   "efficiency_vs_dense_per_mac": 0.0441
+  },
+  "E16_k1_s768_unif": {
+   "E": 16,
+   "k": 1,
+   "shared": 768,
+   "n": 144,
+   "skew": false,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 1.1121076233183858,
+   "ms": {
+    "gu": 0.0142,
+    "down": 0.0172,
+    "router": 0.1227,
+    "combine": 0.0284,
+    "shared_gu": 0.026,
+    "shared_down": 0.0169
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.2255,
+   "active_frac": 0.296875,
+   "check": null,
+   "vs_dense": 2.0977,
+   "efficiency_vs_dense_per_mac": 0.1415
+  },
+  "E16_k1_s768_skew": {
+   "E": 16,
+   "k": 1,
+   "shared": 768,
+   "n": 144,
+   "skew": true,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 3.216741405082212,
+   "ms": {
+    "gu": 0.0143,
+    "down": 0.0172,
+    "router": 0.1232,
+    "combine": 0.0283,
+    "shared_gu": 0.0259,
+    "shared_down": 0.017
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.226,
+   "active_frac": 0.296875,
+   "check": null,
+   "vs_dense": 2.1023,
+   "efficiency_vs_dense_per_mac": 0.1412
+  },
+  "E16_k2_s768_unif": {
+   "E": 16,
+   "k": 2,
+   "shared": 768,
+   "n": 144,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.0782262082710514,
+   "ms": {
+    "gu": 0.0165,
+    "down": 0.0273,
+    "router": 0.1784,
+    "combine": 0.0412,
+    "shared_gu": 0.026,
+    "shared_down": 0.0169
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3063,
+   "active_frac": 0.34375,
+   "check": true,
+   "vs_dense": 2.8493,
+   "efficiency_vs_dense_per_mac": 0.1206
+  },
+  "E16_k2_s768_skew": {
+   "E": 16,
+   "k": 2,
+   "shared": 768,
+   "n": 144,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 3.085201793721973,
+   "ms": {
+    "gu": 0.0164,
+    "down": 0.0269,
+    "router": 0.177,
+    "combine": 0.0409,
+    "shared_gu": 0.026,
+    "shared_down": 0.017
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3042,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.8298,
+   "efficiency_vs_dense_per_mac": 0.1215
+  },
+  "E16_k4_s768_unif": {
+   "E": 16,
+   "k": 4,
+   "shared": 768,
+   "n": 144,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0503238664673642,
+   "ms": {
+    "gu": 0.0258,
+    "down": 0.0422,
+    "router": 0.1811,
+    "combine": 0.0652,
+    "shared_gu": 0.0259,
+    "shared_down": 0.0169
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3571,
+   "active_frac": 0.4375,
+   "check": null,
+   "vs_dense": 3.3219,
+   "efficiency_vs_dense_per_mac": 0.1317
+  },
+  "E16_k4_s768_skew": {
+   "E": 16,
+   "k": 4,
+   "shared": 768,
+   "n": 144,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 2.591928251121076,
+   "ms": {
+    "gu": 0.0258,
+    "down": 0.0432,
+    "router": 0.181,
+    "combine": 0.0653,
+    "shared_gu": 0.0259,
+    "shared_down": 0.0171
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3583,
+   "active_frac": 0.4375,
+   "check": null,
+   "vs_dense": 3.333,
+   "efficiency_vs_dense_per_mac": 0.1313
+  },
+  "E16_k2_s384_unif": {
+   "E": 16,
+   "k": 2,
+   "shared": 384,
+   "n": 168,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.0782262082710514,
+   "ms": {
+    "gu": 0.0176,
+    "down": 0.0444,
+    "router": 0.1771,
+    "combine": 0.0414,
+    "shared_gu": 0.0159,
+    "shared_down": 0.0148
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3112,
+   "active_frac": 0.234375,
+   "check": true,
+   "vs_dense": 2.8949,
+   "efficiency_vs_dense_per_mac": 0.081
+  },
+  "E16_k2_s384_skew": {
+   "E": 16,
+   "k": 2,
+   "shared": 384,
+   "n": 168,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 3.085201793721973,
+   "ms": {
+    "gu": 0.0177,
+    "down": 0.0449,
+    "router": 0.1769,
+    "combine": 0.0414,
+    "shared_gu": 0.0159,
+    "shared_down": 0.0148
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3115,
+   "active_frac": 0.234375,
+   "check": null,
+   "vs_dense": 2.8977,
+   "efficiency_vs_dense_per_mac": 0.0809
+  },
+  "E16_k4_s384_unif": {
+   "E": 16,
+   "k": 4,
+   "shared": 384,
+   "n": 168,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0503238664673642,
+   "ms": {
+    "gu": 0.0267,
+    "down": 0.07,
+    "router": 0.1816,
+    "combine": 0.0653,
+    "shared_gu": 0.0158,
+    "shared_down": 0.0148
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3742,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 3.4809,
+   "efficiency_vs_dense_per_mac": 0.0988
+  },
+  "E16_k4_s384_skew": {
+   "E": 16,
+   "k": 4,
+   "shared": 384,
+   "n": 168,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 2.591928251121076,
+   "ms": {
+    "gu": 0.0268,
+    "down": 0.0694,
+    "router": 0.1817,
+    "combine": 0.0653,
+    "shared_gu": 0.0159,
+    "shared_down": 0.0148
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3739,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 3.4781,
+   "efficiency_vs_dense_per_mac": 0.0988
+  },
+  "E24_k1_s768_unif": {
+   "E": 24,
+   "k": 1,
+   "shared": 768,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 167.25,
+   "max_over_mean": 1.1539611360239164,
+   "ms": {
+    "gu": 0.0135,
+    "down": 0.0139,
+    "router": 0.1231,
+    "combine": 0.0281,
+    "shared_gu": 0.0257,
+    "shared_down": 0.0169
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.2212,
+   "active_frac": 0.28125,
+   "check": null,
+   "vs_dense": 2.0577,
+   "efficiency_vs_dense_per_mac": 0.1367
+  },
+  "E24_k1_s768_skew": {
+   "E": 24,
+   "k": 1,
+   "shared": 768,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 167.25,
+   "max_over_mean": 4.125560538116592,
+   "ms": {
+    "gu": 0.0138,
+    "down": 0.0138,
+    "router": 0.1232,
+    "combine": 0.0281,
+    "shared_gu": 0.0257,
+    "shared_down": 0.017
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.2216,
+   "active_frac": 0.28125,
+   "check": null,
+   "vs_dense": 2.0614,
+   "efficiency_vs_dense_per_mac": 0.1364
+  },
+  "E24_k2_s768_unif": {
+   "E": 24,
+   "k": 2,
+   "shared": 768,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 1.0822122571001496,
+   "ms": {
+    "gu": 0.0148,
+    "down": 0.0213,
+    "router": 0.1768,
+    "combine": 0.0414,
+    "shared_gu": 0.026,
+    "shared_down": 0.0169
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.2972,
+   "active_frac": 0.3125,
+   "check": true,
+   "vs_dense": 2.7647,
+   "efficiency_vs_dense_per_mac": 0.113
+  },
+  "E24_k2_s768_skew": {
+   "E": 24,
+   "k": 2,
+   "shared": 768,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 4.029895366218236,
+   "ms": {
+    "gu": 0.0149,
+    "down": 0.0211,
+    "router": 0.1774,
+    "combine": 0.041,
+    "shared_gu": 0.026,
+    "shared_down": 0.017
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.2973,
+   "active_frac": 0.3125,
+   "check": null,
+   "vs_dense": 2.7656,
+   "efficiency_vs_dense_per_mac": 0.113
+  },
+  "E24_k3_s768_unif": {
+   "E": 24,
+   "k": 3,
+   "shared": 768,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.0642750373692078,
+   "ms": {
+    "gu": 0.0164,
+    "down": 0.028,
+    "router": 0.1779,
+    "combine": 0.0533,
+    "shared_gu": 0.026,
+    "shared_down": 0.017
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3186,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.9637,
+   "efficiency_vs_dense_per_mac": 0.116
+  },
+  "E24_k3_s768_skew": {
+   "E": 24,
+   "k": 3,
+   "shared": 768,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 3.643248629795715,
+   "ms": {
+    "gu": 0.0164,
+    "down": 0.0279,
+    "router": 0.1793,
+    "combine": 0.0536,
+    "shared_gu": 0.0259,
+    "shared_down": 0.0172
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3202,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.9786,
+   "efficiency_vs_dense_per_mac": 0.1154
+  }
+ },
+ "8028": {
+  "dense": {
+   "gu_ms": 0.1535,
+   "gu_cfg": [
+    128,
+    128,
+    128,
+    8,
+    3
+   ],
+   "down_ms": 0.0616,
+   "down_cfg": [
+    128,
+    128,
+    128,
+    8,
+    3
+   ],
+   "total_ms": 0.2152,
+   "int_mm_gu_ms": 0.1745,
+   "int_mm_down_ms": 0.0799,
+   "tmacs": 352.1
+  },
+  "E8_k1_s0_unif": {
+   "E": 8,
+   "k": 1,
+   "shared": 0,
+   "n": 384,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.057299451918286,
+   "ms": {
+    "gu": 0.0293,
+    "down": 0.0255,
+    "router": 0.1875,
+    "combine": 0.0548
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2971,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.3806,
+   "efficiency_vs_dense_per_mac": 0.0905
+  },
+  "E8_k1_s0_skew": {
+   "E": 8,
+   "k": 1,
+   "shared": 0,
+   "n": 384,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 2.240159441953164,
+   "ms": {
+    "gu": 0.029,
+    "down": 0.0255,
+    "router": 0.1858,
+    "combine": 0.0549
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2952,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.3717,
+   "efficiency_vs_dense_per_mac": 0.0911
+  },
+  "E8_k2_s0_unif": {
+   "E": 8,
+   "k": 2,
+   "shared": 0,
+   "n": 384,
+   "skew": false,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 1.031390134529148,
+   "ms": {
+    "gu": 0.0457,
+    "down": 0.0432,
+    "router": 0.1998,
+    "combine": 0.0836
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3724,
+   "active_frac": 0.25,
+   "check": true,
+   "vs_dense": 1.7305,
+   "efficiency_vs_dense_per_mac": 0.1445
+  },
+  "E8_k2_s0_skew": {
+   "E": 8,
+   "k": 2,
+   "shared": 0,
+   "n": 384,
+   "skew": true,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 2.001494768310912,
+   "ms": {
+    "gu": 0.0453,
+    "down": 0.0432,
+    "router": 0.1997,
+    "combine": 0.0838
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.372,
+   "active_frac": 0.25,
+   "check": null,
+   "vs_dense": 1.7286,
+   "efficiency_vs_dense_per_mac": 0.1446
+  },
+  "E8_k4_s0_unif": {
+   "E": 8,
+   "k": 4,
+   "shared": 0,
+   "n": 384,
+   "skew": false,
+   "rows_per_expert_mean": 4014.0,
+   "max_over_mean": 1.0246636771300448,
+   "ms": {
+    "gu": 0.0818,
+    "down": 0.0853,
+    "router": 0.1919,
+    "combine": 0.1412
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.5002,
+   "active_frac": 0.5,
+   "check": null,
+   "vs_dense": 2.3243,
+   "efficiency_vs_dense_per_mac": 0.2151
+  },
+  "E8_k4_s0_skew": {
+   "E": 8,
+   "k": 4,
+   "shared": 0,
+   "n": 384,
+   "skew": true,
+   "rows_per_expert_mean": 4014.0,
+   "max_over_mean": 1.5974090682610862,
+   "ms": {
+    "gu": 0.0824,
+    "down": 0.0853,
+    "router": 0.1918,
+    "combine": 0.1472
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.5067,
+   "active_frac": 0.5,
+   "check": null,
+   "vs_dense": 2.3546,
+   "efficiency_vs_dense_per_mac": 0.2124
+  },
+  "E16_k1_s0_unif": {
+   "E": 16,
+   "k": 1,
+   "shared": 0,
+   "n": 192,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.1260587942202291,
+   "ms": {
+    "gu": 0.0196,
+    "down": 0.0235,
+    "router": 0.187,
+    "combine": 0.0547
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2847,
+   "active_frac": 0.0625,
+   "check": null,
+   "vs_dense": 1.323,
+   "efficiency_vs_dense_per_mac": 0.0472
+  },
+  "E16_k1_s0_skew": {
+   "E": 16,
+   "k": 1,
+   "shared": 0,
+   "n": 192,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 3.234678624813154,
+   "ms": {
+    "gu": 0.0197,
+    "down": 0.0234,
+    "router": 0.1877,
+    "combine": 0.0546
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2853,
+   "active_frac": 0.0625,
+   "check": null,
+   "vs_dense": 1.3257,
+   "efficiency_vs_dense_per_mac": 0.0471
+  },
+  "E16_k2_s0_unif": {
+   "E": 16,
+   "k": 2,
+   "shared": 0,
+   "n": 192,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0712506228201295,
+   "ms": {
+    "gu": 0.0293,
+    "down": 0.039,
+    "router": 0.1996,
+    "combine": 0.083
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.351,
+   "active_frac": 0.125,
+   "check": true,
+   "vs_dense": 1.631,
+   "efficiency_vs_dense_per_mac": 0.0766
+  },
+  "E16_k2_s0_skew": {
+   "E": 16,
+   "k": 2,
+   "shared": 0,
+   "n": 192,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 3.105132037867464,
+   "ms": {
+    "gu": 0.0292,
+    "down": 0.0388,
+    "router": 0.2012,
+    "combine": 0.0832
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3524,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.6375,
+   "efficiency_vs_dense_per_mac": 0.0763
+  },
+  "E16_k4_s0_unif": {
+   "E": 16,
+   "k": 4,
+   "shared": 0,
+   "n": 192,
+   "skew": false,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 1.0448430493273542,
+   "ms": {
+    "gu": 0.0455,
+    "down": 0.0664,
+    "router": 0.1954,
+    "combine": 0.1398
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.4471,
+   "active_frac": 0.25,
+   "check": null,
+   "vs_dense": 2.0776,
+   "efficiency_vs_dense_per_mac": 0.1203
+  },
+  "E16_k4_s0_skew": {
+   "E": 16,
+   "k": 4,
+   "shared": 0,
+   "n": 192,
+   "skew": true,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 2.591429995017439,
+   "ms": {
+    "gu": 0.0452,
+    "down": 0.0661,
+    "router": 0.1955,
+    "combine": 0.1411
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.4479,
+   "active_frac": 0.25,
+   "check": null,
+   "vs_dense": 2.0813,
+   "efficiency_vs_dense_per_mac": 0.1201
+  },
+  "E24_k1_s0_unif": {
+   "E": 24,
+   "k": 1,
+   "shared": 0,
+   "n": 128,
+   "skew": false,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 1.1121076233183858,
+   "ms": {
+    "gu": 0.0174,
+    "down": 0.0226,
+    "router": 0.1899,
+    "combine": 0.0543
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2842,
+   "active_frac": 0.041666666666666664,
+   "check": null,
+   "vs_dense": 1.3206,
+   "efficiency_vs_dense_per_mac": 0.0316
+  },
+  "E24_k1_s0_skew": {
+   "E": 24,
+   "k": 1,
+   "shared": 0,
+   "n": 128,
+   "skew": true,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 4.1524663677130045,
+   "ms": {
+    "gu": 0.0172,
+    "down": 0.0225,
+    "router": 0.1895,
+    "combine": 0.0548
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.284,
+   "active_frac": 0.041666666666666664,
+   "check": null,
+   "vs_dense": 1.3197,
+   "efficiency_vs_dense_per_mac": 0.0316
+  },
+  "E24_k2_s0_unif": {
+   "E": 24,
+   "k": 2,
+   "shared": 0,
+   "n": 128,
+   "skew": false,
+   "rows_per_expert_mean": 669.0,
+   "max_over_mean": 1.0852017937219731,
+   "ms": {
+    "gu": 0.0246,
+    "down": 0.037,
+    "router": 0.204,
+    "combine": 0.0827
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3482,
+   "active_frac": 0.08333333333333333,
+   "check": true,
+   "vs_dense": 1.618,
+   "efficiency_vs_dense_per_mac": 0.0515
+  },
+  "E24_k2_s0_skew": {
+   "E": 24,
+   "k": 2,
+   "shared": 0,
+   "n": 128,
+   "skew": true,
+   "rows_per_expert_mean": 669.0,
+   "max_over_mean": 4.055306427503737,
+   "ms": {
+    "gu": 0.0239,
+    "down": 0.0359,
+    "router": 0.2036,
+    "combine": 0.0831
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3466,
+   "active_frac": 0.08333333333333333,
+   "check": null,
+   "vs_dense": 1.6106,
+   "efficiency_vs_dense_per_mac": 0.0517
+  },
+  "E24_k4_s0_unif": {
+   "E": 24,
+   "k": 4,
+   "shared": 0,
+   "n": 128,
+   "skew": false,
+   "rows_per_expert_mean": 1338.0,
+   "max_over_mean": 1.0799701046337817,
+   "ms": {
+    "gu": 0.0331,
+    "down": 0.0624,
+    "router": 0.1945,
+    "combine": 0.1385
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.4285,
+   "active_frac": 0.16666666666666666,
+   "check": null,
+   "vs_dense": 1.9912,
+   "efficiency_vs_dense_per_mac": 0.0837
+  },
+  "E24_k4_s0_skew": {
+   "E": 24,
+   "k": 4,
+   "shared": 0,
+   "n": 128,
+   "skew": true,
+   "rows_per_expert_mean": 1338.0,
+   "max_over_mean": 3.422272047832586,
+   "ms": {
+    "gu": 0.0326,
+    "down": 0.0615,
+    "router": 0.1946,
+    "combine": 0.1402
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.429,
+   "active_frac": 0.16666666666666666,
+   "check": null,
+   "vs_dense": 1.9935,
+   "efficiency_vs_dense_per_mac": 0.0836
+  },
+  "E32_k1_s0_unif": {
+   "E": 32,
+   "k": 1,
+   "shared": 0,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 1.2316890881913303,
+   "ms": {
+    "gu": 0.0167,
+    "down": 0.0215,
+    "router": 0.1885,
+    "combine": 0.0544
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2812,
+   "active_frac": 0.03125,
+   "check": null,
+   "vs_dense": 1.3067,
+   "efficiency_vs_dense_per_mac": 0.0239
+  },
+  "E32_k1_s0_skew": {
+   "E": 32,
+   "k": 1,
+   "shared": 0,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 250.875,
+   "max_over_mean": 5.157947184853015,
+   "ms": {
+    "gu": 0.0167,
+    "down": 0.0216,
+    "router": 0.1887,
+    "combine": 0.0542
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.2812,
+   "active_frac": 0.03125,
+   "check": null,
+   "vs_dense": 1.3067,
+   "efficiency_vs_dense_per_mac": 0.0239
+  },
+  "E32_k2_s0_unif": {
+   "E": 32,
+   "k": 2,
+   "shared": 0,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.1121076233183858,
+   "ms": {
+    "gu": 0.024,
+    "down": 0.0342,
+    "router": 0.2027,
+    "combine": 0.0827
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3436,
+   "active_frac": 0.0625,
+   "check": true,
+   "vs_dense": 1.5967,
+   "efficiency_vs_dense_per_mac": 0.0391
+  },
+  "E32_k2_s0_skew": {
+   "E": 32,
+   "k": 2,
+   "shared": 0,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 4.8649725959143,
+   "ms": {
+    "gu": 0.0236,
+    "down": 0.0344,
+    "router": 0.2029,
+    "combine": 0.0835
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.3444,
+   "active_frac": 0.0625,
+   "check": null,
+   "vs_dense": 1.6004,
+   "efficiency_vs_dense_per_mac": 0.0391
+  },
+  "E32_k4_s0_unif": {
+   "E": 32,
+   "k": 4,
+   "shared": 0,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0612855007473843,
+   "ms": {
+    "gu": 0.0311,
+    "down": 0.0603,
+    "router": 0.1953,
+    "combine": 0.1378
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.4244,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.9721,
+   "efficiency_vs_dense_per_mac": 0.0634
+  },
+  "E32_k4_s0_skew": {
+   "E": 32,
+   "k": 4,
+   "shared": 0,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 4.241155954160439,
+   "ms": {
+    "gu": 0.0339,
+    "down": 0.0605,
+    "router": 0.1962,
+    "combine": 0.1389
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null
+   },
+   "total_ms": 0.4296,
+   "active_frac": 0.125,
+   "check": null,
+   "vs_dense": 1.9963,
+   "efficiency_vs_dense_per_mac": 0.0626
+  },
+  "E16_k1_s768_unif": {
+   "E": 16,
+   "k": 1,
+   "shared": 768,
+   "n": 144,
+   "skew": false,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 1.1260587942202291,
+   "ms": {
+    "gu": 0.018,
+    "down": 0.0271,
+    "router": 0.1866,
+    "combine": 0.054,
+    "shared_gu": 0.0435,
+    "shared_down": 0.0285
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3576,
+   "active_frac": 0.296875,
+   "check": null,
+   "vs_dense": 1.6617,
+   "efficiency_vs_dense_per_mac": 0.1787
+  },
+  "E16_k1_s768_skew": {
+   "E": 16,
+   "k": 1,
+   "shared": 768,
+   "n": 144,
+   "skew": true,
+   "rows_per_expert_mean": 501.75,
+   "max_over_mean": 3.234678624813154,
+   "ms": {
+    "gu": 0.0178,
+    "down": 0.0273,
+    "router": 0.1845,
+    "combine": 0.0548,
+    "shared_gu": 0.043,
+    "shared_down": 0.0285
+   },
+   "cfg": {
+    "gu": [
+     128,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3558,
+   "active_frac": 0.296875,
+   "check": null,
+   "vs_dense": 1.6533,
+   "efficiency_vs_dense_per_mac": 0.1796
+  },
+  "E16_k2_s768_unif": {
+   "E": 16,
+   "k": 2,
+   "shared": 768,
+   "n": 144,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0712506228201295,
+   "ms": {
+    "gu": 0.0268,
+    "down": 0.0421,
+    "router": 0.1984,
+    "combine": 0.0832,
+    "shared_gu": 0.0435,
+    "shared_down": 0.0284
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4224,
+   "active_frac": 0.34375,
+   "check": true,
+   "vs_dense": 1.9628,
+   "efficiency_vs_dense_per_mac": 0.1751
+  },
+  "E16_k2_s768_skew": {
+   "E": 16,
+   "k": 2,
+   "shared": 768,
+   "n": 144,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 3.105132037867464,
+   "ms": {
+    "gu": 0.0267,
+    "down": 0.0432,
+    "router": 0.1988,
+    "combine": 0.0829,
+    "shared_gu": 0.0434,
+    "shared_down": 0.0284
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4235,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 1.9679,
+   "efficiency_vs_dense_per_mac": 0.1747
+  },
+  "E16_k4_s768_unif": {
+   "E": 16,
+   "k": 4,
+   "shared": 768,
+   "n": 144,
+   "skew": false,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 1.0448430493273542,
+   "ms": {
+    "gu": 0.0438,
+    "down": 0.0748,
+    "router": 0.1914,
+    "combine": 0.1392,
+    "shared_gu": 0.0433,
+    "shared_down": 0.0285
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.521,
+   "active_frac": 0.4375,
+   "check": null,
+   "vs_dense": 2.421,
+   "efficiency_vs_dense_per_mac": 0.1807
+  },
+  "E16_k4_s768_skew": {
+   "E": 16,
+   "k": 4,
+   "shared": 768,
+   "n": 144,
+   "skew": true,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 2.591429995017439,
+   "ms": {
+    "gu": 0.0436,
+    "down": 0.0753,
+    "router": 0.1928,
+    "combine": 0.1409,
+    "shared_gu": 0.0432,
+    "shared_down": 0.0286
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.5244,
+   "active_frac": 0.4375,
+   "check": null,
+   "vs_dense": 2.4368,
+   "efficiency_vs_dense_per_mac": 0.1795
+  },
+  "E16_k2_s384_unif": {
+   "E": 16,
+   "k": 2,
+   "shared": 384,
+   "n": 168,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.0712506228201295,
+   "ms": {
+    "gu": 0.0281,
+    "down": 0.0702,
+    "router": 0.1993,
+    "combine": 0.0828,
+    "shared_gu": 0.0262,
+    "shared_down": 0.0244
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4309,
+   "active_frac": 0.234375,
+   "check": true,
+   "vs_dense": 2.0023,
+   "efficiency_vs_dense_per_mac": 0.1171
+  },
+  "E16_k2_s384_skew": {
+   "E": 16,
+   "k": 2,
+   "shared": 384,
+   "n": 168,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 3.105132037867464,
+   "ms": {
+    "gu": 0.0279,
+    "down": 0.0694,
+    "router": 0.1986,
+    "combine": 0.0834,
+    "shared_gu": 0.0263,
+    "shared_down": 0.0244
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.43,
+   "active_frac": 0.234375,
+   "check": null,
+   "vs_dense": 1.9981,
+   "efficiency_vs_dense_per_mac": 0.1173
+  },
+  "E16_k4_s384_unif": {
+   "E": 16,
+   "k": 4,
+   "shared": 384,
+   "n": 168,
+   "skew": false,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 1.0448430493273542,
+   "ms": {
+    "gu": 0.0445,
+    "down": 0.1324,
+    "router": 0.1959,
+    "combine": 0.1402,
+    "shared_gu": 0.0265,
+    "shared_down": 0.0236
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.5631,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.6166,
+   "efficiency_vs_dense_per_mac": 0.1314
+  },
+  "E16_k4_s384_skew": {
+   "E": 16,
+   "k": 4,
+   "shared": 384,
+   "n": 168,
+   "skew": true,
+   "rows_per_expert_mean": 2007.0,
+   "max_over_mean": 2.591429995017439,
+   "ms": {
+    "gu": 0.0443,
+    "down": 0.1316,
+    "router": 0.1957,
+    "combine": 0.1415,
+    "shared_gu": 0.0266,
+    "shared_down": 0.0233
+   },
+   "cfg": {
+    "gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.5631,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.6166,
+   "efficiency_vs_dense_per_mac": 0.1314
+  },
+  "E24_k1_s768_unif": {
+   "E": 24,
+   "k": 1,
+   "shared": 768,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 1.1121076233183858,
+   "ms": {
+    "gu": 0.0161,
+    "down": 0.0212,
+    "router": 0.1903,
+    "combine": 0.0548,
+    "shared_gu": 0.0434,
+    "shared_down": 0.0289
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3546,
+   "active_frac": 0.28125,
+   "check": null,
+   "vs_dense": 1.6478,
+   "efficiency_vs_dense_per_mac": 0.1707
+  },
+  "E24_k1_s768_skew": {
+   "E": 24,
+   "k": 1,
+   "shared": 768,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 334.5,
+   "max_over_mean": 4.1524663677130045,
+   "ms": {
+    "gu": 0.0161,
+    "down": 0.0212,
+    "router": 0.1897,
+    "combine": 0.0548,
+    "shared_gu": 0.0434,
+    "shared_down": 0.0292
+   },
+   "cfg": {
+    "gu": [
+     64,
+     64,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.3544,
+   "active_frac": 0.28125,
+   "check": null,
+   "vs_dense": 1.6468,
+   "efficiency_vs_dense_per_mac": 0.1708
+  },
+  "E24_k2_s768_unif": {
+   "E": 24,
+   "k": 2,
+   "shared": 768,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 669.0,
+   "max_over_mean": 1.0852017937219731,
+   "ms": {
+    "gu": 0.0228,
+    "down": 0.0335,
+    "router": 0.2037,
+    "combine": 0.0826,
+    "shared_gu": 0.0436,
+    "shared_down": 0.0285
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4147,
+   "active_frac": 0.3125,
+   "check": true,
+   "vs_dense": 1.927,
+   "efficiency_vs_dense_per_mac": 0.1622
+  },
+  "E24_k2_s768_skew": {
+   "E": 24,
+   "k": 2,
+   "shared": 768,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 669.0,
+   "max_over_mean": 4.055306427503737,
+   "ms": {
+    "gu": 0.0227,
+    "down": 0.0338,
+    "router": 0.2039,
+    "combine": 0.0839,
+    "shared_gu": 0.0435,
+    "shared_down": 0.0287
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4165,
+   "active_frac": 0.3125,
+   "check": null,
+   "vs_dense": 1.9354,
+   "efficiency_vs_dense_per_mac": 0.1615
+  },
+  "E24_k3_s768_unif": {
+   "E": 24,
+   "k": 3,
+   "shared": 768,
+   "n": 96,
+   "skew": false,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 1.070254110612855,
+   "ms": {
+    "gu": 0.0273,
+    "down": 0.0467,
+    "router": 0.1861,
+    "combine": 0.1105,
+    "shared_gu": 0.044,
+    "shared_down": 0.0289
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4435,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.0609,
+   "efficiency_vs_dense_per_mac": 0.1668
+  },
+  "E24_k3_s768_skew": {
+   "E": 24,
+   "k": 3,
+   "shared": 768,
+   "n": 96,
+   "skew": true,
+   "rows_per_expert_mean": 1003.5,
+   "max_over_mean": 3.6512207274539112,
+   "ms": {
+    "gu": 0.0271,
+    "down": 0.0469,
+    "router": 0.1873,
+    "combine": 0.1115,
+    "shared_gu": 0.0438,
+    "shared_down": 0.0288
+   },
+   "cfg": {
+    "gu": [
+     64,
+     128,
+     128,
+     4,
+     3
+    ],
+    "down": [
+     64,
+     128,
+     128,
+     4,
+     4
+    ],
+    "router": null,
+    "combine": null,
+    "shared_gu": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ],
+    "shared_down": [
+     128,
+     128,
+     128,
+     8,
+     3
+    ]
+   },
+   "total_ms": 0.4454,
+   "active_frac": 0.34375,
+   "check": null,
+   "vs_dense": 2.0697,
+   "efficiency_vs_dense_per_mac": 0.1661
+  }
+ }
+}

@@ -405,6 +405,12 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
     dummy_f = torch.zeros(1, dtype=torch.float32, device=dev)
     NC = cal[0].numel()
     calc = torch.zeros(2 * NC, **i32)  # this step's calibration counts (always zero between steps)
+    # ILOGS_SEL_LOG (selector probe, ilogs/sel_log.py; off by default): keep the GPU chain before the CPU override and the
+    # step's calibrated table, and expose this bucket's buffers to the decoder's sampler. Off: no extra kernels in the graph.
+    slog = dict(gfull=torch.zeros_like(full), cp=torch.zeros_like(cal[0])) if os.environ.get("ILOGS_SEL_LOG") else None
+    if slog is not None:
+        c.__dict__.setdefault("_sel_bufs", {})[R] = dict(slog, full=full, ordb=ordb, pr=pr, usec=usec, ctk=ctk, csc=csc, sco=sco, ok=ok,
+                                                         ok2=ok2, s=s, nb=nb, d=d, acc=acc, mk=mk, mkl=mkl, lim=lim, K=K)
 
     def step():
         _rows[(nb_,)](row_slot, st["stream"], st["pos"], st["tok"], g.n, g.count, s, sc, ok, posr, tokr, nb, d, R, BR=BR)
@@ -415,6 +421,8 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         else:
             dr.draft(s, full, order=ordb)
         cp = torch.cumprod((cal[1] + 1) / (cal[0] + 2), 1)  # [orders, Dm]: P(depths 1..j all accepted) (torch: same floats)
+        if slog is not None:  # ILOGS_SEL_LOG
+            slog["gfull"].copy_(full); slog["cp"].copy_(cp)
         if ct is not None:
             _clook[(R,)](s, ctk, csc, g.tok, g.off, g.n, ct["ord"], ct["key"], ct["dtok"], ct["dsc"],
                          NORD=len(ct["CD"].ORDERS), T=ct["T"], MASK=ct["T"] - 1, DMC=Dm, DMP=DMP)
@@ -428,6 +436,9 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
                       HAS_MK=mkt is not None, DM=Dm, DMP=DMP, BR=BR)
         idx = torch.topk(sco.view(-1), K, sorted=False).indices
         _count[(triton.cdiv(K, 1024),)](idx, d, K, DM=Dm, BK=1024)
+        if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step (engine_coder._graph_gate)
+            dfr = (mk != 0) & (d == 0)
+            ok.masked_fill_(dfr, 0); mk.masked_fill_(dfr, 0); mkl.masked_fill_(dfr, 0)
         _build[(1,)](d, mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc, st0, tiles, R, maxp, eng.V,
                      DM=Dm, BLOCK=BLOCK, num_warps=8)
         h = fwd(x, rslot, rpos, tiles, qt=c.qt)

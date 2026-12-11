@@ -1,0 +1,32 @@
+{
+  "dataset": "pairlogs",
+  "samples": 96,
+  "segment": 4096,
+  "markers": 300,
+  "data_tokens": 390415,
+  "original_rounds": 226056,
+  "depth": 7,
+  "orders": [
+    4,
+    2,
+    1
+  ],
+  "max_run": 16,
+  "min_runs": {
+    "3": {
+      "events": 269257,
+      "runs": 19243,
+      "rounds": 227947,
+      "fold_s": 0.6287186519184615,
+      "expand_s": 0.40744213499419857
+    },
+    "6": {
+      "events": 297372,
+      "runs": 8991,
+      "rounds": 222972,
+      "fold_s": 0.6407537929189857,
+      "expand_s": 0.3791663860465633
+    }
+  },
+  "exact_ids": true
+}

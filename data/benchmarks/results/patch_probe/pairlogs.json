@@ -1,0 +1,9 @@
+{
+  "dataset": "pairlogs",
+  "tokens": 1048576,
+  "blocks": 32768,
+  "edited": 43,
+  "exact": 29,
+  "edit_literals": 79,
+  "covered_tokens": 2304
+}

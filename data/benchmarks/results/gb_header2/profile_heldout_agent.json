@@ -1,0 +1,121 @@
+{
+ "set": "heldout_agent",
+ "mb": 64,
+ "variant": "base",
+ "events": 2782987,
+ "residual": 3511021,
+ "tokens": 5119589,
+ "bits": 7616277.4040685035,
+ "steps": 1482991.625,
+ "hit": 0.5338540927427976,
+ "fam": {
+  "lnum": {
+   "tok_pct": 1.55,
+   "res_pct": 2.24,
+   "ev_pct": 1.63,
+   "bits_pct": 0.14,
+   "steps_pct": 0.52,
+   "hit": 0.948,
+   "bits_per_ev": 0.24
+  },
+  "hoist_mark": {
+   "tok_pct": 0.78,
+   "res_pct": 0.74,
+   "ev_pct": 0.46,
+   "bits_pct": 0.26,
+   "steps_pct": 0.31,
+   "hit": 0.731,
+   "bits_per_ev": 1.561
+  },
+  "field_ph": {
+   "tok_pct": 0.06,
+   "res_pct": 0.06,
+   "ev_pct": 0.08,
+   "bits_pct": 0.07,
+   "steps_pct": 0.04,
+   "hit": 0.842,
+   "bits_per_ev": 2.524
+  },
+  "json_key": {
+   "tok_pct": 11.28,
+   "res_pct": 11.53,
+   "ev_pct": 12.2,
+   "bits_pct": 2.37,
+   "steps_pct": 4.62,
+   "hit": 0.912,
+   "bits_per_ev": 0.532
+  },
+  "num": {
+   "tok_pct": 10.61,
+   "res_pct": 13.02,
+   "ev_pct": 7.71,
+   "bits_pct": 5.97,
+   "steps_pct": 7.3,
+   "hit": 0.566,
+   "bits_per_ev": 2.119
+  },
+  "path": {
+   "tok_pct": 0.56,
+   "res_pct": 0.69,
+   "ev_pct": 0.81,
+   "bits_pct": 0.48,
+   "steps_pct": 0.52,
+   "hit": 0.753,
+   "bits_per_ev": 1.625
+  },
+  "indent_same": {
+   "tok_pct": 0.46,
+   "res_pct": 0.6,
+   "ev_pct": 0.51,
+   "bits_pct": 0.2,
+   "steps_pct": 0.27,
+   "hit": 0.813,
+   "bits_per_ev": 1.071
+  },
+  "indent_new": {
+   "tok_pct": 0.17,
+   "res_pct": 0.2,
+   "ev_pct": 0.21,
+   "bits_pct": 0.26,
+   "steps_pct": 0.2,
+   "hit": 0.545,
+   "bits_per_ev": 3.493
+  },
+  "dup_line": {
+   "tok_pct": 19.82,
+   "res_pct": 4.15,
+   "ev_pct": 4.49,
+   "bits_pct": 1.61,
+   "steps_pct": 2.41,
+   "hit": 0.816,
+   "bits_per_ev": 0.98
+  },
+  "ws_nl": {
+   "tok_pct": 0.51,
+   "res_pct": 0.46,
+   "ev_pct": 0.55,
+   "bits_pct": 0.38,
+   "steps_pct": 0.55,
+   "hit": 0.534,
+   "bits_per_ev": 1.896
+  },
+  "skel_other": {
+   "tok_pct": 6.97,
+   "res_pct": 7.81,
+   "ev_pct": 7.23,
+   "bits_pct": 3.46,
+   "steps_pct": 3.97,
+   "hit": 0.808,
+   "bits_per_ev": 1.31
+  },
+  "body_other": {
+   "tok_pct": 47.24,
+   "res_pct": 58.49,
+   "ev_pct": 64.13,
+   "bits_pct": 84.79,
+   "steps_pct": 79.28,
+   "hit": 0.39,
+   "bits_per_ev": 3.619
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+  "dataset": "pairlogs",
+  "segment": 4096,
+  "build_segments": 256,
+  "test_segments": 96,
+  "data_tokens": 390499,
+  "original_rounds": 236871,
+  "exact_ids": true,
+  "books": {
+    "frequency": {
+      "pairs": 4096,
+      "header_bytes": 15103,
+      "events": 294841,
+      "rounds": 204601,
+      "pack_s": 0.05475281598046422,
+      "expand_s": 0.014947736926842481
+    },
+    "two_misses": {
+      "pairs": 4096,
+      "header_bytes": 14814,
+      "events": 293866,
+      "rounds": 202233,
+      "pack_s": 0.05448032697313465,
+      "expand_s": 0.013468349978211336
+    }
+  }
+}
