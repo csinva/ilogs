@@ -24,7 +24,9 @@ import triton.language as tl
 # Unzip tiles also tried: keys as the left MMA operand (s^T = K4 . q^T): 6.7 ms vs 5.5 (2); recomputed scores: 8.1 ms (k4_attn_bench.py)
 # ILOGS_IATT_TMASK=1: _iattn loads only keys visible to some row of the tile (same integers; speed probe, off by default)
 TMASK = int(os.environ.get("ILOGS_IATT_TMASK", "0"))
-DIVM = int(os.environ.get("ILOGS_IATT_DIV", "0"))  # 3: _iattn rounds o = acc / l with a float64 reciprocal per row + correction (same integers; off by default)
+# 3 (default since 2026-12-11, v18.2): _iattn rounds o = acc / l with a float64 reciprocal per row + correction (same integers);
+# exact while num < 2^52: p < 2^13 per key, l < N 2^13, num <= l 127 2^OSH (OSH 16) < 2^51 for N <= 32,768 keys. 0: int64 division
+DIVM = int(os.environ.get("ILOGS_IATT_DIV", "3"))
 K4V_DEC, K4V_ZIP = (int(v) for v in os.environ.get("ILOGS_K4V", "2,1").split(","))  # fastest per tile kind (k4_attn_bench.py)
 
 
@@ -88,7 +90,7 @@ def _k4_scores3(q0, q1, q2, q3, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr)
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, sk_s, sk_p, sk_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
            PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0, K4V: tl.constexpr = 0, TMASK: tl.constexpr = 0, DIVM: tl.constexpr = 0):
-    # DIVM = 3 (ILOGS_IATT_DIV=3, off by default): the rounding division by l as one float64 reciprocal per row and an integer
+    # DIVM = 3 (ILOGS_IATT_DIV, default 3 since 2026-12-11): the rounding division by l as one float64 reciprocal per row and an integer
     # correction instead of an int64 division per element; the same integers while the numerator < 2^52 (decode: < 2^48)
     # TMASK = 1 (ILOGS_IATT_TMASK, off by default): loads (K, V, score scratch) only of keys some row of the tile can see (the
     # window [p0 - W + 1, end) and the NSINK sinks), not whole 64-key blocks; masked keys are hidden for every row, so p = 0 and
@@ -294,12 +296,12 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
 
 
 
-# ------------------------------------------------------------ one-pass local layers (ILOGS_IATT_LOC, off by default)
+# ------------------------------------------------------------ one-pass local layers (ILOGS_IATT_LOC, default on since 2026-12-11)
 # A decode tile of a windowed layer sees at most W + QT - 1 window keys plus NSINK sinks, so the whole visible set fits one
 # register tile: _iattn_loc loads the window keys [max(p0 - W + 1, 0), end) as one tile of KB keys and the sinks below it as
 # a 32-key tile, keeps the int32 scores in registers (no scratch, no second pass over blocks) and forms the same integer P,
 # l, PH.V and PL.V as _iattn (Q8 int-v3 q, polynomial P, int8 K and V, ring caches): integer sums do not depend on order.
-LOC = int(os.environ.get("ILOGS_IATT_LOC", "0"))
+LOC = int(os.environ.get("ILOGS_IATT_LOC", "1"))  # default on since 2026-12-11 (v18.2): one-pass kernel for windows with W + 7 <= 256 (same integers); 0: _iattn
 LOC_WARPS = int(os.environ.get("ILOGS_IATT_LOC_WARPS", "4"))
 LOC_HPP = int(os.environ.get("ILOGS_IATT_LOC_HPP", "1"))  # _iattn_loc KV heads per program
 LOC_DIV = int(os.environ.get("ILOGS_IATT_LOC_DIV", "3"))  # _iattn_loc rounding division: 0 int64, 1 float64 quotient, 3 float64 reciprocal (all the same integers)
