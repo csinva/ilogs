@@ -1150,15 +1150,21 @@ def gb_estimate(r, rate=None):
     tok = ev(st) * per
     load = src.get("load_s", 0.0)
     gains = st.get("gains_s", 0.0)  # v16: gains tuned once per archive on a fixed-size sample, paid once per GB, not per byte
-    z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains, 0.0) * per
-    if "prep_wait_s" in st and "prep_s" in st:  # ILOGS_PREP_OVERLAP: prep (hoist, fields, tokenize, parse) ran during the gains tuning;
+    # CPU work per byte from the largest run at hand (the 64 MB rate run when given): the fixed per-archive CPU costs (0.25-0.5 s:
+    # vocabulary record, worker start-up) would be counted ~500 times from a 2 MB run. Checked on a real 1 GB archive (gb_enwik9,
+    # v18.5 at 4K, job 2676595): zip CPU 1.84 min, unzip CPU 0.25 min, vs 1.87 / 0.37 from rate_enwik8 and 4.89 / 1.21 from t1_enwik8
+    c = rate if rate and rate.get("bytes", 0) > r["bytes"] and "zip_gpu_s" in (rate.get("stats") or {}) else r
+    cs, cu, cper = c["stats"], c["unzip_stats"], 1e9 / c["bytes"]
+    cg = cs.get("gains_s", 0.0)
+    z_cpu = max(c["zip_s"] - cs["zip_gpu_s"] - cg, 0.0) * cper
+    if "prep_wait_s" in cs and "prep_s" in cs:  # ILOGS_PREP_OVERLAP: prep (hoist, fields, tokenize, parse) ran during the gains tuning;
         # at 1 GB the prep grows with the bytes while the tuning does not, so charge the prep's per-GB time beyond the tuning
-        z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains - st["prep_wait_s"], 0.0) * per + max(st["prep_s"] * per - gains, 0.0)
+        z_cpu = max(c["zip_s"] - cs["zip_gpu_s"] - cg - cs["prep_wait_s"], 0.0) * cper + max(cs["prep_s"] * cper - gains, 0.0)
     z_gpu = tok / (ev(ss) / ss["zip_gpu_s"])
-    u_cpu = max(r["unzip_s"] - u["unzip_gpu_s"], 0.0) * per
+    u_cpu = max(c["unzip_s"] - cu["unzip_gpu_s"], 0.0) * cper
     u_gpu = tok / gb_steady(src)
     parts = dict(load=load, gains=gains, zip_cpu=z_cpu, zip_gpu=z_gpu, capture=su.get("capture_s", 0.0), unzip_cpu=u_cpu, unzip_steady=u_gpu,
-                 drain=su.get("drain_s", 0.0), rate_from=src["set"])
+                 drain=su.get("drain_s", 0.0), rate_from=src["set"], cpu_from=c["set"])
     return load + gains + z_cpu + z_gpu, load + parts["capture"] + u_cpu + u_gpu + parts["drain"], parts
 
 
@@ -1580,7 +1586,7 @@ def gb_table():
            "the whole chunk with copies at least m_far tokens long anywhere or m_near within 32K tokens, a bitmap of the vocabulary "
            "present, and a splice marker where a copy cut an input), against the per-input containers of Table 1 for the same model "
            "in the same job (&ldquo;per input&rdquo;). Ratio in parentheses: the archive over per input; unzip in parentheses: the "
-           "same. Times per GB on one H100, each part counted as often as it is paid in one 10<sup>9</sup>-byte archive: model load, graph capture and the drain (the end of the queue, when slots go idle) once; CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy table and header build on zip; header parse, copy expansion and detokenize on unzip) scaled per byte; the GPU coding as the residual tokens per GB over the steady rate, measured while every slot was busy, from the row itself when at least 30% of its tokens were decoded that way, else from a 64 MB run of the same text and settings in the same job. Small runs with fewer segments than slots (about 175 at 32K, more at 8K) never reach the steady rate, so a linear or two-size fit of them misleads. Rows marked &le; have no steady run and scale the measured time linearly, an upper bound. Ratios are as measured: a 1 GB chunk finds at least as many copies, so its ratio is at least as high, and the vocabulary bitmap (3-12 KB, once per archive) costs less per byte. The two Table 1 rows code the "
+           "same. Times per GB on one H100, each part counted as often as it is paid in one 10<sup>9</sup>-byte archive: model load, graph capture and the drain (the end of the queue, when slots go idle) once; CPU work that grows with the bytes (hoist, tokenize, dedup parse, copy table and header build on zip; header parse, copy expansion and detokenize on unzip) scaled per byte from the 64 MB run of the same text and settings (since 2026-12-11: scaling the 2 MB Table 1 runs counted fixed per-archive costs about 500 times; a real 1 GB archive, gb_enwik9 on v18.5 at 4K, measured zip CPU 1.84 and unzip CPU 0.25 min against 1.87 and 0.37 from the 64 MB run); the GPU coding as the residual tokens per GB over the steady rate, measured while every slot was busy, from the row itself when at least 30% of its tokens were decoded that way, else from a 64 MB run of the same text and settings in the same job. Small runs with fewer segments than slots (about 175 at 32K, more at 8K) never reach the steady rate, so a linear or two-size fit of them misleads. Rows marked &le; have no steady run and scale the measured time linearly, an upper bound. Ratios are as measured: a 1 GB chunk finds at least as many copies, so its ratio is at least as high, and the vocabulary bitmap (3-12 KB, once per archive) costs less per byte. The two Table 1 rows code the "
            "same 1 MB files as Table 1 (8 and 6 inputs), where little repeats across inputs; the archive pays off on many inputs. "
            "Details and the copy-length sweeps: <a href=\"#h-tab-58\">Table H58</a>. Data: "
            "data/benchmarks/results/v15_gb/bench.jsonl.")
