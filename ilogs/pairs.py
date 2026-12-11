@@ -16,8 +16,9 @@ Dictionaries. "shared": a ranked pairs.npy (int32 [N, 2]); the archive names it 
 "archive": the top N pairs of this archive's residual stream (counts over the packable positions; ties by key), stored in
 the header (varints, LZMA). "model": the dictionary named by the int file's metadata ("pairs": {"path", "n"}).
 
-Rows of the model. The int file either has trained rows for ids BASE .. BASE + N - 1 (meta "vocab" >= BASE + N: rule
-"file"), or the engine builds them at load from the constituents' rows (ROW_RULES; untrained rows for speed tests):
+Rows of the model. The int file either has trained pair rows (intv3_ref 1b: meta "pairs", tensors pair.in.* for the input
+rows and pair.out.* for the head rows: rule "file"), or the engine builds them at load from the constituents' rows (ROW_RULES;
+untrained rows for speed tests):
   "a"    : embedding row and head row of the pair = constituent a's rows
   "mean" : embedding row = floor((x0[a] + x0[b]) / 2) (integer, exact), head row = a's
 A compositional trained model adds its own exact integer rule to ROW_RULES and names it in the archive (rule byte).
