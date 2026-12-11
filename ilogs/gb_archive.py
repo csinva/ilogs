@@ -186,6 +186,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
+ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "0") == "1"  # zip: residual events stay numpy arrays into the coder (engine_coder.ZIP_NP)
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "0") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
 PREP_PROC = os.environ.get("ILOGS_PREP_PROC", "0") == "1"  # zip: PREP_OVERLAP with hoist and field extraction in forked processes (no GIL contention with the gains tuner)
 PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1" or PREP_PROC  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
@@ -272,10 +273,11 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         evs, mk, ecuts, pr, prule, prec, pst_ = P.zip_side(coder, pairs, resn, mk, [len(r) for r in resn])
         st.update(pst_, pair_s=round(time.time() - t, 2))
         P.set_engine(coder.eng, pr, prule, getattr(coder, "int_model", None))
-        res = [e.tolist() for e in evs]
+        res = list(evs) if ZIP_NP else [e.tolist() for e in evs]
         Ev = np.concatenate(evs) if len(evs) else np.zeros(0, np.int64)
     else:
-        res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]].tolist() for k in range(len(counts))]
+        res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]] for k in range(len(counts))]
+        res = [r.astype(np.int64) for r in res] if ZIP_NP else [r.tolist() for r in res]
     cb = dedup_mod.encode_copies_cols(copies)
     st["copies_s"] = time.time() - t
     present = None
