@@ -1,0 +1,45 @@
+{
+ "int": "/data20/chandan.singh/models/ilogs-int-v3-v27g/model.safetensors",
+ "model": "/data20/chandan.singh/runs/lp03_ft/v27g_heal/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "seg": 4096,
+ "max_segs": 8,
+ "sets": {
+  "enwik8": {
+   "segments": 8,
+   "of": 2012,
+   "events": 32766,
+   "int_bits": 133091.4,
+   "qat_bits": 133161.5,
+   "int_vs_qat_pct": -0.0526,
+   "seconds": 30
+  },
+  "pairlogs": {
+   "segments": 8,
+   "of": 1666,
+   "events": 32734,
+   "int_bits": 88447.6,
+   "qat_bits": 88466.8,
+   "int_vs_qat_pct": -0.0217,
+   "seconds": 7
+  },
+  "agent": {
+   "segments": 8,
+   "of": 268,
+   "events": 32720,
+   "int_bits": 114396.4,
+   "qat_bits": 114384.0,
+   "int_vs_qat_pct": 0.0108,
+   "seconds": 38
+  },
+  "syslog": {
+   "segments": 8,
+   "of": 311,
+   "events": 32650,
+   "int_bits": 70209.8,
+   "qat_bits": 70200.3,
+   "int_vs_qat_pct": 0.0134,
+   "seconds": 36
+  }
+ }
+}

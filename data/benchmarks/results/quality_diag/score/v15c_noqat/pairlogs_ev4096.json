@@ -1,0 +1,71 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+ "name": "v15c_noqat",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": false,
+ "qat": "",
+ "master": null,
+ "windows": {
+  "window": 1024,
+  "sinks": 4,
+  "global_base_layers": [
+   1,
+   6,
+   11,
+   21
+  ],
+  "windowed_layers": [
+   0,
+   2,
+   3,
+   4,
+   5,
+   7,
+   9,
+   10,
+   11,
+   12,
+   13,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "segments": 1666,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 8679877,
+ "bits": 16291079.5,
+ "bpb": 0.483634,
+ "by_position": {
+  "0-64": {
+   "events": 106560,
+   "bits_per_event": 4.34537
+  },
+  "64-256": {
+   "events": 319655,
+   "bits_per_event": 2.63065
+  },
+  "256-1024": {
+   "events": 1278720,
+   "bits_per_event": 2.1403
+  },
+  "1024-2048": {
+   "events": 1704950,
+   "bits_per_event": 1.92824
+  },
+  "2048-4096": {
+   "events": 3408340,
+   "bits_per_event": 1.82893
+  },
+  "4096-8192": {
+   "events": 1861652,
+   "bits_per_event": 1.46597
+  }
+ },
+ "seconds": 67
+}

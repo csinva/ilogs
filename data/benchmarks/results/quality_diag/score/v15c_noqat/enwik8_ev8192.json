@@ -1,0 +1,75 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+ "name": "v15c_noqat",
+ "set": "enwik8",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": false,
+ "qat": "",
+ "master": null,
+ "windows": {
+  "window": 1024,
+  "sinks": 4,
+  "global_base_layers": [
+   1,
+   6,
+   11,
+   21
+  ],
+  "windowed_layers": [
+   0,
+   2,
+   3,
+   4,
+   5,
+   7,
+   9,
+   10,
+   11,
+   12,
+   13,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "segments": 1006,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 9265386,
+ "bits": 29628526.8,
+ "bpb": 0.856467,
+ "by_position": {
+  "0-64": {
+   "events": 64374,
+   "bits_per_event": 4.87808
+  },
+  "64-256": {
+   "events": 193133,
+   "bits_per_event": 3.49891
+  },
+  "256-1024": {
+   "events": 772548,
+   "bits_per_event": 3.28667
+  },
+  "1024-2048": {
+   "events": 1030039,
+   "bits_per_event": 3.23296
+  },
+  "2048-4096": {
+   "events": 2060051,
+   "bits_per_event": 3.18949
+  },
+  "4096-8192": {
+   "events": 4120221,
+   "bits_per_event": 3.14667
+  },
+  "8192-16384": {
+   "events": 1025020,
+   "bits_per_event": 3.15514
+  }
+ },
+ "seconds": 67
+}
