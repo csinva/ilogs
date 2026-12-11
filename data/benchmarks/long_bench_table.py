@@ -190,7 +190,10 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"]),
          ("v174pgb", "ilogs-gpu-v17.4p", "v17.4p: v17.4 + token pairs (shared 4,096, trained rows)", "#1971c2", ["ilogs-gpu-v17.4p-s4k"]),
          ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"]),
-         ("v18gb", "ilogs-gpu-v18", "v18: the current best (v17.6) over segment lengths 2K-32K", "#d6336c", ["ilogs-gpu-v18"])]
+         ("v18sgb", "ilogs-gpu-v18-short-window-model", "v18 with the short-window model (v17.6: v26s10 pair model, windows 64-2,048) at 2K-8K segments", "#d6336c", ["ilogs-gpu-v18", "ilogs-gpu-v18-short-window-model"]),
+         ("v18lgb", "ilogs-gpu-v18-long-window-model", "v18 with the long-window model (v16.8's v18wc_long, two full-attention layers; no token pairs) at 8K-32K segments", "#7048e8", ["ilogs-gpu-v18-long-window-model"])]
+# families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
+JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768))}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -435,6 +438,8 @@ def figure(S, gpu_only=False):
         if gpu_only and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
+            if kind in JOIN:  # one line through both models (longest segment of the long model first)
+                pt.update(gord=JOIN[kind][1] - sg, group=(JOIN[kind][0], False), gcolor=COL["v18sgb"])
         if not gpu_only and kind not in ("classical", "cpu", "gptzip", "tufazip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
@@ -1184,6 +1189,8 @@ def gb_points(V15):
        # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
                          and r["arm"].startswith(_varm(ver))}, key=lambda z: -(z or 0)):
+        if kind in JOIN and not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:
+            continue
         for part in PARTS:
             # the latest Table 1 run with a 64 MB rate run of the same part: from the same job if there is one, else the latest of
             # the same version, segment and arm (the per-type evals run the two in parallel jobs)
