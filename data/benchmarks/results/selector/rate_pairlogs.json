@@ -1,0 +1,234 @@
+{
+ "file": "rate_pairlogs_log_2675077_0.npz",
+ "steps": 352,
+ "chunks": 22,
+ "R": 2007,
+ "K": 2007,
+ "Dm": 7,
+ "live_slot_steps": 705649,
+ "check": {
+  "d_match": 0.999764755565444,
+  "acc_match": 0.9999305603777515,
+  "acc_logged": 0.38997433568247103,
+  "acc_replay": 0.3899672500067314
+ },
+ "sources": {
+  "cpu_avail": 0.9862665432814332,
+  "usec": 0.8340038744474945,
+  "L_gpu": 0.6617638514332196,
+  "L_cpu": 0.5861653598318711,
+  "L_used": 0.7060110621569647,
+  "L_best": 0.8204872394065604,
+  "L_mixed": 0.8248321757701067,
+  "agree_d1": 0.30919969308492756,
+  "slots_with_any_hit": 0.27720013774553637,
+  "sum_L_best_over_K": 0.8195406984644652
+ },
+ "policies": {
+  "current": {
+   "acc_per_slot": 0.3899672500067314,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.3899119817359622,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 0.0
+  },
+  "current_k1.5": {
+   "acc_per_slot": 0.47669733819505167,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.4766420699242824,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": -4.740602560214057
+  },
+  "current_k2": {
+   "acc_per_slot": 0.5393389631388976,
+   "rows_per_slot": 3.0,
+   "k": 2.0,
+   "commits_per_slot": 1.5392836948681285,
+   "ms_per_step": 25.105059240800802,
+   "cost_extrapolated": false,
+   "steady_gain_pct": -10.009862425444405
+  },
+  "oracle_alloc": {
+   "acc_per_slot": 0.7060110621569647,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.7059557938861956,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 22.738404755350295
+  },
+  "oracle_alloc_x1.5": {
+   "acc_per_slot": 0.7060110621569647,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.7059557938861956,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 10.052614844465024
+  },
+  "oracle_avail": {
+   "acc_per_slot": 0.8204872394065604,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.8204319711357912,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 30.97462249819023
+  },
+  "oracle_avail_x1.5": {
+   "acc_per_slot": 0.8204872394065604,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.8204319711357912,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 17.437567425807778
+  },
+  "oracle_mixed": {
+   "acc_per_slot": 0.8248321757701067,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.8247769074993374,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 31.287227643022455
+  },
+  "oracle_mixed_x1.5": {
+   "acc_per_slot": 0.8248321757701067,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.8247769074993374,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 17.717862853071885
+  },
+  "oracle_avail_minrows": {
+   "acc_per_slot": 0.8204872394065604,
+   "rows_per_slot": 1.821288841328079,
+   "k": 0.821288841328079,
+   "commits_per_slot": 1.8204319711357912,
+   "ms_per_step": 19.558856011608786,
+   "cost_extrapolated": true,
+   "steady_gain_pct": 36.60559959412921
+  },
+  "oracle_chain": {
+   "acc_per_slot": 0.42867487943722726,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.4286196111664582,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 2.784897888436877
+  },
+  "tab_recal": {
+   "acc_per_slot": 0.3835660505435422,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.383510782272773,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": -0.4605471099827674
+  },
+  "tab_recal_x1.5": {
+   "acc_per_slot": 0.4826152945727975,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.4825600263020284,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": -4.358830314860162
+  },
+  "tab_agree": {
+   "acc_per_slot": 0.4277735814831453,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.427718313212376,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 2.720052202816081
+  },
+  "tab_agree_x1.5": {
+   "acc_per_slot": 0.5026365799427194,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.5025813116719502,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": -3.067240687858319
+  },
+  "tab_full": {
+   "acc_per_slot": 0.43466227543722163,
+   "rows_per_slot": 2.0,
+   "k": 1.0,
+   "commits_per_slot": 1.4346070071664525,
+   "ms_per_step": 20.39974769064882,
+   "cost_extrapolated": false,
+   "steady_gain_pct": 3.2156730798641897
+  },
+  "tab_full_x1.5": {
+   "acc_per_slot": 0.5206072707535899,
+   "rows_per_slot": 2.4997508719481814,
+   "k": 1.4997508719481814,
+   "commits_per_slot": 1.5205520024828207,
+   "ms_per_step": 22.751231240625124,
+   "cost_extrapolated": false,
+   "steady_gain_pct": -1.90793660660048
+  }
+ },
+ "set": "rate_pairlogs",
+ "cost": {
+  "job": "2675078",
+  "points": {
+   "0.5": {
+    "ms_per_step": 20.27559840425532,
+    "events_per_s": 136863.2376330158,
+    "acc": 0.4173,
+    "roundtrip": true,
+    "sha": "e8ad7377c6f69c8d",
+    "ratio": 14.284034719689515
+   },
+   "1.0": {
+    "ms_per_step": 20.393617021276597,
+    "events_per_s": 136131.42279603548,
+    "acc": 0.4176,
+    "roundtrip": true,
+    "sha": "e8ad7377c6f69c8d",
+    "ratio": 14.284034719689515
+   },
+   "1.5": {
+    "ms_per_step": 22.76466480446927,
+    "events_per_s": 127550.23160219639,
+    "acc": 0.4833,
+    "roundtrip": true,
+    "sha": "e8ad7377c6f69c8d",
+    "ratio": 14.284034719689515
+   },
+   "2.0": {
+    "ms_per_step": 25.098928571428573,
+    "events_per_s": 118392.57509569275,
+    "acc": 0.5188,
+    "roundtrip": true,
+    "sha": "e8ad7377c6f69c8d",
+    "ratio": 14.284034719689515
+   }
+  },
+  "fit_ms": {
+   "intercept": 15.694436140496839,
+   "per_k": 4.705311550151982
+  }
+ },
+ "replay_vs_measured": {
+  "1.5": {
+   "replay": 1.2224035176975072,
+   "measured": 1.1573275862068966
+  },
+  "2.0": {
+   "replay": 1.3830365578893815,
+   "measured": 1.2423371647509578
+  }
+ }
+}
