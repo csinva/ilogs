@@ -17,7 +17,7 @@ import triton.language as tl
 
 from .engine import layer_windows, ring_sizes
 ESH_HIST = None  # dict layer -> bincount of SH - qe + 64 (probe only)
-from .engine_int import igemm_rq
+from .engine_int import igemm_rq, _rq_c
 from .engine_int_attn import iattn, iattn_split
 BSKIP = int(_os.environ.get("ILOGS_IBSKIP", "0"))
 SPLITW = int(_os.environ.get("ILOGS_ISPLITW", "0"))  # unzip: split-K attention also on windowed layers with W >= this (v18w2 globals at 8,192: same speed, job 2668337; off)
@@ -36,6 +36,11 @@ from .finetune.intv2_ref import H, HK, HD, POLY, OSH, TQ, QMAX, FRES, I64, requa
 from .finetune.intv3_ref import IntV3
 
 
+# ILOGS_GEMM_EPI (report 01b Table 0b row 12): GEMM epilogues of static sites (rowscale 1 / 0) with per-column shifts and, in the
+# fused gu + silu kernel, int32 values where they provably fit (_rq_c, _gu_epi32): same integers, less 64-bit work. v17.4-s4k
+# ABAB (job 2674951): steady unzip +7.3% PairLogs, +6.9% enwik8, zip GPU -11%, same archives; v17.6-s4k +8.3% / +8.0% (job
+# 2674952). Default on; 0: the old epilogues
+GEMM_EPI = _os.environ.get("ILOGS_GEMM_EPI", "1") == "1"
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 
 @triton.jit
@@ -247,7 +252,7 @@ def _bitlen_v(v):
 
 @triton.jit
 def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, sw_n, NB, BM: tl.constexpr, BK: tl.constexpr,
-                     DB: tl.constexpr):
+                     DB: tl.constexpr, EPI: tl.constexpr = 0):
     """d_block (meta d_block = DB = 128): the gu GEMM for one block of DB MLP channels (g and u), _silureq3's h in the
     epilogue, then IntV3.down_block's int8 step: hh = clamp(h, +-127 << ECAP), e = max(bitlen(row's block absmax) - 7, 0),
     D8 = clamp(rq(hh, e), -127, 127); writes D8 int8 [M, NI] and DE int8 [M, NB] (column pn)."""
@@ -264,6 +269,9 @@ def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, s
         wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
         ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
         au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    if EPI:
+        _gu_epi32(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn)
+        return
     rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
     rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
     g = _rq_cols(ag, rs, rs0, MQ, SH, rn, NI)
@@ -281,6 +289,41 @@ def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, s
     hh = tl.where(rn[None, :] < NI, hh, 0)
     e = tl.maximum(_bitlen_v(tl.max(tl.abs(hh), 1)) - 7, 0)
     d = tl.minimum(tl.maximum(_rq(hh, e[:, None]), -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+    tl.store(DE + rm * NB + pn, e.to(tl.int8), mask=rm < M)
+
+
+@triton.jit
+def _gu_epi32(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn):
+    """_igemm_gu_silu_b's epilogue at rowscale 1 / 0 (static x2 site; ILOGS_GEMM_EPI, report 01b Table 0b row 12), with
+    int32 values wherever the int64 one provably fits, so the same integers with about half the 64-bit work:
+      g, u    _rq_c with per-column shifts, then the int32 store cast (as _rq_cols);
+      idx, fr |g| >> 6 and |g| & 63 from |max(g, 1 - 2^31)| (g = -2^31 gives idx 1024 either way, and fr is 0 at idx 1024);
+      sg      in [0, 65536] (SIG in [0, 2^16], checked at load), (s1 - s0) fr < 2^23;
+      t       ((g sg + 2^15) >> 16) lies in [-2^31, 2^31) for |sg| <= 2^16: int32 after a 64-bit product;
+      hh      (t u + 2^11) >> 12 in int64, then clamped to +-127 << ECAP < 2^30 (ECAP <= 23, checked): int32 from there;
+      D8      (hh + 2^(e-1)) >> e with 0 <= e <= ECAP: below 2^31."""
+    mg = tl.load(MQ + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    sg_ = tl.load(SH + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    mu = tl.load(MQ + NI + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    su = tl.load(SH + NI + rn, mask=rn < NI, other=0).to(tl.int64)[None, :]
+    g = _rq_c(ag, mg, sg_).to(tl.int32)
+    u = _rq_c(au, mu, su).to(tl.int32)
+    a_ = tl.abs(tl.maximum(g, -2147483647))
+    idx = tl.minimum(a_ >> 6, 1024)
+    fr = tl.where(idx >= 1024, 0, a_ & 63)
+    s0 = tl.load(SIG + idx)
+    s1 = tl.load(SIG + idx + 1)
+    sg = s0 + (((s1 - s0) * fr + 32) >> 6)
+    sg = tl.where(g < 0, 65536 - sg, sg)
+    t = ((g.to(tl.int64) * sg.to(tl.int64) + (1 << 15)) >> 16).to(tl.int32)
+    hh = (t.to(tl.int64) * u.to(tl.int64) + (1 << 11)) >> 12
+    lim = tl.full((), 127, tl.int64) << ECAP.to(tl.int64)
+    h = tl.minimum(tl.maximum(hh, -lim), lim).to(tl.int32)
+    h = tl.where(rn[None, :] < NI, h, 0)
+    e = tl.maximum(_bitlen_v(tl.max(tl.abs(h), 1).to(tl.int64)) - 7, 0).to(tl.int32)
+    half = tl.where(e > 0, tl.full(e.shape, 1, tl.int32) << tl.maximum(e - 1, 0), 0)
+    d = tl.minimum(tl.maximum((h + half[:, None]) >> e[:, None], -127), 127).to(tl.int8)
     tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
     tl.store(DE + rm * NB + pn, e.to(tl.int8), mask=rm < M)
 
@@ -419,6 +462,8 @@ class IntV3Fast(IntV3):
             self._dexp(1)
         self.cos32, self.sin32 = self.cos.to(torch.int32).contiguous(), self.sin.to(torch.int32).contiguous()
         self.sig32 = self.sig.to(torch.int32).contiguous()
+        # _gu_epi32's int32 bounds: SIG in [0, 2^16], 127 << d_ecap < 2^30
+        self.epi32 = bool(int(self.sig32.min()) >= 0 and int(self.sig32.max()) <= 65536 and self.decap <= 23)
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
         self.gcfg, self.gcfg_big = (32, 64, 128), (128, 64, 128)
         self.hw8 = self.head_w.contiguous()
@@ -427,12 +472,17 @@ class IntV3Fast(IntV3):
         sh = torch.tensor(-(FRES + self.E), device="cuda")
         self.emb32 = rq_ref(self.head_w.to(I64) * self.head_m[:, None], sh).clamp(-SATV, SATV).to(torch.int32).contiguous()
 
-    def _gemm(self, p, k, X8, rs, rs0, out=None):
+    def _gemm(self, p, k, X8, rs, rs0, out=None, static=False):
         """igemm_rq of site k; o and down (the residual adds) in int64, as intv3_ref: an int32 store wrapped |y| >= 2^31 before
-        the saturating add (Mac / CPU mismatch on v18wd8k seg 837, 2026-12-10). Other sites stay int32."""
+        the saturating add (Mac / CPU mismatch on v18wd8k seg 837, 2026-12-10). Other sites stay int32. static: the input site
+        wrote rowscale 1 / 0 for every row (_ones_rs), so GEMM_EPI may drop the row scales (_igemm_rq RS1)."""
         w, m, sh = p[k + "8"]
-        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=self.gcfg if X8.shape[0] < 512 else self.gcfg_big, out=out,
-                        dtype=torch.int64 if k in ("o", "down") and RES64 else torch.int32)
+        M = X8.shape[0]
+        rs1 = GEMM_EPI and bool(static)
+        cfg = self.gcfg if M < 512 else self.gcfg_big
+        if rs1 and M >= (2048 if k == "qkv" else 8192):  # tiles from data/benchmarks/gemm_epi_check.py (job 2674922)
+            cfg = (128, 128, 128, 8, 3)
+        return igemm_rq(X8, w, rs, rs0, m, sh, cfg=cfg, out=out, dtype=torch.int64 if k in ("o", "down") and RES64 else torch.int32, rs1=rs1)
 
     @torch.no_grad()
     def forward_rows(self, tokens, slots, pos, tiles, qt):
@@ -459,7 +509,7 @@ class IntV3Fast(IntV3):
                 _norm8s[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, p["n1"][0], p["n1"][1], HAS_Y=y is not None, BLOCK=1024)
             else:
                 _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024, **NORM_W)
-            qkv = self._gemm(p, "qkv", x8, rs, rs0)
+            qkv = self._gemm(p, "qkv", x8, rs, rs0, static=s1)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
             if self.q8:
                 _qkrope3[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
@@ -487,7 +537,7 @@ class IntV3Fast(IntV3):
                           recomp=rec, qe=qe, km=km, ke=ke, scratch=scr, bskip=rec and BSKIP,
                           **(dict(warps=ZWARPS, stages=ZSTAGES if W == 0 else 2) if rec and ZWARPS else {}))
             _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa), **OREQ_W)
-            y = self._gemm(p, "o", a8, rs, rs0)
+            y = self._gemm(p, "o", a8, rs, rs0, static=sa)
             if s2:
                 _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
             else:
@@ -503,7 +553,8 @@ class IntV3Fast(IntV3):
                 # down 64 x 64 x 4 x 3 (unzip) / 128 x 64 x 4 x 4 (zip): MLP -14.5% / -12.5% vs gu GEMM + _silureq3 + down GEMM
                 BM = 32 if M < 512 else 64
                 _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sig32, d8, de, M, nI, 1024, self.decap,
-                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=3)
+                                                           x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8, num_stages=3,
+                                                           EPI=int(GEMM_EPI and bool(s2) and self.epi32))
                 wd, md, shd = p["down8"]
                 N = wd.shape[0]
                 y = self._dbuf(M, N)
