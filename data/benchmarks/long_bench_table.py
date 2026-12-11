@@ -196,11 +196,14 @@ NEWGB += [("v181sgb", "ilogs-gpu-v18.1-short-window-model", "v18 + line-number p
           ("v181lgb", "ilogs-gpu-v18.1-long-window-model", "the same on the long-window model, 8K-32K", "#9c36b5", ["ilogs-gpu-v18.1-long-window-model"])]
 NEWGB += [("v182sgb", "ilogs-gpu-v18.2-short-window-model", "v18.1 on faster exact attention kernels (one-pass local layers, float64 rounding), short-window model, 2K-8K", "#c2255c", ["ilogs-gpu-v18.2-short-window-model"]),
           ("v182lgb", "ilogs-gpu-v18.2-long-window-model", "the same on the long-window model, 8K-32K", "#6741d9", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v183sgb", "ilogs-gpu-v18.3-short-window-model", "v18.2 with the two global windows halved (v27g heal: 512 and 1,024), short-window model, 2K-8K", "#a61e4d", ["ilogs-gpu-v18.3-short-window-model"]),
+          ("v183lgb", "ilogs-gpu-v18.3-long-window-model", "the long-window part (unchanged: v18.2-long-window-model), 8K-32K", "#5f3dc4", ["ilogs-gpu-v18.2-long-window-model"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
-        "v182sgb": ("v18.2", 0, (2048, 8192)), "v182lgb": ("v18.2", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c"}
+        "v182sgb": ("v18.2", 0, (2048, 8192)), "v182lgb": ("v18.2", -10**6, (8192, 32768)),
+        "v183sgb": ("v18.3", 0, (2048, 8192)), "v183lgb": ("v18.3", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
