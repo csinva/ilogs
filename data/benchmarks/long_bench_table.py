@@ -1156,11 +1156,17 @@ def gb_points(V15):
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
                          and r["arm"].startswith("gb64/192/marker")}, key=lambda z: -(z or 0)):
         for part in PARTS:
-            # the latest Table 1 run with a rate run of the same part in the same job (per-type reruns without one are skipped)
+            # the latest Table 1 run with a 64 MB rate run of the same part: from the same job if there is one, else the latest of
+            # the same version, segment and arm (the per-type evals run the two in parallel jobs)
+            def _rate(r):
+                same = [x for x in R if x["set"] == f"rate_{part}" and x["job"] == r["job"] and x["arm"] == r["arm"]]
+                if same:
+                    return same[0]
+                return next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == sg
+                             and x["arm"] == r["arm"] and x["bytes"] < 8e7), None)
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
-                      and r["arm"].startswith("gb64/192/marker")
-                      and any(x["set"] == f"rate_{part}" and x["job"] == r["job"] and x["arm"] == r["arm"] for x in R)), None)
-            rate = a and next((x for x in R if x["set"] == f"rate_{part}" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
+                      and r["arm"].startswith("gb64/192/marker") and _rate(r)), None)
+            rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
             if not e:
                 continue
@@ -2108,7 +2114,7 @@ def shift_section(S):
 
 
 
-PT_VER = "ilogs-gpu-v17.1p-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
+PT_VER = "ilogs-gpu-v17.3m-s4k"  # the current best (fastest exact) version: the one run per type (user, 2026-12-10)
 PT_TYPES = (("enwik8", "t1_enwik8", "rate_enwik8"), ("OpenCode", "t1_opencode", "rate_opencode"),
             ("Claude Code", "t1_claudecode", "rate_claudecode"), ("Codex", "t1_codex", "rate_codex"))
 
@@ -2195,7 +2201,7 @@ def per_type_block():
     rows += f"<tr class=mean><td>weighted (1/4 each)</td><td>{wr:.2f}</td><td>{fmt(wz)}</td><td>{fmt(wu)}</td><td></td></tr>"
     vtxt = "; ".join(f"{n}: {a / 1e6:.0f} MB predicts {b / 1e6:.0f} MB with zip {z:+.1f}% and unzip {uu:+.1f}% (gain tuning, a fixed cost, took {g1:.0f} s and {g2:.0f} s)"
                      for n, a, b, z, uu, g1, g2 in val)
-    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers at 4,096-token segments, '
+    return (f'<table id=tab-1d><caption><b>Table 1d.</b> The current best version, {PT_VER} (fastest exact: 14 layers with mostly 256-token windows, packed vocabulary, 4,096-token segments, '
             'speculation gating and CPU drafts), per eval type: compression ratio (geometric mean over the type&rsquo;s files) and estimated '
             'zip and unzip time per GB on one H100; the last row weights the four types 1/4 each, the weighting of <a href="#fig-1">Fig. 1</a> '
             'and <a href="#fig-2a">Fig. 2a</a>. Ratios come from inside the two archives of Table 1&rsquo;s files (enwik8; the six PairLogsLong '
