@@ -275,12 +275,13 @@ def drop_recovery():
     return out
 
 
-HEALED = {f"v26s10_s{st}": "mix_s10" for st in (2500, 5000)}  # healed runs (drive_v26.sh evals): name -> the cell whose windows they train, K4 on 3, 10
+HEALED = {f"v26s10_s{st}{k}": ("mix_s10", not k) for st in (2500, 5000) for k in ("", "_k8")}  # healed runs (drive_v26.sh evals, trained with
+# K4 QAT on 3, 10): name -> (the cell whose windows they train, K4 keys in the eval); _k8: the same merge evaluated with K8 keys (v26_package.py k8_view)
 
 
 def table():
     cells = json.loads((OUT / "cells.json").read_text())
-    cells.update({h: dict(cells[c], k4=True) for h, c in HEALED.items() if bits(h)})
+    cells.update({h: dict(cells[c], k4=k4) for h, (c, k4) in HEALED.items() if bits(h)})
     rows = []
     for n, c in cells.items():
         b = pct(n)

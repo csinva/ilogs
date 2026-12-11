@@ -1615,7 +1615,7 @@
    "bits_pct_agent": 2.531,
    "bits_pct_syslog": 3.605,
    "bits_per_pct_step": 0.406,
-   "frontier": true,
+   "frontier": false,
    "healed_bits_pct_est": [
     0.99,
     1.47
@@ -1685,7 +1685,7 @@
    "bits_pct_agent": 4.508,
    "bits_pct_syslog": 6.273,
    "bits_per_pct_step": 0.5323,
-   "frontier": true,
+   "frontier": false,
    "healed_bits_pct_est": [
     1.74,
     2.58
@@ -2154,6 +2154,76 @@
    "healed_bits_pct_est": [
     1.85,
     2.75
+   ]
+  },
+  {
+   "cell": "v26s10_s2500",
+   "windows": [
+    64,
+    128,
+    64,
+    1024,
+    64,
+    128,
+    64,
+    64,
+    64,
+    64,
+    2048,
+    64,
+    128,
+    64
+   ],
+   "drop": [],
+   "k4": true,
+   "L": 14,
+   "P": 3382,
+   "P_saved_pct": 36.39,
+   "step_us": 16.141,
+   "step_saved_pct": 10.13,
+   "bits_pct": 2.788,
+   "bits_pct_agent": 2.527,
+   "bits_pct_syslog": 3.049,
+   "bits_per_pct_step": 0.2753,
+   "frontier": false,
+   "healed_bits_pct_est": [
+    0.9,
+    1.33
+   ]
+  },
+  {
+   "cell": "v26s10_s2500_k8",
+   "windows": [
+    64,
+    128,
+    64,
+    1024,
+    64,
+    128,
+    64,
+    64,
+    64,
+    64,
+    2048,
+    64,
+    128,
+    64
+   ],
+   "drop": [],
+   "k4": false,
+   "L": 14,
+   "P": 3382,
+   "P_saved_pct": 36.39,
+   "step_us": 16.141,
+   "step_saved_pct": 10.13,
+   "bits_pct": 2.655,
+   "bits_pct_agent": 2.404,
+   "bits_pct_syslog": 2.905,
+   "bits_per_pct_step": 0.2621,
+   "frontier": true,
+   "healed_bits_pct_est": [
+    0.86,
+    1.27
    ]
   }
  ]
