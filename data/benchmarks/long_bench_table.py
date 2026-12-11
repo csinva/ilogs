@@ -214,7 +214,7 @@ COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in 
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
-FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
+FIG1_KINDS = {"classical", FIG1_LATEST, "v185sgb", "v185lgb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
 COL["tufazip"] = "#9c6b30"  # tufazip baseline: brown, labelled
@@ -453,7 +453,7 @@ def figure(S, gpu_only=False):
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
-        if gpu_only and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
+        if (gpu_only or kind in FIG1_KINDS) and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
         if not gpu_only and kind not in ("classical", "cpu", "gptzip", "tufazip") and ok:  # GPU dots: no labels, the legend names each colour
@@ -473,7 +473,7 @@ def figure(S, gpu_only=False):
             fp8 = kind == "smol" and "FP8" in label
             pt.update(gord=-sg, group=(kind, fp8), glabel=None if ok else label + " (round trip failed)",
                       gcolor=pt["color"], gdash=fp8)
-        if gpu_only and kind in JOIN:  # each model its own line; a dotted line joins the long- and short-window models of one version
+        if (gpu_only or kind in FIG1_KINDS) and kind in JOIN:  # each model its own line; a dotted line joins the long- and short-window models of one version
             pt.update(gord=JOIN[kind][1] + pt["gord"], link=JOIN[kind][0], lcolor=JOINCOL[JOIN[kind][0]])
         pts.append(pt)
     if not pts:
@@ -523,7 +523,8 @@ def figure(S, gpu_only=False):
               ("tufazip v2 (online-trained 163M Transformer, official code) on one H100", COL["tufazip"], None),
               ("baseline: ilogs-gpu-v1, stock Qwen3-0.6B-Base (FP8) in vLLM, no fine-tuning, one dot per segment length", COL["gpu"], SHAPE.get("gpu")),
               ("ilogs-gpu-v15.3, per-input containers, one dot per segment length (8,192 to 512 tokens)", COL[FIG1_LATEST], SHAPE.get(FIG1_LATEST)),
-              ("ilogs-gpu-v15.4: v15.3 in its GB archive (8,192-token segments; per-GB estimate)", COL["v154gb"], "star"))
+              ("ilogs-gpu-v18.5, short-window model: one star per segment length (2K to 8K; per-GB estimate)", COL["v185sgb"], "star"),
+              ("ilogs-gpu-v18.5, long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model", COL["v185lgb"], "diamond"))
         leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                       f'{legend_icon(c, m)}{t}</span>' for t, c, m in f1 if any(p["color"] == c and (m == "star") == (p.get("marker") == "star") for p in pts))
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
@@ -543,8 +544,8 @@ def figure(S, gpu_only=False):
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v15.3: its integer '
-            '20-layer model on one H100, each input in its own container; ilogs-gpu-v15.4 (star): the same model with the inputs of a part '
-            'in one GB archive (copies, vocabulary bitmap, splice markers). Gray: the naive starting point, the original gptzip loop '
+            '20-layer model on one H100, each input in its own container. ilogs-gpu-v18.5, the newest version, one GB archive per part: '
+            'its short-window model (stars, 2K-8K segments) and long-window model (diamonds, 8K-32K) share its colour, and a dotted line joins them at 8K. Gray: the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models; estimated from two '
@@ -566,7 +567,7 @@ def figure(S, gpu_only=False):
             'the parts&rsquo; geometric means over their inputs (enwik8 1/4, PairLogsLong 3/4: its 6 sessions are 2 per agent, so each agent counts 1/4). x: the parts&rsquo; estimated wall time for 1 GB, weighted the same way, log scale; times of versions before v17.1 come from batches and archives that mix the three agents. Classical: '
             'the summed time over all inputs divided by the 8 cores. v15.3: model load once plus the measured time per byte scaled to '
             f'10<sup>9</sup> bytes, an upper bound for unzip ({segs_lo:,} to {segs_hi:,} segments per run, fewer than a GB keeps busy); its line '
-            'joins the segment lengths from 8,192 tokens (highest ratio, slowest unzip) to 512. v15.4: each part of the time counted as often '
+            'joins the segment lengths from 8,192 tokens (highest ratio, slowest unzip) to 512. v18.5: each part of the time counted as often '
             'as it is paid in one GB (load, graph capture and the end-of-queue drain once; the GPU at its steady rate; <a href="#tab-1-gb">Table 1b</a>). '
             'Hover a point for its values and per-part ratios.</div>' + body)
 
