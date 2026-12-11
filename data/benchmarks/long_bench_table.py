@@ -1279,7 +1279,7 @@ def fig_mac_gb():
             '<a href="#fig-2a">Fig. 2a</a> (one star per version, enwik8 1/4 and PairLogs 3/4). Zip stays on the H100 (Fig. 2a). Mac times '
             'are &plusmn;10% (the laptop drifts over hours). Labelled: points that no other point beats on both axes (hover the rest).</figcaption>'
             '<div class=sub>The Mac decodes the H100&rsquo;s own 64 MB archives of rate_pairlogs and rate_enwik8 (one per set and version; every '
-            'file&rsquo;s sha256 equal to the original, except four older versions run before a tokenizer fix whose one failing file is being rerun, marked in their tooltips); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
+            'file&rsquo;s sha256 equal to the original for all 24 runs; the four oldest PairLogs runs redone after a tokenizer fix, 2026-12-11); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
             'Table 1&rsquo;s scale; time per GB = residual tokens per input byte &times; 10<sup>9</sup> / the steady decode rate (every slot '
             'busy) + one drain, model load, self-check and first step + expand, detokenize and check scaled per byte (xplat/mac_per_gb.py; '
             'data/benchmarks/results/mac/mac_per_gb_h100eval.json, copied from xplat/results). Since 2026-12-11 the Mac is an exactness check of '
