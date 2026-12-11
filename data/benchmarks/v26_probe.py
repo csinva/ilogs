@@ -275,8 +275,12 @@ def drop_recovery():
     return out
 
 
+HEALED = {f"v26s10_s{st}": "mix_s10" for st in (2500, 5000)}  # healed runs (drive_v26.sh evals): name -> the cell whose windows they train, K4 on 3, 10
+
+
 def table():
     cells = json.loads((OUT / "cells.json").read_text())
+    cells.update({h: dict(cells[c], k4=True) for h, c in HEALED.items() if bits(h)})
     rows = []
     for n, c in cells.items():
         b = pct(n)
