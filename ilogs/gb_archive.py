@@ -23,7 +23,7 @@ import time
 
 import numpy as np
 
-from . import _native, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod
+from . import _native, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
 from .vllm_coder import MAGIC, _read_varint, _varint
 
 AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
@@ -382,6 +382,15 @@ def decompress_archive(coder, blob):
             mk = P.unzip_mk(mk, mkp)
     if fl & 1:
         present = _vocab_dec(mblob, fl, coder.eng.V)
+    sm = None
+    if unzip_stream.ON and fast_detok.get(coder.tok) is not None and hasattr(coder, "_decode_spec") and coder.spec:
+        try:
+            if fside is not None:
+                from . import gb_fields
+                gb_fields.Restorer(fside)  # every kind has a streaming restorer
+            sm = unzip_stream.Stream(coder, counts, copies, pr, fside)
+        except NotImplementedError:
+            sm = None
     saved = coder.dedup
     coder.dedup = 0
     try:
@@ -389,16 +398,27 @@ def decompress_archive(coder, blob):
         _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()
         coder.marker, coder._mk = marker, mk
-        coder._np_log = UNZIP_NP
+        coder._np_log = UNZIP_NP or sm is not None
+        coder._stream = sm
         res = coder.decompress_tokens_many(bodies)
+        if sm is not None:
+            out = sm.finish()
+            coder.stats["unzip_stream"] = sm.stats
+    except BaseException:
+        if sm is not None:
+            sm.close()
+        raise
     finally:
         coder.dedup = saved
         coder._np_log = False
+        coder._stream = None
         coder.marker, coder._mk = None, None
         _set_mask(coder, None)
         _set_gains(coder.eng, gd, -1)
         if pr is not None:
             P.set_engine(coder.eng, None, None)
+    if sm is not None:  # the worker already gave every text (same steps, one input at a time)
+        return out
     if pr is not None:  # events -> residual tokens, before the copies are spliced in
         res = [P.expand(r, pr) for r in res]
     flags = coder._hflags_dec if coder.hoist else None

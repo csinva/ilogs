@@ -73,7 +73,7 @@ class Stub(EngineCoder):
         self.tok._tokenizer.normalizer = None  # as EngineCoder (v17)
         self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
         self.fp = b"stubfp00"; self.stats = {}; self._graphs = {}; self._hflags = None; self._mk = None; self._cuts = None
-        self.marker = None
+        self.marker = None; self.spec = 7
         meta = json.loads(safe_open(c["int_model"], "np").metadata()["ilogs"])
         self.eng = Eng(meta)
         self.int_model = c["int_model"]
@@ -94,6 +94,23 @@ class Stub(EngineCoder):
         return r
 
     def _decode(self, jobs):
+        sm = getattr(self, "_stream", None)
+        if sm is not None:  # ILOGS_UNZIP_STREAM: the hooks of _decode_spec on a CPU stand-in for the GPU token log
+            import torch
+            from types import SimpleNamespace
+            t = time.perf_counter()
+            sm.start(jobs)
+            cn = [j[2][0] for j in jobs]
+            order = sm.order(cn, 2007)
+            cnt = np.array([len(x) for x in self._segs], dtype=np.int64)
+            off = np.concatenate([[0], np.cumsum(cnt + 1)[:-1]]).astype(np.int64)
+            tok = np.zeros(int(off[-1] + cnt[-1] + 1), dtype=np.int64)
+            for k, x in enumerate(self._segs):
+                tok[off[k]:off[k] + cnt[k]] = x
+            g = SimpleNamespace(tok=torch.from_numpy(tok), off=torch.from_numpy(off), count=torch.from_numpy(cnt))
+            T["stream_hooks_setup"] = time.perf_counter() - t
+            for a in range(0, len(order), 64):
+                sm.on_done([j for j in order[a:a + 64] if cn[j] > 0], g)
         out = {}
         for (i, *_r), s in zip(jobs, self._segs):
             out.setdefault(i, []).append(np.asarray(s, dtype=np.int64) if getattr(self, "_np_log", False) else s)
