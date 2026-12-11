@@ -186,7 +186,8 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v173gb", "ilogs-gpu-v17.3", "v17.3: v17.1p with every windowed layer at 256 (v23w_256, healed)", "#c2255c", ["ilogs-gpu-v17.3-s4k"]),
          ("v174gb", "ilogs-gpu-v17.4", "v17.4: v17.3 with six windows at 128 and the globals at 2,048 (v24w, healed)", "#5f3dc4", ["ilogs-gpu-v17.4-s4k"]),
          ("v174qgb", "ilogs-gpu-v17.4q", "v17.4q: v17.4 + corpus n-gram index for drafts (480 MB)", "#862e9c", ["ilogs-gpu-v17.4q-s4k"]),
-         ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"])]
+         ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"]),
+         ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -1178,7 +1179,7 @@ def gb_points(V15):
       for ver in vers:
        # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
-                         and r["arm"].startswith("gb64/192/marker")}, key=lambda z: -(z or 0)):
+                         and r["arm"].startswith(_varm(ver))}, key=lambda z: -(z or 0)):
         for part in PARTS:
             # the latest Table 1 run with a 64 MB rate run of the same part: from the same job if there is one, else the latest of
             # the same version, segment and arm (the per-type evals run the two in parallel jobs)
@@ -1189,7 +1190,7 @@ def gb_points(V15):
                 return next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == sg
                              and x["arm"] == r["arm"] and x["bytes"] < 8e7), None)
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
-                      and r["arm"].startswith("gb64/192/marker") and _rate(r)), None)
+                      and r["arm"].startswith(_varm(ver)) and _rate(r)), None)
             rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
             if not e:
@@ -2152,6 +2153,13 @@ def _pt_files(r):
     return [i / (b + shared * i / B) for b, i in zip(r["per_input"]["body"], r["per_input"]["inp"])]
 
 
+def _varm(ver):
+    """A version's own GB arm prefix: its archive copy thresholds (64/192 unless the version sets m_far / m_near)."""
+    from ilogs.versions import VERSIONS
+    a = (VERSIONS.get(ver) or {}).get("archive") or {}
+    return f"gb{a.get('m_far', 64)}/{a.get('m_near', 192)}/marker"
+
+
 def per_type_data():
     """The numbers of Table 1d (also read by ilogs/report_00.py): ratio {type: r}, times {type: (zip s/GB, unzip s/GB)}, the
     weighted mean (wr, wz, wu) and the checks; None until the runs exist."""
@@ -2160,10 +2168,10 @@ def per_type_data():
     from long_bench import inputs
     from ablations_table import AGENT
     R = [json.loads(l) for l in open(GBRES)]
-    pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == "gb64/192/marker/gains"  # noqa: E731
+    pick = lambda st, pi=False, job=None: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == _varm(PT_VER) + "/gains"  # noqa: E731
                                                 and (r.get("per_input") or not pi) and (job is None or r.get("job") == job)), None)
     e, p = pick("t1_enwik8", True), pick("t1_pairlogs", True)
-    ARM = "gb64/192/marker/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
+    ARM = _varm(PT_VER) + "/gains"  # the version's own arm (sweeps with window maps or other gates carry a [tag])
     rate = lambda st, big=False: next((r for r in reversed(R) if r["set"] == st and r.get("version") == PT_VER and r["arm"] == ARM  # noqa: E731
                                        and (r["bytes"] > 9e7 if big else r["bytes"] < 8e7)), None)
     rp, re_ = rate("rate_pairlogs"), rate("rate_enwik8")
