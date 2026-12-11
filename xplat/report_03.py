@@ -1172,7 +1172,9 @@ settings), and both sets decode exactly (ratios 14.396 / 8.365 with per-archive 
 zip without gains, 14.451 / 8.197, decoded exactly too). After the tokenizer fix every PairLogs decode was rerun, and all 12 versions
 are exact on both sets. ilogs-gpu-v18.1-short-window-model adds a numeric-field transform of the side streams (main's
 <code>gb_xforms.py</code>, kind lnum2, restored inside <code>gb_fields.restore</code>; the Mac imports both unchanged) on the v17.6
-model: exact on both sets (ratios 14.482 / 8.313; Mac 2.9 / 4.6 h/GB). ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+model: exact on both sets (ratios 14.482 / 8.313; Mac 2.9 / 4.6 h/GB). ilogs-gpu-v18.3-short-window-model, on the v27g model with global rings of 512 and 1,024
+tokens, has an exact vector on the Linux CPU and on Metal and decodes exactly on both sets (ratios 14.220 / 8.291; Mac 2.7 / 4.1 h/GB);
+an archive of v18.4 (the same archive format, with faster H100 kernels) decodes exactly on PairLogs too. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
 v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
 (ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
