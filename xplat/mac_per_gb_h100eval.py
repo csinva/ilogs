@@ -30,6 +30,8 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.6-s4k (pair_v26p4096, pairs + fields + gains)", "ilogs-gpu-v17.6-s4k", 4096, "pair_v26p4096_s4k", 384),
     ("ilogs-gpu-v18.1-short-window-model (pair_v26p4096, + lnum2 side blob)", "ilogs-gpu-v18.1-short-window-model", 4096, "pair_v26p4096_v181_s4k", 384),
     ("ilogs-gpu-v18.3-short-window-model (v27g, globals 512 / 1,024)", "ilogs-gpu-v18.3-short-window-model", 4096, "v27g_s4k", 384),
+    # v18.5: same archive format; Mac CPU tail as main's v18.5 defaults (fast_detok, unzip_stream worker forked during the decode)
+    ("ilogs-gpu-v18.5-short-window-model (v27g, streaming CPU tail)", "ilogs-gpu-v18.5-short-window-model", 4096, "v27g_v185_s4k", 384),
 ]
 
 

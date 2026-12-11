@@ -147,13 +147,96 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
     return out
 
 
+FAST_DETOK = os.environ.get("IV_FAST_DETOK", "1") == "1"   # ilogs v18.5 defaults: numpy detokenizer, streaming CPU tail (forked worker)
+STREAM = os.environ.get("IV_STREAM", "1") == "1"
 ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
 
 
 WATCH = int(os.environ["IV_WATCH"]) if os.environ.get("IV_WATCH") else None   # debug: trace one segment's rows (first 40 tokens)
 
 
-def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None, D2=None):
+class MacStream:
+    """ilogs v18.5 streaming unzip on the Mac (main's ilogs/unzip_stream.py, ILOGS_UNZIP_STREAM): main's _worker (pairs.expand,
+    the incremental copy expander, fast_detok, gb_fields.Restorer, unhoist, one input at a time) runs in a forked process while
+    the Metal decode goes on; on_done(job, tokens) collects each segment, and an input's events go to the worker once all its
+    segments are in. Same functions as the batch tail, so the same strings. The worker is main's code, unchanged."""
+
+    def __init__(self, gb, jobs, flags, fd, fast):
+        import multiprocessing as mp
+        import queue
+        import threading
+        from ilogs import unzip_stream as US
+        n = len(gb["counts"])
+        self.job_in = [i for i, _ in jobs]
+        self.left = np.bincount(self.job_in, minlength=n).astype(np.int64)
+        self.parts, self.texts, self.err = {}, [None] * n, None
+        ctx = mp.get_context("fork")
+        r1, w1 = ctx.Pipe(duplex=False)
+        r2, w2 = ctx.Pipe(duplex=False)
+        args = (gb["counts"], gb["copies"], gb.get("pair_dict"), gb["fields"], flags, fd, fast)
+
+        def run():
+            w1.close(); r2.close()
+            try:
+                US._worker(r1, w2, *args)
+            except BaseException as e:  # noqa: BLE001
+                import traceback
+                w2.send(("error", traceback.format_exc()))
+                raise SystemExit(1) from e
+
+        t = time.time()
+        self.proc = ctx.Process(target=run, daemon=True)
+        self.proc.start()
+        r1.close(); w2.close()
+        self.tx, self.rx, self.q = w1, r2, queue.Queue()
+        self.th = threading.Thread(target=self._recv, daemon=True); self.th.start()
+        self.ts = threading.Thread(target=self._send, daemon=True); self.ts.start()
+        self.stats = dict(fork_s=round(time.time() - t, 3), sent=0)
+        for i in np.flatnonzero(self.left == 0):          # inputs without a coded segment
+            self.q.put((int(i), np.zeros(0, dtype=np.int64))); self.stats["sent"] += 1
+
+    def on_done(self, jj, toks):
+        i = self.job_in[jj]
+        self.parts.setdefault(i, {})[jj] = toks
+        self.left[i] -= 1
+        if self.left[i] == 0:
+            ps = self.parts.pop(i)
+            self.q.put((i, np.asarray([x for k in sorted(ps) for x in ps[k]], dtype=np.int64))); self.stats["sent"] += 1
+
+    def _send(self):
+        try:
+            while True:
+                m = self.q.get()
+                self.tx.send(m)
+                if m is None:
+                    return
+        except (BrokenPipeError, OSError):
+            self.err = self.err or "streaming unzip worker pipe closed"
+
+    def _recv(self):
+        try:
+            while True:
+                m = self.rx.recv()
+                if m is None:
+                    return
+                if m[0] == "error":
+                    self.err = m[1]; return
+                self.texts[m[0]] = m[1]
+        except EOFError:
+            self.err = self.err or "streaming unzip worker exited"
+
+    def finish(self):
+        t = time.time()
+        self.q.put(None); self.ts.join(); self.th.join(); self.proc.join()
+        self.stats["finish_wait_s"] = round(time.time() - t, 3)
+        if self.err:
+            raise RuntimeError("streaming unzip failed:\n" + self.err)
+        if any(x is None for x in self.texts):
+            raise RuntimeError("streaming unzip: missing texts")
+        return self.texts
+
+
+def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None, D2=None, on_done=None):
     """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
     speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
     Per step: one GPU pass (rows' head inputs, each row's interval of the next row's token: the draft), range.c's
@@ -190,7 +273,10 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         while free and q < len(order):
             i = order[q]; q += 1
             if segs[i][0] == 0:
-                out[i] = []; continue
+                out[i] = []
+                if on_done is not None:
+                    on_done(i, out[i])
+                continue
             sl = free.pop(); use[sl] += 1
             act[i] = dict(slot=sl, dec=N.decoder_new(segs[i][1], segs[i][2]), toks=[], ema=float(D), n=0, nm=0,
                           mk=(mks[i].tolist() if mks is not None else []) + [1 << 40])
@@ -302,6 +388,8 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             if len(a["toks"]) >= segs[i][0]:
                 out[i] = a["toks"][:segs[i][0]]
                 free.append(a["slot"]); del act[i]
+                if on_done is not None:                  # streaming unzip: the input's CPU tail starts once its segments are in
+                    on_done(i, out[i])
     torch.mps.synchronize()
     if log is not None:
         log.append(dict(slots=slots, spec=D, steps=steps, rows=rows_total, tokens=tok_total,
@@ -417,15 +505,30 @@ def main():
         for i, (n, _, _) in jobs:
             s0 = done.get(i, 0); done[i] = s0 + n
             mm = mi[i]; mks.append(mm[(mm >= s0) & (mm < s0 + n)] - s0)
+    fd = None
+    if FAST_DETOK:                                       # ilogs v18.5 ILOGS_FAST_DETOK: main's numpy detokenizer (decode_batch where it does not apply)
+        from ilogs import fast_detok
+        try:
+            fd = fast_detok.FastDetok(tok)
+        except ValueError:
+            fd = None
+    sm = None
+    if STREAM and gb is not None and fd is not None and metal is not None and a.spec >= 0 and all(c["copies"] is None for c in cs):
+        sm = MacStream(gb, jobs, [bool(c["hflag"]) for c in cs] if any(c["hflag"] for c in cs) else None, fd, tok)
+        phases["stream_fork_s"] = sm.stats["fork_s"]
     if metal is not None and a.spec >= 0:
-        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None, a.spec_drain)
+        parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None, a.spec_drain,
+                            on_done=sm.on_done if sm is not None else None)
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0
     t2 = time.time()
     res = []
     rs = []
-    for i, c in enumerate(cs):
+    stexts = sm.finish() if sm is not None else None     # streaming: the worker's texts (tokens per input from the counts)
+    if sm is not None:
+        phases["stream"] = sm.stats
+    for i, c in enumerate(cs if stexts is None else []):
         r = [x for (j, _), p in zip(jobs, parts) if j == i for x in p]
         if c["copies"] is not None:
             r = D.expand(r, c["copies"], total=c["total"])
@@ -434,17 +537,27 @@ def main():
         if gb is not None and gb.get("pair_dict") is not None:   # events -> residual tokens, before the copies are spliced in
             r = PR.expand(r, gb["pair_dict"]).tolist()
         rs.append(r)
-    if gb is not None:                                   # residuals of all inputs -> the archive's token stream -> inputs
+    if stexts is not None:
+        rs = [range(n) for n in gb["counts"]]               # token counts only (IV_DUMPFAIL needs IV_STREAM=0)
+        texts = stexts
+    elif gb is not None:                                 # residuals of all inputs -> the archive's token stream -> inputs
         G = gb_expand.expand(np.fromiter((x for r in rs for x in r), dtype=np.int32, count=sum(map(len, rs))), gb["copies"], sum(gb["counts"]))
         rs = gb_expand.split(G, gb["counts"])
-    texts = tok.decode_batch([list(r) for r in rs], skip_special_tokens=False)
-    if gb is not None and gb["fields"] is not None:     # typed-field side streams back in, before unhoist (ilogs gb_fields.restore)
+    if stexts is None:
+        if fd is not None:
+            texts = [fd.decode(np.asarray(r, dtype=np.int64)) for r in rs]
+            miss = [k for k, t in enumerate(texts) if t is None]
+            for k, t in zip(miss, tok.decode_batch([list(rs[k]) for k in miss], skip_special_tokens=False)):
+                texts[k] = t
+        else:
+            texts = tok.decode_batch([list(r) for r in rs], skip_special_tokens=False)
+    if stexts is None and gb is not None and gb["fields"] is not None:     # typed-field side streams back in, before unhoist (ilogs gb_fields.restore)
         from ilogs import gb_fields
         texts = gb_fields.restore(texts, gb["fields"])
     for i, (f, c) in enumerate(zip(files, cs)):
         r = rs[i]
         text = texts[i]
-        if c["hflag"]:
+        if c["hflag"] and stexts is None:               # the streaming worker unhoists itself
             text = Hm.unhoist(text)
         ok = hashlib.sha256(text.encode()).hexdigest() == f["coded_sha256"]
         if not ok and os.environ.get("IV_DUMPFAIL"):    # debug: a failing input's decoded tokens (ids only, no text)

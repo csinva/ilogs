@@ -1174,7 +1174,12 @@ are exact on both sets. ilogs-gpu-v18.1-short-window-model adds a numeric-field 
 <code>gb_xforms.py</code>, kind lnum2, restored inside <code>gb_fields.restore</code>; the Mac imports both unchanged) on the v17.6
 model: exact on both sets (ratios 14.482 / 8.313; Mac 2.9 / 4.6 h/GB). ilogs-gpu-v18.3-short-window-model, on the v27g model with global rings of 512 and 1,024
 tokens, has an exact vector on the Linux CPU and on Metal and decodes exactly on both sets (ratios 14.220 / 8.291; Mac 2.7 / 4.1 h/GB);
-an archive of v18.4 (the same archive format, with faster H100 kernels) decodes exactly on PairLogs too. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+an archive of v18.4 (the same archive format, with faster H100 kernels) decodes exactly on PairLogs too. ilogs-gpu-v18.5 changes only the CPU side of unzip: the Mac decoder now runs main's
+numpy detokenizer (<code>fast_detok.py</code>) and forks main's streaming worker (<code>unzip_stream._worker</code>: pair and copy
+expansion, detokenization, field restore and unhoist per input, while the Metal decode goes on). Fork after the Metal engine has
+started works on macOS, and both sets decode exactly (ratios 14.218 / 8.296). The CPU time after the decode fell from 3.7 to
+0.8 s on PairLogs and from 3.6 to 0.08 s on enwik8 (against v18.3, same model and format), but it was under 0.6% of the Mac's
+time, so h/GB does not change measurably (2.6 / 4.3 h/GB; the GPU decode varies by about 3% between runs). ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
 v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
 (ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
