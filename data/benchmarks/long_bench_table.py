@@ -1252,7 +1252,9 @@ def fig_mac_gb():
         h = 0.25 * e["hours_per_gb"] + 0.75 * p_["hours_per_gb"]
         nm = v.split(" (")[0].replace("ilogs-gpu-", "")
         tip = (f"{v}: ratio {ratio:.2f} (enwik8 {e['ratio']:.2f}, PairLogs {p_['ratio']:.2f}; raw 64 MB archives), Mac unzip {h:.1f} h per GB "
-               f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; exact)")
+               f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; "
+               + ("exact except 0232.txt, decoded with the old tokenizer; rerun pending)" if any(not x.get("exact") for x in d.values()) else "exact)")
+               + ("; zipped without gains tuning, rezip pending" if any(x.get("gains") is False for x in d.values()) else ""))
         pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star"))
     if not pts:
         return ""
@@ -1266,7 +1268,7 @@ def fig_mac_gb():
             '<a href="#fig-2a">Fig. 2a</a> (one star per version, enwik8 1/4 and PairLogs 3/4). Zip stays on the H100 (Fig. 2a). Mac times '
             'are &plusmn;10% (the laptop drifts over hours). Labelled: points that no other point beats on both axes (hover the rest).</figcaption>'
             '<div class=sub>The Mac decodes the H100&rsquo;s own 64 MB archives of rate_pairlogs and rate_enwik8 (one per set and version; every '
-            'file&rsquo;s sha256 equal to the original); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
+            'file&rsquo;s sha256 equal to the original, except four older versions run before a tokenizer fix whose one failing file is being rerun, marked in their tooltips); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
             'Table 1&rsquo;s scale; time per GB = residual tokens per input byte &times; 10<sup>9</sup> / the steady decode rate (every slot '
             'busy) + one drain, model load, self-check and first step + expand, detokenize and check scaled per byte (xplat/mac_per_gb.py; '
             'data/benchmarks/results/mac/mac_per_gb_h100eval.json, copied from xplat/results). Since 2026-12-11 the Mac is an exactness check of '
