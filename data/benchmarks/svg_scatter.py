@@ -45,7 +45,7 @@ def _time_grid(lo, hi, gap=0.1):
 def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
-    `gdash`), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
+    `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
     touching dots are not merged. A point with label None gets no label and is never merged with labelled ones.
     xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
     L, R, Tp, B = 46, 18, 26, 40
@@ -92,6 +92,19 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
                 o.append(f'<polyline points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
                          f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="1.5" stroke-opacity="0.7"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
+        # link: points sharing a `link` id (e.g. the short- and long-window models of one version) get a dotted line, in `lcolor`,
+        # between consecutive points (by gord) that belong to different groups, i.e. from the end of one model's line to the next
+        LK = {}
+        for i, p in enumerate(pts):
+            if "link" in p:
+                LK.setdefault(p["link"], []).append(i)
+        for ix in LK.values():
+            ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
+            for a, b in zip(ix, ix[1:]):
+                if pts[a].get("group") != pts[b].get("group"):
+                    o.append(f'<line x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
+                             f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" stroke-width="1.6" stroke-dasharray="1.5 3" '
+                             'stroke-linecap="round"/>')
         named = {G[g][0] for g in G}
         pts = [p if p.get("gkeep") or "group" not in p else dict(p, label=p["glabel"]) if i in named else dict(p, label=None)
                for i, p in enumerate(pts)]  # gkeep: a grouped point keeps its own label
