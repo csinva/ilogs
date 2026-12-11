@@ -19,6 +19,11 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.1-s4k (v20l14)", "ilogs-gpu-v17.1-s4k", 4096, "v20l14_s4k", 384),
     ("ilogs-gpu-v16.8-l18 @4K (v18wd_long)", "ilogs-gpu-v16.8-l18-s8k", 4096, "v18wd_long_s4k", 512),
     ("ilogs-gpu-v16.8w-l18-s8k (v18wd8k)", "ilogs-gpu-v16.8w-l18-s8k", 8192, "v18wd8k_s8k", 384),
+    # exactness checks of the Pareto versions (packed vocabulary; Mac time is a side number, untuned)
+    ("ilogs-gpu-v17.1p-s4k (v20l14, packed)", "ilogs-gpu-v17.1p-s4k", 4096, "v20l14p_s4k", 384),
+    ("ilogs-gpu-v17.4-s4k (v24w, packed)", "ilogs-gpu-v17.4-s4k", 4096, "v24w_s4k", 384),
+    ("ilogs-gpu-v17.3m-s4k (v23w_mix, packed)", "ilogs-gpu-v17.3m-s4k", 4096, "v23w_mix_s4k", 384),
+    ("ilogs-gpu-v17.3-s4k (v23w_256, packed)", "ilogs-gpu-v17.3-s4k", 4096, "v23w_256_s4k", 384),
 ]
 
 
@@ -44,6 +49,9 @@ def main():
                 continue
             idx = json.load(open(os.path.join(RUNS, arc, "index.json")))
             br, job = bench_ratio(ver, bset, seg)
+            lf = json.load(open(os.path.join(HERE, "results", "iv3", "h100eval", f"{arc}_b{B}.json")))
+            failed = [f["name"] for f in lf["files"] if not f["ok"]]
+            r.update(failed_files=failed, exact_but_old_tokenizer=failed == ["0232.txt"] and s == "rate_pairlogs_64")
             r.update(set_id=s, version_key=ver, segment=seg, batch=B, gains=idx.get("gains"), vmask=idx.get("vmask"),
                      gains_bytes=idx["stats"].get("gains_bytes"), h100_zip_job=idx.get("job"), h100_gpu_roundtrip=idx.get("gpu_roundtrip"),
                      bench_ratio=br, bench_job=job, ratio_minus_bench=None if br is None else round(r["ratio"] - br, 4))
@@ -51,7 +59,9 @@ def main():
     out = os.path.join(HERE, "results", "mac_per_gb_h100eval.json")
     json.dump(dict(note="Mac (Apple M5 Max) unzip of H100 bench sets; hours_per_gb as in mac_per_gb.py; ratio = raw 64 MB archive "
                    "(gains header included once); bench_ratio = bench.jsonl's gains arm for the same version / set / segment "
-                   "(those runs predate the res64 engine fix).", runs=rows), open(out, "w"), indent=1)
+                   "(those runs predate the res64 engine fix). Runs before 2026-12-10 23:50 ET used a tokenizer.json without Qwen3's added "
+                   "<think> / </think> and failed only rate_pairlogs_64/0232.txt (residual tokens equal to the H100's); v17.0-l14 and v17.4 "
+                   "PairLogs were rerun with the HF backend tokenizer.", runs=rows), open(out, "w"), indent=1)
     for r in rows:
         print(f"{r['version']:48s} {r['set_id']:17s} ratio {r['ratio']:7.3f} (bench {r['bench_ratio']}) tok/s {r['tok_s_excl_load']:8.1f} "
               f"h/GB {r['hours_per_gb']} exact {r['exact']} gains {r['gains']}")
