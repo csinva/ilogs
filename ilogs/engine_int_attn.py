@@ -14,9 +14,14 @@ Every product runs on int8 tensor cores with int32 accumulation (exact while |su
 Two passes per (tile, KV head): pass 1 reads K, writes the int32 scores to a scratch buffer and keeps the row max; pass 2 reads
 the scores and V. Visibility as _attn2 (window W plus NSINK sinks, or all keys when W = 0; ring caches via RING).
 """
+import os
 import torch
 import triton
 import triton.language as tl
+
+# K4 score kernel (same integers): 0 = _k4_scores (v17), 1 = _k4_scores2 (K4 m as two int8 halves, two 128-channel dots),
+# 2 = _k4_scores3 (four 32-channel dots, q groups loaded once). ILOGS_K4V="unzip,zip" (zip: RECOMP tiles; _isk_a: 0 or 1)
+K4V_DEC, K4V_ZIP = (int(v) for v in os.environ.get("ILOGS_K4V", "2,1").split(","))  # fastest per tile kind (k4_attn_bench.py)
 
 
 @triton.jit
@@ -42,9 +47,59 @@ def _k4_scores(QH, qbase, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr, R: tl
 
 
 @triton.jit
+def _k4_scores2(qh, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr):
+    """K4V = 1 (v17.5): the same scores as _k4_scores from the q tile already in registers: one 64-byte load per key,
+    K4 * m_g per channel (|.| <= 1785) split as 64 A + B (A = floor(. / 64) in [-28, 27], B in [0, 63], both int8), then two
+    int8 dots of 128 channels: s = ((Q8 . A) * 64 + Q8 . B) << E, the same integers (|Q8 . A| * 64 < 2^25)."""
+    c = tl.arange(0, 64)
+    b = tl.load(kb + ci[:, None] * sc_p + c[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
+    lo = (b << 4) >> 4  # int8 arithmetic shifts: the sign-extended nibbles
+    hi = b >> 4
+    k = tl.reshape(tl.permute(tl.join(lo, hi), (0, 2, 1)), (BN, 128))  # stored channels 0..63 (low), 64..127 (high)
+    w = tl.load(KMB + ci * 8, mask=kmask, other=0)
+    g = tl.arange(0, 128) // 32
+    km = k.to(tl.int32) * ((w[:, None] >> (8 * g[None, :])) & 255)
+    s = tl.dot(qh, tl.trans((km >> 6).to(tl.int8)), out_dtype=tl.int32) * 64 + tl.dot(qh, tl.trans((km & 63).to(tl.int8)), out_dtype=tl.int32)
+    E = tl.load(KEB + ci * 8, mask=kmask, other=0).to(tl.int32)
+    return s << E[None, :]
+
+
+@triton.jit
+def _k4_scores3(q0, q1, q2, q3, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr):
+    """K4V = 2 (v17.5): _k4_scores with the four 32-channel q groups loaded once per program (q0..q3 = channels 0-31, 32-63,
+    64-95, 96-127) and the nibbles unpacked in int8 (no int32 round trip); the same integers."""
+    dg = tl.arange(0, 32)
+    w = tl.load(KMB + ci * 8, mask=kmask, other=0)
+    b0 = tl.load(kb + ci[:, None] * sc_p + dg[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
+    b1 = tl.load(kb + ci[:, None] * sc_p + 32 + dg[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
+    s = tl.dot(q0, tl.trans((b0 << 4) >> 4), out_dtype=tl.int32) * (w & 255)[None, :]
+    s += tl.dot(q1, tl.trans((b1 << 4) >> 4), out_dtype=tl.int32) * ((w >> 8) & 255)[None, :]
+    s += tl.dot(q2, tl.trans(b0 >> 4), out_dtype=tl.int32) * ((w >> 16) & 255)[None, :]
+    s += tl.dot(q3, tl.trans(b1 >> 4), out_dtype=tl.int32) * ((w >> 24) & 255)[None, :]
+    E = tl.load(KEB + ci * 8, mask=kmask, other=0).to(tl.int32)
+    return s << E[None, :]
+
+
+@triton.jit
+def _k4_scores4(q0, q1, q2, q3, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr):
+    """K4V = 3: _k4_scores3 with the keys as the left operand (s^T = K4_g . Q8_g^T, [BN, R]), so the unpacked nibbles feed
+    the MMA from registers; q0..q3 are the transposed q groups [32, R]. Returns s [R, BN]; the same integers."""
+    dg = tl.arange(0, 32)
+    w = tl.load(KMB + ci * 8, mask=kmask, other=0)
+    b0 = tl.load(kb + ci[:, None] * sc_p + dg[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
+    b1 = tl.load(kb + ci[:, None] * sc_p + 32 + dg[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
+    s = tl.dot((b0 << 4) >> 4, q0, out_dtype=tl.int32) * (w & 255)[:, None]
+    s += tl.dot((b1 << 4) >> 4, q1, out_dtype=tl.int32) * ((w >> 8) & 255)[:, None]
+    s += tl.dot(b0 >> 4, q2, out_dtype=tl.int32) * ((w >> 16) & 255)[:, None]
+    s += tl.dot(b1 >> 4, q3, out_dtype=tl.int32) * ((w >> 24) & 255)[:, None]
+    E = tl.load(KEB + ci * 8, mask=kmask, other=0).to(tl.int32)
+    return tl.trans(s << E[:, None])
+
+
+@triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, sk_s, sk_p, sk_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
-           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0):
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0, K4V: tl.constexpr = 0):
     # BSKIP = 1 (zip, RECOMP): pass 1 keeps each row's largest visible score per key block in BMX; pass 2 skips the block (no K,
     # no dot, no exp, no V) when p of that score is 0 for every row: p never grows as the score falls, so all its p are 0 and the
     # integers are unchanged.
@@ -72,6 +127,18 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
         qbase = tl.where(valid, (row0 + qi) * sq_m + hq * sq_h, 0)
         kmb = KM + slot * km_s + kh
         keb = KE + slot * ke_s + kh
+        if K4V == 2:
+            dg = tl.arange(0, 32)
+            q0 = tl.load(QH + qbase[:, None] + dg[None, :])
+            q1 = tl.load(QH + qbase[:, None] + 32 + dg[None, :])
+            q2 = tl.load(QH + qbase[:, None] + 64 + dg[None, :])
+            q3 = tl.load(QH + qbase[:, None] + 96 + dg[None, :])
+        if K4V == 3:  # transposed q groups [32, R]
+            dg = tl.arange(0, 32)
+            q0 = tl.load(QH + qbase[None, :] + dg[:, None])
+            q1 = tl.load(QH + qbase[None, :] + 32 + dg[:, None])
+            q2 = tl.load(QH + qbase[None, :] + 64 + dg[:, None])
+            q3 = tl.load(QH + qbase[None, :] + 96 + dg[:, None])
     else:
         ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
         esh = tl.zeros([R], tl.int32) + SH
@@ -92,7 +159,14 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
         k = tl.load(kb + ci[:, None] * sk_p + d[None, :], mask=((kp < end) & (K4 == 0))[:, None], other=0)
         if K4:
-            s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
+            if K4V == 1:
+                s = _k4_scores2(qh, kb, ci, kp < end, kmb, keb, sk_p, BN)
+            elif K4V == 2:
+                s = _k4_scores3(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
+            elif K4V == 3:
+                s = _k4_scores4(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
+            else:
+                s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
         elif Q8:
             s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
         elif PROBE == 2:
@@ -141,7 +215,14 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             elif RECOMP == 1:
                 k = tl.load(kb + ci[:, None] * sk_p + d[None, :], mask=((kp < end) & (K4 == 0))[:, None], other=0)
                 if K4:
-                    s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
+                    if K4V == 1:
+                        s = _k4_scores2(qh, kb, ci, kp < end, kmb, keb, sk_p, BN)
+                    elif K4V == 2:
+                        s = _k4_scores3(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
+                    elif K4V == 3:
+                        s = _k4_scores4(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
+                    else:
+                        s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
                 elif Q8:
                     s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
                 else:
@@ -204,7 +285,7 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
                      EXPM=0 if poly is None else 1, C1=0 if poly is None else poly[0], C2=0 if poly is None else poly[1], C3=0 if poly is None else poly[2], RECOMP=int(recomp), SKIP=int(skip), Q8=int(qe is not None), QE=qe if qe is not None else qh, NHQ=qh.shape[1],
                      K4=int(km is not None), KM=km if km is not None else qh, KE=ke if ke is not None else qh,
                      km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0,
-                     BSKIP=int(bool(bskip)), BMX=bmx, NBM=LMAX // BN)
+                     BSKIP=int(bool(bskip)), BMX=bmx, NBM=LMAX // BN, K4V=K4V_ZIP if recomp else K4V_DEC)
     return o
 
 
@@ -256,7 +337,7 @@ VSKIP = int(__import__("os").environ.get("ILOGS_VSKIP", "0"))  # v17b A/B: maske
 @triton.jit
 def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sk_s, sk_p, sk_h, LMAX,
            G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, CH: tl.constexpr, RING=0, Q8: tl.constexpr = 0,
-           K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0):
+           K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, K4V: tl.constexpr = 0):
     t = tl.program_id(0); kh = tl.program_id(1); c = tl.program_id(2)
     n, p0, end, first, j0, j1 = _isk_blocks(t, kh, c, T_N, T_POS, W, BN, CH)
     if j0 < j1:
@@ -288,7 +369,10 @@ def _isk_a(QH, QL, KC, SC, MB, T_SLOT, T_ROW, T_N, T_POS, W, sq_m, sq_h, sk_s, s
                 ci = tl.where(blk == 0, 0, BN + ((blk - 1) * BN) % RING) + tl.arange(0, BN)
             k = tl.load(kb + ci[:, None] * sk_p + d[None, :], mask=((kp < end) & (K4 == 0))[:, None], other=0)
             if K4:
-                s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
+                if K4V == 1:
+                    s = _k4_scores2(qh, kb, ci, kp < end, kmb, keb, sk_p, BN)
+                else:
+                    s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
             elif Q8:
                 s = tl.dot(qh, tl.trans(k), out_dtype=tl.int32)
             else:
@@ -392,7 +476,7 @@ def iattn_split(qh, ql, kc, vc, tiles, sh, osh, G, qt, poly, W=0, nsink=4, ring=
     _isk_a[(T, NKV, S)](qh, ql, kc, sc, mb, tiles[0], tiles[1], tiles[2], tiles[3], W, qh.stride(0), qh.stride(1),
                         kc.stride(0), kc.stride(1), kc.stride(2), LMAX, G=G, QT=qt, D=D, BN=BN, NSINK=nsink, CH=CH, RING=ring,
                         Q8=int(qe is not None), K4=int(km is not None), KM=km if km is not None else mb, KE=ke if ke is not None else mb,
-                        km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0, num_warps=warps, num_stages=stages)
+                        km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0, num_warps=warps, num_stages=stages, K4V=min(K4V_DEC, 1))
     _isk_b[(T, NKV, S)](vc, sc, mb, lb, ahb, alb, tiles[0], tiles[2], tiles[3], W, sh, vc.stride(0), vc.stride(1), vc.stride(2),
                         LMAX, poly[0], poly[1], poly[2], G=G, QT=qt, D=D, BN=BN, CH=CH, RING=ring, Q8=int(qe is not None),
                         QE=qe if qe is not None else mb, T_ROW=tiles[1], NHQ=qh.shape[1], K4=int(km is not None), VSKIP=VSKIP,

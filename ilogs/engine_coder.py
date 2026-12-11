@@ -113,15 +113,20 @@ class EngineCoder(vc.VllmCoder):
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":
             per_pos = 2 * hd  # v14: the integer engines keep int8 K and V (1 byte each); bf16 sizing gave half the slots
         per_slot = per_pos * sum(lens)
+        k4l = []  # stored layers with K4 keys (int-v3 files: intv3_ref.k4_layer_list of the k4 option and the file's metadata)
         if int_model and os.environ.get("ILOGS_INT_KV1", "1") == "1":  # per-layer KV heads (v15g4) from the int file's metadata
             from safetensors import safe_open as _so
             with _so(int_model, "pt") as _f:
-                _hk = _j.loads((_f.metadata() or {}).get("ilogs", "{}")).get("num_key_value_heads")
+                _meta = _j.loads((_f.metadata() or {}).get("ilogs", "{}"))
+            _hk = _meta.get("num_key_value_heads")
             if isinstance(_hk, list) and len(_hk) == len(lens):
                 per_slot = sum(2 * k * cfg["head_dim"] * n for k, n in zip(_hk, lens))
-        if k4 and int_model:  # v15 K4: global layers keep K as 4-bit + 4 int32 scales and 1 int32 exponent per key head
-            nk = cfg["num_key_value_heads"]
-            per_slot = sum((hd // 2 + nk * 20 + hd) * n if n >= self.max_len else per_pos * n for n in lens)
+            if _meta.get("format") == "ilogs-int-v3":
+                from .finetune.intv3_ref import k4_layer_list
+                k4l = k4_layer_list(_meta, win, k4 if k4 else None)
+                _hk = _hk if isinstance(_hk, list) else [cfg["num_key_value_heads"]] * len(lens)
+                # K4 keys (windowed or not): 64 packed bytes + one int32 m word + one int8 E per key head, against K8's 128
+                per_slot -= sum(_hk[i] * (cfg["head_dim"] - cfg["head_dim"] // 2 - 5) * lens[i] for i in k4l)
         self.slots = max(1, min(int(slots), int(kv_gb * 1e9 // per_slot)))
         if int_model:  # ilogs-int-v2 (ilogs/engine_intv2_coder.py): integer engine and CDF; model gives config.json and the tokenizer
             import json as _json
@@ -129,7 +134,7 @@ class EngineCoder(vc.VllmCoder):
             from . import engine_intv3 as _I3
             _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
             self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                          windows=windows, ring_rows=self.ring_rows, **({"k4": True} if k4 else {}))
+                          windows=windows, ring_rows=self.ring_rows, **({"k4": k4l} if k4l else {}))
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -204,8 +209,8 @@ class EngineCoder(vc.VllmCoder):
         self.marker, self._mk = None, None
         if hoist:
             self.config["hoist"] = 1
-        if k4:
-            self.config["k4"] = 1
+        if k4l:
+            self.config["k4"] = ",".join(str(i) for i in k4l)  # which layers keep K4 keys (fingerprint)
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
         self._graphs = {}
         self.stats = {}

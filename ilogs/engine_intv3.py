@@ -383,9 +383,11 @@ class IntV3Fast(IntV3):
     """Slot KV cache (int8, ring caches for windowed layers) and forward over (token, slot, position) rows, as IntV2Fast."""
 
     def __init__(self, path, slots, max_len, ring=None, k4=False):
-        super().__init__(path, "cuda")
-        assert not k4 or self.q8, "K4 global keys need int8 q"
-        self.k4 = bool(k4)  # v15 draft (ilogs/finetune/intv4_k4_draft.py): global layers keep K4 + m (4 per key head) + E
+        # k4 (intv3_ref.k4_layer_list): a list of stored layers with K4 keys, True (meta "k4_layers", else the unwindowed layers:
+        # the v15 draft), False / None (meta "k4_layers", else none). v17.5: K4 also on windowed layers (ring caches; v24w 3, 10)
+        super().__init__(path, "cuda", k4=k4)
+        assert not self.k4_layers or self.q8, "K4 keys need int8 q"
+        self.k4 = bool(self.k4_layers)  # ilogs/finetune/intv4_k4_draft.py: K4 layers keep K4 + m (4 per key head) + E
         from safetensors import safe_open
         with safe_open(path, "pt", device="cuda") as f:
             for i, p in enumerate(self.layers):
@@ -399,8 +401,9 @@ class IntV3Fast(IntV3):
         hk = getattr(self, "hk", None)  # per-layer key/value heads (v15g4: the 4 global layers at 4, int file metadata list)
         self.hk = [int(v) for v in hk] if isinstance(hk, (list, tuple)) else [HK] * len(self.layers)
         lens = [64 + r if r else max_len for r in self.ring]
-        g4 = [self.k4 and w is None for w in self.win]
-        # K4 global layers (v17 packed): byte j of a key head holds channel j (low nibble) and channel 64 + j (high nibble), the
+        g4 = [i in self.k4_layers for i in range(len(self.layers))]
+        assert all(k == 8 for g, k in zip(g4, self.hk) if g), "K4 kernels index m / E with 8 key heads"
+        # K4 layers (v17 packed; a windowed one at its ring position, as K8): byte j of a key head holds channel j (low nibble) and channel 64 + j (high nibble), the
         # four group multipliers (each <= 255) one int32 word per key head, E one int8: 69 bytes per key head against int8's 128
         self.kc = [torch.zeros(slots, n, k, HD // 2 if g else HD, dtype=torch.uint8 if g else torch.int8, device="cuda")
                    for n, g, k in zip(lens, g4, self.hk)]
