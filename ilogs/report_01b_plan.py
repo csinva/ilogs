@@ -127,6 +127,7 @@ steady rate) and banked as a version as soon as it pays (memory: step by step, c
 <tr><td>v17.1p-s4k</td><td>v17.1-s4k + packed vocabulary (only the archive&rsquo;s ids computed)</td><td>4K</td><td>12.37</td><td>24 min</td><td>0.99 h</td><td>4.7x</td></tr>
 <tr><td>v17.3m-s4k</td><td>v23w_mix (healed windows, mostly 256) + packed vocabulary, KV 50 GB</td><td>4K</td><td>12.31</td><td>23.6 min</td><td>0.83 h</td><td>5.6x</td></tr>
 <tr><td>v17.3-s4k</td><td>v23w_256 (healed, every windowed layer at 256) + packed vocabulary, KV 50 GB</td><td>4K</td><td>12.23</td><td>22.2 min</td><td>0.78 h</td><td>6.0x</td></tr>
+<tr><td>v17.4-s4k</td><td>v24w (healed; six windows at 128, globals at 2,048, rest 256) + packed vocabulary, KV 45 GB</td><td>4K</td><td>12.14</td><td>21.8 min</td><td>0.69 h</td><td>6.7x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v16.8-l18-s8k, 8K, 776 slots, steady 48-49K tokens/s, profile job 2669737,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v16.8-l18-s8k_rate_pairlogs_mk.json</code>): integer GEMMs 24.6%, attention
