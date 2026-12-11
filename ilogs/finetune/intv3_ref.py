@@ -410,7 +410,8 @@ class IntV3(IntV2):
 
     def bounds(self, logits, tokens):
         """(lo, hi) int64 [rows] of the token's interval in the row's CDF (total 2^30); logits [rows, V] (pairs: [rows, V + n])."""
-        if getattr(self, "pairs", None):
+        tok_only = logits.shape[1] == self.V and (tokens.numel() == 0 or int(tokens.max()) < self.V)  # a pair file's V-column head, no pair ids
+        if getattr(self, "pairs", None) and not tok_only:
             assert logits.shape[1] == self.V + self.NP
             t = tokens.to(I64)
             return IntV2.bounds(self, logits, torch.where(t >= self.pbase, self.V + t - self.pbase, t))

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Token pairs: int packaging of a pair checkpoint (intv3_ref.py 1b: pair.in / pair.out rows, logits over V + n). Build with the
 # v24w flags (--vocab 151669 --input-rows 151669), test vector with packed rows (short / long / wrap, cpu + cuda), then the
-# engine check (engine_intv3.IntV3Fast via intv3_check.py; a failure is recorded, not fatal).
+# engine checks: pairs_engine_check.py (IntV3Engine under pairs.full_pack, rule file) and intv3_check.py (IntV3Fast without
+# set_engine: fails on pair ids by design; recorded, not fatal).
 # Compositional model (rule c1): PAIR_DICT=<dir with pairs.npy> (e.g. a held-out set's top 4096) names the dictionary.
 # Submit: SRC=<merged> TAG=<tag> sbatch --job-name=il02-pair-int-<tag> reports/slurm_scripts/il02_pair_int.sbatch
 #SBATCH --partition=P4
@@ -24,6 +25,7 @@ if [ -n "${PAIR_DICT:-}" ]; then  # rule c1 (compositional): engine check with R
   $PY data/benchmarks/pair_c1_engine_check.py $O/model.safetensors $SRC 2>&1 | grep -vE "Warn|warn|Token indices" | tail -25
   echo "end $(TZ=America/New_York date)"; exit 0
 fi
+$PY data/benchmarks/pairs_engine_check.py $O/model.safetensors $SRC 2>&1 | grep -vE "Warn|warn|Token indices" | tail -5  # rule "file" (ilogs-main's check)
 $PY data/benchmarks/intv3_check.py --vec $RES/${TAG}_test_vector.json --out $RES/${TAG}_engine_check.json > $RES/${TAG}_engine_check.log 2>&1; echo "engine check exit $?"
 tail -25 $RES/${TAG}_engine_check.log | grep -vE "Warn|warn"
 echo "end $(TZ=America/New_York date)"
