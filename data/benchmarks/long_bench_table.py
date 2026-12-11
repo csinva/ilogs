@@ -1123,11 +1123,12 @@ def gb_estimate(r, rate=None):
         return None
     ss, su = src["stats"], src["unzip_stats"]
     per = 1e9 / r["bytes"]
-    tok = st["residual"] * per
+    ev = lambda d: d.get("events") or d["residual"]  # noqa: E731  coded positions: events with token pairs (the engine counts events)
+    tok = ev(st) * per
     load = src.get("load_s", 0.0)
     gains = st.get("gains_s", 0.0)  # v16: gains tuned once per archive on a fixed-size sample, paid once per GB, not per byte
     z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains, 0.0) * per
-    z_gpu = tok / (ss["residual"] / ss["zip_gpu_s"])
+    z_gpu = tok / (ev(ss) / ss["zip_gpu_s"])
     u_cpu = max(r["unzip_s"] - u["unzip_gpu_s"], 0.0) * per
     u_gpu = tok / gb_steady(src)
     parts = dict(load=load, gains=gains, zip_cpu=z_cpu, zip_gpu=z_gpu, capture=su.get("capture_s", 0.0), unzip_cpu=u_cpu, unzip_steady=u_gpu,
