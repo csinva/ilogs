@@ -641,7 +641,9 @@ class EngineCoder(vc.VllmCoder):
         assert self.head is None and dr is not None, "ILOGS_GATE_K: n-gram drafter only"
         dev, eng = "cuda", self.eng
         Dm = self.spec
-        K = min(max(int(round(self.gate_k * R)), R if self._mkt is not None else 1), R * Dm)
+        # K < R with splice markers: a marker slot whose forced marker row does not fit in the top K (more markers than K in one
+        # step) is deferred (not ok this step: no advance, retried next step), so any K >= 1 is exact. Before 2026-12-11: K >= R.
+        K = min(max(int(round(self.gate_k * R)), 1), R * Dm)
         Rt = R + K
         full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
         ordb = torch.zeros(R, dtype=torch.int64, device=dev)
@@ -707,6 +709,11 @@ class EngineCoder(vc.VllmCoder):
             sel = torch.zeros(R * Dm, dtype=torch.bool, device=dev)
             sel[torch.topk(sco.reshape(-1), K, sorted=False).indices] = True
             d = sel.view(R, Dm).sum(1)
+            if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step
+                dfr = mk & (d == 0)
+                ok = ok & ~dfr
+                mk = mk & ~dfr
+                mkl = mk.long()
             n = d + 1
             off = torch.cumsum(n, 0) - n
             rr = torch.repeat_interleave(torch.arange(R, device=dev), n, output_size=Rt)

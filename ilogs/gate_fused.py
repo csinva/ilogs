@@ -436,6 +436,9 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
                       HAS_MK=mkt is not None, DM=Dm, DMP=DMP, BR=BR)
         idx = torch.topk(sco.view(-1), K, sorted=False).indices
         _count[(triton.cdiv(K, 1024),)](idx, d, K, DM=Dm, BK=1024)
+        if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step (engine_coder._graph_gate)
+            dfr = (mk != 0) & (d == 0)
+            ok.masked_fill_(dfr, 0); mk.masked_fill_(dfr, 0); mkl.masked_fill_(dfr, 0)
         _build[(1,)](d, mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc, st0, tiles, R, maxp, eng.V,
                      DM=Dm, BLOCK=BLOCK, num_warps=8)
         h = fwd(x, rslot, rpos, tiles, qt=c.qt)
