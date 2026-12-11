@@ -24,6 +24,7 @@ from .gpu_draft import _hash as _ghash, _slot as _gslot
 
 ENGINE = "ilogs-engine-0"
 ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
+ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "0") == "1"  # GB archive zip: residual segments stay numpy arrays (no per-token lists)
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
@@ -315,7 +316,10 @@ class EngineCoder(vc.VllmCoder):
 
     def _zip_bounds_mk(self, segs, segm):
         """_zip_bounds over the segments with MARKER inserted before tokens segm[k]; the markers' own bounds are dropped."""
-        seqs = [np.insert(np.asarray(t, dtype=np.int64), m, self.marker).tolist() if len(m) else t for t, m in zip(segs, segm)]
+        if ZIP_NP:  # numpy segments end to end (same tokens, same rows)
+            seqs = [np.insert(np.asarray(t, dtype=np.int64), m, self.marker) if len(m) else np.asarray(t, dtype=np.int64) for t, m in zip(segs, segm)]
+        else:
+            seqs = [np.insert(np.asarray(t, dtype=np.int64), m, self.marker).tolist() if len(m) else t for t, m in zip(segs, segm)]
         out = []
         for (lo, hi), q in zip(self._zip_bounds(seqs), seqs):
             keep = np.asarray(q, dtype=np.int64) != self.marker
@@ -328,9 +332,17 @@ class EngineCoder(vc.VllmCoder):
         dev = "cuda"
         S = self.slots
         flat_in, flat_tg, pieces = [], [], []  # pieces: (segment index, first position, rows)
-        for k, seg in enumerate(segs):
-            if seg:
-                flat_in.append(np.asarray([self.start] + seg[:-1], dtype=np.int64)); flat_tg.append(np.asarray(seg, dtype=np.int64))
+        if ZIP_NP:  # one concatenation; the input row of each segment's first token is the start token
+            ln = np.array([len(x) for x in segs], dtype=np.int64)
+            if ln.sum():
+                tg = np.concatenate([np.asarray(x, dtype=np.int64) for x in segs])
+                ti = np.empty_like(tg); ti[1:] = tg[:-1]
+                ti[(np.cumsum(ln) - ln)[ln > 0]] = self.start
+                flat_in, flat_tg = [ti], [tg]
+        else:
+            for k, seg in enumerate(segs):
+                if seg:
+                    flat_in.append(np.asarray([self.start] + seg[:-1], dtype=np.int64)); flat_tg.append(np.asarray(seg, dtype=np.int64))
         tin = torch.from_numpy(np.concatenate(flat_in)).to(dev) if flat_in else torch.zeros(0, dtype=torch.int64, device=dev)
         ttg = torch.from_numpy(np.concatenate(flat_tg)).to(dev) if flat_tg else torch.zeros(0, dtype=torch.int64, device=dev)
         lens = [len(s) for s in segs]
