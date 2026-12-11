@@ -20,7 +20,7 @@ constraint, so all results are comparable; training and other optimization jobs 
 H100 (<a href="#tab-1-gb">Table 1b</a>); the goal is 2x faster at a small ratio loss, with every lever measured against a
 reference in the same job (<a href="#tab-1c">Table 1c</a>). <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
 how to run, the MacBook. Secs. 1-3 hold the tables behind <a href="01_runs.html">report 01</a>&rsquo;s figures; Sec. H the
-history of versions v2 to v16. Generated 2026-12-11 04:11 ET.</p>
+history of versions v2 to v16. Generated 2026-12-11 04:39 ET.</p>
 <ul class=lead>
 <li><b>Layout:</b> <a href="#sec-0">Sec. 0</a> handoff and plan; <a href="#sec-1">Sec. 1</a> long-context results
 (<a href="#tab-1">Table 1</a> on 1 MB inputs, <a href="#tab-1-gb">Table 1b</a> GB archives, <a href="#tab-1c">Table 1c</a> speed levers,
@@ -127,6 +127,9 @@ layer cuts (6-8% ratio).</p>
 <tr><td>11</td><td><b>2K segments</b> on v17.4</td><td>main</td><td>steady unzip +6 to +9% PairLogs, +7% enwik8; slots 2,142; ratio -5.5% PairLogs, -1.9% enwik8 (job 2672667, ABAB, exact)</td><td>unzip -7%</td><td>held: the worst ratio per unit speed of the measured levers; last resort for 25 min</td></tr>
 <tr><td>12</td><td><b>In-graph GEMM rate</b>: the integer GEMMs reach about 65 TMAC/s inside the step graph vs 125-200 in <code>dblk_kernel_bench</code> at the same M</td><td>main</td><td>next: per-kernel in-graph timing vs standalone at the same shapes, then tile and launch fixes</td><td>unzip -8 to -12% if half the gap closes</td><td>exact (same sha) and faster in a same-job ABAB</td></tr>
 <tr><td>13</td><td><b>13 or 12 layers on the windowed model</b> (v26 probes on v24w, unhealed)</td><td>finetune</td><td>d5 (13 layers) + mix25: 31.8% keys and 12.3% step saved for +14.2% bits unhealed (healed est. +2.3 to +3.4%); best 12 layers (d5_8): 9.5% step for +31.2% unhealed (est. +3.4 to +5.2%)</td><td>unzip -10 to -12% per layer</td><td>after v26s10: heal the 13-layer cut if the window line holds</td></tr>
+<tr><td>14</td><td><b>Token-pair packing</b> (<a href="01c_codex_plan.html">01c</a> Sec. 2): one model step per token or common adjacent pair. Shared dictionary <code>/data20/chandan.singh/models/ilogs-pairs/p(4096, 16384, 65536)_a1bg/pairs.npy</code> (top pairs of the eval-filtered training corpus; pair id 151936 + rank; greedy left to right within a segment; ids &ge; 151643 never packed; <code>data/benchmarks/pair_dict.py</code>)</td><td>finetune (models) + main (pairs agent: format, engine)</td><td>held-out 4K events saved: 4,096 pairs 11.3% enwik8 / 21.7% PairLogs, 16,384 14.9 / 26.7, 65,536 20.3 / 31.5; a per-archive 4,096 list (about 15 KB of header per GB) 23.2 / 24.5 (01c). Running: heals (A) 4,096 and 16,384 shared pairs + literal control from v24w; then (B) compositional pair rows f(e_a, e_b), g(o_a, o_b) so the header can carry the archive&rsquo;s own pair list; archive and engine support with a speed A/B on an untrained extension</td><td>zip GPU -15 to -25% (events); unzip open (acceptance per event)</td><td>cut v17.6 if bits per original byte cost &le; about 1% and the same-job A/B is faster in both directions</td></tr>
+<tr><td>15</td><td><b>GB header and preprocessing levers</b>: typed-field side streams on logs (01c Sec. 4.1), better dedup, segment ordering, a shipped per-archive draft table, cheap coding of whitespace and repeated keys</td><td>main (header agent)</td><td>CPU screens first, then the best one or two end to end with an A/B</td><td>-</td><td>&ge; 5% faster in a direction at &le; 1% ratio, header bytes included</td></tr>
+<tr><td>16</td><td><b>More slots</b> (the model shrank, so more segments fit)</td><td>main</td><td>v17.4q, 100 MB PairLogs, ABAB: KV 30 GB (1,346 slots) 125.6K tokens/s, KV 45 GB (2,019) 129.9K (+3.4%), KV 60 GB out of memory even without gains tuning (job 2672898)</td><td>-</td><td>batches are near saturation; 45 GB stays</td></tr>
 <tr class=sep><td colspan=6>Dropped (measured)</td></tr>
 <tr><td>-</td><td>Group model (01c Sec. 2.1): pooled, stale hidden, MTP local</td><td>finetune</td><td>closed, 3.4 node-h (<code>data/benchmarks/results/group/NOTE.md</code>)</td><td>bits 1.9-3.6x at B2-B16; bar was 1.05x at B2</td><td>needs joint pretraining</td></tr>
 <tr><td>-</td><td>Two-level head; width 896 / 768; segment router; static d; more slots; zip prep overlap with gains tuning; compact head</td><td>both</td><td>measured 2026-12-10</td><td>head best 1.13x (parked); width +13% bits; static d +35% bits; slots under 1%; overlap 0%; compact head -4%</td><td>-</td></tr>
@@ -138,6 +141,30 @@ and put it in Table 1d, Fig. 2a, report 01&rsquo;s summary and Table 0; (b) row 
 index) and run its per-type evals; (d) then the 13-layer heal on the v26s10 windows (row 13) or 2K segments (row 11), whichever
 costs less ratio per minute; (e) Mac: exactness checks only, for each new Pareto version (v17.4 in progress, then v17.3m, v17.3).
 Each result goes into this table, Table 0 and report 01.</p>
+<h4 id=sec-0-2-1>0.2.1 How we iterate (2026-12-11)</h4>
+<ul>
+<li><b>One A/B driver.</b> <code>data/benchmarks/ab.py submit NAME --version V --arm base: --arm x:ENV=VAL,...</code> runs the arms
+interleaved (ABAB, every set) in one one-GPU job from a frozen snapshot of the code (<code>/data20/chandan.singh/runs/ab_snap/</code>; results still go
+to <code>bench.jsonl</code>), so agents editing the engine at the same time cannot mix builds into a result (the first v17.4q
+evaluation was lost that way). <code>ab.py show JOBID</code> prints per set and arm the steady unzip rate, ms per step, accepted
+per step, zip GPU, times, slots, ratio, the spread over repeats, the change against the first arm, whether archives are
+byte-identical and round trips.</li>
+<li><b>Noise and size.</b> Two identical v17.4q arms: same archive, 11.76 vs 11.78 ms per step (0.2%; job 2672985). Call a
+speed change real above about 1%. 16 MB inputs never reach steady state (1,108 segments for 2,019 slots), so 64 MB is the
+smallest A/B; use 100 MB when an arm has more slots.</li>
+<li><b>Screen before the GPU.</b> Format and preprocessing ideas get a CPU screen first (events or tokens saved, header bytes,
+simulated rounds, as in 01c and <code>pair_dict.py</code>); only candidates that project &ge; 5% in a direction at &le; 1% ratio get
+a GPU job. Validate a simulator against one real A/B before trusting its ranking.</li>
+<li><b>Speed and ratio in parallel.</b> A lever that needs a trained model is timed at once with untrained rows (speed does not
+depend on the weights), while the finetune session trains for ratio; a version is cut when both are in.</li>
+<li><b>Lanes with their own files.</b> Models (finetune); engine kernels (GEMM agent); archive format (pairs agent); header and
+preprocessing (header agent, new modules); the main session integrates: cuts each version as soon as a lever pays, runs its
+per-type evaluation in one job, keeps Table 0, Table 0b and report 01 current, and sends exactness checks to the Mac only for
+Pareto versions.</li>
+<li><b>Known measurement gap.</b> Table 1d&rsquo;s per-agent unzip times scale the PairLogs steady rate by each agent&rsquo;s
+accepted tokens per step from 200 MB runs that never reach steady state; for OpenCode and Codex this disagrees with Fig. 2a
+(v17.4q). Next: per-agent rate sets large enough to fill the slots (about 64 MB of each agent&rsquo;s sessions after copies).</li>
+</ul>
 <p><b>Agreed integer spec for block-scaled d</b> (for intv3_ref, CUDA and Metal): per row and 128-column block of the MLP width,
 e = max(bitlen(block absmax of h) - 7, 0) with h saturated to &plusmn;(127 &lt;&lt; E_CAP) first (E_CAP about 20, from the
 calibration maximum); d8 = clamp(rq(h, e), -127, 127) with round half up; the down GEMM sums each 128-wide K-block&rsquo;s int32
@@ -179,7 +206,7 @@ heads training).</li>
 </ul>
 </details>
 <!-- r01-ideas:end -->
-<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2672898</td><td>il01b-slots</td><td>RUNNING</td><td>0:53</td><td>P4</td></tr><tr><td>2672796</td><td>il02-v26p-heal</td><td>RUNNING</td><td>34:54</td><td>P4</td></tr></tbody></table>
+<table id=tab-jobs><caption><b>Jobs.</b> ilogs jobs in the queue when this page was rendered (squeue; job names start with il01 for this work, il02 for the fine-tuning session). Logs: <code>reports/slurm_scripts/slurm_logs/NAME_ID.out</code>.</caption><thead><tr><th>job</th><th>name</th><th>state</th><th>elapsed</th><th>priority</th></tr></thead><tbody><tr><td>2672991</td><td>il01b-pairs</td><td>RUNNING</td><td>0:40</td><td>P4</td></tr><tr><td>2672987</td><td>il01b-hdr-score</td><td>RUNNING</td><td>3:40</td><td>P4</td></tr><tr><td>2672796</td><td>il02-v26p-heal</td><td>RUNNING</td><td>1:02:12</td><td>P4</td></tr></tbody></table>
 
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
