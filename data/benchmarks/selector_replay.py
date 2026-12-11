@@ -9,7 +9,8 @@ gate_k 0.5 run as 1.0). One-step replay: a policy's different choices do not fee
 
 Policies (each slot's next event always costs its row; a marker row is forced as in the gate):
   current      the logged integer scores, top-K (must reproduce the logged d and acc)
-  current_k*   the same scores at another budget (checked against the cost-curve jobs' measured accepts: replay_vs_measured)
+  current_k*   (k < 1: below the engine's marker floor K >= R, a projection only; steady_gain_pct_flat075 assumes no
+               step saving below k = 0.75) the same scores at another budget (checked against the cost-curve jobs' measured accepts: replay_vs_measured)
   oracle_alloc the gate's chain per slot, rows given only where they are accepted (allocation ceiling)
   oracle_avail best of the available chains per slot (GPU n-gram chain, CPU chain), rows where accepted (the ceiling)
   oracle_chain the better chain per slot (truth-chosen), scored and allocated by the gate's calibrated scores
@@ -156,7 +157,7 @@ def replay(fn):
 
     # current gate: the logged integer scores
     sco = z["sco"].astype(np.float64)
-    for kk in (0.5, 1.0, 1.5, 2.0):
+    for kk in (0.25, 0.5, 0.75, 1.0, 1.5, 2.0):
         Kx = int(round(kk * R)) if kk != 1.0 else K
         accs, ds = [], []
         for t in range(T):
@@ -206,14 +207,16 @@ def replay(fn):
         sc = np.take_along_axis(est, pick[:, :, None, None].repeat(Dm, -1), 2)[:, :, 0]
         Lp = np.where(pick == 1, Lc, Lg)
         sc = sc - 1e-9 * np.arange(Dm)[None, None]
-        for mult, sfx in ((1.0, ""), (1.5, "_x1.5")):
-            Kx = int(round(mult * K))
-            acc = np.stack([np.minimum(Lp[t], topk_counts(sc[t], Kx - int(mk_rows[t]))) for t in range(T)])
+        for mult, sfx in ((1.0, ""), (1.5, "_x1.5"), (0.25, "_k0.25"), (0.5, "_k0.5"), (0.75, "_k0.75")):
+            Kx = int(round(mult * K))  # below the marker rows: markers first (as the gate's forced score), no drafts
+            acc = np.stack([np.minimum(Lp[t], topk_counts(sc[t], max(Kx - int(mk_rows[t]), 0))) for t in range(T)])
             put(f"tab_{kind}{sfx}", acc, Kx)
     src = dict(cpu_avail=float((F["chains"][:, :, 1, 0] != -7)[ok].mean()), usec=float(z["usec"].astype(bool)[ok].mean()),
                L_gpu=float(Lg[ok].mean()), L_cpu=float(Lc[ok].mean()), L_used=float(Lf[ok].mean()),
                L_best=float(np.maximum(Lg, Lc)[ok].mean()), L_mixed=float(Lm[ok].mean()),
                agree_d1=float(F["agree"][..., 0][ok & (F["chains"][:, :, 1, 0] != -7)].mean()),
+               marker_rows_per_step=dict(mean=float(mk_rows.mean()), max=int(mk_rows.max()), min=int(mk_rows.min()),
+                                         p99=float(np.percentile(mk_rows, 99)), mean_frac_of_R=float(mk_rows.mean() / R)),
                slots_with_any_hit=float((np.maximum(Lg, Lc) > 0)[ok].mean()), sum_L_best_over_K=float(np.maximum(Lg, Lc).sum(1).mean() / K))
     return dict(file=os.path.basename(fn), steps=int(T), chunks=int(F["block"].max() + 1), R=int(R), K=K, Dm=int(Dm),
                 live_slot_steps=int(live.sum()), check=chk, sources=src, policies=res)
@@ -259,11 +262,12 @@ def main():
                 for name, v in r["policies"].items():
                     v["ms_per_step"] = float(t(v["k"]))
                     v["cost_extrapolated"] = bool(v["k"] < 1.0 - 1e-9 or v["k"] > 2.0 + 1e-9)
+                    tf = c0 + b * max(v["k"], 0.75)  # pessimistic: no saving below k = 0.75
+                    v["steady_gain_pct_flat075"] = float(100 * ((v["commits_per_slot"] / tf) / (base["commits_per_slot"] / t(base["k"])) - 1))
                     v["steady_gain_pct"] = float(100 * ((v["commits_per_slot"] / t(v["k"])) / (base["commits_per_slot"] / t(base["k"])) - 1))
         if a.cost_job and 1.0 in pts:  # one-step replay vs measured: accepted per slot-step at other budgets, relative to k = 1
             r["replay_vs_measured"] = {str(k): dict(replay=r["policies"][f"current_k{k:g}"]["acc_per_slot"] / r["policies"]["current"]["acc_per_slot"],
                                                     measured=pts[k]["acc"] / pts[1.0]["acc"]) for k in (1.5, 2.0) if k in pts}
-            r["policies"].pop("current_k0.5", None)  # not runnable with markers (K floor = R)
         json.dump(r, open(OUT / f"{s}.json", "w"), indent=1)
         print(s, json.dumps(r["check"]), json.dumps(r["sources"]))
         for name, v in r["policies"].items():

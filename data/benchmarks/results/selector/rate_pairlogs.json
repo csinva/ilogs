@@ -21,10 +21,47 @@
   "L_best": 0.8204872394065604,
   "L_mixed": 0.8248321757701067,
   "agree_d1": 0.30919969308492756,
+  "marker_rows_per_step": {
+   "mean": 3.508522727272727,
+   "max": 24,
+   "min": 0,
+   "p99": 21.0,
+   "mean_frac_of_R": 0.0017481428636137155
+  },
   "slots_with_any_hit": 0.27720013774553637,
   "sum_L_best_over_K": 0.8195406984644652
  },
  "policies": {
+  "current_k0.25": {
+   "acc_per_slot": 0.1536627983600912,
+   "rows_per_slot": 1.2501245640259093,
+   "k": 0.2501245640259093,
+   "commits_per_slot": 1.153607530089322,
+   "ms_per_step": 16.871350140584678,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -11.922510114161666,
+   "steady_gain_pct": 0.3565541092517277
+  },
+  "current_k0.5": {
+   "acc_per_slot": 0.25333841612473057,
+   "rows_per_slot": 1.5002491280518186,
+   "k": 0.5002491280518186,
+   "commits_per_slot": 1.2532831478539614,
+   "ms_per_step": 18.04826414067252,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -4.312315150498458,
+   "steady_gain_pct": 1.9180859451447319
+  },
+  "current_k0.75": {
+   "acc_per_slot": 0.33427100442287877,
+   "rows_per_slot": 1.7498754359740907,
+   "k": 0.7498754359740907,
+   "commits_per_slot": 1.3342157361521096,
+   "ms_per_step": 19.222833690560982,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": 1.8668567440478068,
+   "steady_gain_pct": 1.8699627087620518
+  },
   "current": {
    "acc_per_slot": 0.3899672500067314,
    "rows_per_slot": 2.0,
@@ -32,6 +69,7 @@
    "commits_per_slot": 1.3899119817359622,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 0.0,
    "steady_gain_pct": 0.0
   },
   "current_k1.5": {
@@ -41,6 +79,7 @@
    "commits_per_slot": 1.4766420699242824,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": -4.740602560214057,
    "steady_gain_pct": -4.740602560214057
   },
   "current_k2": {
@@ -50,6 +89,7 @@
    "commits_per_slot": 1.5392836948681285,
    "ms_per_step": 25.105059240800802,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": -10.009862425444405,
    "steady_gain_pct": -10.009862425444405
   },
   "oracle_alloc": {
@@ -59,6 +99,7 @@
    "commits_per_slot": 1.7059557938861956,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 22.738404755350295,
    "steady_gain_pct": 22.738404755350295
   },
   "oracle_alloc_x1.5": {
@@ -68,6 +109,7 @@
    "commits_per_slot": 1.7059557938861956,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 10.052614844465024,
    "steady_gain_pct": 10.052614844465024
   },
   "oracle_avail": {
@@ -77,6 +119,7 @@
    "commits_per_slot": 1.8204319711357912,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 30.97462249819023,
    "steady_gain_pct": 30.97462249819023
   },
   "oracle_avail_x1.5": {
@@ -86,6 +129,7 @@
    "commits_per_slot": 1.8204319711357912,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 17.437567425807778,
    "steady_gain_pct": 17.437567425807778
   },
   "oracle_mixed": {
@@ -95,6 +139,7 @@
    "commits_per_slot": 1.8247769074993374,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 31.287227643022455,
    "steady_gain_pct": 31.287227643022455
   },
   "oracle_mixed_x1.5": {
@@ -104,6 +149,7 @@
    "commits_per_slot": 1.8247769074993374,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 17.717862853071885,
    "steady_gain_pct": 17.717862853071885
   },
   "oracle_avail_minrows": {
@@ -113,6 +159,7 @@
    "commits_per_slot": 1.8204319711357912,
    "ms_per_step": 19.558856011608786,
    "cost_extrapolated": true,
+   "steady_gain_pct_flat075": 36.60559959412921,
    "steady_gain_pct": 36.60559959412921
   },
   "oracle_chain": {
@@ -122,6 +169,7 @@
    "commits_per_slot": 1.4286196111664582,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 2.784897888436877,
    "steady_gain_pct": 2.784897888436877
   },
   "tab_recal": {
@@ -131,6 +179,7 @@
    "commits_per_slot": 1.383510782272773,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": -0.4605471099827674,
    "steady_gain_pct": -0.4605471099827674
   },
   "tab_recal_x1.5": {
@@ -140,7 +189,38 @@
    "commits_per_slot": 1.4825600263020284,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": -4.358830314860162,
    "steady_gain_pct": -4.358830314860162
+  },
+  "tab_recal_k0.25": {
+   "acc_per_slot": 0.1532433263563046,
+   "rows_per_slot": 1.2501245640259093,
+   "k": 0.2501245640259093,
+   "commits_per_slot": 1.1531880580855354,
+   "ms_per_step": 16.871350140584678,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -11.954536639827683,
+   "steady_gain_pct": 0.3200626996974876
+  },
+  "tab_recal_k0.5": {
+   "acc_per_slot": 0.2520828343836667,
+   "rows_per_slot": 1.5002491280518186,
+   "k": 0.5002491280518186,
+   "commits_per_slot": 1.2520275661128974,
+   "ms_per_step": 18.04826414067252,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -4.408178332052803,
+   "steady_gain_pct": 1.815980935581618
+  },
+  "tab_recal_k0.75": {
+   "acc_per_slot": 0.3265008524067915,
+   "rows_per_slot": 1.7498754359740907,
+   "k": 0.7498754359740907,
+   "commits_per_slot": 1.3264455841360223,
+   "ms_per_step": 19.222833690560982,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": 1.2736086351737397,
+   "steady_gain_pct": 1.2766965114954454
   },
   "tab_agree": {
    "acc_per_slot": 0.4277735814831453,
@@ -149,6 +229,7 @@
    "commits_per_slot": 1.427718313212376,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 2.720052202816081,
    "steady_gain_pct": 2.720052202816081
   },
   "tab_agree_x1.5": {
@@ -158,7 +239,38 @@
    "commits_per_slot": 1.5025813116719502,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": -3.067240687858319,
    "steady_gain_pct": -3.067240687858319
+  },
+  "tab_agree_k0.25": {
+   "acc_per_slot": 0.17008881185972063,
+   "rows_per_slot": 1.2501245640259093,
+   "k": 0.2501245640259093,
+   "commits_per_slot": 1.1700335435889515,
+   "ms_per_step": 16.871350140584678,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -10.668390320260679,
+   "steady_gain_pct": 1.7855133259510492
+  },
+  "tab_agree_k0.5": {
+   "acc_per_slot": 0.2776734608849442,
+   "rows_per_slot": 1.5002491280518186,
+   "k": 0.5002491280518186,
+   "commits_per_slot": 1.277618192614175,
+   "ms_per_step": 18.04826414067252,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -2.454343870982645,
+   "steady_gain_pct": 3.8970331508079603
+  },
+  "tab_agree_k0.75": {
+   "acc_per_slot": 0.36328542944154957,
+   "rows_per_slot": 1.7498754359740907,
+   "k": 0.7498754359740907,
+   "commits_per_slot": 1.3632301611707804,
+   "ms_per_step": 19.222833690560982,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": 4.082096901094556,
+   "steady_gain_pct": 4.085270409443509
   },
   "tab_full": {
    "acc_per_slot": 0.43466227543722163,
@@ -167,6 +279,7 @@
    "commits_per_slot": 1.4346070071664525,
    "ms_per_step": 20.39974769064882,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": 3.2156730798641897,
    "steady_gain_pct": 3.2156730798641897
   },
   "tab_full_x1.5": {
@@ -176,7 +289,38 @@
    "commits_per_slot": 1.5205520024828207,
    "ms_per_step": 22.751231240625124,
    "cost_extrapolated": false,
+   "steady_gain_pct_flat075": -1.90793660660048,
    "steady_gain_pct": -1.90793660660048
+  },
+  "tab_full_k0.25": {
+   "acc_per_slot": 0.1735721300533268,
+   "rows_per_slot": 1.2501245640259093,
+   "k": 0.2501245640259093,
+   "commits_per_slot": 1.1735168617825575,
+   "ms_per_step": 16.871350140584678,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -10.40244031996661,
+   "steady_gain_pct": 2.0885399633979285
+  },
+  "tab_full_k0.5": {
+   "acc_per_slot": 0.28928830055735927,
+   "rows_per_slot": 1.5002491280518186,
+   "k": 0.5002491280518186,
+   "commits_per_slot": 1.2892330322865901,
+   "ms_per_step": 18.04826414067252,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": -1.5675553427441424,
+   "steady_gain_pct": 4.841562110603892
+  },
+  "tab_full_k0.75": {
+   "acc_per_slot": 0.3725379048223692,
+   "rows_per_slot": 1.7498754359740907,
+   "k": 0.7498754359740907,
+   "commits_per_slot": 1.3724826365516,
+   "ms_per_step": 19.222833690560982,
+   "cost_extrapolated": true,
+   "steady_gain_pct_flat075": 4.7885198270180895,
+   "steady_gain_pct": 4.791714874508934
   }
  },
  "set": "rate_pairlogs",
