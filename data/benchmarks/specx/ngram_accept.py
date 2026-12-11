@@ -66,7 +66,7 @@ def ix_answer(top, cnt, tot, orders, minc, minp, max_order=32, keep=None):
 
 
 @nb.njit(cache=True)
-def run(tok, holes, nexth, offs, K, gorders, ix_tok, ix_f, NF, mode, kf, slots_cap, a_ms, b_ms, c_ms):
+def run(tok, holes, nexth, offs, K, gorders, ix_tok, ix_f, NF, mode, kf, slots_cap, a_ms, b_ms, c_ms, ix_b):
     """mode 0 gpu, 1 sep, 2 mix, 3 ix, 4 mixp (mix with cells by the in-archive token's own P bucket: the engine's rule). Returns tokens, slot_steps, rows, steps, ms, src stats [accepted from gpu-only, ix-only, both]."""
     nseg = len(offs) - 1
     n_ord = len(gorders)
@@ -95,6 +95,8 @@ def run(tok, holes, nexth, offs, K, gorders, ix_tok, ix_f, NF, mode, kf, slots_c
     srcg = np.zeros((slots_cap, GDM), np.int64)  # per chosen draft: 1 gpu only, 2 ix only, 3 both
     cand = np.zeros(slots_cap * GDM); cslot = np.zeros(slots_cap * GDM, np.int64)
     stats = np.zeros(4)
+    byb = np.zeros((LB, 4))  # accepted drafts by the index answer's match-length bin (ix_b) and source (1 archive, 2 index, 3 both)
+    srcb = np.zeros((slots_cap, GDM), np.int64)
     q = 0
     toks_total = 0; slot_steps = 0; rows_total = 0; steps = 0; ms = 0.0
     while True:
@@ -216,6 +218,7 @@ def run(tok, holes, nexth, offs, K, gorders, ix_tok, ix_f, NF, mode, kf, slots_c
                 p *= pc
                 if d < capd[sl]:
                     cht[sl, d] = c; srcg[sl, d] = sc; chn[sl] = d + 1
+                    srcb[sl, d] = ix_b[g + d] if fd > 0 else LB - 1
                     cand[nc] = -p + 1e-9 * d; cslot[nc] = sl; nc += 1
                 if c == tt and alive:
                     t_ += 1
@@ -244,6 +247,7 @@ def run(tok, holes, nexth, offs, K, gorders, ix_tok, ix_f, NF, mode, kf, slots_c
             acc = min(dsel[sl], tru[sl])
             for d in range(acc):
                 stats[srcg[sl, d]] += 1
+                byb[srcb[sl, d], srcg[sl, d]] += 1
             adv = acc + 1
             if i + adv > n:
                 adv = n - i
@@ -266,7 +270,15 @@ def run(tok, holes, nexth, offs, K, gorders, ix_tok, ix_f, NF, mode, kf, slots_c
             if dec[s] >= lens[s]:
                 slot_seg[sl] = -1
         steps += 1
-    return toks_total, slot_steps, rows_total, steps, ms, stats
+    return toks_total, slot_steps, rows_total, steps, ms, stats, byb
+
+
+LBIN = [2, 3, 4, 5, 8, 12, 24, 48, 96]  # match-length bins: [2], [3], [4], [5-7], [8-11], [12-23], [24-47], [48-95], [96+]; last: no answer
+LB = len(LBIN) + 1
+
+
+def answer_bins(io_val):
+    return np.where(io_val > 0, np.digitize(io_val, LBIN) - 1, LB - 1).astype(np.int64)
 
 
 def main():
@@ -282,35 +294,54 @@ def main():
     corp = NI.sample(tag, 0)  # must exist
     meta = json.load(open(NI.WORK / f"corpus_{tag}.json"))
     D = {n: load(n) for n in SETS}
-    Ks = [NI.eval_keys(D[n][0], D[n][3], NI.ORACLE_ORDERS) for n in SETS]
-    cf = NI.WORK / f"oracle_{tag}_s{S}.npz"
-    if cf.exists():
-        z = np.load(cf); ans = [(z[f"{n}_top"], z[f"{n}_cnt"], z[f"{n}_tot"]) for n in SETS]
-    else:
-        ans = NI.oracle(corp, Ks)
-        np.savez(cf, **{f"{n}_{k}": v for n, a in zip(SETS, ans) for k, v in zip(("top", "cnt", "tot"), a)})
-    out = dict(doc=__doc__, corpus=meta, segment=S, slots=SLOTS, fit=fit, oracle_orders=NI.ORACLE_ORDERS.tolist(), sets={})
-    NF = len(NI.ORACLE_ORDERS) * NSB * NCB + 1
-    for n, (top, cnt, tot) in zip(SETS, ans):
+    ORD = np.array([int(x) for x in os.environ["NG_ORDERS"].split("/")], np.int64) if os.environ.get("NG_ORDERS") else NI.ORACLE_ORDERS
+    fm = os.environ.get("NG_FM")  # an FM index name: its answers replace the oracle's (the corpus tag only names the output)
+    if fm:
+        ORD = np.array(LBIN, np.int64)  # feature ids by length bin
+    ans = oracle_answers(tag, NI.ORACLE_ORDERS if fm else ORD, D, corp)
+    # NG_HYBRID=tag2,minc2,T: below match length T the answer of <tag2>'s table (orders <= 32, >= minc2 occurrences) is used
+    hyb = os.environ.get("NG_HYBRID")
+    if hyb:
+        tag2, minc2, T = hyb.split(","); minc2, T = int(minc2), int(T)
+        ans2 = oracle_answers(tag2, NI.ORACLE_ORDERS, D, None)
+    out = dict(doc=__doc__, corpus=meta, segment=S, slots=SLOTS, fit=fit, oracle_orders=ORD.tolist(), hybrid=hyb, length_bins=LBIN, sets={})
+    NF = (len(ORD) + (len(NI.ORACLE_ORDERS) if hyb else 0)) * NSB * NCB + 1
+    for si, (n, (top, cnt, tot)) in enumerate(zip(SETS, ans)):
         tok, holes, nexth, offs = D[n]
         Kg = sim.keys_all(tok, offs, sim.GPU_ORDERS)
         r = dict(positions=int(len(tok)))
         # coverage / overlap: share of positions whose order-m context occurs in the corpus, and top-1 accuracy there
-        r["coverage"] = {int(m): dict(found=round(float((tot[o] > 0).mean()), 4),
+        r["coverage"] = {} if fm else {int(m): dict(found=round(float((tot[o] > 0).mean()), 4),
                                       top1_acc=round(float((top[o][tot[o] > 0] == tok[tot[o] > 0]).mean()) if (tot[o] > 0).any() else 0.0, 4))
-                         for o, m in enumerate(NI.ORACLE_ORDERS)}
+                         for o, m in enumerate(ORD)}
         runs = []
         for mode, mname in ((0, "gpu"), (1, "sep"), (2, "mix"), (3, "ix"), (4, "mixp")):
             if mname not in modes and mode:
                 continue
             for minc, minp, keep in (pol if mode else [(1, 0.0, None)]):
-                it, f, io = ix_answer(top, cnt, tot, NI.ORACLE_ORDERS, minc, minp, keep=keep)
+                if not fm:
+                    it, f, io = ix_answer(top, cnt, tot, ORD, minc, minp, keep=keep)
+                    iov = np.where(io >= 0, ORD[np.maximum(io, 0)], 0)
+                else:  # FM-index answers (fm_stats.py): unbounded longest match (>= 2 tokens) with >= minc occurrences
+                    z = np.load(NI.WORK / f"fmans_{fm}_{n}.npz")
+                    ok = (z["mlen"] >= 2) & (z["tok"] >= 0) & (z["tot"] >= minc)
+                    it = np.where(ok, z["tok"], -1).astype(np.int32)
+                    sb = np.digitize(z["tn"] / np.maximum(z["tot"], 1), [0.3, 0.5, 0.7, 0.9]); cb = np.digitize(z["tot"], [2, 4, 16])
+                    f = np.where(ok, ((np.digitize(z["mlen"], LBIN) - 1) * NSB + sb) * NCB + cb + 1, 0).astype(np.int32)
+                    iov = np.where(ok, z["mlen"], 0)
+                if hyb:  # long matches from the primary index, the rest from the table
+                    it2, f2, io2 = ix_answer(*ans2[si], NI.ORACLE_ORDERS, minc2, 0.0)
+                    use2 = (iov < T) & (it2 >= 0)
+                    it = np.where(use2, it2, it); f = np.where(use2, f2 + len(ORD) * NSB * NCB, f).astype(np.int32)
+                    iov = np.where(use2, NI.ORACLE_ORDERS[np.maximum(io2, 0)], iov)
                 t0 = time.time()
-                tt, ss, rows, steps, ms, st = run(tok, holes, nexth, offs, Kg, sim.GPU_ORDERS, it, f, NF, mode, 1.0, SLOTS, fit["a"], fit["b"], fit["c"])
+                tt, ss, rows, steps, ms, st, byb = run(tok, holes, nexth, offs, Kg, sim.GPU_ORDERS, it, f, NF, mode, 1.0, SLOTS, fit["a"], fit["b"], fit["c"],
+                                                       answer_bins(iov))
                 runs.append(dict(mode=mname, minc=minc, minp=minp, orders=list(keep) if keep else "all", tokens_per_slot_step=round(tt / ss, 4), rows_per_slot_step=round(rows / ss, 3),
                                  steps=int(steps), tok_s=round(tt / ms * 1000), acc_gpu=int(st[1]), acc_ix=int(st[2]), acc_both=int(st[3]),
                                  ix_answer_share=round(float((it >= 0).mean()), 4), ix_top1_acc=round(float((it[it >= 0] == tok[it >= 0]).mean()), 4),
-                                 sim_s=round(time.time() - t0, 1)))
+                                 sim_s=round(time.time() - t0, 1), accepted_by_len={f">={LBIN[b]}" if b < LB - 1 else "none": byb[b].astype(int).tolist()[1:] for b in range(LB)},
+                                 answers_by_len={f">={LBIN[b]}" if b < LB - 1 else "none": int((answer_bins(iov) == b).sum()) for b in range(LB)}))
                 print(n, runs[-1], flush=True)
         base = runs[0]["tok_s"]
         for x in runs:
@@ -319,6 +350,21 @@ def main():
         out["sets"][n] = r
     RES.mkdir(parents=True, exist_ok=True)
     json.dump(out, open(RES / f"accept_{tag}{suffix}.json", "w"), indent=1)
+
+
+def oracle_answers(tag, ORD, D, corp):
+    """Per eval set (top, cnt, tot) [orders, positions] for corpus <tag> (cached; orders other than the default in the name)."""
+    tagd = "" if np.array_equal(ORD, NI.ORACLE_ORDERS) else "_o" + "-".join(map(str, ORD))
+    cf = NI.WORK / f"oracle_{tag}{tagd}_s{S}.npz"
+    if cf.exists():
+        z = np.load(cf)
+        return [(z[f"{n}_top"], z[f"{n}_cnt"], z[f"{n}_tot"]) for n in SETS]
+    if corp is None:
+        corp = np.load(NI.WORK / f"corpus_{tag}.npy", mmap_mode="r")
+    Ks = [NI.eval_keys(D[n][0], D[n][3], ORD) for n in SETS]
+    ans = NI.oracle(corp, Ks, ORD)
+    np.savez(cf, **{f"{n}_{k}": v for n, a in zip(SETS, ans) for k, v in zip(("top", "cnt", "tot"), a)})
+    return ans
 
 
 if __name__ == "__main__":

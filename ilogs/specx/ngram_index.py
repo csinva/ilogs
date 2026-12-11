@@ -476,3 +476,23 @@ if __name__ == "__main__":
         count_order(tag + sfx, int(m))
     meta = build(tag + sfx, minc=2, budget_mb=mb, load=0.8, name=f"ix_{tag}{sfx}")
     print(json.dumps({k: meta[k] for k in ("name", "entries_total", "candidates", "min_total_kept", "disk_mb")}))
+
+
+def subsample(tag, new, tokens, seed=0):
+    """corpus_<tag> -> corpus_<new>: a seeded random subset of whole units (keeps the eval filter of <tag>)."""
+    f = WORK / f"corpus_{new}.npy"
+    if f.exists():
+        return np.load(f, mmap_mode="r")
+    corp = np.load(WORK / f"corpus_{tag}.npy")
+    sep = np.flatnonzero(corp < 0)
+    st = np.concatenate([[0], sep[:-1] + 1]); ln = sep + 1 - st
+    o = np.random.default_rng(seed).permutation(len(st))
+    k = int(np.searchsorted(np.cumsum(ln[o]), tokens)) + 1
+    pick = np.sort(o[:k])
+    out = np.concatenate([corp[st[u]:st[u] + ln[u]] for u in pick])
+    np.save(f, out)
+    meta = json.load(open(WORK / f"corpus_{tag}.json"))
+    meta.update(tag=new, parent=tag, tokens=int((out >= 0).sum()), units=int(len(pick)), subsample_seed=seed)
+    meta.pop("per_source", None)
+    json.dump(meta, open(WORK / f"corpus_{new}.json", "w"), indent=1)
+    return np.load(f, mmap_mode="r")
