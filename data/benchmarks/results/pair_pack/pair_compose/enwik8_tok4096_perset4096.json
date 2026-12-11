@@ -1,0 +1,29 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_compose/merged",
+ "name": "pair_compose",
+ "set": "enwik8",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 2263,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 6995336,
+ "pair_events": 2270050,
+ "events_per_token": 0.755,
+ "bits": 42354595.5,
+ "bpb": 1.224338,
+ "bits_per_orig_token": 4.57127,
+ "dict": {
+  "path": null,
+  "sha256": "0e894c922b24a29b6ac65116e049e91555432ceb512067e6faf7fbb2a0f500a9",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": null,
+ "seconds": 116,
+ "perset": 4096,
+ "rows": "c1",
+ "c1_matches_training_forward": true
+}

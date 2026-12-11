@@ -182,6 +182,7 @@ def main():
     ap.add_argument("--pair-lr-mult", type=float, default=1.0, help="learning-rate multiplier of the pair rows")
     ap.add_argument("--pair-compose", type=int, default=0, help="> 0: compositional pair rows (pairs.Composer, hidden width r): every "
                     "micro-batch packs with its own dictionary (pairs.rand_dict from --pair-pool); saves composer.pt (needs --pairs none)")
+    ap.add_argument("--pair-compose-init", default=None, help="--pair-compose: start the composer from this composer.pt (state dict)")
     ap.add_argument("--pair-freeze-trunk", action="store_true", help="--pair-compose: train only the composer (layers frozen; gradients still flow through them)")
     ap.add_argument("--pair-seg-events", type=int, default=0, help="> 0: train on event segments: each unit keeps its first this many events")
     ap.add_argument("--pair-init-from", default=None, help="pair checkpoint whose trained pair rows (same dictionary) start this run's rows")
@@ -423,6 +424,8 @@ def main():
             nr, nc, top = (int(x) for x in a.pair_rand.split(","))
             rand = dict(pool=np.load(Path(a.pair_pool) / "pairs.npy").astype(np.int64), n=nr, corpus=nc, top=top, seed=a.seed)
             composer = PP.IntComposer(model.config["hidden_size"], a.pair_compose).to(dev)
+            if a.pair_compose_init:
+                composer.load_state_dict(torch.load(a.pair_compose_init, map_location=dev))
             model.pair_exact = True  # c1 rows are exact integers: no further rounding
             pair_params = list(composer.parameters())
             if a.pair_freeze_trunk:
@@ -461,6 +464,9 @@ def main():
         for p, v in zip(params, st["lora"]):
             p.data.copy_(v)
         opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"]); start = st["step"]
+        if composer is not None and "composer_buffers" in st:  # the composer's calibrated shifts
+            for b, v in zip(composer.buffers(), st["composer_buffers"]):
+                b.copy_(v)
     emit(dict(event="model", lora_params=n_lora, trainable_params=n_lora, layers=model.config["num_hidden_layers"], kept_layers=model.config.get("kept_layers"),
               full_ft=a.full_ft, teacher=a.teacher, general_teacher=tpath[1], kd_alpha=a.kd_alpha if teachers else None, rank=a.rank, alpha=a.alpha,
               general_kd_alpha=kd_a[1] if tpath[1] in teachers else None,
@@ -524,7 +530,8 @@ def main():
 
     def save(step, final=False):
         if rank == 0:
-            torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step),
+            torch.save(dict(lora=[p.detach() for p in params], opt=opt.state_dict(), sched=sched.state_dict(), step=step,
+                            **(dict(composer_buffers=[b.detach() for b in composer.buffers()]) if composer is not None else {})),
                        str(ck) + ".tmp")
             os.replace(str(ck) + ".tmp", ck)
             if final or (a.merge_saves and (not a.merge_every or step % a.merge_every == 0)):  # --merge-saves: merged_step<N> at every save, for evals while the run goes on
