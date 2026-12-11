@@ -1,0 +1,28 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_p16384/merged_step2000",
+ "name": "pair_p16384_step2000",
+ "set": "pairlogs",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 2121,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6392037,
+ "pair_events": 2287840,
+ "events_per_token": 0.73642,
+ "bits": 19271919.9,
+ "bpb": 0.572126,
+ "bits_per_orig_token": 2.2203,
+ "dict": {
+  "path": "/data20/chandan.singh/models/ilogs-pairs/p16384_a1bg",
+  "sha256": "c9be41d4a9f5c3b7afca32dcacfe5b07e548086c50f32aebacc0eda538c1bfb6",
+  "n": 16384,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": "untied",
+ "seconds": 97,
+ "perset": 0,
+ "rows": null
+}

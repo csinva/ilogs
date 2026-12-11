@@ -464,20 +464,6 @@ def filter_eval(tag, max_share=0.01, max_docs=20, suffix="f"):
     return meta
 
 
-if __name__ == "__main__":
-    # .venv/bin/python -m ilogs.specx.ngram_index <tag> <tokens> [budget_mb]: sample -> eval filter -> counts -> table
-    import sys
-    tag, ntok = sys.argv[1], int(float(sys.argv[2]))
-    mb = float(sys.argv[3]) if len(sys.argv) > 3 else 480.0
-    sfx = sys.argv[4] if len(sys.argv) > 4 else "g"  # g: fingerprints in <= 20 eval docs (f: <= 3, the first build)
-    sample(tag, ntok, seed=1)
-    filter_eval(tag, max_docs=20 if sfx == "g" else 3, suffix=sfx)
-    for m in IX_ORDERS:
-        count_order(tag + sfx, int(m))
-    meta = build(tag + sfx, minc=2, budget_mb=mb, load=0.8, name=f"ix_{tag}{sfx}")
-    print(json.dumps({k: meta[k] for k in ("name", "entries_total", "candidates", "min_total_kept", "disk_mb")}))
-
-
 def subsample(tag, new, tokens, seed=0):
     """corpus_<tag> -> corpus_<new>: a seeded random subset of whole units (keeps the eval filter of <tag>)."""
     f = WORK / f"corpus_{new}.npy"
@@ -496,3 +482,64 @@ def subsample(tag, new, tokens, seed=0):
     meta.pop("per_source", None)
     json.dump(meta, open(WORK / f"corpus_{new}.json", "w"), indent=1)
     return np.load(f, mmap_mode="r")
+
+def pack_corpus(tag, dict_dir, new=None, chunk=50_000_000):
+    """corpus_<tag> -> corpus_<new> (default <tag>p<N>): the token-pair event stream of the same units (ilogs/pairs.py
+    canonical rule with the shared dict at dict_dir/pairs.npy; a pair never spans a unit separator -1). Event ids >= 151936
+    fit the table's 18-bit token field. Chunks end at separators, so the result equals packing each unit alone."""
+    from ilogs import pairs as P
+    pr = np.load(Path(dict_dir) / "pairs.npy").astype(np.int32)
+    new = new or f"{tag}p{len(pr)}"
+    f = WORK / f"corpus_{new}.npy"
+    if f.exists():
+        return np.load(f, mmap_mode="r")
+    corp = np.load(WORK / f"corpus_{tag}.npy", mmap_mode="r")
+    out, a, n = [], 0, len(corp)
+    while a < n:
+        b = min(n, a + chunk)
+        if b < n:
+            b = a + int(np.flatnonzero(np.asarray(corp[a:b]) < 0)[-1]) + 1  # end after the last separator in the window
+        t = np.asarray(corp[a:b]).astype(np.int64)
+        ok = P.packable(t, []) & (t[:-1] >= 0) & (t[1:] >= 0)
+        ev, _ = P.pack(t, ok, pr)
+        out.append(ev.astype(np.int32)); a = b
+    ev = np.concatenate(out)
+    np.save(f, ev)
+    meta = json.load(open(WORK / f"corpus_{tag}.json"))
+    nt, ne = int((np.asarray(corp) >= 0).sum()), int((ev >= 0).sum())
+    meta.update(tag=new, parent=tag, pairs=dict(dict_dir=str(dict_dir), n=int(len(pr)), sha8=P.sha8(pr).hex()), tokens=ne, orig_tokens=nt,
+                events_per_token=round(ne / nt, 4))
+    meta.pop("per_source", None)
+    json.dump(meta, open(WORK / f"corpus_{new}.json", "w"), indent=1)
+    print(f"pack {tag} -> {new}: {nt:,} tokens -> {ne:,} events ({ne / nt:.3f})", flush=True)
+    return ev
+
+
+def build_pairs(tag, dict_dir, mb=480.0):
+    """Index over the pair-event stream (decoder-side asset for pair archives): pack -> counts -> ix_<tag>p<N>, built as
+    __main__ builds ix_a1bg (minc 2, load 0.8)."""
+    ev = pack_corpus(tag, dict_dir)
+    new = f"{tag}p{int(len(np.load(Path(dict_dir) / 'pairs.npy')))}"
+    del ev
+    for m in IX_ORDERS:
+        count_order(new, int(m))
+    return build(new, minc=2, budget_mb=mb, load=0.8, name=f"ix_{new}")
+
+
+if __name__ == "__main__":
+    # .venv/bin/python -m ilogs.specx.ngram_index pairs <tag> <dict_dir>: index over the pair events of corpus_<tag>
+    # .venv/bin/python -m ilogs.specx.ngram_index <tag> <tokens> [budget_mb]: sample -> eval filter -> counts -> table
+    import sys
+    if sys.argv[1] == "pairs":
+        meta = build_pairs(sys.argv[2], sys.argv[3])
+        print(json.dumps({k: meta[k] for k in ("name", "entries_total", "candidates", "min_total_kept", "disk_mb")}))
+        sys.exit(0)
+    tag, ntok = sys.argv[1], int(float(sys.argv[2]))
+    mb = float(sys.argv[3]) if len(sys.argv) > 3 else 480.0
+    sfx = sys.argv[4] if len(sys.argv) > 4 else "g"  # g: fingerprints in <= 20 eval docs (f: <= 3, the first build)
+    sample(tag, ntok, seed=1)
+    filter_eval(tag, max_docs=20 if sfx == "g" else 3, suffix=sfx)
+    for m in IX_ORDERS:
+        count_order(tag + sfx, int(m))
+    meta = build(tag + sfx, minc=2, budget_mb=mb, load=0.8, name=f"ix_{tag}{sfx}")
+    print(json.dumps({k: meta[k] for k in ("name", "entries_total", "candidates", "min_total_kept", "disk_mb")}))

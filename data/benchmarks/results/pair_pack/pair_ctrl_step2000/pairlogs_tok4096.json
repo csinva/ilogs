@@ -1,0 +1,28 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_ctrl/merged_step2000",
+ "name": "pair_ctrl_step2000",
+ "set": "pairlogs",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 2121,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 8679877,
+ "pair_events": 0,
+ "events_per_token": 1.0,
+ "bits": 18076805.4,
+ "bpb": 0.536647,
+ "bits_per_orig_token": 2.08261,
+ "dict": {
+  "path": null,
+  "sha256": null,
+  "n": 0,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": null,
+ "seconds": 106,
+ "perset": 0,
+ "rows": null
+}
