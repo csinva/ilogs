@@ -355,6 +355,15 @@ def zip_side(coder, opt, res, mk, counts_res):
     pairs, mode = resolve(opt, coder.eng, R, ok)
     pairs = np.asarray(pairs, dtype=np.int32)
     ev, pick = pack(R, ok, pairs)
+    thin = float(os.environ.get("ILOGS_PAIRS_MIN_PER_M") or opt.get("min_per_m", 0) or 0)  # zip-side only: pairs used fewer than thin per 1M residual tokens are not packed
+    n_drop = 0
+    if thin > 0 and len(pairs):  # (ranks kept, so the record, the rows and the decoder are unchanged; fewer head columns present)
+        use = np.bincount(ev[ev >= BASE] - BASE, minlength=len(pairs))
+        weak = (use > 0) & (use < thin * len(R) / 1e6)
+        n_drop = int(weak.sum())
+        if n_drop:
+            sub = pairs.copy(); sub[weak] = -2  # never matches a token
+            ev, pick = pack(R, ok, sub)
     cp = np.concatenate([[0], np.cumsum(pick)])
     eoffs = offs - cp[offs]
     evs = [ev[eoffs[k]:eoffs[k + 1]] for k in range(len(res))]
@@ -373,7 +382,7 @@ def zip_side(coder, opt, res, mk, counts_res):
     rec = encode_record(mode, seg, rule, pairs, mkp)
     stats = dict(pair_n=len(pairs), pair_mode="shared" if mode == 1 else "archive", pair_seg=seg, pair_rule=rule,
                  events=int(len(ev)), pairs_packed=int(pick.sum()), events_saved_pct=round(100 * pick.sum() / max(len(R), 1), 2),
-                 pair_rec_bytes=len(rec), pair_mk_bytes=len(rec) - 3 - (9 if mode == 1 else 0))
+                 pairs_present=int(len(np.unique(ev[ev >= BASE]))), pairs_thinned=n_drop, pair_rec_bytes=len(rec), pair_mk_bytes=len(rec) - 3 - (9 if mode == 1 else 0))
     return evs, emk, ecuts, pairs, rule, rec, stats
 
 

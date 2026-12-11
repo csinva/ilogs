@@ -4,7 +4,8 @@ Submit (one slurm job, one GPU; arms run in ABAB... order, REPS rounds, every se
   .venv/bin/python data/benchmarks/ab.py submit NAME --version ilogs-gpu-v17.4q-s4k \
       --arm base: --arm s2k:GB_SEGMENT=2048 --arm idx0:ILOGS_NGRAM_INDEX=0 [--sets rate_pairlogs,rate_enwik8] [--mb 64]
       [--reps 2] [--arm-spec 64/192/mk/g0] [--time 2:30:00]
-  Every arm gets GB_VERSION, GB_SEGMENT=4096 (unless set) and GB_TAG=<arm name>; extra env after the colon, comma separated.
+  Every arm gets GB_VERSION, GB_SEGMENT=4096 (unless set) and GB_TAG=<arm name>; extra env after the colon, comma separated
+  (SPEC=48/128/mk sets that arm's gb_archive_bench spec instead of --arm-spec).
   The job runs from a frozen snapshot of the code taken at submit time (ilogs/ and data/benchmarks/*.py copied to
   /data20/chandan.singh/runs/ab_snap/NAME_TIME; results, data and .venv symlinked), so edits made while it waits or runs
   cannot mix builds. The snapshot's git HEAD and dirty files are logged. --no-snap runs from the live checkout.
@@ -43,9 +44,9 @@ def submit(a):
     lines = ["set -x", f"cd {run}", f"echo snapshot {run}; cat SNAPSHOT 2>/dev/null"]
     for s in a.sets.split(","):
         for _ in range(a.reps):
-            for kv in arms:
-                env = " ".join(f"{k}={shlex.quote(v)}" for k, v in kv.items())
-                lines.append(f"{env} {ROOT}/.venv/bin/python data/benchmarks/gb_archive_bench.py {s} {a.mb} {a.arm_spec} --no-base")
+            for kv in arms:  # SPEC=... in an arm overrides --arm-spec (e.g. other copy thresholds)
+                env = " ".join(f"{k}={shlex.quote(v)}" for k, v in kv.items() if k != "SPEC")
+                lines.append(f"{env} {ROOT}/.venv/bin/python data/benchmarks/gb_archive_bench.py {s} {a.mb} {kv.get('SPEC', a.arm_spec)} --no-base")
     cmd = ["sbatch", "--parsable", "-J", f"il01b-{a.name}", "--time", a.time, *SLURM.split(), "--wrap", "\n".join(lines)]
     jid = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     print(jid)

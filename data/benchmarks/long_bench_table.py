@@ -189,7 +189,8 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v175gb", "ilogs-gpu-v17.5", "v17.5: v17.4q with locals at 64/128 and global 3 at 1,024 (v26s10, healed)", "#e8590c", ["ilogs-gpu-v17.5-s4k"]),
          ("v175fgb", "ilogs-gpu-v17.5f", "v17.5f: v17.5 + typed-field side streams and copies 48/128", "#c92a2a", ["ilogs-gpu-v17.5f-s4k"]),
          ("v174pgb", "ilogs-gpu-v17.4p", "v17.4p: v17.4 + token pairs (shared 4,096, trained rows)", "#1971c2", ["ilogs-gpu-v17.4p-s4k"]),
-         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"])]
+         ("v176gb", "ilogs-gpu-v17.6", "v17.6: v17.5f + token pairs (v26s10 pair model)", "#e8590c", ["ilogs-gpu-v17.6-s4k"]),
+         ("v18gb", "ilogs-gpu-v18", "v18: the current best (v17.6) over segment lengths 2K-32K", "#d6336c", ["ilogs-gpu-v18"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -1196,6 +1197,14 @@ def gb_points(V15):
                       and r["arm"].startswith(_varm(ver)) and _rate(r)), None)
             rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
+            if rate and not e and (sg or 0) > 4096:  # long segments: a 64-100 MB run never fills every slot (v18: 2,007 slots)
+                r4 = next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == 4096
+                           and x["arm"] == rate["arm"] and gb_steady(x)), None)
+                if r4:  # the per-step steady rate of the same version at 4K; the drain (once per GB) from this segment length's own
+                    # run, where every segment starts at once and the decode is one segment's tail (an upper bound on the drain)
+                    u = rate["unzip_stats"]
+                    syn = dict(r4, stats=rate["stats"], unzip_stats=dict(r4["unzip_stats"], drain_s=u.get("drain_s") or u["unzip_gpu_s"]))
+                    e = gb_estimate(a, syn)
             if not e:
                 continue
             # the bitmap and the gains header (about 60 KB) are paid once per archive: charge them once per GB, not once per part
@@ -1205,7 +1214,7 @@ def gb_points(V15):
             # Table 1's scale (geometric mean over files, as the v15.4 stars): times v15.4's star / its own raw archive ratio here
             ref = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == "ilogs-gpu-v15.4"
                         and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == seg), None)
-            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)
+            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)  # (none above 8K: those points stay on their own archive scale)
             if ref and st4:
                 m4 = (ref.get("stats") or {}).get("mask_bytes") or 0
                 ra *= st4[0] / (ref["bytes"] / (ref["bytes"] / ref["ratio"] - m4 * (1 - ref["bytes"] / 1e9)))
@@ -1223,25 +1232,30 @@ def html_esc(t):
     return str(t).replace("&", "&amp;").replace("<", "&lt;")
 
 
+MACH = Path("data/benchmarks/results/mac/mac_per_gb_h100eval.json")  # Mac decodes of the H100 bench sets (copy of xplat/results)
 MACGB = Path("data/benchmarks/results/mac/mac_per_gb_runs.json")  # measured per-GB Mac runs (copy of xplat/results/mac_per_gb_*.json)
 
 
 def fig_mac_gb():
-    """Fig. 2b from measured per-GB Mac runs: hours per GB = residual tokens per byte x 1e9 / steady rate + fixed costs once."""
-    D = json.load(open(MACGB))
-    C3 = {"ilogs-gpu-v14.1": "#257de0", "ilogs-gpu-v15.3": "#f47230", "ilogs-gpu-v15-l14": "#ee7fac", "ilogs-gpu-v15.4": "#f47230"}
+    """Fig. 2b: the Mac (Apple M5 Max, Metal) decoding the H100's own 64 MB archives of Fig. 2a's sets (rate_pairlogs, rate_enwik8;
+    xplat/results/mac_per_gb_h100eval.json): one star per version, ratio and hours per GB weighted as Fig. 2a (enwik8 1/4, PairLogs 3/4)."""
+    by = {}
+    for r in json.load(open(MACH))["runs"]:
+        if r.get("hours_per_gb") and (r.get("exact") or r.get("exact_but_old_tokenizer")):
+            by.setdefault(r["version"], {})["enwik8" if "enwik8" in r["set"] else "pairlogs"] = r
     pts = []
-    for r in D["runs"]:
-        if not r["version"].startswith("ilogs-"):  # same-session references (v17w) stay in the JSON only
+    for v, d in by.items():
+        if len(d) < 2:
             continue
-        if not r.get("hours_per_gb") or not r.get("exact"):
-            continue
-        arc = r["container"].startswith("gb")
-        name = r["version"].replace("ilogs-gpu-", "") + (" GB archive" if arc else " per input") + (f", {r['segments']:,}-token segments" if r.get("segments") else "")
-        tip = (f"{r['version']} {'GB archive' if arc else 'per-input containers'}: ratio {r['ratio']:.2f}, Mac unzip {r['hours_per_gb']:.1f} h per GB "
-               f"({r['steady_tok_s']:,.0f} tokens/s steady, {r.get('slots')} slots, draft depth {r.get('spec')}; measured on 64 MB, exact)")
-        pts.append(dict(label=f"{name}, {r['hours_per_gb']:.1f} h", x=r["hours_per_gb"] * 3600, y=r["ratio"], color=C3.get(r["version"], "#666"), tip=tip,
-                        marker="star" if arc else None))
+        e, p_ = d["enwik8"], d["pairlogs"]
+        ratio = math.exp(0.25 * math.log(e["ratio"]) + 0.75 * math.log(p_["ratio"]))
+        h = 0.25 * e["hours_per_gb"] + 0.75 * p_["hours_per_gb"]
+        nm = v.split(" (")[0].replace("ilogs-gpu-", "")
+        tip = (f"{v}: ratio {ratio:.2f} (enwik8 {e['ratio']:.2f}, PairLogs {p_['ratio']:.2f}; raw 64 MB archives), Mac unzip {h:.1f} h per GB "
+               f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; "
+               + ("exact except 0232.txt, decoded with the old tokenizer; rerun pending)" if any(not x.get("exact") for x in d.values()) else "exact)")
+               + ("; zipped without gains tuning, rezip pending" if any(x.get("gains") is False for x in d.values()) else ""))
+        pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star"))
     if not pts:
         return ""
     # label only the Pareto front (no other exact point both faster and higher in ratio); the rest are hover-only
@@ -1250,20 +1264,21 @@ def fig_mac_gb():
             p["label"] = None
     panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
     return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
-            'Metal integer decoder of report 03) decoding the H100&rsquo;s archives bit for bit; dots: per-input containers, stars: GB '
-            'archives. Zip stays on the H100 (<a href="#fig-2a">Fig. 2a</a>). Mac times are &plusmn;10%: the laptop drifts 10-15% over hours (a '
-            '25K-step rerun reversed the GB vs per-input gap), so differences under ~10% between these points are not significant; '
-            'later Mac comparisons use interleaved ABBA runs. Labelled: points that no other point beats on both axes (hover the rest).</figcaption><div class=sub>Measured on the first 1 MB of '
-            'each of 64 AgentTrove agent traces (64 MB; not Table 1&rsquo;s text, and it compresses better than PairLogs, so these per-GB times are lower than they would be on Fig. 2a&rsquo;s text; a redo on the H100&rsquo;s 64 MB PairLogs and enwik8 sets is under way). From 2026-12-11 the Mac is an exactness check of each new Pareto-optimal version, not tuned for speed. Time per GB = residual tokens per input byte &times; '
-            '10<sup>9</sup> / the steady decode rate (every slot busy) + one drain, model load, self-check and first step + expand, '
-            'detokenize and check scaled per byte (xplat/mac_per_gb.py; data/benchmarks/results/mac/mac_per_gb_runs.json). '
-            'Ratio: the archive&rsquo;s. Hover a point for its rate.</div>' + panel + "</figure>\n")
+            'Metal integer decoder of report 03) decoding the H100&rsquo;s GB archives bit for bit, on the same sets and weights as '
+            '<a href="#fig-2a">Fig. 2a</a> (one star per version, enwik8 1/4 and PairLogs 3/4). Zip stays on the H100 (Fig. 2a). Mac times '
+            'are &plusmn;10% (the laptop drifts over hours). Labelled: points that no other point beats on both axes (hover the rest).</figcaption>'
+            '<div class=sub>The Mac decodes the H100&rsquo;s own 64 MB archives of rate_pairlogs and rate_enwik8 (one per set and version; every '
+            'file&rsquo;s sha256 equal to the original, except four older versions run before a tokenizer fix whose one failing file is being rerun, marked in their tooltips); ratio: the raw 64 MB archives&rsquo;, geometric mean with the weights above, so not on '
+            'Table 1&rsquo;s scale; time per GB = residual tokens per input byte &times; 10<sup>9</sup> / the steady decode rate (every slot '
+            'busy) + one drain, model load, self-check and first step + expand, detokenize and check scaled per byte (xplat/mac_per_gb.py; '
+            'data/benchmarks/results/mac/mac_per_gb_h100eval.json, copied from xplat/results). Since 2026-12-11 the Mac is an exactness check of '
+            'each new Pareto-optimal version, not tuned for speed. Hover a point for both sets.</div>' + panel + "</figure>\n")
 
 
 def fig_mac():
     """Fig. 2b: ratio against unzip time per GB on the Mac (Apple M5 Max, Metal). Measured per-GB runs (MACGB) when present,
     else the older per-file estimates (MACRES)."""
-    if MACGB.exists() and json.load(open(MACGB)).get("runs"):
+    if MACH.exists():  # Fig. 2a's sets (the older AgentTrove runs, MACGB, stay in the JSON only)
         return fig_mac_gb()
     if not MACRES.exists():
         return ""
