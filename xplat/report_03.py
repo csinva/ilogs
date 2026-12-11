@@ -1138,6 +1138,15 @@ and copies equal the H100's, but the Mac's <code>tokenizer.json</code> lacks Qwe
 <code>tokenizers</code> decode drops them where the H100's HF tokenizer keeps them. The Mac now loads the HF backend tokenizer
 (all 151,669 ids decode as on the H100) and <code>iv2_unzip.py</code> refuses a tokenizer under which any id decodes to empty
 text.</p>
+<p>Two archive features of main are ported to the Mac decoder and pass the same check. Typed-field side streams
+(ilogs-gpu-v17.5f-s4k, GB header flag 128): the Mac imports main's <code>gb_fields.restore</code> and puts the fields back after
+detokenization and before unhoist; exact on both sets (ratios 14.445 / 8.471; Mac 3.7 / 5.2 h/GB). Token pairs
+(ilogs-gpu-v17.4p-s4k, flag 64; 4,096 pairs with trained input and head rows): ids up to 151,936 + 4,096 with the pair rows in the
+embedding and the packed head, splice markers counted in events, events expanded to tokens before the copies are spliced in; the
+int file's test vector is exact on the Linux CPU (including its 8,192-token row) and on Metal (MPS prefill, rows mode in three kernel
+settings), and both sets decode exactly (ratios 14.451 / 8.197; Mac 3.9 / 4.9 h/GB). These v17.4p archives were zipped without
+per-archive gains, because main's gain tuner fails on pair models (a bug owned by the finetune session); gains are verified on the
+other versions.</p>
 """
 
 def v141_html():

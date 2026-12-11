@@ -22,6 +22,7 @@ ap.add_argument("--k4", action="store_true")
 ap.add_argument("--files", nargs="*", default=None, help="inputs: these files cut to --kb KB (minify_exact when the version minifies) instead of --set")
 ap.add_argument("--kb", type=int, default=1000, help="cut each file to KB kilobytes; 0 = whole files")
 ap.add_argument("--archive-config", action="store_true", help="the version's archive dict (vmask thresholds, marker, gains, m_far / m_near), as the H100 bench")
+ap.add_argument("--no-gains", action="store_true", help="drop the archive config's per-archive gains (main's gain tuning fails on pair models, 2026-12-11)")
 ap.add_argument("--segment", type=int, default=None, help="override the version's segment length (tokens), e.g. 16384")
 a = ap.parse_args()
 from ilogs import versions, gb_archive
@@ -43,6 +44,8 @@ nb = sum(len(t.encode()) for t in x)
 ACFG = dict(V["archive"]) if a.archive_config else dict(vmask=not a.no_vmask, marker=a.marker)
 if a.archive_config:
     a.marker = ACFG.get("marker")
+    if a.no_gains:
+        ACFG.pop("gains", None)
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 torch.cuda.synchronize(); t = time.time(); blob = gb_archive.compress_archive(c, x, **ACFG); torch.cuda.synchronize(); tz = time.time() - t
 st = {k: v for k, v in c.archive_stats.items() if not isinstance(v, (dict, list))}
