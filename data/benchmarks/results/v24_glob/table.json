@@ -370,6 +370,35 @@
    "bits_pct_syslog": 3.982,
    "bits_per_pct_bytes": 0.1124,
    "frontier": true
+  },
+  {
+   "cell": "v25k4_s2500",
+   "windows": [
+    128,
+    256,
+    128,
+    2048,
+    128,
+    256,
+    128,
+    256,
+    256,
+    128,
+    2048,
+    256,
+    256,
+    128
+   ],
+   "k4_globals": true,
+   "P": 5317,
+   "P_saved_pct": 0.0,
+   "kv_bytes_saved_pct": 12.64,
+   "glob_kv_bytes_saved_pct": 21.9,
+   "bits_pct": 0.012,
+   "bits_pct_agent": -0.03,
+   "bits_pct_syslog": 0.054,
+   "bits_per_pct_bytes": 0.0009,
+   "frontier": true
   }
  ]
 }
