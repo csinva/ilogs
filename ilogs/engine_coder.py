@@ -613,7 +613,11 @@ class EngineCoder(vc.VllmCoder):
         if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: add the decoded events and write the sampled steps (ilogs/sel_log.py)
             from . import sel_log; sel_log.finish(self, g)
         g.check()
-        logged = g.logged()
+        if getattr(self, "_np_log", False):  # GB archive, ILOGS_UNZIP_NP: int64 array views, no per-token Python ints
+            tk, o_, c_ = g.tok.cpu().numpy(), g.off.cpu().numpy(), g.count.cpu().numpy()
+            logged = [tk[a:a + n] for a, n in zip(o_, c_)]
+        else:
+            logged = g.logged()
         for j, (i, *_rest) in enumerate(jobs):
             out.setdefault(i, []).append(logged[j])
         self._graphs.clear()
