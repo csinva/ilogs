@@ -108,6 +108,13 @@ OpenCode, Claude Code and Codex weighted 1/4): <b>11.97, 22 min zip, 41 min unzi
 slots (KV 45 GB), packed vocabulary (only the archive&rsquo;s ids in the head and CDF), per-archive norm gains, speculation gating
 (gate_k 1.0, depth 7) with GPU and CPU drafts. Since the Table 1d run the <b>fused gated step</b> (Table 0b row 9, +3.6 to +4.0%
 steady unzip) is the default, so v17.4-s4k is now about 39-40 min; its per-type numbers are re-measured with v17.4q below.</li>
+<li><b>New fastest (2026-12-11 02:00 ET): v17.5f-s4k</b> = v26s10 (healed mix_s10 windows, +2.31% bits vs v24w) + packed vocabulary + corpus
+index + typed-field side streams + copies 48/128. Fig. 2a: 11.86, <b>20.5 min zip, 34.5 min unzip</b> per GB (8.1x vs v16.3). Table 1d:
+11.46, 21.4 min, 36.2 min (enwik8 41.5, OpenCode 31.8, Claude Code 35.2, Codex 36.3 min unzip). Same-job A/Bs: v17.5 vs v17.4q steady unzip
++12.0% at -2.0% ratio (job 2673243); v17.5f vs v17.5 (job 2673340): PairLogs unzip 133 to 116 s, zip 76 to 63 s, ratio +0.7%; enwik8 equal,
+ratio +0.1%; held-out syslog unzip 79 to 38 s, zip 46 to 23 s, ratio +10.1%. All runs exact. Caveats: in Table 1d OpenCode&rsquo;s per-file
+ratio falls 7.3% and Codex&rsquo;s 4.5% (their own archives: -1.4% and about equal), partly how the side streams are split over files; gains
+tuning is 8-27% slower with v26s10&rsquo;s 64-token windows (float attention path), to fix.</li>
 <li><b>New fastest on Fig. 2a: v17.4q-s4k</b> = v17.4-s4k + the corpus n-gram index (row 8; same archives) with the fused
 step: 12.14, 21.6 min zip, <b>0.66 h (39.8 min) unzip</b> per GB, 7.0x vs v16.3 (jobs 2672790-91, all 12 round trips exact; 64 MB
 steady unzip 131.6K PairLogs and 102.6K enwik8 tokens/s, +6.6% and +6.4% over the unfused v17.4 run). On Table 1d it ties v17.4-s4k
@@ -147,6 +154,8 @@ notes under the Fig. 1 caption).</li>
 <tr><td>v17.3-s4k</td><td>v23w_256 (healed, every windowed layer at 256) + packed vocabulary, KV 50 GB</td><td>4K</td><td>12.23</td><td>22.2 min</td><td>0.78 h</td><td>6.0x</td></tr>
 <tr><td>v17.4-s4k</td><td>v24w (healed; six windows at 128, globals at 2,048, rest 256) + packed vocabulary, KV 45 GB</td><td>4K</td><td>12.14</td><td>21.8 min</td><td>0.69 h</td><td>6.7x</td></tr>
 <tr><td>v17.4q-s4k</td><td>v17.4-s4k + corpus n-gram index (480 MB, not in the archive), fused gated step</td><td>4K</td><td>12.14</td><td>21.6 min</td><td>0.66 h</td><td>7.0x</td></tr>
+<tr><td>v17.5-s4k</td><td>v26s10 (healed mix_s10: locals 64 / 128, globals 1,024 and 2,048; K8) + packed + index, KV 35 GB</td><td>4K</td><td>11.94</td><td>22.3 min</td><td>0.62 h</td><td>7.5x</td></tr>
+<tr><td>v17.5f-s4k</td><td>v17.5-s4k + typed-field side streams (timestamps, hex, API ids) + copies 48 / 128</td><td>4K</td><td>11.86</td><td>20.5 min</td><td>0.58 h</td><td>8.1x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v17.3-s4k, 4K, 1,614 slots, profile job 2672354,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v17.3-s4k_rate_pairlogs_64-192-mk-g0.json</code>): attention 39.1%
