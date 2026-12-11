@@ -84,9 +84,22 @@ def requant(acc, rs, rs0, mq, sh, out=None):
 
 
 @triton.jit
-def _igemm_rq(A, W, RS, RS0, MQ, SH, Y, M, N, K, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+def _rq_c(acc, mq, sh):
+    """The requant epilogue at rowscale 1 / 0 (static sites): (acc m + half) >> sh, or << -sh; m, sh [1, BN] (column) vectors,
+    so the shift and the rounding half are per column, not per element. int64 (acc * m < 2^56 for int32 acc, 24-bit m)."""
+    r = tl.maximum(sh, 0)
+    lft = tl.maximum(-sh, 0)
+    half = tl.where(r > 0, tl.full(r.shape, 1, tl.int64) << tl.maximum(r - 1, 0), 0)
+    return ((acc.to(tl.int64) * mq + half) >> r) << lft
+
+
+@triton.jit
+def _igemm_rq(A, W, RS, RS0, MQ, SH, Y, M, N, K, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr,
+              RS1: tl.constexpr = 0):
     """Y[M, N] int32 = requant(A[M, K] @ W[N, K]^T): the int8 GEMM with the (rs, m, sh) epilogue of _requant fused (no int32
-    accumulator in memory). Same integers as igemm + requant (exact int32 accumulation in any order)."""
+    accumulator in memory). Same integers as igemm + requant (exact int32 accumulation in any order).
+    RS1 (ILOGS_GEMM_EPI, report 01b Table 0b row 12): the rows' (rs, rs0) are all (1, 0) (static sites), so the epilogue
+    reads no row scales and its shift is per column (_rq_c): the same integers, about a third of the int64 work."""
     pm, pn = tl.program_id(0), tl.program_id(1)
     rm = pm * BM + tl.arange(0, BM)
     rn = pn * BN + tl.arange(0, BN)
@@ -97,10 +110,14 @@ def _igemm_rq(A, W, RS, RS0, MQ, SH, Y, M, N, K, sa_m, sw_n, BM: tl.constexpr, B
         a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
         w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
         acc = tl.dot(a, tl.trans(w), acc, out_dtype=tl.int32)
-    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
-    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
     mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
     sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+    if RS1:
+        tl.store(Y + rm[:, None] * N + rn[None, :], _rq_c(acc, mq[None, :], sh[None, :]).to(Y.dtype.element_ty),
+                 mask=(rm[:, None] < M) & (rn[None, :] < N))
+        return
+    rs = tl.load(RS + rm, mask=rm < M, other=0).to(tl.int64)
+    rs0 = tl.load(RS0 + rm, mask=rm < M, other=0).to(tl.int64)
     p = acc.to(tl.int64) * rs[:, None] * mq[None, :]
     s = sh[None, :] - rs0[:, None]
     r = tl.maximum(s, 0)
@@ -112,11 +129,13 @@ def _igemm_rq(A, W, RS, RS0, MQ, SH, Y, M, N, K, sa_m, sw_n, BM: tl.constexpr, B
     tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
 
 
-def igemm_rq(a, w, rs, rs0, mq, sh, cfg=(64, 64, 128), out=None, dtype=torch.int32):
+def igemm_rq(a, w, rs, rs0, mq, sh, cfg=(64, 64, 128), out=None, dtype=torch.int32, rs1=False):
+    """cfg (BM, BN, BK) or (BM, BN, BK, warps, stages); rs1: every row's (rs, rs0) is (1, 0) (static site; _igemm_rq RS1)."""
     M, K = a.shape
     N = w.shape[0]
-    BM, BN, BK = cfg
+    BM, BN, BK = cfg[:3]
+    nw, ns = cfg[3:] if len(cfg) > 3 else (4 if BM * BN <= 64 * 128 else 8, 4)
     y = torch.empty(M, N, dtype=dtype, device=a.device) if out is None else out
     _igemm_rq[(triton.cdiv(M, BM), triton.cdiv(N, BN))](a, w, rs, rs0, mq, sh, y, M, N, K, a.stride(0), w.stride(0), BM=BM, BN=BN,
-                                                        BK=BK, num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=4)
+                                                        BK=BK, RS1=int(bool(rs1)), num_warps=nw, num_stages=ns)
     return y
