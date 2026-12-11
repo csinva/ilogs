@@ -1,0 +1,83 @@
+{
+ "set": "rate_enwik8",
+ "events": 16023286,
+ "steps": 11377514.625,
+ "counter_linestart": {
+  "ev_pct": 0.003,
+  "steps_pct": 0.001,
+  "bits_pct": 0.0,
+  "tok_pct": 0.004,
+  "copied_tok_pct_of_fam": 5.5
+ },
+ "counter_other": {
+  "ev_pct": 0.144,
+  "steps_pct": 0.081,
+  "bits_pct": 0.035,
+  "tok_pct": 0.264,
+  "copied_tok_pct_of_fam": 2.1
+ },
+ "dict_8_4": {
+  "ev_pct": 8.117,
+  "steps_pct": 5.994,
+  "bits_pct": 5.509,
+  "tok_pct": 7.599,
+  "copied_tok_pct_of_fam": 5.0,
+  "first": {
+   "ev_pct": 2.013,
+   "steps_pct": 2.232,
+   "bits_pct": 2.767,
+   "tok_pct": 1.85,
+   "copied_tok_pct_of_fam": 3.8
+  },
+  "words": 47086,
+  "dict_bytes": 487303
+ },
+ "dict_12_4": {
+  "ev_pct": 1.99,
+  "steps_pct": 1.394,
+  "bits_pct": 1.256,
+  "tok_pct": 1.984,
+  "copied_tok_pct_of_fam": 9.9,
+  "first": {
+   "ev_pct": 0.348,
+   "steps_pct": 0.345,
+   "bits_pct": 0.414,
+   "tok_pct": 0.321,
+   "copied_tok_pct_of_fam": 4.7
+  },
+  "words": 10370,
+  "dict_bytes": 149934
+ },
+ "dict_16_8": {
+  "ev_pct": 0.402,
+  "steps_pct": 0.274,
+  "bits_pct": 0.256,
+  "tok_pct": 0.5,
+  "copied_tok_pct_of_fam": 27.0,
+  "first": {
+   "ev_pct": 0.065,
+   "steps_pct": 0.039,
+   "bits_pct": 0.033,
+   "tok_pct": 0.066,
+   "copied_tok_pct_of_fam": 13.8
+  },
+  "words": 739,
+  "dict_bytes": 15727
+ },
+ "dict_24_8": {
+  "ev_pct": 0.124,
+  "steps_pct": 0.089,
+  "bits_pct": 0.099,
+  "tok_pct": 0.169,
+  "copied_tok_pct_of_fam": 32.4,
+  "first": {
+   "ev_pct": 0.011,
+   "steps_pct": 0.006,
+   "bits_pct": 0.004,
+   "tok_pct": 0.014,
+   "copied_tok_pct_of_fam": 29.7
+  },
+  "words": 131,
+  "dict_bytes": 5013
+ }
+}
