@@ -26,6 +26,11 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
    int32 [n] (the input row: x0 as below with these) and pair.out.w / pair.out.m (the head row). The coded distribution is
    the V tokens followed by the n pairs: logits [rows, V + n], column V + r = id base + r; the CDF, its row max, sums and
    floor run over these V + n columns (bounds of id base + r = those of column V + r). Without meta["pairs"] nothing changes.
+   Rule "c1" (meta["pair_rule"] = {rule "c1", s1, t1, S2, T2}; a compositional model, train.py --pair-compose): no pair.in /
+   pair.out tensors; the int file holds pair.c1.F1 / G1 int8 [r, 2 * 1024] and F2 / G2 int8 [1024, r], and the rows of any
+   dictionary (meta["pairs"] names one, e.g. an archive's top pairs) are computed at load by ilogs/finetune/pairs.c1_rows from the
+   constituents' head rows u = head.w * head.m: input rows x (x0 units, clamped to +-(2^31 - 1) as every engine embedding
+   row) and head rows w int8 / m.
 
 2. Tied int8 embedding. head.w int8 [rows, 1024] and head.m int32 [rows] (1 <= m <= 63): the embedding row of token t is
    head.w[t] * head.m[t] * 2^E with E = meta["emb_log2step"]. There is no separate embedding tensor:
@@ -212,10 +217,23 @@ class IntV3(IntV2):
                                         n2=[int(v) for v in f.get_tensor(p + "n2")], sa=int(f.get_tensor(p + "sa")[0]), sd=int(f.get_tensor(p + "sd")[0])))
         self.pairs = self.meta.get("pairs")  # token pairs (1b): separate input / output rows
         if self.pairs:
-            with safe_open(path, "pt") as f:
-                self.pin_w, self.pin_m = f.get_tensor("pair.in.w").to(dev), f.get_tensor("pair.in.m").to(dev).to(I64)
-                self.pout_w, self.pout_m = f.get_tensor("pair.out.w").to(dev), f.get_tensor("pair.out.m").to(dev).to(I64)
             self.pbase, self.NP = int(self.pairs["base"]), int(self.pairs["n"])
+            self.pin_x = None
+            if (self.meta.get("pair_rule") or {}).get("rule") == "c1":  # 1b rule c1: rows composed from the constituents
+                from ilogs.finetune.pairs import c1_rows
+                pr = self.meta["pair_rule"]
+                with safe_open(path, "pt") as f:
+                    cw = {k: f.get_tensor(f"pair.c1.{k}").to(dev).to(I64) for k in ("F1", "F2", "G1", "G2")}
+                cw.update(s1=int(pr["s1"]), t1=int(pr["t1"]))
+                pp = torch.as_tensor(np.load(Path(self.pairs["dict_path"]) / "pairs.npy").astype(np.int64)[:self.NP], device=dev)
+                u = lambda t: self.head_w[t].to(I64) * self.head_m[t][:, None]  # noqa: E731
+                x, self.pout_w, self.pout_m = c1_rows(cw, u(pp[:, 0]), u(pp[:, 1]), FRES + self.E)
+                self.pin_x_sat = int((x.abs() > 2147483647).sum())
+                self.pin_x = x.clamp(-2147483647, 2147483647)
+            else:
+                with safe_open(path, "pt") as f:
+                    self.pin_w, self.pin_m = f.get_tensor("pair.in.w").to(dev), f.get_tensor("pair.in.m").to(dev).to(I64)
+                    self.pout_w, self.pout_m = f.get_tensor("pair.out.w").to(dev), f.get_tensor("pair.out.m").to(dev).to(I64)
         self.dblock = int(self.meta.get("d_block") or 0)
         self.dexp_max, self.dexp0, self.dsat, self.dn = 0, None, 0, 0  # d_block: the largest block exponent seen; layer 0's exponents of the last forward; values saturated / seen
         w = self.meta.get("window") or None
@@ -325,6 +343,9 @@ class IntV3(IntV2):
         if getattr(self, "pairs", None):  # 1b: ids >= base take the pair input rows
             isp = t >= self.pbase
             tt, tp = torch.where(isp, 0, t), (t - self.pbase).clamp(min=0)
+            if self.pin_x is not None:  # rule c1: input rows already in x0 units
+                x = self.head_w[tt].to(I64) * self.head_m[tt][..., None]
+                return torch.where(isp[..., None], self.pin_x[tp], requant(x, torch.tensor(-(FRES + self.E), device=self.dev)))
             w = torch.where(isp[..., None], self.pin_w[tp].to(I64), self.head_w[tt].to(I64))
             m = torch.where(isp, self.pin_m[tp], self.head_m[tt])
             return requant(w * m[..., None], torch.tensor(-(FRES + self.E), device=self.dev))
@@ -498,6 +519,17 @@ def build(a):
         hw, _, hm, E = Q.embed_rows(sd[k0].float(), "m63")
         hm, how = hm.reshape(-1), "rounded by the builder (qwen3.embed_rows m63): the checkpoint was not trained on this grid"
     assert int(hm.min()) >= 1 and int(hm.max()) <= 63 and FRES + E >= -8
+    cc = cfg.get("ilogs_pair_compose")  # 1b rule c1: composer weights + a dictionary (--pair-dict) instead of pair rows
+    if cc:
+        assert a.pair_dict, "a compositional model needs --pair-dict (the dictionary the int file names)"
+        cw = torch.load(src / cc.get("int_weights", "composer_c1.pt"))
+        for k in ("F1", "F2", "G1", "G2"):
+            assert int(cw[k].abs().max()) <= 127
+            out[f"pair.c1.{k}"] = cw[k].to(torch.int8)
+        dnp = np.load(Path(a.pair_dict) / "pairs.npy")
+        pc_c1 = dict(base=151936, n=int(a.pair_n or len(dnp)), dict_path=str(a.pair_dict),
+                     dict_sha256=file_sha256(Path(a.pair_dict) / "pairs.npy"), rule="c1")
+        pr_c1 = dict(rule="c1", s1=int(cw["s1"]), t1=int(cw["t1"]), S2=int(cw["S2"]), T2=int(cw["T2"]), r=int(cc["r"]))
     pc = cfg.get("ilogs_pairs")  # token pairs (1b): rows base .. base + n - 1 of the checkpoint's head; input rows in ilogs.pair_in.weight
     if pc:
         pb, pn = int(pc.get("base", 151936)), int(pc["n"])
@@ -538,6 +570,7 @@ def build(a):
                 **(dict(input_rows=sorted(a.input_rows)) if a.input_rows else {}),
                 **(dict(pairs=dict(base=pb, n=pn, dict_path=pc.get("path"), dict_sha256=pc.get("sha256"), init=pc.get("init"), tied=pc.get("tied"),
                                    rule=pc.get("rule"))) if pc else {}),
+                **(dict(pairs=pc_c1, pair_rule=pr_c1) if cc else {}),
                 **(dict(k4_layers=[int(i) for i in cfg["ilogs_k4_layers"]]) if cfg.get("ilogs_k4_layers") else {}),  # K4 key layers (qwen3.set_k4_layers; k4_layer_list reads it)
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
@@ -742,6 +775,8 @@ def main():
     b.add_argument("--input-rows", type=int, nargs="*", default=[], help="row ids >= --vocab whose embedding is kept (input-only tokens, e.g. the "
                    "splice marker 151669): usable as input ids, outside the coded distribution like the padding; meta input_rows")
     b.add_argument("--note", default=None)
+    b.add_argument("--pair-dict", default=None, help="compositional model (rule c1): dictionary dir (pairs.npy) the int file names")
+    b.add_argument("--pair-n", type=int, default=0)
     v = sub.add_parser("vector"); v.add_argument("--model", required=True); v.add_argument("--out", required=True)
     v.add_argument("--devices", nargs="+", default=["cpu"])
     v.add_argument("--wrap-T", type=int, default=8192); v.add_argument("--wrap-cpu", action="store_true")

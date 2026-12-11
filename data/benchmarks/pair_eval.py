@@ -63,6 +63,7 @@ def main():
     ap.add_argument("--pairs", default=None, help="score a literal checkpoint's events with this dict (no pair rows: pairs get the head rows of an untrained init)")
     ap.add_argument("--init", default=None, help="with --pairs: untrained pair rows of this init (qwen3.enable_pairs), the step-0 probe")
     ap.add_argument("--perset", type=int, default=0, help="per-archive dictionary of this many pairs per set (see above)")
+    ap.add_argument("--save-dicts", default=None, help="with --perset: write each set's dictionary to <dir>/perset<K>_<set>/pairs.npy (int packaging, rule c1)")
     a = ap.parse_args()
     from ilogs.finetune import prepare as P
     cfg = json.loads((Path(a.model) / "config.json").read_text())
@@ -98,6 +99,13 @@ def main():
         segs, nbytes = stream_of(name, tok)
         if a.perset:  # this set's own dictionary; rows from the composer (rounded once at load) or an untrained init
             pd = PP.PairDict(None, pairs=PP.top_pairs(segs, a.perset))
+            if a.save_dicts:
+                dd = Path(a.save_dicts) / f"perset{a.perset}_{name}"
+                if not (dd / "pairs.npy").exists():
+                    dd.mkdir(parents=True, exist_ok=True)
+                    np.save(dd / "pairs.npy", pd.pairs.astype(np.int32))
+                    (dd / "meta.json").write_text(json.dumps(dict(set=name, n=int(pd.N), rule="top pairs of the set's residual stream (pairs.top_pairs)",
+                                                                   segments=S, sha256_pairs_i4=pd.sha256), indent=1))
             if comp is not None:
                 with torch.no_grad():  # rule c1 on the exported integer weights (pairs.c1_rows), checked equal to the training forward
                     q, _, mm_, E = model.embed_int
