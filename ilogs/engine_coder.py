@@ -458,6 +458,9 @@ class EngineCoder(vc.VllmCoder):
         from . import gpu_draft
         dev = "cuda"
         out = {}
+        sm = getattr(self, "_stream", None)  # GB archive ILOGS_UNZIP_STREAM (ilogs/unzip_stream.py): CPU post-processing during the decode
+        if sm is not None:
+            sm.start(jobs)
         g = gpu_range.GpuRange([(d, p, n) for _, _, (n, d, p), *_ in jobs], dev)
         if self.drafter == "mg":
             from .gpu_draft_mg import GpuDrafterMG
@@ -497,6 +500,8 @@ class EngineCoder(vc.VllmCoder):
         order = sorted(range(len(jobs)), key=lambda j: -counts[j])
         # logits rows (slots x (drafts + 1)) x vocabulary must stay below 2**31 elements (int32 offsets in the kernels)
         cap = max(8, min(S, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
+        if sm is not None:
+            order = sm.order(counts, cap)
         free = list(range(cap))
         active = {}  # slot -> stream
         q = 0
@@ -587,10 +592,14 @@ class EngineCoder(vc.VllmCoder):
                 host_s += time.time() - th
             else:
                 done = (g.n[sa] >= g.count[sa]).cpu().tolist(); syncs += 1
+            fin = []
             for s, d in zip(act, done):
                 if d:
+                    fin.append(active[s])
                     del active[s]; free.append(s)
                     st["stream"][s] = -1
+            if sm is not None:
+                sm.on_done(fin, g)
         torch.cuda.synchronize()
         if cpu is not None:
             self.stats["cpu_draft"] = dict(workers=self.cpu_draft, host_s=round(host_s, 2), rows_pulled=pulled)
