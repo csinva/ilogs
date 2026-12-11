@@ -1,0 +1,7 @@
+{"file": "rate_pairlogs_64/0232.txt", "symptom": "Mac decode wrong text on every model (v17.0-l14, v17.1, v16.8-l18, v16.8w, v17.1p), no desync",
+ "checked": {"h100_zip_vs_spec_with_archive_gains": "equal on all 52,147 rows except 28 splice markers (job 2671620, re-zip byte-identical)",
+             "mac_marker_positions": "equal to the H100's in all 13 segments",
+             "mac_residual_tokens": "equal to the H100's coded residuals in all 13 segments",
+             "mac_file_tokens_detok": "tokenizers.Tokenizer.from_file(tokenizer.json).decode drops ids 151667 / 151668 (<think> / </think>): they are added tokens only in tokenizer_config.json; HF AutoTokenizer (the H100's decoder) keeps them"},
+ "fix": "Mac uses the HF backend tokenizer (AutoTokenizer(merged).backend_tokenizer.to_str()): all 151,669 ids decode as HF; iv2_unzip exits if any id decodes to empty text",
+ "file_contains": "literal '<think>' tags (Qwen3 added tokens)"}

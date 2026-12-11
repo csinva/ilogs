@@ -341,6 +341,12 @@ def main():
     idx = json.load(open(os.path.join(a.blobs, "index.json")))
     seg, start = int(idx["segment"]), int(idx["start"])
     tok = Tokenizer.from_file(a.tokenizer)
+    # every coded id must detokenize to text: a tokenizer.json without the model's added tokens (Qwen3's <think> / </think>,
+    # 151667 / 151668, live only in tokenizer_config.json) decodes them to "" and gives a silently wrong text (2026-12-10, 0232.txt).
+    # Use the HF backend tokenizer (AutoTokenizer(...).backend_tokenizer.to_str()), as the H100 decodes with.
+    empty = [i for i, t in enumerate(tok.decode_batch([[i] for i in range(151669)], skip_special_tokens=False)) if t == ""]
+    if empty:
+        sys.exit(f"tokenizer {a.tokenizer}: ids {empty[:8]} ({len(empty)}) decode to empty text; export the HF backend tokenizer")
     k4 = a.k4 or str(idx.get("config", {}).get("k4", "0")) in ("1", "True") or bool(idx.get("k4"))
     t0 = time.time()
     if a.no_selfcheck:
