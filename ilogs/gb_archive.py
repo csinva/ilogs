@@ -23,7 +23,7 @@ import time
 
 import numpy as np
 
-from . import _native, dedup as dedup_mod, hoist as hoist_mod
+from . import _native, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod
 from .vllm_coder import MAGIC, _read_varint, _varint
 
 AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
@@ -186,7 +186,9 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
-PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1"  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
+UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "0") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
+PREP_PROC = os.environ.get("ILOGS_PREP_PROC", "0") == "1"  # zip: PREP_OVERLAP with hoist and field extraction in forked processes (no GIL contention with the gains tuner)
+PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1" or PREP_PROC  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
 GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut the archive's bytes (header included, est.) by more than 0.1%
 
 
@@ -204,16 +206,18 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     def prep(texts):
         """hoist, tokenize and the global copy parse (CPU; the Rust tokenizer runs without the GIL)."""
         pst, t = {}, time.time()
+        t00 = t
         flags = None
         if coder.hoist:
-            hs = [hoist_mod.hoist(x, coder.hoist) for x in texts]
+            th = coder.hoist
+            hs = cpu_par.pmap(lambda x: hoist_mod.hoist(x, th), texts) if cpu_par.ON or PREP_PROC else [hoist_mod.hoist(x, coder.hoist) for x in texts]
             texts, flags = [o for o, _ in hs], [f for _, f in hs]
         pst["hoist_s"] = time.time() - t; t = time.time()
         if fields:  # typed fields -> placeholders + side streams (after hoist: hoisted JSON stays valid)
             from . import gb_fields
-            texts, fside[0] = gb_fields.extract(texts, tuple(fields))
+            texts, fside[0] = cpu_par.in_child(gb_fields.extract, texts, tuple(fields)) if PREP_PROC else gb_fields.extract(texts, tuple(fields))
             pst["fields_s"] = time.time() - t; pst["fields_bytes"] = len(fside[0]); t = time.time()
-        ids = coder.encode_texts(texts)
+        ids = encode_np(coder, texts) if fast_detok.ON else coder.encode_texts(texts)
         pst["tokenize_s"] = time.time() - t; t = time.time()
         counts = np.array([len(x) for x in ids], dtype=np.int64)
         offs = np.concatenate([[0], np.cumsum(counts)])
@@ -221,6 +225,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         del ids
         keep, copies = parse(G, coder.segment, m_far, m_near)
         pst["parse_s"] = time.time() - t
+        pst["prep_s"] = round(time.time() - t00, 2)
         return texts, flags, counts, offs, G, keep, copies, pst
 
     if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header.
@@ -232,8 +237,9 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
                 fut = ex.submit(prep, texts)
                 gd, ginfo = tune_gains(coder, texts, **gains)
                 tg = time.time() - t
+                tw = time.time()
                 texts, flags, counts, offs, G, keep, copies, pst = fut.result()
-            st.update(gains_s=tg, gains_info=ginfo, prep_overlap_s=round(time.time() - t, 2))
+            st.update(gains_s=tg, gains_info=ginfo, prep_overlap_s=round(time.time() - t, 2), prep_wait_s=round(time.time() - tw, 2))
         else:
             gd, ginfo = tune_gains(coder, texts, **gains)
             st.update(gains_s=time.time() - t, gains_info=ginfo)
@@ -383,9 +389,11 @@ def decompress_archive(coder, blob):
         _set_gains(coder.eng, gd, 1)
         coder._graphs.clear()
         coder.marker, coder._mk = marker, mk
+        coder._np_log = UNZIP_NP
         res = coder.decompress_tokens_many(bodies)
     finally:
         coder.dedup = saved
+        coder._np_log = False
         coder.marker, coder._mk = None, None
         _set_mask(coder, None)
         _set_gains(coder.eng, gd, -1)
@@ -397,13 +405,34 @@ def decompress_archive(coder, blob):
     R = np.concatenate([np.asarray(r, dtype=np.int32) for r in res]) if res else np.zeros(0, np.int32)
     G = expand(R, copies, total)
     offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
-    toks = [G[offs[k]:offs[k + 1]].tolist() for k in range(n)]
     fast = getattr(coder.tok, "_tokenizer", None)
-    out = fast.decode_batch(toks, skip_special_tokens=False) if fast is not None and not getattr(coder.tok, "clean_up_tokenization_spaces", False) \
-        else [coder.tok.decode(t, clean_up_tokenization_spaces=False) for t in toks]
+    if fast_detok.ON and fast is not None and not getattr(coder.tok, "clean_up_tokenization_spaces", False):  # same strings, numpy gather
+        out = fast_detok.decode_many(coder.tok, [G[offs[k]:offs[k + 1]] for k in range(n)])
+    else:
+        toks = [G[offs[k]:offs[k + 1]].tolist() for k in range(n)]
+        out = fast.decode_batch(toks, skip_special_tokens=False) if fast is not None and not getattr(coder.tok, "clean_up_tokenization_spaces", False) \
+            else [coder.tok.decode(t, clean_up_tokenization_spaces=False) for t in toks]
     if fside is not None:  # fields back in before unhoist (extraction ran on the hoisted texts)
         from . import gb_fields
         out = gb_fields.restore(out, fside)
     if flags is not None:
-        out = [hoist_mod.unhoist(x) if f else x for x, f in zip(out, flags)]
+        out = [hoist_mod.unhoist(x) if f else x for x, f in zip(out, flags)]  # (forked workers: slower, the strings travel back pickled)
+    return out
+
+
+def encode_np(coder, texts):
+    """ILOGS_FAST_DETOK: coder.encode_texts with int32 arrays per input and the decode check by fast_detok (same pieces, same
+    ids, same check result: decode_batch's strings are fast_detok's wherever it gives one)."""
+    fast = getattr(coder.tok, "_tokenizer", None)
+    if fast is None or fast_detok.get(coder.tok) is None or coder.tok.decode([], clean_up_tokenization_spaces=False) != "" \
+            or os.environ.get("ILOGS_TOK_CHECK", "decode") == "nfc":
+        return [np.asarray(x, dtype=np.int32) for x in coder.encode_texts(texts)]
+    parts = [coder._text_chunks(t, max(1, len(t) // (1 << 16))) for t in texts]
+    flat = [c for p in parts for c in p]
+    enc = [np.array(e.ids, dtype=np.int32) for e in fast.encode_batch(flat, add_special_tokens=False)]
+    if fast_detok.decode_many(coder.tok, enc) != flat:
+        raise ValueError("text does not survive tokenization")
+    out, k = [], 0
+    for p in parts:
+        out.append(np.concatenate(enc[k:k + len(p)]) if len(p) else np.zeros(0, dtype=np.int32)); k += len(p)
     return out
