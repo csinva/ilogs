@@ -1127,10 +1127,10 @@ that segment); the Mac saturates as the spec does. The engine is fixed and the a
 saturating row.</p>
 <p>On the H100's own evaluation sets (rate_pairlogs_64: 266 PairLogs sessions, 67.4 MB; rate_enwik8_64: 65 files, 68.1 MB;
 whole files, each version's archive configuration with per-archive gains and, from v17.1p on, the packed vocabulary; the Mac
-decoder gained both formats here), the current Pareto versions decode exactly on the Mac: ilogs-gpu-v17.4-s4k (128-token
-windows, new to the Metal path), v17.3m-s4k and v17.3-s4k, each on both sets with every input's sha256 equal, after their
+decoder gained both formats here), the current Pareto versions decode exactly on the Mac: ilogs-gpu-v17.5-s4k (64-token windows and a 1,024-token
+global ring), v17.4-s4k (128-token windows, new to the Metal path), v17.3m-s4k and v17.3-s4k, each on both sets with every input's sha256 equal, after their
 test vectors pass on the Linux CPU and on Metal (MPS prefill, rows mode in three kernel settings). Mac unzip at B = 384, a side
-number only: v17.4 4.9 h/GB on PairLogs and 6.2 on enwik8, v17.3m 6.0 / 6.2, v17.3 5.6 / 6.2
+number only: v17.5 4.6 h/GB on PairLogs and 5.2 on enwik8, v17.4 4.9 / 6.2, v17.3m 6.0 / 6.2, v17.3 5.6 / 6.2
 (<code>xplat/results/mac_per_gb_h100eval.json</code>, ratios equal to the H100 bench's). One PairLogs file
 (<code>0232.txt</code>) first decoded to a wrong text on every model with no decoder error: its residual tokens, splice markers
 and copies equal the H100's, but the Mac's <code>tokenizer.json</code> lacks Qwen3's added tokens <code>&lt;think&gt;</code> /
