@@ -26,8 +26,7 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.3-s4k (v23w_256, packed)", "ilogs-gpu-v17.3-s4k", 4096, "v23w_256_s4k", 384),
     ("ilogs-gpu-v17.5-s4k (v26s10, packed)", "ilogs-gpu-v17.5-s4k", 4096, "v26s10_s4k", 384),
     ("ilogs-gpu-v17.5f-s4k (v26s10, typed fields)", "ilogs-gpu-v17.5f-s4k", 4096, "v26s10f_s4k", 384),
-    # v17.4p zipped without per-archive gains (main's gain tuner fails on pair models, 2026-12-11): ratio below the bench's
-    ("ilogs-gpu-v17.4p-s4k (pair_p4096, token pairs, no gains)", "ilogs-gpu-v17.4p-s4k", 4096, "pair_p4096_s4k_ng", 384),
+    ("ilogs-gpu-v17.4p-s4k (pair_p4096, token pairs)", "ilogs-gpu-v17.4p-s4k", 4096, "pair_p4096_s4k", 384),   # with gains (main de1502d); the no-gains run: results/iv3/h100eval/pair_p4096_s4k_ng_*
     ("ilogs-gpu-v17.6-s4k (pair_v26p4096, pairs + fields + gains)", "ilogs-gpu-v17.6-s4k", 4096, "pair_v26p4096_s4k", 384),
 ]
 
@@ -65,8 +64,8 @@ def main():
     json.dump(dict(note="Mac (Apple M5 Max) unzip of H100 bench sets; hours_per_gb as in mac_per_gb.py; ratio = raw 64 MB archive "
                    "(gains header included once); bench_ratio = bench.jsonl's gains arm for the same version / set / segment "
                    "(those runs predate the res64 engine fix). Runs before 2026-12-10 23:50 ET used a tokenizer.json without Qwen3's added "
-                   "<think> / </think> and failed only rate_pairlogs_64/0232.txt (residual tokens equal to the H100's); v17.0-l14 and v17.4 "
-                   "PairLogs were rerun with the HF backend tokenizer.", runs=rows), open(out, "w"), indent=1)
+                   "<think> / </think> and failed only rate_pairlogs_64/0232.txt (residual tokens equal to the H100's); every PairLogs "
+                   "decode was rerun with the HF backend tokenizer (2026-12-11).", runs=rows), open(out, "w"), indent=1)
     for r in rows:
         print(f"{r['version']:48s} {r['set_id']:17s} ratio {r['ratio']:7.3f} (bench {r['bench_ratio']}) tok/s {r['tok_s_excl_load']:8.1f} "
               f"h/GB {r['hours_per_gb']} exact {r['exact']} gains {r['gains']}")

@@ -1168,9 +1168,9 @@ detokenization and before unhoist; exact on both sets (ratios 14.445 / 8.471; Ma
 (ilogs-gpu-v17.4p-s4k, flag 64; 4,096 pairs with trained input and head rows): ids up to 151,936 + 4,096 with the pair rows in the
 embedding and the packed head, splice markers counted in events, events expanded to tokens before the copies are spliced in; the
 int file's test vector is exact on the Linux CPU (including its 8,192-token row) and on Metal (MPS prefill, rows mode in three kernel
-settings), and both sets decode exactly (ratios 14.451 / 8.197; Mac 3.9 / 4.9 h/GB). These v17.4p archives were zipped without
-per-archive gains, because main's gain tuner fails on pair models (a bug owned by the finetune session); gains are verified on the
-other versions. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+settings), and both sets decode exactly (ratios 14.396 / 8.365 with per-archive gains, after main fixed its gain tuner for pair models; Mac 3.6 / 4.7 h/GB; a first
+zip without gains, 14.451 / 8.197, decoded exactly too). After the tokenizer fix every PairLogs decode was rerun, and all 12 versions
+are exact on both sets. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
 v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
 (ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
