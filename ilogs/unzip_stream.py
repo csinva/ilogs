@@ -21,7 +21,7 @@ import threading
 
 import numpy as np
 
-ON = os.environ.get("ILOGS_UNZIP_STREAM", "0") == "1"
+ON = os.environ.get("ILOGS_UNZIP_STREAM", "1") == "1"
 
 
 class _Expander:

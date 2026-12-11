@@ -8,7 +8,7 @@ ilogs/gb_archive.py; default off. The per-input functions are deterministic, so 
 import os
 
 PROCS = int(os.environ.get("ILOGS_PAR_PROCS", "12"))
-ON = os.environ.get("ILOGS_PAR_HOIST", "0") == "1"
+ON = os.environ.get("ILOGS_PAR_HOIST", "1") == "1"
 _JOB = None
 
 

@@ -15,7 +15,7 @@ import os
 
 import numpy as np
 
-ON = os.environ.get("ILOGS_FAST_DETOK", "0") == "1"
+ON = os.environ.get("ILOGS_FAST_DETOK", "1") == "1"
 
 
 def _byte_decoder():

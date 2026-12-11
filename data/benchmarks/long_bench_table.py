@@ -200,13 +200,16 @@ NEWGB += [("v183sgb", "ilogs-gpu-v18.3-short-window-model", "v18.2 with the two 
           ("v183lgb", "ilogs-gpu-v18.3-long-window-model", "the long-window part (unchanged: v18.2-long-window-model), 8K-32K", "#5f3dc4", ["ilogs-gpu-v18.2-long-window-model"])]
 NEWGB += [("v184sgb", "ilogs-gpu-v18.4-short-window-model", "v18.3 on the re-tiled local attention kernel, short-window model, 2K-8K", "#862e9c", ["ilogs-gpu-v18.4-short-window-model"]),
           ("v184lgb", "ilogs-gpu-v18.4-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#4c2a85", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v185sgb", "ilogs-gpu-v18.5-short-window-model", "v18.4 with the CPU work overlapped or vectorized, short-window model, 2K-8K", "#5c940d", ["ilogs-gpu-v18.5-short-window-model"]),
+          ("v185lgb", "ilogs-gpu-v18.5-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#2b8a3e", ["ilogs-gpu-v18.2-long-window-model"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
         "v182sgb": ("v18.2", 0, (2048, 8192)), "v182lgb": ("v18.2", -10**6, (8192, 32768)),
         "v183sgb": ("v18.3", 0, (2048, 8192)), "v183lgb": ("v18.3", -10**6, (8192, 32768)),
-        "v184sgb": ("v18.4", 0, (2048, 8192)), "v184lgb": ("v18.4", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c"}
+        "v184sgb": ("v18.4", 0, (2048, 8192)), "v184lgb": ("v18.4", -10**6, (8192, 32768)),
+        "v185sgb": ("v18.5", 0, (2048, 8192)), "v185lgb": ("v18.5", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
 FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -1148,6 +1151,9 @@ def gb_estimate(r, rate=None):
     load = src.get("load_s", 0.0)
     gains = st.get("gains_s", 0.0)  # v16: gains tuned once per archive on a fixed-size sample, paid once per GB, not per byte
     z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains, 0.0) * per
+    if "prep_wait_s" in st and "prep_s" in st:  # ILOGS_PREP_OVERLAP: prep (hoist, fields, tokenize, parse) ran during the gains tuning;
+        # at 1 GB the prep grows with the bytes while the tuning does not, so charge the prep's per-GB time beyond the tuning
+        z_cpu = max(r["zip_s"] - st["zip_gpu_s"] - gains - st["prep_wait_s"], 0.0) * per + max(st["prep_s"] * per - gains, 0.0)
     z_gpu = tok / (ev(ss) / ss["zip_gpu_s"])
     u_cpu = max(r["unzip_s"] - u["unzip_gpu_s"], 0.0) * per
     u_gpu = tok / gb_steady(src)

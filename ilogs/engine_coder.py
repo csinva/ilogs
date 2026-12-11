@@ -24,7 +24,7 @@ from .gpu_draft import _hash as _ghash, _slot as _gslot
 
 ENGINE = "ilogs-engine-0"
 ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the next group while the GPU zips this one
-ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "0") == "1"  # GB archive zip: residual segments stay numpy arrays (no per-token lists)
+ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # GB archive zip: residual segments stay numpy arrays (no per-token lists)
 # ILOGS_ZIP_GRAPH=N (off = 0; GPU-kernel memo): a zip forward call + its logits / CDF bounds replays one CUDA graph per
 # (rows, tiles) shape seen twice within a _zip_bounds call, at most N graphs (same kernels on the same rows; freed at its end)
 ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
