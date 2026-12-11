@@ -67,7 +67,7 @@ BASE=/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/
 # MIX_SHARES: domain shares of mix v3 as JSON (mix.py --shares; default v3's: agent 31%, syslog 14%, prose 20%, code 15%, structured 10%, multilingual 10%)
 eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 4.76e9 --version v3 ${MIX_SHARES:+--shares "$MIX_SHARES"} | grep -v '^#')"
 export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
-X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41"
+X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41,voyage-gpu-8"
 STEPS=${STEPS:-5000}
 NAME=${NAME:-v15_heal}
 # Splice B (ilogs-main, 2026-12-09; ilogs/finetune/splice.py): every eligible long repeat of a training unit is replaced by one input-only

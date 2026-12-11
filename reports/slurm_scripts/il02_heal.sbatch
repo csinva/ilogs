@@ -16,7 +16,7 @@
 #SBATCH --cpus-per-task=96
 #SBATCH --mem=800G
 #SBATCH --time=04:00:00
-#SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41
+#SBATCH --exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41,voyage-gpu-8
 #SBATCH --output=/data/chandan.singh/misc/ilogs/reports/slurm_scripts/slurm_logs/%x_%j.out
 set -uo pipefail
 LC=/data/chandan.singh/misc/ilogs; PY=$LC/.venv/bin/python
