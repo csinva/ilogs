@@ -30,7 +30,8 @@ epilogues, same archive bytes): 17.6 min, 0.47 h (28.4 min), 11.8 (9.8x unzip, 3
 short-window v17.6 model at 2K-8K segments, then v16.8's long-window model at 8K-32K): 27.2 min unzip at 11.4 up to 2.6 h at 14.5;
 v18.1 (+ line-number prefix removal, half the extra verification rows): 2K 16.5 min zip, 24.6 min unzip at 11.6; 4K 26.3 min at 12.0;
 long-window 32K 2.55 h at 14.75. v18.2 (the same archives on faster exact attention kernels): 2K 20.3 min unzip at 11.6; 4K 16.4 min
-zip, 21.2 min unzip at 12.0; 8K 22.5 min at 12.5; long-window 32K 2.4 h at 14.75. Ratios here weight enwik8 1/4 and each PairLogs agent 1/4 (<a href="#tab-1d">Table 1d</a>, exact per type and
+zip, 21.2 min unzip at 12.0; 8K 22.5 min at 12.5; long-window 32K 2.4 h at 14.75. v18.3 (the two global windows halved, healed: v27g): 2K 18.9 min unzip at 11.6;
+4K 16.2 min zip, 19.4 min unzip at 11.85; 8K 15.8 min zip, 20.4 min unzip at 12.2. Ratios here weight enwik8 1/4 and each PairLogs agent 1/4 (<a href="#tab-1d">Table 1d</a>, exact per type and
 on a Mac: v18.2 at 4K 11.50, 19 min zip and 22 min unzip per GB; v17.6-s4k 11.37, 19 and 29 min; v17.5f-s4k 11.46, 21 and 36 min; v17.4-s4k 11.97, 22 and 41 min). Plan in
 <a href="01b_plan.html#sec-0-2">report 01b</a>. Generated 2026-12-11 ET.</p>
 <ul class=lead>
