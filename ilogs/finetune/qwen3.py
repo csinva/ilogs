@@ -449,9 +449,47 @@ class Qwen3LoRA(nn.Module):
         ei = getattr(self, "embed_int", None)
         return marker_row(self.marker, QAT["e"] if on else None, ei[3] if on and ei is not None and ei[3] is not None else None)
 
+    def enable_pairs(self, pairs, init="untied", rows=None):
+        """Token pairs (ilogs/finetune/pairs.py): ids V .. V + N - 1 are the pairs [N, 2] (V = the embedding's rows). Original
+        rows stay tied and frozen; each pair gets a trainable input row (self.pair_in) and output row (self.pair_out), fp32
+        masters. init "untied": input = mean of the constituents' rows, output = the first constituent's row; "tied_mean" /
+        "tied_first": one row for both (pair_in is pair_out). rows: (in [N, d], out [N, d]) of a saved checkpoint instead.
+        Call after embed_qat. Returns the new parameters."""
+        p = torch.as_tensor(pairs, device=self.embed.device, dtype=torch.long)
+        E = self.embed.data.float()
+        if rows is not None:
+            out, inp = rows[1].float(), rows[0].float()
+        else:
+            mean, first = (E[p[:, 0]] + E[p[:, 1]]) / 2, E[p[:, 0]]
+            out = first if init in ("untied", "tied_first") else mean
+            inp = mean
+        self.pair_init, self.pair_ids = init, p
+        self.pair_out = nn.Parameter(out.clone(), requires_grad=True)
+        self.pair_in = self.pair_out if init.startswith("tied") else nn.Parameter(inp.clone(), requires_grad=True)
+        return [self.pair_out] if self.pair_in is self.pair_out else [self.pair_in, self.pair_out]
+
+    def pair_rows(self, which):
+        """Pair input / output rows as the forward uses them: on the embedding's int8 grid under QAT e=... (marker_row:
+        one m <= 63 per row with the embedding's log2 step, straight-through gradient), else the fp32 masters."""
+        w = self.pair_in if which == "in" else self.pair_out
+        on = "e" in QAT and self.layers[0].qkv.qat
+        ei = getattr(self, "embed_int", None)
+        return marker_row(w, QAT["e"] if on else None, ei[3] if on and ei is not None and ei[3] is not None else None)[0]
+
+    def head_weight(self):
+        """The LM head [V (+ N pairs), d] in bf16."""
+        if getattr(self, "pair_out", None) is None:
+            return self.embed.to(torch.bfloat16)
+        return torch.cat([self.embed.to(torch.bfloat16), self.pair_rows("out").to(torch.bfloat16)])
+
     def hidden(self, ids, pos, mask):
         """ids/pos [B, T]; mask = make_mask(doc) -> final normed hidden states [B, T, d] (bf16)."""
-        x = F.embedding(ids, self.embed).to(torch.bfloat16)  # a trained embedding (train.py --train-embed) is an fp32 master
+        if getattr(self, "pair_in", None) is not None:  # token pairs (enable_pairs): ids >= V look up the pair input rows
+            V = self.embed.shape[0]
+            x = F.embedding(ids.clamp(max=V - 1), self.embed).to(torch.bfloat16)
+            x = torch.where((ids >= V).unsqueeze(-1), F.embedding((ids - V).clamp(min=0), self.pair_rows("in")).to(torch.bfloat16), x)
+        else:
+            x = F.embedding(ids, self.embed).to(torch.bfloat16)  # a trained embedding (train.py --train-embed) is an fp32 master
         if self.marker is not None:
             x = torch.where((ids == self.marker_id).unsqueeze(-1), self.marker_value()[0].to(x.dtype), x)
         cos, sin = (rope_tables if ROPE_OUTSIDE else rope_tables.__wrapped__)(pos, self.inv_freq, x.dtype)
@@ -514,6 +552,9 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
         config["ilogs_kv_heads"] = [int(config["ilogs_kv_heads"][i]) for i in keep]
     if config.get("ilogs_intermediate"):  # per-layer MLP widths, one entry per stored layer -> per kept layer
         config["ilogs_intermediate"] = [int(config["ilogs_intermediate"][i]) for i in keep]
+    npair = int((config.get("ilogs_pairs") or {}).get("n") or 0)  # token pairs (enable_pairs): rows V .. V + N - 1 of the head
+    if npair:
+        config = dict(config, vocab_size=config["vocab_size"] - npair)
     with torch.device("meta"):
         m = Qwen3LoRA(config, r, alpha, attn)
     m = m.to_empty(device=device)
@@ -521,7 +562,7 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     for f in sorted(model_dir.glob("*.safetensors")):
         sd.update(load_file(str(f), device=str(device)))
     with torch.no_grad():
-        m.embed.copy_(sd["model.embed_tokens.weight"]); m.norm.weight.copy_(sd["model.norm.weight"])
+        m.embed.copy_(sd["model.embed_tokens.weight"][:m.embed.shape[0]]); m.norm.weight.copy_(sd["model.norm.weight"])
         for i, layer in enumerate(m.layers):
             p = f"model.layers.{keep[i]}."
             for g, names in GROUPS.items():
@@ -551,6 +592,15 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
         sh = {int(r): int(s_) for r, s_ in config["ilogs_kv_share"].items()}
         assert all(r not in pos or s_ in pos for r, s_ in sh.items()), "keep= drops a KV-share source whose reader stays"
         set_kv_share(m, {pos[r]: pos[s_] for r, s_ in sh.items() if r in pos})
+    if npair:  # pairs: output rows from the head, input rows from ilogs.pair_in.weight (absent: tied)
+        pc = config["ilogs_pairs"]
+        out_rows = sd["model.embed_tokens.weight"][m.embed.shape[0]:]
+        in_rows = sd.get(pc.get("input_rows_key", "ilogs.pair_in.weight"), out_rows)
+        import numpy as np
+        pr = torch.as_tensor(np.load(Path(pc["path"]) / "pairs.npy").astype(np.int64))
+        m.enable_pairs(pr, pc.get("init", "untied"), rows=(in_rows, out_rows))
+        for prm in (m.pair_in, m.pair_out):
+            prm.requires_grad_(False)
     m.stride = int(config.get("ilogs_stride") or 0)  # strided global memory (see STRIDE)
     m.stride_near = int(config.get("ilogs_stride_near") or 0)  # its dense recent span D (0: the last s keys)
     for mod in m.modules():  # LoRA init (to_empty left it uninitialised)
@@ -667,7 +717,25 @@ def merge_and_save(m, src_dir, out_dir):
             if mm is not None:
                 q8["model.embed_tokens.weight.m"], q8["model.embed_tokens.weight.log2step"] = mm.cpu(), torch.tensor(e)
             sd["model.embed_tokens.weight"] = (q.float() * sc).to(sd["model.embed_tokens.weight"].dtype)
+        if getattr(m, "pair_out", None) is not None and "e" in QAT:  # pairs: output rows appended to the head, input rows separate
+            ei = getattr(m, "embed_int", None)
+            for key, w, kk in (("model.embed_tokens.weight", m.pair_out, "out"), ("ilogs.pair_in.weight", m.pair_in, "in")):
+                with torch.no_grad():
+                    val, pq, psc, pm = marker_row(w.detach(), QAT["e"], ei[3] if ei is not None else None)
+                if kk == "out":
+                    for suf, v in ((".int8", pq), (".scale", psc), (".m", pm)):
+                        if key + suf in q8 and v is not None:
+                            q8[key + suf] = torch.cat([q8[key + suf], v.cpu().to(q8[key + suf].dtype)])
+                    sd[key] = torch.cat([sd[key], val.to(sd[key].dtype)])
+                else:
+                    q8[key + ".int8"], q8[key + ".scale"] = pq.cpu(), psc.cpu()
+                    if pm is not None:
+                        q8[key + ".m"] = pm.cpu()
+                    sd[key] = val
         save_file(q8, str(out / "model_int8.safetensors"), metadata={"format": "pt", "quantizer": "int8, absmax / 127 per output row"})
+    if getattr(m, "pair_out", None) is not None and not (QAT.get("w") == "int8" and "e" in QAT):  # pairs without the int8 head
+        sd["model.embed_tokens.weight"] = torch.cat([sd["model.embed_tokens.weight"], m.pair_out.detach().to(sd["model.embed_tokens.weight"].dtype)])
+        sd["ilogs.pair_in.weight"] = m.pair_in.detach()
     sd = {k: (v.to(torch.bfloat16) if v.dtype == torch.float32 else v) for k, v in sd.items()}
     save_file({k: v.detach().contiguous().cpu() for k, v in sd.items()}, str(out / "model.safetensors"), metadata={"format": "pt"})
     for f in os.listdir(src_dir):
@@ -724,6 +792,9 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_qat"] = cfg_qat
     if mk is not None:
         cfg["ilogs_input_rows"] = sorted(set(cfg.get("ilogs_input_rows", [])) | {m.marker_id})  # trained rows beyond the tokenizer: input only, never coded
+    if getattr(m, "pair_out", None) is not None:  # pairs: vocab grows by N; ilogs_pairs (dict path, sha, init) set by the caller (m.pair_meta)
+        cfg["vocab_size"] = int(m.embed.shape[0] + m.pair_out.shape[0])
+        cfg["ilogs_pairs"] = dict(getattr(m, "pair_meta", {}), n=int(m.pair_out.shape[0]), init=m.pair_init, tied=m.pair_in is m.pair_out)
     if any(layer.steps for layer in m.layers):
         cfg["ilogs_static_steps"] = {key: [int(layer.steps[key]) for layer in m.layers] for key in m.layers[0].steps}
     else:

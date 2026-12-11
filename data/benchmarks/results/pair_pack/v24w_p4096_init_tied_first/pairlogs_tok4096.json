@@ -1,0 +1,26 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v24w_heal/merged",
+ "name": "v24w_p4096_init_tied_first",
+ "set": "pairlogs",
+ "mode": "tok",
+ "S": 4096,
+ "segments": 2121,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816778,
+ "pair_events": 1863099,
+ "events_per_token": 0.78535,
+ "bits": 40885386.1,
+ "bpb": 1.213766,
+ "bits_per_orig_token": 4.71036,
+ "dict": {
+  "path": "/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg",
+  "sha256": "93a4d9cbc8bc3b96845f4a2e94b4210806894f6e89a71db269cbca85d9ffbcb9",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": "tied_first",
+ "seconds": 103
+}
