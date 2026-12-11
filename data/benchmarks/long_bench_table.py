@@ -188,8 +188,10 @@ NEWGB = [("v163gb", "ilogs-gpu-v16.3", "v15.4 + per-archive norm gains tuned at 
          ("v174qgb", "ilogs-gpu-v17.4q", "v17.4q: v17.4 + corpus n-gram index for drafts (480 MB)", "#862e9c", ["ilogs-gpu-v17.4q-s4k"])]
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 FIG1_LATEST = "v153"  # Fig. 1 shows the classical baselines and this version (its line over segment lengths, plus its GB-archive star)
-FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
+FIG1_KINDS = {"classical", FIG1_LATEST, "v154gb", "gptzip", "gpu", "tufazip"}  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
+TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
+COL["tufazip"] = "#9c6b30"  # tufazip baseline: brown, labelled
 COL["gptzip"] = "#8a8a8a"  # the naive gptzip baseline: neutral gray, labelled  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
 
@@ -357,6 +359,10 @@ def figure(S, gpu_only=False):
             g = json.load(open(f))
             for part, v in g["parts"].items():
                 per.setdefault(("gptzip", lab), {})[part] = (v["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"])
+    for part in PARTS:  # Fig. 1's tufazip baseline: one file per part, written once all its inputs are done
+        f = TZRES / f"{part}.json"
+        if f.exists() and (g := json.load(open(f))).get("done"):
+            per.setdefault(("tufazip", "tufazip v2"), {})[part] = (g["ratio_gm"], g["zip_s_per_GB"], g["unzip_s_per_GB"], g["roundtrip"])
     latest = next((v for v in ("v7", "v6", "v5", "v4", "v3") if any(k[0] == v and len(d) == len(PARTS) for k, d in per.items())), "v2")
     for part in PARTS:
         for (pp, sg), g, prec in [(k, v, prec) for tag, prec in SMOLS for k, v in load_model(tag).items()]:
@@ -399,13 +405,14 @@ def figure(S, gpu_only=False):
             "v161gb": "ilogs-gpu-v16.1: v15.4 plus norm gains tuned per archive (ratio: the v15.4 star times the gains' gain on 64 MB of the same text, tuned on alternate files and measured on the others, header once per GB; zip adds the tuning once)",
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
+            "tufazip": "tufazip v2, official code on one H100 (163M Transformer from its Cycle2 prior, trained online while coding; 64 streams, bf16)",
             "gptzip": "the original gptzip loop on one H100 (one forward per token, no batching; inputs cut into chunks of the model context or 8,192 tokens; estimated from a sample)",
             "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     what.update({k: f"{v}: {d} (GB archive on Table 1&rsquo;s files, one star per segment length; ratio on Table 1&rsquo;s scale)" for k, v, d, _, _ in NEWGB})
     pts = []
     for (kind, label), d in per.items():
-        if gpu_only and kind in ("classical", "cpu", "gptzip"):
+        if gpu_only and kind in ("classical", "cpu", "gptzip", "tufazip"):
             continue
         if not gpu_only and kind not in FIG1_KINDS:  # Fig. 1: classical baselines and the latest version only
             continue
@@ -423,7 +430,7 @@ def figure(S, gpu_only=False):
         if gpu_only and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
-        if not gpu_only and kind not in ("classical", "cpu", "gptzip") and ok:  # GPU dots: no labels, the legend names each colour
+        if not gpu_only and kind not in ("classical", "cpu", "gptzip", "tufazip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
@@ -485,6 +492,7 @@ def figure(S, gpu_only=False):
     if not gpu_only:  # Fig. 1: its own short legend
         f1 = (("classical compressors, 8 CPU cores", COL["classical"], None),
               ("naive: the original gptzip loop on one H100 (estimated)", COL["gptzip"], None),
+              ("tufazip v2 (online-trained 163M Transformer, official code) on one H100", COL["tufazip"], None),
               ("baseline: ilogs-gpu-v1, stock Qwen3-0.6B-Base (FP8) in vLLM, no fine-tuning, one dot per segment length", COL["gpu"], SHAPE.get("gpu")),
               ("ilogs-gpu-v15.3, per-input containers, one dot per segment length (8,192 to 512 tokens)", COL[FIG1_LATEST], SHAPE.get(FIG1_LATEST)),
               ("ilogs-gpu-v15.4: v15.3 in its GB archive (8,192-token segments; per-GB estimate)", COL["v154gb"], "star"))
@@ -513,7 +521,19 @@ def figure(S, gpu_only=False):
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models; estimated from two '
             'chunks per file (GPT-2) or one chunk of four files per part (SmolLM2, Qwen), since its time per token does not depend on how much is coded '
-            '(data/benchmarks/gptzip_estimate.py). Light green: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>.</figcaption>'
+            '(data/benchmarks/gptzip_estimate.py). Light green: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>. Brown: <a href="https://tufalabs.ai/research/tufazip/">tufazip</a> v2, an NNCP-style coder that trains its model while coding.'
+            '<details class=more><summary>tufazip notes</summary>Official code (<a href="https://github.com/Tufalabs/tufazip">Tufalabs/tufazip</a> @ 51e3f68, '
+            '<code>nn.py</code> and its arithmetic coder unchanged; data/benchmarks/tufazip_bench.py): NNCP word preprocessing with its 4,097-word '
+            'enwik9 vocabulary, a 12-layer 163M-parameter Transformer (context 192 tokens) started from the shipped Cycle2 prior (4.33 MB), each input '
+            'split into 64 interleaved streams; every step runs the 64 contexts in bf16 on the GPU, codes their 64 next tokens and takes one Adam step on '
+            'them, and every 500K tokens it retrains on up to 35M earlier tokens. Deviations from the paper run (enwik9 on 2 B200s): one H100 with the '
+            'same 64 streams in one batch instead of 32 on each of two GPUs; an encoder for the fixed vocabulary (the official preprocessor builds a new '
+            'vocabulary per input, but the prior is tied to enwik9&rsquo;s): case and space codes as in <code>preprocess.c</code>, then greedy longest match, '
+            'plus one extra leading space symbol when an input does not start with a letter (the official decoder drops the first one), decoded by the '
+            'official <code>preprocess.c</code>; the retraining runs at most once per 1 MB input, so the per-GB times leave out the retraining a 1 GB stream would do '
+            '(the paper reports about 175 h per GB on 2 B200s). Vocabulary and prior are not charged. 64 streams is the paper&rsquo;s setting; 256 streams ran '
+            '2.9x faster on a 100 KB smoke test but cut the ratio from 5.58 to 4.93. Per GB: model build and prior load (3 s) once plus the measured time '
+            'per byte scaled to 10<sup>9</sup> bytes; every round trip is exact (jobs 2672126, 2672127, 2672399, 2672400).</details></figcaption>'
             '<div class=sub>Every round trip passes. y: compression ratio (original bytes / compressed bytes), weighted geometric mean of '
             'the parts&rsquo; geometric means over their inputs (enwik8 1/4, PairLogsLong 3/4: its 6 sessions are 2 per agent, so each agent counts 1/4). x: the parts&rsquo; estimated wall time for 1 GB, weighted the same way, log scale; times of versions before v17.1 come from batches and archives that mix the three agents. Classical: '
             'the summed time over all inputs divided by the 8 cores. v15.3: model load once plus the measured time per byte scaled to '
