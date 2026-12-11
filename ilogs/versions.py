@@ -595,6 +595,17 @@ VERSIONS = {
                           archive=dict(m_far=48, m_near=128, fields=("auto",), vmask=True, marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v17.6-s4k: v17.5f-s4k on the v26s10 pair model (finetune pair_v26p4096: shared 4,096-pair dictionary p4096_a1bg, trained
+    # untied rows, 4,096-event segments, 4K steps; int sha a9df3e79). Bits per original byte vs v26s10: +1.86% enwik8, +1.24%
+    # PairLogs, +1.67% agent, +0.46% syslog; 0.785-0.889 events per token. No corpus index (it is keyed on plain tokens).
+    "ilogs-gpu-v17.6-s4k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=1.0, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-pair_v26p4096/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto",), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v17.2-s8k: v21l12 (12 layers from v20l14, dropping its stored layers 4 and 6; 7.5K-step heal; int sha 5995a49c) at
     # 8,192-token segments, gating + CPU drafts. Held-out GB stream vs v18wd_long: +6.8 to +7.2% agent bits (+3.6% vs v20l14).
     "ilogs-gpu-v17.2-s8k": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v21l12_heal/merged",
