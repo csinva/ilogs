@@ -20,7 +20,8 @@ import triton
 import triton.language as tl
 
 # K4 score kernel (same integers): 0 = _k4_scores (v17), 1 = _k4_scores2 (K4 m as two int8 halves, two 128-channel dots),
-# 2 = _k4_scores3 (four 32-channel dots, q groups loaded once). ILOGS_K4V="unzip,zip" (zip: RECOMP tiles; _isk_a: 0 or 1)
+# 2 = _k4_scores3 (four 32-channel dots, q groups loaded once). ILOGS_K4V="unzip,zip" (zip: RECOMP tiles; _isk_a: 0 or 1).
+# Unzip tiles also tried: keys as the left MMA operand (s^T = K4 . q^T): 6.7 ms vs 5.5 (2); recomputed scores: 8.1 ms (k4_attn_bench.py)
 K4V_DEC, K4V_ZIP = (int(v) for v in os.environ.get("ILOGS_K4V", "2,1").split(","))  # fastest per tile kind (k4_attn_bench.py)
 
 
@@ -81,22 +82,6 @@ def _k4_scores3(q0, q1, q2, q3, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr)
 
 
 @triton.jit
-def _k4_scores4(q0, q1, q2, q3, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr):
-    """K4V = 3: _k4_scores3 with the keys as the left operand (s^T = K4_g . Q8_g^T, [BN, R]), so the unpacked nibbles feed
-    the MMA from registers; q0..q3 are the transposed q groups [32, R]. Returns s [R, BN]; the same integers."""
-    dg = tl.arange(0, 32)
-    w = tl.load(KMB + ci * 8, mask=kmask, other=0)
-    b0 = tl.load(kb + ci[:, None] * sc_p + dg[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
-    b1 = tl.load(kb + ci[:, None] * sc_p + 32 + dg[None, :], mask=kmask[:, None], other=0).to(tl.int8, bitcast=True)
-    s = tl.dot((b0 << 4) >> 4, q0, out_dtype=tl.int32) * (w & 255)[:, None]
-    s += tl.dot((b1 << 4) >> 4, q1, out_dtype=tl.int32) * ((w >> 8) & 255)[:, None]
-    s += tl.dot(b0 >> 4, q2, out_dtype=tl.int32) * ((w >> 16) & 255)[:, None]
-    s += tl.dot(b1 >> 4, q3, out_dtype=tl.int32) * ((w >> 24) & 255)[:, None]
-    E = tl.load(KEB + ci * 8, mask=kmask, other=0).to(tl.int32)
-    return tl.trans(s << E[:, None])
-
-
-@triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, sk_s, sk_p, sk_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
            PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0, K4V: tl.constexpr = 0):
@@ -133,12 +118,6 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
             q1 = tl.load(QH + qbase[:, None] + 32 + dg[None, :])
             q2 = tl.load(QH + qbase[:, None] + 64 + dg[None, :])
             q3 = tl.load(QH + qbase[:, None] + 96 + dg[None, :])
-        if K4V == 3:  # transposed q groups [32, R]
-            dg = tl.arange(0, 32)
-            q0 = tl.load(QH + qbase[None, :] + dg[:, None])
-            q1 = tl.load(QH + qbase[None, :] + 32 + dg[:, None])
-            q2 = tl.load(QH + qbase[None, :] + 64 + dg[:, None])
-            q3 = tl.load(QH + qbase[None, :] + 96 + dg[:, None])
     else:
         ql = tl.load(QL + qoff, mask=valid[:, None], other=0)
         esh = tl.zeros([R], tl.int32) + SH
@@ -163,8 +142,6 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
                 s = _k4_scores2(qh, kb, ci, kp < end, kmb, keb, sk_p, BN)
             elif K4V == 2:
                 s = _k4_scores3(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
-            elif K4V == 3:
-                s = _k4_scores4(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
             else:
                 s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
         elif Q8:
@@ -219,8 +196,6 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
                         s = _k4_scores2(qh, kb, ci, kp < end, kmb, keb, sk_p, BN)
                     elif K4V == 2:
                         s = _k4_scores3(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
-                    elif K4V == 3:
-                        s = _k4_scores4(q0, q1, q2, q3, kb, ci, kp < end, kmb, keb, sk_p, BN)
                     else:
                         s = _k4_scores(QH, qbase, kb, ci, kp < end, kmb, keb, sk_p, BN, R)
                 elif Q8:

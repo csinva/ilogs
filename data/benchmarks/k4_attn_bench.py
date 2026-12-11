@@ -47,7 +47,7 @@ def timeit(f, n=20):
 
 res = dict(W=W, ring=RING, rows={})
 for S in [int(s) for s in a.slots.split(",")]:
-    for k4, v in ((False, 0), (True, 0), (True, 1), (True, 2), (True, 3)):  # v: engine_int_attn K4V (K4 score kernel; unzip and zip)
+    for k4, v in ((False, 0), (True, 0), (True, 1), (True, 2)):  # v: engine_int_attn K4V (K4 score kernel; unzip and zip)
         A.K4V_DEC = A.K4V_ZIP = v
         kc, vc, km, ke = caches(S, k4)
         # unzip: each slot a tile of 8 positions at a random position past the window (steady state)
