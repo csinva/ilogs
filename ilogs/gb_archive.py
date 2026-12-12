@@ -278,7 +278,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         ids = sgt.encode(texts) if sgt is not None else encode_np(coder, texts) if fast_detok.ON else coder.encode_texts(texts)
         pst["tokenize_s"] = time.time() - t; t = time.time()
         if ntk is not None:
-            pst["tok_native"] = sgt.stats()
+            pst.update({"tok_native_" + k: v for k, v in sgt.stats().items()})  # fallback_texts: texts tokenized by HF instead
         elif sgt is not None and tok_seg.tok_tiktoken.ON:
             pst["tok_fallbacks"] = sgt.fallbacks  # texts retokenized with HF after the tiktoken ids failed the byte check
         counts = np.array([len(x) for x in ids], dtype=np.int64)
