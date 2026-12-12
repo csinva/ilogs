@@ -181,11 +181,20 @@ class IntV2M:
         HK = Kt.shape[1]
         H = self.nh
         G = H // HK
+        hw = (getattr(self, "head_win", None) or {}).get(l)   # per-KV-head windows (int-v3, intv3_ref item 8)
+        if hw:
+            wh = torch.tensor([hw.get(h, win)[0] for h in range(HK)], device=Q.device)[:, None, None]   # [HK, 1, 1]
         if cache.ring[l]:                      # one step over the ring: every filled slot is visible
             assert T == 1
             n_all = min(pos0 + 1, Kt.shape[-1])
             shg = SH.reshape(B, HK, G, 1) if torch.is_tensor(SH) else SH
-            return self._attend(Q.reshape(B, HK, G, HD), Kt[..., :n_all], Vv[:, :, :n_all], None, shg).reshape(B, 1, H * HD)
+            vis = None
+            if hw:                             # the ring holds the layer window; a short head sees the keys k >= p - w + 1 or k < sinks
+                W, s0 = win
+                j = torch.arange(n_all, device=Q.device)
+                kp = torch.where(j < s0, j, pos0 - torch.remainder(pos0 - j, W))   # key position of ring slot j at position pos0
+                vis = ((kp >= pos0 - (wh - 1)) | (kp < s0))[None].expand(B, HK, G, n_all)
+            return self._attend(Q.reshape(B, HK, G, HD), Kt[..., :n_all], Vv[:, :, :n_all], vis, shg).reshape(B, 1, H * HD)
         outs = []
         for t0 in range(0, T, chunk):
             Tc = min(chunk, T - t0)
@@ -197,9 +206,12 @@ class IntV2M:
             kk = torch.arange(n, device=Q.device)[None, :]
             pp = (pos0 + t0 + torch.arange(Tc, device=Q.device))[:, None]
             vis = kk <= pp
-            if win is not None:
-                vis = vis & ((kk >= pp - (win[0] - 1)) | (kk < win[1]))
-            vis = vis.repeat(G, 1)                                         # rows (g, t) -> g * Tc + t
+            if hw:                                                         # [HK, G Tc, n]: each KV head its window
+                vis = (vis[None] & ((kk[None] >= pp[None] - (wh - 1)) | (kk[None] < win[1]))).repeat(1, G, 1)
+            else:
+                if win is not None:
+                    vis = vis & ((kk >= pp - (win[0] - 1)) | (kk < win[1]))
+                vis = vis.repeat(G, 1)                                     # rows (g, t) -> g * Tc + t
             o = self._softmax_pv(s, vis, Vv, n, shg)                        # [B, 8, G Tc, 128]
             outs.append(o.view(B, HK, G, Tc, HD).permute(0, 3, 1, 2, 4).reshape(B, Tc, H * HD))
         assert n_all <= cache.S

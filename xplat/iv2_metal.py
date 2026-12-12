@@ -730,6 +730,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     threadgroup long4 part[256];
     threadgroup long red[8];
     const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const int NEG = -2147483647 - 1;
@@ -758,7 +759,7 @@ kernel void attn_r(device const long* Q [[buffer(0)]], device const char* Kc [[b
     int m0 = NEG, m1 = NEG;
     for (long k = tid; k < n; k += 256) {
         const long kk = kp[k];
-        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
+        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - Wj + 1 || kk < sinks);
         int s0 = NEG, s1 = NEG;
         if (vis && k4l) {
             k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[0][0], s0, s1);
@@ -830,6 +831,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup long part[8][256];
     threadgroup long red[8];
     const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const int NEG = -2147483647 - 1;
@@ -866,7 +868,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     int m0 = NEG, m1 = NEG;
     for (long k = tid; k < n; k += 256) {
         const long kk = kp[k];
-        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
+        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - Wj + 1 || kk < sinks);
         int s0 = NEG, s1 = NEG;
         if (vis && k4l) {
             if (prm[9] == 2) k4_score_p(K4 + k * 64, M4 + k * 4, E4[k], qp, s0, s1); else k4_score(K4 + k * 64, M4 + k * 4, E4[k], &q[0][0], s0, s1);
@@ -1018,6 +1020,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup long part[8][256];
     threadgroup long red[8];
     const long r = gid / NJ, j = gid % NJ, SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const int NEG = -2147483647 - 1;
@@ -1044,7 +1047,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     device const int* kp = kpos + b * nslot;
     device int* Sr = S + (r * NJ + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
-    scores_wide(0, n, tid, kp, p, win, W, sinks, k4l, K, K4, M4, E4, &q[0][0], Sr, nslot, m0, m1);
+    scores_wide(0, n, tid, kp, p, win, Wj, sinks, k4l, K, K4, M4, E4, &q[0][0], Sr, nslot, m0, m1);
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
     long lsum0 = 0, lsum1 = 0;
@@ -1118,6 +1121,7 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
     const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const long k0 = c * chunk, k1 = lmin(n, k0 + chunk);
@@ -1139,7 +1143,7 @@ kernel void attn_s1(device const long* Q [[buffer(0)]], device const char* Kc [[
     int m0 = NEG, m1 = NEG;
     for (long k = k0 + tid; k < k1; k += 256) {
         const long kk = kp[k];
-        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - W + 1 || kk < sinks);
+        const bool vis = kk >= 0 && kk <= p && (!win || kk >= p - Wj + 1 || kk < sinks);
         int s0 = NEG, s1 = NEG;
         if (vis && k4l) {
             if (prm[9] == 2) k4_score_p(K4 + k * 64, M4 + k * 4, E4[k], qp, s0, s1); else k4_score(K4 + k * 64, M4 + k * 4, E4[k], q, s0, s1);
@@ -1185,6 +1189,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     const long r = prm[13] ? (long)(gid % RR) : gid / (NJ * C), j = prm[13] ? (long)((gid / RR) % NJ) : (gid / C) % NJ;
     const long c = prm[13] ? (long)(gid / (NJ * RR)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long b = rslot[r], p = rpos[r];
     const long n = ring ? nslot : lmin(p + 1, nslot);
     const long k0 = c * chunk, k1 = lmin(n, k0 + chunk);
@@ -1199,7 +1204,7 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     device const int* kp = kpos + b * nslot;
     device int* Sr = S + (r * NJ + j) * 2 * nslot;
     int m0 = NEG, m1 = NEG;
-    scores_wide(k0, k1, tid, kp, p, win, W, sinks, k4l, K, K4, M4, E4, q, Sr, nslot, m0, m1);
+    scores_wide(k0, k1, tid, kp, p, win, Wj, sinks, k4l, K, K4, M4, E4, q, Sr, nslot, m0, m1);
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
     if (tid == 0) { Mp[((r * NJ + j) * C + c) * 2] = M0; Mp[((r * NJ + j) * C + c) * 2 + 1] = M1; }
@@ -1557,6 +1562,7 @@ kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc
     const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
     const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
@@ -1581,7 +1587,7 @@ kernel void attn_s1g_1(device const long* Q [[buffer(0)]], device const char* Kc
     for (long k = k0 + tid; k < k1; k += 256) {
         const long kk = kp[k];
         bool vis[1];
-        for (int t = 0; t < 1; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        for (int t = 0; t < 1; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - Wj + 1 || kk < sinks);
         int a[1][2];
         for (int t = 0; t < 1; t++) { a[t][0] = 0; a[t][1] = 0; }
         if (k4l) {
@@ -1750,6 +1756,7 @@ kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc
     const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
     const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
@@ -1774,7 +1781,7 @@ kernel void attn_s1g_2(device const long* Q [[buffer(0)]], device const char* Kc
     for (long k = k0 + tid; k < k1; k += 256) {
         const long kk = kp[k];
         bool vis[2];
-        for (int t = 0; t < 2; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        for (int t = 0; t < 2; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - Wj + 1 || kk < sinks);
         int a[2][2];
         for (int t = 0; t < 2; t++) { a[t][0] = 0; a[t][1] = 0; }
         if (k4l) {
@@ -1943,6 +1950,7 @@ kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc
     const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
     const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
@@ -1967,7 +1975,7 @@ kernel void attn_s1g_3(device const long* Q [[buffer(0)]], device const char* Kc
     for (long k = k0 + tid; k < k1; k += 256) {
         const long kk = kp[k];
         bool vis[3];
-        for (int t = 0; t < 3; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        for (int t = 0; t < 3; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - Wj + 1 || kk < sinks);
         int a[3][2];
         for (int t = 0; t < 3; t++) { a[t][0] = 0; a[t][1] = 0; }
         if (k4l) {
@@ -2136,6 +2144,7 @@ kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc
     const long g = prm[13] ? (long)(gid % GG) : gid / (NJ * C), j = prm[13] ? (long)((gid / GG) % NJ) : (gid / C) % NJ;
     const long c = prm[13] ? (long)(gid / (NJ * GG)) : gid % C;
     const long SH = prm[0], nslot = prm[1], ring = prm[2], W = prm[3], sinks = prm[4], win = prm[5];
+    const long Wj = prm[15] ? prm[16 + j] : W;   // per-KV-head windows (intv3_ref item 8): KV head j = this pair of q heads
     const long r0 = g0[g], nr = gn[g];
     const long b = rslot[r0];
     const bool GF32 = (prm[12] & 2) != 0;                  // fp32-FMA scores
@@ -2160,7 +2169,7 @@ kernel void attn_s1g_4(device const long* Q [[buffer(0)]], device const char* Kc
     for (long k = k0 + tid; k < k1; k += 256) {
         const long kk = kp[k];
         bool vis[4];
-        for (int t = 0; t < 4; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - W + 1 || kk < sinks);
+        for (int t = 0; t < 4; t++) vis[t] = t < nr && kk >= 0 && kk <= pp[t] && (!win || kk >= pp[t] - Wj + 1 || kk < sinks);
         int a[4][2];
         for (int t = 0; t < 4; t++) { a[t][0] = 0; a[t][1] = 0; }
         if (k4l) {
@@ -2700,6 +2709,7 @@ class IV2Metal:
                        threads=B * 32 * 128, group_size=128)
             n = min(pos + 1, Sc)
             S = self._buf("S", (B, 8, 2, Sc), torch.int32)
+            assert not getattr(m, "head_win", None), "per-KV-head windows: rows mode only"
             L.attn(Q, cache.K[l], cache.V[l], S, O, prm((n, p["SH"], Sc), dev), threads=B * 8 * 256, group_size=256)
             A, A16 = self._x("A8", (B, 2048))
             L.req8_rows(O, p["ev"], A, rs, rs0, prm((2048, 0, 0), dev), A16, threads=B * 256, group_size=256)
@@ -2856,6 +2866,14 @@ class IV2Metal:
         self._pk = dict(P=P, Np=P + pad, cols=cols, inv=inv, ok=ok, w8=w8, w16=w8.to(torch.float16).contiguous(),
                         mv=hmv.index_select(0, gi).contiguous(), Vid=Vid)
 
+    def _hwt(self, l):
+        """Attention prm tail prm[15 .. 23]: per-KV-head windows of layer l (flag, window of KV heads 0 .. 7; meta "head_windows")."""
+        hw = getattr(self.m, "head_win", None) or {}
+        if l not in hw:
+            return (0,) * 9
+        W = self.m.win[l][0]
+        return (1,) + tuple(hw[l].get(h, (W, 0))[0] for h in range(8))
+
     def set_full_pack(self):
         """Token pairs: the packed vocabulary of every token id < V and every pair (ilogs pairs.full_pack): its CDF equals
         intv3_ref 1b's over the V + n columns, so the test vector and the self-check run through it."""
@@ -2953,22 +2971,22 @@ class IV2Metal:
             if C == 1 and ABL == "ring":
                 pass                                        # timing only: no attention in single-chunk (ring) layers
             elif C == 1:
-                (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]), RSPARSE, TGS), dev),
+                (L.attn_rw if WIDE_S and MMA_PV == 2 and not cache.v4[l] else L.attn_rv if MMA_PV == 2 and not cache.v4[l] else L.attn_r)(Q, cache.K[l], cache.V[l], S, O, cache.kpos[l], rslot, rpos, prm(ap + (0, 0, k4l) + fa + (int(cache.v4[l]), RSPARSE, TGS) + self._hwt(l), dev),
                          cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * nj * 256, group_size=256)
             else:
                 chunk = -(-nk // C)
                 grp = self._groups if (GROUP and self._groups is not None and not cache.v4[l] and k4l in (0, 1) and chunk <= 8192) else None
-                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R), dev)
+                pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R) + self._hwt(l), dev)
                 Mp = self._buf("Mp", (R, nj, C, 2), torch.int64)
                 Ap = self._buf("Ap", (R, nj, C, 256), torch.int64)
                 Lp = self._buf("Lp", (R, nj, C, 2), torch.int64)
                 if grp is not None:
                     for nr, gg0, ggn, G in grp:
-                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G), dev)
+                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G) + self._hwt(l), dev)
                         if ABL != "s1g": getattr(L, f"attn_s1g_{nr}")(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pg, cache.M[l], cache.Ek[l],
                                                                      gg0, ggn, threads=G * nj * C * 256, group_size=256)
                     for nr, gg0, ggn, G in grp:
-                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G), dev)
+                        pg = prm(ap + (C, chunk, k4l) + fa + (P32 | 2 * GF32 | 4 * SPARSE, GORD, G) + self._hwt(l), dev)
                         if ABL != "s2g": getattr(L, f"attn_s2g_{nr}")(Q, cache.V[l], S, Mp, Ap, Lp, rslot, rpos, pg, gg0, ggn,
                                                                      threads=G * nj * C * 256, group_size=256)
                 elif ABL != "s1": (L.attn_s1w if WIDE_S else L.attn_s1)(Q, cache.K[l], S, Mp, cache.kpos[l], rslot, rpos, pr, cache.M[l], cache.Ek[l],

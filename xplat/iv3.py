@@ -148,6 +148,11 @@ class IntV3M(iv2.IntV2M):
         if ws:
             self.win = [(int(x), int(self.meta.get("window_sinks", 4))) if x else None for x in ws]
         self.L = len(self.layers)
+        self.head_win = {}                        # per-KV-head windows (intv3_ref item 8): {layer: {kv_head: (window, sinks)}}
+        for li, h, w, sk in (self.meta.get("head_windows") or []):
+            assert self.win[li] is not None and int(sk) == self.win[li][1] and int(w) <= self.win[li][0], (li, h, w, sk, self.win[li])
+            assert self.hks is None and self.q8, "per-KV-head windows: 8 KV heads, int8 q (intv3_ref item 8)"
+            self.head_win.setdefault(int(li), {})[int(h)] = (int(w), int(sk))
         self.dblock = int(self.meta.get("d_block") or 0)          # 0: v2 / static site d (every model before d=b128)
         self.decap = int(self.meta.get("d_ecap", 20))
         if self.dblock:
