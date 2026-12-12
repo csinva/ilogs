@@ -60,6 +60,11 @@ from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 # d_ecap <= 23 and <= 32 blocks) and a per-column requant; same integers. Microbench 2678550: down kernel -14% at 3,008 rows,
 # no gain at 16,384 rows.
 DOWN_F64 = _os.environ.get("ILOGS_DOWN_F64", "0") == "1"
+# ILOGS_DOWN_I32=1 (off): _igemm_down_b I32: per tile, if every row r passes S_r = sum_j BJ[tile, j] << (e_rj - m_r) < 2^31
+# (m_r = min_j e_rj; BJ[tile, j] = 127 max over the tile's 64 columns n of sum_k |W[n, 128 j + k]| >= |A_j . W_j| for int8 A in
+# [-127, 127]), the block sum runs in int32 as acc32 = sum_j (A_j . W_j) << (e_rj - m_r): every partial sum is bounded by S_r, every
+# term is a multiple of 2^0 after the shift, so acc64 = acc32 << m_r exactly; other tiles keep the int64 sum. Same integers.
+DOWN_I32 = int(_os.environ.get("ILOGS_DOWN_I32", "0"))
 # ILOGS_NORM32=1 (off): _norm8s N32, the static norm sites in int32 where the values provably fit (needs p["n32"]); same integers
 NORM32 = _os.environ.get("ILOGS_NORM32", "1") == "1"  # default on since v19.6 (same integers)
 ZIP_HSPLIT = int(_os.environ.get("ILOGS_IATT_ZIP_HSPLIT", "1"))  # zip, head_windows layers: one attention launch per window (same integers)
@@ -644,7 +649,7 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
 
 @triton.jit
 def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr,
-                  F64: tl.constexpr = 0):
+                  F64: tl.constexpr = 0, I32: tl.constexpr = 0, BJ=0, NBP: tl.constexpr = 32):
     """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
     DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq.
     F64 (ILOGS_DOWN_F64): 1 the block sum in float64, acc += float(A_j . W_j) * 2^e: every term (|dot| < 2^21, e <= ECAP <= 23)
@@ -676,14 +681,43 @@ def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr
         y = _rq_c(acci, mq[None, :], sh[None, :])
         tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
         return
-    acc = tl.zeros([BM, BN], tl.int64)
-    for j in range(0, NB):
-        kk = j * DB + rk
-        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
-        w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
-        aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
-        e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
-        acc += aj.to(tl.int64) << e[:, None]
+    if I32:  # ILOGS_DOWN_I32: int32 block sum on tiles whose rows all pass the bound (see DOWN_I32)
+        jj = tl.arange(0, NBP)
+        vj = (rm[:, None] < M) & (jj[None, :] < NB)
+        et = tl.load(DE + rm[:, None] * NB + jj[None, :], mask=vj, other=0).to(tl.int32)
+        mr = tl.min(tl.where(vj, et, 64), 1)
+        mr = tl.where(rm < M, mr, 0)
+        bj = tl.load(BJ + pn * NB + jj, mask=jj < NB, other=0).to(tl.int64)
+        sr = tl.sum(tl.where(vj, bj[None, :] << (et - mr[:, None]).to(tl.int64), 0), 1)
+        slow = tl.max((sr >= 2147483648).to(tl.int32), 0)
+        if slow == 0:
+            acc32 = tl.zeros([BM, BN], tl.int32)
+            for j in range(0, NB):
+                kk = j * DB + rk
+                a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+                w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+                aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+                e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int32)
+                acc32 += aj << (e - mr)[:, None]
+            acc = acc32.to(tl.int64) << mr.to(tl.int64)[:, None]
+        else:
+            acc = tl.zeros([BM, BN], tl.int64)
+            for j in range(0, NB):
+                kk = j * DB + rk
+                a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+                w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+                aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+                e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+                acc += aj.to(tl.int64) << e[:, None]
+    else:
+        acc = tl.zeros([BM, BN], tl.int64)
+        for j in range(0, NB):
+            kk = j * DB + rk
+            a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+            w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+            aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+            e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+            acc += aj.to(tl.int64) << e[:, None]
     mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
     sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
     p = acc * mq[None, :]
@@ -856,6 +890,12 @@ class IntV3Fast(IntV3):
             sl = ((getattr(self, "meta", None) or {}).get("static_log2") or {}).get("d") or [0] * len(self.layers)
             for p_, e_ in zip(self.layers, sl):
                 p_["sd_probe"] = torch.tensor([int(e_) + 12], dtype=torch.int64, device="cuda")
+        if self.dblock and DOWN_I32:  # _igemm_down_b I32 bounds per (64-column tile, block)
+            for p_ in self.layers:
+                wd_ = p_["down8"][0]
+                nI_, N_ = wd_.shape[1], wd_.shape[0]
+                l1 = wd_.to(torch.int64).abs().view(N_, nI_ // 128, 128).sum(-1)  # [N, NB]
+                p_["bj"] = (127 * l1.view(N_ // 64, 64, -1).amax(1)).contiguous()  # [N / 64, NB] int64
         if self.dblock:
             assert self.dblock == 128 and all(int(q["gu8"][0].shape[0]) // 2 % 128 == 0 for q in self.layers), "d_block 128 needs MLP widths in 128s"
             self._dexp(1)
@@ -1040,7 +1080,8 @@ class IntV3Fast(IntV3):
                 BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
                 _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
                                                                            BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd,
-                                                                           F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32))
+                                                                           F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32),
+                                                                           **(dict(I32=1, BJ=p["bj"], NBP=triton.next_power_of_2(NB)) if DOWN_I32 and BNd == 64 and NB <= 32 else {}))
                 continue
             if (GUFUSE and sd) or (PROBE_SD == 1 and getattr(self, "dblock", 0)):
                 w, mq, sh = p["gu8"]
