@@ -223,6 +223,59 @@ kernel void req8_rows(device const long* u [[buffer(0)]], device const long* ev 
     if (tid == 0) { const long r0 = lmax(bitlen(M) - 16, 0L); rs[row] = M >> r0; rs0[row] = r0; }
 }
 
+#if defined(REGN)
+// Register-resident norms (IV_REGN, default on): the row's new x in xv[k] = x[row, tid + 256 k], so the norm reads no device
+// memory for x. The arithmetic is norm8_row / norm8s_row / l2n_row's, term for term, in the same order.
+#define RE (HID / 256)
+inline long rn_s0(thread const long* xv, threadgroup long* red, uint sg, uint ln) {
+    long mb = 0;
+    for (int k = 0; k < RE; k++) { const long a = xv[k]; mb = lmax(mb, bitlen(a < 0 ? -a : a)); }
+    return lmax(tg_max<256>(mb, red, sg, ln) - 18, 0L);
+}
+inline void norm8_reg(thread const long* xv, device const long* G, device float* X, device half* X16, device long* rs_o, device long* rs0_o,
+                      uint row, uint tid, uint sg, uint ln, threadgroup long* red) {
+    const long d = HID, s0 = rn_s0(xv, red, sg, ln);
+    long n2 = 0, mu = 0, uv[RE];
+    for (int k = 0; k < RE; k++) {
+        const long v = fshr(xv[k], s0); n2 += v * v; const long u = v * G[tid + 256 * k]; uv[k] = u; mu = lmax(mu, u < 0 ? -u : u);
+    }
+    const long n = isqrt(tg_sum<256>(n2, red, sg, ln)) + 1;
+    const long M = lmax(tg_max<256>(mu, red, sg, ln), 1L);
+    for (int k = 0; k < RE; k++) {
+        const long u = uv[k], a = u < 0 ? -u : u, q = divp(a * 254 + M, 2 * M);
+        WX(row * d + tid + 256 * k, u < 0 ? -q : q);
+    }
+    if (tid == 0) {
+        const long v = divp(M << 16, n), r0 = lmax(bitlen(v) - 16, 0L);
+        rs_o[row] = v >> r0; rs0_o[row] = r0;
+    }
+}
+inline void norm8s_reg(thread const long* xv, device const long* G, long mN, long shN, device float* X, device half* X16, device long* rs_o,
+                       device long* rs0_o, uint row, uint tid, uint sg, uint ln, threadgroup long* red) {
+    const long d = HID, s0 = rn_s0(xv, red, sg, ln);
+    long n2 = 0;
+    for (int k = 0; k < RE; k++) { const long v = fshr(xv[k], s0); n2 += v * v; }
+    const long n = isqrt(tg_sum<256>(n2, red, sg, ln)) + 1;
+    const long R = divp(mN << 30, n);
+    for (int k = 0; k < RE; k++) {
+        const long i = tid + 256 * k, y = fshr(fshr(xv[k], s0) * R + (1L << 15), 16);
+        WX(row * d + i, lclamp(fshr(y * G[i] + (1L << (shN - 1)), shN), -127L, 127L));
+    }
+    if (tid == 0) { rs_o[row] = 1; rs0_o[row] = 0; }
+}
+inline void l2n_reg(thread const long* xv, long t, device float* X, device half* X16, uint row, uint tid, uint sg, uint ln, threadgroup long* red) {
+    const long d = HID, s0 = rn_s0(xv, red, sg, ln);
+    long n2 = 0;
+    for (int k = 0; k < RE; k++) { const long v = fshr(xv[k], s0); n2 += v * v; }
+    const long s = isqrt(tg_sum<256>(n2, red, sg, ln)) + 1;
+    const long R = divp(t << 30, s);
+    for (int k = 0; k < RE; k++) WX(row * d + tid + 256 * k, fshr(fshr(xv[k], s0) * R + (1L << 29), 30));
+}
+#define NORM_REG(xv) { if (prm[3] == 0) norm8_reg(xv, G, X, X16, rs, rs0, row, tid, sg, ln, red); \
+    else if (prm[3] == 2) norm8s_reg(xv, G, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red); \
+    else l2n_reg(xv, prm[2], X, X16, row, tid, sg, ln, red); }
+#endif
+
 // x [R, HID] += requant(GEMM) (saturated), then norm8(x, G) (mode 0) or the head's l2n(x, t) (mode 1).
 // acc [kc, R, HID]; prm {kc, R, t, mode, mN, shN}; mode 2: int-v3 static norm8 (mN, shN)
 kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
@@ -236,6 +289,15 @@ kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* 
     const long a = rs_i[row], a0 = rs0_i[row];
     device long* xr = x + row * d;
     const long SAT = 2147483647L;
+#if defined(REGN)
+    long xv[RE];
+    for (int k = 0; k < RE; k++) {
+        const long i = tid + 256 * k, y = gemm_out(acc, kc, RN, row * d + i, a, a0, m[i], sh[i]);
+        xv[k] = lclamp(xr[i] + y, -SAT, SAT); xr[i] = xv[k];
+    }
+    NORM_REG(xv)
+    return;
+#endif
     for (long i = tid; i < d; i += 256) {
         const long y = gemm_out(acc, kc, RN, row * d + i, a, a0, m[i], sh[i]);
         xr[i] = lclamp(xr[i] + y, -SAT, SAT);
@@ -2428,6 +2490,17 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
     threadgroup_barrier(mem_flags::mem_threadgroup);
     device long* xr = x + row * d;
     const long SAT = 2147483647L;
+#if defined(REGN)
+    long xv[RE];
+    for (int k = 0; k < RE; k++) {
+        const long i = tid + 256 * k;
+        long p = 0;
+        for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
+        xv[k] = lclamp(xr[i] + requant(p * m[i], sh[i]), -SAT, SAT); xr[i] = xv[k];
+    }
+    NORM_REG(xv)
+    return;
+#endif
     for (long i = tid; i < d; i += 256) {
         long p = 0;
         for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
@@ -2462,6 +2535,9 @@ def lib(hk=8, shape=SHAPE0, dblk=0):
         if dblk:
             assert dblk == 128 and ffw % dblk == 0, (dblk, ffw)              # 4 channels a lane in gu_silub
             pre += f"#define DBLK {dblk}\n"
+        if REGN:
+            assert hid % 256 == 0, hid                                       # register norms: HID / 256 values a thread
+            pre += "#define REGN 1\n"
         _LIB[key] = torch.mps.compile_shader(pre + SRC)
     return _LIB[key]
 
@@ -2510,6 +2586,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+REGN = int(os.environ.get("IV_REGN", "0"))            # register-resident res_norm8 / res_norm8b norms (same arithmetic), 0 = the device-memory loops
 PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off
 ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf, s1g, s2g, ring, gemm
 MMA_PV = int(os.environ.get("IV_MMA", "2"))          # P.V: 0 = scalar 4-byte loads, 1 = matrix units (split-K, fp32 tiles of 6-bit P halves), 2 = wide (16-byte V loads, both heads per thread; default)

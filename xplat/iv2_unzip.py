@@ -147,6 +147,25 @@ def decode_segments(m, N, segs, start, batch, log=None, metal=None):
     return out
 
 
+_LAUNCH = {}                                       # IV_COUNT=1: Metal dispatches per kernel name (torch.mps.compile_shader libraries wrapped)
+if os.environ.get("IV_COUNT") == "1":
+    _cs = torch.mps.compile_shader
+
+    class _CountLib:
+        def __init__(self, lib):
+            self._lib = lib
+
+        def __getattr__(self, k):
+            f = getattr(self._lib, k)
+            if not callable(f):
+                return f
+
+            def g(*a, **kw):
+                _LAUNCH[k] = _LAUNCH.get(k, 0) + 1
+                return f(*a, **kw)
+            return g
+    torch.mps.compile_shader = lambda src: _CountLib(_cs(src))
+REPLAY = int(os.environ.get("IV_REPLAY", "0"))      # probes/step_replay.py at this step (timing only; exits)
 FAST_DETOK = os.environ.get("IV_FAST_DETOK", "1") == "1"   # ilogs v18.5 defaults: numpy detokenizer, streaming CPU tail (forked worker)
 STREAM = os.environ.get("IV_STREAM", "1") == "1"
 ORDERS = (32, 16, 8, 4, 2, 1)   # ilogs/vllm_coder.py _NgramDrafter.ORDERS (any drafter gives the same bytes)
@@ -339,6 +358,16 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         g1 = time.perf_counter()
         r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
         tg += time.perf_counter() - g1
+        if REPLAY and steps == REPLAY and cnt.any():   # probes/step_replay.py: this step's rows and head calls, timed by kernel group
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probes"))
+            import step_replay
+            tt, tsl, tp = torch.tensor(rt), torch.tensor(rsl), torch.tensor(rp)
+
+            def _run():
+                x_ = e.step_rows(tt, tsl, tp, c)
+                e.head_cdf(x_, key, 1, rows=rsel).cpu()
+                e.head_cdf(None, bs, 0, rows=rsel2).cpu()
+            step_replay.replay(e, _run, len(rt), int(sum(cnt)) + len(ids), steps)
         if WATCH is not None and WATCH in act and len(act[WATCH]["toks"]) <= 40:
             k = ids.index(WATCH); b0 = base[k]; nr = nrow[k]
             j1 = sum(n - 1 for n in nrow[:k])                       # its draft rows' offset in r1
@@ -370,7 +399,11 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
                 (t1, k1), (t2, k2) = mark[1000], mark[MAXS]
                 print("IV2_MAXSTEPS", json.dumps(dict(steps=MAXS, ms_per_step=round(1000 * (t2 - t1) / (MAXS - 1000), 3),
                                                        tok_s=round((k2 - k1) / (t2 - t1), 1), alive=len(ids),
-                                                       mean_pos=round(sum(len(act[i]["toks"]) for i in ids) / max(len(ids), 1)))), flush=True)
+                                                       mean_pos=round(sum(len(act[i]["toks"]) for i in ids) / max(len(ids), 1)),
+                                                       rows_per_step=round(rows_total / steps, 1), tokens_per_step=round(tok_total / steps, 1),
+                                                       host_s=round(time.time() - t0 - tg, 2), gpu_calls_s=round(tg, 2),
+                                                       prof={k: (round(v, 3) if isinstance(v, float) else v) for k, v in getattr(e, "prof", {}).items()} or None,
+                                                       launches=dict(_LAUNCH) or None)), flush=True)
                 if os.environ.get("IV_DUMP"):
                     json.dump([act[i]["toks"] for i in ids], open(os.environ["IV_DUMP"], "w"))
                 sys.exit(0)
