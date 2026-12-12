@@ -1,0 +1,63 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/scan16_N/merged",
+ "name": "scan16_N",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 16384,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 417,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816516,
+ "bits": 18140388.0,
+ "bpb": 0.538534,
+ "by_position": {
+  "0-64": {
+   "events": 26659,
+   "bits_per_event": 5.09305
+  },
+  "64-256": {
+   "events": 80010,
+   "bits_per_event": 3.1059
+  },
+  "256-1024": {
+   "events": 319966,
+   "bits_per_event": 2.73075
+  },
+  "1024-2048": {
+   "events": 426705,
+   "bits_per_event": 2.6029
+  },
+  "2048-4096": {
+   "events": 853339,
+   "bits_per_event": 2.63589
+  },
+  "4096-8192": {
+   "events": 1704687,
+   "bits_per_event": 2.64001
+  },
+  "8192-16384": {
+   "events": 3405150,
+   "bits_per_event": 2.64951
+  }
+ },
+ "seconds": 69
+}

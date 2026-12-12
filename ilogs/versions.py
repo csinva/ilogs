@@ -680,6 +680,20 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.3 (2026-12-12) = v19.2 with the copy-hint CPU work overlapped with GPU pass 1/2 by default (ILOGS_DP_SPLIT=1: plan's
+    # source search in a background numba thread during pass 1, ilogs/copy_dp_split.py; ILOGS_DP_SPEC_SEL=1: next chunk's parse built
+    # while the GPU scores this one). Same archives (sha equal); A/B 2678069 (v19, 16K, 2 reps): zip PairLogs -7.1%, enwik8 -2.3%,
+    # 256 MB enwik9 -1.4%; unzip unchanged. Engine-wide flags like QKFUSE. Prep itself cannot overlap exactly (the packed vocab,
+    # fields tables and copy parse are archive-global).
+    "ilogs-gpu-v19.3": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.2 (2026-12-12) = v19.1 with the fused qkv GEMM + q/k norm + RoPE + KV-store kernel on by default (ILOGS_QKFUSE=1,
     # engine_intv3._igemm_qkr; kernel agent 9339f03). Same archives (sha equal); 64 MB 16K: zip GPU -7.4% / -4.8% (PairLogs / enwik8),
     # unzip -2.0% / -1.2% (job 2678086); 256 MB enwik9: steady +3.1%, zip GPU -5.1%, unzip -3.1% (2678109). Like the EPI3 default,

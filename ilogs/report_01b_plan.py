@@ -326,6 +326,8 @@ fine-tuning report: its results are reported here). Bits change at 4K-token segm
 <tr><td>kvw2_B</td><td>the same with the short heads at 245</td><td>+0.04% / +0.07% vs v28q; -0.36% vs kvw_B</td><td>int 7be4c9ce &rarr; <b>v18.11</b></td><td>0.9</td></tr>
 <tr><td>kvw16_B</td><td>kvw2_B + 2.5K steps on 16K-event rows (v28q packed teacher)</td><td>vs kvw2_B: 4K -0.06%, 8K -0.09%, 16K -0.21%</td><td>int 21918240 &rarr; <b>v18.13 / v19</b></td><td>-</td></tr>
 <tr><td>kvw16b_B</td><td>kvw16_B + 4.5K 16K-event steps, KD 0.5 from v18wc_long (token teacher, unpacked rows), seed 45</td><td>16K -0.13% / 8K -0.11% vs kvw16_B (PairLogs -0.19, agent +0.17); 16K vs own 8K -0.63%</td><td>int 9b2361e3 ok; no version (ratio +0.1%, same speed; the windows cap long-context gains)</td><td>1.25</td></tr>
+<tr><td>scan16_N</td><td>native control: v19 + 2.5K 16K-event steps, no swap</td><td>-0.06% / -0.08% vs v19 (8K / 16K)</td><td>reference for scan16_S1</td><td>0.52</td></tr>
+<tr><td>scan16_S1</td><td>01c Sec. 4 pilot: v19 with layer 13's attention replaced by integer sliding sums (4 int key features 0..15, 4 query features, 4 recent taps), 2.5K 16K-event steps, packed v19 teacher</td><td>unhealed +1.34%; healed +0.40% vs control at 8K and 16K (agent +0.24, PairLogs +0.39, enwik8 +0.45); drop probe: only layers 11 and 13 cost under 4% when removed</td><td>fails the 0.3% per layer bar; parked (upside ~5-6% unzip at most), no kernel work</td><td>0.55</td></tr>
 <tr class=mean><td>total</td><td></td><td></td><td></td><td>~17</td></tr>
 </table>
 <p>Results tables: <code>data/benchmarks/results/pair_pack/</code> (<code>pair_table.py</code>), <code>v26_probe/table.json</code>,
