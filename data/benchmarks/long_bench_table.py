@@ -263,7 +263,7 @@ FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
 ILOGS_BLUE = {"gpu": "#74b3ef", "v195asgb": "#1864ab", "v195lgb": "#1864ab"}  # Fig. 1's ilogs lines: v1 light blue, v19.5 dark blue
 NEURAL_GRAY = "#495057"  # Fig. 1's other neural-network compressors (gptzip, tufazip): dark gray
-FIG1_GLABEL = {"gpu": "ilogs (early vLLM implementation)", "v195asgb": "ilogs", "gptzip": "gptzip"}  # Fig. 1 line labels
+FIG1_GLABEL = {"gpu": "ilogs-v0.5\n(our early vLLM implementation)", "v195asgb": "ilogs-v1 (ours)", "gptzip": "gptzip"}  # Fig. 1 line labels
 FIG1_KINDS = {"classical", "v195asgb", "v195lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
@@ -544,11 +544,12 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
                 pt.update(label=None, gkeep=False)
             if kind in ("v195asgb", "v195lgb"):  # one "ilogs" label for both window models; hovering it highlights both
                 pt["key"] = "ilogs"
-            if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues, under one bold "ilogs (ours)" note
-                pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85), note="ilogs")
+            if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues
+                pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85))
                 pt.update({k: ILOGS_BLUE[kind] for k in ("gcolor", "lcolor") if k in pt})
             if kind in FIG1_GLABEL and "group" in pt:
                 pt["glabel"] = FIG1_GLABEL[kind]
+                pt["gany"] = kind == "gpu"  # the long v0.5 label goes wherever its line has room
             elif kind == overview_series and "group" in pt:
                 pt["glabel"] = "ilogs " + label.rsplit(" ", 1)[0]
         pts.append(pt)
@@ -564,7 +565,6 @@ def figure(S, gpu_only=False):
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
                       notes=() if gpu_only else ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
-                                                {"id": "ilogs", "text": "ilogs (ours)", "color": darken(ILOGS_BLUE["v195asgb"], 0.85)},
                                                 {"id": "neural", "text": "Neural-network baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
     if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
         p10 = []
@@ -653,15 +653,15 @@ def figure(S, gpu_only=False):
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 CPU cores; '
             'dark gray under the bold label Neural-network baselines, the naive gptzip loop (estimated) and tufazip v2 (an online-trained 163M Transformer), each on one H100; '
-            'under the bold label ilogs (ours): light blue, labelled ilogs (early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
-            'dark blue, labelled ilogs, ilogs-gpu-v19.5 on one H100 (per-GB estimate). '
+            'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
+            'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.5 on one H100 (per-GB estimate). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v19.5, the newest version, one GB archive per part: '
             'its short-window model (stars, 2K-16K segments) and long-window model (diamonds, 8K-32K) share its colour, and a dotted line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models (bottom to top: GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); estimated from two '
             'chunks per file (GPT-2) or one chunk of four files per part (SmolLM2, Qwen), since its time per token does not depend on how much is coded '
-            '(data/benchmarks/gptzip_estimate.py). ilogs (early vLLM implementation), light blue: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>. tufazip (dark gray): <a href="https://tufalabs.ai/research/tufazip/">tufazip</a> v2, an NNCP-style coder that trains its model while coding.'
+            '(data/benchmarks/gptzip_estimate.py). ilogs-v0.5 (ilogs-gpu-v1), light blue: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>. tufazip (dark gray): <a href="https://tufalabs.ai/research/tufazip/">tufazip</a> v2, an NNCP-style coder that trains its model while coding.'
             '<details class=more><summary>tufazip notes</summary>Official code (<a href="https://github.com/Tufalabs/tufazip">Tufalabs/tufazip</a> @ 51e3f68, '
             '<code>nn.py</code> and its arithmetic coder unchanged; data/benchmarks/tufazip_bench.py): NNCP word preprocessing with its 4,097-word '
             'enwik9 vocabulary, a 12-layer 163M-parameter Transformer (context 192 tokens) started from the shipped Cycle2 prior (4.33 MB), each input '

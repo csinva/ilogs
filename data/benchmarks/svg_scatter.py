@@ -155,6 +155,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                              f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" stroke-width="1.6" stroke-dasharray="1.5 3" '
                              'stroke-linecap="round"/>')
         named = {G[g][0] for g in G}
+        galts = {G[g][0]: list(G[g]) for g in G if pts[G[g][0]].get("gany")}  # gany: the line's label may sit at any of its points
         pts = [p if p.get("gkeep") or "group" not in p else dict(p, label=p["glabel"]) if i in named else dict(p, label=None)
                for i, p in enumerate(pts)]  # gkeep: a grouped point keeps its own label
     # dots that touch (centres under 10 px apart, chained) share one label: the first point's, with "+k" for the others
@@ -220,18 +221,29 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         return True
 
     for i in sorted(text, key=lambda i: -pts[i]["y"]):
+        rows = text[i].split("\n")  # a label may break into lines at "\n"
+        w, h = 6.1 * max(len(r) for r in rows) + 6, 13 * (len(rows) - 1)
+        for j in (galts.get(i, []) if grouped else []):  # gany: move the label to the first point of its line with a free spot next to it
+            x, y = xy[j]
+            near = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16)]
+            if any(lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2 and free(j, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))
+                   for lx, ly in near):
+                if j != i:
+                    text[j] = text.pop(i)
+                    pts[j] = dict(pts[j], label=pts[i]["label"])
+                    i = j
+                break
         x, y = xy[i]
-        w = 6.1 * len(text[i]) + 6
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
         far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
         cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
-        ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly <= H - B - 2]
+        ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2]
         def clash(c):  # fallback when no spot is free: least label area overlapped
-            b = (c[0] - 1, c[1] - 11, c[0] + w + 1, c[1] + 3)
+            b = (c[0] - 1, c[1] - 11, c[0] + w + 1, c[1] + 3 + h)
             return sum(max(0, min(b[2], q[2]) - max(b[0], q[0])) * max(0, min(b[3], q[3]) - max(b[1], q[1])) for q in labels + dots)
-        lx, ly = next(((lx, ly) for lx, ly in ok if free(i, (lx - 1, ly - 11, lx + w + 1, ly + 3))), min(ok, key=clash) if ok else cands[0])
-        box = (lx - 1, ly - 11, lx + w + 1, ly + 3)
+        lx, ly = next(((lx, ly) for lx, ly in ok if free(i, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))), min(ok, key=clash) if ok else cands[0])
+        box = (lx - 1, ly - 11, lx + w + 1, ly + 3 + h)
         labels.append(box)
         end = leader(x, y, box)
         if end:
@@ -250,11 +262,13 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             o.append(dot)
             continue
         lx, ly, w = place[i]
-        ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10), ly + 2)
+        rows = text[i].split("\n")
+        ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10), ly + 2 + 13 * (len(rows) - 1))
         crowded = any(math.hypot(x - u, y - v) < 14 for k, (u, v) in enumerate(xy) if k != i)  # say which dot a label belongs to
         if math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6):
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
-        lab = E(text[i]) if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{E(text[i])}</tspan>'  # hl: the label acts as a legend entry (HOVER)
+        lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
+        lab = lab if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{lab}</tspan>'  # hl: the label acts as a legend entry (HOVER)
         o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}">{lab}</text>')
     o += note_svg
     o.append("</svg>")
