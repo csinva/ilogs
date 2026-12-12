@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,19 +7,28 @@ name = "ilogs"
 version = "0.1.0"
 description = "Lossless log and text compression with language models and arithmetic coding"
 requires-python = ">=3.11"
+readme = "README.md"
+license = "Apache-2.0"
 dependencies = [
-    "markdown-it-py>=4.3.0",
+    "numba>=0.60",
     "numpy>=2",
+    "safetensors>=0.4",
     "torch>=2.5",
     "transformers>=4.51",
+    "triton>=3.0; sys_platform == 'linux'",
 ]
 
-[tool.setuptools.packages.find]
-include = ["ilogs", "ilogs.*"]
+[project.optional-dependencies]
+dev = ["pytest"]
+reports = ["markdown-it-py>=4.3.0"]
+
+[project.scripts]
+ilogs = "ilogs.cli:main"
+
+[tool.setuptools]
+packages = ["ilogs", "ilogs.finetune", "ilogs.specx"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: local model weights required; never downloads weights"]
 
-[tool.setuptools.package-data]
-ilogs = ["native/*.c", "native/*.h"]
