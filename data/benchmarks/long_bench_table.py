@@ -216,6 +216,10 @@ NEWGB += [("v1810sgb", "ilogs-gpu-v18.10-short-window-model", "v18.9 + gate_k 0.
 NEWGB += [("v1811asgb", "ilogs-gpu-v18.11a-short-window-model", "v18.10 on kvw2_A (5K heal, v28q teacher; short heads 117/181), 2K-8K", "#5f3dc4", ["ilogs-gpu-v18.11a-short-window-model"]),]
 NEWGB += [("v1811sgb", "ilogs-gpu-v18.11-short-window-model", "v18.10 on kvw2_B (5K heal of the 245 head split with v28q as teacher), 2K-8K", "#7048e8", ["ilogs-gpu-v18.11-short-window-model", "ilogs-gpu-v18.11b-short-window-model"]),
           ("v1811lgb", "ilogs-gpu-v18.11-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#7048e8", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v1811ngsgb", "ilogs-gpu-v18.11-no-gains", "ablation: v18.11 without the per-archive norm-gain tuning (bold line), 2K-8K", "#212529", ["ilogs-gpu-v18.11-no-gains"])]
+BOLD = {"v1811ngsgb"}  # drawn with a thick line in Fig. 2a
+NEWGB += [("v1812sgb", "ilogs-gpu-v18.12-short-window-model", "v18.11 + zip-time copy hints (gated), 2K-8K", "#1971c2", ["ilogs-gpu-v18.12-short-window-model"]),
+          ("v1812lgb", "ilogs-gpu-v18.12-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#1971c2", ["ilogs-gpu-v18.2-long-window-model"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
@@ -228,8 +232,8 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
@@ -476,6 +480,8 @@ def figure(S, gpu_only=False):
         if (gpu_only or kind in FIG1_KINDS) and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
+            if kind in BOLD:
+                pt["gwidth"] = 3.5
         if not gpu_only and kind not in ("classical", "cpu", "gptzip", "tufazip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
@@ -1287,6 +1293,39 @@ def html_esc(t):
 
 MACH = Path("data/benchmarks/results/mac/mac_per_gb_h100eval.json")  # Mac decodes of the H100 bench sets (copy of xplat/results)
 MACGB = Path("data/benchmarks/results/mac/mac_per_gb_runs.json")  # measured per-GB Mac runs (copy of xplat/results/mac_per_gb_*.json)
+
+
+def fig_gains_ablation():
+    """Fig. 2c: Fig. 2a zoomed to v18.11 with and without the per-archive norm-gain tuning (ilogs-gpu-v18.11-no-gains, bold)."""
+    allp = gb_points(load_v15())
+    ser = [("v1811sgb", "v18.11 (tuned)", "#7048e8", None), ("v1811ngsgb", "v18.11, no tuning", "#212529", 3.5)]
+    pts, rows = [], {}
+    for kind, name, col, w in ser:
+        for k, d in allp.items():
+            if k[0] != kind or len(d) < 2:
+                continue
+            sg = int(re.findall(r"(\d+)K$", k[1])[0])
+            r, z, u = wmean(d)
+            rows.setdefault(sg, {})[kind] = (r, z, u, d)
+            tip = (f"{name}, {sg}K segments: ratio {r:.2f} (enwik8 {d['enwik8'][0]:.2f}, PairLogs {d['pairlogs'][0]:.2f}), "
+                   f"zip about {fmt(z)} and unzip about {fmt(u)} per GB")
+            pts.append(dict(label=None, zip=z, unzip=u, y=r, color=col, tip=tip, marker="star", gord=-sg,
+                            group=(kind,), glabel=name, gcolor=col, gdash=False, **({"gwidth": w} if w else {})))
+    if len(pts) < 4:
+        return ""
+    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (1 GPU, estimated)",
+                      "compression ratio (higher is better)", tick, 0.2, xfmt=fmt, left=58) for k in ("zip", "unzip")]
+    gain = {sg: v["v1811sgb"][0] / v["v1811ngsgb"][0] - 1 for sg, v in rows.items() if len(v) == 2}
+    per = {sg: {p: v["v1811sgb"][3][p][0] / v["v1811ngsgb"][3][p][0] - 1 for p in ("enwik8", "pairlogs")} for sg, v in rows.items() if len(v) == 2}
+    gs = ", ".join(f"{sg}K +{100 * g:.1f}% (enwik8 +{100 * per[sg]['enwik8']:.1f}%, PairLogs +{100 * per[sg]['pairlogs']:.1f}%)" for sg, g in sorted(gain.items()))
+    return ('<figure id=fig-2c><figcaption>Fig. 2c. What the per-archive tuning buys: <a href="#fig-2a">Fig. 2a</a> zoomed to v18.11 '
+            '(purple) and the same version with the per-archive norm-gain tuning switched off (ilogs-gpu-v18.11-no-gains, bold black line; '
+            'nothing else differs). One star per segment length (2K, 4K, 8K), enwik8 1/4 and PairLogs 3/4 as in Fig. 2a. Ratio gain from '
+            f'the tuning: {gs}.</figcaption>'
+            '<div class=sub>Same estimator and sets as Fig. 2a (jobs 2677831-33 tuned, 2677923-25 untuned; all round trips exact). The tuning '
+            '(81 norm-gain vectors, 47K values, one epoch on a 16 MB sample, about 2 min per GB on the H100) runs concurrently with the CPU '
+            'preprocessing, which takes about as long at 1 GB, so it adds almost nothing to the zip time; unzip only reads the 33-54 KB of '
+            'integer deltas from the header. Hover a star for both sets.</div><div class=two>' + "".join(panels) + "</div></figure>\n")
 
 
 def fig_mac_gb():
@@ -2166,7 +2205,7 @@ def table():
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     tabs = (css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + gb_table() + levers_table())
-    return figure(S) + figure(S, gpu_only=True) + fig_mac(), tabs, S
+    return figure(S) + figure(S, gpu_only=True) + fig_gains_ablation() + fig_mac(), tabs, S
 
 
 H3 = '<h3 id={id} style="display:inline;font-size:1rem;margin:0;border:0;padding:0">'
