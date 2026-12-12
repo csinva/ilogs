@@ -680,6 +680,18 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.4 (2026-12-12) = v19.3 with faster zip CPU prep by default (same archives; preprocessing agent, jobs 2678200/04):
+    # ILOGS_FIELDS_SCAN=nb (numba candidate scan for ts/hex/id fields, ilogs/fields_scan.py), ILOGS_TOK_SEG=1 (tokenize repeated
+    # line segments once, ilogs/tok_seg.py), ILOGS_HOIST_LEAN=1. Prep -1.5 to -1.8 s per 64 MB (about -19%), 256 MB enwik9 zip -4.1 s.
+    "ilogs-gpu-v19.4": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.4a (candidate, 2026-12-12) = v19.3 on kvw3_A: layers 3 and 10 with 6 of 8 KV heads at 245 (full 3:{3,6}, 10:{4,6}; was 4 of 8),
     # healed 2.5K 16K-event steps from kvw16_B with the packed v19 teacher (finetune ede0366; int ac091ad7). Bits vs kvw16_B +0.27% (8K)
     # / +0.26% (16K) Fig. 2a-weighted; unhealed +0.74%.
