@@ -20,7 +20,8 @@ carries the new per-marker pair counts.
 Knobs (zip only; the decoder needs none): ILOGS_COPY_DP_FRAC (0.25: pass-2 events budget), ILOGS_COPY_DP_LAM (0: bits per
 predicted speculative round, 01c Table 11's speed price), ILOGS_COPY_DP_OPEN (28: splice price in bits), ILOGS_COPY_DP_CB (3.8:
 header bytes charged per new copy), ILOGS_COPY_DP_SPEED (0: bytes credited per removed event when keeping a segment),
-ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected).
+ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected), ILOGS_COPY_DP_DENS (0: least estimated
+gain in bits per event of a selected segment).
 """
 import math
 import os
@@ -39,6 +40,8 @@ OPEN = float(os.environ.get("ILOGS_COPY_DP_OPEN", 28.0))
 CB = float(os.environ.get("ILOGS_COPY_DP_CB", 3.8))
 SPEED = float(os.environ.get("ILOGS_COPY_DP_SPEED", 0.0))
 MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
+DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))  # least estimated gain in bits per event of a selected segment
+BINS = (0.0, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # density bins of the dp_hist stat
 
 # ------------------------------------------------------------------ the DP (01c passdp_parse.plan, plus each copy's cost)
 BLOCK = 16384
@@ -465,8 +468,9 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     order = np.argsort(-seg_gain / np.maximum(nev, 1), kind="stable")
     pick = np.zeros(len(seg_g0), dtype=bool)
     used = 0
+    dens = seg_gain / np.maximum(nev, 1)
     for s in order:
-        if seg_gain[s] < MIN_GAIN:
+        if seg_gain[s] < MIN_GAIN or dens[s] < DENS:
             break
         if used + nev[s] > budget:
             continue
@@ -559,6 +563,12 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     nadd = np.bincount(np.searchsorted(seg_g0, p2.add[:, 0], side="right") - 1, minlength=len(seg_g0)) if len(p2.add) else np.zeros(len(seg_g0), np.int64)
     delta = (b2 - b1) + CB * nadd - SPEED * (nev - e2)
     acc = sel & (delta < 0)
+    import json
+    b = np.maximum(np.digitize(dens, BINS) - 1, 0)
+    st["dp_hist"] = json.dumps(dict(bins=BINS, events=np.bincount(b, weights=nev, minlength=len(BINS)).astype(int).tolist(),
+                                    est_bits=np.bincount(b, weights=np.maximum(seg_gain, 0), minlength=len(BINS)).round().tolist(),
+                                    sel_events=np.bincount(b[sel], weights=nev[sel], minlength=len(BINS)).astype(int).tolist(),
+                                    sel_saved_bytes=np.bincount(b[sel], weights=-np.minimum(delta[sel], 0), minlength=len(BINS)).round().tolist()))
     st.update(dp_accepted=int(acc.sum()), dp_est_saved_bytes=float(-delta[acc].sum()))
     p3 = build(acc) if (acc != sel).any() else p2
     if p3 is not p2 and vocab_bad(p3).any():
