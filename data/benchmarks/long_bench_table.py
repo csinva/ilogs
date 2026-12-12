@@ -1275,15 +1275,15 @@ def fig_mac_gb():
     by = {}
     for r in json.load(open(MACH))["runs"]:
         if r.get("hours_per_gb") and (r.get("exact") or r.get("exact_but_old_tokenizer")):
-            by.setdefault(r["version"], {})["enwik8" if "enwik8" in r["set"] else "pairlogs"] = r
+            by.setdefault((r["version"], r.get("segment")), {})["enwik8" if "enwik8" in r["set"] else "pairlogs"] = r
     pts = []
-    for v, d in by.items():
+    for (v, sgm), d in by.items():  # one star per version and segment length (rows without a segment are the version's default)
         if len(d) < 2:
             continue
         e, p_ = d["enwik8"], d["pairlogs"]
         ratio = math.exp(0.25 * math.log(e["ratio"]) + 0.75 * math.log(p_["ratio"]))
         h = 0.25 * e["hours_per_gb"] + 0.75 * p_["hours_per_gb"]
-        nm = v.split(" (")[0].replace("ilogs-gpu-", "")
+        nm = v.split(" (")[0].split(" @")[0].replace("ilogs-gpu-", "") + (f" {sgm // 1024}K" if sgm else "")
         tip = (f"{v}: ratio {ratio:.2f} (enwik8 {e['ratio']:.2f}, PairLogs {p_['ratio']:.2f}; raw 64 MB archives), Mac unzip {h:.1f} h per GB "
                f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; "
                + ("exact except 0232.txt, decoded with the old tokenizer; rerun pending)" if any(not x.get("exact") for x in d.values()) else "exact)")
