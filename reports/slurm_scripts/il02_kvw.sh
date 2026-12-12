@@ -21,12 +21,17 @@ KEEP3=${KEEP3:-5,7,3,6}; KEEP10=${KEEP10:-4,6,7,5}
 short() { .venv/bin/python -c "import sys; k={int(x) for x in sys.argv[1].split(',')}; print(','.join(str(h) for h in range(8) if h not in k))" $1; }
 # kvw2 defaults (ARM=A2 / B2): v28q as the packed teacher, 5,000 steps, seed 43; A / B / C as before (v15c teacher, 2,500 steps, seed 42)
 TCH=$R/v15c_heal/merged SD=42 ST=2500 TM=01:30:00
-case $ARM in A2|B2) TCH=$R/v28q_heal/merged SD=43 ST=5000 TM=02:45:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw2_${ARM%2}} JOB=${JOB:-il02-kvw2-${ARM%2}} ;; esac
+case $ARM in A2|B2) TCH=$R/v28q_heal/merged SD=43 ST=5000 TM=02:45:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw2_${ARM%2}} JOB=${JOB:-il02-kvw2-${ARM%2}} ;;
+    A16|B16) TCH=$R/v28q_heal/merged SD=44 ST=2500 TM=01:30:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw16_${ARM%16}} JOB=${JOB:-il02-kvw16-${ARM%16}} ;; esac
 export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \
        CUTS=logu:5120:5120 SEED=$SD PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg PAIR_INIT=untied PAIR_LR_MULT=3 \
        PAIR_SEG_EVENTS=4096 SAVE_EVERY=250 LR=3e-5 WARMUP=100 START=$R/v28q_heal/merged PAIR_INIT_FROM=$R/v28q_heal/merged \
        STEPS=${STEPS:-$ST} MERGE_EVERY=${MERGE_EVERY:-2500} TIME=${TIME:-$TM} SKIP_CACHE=1
-case ${ARM%2} in
+# kvw16 (2026-12-12, ilogs-main): ARM=A16 / B16 heal kvw2_<arm>/merged (FROM16 overrides) at 16K-event units: CUTS 20,480 tokens,
+# PAIR_SEG_EVENTS 16,384, splice context 16,384, rows of 24,704 tokens x 2 per micro-batch (49,408 tokens, as 3 x 16,512), seed 44, packed v28q teacher
+case $ARM in A16|B16) F16=${FROM16:-$R/kvw2_${ARM%16}/merged}
+    export START=$F16 PAIR_INIT_FROM=$F16 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
+case ${ARM%%[0-9]*} in
     C) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:64;1,5,12:128;3:512;10:1024' ;;
     A) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):117;10:$(short $KEEP10):181" ;;
     B) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
