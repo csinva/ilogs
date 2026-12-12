@@ -1,0 +1,34 @@
+{
+ "4096": {
+  "fused_lo": true,
+  "fused_hi": true,
+  "fold_lo": true,
+  "fold_hi": true,
+  "spread": 40932,
+  "min_width": 2
+ },
+ "65536": {
+  "fused_lo": true,
+  "fused_hi": true,
+  "fold_lo": true,
+  "fold_hi": true,
+  "spread": 39661,
+  "min_width": 2
+ },
+ "1048576": {
+  "fused_lo": true,
+  "fused_hi": true,
+  "fold_lo": true,
+  "fold_hi": true,
+  "spread": 39470,
+  "min_width": 2
+ },
+ "67108864": {
+  "fused_lo": true,
+  "fused_hi": true,
+  "fold_lo": true,
+  "fold_hi": true,
+  "spread": 40987,
+  "min_width": 2
+ }
+}

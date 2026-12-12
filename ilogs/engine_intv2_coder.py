@@ -47,6 +47,9 @@ class IntV2Engine(IntV2Fast):
 
 def _weights(lg):
     e = _ENG[0]
+    if CDF_FMT[0]:
+        from . import cdf_tile
+        return cdf_tile.weights(lg, e.exp_cdf32)
     d = (lg.amax(-1, keepdim=True) - lg).clamp(max=e.exp_cdf.shape[0] - 1)
     return e.exp_cdf32[d.long()]
 
@@ -137,36 +140,58 @@ import triton  # noqa: E402
 import triton.language as tl  # noqa: E402
 
 
+# CDF format of the installed engine: 0 the int-v1 CDF (counts against the row max), 1 the tile-octave CDF (ilogs/cdf_tile.py).
+# Set by EngineCoder (cdf_tile) before any kernel is compiled or captured; every count site passes it as a constexpr.
+CDF_FMT = [0]
+
+
 @triton.jit
-def _iblk(LG, MX, TAB, PB, V, NT, sl, nb, BLK: tl.constexpr):
+def _counts(l, mx, ok, TAB, NT, FMT: tl.constexpr, BLK: tl.constexpr):
+    """int64 counts of BLK logits l (columns b BLK .. b BLK + BLK - 1 of one row, ok: column < V), row max mx. FMT 0:
+    TAB[min(mx - l, NT - 1)]; FMT 1: cdf_tile.weights (tiles of 128 columns; BLK a multiple of 128, aligned)."""
+    if FMT == 0:
+        return tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=ok, other=0).to(tl.int64)
+    NTI: tl.constexpr = BLK // 128
+    l2 = tl.reshape(tl.where(ok, l, -(1 << 30)).to(tl.int64), [NTI, 128])
+    ok2 = tl.reshape(ok, [NTI, 128])
+    rt = ((tl.max(l2, 1) + ((710 << 21) + 709)) // 710) * 710 - (710 << 21)
+    R = ((mx.to(tl.int64) + ((710 << 21) + 709)) // 710) * 710 - (710 << 21)
+    g = tl.minimum((R - rt) // 710, 32)
+    c = tl.load(TAB + tl.minimum(rt[:, None] - l2, NT - 1), mask=ok2, other=0).to(tl.int64)
+    pre = tl.cumsum(c, 1)
+    return tl.reshape((pre >> g[:, None]) - ((pre - c) >> g[:, None]), [BLK])
+
+
+@triton.jit
+def _iblk(LG, MX, TAB, PB, V, NT, sl, nb, BLK: tl.constexpr, FMT: tl.constexpr = 0):
     r = tl.program_id(0).to(tl.int64)
     b = tl.program_id(1)
     j = b * BLK + tl.arange(0, BLK)
     l = tl.load(LG + r * sl + j, mask=j < V, other=0)
     mx = tl.load(MX + r)
-    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
+    c = _counts(l, mx, j < V, TAB, NT, FMT, BLK)
     tl.store(PB + r * nb + b, tl.sum(c, 0))
 
 
 @triton.jit
-def _iblkw(LG, MX, TAB, KB, OUT, V, NT, sl, BLK: tl.constexpr):
+def _iblkw(LG, MX, TAB, KB, OUT, V, NT, sl, BLK: tl.constexpr, FMT: tl.constexpr = 0):
     r = tl.program_id(0).to(tl.int64)
     b = tl.load(KB + r)
     j = b * BLK + tl.arange(0, BLK)
     l = tl.load(LG + r * sl + j, mask=j < V, other=0)
     mx = tl.load(MX + r)
-    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0)
+    c = _counts(l, mx, j < V, TAB, NT, FMT, BLK).to(tl.int32)
     tl.store(OUT + r * BLK + tl.arange(0, BLK), c)
 
 
 @triton.jit
-def _ipart(LG, MX, TAB, T, BELOW, AT, V, NT, sl, BLK: tl.constexpr):
+def _ipart(LG, MX, TAB, T, BELOW, AT, V, NT, sl, BLK: tl.constexpr, FMT: tl.constexpr = 0):
     r = tl.program_id(0).to(tl.int64)
     t = tl.load(T + r)
     j = (t // BLK) * BLK + tl.arange(0, BLK)
     l = tl.load(LG + r * sl + j, mask=j < V, other=0)
     mx = tl.load(MX + r)
-    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
+    c = _counts(l, mx, j < V, TAB, NT, FMT, BLK)
     tl.store(BELOW + r, tl.sum(tl.where(j < t, c, 0), 0))
     tl.store(AT + r, tl.sum(tl.where(j == t, c, 0), 0))
 
@@ -178,7 +203,7 @@ def _prefix(lg):
     tm = e.last_tmax if lg is e.last else None
     mx = (lg.amax(-1) if tm is None else tm.amax(-1)).contiguous()
     pb = torch.empty(R, nb, dtype=torch.int64, device=lg.device)
-    _iblk[(R, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=BLOCK)
+    _iblk[(R, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=BLOCK, FMT=CDF_FMT[0])
     Pc = torch.cat([pb.new_zeros(R, 1), torch.cumsum(pb, -1)], -1)
     return mx, Pc, nb
 
@@ -193,7 +218,7 @@ def bounds_fused(lg, tokens):
     e.pref = (lg, mx, Pc, nb, k, Cs, Bq)  # v13: decode_sel on rows of the same logits reuses this prefix
     t = _pk_in(tokens).long().contiguous()
     below = torch.empty(R, dtype=torch.int64, device=lg.device); at = torch.empty_like(below)
-    _ipart[(R,)](lg, mx, e.exp_cdf32, t, below, at, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
+    _ipart[(R,)](lg, mx, e.exp_cdf32, t, below, at, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK, FMT=CDF_FMT[0])
     Pm1 = Pc.gather(1, (t // BLOCK)[:, None])[:, 0] + below
     lo = _q(Pm1[:, None], t[:, None], k, Cs, Bq)[:, 0]
     hi = _q((Pm1 + at)[:, None], t[:, None] + 1, k, Cs, Bq)[:, 0]
@@ -213,7 +238,7 @@ def decode_fused(lg, width, position):
     kb = (sc(_q(Pc[:, :-1], jc, k, Cs, Bq)) <= p).sum(-1, keepdim=True) - 1
     base = Pc.gather(1, kb)
     blk = torch.empty(R, BLOCK, dtype=torch.int32, device=lg.device)
-    _iblkw[(R,)](lg, mx, e.exp_cdf32, kb[:, 0].contiguous(), blk, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
+    _iblkw[(R,)](lg, mx, e.exp_cdf32, kb[:, 0].contiguous(), blk, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK, FMT=CDF_FMT[0])
     inner = torch.cumsum(blk.long(), -1)
     jf = kb * BLOCK + torch.arange(BLOCK, device=lg.device)
     Pf = base + torch.cat([inner.new_zeros(R, 1), inner[:, :-1]], -1)
@@ -230,14 +255,14 @@ def install_fused(vc):
 
 
 @triton.jit
-def _iblkw_sel(LG, ROWS, MX, TAB, KB, OUT, V, NT, sl, BLK: tl.constexpr):
+def _iblkw_sel(LG, ROWS, MX, TAB, KB, OUT, V, NT, sl, BLK: tl.constexpr, FMT: tl.constexpr = 0):
     i = tl.program_id(0).to(tl.int64)
     r = tl.load(ROWS + i).to(tl.int64)
     b = tl.load(KB + i)
     j = b * BLK + tl.arange(0, BLK)
     l = tl.load(LG + r * sl + j, mask=j < V, other=0)
     mx = tl.load(MX + i)
-    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0)
+    c = _counts(l, mx, j < V, TAB, NT, FMT, BLK).to(tl.int32)
     tl.store(OUT + i * BLK + tl.arange(0, BLK), c)
 
 
@@ -259,7 +284,7 @@ def decode_sel(lg, rows, width, position):
     kb = (sc(_q(Pc[:, :-1], jc, k, Cs, Bq)) <= p).sum(-1, keepdim=True) - 1
     base = Pc.gather(1, kb)
     blk = torch.empty(R, BLOCK, dtype=torch.int32, device=lg.device)
-    _iblkw_sel[(R,)](lg, rows.contiguous(), mx, e.exp_cdf32, kb[:, 0].contiguous(), blk, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK)
+    _iblkw_sel[(R,)](lg, rows.contiguous(), mx, e.exp_cdf32, kb[:, 0].contiguous(), blk, V, e.exp_cdf32.numel(), lg.stride(0), BLK=BLOCK, FMT=CDF_FMT[0])
     inner = torch.cumsum(blk.long(), -1)
     jf = kb * BLOCK + torch.arange(BLOCK, device=lg.device)
     Pf = base + torch.cat([inner.new_zeros(R, 1), inner[:, :-1]], -1)
