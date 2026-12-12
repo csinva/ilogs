@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
 from svg_scatter import darken, legend_icon, scatter  # noqa: E402
-from fig_tradeoff import fmt, tick  # noqa: E402  (Fig. 3's time formats and per-GB axis ticks)
+from fig_tradeoff import caps_below, fmt, tick  # noqa: E402  (Fig. 3's time formats and per-GB axis ticks)
 
 from report_blocks import R01 as REPORT, PLAN, put  # figures: report 01; tables: report 01b (reports/01b_plan.html)
 SIZE = "1m"  # input length shown in Table 1 / Fig. 1 (long_bench.SIZES); the 100 KB results remain for Sec. 1.2-1.3 and the notes
@@ -2613,6 +2613,7 @@ def main():
     figs, tabs, S = table()
     figs += per_type_block()
     figs += lever_block()
+    figs = caps_below(figs)
     put(REPORT, START, END, f"{START}\n{figs}\n{END}")
     FIG2A_HIDDEN.write_text(json.dumps(HIDDEN_TITLES, indent=0))
     put(PLAN, TSTART, TEND, f"{TSTART}\n{tabs}\n{TEND}")

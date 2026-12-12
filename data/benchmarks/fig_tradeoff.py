@@ -4,6 +4,7 @@ method: classical compressors, ilogs on CPU and ilogs on GPU in three colours. R
 markers in reports/01_runs.html.
 Usage: python data/benchmarks/fig_tradeoff.py
 """
+import re
 import html, math
 from pathlib import Path
 
@@ -132,6 +133,19 @@ def panel(pts, key, title, W=470, H=290):
     return "".join(o) + HOVER
 
 
+def caps_below(html):
+    """AGENTS.md: figure captions go below the graphic. Moves each figure's leading <figcaption> (and the grey .sub line right
+    after it, when that has no nested div) to just before its </figure>."""
+    def fix(m):
+        fig = m.group(0)
+        c = re.match(r'(<figure[^>]*>)(<figcaption>.*?</figcaption>)((?:<div class=sub>(?:(?!<div).)*?</div>)?)', fig, re.S)
+        if not c:
+            return fig
+        rest = fig[c.end():-len("</figure>")]
+        return c.group(1) + rest + c.group(2) + c.group(3) + "</figure>"
+    return re.sub(r'<figure[^>]*>(?:(?!<figure).)*?</figure>', fix, html, flags=re.S)
+
+
 def main():
     pts = stats()
     env = T["env"]
@@ -151,6 +165,7 @@ def main():
            f'on {E(env["cpu"])}, the GPU dot on {E(Z["config"]["gpu"])} with vLLM. Hover a point for its values.</div><div style="margin:.2rem 0">{leg}</div>'
            f'<div style="display:flex;gap:12px"><div style="flex:1 1 0;min-width:0">{panel(pts, "zip", "Zip (compress)")}</div>'
            f'<div style="flex:1 1 0;min-width:0">{panel(pts, "unzip", "Unzip (decompress)")}</div></div></figure>\n{END}')
+    fig = caps_below(fig)
     h = REPORT.read_text()
     if START in h:
         a, b = h.index(START), h.index(END) + len(END)
