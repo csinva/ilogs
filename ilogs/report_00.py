@@ -241,7 +241,7 @@ GROUPS = (  # the ablation figure: report 01 Sec. 3's kinds of change, in three 
 
 
 def ablation_chart(overview):
-    """Ours (ilogs-v1, the short-window model over segment lengths) and, per group of GROUPS, the same curve with that group's
+    """Ours (ilogs-v1, the short-window model over segment lengths; circles) and, per group of GROUPS, the same curve with that group's
     changes taken out: an ESTIMATE until measured, from report 01 Sec. 3's accounting (data/benchmarks/sec3_overview.py: each
     measured step's log change in ratio, zip and unzip time, summed over the group's kinds, applied to every point). Also
     ilogs-v0.5 (all three out), measured. Returns (chart html, {group: (ratio %, zip x, unzip x)})."""
@@ -256,19 +256,19 @@ def ablation_chart(overview):
     blue = bench.ILOGS_BLUE
     pts, factors = [], {}
     for p in ours:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)",
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6,
                         tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
         factors[key] = (100 * (math.exp(lr) - 1), math.exp(-lz), math.exp(-lu))
         for p in ours:
             r, z, u = p["y"] / math.exp(lr), p["zip"] * math.exp(-lz), p["unzip"] * math.exp(-lu)
-            pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=True, gwidth=1.6, mr=5,
+            pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=True, gwidth=1.6, mr=5, marker="square",
                             tbold=False, key=key, group=(key,), glabel=f"{name} removed", parts=None,
                             tip=f'Estimate, {what}, {p["src"][1].split()[-1]} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in v05:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three removed, measured)"))
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three removed, measured)", marker="square", mr=5))
     pts = [{k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # no dotted joins between curves (Fig. 1's)
     chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
