@@ -78,11 +78,13 @@ def _time_grid(lo, hi, gap=0.1):
     return out
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=()):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
     touching dots are not merged. A point with label None gets no label and is never merged with labelled ones.
+    notes: [dict(id, text, color)]: one bold label for all points with p["note"] == id, above the largest cluster of them, with a
+    thin line to each other cluster (point labels avoid it).
     xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
     L, R, Tp, B = left, 18, 26, 40
     if xfmt:
@@ -160,6 +162,32 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             if find(i) == i and pts[i]["label"] is not None}
     dots = [(x - 7, y - 7, x + 7, y + 7) for x, y in xy]
     labels, leaders, place = [], [], {}
+    note_svg = []
+    for nt in notes:
+        mem = sorted((i for i, p in enumerate(pts) if p.get("note") == nt["id"]), key=lambda i: xy[i][0])
+        if not mem:
+            continue
+        cl = [[mem[0]]]
+        for i in mem[1:]:  # clusters: runs of members less than 70 px apart in x
+            (cl[-1].append(i) if xy[i][0] - xy[cl[-1][-1]][0] < 70 else cl.append([i]))
+        bb = lambda c: (min(xy[i][0] for i in c), min(xy[i][1] for i in c), max(xy[i][0] for i in c), max(xy[i][1] for i in c))  # noqa: E731
+        main = max(cl, key=len)
+        x0, y0, x1, y1 = bb(main)
+        w = 6.9 * len(nt["text"]) + 6
+        lx = min(max((x0 + x1) / 2 - w / 2, L + 2), W - R - w - 2)
+        ly = max(y0 - 24, Tp + 12)
+        box = (lx - 2, ly - 12, lx + w + 2, ly + 4)
+        labels.append(box)
+        note_svg.append(f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{nt["color"]}" font-weight="700">{E(nt["text"])}</text>')
+        for c in cl:
+            if c is main:
+                continue
+            cx0, cy0, cx1, cy1 = bb(c)
+            tx, ty = cx0 - 10, (cy0 + cy1) / 2  # just left of the other cluster
+            sx, sy = min(max(tx, box[0]), box[2]), (box[1] + box[3]) / 2  # from the label's right end
+            note_svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{nt["color"]}" stroke-width="1" '
+                            'stroke-dasharray="3 3" stroke-opacity="0.8"/>')
+            leaders.append([(sx + (tx - sx) * t / 24, sy + (ty - sy) * t / 24) for t in range(25)])
     inside = lambda q, b: b[0] < q[0] < b[2] and b[1] < q[1] < b[3]  # noqa: E731
     overlap = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]  # noqa: E731
 
@@ -217,5 +245,6 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         lab = E(text[i]) if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{E(text[i])}</tspan>'  # hl: the label acts as a legend entry (HOVER)
         o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}">{lab}</text>')
+    o += note_svg
     o.append("</svg>")
     return "".join(o) + HOVER
