@@ -113,7 +113,8 @@ def _k4_scores3(q0, q1, q2, q3, kb, ci, kmask, KMB, KEB, sc_p, BN: tl.constexpr)
 @triton.jit
 def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH, sq_m, sq_h, sc_s, sc_p, sc_h, sk_s, sk_p, sk_h, so_m, so_h,
            LMAX, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, BN: tl.constexpr, NSINK: tl.constexpr, RING=0,
-           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0, K4V: tl.constexpr = 0, TMASK: tl.constexpr = 0, DIVM: tl.constexpr = 0, VKEY: tl.constexpr = 0, OREQ: tl.constexpr = 0, EV=0, SA=0, HS: tl.constexpr = 0, HSEL=0, HWIN: tl.constexpr = 0, HW=0):
+           PROBE: tl.constexpr = 0, EXPM: tl.constexpr = 0, C1=0, C2=0, C3=0, RECOMP: tl.constexpr = 0, SKIP: tl.constexpr = 0, Q8: tl.constexpr = 0, QE=0, NHQ: tl.constexpr = 16, K4: tl.constexpr = 0, KM=0, KE=0, km_s=0, ke_s=0, BSKIP: tl.constexpr = 0, BMX=0, NBM=0, K4V: tl.constexpr = 0, TMASK: tl.constexpr = 0, DIVM: tl.constexpr = 0, VKEY: tl.constexpr = 0, OREQ: tl.constexpr = 0, EV=0, SA=0, HS: tl.constexpr = 0, HSEL=0, HWIN: tl.constexpr = 0, HW=0, V4: tl.constexpr = 0):
+    # V4 = 1: timing mock-up only (data/benchmarks/v4_attn_mock.py; wrong integers): V packed two 4-bit values per byte, unpacked in pass 2
     # DIVM = 3 (ILOGS_IATT_DIV, default 3 since 2026-12-11): the rounding division by l as one float64 reciprocal per row and an integer
     # correction instead of an int64 division per element; the same integers while the numerator < 2^52 (decode: < 2^48)
     # TMASK = 1 (ILOGS_IATT_TMASK, off by default): loads (K, V, score scratch) only of keys some row of the tile can see (the
@@ -285,7 +286,11 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
                 vin = kin
                 if VKEY:
                     vin = kin & (tl.max(p, 0) > 0)
-                v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=vin[:, None], other=0)
+                if V4:  # mock-up: byte d // 2 holds channels d and d + 1 (low, high nibble), sign-extended
+                    vpk = tl.load(vb + ci[:, None] * sc_p + (d // 2)[None, :], mask=vin[:, None], other=0)
+                    v = tl.where((d % 2 == 0)[None, :], (vpk << 4) >> 4, vpk >> 4).to(tl.int8)
+                else:
+                    v = tl.load(vb + ci[:, None] * sc_p + d[None, :], mask=vin[:, None], other=0)
                 ph = (p >> 6).to(tl.int8)
                 pl = (p & 63).to(tl.int8)
                 ah = tl.dot(ph, v, ah, out_dtype=tl.int32)
@@ -308,7 +313,7 @@ def _iattn(QH, QL, KC, VC, SC, TAB, O, T_SLOT, T_ROW, T_N, T_POS, W, SH, NT, OSH
         tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
-def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0, qe=None, km=None, ke=None, bskip=0, oreq=None, heads=None, hw=None, out=None):
+def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=64, scratch=None, warps=4, stages=3, probe=0, poly=None, recomp=0, skip=0, qe=None, km=None, ke=None, bskip=0, oreq=None, heads=None, hw=None, out=None, v4=0):
     """qe int32 [M, NH] (ilogs-int-v3 int8 q): qh is the int8 q, ql unused, scores shifted by sh - qe per row."""
     """qh, ql int8 [M, NH, D]; kc, vc int8 [slots, L, NKV, D]; tab int32 [NT]; -> int32 [M, NH * D]."""
     if LOC and W > 0 and W + qt - 1 <= 256 and qe is not None and km is None and poly is not None and (not recomp or LOC_ZIP) and probe == 0 and BN == 64 and hw is None:
@@ -332,7 +337,7 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
                      km_s=km.stride(0) if km is not None else 0, ke_s=ke.stride(0) if ke is not None else 0,
                      BSKIP=int(bool(bskip)), BMX=bmx, NBM=LMAX // BN, K4V=K4V_ZIP if recomp else K4V_DEC, TMASK=TMASK, DIVM=DIVM, VKEY=VKEY,
                      OREQ=int(oreq is not None), EV=oreq[1] if oreq is not None else qh, SA=oreq[2] if oreq is not None else 0,
-                     HS=int(heads is not None), HSEL=heads if heads is not None else qh, HWIN=int(hw is not None), HW=hw if hw is not None else qh)
+                     HS=int(heads is not None), HSEL=heads if heads is not None else qh, HWIN=int(hw is not None), HW=hw if hw is not None else qh, V4=int(v4))
     return o
 
 
@@ -357,8 +362,8 @@ LOC_DIV = int(os.environ.get("ILOGS_IATT_LOC_DIV", "3"))  # _iattn_loc rounding 
 def _iattn_loc(QH, KC, VC, O, QE, T_SLOT, T_ROW, T_N, T_POS, W, SH, OSH, C1, C2, C3, sq_m, sq_h, sv_s, sv_p, sv_h, sk_s, sk_p, sk_h,
                so_m, so_h, G: tl.constexpr, QT: tl.constexpr, D: tl.constexpr, KB: tl.constexpr, NSINK: tl.constexpr, NHQ: tl.constexpr,
                BN: tl.constexpr, RING=0, DIVM: tl.constexpr = 1, HPP: tl.constexpr = 1, VKEY: tl.constexpr = 0, AUX: tl.constexpr = 0, OREQ: tl.constexpr = 0, EV=0, SA=0,
-               HS: tl.constexpr = 0, HSEL=0, MERGE: tl.constexpr = 0):
-    # HPP: KV heads per program (a static loop over them)
+               HS: tl.constexpr = 0, HSEL=0, MERGE: tl.constexpr = 0, NMIN: tl.constexpr = 0):
+    # HPP: KV heads per program (a static loop over them); NMIN > 0: tiles of fewer rows are left to _iattn_loc_t (ILOGS_IATT_LOC_T8)
     # DIVM 0: int64 division; 1: float64 quotient with one integer correction (exact: |numerator| < 2^53 here); 2: no division (timing probe, wrong);
     # 3: float64 reciprocal per row + correction (exact)
     t = tl.program_id(0)
@@ -366,6 +371,9 @@ def _iattn_loc(QH, KC, VC, O, QE, T_SLOT, T_ROW, T_N, T_POS, W, SH, OSH, C1, C2,
     row0 = tl.load(T_ROW + t)
     n = tl.load(T_N + t)
     p0 = tl.load(T_POS + t)
+    if NMIN > 0:
+        if n < NMIN:
+            return
     R: tl.constexpr = QT * G
     r = tl.arange(0, R)
     qi = r // G
@@ -490,6 +498,95 @@ def _iattn_loc(QH, KC, VC, O, QE, T_SLOT, T_ROW, T_N, T_POS, W, SH, OSH, C1, C2,
             tl.store(O + (row0 + qi)[:, None] * so_m + hq[:, None] * so_h + d[None, :], o.to(tl.int32), mask=valid[:, None])
 
 
+# ILOGS_IATT_LOC_T8=1 (off): decode tiles of at most LOC_TN rows (the gate gives most slots one row a step) run _iattn_loc_t, the merged
+# window tile with the keys as the left MMA operand and RT = next_power_of_2(LOC_TN G) >= 8 query-head columns (16 in _iattn_loc), so
+# half the score / P / rounding work and registers; _iattn_loc (NMIN) takes the larger tiles. Same visible keys, same integers.
+LOC_T8 = int(os.environ.get("ILOGS_IATT_LOC_T8", "0"))
+LOC_TN = int(os.environ.get("ILOGS_IATT_LOC_TN", "4"))
+LOC_TW = int(os.environ.get("ILOGS_IATT_LOC_TW", "2"))
+LOC_TVT = int(os.environ.get("ILOGS_IATT_LOC_TVT", "0"))  # _iattn_loc_t loads V as [KB, D] and transposes it (probe)
+LOC_TKB = int(os.environ.get("ILOGS_IATT_LOC_TKB", "128"))  # only window tiles of at most this many keys (KB 256 runs slower; loc_t8_bench.py)
+
+
+@triton.jit
+def _iattn_loc_t(QH, KC, VC, O, QE, T_SLOT, T_ROW, T_N, T_POS, W, SH, OSH, C1, C2, C3, sq_m, sq_h, sv_s, sv_p, sv_h, sk_s, sk_p, sk_h,
+                 so_m, so_h, G: tl.constexpr, NMAX: tl.constexpr, RT: tl.constexpr, D: tl.constexpr, KB: tl.constexpr, NSINK: tl.constexpr,
+                 NHQ: tl.constexpr, BN: tl.constexpr, RING=0, OREQ: tl.constexpr = 0, EV=0, SA=0, HS: tl.constexpr = 0, HSEL=0, VT: tl.constexpr = 0):
+    """_iattn_loc's MERGE path (W + QT - 1 + NSINK <= KB) for tiles of n <= NMAX rows, transposed: s^T = K . q^T [KB, RT],
+    PH.V^T = V^T . P^T [D, RT]. Column c is query row c // G, query head kh G + c % G (columns past n G are masked)."""
+    t = tl.program_id(0)
+    n = tl.load(T_N + t)
+    if n > NMAX:
+        return
+    slot = tl.load(T_SLOT + t).to(tl.int64)
+    row0 = tl.load(T_ROW + t)
+    p0 = tl.load(T_POS + t)
+    c = tl.arange(0, RT)
+    qi = c // G
+    kh = tl.program_id(1)
+    if HS:
+        kh = tl.load(HSEL + kh)
+    hq = kh * G + c % G
+    valid = qi < n
+    qpos = p0 + qi
+    d = tl.arange(0, D)
+    qt_ = tl.load(QH + (row0 + qi)[None, :] * sq_m + hq[None, :] * sq_h + d[:, None], mask=valid[None, :], other=0)  # [D, RT]
+    esh = SH - tl.load(QE + (row0 + qi) * NHQ + hq, mask=valid, other=0)
+    end = p0 + n
+    start = tl.maximum(p0 - W + 1, 0)
+    kb = KC + slot * sk_s + kh * sk_h
+    vb = VC + slot * sv_s + kh * sv_h
+    j = tl.arange(0, KB)
+    iss = j >= KB - NSINK
+    ks_ = j - (KB - NSINK)
+    kp = tl.where(iss, ks_, start + j)
+    kin = tl.where(iss, ks_ < start, kp < end)
+    ci = kp
+    if RING > 0:
+        ci = tl.where(kp < BN, kp, BN + (tl.maximum(kp - BN, 0) % RING))
+    k = tl.load(kb + ci[:, None] * sk_p + d[None, :], mask=kin[:, None], other=0)  # [KB, D]
+    if VT:  # V as loaded [KB, D], transposed for the MMA
+        vt = tl.trans(tl.load(vb + ci[:, None] * sv_p + d[None, :], mask=kin[:, None], other=0))
+    else:
+        vt = tl.load(vb + ci[None, :] * sv_p + d[:, None], mask=kin[None, :], other=0)  # [D, KB]
+    s = tl.dot(k, qt_, out_dtype=tl.int32)  # [KB, RT]
+    vis = kin[:, None] & (kp[:, None] <= qpos[None, :]) & ((kp[:, None] >= qpos[None, :] - W + 1) | (kp[:, None] < NSINK)) & valid[None, :]
+    s = tl.where(vis, s, -2147483647)
+    m = tl.max(s, 0)
+    hid = s == -2147483647
+    xd = m[None, :] - tl.where(hid, m[None, :], s)
+    dd = tl.where(esh[None, :] >= 0, xd >> tl.maximum(esh, 0)[None, :], xd << tl.maximum(-esh, 0)[None, :])
+    e = dd >> 6
+    f = dd & 63
+    y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6)
+    p = tl.minimum(y >> 3, 4095) >> tl.minimum(e, 31)
+    p = tl.where(hid, 0, p)
+    l = tl.sum(p, 0)
+    ah = tl.dot(vt, (p >> 6).to(tl.int8), out_dtype=tl.int32)  # [D, RT]
+    al = tl.dot(vt, (p & 63).to(tl.int8), out_dtype=tl.int32)
+    acc = (ah.to(tl.int64) * 64 + al.to(tl.int64)) << OSH
+    l64 = tl.maximum(l, 1).to(tl.int64)[None, :]
+    mag = tl.where(acc < 0, -acc, acc)
+    num = mag + l64 // 2
+    lf = tl.maximum(l, 1).to(tl.float64)
+    q = tl.floor(num.to(tl.float64) * (1.0 / lf)[None, :]).to(tl.int64)
+    rr = num - q * l64
+    q = tl.where(rr >= l64, q + 1, tl.where(rr < 0, q - 1, q))
+    o = tl.where(acc < 0, -q, q)
+    base = (row0 + qi)[None, :] * so_m + hq[None, :] * so_h + d[:, None]
+    if OREQ:  # _oreq_store, transposed
+        ev = tl.load(EV + hq[None, :] * D + d[:, None]).to(tl.int64)
+        u = o.to(tl.int32).to(tl.int64) << ev
+        sa = SA.to(tl.int64)
+        r_ = tl.maximum(sa, 0)
+        lf_ = tl.maximum(-sa, 0)
+        half = tl.where(r_ > 0, tl.full((), 1, tl.int64) << tl.maximum(r_ - 1, 0), 0)
+        a8 = tl.minimum(tl.maximum(((u + half) >> r_) << lf_, -127), 127)
+        tl.store(O + base, a8.to(tl.int8), mask=valid[None, :])
+    else:
+        tl.store(O + base, o.to(tl.int32), mask=valid[None, :])
+
+
 def iattn_loc(qh, kc, vc, tiles, sh, osh, G, qt, W, nsink, ring, poly, qe, BN=64, warps=None, divm=None, hpp=None, oreq=None, heads=None, out=None):
     """One-pass local attention, the same integers as iattn with qe and poly on int8 K (no K4), for W + qt - 1 <= 256."""
     T, NKV, D = tiles.shape[1], vc.shape[2], vc.shape[3]
@@ -503,12 +600,21 @@ def iattn_loc(qh, kc, vc, tiles, sh, osh, G, qt, W, nsink, ring, poly, qe, BN=64
     hpp = hpp or LOC_HPP
     if heads is not None:  # head_windows: only the KV heads heads (int32 tensor); o is shared with the other launches
         hpp, NKV = 1, heads.numel()
+    nmin = 0
+    if LOC_T8 and merge and KB <= LOC_TKB and LOC_TN < qt and divm is None and (divm or LOC_DIV) == 3 and warps is None:  # ILOGS_IATT_LOC_T8: small tiles first
+        RT = max(8, triton.next_power_of_2(LOC_TN * G))
+        _iattn_loc_t[(T, NKV)](qh, kc, vc, o, qe, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, osh, poly[0], poly[1], poly[2],
+                               qh.stride(0), qh.stride(1), vc.stride(0), vc.stride(1), vc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2),
+                               o.stride(0), D, G=G, NMAX=LOC_TN, RT=RT, D=D, KB=KB, NSINK=nsink, NHQ=qh.shape[1], BN=BN, RING=ring,
+                               OREQ=int(oreq is not None), EV=oreq[1] if oreq is not None else qh, SA=oreq[2] if oreq is not None else 0,
+                               HS=int(heads is not None), HSEL=heads if heads is not None else qh, VT=LOC_TVT, num_warps=LOC_TW, num_stages=1)
+        nmin = LOC_TN + 1
     _iattn_loc[(T, NKV // hpp)](qh, kc, vc, o, qe, tiles[0], tiles[1], tiles[2], tiles[3], W, sh, osh, poly[0], poly[1], poly[2],
                          qh.stride(0), qh.stride(1), vc.stride(0), vc.stride(1), vc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2),
                          o.stride(0), D, G=G, QT=qt, D=D, KB=KB, NSINK=nsink, NHQ=qh.shape[1], BN=BN, RING=ring,
                          num_warps=warps or LOC_WARPS, num_stages=1, DIVM=LOC_DIV if divm is None else divm, HPP=hpp, VKEY=LOC_VKEY, AUX=aux,
                          OREQ=int(oreq is not None), EV=oreq[1] if oreq is not None else qh, SA=oreq[2] if oreq is not None else 0,
-                         HS=int(heads is not None), HSEL=heads if heads is not None else qh, MERGE=merge)
+                         HS=int(heads is not None), HSEL=heads if heads is not None else qh, MERGE=merge, NMIN=nmin)
     return o
 
 def iattn_ref(qh, ql, kc, vc, slot, pos, tab, sh, osh, G, W=0, nsink=4, poly=None):

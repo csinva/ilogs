@@ -35,6 +35,9 @@ ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
 # steps are found one chunk later. Decoded tokens never depend on the schedule.
 UNZIP_PIPE = int(os.environ.get("ILOGS_UNZIP_PIPE", "4"))
 DRAIN_ROWS = int(os.environ.get("ILOGS_DRAIN_ROWS", "0"))  # unzip gate: K = max(gate_k R, min(spec R, DRAIN_ROWS - R)) (0 = off; drafts never change the bytes)
+# ILOGS_GATE_CAP=1 (off): with gate_k a step has at most R (1 + gate_k) + 1 logits rows, not R (spec + 1): cap the slots and size the
+# shared logits buffer by that (the int32 offset limit then allows ~6x more slots, and ~3.5 GB of logits buffer is freed for KV)
+GATE_CAP = os.environ.get("ILOGS_GATE_CAP", "0") == "1"
 
 
 def _h2d(x, dev):
@@ -657,7 +660,7 @@ class EngineCoder(vc.VllmCoder):
         st["stream"].fill_(-1)
         order = sorted(range(len(jobs)), key=lambda j: -counts[j])
         # logits rows (slots x (drafts + 1)) x vocabulary must stay below 2**31 elements (int32 offsets in the kernels)
-        cap = max(8, min(S, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
+        cap = self._rows_cap(S)[0]
         if sm is not None:
             order = sm.order(counts, cap)
         free = list(range(cap))
@@ -844,9 +847,19 @@ class EngineCoder(vc.VllmCoder):
         dt = getattr(self.eng, "logits_dtype", torch.bfloat16)
         b = getattr(self, "_slg", None)
         if b is None or b.shape[0] < rows or b.dtype != dt or b.shape[1] != getattr(self.eng, "VL", self.eng.V):
-            cap = max(8, min(self.slots, (2 ** 31 - 1) // (getattr(self.eng, "VL", self.eng.V) * (self.spec + 1))))
-            self._slg = b = torch.empty(max(rows, cap * (self.spec + 1)), getattr(self.eng, "VL", self.eng.V), dtype=dt, device="cuda")
+            self._slg = b = torch.empty(max(rows, self._rows_cap(self.slots)[1]), getattr(self.eng, "VL", self.eng.V), dtype=dt, device="cuda")
         return b[:rows]
+
+    def _rows_cap(self, S):
+        """(slot cap, logits rows of the largest step): rows x vocabulary must stay below 2**31 (int32 offsets in the kernels)."""
+        lim = (2 ** 31 - 1) // getattr(self.eng, "VL", self.eng.V)
+        if GATE_CAP and self.gate_k:  # gate steps: R + K rows, K <= gate_k R + 1 (or DRAIN_ROWS - R)
+            per = 1 + min(self.gate_k, self.spec)
+            cap = max(8, min(S, int((lim - 2) / per)))
+            assert DRAIN_ROWS <= lim, "ILOGS_DRAIN_ROWS above the int32 logits limit"
+            return cap, max(int(cap * per) + 2, DRAIN_ROWS)
+        cap = max(8, min(S, lim // (self.spec + 1)))
+        return cap, cap * (self.spec + 1)
 
     def _graph_gate(self, R, g, st, dr):
         """ILOGS_GATE_K = k: speculative unzip with a global row budget. Each step verifies R + K rows, K = round(k R)
