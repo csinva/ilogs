@@ -1,5 +1,5 @@
 """A/B of the zip prep speed flags on one GPU (prep-speed work, 2026-12-12): ILOGS_FIELDS_PAR (ilogs/fields_par.py),
-ILOGS_PARSE_FAST (ilogs/native/dedup_fast.c) and ILOGS_PAIRS_NB (pairs._pack_nb), all off (A) vs all on (B), toggled in
+ILOGS_PARSE_FAST (ilogs/native/dedup_fast.c) and ILOGS_PAIRS_NB (pairs._pack_nb) and ILOGS_TOKSPEC_SKIP (no tok_seg speculation under the native tokenizer), all off (A) vs all on (B), toggled in
 one process on the same loaded coder (ARMS, default ABAB). Each arm zips SET (first MB MiB, gb_header_probe.docs) as one GB
 archive with VERSION's archive options; the archive sha must be the same in every arm; the first archive is unzipped and
 compared with the inputs. Times: wall seconds of compress_archive (model loaded and warmed, CUDA synchronized), with the
@@ -25,7 +25,7 @@ nb = sum(len(s.encode()) for s in x)
 
 
 def setf(on):
-    gb_fields.PAR = gb_archive.PARSE_FAST = P.NB = on
+    gb_fields.PAR = gb_archive.PARSE_FAST = P.NB = gb_archive.TOKSPEC_SKIP = on
 
 
 for on in (False, True):  # warm: model, graphs, numba caches of both paths
