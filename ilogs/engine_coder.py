@@ -104,6 +104,9 @@ SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/
 SMALL_REUSE = os.environ.get("ILOGS_SMALL_REUSE", "1") == "1"  # small archives (small_max_tokens): reuse captured larger row buckets
 INIT_PAR = os.environ.get("ILOGS_INIT_PAR", "1") == "1"  # EngineCoder init: tokenizer and weights sha in threads (same coder)
 POOL_RENEW = os.environ.get("ILOGS_POOL_RENEW", "1") == "1"  # _gpool: a fresh graph pool per decode (several archives per process)
+# _decode_spec: test for a new graph capture with the key of the graph the step uses (("gate", R, small) under gate_k); 0: the old
+# ("spec", R, D) test, which never matches a gate graph, so every gate chunk ran two host syncs and counted them as capture time
+FRESH_KEY = os.environ.get("ILOGS_FRESH_KEY", "0") == "1"
 BUCKET_STEP = int(os.environ.get("ILOGS_BUCKET_STEP", "256"))  # unzip row buckets above N: multiples of N, not powers of 2 (0 = off; fewer idle rows when slots empty)
 STEP_LOG = os.environ.get("ILOGS_STEP_LOG")  # set (a dir): per-chunk unzip trace (live slots, rows, accepted, time; one sync per chunk)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
@@ -787,7 +790,7 @@ class EngineCoder(vc.VllmCoder):
                 R = min(have) if have else R
             rows = act + [S] * (R - len(act))
             D = ad.pick(R) if ad else self.spec
-            fresh = ("spec", R, D) not in self._graphs
+            fresh = (("gate", R, self._small) if self.gate_k and FRESH_KEY else ("spec", R, D)) not in self._graphs
             if fresh:
                 torch.cuda.synchronize(); tc = time.time()
             gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
