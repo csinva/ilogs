@@ -9,10 +9,10 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
   {{name}}  {{name:.1f}}         a number from the benchmark data (Python format spec after ":"), e.g.
                                  {{ratio:.1f}}; any Python expression over these names also works
   ::: details Summary            a collapsed section, closed by ":::"  (::: details.fail for "tried & left out")
-  ::: figure fig-3 toggle        a figure: the graphic named after the id, then the caption; the first
+  ::: figure fig-2 toggle        a figure: the graphic named after the id, then the caption; the first
                                  paragraph is the bold caption line, later paragraphs the grey sub line
-  ::: table tab-2 comparison     a table: same, the paragraph becomes its caption
-Graphics: hero (Fig. 1), toggle (zip / unzip / total chart), flow (Fig. 2 diagram), ablation (unzip ablations, unused). Tables: steps (Table 1), comparison (Table 2).
+  ::: table tab-1 comparison     a table: same, the paragraph becomes its caption
+Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (Fig. 3 diagram), ablation (unzip ablations, unused). Tables: steps (Table 1), comparison (Table 2).
 Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
   zstd_space_pct, segment_k, n_steps.
@@ -55,21 +55,66 @@ On our benchmark, ilogs reaches {{ratio:.1f}}× compression in an estimated {{ro
 Among the language model baselines in [Fig. 1](#fig-1), the best ratio is {{best_neural_ratio:.1f}}× and the fastest
 round trip takes about {{fastest_neural_days:.0f}} days.
 
-## 2. Methods {#sec-2}
+## 2. Results {#sec-2}
+
+### 2.1. Archive size {#sec-2-1}
+
+ilogs compresses the coding sessions by {{pairlogs_ratio:.1f}}× and Wikipedia by {{enwik8_ratio:.1f}}×.
+Across the benchmark, ilogs archives use about {{zstd_space_pct:.0f}}% as much space as zstd archives.
+zstd unpacks a GB in under a second on 4 CPU cores ([Table 1](#tab-1)).
+
+::: table tab-1 comparison
+**Table 1.** Compression ratios & estimated time per decimal GB. The two ilogs versions use one H100,
+and zstd and paq8px use 4 CPU cores. Timing and ratio use the same benchmark weights.
+:::
+
+::: details Benchmark inputs & timing estimates
+We tested the first roughly 1 MB from each of six long coding sessions in
+[PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) and eight slices of the
+[enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html). Wikipedia, OpenCode, Claude Code
+and Codex each contribute a quarter of the benchmark weight. We use a geometric mean for compression ratios and an
+arithmetic mean for times. Every ilogs {{version}} archive in this comparison restored its input byte for byte.
+
+We estimate times per billion bytes from smaller runs and calibrate the ilogs estimates against full-GB Wikipedia
+runs. The original gptzip loop runs one model pass per token without batching. For tufazip v2 we used its published
+implementation with online training. Its result here is for our mix of logs and Wikipedia.
+:::
+
+### 2.2. Zip & unzip times {#sec-2-2}
+
+On one H100, ilogs {{version}} takes an estimated {{zip_time}} to zip a GB and {{unzip_time}} to unzip it.
+That’s {{zip_vs_v1:.0f}}× faster to zip and {{unzip_vs_v1:.0f}}× faster to unzip than our first GPU version,
+at nearly the same compression ratio. For a 10 MB archive, we estimate {{small_zip_s:.1f}} seconds to zip and
+{{small_unzip_s:.1f}} seconds to unzip, including model load.
+
+::: figure fig-2 toggle
+**Fig. 2.** Compression ratio against estimated time for every compressor. The buttons switch between views: zip + unzip,
+zip and unzip time per GB on one H100; zip and unzip time per GB on a Mac; zip + unzip time for one 10 MB archive; and
+zip + unzip time per GB on Wikipedia or on the agent logs alone.
+
+Higher points mean smaller archives; farther left means faster, on a log scale. Points along each ilogs line vary the
+segment length. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
+classical compressors. Mac: an Apple M5 Max laptop with 48 GB; ilogs reads and writes the same archives as on the H100,
+and tufazip and ilogs-v0.5 have no Mac runs yet. 10 MB: ilogs v1 from small runs and 64 MB runs, counting one model load;
+ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB over 100.
+The agent logs are the OpenCode, Claude Code and Codex sessions.
+:::
+
+## 3. Methods {#sec-3}
 
 Like [gptzip], ilogs pairs a language model with an arithmetic coder.
 Zip knows the whole input and can score many tokens at once. Unzip uses the same probabilities to recover each
 token, but it needs the beginning of a line before it can predict the end.
 
-::: details How arithmetic coding recovers each token (Fig. 2)
+::: details How arithmetic coding recovers each token (Fig. 3)
 After `Running tests in`, the model may expect a familiar path. A token with a 50% chance costs about
 one bit to store. A token with a 1-in-256 chance costs about eight.
 
 The coder assigns each possible token an interval proportional to its probability. The archive bits select the
 interval for the token that occurred. Once the decoder recovers it, both sides have the same context for the next token.
 
-::: figure fig-2 flow
-**Fig. 2.** How next-token prediction turns text into bits & back.
+::: figure fig-3 flow
+**Fig. 3.** How next-token prediction turns text into bits & back.
 
 Both paths use the same fixed language model. The diagram shows the basic loop before speculative decoding.
 :::
@@ -77,17 +122,17 @@ Both paths use the same fixed language model. The diagram shows the basic loop b
 
 Our first version, ilogs v1, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs {{version}} one measured
 step at a time, keeping a change only when it made zip or unzip faster for a similar ratio.
-[Table 1](#tab-1) groups the steps by kind; most of the unzip speed came from the model and the engine,
+[Table 2](#tab-2) groups the steps by kind; most of the unzip speed came from the model and the engine,
 and most of the zip speed from the model and the archive format.
 
-::: table tab-1 steps
-**Table 1.** Where the speed came from: ilogs v1 to ilogs {{version}}, both with 8,192-event segments, grouped by the
+::: table tab-2 steps
+**Table 2.** Where the speed came from: ilogs v1 to ilogs {{version}}, both with 8,192-event segments, grouped by the
 kind of change. Each of the {{n_steps}} steps compares two versions measured on the same data; its change in unzip time,
 zip time and compression ratio is credited to its kind, and the kinds multiply to the total. Speed: how many times
 faster (blue) or slower (red); ratio: change in compression ratio. Step by step in [report 01, Sec. 3](01_runs.html#sec-3).
 :::
 
-### 2.1. A smaller, fixed model {#sec-2-1}
+### 3.1. A smaller, fixed model {#sec-3-1}
 
 We cut [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) from 28 to 14 layers and fine-tune it on
 agent logs, system logs and general text, using the full model as a teacher. Twelve layers attend only to the last 64 or
@@ -108,7 +153,7 @@ compression and the decoder repeats those updates, which costs time at both ends
 7. **Split windows.** In two layers, four of eight heads see a window of 245 tokens: unzip about 12% faster at the same ratio.
 :::
 
-### 2.2. Repeated text: copies & speculative unzip {#sec-2-2}
+### 3.2. Repeated text: copies & speculative unzip {#sec-3-2}
 
 We store a long exact repeat (at least 48 tokens, or 128 when it is close by) as a reference to earlier text before the
 model sees the input. This saves bits and leaves fewer tokens to score. An uncoded marker tells the model where text was
@@ -131,7 +176,7 @@ with or without it.
    repeatable for a 0.3% ratio loss.
 :::
 
-### 2.3. Our own GPU engine {#sec-2-3}
+### 3.3. Our own GPU engine {#sec-3-3}
 
 We replaced vLLM with our own engine. Its Triton kernels use fixed tile shapes, so zip, unzip and verification compute
 the same bits, and one CUDA graph runs each unzip step. The coder, the drafter and the probability tables stay on the GPU,
@@ -147,14 +192,14 @@ the token ids that occur in the archive. Tokenizing, field parsing and draft tab
 5. **CPU in parallel.** Tokenizing on all cores, vectorized detokenizing, a compiled field scan and pipelined chunks.
 :::
 
-### 2.4. Segments {#sec-2-4}
+### 3.4. Segments {#sec-3-4}
 
 We split each GB into segments of 8,192 events (an event is a token or a token pair) and decode thousands of segments
 at once as independent streams. Longer segments give the model more context but leave fewer streams to batch, so short
-archives unzip slower. Shorter segments do the opposite. [Fig. 3](#fig-3) shows ratio and time at each length;
+archives unzip slower. Shorter segments do the opposite. [Fig. 2](#fig-2) shows ratio and time at each length;
 8,192 is our default.
 
-### 2.5. Exact arithmetic {#sec-2-5}
+### 3.5. Exact arithmetic {#sec-3-5}
 
 Every operation in the model, the probability table included, uses integer arithmetic, so a laptop reproduces the
 GPU’s probabilities bit for bit and can unzip an archive written on an H100.
@@ -174,47 +219,6 @@ Integer arithmetic keeps the boundaries fixed.
 - **A two-level output head.** It cost 2.1% of bits and did not transfer across kinds of text.
 :::
 
-## 3. Results {#sec-3}
-
-### Archive size {#sec-3-1}
-
-ilogs compresses the coding sessions by {{pairlogs_ratio:.1f}}× and Wikipedia by {{enwik8_ratio:.1f}}×.
-Across the benchmark, ilogs archives use about {{zstd_space_pct:.0f}}% as much space as zstd archives.
-zstd unpacks a GB in under a second on 4 CPU cores ([Table 2](#tab-2)).
-
-::: table tab-2 comparison
-**Table 2.** Compression ratios & estimated time per decimal GB. The two ilogs versions use one H100,
-and zstd and paq8px use 4 CPU cores. Timing and ratio use the same benchmark weights.
-:::
-
-::: details Benchmark inputs & timing estimates
-We tested the first roughly 1 MB from each of six long coding sessions in
-[PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) and eight slices of the
-[enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html). Wikipedia, OpenCode, Claude Code
-and Codex each contribute a quarter of the benchmark weight. We use a geometric mean for compression ratios and an
-arithmetic mean for times. Every ilogs {{version}} archive in this comparison restored its input byte for byte.
-
-We estimate times per billion bytes from smaller runs and calibrate the ilogs estimates against full-GB Wikipedia
-runs. The original gptzip loop runs one model pass per token without batching. For tufazip v2 we used its published
-implementation with online training. Its result here is for our mix of logs and Wikipedia.
-:::
-
-### Zip & unzip times {#sec-3-2}
-
-On one H100, ilogs {{version}} takes an estimated {{zip_time}} to zip a GB and {{unzip_time}} to unzip it.
-That’s {{zip_vs_v1:.0f}}× faster to zip and {{unzip_vs_v1:.0f}}× faster to unzip than our first GPU version,
-at nearly the same compression ratio. For a 10 MB archive, we estimate {{small_zip_s:.1f}} seconds to zip and
-{{small_unzip_s:.1f}} seconds to unzip, including model load.
-
-::: figure fig-3 toggle
-**Fig. 3.** Compression ratio against estimated time per GB for every compressor; the buttons switch
-between zip + unzip, zip & unzip time.
-
-Higher points mean smaller archives; farther left means faster, on a log scale. Points along each
-ilogs line vary the segment length. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores)
-or 4 CPU cores for the classical compressors.
-:::
-
 ## Conclusion {#conclusion}
 
 Language models compress agent logs far better than classical tools, but until now a round trip through one took days
@@ -230,7 +234,7 @@ This comparison reuses existing benchmark runs.
 :::
 
 ::: details Reproducibility
-For the comparison in [Table 2](#tab-2), we use {{segment_k}}K segments for {{version}} and 8K segments for the stock
+For the comparison in [Table 1](#tab-1), we use {{segment_k}}K segments for {{version}} and 8K segments for the stock
 model. Each method gets the same input bytes. Our GB estimates include one model load and the time to finish the last
 batch. When an 8K run has too few segments to fill the GPU, we estimate its steady decoding rate from the 4K run.
 For 10 MB archives, we interpolate between small-archive measurements and runs of roughly 64 MiB, counting model load once.

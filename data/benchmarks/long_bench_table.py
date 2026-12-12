@@ -511,7 +511,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if gpu_only and kind not in FIG2A_KEEP:  # Fig. 2a: v19 and the best of each earlier version; the hidden titles are kept
             HIDDEN_TITLES.append(tip)  # for report 04, which reads v1 to v14.1 from Fig. 2a's hover titles (FIG2A_HIDDEN)
             continue
-        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind), src=(kind, label))  # src: Fig. 1's Mac row clones the H100 points of the same series
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind), src=(kind, label), parts=d)  # src: Fig. 1's Mac row clones the H100 points of the same series; parts: per-part values (report 00's per-dataset views)
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
             pt["key"] = kind  # legend hover: GB versions share colours (e.g. v16.9 and v18.5), so key them by kind

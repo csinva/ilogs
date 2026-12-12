@@ -117,10 +117,41 @@ def comparison(rows, caption):
         row_class = ' class="ref"' if i == 0 else ""
         cells.append(f'<tr{row_class}><th scope="row">{E(name)}</th><td>{ratio:.1f}×</td>'
                      f'<td>{duration(zip_s)}</td><td>{duration(unzip_s)}</td></tr>')
-    return f"""<div class="wide"><table id="tab-2">
+    return f"""<div class="wide"><table id="tab-1">
 <caption>{caption}</caption>
 <thead><tr><th scope="col">Compressor</th><th scope="col">Ratio</th><th scope="col">Zip</th><th scope="col">Unzip</th></tr></thead>
 <tbody>{''.join(cells)}</tbody></table></div>"""
+
+
+DATASET = {"enwik8": "Wikipedia", "pairlogs": "agent logs"}
+
+
+def ten_mb(overview):
+    """Fig. 3's 10 MB view: zip + unzip time for one 10 MB archive. ilogs v1: the 10 MB estimates of report 01 (small runs and
+    64 MB runs interpolated, one model load); ilogs-v0.5: its model load plus its measured batch time scaled to 10 MB; classical,
+    gptzip and tufazip: the per-GB time over 100 (they work through the input at a steady rate)."""
+    import long_bench_table as bench
+    G = bench.load_gpu(bench.DEFAULT_GPU)
+    out = []
+    for p in overview:
+        kind, label = p["src"]
+        if kind in bench.MB10_KINDS:
+            d = bench.MB10.get((kind, label))
+            if not d or len(d) < len(bench.PARTS):
+                continue
+        elif kind == "gpu":
+            sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
+            d = {}
+            for part in bench.PARTS:
+                g = G[part, (sg, 0, bench.DEFAULT_GPU)]
+                nb = sum(f["bytes"] for f in g["files"].values())
+                d[part] = (p["parts"][part][0], g["load_s"] + g["batch"]["zip_s"] * 1e7 / nb, g["load_s"] + g["batch"]["unzip_s"] * 1e7 / nb)
+        else:
+            d = {part: (v[0], v[1] / 100, v[2] / 100) for part, v in p["parts"].items()}
+        r, z, u = bench.wmean(d)
+        out.append(dict(p, x=z + u, y=r, tip=f'{p["tip"].split(":")[0]} · one 10 MB archive · ratio {r:.1f}× · zip {duration(z)} · '
+                                            f'unzip {duration(u)} · total {duration(z + u)}'))
+    return out
 
 
 def benchmark_charts(overview, ablations):
@@ -156,14 +187,30 @@ def benchmark_charts(overview, ablations):
     legend = "".join(f'<span>{legend_icon(p["color"], p["marker"], p["key"])}{E(p["series_name"])}</span>'
                      for p in series.values())
     ablation = f'<div class="benchmark-legend">{legend}</div><div class="benchmark-hero">{zoom}</div>'
-    # Fig. 4: one panel, three views (zip + unzip, zip, unzip) switched by radio buttons; no script needed
-    views = (("total", "Zip + unzip", total), ("zip", "Zip", zip_), ("unzip", "Unzip", unzip))
-    radios = "".join(f'<input type="radio" name="fig4-view" id="fig4-{k}" value="{k}"{" checked" if n == 0 else ""}>'
-                     for n, (k, _, _) in enumerate(views))
-    labels = "".join(f'<label for="fig4-{k}">{name}</label>' for k, name, _ in views)
-    panels = "".join(f'<div class="view view-{k}">{panel(pts, f"Compression ratio against {name.lower()} time", f"{name} time per GB", 780, 290)}</div>'
-                     for k, name, pts in views)
-    toggle = (f'<div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="Time shown">{labels}</div>'
+    # Fig. 3: one panel, several views (per GB on the H100, on a Mac, one 10 MB archive, one dataset) switched by radio buttons
+    import long_bench_table as bench
+    mac = [p for p in bench.fig1_mac(overview)[0]]
+    def per_part(part):
+        return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
+                     tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
+                         f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
+    views = (("total", "Zip + unzip", total, "Zip + unzip time per GB"),
+             ("zip", "Zip", zip_, "Zip time per GB"),
+             ("unzip", "Unzip", unzip, "Unzip time per GB"),
+             ("maczip", "Mac zip", [dict(p, x=p["zip"]) for p in mac if p.get("zip")], "Zip time per GB on a Mac"),
+             ("macunzip", "Mac unzip", [dict(p, x=p["unzip"]) for p in mac if p.get("unzip")], "Unzip time per GB on a Mac"),
+             ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
+             ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
+             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"))
+    radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
+                     for n, (k, *_) in enumerate(views))
+    labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
+    panels = "".join(f'<div class="view view-{k}">{panel(pts, f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
+                     for k, name, pts, xl in views)
+    rules = "".join(f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
+                    f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
+                    f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n" for k, *_ in views)
+    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
               f'<div class="views">{panels}</div></div>')
     return hero, ablation, toggle
 
@@ -197,9 +244,9 @@ FIG2 = """<div class="coding-flow">
 </div>"""
 
 KIND = {  # report 01 Sec. 3 kinds: name in Table 1, subsection
-    "model": ("Smaller, fixed model", "sec-2-1"), "archive format": ("Archive format and copies", "sec-2-2"),
-    "speculation": ("Speculative unzip", "sec-2-2"), "engine kernels": ("Own GPU engine", "sec-2-3"),
-    "CPU": ("CPU work next to the GPU", "sec-2-3"), "segment length": ("Segment length", "sec-2-4")}
+    "model": ("Smaller, fixed model", "sec-3-1"), "archive format": ("Archive format and copies", "sec-3-2"),
+    "speculation": ("Speculative unzip", "sec-3-2"), "engine kernels": ("Own GPU engine", "sec-3-3"),
+    "CPU": ("CPU work next to the GPU", "sec-3-3"), "segment length": ("Segment length", "sec-3-4")}
 
 
 def fx(f):
@@ -232,7 +279,7 @@ def steps_table(caption):
                     f'<td>{fx(math.exp(-lz))}</td><td>{pct(math.exp(lr))}</td></tr>')
     rows.append(f'<tr class="total"><th scope="row">All {n} steps</th><td></td><td>{fx(math.exp(-tot[2]))}</td>'
                 f'<td>{fx(math.exp(-tot[1]))}</td><td>{pct(math.exp(tot[0]))}</td></tr>')
-    return (f'<table id="tab-1"><caption>{caption}</caption>'
+    return (f'<table id="tab-2"><caption>{caption}</caption>'
             '<thead><tr><th>Kind of change</th><th>Steps</th><th>Unzip speed</th><th>Zip speed</th><th>Ratio</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table>')
 
@@ -280,15 +327,10 @@ article figure > figcaption {margin-top:.5rem}
 article figcaption .sub {font-weight:normal}
 .view-toggle {text-align:center}
 .view-toggle input {position:absolute; opacity:0; pointer-events:none}
-.view-toggle .segmented {display:inline-flex; border:1px solid #b8c7cf; border-radius:6px; overflow:hidden; margin:.1rem 0 .6rem; font-size:.82rem}
+.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; overflow:hidden; margin:.1rem 0 .6rem; font-size:.82rem}
 .view-toggle .segmented label {padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none}
 .view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
 .view-toggle .view {display:none}
-#fig4-total:checked ~ .segmented label[for=fig4-total], #fig4-zip:checked ~ .segmented label[for=fig4-zip],
-#fig4-unzip:checked ~ .segmented label[for=fig4-unzip] {background:#315a72; color:#fff}
-#fig4-total:focus-visible ~ .segmented label[for=fig4-total], #fig4-zip:focus-visible ~ .segmented label[for=fig4-zip],
-#fig4-unzip:focus-visible ~ .segmented label[for=fig4-unzip] {outline:2px solid #315a72; outline-offset:2px}
-#fig4-total:checked ~ .views .view-total, #fig4-zip:checked ~ .views .view-zip, #fig4-unzip:checked ~ .views .view-unzip {display:block}
 .chart-mobile {display:none}
 .benchmark-legend {display:flex; flex-wrap:wrap; justify-content:center; gap:.25rem 1rem; margin:.7rem 0 .1rem; font-size:.8rem}
 .benchmark-legend span {display:inline-flex; align-items:center; gap:.32rem}
@@ -321,8 +363,8 @@ article figcaption .sub {font-weight:normal}
   padding:0 .38rem; background:var(--surface-0); color:var(--flow-color); font-size:.75rem; font-weight:650}
 @media(max-width:520px) {.chart-desktop {display:none} .chart-mobile {display:block}}
 @media(max-width:620px) {.coding-flow {grid-template-columns:1fr} #fig-2 {padding:.75rem}}
-#tab-2 th[scope=row] {background:inherit;font-weight:500} #tab-2 td {white-space:nowrap}
-#tab-1 td, #tab-1 th {white-space:nowrap} #tab-1 tr.total td, #tab-1 tr.total th {font-weight:650; border-top:1px solid var(--border)}
+#tab-1 th[scope=row] {background:inherit;font-weight:500} #tab-1 td {white-space:nowrap}
+#tab-2 td, #tab-2 th {white-space:nowrap} #tab-2 tr.total td, #tab-2 tr.total th {font-weight:650; border-top:1px solid var(--border)}
 """
 FONT = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&amp;display=swap">')
