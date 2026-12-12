@@ -112,6 +112,21 @@ class Dec:
 
 
 V = None
+BITS = []     # zip_forward: ideal bits per segment of the last call
+
+
+def vlen(x):
+    n = 1
+    while x >= 128:
+        x >>= 7; n += 1
+    return n
+
+
+def v1_bytes(bits):
+    """main's vllm_coder container per segment: varint(8 * bytes + padding) + bit-padded range-coder bytes (+2 bits of
+    coder tail): an estimate of the v1 layout's size from the ideal code length."""
+    nb = -(-(int(bits) + 2) // 8)
+    return nb + vlen(8 * nb)
 
 
 def freqs(logits):
@@ -154,6 +169,8 @@ def zip_forward(model, segs, start):
             lo_g.append(lo); sz_g.append(sz)
         los.append(torch.cat(lo_g)); sizes.append(torch.cat(sz_g))
     sync()
+    BITS.clear()
+    BITS.extend(float((24.0 - torch.log2(sz.double())).sum()) for sz in sizes)   # ideal code length per segment (bits)
     out = []
     for lo, sz in zip(los, sizes):
         e = Enc()
@@ -244,20 +261,24 @@ def main():
             rows.append(r); print(part, a.segment, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
         fa_bytes = fa_s = 0.0
         fa_cb = 0
+        fa_v1, fa_ideal = 0, 0.0
         if a.ratio_all or a.ratio_only:              # whole set, forward zip only (the unzip-path archive is within a few bytes)
             for gi, idx in enumerate(groups):
                 gs = [segs[i] for i in idx]
                 sync(); t = time.time(); bf = zip_forward(model, gs, start); sync(); fa_s += time.time() - t
                 fa_bytes += sum(len(b) + 4 for b in bf)
+                fa_v1 += sum(v1_bytes(b) for b in BITS); fa_ideal += sum(BITS) / 8
                 fa_cb += sum(len(tok.decode(s).encode()) for s in gs)
-            print(part, a.segment, "all groups: forward archive", int(fa_bytes), "coded bytes", fa_cb, "s", round(fa_s, 2), flush=True)
+            print(part, a.segment, "all groups: forward archive", int(fa_bytes), "v1 layout", fa_v1, "ideal", int(fa_ideal), "coded bytes", fa_cb, "s", round(fa_s, 2), flush=True)
         # bytes of the original input per coded byte (minified PairLogs is shorter): ratios on original bytes
         orig, cod = sum(len(v) for v in raw.values()), sum(len(c[0]) for c in coded.values())
         cb = sum(r["coded_bytes"] for r in rows) or 1; ob = cb * orig / cod
         res = dict(version="ilogs-v0.5 (ilogs-gpu-v1 recipe) in PyTorch", model=a.model, dtype=a.dtype, device=DEV, part=part, segment=a.segment,
                    inputs=len(names), segments_total=len(segs), group_segments=G, kv_tokens=a.kv_tokens, groups_total=len(groups),
                    groups_measured=len(rows), load_s=load_s, minified=part == "pairlogs", orig_bytes=orig, coded_bytes=cod,
-                   ratio_forward_all=orig / fa_bytes if fa_bytes else None, zip_forward_all_s=fa_s or None,
+                   ratio_forward_all=orig / fa_bytes if fa_bytes else None,
+                   ratio_forward_all_v1layout=orig / (fa_v1 + sum(12 + vlen(n) for n in [1] * len(names))) if fa_bytes else None,
+                   ratio_forward_all_ideal=orig / fa_ideal if fa_bytes else None, zip_forward_all_s=fa_s or None,
                    zip_forward_all_s_per_GB=load_s + fa_s / orig * 1e9 if fa_bytes else None, all_groups_coded_bytes=fa_cb or None,
                    ratio_forward=ob / sum(r["archive_forward_bytes"] for r in rows) if rows else None,
                    ratio_decodepath=ob / sum(r["archive_decodepath_bytes"] for r in rows) if rows else None,
