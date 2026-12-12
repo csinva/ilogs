@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "data" / "benchmark
 import gb_header_probe as GHP  # noqa: E402
 from ilogs import versions, gb_archive as GA, pairs as P, dedup as D, gpu_range, unzip_stream as US, cpu_par as CP  # noqa: E402
 from ilogs import gb_fields as F  # noqa: E402
+from ilogs import copy_dp as CDP  # noqa: E402
 from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v18.5-short-window-model")
@@ -67,6 +68,8 @@ def install():
         (CD.CpuDrafter, "__init__", "cpudraft_init"), (CD.CpuDrafter, "close", "cpudraft_close"),
         (US.Stream, "start", "stream_start"), (US.Stream, "finish", "stream_finish"), (US.Stream, "on_done", "stream_on_done"),
         (EngineCoder, "_state", "state"), (F, "extract", "fields_extract"),
+        (CDP, "run", "copy_dp"), (CDP, "_score", "dp_score"), (CDP, "plan", "dp_plan"), (CDP, "_events", "dp_events"),
+        (CDP, "_heads", "dp_heads"), (CDP, "encode_cols", "dp_encode_cols"),
     ]:
         wrap(obj, attr, name)
     # graph capture: _graph_gate returns a cached graph unless the shape is new; keep only calls over 2 ms
@@ -155,7 +158,7 @@ def unzip_summary(wall, chunk=16):
 
 def zip_summary(wall):
     zb = [(a, b) for (m, a, b, _t) in SP if m == "zip_bounds"]
-    zb0, zb1 = (zb[-1] if zb else (0, wall))
+    zb0, zb1 = (zb[0][0], zb[-1][1]) if zb else (0, wall)
     fw = [(gpu_t(a), h) for k, a, b, h in EV if k == "forward" and zb0 <= h <= zb1]
     be = [(gpu_t(b), h) for k, a, b, h in EV if k == "bounds_end" and zb0 <= h <= zb1]
     if not fw:
@@ -178,10 +181,11 @@ def main():
     x = [d.decode("utf-8", "replace") for d in GHP.docs(gset, int(mb * (1 << 20)))]
     nb = sum(len(t.encode()) for t in x)
     A = V["archive"]
-    kw = dict(vmask=True, marker=A["marker"], vmask_min_tokens=A["vmask_min_tokens"], vmask_max_frac=A["vmask_max_frac"],
-              vpack=A.get("vpack", False), pairs=A.get("pairs"), fields=tuple(A.get("fields") or ()) or None)
-    if "--g0" not in sys.argv and A.get("gains"):
-        kw["gains"] = dict(A["gains"])
+    kw = {k: v for k, v in A.items() if k not in ("m_far", "m_near")}  # the version's archive options as given
+    if kw.get("fields"):
+        kw["fields"] = tuple(kw["fields"])
+    if "--g0" in sys.argv:
+        kw.pop("gains", None); kw.pop("scales", None)
     install(); undo = install_forward(c)
     start()
     blob = GA.compress_archive(c, x, A["m_far"], A["m_near"], **kw)

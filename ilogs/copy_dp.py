@@ -50,6 +50,7 @@ MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
 DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
 RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
+SPLIT = os.environ.get("ILOGS_DP_SPLIT", "0") == "1"  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
 GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
 GATE_DENS = 0.2  # bits per event
 # parsed share of the tokens (at least GATE_MIN tokens) in runs of GATE_RUN blocks, each after GATE_WARM remembered blocks (3M
@@ -424,6 +425,18 @@ def _drop(keep, copies):
     return keep
 
 
+def _gate_act(n):
+    """the gate's block mask (2 parse, 1 remember, 0 skip) for n tokens."""
+    nb = (n + BLOCK - 1) // BLOCK
+    frac = min(1.0, max(GATE_FRAC, GATE_MIN / max(1, n)))
+    act = np.full(nb, 2, dtype=np.uint8)
+    if frac < 1.0:
+        period = max(GATE_RUN + 1, int(round(GATE_RUN / frac)))
+        r = np.arange(nb) % period
+        act = np.where(r >= period - GATE_RUN, 2, np.where(r >= period - GATE_RUN - GATE_WARM, 1, 0)).astype(np.uint8)
+    return act
+
+
 def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st, cb1=None):
     """Pass 1 + DP + pass 2. Returns dict(bodies, changed[, copies, keep, mk, prec, events]) of the smaller archive (changed
     False: pass 1); adds dp_* entries to st."""
@@ -436,6 +449,10 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     cuts1 = [coder._mk_cuts(len(e), m) for e, m in zip(res1, mk1)]
     p1 = Pass(keep1, res1, mk1, cuts1, prec1, None)
     p1.src = np.arange(len(p1.segs))
+    bg = None
+    if SPLIT and FRAC > 0 and len(G):  # ILOGS_DP_SPLIT: the plans' source search (tokens and anchors only) runs during pass 1
+        from . import copy_dp_split
+        bg = copy_dp_split.Background(G.astype(np.int32), np.ascontiguousarray(copies1, dtype=np.int64), _gate_act(len(G)) if GATE > 0 else None)
     pieces1, bits1, gpu1 = _score(coder, p1.segs, p1.segm)
     heads1 = _heads(coder, res1, flags)
     t_p1 = time.time() - t_all
@@ -485,14 +502,8 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     # sit in segments of estimated gain >= GATE_DENS bits per event
     if GATE > 0:
         t = time.time()
-        nb = (len(G) + BLOCK - 1) // BLOCK
-        frac = min(1.0, max(GATE_FRAC, GATE_MIN / max(1, len(G))))
-        act = np.full(nb, 2, dtype=np.uint8)
-        if frac < 1.0:
-            period = max(GATE_RUN + 1, int(round(GATE_RUN / frac)))
-            r = np.arange(nb) % period
-            act = np.where(r >= period - GATE_RUN, 2, np.where(r >= period - GATE_RUN - GATE_WARM, 1, 0)).astype(np.uint8)
-        cps, ecs = plan(x32, anchors, prices, LAM, OPEN, 21, act)
+        act = _gate_act(len(G))
+        cps, ecs = bg.plan("gate", prices, LAM, OPEN, act) if bg is not None else plan(x32, anchors, prices, LAM, OPEN, 21, act)
         nw = cps[:, 3] == 1
         ns, nc = cps[nw, :3], ecs[nw]
         cs0 = np.concatenate([[0.0], np.cumsum(prices)])
@@ -509,7 +520,9 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
             return fallback
     # ---- DP
     t = time.time()
-    cp, ecost = plan(x32, anchors, prices, LAM, OPEN)
+    cp, ecost = bg.plan("full", prices, LAM, OPEN) if bg is not None else plan(x32, anchors, prices, LAM, OPEN)
+    if bg is not None:
+        st["dp_split_wait_s"] = round(bg.wait_s, 2)
     isnew = cp[:, 3] == 1
     new, ncost = cp[isnew, :3], ecost[isnew]
     cs = np.concatenate([[0.0], np.cumsum(prices)])
