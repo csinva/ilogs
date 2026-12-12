@@ -26,6 +26,7 @@ import numpy as np
 from . import _native, copy_dp, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
 from .vllm_coder import MAGIC, _read_varint, _varint
 
+PARSE_FAST = os.environ.get("ILOGS_PARSE_FAST", "0") == "1"  # [prep speed] zip: ilogs._dedupf copy parse (same copies)
 AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
 
 
@@ -33,7 +34,11 @@ def parse(G, S, m_far, m_near):
     """(keep bool [n], copies int64 [k, 3]): dedup.dedup's parse over the whole chunk, with the keep mask."""
     keep = np.zeros(len(G), dtype=np.uint8)
     cp = np.zeros(3 * (len(G) // m_far + 1), dtype=np.int64)
-    k = _native.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
+    if PARSE_FAST:  # [prep speed] the same parse with a compact prefetched table (ilogs/native/dedup_fast.c; same copies)
+        from . import _dedupf
+        k = _dedupf.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
+    else:
+        k = _native.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
     return keep.astype(bool), cp[:3 * k].reshape(k, 3)
 
 
@@ -305,7 +310,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             pst["tok_spec_s"] = time.time() - t; t = time.time()
         if fields:  # typed fields -> placeholders + side streams (after hoist: hoisted JSON stays valid)
             from . import gb_fields
-            texts, fside[0] = cpu_par.in_child(gb_fields.extract, texts, tuple(fields)) if PREP_PROC else gb_fields.extract(texts, tuple(fields))
+            texts, fside[0] = cpu_par.in_child(gb_fields.extract, texts, tuple(fields)) if PREP_PROC and not gb_fields.PAR else gb_fields.extract(texts, tuple(fields))  # PAR: its own workers
             pst["fields_s"] = time.time() - t; pst["fields_bytes"] = len(fside[0]); t = time.time()
         if ntk is not None:
             try:

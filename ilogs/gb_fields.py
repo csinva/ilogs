@@ -110,6 +110,11 @@ class _TsEnc:
         shape, v = p
         if _ts_format(shape, v) != m.group():
             return False
+        self.put(shape, v)
+        return True
+
+    def put(self, shape, v):
+        """the stream part of take, for a timestamp already parsed and checked (ilogs/fields_par.py)."""
         if shape not in self.sid:
             self.sid[shape] = len(self.shapes); self.shapes.append(shape)
         k = self.sid[shape]
@@ -125,7 +130,6 @@ class _TsEnc:
         u = 10 ** (9 - f + z)  # nanoseconds per coded unit
         _uv(_zz(v // 10 ** z - self.prev // u), self.s_val)
         self.prev = v * 10 ** (9 - f)
-        return True
 
     def payload(self):
         hb = bytearray(); _uv(len(self.shapes), hb)
@@ -215,7 +219,9 @@ class _HexEnc:
         pass
 
     def take(self, m):
-        s = m.group()
+        return self.put(m.group())
+
+    def put(self, s):
         last = self.lru.get(s)
         if last is not None:
             _uv(self.f.pre(self.clock + 1) - self.f.pre(last + 1) + 1, self.s_ctl)
@@ -383,8 +389,14 @@ def _spans(kind, texts):
     return out
 
 
-def extract(texts, kinds=KINDS):
+PAR = os.environ.get("ILOGS_FIELDS_PAR", "0") == "1"  # [prep speed] per-text work in forked workers (ilogs/fields_par.py; same output)
+
+
+def extract(texts, kinds=KINDS, _serial=False):
     """(texts with fields replaced by placeholders, side blob). kinds: a tuple of KINDS, or ("auto",)."""
+    if PAR and not _serial:
+        from . import fields_par
+        return fields_par.extract(texts, kinds)
     texts = list(texts)
     # [gb_xforms hook, header round 2] kinds of ilogs/gb_xforms.py (e.g. "lnum") run after the field kinds; "auto" may be combined
     from . import gb_xforms

@@ -123,19 +123,37 @@ def extract(texts, min_sig=None):
     n_take = sum(map(len, found))
     if n_take < MIN_COUNT:
         return texts, b""
+    out = [replace(t, ms, ph) for t, ms in zip(texts, found)]
+    return out, encode([items(t, ms) for t, ms in zip(texts, found)], ph, n_take, min_sig)
+
+
+def items(t, ms):
+    """[(number, column key)] of text t's numbers ms (find's spans), in order: the per-text part of the coding."""
+    res, line_start, k = [], 0, 0
+    for ms_, me_ in ms:
+        ls = t.rfind("\n", 0, ms_) + 1
+        if ls != line_start:
+            line_start, k = ls, 0
+        res.append((t[ms_:me_], _key(t[max(ls, ms_ - 2 * CTX):ms_], k)))
+        k += 1
+    return res
+
+
+def replace(t, ms, ph):
+    parts, a = [], 0
+    for ms_, me_ in ms:
+        parts.append(t[a:ms_]); parts.append(ph); a = me_
+    parts.append(t[a:])
+    return "".join(parts)
+
+
+def encode(its, ph, n_take, min_sig):
+    """raw payload from every text's items (in text order); its state runs across texts."""
     st = _State()
     lru, clock, f = {}, 0, _LRU(n_take)
     s_op, s_sh, s_dig, s_del, s_rk = bytearray(), bytearray(), bytearray(), bytearray(), bytearray()
-    out = []
-    for t, ms in zip(texts, found):
-        parts, a, line_start, k = [], 0, 0, 0
-        for ms_, me_ in ms:
-            s = t[ms_:me_]
-            ls = t.rfind("\n", 0, ms_) + 1
-            if ls != line_start:
-                line_start, k = ls, 0
-            left = t[max(ls, ms_ - 2 * CTX):ms_]
-            key = _key(left, k)
+    for it in its:
+        for s, key in it:
             sh, dg = _shape(s)
             prev = st.last.get(key)
             seen = lru.get(s)
@@ -162,16 +180,12 @@ def extract(texts, min_sig=None):
                 f.add(seen, -1)
             clock += 1; lru[s] = clock; f.add(clock, 1)
             st.last[key] = (sh, dg)
-            parts.append(t[a:ms_]); parts.append(ph); a = me_
-            k += 1
-        parts.append(t[a:])
-        out.append("".join(parts))
     hb = bytearray()
     e = ph.encode(); _uv(len(e), hb); hb += e; _uv(min_sig, hb)
     for b in (s_op, s_sh, s_dig, s_del, s_rk):
         z = lzma.compress(bytes(b), format=lzma.FORMAT_RAW, filters=[{"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME}])
         _uv(len(z), hb); hb += z
-    return out, bytes(hb)
+    return bytes(hb)
 
 
 def _unraw(z):
