@@ -100,7 +100,10 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
          ('' if bold_first else f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>')]
     xlabel, ylabel = xlabel[:1].upper() + xlabel[1:], ylabel[:1].upper() + ylabel[1:]  # axis labels: first word capitalized
-    w0, _, rest = xlabel.partition(" ")
+    if isinstance(bold_first, str) and xlabel.startswith(bold_first):  # bold_first="Zip + unzip": bold that phrase
+        w0, rest = bold_first, xlabel[len(bold_first):].lstrip()
+    else:
+        w0, _, rest = xlabel.partition(" ")
     xl = f'<tspan font-weight="700" fill="var(--text-1)">{E(w0)}</tspan> {E(rest)}' if bold_first else E(xlabel)  # bold_first: no title, bold first word
     grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
     kept = []  # drop gridlines closer than 40 px to the last one kept, so tick labels never overlap
