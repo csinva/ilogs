@@ -659,6 +659,79 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.11a (candidate) = v18.10 on kvw2_A: 5K-step heal of the per-KV-head split with v28q itself as packed teacher
+    # (finetune 651ecf4); bits vs v28q +0.12 / +0.15% at 4K / 8K (the 2.5K v15c-teacher arms were ~0.36 pt worse)
+    "ilogs-gpu-v18.11a-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_A/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw2_A/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.11 (= candidate v18.11b; curves 2677831-33: 8K 10.6 min zip, 14.7 min unzip at 12.39; 4K 13.9 at 12.00; v18.11a was
+    # 0.1 min slower at 8K for 0.01 less ratio) = v18.10 on kvw2_B: 5K-step heal of the per-KV-head split with v28q itself as packed teacher
+    # (finetune 651ecf4); bits vs v28q +0.04 / +0.07% at 4K / 8K (the 2.5K v15c-teacher arms were ~0.36 pt worse)
+    "ilogs-gpu-v18.11-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_B/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw2_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.11b (candidate) = v18.10 on kvw2_B: 5K-step heal of the per-KV-head split with v28q itself as packed teacher
+    # (finetune 651ecf4); bits vs v28q +0.04 / +0.07% at 4K / 8K (the 2.5K v15c-teacher arms were ~0.36 pt worse)
+    "ilogs-gpu-v18.11b-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_B/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw2_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.10 = v18.9 + gate_k 0.25 (A/B 2677652 on v18.9b: steady +0.6% PairLogs, +5.3% enwik8; with head windows 0.25 no longer
+    # loses on PairLogs) + ILOGS_GU_EPI3 default on (int32 gate-up requant epilogue, bounds checked per layer at load; A/B 2677657:
+    # zip GPU -2.5% / -2.6%, unzip neutral, same archives). Same archive format as v18.9 (gate_k only changes unzip scheduling).
+    "ilogs-gpu-v18.10-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw_A/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw_A/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.9 (= candidate v18.9a; curves 2677646-48: 8K 15.0 min unzip at 12.37, 2K 13.6 at 11.72; v18.9b was 0.1-0.2 min slower at
+    # the same ratio) = v18.8 on kvw_A: v28q healed 2.5K steps with per-KV-head windows (report 01c Sec. 8; int a69385af, meta
+    # head_windows: 4 of 8 KV heads of layers 3 and 10 at 117 (layer 3) and 181 (layer 10) + 4 sinks; locals 53/117); bits +0.49% vs the control
+    "ilogs-gpu-v18.9-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw_A/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw_A/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.9a (candidate) = v18.8 on kvw_A: v28q healed 2.5K steps with per-KV-head windows (report 01c Sec. 8; int a69385af, meta
+    # head_windows: 4 of 8 KV heads of layers 3 and 10 at 117 (layer 3) and 181 (layer 10) + 4 sinks; locals 53/117); bits +0.49% vs the control
+    "ilogs-gpu-v18.9a-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw_A/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw_A/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.9b (candidate) = v18.8 on kvw_B: v28q healed 2.5K steps with per-KV-head windows (report 01c Sec. 8; int af3cf3b9, meta
+    # head_windows: 4 of 8 KV heads of layers 3 and 10 at 245 in both layers + 4 sinks; locals 53/117); bits +0.43% vs the control
+    "ilogs-gpu-v18.9b-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw_B/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.8 = v18.7 on the v28q model (v27g + 15K steps, new seed, mix agent 50 / syslog 20 / general 30; int sha256 644be3cb):
     # Fig. 2a-weighted bits -1.99% at 4K / -2.00% at 8K vs v27g (finetune quality_diag); same windows, pairs and archive format
     "ilogs-gpu-v18.8-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v28q_heal/merged",

@@ -1,0 +1,55 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v28q_heal/merged_step5000",
+ "name": "v28q_step5000",
+ "set": "syslog",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  64,
+  128,
+  64,
+  512,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  1024,
+  64,
+  128,
+  64
+ ],
+ "segments": 311,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1265567,
+ "bits": 2636570.4,
+ "bpb": 0.483813,
+ "by_position": {
+  "0-64": {
+   "events": 19808,
+   "bits_per_event": 5.91575
+  },
+  "64-256": {
+   "events": 59464,
+   "bits_per_event": 3.03373
+  },
+  "256-1024": {
+   "events": 237802,
+   "bits_per_event": 2.05653
+  },
+  "1024-2048": {
+   "events": 316760,
+   "bits_per_event": 1.94482
+  },
+  "2048-4096": {
+   "events": 631733,
+   "bits_per_event": 1.9532
+  }
+ },
+ "seconds": 42
+}
