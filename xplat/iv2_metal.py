@@ -276,6 +276,56 @@ inline void l2n_reg(thread const long* xv, long t, device float* X, device half*
     else l2n_reg(xv, prm[2], X, X16, row, tid, sg, ln, red); }
 #endif
 
+#if defined(NORMI)
+// IV_NORMI: the int-v3 static norm (norm8s_row, mode 2) in 32-bit arithmetic where the bounds allow, the same integers:
+// |x| <= 2^31 - 1 (saturated) is an int; s0 <= 13 from the row's max bitlen (native int simd_max); v = fshr(x, s0), |v| < 2^18;
+// sum v^2 (< 2^46) as three uint limb sums (v = 512 h + l: v^2 = 2^18 h^2 + 2^10 h l + l^2, each sum < 2^28); n = isqrt + 1
+// and R = (mN << 30) // n once per row (thread 0, shared through bc); y = fshr(v R + 2^15, 16), X8 = clamp(fshr(y G + 2^(shN-1), shN)).
+#define RI (HID / 256)
+inline int fshr_i(int x, int k) { return x >= 0 ? (x >> k) : -(int)(((uint)(-x) + ((1u << k) - 1u)) >> k); }
+inline long tgi_max(int v, threadgroup long* red, uint sg, uint ln) {
+    v = simd_max(v);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = v;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long r = red[0];
+    for (uint i = 1; i < 8; i++) r = lmax(r, red[i]);
+    return r;
+}
+inline void norm8s_int(thread const int* xv, device const long* G, long mN, long shN, device float* X, device half* X16,
+                       device long* rs_o, device long* rs0_o, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
+                       threadgroup uint* r3, threadgroup long* bc) {
+    const long d = HID;
+    int mb = 0;
+    for (int k = 0; k < RI; k++) { const uint a = (uint)abs(xv[k]); mb = max(mb, a ? 32 - (int)clz(a) : 0); }
+    const int s0 = (int)lmax(tgi_max(mb, red, sg, ln) - 18, 0L);
+    int v[RI];
+    uint A = 0, B = 0, C = 0;
+    for (int k = 0; k < RI; k++) {
+        v[k] = fshr_i(xv[k], s0);
+        const uint av = (uint)abs(v[k]), h = av >> 9, l = av & 511u;
+        A += h * h; B += h * l; C += l * l;
+    }
+    A = simd_sum(A); B = simd_sum(B); C = simd_sum(C);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) { r3[sg * 3] = A; r3[sg * 3 + 1] = B; r3[sg * 3 + 2] = C; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (tid == 0) {
+        long sa = 0, sb = 0, sc = 0;
+        for (uint i = 0; i < 8; i++) { sa += r3[i * 3]; sb += r3[i * 3 + 1]; sc += r3[i * 3 + 2]; }
+        const long n = isqrt((sa << 18) + (sb << 10) + sc) + 1;
+        bc[0] = divp(mN << 30, n);
+        rs_o[row] = 1; rs0_o[row] = 0;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long R = bc[0];
+    for (int k = 0; k < RI; k++) {
+        const long i = tid + 256 * k, y = fshr((long)v[k] * R + (1L << 15), 16);
+        WX(row * d + i, (int)lclamp(fshr(y * G[i] + (1L << (shN - 1)), shN), -127L, 127L));
+    }
+}
+#endif
+
 // x [R, HID] += requant(GEMM) (saturated), then norm8(x, G) (mode 0) or the head's l2n(x, t) (mode 1).
 // acc [kc, R, HID]; prm {kc, R, t, mode, mN, shN}; mode 2: int-v3 static norm8 (mN, shN)
 kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* rs_i [[buffer(1)]], device const long* rs0_i [[buffer(2)]],
@@ -285,10 +335,25 @@ kernel void res_norm8(device const float* acc [[buffer(0)]], device const long* 
                       uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                       uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[8];
+#if defined(NORMI)
+    threadgroup uint r3[24];
+    threadgroup long bc[1];
+#endif
     const long d = HID, kc = prm[0], RN = prm[1] * d;
     const long a = rs_i[row], a0 = rs0_i[row];
     device long* xr = x + row * d;
     const long SAT = 2147483647L;
+#if defined(NORMI)
+    if (prm[3] == 2) {
+        int xi[RI];
+        for (int k = 0; k < RI; k++) {
+            const long i = tid + 256 * k, y = gemm_out(acc, kc, RN, row * d + i, a, a0, m[i], sh[i]);
+            xi[k] = (int)lclamp(xr[i] + y, -SAT, SAT); xr[i] = xi[k];
+        }
+        norm8s_int(xi, G, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red, r3, bc);
+        return;
+    }
+#endif
 #if defined(REGN)
     long xv[RE];
     for (int k = 0; k < RE; k++) {
@@ -497,6 +562,15 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     if (mode == 0) {
         const long b = key[row];
         long cnt = 0;                                       // j = j0 + 1 .. j1 use P_{j - 1} = prefix through j - 1
+#if defined(HSKIP)
+        // w_j >= 0: P_j is nondecreasing and (b - 2 (j + 1) + 1) Cs decreasing, so the test is true for j up to a boundary and
+        // false after it. The thread's last index (P_{j1-1} = scan[tid]) true: all j1 - j0 true; the previous thread's last
+        // index (P_{j0-1} = scan[tid - 1]) false: none true. Only the thread holding the boundary loops (same count).
+        bool run = j0 < j1;
+        if (run && ((scan[tid] >> k) * Bq < (b - 2 * j1 + 1) * Cs)) { cnt = j1 - j0; run = false; }
+        if (run && tid > 0 && !((scan[tid - 1] >> k) * Bq < (b - 2 * j0 + 1) * Cs)) run = false;
+        if (run)
+#endif
         for (long j = j0; j < j1; j++) {                    // index j holds w_j; cdf(j + 1) uses P_j
             P += tab[lmin(M - LOGIT(j), 17407L)];
             const long jj = j + 1;
@@ -508,6 +582,9 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
         s = key[row];
     }
     // P_{s-1} and P_s: the thread whose range holds index s - 1 (resp. s)
+#if defined(HSKIP)
+    if (j0 <= s && s - 1 < j1)                              // only the threads whose range holds s - 1 or s
+#endif
     for (long j = j0; j < j1; j++) {
         P += tab[lmin(M - LOGIT(j), 17407L)];
         if (j == s - 1) found[0] = P;
@@ -2484,12 +2561,38 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
                        uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                        uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[8];
+#if defined(NORMI)
+    threadgroup uint r3[24];
+    threadgroup long bc[1];
+    threadgroup uchar eb[FFW / DBLK], er[FFW / DBLK];
+#endif
     threadgroup long sc[FFW / DBLK];
     const long d = HID, NB = FFW / DBLK, RN = prm[1] * d;
     for (long c = tid; c < NB; c += 256) sc[c] = 1L << E[row * NB + c];
     threadgroup_barrier(mem_flags::mem_threadgroup);
     device long* xr = x + row * d;
     const long SAT = 2147483647L;
+#if defined(NORMI)
+    if (prm[3] == 2) {
+        // p = sum_c a_c 2^e_c (|a_c| < 2^21: a block of DBLK = 128 int8 products; e_c <= 23) in four int buckets by e / 6:
+        // bucket q holds sum a_c << (e_c - 6 q), |.| <= 2^21 2^5 NB < 2^31 (NB = 24); p = sum_q bucket_q << 6 q (exact).
+        for (long c = tid; c < NB; c += 256) { const int e = (int)E[row * NB + c]; eb[c] = (uchar)(e / 6); er[c] = (uchar)(e % 6); }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        int xi[RI];
+        for (int k = 0; k < RI; k++) {
+            const long i = tid + 256 * k;
+            int L0 = 0, L1 = 0, L2 = 0, L3 = 0;
+            for (long c = 0; c < NB; c++) {
+                const int t = (int)acc[c * RN + row * d + i] << er[c], q = eb[c];
+                L0 += q == 0 ? t : 0; L1 += q == 1 ? t : 0; L2 += q == 2 ? t : 0; L3 += q == 3 ? t : 0;
+            }
+            const long p = (long)L0 + ((long)L1 << 6) + ((long)L2 << 12) + ((long)L3 << 18);
+            xi[k] = (int)lclamp(xr[i] + requant(p * m[i], sh[i]), -SAT, SAT); xr[i] = xi[k];
+        }
+        norm8s_int(xi, G, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red, r3, bc);
+        return;
+    }
+#endif
 #if defined(REGN)
     long xv[RE];
     for (int k = 0; k < RE; k++) {
@@ -2535,6 +2638,11 @@ def lib(hk=8, shape=SHAPE0, dblk=0):
         if dblk:
             assert dblk == 128 and ffw % dblk == 0, (dblk, ffw)              # 4 channels a lane in gu_silub
             pre += f"#define DBLK {dblk}\n"
+        if HSKIP:
+            pre += "#define HSKIP 1\n"
+        if NORMI:
+            assert hid % 256 == 0 and (not dblk or (ffw // dblk) <= 24 * 1), (hid, ffw, dblk)   # buckets: NB <= 24 blocks
+            pre += "#define NORMI 1\n"
         if REGN:
             assert hid % 256 == 0, hid                                       # register norms: HID / 256 values a thread
             pre += "#define REGN 1\n"
@@ -2586,6 +2694,8 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
+HSKIP = int(os.environ.get("IV_HSKIP", "1"))          # head_cdf: count / found loops only where the monotone test can change (same integers)
 REGN = int(os.environ.get("IV_REGN", "0"))            # register-resident res_norm8 / res_norm8b norms (same arithmetic), 0 = the device-memory loops
 PROF = int(os.environ.get("IV_PROF", "0"))            # profile every PROF-th step: sync + wall time per phase (self.prof), 0 = off
 ABL = os.environ.get("IV_ABL", "")                   # timing only (wrong results): skip s1 / s2, pv = s2 without P.V, headmm, cdf, s1g, s2g, ring, gemm
@@ -2648,6 +2758,7 @@ class IV2Metal:
         hks = getattr(m, "hks", None) or [8] * m.L
         self.dblk = int(getattr(m, "dblock", 0) or 0)          # int-v3 block-scaled D8 (meta d_block): gu_silub, res_norm8b
         self.decap = int(getattr(m, "decap", 20))
+        assert not (NORMI and self.dblk) or self.decap <= 23, self.decap      # NORMI block buckets: e <= decap <= 23
         self.libs = [lib(hk, (self.nqh, self.dm, ff), self.dblk) for hk, ff in zip(hks, self.ffs)]   # per layer (SRC as is: lib())
         self.lib0 = self.libs[0]                     # shape-free kernels (gemv8, head_cdf): any of the model's libraries
         # half: the int8 GEMMs as fp16 x fp16 -> fp32 tile kernels (Metal 4, xplat/mps_kernels.py SRC_T) with every inner
