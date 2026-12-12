@@ -518,7 +518,7 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
             # persistent per (rows, width): step graphs point into them
             lg16 = eng.__dict__.setdefault("_lg16", {}).setdefault((Rt, lg.shape[1]), torch.zeros(Rt, lg.shape[1], dtype=torch.uint16, device=dev))
             lg16_bn, lg16_cap = HEAD8_CFG[1], eng.exp_cdf32.numel() - 1
-    c.stats["fuse_gate"] = dict(cdf=cdf is not None, lg16=lg16 is not None)  # which parts ran fused (read by the A/B scripts)
+    c.stats["fuse_gate"] = dict(cdf=cdf is not None, lg16=lg16 is not None, agree=os.environ.get("ILOGS_GATE_AGREE", "0") == "1" and c._ct is not None and c._ix is None)  # which parts ran fused (read by the A/B scripts)
     from .engine_coder import _clook
     dummy_f = torch.zeros(1, dtype=torch.float32, device=dev)
     NC = cal[0].numel()
@@ -529,6 +529,26 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
     if slog is not None:
         c.__dict__.setdefault("_sel_bufs", {})[R] = dict(slog, full=full, ordb=ordb, pr=pr, usec=usec, ctk=ctk, csc=csc, sco=sco, ok=ok,
                                                          ok2=ok2, s=s, nb=nb, d=d, acc=acc, mk=mk, mkl=mkl, lim=lim, K=K)
+
+    # ILOGS_GATE_AGREE=1 (default off; drafts only, same bytes): rescale each depth's conditional P(accept) by an online factor per
+    # (chain used: GPU / CPU, GPU and CPU chains equal through this depth, depth) = (accepted + 1) / (expected + 1), expected = the
+    # sum of the unscaled conditional P over reached depths (selector replay: agreement is the cheap feature that pays at small k)
+    agree = os.environ.get("ILOGS_GATE_AGREE", "0") == "1" and ct is not None and ixm is None
+    if agree:
+        gf, cell, cnd = torch.zeros_like(full), torch.zeros(R, Dm, **i64), torch.zeros(R, Dm, dtype=torch.float32, device=dev)
+        if "gate_agr" not in st:  # [expected, accepted] per cell, shared by every row bucket's graph
+            st["gate_agr"] = torch.zeros(2, 4 * Dm, dtype=torch.float32, device=dev)
+        agr = st["gate_agr"]
+        one = torch.ones(R, 1, dtype=torch.float32, device=dev)
+
+    # ILOGS_DRAIN_CRIT=f (default 0 = off; drafts only, same bytes): once the queue is empty (st["drain_on"], set by the decoder), the
+    # drafts of slots with fewer than f x the most remaining events of any live slot have their P divided by 2^10 (order kept
+    # within each group): the drain ends when its slowest segment ends, so the slowest slots' drafts are worth more
+    crit = float(os.environ.get("ILOGS_DRAIN_CRIT", "0") or 0)
+    if crit:
+        if "drain_on" not in st:
+            st["drain_on"] = torch.zeros(1, **i64)
+        don = st["drain_on"]
 
     def step():
         _rows[(nb_,)](row_slot, st["stream"], st["pos"], st["tok"], g.n, g.count, s, sc, ok, posr, tokr, nb, d, R, BR=BR)
@@ -544,7 +564,15 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         if ct is not None:
             _clook[(R,)](s, ctk, csc, g.tok, g.off, g.n, ct["ord"], ct["key"], ct["dtok"], ct["dsc"],
                          NORD=len(ct["CD"].ORDERS), T=ct["T"], MASK=ct["T"] - 1, DMC=Dm, DMP=DMP)
+        if agree:
+            gf.copy_(full)
         _score[(nb_,)](full, ordb, cp, ctk, csc, pr, usec, R, c.start, HAS_CT=ct is not None, DM=Dm, DMP=DMP, BR=BR)
+        if agree:
+            ag = ((gf == ctk) & (ctk >= 0) & (gf != c.start) & (ordb[:, None] > 0)).long().cumprod(1)
+            prev = torch.cat([one, pr[:, :-1]], 1)
+            cnd.copy_(torch.where(prev > 0, pr / prev.clamp(min=1e-12), torch.zeros_like(pr)).clamp(max=1.0))
+            cell.copy_(usec[:, None].long() * (2 * Dm) + ag * Dm + jd[None])
+            pr.copy_(torch.cumprod((cnd * ((agr[1] + 1) / (agr[0] + 1))[cell]).clamp(max=0.995), 1))
         if ixm is not None:  # as the torch step: index tokens mixed per depth with the chain (ngram_gpu._ixmix)
             prv = pr / torch.cat([torch.ones_like(pr[:, :1]), pr[:, :-1]], 1).clamp(min=1e-12)
             cix, pix = ixm.chain(s, torch.where(pr > 0, full, c.start), prv, usec.long(), c.start)
@@ -552,6 +580,13 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
             pr.copy_(torch.cumprod(pix, 1))
         _cand[(nb_,)](full, pr, ok, sc, s, nb, mkf, mkp, mkp.numel(), cand, sco, mkl, lim, mk, R, c.marker if mkt is not None else 0,
                       HAS_MK=mkt is not None, DM=Dm, DMP=DMP, BR=BR)
+        if crit:
+            okb = ok != 0
+            rem = torch.where(okb, g.count[sc] - g.n[sc], torch.zeros_like(sc))
+            cold = okb & (rem.double() < crit * rem.max().double()) & (don > 0)
+            # _seld keys keep 20 bits of P: a cold draft's P part drops 10 bits (P order kept within the cold and the hot drafts)
+            low = cold[:, None] & (sco >= 0) & (sco < (1 << 46))
+            sco.copy_(torch.where(low, ((sco >> 16) << 6) | (sco & 63), sco))
         if GATE_SEL and Dm < 64 and R * Dm >= K and BLOCK * DMP <= 32768:
             _seld[(1,)](sco, d, R, K, DM=Dm, DMP=DMP, BLOCK=BLOCK, num_warps=8)
         else:
@@ -600,5 +635,10 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
                     g.end, g.trail, g.low, g.high, g.code, g.n, g.err, Rt, maxp,
                     IXM=ixm is not None, HAS_MK=mkt is not None, DM=Dm, DMP=DMP, DMP1=DMP1)
         _fold[(1,)](cal[0], cal[1], calc, NC, BLOCK=triton.next_power_of_2(NC))
+        if agree:
+            dl = (d.long() - mkl).clamp(min=0)
+            reach = (ok != 0)[:, None] & (jd[None] < dl[:, None]) & (jd[None] <= acc[:, None])
+            agr[0].scatter_add_(0, cell.view(-1), (cnd * reach).view(-1))
+            agr[1].scatter_add_(0, cell.view(-1), (reach & (jd[None] < acc[:, None])).float().view(-1))
 
     return step

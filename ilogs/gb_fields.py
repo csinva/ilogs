@@ -28,6 +28,11 @@ TS_RE = re.compile(r"(?<!\d)(\d{4})-(\d\d)-(\d\d)([T ])(\d\d):(\d\d):(\d\d)(?:([
 HEX_RE = re.compile(r"(?<![0-9A-Za-z_])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|[0-9a-f]{16,64}|[0-9A-F]{16,64})(?![0-9A-Za-z_])")
 
 
+def _unxz(pay):
+    """a payload: an xz stream (version-2 archives; first byte 0xFD) or b"\x00" + raw bytes (compact archives, ilogs/gb_compact.py)"""
+    return bytes(pay[1:]) if pay[:1] == b"\x00" else lzma.decompress(pay)
+
+
 def _uv(x, out):
     while x >= 0x80:
         out.append((x & 0x7F) | 0x80); x >>= 7
@@ -454,7 +459,7 @@ def restore(texts, side):
         kb = side[p]; p += 1
         kind = KINDS[kb] if kb < gb_xforms.CODE0 else gb_xforms.KINDS[kb - gb_xforms.CODE0]
         L, p = _ruv(side, p); ph = side[p:p + L].decode(); p += L
-        L, p = _ruv(side, p); raw = side[p:p + L] if kind in gb_xforms.KINDS else lzma.decompress(side[p:p + L]); p += L
+        L, p = _ruv(side, p); raw = side[p:p + L] if kind in gb_xforms.KINDS else _unxz(side[p:p + L]); p += L
         pieces.append((kind, ph, raw))
     texts = list(texts)
     for kind, ph, raw in reversed(pieces):  # undo in reverse order of extraction
@@ -484,11 +489,11 @@ class Restorer:
             kb = side[p]; p += 1
             kind = KINDS[kb] if kb < gb_xforms.CODE0 else gb_xforms.KINDS[kb - gb_xforms.CODE0]
             L, p = _ruv(side, p); ph = side[p:p + L].decode(); p += L
-            L, p = _ruv(side, p); raw = side[p:p + L] if kind in gb_xforms.KINDS else lzma.decompress(side[p:p + L]); p += L
+            L, p = _ruv(side, p); raw = side[p:p + L] if kind in gb_xforms.KINDS else _unxz(side[p:p + L]); p += L
             if kind in gb_xforms.KINDS:
                 if kind not in gb_xforms.STREAM:
                     raise NotImplementedError(kind)
-                self.steps.append((None, gb_xforms.STREAM[kind](lzma.decompress(raw))))
+                self.steps.append((None, gb_xforms.STREAM[kind](_unxz(raw))))
             else:
                 cap = 16
                 if kind != "ts":

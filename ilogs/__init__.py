@@ -1,3 +1,18 @@
-from .codec import ArithmeticCoder, BatchCode, Code
+"""ilogs: lossless text and log compression with a language model (one NVIDIA GPU).
 
-__all__ = ["ArithmeticCoder", "BatchCode", "Code"]
+    import ilogs
+    blob = ilogs.compress(b"...")
+    assert ilogs.decompress(blob) == b"..."
+"""
+__version__ = "0.1.0"
+
+from .api import DEFAULT_CODER, FormatError, compress, compress_file, decompress, decompress_file, info  # noqa: E402
+
+__all__ = ["compress", "decompress", "compress_file", "decompress_file", "info", "FormatError", "DEFAULT_CODER"]
+
+
+def __getattr__(name):  # the research CPU coder (ilogs/codec.py; not in the wheel), loaded on use so `import ilogs` stays light
+    if name in ("ArithmeticCoder", "BatchCode", "Code"):
+        from . import codec
+        return getattr(codec, name)
+    raise AttributeError(f"module 'ilogs' has no attribute {name!r}")

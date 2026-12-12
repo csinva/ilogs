@@ -1,0 +1,321 @@
+{
+ "stop_rule": "> +1% Fig. 2a bits unhealed -> STOP",
+ "reference": "int8 V on the int file's fixed steps (same scoring)",
+ "calibration": {
+  "units": 32,
+  "events": 224574,
+  "j_hist": {
+   "range-7": [
+    0,
+    0,
+    3249,
+    10954,
+    133,
+    0,
+    0
+   ],
+   "range-8": [
+    0,
+    0,
+    4085,
+    10170,
+    81,
+    0,
+    0
+   ]
+  },
+  "mse_vs_j4_uniform": {
+   "range-7": {
+    "0": 5.904652184529718,
+    "1": 2.866165344472232,
+    "2": 0.6989450596110535,
+    "3": 0.2808886384099292,
+    "4": 1.0,
+    "5": 3.689314530745196,
+    "6": 8.919920209022035
+   },
+   "range-8": {
+    "0": 5.622632506632105,
+    "1": 2.600683791346014,
+    "2": 0.5927348900101411,
+    "3": 0.2731786092298006,
+    "4": 1.0,
+    "5": 3.689378303943009,
+    "6": 8.920074398053961
+   }
+  },
+  "mse_best_vs_a16": {
+   "range-7": 0.23000013299116415,
+   "range-8": 0.21076307033789154
+  }
+ },
+ "table": {
+  "ref/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.0,
+    "pairlogs": 0.0,
+    "agent": 0.0,
+    "syslog": 0.0
+   },
+   "fig2a_pct": 0.0,
+   "fig2a_bpb": 0.6300088652596312,
+   "verdict": null,
+   "v_bytes_saved_per_step": 0,
+   "saved_pct_of_v": 0
+  },
+  "a16_L310/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.2386725379698973,
+    "pairlogs": 0.3162675605617338,
+    "agent": 0.3311401286699711,
+    "syslog": 0.372503263022228
+   },
+   "fig2a_pct": 0.2968631754937112,
+   "fig2a_bpb": 0.6318791295829328,
+   "verdict": "pass (< +1%)",
+   "v_bytes_saved_per_step": 522752,
+   "saved_pct_of_v": 26.91091196626252
+  },
+  "amse_L310/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.24885989466283398,
+    "pairlogs": 0.18361163656666069,
+    "agent": 0.2037416104097245,
+    "syslog": 0.30928371884879624
+   },
+   "fig2a_pct": 0.1999197186668411,
+   "fig2a_bpb": 0.6312683772106343,
+   "verdict": "pass (< +1%)",
+   "v_bytes_saved_per_step": 522752,
+   "saved_pct_of_v": 26.91091196626252
+  },
+  "g_L310/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.021894142035372433,
+    "pairlogs": 0.058814286750186184,
+    "agent": 0.01873907222114113,
+    "syslog": 0.031521741440987405
+   },
+   "fig2a_pct": 0.049582973144146614,
+   "fig2a_bpb": 0.6303212423860987,
+   "verdict": "pass (< +1%)",
+   "v_bytes_saved_per_step": 481912,
+   "saved_pct_of_v": 24.80849696889826
+  },
+  "a16_all/ev8192": {
+   "per_set_pct": {
+    "enwik8": 2.460296255811767,
+    "pairlogs": 3.114736975893728,
+    "agent": 2.70378293281337,
+    "syslog": 2.916893788893282
+   },
+   "fig2a_pct": 2.950735952197525,
+   "fig2a_bpb": 0.6485987633488788,
+   "verdict": "STOP",
+   "v_bytes_saved_per_step": 971264,
+   "saved_pct_of_v": 50.0
+  },
+  "amse_all/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.7957854029414069,
+    "pairlogs": 0.9386962572546897,
+    "agent": 0.8866384294125229,
+    "syslog": 0.8180834721844832
+   },
+   "fig2a_pct": 0.9029495590130887,
+   "fig2a_bpb": 0.6356975275302365,
+   "verdict": "pass (< +1%)",
+   "v_bytes_saved_per_step": 971264,
+   "saved_pct_of_v": 50.0
+  },
+  "g_all/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.31235220454979284,
+    "pairlogs": 0.40925990276008406,
+    "agent": 0.2972824673397101,
+    "syslog": 0.2415287042807579
+   },
+   "fig2a_pct": 0.3850242049947106,
+   "fig2a_bpb": 0.6324345518844933,
+   "verdict": "pass (< +1%)",
+   "v_bytes_saved_per_step": 895384,
+   "saved_pct_of_v": 46.09375
+  },
+  "amse8_L310/ev8192": {
+   "per_set_pct": {
+    "enwik8": 0.1739944221496481,
+    "pairlogs": 0.14013616951404906,
+    "agent": 0.15895940485608495,
+    "syslog": 0.18409519555053766
+   },
+   "fig2a_pct": 0.14859965965612343,
+   "fig2a_bpb": 0.6309450562892104,
+   "verdict": "pass (< +1%)",
+   "v_bytes_saved_per_step": 522752,
+   "saved_pct_of_v": 26.91091196626252
+  }
+ },
+ "bytes": {
+  "windows": [
+   53,
+   117,
+   53,
+   512,
+   53,
+   117,
+   53,
+   53,
+   53,
+   53,
+   1024,
+   53,
+   117,
+   53
+  ],
+  "head_windows": [
+   [
+    3,
+    0,
+    245,
+    4
+   ],
+   [
+    3,
+    1,
+    245,
+    4
+   ],
+   [
+    3,
+    2,
+    245,
+    4
+   ],
+   [
+    3,
+    4,
+    245,
+    4
+   ],
+   [
+    10,
+    0,
+    245,
+    4
+   ],
+   [
+    10,
+    1,
+    245,
+    4
+   ],
+   [
+    10,
+    2,
+    245,
+    4
+   ],
+   [
+    10,
+    3,
+    245,
+    4
+   ]
+  ],
+  "sinks": 4,
+  "kv_heads": 8,
+  "head_dim": 128,
+  "slots_per_layer": [
+   456,
+   968,
+   456,
+   3060,
+   456,
+   968,
+   456,
+   456,
+   456,
+   456,
+   5108,
+   456,
+   968,
+   456
+  ],
+  "bytes_per_slot_head": {
+   "int8": 128,
+   "v4": 64,
+   "g": 69
+  },
+  "v_bytes_int8": 1942528,
+  "k_bytes_int8": 1942528,
+  "long_layers_share_of_v": 0.5382182393252504,
+  "variants": {
+   "a16_L310": {
+    "v_bytes": 1419776,
+    "saved": 522752,
+    "saved_pct_of_v": 26.91091196626252,
+    "saved_pct_of_kv": 13.45545598313126,
+    "static_step_metadata_bytes": 2048,
+    "per_slot_metadata_bytes": 0
+   },
+   "amse_L310": {
+    "v_bytes": 1419776,
+    "saved": 522752,
+    "saved_pct_of_v": 26.91091196626252,
+    "saved_pct_of_kv": 13.45545598313126,
+    "static_step_metadata_bytes": 2048,
+    "per_slot_metadata_bytes": 0
+   },
+   "g_L310": {
+    "v_bytes": 1460616,
+    "saved": 481912,
+    "saved_pct_of_v": 24.80849696889826,
+    "saved_pct_of_kv": 12.40424848444913,
+    "static_step_metadata_bytes": 0,
+    "per_slot_metadata_bytes": 5
+   },
+   "a16_all": {
+    "v_bytes": 971264,
+    "saved": 971264,
+    "saved_pct_of_v": 50.0,
+    "saved_pct_of_kv": 25.0,
+    "static_step_metadata_bytes": 14336,
+    "per_slot_metadata_bytes": 0
+   },
+   "amse_all": {
+    "v_bytes": 971264,
+    "saved": 971264,
+    "saved_pct_of_v": 50.0,
+    "saved_pct_of_kv": 25.0,
+    "static_step_metadata_bytes": 14336,
+    "per_slot_metadata_bytes": 0
+   },
+   "g_all": {
+    "v_bytes": 1047144,
+    "saved": 895384,
+    "saved_pct_of_v": 46.09375,
+    "saved_pct_of_kv": 23.046875,
+    "static_step_metadata_bytes": 0,
+    "per_slot_metadata_bytes": 5
+   },
+   "amse8_L310": {
+    "v_bytes": 1419776,
+    "saved": 522752,
+    "saved_pct_of_v": 26.91091196626252,
+    "saved_pct_of_kv": 13.45545598313126,
+    "static_step_metadata_bytes": 2048,
+    "per_slot_metadata_bytes": 0
+   }
+  }
+ },
+ "part_b": {
+  "k4_ab": "v25k4 vs v17.4-s4k ABAB (job 2672797, 64 MB): zip GPU 65.6 -> 72.7 / 69.8 s PairLogs, 69.4 -> 73.6 / 73.9 s enwik8 (+6 to +11%); unzip was SLOWER too, not faster: unzip_s 151.5 -> 163.5 PairLogs, 192.9 -> 206.5 enwik8, steady rate 127.2K -> 118.0K tok/s (the '-7.2%' in 2729e2e is the steady rate). cap_slots 2,019 -> 2,244.",
+  "zip_cause": "engine_int_attn._iattn zip tiles (qt 64, G 2: R = 128 rows, RECOMP=1: scores computed in pass 1 and again in pass 2, lines 172-194 and 240-246) use K4V_ZIP=1 (line 333) = _k4_scores2 (lines 80-95): nibble unpack + join/permute, an int32 multiply K4 * m_g per element, split into 64 A + B and TWO 128-channel int8 dots where K8 does one (line 187). Score MMAs double and ALU work is added, twice per block, in a compute-bound kernel: k4_attn_bench (v14_int/k4_attn_bench.json) zip 3.43 -> 5.86 ms per ring layer per 16K rows; x 2 layers x ~1,060-1,100 calls per 64 MB = +5.2-5.4 s, the measured zip GPU delta. Write-side K4 pack in engine_intv3._qkrope3 (lines 186-213: per-group max, int64 divisions (2|x|+S)//(2S)) is a small extra; today K4 layers also lose _qkrope3n int32 and the QKFUSE GEMM epilogue (line 862 / 936) and the head-major cache (line 832), which did not exist at the A/B.",
+  "v4_zip": "Per-channel static V4 (variants a) keeps the PV MMA count: V is the right operand of ph.V / pl.V (lines 288-292), and with step = int8 step x 16, V4 << 4 is exactly the int8 value (low nibble: b << 4, high: b & 0xF0, one op), so the kernel is unchanged after a 1-op unpack, done once per block (V is read only in pass 2). Other shifts j: use V4 unshifted in the MMA and apply << j per channel in the epilogue (spec change). Group V4 (variant g) puts a per-token scale inside the token reduction of P.V, so it cannot be factored out: needs m-scaled V (> int8, split into two int8 operands = 2x PV MMAs) or P x m per group (4 P tiles) -> the same failure as K4 on zip. Cheapest: zip keeps its int8 V cache holding values on the V4 grid (V4 << j), unchanged kernel, no time cost, no zip memory saving; only the decode cache packs nibbles (unpack 1 op per byte)."
+ },
+ "node_h": {
+  "job": 2678858,
+  "elapsed_min": 27.7,
+  "node_h": 0.058
+ }
+}

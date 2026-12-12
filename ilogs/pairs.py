@@ -355,7 +355,10 @@ def file_pairs(eng):
     if not m:
         return None
     assert int(m.get("base", BASE)) == BASE, m
-    return load_shared(m.get("dict_path") or m["path"], int(m["n"]))
+    path = m.get("dict_path") or m["path"]
+    if not os.path.exists(path):  # a model bundle (ilogs/bundle.py): the dictionary under PAIRS_DIR by its dir name
+        path = os.path.join(PAIRS_DIR, os.path.basename(os.path.normpath(path)))
+    return load_shared(path, int(m["n"]))
 
 
 def _rows_file(eng, pairs, emb, hw, hm):

@@ -7,6 +7,7 @@ path; stats() counts them. ILOGS_TOK_NATIVE_CHECK=1 also runs HF on every text a
 Build: .venv/bin/python setup.py build_ext --inplace (ilogs._tok).
 """
 import json
+import threading
 import os
 
 import numpy as np
@@ -17,9 +18,35 @@ CHECK = os.environ.get("ILOGS_TOK_NATIVE_CHECK", "0") == "1"
 _INIT = None
 
 
+_SPEC = {}  # id(fast tokenizer) -> (tokenizer, parsed tokenizer.json): to_str + json.loads cost ~0.16 s per call (small-archive probe)
+_LOCK = threading.Lock()
+
+
 def _spec(tok):
     fast = getattr(tok, "_tokenizer", None)
-    return None if fast is None else json.loads(fast.to_str())
+    if fast is None:
+        return None
+    with _LOCK:
+        e = _SPEC.get(id(fast))
+        if e is None or e[0] is not fast:
+            e = _SPEC[id(fast)] = (fast, json.loads(fast.to_str()))
+        return e[1]
+
+
+def prewarm(tok):
+    """parse the tokenizer spec and load ilogs._tok's tables in a daemon thread (EngineCoder construction, overlapping the model
+    load), so the first zip's NativeTok is ready at once (same ids; about 0.3-0.45 s off a fresh-process zip)."""
+    def run():
+        try:
+            j = _spec(tok)
+            if supported(tok, j):
+                with _LOCK:
+                    _init(tok, j)
+        except Exception:  # (unsupported tokenizer or extension not built: zip falls back as before)
+            pass
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
 
 
 def supported(tok, j=None):
@@ -88,7 +115,8 @@ class NativeTok:
         j = _spec(tok)
         if not supported(tok, j):
             raise ValueError("tok_native: unsupported tokenizer")
-        self.tok, self._t = tok, _init(tok, j)
+        with _LOCK:  # (prewarm may be loading the tables in another thread)
+            self.tok, self._t = tok, _init(tok, j)
         self.st = dict(enc_texts=0, fallback_texts=0, words=0, word_hits=0, word_misses=0, bpe_bytes=0, units=0)
 
     def stats(self):

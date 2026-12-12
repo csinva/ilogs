@@ -1,0 +1,131 @@
+{
+ "base": {
+  "pairlogs": {
+   "zip_min": 8.863207245217485,
+   "n": 2,
+   "roundtrip": true,
+   "sha": {
+    "t1_pairlogs": [
+     "1de942e011ef27a2"
+    ],
+    "rate_pairlogs": [
+     "d3208ab1740b9ebc"
+    ]
+   },
+   "unzip_s": 62.95974683761597,
+   "load": 6.31,
+   "z_cpu": 61.207,
+   "z_gpu": 420.366,
+   "zip_s": 29.411,
+   "zip_gpu_s": 25.285,
+   "t1_zip_s": 3.441
+  },
+  "enwik8": {
+   "zip_min": 11.931870546455505,
+   "n": 2,
+   "roundtrip": true,
+   "sha": {
+    "t1_enwik8": [
+     "e00b531feb7f573a"
+    ],
+    "rate_enwik8": [
+     "43c25ed19010c919"
+    ]
+   },
+   "unzip_s": 75.51412618160248,
+   "load": 4.8,
+   "z_cpu": 61.153,
+   "z_gpu": 590.848,
+   "zip_s": 44.057,
+   "zip_gpu_s": 39.89,
+   "t1_zip_s": 10.132
+  },
+  "weighted_zip_min": 9.63037307052699
+ },
+ "zfast": {
+  "pairlogs": {
+   "zip_min": 8.577456981139926,
+   "n": 2,
+   "roundtrip": true,
+   "sha": {
+    "t1_pairlogs": [
+     "1de942e011ef27a2"
+    ],
+    "rate_pairlogs": [
+     "d3208ab1740b9ebc"
+    ]
+   },
+   "unzip_s": 62.92729043960571,
+   "load": 6.62,
+   "z_cpu": 62.624,
+   "z_gpu": 402.909,
+   "zip_s": 28.456,
+   "zip_gpu_s": 24.235,
+   "t1_zip_s": 3.408
+  },
+  "enwik8": {
+   "zip_min": 11.454121920437709,
+   "n": 2,
+   "roundtrip": true,
+   "sha": {
+    "t1_enwik8": [
+     "e00b531feb7f573a"
+    ],
+    "rate_enwik8": [
+     "43c25ed19010c919"
+    ]
+   },
+   "unzip_s": 75.41120111942291,
+   "load": 4.74,
+   "z_cpu": 59.354,
+   "z_gpu": 566.408,
+   "zip_s": 42.285,
+   "zip_gpu_s": 38.24,
+   "t1_zip_s": 16.679
+  },
+  "weighted_zip_min": 9.296623215964372
+ },
+ "zfast2": {
+  "pairlogs": {
+   "zip_min": 8.011483317467357,
+   "n": 2,
+   "roundtrip": true,
+   "sha": {
+    "t1_pairlogs": [
+     "1de942e011ef27a2"
+    ],
+    "rate_pairlogs": [
+     "d3208ab1740b9ebc"
+    ]
+   },
+   "unzip_s": 62.887709856033325,
+   "load": 6.27,
+   "z_cpu": 60.332,
+   "z_gpu": 374.397,
+   "zip_s": 26.587,
+   "zip_gpu_s": 22.52,
+   "t1_zip_s": 3.205
+  },
+  "enwik8": {
+   "zip_min": 10.768611204374137,
+   "n": 2,
+   "roundtrip": true,
+   "sha": {
+    "t1_enwik8": [
+     "e00b531feb7f573a"
+    ],
+    "rate_enwik8": [
+     "43c25ed19010c919"
+    ]
+   },
+   "unzip_s": 75.28378713130951,
+   "load": 4.845,
+   "z_cpu": 60.47,
+   "z_gpu": 527.453,
+   "zip_s": 39.731,
+   "zip_gpu_s": 35.61,
+   "t1_zip_s": 5.067
+  },
+  "weighted_zip_min": 8.700765289194052
+ }
+}
