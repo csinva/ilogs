@@ -282,7 +282,9 @@ Language models compress agent logs far better than classical tools, but until n
 per GB. By co-designing the model and the engine (a small fixed model, copies for long repeats, drafts for short ones
 and our own integer GPU kernels), ilogs {{version}} zips a GB in about {{zip_time}} and unzips it in about
 {{unzip_time}} on one H100, at a {{ratio:.1f}}× compression ratio. Because the arithmetic is exact, an archive
-written on a GPU server can be read back on a laptop.
+written on a GPU server can be read back on a laptop. Each archive also carries a small checksum, the length and a CRC32
+of the original bytes, so unzip confirms that the decoded text is exactly what went in and reports an error otherwise; it
+also checks that the model weights and tokenizer match the ones used to zip.
 
 ilogs has clear limits. It is slow next to classical compressors: unzipping a GB takes {{unzip_time}} on an H100 and
 {{mac_unzip}} on a laptop, where zstd takes under a second, and every read needs the model and, in practice, a GPU. It

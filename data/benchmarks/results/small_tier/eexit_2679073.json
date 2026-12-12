@@ -1,0 +1,130 @@
+{
+ "pl1m_0": {
+  "tokens": 8192,
+  "segments": 4,
+  "T": 2048,
+  "D": 7,
+  "by_layer": {
+   "1": {
+    "top1": 0.0012,
+    "tokens_per_step": 1.0012
+   },
+   "2": {
+    "top1": 0.0018,
+    "tokens_per_step": 1.0018
+   },
+   "3": {
+    "top1": 0.0018,
+    "tokens_per_step": 1.0018
+   },
+   "4": {
+    "top1": 0.0054,
+    "tokens_per_step": 1.0054
+   },
+   "5": {
+    "top1": 0.0061,
+    "tokens_per_step": 1.0061
+   },
+   "6": {
+    "top1": 0.0068,
+    "tokens_per_step": 1.0069
+   },
+   "7": {
+    "top1": 0.0073,
+    "tokens_per_step": 1.0074
+   },
+   "8": {
+    "top1": 0.0145,
+    "tokens_per_step": 1.0147
+   },
+   "9": {
+    "top1": 0.0355,
+    "tokens_per_step": 1.0367
+   },
+   "10": {
+    "top1": 0.0577,
+    "tokens_per_step": 1.061
+   },
+   "11": {
+    "top1": 0.3174,
+    "tokens_per_step": 1.452
+   },
+   "12": {
+    "top1": 0.3907,
+    "tokens_per_step": 1.6139
+   },
+   "13": {
+    "top1": 0.4574,
+    "tokens_per_step": 1.7922
+   },
+   "14": {
+    "top1": 0.5623,
+    "tokens_per_step": 2.153
+   }
+  }
+ },
+ "e81m_0": {
+  "tokens": 8192,
+  "segments": 4,
+  "T": 2048,
+  "D": 7,
+  "by_layer": {
+   "1": {
+    "top1": 0.0012,
+    "tokens_per_step": 1.0012
+   },
+   "2": {
+    "top1": 0.0039,
+    "tokens_per_step": 1.0039
+   },
+   "3": {
+    "top1": 0.0049,
+    "tokens_per_step": 1.0049
+   },
+   "4": {
+    "top1": 0.0048,
+    "tokens_per_step": 1.0048
+   },
+   "5": {
+    "top1": 0.0065,
+    "tokens_per_step": 1.0065
+   },
+   "6": {
+    "top1": 0.0093,
+    "tokens_per_step": 1.0094
+   },
+   "7": {
+    "top1": 0.0112,
+    "tokens_per_step": 1.0114
+   },
+   "8": {
+    "top1": 0.019,
+    "tokens_per_step": 1.0194
+   },
+   "9": {
+    "top1": 0.0325,
+    "tokens_per_step": 1.0336
+   },
+   "10": {
+    "top1": 0.0748,
+    "tokens_per_step": 1.0809
+   },
+   "11": {
+    "top1": 0.2462,
+    "tokens_per_step": 1.3219
+   },
+   "12": {
+    "top1": 0.2933,
+    "tokens_per_step": 1.4049
+   },
+   "13": {
+    "top1": 0.3572,
+    "tokens_per_step": 1.5398
+   },
+   "14": {
+    "top1": 0.4523,
+    "tokens_per_step": 1.7945
+   }
+  }
+ }
+}

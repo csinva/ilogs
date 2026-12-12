@@ -39,19 +39,19 @@ on likely tokens, so the more predictable the logs, the smaller the file. Result
 Needs Linux, Python 3.11+ and an NVIDIA GPU with about 12 GB free (an H100 runs the benchmarks).
 
 ```bash
-pip install .            # from a clone; builds three small C extensions
-ilogs app.log            # writes app.log.ilg and keeps app.log
-ilogs -d app.log.ilg     # restores app.log byte for byte
-ilogs -l app.log.ilg     # coder, sizes and ratio
-cat app.log | ilogs > app.log.ilg
+pip install .                 # from a clone; builds three small C extensions
+ilogs large_text.txt          # writes large_text.txt.ilog and keeps large_text.txt
+ilogs -d large_text.txt.ilog  # restores large_text.txt byte for byte
+ilogs -l large_text.txt.ilog  # coder, sizes and ratio
+cat large_text.txt | ilogs > large_text.txt.ilog
 ```
 
 ```python
 import ilogs
-blob = ilogs.compress(open("agent.log", "rb").read())
-assert ilogs.decompress(blob) == open("agent.log", "rb").read()
-ilogs.compress_file("agent.log")        # agent.log.ilg; any size, streamed in 1 GB frames
-ilogs.decompress_file("agent.log.ilg")
+blob = ilogs.compress(open("large_text.txt", "rb").read())
+assert ilogs.decompress(blob) == open("large_text.txt", "rb").read()
+ilogs.compress_file("large_text.txt")        # large_text.txt.ilog; any size, streamed in 1 GB frames
+ilogs.decompress_file("large_text.txt.ilog")
 ```
 
 - **Lossless and checked.** Every frame stores its length and CRC32, and decompress verifies both. Bytes that are not UTF-8 are

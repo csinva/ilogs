@@ -79,7 +79,7 @@ def test_files(fake, tmp_path):
     src = tmp_path / "app.log"
     src.write_bytes(b"x = 1\n" * 100)
     dst = ilogs.compress_file(src)
-    assert dst.name == "app.log.ilg" and src.exists()
+    assert dst.name == "app.log.ilog" and src.exists()
     with pytest.raises(FileExistsError):
         ilogs.compress_file(src)
     src.rename(tmp_path / "orig.log")
@@ -92,15 +92,15 @@ def test_files(fake, tmp_path):
 def test_cli(fake, tmp_path, capsys):
     f = tmp_path / "a.txt"
     f.write_bytes(b"hello\n" * 50)
-    assert cli.main([str(f), "-v"]) == 0 and (tmp_path / "a.txt.ilg").exists() and f.exists()
+    assert cli.main([str(f), "-v"]) == 0 and (tmp_path / "a.txt.ilog").exists() and f.exists()
     assert cli.main([str(f)]) == 1  # output exists: an error message, not a traceback
     assert "exists" in capsys.readouterr().err
-    assert cli.main(["-l", str(tmp_path / "a.txt.ilg")]) == 0
+    assert cli.main(["-l", str(tmp_path / "a.txt.ilog")]) == 0
     assert "ratio" in capsys.readouterr().out
-    assert cli.main(["-t", str(tmp_path / "a.txt.ilg")]) == 0
+    assert cli.main(["-t", str(tmp_path / "a.txt.ilog")]) == 0
     os.remove(f)
-    assert cli.main(["-d", "--rm", str(tmp_path / "a.txt.ilg")]) == 0
-    assert f.read_bytes() == b"hello\n" * 50 and not (tmp_path / "a.txt.ilg").exists()
+    assert cli.main(["-d", "--rm", str(tmp_path / "a.txt.ilog")]) == 0
+    assert f.read_bytes() == b"hello\n" * 50 and not (tmp_path / "a.txt.ilog").exists()
     assert cli.main([str(tmp_path / "missing")]) == 1
 
 

@@ -1,0 +1,45 @@
+{
+ "arm": "s8_amax",
+ "seg": 4096,
+ "model": "/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+ "kv_grids": "seed_code.fixed_kv_grids (int file steps)",
+ "res": {
+  "enwik8": {
+   "bits": 48444561.54017788,
+   "bytes": 34593884,
+   "segments": 2012
+  },
+  "pairlogs": {
+   "bits": 27992588.096789945,
+   "bytes": 33684747,
+   "segments": 1666
+  },
+  "agent": {
+   "bits": 4445170.4020703845,
+   "bytes": 6582136,
+   "segments": 268
+  },
+  "syslog": {
+   "bits": 3672027.97415015,
+   "bytes": 5449561,
+   "segments": 311
+  }
+ },
+ "saturation_per_layer": [
+  0.0,
+  0.0,
+  0.0,
+  4.885626620933658e-11,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  3.257084413955772e-11,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "seconds": 184
+}

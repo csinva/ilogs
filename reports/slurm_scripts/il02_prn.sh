@@ -21,6 +21,8 @@
 # Smoke (SMOKE=1: one train job via il02_v15_heal.sh, no driver, no post), e.g. the 2-node 30-step check:
 #   ARM=12 SMOKE=1 NAME=prn12_smoke2n STEPS=30 MERGE_EVERY=30 TIME=00:30:00 bash reports/slurm_scripts/il02_prn.sh
 #   1-GPU: add NODES=1 NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G"
+# il02-hp (2026-12-12): LR (default 3e-5) and KD_ALPHA / GEN_KD_ALPHA (default 0.5, il02_v15_heal.sh) are env overrides; 5K-step 1-node
+# hyperparameter arms from prn12_start, seed 52: SMOKE=1 ARM=12 NODES=1 SEED=52 STEPS=5000 MERGE_EVERY=5000 TIME=02:00:00 NAME=hp_<arm> JOB=il02-hp-<arm> [LR=..] [KD_ALPHA=.. GEN_KD_ALPHA=..]
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
@@ -48,7 +50,7 @@ EOF
 NODES=${NODES:-2}
 export MIX_VERSION=${MIX:-v5} MIX_TOKENS=${MIX_TOKENS:-11.8e9} TEACHER_MODEL=$V19 TEACHER_PACKED=1 K4=0 QAT_EXTRA=n=s8,d=b128 \
        SPLICE_RATE=1.0 SPLICE_CTX=8192 CUTS=logu:5120:5120 SEED=${SEED:-51} PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg \
-       PAIR_INIT=untied PAIR_LR_MULT=3 PAIR_SEG_EVENTS=4096 SAVE_EVERY=${SAVE_EVERY:-500} LR=3e-5 WARMUP=100 \
+       PAIR_INIT=untied PAIR_LR_MULT=3 PAIR_SEG_EVENTS=4096 SAVE_EVERY=${SAVE_EVERY:-500} LR=${LR:-3e-5} WARMUP=100 \
        START=$S PAIR_INIT_FROM=$S LAYER_WINDOWS="$LW" HEAD_WINDOWS="$HW" WINDOW_GLOBAL="$WG" \
        STEPS=${STEPS:-30000} MERGE_EVERY=${MERGE_EVERY:-10000} TIME=${TIME:-12:00:00} SKIP_CACHE=${SKIP_CACHE:-1} \
        NAME=${NAME:-prn${ARM}_heal} JOB=${JOB:-il02-prn$ARM} POST=${POST-reports/slurm_scripts/il02_prn_post.sbatch}

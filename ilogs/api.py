@@ -3,9 +3,9 @@
     import ilogs
     blob = ilogs.compress(b"...")          # bytes or str in, bytes out
     data = ilogs.decompress(blob)          # the original bytes, exactly
-    ilogs.compress_file("app.log")         # writes app.log.ilg (streams; any size)
-    ilogs.decompress_file("app.log.ilg")   # writes app.log
-    ilogs.info("app.log.ilg")              # coder, sizes, ratio (reads headers only, no model)
+    ilogs.compress_file("large_text.txt")  # writes large_text.txt.ilog (streams; any size)
+    ilogs.decompress_file("large_text.txt.ilog")  # writes large_text.txt
+    ilogs.info("large_text.txt.ilog")      # coder, sizes, ratio (reads headers only, no model)
 
 Format 1: MAGIC | u8 format | u8 len(coder) | coder name (ascii) | frame*
   frame = u8 mode | varint raw bytes | u32 crc32(raw) | varint payload bytes | payload
@@ -36,7 +36,8 @@ from pathlib import Path
 
 MAGIC = b"ILGZ"
 FORMAT = 1
-SUFFIX = ".ilg"
+SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
+OLD_SUFFIXES = (".ilg",)
 DEFAULT_CODER = "ilogs-gpu-v19.9"
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
@@ -331,7 +332,7 @@ def _out(src, dst, force, default):
 
 
 def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False):
-    """Compress a file to dst (default src + ".ilg"), streaming frame by frame; returns dst."""
+    """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst."""
     src = Path(src)
     dst = _out(src, dst, force, Path(str(src) + SUFFIX))
     tmp = dst.with_name(dst.name + ".part")
@@ -350,9 +351,9 @@ def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False):
 
 
 def decompress_file(src, dst=None, *, force=False):
-    """Decompress a file to dst (default: src without ".ilg"); returns dst."""
+    """Decompress a file to dst (default: src without ".ilog", or the older ".ilg"); returns dst."""
     src = Path(src)
-    if dst is None and src.suffix != SUFFIX:
+    if dst is None and src.suffix != SUFFIX and src.suffix not in OLD_SUFFIXES:
         raise ValueError(f"{src} does not end in {SUFFIX}; pass dst")
     dst = _out(src, dst, force, src.with_suffix(""))
     tmp = dst.with_name(dst.name + ".part")

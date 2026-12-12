@@ -54,6 +54,8 @@ def _heldout(sub):
 
 PAIRLOGS = "/data20/chandan.singh/data/pairlogs/sessions"
 LOGHUB = "/data20/chandan.singh/data/loghub"  # t1/ and rate/ of data/loghub/make_sets.py
+LOGHUB_GB = {"gb_loghub": "gb", "rate_loghubgb": "ratesub", "t1_loghubgb": "t1sub"}  # data/loghub/make_gb.py (01c release gate)
+BLIND_RA = "/data20/chandan.singh/data/blind_ra"  # fresh_<agent>: 01c Sec. 6.1 blind cohort (data/agent_logs/blind_select.py)
 AGENT_SETS = {f"{p}_{k}": v for p in ("t1", "rate") for k, v in (("opencode", "OpenCode"), ("claudecode", "Claude Code"), ("codex", "Codex"))}
 
 
@@ -90,6 +92,33 @@ def docs(name, LIMIT):
         # per system (one input each), rate = 64 MiB of other text from the same systems in 1 MiB inputs
         from pathlib import Path as _P
         for f in sorted((_P(LOGHUB) / name.split("_")[0]).glob("*.log")):
+            x = minify_exact(f.read_bytes())[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name in LOGHUB_GB:  # the real 10^9-byte Loghub archive and its stratified 64 MiB / 6 MB subsets (data/loghub/make_gb.py)
+        from pathlib import Path as _P
+        for f in sorted((_P(LOGHUB) / "gb" / LOGHUB_GB[name]).glob("*.log")):
+            x = minify_exact(f.read_bytes())[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name.startswith("fresh_"):  # whole never-trained researcharena sessions of one agent, in manifest order
+        # fresh_clean_<agent>: without sessions whose sampled windows are >= 5% rare training text (a copy: codex/006 is 74%, in
+        # aos_bench); fresh_lowov: every agent's sessions under 1% (data/agent_logs/results/blind_ra_overlap.json)
+        from pathlib import Path as _P
+        import json as _j
+        if name.startswith(("fresh_clean_", "fresh_lowov")):
+            ov = _j.load(open(_P(__file__).resolve().parents[1] / "agent_logs/results/blind_ra_overlap.json"))["sessions"]
+            thr, ag = (0.05, name[len("fresh_clean_"):]) if name.startswith("fresh_clean_") else (0.01, None)
+            fs = [_P(BLIND_RA) / k for k in sorted(ov) if ov[k]["rare_share"] < thr and (ag is None or k.startswith(ag + "/"))]
+        else:
+            fs = sorted((_P(BLIND_RA) / name[len("fresh_"):]).glob("*.json"))
+        for f in fs:
             x = minify_exact(f.read_bytes())[0]
             yield x
             n += len(x)
