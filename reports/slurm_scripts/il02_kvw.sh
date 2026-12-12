@@ -8,6 +8,10 @@
 # Kept full heads (KEEP3 / KEEP10): report 01c's ranking (codesign_routes.json) unless overridden after kvw_probe.py's re-rank.
 # Run on the login node (resubmit driver, SKIP_CACHE=1 after CACHE_ONLY=1 built the seed-42 cache):
 #   CACHE_ONLY=1 bash reports/slurm_scripts/il02_kvw.sh
+# kvw2 (2026-12-12, ilogs-main): ARM=A2 / B2 = A / B's masks, 5,000 steps (merges at 2,500 and 5,000), seed 43, KD 0.5 from v28q itself
+# on the packed rows (train.py --teacher-packed: the pair teacher reads the student's packed row, KD over the full head [embed; pair rows]):
+#   ARM=B2 CACHE_ONLY=1 bash reports/slurm_scripts/il02_kvw.sh   (seed-43 cache, once)
+#   ARM=B2 nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-kvw2-B-driver.out 2>&1 &
 #   ARM=A nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-kvw-A-driver.out 2>&1 &
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
@@ -15,17 +19,25 @@ R=/data20/chandan.singh/runs/lp03_ft
 ARM=${ARM:-C}
 KEEP3=${KEEP3:-5,7,3,6}; KEEP10=${KEEP10:-4,6,7,5}
 short() { .venv/bin/python -c "import sys; k={int(x) for x in sys.argv[1].split(',')}; print(','.join(str(h) for h in range(8) if h not in k))" $1; }
-export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$R/v15c_heal/merged K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \
-       CUTS=logu:5120:5120 SEED=42 PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg PAIR_INIT=untied PAIR_LR_MULT=3 \
+# kvw2 defaults (ARM=A2 / B2): v28q as the packed teacher, 5,000 steps, seed 43; A / B / C as before (v15c teacher, 2,500 steps, seed 42)
+TCH=$R/v15c_heal/merged SD=42 ST=2500 TM=01:30:00
+case $ARM in A2|B2) TCH=$R/v28q_heal/merged SD=43 ST=5000 TM=02:45:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw2_${ARM%2}} JOB=${JOB:-il02-kvw2-${ARM%2}} ;;
+    A16|B16) TCH=$R/v28q_heal/merged SD=44 ST=2500 TM=01:30:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw16_${ARM%16}} JOB=${JOB:-il02-kvw16-${ARM%16}} ;; esac
+export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \
+       CUTS=logu:5120:5120 SEED=$SD PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg PAIR_INIT=untied PAIR_LR_MULT=3 \
        PAIR_SEG_EVENTS=4096 SAVE_EVERY=250 LR=3e-5 WARMUP=100 START=$R/v28q_heal/merged PAIR_INIT_FROM=$R/v28q_heal/merged \
-       STEPS=${STEPS:-2500} MERGE_EVERY=${MERGE_EVERY:-2500} TIME=${TIME:-01:30:00} SKIP_CACHE=1
-case $ARM in
+       STEPS=${STEPS:-$ST} MERGE_EVERY=${MERGE_EVERY:-2500} TIME=${TIME:-$TM} SKIP_CACHE=1
+# kvw16 (2026-12-12, ilogs-main): ARM=A16 / B16 heal kvw2_<arm>/merged (FROM16 overrides) at 16K-event units: CUTS 20,480 tokens,
+# PAIR_SEG_EVENTS 16,384, splice context 16,384, rows of 24,704 tokens x 2 per micro-batch (49,408 tokens, as 3 x 16,512), seed 44, packed v28q teacher
+case $ARM in A16|B16) F16=${FROM16:-$R/kvw2_${ARM%16}/merged}
+    export START=$F16 PAIR_INIT_FROM=$F16 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
+case ${ARM%%[0-9]*} in
     C) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:64;1,5,12:128;3:512;10:1024' ;;
     A) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):117;10:$(short $KEEP10):181" ;;
     B) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
     *) echo "unknown ARM $ARM"; exit 1 ;;
 esac
-export NAME=${NAME:-kvw_$ARM} JOB=il02-kvw-$ARM POST=${POST-reports/slurm_scripts/il02_kvw_eval.sbatch}
+export NAME=${NAME:-kvw_$ARM} JOB=${JOB:-il02-kvw-$ARM} POST=${POST-reports/slurm_scripts/il02_kvw_eval.sbatch}
 echo "ARM=$ARM NAME=$NAME LAYER_WINDOWS=$LAYER_WINDOWS HEAD_WINDOWS=${HEAD_WINDOWS:-}"
 if [ "${CACHE_ONLY:-0}" = 1 ]; then SKIP_CACHE=0 exec bash reports/slurm_scripts/il02_v15_heal.sh; fi
 exec bash reports/slurm_scripts/il02_resubmit.sh

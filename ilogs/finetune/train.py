@@ -191,6 +191,9 @@ def main():
     ap.add_argument("--pair-init-from", default=None, help="pair checkpoint whose trained pair rows (same dictionary) start this run's rows")
     ap.add_argument("--pair-pool", default="/data20/chandan.singh/models/ilogs-pairs/p65536_a1bg", help="corpus pairs of the random dictionaries")
     ap.add_argument("--pair-rand", default="4096,1024,16384", help="pairs per batch, corpus-part size, pool ranks sampled")
+    ap.add_argument("--teacher-packed", action="store_true", help="--pairs (2026-12-12, il02-kvw2): the teacher is a pair model of the same "
+                    "dictionary (e.g. v28q merged: its own pair rows and windows, no QAT); it reads the packed student row (same positions "
+                    "and mask) and KD is fused_kd over the full head [embed; pair out rows] of both (pair id = 151936 + rank = head row)")
     a = ap.parse_args()
 
     if a.data_cache_only and not torch.cuda.is_available():  # CPU-only job: python -m ilogs.finetune.train, no launcher
@@ -570,6 +573,18 @@ def main():
         PD = pd.dev(dev)
         t_E = {k: teachers[v][0].embed for k, v in tpath.items() if v in teachers}
         assert all(t_hid[k] is not None for k in (0, 1)), "--pairs needs a teacher for both row kinds"
+        t_head = None
+        if a.teacher_packed:  # pair-model teacher on the packed rows: its full head [V + N, d] (frozen, bf16)
+            assert pd.N and composer is None, "--teacher-packed needs a fixed dictionary (--pairs DIR)"
+            t_head = {}
+            for k, v in tpath.items():
+                tm = teachers[v][0]
+                tc = tm.config.get("ilogs_pairs") or {}
+                assert tc.get("sha256") == pd.sha256 and tm.config["hidden_size"] == model.config["hidden_size"], (v, tc.get("sha256"), pd.sha256)
+                with torch.no_grad():
+                    t_head[k] = tm.head_weight().detach()
+                assert t_head[k].shape[0] == PP.BASE + pd.N == model.embed.shape[0] + pd.N, t_head[k].shape
+            emit(dict(event="teacher_packed", teachers=sorted(set(tpath.values())), head_rows=int(t_head[0].shape[0])))
         orig_win = torch.zeros((), device=dev, dtype=torch.float64)
     else:
         loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
@@ -672,6 +687,15 @@ def main():
                     fin, gout = PP.compose_float_rows(composer, model, pdb.pairs)
                     model.pair_in.data.copy_(fin.detach())
                 h = hidden(ids_s, pos, mask)
+                if t_head is not None:  # --teacher-packed: the pair teacher on the same packed row, KD over the full event head
+                    with torch.no_grad():
+                        ht = t_hid[kind](ids_s, pos, mask[:2])
+                    loss, nll = fused_kd(h, ht, model.head_weight(), lab, kd_a[kind], Wt=t_head[kind])
+                    loss.backward()
+                    loss_win += nll
+                    orig_win += ((lab >= 0).sum() + (lab >= PP.BASE).sum()).double()
+                    tok_win += real; flop_win += real * fl[kind][0] + pairs * fl[kind][1]
+                    continue
                 with torch.no_grad():
                     ht = t_hid[kind](ids_t.view_as(ids_s), pos, mask[:2])
                 if composer is not None:

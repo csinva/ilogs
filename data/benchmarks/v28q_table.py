@@ -25,24 +25,34 @@ def pct(x, y):
 
 
 def main():
-    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*"))
+    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*"))
     out = {}
     for t in tags:
         row = {}
         refs = dict(REFS, **KVW_REFS) if t.startswith("kvw_") else REFS
-        for seg in (4096, 8192):
+        if t.startswith("kvw2_"):  # kvw2 (5K, packed v28q teacher): also vs the 2.5K v15c-teacher arm with the same masks (kvw_A / kvw_B)
+            arm = "kvw_" + t.split("_")[1]
+            refs = dict(REFS, **KVW_REFS, **{arm: (arm, arm)})
+        if t.startswith("kvw16_"):  # kvw16 (16K-event heal of kvw2_<arm>): vs v28q and the starting arm
+            arm = "kvw2_" + t.split("_")[1]
+            refs = dict(KVW_REFS, **{arm: (arm, arm)})
+        for seg in (4096, 8192, 16384):  # 16384: kvw16 evals (il02_kvw_eval.sbatch SEGS="8192 16384")
             b = load(QD / t, f"ev{seg}")
             if not b:
                 continue
             row[f"qd{seg}"] = dict(bpb=b, fig2a_bpb=fig2a(b), vs={r: dict({s: pct(b[s], rb[s]) for s in b if s in rb}, fig2a=pct(fig2a(b), fig2a(rb)))
                                                                   for r, (q, _) in refs.items() for rb in [load(QD / q, f"ev{seg}")]})
+        if "qd8192" in row and "qd16384" in row:  # the model's own 16K-vs-8K change (negative = 16K segments code better)
+            b8, b16 = row["qd8192"]["bpb"], row["qd16384"]["bpb"]
+            row["gain16k_vs_8k"] = dict({s: pct(b16[s], b8[s]) for s in b16 if s in b8}, fig2a=pct(fig2a(b16), fig2a(b8)))
+            print(f"{t:22s} 16K vs own 8K                     " + " ".join(f"{s}={x:+.2f}%" for s, x in row["gain16k_vs_8k"].items() if x is not None))
         pe = load(PP / t, "ev4096")
         if pe:
             row["pair_eval_ev4096"] = dict(bpb=pe, vs={r: dict({s: pct(pe[s], rb[s]) for s in pe if s in rb}, fig2a=pct(fig2a(pe), fig2a(rb)))
                                                        for r, (_, p) in refs.items() for rb in [load(PP / p, "ev4096")]})
         out[t] = row
         for k, v in row.items():
-            for r, d in v["vs"].items():
+            for r, d in v.get("vs", {}).items():
                 print(f"{t:22s} {k:17s} vs {r:14s} " + " ".join(f"{s}={x:+.2f}%" for s, x in d.items() if x is not None))
     f = ROOT / "data/benchmarks/results/quality_diag/v28q_table.json"
     old = json.loads(f.read_text()) if f.exists() else {}

@@ -24,6 +24,10 @@ ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected
 gain in bits per event of a selected segment), ILOGS_COPY_DP_CHUNK (0.04) / _RATE (15): pass 2 scores the selection in chunks
 of 4% of the events, best estimated gain per event first, and stops after a chunk whose kept segments saved fewer than 15 bytes
 per 1000 scored events (prose and syslog stop early; FRAC stays the cap).
+ILOGS_COPY_DP_GATE (0.05; 0 = off): before the DP, a sampled parse (1/64 of the tokens, at least 4M, in runs of 16 blocks, each
+after 192 blocks that only feed the source tables) estimates each covered segment's gain; the DP
+runs only if at least GATE of the covered events sit in segments of estimated gain >= 0.2 bits per event (dp_gate_share;
+dp_share_full is the same share from the full DP).
 """
 import json
 import math
@@ -46,6 +50,11 @@ MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
 DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
 RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
+GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
+GATE_DENS = 0.2  # bits per event
+# parsed share of the tokens (at least GATE_MIN tokens) in runs of GATE_RUN blocks, each after GATE_WARM remembered blocks (3M
+# tokens: the 2M-slot source table is then mostly as full as after the whole history)
+GATE_FRAC, GATE_MIN, GATE_RUN, GATE_WARM = 1 / 64, 4 << 20, 16, 192
 BINS = (0.0, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # density bins of the dp_hist stat
 
 # ------------------------------------------------------------------ the DP (01c passdp_parse.plan, plus each copy's cost)
@@ -90,10 +99,11 @@ def _edge(length, distance, aligned, repeat):
 
 
 @njit(cache=True)
-def plan(x, anchors, prices, lam, opening, table_bits=21):
+def plan(x, anchors, prices, lam, opening, table_bits=21, active=None):
     """Copies over x (int32 tokens) around the fixed anchors (int64 [k, 3], target order): rows (i, j, n, new) and each new
     copy's estimated cost in bits (address, length and the splice price when it opens a hole); a literal costs prices[i]
-    plus lam per predicted speculative round."""
+    plus lam per predicted speculative round. active (uint8 per BLOCK of x, optional; the sampled gate): blocks marked 2 are
+    parsed, 1 only remembered as sources, 0 skipped."""
     table = np.full(1 << table_bits, -1, np.int32)
     singles = np.full(int(x.max()) + 1 if len(x) else 1, -1, np.int32)
     last2 = np.full(1 << 17, -1, np.int32)
@@ -117,6 +127,12 @@ def plan(x, anchors, prices, lam, opening, table_bits=21):
         for begin in range(left, stop, BLOCK):
             end = min(stop, begin + BLOCK)
             m = end - begin
+            if active is not None and active[begin // BLOCK] < 2:
+                if active[begin // BLOCK] == 1:
+                    for i in range(begin, end):
+                        _remember(x, i, table, singles)
+                left_dist = 0
+                continue
             tiny = stop - left <= 8 and left_dist > 0 and right_dist > 0
             for t in range(m):
                 i = begin + t
@@ -216,8 +232,9 @@ def plan(x, anchors, prices, lam, opening, table_bits=21):
             result[num, 3] = 0
             rcost[num] = 0.0
             num += 1
-            for k in range(i, i + n):
-                _remember(x, k, table, singles)
+            if active is None or active[i // BLOCK] > 0:
+                for k in range(i, i + n):
+                    _remember(x, k, table, singles)
             left = i + n
             left_dist = i - j
     return result[:num], rcost[:num]
@@ -461,9 +478,38 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         mkp1 = np.split(mkp_all, np.cumsum([len(m) for m in mk1])[:-1]) if len(mk1) else []
     else:
         mkp1 = [np.zeros(0, np.int64)] * n_in
+    nev = np.array([len(e) for e in p1.segs], dtype=np.int64)
+    x32 = G.astype(np.int32)
+    anchors = np.ascontiguousarray(copies1, dtype=np.int64)
+    # ---- gate: parse a sample of runs of blocks (the rest only feeds the source tables) and skip the DP when few events
+    # sit in segments of estimated gain >= GATE_DENS bits per event
+    if GATE > 0:
+        t = time.time()
+        nb = (len(G) + BLOCK - 1) // BLOCK
+        frac = min(1.0, max(GATE_FRAC, GATE_MIN / max(1, len(G))))
+        act = np.full(nb, 2, dtype=np.uint8)
+        if frac < 1.0:
+            period = max(GATE_RUN + 1, int(round(GATE_RUN / frac)))
+            r = np.arange(nb) % period
+            act = np.where(r >= period - GATE_RUN, 2, np.where(r >= period - GATE_RUN - GATE_WARM, 1, 0)).astype(np.uint8)
+        cps, ecs = plan(x32, anchors, prices, LAM, OPEN, 21, act)
+        nw = cps[:, 3] == 1
+        ns, nc = cps[nw, :3], ecs[nw]
+        cs0 = np.concatenate([[0.0], np.cumsum(prices)])
+        g0 = cs0[ns[:, 0] + ns[:, 2]] - cs0[ns[:, 0]] - nc
+        sg = np.bincount(np.searchsorted(seg_g0, ns[:, 0], side="right") - 1, weights=g0, minlength=len(seg_g0))
+        ca = np.concatenate([[0], np.cumsum(act == 2)])
+        b0, b1_ = seg_g0 // BLOCK, (seg_g1 - 1) // BLOCK
+        cov = (ca[b1_ + 1] - ca[b0]) == (b1_ - b0 + 1)  # every block of the segment parsed
+        dense = sg / np.maximum(nev, 1) >= GATE_DENS
+        share = float(nev[cov & dense].sum()) / max(1, int(nev[cov].sum()))
+        st.update(dp_gate_s=round(time.time() - t, 2), dp_gate_share=round(share, 4), dp_gate_segments=int(cov.sum()))
+        if share < GATE:
+            st.update(dp_skipped="gate", dp_total_s=round(time.time() - t_all, 2))
+            return fallback
     # ---- DP
     t = time.time()
-    cp, ecost = plan(G.astype(np.int32), np.ascontiguousarray(copies1, dtype=np.int64), prices, LAM, OPEN)
+    cp, ecost = plan(x32, anchors, prices, LAM, OPEN)
     isnew = cp[:, 3] == 1
     new, ncost = cp[isnew, :3], ecost[isnew]
     cs = np.concatenate([[0.0], np.cumsum(prices)])
@@ -476,7 +522,7 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     t = time.time()
     sidx = np.searchsorted(seg_g0, new[:, 0], side="right") - 1
     seg_gain = np.bincount(sidx, weights=gain, minlength=len(seg_g0))
-    nev = np.array([len(e) for e in p1.segs], dtype=np.int64)
+    st["dp_share_full"] = round(float(nev[seg_gain / np.maximum(nev, 1) >= GATE_DENS].sum()) / max(1, int(nev.sum())), 4)
     budget = FRAC * nev.sum()
     order = np.argsort(-seg_gain / np.maximum(nev, 1), kind="stable")
     dens = seg_gain / np.maximum(nev, 1)
