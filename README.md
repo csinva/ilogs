@@ -56,10 +56,16 @@ ilogs.decompress_file("large_text.txt.ilog")
 
 - **Lossless and checked.** Every frame stores its length and CRC32, and decompress verifies both. Bytes that are not UTF-8 are
   patched around; binary input and tiny inputs fall back to xz when it is smaller.
-- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v19.9`, `ilogs/versions.py`), and
+- **Safe on new machines.** `ilogs --doctor` checks versions, the C compiler Triton needs, the GPU, the weights, and runs a
+  self-test: the coder must reproduce a known archive on first load on each machine setup, or ilogs refuses to run.
+  compress decodes its own output before returning it (inputs up to 16 MB by default, `verify=True` / `--verify` for any
+  size, always with `--rm`). Archives record the weight and tokenizer hashes and the writer's environment (`ilogs -l -v`), so
+  a mismatched install fails at once. `ILOGS_*` research flags, which can change archive bytes, are refused unless
+  `ILOGS_RESEARCH=1`.
+- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v19.10`, `ilogs/versions.py`), and
   decompress loads that coder.
 - **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
-  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v19.9 DIR` writes one, and archives
+  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v19.10 DIR` writes one, and archives
   are byte-identical with either. The weights are not published yet.
 - **Speed.** About 9 min to zip and 13 min to unzip per GB on one H100, after a few seconds of model load
   ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
