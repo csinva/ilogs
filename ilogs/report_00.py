@@ -199,7 +199,7 @@ def benchmark_charts(overview, ablations):
                     f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
                     f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n"
                     f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}]::after {{content:''; position:absolute; inset:-4px; border-radius:9px; "
-                    f"border:2px solid #4f8fb8; pointer-events:none; animation:seg-pulse 1.6s ease-out 3 both}}\n" for k, *_ in views)
+                    f"border:1.5px solid #4f8fb8; pointer-events:none; animation:seg-pulse 2.4s ease-in-out infinite}}\n" for k, *_ in views)
     toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
               f'<div class="views">{panels}</div></div>')
     return hero, ablation, toggle
@@ -323,7 +323,7 @@ article figcaption .sub {font-weight:normal}
 .view-toggle .segmented label:first-child {border-radius:5px 0 0 5px}
 .view-toggle .segmented label:last-child {border-radius:0 5px 5px 0}
 .view-toggle .segmented label:hover {background:#e6eef2}
-@keyframes seg-pulse {0% {opacity:.9; transform:scale(1)} 70% {opacity:0; transform:scale(1.12, 1.35)} 100% {opacity:.55; transform:scale(1)}}
+@keyframes seg-pulse {0%, 100% {opacity:.55; transform:scale(1)} 50% {opacity:.15; transform:scale(1.03, 1.1)}}
 @media (prefers-reduced-motion:reduce) {.view-toggle .segmented label::after {animation:none !important; opacity:.55}}
 .view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
 .view-toggle .view {display:none}
