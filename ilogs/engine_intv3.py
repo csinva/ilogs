@@ -682,7 +682,7 @@ class IntV3Fast(IntV3):
                                          qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                          NH=H, NKV=hk, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
-            hg = self.hgroups[i]
+            hg = self.hgroups[i] if getattr(self, "hgroups", None) else None
             if hg is not None and len(hg) == 1:  # every KV head on one (narrower) window: the plain path at that window
                 W, hg = hg[0][0], None
             rec = RECOMP and qt >= 16
