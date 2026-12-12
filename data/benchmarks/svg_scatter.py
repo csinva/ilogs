@@ -42,13 +42,13 @@ def _time_grid(lo, hi, gap=0.1):
     return out
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
     touching dots are not merged. A point with label None gets no label and is never merged with labelled ones.
     xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
-    L, R, Tp, B = 46, 18, 26, 40
+    L, R, Tp, B = left, 18, 26, 40
     if xfmt:
         lo = math.log10(min(p["x"] for p in pts)) - 0.08
         hi = math.log10(max(p["x"] for p in pts)) + 0.25  # room for labels right of the slowest dot

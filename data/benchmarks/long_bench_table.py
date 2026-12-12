@@ -1293,6 +1293,39 @@ MACH = Path("data/benchmarks/results/mac/mac_per_gb_h100eval.json")  # Mac decod
 MACGB = Path("data/benchmarks/results/mac/mac_per_gb_runs.json")  # measured per-GB Mac runs (copy of xplat/results/mac_per_gb_*.json)
 
 
+def fig_gains_ablation():
+    """Fig. 2c: Fig. 2a zoomed to v18.11 with and without the per-archive norm-gain tuning (ilogs-gpu-v18.11-no-gains, bold)."""
+    allp = gb_points(load_v15())
+    ser = [("v1811sgb", "v18.11 (tuned)", "#7048e8", None), ("v1811ngsgb", "v18.11, no tuning", "#212529", 3.5)]
+    pts, rows = [], {}
+    for kind, name, col, w in ser:
+        for k, d in allp.items():
+            if k[0] != kind or len(d) < 2:
+                continue
+            sg = int(re.findall(r"(\d+)K$", k[1])[0])
+            r, z, u = wmean(d)
+            rows.setdefault(sg, {})[kind] = (r, z, u, d)
+            tip = (f"{name}, {sg}K segments: ratio {r:.2f} (enwik8 {d['enwik8'][0]:.2f}, PairLogs {d['pairlogs'][0]:.2f}), "
+                   f"zip about {fmt(z)} and unzip about {fmt(u)} per GB")
+            pts.append(dict(label=None, zip=z, unzip=u, y=r, color=col, tip=tip, marker="star", gord=-sg,
+                            group=(kind,), glabel=name, gcolor=col, gdash=False, **({"gwidth": w} if w else {})))
+    if len(pts) < 4:
+        return ""
+    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (1 GPU, estimated)",
+                      "compression ratio (higher is better)", tick, 0.2, xfmt=fmt, left=58) for k in ("zip", "unzip")]
+    gain = {sg: v["v1811sgb"][0] / v["v1811ngsgb"][0] - 1 for sg, v in rows.items() if len(v) == 2}
+    per = {sg: {p: v["v1811sgb"][3][p][0] / v["v1811ngsgb"][3][p][0] - 1 for p in ("enwik8", "pairlogs")} for sg, v in rows.items() if len(v) == 2}
+    gs = ", ".join(f"{sg}K +{100 * g:.1f}% (enwik8 +{100 * per[sg]['enwik8']:.1f}%, PairLogs +{100 * per[sg]['pairlogs']:.1f}%)" for sg, g in sorted(gain.items()))
+    return ('<figure id=fig-2c><figcaption>Fig. 2c. What the per-archive tuning buys: <a href="#fig-2a">Fig. 2a</a> zoomed to v18.11 '
+            '(purple) and the same version with the per-archive norm-gain tuning switched off (ilogs-gpu-v18.11-no-gains, bold black line; '
+            'nothing else differs). One star per segment length (2K, 4K, 8K), enwik8 1/4 and PairLogs 3/4 as in Fig. 2a. Ratio gain from '
+            f'the tuning: {gs}.</figcaption>'
+            '<div class=sub>Same estimator and sets as Fig. 2a (jobs 2677831-33 tuned, 2677923-25 untuned; all round trips exact). The tuning '
+            '(81 norm-gain vectors, 47K values, one epoch on a 16 MB sample, about 2 min per GB on the H100) runs concurrently with the CPU '
+            'preprocessing, which takes about as long at 1 GB, so it adds almost nothing to the zip time; unzip only reads the 33-54 KB of '
+            'integer deltas from the header. Hover a star for both sets.</div><div class=two>' + "".join(panels) + "</div></figure>\n")
+
+
 def fig_mac_gb():
     """Fig. 2b: the Mac (Apple M5 Max, Metal) decoding the H100's own 64 MB archives of Fig. 2a's sets (rate_pairlogs, rate_enwik8;
     xplat/results/mac_per_gb_h100eval.json): one star per version, ratio and hours per GB weighted as Fig. 2a (enwik8 1/4, PairLogs 3/4)."""
@@ -2170,7 +2203,7 @@ def table():
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     tabs = (css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + gb_table() + levers_table())
-    return figure(S) + figure(S, gpu_only=True) + fig_mac(), tabs, S
+    return figure(S) + figure(S, gpu_only=True) + fig_gains_ablation() + fig_mac(), tabs, S
 
 
 H3 = '<h3 id={id} style="display:inline;font-size:1rem;margin:0;border:0;padding:0">'
