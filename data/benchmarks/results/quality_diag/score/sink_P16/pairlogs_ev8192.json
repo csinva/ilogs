@@ -1,0 +1,59 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/sink_P16/merged",
+ "name": "sink_P16",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 833,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816516,
+ "bits": 18319573.7,
+ "bpb": 0.543854,
+ "by_position": {
+  "0-64": {
+   "events": 53267,
+   "bits_per_event": 5.0808
+  },
+  "64-256": {
+   "events": 159832,
+   "bits_per_event": 3.18373
+  },
+  "256-1024": {
+   "events": 639239,
+   "bits_per_event": 2.76895
+  },
+  "1024-2048": {
+   "events": 852350,
+   "bits_per_event": 2.63218
+  },
+  "2048-4096": {
+   "events": 1704573,
+   "bits_per_event": 2.64482
+  },
+  "4096-8192": {
+   "events": 3407255,
+   "bits_per_event": 2.64677
+  }
+ },
+ "seconds": 83
+}
