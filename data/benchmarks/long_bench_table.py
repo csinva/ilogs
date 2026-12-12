@@ -5,7 +5,7 @@ Shows the SIZE inputs (1 MB: results/long_bench_1m/ and results/vllm_long_1m/); 
 Replaces the long-bench block in reports/01_runs.html and the long-bench-tables and shift-section blocks in reports/01b_plan.html.
 Usage: .venv/bin/python data/benchmarks/long_bench_table.py
 """
-import json, math, re, sys
+import json, math, os, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -270,6 +270,7 @@ CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
 ILOGS_BLUE = {"gpu": "#74b3ef", "v197sgb": "#1864ab", "v197lgb": "#1864ab"}  # Fig. 1's ilogs lines: v1 light blue, v19.7 dark blue
 NEURAL_GRAY = "#495057"  # Fig. 1's other neural-network compressors (gptzip, tufazip): dark gray
 FIG1_GLABEL = {"gpu": "ilogs-v0.5\n(our early vLLM implementation)", "v197sgb": "ilogs-v1 (ours)", "gptzip": "gptzip"}  # Fig. 1 line labels
+FIG1_GLABEL_MAC = {"gpu": "ilogs-v0.5\n(same recipe in PyTorch on Metal)"}  # Fig. 1's Mac row: v0.5 runs without vLLM there
 FIG1_KINDS = {"classical", "v197sgb", "v197lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
@@ -704,82 +705,157 @@ def figure(S, gpu_only=False):
             'Hover a point for its values and per-part ratios.</div>' + body)
 
 
-MAC = Path("data/benchmarks/results/mac")  # Fig. 1's Mac row: copies of the xplat session's results (xplat/results/...)
+MAC = Path(os.environ.get("ILOGS_MAC_DIR", "data/benchmarks/results/mac"))  # Fig. 1's Mac row: copies of the xplat session's results (xplat/results/...); ILOGS_MAC_DIR: a scratch copy for tests
 MAC_CLASSICAL = [MAC / f"classical_{p}.json" for p in PARTS]  # mac_classical_full/<part>.json: long_bench.py's schema, 8 workers
 MAC_GPTZIP = {"gptzip, GPT-2": "gpt2_1024", "gptzip, SmolLM2-135M": "SmolLM2-135M_8192", "gptzip, Qwen3-0.6B-Base": "Qwen3-0.6B-Base_8192"}  # mac_gptzip/<model>.json (MPS)
 MACZ = MAC / "mac_zip_h100eval.json"  # Mac zips of the H100 rate sets (copy of xplat/results/mac_zip_h100eval.json)
+MACU = MAC / "mac_per_gb_h100eval.json"  # Mac decodes of the H100 rate sets (copy of xplat/results/mac_per_gb_h100eval.json)
+MAC_TZ = MAC / "tufazip"  # tufazip on MPS (copies of xplat/results/mac_tufazip/*.json), one file per part
+MAC_V05 = MAC / "v05"  # ilogs-v0.5's recipe on MPS (copies of xplat/results/mac_v05/<part>_<seg>.json)
 MAC_HW = "Apple M5 Max, 48 GB; 18 cores = 6P+12E"
 MAC_SET = {"rate_enwik8_64": "enwik8", "rate_pairlogs_64": "pairlogs"}  # the 64 MB rate sets of each part
-MAC_UNZIP_V = re.compile(r"ilogs-gpu-v19\.[567]\b")  # v19.5, v19.6 and v19.7 write the same archives, so any of their Mac decodes is v19.7's unzip
-MAC_ZIP_V = re.compile(r"ilogs-gpu-v19\.7\b")  # zip: v19.7's own engine and prep only
+# Mac rows of v19.7's two models ("s": short-window, kind v197sgb; "l": long-window, v197lgb). Unzip: v19.5, v19.6 and v19.7 write the
+# same archives, so any of their Mac decodes is v19.7's unzip; zip: v19.7's own engine and prep only.
+MAC_UNZIP_V = re.compile(r"ilogs-gpu-v19\.[567]a?\b")
+MAC_ZIP_V = re.compile(r"ilogs-gpu-v19\.7\b")
+MAC_MODEL = {"v197sgb": "s", "v197lgb": "l"}
 
 
 def mac_ilogs_rates():
-    """({segment: {part: (h/GB, version)}} for unzip, same for zip): the fastest exact Mac row per segment and part of the 64 MB rate sets."""
+    """({(model, segment): {part: (h/GB, version)}} for unzip, same for zip): the fastest exact Mac row per model ("s" short-window,
+    "l" long-window), segment and part of the 64 MB rate sets."""
     def best(rows, vre, hkey, ok):
         out = {}
         for r in rows:
             p = MAC_SET.get(r.get("set_id") or r.get("set"))
-            if p and vre.match(r["version"]) and r.get(ok) and r.get(hkey):
-                d = out.setdefault(r["segment"], {})
+            names = [s for s in (r.get("version_key"), r.get("version")) if s]
+            if p and any(vre.match(s) for s in names) and r.get(ok) and r.get(hkey) and r.get("segment"):
+                d = out.setdefault(("l" if any("long-window" in s for s in names) else "s", r["segment"]), {})
                 if p not in d or r[hkey] < d[p][0]:
-                    d[p] = (r[hkey], r["version"])
+                    d[p] = (r[hkey], r.get("version_key") or r["version"])
         return out
-    return (best(json.load(open(MACH))["runs"] if MACH.exists() else [], MAC_UNZIP_V, "hours_per_gb", "exact"),
+    return (best(json.load(open(MACU))["runs"] if MACU.exists() else [], MAC_UNZIP_V, "hours_per_gb", "exact"),
             best(json.load(open(MACZ))["rows"] if MACZ.exists() else [], MAC_ZIP_V, "zip_h_per_gb_mac", "zip_identical"))
 
 
+def mac_tufazip():
+    """{part: Mac tufazip result} from MAC_TZ/<part>.json (tufazip_bench.py's schema: ratio_gm, zip_s_per_GB, unzip_s_per_GB, roundtrip)."""
+    out = {}
+    for f in sorted(MAC_TZ.glob("*.json")) if MAC_TZ.exists() else []:
+        g = json.load(open(f))
+        p = g.get("part") or f.stem
+        if p in PARTS and g.get("zip_s_per_GB") and g.get("unzip_s_per_GB"):
+            out[p] = g
+    return out
+
+
+def mac_v05():
+    """{segment: {part: (ratio or None, zip s/GB, unzip s/GB, round trip)}}: ilogs-v0.5's recipe (stock Qwen3-0.6B-Base, all segments
+    batched) in PyTorch on MPS, one file per part and segment length."""
+    out = {}
+    for f in sorted(MAC_V05.glob("*.json")) if MAC_V05.exists() else []:
+        g = json.load(open(f))
+        m = re.match(r"(\w+?)_(\d+)$", f.stem)
+        p, sg = g.get("part") or (m and m[1]), g.get("segment") or (m and int(m[2]))
+        z, u = g.get("zip_s_per_GB"), g.get("unzip_s_per_GB")
+        if p in PARTS and sg and z and u:
+            out.setdefault(int(sg), {})[p] = (g.get("ratio_gm") or g.get("ratio"), z, u, bool(g.get("roundtrip")))
+    return out
+
+
 def fig1_mac(pts):
-    """Fig. 1's lower row: the H100 row's series that run on the Mac (classical, gptzip, ilogs-v1), cloned from pts (figure_points'
-    Fig. 1 points) with the Mac's times. Returns (Mac points, caption sentence); figure() draws them on the H100 row's axes."""
+    """Fig. 1's lower row: the H100 row's series that run on the Mac (classical, gptzip, tufazip, ilogs-v1 with both window models),
+    cloned from pts (figure_points' Fig. 1 points) with the Mac's times; points without Mac data are left out. Returns (Mac points,
+    caption sentence); figure() draws them on the H100 row's axes."""
     lin = load_classical()
     mac = {}  # (kind, label) -> {part: (ratio, zip s/GB, unzip s/GB, ok)}
     for (part, m), x in load_classical([f for f in MAC_CLASSICAL if f.exists()]).items():
         mac.setdefault(("classical", m), {})[part] = (x["ratio"], x["zip_gb"], x["unzip_gb"], x["ok"])
-    rdiff = max((abs(mac[("classical", m)][p][0] / x["ratio"] - 1), m) for (p, m), x in lin.items() if p in mac.get(("classical", m), {}))
+    rdiff = max(((abs(mac[("classical", m)][p][0] / x["ratio"] - 1), m) for (p, m), x in lin.items() if p in mac.get(("classical", m), {})), default=(0, "none"))
     for lab, f in MAC_GPTZIP.items():
         fm, fh = MAC / f"gptzip_{f}.json", GZRES / f"{f}.json"
         if fm.exists() and fh.exists():  # Mac times, H100 ratios (the Mac sampled one chunk per part)
             g, h = json.load(open(fm)), json.load(open(fh))
             for part, v in g["parts"].items():
                 mac.setdefault(("gptzip", lab), {})[part] = (h["parts"][part]["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"])
+    tz = mac_tufazip()
+    tz_own = {}  # part -> the Mac's own ratio is used (it coded at least as many bytes as the H100 run)
+    for part, g in tz.items():
+        fh = TZRES / f"{part}.json"
+        h = json.load(open(fh)) if fh.exists() else {}
+        nb = lambda d: sum(v.get("bytes", 0) for v in d.get("files", {}).values()) if isinstance(d.get("files"), dict) else 0  # noqa: E731
+        tz_own[part] = bool(h) and nb(g) >= nb(h) > 0
+        r = g["ratio_gm"] if tz_own[part] or not h else h["ratio_gm"]
+        mac.setdefault(("tufazip", "tufazip v2"), {})[part] = (r, g["zip_s_per_GB"], g["unzip_s_per_GB"], g.get("roundtrip", False))
+    v05 = mac_v05()
     unz, zp = mac_ilogs_rates()
+    v05_own = []
+    want = {}  # (model, segment) -> H100 point's label, for the caption's pending list
     mpts = []
     for pt in pts:
         kind, lab = pt.get("src", (None, None))
         if (kind, lab) in mac and len(mac[(kind, lab)]) == len(PARTS):
             d = mac[(kind, lab)]
             r, z, u = wmean(d)
-            src = ", from the H100 runs (the Mac sampled one chunk per part)" if kind == "gptzip" else ", of the Mac archives"
+            src = {"gptzip": ", from the H100 runs (the Mac sampled one chunk per part)",
+                   "tufazip": ", " + ("the Mac's own" if all(tz_own.values()) else "from the H100 runs (the Mac coded a small slice)")}.get(kind, ", of the Mac archives")
             tip = (f"Mac ({MAC_HW}), {lab}: ratio {r:.2f}{src}, zip about {fmt(z)} and unzip about {fmt(u)} per GB "
                    f"(H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])}); " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip))
-        elif kind == "v197sgb":
-            sg = int(re.findall(r"(\d+)K$", lab)[0]) * 1024
-            tm = {}
+        elif kind == "gpu" and len(d := v05.get(int(re.findall(r"\d[\d,]*", lab)[-1].replace(",", "")), {})) == len(PARTS):
+            own = all(v[3] and v[0] for v in d.values())  # the Mac's own ratios when every round trip passes, else the H100 point's
+            r = wmean(d)[0] if own else pt["y"]
+            z, u = (sum(PART_W[p] * d[p][i] for p in PARTS) / sum(PART_W.values()) for i in (1, 2))
+            tip = (f"Mac ({MAC_HW}), ilogs-v0.5's recipe in PyTorch on Metal (stock Qwen3-0.6B-Base, fp16/bf16, all segments batched; not vLLM), {lab}: "
+                   f"ratio {r:.2f}" + (", the Mac's own" if own else ", the H100 point's (a Mac round trip failed or gave no ratio)")
+                   + f", zip about {fmt(z)} and unzip about {fmt(u)} per GB (H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])})"
+                   + ("; " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS) if own else ""))
+            mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, glabel=FIG1_GLABEL_MAC["gpu"]))
+            v05_own.append(own)
+        elif kind in MAC_MODEL:
+            mdl, sg = MAC_MODEL[kind], int(re.findall(r"(\d+)K$", lab)[0]) * 1024
+            want[(mdl, sg)] = lab
+            tm, rows = {}, []
             for k, D in (("zip", zp), ("unzip", unz)):
-                d = D.get(sg, {})
+                d = D.get((mdl, sg), {})
                 tm[k] = sum(PART_W[p] * d[p][0] for p in PARTS) / sum(PART_W.values()) * 3600 if len(d) == len(PARTS) else None
+                rows += [f"{k} {PART_NAME[p]}: {d[p][0]:.2f} h/GB ({d[p][1]})" for p in PARTS if tm[k] is not None]
             if tm["zip"] is None and tm["unzip"] is None:
                 continue
-            rows = "; ".join(f"{k} {PART_NAME[p]}: {D[sg][p][0]:.2f} h/GB ({D[sg][p][1]})" for k, D in (("zip", zp), ("unzip", unz)) if len(D.get(sg, {})) == len(PARTS) for p in PARTS)
-            tip = (f"Mac ({MAC_HW}), ilogs-gpu-v19.7, {sg // 1024}K segments: ratio {pt['y']:.2f}, the H100 point's (Mac and H100 archives are byte-identical); "
+            name = "ilogs-gpu-v19.7" + (" long-window model" if mdl == "l" else "")
+            tip = (f"Mac ({MAC_HW}), {name}, {sg // 1024}K segments: ratio {pt['y']:.2f}, the H100 point's (Mac and H100 archives are byte-identical); "
                    + ", ".join(f"{k} about {fmt(tm[k])} per GB (H100: {fmt(pt[k])})" for k in ("zip", "unzip") if tm[k] is not None)
-                   + f"; 64 MB rate sets, {rows}")
-            q = dict(pt, tip=tip, **tm)
-            for k in ("link", "lcolor"):  # no long-window model on the Mac
-                q.pop(k, None)
-            mpts.append(q)
-    pend = [k for k, D in (("zip", zp), ("unzip", unz)) if not any(len(d) == len(PARTS) for d in D.values())]
-    segs = sorted({sg for D in (zp, unz) for sg, d in D.items() if len(d) == len(PARTS)})
-    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, only the methods that run on the Mac (tufazip and ilogs-v0.5 need CUDA and vLLM), on the same axes as the panel above. '
+                   + ", ".join(f"; {k} pending" for k in ("zip", "unzip") if tm[k] is None) + f"; 64 MB rate sets, {'; '.join(rows)}")
+            mpts.append(dict(pt, tip=tip, **tm))
+    if not any(p.get("src", ("",))[0] == "v197sgb" and p.get("glabel") for p in mpts):  # the ilogs-v1 label on whichever v19.7 line the Mac has
+        q = next((p for p in mpts if p.get("src", ("",))[0] == "v197lgb" and "group" in p), None)
+        if q:
+            q["glabel"] = FIG1_GLABEL["v197sgb"]
+    have = lambda D, m, s: len(D.get((m, s), {})) == len(PARTS)  # noqa: E731
+    segs = lambda m, D: [s for (mm, s) in sorted(want) if mm == m and have(D, m, s)]  # noqa: E731
+    K = lambda ss: "/".join(f"{s // 1024}K" for s in ss) or "none"  # noqa: E731
+    pend = [f"{k} of the {'long' if m == 'l' else 'short'}-window model at {K(miss)}" for m in ("s", "l") for k, D in (("zip", zp), ("unzip", unz))
+            if (miss := [s for (mm, s) in sorted(want) if mm == m and not have(D, m, s)])]
+    if len(tz) < len(PARTS):
+        pend.append("tufazip")
+    if not v05_own:
+        pend.append("ilogs-v0.5")
+    v05s = ("" if not v05_own else
+            " ilogs-v0.5: the same recipe (stock Qwen3-0.6B-Base, every segment batched) in PyTorch on MPS, not vLLM, in fp16/bf16 instead of FP8; "
+            "float arithmetic, so its archives are not byte-identical to the H100&rsquo;s; ratios: "
+            + ("the Mac&rsquo;s own." if all(v05_own) else "the Mac&rsquo;s own where every round trip passes, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else "the H100 point&rsquo;s at the same segment length."))
+    tzs = ("" if len(tz) < len(PARTS) else
+           " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
+           + ("its own ratios." if all(tz_own.values()) else "the H100 row&rsquo;s ratios."))
+    meas = "; ".join(f"{nm} {', '.join(f'{k} at {K(ss)}' for k, D in (('zipped', zp), ('unzipped', unz)) if (ss := segs(m, D)))}"
+                     for m, nm in (("s", "short-window model (stars)"), ("l", "long-window model (diamonds, dotted line to the stars at 8K)"))
+                     if segs(m, zp) or segs(m, unz)) or "none measured yet"
+    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "every method of the panel above" + (" (those not yet measured are listed at the end)" if pend else "") + ', on the same axes. '
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
-           '(the Mac sampled one chunk per part). ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets at '
-           + f'{", ".join(f"{s // 1024}K" for s in segs)} segments; unzip '
-           + ("pending" if "unzip" in pend else "decodes the H100&rsquo;s v19.5 archives (byte-identical to v19.7&rsquo;s)")
-           + "; zip " + ("pending" if "zip" in pend else "is v19.7&rsquo;s own")
-           + '; ratio: the H100 v19.7 point&rsquo;s at the same segment length (same bytes).')
+           f'(the Mac sampled one chunk per part).{tzs}{v05s} ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets: {meas}; '
+           f'unzip decodes the H100&rsquo;s v19.5 to v19.7 archives (byte-identical), zip is v19.7&rsquo;s own; ratio: the H100 v19.7 point&rsquo;s at the '
+           'same model and segment length (same bytes).' + (f' Pending: {"; ".join(pend)}.' if pend else ""))
     return mpts, cap
 
 
