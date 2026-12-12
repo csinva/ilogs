@@ -202,6 +202,30 @@
     }
    }
   },
+  "qd16384": {
+   "bpb": {
+    "agent": 0.47331,
+    "syslog": 0.457162,
+    "pairlogs": 0.540421,
+    "enwik8": 0.980391
+   },
+   "fig2a_bpb": 0.6271898068040289,
+   "vs": {
+    "v27g": {
+     "fig2a": null
+    },
+    "pair_v26p4096": {
+     "fig2a": null
+    }
+   }
+  },
+  "gain16k_vs_8k": {
+   "agent": -0.599,
+   "syslog": -1.451,
+   "pairlogs": -0.6,
+   "enwik8": -0.073,
+   "fig2a": -0.468
+  },
   "pair_eval_ev4096": {
    "bpb": {
     "agent": 0.484044,
@@ -968,7 +992,11 @@
      "fig2a": null
     },
     "v28q": {
-     "fig2a": null
+     "agent": 0.348,
+     "syslog": 0.257,
+     "pairlogs": -0.029,
+     "enwik8": 0.303,
+     "fig2a": 0.054
     },
     "kvw_C": {
      "fig2a": null
@@ -1166,6 +1194,106 @@
      "pairlogs": -0.49,
      "enwik8": 0.042,
      "fig2a": -0.357
+    }
+   }
+  }
+ },
+ "kvw16_B": {
+  "qd8192": {
+   "bpb": {
+    "agent": 0.477253,
+    "syslog": 0.465761,
+    "pairlogs": 0.543118,
+    "enwik8": 0.983606
+   },
+   "fig2a_bpb": 0.6300513400829265,
+   "vs": {
+    "v28q": {
+     "agent": 0.229,
+     "syslog": 0.402,
+     "pairlogs": -0.104,
+     "enwik8": 0.255,
+     "fig2a": -0.014
+    },
+    "kvw_C": {
+     "agent": 0.328,
+     "syslog": 0.622,
+     "pairlogs": -0.065,
+     "enwik8": 0.261,
+     "fig2a": 0.016
+    },
+    "kvw2_B": {
+     "agent": -0.122,
+     "syslog": 0.104,
+     "pairlogs": -0.091,
+     "enwik8": -0.071,
+     "fig2a": -0.086
+    }
+   }
+  },
+  "qd16384": {
+   "bpb": {
+    "agent": 0.473835,
+    "syslog": 0.458159,
+    "pairlogs": 0.539108,
+    "enwik8": 0.981583
+   },
+   "fig2a_bpb": 0.6262368067222719,
+   "vs": {
+    "v28q": {
+     "agent": 0.111,
+     "syslog": 0.218,
+     "pairlogs": -0.243,
+     "enwik8": 0.122,
+     "fig2a": -0.152
+    },
+    "kvw_C": {
+     "fig2a": null
+    },
+    "kvw2_B": {
+     "agent": -0.236,
+     "syslog": -0.039,
+     "pairlogs": -0.214,
+     "enwik8": -0.181,
+     "fig2a": -0.206
+    }
+   }
+  },
+  "gain16k_vs_8k": {
+   "agent": -0.716,
+   "syslog": -1.632,
+   "pairlogs": -0.738,
+   "enwik8": -0.206,
+   "fig2a": -0.605
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.485237,
+    "syslog": 0.481702,
+    "pairlogs": 0.551796,
+    "enwik8": 0.988726
+   },
+   "vs": {
+    "v28q": {
+     "agent": 0.246,
+     "syslog": 0.449,
+     "pairlogs": -0.106,
+     "enwik8": 0.276,
+     "fig2a": -0.011
+    },
+    "kvw_C": {
+     "agent": 0.337,
+     "syslog": 0.661,
+     "pairlogs": -0.084,
+     "enwik8": 0.283,
+     "fig2a": 0.008
+    },
+    "kvw2_B": {
+     "agent": -0.099,
+     "syslog": 0.18,
+     "pairlogs": -0.058,
+     "enwik8": -0.051,
+     "fig2a": -0.056
     }
    }
   }
