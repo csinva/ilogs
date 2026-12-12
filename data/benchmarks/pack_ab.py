@@ -9,8 +9,9 @@ Per SET (first MB MB of data/benchmarks/gb_header_probe.docs), the archive of da
   dp       ilogs/pairs.DP_PRICES = (pass-1 prices, lam 0): each run of packable dictionary positions takes the parse of least
            priced bits (may pack fewer pairs); zip + unzip, round trip
   dpc      the same with lam 1000 bits per event: as many pairs as greedy, only the choice inside even-length runs moves
+  zipsort  (PACK_ARMS=zipsort) ILOGS_ZIP_SORT=1 zips alternated with the reference (greedy2, zipsort1, greedy3, zipsort2); sha must match
 Prices are in-sample (the same archive's pass 1): an upper bound for what a fixed price table could give.
-Writes data/benchmarks/results/pack/ab_<SET>.json.
+Writes data/benchmarks/results/pack/ab_<SET>[_PACK_TAG].json.
 Run: .venv/bin/python data/benchmarks/pack_ab.py MB SET [SET ...]"""
 import hashlib, json, os, sys, time
 from pathlib import Path
@@ -23,6 +24,8 @@ from ilogs import versions, gb_archive, copy_dp, pairs as P, engine_coder  # noq
 from ilogs.engine_coder import EngineCoder  # noqa: E402
 
 MB = float(sys.argv[1]); SETS = sys.argv[2:]
+ARMS = os.environ.get("PACK_ARMS", "greedy2,zipgraph,dp,dpc").split(",")  # after the greedy reference; "zipsort" = ILOGS_ZIP_SORT A/B
+TAG = os.environ.get("PACK_TAG", "")
 VER = "ilogs-gpu-v19"; SEG = 16384; MARKER = 151669
 V = versions.VERSIONS[VER]
 VM = {k: v for k, v in V["archive"].items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on")}
@@ -94,21 +97,33 @@ for gset in SETS:
     if isp.any():
         p_ids, p_inv = np.unique(ev[isp] - P.BASE, return_inverse=True)
         ppair[p_ids] = np.bincount(p_inv, weights=bt[isp]) / np.bincount(p_inv)
-    a1, z, st = zip_(x)
-    res["arms"].append(row("greedy2", nb, a1, z, st, unzip=False))
-    engine_coder.ZIP_GRAPH = 8
-    try:
-        a2, z, st = zip_(x)
-    finally:
-        engine_coder.ZIP_GRAPH = 0
-    res["arms"].append(row("zipgraph", nb, a2, z, st, unzip=False))
-    for name, lam in (("dp", 0.0), ("dpc", 1000.0)):
+    if "zipsort" in ARMS:  # ILOGS_ZIP_SORT: length-sorted ring groups; alternated with the reference zip, twice
+        for rep in (2, 3):
+            a1, z, st = zip_(x)
+            res["arms"].append(row(f"greedy{rep}", nb, a1, z, st, unzip=False))
+            engine_coder.ZIP_SORT = True
+            try:
+                a2, z, st = zip_(x)
+            finally:
+                engine_coder.ZIP_SORT = False
+            res["arms"].append(row(f"zipsort{rep - 1}", nb, a2, z, st, unzip=False))
+    if "greedy2" in ARMS:
+        a1, z, st = zip_(x)
+        res["arms"].append(row("greedy2", nb, a1, z, st, unzip=False))
+    if "zipgraph" in ARMS:
+        engine_coder.ZIP_GRAPH = 8
+        try:
+            a2, z, st = zip_(x)
+        finally:
+            engine_coder.ZIP_GRAPH = 0
+        res["arms"].append(row("zipgraph", nb, a2, z, st, unzip=False))
+    for name, lam in [(n, l) for n, l in (("dp", 0.0), ("dpc", 1000.0)) if n in ARMS]:
         P.DP_PRICES = (ptok, ppair, lam)
         try:
             a3, z, st = zip_(x)
         finally:
             P.DP_PRICES = None
         res["arms"].append(row(name, nb, a3, z, st, x))
-    out = ROOT / "data/benchmarks/results/pack" / f"ab_{gset}.json"
+    out = ROOT / "data/benchmarks/results/pack" / f"ab_{gset}{'_' + TAG if TAG else ''}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1) + "\n")
