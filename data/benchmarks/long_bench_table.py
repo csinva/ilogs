@@ -261,6 +261,7 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
+ILOGS_BLUE = {"gpu": "#74b3ef", "v195asgb": "#1864ab", "v195lgb": "#1864ab"}  # Fig. 1's ilogs lines: v1 light blue, v19.5 dark blue
 NEURAL_GRAY = "#495057"  # Fig. 1's other neural-network compressors (gptzip, tufazip): dark gray
 FIG1_GLABEL = {"gpu": "ilogs (early vLLM implementation)", "v195asgb": "ilogs", "gptzip": "gptzip"}  # Fig. 1 line labels
 FIG1_KINDS = {"classical", "v195asgb", "v195lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
@@ -336,9 +337,11 @@ def spec_sentence():
             "accepted drafts save; with a few hundred long segments, the slowest segment sets the step count and drafts shorten it.")
 
 
-def figure(S, gpu_only=False):
-    """Fig. 1: ratio against estimated zip and unzip time per GB over the two parts weighted by PART_W (ratio: weighted geometric
-    mean of the parts' ratios; time: weighted mean of the parts' per-GB estimates); one dot per Table 1 row run on both parts."""
+def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
+    """Build weighted benchmark points and series labels for the comparison plots."""
+    overview_kinds = FIG1_KINDS
+    if overview_series is not None:
+        overview_kinds = FIG1_KINDS | {overview_series}
     G, C = load_gpu(DEFAULT_GPU), load_classical()
     per = {}  # (kind, label) -> {part: (ratio, zip_gb, unzip_gb, ok)}
     for part in PARTS:
@@ -427,8 +430,7 @@ def figure(S, gpu_only=False):
                     per.setdefault(("sink", f"{S:,} W {W:,}"), {})[part] = (gm([f["ratio"] for f in g["files"].values()]),
                                                                           g["load_s"] + g["batch"]["zip_s"] / nb * 1e9,
                                                                           g["load_s"] + g["batch"]["unzip_s"] / nb * 1e9, g["batch"]["roundtrip"])
-    for k, d in gb_points(V15).items():  # GB archive on Table 1's files (Fig. 2 only)
-        per[k] = d
+    per.update(gb_points(V15) if gb is None else gb)  # GB archive on Table 1's files
     for f, lab in ((GZRES / "gpt2_1024.json", "gptzip, GPT-2"), (GZRES / "SmolLM2-135M_8192.json", "gptzip, SmolLM2-135M"), (GZRES / "Qwen3-0.6B-Base_8192.json", "gptzip, Qwen3-0.6B-Base")):
         if f.exists():  # Fig. 1's naive baseline: the original gptzip loop on one H100 (data/benchmarks/gptzip_estimate.py)
             g = json.load(open(f))
@@ -489,7 +491,7 @@ def figure(S, gpu_only=False):
     for (kind, label), d in per.items():
         if gpu_only and kind in ("classical", "cpu", "gptzip", "tufazip"):
             continue
-        if not gpu_only and kind not in FIG1_KINDS:  # Fig. 1: classical baselines and the latest version only
+        if not gpu_only and kind not in overview_kinds:  # Fig. 1: classical baselines and the latest version only
             continue
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
             continue
@@ -506,7 +508,7 @@ def figure(S, gpu_only=False):
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
             pt["key"] = kind  # legend hover: GB versions share colours (e.g. v16.9 and v18.5), so key them by kind
-        if (gpu_only or kind in FIG1_KINDS) and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
+        if (gpu_only or kind in overview_kinds) and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
             if kind in BOLD:
@@ -528,7 +530,7 @@ def figure(S, gpu_only=False):
             fp8 = kind == "smol" and "FP8" in label
             pt.update(gord=-sg, group=(kind, fp8), glabel=None if ok else label + " (round trip failed)",
                       gcolor=pt["color"], gdash=fp8)
-        if (gpu_only or kind in FIG1_KINDS) and kind in JOIN:  # each model its own line; a dotted line joins the long- and short-window models of one version
+        if (gpu_only or kind in overview_kinds) and kind in JOIN:  # each model its own line; a dotted line joins the long- and short-window models of one version
             pt.update(gord=JOIN[kind][1] + pt["gord"], link=JOIN[kind][0], lcolor=JOINCOL[JOIN[kind][0]])
         if not gpu_only:  # Fig. 1: no legend; each series is labelled in the panel, in its colour, and the label highlights it on hover
             if kind == "classical":  # Fig. 1: classical compressors in light gray, under one bold "Classical compressors" note
@@ -542,16 +544,27 @@ def figure(S, gpu_only=False):
                 pt.update(label=None, gkeep=False)
             if kind in ("v195asgb", "v195lgb"):  # one "ilogs" label for both window models; hovering it highlights both
                 pt["key"] = "ilogs"
+            if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues, under one bold "ilogs (ours)" note
+                pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85), note="ilogs")
+                pt.update({k: ILOGS_BLUE[kind] for k in ("gcolor", "lcolor") if k in pt})
             if kind in FIG1_GLABEL and "group" in pt:
                 pt["glabel"] = FIG1_GLABEL[kind]
+            elif kind == overview_series and "group" in pt:
+                pt["glabel"] = "ilogs " + label.rsplit(" ", 1)[0]
         pts.append(pt)
+    nseg = [g["batch"]["segments"] for g in G.values()] or [0]
+    return pts, what, (min(nseg), max(nseg))
+
+
+def figure(S, gpu_only=False):
+    """Plot the weighted per-GB zip and unzip times against compression ratio."""
+    pts, what, (segs_lo, segs_hi) = figure_points(S, gpu_only)
     if not pts:
         return ""
-    nseg = [g["batch"]["segments"] for g in G.values()] or [0]
-    segs_lo, segs_hi = min(nseg), max(nseg)
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
                       notes=() if gpu_only else ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
+                                                {"id": "ilogs", "text": "ilogs (ours)", "color": darken(ILOGS_BLUE["v195asgb"], 0.85)},
                                                 {"id": "neural", "text": "Neural-network baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
     if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
         p10 = []
@@ -640,8 +653,8 @@ def figure(S, gpu_only=False):
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 CPU cores; '
             'dark gray under the bold label Neural-network baselines, the naive gptzip loop (estimated) and tufazip v2 (an online-trained 163M Transformer), each on one H100; '
-            'light green, labelled ilogs (early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
-            'teal, labelled ilogs, ilogs-gpu-v19.5 on one H100 (per-GB estimate). '
+            'under the bold label ilogs (ours): light blue, labelled ilogs (early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
+            'dark blue, labelled ilogs, ilogs-gpu-v19.5 on one H100 (per-GB estimate). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v19.5, the newest version, one GB archive per part: '
             'its short-window model (stars, 2K-16K segments) and long-window model (diamonds, 8K-32K) share its colour, and a dotted line joins them at 8K. Gray: the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
