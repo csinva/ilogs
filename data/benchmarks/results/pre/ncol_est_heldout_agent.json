@@ -1,0 +1,56 @@
+{
+ "set": "heldout_agent",
+ "arch_bits": 8059464,
+ "events": 2759468,
+ "steps": 1470804.75,
+ "rows": [
+  {
+   "min_sig": 8,
+   "numbers": 1268,
+   "payload_bytes": 4043,
+   "model_bytes": 3479,
+   "roundtrip": true,
+   "extract_s": 0.79,
+   "restore_s": 0.01,
+   "ratio_pct": -0.07,
+   "events_pct": -0.19,
+   "steps_pct": -0.35
+  },
+  {
+   "min_sig": 10,
+   "numbers": 0,
+   "payload_bytes": 0,
+   "model_bytes": 0,
+   "roundtrip": true,
+   "extract_s": 0.61,
+   "restore_s": 0.0,
+   "ratio_pct": 0.0,
+   "events_pct": 0.0,
+   "steps_pct": -0.0
+  },
+  {
+   "min_sig": 12,
+   "numbers": 0,
+   "payload_bytes": 0,
+   "model_bytes": 0,
+   "roundtrip": true,
+   "extract_s": 0.62,
+   "restore_s": 0.0,
+   "ratio_pct": 0.0,
+   "events_pct": 0.0,
+   "steps_pct": -0.0
+  },
+  {
+   "min_sig": 14,
+   "numbers": 0,
+   "payload_bytes": 0,
+   "model_bytes": 0,
+   "roundtrip": true,
+   "extract_s": 0.61,
+   "restore_s": 0.0,
+   "ratio_pct": 0.0,
+   "events_pct": 0.0,
+   "steps_pct": -0.0
+  }
+ ]
+}
