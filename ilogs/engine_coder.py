@@ -29,6 +29,11 @@ ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # GB archive zip: residual 
 # (rows, tiles) shape seen twice within a _zip_bounds call, at most N graphs (same kernels on the same rows; freed at its end)
 CDF_FOLD = os.environ.get("ILOGS_CDF_FOLD", "1") == "1"  # cdf_tile zip: head_bounds (0: logits + bounds_fused on the same CDF, a check)
 ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
+# ILOGS_ZIP_FCDF=1 (default off, same bytes): zip's (lo, hi) from ilogs/zip_cdf.py (_iblk block sums + gate_fused._bnd, no torch
+# ops) in place of bounds_fused; ILOGS_ZIP_HCHUNK: head rows per chunk (default 2048, as before)
+ZIP_FCDF = os.environ.get("ILOGS_ZIP_FCDF", "0") == "1"
+ZIP_HCHUNK = int(os.environ.get("ILOGS_ZIP_HCHUNK", "2048"))
+ZIP_PREP_CHUNK = int(os.environ.get("ILOGS_ZIP_PREP_CHUNK", "0"))  # with ZIP_PREP: build the call arrays per N calls, overlapped with the GPU (0 = all at once; same rows)
 # ILOGS_UNZIP_PIPE = T (0 = off): unzip reads the done flags after chunk - T replays (async copy + event) and enqueues the last T
 # replays before waiting, so the host's per-chunk work (done flags, admissions, row table) runs while the GPU still has T
 # steps queued; every host->device copy in the loop goes through pinned memory without a sync. Slots done in the last T
@@ -437,9 +442,24 @@ class EngineCoder(vc.VllmCoder):
         zg = dict(g={}, seen={})  # ILOGS_ZIP_GRAPH: this call's graphs
         slot_of, self._zip_slot_of = getattr(self, "_zip_slot_of", None), None
         assert slot_of is None or ZIP_PREP
-        pre = _zip_call_arrays(calls, offs, S, self.eng.qzip, dev, slot_of) if ZIP_PREP else None
+        if ZIP_PREP and ZIP_PREP_CHUNK > 1:  # ILOGS_ZIP_PREP_CHUNK: the same arrays per batch of calls, the next batch built on the host while the GPU runs this one
+            N_, pb_ = ZIP_PREP_CHUNK, {}
+
+            def _pb(b):
+                if b not in pb_ and b * N_ < len(calls):
+                    pb_[b] = _zip_call_arrays(calls[b * N_:(b + 1) * N_], offs, S, self.eng.qzip, dev, slot_of)
+                return pb_.get(b)
+
+            def pre(ci):
+                pb_.pop(ci // N_ - 1, None)
+                return _pb(ci // N_)(ci % N_)
+        else:
+            pre = _zip_call_arrays(calls, offs, S, self.eng.qzip, dev, slot_of) if ZIP_PREP else None
+        fz = self._zip_fcdf(dev) if ZIP_FCDF else None  # ILOGS_ZIP_FCDF: a zip_cdf.ZipCDF or None
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
+            if ZIP_PREP and ZIP_PREP_CHUNK > 1 and ci % ZIP_PREP_CHUNK == 1:  # call ci - 1 is queued: build the next batch now
+                _pb(ci // ZIP_PREP_CHUNK + 1)
             if pre is not None:  # ILOGS_ZIP_PREP: every call's rows and tiles built at once and uploaded once (no host sync per call)
                 rs, rp, tl_, idx = pre(ci)
             else:
@@ -457,6 +477,13 @@ class EngineCoder(vc.VllmCoder):
                 lo_all[idx] = lo; hi_all[idx] = hi
                 r0 += M
                 continue
+            if fz is not None:
+                for c in range(0, M, ZIP_HCHUNK):
+                    ix = idx[c:c + ZIP_HCHUNK]
+                    lo, hi = fz.bounds(h[c:c + ZIP_HCHUNK], ttg[ix])
+                    lo_all[ix] = lo; hi_all[ix] = hi
+                r0 += M
+                continue
             for c in range(0, M, 2048):
                 lg = self.eng.logits(h[c:c + 2048])
                 lo, hi = vc.bounds_rows_block(lg, ttg[idx[c:c + 2048]])
@@ -468,6 +495,17 @@ class EngineCoder(vc.VllmCoder):
             zg.clear()
             self.eng.last = self.eng.last_tmax = self.eng.pref = None
         return [(lo_h[offs[k]:offs[k + 1]], hi_h[offs[k]:offs[k + 1]]) for k in range(len(segs))]
+
+    def _zip_fcdf(self, dev):
+        """ILOGS_ZIP_FCDF: the fused zip CDF for this archive's head (after set_pack), or None where it does not apply (tile-octave
+        CDF, the int-v2 engine, a gathered head under a vocabulary mask)."""
+        from . import engine_intv2_coder as C2
+        eng = self.eng
+        if (getattr(self, "cdf_tile", False) or C2.CDF_FMT[0] or vc.bounds_rows_block is not C2.bounds_fused or not hasattr(eng, "head_u16_ok")
+                or not eng.head_u16_ok()):
+            return None
+        from .zip_cdf import ZipCDF
+        return ZipCDF(eng, ZIP_HCHUNK, dev)
 
     def _zip_graph_call(self, zg, tok, rs, rp, tl_, tg):
         """One zip call (forward at qzip + logits + bounds in 2048-row chunks, as _zip_bounds) through a CUDA graph of its
