@@ -62,6 +62,7 @@ KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ -n "${KV_SHARE:-}" ] && KARGS="$KARGS --kv-share $KV_SHARE"   # cross-layer KV sharing, e.g. 8:1,14:6 (reader:source, stored layers; config ilogs_kv_share)
 [ -n "${STRIDE:-}" ] && KARGS="$KARGS --stride $STRIDE"   # strided global memory in the non-windowed layers (saved as ilogs_stride)
 [ -n "${PAIRS:-}" ] && KARGS="$KARGS --pairs $PAIRS --pair-init ${PAIR_INIT:-untied} --pair-lr-mult ${PAIR_LR_MULT:-1}${PAIR_COMPOSE:+ --pair-compose $PAIR_COMPOSE}${PAIR_FREEZE:+ --pair-freeze-trunk}${PAIR_SEG_EVENTS:+ --pair-seg-events $PAIR_SEG_EVENTS}${PAIR_INIT_FROM:+ --pair-init-from $PAIR_INIT_FROM}${PAIR_COMPOSE_INIT:+ --pair-compose-init $PAIR_COMPOSE_INIT}"   # token pairs (pairs.py): dict dir or none (literal control, same loss path)
+[ "${TEACHER_PACKED:-0}" = 1 ] && KARGS="$KARGS --teacher-packed"   # PAIRS: pair-model teacher (same dictionary) on the packed student rows, KD over the full head (il02-kvw2)
 [ -n "${SEED:-}" ] && KARGS="$KARGS --seed $SEED"   # data order / doc selection seed (default 0); SEED=1 draws fresh docs from the capped sources
 LAUNCH="-m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8}"
 [ "${DATA_CACHE_ONLY:-0}" = 1 ] && [ -z "${CUDA_VISIBLE_DEVICES:-}" ] && LAUNCH=""   # CPU-only cache build: sbatch --gres=gpu:0

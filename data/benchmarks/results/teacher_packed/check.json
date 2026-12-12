@@ -1,0 +1,32 @@
+{
+ "enwik8": {
+  "events": 131851,
+  "nll_new": 2.739722300172164,
+  "nll_old": 2.7397222409196744,
+  "loss_new": 2.7445963507102715,
+  "loss_old": 2.7382796798090268,
+  "kl_qat": 0.029391742821476642,
+  "kl_noqat": 0.0009374667899813721,
+  "ent_t": 2.7200791111095572,
+  "nll_rel_diff": 2.162718857686503e-08,
+  "kl_qat_over_nll": 0.010728000724609813
+ },
+ "pairlogs": {
+  "events": 113007,
+  "nll_new": 2.155836550777828,
+  "nll_old": 2.155836516211385,
+  "loss_new": 2.1831719702651164,
+  "loss_old": 2.22164023854717,
+  "kl_qat": 0.025042244349961742,
+  "kl_noqat": 0.0006776418309540982,
+  "ent_t": 2.1854654601577113,
+  "nll_rel_diff": 1.6033888714101685e-08,
+  "kl_qat_over_nll": 0.01161602179020783
+ },
+ "forward_s_per_microbatch_median": {
+  "student": 0.05933547019958496,
+  "teacher_packed": 0.05334591865539551,
+  "teacher_v15c": 0.0861959457397461
+ },
+ "note": "per-event nats; kl_qat = KL(v28q no-QAT || v28q QAT student); kl_noqat: student QAT off (head mapping check)"
+}
