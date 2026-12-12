@@ -200,6 +200,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
 ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # zip: residual events stay numpy arrays into the coder (engine_coder.ZIP_NP)
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "1") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
 TOK_PROC = int(os.environ.get("ILOGS_TOK_PROC", "16"))  # zip: tokenize pieces in this many forked workers (same ids; 0 = one encode_batch)
+HOIST_LEAN = os.environ.get("ILOGS_HOIST_LEAN", "0") == "1"  # [prep speed] hoist workers return None for texts they leave unchanged (same texts)
 TOK_SEG = os.environ.get("ILOGS_TOK_SEG", "0") == "1"  # [prep speed] zip: tokenize distinct line segments once, speculatively during fields (ilogs/tok_seg.py; same ids)
 PREP_PROC = os.environ.get("ILOGS_PREP_PROC", "1") == "1"  # zip: PREP_OVERLAP with hoist and field extraction in forked processes (no GIL contention with the gains tuner)
 PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1" or PREP_PROC  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
@@ -246,7 +247,11 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         flags = None
         if coder.hoist:
             th = coder.hoist
-            hs = cpu_par.pmap(lambda x: hoist_mod.hoist(x, th), texts) if cpu_par.ON or PREP_PROC else [hoist_mod.hoist(x, coder.hoist) for x in texts]
+            if HOIST_LEAN and (cpu_par.ON or PREP_PROC):  # [prep speed] workers send back only hoisted texts (unchanged ones stay here: no pickling)
+                hs = cpu_par.pmap(lambda x: (lambda r: r if r[1] else (None, False))(hoist_mod.hoist(x, th)), texts)
+                hs = [(x if o is None else o, f) for x, (o, f) in zip(texts, hs)]
+            else:
+                hs = cpu_par.pmap(lambda x: hoist_mod.hoist(x, th), texts) if cpu_par.ON or PREP_PROC else [hoist_mod.hoist(x, coder.hoist) for x in texts]
             texts, flags = [o for o, _ in hs], [f for _, f in hs]
         pst["hoist_s"] = time.time() - t; t = time.time()
         sgt = None

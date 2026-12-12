@@ -73,7 +73,10 @@ def main():
         T.clear()
         t00 = time.perf_counter()
         th = V["coder"]["hoist"]
-        hs = tm("hoist", lambda: cpu_par.pmap(lambda x: H.hoist(x, th), texts0) if cpu_par.ON or GA.PREP_PROC else [H.hoist(x, th) for x in texts0])
+        if GA.HOIST_LEAN:  # as gb_archive.compress_archive's prep
+            hs = tm("hoist", lambda: [(x if o is None else o, f) for x, (o, f) in zip(texts0, cpu_par.pmap(lambda x: (lambda r: r if r[1] else (None, False))(H.hoist(x, th)), texts0))])
+        else:
+            hs = tm("hoist", lambda: cpu_par.pmap(lambda x: H.hoist(x, th), texts0) if cpu_par.ON or GA.PREP_PROC else [H.hoist(x, th) for x in texts0])
         texts, flags = [o for o, _ in hs], [f for _, f in hs]
         fields = tuple(A.get("fields") or ())
         sgt = None
