@@ -40,6 +40,7 @@ NDC = len(DCUT) + 1
 NB = NO * NDC  # buckets: order index * NDC + distance class
 NMIX_VERSION = 7  # gb_archive version byte: varint table id, then the archive from its own version byte
 TOTAL = 1 << 30
+FAST_ZIP = __import__("os").environ.get("ILOGS_NMIX_FASTZIP", "1") == "1"  # zip_rows in one numba pass (0: the reference path; same values)
 
 # L (weight x 2^16) per bucket, fit on training / held-out text only (data/benchmarks/ngram_mix_fit.py): id -> (tb rule, L[NB])
 TABLES = {
@@ -132,6 +133,49 @@ if nb is not None:
         return dr, oi, dist
 
 
+if nb is not None:
+    @nb.njit(cache=True, parallel=True)
+    def _zip_rows(y, starts, marker, tb, PW, ORD, lam, maxlen):
+        """zip_rows in one pass: per segment (rows starts[k] .. starts[k + 1], markers skipped) the drafts of its coded events,
+        bucketed and weighted; marker rows and rows without a draft get (-1, 0)"""
+        n = len(y)
+        DR = np.full(n, -1, np.int64); LL = np.zeros(n, np.int64)
+        mask = np.int64((1 << tb) - 1)
+        for k in nb.prange(len(starts) - 1):
+            a, b = starts[k], starts[k + 1]
+            tab = np.zeros((NO, 1 << tb), np.int16)
+            H = np.zeros(maxlen + 1, np.int64)
+            yc = np.zeros(maxlen, np.int64)
+            i = 0
+            for r in range(a, b):
+                if y[r] == marker:
+                    continue
+                Hi = H[i]
+                for o in range(NO):
+                    m = ORD[o]
+                    if m > i:
+                        continue
+                    w = Hi - H[i - m] * PW[o]
+                    sl = _slot(_keyof(w, m), mask)
+                    v = np.int64(tab[o, sl]) - 1
+                    if v >= 0 and v >= m:
+                        if H[v] - H[v - m] * PW[o] == w:
+                            dist = i - v
+                            bk = o * NDC + (1 if dist > DCUT[0] else 0) + (1 if dist > DCUT[1] else 0)
+                            DR[r] = yc[v]; LL[r] = lam[bk]
+                            break
+                for o in range(NO):
+                    m = ORD[o]
+                    if m > i:
+                        continue
+                    w = Hi - H[i - m] * PW[o]
+                    tab[o, _slot(_keyof(w, m), mask)] = np.int16(i + 1)
+                yc[i] = y[r]
+                H[i + 1] = Hi * np.int64(HB) + y[r] + np.int64(1)
+                i += 1
+        return DR, LL
+
+
 def drafts_np(segs, segment):
     """segs: list of int arrays (coded events per segment, markers excluded) -> (draft id int64 [-1 none], order index int8,
     distance int32), flat over the segments in order"""
@@ -175,6 +219,10 @@ def zip_rows(segs, marker, segment, lam16):
     if ln.sum() == 0:
         return np.zeros(0, np.int64), np.zeros(0, np.int64)
     y = np.concatenate([np.asarray(s, np.int64) for s in segs])
+    if FAST_ZIP:
+        st = np.concatenate([[0], np.cumsum(ln)]).astype(np.int64)
+        return _zip_rows(y, st, np.int64(-1 if marker is None else marker), tbits(segment), pw_table(), np.array(ORDERS, np.int64),
+                         np.asarray(lam16, np.int64), int(ln.max()))
     sid = np.repeat(np.arange(len(segs)), ln)
     coded = y != marker if marker is not None else np.ones(len(y), bool)
     yc, sc = y[coded], sid[coded]
