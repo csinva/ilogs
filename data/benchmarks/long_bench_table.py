@@ -255,7 +255,7 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v168lgb",      # v16.8-l18 13.45 > v16.8 12.50 > v16.8w-l18-g 12.40
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb", "v195asgb", "smol"}
+              "v195asgb", "smol"}  # v19: only v19.5 (user, 2026-12-12)
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 FIG1_KINDS = {"classical", "v185sgb", "v185lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
