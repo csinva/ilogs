@@ -1,0 +1,355 @@
+{
+ "part": "enwik8",
+ "set": "enwik8_long-1m",
+ "size": "1m",
+ "config": "classical",
+ "cpu": "Apple M5 Max",
+ "host": "M-FMMVH4Y2DQ",
+ "workers": 8,
+ "cores": 18,
+ "cores_p": 6,
+ "cores_e": 12,
+ "slurm_jobs": [
+  "local"
+ ],
+ "skipped": [],
+ "versions": {
+  "python": "3.12.16",
+  "brotli": "1.2.1",
+  "zlib": "1.2.12",
+  "machine": "arm64",
+  "macos": "27.2.1"
+ },
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "methods": {
+    "gzip -9": {
+     "bytes": 355883,
+     "zip_s": 0.02925837499788031,
+     "unzip_s": 0.0010384999914094806,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 290856,
+     "zip_s": 0.16809420901699923,
+     "unzip_s": 0.008527041994966567,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 281106,
+     "zip_s": 0.988821833016118,
+     "unzip_s": 0.0019282080174889416,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 193228,
+     "zip_s": 312.69581274999655,
+     "unzip_s": 315.3145516249933,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 182847,
+     "zip_s": 324.4473358329851,
+     "unzip_s": 325.2361247079971,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 300427,
+     "zip_s": 0.18576583301182836,
+     "unzip_s": 0.01033854199340567,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "methods": {
+    "gzip -9": {
+     "bytes": 377483,
+     "zip_s": 0.02986899999086745,
+     "unzip_s": 0.0009459590073674917,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 310400,
+     "zip_s": 0.170394083019346,
+     "unzip_s": 0.008923457993660122,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 299819,
+     "zip_s": 1.044643208006164,
+     "unzip_s": 0.0019931660208385438,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 207336,
+     "zip_s": 310.9696059169946,
+     "unzip_s": 314.8392199999944,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 196098,
+     "zip_s": 325.93108137499075,
+     "unzip_s": 326.0552059589827,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 320070,
+     "zip_s": 0.1853015829983633,
+     "unzip_s": 0.011622958991210908,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "methods": {
+    "gzip -9": {
+     "bytes": 368179,
+     "zip_s": 0.03179050001199357,
+     "unzip_s": 0.0010223330173175782,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 306060,
+     "zip_s": 0.17389695800375193,
+     "unzip_s": 0.008717083022929728,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 296260,
+     "zip_s": 0.9930783750023693,
+     "unzip_s": 0.0019995829788967967,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 207277,
+     "zip_s": 312.61934479099,
+     "unzip_s": 315.6787357919966,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 197104,
+     "zip_s": 324.827710499987,
+     "unzip_s": 326.91309179199743,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 314707,
+     "zip_s": 0.12487329100258648,
+     "unzip_s": 0.009544166998239234,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "methods": {
+    "gzip -9": {
+     "bytes": 363088,
+     "zip_s": 0.029605832998640835,
+     "unzip_s": 0.001025042001856491,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 299900,
+     "zip_s": 0.17312725001829676,
+     "unzip_s": 0.008652249991428107,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 289842,
+     "zip_s": 0.9979544999951031,
+     "unzip_s": 0.0018595829897094518,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 201897,
+     "zip_s": 313.79915549998987,
+     "unzip_s": 314.27970154199284,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 191333,
+     "zip_s": 324.05619474998093,
+     "unzip_s": 326.4173752920178,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 308670,
+     "zip_s": 0.16775070800213143,
+     "unzip_s": 0.010638624982675537,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "methods": {
+    "gzip -9": {
+     "bytes": 371459,
+     "zip_s": 0.028508165996754542,
+     "unzip_s": 0.0009404589945916086,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 305068,
+     "zip_s": 0.1705094169883523,
+     "unzip_s": 0.008833750005578622,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 294684,
+     "zip_s": 1.0198946660093497,
+     "unzip_s": 0.0019382080063223839,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 203138,
+     "zip_s": 314.5599371669814,
+     "unzip_s": 313.96556029099156,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 191803,
+     "zip_s": 324.53440054200473,
+     "unzip_s": 325.526801,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 314808,
+     "zip_s": 0.1543824590044096,
+     "unzip_s": 0.01006191602209583,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "methods": {
+    "gzip -9": {
+     "bytes": 367455,
+     "zip_s": 0.030708042002515867,
+     "unzip_s": 0.0009788330062292516,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 304692,
+     "zip_s": 0.17385979200480506,
+     "unzip_s": 0.008779333002166823,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 294372,
+     "zip_s": 0.9902657909842674,
+     "unzip_s": 0.0019502499781083316,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 205480,
+     "zip_s": 312.3408930420119,
+     "unzip_s": 312.61425691700424,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 193825,
+     "zip_s": 324.02739658398787,
+     "unzip_s": 324.8531153750082,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 312784,
+     "zip_s": 0.1946567500126548,
+     "unzip_s": 0.011039375007385388,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "methods": {
+    "gzip -9": {
+     "bytes": 362855,
+     "zip_s": 0.029971707990625873,
+     "unzip_s": 0.0009017910051625222,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 300396,
+     "zip_s": 0.17088474999764003,
+     "unzip_s": 0.00880037501337938,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 289916,
+     "zip_s": 0.9832906249794178,
+     "unzip_s": 0.0019077089964412153,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 199344,
+     "zip_s": 313.4868778750242,
+     "unzip_s": 316.5505833750067,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 188458,
+     "zip_s": 326.22877095799777,
+     "unzip_s": 324.2721200000087,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 309752,
+     "zip_s": 0.11310625000623986,
+     "unzip_s": 0.009195708989864215,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "methods": {
+    "gzip -9": {
+     "bytes": 366734,
+     "zip_s": 0.03191570800845511,
+     "unzip_s": 0.0008914170030038804,
+     "roundtrip": true
+    },
+    "xz -9e": {
+     "bytes": 305820,
+     "zip_s": 0.1723500419757329,
+     "unzip_s": 0.008773207984631881,
+     "roundtrip": true
+    },
+    "brotli -q11": {
+     "bytes": 295829,
+     "zip_s": 1.0174452499777544,
+     "unzip_s": 0.0019298330007586628,
+     "roundtrip": true
+    },
+    "paq8px -8L": {
+     "bytes": 205982,
+     "zip_s": 312.0129393330135,
+     "unzip_s": 317.4712262499961,
+     "roundtrip": true
+    },
+    "paq8px -8LT": {
+     "bytes": 195543,
+     "zip_s": 324.8032930000045,
+     "unzip_s": 325.44941812500474,
+     "roundtrip": true
+    },
+    "zstd -19 --long": {
+     "bytes": 314704,
+     "zip_s": 0.13451425000675954,
+     "unzip_s": 0.009587084001395851,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "wall_s": 1286.723966333986,
+ "done": true
+}
