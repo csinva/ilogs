@@ -659,6 +659,16 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.8 = v18.7 on the v28q model (v27g + 15K steps, new seed, mix agent 50 / syslog 20 / general 30; int sha256 644be3cb):
+    # Fig. 2a-weighted bits -1.99% at 4K / -2.00% at 8K vs v27g (finetune quality_diag); same windows, pairs and archive format
+    "ilogs-gpu-v18.8-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v28q_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v28q/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.7 = v18.6 + zip kernel defaults since 2026-12-11 (ILOGS_QKR32: q/k norm + RoPE in int32; ILOGS_IATT_OREQ: o requant fused into the
     # attention epilogue); same bytes; A/B 2676820 on v18.5: zip GPU -5.3% PairLogs, -5.7% enwik8, steady unzip within 0.2%
     "ilogs-gpu-v18.7-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v27g_heal/merged",
