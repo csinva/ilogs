@@ -33,7 +33,7 @@ def lkey(color, marker=None):
 def pkey(p):
     """lkey of a scatter point (a hollow ring is its own shape), or its explicit `key` (unique series id, e.g. a version)."""
     if "key" in p:
-        return E(str(p["key"]))
+        return E(str(p["key"]).replace(" ", "_"))  # keys are space-separated lists in data-k
     return lkey(p["color"], p.get("marker") or ("star" if p.get("star") else "ring" if p.get("hollow") else None))
 
 
@@ -54,7 +54,7 @@ HOVER = ('<script>if(!window.__lgh){window.__lgh=1;(function(){const st=document
 def legend_icon(color, marker=None, key=None):
     """A 13 px inline SVG of the marker, for legends; data-lk ties the entry to its series in the panels (HOVER): the points' `key`
     when given, else colour plus marker."""
-    return (f'<svg width="13" height="13" viewBox="-6.5 -6.5 13 13" style="flex:none" data-lk="{E(str(key)) if key else lkey(color, marker)}">'
+    return (f'<svg width="13" height="13" viewBox="-6.5 -6.5 13 13" style="flex:none" data-lk="{E(str(key).replace(" ", "_")) if key else lkey(color, marker)}">'
             f'{mark(0, 0, color, marker, 4.6)}</svg>')
 
 
