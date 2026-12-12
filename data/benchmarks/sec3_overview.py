@@ -148,7 +148,7 @@ OPT = [
     ("CPU", "v18.5, v18.6", "CPU work vectorized and overlapped", "Numpy detokenizer, parallel hoist and tokenization, streamed unzip post-processing, one vectorized build of all zip calls, pipelined unzip chunks.",
      B("-5% (chain)"), B("-17% (chain); 1 GB enwik9 16.2 to 14.6 min"), "same bytes", "2676346, 2676520, 2676759, 2676760, 2676833"),
     # segment length
-    ("segment length", "v15.4 to v18.11", "Segment length", "An operating point, not a method: v1 to v14.1 run at 8K tokens; since v18 every layer is windowed, so longer segments cost no extra cache; the ablation's curve runs from 2K to 8K events (8K is the end used here).",
+    ("segment length", "v15.4 to v18.11", "Segment length", "An operating point, not a method: v1 to v14.1 run at 8K tokens; since v18 every layer is windowed, so longer segments cost no extra cache; the ablation's curve is one model (kvw2_B) at 2K, 4K and 8K events (8K is the end used here).",
      "4K to 8K: " + W("+6%"), "0", "4K to 8K: " + B("+3.2%"), "2677923-25"),
 ]
 
@@ -266,8 +266,11 @@ def render():
            + ' s, against 84.5 s for tuned v18.11 at 8K.') if {2048, 4096, 8192} <= set(M) else ""
     intro = (
         f'<h2 id=sec-3>3. What went into {TNAME}</h2>'
-        f'<p>{TNAME} is v18.11 without the per-archive norm-gain tuning: the same model (kvw2_B, 14 layers with per-KV-head windows), engine and archive format, '
-        'but no tuning pass at zip time, so zip gives the same bytes on every run. It is the v18 series of <a href="#fig-2a">Fig. 2a</a> and the base v19 built on. '
+        f'<p>{TNAME} is v18.11 without the per-archive norm-gain tuning: the same engine and archive format, '
+        'but no tuning pass at zip time, so zip gives the same bytes on every run. <b>Its curve in <a href="#fig-2a">Fig. 2a</a> uses one model</b>: v18.11&rsquo;s '
+        'short-window model kvw2_B (14 integer layers, per-KV-head windows in layers 3 and 10; weights <code>ilogs-int-v3-kvw2_B</code>), run at three segment lengths, '
+        '2K, 4K and 8K events, one job each (2677923, 2677924, 2677925). Tuned v18.11 also had a second, long-window model for 8K to 32K (v18.2&rsquo;s, reused unchanged); '
+        'the ablation has no long-window part. It is the v18 series of Fig. 2a and the base v19 built on. '
         f'Per GB on one H100, with Fig. 2a&rsquo;s weighting and times calibrated to real 1 GB runs, it zips in {tg[1]:.1f} min and unzips in {tg[2]:.1f} min at '
         f'ratio {tg[0]:.2f} with 8K-event segments ({t4[1]:.1f} / {t4[2]:.1f} min at {t4[0]:.2f} with 4K, {t2[1]:.1f} / {t2[2]:.1f} min at {t2[0]:.2f} with 2K; '
         f'jobs 2677923-25). Against tuned v18.11 at 8K ({tuned[0]:.2f}, out of sample) the ratio is {rc(tg[0] / tuned[0])}.{m10} '
