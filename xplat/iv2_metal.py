@@ -693,6 +693,10 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
                        uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[4];
     threadgroup long buf[128];
+#if defined(QKVI)
+    threadgroup uint r3[12];
+    threadgroup long bc[1];
+#endif
     const long row = gid / NQKV, hh = gid % NQKV, d = tid;
     const long kc = prm[0], RN = prm[1] * (NQKV * 128), nslot = prm[5];
     const long pos = rpos[row], b = rslot[row], slot = ring_slot(pos, prm[2], prm[3], prm[4]);
@@ -714,10 +718,34 @@ kernel void qkv_post_r(device const float* acc [[buffer(0)]], device const long*
     }
     const bool isq = hh < NQH;
     const long a = y < 0 ? -y : y;
+#if defined(QKVI)
+    // IV_QKVI: the same integers with native reductions: max bitlen as int simd_max; sum xs^2 (|xs| < 2^18) as three uint limb
+    // sums (xs = 512 h + l); s = isqrt + 1 and R once per (row, head) on thread 0
+    const int mbl = simd_max((int)bitlen(a));
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = mbl;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    const long s0 = lmax(lmax(lmax(red[0], red[1]), lmax(red[2], red[3])) - 18, 0L);
+    const long xs = fshr(y, s0);
+    {
+        const uint ax = (uint)(xs < 0 ? -xs : xs), h = ax >> 9, l = ax & 511u;
+        const uint A = simd_sum(h * h), B = simd_sum(h * l), C = simd_sum(l * l);
+        if (ln == 0) { r3[sg * 3] = A; r3[sg * 3 + 1] = B; r3[sg * 3 + 2] = C; }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (tid == 0) {
+            long sa = 0, sb = 0, sc = 0;
+            for (uint i = 0; i < 4; i++) { sa += r3[i * 3]; sb += r3[i * 3 + 1]; sc += r3[i * 3 + 2]; }
+            bc[0] = divp(((1L << 15) - 64) << 30, isqrt((sa << 18) + (sb << 10) + sc) + 1);
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    const long R = bc[0];
+#else
     const long s0 = lmax(tg_max<128>(bitlen(a), red, sg, ln) - 18, 0L);
     const long xs = fshr(y, s0);
     const long s = isqrt(tg_sum<128>(xs * xs, red, sg, ln)) + 1;
     const long R = divp(((1L << 15) - 64) << 30, s);
+#endif
     const long X = fshr(xs * R + (1L << 29), 30);
     buf[d] = fshr(X * (isq ? Gq[d] : Gk[d]) + (1L << 13), 14);
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -2640,6 +2668,8 @@ def lib(hk=8, shape=SHAPE0, dblk=0):
             pre += f"#define DBLK {dblk}\n"
         if HSKIP:
             pre += "#define HSKIP 1\n"
+        if QKVI:
+            pre += "#define QKVI 1\n"
         if NORMI:
             assert hid % 256 == 0 and (not dblk or (ffw // dblk) <= 24 * 1), (hid, ffw, dblk)   # buckets: NB <= 24 blocks
             pre += "#define NORMI 1\n"
@@ -2694,6 +2724,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
 HSKIP = int(os.environ.get("IV_HSKIP", "1"))          # head_cdf: count / found loops only where the monotone test can change (same integers)
 REGN = int(os.environ.get("IV_REGN", "0"))            # register-resident res_norm8 / res_norm8b norms (same arithmetic), 0 = the device-memory loops
