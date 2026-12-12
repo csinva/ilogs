@@ -32,7 +32,7 @@ ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
 # replays before waiting, so the host's per-chunk work (done flags, admissions, row table) runs while the GPU still has T
 # steps queued; every host->device copy in the loop goes through pinned memory without a sync. Slots done in the last T
 # steps are found one chunk later. Decoded tokens never depend on the schedule.
-UNZIP_PIPE = int(os.environ.get("ILOGS_UNZIP_PIPE", "0"))
+UNZIP_PIPE = int(os.environ.get("ILOGS_UNZIP_PIPE", "4"))
 DRAIN_ROWS = int(os.environ.get("ILOGS_DRAIN_ROWS", "0"))  # unzip gate: K = max(gate_k R, min(spec R, DRAIN_ROWS - R)) (0 = off; drafts never change the bytes)
 
 
@@ -41,7 +41,7 @@ def _h2d(x, dev):
     return torch.from_numpy(np.asarray(x, dtype=np.int64)).pin_memory().to(dev, non_blocking=True)
 
 
-ZIP_PREP = os.environ.get("ILOGS_ZIP_PREP", "0") == "1"  # zip: all forward calls' rows / tiles / gather indices in one vectorized build + upload
+ZIP_PREP = os.environ.get("ILOGS_ZIP_PREP", "1") == "1"  # zip: all forward calls' rows / tiles / gather indices in one vectorized build + upload
 
 
 def _zip_call_arrays(calls, offs, S, qt, dev):

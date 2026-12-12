@@ -659,6 +659,17 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.6 = v18.5 + overlap defaults since 2026-12-11 (ILOGS_ZIP_PREP=1: one vectorized build/upload of all zip calls; TOK_PROC=16;
+    # PAIRS_PAR=8; UNZIP_PIPE=4: async done-flags and pinned copies between graph chunks); same archives (job 2676760, /g0 sha on 4 sets);
+    # A/B 2676759 zip GPU -2.6/-2.8%, steady unzip +1.1/+0.4%; A/B 2676833 (/g0) zip -9.4% PairLogs, -7.2% enwik8
+    "ilogs-gpu-v18.6-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v27g_heal/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.5, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v27g/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.5 = v18.4 with the CPU work of zip and unzip overlapped or vectorized (engine defaults since 2026-12-11: ILOGS_FAST_DETOK,
     # PAR_HOIST, UNZIP_NP, ZIP_NP, PREP_PROC, UNZIP_STREAM; same archives on 4 sets, job 2676520): A/B 2676346 PairLogs zip 156 to 141 s,
     # unzip 71.4 to 67.7 s per 64 MB
