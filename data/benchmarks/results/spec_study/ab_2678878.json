@@ -1,0 +1,186 @@
+{
+ "pairlogs": {
+  "base": {
+   "n": 2,
+   "steps": 7952,
+   "drain_s": 58.980000000000004,
+   "capture_s": 0.325,
+   "acc_8k": 0.26080000000000003,
+   "steady_tok_s": 257675.26419487732,
+   "acc_4k": 0.1869,
+   "zip_min": 8.734851245680685,
+   "unzip_min": 11.977418007927238,
+   "J": 22.45923950274406,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    59.15,
+    58.81
+   ]
+  },
+  "all": {
+   "n": 2,
+   "steps": 7440,
+   "drain_s": 50.515,
+   "capture_s": 0.35,
+   "acc_8k": 0.1311,
+   "steady_tok_s": 259178.68712181406,
+   "acc_4k": 0.1981,
+   "zip_min": 8.705520192090685,
+   "unzip_min": 11.80215701309224,
+   "J": 22.24878124360106,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    50.32,
+    50.71
+   ]
+  },
+  "bk256": {
+   "n": 2,
+   "steps": 8000,
+   "drain_s": 48.22,
+   "capture_s": 0.36,
+   "acc_8k": 0.20290000000000002,
+   "steady_tok_s": 257675.26419487732,
+   "acc_4k": 0.1869,
+   "zip_min": 8.732738568773167,
+   "unzip_min": 11.810638007927237,
+   "J": 22.289924290455037,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    48.29,
+    48.15
+   ]
+  },
+  "crit075": {
+   "n": 2,
+   "steps": 7512,
+   "drain_s": 62.205,
+   "capture_s": 0.325,
+   "acc_8k": 0.1812,
+   "steady_tok_s": 257675.26419487732,
+   "acc_4k": 0.1869,
+   "zip_min": 8.736151354546848,
+   "unzip_min": 12.027405507927238,
+   "J": 22.510787133383456,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    62.07,
+    62.34
+   ]
+  },
+  "crit09": {
+   "n": 2,
+   "steps": 7392,
+   "drain_s": 62.95,
+   "capture_s": 0.655,
+   "acc_8k": 0.1703,
+   "steady_tok_s": 257675.26419487732,
+   "acc_4k": 0.1869,
+   "zip_min": 8.734526218464142,
+   "unzip_min": 12.038953007927239,
+   "J": 22.52038447008421,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    62.66,
+    63.24
+   ]
+  }
+ },
+ "enwik8": {
+  "base": {
+   "n": 2,
+   "steps": 7992,
+   "drain_s": 73.44,
+   "capture_s": 0.35,
+   "acc_8k": 0.1248,
+   "steady_tok_s": 238194.23847464652,
+   "acc_4k": 0.12925,
+   "zip_min": 11.682037382284056,
+   "unzip_min": 16.921954133937348,
+   "J": 30.940398992678215,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    73.27,
+    73.61
+   ]
+  },
+  "all": {
+   "n": 2,
+   "steps": 7664,
+   "drain_s": 74.65,
+   "capture_s": 0.315,
+   "acc_8k": 0.08835000000000001,
+   "steady_tok_s": 237999.90806605452,
+   "acc_4k": 0.13815,
+   "zip_min": 11.741500438427725,
+   "unzip_min": 16.9551289447437,
+   "J": 31.044929470856967,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    74.49,
+    74.81
+   ]
+  },
+  "bk256": {
+   "n": 2,
+   "steps": 8000,
+   "drain_s": 72.48,
+   "capture_s": 0.41000000000000003,
+   "acc_8k": 0.1235,
+   "steady_tok_s": 238194.23847464652,
+   "acc_4k": 0.12925,
+   "zip_min": 11.68190067547588,
+   "unzip_min": 16.907074133937346,
+   "J": 30.925354944508406,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    72.42,
+    72.54
+   ]
+  },
+  "crit075": {
+   "n": 2,
+   "steps": 7840,
+   "drain_s": 74.045,
+   "capture_s": 0.34,
+   "acc_8k": 0.1002,
+   "steady_tok_s": 238194.23847464652,
+   "acc_4k": 0.12925,
+   "zip_min": 11.68188824758423,
+   "unzip_min": 16.93133163393735,
+   "J": 30.949597531038428,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    74.0,
+    74.09
+   ]
+  },
+  "crit09": {
+   "n": 2,
+   "steps": 7680,
+   "drain_s": 74.49000000000001,
+   "capture_s": 0.245,
+   "acc_8k": 0.08299999999999999,
+   "steady_tok_s": 238194.23847464652,
+   "acc_4k": 0.12925,
+   "zip_min": 11.68216166120058,
+   "unzip_min": 16.938229133937348,
+   "J": 30.956823127378044,
+   "roundtrip": true,
+   "same_bytes": true,
+   "drain_spread": [
+    74.48,
+    74.5
+   ]
+  }
+ }
+}
