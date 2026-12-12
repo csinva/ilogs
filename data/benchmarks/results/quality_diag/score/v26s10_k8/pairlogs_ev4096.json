@@ -1,0 +1,59 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v26s10_heal/merged_k8",
+ "name": "v26s10_k8",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": false,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  64,
+  128,
+  64,
+  1024,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  2048,
+  64,
+  128,
+  64
+ ],
+ "segments": 1666,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 8679877,
+ "bits": 18255072.0,
+ "bpb": 0.541939,
+ "by_position": {
+  "0-64": {
+   "events": 106560,
+   "bits_per_event": 4.37991
+  },
+  "64-256": {
+   "events": 319655,
+   "bits_per_event": 2.75463
+  },
+  "256-1024": {
+   "events": 1278720,
+   "bits_per_event": 2.31672
+  },
+  "1024-2048": {
+   "events": 1704950,
+   "bits_per_event": 2.12895
+  },
+  "2048-4096": {
+   "events": 3408340,
+   "bits_per_event": 2.09382
+  },
+  "4096-8192": {
+   "events": 1861652,
+   "bits_per_event": 1.70772
+  }
+ },
+ "seconds": 106
+}

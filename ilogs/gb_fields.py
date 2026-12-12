@@ -434,3 +434,39 @@ def restore(texts, side):
         texts = out
     return texts
 
+
+
+class Restorer:
+    """restore() one text at a time, in archive order (the streaming unzip, gb_archive ILOGS_UNZIP_STREAM): r.one(text) ==
+    restore(texts, side)[k] for the k-th call. The hex / id LRU capacity is the kind's field count (one control varint per
+    field) instead of the placeholder count over all texts: the Fenwick descent gives the same ranks for any capacity at
+    least the clock. Raises NotImplementedError for an xform kind without a streaming restorer."""
+    def __init__(self, side):
+        from . import gb_xforms
+        n, p = _ruv(side, 0)
+        self.steps = []
+        for _ in range(n):
+            kb = side[p]; p += 1
+            kind = KINDS[kb] if kb < gb_xforms.CODE0 else gb_xforms.KINDS[kb - gb_xforms.CODE0]
+            L, p = _ruv(side, p); ph = side[p:p + L].decode(); p += L
+            L, p = _ruv(side, p); raw = side[p:p + L] if kind in gb_xforms.KINDS else lzma.decompress(side[p:p + L]); p += L
+            if kind in gb_xforms.KINDS:
+                if kind not in gb_xforms.STREAM:
+                    raise NotImplementedError(kind)
+                self.steps.append((None, gb_xforms.STREAM[kind](lzma.decompress(raw))))
+            else:
+                cap = 16
+                if kind != "ts":
+                    L2, q = _ruv(raw, 0)
+                    cap += sum(1 for b in raw[q:q + L2] if b < 0x80)
+                self.steps.append((ph, DEC[kind](raw, cap)))
+        self.steps.reverse()  # undo in reverse order of extraction
+
+    def one(self, t):
+        for ph, dec in self.steps:
+            if ph is None:
+                t = dec.one(t); continue
+            dec.reset()
+            sp = t.split(ph)
+            t = sp[0] + "".join(dec.next() + s for s in sp[1:])
+        return t

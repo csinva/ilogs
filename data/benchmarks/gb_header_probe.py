@@ -67,10 +67,11 @@ def _agent_of(name):
 
 def docs(name, LIMIT):
     n = 0
-    if name in ("rate_enwik8", "rate_pairlogs"):  # big enough to keep every slot busy: the steady rates behind per-GB estimates
+    if name in ("rate_enwik8", "rate_pairlogs", "gb_enwik9"):  # big enough to keep every slot busy: the steady rates behind per-GB estimates
         from pathlib import Path as _P
-        if name == "rate_enwik8":  # enwik8 = the first 10^8 bytes of enwik9, cut into 1 MB inputs at line ends (Table 1's input size)
-            raw = open("/data20/chandan.singh/hutter/enwik9/enwik9", "rb").read(10 ** 8)
+        if name in ("rate_enwik8", "gb_enwik9"):  # enwik8 = the first 10^8 bytes of enwik9, cut into 1 MB inputs at line ends (Table 1's
+            # input size); gb_enwik9 = all 10^9 bytes, cut the same way: a real 1 GB archive to check the per-GB estimates against
+            raw = open("/data20/chandan.singh/hutter/enwik9/enwik9", "rb").read(10 ** 8 if name == "rate_enwik8" else 10 ** 9)
             chunks, i = [], 0
             while i < len(raw):
                 j = raw.rfind(b"\n", i, i + (1 << 20)) + 1 or min(len(raw), i + (1 << 20))

@@ -126,6 +126,34 @@ def _cand(FULL, PR, OK, SC, S, NB, MKF, MKP, nmkp, CAND, SCO, MKL, LIM, MK, R, m
     tl.store(LIM + r, lim, mask=m)
 
 
+# ILOGS_GATE_SEL=1 (off): _seld replaces torch.topk + _count (one program: a 28-bit threshold search over the R x DM scores).
+# The set differs from topk's only in which of several equal scores is taken (lowest rows first); drafts never change the bytes.
+GATE_SEL = os.environ.get("ILOGS_GATE_SEL", "0") == "1"
+
+
+@triton.jit
+def _seld(SCO, D, R, K, DM: tl.constexpr, DMP: tl.constexpr, BLOCK: tl.constexpr):
+    """d[r] = how many of row r's DM scores are among the K largest of all R x DM (ties at the K-th value: lowest rows first).
+    key: an order-preserving 28-bit map of _cand's scores (marker 2^27; pr part clamped to 2^20; not ok rows -1 - j), distinct
+    within a row (the DM - j part is kept), so at most one tie per row and sum d = K exactly (needs R * DM >= K, DM < 64)."""
+    r = tl.arange(0, BLOCK)
+    j = tl.arange(0, DMP)
+    m = (r[:, None] < R) & (j[None, :] < DM)
+    s = tl.load(SCO + r[:, None] * DM + j[None, :], mask=m, other=0)
+    key = tl.where(s >= BIG * 64, 1 << 27, tl.where(s < 0, tl.maximum(s + BIG * 64 - 1, -DMP), tl.minimum(s >> 6, 1 << 20) * 64 + (s & 63)))
+    key = tl.where(m, key + DMP + 1, 0).to(tl.int32)
+    t = tl.zeros([1], tl.int32)
+    for b in tl.static_range(28):
+        c = t | (1 << (27 - b))
+        n = tl.sum(tl.sum((key >= c[:, None]).to(tl.int32), 1), 0)
+        t = tl.where(n >= K, c, t)
+    gt = tl.sum((key > t[:, None]).to(tl.int32), 1)
+    tie = tl.sum((key == t[:, None]).to(tl.int32), 1)
+    need = K - tl.sum(gt, 0)
+    d = gt + ((tie > 0) & (tl.cumsum(tie, 0) <= need)).to(tl.int32)
+    tl.store(D + r, d, mask=r < R)
+
+
 @triton.jit
 def _count(IDX, D, K, DM: tl.constexpr, BK: tl.constexpr):
     i = tl.program_id(0) * BK + tl.arange(0, BK)
@@ -254,9 +282,32 @@ def _qv(P, j, k, Cs, Bq):
     return tl.where(j <= 0, 0, ((P >> k) * Bq) // Cs + 2 * j)
 
 
+# ILOGS_LG16=1 (off): the step's head writes uint16 tile-relative logits min(tile max - logit, NT - 1) (engine_intv3._ihead8 U16)
+# and the fused CDF kernels read them with the tile maxima: the same CDF index min(row max - logit, NT - 1) (_cnt16)
+LG16 = os.environ.get("ILOGS_LG16", "0") == "1"
+
+
+@triton.jit
+def _cnt16(LG, TM, TAB, mx, r, j, V, NT, sl, ntl, BNT: tl.constexpr):
+    """exp_cdf counts of row r, columns j, from the uint16 logits: index min((row max - tile max) + u, NT - 1), int64."""
+    m = j < V
+    u = tl.load(LG + r * sl + j, mask=m, other=0).to(tl.int64)
+    tm = tl.load(TM + r * ntl + j // BNT, mask=m, other=0).to(tl.int64)
+    return tl.load(TAB + tl.minimum(mx.to(tl.int64) - tm + u, NT - 1), mask=m, other=0)
+
+
+@triton.jit
+def _iblk16(LG, MX, TM, TAB, PB, V, NT, sl, nb, ntl, BLK: tl.constexpr, BNT: tl.constexpr):
+    r = tl.program_id(0).to(tl.int64)
+    b = tl.program_id(1)
+    j = b * BLK + tl.arange(0, BLK)
+    c = _cnt16(LG, TM, TAB, tl.load(MX + r), r, j, V, NT, sl, ntl, BNT).to(tl.int64)
+    tl.store(PB + r * nb + b, tl.sum(c, 0))
+
+
 @triton.jit
 def _bnd(LG, MX, TAB, PB, T, INV, OKT, PC, KQ, CS, LO, HI, V, NT, sl, nb, ninv, nokt, Bq,
-         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr):
+         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr, U16: tl.constexpr = 0, TM=0, ntl=0, BNT: tl.constexpr = 1):
     """engine_intv2_coder.bounds_fused after _iblk, per row: block prefix Pc = [0, cumsum(block sums)], (k, Cs) = _quant(total),
     the token's packed index, its in-block prefix and count (_ipart), (lo, hi) = _q of both ends, and the empty interval of an
     id outside the archive (_pk_empty). Pc, k, Cs are kept for _dec (decode_sel's prefix)."""
@@ -280,9 +331,12 @@ def _bnd(LG, MX, TAB, PB, T, INV, OKT, PC, KQ, CS, LO, HI, V, NT, sl, nb, ninv, 
     else:
         t = t0
     j = (t // BLK) * BLK + tl.arange(0, BLK)
-    l = tl.load(LG + r * sl + j, mask=j < V, other=0)
     mx = tl.load(MX + r)
-    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
+    if U16:
+        c = _cnt16(LG, TM, TAB, mx, r, j, V, NT, sl, ntl, BNT).to(tl.int64)
+    else:
+        l = tl.load(LG + r * sl + j, mask=j < V, other=0)
+        c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
     below = tl.sum(tl.where(j < t, c, 0), 0)
     at = tl.sum(tl.where(j == t, c, 0), 0)
     blk = t // BLK
@@ -297,7 +351,7 @@ def _bnd(LG, MX, TAB, PB, T, INV, OKT, PC, KQ, CS, LO, HI, V, NT, sl, nb, ninv, 
 
 @triton.jit
 def _dec(LG, ROWS, MX, TAB, PC, KQ, CS, W, P, COLS, TOK, LO, HI, V, NT, sl, nb, Bq,
-         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr):
+         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr, U16: tl.constexpr = 0, TM=0, ntl=0, BNT: tl.constexpr = 1):
     """engine_intv2_coder.decode_sel, per decode row i (logits row ROWS[i]): the block whose quantized start scales to at most
     the decoder position (float64 floor(b / 2^30 * width), as torch), then the token inside it, and its (lo, hi)."""
     i = tl.program_id(0).to(tl.int64)
@@ -313,9 +367,12 @@ def _dec(LG, ROWS, MX, TAB, PC, KQ, CS, W, P, COLS, TOK, LO, HI, V, NT, sl, nb, 
     base = tl.load(PC + r * (nb + 1) + kb)
     a = tl.arange(0, BLK)
     jf = kb * BLK + a
-    l = tl.load(LG + r * sl + jf, mask=jf < V, other=0)
     mx = tl.load(MX + r)
-    c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=jf < V, other=0).to(tl.int64)
+    if U16:
+        c = _cnt16(LG, TM, TAB, mx, r, jf, V, NT, sl, ntl, BNT).to(tl.int64)
+    else:
+        l = tl.load(LG + r * sl + jf, mask=jf < V, other=0)
+        c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=jf < V, other=0).to(tl.int64)
     inner = tl.cumsum(c, 0)
     pf = base + inner - c
     ok = (jf < V) & (tl.floor(_qv(pf, tl.minimum(jf, V), k, Cs, Bq).to(tl.float64) / 1073741824.0 * w) <= p)
@@ -343,21 +400,26 @@ class FusedCDF:
         pk = getattr(self.e, "pk", None)
         self.okt = pk["ok"].to(torch.int8) if pk is not None else None  # the archive's present-id flags as bytes
 
-    def bounds(self, lg, t):
+    def bounds(self, lg, t, tm16=None, bnt=1):
+        """tm16 (ILOGS_LG16): lg is uint16 tile-relative with tile maxima tm16 [Rt, ntl] over tiles of bnt columns."""
         C2, e = self.C2, self.e
         Rt, V = lg.shape
-        tm = e.last_tmax if lg is e.last else None
+        tm = tm16 if tm16 is not None else e.last_tmax if lg is e.last else None
         mx = (lg.amax(-1) if tm is None else tm.amax(-1)).contiguous()
         nb = -(-V // C2.BLOCK)
         pb = torch.empty(Rt, nb, dtype=torch.int64, device=lg.device)
-        C2._iblk[(Rt, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=C2.BLOCK)
+        self.u16 = dict(U16=1, TM=tm16, ntl=tm16.shape[1], BNT=bnt) if tm16 is not None else {}
+        if tm16 is not None:
+            _iblk16[(Rt, nb)](lg, mx, tm16, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, tm16.shape[1], BLK=C2.BLOCK, BNT=bnt)
+        else:
+            C2._iblk[(Rt, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=C2.BLOCK)
         if self.pc is None or self.pc.shape[1] != nb + 1:
             self.pc = torch.zeros(Rt, nb + 1, dtype=torch.int64, device=lg.device)
         pk = getattr(e, "pk", None)
         Bq = C2.TOTAL - 2 * getattr(e, "VL", e.V)
         _bnd[(Rt,)](lg, mx, e.exp_cdf32, pb, t, pk["inv"] if pk else t, self.okt if pk else t, self.pc, self.kq, self.cs, self.lo,
                     self.hi, V, e.exp_cdf32.numel(), lg.stride(0), nb, pk["inv"].numel() if pk else 1, pk["ok"].numel() if pk else 1,
-                    Bq, PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(nb))
+                    Bq, PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(nb), **self.u16)
         self.mx, self.nb, self.Bq = mx, nb, Bq
         return self.lo, self.hi
 
@@ -366,7 +428,7 @@ class FusedCDF:
         pk = getattr(e, "pk", None)
         _dec[(rows.shape[0],)](lg, rows, self.mx, e.exp_cdf32, self.pc, self.kq, self.cs, w, p, pk["cols"] if pk else rows, self.tok,
                                self.dlo, self.dhi, lg.shape[1], e.exp_cdf32.numel(), lg.stride(0), self.nb, self.Bq,
-                               PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(self.nb + 1))
+                               PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(self.nb + 1), **self.u16)
         return self.tok, self.dlo, self.dhi
 
 
@@ -400,7 +462,15 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         # bounds_fused's prefix of the last torch-CDF graph may hold blocks of the shared graph pool (_gpool) after that graph
         # is freed, and capture_begin then fails on the pool (use_count 0); the fused CDF never reads it
         C2._ENG[0].pref = None
-    c.stats["fuse_gate"] = dict(cdf=cdf is not None)  # which parts ran fused (read by the A/B scripts)
+    lg16 = None
+    if LG16 and cdf is not None and hasattr(eng, "head_u16_ok") and eng.head_u16_ok() and eng.exp_cdf32.numel() - 1 <= 65535:
+        from .engine_intv3 import HEAD8_CFG
+        pk_ = getattr(eng, "pk", None)
+        if lg.shape[1] == (pk_["P"] if pk_ is not None else eng.V):
+            # persistent per (rows, width): step graphs point into them
+            lg16 = eng.__dict__.setdefault("_lg16", {}).setdefault((Rt, lg.shape[1]), torch.zeros(Rt, lg.shape[1], dtype=torch.uint16, device=dev))
+            lg16_bn, lg16_cap = HEAD8_CFG[1], eng.exp_cdf32.numel() - 1
+    c.stats["fuse_gate"] = dict(cdf=cdf is not None, lg16=lg16 is not None)  # which parts ran fused (read by the A/B scripts)
     from .engine_coder import _clook
     dummy_f = torch.zeros(1, dtype=torch.float32, device=dev)
     NC = cal[0].numel()
@@ -434,25 +504,33 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
             pr.copy_(torch.cumprod(pix, 1))
         _cand[(nb_,)](full, pr, ok, sc, s, nb, mkf, mkp, mkp.numel(), cand, sco, mkl, lim, mk, R, c.marker if mkt is not None else 0,
                       HAS_MK=mkt is not None, DM=Dm, DMP=DMP, BR=BR)
-        idx = torch.topk(sco.view(-1), K, sorted=False).indices
-        _count[(triton.cdiv(K, 1024),)](idx, d, K, DM=Dm, BK=1024)
+        if GATE_SEL and Dm < 64 and R * Dm >= K and BLOCK * DMP <= 32768:
+            _seld[(1,)](sco, d, R, K, DM=Dm, DMP=DMP, BLOCK=BLOCK, num_warps=8)
+        else:
+            idx = torch.topk(sco.view(-1), K, sorted=False).indices
+            _count[(triton.cdiv(K, 1024),)](idx, d, K, DM=Dm, BK=1024)
         if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step (engine_coder._graph_gate)
             dfr = (mk != 0) & (d == 0)
             ok.masked_fill_(dfr, 0); mk.masked_fill_(dfr, 0); mkl.masked_fill_(dfr, 0)
         _build[(1,)](d, mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc, st0, tiles, R, maxp, eng.V,
                      DM=Dm, BLOCK=BLOCK, num_warps=8)
         h = fwd(x, rslot, rpos, tiles, qt=c.qt)
-        eng.logits(h, out=lg)
-        if cdf is not None:
+        if lg16 is not None:
+            lgc, tm16 = eng.head_logits(h, out=lg16, tmax=True, u16=lg16_cap)
+            blo, bhi = cdf.bounds(lgc, dnc, tm16=tm16, bnt=lg16_bn)
+        elif cdf is not None:
+            eng.logits(h, out=lg)
+            lgc = lg
             blo, bhi = cdf.bounds(lg, dnc)
         else:
+            eng.logits(h, out=lg)
             blo, bhi = vc.bounds_rows_block(lg, dnc)
             blo, bhi = blo.contiguous(), bhi.contiguous()
         gpu_range._accept[(R,)](st0, sc, ok, hd, blo, bhi, acc, g.bits, g.pos, g.end, g.trail, g.low, g.high, g.code, g.n,
                                 g.count, g.err)
         _mid[(nb_,)](ok, sc, acc, st0, g.n, g.count, g.low, g.high, g.code, ok2, w, p, sel, cnt, R, BR=BR)
         if cdf is not None:
-            tokens, lo, hi = cdf.decode(lg, sel, w, p)
+            tokens, lo, hi = cdf.decode(lgc, sel, w, p)
         else:
             tokens, lo, hi = sel_(lg, sel, w, p) if sel_ is not None else vc.decode_rows_block(lg[sel], w, p)
         reach = took = dummy_f

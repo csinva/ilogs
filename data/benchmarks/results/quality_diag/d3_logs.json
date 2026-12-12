@@ -1,0 +1,558 @@
+{
+ "pair_v26p4096": {
+  "start": "/data20/chandan.singh/runs/lp03_ft/v26s10_heal/merged_k8",
+  "steps": 4000,
+  "lr": 3e-05,
+  "warmup": 100,
+  "seed": 40,
+  "teacher": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+  "kd_alpha": 0.5,
+  "schedule": "cosine from lr to 0.1 lr over --steps (restarts at every heal: LambdaLR from step 0)",
+  "lr_mult_at": {
+   "0": 0.01,
+   "1000": 0.868,
+   "2000": 0.55,
+   "3000": 0.232,
+   "4000": 0.1
+  },
+  "tokens_per_step": 396288,
+  "train_tokens_per_pass": 4753332024,
+  "steps_per_pass": 12186,
+  "epochs_at_end": 0.328,
+  "general_batch_share": 0.5472,
+  "cuts": "logu:5120:5120",
+  "mix": {
+   "general text/code (fineweb, code, struct, multiling)": {
+    "sources": 8,
+    "tokens": 2617982056,
+    "share": 0.5508
+   },
+   "system logs (tokonly: clp_*, loghub-like, syslog)": {
+    "sources": 17,
+    "tokens": 666370840,
+    "share": 0.1402
+   },
+   "agent traces": {
+    "sources": 40,
+    "tokens": 1468979128,
+    "share": 0.309
+   }
+  },
+  "curve": [
+   {
+    "steps": "0-500",
+    "bits_per_orig_token": 2.8606,
+    "n": 7
+   },
+   {
+    "steps": "500-1000",
+    "bits_per_orig_token": 2.677,
+    "n": 8
+   },
+   {
+    "steps": "1000-1500",
+    "bits_per_orig_token": 2.7232,
+    "n": 8
+   },
+   {
+    "steps": "1500-2000",
+    "bits_per_orig_token": 2.7784,
+    "n": 8
+   },
+   {
+    "steps": "2000-2500",
+    "bits_per_orig_token": 2.7203,
+    "n": 8
+   },
+   {
+    "steps": "2500-3000",
+    "bits_per_orig_token": 2.6819,
+    "n": 7
+   },
+   {
+    "steps": "3000-3500",
+    "bits_per_orig_token": 2.6995,
+    "n": 8
+   },
+   {
+    "steps": "3500-4000",
+    "bits_per_orig_token": 2.7134,
+    "n": 9
+   }
+  ],
+  "evals": []
+ },
+ "v27g_heal": {
+  "start": "/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged",
+  "steps": 5000,
+  "lr": 3e-05,
+  "warmup": 100,
+  "seed": 40,
+  "teacher": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+  "kd_alpha": 0.5,
+  "schedule": "cosine from lr to 0.1 lr over --steps (restarts at every heal: LambdaLR from step 0)",
+  "lr_mult_at": {
+   "0": 0.01,
+   "1250": 0.868,
+   "2500": 0.55,
+   "3750": 0.232,
+   "5000": 0.1
+  },
+  "tokens_per_step": 396288,
+  "train_tokens_per_pass": 4753332024,
+  "steps_per_pass": 12186,
+  "epochs_at_end": 0.41,
+  "general_batch_share": 0.5472,
+  "cuts": "logu:5120:5120",
+  "mix": {
+   "general text/code (fineweb, code, struct, multiling)": {
+    "sources": 8,
+    "tokens": 2617982056,
+    "share": 0.5508
+   },
+   "system logs (tokonly: clp_*, loghub-like, syslog)": {
+    "sources": 17,
+    "tokens": 666370840,
+    "share": 0.1402
+   },
+   "agent traces": {
+    "sources": 40,
+    "tokens": 1468979128,
+    "share": 0.309
+   }
+  },
+  "curve": [
+   {
+    "steps": "0-500",
+    "bits_per_orig_token": 2.7271,
+    "n": 7
+   },
+   {
+    "steps": "500-1000",
+    "bits_per_orig_token": 2.6484,
+    "n": 8
+   },
+   {
+    "steps": "1000-1500",
+    "bits_per_orig_token": 2.7101,
+    "n": 8
+   },
+   {
+    "steps": "1500-2000",
+    "bits_per_orig_token": 2.7722,
+    "n": 8
+   },
+   {
+    "steps": "2000-2500",
+    "bits_per_orig_token": 2.7197,
+    "n": 8
+   },
+   {
+    "steps": "2500-3000",
+    "bits_per_orig_token": 2.686,
+    "n": 7
+   },
+   {
+    "steps": "3000-3500",
+    "bits_per_orig_token": 2.706,
+    "n": 8
+   },
+   {
+    "steps": "3500-4000",
+    "bits_per_orig_token": 2.7437,
+    "n": 8
+   },
+   {
+    "steps": "4000-4500",
+    "bits_per_orig_token": 2.7495,
+    "n": 8
+   },
+   {
+    "steps": "4500-5000",
+    "bits_per_orig_token": 2.7786,
+    "n": 9
+   }
+  ],
+  "evals": []
+ },
+ "v26s10_heal": {
+  "start": "/data20/chandan.singh/runs/lp03_ft/v24w_heal/merged",
+  "steps": 5000,
+  "lr": 3e-05,
+  "warmup": 100,
+  "seed": 40,
+  "teacher": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+  "kd_alpha": 0.5,
+  "schedule": "cosine from lr to 0.1 lr over --steps (restarts at every heal: LambdaLR from step 0)",
+  "lr_mult_at": {
+   "0": 0.01,
+   "1250": 0.868,
+   "2500": 0.55,
+   "3750": 0.232,
+   "5000": 0.1
+  },
+  "tokens_per_step": 396288,
+  "train_tokens_per_pass": 4753347054,
+  "steps_per_pass": 12184,
+  "epochs_at_end": 0.41,
+  "general_batch_share": 0.5482,
+  "cuts": "logu:512:8192",
+  "mix": {
+   "general text/code (fineweb, code, struct, multiling)": {
+    "sources": 8,
+    "tokens": 2617989533,
+    "share": 0.5508
+   },
+   "system logs (tokonly: clp_*, loghub-like, syslog)": {
+    "sources": 17,
+    "tokens": 666367297,
+    "share": 0.1402
+   },
+   "agent traces": {
+    "sources": 40,
+    "tokens": 1468990224,
+    "share": 0.309
+   }
+  },
+  "curve": [
+   {
+    "steps": "0-500",
+    "bits_per_orig_token": 2.711,
+    "n": 7
+   },
+   {
+    "steps": "500-1000",
+    "bits_per_orig_token": 2.7146,
+    "n": 8
+   },
+   {
+    "steps": "1000-1500",
+    "bits_per_orig_token": 2.697,
+    "n": 8
+   },
+   {
+    "steps": "1500-2000",
+    "bits_per_orig_token": 2.6894,
+    "n": 8
+   },
+   {
+    "steps": "2000-2500",
+    "bits_per_orig_token": 2.6902,
+    "n": 8
+   },
+   {
+    "steps": "2500-3000",
+    "bits_per_orig_token": 2.6846,
+    "n": 7
+   },
+   {
+    "steps": "3000-3500",
+    "bits_per_orig_token": 2.6758,
+    "n": 8
+   },
+   {
+    "steps": "3500-4000",
+    "bits_per_orig_token": 2.6662,
+    "n": 8
+   },
+   {
+    "steps": "4000-4500",
+    "bits_per_orig_token": 2.6823,
+    "n": 8
+   },
+   {
+    "steps": "4500-5000",
+    "bits_per_orig_token": 2.6738,
+    "n": 9
+   }
+  ],
+  "evals": [
+   {
+    "step": 0,
+    "agent_mean": 0.48697,
+    "zbench_pairlogs": 0.6372,
+    "zbench_pairlogs_long": 0.53692,
+    "zbench_loghub": 0.3949,
+    "zbench_enwik8": 0.97218
+   },
+   {
+    "step": 5000,
+    "agent_mean": 0.47489,
+    "zbench_pairlogs": 0.62388,
+    "zbench_pairlogs_long": 0.52504,
+    "zbench_loghub": 0.37998,
+    "zbench_enwik8": 0.96473
+   }
+  ]
+ },
+ "v15c_heal": {
+  "start": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+  "steps": 7500,
+  "lr": 2e-05,
+  "warmup": 100,
+  "seed": 7,
+  "teacher": "/data20/chandan.singh/runs/lp03_ft/v15b_heal/merged",
+  "kd_alpha": 0.5,
+  "schedule": "cosine from lr to 0.1 lr over --steps (restarts at every heal: LambdaLR from step 0)",
+  "lr_mult_at": {
+   "0": 0.01,
+   "1875": 0.868,
+   "3750": 0.55,
+   "5625": 0.232,
+   "7500": 0.1
+  },
+  "tokens_per_step": 396288,
+  "train_tokens_per_pass": 4752863065,
+  "steps_per_pass": 12419,
+  "epochs_at_end": 0.604,
+  "general_batch_share": 0.4545,
+  "cuts": "logu:512:32768",
+  "mix": {
+   "general text/code (fineweb, code, struct, multiling)": {
+    "sources": 8,
+    "tokens": 2189551596,
+    "share": 0.4607
+   },
+   "system logs (tokonly: clp_*, loghub-like, syslog)": {
+    "sources": 17,
+    "tokens": 666309582,
+    "share": 0.1402
+   },
+   "agent traces": {
+    "sources": 40,
+    "tokens": 1897001887,
+    "share": 0.3991
+   }
+  },
+  "curve": [
+   {
+    "steps": "0-500",
+    "bits_per_orig_token": 2.377,
+    "n": 7
+   },
+   {
+    "steps": "500-1000",
+    "bits_per_orig_token": 2.3576,
+    "n": 8
+   },
+   {
+    "steps": "1000-1500",
+    "bits_per_orig_token": 2.3525,
+    "n": 8
+   },
+   {
+    "steps": "1500-2000",
+    "bits_per_orig_token": 2.3802,
+    "n": 8
+   },
+   {
+    "steps": "2000-2500",
+    "bits_per_orig_token": 2.3615,
+    "n": 8
+   },
+   {
+    "steps": "2500-3000",
+    "bits_per_orig_token": 2.3153,
+    "n": 7
+   },
+   {
+    "steps": "3000-3500",
+    "bits_per_orig_token": 2.3646,
+    "n": 8
+   },
+   {
+    "steps": "3500-4000",
+    "bits_per_orig_token": 2.3362,
+    "n": 8
+   },
+   {
+    "steps": "4000-4500",
+    "bits_per_orig_token": 2.3374,
+    "n": 8
+   },
+   {
+    "steps": "4500-5000",
+    "bits_per_orig_token": 2.3819,
+    "n": 8
+   },
+   {
+    "steps": "5000-5500",
+    "bits_per_orig_token": 2.3448,
+    "n": 7
+   },
+   {
+    "steps": "5500-6000",
+    "bits_per_orig_token": 2.3774,
+    "n": 8
+   },
+   {
+    "steps": "6000-6500",
+    "bits_per_orig_token": 2.3507,
+    "n": 8
+   },
+   {
+    "steps": "6500-7000",
+    "bits_per_orig_token": 2.3684,
+    "n": 8
+   },
+   {
+    "steps": "7000-7500",
+    "bits_per_orig_token": 2.3935,
+    "n": 9
+   }
+  ],
+  "evals": [
+   {
+    "step": 0,
+    "agent_mean": 0.46826,
+    "zbench_pairlogs": 0.53788,
+    "zbench_pairlogs_long": 0.46197,
+    "zbench_loghub": 0.34015,
+    "zbench_enwik8": 0.86539
+   },
+   {
+    "step": 7500,
+    "agent_mean": 0.45074,
+    "zbench_pairlogs": 0.53257,
+    "zbench_pairlogs_long": 0.45782,
+    "zbench_loghub": 0.34017,
+    "zbench_enwik8": 0.87177
+   }
+  ]
+ },
+ "v18wc_long": {
+  "start": "/data20/chandan.singh/runs/lp03_ft/v18wc_heal/merged",
+  "steps": 7500,
+  "lr": 3e-05,
+  "warmup": 100,
+  "seed": 22,
+  "teacher": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+  "kd_alpha": 0.5,
+  "schedule": "cosine from lr to 0.1 lr over --steps (restarts at every heal: LambdaLR from step 0)",
+  "lr_mult_at": {
+   "0": 0.01,
+   "1875": 0.868,
+   "3750": 0.55,
+   "5625": 0.232,
+   "7500": 0.1
+  },
+  "tokens_per_step": 396288,
+  "train_tokens_per_pass": 4753084555,
+  "steps_per_pass": 12376,
+  "epochs_at_end": 0.606,
+  "general_batch_share": 0.545,
+  "cuts": "logu:512:32768",
+  "mix": {
+   "general text/code (fineweb, code, struct, multiling)": {
+    "sources": 8,
+    "tokens": 2617961436,
+    "share": 0.5508
+   },
+   "system logs (tokonly: clp_*, loghub-like, syslog)": {
+    "sources": 17,
+    "tokens": 666311426,
+    "share": 0.1402
+   },
+   "agent traces": {
+    "sources": 40,
+    "tokens": 1468811693,
+    "share": 0.309
+   }
+  },
+  "curve": [
+   {
+    "steps": "0-500",
+    "bits_per_orig_token": 2.4425,
+    "n": 7
+   },
+   {
+    "steps": "500-1000",
+    "bits_per_orig_token": 2.4534,
+    "n": 8
+   },
+   {
+    "steps": "1000-1500",
+    "bits_per_orig_token": 2.4747,
+    "n": 8
+   },
+   {
+    "steps": "1500-2000",
+    "bits_per_orig_token": 2.4428,
+    "n": 8
+   },
+   {
+    "steps": "2000-2500",
+    "bits_per_orig_token": 2.4168,
+    "n": 8
+   },
+   {
+    "steps": "2500-3000",
+    "bits_per_orig_token": 2.4354,
+    "n": 7
+   },
+   {
+    "steps": "3000-3500",
+    "bits_per_orig_token": 2.4466,
+    "n": 8
+   },
+   {
+    "steps": "3500-4000",
+    "bits_per_orig_token": 2.4305,
+    "n": 8
+   },
+   {
+    "steps": "4000-4500",
+    "bits_per_orig_token": 2.4443,
+    "n": 8
+   },
+   {
+    "steps": "4500-5000",
+    "bits_per_orig_token": 2.4282,
+    "n": 8
+   },
+   {
+    "steps": "5000-5500",
+    "bits_per_orig_token": 2.4327,
+    "n": 7
+   },
+   {
+    "steps": "5500-6000",
+    "bits_per_orig_token": 2.4348,
+    "n": 8
+   },
+   {
+    "steps": "6000-6500",
+    "bits_per_orig_token": 2.4004,
+    "n": 8
+   },
+   {
+    "steps": "6500-7000",
+    "bits_per_orig_token": 2.4266,
+    "n": 8
+   },
+   {
+    "steps": "7000-7500",
+    "bits_per_orig_token": 2.3898,
+    "n": 9
+   }
+  ],
+  "evals": [
+   {
+    "step": 0,
+    "agent_mean": 0.43612,
+    "zbench_pairlogs": 0.53467,
+    "zbench_pairlogs_long": 0.45864,
+    "zbench_loghub": 0.34494,
+    "zbench_enwik8": 0.875
+   },
+   {
+    "step": 7500,
+    "agent_mean": 0.44004,
+    "zbench_pairlogs": 0.53268,
+    "zbench_pairlogs_long": 0.45758,
+    "zbench_loghub": 0.34278,
+    "zbench_enwik8": 0.87456
+   }
+  ]
+ }
+}

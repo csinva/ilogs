@@ -255,21 +255,31 @@ def _lnum2_extract(texts):
 
 
 def _lnum2_restore(texts, raw):
-    p = 0
-    nf, p = _ruv(raw, p)
-    fmts = []
-    for _ in range(nf):
-        W, p = _ruv(raw, p); fmts.append((W, raw[p])); p += 1
-    L = []
-    for _ in range(4):
-        x, p = _ruv(raw, p); L.append(x)
-    sn, sg, sk, sf = p, p + L[0], p + L[0] + L[1], p + L[0] + L[1] + L[2]
-    ss = sf + L[3]
-    out = []
-    for t in texts:
-        r, sn = _ruv(raw, sn)
+    r = Lnum2Restorer(raw)
+    return [r.one(t) for t in texts]
+
+
+class Lnum2Restorer:
+    """_lnum2_restore one text at a time, in order (the streaming unzip, gb_archive ILOGS_UNZIP_STREAM)."""
+    def __init__(self, raw):
+        p = 0
+        nf, p = _ruv(raw, p)
+        self.fmts = []
+        for _ in range(nf):
+            W, p = _ruv(raw, p); self.fmts.append((W, raw[p])); p += 1
+        L = []
+        for _ in range(4):
+            x, p = _ruv(raw, p); L.append(x)
+        self.sn, self.sg, self.sk, self.sf = p, p + L[0], p + L[0] + L[1], p + L[0] + L[1] + L[2]
+        self.ss = self.sf + L[3]
+        self.raw = raw
+
+    def one(self, t):
+        raw, fmts = self.raw, self.fmts
+        r, self.sn = _ruv(raw, self.sn)
         if not r:
-            out.append(t); continue
+            return t
+        sg, sk, sf, ss = self.sg, self.sk, self.sf, self.ss
         lines = t.split("\n")
         prev = 0
         for _ in range(r):
@@ -283,8 +293,8 @@ def _lnum2_restore(texts, raw):
                     sep = SEPS2[c]
                 lines[i + q] = f"{n0 + q:>{W}}" + sep + lines[i + q]
             prev = i + k
-        out.append("\n".join(lines))
-    return out
+        self.sg, self.sk, self.sf, self.ss = sg, sk, sf, ss
+        return "\n".join(lines)
 
 
 def _jk_split(line):
@@ -533,3 +543,6 @@ def extract(kind, texts):
 
 def restore(kind, texts, pay):
     return _X[kind][1](list(texts), lzma.decompress(pay))
+
+
+STREAM = {"lnum2": Lnum2Restorer}  # kinds with a one-text-at-a-time restorer (raw = the LZMA-decoded payload)

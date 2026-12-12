@@ -1,0 +1,65 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wc_heal/merged",
+ "name": "v18wc_heal",
+ "set": "syslog",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": false,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "master": null,
+ "windows": [
+  256,
+  2048,
+  256,
+  256,
+  256,
+  256,
+  0,
+  256,
+  2048,
+  256,
+  256,
+  1024,
+  1024,
+  1024,
+  0,
+  1024,
+  1024,
+  1024,
+  1024,
+  1024
+ ],
+ "segments": 311,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1985511,
+ "bits": 2253094.5,
+ "bpb": 0.413445,
+ "by_position": {
+  "0-64": {
+   "events": 19838,
+   "bits_per_event": 4.12341
+  },
+  "64-256": {
+   "events": 59539,
+   "bits_per_event": 2.16781
+  },
+  "256-1024": {
+   "events": 238174,
+   "bits_per_event": 1.28031
+  },
+  "1024-2048": {
+   "events": 317521,
+   "bits_per_event": 1.06965
+  },
+  "2048-4096": {
+   "events": 632909,
+   "bits_per_event": 1.02266
+  },
+  "4096-8192": {
+   "events": 717530,
+   "bits_per_event": 1.04581
+  }
+ },
+ "seconds": 54
+}

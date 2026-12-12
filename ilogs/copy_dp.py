@@ -1,0 +1,593 @@
+"""Zip-time copy hints (ILOGS_COPY_DP=1, report 01c Sec. 7): a measured-price dynamic program adds copy spans on top of the
+archive's native far/near copies, and only the segments whose parse changed are scored again.
+
+Pass 1 is the ordinary archive zip (same events, markers, cuts and bytes as EngineCoder.compress_tokens_many), but it keeps
+every segment's coded bytes and each token's real integer interval bits. The DP (01c's `passdp_parse.plan`, with those
+prices and a splice price) proposes extra copies in the literal gaps. Each pass-1 segment gets the DP's estimated bit gain;
+the segments with the most gain per event are selected until their events reach FRAC of the archive's (the pass-2 scoring
+budget), the new copies are clipped to the selected segments, and pass 2 re-packs the residual with the same pair dictionary,
+cuts it at the pass-1 segment starts (stored segment lengths: the decoder takes any cuts) and scores only the segments whose
+events or markers differ. A selected segment is kept only if its real coded bytes plus an estimate of its copy-list cost
+went down; the rest return to pass 1 (a last small round scores any segment that changed through a neighbour). If the
+complete archive is not smaller than pass 1, pass 1 is written.
+
+Everything that fixes the model's distribution comes from pass 1: gains, the vocabulary record (a pass-2 event outside it
+reverts its segment) and the pair dictionary. Each segment's bounds depend only on its own events and markers (exact integer
+engine), so a reused segment is the same bytes. The decoder is the stock GB archive reader: copies are ordinary rows of the
+copy list (targets in order, sources earlier, overlap expanded forward), markers follow from the copy list, the pair record
+carries the new per-marker pair counts.
+
+Knobs (zip only; the decoder needs none): ILOGS_COPY_DP_FRAC (0.25: pass-2 events budget), ILOGS_COPY_DP_LAM (0: bits per
+predicted speculative round, 01c Table 11's speed price), ILOGS_COPY_DP_OPEN (28: splice price in bits), ILOGS_COPY_DP_CB (3.8:
+header bytes charged per new copy), ILOGS_COPY_DP_SPEED (0: bytes credited per removed event when keeping a segment),
+ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected).
+"""
+import math
+import os
+import time
+
+import numpy as np
+from numba import njit
+
+from . import vllm_coder as vc
+from .vllm_coder import MAGIC, _varint
+
+ON = os.environ.get("ILOGS_COPY_DP", "0") == "1"
+FRAC = float(os.environ.get("ILOGS_COPY_DP_FRAC", 0.25))
+LAM = float(os.environ.get("ILOGS_COPY_DP_LAM", 0.0))
+OPEN = float(os.environ.get("ILOGS_COPY_DP_OPEN", 28.0))
+CB = float(os.environ.get("ILOGS_COPY_DP_CB", 3.8))
+SPEED = float(os.environ.get("ILOGS_COPY_DP_SPEED", 0.0))
+MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
+
+# ------------------------------------------------------------------ the DP (01c passdp_parse.plan, plus each copy's cost)
+BLOCK = 16384
+WINDOW = 2048
+MAX_MATCH = 96
+MENU = (6, 8, 12, 16, 24, 32, 48, 64)
+
+
+@njit(cache=True)
+def _seed(x, i, mask):
+    h = np.uint64(1469598103934665603)
+    for k in range(6):
+        h = (h ^ np.uint64(x[i + k])) * np.uint64(1099511628211)
+    return int((h ^ (h >> np.uint64(29))) & np.uint64(mask))
+
+
+@njit(cache=True)
+def _exact_length(x, i, j, end):
+    if not 0 <= j < i:
+        return 0
+    n = 0
+    cap = min(MAX_MATCH, end - i)
+    while n < cap and x[i + n] == x[j + n]:
+        n += 1
+    return n
+
+
+@njit(cache=True)
+def _remember(x, i, table, singles):
+    if i + 6 <= len(x):
+        table[_seed(x, i, len(table) - 1)] = i
+    singles[x[i]] = i
+
+
+@njit(cache=True)
+def _edge(length, distance, aligned, repeat):
+    address = 10.0 if aligned else 8.0 + 0.80 * math.log2(1 + distance)
+    if repeat:
+        address -= 2.0
+    return address + 0.8 * math.log2(1 + length)
+
+
+@njit(cache=True)
+def plan(x, anchors, prices, lam, opening, table_bits=21):
+    """Copies over x (int32 tokens) around the fixed anchors (int64 [k, 3], target order): rows (i, j, n, new) and each new
+    copy's estimated cost in bits (address, length and the splice price when it opens a hole); a literal costs prices[i]
+    plus lam per predicted speculative round."""
+    table = np.full(1 << table_bits, -1, np.int32)
+    singles = np.full(int(x.max()) + 1 if len(x) else 1, -1, np.int32)
+    last2 = np.full(1 << 17, -1, np.int32)
+    sources = np.empty((BLOCK, 4), np.int32)
+    lengths = np.empty((BLOCK, 4), np.int16)
+    drafter = np.empty(BLOCK, np.int32)
+    literal = np.empty(BLOCK, np.float64)
+    cost = np.empty((2, BLOCK + 1), np.float64)
+    take = np.empty((2, BLOCK), np.int16)
+    origin = np.empty((2, BLOCK), np.int32)
+    ecost = np.empty((2, BLOCK), np.float64)
+    result = np.empty((max(128, 2 * len(anchors)), 4), np.int64)
+    rcost = np.empty(len(result), np.float64)
+    left = 0
+    left_dist = 0
+    num = 0
+    for index in range(len(anchors) + 1):
+        has_next = index < len(anchors)
+        stop = anchors[index, 0] if has_next else len(x)
+        right_dist = stop - anchors[index, 1] if has_next else 0
+        for begin in range(left, stop, BLOCK):
+            end = min(stop, begin + BLOCK)
+            m = end - begin
+            tiny = stop - left <= 8 and left_dist > 0 and right_dist > 0
+            for t in range(m):
+                i = begin + t
+                h = ((int(x[i - 2]) * 1000003 ^ int(x[i - 1])) & (len(last2) - 1)) if t >= 2 else 0
+                p = last2[h] if t >= 2 else -1
+                drafter[t] = p if (p >= begin + 2 and i - p <= WINDOW and x[p - 2] == x[i - 2] and x[p - 1] == x[i - 1]) else -1
+                if t >= 2:
+                    last2[h] = i
+                sources[t, 0] = table[_seed(x, i, len(table) - 1)] if i + 6 <= end else -1
+                sources[t, 1] = i - left_dist if left_dist and i - left <= 128 else -1
+                sources[t, 2] = i - right_dist if right_dist and stop - i <= 128 else -1
+                sources[t, 3] = singles[x[i]] if tiny else -1
+                for c in range(4):
+                    lengths[t, c] = _exact_length(x, i, sources[t, c], end)
+                _remember(x, i, table, singles)
+            # one predicted round is shared by a verified draft prefix (up to three) and its first miss
+            t = 0
+            while t < m:
+                p = drafter[t]
+                hits = 0
+                while p >= 0 and hits < 3 and t + hits < m and x[begin + t + hits] == x[p + hits]:
+                    hits += 1
+                advance = min(m - t, hits + 1)
+                for k in range(advance):
+                    literal[t + k] = prices[begin + t + k] + lam / advance
+                t += advance
+            cost[0, m] = opening if has_next and end == stop else 0.0
+            cost[1, m] = 0.0
+            for t in range(m - 1, -1, -1):
+                best = 1e30
+                best_l = 0
+                best_j = -1
+                best_e = 0.0
+                for c in range(4):
+                    n = lengths[t, c]
+                    j = sources[t, c]
+                    aligned = c == 1 or c == 2
+                    if n == 0 or (n < 6 and not tiny and not aligned):
+                        continue
+                    dist = begin + t - j
+                    for k in MENU:
+                        if k >= n:
+                            break
+                        e = _edge(k, dist, aligned, tiny)
+                        if e + cost[1, t + k] < best:
+                            best, best_l, best_j, best_e = e + cost[1, t + k], k, j, e
+                    e = _edge(n, dist, aligned, tiny)
+                    if e + cost[1, t + n] < best:
+                        best, best_l, best_j, best_e = e + cost[1, t + n], n, j, e
+                ordinary = literal[t] + cost[0, t + 1]
+                for state in range(2):
+                    copy = best + (opening if state == 0 else 0.0)
+                    if copy < ordinary:
+                        cost[state, t] = copy
+                        take[state, t] = best_l
+                        origin[state, t] = best_j
+                        ecost[state, t] = best_e + (opening if state == 0 else 0.0)
+                    else:
+                        cost[state, t] = ordinary
+                        take[state, t] = 0
+                        origin[state, t] = -1
+            t = 0
+            state = int(begin == left and left_dist > 0)
+            while t < m:
+                n = take[state, t]
+                if not n:
+                    state = 0
+                    t += 1
+                    continue
+                if num == len(result):
+                    larger = np.empty((2 * num, 4), np.int64)
+                    larger[:num] = result
+                    result = larger
+                    lc = np.empty(2 * num, np.float64)
+                    lc[:num] = rcost
+                    rcost = lc
+                result[num, 0] = begin + t
+                result[num, 1] = origin[state, t]
+                result[num, 2] = n
+                result[num, 3] = 1
+                rcost[num] = ecost[state, t]
+                num += 1
+                t += n
+                state = 1
+        if has_next:
+            i, j, n = anchors[index]
+            if num == len(result):
+                larger = np.empty((2 * num, 4), np.int64)
+                larger[:num] = result
+                result = larger
+                lc = np.empty(2 * num, np.float64)
+                lc[:num] = rcost
+                rcost = lc
+            result[num, 0] = i
+            result[num, 1] = j
+            result[num, 2] = n
+            result[num, 3] = 0
+            rcost[num] = 0.0
+            num += 1
+            for k in range(i, i + n):
+                _remember(x, k, table, singles)
+            left = i + n
+            left_dist = i - j
+    return result[:num], rcost[:num]
+
+
+# ------------------------------------------------------------------ segments
+def _key_eq(a, b):
+    return len(a) == len(b) and np.array_equal(a, b)
+
+
+def _seg_piece(lo, hi, n):
+    enc = vc.Encoder()
+    vc._native.encode_bounds(enc._state, np.ascontiguousarray(lo), np.ascontiguousarray(hi))
+    data, padding = enc.finish()
+    return _varint(n) + _varint(8 * len(data) + padding) + data
+
+
+def _score(coder, segs, segm):
+    """coded pieces of the segments (the engine's zip bounds with markers), and per-event bits."""
+    if not segs:
+        return [], [], 0.0
+    t = time.time()
+    lohi = coder._zip_bounds_mk(segs, segm)
+    gpu = time.time() - t
+    pieces, bits = [], []
+    for (lo, hi), s in zip(lohi, segs):
+        pieces.append(_seg_piece(lo, hi, len(s)))
+        bits.append(30.0 - np.log2(np.maximum(np.asarray(hi, np.float64) - np.asarray(lo, np.float64), 1.0)))
+    return pieces, bits, gpu
+
+
+def _heads(coder, evs, flags):
+    heads = [MAGIC + coder.fp + _varint(len(t)) for t in evs]
+    if coder.hoist:
+        fl = flags or [False] * len(evs)
+        heads = [h + bytes([int(f)]) for h, f in zip(heads, fl)]
+    if coder.frame2:
+        heads = [h + b"\x00" for h in heads]  # stored segment lengths (cuts are never the uniform ones here)
+    return heads
+
+
+def _cap_cuts(coder, n, m, bounds):
+    """bounds (event starts, ascending, 0 first) plus n; any piece holding more than `segment` positions is cut further."""
+    cuts = []
+    b = list(bounds) + [n]
+    for a, z in zip(b[:-1], b[1:]):
+        if z <= a:
+            continue
+        mm = m[(m >= a) & (m < z)] - a
+        if (z - a) + len(mm) <= coder.segment:
+            cuts.append(a)
+        else:
+            cuts += [a + c for c in coder._mk_cuts(z - a, mm)[:-1]]
+    return cuts + [n]
+
+
+# ------------------------------------------------------------------ the archive path
+class Pass:
+    """One parse of the archive: per input its events, event markers and segment cuts; per segment its events, markers and
+    the pass-1 segment it came from."""
+
+    def __init__(self, keep, evs, mk, cuts, prec, src):
+        self.keep, self.evs, self.mk, self.cuts, self.prec, self.src = keep, evs, mk, cuts, prec, src
+        self.segs, self.segm, self.owner = [], [], []
+        for i, (e, m, cu) in enumerate(zip(evs, mk, cuts)):
+            m = np.asarray(m, dtype=np.int64)
+            for a, b in zip(cu[:-1], cu[1:]):
+                self.segs.append(e[a:b]); self.segm.append(m[(m >= a) & (m < b)] - a); self.owner.append(i)
+
+
+def _events(G, offs, keep, pr, starts_g, P, T):
+    """events, event markers, record pair counts per marker and event segment starts of the inputs T under keep (pass 2): the
+    residual of each input packed with the pass-1 pair dictionary; packing restarts at inputs, markers and the pass-1 segment
+    starts (starts_g: per input, G positions), so a segment whose tokens did not change packs the same."""
+    from .gb_archive import markers
+    T = list(T)
+    sub = np.concatenate([[offs[k], offs[k + 1]] for k in T]).reshape(-1, 2) if T else np.zeros((0, 2), np.int64)
+    kps = [keep[a:b] for a, b in sub]
+    mk_tok = [markers(kp, np.array([0, len(kp)]))[0] for kp in kps]
+    cnt = np.array([int(kp.sum()) for kp in kps], dtype=np.int64)
+    roffs = np.concatenate([[0], np.cumsum(cnt)]).astype(np.int64)
+    R = np.concatenate([G[a:b][kp] for (a, b), kp in zip(sub, kps)]).astype(np.int64) if T else np.zeros(0, np.int64)
+    sres = []
+    for (a, b), kp, k in zip(sub, kps, T):
+        ck = np.concatenate([[0], np.cumsum(kp)])
+        sres.append(ck[np.asarray(starts_g[k], dtype=np.int64) - a])
+    if pr is None:
+        return [R[roffs[q]:roffs[q + 1]] for q in range(len(T))], mk_tok, [np.zeros(0, np.int64)] * len(T), sres
+    starts = np.unique(np.concatenate([roffs[:-1]] + [m + roffs[q] for q, m in enumerate(mk_tok)] + [x + roffs[q] for q, x in enumerate(sres)]))
+    ok = P.packable(R, starts)
+    ev, pick = P.pack(R, ok, pr)
+    cp = np.concatenate([[0], np.cumsum(pick)])
+    eoffs = roffs - cp[roffs]
+    evs = [ev[eoffs[q]:eoffs[q + 1]] for q in range(len(T))]
+    emk, mkp = [], []
+    for q, m in enumerate(mk_tok):
+        g = np.asarray(m, dtype=np.int64) + roffs[q]
+        emk.append(g - cp[g] - eoffs[q])
+        mkp.append(np.diff(np.concatenate([[0], cp[g] - cp[roffs[q]]])))
+    ecut = [x - (cp[x + roffs[q]] - cp[roffs[q]]) for q, x in enumerate(sres)]
+    return evs, emk, mkp, ecut
+
+
+@njit(cache=True)
+def _varints(a):
+    out = np.empty(10 * len(a), np.uint8)
+    p = 0
+    for v in a:
+        while v >= 128:
+            out[p] = (v & 127) | 128
+            p += 1
+            v >>= 7
+        out[p] = v
+        p += 1
+    return out[:p]
+
+
+def encode_cols(copies):
+    """dedup.encode_copies_cols (same bytes), with the varints in numba and the three LZMA columns in threads."""
+    from concurrent.futures import ThreadPoolExecutor
+    from .dedup import _lz
+    c = np.asarray(copies, dtype=np.int64).reshape(-1, 3)
+    if not len(c):
+        return b""
+    i, j, L = c[:, 0], c[:, 1], c[:, 2]
+    gap = i - np.concatenate([[0], i[:-1] + L[:-1]])
+    cols = [_varints(np.ascontiguousarray(x)).tobytes() for x in (gap, i - j, L)]
+    with ThreadPoolExecutor(3) as ex:
+        zs = list(ex.map(_lz, cols))
+    return b"".join(_varint(len(z)) + z for z in zs)
+
+
+def _rec_mkp(blob, P):
+    """the per-marker pair counts of a pair record (pairs.decode_record without loading the dictionary)."""
+    from .dedup import _unlz
+    pos = 3
+    if blob[0] == 1:
+        pos += 8
+        _, pos = P._read_varint(blob, pos)
+    else:
+        _, pos = P._read_varint(blob, pos)
+        L, pos = P._read_varint(blob, pos); pos += L
+    L, pos = P._read_varint(blob, pos)
+    return P._read_varints(_unlz(bytes(blob[pos:pos + L]))) if L else np.zeros(0, dtype=np.int64)
+
+
+def _clip(new, sel_g, keep1, seg_start):
+    """new copies (rows i, j, n) clipped to the selected G positions (sel_g bool); a clipped copy may not remove the token
+    right before an unselected segment's first kept token (that token's marker would change)."""
+    if not len(new):
+        return new.reshape(-1, 3)
+    cs = np.concatenate([[0], np.cumsum(sel_g)])
+    i, j, n = new[:, 0], new[:, 1], new[:, 2]
+    k = cs[i + n] - cs[i]
+    full = k == n
+    ii, jj, nn = i[full], j[full], n[full].copy()
+    e = ii + nn
+    ok = e < len(sel_g)
+    ec = np.minimum(e, len(sel_g) - 1)
+    nn -= (ok & ~sel_g[ec] & keep1[ec] & keep1[ec - 1]).astype(np.int64)
+    out = [np.stack([ii, jj, nn], 1)[nn > 0]]
+    part = []
+    for i_, j_, n_ in new[(k > 0) & ~full].tolist():
+        s = sel_g[i_:i_ + n_]
+        d = np.diff(np.concatenate([[0], s.astype(np.int8), [0]]))
+        for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
+            e_ = i_ + b
+            if e_ < len(sel_g) and not sel_g[e_] and keep1[e_] and keep1[e_ - 1]:
+                b -= 1
+            if b > a:
+                part.append((i_ + a, j_ + a, b - a))
+    out.append(np.asarray(part, dtype=np.int64).reshape(-1, 3))
+    c = np.concatenate(out)
+    return c[np.argsort(c[:, 0], kind="stable")]
+
+
+def A_keep(copies, total):
+    from .gb_archive import _keep_from
+    return _keep_from(copies, total)
+
+
+def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st, cb1=None):
+    """Pass 1 + DP + pass 2. Returns dict(bodies, changed[, copies, keep, mk, prec, events]) of the smaller archive (changed
+    False: pass 1); adds dp_* entries to st."""
+    from . import pairs as P
+    from . import dedup as dedup_mod
+    t_all = time.time()
+    n_in = len(offs) - 1
+    res1 = [np.asarray(r, dtype=np.int64) for r in res1]
+    mk1 = [np.asarray(m, dtype=np.int64) for m in mk1]
+    cuts1 = [coder._mk_cuts(len(e), m) for e, m in zip(res1, mk1)]
+    p1 = Pass(keep1, res1, mk1, cuts1, prec1, None)
+    p1.src = np.arange(len(p1.segs))
+    pieces1, bits1, gpu1 = _score(coder, p1.segs, p1.segm)
+    heads1 = _heads(coder, res1, flags)
+    t_p1 = time.time() - t_all
+    st.update(dp_pass1_s=round(t_p1, 2), dp_pass1_gpu_s=round(gpu1, 2))
+
+    def bodies_of(heads, pieces, owner):
+        out = [bytearray(h) for h in heads]
+        for i, pc in zip(owner, pieces):
+            out[i] += pc
+        return [bytes(b) for b in out]
+
+    fallback = dict(bodies=bodies_of(heads1, pieces1, p1.owner), changed=False)
+    coder.stats["zip_gpu_s"] = gpu1
+    if not len(p1.segs) or FRAC <= 0:
+        st.update(dp_skipped="empty or FRAC 0")
+        return fallback
+    # ---- prices (bits per G token; a pair's bits split over its two tokens) and pass-1 segments in G coordinates
+    t = time.time()
+    prices = np.zeros(len(G), dtype=np.float64)
+    gpos_in = [offs[k] + np.flatnonzero(keep1[offs[k]:offs[k + 1]]) for k in range(n_in)]
+    seg_g0 = np.empty(len(p1.segs), dtype=np.int64)  # G position where each pass-1 segment starts (its input's start for the first)
+    starts_g = [[] for _ in range(n_in)]
+    tok_pos = np.zeros(n_in, dtype=np.int64)
+    for s, (e, b, i) in enumerate(zip(p1.segs, bits1, p1.owner)):
+        w = 1 + (e >= P.BASE).astype(np.int64) if pr is not None else np.ones(len(e), np.int64)
+        a = tok_pos[i]; nt = int(w.sum())
+        gp = gpos_in[i][a:a + nt]
+        prices[gp] = np.repeat(b / w, w)
+        seg_g0[s] = offs[i] if a == 0 else gp[0]
+        starts_g[i].append(seg_g0[s])
+        tok_pos[i] += nt
+    seg_g1 = np.empty_like(seg_g0)
+    for s in range(len(seg_g0)):
+        last = s + 1 == len(seg_g0) or p1.owner[s + 1] != p1.owner[s]
+        seg_g1[s] = offs[p1.owner[s] + 1] if last else seg_g0[s + 1]
+    st["dp_prices_s"] = round(time.time() - t, 2)
+    seg_first = np.concatenate([[0], np.cumsum([len(c) - 1 for c in cuts1])])[:-1]
+    if pr is not None:
+        mkp_all = _rec_mkp(prec1, P)
+        mkp1 = np.split(mkp_all, np.cumsum([len(m) for m in mk1])[:-1]) if len(mk1) else []
+    else:
+        mkp1 = [np.zeros(0, np.int64)] * n_in
+    # ---- DP
+    t = time.time()
+    cp, ecost = plan(G.astype(np.int32), np.ascontiguousarray(copies1, dtype=np.int64), prices, LAM, OPEN)
+    isnew = cp[:, 3] == 1
+    new, ncost = cp[isnew, :3], ecost[isnew]
+    cs = np.concatenate([[0.0], np.cumsum(prices)])
+    gain = cs[new[:, 0] + new[:, 2]] - cs[new[:, 0]] - ncost
+    st.update(dp_s=round(time.time() - t, 2), dp_new_copies=int(len(new)), dp_new_tokens=int(new[:, 2].sum()), dp_est_gain_bits=float(gain.sum()))
+    if not len(new):
+        st.update(dp_skipped="no copies")
+        return fallback
+    # ---- select pass-1 segments by estimated gain per event, within the pass-2 budget
+    t = time.time()
+    sidx = np.searchsorted(seg_g0, new[:, 0], side="right") - 1
+    seg_gain = np.bincount(sidx, weights=gain, minlength=len(seg_g0))
+    nev = np.array([len(e) for e in p1.segs], dtype=np.int64)
+    budget = FRAC * nev.sum()
+    order = np.argsort(-seg_gain / np.maximum(nev, 1), kind="stable")
+    pick = np.zeros(len(seg_g0), dtype=bool)
+    used = 0
+    for s in order:
+        if seg_gain[s] < MIN_GAIN:
+            break
+        if used + nev[s] > budget:
+            continue
+        pick[s] = True; used += nev[s]
+
+    def build(sel):
+        sel_g = np.zeros(len(G) + 1, dtype=np.int8)
+        np.add.at(sel_g, seg_g0[sel], 1); np.add.at(sel_g, seg_g1[sel], -1)
+        sel_g = np.cumsum(sel_g[:-1]) > 0
+        add = _clip(new[sel[sidx]], sel_g, keep1, seg_g0)
+        allc = np.concatenate([copies1, add]) if len(add) else copies1
+        allc = allc[np.argsort(allc[:, 0], kind="stable")]
+        keep = keep1 & A_keep(add, len(G))
+        T = np.unique(np.asarray(p1.owner)[sel]) if sel.any() else np.zeros(0, np.int64)
+        evs, emk, mkps, cuts = list(res1), list(mk1), list(mkp1), list(cuts1)
+        tev, tmk, tmkp, tcut = _events(G, offs, keep, pr, starts_g, P, T)
+        for q, k in enumerate(T.tolist()):
+            evs[k], emk[k], mkps[k] = tev[q], tmk[q], tmkp[q]
+            cuts[k] = _cap_cuts(coder, len(tev[q]), tmk[q], np.unique(tcut[q]))
+        p = Pass(keep, evs, emk, cuts, None, None)
+        # pass-1 segment of each pass-2 segment (by its first event's G position); untouched inputs keep pass 1's
+        src = []
+        touched = np.zeros(n_in, dtype=bool); touched[T] = True
+        for i in range(n_in):
+            if not touched[i]:
+                src.append(seg_first[i] + np.arange(len(cuts1[i]) - 1)); continue
+            e = evs[i]
+            w = 1 + (e >= P.BASE).astype(np.int64) if pr is not None else np.ones(len(e), np.int64)
+            tstart = np.concatenate([[0], np.cumsum(w)])
+            gp = offs[i] + np.flatnonzero(keep[offs[i]:offs[i + 1]])
+            src.append(np.searchsorted(seg_g0, gp[tstart[np.asarray(cuts[i][:-1], dtype=np.int64)]], side="right") - 1)
+        p.src = np.concatenate(src).astype(np.int64) if src else np.zeros(0, np.int64)
+        p.copies, p.add, p.mkp = allc, add, (np.concatenate(mkps) if pr is not None and mkps else None)
+        p.touched = touched
+        return p
+
+    def lookup(p, cache):
+        """pieces of p's segments from pass 1 or the cache (None where they must be scored)."""
+        out = []
+        for k, (e, m, s, i) in enumerate(zip(p.segs, p.segm, p.src, p.owner)):
+            pc = None
+            if not p.touched[i]:
+                pc = pieces1[s]
+            elif _key_eq(e, p1.segs[s]) and _key_eq(m, p1.segm[s]):
+                pc = pieces1[s]
+            else:
+                pc = cache.get((e.tobytes(), m.tobytes()))
+            out.append(pc)
+        return out
+
+    def complete(p, cache):
+        pcs = lookup(p, cache)
+        miss = [k for k, pc in enumerate(pcs) if pc is None]
+        sc, _, g = _score(coder, [p.segs[k] for k in miss], [p.segm[k] for k in miss])
+        for k, pc in zip(miss, sc):
+            pcs[k] = pc; cache[(p.segs[k].tobytes(), p.segm[k].tobytes())] = pc
+        return pcs, len(miss), int(sum(len(p.segs[k]) for k in miss)), g
+
+    def vocab_bad(p):
+        bad = np.zeros(len(seg_g0), dtype=bool)
+        if present is None:
+            return bad
+        for e, s, i in zip(p.segs, p.src, p.owner):
+            if p.touched[i] and len(e) and ((e >= len(present)).any() or not present[np.minimum(e, len(present) - 1)].all()):
+                bad[s] = True
+        return bad
+
+    cache = {}
+    sel = pick.copy()
+    for it in range(4):  # a selected segment whose events leave the vocabulary record goes back to pass 1
+        p2 = build(sel)
+        bad = vocab_bad(p2)
+        if not bad.any():
+            break
+        sel &= ~bad
+        st["dp_vocab_reverts"] = st.get("dp_vocab_reverts", 0) + int(bad.sum())
+    if bad.any():
+        st.update(dp_skipped="vocabulary")
+        return fallback
+    st["dp_select_s"] = round(time.time() - t, 2)
+    t = time.time()
+    pcs2, nmiss, nmiss_ev, gpu2 = complete(p2, cache)
+    st.update(dp_pass2_s=round(time.time() - t, 2), dp_pass2_gpu_s=round(gpu2, 2), dp_selected=int(sel.sum()),
+              dp_rescored_segments=nmiss, dp_rescored_events=nmiss_ev, dp_rescore_frac=round(nmiss_ev / max(1, nev.sum()), 4))
+    # ---- keep a selected segment only if its real bytes (plus its copy-list estimate) went down
+    t = time.time()
+    b2 = np.zeros(len(seg_g0), dtype=np.int64); e2 = np.zeros(len(seg_g0), dtype=np.int64)
+    np.add.at(b2, p2.src, [len(x) for x in pcs2]); np.add.at(e2, p2.src, [len(x) for x in p2.segs])
+    b1 = np.array([len(x) for x in pieces1], dtype=np.int64)
+    nadd = np.bincount(np.searchsorted(seg_g0, p2.add[:, 0], side="right") - 1, minlength=len(seg_g0)) if len(p2.add) else np.zeros(len(seg_g0), np.int64)
+    delta = (b2 - b1) + CB * nadd - SPEED * (nev - e2)
+    acc = sel & (delta < 0)
+    st.update(dp_accepted=int(acc.sum()), dp_est_saved_bytes=float(-delta[acc].sum()))
+    p3 = build(acc) if (acc != sel).any() else p2
+    if p3 is not p2 and vocab_bad(p3).any():
+        st.update(dp_skipped="vocabulary (final)")
+        return fallback
+    pcs3, nmiss3, nmiss_ev3, gpu3 = complete(p3, cache) if p3 is not p2 else (pcs2, 0, 0, 0.0)
+    st.update(dp_pass3_s=round(time.time() - t, 2), dp_pass3_gpu_s=round(gpu3, 2), dp_pass3_events=nmiss_ev3)
+    # ---- the exact comparison: copy list, pair record and bodies
+    evs3 = p3.evs
+    bodies3 = bodies_of(_heads(coder, evs3, flags), pcs3, p3.owner)
+    prec3 = prec1
+    if pr is not None:
+        mode, seg, rule = prec1[0], P.SEGS[prec1[1]], P.RULES[prec1[2]]
+        prec3 = P.encode_record(mode, seg, rule, pr, p3.mkp)
+    cb3 = encode_cols(p3.copies)
+
+    def size(cb, prec, bodies):
+        hdr = len(_varint(len(cb))) + len(cb) + (len(_varint(len(prec))) + len(prec) if pr is not None else 0)
+        return hdr + sum(len(_varint(n)) + len(_varint(len(b) - 12)) + len(b) - 12 for n, b in zip(np.diff(offs).tolist(), bodies))
+
+    if cb1 is None:
+        cb1 = encode_cols(copies1)
+    s1, s3 = size(cb1, prec1, fallback["bodies"]), size(cb3, prec3, bodies3)
+    st.update(dp_bytes_saved=int(s1 - s3), dp_events_removed=int(sum(map(len, res1)) - sum(map(len, evs3))),
+              dp_final_copies=int(len(p3.copies)), dp_cmp_s=round(time.time() - t, 2), dp_total_s=round(time.time() - t_all, 2),
+              dp_zip_gpu_s=round(gpu1 + gpu2 + gpu3, 2))
+    coder.stats["zip_gpu_s"] = gpu1 + gpu2 + gpu3
+    if s3 >= s1:
+        st["dp_fallback"] = True
+        return fallback
+    st["dp_fallback"] = False
+    return dict(bodies=bodies3, changed=True, copies=p3.copies, keep=p3.keep, mk=p3.mk, prec=prec3, cb=cb3, events=int(sum(map(len, evs3))), parse=p3)

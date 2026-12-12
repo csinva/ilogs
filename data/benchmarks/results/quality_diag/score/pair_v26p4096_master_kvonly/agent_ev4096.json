@@ -1,0 +1,77 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged",
+ "name": "pair_v26p4096_master_kvonly",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8",
+ "master": {
+  "path": "/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/lora_last.pt",
+  "trunk_tensors": 113,
+  "rest": [
+   [
+    1,
+    1024
+   ],
+   [
+    4096,
+    1024
+   ],
+   [
+    4096,
+    1024
+   ]
+  ],
+  "pair_rows_loaded": [
+   "marker",
+   "pair_in",
+   "pair_out"
+  ]
+ },
+ "windows": [
+  64,
+  128,
+  64,
+  1024,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  2048,
+  64,
+  128,
+  64
+ ],
+ "segments": 268,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 3153904.7,
+ "bpb": 0.479161,
+ "by_position": {
+  "0-64": {
+   "events": 17126,
+   "bits_per_event": 5.84035
+  },
+  "64-256": {
+   "events": 51376,
+   "bits_per_event": 3.53916
+  },
+  "256-1024": {
+   "events": 205500,
+   "bits_per_event": 3.01906
+  },
+  "1024-2048": {
+   "events": 274009,
+   "bits_per_event": 2.75411
+  },
+  "2048-4096": {
+   "events": 546263,
+   "bits_per_event": 2.74041
+  }
+ },
+ "seconds": 55
+}

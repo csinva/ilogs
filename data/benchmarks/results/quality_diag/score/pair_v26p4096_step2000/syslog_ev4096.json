@@ -1,0 +1,55 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged_step2000",
+ "name": "pair_v26p4096_step2000",
+ "set": "syslog",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  64,
+  128,
+  64,
+  1024,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  2048,
+  64,
+  128,
+  64
+ ],
+ "segments": 311,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1265567,
+ "bits": 2630005.1,
+ "bpb": 0.482609,
+ "by_position": {
+  "0-64": {
+   "events": 19808,
+   "bits_per_event": 6.04909
+  },
+  "64-256": {
+   "events": 59464,
+   "bits_per_event": 3.12107
+  },
+  "256-1024": {
+   "events": 237802,
+   "bits_per_event": 2.1136
+  },
+  "1024-2048": {
+   "events": 316760,
+   "bits_per_event": 1.94429
+  },
+  "2048-4096": {
+   "events": 631733,
+   "bits_per_event": 1.90919
+  }
+ },
+ "seconds": 47
+}
