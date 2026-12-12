@@ -233,11 +233,11 @@ FIG2 = """<div class="coding-flow">
   </section>
 </div>"""
 
-GROUPS = (  # the ablation figure: report 01 Sec. 3's kinds of change, in three groups (segment length: the position along each curve)
-    ("model", "Smaller model", "without our smaller model (stock Qwen3-0.6B-Base)", ("model",), "#d9480f", "sec-3-1"),
-    ("engine", "Compression engine", "without our compression engine (copies, side streams, drafts, CPU pipeline)",
+GROUPS = (  # the ablation figure: each group reverted to ilogs-v0.5's version (report 01 Sec. 3's kinds; segment length: the position along each curve)
+    ("model", "No custom language model", "with the base Qwen3-0.6B-Base (28 layers, not fine-tuned) in place of our model", ("model",), "#d9480f", "sec-3-1"),
+    ("engine", "No custom compression engine", "without our compression engine (no copies, side streams, drafts or CPU pipeline)",
      ("archive format", "speculation", "CPU"), "#7048e8", "sec-3-2"),
-    ("kernels", "Kernel work", "without our kernel work (GPU kernels, integer arithmetic)", ("engine kernels",), "#0c8599", "sec-3-3"))
+    ("kernels", "No custom kernels", "with vLLM and floating point in place of our GPU kernels", ("engine kernels",), "#0c8599", "sec-3-3"))
 
 
 def ablation_chart(overview):
@@ -256,7 +256,7 @@ def ablation_chart(overview):
     blue = bench.ILOGS_BLUE
     pts, factors = [], {}
     for p in ours:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6,
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6, noleader=True,
                         tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
@@ -264,11 +264,11 @@ def ablation_chart(overview):
         for p in ours:
             r, z, u = p["y"] / math.exp(lr), p["zip"] * math.exp(-lz), p["unzip"] * math.exp(-lu)
             pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=True, gwidth=1.6, mr=5, marker="circle",
-                            tbold=False, key=key, group=(key,), glabel=f"{name} removed", parts=None,
+                            tbold=False, key=key, group=(key,), glabel=name, parts=None, lpos="right", gany=True,
                             tip=f'Estimate, {what}, {p["src"][1].split()[-1]} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in v05:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three removed, measured)", marker="circle", mr=5))
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5))
     pts = [{k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # no dotted joins between curves (Fig. 1's)
     chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")

@@ -5,7 +5,7 @@ Source text of the blog post (reports/00_blog_post.html). Edit freely, then rebu
 Syntax, on top of ordinary markdown (raw HTML is allowed too):
   # Title                        the first line; the byline goes under it
   text before the first "##"     the abstract box: first paragraph = summary box, then bullets, Fig. 1
-  ## Heading {#id}               section with a link target; "## Conclusion {#conclusion}" is unnumbered
+  ## Heading {#id}               section with a link target, e.g. "## 4. Conclusion {#sec-4}"
   {{name}}  {{name:.1f}}         a number from the benchmark data (Python format spec after ":"), e.g.
                                  {{ratio:.1f}}; any Python expression over these names also works
   ::: details Summary            a collapsed section, closed by ":::"  (::: details.fail for "tried & left out")
@@ -153,16 +153,18 @@ Both paths use the same fixed language model. The diagram shows the basic loop b
 Our first version, ilogs-v0.5, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs-v1 one measured
 step at a time, keeping a change only when it made zip or unzip faster for a similar ratio. The changes fall into three
 groups: a smaller model ([Sec. 3.1](#sec-3-1)), a compression engine ([Sec. 3.2](#sec-3-2)) and kernel work
-([Sec. 3.3](#sec-3-3)). [Fig. 3](#fig-ablate) shows ilogs-v1 with each group taken out. Without the smaller model, unzip
-is {{model_unzip:.0f}}× slower and zip {{model_zip:.1f}}× slower, for a ratio {{100/(1+model_ratio/100)-100:.0f}}% higher.
-Without the compression engine, unzip is {{engine_unzip:.1f}}× slower and the ratio {{100-100/(1+engine_ratio/100):.0f}}%
-lower: copies and side streams buy back the ratio the smaller model gives up. Without the kernel work, unzip is
-{{kernels_unzip:.1f}}× slower at the same ratio. With all three out, the estimate comes within about 10% in time and 4% in ratio of ilogs-v0.5,
-which we measured, a check on the accounting.
+([Sec. 3.3](#sec-3-3)). [Fig. 3](#fig-ablate) reverts one group at a time to what ilogs-v0.5 used. With the base
+Qwen3-0.6B-Base in place of our model, unzip is {{model_unzip:.0f}}× slower and zip {{model_zip:.1f}}× slower. The ratio
+rises by {{100/(1+model_ratio/100)-100:.0f}}%: our model has half the layers and mostly looks back only a short window,
+which costs ratio, and fine-tuning on logs wins back only part of it. Without the compression engine, unzip is
+{{engine_unzip:.1f}}× slower and the ratio {{100-100/(1+engine_ratio/100):.0f}}% lower: copies and side streams buy back
+the ratio our model gives up. With vLLM in place of our kernels, unzip is {{kernels_unzip:.1f}}× slower at the same ratio.
+With all three reverted, the estimate comes within about 10% in time and 4% in ratio of ilogs-v0.5, which we measured,
+a check on the accounting.
 
 ::: figure fig-ablate ablate
-**Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1 and for ilogs-v1 with one
-group of changes removed.
+**Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1, and for ilogs-v1 with one
+group of changes reverted to what ilogs-v0.5 used.
 
 Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
 raise the ratio and cost time. Dashed lines are estimates, not measurements: each multiplies the
@@ -281,7 +283,7 @@ Integer arithmetic keeps the boundaries fixed.
 - **A two-level output head.** It cost 2.1% of bits and did not transfer across kinds of text.
 :::
 
-## Conclusion {#conclusion}
+## 4. Conclusion {#sec-4}
 
 Language models compress agent logs far better than classical tools, but until now a round trip through one took days
 per GB. By co-designing the model and the engine (a small fixed model, copies for long repeats, drafts for short ones

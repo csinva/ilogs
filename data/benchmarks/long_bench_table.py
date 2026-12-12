@@ -542,6 +542,8 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if not gpu_only:  # Fig. 1: no legend; each series is labelled in the panel, in its colour, and the label highlights it on hover
             if kind == "classical":  # Fig. 1: classical compressors in light gray, under one bold "Classical compressors" note
                 pt.update(color=CLASSIC_GRAY, note="classical")
+                if label == "brotli -q11":  # below its dot: the note's dotted line leaves it up and to the right
+                    pt["lpos"] = "below"
             elif kind in ("gptzip", "tufazip"):  # Fig. 1: other neural-network compressors in dark gray, under one bold note
                 pt.update(color=NEURAL_GRAY, note="neural", key=kind)  # keyed by kind: gptzip and tufazip share the gray
                 if "gcolor" in pt:
@@ -557,7 +559,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues
                 pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85), marker="circle")
                 if kind != "gpu":  # ilogs-v1 (ours) stands out: larger circles, a thicker line, a bold label
-                    pt.update(marker="circle", mr=6.5, tbold=True, gwidth=2.6)
+                    pt.update(marker="circle", mr=6.5, tbold=True, gwidth=2.6, noleader=True)
                 pt.update({k: ILOGS_BLUE[kind] for k in ("gcolor", "lcolor") if k in pt})
             if kind in FIG1_GLABEL and "group" in pt:
                 pt["glabel"] = FIG1_GLABEL[kind]

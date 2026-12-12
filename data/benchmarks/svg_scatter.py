@@ -208,12 +208,12 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         if not mem:
             continue
         cl = [[mem[0]]]
-        for i in mem[1:]:  # clusters: runs of members less than 70 px apart in x
-            (cl[-1].append(i) if xy[i][0] - xy[cl[-1][-1]][0] < 70 else cl.append([i]))
+        for i in mem[1:]:  # clusters: runs of members less than nt["gap"] px apart in x (default 130)
+            (cl[-1].append(i) if xy[i][0] - xy[cl[-1][-1]][0] < nt.get("gap", 130) else cl.append([i]))
         bb = lambda c: (min(xy[i][0] for i in c), min(xy[i][1] for i in c), max(xy[i][0] for i in c), max(xy[i][1] for i in c))  # noqa: E731
         main = max(cl, key=len)
         x0, y0, x1, y1 = bb(main)
-        w = 6.9 * len(nt["text"]) + 6
+        w = 6.1 * len(nt["text"]) + 6  # bold 11 px text (Lato), about 6.1 px a character
         lx = min(max((x0 + x1) / 2 - w / 2, L + 2), W - R - w - 2)
         ly = min(y1 + 30, H - B - 6) if nt.get("below") else max(y0 - 24, Tp + 12)  # below: under the cluster instead of above
         box = (lx - 2, ly - 12, lx + w + 2, ly + 4)
@@ -226,7 +226,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             if cx1 < box[0] + 20:  # a cluster left of the label sits next to it: no connector needed
                 continue
             tx, ty = cx0 - 10, (cy0 + cy1) / 2  # just left of the other cluster
-            sx, sy = min(max(tx, box[0]), box[2]), (box[1] + box[3]) / 2  # from the label's right end
+            near = max(main, key=lambda k: xy[k][0]) if cx0 > x1 else min(main, key=lambda k: xy[k][0])  # the main cluster's point nearest it
+            sx, sy = xy[near][0] + (8 if cx0 > x1 else -8), xy[near][1]  # from that point, straight to the other cluster
             note_svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{nt["color"]}" stroke-width="1" '
                             'stroke-dasharray="3 3" stroke-opacity="0.8"/>')
             leaders.append([(sx + (tx - sx) * t / 24, sy + (ty - sy) * t / 24) for t in range(25)])
@@ -268,6 +269,10 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
         if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first
             cands.insert(0, (x - w / 2, y - 11))
+        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first
+            cands.insert(0, (x - w / 2, y + 19))
+        if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
+            cands[:0] = [(x + 9, y + 4), (x + 9, y + 16), (x + 9, y - 9)]
         if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)
             nk, nt = pts[i]["lnear"]
             for j, q in enumerate(pts):
@@ -303,7 +308,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         rows = text[i].split("\n")
         ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10), ly + 2 + 13 * (len(rows) - 1))
         crowded = any(math.hypot(x - u, y - v) < 14 for k, (u, v) in enumerate(xy) if k != i)  # say which dot a label belongs to
-        if math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6):
+        if not p.get("noleader") and (math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6)):  # noleader: no line to the dot
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
         lab = lab if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{lab}</tspan>'  # hl: the label acts as a legend entry (HOVER)
