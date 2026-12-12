@@ -669,6 +669,15 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.11-no-gains (ablation, not a release): v18.11 without the per-archive norm-gain tuning (no gains header, no
+    # tuning in zip), to show what the tuning buys in Fig. 2a.
+    "ilogs-gpu-v18.11-no-gains": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_B/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw2_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.11 (= candidate v18.11b; curves 2677831-33: 8K 10.6 min zip, 14.7 min unzip at 12.39; 4K 13.9 at 12.00; v18.11a was
     # 0.1 min slower at 8K for 0.01 less ratio) = v18.10 on kvw2_B: 5K-step heal of the per-KV-head split with v28q itself as packed teacher
     # (finetune 651ecf4); bits vs v28q +0.04 / +0.07% at 4K / 8K (the 2.5K v15c-teacher arms were ~0.36 pt worse)

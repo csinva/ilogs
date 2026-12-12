@@ -216,6 +216,8 @@ NEWGB += [("v1810sgb", "ilogs-gpu-v18.10-short-window-model", "v18.9 + gate_k 0.
 NEWGB += [("v1811asgb", "ilogs-gpu-v18.11a-short-window-model", "v18.10 on kvw2_A (5K heal, v28q teacher; short heads 117/181), 2K-8K", "#5f3dc4", ["ilogs-gpu-v18.11a-short-window-model"]),]
 NEWGB += [("v1811sgb", "ilogs-gpu-v18.11-short-window-model", "v18.10 on kvw2_B (5K heal of the 245 head split with v28q as teacher), 2K-8K", "#7048e8", ["ilogs-gpu-v18.11-short-window-model", "ilogs-gpu-v18.11b-short-window-model"]),
           ("v1811lgb", "ilogs-gpu-v18.11-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#7048e8", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v1811ngsgb", "ilogs-gpu-v18.11-no-gains", "ablation: v18.11 without the per-archive norm-gain tuning (bold line), 2K-8K", "#212529", ["ilogs-gpu-v18.11-no-gains"])]
+BOLD = {"v1811ngsgb"}  # drawn with a thick line in Fig. 2a
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
@@ -476,6 +478,8 @@ def figure(S, gpu_only=False):
         if (gpu_only or kind in FIG1_KINDS) and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
+            if kind in BOLD:
+                pt["gwidth"] = 3.5
         if not gpu_only and kind not in ("classical", "cpu", "gptzip", "tufazip") and ok:  # GPU dots: no labels, the legend names each colour
             pt["label"] = None
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths

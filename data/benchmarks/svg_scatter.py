@@ -90,7 +90,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None):
             if len(ix) > 1:
                 p0 = pts[ix[0]]
                 o.append(f'<polyline points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
-                         f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="1.5" stroke-opacity="0.7"'
+                         f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="{p0.get("gwidth", 1.5)}" stroke-opacity="{0.95 if p0.get("gwidth") else 0.7}"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
         # link: points sharing a `link` id (e.g. the short- and long-window models of one version) get a dotted line, in `lcolor`,
         # between consecutive points (by gord) that belong to different groups, i.e. from the end of one model's line to the next
