@@ -106,6 +106,8 @@ for mf, mn, thr, mask, kl, mk, g in arms:
         GA = dict(gains=dict(VGAINS or {}, sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", (VGAINS or {}).get("epochs", 1))), sample_texts=XTUNE))
     else:
         GA = dict(gains=dict(VGAINS, sample_texts=XTUNE)) if VGAINS and mask else {}  # /m0 arms: neither mask nor gains
+    if os.environ.get("GB_SCALES") and GA.get("gains"):  # gains+sc (ilogs/archive_scales.py): GB_SCALES=<scale lr>, e.g. 4e-3
+        GA = dict(GA, scales=dict(lr=float(os.environ["GB_SCALES"])))
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
@@ -113,8 +115,8 @@ for mf, mn, thr, mask, kl, mk, g in arms:
                                        "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs", "ngram_index", "slot_steps")}  # unzip side
     if st.get("events"):  # token pairs: the coder's counts are events; steady rate in original residual tokens (archive-wide tokens per event)
         ust["tokens_per_event"] = round(st["residual"] / st["events"], 5)
-    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
-              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
+    emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + ("/sc" if GA.get("scales") else "") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),
+              sha=hashlib.sha256(a).hexdigest()[:16], unzip_stats=ust, gains_info=st.get("gains_info"), scale_flags=st.get("scale_flags"), stats={k: (round(v, 2) if isinstance(v, float) else v) for k, v in st.items() if not isinstance(v, (dict, list))},
               per_input=dict(body=st.get("body_bytes"), inp=st.get("in_bytes")) if st.get("body_bytes") else None,
               **({"quarter": quarter(lambda xs: gb_archive.compress_archive(c, xs, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA),
                                      lambda a_: gb_archive.decompress_archive(c, a_))} if FIT else {})))
