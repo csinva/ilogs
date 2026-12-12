@@ -680,6 +680,19 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.1 (2026-12-12) = v19 + two general number transforms (default-off before; preprocessing agent, jobs 2678025/27, 64 MB, 16K):
+    # ncol (numeric-column side stream for high-precision floats, gb_numcol.py, triggers on >=256 such numbers) and dec10 (digit-only
+    # literals in the hex field stream stored base 10). Held-out syslog: ratio +0.6%, unzip -9.0%, events -14%; agent, PairLogs and
+    # enwik8 byte-identical or 124 B different, so its Fig. 2a point equals v19's. Exact round trips on all sets.
+    "ilogs-gpu-v19.1": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.13 = v18.12 on kvw16_B (curves 2677962-64: 4K 14.0 min unzip at 12.11, 8K 14.8 at 12.50, 16K 13.6 min zip / 15.0 unzip at 12.55)
     # = v18.12 on kvw16_B: kvw2_B healed 2.5K steps on 16K-event rows (v28q packed teacher; int 21918240);
     # bits vs kvw2_B: 4K -0.06%, 8K -0.09%, 16K -0.21%; 16K vs its own 8K -0.60%.
