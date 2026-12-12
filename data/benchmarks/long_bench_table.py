@@ -1321,18 +1321,15 @@ def fig_gains_ablation():
     if len(pts) < 4:
         return ""
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (1 GPU, estimated)",
-                      "compression ratio (higher is better)", tick, 0.2, xfmt=fmt, left=58) for k in ("zip", "unzip")]
+                      "ratio", tick, 0.2, W=330, H=230, xfmt=fmt, left=50) for k in ("zip", "unzip")]
     gain = {sg: v["v1811sgb"][0] / v["v1811ngsgb"][0] - 1 for sg, v in rows.items() if len(v) == 2}
     per = {sg: {p: v["v1811sgb"][3][p][0] / v["v1811ngsgb"][3][p][0] - 1 for p in ("enwik8", "pairlogs")} for sg, v in rows.items() if len(v) == 2}
     gs = ", ".join(f"{sg}K +{100 * g:.1f}% (enwik8 +{100 * per[sg]['enwik8']:.1f}%, PairLogs +{100 * per[sg]['pairlogs']:.1f}%)" for sg, g in sorted(gain.items()))
-    return ('<figure id=fig-2c><figcaption>Fig. 2c. What the per-archive tuning buys: <a href="#fig-2a">Fig. 2a</a> zoomed to v18.11 '
-            '(purple) and the same version with the per-archive norm-gain tuning switched off (ilogs-gpu-v18.11-no-gains, bold black line; '
-            'nothing else differs). One star per segment length (2K, 4K, 8K), enwik8 1/4 and PairLogs 3/4 as in Fig. 2a. Ratio gain from '
-            f'the tuning: {gs}.</figcaption>'
-            '<div class=sub>Same estimator and sets as Fig. 2a (jobs 2677831-33 tuned, 2677923-25 untuned; all round trips exact). The tuning '
-            '(81 norm-gain vectors, 47K values, one epoch on a 16 MB sample, about 2 min per GB on the H100) runs concurrently with the CPU '
-            'preprocessing, which takes about as long at 1 GB, so it adds almost nothing to the zip time; unzip only reads the 33-54 KB of '
-            'integer deltas from the header. Hover a star for both sets.</div><div class=two>' + "".join(panels) + "</div></figure>\n")
+    return ('<details class=more id=fig-2c-box><summary>Fig. 2c. v18.11 with and without per-archive tuning (dropped in v19)</summary>'
+            f'<figure id=fig-2c><figcaption>Fig. 2c. <a href="#fig-2a">Fig. 2a</a> zoomed to v18.11 (purple) and '
+            f'the same version without the per-archive tuning (black): {gs}. These ratios tune on the same small Table 1 files they compress, so '
+            'they overstate the tuning on PairLogs (out of sample about +0.3% there, +3% on enwik8; subset_tune test halves).</figcaption>'
+            '<div class=two>' + "".join(panels) + "</div></figure></details>\n")
 
 
 def fig_mac_gb():
