@@ -751,7 +751,9 @@ VERSIONS = {
     # version 6 records a tier's segment length): <= 1 MiB: 2K segments + full vocabulary (ratio +0.3%, the ratio-neutral pick);
     # <= 16 MiB: 4K segments (ratio -0.9%, the J pick; drop this tier for exact v19.9 ratio at 10 MB). Fresh-process A/B (job 2679126,
     # warm Triton cache, n=3/2, Fig. 2a weights): 1 MB end-to-end zip 9.6 -> 6.0 s, unzip 16.7 -> 8.8 s; 10 MB zip 14.9 -> 11.1 s,
-    # unzip 25.0 -> 17.7 s (data/benchmarks/small_tier_probe.py, small_tier_table.py). Inputs above 16 MiB code exactly as v19.9 (same bytes and
+    # unzip 25.0 -> 17.7 s (data/benchmarks/small_tier_probe.py, small_tier_table.py). Cold caches, exact 10^6 / 10^7-byte inputs
+    # (job 2679152, n=2, alternating arms): 1 MB J 85.7 -> 65.3 s; 10 MB J 98.4 -> 89.5 s, but the trims alone give 86.7 (the 4K
+    # tier's extra zip JIT, +3.2 s cold): recommended v19.10 keeps only the 1 MiB tier. Inputs above 16 MiB code exactly as v19.9 (same bytes and
     # code path), so the per-GB curve is v19.9's. Engine start-up trims on by default with it (same bytes): tokenizer + weights
     # sha in threads during the engine load (ILOGS_INIT_PAR), the transformers tokenizer rebuilt from its cached serialization
     # without importing transformers (ilogs/tok_light.py), captured row buckets reused in small archives (ILOGS_SMALL_REUSE).
