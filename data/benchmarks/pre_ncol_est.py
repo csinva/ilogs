@@ -31,7 +31,7 @@ def run(gset):
             arch = 8 * r["arch_bytes"]
     out = dict(set=gset, arch_bits=arch, events=tot_ev, steps=tot_steps, rows=[])
     for S in SIGS:
-        take = np.array([b"." in r[2] and gb_numcol._sig(r[2].decode()) >= S for r in sp], bool)
+        take = np.array([b"." in r[2] and len(r[2].split(b".")[1]) >= gb_numcol.MIN_FRAC and gb_numcol._sig(r[2].decode()) >= S for r in sp], bool)
         t0 = time.time(); o, raw = gb_numcol.extract(texts, min_sig=S); te = time.time() - t0
         if raw:
             t0 = time.time(); ok = gb_numcol.restore(o, raw) == texts; tr = time.time() - t0
