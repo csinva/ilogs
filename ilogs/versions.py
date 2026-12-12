@@ -747,6 +747,24 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.10 candidate (2026-12-12, small-input agent) = v19.9 + size tiers for small inputs (gb_archive size_tiers; archive
+    # version 6 records a tier's segment length): <= 1 MiB: 2K segments + full vocabulary (ratio +0.3%, the ratio-neutral pick);
+    # <= 16 MiB: 4K segments (ratio -0.9%, the J pick; drop this tier for exact v19.9 ratio at 10 MB). Fresh-process A/B (job 2679126,
+    # warm Triton cache, n=3/2, Fig. 2a weights): 1 MB end-to-end zip 9.6 -> 6.0 s, unzip 16.7 -> 8.8 s; 10 MB zip 14.9 -> 11.1 s,
+    # unzip 25.0 -> 17.7 s (data/benchmarks/small_tier_probe.py, small_tier_table.py). Inputs above 16 MiB code exactly as v19.9 (same bytes and
+    # code path), so the per-GB curve is v19.9's. Engine start-up trims on by default with it (same bytes): tokenizer + weights
+    # sha in threads during the engine load (ILOGS_INIT_PAR), the transformers tokenizer rebuilt from its cached serialization
+    # without importing transformers (ilogs/tok_light.py), captured row buckets reused in small archives (ILOGS_SMALL_REUSE).
+    "ilogs-gpu-v19.10-cand": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
+                                       size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)), (16 << 20, dict(segment=4096))]),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     "ilogs-gpu-v19.9-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
                           coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",

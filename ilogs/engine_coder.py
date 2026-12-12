@@ -101,6 +101,9 @@ ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 # order, so a group's calls stay full; slots are the segments' places in their group (packing probe 2026-12-12)
 ZIP_SORT = os.environ.get("ILOGS_ZIP_SORT", "0") == "1"
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
+SMALL_REUSE = os.environ.get("ILOGS_SMALL_REUSE", "1") == "1"  # small archives (small_max_tokens): reuse captured larger row buckets
+INIT_PAR = os.environ.get("ILOGS_INIT_PAR", "1") == "1"  # EngineCoder init: tokenizer and weights sha in threads (same coder)
+POOL_RENEW = os.environ.get("ILOGS_POOL_RENEW", "1") == "1"  # _gpool: a fresh graph pool per decode (several archives per process)
 BUCKET_STEP = int(os.environ.get("ILOGS_BUCKET_STEP", "256"))  # unzip row buckets above N: multiples of N, not powers of 2 (0 = off; fewer idle rows when slots empty)
 STEP_LOG = os.environ.get("ILOGS_STEP_LOG")  # set (a dir): per-chunk unzip trace (live slots, rows, accepted, time; one sync per chunk)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
@@ -150,8 +153,7 @@ def _clook(S, OUTT, OUTS, TOK, OFF, N, ORD, KEY, DTOK, DSC, NORD: tl.constexpr, 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, head_windows=None, cdf_tile=False, **unused):
-        from transformers import AutoTokenizer
+                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, head_windows=None, cdf_tile=False, small_rows=0, small_max_tokens=4_000_000, **unused):
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
         self.segment, self.prime, self.spec, self.n3, self.n3_k, self.n3_stats = segment, 0, int(spec), n3, n3_k, None
@@ -163,22 +165,48 @@ class EngineCoder(vc.VllmCoder):
         if self.spec + 1 > QPT:
             raise ValueError(f"spec must be at most {QPT - 1} (one attention tile per segment and step)")
         self.budget = None
+        self.small_rows = int(os.environ.get("ILOGS_SMALL_ROWS", small_rows) or 0)
+        self.small_max_tokens = int(os.environ.get("ILOGS_SMALL_MAX_TOK", small_max_tokens) or 0)
         vc._OPT.clear(); vc._OPT.update(zn2_zip=True, zn2_unzip=True, fused_cdf=True, gpu_range=True, sparse_mask=True)
-        self.tok = AutoTokenizer.from_pretrained(model)
-        self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
-        # vocab: BPE cut to its first `vocab` tokens and logits over those only (ilogs/vocab.py); the start input stays
+        # INIT_PAR (exact: the same tokenizer and fingerprint): the tokenizer (with the transformers import, ~1.8 s cold) and the
+        # weights' sha (portable fingerprint, ~0.4 s) load in threads while this thread builds the engine (CUDA context, weights)
+        _tm = {}
+        def _load_tok():
+            t_ = time.time()
+            from . import tok_light  # the transformers tokenizer, rebuilt without importing transformers once cached (same object state)
+            tok = tok_light.load(model, _tm)
+            if vocab:  # vocab: BPE cut to its first `vocab` tokens and logits over those only (ilogs/vocab.py); the start input stays
+                from .vocab import tokenizer
+                tok = tokenizer(model, int(vocab))
+            fast = getattr(tok, "_tokenizer", None)
+            if fast is not None and fast.normalizer is not None and os.environ.get("ILOGS_TOK_NORM", "0") != "1":
+                # v17: no NFC normalizer: byte-level BPE then round-trips any text (NFD text such as "Ko\u0308nig" used to fail
+                # with "text does not survive tokenization"); text already in NFC tokenizes to the same ids, so old files keep their bytes
+                fast.normalizer = None
+            if fast is not None and os.environ.get("ILOGS_TOK_PREWARM", "1") == "1" and os.environ.get("ILOGS_TOK_NATIVE", "1") == "1":
+                from . import tok_native  # native zip tokenizer tables load in a thread while the model loads (same ids)
+                tok_native.prewarm(tok)
+            _tm["tok_s"] = time.time() - t_
+            return tok
+
+        def _sha():
+            t_ = time.time()
+            import hashlib as _hl
+            with open(int_model, "rb") as f:
+                h = _hl.file_digest(f, "sha256").hexdigest()[:16]
+            _tm["sha_s"] = time.time() - t_
+            return h
         self.vocab = int(vocab) if vocab else None
-        if self.vocab:
-            from .vocab import tokenizer
-            self.tok = tokenizer(model, self.vocab)
-        fast = getattr(self.tok, "_tokenizer", None)
-        if fast is not None and fast.normalizer is not None and os.environ.get("ILOGS_TOK_NORM", "0") != "1":
-            # v17: no NFC normalizer: byte-level BPE then round-trips any text (NFD text such as "Ko\u0308nig" used to fail
-            # with "text does not survive tokenization"); text already in NFC tokenizes to the same ids, so old files keep their bytes
-            fast.normalizer = None
-        if fast is not None and os.environ.get("ILOGS_TOK_PREWARM", "1") == "1" and os.environ.get("ILOGS_TOK_NATIVE", "1") == "1":
-            from . import tok_native  # native zip tokenizer tables load in a thread while the model loads (same ids)
-            tok_native.prewarm(self.tok)
+        _tok_f = _sha_f = None
+        if INIT_PAR:
+            from concurrent.futures import ThreadPoolExecutor
+            _ex = ThreadPoolExecutor(2)
+            _tok_f = _ex.submit(_load_tok)
+            _sha_f = _ex.submit(_sha) if int_model and portable else None
+            _ex.shutdown(wait=False)
+        else:
+            self.tok = _load_tok()
+            self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
         if os.environ.get("ILOGS_HEAD_WINDOWS"):  # probe: "layer,kv_head,window,sinks;..." over the version's head_windows
             head_windows = [[int(v) for v in e.split(",")] for e in os.environ["ILOGS_HEAD_WINDOWS"].split(";") if e]
         self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions
@@ -265,14 +293,19 @@ class EngineCoder(vc.VllmCoder):
                 hfn = lambda h, g_=gam, e_=eps: torch.nn.functional.rms_norm(h.float(), (h.shape[-1],), g_, e_)  # noqa: E731
             self.head = EngineHead(draft_head, emb, self.slots + 1)
             self.head.hfn = hfn
+        if _tok_f is not None:
+            t_ = time.time()
+            self.tok = _tok_f.result()
+            self.start = self.tok.convert_tokens_to_ids("<|endoftext|>")
+            _tm["tok_wait_s"] = time.time() - t_
         self.config = dict(model=os.path.basename(os.path.normpath(model)), engine=ENGINE, gpu=torch.cuda.get_device_name(0),
                            segment=segment, start=self.start)
         if int_model:
             self.config["int"] = ("v3:" if self.eng.__class__.__name__ == "IntV3Engine" else "v2:") + os.path.basename(os.path.dirname(os.path.abspath(int_model)))
             if portable:  # v13: integer files decode on any device, so the fingerprint names the weights, not the GPU / engine
-                import hashlib as _hl
-                with open(int_model, "rb") as f:
-                    self.config["int_sha"] = _hl.file_digest(f, "sha256").hexdigest()[:16]
+                t_ = time.time()
+                self.config["int_sha"] = _sha_f.result() if _sha_f is not None else _sha()
+                _tm["sha_wait_s"] = time.time() - t_
                 del self.config["gpu"], self.config["engine"]
         elif kv != "bf16":
             self.config["kv"] = kv
@@ -312,6 +345,7 @@ class EngineCoder(vc.VllmCoder):
         self.fp = hashlib.sha256(repr(sorted(self.config.items())).encode()).digest()[:8]
         self._graphs = {}
         self.stats = {}
+        self.init_times = {k: round(v, 3) for k, v in _tm.items()}
 
     # ------------------------------------------------------------ zip
     def compress_many(self, texts):
@@ -674,6 +708,12 @@ class EngineCoder(vc.VllmCoder):
         else:
             dr = None if self.head and not HYBRID else gpu_draft.GpuDrafter(g, self.spec, vc._NgramDrafter.ORDERS, self.start, tbits=int(os.environ.get("ILOGS_DRAFT_TBITS", 20)))
         counts = [n for _, _, (n, _, _), *_ in jobs]
+        # small_rows (decoder side, same bytes): archives of at most small_max_tokens coded positions never fill the GPU, so their
+        # steps verify up to small_rows rows (every live slot's drafts) instead of the gate's (1 + gate_k) R; 0 = off
+        self._small = self.small_rows if self.small_rows and self.gate_k and sum(counts) <= self.small_max_tokens else 0
+        # SMALL_REUSE (same bytes): in such an archive a step whose live slots fit an already captured row bucket replays that graph
+        # (more padding rows, which cost little at small R) instead of capturing a smaller bucket (~0.1-0.3 s each)
+        reuse = SMALL_REUSE and bool(self.gate_k) and sum(counts) <= self.small_max_tokens
         cpu, off_np, n_host, pend, pulled, host_s = None, None, None, None, 0, 0.0
         self._ct = None
         if self.gate_k and self.cpu_draft:  # CPU drafter (ilogs-finetune specx): workers build context-hash -> chain tables
@@ -742,6 +782,9 @@ class EngineCoder(vc.VllmCoder):
                     st["drain_on"].fill_(1)
                 drain_tok0 = int(g.n.sum()); cap0 = cap_s  # tokens decoded and capture time before the drain: the steady phase
             R = self._bucket(len(act), cap)
+            if reuse:
+                have = [k[1] for k in self._graphs if k[0] == "gate" and k[2] == self._small and k[1] >= R]
+                R = min(have) if have else R
             rows = act + [S] * (R - len(act))
             D = ad.pick(R) if ad else self.spec
             fresh = ("spec", R, D) not in self._graphs
@@ -886,7 +929,7 @@ class EngineCoder(vc.VllmCoder):
                           steady_s=round(t_drain - t0 - cap0, 3) if t_drain and drain_step else 0.0,
                           steady_tokens=drain_tok0 if t_drain else tot, tokens_total=tot, capture_s=round(cap_s, 2), cap_slots=cap,
                           n_jobs=len(order))
-        self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
+        self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec, small_rows=self._small,
                           accepted_per_step=round(cn[0] / max(cn[1], 1), 4), slot_steps=cn[1], head=self.head is not None,
                           spec_adapt=ad.summary() if ad else None, unzip_pipe=pipe)
         if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: add the decoded events and write the sampled steps (ilogs/sel_log.py)
@@ -960,7 +1003,7 @@ class EngineCoder(vc.VllmCoder):
         prefix: ragged tiles of 1 + d_r rows). P(accept) is measured in the graph per (matched n-gram order, depth):
         conditional rates (accepted + 1) / (reached + 2), multiplied along the chain. Drafts decide only how many tokens a
         step may take, never the decoded bytes, so the choice need not be deterministic."""
-        key = ("gate", R)
+        key = ("gate", R, getattr(self, "_small", 0))
         if key in self._graphs:
             return self._graphs[key]
         assert self.head is None and dr is not None, "ILOGS_GATE_K: n-gram drafter only"
@@ -969,7 +1012,10 @@ class EngineCoder(vc.VllmCoder):
         # K < R with splice markers: a marker slot whose forced marker row does not fit in the top K (more markers than K in one
         # step) is deferred (not ok this step: no advance, retried next step), so any K >= 1 is exact. Before 2026-12-11: K >= R.
         K = min(max(int(round(self.gate_k * R)), 1), R * Dm)
-        if DRAIN_ROWS > R:  # ILOGS_DRAIN_ROWS: few live slots (the drain) get more draft rows, up to DRAIN_ROWS rows per step
+        sr = getattr(self, "_small", 0)
+        if sr > R:  # small archive (small_rows, set per decode in _decode_spec): every live slot may take drafts, up to sr rows per step
+            K = max(K, min(R * Dm, sr - R))
+        elif DRAIN_ROWS > R:  # ILOGS_DRAIN_ROWS: few live slots (the drain) get more draft rows, up to DRAIN_ROWS rows per step
             K = max(K, min(R * Dm, DRAIN_ROWS - R))
         Rt = R + K
         full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
@@ -1211,7 +1257,9 @@ class EngineCoder(vc.VllmCoder):
         counts reuse the same intermediate buffers (they never run concurrently); ILOGS_GPOOL=0: a private pool each."""
         if os.environ.get("ILOGS_GPOOL", "1") != "1":
             return None
-        if getattr(self, "_pool", None) is None:
+        if getattr(self, "_pool", None) is None or (not self._graphs and POOL_RENEW):
+            # POOL_RENEW: a new pool once every graph of the last decode is gone (_graphs.clear()); capturing into the freed pool
+            # of the previous archive hit a CUDACachingAllocator assert on a process's second unzip (job 2678796)
             self._pool = torch.cuda.graph_pool_handle()
         return self._pool
 

@@ -268,7 +268,57 @@ if os.environ.get("ILOGS_FIELDS_SCAN", "nb") == "nb":  # [prep speed] load the n
     _fs.warm()
 
 
-def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
+TIER_VERSION = 6  # a compact archive (gb_compact, version byte 5) zipped at another segment length: varint segment after the flags
+
+
+def _tier_pick(texts, size_tiers):
+    """the overrides of the first tier (max input bytes, dict) that holds the archive's input bytes, else None"""
+    nb = sum(len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts)
+    for mx, ov in sorted(size_tiers, key=lambda x: x[0]):
+        if nb <= mx:
+            return dict(ov)
+    return None
+
+
+_POS = ("m_far", "m_near", "select_thr", "vmask", "keep_len", "marker")  # _compress_archive's positional options, in order
+
+
+def compress_archive(coder, texts, *args, size_tiers=None, **kw):
+    """size_tiers (archive option, small inputs; None = off): [(max input bytes, overrides), ..] sorted by size; the first tier
+    that holds the inputs' total bytes replaces compress_archive options (pairs, fields, vfull_max_tokens, m_far, ...) and may set
+    "segment" (coder segment length, at most the coder's own: the KV cache is sized for it). Archives above every tier are
+    exactly as without size_tiers. Options the format already records (pairs, fields, vocabulary flags) need nothing more;
+    another segment needs the compact layout and is written as archive version 6 = version 5 with varint segment after the
+    flags byte, which decompress_archive reads (only the derived per-segment cuts and the zip-side dedup parse use it)."""
+    if len(args) > len(_POS):
+        raise TypeError("compress_archive: too many positional arguments")
+    kw.update(zip(_POS, args))
+    ov = _tier_pick(texts, size_tiers) if size_tiers and kw.get("prepped") is None and not kw.get("prep_only") else None
+    if not ov:
+        return _compress_archive(coder, texts, **kw)
+    seg = int(ov.pop("segment", coder.segment))
+    ov.pop("decode", None)  # decoder-side settings of the tier (not part of the bytes)
+    kw.update(ov)
+    if seg == coder.segment:
+        return _compress_archive(coder, texts, **kw)
+    if seg > coder.segment or seg < 16:
+        raise ValueError(f"tier segment {seg} outside 16 .. {coder.segment}")
+    kw["compact_max_bytes"] = 0
+    from . import gb_compact
+    saved = coder.segment
+    coder.segment = seg
+    try:
+        b = _compress_archive(coder, texts, **dict(kw, fmt=1))
+    finally:
+        coder.segment = saved
+    if b[4] != gb_compact.VERSION:
+        raise ValueError("tier segment needs the compact layout (no gains / scales)")
+    out = b[:4] + bytes([TIER_VERSION]) + b[5:14] + _varint(seg) + b[14:]
+    coder.archive_stats["tier_segment"] = seg
+    return out
+
+
+def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
                      scales=None, prep_only=False, prepped=None, fmt=0, vfull_max_tokens=0, compact_max_bytes=0):
     """prep_only / prepped (ilogs/gb_multi.py pipelining; plain archives only: no gains, scales, select_thr or copy hints):
@@ -531,6 +581,21 @@ def _read_v2(coder, blob):
 
 
 def decompress_archive(coder, blob):
+    if blob[:4] == AMAGIC and len(blob) > 14 and blob[4] == TIER_VERSION:  # size tier: the compact archive at its own segment length
+        seg, p = _read_varint(blob, 14)
+        if seg > coder.segment or seg < 16:
+            raise ValueError(f"archive segment {seg} outside 16 .. {coder.segment}")
+        from . import gb_compact
+        saved = coder.segment
+        coder.segment = seg
+        try:
+            return _decompress_archive(coder, blob[:4] + bytes([gb_compact.VERSION]) + blob[5:14] + blob[p:])
+        finally:
+            coder.segment = saved
+    return _decompress_archive(coder, blob)
+
+
+def _decompress_archive(coder, blob):
     from . import gb_compact
     if blob[:4] == AMAGIC and len(blob) > 13 and blob[4] == gb_compact.VERSION:  # compact layout (ilogs/gb_compact.py)
         C = gb_compact.read(coder, blob)

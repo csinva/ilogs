@@ -38,9 +38,9 @@ else:  # older form: m_far m_near pairs
 arms = arms or [(64, 192, None, True, None, None, None)]
 VER = os.environ.get("GB_VERSION", "ilogs-gpu-v14.1")
 V = versions.VERSIONS[VER]
-VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "fmt", "vfull_max_tokens", "compact_max_bytes")}  # the version's mask rule (fmt, vfull_max_tokens: small-archive cuts, ilogs/gb_compact.py)
+VM = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "fmt", "vfull_max_tokens", "compact_max_bytes", "size_tiers")}  # the version's mask rule (fmt, vfull_max_tokens: small-archive cuts, ilogs/gb_compact.py)
 if os.environ.get("GB_FMT0") == "1":  # per-GB curve: the 1 GB archive is above compact_max_bytes, so score small sets in the v2 layout too
-    VM.pop("fmt", None); VM.pop("compact_max_bytes", None)
+    VM.pop("fmt", None); VM.pop("compact_max_bytes", None); VM.pop("size_tiers", None)
 if os.environ.get("GB_PAIRS"):  # token pairs (ilogs/pairs.py): GB_PAIRS="dict=archive|model|<pairs.npy>,n=4096,seg=tokens|events,rule=a|mean|file"
     VM["pairs"] = dict(x.split("=", 1) for x in os.environ["GB_PAIRS"].replace(";", ",").split(",") if x)  # ";" also separates (ab.py arms)
 if os.environ.get("GB_VPACK"):  # v17.5 probe: packed vocabulary on any version
