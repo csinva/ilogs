@@ -1,0 +1,42 @@
+{
+ "rate_pairlogs/18.0": {
+  "rg_holes": 0.0088,
+  "rg": 0.0126
+ },
+ "rate_pairlogs/24.0": {
+  "rg_holes": -0.0211,
+  "rg": -0.0263
+ },
+ "heldout_agent/18.0": {
+  "rg_holes": 0.0309,
+  "rg": 0.0381
+ },
+ "heldout_agent/24.0": {
+  "rg_holes": -0.008,
+  "rg": -0.0109
+ },
+ "heldout_syslog/18.0": {
+  "rg_holes": -0.0058,
+  "rg": -0.006
+ },
+ "heldout_syslog/24.0": {
+  "rg_holes": -0.0253,
+  "rg": -0.0264
+ },
+ "rate_enwik8/18.0": {
+  "rg_holes": -0.006,
+  "rg": -0.0054
+ },
+ "rate_enwik8/24.0": {
+  "rg_holes": -0.0296,
+  "rg": -0.0396
+ },
+ "dev/18.0": {
+  "rg_holes": -0.0336,
+  "rg": -0.041
+ },
+ "dev/24.0": {
+  "rg_holes": -0.0678,
+  "rg": -0.0845
+ }
+}

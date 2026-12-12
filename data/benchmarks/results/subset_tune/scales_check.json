@@ -1,0 +1,36 @@
+{
+ "int_model": "/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+ "layers": 14,
+ "header_bytes": 222182,
+ "roundtrip": true,
+ "job": "2677987",
+ "halved_columns": 23683,
+ "m_max": 32703,
+ "cpu": {
+  "inplace_eq_file": true,
+  "restore_eq_base": true,
+  "changed": true,
+  "seconds": 14.6
+ },
+ "gpu": {
+  "inplace_eq_file": true,
+  "restore_eq_base": true,
+  "eng_eq_ref_base": true,
+  "eng_eq_ref_scaled": true,
+  "flags_base": {
+   "epi3": 14,
+   "qkr32": 14,
+   "layers": 14
+  },
+  "flags_inplace": {
+   "epi3": 14,
+   "qkr32": 14,
+   "layers": 14
+  },
+  "flags_file": {
+   "epi3": 14,
+   "qkr32": 14,
+   "layers": 14
+  }
+ }
+}

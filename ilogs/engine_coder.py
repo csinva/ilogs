@@ -44,7 +44,7 @@ def _h2d(x, dev):
 ZIP_PREP = os.environ.get("ILOGS_ZIP_PREP", "1") == "1"  # zip: all forward calls' rows / tiles / gather indices in one vectorized build + upload
 
 
-def _zip_call_arrays(calls, offs, S, qt, dev):
+def _zip_call_arrays(calls, offs, S, qt, dev, slot_of=None):
     """tiles_for and the gather indices of every zip call, vectorized over all calls and uploaded in one pinned copy:
     -> f(ci) = (row slot int32, row position int32, tiles int32 [4, T], gather idx int64) on dev, the same values tiles_for
     and _zip_bounds build per call."""
@@ -59,13 +59,14 @@ def _zip_call_arrays(calls, offs, S, qt, dev):
     rowin = pstart - cstart[cid]  # row of each piece within its call
     tot = int(N.sum())
     ar = np.arange(tot, dtype=np.int64)
-    rs = np.repeat(K % S, N).astype(np.int32)
+    KS = K % S if slot_of is None else slot_of[K]  # ILOGS_ZIP_SORT: the slot of each segment from _zip_calls
+    rs = np.repeat(KS, N).astype(np.int32)
     rp = (np.repeat(A - pstart, N) + ar).astype(np.int32)
     idx = np.repeat(offs[K] + A - pstart, N) + ar
     nt = (N + qt - 1) // qt  # tiles per piece
     tcid = np.repeat(cid, nt)
     ta = (np.arange(int(nt.sum()), dtype=np.int64) - np.repeat(np.cumsum(nt) - nt, nt)) * qt  # first row of each tile in its piece
-    tiles = np.stack([np.repeat(K % S, nt), np.repeat(rowin, nt) + ta, np.minimum(qt, np.repeat(N, nt) - ta), np.repeat(A, nt) + ta]).astype(np.int32)
+    tiles = np.stack([np.repeat(KS, nt), np.repeat(rowin, nt) + ta, np.minimum(qt, np.repeat(N, nt) - ta), np.repeat(A, nt) + ta]).astype(np.int32)
     tcnt = np.bincount(tcid, minlength=len(calls)).astype(np.int64)
     tst = np.concatenate([[0], np.cumsum(tcnt)[:-1]])
     tflat = np.concatenate([tiles[:, tst[c]:tst[c] + tcnt[c]].ravel() for c in range(len(calls))]) if len(calls) else np.zeros(0, np.int32)
@@ -80,6 +81,9 @@ def _zip_call_arrays(calls, offs, S, qt, dev):
 
 
 ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
+# ILOGS_ZIP_SORT=1 (default off, same bytes): with a ring cache, zip groups segments by length (longest first) instead of in
+# order, so a group's calls stay full; slots are the segments' places in their group (packing probe 2026-12-12)
+ZIP_SORT = os.environ.get("ILOGS_ZIP_SORT", "0") == "1"
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
 PROF_EVERY = int(os.environ.get("ILOGS_ENGINE_PROF_EVERY", "0"))  # with PROF, spec unzip: profile every N-th chunk (sync % N == 4) instead of 4-6
@@ -166,6 +170,8 @@ class EngineCoder(vc.VllmCoder):
         # ring_rows (None: 256 when any layer is windowed): windowed layers keep a ring of W + ring_rows - 1 positions; zip
         # then writes at most ring_rows positions of a slot per call (_zip_bounds); same bytes as a full cache
         self.ring_rows = (256 if any(win) else 0) if ring_rows is None else int(ring_rows)
+        if os.environ.get("ILOGS_RING_ROWS") and any(win):  # probe: smaller rings (zip then advances this many positions per call); same bytes
+            self.ring_rows = int(os.environ["ILOGS_RING_ROWS"])
         lens = [BN_ATT + r if r else self.max_len for r in ring_sizes(win, self.ring_rows, self.max_len)]
         hd = cfg["num_key_value_heads"] * cfg["head_dim"]
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
@@ -411,7 +417,9 @@ class EngineCoder(vc.VllmCoder):
         offs = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
         r0 = 0
         zg = dict(g={}, seen={})  # ILOGS_ZIP_GRAPH: this call's graphs
-        pre = _zip_call_arrays(calls, offs, S, self.eng.qzip, dev) if ZIP_PREP else None
+        slot_of, self._zip_slot_of = getattr(self, "_zip_slot_of", None), None
+        assert slot_of is None or ZIP_PREP
+        pre = _zip_call_arrays(calls, offs, S, self.eng.qzip, dev, slot_of) if ZIP_PREP else None
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
             if pre is not None:  # ILOGS_ZIP_PREP: every call's rows and tiles built at once and uploaded once (no host sync per call)
@@ -490,6 +498,15 @@ class EngineCoder(vc.VllmCoder):
             return calls
         G = max(1, min(S - 1, self.zip_rows // C))
         calls = []
+        if ZIP_SORT and ZIP_PREP:  # groups of G segments of similar length; slot = place in the group (groups run one after another)
+            order = np.argsort(-np.asarray(lens, dtype=np.int64), kind="stable")
+            self._zip_slot_of = np.zeros(len(lens), dtype=np.int64)
+            for g0 in range(0, len(order), G):
+                grp = [int(k) for k in order[g0:g0 + G] if lens[k]]
+                self._zip_slot_of[grp] = np.arange(len(grp))
+                for a in range(0, max([lens[k] for k in grp], default=0), C):
+                    calls.append([(k, a, min(C, lens[k] - a)) for k in grp if lens[k] > a])
+            return calls
         for g0 in range(0, len(lens), G):
             grp = [k for k in range(g0, min(g0 + G, len(lens))) if lens[k]]
             for a in range(0, max([lens[k] for k in grp], default=0), C):

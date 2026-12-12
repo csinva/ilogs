@@ -327,6 +327,65 @@ def rope(x, cos, sin):  # x [..., T, H, D] layout given by caller; cos/sin broad
     return x * cos + torch.cat((-x2, x1), dim=-1) * sin
 
 
+SCAN_EPS = 0.01  # ScanAttn: every visible key gets weight qf . kf + SCAN_EPS (a window whose weights are all zero averages its values)
+_scan_flex_c = None
+
+
+def _scan_score(score, b, h, q, kv):
+    """flex score_mod of ScanAttn: softmax(log s) = s / sum(s), so the kernel computes the normalized sliding sum."""
+    return torch.log(score + SCAN_EPS)
+
+
+class ScanAttn(nn.Module):
+    """Content-weighted sliding sums in place of a windowed layer's softmax attention (2026-12-12, il02-scan; report 01c Sec. 4).
+    Per KV head g, F nonnegative integer key features kf = round(15 sigmoid(Wk_g k_n + bk_g)) in [0, 15] (straight-through
+    rounding); per query head h, F nonnegative query features qf = softplus(Wq_h q_n + bq_h); q_n, k_n are the layer's own
+    q / k projections after q_norm / k_norm (before RoPE). Over the visible set (the last `window` positions of the unit,
+    query included, plus its first `sinks` positions, each once), with S_f = sum kf_f v and Z_f = sum kf_f:
+        out_h = (sum_f qf_f S_f + eps sum v) / (sum_f qf_f Z_f + eps n)   (eps = SCAN_EPS, n = visible count)
+    plus T recent-position taps: sum_{t < T} w[h, t] v(p - t) (within the unit). v is the layer's v (after QAT); o_proj,
+    the residual and the MLP stay. Every quantity is a sliding sum, so an integer version is an exact parallel scan.
+    Training computes it with flex_attention (scores qf . kf, score_mod log(s + eps)). Parameters are stored divided by
+    GAIN (forward multiplies by it): AdamW at the trunk's lr then moves them GAIN times faster."""
+    GAIN = 30.0
+
+    def __init__(self, nh, nkv, hd, features=4, taps=2, window=53, sinks=4):
+        super().__init__()
+        self.nh, self.nkv, self.hd, self.F, self.T, self.window, self.sinks = nh, nkv, hd, int(features), int(taps), int(window), int(sinks)
+        self.wq = nn.Parameter(torch.randn(nh, self.F, hd) * (hd ** -0.5) / self.GAIN)
+        self.bq = nn.Parameter(torch.zeros(nh, self.F))
+        self.wk = nn.Parameter(torch.randn(nkv, self.F, hd) * (hd ** -0.5) / self.GAIN)
+        self.bk = nn.Parameter(torch.zeros(nkv, self.F))
+        self.taps = nn.Parameter(torch.zeros(nh, max(self.T, 1)))
+
+    def spec(self):
+        return dict(features=self.F, taps=self.T, window=self.window, sinks=self.sinks, gain=self.GAIN, eps=SCAN_EPS)
+
+    def features(self, qn, kn):
+        """qf [N, nh, F] float (>= 0), kf [N, nkv, F] integers 0..15 (straight-through)."""
+        G = self.GAIN
+        qf = F.softplus(torch.einsum("nhd,hfd->nhf", qn.float(), self.wq * G) + self.bq * G)
+        kc = 15 * torch.sigmoid(torch.einsum("nhd,hfd->nhf", kn.float(), self.wk * G) + self.bk * G)
+        return qf, kc + (torch.round(kc) - kc).detach()
+
+    def forward(self, qn, kn, v, sm):
+        """qn [N, nh, hd], kn / v [N, nkv, hd] (flattened rows); sm = make_mask's mask[3]: ({window: block mask}, pos [N])."""
+        global _scan_flex_c
+        qf, kf = self.features(qn, kn)
+        pad = 16 - self.F  # flex needs a q / k head dim >= 16: zero features add nothing to qf . kf
+        qf, kf = F.pad(qf, (0, pad)), F.pad(kf, (0, pad))
+        vf = v.float()
+        fx = flex_attention if torch.compiler.is_compiling() else (_scan_flex_c := _scan_flex_c or torch.compile(flex_attention, dynamic=False))
+        out = fx(qf.transpose(0, 1)[None], kf.transpose(0, 1)[None], vf.transpose(0, 1)[None], score_mod=_scan_score,
+                 block_mask=sm[0][self.window], scale=1.0, enable_gqa=True)[0].transpose(0, 1)  # [N, nh, hd]
+        pos, G = sm[1], self.nh // self.nkv
+        for t in range(self.T):  # recent-position taps (within the unit: in-unit position >= t)
+            vt = vf if t == 0 else torch.cat([vf.new_zeros(t, *vf.shape[1:]), vf[:-t]])
+            vt = vt * (pos >= t).to(vf.dtype)[:, None, None]
+            out = out + (self.taps[:, t] * self.GAIN)[None, :, None] * vt.repeat_interleave(G, dim=1)
+        return out.to(v.dtype)
+
+
 class Layer(nn.Module):
     def __init__(self, c, r, alpha, attn, nkv=None, ff=None):
         """nkv: this layer's KV heads (config "ilogs_kv_heads"[layer]; default num_key_value_heads). nh / nkv query heads share one.
@@ -343,6 +402,8 @@ class Layer(nn.Module):
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.win = None  # this windowed layer's window when it differs from kernels.WINDOW (set_layer_windows)
         self.head_win = None  # {kv_head: window} of a windowed layer whose KV heads differ (set_head_windows); None = one window
+        self.scan = None  # ScanAttn replacing this windowed layer's softmax attention (set_scan_layers; config ilogs_scan_layers)
+        self.capture = None  # dict: forward stores (q, k pre-norm, v post-QAT, attention output) in it (scan_probe.py init fit)
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
         self.gate_up = LoRALinear(d, [ff, ff], r, alpha)
@@ -363,6 +424,7 @@ class Layer(nn.Module):
         sdb = QAT and self.qkv.qat and QAT.get("d") == "b128"  # block-scaled d (no static step)
         h = self.input_layernorm(x)
         q, k, v = self.qkv(static_grid(h, st["x1"]) if sn else fake_quant(h, "int8") if xq else h).split([self.nh * self.hd, self.nkv * self.hd, self.nkv * self.hd], -1)
+        qraw = q
         q = rope(self.q_norm(q.view(B, T, self.nh, self.hd)), cos, sin)  # [B, T, H, D], cos [B, T, 1, D]
         kraw = k.view(B, T, self.nkv, self.hd)
         k = rope(self.k_norm(kraw), cos, sin)
@@ -387,7 +449,10 @@ class Layer(nn.Module):
                 keep[lo:hi] = 1
             q = q * keep
         smask = mask[2] if self.attn == "fa4" and len(mask) > 2 else None
-        if smask is not None and not self.window:
+        if self.scan is not None:  # content-weighted sliding sums (ScanAttn) instead of softmax attention
+            a = self.scan(self.q_norm(qraw.view(B, T, self.nh, self.hd)).reshape(B * T, self.nh, self.hd),
+                          self.k_norm(kraw).reshape(B * T, self.nkv, self.hd), v.reshape(B * T, self.nkv, self.hd), mask[3]).view(B, T, self.nh, self.hd)
+        elif smask is not None and not self.window:
             global _flex_c
             fx = flex_attention if torch.compiler.is_compiling() else (_flex_c := _flex_c or torch.compile(flex_attention, dynamic=False))
             a = fx(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=smask, enable_gqa=True,
@@ -411,6 +476,10 @@ class Layer(nn.Module):
             a = varlen_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd),
                             v.reshape(B * T, nkv, self.hd), cu, cu, maxlen, maxlen, window_size=(-1, 0),
                             enable_gqa=True, scale=self.hd ** -0.5).view(B, T, self.nh, self.hd)
+        if self.capture is not None:
+            self.capture.update(q=self.q_norm(qraw.view(B, T, self.nh, self.hd)).reshape(B * T, self.nh, self.hd).detach(),
+                                k=self.k_norm(kraw).reshape(B * T, self.nkv, self.hd).detach(), v=v.reshape(B * T, self.nkv, self.hd).detach(),
+                                a=a.reshape(B * T, self.nh, self.hd).detach())
         a = a.reshape(B, T, self.nh * self.hd)
         x = x + self.o(static_grid(a, st["a"]) if sa else fake_quant(a, "int8") if xq else a)
         h = self.post_attention_layernorm(x)
@@ -520,6 +589,10 @@ class Qwen3LoRA(nn.Module):
         if self.attn == "flex":
             return doc_block_mask(doc, T)
         s = getattr(self, "stride", 0) or STRIDE
+        if any(layer.scan is not None for layer in self.layers):  # scan layers: mask[3] = (window block mask, flat in-unit positions)
+            assert pos is not None, "a model with scan layers needs pos in make_mask"
+            return (*doc_cu_seqlens(doc), strided_block_mask(pos, s, getattr(self, "stride_near", 0)) if s else None,
+                    scan_mask(doc, pos, {l.scan.window for l in self.layers if l.scan is not None}))
         if s:
             assert pos is not None, "a strided model needs pos in make_mask"
             return (*doc_cu_seqlens(doc), strided_block_mask(pos, s, getattr(self, "stride_near", 0)))
@@ -602,6 +675,16 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
         sh = {int(r): int(s_) for r, s_ in config["ilogs_kv_share"].items()}
         assert all(r not in pos or s_ in pos for r, s_ in sh.items()), "keep= drops a KV-share source whose reader stays"
         set_kv_share(m, {pos[r]: pos[s_] for r, s_ in sh.items() if r in pos})
+    if config.get("ilogs_scan_layers"):  # ScanAttn layers (set_scan_layers); parameters from ilogs_scan.safetensors (keep= renumbers)
+        assert len(keep) == len(orig), "keep= (layer drop) with scan layers is not supported"
+        set_scan_layers(m, {int(i): d for i, d in config["ilogs_scan_layers"].items()})
+        with torch.no_grad():
+            for i, layer in enumerate(m.layers):
+                if layer.scan is not None:
+                    for n_, prm in layer.scan.named_parameters():
+                        k_ = f"model.layers.{i}.self_attn.scan.{n_}"
+                        if k_ in sd:
+                            prm.copy_(sd[k_].to(prm.dtype))
     if npair:  # pairs: output rows from the head, input rows from ilogs.pair_in.weight (absent: tied)
         pc = config["ilogs_pairs"]
         out_rows = sd["model.embed_tokens.weight"][m.embed.shape[0]:]
@@ -679,6 +762,39 @@ def set_head_windows(m, entries):
         if w != (layer.win or WINDOW):
             layer.head_win = {**(layer.head_win or {}), h: w}
     m.config["ilogs_head_windows"] = sorted([li, h, w, SINKS] for li, layer in enumerate(m.layers) for h, w in (layer.head_win or {}).items())
+
+
+def set_scan_layers(m, spec):
+    """Replace the softmax attention of windowed stored layers by ScanAttn (il02-scan): spec {layer: {features, taps}} (window /
+    sinks: the layer's own). Written to the config as "ilogs_scan_layers" {layer: ScanAttn.spec()}; merge_and_save stores the
+    parameters (fp32) in ilogs_scan.safetensors. fa4 only. Empty spec: no change."""
+    from .kernels import SINKS, WINDOW
+    for i, d in spec.items():
+        layer = m.layers[int(i)]
+        assert m.attn == "fa4" and layer.window and not layer.head_win, f"scan layer {i} must be a windowed layer with one window (fa4)"
+        dev = layer.qkv.weight.device
+        layer.scan = ScanAttn(layer.nh, layer.nkv, layer.hd, d.get("features", 4), d.get("taps", 2), layer.win or WINDOW,
+                              d.get("sinks", SINKS)).to(dev)
+    if spec:
+        m.config["ilogs_scan_layers"] = {str(i): layer.scan.spec() for i, layer in enumerate(m.layers) if layer.scan is not None}
+
+
+def scan_mask(doc, pos, windows):
+    """mask[3] of a model with scan layers: ({W: flex block mask of the windowed rule (window_visible: the last W positions of the
+    unit, query included, plus its first SINKS), over the flattened row}, flat in-unit positions [N] (int64))."""
+    from .kernels import SINKS
+    B, T = doc.shape
+    uid = (doc + torch.arange(B, device=doc.device, dtype=doc.dtype)[:, None] * (T + 1)).reshape(-1)  # as doc_cu_seqlens
+    p = pos.reshape(-1).to(torch.int32)
+    N = uid.numel()
+    assert p.numel() == N, (p.shape, doc.shape)
+    out = {}
+    for W in sorted(windows):
+        def mask_mod(b, h, q, kv, W=W):
+            pq, pk = p[q], p[kv]
+            return (uid[q] == uid[kv]) & (kv <= q) & ((pk >= pq - (W - 1)) | (pk < SINKS))
+        out[W] = create_block_mask(mask_mod, None, None, N, N, device=doc.device, _compile=True)
+    return out, pos.reshape(-1)
 
 
 def head_window_attn(q, k, v, cu, max_len, scale, window, head_win):
@@ -792,6 +908,9 @@ def merge_and_save(m, src_dir, out_dir):
         sd["ilogs.pair_in.weight"] = m.pair_in.detach()
     sd = {k: (v.to(torch.bfloat16) if v.dtype == torch.float32 else v) for k, v in sd.items()}
     save_file({k: v.detach().contiguous().cpu() for k, v in sd.items()}, str(out / "model.safetensors"), metadata={"format": "pt"})
+    if any(layer.scan is not None for layer in m.layers):  # ScanAttn parameters, fp32 (kept out of the bf16 cast above)
+        save_file({f"model.layers.{i}.self_attn.scan.{n_}": p_.detach().float().contiguous().cpu() for i, layer in enumerate(m.layers)
+                   if layer.scan is not None for n_, p_ in layer.scan.named_parameters()}, str(out / "ilogs_scan.safetensors"), metadata={"format": "pt"})
     for f in os.listdir(src_dir):
         if not f.endswith((".safetensors", ".sha256")) and os.path.isfile(os.path.join(src_dir, f)):
             shutil.copy(os.path.join(src_dir, f), out / f)
@@ -838,6 +957,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_k4_layers"] = m.config["ilogs_k4_layers"]
     else:
         cfg.pop("ilogs_k4_layers", None)
+    if any(layer.scan is not None for layer in m.layers):
+        cfg["ilogs_scan_layers"] = {str(i): layer.scan.spec() for i, layer in enumerate(m.layers) if layer.scan is not None}
+    else:
+        cfg.pop("ilogs_scan_layers", None)
     if getattr(m, "kv_share", None):
         cfg["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(m.kv_share.items())}
     else:

@@ -15,6 +15,7 @@ for mb in [int(v) for v in (sys.argv[2] if len(sys.argv) > 2 else "2").split(","
     raw = open(src, "rb").read(mb << 20)
     x = [raw[i:i + (1 << 19)].decode("utf-8", "replace") for i in range(0, len(raw), 1 << 19)]
     a = gb_archive.compress_archive(c, x, **A)
+    print("FKZIP", mb, hashlib.sha256(a).hexdigest()[:16], len(a), flush=True)  # before unzip (a failing unzip still shows the zip side)
     y = gb_archive.decompress_archive(c, a)
     e = c.eng
     print("FKSMOKE", Path(src).name, mb, "MB", flags, hashlib.sha256(a).hexdigest()[:16], len(a), "roundtrip", y == x,

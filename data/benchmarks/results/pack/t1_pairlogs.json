@@ -1,0 +1,115 @@
+{
+ "set": "t1_pairlogs",
+ "mb": 64.0,
+ "segment": 16384,
+ "bytes": 5910625,
+ "inputs": 6,
+ "tokens": 1585785,
+ "residual": 1238186,
+ "markers": 1948,
+ "prep_s": 1.8,
+ "dict": {
+  "4096": {
+   "events": 1035907,
+   "packed_tokens_pct": 32.673,
+   "events_per_kb": 179.468,
+   "events_per_residual": 0.83663,
+   "pairs_used": 2367
+  },
+  "8192": {
+   "events": 1005195,
+   "packed_tokens_pct": 37.634,
+   "events_per_kb": 174.147,
+   "events_per_residual": 0.81183,
+   "pairs_used": 4416
+  },
+  "16384": {
+   "events": 974948,
+   "packed_tokens_pct": 42.52,
+   "events_per_kb": 168.907,
+   "events_per_residual": 0.7874,
+   "pairs_used": 7979
+  },
+  "32768": {
+   "events": 937999,
+   "packed_tokens_pct": 48.488,
+   "events_per_kb": 162.506,
+   "events_per_residual": 0.75756,
+   "pairs_used": 13564
+  },
+  "65536": {
+   "events": 906293,
+   "packed_tokens_pct": 53.61,
+   "events_per_kb": 157.013,
+   "events_per_residual": 0.73195,
+   "pairs_used": 21046
+  }
+ },
+ "runs_4096": {
+  "cand_positions": 321364,
+  "runs": 125343,
+  "max_pairs": 202279,
+  "runs_even": 42149,
+  "tokens_in_even_runs": 190723,
+  "pairs_in_even_runs": 74287,
+  "run_len_hist": {
+   "1": 62013,
+   "2": 27500,
+   "3": 11164,
+   "4": 7240,
+   "5": 5546,
+   "6": 3608,
+   "7": 1912,
+   "8": 1808,
+   "9": 4552
+  },
+  "greedy_pairs": 202279
+ },
+ "archive_top4096": {
+  "events": 897479,
+  "events_per_kb": 155.486
+ },
+ "level2": {
+  "4096": {
+   "events": 1008058,
+   "events_per_kb": 174.643
+  },
+  "16384": {
+   "events": 982446,
+   "events_per_kb": 170.206
+  },
+  "65536": {
+   "events": 954777,
+   "events_per_kb": 165.413
+  }
+ },
+ "zip": {
+  "segments": 66,
+  "seg_len_mean": 15725.1,
+  "seg_len_p10": 16382,
+  "segs_lt_1k": 1,
+  "segs_full": 59,
+  "calls": 64,
+  "pieces": 129,
+  "rows": 1037855,
+  "marker_rows": 1948,
+  "tile_rows_padded": 1042048,
+  "tile_pad_pct": 0.404,
+  "marker_row_pct": 0.188,
+  "last_call_rows": 5663,
+  "call_fill_pct": 98.978
+ },
+ "zip_ring": {
+  "grouped": {
+   "calls": 128,
+   "fill_pct": 49.49,
+   "calls_lt_8k": 64
+  },
+  "sorted": {
+   "calls": 73,
+   "fill_pct": 86.77,
+   "calls_lt_8k": 9
+  }
+ },
+ "seconds": 4.2
+}

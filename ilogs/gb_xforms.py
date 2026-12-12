@@ -26,6 +26,9 @@ Kinds:
          results/gb_header3/summary.json): the removed tokens are mostly model hits while each placeholder is a miss, so
          simulated steps drop <= 0.4% on PairLogs at 1.3-12% ratio loss; syslog gains (wd16.8: -11% steps, +4.6% ratio)
          but clp_logs loses (+16-29% steps: shortened repeats fall below the GB copy threshold).
+  ncol : high-precision decimal numbers (>= 14 significant digits, >= 6 fraction digits) to a numeric-column side stream
+         (round 4, ilogs/gb_numcol.py): per number a column key from the left context, repeat / recent-value / delta /
+         literal ops and LZMA-coded ASCII digits. Its payload is already LZMA-coded per stream.
   wline: wdict on whole lines (>= WL_MINLEN characters, >= WL_MINCNT occurrences; ILOGS_WLINE="MINLEN,MINCNT").
          Falsified the same way (<= 1% fewer steps for 2.5-4.5% ratio loss on PairLogs / agent).
 
@@ -35,7 +38,7 @@ import lzma
 import os
 import re
 
-KINDS = ("lnum", "dline", "lnum2", "jkeys", "wdict", "wline")
+KINDS = ("lnum", "dline", "lnum2", "jkeys", "wdict", "wline", "ncol")  # ncol: ilogs/gb_numcol.py (round 4)
 CODE0 = 16  # kind byte in the gb_fields side blob = CODE0 + KINDS.index(kind)
 
 MIN_RUN = int(os.environ.get("ILOGS_LNUM_MIN_RUN", "3"))
@@ -531,6 +534,8 @@ def _wdict_restore(texts, raw):
 _X = {"lnum": (_lnum_extract, _lnum_restore), "dline": (_dline_extract, _dline_restore), "lnum2": (_lnum2_extract, _lnum2_restore),
       "jkeys": (_jkeys_extract, _jkeys_restore), "wdict": (_wdict_extract, _wdict_restore),
       "wline": (lambda t: _wdict_extract(t, True), _wdict_restore)}
+from . import gb_numcol  # noqa: E402  [round 4 hook] numeric-column side stream
+_X["ncol"] = (gb_numcol.extract, gb_numcol.restore)
 
 
 def extract(kind, texts):
@@ -545,4 +550,4 @@ def restore(kind, texts, pay):
     return _X[kind][1](list(texts), lzma.decompress(pay))
 
 
-STREAM = {"lnum2": Lnum2Restorer}  # kinds with a one-text-at-a-time restorer (raw = the LZMA-decoded payload)
+STREAM = {"lnum2": Lnum2Restorer, "ncol": gb_numcol.Restorer}  # kinds with a one-text-at-a-time restorer (raw = the LZMA-decoded payload)

@@ -1,0 +1,56 @@
+{
+ "set": "rate_pairlogs",
+ "arch_bits": 36279848,
+ "events": 10534701,
+ "steps": 5716479.375,
+ "rows": [
+  {
+   "min_sig": 8,
+   "numbers": 1182,
+   "payload_bytes": 4910,
+   "model_bytes": 3689,
+   "roundtrip": true,
+   "extract_s": 2.16,
+   "restore_s": 0.09,
+   "ratio_pct": -0.03,
+   "events_pct": -0.05,
+   "steps_pct": -0.08
+  },
+  {
+   "min_sig": 10,
+   "numbers": 745,
+   "payload_bytes": 3280,
+   "model_bytes": 2498,
+   "roundtrip": true,
+   "extract_s": 2.14,
+   "restore_s": 0.05,
+   "ratio_pct": -0.02,
+   "events_pct": -0.03,
+   "steps_pct": -0.05
+  },
+  {
+   "min_sig": 12,
+   "numbers": 0,
+   "payload_bytes": 0,
+   "model_bytes": 0,
+   "roundtrip": true,
+   "extract_s": 1.95,
+   "restore_s": 0.0,
+   "ratio_pct": 0.0,
+   "events_pct": 0.0,
+   "steps_pct": -0.0
+  },
+  {
+   "min_sig": 14,
+   "numbers": 0,
+   "payload_bytes": 0,
+   "model_bytes": 0,
+   "roundtrip": true,
+   "extract_s": 1.94,
+   "restore_s": 0.0,
+   "ratio_pct": 0.0,
+   "events_pct": 0.0,
+   "steps_pct": -0.0
+  }
+ ]
+}

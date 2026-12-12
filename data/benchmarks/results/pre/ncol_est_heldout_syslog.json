@@ -1,0 +1,32 @@
+{
+ "set": "heldout_syslog",
+ "arch_bits": 14552992,
+ "events": 3070836,
+ "steps": 1224269.25,
+ "rows": [
+  {
+   "min_sig": 10,
+   "numbers": 57513,
+   "payload_bytes": 311828,
+   "model_bytes": 260512,
+   "roundtrip": true,
+   "extract_s": 0.73,
+   "restore_s": 0.24,
+   "ratio_pct": -3.01,
+   "events_pct": -11.84,
+   "steps_pct": -27.5
+  },
+  {
+   "min_sig": 14,
+   "numbers": 47048,
+   "payload_bytes": 286092,
+   "model_bytes": 242795,
+   "roundtrip": true,
+   "extract_s": 0.66,
+   "restore_s": 0.19,
+   "ratio_pct": -2.55,
+   "events_pct": -10.16,
+   "steps_pct": -25.07
+  }
+ ]
+}

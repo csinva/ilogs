@@ -54,6 +54,10 @@ GU_EPI2 = _os.environ.get("ILOGS_GU_EPI2", "0") == "1"
 GU_EPI3 = int(_os.environ.get("ILOGS_GU_EPI3", "1"))  # default on since v18.10 (A/B 2677657)
 QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-11 (v18.7; A/B 2676820, same bytes)
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
+# ILOGS_QKFUSE=N (off): _igemm_qkr, the static qkv GEMM with q/k norm + RoPE + KV store as its epilogue, on calls of >= N rows
+# (tiles ILOGS_QKFUSE_CFG "BM,warps,stages"); same integers, no int32 qkv buffer
+QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
+QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 
 @triton.jit
@@ -335,6 +339,87 @@ def _bitlen_v(v):
     for k in tl.static_range(63):
         b += (v >= (tl.full((), 1, tl.int64) << k)).to(tl.int64)
     return b
+
+
+@triton.jit
+def _igemm_qkr(A, W, MQ, SH, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, M, K, sa_m, sw_n, sc_s, sc_p, sc_h, sv_s, sv_p, sv_h,
+               mq, shq, mk, shk, NH: tl.constexpr, NKV: tl.constexpr, D: tl.constexpr, TQ_: tl.constexpr, QMX: tl.constexpr,
+               BM: tl.constexpr, BK: tl.constexpr, RING=0):
+    """ILOGS_QKFUSE: the static qkv GEMM (_igemm_rq RS1) with _qkrope3n as its epilogue, one program per (BM rows, head): the
+    two halves of a head (columns j and D / 2 + j) accumulate side by side, then the same requant, norm, gains, RoPE, int8 q
+    with its step e, int8 K / V into the caches. The int32 qkv never reaches memory. Same integers as igemm_rq + _qkrope3n
+    (the row's values are computed with the same expressions, per row instead of per program; needs p["qkr32"])."""
+    pm = tl.program_id(0)
+    h = tl.program_id(1)
+    HALF: tl.constexpr = D // 2
+    rm = pm * BM + tl.arange(0, BM)
+    ok = rm < M
+    j = tl.arange(0, HALF)
+    ca = h * D + j
+    rk = tl.arange(0, BK)
+    aa = tl.zeros([BM, HALF], tl.int32)
+    ab = tl.zeros([BM, HALF], tl.int32)
+    for k in range(0, K, BK):
+        kk = k + rk
+        x = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=ok[:, None] & (kk[None, :] < K), other=0)
+        wa = tl.load(W + ca[:, None] * sw_n + kk[None, :], mask=kk[None, :] < K, other=0)
+        wb = tl.load(W + (ca + HALF)[:, None] * sw_n + kk[None, :], mask=kk[None, :] < K, other=0)
+        aa = tl.dot(x, tl.trans(wa), aa, out_dtype=tl.int32)
+        ab = tl.dot(x, tl.trans(wb), ab, out_dtype=tl.int32)
+    a = _rq_c(aa, tl.load(MQ + ca).to(tl.int64)[None, :], tl.load(SH + ca).to(tl.int64)[None, :]).to(tl.int32)
+    b = _rq_c(ab, tl.load(MQ + ca + HALF).to(tl.int64)[None, :], tl.load(SH + ca + HALF).to(tl.int64)[None, :]).to(tl.int32)
+    r64 = rm.to(tl.int64)
+    pos = tl.load(POS + rm, mask=ok, other=0).to(tl.int64)
+    slot = tl.load(SLOT + rm, mask=ok, other=0).to(tl.int64)
+    cp = pos
+    if RING > 0:
+        cp = tl.where(pos < 64, pos, 64 + (pos - 64) % RING)
+    okc = ok[:, None]
+    if h >= NH + NKV:
+        dst = VC + slot * sv_s + cp * sv_p + (h - NH - NKV) * sv_h
+        tl.store(dst[:, None] + j[None, :], tl.minimum(tl.maximum(a, -127), 127).to(tl.int8), mask=okc)
+        tl.store(dst[:, None] + HALF + j[None, :], tl.minimum(tl.maximum(b, -127), 127).to(tl.int8), mask=okc)
+    else:
+        isq = h < NH
+        hi = tl.maximum(tl.max(a, 1), tl.max(b, 1)).to(tl.int64)
+        lo = tl.minimum(tl.min(a, 1), tl.min(b, 1)).to(tl.int64)
+        mx = tl.maximum(hi, -lo)
+        s0 = tl.maximum(_bitlen_v(mx) - 18, 0).to(tl.int32)
+        a = a >> s0[:, None]
+        b = b >> s0[:, None]
+        a64 = a.to(tl.int64)
+        b64 = b.to(tl.int64)
+        s = _isqrt(tl.sum(a64 * a64, 1) + tl.sum(b64 * b64, 1)) + 1
+        R = (TQ_ << 30) // s
+        a = ((a64 * R[:, None] + (1 << 29)) >> 30).to(tl.int32)
+        b = ((b64 * R[:, None] + (1 << 29)) >> 30).to(tl.int32)
+        gp = tl.where(isq, GQ, GK)
+        a = (a * tl.load(gp + j)[None, :] + (1 << 13)) >> 14
+        b = (b * tl.load(gp + HALF + j)[None, :] + (1 << 13)) >> 14
+        c = tl.load(COS + pos[:, None] * HALF + j[None, :])
+        sn = tl.load(SIN + pos[:, None] * HALF + j[None, :])
+        r1 = (a * c - b * sn + (1 << 13)) >> 14
+        r2 = (b * c + a * sn + (1 << 13)) >> 14
+        m = tl.where(isq, mq, mk).to(tl.int32)
+        sh = tl.where(isq, shq, shk).to(tl.int32)
+        half = tl.full((), 1, tl.int32) << (sh - 1)
+        y1 = (r1 * m + half) >> sh
+        y2 = (r2 * m + half) >> sh
+        if isq:
+            y1 = tl.minimum(tl.maximum(y1, -QMX), QMX)
+            y2 = tl.minimum(tl.maximum(y2, -QMX), QMX)
+            e = tl.maximum(_bitlen_v(tl.maximum(tl.max(tl.abs(y1), 1), tl.max(tl.abs(y2), 1)).to(tl.int64)) - 7, 0).to(tl.int32)
+            he = tl.where(e > 0, tl.full(e.shape, 1, tl.int32) << tl.maximum(e - 1, 0), 0)
+            z1 = tl.minimum(tl.maximum((y1 + he[:, None]) >> e[:, None], -127), 127)
+            z2 = tl.minimum(tl.maximum((y2 + he[:, None]) >> e[:, None], -127), 127)
+            qb = Q8 + r64 * (NH * D) + h * D
+            tl.store(qb[:, None] + j[None, :], z1.to(tl.int8), mask=okc)
+            tl.store(qb[:, None] + HALF + j[None, :], z2.to(tl.int8), mask=okc)
+            tl.store(QE + r64 * NH + h, e, mask=ok)
+        else:
+            dst = KC + slot * sc_s + cp * sc_p + (h - NH) * sc_h
+            tl.store(dst[:, None] + j[None, :], tl.minimum(tl.maximum(y1, -127), 127).to(tl.int8), mask=okc)
+            tl.store(dst[:, None] + HALF + j[None, :], tl.minimum(tl.maximum(y2, -127), 127).to(tl.int8), mask=okc)
 
 
 @triton.jit
@@ -702,6 +787,16 @@ class IntV3Fast(IntV3):
             cfg = (128, 128, 128, 8, 3)
         return igemm_rq(X8, w, rs, rs0, m, sh, cfg=cfg, out=out, dtype=torch.int64 if k in ("o", "down") and RES64 else torch.int32, rs1=rs1)
 
+    def _qkfuse(self, p, x8, pos32, slot32, q8, qe, kc, vc, hk, ring, cfg=None):
+        """ILOGS_QKFUSE: _igemm_qkr in place of the qkv GEMM + _qkrope3n (static norm1 site, p["qkr32"])."""
+        w, m, sh = p["qkv8"]
+        M = x8.shape[0]
+        BM, nw, ns = cfg or QKFUSE_CFG
+        _igemm_qkr[(triton.cdiv(M, BM), H + 2 * hk)](x8, w, m, sh, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
+                                                     M, w.shape[1], x8.stride(0), w.stride(0), kc.stride(0), kc.stride(1), kc.stride(2),
+                                                     vc.stride(0), vc.stride(1), vc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
+                                                     NH=H, NKV=hk, D=HD, TQ_=TQ, QMX=QMAX, BM=BM, BK=128, RING=ring, num_warps=nw, num_stages=ns)
+
     @torch.no_grad()
     def forward_rows(self, tokens, slots, pos, tiles, qt):
         M = tokens.shape[0]
@@ -729,9 +824,15 @@ class IntV3Fast(IntV3):
                 _norm8s[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, p["n1"][0], p["n1"][1], HAS_Y=y is not None, BLOCK=1024)
             else:
                 _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024, **NORM_W)
-            qkv = self._gemm(p, "qkv", x8, rs, rs0, static=s1)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
-            if self.q8 and QKR32 and p["qkr32"]:
+            fuse = QKFUSE and M >= QKFUSE and self.q8 and QKR32 and p["qkr32"] and GEMM_EPI and s1
+            if fuse:
+                self._qkfuse(p, x8, pos32, slot32, q8, qe, kc, vc, hk, self.ring[i])
+            else:
+                qkv = self._gemm(p, "qkv", x8, rs, rs0, static=s1)
+            if fuse:
+                pass
+            elif self.q8 and QKR32 and p["qkr32"]:
                 _qkrope3n[(M, H + 2 * hk)](qkv, pos32, slot32, self.cos32, self.sin32, p["Gq32"], p["Gk32"], q8, qe, kc, vc,
                                            qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                            NH=H, NKV=hk, D=HD, TQ_=TQ, QMX=QMAX, RING=self.ring[i], num_warps=QKR_WARPS,
