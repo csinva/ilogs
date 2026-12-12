@@ -25,7 +25,7 @@ def pct(x, y):
 
 
 def main():
-    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*"))
+    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*"))
     out = {}
     for t in tags:
         row = {}
@@ -36,6 +36,11 @@ def main():
         if t.startswith("kvw16_"):  # kvw16 (16K-event heal of kvw2_<arm>): vs v28q and the starting arm
             arm = "kvw2_" + t.split("_")[1]
             refs = dict(KVW_REFS, **{arm: (arm, arm)})
+        if t.startswith("kvw16b_"):  # kvw16b (5K more 16K steps from kvw16_<arm>, teacher v18wc_long): vs v28q and kvw16_<arm>
+            arm = "kvw16_" + t.split("_")[1]
+            refs = dict(KVW_REFS, **{arm: (arm, arm)})
+        if t.startswith("scan16_"):  # il02-scan (ScanAttn heals of v19 = kvw16_B, and the native control scan16_N): vs v19 and the control
+            refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), **({"scan16_N": ("scan16_N", "scan16_N")} if t != "scan16_N" else {})}
         for seg in (4096, 8192, 16384):  # 16384: kvw16 evals (il02_kvw_eval.sbatch SEGS="8192 16384")
             b = load(QD / t, f"ev{seg}")
             if not b:
