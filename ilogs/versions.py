@@ -680,6 +680,16 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.5 long-window model (2026-12-12, user: "the full Pareto curve that uses a second model to fill out the higher ratios"):
+    # v18.2-long-window-model (v18wc_long, 8K-32K) with v19.5's settings: no per-archive tuning, gate_k 0.25, number transforms,
+    # no zip-time copy hints; joined to v19.5 in Fig. 2a by a dotted line at the shared 8K point.
+    "ilogs-gpu-v19.5-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, fields=("auto", "lnum2", "ncol", "dec10"), vmask=True, marker=151669, vmask_min_tokens=1_750_000,
+                                       vmask_max_frac=0.75, vpack=True, copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v19.5 (2026-12-12) = v19.5a (v19.4 without zip-time copy hints) at 8K segments by default: best on the objective
     # J = 1.2 x zip + unzip per GB (user). Curve jobs 2678511-14 (as v19.5a): 8K J 26.1 (zip 10.7, unzip 13.3 min) at 12.16;
     # 2K 24.7 at 11.51; 16K 26.3 at 12.20. Dominates v18.11-no-gains (8K 27.9 at 12.14); vs v19.4 8K J -10% for ratio -0.8%.
