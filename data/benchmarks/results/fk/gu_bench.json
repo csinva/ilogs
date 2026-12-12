@@ -1,0 +1,406 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-kvw_B/model.safetensors",
+ "epi2": true,
+ "epi3": [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true
+ ],
+ "exact": {
+  "l0_full_epi2": true,
+  "l0_full_epi3": true,
+  "l0_full_epi4": true,
+  "l0_typ_epi2": true,
+  "l0_typ_epi3": true,
+  "l0_typ_epi4": true,
+  "l1_full_epi2": true,
+  "l1_full_epi3": true,
+  "l1_full_epi4": true,
+  "l1_typ_epi2": true,
+  "l1_typ_epi3": true,
+  "l1_typ_epi4": true,
+  "l2_full_epi2": true,
+  "l2_full_epi3": true,
+  "l2_full_epi4": true,
+  "l2_typ_epi2": true,
+  "l2_typ_epi3": true,
+  "l2_typ_epi4": true,
+  "l3_full_epi2": true,
+  "l3_full_epi3": true,
+  "l3_full_epi4": true,
+  "l3_typ_epi2": true,
+  "l3_typ_epi3": true,
+  "l3_typ_epi4": true,
+  "l4_full_epi2": true,
+  "l4_full_epi3": true,
+  "l4_full_epi4": true,
+  "l4_typ_epi2": true,
+  "l4_typ_epi3": true,
+  "l4_typ_epi4": true,
+  "l5_full_epi2": true,
+  "l5_full_epi3": true,
+  "l5_full_epi4": true,
+  "l5_typ_epi2": true,
+  "l5_typ_epi3": true,
+  "l5_typ_epi4": true,
+  "l6_full_epi2": true,
+  "l6_full_epi3": true,
+  "l6_full_epi4": true,
+  "l6_typ_epi2": true,
+  "l6_typ_epi3": true,
+  "l6_typ_epi4": true,
+  "l7_full_epi2": true,
+  "l7_full_epi3": true,
+  "l7_full_epi4": true,
+  "l7_typ_epi2": true,
+  "l7_typ_epi3": true,
+  "l7_typ_epi4": true,
+  "l8_full_epi2": true,
+  "l8_full_epi3": true,
+  "l8_full_epi4": true,
+  "l8_typ_epi2": true,
+  "l8_typ_epi3": true,
+  "l8_typ_epi4": true,
+  "l9_full_epi2": true,
+  "l9_full_epi3": true,
+  "l9_full_epi4": true,
+  "l9_typ_epi2": true,
+  "l9_typ_epi3": true,
+  "l9_typ_epi4": true,
+  "l10_full_epi2": true,
+  "l10_full_epi3": true,
+  "l10_full_epi4": true,
+  "l10_typ_epi2": true,
+  "l10_typ_epi3": true,
+  "l10_typ_epi4": true,
+  "l11_full_epi2": true,
+  "l11_full_epi3": true,
+  "l11_full_epi4": true,
+  "l11_typ_epi2": true,
+  "l11_typ_epi3": true,
+  "l11_typ_epi4": true,
+  "l12_full_epi2": true,
+  "l12_full_epi3": true,
+  "l12_full_epi4": true,
+  "l12_typ_epi2": true,
+  "l12_typ_epi3": true,
+  "l12_typ_epi4": true,
+  "l13_full_epi2": true,
+  "l13_full_epi3": true,
+  "l13_full_epi4": true,
+  "l13_typ_epi2": true,
+  "l13_typ_epi3": true,
+  "l13_typ_epi4": true
+ },
+ "ms": {
+  "M3008_epi1": 0.1206,
+  "M3008_epi2": 0.118,
+  "M3008_epi3": 0.1045,
+  "M3008_epi4": 0.1071,
+  "M16384_epi1": 0.6302,
+  "M16384_epi2": 0.6035,
+  "M16384_epi3": 0.531,
+  "M16384_epi4": 0.5454
+ },
+ "scan": [
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 32,
+   "warps": 4,
+   "stages": 2,
+   "ms": 0.1223
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 32,
+   "warps": 4,
+   "stages": 3,
+   "ms": 0.1176
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 32,
+   "warps": 4,
+   "stages": 4,
+   "ms": 0.1194
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 32,
+   "warps": 8,
+   "stages": 2,
+   "ms": 0.1668
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 32,
+   "warps": 8,
+   "stages": 3,
+   "ms": 0.1166
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 32,
+   "warps": 8,
+   "stages": 4,
+   "ms": 0.1204
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 64,
+   "warps": 4,
+   "stages": 2,
+   "ms": 0.1371
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 64,
+   "warps": 4,
+   "stages": 3,
+   "ms": 0.16
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 64,
+   "warps": 4,
+   "stages": 4,
+   "ms": 0.1612
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 64,
+   "warps": 8,
+   "stages": 2,
+   "ms": 0.1232
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 64,
+   "warps": 8,
+   "stages": 3,
+   "ms": 0.105
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 64,
+   "warps": 8,
+   "stages": 4,
+   "ms": 0.1064
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 128,
+   "warps": 4,
+   "stages": 2,
+   "ms": 0.4623
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 128,
+   "warps": 4,
+   "stages": 3,
+   "ms": 0.6003
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 128,
+   "warps": 4,
+   "stages": 4,
+   "ms": 0.6093
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 128,
+   "warps": 8,
+   "stages": 2,
+   "ms": 0.1616
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 128,
+   "warps": 8,
+   "stages": 3,
+   "ms": 0.1446
+  },
+  {
+   "M": 3008,
+   "epi": 3,
+   "BM": 128,
+   "warps": 8,
+   "stages": 4,
+   "ms": 0.1456
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 32,
+   "warps": 4,
+   "stages": 2,
+   "ms": 0.5995
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 32,
+   "warps": 4,
+   "stages": 3,
+   "ms": 0.5747
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 32,
+   "warps": 4,
+   "stages": 4,
+   "ms": 0.5861
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 32,
+   "warps": 8,
+   "stages": 2,
+   "ms": 0.8497
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 32,
+   "warps": 8,
+   "stages": 3,
+   "ms": 0.5764
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 32,
+   "warps": 8,
+   "stages": 4,
+   "ms": 0.5958
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 64,
+   "warps": 4,
+   "stages": 2,
+   "ms": 0.6754
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 64,
+   "warps": 4,
+   "stages": 3,
+   "ms": 0.8136
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 64,
+   "warps": 4,
+   "stages": 4,
+   "ms": 0.8185
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 64,
+   "warps": 8,
+   "stages": 2,
+   "ms": 0.6178
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 64,
+   "warps": 8,
+   "stages": 3,
+   "ms": 0.5344
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 64,
+   "warps": 8,
+   "stages": 4,
+   "ms": 0.5357
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 128,
+   "warps": 4,
+   "stages": 2,
+   "ms": 2.1267
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 128,
+   "warps": 4,
+   "stages": 3,
+   "ms": 3.1167
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 128,
+   "warps": 4,
+   "stages": 4,
+   "ms": 3.1451
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 128,
+   "warps": 8,
+   "stages": 2,
+   "ms": 0.7683
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 128,
+   "warps": 8,
+   "stages": 3,
+   "ms": 0.6737
+  },
+  {
+   "M": 16384,
+   "epi": 3,
+   "BM": 128,
+   "warps": 8,
+   "stages": 4,
+   "ms": 0.6723
+  }
+ ]
+}

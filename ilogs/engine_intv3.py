@@ -49,6 +49,9 @@ KV_HMAJ = int(_os.environ.get("ILOGS_KV_HMAJ", "0"))
 # ILOGS_QKR32=1     _qkrope3n: q/k norm + RoPE + KV write in int32 where the values provably fit (needs p["qkr32"])
 # ILOGS_IATT_OREQ=1 the attention kernels write A8 themselves (engine_int_attn OREQ) at static a sites: no o buffer, no _oreq3
 GU_EPI2 = _os.environ.get("ILOGS_GU_EPI2", "0") == "1"
+# ILOGS_GU_EPI3=1 / 2 (off): _gu_epi3, the gu epilogue with both requants in int32 (split accumulator; needs p["epi3"], checked
+# per layer at load, else the EPI2 / int64 path); 2: also g sigmoid(g) * u through one float64 product (no int64 left)
+GU_EPI3 = int(_os.environ.get("ILOGS_GU_EPI3", "0"))
 QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-11 (v18.7; A/B 2676820, same bytes)
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
@@ -353,6 +356,12 @@ def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, s
         wu = tl.load(W + (NI + rn)[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < NI) & (kk[None, :] < K), other=0)
         ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
         au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
+    if EPI == 3:
+        _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 0)
+        return
+    if EPI == 4:
+        _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 1)
+        return
     if EPI == 2:  # SIG is the packed table
         _gu_epi2(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn)
         return
@@ -445,6 +454,61 @@ def _gu_epi2(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn):
     h = tl.minimum(tl.maximum(hh, -lim), lim).to(tl.int32)
     h = tl.where(rn[None, :] < NI, h, 0)
     e = tl.maximum(_bitlen_v(tl.max(tl.abs(h), 1).to(tl.int64)) - 7, 0).to(tl.int32)
+    half = tl.where(e > 0, tl.full(e.shape, 1, tl.int32) << tl.maximum(e - 1, 0), 0)
+    d = tl.minimum(tl.maximum((h + half[:, None]) >> e[:, None], -127), 127).to(tl.int8)
+    tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+    tl.store(DE + rm * NB + pn, e.to(tl.int8), mask=rm < M)
+
+
+@triton.jit
+def _rq32(acc, m, sh):
+    """(acc m + 2^(sh - 1)) >> sh in int32, for 8 <= sh <= 30, 0 <= m and |acc >> 8| m + m + 2^22 < 2^31 (checked at load for
+    |acc| <= 2^24 = 1024 x 128 x 128, the int8 dot's bound): acc = ah 2^8 + al, 0 <= al < 2^8 (arithmetic shift), so
+    floor((ah m 2^8 + (al m + half)) / 2^sh) = floor((ah m + floor((al m + half) / 2^8)) / 2^(sh - 8)) (nested floors);
+    al m + half < 2^8 m + 2^29 < 2^31."""
+    ah = acc >> 8
+    al = acc & 255
+    b = al * m + (tl.full(sh.shape, 1, tl.int32) << (sh - 1))
+    return (ah * m + (b >> 8)) >> (sh - 8)
+
+
+@triton.jit
+def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.constexpr):
+    """_gu_epi2 with the two requants in int32 (_rq32; ILOGS_GU_EPI3, IntV3Fast p["epi3"]) and, F64, hh = (t u + 2^11) >> 12
+    clamped to +-lim through float64: t u is exact below 2^53, and a product at or above 2^53 rounds to a float64 whose
+    quotient by 2^12 is still above lim = 127 << ECAP < 2^31 (ECAP <= 23), so the clamp gives +-lim as the int64 does;
+    (f + 2048) / 4096 and floor are exact (power-of-two scaling)."""
+    mg = tl.load(MQ + rn, mask=rn < NI, other=0).to(tl.int32)[None, :]
+    sg_ = tl.load(SH + rn, mask=rn < NI, other=8).to(tl.int32)[None, :]
+    mu = tl.load(MQ + NI + rn, mask=rn < NI, other=0).to(tl.int32)[None, :]
+    su = tl.load(SH + NI + rn, mask=rn < NI, other=8).to(tl.int32)[None, :]
+    g = _rq32(ag, mg, sg_)
+    u = _rq32(au, mu, su)
+    a_ = tl.abs(tl.maximum(g, -2147483647))
+    idx = tl.minimum(a_ >> 6, 1024)
+    big = idx >= 1024
+    fr = tl.where(big, 0, a_ & 63)
+    w = tl.load(SIGP + idx)
+    sg = (w & 131071) + ((((w >> 17) * fr) + 32) >> 6)
+    neg = g < 0
+    sg = tl.where(neg, 65536 - sg, sg)
+    x = tl.where(big, 0, a_).to(tl.uint32) * sg.to(tl.uint32)
+    tp = ((x + 32768) >> 16).to(tl.int32)
+    tn = ((x + 32767) >> 16).to(tl.int32)
+    t = tl.where(big, tl.where(neg, 0, g), tl.where(neg, -tn, tp))
+    if F64:
+        limf = (tl.full((), 127, tl.int32) << ECAP).to(tl.float64)
+        hf = tl.floor((t.to(tl.float64) * u.to(tl.float64) + 2048.0) * 0.000244140625)
+        h = tl.minimum(tl.maximum(hf, -limf), limf).to(tl.int32)
+    else:
+        hh = (t.to(tl.int64) * u.to(tl.int64) + (1 << 11)) >> 12
+        lim = tl.full((), 127, tl.int64) << ECAP.to(tl.int64)
+        h = tl.minimum(tl.maximum(hh, -lim), lim).to(tl.int32)
+    h = tl.where(rn[None, :] < NI, h, 0)
+    hm = tl.max(tl.abs(h), 1)  # < 2^31 (|h| <= 127 << ECAP): max(bitlen - 7, 0) = the number of k in 7 .. 30 with hm >= 2^k
+    e = tl.zeros(hm.shape, tl.int32)
+    for k in tl.static_range(7, 31):
+        e += (hm >= (1 << k)).to(tl.int32)
     half = tl.where(e > 0, tl.full(e.shape, 1, tl.int32) << tl.maximum(e - 1, 0), 0)
     d = tl.minimum(tl.maximum((h + half[:, None]) >> e[:, None], -127), 127).to(tl.int8)
     tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
@@ -612,6 +676,12 @@ class IntV3Fast(IntV3):
             for m_, sh_ in ((int(p["mq"]), int(p["shq"])), (int(p["mk"]), int(p["shk"]))):
                 ok = ok and 1 <= sh_ <= 30 and 0 <= m_ and (2 * A + 1) * m_ + (1 << (sh_ - 1)) < (1 << 31)
             p["qkr32"] = bool(ok and self.q8 and i not in self.k4_layers and QMAX < (1 << 24))
+            p["epi3"] = False  # _rq32's bounds for the gu GEMM: K = 1024 int8 inputs, per-column m and sh
+            if "gu8" in p and self.epi2:
+                w_, m_, sh_ = p["gu8"]
+                mmax = int(m_.max())
+                p["epi3"] = bool(w_.shape[1] * 128 * 128 <= (1 << 24) and int(m_.min()) >= 0 and int(sh_.min()) >= 8 and int(sh_.max()) <= 30
+                                 and (1 << 16) * mmax + mmax + (1 << 22) < (1 << 31))
         self.tab = torch.zeros(1, dtype=torch.int32, device="cuda")
         self.gcfg, self.gcfg_big = (32, 64, 128), (128, 64, 128)
         self.hw8 = self.head_w.contiguous()
@@ -727,7 +797,9 @@ class IntV3Fast(IntV3):
                 epi = int(GEMM_EPI and bool(s2) and self.epi32)
                 if epi and GU_EPI2 and self.epi2:
                     epi = 2
-                _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sigp if epi == 2 else self.sig32, d8, de, M, nI, 1024,
+                if epi and GU_EPI3 and p["epi3"]:
+                    epi = 3 if GU_EPI3 == 1 else 4
+                _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sigp if epi >= 2 else self.sig32, d8, de, M, nI, 1024,
                                                            self.decap, x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8,
                                                            num_stages=3, EPI=epi)
                 wd, md, shd = p["down8"]
