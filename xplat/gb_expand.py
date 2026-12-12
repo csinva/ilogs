@@ -5,6 +5,8 @@ stored per-input token counts. numpy only, no ilogs import. Only the expansion i
 
     python xplat/gb_expand.py --test [--main <ilogs checkout>]     # random copy lists, equal to main's expand
 """
+import os
+
 import numpy as np
 
 
@@ -101,8 +103,10 @@ def parse_gb(blob, D, V):
     single-input container without its 12-byte magic and fingerprint, per-input dedup off).
     D: ilogs.dedup (decoder side: _unlz, decode_copies_cols, check_copies). -> dict(fp, present bool [V] or None, marker,
     counts, bodies, copies)."""
+    if blob[:4] == AMAGIC and blob[4] == 5:
+        return parse_gb5(blob, D, V)
     if blob[:4] != AMAGIC or blob[4] not in (2, 3):
-        raise ValueError("not a version-2 / 3 GB archive")
+        raise ValueError("not a version-2 / 3 / 5 GB archive")
     fp = bytes(blob[5:13])
     pos = 13
     fl = blob[pos]; pos += 1
@@ -146,6 +150,30 @@ def parse_gb(blob, D, V):
         raise ValueError("trailing data in GB archive")
     D.check_copies(copies, sum(counts))
     return dict(fp=fp, present=present, marker=marker, gains=gains, vpack=vpack, pairs=pairs, fields=fside, m_far=m_far, m_near=m_near, counts=counts, bodies=bodies, copies=copies)
+
+
+def parse_gb5(blob, D, V, segment=None):
+    """Compact GB archive (version 5, ilogs-gpu-v19.8, ilogs/gb_compact.py): parsed by main's torch-free gb_compact.read into the
+    same dict as parse_gb (bodies without the coder container's magic + fingerprint). Pairs come decoded: "pairs_decoded" =
+    (pr, pseg, prule, mkp), and the caller skips pairs.decode_record. segment: the coder's segment (cuts are derived from it;
+    default: the fingerprint's config is not parsed here, so the caller passes it via GB5_SEGMENT or the argument)."""
+    from types import SimpleNamespace
+    from ilogs import gb_compact, pairs as P
+    seg = segment or int(os.environ.get("GB5_SEGMENT", "0"))
+    if not seg:
+        raise ValueError("version-5 GB archive: the coder segment is needed (GB5_SEGMENT)")
+    fp = bytes(blob[5:13])
+    R = gb_compact.read(SimpleNamespace(fp=fp, segment=seg, hoist=1, frame2=True), blob)
+    fl = R["fl"]
+    if fl & 4:
+        raise ValueError("version-5 archive with gains: not ported")
+    npairs = len(R["pr"]) if R["pr"] is not None else 0
+    present = gb_compact.vocab_from_raw(R["vraw"], fl, P.BASE + npairs) if R["vraw"] is not None else None
+    D.check_copies(R["copies"], sum(R["counts"]))
+    return dict(fp=fp, present=present, marker=R["marker"], gains=None, vpack=bool(fl & 8),
+                pairs=b"" if fl & 64 else None, pairs_decoded=(R["pr"], R["pseg"], R["prule"], R["mkp"]) if fl & 64 else None,
+                fields=R["fside"], m_far=R["m_far"], m_near=R["m_near"], counts=R["counts"],
+                bodies=[b[12:] for b in R["bodies"]], copies=R["copies"])
 
 
 def keep_from(copies, total):

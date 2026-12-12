@@ -506,7 +506,7 @@ def main():
                     raise ValueError("the archive's pair dictionary is not the model's")
                 return md[:n]
             PR.find_shared = _find
-            pr, pseg, prule, mkp = PR.decode_record(gb["pairs"])
+            pr, pseg, prule, mkp = gb["pairs_decoded"] if gb.get("pairs_decoded") else PR.decode_record(gb["pairs"])   # v5: read by gb_compact
             if prule != "file" or len(pr) != m.NP:        # rows other than the file's (rules a / mean / c1) or a shorter dictionary: not ported
                 sys.exit(f"pair rule {prule} with {len(pr)} pairs: this decoder supports the int file's trained rows (rule file, n {m.NP})")
             gb["pair_dict"], gb["pair_mk"] = pr, mkp
