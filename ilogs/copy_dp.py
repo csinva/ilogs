@@ -265,7 +265,8 @@ def _score(coder, segs, segm):
             pc.append(_seg_piece(lo, hi, len(s)))
             bt.append(30.0 - np.log2(np.maximum(np.asarray(hi, np.float64) - np.asarray(lo, np.float64), 1.0)))
         return pc, bt
-    if SCORE_PIPE > 1 and len(segs) >= 4 * SCORE_PIPE:  # ILOGS_DP_SCORE_PIPE = K: K groups of segments; a thread codes group g
+    full = max(1, coder.zip_rows // max(1, getattr(coder, "ring_rows", 0) or coder.zip_rows))  # segments that fill one zip call
+    if SCORE_PIPE > 1 and len(segs) >= 4 * SCORE_PIPE * full:  # (smaller groups would leave the calls part empty: pass 2 chunks)  # ILOGS_DP_SCORE_PIPE = K: K groups of segments; a thread codes group g
         # while the GPU scores group g + 1 (a segment's bounds depend only on its own events: same pieces)
         from concurrent.futures import ThreadPoolExecutor
         ln = np.cumsum([len(x) for x in segs])
