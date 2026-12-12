@@ -68,7 +68,7 @@ for rep in range(reps):
         y = gb_archive.decompress_archive(c, a)
         torch.cuda.synchronize(); u = time.time() - t
         ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s", "steady_tokens",
-                                           "tokens_total", "capture_s", "cap_slots", "n_jobs", "slot_steps", "unzip_pipe", "cpu_draft", "syncs")}
+                                           "tokens_total", "capture_s", "cap_slots", "n_jobs", "slot_steps", "unzip_pipe", "cpu_draft", "syncs", "unzip_idle")}
         if zs["stats"].get("events"):
             ust["tokens_per_event"] = round(zs["stats"]["residual"] / zs["stats"]["events"], 5)
         r = dict(set=gset, mb=mb, tag=tag, arm=name, knobs=d, rep=rep, version=VER, segment=kw["segment"], kv_gb=kw.get("kv_gb"), slots=c.slots,

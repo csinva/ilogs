@@ -43,6 +43,13 @@ DRAIN_ROWS = int(os.environ.get("ILOGS_DRAIN_ROWS", "0"))  # unzip gate: K = max
 # ILOGS_GATE_CAP=1 (off): with gate_k a step has at most R (1 + gate_k) + 1 logits rows, not R (spec + 1): cap the slots and size the
 # shared logits buffer by that (the int32 offset limit then allows ~6x more slots, and ~3.5 GB of logits buffer is freed for KV)
 GATE_CAP = os.environ.get("ILOGS_GATE_CAP", "0") == "1"
+# ILOGS_UNZIP_IDLE=1 (off): CUDA events around each chunk's replays and host timers (publish / pull / H2D / wait on the done flags)
+# into stats["unzip_idle"]: GPU gap per step between chunks in the steady phase (the host gating the GPU) and where the host time goes
+UNZIP_IDLE = os.environ.get("ILOGS_UNZIP_IDLE", "0") == "1"
+# ILOGS_CPU_FAST (0 off): CPU-draft rows to the GPU table through two reused pinned staging buffers (np.take straight into pinned
+# memory, an event per buffer) instead of a fresh pin_memory() per array and chunk; 2: also no np.unique of the rewritten rows
+# (a repeated row carries the same table entry; a torn one only gives a draft that fails). Drafts never change the bytes.
+CPU_FAST = int(os.environ.get("ILOGS_CPU_FAST", "0"))
 
 
 def _h2d(x, dev):
@@ -705,6 +712,7 @@ class EngineCoder(vc.VllmCoder):
         active = {}  # slot -> stream
         q = 0
         t0 = time.time(); replays = 0; syncs = 0
+        idl = dict(ev=[], pub=0.0, pull=0.0, h2d=0.0, wait=0.0, chunks=0)  # ILOGS_UNZIP_IDLE
         t_drain, drain_step, drain_tok0, cap_s, cap0 = None, 0, 0, 0.0, 0.0  # cap_s: time capturing new CUDA graphs (once per shape)
         ad = _SpecAdapt(self.spec, t0) if self.spec_adapt and not self.gate_k else None  # gate_k: the budget, not D, sets the rows
         if ad and self._mkt is not None:
@@ -747,6 +755,8 @@ class EngineCoder(vc.VllmCoder):
             if PROF and (syncs % PROF_EVERY == 4 if PROF_EVERY else syncs in (4, 5, 6)):
                 from torch.profiler import profile, ProfilerActivity
                 prof = profile(activities=[ProfilerActivity.CUDA]); prof.__enter__()
+            if UNZIP_IDLE:
+                ie0 = torch.cuda.Event(enable_timing=True); ie0.record()
             for ri in range(chunk):
                 if pipe and ri == chunk - pipe:  # ILOGS_UNZIP_PIPE: the done flags (and stream ids) after chunk - T steps, async
                     a = h2d(act)
@@ -761,21 +771,30 @@ class EngineCoder(vc.VllmCoder):
                 replays += 1
                 if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: log sampled steady steps (ilogs/sel_log.py)
                     from . import sel_log; sel_log.after_step(self, R, cap, replays, t_drain is None, chunk)
+            if UNZIP_IDLE:
+                ie1 = torch.cuda.Event(enable_timing=True); ie1.record(); idl["ev"].append((ie0, ie1, t_drain is None))
             if cpu is not None:  # while the GPU runs this chunk: last chunk's tokens to the workers, their rewritten rows to the GPU table
                 th = time.time()
                 if pend is not None:
                     if pipe:  # the token gather of the last chunk was async: wait for its copy (done before this chunk ran)
                         pend[3].synchronize(); pend = (pend[0], pend[1], pend[2].numpy())
                     cpu.publish(*pend); pend = None
-                rws = cpu.pull()
+                t1_ = time.time()
+                rws = cpu.pull() if CPU_FAST < 2 else cpu.pull(uniq=False)
+                t2_ = time.time()
                 if len(rws):
                     pulled += len(rws)
                     ca, ct, DMc = cpu.a, self._ct, self._ct["CD"].DM
-                    ri = torch.from_numpy(rws).pin_memory().to(dev, non_blocking=True)
-                    ct["dtok"].index_copy_(0, ri, torch.from_numpy(ca["dtok"].reshape(-1, DMc)[rws]).pin_memory().to(dev, non_blocking=True))
-                    ct["dsc"].index_copy_(0, ri, torch.from_numpy(ca["dsc"].reshape(-1, DMc)[rws]).pin_memory().to(dev, non_blocking=True))
-                    ct["key"].index_copy_(0, ri, torch.from_numpy(ca["key"].reshape(-1)[rws]).pin_memory().to(dev, non_blocking=True))
+                    if CPU_FAST:
+                        self._cpu_rows_h2d(rws, ca, ct, DMc, dev)
+                    else:
+                        ri = torch.from_numpy(rws).pin_memory().to(dev, non_blocking=True)
+                        ct["dtok"].index_copy_(0, ri, torch.from_numpy(ca["dtok"].reshape(-1, DMc)[rws]).pin_memory().to(dev, non_blocking=True))
+                        ct["dsc"].index_copy_(0, ri, torch.from_numpy(ca["dsc"].reshape(-1, DMc)[rws]).pin_memory().to(dev, non_blocking=True))
+                        ct["key"].index_copy_(0, ri, torch.from_numpy(ca["key"].reshape(-1)[rws]).pin_memory().to(dev, non_blocking=True))
                 host_s += time.time() - th
+                if UNZIP_IDLE and t_drain is None:
+                    idl["pub"] += t1_ - th; idl["pull"] += t2_ - t1_; idl["h2d"] += time.time() - t2_
             if prof is not None:
                 torch.cuda.synchronize(); prof.__exit__(None, None, None)
                 agg = self.stats.setdefault("prof", {})
@@ -785,7 +804,10 @@ class EngineCoder(vc.VllmCoder):
                         k = ev.key[:60]; agg[k] = agg.get(k, 0) + t / 1000 / (3 * chunk)  # ms per step
 
             if pipe:
+                tw_ = time.time()
                 fl_ev.synchronize()  # the GPU is still busy with the last T replays
+                if UNZIP_IDLE and t_drain is None:
+                    idl["wait"] += time.time() - tw_; idl["chunks"] += 1
                 nn_c = fl_h[:2].numpy()
                 done = (nn_c[0] >= nn_c[1]).tolist(); syncs += 1
                 if cpu is not None:
@@ -839,6 +861,13 @@ class EngineCoder(vc.VllmCoder):
             sm.on_done([], g, True)  # the last async gather
         if cpu is not None:
             self.stats["cpu_draft"] = dict(workers=self.cpu_draft, host_s=round(host_s, 2), rows_pulled=pulled)
+        if UNZIP_IDLE and idl["ev"]:  # steady chunks: GPU busy (first to last replay) and the gap to the next chunk's first replay
+            ev = idl.pop("ev")
+            busy = [a.elapsed_time(b) for a, b, s_ in ev if s_]
+            gap = [ev[i][1].elapsed_time(ev[i + 1][0]) for i in range(len(ev) - 1) if ev[i][2] and ev[i + 1][2]]
+            self.stats["unzip_idle"] = dict(chunks=len(busy), chunk=chunk, busy_ms_per_step=round(sum(busy) / max(len(busy), 1) / chunk, 3),
+                                            gap_ms_per_step=round(sum(gap) / max(len(gap), 1) / chunk, 3),
+                                            **{k + "_ms_per_chunk": round(1e3 * v / max(idl["chunks"], 1), 2) for k, v in idl.items() if k != "chunks"})
             cpu.close()
         if self._ix is not None:
             self.stats["ngram_index"] = self._ix.summary()
@@ -878,6 +907,31 @@ class EngineCoder(vc.VllmCoder):
             out.setdefault(i, []).append(logged[j])
         self._graphs.clear()
         return out
+
+    def _cpu_rows_h2d(self, rws, ca, ct, DM, dev):
+        """ILOGS_CPU_FAST: the rewritten CPU-draft rows into the GPU table through two reused pinned buffers (alternating; a buffer
+        is refilled only after the event recorded behind its last copies), gathered by np.take straight into pinned memory."""
+        k = len(rws)
+        self._hbi = bi = (getattr(self, "_hbi", 0) + 1) % 2
+        hb = self.__dict__.setdefault("_hb", [None, None])
+        b = hb[bi]
+        if b is not None:
+            b["ev"].synchronize()
+        if b is None or b["cap"] < k:
+            cap = int(k * 1.5) + 4096
+            b = hb[bi] = dict(cap=cap, ev=torch.cuda.Event(), r=torch.empty(cap, dtype=torch.int64, pin_memory=True),
+                              dt=torch.empty(cap, DM, dtype=torch.int32, pin_memory=True), ds=torch.empty(cap, DM, dtype=torch.float32, pin_memory=True),
+                              ky=torch.empty(cap, dtype=torch.int64, pin_memory=True))
+        r, dt, ds, ky = b["r"][:k], b["dt"][:k], b["ds"][:k], b["ky"][:k]
+        r.numpy()[:] = rws
+        np.take(ca["dtok"].reshape(-1, DM), rws, axis=0, out=dt.numpy())
+        np.take(ca["dsc"].reshape(-1, DM), rws, axis=0, out=ds.numpy())
+        np.take(ca["key"].reshape(-1), rws, out=ky.numpy())
+        rd = r.to(dev, non_blocking=True)
+        ct["dtok"].index_copy_(0, rd, dt.to(dev, non_blocking=True))
+        ct["dsc"].index_copy_(0, rd, ds.to(dev, non_blocking=True))
+        ct["key"].index_copy_(0, rd, ky.to(dev, non_blocking=True))
+        b["ev"].record()
 
     def _spec_logits(self, rows):
         """v17: one logits buffer for every captured spec graph (row buckets replay one at a time on one stream), sized for the
