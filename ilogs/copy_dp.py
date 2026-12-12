@@ -50,6 +50,7 @@ MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
 DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
 RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
+SPEC_SEL = os.environ.get("ILOGS_DP_SPEC_SEL", "0") == "1"  # pass 2: build the next chunk's parse in a thread while the GPU scores this one
 SPLIT = os.environ.get("ILOGS_DP_SPLIT", "0") == "1"  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
 GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
 GATE_DENS = 0.2  # bits per event
@@ -600,7 +601,7 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
                 bad[s] = True
         return bad
 
-    def clean(csel):
+    def clean(csel, rv=None):
         """build csel; a segment whose events leave the vocabulary record goes back to pass 1 (with every selected segment of
         its input if the bad segment was not selected itself)."""
         for it in range(32):
@@ -608,7 +609,10 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
             bad = vocab_bad(p) if csel.any() else np.zeros(len(seg_g0), dtype=bool)
             if not bad.any():
                 return p, csel
-            st["dp_vocab_reverts"] = st.get("dp_vocab_reverts", 0) + int(bad.sum())
+            if rv is None:
+                st["dp_vocab_reverts"] = st.get("dp_vocab_reverts", 0) + int(bad.sum())
+            else:  # a speculative build (ILOGS_DP_SPEC_SEL): counted only if it is used
+                rv["n"] = rv.get("n", 0) + int(bad.sum())
             own = np.asarray(p1.owner)
             drop = bad.copy()
             drop |= np.isin(own, own[bad & ~csel]) & csel
@@ -631,15 +635,39 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     delta = np.zeros(len(seg_g0), dtype=np.float64)
     pos, used, gpu2, nmiss, t_sel, t_p2 = 0, 0, 0.0, 0, time.time() - t, 0.0
     cev = np.cumsum(nev[cand]) if len(cand) else np.zeros(0, np.int64)
+    def chunk_end(pos):
+        stop = int(np.searchsorted(cev, (cev[pos - 1] if pos else 0) + max(1.0, CHUNK * nev.sum()), side="left")) + 1
+        return min(stop, len(cand), int(np.searchsorted(cev, budget, side="right")))
+
+    nxt, ex = None, None
+    if SPEC_SEL:
+        from concurrent.futures import ThreadPoolExecutor
+        ex = ThreadPoolExecutor(1)
+
+    def spec_clean(csel):
+        rv = {}
+        p, c = clean(csel, rv)
+        return p, c, rv
+
     while pos < len(cand) and used < budget:
         t = time.time()
-        stop = int(np.searchsorted(cev, (cev[pos - 1] if pos else 0) + max(1.0, CHUNK * nev.sum()), side="left")) + 1
-        stop = min(stop, len(cand), int(np.searchsorted(cev, budget, side="right")))
+        stop = chunk_end(pos)
         if stop <= pos:
             break
         csel = np.zeros(len(seg_g0), dtype=bool); csel[cand[pos:stop]] = True
+        if nxt is not None and nxt[0] == pos and nxt[1] == stop:
+            p, csel, rv = nxt[2].result()
+            if rv.get("n"):
+                st["dp_vocab_reverts"] = st.get("dp_vocab_reverts", 0) + rv["n"]
+        else:
+            p, csel = clean(csel)
+        nxt = None
         pos = stop
-        p, csel = clean(csel)
+        if ex is not None:  # ILOGS_DP_SPEC_SEL: the next chunk depends only on pos (results decide only whether it is used)
+            s2 = chunk_end(pos)
+            if s2 > pos and pos < len(cand):
+                c2 = np.zeros(len(seg_g0), dtype=bool); c2[cand[pos:s2]] = True
+                nxt = (pos, s2, ex.submit(spec_clean, c2))
         t_sel += time.time() - t
         if p is None or not csel.any():
             chunks.append(dict(events=0, saved=0)); continue
@@ -656,6 +684,8 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         chunks.append(dict(events=int(nm_ev), saved=round(float(-d[ok].sum())), rate=round(rate, 2)))
         if rate < RATE:
             break
+    if ex is not None:
+        ex.shutdown(wait=False, cancel_futures=True)  # an unused speculative build may still finish in the background
     sel = sel_all
     st.update(dp_select_s=round(t_sel, 2), dp_pass2_s=round(t_p2, 2), dp_pass2_gpu_s=round(gpu2, 2), dp_selected=int(sel.sum()),
               dp_rescored_segments=nmiss, dp_rescored_events=int(used), dp_rescore_frac=round(used / max(1, nev.sum()), 4),
