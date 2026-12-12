@@ -760,16 +760,25 @@ def mac_tufazip():
 
 
 def mac_v05():
-    """{segment: {part: (ratio or None, zip s/GB, unzip s/GB, round trip)}}: ilogs-v0.5's recipe (stock Qwen3-0.6B-Base, all segments
-    batched) in PyTorch on MPS, one file per part and segment length."""
-    out = {}
+    """{segment: {part: (ratio or None, zip s/GB, unzip s/GB, round trip, forward-only zip s/GB)}}: ilogs-v0.5's recipe (stock
+    Qwen3-0.6B-Base, all segments batched) in PyTorch on MPS (xplat/mac_v05.py: <part>_<seg>.json, plus <part>_<seg>_ratio.json with
+    the whole set's forward ratio). Zip time is the decode-path zip: a one-shot forward on MPS is not batch-invariant, so only archives
+    zipped on the decode path round-trip. Ratio: the whole set's (ratio_forward_all, within a few bytes of the decode-path archive)
+    when measured, else the measured groups' decode-path ratio."""
+    acc = {}
     for f in sorted(MAC_V05.glob("*.json")) if MAC_V05.exists() else []:
         g = json.load(open(f))
-        m = re.match(r"(\w+?)_(\d+)$", f.stem)
+        m = re.match(r"(\w+?)_(\d+)(_ratio)?$", f.stem)
         p, sg = g.get("part") or (m and m[1]), g.get("segment") or (m and int(m[2]))
-        z, u = g.get("zip_s_per_GB"), g.get("unzip_s_per_GB")
-        if p in PARTS and sg and z and u:
-            out.setdefault(int(sg), {})[p] = (g.get("ratio_gm") or g.get("ratio") or g.get("ratio_decodepath"), z, u, bool(g.get("roundtrip")))
+        if p in PARTS and sg:
+            d = acc.setdefault((int(sg), p), {})
+            d.update({k: v for k, v in g.items() if v is not None and (k not in d or not (m and m[3]))})  # the main file's times win
+    out = {}
+    for (sg, p), g in acc.items():
+        z, u = g.get("zip_decodepath_s_per_GB"), g.get("unzip_s_per_GB")
+        if z and u and g.get("groups_measured"):
+            out.setdefault(sg, {})[p] = (g.get("ratio_forward_all") or g.get("ratio_decodepath"), z, u, bool(g.get("roundtrip")),
+                                         g.get("zip_forward_all_s_per_GB") or g.get("zip_s_per_GB"))
     return out
 
 
@@ -799,7 +808,7 @@ def fig1_mac(pts):
         mac.setdefault(("tufazip", "tufazip v2"), {})[part] = (r, g["zip_s_per_GB"], g["unzip_s_per_GB"], g.get("roundtrip", False))
     v05 = mac_v05()
     unz, zp = mac_ilogs_rates()
-    v05_own = []
+    v05_own, v05_fw = [], []
     want = {}  # (model, segment) -> H100 point's label, for the caption's pending list
     mpts = []
     for pt in pts:
@@ -816,7 +825,9 @@ def fig1_mac(pts):
             own = all(v[3] and v[0] for v in d.values())  # the Mac's own ratios when every round trip passes, else the H100 point's
             r = wmean(d)[0] if own else pt["y"]
             z, u = (sum(PART_W[p] * d[p][i] for p in PARTS) / sum(PART_W.values()) for i in (1, 2))
-            tip = (f"Mac ({MAC_HW}), ilogs-v0.5's recipe in PyTorch on Metal (stock Qwen3-0.6B-Base, fp16/bf16, all segments batched; not vLLM), {lab}: "
+            fw = sum(PART_W[p] * d[p][4] for p in PARTS) / sum(PART_W.values())
+            v05_fw.append(fw)
+            tip = (f"Mac ({MAC_HW}), ilogs-v0.5's recipe in PyTorch on Metal (stock Qwen3-0.6B-Base, bf16, all segments batched; not vLLM; zip on the decode path, a one-shot forward alone: {fmt(fw)} per GB), {lab}: "
                    f"ratio {r:.2f}" + (", the Mac's own" if own else ", the H100 point's (a Mac round trip failed or gave no ratio)")
                    + f", zip about {fmt(z)} and unzip about {fmt(u)} per GB (H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])})"
                    + ("; " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS) if own else ""))
@@ -851,9 +862,10 @@ def fig1_mac(pts):
     if not v05_own:
         pend.append("ilogs-v0.5")
     v05s = ("" if not v05_own else
-            " ilogs-v0.5: the same recipe (stock Qwen3-0.6B-Base, every segment batched) in PyTorch on MPS, not vLLM, in fp16/bf16 instead of FP8; "
-            "float arithmetic, so its archives are not byte-identical to the H100&rsquo;s; ratios: "
-            + ("the Mac&rsquo;s own." if all(v05_own) else "the Mac&rsquo;s own where every round trip passes, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else "the H100 point&rsquo;s at the same segment length."))
+            " ilogs-v0.5: the same recipe (stock Qwen3-0.6B-Base, every segment batched) in PyTorch on MPS, not vLLM, in bf16 instead of FP8; "
+            "float arithmetic, so its archives are not byte-identical to the H100&rsquo;s; zip on the decode path, since a one-shot forward on MPS is not batch-invariant "
+            f"(its archives do not decode; the forward alone would take {fmt(min(v05_fw))} to {fmt(max(v05_fw))} per GB); ratios: "
+            + ("the Mac&rsquo;s own (whole set, where measured)." if all(v05_own) else "the Mac&rsquo;s own where every round trip passes, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else "the H100 point&rsquo;s at the same segment length."))
     tzs = ("" if len(tz) < len(PARTS) else
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
            + ("its own ratios." if all(tz_own.values()) else "the H100 row&rsquo;s ratios."))
