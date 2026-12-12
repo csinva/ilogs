@@ -8,6 +8,7 @@ Per Loghub system: the share of its fingerprints found in any scanned training d
 at most BOILER documents of a source ("rare": shared log templates such as kernel or sshd lines recur in many documents,
 copied text does not). A system with a rare share above 1% is dropped from the eval sets.
 Writes data/loghub/results/overlap.json. Run: .venv/bin/python data/loghub/overlap_check.py [--procs 48]
+--sets gb/gb --tag gb: the same check on the 10^9-byte archive of data/loghub/make_gb.py (writes overlap_gb.json).
 """
 import argparse, collections, glob, json, sys, time
 from multiprocessing import Pool
@@ -33,13 +34,14 @@ def loghub_fps(f):
 
 
 _U = None
+UNION_PATH = LOGHUB / "fp_union.npy"
 
 
 def scan(args):
     src, base, rows = args
     global _U
     if _U is None:
-        _U = np.load(LOGHUB / "fp_union.npy")
+        _U = np.load(UNION_PATH)
     t = np.memmap(base + ".bin", dtype=np.uint32, mode="r")
     d = np.load(base + ".docs.npy")
     res, ntok = [], 0
@@ -57,16 +59,22 @@ def scan(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--procs", type=int, default=48)
+    ap.add_argument("--sets", default="t1,rate", help="comma-separated dirs under LOGHUB whose *.log files are checked")
+    ap.add_argument("--tag", default="", help="suffix of the output and fingerprint-union files (overlap_<tag>.json)")
     a = ap.parse_args()
+    sfx = f"_{a.tag}" if a.tag else ""
+    out_path, union_path = OUT.with_name(f"overlap{sfx}.json"), LOGHUB / f"fp_union{sfx}.npy"
+    global UNION_PATH
+    UNION_PATH = union_path
     t0 = time.time()
     with Pool(a.procs) as p:
-        lf = p.map(loghub_fps, sorted(LOGHUB.glob("t1/*.log")) + sorted(LOGHUB.glob("rate/*.log")))
+        lf = p.map(loghub_fps, [f for d in a.sets.split(",") for f in sorted((LOGHUB / d).glob("*.log"))])
     sysfp = collections.defaultdict(list)
     for part, sy, h in lf:
         sysfp[sy].append(h)
     sysfp = {k: np.unique(np.concatenate(v)) for k, v in sysfp.items()}
     union = np.unique(np.concatenate(list(sysfp.values())))
-    np.save(LOGHUB / "fp_union.npy", union)
+    np.save(union_path, union)
     print(f"loghub fingerprints {len(union):,} ({time.time() - t0:.0f} s)", flush=True)
     rng = np.random.default_rng(0)
     jobs, plan = [], {}
@@ -112,8 +120,9 @@ def main():
     out["all"] = dict(fingerprints=len(u), any_share=len(u & anyh) / len(u), rare_share=len(u & rare) / len(u))
     out["seconds"] = round(time.time() - t0)
     print("all", out["all"], flush=True)
-    OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps(out, indent=1) + "\n")
+    out["sets"] = a.sets
+    out_path.parent.mkdir(exist_ok=True)
+    out_path.write_text(json.dumps(out, indent=1) + "\n")
 
 
 if __name__ == "__main__":

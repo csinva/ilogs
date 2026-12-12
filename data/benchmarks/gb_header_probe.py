@@ -54,6 +54,8 @@ def _heldout(sub):
 
 PAIRLOGS = "/data20/chandan.singh/data/pairlogs/sessions"
 LOGHUB = "/data20/chandan.singh/data/loghub"  # t1/ and rate/ of data/loghub/make_sets.py
+LOGHUB_GB = {"gb_loghub": "gb", "rate_loghubgb": "ratesub", "t1_loghubgb": "t1sub"}  # data/loghub/make_gb.py (01c release gate)
+BLIND_RA = "/data20/chandan.singh/data/blind_ra"  # fresh_<agent>: 01c Sec. 6.1 blind cohort (data/agent_logs/blind_select.py)
 AGENT_SETS = {f"{p}_{k}": v for p in ("t1", "rate") for k, v in (("opencode", "OpenCode"), ("claudecode", "Claude Code"), ("codex", "Codex"))}
 
 
@@ -90,6 +92,24 @@ def docs(name, LIMIT):
         # per system (one input each), rate = 64 MiB of other text from the same systems in 1 MiB inputs
         from pathlib import Path as _P
         for f in sorted((_P(LOGHUB) / name.split("_")[0]).glob("*.log")):
+            x = minify_exact(f.read_bytes())[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name in LOGHUB_GB:  # the real 10^9-byte Loghub archive and its stratified 64 MiB / 6 MB subsets (data/loghub/make_gb.py)
+        from pathlib import Path as _P
+        for f in sorted((_P(LOGHUB) / "gb" / LOGHUB_GB[name]).glob("*.log")):
+            x = minify_exact(f.read_bytes())[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name.startswith("fresh_"):  # whole never-trained researcharena sessions of one agent, in manifest order
+        from pathlib import Path as _P
+        for f in sorted((_P(BLIND_RA) / name[len("fresh_"):]).glob("*.json")):
             x = minify_exact(f.read_bytes())[0]
             yield x
             n += len(x)
