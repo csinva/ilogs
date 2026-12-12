@@ -1,0 +1,55 @@
+{
+ "set": "gb_enwik9",
+ "mb": 954.0,
+ "bytes": 1000000000,
+ "arms": {
+  "64.0": {
+   "chunks": 16,
+   "residual": 270642096,
+   "events": 236395935,
+   "mask_bytes": 245313,
+   "copy_bytes": 1399118,
+   "pair_rec_bytes": 249300,
+   "fields_bytes": 42769,
+   "copies": 299604,
+   "prep_s": 110.3546962070465,
+   "wall_s": 114.1
+  },
+  "128.0": {
+   "chunks": 8,
+   "residual": 269339570,
+   "events": 235322209,
+   "mask_bytes": 125459,
+   "copy_bytes": 1522977,
+   "pair_rec_bytes": 263551,
+   "fields_bytes": 40666,
+   "copies": 321856,
+   "prep_s": 93.20336795806885,
+   "wall_s": 96.0
+  },
+  "256.0": {
+   "chunks": 4,
+   "residual": 268501093,
+   "events": 234579125,
+   "mask_bytes": 63612,
+   "copy_bytes": 1604519,
+   "pair_rec_bytes": 274847,
+   "fields_bytes": 38903,
+   "copies": 335767,
+   "prep_s": 86.15997179985047,
+   "wall_s": 88.7
+  },
+  "1000.0": {
+   "chunks": 1,
+   "residual": 265298856,
+   "events": 231980872,
+   "mask_bytes": 15706,
+   "copy_bytes": 1920454,
+   "pair_rec_bytes": 306733,
+   "fields_bytes": 36480,
+   "copies": 390072,
+   "prep_s": 78.19079851150514,
+   "wall_s": 80.3
+  }
+ }
+}

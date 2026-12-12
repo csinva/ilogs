@@ -1,0 +1,170 @@
+{
+ "model": "/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+ "layer": 5,
+ "ms": {
+  "M16384": {
+   "gu_dense_orig": 0.5447,
+   "gu_dense_pruned": 0.532,
+   "down_dense_orig": 0.2624,
+   "down_dense_pruned": 0.2681,
+   "gu_plain": 0.3155,
+   "gu_plain_cfg": [
+    128,
+    128,
+    8,
+    3
+   ],
+   "gu_gather": 0.4899,
+   "gu_gather_cfg": [
+    64,
+    128,
+    8,
+    3
+   ],
+   "gu_halfK": 0.2256,
+   "gu_cslt_f16": 0.2997,
+   "gu_cslt_f16_T": 143.1304,
+   "gu_cslt_f16_search": 37,
+   "down_plain": 0.1285,
+   "down_plain_cfg": [
+    128,
+    128,
+    8,
+    3
+   ],
+   "down_gather": 0.3301,
+   "down_gather_cfg": [
+    64,
+    128,
+    8,
+    3
+   ],
+   "down_halfK": 0.0752,
+   "down_cslt_f16": 0.3685,
+   "down_cslt_f16_T": 144.732,
+   "down_cslt_f16_search": 37,
+   "gu_epi_pass": 0.2168
+  },
+  "M3008": {
+   "gu_dense_orig": 0.1059,
+   "gu_dense_pruned": 0.1058,
+   "down_dense_orig": 0.0527,
+   "down_dense_pruned": 0.0526,
+   "gu_plain": 0.0578,
+   "gu_plain_cfg": [
+    128,
+    128,
+    8,
+    3
+   ],
+   "gu_gather": 0.0882,
+   "gu_gather_cfg": [
+    64,
+    128,
+    8,
+    3
+   ],
+   "gu_halfK": 0.0449,
+   "gu_cslt_f16": 0.6621,
+   "gu_cslt_f16_T": 145.6318,
+   "gu_cslt_f16_search": 38,
+   "down_plain": 0.0222,
+   "down_plain_cfg": [
+    64,
+    128,
+    8,
+    3
+   ],
+   "down_gather": 0.0462,
+   "down_gather_cfg": [
+    64,
+    128,
+    8,
+    3
+   ],
+   "down_halfK": 0.0137,
+   "down_cslt_f16": 0.4153,
+   "down_cslt_f16_T": 149.3764,
+   "down_cslt_f16_search": 38,
+   "gu_epi_pass": 0.046
+  },
+  "M256": {
+   "gu_dense_orig": 0.0149,
+   "gu_dense_pruned": 0.0149,
+   "down_dense_orig": 0.0153,
+   "down_dense_pruned": 0.0153,
+   "gu_plain": 0.007,
+   "gu_plain_cfg": [
+    64,
+    64,
+    4,
+    3
+   ],
+   "gu_gather": 0.0108,
+   "gu_gather_cfg": [
+    64,
+    128,
+    8,
+    3
+   ],
+   "gu_halfK": 0.0054,
+   "gu_cslt_f16": 0.41,
+   "gu_cslt_f16_T": 150.128,
+   "gu_cslt_f16_search": 33,
+   "down_plain": 0.0086,
+   "down_plain_cfg": [
+    32,
+    64,
+    4,
+    3
+   ],
+   "down_gather": 0.019,
+   "down_gather_cfg": [
+    32,
+    64,
+    4,
+    3
+   ],
+   "down_halfK": 0.0054,
+   "down_cslt_f16": 0.426,
+   "down_cslt_f16_T": 150.5767,
+   "down_cslt_f16_search": 32,
+   "gu_epi_pass": 0.0054
+  }
+ },
+ "exact": {
+  "gather_gu_M16384": true,
+  "gather_down_M16384": true,
+  "gather_gu_M3008": true,
+  "gather_down_M3008": true,
+  "gather_gu_M256": true,
+  "gather_down_M256": true
+ },
+ "notes": {
+  "nnz": {
+   "gu": 0.9876203536987305,
+   "gu_pruned": 0.49999603629112244,
+   "down": 0.9834814071655273,
+   "down_pruned": 0.4999917447566986
+  },
+  "gu_cslt_i32_M16384": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "gu_cslt_i8_M16384": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "gu_cslt_f16_dtype": "torch.float16",
+  "gu_cslt_f16_T_dtype": "torch.float16",
+  "down_cslt_i32_M16384": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_i8_M16384": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_f16_dtype": "torch.float16",
+  "down_cslt_f16_T_dtype": "torch.float16",
+  "down_cslt_24blocks_M16384": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "gu_cslt_i32_M3008": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "gu_cslt_i8_M3008": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_i32_M3008": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_i8_M3008": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_24blocks_M3008": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "gu_cslt_i32_M256": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "gu_cslt_i8_M256": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_i32_M256": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_i8_M256": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS",
+  "down_cslt_24blocks_M256": "CUDA error: operation not supported when calling `cusparseLtMatmulDescriptorInit( &handle, &matmul, CUSPARSE_OPERATION_NON_TRANSPOSE, (dense_B.is_contiguous()) ? CUSPARSE_OPERATION_NON_TRANSPOSE : CUS"
+ }
+}

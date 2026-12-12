@@ -25,7 +25,7 @@ def pct(x, y):
 
 
 def main():
-    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*")) + sorted(p.name for p in QD.glob("kvw3_*"))
+    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*")) + sorted(p.name for p in QD.glob("kvw3_*")) + sorted(p.name for p in QD.glob("strd_*"))
     out = {}
     for t in tags:
         row = {}
@@ -42,6 +42,8 @@ def main():
         if t.startswith("scan16_"):  # il02-scan (ScanAttn heals of v19 = kvw16_B, and the native control scan16_N): vs v19 and the control
             refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), **({"scan16_N": ("scan16_N", "scan16_N")} if t != "scan16_N" else {})}
         if t.startswith("kvw3_"):  # il02-kvw3 (6 of 8 KV heads at 245 in layers 3 / 10, healed from v19): vs v19 and the native control scan16_N
+            refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), "scan16_N": ("scan16_N", "scan16_N")}
+        if t.startswith("strd_"):  # il02-strd (stride-2 long heads in layers 3 / 10 of v19, unhealed dirs and heals): vs v19 and the native control scan16_N
             refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), "scan16_N": ("scan16_N", "scan16_N")}
         for seg in (4096, 8192, 16384):  # 16384: kvw16 evals (il02_kvw_eval.sbatch SEGS="8192 16384")
             b = load(QD / t, f"ev{seg}")

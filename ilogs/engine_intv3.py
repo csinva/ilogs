@@ -56,6 +56,12 @@ QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-1
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 # ILOGS_QKFUSE=N (off): _igemm_qkr, the static qkv GEMM with q/k norm + RoPE + KV store as its epilogue, on calls of >= N rows
 # (tiles ILOGS_QKFUSE_CFG "BM,warps,stages"); same integers, no int32 qkv buffer
+# ILOGS_DOWN_F64=1 (off): _igemm_down_b F64 1 on calls below 8,192 rows: the block sum in float64 (exact below 2^53; needs
+# d_ecap <= 23 and <= 32 blocks) and a per-column requant; same integers. Microbench 2678550: down kernel -14% at 3,008 rows,
+# no gain at 16,384 rows.
+DOWN_F64 = _os.environ.get("ILOGS_DOWN_F64", "0") == "1"
+# ILOGS_NORM32=1 (off): _norm8s N32, the static norm sites in int32 where the values provably fit (needs p["n32"]); same integers
+NORM32 = _os.environ.get("ILOGS_NORM32", "1") == "1"  # default on since v19.6 (same integers)
 QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
@@ -76,11 +82,35 @@ def _ones_rs(RS, RS0, row):
 
 
 @triton.jit
-def _norm8s(X, Y, G, X8, RS, RS0, N, MN, SHN, HAS_Y: tl.constexpr, BLOCK: tl.constexpr):
-    """Static norm8 site: x = sat(x + y), R = (mN << 30) // n, y = (x' R + 2^15) >> 16, X8 = clamp((y G + half) >> shN)."""
+def _norm8s(X, Y, G, X8, RS, RS0, N, MN, SHN, HAS_Y: tl.constexpr, BLOCK: tl.constexpr, N32: tl.constexpr = 0):
+    """Static norm8 site: x = sat(x + y), R = (mN << 30) // n, y = (x' R + 2^15) >> 16, X8 = clamp((y G + half) >> shN).
+    N32 (ILOGS_NORM32; IntV3Fast p["n32"] checks the bounds per site at load): int32 wherever the int64 value provably fits:
+      x         int32 (stored saturated to +-SATV); max |x| from the int32 max and min, widened; x >> s0 in int32, |x'| < 2^18;
+      sum, x'R  int64 (32 x 32 -> 64 products; R up to mN 2^30);
+      y         |x'| < n, so |y| <= (mN << 14) + 1 < 2^31 (mN < 2^17): int32;
+      y G       y = yh 2^15 + yl (arithmetic shift, 0 <= yl < 2^15), half = 2^(sh - 1) a multiple of 2^15 (sh >= 16):
+                (y G + half) >> sh = (yh G + (yl G >> 15) + 2^(sh - 16)) >> (sh - 15) (nested floors), every term below 2^31."""
     row = tl.program_id(0).to(tl.int64)
     c = tl.arange(0, BLOCK)
     mk = c < N
+    if N32:
+        x = tl.load(X + row * N + c, mask=mk, other=0)
+        if HAS_Y:
+            y = tl.load(Y + row * N + c, mask=mk, other=0).to(tl.int64)
+            x = tl.minimum(tl.maximum(x.to(tl.int64) + y, -SATV_), SATV_).to(tl.int32)
+            tl.store(X + row * N + c, x, mask=mk)
+        mx = tl.maximum(tl.max(x, 0).to(tl.int64), -tl.min(x, 0).to(tl.int64))
+        s0 = tl.maximum(_bitlen(mx) - 18, 0).to(tl.int32)
+        xs = (x >> s0).to(tl.int64)
+        n = _isqrt(tl.sum(xs * xs, 0)) + 1
+        R = (MN.to(tl.int64) << 30) // n
+        yv = ((xs * R + 32768) >> 16).to(tl.int32)
+        g = tl.load(G + c, mask=mk, other=0)
+        sh = SHN.to(tl.int32)
+        v = ((yv >> 15) * g + (((yv & 32767) * g) >> 15) + (tl.full((), 1, tl.int32) << (sh - 16))) >> (sh - 15)
+        tl.store(X8 + row * N + c, tl.minimum(tl.maximum(v, -127), 127).to(tl.int8), mask=mk)
+        _ones_rs(RS, RS0, row)
+        return
     x = tl.load(X + row * N + c, mask=mk, other=0).to(tl.int64)
     if HAS_Y:
         y = tl.load(Y + row * N + c, mask=mk, other=0).to(tl.int64)
@@ -601,13 +631,39 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
 
 
 @triton.jit
-def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr):
+def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr,
+                  F64: tl.constexpr = 0):
     """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
-    DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq."""
+    DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq.
+    F64 (ILOGS_DOWN_F64): 1 the block sum in float64, acc += float(A_j . W_j) * 2^e: every term (|dot| < 2^21, e <= ECAP <= 23)
+    and every partial sum (NB <= 32 blocks: < 2^49) is an integer below 2^53, so products and sums are exact and the int64
+    cast returns acc64; then _rq_c's per-column shift and half (the same expression as below). 2: int64 sum, _rq_c epilogue."""
     pm, pn = tl.program_id(0), tl.program_id(1)
     rm = pm * BM + tl.arange(0, BM)
     rn = pn * BN + tl.arange(0, BN)
     rk = tl.arange(0, DB)
+    if F64:
+        if F64 == 1:
+            accf = tl.zeros([BM, BN], tl.float64)
+        else:
+            acci = tl.zeros([BM, BN], tl.int64)
+        for j in range(0, NB):
+            kk = j * DB + rk
+            a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+            w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+            aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+            e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+            if F64 == 1:
+                accf += aj.to(tl.float64) * (tl.full(e.shape, 1, tl.int64) << e).to(tl.float64)[:, None]
+            else:
+                acci += aj.to(tl.int64) << e[:, None]
+        if F64 == 1:
+            acci = accf.to(tl.int64)
+        mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+        sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+        y = _rq_c(acci, mq[None, :], sh[None, :])
+        tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
+        return
     acc = tl.zeros([BM, BN], tl.int64)
     for j in range(0, NB):
         kk = j * DB + rk
@@ -642,7 +698,8 @@ def _rq_cols(acc, rs, rs0, MQ, SH, rn, N):
 
 @triton.jit
 def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, WMAX: tl.constexpr,
-            VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0, U16: tl.constexpr = 0, CAP=0):
+            VM=0, HASM: tl.constexpr = 0, COLS=0, NC=0, GATHER: tl.constexpr = 0, U16: tl.constexpr = 0, CAP=0,
+            FOLD: tl.constexpr = 0, TAB=0, NT=0, TGT=0, TS=0, BEL=0, ATT=0):
     """logits[M, N] int32 = clamp(requant((X8 . W[t]) * m[t] * hr[row], hs[row]), +-2^30); N = V real tokens.
     HASM (v15 GB archive): ids with VM[t] == 0 (absent from the archive's coded tokens) get -2^30, before the row max, so their
     CDF weight is exp_cdf[17407] = 0 and only the 2-unit floor is left: the same integers on every device."""
@@ -675,6 +732,23 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
         vm = tl.load(VM + rn, mask=rn < N, other=0)
         y = tl.where(vm[None, :] != 0, y, -(1 << 30))
     ok = (rm[:, None] < M) & cv[None, :]
+    if FOLD:  # tile-octave CDF (cdf_tile; BN = 128, not GATHER): no logits store; per (row, tile) the reference r_t / 710 (TMAX) and
+        # the tile's count sum against it (TS), and for the row whose target column TGT lies in this tile the counts below
+        # it and at it (BEL, ATT); _tbnd turns these into (lo, hi)
+        y32 = tl.where(cv[None, :], y, -(1 << 30)).to(tl.int32)  # int32 from here (|y| <= 2^30); counts <= 2^24, sums split
+        q = (((tl.max(y32, 1)).to(tl.uint32) + 1073780569) // 710).to(tl.int32) - 1512366  # ceil(tile max / 710), 32-bit unsigned division
+        rt32 = (q * 710)[:, None]
+        c = tl.load(TAB + (rt32 - tl.maximum(y32, rt32 - (NT - 1))), mask=ok, other=0)
+        tj = (tl.load(TGT + rm, mask=rm < M, other=-1).to(tl.int64) - pn * BN).to(tl.int32)
+        jj = tl.arange(0, BN)[None, :]
+        hit = (rm < M) & (tj >= 0) & (tj < BN)
+        nt_ = tl.num_programs(1)
+        cb = tl.where(jj < tj[:, None], c, 0)
+        tl.store(TMAX + rm * nt_ + pn, q, mask=rm < M)
+        tl.store(TS + rm * nt_ + pn, (tl.sum(c >> 8, 1).to(tl.int64) << 8) + tl.sum(c & 255, 1).to(tl.int64), mask=rm < M)
+        tl.store(BEL + rm, (tl.sum(cb >> 8, 1).to(tl.int64) << 8) + tl.sum(cb & 255, 1).to(tl.int64), mask=hit)
+        tl.store(ATT + rm, tl.sum(tl.where(jj == tj[:, None], c, 0), 1).to(tl.int64), mask=hit)
+        return
     if U16:  # ILOGS_LG16 (gate_fused): OUT uint16 = min(tile max - logit, CAP) in int64, CAP = NT - 1 <= 65535; with TMAX the CDF
         # index min(row max - logit, CAP) = min((row max - tile max) + OUT, CAP) exactly (both terms >= 0)
         ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
@@ -685,6 +759,31 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
     if WMAX:
         ym = tl.max(tl.where(cv[None, :], y, -(1 << 31)), 1)
         tl.store(TMAX + rm * tl.num_programs(1) + pn, ym.to(tl.int32), mask=rm < M)
+
+
+@triton.jit
+def _tbnd(TR, TS, BEL, ATT, TGT, LO, HI, NTL, Bq, BN: tl.constexpr, BLOCK: tl.constexpr):
+    """(lo, hi) of row r's target under the tile-octave CDF from _ihead8 FOLD's per-tile references and sums: g_t =
+    min((R - r_t) / 710, 32), tile totals TS >> g_t, the target tile's prefix (BEL >> g, (BEL + ATT) >> g), then
+    engine_intv2_coder._quant / _q (as gate_fused._bnd). The same integers as bounds_fused on cdf_tile.weights."""
+    r = tl.program_id(0).to(tl.int64)
+    i = tl.arange(0, BLOCK)
+    m = i < NTL
+    q = tl.load(TR + r * NTL + i, mask=m, other=-(1 << 30))  # the tiles' references in units of 710 steps
+    g = tl.minimum(tl.max(q, 0) - q, 32).to(tl.int64)
+    s = tl.where(m, tl.load(TS + r * NTL + i, mask=m, other=0) >> g, 0)
+    C = tl.sum(s, 0)
+    t = tl.load(TGT + r).to(tl.int64)
+    tt = t // BN
+    gt = tl.sum(tl.where(i == tt, g, 0), 0)
+    base = tl.sum(tl.where(i < tt, s, 0), 0)
+    bel = tl.load(BEL + r)
+    pm1 = base + (bel >> gt)
+    p1 = base + ((bel + tl.load(ATT + r)) >> gt)
+    k = tl.maximum(_bitlen(C) - 32, 0)
+    Cs = C >> k
+    tl.store(LO + r, tl.where(t <= 0, 0, ((pm1 >> k) * Bq) // Cs + 2 * t))
+    tl.store(HI + r, ((p1 >> k) * Bq) // Cs + 2 * (t + 1))
 
 
 @triton.jit
@@ -761,6 +860,14 @@ class IntV3Fast(IntV3):
             for m_, sh_ in ((int(p["mq"]), int(p["shq"])), (int(p["mk"]), int(p["shk"]))):
                 ok = ok and 1 <= sh_ <= 30 and 0 <= m_ and (2 * A + 1) * m_ + (1 << (sh_ - 1)) < (1 << 31)
             p["qkr32"] = bool(ok and self.q8 and i not in self.k4_layers and QMAX < (1 << 24))
+            n32 = []  # _norm8s N32 bounds (see its docstring), per site
+            for nk, gk in (("n1", "G1"), ("n2", "G2")):
+                if nk not in p:
+                    n32.append(False); continue
+                mn_, shn_, gm_ = int(p[nk][0]), int(p[nk][1]), int(p[gk].abs().max())
+                n32.append(bool(0 < mn_ < (1 << 17) and 16 <= shn_ <= 45 and gm_ < (1 << 16)
+                                and ((((mn_ << 14) + 1) >> 15) + 1) * gm_ + gm_ + (1 << (shn_ - 16)) < (1 << 31)))
+            p["n32"] = tuple(n32)
             p["epi3"] = False  # _rq32's bounds for the gu GEMM: K = 1024 int8 inputs, per-column m and sh
             if "gu8" in p and self.epi2:
                 w_, m_, sh_ = p["gu8"]
@@ -821,7 +928,8 @@ class IntV3Fast(IntV3):
             s1, s2, sa, sd = p["static"]
             yy = y if y is not None else x
             if s1:
-                _norm8s[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, p["n1"][0], p["n1"][1], HAS_Y=y is not None, BLOCK=1024)
+                _norm8s[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, p["n1"][0], p["n1"][1], HAS_Y=y is not None, BLOCK=1024,
+                              N32=int(NORM32 and p["n32"][0]))
             else:
                 _norm8[(M,)](x, yy, p["G132"], x8, rs, rs0, 1024, HAS_Y=y is not None, BLOCK=1024, **NORM_W)
             kc, vc, km, ke = self.kc[i], self.vc[i], self.km[i], self.ke[i]
@@ -882,7 +990,8 @@ class IntV3Fast(IntV3):
                 _oreq3[(M,)](o, p["ev32"], a8, rs, rs0, p["sa"], N=2048, STATIC=bool(sa), **OREQ_W)
             y = self._gemm(p, "o", a8, rs, rs0, static=sa)
             if s2:
-                _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024)
+                _norm8s[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, p["n2"][0], p["n2"][1], HAS_Y=True, BLOCK=1024,
+                              N32=int(NORM32 and p["n32"][1]))
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
             if getattr(self, "dblock", 0):  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
@@ -908,7 +1017,8 @@ class IntV3Fast(IntV3):
                 y = self._dbuf(M, N)
                 BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
                 _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
-                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd)
+                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd,
+                                                                           F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32))
                 continue
             if GUFUSE and sd:
                 w, mq, sh = p["gu8"]
@@ -1009,6 +1119,35 @@ class IntV3Fast(IntV3):
     def head_u16_ok(self):
         """Whether head_logits(u16=...) can run now (the dense head: packed vocabulary, or no compact gather)."""
         return getattr(self, "pk", None) is not None or getattr(self, "vmask", None) is None or not HGATHER
+
+    def head_bounds(self, x, tokens, cfg=HEAD8_CFG):
+        """Zip under the tile-octave CDF (C2.CDF_FMT 1): (lo, hi) of tokens for hidden rows x without storing the logits
+        (_ihead8 FOLD + _tbnd): the same integers as C2.bounds_fused(head_logits(x), tokens)."""
+        R = x.shape[0]
+        pk = getattr(self, "pk", None)
+        hw8, hm32 = (pk["hw8"], pk["hm32"]) if pk is not None else (self.hw8, self.hm32)
+        V = pk["P"] if pk is not None else self.V
+        dev = x.device
+        xi = x.clamp(-SATV, SATV).to(torch.int32).contiguous()
+        x8 = torch.empty(R, 1024, dtype=torch.int8, device=dev)
+        rs = torch.empty(R, dtype=torch.int32, device=dev); rs0 = torch.empty_like(rs)
+        _norm8[(R,)](xi, xi, self.Gf32, x8, rs, rs0, 1024, HAS_Y=False, BLOCK=1024)
+        hs = rs.to(I64) * self.mh
+        hb = (C2.bitlen(hs) - 15).clamp(min=0)
+        hr, sh = (hs >> hb).contiguous(), (self.shh - rs0.to(I64) - hb).contiguous()
+        BM, BN, BK, nw, ns = cfg
+        assert BN == 128
+        nt = triton.cdiv(V, BN)
+        t = C2._pk_in(tokens).long().contiguous()
+        tr = torch.empty(R, nt, dtype=torch.int32, device=dev); ts = torch.empty(R, nt, dtype=torch.int64, device=dev)
+        bel = torch.zeros(R, dtype=torch.int64, device=dev); att = torch.zeros_like(bel)
+        lo = torch.empty_like(bel); hi = torch.empty_like(bel)
+        vm = getattr(self, "vmask", None) if pk is None else None
+        _ihead8[(triton.cdiv(R, BM), nt)](x8, hw8, hm32, hr, sh, x8, tr, R, V, 1024, BM=BM, BN=BN, BK=BK, WMAX=0, num_warps=nw, num_stages=ns,
+                                          VM=vm if vm is not None else hm32, HASM=int(vm is not None), FOLD=1, TAB=self.exp_cdf32,
+                                          NT=self.exp_cdf32.numel(), TGT=t, TS=ts, BEL=bel, ATT=att)
+        _tbnd[(R,)](tr, ts, bel, att, t, lo, hi, nt, C2.TOTAL - 2 * getattr(self, "VL", self.V), BN=BN, BLOCK=triton.next_power_of_2(nt))
+        return C2._pk_empty(tokens, lo, hi)
 
     def head_logits(self, x, out=None, tmax=False, cfg=HEAD8_CFG, u16=None):
         """x int64 [R, 1024] -> int32 [R, V] (Q.10), equal to IntV3.logits; tmax: also the row max per column tile."""

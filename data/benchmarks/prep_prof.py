@@ -73,11 +73,15 @@ def main():
         T.clear()
         t00 = time.perf_counter()
         th = V["coder"]["hoist"]
+        ntk = None
         if GA.HOIST_LEAN:  # as gb_archive.compress_archive's prep
             hs = tm("hoist", lambda: [(x if o is None else o, f) for x, (o, f) in zip(texts0, cpu_par.pmap(lambda x: (lambda r: r if r[1] else (None, False))(H.hoist(x, th)), texts0))])
         else:
             hs = tm("hoist", lambda: cpu_par.pmap(lambda x: H.hoist(x, th), texts0) if cpu_par.ON or GA.PREP_PROC else [H.hoist(x, th) for x in texts0])
         texts, flags = [o for o, _ in hs], [f for _, f in hs]
+        if GA.TOK_NATIVE:  # as gb_archive.compress_archive's prep (ILOGS_TOK_NATIVE=1)
+            from ilogs import tok_native
+            ntk = tok_native.start(coder.tok)
         fields = tuple(A.get("fields") or ())
         sgt = None
         if GA.TOK_SEG:  # as gb_archive.compress_archive's prep
@@ -89,6 +93,8 @@ def main():
             texts, side = tm("fields", lambda: cpu_par.in_child(F.extract, texts, fields))
         else:
             texts, side = tm("fields", F.extract, texts, fields)
+        if ntk is not None:
+            sgt = tm("tok_native_wait", ntk.result)
         ids = tm("tokenize", sgt.encode, texts) if sgt is not None else tm("tokenize", GA.encode_np, coder, texts)
         G = tm("concat", lambda: np.concatenate([np.asarray(x, dtype=np.int32) for x in ids]).astype(np.int32, copy=False))
         keep, copies = tm("parse", GA.parse, G, V["coder"]["segment"], A["m_far"], A["m_near"])

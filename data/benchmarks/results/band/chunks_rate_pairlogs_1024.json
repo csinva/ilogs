@@ -1,0 +1,55 @@
+{
+ "set": "rate_pairlogs",
+ "mb": 1024.0,
+ "bytes": 103566742,
+ "arms": {
+  "16.0": {
+   "chunks": 7,
+   "residual": 17623877,
+   "events": 14907159,
+   "mask_bytes": 86728,
+   "copy_bytes": 203129,
+   "pair_rec_bytes": 31614,
+   "fields_bytes": 480441,
+   "copies": 54996,
+   "prep_s": 17.64385137557984,
+   "wall_s": 18.8
+  },
+  "32.0": {
+   "chunks": 4,
+   "residual": 17437682,
+   "events": 14758164,
+   "mask_bytes": 53410,
+   "copy_bytes": 208987,
+   "pair_rec_bytes": 31280,
+   "fields_bytes": 474228,
+   "copies": 56280,
+   "prep_s": 13.990257530212403,
+   "wall_s": 14.8
+  },
+  "64.0": {
+   "chunks": 2,
+   "residual": 17116462,
+   "events": 14495049,
+   "mask_bytes": 29593,
+   "copy_bytes": 216434,
+   "pair_rec_bytes": 31226,
+   "fields_bytes": 470534,
+   "copies": 57881,
+   "prep_s": 11.83350549697876,
+   "wall_s": 12.3
+  },
+  "1000.0": {
+   "chunks": 1,
+   "residual": 16978332,
+   "events": 14378384,
+   "mask_bytes": 15397,
+   "copy_bytes": 220362,
+   "pair_rec_bytes": 31289,
+   "fields_bytes": 468311,
+   "copies": 58767,
+   "prep_s": 10.141129398345948,
+   "wall_s": 10.5
+  }
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "a_off_rerun_equal": true,
+ "a_off_vs_committed_equal": true,
+ "b_arm_S": {
+  "pairlogs": {
+   "layers_0_2_equal": true,
+   "layer3_kv_equal": true,
+   "layer3_long_eq_off_at_src": true,
+   "layer3_short_unchanged": true,
+   "layer3_long_const_in_group": true,
+   "layer3_long_changed_somewhere": true,
+   "layer10_long_const_in_group": true,
+   "layer10_long_changed_somewhere": true
+  },
+  "enwik8": {
+   "layers_0_2_equal": true,
+   "layer3_kv_equal": true,
+   "layer3_long_eq_off_at_src": true,
+   "layer3_short_unchanged": true,
+   "layer3_long_const_in_group": true,
+   "layer3_long_changed_somewhere": true,
+   "layer10_long_const_in_group": true,
+   "layer10_long_changed_somewhere": true
+  }
+ },
+ "b_arm_L": {
+  "pairlogs": {
+   "layers_0_2_equal": true,
+   "layer3_kv_equal": true,
+   "layer3_long_eq_off_at_src": true,
+   "layer3_short_unchanged": true,
+   "layer3_long_const_in_group": true,
+   "layer3_long_changed_somewhere": true,
+   "layer10_long_const_in_group": true,
+   "layer10_long_changed_somewhere": true
+  },
+  "enwik8": {
+   "layers_0_2_equal": true,
+   "layer3_kv_equal": true,
+   "layer3_long_eq_off_at_src": true,
+   "layer3_short_unchanged": true,
+   "layer3_long_const_in_group": true,
+   "layer3_long_changed_somewhere": true,
+   "layer10_long_const_in_group": true,
+   "layer10_long_changed_somewhere": true
+  }
+ },
+ "all_ok": true
+}

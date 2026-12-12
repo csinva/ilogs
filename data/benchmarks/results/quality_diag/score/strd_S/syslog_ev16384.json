@@ -1,0 +1,63 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/strd_S/merged",
+ "name": "strd_S",
+ "set": "syslog",
+ "cut": "ev",
+ "seg": 16384,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 78,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1265567,
+ "bits": 2737343.5,
+ "bpb": 0.502305,
+ "by_position": {
+  "0-64": {
+   "events": 4972,
+   "bits_per_event": 6.01862
+  },
+  "64-256": {
+   "events": 14906,
+   "bits_per_event": 3.02624
+  },
+  "256-1024": {
+   "events": 59637,
+   "bits_per_event": 2.12095
+  },
+  "1024-2048": {
+   "events": 79455,
+   "bits_per_event": 2.13382
+  },
+  "2048-4096": {
+   "events": 158750,
+   "bits_per_event": 2.18881
+  },
+  "4096-8192": {
+   "events": 317871,
+   "bits_per_event": 2.1072
+  },
+  "8192-16384": {
+   "events": 629976,
+   "bits_per_event": 2.14133
+  }
+ },
+ "seconds": 38
+}

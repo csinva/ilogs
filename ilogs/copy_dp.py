@@ -51,6 +51,8 @@ DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
 RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
 SCORE_PIPE = int(os.environ.get("ILOGS_DP_SCORE_PIPE", "0"))  # pass scoring in K segment groups, coding overlapped with the GPU
+UNION = os.environ.get("ILOGS_DP_UNION", "0") == "1"  # final parse = the pass-2 chunks' own clipped copies (no pass-3 rescoring of
+# segments whose copies were clipped against a neighbour that another chunk accepted); changes the bytes
 SPEC_SEL = os.environ.get("ILOGS_DP_SPEC_SEL", "1") == "1"  # default on since v19.3 (A/B 2678069: same bytes, PairLogs zip -7.1% with SPLIT)  # pass 2: build the next chunk's parse in a thread while the GPU scores this one
 SPLIT = os.environ.get("ILOGS_DP_SPLIT", "1") == "1"  # default on since v19.3  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
 GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
@@ -564,8 +566,8 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     dens = seg_gain / np.maximum(nev, 1)
     cand = order[(seg_gain[order] >= MIN_GAIN) & (dens[order] >= DENS)]  # by estimated gain per event, best first
 
-    def build(sel):
-        add = _clip(new[sel[sidx]], sel, seg_g0, keep1)
+    def build(sel, U=None):
+        add = _clip(new[sel[sidx]] if U is None else U, sel, seg_g0, keep1)
         allc = np.concatenate([copies1, add]) if len(add) else copies1
         allc = allc[np.argsort(allc[:, 0], kind="stable")]
         keep = _drop(keep1.copy(), add)
@@ -609,6 +611,13 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     def complete(p, cache):
         pcs = lookup(p, cache)
         miss = [k for k, pc in enumerate(pcs) if pc is None]
+        for k in miss:  # stat: rescored events before the first event that differs from the pass-1 segment (a prefix rescoring could skip)
+            a, b = p.segs[k], p1.segs[p.src[k]]
+            L = min(len(a), len(b))
+            d = np.flatnonzero(a[:L] != b[:L])
+            f = int(d[0]) if len(d) else L
+            st["dp_same_prefix_events"] = st.get("dp_same_prefix_events", 0) + f
+            st["dp_prefix_skip_2560"] = st.get("dp_prefix_skip_2560", 0) + max(0, f - 2560)
         sc, _, g = _score(coder, [p.segs[k] for k in miss], [p.segm[k] for k in miss])
         for k, pc in zip(miss, sc):
             pcs[k] = pc; cache[(p.segs[k].tobytes(), p.segm[k].tobytes())] = pc
@@ -623,11 +632,11 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
                 bad[s] = True
         return bad
 
-    def clean(csel, rv=None):
+    def clean(csel, rv=None, U=None):
         """build csel; a segment whose events leave the vocabulary record goes back to pass 1 (with every selected segment of
         its input if the bad segment was not selected itself)."""
         for it in range(32):
-            p = build(csel)
+            p = build(csel, U)
             bad = vocab_bad(p) if csel.any() else np.zeros(len(seg_g0), dtype=bool)
             if not bad.any():
                 return p, csel
@@ -661,7 +670,7 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         stop = int(np.searchsorted(cev, (cev[pos - 1] if pos else 0) + max(1.0, CHUNK * nev.sum()), side="left")) + 1
         return min(stop, len(cand), int(np.searchsorted(cev, budget, side="right")))
 
-    nxt, ex = None, None
+    nxt, ex, chunk_adds = None, None, []
     if SPEC_SEL:
         from concurrent.futures import ThreadPoolExecutor
         ex = ThreadPoolExecutor(1)
@@ -685,6 +694,8 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
             p, csel = clean(csel)
         nxt = None
         pos = stop
+        if UNION and p is not None and len(p.add):
+            chunk_adds.append(p.add)
         if ex is not None:  # ILOGS_DP_SPEC_SEL: the next chunk depends only on pos (results decide only whether it is used)
             s2 = chunk_end(pos)
             if s2 > pos and pos < len(cand):
@@ -723,7 +734,10 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     if not acc.any():
         st.update(dp_skipped="no segment saved bytes")
         return fallback
-    p3, acc2 = clean(acc)
+    U = (np.concatenate(chunk_adds) if chunk_adds else np.zeros((0, 3), np.int64)) if UNION else None
+    if U is not None:
+        U = U[np.argsort(U[:, 0], kind="stable")]
+    p3, acc2 = clean(acc, None, U)
     if p3 is None:
         st.update(dp_skipped="vocabulary (final)")
         return fallback

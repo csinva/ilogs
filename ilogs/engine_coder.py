@@ -27,6 +27,7 @@ ZIP_PIPE = os.environ.get("ILOGS_ZIP_PIPE", "1") == "1"  # v17: tokenize the nex
 ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # GB archive zip: residual segments stay numpy arrays (no per-token lists)
 # ILOGS_ZIP_GRAPH=N (off = 0; GPU-kernel memo): a zip forward call + its logits / CDF bounds replays one CUDA graph per
 # (rows, tiles) shape seen twice within a _zip_bounds call, at most N graphs (same kernels on the same rows; freed at its end)
+CDF_FOLD = os.environ.get("ILOGS_CDF_FOLD", "1") == "1"  # cdf_tile zip: head_bounds (0: logits + bounds_fused on the same CDF, a check)
 ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
 # ILOGS_UNZIP_PIPE = T (0 = off): unzip reads the done flags after chunk - T replays (async copy + event) and enqueues the last T
 # replays before waiting, so the host's per-chunk work (done flags, admissions, row table) runs while the GPU still has T
@@ -132,7 +133,7 @@ def _clook(S, OUTT, OUTS, TOK, OFF, N, ORD, KEY, DTOK, DSC, NORD: tl.constexpr, 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, head_windows=None, **unused):
+                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, head_windows=None, cdf_tile=False, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -202,6 +203,13 @@ class EngineCoder(vc.VllmCoder):
                           windows=windows, ring_rows=self.ring_rows, **({"k4": k4l} if k4l else {}),
                           **({"head_windows": head_windows} if head_windows is not None and _E is _I3.IntV3Engine else {}))
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
+            # cdf_tile (archive format "tile710", ilogs/cdf_tile.py): counts against each 128-column tile's own reference, so the
+            # zip head sums them in its epilogue (IntV3Fast.head_bounds: no logits store, no CDF pass). Another CDF, another
+            # archive: the fingerprint carries it, archives without it decode with the old CDF as before. One format per process.
+            if os.environ.get("ILOGS_CDF_TILE"):  # probe
+                cdf_tile = os.environ["ILOGS_CDF_TILE"] == "1"
+            _IC.CDF_FMT[0] = int(bool(cdf_tile))
+            self.cdf_tile = bool(cdf_tile)
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
                                    v4=kv == "fp8v4", windows=windows, ring_rows=self.ring_rows, vocab=self.vocab,
@@ -256,6 +264,8 @@ class EngineCoder(vc.VllmCoder):
             self.config["windows"] = ",".join(map(str, self.eng.windows)) + f"/s{self.eng.nsink}"
         if getattr(self.eng, "head_windows", None):  # [[layer, kv_head, window, sinks], ...]: another model, another archive
             self.config["head_windows"] = ";".join(",".join(map(str, e)) for e in self.eng.head_windows)
+        if getattr(self, "cdf_tile", False):
+            self.config["cdf"] = "tile710"
         if fuse:
             self.config["fuse"] = 1
         if split_gemm:
@@ -434,6 +444,11 @@ class EngineCoder(vc.VllmCoder):
                     r0 += M
                     continue
             h = self.eng.forward(tin[idx], rs, rp, tl_, qt=self.eng.qzip)
+            if getattr(self, "cdf_tile", False) and CDF_FOLD and hasattr(self.eng, "head_bounds"):
+                lo, hi = self.eng.head_bounds(h, ttg[idx])
+                lo_all[idx] = lo; hi_all[idx] = hi
+                r0 += M
+                continue
             for c in range(0, M, 2048):
                 lg = self.eng.logits(h[c:c + 2048])
                 lo, hi = vc.bounds_rows_block(lg, ttg[idx[c:c + 2048]])
@@ -463,10 +478,15 @@ class EngineCoder(vc.VllmCoder):
             g = torch.cuda.CUDAGraph()
             with torch.cuda.graph(g):
                 h = eng.forward(b["tok"], b["rs"], b["rp"], b["tl"], qt=eng.qzip)
-                for c in range(0, M, 2048):
-                    lg = eng.logits(h[c:c + 2048])
-                    lo, hi = vc.bounds_rows_block(lg, b["tg"][c:c + 2048])
-                    b["lo"][c:c + 2048] = lo; b["hi"][c:c + 2048] = hi
+                lg = None
+                if getattr(self, "cdf_tile", False) and CDF_FOLD and hasattr(eng, "head_bounds"):
+                    lo, hi = eng.head_bounds(h, b["tg"])
+                    b["lo"].copy_(lo); b["hi"].copy_(hi)
+                else:
+                    for c in range(0, M, 2048):
+                        lg = eng.logits(h[c:c + 2048])
+                        lo, hi = vc.bounds_rows_block(lg, b["tg"][c:c + 2048])
+                        b["lo"][c:c + 2048] = lo; b["hi"][c:c + 2048] = hi
                 del h, lg, lo, hi
             eng.last = eng.last_tmax = eng.pref = None  # tensors of the graph's pool
             e = zg["g"][key] = dict(g=g, b=b, n=0)

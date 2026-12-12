@@ -402,6 +402,7 @@ class Layer(nn.Module):
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.win = None  # this windowed layer's window when it differs from kernels.WINDOW (set_layer_windows)
         self.head_win = None  # {kv_head: window} of a windowed layer whose KV heads differ (set_head_windows); None = one window
+        self.stride_heads = None  # (stride, lag, [kv heads]): those heads' attention output computed every stride-th position (set_stride_heads)
         self.scan = None  # ScanAttn replacing this windowed layer's softmax attention (set_scan_layers; config ilogs_scan_layers)
         self.capture = None  # dict: forward stores (q, k pre-norm, v post-QAT, attention output) in it (scan_probe.py init fit)
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
@@ -467,6 +468,8 @@ class Layer(nn.Module):
             else:
                 a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd),
                                                                 v.reshape(B * T, nkv, self.hd), cu, maxlen, self.hd ** -0.5, **wk).view(B, T, self.nh, self.hd)
+            if self.stride_heads:  # strided long heads (set_stride_heads): reuse an earlier position's output for those query heads
+                a = stride_heads_attn(a.reshape(B * T, self.nh, self.hd), cu, nkv, *self.stride_heads).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
             a = flex_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=mask, enable_gqa=True,
                                scale=self.hd ** -0.5).transpose(1, 2)
@@ -667,6 +670,9 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
     if config.get("ilogs_head_windows"):  # per-KV-head windows [[layer, kv_head, window, sinks], ...] (set_head_windows); keep= renumbers
         pos = {k: j for j, k in enumerate(keep)}
         set_head_windows(m, [[pos[e[0]], *e[1:]] for e in config["ilogs_head_windows"] if e[0] in pos])
+    if config.get("ilogs_stride_heads"):  # strided long heads {layer: {stride, lag, heads}} (set_stride_heads); keep= renumbers
+        pos = {k: j for j, k in enumerate(keep)}
+        set_stride_heads(m, {pos[int(L)]: d for L, d in config["ilogs_stride_heads"].items() if int(L) in pos})
     if config.get("ilogs_k4_layers"):  # K4 keys on these stored layers (set_k4_layers); keep= renumbers them
         pos = {k: j for j, k in enumerate(keep)}
         set_k4_layers(m, [pos[i] for i in config["ilogs_k4_layers"] if i in pos])
@@ -795,6 +801,48 @@ def scan_mask(doc, pos, windows):
             return (uid[q] == uid[kv]) & (kv <= q) & ((pk >= pq - (W - 1)) | (pk < SINKS))
         out[W] = create_block_mask(mask_mod, None, None, N, N, device=doc.device, _compile=True)
     return out, pos.reshape(-1)
+
+
+def set_stride_heads(m, spec):
+    """Strided long heads (2026-12-12, il02-strd; decode-speed review, Arm S / L): spec {stored layer: {"stride": s, "lag": L,
+    "heads": [kv heads]}}. For the query heads of the listed KV heads (h * G .. h * G + G - 1) of an fa4 layer, the attention
+    output (per query head, before o_proj) at in-unit position p is the one the same head computes at position
+        src(p) = max(p - (p mod s) - L, 0)
+    (p counts rows within the attention unit, 0 = the unit's leading [EOS], as kernels.window_visible; the sinks are positions
+    0-3 of that count). Arm S = stride 2, lag 0: even p computes, odd p reuses p - 1. Arm L = stride 2, lag 1: p in {2k, 2k + 1}
+    reuses 2k - 1 (p = 0, 1 use 0). That attention is the ordinary one at src (query from src's own layer input, keys <= src
+    within that head's window), so the rule is causal. K / V are computed and visible at every position; other heads and layers
+    are unchanged. Gradients reach the outputs at the computing positions only. Written to the config as "ilogs_stride_heads"
+    ({"layer": {"stride", "lag", "heads"}}); the int file would carry it as meta stride_heads. Empty: no change."""
+    for layer in m.layers:
+        layer.stride_heads = None
+    for li, d in sorted((int(L), d) for L, d in (spec or {}).items()):
+        layer, s_, lag, hs = m.layers[li], int(d["stride"]), int(d.get("lag", 0)), sorted(int(h) for h in d["heads"])
+        assert layer.attn == "fa4" and layer.scan is None and s_ >= 1 and lag >= 0 and hs and all(0 <= h < layer.nkv for h in hs), (li, d)
+        layer.stride_heads = (s_, lag, hs)
+    if any(layer.stride_heads for layer in m.layers):
+        m.config["ilogs_stride_heads"] = {str(li): dict(stride=l.stride_heads[0], lag=l.stride_heads[1], heads=l.stride_heads[2])
+                                          for li, l in enumerate(m.layers) if l.stride_heads}
+    else:
+        m.config.pop("ilogs_stride_heads", None)
+
+
+def stride_src(cu, n, stride, lag):
+    """Flat row index each of the n flat rows reads its strided-head output from (set_stride_heads' src rule within the unit)."""
+    i = torch.arange(n, device=cu.device)
+    start = cu.long()[torch.searchsorted(cu.long(), i, right=True) - 1]
+    p = i - start
+    return start + (p - p % stride - lag).clamp(min=0)
+
+
+def stride_heads_attn(a, cu, nkv, stride, lag, heads):
+    """a [N, Hq, D] attention outputs, cu the varlen unit starts, nkv KV heads; the query heads of KV heads `heads` take the
+    output at stride_src (others unchanged). Differentiable (index_select: the reused rows' gradients add into the source rows)."""
+    g = a.shape[1] // nkv
+    hm = torch.zeros(a.shape[1], dtype=torch.bool, device=a.device)
+    for h in heads:
+        hm[h * g:(h + 1) * g] = True
+    return torch.where(hm[None, :, None], a.index_select(0, stride_src(cu, a.shape[0], stride, lag)), a)
 
 
 def head_window_attn(q, k, v, cu, max_len, scale, window, head_win):
@@ -949,6 +997,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_intermediate"] = [layer.ff for layer in m.layers]
     else:
         cfg.pop("ilogs_intermediate", None)
+    if any(layer.stride_heads for layer in m.layers):  # strided long heads (set_stride_heads)
+        cfg["ilogs_stride_heads"] = m.config["ilogs_stride_heads"]
+    else:
+        cfg.pop("ilogs_stride_heads", None)
     if any(layer.head_win for layer in m.layers):  # per-KV-head windows (set_head_windows); the int builder copies them to meta head_windows
         cfg["ilogs_head_windows"] = m.config["ilogs_head_windows"]
     else:

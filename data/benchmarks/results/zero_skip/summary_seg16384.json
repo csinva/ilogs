@@ -1,0 +1,1200 @@
+{
+ "seg": 16384,
+ "units": "percent of pairs / of loaded V rows with p == 0 (skippable)",
+ "per_layer": {
+  "0:53": {
+   "kv_heads": 8,
+   "pair": 47.19,
+   "sink": 57.55,
+   "dec1": 23.39,
+   "dec8": 7.55,
+   "zipk": 38.99,
+   "zipb": 0.25,
+   "dec1v": 23.39,
+   "dec8v": 7.55,
+   "zipkv": 2.59,
+   "per_set": {
+    "agent": {
+     "pair": 49.63,
+     "sink": 58.57,
+     "dec1": 25.93,
+     "dec8": 8.53,
+     "zipk": 39.21,
+     "zipb": 0.29,
+     "dec1v": 25.93,
+     "dec8v": 8.53,
+     "zipkv": 2.94
+    },
+    "syslog": {
+     "pair": 44.07,
+     "sink": 54.52,
+     "dec1": 20.71,
+     "dec8": 6.55,
+     "zipk": 38.72,
+     "zipb": 0.48,
+     "dec1v": 20.71,
+     "dec8v": 6.55,
+     "zipkv": 2.16
+    },
+    "pairlogs": {
+     "pair": 47.91,
+     "sink": 58.23,
+     "dec1": 23.78,
+     "dec8": 7.64,
+     "zipk": 39.05,
+     "zipb": 0.15,
+     "dec1v": 23.78,
+     "dec8v": 7.64,
+     "zipkv": 2.69
+    },
+    "enwik8": {
+     "pair": 47.16,
+     "sink": 58.88,
+     "dec1": 23.12,
+     "dec8": 7.48,
+     "zipk": 38.99,
+     "zipb": 0.1,
+     "dec1v": 23.12,
+     "dec8v": 7.48,
+     "zipkv": 2.58
+    }
+   }
+  },
+  "1:117": {
+   "kv_heads": 8,
+   "pair": 31.24,
+   "sink": 52.48,
+   "dec1": 19.22,
+   "dec8": 2.71,
+   "zipk": 28.47,
+   "zipb": 0.01,
+   "dec1v": 19.22,
+   "dec8v": 2.71,
+   "zipkv": 0.69,
+   "per_set": {
+    "agent": {
+     "pair": 33.12,
+     "sink": 54.74,
+     "dec1": 20.83,
+     "dec8": 2.73,
+     "zipk": 28.48,
+     "zipb": 0.01,
+     "dec1v": 20.83,
+     "dec8v": 2.73,
+     "zipkv": 0.71
+    },
+    "syslog": {
+     "pair": 33.16,
+     "sink": 54.05,
+     "dec1": 21.32,
+     "dec8": 3.83,
+     "zipk": 28.64,
+     "zipb": 0.02,
+     "dec1v": 21.32,
+     "dec8v": 3.83,
+     "zipkv": 0.93
+    },
+    "pairlogs": {
+     "pair": 30.94,
+     "sink": 53.1,
+     "dec1": 18.83,
+     "dec8": 2.56,
+     "zipk": 28.43,
+     "zipb": 0.01,
+     "dec1v": 18.83,
+     "dec8v": 2.56,
+     "zipkv": 0.64
+    },
+    "enwik8": {
+     "pair": 27.75,
+     "sink": 48.04,
+     "dec1": 15.9,
+     "dec8": 1.73,
+     "zipk": 28.32,
+     "zipb": 0.01,
+     "dec1v": 15.9,
+     "dec8v": 1.73,
+     "zipkv": 0.49
+    }
+   }
+  },
+  "2:53": {
+   "kv_heads": 8,
+   "pair": 25.09,
+   "sink": 32.69,
+   "dec1": 12.33,
+   "dec8": 1.56,
+   "zipk": 37.7,
+   "zipb": 0.0,
+   "dec1v": 12.33,
+   "dec8v": 1.56,
+   "zipkv": 0.53,
+   "per_set": {
+    "agent": {
+     "pair": 26.98,
+     "sink": 34.75,
+     "dec1": 13.68,
+     "dec8": 1.88,
+     "zipk": 37.75,
+     "zipb": 0.0,
+     "dec1v": 13.68,
+     "dec8v": 1.88,
+     "zipkv": 0.61
+    },
+    "syslog": {
+     "pair": 28.17,
+     "sink": 37.14,
+     "dec1": 15.35,
+     "dec8": 2.44,
+     "zipk": 37.88,
+     "zipb": 0.0,
+     "dec1v": 15.35,
+     "dec8v": 2.44,
+     "zipkv": 0.81
+    },
+    "pairlogs": {
+     "pair": 24.15,
+     "sink": 30.33,
+     "dec1": 11.06,
+     "dec8": 1.15,
+     "zipk": 37.64,
+     "zipb": 0.0,
+     "dec1v": 11.06,
+     "dec8v": 1.15,
+     "zipkv": 0.43
+    },
+    "enwik8": {
+     "pair": 21.08,
+     "sink": 28.52,
+     "dec1": 9.21,
+     "dec8": 0.76,
+     "zipk": 37.53,
+     "zipb": 0.0,
+     "dec1v": 9.21,
+     "dec8v": 0.76,
+     "zipkv": 0.26
+    }
+   }
+  },
+  "3:245": {
+   "kv_heads": 4,
+   "pair": 52.89,
+   "sink": 47.55,
+   "dec1": 38.56,
+   "dec8": 12.21,
+   "zipk": 20.39,
+   "zipb": 0.0,
+   "dec1v": 38.56,
+   "dec8v": 12.21,
+   "zipkv": 2.23,
+   "per_set": {
+    "agent": {
+     "pair": 56.62,
+     "sink": 48.04,
+     "dec1": 42.87,
+     "dec8": 14.75,
+     "zipk": 21.05,
+     "zipb": 0.0,
+     "dec1v": 42.87,
+     "dec8v": 14.75,
+     "zipkv": 3.04
+    },
+    "syslog": {
+     "pair": 54.31,
+     "sink": 51.75,
+     "dec1": 39.44,
+     "dec8": 13.85,
+     "zipk": 20.34,
+     "zipb": 0.0,
+     "dec1v": 39.44,
+     "dec8v": 13.85,
+     "zipkv": 2.17
+    },
+    "pairlogs": {
+     "pair": 53.08,
+     "sink": 48.26,
+     "dec1": 39.18,
+     "dec8": 12.28,
+     "zipk": 20.5,
+     "zipb": 0.0,
+     "dec1v": 39.18,
+     "dec8v": 12.28,
+     "zipkv": 2.37
+    },
+    "enwik8": {
+     "pair": 47.55,
+     "sink": 42.14,
+     "dec1": 32.74,
+     "dec8": 7.95,
+     "zipk": 19.67,
+     "zipb": 0.0,
+     "dec1v": 32.74,
+     "dec8v": 7.95,
+     "zipkv": 1.34
+    }
+   }
+  },
+  "3:512": {
+   "kv_heads": 4,
+   "pair": 64.99,
+   "sink": 55.7,
+   "dec1": 59.9,
+   "dec8": 32.31,
+   "zipk": 11.56,
+   "zipb": 0.0,
+   "dec1v": 52.92,
+   "dec8v": 21.01,
+   "zipkv": 2.42,
+   "per_set": {
+    "agent": {
+     "pair": 66.35,
+     "sink": 54.21,
+     "dec1": 60.93,
+     "dec8": 32.88,
+     "zipk": 11.98,
+     "zipb": 0.0,
+     "dec1v": 54.13,
+     "dec8v": 21.67,
+     "zipkv": 2.89
+    },
+    "syslog": {
+     "pair": 67.97,
+     "sink": 58.0,
+     "dec1": 63.84,
+     "dec8": 36.92,
+     "zipk": 11.6,
+     "zipb": 0.0,
+     "dec1v": 57.54,
+     "dec8v": 26.38,
+     "zipkv": 2.47
+    },
+    "pairlogs": {
+     "pair": 64.39,
+     "sink": 55.87,
+     "dec1": 59.18,
+     "dec8": 31.42,
+     "zipk": 11.6,
+     "zipb": 0.0,
+     "dec1v": 52.07,
+     "dec8v": 19.97,
+     "zipkv": 2.47
+    },
+    "enwik8": {
+     "pair": 61.24,
+     "sink": 54.7,
+     "dec1": 55.64,
+     "dec8": 28.03,
+     "zipk": 11.05,
+     "zipb": 0.0,
+     "dec1v": 47.92,
+     "dec8v": 16.01,
+     "zipkv": 1.87
+    }
+   }
+  },
+  "4:53": {
+   "kv_heads": 8,
+   "pair": 17.31,
+   "sink": 28.53,
+   "dec1": 8.49,
+   "dec8": 1.12,
+   "zipk": 37.6,
+   "zipb": 0.0,
+   "dec1v": 8.49,
+   "dec8v": 1.12,
+   "zipkv": 0.37,
+   "per_set": {
+    "agent": {
+     "pair": 16.39,
+     "sink": 27.97,
+     "dec1": 7.8,
+     "dec8": 0.95,
+     "zipk": 37.58,
+     "zipb": 0.0,
+     "dec1v": 7.8,
+     "dec8v": 0.95,
+     "zipkv": 0.33
+    },
+    "syslog": {
+     "pair": 20.46,
+     "sink": 32.4,
+     "dec1": 10.84,
+     "dec8": 1.8,
+     "zipk": 37.72,
+     "zipb": 0.0,
+     "dec1v": 10.84,
+     "dec8v": 1.8,
+     "zipkv": 0.56
+    },
+    "pairlogs": {
+     "pair": 17.04,
+     "sink": 28.69,
+     "dec1": 8.28,
+     "dec8": 0.97,
+     "zipk": 37.56,
+     "zipb": 0.0,
+     "dec1v": 8.28,
+     "dec8v": 0.97,
+     "zipkv": 0.3
+    },
+    "enwik8": {
+     "pair": 15.35,
+     "sink": 25.06,
+     "dec1": 7.04,
+     "dec8": 0.74,
+     "zipk": 37.54,
+     "zipb": 0.0,
+     "dec1v": 7.04,
+     "dec8v": 0.74,
+     "zipkv": 0.27
+    }
+   }
+  },
+  "5:117": {
+   "kv_heads": 8,
+   "pair": 37.44,
+   "sink": 39.31,
+   "dec1": 20.34,
+   "dec8": 3.79,
+   "zipk": 28.37,
+   "zipb": 0.0,
+   "dec1v": 20.34,
+   "dec8v": 3.79,
+   "zipkv": 0.55,
+   "per_set": {
+    "agent": {
+     "pair": 35.77,
+     "sink": 38.06,
+     "dec1": 18.53,
+     "dec8": 3.29,
+     "zipk": 28.32,
+     "zipb": 0.0,
+     "dec1v": 18.53,
+     "dec8v": 3.29,
+     "zipkv": 0.49
+    },
+    "syslog": {
+     "pair": 40.68,
+     "sink": 42.12,
+     "dec1": 22.09,
+     "dec8": 3.97,
+     "zipk": 28.35,
+     "zipb": 0.0,
+     "dec1v": 22.09,
+     "dec8v": 3.97,
+     "zipkv": 0.52
+    },
+    "pairlogs": {
+     "pair": 37.34,
+     "sink": 40.15,
+     "dec1": 20.66,
+     "dec8": 3.88,
+     "zipk": 28.36,
+     "zipb": 0.0,
+     "dec1v": 20.66,
+     "dec8v": 3.88,
+     "zipkv": 0.54
+    },
+    "enwik8": {
+     "pair": 35.95,
+     "sink": 36.91,
+     "dec1": 20.08,
+     "dec8": 4.01,
+     "zipk": 28.45,
+     "zipb": 0.0,
+     "dec1v": 20.08,
+     "dec8v": 4.01,
+     "zipkv": 0.66
+    }
+   }
+  },
+  "6:53": {
+   "kv_heads": 8,
+   "pair": 23.34,
+   "sink": 36.25,
+   "dec1": 13.38,
+   "dec8": 2.31,
+   "zipk": 37.73,
+   "zipb": 0.0,
+   "dec1v": 13.38,
+   "dec8v": 2.31,
+   "zipkv": 0.58,
+   "per_set": {
+    "agent": {
+     "pair": 22.49,
+     "sink": 36.14,
+     "dec1": 12.84,
+     "dec8": 2.31,
+     "zipk": 37.72,
+     "zipb": 0.0,
+     "dec1v": 12.84,
+     "dec8v": 2.31,
+     "zipkv": 0.56
+    },
+    "syslog": {
+     "pair": 24.36,
+     "sink": 37.84,
+     "dec1": 13.85,
+     "dec8": 2.61,
+     "zipk": 37.77,
+     "zipb": 0.0,
+     "dec1v": 13.85,
+     "dec8v": 2.61,
+     "zipkv": 0.63
+    },
+    "pairlogs": {
+     "pair": 24.0,
+     "sink": 36.42,
+     "dec1": 13.94,
+     "dec8": 2.29,
+     "zipk": 37.71,
+     "zipb": 0.0,
+     "dec1v": 13.94,
+     "dec8v": 2.29,
+     "zipkv": 0.55
+    },
+    "enwik8": {
+     "pair": 22.52,
+     "sink": 34.62,
+     "dec1": 12.87,
+     "dec8": 2.05,
+     "zipk": 37.74,
+     "zipb": 0.0,
+     "dec1v": 12.87,
+     "dec8v": 2.05,
+     "zipkv": 0.59
+    }
+   }
+  },
+  "7:53": {
+   "kv_heads": 8,
+   "pair": 20.56,
+   "sink": 32.83,
+   "dec1": 12.58,
+   "dec8": 2.21,
+   "zipk": 37.71,
+   "zipb": 0.0,
+   "dec1v": 12.58,
+   "dec8v": 2.21,
+   "zipkv": 0.54,
+   "per_set": {
+    "agent": {
+     "pair": 19.47,
+     "sink": 30.69,
+     "dec1": 11.91,
+     "dec8": 2.09,
+     "zipk": 37.7,
+     "zipb": 0.0,
+     "dec1v": 11.91,
+     "dec8v": 2.09,
+     "zipkv": 0.52
+    },
+    "syslog": {
+     "pair": 20.22,
+     "sink": 32.5,
+     "dec1": 11.96,
+     "dec8": 1.94,
+     "zipk": 37.67,
+     "zipb": 0.0,
+     "dec1v": 11.96,
+     "dec8v": 1.94,
+     "zipkv": 0.49
+    },
+    "pairlogs": {
+     "pair": 22.35,
+     "sink": 34.55,
+     "dec1": 14.17,
+     "dec8": 2.59,
+     "zipk": 37.73,
+     "zipb": 0.0,
+     "dec1v": 14.17,
+     "dec8v": 2.59,
+     "zipkv": 0.57
+    },
+    "enwik8": {
+     "pair": 20.21,
+     "sink": 33.58,
+     "dec1": 12.29,
+     "dec8": 2.22,
+     "zipk": 37.73,
+     "zipb": 0.0,
+     "dec1v": 12.29,
+     "dec8v": 2.22,
+     "zipkv": 0.58
+    }
+   }
+  },
+  "8:53": {
+   "kv_heads": 8,
+   "pair": 27.75,
+   "sink": 37.91,
+   "dec1": 14.59,
+   "dec8": 2.71,
+   "zipk": 37.86,
+   "zipb": 0.0,
+   "dec1v": 14.59,
+   "dec8v": 2.71,
+   "zipkv": 0.79,
+   "per_set": {
+    "agent": {
+     "pair": 26.53,
+     "sink": 35.99,
+     "dec1": 13.57,
+     "dec8": 2.36,
+     "zipk": 37.81,
+     "zipb": 0.0,
+     "dec1v": 13.57,
+     "dec8v": 2.36,
+     "zipkv": 0.7
+    },
+    "syslog": {
+     "pair": 30.28,
+     "sink": 38.19,
+     "dec1": 16.01,
+     "dec8": 3.03,
+     "zipk": 37.92,
+     "zipb": 0.0,
+     "dec1v": 16.01,
+     "dec8v": 3.03,
+     "zipkv": 0.88
+    },
+    "pairlogs": {
+     "pair": 27.96,
+     "sink": 38.8,
+     "dec1": 15.17,
+     "dec8": 2.83,
+     "zipk": 37.86,
+     "zipb": 0.0,
+     "dec1v": 15.17,
+     "dec8v": 2.83,
+     "zipkv": 0.78
+    },
+    "enwik8": {
+     "pair": 26.24,
+     "sink": 38.65,
+     "dec1": 13.62,
+     "dec8": 2.64,
+     "zipk": 37.87,
+     "zipb": 0.0,
+     "dec1v": 13.62,
+     "dec8v": 2.64,
+     "zipkv": 0.8
+    }
+   }
+  },
+  "9:53": {
+   "kv_heads": 8,
+   "pair": 35.21,
+   "sink": 44.05,
+   "dec1": 20.52,
+   "dec8": 3.08,
+   "zipk": 37.96,
+   "zipb": 0.0,
+   "dec1v": 20.52,
+   "dec8v": 3.08,
+   "zipkv": 0.94,
+   "per_set": {
+    "agent": {
+     "pair": 33.53,
+     "sink": 40.55,
+     "dec1": 18.44,
+     "dec8": 2.33,
+     "zipk": 37.84,
+     "zipb": 0.0,
+     "dec1v": 18.44,
+     "dec8v": 2.33,
+     "zipkv": 0.75
+    },
+    "syslog": {
+     "pair": 37.13,
+     "sink": 42.81,
+     "dec1": 21.24,
+     "dec8": 3.71,
+     "zipk": 38.07,
+     "zipb": 0.0,
+     "dec1v": 21.24,
+     "dec8v": 3.71,
+     "zipkv": 1.12
+    },
+    "pairlogs": {
+     "pair": 36.26,
+     "sink": 46.07,
+     "dec1": 21.37,
+     "dec8": 2.98,
+     "zipk": 37.91,
+     "zipb": 0.0,
+     "dec1v": 21.37,
+     "dec8v": 2.98,
+     "zipkv": 0.86
+    },
+    "enwik8": {
+     "pair": 33.92,
+     "sink": 46.76,
+     "dec1": 21.05,
+     "dec8": 3.28,
+     "zipk": 38.0,
+     "zipb": 0.0,
+     "dec1v": 21.05,
+     "dec8v": 3.28,
+     "zipkv": 1.01
+    }
+   }
+  },
+  "10:245": {
+   "kv_heads": 4,
+   "pair": 49.14,
+   "sink": 40.7,
+   "dec1": 35.36,
+   "dec8": 11.41,
+   "zipk": 20.4,
+   "zipb": 0.0,
+   "dec1v": 35.36,
+   "dec8v": 11.41,
+   "zipkv": 2.24,
+   "per_set": {
+    "agent": {
+     "pair": 48.47,
+     "sink": 34.64,
+     "dec1": 34.03,
+     "dec8": 10.46,
+     "zipk": 20.35,
+     "zipb": 0.0,
+     "dec1v": 34.03,
+     "dec8v": 10.46,
+     "zipkv": 2.18
+    },
+    "syslog": {
+     "pair": 48.46,
+     "sink": 40.05,
+     "dec1": 35.53,
+     "dec8": 10.93,
+     "zipk": 19.8,
+     "zipb": 0.0,
+     "dec1v": 35.53,
+     "dec8v": 10.93,
+     "zipkv": 1.5
+    },
+    "pairlogs": {
+     "pair": 50.25,
+     "sink": 42.24,
+     "dec1": 36.37,
+     "dec8": 12.31,
+     "zipk": 20.77,
+     "zipb": 0.0,
+     "dec1v": 36.37,
+     "dec8v": 12.31,
+     "zipkv": 2.7
+    },
+    "enwik8": {
+     "pair": 49.39,
+     "sink": 45.86,
+     "dec1": 35.51,
+     "dec8": 11.95,
+     "zipk": 20.67,
+     "zipb": 0.0,
+     "dec1v": 35.51,
+     "dec8v": 11.95,
+     "zipkv": 2.58
+    }
+   }
+  },
+  "10:1024": {
+   "kv_heads": 4,
+   "pair": 77.57,
+   "sink": 59.67,
+   "dec1": 70.46,
+   "dec8": 38.16,
+   "zipk": 10.46,
+   "zipb": 0.0,
+   "dec1v": 67.93,
+   "dec8v": 33.03,
+   "zipkv": 5.64,
+   "per_set": {
+    "agent": {
+     "pair": 78.89,
+     "sink": 55.58,
+     "dec1": 72.04,
+     "dec8": 39.81,
+     "zipk": 11.55,
+     "zipb": 0.01,
+     "dec1v": 69.64,
+     "dec8v": 34.82,
+     "zipkv": 6.78
+    },
+    "syslog": {
+     "pair": 80.01,
+     "sink": 62.46,
+     "dec1": 73.31,
+     "dec8": 41.94,
+     "zipk": 8.37,
+     "zipb": 0.0,
+     "dec1v": 71.02,
+     "dec8v": 37.12,
+     "zipkv": 3.44
+    },
+    "pairlogs": {
+     "pair": 77.58,
+     "sink": 60.23,
+     "dec1": 70.46,
+     "dec8": 38.04,
+     "zipk": 11.69,
+     "zipb": 0.0,
+     "dec1v": 67.93,
+     "dec8v": 32.9,
+     "zipkv": 6.93
+    },
+    "enwik8": {
+     "pair": 73.79,
+     "sink": 60.4,
+     "dec1": 66.04,
+     "dec8": 32.84,
+     "zipk": 10.25,
+     "zipb": 0.0,
+     "dec1v": 63.12,
+     "dec8v": 27.27,
+     "zipkv": 5.41
+    }
+   }
+  },
+  "11:53": {
+   "kv_heads": 8,
+   "pair": 27.5,
+   "sink": 33.72,
+   "dec1": 16.27,
+   "dec8": 2.48,
+   "zipk": 37.85,
+   "zipb": 0.0,
+   "dec1v": 16.27,
+   "dec8v": 2.48,
+   "zipkv": 0.77,
+   "per_set": {
+    "agent": {
+     "pair": 24.99,
+     "sink": 28.6,
+     "dec1": 13.85,
+     "dec8": 1.59,
+     "zipk": 37.69,
+     "zipb": 0.0,
+     "dec1v": 13.85,
+     "dec8v": 1.59,
+     "zipkv": 0.52
+    },
+    "syslog": {
+     "pair": 35.44,
+     "sink": 37.69,
+     "dec1": 22.9,
+     "dec8": 4.63,
+     "zipk": 38.21,
+     "zipb": 0.0,
+     "dec1v": 22.9,
+     "dec8v": 4.63,
+     "zipkv": 1.34
+    },
+    "pairlogs": {
+     "pair": 26.71,
+     "sink": 35.14,
+     "dec1": 15.8,
+     "dec8": 2.26,
+     "zipk": 37.81,
+     "zipb": 0.0,
+     "dec1v": 15.8,
+     "dec8v": 2.26,
+     "zipkv": 0.71
+    },
+    "enwik8": {
+     "pair": 22.85,
+     "sink": 33.45,
+     "dec1": 12.54,
+     "dec8": 1.44,
+     "zipk": 37.68,
+     "zipb": 0.0,
+     "dec1v": 12.54,
+     "dec8v": 1.44,
+     "zipkv": 0.5
+    }
+   }
+  },
+  "12:117": {
+   "kv_heads": 8,
+   "pair": 34.78,
+   "sink": 29.95,
+   "dec1": 19.39,
+   "dec8": 2.16,
+   "zipk": 28.32,
+   "zipb": 0.0,
+   "dec1v": 19.39,
+   "dec8v": 2.16,
+   "zipkv": 0.49,
+   "per_set": {
+    "agent": {
+     "pair": 32.37,
+     "sink": 23.0,
+     "dec1": 17.03,
+     "dec8": 1.34,
+     "zipk": 28.24,
+     "zipb": 0.0,
+     "dec1v": 17.03,
+     "dec8v": 1.34,
+     "zipkv": 0.37
+    },
+    "syslog": {
+     "pair": 39.66,
+     "sink": 31.96,
+     "dec1": 24.32,
+     "dec8": 3.87,
+     "zipk": 28.48,
+     "zipb": 0.0,
+     "dec1v": 24.32,
+     "dec8v": 3.87,
+     "zipkv": 0.71
+    },
+    "pairlogs": {
+     "pair": 34.79,
+     "sink": 32.13,
+     "dec1": 19.23,
+     "dec8": 1.78,
+     "zipk": 28.26,
+     "zipb": 0.0,
+     "dec1v": 19.23,
+     "dec8v": 1.78,
+     "zipkv": 0.4
+    },
+    "enwik8": {
+     "pair": 32.3,
+     "sink": 32.73,
+     "dec1": 16.96,
+     "dec8": 1.64,
+     "zipk": 28.3,
+     "zipb": 0.0,
+     "dec1v": 16.96,
+     "dec8v": 1.64,
+     "zipkv": 0.46
+    }
+   }
+  },
+  "13:53": {
+   "kv_heads": 8,
+   "pair": 44.9,
+   "sink": 40.22,
+   "dec1": 27.71,
+   "dec8": 6.82,
+   "zipk": 38.9,
+   "zipb": 0.0,
+   "dec1v": 27.71,
+   "dec8v": 6.82,
+   "zipkv": 2.45,
+   "per_set": {
+    "agent": {
+     "pair": 45.1,
+     "sink": 37.21,
+     "dec1": 28.07,
+     "dec8": 7.69,
+     "zipk": 39.18,
+     "zipb": 0.0,
+     "dec1v": 28.07,
+     "dec8v": 7.69,
+     "zipkv": 2.88
+    },
+    "syslog": {
+     "pair": 45.77,
+     "sink": 43.8,
+     "dec1": 29.69,
+     "dec8": 8.76,
+     "zipk": 39.23,
+     "zipb": 0.0,
+     "dec1v": 29.69,
+     "dec8v": 8.76,
+     "zipkv": 2.97
+    },
+    "pairlogs": {
+     "pair": 45.31,
+     "sink": 41.12,
+     "dec1": 28.16,
+     "dec8": 6.42,
+     "zipk": 38.81,
+     "zipb": 0.0,
+     "dec1v": 28.16,
+     "dec8v": 6.42,
+     "zipkv": 2.3
+    },
+    "enwik8": {
+     "pair": 43.41,
+     "sink": 38.75,
+     "dec1": 24.91,
+     "dec8": 4.43,
+     "zipk": 38.4,
+     "zipb": 0.0,
+     "dec1v": 24.91,
+     "dec8v": 4.43,
+     "zipkv": 1.65
+    }
+   }
+  }
+ },
+ "per_set": {
+  "agent": {
+   "local": {
+    "pair": 36.11,
+    "sink": 37.5,
+    "dec1": 21.96,
+    "dec8": 4.99,
+    "zipk": 33.16,
+    "zipb": 0.02,
+    "dec1v": 21.96,
+    "dec8v": 4.99,
+    "zipkv": 1.17
+   },
+   "long": {
+    "pair": 74.66,
+    "sink": 54.88,
+    "dec1": 68.09,
+    "dec8": 37.35,
+    "zipk": 11.7,
+    "zipb": 0.0,
+    "dec1v": 64.4,
+    "dec8v": 30.36,
+    "zipkv": 5.42
+   },
+   "all": {
+    "pair": 51.98,
+    "sink": 38.7,
+    "dec1": 41.7,
+    "dec8": 18.26,
+    "zipk": 28.16,
+    "zipb": 0.02,
+    "dec1v": 39.0,
+    "dec8v": 14.76,
+    "zipkv": 2.43
+   }
+  },
+  "syslog": {
+   "local": {
+    "pair": 38.21,
+    "sink": 40.83,
+    "dec1": 23.8,
+    "dec8": 5.7,
+    "zipk": 33.17,
+    "zipb": 0.03,
+    "dec1v": 23.8,
+    "dec8v": 5.7,
+    "zipkv": 1.18
+   },
+   "long": {
+    "pair": 75.95,
+    "sink": 60.2,
+    "dec1": 69.94,
+    "dec8": 40.15,
+    "zipk": 9.54,
+    "zipb": 0.0,
+    "dec1v": 66.47,
+    "dec8v": 33.48,
+    "zipkv": 3.1
+   },
+   "all": {
+    "pair": 53.75,
+    "sink": 42.16,
+    "dec1": 43.55,
+    "dec8": 19.83,
+    "zipk": 27.66,
+    "zipb": 0.03,
+    "dec1v": 40.93,
+    "dec8v": 16.39,
+    "zipkv": 1.74
+   }
+  },
+  "pairlogs": {
+   "local": {
+    "pair": 36.44,
+    "sink": 39.99,
+    "dec1": 22.35,
+    "dec8": 4.98,
+    "zipk": 33.13,
+    "zipb": 0.01,
+    "dec1v": 22.35,
+    "dec8v": 4.98,
+    "zipkv": 1.12
+   },
+   "long": {
+    "pair": 73.14,
+    "sink": 58.01,
+    "dec1": 66.45,
+    "dec8": 35.68,
+    "zipk": 11.65,
+    "zipb": 0.0,
+    "dec1v": 62.57,
+    "dec8v": 28.51,
+    "zipkv": 5.36
+   },
+   "all": {
+    "pair": 51.54,
+    "sink": 41.23,
+    "dec1": 41.22,
+    "dec8": 17.58,
+    "zipk": 28.12,
+    "zipb": 0.01,
+    "dec1v": 38.49,
+    "dec8v": 14.04,
+    "zipkv": 2.38
+   }
+  },
+  "enwik8": {
+   "local": {
+    "pair": 34.0,
+    "sink": 38.45,
+    "dec1": 20.15,
+    "dec8": 4.18,
+    "zipk": 33.03,
+    "zipb": 0.01,
+    "dec1v": 20.15,
+    "dec8v": 4.18,
+    "zipkv": 0.97
+   },
+   "long": {
+    "pair": 69.56,
+    "sink": 57.5,
+    "dec1": 62.34,
+    "dec8": 31.13,
+    "zipk": 10.54,
+    "zipb": 0.0,
+    "dec1v": 57.99,
+    "dec8v": 23.45,
+    "zipkv": 4.17
+   },
+   "all": {
+    "pair": 48.64,
+    "sink": 39.76,
+    "dec1": 38.21,
+    "dec8": 15.24,
+    "zipk": 27.78,
+    "zipb": 0.01,
+    "dec1v": 35.34,
+    "dec8v": 11.6,
+    "zipkv": 1.92
+   }
+  }
+ },
+ "average": {
+  "local": {
+   "pair": {
+    "pooled_by_vrows": 36.19,
+    "by_window_x_heads": 36.21
+   },
+   "sink": {
+    "pooled_by_vrows": 39.2,
+    "by_window_x_heads": 40.33
+   },
+   "dec1": {
+    "pooled_by_vrows": 22.06,
+    "by_window_x_heads": 22.24
+   },
+   "dec8": {
+    "pooled_by_vrows": 4.96,
+    "by_window_x_heads": 5.11
+   },
+   "zipk": {
+    "pooled_by_vrows": 33.12,
+    "by_window_x_heads": 30.85
+   },
+   "zipb": {
+    "pooled_by_vrows": 0.02,
+    "by_window_x_heads": 0.01
+   },
+   "dec1v": {
+    "pooled_by_vrows": 22.06,
+    "by_window_x_heads": 22.24
+   },
+   "dec8v": {
+    "pooled_by_vrows": 4.96,
+    "by_window_x_heads": 5.11
+   },
+   "zipkv": {
+    "pooled_by_vrows": 1.11,
+    "by_window_x_heads": 1.17
+   }
+  },
+  "long": {
+   "pair": {
+    "pooled_by_vrows": 73.33,
+    "by_window_x_heads": 73.38
+   },
+   "sink": {
+    "pooled_by_vrows": 57.65,
+    "by_window_x_heads": 58.35
+   },
+   "dec1": {
+    "pooled_by_vrows": 66.71,
+    "by_window_x_heads": 66.94
+   },
+   "dec8": {
+    "pooled_by_vrows": 36.08,
+    "by_window_x_heads": 36.21
+   },
+   "zipk": {
+    "pooled_by_vrows": 10.86,
+    "by_window_x_heads": 10.83
+   },
+   "zipb": {
+    "pooled_by_vrows": 0.0,
+    "by_window_x_heads": 0.0
+   },
+   "dec1v": {
+    "pooled_by_vrows": 62.86,
+    "by_window_x_heads": 62.93
+   },
+   "dec8v": {
+    "pooled_by_vrows": 28.95,
+    "by_window_x_heads": 29.02
+   },
+   "zipkv": {
+    "pooled_by_vrows": 4.51,
+    "by_window_x_heads": 4.57
+   }
+  },
+  "all": {
+   "pair": {
+    "pooled_by_vrows": 51.48,
+    "by_window_x_heads": 51.71
+   },
+   "sink": {
+    "pooled_by_vrows": 40.46,
+    "by_window_x_heads": 47.85
+   },
+   "dec1": {
+    "pooled_by_vrows": 41.17,
+    "by_window_x_heads": 40.89
+   },
+   "dec8": {
+    "pooled_by_vrows": 17.73,
+    "by_window_x_heads": 18.09
+   },
+   "zipk": {
+    "pooled_by_vrows": 27.93,
+    "by_window_x_heads": 22.5
+   },
+   "zipb": {
+    "pooled_by_vrows": 0.01,
+    "by_window_x_heads": 0.01
+   },
+   "dec1v": {
+    "pooled_by_vrows": 38.44,
+    "by_window_x_heads": 39.21
+   },
+   "dec8v": {
+    "pooled_by_vrows": 14.2,
+    "by_window_x_heads": 15.09
+   },
+   "zipkv": {
+    "pooled_by_vrows": 2.12,
+    "by_window_x_heads": 2.59
+   }
+  }
+ },
+ "p_scale": {
+  "p_max": 4095,
+  "p_min_nonzero": 1,
+  "first_dd_p1": 704,
+  "first_dd_p0": 768,
+  "distinct_nonzero_p": 442,
+  "note": "dd = (m - s) >> (SH - qe), 64 dd units per factor 2 of weight; p = 0 iff dd >= 768: weight < 2^-12 of the row max (logit gap >= 12 bits = 8.32 nats)"
+ }
+}
