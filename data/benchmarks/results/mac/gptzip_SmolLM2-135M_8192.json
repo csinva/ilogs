@@ -1,0 +1,48 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "chunk_tokens": 8192,
+ "device": "mps",
+ "load_s": 9.302782773971558,
+ "parts": {
+  "enwik8": {
+   "rows": [
+    {
+     "file": "enwik8_0.xml",
+     "start_token": 0,
+     "bytes": 29534,
+     "tokens": 8184,
+     "size": 3163,
+     "zip_s": 63.16181206703186,
+     "unzip_s": 64.64901900291443,
+     "roundtrip": true
+    }
+   ],
+   "bytes": 29534,
+   "ratio": 9.337337970281379,
+   "zip_s_per_GB": 2138622.835221044,
+   "unzip_s_per_GB": 2188978.5925137424,
+   "tok_per_s": 129.57196337740515,
+   "roundtrip": true
+  },
+  "pairlogs": {
+   "rows": [
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "start_token": 0,
+     "bytes": 29887,
+     "tokens": 8184,
+     "size": 4629,
+     "zip_s": 64.47898983955383,
+     "unzip_s": 64.41120100021362,
+     "roundtrip": true
+    }
+   ],
+   "bytes": 29887,
+   "ratio": 6.45647007993087,
+   "zip_s_per_GB": 2157435.268572376,
+   "unzip_s_per_GB": 2155167.097148673,
+   "tok_per_s": 126.92506536415412,
+   "roundtrip": true
+  }
+ }
+}
