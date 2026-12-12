@@ -201,6 +201,7 @@ ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # zip: residual events stay
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "1") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
 TOK_PROC = int(os.environ.get("ILOGS_TOK_PROC", "16"))  # zip: tokenize pieces in this many forked workers (same ids; 0 = one encode_batch)
 HOIST_LEAN = os.environ.get("ILOGS_HOIST_LEAN", "1") == "1"  # default on since v19.4  # [prep speed] hoist workers return None for texts they leave unchanged (same texts)
+TOK_NATIVE = os.environ.get("ILOGS_TOK_NATIVE", "0") == "1"  # [prep speed] zip: native C tokenizer (ilogs/tok_native.py; same ids, HF fallback per text)
 TOK_SEG = os.environ.get("ILOGS_TOK_SEG", "1") == "1"  # default on since v19.4  # [prep speed] zip: tokenize distinct line segments once, speculatively during fields (ilogs/tok_seg.py; same ids)
 PREP_PROC = os.environ.get("ILOGS_PREP_PROC", "1") == "1"  # zip: PREP_OVERLAP with hoist and field extraction in forked processes (no GIL contention with the gains tuner)
 PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1" or PREP_PROC  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
@@ -245,6 +246,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         pst, t = {}, time.time()
         t00 = t
         flags = None
+        ntk = None
         if coder.hoist:
             th = coder.hoist
             if HOIST_LEAN and (cpu_par.ON or PREP_PROC):  # [prep speed] workers send back only hoisted texts (unchanged ones stay here: no pickling)
@@ -254,6 +256,9 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
                 hs = cpu_par.pmap(lambda x: hoist_mod.hoist(x, th), texts) if cpu_par.ON or PREP_PROC else [hoist_mod.hoist(x, coder.hoist) for x in texts]
             texts, flags = [o for o, _ in hs], [f for _, f in hs]
         pst["hoist_s"] = time.time() - t; t = time.time()
+        if TOK_NATIVE and fast_detok.ON and os.environ.get("ILOGS_TOK_CHECK", "decode") != "nfc":
+            from . import tok_native  # [prep speed] tables load in a background thread while fields run (in a child)
+            ntk = tok_native.start(coder.tok)
         sgt = None
         if TOK_SEG and fast_detok.ON and fast_detok.get(coder.tok) is not None and os.environ.get("ILOGS_TOK_CHECK", "decode") != "nfc":
             from . import tok_seg  # [prep speed] segment-cached tokenization; the hoisted texts' segments tokenize while fields run
@@ -265,9 +270,16 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             from . import gb_fields
             texts, fside[0] = cpu_par.in_child(gb_fields.extract, texts, tuple(fields)) if PREP_PROC else gb_fields.extract(texts, tuple(fields))
             pst["fields_s"] = time.time() - t; pst["fields_bytes"] = len(fside[0]); t = time.time()
+        if ntk is not None:
+            try:
+                sgt = ntk.result()
+            except (ValueError, ImportError):
+                ntk = None
         ids = sgt.encode(texts) if sgt is not None else encode_np(coder, texts) if fast_detok.ON else coder.encode_texts(texts)
         pst["tokenize_s"] = time.time() - t; t = time.time()
-        if sgt is not None and tok_seg.tok_tiktoken.ON:
+        if ntk is not None:
+            pst["tok_native"] = sgt.stats()
+        elif sgt is not None and tok_seg.tok_tiktoken.ON:
             pst["tok_fallbacks"] = sgt.fallbacks  # texts retokenized with HF after the tiktoken ids failed the byte check
         counts = np.array([len(x) for x in ids], dtype=np.int64)
         offs = np.concatenate([[0], np.cumsum(counts)])
