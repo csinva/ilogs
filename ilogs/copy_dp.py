@@ -4,8 +4,8 @@ archive's native far/near copies, and only the segments whose parse changed are 
 Pass 1 is the ordinary archive zip (same events, markers, cuts and bytes as EngineCoder.compress_tokens_many), but it keeps
 every segment's coded bytes and each token's real integer interval bits. The DP (01c's `passdp_parse.plan`, with those
 prices and a splice price) proposes extra copies in the literal gaps. Each pass-1 segment gets the DP's estimated bit gain;
-the segments with the most gain per event are selected until their events reach FRAC of the archive's (the pass-2 scoring
-budget), the new copies are clipped to the selected segments, and pass 2 re-packs the residual with the same pair dictionary,
+the segments with the most gain per event are selected in chunks until their events reach FRAC of the archive's (the pass-2
+scoring budget) or a chunk's real saving per scored event drops below RATE, the new copies are clipped to the selected segments, and pass 2 re-packs the residual with the same pair dictionary,
 cuts it at the pass-1 segment starts (stored segment lengths: the decoder takes any cuts) and scores only the segments whose
 events or markers differ. A selected segment is kept only if its real coded bytes plus an estimate of its copy-list cost
 went down; the rest return to pass 1 (a last small round scores any segment that changed through a neighbour). If the
@@ -20,8 +20,12 @@ carries the new per-marker pair counts.
 Knobs (zip only; the decoder needs none): ILOGS_COPY_DP_FRAC (0.25: pass-2 events budget), ILOGS_COPY_DP_LAM (0: bits per
 predicted speculative round, 01c Table 11's speed price), ILOGS_COPY_DP_OPEN (28: splice price in bits), ILOGS_COPY_DP_CB (3.8:
 header bytes charged per new copy), ILOGS_COPY_DP_SPEED (0: bytes credited per removed event when keeping a segment),
-ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected).
+ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected), ILOGS_COPY_DP_DENS (0: least estimated
+gain in bits per event of a selected segment), ILOGS_COPY_DP_CHUNK (0.04) / _RATE (15): pass 2 scores the selection in chunks
+of 4% of the events, best estimated gain per event first, and stops after a chunk whose kept segments saved fewer than 15 bytes
+per 1000 scored events (prose and syslog stop early; FRAC stays the cap).
 """
+import json
 import math
 import os
 import time
@@ -39,6 +43,10 @@ OPEN = float(os.environ.get("ILOGS_COPY_DP_OPEN", 28.0))
 CB = float(os.environ.get("ILOGS_COPY_DP_CB", 3.8))
 SPEED = float(os.environ.get("ILOGS_COPY_DP_SPEED", 0.0))
 MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
+DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
+CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
+RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
+BINS = (0.0, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # density bins of the dp_hist stat
 
 # ------------------------------------------------------------------ the DP (01c passdp_parse.plan, plus each copy's cost)
 BLOCK = 16384
@@ -356,28 +364,32 @@ def _rec_mkp(blob, P):
     return P._read_varints(_unlz(bytes(blob[pos:pos + L]))) if L else np.zeros(0, dtype=np.int64)
 
 
-def _clip(new, sel_g, keep1, seg_start):
-    """new copies (rows i, j, n) clipped to the selected G positions (sel_g bool); a clipped copy may not remove the token
-    right before an unselected segment's first kept token (that token's marker would change)."""
+def _clip(new, sel, seg_g0, keep1):
+    """new copies (rows i, j, n) clipped to the selected pass-1 segments (sel bool per segment, starting at G positions
+    seg_g0); a clipped copy may not remove the token right before an unselected segment's first kept token (that token's
+    marker would change)."""
     if not len(new):
         return new.reshape(-1, 3)
-    cs = np.concatenate([[0], np.cumsum(sel_g)])
+    N = len(keep1)
     i, j, n = new[:, 0], new[:, 1], new[:, 2]
-    k = cs[i + n] - cs[i]
-    full = k == n
+    sa = np.searchsorted(seg_g0, i, side="right") - 1
+    sb = np.searchsorted(seg_g0, i + n - 1, side="right") - 1
+    one = sa == sb
+    full = one & sel[sa]
     ii, jj, nn = i[full], j[full], n[full].copy()
     e = ii + nn
-    ok = e < len(sel_g)
-    ec = np.minimum(e, len(sel_g) - 1)
-    nn -= (ok & ~sel_g[ec] & keep1[ec] & keep1[ec - 1]).astype(np.int64)
+    ec = np.minimum(e, N - 1)
+    se = np.searchsorted(seg_g0, ec, side="right") - 1
+    nn -= ((e < N) & ~sel[se] & keep1[ec] & keep1[ec - 1]).astype(np.int64)
     out = [np.stack([ii, jj, nn], 1)[nn > 0]]
     part = []
-    for i_, j_, n_ in new[(k > 0) & ~full].tolist():
-        s = sel_g[i_:i_ + n_]
+    for i_, j_, n_ in new[~one & (sel[sa] | sel[sb] | (sb - sa > 1))].tolist():
+        pos = np.arange(i_, i_ + n_)
+        s = sel[np.searchsorted(seg_g0, pos, side="right") - 1]
         d = np.diff(np.concatenate([[0], s.astype(np.int8), [0]]))
         for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
             e_ = i_ + b
-            if e_ < len(sel_g) and not sel_g[e_] and keep1[e_] and keep1[e_ - 1]:
+            if e_ < N and not sel[np.searchsorted(seg_g0, e_, side="right") - 1] and keep1[e_] and keep1[e_ - 1]:
                 b -= 1
             if b > a:
                 part.append((i_ + a, j_ + a, b - a))
@@ -386,9 +398,13 @@ def _clip(new, sel_g, keep1, seg_start):
     return c[np.argsort(c[:, 0], kind="stable")]
 
 
-def A_keep(copies, total):
-    from .gb_archive import _keep_from
-    return _keep_from(copies, total)
+def _drop(keep, copies):
+    """keep with the copies' targets set False (in place)."""
+    if len(copies):
+        n = copies[:, 2]
+        idx = np.repeat(copies[:, 0] - np.concatenate([[0], np.cumsum(n)[:-1]]), n) + np.arange(int(n.sum()))
+        keep[idx] = False
+    return keep
 
 
 def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st, cb1=None):
@@ -463,23 +479,14 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     nev = np.array([len(e) for e in p1.segs], dtype=np.int64)
     budget = FRAC * nev.sum()
     order = np.argsort(-seg_gain / np.maximum(nev, 1), kind="stable")
-    pick = np.zeros(len(seg_g0), dtype=bool)
-    used = 0
-    for s in order:
-        if seg_gain[s] < MIN_GAIN:
-            break
-        if used + nev[s] > budget:
-            continue
-        pick[s] = True; used += nev[s]
+    dens = seg_gain / np.maximum(nev, 1)
+    cand = order[(seg_gain[order] >= MIN_GAIN) & (dens[order] >= DENS)]  # by estimated gain per event, best first
 
     def build(sel):
-        sel_g = np.zeros(len(G) + 1, dtype=np.int8)
-        np.add.at(sel_g, seg_g0[sel], 1); np.add.at(sel_g, seg_g1[sel], -1)
-        sel_g = np.cumsum(sel_g[:-1]) > 0
-        add = _clip(new[sel[sidx]], sel_g, keep1, seg_g0)
+        add = _clip(new[sel[sidx]], sel, seg_g0, keep1)
         allc = np.concatenate([copies1, add]) if len(add) else copies1
         allc = allc[np.argsort(allc[:, 0], kind="stable")]
-        keep = keep1 & A_keep(add, len(G))
+        keep = _drop(keep1.copy(), add)
         T = np.unique(np.asarray(p1.owner)[sel]) if sel.any() else np.zeros(0, np.int64)
         evs, emk, mkps, cuts = list(res1), list(mk1), list(mkp1), list(cuts1)
         tev, tmk, tmkp, tcut = _events(G, offs, keep, pr, starts_g, P, T)
@@ -534,37 +541,82 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
                 bad[s] = True
         return bad
 
-    cache = {}
-    sel = pick.copy()
-    for it in range(4):  # a selected segment whose events leave the vocabulary record goes back to pass 1
-        p2 = build(sel)
-        bad = vocab_bad(p2)
-        if not bad.any():
-            break
-        sel &= ~bad
-        st["dp_vocab_reverts"] = st.get("dp_vocab_reverts", 0) + int(bad.sum())
-    if bad.any():
-        st.update(dp_skipped="vocabulary")
-        return fallback
-    st["dp_select_s"] = round(time.time() - t, 2)
-    t = time.time()
-    pcs2, nmiss, nmiss_ev, gpu2 = complete(p2, cache)
-    st.update(dp_pass2_s=round(time.time() - t, 2), dp_pass2_gpu_s=round(gpu2, 2), dp_selected=int(sel.sum()),
-              dp_rescored_segments=nmiss, dp_rescored_events=nmiss_ev, dp_rescore_frac=round(nmiss_ev / max(1, nev.sum()), 4))
-    # ---- keep a selected segment only if its real bytes (plus its copy-list estimate) went down
-    t = time.time()
-    b2 = np.zeros(len(seg_g0), dtype=np.int64); e2 = np.zeros(len(seg_g0), dtype=np.int64)
-    np.add.at(b2, p2.src, [len(x) for x in pcs2]); np.add.at(e2, p2.src, [len(x) for x in p2.segs])
+    def clean(csel):
+        """build csel; a segment whose events leave the vocabulary record goes back to pass 1 (with every selected segment of
+        its input if the bad segment was not selected itself)."""
+        for it in range(32):
+            p = build(csel)
+            bad = vocab_bad(p) if csel.any() else np.zeros(len(seg_g0), dtype=bool)
+            if not bad.any():
+                return p, csel
+            st["dp_vocab_reverts"] = st.get("dp_vocab_reverts", 0) + int(bad.sum())
+            own = np.asarray(p1.owner)
+            drop = bad.copy()
+            drop |= np.isin(own, own[bad & ~csel]) & csel
+            csel = csel & ~drop
+        return None, csel
+
+    def seg_delta(p, pcs):
+        """per pass-1 segment: real byte change (pieces with that source, plus the copy-list estimate), new events."""
+        b2 = np.zeros(len(seg_g0), dtype=np.int64); e2 = np.zeros(len(seg_g0), dtype=np.int64)
+        np.add.at(b2, p.src, [len(x) for x in pcs]); np.add.at(e2, p.src, [len(x) for x in p.segs])
+        nadd = np.bincount(np.searchsorted(seg_g0, p.add[:, 0], side="right") - 1, minlength=len(seg_g0)) if len(p.add) else 0
+        return (b2 - b1) + CB * nadd - SPEED * (nev - e2)
+
+    # ---- pass 2 in chunks of CHUNK of the events, best estimated density first; stop at FRAC or when a chunk's real saving
+    # falls below RATE bytes per 1000 rescored events
     b1 = np.array([len(x) for x in pieces1], dtype=np.int64)
-    nadd = np.bincount(np.searchsorted(seg_g0, p2.add[:, 0], side="right") - 1, minlength=len(seg_g0)) if len(p2.add) else np.zeros(len(seg_g0), np.int64)
-    delta = (b2 - b1) + CB * nadd - SPEED * (nev - e2)
-    acc = sel & (delta < 0)
+    cache, chunks = {}, []
+    acc = np.zeros(len(seg_g0), dtype=bool)
+    sel_all = np.zeros(len(seg_g0), dtype=bool)
+    delta = np.zeros(len(seg_g0), dtype=np.float64)
+    pos, used, gpu2, nmiss, t_sel, t_p2 = 0, 0, 0.0, 0, time.time() - t, 0.0
+    cev = np.cumsum(nev[cand]) if len(cand) else np.zeros(0, np.int64)
+    while pos < len(cand) and used < budget:
+        t = time.time()
+        stop = int(np.searchsorted(cev, (cev[pos - 1] if pos else 0) + max(1.0, CHUNK * nev.sum()), side="left")) + 1
+        stop = min(stop, len(cand), int(np.searchsorted(cev, budget, side="right")))
+        if stop <= pos:
+            break
+        csel = np.zeros(len(seg_g0), dtype=bool); csel[cand[pos:stop]] = True
+        pos = stop
+        p, csel = clean(csel)
+        t_sel += time.time() - t
+        if p is None or not csel.any():
+            chunks.append(dict(events=0, saved=0)); continue
+        t = time.time()
+        pcs, nm, nm_ev, g = complete(p, cache)
+        t_p2 += time.time() - t
+        gpu2 += g; nmiss += nm; used += nm_ev
+        d = seg_delta(p, pcs)
+        ok = csel & (d < 0)
+        if not nm_ev:  # nothing changed in this chunk's segments
+            sel_all |= csel; continue
+        acc |= ok; sel_all |= csel; delta[csel] = d[csel]
+        rate = 1000.0 * float(-d[ok].sum()) / max(1, nm_ev)
+        chunks.append(dict(events=int(nm_ev), saved=round(float(-d[ok].sum())), rate=round(rate, 2)))
+        if rate < RATE:
+            break
+    sel = sel_all
+    st.update(dp_select_s=round(t_sel, 2), dp_pass2_s=round(t_p2, 2), dp_pass2_gpu_s=round(gpu2, 2), dp_selected=int(sel.sum()),
+              dp_rescored_segments=nmiss, dp_rescored_events=int(used), dp_rescore_frac=round(used / max(1, nev.sum()), 4),
+              dp_chunks=json.dumps(chunks))
+    # ---- keep the segments whose real bytes went down; build them together (a neighbour's change is scored in pass 3)
+    t = time.time()
+    b = np.maximum(np.digitize(dens, BINS) - 1, 0)
+    st["dp_hist"] = json.dumps(dict(bins=BINS, events=np.bincount(b, weights=nev, minlength=len(BINS)).astype(int).tolist(),
+                                    est_bits=np.bincount(b, weights=np.maximum(seg_gain, 0), minlength=len(BINS)).round().tolist(),
+                                    sel_events=np.bincount(b[sel], weights=nev[sel], minlength=len(BINS)).astype(int).tolist(),
+                                    sel_saved_bytes=np.bincount(b[sel], weights=-np.minimum(delta[sel], 0), minlength=len(BINS)).round().tolist()))
     st.update(dp_accepted=int(acc.sum()), dp_est_saved_bytes=float(-delta[acc].sum()))
-    p3 = build(acc) if (acc != sel).any() else p2
-    if p3 is not p2 and vocab_bad(p3).any():
+    if not acc.any():
+        st.update(dp_skipped="no segment saved bytes")
+        return fallback
+    p3, acc2 = clean(acc)
+    if p3 is None:
         st.update(dp_skipped="vocabulary (final)")
         return fallback
-    pcs3, nmiss3, nmiss_ev3, gpu3 = complete(p3, cache) if p3 is not p2 else (pcs2, 0, 0, 0.0)
+    pcs3, nmiss3, nmiss_ev3, gpu3 = complete(p3, cache)
     st.update(dp_pass3_s=round(time.time() - t, 2), dp_pass3_gpu_s=round(gpu3, 2), dp_pass3_events=nmiss_ev3)
     # ---- the exact comparison: copy list, pair record and bodies
     evs3 = p3.evs

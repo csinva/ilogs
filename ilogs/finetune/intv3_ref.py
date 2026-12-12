@@ -81,6 +81,12 @@ with the cubic 12-bit P, V8, the residual in Q.16 saturated to int32, gate / up 
    channels, E per key; s = (sum_g m_g Q8_g . K4_g) << E, dd = (m - s) >> (SH + 8 - e)), windowed or not: a windowed K4
    layer has the same visibility rule as its K8 form. Every other step is unchanged. Files without "k4_layers" have none.
 
+8. Per-KV-head windows (2026-12-12, il02-kvw; optional): meta["head_windows"] = [[layer, kv_head, window, sinks], ...] (config
+   "ilogs_head_windows", qwen3.set_head_windows). KV head h of that windowed layer, and its query heads h * G .. h * G + G - 1,
+   see keys k <= p with k >= p - (window - 1) or k < sinks; sinks equal the layer's sinks. Heads not listed keep the layer's
+   window. Used only for the long layers' short heads; local windows stay per layer (meta "windows"). Files without
+   "head_windows" have none.
+
 v15 DRAFT, not part of ilogs-int-v3 and not implemented below: 7-bit P with a shift per block of keys ("p7b"; simulated
 by intfmt.py's p7b tag: on v12 untrained +0.00% at 128K and within 0.1% at 8K / 32K against the 12-bit P). It makes
 P . V one int8 dot per block instead of the (P >> 6, P & 63) pair:
@@ -250,6 +256,10 @@ class IntV3(IntV2):
             ns = next((w[1] for w in self.win if w), 4)
             self.win = [(x, ns) if x else None for x in wl]
         self.k4_layers = k4_layer_list(self.meta, self.win, k4)
+        self.head_win = {}  # {layer: {kv_head: (window, sinks)}} (meta "head_windows", item 8)
+        for li, h, w, sk in (self.meta.get("head_windows") or []):
+            assert self.win[li] is not None and int(sk) == self.win[li][1], (li, h, w, sk, self.win[li])
+            self.head_win.setdefault(int(li), {})[int(h)] = (int(w), int(sk))
 
     def down_block(self, lin, h):
         """d_block path: hh = clamp(h, +-127 << E_CAP), per (row, block j of D_BLOCK channels) e = max(bitlen(block absmax) - 7, 0)
@@ -292,7 +302,7 @@ class IntV3(IntV2):
         K4, m, E = k4_quant(X)
         return K4 * m.repeat_interleave(K4GROUP, -1), E
 
-    def attention(self, Q, K, V, SH, win, chunk=256):
+    def attention(self, Q, K, V, SH, win, chunk=256, hwin=None):
         """Q [T, 16, 128] (15-bit), K, V [T, hk, 128] (int8 values; hk = 8, or the layer's KV heads) of one row -> o int64 [T, 16 * 128].
         K4 layer: K = (K4 * m [T, hk, 128], E [T, hk, 1]) and SH = the layer's SH + F: s = (Q8 . K4 m) << E (int32 exact)."""
         KE = None
@@ -300,7 +310,7 @@ class IntV3(IntV2):
             K, KE = K
         HK = K.shape[1]
         if not self.q8:
-            assert HK == 8, "per-layer KV heads need int8 q"
+            assert HK == 8 and not hwin, "per-layer KV heads / per-head windows need int8 q"
             return IntV2.attention(self, Q, K, V, SH, win, chunk)
         T, G = Q.shape[0], H // HK
         e = (bitlen(Q.abs().amax(-1, keepdim=True)) - 7).clamp(min=0)          # [T, 16, 1]
@@ -322,9 +332,13 @@ class IntV3(IntV2):
             shg = grp(sh[t0:t0 + chunk])
             pp = (t0 + torch.arange(Tc, device=Q.device))[:, None]
             vis = kk[:, :n] <= pp
-            if win is not None:
-                vis = vis & ((kk[:, :n] >= pp - (win[0] - 1)) | (kk[:, :n] < win[1]))
-            vis = vis.repeat(G, 1)[None]
+            if hwin:  # per-KV-head windows (item 8): vis [HK, G * Tc, n], the grp layout (head, g, row)
+                wh = torch.tensor([hwin.get(h, win)[0] for h in range(HK)], device=Q.device)[:, None, None]
+                vis = (vis[None] & ((kk[None, :, :n] >= pp[None] - (wh - 1)) | (kk[None, :, :n] < win[1]))).repeat(1, G, 1)
+            else:
+                if win is not None:
+                    vis = vis & ((kk[:, :n] >= pp - (win[0] - 1)) | (kk[:, :n] < win[1]))
+                vis = vis.repeat(G, 1)[None]
             m = torch.where(vis, s, torch.full_like(s, -(1 << 62))).amax(-1, keepdim=True)
             dd = m - torch.where(vis, s, m)
             dd = torch.where(shg >= 0, dd >> shg.clamp(min=0), dd << (-shg).clamp(min=0))
@@ -366,10 +380,10 @@ class IntV3(IntV2):
             if li in self.k4_layers:  # K4 keys (k4_layer_list; windowed or not)
                 assert self.q8, "K4 keys need int8 q"
                 km, ke = self.k4_keys(qkv[..., H * HD:(H + hk) * HD].view(B, T, hk, HD), p["Gk"], p["mk"], p["shk"])
-                u = torch.stack([self.attention(q[b], (km[b], ke[b]), v[b], p["SH"] + K4F, win) for b in range(B)]) << p["ev"]
+                u = torch.stack([self.attention(q[b], (km[b], ke[b]), v[b], p["SH"] + K4F, win, hwin=self.head_win.get(li)) for b in range(B)]) << p["ev"]
             else:
                 k = self.qk(qkv[..., H * HD:(H + hk) * HD].view(B, T, hk, HD), p["Gk"], p["mk"], p["shk"], 127)
-                u = torch.stack([self.attention(q[b], k[b], v[b], p["SH"], win) for b in range(B)]) << p["ev"]
+                u = torch.stack([self.attention(q[b], k[b], v[b], p["SH"], win, hwin=self.head_win.get(li)) for b in range(B)]) << p["ev"]
             if sa:
                 x = (x + p["o"](requant(u, torch.tensor(p["sa"], device=dev)).clamp(-127, 127), *self.one(x))).clamp(-SAT, SAT)
             else:
@@ -572,6 +586,7 @@ def build(a):
                 **(dict(pairs=dict(base=pb, n=pn, dict_path=pc.get("path"), dict_sha256=pc.get("sha256"), init=pc.get("init"), tied=pc.get("tied"),
                                    rule=pc.get("rule"))) if pc else {}),
                 **(dict(pairs=pc_c1, pair_rule=pr_c1) if cc else {}),
+                **(dict(head_windows=[[int(x) for x in e] for e in cfg["ilogs_head_windows"]]) if cfg.get("ilogs_head_windows") else {}),  # per-KV-head windows (item 8)
                 **(dict(k4_layers=[int(i) for i in cfg["ilogs_k4_layers"]]) if cfg.get("ilogs_k4_layers") else {}),  # K4 key layers (qwen3.set_k4_layers; k4_layer_list reads it)
                 **(dict(num_key_value_heads=hks) if hks != [HK] * L else {}),  # per-layer list only when not uniform (uniform files unchanged: 8 everywhere)
                 **(dict(intermediate=ffs) if ffs != [FF] * L else {}),  # per-layer MLP widths only when pruned (the engine reads them from gu.w)
@@ -632,6 +647,7 @@ def vector(a):
                **(dict(model_note=meta["note"]) if meta.get("note") else {}), vocab=meta["vocab"], vocab_rows=meta["vocab_rows"],
                emb_log2step=meta["emb_log2step"], q=meta["q"], layers=meta["layers"], kept_layers=meta.get("kept_layers"), window=meta.get("window"),
                window_rule=meta.get("window_rule"), **(dict(windows=meta["windows"]) if meta.get("windows") else {}),
+               **(dict(head_windows=meta["head_windows"]) if meta.get("head_windows") else {}),
                **(dict(d_block=meta["d_block"], d_ecap=meta["d_ecap"], d_exp_note="d_exp_l0 = sha256 of layer 0's D8 block exponents int8 [rows, T, nb] "
                        "(e = max(bitlen(block absmax of clamp(h, +-127 << d_ecap)) - 7, 0)); d_exp_l0_values: the exponents (short rows)") if meta.get("d_block") else {}), static=meta["static"], static_log2=meta["static_log2"],
                **(dict(num_key_value_heads=meta["num_key_value_heads"]) if isinstance(meta.get("num_key_value_heads"), list) else {}), SH=[int(p["SH"]) for p in m0.layers], OSH=OSH, POLY=POLY,

@@ -202,14 +202,23 @@ NEWGB += [("v184sgb", "ilogs-gpu-v18.4-short-window-model", "v18.3 on the re-til
           ("v184lgb", "ilogs-gpu-v18.4-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#4c2a85", ["ilogs-gpu-v18.2-long-window-model"])]
 NEWGB += [("v185sgb", "ilogs-gpu-v18.5-short-window-model", "v18.4 with the CPU work overlapped or vectorized, short-window model, 2K-8K", "#5c940d", ["ilogs-gpu-v18.5-short-window-model"]),
           ("v185lgb", "ilogs-gpu-v18.5-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#2b8a3e", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v186sgb", "ilogs-gpu-v18.6-short-window-model", "v18.5 + overlapped zip calls, parallel tokenize and pairs, pipelined unzip chunks, short-window model, 2K-8K", "#2f9e44", ["ilogs-gpu-v18.6-short-window-model"]),
+          ("v186lgb", "ilogs-gpu-v18.6-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#2f9e44", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v187sgb", "ilogs-gpu-v18.7-short-window-model", "v18.6 + int32 q/k norm and RoPE, o requant fused into attention (zip kernels), short-window model, 2K-8K", "#1971c2", ["ilogs-gpu-v18.7-short-window-model"]),
+          ("v187lgb", "ilogs-gpu-v18.7-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#1971c2", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v188sgb", "ilogs-gpu-v18.8-short-window-model", "v18.7 on the v28q model (v27g trained 15K more steps), short-window model, 2K-8K", "#0c8599", ["ilogs-gpu-v18.8-short-window-model"]),
+          ("v188lgb", "ilogs-gpu-v18.8-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#0c8599", ["ilogs-gpu-v18.2-long-window-model"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
         "v182sgb": ("v18.2", 0, (2048, 8192)), "v182lgb": ("v18.2", -10**6, (8192, 32768)),
         "v183sgb": ("v18.3", 0, (2048, 8192)), "v183lgb": ("v18.3", -10**6, (8192, 32768)),
         "v184sgb": ("v18.4", 0, (2048, 8192)), "v184lgb": ("v18.4", -10**6, (8192, 32768)),
-        "v185sgb": ("v18.5", 0, (2048, 8192)), "v185lgb": ("v18.5", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d"}
+        "v185sgb": ("v18.5", 0, (2048, 8192)), "v185lgb": ("v18.5", -10**6, (8192, 32768)),
+        "v186sgb": ("v18.6", 0, (2048, 8192)), "v186lgb": ("v18.6", -10**6, (8192, 32768)),
+        "v187sgb": ("v18.7", 0, (2048, 8192)), "v187lgb": ("v18.7", -10**6, (8192, 32768)),
+        "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)

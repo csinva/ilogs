@@ -115,7 +115,7 @@ def top_pairs(t, ok, n):
     return np.stack([u[o] >> 20, u[o] & ((1 << 20) - 1)], 1).astype(np.int32)
 
 
-PAR = int(os.environ.get("ILOGS_PAIRS_PAR", "0"))  # zip: pack in PAR threads (numpy drops the GIL), cut where no pair may pack
+PAR = int(os.environ.get("ILOGS_PAIRS_PAR", "8"))  # zip: pack in PAR threads (numpy drops the GIL), cut where no pair may pack
 
 
 def pack(t, ok, pairs):

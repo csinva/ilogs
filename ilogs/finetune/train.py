@@ -167,6 +167,9 @@ def main():
                     "qwen3.set_k4_layers, config ilogs_k4_layers); needs g=k4 in --qat")
     ap.add_argument("--layer-windows", default=None, help="per-layer windows, stored layer indices: 'I,J,...:W[;I,...:W]' (e.g. "
                     "0,2,3,4,5,7,9,10:512); each must be a windowed layer; qwen3.set_layer_windows (config ilogs_windows)")
+    ap.add_argument("--head-windows", default=None, help="per-KV-head windows on windowed stored layers: 'L:h,h,...:W[;L:h,...:W]' "
+                    "(e.g. 3:0,1,2,4:117;10:0,1,2,3:181); those KV heads see W keys plus the layer's sinks; qwen3.set_head_windows "
+                    "(config ilogs_head_windows, applied after --layer-windows)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
                     "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
     ap.add_argument("--splice-ctx", type=int, default=16384, help="tokens of the unit's shard before it that the splice parse sees (splice.CTX; "
@@ -372,6 +375,11 @@ def main():
         from ilogs.finetune.qwen3 import set_layer_windows
         set_layer_windows(model, {int(i): int(w) for grp in a.layer_windows.split(";") for i in grp.split(":")[0].split(",") for w in [grp.split(":")[1]]})
         emit(dict(event="layer_windows", windows=model.config["ilogs_windows"]))
+    if a.head_windows:  # per-KV-head windows, after the layer windows
+        from ilogs.finetune import kernels as _K, qwen3 as _Q
+        _Q.set_head_windows(model, [[int(L), int(h), int(w), _K.SINKS] for grp in a.head_windows.split(";")
+                                    for L, hs, w in [grp.split(":")] for h in hs.split(",")])
+        emit(dict(event="head_windows", head_windows=model.config["ilogs_head_windows"]))
     if a.k4_layers:  # after the windows (set_layer_windows clears the global mark of a windowed global)
         assert a.qat and "g=k4" in a.qat, "--k4-layers needs g=k4 in --qat"
         Q.set_k4_layers(model, [int(x) for x in a.k4_layers.split(",")])

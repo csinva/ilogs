@@ -49,7 +49,7 @@ KV_HMAJ = int(_os.environ.get("ILOGS_KV_HMAJ", "0"))
 # ILOGS_QKR32=1     _qkrope3n: q/k norm + RoPE + KV write in int32 where the values provably fit (needs p["qkr32"])
 # ILOGS_IATT_OREQ=1 the attention kernels write A8 themselves (engine_int_attn OREQ) at static a sites: no o buffer, no _oreq3
 GU_EPI2 = _os.environ.get("ILOGS_GU_EPI2", "0") == "1"
-QKR32 = _os.environ.get("ILOGS_QKR32", "0") == "1"
+QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-11 (v18.7; A/B 2676820, same bytes)
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 
@@ -682,11 +682,24 @@ class IntV3Fast(IntV3):
                                          qkv.stride(0), kc.stride(0), kc.stride(1), kc.stride(2), p["mq"], p["shq"], p["mk"], p["shk"],
                                          NH=H, NKV=hk, D=HD, TQ_=TQ, RING=self.ring[i], num_warps=QKR_WARPS)
             W, ns = (win if win is not None else (0, 4))
+            hg = self.hgroups[i] if getattr(self, "hgroups", None) else None
+            if hg is not None and len(hg) == 1:  # every KV head on one (narrower) window: the plain path at that window
+                W, hg = hg[0][0], None
             rec = RECOMP and qt >= 16
             scr = None if rec else self._scratch(tiles.shape[1] * hk * qt * (H // hk) * (triton.cdiv(kc.shape[1], 64) * 64))
             # fused o requant: static a site and an o GEMM that ignores the row scales (GEMM_EPI); the tiles cover every row
             orq = (a8, p["ev32"], int(p["sa"])) if IATT_OREQ and sa and GEMM_EPI and self.q8 else None
-            if SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
+            if hg is not None:  # head_windows, mixed: zip one launch (window per head), unzip one launch per window
+                assert km is None and self.q8
+                kw = dict(nsink=ns, ring=self.ring[i], poly=POLY, recomp=rec, qe=qe, scratch=scr, bskip=rec and BSKIP, oreq=orq)
+                if rec:
+                    o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, hw=self.hwt[i], **kw,
+                              **(dict(warps=ZWARPS, stages=2) if ZWARPS else {}))
+                else:
+                    o = orq[0] if orq is not None else torch.zeros(M, H * HD, dtype=torch.int32, device=dev)
+                    for w_, heads in hg:
+                        iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=w_, heads=heads, out=o, **kw)
+            elif SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
                 orq = None
                 o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
                                 scratch=scr)
@@ -741,6 +754,31 @@ class IntV3Fast(IntV3):
             _silureq3[(M,)](gu, self.sig32, d8, rs, rs0, p["sd"], N=nI, BLOCK=triton.next_power_of_2(nI), STATIC=bool(sd), **SILU_W)
             y = self._gemm(p, "down", d8, rs, rs0)
         return (x.to(I64) + y.to(I64)).clamp(-SATV, SATV)
+
+    def set_head_windows(self, table):
+        """head_windows: [[layer, kv_head, window, sinks], ...] (meta "head_windows" of the int file, or the coder option): KV
+        head kv_head of a windowed layer sees window keys incl. the query + the layer's sinks; the other heads keep the layer's
+        window. A head window is at most the layer's (same ring cache, K and V written as before). Per layer: self.hgroups[i] =
+        None, or [(window, int32 KV heads tensor), ...] by window, and self.hwt[i] the int32 window per KV head.
+        Exact semantics = iattn with that W for that head's two q heads; unzip launches one kernel per window (the short
+        windows through the one-pass local kernel), zip one launch with the window per head."""
+        L = len(self.layers)
+        self.head_windows = sorted([int(v) for v in e] for e in (table or []))
+        self.hgroups, self.hwt = [None] * L, [None] * L
+        per = {}
+        for li, kh, w, ns in self.head_windows:
+            assert 0 <= li < L and self.win[li] is not None and 0 <= kh < self.hk[li], ("head_windows entry", li, kh)
+            W, NS = self.win[li]
+            assert 0 < w <= W and ns == NS, ("head window must be in 1 .. the layer window, with the layer's sinks", li, kh, w, ns, W, NS)
+            assert li not in self.k4_layers, "head_windows on a K4 layer"
+            per.setdefault(li, {})[kh] = w
+        for li, d in per.items():
+            ws = [d.get(kh, self.win[li][0]) for kh in range(self.hk[li])]
+            if all(w == self.win[li][0] for w in ws):
+                continue
+            self.hwt[li] = torch.tensor(ws, dtype=torch.int32, device="cuda")
+            self.hgroups[li] = [(w, torch.tensor([kh for kh, x in enumerate(ws) if x == w], dtype=torch.int32, device="cuda"))
+                                for w in sorted(set(ws))]
 
     def _dexp(self, n):
         """d_block: the per-(row, block) D8 exponents, int8, one persistent buffer (graph capture)."""
@@ -852,12 +890,13 @@ class IntV3Fast(IntV3):
 class IntV3Engine(IntV3Fast):
     """EngineCoder model for an ilogs-int-v3 file (interface of engine_intv2_coder.IntV2Engine; same fused CDF kernels)."""
 
-    def __init__(self, int_path, slots, max_len, cfg, windows=None, ring_rows=0, k4=False):
+    def __init__(self, int_path, slots, max_len, cfg, windows=None, ring_rows=0, k4=False, head_windows=None):
         win, nsink = layer_windows(cfg, windows, 4)
         rings = ring_sizes(win, int(ring_rows), max_len)
         super().__init__(int_path, slots, max_len, ring=rings, k4=k4)
         assert [w[0] if w else 0 for w in self.win] == list(win), (self.win, win)
         self.windows, self.nsink = list(win), int(nsink)
+        self.set_head_windows(head_windows if head_windows is not None else self.meta.get("head_windows"))  # the option wins
         self.G, self.NKV = 2, 8
         self.qdec, self.qzip = 8, int(_os.environ.get("ILOGS_IQZIP", 64))  # zip tile queries (x G rows per tl.dot)
         self.embed = None
