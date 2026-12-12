@@ -763,11 +763,20 @@ def mac_v05():
     """{segment: {part: (ratio or None, zip s/GB, unzip s/GB, round trip, forward-only zip s/GB)}}: ilogs-v0.5's recipe (stock
     Qwen3-0.6B-Base, all segments batched) in PyTorch on MPS (xplat/mac_v05.py: <part>_<seg>.json, plus <part>_<seg>_ratio.json with
     the whole set's forward ratio). Zip time is the decode-path zip: a one-shot forward on MPS is not batch-invariant, so only archives
-    zipped on the decode path round-trip. Ratio: the whole set's (ratio_forward_all, within a few bytes of the decode-path archive)
-    when measured, else the measured groups' decode-path ratio."""
-    acc = {}
+    zipped on the decode path round-trip. Ratio: summary.json's mac_ratio_v1layout (the Mac's code lengths in ilogs-gpu-v1's
+    container) when present, else None and fig1_mac takes the H100 point's; the Mac's own container (4-byte counts and a 5-byte
+    flush per segment) costs about 4%, so its ratio_forward_all is not used."""
+    acc, v1l = {}, {}
+    if (MAC_V05 / "summary.json").exists():
+        for row in json.load(open(MAC_V05 / "summary.json")).get("rows", []):
+            for p, v in row.get("parts", {}).items():
+                if v.get("mac_ratio_v1layout"):
+                    v1l[(row["segment"], p)] = v["mac_ratio_v1layout"]
     for f in sorted(MAC_V05.glob("*.json")) if MAC_V05.exists() else []:
-        g = json.load(open(f))
+        try:
+            g = json.load(open(f))
+        except ValueError:  # a file still being written
+            continue
         m = re.match(r"(\w+?)_(\d+)(_ratio)?$", f.stem)
         p, sg = g.get("part") or (m and m[1]), g.get("segment") or (m and int(m[2]))
         if p in PARTS and sg:
@@ -777,7 +786,7 @@ def mac_v05():
     for (sg, p), g in acc.items():
         z, u = g.get("zip_decodepath_s_per_GB"), g.get("unzip_s_per_GB")
         if z and u and g.get("groups_measured"):
-            out.setdefault(sg, {})[p] = (g.get("ratio_forward_all") or g.get("ratio_decodepath"), z, u, bool(g.get("roundtrip")),
+            out.setdefault(sg, {})[p] = (v1l.get((sg, p)), z, u, bool(g.get("roundtrip")),
                                          g.get("zip_forward_all_s_per_GB") or g.get("zip_s_per_GB"))
     return out
 
@@ -828,7 +837,7 @@ def fig1_mac(pts):
             fw = sum(PART_W[p] * d[p][4] for p in PARTS) / sum(PART_W.values())
             v05_fw.append(fw)
             tip = (f"Mac ({MAC_HW}), ilogs-v0.5's recipe in PyTorch on Metal (stock Qwen3-0.6B-Base, bf16, all segments batched; not vLLM; zip on the decode path, a one-shot forward alone: {fmt(fw)} per GB), {lab}: "
-                   f"ratio {r:.2f}" + (", the Mac's own" if own else ", the H100 point's (a Mac round trip failed or gave no ratio)")
+                   f"ratio {r:.2f}" + (", the Mac's own" if own else ", the H100 point's (the Mac's ratio in v1's container is still to come)")
                    + f", zip about {fmt(z)} and unzip about {fmt(u)} per GB (H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])})"
                    + ("; " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS) if own else ""))
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, glabel=FIG1_GLABEL_MAC["gpu"]))
@@ -865,7 +874,8 @@ def fig1_mac(pts):
             " ilogs-v0.5: the same recipe (stock Qwen3-0.6B-Base, every segment batched) in PyTorch on MPS, not vLLM, in bf16 instead of FP8; "
             "float arithmetic, so its archives are not byte-identical to the H100&rsquo;s; zip on the decode path, since a one-shot forward on MPS is not batch-invariant "
             f"(its archives do not decode; the forward alone would take {fmt(min(v05_fw))} to {fmt(max(v05_fw))} per GB); ratios: "
-            + ("the Mac&rsquo;s own (whole set, where measured)." if all(v05_own) else "the Mac&rsquo;s own where every round trip passes, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else "the H100 point&rsquo;s at the same segment length."))
+            + ("the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container." if all(v05_own) else "the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container where measured, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else
+               "the H100 point&rsquo;s at the same segment length (the Mac&rsquo;s own test container costs about 4%, with 4-byte counts and a 5-byte flush per segment; its ratios in ilogs-gpu-v1&rsquo;s layout are still to come)."))
     tzs = ("" if len(tz) < len(PARTS) else
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
            + ("its own ratios." if all(tz_own.values()) else "the H100 row&rsquo;s ratios."))

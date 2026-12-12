@@ -1,0 +1,41 @@
+{
+ "version": "ilogs-v0.5 (ilogs-gpu-v1 recipe) in PyTorch",
+ "model": "Qwen/Qwen3-0.6B-Base",
+ "dtype": "bfloat16",
+ "device": "mps",
+ "part": "pairlogs",
+ "segment": 512,
+ "inputs": 6,
+ "segments_total": 3680,
+ "group_segments": 256,
+ "kv_tokens": 131072,
+ "groups_total": 15,
+ "groups_measured": 1,
+ "load_s": 2.213857650756836,
+ "minified": true,
+ "orig_bytes": 5961042,
+ "coded_bytes": 5910625,
+ "ratio_forward": 8.126340884003243,
+ "ratio_decodepath": 8.126835799097988,
+ "zip_s_per_GB": 23406.276711136215,
+ "unzip_s_per_GB": 74752.0232169419,
+ "zip_decodepath_s_per_GB": 72873.20802106739,
+ "roundtrip": true,
+ "forward_archive_exact_segments": "0/256",
+ "torch": "2.15.0",
+ "rows": [
+  {
+   "group": 0,
+   "segments": 256,
+   "tokens": 131072,
+   "coded_bytes": 396934,
+   "zip_forward_s": 9.369109869003296,
+   "zip_decodepath_s": 29.17170214653015,
+   "unzip_s": 29.923829078674316,
+   "archive_forward_bytes": 49262,
+   "archive_decodepath_bytes": 49259,
+   "roundtrip_decodepath": true,
+   "forward_archive_segments_exact": 0
+  }
+ ]
+}
