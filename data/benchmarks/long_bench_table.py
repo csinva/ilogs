@@ -1244,7 +1244,7 @@ def gb_points(V15):
       for ver in vers:
        # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
-                         and r["arm"].startswith(_varm(ver))}, key=lambda z: -(z or 0)):
+                         and r["arm"].startswith(_varm(ver)) and " [" not in r["arm"]}, key=lambda z: -(z or 0)):
         if kind in JOIN and not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:
             continue
         for part in PARTS:
@@ -1257,7 +1257,7 @@ def gb_points(V15):
                 return next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == sg
                              and x["arm"] == r["arm"] and x["bytes"] < 8e7), None)
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
-                      and r["arm"].startswith(_varm(ver)) and _rate(r)), None)
+                      and r["arm"].startswith(_varm(ver)) and " [" not in r["arm"] and _rate(r)), None)  # tagged arms ([oos], [sc], ...) are side experiments
             rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
             if rate and not e and (sg or 0) > 4096:  # long segments: a 64-100 MB run never fills every slot (v18: 2,007 slots)
@@ -1351,7 +1351,8 @@ def fig_mac_gb():
                f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; "
                + ("exact except 0232.txt, decoded with the old tokenizer; rerun pending)" if any(not x.get("exact") for x in d.values()) else "exact)")
                + ("; zipped without gains tuning, rezip pending" if any(x.get("gains") is False for x in d.values()) else ""))
-        pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star"))
+        zkey = v.split(" (")[0].split(" @")[0].replace("ilogs-gpu-", "") + f" {(sgm or 4096) // 1024}K"
+        pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star", zkey=zkey))
     if not pts:
         return ""
     # label only the Pareto front (no other exact point both faster and higher in ratio); the rest are hover-only
@@ -1359,7 +1360,19 @@ def fig_mac_gb():
         if any(q["x"] < p["x"] and q["y"] >= p["y"] - 0.05 for q in pts):
             p["label"] = None
     panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
-    return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
+    # zip panel: zip runs on the H100; each Mac-checked (version, segment) at its H100 per-GB zip estimate (Fig. 2a), same ratio as
+    # its unzip point, Pareto frontier only (no other point with both a shorter zip and a ratio at least 0.05 higher)
+    gbp = {k[1]: d for k, d in gb_points(load_v15()).items() if len(d) == 2}
+    zp = []
+    for p in pts:
+        d = gbp.get(p["zkey"])
+        if d:
+            zp.append(dict(p, x=wmean(d)[1], label=p["zkey"].replace("-short-window-model", "") + f", {fmt(wmean(d)[1])}"))
+    zp = [p for p in zp if not any(q["x"] < p["x"] and q["y"] >= p["y"] - 0.05 for q in zp)]
+    if zp:
+        panel = ("<div class=two>" + scatter(zp, "Zip on the H100 (Pareto frontier)", "Zip time per GB (1 H100, estimated as Fig. 2a)",
+                                             "compression ratio (higher is better)", tick, 1, xfmt=fmt) + panel + "</div>")
+    return ('<figure id=fig-2b><figcaption>Fig. 2b. Left: zip time per GB on the H100 for the same versions (Pareto frontier only; zip does not run on the Mac). Right: compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
             'Metal integer decoder of report 03) decoding the H100&rsquo;s GB archives bit for bit, on the same sets and weights as '
             '<a href="#fig-2a">Fig. 2a</a> (one star per version, enwik8 1/4 and PairLogs 3/4). Zip stays on the H100 (Fig. 2a). Mac times '
             'are &plusmn;10% (the laptop drifts over hours). Labelled: points that no other point beats on both axes (hover the rest).</figcaption>'
@@ -2209,7 +2222,7 @@ def table():
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     tabs = (css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + gb_table() + levers_table())
-    return figure(S) + figure(S, gpu_only=True) + fig_gains_ablation() + fig_mac(), tabs, S
+    return figure(S) + figure(S, gpu_only=True) + fig_mac(), tabs, S
 
 
 H3 = '<h3 id={id} style="display:inline;font-size:1rem;margin:0;border:0;padding:0">'
