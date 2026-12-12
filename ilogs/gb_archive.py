@@ -197,6 +197,41 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
+def _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask, vpack, vmask_min_tokens, vmask_max_frac, st, t):
+    """The CPU part of zip between the copy parse and coding (no CUDA, so it may run in a forked worker): splice markers, pair
+    packing, residual events per input, copy list and vocabulary record. The vocabulary size is the one P.set_engine will set."""
+    mk = markers(keep, offs) if marker is not None else None
+    pr, prule, prec, ecuts, pst_ = None, None, b"", None, {}
+    if pairs:  # token pairs: residual -> events (markers and token-mode segment cuts move to event coordinates)
+        from . import pairs as P
+        if not (vpack and vmask and hasattr(coder.eng, "set_pack")):
+            raise ValueError("pair packing needs the packed vocabulary")
+        resn = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]] for k in range(len(counts))]
+        evs, mk, ecuts, pr, prule, prec, pst_ = P.zip_side(coder, pairs, resn, mk, [len(r) for r in resn])
+        st.update(pst_, pair_s=round(time.time() - t, 2))
+        res = list(evs) if ZIP_NP else [e.tolist() for e in evs]
+        Ev = np.concatenate(evs) if len(evs) else np.zeros(0, np.int64)
+    else:
+        res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]] for k in range(len(counts))]
+        res = [r.astype(np.int64) for r in res] if ZIP_NP else [r.tolist() for r in res]
+    cb = dedup_mod.encode_copies_cols(copies)
+    st["copies_s"] = time.time() - t
+    present = None
+    vmin = VMASK_MIN_TOKENS if vmask_min_tokens is None else vmask_min_tokens  # per version (ilogs/versions.py archive=...)
+    vfrac = VMASK_MAX_FRAC if vmask_max_frac is None else vmask_max_frac
+    if vmask and hasattr(coder.eng, "head_logits") and (len(G) >= vmin or pr is not None):  # pairs: always (the head must cover the pair ids)
+        present = np.zeros(P.BASE + len(pr) if pr is not None else coder.eng.V, dtype=bool)  # = coder.eng.V after P.set_engine
+        present[G[keep] if pr is None else Ev] = True
+    pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap
+    # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
+    if present is not None and not pack and present.sum() > vfrac * len(present):
+        present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
+    if pr is not None and not pack:
+        raise ValueError("pair packing needs the packed vocabulary (archive too small for the vocabulary record?)")
+    mb, vfl = _vocab_enc(present) if present is not None else (b"", 0)
+    return dict(mk=mk, pr=pr, prule=prule, prec=prec, ecuts=ecuts, res=res, cb=cb, present=present, pack=pack, mb=mb, vfl=vfl)
+
+
 ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # zip: residual events stay numpy arrays into the coder (engine_coder.ZIP_NP)
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "1") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
 TOK_PROC = int(os.environ.get("ILOGS_TOK_PROC", "16"))  # zip: tokenize pieces in this many forked workers (same ids; 0 = one encode_batch)
@@ -213,8 +248,10 @@ if os.environ.get("ILOGS_FIELDS_SCAN", "nb") == "nb":  # [prep speed] load the n
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
-                     scales=None):
-    """scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
+                     scales=None, prep_only=False, prepped=None):
+    """prep_only / prepped (ilogs/gb_multi.py pipelining; plain archives only: no gains, scales, select_thr or copy hints):
+    prep_only returns the CPU state up to the GPU (a dict, picklable); prepped=that dict codes it, giving the same bytes.
+    scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
     sample_bytes=16e6, seed=0, sample_texts=None); alone, or tuned jointly with the norm gains when gains is set too. The k blob
     follows the (optional) gains blob in the header; kept only if the tuner's held-out estimate pays for it (GAINS_DROP_PCT).
     copy_dp_on: zip-time copy hints (ilogs/copy_dp.py, gated); None = env ILOGS_COPY_DP (default off), True/False = the version's choice.
@@ -312,9 +349,18 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             from . import archive_scales as AS
             sb = AS.serialize(sd, len(coder.eng.layers))
             st["scales_bytes"] = len(sb)
-    if not tun or not PREP_OVERLAP:
-        texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
-    st.update(pst); t = time.time()
+    if (prep_only or prepped is not None) and (tun or select_thr is not None):
+        raise ValueError("prep_only / prepped: plain archives only (no gains, scales or select_thr)")
+    if prepped is not None:
+        R = prepped
+        flags, counts, offs, copies, fside[0] = (R[k] for k in ("flags", "counts", "offs", "copies", "fside"))
+        texts = [None] * R["n_texts"]  # (only their number goes in the header)
+        G = keep = None
+        st.update(R["st"]); t = time.time()
+    else:
+        if not tun or not PREP_OVERLAP:
+            texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
+        st.update(pst); t = time.time()
     if gd is not None or sd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
         from .finetune import archive_gains as AG
         ng = AG.net_gain_pct(ginfo, int(keep.sum()))
@@ -329,37 +375,15 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         keep = np.ones(len(G), dtype=bool)
         for i, j, L in copies.tolist():
             keep[i:i + L] = False
-    mk = markers(keep, offs) if marker is not None else None
-    pr, prec, pst_ = None, b"", {}
-    if pairs:  # token pairs: residual -> events (markers and token-mode segment cuts move to event coordinates)
+    if prepped is None:
+        R = _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask, vpack, vmask_min_tokens, vmask_max_frac, st, t)
+        if prep_only:  # gb_multi's pipelined zip: everything up to the GPU, from a forked worker (no CUDA; G and keep stay here)
+            return dict(n_texts=len(texts), in_bytes=[len(x.encode("utf-8", "surrogateescape")) if isinstance(x, str) else len(x) for x in texts],
+                        flags=flags, counts=counts, offs=offs, copies=copies, residual=int(keep.sum()), fside=fside[0], st=st, **R)
+    mk, pr, prule, prec, ecuts, res, cb, present, pack, mb, vfl = (R[k] for k in ("mk", "pr", "prule", "prec", "ecuts", "res", "cb", "present", "pack", "mb", "vfl"))
+    if pr is not None:
         from . import pairs as P
-        if not (vpack and vmask and hasattr(coder.eng, "set_pack")):
-            raise ValueError("pair packing needs the packed vocabulary")
-        resn = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]] for k in range(len(counts))]
-        evs, mk, ecuts, pr, prule, prec, pst_ = P.zip_side(coder, pairs, resn, mk, [len(r) for r in resn])
-        st.update(pst_, pair_s=round(time.time() - t, 2))
         P.set_engine(coder.eng, pr, prule, getattr(coder, "int_model", None))
-        res = list(evs) if ZIP_NP else [e.tolist() for e in evs]
-        Ev = np.concatenate(evs) if len(evs) else np.zeros(0, np.int64)
-    else:
-        res = [G[offs[k]:offs[k + 1]][keep[offs[k]:offs[k + 1]]] for k in range(len(counts))]
-        res = [r.astype(np.int64) for r in res] if ZIP_NP else [r.tolist() for r in res]
-    cb = dedup_mod.encode_copies_cols(copies)
-    st["copies_s"] = time.time() - t
-    present = None
-    vmin = VMASK_MIN_TOKENS if vmask_min_tokens is None else vmask_min_tokens  # per version (ilogs/versions.py archive=...)
-    vfrac = VMASK_MAX_FRAC if vmask_max_frac is None else vmask_max_frac
-    if vmask and hasattr(coder.eng, "head_logits") and (len(G) >= vmin or pr is not None):  # pairs: always (the head must cover the pair ids)
-        present = np.zeros(coder.eng.V, dtype=bool)
-        present[G[keep] if pr is None else Ev] = True
-    pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap
-    # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
-    if present is not None and not pack and present.sum() > vfrac * len(present):
-        present = None  # v15.1-v15.3 (10%): the bitmap cost more than it gained on 64 MB agent archives; at 1 GB it is ~0.05%
-    if pr is not None and not pack:
-        P.set_engine(coder.eng, None, None)
-        raise ValueError("pair packing needs the packed vocabulary (archive too small for the vocabulary record?)")
-    mb, vfl = _vocab_enc(present) if present is not None else (b"", 0)
     saved = coder.dedup
     coder.dedup = 0
     try:
@@ -371,7 +395,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         coder.marker, coder._mk = marker, mk
         coder._cuts = ecuts if pr is not None else None  # pairs, seg "tokens": the segments of today's token cuts
         dp = None
-        if (copy_dp.ON if copy_dp_on is None else copy_dp_on) and mk is not None and coder._cuts is None and not coder.n3 and not (pr is not None and (
+        if (copy_dp.ON if copy_dp_on is None else copy_dp_on) and prepped is None and mk is not None and coder._cuts is None and not coder.n3 and not (pr is not None and (
                 float(os.environ.get("ILOGS_PAIRS_MIN_PER_M") or pairs.get("min_per_m", 0) or 0) > 0)):
             dp = copy_dp.run(coder, G, offs, keep, copies, res, mk, pr, prec, present, flags, st, cb)  # zip-time copy hints
             coder._hflags = None
@@ -399,8 +423,8 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             raise RuntimeError("unexpected single-input container head")
         piece = _varint(n) + _varint(len(b) - 12) + b[12:]
         out += piece; body_bytes.append(len(piece))
-    st.update(hdr_bytes=hdr_bytes, body_bytes=body_bytes, in_bytes=[len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts])
-    st.update(tokens=int(offs[-1]), residual=int(keep.sum()), copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
+    st.update(hdr_bytes=hdr_bytes, body_bytes=body_bytes, in_bytes=R["in_bytes"] if prepped is not None else [len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts])
+    st.update(tokens=int(offs[-1]), residual=int(keep.sum()) if keep is not None else R["residual"], copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
               present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb), vpack=pack,
               markers=int(sum(map(len, mk))) if mk is not None else None)
     coder.archive_stats = st

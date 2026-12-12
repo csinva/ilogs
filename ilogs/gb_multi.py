@@ -11,7 +11,15 @@ text, 0 = starts a new input) | varint len(archive) | archive (gb_archive's own 
 
     blob = compress_multi(coder, texts, **archive_kw); decompress_multi(coder, blob) == texts
 Chunks are coded one after the other; a chunk's peak memory is one GB archive's.
+
+Pipelined zip (pipe=True, or env ILOGS_MULTI_PIPE=1; default off; report 01c Sec. 3): chunk k+1's CPU prep (hoist, fields,
+tokenize, copy parse, pairs, vocabulary record: gb_archive.compress_archive(prep_only=True)) runs in a forked worker process
+while the GPU codes chunk k in this process (compress_archive(prepped=...)). Same bytes as the serial path; plain archives only
+(no gains, scales or copy hints). Peak memory: two chunks' prep state.
 """
+import os
+import traceback
+
 from . import gb_archive
 from .vllm_coder import _read_varint, _varint
 
@@ -65,13 +73,62 @@ def split(texts, chunk=GB):
     return chunks
 
 
-def compress_multi(coder, texts, chunk=GB, **kw):
-    """One container of GB archives, each over at most `chunk` bytes; kw goes to gb_archive.compress_archive."""
+PIPE = os.environ.get("ILOGS_MULTI_PIPE", "0") == "1"
+
+
+def _prep_start(coder, pieces, kw):
+    """Fork a worker that runs chunk `pieces`' CPU prep (no CUDA) and sends the state back through a pipe."""
+    import multiprocessing as mp
+    ctx = mp.get_context("fork")
+    r, w = ctx.Pipe(duplex=False)
+
+    def target():
+        try:
+            w.send((True, gb_archive.compress_archive(coder, pieces, prep_only=True, **kw)))
+        except BaseException:  # noqa: BLE001  re-raised in the parent
+            w.send((False, traceback.format_exc()))
+        w.close()
+
+    p = ctx.Process(target=target, daemon=False)
+    p.start()
+    w.close()
+    return p, r
+
+
+def _prep_wait(job):
+    p, r = job
+    ok, res = r.recv()
+    p.join()
+    if not ok:
+        raise RuntimeError("gb_multi prep worker failed:\n" + res)
+    return res
+
+
+def compress_multi(coder, texts, chunk=GB, pipe=None, **kw):
+    """One container of GB archives, each over at most `chunk` bytes; kw goes to gb_archive.compress_archive.
+    pipe (None = ILOGS_MULTI_PIPE): prep of the next chunk in a worker process while this one codes (same bytes)."""
     parts = split(texts, chunk)
+    pipe = PIPE if pipe is None else pipe
     out = [MMAGIC, bytes([MVERSION]), _varint(len(parts))]
-    for c in parts:
-        a = gb_archive.compress_archive(coder, [p for _, p in c], **kw)
+    stats = []
+    job = None
+    if pipe:
+        job = _prep_start(coder, [p for _, p in parts[0]], kw)
+    for i, c in enumerate(parts):
+        if pipe:
+            import time
+            t = time.time()
+            pre = _prep_wait(job)
+            w = time.time() - t
+            job = _prep_start(coder, [p for _, p in parts[i + 1]], kw) if i + 1 < len(parts) else None
+            a = gb_archive.compress_archive(coder, None, prepped=pre, **kw)
+            del pre
+            coder.archive_stats["prep_wait_s"] = round(w, 2)
+        else:
+            a = gb_archive.compress_archive(coder, [p for _, p in c], **kw)
+        stats.append(dict(getattr(coder, "archive_stats", None) or {}))
         out += [_varint(len(c)), bytes(int(k) for k, _ in c), _varint(len(a)), a]
+    coder.multi_stats = stats
     return b"".join(out)
 
 
