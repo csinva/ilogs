@@ -11,8 +11,8 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
   ::: details Summary            a collapsed section, closed by ":::"  (::: details.fail for "tried & left out")
   ::: figure fig-2 toggle        a figure: the graphic named after the id, then the caption; the first
                                  paragraph is the bold caption line, later paragraphs the grey sub line
-  ::: table tab-1 comparison     a table: same, the paragraph becomes its caption
-Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (Fig. 3 diagram), ablation (unzip ablations, unused). Tables: steps (Table 1), comparison (Table 2).
+  ::: table tab-1 steps          a table: same, the paragraph becomes its caption
+Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (Fig. 3 diagram), ablation (unzip ablations, unused). Tables: steps (Table 1).
 Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
   zstd_space_pct, segment_k, n_steps.
@@ -57,35 +57,11 @@ round trip takes about {{fastest_neural_days:.0f}} days.
 
 ## 2. Results {#sec-2}
 
-### 2.1. Archive size {#sec-2-1}
-
-ilogs compresses the coding sessions by {{pairlogs_ratio:.1f}}× and Wikipedia by {{enwik8_ratio:.1f}}×.
-Across the benchmark, ilogs archives use about {{zstd_space_pct:.0f}}% as much space as zstd archives.
-zstd unpacks a GB in under a second on 4 CPU cores ([Table 1](#tab-1)).
-
-::: table tab-1 comparison
-**Table 1.** Compression ratios & estimated time per decimal GB. The two ilogs versions use one H100,
-and zstd and paq8px use 4 CPU cores. Timing and ratio use the same benchmark weights.
-:::
-
-::: details Benchmark inputs & timing estimates
-We tested the first roughly 1 MB from each of six long coding sessions in
-[PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) and eight slices of the
-[enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html). Wikipedia, OpenCode, Claude Code
-and Codex each contribute a quarter of the benchmark weight. We use a geometric mean for compression ratios and an
-arithmetic mean for times. Every ilogs {{version}} archive in this comparison restored its input byte for byte.
-
-We estimate times per billion bytes from smaller runs and calibrate the ilogs estimates against full-GB Wikipedia
-runs. The original gptzip loop runs one model pass per token without batching. For tufazip v2 we used its published
-implementation with online training. Its result here is for our mix of logs and Wikipedia.
-:::
-
-### 2.2. Zip & unzip times {#sec-2-2}
-
-On one H100, ilogs {{version}} takes an estimated {{zip_time}} to zip a GB and {{unzip_time}} to unzip it.
-That’s {{zip_vs_v1:.0f}}× faster to zip and {{unzip_vs_v1:.0f}}× faster to unzip than our first GPU version,
-at nearly the same compression ratio. For a 10 MB archive, we estimate {{small_zip_s:.1f}} seconds to zip and
-{{small_unzip_s:.1f}} seconds to unzip, including model load.
+We evaluate on agent logs and Wikipedia: six long coding sessions from
+[PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) (two each from OpenCode, Claude Code and Codex) and eight
+slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each. We compare ilogs with
+classical compressors and with two language model compressors, [gptzip] and [tufazip v2][tufazip]. Times are estimates
+per GB on one H100 GPU, or on 4 CPU cores for the classical compressors.
 
 ::: figure fig-2 toggle
 **Fig. 2.** Compression ratio against estimated time for every compressor. The buttons switch between views: zip + unzip,
@@ -98,6 +74,26 @@ classical compressors. Mac: an Apple M5 Max laptop with 48 GB; ilogs reads and w
 and tufazip and ilogs-v0.5 have no Mac runs yet. 10 MB: ilogs v1 from small runs and 64 MB runs, counting one model load;
 ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB over 100.
 The agent logs are the OpenCode, Claude Code and Codex sessions.
+:::
+
+ilogs compresses the agent logs by {{pairlogs_ratio:.1f}}× and Wikipedia by {{enwik8_ratio:.1f}}×, so its archives take
+about {{zstd_space_pct:.0f}}% of the space of zstd’s. On one H100, ilogs {{version}} takes an estimated {{zip_time}} to zip a
+GB and {{unzip_time}} to unzip it: {{zip_vs_v1:.0f}}× faster to zip and {{unzip_vs_v1:.0f}}× faster to unzip than our
+first GPU version, at nearly the same compression ratio. For one 10 MB archive, we estimate {{small_zip_s:.1f}} seconds to
+zip and {{small_unzip_s:.1f}} seconds to unzip, including model load. zstd still unpacks a GB in under a second.
+
+::: details Datasets & how we estimate times
+**Agent logs.** The first 1 MB of the two longest sessions of each agent in PairLogs: 6 files, 6.0 MB of JSON lines.
+**Wikipedia.** Eight 1 MB slices of enwik8: 8.0 MB of XML. Wikipedia, OpenCode, Claude Code and Codex each count for a
+quarter of the benchmark: we take a weighted geometric mean of compression ratios and a weighted arithmetic mean of times.
+Every ilogs {{version}} archive restored its input byte for byte.
+
+**Times per GB.** We estimate times per billion bytes from smaller runs and include one model load. For ilogs we put all
+inputs of up to a GB in one archive and calibrate the estimates against full-GB Wikipedia runs. When an 8K run has too few
+segments to fill the GPU, we take its steady decoding rate from the 4K run. The original gptzip loop runs one model pass
+per token without batching. For tufazip v2 we used its published implementation with online training.
+
+**10 MB.** For ilogs we interpolate between small-archive runs and runs of about 64 MB, counting the model load once.
 :::
 
 ## 3. Methods {#sec-3}
@@ -122,11 +118,11 @@ Both paths use the same fixed language model. The diagram shows the basic loop b
 
 Our first version, ilogs v1, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs {{version}} one measured
 step at a time, keeping a change only when it made zip or unzip faster for a similar ratio.
-[Table 2](#tab-2) groups the steps by kind; most of the unzip speed came from the model and the engine,
+[Table 1](#tab-1) groups the steps by kind; most of the unzip speed came from the model and the engine,
 and most of the zip speed from the model and the archive format.
 
-::: table tab-2 steps
-**Table 2.** Where the speed came from: ilogs v1 to ilogs {{version}}, both with 8,192-event segments, grouped by the
+::: table tab-1 steps
+**Table 1.** Where the speed came from: ilogs v1 to ilogs {{version}}, both with 8,192-event segments, grouped by the
 kind of change. Each of the {{n_steps}} steps compares two versions measured on the same data; its change in unzip time,
 zip time and compression ratio is credited to its kind, and the kinds multiply to the total. Speed: how many times
 faster (blue) or slower (red); ratio: change in compression ratio. Step by step in [report 01, Sec. 3](01_runs.html#sec-3).
@@ -234,12 +230,9 @@ This comparison reuses existing benchmark runs.
 :::
 
 ::: details Reproducibility
-For the comparison in [Table 1](#tab-1), we use {{segment_k}}K segments for {{version}} and 8K segments for the stock
-model. Each method gets the same input bytes. Our GB estimates include one model load and the time to finish the last
-batch. When an 8K run has too few segments to fill the GPU, we estimate its steady decoding rate from the 4K run.
-For 10 MB archives, we interpolate between small-archive measurements and runs of roughly 64 MiB, counting model load once.
-The text of this post is `reports/00_blog_post.md`; `ilogs/report_00.py` fills in the numbers, figures and tables
-from the benchmark results and writes this page.
+[Fig. 2](#fig-2) uses {{segment_k}}K segments for ilogs {{version}} where a single point is quoted, and every compressor
+gets the same input bytes. The text of this post is `reports/00_blog_post.md`; `ilogs/report_00.py` fills in the numbers,
+figures and tables from the benchmark results and writes this page.
 :::
 
 [gptzip]: https://github.com/jxmorris12/gptzip

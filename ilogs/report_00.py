@@ -111,18 +111,6 @@ def duration(seconds):
     return f"{seconds / 3600:.1f} h"
 
 
-def comparison(rows, caption):
-    cells = []
-    for i, (name, (ratio, zip_s, unzip_s)) in enumerate(rows.items()):
-        row_class = ' class="ref"' if i == 0 else ""
-        cells.append(f'<tr{row_class}><th scope="row">{E(name)}</th><td>{ratio:.1f}×</td>'
-                     f'<td>{duration(zip_s)}</td><td>{duration(unzip_s)}</td></tr>')
-    return f"""<div class="wide"><table id="tab-1">
-<caption>{caption}</caption>
-<thead><tr><th scope="col">Compressor</th><th scope="col">Ratio</th><th scope="col">Zip</th><th scope="col">Unzip</th></tr></thead>
-<tbody>{''.join(cells)}</tbody></table></div>"""
-
-
 DATASET = {"enwik8": "Wikipedia", "pairlogs": "agent logs"}
 
 
@@ -279,7 +267,7 @@ def steps_table(caption):
                     f'<td>{fx(math.exp(-lz))}</td><td>{pct(math.exp(lr))}</td></tr>')
     rows.append(f'<tr class="total"><th scope="row">All {n} steps</th><td></td><td>{fx(math.exp(-tot[2]))}</td>'
                 f'<td>{fx(math.exp(-tot[1]))}</td><td>{pct(math.exp(tot[0]))}</td></tr>')
-    return (f'<table id="tab-2"><caption>{caption}</caption>'
+    return (f'<table id="tab-1"><caption>{caption}</caption>'
             '<thead><tr><th>Kind of change</th><th>Steps</th><th>Unzip speed</th><th>Zip speed</th><th>Ratio</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table>')
 
@@ -363,8 +351,7 @@ article figcaption .sub {font-weight:normal}
   padding:0 .38rem; background:var(--surface-0); color:var(--flow-color); font-size:.75rem; font-weight:650}
 @media(max-width:520px) {.chart-desktop {display:none} .chart-mobile {display:block}}
 @media(max-width:620px) {.coding-flow {grid-template-columns:1fr} #fig-2 {padding:.75rem}}
-#tab-1 th[scope=row] {background:inherit;font-weight:500} #tab-1 td {white-space:nowrap}
-#tab-2 td, #tab-2 th {white-space:nowrap} #tab-2 tr.total td, #tab-2 tr.total th {font-weight:650; border-top:1px solid var(--border)}
+#tab-1 td, #tab-1 th {white-space:nowrap} #tab-1 tr.total td, #tab-1 tr.total th {font-weight:650; border-top:1px solid var(--border)}
 """
 FONT = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&amp;display=swap">')
@@ -405,7 +392,7 @@ def values(series=None, segment_k=8):
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting()[2], duration=duration)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2)
-    tables = dict(steps=lambda cap: f'<div class="wide">{steps_table(cap)}</div>', comparison=lambda cap: comparison(rows, cap))
+    tables = dict(steps=lambda cap: f'<div class="wide">{steps_table(cap)}</div>')
     return nums, graphics, tables
 
 
