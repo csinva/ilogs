@@ -33,6 +33,9 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     # v18.5: same archive format; Mac CPU tail as main's v18.5 defaults (fast_detok, unzip_stream worker forked during the decode)
     ("ilogs-gpu-v18.5-short-window-model (v27g, streaming CPU tail)", "ilogs-gpu-v18.5-short-window-model", 4096, "v27g_v185_s4k", 384),
     ("ilogs-gpu-v18.5-short-window-model @8K (v27g)", "ilogs-gpu-v18.5-short-window-model", 8192, "v27g_v185_s8k", 384),
+    # v18.8 zipped from a HEAD snapshot of main (git archive 896d466: ilogs + data/{agent_logs,benchmarks}/*.py), $SNAP in the sbatch
+    ("ilogs-gpu-v18.8-short-window-model (v28q)", "ilogs-gpu-v18.8-short-window-model", 4096, "v28q_s4k", 384),
+    ("ilogs-gpu-v18.8-short-window-model @8K (v28q)", "ilogs-gpu-v18.8-short-window-model", 8192, "v28q_s8k", 384),
 ]
 
 

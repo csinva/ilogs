@@ -28,7 +28,12 @@ a = ap.parse_args()
 from ilogs import versions, gb_archive
 from ilogs.engine_coder import EngineCoder
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(versions.__file__)))
-sys.path.insert(0, os.path.join(ROOT, "data", "benchmarks"))
+BENCH = os.path.join(ROOT, "data", "benchmarks")
+if not os.path.isdir(BENCH):                     # a code snapshot (git archive HEAD ilogs, $SNAP): benchmark helpers from the main checkout
+    BENCH = "/data/chandan.singh/misc/ilogs/data/benchmarks"
+sys.path.insert(0, BENCH)
+import ilogs as _il
+print("ilogs from", os.path.dirname(_il.__file__), flush=True)
 import gb_header_probe as G
 
 V = versions.VERSIONS[a.version]
@@ -53,7 +58,7 @@ t = time.time(); y = gb_archive.decompress_archive(c, blob); torch.cuda.synchron
 os.makedirs(a.out, exist_ok=True)
 open(os.path.join(a.out, "archive.ilgb"), "wb").write(blob)
 files = [dict(name=(os.path.basename(a.files[i]) if a.files else f"in{i:05d}"), coded_sha256=hashlib.sha256(s.encode()).hexdigest(), coded_bytes=len(s.encode())) for i, s in enumerate(x)]
-meta = dict(config={k: str(v) for k, v in c.config.items()}, k4=bool(a.k4), int_model=a.int_model, version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
+meta = dict(ilogs_path=os.path.dirname(_il.__file__), config={k: str(v) for k, v in c.config.items()}, k4=bool(a.k4), int_model=a.int_model, version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
             bytes=nb, archive_bytes=len(blob), ratio=round(nb / len(blob), 4), flags=blob[13], vmask=bool(blob[13] & 1), marker=a.marker, gains=bool(blob[13] & 4),
             archive_config={k: (v if not isinstance(v, dict) else dict(v)) for k, v in ACFG.items()},
             zip_s=round(tz, 2), unzip_s=round(tu, 2), gpu_roundtrip=y == x, inputs=len(x), stats=st,
