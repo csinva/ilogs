@@ -129,7 +129,7 @@ def _cand(FULL, PR, OK, SC, S, NB, MKF, MKP, nmkp, CAND, SCO, MKL, LIM, MK, R, m
 
 # ILOGS_GATE_SEL=1 (off): _seld replaces torch.topk + _count (one program: a 28-bit threshold search over the R x DM scores).
 # The set differs from topk's only in which of several equal scores is taken (lowest rows first); drafts never change the bytes.
-GATE_SEL = os.environ.get("ILOGS_GATE_SEL", "0") == "1"
+GATE_SEL = os.environ.get("ILOGS_GATE_SEL", "1") == "1"  # default on since v19.6
 
 
 @triton.jit
@@ -207,7 +207,7 @@ def _build(D, MKL, LIM, RSL, POSR, TOKR, CAND, X, RPOS, RSLOT, HD, DN, DNC, ST0,
 
 # ILOGS_GATE_BUILDP=1 (off): _buildp, _build over programs of BR slot rows with the row offsets from one torch.cumsum of d
 # (the same rows and values as _build's single program; drafts and row layout only, never the bytes)
-BUILDP = os.environ.get("ILOGS_GATE_BUILDP", "0") == "1"
+BUILDP = os.environ.get("ILOGS_GATE_BUILDP", "1") == "1"  # default on since v19.6
 
 
 @triton.jit

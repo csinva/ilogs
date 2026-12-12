@@ -236,7 +236,7 @@ ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # zip: residual events stay
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "1") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
 TOK_PROC = int(os.environ.get("ILOGS_TOK_PROC", "16"))  # zip: tokenize pieces in this many forked workers (same ids; 0 = one encode_batch)
 HOIST_LEAN = os.environ.get("ILOGS_HOIST_LEAN", "1") == "1"  # default on since v19.4  # [prep speed] hoist workers return None for texts they leave unchanged (same texts)
-TOK_NATIVE = os.environ.get("ILOGS_TOK_NATIVE", "0") == "1"  # [prep speed] zip: native C tokenizer (ilogs/tok_native.py; same ids, HF fallback per text)
+TOK_NATIVE = os.environ.get("ILOGS_TOK_NATIVE", "1") == "1"  # [prep speed] zip: native C tokenizer (ilogs/tok_native.py; same ids, HF fallback per text)
 TOK_SEG = os.environ.get("ILOGS_TOK_SEG", "1") == "1"  # default on since v19.4  # [prep speed] zip: tokenize distinct line segments once, speculatively during fields (ilogs/tok_seg.py; same ids)
 PREP_PROC = os.environ.get("ILOGS_PREP_PROC", "1") == "1"  # zip: PREP_OVERLAP with hoist and field extraction in forked processes (no GIL contention with the gains tuner)
 PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1" or PREP_PROC  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)

@@ -61,7 +61,7 @@ from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 # no gain at 16,384 rows.
 DOWN_F64 = _os.environ.get("ILOGS_DOWN_F64", "0") == "1"
 # ILOGS_NORM32=1 (off): _norm8s N32, the static norm sites in int32 where the values provably fit (needs p["n32"]); same integers
-NORM32 = _os.environ.get("ILOGS_NORM32", "0") == "1"
+NORM32 = _os.environ.get("ILOGS_NORM32", "1") == "1"  # default on since v19.6 (same integers)
 QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
