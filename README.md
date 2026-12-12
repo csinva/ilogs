@@ -40,18 +40,18 @@ Needs Linux, Python 3.11+ and an NVIDIA GPU with about 12 GB free (an H100 runs 
 
 ```bash
 pip install .            # from a clone; builds three small C extensions
-ilogs app.log            # writes app.log.ilg and keeps app.log
-ilogs -d app.log.ilg     # restores app.log byte for byte
-ilogs -l app.log.ilg     # coder, sizes and ratio
-cat app.log | ilogs > app.log.ilg
+ilogs app.txt            # writes app.txt.ilg and keeps app.txt
+ilogs -d app.txt.ilg     # restores app.txt byte for byte
+ilogs -l app.txt.ilg     # coder, sizes and ratio
+cat app.txt | ilogs > app.txt.ilg
 ```
 
 ```python
 import ilogs
-blob = ilogs.compress(open("agent.log", "rb").read())
-assert ilogs.decompress(blob) == open("agent.log", "rb").read()
-ilogs.compress_file("agent.log")        # agent.log.ilg; any size, streamed in 1 GB frames
-ilogs.decompress_file("agent.log.ilg")
+blob = ilogs.compress(open("agent.txt", "rb").read())
+assert ilogs.decompress(blob) == open("agent.txt", "rb").read()
+ilogs.compress_file("agent.txt")        # agent.txt.ilg; any size, streamed in 1 GB frames
+ilogs.decompress_file("agent.txt.ilg")
 ```
 
 - **Lossless and checked.** Every frame stores its length and CRC32, and decompress verifies both. Bytes that are not UTF-8 are
