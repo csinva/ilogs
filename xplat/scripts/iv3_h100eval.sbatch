@@ -16,6 +16,6 @@ export PYTHONPATH=${SNAP:-$LC} TRITON_CACHE_DIR=/data20/chandan.singh/cache/trit
        HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false ILOGS_GAINS_DROP_PCT=100  # keep gains always, as the H100 bench (1 GB case)
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname) main $(git -C $LC rev-parse --short HEAD) code ${SNAP:-live tree} VER=$VER SEG=$SEG SET=$SET"
 git -C $LC merge-base --is-ancestor 140a8b2 HEAD || { echo "main lacks the res64 fix"; exit 1; }
-$LC/.venv/bin/python $X/xplat/iv2_make_gb.py --version $VER ${SEG:+--segment $SEG} --archive-config ${NOGAINS:+--no-gains} --kb 0 --set $SET \
+$LC/.venv/bin/python $X/xplat/iv2_make_gb.py --version $VER ${SEG:+--segment $SEG} --archive-config ${NOGAINS:+--no-gains} ${GFROM:+--gains-from $GFROM} --kb 0 --set $SET \
     --files $(ls /data20/chandan.singh/data/h100eval/$SET/*.txt) --out $O/$OUT 2>&1 | grep -vE "Token indices|^\s*$|arn" | tail -${TAIL:-2}
 echo "end $(TZ=America/New_York date)"

@@ -23,6 +23,7 @@ ap.add_argument("--files", nargs="*", default=None, help="inputs: these files cu
 ap.add_argument("--kb", type=int, default=1000, help="cut each file to KB kilobytes; 0 = whole files")
 ap.add_argument("--archive-config", action="store_true", help="the version's archive dict (vmask thresholds, marker, gains, m_far / m_near), as the H100 bench")
 ap.add_argument("--no-gains", action="store_true", help="drop the archive config's per-archive gains (main's gain tuning fails on pair models, 2026-12-11)")
+ap.add_argument("--gains-from", default=None, help="archive dir: use its gain deltas (flag 4) instead of tuning (fixed-gains reference runs)")
 ap.add_argument("--segment", type=int, default=None, help="override the version's segment length (tokens), e.g. 16384")
 a = ap.parse_args()
 from ilogs import versions, gb_archive
@@ -51,6 +52,25 @@ if a.archive_config:
     a.marker = ACFG.get("marker")
     if a.no_gains:
         ACFG.pop("gains", None)
+def gains_blob(path):
+    """The raw gains blob (flag 4) of an archive's header, as gb_archive.decompress_archive reads it."""
+    b = open(os.path.join(path, "archive.ilgb"), "rb").read()
+    pos, fl = 14, b[13]
+    assert fl & 4, "archive has no gains"
+    if fl & 1:
+        L, pos = gb_archive._read_varint(b, pos); pos += L
+    if fl & 2:
+        _, pos = gb_archive._read_varint(b, pos)
+    L, pos = gb_archive._read_varint(b, pos)
+    return bytes(b[pos:pos + L])
+GFROM = None
+if a.gains_from:
+    import numpy as np
+    from ilogs.finetune import archive_gains as AG
+    GFROM = gains_blob(a.gains_from)
+    gd0 = {n: v for n, v in AG.deserialize(GFROM).items() if np.any(v)}
+    assert AG.serialize(gd0) == GFROM, "the gains blob does not re-serialize to the same bytes"
+    gb_archive.tune_gains = lambda coder, texts, **k: (gd0, {})       # net_gain_pct({}) is None: the deltas are kept
 c.decompress_many(c.compress_many(["hello\n" * 50]))
 torch.cuda.synchronize(); t = time.time(); blob = gb_archive.compress_archive(c, x, **ACFG); torch.cuda.synchronize(); tz = time.time() - t
 st = {k: v for k, v in c.archive_stats.items() if not isinstance(v, (dict, list))}
@@ -60,7 +80,8 @@ open(os.path.join(a.out, "archive.ilgb"), "wb").write(blob)
 files = [dict(name=(os.path.basename(a.files[i]) if a.files else f"in{i:05d}"), coded_sha256=hashlib.sha256(s.encode()).hexdigest(), coded_bytes=len(s.encode())) for i, s in enumerate(x)]
 meta = dict(ilogs_path=os.path.dirname(_il.__file__), config={k: str(v) for k, v in c.config.items()}, k4=bool(a.k4), int_model=a.int_model, version=a.version, gb="archive.ilgb", set=a.set, mb=a.mb, fp=c.fp.hex(), segment=c.segment, start=c.start,
             bytes=nb, archive_bytes=len(blob), ratio=round(nb / len(blob), 4), flags=blob[13], vmask=bool(blob[13] & 1), marker=a.marker, gains=bool(blob[13] & 4),
-            archive_config={k: (v if not isinstance(v, dict) else dict(v)) for k, v in ACFG.items()},
+            gains_from=a.gains_from, gains_blob_sha256=(hashlib.sha256(GFROM).hexdigest() if GFROM else None),
+            archive_sha256=hashlib.sha256(blob).hexdigest(), archive_config={k: (v if not isinstance(v, dict) else dict(v)) for k, v in ACFG.items()},
             zip_s=round(tz, 2), unzip_s=round(tu, 2), gpu_roundtrip=y == x, inputs=len(x), stats=st,
             gpu=torch.cuda.get_device_name(), job=os.environ.get("SLURM_JOB_ID"))
 json.dump(dict(meta, files=files), open(os.path.join(a.out, "index.json"), "w"), indent=0)
