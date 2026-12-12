@@ -226,6 +226,7 @@ NEWGB += [("v192sgb", "ilogs-gpu-v19.2", "v19.2: v19 + number transforms + fused
 NEWGB += [("v193sgb", "ilogs-gpu-v19.3", "v19.3: v19.2 + copy-hint CPU work overlapped with the GPU (same bytes), 2K-16K", "#5f3dc4", ["ilogs-gpu-v19.3"])]
 NEWGB += [("v194sgb", "ilogs-gpu-v19.4", "v19.4: v19.3 + faster zip prep (same bytes), 2K-16K; bold", "#2f9e44", ["ilogs-gpu-v19.4"])]
 BOLD.add("v194sgb")
+NEWGB += [("v195asgb", "ilogs-gpu-v19.5a", "v19.5a (candidate): v19.4 without zip-time copy hints, 2K-16K", "#0c8599", ["ilogs-gpu-v19.5a"])]
 NEWGB += [("v194asgb", "ilogs-gpu-v19.4a", "v19.4a (candidate): v19.3 on kvw3_A (6 of 8 short KV heads in layers 3/10), 2K-16K", "#e8590c", ["ilogs-gpu-v19.4a"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
@@ -239,8 +240,8 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
@@ -254,7 +255,9 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v168lgb",      # v16.8-l18 13.45 > v16.8 12.50 > v16.8w-l18-g 12.40
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb", "smol", "sink"}
+              "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb", "v195asgb", "smol", "sink"}
+HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
+FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 FIG1_KINDS = {"classical", "v185sgb", "v185lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
@@ -483,8 +486,6 @@ def figure(S, gpu_only=False):
             continue
         if not gpu_only and kind not in FIG1_KINDS:  # Fig. 1: classical baselines and the latest version only
             continue
-        if gpu_only and kind not in FIG2A_KEEP:  # Fig. 2a: v19 and the best of each earlier version
-            continue
         if len(d) < len(PARTS) or any(v[2] is None for v in d.values()):
             continue
         r, z, u = wmean(d)
@@ -493,6 +494,9 @@ def figure(S, gpu_only=False):
         star = kind == latest  # the latest version: named in the hover title
         tip = (("ilogs-cpu-v1: " if kind == "cpu" else "ilogs-gpu-v1: ") * v1 + f"ilogs-gpu-{latest}: " * star + f"{what[kind]}, {label}: ratio {r:.2f}, zip about {fmt(z)} and unzip about {fmt(u)} per GB; "
                + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
+        if gpu_only and kind not in FIG2A_KEEP:  # Fig. 2a: v19 and the best of each earlier version; the hidden titles are kept
+            HIDDEN_TITLES.append(tip)  # for report 04, which reads v1 to v14.1 from Fig. 2a's hover titles (FIG2A_HIDDEN)
+            continue
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
@@ -1270,7 +1274,7 @@ def _tuned(ver):
 # per-archive tuning included), read at 10^7 bytes, plus the model load once. No 1 GB calibration (it is a short interpolation from
 # the measured small archive). Ratio: the per-GB ratio with the bitmap and gains header charged once per 10 MB instead of per GB.
 MB10 = {}
-MB10_KINDS = {"v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
+MB10_KINDS = {"v195asgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
 
 
 def mb10_estimate(a, rate, ra_gb, hdr):
@@ -2572,6 +2576,7 @@ def main():
     figs += per_type_block()
     figs += lever_block()
     put(REPORT, START, END, f"{START}\n{figs}\n{END}")
+    FIG2A_HIDDEN.write_text(json.dumps(HIDDEN_TITLES, indent=0))
     put(PLAN, TSTART, TEND, f"{TSTART}\n{tabs}\n{TEND}")
     put(PLAN, SSTART, SEND, f"{SSTART}\n{shift_section(S or {})}\n{SEND}")
     print("wrote Figs. 1-2 (report 01) and Tables 1, 1b, 1c (report 01b);", {k: {m: (round(v, 3) if isinstance(v, float) else v) for m, v in s.items() if m != "tokens"}
