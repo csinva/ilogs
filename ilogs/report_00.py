@@ -250,7 +250,7 @@ def ablation_chart(overview):
     import long_bench_table as bench
     from svg_scatter import scatter
     from long_bench_table import fmt, tick
-    _, acc, _ = S3.accounting()
+    _, acc, _ = S3.accounting(skip=("v19.9",))  # ours is v19.7: its chain from v1, without v19.9's kernels
     ours = [p for p in overview if p["src"][0] == "v197sgb"]
     v05 = [p for p in overview if p["src"][0] == "gpu"]
     blue = bench.ILOGS_BLUE
@@ -397,7 +397,7 @@ def values(series=None, segment_k=8):
         zip_time=duration(zip_s), unzip_time=duration(unzip_s), zip_vs_v1=v1_zip / zip_s, unzip_vs_v1=v1_unzip / unzip_s,
         small_zip_s=small_times[0], small_unzip_s=small_times[1],
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
-        zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting()[2], duration=duration)
+        zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
     ablate, factors = ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
