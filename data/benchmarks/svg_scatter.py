@@ -216,6 +216,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             if c is main:
                 continue
             cx0, cy0, cx1, cy1 = bb(c)
+            if cx1 < box[0] + 20:  # a cluster left of the label sits next to it: no connector needed
+                continue
             tx, ty = cx0 - 10, (cy0 + cy1) / 2  # just left of the other cluster
             sx, sy = min(max(tx, box[0]), box[2]), (box[1] + box[3]) / 2  # from the label's right end
             note_svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{nt["color"]}" stroke-width="1" '

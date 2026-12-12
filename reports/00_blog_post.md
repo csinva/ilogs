@@ -34,6 +34,10 @@ When a phrase repeats, the engine predicts what follows and our integer GPU kern
 **Fig. 1.** Compression ratio versus zip + unzip time per GB.
 
 Higher points mean smaller archives. Farther left means faster on the log time scale.
+Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and
+8K to 32K for a model whose attention looks further back, upper, joined by a dotted line); for ilogs-v0.5, the segment
+length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base). Longer segments give the
+model more context and cost time. Classical compressors and tufazip v2 are single settings.
 Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors.
 :::
 
@@ -76,8 +80,7 @@ line, point or label highlights that compressor.
 zip and unzip time per GB on one H100; zip and unzip time per GB on a Mac; zip + unzip time for one 10 MB archive; and
 zip + unzip time per GB on Wikipedia or on the agent logs alone.
 
-Higher points mean smaller archives; farther left means faster, on a log scale. Points along each ilogs line vary the
-segment length. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
+Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks further back, upper, joined by a dotted line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base). Longer segments give the model more context and cost time. Classical compressors and tufazip v2 are single settings. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
 classical compressors. Mac: an Apple M5 Max laptop with 48 GB; ilogs reads and writes the same archives as on the H100,
 and tufazip and ilogs-v0.5 have no Mac runs yet. 10 MB: ilogs v1 from small runs and 64 MB runs, counting one model load;
 ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB over 100.
@@ -161,7 +164,8 @@ which we measured, a check on the accounting.
 **Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1 and for ilogs-v1 with one
 group of changes removed.
 
-Points along each line vary the segment length. Dashed lines are estimates, not measurements: each multiplies the
+Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
+raise the ratio and cost time. Dashed lines are estimates, not measurements: each multiplies the
 ilogs-v1 points by the change in ratio, zip and unzip time that the group's steps added up to when we built ilogs-v1
 step by step ([report 01, Sec. 3](01_runs.html#sec-3)). ilogs-v0.5 is measured. One H100.
 :::

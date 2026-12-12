@@ -553,10 +553,11 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
                 pt["lnear"] = ("gptzip", "GPT-2")
             if kind in ("v197sgb", "v197lgb"):  # one "ilogs" label for both window models; hovering it highlights both
                 pt["key"] = "ilogs"
-            if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues, every point a star
-                pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85), marker="star")
-                if kind != "gpu":  # ilogs-v1 (ours) stands out: larger stars, a thicker line, a bold label
-                    pt.update(mr=6.5, tbold=True, gwidth=2.6)
+            pt["marker"] = "square"  # Fig. 1: other compressors squares, the ilogs versions circles
+            if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues
+                pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85), marker="circle")
+                if kind != "gpu":  # ilogs-v1 (ours) stands out: larger circles, a thicker line, a bold label
+                    pt.update(marker="circle", mr=6.5, tbold=True, gwidth=2.6)
                 pt.update({k: ILOGS_BLUE[kind] for k in ("gcolor", "lcolor") if k in pt})
             if kind in FIG1_GLABEL and "group" in pt:
                 pt["glabel"] = FIG1_GLABEL[kind]
