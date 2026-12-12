@@ -70,6 +70,7 @@ def check(use_pairs, seed):
         return
     cp2, keep2 = out["copies"], out["keep"]
     A.dedup_mod.check_copies(cp2, len(G))
+    assert out["cb"] == A.dedup_mod.encode_copies_cols(cp2) and C.encode_cols(copies) == A.dedup_mod.encode_copies_cols(copies)
     assert (A._keep_from(cp2, len(G)) == keep2).all()
     # decoder view: markers from the copy list, pair counts from the record
     mk_tok = A.markers(keep2, offs)

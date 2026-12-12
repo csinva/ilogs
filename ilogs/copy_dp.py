@@ -280,56 +280,118 @@ class Pass:
                 self.segs.append(e[a:b]); self.segm.append(m[(m >= a) & (m < b)] - a); self.owner.append(i)
 
 
-def _events(G, offs, keep, pr, starts_g, P):
-    """events, event markers, record pair counts per input and event segment starts for keep (pass 2): the residual of each
-    input packed with the pass-1 pair dictionary; packing restarts at inputs, markers and the pass-1 segment starts
-    (starts_g: per input, G positions), so a segment whose tokens did not change packs the same."""
+def _events(G, offs, keep, pr, starts_g, P, T):
+    """events, event markers, record pair counts per marker and event segment starts of the inputs T under keep (pass 2): the
+    residual of each input packed with the pass-1 pair dictionary; packing restarts at inputs, markers and the pass-1 segment
+    starts (starts_g: per input, G positions), so a segment whose tokens did not change packs the same."""
     from .gb_archive import markers
-    n_in = len(offs) - 1
-    mk_tok = markers(keep, offs)
-    cnt = np.array([int(keep[offs[k]:offs[k + 1]].sum()) for k in range(n_in)], dtype=np.int64)
-    roffs = np.concatenate([[0], np.cumsum(cnt)])
-    R = G[keep].astype(np.int64)
-    ck = np.concatenate([[0], np.cumsum(keep)])
-    sres = [ck[np.asarray(sg, dtype=np.int64)] - ck[offs[k]] for k, sg in enumerate(starts_g)]  # residual index of each start
+    T = list(T)
+    sub = np.concatenate([[offs[k], offs[k + 1]] for k in T]).reshape(-1, 2) if T else np.zeros((0, 2), np.int64)
+    kps = [keep[a:b] for a, b in sub]
+    mk_tok = [markers(kp, np.array([0, len(kp)]))[0] for kp in kps]
+    cnt = np.array([int(kp.sum()) for kp in kps], dtype=np.int64)
+    roffs = np.concatenate([[0], np.cumsum(cnt)]).astype(np.int64)
+    R = np.concatenate([G[a:b][kp] for (a, b), kp in zip(sub, kps)]).astype(np.int64) if T else np.zeros(0, np.int64)
+    sres = []
+    for (a, b), kp, k in zip(sub, kps, T):
+        ck = np.concatenate([[0], np.cumsum(kp)])
+        sres.append(ck[np.asarray(starts_g[k], dtype=np.int64) - a])
     if pr is None:
-        evs = [R[roffs[k]:roffs[k + 1]] for k in range(n_in)]
-        return evs, mk_tok, None, sres
-    starts = np.unique(np.concatenate([roffs[:-1]] + [m + roffs[k] for k, m in enumerate(mk_tok)] + [s + roffs[k] for k, s in enumerate(sres)]))
+        return [R[roffs[q]:roffs[q + 1]] for q in range(len(T))], mk_tok, [np.zeros(0, np.int64)] * len(T), sres
+    starts = np.unique(np.concatenate([roffs[:-1]] + [m + roffs[q] for q, m in enumerate(mk_tok)] + [x + roffs[q] for q, x in enumerate(sres)]))
     ok = P.packable(R, starts)
     ev, pick = P.pack(R, ok, pr)
     cp = np.concatenate([[0], np.cumsum(pick)])
     eoffs = roffs - cp[roffs]
-    evs = [ev[eoffs[k]:eoffs[k + 1]] for k in range(n_in)]
+    evs = [ev[eoffs[q]:eoffs[q + 1]] for q in range(len(T))]
     emk, mkp = [], []
-    for k, m in enumerate(mk_tok):
-        g = np.asarray(m, dtype=np.int64) + roffs[k]
-        emk.append(g - cp[g] - eoffs[k])
-        mkp.append(np.diff(np.concatenate([[0], cp[g] - cp[roffs[k]]])))
-    mkp = np.concatenate(mkp) if mkp else np.zeros(0, np.int64)
-    ecut = [s - (cp[s + roffs[k]] - cp[roffs[k]]) for k, s in enumerate(sres)]
+    for q, m in enumerate(mk_tok):
+        g = np.asarray(m, dtype=np.int64) + roffs[q]
+        emk.append(g - cp[g] - eoffs[q])
+        mkp.append(np.diff(np.concatenate([[0], cp[g] - cp[roffs[q]]])))
+    ecut = [x - (cp[x + roffs[q]] - cp[roffs[q]]) for q, x in enumerate(sres)]
     return evs, emk, mkp, ecut
+
+
+@njit(cache=True)
+def _varints(a):
+    out = np.empty(10 * len(a), np.uint8)
+    p = 0
+    for v in a:
+        while v >= 128:
+            out[p] = (v & 127) | 128
+            p += 1
+            v >>= 7
+        out[p] = v
+        p += 1
+    return out[:p]
+
+
+def encode_cols(copies):
+    """dedup.encode_copies_cols (same bytes), with the varints in numba and the three LZMA columns in threads."""
+    from concurrent.futures import ThreadPoolExecutor
+    from .dedup import _lz
+    c = np.asarray(copies, dtype=np.int64).reshape(-1, 3)
+    if not len(c):
+        return b""
+    i, j, L = c[:, 0], c[:, 1], c[:, 2]
+    gap = i - np.concatenate([[0], i[:-1] + L[:-1]])
+    cols = [_varints(np.ascontiguousarray(x)).tobytes() for x in (gap, i - j, L)]
+    with ThreadPoolExecutor(3) as ex:
+        zs = list(ex.map(_lz, cols))
+    return b"".join(_varint(len(z)) + z for z in zs)
+
+
+def _rec_mkp(blob, P):
+    """the per-marker pair counts of a pair record (pairs.decode_record without loading the dictionary)."""
+    from .dedup import _unlz
+    pos = 3
+    if blob[0] == 1:
+        pos += 8
+        _, pos = P._read_varint(blob, pos)
+    else:
+        _, pos = P._read_varint(blob, pos)
+        L, pos = P._read_varint(blob, pos); pos += L
+    L, pos = P._read_varint(blob, pos)
+    return P._read_varints(_unlz(bytes(blob[pos:pos + L]))) if L else np.zeros(0, dtype=np.int64)
 
 
 def _clip(new, sel_g, keep1, seg_start):
     """new copies (rows i, j, n) clipped to the selected G positions (sel_g bool); a clipped copy may not remove the token
     right before an unselected segment's first kept token (that token's marker would change)."""
-    out = []
-    for i, j, n in new.tolist():
-        s = sel_g[i:i + n]
-        if not s.any():
-            continue
+    if not len(new):
+        return new.reshape(-1, 3)
+    cs = np.concatenate([[0], np.cumsum(sel_g)])
+    i, j, n = new[:, 0], new[:, 1], new[:, 2]
+    k = cs[i + n] - cs[i]
+    full = k == n
+    ii, jj, nn = i[full], j[full], n[full].copy()
+    e = ii + nn
+    ok = e < len(sel_g)
+    ec = np.minimum(e, len(sel_g) - 1)
+    nn -= (ok & ~sel_g[ec] & keep1[ec] & keep1[ec - 1]).astype(np.int64)
+    out = [np.stack([ii, jj, nn], 1)[nn > 0]]
+    part = []
+    for i_, j_, n_ in new[(k > 0) & ~full].tolist():
+        s = sel_g[i_:i_ + n_]
         d = np.diff(np.concatenate([[0], s.astype(np.int8), [0]]))
         for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
-            e = i + b  # first position after the run
-            if e < len(sel_g) and not sel_g[e] and keep1[e] and keep1[e - 1]:
+            e_ = i_ + b
+            if e_ < len(sel_g) and not sel_g[e_] and keep1[e_] and keep1[e_ - 1]:
                 b -= 1
             if b > a:
-                out.append((i + a, j + a, b - a))
-    return np.asarray(out, dtype=np.int64).reshape(-1, 3)
+                part.append((i_ + a, j_ + a, b - a))
+    out.append(np.asarray(part, dtype=np.int64).reshape(-1, 3))
+    c = np.concatenate(out)
+    return c[np.argsort(c[:, 0], kind="stable")]
 
 
-def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st):
+def A_keep(copies, total):
+    from .gb_archive import _keep_from
+    return _keep_from(copies, total)
+
+
+def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st, cb1=None):
     """Pass 1 + DP + pass 2. Returns dict(bodies, changed[, copies, keep, mk, prec, events]) of the smaller archive (changed
     False: pass 1); adds dp_* entries to st."""
     from . import pairs as P
@@ -377,6 +439,12 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         last = s + 1 == len(seg_g0) or p1.owner[s + 1] != p1.owner[s]
         seg_g1[s] = offs[p1.owner[s] + 1] if last else seg_g0[s + 1]
     st["dp_prices_s"] = round(time.time() - t, 2)
+    seg_first = np.concatenate([[0], np.cumsum([len(c) - 1 for c in cuts1])])[:-1]
+    if pr is not None:
+        mkp_all = _rec_mkp(prec1, P)
+        mkp1 = np.split(mkp_all, np.cumsum([len(m) for m in mk1])[:-1]) if len(mk1) else []
+    else:
+        mkp1 = [np.zeros(0, np.int64)] * n_in
     # ---- DP
     t = time.time()
     cp, ecost = plan(G.astype(np.int32), np.ascontiguousarray(copies1, dtype=np.int64), prices, LAM, OPEN)
@@ -411,31 +479,38 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         add = _clip(new[sel[sidx]], sel_g, keep1, seg_g0)
         allc = np.concatenate([copies1, add]) if len(add) else copies1
         allc = allc[np.argsort(allc[:, 0], kind="stable")]
-        keep = keep1.copy()
-        for i, j, n in add.tolist():
-            keep[i:i + n] = False
-        evs, emk, mkp, ecut = _events(G, offs, keep, pr, starts_g, P)
-        cuts = [_cap_cuts(coder, len(e), m, np.unique(c)) for e, m, c in zip(evs, emk, ecut)]
+        keep = keep1 & A_keep(add, len(G))
+        T = np.unique(np.asarray(p1.owner)[sel]) if sel.any() else np.zeros(0, np.int64)
+        evs, emk, mkps, cuts = list(res1), list(mk1), list(mkp1), list(cuts1)
+        tev, tmk, tmkp, tcut = _events(G, offs, keep, pr, starts_g, P, T)
+        for q, k in enumerate(T.tolist()):
+            evs[k], emk[k], mkps[k] = tev[q], tmk[q], tmkp[q]
+            cuts[k] = _cap_cuts(coder, len(tev[q]), tmk[q], np.unique(tcut[q]))
         p = Pass(keep, evs, emk, cuts, None, None)
-        # pass-1 segment of each pass-2 segment (by its first event's G position)
+        # pass-1 segment of each pass-2 segment (by its first event's G position); untouched inputs keep pass 1's
         src = []
+        touched = np.zeros(n_in, dtype=bool); touched[T] = True
         for i in range(n_in):
+            if not touched[i]:
+                src.append(seg_first[i] + np.arange(len(cuts1[i]) - 1)); continue
             e = evs[i]
             w = 1 + (e >= P.BASE).astype(np.int64) if pr is not None else np.ones(len(e), np.int64)
             tstart = np.concatenate([[0], np.cumsum(w)])
             gp = offs[i] + np.flatnonzero(keep[offs[i]:offs[i + 1]])
-            for a in cuts[i][:-1]:
-                src.append(int(np.searchsorted(seg_g0, gp[tstart[a]], side="right") - 1))
-        p.src = np.asarray(src, dtype=np.int64)
-        p.copies, p.add, p.mkp = allc, add, mkp
+            src.append(np.searchsorted(seg_g0, gp[tstart[np.asarray(cuts[i][:-1], dtype=np.int64)]], side="right") - 1)
+        p.src = np.concatenate(src).astype(np.int64) if src else np.zeros(0, np.int64)
+        p.copies, p.add, p.mkp = allc, add, (np.concatenate(mkps) if pr is not None and mkps else None)
+        p.touched = touched
         return p
 
     def lookup(p, cache):
         """pieces of p's segments from pass 1 or the cache (None where they must be scored)."""
         out = []
-        for k, (e, m, s) in enumerate(zip(p.segs, p.segm, p.src)):
+        for k, (e, m, s, i) in enumerate(zip(p.segs, p.segm, p.src, p.owner)):
             pc = None
-            if _key_eq(e, p1.segs[s]) and _key_eq(m, p1.segm[s]):
+            if not p.touched[i]:
+                pc = pieces1[s]
+            elif _key_eq(e, p1.segs[s]) and _key_eq(m, p1.segm[s]):
                 pc = pieces1[s]
             else:
                 pc = cache.get((e.tobytes(), m.tobytes()))
@@ -454,8 +529,8 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         bad = np.zeros(len(seg_g0), dtype=bool)
         if present is None:
             return bad
-        for e, s in zip(p.segs, p.src):
-            if len(e) and ((e >= len(present)).any() or not present[np.minimum(e, len(present) - 1)].all()):
+        for e, s, i in zip(p.segs, p.src, p.owner):
+            if p.touched[i] and len(e) and ((e >= len(present)).any() or not present[np.minimum(e, len(present) - 1)].all()):
                 bad[s] = True
         return bad
 
@@ -498,12 +573,14 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     if pr is not None:
         mode, seg, rule = prec1[0], P.SEGS[prec1[1]], P.RULES[prec1[2]]
         prec3 = P.encode_record(mode, seg, rule, pr, p3.mkp)
-    cb1, cb3 = dedup_mod.encode_copies_cols(copies1), dedup_mod.encode_copies_cols(p3.copies)
+    cb3 = encode_cols(p3.copies)
 
     def size(cb, prec, bodies):
         hdr = len(_varint(len(cb))) + len(cb) + (len(_varint(len(prec))) + len(prec) if pr is not None else 0)
         return hdr + sum(len(_varint(n)) + len(_varint(len(b) - 12)) + len(b) - 12 for n, b in zip(np.diff(offs).tolist(), bodies))
 
+    if cb1 is None:
+        cb1 = encode_cols(copies1)
     s1, s3 = size(cb1, prec1, fallback["bodies"]), size(cb3, prec3, bodies3)
     st.update(dp_bytes_saved=int(s1 - s3), dp_events_removed=int(sum(map(len, res1)) - sum(map(len, evs3))),
               dp_final_copies=int(len(p3.copies)), dp_cmp_s=round(time.time() - t, 2), dp_total_s=round(time.time() - t_all, 2),
@@ -513,4 +590,4 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
         st["dp_fallback"] = True
         return fallback
     st["dp_fallback"] = False
-    return dict(bodies=bodies3, changed=True, copies=p3.copies, keep=p3.keep, mk=p3.mk, prec=prec3, events=int(sum(map(len, evs3))), parse=p3)
+    return dict(bodies=bodies3, changed=True, copies=p3.copies, keep=p3.keep, mk=p3.mk, prec=prec3, cb=cb3, events=int(sum(map(len, evs3))), parse=p3)
