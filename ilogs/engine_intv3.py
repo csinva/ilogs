@@ -649,7 +649,7 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
 
 @triton.jit
 def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr,
-                  F64: tl.constexpr = 0, I32: tl.constexpr = 0, BJ=0, NBP: tl.constexpr = 32):
+                  F64: tl.constexpr = 0, I32: tl.constexpr = 0, BJ=0, NBP: tl.constexpr = 32, PAIR: tl.constexpr = 0):
     """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
     DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq.
     F64 (ILOGS_DOWN_F64): 1 the block sum in float64, acc += float(A_j . W_j) * 2^e: every term (|dot| < 2^21, e <= ECAP <= 23)
@@ -709,6 +709,20 @@ def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr
                 aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
                 e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
                 acc += aj.to(tl.int64) << e[:, None]
+    elif PAIR:  # ILOGS_DOWN_PAIR (probe): two blocks per iteration, both dots issued before either shift-add (NB even)
+        acc = tl.zeros([BM, BN], tl.int64)
+        for j2 in range(0, NB // 2):
+            j = 2 * j2
+            kk = j * DB + rk
+            a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+            w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+            a2 = tl.load(A + rm[:, None] * sa_m + (kk + DB)[None, :], mask=(rm[:, None] < M) & ((kk + DB)[None, :] < K), other=0)
+            w2 = tl.load(W + rn[:, None] * sw_n + (kk + DB)[None, :], mask=(rn[:, None] < N) & ((kk + DB)[None, :] < K), other=0)
+            aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+            aj2 = tl.dot(a2, tl.trans(w2), out_dtype=tl.int32)
+            e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+            e2 = tl.load(DE + rm * NB + j + 1, mask=rm < M, other=0).to(tl.int64)
+            acc += (aj.to(tl.int64) << e[:, None]) + (aj2.to(tl.int64) << e2[:, None])
     else:
         acc = tl.zeros([BM, BN], tl.int64)
         for j in range(0, NB):

@@ -14,7 +14,7 @@ from ilogs import versions  # noqa: E402
 from ilogs import engine_intv3 as E  # noqa: E402
 from ilogs.engine_coder import EngineCoder  # noqa: E402
 
-OUT = ROOT / "data/benchmarks/results/fk/down_i32_bench.json"
+OUT = ROOT / "data/benchmarks/results/fk" / ("down_pair_bench.json" if os.environ.get("PAIR_SWEEP") else "down_i32_bench.json")
 V = versions.VERSIONS["ilogs-gpu-v19.9"]
 CAP = {}  # set -> list of (d8, de, wd, md, shd, M, N, K, NB) per layer
 _real = E._igemm_down_b
@@ -74,9 +74,13 @@ for s, lst in CAP.items():
             for nm, kw in arms.items():
                 y, t = run(BMd, BNd, 4, nsd, **kw)
                 r[nm] = dict(ms=round(t, 4), same=bool(torch.equal(y, ref)))
-            for BM, nw, ns in ((64, 4, 3), (64, 4, 4), (128, 4, 3), (128, 8, 3), (128, 8, 4), (32, 4, 3)):
-                y, t = run(BM, 64, nw, ns, I32=1, BJ=bj, NBP=triton.next_power_of_2(NB))
-                r[f"i32_{BM}_{nw}_{ns}"] = dict(ms=round(t, 4), same=bool(torch.equal(y, ref)))
+            sweep = [(BM, nw, ns, dict(I32=1, BJ=bj, NBP=triton.next_power_of_2(NB)), "i32") for BM, nw, ns in ((64, 4, 3), (64, 4, 4), (128, 4, 3), (128, 8, 3), (128, 8, 4), (32, 4, 3))]
+            if os.environ.get("PAIR_SWEEP"):  # two blocks per iteration (PAIR), F64 tiles
+                sweep = [(BM, nw, ns, dict(PAIR=1), "pair") for BM, nw, ns in ((BMd, 4, nsd), (64, 4, 3), (128, 4, 3), (128, 4, 4), (128, 8, 3))]
+                sweep += [(BM, nw, ns, dict(F64=1), "f64") for BM, nw, ns in ((32, 4, 3), (64, 4, 4), (128, 4, 3), (64, 8, 3))]
+            for BM, nw, ns, kw_, nm_ in sweep:
+                y, t = run(BM, 64, nw, ns, **kw_)
+                r[f"{nm_}_{BM}_{nw}_{ns}"] = dict(ms=round(t, 4), same=bool(torch.equal(y, ref)))
             print(s, json.dumps(r), flush=True); rows.append(r)
     res["sets"][s] = rows
 for s, rows in res["sets"].items():
