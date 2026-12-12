@@ -680,6 +680,19 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.5 (2026-12-12) = v19.5a (v19.4 without zip-time copy hints) at 8K segments by default: best on the objective
+    # J = 1.2 x zip + unzip per GB (user). Curve jobs 2678511-14 (as v19.5a): 8K J 26.1 (zip 10.7, unzip 13.3 min) at 12.16;
+    # 2K 24.7 at 11.51; 16K 26.3 at 12.20. Dominates v18.11-no-gains (8K 27.9 at 12.14); vs v19.4 8K J -10% for ratio -0.8%.
+    # 8K over 16K: one 10 MB archive unzips in 20.8 vs 27.7 s (Fig. 2a lower panels). Copy hints may return if made cheaper.
+    "ilogs-gpu-v19.5": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.5a (candidate, 2026-12-12) = v19.4 without zip-time copy hints (copy_dp_on False). Objective since 2026-12-12 (user):
     # J = 1.2 x zip + unzip per GB, with ratio. v18.11-no-gains had lower J than v19.4 (8K 27.9 vs 28.9) at -1% ratio, mostly the
     # copy-hint zip cost (v18.12: +0.7% ratio, ~+1.4 min zip per GB on the estimate); this tests v19.4's other gains without it.
