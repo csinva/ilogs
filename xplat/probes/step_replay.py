@@ -8,7 +8,7 @@ import json, sys, time
 import torch
 
 GROUPS = {
-    "gemm": lambda k: k.startswith("gemm"),
+    "gemm": lambda k: k.startswith("gemm") or k.startswith("mpp"),
     "attn": lambda k: k.startswith("attn"),
     "qkv_post": lambda k: k.startswith("qkv_post"),
     "res_norm": lambda k: k.startswith("res_norm"),
@@ -32,12 +32,15 @@ def replay(e, run, rows, tokens, step, n=20):
     import iv2_metal as IM
     MK = e.MK
     libs0, lib00, lt0 = list(e.libs), e.lib0, MK.lib_t
+    mpp0 = getattr(e, "_mppk", None)                 # IV_MPP8: the neural-accelerator GEMM library
 
     def install(skip):
         e.libs = [_Skip(L, skip) for L in libs0] if skip else list(libs0)
         e.lib0 = _Skip(lib00, skip) if skip else lib00
         t = lt0()
         MK.lib_t = (lambda: _Skip(t, skip)) if skip else lt0
+        if mpp0 is not None:
+            e._mppk = _Skip(mpp0, skip) if skip else mpp0
 
     def timed():
         for _ in range(3):
