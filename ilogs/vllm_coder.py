@@ -1253,6 +1253,9 @@ class VllmCoder:
         else:
             rest = [(i, [], x, (i, k)) for i, s in enumerate(segs) for k, x in enumerate(s)]
         for i, ts in self._decode(rest).items():
+            if ts and isinstance(ts[0], np.ndarray):  # EngineCoder._np_log (GB archive): one array per text
+                result[i] = np.concatenate([np.asarray(result[i], dtype=ts[0].dtype)] + ts)
+                continue
             for t in ts:
                 result[i] += t
         if self.dedup:

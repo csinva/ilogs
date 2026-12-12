@@ -30,6 +30,7 @@ API
 import json
 import lzma
 import math
+import os
 import struct
 import time
 from pathlib import Path
@@ -318,7 +319,7 @@ def _rows(seg, eos, S, dev):
 class Tuner:
     """Holds the float QAT model of the int file's source checkpoint; tune() can be called repeatedly (gains reset each time)."""
 
-    def __init__(self, int_model, src=None, device="cuda"):
+    def __init__(self, int_model, src=None, device="cuda", head_windows=None):
         from ilogs.finetune import qwen3 as Q  # noqa: I001  (before prepare: prepare puts data/agent_logs, which has a profile.py, on sys.path)
         from ilogs.finetune import prepare as P
         self.Q = Q
@@ -342,6 +343,16 @@ class Tuner:
         self.m = m = Q.load(self.src, 0, 0, self.dev, attn="fa4")
         Q.set_qat(self.spec)
         self.pair_opt = pair_option(self.meta)  # token pairs: tune and score on the event stream the archive codes
+        # per-KV-head windows [[layer, kv_head, window, sinks], ...] as the coder codes (engine_coder: env ILOGS_HEAD_WINDOWS
+        # over the coder option over the int file's meta "head_windows"): the int engines and the float tuning model use them,
+        # so gains are tuned under the masks the archive codes with. None anywhere: nothing changes (default path as before).
+        if os.environ.get("ILOGS_HEAD_WINDOWS"):
+            head_windows = [[int(v) for v in e.split(",")] for e in os.environ["ILOGS_HEAD_WINDOWS"].split(";") if e]
+        elif head_windows is None:
+            head_windows = self.meta.get("head_windows")
+        self.head_windows = sorted([int(v) for v in e] for e in (head_windows or []))
+        if self.head_windows and self.head_windows != sorted(m.config.get("ilogs_head_windows") or []):
+            Q.set_head_windows(m, self.head_windows)
         self.pairs = None
         self.mods = {}
         for i, layer in enumerate(m.layers):
@@ -367,18 +378,25 @@ class Tuner:
     def stream(self, texts, S=8192):
         return stream_of_texts(self.tok, texts, S)
 
+    def _fast(self, path, S):
+        """engine_intv3.IntV3Fast of path (1 slot, S + 8 rows) with self.head_windows applied (none: as before)."""
+        from ilogs.engine_intv3 import IntV3Fast
+        m = IntV3Fast(path, 1, S + 8)
+        if self.head_windows:
+            m.set_head_windows(self.head_windows)
+        return m
+
     def _engine(self, S, tmp_dir="/tmp"):
         """An engine_intv3.IntV3Fast of the BASE int file (1 slot, S + 8 rows): the int file's own path when the Tuner was
         given one, else a temporary copy of self.tensors."""
         import os
         import tempfile
-        from ilogs.engine_intv3 import IntV3Fast
         if self.int_path is not None:
-            return IntV3Fast(self.int_path, 1, S + 8)
+            return self._fast(self.int_path, S)
         fd, path = tempfile.mkstemp(suffix=".safetensors", dir=tmp_dir); os.close(fd)
         try:
             save_int(self.tensors, self.raw_meta, path)
-            return IntV3Fast(path, 1, S + 8)
+            return self._fast(path, S)
         finally:
             os.remove(path)
 
@@ -462,7 +480,6 @@ class Tuner:
         held-out guard of tune() uses); same scoring as v16_gains_sweep / the guard study."""
         import os
         import tempfile
-        from ilogs.engine_intv3 import IntV3Fast
         starts = None
         if isinstance(data, (list, tuple)) and data and isinstance(data[0], str):
             st, _, si = stream_of_texts(self.tok, data, S)
@@ -476,7 +493,7 @@ class Tuner:
         fd, path = tempfile.mkstemp(suffix=".safetensors", dir=tmp_dir); os.close(fd)
         try:
             save_int(apply(self.tensors, deltas) if deltas else self.tensors, self.raw_meta, path)
-            m = IntV3Fast(path, 1, S + 8)
+            m = self._fast(path, S)
         finally:
             os.remove(path)
         tot = self._bits(m, segs, S)

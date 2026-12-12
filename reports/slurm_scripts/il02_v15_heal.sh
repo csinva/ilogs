@@ -69,7 +69,8 @@ cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
 BASE=/data20/chandan.singh/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B-Base/snapshots/da87bfb608c14b7cf20ba1ce41287e8de496c0cd/
 # MIX_SHARES: domain shares of mix v3 as JSON (mix.py --shares; default v3's: agent 31%, syslog 14%, prose 20%, code 15%, structured 10%, multilingual 10%)
-eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens 4.76e9 --version v3 ${MIX_SHARES:+--shares "$MIX_SHARES"} | grep -v '^#')"
+# MIX_VERSION (default v3) / MIX_TOKENS (default 4.76e9 = one pass of 12,186 steps): v28q uses v4 at 5.9e9 (one pass >= 15,000 steps)
+eval "$(.venv/bin/python -m ilogs.finetune.mix --tokens ${MIX_TOKENS:-4.76e9} --version ${MIX_VERSION:-v3} ${MIX_SHARES:+--shares "$MIX_SHARES"} | grep -v '^#')"
 export SOURCES GENERAL TOKONLY CAP_UNITS CAPS
 X="--exclude=voyage-gpu-[1-2],voyage-gpu-6,voyage-gpu-41,voyage-gpu-8"
 STEPS=${STEPS:-5000}
@@ -84,8 +85,9 @@ TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (def
 COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=1,6,11,21 TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=${CUTS:-logu:512:32768} B=3 STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G${QAT_EXTRA:+,$QAT_EXTRA} QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
-    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${K4_LAYERS:+ K4_LAYERS=$K4_LAYERS}${TRAIN_EMBED:+ TRAIN_EMBED=1}${PAIRS:+ PAIRS=$PAIRS}${PAIR_INIT:+ PAIR_INIT=$PAIR_INIT}${PAIR_LR_MULT:+ PAIR_LR_MULT=$PAIR_LR_MULT}${PAIR_COMPOSE:+ PAIR_COMPOSE=$PAIR_COMPOSE}${PAIR_FREEZE:+ PAIR_FREEZE=1}${PAIR_SEG_EVENTS:+ PAIR_SEG_EVENTS=$PAIR_SEG_EVENTS}${PAIR_INIT_FROM:+ PAIR_INIT_FROM=$PAIR_INIT_FROM}${PAIR_COMPOSE_INIT:+ PAIR_COMPOSE_INIT=$PAIR_COMPOSE_INIT}"
+    MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${K4_LAYERS:+ K4_LAYERS=$K4_LAYERS}${HEAD_WINDOWS:+ HEAD_WINDOWS=$HEAD_WINDOWS}${TRAIN_EMBED:+ TRAIN_EMBED=1}${PAIRS:+ PAIRS=$PAIRS}${PAIR_INIT:+ PAIR_INIT=$PAIR_INIT}${PAIR_LR_MULT:+ PAIR_LR_MULT=$PAIR_LR_MULT}${PAIR_COMPOSE:+ PAIR_COMPOSE=$PAIR_COMPOSE}${PAIR_FREEZE:+ PAIR_FREEZE=1}${PAIR_SEG_EVENTS:+ PAIR_SEG_EVENTS=$PAIR_SEG_EVENTS}${PAIR_INIT_FROM:+ PAIR_INIT_FROM=$PAIR_INIT_FROM}${PAIR_COMPOSE_INIT:+ PAIR_COMPOSE_INIT=$PAIR_COMPOSE_INIT}"
 # SKIP_CACHE=1: no cache job (resubmits of a run whose data cache exists; il02_resubmit.sh)
 [ "${SKIP_CACHE:-0}" = 1 ] && C=none || C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
+[ "${CACHE_ONLY:-0}" = 1 ] && exit 0   # CACHE_ONLY=1: submit the data cache job only (prepare a run's cache ahead of its launch)
 $RUN env $COMMON sbatch --parsable $X $([ "$C" = none ] || echo --dependency=afterok:${C%% *}) --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

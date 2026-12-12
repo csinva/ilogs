@@ -1,0 +1,65 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+ "name": "v18wc_long",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": false,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "master": null,
+ "windows": [
+  256,
+  2048,
+  256,
+  256,
+  256,
+  256,
+  0,
+  256,
+  2048,
+  256,
+  256,
+  1024,
+  1024,
+  1024,
+  0,
+  1024,
+  1024,
+  1024,
+  1024,
+  1024
+ ],
+ "segments": 1666,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 8679877,
+ "bits": 16279386.1,
+ "bpb": 0.483287,
+ "by_position": {
+  "0-64": {
+   "events": 106560,
+   "bits_per_event": 4.30671
+  },
+  "64-256": {
+   "events": 319655,
+   "bits_per_event": 2.61251
+  },
+  "256-1024": {
+   "events": 1278720,
+   "bits_per_event": 2.13031
+  },
+  "1024-2048": {
+   "events": 1704950,
+   "bits_per_event": 1.92545
+  },
+  "2048-4096": {
+   "events": 3408340,
+   "bits_per_event": 1.83135
+  },
+  "4096-8192": {
+   "events": 1861652,
+   "bits_per_event": 1.47
+  }
+ },
+ "seconds": 138
+}

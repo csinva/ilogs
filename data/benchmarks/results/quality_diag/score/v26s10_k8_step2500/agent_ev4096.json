@@ -1,0 +1,59 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v26s10_heal/merged_step2500_k8",
+ "name": "v26s10_k8_step2500",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": false,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  64,
+  128,
+  64,
+  1024,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  2048,
+  64,
+  128,
+  64
+ ],
+ "segments": 268,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1369339,
+ "bits": 3094752.5,
+ "bpb": 0.470174,
+ "by_position": {
+  "0-64": {
+   "events": 17131,
+   "bits_per_event": 4.7301
+  },
+  "64-256": {
+   "events": 51397,
+   "bits_per_event": 2.96094
+  },
+  "256-1024": {
+   "events": 205552,
+   "bits_per_event": 2.47389
+  },
+  "1024-2048": {
+   "events": 274168,
+   "bits_per_event": 2.24104
+  },
+  "2048-4096": {
+   "events": 546777,
+   "bits_per_event": 2.20791
+  },
+  "4096-8192": {
+   "events": 274314,
+   "bits_per_event": 1.93709
+  }
+ },
+ "seconds": 42
+}

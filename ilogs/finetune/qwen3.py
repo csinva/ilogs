@@ -342,6 +342,7 @@ class Layer(nn.Module):
         self.glob = False  # True: a global layer of a local/global hybrid (set_window); QAT g=k4 acts on these only
         self.window = False  # True: local attention (kernels.WINDOW keys plus kernels.SINKS sink positions); fa4 only
         self.win = None  # this windowed layer's window when it differs from kernels.WINDOW (set_layer_windows)
+        self.head_win = None  # {kv_head: window} of a windowed layer whose KV heads differ (set_head_windows); None = one window
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
         self.gate_up = LoRALinear(d, [ff, ff], r, alpha)
@@ -392,11 +393,15 @@ class Layer(nn.Module):
             a = fx(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=smask, enable_gqa=True,
                    scale=self.hd ** -0.5).transpose(1, 2)
         elif self.attn == "fa4":
-            from .kernels import fa4_varlen, fa4_window
+            from .kernels import WINDOW, fa4_varlen, fa4_window
             cu, maxlen = mask[:2]
             wk = dict(window=self.win) if self.window and self.win else {}  # per-layer window (set_layer_windows)
-            a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd), v.reshape(B * T, nkv, self.hd),
-                           cu, maxlen, self.hd ** -0.5, **wk).view(B, T, self.nh, self.hd)
+            if self.window and self.head_win:  # per-KV-head windows (set_head_windows)
+                a = head_window_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd), v.reshape(B * T, nkv, self.hd),
+                                     cu, maxlen, self.hd ** -0.5, self.win or WINDOW, self.head_win).view(B, T, self.nh, self.hd)
+            else:
+                a = (fa4_window if self.window else fa4_varlen)(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd),
+                                                                v.reshape(B * T, nkv, self.hd), cu, maxlen, self.hd ** -0.5, **wk).view(B, T, self.nh, self.hd)
         elif self.attn == "flex":
             a = flex_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), block_mask=mask, enable_gqa=True,
                                scale=self.hd ** -0.5).transpose(1, 2)
@@ -586,6 +591,9 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
         from .kernels import WINDOW
         set_window(m, [b for b, w in zip(config["base_layers"], ws) if not w])
         set_layer_windows(m, {i: w for i, w in enumerate(ws) if w and w != WINDOW})
+    if config.get("ilogs_head_windows"):  # per-KV-head windows [[layer, kv_head, window, sinks], ...] (set_head_windows); keep= renumbers
+        pos = {k: j for j, k in enumerate(keep)}
+        set_head_windows(m, [[pos[e[0]], *e[1:]] for e in config["ilogs_head_windows"] if e[0] in pos])
     if config.get("ilogs_k4_layers"):  # K4 keys on these stored layers (set_k4_layers); keep= renumbers them
         pos = {k: j for j, k in enumerate(keep)}
         set_k4_layers(m, [pos[i] for i in config["ilogs_k4_layers"] if i in pos])
@@ -650,6 +658,50 @@ def set_layer_windows(m, windows):
         m.config.pop("ilogs_window", None)
 
 
+def set_head_windows(m, entries):
+    """Per-KV-head windows (2026-12-12, il02-kvw; report 01c Sec. 8 head split): entries [[stored layer, kv_head, window, sinks],
+    ...]; KV head h of that windowed layer (and its nh / nkv query heads h * G .. h * G + G - 1) sees `window` keys (query
+    included) plus the unit's first `sinks` positions instead of the layer's window (kernels.window_visible). sinks must equal
+    the layer's sinks (kernels.SINKS; the engine asserts the same). Heads not listed keep the layer window; local-window re-fits
+    belong in set_layer_windows (the per-layer form takes the engine's faster kernel path), so a layer listed here should differ
+    per head. Written to the config as "ilogs_head_windows" (the int builder copies it to meta "head_windows"). Call after
+    set_layer_windows. Empty entries: no change."""
+    from .kernels import SINKS, WINDOW
+    if not entries:
+        return
+    for layer in m.layers:
+        layer.head_win = None
+    for li, h, w, sk in (tuple(int(x) for x in e) for e in entries):
+        layer = m.layers[li]
+        assert layer.window, f"layer {li} is not windowed"
+        assert 0 <= h < layer.nkv and 4 < w <= 1 << 20, (li, h, w)
+        assert sk == SINKS, f"head sinks {sk} must equal the layer sinks {SINKS}"
+        if w != (layer.win or WINDOW):
+            layer.head_win = {**(layer.head_win or {}), h: w}
+    m.config["ilogs_head_windows"] = sorted([li, h, w, SINKS] for li, layer in enumerate(m.layers) for h, w in (layer.head_win or {}).items())
+
+
+def head_window_attn(q, k, v, cu, max_len, scale, window, head_win):
+    """fa4_window with a window per KV head: q [N, Hq, D], k / v [N, Hkv, D]; head_win {kv_head: window} (others: window).
+    Runs one fa4_window per distinct window on the gathered heads (query head i uses KV head i // G) and puts the outputs
+    back in head order. Same rule as window_visible per head; differentiable."""
+    from .kernels import fa4_window
+    hq, hk = q.shape[1], k.shape[1]
+    g = hq // hk
+    groups = {}
+    for h in range(hk):
+        groups.setdefault(int(head_win.get(h, window)), []).append(h)
+    outs, order = [], []
+    for w, hs in groups.items():
+        kv = torch.tensor(hs, device=q.device)
+        qi = (kv[:, None] * g + torch.arange(g, device=q.device)).flatten()
+        outs.append(fa4_window(q.index_select(1, qi).contiguous(), k.index_select(1, kv).contiguous(),
+                               v.index_select(1, kv).contiguous(), cu, max_len, scale, w))
+        order.append(qi)
+    inv = torch.argsort(torch.cat(order))
+    return torch.cat(outs, 1).index_select(1, inv)
+
+
 def set_k4_layers(m, layers):
     """K4 keys on chosen stored layers (2026-12-11, v25k4): QAT g=k4 acts on layers with glob True; set_window marks the
     unwindowed layers, and a global windowed by set_layer_windows loses the mark. This sets it on `layers` (windowed or not)
@@ -671,7 +723,7 @@ def set_kv_share(m, share):
     for r, s_ in share.items():
         assert s_ < r and s_ not in share, (r, s_)
         a, b = m.layers[r], m.layers[s_]
-        assert a.nh % b.nkv == 0 and a.window == b.window and a.win == b.win, (r, s_)
+        assert a.nh % b.nkv == 0 and a.window == b.window and a.win == b.win and a.head_win == b.head_win, (r, s_)
     m.kv_share = share
     if share:
         m.config["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(share.items())}
@@ -778,6 +830,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_intermediate"] = [layer.ff for layer in m.layers]
     else:
         cfg.pop("ilogs_intermediate", None)
+    if any(layer.head_win for layer in m.layers):  # per-KV-head windows (set_head_windows); the int builder copies them to meta head_windows
+        cfg["ilogs_head_windows"] = m.config["ilogs_head_windows"]
+    else:
+        cfg.pop("ilogs_head_windows", None)
     if m.config.get("ilogs_k4_layers"):  # K4 key layers (set_k4_layers); the int builder reads it
         cfg["ilogs_k4_layers"] = m.config["ilogs_k4_layers"]
     else:

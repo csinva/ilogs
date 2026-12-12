@@ -1,0 +1,75 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v15c_heal/merged",
+ "name": "v15c",
+ "set": "syslog",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": false,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "master": null,
+ "windows": {
+  "window": 1024,
+  "sinks": 4,
+  "global_base_layers": [
+   1,
+   6,
+   11,
+   21
+  ],
+  "windowed_layers": [
+   0,
+   2,
+   3,
+   4,
+   5,
+   7,
+   9,
+   10,
+   11,
+   12,
+   13,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "segments": 156,
+ "bytes": 5449561,
+ "orig_tokens": 1985511,
+ "events": 1985511,
+ "bits": 2073833.1,
+ "bpb": 0.38055,
+ "by_position": {
+  "0-64": {
+   "events": 9950,
+   "bits_per_event": 4.107
+  },
+  "64-256": {
+   "events": 29860,
+   "bits_per_event": 2.08953
+  },
+  "256-1024": {
+   "events": 119435,
+   "bits_per_event": 1.24838
+  },
+  "1024-2048": {
+   "events": 159263,
+   "bits_per_event": 1.06739
+  },
+  "2048-4096": {
+   "events": 316451,
+   "bits_per_event": 1.03547
+  },
+  "4096-8192": {
+   "events": 632849,
+   "bits_per_event": 0.99884
+  },
+  "8192-16384": {
+   "events": 717703,
+   "bits_per_event": 0.96375
+  }
+ },
+ "seconds": 54
+}

@@ -1,0 +1,74 @@
+{
+ "int_file": "/data20/chandan.singh/models/ilogs-int-v3-v28q/model.safetensors",
+ "ref": "HEAD",
+ "S": 4096,
+ "texts": 18,
+ "bytes": 2000000,
+ "table": [
+  [
+   3,
+   0,
+   117,
+   4
+  ],
+  [
+   3,
+   1,
+   117,
+   4
+  ],
+  [
+   3,
+   2,
+   117,
+   4
+  ],
+  [
+   3,
+   4,
+   117,
+   4
+  ],
+  [
+   10,
+   0,
+   181,
+   4
+  ],
+  [
+   10,
+   1,
+   181,
+   4
+  ],
+  [
+   10,
+   2,
+   181,
+   4
+  ],
+  [
+   10,
+   3,
+   181,
+   4
+  ]
+ ],
+ "job": "2677400",
+ "ref_s": 15.7,
+ "new_s": 4.7,
+ "bits_ref": 288372.942935498,
+ "bits_new_default": 288372.942935498,
+ "default_identical": true,
+ "bits_split": 292172.98183538334,
+ "bits_split_env": 292172.98183538334,
+ "split_pct": 1.318,
+ "env_equal": true,
+ "float_model_split_layers": [
+  3,
+  10
+ ],
+ "bits_split_tuned": 283048.5068068787,
+ "tuned_pct_vs_split": -3.123,
+ "ok": true
+}

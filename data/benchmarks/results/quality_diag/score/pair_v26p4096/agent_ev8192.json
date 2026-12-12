@@ -1,0 +1,59 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/pair_v26p4096/merged",
+ "name": "pair_v26p4096",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  64,
+  128,
+  64,
+  1024,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  2048,
+  64,
+  128,
+  64
+ ],
+ "segments": 134,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 3095075.7,
+ "bpb": 0.470224,
+ "by_position": {
+  "0-64": {
+   "events": 8564,
+   "bits_per_event": 5.59458
+  },
+  "64-256": {
+   "events": 25669,
+   "bits_per_event": 3.57816
+  },
+  "256-1024": {
+   "events": 102740,
+   "bits_per_event": 3.00575
+  },
+  "1024-2048": {
+   "events": 137016,
+   "bits_per_event": 2.79652
+  },
+  "2048-4096": {
+   "events": 274000,
+   "bits_per_event": 2.67752
+  },
+  "4096-8192": {
+   "events": 546285,
+   "bits_per_event": 2.80018
+  }
+ },
+ "seconds": 44
+}

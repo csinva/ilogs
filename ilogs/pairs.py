@@ -115,9 +115,31 @@ def top_pairs(t, ok, n):
     return np.stack([u[o] >> 20, u[o] & ((1 << 20) - 1)], 1).astype(np.int32)
 
 
+PAR = int(os.environ.get("ILOGS_PAIRS_PAR", "8"))  # zip: pack in PAR threads (numpy drops the GIL), cut where no pair may pack
+
+
 def pack(t, ok, pairs):
     """Greedy left-to-right packing of t (int array, all regions concatenated) under the packable mask ok, with pairs
-    (int32 [N, 2], rank order). Returns (events int64, pick bool [n]: token i is the first of a packed pair)."""
+    (int32 [N, 2], rank order). Returns (events int64, pick bool [n]: token i is the first of a packed pair).
+    ILOGS_PAIRS_PAR = W: W pieces cut after a position whose pair is not packable (no packed run crosses it, so each piece
+    packs exactly as in one pass), packed in threads."""
+    n = len(t)
+    if PAR > 1 and n >= 1 << 22 and len(pairs):
+        cuts = [0]
+        for k in range(1, PAR):
+            c = max(n * k // PAR, cuts[-1])
+            z = np.flatnonzero(~ok[c:c + (1 << 20)])
+            if len(z):
+                cuts.append(c + int(z[0]) + 1)
+        cuts.append(n)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(PAR) as ex:
+            rs = list(ex.map(lambda ab: _pack1(t[ab[0]:ab[1]], ok[ab[0]:ab[1] - 1], pairs), zip(cuts[:-1], cuts[1:])))
+        return np.concatenate([r[0] for r in rs]), np.concatenate([r[1] for r in rs])
+    return _pack1(t, ok, pairs)
+
+
+def _pack1(t, ok, pairs):
     n = len(t)
     pick = np.zeros(n, dtype=bool)
     if n < 2 or not len(pairs):

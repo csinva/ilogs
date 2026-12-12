@@ -1,0 +1,65 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/lyr_l14x/merged_step5000",
+ "name": "lyr_l14x_step5000",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": false,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8",
+ "master": null,
+ "windows": {
+  "window": 1024,
+  "sinks": 4,
+  "global_base_layers": [
+   1,
+   6,
+   11,
+   21
+  ],
+  "windowed_layers": [
+   0,
+   2,
+   4,
+   6,
+   7,
+   8,
+   9,
+   11,
+   12,
+   13
+  ]
+ },
+ "segments": 268,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1369339,
+ "bits": 2974485.1,
+ "bpb": 0.451903,
+ "by_position": {
+  "0-64": {
+   "events": 17131,
+   "bits_per_event": 4.82429
+  },
+  "64-256": {
+   "events": 51397,
+   "bits_per_event": 3.00551
+  },
+  "256-1024": {
+   "events": 205552,
+   "bits_per_event": 2.45221
+  },
+  "1024-2048": {
+   "events": 274168,
+   "bits_per_event": 2.18966
+  },
+  "2048-4096": {
+   "events": 546777,
+   "bits_per_event": 2.0922
+  },
+  "4096-8192": {
+   "events": 274314,
+   "bits_per_event": 1.78266
+  }
+ },
+ "seconds": 40
+}
