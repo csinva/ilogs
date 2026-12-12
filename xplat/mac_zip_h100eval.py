@@ -22,6 +22,21 @@ RUNS = [  # (Mac run dir, H100 archive dir, version, gains)
     ("v19_s8k_rate_enwik8_64", "v19_s8k_rate_enwik8_64", "ilogs-gpu-v19", "none"),
     ("v19_s16k_rate_pairlogs_64", "v19_s16k_rate_pairlogs_64", "ilogs-gpu-v19", "none"),
     ("v19_s16k_rate_enwik8_64", "v19_s16k_rate_enwik8_64", "ilogs-gpu-v19", "none"),
+    # v19.7 (main snapshot ab_snap/v197_20261212_175416; same bytes as v19.5: the 8K H100 references are the v19.5 archives)
+    ("v197_s8k_rate_pairlogs_64", "v195_s8k_rate_pairlogs_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s8k_rate_enwik8_64", "v195_s8k_rate_enwik8_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s2k_rate_pairlogs_64", "v197_s2k_rate_pairlogs_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s2k_rate_enwik8_64", "v197_s2k_rate_enwik8_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s4k_rate_pairlogs_64", "v197_s4k_rate_pairlogs_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s4k_rate_enwik8_64", "v197_s4k_rate_enwik8_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s16k_rate_pairlogs_64", "v197_s16k_rate_pairlogs_64", "ilogs-gpu-v19.7", "none"),
+    ("v197_s16k_rate_enwik8_64", "v197_s16k_rate_enwik8_64", "ilogs-gpu-v19.7", "none"),
+    ("v197L_s8k_rate_pairlogs_64", "v197L_s8k_rate_pairlogs_64", "ilogs-gpu-v19.7-long-window-model", "none"),
+    ("v197L_s8k_rate_enwik8_64", "v197L_s8k_rate_enwik8_64", "ilogs-gpu-v19.7-long-window-model", "none"),
+    ("v197L_s16k_rate_pairlogs_64", "v197L_s16k_rate_pairlogs_64", "ilogs-gpu-v19.7-long-window-model", "none"),
+    ("v197L_s16k_rate_enwik8_64", "v197L_s16k_rate_enwik8_64", "ilogs-gpu-v19.7-long-window-model", "none"),
+    ("v197L_s32k_rate_pairlogs_64", "v197L_s32k_rate_pairlogs_64", "ilogs-gpu-v19.7-long-window-model", "none"),
+    ("v197L_s32k_rate_enwik8_64", "v197L_s32k_rate_enwik8_64", "ilogs-gpu-v19.7-long-window-model", "none"),
 ]
 
 rows = []
@@ -38,7 +53,8 @@ for run, arc, ver, gains in RUNS:
     dec = os.path.join(HERE, "results", "iv3", "maczip", run + "_b384.json")
     d = json.load(open(dec)) if os.path.exists(dec) else None
     rows.append(dict(
-        run=run, version=ver, set=arc.split("_", 2)[2], segment=r["segment"], gains=gains,
+        run=run, version=ver, version_key=ver, version_label=f"{ver} @{r['segment'] // 1024}K", set=arc.split("_", 2)[2],
+        segment=r["segment"], gains=gains,
         ratio_mac=r["ratio"], ratio_h100=h["ratio"], zip_identical=bool(r.get("zip_identical")),
         first_diff_offset=r.get("first_diff_offset"), archive_sha256=r["archive_sha256"], h100_archive_sha256=r.get("h100_archive_sha256"),
         model_load_s=r["model_load_s"], zip_s_mac=r["zip_s_mac"], zip_gpu_s_mac=r["zip_gpu_s"], tokens_per_s_mac=r["tokens_per_s"],
