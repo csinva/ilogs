@@ -2697,16 +2697,16 @@ using namespace metal;
 using namespace mpp::tensor_ops;
 // C[c, m, n] = sum_{k in chunk c} A[m, k] W[n, k] (int8 x int8 -> int32 on the GPU neural accelerators, exact), stored as fp32
 // (exact: |chunk sum| <= KC 127^2 < 2^24 for KC <= 1024): the engine's partial layout of the fp16 tile GEMMs.
-// A int8 [M, K] row-major, W int8 [N, K]; prm {M, N, K, KC}; grid (ceil(N / 32) * 128, ceil(M / 64), ceil(K / KC)), 128 threads
+// A int8 [M, K] row-major, W int8 [N, K]; prm {M, N, K, KC}; grid (ceil(N / MPPTN) * 128, ceil(M / 64), ceil(K / KC)), 128 threads
 kernel void mpp_i8(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device float* C [[buffer(2)]],
                    device const long* p [[buffer(3)]], uint3 tg [[threadgroup_position_in_grid]]) {
     const int M = (int)p[0], N = (int)p[1], K = (int)p[2], KC = (int)p[3];
-    const int m0 = tg.y * 64, n0 = tg.x * 32, c = tg.z, k0 = c * KC, kc = min(KC, K - k0);
+    const int m0 = tg.y * 64, n0 = tg.x * MPPTN, c = tg.z, k0 = c * KC, kc = min(KC, K - k0);
     tensor<device int8_t, dextents<int32_t, 2>, tensor_inline> tA((device int8_t*)A + (long)m0 * K + k0,
         dextents<int32_t, 2>(kc, min(64, M - m0)), array<int32_t, 2>{1, K});
     tensor<device int8_t, dextents<int32_t, 2>, tensor_inline> tW((device int8_t*)W + (long)n0 * K + k0,
-        dextents<int32_t, 2>(kc, min(32, N - n0)), array<int32_t, 2>{1, K});
-    constexpr auto d = matmul2d_descriptor(64, 32, static_cast<int>(dynamic_extent), false, true, false);
+        dextents<int32_t, 2>(kc, min(MPPTN, N - n0)), array<int32_t, 2>{1, K});
+    constexpr auto d = matmul2d_descriptor(64, MPPTN, static_cast<int>(dynamic_extent), false, true, false);
     matmul2d<d, execution_simdgroups<4>> op;
     auto cT = op.template get_destination_cooperative_tensor<decltype(tA), decltype(tW), int>();
     #pragma unroll
@@ -2730,7 +2730,7 @@ def mpp_lib():
     """The neural-accelerator GEMM library (Metal 4 MetalPerformancePrimitives), or None where it does not compile."""
     if not _MPP:
         try:
-            _MPP.append(torch.mps.compile_shader(MPP_SRC))
+            _MPP.append(torch.mps.compile_shader(MPP_SRC.replace("MPPTN", str(MPPTN))))
         except Exception as ex:                         # older macOS / Metal: the fp16 tile GEMMs
             print("IV_MPP8: MetalPerformancePrimitives unavailable, fp16 tiles:", str(ex).splitlines()[0][:200], flush=True)
             _MPP.append(None)
@@ -2824,6 +2824,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+MPPTN = int(os.environ.get("IV_MPPTN", "64"))         # MPP tile width (64 x MPPTN; t167 sweep: 64 x 64 about 9% faster than 64 x 32 at M = 490)
 MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as int8 x int8 -> int32 on the neural accelerators (exact)
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
@@ -2985,7 +2986,7 @@ class IV2Metal:
             ks = -(-K // KC)
             C = self._buf(key + ".C", (ks, B, N), torch.float32)
             self._mppk.mpp_i8(X.view(-1).view(torch.int8)[:B * K], self._w8(lin), C, prm((B, N, K, KC), self.dev),
-                              threads=[-(-N // 32) * 128, -(-B // 64), ks], group_size=[128, 1, 1])
+                              threads=[-(-N // MPPTN) * 128, -(-B // 64), ks], group_size=[128, 1, 1])
             return C, ks
         if A is None or not X.is_contiguous():
             A = self._buf(key + ".A", (B, K), torch.float16)
@@ -3127,7 +3128,7 @@ class IV2Metal:
             C = self._buf("hacc16p", (1, B, Np), torch.float32)
             if self._mpp8 and tw and B > GEMV_MAX and Xh.is_contiguous():
                 self._mppk.mpp_i8(Xh.view(-1).view(torch.int8)[:B * self.dm], pk["w8"], C, prm((B, Np, self.dm, 1024), self.dev),
-                                  threads=[-(-Np // 32) * 128, -(-B // 64), 1], group_size=[128, 1, 1])
+                                  threads=[-(-Np // MPPTN) * 128, -(-B // 64), 1], group_size=[128, 1, 1])
             elif B <= GEMV_MAX:
                 self.lib0.gemv8(A, pk["w8"], C, prm((B, Np, self.dm), self.dev), threads=Np // 16 * 128, group_size=128)
             else:
