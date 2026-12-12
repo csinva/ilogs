@@ -732,20 +732,22 @@ def _ihead8(X, W, MC, HR, HS, OUT, TMAX, M, N, K, BM: tl.constexpr, BN: tl.const
         vm = tl.load(VM + rn, mask=rn < N, other=0)
         y = tl.where(vm[None, :] != 0, y, -(1 << 30))
     ok = (rm[:, None] < M) & cv[None, :]
-    if FOLD:  # tile-octave CDF (cdf_tile; BN = 128, not GATHER): no logits store; per (row, tile) the reference r_t (TMAX) and
+    if FOLD:  # tile-octave CDF (cdf_tile; BN = 128, not GATHER): no logits store; per (row, tile) the reference r_t / 710 (TMAX) and
         # the tile's count sum against it (TS), and for the row whose target column TGT lies in this tile the counts below
         # it and at it (BEL, ATT); _tbnd turns these into (lo, hi)
-        yv = tl.where(cv[None, :], y, -(1 << 30))
-        rt = ((tl.max(yv, 1) + ((710 << 21) + 709)) // 710) * 710 - (710 << 21)
-        c = tl.load(TAB + tl.minimum(rt[:, None] - yv, NT - 1), mask=ok, other=0).to(tl.int64)
-        tj = tl.load(TGT + rm, mask=rm < M, other=-1).to(tl.int64) - pn * BN
+        y32 = tl.where(cv[None, :], y, -(1 << 30)).to(tl.int32)  # int32 from here (|y| <= 2^30); counts <= 2^24, sums split
+        q = (((tl.max(y32, 1)).to(tl.uint32) + 1073780569) // 710).to(tl.int32) - 1512366  # ceil(tile max / 710), 32-bit unsigned division
+        rt32 = (q * 710)[:, None]
+        c = tl.load(TAB + (rt32 - tl.maximum(y32, rt32 - (NT - 1))), mask=ok, other=0)
+        tj = (tl.load(TGT + rm, mask=rm < M, other=-1).to(tl.int64) - pn * BN).to(tl.int32)
         jj = tl.arange(0, BN)[None, :]
         hit = (rm < M) & (tj >= 0) & (tj < BN)
         nt_ = tl.num_programs(1)
-        tl.store(TMAX + rm * nt_ + pn, rt.to(tl.int32), mask=rm < M)
-        tl.store(TS + rm * nt_ + pn, tl.sum(c, 1), mask=rm < M)
-        tl.store(BEL + rm, tl.sum(tl.where(jj < tj[:, None], c, 0), 1), mask=hit)
-        tl.store(ATT + rm, tl.sum(tl.where(jj == tj[:, None], c, 0), 1), mask=hit)
+        cb = tl.where(jj < tj[:, None], c, 0)
+        tl.store(TMAX + rm * nt_ + pn, q, mask=rm < M)
+        tl.store(TS + rm * nt_ + pn, (tl.sum(c >> 8, 1).to(tl.int64) << 8) + tl.sum(c & 255, 1).to(tl.int64), mask=rm < M)
+        tl.store(BEL + rm, (tl.sum(cb >> 8, 1).to(tl.int64) << 8) + tl.sum(cb & 255, 1).to(tl.int64), mask=hit)
+        tl.store(ATT + rm, tl.sum(tl.where(jj == tj[:, None], c, 0), 1).to(tl.int64), mask=hit)
         return
     if U16:  # ILOGS_LG16 (gate_fused): OUT uint16 = min(tile max - logit, CAP) in int64, CAP = NT - 1 <= 65535; with TMAX the CDF
         # index min(row max - logit, CAP) = min((row max - tile max) + OUT, CAP) exactly (both terms >= 0)
@@ -767,8 +769,8 @@ def _tbnd(TR, TS, BEL, ATT, TGT, LO, HI, NTL, Bq, BN: tl.constexpr, BLOCK: tl.co
     r = tl.program_id(0).to(tl.int64)
     i = tl.arange(0, BLOCK)
     m = i < NTL
-    rt = tl.load(TR + r * NTL + i, mask=m, other=-(1 << 30)).to(tl.int64)
-    g = tl.minimum((tl.max(rt, 0) - rt) // 710, 32)
+    q = tl.load(TR + r * NTL + i, mask=m, other=-(1 << 30))  # the tiles' references in units of 710 steps
+    g = tl.minimum(tl.max(q, 0) - q, 32).to(tl.int64)
     s = tl.where(m, tl.load(TS + r * NTL + i, mask=m, other=0) >> g, 0)
     C = tl.sum(s, 0)
     t = tl.load(TGT + r).to(tl.int64)

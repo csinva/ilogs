@@ -154,9 +154,9 @@ def _counts(l, mx, ok, TAB, NT, FMT: tl.constexpr, BLK: tl.constexpr):
     NTI: tl.constexpr = BLK // 128
     l2 = tl.reshape(tl.where(ok, l, -(1 << 30)).to(tl.int64), [NTI, 128])
     ok2 = tl.reshape(ok, [NTI, 128])
-    rt = ((tl.max(l2, 1) + ((710 << 21) + 709)) // 710) * 710 - (710 << 21)
-    R = ((mx.to(tl.int64) + ((710 << 21) + 709)) // 710) * 710 - (710 << 21)
-    g = tl.minimum((R - rt) // 710, 32)
+    q = (((tl.max(l2, 1)).to(tl.uint32) + 1073780569) // 710).to(tl.int32) - 1512366  # ceil(tile max / 710) by a 32-bit unsigned division (1073780569 = 710 * 1512366 + 709)
+    g = tl.minimum(((((mx).to(tl.uint32) + 1073780569) // 710).to(tl.int32) - 1512366) - q, 32).to(tl.int64)
+    rt = q.to(tl.int64) * 710
     c = tl.load(TAB + tl.minimum(rt[:, None] - l2, NT - 1), mask=ok2, other=0).to(tl.int64)
     pre = tl.cumsum(c, 1)
     return tl.reshape((pre >> g[:, None]) - ((pre - c) >> g[:, None]), [BLK])
@@ -169,6 +169,18 @@ def _iblk(LG, MX, TAB, PB, V, NT, sl, nb, BLK: tl.constexpr, FMT: tl.constexpr =
     j = b * BLK + tl.arange(0, BLK)
     l = tl.load(LG + r * sl + j, mask=j < V, other=0)
     mx = tl.load(MX + r)
+    if FMT == 1:  # the block's total under cdf_tile: per tile, sum of the counts against r_t, shifted once (no in-tile prefix);
+        # int32 counts (<= 2^24), their sum split so that both halves stay below 2^31
+        NTI: tl.constexpr = BLK // 128
+        ok2 = tl.reshape(j < V, [NTI, 128])
+        l2 = tl.reshape(tl.where(j < V, l, -(1 << 30)), [NTI, 128])
+        q = (((tl.max(l2, 1)).to(tl.uint32) + 1073780569) // 710).to(tl.int32) - 1512366
+        g = tl.minimum(((((mx).to(tl.uint32) + 1073780569) // 710).to(tl.int32) - 1512366) - q, 32).to(tl.int64)
+        rt32 = (q * 710)[:, None]
+        c2 = tl.load(TAB + (rt32 - tl.maximum(l2, rt32 - (NT - 1))), mask=ok2, other=0)
+        S = (tl.sum(c2 >> 8, 1).to(tl.int64) << 8) + tl.sum(c2 & 255, 1).to(tl.int64)
+        tl.store(PB + r * nb + b, tl.sum(S >> g, 0))
+        return
     c = _counts(l, mx, j < V, TAB, NT, FMT, BLK)
     tl.store(PB + r * nb + b, tl.sum(c, 0))
 
