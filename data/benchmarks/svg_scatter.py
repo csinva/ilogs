@@ -78,7 +78,7 @@ def _time_grid(lo, hi, gap=0.1):
     return out
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
@@ -98,7 +98,10 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - (v - ylo) / (yhi - ylo)) * (H - Tp - B)  # noqa: E731
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
-         f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>']
+         ('' if bold_first else f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>')]
+    xlabel, ylabel = xlabel[:1].upper() + xlabel[1:], ylabel[:1].upper() + ylabel[1:]  # axis labels: first word capitalized
+    w0, _, rest = xlabel.partition(" ")
+    xl = f'<tspan font-weight="700" fill="var(--text-1)">{E(w0)}</tspan> {E(rest)}' if bold_first else E(xlabel)  # bold_first: no title, bold first word
     grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
     kept = []  # drop gridlines closer than 40 px to the last one kept, so tick labels never overlap
     for v_, lab in grid:
@@ -113,7 +116,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         o.append(f'<line x1="{L}" y1="{Y(v):.1f}" x2="{W - R}" y2="{Y(v):.1f}" stroke="var(--track)"/>'
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v:g}x</text>')
         v += ystep
-    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">{E(xlabel)}</text>'
+    o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">{xl}</text>'
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
              f'{E(ylabel)}</text>')
     xy = [(X(p["x"]), Y(p["y"])) for p in pts]

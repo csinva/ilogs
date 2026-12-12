@@ -72,7 +72,7 @@ def panel(pts, key, title, W=470, H=290):
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" fill="var(--text-3)">{v}x</text>')
     o.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle" fill="var(--text-2)">{key.capitalize()} time per GB (estimated)</text>'
              f'<text x="12" y="{(Tp + H - B) / 2}" text-anchor="middle" fill="var(--text-2)" transform="rotate(-90 12 {(Tp + H - B) / 2})">'
-             'compression ratio (higher is better)</text>')
+             'Compression ratio (higher is better)</text>')
     # label placement: dots, placed labels and their leader lines are obstacles; try positions around the dot, nearest first
     xy = {p["m"]: (X(p[key]), Y(p["ratio"])) for p in pts}
     dots = {m: (x - 7, y - 7, x + 7, y + 7) for m, (x, y) in xy.items()}

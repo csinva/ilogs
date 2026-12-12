@@ -552,7 +552,7 @@ def figure(S, gpu_only=False):
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
                       notes=() if gpu_only else ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
-                                                {"id": "neural", "text": "Neural-network baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k]) for k in ("zip", "unzip")]
+                                                {"id": "neural", "text": "Neural-network baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
     if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
         p10 = []
         for (kind, label), d in MB10.items():
