@@ -195,8 +195,9 @@ GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep t
 
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
-                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None):
-    """pairs (ilogs/pairs.py; header flag 64): token-pair packing of the residual, dict(dict="archive" | "model" | path of a
+                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None):
+    """copy_dp_on: zip-time copy hints (ilogs/copy_dp.py, gated); None = env ILOGS_COPY_DP (default off), True/False = the version's choice.
+    pairs (ilogs/pairs.py; header flag 64): token-pair packing of the residual, dict(dict="archive" | "model" | path of a
     shared pairs.npy, n=4096, seg="tokens" | "events", rule="file" | "a" | "mean"); needs the packed vocabulary (vpack).
     fields (ilogs/gb_fields.py; header flag 128): kinds of typed fields ("ts", "hex") moved from the hoisted texts into side
     streams before tokenization."""
@@ -305,7 +306,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         coder.marker, coder._mk = marker, mk
         coder._cuts = ecuts if pr is not None else None  # pairs, seg "tokens": the segments of today's token cuts
         dp = None
-        if copy_dp.ON and mk is not None and coder._cuts is None and not coder.n3 and not (pr is not None and (
+        if (copy_dp.ON if copy_dp_on is None else copy_dp_on) and mk is not None and coder._cuts is None and not coder.n3 and not (pr is not None and (
                 float(os.environ.get("ILOGS_PAIRS_MIN_PER_M") or pairs.get("min_per_m", 0) or 0) > 0)):
             dp = copy_dp.run(coder, G, offs, keep, copies, res, mk, pr, prec, present, flags, st, cb)  # zip-time copy hints
             coder._hflags = None
