@@ -62,6 +62,7 @@ from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 DOWN_F64 = _os.environ.get("ILOGS_DOWN_F64", "0") == "1"
 # ILOGS_NORM32=1 (off): _norm8s N32, the static norm sites in int32 where the values provably fit (needs p["n32"]); same integers
 NORM32 = _os.environ.get("ILOGS_NORM32", "1") == "1"  # default on since v19.6 (same integers)
+ZIP_HSPLIT = int(_os.environ.get("ILOGS_IATT_ZIP_HSPLIT", "0"))  # zip, head_windows layers: one attention launch per window (same integers)
 QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
@@ -971,13 +972,14 @@ class IntV3Fast(IntV3):
             if hg is not None:  # head_windows, mixed: zip one launch (window per head), unzip one launch per window
                 assert km is None and self.q8
                 kw = dict(nsink=ns, ring=self.ring[i], poly=POLY, recomp=rec, qe=qe, scratch=scr, bskip=rec and BSKIP, oreq=orq)
-                if rec:
+                if rec and not ZIP_HSPLIT:
                     o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, hw=self.hwt[i], **kw,
                               **(dict(warps=ZWARPS, stages=2) if ZWARPS else {}))
-                else:
+                else:  # ILOGS_IATT_ZIP_HSPLIT (zip): one launch per window too, so short heads can take the one-pass kernel (LOC_ZIP_QS)
                     o = orq[0] if orq is not None else torch.zeros(M, H * HD, dtype=torch.int32, device=dev)
                     for w_, heads in hg:
-                        iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=w_, heads=heads, out=o, **kw)
+                        iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=w_, heads=heads, out=o, **kw,
+                              **(dict(warps=ZWARPS, stages=2) if rec and ZWARPS else {}))
             elif SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
                 orq = None
                 o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
