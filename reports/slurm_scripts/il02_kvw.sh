@@ -22,7 +22,16 @@ short() { .venv/bin/python -c "import sys; k={int(x) for x in sys.argv[1].split(
 # kvw2 defaults (ARM=A2 / B2): v28q as the packed teacher, 5,000 steps, seed 43; A / B / C as before (v15c teacher, 2,500 steps, seed 42)
 TCH=$R/v15c_heal/merged SD=42 ST=2500 TM=01:30:00
 case $ARM in A2|B2) TCH=$R/v28q_heal/merged SD=43 ST=5000 TM=02:45:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw2_${ARM%2}} JOB=${JOB:-il02-kvw2-${ARM%2}} ;;
-    A16|B16) TCH=$R/v28q_heal/merged SD=44 ST=2500 TM=01:30:00; export TEACHER_PACKED=1 NAME=${NAME:-kvw16_${ARM%16}} JOB=${JOB:-il02-kvw16-${ARM%16}} ;; esac
+    A16|B16) TCH=${TEACHER16:-$R/v28q_heal/merged} SD=${SEED16:-44} ST=2500 TM=01:30:00; export TEACHER_PACKED=${TEACHER_PACKED16:-1} NAME=${NAME:-kvw16_${ARM%16}} JOB=${JOB:-il02-kvw16-${ARM%16}} ;; esac
+# kvw16b (2026-12-12, ilogs-main): 5K more 16K steps from kvw16_B with the long-context token teacher v18wc_long on the unpacked rows (pair_kd), seed 45:
+#   ARM=B16 FROM16=$R/kvw16_B/merged TEACHER16=$R/v18wc_long/merged TEACHER_PACKED16=0 SEED16=45 STEPS=4500 TIME=02:00:00 NAME=kvw16b_B JOB=il02-kvw16b-B SEGS="8192 16384"
+# il02-scan (2026-12-12, report 01c Sec. 4): ARM=S1 / S2 heal v19 (kvw16_B/merged) with qwen3.ScanAttn in place of 1 / 2 local layers' softmax
+# attention (START = scan_probe.py init's start dir $R/scan_<ARM>_start, config ilogs_scan_layers); ARM=N16 = the native control (v19, no swap).
+# Teacher v19 packed, KD 0.5, seed 46, 2,500 steps, B's windows and the 16K knobs below; post eval at 8K and 16K events:
+#   ARM=S1 CACHE_ONLY=1 bash reports/slurm_scripts/il02_kvw.sh   (seed-46 cache, once)
+#   ARM=S1 nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-scan-S1-driver.out 2>&1 &
+case $ARM in S1|S2|N16) V19=$R/kvw16_B/merged; TCH=$V19 SD=46 ST=2500 TM=01:00:00
+    export TEACHER_PACKED=1 NAME=${NAME:-scan16_${ARM%16}} JOB=${JOB:-il02-scan-$ARM} SEGS=${SEGS:-8192 16384} ;; esac
 export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \
        CUTS=logu:5120:5120 SEED=$SD PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg PAIR_INIT=untied PAIR_LR_MULT=3 \
        PAIR_SEG_EVENTS=4096 SAVE_EVERY=250 LR=3e-5 WARMUP=100 START=$R/v28q_heal/merged PAIR_INIT_FROM=$R/v28q_heal/merged \
@@ -31,10 +40,12 @@ export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=
 # PAIR_SEG_EVENTS 16,384, splice context 16,384, rows of 24,704 tokens x 2 per micro-batch (49,408 tokens, as 3 x 16,512), seed 44, packed v28q teacher
 case $ARM in A16|B16) F16=${FROM16:-$R/kvw2_${ARM%16}/merged}
     export START=$F16 PAIR_INIT_FROM=$F16 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
+case $ARM in S1|S2|N16) F16=$V19; [ $ARM = N16 ] || F16=$R/scan_${ARM}_start
+    export START=$F16 PAIR_INIT_FROM=$V19 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
 case ${ARM%%[0-9]*} in
     C) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:64;1,5,12:128;3:512;10:1024' ;;
     A) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):117;10:$(short $KEEP10):181" ;;
-    B) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
+    B|S|N) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
     *) echo "unknown ARM $ARM"; exit 1 ;;
 esac
 export NAME=${NAME:-kvw_$ARM} JOB=${JOB:-il02-kvw-$ARM} POST=${POST-reports/slurm_scripts/il02_kvw_eval.sbatch}

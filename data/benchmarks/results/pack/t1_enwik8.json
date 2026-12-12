@@ -99,5 +99,17 @@
   "last_call_rows": 15772,
   "call_fill_pct": 99.968
  },
- "seconds": 4.3
+ "zip_ring": {
+  "grouped": {
+   "calls": 128,
+   "fill_pct": 90.6,
+   "calls_lt_8k": 0
+  },
+  "sorted": {
+   "calls": 128,
+   "fill_pct": 90.6,
+   "calls_lt_8k": 0
+  }
+ },
+ "seconds": 4.4
 }

@@ -170,6 +170,8 @@ class EngineCoder(vc.VllmCoder):
         # ring_rows (None: 256 when any layer is windowed): windowed layers keep a ring of W + ring_rows - 1 positions; zip
         # then writes at most ring_rows positions of a slot per call (_zip_bounds); same bytes as a full cache
         self.ring_rows = (256 if any(win) else 0) if ring_rows is None else int(ring_rows)
+        if os.environ.get("ILOGS_RING_ROWS") and any(win):  # probe: smaller rings (zip then advances this many positions per call); same bytes
+            self.ring_rows = int(os.environ["ILOGS_RING_ROWS"])
         lens = [BN_ATT + r if r else self.max_len for r in ring_sizes(win, self.ring_rows, self.max_len)]
         hd = cfg["num_key_value_heads"] * cfg["head_dim"]
         per_pos = hd * (1 + 0.5 + 2 / 32) if kv == "fp8v4" else 2 * hd * torch.empty(0, dtype=kvd).element_size()
