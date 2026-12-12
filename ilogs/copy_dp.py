@@ -21,8 +21,8 @@ Knobs (zip only; the decoder needs none): ILOGS_COPY_DP_FRAC (0.25: pass-2 event
 predicted speculative round, 01c Table 11's speed price), ILOGS_COPY_DP_OPEN (28: splice price in bits), ILOGS_COPY_DP_CB (3.8:
 header bytes charged per new copy), ILOGS_COPY_DP_SPEED (0: bytes credited per removed event when keeping a segment),
 ILOGS_COPY_DP_MIN (16: least estimated gain in bits for a segment to be selected), ILOGS_COPY_DP_DENS (0: least estimated
-gain in bits per event of a selected segment), ILOGS_COPY_DP_CHUNK (0.04) / _RATE (4): pass 2 scores the selection in chunks
-of 4% of the events, best estimated gain per event first, and stops after a chunk whose kept segments saved fewer than 4 bytes
+gain in bits per event of a selected segment), ILOGS_COPY_DP_CHUNK (0.04) / _RATE (15): pass 2 scores the selection in chunks
+of 4% of the events, best estimated gain per event first, and stops after a chunk whose kept segments saved fewer than 15 bytes
 per 1000 scored events (prose and syslog stop early; FRAC stays the cap).
 """
 import json
@@ -45,7 +45,7 @@ SPEED = float(os.environ.get("ILOGS_COPY_DP_SPEED", 0.0))
 MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
 DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
-RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 4.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events  # least estimated gain in bits per event of a selected segment
+RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events  # least estimated gain in bits per event of a selected segment
 BINS = (0.0, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # density bins of the dp_hist stat
 
 # ------------------------------------------------------------------ the DP (01c passdp_parse.plan, plus each copy's cost)
