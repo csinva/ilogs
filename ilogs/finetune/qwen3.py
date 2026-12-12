@@ -386,6 +386,45 @@ class ScanAttn(nn.Module):
         return out.to(v.dtype)
 
 
+class KVPrefix(nn.Module):
+    """Learned constant KV prefix of one layer (2026-12-12, il02-sink; config ilogs_kv_prefix {"n": n}): per KV head, n learned
+    key and value vectors that every query of every unit sees as extra always-visible keys, in addition to the unit's
+    kernels.SINKS positional sinks. Position: the keys are used as they are, with no rotation, i.e. as keys at RoPE position 0
+    (RoPE(k, 0) = k), so a query at in-unit position p scores them at relative distance p, like the [EOS] sink at p = 0. The
+    key lives where the layer's cached keys live (after k_norm and RoPE, before QAT's / c), the value where v lives. Under QAT
+    k=c8 the prefix keys / c share the layer's int8 K grid (one power-of-two step over the batch's keys and the prefix) and under
+    v=s8 the prefix values share the per-channel V grid, as an int file would store them next to the cache. Parameters are
+    stored divided by GAIN (forward multiplies by it), so AdamW at the trunk's lr moves them GAIN times faster.
+    merge_and_save writes the effective values (fp32) to ilogs_kv_prefix.safetensors."""
+    GAIN = 100.0
+
+    def __init__(self, n, nkv, hd):
+        super().__init__()
+        self.n = int(n)
+        self.k = nn.Parameter(torch.zeros(self.n, nkv, hd))
+        self.v = nn.Parameter(torch.zeros(self.n, nkv, hd))
+
+    def spec(self):
+        return dict(n=self.n, gain=self.GAIN, position=0)
+
+    def values(self):
+        """(k, v) [n, nkv, hd] fp32, the effective values."""
+        return self.k * self.GAIN, self.v * self.GAIN
+
+
+def prefix_merge(q, a, lse, kp, vp, scale):
+    """Window attention a [N, Hq, D] with its log-sum-exp lse [Hq, N] (fp32) merged with a softmax over the prefix keys kp / vp
+    [n, Hkv, D] (query head i uses KV head i // G): the exact softmax over the union of the two key sets."""
+    g = q.shape[1] // kp.shape[1]
+    kq, vq = kp.float().repeat_interleave(g, 1), vp.float().repeat_interleave(g, 1)  # [n, Hq, D]
+    s = torch.einsum("thd,nhd->thn", q.float(), kq) * scale  # [N, Hq, n]
+    lp = torch.logsumexp(s, -1)
+    op = torch.einsum("thn,nhd->thd", torch.softmax(s, -1), vq)
+    lm = lse.t()
+    lt = torch.logaddexp(lm, lp)
+    return (a.float() * torch.exp(lm - lt)[..., None] + op * torch.exp(lp - lt)[..., None]).to(a.dtype)
+
+
 class Layer(nn.Module):
     def __init__(self, c, r, alpha, attn, nkv=None, ff=None):
         """nkv: this layer's KV heads (config "ilogs_kv_heads"[layer]; default num_key_value_heads). nh / nkv query heads share one.
@@ -404,6 +443,7 @@ class Layer(nn.Module):
         self.head_win = None  # {kv_head: window} of a windowed layer whose KV heads differ (set_head_windows); None = one window
         self.stride_heads = None  # (stride, lag, [kv heads]): those heads' attention output computed every stride-th position (set_stride_heads)
         self.scan = None  # ScanAttn replacing this windowed layer's softmax attention (set_scan_layers; config ilogs_scan_layers)
+        self.kv_prefix = None  # KVPrefix: learned always-visible prefix keys / values (set_kv_prefix; config ilogs_kv_prefix)
         self.capture = None  # dict: forward stores (q, k pre-norm, v post-QAT, attention output) in it (scan_probe.py init fit)
         self.qkv = LoRALinear(d, [nh * hd, nkv * hd, nkv * hd], r, alpha)
         self.o = LoRALinear(nh * hd, [d], r, alpha)
@@ -430,16 +470,30 @@ class Layer(nn.Module):
         kraw = k.view(B, T, self.nkv, self.hd)
         k = rope(self.k_norm(kraw), cos, sin)
         v = v.view(B, T, self.nkv, self.hd)
+        if self.kv_prefix is not None:  # learned prefix (KVPrefix): fp32 values, quantized with the layer's K / V below
+            assert kv_in is None and not kv_out and self.scan is None and not self.stride_heads, "kv prefix: plain layers only"
+            assert not (QAT and self.qkv.qat and QAT.get("k") == "fp8"), "kv prefix with k=fp8 QAT is not supported"
+            kp, vp = self.kv_prefix.values()
         if QAT and self.qkv.qat:
             if QAT.get("k") == "fp8":  # the engine's cache value in the forward pass, the gradient of the unquantized key
                 k = engine_k(kraw, self.k_norm.weight, *rope32, self.k_norm.eps).to(k.dtype) + (k - k.detach())
             elif QAT.get("k") == "c8":  # K / c and q * c: the same scores, K on one int8 grid per layer
                 c = pair_gain(self.k_norm.weight)
-                k = k4_grid(k.float() / c).to(k.dtype) if self.glob and QAT.get("g") == "k4" else int_grid((k.float() / c).to(k.dtype))
+                if self.kv_prefix is not None:  # prefix keys / c on the same grid (one step over the batch's keys and the prefix)
+                    assert not (self.glob and QAT.get("g") == "k4"), "kv prefix with K4 keys is not supported"
+                    kc = int_grid(torch.cat([(k.float() / c).to(k.dtype).reshape(B * T, self.nkv, self.hd), (kp / c).to(k.dtype)]))
+                    k, kp = kc[:B * T].view(B, T, self.nkv, self.hd), kc[B * T:]
+                else:
+                    k = k4_grid(k.float() / c).to(k.dtype) if self.glob and QAT.get("g") == "k4" else int_grid((k.float() / c).to(k.dtype))
                 q = (q.float() * (c if kv_in is None else kv_in[2])).to(q.dtype)
                 q = int_grid(q, dims=None if QAT["q"] == "c8" else (-1,)) if "q" in QAT else q
-            if "v" in QAT:
+            if "v" in QAT and self.kv_prefix is not None and QAT["v"] == "s8":  # prefix values on the per-channel V grid
+                vc = int_grid(torch.cat([v.reshape(1, B * T, self.nkv, self.hd), vp.to(v.dtype)[None]], 1), dims=(0, 1))[0]
+                v, vp = vc[:B * T].view(B, T, self.nkv, self.hd), vc[B * T:]
+            elif "v" in QAT:
                 v = int_grid(v, dims=(0, 1)) if QAT["v"] == "s8" else fake_quant(v, QAT["v"])
+                if self.kv_prefix is not None:
+                    vp = fake_quant(vp.to(v.dtype), QAT["v"])
         kv = (k, v, c)
         if kv_in is not None:  # the source layer's cache replaces this layer's keys and values
             k, v = kv_in[0], kv_in[1]
@@ -462,7 +516,17 @@ class Layer(nn.Module):
             from .kernels import WINDOW, fa4_varlen, fa4_window
             cu, maxlen = mask[:2]
             wk = dict(window=self.win) if self.window and self.win else {}  # per-layer window (set_layer_windows)
-            if self.window and self.head_win:  # per-KV-head windows (set_head_windows)
+            if self.kv_prefix is not None:  # window attention with its lse, merged with the prefix softmax (prefix_merge)
+                from .kernels import fa4_window_lse
+                qf = q.reshape(B * T, self.nh, self.hd)
+                if self.window and self.head_win:
+                    a, lse = head_window_attn(qf, k.reshape(B * T, nkv, self.hd), v.reshape(B * T, nkv, self.hd),
+                                              cu, maxlen, self.hd ** -0.5, self.win or WINDOW, self.head_win, with_lse=True)
+                else:
+                    a, lse = fa4_window_lse(qf, k.reshape(B * T, nkv, self.hd), v.reshape(B * T, nkv, self.hd), cu, maxlen,
+                                            self.hd ** -0.5, (self.win or WINDOW) if self.window else 1 << 20)
+                a = prefix_merge(qf, a, lse, kp.to(q.dtype), vp.to(q.dtype), self.hd ** -0.5).view(B, T, self.nh, self.hd)
+            elif self.window and self.head_win:  # per-KV-head windows (set_head_windows)
                 a = head_window_attn(q.reshape(B * T, self.nh, self.hd), k.reshape(B * T, nkv, self.hd), v.reshape(B * T, nkv, self.hd),
                                      cu, maxlen, self.hd ** -0.5, self.win or WINDOW, self.head_win).view(B, T, self.nh, self.hd)
             else:
@@ -691,6 +755,15 @@ def load(model_dir, r=64, alpha=64, device="cuda", attn="flex", keep=None):
                         k_ = f"model.layers.{i}.self_attn.scan.{n_}"
                         if k_ in sd:
                             prm.copy_(sd[k_].to(prm.dtype))
+    if config.get("ilogs_kv_prefix"):  # learned KV prefix (set_kv_prefix); effective values from ilogs_kv_prefix.safetensors
+        assert len(keep) == len(orig), "keep= (layer drop) with a kv prefix is not supported"
+        set_kv_prefix(m, int(config["ilogs_kv_prefix"]["n"]))
+        with torch.no_grad():
+            for i, layer in enumerate(m.layers):
+                for n_ in ("k", "v"):
+                    k_ = f"model.layers.{i}.self_attn.kv_prefix.{n_}"
+                    if k_ in sd:
+                        getattr(layer.kv_prefix, n_).copy_(sd[k_].float() / KVPrefix.GAIN)
     if npair:  # pairs: output rows from the head, input rows from ilogs.pair_in.weight (absent: tied)
         pc = config["ilogs_pairs"]
         out_rows = sd["model.embed_tokens.weight"][m.embed.shape[0]:]
@@ -785,6 +858,18 @@ def set_scan_layers(m, spec):
         m.config["ilogs_scan_layers"] = {str(i): layer.scan.spec() for i, layer in enumerate(m.layers) if layer.scan is not None}
 
 
+def set_kv_prefix(m, n):
+    """Learned constant KV prefix (il02-sink, KVPrefix) of n entries on every fa4 layer; config "ilogs_kv_prefix" {"n", "gain",
+    "position": 0}. Parameters start at zero (kv_prefix_init.py sets them); merge_and_save stores the effective values (fp32) in
+    ilogs_kv_prefix.safetensors. n = 0: no change."""
+    if not n:
+        return
+    for layer in m.layers:
+        assert m.attn == "fa4", "kv prefix needs --attn fa4"
+        layer.kv_prefix = KVPrefix(n, layer.nkv, layer.hd).to(layer.qkv.weight.device)
+    m.config["ilogs_kv_prefix"] = m.layers[0].kv_prefix.spec()
+
+
 def scan_mask(doc, pos, windows):
     """mask[3] of a model with scan layers: ({W: flex block mask of the windowed rule (window_visible: the last W positions of the
     unit, query included, plus its first SINKS), over the flattened row}, flat in-unit positions [N] (int64))."""
@@ -845,24 +930,32 @@ def stride_heads_attn(a, cu, nkv, stride, lag, heads):
     return torch.where(hm[None, :, None], a.index_select(0, stride_src(cu, a.shape[0], stride, lag)), a)
 
 
-def head_window_attn(q, k, v, cu, max_len, scale, window, head_win):
+def head_window_attn(q, k, v, cu, max_len, scale, window, head_win, with_lse=False):
     """fa4_window with a window per KV head: q [N, Hq, D], k / v [N, Hkv, D]; head_win {kv_head: window} (others: window).
     Runs one fa4_window per distinct window on the gathered heads (query head i uses KV head i // G) and puts the outputs
-    back in head order. Same rule as window_visible per head; differentiable."""
-    from .kernels import fa4_window
+    back in head order. Same rule as window_visible per head; differentiable. with_lse: also the log-sum-exp [Hq, N] (fp32,
+    differentiable; kernels.fa4_window_lse), for the learned KV prefix."""
+    from .kernels import fa4_window, fa4_window_lse
     hq, hk = q.shape[1], k.shape[1]
     g = hq // hk
     groups = {}
     for h in range(hk):
         groups.setdefault(int(head_win.get(h, window)), []).append(h)
-    outs, order = [], []
+    outs, order, lses = [], [], []
     for w, hs in groups.items():
         kv = torch.tensor(hs, device=q.device)
         qi = (kv[:, None] * g + torch.arange(g, device=q.device)).flatten()
+        if with_lse:
+            o_, l_ = fa4_window_lse(q.index_select(1, qi).contiguous(), k.index_select(1, kv).contiguous(),
+                                    v.index_select(1, kv).contiguous(), cu, max_len, scale, w)
+            outs.append(o_); lses.append(l_); order.append(qi)
+            continue
         outs.append(fa4_window(q.index_select(1, qi).contiguous(), k.index_select(1, kv).contiguous(),
                                v.index_select(1, kv).contiguous(), cu, max_len, scale, w))
         order.append(qi)
     inv = torch.argsort(torch.cat(order))
+    if with_lse:
+        return torch.cat(outs, 1).index_select(1, inv), torch.cat(lses, 0).index_select(0, inv)
     return torch.cat(outs, 1).index_select(1, inv)
 
 
@@ -959,6 +1052,10 @@ def merge_and_save(m, src_dir, out_dir):
     if any(layer.scan is not None for layer in m.layers):  # ScanAttn parameters, fp32 (kept out of the bf16 cast above)
         save_file({f"model.layers.{i}.self_attn.scan.{n_}": p_.detach().float().contiguous().cpu() for i, layer in enumerate(m.layers)
                    if layer.scan is not None for n_, p_ in layer.scan.named_parameters()}, str(out / "ilogs_scan.safetensors"), metadata={"format": "pt"})
+    if any(layer.kv_prefix is not None for layer in m.layers):  # learned KV prefix, effective values (k, v) fp32
+        save_file({f"model.layers.{i}.self_attn.kv_prefix.{n_}": t.detach().float().contiguous().cpu() for i, layer in enumerate(m.layers)
+                   if layer.kv_prefix is not None for n_, t in zip("kv", layer.kv_prefix.values())},
+                  str(out / "ilogs_kv_prefix.safetensors"), metadata={"format": "pt"})
     for f in os.listdir(src_dir):
         if not f.endswith((".safetensors", ".sha256")) and os.path.isfile(os.path.join(src_dir, f)):
             shutil.copy(os.path.join(src_dir, f), out / f)
@@ -1013,6 +1110,10 @@ def merge_and_save(m, src_dir, out_dir):
         cfg["ilogs_scan_layers"] = {str(i): layer.scan.spec() for i, layer in enumerate(m.layers) if layer.scan is not None}
     else:
         cfg.pop("ilogs_scan_layers", None)
+    if any(layer.kv_prefix is not None for layer in m.layers):
+        cfg["ilogs_kv_prefix"] = m.layers[0].kv_prefix.spec()
+    else:
+        cfg.pop("ilogs_kv_prefix", None)
     if getattr(m, "kv_share", None):
         cfg["ilogs_kv_share"] = {str(r): s_ for r, s_ in sorted(m.kv_share.items())}
     else:
@@ -1137,11 +1238,12 @@ def fused_ce(h, W, y, chunk=4096):
 
 # ------------------------------------------------------------------ fused chunked distillation loss (pruned-model healing)
 @torch.compile(dynamic=False)
-def _kd_chunk(h, ht, W, Wt, y, alpha, want_w=False):
+def _kd_chunk(h, ht, W, Wt, y, alpha, want_w=False, wt=None):
     """Student h [n, d], teacher ht [n, d_t] bf16, tied W [V, d] (student), Wt [V, d_t] (teacher head: W itself unless the
     teacher is wider, width_project.py), labels y. Soft target q = (1 - alpha) onehot(y) + alpha softmax(teacher).
     Returns (sum of -q log p_student over valid, sum of the hard-label NLL, dL/dh [n, d] bf16, dL/dW [V, d] fp32 or None
-    (want_w: a trained tied head, train.py --train-embed)). dL/dlogits = p - q."""
+    (want_w: a trained tied head, train.py --train-embed)). dL/dlogits = p - q. wt: per-token loss weights [n] (None: 1; the NLL
+    stays unweighted)."""
     logits = (h @ W.t()).float()
     lse = torch.logsumexp(logits, dim=-1)
     lp = logits - lse[:, None]
@@ -1150,8 +1252,10 @@ def _kd_chunk(h, ht, W, Wt, y, alpha, want_w=False):
     yc = y.clamp(min=0)
     oh = F.one_hot(yc, logits.shape[1]).to(lp.dtype)
     q = (1 - alpha) * oh + alpha * pt
-    loss = (-(q * lp).sum(-1) * valid).sum()
     nll = (-lp.gather(1, yc[:, None]).squeeze(1) * valid).sum()
+    if wt is not None:  # per-token weights (train.py --cold-weights)
+        valid = valid * wt.float()
+    loss = (-(q * lp).sum(-1) * valid).sum()
     g = (torch.exp(lp) - q) * valid[:, None]
     gb = g.to(h.dtype)
     return loss, nll, gb @ W, (gb.t() @ h).float() if want_w else None
@@ -1159,13 +1263,14 @@ def _kd_chunk(h, ht, W, Wt, y, alpha, want_w=False):
 
 class FusedKD(torch.autograd.Function):
     @staticmethod
-    def forward(ctx, h, ht, W, y, alpha, chunk, Wt=None):
+    def forward(ctx, h, ht, W, y, alpha, chunk, Wt=None, wt=None):
         loss = torch.zeros((), device=h.device, dtype=torch.float32); nll = torch.zeros_like(loss)
         grad = torch.empty_like(h)
         want_w = ctx.needs_input_grad[2]
         gW = torch.zeros(W.shape, dtype=torch.float32, device=W.device) if want_w else None
         for s in range(0, h.shape[0], chunk):
-            l, n, g, gw = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, W if Wt is None else Wt, y[s:s + chunk], alpha, want_w)
+            l, n, g, gw = _kd_chunk(h[s:s + chunk], ht[s:s + chunk], W, W if Wt is None else Wt, y[s:s + chunk], alpha, want_w,
+                                    None if wt is None else wt[s:s + chunk])
             loss += l; nll += n
             grad[s:s + chunk] = g
             if want_w:
@@ -1177,11 +1282,14 @@ class FusedKD(torch.autograd.Function):
     @staticmethod
     def backward(ctx, go, gn):
         grad, *gW = ctx.saved_tensors
-        return grad * go.to(grad.dtype), None, gW[0] * go.to(gW[0].dtype) if gW else None, None, None, None, None
+        return grad * go.to(grad.dtype), None, gW[0] * go.to(gW[0].dtype) if gW else None, None, None, None, None, None
 
 
-def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048, Wt=None):
+def fused_kd(h, ht, W, y, alpha=0.5, chunk=2048, Wt=None, wt=None):
     """(distillation loss, hard-label NLL), both summed over tokens; teacher hidden ht carries no gradient. Wt: the teacher's
-    own tied head when its width differs from the student's (default: the student's W)."""
+    own tied head when its width differs from the student's (default: the student's W). wt: per-token loss weights shaped like y
+    (il02-sink cold-start weighting; None = the unweighted loss, unchanged)."""
     d = h.shape[-1]
-    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, ht.shape[-1]).detach(), W, y.reshape(-1), float(alpha), chunk, Wt)
+    if wt is None:
+        return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, ht.shape[-1]).detach(), W, y.reshape(-1), float(alpha), chunk, Wt)
+    return FusedKD.apply(h.reshape(-1, d), ht.reshape(-1, ht.shape[-1]).detach(), W, y.reshape(-1), float(alpha), chunk, Wt, wt.reshape(-1).detach())

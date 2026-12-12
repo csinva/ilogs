@@ -197,6 +197,9 @@ def main():
     ap.add_argument("--teacher-packed", action="store_true", help="--pairs (2026-12-12, il02-kvw2): the teacher is a pair model of the same "
                     "dictionary (e.g. v28q merged: its own pair rows and windows, no QAT); it reads the packed student row (same positions "
                     "and mask) and KD is fused_kd over the full head [embed; pair out rows] of both (pair id = 151936 + rank = head row)")
+    ap.add_argument("--cold-weights", default=None, help="il02-sink (2026-12-12): cold-start loss weights by in-unit position, "
+                    "'LIM:W[,LIM:W]' (e.g. 64:2,256:1.5: events at position < 64 weigh 2, 64-255 1.5, the rest 1), renormalized per "
+                    "micro-batch so the mean weight over its labelled tokens is 1; --teacher-packed rows only (fused_kd wt)")
     a = ap.parse_args()
 
     if a.data_cache_only and not torch.cuda.is_available():  # CPU-only job: python -m ilogs.finetune.train, no launcher
@@ -593,6 +596,10 @@ def main():
                     t_head[k] = tm.head_weight().detach()
                 assert t_head[k].shape[0] == PP.BASE + pd.N == model.embed.shape[0] + pd.N, t_head[k].shape
             emit(dict(event="teacher_packed", teachers=sorted(set(tpath.values())), head_rows=int(t_head[0].shape[0])))
+        cold_w = [(int(x.split(":")[0]), float(x.split(":")[1])) for x in a.cold_weights.split(",")] if a.cold_weights else None
+        assert cold_w is None or t_head is not None, "--cold-weights needs --teacher-packed"
+        if cold_w:
+            emit(dict(event="cold_weights", weights=cold_w))
         orig_win = torch.zeros((), device=dev, dtype=torch.float64)
     else:
         loader = iter(D.BatchLoader(corpus, units, my_batches[start * a.accum:], a.T, eos, long_T=TL, splice=splice))
@@ -634,7 +641,10 @@ def main():
         tw, first = time.time(), {}
         for kind, rs in my_batches[start * a.accum:steps * a.accum]:
             first.setdefault(layout(rs), (kind, rs))
-        for spec in ([None, a.qat] if a.qat else [None]):
+        wspecs = [None, a.qat] if a.qat else [None]
+        if a.qat and a.qat_start == 0 and os.environ.get("ILOGS_WARMUP_QAT_ONLY") == "1":  # QAT from step 0: the no-QAT graph never runs
+            wspecs = [a.qat]
+        for spec in wspecs:
             Q.set_qat(spec)
             for kind, rs in first.values():
                 Tr = TL if len(rs) == 1 and int(units[rs[0], 2].sum()) + len(rs[0]) > a.T else a.T
@@ -698,7 +708,14 @@ def main():
                 if t_head is not None:  # --teacher-packed: the pair teacher on the same packed row, KD over the full event head
                     with torch.no_grad():
                         ht = t_hid[kind](ids_s, pos, mask[:2])
-                    loss, nll = fused_kd(h, ht, model.head_weight(), lab, kd_a[kind], Wt=t_head[kind])
+                    wt = None
+                    if cold_w:  # cold-start weighting: weight by in-unit position (= event index of the label), mean 1 over labels
+                        wt = torch.ones(pos.shape, device=dev, dtype=torch.float32)
+                        for lim, wv in sorted(cold_w, reverse=True):
+                            wt = torch.where(pos < lim, wv, wt)
+                        lv = (lab >= 0).view(pos.shape)
+                        wt = wt / ((wt * lv).sum() / lv.sum().clamp(min=1))
+                    loss, nll = fused_kd(h, ht, model.head_weight(), lab, kd_a[kind], Wt=t_head[kind], wt=wt)
                     loss.backward()
                     loss_win += nll
                     orig_win += ((lab >= 0).sum() + (lab >= PP.BASE).sum()).double()

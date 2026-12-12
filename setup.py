@@ -22,6 +22,11 @@ setup(
                 "-Werror=implicit-function-declaration",
             ],
         ),
+        Extension(  # zip copy parse with a compact prefetched table (ilogs/native/dedup_fast.c, ILOGS_PARSE_FAST=1; same copies)
+            "ilogs._dedupf",
+            sources=["ilogs/native/dedup_fast.c"],
+            extra_compile_args=["-O3", "-std=gnu11", "-Wall", "-Wextra"],
+        ),
         Extension(  # native zip tokenizer (ilogs/tok_native.py, ILOGS_TOK_NATIVE=1)
             "ilogs._tok",
             sources=["ilogs/native/tok.c"],

@@ -230,12 +230,25 @@ def _lnum2_runs(lines):
 
 
 def _lnum2_extract(texts):
+    runs, out = zip(*[_lnum2_one(t) for t in texts]) if texts else ((), ())
+    return list(out), _lnum2_raw(runs)
+
+
+def _lnum2_one(t):
+    """(runs, text without the run line numbers): the per-text part of _lnum2_extract."""
+    lines = t.split("\n")
+    runs = _lnum2_runs(lines)
+    for i, n0, k, W, c, seps in runs:
+        for q in range(k):
+            lines[i + q] = lines[i + q][len(f"{n0 + q:>{W}}") + 1:]
+    return runs, ("\n".join(lines) if runs else t)
+
+
+def _lnum2_raw(runs_per_text):
+    """the side stream from every text's runs, in text order (the format table grows across texts)."""
     fmts, fid = [], {}
     s_n, s_gap, s_k, s_f, s_sep = bytearray(), bytearray(), bytearray(), bytearray(), bytearray()
-    out = []
-    for t in texts:
-        lines = t.split("\n")
-        runs = _lnum2_runs(lines)
+    for runs in runs_per_text:
         _uv(len(runs), s_n)
         prev = 0
         for i, n0, k, W, c, seps in runs:
@@ -245,16 +258,13 @@ def _lnum2_extract(texts):
             _uv(i - prev, s_gap); _uv(n0, s_gap); _uv(k, s_k); _uv(f, s_f)
             if c == 2:
                 s_sep.extend(x - 2 for x in seps)
-            for q in range(k):
-                lines[i + q] = lines[i + q][len(f"{n0 + q:>{W}}") + 1:]
             prev = i + k
-        out.append("\n".join(lines) if runs else t)
     hb = bytearray(); _uv(len(fmts), hb)
     for W, c in fmts:
         _uv(W, hb); hb.append(c)
     for b in (s_n, s_gap, s_k, s_f):
         _uv(len(b), hb)
-    return out, bytes(hb + s_n + s_gap + s_k + s_f + s_sep)
+    return bytes(hb + s_n + s_gap + s_k + s_f + s_sep)
 
 
 def _lnum2_restore(texts, raw):

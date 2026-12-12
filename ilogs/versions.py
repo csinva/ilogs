@@ -703,6 +703,24 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=False),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.7 (2026-12-12) = v19.6 (same bytes) + prep defaults FIELDS_PAR / PARSE_FAST / PAIRS_NB / TOKSPEC_SKIP (commit 4ccaa29;
+    # jobs 2678641, 2678675: zip -0.30 min per GB weighted). Long-window model: v19.5-long-window-model on the same engine.
+    "ilogs-gpu-v19.7": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    "ilogs-gpu-v19.7-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, fields=("auto", "lnum2", "ncol", "dec10"), vmask=True, marker=151669, vmask_min_tokens=1_750_000,
+                                       vmask_max_frac=0.75, vpack=True, copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
     # v19.6 (2026-12-12) = v19.5 (same model, settings and bytes) on engine defaults flipped on today: native C zip tokenizer
     # (ILOGS_TOK_NATIVE, job 2678515: zip -5 to -6%), multi-program gate build + threshold select + int32 norms
     # (ILOGS_GATE_BUILDP / GATE_SEL / NORM32, jobs 2678555-56: steady unzip +1.1%). Archives identical to v19.5.
