@@ -557,7 +557,8 @@ def extract(kind, texts):
 
 
 def restore(kind, texts, pay):
-    return _X[kind][1](list(texts), lzma.decompress(pay))
+    from .gb_fields import _unxz  # xz (version 2) or b"\x00" + raw (compact archives)
+    return _X[kind][1](list(texts), _unxz(pay))
 
 
 STREAM = {"lnum2": Lnum2Restorer, "ncol": gb_numcol.Restorer}  # kinds with a one-text-at-a-time restorer (raw = the LZMA-decoded payload)

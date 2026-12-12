@@ -1,0 +1,325 @@
+{
+ "e810": {
+  "old": 1442186,
+  "compact": 1440666,
+  "saved": 1520,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.135,
+  "read_s": 0.041
+ },
+ "e810_vs151643": {
+  "old": 1434156,
+  "compact": 1432793,
+  "saved": 1363,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.051,
+  "read_s": 0.038
+ },
+ "e81m_0": {
+  "old": 122428,
+  "compact": 121979,
+  "saved": 449,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.042,
+  "read_s": 0.004
+ },
+ "e81m_0_vs151643": {
+  "old": 116274,
+  "compact": 115979,
+  "saved": 295,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.01,
+  "read_s": 0.003
+ },
+ "e81m_0_vs65536": {
+  "old": 118044,
+  "compact": 117719,
+  "saved": 325,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.06,
+  "read_s": 0.003
+ },
+ "e81m_1": {
+  "old": 132188,
+  "compact": 131744,
+  "saved": 444,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.044,
+  "read_s": 0.004
+ },
+ "e81m_1_vs151643": {
+  "old": 125802,
+  "compact": 125543,
+  "saved": 259,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.014,
+  "read_s": 0.004
+ },
+ "e81m_2": {
+  "old": 134062,
+  "compact": 133599,
+  "saved": 463,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.063,
+  "read_s": 0.004
+ },
+ "e864": {
+  "old": 8350483,
+  "compact": 8343688,
+  "saved": 6795,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.405,
+  "read_s": 0.227
+ },
+ "pl10": {
+  "old": 625502,
+  "compact": 623244,
+  "saved": 2258,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.258,
+  "read_s": 0.04
+ },
+ "pl1m_0": {
+  "old": 59452,
+  "compact": 58587,
+  "saved": 865,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.036,
+  "read_s": 0.004
+ },
+ "pl1m_0_vs151643": {
+  "old": 57600,
+  "compact": 56762,
+  "saved": 838,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.019,
+  "read_s": 0.004
+ },
+ "pl1m_0_vs65536": {
+  "old": 57979,
+  "compact": 57112,
+  "saved": 867,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.065,
+  "read_s": 0.01
+ },
+ "pl1m_1": {
+  "old": 63167,
+  "compact": 62351,
+  "saved": 816,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.036,
+  "read_s": 0.004
+ },
+ "pl1m_1_vs151643": {
+  "old": 61011,
+  "compact": 60174,
+  "saved": 837,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.019,
+  "read_s": 0.004
+ },
+ "pl1m_2": {
+  "old": 85996,
+  "compact": 85177,
+  "saved": 819,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.048,
+  "read_s": 0.004
+ },
+ "pl64": {
+  "old": 4555697,
+  "compact": 4547095,
+  "saved": 8602,
+  "exact": true,
+  "checks": {
+   "counts": true,
+   "bodies": true,
+   "copies": true,
+   "marker": true,
+   "mfar": true,
+   "pairs": true,
+   "vocab": true,
+   "flags": true,
+   "fields": true
+  },
+  "to_s": 0.57,
+  "read_s": 0.292
+ }
+}
