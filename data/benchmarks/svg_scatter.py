@@ -78,12 +78,12 @@ def _time_grid(lo, hi, gap=0.1):
     return out
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=()):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
     touching dots are not merged. A point with label None gets no label and is never merged with labelled ones.
-    notes: [dict(id, text, color)]: one bold label for all points with p["note"] == id, above the largest cluster of them, with a
+    notes: [dict(id, text, color[, below])]: one bold label for all points with p["note"] == id, above the largest cluster of them, with a
     thin line to each other cluster (point labels avoid it).
     xfmt(seconds) -> label: a tight x axis (bounds just outside the data, gridlines at 1, 2 and 5 x 10^e) instead of whole decades."""
     L, R, Tp, B = left, 18, 26, 40
@@ -92,7 +92,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         hi = math.log10(max(p["x"] for p in pts)) + 0.25  # room for labels right of the slowest dot
     else:
         lo = math.floor(math.log10(min(p["x"] for p in pts)))
-        hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3)  # room for labels right of the slowest dot
+        hi = math.ceil(math.log10(max(p["x"] for p in pts)) + 0.3) + xextra  # room for labels right of the slowest dot (xextra: more decades)
     ylo = math.floor(min(p["y"] for p in pts) / ystep) * ystep
     yhi = math.ceil(max(p["y"] for p in pts) / ystep + 0.4) * ystep  # room for labels above the best dot
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
@@ -175,7 +175,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x0, y0, x1, y1 = bb(main)
         w = 6.9 * len(nt["text"]) + 6
         lx = min(max((x0 + x1) / 2 - w / 2, L + 2), W - R - w - 2)
-        ly = max(y0 - 24, Tp + 12)
+        ly = min(y1 + 30, H - B - 6) if nt.get("below") else max(y0 - 24, Tp + 12)  # below: under the cluster instead of above
         box = (lx - 2, ly - 12, lx + w + 2, ly + 4)
         labels.append(box)
         note_svg.append(f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{nt["color"]}" font-weight="700">{E(nt["text"])}</text>')
@@ -212,7 +212,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         w = 6.1 * len(text[i]) + 6
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
-                 (x - w / 2, y - 11), (x - w / 2, y + 19)]
+                 (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
         far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
         cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
         ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly <= H - B - 2]
