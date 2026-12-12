@@ -108,8 +108,17 @@ def docs(name, LIMIT):
                 return
         return
     if name.startswith("fresh_"):  # whole never-trained researcharena sessions of one agent, in manifest order
+        # fresh_clean_<agent>: without sessions whose sampled windows are >= 5% rare training text (a copy: codex/006 is 74%, in
+        # aos_bench); fresh_lowov: every agent's sessions under 1% (data/agent_logs/results/blind_ra_overlap.json)
         from pathlib import Path as _P
-        for f in sorted((_P(BLIND_RA) / name[len("fresh_"):]).glob("*.json")):
+        import json as _j
+        if name.startswith(("fresh_clean_", "fresh_lowov")):
+            ov = _j.load(open(_P(__file__).resolve().parents[1] / "agent_logs/results/blind_ra_overlap.json"))["sessions"]
+            thr, ag = (0.05, name[len("fresh_clean_"):]) if name.startswith("fresh_clean_") else (0.01, None)
+            fs = [_P(BLIND_RA) / k for k in sorted(ov) if ov[k]["rare_share"] < thr and (ag is None or k.startswith(ag + "/"))]
+        else:
+            fs = sorted((_P(BLIND_RA) / name[len("fresh_"):]).glob("*.json"))
+        for f in fs:
             x = minify_exact(f.read_bytes())[0]
             yield x
             n += len(x)
