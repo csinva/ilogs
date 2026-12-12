@@ -39,6 +39,9 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     # v18.9: per-KV-head windows (intv3_ref item 8), zipped from snapshot snap_5326aae
     ("ilogs-gpu-v18.9-short-window-model (kvw_A)", "ilogs-gpu-v18.9-short-window-model", 4096, "kvwA_s4k", 384),
     ("ilogs-gpu-v18.9-short-window-model @8K (kvw_A)", "ilogs-gpu-v18.9-short-window-model", 8192, "kvwA_s8k", 384),
+    # v18.11: the 5K v28q-teacher heal with per-KV-head windows at 245 (kvw2_B), zipped from snapshot snap_f346d70
+    ("ilogs-gpu-v18.11-short-window-model (kvw2_B)", "ilogs-gpu-v18.11-short-window-model", 4096, "kvw2B_s4k", 384),
+    ("ilogs-gpu-v18.11-short-window-model @8K (kvw2_B)", "ilogs-gpu-v18.11-short-window-model", 8192, "kvw2B_s8k", 384),
 ]
 
 
