@@ -775,5 +775,25 @@
    37542.45524905337,
    37542.45524905337
   ]
+ },
+ "score_scan16_S1": {
+  "model": "/data20/chandan.singh/runs/lp03_ft/scan16_S1/merged",
+  "seg": 16384,
+  "nseg": 4,
+  "ref": "drop_kvw16_B_s16384",
+  "bits": {
+   "enwik8": 258437.69038464988,
+   "pairlogs": 148504.41587824904,
+   "agent": 272782.8778913484,
+   "syslog": 163563.153290426
+  },
+  "pct": {
+   "enwik8": 0.453,
+   "pairlogs": 0.145,
+   "agent": 0.109,
+   "syslog": -0.259,
+   "fig2a": 0.222
+  },
+  "seconds": 45.7
  }
 }
