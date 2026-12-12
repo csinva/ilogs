@@ -52,6 +52,15 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v19.5 @8K (kvw16_B)", "ilogs-gpu-v19.5a", 8192, "v195_s8k", 384),
     # the same archives after the Mac unzip levers (IV_HSKIP, NORMI, QKVI, ATTI, MPP8; xplat 1760796): results/mac_unzip_levers.json
     ("ilogs-gpu-v19.5 @8K (kvw16_B), mac-int32+MPP", "ilogs-gpu-v19.5a", 8192, "v195_s8k", 384, "_i32mpp"),
+    # v19.7 (Fig. 1 Mac panels): the Mac's own zips (xplat/mac_zip.py, byte-identical to these H100 archives) unzipped on the Mac
+    # with the current engine (results/iv3/maczip/<D>_b<B>.json, copied here as <H100 archive>_b<B>_v197.json); 8K bytes = v19.5's
+    ("ilogs-gpu-v19.7 @2K (kvw16_B)", "ilogs-gpu-v19.7", 2048, "v197_s2k", 384, "_v197"),
+    ("ilogs-gpu-v19.7 @4K (kvw16_B)", "ilogs-gpu-v19.7", 4096, "v197_s4k", 384, "_v197"),
+    ("ilogs-gpu-v19.7 @8K (kvw16_B)", "ilogs-gpu-v19.7", 8192, "v195_s8k", 384, "_v197"),
+    ("ilogs-gpu-v19.7 @16K (kvw16_B)", "ilogs-gpu-v19.7", 16384, "v197_s16k", 384, "_v197"),
+    ("ilogs-gpu-v19.7-long-window-model @8K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 8192, "v197L_s8k", 192, "_v197"),
+    ("ilogs-gpu-v19.7-long-window-model @16K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 16384, "v197L_s16k", 192, "_v197"),
+    ("ilogs-gpu-v19.7-long-window-model @32K (v18wc_long)", "ilogs-gpu-v19.7-long-window-model", 32768, "v197L_s32k", 192, "_v197"),
 ]
 
 
@@ -72,6 +81,8 @@ def main():
         for s, (bset, desc) in SETS.items():
             arc = f"{stem}_{s}"
             log = os.path.join("..", "h100eval", f"{arc}_b{B}{suf}.json")             # results/iv3/h100eval/<arc>_b<B>.json
+            if not os.path.exists(os.path.join(HERE, "results", "iv3", "h100eval", f"{arc}_b{B}{suf}.json")):
+                continue
             M.SET = f"{s}: {desc} (/data20/chandan.singh/data/h100eval/{s})"
             r = M.arm(f"{label} B={B}", "gb+marker+gains", log, arc)
             if r is None:
@@ -81,7 +92,7 @@ def main():
             lf = json.load(open(os.path.join(HERE, "results", "iv3", "h100eval", f"{arc}_b{B}{suf}.json")))
             failed = [f["name"] for f in lf["files"] if not f["ok"]]
             r.update(failed_files=failed, exact_but_old_tokenizer=failed == ["0232.txt"] and s == "rate_pairlogs_64")
-            r.update(set_id=s, version_key=ver, segment=seg, batch=B, gains=idx.get("gains"), vmask=idx.get("vmask"),
+            r.update(set_id=s, version_key=ver, version_label=label.split(" (")[0], segment=seg, batch=B, gains=idx.get("gains"), vmask=idx.get("vmask"),
                      gains_bytes=idx["stats"].get("gains_bytes"), h100_zip_job=idx.get("job"), h100_gpu_roundtrip=idx.get("gpu_roundtrip"),
                      bench_ratio=br, bench_job=job, ratio_minus_bench=None if br is None else round(r["ratio"] - br, 4))
             rows.append(r)
