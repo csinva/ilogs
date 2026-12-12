@@ -34,6 +34,8 @@ ap.add_argument("--kv-tokens", type=int, default=131072, help="tokens of KV cach
 ap.add_argument("--groups", type=int, default=1, help="groups measured per part (0: all)")
 ap.add_argument("--dtype", default="bfloat16")
 ap.add_argument("--check-forward", type=int, default=1)
+ap.add_argument("--ratio-all", type=int, default=1, help="also forward-zip every other group: whole-set ratio and zip time")
+ap.add_argument("--ratio-only", type=int, default=0, help="only the forward zip of every group (no decode passes)")
 ap.add_argument("--fwd-tokens", type=int, default=16384, help="tokens per forward sub-batch of the zip")
 ap.add_argument("--device", default="mps")
 ap.add_argument("--limit-inputs", type=int, default=0, help="first N inputs per part (tests)")
@@ -223,7 +225,7 @@ def main():
                 segs.append(ids[c:c + a.segment]); owner.append(k)
         G = max(1, a.kv_tokens // a.segment)
         groups = [list(range(i, min(i + G, len(segs)))) for i in range(0, len(segs), G)]
-        meas = groups if a.groups == 0 else groups[:a.groups]
+        meas = [] if a.ratio_only else groups if a.groups == 0 else groups[:a.groups]
         rows = []
         for gi, idx in enumerate(meas):
             gs = [segs[i] for i in idx]; n = [len(s) for s in gs]
@@ -240,21 +242,32 @@ def main():
                      archive_forward_bytes=sum(len(b) + 4 for b in bf), archive_decodepath_bytes=sum(len(b) + 4 for b in bd),
                      roundtrip_decodepath=exact_d, forward_archive_segments_exact=exact_f)
             rows.append(r); print(part, a.segment, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
+        fa_bytes = fa_s = 0.0
+        fa_cb = 0
+        if a.ratio_all or a.ratio_only:              # whole set, forward zip only (the unzip-path archive is within a few bytes)
+            for gi, idx in enumerate(groups):
+                gs = [segs[i] for i in idx]
+                sync(); t = time.time(); bf = zip_forward(model, gs, start); sync(); fa_s += time.time() - t
+                fa_bytes += sum(len(b) + 4 for b in bf)
+                fa_cb += sum(len(tok.decode(s).encode()) for s in gs)
+            print(part, a.segment, "all groups: forward archive", int(fa_bytes), "coded bytes", fa_cb, "s", round(fa_s, 2), flush=True)
         # bytes of the original input per coded byte (minified PairLogs is shorter): ratios on original bytes
         orig, cod = sum(len(v) for v in raw.values()), sum(len(c[0]) for c in coded.values())
-        cb = sum(r["coded_bytes"] for r in rows); ob = cb * orig / cod
+        cb = sum(r["coded_bytes"] for r in rows) or 1; ob = cb * orig / cod
         res = dict(version="ilogs-v0.5 (ilogs-gpu-v1 recipe) in PyTorch", model=a.model, dtype=a.dtype, device=DEV, part=part, segment=a.segment,
                    inputs=len(names), segments_total=len(segs), group_segments=G, kv_tokens=a.kv_tokens, groups_total=len(groups),
                    groups_measured=len(rows), load_s=load_s, minified=part == "pairlogs", orig_bytes=orig, coded_bytes=cod,
-                   ratio_forward=ob / sum(r["archive_forward_bytes"] for r in rows),
-                   ratio_decodepath=ob / sum(r["archive_decodepath_bytes"] for r in rows),
+                   ratio_forward_all=orig / fa_bytes if fa_bytes else None, zip_forward_all_s=fa_s or None,
+                   zip_forward_all_s_per_GB=load_s + fa_s / orig * 1e9 if fa_bytes else None, all_groups_coded_bytes=fa_cb or None,
+                   ratio_forward=ob / sum(r["archive_forward_bytes"] for r in rows) if rows else None,
+                   ratio_decodepath=ob / sum(r["archive_decodepath_bytes"] for r in rows) if rows else None,
                    zip_s_per_GB=load_s + sum(r["zip_forward_s"] for r in rows) / ob * 1e9,
                    unzip_s_per_GB=load_s + sum(r["unzip_s"] for r in rows) / ob * 1e9,
                    zip_decodepath_s_per_GB=load_s + sum(r["zip_decodepath_s"] for r in rows) / ob * 1e9,
-                   roundtrip=all(r["roundtrip_decodepath"] for r in rows),
+                   roundtrip=all(r["roundtrip_decodepath"] for r in rows) if rows else None,
                    forward_archive_exact_segments=None if not a.check_forward else f"{sum(r['forward_archive_segments_exact'] for r in rows)}/{sum(r['segments'] for r in rows)}",
                    torch=torch.__version__, rows=rows)
-        json.dump(res, open(Path(a.out, f"{part}_{a.segment}.json"), "w"), indent=1)
+        json.dump(res, open(Path(a.out, f"{part}_{a.segment}{'_ratio' if a.ratio_only else ''}.json"), "w"), indent=1)
         print("V05", json.dumps({k: v for k, v in res.items() if k != "rows"}), flush=True)
 
 
