@@ -53,6 +53,7 @@ def _heldout(sub):
 
 
 PAIRLOGS = "/data20/chandan.singh/data/pairlogs/sessions"
+LOGHUB = "/data20/chandan.singh/data/loghub"  # t1/ and rate/ of data/loghub/make_sets.py
 AGENT_SETS = {f"{p}_{k}": v for p in ("t1", "rate") for k, v in (("opencode", "OpenCode"), ("claudecode", "Claude Code"), ("codex", "Codex"))}
 
 
@@ -80,6 +81,16 @@ def docs(name, LIMIT):
             chunks = [f.read_bytes() for f in sorted(_P("/data20/chandan.singh/data/pairlogs/sessions").glob("*.jsonl"))]
         for raw in chunks:
             x = minify_exact(raw)[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
+    if name in ("t1_loghub", "rate_loghub"):  # Loghub 2.0, 14 systems, never fine-tuned on (data/loghub/make_sets.py): t1 = 384 KiB
+        # per system (one input each), rate = 64 MiB of other text from the same systems in 1 MiB inputs
+        from pathlib import Path as _P
+        for f in sorted((_P(LOGHUB) / name.split("_")[0]).glob("*.log")):
+            x = minify_exact(f.read_bytes())[0]
             yield x
             n += len(x)
             if n >= LIMIT:
