@@ -278,14 +278,21 @@ def render():
             'pair parses, kvw3)</summary><ul>' + "".join(f"<li><b>{n}.</b> {d}</li>" for n, d in DROPPED) + "</ul></details>"
             '<p>Instead, v19.5 keeps one model, an archive format that gives the same bytes on every run and every device, and the cheapest zip on the curve.</p>')
     now = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M ET")
+    LW = sorted(k[1] for k in P if k[0] == "v19.5-long-window-model")  # the long-window model's points, once its runs exist
+    short = ('kvw16_B (14 integer layers, per-KV-head windows in layers 3 and 10, healed on 16K-event rows; weights <code>ilogs-int-v3-kvw16_B</code>), '
+             'run at four segment lengths, 2K, 4K, 8K and 16K events, one job each '
+             f'({", ".join(str(JOBS[k]) for k in sorted(JOBS))}; benchmarked under the name ilogs-gpu-v19.5a, the same configuration)')
+    if LW:
+        models = (f'<b>Its curves in <a href="#fig-2a">Fig. 2a</a> use two models</b>: {short}; and, for the high-ratio end, the long-window model '
+                  f'(v18wc_long with v19.5&rsquo;s settings) at {", ".join(f"{k // 1024}K" for k in LW)}. Everything below is about the first, the default. ')
+    else:
+        models = f'<b>Its curve in <a href="#fig-2a">Fig. 2a</a> uses one model</b>: {short}. '
     m10 = (f' One 10 MB archive unzips in {M[2048][2]:.1f} / {M[8192][2]:.1f} / {M[16384][2]:.1f} s at 2K / 8K / 16K, which is why 8K is the default, '
            f'and zips in about {M[8192][1]:.0f} s.') if {2048, 8192, 16384} <= set(M) else ""
     intro = (
         f'<h2 id=sec-3>3. What went into {TNAME}</h2>'
         f'<p>{TNAME} is the current best version on the objective J = 1.2 &times; zip time + unzip time per GB. It is v19.4 without the zip-time copy hints, '
-        'with 8K-event segments by default. <b>Its curve in <a href="#fig-2a">Fig. 2a</a> uses one model</b>: kvw16_B (14 integer layers, per-KV-head windows in '
-        'layers 3 and 10, healed on 16K-event rows; weights <code>ilogs-int-v3-kvw16_B</code>), run at four segment lengths, 2K, 4K, 8K and 16K events, one job each '
-        f'({", ".join(str(JOBS[k]) for k in sorted(JOBS))}; benchmarked under the name ilogs-gpu-v19.5a, the same configuration). '
+        'with 8K-event segments by default. ' + models + 
         f'Per GB on one H100, with Fig. 2a&rsquo;s weighting and times calibrated to real 1 GB runs, it zips in {tg[1]:.1f} min and unzips in {tg[2]:.1f} min at '
         f'ratio {tg[0]:.2f} with 8K segments (J = {J(tg):.1f} min); {t2[1]:.1f} / {t2[2]:.1f} min at {t2[0]:.2f} with 2K; {t16[1]:.1f} / {t16[2]:.1f} min at {t16[0]:.2f} '
         f'with 16K.{m10} Against v19.4 at 8K it zips {sp(n194[1] / tg[1])} faster at {rc(tg[0] / n194[0])} ratio, and against v18.11-no-gains at 8K '
