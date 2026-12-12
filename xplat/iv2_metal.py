@@ -2644,7 +2644,17 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
     threadgroup_barrier(mem_flags::mem_threadgroup);
     device long* xr = x + row * d;
     const long SAT = 2147483647L;
+    device const long* Pd = prm[6] ? (device const long*)acc + row * d : (device const long*)0;   // IV_FUSEDOWN: P by mpp_i8b
 #if defined(NORMI)
+    if (prm[3] == 2 && Pd) {
+        int xi[RI];
+        for (int k = 0; k < RI; k++) {
+            const long i = tid + 256 * k;
+            xi[k] = (int)lclamp(xr[i] + requant(Pd[i] * m[i], sh[i]), -SAT, SAT); xr[i] = xi[k];
+        }
+        norm8s_int(xi, G, prm[4], prm[5], X, X16, rs, rs0, row, tid, sg, ln, red, r3, bc);
+        return;
+    }
     if (prm[3] == 2) {
         // p = sum_c a_c 2^e_c (|a_c| < 2^21: a block of DBLK = 128 int8 products; e_c <= 23) in four int buckets by e / 6:
         // bucket q holds sum a_c << (e_c - 6 q), |.| <= 2^21 2^5 NB < 2^31 (NB = 24); p = sum_q bucket_q << 6 q (exact).
@@ -2670,7 +2680,8 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
     for (int k = 0; k < RE; k++) {
         const long i = tid + 256 * k;
         long p = 0;
-        for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
+        if (Pd) p = Pd[i];
+        else for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
         xv[k] = lclamp(xr[i] + requant(p * m[i], sh[i]), -SAT, SAT); xr[i] = xv[k];
     }
     NORM_REG(xv)
@@ -2678,7 +2689,8 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
 #endif
     for (long i = tid; i < d; i += 256) {
         long p = 0;
-        for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
+        if (Pd) p = Pd[i];
+        else for (long c = 0; c < NB; c++) p += (long)acc[c * RN + row * d + i] * sc[c];
         xr[i] = lclamp(xr[i] + requant(p * m[i], sh[i]), -SAT, SAT);
     }
     threadgroup_barrier(mem_flags::mem_device);
@@ -2719,6 +2731,49 @@ kernel void mpp_i8(device const int8_t* A [[buffer(0)]], device const int8_t* W 
             auto ix = cT.get_multidimensional_index(i);
             const int n = n0 + ix[0], m = m0 + ix[1];
             if (m < M && n < N) Cc[(long)m * N + n] = float(cT[i]);
+        }
+    }
+}
+// mpp_i8b (IV_FUSEDOWN): the block-scaled down GEMM fused with its block sum. P[m, n] = sum_c (sum_{k in block c} A[m, k]
+// W[n, k]) << E[m, c] as int64 (blocks of DB = 128 channels, NB = K / DB <= 32 blocks; |P| < 2^21 2^23 NB < 2^49): the same
+// integer res_norm8b forms from the per-block fp32 partials. prm {M, N, K, DB}; grid (ceil(N / MPPTN) * 128, ceil(M / 64), 1)
+kernel void mpp_i8b(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device long* P [[buffer(2)]],
+                    device const long* E [[buffer(3)]], device const long* p [[buffer(4)]],
+                    uint3 tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]]) {
+    const int M = (int)p[0], N = (int)p[1], K = (int)p[2], DB = (int)p[3], NB = K / DB;
+    const int m0 = tg.y * 64, n0 = tg.x * MPPTN, mr = min(64, M - m0), nr = min(MPPTN, N - n0);
+    threadgroup uchar et[64 * 32];
+    for (int i = (int)tid; i < 64 * NB; i += 128) {
+        const int r = m0 + i / NB;
+        et[i] = r < M ? (uchar)E[(long)r * NB + i % NB] : (uchar)0;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    constexpr auto d = matmul2d_descriptor(64, MPPTN, static_cast<int>(dynamic_extent), false, true, false);
+    matmul2d<d, execution_simdgroups<4>> op;
+    using TT = tensor<device int8_t, dextents<int32_t, 2>, tensor_inline>;
+    auto cT = op.template get_destination_cooperative_tensor<TT, TT, int>();
+    long acc[64 * MPPTN / 128];
+    for (int i = 0; i < 64 * MPPTN / 128; i++) acc[i] = 0;
+    for (int c = 0; c < NB; c++) {
+        TT tA((device int8_t*)A + (long)m0 * K + c * DB, dextents<int32_t, 2>(DB, mr), array<int32_t, 2>{1, K});
+        TT tW((device int8_t*)W + (long)n0 * K + c * DB, dextents<int32_t, 2>(DB, nr), array<int32_t, 2>{1, K});
+        #pragma unroll
+        for (uint16_t i = 0; i < cT.get_capacity(); ++i) if (cT.is_valid_element(i)) cT[i] = 0;
+        op.run(tA, tW, cT);
+        #pragma unroll
+        for (uint16_t i = 0; i < cT.get_capacity(); ++i) {
+            if (cT.is_valid_element(i)) {
+                auto ix = cT.get_multidimensional_index(i);
+                acc[i] += (long)cT[i] << et[ix[1] * NB + c];
+            }
+        }
+    }
+    #pragma unroll
+    for (uint16_t i = 0; i < cT.get_capacity(); ++i) {
+        if (cT.is_valid_element(i)) {
+            auto ix = cT.get_multidimensional_index(i);
+            const int n = n0 + ix[0], m = m0 + ix[1];
+            if (m < M && n < N) P[(long)m * N + n] = acc[i];
         }
     }
 }
@@ -2824,6 +2879,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+FUSEDOWN = int(os.environ.get("IV_FUSEDOWN", "1"))     # MPP8 + block-scaled D8: down GEMM and block sum fused (mpp_i8b -> int64 P)
 MPPTN = int(os.environ.get("IV_MPPTN", "64"))         # MPP tile width (64 x MPPTN; t167 sweep: 64 x 64 about 9% faster than 64 x 32 at M = 490)
 MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as int8 x int8 -> int32 on the neural accelerators (exact)
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
@@ -3361,7 +3417,16 @@ class IV2Metal:
                 L.gu_silu(acc, rs, rs0, p["gu"].m, p["gu"].sh, m.sig, h, D, rs, rs0, prm((kc, R, st(p)[3], p.get("sd", 0)), dev), D16,
                           threads=R * 256, group_size=256)
             self._pm("gu_silu")
-            acc, kc = self._gemm(p["down"], D, R, "adown", self.dblk)
+            fd = int(bool(FUSEDOWN and self._mpp8 and self.dblk and R > GEMV_MAX and ABL != "gemm"
+                          and (D.data_ptr(), tuple(D.shape)) in getattr(self, "_twin", {})))
+            if fd:             # IV_FUSEDOWN: one int64 P [R, N] (block sums done in the GEMM), no fp32 partials
+                lin = p["down"]
+                acc = self._buf("Pdown", (R, lin.N), torch.int64)
+                self._mppk.mpp_i8b(D.view(-1).view(torch.int8)[:R * lin.K], self._w8(lin), acc, Eb, prm((R, lin.N, lin.K, self.dblk), dev),
+                                   threads=[-(-lin.N // MPPTN) * 128, -(-R // 64), 1], group_size=[128, 1, 1])
+                kc = lin.K // self.dblk
+            else:
+                acc, kc = self._gemm(p["down"], D, R, "adown", self.dblk)
             self._pm("gemm_down")
             last = l == self.L - 1
             nxt, nxt16 = (Xh, Xh16) if last else self._x("Xq", (R, dm))
@@ -3373,7 +3438,7 @@ class IV2Metal:
             if self.dblk:
                 assert kc == self.ffs[l] // self.dblk, (kc, self.ffs[l])
                 L.res_norm8b(acc, Eb, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
-                             prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
+                             prm((kc, R, iv2.T_HEAD, md, *nn, fd), dev), nxt16, threads=R * 256, group_size=256)
             else:
                 L.res_norm8(acc, rs, rs0, p["down"].m, p["down"].sh, x, Gn, nxt, rs, rs0,
                             prm((kc, R, iv2.T_HEAD, md, *nn), dev), nxt16, threads=R * 256, group_size=256)
