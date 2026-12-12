@@ -111,8 +111,6 @@ def duration(seconds):
     return f"{seconds / 3600:.1f} h"
 
 
-POINTER = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 1.5v8.2l2-1.9 1.6 3.7 1.6-.7-1.6-3.6 2.8-.2z" '
-           'fill="currentColor"/></svg>')  # a mouse pointer, for Fig. 2's hint
 DATASET = {"enwik8": "Wikipedia", "pairlogs": "agent logs"}
 
 
@@ -199,8 +197,10 @@ def benchmark_charts(overview, ablations):
                      for k, name, pts, xl in views)
     rules = "".join(f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
                     f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
-                    f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n" for k, *_ in views)
-    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<p class="toggle-hint">{POINTER}Interactive: choose a view, or hover over a line to highlight it</p><div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
+                    f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n"
+                    f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}]::after {{content:''; position:absolute; inset:-4px; border-radius:9px; "
+                    f"border:2px solid #4f8fb8; pointer-events:none; animation:seg-pulse 1.6s ease-out 3 both}}\n" for k, *_ in views)
+    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
               f'<div class="views">{panels}</div></div>')
     return hero, ablation, toggle
 
@@ -317,12 +317,15 @@ article figure > figcaption {margin-top:.5rem}
 article figcaption .sub {font-weight:normal}
 .view-toggle {text-align:center}
 .view-toggle input {position:absolute; opacity:0; pointer-events:none}
-.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; overflow:hidden; margin:.1rem 0 .6rem; font-size:.82rem}
-.view-toggle .segmented label {padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none}
+.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; margin:.1rem 0 .6rem; font-size:.82rem}
+.view-toggle .segmented label {position:relative; padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none; transition:background .15s, color .15s}
+.view-toggle .segmented label:first-child {border-radius:5px 0 0 5px}
+.view-toggle .segmented label:last-child {border-radius:0 5px 5px 0}
+.view-toggle .segmented label:hover {background:#e6eef2}
+@keyframes seg-pulse {0% {opacity:.9; transform:scale(1)} 70% {opacity:0; transform:scale(1.12, 1.35)} 100% {opacity:.55; transform:scale(1)}}
+@media (prefers-reduced-motion:reduce) {.view-toggle .segmented label::after {animation:none !important; opacity:.55}}
 .view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
 .view-toggle .view {display:none}
-.view-toggle p.toggle-hint svg {vertical-align:-2px; margin-right:.3rem}
-.view-toggle p.toggle-hint {display:block; text-align:center; margin:0 auto .35rem; max-width:none; font-size:.82rem; font-weight:700; color:#315a72}
 .chart-mobile {display:none}
 .benchmark-legend {display:flex; flex-wrap:wrap; justify-content:center; gap:.25rem 1rem; margin:.7rem 0 .1rem; font-size:.8rem}
 .benchmark-legend span {display:inline-flex; align-items:center; gap:.32rem}
