@@ -679,10 +679,10 @@ def figure(S, gpu_only=False):
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 logical CPUs (4 physical cores); '
             'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated) and tufazip v2 (an online-trained 163M Transformer), each on one H100; '
-            'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
+            'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one star per segment length (512 to 8,192 tokens); '
             'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.7 on one H100 (per-GB estimate). '
             'Classical: one CPU job with 8 logical CPUs (4 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, up to 8 single-threaded inputs at once (jobs 2653597, 2653900; the GPU jobs had 16 logical CPUs). ilogs-gpu-v19.7, the newest version, one GB archive per part: '
-            'its short-window model (stars, 2K-16K segments) and long-window model (diamonds, 8K-32K) share its colour, and a dotted line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
+            'its short-window model (stars, 2K-16K segments) and long-window model (stars, 8K-32K) share its colour, and a dotted line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models (bottom to top: GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); estimated from two '
@@ -852,7 +852,7 @@ def fig1_mac(pts):
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
            + ("its own ratios." if all(tz_own.values()) else "the H100 row&rsquo;s ratios."))
     meas = "; ".join(f"{nm} {', '.join(f'{k} at {K(ss)}' for k, D in (('zipped', zp), ('unzipped', unz)) if (ss := segs(m, D)))}"
-                     for m, nm in (("s", "short-window model (stars)"), ("l", "long-window model (diamonds, dotted line to the stars at 8K)"))
+                     for m, nm in (("s", "short-window model"), ("l", "long-window model (dotted line to the short-window model at 8K)"))
                      if segs(m, zp) or segs(m, unz)) or "none measured yet"
     cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "every method of the panel above" + (" (those not yet measured are listed at the end)" if pend else "") + ', on the same axes. '
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
