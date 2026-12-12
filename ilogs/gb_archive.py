@@ -23,7 +23,7 @@ import time
 
 import numpy as np
 
-from . import _native, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
+from . import _native, copy_dp, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
 from .vllm_coder import MAGIC, _read_varint, _varint
 
 AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
@@ -303,7 +303,14 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         coder._hflags = flags
         coder.marker, coder._mk = marker, mk
         coder._cuts = ecuts if pr is not None else None  # pairs, seg "tokens": the segments of today's token cuts
-        bodies = coder.compress_tokens_many(res)
+        dp = None
+        if copy_dp.ON and mk is not None and coder._cuts is None and not coder.n3 and not (pr is not None and (
+                float(os.environ.get("ILOGS_PAIRS_MIN_PER_M") or pairs.get("min_per_m", 0) or 0) > 0)):
+            dp = copy_dp.run(coder, G, offs, keep, copies, res, mk, pr, prec, present, flags, st)  # zip-time copy hints
+            coder._hflags = None
+            bodies = dp["bodies"]
+        else:
+            bodies = coder.compress_tokens_many(res)
     finally:
         coder.dedup = saved
         coder.marker, coder._mk, coder._cuts = None, None, None
@@ -312,6 +319,10 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         if pr is not None:
             P.set_engine(coder.eng, None, None)
     st.update(coder.stats)
+    if dp is not None and dp["changed"]:  # the copy hints' parse: copy list, markers and pair record
+        copies, keep, mk, prec = dp["copies"], dp["keep"], dp["mk"], dp["prec"]
+        cb = dedup_mod.encode_copies_cols(copies)
+        st["events"] = dp["events"]
     head = MAGIC + coder.fp
     out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl | 64 * int(pr is not None) | 128 * int(bool(fside[0]))]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + (_varint(len(prec)) + prec if pr is not None else b"") + (_varint(len(fside[0])) + fside[0] if fside[0] else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
