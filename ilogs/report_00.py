@@ -233,45 +233,46 @@ FIG2 = """<div class="coding-flow">
   </section>
 </div>"""
 
-KIND = {  # report 01 Sec. 3 kinds: name in Table 1, subsection
-    "model": ("Smaller, fixed model", "sec-3-1"), "archive format": ("Archive format and copies", "sec-3-2"),
-    "speculation": ("Speculative unzip", "sec-3-2"), "engine kernels": ("Own GPU engine", "sec-3-3"),
-    "CPU": ("CPU work next to the GPU", "sec-3-3"), "segment length": ("Segment length", "sec-3-4")}
+GROUPS = (  # the ablation figure: report 01 Sec. 3's kinds of change, in three groups (segment length: the position along each curve)
+    ("model", "Smaller model", "without our smaller model (stock Qwen3-0.6B-Base)", ("model",), "#d9480f", "sec-3-1"),
+    ("engine", "Compression engine", "without our compression engine (copies, side streams, drafts, CPU pipeline)",
+     ("archive format", "speculation", "CPU"), "#7048e8", "sec-3-2"),
+    ("kernels", "Kernel work", "without our kernel work (GPU kernels, integer arithmetic)", ("engine kernels",), "#0c8599", "sec-3-3"))
 
 
-def fx(f):
-    """A speed factor: blue when faster, red when slower."""
-    if abs(f - 1) < 0.005:
-        return "1.0&times;"
-    txt = f"{f:.1f}&times;" if f >= 1 else f"1/{1 / f:.1f}&times;"
-    return f'<span class="dd {"pos" if f > 1 else "neg"}">{txt}</span>'
-
-
-def pct(f):
-    p = 100 * (f - 1)
-    if abs(p) < 0.05:
-        return "+0.0%"
-    return f'<span class="dd {"pos" if p > 0 else "neg"}">{p:+.1f}%</span>'
-
-
-def steps_table(caption):
-    """Table 1: the change from ilogs v1 to the current version at 8K, by kind of optimization, from report 01 Sec. 3's
-    accounting (data/benchmarks/sec3_overview.py: each measured step's log change in ratio, zip and unzip time goes to its kind)."""
+def ablation_chart(overview):
+    """Ours (ilogs-v1, the short-window model over segment lengths) and, per group of GROUPS, the same curve with that group's
+    changes taken out: an ESTIMATE until measured, from report 01 Sec. 3's accounting (data/benchmarks/sec3_overview.py: each
+    measured step's log change in ratio, zip and unzip time, summed over the group's kinds, applied to every point). Also
+    ilogs-v0.5 (all three out), measured. Returns (chart html, {group: (ratio %, zip x, unzip x)})."""
     import math
     import sec3_overview as S3
-    _, acc, n = S3.accounting()
-    rows, tot = [], [0.0, 0.0, 0.0]
-    for k in S3.KINDS:
-        lr, lz, lu, m = acc[k]
-        tot = [tot[0] + lr, tot[1] + lz, tot[2] + lu]
-        name, sec = KIND[k]
-        rows.append(f'<tr><th scope="row"><a href="#{sec}">{name}</a></th><td>{m}</td><td>{fx(math.exp(-lu))}</td>'
-                    f'<td>{fx(math.exp(-lz))}</td><td>{pct(math.exp(lr))}</td></tr>')
-    rows.append(f'<tr class="total"><th scope="row">All {n} steps</th><td></td><td>{fx(math.exp(-tot[2]))}</td>'
-                f'<td>{fx(math.exp(-tot[1]))}</td><td>{pct(math.exp(tot[0]))}</td></tr>')
-    return (f'<table id="tab-1"><caption>{caption}</caption>'
-            '<thead><tr><th>Kind of change</th><th>Steps</th><th>Unzip speed</th><th>Zip speed</th><th>Ratio</th></tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table>')
+    import long_bench_table as bench
+    from svg_scatter import scatter
+    from long_bench_table import fmt, tick
+    _, acc, _ = S3.accounting()
+    ours = [p for p in overview if p["src"][0] == "v197sgb"]
+    v05 = [p for p in overview if p["src"][0] == "gpu"]
+    blue = bench.ILOGS_BLUE
+    pts, factors = [], {}
+    for p in ours:
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)",
+                        tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
+    for key, name, what, kinds, color, _ in GROUPS:
+        lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
+        factors[key] = (100 * (math.exp(lr) - 1), math.exp(-lz), math.exp(-lu))
+        for p in ours:
+            r, z, u = p["y"] / math.exp(lr), p["zip"] * math.exp(-lz), p["unzip"] * math.exp(-lu)
+            pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=True, gwidth=1.6, mr=5,
+                            tbold=False, key=key, group=(key,), glabel=f"{name} removed", parts=None,
+                            tip=f'Estimate, {what}, {p["src"][1].split()[-1]} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
+                                f'zip + unzip {duration(z + u)} per GB'))
+    for p in v05:
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three removed, measured)"))
+    pts = [{k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # no dotted joins between curves (Fig. 1's)
+    chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
+                    bold_first="Zip + unzip")
+    return f'<div class="benchmark-hero">{chart}</div>', factors
 
 
 CSS = """body {padding-block:1.25rem 3rem}
@@ -358,7 +359,6 @@ article figcaption .sub {font-weight:normal}
   padding:0 .38rem; background:var(--surface-0); color:var(--flow-color); font-size:.75rem; font-weight:650}
 @media(max-width:520px) {.chart-desktop {display:none} .chart-mobile {display:block}}
 @media(max-width:620px) {.coding-flow {grid-template-columns:1fr} #fig-2 {padding:.75rem}}
-#tab-1 td, #tab-1 th {white-space:nowrap} #tab-1 tr.total td, #tab-1 tr.total th {font-weight:650; border-top:1px solid var(--border)}
 """
 FONT = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&amp;display=swap">')
@@ -399,8 +399,10 @@ def values(series=None, segment_k=8):
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting()[2], duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
-    graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2)
-    tables = dict(steps=lambda cap: f'<div class="wide">{steps_table(cap)}</div>')
+    ablate, factors = ablation_chart(overview)
+    graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
+    nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})
+    tables = {}
     return nums, graphics, tables
 
 

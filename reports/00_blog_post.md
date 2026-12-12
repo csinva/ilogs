@@ -11,10 +11,10 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
   ::: details Summary            a collapsed section, closed by ":::"  (::: details.fail for "tried & left out")
   ::: figure fig-2 toggle        a figure: the graphic named after the id, then the caption; the first
                                  paragraph is the bold caption line, later paragraphs the grey sub line
-  ::: table tab-1 steps          a table: same, the paragraph becomes its caption
+  ::: table tab-1 name           a table: same, the paragraph becomes its caption (no tables at the moment)
   Numbering is automatic: figures and tables are numbered in order of appearance (Fig. A1, A2, ... and Table A1, ... inside
   ::: details blocks); captions and links like [Fig. 2](#fig-2) get the right number on every build.
-Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (the coding diagram, Fig. A1), ablation (unzip ablations, unused). Tables: steps (Table 1).
+Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (the coding diagram, Fig. A1), ablation (unzip ablations, unused). ablate (Fig. 3, ablations).
 Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
   zstd_space_pct, segment_k, n_steps.
@@ -61,7 +61,9 @@ round trip takes about {{fastest_neural_days:.0f}} days.
 
 We evaluate on agent logs and Wikipedia: six long coding sessions from
 [PairLogs](https://huggingface.co/datasets/zanwenfu/PairLogs) (two each from OpenCode, Claude Code and Codex) and eight
-slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each. We compare ilogs with
+slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each. We report the
+compression ratio, the size of the input divided by the size of the archive: higher is better, and at 10× the archive
+takes a tenth of the space. We compare ilogs with
 classical compressors and with two language model compressors, [gptzip] and [tufazip v2][tufazip]. gptzip is a minimal implementation that pairs a pretrained
 language model with an arithmetic coder, one model pass per token. tufazip v2 was built for the 1 GB Wikipedia file of
 the Large Text Compression Benchmark and trains its model as it compresses. Times are estimates
@@ -145,16 +147,23 @@ Both paths use the same fixed language model. The diagram shows the basic loop b
 :::
 :::
 
-Our first version, ilogs v1, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs {{version}} one measured
-step at a time, keeping a change only when it made zip or unzip faster for a similar ratio.
-[Table 1](#tab-1) groups the steps by kind; most of the unzip speed came from the model and the engine,
-and most of the zip speed from the model and the archive format.
+Our first version, ilogs-v0.5, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs-v1 one measured
+step at a time, keeping a change only when it made zip or unzip faster for a similar ratio. The changes fall into three
+groups: a smaller model ([Sec. 3.1](#sec-3-1)), a compression engine ([Sec. 3.2](#sec-3-2)) and kernel work
+([Sec. 3.3](#sec-3-3)). [Fig. 3](#fig-ablate) shows ilogs-v1 with each group taken out. Without the smaller model, unzip
+is {{model_unzip:.0f}}× slower and zip {{model_zip:.1f}}× slower, for a ratio {{100/(1+model_ratio/100)-100:.0f}}% higher.
+Without the compression engine, unzip is {{engine_unzip:.1f}}× slower and the ratio {{100-100/(1+engine_ratio/100):.0f}}%
+lower: copies and side streams buy back the ratio the smaller model gives up. Without the kernel work, unzip is
+{{kernels_unzip:.1f}}× slower at the same ratio. With all three out, the estimate comes within about 10% in time and 4% in ratio of ilogs-v0.5,
+which we measured, a check on the accounting.
 
-::: table tab-1 steps
-**Table 1.** Where the speed came from: ilogs v1 to ilogs {{version}}, both with 8,192-event segments, grouped by the
-kind of change. Each of the {{n_steps}} steps compares two versions measured on the same data; its change in unzip time,
-zip time and compression ratio is credited to its kind, and the kinds multiply to the total. Speed: how many times
-faster (blue) or slower (red); ratio: change in compression ratio. Step by step in [report 01, Sec. 3](01_runs.html#sec-3).
+::: figure fig-ablate ablate
+**Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1 and for ilogs-v1 with one
+group of changes removed.
+
+Points along each line vary the segment length. Dashed lines are estimates, not measurements: each multiplies the
+ilogs-v1 points by the change in ratio, zip and unzip time that the group's steps added up to when we built ilogs-v1
+step by step ([report 01, Sec. 3](01_runs.html#sec-3)). ilogs-v0.5 is measured. One H100.
 :::
 
 ### 3.1. A smaller, fixed model {#sec-3-1}
@@ -178,7 +187,7 @@ compression and the decoder repeats those updates, which costs time at both ends
 7. **Split windows.** In two layers, four of eight heads see a window of 245 tokens: unzip about 12% faster at the same ratio.
 :::
 
-### 3.2. Repeated text: copies & speculative unzip {#sec-3-2}
+### 3.2. Compression engine: copies, drafts & segments {#sec-3-2}
 
 We store a long exact repeat (at least 48 tokens, or 128 when it is close by) as a reference to earlier text before the
 model sees the input. This saves bits and leaves fewer tokens to score. An uncoded marker tells the model where text was
@@ -191,6 +200,11 @@ At the first mismatch, the decoder reads the correct token from the archive and 
 spare rows on the drafts most likely to be accepted. Drafting does not change the archive: unzip produces the same bits
 with or without it.
 
+We split each GB into segments of 8,192 events (an event is a token or a token pair) and decode thousands of segments
+at once as independent streams. Longer segments give the model more context but leave fewer streams to batch, so short
+archives unzip slower. Shorter segments do the opposite. The points along each ilogs line in [Fig. 2](#fig-2) are segment lengths;
+8,192 is our default.
+
 ::: details Archive format, step by step
 1. **Copies.** Long repeats become (gap, distance, length) references, stored with LZMA.
 2. **Hoisting.** Long JSON string values move after the structure, so the model sees the structure without them.
@@ -201,7 +215,7 @@ with or without it.
    repeatable for a 0.3% ratio loss.
 :::
 
-### 3.3. Our own GPU engine {#sec-3-3}
+### 3.3. Kernel work: our GPU engine & exact arithmetic {#sec-3-3}
 
 We replaced vLLM with our own engine. Its Triton kernels use fixed tile shapes, so zip, unzip and verification compute
 the same bits, and one CUDA graph runs each unzip step. The coder, the drafter and the probability tables stay on the GPU,
@@ -216,15 +230,6 @@ the token ids that occur in the archive. Tokenizing, field parsing and draft tab
    rotary embedding and the cache write.
 5. **CPU in parallel.** Tokenizing on all cores, vectorized detokenizing, a compiled field scan and pipelined chunks.
 :::
-
-### 3.4. Segments {#sec-3-4}
-
-We split each GB into segments of 8,192 events (an event is a token or a token pair) and decode thousands of segments
-at once as independent streams. Longer segments give the model more context but leave fewer streams to batch, so short
-archives unzip slower. Shorter segments do the opposite. [Fig. 2](#fig-2) shows ratio and time at each length;
-8,192 is our default.
-
-### 3.5. Exact arithmetic {#sec-3-5}
 
 Every operation in the model, the probability table included, uses integer arithmetic, so a laptop reproduces the
 GPU’s probabilities bit for bit and can unzip an archive written on an H100.
@@ -249,9 +254,14 @@ Integer arithmetic keeps the boundaries fixed.
 Language models compress agent logs far better than classical tools, but until now a round trip through one took days
 per GB. By co-designing the model and the engine (a small fixed model, copies for long repeats, drafts for short ones
 and our own integer GPU kernels), ilogs {{version}} zips a GB in about {{zip_time}} and unzips it in about
-{{unzip_time}} on one H100, at a {{ratio:.1f}}× compression ratio. It still unzips much slower than zstd, so it suits
-archives that are written once and read now and then, such as agent traces kept for later review. Because the
-arithmetic is exact, an archive written on a GPU server can be read back on a laptop. Check out the code today on
+{{unzip_time}} on one H100, at a {{ratio:.1f}}× compression ratio. Because the arithmetic is exact, an archive
+written on a GPU server can be read back on a laptop.
+
+ilogs has clear limits. It is slow next to classical compressors: unzipping a GB takes {{unzip_time}} on an H100 and
+{{mac_unzip}} on a laptop, where zstd takes under a second, and every read needs the model and, in practice, a GPU. It
+suits archives that are written once and read now and then, such as agent traces kept for later review, not data read
+often. It is also built for text only: we trained the model on logs and prose and tested it only on text, so images,
+audio or files that are already compressed are better left to other tools. Check out the code today on
 [GitHub](https://github.com/csinva/ilogs).
 
 ::: details Computational cost
