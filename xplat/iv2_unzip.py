@@ -492,6 +492,15 @@ def main():
         import gb_expand
         if only:
             sys.exit("--only: not with a GB archive (the copies span all inputs)")
+        if getattr(m, "pairs", None):                    # v5 (compact) archives look the shared pair dictionary up while parsing
+            from ilogs import pairs as PR
+            _md = m.pair_dict
+            def _find0(sha, n):
+                if n > len(_md) or PR.sha8(_md[:n]) != sha:
+                    raise ValueError("the archive's pair dictionary is not the model's")
+                return _md[:n]
+            PR.find_shared = _find0
+        os.environ.setdefault("GB5_SEGMENT", str(seg))
         gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, getattr(m, "Vid", m.V))   # ids: base + n with pairs
         if gb["gains"]:                                  # v16: per-archive norm gains, added to the loaded model's G tensors
             gb_expand.apply_gains(m, gb["gains"])
