@@ -28,6 +28,19 @@ ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # GB archive zip: residual 
 # ILOGS_ZIP_GRAPH=N (off = 0; GPU-kernel memo): a zip forward call + its logits / CDF bounds replays one CUDA graph per
 # (rows, tiles) shape seen twice within a _zip_bounds call, at most N graphs (same kernels on the same rows; freed at its end)
 ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
+# ILOGS_UNZIP_PIPE = T (0 = off): unzip reads the done flags after chunk - T replays (async copy + event) and enqueues the last T
+# replays before waiting, so the host's per-chunk work (done flags, admissions, row table) runs while the GPU still has T
+# steps queued; every host->device copy in the loop goes through pinned memory without a sync. Slots done in the last T
+# steps are found one chunk later. Decoded tokens never depend on the schedule.
+UNZIP_PIPE = int(os.environ.get("ILOGS_UNZIP_PIPE", "0"))
+DRAIN_ROWS = int(os.environ.get("ILOGS_DRAIN_ROWS", "0"))  # unzip gate: K = max(gate_k R, min(spec R, DRAIN_ROWS - R)) (0 = off; drafts never change the bytes)
+
+
+def _h2d(x, dev):
+    """A small host list / array to the GPU through pinned memory, without a host sync."""
+    return torch.from_numpy(np.asarray(x, dtype=np.int64)).pin_memory().to(dev, non_blocking=True)
+
+
 ZIP_PREP = os.environ.get("ILOGS_ZIP_PREP", "0") == "1"  # zip: all forward calls' rows / tiles / gather indices in one vectorized build + upload
 
 
@@ -608,6 +621,8 @@ class EngineCoder(vc.VllmCoder):
         ad = _SpecAdapt(self.spec, t0) if self.spec_adapt and not self.gate_k else None  # gate_k: the budget, not D, sets the rows
         if ad and self._mkt is not None:
             ad.Ds = [D for D in ad.Ds if D >= 1]  # a marker step needs a second row
+        pipe = UNZIP_PIPE if (UNZIP_PIPE and ad is None and 0 < UNZIP_PIPE < chunk and not PROF and not SEL_LOG) else 0
+        h2d = (lambda x: _h2d(x, dev)) if pipe else (lambda x: torch.tensor(x, device=dev))  # noqa: E731
         while q < len(order) or active:
             adm_s, adm_g = [], []
             while free and q < len(order):
@@ -616,8 +631,8 @@ class EngineCoder(vc.VllmCoder):
                     continue
                 s = free.pop(); active[s] = j; adm_s.append(s); adm_g.append(j)
             if adm_s:
-                si = torch.tensor(adm_s, device=dev)
-                st["stream"][si] = torch.tensor(adm_g, device=dev)
+                si = h2d(adm_s)
+                st["stream"][si] = h2d(adm_g)
                 st["pos"][si] = 0
                 st["tok"][si] = self.start
                 if self.head is not None:
@@ -637,12 +652,18 @@ class EngineCoder(vc.VllmCoder):
             gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
             if fresh:
                 torch.cuda.synchronize(); cap_s += time.time() - tc
-            gr["row_slot"].copy_(torch.tensor(rows, device=dev))
+            gr["row_slot"].copy_(h2d(rows), non_blocking=bool(pipe))
             prof = None
             if PROF and (syncs % PROF_EVERY == 4 if PROF_EVERY else syncs in (4, 5, 6)):
                 from torch.profiler import profile, ProfilerActivity
                 prof = profile(activities=[ProfilerActivity.CUDA]); prof.__enter__()
-            for _ in range(chunk):
+            for ri in range(chunk):
+                if pipe and ri == chunk - pipe:  # ILOGS_UNZIP_PIPE: the done flags (and stream ids) after chunk - T steps, async
+                    a = h2d(act)
+                    sa = st["stream"][a]
+                    fl_h = torch.empty(3, len(act), dtype=torch.int64, pin_memory=True)
+                    fl_h.copy_(torch.stack([g.n[sa], g.count[sa], sa]), non_blocking=True)
+                    fl_ev = torch.cuda.Event(); fl_ev.record()
                 if self.graphs:
                     gr["graph"].replay()
                 else:
@@ -653,6 +674,8 @@ class EngineCoder(vc.VllmCoder):
             if cpu is not None:  # while the GPU runs this chunk: last chunk's tokens to the workers, their rewritten rows to the GPU table
                 th = time.time()
                 if pend is not None:
+                    if pipe:  # the token gather of the last chunk was async: wait for its copy (done before this chunk ran)
+                        pend[3].synchronize(); pend = (pend[0], pend[1], pend[2].numpy())
                     cpu.publish(*pend); pend = None
                 rws = cpu.pull()
                 if len(rws):
@@ -671,13 +694,31 @@ class EngineCoder(vc.VllmCoder):
                     if t:
                         k = ev.key[:60]; agg[k] = agg.get(k, 0) + t / 1000 / (3 * chunk)  # ms per step
 
-            a = torch.tensor(act, device=dev)
-            sa = st["stream"][a]
-            if ad:
+            if pipe:
+                fl_ev.synchronize()  # the GPU is still busy with the last T replays
+                nn_c = fl_h[:2].numpy()
+                done = (nn_c[0] >= nn_c[1]).tolist(); syncs += 1
+                if cpu is not None:
+                    th = time.time()
+                    sa_np = fl_h[2].numpy().copy()
+                    lens = nn_c[0] - n_host[sa_np]
+                    if lens.sum():
+                        idx = np.repeat(off_np[sa_np] + n_host[sa_np] - (np.cumsum(lens) - lens), lens) + np.arange(lens.sum())
+                        tk_h = torch.empty(len(idx), dtype=g.tok.dtype, pin_memory=True)
+                        tk_h.copy_(g.tok[_h2d(idx, dev)], non_blocking=True)
+                        ev = torch.cuda.Event(); ev.record()
+                        pend = (sa_np, nn_c[0].copy(), tk_h, ev)
+                        n_host[sa_np] = nn_c[0]
+                    host_s += time.time() - th
+            elif ad:
+                a = torch.tensor(act, device=dev)
+                sa = st["stream"][a]
                 both = torch.cat([(g.n[sa] >= g.count[sa]).long(), st["cnt"]]).cpu().tolist(); syncs += 1
                 done, cn = both[:-2], both[-2:]
                 ad.measure(R, D, cn[0] + cn[1], time.time(), fresh or bool(adm_s))
             elif cpu is not None:
+                a = torch.tensor(act, device=dev)
+                sa = st["stream"][a]
                 nn_c = torch.stack([g.n[sa], g.count[sa]]).cpu().numpy(); syncs += 1
                 done = (nn_c[0] >= nn_c[1]).tolist()
                 th = time.time()
@@ -689,6 +730,8 @@ class EngineCoder(vc.VllmCoder):
                     n_host[sa_np] = nn_c[0]
                 host_s += time.time() - th
             else:
+                a = torch.tensor(act, device=dev)
+                sa = st["stream"][a]
                 done = (g.n[sa] >= g.count[sa]).cpu().tolist(); syncs += 1
             fin = []
             for s, d in zip(act, done):
@@ -697,8 +740,10 @@ class EngineCoder(vc.VllmCoder):
                     del active[s]; free.append(s)
                     st["stream"][s] = -1
             if sm is not None:
-                sm.on_done(fin, g)
+                sm.on_done(fin, g, bool(pipe))
         torch.cuda.synchronize()
+        if sm is not None and pipe:
+            sm.on_done([], g, True)  # the last async gather
         if cpu is not None:
             self.stats["cpu_draft"] = dict(workers=self.cpu_draft, host_s=round(host_s, 2), rows_pulled=pulled)
             cpu.close()
@@ -716,7 +761,7 @@ class EngineCoder(vc.VllmCoder):
                           n_jobs=len(order))
         self.stats.update(unzip_gpu_s=t_end - t0, unzip_steps=replays, syncs=syncs, slots=S, spec=self.spec,
                           accepted_per_step=round(cn[0] / max(cn[1], 1), 4), slot_steps=cn[1], head=self.head is not None,
-                          spec_adapt=ad.summary() if ad else None)
+                          spec_adapt=ad.summary() if ad else None, unzip_pipe=pipe)
         if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: add the decoded events and write the sampled steps (ilogs/sel_log.py)
             from . import sel_log; sel_log.finish(self, g)
         g.check()
@@ -756,6 +801,8 @@ class EngineCoder(vc.VllmCoder):
         # K < R with splice markers: a marker slot whose forced marker row does not fit in the top K (more markers than K in one
         # step) is deferred (not ok this step: no advance, retried next step), so any K >= 1 is exact. Before 2026-12-11: K >= R.
         K = min(max(int(round(self.gate_k * R)), 1), R * Dm)
+        if DRAIN_ROWS > R:  # ILOGS_DRAIN_ROWS: few live slots (the drain) get more draft rows, up to DRAIN_ROWS rows per step
+            K = max(K, min(R * Dm, DRAIN_ROWS - R))
         Rt = R + K
         full = torch.zeros(R, Dm, dtype=torch.int64, device=dev)
         ordb = torch.zeros(R, dtype=torch.int64, device=dev)

@@ -150,18 +150,35 @@ class Stream:
         head = list(range(n - K))
         return head + sorted(range(n - K, n), key=lambda j: -counts[j])
 
-    def on_done(self, fin, g):
+    def on_done(self, fin, g, async_=False):
+        """Finished jobs' tokens to the worker. async_ (ILOGS_UNZIP_PIPE): the gather goes to pinned memory without a host
+        sync and is handed over at the next call (its copy is done by then); on_done([], g, True) flushes it."""
         import time
         import torch
-        if not fin:
-            return
         t = time.time()
+        if async_ and getattr(self, "_pend", None) is not None:
+            pf, ptok, pev = self._pend; self._pend = None
+            pev.synchronize()
+            self._hand(pf, ptok.numpy())
+        if not fin:
+            self.stats["gather_s"] += time.time() - t
+            return
         if not hasattr(self, "off_np"):
             self.off_np = g.off.cpu().numpy()
             self.cnt_np = g.count.cpu().numpy()
         a = self.off_np[fin]; c = self.cnt_np[fin]
         idx = np.repeat(a - (np.cumsum(c) - c), c) + np.arange(int(c.sum()))
-        tok = g.tok[torch.from_numpy(idx).to(g.tok.device)].cpu().numpy()
+        if async_:
+            th = torch.empty(len(idx), dtype=g.tok.dtype, pin_memory=True)
+            th.copy_(g.tok[torch.from_numpy(idx).pin_memory().to(g.tok.device, non_blocking=True)], non_blocking=True)
+            ev = torch.cuda.Event(); ev.record()
+            self._pend = (list(fin), th, ev)
+        else:
+            self._hand(fin, g.tok[torch.from_numpy(idx).to(g.tok.device)].cpu().numpy())
+        self.stats["gather_s"] += time.time() - t
+
+    def _hand(self, fin, tok):
+        c = self.cnt_np[fin]
         ends = np.cumsum(c)
         for jj, e, n_ in zip(fin, ends, c):
             i = self.job_in[jj]
@@ -171,7 +188,6 @@ class Stream:
                 ps = self.parts.pop(i)
                 self.q.put((i, np.concatenate([ps[k] for k in sorted(ps)])))
                 self.stats["sent"] += 1
-        self.stats["gather_s"] += time.time() - t
 
     # ---- sender, receiver and end
     def _send(self):
