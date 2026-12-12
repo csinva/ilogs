@@ -128,7 +128,7 @@ def _clook(S, OUTT, OUTS, TOK, OFF, N, ORD, KEY, DTOK, DSC, NORD: tl.constexpr, 
 class EngineCoder(vc.VllmCoder):
     def __init__(self, model, segment=2048, slots=4096, kv_gb=40.0, zip_rows=16384, graphs=True, kv="bf16", fuse=False, split_gemm=False, prime=0, n3=0.0, n3_k=8,
                  dedup=0, dedup_near=None, dedup_min=0.05, dedup_window=0, hoist=0, dedup_cols=False, frame2=False,
-                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, **unused):
+                 spec=0, gate_k=None, cpu_draft=0, windows=None, ring_rows=None, draft_head=None, spec_adapt=False, vocab=None, attn_split=0, drafter=None, int_model=None, portable=False, k4=False, ngram_index=None, head_windows=None, **unused):
         from transformers import AutoTokenizer
         if prime:
             raise ValueError("EngineCoder: prime is not supported")
@@ -154,6 +154,8 @@ class EngineCoder(vc.VllmCoder):
             # v17: no NFC normalizer: byte-level BPE then round-trips any text (NFD text such as "Ko\u0308nig" used to fail
             # with "text does not survive tokenization"); text already in NFC tokenizes to the same ids, so old files keep their bytes
             fast.normalizer = None
+        if os.environ.get("ILOGS_HEAD_WINDOWS"):  # probe: "layer,kv_head,window,sinks;..." over the version's head_windows
+            head_windows = [[int(v) for v in e.split(",")] for e in os.environ["ILOGS_HEAD_WINDOWS"].split(";") if e]
         self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions
         per_tok = None
         import json as _j
@@ -191,7 +193,8 @@ class EngineCoder(vc.VllmCoder):
             from . import engine_intv3 as _I3
             _E = _I3.IntV3Engine if _I3.int_format(int_model) == "ilogs-int-v3" else _IC.IntV2Engine  # v14: int-v3 files
             self.eng = _E(int_model, self.slots + 1, self.max_len, _json.load(open(os.path.join(model, "config.json"))),
-                          windows=windows, ring_rows=self.ring_rows, **({"k4": k4l} if k4l else {}))
+                          windows=windows, ring_rows=self.ring_rows, **({"k4": k4l} if k4l else {}),
+                          **({"head_windows": head_windows} if head_windows is not None and _E is _I3.IntV3Engine else {}))
             _IC.install_fused(vc)  # this process codes with the int-v2 CDF from now on
         else:
             self.eng = Qwen3Engine(model, slots=self.slots + 1, max_len=self.max_len, kv_dtype=kvd, fuse=fuse, split_gemm=split_gemm,
@@ -245,6 +248,8 @@ class EngineCoder(vc.VllmCoder):
             self.config["split"] = int(attn_split)
         if any(self.eng.windows):
             self.config["windows"] = ",".join(map(str, self.eng.windows)) + f"/s{self.eng.nsink}"
+        if getattr(self.eng, "head_windows", None):  # [[layer, kv_head, window, sinks], ...]: another model, another archive
+            self.config["head_windows"] = ";".join(",".join(map(str, e)) for e in self.eng.head_windows)
         if fuse:
             self.config["fuse"] = 1
         if split_gemm:
