@@ -180,7 +180,7 @@ def _dp_pick(c, rank, t, ptok, ppair, lam):
     return _dp_nb(c, rank, t, ptok, ppair, lam)
 
 
-NB = os.environ.get("ILOGS_PAIRS_NB", "0") == "1"  # [prep speed] zip: pack_cp in one numba pass (same events, pick and prefix counts)
+NB = os.environ.get("ILOGS_PAIRS_NB", "1") == "1"  # default on since v19.7 # [prep speed] zip: pack_cp in one numba pass (same events, pick and prefix counts)
 _pack_nb_f = None
 
 

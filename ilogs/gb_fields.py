@@ -389,7 +389,7 @@ def _spans(kind, texts):
     return out
 
 
-PAR = os.environ.get("ILOGS_FIELDS_PAR", "0") == "1"  # [prep speed] per-text work in forked workers (ilogs/fields_par.py; same output)
+PAR = os.environ.get("ILOGS_FIELDS_PAR", "1") == "1"  # default on since v19.7  # [prep speed] per-text work in forked workers (ilogs/fields_par.py; same output)
 
 
 def extract(texts, kinds=KINDS, _serial=False):

@@ -26,8 +26,8 @@ import numpy as np
 from . import _native, copy_dp, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
 from .vllm_coder import MAGIC, _read_varint, _varint
 
-TOKSPEC_SKIP = os.environ.get("ILOGS_TOKSPEC_SKIP", "0") == "1"  # [prep speed] zip: no tok_seg speculation when the native tokenizer runs
-PARSE_FAST = os.environ.get("ILOGS_PARSE_FAST", "0") == "1"  # [prep speed] zip: ilogs._dedupf copy parse (same copies)
+TOKSPEC_SKIP = os.environ.get("ILOGS_TOKSPEC_SKIP", "1") == "1"  # default on since v19.7 # [prep speed] zip: no tok_seg speculation when the native tokenizer runs
+PARSE_FAST = os.environ.get("ILOGS_PARSE_FAST", "1") == "1"  # default on since v19.7 (falls back to _native when ilogs._dedupf is not built) # [prep speed] zip: ilogs._dedupf copy parse (same copies)
 AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
 
 
@@ -35,11 +35,13 @@ def parse(G, S, m_far, m_near):
     """(keep bool [n], copies int64 [k, 3]): dedup.dedup's parse over the whole chunk, with the keep mask."""
     keep = np.zeros(len(G), dtype=np.uint8)
     cp = np.zeros(3 * (len(G) // m_far + 1), dtype=np.int64)
+    fast = None
     if PARSE_FAST:  # [prep speed] the same parse with a compact prefetched table (ilogs/native/dedup_fast.c; same copies)
-        from . import _dedupf
-        k = _dedupf.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
-    else:
-        k = _native.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
+        try:
+            from . import _dedupf as fast
+        except ImportError:  # extension not built (python setup.py build_ext --inplace): the original parse
+            fast = None
+    k = (fast or _native).dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
     return keep.astype(bool), cp[:3 * k].reshape(k, 3)
 
 
