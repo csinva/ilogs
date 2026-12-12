@@ -217,9 +217,12 @@ NEWGB += [("v1811asgb", "ilogs-gpu-v18.11a-short-window-model", "v18.10 on kvw2_
 NEWGB += [("v1811sgb", "ilogs-gpu-v18.11-short-window-model", "v18.10 on kvw2_B (5K heal of the 245 head split with v28q as teacher), 2K-8K", "#7048e8", ["ilogs-gpu-v18.11-short-window-model", "ilogs-gpu-v18.11b-short-window-model"]),
           ("v1811lgb", "ilogs-gpu-v18.11-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#7048e8", ["ilogs-gpu-v18.2-long-window-model"])]
 NEWGB += [("v1811ngsgb", "ilogs-gpu-v18.11-no-gains", "ablation: v18.11 without the per-archive norm-gain tuning (bold line), 2K-8K", "#212529", ["ilogs-gpu-v18.11-no-gains"])]
-BOLD = {"v1811ngsgb"}  # drawn with a thick line in Fig. 2a
+BOLD = set()  # drawn with a thick line in Fig. 2a (v19 only; the no-tuning ablation is Fig. 2c)
 NEWGB += [("v1812sgb", "ilogs-gpu-v18.12-short-window-model", "v18.11 + zip-time copy hints (gated), 2K-8K", "#1971c2", ["ilogs-gpu-v18.12-short-window-model"]),
           ("v1812lgb", "ilogs-gpu-v18.12-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#1971c2", ["ilogs-gpu-v18.2-long-window-model"])]
+NEWGB += [("v1813sgb", "ilogs-gpu-v18.13-short-window-model", "v18.12 on kvw16_B (healed on 16K rows), 4K-16K", "#0b7285", ["ilogs-gpu-v18.13-short-window-model"])]
+NEWGB += [("v19sgb", "ilogs-gpu-v19", "v19: v18.13 without per-archive tuning (deterministic zip), 2K-32K; bold", "#e03131", ["ilogs-gpu-v19"])]
+BOLD.add("v19sgb")
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
@@ -232,8 +235,8 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
@@ -477,6 +480,7 @@ def figure(S, gpu_only=False):
         pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
+            pt["key"] = kind  # legend hover: GB versions share colours (e.g. v16.9 and v18.5), so key them by kind
         if (gpu_only or kind in FIG1_KINDS) and kind in {k for k, *_ in NEWGB}:  # one line per model over its segment lengths (32K -> 8K)
             sg = int(re.findall(r"(\d+)K$", label)[0])
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
@@ -510,7 +514,7 @@ def figure(S, gpu_only=False):
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None) for k in ("zip", "unzip")]
     MARK_OF = {COL[v]: m for v, m in SHAPE.items()}  # legend icon per colour
     gbleg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
-                    f'{legend_icon(COL[k], "diamond" if k in LONGJ else "star")}{t}</span>' for k, t in (("v154gb", "ilogs-gpu-v15.4: v15.3 in its GB archive (per-GB estimate)"),
+                    f'{legend_icon(COL[k], "diamond" if k in LONGJ else "star", k)}{t}</span>' for k, t in (("v154gb", "ilogs-gpu-v15.4: v15.3 in its GB archive (per-GB estimate)"),
                                                                             ("v154l14gb", "ilogs-gpu-v15.4-l14: v15-l14 in its GB archive (per-GB estimate)"),
                                                                             ("v154l14agb", "ilogs-gpu-v15.4-l14a: 14 layers (l14a) in its GB archive (per-GB estimate)"),
                                                                             ("v161gb", "ilogs-gpu-v16.1: v15.4 plus per-archive gains (per-GB estimate)"))
@@ -548,10 +552,10 @@ def figure(S, gpu_only=False):
               ("naive: the original gptzip loop on one H100 (estimated)", COL["gptzip"], None),
               ("tufazip v2 (online-trained 163M Transformer, official code) on one H100", COL["tufazip"], None),
               ("baseline: ilogs-gpu-v1, stock Qwen3-0.6B-Base (FP8) in vLLM, no fine-tuning, one dot per segment length", COL["gpu"], SHAPE.get("gpu")),
-              ("ilogs-gpu-v18.5, short-window model: one star per segment length (2K to 8K; per-GB estimate)", COL["v185sgb"], "star"),
-              ("ilogs-gpu-v18.5, long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model", COL["v185lgb"], "diamond"))
+              ("ilogs-gpu-v18.5, short-window model: one star per segment length (2K to 8K; per-GB estimate)", COL["v185sgb"], "star", "v185sgb"),
+              ("ilogs-gpu-v18.5, long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model", COL["v185lgb"], "diamond", "v185lgb"))
         leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
-                      f'{legend_icon(c, m)}{t}</span>' for t, c, m in f1 if any(p["color"] == c and (m == "star") == (p.get("marker") == "star") for p in pts))
+                      f'{legend_icon(c, m, k[0] if k else None)}{t}</span>' for t, c, m, *k in f1 if any(p["color"] == c and (m == "star") == (p.get("marker") == "star") for p in pts))
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
             "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
     if gpu_only:
@@ -565,7 +569,7 @@ def figure(S, gpu_only=False):
                 'Each line, in its version&rsquo;s colour, joins one version&rsquo;s rows from the longest segments (8,192 tokens: highest ratio, slowest '
                 'unzip) to the shortest (512 tokens); from v18 on, a version&rsquo;s long-window model (8K-32K, diamonds) and short-window model (2K-8K, stars) share its colour and a dotted line joins them at the segment length they share; the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). The dark dashed line '
                 '(an experiment, not a version) joins v5 with an exact sliding window and 4 attention sinks (the best segment length and window per unzip '
-                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.4 and v15.4-l14 (v15.3&rsquo;s and v15-l14&rsquo;s models in the per-GB archive, with the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids) at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job, with the bitmap (14 KB) charged once per GB rather than once per part; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from the 64 MB run of the same text (checked on a real 1 GB archive); the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Stars ilogs-gpu-v16.3 to v16.7-s16k (orange to blue-purple, later versions darker): each version&rsquo;s own GB archive of Table 1&rsquo;s files and its 64 MB rate run in one 1-GPU job, the bitmap and the per-archive gains header (about 60 KB) charged once per GB, the ratio put on Table 1&rsquo;s scale with v15.4&rsquo;s factor between the two. Hover a dot for its segment length and values.</div>' + body)
+                'time); SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: ilogs-gpu-v15.4 and v15.4-l14 (v15.3&rsquo;s and v15-l14&rsquo;s models in the per-GB archive, with the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids) at 8,192-token segments, one archive per part over Table 1&rsquo;s files; ratio: the version&rsquo;s Table 1 ratio times the archive&rsquo;s gain over per-input containers in the same job, with the bitmap (14 KB) charged once per GB rather than once per part; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from the 64 MB run of the same text (checked on a real 1 GB archive); the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Stars ilogs-gpu-v16.3 to v16.7-s16k (orange to blue-purple, later versions darker): each version&rsquo;s own GB archive of Table 1&rsquo;s files and its 64 MB rate run in one 1-GPU job, the bitmap and the per-archive gains header (about 60 KB) charged once per GB, the ratio put on Table 1&rsquo;s scale with v15.4&rsquo;s factor between the two (above 8K, v15.4&rsquo;s 8K factor). <b>Honest per-GB corrections (2026-12-12):</b> versions with per-archive gain tuning (v16 to v18.13) tuned on the very files they compress (Table 1&rsquo;s files are smaller than the 16 MB tuning sample), so their ratios are multiplied by the out-of-sample over in-sample tuning gain measured on v18.11 / v18.13 (PairLogs &times;0.980, enwik8 &times;0.995; tuned on alternate files and measured on the others, job 2677983); v19 has no tuning. Times at 8K and longer use the version&rsquo;s 4K steady unzip rate (64 MB never fills every slot at those lengths); see the 1 GB check in the summary. Settings such as the copy-hint gate and the per-KV-head choice were picked on these same sets, a small optimistic bias that is not corrected. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v18.5, the newest version, one GB archive per part: '
@@ -1195,6 +1199,22 @@ def gb_estimate(r, rate=None):
     return load + gains + z_cpu + z_gpu, load + parts["capture"] + u_cpu + u_gpu + parts["drain"], parts
 
 
+# Per-archive norm-gain tuning (v16 to v18.13) tunes on a 16 MB sample of the archive it compresses; Table 1's files are smaller, so
+# the tuned Fig. 2a ratios were in-sample (100% of the bytes). Measured on v18.11 / v18.13 (header excluded): in-sample on the t1
+# sets PairLogs +1.8%, enwik8 +3.0% (jobs 2677831-33 vs no-gains 2677923-25); out of sample (tuned on alternate files, measured
+# on the others, job 2677983) PairLogs -0.32% (t1) / -0.05% (64 MB), enwik8 +1.98% / +2.90%. Factor = (1 + oos) / (1 + in-sample)
+# with oos the mean of the two sizes; applied to every tuned version's points (an approximation: measured on v18.11 / v18.13).
+GAINS_OOS = {"pairlogs": (1 - 0.0019) / 1.018, "enwik8": (1 + 0.0244) / 1.030}
+
+
+def _tuned(ver):
+    try:
+        from ilogs.versions import VERSIONS as _V
+        return bool(_V.get(ver, {}).get("archive", {}).get("gains"))
+    except Exception:
+        return False
+
+
 def gb_points(V15):
     """Fig. 2a stars: {(kind, label): {part: (ratio, zip s/GB, unzip s/GB, exact)}}, one star per version and segment length on
     Table 1's files: v15.4 (v15.3's model), v15.4-l14 / -l14a (14 layers) and v16.1 (v15.4 + per-archive gains)."""
@@ -1240,7 +1260,7 @@ def gb_points(V15):
       for ver in vers:
        # one point per segment length run under this version name (e.g. v16.8-l18-s8k also at 4K and 2K: GB_SEGMENT)
        for sg in sorted({r.get("segment") for r in R if r["set"].startswith("t1_") and r.get("version") == ver
-                         and r["arm"].startswith(_varm(ver))}, key=lambda z: -(z or 0)):
+                         and r["arm"].startswith(_varm(ver)) and " [" not in r["arm"]}, key=lambda z: -(z or 0)):
         if kind in JOIN and not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:
             continue
         for part in PARTS:
@@ -1253,7 +1273,7 @@ def gb_points(V15):
                 return next((x for x in reversed(R) if x["set"] == f"rate_{part}" and x.get("version") == ver and x.get("segment") == sg
                              and x["arm"] == r["arm"] and x["bytes"] < 8e7), None)
             a = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == ver and r.get("segment") == sg
-                      and r["arm"].startswith(_varm(ver)) and _rate(r)), None)
+                      and r["arm"].startswith(_varm(ver)) and " [" not in r["arm"] and _rate(r)), None)  # tagged arms ([oos], [sc], ...) are side experiments
             rate = a and _rate(a)
             e = rate and gb_estimate(a, rate)
             if rate and not e and (sg or 0) > 4096:  # long segments: a 64-100 MB run never fills every slot (v18: 2,007 slots)
@@ -1271,12 +1291,17 @@ def gb_points(V15):
             ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
             seg = a.get("segment") or 32768
             # Table 1's scale (geometric mean over files, as the v15.4 stars): times v15.4's star / its own raw archive ratio here
+            # v15.4 has no run above 8K: longer segments take its 8K factor (until 2026-12-12 they stayed on the raw archive scale,
+            # which put every 16K / 32K point about 2-10% below its own 8K point on PairLogs and made 16K look worse than 8K)
+            sref = min(seg, 8192)
             ref = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == "ilogs-gpu-v15.4"
-                        and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == seg), None)
-            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)  # (none above 8K: those points stay on their own archive scale)
+                        and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == sref), None)
+            st4 = out.get(("v154gb", f"GB archive {sref:,}"), {}).get(part)
             if ref and st4:
                 m4 = (ref.get("stats") or {}).get("mask_bytes") or 0
                 ra *= st4[0] / (ref["bytes"] / (ref["bytes"] / ref["ratio"] - m4 * (1 - ref["bytes"] / 1e9)))
+            if _tuned(ver):  # honest per-GB ratio: swap the in-sample tuning credit for the out-of-sample one (GAINS_OOS)
+                ra *= GAINS_OOS[part]
             out.setdefault((kind, f"{name[10:]} {seg // 1024}K"), {})[part] = (ra, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
     return out
 
@@ -1314,18 +1339,15 @@ def fig_gains_ablation():
     if len(pts) < 4:
         return ""
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (1 GPU, estimated)",
-                      "compression ratio (higher is better)", tick, 0.2, xfmt=fmt, left=58) for k in ("zip", "unzip")]
+                      "ratio", tick, 0.2, W=330, H=230, xfmt=fmt, left=50) for k in ("zip", "unzip")]
     gain = {sg: v["v1811sgb"][0] / v["v1811ngsgb"][0] - 1 for sg, v in rows.items() if len(v) == 2}
     per = {sg: {p: v["v1811sgb"][3][p][0] / v["v1811ngsgb"][3][p][0] - 1 for p in ("enwik8", "pairlogs")} for sg, v in rows.items() if len(v) == 2}
     gs = ", ".join(f"{sg}K +{100 * g:.1f}% (enwik8 +{100 * per[sg]['enwik8']:.1f}%, PairLogs +{100 * per[sg]['pairlogs']:.1f}%)" for sg, g in sorted(gain.items()))
-    return ('<figure id=fig-2c><figcaption>Fig. 2c. What the per-archive tuning buys: <a href="#fig-2a">Fig. 2a</a> zoomed to v18.11 '
-            '(purple) and the same version with the per-archive norm-gain tuning switched off (ilogs-gpu-v18.11-no-gains, bold black line; '
-            'nothing else differs). One star per segment length (2K, 4K, 8K), enwik8 1/4 and PairLogs 3/4 as in Fig. 2a. Ratio gain from '
-            f'the tuning: {gs}.</figcaption>'
-            '<div class=sub>Same estimator and sets as Fig. 2a (jobs 2677831-33 tuned, 2677923-25 untuned; all round trips exact). The tuning '
-            '(81 norm-gain vectors, 47K values, one epoch on a 16 MB sample, about 2 min per GB on the H100) runs concurrently with the CPU '
-            'preprocessing, which takes about as long at 1 GB, so it adds almost nothing to the zip time; unzip only reads the 33-54 KB of '
-            'integer deltas from the header. Hover a star for both sets.</div><div class=two>' + "".join(panels) + "</div></figure>\n")
+    return ('<details class=more id=fig-2c-box><summary>Fig. 2c. v18.11 with and without per-archive tuning (dropped in v19)</summary>'
+            f'<figure id=fig-2c><figcaption>Fig. 2c. <a href="#fig-2a">Fig. 2a</a> zoomed to v18.11 (purple) and '
+            f'the same version without the per-archive tuning (black): {gs}. These ratios tune on the same small Table 1 files they compress, so '
+            'they overstate the tuning on PairLogs (out of sample about +0.3% there, +3% on enwik8; subset_tune test halves).</figcaption>'
+            '<div class=two>' + "".join(panels) + "</div></figure></details>\n")
 
 
 def fig_mac_gb():
@@ -1347,7 +1369,8 @@ def fig_mac_gb():
                f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; "
                + ("exact except 0232.txt, decoded with the old tokenizer; rerun pending)" if any(not x.get("exact") for x in d.values()) else "exact)")
                + ("; zipped without gains tuning, rezip pending" if any(x.get("gains") is False for x in d.values()) else ""))
-        pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star"))
+        zkey = v.split(" (")[0].split(" @")[0].replace("ilogs-gpu-", "") + f" {(sgm or 4096) // 1024}K"
+        pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star", zkey=zkey))
     if not pts:
         return ""
     # label only the Pareto front (no other exact point both faster and higher in ratio); the rest are hover-only
@@ -1355,7 +1378,19 @@ def fig_mac_gb():
         if any(q["x"] < p["x"] and q["y"] >= p["y"] - 0.05 for q in pts):
             p["label"] = None
     panel = scatter(pts, "Unzip on the Mac", "Unzip time per GB (Apple M5 Max GPU)", "compression ratio (higher is better)", tick, 1, xfmt=fmt)
-    return ('<figure id=fig-2b><figcaption>Fig. 2b. Compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
+    # zip panel: zip runs on the H100; each Mac-checked (version, segment) at its H100 per-GB zip estimate (Fig. 2a), same ratio as
+    # its unzip point, Pareto frontier only (no other point with both a shorter zip and a ratio at least 0.05 higher)
+    gbp = {k[1]: d for k, d in gb_points(load_v15()).items() if len(d) == 2}
+    zp = []
+    for p in pts:
+        d = gbp.get(p["zkey"])
+        if d:
+            zp.append(dict(p, x=wmean(d)[1], label=p["zkey"].replace("-short-window-model", "") + f", {fmt(wmean(d)[1])}"))
+    zp = [p for p in zp if not any(q["x"] < p["x"] and q["y"] >= p["y"] - 0.05 for q in zp)]
+    if zp:
+        panel = ("<div class=two>" + scatter(zp, "Zip on the H100 (Pareto frontier)", "Zip time per GB (1 H100, estimated as Fig. 2a)",
+                                             "compression ratio (higher is better)", tick, 1, xfmt=fmt) + panel + "</div>")
+    return ('<figure id=fig-2b><figcaption>Fig. 2b. Left: zip time per GB on the H100 for the same versions (Pareto frontier only; zip does not run on the Mac). Right: compression ratio against unzip time per GB on a MacBook (Apple M5 Max, 48 GB, the '
             'Metal integer decoder of report 03) decoding the H100&rsquo;s GB archives bit for bit, on the same sets and weights as '
             '<a href="#fig-2a">Fig. 2a</a> (one star per version, enwik8 1/4 and PairLogs 3/4). Zip stays on the H100 (Fig. 2a). Mac times '
             'are &plusmn;10% (the laptop drifts over hours). Labelled: points that no other point beats on both axes (hover the rest).</figcaption>'
@@ -2205,7 +2240,7 @@ def table():
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     tabs = (css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + gb_table() + levers_table())
-    return figure(S) + figure(S, gpu_only=True) + fig_gains_ablation() + fig_mac(), tabs, S
+    return figure(S) + figure(S, gpu_only=True) + fig_mac(), tabs, S
 
 
 H3 = '<h3 id={id} style="display:inline;font-size:1rem;margin:0;border:0;padding:0">'

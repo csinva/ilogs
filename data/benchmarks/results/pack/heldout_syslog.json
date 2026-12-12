@@ -1,0 +1,103 @@
+{
+ "set": "heldout_syslog",
+ "mb": 64.0,
+ "segment": 16384,
+ "bytes": 33804045,
+ "inputs": 194,
+ "tokens": 11743187,
+ "residual": 4488336,
+ "markers": 33308,
+ "prep_s": 5.7,
+ "dict": {
+  "4096": {
+   "events": 3070836,
+   "packed_tokens_pct": 63.164,
+   "events_per_kb": 93.022,
+   "events_per_residual": 0.68418,
+   "pairs_used": 1637
+  },
+  "8192": {
+   "events": 3013690,
+   "packed_tokens_pct": 65.71,
+   "events_per_kb": 91.291,
+   "events_per_residual": 0.67145,
+   "pairs_used": 3065
+  },
+  "16384": {
+   "events": 2947448,
+   "packed_tokens_pct": 68.662,
+   "events_per_kb": 89.285,
+   "events_per_residual": 0.65669,
+   "pairs_used": 4277
+  },
+  "32768": {
+   "events": 2884859,
+   "packed_tokens_pct": 71.451,
+   "events_per_kb": 87.389,
+   "events_per_residual": 0.64275,
+   "pairs_used": 5169
+  },
+  "65536": {
+   "events": 2836152,
+   "packed_tokens_pct": 73.621,
+   "events_per_kb": 85.913,
+   "events_per_residual": 0.63189,
+   "pairs_used": 6162
+  }
+ },
+ "runs_4096": {
+  "cand_positions": 2632007,
+  "runs": 359782,
+  "max_pairs": 1417500,
+  "runs_even": 156789,
+  "tokens_in_even_runs": 1436161,
+  "pairs_in_even_runs": 639686,
+  "run_len_hist": {
+   "1": 96861,
+   "2": 52511,
+   "3": 21095,
+   "4": 38059,
+   "5": 31839,
+   "6": 23322,
+   "7": 15875,
+   "8": 13907,
+   "9": 66313
+  },
+  "greedy_pairs": 1417500
+ },
+ "archive_top4096": {
+  "events": 2313263,
+  "events_per_kb": 70.074
+ },
+ "level2": {
+  "4096": {
+   "events": 2985431,
+   "events_per_kb": 90.435
+  },
+  "16384": {
+   "events": 2823598,
+   "events_per_kb": 85.533
+  },
+  "65536": {
+   "events": 2544169,
+   "events_per_kb": 77.069
+  }
+ },
+ "zip": {
+  "segments": 322,
+  "seg_len_mean": 9640.2,
+  "seg_len_p10": 204,
+  "segs_lt_1k": 73,
+  "segs_full": 92,
+  "calls": 190,
+  "pieces": 511,
+  "rows": 3104144,
+  "marker_rows": 33308,
+  "tile_rows_padded": 3120320,
+  "tile_pad_pct": 0.521,
+  "marker_row_pct": 1.073,
+  "last_call_rows": 7568,
+  "call_fill_pct": 99.717
+ },
+ "seconds": 9.5
+}

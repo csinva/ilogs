@@ -8,10 +8,11 @@ A disjoint test (TEST_MB of the other half x[1::2]) is scored too.
 
 Candidates (each scored int-exact with engine_intv3.IntV3Fast, the archive's integers):
   gains        Tuner.tune as the version runs it (81 RMSNorm gain vectors, Adam lr 1.2e-2, 1 epoch)
+  gains@4e-3   the same at lr 4e-3 (the channel scales' lr)
   bias         a per-column logit bias (Q.10 nats, int add to the head's int32 logits before the CDF), fitted on the int
                engine's own logits of the train segments (cached final residuals, no backprop): iterative proportional
                fitting b += log((c + a) / (E + a)) (c = counts, E = expected counts under softmax(l / 1024 + b)), then
-               rounded to a step of BSTEP Q.10 units. bias_seen: only columns seen in the train segments
+               rounded to a step of BSTEP Q.10 units (a = 4, 4 iterations: smoke grid, job 2677928). bias_seen: only columns seen in the train segments
   sc_*         per-output-channel scales s of the linear groups (qkv, o, gate_up, down), tuned like the gains (float QAT
                forward with y * s on each group's output, same loop and lr) and folded exactly into the int file's per-column
                requant multipliers: k = round((s - 1) 2^10) int16, m' = (m (2^10 + k) + 2^9) >> 10, if m' > 32703 then
@@ -39,6 +40,21 @@ import gb_header_probe as GP  # noqa: E402
 from ilogs import versions  # noqa: E402
 from ilogs.finetune import archive_gains as AG  # noqa: E402
 
+if sys.argv[1] == "--table":  # summary of the result files: held-out / test % vs untuned and vs gains, tune s, header KB, net @ 1 GB
+    od = ROOT / "data/benchmarks/results/subset_tune"
+    rows = []
+    for f in sorted(od.glob("*.json")):
+        if f.stem.endswith("_smoke") and "--smoke" not in sys.argv:
+            continue
+        r = json.loads(f.read_text()); g = r["cands"].get("gains", {})
+        for n, c in r["cands"].items():
+            vg = lambda k: c[k] - g[k] if g else float("nan")  # noqa: E731  (pct points vs the gains arm)
+            rows.append(f"| {r['set']} | {n} | {c['heldout_pct']:+.2f} | {vg('heldout_pct'):+.2f} | {c['test_pct']:+.2f} | {vg('test_pct'):+.2f} | "
+                        f"{c['tune_s']:.0f} | {c['header_bytes'] / 1000:.1f} | {c['net_1gb_pct']:+.2f} | {c['net_1gb_test_pct']:+.2f} |")
+    print("| set | candidate | held % | vs gains (pt) | test % | vs gains (pt) | tune s | header KB | net@1GB held % | net@1GB test % |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    print("\n".join(rows))
+    sys.exit()
 SET = sys.argv[1]
 SMOKE = "--smoke" in sys.argv
 VER = os.environ.get("SUBTUNE_VERSION", "ilogs-gpu-v18.11-short-window-model")
@@ -46,11 +62,11 @@ V = versions.VERSIONS[VER]
 GA = V["archive"]["gains"]
 S, MB, SAMPLE = 8192, 64, int(GA["sample_bytes"])
 TEST_MB = float(os.environ.get("TEST_MB", "4"))
-BIAS_A, BIAS_IT = float(os.environ.get("BIAS_A", "1")), int(os.environ.get("BIAS_IT", "4"))
+BIAS_A, BIAS_IT = float(os.environ.get("BIAS_A", "4")), int(os.environ.get("BIAS_IT", "4"))
 BSTEP = int(os.environ.get("BSTEP", "16"))  # bias step in Q.10 units (16 = 1/64 nat)
 OUT = ROOT / "data/benchmarks/results/subset_tune"; OUT.mkdir(parents=True, exist_ok=True)
 TMP = os.environ.get("SUBTUNE_TMP") or tempfile.gettempdir()
-DEFAULT = "gains,bias,bias_seen,sc_all,sc_attn,sc_mlp,sc_last4,gains+bias,gains+sc"
+DEFAULT = "gains,gains@4e-3,bias,bias_seen,sc_all,sc_attn,sc_mlp,sc_last4,gains+bias,gains+sc"
 CANDS = os.environ.get("SUBTUNE_CANDS", "gains,bias,sc_all" if SMOKE else DEFAULT).split(",")
 MARKER, BASE_PAIR = 151669, 151936
 R = {"set": SET, "version": VER, "job": os.environ.get("SLURM_JOB_ID"), "smoke": SMOKE, "S": S, "mb": MB, "sample_bytes": SAMPLE,
@@ -87,7 +103,10 @@ allsegs, T.pairs = AG.pair_segments(st, S, T.pair_opt, T.meta, sinfo.pop("text_s
 T._float_pairs(T.pairs, T.pair_opt.get("rule", "file"))
 segs, held = AG.split_segments(allsegs, 0.1, "spread")
 ev = sum(len(s_) for s_ in allsegs)
-tst, _, tinfo = T.stream(AG.cut_texts(xtest, int(TEST_MB * 2**20)), S)
+TB = int(TEST_MB * 2**20)
+kt = max(1, sum(len(t.encode()) for t in xtest) // TB)  # the test spread over the other half too (strided passes, as the sample)
+xtest_s = [xtest[i] for o in range(kt) for i in range(o, len(xtest), kt)]
+tst, _, tinfo = T.stream(AG.cut_texts(xtest_s, TB), S)
 tsegs, _ = AG.pair_segments(tst, S, T.pair_opt, T.meta, tinfo.pop("text_starts"))
 R.update(sample_bytes_real=sbytes, sample_tokens=int(len(st)), sample_events=ev, train_segments=len(segs), heldout_segments=len(held),
          heldout_events=int(sum(len(s_) for s_ in held)), test_tokens=int(len(tst)), test_events=int(sum(len(s_) for s_ in tsegs)),
@@ -345,15 +364,17 @@ def do_bias(name, m, base_tensors_note, seen_only=False, grid=False, prior_s=0.0
 
 for cand in CANDS:
     torch.cuda.empty_cache()
-    if cand == "gains":
+    if cand == "gains" or cand.startswith("gains@"):  # gains@LR: the same at another lr
+        glr = float(cand.split("@")[1]) if "@" in cand else GA["lr"]
         sync(); t0 = time.time()
-        d, info = T.tune(AG.cut_texts(src, SAMPLE), sample_bytes=SAMPLE, epochs=1, lr=GA["lr"], seed=0, S=S)  # the version's call
+        d, info = T.tune(AG.cut_texts(src, SAMPLE), sample_bytes=SAMPLE, epochs=1, lr=glr, seed=0, S=S)  # the version's call
         ts = time.time() - t0
         mg = engine(AG.apply(T.tensors, d))
-        record("gains", run(mg, held), run(mg, tsegs), info["header_bytes"], info["tune_seconds"],
+        record(cand, run(mg, held), run(mg, tsegs), info["header_bytes"], info["tune_seconds"],
                dict(tuner_heldout_gain_pct=info["heldout_gain_pct"], tuner_header_bytes=info["header_bytes"], tuner_net_1gb_pct=AG.net_gain_pct(info, GB_TOKENS),
                     call_s=round(ts, 1), values=sum(int(v.numel()) for v in T.base.values())))
-        cache["gains_d"] = d
+        if cand == "gains":
+            cache["gains_d"] = d
         del mg
     elif cand in ("bias", "bias_seen"):
         do_bias(cand, m0, "base", seen_only=cand == "bias_seen", grid=SMOKE and cand == "bias")
@@ -368,7 +389,7 @@ for cand in CANDS:
         if not SC:
             install_scales()
         names = sc_names(cand)
-        lr = float(os.environ.get("SC_LR", GA["lr"]))
+        lr = float(os.environ.get("SC_LR", "4e-3"))  # smoke (job 2677928): 1.2e-2 overfits (test +2.2% vs -0.1% at 4e-3, same held-out)
         for lr_ in ([lr, lr / 3] if SMOKE and cand == "sc_all" else [lr]):
             with torch.no_grad():
                 for p in SC.values():

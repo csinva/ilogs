@@ -24,9 +24,38 @@ def mark(x, y, color, marker=None, r=5):
     return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" {paint}/>'
 
 
-def legend_icon(color, marker=None):
-    """A 13 px inline SVG of the marker, for legends."""
-    return f'<svg width="13" height="13" viewBox="-6.5 -6.5 13 13" style="flex:none">{mark(0, 0, color, marker, 4.6)}</svg>'
+def lkey(color, marker=None):
+    """The key that ties a legend entry to its points and lines: colour plus marker shape (so two series of one colour, e.g. a
+    version's short- and long-window models, stay apart)."""
+    return E(f"{color}|{marker or 'dot'}")
+
+
+def pkey(p):
+    """lkey of a scatter point (a hollow ring is its own shape), or its explicit `key` (unique series id, e.g. a version)."""
+    if "key" in p:
+        return E(str(p["key"]))
+    return lkey(p["color"], p.get("marker") or ("star" if p.get("star") else "ring" if p.get("hollow") else None))
+
+
+# Legend hover: hovering a legend entry (any element holding an icon with data-lk) dims the other series of the figure's panels,
+# thickens the matching lines and outlines, and moves them to the front; leaving restores the drawing order. Sent once per page.
+HOVER = ('<script>if(!window.__lgh){window.__lgh=1;(function(){const st=document.createElement("style");'
+         'st.textContent="svg.lgdim [data-k]{opacity:.15} svg.lgdim [data-k].lghl{opacity:1} svg.lgdim polyline.lghl,svg.lgdim line.lghl'
+         '{stroke-width:3.2px;stroke-opacity:1} svg.lgdim g.lghl polygon,svg.lgdim g.lghl circle{stroke-width:2.6px;fill-opacity:.85}";'
+         'document.head.appendChild(st);function hl(k,root,on){root.querySelectorAll("svg").forEach(s=>{const h=[...s.querySelectorAll("[data-k]")]'
+         '.filter(e=>e.dataset.k.split(" ").includes(k));if(!h.length)return;s.classList.toggle("lgdim",on);h.forEach(e=>{if(on){e.classList.add("lghl");'
+         'e.__ph=document.createComment("");e.parentNode.insertBefore(e.__ph,e);s.appendChild(e)}else{e.classList.remove("lghl");'
+         'if(e.__ph){e.__ph.replaceWith(e);e.__ph=null}}})})}function init(){document.querySelectorAll("[data-lk]").forEach(ic=>{'
+         'const it=ic.parentElement,root=it.closest("figure")||document.body;it.addEventListener("mouseenter",()=>hl(ic.dataset.lk,root,true));'
+         'it.addEventListener("mouseleave",()=>hl(ic.dataset.lk,root,false))})}document.readyState==="loading"?'
+         'document.addEventListener("DOMContentLoaded",init):init()})()}</script>')
+
+
+def legend_icon(color, marker=None, key=None):
+    """A 13 px inline SVG of the marker, for legends; data-lk ties the entry to its series in the panels (HOVER): the points' `key`
+    when given, else colour plus marker."""
+    return (f'<svg width="13" height="13" viewBox="-6.5 -6.5 13 13" style="flex:none" data-lk="{E(str(key)) if key else lkey(color, marker)}">'
+            f'{mark(0, 0, color, marker, 4.6)}</svg>')
 
 
 def _time_grid(lo, hi, gap=0.1):
@@ -89,7 +118,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
             if len(ix) > 1:
                 p0 = pts[ix[0]]
-                o.append(f'<polyline points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
+                o.append(f'<polyline data-k="{pkey(p0)}" points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
                          f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="{p0.get("gwidth", 1.5)}" stroke-opacity="{0.95 if p0.get("gwidth") else 0.7}"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
         # link: points sharing a `link` id (e.g. the short- and long-window models of one version) get a dotted line, in `lcolor`,
@@ -102,7 +131,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
             for a, b in zip(ix, ix[1:]):
                 if pts[a].get("group") != pts[b].get("group"):
-                    o.append(f'<line x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
+                    o.append(f'<line data-k="{pkey(pts[a])} {pkey(pts[b])}" x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
                              f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" stroke-width="1.6" stroke-dasharray="1.5 3" '
                              'stroke-linecap="round"/>')
         named = {G[g][0] for g in G}
@@ -164,7 +193,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         place[i] = (lx, ly, w)
     for i, p in enumerate(pts):
         x, y = xy[i]
-        hit = f'<g><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
+        hit = f'<g data-k="{pkey(p)}"><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
         if p.get("star") or p.get("marker"):  # a shape instead of a dot (star: the old flag for a 5-point star)
             dot = hit + mark(x, y, p["color"], p.get("marker") or "star") + "</g>"
         elif p.get("hollow"):
@@ -181,4 +210,4 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{E(text[i])}</text>')
     o.append("</svg>")
-    return "".join(o)
+    return "".join(o) + HOVER

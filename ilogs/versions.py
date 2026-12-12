@@ -669,6 +669,28 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19 (2026-12-12) = the best tuning-free configuration for a 1 GB archive: v18.13 (kvw16_B per-KV-head model healed on 16K
+    # rows, gate_k 0.25, int32 gate-up epilogue, gated zip-time copy hints) WITHOUT the per-archive norm-gain tuning (dropped: its
+    # gain was mostly in-sample on PairLogs, ~+0.3% out of sample there, and it made zip non-reproducible), default 16K segments.
+    "ilogs-gpu-v19": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.13 = v18.12 on kvw16_B (curves 2677962-64: 4K 14.0 min unzip at 12.11, 8K 14.8 at 12.50, 16K 13.6 min zip / 15.0 unzip at 12.55)
+    # = v18.12 on kvw16_B: kvw2_B healed 2.5K steps on 16K-event rows (v28q packed teacher; int 21918240);
+    # bits vs kvw2_B: 4K -0.06%, 8K -0.09%, 16K -0.21%; 16K vs its own 8K -0.60%.
+    "ilogs-gpu-v18.13-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2), copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.12 = v18.11 + zip-time copy hints on (ilogs/copy_dp.py, archive option copy_dp_on; gate ILOGS_COPY_DP_GATE 0.05 skips the
     # DP when few events could gain). A/B 2677671 (v18.8, 4K): PairLogs ratio +2.02%, unzip -2.6%, zip +10.8%; enwik8 skipped (zip +2%);
     # agent +0.84%, syslog +0.10%; 1 GB enwik9 2677766: skipped, zip +2.4%. Same decoder.

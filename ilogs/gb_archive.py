@@ -171,6 +171,17 @@ def _set_gains(eng, deltas, sign):
                 t.add_(d.to(t.device, t.dtype))
 
 
+def _set_scales(coder, ks, sign, st=None):
+    """archive version 4: fold (sign 1) / restore (-1) per-archive channel scales (ilogs/archive_scales.py) in the engine's
+    multipliers, before graph capture; st: also record which fast epilogues stayed on (epi3, qkr32)."""
+    if ks is None:
+        return
+    from . import archive_scales as AS
+    AS.set_scales(coder.eng, ks, sign)
+    if st is not None:
+        st["scale_flags"] = AS.engine_flags(coder.eng)
+
+
 def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0, sample_texts=None):
     """v16 zip side: tune the int model's norm gains on the first sample_bytes of the archive's texts (one Tuner per coder)."""
     from .finetune import archive_gains as AG
@@ -195,8 +206,12 @@ GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep t
 
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
-                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None):
-    """copy_dp_on: zip-time copy hints (ilogs/copy_dp.py, gated); None = env ILOGS_COPY_DP (default off), True/False = the version's choice.
+                     vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
+                     scales=None):
+    """scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
+    sample_bytes=16e6, seed=0, sample_texts=None); alone, or tuned jointly with the norm gains when gains is set too. The k blob
+    follows the (optional) gains blob in the header; kept only if the tuner's held-out estimate pays for it (GAINS_DROP_PCT).
+    copy_dp_on: zip-time copy hints (ilogs/copy_dp.py, gated); None = env ILOGS_COPY_DP (default off), True/False = the version's choice.
     pairs (ilogs/pairs.py; header flag 64): token-pair packing of the residual, dict(dict="archive" | "model" | path of a
     shared pairs.npy, n=4096, seg="tokens" | "events", rule="file" | "a" | "mean"); needs the packed vocabulary (vpack).
     fields (ilogs/gb_fields.py; header flag 128): kinds of typed fields ("ts", "hex") moved from the hoisted texts into side
@@ -205,6 +220,20 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     st = {}
     t = time.time()
     gd, gb = None, b""
+    sd, sb = None, b""  # channel scales (archive_scales): k per column, header blob
+
+    def tune_g(texts):
+        nonlocal sd
+        if scales:
+            from . import archive_scales as AS
+            o = dict(scales)
+            if gains:
+                for k_ in ("sample_bytes", "sample_texts"):
+                    o.setdefault(k_, gains.get(k_))
+            d, ks, info = AS.tune_scales(coder, texts, gains=bool(gains), **o)
+            sd = ks
+            return (d if gains else None), info
+        return tune_gains(coder, texts, **gains)
 
     def prep(texts):
         """hoist, tokenize and the global copy parse (CPU; the Rust tokenizer runs without the GIL)."""
@@ -231,33 +260,38 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         pst["prep_s"] = round(time.time() - t00, 2)
         return texts, flags, counts, offs, G, keep, copies, pst
 
-    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header.
+    tun = bool(gains or scales)
+    if tun:  # v16: per-archive norm gains (and / or channel scales), tuned on a sample of this archive's texts; the deltas travel in the header.
         # ILOGS_PREP_OVERLAP (default on): the CPU prep runs in a worker thread while the GPU tunes the gains (same bytes)
         from .finetune import archive_gains as AG
         if PREP_OVERLAP:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(1) as ex:
                 fut = ex.submit(prep, texts)
-                gd, ginfo = tune_gains(coder, texts, **gains)
+                gd, ginfo = tune_g(texts)
                 tg = time.time() - t
                 tw = time.time()
                 texts, flags, counts, offs, G, keep, copies, pst = fut.result()
             st.update(gains_s=tg, gains_info=ginfo, prep_overlap_s=round(time.time() - t, 2), prep_wait_s=round(time.time() - tw, 2))
         else:
-            gd, ginfo = tune_gains(coder, texts, **gains)
+            gd, ginfo = tune_g(texts)
             st.update(gains_s=time.time() - t, gains_info=ginfo)
-        gb = AG.serialize(gd)
+        gb = AG.serialize(gd) if gd is not None else b""
         st["gains_bytes"] = len(gb); t = time.time()
-    if not gains or not PREP_OVERLAP:
+        if sd is not None:
+            from . import archive_scales as AS
+            sb = AS.serialize(sd, len(coder.eng.layers))
+            st["scales_bytes"] = len(sb)
+    if not tun or not PREP_OVERLAP:
         texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
     st.update(pst); t = time.time()
-    if gd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
+    if gd is not None or sd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
         from .finetune import archive_gains as AG
         ng = AG.net_gain_pct(ginfo, int(keep.sum()))
         st["gains_net_pct"] = ng
         if ng is not None and ng >= GAINS_DROP_PCT:
-            gd, gb = None, b""
-            st.update(gains_bytes=0, gains_dropped=True)
+            gd, gb, sd, sb = None, b"", None, b""
+            st.update(gains_bytes=0, scales_bytes=0, gains_dropped=True)
     if select_thr is not None:  # v15.1: pass 1 codes everything to get each token's bits, then keeps the copies worth a hole
         bits = token_bits(coder, G, offs)
         st["candidates"] = int(len(copies)); st["bits_pass_s"] = time.time() - t; t = time.time()
@@ -301,6 +335,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     try:
         _set_mask(coder, present, pack)
         _set_gains(coder.eng, gd, 1)
+        _set_scales(coder, sd, 1, st)
         coder._graphs.clear()  # captured graphs hold the head's mask pointer and flag
         coder._hflags = flags
         coder.marker, coder._mk = marker, mk
@@ -318,6 +353,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         coder.marker, coder._mk, coder._cuts = None, None, None
         _set_mask(coder, None)
         _set_gains(coder.eng, gd, -1)
+        _set_scales(coder, sd, -1)
         if pr is not None:
             P.set_engine(coder.eng, None, None)
     st.update(coder.stats)
@@ -325,7 +361,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         copies, keep, mk, prec, cb = dp["copies"], dp["keep"], dp["mk"], dp["prec"], dp["cb"]
         st["events"] = dp["events"]
     head = MAGIC + coder.fp
-    out = bytearray(AMAGIC + bytes([VERSION + int(gd is not None)]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl | 64 * int(pr is not None) | 128 * int(bool(fside[0]))]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + (_varint(len(prec)) + prec if pr is not None else b"") + (_varint(len(fside[0])) + fside[0] if fside[0] else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
+    out = bytearray(AMAGIC + bytes([VERSION + (2 if sd is not None else int(gd is not None))]) + coder.fp + bytes([int(present is not None) | 2 * int(marker is not None) | 4 * int(gd is not None) | 8 * int(pack) | vfl | 64 * int(pr is not None) | 128 * int(bool(fside[0]))]) + (_varint(len(mb)) + mb if present is not None else b"") + (_varint(marker) if marker is not None else b"") + (_varint(len(gb)) + gb if gd is not None else b"") + (_varint(len(sb)) + sb if sd is not None else b"") + (_varint(len(prec)) + prec if pr is not None else b"") + (_varint(len(fside[0])) + fside[0] if fside[0] else b"") + _varint(m_far) + _varint(m_near) + _varint(len(texts)) + _varint(len(cb)) + cb)
     hdr_bytes = len(out)  # shared: magic, flags, vocabulary bitmap, marker, gains, copy list (charged to inputs by their bytes)
     body_bytes = []
     for n, b in zip(counts.tolist(), bodies):
@@ -342,7 +378,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
 
 
 def decompress_archive(coder, blob):
-    if blob[:4] != AMAGIC or blob[4] not in (VERSION, VERSION + 1) or blob[5:13] != coder.fp:
+    if blob[:4] != AMAGIC or blob[4] not in (VERSION, VERSION + 1, VERSION + 2) or blob[5:13] != coder.fp:
         raise ValueError("not a GB archive of this coder")
     pos = 13
     present, marker = None, None
@@ -362,6 +398,12 @@ def decompress_archive(coder, blob):
         from .finetune import archive_gains as AG
         L, pos = _read_varint(blob, pos)
         gd = {n: v for n, v in AG.deserialize(bytes(blob[pos:pos + L])).items() if np.any(v)}
+        pos += L
+    sd = None
+    if blob[4] == VERSION + 2:  # archive version 4: per-archive channel scales (archive_scales), after the gains blob
+        from . import archive_scales as AS
+        L, pos = _read_varint(blob, pos)
+        sd = AS.deserialize(bytes(blob[pos:pos + L]))
         pos += L
     pr = None
     if fl & 64:  # token pairs (ilogs/pairs.py)
@@ -410,6 +452,7 @@ def decompress_archive(coder, blob):
     try:
         _set_mask(coder, present, bool(fl & 8))
         _set_gains(coder.eng, gd, 1)
+        _set_scales(coder, sd, 1)
         coder._graphs.clear()
         coder.marker, coder._mk = marker, mk
         coder._np_log = UNZIP_NP or sm is not None
@@ -429,6 +472,7 @@ def decompress_archive(coder, blob):
         coder.marker, coder._mk = None, None
         _set_mask(coder, None)
         _set_gains(coder.eng, gd, -1)
+        _set_scales(coder, sd, -1)
         if pr is not None:
             P.set_engine(coder.eng, None, None)
     if sm is not None:  # the worker already gave every text (same steps, one input at a time)
