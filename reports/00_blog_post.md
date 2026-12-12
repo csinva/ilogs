@@ -274,15 +274,6 @@ past the encoded value, the decoder reads the wrong token and every later predic
 Integer arithmetic keeps the boundaries fixed.
 :::
 
-::: details.fail What we tried & left out
-- **Tuning on each archive.** Tuning normalization gains at zip time saved 0.3% of bits out of sample, made zip 6×
-  slower on a 10 MB archive and not repeatable.
-- **Model-priced copies at zip time.** Choosing copies with the model’s own costs gained 0.8% ratio but made zip
-  1.2× slower.
-- **A scan layer.** Replacing one attention layer with integer sliding sums cost 0.4% of bits for at most 6% faster unzip.
-- **A two-level output head.** It cost 2.1% of bits and did not transfer across kinds of text.
-:::
-
 ## 4. Conclusion {#sec-4}
 
 Language models compress agent logs far better than classical tools, but until now a round trip through one took days
@@ -297,6 +288,15 @@ suits archives that are written once and read now and then, such as agent traces
 often. It is also built for text only: we trained the model on logs and prose and tested it only on text, so images,
 audio or files that are already compressed are better left to other tools. Check out the code today on
 [GitHub](https://github.com/csinva/ilogs).
+
+::: details.fail What we tried & left out
+- **Tuning on each archive.** Tuning normalization gains at zip time saved 0.3% of bits out of sample, made zip 6×
+  slower on a 10 MB archive and not repeatable.
+- **Model-priced copies at zip time.** Choosing copies with the model’s own costs gained 0.8% ratio but made zip
+  1.2× slower.
+- **A scan layer.** Replacing one attention layer with integer sliding sums cost 0.4% of bits for at most 6% faster unzip.
+- **A two-level output head.** It cost 2.1% of bits and did not transfer across kinds of text.
+:::
 
 ::: details Computational cost
 This comparison reuses existing benchmark runs.
