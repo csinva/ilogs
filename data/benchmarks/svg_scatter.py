@@ -118,6 +118,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
              f'{E(ylabel)}</text>')
     xy = [(X(p["x"]), Y(p["y"])) for p in pts]
     grouped = any("group" in p for p in pts)
+    linepts = []  # points along the drawn lines, which labels avoid
+
+    def trace(a, b):
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 4))
+        linepts.extend((a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(n + 1))
     if grouped:
         G = {}
         for i, p in enumerate(pts):
@@ -127,6 +132,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
             if len(ix) > 1:
                 p0 = pts[ix[0]]
+                for a, b in zip(ix, ix[1:]):
+                    trace(xy[a], xy[b])
                 o.append(f'<polyline data-k="{pkey(p0)}" points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
                          f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="{p0.get("gwidth", 1.5)}" stroke-opacity="{0.95 if p0.get("gwidth") else 0.7}"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
@@ -140,6 +147,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             ix.sort(key=lambda i: (pts[i].get("gord", 0), xy[i][0]))
             for a, b in zip(ix, ix[1:]):
                 if pts[a].get("group") != pts[b].get("group"):
+                    trace(xy[a], xy[b])
                     o.append(f'<line data-k="{pkey(pts[a])} {pkey(pts[b])}" x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
                              f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" stroke-width="1.6" stroke-dasharray="1.5 3" '
                              'stroke-linecap="round"/>')
@@ -199,7 +207,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         if any(overlap(box, b) for b in labels) or any(overlap(box, d) for d in dots):
             return False
-        if any(inside(q, box) for seg in leaders for q in seg):
+        if any(inside(q, box) for seg in leaders for q in seg) or any(inside(q, box) for q in linepts):
             return False
         end = leader(x, y, box)
         if end:
