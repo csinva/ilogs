@@ -208,8 +208,9 @@ NEWGB += [("v187sgb", "ilogs-gpu-v18.7-short-window-model", "v18.6 + int32 q/k n
           ("v187lgb", "ilogs-gpu-v18.7-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#1971c2", ["ilogs-gpu-v18.2-long-window-model"])]
 NEWGB += [("v188sgb", "ilogs-gpu-v18.8-short-window-model", "v18.7 on the v28q model (v27g trained 15K more steps), short-window model, 2K-8K", "#0c8599", ["ilogs-gpu-v18.8-short-window-model"]),
           ("v188lgb", "ilogs-gpu-v18.8-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#0c8599", ["ilogs-gpu-v18.2-long-window-model"])]
-NEWGB += [("v189asgb", "ilogs-gpu-v18.9a-short-window-model", "v18.8 + per-KV-head windows, heal A (short heads 117/181), 2K-8K", "#e8590c", ["ilogs-gpu-v18.9a-short-window-model"]),
-          ("v189bsgb", "ilogs-gpu-v18.9b-short-window-model", "v18.8 + per-KV-head windows, heal B (short heads 245), 2K-8K", "#d9480f", ["ilogs-gpu-v18.9b-short-window-model"])]
+NEWGB += [("v189bsgb", "ilogs-gpu-v18.9b-short-window-model", "v18.8 + per-KV-head windows, heal B (short heads 245), 2K-8K", "#d9480f", ["ilogs-gpu-v18.9b-short-window-model"])]
+NEWGB += [("v189sgb", "ilogs-gpu-v18.9-short-window-model", "v18.8 + per-KV-head windows (healed kvw_A: 4 of 8 KV heads of layers 3 and 10 at 117 / 181, locals 53 / 117), 2K-8K", "#e8590c", ["ilogs-gpu-v18.9-short-window-model", "ilogs-gpu-v18.9a-short-window-model"]),
+          ("v189lgb", "ilogs-gpu-v18.9-long-window-model", "the long-window part (v18.2-long-window-model), 8K-32K", "#e8590c", ["ilogs-gpu-v18.2-long-window-model"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
 JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 32768)),
         "v181sgb": ("v18.1", 0, (2048, 8192)), "v181lgb": ("v18.1", -10**6, (8192, 32768)),
@@ -220,8 +221,9 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v186sgb": ("v18.6", 0, (2048, 8192)), "v186lgb": ("v18.6", -10**6, (8192, 32768)),
         "v187sgb": ("v18.7", 0, (2048, 8192)), "v187lgb": ("v18.7", -10**6, (8192, 32768)),
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
-        "v189asgb": ("v18.9a", 0, (2048, 8192)), "v189bsgb": ("v18.9b", 0, (2048, 8192))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9a": "#e8590c", "v18.9b": "#d9480f"}
+        "v189bsgb": ("v18.9b", 0, (2048, 8192)),
+        "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
