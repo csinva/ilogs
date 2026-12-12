@@ -1179,7 +1179,8 @@ numpy detokenizer (<code>fast_detok.py</code>) and forks main's streaming worker
 expansion, detokenization, field restore and unhoist per input, while the Metal decode goes on). Fork after the Metal engine has
 started works on macOS, and both sets decode exactly (ratios 14.218 / 8.296). The CPU time after the decode fell from 3.7 to
 0.8 s on PairLogs and from 3.6 to 0.08 s on enwik8 (against v18.3, same model and format), but it was under 0.6% of the Mac's
-time, so h/GB does not change measurably (2.6 / 4.3 h/GB; the GPU decode varies by about 3% between runs). ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+time, so h/GB does not change measurably (2.6 / 4.3 h/GB; the GPU decode varies by about 3% between runs). Archives of v18.5 zipped at 8K segments (the
+best-ratio point of report 01 Fig. 2a: 14.381 / 8.341) decode exactly as well (2.8 / 4.4 h/GB). ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
 v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
 (ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
