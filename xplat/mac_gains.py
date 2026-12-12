@@ -179,7 +179,9 @@ def mac_tuner_class(m_int, gains_log):
             tot = 0.0
             for seg, (lo, hi) in zip(segs, teacher_bounds(m_int, [np.asarray(s, np.int64) for s in segs], self.eos, log=gains_log)):
                 ok = np.asarray(seg) != MARKER
-                tot += float((-(np.log2((hi - lo).astype(np.float64)) - 30) * ok).sum())
+                w = (hi - lo)[ok].astype(np.float64)   # markers are fed, not coded (their interval may be empty: -inf * 0 = nan)
+                assert (w > 0).all(), "empty interval on a coded held-out token"
+                tot += float((30 - np.log2(w)).sum())
             return tot
 
     return MacTuner
