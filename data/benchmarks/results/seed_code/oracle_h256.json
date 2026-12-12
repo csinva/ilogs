@@ -1,0 +1,904 @@
+{
+ "horizon": 256,
+ "cuts_per_set": 100,
+ "id_bits": [
+  8,
+  16
+ ],
+ "sets": {
+  "enwik8": {
+   "cuts": 100,
+   "of": 1006,
+   "cold_bits": 1699706.9480220827,
+   "w8_bits": 1682525.702074974,
+   "cold_prefix_bits": 116313.984375,
+   "w8_prefix_bits": 102034.171875,
+   "arms": {
+    "L64_N1": {
+     "prefix_bits": {
+      "constant": 121999.98203153635
+     },
+     "prefix_bits_best_fixed": 121999.98203153635,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "constant": {
+      "bits": 1706562.1524987768,
+      "gain_bits": -6855.204476694111,
+      "recovered_gross": -0.39899344307144147,
+      "recovered_net": {
+       "8": -0.39899344307144147,
+       "16": -0.39899344307144147
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L64_N16": {
+     "prefix_bits": {
+      "oracle": 118172.09869191056,
+      "realistic": 120563.26136144638
+     },
+     "prefix_bits_best_fixed": 119116.3247968804,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1702675.631214834,
+      "gain_bits": -2968.6831927513704,
+      "recovered_gross": -0.1727862578703708,
+      "recovered_net": {
+       "8": -0.21934865517629087,
+       "16": -0.265911052482211
+      },
+      "distinct_ids": 12
+     },
+     "realistic": {
+      "bits": 1705164.8243769305,
+      "gain_bits": -5457.876354847802,
+      "recovered_gross": -0.31766475910126274,
+      "recovered_net": {
+       "8": -0.36422715640718284,
+       "16": -0.41078955371310294
+      },
+      "distinct_ids": 10
+     }
+    },
+    "L64_N64": {
+     "prefix_bits": {
+      "oracle": 117247.01475521596,
+      "realistic": 119341.62043079457
+     },
+     "prefix_bits_best_fixed": 118631.28702716228,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1701912.0930850082,
+      "gain_bits": -2205.145062925527,
+      "recovered_gross": -0.12834605067140814,
+      "recovered_net": {
+       "8": -0.17490844797732824,
+       "16": -0.2214708452832483
+      },
+      "distinct_ids": 26
+     },
+     "realistic": {
+      "bits": 1704108.4101669912,
+      "gain_bits": -4401.462144908495,
+      "recovered_gross": -0.2561782863977457,
+      "recovered_net": {
+       "8": -0.30274068370366575,
+       "16": -0.34930308100958585
+      },
+      "distinct_ids": 32
+     }
+    },
+    "L64_N256": {
+     "prefix_bits": {
+      "oracle": 116418.26727658714,
+      "realistic": 118958.5682931427
+     },
+     "prefix_bits_best_fixed": 117902.04016508571,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1701081.072387409,
+      "gain_bits": -1374.12436532625,
+      "recovered_gross": -0.07997815580758266,
+      "recovered_net": {
+       "8": -0.12654055311350274,
+       "16": -0.1731029504194228
+      },
+      "distinct_ids": 41
+     },
+     "realistic": {
+      "bits": 1703388.2292930677,
+      "gain_bits": -3681.281270985026,
+      "recovered_gross": -0.21426160141805903,
+      "recovered_net": {
+       "8": -0.2608239987239791,
+       "16": -0.3073863960298992
+      },
+      "distinct_ids": 59
+     }
+    },
+    "L256_N1": {
+     "prefix_bits": {
+      "constant": 121910.67703012197
+     },
+     "prefix_bits_best_fixed": 121910.67703012197,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "constant": {
+      "bits": 1707408.3746347602,
+      "gain_bits": -7701.426612677518,
+      "recovered_gross": -0.44824610720234614,
+      "recovered_net": {
+       "8": -0.44824610720234614,
+       "16": -0.44824610720234614
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L256_N16": {
+     "prefix_bits": {
+      "oracle": 118870.90002972828,
+      "realistic": 122432.20879550834
+     },
+     "prefix_bits_best_fixed": 119856.3022741083,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1703243.915024797,
+      "gain_bits": -3536.9670027142856,
+      "recovered_gross": -0.20586207854788985,
+      "recovered_net": {
+       "8": -0.25242447585380995,
+       "16": -0.29898687315973
+      },
+      "distinct_ids": 10
+     },
+     "realistic": {
+      "bits": 1707272.4361664022,
+      "gain_bits": -7565.4881443195045,
+      "recovered_gross": -0.440334080986291,
+      "recovered_net": {
+       "8": -0.4868964782922111,
+       "16": -0.5334588755981312
+      },
+      "distinct_ids": 11
+     }
+    },
+    "L256_N64": {
+     "prefix_bits": {
+      "oracle": 117778.23417580276,
+      "realistic": 121114.70983804425
+     },
+     "prefix_bits_best_fixed": 118455.16903491147,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1702474.9151002062,
+      "gain_bits": -2767.9670781234745,
+      "recovered_gross": -0.16110397852661493,
+      "recovered_net": {
+       "8": -0.20766637583253503,
+       "16": -0.2542287731384551
+      },
+      "distinct_ids": 18
+     },
+     "realistic": {
+      "bits": 1705847.1092070497,
+      "gain_bits": -6140.16118496703,
+      "recovered_gross": -0.3573757807710299,
+      "recovered_net": {
+       "8": -0.4039381780769499,
+       "16": -0.45050057538287
+      },
+      "distinct_ids": 29
+     }
+    },
+    "L256_N256": {
+     "prefix_bits": {
+      "oracle": 117480.86451795827,
+      "realistic": 120819.5327751726
+     },
+     "prefix_bits_best_fixed": 119126.50615337379,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1702396.056717491,
+      "gain_bits": -2689.1086954083294,
+      "recovered_gross": -0.15651418434300882,
+      "recovered_net": {
+       "8": -0.20307658164892892,
+       "16": -0.249638978954849
+      },
+      "distinct_ids": 42
+     },
+     "realistic": {
+      "bits": 1705407.2968273687,
+      "gain_bits": -5700.34880528599,
+      "recovered_gross": -0.3317773823175664,
+      "recovered_net": {
+       "8": -0.3783397796234865,
+       "16": -0.4249021769294066
+      },
+      "distinct_ids": 54
+     }
+    }
+   },
+   "excess_bits": 17181.245947108604
+  },
+  "pairlogs": {
+   "cuts": 100,
+   "of": 833,
+   "cold_bits": 1083794.2793742896,
+   "w8_bits": 1049782.0303092909,
+   "cold_prefix_bits": 91107.2890625,
+   "w8_prefix_bits": 65092.046875,
+   "arms": {
+    "L64_N1": {
+     "prefix_bits": {
+      "constant": 97849.9387524958
+     },
+     "prefix_bits_best_fixed": 97849.9387524958,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "constant": {
+      "bits": 1090989.7598765446,
+      "gain_bits": -7195.480502255028,
+      "recovered_gross": -0.21155556307094517,
+      "recovered_net": {
+       "8": -0.21155556307094517,
+       "16": -0.21155556307094517
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L64_N16": {
+     "prefix_bits": {
+      "oracle": 92942.45337088773,
+      "realistic": 96106.84645738831
+     },
+     "prefix_bits_best_fixed": 93738.96451460925,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1085895.4023451004,
+      "gain_bits": -2101.1229708108585,
+      "recovered_gross": -0.06177547879281763,
+      "recovered_net": {
+       "8": -0.08529641674876313,
+       "16": -0.10881735470470864
+      },
+      "distinct_ids": 9
+     },
+     "realistic": {
+      "bits": 1089404.8509946163,
+      "gain_bits": -5610.571620326722,
+      "recovered_gross": -0.16495738372386684,
+      "recovered_net": {
+       "8": -0.18847832167981235,
+       "16": -0.21199925963575786
+      },
+      "distinct_ids": 13
+     }
+    },
+    "L64_N64": {
+     "prefix_bits": {
+      "oracle": 92094.62061026019,
+      "realistic": 95340.7198912571
+     },
+     "prefix_bits_best_fixed": 93390.4741900482,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1084906.9700153153,
+      "gain_bits": -1112.6906410257798,
+      "recovered_gross": -0.03271440941466075,
+      "recovered_net": {
+       "8": -0.05623534737060625,
+       "16": -0.07975628532655177
+      },
+      "distinct_ids": 25
+     },
+     "realistic": {
+      "bits": 1088337.3389351382,
+      "gain_bits": -4543.059560848633,
+      "recovered_gross": -0.13357127757610715,
+      "recovered_net": {
+       "8": -0.15709221553205266,
+       "16": -0.18061315348799817
+      },
+      "distinct_ids": 26
+     }
+    },
+    "L64_N256": {
+     "prefix_bits": {
+      "oracle": 91505.09364782325,
+      "realistic": 95556.08653939725
+     },
+     "prefix_bits_best_fixed": 92981.70989923719,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1084716.1397585943,
+      "gain_bits": -921.8603843047749,
+      "recovered_gross": -0.027103776129095866,
+      "recovered_net": {
+       "8": -0.05062471408504137,
+       "16": -0.07414565204098687
+      },
+      "distinct_ids": 45
+     },
+     "realistic": {
+      "bits": 1088863.3654551576,
+      "gain_bits": -5069.08608086803,
+      "recovered_gross": -0.14903707400180488,
+      "recovered_net": {
+       "8": -0.1725580119577504,
+       "16": -0.19607894991369587
+      },
+      "distinct_ids": 50
+     }
+    },
+    "L256_N1": {
+     "prefix_bits": {
+      "constant": 97851.22615072079
+     },
+     "prefix_bits_best_fixed": 97851.22615072079,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "constant": {
+      "bits": 1091838.225863621,
+      "gain_bits": -8043.946489331545,
+      "recovered_gross": -0.2365014578706412,
+      "recovered_net": {
+       "8": -0.2365014578706412,
+       "16": -0.2365014578706412
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L256_N16": {
+     "prefix_bits": {
+      "oracle": 93113.76873391969,
+      "realistic": 98121.8177834628
+     },
+     "prefix_bits_best_fixed": 94284.77691679203,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1086096.0217288353,
+      "gain_bits": -2301.7423545457423,
+      "recovered_gross": -0.06767392388980291,
+      "recovered_net": {
+       "8": -0.09119486184574842,
+       "16": -0.11471579980169393
+      },
+      "distinct_ids": 10
+     },
+     "realistic": {
+      "bits": 1091677.7581819447,
+      "gain_bits": -7883.478807655163,
+      "recovered_gross": -0.23178351988983542,
+      "recovered_net": {
+       "8": -0.25530445784578093,
+       "16": -0.27882539580172644
+      },
+      "distinct_ids": 15
+     }
+    },
+    "L256_N64": {
+     "prefix_bits": {
+      "oracle": 92340.17078236368,
+      "realistic": 97298.72149023903
+     },
+     "prefix_bits_best_fixed": 92843.26442194945,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1085513.9744960468,
+      "gain_bits": -1719.6951217572205,
+      "recovered_gross": -0.05056105282749217,
+      "recovered_net": {
+       "8": -0.07408199078343768,
+       "16": -0.09760292873938319
+      },
+      "distinct_ids": 12
+     },
+     "realistic": {
+      "bits": 1090810.9551313312,
+      "gain_bits": -7016.675757041667,
+      "recovered_gross": -0.20629849392295502,
+      "recovered_net": {
+       "8": -0.2298194318789005,
+       "16": -0.25334036983484604
+      },
+      "distinct_ids": 32
+     }
+    },
+    "L256_N256": {
+     "prefix_bits": {
+      "oracle": 92070.61301650884,
+      "realistic": 97230.66492503218
+     },
+     "prefix_bits_best_fixed": 93713.89292637637,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1085305.4024954822,
+      "gain_bits": -1511.1231211926788,
+      "recovered_gross": -0.04442879147170965,
+      "recovered_net": {
+       "8": -0.06794972942765516,
+       "16": -0.09147066738360066
+      },
+      "distinct_ids": 39
+     },
+     "realistic": {
+      "bits": 1091032.4667399714,
+      "gain_bits": -7238.187365681864,
+      "recovered_gross": -0.2128111949271397,
+      "recovered_net": {
+       "8": -0.23633213288308522,
+       "16": -0.25985307083903075
+      },
+      "distinct_ids": 53
+     }
+    }
+   },
+   "excess_bits": 34012.2490649987
+  },
+  "agent": {
+   "cuts": 100,
+   "of": 134,
+   "cold_bits": 1287333.1174167122,
+   "w8_bits": 1248873.1365312175,
+   "cold_prefix_bits": 104997.5390625,
+   "w8_prefix_bits": 77555.1796875,
+   "arms": {
+    "L64_N1": {
+     "prefix_bits": {
+      "constant": 111709.43605455151
+     },
+     "prefix_bits_best_fixed": 111709.43605455151,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "constant": {
+      "bits": 1296322.918927166,
+      "gain_bits": -8989.80151045369,
+      "recovered_gross": -0.2337443052095799,
+      "recovered_net": {
+       "8": -0.2337443052095799,
+       "16": -0.2337443052095799
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L64_N16": {
+     "prefix_bits": {
+      "oracle": 107440.63147797823,
+      "realistic": 110456.63093780403
+     },
+     "prefix_bits_best_fixed": 108936.82921283183,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1290735.7620293119,
+      "gain_bits": -3402.64461259963,
+      "recovered_gross": -0.0884723427900336,
+      "recovered_net": {
+       "8": -0.10927318516127153,
+       "16": -0.13007402753250946
+      },
+      "distinct_ids": 13
+     },
+     "realistic": {
+      "bits": 1293694.3802564016,
+      "gain_bits": -6361.262839689385,
+      "recovered_gross": -0.1653995320129904,
+      "recovered_net": {
+       "8": -0.18620037438422835,
+       "16": -0.2070012167554663
+      },
+      "distinct_ids": 13
+     }
+    },
+    "L64_N64": {
+     "prefix_bits": {
+      "oracle": 105287.90092923408,
+      "realistic": 108210.64029592184
+     },
+     "prefix_bits_best_fixed": 106820.70858467519,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1287990.5538772263,
+      "gain_bits": -657.4364605140872,
+      "recovered_gross": -0.017094040230322655,
+      "recovered_net": {
+       "8": -0.03789488260156059,
+       "16": -0.05869572497279853
+      },
+      "distinct_ids": 26
+     },
+     "realistic": {
+      "bits": 1291281.2592600447,
+      "gain_bits": -3948.1418433324434,
+      "recovered_gross": -0.10265584517805867,
+      "recovered_net": {
+       "8": -0.12345668754929662,
+       "16": -0.14425752992053456
+      },
+      "distinct_ids": 30
+     }
+    },
+    "L64_N256": {
+     "prefix_bits": {
+      "oracle": 104751.73266416654,
+      "realistic": 108118.82203229127
+     },
+     "prefix_bits_best_fixed": 107001.14468046695,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 1287837.679376685,
+      "gain_bits": -504.56195997283794,
+      "recovered_gross": -0.013119142244897334,
+      "recovered_net": {
+       "8": -0.03391998461613527,
+       "16": -0.05472082698737321
+      },
+      "distinct_ids": 51
+     },
+     "realistic": {
+      "bits": 1291201.0583579114,
+      "gain_bits": -3867.9409411991946,
+      "recovered_gross": -0.10057053727392769,
+      "recovered_net": {
+       "8": -0.12137137964516563,
+       "16": -0.14217222201640356
+      },
+      "distinct_ids": 58
+     }
+    },
+    "L256_N1": {
+     "prefix_bits": {
+      "constant": 111597.08874538529
+     },
+     "prefix_bits_best_fixed": 111597.08874538529,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "constant": {
+      "bits": 1296311.9766113,
+      "gain_bits": -8978.859194587683,
+      "recovered_gross": -0.23345979347519852,
+      "recovered_net": {
+       "8": -0.23345979347519852,
+       "16": -0.23345979347519852
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L256_N16": {
+     "prefix_bits": {
+      "oracle": 108005.8025374197,
+      "realistic": 112170.98418265859
+     },
+     "prefix_bits_best_fixed": 109862.1115825137,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1291317.9388762326,
+      "gain_bits": -3984.8214595203754,
+      "recovered_gross": -0.10360955382126202,
+      "recovered_net": {
+       "8": -0.12441039619249997,
+       "16": -0.1452112385637379
+      },
+      "distinct_ids": 13
+     },
+     "realistic": {
+      "bits": 1295786.6133496012,
+      "gain_bits": -8453.495932888938,
+      "recovered_gross": -0.21979979548240475,
+      "recovered_net": {
+       "8": -0.2406006378536427,
+       "16": -0.26140148022488063
+      },
+      "distinct_ids": 16
+     }
+    },
+    "L256_N64": {
+     "prefix_bits": {
+      "oracle": 105733.52235612296,
+      "realistic": 109932.37297428213
+     },
+     "prefix_bits_best_fixed": 106889.0084097046,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1288773.402401026,
+      "gain_bits": -1440.284984313883,
+      "recovered_gross": -0.03744892616046748,
+      "recovered_net": {
+       "8": -0.058249768531705416,
+       "16": -0.07905061090294335
+      },
+      "distinct_ids": 18
+     },
+     "realistic": {
+      "bits": 1293090.434263829,
+      "gain_bits": -5757.316847116686,
+      "recovered_gross": -0.14969630027268346,
+      "recovered_net": {
+       "8": -0.1704971426439214,
+       "16": -0.19129798501515935
+      },
+      "distinct_ids": 37
+     }
+    },
+    "L256_N256": {
+     "prefix_bits": {
+      "oracle": 105226.02791732195,
+      "realistic": 109788.4281129636
+     },
+     "prefix_bits_best_fixed": 107269.35711926367,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 1288290.2503974505,
+      "gain_bits": -957.1329807383008,
+      "recovered_gross": -0.02488646532581314,
+      "recovered_net": {
+       "8": -0.04568730769705108,
+       "16": -0.06648815006828901
+      },
+      "distinct_ids": 47
+     },
+     "realistic": {
+      "bits": 1292976.1757347635,
+      "gain_bits": -5643.058318051277,
+      "recovered_gross": -0.14672545820685962,
+      "recovered_net": {
+       "8": -0.16752630057809753,
+       "16": -0.18832714294933547
+      },
+      "distinct_ids": 60
+     }
+    }
+   },
+   "excess_bits": 38459.98088549473
+  },
+  "syslog": {
+   "cuts": 100,
+   "of": 155,
+   "cold_bits": 789375.8628789205,
+   "w8_bits": 733090.5941598708,
+   "cold_prefix_bits": 92908.8046875,
+   "w8_prefix_bits": 47398.82421875,
+   "arms": {
+    "L64_N1": {
+     "prefix_bits": {
+      "constant": 97249.57507293871
+     },
+     "prefix_bits_best_fixed": 97249.57507293871,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "constant": {
+      "bits": 793554.4966617627,
+      "gain_bits": -4178.6337828421965,
+      "recovered_gross": -0.0742402741950122,
+      "recovered_net": {
+       "8": -0.0742402741950122,
+       "16": -0.0742402741950122
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L64_N16": {
+     "prefix_bits": {
+      "oracle": 94333.48889239125,
+      "realistic": 96891.85165766306
+     },
+     "prefix_bits_best_fixed": 95448.09232641615,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 790695.2726845572,
+      "gain_bits": -1319.4098056367366,
+      "recovered_gross": -0.023441476529544973,
+      "recovered_net": {
+       "8": -0.03765478701391404,
+       "16": -0.051868097498283104
+      },
+      "distinct_ids": 11
+     },
+     "realistic": {
+      "bits": 793573.6024705272,
+      "gain_bits": -4197.73959160666,
+      "recovered_gross": -0.07457972018504257,
+      "recovered_net": {
+       "8": -0.08879303066941163,
+       "16": -0.1030063411537807
+      },
+      "distinct_ids": 12
+     }
+    },
+    "L64_N64": {
+     "prefix_bits": {
+      "oracle": 93498.28432291558,
+      "realistic": 96721.41211025075
+     },
+     "prefix_bits_best_fixed": 94599.3663355979,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 790054.9872850435,
+      "gain_bits": -679.1244061229518,
+      "recovered_gross": -0.012065757552172832,
+      "recovered_net": {
+       "8": -0.026279068036541897,
+       "16": -0.04049237852091096
+      },
+      "distinct_ids": 22
+     },
+     "realistic": {
+      "bits": 793553.415835006,
+      "gain_bits": -4177.552956085536,
+      "recovered_gross": -0.0742210715371719,
+      "recovered_net": {
+       "8": -0.08843438202154097,
+       "16": -0.10264769250591003
+      },
+      "distinct_ids": 26
+     }
+    },
+    "L64_N256": {
+     "prefix_bits": {
+      "oracle": 93165.87617861532,
+      "realistic": 96869.36234079643
+     },
+     "prefix_bits_best_fixed": 94547.17600349728,
+     "primer_events_per_segment": 64,
+     "overhead_frac": 0.015625,
+     "oracle": {
+      "bits": 789512.6620316732,
+      "gain_bits": -136.7991527527338,
+      "recovered_gross": -0.0024304610400915456,
+      "recovered_net": {
+       "8": -0.01664377152446061,
+       "16": -0.030857082008829674
+      },
+      "distinct_ids": 45
+     },
+     "realistic": {
+      "bits": 793433.8450390657,
+      "gain_bits": -4057.982160145184,
+      "recovered_gross": -0.07209670047771771,
+      "recovered_net": {
+       "8": -0.08631001096208678,
+       "16": -0.10052332144645584
+      },
+      "distinct_ids": 50
+     }
+    },
+    "L256_N1": {
+     "prefix_bits": {
+      "constant": 97346.42278928014
+     },
+     "prefix_bits_best_fixed": 97346.42278928014,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "constant": {
+      "bits": 794233.5728790546,
+      "gain_bits": -4857.710000134073,
+      "recovered_gross": -0.08630517559366259,
+      "recovered_net": {
+       "8": -0.08630517559366259,
+       "16": -0.08630517559366259
+      },
+      "distinct_ids": 1
+     }
+    },
+    "L256_N16": {
+     "prefix_bits": {
+      "oracle": 94510.50849325075,
+      "realistic": 97478.73610905523
+     },
+     "prefix_bits_best_fixed": 95297.74535660507,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 790825.023732863,
+      "gain_bits": -1449.160853942507,
+      "recovered_gross": -0.025746716448597825,
+      "recovered_net": {
+       "8": -0.039960026932966894,
+       "16": -0.05417333741733595
+      },
+      "distinct_ids": 10
+     },
+     "realistic": {
+      "bits": 794287.1716827237,
+      "gain_bits": -4911.308803803171,
+      "recovered_gross": -0.08725744614133712,
+      "recovered_net": {
+       "8": -0.10147075662570619,
+       "16": -0.11568406711007526
+      },
+      "distinct_ids": 12
+     }
+    },
+    "L256_N64": {
+     "prefix_bits": {
+      "oracle": 93506.96717118609,
+      "realistic": 97180.50221691265
+     },
+     "prefix_bits_best_fixed": 94144.51063761294,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 790062.3492954463,
+      "gain_bits": -686.4864165257895,
+      "recovered_gross": -0.01219655572672869,
+      "recovered_net": {
+       "8": -0.026409866211097754,
+       "16": -0.04062317669546682
+      },
+      "distinct_ids": 14
+     },
+     "realistic": {
+      "bits": 793977.4925521654,
+      "gain_bits": -4601.629673244897,
+      "recovered_gross": -0.08175548909989436,
+      "recovered_net": {
+       "8": -0.09596879958426342,
+       "16": -0.11018211006863249
+      },
+      "distinct_ids": 27
+     }
+    },
+    "L256_N256": {
+     "prefix_bits": {
+      "oracle": 93609.37125318611,
+      "realistic": 97570.27937108444
+     },
+     "prefix_bits_best_fixed": 95297.74535660507,
+     "primer_events_per_segment": 256,
+     "overhead_frac": 0.0625,
+     "oracle": {
+      "bits": 790025.1423741968,
+      "gain_bits": -649.2794952762779,
+      "recovered_gross": -0.011535513821870218,
+      "recovered_net": {
+       "8": -0.025748824306239284,
+       "16": -0.039962134790608346
+      },
+      "distinct_ids": 41
+     },
+     "realistic": {
+      "bits": 794478.9817730138,
+      "gain_bits": -5103.118894093321,
+      "recovered_gross": -0.09066526660049808,
+      "recovered_net": {
+       "8": -0.10487857708486714,
+       "16": -0.11909188756923621
+      },
+      "distinct_ids": 49
+     }
+    }
+   },
+   "excess_bits": 56285.26871904975
+  }
+ },
+ "causal_check": {
+  "first_half_bits_8k": 3030.2568537209686,
+  "first_half_bits_alone": 3030.2568537209686,
+  "max_abs_bits": 0.0,
+  "state_max_abs": 1.78125,
+  "state_mean_abs": 0.19376373291015625,
+  "state_abs_mean": 1.86431884765625,
+  "state_cos": 0.9957374930381775
+ },
+ "seconds": 1250
+}

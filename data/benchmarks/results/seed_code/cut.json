@@ -1,0 +1,295 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "kv_grids": "fixed steps of the int file (fixed_kv_grids)",
+ "grids": [
+  {
+   "k_log2": -4,
+   "v_log2": [
+    -7,
+    -5
+   ]
+  },
+  {
+   "k_log2": -4,
+   "v_log2": [
+    -8,
+    -6
+   ]
+  },
+  {
+   "k_log2": -4,
+   "v_log2": [
+    -8,
+    -5
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -6,
+    -4
+   ]
+  },
+  {
+   "k_log2": -4,
+   "v_log2": [
+    -5,
+    -3
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -5,
+    -2
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -4,
+    -2
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -3,
+    -2
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -3,
+    -1
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -3,
+    -1
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -2,
+    0
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -2,
+    0
+   ]
+  },
+  {
+   "k_log2": -3,
+   "v_log2": [
+    -1,
+    2
+   ]
+  },
+  {
+   "k_log2": -4,
+   "v_log2": [
+    -1,
+    0
+   ]
+  }
+ ],
+ "bands": [
+  "0-64",
+  "64-256",
+  "256-1K",
+  "1K-4K"
+ ],
+ "sets": {
+  "enwik8": {
+   "bytes": 34593884,
+   "parents": 1006,
+   "cuts": 1006,
+   "events": 8240105,
+   "bits_8k": 34022426.1,
+   "bits_4k": 34201331.5,
+   "bpb_8k": 0.9834809556691262,
+   "bpb_4k": 0.9886525452442755,
+   "excess_bits": 178905.4,
+   "excess_pct_of_8k_bits": 0.5258454213412634,
+   "excess_bits_per_cut": 177.8383398194112,
+   "by_band": {
+    "0-64": {
+     "excess_bits": 105539.1,
+     "pct_of_8k_bits": 0.31020458169450926,
+     "bits_per_cut": 104.90966655602885,
+     "share_of_excess": 0.5899159127472796,
+     "excess_bits_per_event": 1.63928992335262
+    },
+    "64-256": {
+     "excess_bits": 46659.5,
+     "pct_of_8k_bits": 0.1371432315134585,
+     "bits_per_cut": 46.381167582696165,
+     "share_of_excess": 0.2608052213588738,
+     "excess_bits_per_event": 0.24158233926609235
+    },
+    "256-1K": {
+     "excess_bits": 33377.2,
+     "pct_of_8k_bits": 0.09810345141252788,
+     "bits_per_cut": 33.17810562133953,
+     "share_of_excess": 0.18656328919304338,
+     "excess_bits_per_event": 0.043205411690095404
+    },
+    "1K-4K": {
+     "excess_bits": -6670.4,
+     "pct_of_8k_bits": -0.019605843279232177,
+     "bits_per_cut": -6.630599940653338,
+     "share_of_excess": -0.037284423299196824,
+     "excess_bits_per_event": -0.002158725325051443
+    }
+   },
+   "hidden_check_half_vs_8k": 9.75,
+   "seconds": 171
+  },
+  "pairlogs": {
+   "bytes": 33684747,
+   "parents": 833,
+   "cuts": 833,
+   "events": 6816516,
+   "bits_8k": 18293922.9,
+   "bits_4k": 18589402.4,
+   "bpb_8k": 0.543092187059794,
+   "bpb_4k": 0.5518640941960348,
+   "excess_bits": 295479.5,
+   "excess_pct_of_8k_bits": 1.6151782966590407,
+   "excess_bits_per_cut": 354.7172540117202,
+   "by_band": {
+    "0-64": {
+     "excess_bits": 135384.9,
+     "pct_of_8k_bits": 0.740053816672964,
+     "bits_per_cut": 162.52686047981354,
+     "share_of_excess": 0.4581870733427687,
+     "excess_bits_per_event": 2.5410551020042544
+    },
+    "64-256": {
+     "excess_bits": 88687.0,
+     "pct_of_8k_bits": 0.48478931032183803,
+     "bits_per_cut": 106.46696608498262,
+     "share_of_excess": 0.3001460032769222,
+     "excess_bits_per_event": 0.5550221086976063
+    },
+    "256-1K": {
+     "excess_bits": 73305.2,
+     "pct_of_8k_bits": 0.40070790289828095,
+     "bits_per_cut": 88.00143443660829,
+     "share_of_excess": 0.24808895942146827,
+     "excess_bits_per_event": 0.11466747207535717
+    },
+    "1K-4K": {
+     "excess_bits": -1897.6,
+     "pct_of_8k_bits": -0.010372733234042435,
+     "bits_per_cut": -2.278006989684279,
+     "share_of_excess": -0.00642203604115917,
+     "excess_bits_per_event": -0.0007427214684275455
+    }
+   },
+   "hidden_check_half_vs_8k": 8.125,
+   "seconds": 142
+  },
+  "agent": {
+   "bytes": 6582136,
+   "parents": 134,
+   "cuts": 134,
+   "events": 1094274,
+   "bits_8k": 3140926.9,
+   "bits_4k": 3193827.3,
+   "bpb_8k": 0.4771896151855808,
+   "bpb_4k": 0.4852265769619676,
+   "excess_bits": 52900.4,
+   "excess_pct_of_8k_bits": 1.6842281392190797,
+   "excess_bits_per_cut": 394.7789211864139,
+   "by_band": {
+    "0-64": {
+     "excess_bits": 24281.8,
+     "pct_of_8k_bits": 0.7730763462091775,
+     "bits_per_cut": 181.20718853011334,
+     "share_of_excess": 0.45900928039809813,
+     "excess_bits_per_event": 2.8359919718564806
+    },
+    "64-256": {
+     "excess_bits": 15332.0,
+     "pct_of_8k_bits": 0.4881369403921878,
+     "bits_per_cut": 114.41809469387928,
+     "share_of_excess": 0.2898282774318927,
+     "excess_bits_per_event": 0.5964143886482213
+    },
+    "256-1K": {
+     "excess_bits": 13834.3,
+     "pct_of_8k_bits": 0.4404536116694099,
+     "bits_per_cut": 103.24124006628492,
+     "share_of_excess": 0.2615165970767081,
+     "excess_bits_per_event": 0.13462754154225554
+    },
+    "1K-4K": {
+     "excess_bits": -547.7,
+     "pct_of_8k_bits": -0.01743875905169575,
+     "bits_per_cut": -4.087602103863643,
+     "share_of_excess": -0.010354154906698994,
+     "excess_bits_per_event": -0.0013383766686810412
+    }
+   },
+   "hidden_check_half_vs_8k": 7.0,
+   "seconds": 56
+  },
+  "syslog": {
+   "bytes": 5449561,
+   "parents": 156,
+   "cuts": 155,
+   "events": 1265567,
+   "bits_8k": 2538392.9,
+   "bits_4k": 2625481.4,
+   "bpb_8k": 0.4657976880041158,
+   "bpb_4k": 0.4817785081974733,
+   "excess_bits": 87088.5,
+   "excess_pct_of_8k_bits": 3.4308500460432225,
+   "excess_bits_per_cut": 561.8609966047313,
+   "by_band": {
+    "0-64": {
+     "excess_bits": 39346.8,
+     "pct_of_8k_bits": 1.5500688225217705,
+     "bits_per_cut": 253.85056232126334,
+     "share_of_excess": 0.45180313966489294,
+     "excess_bits_per_event": 3.986508324194105
+    },
+    "64-256": {
+     "excess_bits": 32767.2,
+     "pct_of_8k_bits": 1.2908653960950554,
+     "bits_per_cut": 211.40152096387826,
+     "share_of_excess": 0.376252351099927,
+     "excess_bits_per_event": 1.1047618256709755
+    },
+    "256-1K": {
+     "excess_bits": 16231.9,
+     "pct_of_8k_bits": 0.6394564809630107,
+     "bits_per_cut": 104.722051636618,
+     "share_of_excess": 0.1863842698985028,
+     "excess_bits_per_event": 0.1369088900444989
+    },
+    "1K-4K": {
+     "excess_bits": -1257.5,
+     "pct_of_8k_bits": -0.04954065353661399,
+     "bits_per_cut": -8.11313831702832,
+     "share_of_excess": -0.014439760663322757,
+     "excess_bits_per_event": -0.002653383127165403
+    }
+   },
+   "hidden_check_half_vs_8k": 7.875,
+   "seconds": 55
+  }
+ },
+ "pack_check_max_abs_bits": 1.1787636395865775e-06,
+ "pack_check_rel_total": -1.3618356553557476e-08
+}
