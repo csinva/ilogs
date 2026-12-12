@@ -58,6 +58,7 @@ KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ -n "${WINDOW_GLOBAL:-}" ] && KARGS="$KARGS --window-global $WINDOW_GLOBAL"   # hybrid: base layers with full attention (others: 1,024 + 4 sinks)
 [ -n "${LAYER_WINDOWS:-}" ] && KARGS="$KARGS --layer-windows $LAYER_WINDOWS"   # per-layer windows on top of the hybrid, e.g. 0,2,3,4,5,7,9,10:512 (stored layers; config ilogs_windows)
 [ -n "${K4_LAYERS:-}" ] && KARGS="$KARGS --k4-layers $K4_LAYERS"   # K4 keys (QAT g=k4) on these stored layers, windowed or not, e.g. 3,10 (config ilogs_k4_layers)
+[ -n "${HEAD_WINDOWS:-}" ] && KARGS="$KARGS --head-windows $HEAD_WINDOWS"   # per-KV-head windows L:h,h:W[;...] (config ilogs_head_windows)
 [ -n "${KV_SHARE:-}" ] && KARGS="$KARGS --kv-share $KV_SHARE"   # cross-layer KV sharing, e.g. 8:1,14:6 (reader:source, stored layers; config ilogs_kv_share)
 [ -n "${STRIDE:-}" ] && KARGS="$KARGS --stride $STRIDE"   # strided global memory in the non-windowed layers (saved as ilogs_stride)
 [ -n "${PAIRS:-}" ] && KARGS="$KARGS --pairs $PAIRS --pair-init ${PAIR_INIT:-untied} --pair-lr-mult ${PAIR_LR_MULT:-1}${PAIR_COMPOSE:+ --pair-compose $PAIR_COMPOSE}${PAIR_FREEZE:+ --pair-freeze-trunk}${PAIR_SEG_EVENTS:+ --pair-seg-events $PAIR_SEG_EVENTS}${PAIR_INIT_FROM:+ --pair-init-from $PAIR_INIT_FROM}${PAIR_COMPOSE_INIT:+ --pair-compose-init $PAIR_COMPOSE_INIT}"   # token pairs (pairs.py): dict dir or none (literal control, same loss path)

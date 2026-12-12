@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 QD, PP = ROOT / "data/benchmarks/results/quality_diag/score", ROOT / "data/benchmarks/results/pair_pack"
 SETS = ["agent", "syslog", "pairlogs", "enwik8"]
 REFS = {"v27g": ("v27g", "v27g_merged"), "pair_v26p4096": ("pair_v26p4096", "pair_v26p4096")}  # quality_diag name, pair_pack tag
+# il02-kvw (2026-12-12): head-split arms kvw_A / kvw_B (and their _step<N>) are also compared with v28q and the native control kvw_C
+KVW_REFS = {"v28q": ("v28q", "v28q"), "kvw_C": ("kvw_C", "kvw_C")}
 
 
 def load(d, suffix):
@@ -23,20 +25,21 @@ def pct(x, y):
 
 
 def main():
-    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*"))
+    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*"))
     out = {}
     for t in tags:
         row = {}
+        refs = dict(REFS, **KVW_REFS) if t.startswith("kvw_") else REFS
         for seg in (4096, 8192):
             b = load(QD / t, f"ev{seg}")
             if not b:
                 continue
             row[f"qd{seg}"] = dict(bpb=b, fig2a_bpb=fig2a(b), vs={r: dict({s: pct(b[s], rb[s]) for s in b if s in rb}, fig2a=pct(fig2a(b), fig2a(rb)))
-                                                                  for r, (q, _) in REFS.items() for rb in [load(QD / q, f"ev{seg}")]})
+                                                                  for r, (q, _) in refs.items() for rb in [load(QD / q, f"ev{seg}")]})
         pe = load(PP / t, "ev4096")
         if pe:
             row["pair_eval_ev4096"] = dict(bpb=pe, vs={r: dict({s: pct(pe[s], rb[s]) for s in pe if s in rb}, fig2a=pct(fig2a(pe), fig2a(rb)))
-                                                       for r, (_, p) in REFS.items() for rb in [load(PP / p, "ev4096")]})
+                                                       for r, (_, p) in refs.items() for rb in [load(PP / p, "ev4096")]})
         out[t] = row
         for k, v in row.items():
             for r, d in v["vs"].items():
