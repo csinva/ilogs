@@ -48,6 +48,7 @@ case $ARM in K3A|K3B) V19=$R/kvw16_B/merged; TCH=$V19 ST=2500 TM=01:00:00; [ $AR
 #   ARM=STR CACHE_ONLY=1 bash reports/slurm_scripts/il02_kvw.sh   (seed-49 cache, once)
 #   1-GPU smoke (SMOKE=1: one train job via il02_v15_heal.sh, no driver): ARM=STR SMOKE=1 NAME=strd_S_smoke JOB=il02-strd-smoke STEPS=30 MERGE_EVERY=30 NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G" TIME=00:30:00 POST= bash reports/slurm_scripts/il02_kvw.sh
 #   ARM=STR nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-strd-S-driver.out 2>&1 &
+# Result (job 2678574, 35 min on 8 GPUs): healed Fig. 2a +5.63% (8K) / +5.70% (16K) vs v19 (unhealed +37.1 / +38.2%): STOP.
 case $ARM in STR|STRL) V19=$R/kvw16_B/merged; TCH=$V19 SD=49 ST=2500 TM=01:00:00; [ $ARM = STR ] && LAG=0 SN=S || LAG=1 SN=L
     export STRIDE_HEADS="3:3,5,6,7:2:$LAG;10:4,5,6,7:2:$LAG" TEACHER_PACKED=1 NAME=${NAME:-strd_$SN} JOB=${JOB:-il02-strd-$ARM} SEGS=${SEGS:-8192 16384} ;; esac
 export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \

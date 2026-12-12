@@ -7,6 +7,8 @@ check   (a) stride off: event bits and final hidden states of one pairlogs and o
         heads unchanged; layer 10's long heads at odd p equal its own p - 1 (positions sharing a source equal). Same for Arm L's rule (src 2k - 1). Writes results/fk/strd_check.json.
 dirs    unhealed model dirs $R/strd_<arm>_unhealed/merged: kvw16_B/merged's files linked, config.json + ilogs_stride_heads, for
         quality_diag.py score (unpacked single segments, as kvw16_B's own 8K / 16K rows).
+Result (2026-12-12, jobs 2678566 / 2678576, check all_ok; Fig. 2a-weighted bits vs kvw16_B, quality_diag score): unhealed Arm S
++37.1% (8K) / +38.2% (16K), Arm L +87.0% / +89.8%; healed Arm S (strd_S, 2,500 steps, job 2678574) +5.63% / +5.70%: STOP (> +0.6%).
 Run: sbatch reports/slurm_scripts/il02_strd_probe.sbatch"""
 import argparse, json, os, subprocess, sys
 from pathlib import Path
