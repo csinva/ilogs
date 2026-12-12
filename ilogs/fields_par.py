@@ -15,6 +15,7 @@ import traceback
 
 PROCS = int(os.environ.get("ILOGS_FIELDS_PAR_PROCS", "16"))
 XK_OK = ("lnum2", "ncol")
+MIN_CHARS = int(os.environ.get("ILOGS_FIELDS_PAR_MIN", str(32 << 20)))  # smaller archives: serial (forking 16 workers cost more than it saved on 6-8 MB, job 2678641)
 
 
 def _scan(F, kind, t):
@@ -153,7 +154,7 @@ def extract(texts, kinds, procs=None):
     dec10 = "dec10" in kinds
     kinds = tuple(k for k in kinds if k != "dec10")
     xk = [k for k in kinds if k in X.KINDS]
-    if any(k not in XK_OK for k in xk) or procs <= 1 or len(texts) < 2:
+    if any(k not in XK_OK for k in xk) or procs <= 1 or len(texts) < 2 or sum(len(t) for t in texts) < MIN_CHARS:
         return F.extract(texts, kinds + (("dec10",) if dec10 else ()), _serial=True)
     kinds = tuple(k for k in kinds if k not in X.KINDS)
     auto = tuple(kinds) == ("auto",)
