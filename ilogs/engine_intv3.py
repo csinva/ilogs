@@ -66,6 +66,12 @@ ZIP_HSPLIT = int(_os.environ.get("ILOGS_IATT_ZIP_HSPLIT", "1"))  # zip, head_win
 QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
+# Timing-only probes (Fable review 2026-12-12; data/benchmarks/fable_probes.py), default off:
+# ILOGS_PROBE_STATIC_D=1: d_block layers take the static-d path (_igemm_gu_silu + plain down GEMM at rowscale 1 / 0) with a fake
+#   shift sd = static_log2["d"] + FACT of the int file: WRONG integers (zip and unzip agree, so archives still round-trip).
+# ILOGS_IZ_HW_STAGES (default 2, same integers): num_stages of the head_windows zip launches that take _iattn (ZIP_HSPLIT path).
+PROBE_SD = _os.environ.get("ILOGS_PROBE_STATIC_D", "0") == "1"
+ZHW_STAGES = int(_os.environ.get("ILOGS_IZ_HW_STAGES", "2"))
 
 @triton.jit
 def _rq(u, s):
@@ -841,6 +847,10 @@ class IntV3Fast(IntV3):
         self._ones01(1)
         self.dblock = int((getattr(self, "meta", None) or {}).get("d_block") or 0)
         self.decap = int((getattr(self, "meta", None) or {}).get("d_ecap") or 20)
+        if PROBE_SD and self.dblock:  # fake static d shifts (timing probe)
+            sl = ((getattr(self, "meta", None) or {}).get("static_log2") or {}).get("d") or [0] * len(self.layers)
+            for p_, e_ in zip(self.layers, sl):
+                p_["sd_probe"] = torch.tensor([int(e_) + 12], dtype=torch.int64, device="cuda")
         if self.dblock:
             assert self.dblock == 128 and all(int(q["gu8"][0].shape[0]) // 2 % 128 == 0 for q in self.layers), "d_block 128 needs MLP widths in 128s"
             self._dexp(1)
@@ -979,7 +989,7 @@ class IntV3Fast(IntV3):
                     o = orq[0] if orq is not None else torch.zeros(M, H * HD, dtype=torch.int32, device=dev)
                     for w_, heads in hg:
                         iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=w_, heads=heads, out=o, **kw,
-                              **(dict(warps=ZWARPS, stages=2) if rec and ZWARPS else {}))
+                              **(dict(warps=ZWARPS, stages=ZHW_STAGES) if rec and ZWARPS else {}))
             elif SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
                 orq = None
                 o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
@@ -996,7 +1006,7 @@ class IntV3Fast(IntV3):
                               N32=int(NORM32 and p["n32"][1]))
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
-            if getattr(self, "dblock", 0):  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
+            if getattr(self, "dblock", 0) and not PROBE_SD:  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
                 DB = self.dblock
@@ -1022,16 +1032,16 @@ class IntV3Fast(IntV3):
                                                                            BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd,
                                                                            F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32))
                 continue
-            if GUFUSE and sd:
+            if (GUFUSE and sd) or (PROBE_SD and getattr(self, "dblock", 0)):
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
                 d8 = dbuf[:M * nI].view(M, nI)
                 BM, BN, BK = self.gcfg if M < 512 else self.gcfg_big
-                _igemm_gu_silu[(triton.cdiv(M, BM), triton.cdiv(nI, BN))](x8, w, rs, rs0, mq, sh, self.sig32, d8, p["sd"], M, nI, 1024,
+                _igemm_gu_silu[(triton.cdiv(M, BM), triton.cdiv(nI, BN))](x8, w, rs, rs0, mq, sh, self.sig32, d8, p["sd"] if sd else p["sd_probe"], M, nI, 1024,
                                                                           x8.stride(0), w.stride(0), BM=BM, BN=BN, BK=BK,
                                                                           num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=3)
                 o1, o0 = self._ones01(M)
-                y = self._gemm(p, "down", d8, o1, o0)
+                y = self._gemm(p, "down", d8, o1, o0, static=PROBE_SD and not sd)
                 continue
             gu = self._gemm(p, "gu", x8, rs, rs0)
             nI = gu.shape[1] // 2  # this layer's MLP width
