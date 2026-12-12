@@ -10,6 +10,7 @@ REP = os.path.dirname(os.path.abspath(__file__))
 CARDS = {
     "00_overview.html": "The original gptzip algorithm (LM probabilities driving a range coder, one forward per token) and every "
         "change ilogs made to it, with the measured effect of each on size and zip / unzip time.",
+    "04_v19_history.html": "Everything that went into ilogs-gpu-v19 since the first GPU version, in order, with the effect measured at the time and a rough split of the unzip, zip and ratio gains by kind of change.",
     "01_runs.html": "Figures: compression ratio against zip and unzip time per GB for every ilogs version, the classical "
         "compressors, the original gptzip loop and a plain vLLM coder (tables in report 01b).",
     "01b_plan.html": "Plan and handoff (state, next steps, sessions, how to run, the MacBook), every table behind report 01's "
