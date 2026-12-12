@@ -154,7 +154,9 @@ def points_fig2a():
     s = open(R01, encoding="utf-8").read()
     f = s[s.find("id=fig-2a"):s.find("id=fig-2b")]
     out = {}
-    for t in re.findall(r"<title>(.*?)</title>", f, re.S):
+    hidden = os.path.join(ROOT, "data/benchmarks/results/fig2a_hidden_titles.json")  # series Fig. 2a no longer draws (v14.1, ...)
+    extra = json.load(open(hidden)) if os.path.exists(hidden) else []
+    for t in re.findall(r"<title>(.*?)</title>", f, re.S) + extra:
         t = html.unescape(t)
         m = re.match(r"ilogs-gpu-(v1(?:4\.1)?|v\d+)[:\s(]", t)
         g = re.search(r"([\d,]+)(?: seg\.)?: ratio ([\d.]+), zip about ([\d.,]+ (?:h|min|s)) and unzip about ([\d.,]+ (?:h|min|s)) per GB", t)
