@@ -547,8 +547,10 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
                 if "gcolor" in pt:
                     pt["gcolor"] = NEURAL_GRAY
             pt.update(tcolor=darken(pt["color"]), hl=True)
-            if kind == "gptzip":  # one label on the gptzip line; the caption names its models
-                pt.update(label=None, gkeep=False)
+            if kind == "gptzip":  # one label on the gptzip line, above its top point (Qwen); the caption names its models
+                pt.update(label=None, gkeep=False, gord=-pt["gord"], lpos="above")
+            if kind == "tufazip":  # its label goes right of gptzip's GPT-2 point, the spot the gptzip label used to take
+                pt["lnear"] = ("gptzip", "GPT-2")
             if kind in ("v197sgb", "v197lgb"):  # one "ilogs" label for both window models; hovering it highlights both
                 pt["key"] = "ilogs"
             if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues

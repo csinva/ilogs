@@ -40,14 +40,20 @@ def pkey(p):
 # Legend hover: hovering a legend entry (any element holding an icon with data-lk) dims the other series of the figure's panels,
 # thickens the matching lines and outlines, and moves them to the front; leaving restores the drawing order. Sent once per page.
 HOVER = ('<script>if(!window.__lgh){window.__lgh=1;(function(){const st=document.createElement("style");'
-         'st.textContent="svg.lgdim [data-k]{opacity:.15} svg.lgdim [data-k].lghl{opacity:1} svg.lgdim polyline.lghl,svg.lgdim line.lghl'
-         '{stroke-width:3.2px;stroke-opacity:1} svg.lgdim g.lghl polygon,svg.lgdim g.lghl circle{stroke-width:2.6px;fill-opacity:.85}";'
+         'st.textContent="svg.lgdim [data-k]{opacity:.15} svg.lgdim [data-k].lghl{opacity:1} svg.lgdim polyline.lghl:not(.hit),svg.lgdim line.lghl'
+         '{stroke-width:3.2px;stroke-opacity:1} polyline.hit{pointer-events:stroke} svg.lgdim g.lghl polygon,svg.lgdim g.lghl circle{stroke-width:2.6px;fill-opacity:.85}";'
          'document.head.appendChild(st);function hl(k,root,on){root.querySelectorAll("svg").forEach(s=>{const h=[...s.querySelectorAll("[data-k]")]'
          '.filter(e=>e.dataset.k.split(" ").includes(k));if(!h.length)return;s.classList.toggle("lgdim",on);h.forEach(e=>{if(on){e.classList.add("lghl");'
          'e.__ph=document.createComment("");e.parentNode.insertBefore(e.__ph,e);s.appendChild(e)}else{e.classList.remove("lghl");'
          'if(e.__ph){e.__ph.replaceWith(e);e.__ph=null}}})})}function init(){document.querySelectorAll("[data-lk]").forEach(ic=>{'
          'const it=ic.parentElement,root=it.closest("figure")||document.body;it.addEventListener("mouseenter",()=>hl(ic.dataset.lk,root,true));'
-         'it.addEventListener("mouseleave",()=>hl(ic.dataset.lk,root,false))})}document.readyState==="loading"?'
+         'it.addEventListener("mouseleave",()=>hl(ic.dataset.lk,root,false))});'
+         'let cur=null,croot=null,T=0;const off=()=>{if(cur){cur.forEach(k=>hl(k,croot,false));cur=null}};'
+         'const seen=new Set();document.querySelectorAll("svg [data-k]").forEach(e=>{const s=e.ownerSVGElement;if(!s||seen.has(s))return;seen.add(s);'
+         'const root=s.closest("figure")||document.body;const at=ev=>{const t=ev.target.closest&&ev.target.closest("[data-k]");'
+         'if(!t||!s.contains(t)){clearTimeout(T);T=setTimeout(off,90);return}clearTimeout(T);if(cur&&cur.join(" ")===t.dataset.k&&croot===root)return;'
+         'off();cur=t.dataset.k.split(" ");croot=root;cur.forEach(k=>hl(k,root,true))};'
+         's.addEventListener("mousemove",at);s.addEventListener("mouseleave",()=>{clearTimeout(T);T=setTimeout(off,90)})})}document.readyState==="loading"?'
          'document.addEventListener("DOMContentLoaded",init):init()})()}</script>')
 
 
@@ -150,6 +156,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                 p0 = pts[ix[0]]
                 for a, b in zip(ix, ix[1:]):
                     trace(xy[a], xy[b])
+                pts_attr = " ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)
+                o.append(f'<polyline class="hit" data-k="{pkey(p0)}" points="{pts_attr}" fill="none" stroke="transparent" stroke-width="10"/>')  # wider hover target
                 o.append(f'<polyline data-k="{pkey(p0)}" points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
                          f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="{p0.get("gwidth", 1.5)}" stroke-opacity="{0.95 if p0.get("gwidth") else 0.7}"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
@@ -249,6 +257,14 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
+        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first
+            cands.insert(0, (x - w / 2, y - 11))
+        if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)
+            nk, nt = pts[i]["lnear"]
+            for j, q in enumerate(pts):
+                if j != i and q.get("key") == nk and nt in q.get("tip", ""):
+                    cands[:0] = [(xy[j][0] + 9, xy[j][1] + 4), (xy[j][0] - w / 2, xy[j][1] + 19)]  # right of it, else below it
+                    break
         far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
         cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
         ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2]

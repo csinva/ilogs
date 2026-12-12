@@ -118,7 +118,7 @@ def comparison(rows):
                      f'<td>{duration(zip_s)}</td><td>{duration(unzip_s)}</td></tr>')
     return f"""<div class="wide"><table id="tab-2">
 <caption><b>Table 2.</b> Compression ratios &amp; estimated time per decimal GB. The two ilogs versions use one H100,
-and zstd and paq8px use eight Xeon CPU cores. Timing and ratio use the same benchmark weights.</caption>
+and zstd and paq8px use 4 CPU cores. Timing and ratio use the same benchmark weights.</caption>
 <thead><tr><th scope="col">Compressor</th><th scope="col">Ratio</th><th scope="col">Zip</th><th scope="col">Unzip</th></tr></thead>
 <tbody>{''.join(cells)}</tbody></table></div>"""
 
@@ -365,7 +365,7 @@ article > h3 {{margin-block:1rem .35rem}}
 article details.more {{margin-block:.7rem}}
 .abstract {{ --inset:clamp(.7rem, 2.5vw, 1.8rem); margin-inline:calc(-1 * var(--inset));
   padding:clamp(.9rem, 2vw, 1.25rem) calc(var(--inset) - 1px) 0; border:1px solid #cbd8de;
-  border-top:3px solid #315a72; border-radius:10px; background:#f6f9fa; }}
+  border-radius:10px; background:#f6f9fa; }}
 .byline {{display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; margin:.5rem 0 .2rem; font-size:.92rem; color:var(--text-2)}}
 .byline .authors {{color:#182e3b; font-weight:600}}
 .byline .affil {{display:inline-flex; color:#182e3b; line-height:0}}
@@ -460,7 +460,7 @@ estimated <b>~{speedup:,.0f}× faster</b> than the fastest of those configuratio
 <div class="benchmark-hero">{hero}</div>
 <figcaption><b>Fig. 1.</b> Compression ratio versus zip + unzip time per GB.
 <div class="sub">Higher points mean smaller archives. Farther left means faster on the log time scale.
-Times are estimates for one H100 (neural; the ilogs jobs also had 16 logical CPUs, 8 physical cores) or 8 logical CPUs, 4 physical cores (classical, slurm jobs 2653597 &amp; 2653900).</div></figcaption>
+Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors.</div></figcaption>
 </figure>
 <div class="cta-row"><a class="gh" href="https://github.com/{REPO}">{GITHUB_MARK}<span>Code</span><span class="repo">{REPO}</span></a>
 <nav class="contents" aria-label="Table of contents"><strong>Contents</strong><ol>
@@ -521,7 +521,7 @@ or over a legend entry to bring its line to the front.</div></figcaption>
 <figcaption><b>Fig. 4.</b> Compression ratio against estimated time per GB for every compressor; the buttons switch
 between zip + unzip, zip &amp; unzip time.
 <div class="sub">Higher points mean smaller archives; farther left means faster, on a log scale. Points along each
-ilogs line vary the segment length. Times are for one H100 (neural; the ilogs jobs also had 16 logical CPUs, 8 physical cores) or 8 logical CPUs, 4 physical cores (classical, slurm jobs 2653597 &amp; 2653900).</div></figcaption>
+ilogs line vary the segment length. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors.</div></figcaption>
 </figure>
 
 <h3>Reading GPU archives on a Mac</h3>
