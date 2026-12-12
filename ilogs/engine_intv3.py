@@ -56,6 +56,10 @@ QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-1
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 # ILOGS_QKFUSE=N (off): _igemm_qkr, the static qkv GEMM with q/k norm + RoPE + KV store as its epilogue, on calls of >= N rows
 # (tiles ILOGS_QKFUSE_CFG "BM,warps,stages"); same integers, no int32 qkv buffer
+# ILOGS_DOWN_F64=1 (off): _igemm_down_b F64 1 on calls below 8,192 rows: the block sum in float64 (exact below 2^53; needs
+# d_ecap <= 23 and <= 32 blocks) and a per-column requant; same integers. Microbench 2678550: down kernel -14% at 3,008 rows,
+# no gain at 16,384 rows.
+DOWN_F64 = _os.environ.get("ILOGS_DOWN_F64", "0") == "1"
 QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
@@ -601,13 +605,39 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
 
 
 @triton.jit
-def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr):
+def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr,
+                  F64: tl.constexpr = 0):
     """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
-    DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq."""
+    DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq.
+    F64 (ILOGS_DOWN_F64): 1 the block sum in float64, acc += float(A_j . W_j) * 2^e: every term (|dot| < 2^21, e <= ECAP <= 23)
+    and every partial sum (NB <= 32 blocks: < 2^49) is an integer below 2^53, so products and sums are exact and the int64
+    cast returns acc64; then _rq_c's per-column shift and half (the same expression as below). 2: int64 sum, _rq_c epilogue."""
     pm, pn = tl.program_id(0), tl.program_id(1)
     rm = pm * BM + tl.arange(0, BM)
     rn = pn * BN + tl.arange(0, BN)
     rk = tl.arange(0, DB)
+    if F64:
+        if F64 == 1:
+            accf = tl.zeros([BM, BN], tl.float64)
+        else:
+            acci = tl.zeros([BM, BN], tl.int64)
+        for j in range(0, NB):
+            kk = j * DB + rk
+            a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+            w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+            aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+            e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+            if F64 == 1:
+                accf += aj.to(tl.float64) * (tl.full(e.shape, 1, tl.int64) << e).to(tl.float64)[:, None]
+            else:
+                acci += aj.to(tl.int64) << e[:, None]
+        if F64 == 1:
+            acci = accf.to(tl.int64)
+        mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
+        sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
+        y = _rq_c(acci, mq[None, :], sh[None, :])
+        tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
+        return
     acc = tl.zeros([BM, BN], tl.int64)
     for j in range(0, NB):
         kk = j * DB + rk
@@ -908,7 +938,8 @@ class IntV3Fast(IntV3):
                 y = self._dbuf(M, N)
                 BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
                 _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
-                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd)
+                                                                           BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd,
+                                                                           F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32))
                 continue
             if GUFUSE and sd:
                 w, mq, sh = p["gu8"]
