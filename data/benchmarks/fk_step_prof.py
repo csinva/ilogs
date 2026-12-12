@@ -125,7 +125,7 @@ assert CALL == ST["call"], (CALL, ST["call"], {k: len(v) for k, v in ST["starts"
 STARTS = ST["starts"][CALL]
 steady_chunks = ((st["unzip_steps"] or 0) - (st["drain_steps"] or 0)) // CH
 mean = lambda v: sum(v) / max(len(v), 1)  # noqa: E731
-med = lambda v: stt.median(v) if v else None  # noqa: E731
+med = lambda v: stt.median(v) if v else float("nan")  # noqa: E731
 
 # clean periods: chunk k -> start[k + 1] - start[k], k and k + 1 uninstrumented at their start (k % 8 not in 0, 4)
 per = [(k, STARTS[k + 1] - STARTS[k]) for k in range(min(steady_chunks, len(STARTS) - 1)) if k % 8 not in (0, 4)]

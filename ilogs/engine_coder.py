@@ -201,7 +201,7 @@ class EngineCoder(vc.VllmCoder):
         self.qt = max(self.eng.qdec, self.spec + 1)
         if self.qt * self.eng.G > 32:
             raise ValueError(f"spec must be at most {32 // self.eng.G - 1} with {self.eng.NKV} KV heads")
-        self.zip_rows, self.graphs = int(zip_rows), bool(graphs)
+        self.zip_rows, self.graphs = int(os.environ.get("ILOGS_ZIP_ROWS", zip_rows)), bool(graphs)  # ILOGS_ZIP_ROWS: rows per zip forward call (probe; same bytes)
         # draft_head: a learned draft head checkpoint (ilogs/finetune/draft_head.py, trained on this trunk) instead of n-gram
         # drafts in speculative unzip; drafts only choose which rows a step verifies, so the bytes do not change
         # spec_adapt: speculative unzip picks the drafts per step from {0, 1, .., spec} at run time by measured tokens per
