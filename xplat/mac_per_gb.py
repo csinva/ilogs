@@ -52,7 +52,7 @@ def arm(ver, kind, log, arc):
                 inputs=len(r["files"]), residual_tokens=sm["coded_tokens"], exact=all(f["ok"] for f in r["files"]),
                 model_load_s=sm["load_s"], selfcheck_s=sm.get("selfcheck_s"), parse_s=sm.get("phases", {}).get("parse_s"),
                 engine_init_s=sm.get("phases", {}).get("engine_init_s"), first_step_s=b.get("first_step_s"),
-                steady_s=st, steady_tokens=stt, steady_tok_s=round(stt / st, 1) if st else None,
+                steady_s=st, steady_tokens=stt, steady_tok_s=round(stt / st, 1) if st and stt else None,
                 drain_s=b.get("drain_s"), drain_tokens=b.get("drain_tokens"),
                 expand_detok_check_s=sm.get("phases", {}).get("expand_detok_check_s"),
                 unzip_s_excl_load=sm["s"], tok_s_excl_load=sm["tokens_per_s"], steps=b["steps"], slots=b["slots"], spec=b["spec"],
@@ -60,7 +60,7 @@ def arm(ver, kind, log, arc):
                 tokens_per_input_byte=round(sm["coded_tokens"] / inb, 5),
                 hours_per_gb=round((sm["coded_tokens"] / inb * 1e9 / (stt / st) + (b.get("drain_s") or 0) + sm["load_s"]
                                     + (sm.get("selfcheck_s") or 0) + (b.get("first_step_s") or 0)
-                                    + (sm.get("phases", {}).get("expand_detok_check_s") or 0) * 1e9 / inb) / 3600, 2) if st else None,
+                                    + (sm.get("phases", {}).get("expand_detok_check_s") or 0) * 1e9 / inb) / 3600, 2) if st and stt else None,  # no steady phase (fewer segments than slots): not extrapolated
                 machine="Apple M5 Max (48 GB), Metal rows mode, xplat/iv2_unzip.py, default kernels (grouped + sparse P.V, RSPARSE, TGS)")
 
 

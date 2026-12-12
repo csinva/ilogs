@@ -485,6 +485,73 @@ def tab_iv2_speed(v):
             + "".join(tr) + "</tbody></table>")
 
 
+def _maczip_rows():
+    f = os.path.join(HERE, "results", "mac_zip_h100eval.json")
+    return json.load(open(f))["rows"] if os.path.exists(f) else []
+
+
+def maczip_summary():
+    rows = _maczip_rows()
+    if not rows:
+        return ""
+    same = [r for r in rows if r["gains"] in ("none", "h100")]
+    ok = sum(r["zip_identical"] for r in same)
+    nat = [r for r in same if r["gains"] == "none"]
+    slow = sorted(r["zip_s_mac"] / r["zip_s_h100"] for r in nat) if nat else []
+    return (f"Zipping on the Mac too (<a href=#sec-7-7>Sec. 7.7</a>): {ok} of {len(same)} Mac zips are byte-identical to the H100's "
+            f"archives" + (f", including all {len(nat)} of ilogs-gpu-v19 (no float stage left) at {slow[0]:.0f} to {slow[-1]:.0f} times the "
+                           f"H100's zip time" if nat else "") + ". ")
+
+
+def maczip_html():
+    rows = _maczip_rows()
+    if not rows:
+        return ""
+    def dd(x, ref):
+        d = x / ref
+        return f"{x:,.0f} <span class=\"dd {'neg' if d > 1 else 'pos'}\">({d:.1f}&times;)</span>"
+    tr = "".join(
+        f"<tr><td>{r['version'].replace('ilogs-gpu-', '').replace('-short-window-model', '')}</td><td>{r['set'].replace('rate_', '').replace('_64', '')}</td>"
+        f"<td>{r['segment'] // 1024}K</td><td>{r['gains']}</td><td>{'yes' if r['zip_identical'] else 'no' + (' @' + str(r['first_diff_offset']) if r.get('first_diff_offset') is not None else '')}</td>"
+        f"<td>{r['ratio_mac']:.3f}</td><td>{r['zip_s_h100']:.0f}</td><td>{dd(r['zip_s_mac'], r['zip_s_h100'])}</td>"
+        f"<td>{r['gains_s_h100'] if r['gains_s_h100'] is not None else '&ndash;'}</td><td>{r['gains_s_mac'] if r['gains_s_mac'] is not None else '&ndash;'}</td>"
+        f"<td>{r['zip_gpu_s_mac']:.0f}</td><td>{r['tokens_per_s_mac']:,.0f}</td><td>{r['prep_s_mac']:.1f}</td><td>{r['model_load_s']:.1f}</td>"
+        f"<td>{r['zip_h_per_gb_mac']:.2f}</td><td>{'yes' if r['mac_decode_exact'] else '&ndash;' if r['mac_decode_exact'] is None else 'NO'}</td></tr>"
+        for r in rows)
+    same = [r for r in rows if r["gains"] in ("none", "h100")]
+    return f"""<h3 id=sec-7-7>7.7 Zipping on the Mac</h3>
+<p><code>xplat/mac_zip.py</code> runs main's own zip (<code>ilogs/gb_archive.py compress_archive</code>, from the same code snapshot
+as the H100 run) on the M5 Max. Every CPU stage is main's code unchanged: hoist, typed fields, the Rust tokenizer, the global copy
+parse, token pairs, the vocabulary record, LZMA, the zip-time copy-hint DP (numba 0.68.1, as on Linux) and the native range coder,
+built on the Mac from the snapshot's C sources. Only the model pass changes: main's <code>EngineCoder._zip_bounds</code> (CUDA)
+becomes a teacher-forced pass on the Metal rows engine, which feeds up to 4 known positions of each of 384 segments per step and
+reads each known token's interval from <code>head_cdf</code> (<code>mac_gains.teacher_bounds</code>); main's
+<code>compress_tokens_many</code>, <code>_mk_cuts</code> and <code>_zip_bounds_mk</code> are used as they are. The one float stage
+of a zip is the per-archive gain tuning (v16 to v18.13). Two H100 zips of v18.11 8K PairLogs that read their gain deltas from the
+archive (<code>iv2_make_gb.py --gains-from</code>) are byte-identical to each other and to the tuned run, so the H100 reference is
+stable; the Mac's v18.11 zips take the same deltas, and v19 has no gains at all. {sum(r['zip_identical'] for r in same)} of
+{len(same)} Mac zips are byte-identical to the H100 archive (<a href=#tab-27>Table 27</a>). A port of the gain tuner to MPS
+(<code>xplat/mac_gains.py</code>: SDPA in place of FlashAttention 4, with the same window rule and per-KV-head windows, plain-torch
+cross entropy, the held-out guard on the Metal integer model) is in progress.</p>
+<div class=wide><table id=tab-27><caption><b>Table 27.</b> Zip on the Mac (Apple M5 Max, 48 GB; Metal rows engine, 384 slots
+&times; 4 rows) against the H100 zip of the same version, set and segment (one H100, <code>xplat/scripts/iv3_h100eval.sbatch</code>).
+gains: <i>none</i> = the version has no per-archive gains; <i>h100</i> = the H100 archive's gain deltas (the tuner skipped on the Mac;
+its H100 time is the gains column). Identical: the whole archive equals the H100's byte for byte. Times in seconds, one run each,
+excluding the model load (own column) and reading the inputs, as the H100's zip time; parentheses: Mac time / H100 time (red: slower).
+Coding = the model passes (with copy hints: pass 1 over every token, then passes 2 and 3 over the changed segments); tokens/s = coded
+rows / coding time; prep = hoist, fields, tokenize and parse. Zip h/GB = Mac zip time per GB of input. Mac decode: this archive unzipped
+exactly on the Mac (the H100's own archives of these rows all are, <a href=#sec-7-6>Sec. 7.6</a>).</caption>
+<tr><th>version</th><th>set</th><th>seg.</th><th>gains</th><th>identical</th><th>ratio</th><th>H100 zip s</th><th>Mac zip s</th>
+<th>H100 gains s</th><th>Mac gains s</th><th>Mac coding s</th><th>Mac tokens/s</th><th>Mac prep s</th><th>load s</th><th>zip h/GB</th>
+<th>Mac decode</th></tr>{tr}</table></div>
+<details class=more><summary>Table 27 notes</summary><p>The Mac's prep stages (2.8 s for 67 MB of PairLogs) are faster than the H100
+node's (9.7 s): one M5 Max core against one shared node core. The coding pass runs at 20K to 23K rows per second, against the
+Mac decoder's 15K tokens per second (no rejected drafts when every token is known). With copy hints (v19) passes 2 and 3 code only
+0.3M to 0.4M rows each, which leaves the Mac GPU half empty (20 to 27 s per round); no speed tuning was done (measurement only).
+H100 references: v18.11 jobs 2677861-64, the fixed-gains pair 2677894-95, v19 jobs 2678014-17; Mac runs t141, t143, t144
+(<code>~/ilogs-xplat/intv3</code>).</p></details>"""
+
+
 def h100eval_summary():
     """Summary sentence from results/mac_per_gb_h100eval.json: the Pareto versions' Mac decodes of the H100's 64 MB evaluation sets
     (report 01 Fig. 2b reads the same file; Mac time weighted 3/4 PairLogs + 1/4 enwik8 as there)."""
@@ -502,7 +569,7 @@ def h100eval_summary():
     d = full[last]
     h = 0.75 * d["rate_pairlogs_64"]["hours_per_gb"] + 0.25 * d["rate_enwik8_64"]["hours_per_gb"]
     return (f"On the H100's own 64 MB evaluation sets (PairLogs and enwik8, whole files), the H100 archives of {len(ok)} versions decode "
-            f"exactly on the Mac GPU, up to {last.split(' (')[0]} (token pairs, typed-field side streams and per-archive gains), which "
+            f"exactly on the Mac GPU, up to {last.split(' (')[0]} (token pairs, typed-field side streams, per-KV-head windows and zip-time copy hints), which "
             f"the Mac unzips at {h:.1f} h per GB (3/4 PairLogs + 1/4 enwik8; <a href=#sec-7-6>Sec. 7.6</a>). "
             f"One PairLogs file first decoded to a wrong text without an error, because the Mac's tokenizer file lacked Qwen3's "
             f"&lt;think&gt; tokens; the decoder now refuses such a tokenizer"
@@ -890,6 +957,7 @@ tokens.</p>
 {gb_html()}
 {v153_html()}
 {pergb_html()}
+{maczip_html()}
 """
 
 
@@ -1307,7 +1375,7 @@ def render(b, refs, ri, rt, costs, sp):
                   f"({64000 / sp['steps'][-1]['mps_ms']:,.0f} tokens/s) and a Mac CPU step from {cpu_steps[0]['cpu_ms']:.0f} to "
                   f"{cpu_steps[-1]['cpu_ms']:.0f} ms, with the same bits (<a href=#fig-2>Fig. 2</a>){v2txt}. ")
                + iv2_summary(iv2_load())
-               + h100eval_summary()
+               + h100eval_summary() + maczip_summary()
                + f"Generated {tz} ET.")
     gem = tab_gemm(b)
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">

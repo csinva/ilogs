@@ -13,7 +13,8 @@ import mac_per_gb as M
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = "/data20/chandan.singh/runs/iv3/h100eval"
 BENCH = "/data/chandan.singh/misc/ilogs/data/benchmarks/results/v15_gb/bench.jsonl"
-SETS = {"rate_pairlogs_64": ("rate_pairlogs", "266 PairLogs sessions, 67,403,803 B"), "rate_enwik8_64": ("rate_enwik8", "65 enwik8 files, 68,142,634 B")}
+SETS = {"rate_pairlogs_64": ("rate_pairlogs", "266 PairLogs sessions, 67,403,803 B"), "rate_enwik8_64": ("rate_enwik8", "65 enwik8 files, 68,142,634 B"),
+        "heldout_syslog": ("heldout_syslog", "194 syslog documents (heldout_engine/syslog via gb_header_probe.docs, minified), 33,804,045 B; v19.1 number transforms")}
 ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v17.0-l14-s4k (v19l14_8k)", "ilogs-gpu-v17.0-l14-s4k", 4096, "v19l14_8k_s4k", 384),
     ("ilogs-gpu-v17.1-s4k (v20l14)", "ilogs-gpu-v17.1-s4k", 4096, "v20l14_s4k", 384),
@@ -42,6 +43,11 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     # v18.11: the 5K v28q-teacher heal with per-KV-head windows at 245 (kvw2_B), zipped from snapshot snap_f346d70
     ("ilogs-gpu-v18.11-short-window-model (kvw2_B)", "ilogs-gpu-v18.11-short-window-model", 4096, "kvw2B_s4k", 384),
     ("ilogs-gpu-v18.11-short-window-model @8K (kvw2_B)", "ilogs-gpu-v18.11-short-window-model", 8192, "kvw2B_s8k", 384),
+    # v19: kvw16_B, no per-archive gains, zip-time copy hints; snapshot ab_snap/v19_20261212_055015; default segment 16K
+    ("ilogs-gpu-v19 @8K (kvw16_B)", "ilogs-gpu-v19", 8192, "v19_s8k", 384),
+    ("ilogs-gpu-v19 (kvw16_B)", "ilogs-gpu-v19", 16384, "v19_s16k", 384),
+    # v19.1 = v19 + ncol / dec10 number transforms (gb_numcol, gb_fields): heldout_syslog only (where they trigger); snapshot snap_bcb124a
+    ("ilogs-gpu-v19.1 (kvw16_B)", "ilogs-gpu-v19.1", 16384, "v191_s16k", 384),
 ]
 
 
