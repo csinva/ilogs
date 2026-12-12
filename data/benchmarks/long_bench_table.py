@@ -728,7 +728,7 @@ def mac_ilogs_rates():
         out = {}
         for r in rows:
             p = MAC_SET.get(r.get("set_id") or r.get("set"))
-            names = [s for s in (r.get("version_key"), r.get("version")) if s]
+            names = [s for s in (r.get("version_key"), r.get("version_label"), r.get("version")) if s]
             if p and any(vre.match(s) for s in names) and r.get(ok) and r.get(hkey) and r.get("segment"):
                 d = out.setdefault(("l" if any("long-window" in s for s in names) else "s", r["segment"]), {})
                 if p not in d or newest or r[hkey] < d[p][0]:
