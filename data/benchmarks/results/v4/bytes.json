@@ -1,0 +1,153 @@
+{
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "head_windows": [
+  [
+   3,
+   0,
+   245,
+   4
+  ],
+  [
+   3,
+   1,
+   245,
+   4
+  ],
+  [
+   3,
+   2,
+   245,
+   4
+  ],
+  [
+   3,
+   4,
+   245,
+   4
+  ],
+  [
+   10,
+   0,
+   245,
+   4
+  ],
+  [
+   10,
+   1,
+   245,
+   4
+  ],
+  [
+   10,
+   2,
+   245,
+   4
+  ],
+  [
+   10,
+   3,
+   245,
+   4
+  ]
+ ],
+ "sinks": 4,
+ "kv_heads": 8,
+ "head_dim": 128,
+ "slots_per_layer": [
+  456,
+  968,
+  456,
+  3060,
+  456,
+  968,
+  456,
+  456,
+  456,
+  456,
+  5108,
+  456,
+  968,
+  456
+ ],
+ "bytes_per_slot_head": {
+  "int8": 128,
+  "v4": 64,
+  "g": 69
+ },
+ "v_bytes_int8": 1942528,
+ "k_bytes_int8": 1942528,
+ "long_layers_share_of_v": 0.5382182393252504,
+ "variants": {
+  "a16_L310": {
+   "v_bytes": 1419776,
+   "saved": 522752,
+   "saved_pct_of_v": 26.91091196626252,
+   "saved_pct_of_kv": 13.45545598313126,
+   "static_step_metadata_bytes": 2048,
+   "per_slot_metadata_bytes": 0
+  },
+  "amse_L310": {
+   "v_bytes": 1419776,
+   "saved": 522752,
+   "saved_pct_of_v": 26.91091196626252,
+   "saved_pct_of_kv": 13.45545598313126,
+   "static_step_metadata_bytes": 2048,
+   "per_slot_metadata_bytes": 0
+  },
+  "g_L310": {
+   "v_bytes": 1460616,
+   "saved": 481912,
+   "saved_pct_of_v": 24.80849696889826,
+   "saved_pct_of_kv": 12.40424848444913,
+   "static_step_metadata_bytes": 0,
+   "per_slot_metadata_bytes": 5
+  },
+  "a16_all": {
+   "v_bytes": 971264,
+   "saved": 971264,
+   "saved_pct_of_v": 50.0,
+   "saved_pct_of_kv": 25.0,
+   "static_step_metadata_bytes": 14336,
+   "per_slot_metadata_bytes": 0
+  },
+  "amse_all": {
+   "v_bytes": 971264,
+   "saved": 971264,
+   "saved_pct_of_v": 50.0,
+   "saved_pct_of_kv": 25.0,
+   "static_step_metadata_bytes": 14336,
+   "per_slot_metadata_bytes": 0
+  },
+  "g_all": {
+   "v_bytes": 1047144,
+   "saved": 895384,
+   "saved_pct_of_v": 46.09375,
+   "saved_pct_of_kv": 23.046875,
+   "static_step_metadata_bytes": 0,
+   "per_slot_metadata_bytes": 5
+  },
+  "amse8_L310": {
+   "v_bytes": 1419776,
+   "saved": 522752,
+   "saved_pct_of_v": 26.91091196626252,
+   "saved_pct_of_kv": 13.45545598313126,
+   "static_step_metadata_bytes": 2048,
+   "per_slot_metadata_bytes": 0
+  }
+ }
+}
