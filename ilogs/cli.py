@@ -1,10 +1,10 @@
 """The ilogs command line (zstd-style: inputs are kept unless --rm).
 
-    ilogs app.log               # writes app.log.ilg
-    ilogs -d app.log.ilg        # writes app.log
-    ilogs -c app.log > a.ilg    # to stdout ("-" or a pipe: stdin)
-    ilogs -l app.log.ilg        # coder, sizes and ratio, without loading a model
-    ilogs -t app.log.ilg        # decompress and check, write nothing
+    ilogs large_text.txt        # writes large_text.txt.ilog
+    ilogs -d large_text.txt.ilog  # writes large_text.txt
+    ilogs -c large_text.txt > a.ilog  # to stdout ("-" or a pipe: stdin)
+    ilogs -l large_text.txt.ilog  # coder, sizes and ratio, without loading a model
+    ilogs -t large_text.txt.ilog  # decompress and check, write nothing
 """
 import argparse
 import os
@@ -44,7 +44,7 @@ def _one(a, f):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="ilogs", description="Lossless text and log compression with a language model "
-                                "(needs an NVIDIA GPU). Writes FILE.ilg next to each FILE and keeps FILE.")
+                                "(needs an NVIDIA GPU). Writes FILE.ilog next to each FILE and keeps FILE.")
     p.add_argument("files", nargs="*", help='input files ("-" or none: stdin)')
     p.add_argument("-d", "--decompress", action="store_true", help="decompress")
     p.add_argument("-c", "--stdout", action="store_true", help="write to stdout")
