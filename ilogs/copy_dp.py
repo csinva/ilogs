@@ -364,28 +364,32 @@ def _rec_mkp(blob, P):
     return P._read_varints(_unlz(bytes(blob[pos:pos + L]))) if L else np.zeros(0, dtype=np.int64)
 
 
-def _clip(new, sel_g, keep1, seg_start):
-    """new copies (rows i, j, n) clipped to the selected G positions (sel_g bool); a clipped copy may not remove the token
-    right before an unselected segment's first kept token (that token's marker would change)."""
+def _clip(new, sel, seg_g0, keep1):
+    """new copies (rows i, j, n) clipped to the selected pass-1 segments (sel bool per segment, starting at G positions
+    seg_g0); a clipped copy may not remove the token right before an unselected segment's first kept token (that token's
+    marker would change)."""
     if not len(new):
         return new.reshape(-1, 3)
-    cs = np.concatenate([[0], np.cumsum(sel_g)])
+    N = len(keep1)
     i, j, n = new[:, 0], new[:, 1], new[:, 2]
-    k = cs[i + n] - cs[i]
-    full = k == n
+    sa = np.searchsorted(seg_g0, i, side="right") - 1
+    sb = np.searchsorted(seg_g0, i + n - 1, side="right") - 1
+    one = sa == sb
+    full = one & sel[sa]
     ii, jj, nn = i[full], j[full], n[full].copy()
     e = ii + nn
-    ok = e < len(sel_g)
-    ec = np.minimum(e, len(sel_g) - 1)
-    nn -= (ok & ~sel_g[ec] & keep1[ec] & keep1[ec - 1]).astype(np.int64)
+    ec = np.minimum(e, N - 1)
+    se = np.searchsorted(seg_g0, ec, side="right") - 1
+    nn -= ((e < N) & ~sel[se] & keep1[ec] & keep1[ec - 1]).astype(np.int64)
     out = [np.stack([ii, jj, nn], 1)[nn > 0]]
     part = []
-    for i_, j_, n_ in new[(k > 0) & ~full].tolist():
-        s = sel_g[i_:i_ + n_]
+    for i_, j_, n_ in new[~one & (sel[sa] | sel[sb] | (sb - sa > 1))].tolist():
+        pos = np.arange(i_, i_ + n_)
+        s = sel[np.searchsorted(seg_g0, pos, side="right") - 1]
         d = np.diff(np.concatenate([[0], s.astype(np.int8), [0]]))
         for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
             e_ = i_ + b
-            if e_ < len(sel_g) and not sel_g[e_] and keep1[e_] and keep1[e_ - 1]:
+            if e_ < N and not sel[np.searchsorted(seg_g0, e_, side="right") - 1] and keep1[e_] and keep1[e_ - 1]:
                 b -= 1
             if b > a:
                 part.append((i_ + a, j_ + a, b - a))
@@ -394,9 +398,13 @@ def _clip(new, sel_g, keep1, seg_start):
     return c[np.argsort(c[:, 0], kind="stable")]
 
 
-def A_keep(copies, total):
-    from .gb_archive import _keep_from
-    return _keep_from(copies, total)
+def _drop(keep, copies):
+    """keep with the copies' targets set False (in place)."""
+    if len(copies):
+        n = copies[:, 2]
+        idx = np.repeat(copies[:, 0] - np.concatenate([[0], np.cumsum(n)[:-1]]), n) + np.arange(int(n.sum()))
+        keep[idx] = False
+    return keep
 
 
 def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st, cb1=None):
@@ -475,13 +483,10 @@ def run(coder, G, offs, keep1, copies1, res1, mk1, pr, prec1, present, flags, st
     cand = order[(seg_gain[order] >= MIN_GAIN) & (dens[order] >= DENS)]  # by estimated gain per event, best first
 
     def build(sel):
-        sel_g = np.zeros(len(G) + 1, dtype=np.int8)
-        np.add.at(sel_g, seg_g0[sel], 1); np.add.at(sel_g, seg_g1[sel], -1)
-        sel_g = np.cumsum(sel_g[:-1]) > 0
-        add = _clip(new[sel[sidx]], sel_g, keep1, seg_g0)
+        add = _clip(new[sel[sidx]], sel, seg_g0, keep1)
         allc = np.concatenate([copies1, add]) if len(add) else copies1
         allc = allc[np.argsort(allc[:, 0], kind="stable")]
-        keep = keep1 & A_keep(add, len(G))
+        keep = _drop(keep1.copy(), add)
         T = np.unique(np.asarray(p1.owner)[sel]) if sel.any() else np.zeros(0, np.int64)
         evs, emk, mkps, cuts = list(res1), list(mk1), list(mkp1), list(cuts1)
         tev, tmk, tmkp, tcut = _events(G, offs, keep, pr, starts_g, P, T)
