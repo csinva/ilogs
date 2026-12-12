@@ -172,6 +172,11 @@ def _hex_shape(s):
     return int(up) | 2 * int("-" in s), s.replace("-", "").lower()
 
 
+def _d10n(n):
+    """bytes of an n-digit decimal literal: ceil(log2(10^n) / 8)."""
+    return ((10 ** n - 1).bit_length() + 7) // 8
+
+
 class _LRU:
     """rank queries in O(log n): a Fenwick tree over use times (rank = number of values used after this value's last use)."""
     def __init__(self, cap):
@@ -195,7 +200,13 @@ class _HexEnc:
     def __init__(self, cap):
         self.lru, self.s_ctl, self.s_lit, self.clock, self.f = {}, bytearray(), bytearray(), 0, _LRU(cap)
 
+    dec10 = False  # [round 4] decimal-only literals as base-10 integers (shape bit 2; kinds "dec10"), about log2(10) bits a digit
+
     def lit_enc(self, s):
+        if self.dec10 and s.isdigit() and s.isascii():
+            self.s_lit.append(4); _uv(len(s), self.s_lit)
+            self.s_lit += int(s).to_bytes(_d10n(len(s)), "big")
+            return
         sh, nib = _hex_shape(s)
         self.s_lit.append(sh); _uv(len(nib), self.s_lit)
         self.s_lit += bytes.fromhex(nib + "0" * (len(nib) % 2))
@@ -230,6 +241,10 @@ class _HexDec:
     def lit_dec(self):
         sh = self.raw[self.p]; self.p += 1
         n, self.p = _ruv(self.raw, self.p)
+        if sh & 4:  # [round 4] decimal literal (dec10)
+            nb = _d10n(n)
+            v = int.from_bytes(self.raw[self.p:self.p + nb], "big"); self.p += nb
+            return str(v).zfill(n)
         nb = (n + 1) // 2
         nib = self.raw[self.p:self.p + nb].hex()[:n]; self.p += nb
         if sh & 2:
@@ -369,6 +384,8 @@ def extract(texts, kinds=KINDS):
     texts = list(texts)
     # [gb_xforms hook, header round 2] kinds of ilogs/gb_xforms.py (e.g. "lnum") run after the field kinds; "auto" may be combined
     from . import gb_xforms
+    dec10 = "dec10" in kinds  # [round 4] pseudo-kind: decimal-only hex literals as base-10 integers (the decoder reads shape bit 2)
+    kinds = tuple(k for k in kinds if k != "dec10")
     xk = [k for k in kinds if k in gb_xforms.KINDS]
     kinds = tuple(k for k in kinds if k not in gb_xforms.KINDS)
     auto = tuple(kinds) == ("auto",)
@@ -383,6 +400,8 @@ def extract(texts, kinds=KINDS):
             continue
         used.add(ph)
         enc = ENC[kind](nfield)
+        if dec10 and kind == "hex":
+            enc.dec10 = True
         out = []
         rx = RES[kind]
         for t, sp in zip(texts, _spans(kind, texts)):

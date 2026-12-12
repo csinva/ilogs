@@ -1,4 +1,5 @@
-"""CPU round trips of the numeric-column side stream (ilogs/gb_numcol.py, gb_xforms kind "ncol"), alone and through the
+"""CPU round trips of the numeric-column side stream (ilogs/gb_numcol.py, gb_xforms kind "ncol") and the dec10 hex literals
+(ilogs/gb_fields.py), alone and through the
 gb_fields side blob with the batch restore and the streaming Restorer. Run: .venv/bin/python tests/test_gb_numcol.py [SET ...]"""
 import random
 import sys
@@ -33,10 +34,11 @@ def check(texts, kinds=("auto", "lnum2", "ncol")):
 
 if __name__ == "__main__":
     gb_numcol.MIN_COUNT = 8
-    print("synthetic", check(synth()))
+    print("synthetic", check(synth()), check(synth() + ["x " + "1234567890" * 3 + " " + "0123456789" * 2 + " deadbeef" * 3], ("auto", "lnum2", "ncol", "dec10")))
     gb_numcol.MIN_COUNT = 256
     from gb_fields_probe import load_texts
     for s in sys.argv[1:]:
         t = [hoist.hoist(x, 64)[0] for x in load_texts(s, 64)]
-        print(s, check(t))
+        print(s, "ncol", check(t), "ncol+dec10", check(t, ("auto", "lnum2", "ncol", "dec10")), "dec10", check(t, ("auto", "lnum2", "dec10")),
+              "base", check(t, ("auto", "lnum2")))
     print("ok")
