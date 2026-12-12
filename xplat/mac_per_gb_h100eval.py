@@ -48,6 +48,8 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v19 (kvw16_B)", "ilogs-gpu-v19", 16384, "v19_s16k", 384),
     # v19.1 = v19 + ncol / dec10 number transforms (gb_numcol, gb_fields): heldout_syslog only (where they trigger); snapshot snap_bcb124a
     ("ilogs-gpu-v19.1 (kvw16_B)", "ilogs-gpu-v19.1", 16384, "v191_s16k", 384),
+    # v19.5 = v19's model at 8K, copy hints off (H100 zips from ilogs-main's snapshot ab_snap/v195a_20261212_144326; same bytes as its bench)
+    ("ilogs-gpu-v19.5 @8K (kvw16_B)", "ilogs-gpu-v19.5a", 8192, "v195_s8k", 384),
 ]
 
 
