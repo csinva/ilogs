@@ -239,6 +239,33 @@ GROUPS = (  # the ablation figure: each group reverted to ilogs-v0.5's version (
      ("archive format", "speculation", "CPU"), "#7048e8", "sec-3-2"),
     ("kernels", "No custom kernels", "with vLLM and floating point in place of our GPU kernels", ("engine kernels",), "#0c8599", "sec-3-3"))
 
+MEASURED = {"engine": "abl-noengine"}  # group -> bench tag of its measured ablation (reports/slurm_scripts/il00_ablate.sh)
+
+
+def measured_factors(tag):
+    """{segment K: (ratio, zip, unzip) of the ablation arm over the v19.7 arm in the same job}, weighted 1/4 enwik8, 3/4 PairLogs
+    (geometric), from data/benchmarks/results/v15_gb/bench.jsonl rows tagged "[tag]" and "[tag-ref]" (the latest of each)."""
+    import json
+    import math
+    rows = {}
+    for line in (Path(__file__).resolve().parents[1] / "data/benchmarks/results/v15_gb/bench.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        for arm in (tag, tag + "-ref"):
+            if r.get("arm", "").endswith(f"[{arm}]") and r.get("roundtrip"):
+                rows[(arm, r["set"], r["segment"])] = r
+    out = {}
+    for seg in sorted({k[2] for k in rows}):
+        f = [0.0, 0.0, 0.0]
+        for st, w in (("rate_enwik8", 0.25), ("rate_pairlogs", 0.75)):
+            a, b = rows.get((tag, st, seg)), rows.get((tag + "-ref", st, seg))
+            if not (a and b):
+                break
+            for i, k in enumerate(("ratio", "zip_s", "unzip_s")):
+                f[i] += w * math.log(a[k] / b[k])
+        else:
+            out[seg // 1024] = tuple(math.exp(x) for x in f)
+    return out
+
 
 def ablation_chart(overview):
     """Ours (ilogs-v1, the short-window model over segment lengths) and, per group of GROUPS, the same curve with that group's
@@ -260,12 +287,19 @@ def ablation_chart(overview):
                         tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
-        factors[key] = (100 * (math.exp(lr) - 1), math.exp(-lz), math.exp(-lu))
+        meas = measured_factors(MEASURED[key]) if key in MEASURED else {}
+        fac = {int(p["src"][1].split()[-1][:-1]): ((1 / meas[k][0], meas[k][1], meas[k][2]) if (k := int(p["src"][1].split()[-1][:-1])) in meas
+                                                   else (math.exp(lr), math.exp(-lz), math.exp(-lu))) for p in ours}
+        f8 = fac[8]  # the text's numbers: 8K
+        factors[key] = (100 * (f8[0] - 1), f8[1], f8[2], bool(meas))
         for p in ours:
-            r, z, u = p["y"] / math.exp(lr), p["zip"] * math.exp(-lz), p["unzip"] * math.exp(-lu)
-            pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=True, gwidth=1.6, mr=5, marker="circle",
+            seg = p["src"][1].split()[-1]
+            fr, fz, fu = fac[int(seg[:-1])]
+            m = int(seg[:-1]) in meas
+            r, z, u = p["y"] / fr, p["zip"] * fz, p["unzip"] * fu
+            pts.append(dict(p, x=z + u, y=r, zip=z, unzip=u, color=color, tcolor=color, gcolor=color, gdash=not m, gwidth=1.6, mr=5, marker="circle",
                             tbold=False, key=key, group=(key,), glabel=name, parts=None, lpos="right", gany=True,
-                            tip=f'Estimate, {what}, {p["src"][1].split()[-1]} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
+                            tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
     for p in v05:
         pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5))

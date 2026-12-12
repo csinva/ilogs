@@ -1092,6 +1092,34 @@ VERSIONS = {
 }
 
 
+# Report 00 Fig. 3 ablation B (2026-12-12): ilogs-gpu-v19.7 without the compression engine of report 04's kinds "archive
+# format", "speculation" and "CPU": no hoisting, no typed-field side streams, no copies (dedup 0 here; the bench arm sets
+# m_far / m_near above any input), no speculative or CPU drafts (spec 0, cpu_draft 0; the bench also passes GB_SPEC=0) and the
+# CPU pipeline switched off by env (ILOGS_PAR_HOIST / PREP_PROC / FIELDS_PAR / PARSE_FAST / TOK_NATIVE / UNZIP_PIPE / DP_SPLIT
+# = 0). Kept: v19.7's model, token pairs (model vocabulary), the vocabulary mask (needed with pairs) and one archive per chunk.
+VERSIONS["ilogs-gpu-v19.7-no-engine"] = dict(
+    VERSIONS["ilogs-gpu-v19.7"],
+    coder=dict(VERSIONS["ilogs-gpu-v19.7"]["coder"], spec=0, cpu_draft=0, spec_adapt=False, dedup=0, dedup_near=0, hoist=0, dedup_cols=False),
+    archive=dict(VERSIONS["ilogs-gpu-v19.7"]["archive"], fields=(), m_far=10**9, m_near=10**9))
+
+
+# Report 00 Fig. 3 ablation A (2026-12-12): ilogs-gpu-v19.7 with the stock Qwen3-0.6B-Base (28 layers, all global, not
+# fine-tuned) in place of kvw16_B, in kvw16_B's integer format without training (reports/slurm_scripts/il00_base_model_build.sh:
+# qwen3.merge_and_save under kvw16_B's QAT spec, static_steps.py, intv3_ref build --vocab 151669). The base model has no token
+# pairs and no trained splice marker, so the archive drops pairs and marker (bench arm 48/128, not 48/128/mk); kv_gb sized for
+# 28 global layers on one 80 GB H100. Everything else (copies, hoisting, field side streams, speculative + CPU drafts) as v19.7.
+VERSIONS["ilogs-gpu-v19.7-base-model"] = dict(
+    VERSIONS["ilogs-gpu-v19.7"], model="/data20/chandan.singh/models/ilogs-merged-qwen3-0.6b-base",
+    coder=dict(VERSIONS["ilogs-gpu-v19.7"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-qwen3-0.6b-base/model.safetensors", kv_gb=55.0),
+    archive={k: v for k, v in VERSIONS["ilogs-gpu-v19.7"]["archive"].items() if k not in ("pairs", "marker")})
+# Ablation A+B: the base model above without the compression engine, exactly as ilogs-gpu-v19.7-no-engine (same coder and archive
+# changes; the bench also passes its env switches and arm 1000000000/1000000000, without /mk).
+VERSIONS["ilogs-gpu-v19.7-base-model-no-engine"] = dict(
+    VERSIONS["ilogs-gpu-v19.7-base-model"],
+    coder=dict(VERSIONS["ilogs-gpu-v19.7-base-model"]["coder"], spec=0, cpu_draft=0, spec_adapt=False, dedup=0, dedup_near=0, hoist=0, dedup_cols=False),
+    archive=dict(VERSIONS["ilogs-gpu-v19.7-base-model"]["archive"], fields=(), m_far=10**9, m_near=10**9))
+
+
 def build(name, model_path=None):
     """The coder of a version (without the minify step: apply ilogs.minify.minify_exact to the input first when
     VERSIONS[name]["minify"]). model_path: a local copy of the model (default: the Hugging Face id)."""

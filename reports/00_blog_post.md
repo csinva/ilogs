@@ -156,20 +156,22 @@ groups: a smaller model ([Sec. 3.1](#sec-3-1)), a compression engine ([Sec. 3.2]
 ([Sec. 3.3](#sec-3-3)). [Fig. 3](#fig-ablate) reverts one group at a time to what ilogs-v0.5 used. With the base
 Qwen3-0.6B-Base in place of our model, unzip is {{model_unzip:.0f}}× slower and zip {{model_zip:.1f}}× slower. The ratio
 rises by {{100/(1+model_ratio/100)-100:.0f}}%: our model has half the layers and mostly looks back only a short window,
-which costs ratio, and fine-tuning on logs wins back only part of it. Without the compression engine, unzip is
-{{engine_unzip:.1f}}× slower and the ratio {{100-100/(1+engine_ratio/100):.0f}}% lower: copies and side streams buy back
-the ratio our model gives up. With vLLM in place of our kernels, unzip is {{kernels_unzip:.1f}}× slower at the same ratio.
-With all three reverted, the estimate comes within about 10% in time and 4% in ratio of ilogs-v0.5, which we measured,
-a check on the accounting.
+which costs ratio, and fine-tuning on logs wins back only part of it. Without the compression engine, which we
+measured, the ratio is {{100-100/(1+engine_ratio/100):.0f}}% lower, zip {{engine_zip:.1f}}× slower and unzip
+{{engine_unzip:.1f}}× slower. Nearly all of that is on logs, where copies and side streams catch repeated lines, IDs and
+timestamps (ratio 18% lower at 8K); on Wikipedia the engine changes the ratio by less than 1%. With vLLM in place of our
+kernels, unzip is {{kernels_unzip:.1f}}× slower at the same ratio.
 
 ::: figure fig-ablate ablate
 **Fig. 3.** Single ablations: compression ratio against zip + unzip time per GB for ilogs-v1, and for ilogs-v1 with one
 group of changes reverted to what ilogs-v0.5 used.
 
 Each line varies the segment length, 2K to 16K events (512 to 8,192 tokens for ilogs-v0.5); longer segments
-raise the ratio and cost time. Dashed lines are estimates, not measurements: each multiplies the
-ilogs-v1 points by the change in ratio, zip and unzip time that the group's steps added up to when we built ilogs-v1
-step by step ([report 01, Sec. 3](01_runs.html#sec-3)). ilogs-v0.5 is measured. One H100.
+raise the ratio and cost time. Solid lines are measured: "No custom compression engine" multiplies each ilogs-v1 point by
+the change in ratio, zip and unzip time between that ablation and ilogs-v1 run in the same job on 64 MB of agent logs and 64 MB
+of Wikipedia (weighted 3/4 and 1/4). Dashed lines are estimates until measured: they multiply the ilogs-v1 points by the change
+that the group's steps added up to when we built ilogs-v1 step by step ([report 01, Sec. 3](01_runs.html#sec-3)).
+ilogs-v0.5 is measured. One H100.
 :::
 
 ### 3.1. A smaller, fixed model {#sec-3-1}
