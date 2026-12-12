@@ -152,7 +152,16 @@ def mac_tuner_class(m_int, gains_log):
     from ilogs.finetune import archive_gains as AG
     import gb_expand
 
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(AG.Tuner.tune))   # main's tune(), one line changed: MPS has no float64, so the
+    old = ".to(torch.bfloat16).to(torch.float64).cpu()"          # bf16 gains go to the CPU first (bf16 -> float64 is exact)
+    assert src.count(old) == 1, "archive_gains.Tuner.tune changed: re-check the MPS port"
+    ns = dict(vars(AG))
+    exec(compile(src.replace(old, ".to(torch.bfloat16).cpu().to(torch.float64)"), AG.__file__, "exec"), ns)
+
     class MacTuner(AG.Tuner):
+        tune = ns["tune"]
+
         def heldout_check(self, segs, deltas, S, tmp_dir="/tmp"):
             from ilogs.finetune.splice import MARKER
             t0 = time.time()

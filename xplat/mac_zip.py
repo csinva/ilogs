@@ -43,8 +43,11 @@ a = ap.parse_args()
 # CUDA-side modules imported at module level but never called on this path: vllm_coder's triton kernels (fused_cdf, gpu_draft,
 # gpu_range; triton itself is not stubbed: torch's inductor would take a stub for an install), copy_dp's numba (ILOGS_COPY_DP
 # off), prepare's pyarrow (dataset building only)
+import importlib.util
+_MISSING = {m for m in ("numba", "pyarrow") if importlib.util.find_spec(m) is None}   # real numba when installed (v19 copy hints)
 for mod in ("ilogs.fused_cdf", "ilogs.gpu_draft", "ilogs.gpu_range", "numba", "pyarrow", "pyarrow.parquet"):
-    sys.modules.setdefault(mod, MagicMock())
+    if mod.startswith("ilogs.") or mod.split(".")[0] in _MISSING:
+        sys.modules.setdefault(mod, MagicMock())
 sys.path.insert(0, a.snap)
 os.environ.setdefault("ILOGS_GAINS_DROP_PCT", "100")         # as the H100 bench (iv3_h100eval.sbatch): keep the gains
 import numpy as np
