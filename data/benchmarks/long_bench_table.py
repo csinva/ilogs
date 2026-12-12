@@ -1273,9 +1273,12 @@ def gb_points(V15):
             ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
             seg = a.get("segment") or 32768
             # Table 1's scale (geometric mean over files, as the v15.4 stars): times v15.4's star / its own raw archive ratio here
+            # v15.4 has no run above 8K: longer segments take its 8K factor (until 2026-12-12 they stayed on the raw archive scale,
+            # which put every 16K / 32K point about 2-10% below its own 8K point on PairLogs and made 16K look worse than 8K)
+            sref = min(seg, 8192)
             ref = next((r for r in reversed(R) if r["set"] == f"t1_{part}" and r.get("version") == "ilogs-gpu-v15.4"
-                        and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == seg), None)
-            st4 = out.get(("v154gb", f"GB archive {seg:,}"), {}).get(part)  # (none above 8K: those points stay on their own archive scale)
+                        and r["arm"] == "gb64/192/marker" and (r.get("segment") or 8192) == sref), None)
+            st4 = out.get(("v154gb", f"GB archive {sref:,}"), {}).get(part)
             if ref and st4:
                 m4 = (ref.get("stats") or {}).get("mask_bytes") or 0
                 ra *= st4[0] / (ref["bytes"] / (ref["bytes"] / ref["ratio"] - m4 * (1 - ref["bytes"] / 1e9)))

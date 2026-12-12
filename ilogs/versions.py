@@ -669,7 +669,8 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
-    # v18.13 (candidate) = v18.12 on kvw16_B: kvw2_B healed 2.5K steps on 16K-event rows (v28q packed teacher; int 21918240);
+    # v18.13 = v18.12 on kvw16_B (curves 2677962-64: 4K 14.0 min unzip at 12.11, 8K 14.8 at 12.50, 16K 13.6 min zip / 15.0 unzip at 12.55)
+    # = v18.12 on kvw16_B: kvw2_B healed 2.5K steps on 16K-event rows (v28q packed teacher; int 21918240);
     # bits vs kvw2_B: 4K -0.06%, 8K -0.09%, 16K -0.21%; 16K vs its own 8K -0.60%.
     "ilogs-gpu-v18.13-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
                           coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
