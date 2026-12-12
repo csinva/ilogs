@@ -227,6 +227,8 @@ NEWGB += [("v193sgb", "ilogs-gpu-v19.3", "v19.3: v19.2 + copy-hint CPU work over
 NEWGB += [("v194sgb", "ilogs-gpu-v19.4", "v19.4: v19.3 + faster zip prep (same bytes), 2K-16K", "#2f9e44", ["ilogs-gpu-v19.4"])]
 BOLD.add("v195asgb")
 NEWGB += [("v195lgb", "ilogs-gpu-v19.5-long-window-model", "v19.5 long-window model (v18wc_long with v19.5's settings), 8K-32K", "#0c8599", ["ilogs-gpu-v19.5-long-window-model"])]
+NEWGB += [("v196sgb", "ilogs-gpu-v19.6", "v19.6: v19.5 bytes on a faster engine (native zip tokenizer, gate build / select, int32 norms), 2K-16K; bold", "#1c7ed6", ["ilogs-gpu-v19.6"])]
+BOLD.add("v196sgb")
 NEWGB += [("v195asgb", "ilogs-gpu-v19.5a", "v19.5 (= v19.5a; default 8K): v19.4 without zip-time copy hints, best on J = 1.2 zip + unzip, 2K-16K; bold", "#0c8599", ["ilogs-gpu-v19.5a"])]
 NEWGB += [("v194asgb", "ilogs-gpu-v19.4a", "v19.4a (candidate): v19.3 on kvw3_A (6 of 8 short KV heads in layers 3/10), 2K-16K", "#e8590c", ["ilogs-gpu-v19.4a"])]
 # families drawn as one line (short end first in the legend, joined at 8K): kind -> (line id, order offset, segment range kept)
@@ -241,8 +243,8 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
@@ -257,7 +259,7 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v185sgb", "v185lgb",  # v18.5 (user, 2026-12-12)
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v195asgb", "v195lgb", "smol"}  # v19: only v19.5 (user, 2026-12-12)
+              "v195asgb", "v195lgb", "v196sgb", "smol"}  # v19: only v19.5 (user, 2026-12-12)
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
@@ -565,7 +567,7 @@ def figure(S, gpu_only=False):
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
                       notes=() if gpu_only else ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
-                                                {"id": "neural", "text": "Neural-network baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
+                                                {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
     if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
         p10 = []
         for (kind, label), d in MB10.items():
@@ -652,7 +654,7 @@ def figure(S, gpu_only=False):
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 CPU cores; '
-            'dark gray under the bold label Neural-network baselines, the naive gptzip loop (estimated) and tufazip v2 (an online-trained 163M Transformer), each on one H100; '
+            'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated) and tufazip v2 (an online-trained 163M Transformer), each on one H100; '
             'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
             'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.5 on one H100 (per-GB estimate). '
             'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v19.5, the newest version, one GB archive per part: '
@@ -1312,7 +1314,7 @@ def _tuned(ver):
 # per-archive tuning included), read at 10^7 bytes, plus the model load once. No 1 GB calibration (it is a short interpolation from
 # the measured small archive). Ratio: the per-GB ratio with the bitmap and gains header charged once per 10 MB instead of per GB.
 MB10 = {}
-MB10_KINDS = {"v195asgb", "v195lgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
+MB10_KINDS = {"v196sgb", "v195asgb", "v195lgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
 
 
 def mb10_estimate(a, rate, ra_gb, hdr):
@@ -2388,7 +2390,7 @@ def shift_section(S):
     keep = 3 * WINDOW // 4
     return collapse_h3(f'''<h3 id=sec-1-7>1.7 KV cache shift</h3>
 <ul>
-<li><b>Idea:</b> when the window fills, the codec rebuilds the cache by running the model again over the last {keep - 1:,} tokens it keeps; that rebuild is 53% to 74% of zip time on these inputs (<a href="00_overview.html">report 00</a>, next steps). With RoPE a key&rsquo;s position enters only as a rotation, so the kept entries can instead be moved to the front of the cache and rotated back by the number of dropped positions, as StreamingLLM does (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>).</li>
+<li><b>Idea:</b> when the window fills, the codec rebuilds the cache by running the model again over the last {keep - 1:,} tokens it keeps; that rebuild is 53% to 74% of zip time on these inputs (<a href="00_blog_post.html">report 00</a>, next steps). With RoPE a key&rsquo;s position enters only as a rotation, so the kept entries can instead be moved to the front of the cache and rotated back by the number of dropped positions, as StreamingLLM does (<a href="https://arxiv.org/abs/2309.17453">Xiao et al., 2023</a>).</li>
 <li><b>Change:</b> <code>ArithmeticCoder(..., shift=True)</code> (<code>PreallocCache.shift</code> in <code>ilogs/_cache.py</code>; header flag bit 5) drops cache entries [S, start), moves the rest down and rotates their keys by &minus;(start &minus; S) positions; values are unchanged. The rotation runs in float64 with separate elementwise operations, so zip and unzip compute the same bits (<code>tests/test_shift.py</code>: one-forward zip equals the sequential encoder and every round trip passes). RoPE models only; GPT-2 is refused.</li>
 <li><b>Not the same model:</b> a kept token&rsquo;s cache entries above layer 0 were computed while it attended to the tokens now dropped, so the shifted cache differs from a fresh rebuild and the probabilities change.</li>
 <li><b>Result (<a href="#tab-1">Table 1</a>):</b> with no sink the ratio falls ({both("shift", 0)}). The likely cause: after a rebuild, whatever token comes first serves as the model&rsquo;s attention sink (<a href="#sec-1-4">Sec. 1.4</a>), while after a shift the first entry is a token computed mid-sequence. Keeping the first 4 tokens (S=4) fixes this: ratio {both("shift_sink", 0)}, zip time {both("shift_sink", 1)}. Unzip gains less ({both("shift_sink", 2)}) because its time is spent on the token-by-token forwards, not on rebuilds.</li>
