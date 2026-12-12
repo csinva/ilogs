@@ -139,6 +139,47 @@ def pack(t, ok, pairs):
     return _pack1(t, ok, pairs)
 
 
+# Priced parse (zip only, default off; the decoder takes any parse): DP_PRICES = (bits per token id, bits per pair rank, lam
+# bits per event) makes each run of packable dictionary positions take the parse of least sum(price + lam) instead of greedy
+# left to right. Greedy already packs the most pairs (a run of L candidate positions is a path; greedy takes ceil(L / 2)), so
+# only the bits can move. Set by data/benchmarks/pack_ab.py from a pass-1 score (report 01b, packing probe 2026-12-12).
+DP_PRICES = None
+
+
+def _dp_pick(c, rank, t, ptok, ppair, lam):
+    from numba import njit
+    global _dp_nb
+    if "_dp_nb" not in globals():
+        @njit(cache=False)
+        def f(c, rank, t, ptok, ppair, lam):
+            n1 = len(c)
+            p = np.zeros(n1, dtype=np.bool_)
+            i = 0
+            while i < n1:
+                if not c[i]:
+                    i += 1; continue
+                s = i
+                while i < n1 and c[i]:
+                    i += 1
+                m = i - s + 1  # tokens s .. i, edges s .. i - 1
+                best = np.zeros(m + 1); how = np.zeros(m + 1, dtype=np.int8)
+                for k in range(1, m + 1):
+                    best[k] = best[k - 1] + ptok[t[s + k - 1]] + lam; how[k] = 1
+                    if k >= 2:
+                        v = best[k - 2] + ppair[rank[s + k - 2]] + lam
+                        if v < best[k]:
+                            best[k] = v; how[k] = 2
+                k = m
+                while k > 0:
+                    if how[k] == 2:
+                        p[s + k - 2] = True; k -= 2
+                    else:
+                        k -= 1
+            return p
+        _dp_nb = f
+    return _dp_nb(c, rank, t, ptok, ppair, lam)
+
+
 def _pack1(t, ok, pairs):
     n = len(t)
     pick = np.zeros(n, dtype=bool)
@@ -154,6 +195,9 @@ def _pack1(t, ok, pairs):
     st = c & ~np.concatenate([[False], c[:-1]])  # run starts
     rs = np.maximum.accumulate(np.where(st, idx, 0))
     p = c & (((idx - rs) & 1) == 0)
+    if DP_PRICES is not None:
+        ptok, ppair, lam = DP_PRICES
+        p = _dp_pick(c, rank.astype(np.int64), np.asarray(t, dtype=np.int64), ptok, ppair, float(lam))
     pick[:-1] = p
     drop = np.zeros(n, dtype=bool); drop[1:] = p
     ev = np.asarray(t, dtype=np.int64).copy()
