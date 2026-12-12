@@ -170,6 +170,9 @@ def main():
     ap.add_argument("--head-windows", default=None, help="per-KV-head windows on windowed stored layers: 'L:h,h,...:W[;L:h,...:W]' "
                     "(e.g. 3:0,1,2,4:117;10:0,1,2,3:181); those KV heads see W keys plus the layer's sinks; qwen3.set_head_windows "
                     "(config ilogs_head_windows, applied after --layer-windows)")
+    ap.add_argument("--stride-heads", default=None, help="strided long heads on fa4 stored layers: 'L:h,h,...:S[:LAG][;...]' (e.g. "
+                    "3:3,5,6,7:2;10:4,5,6,7:2); those KV heads' query heads reuse the attention output of in-unit position "
+                    "max(p - p mod S - LAG, 0); qwen3.set_stride_heads (config ilogs_stride_heads, applied after --head-windows)")
     ap.add_argument("--splice", default="none", choices=["none", "A", "B"], help="training rows with long repeats cut out as the v15 "
                     "GB dedup cuts them (ilogs/finetune/splice.py): A plain splice, B one marker token per hole; none: unchanged rows")
     ap.add_argument("--splice-ctx", type=int, default=16384, help="tokens of the unit's shard before it that the splice parse sees (splice.CTX; "
@@ -383,6 +386,11 @@ def main():
         _Q.set_head_windows(model, [[int(L), int(h), int(w), _K.SINKS] for grp in a.head_windows.split(";")
                                     for L, hs, w in [grp.split(":")] for h in hs.split(",")])
         emit(dict(event="head_windows", head_windows=model.config["ilogs_head_windows"]))
+    if a.stride_heads:  # strided long heads, after the head windows
+        from ilogs.finetune import qwen3 as _Q
+        _Q.set_stride_heads(model, {int(f[0]): dict(heads=[int(h) for h in f[1].split(",")], stride=int(f[2]), lag=int(f[3]) if len(f) > 3 else 0)
+                                    for grp in a.stride_heads.split(";") for f in [grp.split(":")]})
+        emit(dict(event="stride_heads", stride_heads=model.config["ilogs_stride_heads"]))
     if a.k4_layers:  # after the windows (set_layer_windows clears the global mark of a windowed global)
         assert a.qat and "g=k4" in a.qat, "--k4-layers needs g=k4 in --qat"
         Q.set_k4_layers(model, [int(x) for x in a.k4_layers.split(",")])

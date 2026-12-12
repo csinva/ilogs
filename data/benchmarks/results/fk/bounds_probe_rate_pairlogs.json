@@ -1,0 +1,28 @@
+{
+ "version": "ilogs-gpu-v19.5",
+ "set": "rate_pairlogs",
+ "mb": 16.0,
+ "octave": 710,
+ "zip_s": 8.5,
+ "zip_gpu_s": 6.211941242218018,
+ "bounds_s": 0.551,
+ "bounds_calls": 1333,
+ "bounds_rows": 2562905,
+ "bounds_ms_per_16384_rows": 3.521,
+ "same_archive": true,
+ "probe_rows": 42328,
+ "cur_bits_per_row": 2.9994968743003936,
+ "zero_width_cur": false,
+ "alt": {
+  "128": {
+   "bits_per_row": 2.9991999591082985,
+   "rel": -9.898833188948242e-05,
+   "zero_width": 0
+  },
+  "512": {
+   "bits_per_row": 2.9993413451383235,
+   "rel": -5.18517500059934e-05,
+   "zero_width": 0
+  }
+ }
+}

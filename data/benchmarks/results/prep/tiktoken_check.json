@@ -1,0 +1,62 @@
+{
+ "version": "ilogs-gpu-v19.4",
+ "adversarial": {
+  "segments": 207540,
+  "differ": 0,
+  "examples": []
+ },
+ "rate_pairlogs": {
+  "mb": 64.0,
+  "docs": 266,
+  "segments": 50034,
+  "differ": 0,
+  "examples": []
+ },
+ "rate_enwik8": {
+  "mb": 64.0,
+  "docs": 65,
+  "segments": 428829,
+  "differ": 0,
+  "examples": []
+ },
+ "agenttrove": {
+  "mb": 64.0,
+  "docs": 2515,
+  "segments": 26231,
+  "differ": 0,
+  "examples": []
+ },
+ "swe_smith": {
+  "mb": 64.0,
+  "docs": 496,
+  "segments": 33318,
+  "differ": 0,
+  "examples": []
+ },
+ "clp_logs": {
+  "mb": 64.0,
+  "docs": 1,
+  "segments": 8385,
+  "differ": 0,
+  "examples": []
+ },
+ "heldout_agent": {
+  "mb": 64.0,
+  "docs": 210,
+  "segments": 20266,
+  "differ": 0,
+  "examples": []
+ },
+ "heldout_syslog": {
+  "mb": 64.0,
+  "docs": 194,
+  "segments": 105634,
+  "differ": 0,
+  "examples": []
+ },
+ "rate_pairlogs_fields": {
+  "segments": 194378,
+  "differ": 0,
+  "examples": []
+ }
+}

@@ -17,7 +17,7 @@ import re
 
 import numpy as np
 
-from . import fast_detok
+from . import fast_detok, tok_tiktoken
 
 CUT = re.compile(r"\n(?=\S)")
 PROCS = int(os.environ.get("ILOGS_TOK_SEG_PROCS", os.environ.get("ILOGS_TOK_PROC", "16")))
@@ -36,8 +36,18 @@ def segments(t):
     return out
 
 
-def _tokenize(fast, segs):
+def _tokenize(fast, segs, tt=None):
+    """int32 ids of each segment: HF encode_batch_fast, or the tiktoken Encoding tt (ILOGS_TOK_TIKTOKEN; the same ids)."""
+    if tt is not None:
+        return [np.array(tt.encode(s, allowed_special="all"), dtype=np.int32) for s in segs]
     return [np.array(e.ids, dtype=np.int32) for e in fast.encode_batch_fast(segs, add_special_tokens=False)]
+
+
+def _check(fd, ids, t):
+    try:
+        return fd.decode_bytes(ids) == t.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
 
 
 def _spec(g):
@@ -57,9 +67,11 @@ def _spec(g):
 
 
 def _enc(g):
+    """(ids per text of group g, number of texts retokenized with HF after the tiktoken ids failed the byte check), or None."""
     tok, texts, cache = _W
     fast, fd = tok._tokenizer, fast_detok.get(tok)
-    local, res = {}, []
+    tt = tok_tiktoken.get(fast) if tok_tiktoken.ON else None
+    local, res, nfb = {}, [], 0
     for i in g:
         t = texts[i]
         segs = segments(t)
@@ -69,17 +81,18 @@ def _enc(g):
             if k not in cache and k not in local and k not in miss:
                 miss[k] = s
         if miss:
-            for k, e in zip(miss, _tokenize(fast, list(miss.values()))):
+            for k, e in zip(miss, _tokenize(fast, list(miss.values()), tt)):
                 local[k] = e
         ids = np.concatenate([cache[k] if k in cache else local[k] for k in keys]) if keys else np.zeros(0, np.int32)
-        try:
-            ok = fd.decode_bytes(ids) == t.encode("utf-8")
-        except UnicodeEncodeError:
-            ok = False
-        if not ok:
-            return None
+        if not _check(fd, ids, t):
+            if tt is None:
+                return None
+            ids = np.concatenate(_tokenize(fast, segs)) if segs else np.zeros(0, np.int32)  # this text from HF alone
+            nfb += 1
+            if not _check(fd, ids, t):
+                return None
         res.append(ids)
-    return res
+    return res, nfb
 
 
 def _groups(sizes, procs):
@@ -110,6 +123,9 @@ class SegTok:
         self.tok, self.cache, self._job = tok, {}, None
         if fast_detok.get(tok) is None:
             raise ValueError("tok_seg needs fast_detok")
+        self.fallbacks = 0
+        if tok_tiktoken.ON:
+            tok_tiktoken.prebuild(tok._tokenizer)  # build the Encoding in a thread while the fields run (in a child)
 
     def speculate(self, texts):
         """start tokenizing the segments of texts in the background (merged into the cache by encode)."""
@@ -128,6 +144,8 @@ class SegTok:
             finally:
                 pool.close(); pool.join(); self._job = None
         texts = list(texts)
+        if tok_tiktoken.ON:
+            tok_tiktoken.get(self.tok._tokenizer)  # finish the build before the workers fork (they inherit it)
         groups = _groups([len(t) for t in texts], PROCS)
         pool = _pool(PROCS, self.tok, groups, texts, self.cache)
         try:
@@ -135,9 +153,12 @@ class SegTok:
         finally:
             pool.close(); pool.join()
         out = [None] * len(texts)
+        self.fallbacks = 0
         for g, r in zip(groups, res):
             if r is None:
                 raise ValueError("text does not survive tokenization")
+            r, nfb = r
+            self.fallbacks += nfb
             for i, e in zip(g, r):
                 out[i] = e
         return out

@@ -680,6 +680,53 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.5 long-window model (2026-12-12, user: "the full Pareto curve that uses a second model to fill out the higher ratios"):
+    # v18.2-long-window-model (v18wc_long, 8K-32K) with v19.5's settings: no per-archive tuning, gate_k 0.25, number transforms,
+    # no zip-time copy hints; joined to v19.5 in Fig. 2a by a dotted line at the shared 8K point.
+    "ilogs-gpu-v19.5-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, fields=("auto", "lnum2", "ncol", "dec10"), vmask=True, marker=151669, vmask_min_tokens=1_750_000,
+                                       vmask_max_frac=0.75, vpack=True, copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v19.5 (2026-12-12) = v19.5a (v19.4 without zip-time copy hints) at 8K segments by default: best on the objective
+    # J = 1.2 x zip + unzip per GB (user). Curve jobs 2678511-14 (as v19.5a): 8K J 26.1 (zip 10.7, unzip 13.3 min) at 12.16;
+    # 2K 24.7 at 11.51; 16K 26.3 at 12.20. Dominates v18.11-no-gains (8K 27.9 at 12.14); vs v19.4 8K J -10% for ratio -0.8%.
+    # 8K over 16K: one 10 MB archive unzips in 20.8 vs 27.7 s (Fig. 2a lower panels). Copy hints may return if made cheaper.
+    "ilogs-gpu-v19.5": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.6 (2026-12-12) = v19.5 (same model, settings and bytes) on engine defaults flipped on today: native C zip tokenizer
+    # (ILOGS_TOK_NATIVE, job 2678515: zip -5 to -6%), multi-program gate build + threshold select + int32 norms
+    # (ILOGS_GATE_BUILDP / GATE_SEL / NORM32, jobs 2678555-56: steady unzip +1.1%). Archives identical to v19.5.
+    "ilogs-gpu-v19.6": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.5a (candidate, 2026-12-12) = v19.4 without zip-time copy hints (copy_dp_on False). Objective since 2026-12-12 (user):
+    # J = 1.2 x zip + unzip per GB, with ratio. v18.11-no-gains had lower J than v19.4 (8K 27.9 vs 28.9) at -1% ratio, mostly the
+    # copy-hint zip cost (v18.12: +0.7% ratio, ~+1.4 min zip per GB on the estimate); this tests v19.4's other gains without it.
+    "ilogs-gpu-v19.5a": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.4 (2026-12-12) = v19.3 with faster zip CPU prep by default (same archives; preprocessing agent, jobs 2678200/04):
     # ILOGS_FIELDS_SCAN=nb (numba candidate scan for ts/hex/id fields, ilogs/fields_scan.py), ILOGS_TOK_SEG=1 (tokenize repeated
     # line segments once, ilogs/tok_seg.py), ILOGS_HOIST_LEAN=1. Prep -1.5 to -1.8 s per 64 MB (about -19%), 256 MB enwik9 zip -4.1 s.

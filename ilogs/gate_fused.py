@@ -30,6 +30,7 @@ import triton
 import triton.language as tl
 
 from . import gpu_draft, gpu_range
+from .engine_intv2_coder import _counts
 
 BIG = tl.constexpr(1 << 40)
 
@@ -128,7 +129,7 @@ def _cand(FULL, PR, OK, SC, S, NB, MKF, MKP, nmkp, CAND, SCO, MKL, LIM, MK, R, m
 
 # ILOGS_GATE_SEL=1 (off): _seld replaces torch.topk + _count (one program: a 28-bit threshold search over the R x DM scores).
 # The set differs from topk's only in which of several equal scores is taken (lowest rows first); drafts never change the bytes.
-GATE_SEL = os.environ.get("ILOGS_GATE_SEL", "0") == "1"
+GATE_SEL = os.environ.get("ILOGS_GATE_SEL", "1") == "1"  # default on since v19.6
 
 
 @triton.jit
@@ -173,6 +174,51 @@ def _build(D, MKL, LIM, RSL, POSR, TOKR, CAND, X, RPOS, RSLOT, HD, DN, DNC, ST0,
     d = tl.load(D + r, mask=m, other=0).to(tl.int64)
     n = tl.where(m, d + 1, 0)
     off = tl.cumsum(n, 0) - n
+    mkl = tl.load(MKL + r, mask=m, other=0)
+    lim = tl.load(LIM + r, mask=m, other=0)
+    rs = tl.load(RSL + r, mask=m, other=0)
+    pos = tl.load(POSR + r, mask=m, other=0)
+    tok = tl.load(TOKR + r, mask=m, other=0)
+    tnx = tl.load(TOKR + tl.where(r + 1 < R, r + 1, 0), mask=m, other=0)
+    tl.store(TILES + r, rs.to(tl.int32), mask=m)
+    tl.store(TILES + R + r, off.to(tl.int32), mask=m)
+    tl.store(TILES + 2 * R + r, n.to(tl.int32), mask=m)
+    tl.store(TILES + 3 * R + r, pos, mask=m)
+    tl.store(ST0 + r, off + mkl, mask=m)
+    p64 = pos.to(tl.int64)
+    for j in tl.static_range(DM + 1):
+        mj = m & (j < n)
+        row = off + j
+        if j == 0:
+            xv = tok
+        else:
+            xv = tl.load(CAND + r * DM + (j - 1), mask=mj, other=0)
+        if j < DM:
+            dn = tl.where(j < n - 1, tl.load(CAND + r * DM + j, mask=mj & (j < n - 1), other=0), tnx)
+        else:
+            dn = tnx
+        tl.store(X + row, xv, mask=mj)
+        tl.store(RPOS + row, tl.minimum(p64 + j, maxp).to(tl.int32), mask=mj)
+        tl.store(RSLOT + row, rs.to(tl.int32), mask=mj)
+        tl.store(HD + row, ((j < d) & (j >= mkl) & ((j - mkl) < lim)).to(tl.int32), mask=mj)
+        tl.store(DN + row, dn, mask=mj)
+        tl.store(DNC + row, tl.minimum(tl.maximum(dn, 0), V - 1), mask=mj)
+
+
+# ILOGS_GATE_BUILDP=1 (off): _buildp, _build over programs of BR slot rows with the row offsets from one torch.cumsum of d
+# (the same rows and values as _build's single program; drafts and row layout only, never the bytes)
+BUILDP = os.environ.get("ILOGS_GATE_BUILDP", "1") == "1"  # default on since v19.6
+
+
+@triton.jit
+def _buildp(D, CUM, MKL, LIM, RSL, POSR, TOKR, CAND, X, RPOS, RSLOT, HD, DN, DNC, ST0, TILES, R, maxp, V,
+            DM: tl.constexpr, BR: tl.constexpr):
+    """_build for rows r of one program: off = cumsum(d + 1) - (d + 1) = CUM[r] - d + r with CUM = cumsum(d) (int64)."""
+    r = tl.program_id(0) * BR + tl.arange(0, BR)
+    m = r < R
+    d = tl.load(D + r, mask=m, other=0).to(tl.int64)
+    n = tl.where(m, d + 1, 0)
+    off = tl.load(CUM + r, mask=m, other=0) - d + r
     mkl = tl.load(MKL + r, mask=m, other=0)
     lim = tl.load(LIM + r, mask=m, other=0)
     rs = tl.load(RSL + r, mask=m, other=0)
@@ -307,7 +353,8 @@ def _iblk16(LG, MX, TM, TAB, PB, V, NT, sl, nb, ntl, BLK: tl.constexpr, BNT: tl.
 
 @triton.jit
 def _bnd(LG, MX, TAB, PB, T, INV, OKT, PC, KQ, CS, LO, HI, V, NT, sl, nb, ninv, nokt, Bq,
-         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr, U16: tl.constexpr = 0, TM=0, ntl=0, BNT: tl.constexpr = 1):
+         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr, U16: tl.constexpr = 0, TM=0, ntl=0, BNT: tl.constexpr = 1,
+         FMT: tl.constexpr = 0):
     """engine_intv2_coder.bounds_fused after _iblk, per row: block prefix Pc = [0, cumsum(block sums)], (k, Cs) = _quant(total),
     the token's packed index, its in-block prefix and count (_ipart), (lo, hi) = _q of both ends, and the empty interval of an
     id outside the archive (_pk_empty). Pc, k, Cs are kept for _dec (decode_sel's prefix)."""
@@ -336,7 +383,7 @@ def _bnd(LG, MX, TAB, PB, T, INV, OKT, PC, KQ, CS, LO, HI, V, NT, sl, nb, ninv, 
         c = _cnt16(LG, TM, TAB, mx, r, j, V, NT, sl, ntl, BNT).to(tl.int64)
     else:
         l = tl.load(LG + r * sl + j, mask=j < V, other=0)
-        c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=j < V, other=0).to(tl.int64)
+        c = _counts(l, mx, j < V, TAB, NT, FMT, BLK)
     below = tl.sum(tl.where(j < t, c, 0), 0)
     at = tl.sum(tl.where(j == t, c, 0), 0)
     blk = t // BLK
@@ -351,7 +398,8 @@ def _bnd(LG, MX, TAB, PB, T, INV, OKT, PC, KQ, CS, LO, HI, V, NT, sl, nb, ninv, 
 
 @triton.jit
 def _dec(LG, ROWS, MX, TAB, PC, KQ, CS, W, P, COLS, TOK, LO, HI, V, NT, sl, nb, Bq,
-         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr, U16: tl.constexpr = 0, TM=0, ntl=0, BNT: tl.constexpr = 1):
+         PACK: tl.constexpr, BLK: tl.constexpr, NBP: tl.constexpr, U16: tl.constexpr = 0, TM=0, ntl=0, BNT: tl.constexpr = 1,
+         FMT: tl.constexpr = 0):
     """engine_intv2_coder.decode_sel, per decode row i (logits row ROWS[i]): the block whose quantized start scales to at most
     the decoder position (float64 floor(b / 2^30 * width), as torch), then the token inside it, and its (lo, hi)."""
     i = tl.program_id(0).to(tl.int64)
@@ -372,7 +420,7 @@ def _dec(LG, ROWS, MX, TAB, PC, KQ, CS, W, P, COLS, TOK, LO, HI, V, NT, sl, nb, 
         c = _cnt16(LG, TM, TAB, mx, r, jf, V, NT, sl, ntl, BNT).to(tl.int64)
     else:
         l = tl.load(LG + r * sl + jf, mask=jf < V, other=0)
-        c = tl.load(TAB + tl.minimum(mx - l, NT - 1), mask=jf < V, other=0).to(tl.int64)
+        c = _counts(l, mx, jf < V, TAB, NT, FMT, BLK)
     inner = tl.cumsum(c, 0)
     pf = base + inner - c
     ok = (jf < V) & (tl.floor(_qv(pf, tl.minimum(jf, V), k, Cs, Bq).to(tl.float64) / 1073741824.0 * w) <= p)
@@ -412,14 +460,14 @@ class FusedCDF:
         if tm16 is not None:
             _iblk16[(Rt, nb)](lg, mx, tm16, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, tm16.shape[1], BLK=C2.BLOCK, BNT=bnt)
         else:
-            C2._iblk[(Rt, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=C2.BLOCK)
+            C2._iblk[(Rt, nb)](lg, mx, e.exp_cdf32, pb, V, e.exp_cdf32.numel(), lg.stride(0), nb, BLK=C2.BLOCK, FMT=C2.CDF_FMT[0])
         if self.pc is None or self.pc.shape[1] != nb + 1:
             self.pc = torch.zeros(Rt, nb + 1, dtype=torch.int64, device=lg.device)
         pk = getattr(e, "pk", None)
         Bq = C2.TOTAL - 2 * getattr(e, "VL", e.V)
         _bnd[(Rt,)](lg, mx, e.exp_cdf32, pb, t, pk["inv"] if pk else t, self.okt if pk else t, self.pc, self.kq, self.cs, self.lo,
                     self.hi, V, e.exp_cdf32.numel(), lg.stride(0), nb, pk["inv"].numel() if pk else 1, pk["ok"].numel() if pk else 1,
-                    Bq, PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(nb), **self.u16)
+                    Bq, PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(nb), **self.u16, FMT=C2.CDF_FMT[0])
         self.mx, self.nb, self.Bq = mx, nb, Bq
         return self.lo, self.hi
 
@@ -428,7 +476,7 @@ class FusedCDF:
         pk = getattr(e, "pk", None)
         _dec[(rows.shape[0],)](lg, rows, self.mx, e.exp_cdf32, self.pc, self.kq, self.cs, w, p, pk["cols"] if pk else rows, self.tok,
                                self.dlo, self.dhi, lg.shape[1], e.exp_cdf32.numel(), lg.stride(0), self.nb, self.Bq,
-                               PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(self.nb + 1), **self.u16)
+                               PACK=pk is not None, BLK=C2.BLOCK, NBP=triton.next_power_of_2(self.nb + 1), **self.u16, FMT=C2.CDF_FMT[0])
         return self.tok, self.dlo, self.dhi
 
 
@@ -463,7 +511,7 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         # is freed, and capture_begin then fails on the pool (use_count 0); the fused CDF never reads it
         C2._ENG[0].pref = None
     lg16 = None
-    if LG16 and cdf is not None and hasattr(eng, "head_u16_ok") and eng.head_u16_ok() and eng.exp_cdf32.numel() - 1 <= 65535:
+    if LG16 and not C2.CDF_FMT[0] and cdf is not None and hasattr(eng, "head_u16_ok") and eng.head_u16_ok() and eng.exp_cdf32.numel() - 1 <= 65535:
         from .engine_intv3 import HEAD8_CFG
         pk_ = getattr(eng, "pk", None)
         if lg.shape[1] == (pk_["P"] if pk_ is not None else eng.V):
@@ -512,8 +560,12 @@ def make_step(c, R, K, g, st, dr, full, ordb, row_slot, tiles, lg, ctk, csc, cal
         if mkt is not None:  # a marker slot without its marker row (K < marker slots this step) waits a step (engine_coder._graph_gate)
             dfr = (mk != 0) & (d == 0)
             ok.masked_fill_(dfr, 0); mk.masked_fill_(dfr, 0); mkl.masked_fill_(dfr, 0)
-        _build[(1,)](d, mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc, st0, tiles, R, maxp, eng.V,
-                     DM=Dm, BLOCK=BLOCK, num_warps=8)
+        if BUILDP:
+            _buildp[(nb_,)](d, torch.cumsum(d, 0, dtype=torch.int64), mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc,
+                            st0, tiles, R, maxp, eng.V, DM=Dm, BR=BR)
+        else:
+            _build[(1,)](d, mkl, lim, row_slot, posr, tokr, cand, x, rpos, rslot, hd, dn, dnc, st0, tiles, R, maxp, eng.V,
+                         DM=Dm, BLOCK=BLOCK, num_warps=8)
         h = fwd(x, rslot, rpos, tiles, qt=c.qt)
         if lg16 is not None:
             lgc, tm16 = eng.head_logits(h, out=lg16, tmax=True, u16=lg16_cap)

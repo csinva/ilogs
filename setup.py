@@ -22,5 +22,11 @@ setup(
                 "-Werror=implicit-function-declaration",
             ],
         ),
+        Extension(  # native zip tokenizer (ilogs/tok_native.py, ILOGS_TOK_NATIVE=1)
+            "ilogs._tok",
+            sources=["ilogs/native/tok.c"],
+            extra_compile_args=["-O3", "-std=c11", "-Wall", "-Wextra", "-Werror=implicit-function-declaration"],
+            extra_link_args=["-pthread"],
+        ),
     ]
 )

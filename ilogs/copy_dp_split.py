@@ -8,8 +8,12 @@ priced(x, anchors, prices, lam, opening, src, ln, dr, active) == plan(x, anchors
 Both repeat plan's loop control (gaps between anchors, blocks of BLOCK, the active mask, left_dist / right_dist / tiny), so
 they visit the same blocks in the same order.
 """
+import os
+
 import numpy as np
-from numba import njit
+from numba import njit, prange
+
+PAR = os.environ.get("ILOGS_DP_PAR", "0") == "1"  # the priced DP over blocks in parallel (priced_par; same rows and costs)
 
 from .copy_dp import BLOCK, WINDOW, MENU, _seed, _exact_length, _remember, _edge
 
@@ -204,4 +208,155 @@ class Background:
             raise self.out["err"]
         src, ln, dr = self.out.pop(which)
         a = act if act is not None else np.zeros(1, np.uint8)
-        return priced(self.x, self.anchors, prices, lam, opening, src, ln, dr, a, act is not None)
+        f = priced_par if PAR else priced
+        return f(self.x, self.anchors, prices, lam, opening, src, ln, dr, a, act is not None)
+
+
+# ---- ILOGS_DP_PAR: the priced DP block by block in parallel (numba prange); each block's DP reads only its own candidates and
+# prices, and the blocks' copies are assembled in plan's order (blocks of a gap, then the gap's anchor): same rows, same costs
+@njit(cache=True)
+def _blocks(n, anchors, active, has_active):
+    """plan's loop control: per parsed block (begin, end, tiny, opening at its end, start state, gap index)."""
+    out = np.empty((n // BLOCK + 2 * len(anchors) + 2, 6), np.int64)
+    k = 0
+    left = 0
+    left_dist = 0
+    for index in range(len(anchors) + 1):
+        has_next = index < len(anchors)
+        stop = anchors[index, 0] if has_next else n
+        right_dist = stop - anchors[index, 1] if has_next else 0
+        for begin in range(left, stop, BLOCK):
+            end = min(stop, begin + BLOCK)
+            if has_active and active[begin // BLOCK] < 2:
+                left_dist = 0
+                continue
+            tiny = stop - left <= 8 and left_dist > 0 and right_dist > 0
+            if k == len(out):
+                larger = np.empty((2 * k, 6), np.int64)
+                larger[:k] = out
+                out = larger
+            out[k, 0] = begin
+            out[k, 1] = end
+            out[k, 2] = 1 if tiny else 0
+            out[k, 3] = 1 if (has_next and end == stop) else 0
+            out[k, 4] = 1 if (begin == left and left_dist > 0) else 0
+            out[k, 5] = index
+            k += 1
+        if has_next:
+            left = anchors[index, 0] + anchors[index, 2]
+            left_dist = anchors[index, 0] - anchors[index, 1]
+    return out[:k]
+
+
+@njit(cache=True, nogil=True, parallel=True)
+def _priced_blocks(x, prices, lam, opening, src, ln, dr, blocks, take_len, take_org, take_ec):
+    for b in prange(len(blocks)):
+        begin, end = blocks[b, 0], blocks[b, 1]
+        tiny = blocks[b, 2] == 1
+        m = end - begin
+        literal = np.empty(m, np.float64)
+        cost = np.empty((2, m + 1), np.float64)
+        take = np.empty((2, m), np.int16)
+        origin = np.empty((2, m), np.int32)
+        ecost = np.empty((2, m), np.float64)
+        t = 0
+        while t < m:
+            p = dr[begin + t]
+            hits = 0
+            while p >= 0 and hits < 3 and t + hits < m and x[begin + t + hits] == x[p + hits]:
+                hits += 1
+            advance = min(m - t, hits + 1)
+            for k in range(advance):
+                literal[t + k] = prices[begin + t + k] + lam / advance
+            t += advance
+        cost[0, m] = opening if blocks[b, 3] == 1 else 0.0
+        cost[1, m] = 0.0
+        for t in range(m - 1, -1, -1):
+            best = 1e30
+            best_l = 0
+            best_j = -1
+            best_e = 0.0
+            for c in range(4):
+                n = ln[begin + t, c]
+                j = src[begin + t, c]
+                aligned = c == 1 or c == 2
+                if n == 0 or (n < 6 and not tiny and not aligned):
+                    continue
+                dist = begin + t - j
+                for k in MENU:
+                    if k >= n:
+                        break
+                    e = _edge(k, dist, aligned, tiny)
+                    if e + cost[1, t + k] < best:
+                        best, best_l, best_j, best_e = e + cost[1, t + k], k, j, e
+                e = _edge(n, dist, aligned, tiny)
+                if e + cost[1, t + n] < best:
+                    best, best_l, best_j, best_e = e + cost[1, t + n], n, j, e
+            ordinary = literal[t] + cost[0, t + 1]
+            for state in range(2):
+                copy = best + (opening if state == 0 else 0.0)
+                if copy < ordinary:
+                    cost[state, t] = copy
+                    take[state, t] = best_l
+                    origin[state, t] = best_j
+                    ecost[state, t] = best_e + (opening if state == 0 else 0.0)
+                else:
+                    cost[state, t] = ordinary
+                    take[state, t] = 0
+                    origin[state, t] = -1
+        t = 0
+        state = blocks[b, 4]
+        while t < m:
+            n = take[state, t]
+            if not n:
+                state = 0
+                t += 1
+                continue
+            take_len[begin + t] = n
+            take_org[begin + t] = origin[state, t]
+            take_ec[begin + t] = ecost[state, t]
+            t += n
+            state = 1
+
+
+@njit(cache=True)
+def _assemble(anchors, blocks, take_len, take_org, take_ec):
+    num = 0
+    for b in range(len(blocks)):
+        for i in range(blocks[b, 0], blocks[b, 1]):
+            if take_len[i]:
+                num += 1
+    result = np.empty((num + len(anchors), 4), np.int64)
+    rcost = np.empty(num + len(anchors), np.float64)
+    k = 0
+    b = 0
+    for index in range(len(anchors) + 1):
+        while b < len(blocks) and blocks[b, 5] == index:
+            for i in range(blocks[b, 0], blocks[b, 1]):
+                if take_len[i]:
+                    result[k, 0] = i
+                    result[k, 1] = take_org[i]
+                    result[k, 2] = take_len[i]
+                    result[k, 3] = 1
+                    rcost[k] = take_ec[i]
+                    k += 1
+            b += 1
+        if index < len(anchors):
+            result[k, 0] = anchors[index, 0]
+            result[k, 1] = anchors[index, 1]
+            result[k, 2] = anchors[index, 2]
+            result[k, 3] = 0
+            rcost[k] = 0.0
+            k += 1
+    return result[:k], rcost[:k]
+
+
+def priced_par(x, anchors, prices, lam, opening, src, ln, dr, active, has_active):
+    """== priced(...), the blocks in parallel."""
+    blocks = _blocks(len(x), anchors, active, has_active)
+    n = len(x)
+    take_len = np.zeros(n, np.int16)
+    take_org = np.empty(n, np.int32)
+    take_ec = np.empty(n, np.float64)
+    _priced_blocks(x, prices, float(lam), float(opening), src, ln, dr, blocks, take_len, take_org, take_ec)
+    return _assemble(anchors, blocks, take_len, take_org, take_ec)

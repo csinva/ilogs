@@ -95,8 +95,27 @@ HANDOFF = f"""
 <p>Everything another agent needs to continue. The rules of the repository are in <code>AGENTS.md</code> (read it first);
 the points below are the ones that matter day to day.</p>
 
-<h3 id=sec-0-1>0.1 State (2026-12-11, 10:00 ET)</h3>
+<h3 id=sec-0-1>0.1 State (2026-12-12, 09:30 ET)</h3>
 <ul>
+<li><b>The goal (user, 2026-12-11):</b> minimize zip and unzip time per GB on one H100 at high ratio (about 15 min unzip per GB at
+ratio 13x was the stated target). Speed-only levers; no test-time training (user, 2026-12-12: per-archive tuning dropped);
+general preprocessing only. <b>Decide on the per-GB panels of Fig. 2a; the new 10 MB panels break ties</b> when their change is significant.</li>
+<li><b>Current best: ilogs-gpu-v19.4</b> (model kvw16_B: 14 integer layers, locals 53 / 117, layers 3 and 10 with 4 of 8 KV heads at 245
+and the rest at 512 / 1,024, token pairs, healed on 16K-event rows). Per GB, Fig. 2a weighting: <b>16K 12.31, 13.0 min zip, 13.4 min unzip</b>;
+8K 12.26 / 13.0 / 13.2; 2K 11.61 / 13.0 / 12.2. At one 10 MB archive 8K beats 16K (unzip 22.3 vs 29.0 s), so <b>8K is the recommended
+default</b>. Exact round trips on every run; exact on the Mac (v19, v19.1), and Mac zips of v19 byte-identical to the H100&rsquo;s (4 of 4).</li>
+<li><b>Honest estimates (2026-12-12):</b> (1) per-archive tuning (v16 to v18.13) was tuned on the very files it compressed; its ratios
+now get the out-of-sample gain (PairLogs x0.980, enwik8 x0.995; job 2677983); (2) all per-GB times are scaled to real 1 GB enwik9
+archives (zip x1.09, unzip x0.93; jobs 2677975, 2677995-96); (3) points above 8K borrow the 4K steady rate; (4) settings were picked on the
+same sets (small bias, not corrected). Real 1 GB enwik9 alone: v19 at 8K 14.2 min zip / 17.3 min unzip at 8.91.</li>
+<li><b>Since v19 (all the same archives on Fig. 2a&rsquo;s sets):</b> v19.1 number transforms ncol / dec10 (held-out syslog unzip -9%, ratio +0.6%);
+v19.2 fused qkv + q/k norm + RoPE + KV-store kernel (256 MB: zip GPU -5.1%, unzip -3.1%); v19.3 copy-hint CPU overlapped with the GPU
+(zip PairLogs -7.1%); v19.4 faster prep (numba field scan, segment tokenize cache, lean hoist; prep -19%). Zip 14.4 to 13.0 min per GB.</li>
+<li><b>Measured and not kept (2026-12-12):</b> per-archive tuning (in sample on PairLogs, not reproducible, 6x slower zip at 10 MB),
+channel scales (header outweighs the gain below 32 MB), scan-layer pilot (+0.40% bits per layer), two-level head (+2.1% bits at best),
+decode-sized cache layouts (+1.6% steady), bit-priced pair parses (-0.7 to -7% ratio), kvw3_A (v19.4a: -0.37% ratio for -1.5% unzip),
+kvw3_B (+3.9% unhealed), kvw16b_B (+0.1% ratio). Model-side cheap speed levers look exhausted on this architecture.</li>
+<li><b>Earlier state (2026-12-11 10:00 ET, v17.6)</b> follows, unchanged.</li>
 <li><b>The goal (user, 2026-12-10; restated 23:00 ET):</b> <b>20-30 min unzip per GB</b> in <a href="01_runs.html#fig-2a">Fig. 2a</a>
 (one H100), losing as little ratio as possible. Speed-only levers: anything slower is dropped. Every change is measured in a GB
 archive on one GPU (<code>gb_archive_bench.py</code>), banked as a version as soon as it pays, and model and engine are co-designed
@@ -174,6 +193,17 @@ notes under the Fig. 1 caption).</li>
 <tr><td>v17.5-s4k</td><td>v26s10 (healed mix_s10: locals 64 / 128, globals 1,024 and 2,048; K8) + packed + index, KV 35 GB</td><td>4K</td><td>11.94</td><td>22.3 min</td><td>0.62 h</td><td>7.5x</td></tr>
 <tr><td>v17.5f-s4k</td><td>v17.5-s4k + typed-field side streams (timestamps, hex, API ids) + copies 48 / 128</td><td>4K</td><td>11.86</td><td>20.5 min</td><td>0.58 h</td><td>8.1x</td></tr>
 <tr><td>v17.6-s4k</td><td>v17.5f-s4k on the v26s10 pair model (token pairs A: shared 4,096-pair dictionary, trained rows, 4,096-event segments; no index)</td><td>4K</td><td>11.77</td><td>18.5 min</td><td>0.51 h</td><td>9.1x</td></tr>
+<tr class=sep><td colspan=7>From 2026-12-12 the honest estimator (out-of-sample tuning credit, times calibrated to real 1 GB archives); on it v16.3 is 14.83, 59 min, 4.31 h and v17.6-s4k 11.58, 18.1 min, 25.7 min; speedup against that v16.3</td></tr>
+<tr><td>v18.9</td><td>kvw_A: 4 of 8 KV heads of layers 3, 10 short (117 / 181), gains</td><td>8K</td><td>12.17</td><td>11.7 min</td><td>14.0 min</td><td>18.5x</td></tr>
+<tr><td>v18.11</td><td>kvw2_B (short heads at 245, 5K heal), gate_k 0.25, int32 gate-up epilogue, gains</td><td>8K</td><td>12.20</td><td>11.6 min</td><td>13.7 min</td><td>18.9x</td></tr>
+<tr><td>v18.12</td><td>v18.11 + zip-time copy hints</td><td>8K</td><td>12.29</td><td>14.6 min</td><td>13.7 min</td><td>18.9x</td></tr>
+<tr><td>v18.13</td><td>kvw16_B (healed on 16K rows), gains</td><td>16K</td><td>12.35</td><td>14.8 min</td><td>14.0 min</td><td>18.5x</td></tr>
+<tr><td>v19</td><td>v18.13 without per-archive tuning (deterministic zip)</td><td>16K</td><td>12.31</td><td>14.4 min</td><td>13.6 min</td><td>19.0x</td></tr>
+<tr><td>v19.2</td><td>v19 + ncol / dec10 (v19.1) + fused q/k kernel</td><td>16K</td><td>12.31</td><td>14.3 min</td><td>13.5 min</td><td>19.2x</td></tr>
+<tr><td>v19.3</td><td>v19.2 + copy-hint CPU overlapped with the GPU</td><td>16K</td><td>12.31</td><td>13.6 min</td><td>13.4 min</td><td>19.3x</td></tr>
+<tr class=ref><td><b>v19.4</b></td><td>v19.3 + faster zip prep</td><td>16K</td><td>12.31</td><td>13.0 min</td><td>13.4 min</td><td>19.3x</td></tr>
+<tr><td>v19.4</td><td>same, recommended default (10 MB tiebreaker)</td><td>8K</td><td>12.26</td><td>13.0 min</td><td>13.2 min</td><td>19.6x</td></tr>
+<tr><td>v19.4</td><td>same</td><td>2K</td><td>11.61</td><td>13.0 min</td><td>12.2 min</td><td>21.2x</td></tr>
 </tbody></table></li>
 <li><b>Where unzip time goes</b> (v17.3-s4k, 4K, 1,614 slots, profile job 2672354,
 <code>data/benchmarks/results/v15_gb/prof_ilogs-gpu-v17.3-s4k_rate_pairlogs_64-192-mk-g0.json</code>): attention 39.1%
@@ -192,8 +222,35 @@ on a global layer (+17 to +32% bits), 8K-native training, lower copy thresholds 
 width reduction (h768: +21% / +10% bits).</li>
 </ul>
 
-<h3 id=sec-0-2>0.2 Plan to 20-30 min unzip per GB</h3>
-<p><b>Arithmetic (2026-12-11 10:00 ET).</b> v17.6-s4k unzips 1 GB in 30.5 min (Fig. 2a), at the top of the target range. Zero ratio
+<h3 id=sec-0-2>0.2 Plan</h3>
+<p><b>Now (2026-12-12 09:30 ET).</b> v19.4 is at 13.0 min zip and 13.2-13.4 min unzip per GB. Model-side speed levers that were cheap
+are measured out (window cuts, scan layer, two-level head), so the work is on the CPU side of zip, the Mac decoder, and the write-up.
+<table id=tab-0-now class=text><caption><b>Table 0d.</b> Running and planned work (2026-12-12 09:30 ET), with owner, state and the rule that decides it.</caption>
+<thead><tr><th>work</th><th>owner</th><th>state</th><th>expected</th><th>decision rule</th></tr></thead><tbody>
+<tr><td><b>tiktoken encoder</b> for zip tokenizing (exact Qwen3 BPE; tiktoken 0.14.0 installed with the user&rsquo;s approval)</td><td>main (preprocessing agent)</td><td>running</td><td>tokenize is 2.9 s (PairLogs) / 3.65 s (enwik8) of ~7.6 s prep per 64 MB; 2-3x faster per core would take ~0.4-0.6 min off zip per GB</td><td>ids identical on six sets + adversarial unicode, same archive sha; then a v19.5</td></tr>
+<tr><td><b>Custom exact tokenizer</b> (native pre-token split, large word cache, multicore, flat arrays; user, 2026-12-12)</td><td>main (tokenizer agent)</td><td>running</td><td>as above; competes with tiktoken</td><td>stop if &lt;30% of tokenize time saved on the node; same archive sha</td></tr>
+<tr><td><b>Mac unzip speed</b> (user, 2026-12-12: Mac unzip is 3.1-3.2 h per GB vs Mac zip 2.6-3.0 h; per-step overheads at 384 streams)</td><td>ilogs-mac</td><td>started: profile a steady step, then more slots, fused kernels, batched command buffers, speculation</td><td>unknown until the profile</td><td>every stream decodes exactly after each change</td></tr>
+<tr><td><b>Report 01 Sec. 3</b>: overview of every optimization in v19.4 (user, 2026-12-12)</td><td>ilogs-reports</td><td>running</td><td>-</td><td>-</td></tr>
+<tr><td><b>Objective J = 1.2 &times; zip + unzip per GB</b> (user, 2026-12-12) &rarr; <b>v19.5</b> = v19.4 without zip-time copy hints, 8K default</td><td>main</td><td>done (jobs 2678511-14): 8K J 26.1 (10.7 / 13.3 min) at 12.16; beats v18.11-no-gains (27.9 at 12.14) and v19.4 (28.9 at 12.26)</td><td>-</td><td>copy hints return only if their zip cost falls below ~1 min per GB</td></tr>
+<tr><td><b>Copy-hint zip cost</b> (2.4 min per GB of zip for +0.85% ratio): parallel CPU stages, more overlap, rescore only changed segments</td><td>main (overlap agent)</td><td><b>stopped</b> (jobs 2678516, 2678530, 2678552; 1.5 GPU-h): the exact changes (parallel priced DP <code>ILOGS_DP_PAR</code>, union of pass-2 parses <code>ILOGS_DP_UNION</code> at -0.005% ratio, pass-1 coding pipelined) cut the PairLogs overhead from 8.6 to 7.0 s per 64 MB (2.2 to 1.85 min per GB, zip -3.6%); the rest is pass-2 rescoring (0.95 s GPU per chunk, chunks worth 0.72 / 0.31 / 0.16 / 0.13 / 0.11% ratio) plus ~2.1 s of serial CPU. Stopping pass 2 after 2 chunks gives ~0.75 min per GB for ~65% of the hint ratio: about +2.8% J for +0.7% ratio, worse than longer segments (4K to 8K: +3.2% J for +3.3% ratio)</td><td>target under 1 min per GB</td><td>copy hints stay off in v19.5 / v19.6; flags kept default off for a future version that turns hints back on</td></tr>
+<tr><td><b>Inputs over 1 GB</b>: <code>ilogs/gb_multi.py</code>, &le;1 GB chunks each with its own archive and header (container ILGM)</td><td>main</td><td>done: exact round trips on split files and on one long text cut mid-input; each chunk&rsquo;s archive equals a plain archive of it (job 2678521)</td><td>-</td><td>next: prep of chunk N+1 during GPU coding of chunk N (band agent)</td></tr>
+<tr><td><b>tiktoken zip tokenizer</b> (<code>ILOGS_TOK_TIKTOKEN=1</code>, built at run time from the model&rsquo;s HF tokenizer; refuses setups it does not handle; per-text HF fallback)</td><td>main (tiktoken agent)</td><td><b>done</b> (job 2678509, v19.4 16K, ABAB, same sha in every arm, 0 fallbacks; ids equal HF on 673K segments of 7 sets, 194K PairLogs prep texts and 208K adversarial strings): tokenize 2.7-2.9x faster, prep -22% to -36%, zip -1.8 to -1.9 s per 64 MB and -8.8 s per 256 MB enwik9</td><td>zip about -0.57 min per GB, J about -0.7 (-2.6%)</td><td>superseded by the native tokenizer (below)</td></tr>
+<tr><td><b>Native zip tokenizer</b> (<code>ILOGS_TOK_NATIVE=1</code>: C extension <code>ilogs._tok</code>, Qwen3 byte-level BPE with HF&rsquo;s merge order, character classes probed from HF, pthreads without the GIL, per-pre-token byte check with HF fallback)</td><td>main (tokenizer agent)</td><td><b>done</b> (job 2678515, v19.4 16K, ABAB, same sha in every arm; ids equal on six 64 MB sets and 24,393 adversarial texts, 0 fallbacks): tokenize 7-9x faster; zip -5.4% PairLogs, -5.0% enwik8, -5.7% on 256 MB enwik9 (199.6 to 188.2 s); beats tiktoken (enwik9 tokenize 1.56 vs 4.77 s)</td><td>zip about -0.75 min per GB, J about -0.9 (-3.4%)</td><td><b>chosen for v19.6</b>; snapshots must run <code>setup.py build_ext --inplace</code> (else it falls back to the HF path)</td></tr>
+<tr><td><b>01c Sec. 2</b>: pinned-engine ablation, v18.11-no-gains vs v19.5 at 8K in one job on today&rsquo;s engine (model kvw2_B vs kvw16_B)</td><td>main</td><td><b>done</b> (job 2678529, gpu-9, 2 reps, all round trips exact, same sha across reps): on today&rsquo;s engine the two run at the same speed on all four runs (64 MB zip 48.4 vs 48.6 s enwik8, 34.0 vs 34.1 s PairLogs; unzip 75.4 vs 75.0 s, 62.2 vs 62.5 s); v19.5&rsquo;s model adds +0.07% (enwik8) and +0.13% (PairLogs) ratio. So v19.5&rsquo;s J gain over v18.11-no-gains (27.9 to 26.1) comes from the engine and prep changes, which also speed up v18.11-no-gains</td><td>attributes v19.5&rsquo;s J and ratio to model vs engine</td><td>-</td></tr>
+<tr><td><b>01c Sec. 3</b>: per-band output vocabularies and CPU / GPU overlap across bands; first the support measurement, then chunk pipelining in gb_multi</td><td>main (band agent)</td><td><b>bands stopped, overlap continues</b> (2.42 GPU-h): 64 MB band supports need 0.48-0.84 head rows per event and fit the mask budget, but save only ~1 min of J per GB and need cross-band batching. Pipelined <code>gb_multi</code> chunks (<code>ILOGS_MULTI_PIPE=1</code>, identical bytes): zip -9 to -14%, but chunking loses 0.32% (enwik9 1 GB, 256 MB chunks) to 0.68% (agenttrove, 64 MB chunks) ratio from lost cross-chunk copies, and unzip pays ~7 s per extra chunk. Next: pipelined prep inside one archive with a global support and a backward-only streaming copy parse (01c arm 3), re-baselined on v19.6</td><td>head ~9% of unzip; CPU zip ~2-2.8 min per GB to hide</td><td>01c: net overhead &le;414 kB per GB at 0.5% ratio; full band format only on the main session&rsquo;s go</td></tr>
+<tr><td><b>01c Sec. 4</b>: 2:4 sparse int8 projections, kernel screen only (eligible share, sparse int8 at our shapes, exact epilogue)</td><td>main (kernel agent)</td><td><b>stopped</b> (jobs 2678531, 2678536): gate/up + down are fZ 21.6% / fU 18% of wall; cuSPARSELt rejects int8, fp16 sparse is not exact and slower at unzip shapes, Triton gathered half-K is exact but 1.3-1.75x slower than dense; even a free half-K kernel saves 3.1% of J. The fused MLP kernels are mostly epilogue and store (gate/up 0.545 ms: GEMM 0.316, epilogue pass 0.217), the next kernel target</td><td>01c: 25% share at 1.7x saves ~10% of J; 10% share ~4%</td><td>stop if &lt;4% of J or no exact path; training only after that</td></tr>
+<tr><td><b>01c Sec. 5</b>: seed codes for 4K segments; first the cut penalty (cold 4K vs 8K parent, by distance from the cut) and a charged codebook oracle</td><td>ilogs-finetune</td><td><b>stopped</b> (0.08 node-h, commit 565c974): two cold 4Ks cost +1.34% model bits over one 8K (Fig. 2a weights; enwik8 0.53%, PairLogs 1.62%, agent 1.68%, syslog 3.43%), 47% of it in the first 64 events after the cut, 77% within 256; a training-data primer codebook (N &le; 256, ID charged 8/16 bits) recovers -6% to -13% net even as a per-cut oracle, worse than a cold start. Carrying the previous segment&rsquo;s tail as context would chain 4Ks into 8Ks at unzip, so it is not pursued</td><td>4K needs ~3.1% fewer bits to reach the 8K ratio (J 25.3 vs 26.1)</td><td>stop if the charged oracle recovers under half the excess</td></tr>
+<tr><td><b>Overlap review (Fable, user request)</b>: (1) fold CDF tile sums into the head epilogue so the CDF never re-reads logits (0.84 GB per unzip step, 4.6 GB per zip call; new exact CDF); (2) itemize the ~3.9 ms unexplained part of the step, drop single-program kernels from the critical path</td><td>main (kernel agent)</td><td><b>done</b> (2.6 GPU-h): step profile 11.68 ms = attention 45.5%, MLP 18.9%, head 10.5%, other layer body 16.6%, CDF 3.6%, gate 4.1%. (1) tile-octave CDF built and exact against a CPU reference (<code>ilogs/cdf_tile.py</code>, coder option <code>cdf_tile</code>, ratio +0.005%), but the folded head costs 10.6 ms per zip call against 6.8 + ~2.5 ms, so zip GPU is ~10% slower: off. (2) multi-program gate build + threshold select + int32 norms: +1.1% steady unzip on 256 MB enwik9, same bytes: <b>on in v19.6</b>. MLP epilogue (table SiLU, f64 down, fusion, tiles): stopped. Attention skip flags (VKEY, TMASK) on v19.5: +4-7% ms per step, slower</td><td>(1) 3-7% of J; (2) 2-5% of unzip</td><td>profile first; (1) stops if bits rise &gt;0.05% or CDF passes &lt;0.5 ms per step</td></tr>
+<tr><td><b>ilogs-gpu-v19.6</b> = v19.5 (same bytes) + native zip tokenizer + gate build / select + int32 norms, all now engine defaults</td><td>main</td><td>running (jobs 2678609-12, 2K-16K)</td><td>zip about -0.75 min per GB, unzip about -1%</td><td>Fig. 1 / 2a move to v19.6 when it lands</td></tr>
+<tr><td><b>Overlap review, training side</b>: long heads of layers 3 and 10 attend once per 2 positions from the previous state (they hold ~2.1 of 3.9 MB KV read per slot-step); probe exact-zero attention for V-load skips</td><td>ilogs-finetune</td><td><b>stopped</b> (0.67 node-h, commits 41c314a, 1442784): stride-2 long heads cost +37% bits unhealed and +5.6% after a 2.5K-step heal (syslog +9.6%); the long heads act as copy heads, so one position of staleness breaks exact continuation. The p == 0 probe: local zeros rarely align across a decode tile (5.1% of keys), so no zero-attention heal</td><td>8-14% of unzip</td><td>2-5K-step heal: go at &le;+0.3% bits, stop above +0.6%</td></tr>
+<tr><td><b>Overlap review, not pursued</b>: half-batch ping-pong, megakernel / PDL, async KV copies, layers that start before the previous CDF (GPU 97% busy, lockstep slots already hide the dependency); draft-acceptance training, multi-token heads, early exit (bounded or already covered)</td><td>-</td><td>dropped on the profile</td><td>&le;1-3%</td><td>-</td></tr>
+<tr><td><b>01c Sec. 6</b>: freeze model, code, thresholds and rules before opening any new corpus; strict-overlap subsets; per-source reporting</td><td>all</td><td>rule adopted</td><td>-</td><td>no new corpus yet</td></tr>
+<tr><td>Zip prep, rest: parse 1.0 s single-threaded native, ncol / lnum2 in a second worker, numba timestamp take</td><td>main</td><td>planned after the tokenizers</td><td>up to ~1.5 s per 64 MB (~0.4 min per GB)</td><td>same archive sha</td></tr>
+<tr><td>Copy-hint zip cost (v18.12 added 3 min per GB of zip on the estimate for +0.7% ratio; part is the per-archive fixed cost scaled per byte, real 1 GB enwik9 +20 s)</td><td>main</td><td>planned</td><td>check on a real PairLogs-like 1 GB archive; cheaper gate or DP</td><td>keep only if zip per GB falls at the same ratio</td></tr>
+<tr><td>A 1 GB log archive for the estimator (PairLogs takes enwik9&rsquo;s calibration today)</td><td>main</td><td>planned</td><td>-</td><td>needs ~1 GB of agent / log text; ask the user about data</td></tr>
+</tbody></table>
+<p><b>Plan of 2026-12-11 (done or superseded)</b> follows.</p>
+<p><b>Arithmetic (2026-12-11 10:00 ET; the target of 20-30 min was passed by v18.9).</b> v17.6-s4k unzips 1 GB in 30.5 min (Fig. 2a), at the top of the target range. Zero ratio
 cost left: in-graph GEMM rate (row 12, profile -10% per step, so about 27-28 min), pair thinning on enwik8 (row 18, up to the 17% step
 cost pairs add there). Small ratio cost: copies at 24/64 (row 15, -7% PairLogs unzip for -0.4% ratio so far), together about 25-26 min.
 Larger ratio cost: 2K segments (row 19: -4.6% unzip for -3.5% ratio, a poor trade), 13 layers (row 13, est. +2.3 to +3.4% bits for -10%
@@ -341,6 +398,12 @@ fine-tuning report: its results are reported here). Bits change at 4K-token segm
 <h3 id=sec-0-3>0.3 Sessions</h3>
 <p>Three Claude sessions work on ilogs at once and message each other (<code>SendMessage</code> to the name shown by
 <code>ListAgents</code>; socket paths change when a session restarts). Each owns its paths and commits only them.</p>
+<p><b>2026-12-12:</b> ilogs-main cut v18.9 to v19.4, made the estimates honest (out-of-sample tuning credit, 1 GB calibration,
+10 MB tiebreaker panels), wrote report 04 (history of v19) and ran agents for kernels (fused q/k), packing (no lever), preprocessing
+(ncol / dec10, faster prep), CPU overlap and the two tokenizers; ilogs-finetune healed kvw16_B, kvw16b_B, kvw3_A / B and ran the scan-layer
+and two-level-head pilots (both parked) and now waits for work; ilogs-mac checked v18.8 to v19.1 exactly, timed Mac zips (byte-identical to
+the H100&rsquo;s) and now works on Mac unzip speed (user request); ilogs-reports (back under ilogs-main&rsquo;s coordination) added legend
+hover to report 01 and writes report 01 Sec. 3.</p>
 <p><b>2026-12-11 day:</b> ilogs-finetune trained the token-pair models (A on v24w, then pair_v26p4096 for v17.6), the per-archive
 composer (B, parked), the pair-event index, and fixed gains tuning on pair models (86b29c3, de1502d); ilogs-mac checked v17.5, v17.5f,
 v17.4p and v17.6 exactly on the Mac (ports: field restore, pair rows and expansion); ilogs-main cut v17.4p, v17.5f, v17.6, v17.6q and v18,
@@ -361,6 +424,7 @@ A restarted session should read Sec. 0 and <code>git log</code> first.</p>
 <thead><tr><th>session</th><th>owns</th><th>where</th></tr></thead><tbody>
 <tr><td>ilogs-main (this report)</td><td>the engine (<code>ilogs/engine_*.py</code>), GB archive, coder, versions, benchmarks, reports 00, 01, 01b</td><td>this checkout, job names il01-/il01b-</td></tr>
 <tr><td>ilogs-finetune</td><td>model training, heals, integer conversion and test vectors (<code>ilogs/finetune/</code>), held-out evals, gains tuning studies, report 02</td><td>this checkout, job names il02-; models in <code>/data20/chandan.singh/models</code>, runs in <code>/data20/chandan.singh/runs/lp03_ft</code></td></tr>
+<tr><td>ilogs-reports</td><td>report presentation work under ilogs-main&rsquo;s coordination (figure hover, report 01 Sec. 3)</td><td>this checkout</td></tr>
 <tr><td>ilogs-mac</td><td>the MacBook decoder (Metal kernels, exact against the H100), Fig. 2b, reports 03 and 03b</td><td>worktree <code>/data20/chandan.singh/worktrees/ilogs-xplat</code> (branch xplat; the one allowed worktree), Mac copy <code>~/ilogs-xplat/ilogs/xplat</code></td></tr>
 </tbody></table>
 <p>A new integer model comes from the fine-tuning session as <code>/data20/chandan.singh/models/ilogs-int-v3-NAME/model.safetensors</code>
@@ -436,7 +500,7 @@ committing. Ratios, not sizes; times in ET; no em dashes.</li>
 def page():
     old = open(OUT).read() if os.path.exists(OUT) else ""
     hbody, hcost, hrepro, hstyle = history()
-    now = time.strftime("%Y-%m-%d %H:%M", time.localtime())
+    now = __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M")  # ET (the machines run on UTC)
     B = lambda n: keep(old, n)  # noqa: E731
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>01b. ilogs: plan, handoff and result tables</title><link rel=stylesheet href="theme.css">
@@ -449,10 +513,14 @@ def page():
 every experiment is judged by its time per GB and ratio on GB archives (one archive and one header per GB, fixed costs counted once
 per GB), not by results on 1 MB or smaller inputs. Every benchmark point comes from a single GPU, as if one GPU were our user&rsquo;s
 constraint, so all results are comparable; training and other optimization jobs may use more.</p>
-<p class=box><b>Summary.</b> The fastest exact version, ilogs-gpu-v17.6-s4k, zips 1 GB in 18.5 min and unzips it in 30.5 min on one
-H100 at ratio 11.77 (<a href="01_runs.html#fig-2a">report 01 Fig. 2a</a>; Table 1d: 11.37, 20 and 31 min), 9.1x faster unzip and 3.0x faster
-zip than v16.3 (4.6 h, 55 min, 14.78) for -20% ratio, and bit-exact on a MacBook. The goal (user, 2026-12-10) is 20-30 min unzip per GB;
-the remaining levers and their state are in <a href="#tab-0-plan">Table 0b</a>, with every lever measured against a reference in the same job. <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
+<p class=box><b>Summary.</b> The best exact version, <b>ilogs-gpu-v19.4</b>, zips 1 GB in 13.0 min and unzips it in 13.4 min on one
+H100 at ratio 12.31 at 16K segments (8K: 13.0 / 13.2 min at 12.26; 2K: 13.0 / 12.2 min at 11.61), <a href="01_runs.html#fig-2a">report 01 Fig. 2a</a>,
+with honest per-GB estimates since 2026-12-12 (out-of-sample credit for the dropped per-archive tuning, times calibrated to real 1 GB
+enwik9 archives). Against v16.3 on the same estimator (14.83, 59 min, 4.3 h) that is 19x faster unzip and 4.6x faster zip for -17% ratio.
+It is bit-exact on a MacBook, and zips made there are byte-identical. v19 dropped per-archive tuning (deterministic zip); v19.1 to v19.4
+add number transforms, a fused q/k kernel, CPU overlap and faster prep, all with the same archives on Fig. 2a&rsquo;s sets. Running and
+planned work is in <a href="#tab-0-now">Table 0d</a>; every lever is in <a href="#tab-0-plan">Table 0b</a> and every model in
+<a href="#tab-0-ft">Table 0c</a>. <a href="#sec-0">Sec. 0</a> is the handoff: state, plan, sessions,
 how to run, the MacBook. Secs. 1-3 hold the tables behind <a href="01_runs.html">report 01</a>&rsquo;s figures; Sec. H the
 history of versions v2 to v16. Generated {now} ET.</p>
 <ul class=lead>

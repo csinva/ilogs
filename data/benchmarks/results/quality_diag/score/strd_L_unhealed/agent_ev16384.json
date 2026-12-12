@@ -1,0 +1,63 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/strd_L_unhealed/merged",
+ "name": "strd_L_unhealed",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 16384,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 67,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 6638305.5,
+ "bpb": 1.008534,
+ "by_position": {
+  "0-64": {
+   "events": 4283,
+   "bits_per_event": 5.86332
+  },
+  "64-256": {
+   "events": 12832,
+   "bits_per_event": 5.06443
+  },
+  "256-1024": {
+   "events": 51366,
+   "bits_per_event": 5.56791
+  },
+  "1024-2048": {
+   "events": 68512,
+   "bits_per_event": 6.03187
+  },
+  "2048-4096": {
+   "events": 137017,
+   "bits_per_event": 6.10108
+  },
+  "4096-8192": {
+   "events": 274014,
+   "bits_per_event": 5.98477
+  },
+  "8192-16384": {
+   "events": 546250,
+   "bits_per_event": 6.17499
+  }
+ },
+ "seconds": 36
+}

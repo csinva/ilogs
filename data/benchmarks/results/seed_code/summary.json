@@ -1,0 +1,428 @@
+{
+ "step1": {
+  "per_set": {
+   "enwik8": {
+    "excess_pct_of_8k_bits": 0.5258454213412634,
+    "bits_per_cut": 177.8383398194112,
+    "by_band": {
+     "0-64": {
+      "pct": 0.31020458169450926,
+      "bits_per_cut": 104.90966655602885,
+      "share": 0.5899159127472796
+     },
+     "64-256": {
+      "pct": 0.1371432315134585,
+      "bits_per_cut": 46.381167582696165,
+      "share": 0.2608052213588738
+     },
+     "256-1K": {
+      "pct": 0.09810345141252788,
+      "bits_per_cut": 33.17810562133953,
+      "share": 0.18656328919304338
+     },
+     "1K-4K": {
+      "pct": -0.019605843279232177,
+      "bits_per_cut": -6.630599940653338,
+      "share": -0.037284423299196824
+     }
+    }
+   },
+   "pairlogs": {
+    "excess_pct_of_8k_bits": 1.6151782966590407,
+    "bits_per_cut": 354.7172540117202,
+    "by_band": {
+     "0-64": {
+      "pct": 0.740053816672964,
+      "bits_per_cut": 162.52686047981354,
+      "share": 0.4581870733427687
+     },
+     "64-256": {
+      "pct": 0.48478931032183803,
+      "bits_per_cut": 106.46696608498262,
+      "share": 0.3001460032769222
+     },
+     "256-1K": {
+      "pct": 0.40070790289828095,
+      "bits_per_cut": 88.00143443660829,
+      "share": 0.24808895942146827
+     },
+     "1K-4K": {
+      "pct": -0.010372733234042435,
+      "bits_per_cut": -2.278006989684279,
+      "share": -0.00642203604115917
+     }
+    }
+   },
+   "agent": {
+    "excess_pct_of_8k_bits": 1.6842281392190797,
+    "bits_per_cut": 394.7789211864139,
+    "by_band": {
+     "0-64": {
+      "pct": 0.7730763462091775,
+      "bits_per_cut": 181.20718853011334,
+      "share": 0.45900928039809813
+     },
+     "64-256": {
+      "pct": 0.4881369403921878,
+      "bits_per_cut": 114.41809469387928,
+      "share": 0.2898282774318927
+     },
+     "256-1K": {
+      "pct": 0.4404536116694099,
+      "bits_per_cut": 103.24124006628492,
+      "share": 0.2615165970767081
+     },
+     "1K-4K": {
+      "pct": -0.01743875905169575,
+      "bits_per_cut": -4.087602103863643,
+      "share": -0.010354154906698994
+     }
+    }
+   },
+   "syslog": {
+    "excess_pct_of_8k_bits": 3.4308500460432225,
+    "bits_per_cut": 561.8609966047313,
+    "by_band": {
+     "0-64": {
+      "pct": 1.5500688225217705,
+      "bits_per_cut": 253.85056232126334,
+      "share": 0.45180313966489294
+     },
+     "64-256": {
+      "pct": 1.2908653960950554,
+      "bits_per_cut": 211.40152096387826,
+      "share": 0.376252351099927
+     },
+     "256-1K": {
+      "pct": 0.6394564809630107,
+      "bits_per_cut": 104.722051636618,
+      "share": 0.1863842698985028
+     },
+     "1K-4K": {
+      "pct": -0.04954065353661399,
+      "bits_per_cut": -8.11313831702832,
+      "share": -0.014439760663322757
+     }
+    }
+   }
+  },
+  "fig2a": {
+   "bpb_8k": 0.6300088568557709,
+   "bpb_4k": 0.638461959004432,
+   "excess_pct": 1.3417433829182368
+  },
+  "bands": [
+   "0-64",
+   "64-256",
+   "256-1K",
+   "1K-4K"
+  ],
+  "fig2a_by_band": {
+   "0-64": 0.6324192141678342,
+   "64-256": 0.39776490908769446,
+   "256-1K": 0.3249711755554108,
+   "1K-4K": -0.012681185496310476
+  },
+  "fig2a_bits_per_cut": 310.49752546364294
+ },
+ "oracle": {
+  "oracle_h256": {
+   "horizon": 256,
+   "cuts": {
+    "enwik8": 100,
+    "pairlogs": 100,
+    "agent": 100,
+    "syslog": 100
+   },
+   "table": {
+    "L64_N1/constant/id8": {
+     "per_set": {
+      "enwik8": -0.39899344307144147,
+      "pairlogs": -0.21155556307094517,
+      "agent": -0.2337443052095799,
+      "syslog": -0.0742402741950122
+     },
+     "fig2a": -0.2298859183844044,
+     "overhead_frac": 0.015625
+    },
+    "L64_N1/constant/id16": {
+     "per_set": {
+      "enwik8": -0.39899344307144147,
+      "pairlogs": -0.21155556307094517,
+      "agent": -0.2337443052095799,
+      "syslog": -0.0742402741950122
+     },
+     "fig2a": -0.2298859183844044,
+     "overhead_frac": 0.015625
+    },
+    "L64_N16/oracle/id8": {
+     "per_set": {
+      "enwik8": -0.21934865517629087,
+      "pairlogs": -0.08529641674876313,
+      "agent": -0.10927318516127153,
+      "syslog": -0.03765478701391404
+     },
+     "fig2a": -0.09846753604119104,
+     "overhead_frac": 0.015625
+    },
+    "L64_N16/oracle/id16": {
+     "per_set": {
+      "enwik8": -0.265911052482211,
+      "pairlogs": -0.10881735470470864,
+      "agent": -0.13007402753250946,
+      "syslog": -0.051868097498283104
+     },
+     "fig2a": -0.1242447265790456,
+     "overhead_frac": 0.015625
+    },
+    "L64_N16/realistic/id8": {
+     "per_set": {
+      "enwik8": -0.36422715640718284,
+      "pairlogs": -0.18847832167981235,
+      "agent": -0.18620037438422835,
+      "syslog": -0.08879303066941163
+     },
+     "fig2a": -0.2056759632253351,
+     "overhead_frac": 0.015625
+    },
+    "L64_N16/realistic/id16": {
+     "per_set": {
+      "enwik8": -0.41078955371310294,
+      "pairlogs": -0.21199925963575786,
+      "agent": -0.2070012167554663,
+      "syslog": -0.1030063411537807
+     },
+     "fig2a": -0.2314515330661743,
+     "overhead_frac": 0.015625
+    },
+    "L64_N64/oracle/id8": {
+     "per_set": {
+      "enwik8": -0.17490844797732824,
+      "pairlogs": -0.05623534737060625,
+      "agent": -0.03789488260156059,
+      "syslog": -0.026279068036541897
+     },
+     "fig2a": -0.06791135090524592,
+     "overhead_frac": 0.015625
+    },
+    "L64_N64/oracle/id16": {
+     "per_set": {
+      "enwik8": -0.2214708452832483,
+      "pairlogs": -0.07975628532655177,
+      "agent": -0.05869572497279853,
+      "syslog": -0.04049237852091096
+     },
+     "fig2a": -0.09368896410693822,
+     "overhead_frac": 0.015625
+    },
+    "L64_N64/realistic/id8": {
+     "per_set": {
+      "enwik8": -0.30274068370366575,
+      "pairlogs": -0.15709221553205266,
+      "agent": -0.12345668754929662,
+      "syslog": -0.08843438202154097
+     },
+     "fig2a": -0.1713447710088401,
+     "overhead_frac": 0.015625
+    },
+    "L64_N64/realistic/id16": {
+     "per_set": {
+      "enwik8": -0.34930308100958585,
+      "pairlogs": -0.18061315348799817,
+      "agent": -0.14425752992053456,
+      "syslog": -0.10264769250591003
+     },
+     "fig2a": -0.19712066561060276,
+     "overhead_frac": 0.015625
+    },
+    "L64_N256/oracle/id8": {
+     "per_set": {
+      "enwik8": -0.12654055311350274,
+      "pairlogs": -0.05062471408504137,
+      "agent": -0.03391998461613527,
+      "syslog": -0.01664377152446061
+     },
+     "fig2a": -0.05808186443465303,
+     "overhead_frac": 0.015625
+    },
+    "L64_N256/oracle/id16": {
+     "per_set": {
+      "enwik8": -0.1731029504194228,
+      "pairlogs": -0.07414565204098687,
+      "agent": -0.05472082698737321,
+      "syslog": -0.030857082008829674
+     },
+     "fig2a": -0.0838591756574274,
+     "overhead_frac": 0.015625
+    },
+    "L64_N256/realistic/id8": {
+     "per_set": {
+      "enwik8": -0.2608239987239791,
+      "pairlogs": -0.1725580119577504,
+      "agent": -0.12137137964516563,
+      "syslog": -0.08631001096208678
+     },
+     "fig2a": -0.18112260564768629,
+     "overhead_frac": 0.015625
+    },
+    "L64_N256/realistic/id16": {
+     "per_set": {
+      "enwik8": -0.3073863960298992,
+      "pairlogs": -0.19607894991369587,
+      "agent": -0.14217222201640356,
+      "syslog": -0.10052332144645584
+     },
+     "fig2a": -0.20689764611804637,
+     "overhead_frac": 0.015625
+    },
+    "L256_N1/constant/id8": {
+     "per_set": {
+      "enwik8": -0.44824610720234614,
+      "pairlogs": -0.2365014578706412,
+      "agent": -0.23345979347519852,
+      "syslog": -0.08630517559366259
+     },
+     "fig2a": -0.2572097559285191,
+     "overhead_frac": 0.0625
+    },
+    "L256_N1/constant/id16": {
+     "per_set": {
+      "enwik8": -0.44824610720234614,
+      "pairlogs": -0.2365014578706412,
+      "agent": -0.23345979347519852,
+      "syslog": -0.08630517559366259
+     },
+     "fig2a": -0.2572097559285191,
+     "overhead_frac": 0.0625
+    },
+    "L256_N16/oracle/id8": {
+     "per_set": {
+      "enwik8": -0.25242447585380995,
+      "pairlogs": -0.09119486184574842,
+      "agent": -0.12441039619249997,
+      "syslog": -0.039960026932966894
+     },
+     "fig2a": -0.10704577246941793,
+     "overhead_frac": 0.0625
+    },
+    "L256_N16/oracle/id16": {
+     "per_set": {
+      "enwik8": -0.29898687315973,
+      "pairlogs": -0.11471579980169393,
+      "agent": -0.1452112385637379,
+      "syslog": -0.05417333741733595
+     },
+     "fig2a": -0.132823109039461,
+     "overhead_frac": 0.0625
+    },
+    "L256_N16/realistic/id8": {
+     "per_set": {
+      "enwik8": -0.4868964782922111,
+      "pairlogs": -0.25530445784578093,
+      "agent": -0.2406006378536427,
+      "syslog": -0.10147075662570619
+     },
+     "fig2a": -0.2779558643578286,
+     "overhead_frac": 0.0625
+    },
+    "L256_N16/realistic/id16": {
+     "per_set": {
+      "enwik8": -0.5334588755981312,
+      "pairlogs": -0.27882539580172644,
+      "agent": -0.26140148022488063,
+      "syslog": -0.11568406711007526
+     },
+     "fig2a": -0.303730664902843,
+     "overhead_frac": 0.0625
+    },
+    "L256_N64/oracle/id8": {
+     "per_set": {
+      "enwik8": -0.20766637583253503,
+      "pairlogs": -0.07408199078343768,
+      "agent": -0.058249768531705416,
+      "syslog": -0.026409866211097754
+     },
+     "fig2a": -0.087216264650369,
+     "overhead_frac": 0.0625
+    },
+    "L256_N64/oracle/id16": {
+     "per_set": {
+      "enwik8": -0.2542287731384551,
+      "pairlogs": -0.09760292873938319,
+      "agent": -0.07905061090294335,
+      "syslog": -0.04062317669546682
+     },
+     "fig2a": -0.11299367091927412,
+     "overhead_frac": 0.0625
+    },
+    "L256_N64/realistic/id8": {
+     "per_set": {
+      "enwik8": -0.4039381780769499,
+      "pairlogs": -0.2298194318789005,
+      "agent": -0.1704971426439214,
+      "syslog": -0.09596879958426342
+     },
+     "fig2a": -0.24681410775430748,
+     "overhead_frac": 0.0625
+    },
+    "L256_N64/realistic/id16": {
+     "per_set": {
+      "enwik8": -0.45050057538287,
+      "pairlogs": -0.25334036983484604,
+      "agent": -0.19129798501515935,
+      "syslog": -0.11018211006863249
+     },
+     "fig2a": -0.27258885416645756,
+     "overhead_frac": 0.0625
+    },
+    "L256_N256/oracle/id8": {
+     "per_set": {
+      "enwik8": -0.20307658164892892,
+      "pairlogs": -0.06794972942765516,
+      "agent": -0.04568730769705108,
+      "syslog": -0.025748824306239284
+     },
+     "fig2a": -0.08124140019935343,
+     "overhead_frac": 0.0625
+    },
+    "L256_N256/oracle/id16": {
+     "per_set": {
+      "enwik8": -0.249638978954849,
+      "pairlogs": -0.09147066738360066,
+      "agent": -0.06648815006828901,
+      "syslog": -0.039962134790608346
+     },
+     "fig2a": -0.10701894181330382,
+     "overhead_frac": 0.0625
+    },
+    "L256_N256/realistic/id8": {
+     "per_set": {
+      "enwik8": -0.3783397796234865,
+      "pairlogs": -0.23633213288308522,
+      "agent": -0.16752630057809753,
+      "syslog": -0.10487857708486714
+     },
+     "fig2a": -0.25014423328387675,
+     "overhead_frac": 0.0625
+    },
+    "L256_N256/realistic/id16": {
+     "per_set": {
+      "enwik8": -0.4249021769294066,
+      "pairlogs": -0.25985307083903075,
+      "agent": -0.18832714294933547,
+      "syslog": -0.11909188756923621
+     },
+     "fig2a": -0.275918544443912,
+     "overhead_frac": 0.0625
+    }
+   }
+  }
+ },
+ "best_oracle_fig2a_recovered_net": -0.05808186443465303,
+ "verdict": "STOP",
+ "notes": {
+  "gap_vs_3_1_pct": "Step 1 finds 1.34% more model bits at 4K than 8K (Fig. 2a-weighted on quality_diag's enwik8 / pairlogs), against the ~3.1% the GB curve needs (12.16 / 11.77). Model bits are most of the archive (v19.5a 64 MB rate_* archives in results/v15_gb/bench.jsonl: body 88% of bytes on PairLogs, 99.5% on enwik8), so dilution explains little; those same archives gain only 1.2% (PairLogs) and 0.6% (enwik8) in ratio from 4K to 8K. The rest of the gap is the GB estimate's mixture (PairLogsLong agent sessions, GB-scale dedup) and its calibration, not the per-cut model loss measured here.",
+  "oracle_scope": "Oracle choice is among the N primers only (no 'no primer' entry), selected by bits on the first --horizon events after the cut and then rescored on the whole second half; allowing a cold entry could at best recover 0.",
+  "state_quirk": "The final hidden state at a unit's last position differs slightly from the same position inside a longer unit (cos 0.996; all scored bits identical): both chooser states (cut and primer end) are taken the same way."
+ }
+}

@@ -1,0 +1,170 @@
+{
+ "set": "rate_pairlogs",
+ "mb": 1024.0,
+ "version": "ilogs-gpu-v19.5",
+ "bytes": 93099154,
+ "inputs": 591,
+ "events": 14378384,
+ "residual_tokens": 16978332,
+ "global_support": 75931,
+ "global_mask_bytes": 15397,
+ "prep_wall_s": 10.7,
+ "read_s": 4.4,
+ "prep_stats": {
+  "hoist_s": 0.7466788291931152,
+  "tok_spec_s": 0.21213173866271973,
+  "fields_s": 3.93436598777771,
+  "fields_bytes": 468311,
+  "tokenize_s": 2.9793994426727295,
+  "parse_s": 1.3662660121917725,
+  "prep_s": 9.24,
+  "events": 14378384,
+  "pairs_present": 3264,
+  "pair_s": 1.11,
+  "copies_s": 1.2302517890930176
+ },
+ "bands": {
+  "16": {
+   "n": 6,
+   "head_rows_per_event": 43015.59375539004,
+   "head_rows_vs_global": 0.5665089852022236,
+   "support_min": 31557,
+   "support_max": 45541,
+   "mask_bytes_total": 75910,
+   "mask_bytes_xor_total": 71733,
+   "mask_bytes_extra_vs_global": 60513,
+   "overlap_prev_mean": 0.7266687617855349,
+   "proxy_bits_saved_total_bytes": 122539.54440867926,
+   "rows": [
+    {
+     "in_bytes": 16813253,
+     "events": 2849866,
+     "support": 45541,
+     "overlap_prev": null,
+     "new_vs_prev": null,
+     "mask_bytes": 13321,
+     "xor_mask_bytes": null,
+     "removed_rate": 0.03463541454330903,
+     "bits_saved_per_event": 0.05085419261609786
+    },
+    {
+     "in_bytes": 16907714,
+     "events": 2958877,
+     "support": 45470,
+     "overlap_prev": 33907,
+     "new_vs_prev": 11563,
+     "mask_bytes": 12977,
+     "xor_mask_bytes": 11903,
+     "removed_rate": 0.03334758672156338,
+     "bits_saved_per_event": 0.048930873009344844
+    },
+    {
+     "in_bytes": 17201974,
+     "events": 2911047,
+     "support": 45396,
+     "overlap_prev": 34158,
+     "new_vs_prev": 11238,
+     "mask_bytes": 13560,
+     "xor_mask_bytes": 11639,
+     "removed_rate": 0.03836627457621591,
+     "bits_saved_per_event": 0.05644060124213509
+    },
+    {
+     "in_bytes": 17109208,
+     "events": 2857116,
+     "support": 44724,
+     "overlap_prev": 33728,
+     "new_vs_prev": 10996,
+     "mask_bytes": 12766,
+     "xor_mask_bytes": 11584,
+     "removed_rate": 0.03303447155295754,
+     "bits_saved_per_event": 0.04846363520070103
+    },
+    {
+     "in_bytes": 16803552,
+     "events": 1895045,
+     "support": 34634,
+     "overlap_prev": 25076,
+     "new_vs_prev": 9558,
+     "mask_bytes": 11693,
+     "xor_mask_bytes": 12840,
+     "removed_rate": 0.09360452359741252,
+     "bits_saved_per_event": 0.14178743384790915
+    },
+    {
+     "in_bytes": 8263453,
+     "events": 906433,
+     "support": 31557,
+     "overlap_prev": 20734,
+     "new_vs_prev": 10823,
+     "mask_bytes": 11593,
+     "xor_mask_bytes": 12134,
+     "removed_rate": 0.08708419441252421,
+     "bits_saved_per_event": 0.13144628228184949
+    }
+   ]
+  },
+  "64": {
+   "n": 2,
+   "head_rows_per_event": 63925.43033904227,
+   "head_rows_vs_global": 0.8418884294825865,
+   "support_min": 45940,
+   "support_max": 68537,
+   "mask_bytes_total": 28942,
+   "mask_bytes_xor_total": 28942,
+   "mask_bytes_extra_vs_global": 13545,
+   "overlap_prev_mean": 0.8390509360034828,
+   "proxy_bits_saved_total_bytes": 62138.2195485886,
+   "rows": [
+    {
+     "in_bytes": 67133373,
+     "events": 11444060,
+     "support": 68537,
+     "overlap_prev": null,
+     "new_vs_prev": null,
+     "mask_bytes": 15162,
+     "xor_mask_bytes": null,
+     "removed_rate": 0.016252124850561833,
+     "bits_saved_per_event": 0.023639480419389614
+    },
+    {
+     "in_bytes": 25965781,
+     "events": 2934324,
+     "support": 45940,
+     "overlap_prev": 38546,
+     "new_vs_prev": 7394,
+     "mask_bytes": 13780,
+     "xor_mask_bytes": 15111,
+     "removed_rate": 0.05211437199735059,
+     "bits_saved_per_event": 0.07721510102510454
+    }
+   ]
+  },
+  "all": {
+   "n": 1,
+   "head_rows_per_event": 75931.0,
+   "head_rows_vs_global": 1.0,
+   "support_min": 75931,
+   "support_max": 75931,
+   "mask_bytes_total": 15397,
+   "mask_bytes_xor_total": 15397,
+   "mask_bytes_extra_vs_global": 0,
+   "overlap_prev_mean": null,
+   "proxy_bits_saved_total_bytes": 0.0,
+   "rows": [
+    {
+     "in_bytes": 93099154,
+     "events": 14378384,
+     "support": 75931,
+     "overlap_prev": null,
+     "new_vs_prev": null,
+     "mask_bytes": 15397,
+     "xor_mask_bytes": null,
+     "removed_rate": 0.0,
+     "bits_saved_per_event": -0.0
+    }
+   ]
+  }
+ },
+ "seconds": 20.3
+}
