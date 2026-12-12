@@ -51,7 +51,7 @@ KV_HMAJ = int(_os.environ.get("ILOGS_KV_HMAJ", "0"))
 GU_EPI2 = _os.environ.get("ILOGS_GU_EPI2", "0") == "1"
 # ILOGS_GU_EPI3=1 / 2 (off): _gu_epi3, the gu epilogue with both requants in int32 (split accumulator; needs p["epi3"], checked
 # per layer at load, else the EPI2 / int64 path); 2: also g sigmoid(g) * u through one float64 product (no int64 left)
-GU_EPI3 = int(_os.environ.get("ILOGS_GU_EPI3", "0"))
+GU_EPI3 = int(_os.environ.get("ILOGS_GU_EPI3", "1"))  # default on since v18.10 (A/B 2677657)
 QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-11 (v18.7; A/B 2676820, same bytes)
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)

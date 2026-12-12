@@ -659,6 +659,17 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.10 = v18.9 + gate_k 0.25 (A/B 2677652 on v18.9b: steady +0.6% PairLogs, +5.3% enwik8; with head windows 0.25 no longer
+    # loses on PairLogs) + ILOGS_GU_EPI3 default on (int32 gate-up requant epilogue, bounds checked per layer at load; A/B 2677657:
+    # zip GPU -2.5% / -2.6%, unzip neutral, same archives). Same archive format as v18.9 (gate_k only changes unzip scheduling).
+    "ilogs-gpu-v18.10-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw_A/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw_A/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.9 (= candidate v18.9a; curves 2677646-48: 8K 15.0 min unzip at 12.37, 2K 13.6 at 11.72; v18.9b was 0.1-0.2 min slower at
     # the same ratio) = v18.8 on kvw_A: v28q healed 2.5K steps with per-KV-head windows (report 01c Sec. 8; int a69385af, meta
     # head_windows: 4 of 8 KV heads of layers 3 and 10 at 117 (layer 3) and 181 (layer 10) + 4 sinks; locals 53/117); bits +0.49% vs the control
