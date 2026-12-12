@@ -30,6 +30,7 @@ OUT = ROOT / "data/benchmarks/results/quality_diag"
 DICT = "/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg"
 BUCKETS = [0, 64, 256, 1024, 2048, 4096, 8192, 16384]
 SETS = ["enwik8", "pairlogs", "agent", "syslog"]
+BITS = Path("/data20/chandan.singh/results/quality_diag_bits")  # score --save-bits output
 
 
 def segments(name, tok, seg, cut, pd_model):
@@ -115,14 +116,18 @@ def cmd_score(a):
     for name in a.sets:
         for seg in a.seg:
             f = od / f"{name}_{a.cut}{seg}.json"
-            if f.exists():
+            fb = BITS / a.name / f"{name}_{a.cut}{seg}_bits.npz"  # --save-bits (il02-sink): per-event bits of every segment (outside the repo: ~30 MB each)
+            if f.exists() and (not a.save_bits or fb.exists()):
                 continue
             t0 = time.time()
             segs, nbytes = segments(name, tok, seg, a.cut, pd)
             bits = n_ev = n_tok = 0.0
             bb = np.zeros(len(BUCKETS) - 1); bn = np.zeros(len(BUCKETS) - 1)
+            allb = []
             for e in segs:
                 b = bits_of(model, e, eos)
+                if a.save_bits:
+                    allb.append(np.where(e == MARKER, 0.0, b).astype(np.float32))
                 bits += float(b.sum())
                 c = e != MARKER
                 n_ev += int(c.sum()); n_tok += int(c.sum() + (e >= PP.BASE).sum())
@@ -135,6 +140,11 @@ def cmd_score(a):
                                   for lo, hi, b_, n_ in zip(BUCKETS[:-1], BUCKETS[1:], bb, bn) if n_},
                      seconds=round(time.time() - t0))
             f.write_text(json.dumps(r, indent=1) + "\n")
+            if a.save_bits:
+                fb.parent.mkdir(parents=True, exist_ok=True)
+            if a.save_bits:  # bits per event (0 at markers) concatenated, segment lengths, marker mask
+                np.savez_compressed(fb, bits=np.concatenate(allb), lens=np.array([len(e) for e in segs]),
+                                    scored=np.concatenate([e != MARKER for e in segs]))
             print(name, seg, {k: r[k] for k in ("bpb", "segments", "events", "orig_tokens", "seconds")}, flush=True)
 
 
@@ -273,6 +283,7 @@ def main():
             p.add_argument("--cut", default="ev", choices=["ev", "tok"])
             p.add_argument("--qat", default=None)
             p.add_argument("--master", default=None)
+            p.add_argument("--save-bits", action="store_true", help="also <set>_ev<seg>_bits.npz: per-event bits of every segment (il02-sink band split)")
         else:
             p.add_argument("--int", required=True)
             p.add_argument("--max-segs", type=int, default=6)

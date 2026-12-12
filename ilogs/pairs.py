@@ -180,6 +180,105 @@ def _dp_pick(c, rank, t, ptok, ppair, lam):
     return _dp_nb(c, rank, t, ptok, ppair, lam)
 
 
+NB = os.environ.get("ILOGS_PAIRS_NB", "1") == "1"  # default on since v19.7 # [prep speed] zip: pack_cp in one numba pass (same events, pick and prefix counts)
+_pack_nb_f = None
+
+
+def _pack_nb(t, ok, pairs):
+    """(events, pick, cp) = pack(t, ok, pairs) and cp = [0] + cumsum(pick), with numba: greedy left to right takes token i
+    with i + 1 when (t[i], t[i + 1]) is a packable dictionary pair and token i - 1 was not taken with i (the run rule of
+    _pack1: even offsets inside each run of candidate positions); the rank of a key is its first index in pairs (as _pack1's
+    stable argsort + searchsorted). PAR pieces cut after a non-packable position (as pack): a counting pass gives each
+    piece's pick offset, then every piece writes its slice of the outputs, in threads (the kernels drop the GIL)."""
+    global _pack_nb_f
+    if _pack_nb_f is None:
+        from numba import njit
+
+        @njit(cache=True, nogil=True)
+        def count(t, ok, hk, hv, mask, a, b):
+            n, i, c = len(t), a, 0
+            while i < b:
+                hit = False
+                if i + 1 < n and ok[i]:
+                    k = (t[i] << 20) | t[i + 1]
+                    s = ((k * np.int64(-7046029254386353131)) >> 40) & mask
+                    while hk[s] != -1:
+                        if hk[s] == k:
+                            hit = True
+                            break
+                        s = (s + 1) & mask
+                if hit:
+                    c += 1; i += 2
+                else:
+                    i += 1
+            return c
+
+        @njit(cache=True, nogil=True)
+        def write(t, ok, hk, hv, mask, base, a, b, c, ev, pick, cp):
+            n, i = len(t), a
+            while i < b:
+                r = -1
+                if i + 1 < n and ok[i]:
+                    k = (t[i] << 20) | t[i + 1]
+                    s = ((k * np.int64(-7046029254386353131)) >> 40) & mask
+                    while hk[s] != -1:
+                        if hk[s] == k:
+                            r = hv[s]
+                            break
+                        s = (s + 1) & mask
+                m = i - c
+                if r >= 0:
+                    ev[m] = base + r
+                    pick[i] = True
+                    cp[i + 1] = c + 1; cp[i + 2] = c + 1; c += 1
+                    i += 2
+                else:
+                    ev[m] = t[i]
+                    cp[i + 1] = c
+                    i += 1
+            return c
+        _pack_nb_f = (count, write)
+    count, write = _pack_nb_f
+    t = np.ascontiguousarray(t, dtype=np.int64); ok = np.ascontiguousarray(ok, dtype=np.bool_)
+    n = len(t)
+    pk = _keys(pairs[:, 0], pairs[:, 1])
+    size = 1
+    while size < 4 * max(len(pk), 1):
+        size <<= 1
+    hk = np.full(size, -1, np.int64); hv = np.zeros(size, np.int64)
+    mask = size - 1
+    for r, k in enumerate(pk.tolist()):  # first index wins, as _pack1's stable sort
+        s = ((k * -7046029254386353131) % (1 << 64) >> 40) & mask
+        while hk[s] != -1 and hk[s] != k:
+            s = (s + 1) & mask
+        if hk[s] == -1:
+            hk[s] = k; hv[s] = r
+    cuts = [0]
+    W = max(PAR, 1) if n >= 1 << 22 else 1
+    for k in range(1, W):
+        c = max(n * k // W, cuts[-1])
+        z = np.flatnonzero(~ok[c:c + (1 << 20)])
+        if len(z):
+            cuts.append(c + int(z[0]) + 1)
+    cuts.append(n)
+    pieces = list(zip(cuts[:-1], cuts[1:]))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(len(pieces)) as ex:
+        cnt = list(ex.map(lambda ab: count(t, ok, hk, hv, mask, ab[0], ab[1]), pieces))
+        c0 = np.concatenate([[0], np.cumsum(cnt)]).astype(np.int64)
+        ev = np.empty(n - int(c0[-1]), np.int64); pick = np.zeros(n, np.bool_); cp = np.empty(n + 1, np.int64); cp[0] = 0
+        list(ex.map(lambda q: write(t, ok, hk, hv, mask, BASE, pieces[q][0], pieces[q][1], int(c0[q]), ev, pick, cp), range(len(pieces))))
+    return ev, pick, cp
+
+
+def pack_cp(t, ok, pairs):
+    """(events, pick, cp = [0] + cumsum(pick)): pack plus the prefix counts zip_side needs."""
+    if NB and DP_PRICES is None and len(t) >= 2 and len(pairs):
+        return _pack_nb(t, ok, pairs)
+    ev, pick = pack(t, ok, pairs)
+    return ev, pick, np.concatenate([[0], np.cumsum(pick)])
+
+
 def _pack1(t, ok, pairs):
     n = len(t)
     pick = np.zeros(n, dtype=bool)
@@ -420,7 +519,7 @@ def zip_side(coder, opt, res, mk, counts_res):
     ok = packable(R, st)
     pairs, mode = resolve(opt, coder.eng, R, ok)
     pairs = np.asarray(pairs, dtype=np.int32)
-    ev, pick = pack(R, ok, pairs)
+    ev, pick, cp = pack_cp(R, ok, pairs)
     thin = float(os.environ.get("ILOGS_PAIRS_MIN_PER_M") or opt.get("min_per_m", 0) or 0)  # zip-side only: pairs used fewer than thin per 1M residual tokens are not packed
     n_drop = 0
     if thin > 0 and len(pairs):  # (ranks kept, so the record, the rows and the decoder are unchanged; fewer head columns present)
@@ -429,8 +528,7 @@ def zip_side(coder, opt, res, mk, counts_res):
         n_drop = int(weak.sum())
         if n_drop:
             sub = pairs.copy(); sub[weak] = -2  # never matches a token
-            ev, pick = pack(R, ok, sub)
-    cp = np.concatenate([[0], np.cumsum(pick)])
+            ev, pick, cp = pack_cp(R, ok, sub)
     eoffs = offs - cp[offs]
     evs = [ev[eoffs[k]:eoffs[k + 1]] for k in range(len(res))]
     emk, mkp = None, None
@@ -448,7 +546,7 @@ def zip_side(coder, opt, res, mk, counts_res):
     rec = encode_record(mode, seg, rule, pairs, mkp)
     stats = dict(pair_n=len(pairs), pair_mode="shared" if mode == 1 else "archive", pair_seg=seg, pair_rule=rule,
                  events=int(len(ev)), pairs_packed=int(pick.sum()), events_saved_pct=round(100 * pick.sum() / max(len(R), 1), 2),
-                 pairs_present=int(len(np.unique(ev[ev >= BASE]))), pairs_thinned=n_drop, pair_rec_bytes=len(rec), pair_mk_bytes=len(rec) - 3 - (9 if mode == 1 else 0))
+                 pairs_present=int(np.count_nonzero(np.bincount(ev[ev >= BASE] - BASE, minlength=1))), pairs_thinned=n_drop, pair_rec_bytes=len(rec), pair_mk_bytes=len(rec) - 3 - (9 if mode == 1 else 0))
     return evs, emk, ecuts, pairs, rule, rec, stats
 
 

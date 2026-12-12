@@ -1,0 +1,25 @@
+{
+ "fit_units": 112,
+ "score_units": 48,
+ "score_events": 172734,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "bits_none": 535721.8114954864,
+ "P16_random": {
+  "bits": 537856.2816490603,
+  "pct_vs_none": 0.398
+ },
+ "P16_mean": {
+  "bits": 545380.9964325784,
+  "pct_vs_none": 1.803
+ },
+ "P16_pick": "random",
+ "P8_random": {
+  "bits": 537020.3039101707,
+  "pct_vs_none": 0.242
+ },
+ "P8_mean": {
+  "bits": 544283.4658371025,
+  "pct_vs_none": 1.598
+ },
+ "P8_pick": "random"
+}

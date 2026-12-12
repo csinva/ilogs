@@ -26,6 +26,8 @@ import numpy as np
 from . import _native, copy_dp, cpu_par, dedup as dedup_mod, fast_detok, hoist as hoist_mod, unzip_stream
 from .vllm_coder import MAGIC, _read_varint, _varint
 
+TOKSPEC_SKIP = os.environ.get("ILOGS_TOKSPEC_SKIP", "1") == "1"  # default on since v19.7 # [prep speed] zip: no tok_seg speculation when the native tokenizer runs
+PARSE_FAST = os.environ.get("ILOGS_PARSE_FAST", "1") == "1"  # default on since v19.7 (falls back to _native when ilogs._dedupf is not built) # [prep speed] zip: ilogs._dedupf copy parse (same copies)
 AMAGIC, VERSION = b"ILGB", 2  # 2: active-vocabulary mask in the header
 
 
@@ -33,7 +35,13 @@ def parse(G, S, m_far, m_near):
     """(keep bool [n], copies int64 [k, 3]): dedup.dedup's parse over the whole chunk, with the keep mask."""
     keep = np.zeros(len(G), dtype=np.uint8)
     cp = np.zeros(3 * (len(G) // m_far + 1), dtype=np.int64)
-    k = _native.dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
+    fast = None
+    if PARSE_FAST:  # [prep speed] the same parse with a compact prefetched table (ilogs/native/dedup_fast.c; same copies)
+        try:
+            from . import _dedupf as fast
+        except ImportError:  # extension not built (python setup.py build_ext --inplace): the original parse
+            fast = None
+    k = (fast or _native).dedup_parse(G, int(S), int(m_far), int(m_near), keep, cp, 0)
     return keep.astype(bool), cp[:3 * k].reshape(k, 3)
 
 
@@ -297,7 +305,8 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             from . import tok_native  # [prep speed] tables load in a background thread while fields run (in a child)
             ntk = tok_native.start(coder.tok)
         sgt = None
-        if TOK_SEG and fast_detok.ON and fast_detok.get(coder.tok) is not None and os.environ.get("ILOGS_TOK_CHECK", "decode") != "nfc":
+        seg_ok = TOK_SEG and fast_detok.ON and fast_detok.get(coder.tok) is not None and os.environ.get("ILOGS_TOK_CHECK", "decode") != "nfc"
+        if seg_ok and not (TOKSPEC_SKIP and ntk is not None):  # TOKSPEC_SKIP: the native tokenizer's ids are used, so no speculation
             from . import tok_seg  # [prep speed] segment-cached tokenization; the hoisted texts' segments tokenize while fields run
             sgt = tok_seg.SegTok(coder.tok)
             if fields and tok_seg.SPEC:
@@ -305,13 +314,16 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
             pst["tok_spec_s"] = time.time() - t; t = time.time()
         if fields:  # typed fields -> placeholders + side streams (after hoist: hoisted JSON stays valid)
             from . import gb_fields
-            texts, fside[0] = cpu_par.in_child(gb_fields.extract, texts, tuple(fields)) if PREP_PROC else gb_fields.extract(texts, tuple(fields))
+            texts, fside[0] = cpu_par.in_child(gb_fields.extract, texts, tuple(fields)) if PREP_PROC and not gb_fields.PAR else gb_fields.extract(texts, tuple(fields))  # PAR: its own workers
             pst["fields_s"] = time.time() - t; pst["fields_bytes"] = len(fside[0]); t = time.time()
         if ntk is not None:
             try:
                 sgt = ntk.result()
             except (ValueError, ImportError):
                 ntk = None
+                if sgt is None and seg_ok:  # TOKSPEC_SKIP fallback: the segment tokenizer without speculation (same ids)
+                    from . import tok_seg
+                    sgt = tok_seg.SegTok(coder.tok)
         ids = sgt.encode(texts) if sgt is not None else encode_np(coder, texts) if fast_detok.ON else coder.encode_texts(texts)
         pst["tokenize_s"] = time.time() - t; t = time.time()
         if ntk is not None:

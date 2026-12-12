@@ -18,7 +18,7 @@ export PYTHONPATH=$LC TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton/job_$S
 cd $LC; echo "start $(TZ=America/New_York date) on $(hostname)"
 B=$(basename $MERGED); RUNN=$(basename $(dirname $MERGED)); TAG=$RUNN$([ "$B" = merged ] || echo _${B#merged_})
 F="Token indices|Warning|warn|^\s+from|cutlass|mlir|cute\.|AddressSpace|element_type"
-$PY data/benchmarks/quality_diag.py score --model $MERGED --name $TAG --seg ${SEGS:-4096 8192} 2>&1 | grep -vE "$F" | tail -12
-$PY data/benchmarks/pair_eval.py --model $MERGED --name $TAG --mode ev 2>&1 | grep -vE "$F" | tail -8
+$PY data/benchmarks/quality_diag.py score --model $MERGED --name $TAG --seg ${SEGS:-4096 8192} ${QD_EXTRA:-} 2>&1 | grep -vE "$F" | tail -12
+[ "${NO_PAIR_EVAL:-0}" = 1 ] || $PY data/benchmarks/pair_eval.py --model $MERGED --name $TAG --mode ev 2>&1 | grep -vE "$F" | tail -8   # NO_PAIR_EVAL=1 (il02-sink): quality_diag only; QD_EXTRA: extra quality_diag args (--save-bits)
 $PY data/benchmarks/v28q_table.py $TAG
 echo "end $(TZ=America/New_York date)"

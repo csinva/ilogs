@@ -1,0 +1,48 @@
+{
+ "model": "Qwen/Qwen3-0.6B-Base",
+ "chunk_tokens": 8192,
+ "device": "mps",
+ "load_s": 2.136953830718994,
+ "parts": {
+  "enwik8": {
+   "rows": [
+    {
+     "file": "enwik8_0.xml",
+     "start_token": 0,
+     "bytes": 31952,
+     "tokens": 8184,
+     "size": 3232,
+     "zip_s": 131.10792326927185,
+     "unzip_s": 131.75629901885986,
+     "roundtrip": true
+    }
+   ],
+   "bytes": 31952,
+   "ratio": 9.886138613861386,
+   "zip_s_per_GB": 4103279.6553962394,
+   "unzip_s_per_GB": 4123571.8358415333,
+   "tok_per_s": 62.42185671106659,
+   "roundtrip": true
+  },
+  "pairlogs": {
+   "rows": [
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "start_token": 0,
+     "bytes": 33591,
+     "tokens": 8184,
+     "size": 4519,
+     "zip_s": 131.0555431842804,
+     "unzip_s": 132.07702827453613,
+     "roundtrip": true
+    }
+   ],
+   "bytes": 33591,
+   "ratio": 7.433281699491038,
+   "zip_s_per_GB": 3901509.778413757,
+   "unzip_s_per_GB": 3931919.265784057,
+   "tok_per_s": 62.446805386112345,
+   "roundtrip": true
+  }
+ }
+}

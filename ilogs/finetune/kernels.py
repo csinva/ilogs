@@ -224,6 +224,72 @@ def fa4_window(q, k, v, cu, max_len, scale, window=WINDOW):
     return fa4w_fwd(q, k, v, cu, max_len, scale, int(window))[0]
 
 
+# ------------------------------------------------------------------ fa4_window with its log-sum-exp differentiable (il02-sink)
+# The learned KV prefix (qwen3.KVPrefix) merges a second softmax over the prefix keys into the window attention by their log-sum-
+# exps, so the window attention's lse needs a gradient: FA4's backward takes dlse (dpsum = rowsum(dO * O) - dLSE). Same kernels and
+# masks as fa4w_fwd / fa4w_bwd; separate ops so existing models keep the exact graphs they had.
+@torch.library.custom_op("ilogs::fa4wl_fwd", mutates_args=())
+def fa4wl_fwd(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu: torch.Tensor, max_len: int, scale: float, window: int) -> tuple[torch.Tensor, torch.Tensor]:
+    return fa4w_fwd(q, k, v, cu, max_len, scale, window)
+
+
+@fa4wl_fwd.register_fake
+def _(q, k, v, cu, max_len, scale, window):
+    return torch.empty_like(q), q.new_empty((q.shape[1], q.shape[0]), dtype=torch.float32)
+
+
+@torch.library.custom_op("ilogs::fa4wl_bwd", mutates_args=())
+def fa4wl_bwd(do: torch.Tensor, dlse: torch.Tensor, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, out: torch.Tensor, lse: torch.Tensor,
+              cu: torch.Tensor, max_len: int, scale: float, window: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    from flash_attn.cute.interface import _flash_attn_bwd
+    do, dlse = do.contiguous(), dlse.float().contiguous()
+    cu, max_len = _tight(cu, max_len)
+    lens = torch.diff(cu).tolist()
+    if max(lens) <= window:
+        return tuple(_flash_attn_bwd(q, k, v, out, do, lse, softmax_scale=scale, causal=True, cu_seqlens_q=cu, cu_seqlens_k=cu,
+                                     max_seqlen_q=max_len, max_seqlen_k=max_len, V_in_regs=FA4_V_IN_REGS, dlse=dlse)[:3])
+    dq, dk, dv = torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
+    for a, n in zip(cu[:-1].tolist(), lens):
+        if n:
+            s = slice(a, a + n)
+            mask = dict(causal=True) if n <= window else dict(causal=False, mask_mod=_window_mask(window), block_sparse_tensors=_bwd_blocks(n, q.device, window))
+            g = _flash_attn_bwd(q[s][None], k[s][None], v[s][None], out[s][None], do[s][None], lse[:, s][None].contiguous(),
+                                softmax_scale=scale, dlse=dlse[:, s][None].contiguous(), **mask)
+            dq[s], dk[s], dv[s] = g[0][0], g[1][0], g[2][0]
+    return dq, dk, dv
+
+
+@fa4wl_bwd.register_fake
+def _(do, dlse, q, k, v, out, lse, cu, max_len, scale, window):
+    return torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
+
+
+def _fa4wl_setup(ctx, inputs, output):
+    q, k, v, cu, max_len, scale, window = inputs
+    out, lse = output
+    ctx.save_for_backward(q, k, v, out, lse, cu)
+    ctx.max_len, ctx.scale, ctx.window = max_len, scale, window
+
+
+def _fa4wl_backward(ctx, do, dlse):
+    q, k, v, out, lse, cu = ctx.saved_tensors
+    if do is None:
+        do = torch.zeros_like(out)
+    if dlse is None:
+        dlse = torch.zeros_like(lse)
+    dq, dk, dv = fa4wl_bwd(do, dlse, q, k, v, out, lse, cu, ctx.max_len, ctx.scale, ctx.window)
+    return dq, dk, dv, None, None, None, None
+
+
+fa4wl_fwd.register_autograd(_fa4wl_backward, setup_context=_fa4wl_setup)
+
+
+def fa4_window_lse(q, k, v, cu, max_len, scale, window=WINDOW):
+    """fa4_window that also returns the log-sum-exp [Hq, N] (fp32, natural log), both differentiable. A causal layer: window
+    1 << 20 (no unit is longer, so the kernel runs plain causal)."""
+    return fa4wl_fwd(q, k, v, cu, max_len, scale, int(window))
+
+
 # ------------------------------------------------------------------ FP8 matmul with a frozen weight
 def quant_rows(x):
     """x [M, K] -> (e4m3 [M, K], fp32 dequant scale [M, 1]); one scale per row (absmax)."""
