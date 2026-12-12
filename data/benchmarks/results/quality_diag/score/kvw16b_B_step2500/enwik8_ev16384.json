@@ -1,0 +1,63 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/kvw16b_B/merged_step2500",
+ "name": "kvw16b_B_step2500",
+ "set": "enwik8",
+ "cut": "ev",
+ "seg": 16384,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 503,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 8240105,
+ "bits": 34050391.8,
+ "bpb": 0.984289,
+ "by_position": {
+  "0-64": {
+   "events": 32188,
+   "bits_per_event": 5.72444
+  },
+  "64-256": {
+   "events": 96566,
+   "bits_per_event": 4.34783
+  },
+  "256-1024": {
+   "events": 386278,
+   "bits_per_event": 4.12095
+  },
+  "1024-2048": {
+   "events": 514994,
+   "bits_per_event": 4.06215
+  },
+  "2048-4096": {
+   "events": 1029988,
+   "bits_per_event": 4.1086
+  },
+  "4096-8192": {
+   "events": 2060084,
+   "bits_per_event": 4.14623
+  },
+  "8192-16384": {
+   "events": 4120007,
+   "bits_per_event": 4.12356
+  }
+ },
+ "seconds": 83
+}
