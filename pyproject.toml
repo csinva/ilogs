@@ -7,7 +7,12 @@ name = "ilogs"
 version = "0.1.0"
 description = "Lossless log and text compression with language models and arithmetic coding"
 requires-python = ">=3.11"
-dependencies = ["numpy>=2", "torch>=2.5", "transformers>=4.51"]
+dependencies = [
+    "markdown-it-py>=4.3.0",
+    "numpy>=2",
+    "torch>=2.5",
+    "transformers>=4.51",
+]
 
 [tool.setuptools.packages.find]
 include = ["ilogs", "ilogs.*"]
