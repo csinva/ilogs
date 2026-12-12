@@ -82,13 +82,14 @@ SPL="SPLICE=B SPLICE_RATE=${SPLICE_RATE:-1.0} SPLICE_CTX=${SPLICE_CTX:-65536} TR
 G=,g=k4; [ "${K4:-1}" = 0 ] && G=""   # K4=0: v14.1's spec (int8 keys everywhere)
 RUN=""; [ -n "${DRY:-}" ] && RUN=echo   # DRY=1: print the two sbatch commands only
 TCH=${TEACHER_MODEL:-$BASE}   # TEACHER_MODEL: KD teacher of both row kinds (default the base model)
-COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=${WINDOW_GLOBAL-1,6,11,21} TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=0.5 GEN_KD_ALPHA=0.5 SEED=${SEED:-4}
+COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=${WINDOW_GLOBAL-1,6,11,21} TEACHER=$TCH GEN_TEACHER=$TCH KD_ALPHA=${KD_ALPHA:-0.5} GEN_KD_ALPHA=${GEN_KD_ALPHA:-0.5} SEED=${SEED:-4}
     TOK_ROOT=qwen3_zip32 CUTS=${CUTS:-logu:512:32768} B=${ROWS_B:-3} STEPS=$STEPS WARMUP=${WARMUP:-100} LR=${LR:-3e-5}
     QAT=k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8$G${QAT_EXTRA:+,$QAT_EXTRA} QAT_START=0 PRIVATE_CACHE=1 ONE_LAYOUT=1 BALANCE_STEPS=64 STEP_STATS=1 LOG_EVERY=64
     MERGE_SAVES=1 SAVE_EVERY=${SAVE_EVERY:-1000} MERGE_EVERY=${MERGE_EVERY:-2500} EVAL_EVERY=$STEPS DATA_CACHE=$R/data_cache OUT=$R/$NAME $SPL${LAYER_WINDOWS:+ LAYER_WINDOWS=$LAYER_WINDOWS}${KV_SHARE:+ KV_SHARE=$KV_SHARE}${K4_LAYERS:+ K4_LAYERS=$K4_LAYERS}${HEAD_WINDOWS:+ HEAD_WINDOWS=$HEAD_WINDOWS}${STRIDE_HEADS:+ STRIDE_HEADS=$STRIDE_HEADS}${TRAIN_EMBED:+ TRAIN_EMBED=1}${PAIRS:+ PAIRS=$PAIRS}${PAIR_INIT:+ PAIR_INIT=$PAIR_INIT}${PAIR_LR_MULT:+ PAIR_LR_MULT=$PAIR_LR_MULT}${PAIR_COMPOSE:+ PAIR_COMPOSE=$PAIR_COMPOSE}${PAIR_FREEZE:+ PAIR_FREEZE=1}${PAIR_SEG_EVENTS:+ PAIR_SEG_EVENTS=$PAIR_SEG_EVENTS}${PAIR_INIT_FROM:+ PAIR_INIT_FROM=$PAIR_INIT_FROM}${PAIR_COMPOSE_INIT:+ PAIR_COMPOSE_INIT=$PAIR_COMPOSE_INIT}${TEACHER_PACKED:+ TEACHER_PACKED=$TEACHER_PACKED}${ROW_T:+ ROW_T=$ROW_T}"
 # ROWS_B / ROW_T (2026-12-12, kvw16): rows per micro-batch (default 3) and row length (train.py --T, default 16,512), e.g. 16K-event units
 # WINDOW_GLOBAL (2026-12-12, il02-prn): base-layer globals for train.py --window-global (default 1,6,11,21); a layer-dropped start
 # that lacks one of them passes the kept subset (empty: none, the start config's windows stand)
+# KD_ALPHA / GEN_KD_ALPHA (2026-12-12, il02-hp): KD weight of the agent / general rows (default 0.5 both, as before)
 # SKIP_CACHE=1: no cache job (resubmits of a run whose data cache exists; il02_resubmit.sh)
 [ "${SKIP_CACHE:-0}" = 1 ] && C=none || C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
