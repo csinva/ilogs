@@ -1,0 +1,1331 @@
+{
+ "rule": "window hashes of 32 Qwen3 tokens sampled 1/16; rare = found in <= 20 scanned training documents of a source; held-out rule: drop at rare share >= 1% (and >= 2 windows) or any report 01 eval window; strict: rare share <= 0.1%",
+ "scan_cap_tokens": 300000000,
+ "sources": {
+  "agent_collusion": {
+   "root": "qwen3_min",
+   "train_docs": 878,
+   "train_tokens": 5022199505,
+   "scanned_docs": 53,
+   "scanned_tokens": 300479491
+  },
+  "agent_waste": {
+   "root": "qwen3_min",
+   "train_docs": 5714,
+   "train_tokens": 76342777,
+   "scanned_docs": 5714,
+   "scanned_tokens": 76342777
+  },
+  "agentlogs": {
+   "root": "qwen3_min",
+   "train_docs": 188937,
+   "train_tokens": 19132475100,
+   "scanned_docs": 3000,
+   "scanned_tokens": 300076733
+  },
+  "bcp_search": {
+   "root": "qwen3_min",
+   "train_docs": 4963,
+   "train_tokens": 588150933,
+   "scanned_docs": 2515,
+   "scanned_tokens": 300022363
+  },
+  "ccbench": {
+   "root": "qwen3_min",
+   "train_docs": 321,
+   "train_tokens": 40008214,
+   "scanned_docs": 321,
+   "scanned_tokens": 40008214
+  },
+  "charter_societies": {
+   "root": "qwen3_min",
+   "train_docs": 5955,
+   "train_tokens": 425154687,
+   "scanned_docs": 4130,
+   "scanned_tokens": 300144313
+  },
+  "codex_desktop": {
+   "root": "qwen3_min",
+   "train_docs": 436,
+   "train_tokens": 17127460,
+   "scanned_docs": 436,
+   "scanned_tokens": 17127460
+  },
+  "dataclaw_pom": {
+   "root": "qwen3_min",
+   "train_docs": 3080,
+   "train_tokens": 640383737,
+   "scanned_docs": 1521,
+   "scanned_tokens": 307679946
+  },
+  "dataclaw_woc": {
+   "root": "qwen3_min",
+   "train_docs": 482,
+   "train_tokens": 140426287,
+   "scanned_docs": 482,
+   "scanned_tokens": 140426287
+  },
+  "dataclaw_zw": {
+   "root": "qwen3_min",
+   "train_docs": 1008,
+   "train_tokens": 350786960,
+   "scanned_docs": 836,
+   "scanned_tokens": 300134615
+  },
+  "forum_swarm": {
+   "root": "qwen3_min",
+   "train_docs": 13001,
+   "train_tokens": 60668680834,
+   "scanned_docs": 70,
+   "scanned_tokens": 304030035
+  },
+  "hcompany_cu": {
+   "root": "qwen3_min",
+   "train_docs": 7332,
+   "train_tokens": 193597974,
+   "scanned_docs": 7332,
+   "scanned_tokens": 193597974
+  },
+  "hermes_traces": {
+   "root": "qwen3_min",
+   "train_docs": 14529,
+   "train_tokens": 435647297,
+   "scanned_docs": 10112,
+   "scanned_tokens": 300009819
+  },
+  "kernelbench_hard": {
+   "root": "qwen3_min",
+   "train_docs": 242,
+   "train_tokens": 88674425,
+   "scanned_docs": 242,
+   "scanned_tokens": 88674425
+  },
+  "kernelbench_mega": {
+   "root": "qwen3_min",
+   "train_docs": 36,
+   "train_tokens": 15779621,
+   "scanned_docs": 36,
+   "scanned_tokens": 15779621
+  },
+  "longtail_swe": {
+   "root": "qwen3_min",
+   "train_docs": 6625,
+   "train_tokens": 1440233186,
+   "scanned_docs": 1409,
+   "scanned_tokens": 300076961
+  },
+  "mast": {
+   "root": "qwen3_min",
+   "train_docs": 1623,
+   "train_tokens": 45895823,
+   "scanned_docs": 1623,
+   "scanned_tokens": 45895823
+  },
+  "moltbook": {
+   "root": "qwen3_min",
+   "train_docs": 1969,
+   "train_tokens": 558837168,
+   "scanned_docs": 1059,
+   "scanned_tokens": 300069058
+  },
+  "nemotron_search": {
+   "root": "qwen3_min",
+   "train_docs": 5912,
+   "train_tokens": 162104525,
+   "scanned_docs": 5912,
+   "scanned_tokens": 162104525
+  },
+  "oneshot3d": {
+   "root": "qwen3_min",
+   "train_docs": 28,
+   "train_tokens": 482870789,
+   "scanned_docs": 18,
+   "scanned_tokens": 328907967
+  },
+  "openresearcher": {
+   "root": "qwen3_min",
+   "train_docs": 97141,
+   "train_tokens": 6489885983,
+   "scanned_docs": 4543,
+   "scanned_tokens": 300013985
+  },
+  "pi_glm_rebench": {
+   "root": "qwen3_min",
+   "train_docs": 7689,
+   "train_tokens": 257561657,
+   "scanned_docs": 7689,
+   "scanned_tokens": 257561657
+  },
+  "pi_sessions": {
+   "root": "qwen3_min",
+   "train_docs": 553,
+   "train_tokens": 188299832,
+   "scanned_docs": 553,
+   "scanned_tokens": 188299832
+  },
+  "posttrainbench": {
+   "root": "qwen3_min",
+   "train_docs": 2391,
+   "train_tokens": 3615865248,
+   "scanned_docs": 192,
+   "scanned_tokens": 301881525
+  },
+  "pybot_swarm": {
+   "root": "qwen3_min",
+   "train_docs": 993,
+   "train_tokens": 11253365546,
+   "scanned_docs": 28,
+   "scanned_tokens": 311840495
+  },
+  "rh_swarm": {
+   "root": "qwen3_min",
+   "train_docs": 199,
+   "train_tokens": 199389449,
+   "scanned_docs": 199,
+   "scanned_tokens": 199389449
+  },
+  "sealed_swarm": {
+   "root": "qwen3_min",
+   "train_docs": 6469,
+   "train_tokens": 29602170,
+   "scanned_docs": 6469,
+   "scanned_tokens": 29602170
+  },
+  "societysim": {
+   "root": "qwen3_min",
+   "train_docs": 100,
+   "train_tokens": 4562770,
+   "scanned_docs": 100,
+   "scanned_tokens": 4562770
+  },
+  "subagent_study": {
+   "root": "qwen3_min",
+   "train_docs": 3158,
+   "train_tokens": 1630715677,
+   "scanned_docs": 538,
+   "scanned_tokens": 313985113
+  },
+  "swe_chat": {
+   "root": "qwen3_min",
+   "train_docs": 14546,
+   "train_tokens": 9954149117,
+   "scanned_docs": 376,
+   "scanned_tokens": 303343451
+  },
+  "swe_rebench_lb": {
+   "root": "qwen3_min",
+   "train_docs": 27168,
+   "train_tokens": 2760491722,
+   "scanned_docs": 3467,
+   "scanned_tokens": 300002870
+  },
+  "swebl_traces": {
+   "root": "qwen3_min",
+   "train_docs": 1899,
+   "train_tokens": 675422453,
+   "scanned_docs": 838,
+   "scanned_tokens": 301248335
+  },
+  "termgrade": {
+   "root": "qwen3_min",
+   "train_docs": 35994,
+   "train_tokens": 1056385878,
+   "scanned_docs": 10083,
+   "scanned_tokens": 300022621
+  },
+  "terminal_trials": {
+   "root": "qwen3_min",
+   "train_docs": 1551,
+   "train_tokens": 1509410090,
+   "scanned_docs": 323,
+   "scanned_tokens": 300170645
+  },
+  "tidyup_tango": {
+   "root": "qwen3_min",
+   "train_docs": 2857,
+   "train_tokens": 87995007,
+   "scanned_docs": 2857,
+   "scanned_tokens": 87995007
+  },
+  "trace_commons": {
+   "root": "qwen3_min",
+   "train_docs": 30,
+   "train_tokens": 24988748,
+   "scanned_docs": 30,
+   "scanned_tokens": 24988748
+  },
+  "widesearch_swarm": {
+   "root": "qwen3_min",
+   "train_docs": 114,
+   "train_tokens": 36103729,
+   "scanned_docs": 114,
+   "scanned_tokens": 36103729
+  },
+  "wildclaw": {
+   "root": "qwen3_min",
+   "train_docs": 684,
+   "train_tokens": 110627579,
+   "scanned_docs": 684,
+   "scanned_tokens": 110627579
+  },
+  "wildclaw_roller": {
+   "root": "qwen3_min",
+   "train_docs": 416,
+   "train_tokens": 934589052,
+   "scanned_docs": 127,
+   "scanned_tokens": 309460942
+  },
+  "worldcup_claude": {
+   "root": "qwen3_min",
+   "train_docs": 53,
+   "train_tokens": 306164,
+   "scanned_docs": 53,
+   "scanned_tokens": 306164
+  },
+  "agentlogs_rest": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 429355,
+   "train_tokens": 46189465857,
+   "scanned_docs": 2810,
+   "scanned_tokens": 300135601
+  },
+  "netpreme_cc": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 1947,
+   "train_tokens": 2337115075,
+   "scanned_docs": 252,
+   "scanned_tokens": 300907281
+  },
+  "jackrong_cc": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 33833,
+   "train_tokens": 2310370010,
+   "scanned_docs": 4499,
+   "scanned_tokens": 300024497
+  },
+  "pngwn_pi": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 2231,
+   "train_tokens": 2266319932,
+   "scanned_docs": 449,
+   "scanned_tokens": 312093624
+  },
+  "opencode_rollouts": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 4883,
+   "train_tokens": 3771109446,
+   "scanned_docs": 483,
+   "scanned_tokens": 309051933
+  },
+  "agentcap": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 40231,
+   "train_tokens": 3710144366,
+   "scanned_docs": 3250,
+   "scanned_tokens": 300322862
+  },
+  "nanoswe": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 1372181,
+   "train_tokens": 34740203941,
+   "scanned_docs": 11976,
+   "scanned_tokens": 300019152
+  },
+  "complexity_trap": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 233624,
+   "train_tokens": 29210618614,
+   "scanned_docs": 2591,
+   "scanned_tokens": 300228090
+  },
+  "sweagent_rl": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 104224,
+   "train_tokens": 27600141580,
+   "scanned_docs": 1122,
+   "scanned_tokens": 300597733
+  },
+  "coderforge": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 409822,
+   "train_tokens": 21421896965,
+   "scanned_docs": 5729,
+   "scanned_tokens": 300011266
+  },
+  "multi_swe_trajs": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 88865,
+   "train_tokens": 9182316437,
+   "scanned_docs": 3054,
+   "scanned_tokens": 300170977
+  },
+  "mini_coder_400k": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 394145,
+   "train_tokens": 8047949201,
+   "scanned_docs": 14928,
+   "scanned_tokens": 300001382
+  },
+  "tracetrial": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 266684,
+   "train_tokens": 7134894204,
+   "scanned_docs": 12416,
+   "scanned_tokens": 300002752
+  },
+  "cooperbench_trajs": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 99076,
+   "train_tokens": 6794636639,
+   "scanned_docs": 4311,
+   "scanned_tokens": 300365600
+  },
+  "cooperbench_qwen9b": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 11046,
+   "train_tokens": 4915997876,
+   "scanned_docs": 998,
+   "scanned_tokens": 328671113
+  },
+  "muse_glimmer": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 112221,
+   "train_tokens": 3714202824,
+   "scanned_docs": 9015,
+   "scanned_tokens": 300012770
+  },
+  "si2ca": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 42766,
+   "train_tokens": 3646005716,
+   "scanned_docs": 3546,
+   "scanned_tokens": 300026498
+  },
+  "ciabench": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 37427,
+   "train_tokens": 3415436340,
+   "scanned_docs": 3363,
+   "scanned_tokens": 300185497
+  },
+  "kwai_minisweplus": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 65470,
+   "train_tokens": 1342057796,
+   "scanned_docs": 14605,
+   "scanned_tokens": 300009948
+  },
+  "open_swe": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 1125313,
+   "train_tokens": 88666287484,
+   "scanned_docs": 3795,
+   "scanned_tokens": 300029322
+  },
+  "nemotron_swe": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 236608,
+   "train_tokens": 11961829331,
+   "scanned_docs": 5940,
+   "scanned_tokens": 300028640
+  },
+  "lego_review": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 160939,
+   "train_tokens": 16454725048,
+   "scanned_docs": 2901,
+   "scanned_tokens": 300007458
+  },
+  "mas_sys": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 40178,
+   "train_tokens": 13218975130,
+   "scanned_docs": 993,
+   "scanned_tokens": 300763319
+  },
+  "aos_bench": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 97262,
+   "train_tokens": 11013399582,
+   "scanned_docs": 2962,
+   "scanned_tokens": 312714871
+  },
+  "redline_codex": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 12119,
+   "train_tokens": 9674906296,
+   "scanned_docs": 303,
+   "scanned_tokens": 313008975
+  },
+  "clp_elasticsearch": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 126,
+   "train_tokens": 2817645440,
+   "scanned_docs": 14,
+   "scanned_tokens": 309052983
+  },
+  "clp_cockroachdb": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 129,
+   "train_tokens": 3912233632,
+   "scanned_docs": 10,
+   "scanned_tokens": 303343798
+  },
+  "clp_spark_events": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 6465,
+   "train_tokens": 661609251,
+   "scanned_docs": 2919,
+   "scanned_tokens": 300034633
+  },
+  "anomod": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 24253,
+   "train_tokens": 1177620688,
+   "scanned_docs": 7243,
+   "scanned_tokens": 319260684
+  },
+  "rcaeval": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 160367220,
+   "train_tokens": 24606141819,
+   "scanned_docs": 1955275,
+   "scanned_tokens": 300000008
+  },
+  "trainticket_anomalies": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 526,
+   "train_tokens": 418824061,
+   "scanned_docs": 319,
+   "scanned_tokens": 300233298
+  },
+  "lo2v2_logs": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 24301,
+   "train_tokens": 3703653436,
+   "scanned_docs": 1998,
+   "scanned_tokens": 300047326
+  },
+  "otel_demo": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 872501,
+   "train_tokens": 505898157,
+   "scanned_docs": 517335,
+   "scanned_tokens": 300000481
+  },
+  "logchunks": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 851,
+   "train_tokens": 68892333,
+   "scanned_docs": 851,
+   "scanned_tokens": 68892333
+  },
+  "edr_telemetry": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 11,
+   "train_tokens": 28535047,
+   "scanned_docs": 11,
+   "scanned_tokens": 28535047
+  },
+  "webserver_logs_id": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 17,
+   "train_tokens": 61189873,
+   "scanned_docs": 17,
+   "scanned_tokens": 61189873
+  },
+  "azure_sentinel_samples": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 1983,
+   "train_tokens": 197628011,
+   "scanned_docs": 1983,
+   "scanned_tokens": 197628011
+  },
+  "freellms_honeypot": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 837,
+   "train_tokens": 22864470859,
+   "scanned_docs": 11,
+   "scanned_tokens": 307165707
+  },
+  "clp_openstack": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 700,
+   "train_tokens": 983336650,
+   "scanned_docs": 217,
+   "scanned_tokens": 301174166
+  },
+  "pkgforge_logs": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 2855,
+   "train_tokens": 1007371812,
+   "scanned_docs": 822,
+   "scanned_tokens": 300375758
+  },
+  "witfoo_syslog": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 151470,
+   "train_tokens": 127242778,
+   "scanned_docs": 151470,
+   "scanned_tokens": 127242778
+  },
+  "beats_fixtures": {
+   "root": "qwen3_min_tokonly",
+   "train_docs": 147,
+   "train_tokens": 1441922,
+   "scanned_docs": 147,
+   "scanned_tokens": 1441922
+  }
+ },
+ "sessions": {
+  "claudecode/000_1f9f254a.json": {
+   "windows": 19734,
+   "any_share": 0.02918820310124658,
+   "rare_windows": 559,
+   "rare_share": 0.028326745718050064,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/001_5bca99d7.json": {
+   "windows": 22508,
+   "any_share": 0.031366625199928916,
+   "rare_windows": 662,
+   "rare_share": 0.029411764705882353,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/002_b417a487.json": {
+   "windows": 164579,
+   "any_share": 0.002144866599019316,
+   "rare_windows": 339,
+   "rare_share": 0.002059801068180023,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/003_f62e6367.json": {
+   "windows": 33384,
+   "any_share": 0.01791277258566978,
+   "rare_windows": 543,
+   "rare_share": 0.01626527677929547,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/004_ad90f2a9.json": {
+   "windows": 70894,
+   "any_share": 0.00813891161452309,
+   "rare_windows": 293,
+   "rare_share": 0.004132930854515192,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/005_66342e2b.json": {
+   "windows": 107841,
+   "any_share": 0.010793668456338498,
+   "rare_windows": 1125,
+   "rare_share": 0.010432024925584888,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/006_8ae11cee.json": {
+   "windows": 32493,
+   "any_share": 0.010494568060813099,
+   "rare_windows": 320,
+   "rare_share": 0.00984827501307974,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/007_84b2ca83.json": {
+   "windows": 27978,
+   "any_share": 0.02605618700407463,
+   "rare_windows": 725,
+   "rare_share": 0.02591321752805776,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "claudecode/008_98439c1c.json": {
+   "windows": 53355,
+   "any_share": 0.008359104113953707,
+   "rare_windows": 412,
+   "rare_share": 0.007721862993159029,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/000_1acda732.json": {
+   "windows": 11893,
+   "any_share": 0.03666022029765408,
+   "rare_windows": 391,
+   "rare_share": 0.03287648196418061,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/001_c932990b.json": {
+   "windows": 36483,
+   "any_share": 0.016254145766521393,
+   "rare_windows": 585,
+   "rare_share": 0.016034865553819586,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/002_6f903871.json": {
+   "windows": 62263,
+   "any_share": 0.01757062782069608,
+   "rare_windows": 1040,
+   "rare_share": 0.01670333906172205,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/003_1d170f1b.json": {
+   "windows": 25458,
+   "any_share": 0.016929845235289495,
+   "rare_windows": 424,
+   "rare_share": 0.016654882551653705,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/004_fc541686.json": {
+   "windows": 44714,
+   "any_share": 0.011271637518450598,
+   "rare_windows": 450,
+   "rare_share": 0.010063962070045175,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/005_cf770c4a.json": {
+   "windows": 48689,
+   "any_share": 0.015835198915566145,
+   "rare_windows": 722,
+   "rare_share": 0.014828811435847933,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/006_389fd2b3.json": {
+   "windows": 30380,
+   "any_share": 0.7422975641869651,
+   "rare_windows": 22542,
+   "rare_share": 0.7420013166556946,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "codex/007_6e3cc4ea.json": {
+   "windows": 55143,
+   "any_share": 0.007544021906678998,
+   "rare_windows": 397,
+   "rare_share": 0.007199463213825871,
+   "eval_windows": 0,
+   "heldout_rule_keep": true,
+   "strict_keep": false
+  },
+  "codex/008_9fa35caf.json": {
+   "windows": 98288,
+   "any_share": 0.0047920397200065116,
+   "rare_windows": 453,
+   "rare_share": 0.004608904444082696,
+   "eval_windows": 0,
+   "heldout_rule_keep": true,
+   "strict_keep": false
+  },
+  "opencode/000_9629618d.json": {
+   "windows": 25455,
+   "any_share": 0.0125319190728737,
+   "rare_windows": 313,
+   "rare_share": 0.012296208996267924,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/001_ea6fcf1d.json": {
+   "windows": 29599,
+   "any_share": 0.013243690665225176,
+   "rare_windows": 385,
+   "rare_share": 0.013007196189060441,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/002_6fabdc95.json": {
+   "windows": 25840,
+   "any_share": 0.010797213622291022,
+   "rare_windows": 272,
+   "rare_share": 0.010526315789473684,
+   "eval_windows": 3,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/003_82f00da7.json": {
+   "windows": 26411,
+   "any_share": 0.014993752603082049,
+   "rare_windows": 389,
+   "rare_share": 0.014728711521714438,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/004_73aa91b1.json": {
+   "windows": 15301,
+   "any_share": 0.015423828507940657,
+   "rare_windows": 203,
+   "rare_share": 0.01326710672505065,
+   "eval_windows": 1,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/005_49187ddb.json": {
+   "windows": 21939,
+   "any_share": 0.01536077305255481,
+   "rare_windows": 329,
+   "rare_share": 0.014996125621040158,
+   "eval_windows": 1,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/006_04b0901f.json": {
+   "windows": 26508,
+   "any_share": 0.012222725215029425,
+   "rare_windows": 301,
+   "rare_share": 0.011355062622604497,
+   "eval_windows": 1,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/007_efbeab84.json": {
+   "windows": 21832,
+   "any_share": 0.012733602052033713,
+   "rare_windows": 273,
+   "rare_share": 0.012504580432392817,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/008_b778abb3.json": {
+   "windows": 19380,
+   "any_share": 0.015944272445820435,
+   "rare_windows": 296,
+   "rare_share": 0.015273477812177503,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/009_4b8b1f22.json": {
+   "windows": 22176,
+   "any_share": 0.016233766233766232,
+   "rare_windows": 353,
+   "rare_share": 0.015918109668109668,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/010_0cde3647.json": {
+   "windows": 18307,
+   "any_share": 0.018189763478450867,
+   "rare_windows": 327,
+   "rare_share": 0.01786201999235265,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/011_878e4ba8.json": {
+   "windows": 27765,
+   "any_share": 0.009688456690077436,
+   "rare_windows": 261,
+   "rare_share": 0.00940032414910859,
+   "eval_windows": 3,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/012_df2d3a65.json": {
+   "windows": 17840,
+   "any_share": 0.012556053811659192,
+   "rare_windows": 191,
+   "rare_share": 0.01070627802690583,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/013_1d41bc98.json": {
+   "windows": 19935,
+   "any_share": 0.002708803611738149,
+   "rare_windows": 54,
+   "rare_share": 0.002708803611738149,
+   "eval_windows": 3,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/014_e3016962.json": {
+   "windows": 26561,
+   "any_share": 0.009901735627423667,
+   "rare_windows": 257,
+   "rare_share": 0.009675840518052784,
+   "eval_windows": 2,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  },
+  "opencode/015_2a7960c1.json": {
+   "windows": 19549,
+   "any_share": 0.018210650161133563,
+   "rare_windows": 347,
+   "rare_share": 0.017750268555936366,
+   "eval_windows": 0,
+   "heldout_rule_keep": false,
+   "strict_keep": false
+  }
+ },
+ "by_source": {
+  "agentlogs": {
+   "docs_with_hit": 511,
+   "hashes": 32,
+   "rare_hashes": 20
+  },
+  "forum_swarm": {
+   "docs_with_hit": 66,
+   "hashes": 59,
+   "rare_hashes": 54
+  },
+  "agent_waste": {
+   "docs_with_hit": 325,
+   "hashes": 16,
+   "rare_hashes": 15
+  },
+  "agent_collusion": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "codex_desktop": {
+   "docs_with_hit": 12,
+   "hashes": 32,
+   "rare_hashes": 32
+  },
+  "hcompany_cu": {
+   "docs_with_hit": 64,
+   "hashes": 25,
+   "rare_hashes": 21
+  },
+  "kernelbench_mega": {
+   "docs_with_hit": 22,
+   "hashes": 19,
+   "rare_hashes": 19
+  },
+  "hermes_traces": {
+   "docs_with_hit": 121,
+   "hashes": 63,
+   "rare_hashes": 60
+  },
+  "dataclaw_pom": {
+   "docs_with_hit": 173,
+   "hashes": 171,
+   "rare_hashes": 169
+  },
+  "moltbook": {
+   "docs_with_hit": 299,
+   "hashes": 3,
+   "rare_hashes": 0
+  },
+  "openresearcher": {
+   "docs_with_hit": 1,
+   "hashes": 3,
+   "rare_hashes": 3
+  },
+  "ccbench": {
+   "docs_with_hit": 310,
+   "hashes": 37,
+   "rare_hashes": 33
+  },
+  "charter_societies": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "longtail_swe": {
+   "docs_with_hit": 12,
+   "hashes": 234,
+   "rare_hashes": 234
+  },
+  "nemotron_search": {
+   "docs_with_hit": 1,
+   "hashes": 2,
+   "rare_hashes": 2
+  },
+  "mast": {
+   "docs_with_hit": 2,
+   "hashes": 4,
+   "rare_hashes": 4
+  },
+  "pybot_swarm": {
+   "docs_with_hit": 26,
+   "hashes": 105,
+   "rare_hashes": 105
+  },
+  "posttrainbench": {
+   "docs_with_hit": 188,
+   "hashes": 6117,
+   "rare_hashes": 5708
+  },
+  "bcp_search": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "sealed_swarm": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "societysim": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "pi_glm_rebench": {
+   "docs_with_hit": 2119,
+   "hashes": 48,
+   "rare_hashes": 45
+  },
+  "swe_chat": {
+   "docs_with_hit": 282,
+   "hashes": 1337,
+   "rare_hashes": 1288
+  },
+  "subagent_study": {
+   "docs_with_hit": 32,
+   "hashes": 245,
+   "rare_hashes": 245
+  },
+  "swe_rebench_lb": {
+   "docs_with_hit": 118,
+   "hashes": 11,
+   "rare_hashes": 9
+  },
+  "kernelbench_hard": {
+   "docs_with_hit": 138,
+   "hashes": 110,
+   "rare_hashes": 101
+  },
+  "termgrade": {
+   "docs_with_hit": 48,
+   "hashes": 13,
+   "rare_hashes": 12
+  },
+  "worldcup_claude": {
+   "docs_with_hit": 17,
+   "hashes": 24,
+   "rare_hashes": 24
+  },
+  "agentlogs_rest": {
+   "docs_with_hit": 249,
+   "hashes": 29,
+   "rare_hashes": 25
+  },
+  "terminal_trials": {
+   "docs_with_hit": 98,
+   "hashes": 68,
+   "rare_hashes": 67
+  },
+  "rh_swarm": {
+   "docs_with_hit": 10,
+   "hashes": 5,
+   "rare_hashes": 5
+  },
+  "widesearch_swarm": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "tidyup_tango": {
+   "docs_with_hit": 529,
+   "hashes": 75,
+   "rare_hashes": 68
+  },
+  "swebl_traces": {
+   "docs_with_hit": 559,
+   "hashes": 491,
+   "rare_hashes": 397
+  },
+  "trace_commons": {
+   "docs_with_hit": 27,
+   "hashes": 466,
+   "rare_hashes": 464
+  },
+  "netpreme_cc": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "jackrong_cc": {
+   "docs_with_hit": 1693,
+   "hashes": 172,
+   "rare_hashes": 164
+  },
+  "opencode_rollouts": {
+   "docs_with_hit": 8,
+   "hashes": 7,
+   "rare_hashes": 7
+  },
+  "pngwn_pi": {
+   "docs_with_hit": 1,
+   "hashes": 1,
+   "rare_hashes": 1
+  },
+  "agentcap": {
+   "docs_with_hit": 47,
+   "hashes": 21,
+   "rare_hashes": 18
+  },
+  "nanoswe": {
+   "docs_with_hit": 4223,
+   "hashes": 37,
+   "rare_hashes": 31
+  },
+  "complexity_trap": {
+   "docs_with_hit": 40,
+   "hashes": 12,
+   "rare_hashes": 12
+  },
+  "sweagent_rl": {
+   "docs_with_hit": 284,
+   "hashes": 30,
+   "rare_hashes": 29
+  },
+  "coderforge": {
+   "docs_with_hit": 301,
+   "hashes": 37,
+   "rare_hashes": 34
+  },
+  "multi_swe_trajs": {
+   "docs_with_hit": 201,
+   "hashes": 112,
+   "rare_hashes": 111
+  },
+  "oneshot3d": {
+   "docs_with_hit": 7,
+   "hashes": 22,
+   "rare_hashes": 22
+  },
+  "tracetrial": {
+   "docs_with_hit": 342,
+   "hashes": 194,
+   "rare_hashes": 186
+  },
+  "wildclaw": {
+   "docs_with_hit": 69,
+   "hashes": 30,
+   "rare_hashes": 22
+  },
+  "mini_coder_400k": {
+   "docs_with_hit": 573,
+   "hashes": 129,
+   "rare_hashes": 34
+  },
+  "dataclaw_woc": {
+   "docs_with_hit": 63,
+   "hashes": 32,
+   "rare_hashes": 31
+  },
+  "cooperbench_trajs": {
+   "docs_with_hit": 145,
+   "hashes": 11,
+   "rare_hashes": 7
+  },
+  "pi_sessions": {
+   "docs_with_hit": 58,
+   "hashes": 69,
+   "rare_hashes": 68
+  },
+  "cooperbench_qwen9b": {
+   "docs_with_hit": 318,
+   "hashes": 112,
+   "rare_hashes": 86
+  },
+  "muse_glimmer": {
+   "docs_with_hit": 29,
+   "hashes": 11,
+   "rare_hashes": 11
+  },
+  "ciabench": {
+   "docs_with_hit": 132,
+   "hashes": 20,
+   "rare_hashes": 18
+  },
+  "si2ca": {
+   "docs_with_hit": 765,
+   "hashes": 101,
+   "rare_hashes": 99
+  },
+  "open_swe": {
+   "docs_with_hit": 1118,
+   "hashes": 1898,
+   "rare_hashes": 1897
+  },
+  "kwai_minisweplus": {
+   "docs_with_hit": 213,
+   "hashes": 122,
+   "rare_hashes": 120
+  },
+  "wildclaw_roller": {
+   "docs_with_hit": 51,
+   "hashes": 57,
+   "rare_hashes": 55
+  },
+  "nemotron_swe": {
+   "docs_with_hit": 1395,
+   "hashes": 336,
+   "rare_hashes": 333
+  },
+  "lego_review": {
+   "docs_with_hit": 2534,
+   "hashes": 548,
+   "rare_hashes": 547
+  },
+  "mas_sys": {
+   "docs_with_hit": 1,
+   "hashes": 1,
+   "rare_hashes": 1
+  },
+  "aos_bench": {
+   "docs_with_hit": 175,
+   "hashes": 22024,
+   "rare_hashes": 22016
+  },
+  "redline_codex": {
+   "docs_with_hit": 6,
+   "hashes": 130,
+   "rare_hashes": 130
+  },
+  "anomod": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "rcaeval": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_spark_events": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_elasticsearch": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_cockroachdb": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "dataclaw_zw": {
+   "docs_with_hit": 163,
+   "hashes": 714,
+   "rare_hashes": 693
+  },
+  "otel_demo": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "lo2v2_logs": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "freellms_honeypot": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "witfoo_syslog": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_openstack": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "beats_fixtures": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "pkgforge_logs": {
+   "docs_with_hit": 281,
+   "hashes": 2,
+   "rare_hashes": 0
+  },
+  "logchunks": {
+   "docs_with_hit": 95,
+   "hashes": 3,
+   "rare_hashes": 0
+  },
+  "edr_telemetry": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "webserver_logs_id": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "trainticket_anomalies": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "azure_sentinel_samples": {
+   "docs_with_hit": 1,
+   "hashes": 1,
+   "rare_hashes": 1
+  }
+ },
+ "agents": {
+  "claudecode": {
+   "sessions": 9,
+   "kept_heldout_rule": 0,
+   "kept_strict": 0,
+   "max_rare_share": 0.029411764705882353,
+   "mean_any_share": 0.016050545192840847
+  },
+  "codex": {
+   "sessions": 9,
+   "kept_heldout_rule": 2,
+   "kept_strict": 0,
+   "max_rare_share": 0.7420013166556946,
+   "mean_any_share": 0.09657281126309206
+  },
+  "opencode": {
+   "sessions": 16,
+   "kept_heldout_rule": 0,
+   "kept_strict": 0,
+   "max_rare_share": 0.01786201999235265,
+   "mean_any_share": 0.013171312928193755
+  }
+ },
+ "all": {
+  "fingerprints": 1275943,
+  "any_share": 0.023374084892506954,
+  "rare_share": 0.023101345436277326,
+  "eval_share": 8.62107476587904e-06
+ },
+ "manifest_sha256": "1b96d1610584904fce39640f80cfff0b98bfe1fd2b7ccbb072c50c2e5e6ea16f",
+ "seconds": 298
+}

@@ -14,6 +14,12 @@ Versions (--version; the default v1 is the mix of the step 2 runs, unchanged):
       Full Qwen3 vocabulary roots (--tok-prefix qwen3): the round 7 sources exist only in tokens/qwen3_min_tokonly
   v4  (2026-12-11, v28q heal) v3's sources, shares reweighted toward the eval domains: agent 0.50, syslog 0.20, and the general
       domains 0.30 in v3's proportions (prose 0.109, code 0.082, structured 0.055, multilingual 0.055). v3 realised 30.9 / 14.0 / 55.1
+  v5  (2026-12-12, corpus ~2x; run at --tokens 11.8e9 = 2x v28q's 5.9e9) v4's shares and other domains; agent = the 40
+      catalog.SOURCES + the 25 promoted tokenizer-only agent sources heldout_eval.AGENT_TRAIN_V5 (tokens/qwen3_zip32, built by
+      reports/slurm_scripts/il02_data_v5.sbatch after the strict eval / held-out filter data/agent_logs/agent_train_xfilter.py).
+      Water-filling over 65 agent sources keeps each v4 source near its v4 cap (94M at 5.9e9 -> 108M at 11.8e9) while the new
+      sources add the rest: after data.Corpus's filters 5.81B agent tokens, 3.22B from v4's sources and 2.59B new. code_python is
+      used whole (331M of code's 965M; 50% in v4). qwen3 roots only: --tok-prefix p1 needs retok.py of the 25 new sources first
 """
 import argparse, glob, json, sys
 from pathlib import Path
@@ -29,8 +35,10 @@ AGENT_KIND = ("agent", "syslog")  # domains packed as agent rows; the others are
 VERSIONS = {"v1": {}, "v2": {"code": ["code_python", "code_permissive"]},  # domain -> sources, replacing prune_scan.DOMAINS
             "v3": {"code": ["code_python", "code_permissive"], "syslog": "SYSLOG_TRAIN_V3"}}
 VERSIONS["v4"] = VERSIONS["v3"]
+VERSIONS["v5"] = dict(VERSIONS["v4"], agent="AGENT_V5")  # AGENT_V5 = sorted(catalog.SOURCES) + heldout_eval.AGENT_TRAIN_V5
 VERSION_SHARES = {"v3": dict(SHARES, agent=0.31, syslog=0.14)}
 VERSION_SHARES["v4"] = dict({k: round(v * 0.30 / 0.55, 4) for k, v in VERSION_SHARES["v3"].items() if k not in AGENT_KIND}, agent=0.50, syslog=0.20)  # default shares of a version (else SHARES)
+VERSION_SHARES["v5"] = VERSION_SHARES["v4"]
 
 
 def main():
@@ -53,7 +61,8 @@ def main():
         root, srcs = DOMAINS[dom]
         srcs = VERSIONS[a.version].get(dom, srcs)
         root = D.TOK_ROOT.parent / (a.agent_root if dom == "agent" else root).replace("qwen3", a.tok_prefix, 1)
-        srcs = sorted(catalog.SOURCES) if srcs is None else getattr(H, srcs) if isinstance(srcs, str) else srcs  # SYSLOG_TRAIN(_V3)
+        srcs = (sorted(catalog.SOURCES) if srcs is None else sorted(catalog.SOURCES) + H.AGENT_TRAIN_V5 if srcs == "AGENT_V5"
+                else getattr(H, srcs) if isinstance(srcs, str) else srcs)  # SYSLOG_TRAIN(_V3)
         have = {}
         for s in srcs:
             n = 0
@@ -76,7 +85,7 @@ def main():
         general += [] if dom in AGENT_KIND else list(have)
         tokonly += list(have) if "tokonly" in str(root) else []
     print(f"SOURCES=\"{' '.join(sources)}\"; GENERAL=\"{' '.join(general)}\"; TOKONLY=\"{' '.join(tokonly)}\"; CAP_UNITS=1; CAPS='{json.dumps(caps)}'")
-    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V3}, file=sys.stderr) if a.version in ("v3", "v4") else None
+    print("# tokens per source:", {s: f"{n / 1e6:.1f}M" for s, n in caps.items() if s in H.SYSLOG_TRAIN_V3}, file=sys.stderr) if a.version in ("v3", "v4", "v5") else None
     print("# tokens per domain:", {k: f"{v / 1e6:.0f}M ({v / max(1, sum(got.values())):.0%})" for k, v in got.items()}, file=sys.stderr)
 
 

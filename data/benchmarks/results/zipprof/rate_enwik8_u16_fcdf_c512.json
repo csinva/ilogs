@@ -1,0 +1,362 @@
+{
+ "version": "ilogs-gpu-v19.7",
+ "set": "rate_enwik8",
+ "mb": 64.0,
+ "tag": "u16_fcdf_c512",
+ "segment": 8192,
+ "bytes": 68142634,
+ "ratio": 8.160322462784489,
+ "sha": "43c25ed19010c919",
+ "zip_s_run1": 44.8,
+ "zip_s_run2_prof": 52.5,
+ "zip_bounds_wall_s": 41.268,
+ "zip_bounds_wall_prof_s": 41.504,
+ "zip_gpu_s_stat": 41.47273135185242,
+ "prep_s": 2.07,
+ "range_encode_cpu_s": 0.595,
+ "events": 16032309,
+ "rows": 16036019,
+ "calls": 1024,
+ "zip_rows": 16384,
+ "ring_rows": 256,
+ "call_fill": 0.9558,
+ "rows_hist_1k": [
+  [
+   2048,
+   32
+  ],
+  [
+   16384,
+   992
+  ]
+ ],
+ "slots": 2449,
+ "P": 77218,
+ "im": 3072,
+ "layers": 14,
+ "ctx": [
+  57.0,
+  121.0,
+  57.0,
+  382.5,
+  57.0,
+  121.0,
+  57.0,
+  57.0,
+  57.0,
+  57.0,
+  638.5,
+  57.0,
+  121.0,
+  57.0
+ ],
+ "ops_per_row": 614.1,
+ "total_tops": 238.6,
+ "busy_union_s": 39.635,
+ "kernel_sum_s": 39.635,
+ "span_s": 41.297,
+ "gaps": {
+  "n": 775017,
+  "total_ms": 1661.4,
+  "over_100us_ms": 417.8,
+  "over_1ms_ms": 416.6,
+  "over_1ms": [
+   [
+    12.4,
+    70.11,
+    "Memcpy HtoD (Pageable -> Device)",
+    "Memcpy HtoD (Pageable -> Device)"
+   ],
+   [
+    95.0,
+    301.65,
+    "Memcpy HtoD (Pageable -> Device)",
+    "Memcpy HtoD (Pinned -> Device)"
+   ],
+   [
+    397.8,
+    9.07,
+    "Memcpy HtoD (Pinned -> Device)",
+    "Memcpy HtoD (Pinned -> Device)"
+   ],
+   [
+    408.1,
+    11.66,
+    "Memcpy HtoD (Pinned -> Device)",
+    "Memcpy HtoD (Pinned -> Device)"
+   ],
+   [
+    422.1,
+    1.75,
+    "Memcpy HtoD (Pinned -> Device)",
+    "Memcpy HtoD (Pinned -> Device)"
+   ],
+   [
+    424.0,
+    19.29,
+    "Memcpy HtoD (Pinned -> Device)",
+    "Memset (Device)"
+   ],
+   [
+    5615.9,
+    1.45,
+    "void at::native::unrolled_elementwise_ke",
+    "void at::native::unrolled_elementwise_ke"
+   ],
+   [
+    41140.1,
+    1.63,
+    "_igemm_down_b",
+    "_norm8s"
+   ]
+  ],
+  "median_us": 1.4
+ },
+ "table": [
+  {
+   "phase": "attention",
+   "ms": 7721.5,
+   "pct_wall": 18.6,
+   "launches": 14336,
+   "tops": 32.3
+  },
+  {
+   "phase": "gate/up GEMM + SiLU",
+   "ms": 7594.0,
+   "pct_wall": 18.3,
+   "launches": 14336,
+   "tops": 372.0
+  },
+  {
+   "phase": "head GEMM",
+   "ms": 6651.2,
+   "pct_wall": 16.03,
+   "launches": 31541,
+   "tops": 381.3
+  },
+  {
+   "phase": "qkv GEMM + q/k norm + RoPE + KV store (fused)",
+   "ms": 5173.7,
+   "pct_wall": 12.47,
+   "launches": 14336,
+   "tops": 364.0
+  },
+  {
+   "phase": "down GEMM",
+   "ms": 3794.8,
+   "pct_wall": 9.14,
+   "launches": 14336,
+   "tops": 372.2
+  },
+  {
+   "phase": "norm / quant (layers)",
+   "ms": 2569.9,
+   "pct_wall": 6.19,
+   "launches": 28672,
+   "tops": null
+  },
+  {
+   "phase": "CDF build / bounds (+ head norm)",
+   "ms": 2494.3,
+   "pct_wall": 6.01,
+   "launches": 63082,
+   "tops": null
+  },
+  {
+   "phase": "o GEMM",
+   "ms": 1614.4,
+   "pct_wall": 3.89,
+   "launches": 14336,
+   "tops": 583.3
+  },
+  {
+   "phase": "other torch elementwise",
+   "ms": 1405.1,
+   "pct_wall": 3.39,
+   "launches": 482340,
+   "tops": null
+  },
+  {
+   "phase": "torch gather / scatter (emb, idx, lo/hi)",
+   "ms": 457.2,
+   "pct_wall": 1.1,
+   "launches": 96671,
+   "tops": null
+  },
+  {
+   "phase": "D2H copy",
+   "ms": 129.5,
+   "pct_wall": 0.31,
+   "launches": 1026,
+   "tops": null
+  },
+  {
+   "phase": "H2D / D2D copy",
+   "ms": 29.7,
+   "pct_wall": 0.07,
+   "launches": 6,
+   "tops": null
+  },
+  {
+   "phase": "idle (launch / host gaps, syncs)",
+   "ms": 1868.9,
+   "pct_wall": 4.5
+  }
+ ],
+ "kernels": [
+  [
+   "_iattn",
+   7721.48,
+   14336
+  ],
+  [
+   "_igemm_gu_silu_b",
+   7593.95,
+   14336
+  ],
+  [
+   "_ihead8",
+   6651.19,
+   31541
+  ],
+  [
+   "_igemm_qkr",
+   5173.66,
+   14336
+  ],
+  [
+   "_igemm_down_b",
+   3794.76,
+   14336
+  ],
+  [
+   "_norm8s",
+   2569.94,
+   28672
+  ],
+  [
+   "_iblk16",
+   2289.7,
+   31541
+  ],
+  [
+   "_igemm_rq",
+   1614.43,
+   14336
+  ],
+  [
+   "void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native:",
+   426.22,
+   95647
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launc",
+   246.6,
+   64106
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_kernel_cuda<",
+   209.7,
+   97545
+  ],
+  [
+   "_norm8",
+   204.56,
+   31541
+  ],
+  [
+   "_bnd",
+   191.62,
+   31541
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctor_add<long>, std::",
+   179.15,
+   32565
+  ],
+  [
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<int, at::native::func_wrapper_",
+   152.07,
+   31541
+  ],
+  [
+   "Memcpy DtoH (Device -> Pageable)",
+   126.92,
+   2
+  ],
+  [
+   "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::func_wrapper",
+   92.83,
+   32565
+  ],
+  [
+   "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::Tenso",
+   89.72,
+   33590
+  ],
+  [
+   "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:",
+   74.13,
+   31541
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::BinaryFunctor<long, long, lo",
+   42.86,
+   31541
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnSelf_add<long>,",
+   42.28,
+   31541
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::AUnaryFunctor<long, long, lo",
+   41.61,
+   31541
+  ],
+  [
+   "void at::native::vectorized_elementwise_kernel<2, at::native::CUDAFunctorOnOther_add<long>",
+   40.71,
+   31541
+  ],
+  [
+   "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, ",
+   31.03,
+   1024
+  ],
+  [
+   "Memcpy HtoD (Pageable -> Device)",
+   24.85,
+   2
+  ],
+  [
+   "Memcpy HtoD (Pinned -> Device)",
+   4.87,
+   4
+  ],
+  [
+   "Memcpy DtoH (Device -> Pinned)",
+   2.6,
+   1024
+  ],
+  [
+   "void at::native::unrolled_elementwise_kernel<at::native::converting_copy_kernel_cuda<int, ",
+   1.79,
+   1174
+  ],
+  [
+   "Memset (Device)",
+   0.01,
+   8
+  ]
+ ],
+ "env": {
+  "GB_SEGMENT": "8192",
+  "GB_VERSION": "ilogs-gpu-v19.7",
+  "ILOGS_ZIP_HCHUNK": "512",
+  "ILOGS_ZIP_FCDF": "1"
+ },
+ "job": "2678863",
+ "node": "voyage-gpu-13",
+ "note": "as u16_fcdf_c2048 at 512-row chunks (variant removed)"
+}

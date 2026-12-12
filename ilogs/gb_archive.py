@@ -205,7 +205,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     return {n: v for n, v in d.items() if np.any(np.asarray(v))}, info
 
 
-def _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask, vpack, vmask_min_tokens, vmask_max_frac, st, t):
+def _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask, vpack, vmask_min_tokens, vmask_max_frac, st, t, vfull_max_tokens=0):
     """The CPU part of zip between the copy parse and coding (no CUDA, so it may run in a forked worker): splice markers, pair
     packing, residual events per input, copy list and vocabulary record. The vocabulary size is the one P.set_engine will set."""
     mk = markers(keep, offs) if marker is not None else None
@@ -230,6 +230,16 @@ def _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask,
     if vmask and hasattr(coder.eng, "head_logits") and (len(G) >= vmin or pr is not None):  # pairs: always (the head must cover the pair ids)
         present = np.zeros(P.BASE + len(pr) if pr is not None else coder.eng.V, dtype=bool)  # = coder.eng.V after P.set_engine
         present[G[keep] if pr is None else Ev] = True
+    if present is not None and VSUPER:  # [small-archive probe, zip side only] code over a superset: every id below K (decoders unchanged)
+        present[:min(VSUPER, VSUPER_CAP)] = True
+        if VSUPER_PAIRS and pr is not None:  # and every pair of the dictionary
+            present[P.BASE:] = True
+    elif present is not None and vfull_max_tokens and len(G) < vfull_max_tokens:  # small archives: the full vocabulary as head
+        # columns (every regular token and every pair) instead of the ids that occur: the record shrinks to the few special ids
+        # (3-10 KB less at 1 MB), which pays more than the bits the model then spends on absent ids (small-archive probe 2026-12-12)
+        present[:VSUPER_CAP] = True
+        if pr is not None:
+            present[P.BASE:] = True
     pack = bool(vpack) and present is not None and hasattr(coder.eng, "set_pack")  # v17.5: packed vocabulary (speed); no share cap
     # (the splice marker, id V, is never coded: both sides place it from the copy list, so it needs no packed index)
     if present is not None and not pack and present.sum() > vfrac * len(present):
@@ -240,6 +250,10 @@ def _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask,
     return dict(mk=mk, pr=pr, prule=prule, prec=prec, ecuts=ecuts, res=res, cb=cb, present=present, pack=pack, mb=mb, vfl=vfl)
 
 
+COMPACT_CHECK = os.environ.get("ILOGS_COMPACT_CHECK", "1") == "1"  # zip: re-read a compact archive's header before returning it
+VSUPER = int(os.environ.get("ILOGS_VSUPER", "0"))  # [small-archive probe] head columns: every id below this (0 = only the ids that occur)
+VSUPER_PAIRS = os.environ.get("ILOGS_VSUPER_PAIRS", "0") == "1"
+VSUPER_CAP = 151643  # Qwen3's regular tokens (special tokens and the splice marker stay out unless they occur)
 ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # zip: residual events stay numpy arrays into the coder (engine_coder.ZIP_NP)
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "1") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
 TOK_PROC = int(os.environ.get("ILOGS_TOK_PROC", "16"))  # zip: tokenize pieces in this many forked workers (same ids; 0 = one encode_batch)
@@ -254,9 +268,59 @@ if os.environ.get("ILOGS_FIELDS_SCAN", "nb") == "nb":  # [prep speed] load the n
     _fs.warm()
 
 
-def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
+TIER_VERSION = 6  # a compact archive (gb_compact, version byte 5) zipped at another segment length: varint segment after the flags
+
+
+def _tier_pick(texts, size_tiers):
+    """the overrides of the first tier (max input bytes, dict) that holds the archive's input bytes, else None"""
+    nb = sum(len(t.encode("utf-8", "surrogateescape")) if isinstance(t, str) else len(t) for t in texts)
+    for mx, ov in sorted(size_tiers, key=lambda x: x[0]):
+        if nb <= mx:
+            return dict(ov)
+    return None
+
+
+_POS = ("m_far", "m_near", "select_thr", "vmask", "keep_len", "marker")  # _compress_archive's positional options, in order
+
+
+def compress_archive(coder, texts, *args, size_tiers=None, **kw):
+    """size_tiers (archive option, small inputs; None = off): [(max input bytes, overrides), ..] sorted by size; the first tier
+    that holds the inputs' total bytes replaces compress_archive options (pairs, fields, vfull_max_tokens, m_far, ...) and may set
+    "segment" (coder segment length, at most the coder's own: the KV cache is sized for it). Archives above every tier are
+    exactly as without size_tiers. Options the format already records (pairs, fields, vocabulary flags) need nothing more;
+    another segment needs the compact layout and is written as archive version 6 = version 5 with varint segment after the
+    flags byte, which decompress_archive reads (only the derived per-segment cuts and the zip-side dedup parse use it)."""
+    if len(args) > len(_POS):
+        raise TypeError("compress_archive: too many positional arguments")
+    kw.update(zip(_POS, args))
+    ov = _tier_pick(texts, size_tiers) if size_tiers and kw.get("prepped") is None and not kw.get("prep_only") else None
+    if not ov:
+        return _compress_archive(coder, texts, **kw)
+    seg = int(ov.pop("segment", coder.segment))
+    ov.pop("decode", None)  # decoder-side settings of the tier (not part of the bytes)
+    kw.update(ov)
+    if seg == coder.segment:
+        return _compress_archive(coder, texts, **kw)
+    if seg > coder.segment or seg < 16:
+        raise ValueError(f"tier segment {seg} outside 16 .. {coder.segment}")
+    kw["compact_max_bytes"] = 0
+    from . import gb_compact
+    saved = coder.segment
+    coder.segment = seg
+    try:
+        b = _compress_archive(coder, texts, **dict(kw, fmt=1))
+    finally:
+        coder.segment = saved
+    if b[4] != gb_compact.VERSION:
+        raise ValueError("tier segment needs the compact layout (no gains / scales)")
+    out = b[:4] + bytes([TIER_VERSION]) + b[5:14] + _varint(seg) + b[14:]
+    coder.archive_stats["tier_segment"] = seg
+    return out
+
+
+def _compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
-                     scales=None, prep_only=False, prepped=None):
+                     scales=None, prep_only=False, prepped=None, fmt=0, vfull_max_tokens=0, compact_max_bytes=0):
     """prep_only / prepped (ilogs/gb_multi.py pipelining; plain archives only: no gains, scales, select_thr or copy hints):
     prep_only returns the CPU state up to the GPU (a dict, picklable); prepped=that dict codes it, giving the same bytes.
     scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
@@ -266,7 +330,14 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     pairs (ilogs/pairs.py; header flag 64): token-pair packing of the residual, dict(dict="archive" | "model" | path of a
     shared pairs.npy, n=4096, seg="tokens" | "events", rule="file" | "a" | "mean"); needs the packed vocabulary (vpack).
     fields (ilogs/gb_fields.py; header flag 128): kinds of typed fields ("ts", "hex") moved from the hoisted texts into side
-    streams before tokenization."""
+    streams before tokenization.
+    fmt (archive version byte 5, ilogs/gb_compact.py): 1 = the compact layout (one LZMA2 block for the side streams, derived
+    segment counts; same decode, fewer bytes); archives it does not cover (gains, scales) stay version 2.
+    compact_max_bytes (size gate, 0 = none): archives of at least this many bytes (texts after hoist and fields) stay version 2,
+    byte-identical to fmt=0: there re-coding the side streams costs more zip time than the bytes it saves (+0.16% ratio for
+    +0.4-0.6 s at 64 MB; small-archive probe, gate 32 MiB checked on pl64 / e864, job 2678856).
+    vfull_max_tokens (zip side only; decoders unchanged): chunks of fewer tokens code over the full vocabulary (every regular id
+    and every pair) instead of the packed set of ids that occur."""
     fside = [b""]
     st = {}
     t = time.time()
@@ -388,7 +459,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         for i, j, L in copies.tolist():
             keep[i:i + L] = False
     if prepped is None:
-        R = _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask, vpack, vmask_min_tokens, vmask_max_frac, st, t)
+        R = _residual_events(coder, G, offs, counts, keep, copies, marker, pairs, vmask, vpack, vmask_min_tokens, vmask_max_frac, st, t, vfull_max_tokens)
         if prep_only:  # gb_multi's pipelined zip: everything up to the GPU, from a forked worker (no CUDA; G and keep stay here)
             return dict(n_texts=len(texts), in_bytes=[len(x.encode("utf-8", "surrogateescape")) if isinstance(x, str) else len(x) for x in texts],
                         flags=flags, counts=counts, offs=offs, copies=copies, residual=int(keep.sum()), fside=fside[0], st=st, **R)
@@ -439,11 +510,24 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     st.update(tokens=int(offs[-1]), residual=int(keep.sum()) if keep is not None else R["residual"], copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
               present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb), vpack=pack,
               markers=int(sum(map(len, mk))) if mk is not None else None)
+    if fmt == 1 and gd is None and sd is None and not (compact_max_bytes and sum(st["in_bytes"]) >= compact_max_bytes):  # compact layout (gb_compact): a transcoding of the version-2 bytes
+        from . import gb_compact
+        tc = time.time()
+        v2 = bytes(out)
+        out = gb_compact.to_compact(coder, v2)
+        if COMPACT_CHECK and len(v2) <= 8 << 20:  # the decoder's parse gives the same counts, copies and coder containers
+            Rc = gb_compact.read(coder, out)
+            H2 = gb_compact._parse_v2(v2)
+            if Rc["counts"] != H2["counts"] or [b[12:] for b in Rc["bodies"]] != H2["bodies"] or not np.array_equal(Rc["copies"], copies.reshape(-1, 3)):
+                raise RuntimeError("compact archive check failed")
+        st.update(compact_s=round(time.time() - tc, 3), v2_bytes=len(v2), compact_bytes=len(out))
     coder.archive_stats = st
     return bytes(out)
 
 
-def decompress_archive(coder, blob):
+def _read_v2(coder, blob):
+    """a version 2-4 header: (fl, marker, gains, scales, pairs, rule, marker pair counts, fields side, m_far, m_near, counts,
+    coder containers, copies, LZ vocabulary record)"""
     if blob[:4] != AMAGIC or blob[4] not in (VERSION, VERSION + 1, VERSION + 2) or blob[5:13] != coder.fp:
         raise ValueError("not a GB archive of this coder")
     pos = 13
@@ -451,8 +535,7 @@ def decompress_archive(coder, blob):
     fl = blob[pos]; pos += 1
     if fl & ~255:
         raise ValueError(f"unknown GB archive flags {fl}")
-    if fl & 8 and not fl & 1:
-        raise ValueError("packed vocabulary without a bitmap")
+    mblob, prule, mkp = None, None, None
     if fl & 1:
         L, pos = _read_varint(blob, pos)
         mblob = bytes(blob[pos:pos + L])  # decoded below, once the pair record has set the vocabulary size
@@ -494,6 +577,46 @@ def decompress_archive(coder, blob):
         counts.append(c); bodies.append(MAGIC + coder.fp + bytes(blob[pos:pos + L])); pos += L
     if pos != len(blob):
         raise ValueError("trailing data in GB archive")
+    return fl, marker, gd, sd, pr, prule, mkp, fside, m_far, m_near, counts, bodies, copies, mblob
+
+
+def decompress_archive(coder, blob):
+    if blob[:4] == AMAGIC and len(blob) > 14 and blob[4] == TIER_VERSION:  # size tier: the compact archive at its own segment length
+        seg, p = _read_varint(blob, 14)
+        if seg > coder.segment or seg < 16:
+            raise ValueError(f"archive segment {seg} outside 16 .. {coder.segment}")
+        from . import gb_compact
+        saved = coder.segment
+        coder.segment = seg
+        try:
+            return _decompress_archive(coder, blob[:4] + bytes([gb_compact.VERSION]) + blob[5:14] + blob[p:])
+        finally:
+            coder.segment = saved
+    return _decompress_archive(coder, blob)
+
+
+def _decompress_archive(coder, blob):
+    from . import gb_compact
+    if blob[:4] == AMAGIC and len(blob) > 13 and blob[4] == gb_compact.VERSION:  # compact layout (ilogs/gb_compact.py)
+        C = gb_compact.read(coder, blob)
+        fl, marker, gd, sd, pr, fside = C["fl"], C["marker"], None, None, C["pr"], C["fside"]
+        if pr is not None:
+            prule, mkp = C["prule"], C["mkp"]
+        m_far, m_near, counts, bodies, copies = C["m_far"], C["m_near"], C["counts"], C["bodies"], C["copies"]
+        n = len(counts)
+        mblob = None
+        vraw = C["vraw"]
+        if pr is not None:
+            from . import pairs as P
+    else:
+        fl, marker, gd, sd, pr, prule, mkp, fside, m_far, m_near, counts, bodies, copies, mblob = _read_v2(coder, blob)
+        n = len(counts)
+        vraw = None
+        if pr is not None:
+            from . import pairs as P
+    if fl & 8 and not fl & 1:
+        raise ValueError("packed vocabulary without a bitmap")
+    present = None
     total = sum(counts)
     dedup_mod.check_copies(copies, total)
     offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
@@ -503,7 +626,7 @@ def decompress_archive(coder, blob):
         if mk is not None:
             mk = P.unzip_mk(mk, mkp)
     if fl & 1:
-        present = _vocab_dec(mblob, fl, coder.eng.V)
+        present = _vocab_dec(mblob, fl, coder.eng.V) if vraw is None else gb_compact.vocab_from_raw(vraw, fl, coder.eng.V)
     sm = None
     if unzip_stream.ON and fast_detok.get(coder.tok) is not None and hasattr(coder, "_decode_spec") and coder.spec:
         try:

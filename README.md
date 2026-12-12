@@ -36,29 +36,37 @@ on likely tokens, so the more predictable the logs, the smaller the file. Result
 
 ## Quickstart
 
-Install with `uv pip install -e .` (the C range coder builds with it) and run the tests with `python -m pytest`.
+Needs Linux, Python 3.11+ and an NVIDIA GPU with about 12 GB free (an H100 runs the benchmarks).
 
-```python
-import ilogs, transformers
-lm = transformers.AutoModelForCausalLM.from_pretrained("HuggingFaceTB/SmolLM2-135M").eval()
-tok = transformers.AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM2-135M")
-coder = ilogs.ArithmeticCoder(lm, tok, parallel_zip=True)
-data = coder.compress(open("agent.log").read())
-assert coder.decompress(data) == open("agent.log").read()
+```bash
+pip install .                 # from a clone; builds three small C extensions
+ilogs large_text.txt          # writes large_text.txt.ilog and keeps large_text.txt
+ilogs -d large_text.txt.ilog  # restores large_text.txt byte for byte
+ilogs -l large_text.txt.ilog  # coder, sizes and ratio
+cat large_text.txt | ilogs > large_text.txt.ilog
 ```
 
-- `compress()` returns self-describing bytes: token count, padding, window and flags travel with the data.
-- Inputs of any length: the context is rebuilt deterministically when it fills (`window`, `keep`).
-- `parallel_zip=True`: zip scores each context window in one forward; unzip decodes token by token.
-- Decoding needs the same model, software and hardware type as encoding, since it must reproduce the encoder's probabilities
-  bit for bit.
+```python
+import ilogs
+blob = ilogs.compress(open("large_text.txt", "rb").read())
+assert ilogs.decompress(blob) == open("large_text.txt", "rb").read()
+ilogs.compress_file("large_text.txt")        # large_text.txt.ilog; any size, streamed in 1 GB frames
+ilogs.decompress_file("large_text.txt.ilog")
+```
 
-**GPU.** `ilogs.vllm_coder.VllmCoder(model_dir).compress_many(texts)` (needs vLLM with `VLLM_BATCH_INVARIANT=1`) scores each
-segment in one prefill and unzips at normal decoding speed ([report 01, Sec. 3](https://csinva.io/ilogs/reports/01_runs.html#sec-3)).
+- **Lossless and checked.** Every frame stores its length and CRC32, and decompress verifies both. Bytes that are not UTF-8 are
+  patched around; binary input and tiny inputs fall back to xz when it is smaller.
+- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v19.9`, `ilogs/versions.py`), and
+  decompress loads that coder.
+- **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
+  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v19.9 DIR` writes one, and archives
+  are byte-identical with either. The weights are not published yet.
+- **Speed.** About 9 min to zip and 13 min to unzip per GB on one H100, after a few seconds of model load
+  ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).
 
-**Other options**, all ablations in [report 01, Sec. 1](https://csinva.io/ilogs/reports/01_runs.html#sec-1): `induction_lookup=K` (guess the next
-tokens from earlier repeats), `chunk=C` (fixed-shape parallel zip), `sink=S` and `shift=True` (attention sinks, KV cache shift),
-`match=True` (token match model), and `streams=N` in `compress_tokens` (faster but larger, since each stream starts cold).
+**Research code** (`pip install -e ".[dev,reports]"`): the CPU coder `ilogs.codec.ArithmeticCoder`, the vLLM coder
+`ilogs.vllm_coder.VllmCoder`, finetuning (`ilogs/finetune/`) and the report generators stay in the repo but are left out of
+the wheel. Run the tests with `python -m pytest`.
 
 ## Research side projects
 
@@ -77,8 +85,8 @@ tokens from earlier repeats), `chunk=C` (fixed-shape parallel zip), `sink=S` and
 
 | path | what |
 |---|---|
-| `ilogs/` | the package: coder (`codec.py`, `prefill.py`, `induction_lookup.py`, `vllm_coder.py`, `native/` C range coder) |
-| `tests/` | pytest suite, plus `roundtrip_cli.py` (`python tests/roundtrip_cli.py "text" --model gpt2`) |
+| `ilogs/` | the package: public API (`api.py`, `cli.py`), coder versions (`versions.py`), GPU engine (`engine_coder.py`, `engine_intv3.py`), archive (`gb_archive.py`), C extensions (`native/`); research coders and finetuning alongside |
+| `tests/` | pytest suite (`test_api.py` covers the public API without a GPU) |
 | `data/` | benchmark inputs (`sample_texts/`) and benchmark scripts with their results (`benchmarks/`; run from the repo root) |
 | `reports/` | HTML reports and their index ([rendered](https://csinva.io/ilogs/reports/index.html)); `slurm_scripts/` holds the slurm jobs |
 | `research/` | side projects, each with its code, `results/`, `scripts/` and numbered `reports/` |

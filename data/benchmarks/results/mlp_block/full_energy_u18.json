@@ -1,0 +1,70 @@
+{
+ "arm": "energy_u18",
+ "model": "/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+ "blocks": [
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18,
+  18
+ ],
+ "criterion": "energy",
+ "kv_grids": "seed_code.fixed_kv_grids (int file steps)",
+ "qat": "checkpoint ilogs_qat (static x1/x2/a steps, d=b128)",
+ "res": {
+  "4096": {
+   "enwik8": {
+    "bits": 39529577.5079981,
+    "bytes": 34593884,
+    "segments": 2012
+   },
+   "pairlogs": {
+    "bits": 21087792.439421553,
+    "bytes": 33684747,
+    "segments": 1666
+   },
+   "agent": {
+    "bits": 3527832.3248814726,
+    "bytes": 6582136,
+    "segments": 268
+   },
+   "syslog": {
+    "bits": 2738756.955426884,
+    "bytes": 5449561,
+    "segments": 311
+   }
+  },
+  "8192": {
+   "enwik8": {
+    "bits": 39322794.14693344,
+    "bytes": 34593884,
+    "segments": 1006
+   },
+   "pairlogs": {
+    "bits": 20767885.33009506,
+    "bytes": 33684747,
+    "segments": 833
+   },
+   "agent": {
+    "bits": 3471292.275626377,
+    "bytes": 6582136,
+    "segments": 134
+   },
+   "syslog": {
+    "bits": 2647259.6872371202,
+    "bytes": 5449561,
+    "segments": 156
+   }
+  }
+ },
+ "seconds": 358
+}

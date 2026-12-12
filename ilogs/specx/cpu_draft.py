@@ -254,8 +254,8 @@ class CpuDrafter:
         a["n"][streams] = n_new
         a["ctl"][0] += 1
 
-    def pull(self):
-        """Rows (flat o * T + slot) rewritten since the last pull (a row may repeat)."""
+    def pull(self, uniq=True):
+        """Rows (flat o * T + slot) rewritten since the last pull (uniq=False: a row may repeat; engine_coder ILOGS_CPU_FAST=2)."""
         a = self.a
         out = []
         for w in range(self.W):
@@ -267,7 +267,9 @@ class CpuDrafter:
                 r = np.arange(k0, c) % self.DR
                 out.append(a["dirty"][w, r].copy())
             self.taken[w] = c
-        return np.unique(np.concatenate(out)) if out else np.zeros(0, np.int64)
+        if not out:
+            return np.zeros(0, np.int64)
+        return np.unique(np.concatenate(out)) if uniq else np.concatenate(out)
 
     def stats(self):
         p = self.a["pub"]

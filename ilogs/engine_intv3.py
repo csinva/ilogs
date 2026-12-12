@@ -60,11 +60,24 @@ from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 # d_ecap <= 23 and <= 32 blocks) and a per-column requant; same integers. Microbench 2678550: down kernel -14% at 3,008 rows,
 # no gain at 16,384 rows.
 DOWN_F64 = _os.environ.get("ILOGS_DOWN_F64", "0") == "1"
+# ILOGS_DOWN_I32=1 (off): _igemm_down_b I32: per tile, if every row r passes S_r = sum_j BJ[tile, j] << (e_rj - m_r) < 2^31
+# (m_r = min_j e_rj; BJ[tile, j] = 127 max over the tile's 64 columns n of sum_k |W[n, 128 j + k]| >= |A_j . W_j| for int8 A in
+# [-127, 127]), the block sum runs in int32 as acc32 = sum_j (A_j . W_j) << (e_rj - m_r): every partial sum is bounded by S_r, every
+# term is a multiple of 2^0 after the shift, so acc64 = acc32 << m_r exactly; other tiles keep the int64 sum. Same integers.
+DOWN_I32 = int(_os.environ.get("ILOGS_DOWN_I32", "0"))
 # ILOGS_NORM32=1 (off): _norm8s N32, the static norm sites in int32 where the values provably fit (needs p["n32"]); same integers
 NORM32 = _os.environ.get("ILOGS_NORM32", "1") == "1"  # default on since v19.6 (same integers)
+ZIP_HSPLIT = int(_os.environ.get("ILOGS_IATT_ZIP_HSPLIT", "1"))  # zip, head_windows layers: one attention launch per window (same integers)
 QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
+# Timing-only probes (Fable review 2026-12-12; data/benchmarks/fable_probes.py), default off:
+# ILOGS_PROBE_STATIC_D=1: d_block layers take the static-d path (_igemm_gu_silu + plain down GEMM at rowscale 1 / 0) with a fake
+#   shift sd = static_log2["d"] + FACT of the int file: WRONG integers (zip and unzip agree, so archives still round-trip).
+#   ILOGS_PROBE_STATIC_D=2: the tuned d_block gu kernel with a constant shift instead (fair static-d gu) + the same plain down GEMM.
+# ILOGS_IZ_HW_STAGES (default 2, same integers): num_stages of the head_windows zip launches that take _iattn (ZIP_HSPLIT path).
+PROBE_SD = int(_os.environ.get("ILOGS_PROBE_STATIC_D", "0"))  # 2: keep _igemm_gu_silu_b (EPI 3) with a fixed shift 8 (no row max, no DE), plain down GEMM
+ZHW_STAGES = int(_os.environ.get("ILOGS_IZ_HW_STAGES", "2"))
 
 @triton.jit
 def _rq(u, s):
@@ -454,7 +467,7 @@ def _igemm_qkr(A, W, MQ, SH, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, M, K, 
 
 @triton.jit
 def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, sw_n, NB, BM: tl.constexpr, BK: tl.constexpr,
-                     DB: tl.constexpr, EPI: tl.constexpr = 0):
+                     DB: tl.constexpr, EPI: tl.constexpr = 0, SDP: tl.constexpr = 0):
     """d_block (meta d_block = DB = 128): the gu GEMM for one block of DB MLP channels (g and u), _silureq3's h in the
     epilogue, then IntV3.down_block's int8 step: hh = clamp(h, +-127 << ECAP), e = max(bitlen(row's block absmax) - 7, 0),
     D8 = clamp(rq(hh, e), -127, 127); writes D8 int8 [M, NI] and DE int8 [M, NB] (column pn)."""
@@ -472,7 +485,7 @@ def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, s
         ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
         au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
     if EPI == 3:
-        _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 0)
+        _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 0, SDP)
         return
     if EPI == 4:
         _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 1)
@@ -588,7 +601,7 @@ def _rq32(acc, m, sh):
 
 
 @triton.jit
-def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.constexpr):
+def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.constexpr, SDP: tl.constexpr = 0):
     """_gu_epi2 with the two requants in int32 (_rq32; ILOGS_GU_EPI3, IntV3Fast p["epi3"]) and, F64, hh = (t u + 2^11) >> 12
     clamped to +-lim through float64: t u is exact below 2^53, and a product at or above 2^53 rounds to a float64 whose
     quotient by 2^12 is still above lim = 127 << ECAP < 2^31 (ECAP <= 23), so the clamp gives +-lim as the int64 does;
@@ -621,6 +634,10 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
         h = tl.minimum(tl.maximum(hh, -lim), lim).to(tl.int32)
     h = tl.where(rn[None, :] < NI, h, 0)
     hm = tl.max(tl.abs(h), 1)  # < 2^31 (|h| <= 127 << ECAP): max(bitlen - 7, 0) = the number of k in 7 .. 30 with hm >= 2^k
+    if SDP:  # ILOGS_PROBE_STATIC_D=2 (timing probe): a fixed shift, no row max, no exponents
+        d = tl.minimum(tl.maximum((h + 128) >> 8, -127), 127).to(tl.int8)
+        tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+        return
     e = tl.zeros(hm.shape, tl.int32)
     for k in tl.static_range(7, 31):
         e += (hm >= (1 << k)).to(tl.int32)
@@ -632,7 +649,7 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
 
 @triton.jit
 def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr, BN: tl.constexpr, DB: tl.constexpr,
-                  F64: tl.constexpr = 0):
+                  F64: tl.constexpr = 0, I32: tl.constexpr = 0, BJ=0, NBP: tl.constexpr = 32, PAIR: tl.constexpr = 0):
     """d_block: Y = requant(acc64 * m, sh), acc64 = sum over K-blocks j of (A_j . W_j) << DE[row, j] (int32 dot per block of
     DB, int64 sum; rowscale 1 / 0), the int32 store cast of _igemm_rq.
     F64 (ILOGS_DOWN_F64): 1 the block sum in float64, acc += float(A_j . W_j) * 2^e: every term (|dot| < 2^21, e <= ECAP <= 23)
@@ -664,14 +681,57 @@ def _igemm_down_b(A, DE, W, MQ, SH, Y, M, N, K, NB, sa_m, sw_n, BM: tl.constexpr
         y = _rq_c(acci, mq[None, :], sh[None, :])
         tl.store(Y + rm[:, None] * N + rn[None, :], y.to(Y.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
         return
-    acc = tl.zeros([BM, BN], tl.int64)
-    for j in range(0, NB):
-        kk = j * DB + rk
-        a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
-        w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
-        aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
-        e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
-        acc += aj.to(tl.int64) << e[:, None]
+    if I32:  # ILOGS_DOWN_I32: int32 block sum on tiles whose rows all pass the bound (see DOWN_I32)
+        jj = tl.arange(0, NBP)
+        vj = (rm[:, None] < M) & (jj[None, :] < NB)
+        et = tl.load(DE + rm[:, None] * NB + jj[None, :], mask=vj, other=0).to(tl.int32)
+        mr = tl.min(tl.where(vj, et, 64), 1)
+        mr = tl.where(rm < M, mr, 0)
+        bj = tl.load(BJ + pn * NB + jj, mask=jj < NB, other=0).to(tl.int64)
+        sr = tl.sum(tl.where(vj, bj[None, :] << (et - mr[:, None]).to(tl.int64), 0), 1)
+        slow = tl.max((sr >= 2147483648).to(tl.int32), 0)
+        if slow == 0:
+            acc32 = tl.zeros([BM, BN], tl.int32)
+            for j in range(0, NB):
+                kk = j * DB + rk
+                a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+                w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+                aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+                e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int32)
+                acc32 += aj << (e - mr)[:, None]
+            acc = acc32.to(tl.int64) << mr.to(tl.int64)[:, None]
+        else:
+            acc = tl.zeros([BM, BN], tl.int64)
+            for j in range(0, NB):
+                kk = j * DB + rk
+                a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+                w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+                aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+                e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+                acc += aj.to(tl.int64) << e[:, None]
+    elif PAIR:  # ILOGS_DOWN_PAIR (probe): two blocks per iteration, both dots issued before either shift-add (NB even)
+        acc = tl.zeros([BM, BN], tl.int64)
+        for j2 in range(0, NB // 2):
+            j = 2 * j2
+            kk = j * DB + rk
+            a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+            w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+            a2 = tl.load(A + rm[:, None] * sa_m + (kk + DB)[None, :], mask=(rm[:, None] < M) & ((kk + DB)[None, :] < K), other=0)
+            w2 = tl.load(W + rn[:, None] * sw_n + (kk + DB)[None, :], mask=(rn[:, None] < N) & ((kk + DB)[None, :] < K), other=0)
+            aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+            aj2 = tl.dot(a2, tl.trans(w2), out_dtype=tl.int32)
+            e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+            e2 = tl.load(DE + rm * NB + j + 1, mask=rm < M, other=0).to(tl.int64)
+            acc += (aj.to(tl.int64) << e[:, None]) + (aj2.to(tl.int64) << e2[:, None])
+    else:
+        acc = tl.zeros([BM, BN], tl.int64)
+        for j in range(0, NB):
+            kk = j * DB + rk
+            a = tl.load(A + rm[:, None] * sa_m + kk[None, :], mask=(rm[:, None] < M) & (kk[None, :] < K), other=0)
+            w = tl.load(W + rn[:, None] * sw_n + kk[None, :], mask=(rn[:, None] < N) & (kk[None, :] < K), other=0)
+            aj = tl.dot(a, tl.trans(w), out_dtype=tl.int32)
+            e = tl.load(DE + rm * NB + j, mask=rm < M, other=0).to(tl.int64)
+            acc += aj.to(tl.int64) << e[:, None]
     mq = tl.load(MQ + rn, mask=rn < N, other=0).to(tl.int64)
     sh = tl.load(SH + rn, mask=rn < N, other=0).to(tl.int64)
     p = acc * mq[None, :]
@@ -840,6 +900,16 @@ class IntV3Fast(IntV3):
         self._ones01(1)
         self.dblock = int((getattr(self, "meta", None) or {}).get("d_block") or 0)
         self.decap = int((getattr(self, "meta", None) or {}).get("d_ecap") or 20)
+        if PROBE_SD and self.dblock:  # fake static d shifts (timing probe)
+            sl = ((getattr(self, "meta", None) or {}).get("static_log2") or {}).get("d") or [0] * len(self.layers)
+            for p_, e_ in zip(self.layers, sl):
+                p_["sd_probe"] = torch.tensor([int(e_) + 12], dtype=torch.int64, device="cuda")
+        if self.dblock and DOWN_I32:  # _igemm_down_b I32 bounds per (64-column tile, block)
+            for p_ in self.layers:
+                wd_ = p_["down8"][0]
+                nI_, N_ = wd_.shape[1], wd_.shape[0]
+                l1 = wd_.to(torch.int64).abs().view(N_, nI_ // 128, 128).sum(-1)  # [N, NB]
+                p_["bj"] = (127 * l1.view(N_ // 64, 64, -1).amax(1)).contiguous()  # [N / 64, NB] int64
         if self.dblock:
             assert self.dblock == 128 and all(int(q["gu8"][0].shape[0]) // 2 % 128 == 0 for q in self.layers), "d_block 128 needs MLP widths in 128s"
             self._dexp(1)
@@ -971,13 +1041,14 @@ class IntV3Fast(IntV3):
             if hg is not None:  # head_windows, mixed: zip one launch (window per head), unzip one launch per window
                 assert km is None and self.q8
                 kw = dict(nsink=ns, ring=self.ring[i], poly=POLY, recomp=rec, qe=qe, scratch=scr, bskip=rec and BSKIP, oreq=orq)
-                if rec:
+                if rec and not ZIP_HSPLIT:
                     o = iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=W, hw=self.hwt[i], **kw,
                               **(dict(warps=ZWARPS, stages=2) if ZWARPS else {}))
-                else:
+                else:  # ILOGS_IATT_ZIP_HSPLIT (zip): one launch per window too, so short heads can take the one-pass kernel (LOC_ZIP_QS)
                     o = orq[0] if orq is not None else torch.zeros(M, H * HD, dtype=torch.int32, device=dev)
                     for w_, heads in hg:
-                        iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=w_, heads=heads, out=o, **kw)
+                        iattn(q8, ql, kc, vc, tiles, self.tab, p["SH"], OSH, H // hk, qt, W=w_, heads=heads, out=o, **kw,
+                              **(dict(warps=ZWARPS, stages=ZHW_STAGES) if rec and ZWARPS else {}))
             elif SPLIT and (W == 0 or (SPLITW and W >= SPLITW)) and qt < 16 and tiles.shape[1] <= SPLIT_T and kc.shape[1] >= 8192:
                 orq = None
                 o = iattn_split(q8, ql, kc, vc, tiles, p["SH"], OSH, H // hk, qt, POLY, W=W, nsink=ns, ring=self.ring[i], CH=32, qe=qe, km=km, ke=ke,
@@ -994,7 +1065,7 @@ class IntV3Fast(IntV3):
                               N32=int(NORM32 and p["n32"][1]))
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
-            if getattr(self, "dblock", 0):  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
+            if getattr(self, "dblock", 0) and PROBE_SD != 1:  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
                 DB = self.dblock
@@ -1011,25 +1082,31 @@ class IntV3Fast(IntV3):
                     epi = 3 if GU_EPI3 == 1 else 4
                 _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sigp if epi >= 2 else self.sig32, d8, de, M, nI, 1024,
                                                            self.decap, x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8,
-                                                           num_stages=3, EPI=epi)
+                                                           num_stages=3, EPI=epi, SDP=int(PROBE_SD == 2))
                 wd, md, shd = p["down8"]
+                if PROBE_SD == 2:
+                    assert epi == 3, epi
+                    o1, o0 = self._ones01(M)
+                    y = self._gemm(p, "down", d8, o1, o0, static=True)
+                    continue
                 N = wd.shape[0]
                 y = self._dbuf(M, N)
                 BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
                 _igemm_down_b[(triton.cdiv(M, BMd), triton.cdiv(N, BNd))](d8, de, wd, md, shd, y, M, N, nI, NB, d8.stride(0), wd.stride(0),
                                                                            BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd,
-                                                                           F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32))
+                                                                           F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32),
+                                                                           **(dict(I32=1, BJ=p["bj"], NBP=triton.next_power_of_2(NB)) if DOWN_I32 and BNd == 64 and NB <= 32 else {}))
                 continue
-            if GUFUSE and sd:
+            if (GUFUSE and sd) or (PROBE_SD == 1 and getattr(self, "dblock", 0)):
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
                 d8 = dbuf[:M * nI].view(M, nI)
                 BM, BN, BK = self.gcfg if M < 512 else self.gcfg_big
-                _igemm_gu_silu[(triton.cdiv(M, BM), triton.cdiv(nI, BN))](x8, w, rs, rs0, mq, sh, self.sig32, d8, p["sd"], M, nI, 1024,
+                _igemm_gu_silu[(triton.cdiv(M, BM), triton.cdiv(nI, BN))](x8, w, rs, rs0, mq, sh, self.sig32, d8, p["sd"] if sd else p["sd_probe"], M, nI, 1024,
                                                                           x8.stride(0), w.stride(0), BM=BM, BN=BN, BK=BK,
                                                                           num_warps=4 if BM * BN <= 64 * 128 else 8, num_stages=3)
                 o1, o0 = self._ones01(M)
-                y = self._gemm(p, "down", d8, o1, o0)
+                y = self._gemm(p, "down", d8, o1, o0, static=PROBE_SD and not sd)
                 continue
             gu = self._gemm(p, "gu", x8, rs, rs0)
             nI = gu.shape[1] // 2  # this layer's MLP width

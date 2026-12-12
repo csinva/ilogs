@@ -40,14 +40,20 @@ def pkey(p):
 # Legend hover: hovering a legend entry (any element holding an icon with data-lk) dims the other series of the figure's panels,
 # thickens the matching lines and outlines, and moves them to the front; leaving restores the drawing order. Sent once per page.
 HOVER = ('<script>if(!window.__lgh){window.__lgh=1;(function(){const st=document.createElement("style");'
-         'st.textContent="svg.lgdim [data-k]{opacity:.15} svg.lgdim [data-k].lghl{opacity:1} svg.lgdim polyline.lghl,svg.lgdim line.lghl'
-         '{stroke-width:3.2px;stroke-opacity:1} svg.lgdim g.lghl polygon,svg.lgdim g.lghl circle{stroke-width:2.6px;fill-opacity:.85}";'
+         'st.textContent="svg.lgdim [data-k]{opacity:.15} svg.lgdim [data-k].lghl{opacity:1} svg.lgdim polyline.lghl:not(.hit),svg.lgdim line.lghl'
+         '{stroke-width:3.2px;stroke-opacity:1} polyline.hit{pointer-events:stroke} svg.lgdim g.lghl polygon,svg.lgdim g.lghl circle{stroke-width:2.6px;fill-opacity:.85}";'
          'document.head.appendChild(st);function hl(k,root,on){root.querySelectorAll("svg").forEach(s=>{const h=[...s.querySelectorAll("[data-k]")]'
          '.filter(e=>e.dataset.k.split(" ").includes(k));if(!h.length)return;s.classList.toggle("lgdim",on);h.forEach(e=>{if(on){e.classList.add("lghl");'
          'e.__ph=document.createComment("");e.parentNode.insertBefore(e.__ph,e);s.appendChild(e)}else{e.classList.remove("lghl");'
          'if(e.__ph){e.__ph.replaceWith(e);e.__ph=null}}})})}function init(){document.querySelectorAll("[data-lk]").forEach(ic=>{'
          'const it=ic.parentElement,root=it.closest("figure")||document.body;it.addEventListener("mouseenter",()=>hl(ic.dataset.lk,root,true));'
-         'it.addEventListener("mouseleave",()=>hl(ic.dataset.lk,root,false))})}document.readyState==="loading"?'
+         'it.addEventListener("mouseleave",()=>hl(ic.dataset.lk,root,false))});'
+         'let cur=null,croot=null,T=0;const off=()=>{if(cur){cur.forEach(k=>hl(k,croot,false));cur=null}};'
+         'const seen=new Set();document.querySelectorAll("svg [data-k]").forEach(e=>{const s=e.ownerSVGElement;if(!s||seen.has(s))return;seen.add(s);'
+         'const root=s.closest("figure")||document.body;const at=ev=>{const t=ev.target.closest&&ev.target.closest("[data-k]");'
+         'if(!t||!s.contains(t)){clearTimeout(T);T=setTimeout(off,90);return}clearTimeout(T);if(cur&&cur.join(" ")===t.dataset.k&&croot===root)return;'
+         'off();cur=t.dataset.k.split(" ");croot=root;cur.forEach(k=>hl(k,root,true))};'
+         's.addEventListener("mousemove",at);s.addEventListener("mouseleave",()=>{clearTimeout(T);T=setTimeout(off,90)})})}document.readyState==="loading"?'
          'document.addEventListener("DOMContentLoaded",init):init()})()}</script>')
 
 
@@ -91,7 +97,7 @@ def axis_range(pts, ystep, xfmt=None, xextra=0):
     return lo, hi, ylo, yhi
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
@@ -106,6 +112,9 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     if ylim:
         ylo, yhi = ylim
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
+    if xlinear:  # xlinear: a linear time axis from 0 (gridlines at a round step, labelled by xfmt)
+        lo, hi = 0.0, max(p["x"] for p in pts) * 1.18
+        X = lambda s: L + s / hi * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - (v - ylo) / (yhi - ylo)) * (H - Tp - B)  # noqa: E731
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
          ('' if bold_first else f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>')]
@@ -115,7 +124,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     else:
         w0, _, rest = xlabel.partition(" ")
     xl = f'<tspan font-weight="700" fill="var(--text-1)">{E(w0)}</tspan> {E(rest)}' if bold_first else E(xlabel)  # bold_first: no title, bold first word
-    grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
+    if xlinear:
+        step = next(st for st in (60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400) if hi / st <= 9)
+        grid = [(k * step, xfmt(k * step) if k else "0") for k in range(int(hi // step) + 1)]
+    else:
+        grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
     kept = []  # drop gridlines closer than 40 px to the last one kept, so tick labels never overlap
     for v_, lab in grid:
         if not kept or X(v_) - X(kept[-1][0]) >= 40:
@@ -150,6 +163,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                 p0 = pts[ix[0]]
                 for a, b in zip(ix, ix[1:]):
                     trace(xy[a], xy[b])
+                pts_attr = " ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)
+                o.append(f'<polyline class="hit" data-k="{pkey(p0)}" points="{pts_attr}" fill="none" stroke="transparent" stroke-width="10"/>')  # wider hover target
                 o.append(f'<polyline data-k="{pkey(p0)}" points="{" ".join(f"{xy[i][0]:.1f},{xy[i][1]:.1f}" for i in ix)}" fill="none" '
                          f'stroke="{p0.get("gcolor", "var(--text-3)")}" stroke-width="{p0.get("gwidth", 1.5)}" stroke-opacity="{0.95 if p0.get("gwidth") else 0.7}"'
                          + (' stroke-dasharray="4 3"' if p0.get("gdash") else "") + "/>")
@@ -193,12 +208,12 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         if not mem:
             continue
         cl = [[mem[0]]]
-        for i in mem[1:]:  # clusters: runs of members less than 70 px apart in x
-            (cl[-1].append(i) if xy[i][0] - xy[cl[-1][-1]][0] < 70 else cl.append([i]))
+        for i in mem[1:]:  # clusters: runs of members less than nt["gap"] px apart in x (default 130)
+            (cl[-1].append(i) if xy[i][0] - xy[cl[-1][-1]][0] < nt.get("gap", 130) else cl.append([i]))
         bb = lambda c: (min(xy[i][0] for i in c), min(xy[i][1] for i in c), max(xy[i][0] for i in c), max(xy[i][1] for i in c))  # noqa: E731
         main = max(cl, key=len)
         x0, y0, x1, y1 = bb(main)
-        w = 6.9 * len(nt["text"]) + 6
+        w = 6.1 * len(nt["text"]) + 6  # bold 11 px text (Lato), about 6.1 px a character
         lx = min(max((x0 + x1) / 2 - w / 2, L + 2), W - R - w - 2)
         ly = min(y1 + 30, H - B - 6) if nt.get("below") else max(y0 - 24, Tp + 12)  # below: under the cluster instead of above
         box = (lx - 2, ly - 12, lx + w + 2, ly + 4)
@@ -208,8 +223,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             if c is main:
                 continue
             cx0, cy0, cx1, cy1 = bb(c)
+            if cx1 < box[0] + 20:  # a cluster left of the label sits next to it: no connector needed
+                continue
             tx, ty = cx0 - 10, (cy0 + cy1) / 2  # just left of the other cluster
-            sx, sy = min(max(tx, box[0]), box[2]), (box[1] + box[3]) / 2  # from the label's right end
+            near = max(main, key=lambda k: xy[k][0]) if cx0 > x1 else min(main, key=lambda k: xy[k][0])  # the main cluster's point nearest it
+            sx, sy = xy[near][0] + (8 if cx0 > x1 else -8), xy[near][1]  # from that point, straight to the other cluster
             note_svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{nt["color"]}" stroke-width="1" '
                             'stroke-dasharray="3 3" stroke-opacity="0.8"/>')
             leaders.append([(sx + (tx - sx) * t / 24, sy + (ty - sy) * t / 24) for t in range(25)])
@@ -249,6 +267,18 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
+        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first
+            cands.insert(0, (x - w / 2, y - 11))
+        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first
+            cands.insert(0, (x - w / 2, y + 19))
+        if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
+            cands[:0] = [(x + 9, y + 4), (x + 9, y + 16), (x + 9, y - 9)]
+        if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)
+            nk, nt = pts[i]["lnear"]
+            for j, q in enumerate(pts):
+                if j != i and q.get("key") == nk and nt in q.get("tip", ""):
+                    cands[:0] = [(xy[j][0] + 9, xy[j][1] + 4), (xy[j][0] - w / 2, xy[j][1] + 19)]  # right of it, else below it
+                    break
         far = [(x + dx, y + dy) for dy in range(-180, 181, 6) for dx in (9, -9 - w, -w / 2, 40, -40 - w, 80, -80 - w, 130, -130 - w)]
         cands += sorted(far, key=lambda c: math.hypot(c[0] + w / 2 - x, c[1] - 4 - y))  # nearest first
         ok = [(lx, ly) for lx, ly in cands if lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2]
@@ -266,7 +296,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         hit = f'<g data-k="{pkey(p)}"><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
         if p.get("star") or p.get("marker"):  # a shape instead of a dot (star: the old flag for a 5-point star)
-            dot = hit + mark(x, y, p["color"], p.get("marker") or "star") + "</g>"
+            dot = hit + mark(x, y, p["color"], p.get("marker") or "star", p.get("mr", 5)) + "</g>"  # mr: marker radius (default 5)
         elif p.get("hollow"):
             dot = hit + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="none" stroke="{p["color"]}" stroke-opacity="0.75" stroke-width="2.5"/></g>'
         else:
@@ -278,11 +308,12 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         rows = text[i].split("\n")
         ax, ay = min(max(x, lx), lx + w), min(max(y, ly - 10), ly + 2 + 13 * (len(rows) - 1))
         crowded = any(math.hypot(x - u, y - v) < 14 for k, (u, v) in enumerate(xy) if k != i)  # say which dot a label belongs to
-        if math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6):
+        if not p.get("noleader") and (math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6)):  # noleader: no line to the dot
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
         lab = lab if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{lab}</tspan>'  # hl: the label acts as a legend entry (HOVER)
-        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}">{lab}</text>')
+        bold = ' font-weight="700"' if p.get("tbold") else ""  # tbold: a bold label
+        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}"{bold}>{lab}</text>')
     o += note_svg
     o.append("</svg>")
     return "".join(o) + HOVER

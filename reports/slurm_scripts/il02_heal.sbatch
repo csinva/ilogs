@@ -69,7 +69,19 @@ KARGS=""; [ -n "${KEEP:-}" ] && KARGS="--keep-layers $KEEP"
 [ -n "${SEED:-}" ] && KARGS="$KARGS --seed $SEED"   # data order / doc selection seed (default 0); SEED=1 draws fresh docs from the capped sources
 LAUNCH="-m torch.distributed.run --standalone --nproc_per_node ${NPROC:-8}"
 [ "${DATA_CACHE_ONLY:-0}" = 1 ] && [ -z "${CUDA_VISIBLE_DEVICES:-}" ] && LAUNCH=""   # CPU-only cache build: sbatch --gres=gpu:0
-$PY $LAUNCH -m ilogs.finetune.train --out $OUT --model $MODEL \
+# Multi-node (il02-prn, 2026-12-12): sbatch --nodes=N (N > 1) runs one torch.distributed.run per node through srun (static
+# rendezvous on the first node, --node-rank from SLURM_NODEID, port 24000 + job id mod 1000: the voyage-4.5 00_train.slurm launch);
+# per-node compile caches (<cache dir>/n<node id>); world = N x NPROC; train.py reads RANK / LOCAL_RANK, rank 0 alone writes, the data cache is shared. The global batch is
+# B x T x world: N nodes give N x the tokens per step of one node.
+SRUN=""
+if [ "${SLURM_NNODES:-1}" -gt 1 ] && [ -n "$LAUNCH" ]; then
+    MA=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -1); PORT=$(( 24000 + SLURM_JOB_ID % 1000 ))
+    LAUNCH="-m torch.distributed.run --nnodes $SLURM_NNODES --nproc_per_node ${NPROC:-8} --master-addr $MA --master-port $PORT"
+    SRUN="srun --nodes=$SLURM_NNODES --ntasks=$SLURM_NNODES --ntasks-per-node=1 --cpus-per-task=${SLURM_CPUS_PER_TASK:-96} --kill-on-bad-exit=1 bash -c"
+    echo "multi-node: $SLURM_NNODES nodes ($SLURM_JOB_NODELIST), master $MA:$PORT"
+fi
+run_train() { if [ -n "$SRUN" ]; then $SRUN "export TORCHINDUCTOR_CACHE_DIR=\$TORCHINDUCTOR_CACHE_DIR/n\$SLURM_NODEID TRITON_CACHE_DIR=\$TRITON_CACHE_DIR/n\$SLURM_NODEID; mkdir -p \$TORCHINDUCTOR_CACHE_DIR \$TRITON_CACHE_DIR; exec $PY $LAUNCH --node-rank \$SLURM_NODEID $(printf '%q ' "$@")"; else $PY $LAUNCH "$@"; fi; }
+run_train -m ilogs.finetune.train --out $OUT --model $MODEL \
   --caps "$CAPS" --steps ${STEPS:-4000} --warmup ${WARMUP:-100} --lr ${LR:-3e-5} --rank 0 --full-ft $KARGS $TARGS $ZARGS \
   --eval-every ${EVAL_EVERY:-1000} --eval-tokens ${EVAL_TOKENS:-2000000} --save-every ${SAVE_EVERY:-500} --log-every ${LOG_EVERY:-50} \
   --profile ${PROFILE:-300} --attn fa4 --B ${B:-3} 2>&1 | tee $OUT/train.out | grep -E '"eval|Error|error|Traceback' | tail -40

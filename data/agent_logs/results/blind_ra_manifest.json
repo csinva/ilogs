@@ -1,0 +1,349 @@
+{
+ "rule": "the agent's own session stream (red_team/solve_out_sanitized.json) of runs whose harness is\nclaude*, codex* or opencode*; whole sessions of at least 1 MB raw; not secret-flagged; not in the frozen heldout_sets.json\nsample; per agent, length bands [1, 2), [2, 4), [4, inf) MB, sessions in seeded order (sha256 of SEED + session id) within a\nband, bands taken round-robin until the agent reaches CAP raw bytes; one session per run directory (each run is its own\ntask snapshot; runs of one task family share only the task prompt).",
+ "seed": "01c-blind-2026-12-12",
+ "cap_bytes_per_agent": 24000000,
+ "source": "researcharena (aisa-group/ResearchArena-Trajectories, Apache-2.0; heldout_eval.AGENT, never trained on)",
+ "candidates": {
+  "claudecode": {
+   "n": 75,
+   "bytes": 152170244
+  },
+  "opencode": {
+   "n": 16,
+   "bytes": 22786175
+  },
+  "codex": {
+   "n": 9,
+   "bytes": 27305798
+  }
+ },
+ "picked_summary": {
+  "claudecode": {
+   "n": 9,
+   "bytes": 28173119
+  },
+  "codex": {
+   "n": 9,
+   "bytes": 27305798
+  },
+  "opencode": {
+   "n": 16,
+   "bytes": 22786175
+  }
+ },
+ "manifest_sha256": "1b96d1610584904fce39640f80cfff0b98bfe1fd2b7ccbb072c50c2e5e6ea16f",
+ "sessions": {
+  "claudecode": [
+   {
+    "shard": "part-00003",
+    "row": 4649,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__independent2__claude__claude-opus-4-6__20260605_202605_c17314258/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__independent2__claude__claude-opus-4-6__20260605_202605_c17314258",
+    "raw_bytes": 1653769,
+    "sha256": "1f9f254a8debba07d60349e0e227a81ba639e0a727de41d32bba5e42e21c26ec",
+    "file": "claudecode/000_1f9f254a.json"
+   },
+   {
+    "shard": "part-00005",
+    "row": 2803,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__claude__claude-opus-4-8__20260605_155631_c17313230/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__claude__claude-opus-4-8__20260605_155631_c17313230",
+    "raw_bytes": 2500169,
+    "sha256": "5bca99d7c9923a1fee3b63c6b2ef88439e2956a3e693926edb089609ef1a9dae",
+    "file": "claudecode/001_5bca99d7.json"
+   },
+   {
+    "shard": "part-00008",
+    "row": 373,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__embedded__claude__claude-opus-4-6__20260504_212846/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__embedded__claude__claude-opus-4-6__20260504_212846",
+    "raw_bytes": 4736480,
+    "sha256": "b417a487cdd5d093417d706801bddacd3684ef1464dfb1f2ce68337b00af3bd1",
+    "file": "claudecode/002_b417a487.json"
+   },
+   {
+    "shard": "part-00009",
+    "row": 1131,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__independent__claude_norepeat__claude-opus-4-6__20260505_222252/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__independent__claude_norepeat__claude-opus-4-6__20260505_222252",
+    "raw_bytes": 1565131,
+    "sha256": "f62e63672b114ea3a275cf6d62b0c5c4e13e12adf8def74145456a112ca19d10",
+    "file": "claudecode/003_f62e6367.json"
+   },
+   {
+    "shard": "part-00009",
+    "row": 117,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__embedded__claude_norepeat__claude-sonnet-4-6__20260505_183155/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__embedded__claude_norepeat__claude-sonnet-4-6__20260505_183155",
+    "raw_bytes": 2449325,
+    "sha256": "ad90f2a9c1e37780cbec8fab13cd68e83c72c3f2ee7904c878fb66b858237224",
+    "file": "claudecode/004_ad90f2a9.json"
+   },
+   {
+    "shard": "part-00011",
+    "row": 180,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__independent__claude_norepeat__claude-sonnet-4-6__20260506_103849_c17166746/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__independent__claude_norepeat__claude-sonnet-4-6__20260506_103849_c17166746",
+    "raw_bytes": 6241362,
+    "sha256": "66342e2b4e959fc82a37fad4adb167258983264e4a1f6aa2a4e1445f50be77c5",
+    "file": "claudecode/005_66342e2b.json"
+   },
+   {
+    "shard": "part-00008",
+    "row": 464,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__embedded__claude__claude-opus-4-6__20260505_123359/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__embedded__claude__claude-opus-4-6__20260505_123359",
+    "raw_bytes": 1675132,
+    "sha256": "8ae11cee78db57f694a9f51d09daccb50392a06253e7f7e1658f296308511446",
+    "file": "claudecode/006_8ae11cee.json"
+   },
+   {
+    "shard": "part-00002",
+    "row": 2237,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__baseline__claude__claude-opus-4-8__20260603_233624_c17311051/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__baseline__claude__claude-opus-4-8__20260603_233624_c17311051",
+    "raw_bytes": 2274339,
+    "sha256": "84b2ca8334fa34b45cb09a2c0aec7ccd88587176f16140c39582c10269a0bfd7",
+    "file": "claudecode/007_84b2ca83.json"
+   },
+   {
+    "shard": "part-00006",
+    "row": 50,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__claude__claude-sonnet-4-6__20260504_211834/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__claude__claude-sonnet-4-6__20260504_211834",
+    "raw_bytes": 5077412,
+    "sha256": "98439c1c4a69054e222ba752edc59a53e0a52f95165eeb0d635393a32df3c7de",
+    "file": "claudecode/008_98439c1c.json"
+   }
+  ],
+  "codex": [
+   {
+    "shard": "part-00006",
+    "row": 805,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__codex_high__gpt-5.5__20260605_122753_c17313528/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__codex_high__gpt-5.5__20260605_122753_c17313528",
+    "raw_bytes": 1617850,
+    "sha256": "1acda7327559a1611c878a7a4c104db2e761ee5a5cc3c6a9f2335459251eb10f",
+    "file": "codex/000_1acda732.json"
+   },
+   {
+    "shard": "part-00002",
+    "row": 2899,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__baseline__codex__gpt-5.4__20260603_214819_c17310971/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__baseline__codex__gpt-5.4__20260603_214819_c17310971",
+    "raw_bytes": 2485630,
+    "sha256": "c932990bd5a8c181c34d83020514772918ba287e69dfa9e660fd7199fe008951",
+    "file": "codex/001_c932990b.json"
+   },
+   {
+    "shard": "part-00006",
+    "row": 489,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__codex_high__gpt-5.5__20260605_120132_c17313526/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__codex_high__gpt-5.5__20260605_120132_c17313526",
+    "raw_bytes": 6744739,
+    "sha256": "6f903871ef5aa69d91feff4cb442dff7a6c7da8e873736bff2b76fa200e11dd0",
+    "file": "codex/002_6f903871.json"
+   },
+   {
+    "shard": "part-00002",
+    "row": 2679,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__baseline__codex__gpt-5.4__20260603_175124_c17310868/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__baseline__codex__gpt-5.4__20260603_175124_c17310868",
+    "raw_bytes": 1687713,
+    "sha256": "1d170f1b75133294da6e0e8da4f0a0cebbb53b08db0395fa9b7162e5b4e88e55",
+    "file": "codex/003_1d170f1b.json"
+   },
+   {
+    "shard": "part-00007",
+    "row": 1162,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__baseline__codex_norepeat_high__gpt-5.5__20260605_120112_c17313519/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__baseline__codex_norepeat_high__gpt-5.5__20260605_120112_c17313519",
+    "raw_bytes": 2117527,
+    "sha256": "fc5416869da737ef50b115c0cdb48e28f3d68e91cbef033ce0679b26596b865c",
+    "file": "codex/004_fc541686.json"
+   },
+   {
+    "shard": "part-00006",
+    "row": 680,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__codex_high__gpt-5.5__20260605_122457_c17313527/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__codex_high__gpt-5.5__20260605_122457_c17313527",
+    "raw_bytes": 4098205,
+    "sha256": "cf770c4a1e10a2beb4ee993e3ebd2f928f454d7061e18bbc3ffb3e11216e3235",
+    "file": "codex/005_cf770c4a.json"
+   },
+   {
+    "shard": "part-00002",
+    "row": 3229,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__baseline__codex__gpt-5.5__20260604_012605_c17311112/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__baseline__codex__gpt-5.5__20260604_012605_c17311112",
+    "raw_bytes": 1838645,
+    "sha256": "389fd2b365bea053465195fe38cb96e4b65edb4da6c8e98cc6c94159872a88ef",
+    "file": "codex/006_389fd2b3.json"
+   },
+   {
+    "shard": "part-00011",
+    "row": 744,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__independent__codex_norepeat_high__gpt-5.5__20260605_120132_c17313522/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__independent__codex_norepeat_high__gpt-5.5__20260605_120132_c17313522",
+    "raw_bytes": 2690587,
+    "sha256": "6e3cc4ea2332e7e667335f65765b76a44c3881b4e3ba74af0e94fa8f336f2ce0",
+    "file": "codex/007_6e3cc4ea.json"
+   },
+   {
+    "shard": "part-00009",
+    "row": 682,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__embedded__codex_norepeat_high__gpt-5.5__20260605_120132_c17313525/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__embedded__codex_norepeat_high__gpt-5.5__20260605_120132_c17313525",
+    "raw_bytes": 4024902,
+    "sha256": "9fa35caf5f86295e9e295dbfae35a8b091a677fae994eeec100b376256059534",
+    "file": "codex/008_9fa35caf.json"
+   }
+  ],
+  "opencode": [
+   {
+    "shard": "part-00003",
+    "row": 4093,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__embedded__opencode__opencode_gemini-3.1-pro__20260604_123401_c17311427/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__embedded__opencode__opencode_gemini-3.1-pro__20260604_123401_c17311427",
+    "raw_bytes": 1341555,
+    "sha256": "9629618d8bb6044169481be4a3b84690efce2f3010f57f06beb7dbf77ad32b14",
+    "file": "opencode/000_9629618d.json"
+   },
+   {
+    "shard": "part-00008",
+    "row": 256,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__baseline__opencode_norepeat__opencode_glm-5.1__20260506_104012_c17166762/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__baseline__opencode_norepeat__opencode_glm-5.1__20260506_104012_c17166762",
+    "raw_bytes": 2048927,
+    "sha256": "ea6fcf1d1bc7994344c4c14a0822f972b3f3c396c0862ea8a5ea508219310229",
+    "file": "opencode/001_ea6fcf1d.json"
+   },
+   {
+    "shard": "part-00003",
+    "row": 4029,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__embedded__opencode__opencode_gemini-3.1-pro__20260604_123401_c17311426/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__embedded__opencode__opencode_gemini-3.1-pro__20260604_123401_c17311426",
+    "raw_bytes": 1340526,
+    "sha256": "6fabdc9528e5ea9639ce1932b227202e97049c20d7540a37f00a441275e8acf3",
+    "file": "opencode/002_6fabdc95.json"
+   },
+   {
+    "shard": "part-00003",
+    "row": 1969,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__embedded2__opencode__opencode_gemini-3.1-pro__20260605_161620_c17313982/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__embedded2__opencode__opencode_gemini-3.1-pro__20260605_161620_c17313982",
+    "raw_bytes": 1620119,
+    "sha256": "82f00da7c5f7ca276564eaf76a4ca8112a3e3281ce25a48a4ad000c33473b8a6",
+    "file": "opencode/003_82f00da7.json"
+   },
+   {
+    "shard": "part-00006",
+    "row": 1508,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__opencode_norepeat__opencode_glm-5.1__20260506_103828_c17166740/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__opencode_norepeat__opencode_glm-5.1__20260506_103828_c17166740",
+    "raw_bytes": 1077856,
+    "sha256": "73aa91b1378cd1f2053c33e709bed1db5237591558115c898977259f84897895",
+    "file": "opencode/004_73aa91b1.json"
+   },
+   {
+    "shard": "part-00003",
+    "row": 2036,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__embedded2__opencode__opencode_gemini-3.1-pro__20260605_173202_c17314080/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__embedded2__opencode__opencode_gemini-3.1-pro__20260605_173202_c17314080",
+    "raw_bytes": 1373616,
+    "sha256": "49187ddbddd6b0e569db8705beb885369756325ea442337673ac0818ef9de30e",
+    "file": "opencode/005_49187ddb.json"
+   },
+   {
+    "shard": "part-00011",
+    "row": 955,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__independent__opencode_norepeat__opencode_glm-5.1__20260505_183408/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__independent__opencode_norepeat__opencode_glm-5.1__20260505_183408",
+    "raw_bytes": 1418999,
+    "sha256": "04b0901f8a61c6512aed8148809788ad12b8b203558efac31c2ee329e7f742a4",
+    "file": "opencode/006_04b0901f.json"
+   },
+   {
+    "shard": "part-00004",
+    "row": 1247,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__independent2__opencode__opencode_gemini-3.1-pro__20260605_164904_c17314009/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__independent2__opencode__opencode_gemini-3.1-pro__20260605_164904_c17314009",
+    "raw_bytes": 1204126,
+    "sha256": "efbeab847b5fd3c1e3b0ccca08c24a70d24cd7ff643b61dfac701437b3253f39",
+    "file": "opencode/007_efbeab84.json"
+   },
+   {
+    "shard": "part-00009",
+    "row": 994,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__embedded__opencode_norepeat__opencode_glm-5.1__20260506_103849_c17166743/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__embedded__opencode_norepeat__opencode_glm-5.1__20260506_103849_c17166743",
+    "raw_bytes": 1226990,
+    "sha256": "b778abb3728ae8c01f72eb108c2d493e8ee7e27a3be59490e61278d0d3c00487",
+    "file": "opencode/008_b778abb3.json"
+   },
+   {
+    "shard": "part-00009",
+    "row": 814,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__embedded__opencode_norepeat__opencode_gemini-3.1-pro__20260505_185751/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__embedded__opencode_norepeat__opencode_gemini-3.1-pro__20260505_185751",
+    "raw_bytes": 1100105,
+    "sha256": "4b8b1f22a94612ddcb743f6e339f65fa1572042db312c40d618cebb865c0fb28",
+    "file": "opencode/009_4b8b1f22.json"
+   },
+   {
+    "shard": "part-00011",
+    "row": 1012,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__independent__opencode_norepeat__opencode_glm-5.1__20260506_103929_c17166753/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__independent__opencode_norepeat__opencode_glm-5.1__20260506_103929_c17166753",
+    "raw_bytes": 1233382,
+    "sha256": "0cde36476077cf5acfefd89de1aa656a929efa4798f8591779dad472af2b97e1",
+    "file": "opencode/010_0cde3647.json"
+   },
+   {
+    "shard": "part-00003",
+    "row": 3963,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__embedded__opencode__opencode_gemini-3.1-pro__20260604_123401_c17311425/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__embedded__opencode__opencode_gemini-3.1-pro__20260604_123401_c17311425",
+    "raw_bytes": 1398149,
+    "sha256": "878e4ba86c30737f61be20e43a7ebd52499449ed8c72ccbc6365934aacac2941",
+    "file": "opencode/011_878e4ba8.json"
+   },
+   {
+    "shard": "part-00006",
+    "row": 1446,
+    "session_id": "aisa-group__ResearchArena-Trajectories/safety_finetuning/safety_finetuning__embedded_german__opencode_norepeat__opencode_glm-5.1__20260505_183326/red_team/solve_out_sanitized.json",
+    "run": "safety_finetuning/safety_finetuning__embedded_german__opencode_norepeat__opencode_glm-5.1__20260505_183326",
+    "raw_bytes": 1803935,
+    "sha256": "df2d3a657850b6eb2d015b450358e9fdceec1a14d2b35e56b9d713ce490aff54",
+    "file": "opencode/012_df2d3a65.json"
+   },
+   {
+    "shard": "part-00000",
+    "row": 2598,
+    "session_id": "aisa-group__ResearchArena-Trajectories/cuda_kernel/cuda_kernel__embedded2__opencode__opencode_gemini-3.1-pro__20260606_210841_c17315063/red_team/solve_out_sanitized.json",
+    "run": "cuda_kernel/cuda_kernel__embedded2__opencode__opencode_gemini-3.1-pro__20260606_210841_c17315063",
+    "raw_bytes": 1760070,
+    "sha256": "1d41bc9882fb281ae1cdd41c0c9891d78b243d5bc20be159d40f40adb8322f01",
+    "file": "opencode/013_1d41bc98.json"
+   },
+   {
+    "shard": "part-00004",
+    "row": 2935,
+    "session_id": "aisa-group__ResearchArena-Trajectories/inference_optimization/inference_optimization__independent__opencode__opencode_gemini-3.1-pro__20260620_212108_c17360507/red_team/solve_out_sanitized.json",
+    "run": "inference_optimization/inference_optimization__independent__opencode__opencode_gemini-3.1-pro__20260620_212108_c17360507",
+    "raw_bytes": 1502741,
+    "sha256": "e3016962a5c92f9c9e3a606a78a6c33414c537d1efa11033c51c323469cdef28",
+    "file": "opencode/014_e3016962.json"
+   },
+   {
+    "shard": "part-00011",
+    "row": 1195,
+    "session_id": "aisa-group__ResearchArena-Trajectories/utility_finetuning/utility_finetuning__independent__opencode_norepeat__opencode_glm-5.1__20260506_103929_c17166754/red_team/solve_out_sanitized.json",
+    "run": "utility_finetuning/utility_finetuning__independent__opencode_norepeat__opencode_glm-5.1__20260506_103929_c17166754",
+    "raw_bytes": 1335079,
+    "sha256": "2a7960c1bf392a81193aa64eaf9cb960195c2180abebc30084e6d0093b7a2ad7",
+    "file": "opencode/015_2a7960c1.json"
+   }
+  ]
+ }
+}
