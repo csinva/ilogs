@@ -69,8 +69,9 @@ RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 
 # Timing-only probes (Fable review 2026-12-12; data/benchmarks/fable_probes.py), default off:
 # ILOGS_PROBE_STATIC_D=1: d_block layers take the static-d path (_igemm_gu_silu + plain down GEMM at rowscale 1 / 0) with a fake
 #   shift sd = static_log2["d"] + FACT of the int file: WRONG integers (zip and unzip agree, so archives still round-trip).
+#   ILOGS_PROBE_STATIC_D=2: the tuned d_block gu kernel with a constant shift instead (fair static-d gu) + the same plain down GEMM.
 # ILOGS_IZ_HW_STAGES (default 2, same integers): num_stages of the head_windows zip launches that take _iattn (ZIP_HSPLIT path).
-PROBE_SD = _os.environ.get("ILOGS_PROBE_STATIC_D", "0") == "1"
+PROBE_SD = int(_os.environ.get("ILOGS_PROBE_STATIC_D", "0"))  # 2: keep _igemm_gu_silu_b (EPI 3) with a fixed shift 8 (no row max, no DE), plain down GEMM
 ZHW_STAGES = int(_os.environ.get("ILOGS_IZ_HW_STAGES", "2"))
 
 @triton.jit
@@ -461,7 +462,7 @@ def _igemm_qkr(A, W, MQ, SH, POS, SLOT, COS, SIN, GQ, GK, Q8, QE, KC, VC, M, K, 
 
 @triton.jit
 def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, sw_n, NB, BM: tl.constexpr, BK: tl.constexpr,
-                     DB: tl.constexpr, EPI: tl.constexpr = 0):
+                     DB: tl.constexpr, EPI: tl.constexpr = 0, SDP: tl.constexpr = 0):
     """d_block (meta d_block = DB = 128): the gu GEMM for one block of DB MLP channels (g and u), _silureq3's h in the
     epilogue, then IntV3.down_block's int8 step: hh = clamp(h, +-127 << ECAP), e = max(bitlen(row's block absmax) - 7, 0),
     D8 = clamp(rq(hh, e), -127, 127); writes D8 int8 [M, NI] and DE int8 [M, NB] (column pn)."""
@@ -479,7 +480,7 @@ def _igemm_gu_silu_b(A, W, RS, RS0, MQ, SH, SIG, D8, DE, M, NI, K, ECAP, sa_m, s
         ag = tl.dot(a, tl.trans(wg), ag, out_dtype=tl.int32)
         au = tl.dot(a, tl.trans(wu), au, out_dtype=tl.int32)
     if EPI == 3:
-        _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 0)
+        _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 0, SDP)
         return
     if EPI == 4:
         _gu_epi3(ag, au, MQ, SH, SIG, D8, DE, M, NI, ECAP, NB, rm, rn, pn, 1)
@@ -595,7 +596,7 @@ def _rq32(acc, m, sh):
 
 
 @triton.jit
-def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.constexpr):
+def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.constexpr, SDP: tl.constexpr = 0):
     """_gu_epi2 with the two requants in int32 (_rq32; ILOGS_GU_EPI3, IntV3Fast p["epi3"]) and, F64, hh = (t u + 2^11) >> 12
     clamped to +-lim through float64: t u is exact below 2^53, and a product at or above 2^53 rounds to a float64 whose
     quotient by 2^12 is still above lim = 127 << ECAP < 2^31 (ECAP <= 23), so the clamp gives +-lim as the int64 does;
@@ -628,6 +629,10 @@ def _gu_epi3(ag, au, MQ, SH, SIGP, D8, DE, M, NI, ECAP, NB, rm, rn, pn, F64: tl.
         h = tl.minimum(tl.maximum(hh, -lim), lim).to(tl.int32)
     h = tl.where(rn[None, :] < NI, h, 0)
     hm = tl.max(tl.abs(h), 1)  # < 2^31 (|h| <= 127 << ECAP): max(bitlen - 7, 0) = the number of k in 7 .. 30 with hm >= 2^k
+    if SDP:  # ILOGS_PROBE_STATIC_D=2 (timing probe): a fixed shift, no row max, no exponents
+        d = tl.minimum(tl.maximum((h + 128) >> 8, -127), 127).to(tl.int8)
+        tl.store(D8 + rm[:, None] * NI + rn[None, :], d, mask=(rm[:, None] < M) & (rn[None, :] < NI))
+        return
     e = tl.zeros(hm.shape, tl.int32)
     for k in tl.static_range(7, 31):
         e += (hm >= (1 << k)).to(tl.int32)
@@ -1006,7 +1011,7 @@ class IntV3Fast(IntV3):
                               N32=int(NORM32 and p["n32"][1]))
             else:
                 _norm8[(M,)](x, y, p["G232"], x8, rs, rs0, 1024, HAS_Y=True, BLOCK=1024, **NORM_W)
-            if getattr(self, "dblock", 0) and not PROBE_SD:  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
+            if getattr(self, "dblock", 0) and PROBE_SD != 1:  # block-scaled d (meta d_block): gu + silu + D8 / exponents, then the block-shift down GEMM
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
                 DB = self.dblock
@@ -1023,8 +1028,13 @@ class IntV3Fast(IntV3):
                     epi = 3 if GU_EPI3 == 1 else 4
                 _igemm_gu_silu_b[(triton.cdiv(M, BM), NB)](x8, w, rs, rs0, mq, sh, self.sigp if epi >= 2 else self.sig32, d8, de, M, nI, 1024,
                                                            self.decap, x8.stride(0), w.stride(0), NB, BM=BM, BK=128, DB=DB, num_warps=8,
-                                                           num_stages=3, EPI=epi)
+                                                           num_stages=3, EPI=epi, SDP=int(PROBE_SD == 2))
                 wd, md, shd = p["down8"]
+                if PROBE_SD == 2:
+                    assert epi == 3, epi
+                    o1, o0 = self._ones01(M)
+                    y = self._gemm(p, "down", d8, o1, o0, static=True)
+                    continue
                 N = wd.shape[0]
                 y = self._dbuf(M, N)
                 BMd, BNd, nsd = (32, 64, 3) if M < 512 else (64, 64, 3) if M < 8192 else (128, 64, 4)
@@ -1032,7 +1042,7 @@ class IntV3Fast(IntV3):
                                                                            BM=BMd, BN=BNd, DB=DB, num_warps=4, num_stages=nsd,
                                                                            F64=int(DOWN_F64 and M < 8192 and self.decap <= 23 and NB <= 32))
                 continue
-            if (GUFUSE and sd) or (PROBE_SD and getattr(self, "dblock", 0)):
+            if (GUFUSE and sd) or (PROBE_SD == 1 and getattr(self, "dblock", 0)):
                 w, mq, sh = p["gu8"]
                 nI = w.shape[0] // 2
                 d8 = dbuf[:M * nI].view(M, nI)
