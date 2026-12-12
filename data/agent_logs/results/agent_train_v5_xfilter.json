@@ -1,0 +1,476 @@
+{
+ "rule": "drop a document sharing any matched hash found in <= 20 scanned documents of the source",
+ "budget": 600000000,
+ "val_budget": 20000000,
+ "targets": {
+  "eval_files": 12181850,
+  "rate_pairlogs": 1505465,
+  "gb_enwik9": 16673123,
+  "agenttrove64": 818481,
+  "heldout_agent": 3902753,
+  "heldout_syslog": 3025573,
+  "fineweb_val": 60420
+ },
+ "exclude_file": "/data20/chandan.singh/data/agent_logs/agent_train_v5_exclude.json",
+ "seconds": 747,
+ "sources": {
+  "agentlogs_rest": {
+   "docs_scanned": 4568,
+   "docs_with_any_hit": 1613,
+   "docs_dropped": 651,
+   "matched_hashes": 797,
+   "rare_hashes": 735,
+   "dropped_by_target": {
+    "rate_pairlogs": 584,
+    "eval_files": 95,
+    "heldout_syslog": 93,
+    "heldout_agent": 74,
+    "agenttrove64": 13,
+    "gb_enwik9": 8
+   }
+  },
+  "agentnative": {
+   "docs_scanned": 39,
+   "docs_with_any_hit": 21,
+   "docs_dropped": 21,
+   "matched_hashes": 16,
+   "rare_hashes": 16,
+   "dropped_by_target": {
+    "heldout_agent": 20,
+    "gb_enwik9": 1
+   }
+  },
+  "netpreme_cc": {
+   "docs_scanned": 332,
+   "docs_with_any_hit": 329,
+   "docs_dropped": 12,
+   "matched_hashes": 76,
+   "rare_hashes": 37,
+   "dropped_by_target": {
+    "rate_pairlogs": 6,
+    "heldout_agent": 3,
+    "eval_files": 3,
+    "gb_enwik9": 1
+   }
+  },
+  "jackrong_cc": {
+   "docs_scanned": 9798,
+   "docs_with_any_hit": 5264,
+   "docs_dropped": 635,
+   "matched_hashes": 825,
+   "rare_hashes": 788,
+   "dropped_by_target": {
+    "rate_pairlogs": 467,
+    "eval_files": 135,
+    "gb_enwik9": 77,
+    "heldout_agent": 56,
+    "heldout_syslog": 32,
+    "agenttrove64": 26,
+    "fineweb_val": 3
+   }
+  },
+  "pngwn_pi": {
+   "docs_scanned": 891,
+   "docs_with_any_hit": 217,
+   "docs_dropped": 107,
+   "matched_hashes": 99,
+   "rare_hashes": 71,
+   "dropped_by_target": {
+    "rate_pairlogs": 89,
+    "heldout_syslog": 19,
+    "heldout_agent": 3
+   }
+  },
+  "hivetrace": {
+   "docs_scanned": 95,
+   "docs_with_any_hit": 1,
+   "docs_dropped": 1,
+   "matched_hashes": 3,
+   "rare_hashes": 3,
+   "dropped_by_target": {
+    "rate_pairlogs": 1
+   }
+  },
+  "opencode_rollouts": {
+   "docs_scanned": 431,
+   "docs_with_any_hit": 73,
+   "docs_dropped": 49,
+   "matched_hashes": 140,
+   "rare_hashes": 123,
+   "dropped_by_target": {
+    "heldout_agent": 30,
+    "rate_pairlogs": 17,
+    "eval_files": 14,
+    "gb_enwik9": 4,
+    "agenttrove64": 3
+   }
+  },
+  "agentcap": {
+   "docs_scanned": 6520,
+   "docs_with_any_hit": 2522,
+   "docs_dropped": 88,
+   "matched_hashes": 42,
+   "rare_hashes": 35,
+   "dropped_by_target": {
+    "rate_pairlogs": 52,
+    "eval_files": 38,
+    "heldout_agent": 17,
+    "gb_enwik9": 5
+   }
+  },
+  "nanoswe": {
+   "docs_scanned": 24683,
+   "docs_with_any_hit": 10554,
+   "docs_dropped": 812,
+   "matched_hashes": 1129,
+   "rare_hashes": 969,
+   "dropped_by_target": {
+    "rate_pairlogs": 566,
+    "heldout_agent": 136,
+    "eval_files": 95,
+    "gb_enwik9": 85,
+    "agenttrove64": 39,
+    "heldout_syslog": 21,
+    "fineweb_val": 2
+   }
+  },
+  "complexity_trap": {
+   "docs_scanned": 3838,
+   "docs_with_any_hit": 3138,
+   "docs_dropped": 75,
+   "matched_hashes": 122,
+   "rare_hashes": 78,
+   "dropped_by_target": {
+    "rate_pairlogs": 56,
+    "eval_files": 37,
+    "agenttrove64": 20,
+    "heldout_agent": 7,
+    "gb_enwik9": 5,
+    "heldout_syslog": 1
+   }
+  },
+  "sweagent_rl": {
+   "docs_scanned": 1267,
+   "docs_with_any_hit": 833,
+   "docs_dropped": 199,
+   "matched_hashes": 277,
+   "rare_hashes": 226,
+   "dropped_by_target": {
+    "rate_pairlogs": 185,
+    "eval_files": 15,
+    "gb_enwik9": 7,
+    "heldout_agent": 4,
+    "agenttrove64": 2,
+    "heldout_syslog": 1
+   }
+  },
+  "coderforge": {
+   "docs_scanned": 12025,
+   "docs_with_any_hit": 12025,
+   "docs_dropped": 368,
+   "matched_hashes": 627,
+   "rare_hashes": 598,
+   "dropped_by_target": {
+    "eval_files": 233,
+    "rate_pairlogs": 126,
+    "agenttrove64": 20,
+    "heldout_agent": 18,
+    "heldout_syslog": 13,
+    "gb_enwik9": 8,
+    "fineweb_val": 2
+   }
+  },
+  "multi_swe_trajs": {
+   "docs_scanned": 7605,
+   "docs_with_any_hit": 3986,
+   "docs_dropped": 310,
+   "matched_hashes": 507,
+   "rare_hashes": 421,
+   "dropped_by_target": {
+    "rate_pairlogs": 252,
+    "heldout_agent": 37,
+    "gb_enwik9": 17,
+    "eval_files": 12,
+    "heldout_syslog": 8,
+    "agenttrove64": 1,
+    "fineweb_val": 1
+   }
+  },
+  "mini_coder_400k": {
+   "docs_scanned": 31387,
+   "docs_with_any_hit": 2384,
+   "docs_dropped": 539,
+   "matched_hashes": 802,
+   "rare_hashes": 755,
+   "dropped_by_target": {
+    "rate_pairlogs": 265,
+    "eval_files": 224,
+    "heldout_agent": 76,
+    "agenttrove64": 21,
+    "gb_enwik9": 10,
+    "heldout_syslog": 2
+   }
+  },
+  "nocode_trajs": {
+   "docs_scanned": 2271,
+   "docs_with_any_hit": 216,
+   "docs_dropped": 62,
+   "matched_hashes": 84,
+   "rare_hashes": 43,
+   "dropped_by_target": {
+    "eval_files": 27,
+    "heldout_agent": 19,
+    "fineweb_val": 13,
+    "heldout_syslog": 9,
+    "rate_pairlogs": 6
+   }
+  },
+  "tracetrial": {
+   "docs_scanned": 52995,
+   "docs_with_any_hit": 3699,
+   "docs_dropped": 82,
+   "matched_hashes": 597,
+   "rare_hashes": 37,
+   "dropped_by_target": {
+    "rate_pairlogs": 62,
+    "eval_files": 27,
+    "gb_enwik9": 6,
+    "agenttrove64": 1,
+    "heldout_agent": 1
+   }
+  },
+  "cooperbench_trajs": {
+   "docs_scanned": 8247,
+   "docs_with_any_hit": 2067,
+   "docs_dropped": 227,
+   "matched_hashes": 295,
+   "rare_hashes": 230,
+   "dropped_by_target": {
+    "rate_pairlogs": 164,
+    "heldout_agent": 75,
+    "eval_files": 6,
+    "heldout_syslog": 5,
+    "agenttrove64": 1
+   }
+  },
+  "cooperbench_qwen9b": {
+   "docs_scanned": 1114,
+   "docs_with_any_hit": 442,
+   "docs_dropped": 147,
+   "matched_hashes": 271,
+   "rare_hashes": 189,
+   "dropped_by_target": {
+    "rate_pairlogs": 117,
+    "heldout_agent": 28,
+    "heldout_syslog": 7,
+    "agenttrove64": 3,
+    "eval_files": 3,
+    "gb_enwik9": 2
+   }
+  },
+  "muse_glimmer": {
+   "docs_scanned": 19306,
+   "docs_with_any_hit": 890,
+   "docs_dropped": 33,
+   "matched_hashes": 313,
+   "rare_hashes": 34,
+   "dropped_by_target": {
+    "eval_files": 29,
+    "rate_pairlogs": 4,
+    "gb_enwik9": 2,
+    "heldout_agent": 1
+   }
+  },
+  "si2ca": {
+   "docs_scanned": 17013,
+   "docs_with_any_hit": 3129,
+   "docs_dropped": 486,
+   "matched_hashes": 840,
+   "rare_hashes": 822,
+   "dropped_by_target": {
+    "rate_pairlogs": 303,
+    "eval_files": 153,
+    "heldout_agent": 45,
+    "gb_enwik9": 30,
+    "agenttrove64": 25,
+    "heldout_syslog": 20
+   }
+  },
+  "efflora_runs": {
+   "docs_scanned": 26921,
+   "docs_with_any_hit": 204,
+   "docs_dropped": 133,
+   "matched_hashes": 576,
+   "rare_hashes": 528,
+   "dropped_by_target": {
+    "rate_pairlogs": 104,
+    "eval_files": 66,
+    "heldout_agent": 64,
+    "gb_enwik9": 16,
+    "heldout_syslog": 14,
+    "agenttrove64": 6
+   }
+  },
+  "ciabench": {
+   "docs_scanned": 7412,
+   "docs_with_any_hit": 1967,
+   "docs_dropped": 108,
+   "matched_hashes": 124,
+   "rare_hashes": 115,
+   "dropped_by_target": {
+    "rate_pairlogs": 95,
+    "agenttrove64": 23,
+    "eval_files": 21,
+    "heldout_syslog": 5,
+    "heldout_agent": 3,
+    "gb_enwik9": 3
+   }
+  },
+  "kwai_minisweplus": {
+   "docs_scanned": 31471,
+   "docs_with_any_hit": 2917,
+   "docs_dropped": 688,
+   "matched_hashes": 1017,
+   "rare_hashes": 923,
+   "dropped_by_target": {
+    "rate_pairlogs": 434,
+    "eval_files": 161,
+    "heldout_agent": 120,
+    "gb_enwik9": 24,
+    "heldout_syslog": 10,
+    "agenttrove64": 4
+   }
+  },
+  "open_swe": {
+   "docs_scanned": 7943,
+   "docs_with_any_hit": 5498,
+   "docs_dropped": 481,
+   "matched_hashes": 543,
+   "rare_hashes": 482,
+   "dropped_by_target": {
+    "rate_pairlogs": 326,
+    "eval_files": 77,
+    "heldout_agent": 72,
+    "gb_enwik9": 55,
+    "agenttrove64": 18,
+    "heldout_syslog": 11,
+    "fineweb_val": 3
+   }
+  },
+  "nemotron_swe": {
+   "docs_scanned": 13121,
+   "docs_with_any_hit": 6166,
+   "docs_dropped": 1070,
+   "matched_hashes": 1499,
+   "rare_hashes": 1398,
+   "dropped_by_target": {
+    "rate_pairlogs": 533,
+    "eval_files": 472,
+    "heldout_agent": 83,
+    "gb_enwik9": 57,
+    "agenttrove64": 47,
+    "heldout_syslog": 15,
+    "fineweb_val": 5
+   }
+  },
+  "nemotron_terminal": {
+   "docs_scanned": 33485,
+   "docs_with_any_hit": 33484,
+   "docs_dropped": 5789,
+   "matched_hashes": 26285,
+   "rare_hashes": 25736,
+   "dropped_by_target": {
+    "agenttrove64": 5553,
+    "rate_pairlogs": 136,
+    "gb_enwik9": 102,
+    "heldout_agent": 64,
+    "eval_files": 32,
+    "heldout_syslog": 13,
+    "fineweb_val": 2
+   }
+  },
+  "ultradata_agent": {
+   "docs_scanned": 23062,
+   "docs_with_any_hit": 794,
+   "docs_dropped": 176,
+   "matched_hashes": 236,
+   "rare_hashes": 186,
+   "dropped_by_target": {
+    "rate_pairlogs": 74,
+    "gb_enwik9": 54,
+    "eval_files": 52,
+    "agenttrove64": 29,
+    "heldout_agent": 24,
+    "heldout_syslog": 6
+   }
+  },
+  "harness_gen": {
+   "docs_scanned": 141072,
+   "docs_with_any_hit": 103,
+   "docs_dropped": 13,
+   "matched_hashes": 25,
+   "rare_hashes": 23,
+   "dropped_by_target": {
+    "eval_files": 6,
+    "heldout_agent": 4,
+    "gb_enwik9": 2,
+    "rate_pairlogs": 1
+   }
+  },
+  "lego_review": {
+   "docs_scanned": 6106,
+   "docs_with_any_hit": 6106,
+   "docs_dropped": 701,
+   "matched_hashes": 1355,
+   "rare_hashes": 1297,
+   "dropped_by_target": {
+    "rate_pairlogs": 596,
+    "eval_files": 66,
+    "gb_enwik9": 49,
+    "heldout_syslog": 46,
+    "heldout_agent": 27,
+    "agenttrove64": 19
+   }
+  },
+  "mas_sys": {
+   "docs_scanned": 2246,
+   "docs_with_any_hit": 174,
+   "docs_dropped": 44,
+   "matched_hashes": 54,
+   "rare_hashes": 19,
+   "dropped_by_target": {
+    "heldout_agent": 32,
+    "rate_pairlogs": 12,
+    "eval_files": 2
+   }
+  },
+  "aos_bench": {
+   "docs_scanned": 8091,
+   "docs_with_any_hit": 489,
+   "docs_dropped": 177,
+   "matched_hashes": 364,
+   "rare_hashes": 317,
+   "dropped_by_target": {
+    "rate_pairlogs": 103,
+    "gb_enwik9": 65,
+    "heldout_agent": 39,
+    "eval_files": 37,
+    "agenttrove64": 34,
+    "heldout_syslog": 4,
+    "fineweb_val": 1
+   }
+  },
+  "redline_codex": {
+   "docs_scanned": 97,
+   "docs_with_any_hit": 26,
+   "docs_dropped": 26,
+   "matched_hashes": 396,
+   "rare_hashes": 396,
+   "dropped_by_target": {
+    "rate_pairlogs": 23,
+    "eval_files": 12,
+    "heldout_agent": 5
+   }
+  }
+ }
+}

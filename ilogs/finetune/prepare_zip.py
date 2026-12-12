@@ -65,8 +65,20 @@ def zip_tokens(tok, text, S, m_far, m_near, hoist_t=HOIST_T):
     return res.astype(np.uint32), n, ok, len(copies), len(dedup_mod.encode_copies_cols(copies))
 
 
+import re
+_WIKI = re.compile(r"From Wikipedia, the free encyclopedia|(uses|contains) material from the Wikipedia article|Retrieved from \"?https?://\w+\.wikipedia\.org|"
+                   r"content from Wikipedia|from the Wikipedia article|Wikipedia contributors", re.I)  # data/agent_logs/audit_wikipedia.py MARKERS
+_WLINK = re.compile(r"\bwikipedia\.org/wiki/", re.I)
+_CANARY = re.compile(r"BENCHMARK DATA SHOULD NEVER APPEAR|canary GUID|canary string", re.I)
+
+
+def DROP_TEXT(text):
+    """Mix v5 rule for promoted tokenizer-only sources: Wikipedia markers, more than 3 Wikipedia links, or a canary."""
+    return bool(_WIKI.search(text) or _CANARY.search(text)) or len(_WLINK.findall(text)) > 3
+
+
 def work(args):
-    src_file, out_base, model, rows, old, table = args  # rows: sorted parquet row indices to keep; old: their tokens/qwen3_min records
+    src_file, out_base, model, rows, old, table, table_drop = args  # rows: sorted parquet row indices to keep; old: their tokens/qwen3_min records
     tok = P.tokenizer(model)
     f = pq.ParquetFile(src_file)
     md = f.metadata
@@ -89,7 +101,10 @@ def work(args):
                 bad += sha != int(o["sha1"])
                 split = 1 if int.from_bytes(h[8:12], "little") % 1000 < 5 else 0
                 S, mf, mn = setting(h, split, table)
-                res, n_full, hoisted, ncp, cpb = zip_tokens(tok, text, S, mf, mn)
+                if table_drop and DROP_TEXT(text):  # promoted tokenizer-only source: Wikipedia text or a benchmark canary
+                    res, n_full, hoisted, ncp, cpb = np.zeros(0, np.uint32), 0, False, 0, 0  # ntok 0: data.Corpus drops it
+                else:
+                    res, n_full, hoisted, ncp, cpb = zip_tokens(tok, text, S, mf, mn)
                 res.tofile(out)
                 d = docs[i]
                 d["offset"], d["ntok"], d["nbytes"], d["sha1"], d["secret"], d["split"], d["row"] = off, len(res), len(text.encode("utf-8")), sha, bool(o["secret"]), split, r
@@ -103,11 +118,12 @@ def work(args):
     return out_base, docs, bad
 
 
-def choose(source, budget, val_budget, seed=0):
+def choose(source, budget, val_budget, seed=0, min_root=None, exclude=()):
     """[(session shard, rows, old records)] of a source: shards in seeded order, training documents in seeded order until
     `budget` minified tokens, plus the validation documents of every shard (val_budget > 0: until that many tokens)."""
     rng = np.random.default_rng([seed, zlib.crc32(source.encode())])
-    files = sorted(glob.glob(str(ROOT / "tokens" / "qwen3_min" / source / "part-*.docs.npy")))
+    files = sorted(glob.glob(str((min_root or ROOT / "tokens" / "qwen3_min") / source / "part-*.docs.npy")))
+    exclude = np.asarray(sorted(exclude), np.int64)
     out, left, vleft = [], budget, val_budget
     for k in rng.permutation(len(files)):
         name = Path(files[k]).name[: -len(".docs.npy")]
@@ -125,6 +141,8 @@ def choose(source, budget, val_budget, seed=0):
             va = va[: int(np.searchsorted(np.cumsum(d["ntok"][va]), vleft)) + 1] if vleft > 0 else va[:0]
             vleft -= int(d["ntok"][va].sum())
         keep = np.sort(np.concatenate([tr, va]))
+        if len(exclude):  # agent_train_xfilter.py drops (applied after the choice, so the scanned and built sets agree)
+            keep = keep[~np.isin(d["sha1"][keep], exclude)]
         if len(keep):
             out.append((str(sess), d["row"][keep].astype(np.int64), d[keep]))
     return out
@@ -143,21 +161,32 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--settings", default="v1", choices=list(TABLES), help="dedup / segment table per document; long: tokens/qwen3_zip32 "
                     "(pass --out-name qwen3_zip32)")
+    ap.add_argument("--tokonly-train", action="store_true", help="mix v5: build catalog.TRAIN_V5 (= heldout_eval.AGENT_TRAIN_V5) sources (tokenizer-only, "
+                    "promoted) from tokens/qwen3_min_tokonly, with DROP_TEXT and --exclude")
+    ap.add_argument("--exclude", default=None, help="JSON {source: [sha1, ...]} of documents to leave out (agent_train_xfilter.py)")
     ap.add_argument("--summary-only", action="store_true", help="only rewrite prepare_zip.json from the shards on disk")
     a = ap.parse_args()
     sys.path.insert(0, str(P.REPO / "data" / "agent_logs"))
     import catalog
     model = a.model or sorted(glob.glob(P.MODEL + "/*/"))[0]
     sources = a.sources or sorted(s for s in catalog.SOURCES if (ROOT / "tokens" / "qwen3_min" / s).is_dir())
-    skip = [s for s in sources if s in catalog.TOKENIZER_ONLY or s in catalog.GENERAL or s not in catalog.SOURCES]
+    promoted = set()
+    if a.tokonly_train:
+        promoted = set(catalog.TRAIN_V5)  # = heldout_eval.AGENT_TRAIN_V5 (asserted there; not imported here: it pulls in torch)
+        sources = a.sources or list(catalog.TRAIN_V5)
+    skip = [s for s in sources if s not in promoted and (s in catalog.TOKENIZER_ONLY or s in catalog.GENERAL or s not in catalog.SOURCES)]
     if skip:
         raise SystemExit(f"not agent training sources: {skip}")
+    excl = json.loads(Path(a.exclude).read_text()) if a.exclude else {}
+    if promoted and not excl:
+        raise SystemExit("--tokonly-train needs --exclude (agent_train_xfilter.py output)")
     jobs = []
     for s in sources:
-        for sess, rows, old in choose(s, a.budget, a.val_budget, a.seed):
+        mr = ROOT / "tokens" / "qwen3_min_tokonly" if s in promoted else None
+        for sess, rows, old in choose(s, a.budget, a.val_budget, a.seed, min_root=mr, exclude=excl.get(s, ())):
             base = str(ROOT / "tokens" / a.out_name / s / Path(sess).stem)
             if a.force or not os.path.exists(base + ".docs.npy"):
-                jobs.append((sess, base, model, rows, old, a.settings))
+                jobs.append((sess, base, model, rows, old, a.settings, s in promoted))
     print(f"{len(sources)} sources, {len(jobs)} shards to do, {sum(len(j[3]) for j in jobs):,} documents, "
           f"{sum(int(j[4]['ntok'].sum()) for j in jobs) / 1e9:.2f}B minified tokens", flush=True)
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")

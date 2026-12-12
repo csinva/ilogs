@@ -415,3 +415,26 @@ R7 = {
 for _k, (_src, _lic, _kind, _note) in R7.items():
     _u = _src.get("git") or _src["url"][0]
     TOKENIZER_ONLY[_k] = (_kind, _u, _lic, "", "round 7", _note)
+
+# ---------------------------------------------------------------- mix v5 (2026-12-12; user: "a larger corpus ... scaled up ~2x ... vet everything
+# for licenses"): tokenizer-only agent sources PROMOTED to training (ilogs/finetune/heldout_eval.AGENT_TRAIN_V5; mix.py --version v5).
+# Nothing new was downloaded: each source is already in TOKENIZER_ONLY with the licence read on its card / LICENSE at download
+# time (download.py re-checks the licence tag and the card for canary / no-training text before fetching). Re-checked
+# 2026-12-12 against the Hugging Face API licence tag (all public, not gated) and the card text of the aggregated sets: all Apache-2.0,
+# MIT, CC-BY-4.0, CC0-1.0, or (coderforge, no repo tag) a permissive licence on every row; no NC, no ShareAlike, no canary request.
+# Dropped at this check: ultradata_agent (Apache-2.0 tag, but the card says it aggregates upstream data and that some samples carry no
+# redistribution or training rights). Dropped after the eval filter: nemotron_terminal (every scanned document shares windows
+# with the AgentTrove64 eval set; results/agent_train_v5_xfilter.json). Dropped after the build: harness_gen, hivetrace, efflora_runs,
+# nocode_trajs (mostly sessions without tool calls, which data.Corpus drops) and agentnative (1M tokens left after the eval filter).
+# Filters before training: data/agent_logs/agent_train_xfilter.py (strict 32-token fingerprint filter against report 01 eval files,
+# rate_pairlogs, enwik9, agenttrove64, the frozen heldout_agent / heldout_syslog / fineweb_val documents, heldout code / json;
+# results/agent_train_v5_xfilter.json) and prepare_zip.DROP_TEXT (Wikipedia markers, > 3 Wikipedia links, benchmark canaries).
+# source -> (licence and evidence as recorded in TOKENIZER_ONLY, why it was taken)
+TRAIN_V5 = {s: (TOKENIZER_ONLY[s][2], TOKENIZER_ONLY[s][1], TOKENIZER_ONLY[s][0]) for s in [
+    "agentlogs_rest", "netpreme_cc", "jackrong_cc", "pngwn_pi", "opencode_rollouts", "agentcap",
+    "nanoswe", "complexity_trap", "sweagent_rl", "coderforge", "multi_swe_trajs", "mini_coder_400k",
+    "tracetrial", "cooperbench_trajs", "cooperbench_qwen9b", "muse_glimmer", "si2ca", "ciabench",
+    "kwai_minisweplus", "open_swe", "nemotron_swe", "lego_review",
+    "mas_sys", "aos_bench", "redline_codex"]}
+_PERMISSIVE = ("Apache-2.0", "MIT", "CC-BY-4.0", "CC0-1.0", "per-row")
+assert all(any(p in v[0] for p in _PERMISSIVE) and "SA" not in v[0] and "NC" not in v[0] for v in TRAIN_V5.values())

@@ -80,6 +80,25 @@ SYSLOG_TRAIN_R7 = ["clp_openstack", "pkgforge_logs", "witfoo_syslog", "beats_fix
 SYSLOG_TRAIN_V3 = SYSLOG_TRAIN + SYSLOG_TRAIN_R7
 AGENT_TRAIN = []  # tokenizer-only agent sources that go into training: none (they would have to leave AGENT)
 assert not set(SYSLOG) & set(SYSLOG_TRAIN_V3) and not set(AGENT) & set(AGENT_TRAIN)
+# Mix v5 (2026-12-12, corpus ~2x): tokenizer-only agent sources promoted to training (catalog.TRAIN_V5 has the licence evidence).
+# Kept apart from AGENT_TRAIN so the frozen heldout_sets.json split is unchanged (none of them is a held-out source). Built into
+# tokens/qwen3_zip32 by prepare_zip --tokonly-train after data/agent_logs/agent_train_xfilter.py (strict eval / held-out filter).
+# Not promoted: agenttrove (source of the AgentTrove64 eval set), swarmworld_repl (copy of held-out swarmworld), nebius_*
+# (copies of swe_rebench_lb), tb2_yoonholee / tb21_qwen / apex_tb21 (benchmark canaries), amongus_x (card: no deception
+# training), cogym_real / agenttracer / security_small (CC-BY-SA parts), deepswe_failed / openhands_evals / openhands_qwen8b
+# (licence tag without a card), ultradata_agent (card: aggregated upstream licences, some samples carry
+# no training rights), nemotron_terminal (dropped after the filter: all its scanned documents share windows with AgentTrove64,
+# 5,553 of them rare ones, so it is too close to that eval set); after the build, harness_gen, hivetrace, efflora_runs,
+# nocode_trajs (0-21% of tokens in sessions with tool calls, so data.Corpus would drop most) and agentnative (1M tokens left after
+# the eval filter); freeinference (message text not verified), web-research sets (Wikipedia pages in tool output).
+AGENT_TRAIN_V5 = ["agentlogs_rest", "netpreme_cc", "jackrong_cc", "pngwn_pi", "opencode_rollouts", "agentcap",
+                  "nanoswe", "complexity_trap", "sweagent_rl", "coderforge", "multi_swe_trajs", "mini_coder_400k",
+                  "tracetrial", "cooperbench_trajs", "cooperbench_qwen9b", "muse_glimmer", "si2ca", "ciabench",
+                  "kwai_minisweplus", "open_swe", "nemotron_swe", "lego_review",
+                  "mas_sys", "aos_bench", "redline_codex"]
+assert not set(AGENT_TRAIN_V5) & set(AGENT + SYSLOG + SYSLOG_TRAIN_V3) and "agenttrove" not in AGENT_TRAIN_V5
+import catalog as _catalog  # noqa: E402  (data/agent_logs is on sys.path since the prepare import)
+assert list(_catalog.TRAIN_V5) == AGENT_TRAIN_V5, "catalog.TRAIN_V5 (read by prepare_zip) and AGENT_TRAIN_V5 differ"
 BUDGET = {"heldout_agent": 1_800_000, "heldout_syslog": 1_600_000, "fineweb_val": 1_000_000}  # minified tokens per set
 FILES = {"heldout_code": "/data20/chandan.singh/data/heldout/code_*.py.txt",
          "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl",
