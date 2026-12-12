@@ -58,9 +58,8 @@ ilogs.decompress_file("large_text.txt.ilog")
   patched around; binary input and tiny inputs fall back to xz when it is smaller.
 - **Safe on new machines.** `ilogs --doctor` checks versions, the C compiler Triton needs, the GPU, the weights, and runs a
   self-test: the coder must reproduce a known archive on first load on each machine setup, or ilogs refuses to run.
-  compress decodes its own output before returning it (inputs up to 16 MB by default, `verify=True` / `--verify` for any
-  size, always with `--rm`). Archives record the weight and tokenizer hashes and the writer's environment (`ilogs -l -v`), so
-  a mismatched install fails at once. `ILOGS_*` research flags, which can change archive bytes, are refused unless
+  `verify=True` / `--verify` decodes each archive before writing it (it costs a decode; always on with `--rm`). Archives
+  record the weight and tokenizer hashes and the writer's environment (`ilogs -l -v`), so a mismatched install fails at once. `ILOGS_*` research flags, which can change archive bytes, are refused unless
   `ILOGS_RESEARCH=1`.
 - **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v19.10`, `ilogs/versions.py`), and
   decompress loads that coder.

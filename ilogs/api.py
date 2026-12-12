@@ -21,8 +21,8 @@ benchmarks measure. decompress checks every frame's length and CRC32, and checks
 starts the model, so a mismatched install fails at once with a clear message instead of after a long decode.
 
 Safety: a coder is self-tested on first load on each machine setup (a fixed text must give a known archive and decode
-back; passes are cached), and compress decodes its own output before returning it for inputs up to VERIFY_AUTO bytes
-(verify=True for any size), so an archive that would not decode is never handed out. Research flags (ILOGS_* environment
+back; passes are cached), and compress(verify=True) decodes its own output before returning it (the CLI does so before --rm deletes
+an input), so an archive that would not decode is never handed out. Research flags (ILOGS_* environment
 variables) can change archive bytes and are refused unless ILOGS_RESEARCH=1.
 
 Input bytes are coded as given (no JSON minification), as in the per-GB benchmarks.
@@ -56,7 +56,6 @@ FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PATCH = 0.01  # a frame with more non-UTF-8 bytes than this fraction goes to xz
 MIN_FREE_GB = 12  # free GPU memory the coder needs (weights, kernels and a few hundred KV slots)
-VERIFY_AUTO = 16 << 20  # compress verifies inputs up to this size by default
 ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH"}
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test: sha256 prefixes of the archives of _selftest_text() per coder (H100), one per archive path
@@ -518,16 +517,13 @@ def _header(name):
     return MAGIC + bytes([FORMAT, len(b)]) + b
 
 
-def _verify(verify, size):
-    return size <= VERIFY_AUTO if verify is None else bool(verify)
-
 
 # --------------------------------------------------------------------------- public API
-def compress(data, *, coder=DEFAULT_CODER, verify=None):
-    """Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive. verify (default: inputs up to 16 MB)
-    decodes each frame before returning, so a faulty engine raises instead of handing out an unreadable archive."""
+def compress(data, *, coder=DEFAULT_CODER, verify=False):
+    """Compress bytes (or a str, taken as UTF-8) losslessly; returns the archive. verify=True decodes each frame before
+    returning (it costs a decode), so a faulty engine raises instead of handing out an unreadable archive."""
     data = data.encode("utf-8") if isinstance(data, str) else bytes(data)
-    v = _verify(verify, len(data))
+    v = bool(verify)
     w = io.BytesIO()
     w.write(_header(coder))
     for c in _chunks(io.BytesIO(data)):
@@ -559,11 +555,11 @@ def _out(src, dst, force, default):
     return dst
 
 
-def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=None):
+def compress_file(src, dst=None, *, coder=DEFAULT_CODER, force=False, verify=False):
     """Compress a file to dst (default src + ".ilog"), streaming frame by frame; returns dst. verify as in compress()."""
     src = Path(src)
     dst = _out(src, dst, force, Path(str(src) + SUFFIX))
-    v = _verify(verify, src.stat().st_size)
+    v = bool(verify)
     tmp = dst.with_name(dst.name + ".part")
     try:
         with open(src, "rb") as r, open(tmp, "wb") as w:

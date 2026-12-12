@@ -34,7 +34,7 @@ def _one(a, f):
         n_in, n_out = len(src), len(out)
     else:
         fn = api.decompress_file if a.decompress else api.compress_file
-        kw = {} if a.decompress else {"coder": a.coder, "verify": a.verify or a.rm or None}
+        kw = {} if a.decompress else {"coder": a.coder, "verify": a.verify or a.rm}
         dst = fn(f, a.output, force=a.force, **kw)
         n_in, n_out = os.path.getsize(f), os.path.getsize(dst)
         if a.rm:
@@ -53,8 +53,8 @@ def main(argv=None):
     p.add_argument("-o", "--output", help="output file (one input)")
     p.add_argument("-f", "--force", action="store_true", help="overwrite outputs")
     p.add_argument("--rm", action="store_true", help="remove each input after a successful, verified write")
-    p.add_argument("--verify", action="store_true", default=None,
-                   help="decode each archive before writing it (default: inputs up to 16 MB, and always with --rm)")
+    p.add_argument("--verify", action="store_true",
+                   help="decode each archive before writing it (costs a decode; always on with --rm)")
     p.add_argument("--doctor", action="store_true", help="check whether this machine can run ilogs, then exit")
     p.add_argument("-l", "--list", action="store_true", help="show the coder, sizes and ratio of archives")
     p.add_argument("-t", "--test", action="store_true", help="decompress and check archives, write nothing")

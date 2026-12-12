@@ -108,8 +108,8 @@ def test_verify_catches_engine_fault(fake, monkeypatch):
     from ilogs import gb_archive
     monkeypatch.setattr(gb_archive, "decompress_archive", lambda c, b: [bytes(b).decode("utf-8")[:-1]])
     with pytest.raises(RuntimeError, match="did not decode"):
-        ilogs.compress(b"hello world\n" * 10)
-    ilogs.compress(b"hello world\n" * 10, verify=False)  # no check asked: the archive is returned
+        ilogs.compress(b"hello world\n" * 10, verify=True)
+    ilogs.compress(b"hello world\n" * 10)  # default: no decode, the archive is returned
 
 
 def test_research_flags(monkeypatch):
