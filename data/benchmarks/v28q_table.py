@@ -25,7 +25,7 @@ def pct(x, y):
 
 
 def main():
-    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*")) + sorted(p.name for p in QD.glob("kvw3_*")) + sorted(p.name for p in QD.glob("strd_*")) + sorted(p.name for p in QD.glob("prn*"))
+    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*")) + sorted(p.name for p in QD.glob("kvw3_*")) + sorted(p.name for p in QD.glob("strd_*")) + sorted(p.name for p in QD.glob("prn*")) + sorted(p.name for p in QD.glob("hp_*"))
     out = {}
     for t in tags:
         row = {}
@@ -47,6 +47,8 @@ def main():
             refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), "scan16_N": ("scan16_N", "scan16_N")}
         if t.startswith("prn"):  # il02-prn (13 / 12-layer cuts of v19 = kvw16_B, healed at 4K-event units from prn13_start / prn12_start): vs v19 and v28q
             refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), "v28q": ("v28q", "v28q")}
+        if t.startswith("hp_"):  # il02-hp (5K-step 1-node LR / KD arms from prn12_start, seed 52): vs v19 and the control hp_c
+            refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), **({"hp_c": ("hp_c", "hp_c")} if t != "hp_c" else {})}
         for seg in (4096, 8192, 16384):  # 16384: kvw16 evals (il02_kvw_eval.sbatch SEGS="8192 16384")
             b = load(QD / t, f"ev{seg}")
             if not b:
