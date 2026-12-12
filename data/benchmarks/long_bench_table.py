@@ -1784,6 +1784,8 @@ def loghub_points():
     out = {}
     for kind, ver, _, _ in LOGHUB_SER:
         for sg in sorted({r.get("segment") for r in R if r["set"] == "t1_loghub" and r.get("version") == ver}):
+            if not JOIN[kind][2][0] <= (sg or 0) <= JOIN[kind][2][1]:  # Fig. 2a's segment range (the long-window 4K run only lends its steady rate)
+                continue
             a = next((r for r in reversed(R) if r["set"] == "t1_loghub" and r.get("version") == ver and r.get("segment") == sg and " [" not in r["arm"]), None)
             rate = a and next((x for x in R if x["set"] == "rate_loghub" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
             if not rate:
@@ -1872,7 +1874,9 @@ def fig_loghub():
         summ += f". The long-window model reaches {L[lb]['ratio']:.1f} at {lb // 1024}K ({fmt(L[lb]['zip'])} / {fmt(L[lb]['unzip'])})"
     if C:
         cb = max(C, key=lambda m: C[m]["ratio"])
-        summ += f"; the best classical compressor, {cb}, {C[cb]['ratio']:.1f}"
+        fc = min((m for m in C if C[m]["ratio"] < lm["ratio"]), key=lambda m: -C[m]["ratio"], default=None)  # the best one below v19.7
+        summ += (f"; the best classical compressor, {cb}, reaches {C[cb]['ratio']:.1f} at {fmt(C[cb]['zip'])} / {fmt(C[cb]['unzip'])} per GB on 8 CPUs"
+                 + (f", the best fast one, {fc}, {C[fc]['ratio']:.1f}" if fc else ""))
     ov = json.loads(LOGHUB_OVERLAP.read_text()) if LOGHUB_OVERLAP.exists() else None
     man = json.loads(LOGHUB_MANIFEST.read_text()) if LOGHUB_MANIFEST.exists() else None
     systems = ", ".join(man["systems"]) if man else "14 systems"
