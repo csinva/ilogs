@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
-from svg_scatter import darken, legend_icon, scatter  # noqa: E402
+from svg_scatter import axis_range, darken, legend_icon, scatter  # noqa: E402
 from fig_tradeoff import caps_below, fmt, tick  # noqa: E402  (Fig. 3's time formats and per-GB axis ticks)
 
 from report_blocks import R01 as REPORT, PLAN, put  # figures: report 01; tables: report 01b (reports/01b_plan.html)
@@ -568,10 +568,19 @@ def figure(S, gpu_only=False):
     pts, what, (segs_lo, segs_hi) = figure_points(S, gpu_only)
     if not pts:
         return ""
+    XE = {"zip": 1, "unzip": 2}  # Fig. 1: extra x decades for labels
+    f1notes = ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
+               {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True})
+    mpts, mac_cap, lims = [], "", {}
+    if not gpu_only:  # Fig. 1: the H100 row and the Mac row share each column's axes (their ranges joined)
+        mpts, mac_cap = fig1_mac(pts)
+        for k in ("zip", "unzip"):
+            rs = [axis_range([dict(p, x=p[k]) for p in q if p[k] is not None], 1, xextra=XE[k]) for q in (pts, mpts) if any(p[k] is not None for p in q)]
+            lims[k] = (min(r[0] for r in rs), max(r[1] for r in rs), min(r[2] for r in rs), max(r[3] for r in rs))
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
-                      notes=() if gpu_only else ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
-                                                {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
+                      notes=() if gpu_only else f1notes, xextra=0 if gpu_only else XE[k], bold_first=True,
+                      xlim=lims[k][:2] if lims else None, ylim=lims[k][2:] if lims else None) for k in ("zip", "unzip")]
     if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
         p10 = []
         for (kind, label), d in MB10.items():
@@ -641,10 +650,12 @@ def figure(S, gpu_only=False):
                  'capture, compilation, any per-archive tuning and the end-of-queue drain are all included), read at 10 MB, plus the model load; not calibrated. '
                  'Ratio: the per-GB ratio with the vocabulary bitmap and any gains header paid once per 10 MB. Weighted as above. What they show: per-archive tuning (v18.9 to v18.13, the right-hand group in zip) costs 65-85 s per 10 MB; and longer segments lose at 10 MB (v19.4 unzip 16.8 / 22.3 / 29.0 s at 2K / 8K / 16K, v19 32K 41 s), so 8K wins the 8K-16K near-tie of the per-GB panels.</div>'
                  '<div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels10) + "</div>")
-    mac_cap = ""
-    if not gpu_only:  # Fig. 1's lower row: the Mac
-        mrow, mac_cap = fig1_mac(pts)
-        body += mrow
+    if mpts:  # Fig. 1's lower row: the Mac, on the same axes as the H100 panel above it
+        body += ('<div style="display:flex;gap:12px;margin-top:.4rem">' + "".join(
+            '<div style="flex:1 1 0;min-width:0">' + scatter([dict(p, x=p[k]) for p in mpts if p[k] is not None], f"{k.capitalize()} on the Mac",
+                                                             f"{k.capitalize()} time per GB on the Mac (estimated)", "compression ratio (higher is better)", tick, 1,
+                                                             notes=f1notes, xextra=XE[k], bold_first=True, xlim=lims[k][:2], ylim=lims[k][2:]) + "</div>"
+            for k in ("zip", "unzip")) + "</div>")
     body += "</figure>\n"
     if gpu_only:
         return ('<figure id=fig-2a><figcaption>Fig. 2a. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
@@ -720,7 +731,7 @@ def mac_ilogs_rates():
 
 def fig1_mac(pts):
     """Fig. 1's lower row: the H100 row's series that run on the Mac (classical, gptzip, ilogs-v1), cloned from pts (figure_points'
-    Fig. 1 points) with the Mac's times. Returns (panels html, caption sentence)."""
+    Fig. 1 points) with the Mac's times. Returns (Mac points, caption sentence); figure() draws them on the H100 row's axes."""
     lin = load_classical()
     mac = {}  # (kind, label) -> {part: (ratio, zip s/GB, unzip s/GB, ok)}
     for (part, m), x in load_classical([f for f in MAC_CLASSICAL if f.exists()]).items():
@@ -759,17 +770,9 @@ def fig1_mac(pts):
             for k in ("link", "lcolor"):  # no long-window model on the Mac
                 q.pop(k, None)
             mpts.append(q)
-    if not mpts:
-        return "", ""
-    panels = [scatter([dict(p, x=p[k]) for p in mpts if p[k] is not None], f"{k.capitalize()} on the Mac", f"{k.capitalize()} time per GB on the Mac (estimated)",
-                      "compression ratio (higher is better)", tick, 1,
-                      notes=({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
-                             {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True}),
-                      xextra={"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
-    html = ('<div style="display:flex;gap:12px;margin-top:.4rem">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div>")
     pend = [k for k, D in (("zip", zp), ("unzip", unz)) if not any(len(d) == len(PARTS) for d in D.values())]
     segs = sorted({sg for D in (zp, unz) for sg, d in D.items() if len(d) == len(PARTS)})
-    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, only the methods that run on the Mac (tufazip and ilogs-v0.5 need CUDA and vLLM). '
+    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, only the methods that run on the Mac (tufazip and ilogs-v0.5 need CUDA and vLLM), on the same axes as the panel above. '
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
            '(the Mac sampled one chunk per part). ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets at '
@@ -777,7 +780,7 @@ def fig1_mac(pts):
            + ("pending" if "unzip" in pend else "decodes the H100&rsquo;s v19.5 archives (byte-identical to v19.7&rsquo;s)")
            + "; zip " + ("pending" if "zip" in pend else "is v19.7&rsquo;s own")
            + '; ratio: the H100 v19.7 point&rsquo;s at the same segment length (same bytes).')
-    return html, cap
+    return mpts, cap
 
 
 V2RES = Path("data/benchmarks/results/v2_full")  # ilogs-gpu-v2 against v1 in the same job (data/benchmarks/vllm_long_bench.py)
