@@ -722,19 +722,19 @@ MAC_MODEL = {"v197sgb": "s", "v197lgb": "l"}
 
 
 def mac_ilogs_rates():
-    """({(model, segment): {part: (h/GB, version)}} for unzip, same for zip): the fastest exact Mac row per model ("s" short-window,
-    "l" long-window), segment and part of the 64 MB rate sets."""
-    def best(rows, vre, hkey, ok):
+    """({(model, segment): {part: (h/GB, version)}} for unzip, same for zip): per model ("s" short-window, "l" long-window), segment
+    and part of the 64 MB rate sets, the newest exact unzip row (the file's last: the current Mac engine) and the fastest identical zip row."""
+    def best(rows, vre, hkey, ok, newest=False):
         out = {}
         for r in rows:
             p = MAC_SET.get(r.get("set_id") or r.get("set"))
             names = [s for s in (r.get("version_key"), r.get("version")) if s]
             if p and any(vre.match(s) for s in names) and r.get(ok) and r.get(hkey) and r.get("segment"):
                 d = out.setdefault(("l" if any("long-window" in s for s in names) else "s", r["segment"]), {})
-                if p not in d or r[hkey] < d[p][0]:
+                if p not in d or newest or r[hkey] < d[p][0]:
                     d[p] = (r[hkey], r.get("version_key") or r["version"])
         return out
-    return (best(json.load(open(MACU))["runs"] if MACU.exists() else [], MAC_UNZIP_V, "hours_per_gb", "exact"),
+    return (best(json.load(open(MACU))["runs"] if MACU.exists() else [], MAC_UNZIP_V, "hours_per_gb", "exact", newest=True),
             best(json.load(open(MACZ))["rows"] if MACZ.exists() else [], MAC_ZIP_V, "zip_h_per_gb_mac", "zip_identical"))
 
 
@@ -759,7 +759,7 @@ def mac_v05():
         p, sg = g.get("part") or (m and m[1]), g.get("segment") or (m and int(m[2]))
         z, u = g.get("zip_s_per_GB"), g.get("unzip_s_per_GB")
         if p in PARTS and sg and z and u:
-            out.setdefault(int(sg), {})[p] = (g.get("ratio_gm") or g.get("ratio"), z, u, bool(g.get("roundtrip")))
+            out.setdefault(int(sg), {})[p] = (g.get("ratio_gm") or g.get("ratio") or g.get("ratio_decodepath"), z, u, bool(g.get("roundtrip")))
     return out
 
 
@@ -854,7 +854,7 @@ def fig1_mac(pts):
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
            f'(the Mac sampled one chunk per part).{tzs}{v05s} ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets: {meas}; '
-           f'unzip decodes the H100&rsquo;s v19.5 to v19.7 archives (byte-identical), zip is v19.7&rsquo;s own; ratio: the H100 v19.7 point&rsquo;s at the '
+           f'unzip decodes the H100&rsquo;s v19.5 to v19.7 archives (byte-identical), zip is v19.7&rsquo;s own (fastest byte-identical run), unzip the newest exact run (the current Mac engine); ratio: the H100 v19.7 point&rsquo;s at the '
            'same model and segment length (same bytes).' + (f' Pending: {"; ".join(pend)}.' if pend else ""))
     return mpts, cap
 
