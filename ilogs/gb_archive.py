@@ -208,8 +208,9 @@ GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep t
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
                      scales=None):
-    """scales (ilogs/archive_scales.py; archive version byte VERSION + 2, needs gains): per-archive channel scales tuned jointly
-    with the norm gains, dict(lr=4e-3, gains_lr=None); the k blob follows the gains blob; dropped with them (GAINS_DROP_PCT).
+    """scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
+    sample_bytes=16e6, seed=0, sample_texts=None); alone, or tuned jointly with the norm gains when gains is set too. The k blob
+    follows the (optional) gains blob in the header; kept only if the tuner's held-out estimate pays for it (GAINS_DROP_PCT).
     copy_dp_on: zip-time copy hints (ilogs/copy_dp.py, gated); None = env ILOGS_COPY_DP (default off), True/False = the version's choice.
     pairs (ilogs/pairs.py; header flag 64): token-pair packing of the residual, dict(dict="archive" | "model" | path of a
     shared pairs.npy, n=4096, seg="tokens" | "events", rule="file" | "a" | "mean"); needs the packed vocabulary (vpack).
@@ -225,10 +226,13 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         nonlocal sd
         if scales:
             from . import archive_scales as AS
-            g = dict(gains); g.pop("lr", None)
-            d, ks, info = AS.tune_scales(coder, texts, **g, **scales)
+            o = dict(scales)
+            if gains:
+                for k_ in ("sample_bytes", "sample_texts"):
+                    o.setdefault(k_, gains.get(k_))
+            d, ks, info = AS.tune_scales(coder, texts, gains=bool(gains), **o)
             sd = ks
-            return d, info
+            return (d if gains else None), info
         return tune_gains(coder, texts, **gains)
 
     def prep(texts):
@@ -256,7 +260,8 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         pst["prep_s"] = round(time.time() - t00, 2)
         return texts, flags, counts, offs, G, keep, copies, pst
 
-    if gains:  # v16: per-archive norm gains, tuned on a sample of this archive's texts; the deltas travel in the header.
+    tun = bool(gains or scales)
+    if tun:  # v16: per-archive norm gains (and / or channel scales), tuned on a sample of this archive's texts; the deltas travel in the header.
         # ILOGS_PREP_OVERLAP (default on): the CPU prep runs in a worker thread while the GPU tunes the gains (same bytes)
         from .finetune import archive_gains as AG
         if PREP_OVERLAP:
@@ -271,16 +276,16 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
         else:
             gd, ginfo = tune_g(texts)
             st.update(gains_s=time.time() - t, gains_info=ginfo)
-        gb = AG.serialize(gd)
+        gb = AG.serialize(gd) if gd is not None else b""
         st["gains_bytes"] = len(gb); t = time.time()
         if sd is not None:
             from . import archive_scales as AS
             sb = AS.serialize(sd, len(coder.eng.layers))
             st["scales_bytes"] = len(sb)
-    if not gains or not PREP_OVERLAP:
+    if not tun or not PREP_OVERLAP:
         texts, flags, counts, offs, G, keep, copies, pst = prep(texts)
     st.update(pst); t = time.time()
-    if gd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
+    if gd is not None or sd is not None:  # the tuner's held-out bits scaled to this archive's residual tokens, header included: keep only if they pay
         from .finetune import archive_gains as AG
         ng = AG.net_gain_pct(ginfo, int(keep.sum()))
         st["gains_net_pct"] = ng

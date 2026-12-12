@@ -106,8 +106,8 @@ for mf, mn, thr, mask, kl, mk, g in arms:
         GA = dict(gains=dict(VGAINS or {}, sample_bytes=g * 1_000_000, epochs=int(os.environ.get("GB_GEPOCHS", (VGAINS or {}).get("epochs", 1))), sample_texts=XTUNE))
     else:
         GA = dict(gains=dict(VGAINS, sample_texts=XTUNE)) if VGAINS and mask else {}  # /m0 arms: neither mask nor gains
-    if os.environ.get("GB_SCALES") and GA.get("gains"):  # gains+sc (ilogs/archive_scales.py): GB_SCALES=<scale lr>, e.g. 4e-3
-        GA = dict(GA, scales=dict(lr=float(os.environ["GB_SCALES"])))
+    if os.environ.get("GB_SCALES") and g != 0:  # channel scales (ilogs/archive_scales.py; with the arm's gains if any): GB_SCALES=<lr>, e.g. 4e-3
+        GA = dict(GA, scales=dict(lr=float(os.environ["GB_SCALES"]), sample_bytes=16_000_000, sample_texts=XTUNE))
     torch.cuda.synchronize(); t = time.time(); a = gb_archive.compress_archive(c, x, mf, mn, thr, vmask=mask, keep_len=kl, marker=mk, **VM, **GA); torch.cuda.synchronize(); z = time.time() - t
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t

@@ -154,8 +154,8 @@ class ScaleTuner:
                 mod.register_forward_hook(lambda _m, _i, y, p=p: y * p.to(y.dtype))
 
     def tune(self, data, sample_bytes=16_000_000, lr=4e-3, gains_lr=None, seed=0, S=8192, warmup=20, heldout_frac=0.1,
-             heldout_mode="spread", tmp_dir="/tmp", log=None):
-        """Joint 1-epoch tuning (archive_gains.Tuner.tune's loop: Adam (0.9, 0.99), warmup, cosine to 0.1, clip 1); gains at
+             heldout_mode="spread", tmp_dir="/tmp", log=None, train_gains=True):
+        """train_gains False: the scales alone (gain deltas returned empty). Joint 1-epoch tuning (archive_gains.Tuner.tune's loop: Adam (0.9, 0.99), warmup, cosine to 0.1, clip 1); gains at
         gains_lr (None: lr, as measured), scales at lr. -> (gain deltas {name: int32}, ks {name: int16}, info) with
         heldout_gain_pct / heldout_bits_* of both applied together and header_bytes = gains blob + scales blob."""
         AG, T = self.AG, self.T
@@ -172,15 +172,18 @@ class ScaleTuner:
             segs, held = AG.heldout_split(st, S, heldout_frac, heldout_mode)
         torch.manual_seed(seed)
         T.reset()
+        for p in T.params:
+            p.requires_grad_(train_gains)
         with torch.no_grad():
             for p in self.sc.values():
                 p.fill_(1.0); p.requires_grad_(True)
         sps = list(self.sc.values())
-        opt = torch.optim.Adam([dict(params=T.params, lr=gains_lr or lr), dict(params=sps, lr=lr)], betas=(0.9, 0.99))
+        gps = T.params if train_gains else []
+        opt = torch.optim.Adam(([dict(params=gps, lr=gains_lr or lr)] if gps else []) + [dict(params=sps, lr=lr)], betas=(0.9, 0.99))
         total = max(1, len(segs))
         sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / total)))))
         rng = np.random.default_rng(seed)
-        allp = T.params + sps
+        allp = gps + sps
         torch.cuda.synchronize(); t0 = time.time()
         tot = n = 0.0
         for i in rng.permutation(len(segs)):
@@ -197,7 +200,7 @@ class ScaleTuner:
         sec = time.time() - t0
         tuned = {nm: mod.weight.detach().to(torch.bfloat16).to(torch.float64).cpu() for nm, mod in T.mods.items()}
         gd = AG.deltas_of(AG.quantize(tuned, T.base), T.tensors)
-        gd = {k: v for k, v in gd.items() if np.any(v)}
+        gd = {k: v for k, v in gd.items() if np.any(v)} if train_gains else {}
         ks = {}
         for nm, p in self.sc.items():
             k = torch.round((p.detach().double().cpu() - 1) * (1 << K_BITS)).clamp(K_MIN, K_MAX).to(torch.int64)
@@ -207,8 +210,8 @@ class ScaleTuner:
         with torch.no_grad():
             for p in sps:
                 p.fill_(1.0); p.requires_grad_(False)
-        hdr = len(AG.serialize(gd)) + len(serialize(ks, self.L))
-        info = dict(sample_bytes=nb, sample_tokens=int(len(st)), train_segments=len(segs), heldout_segments=len(held), lr=lr,
+        hdr = (len(AG.serialize(gd)) if train_gains else 0) + len(serialize(ks, self.L))
+        info = dict(train_gains=bool(train_gains), sample_bytes=nb, sample_tokens=int(len(st)), train_segments=len(segs), heldout_segments=len(held), lr=lr,
                     gains_lr=gains_lr or lr, seed=seed, S=S, tune_seconds=round(sec, 2), train_bits_per_token=round(tot / max(n, 1) / math.log(2), 4),
                     header_bytes=hdr, scale_columns=int(sum(p.numel() for p in sps)), heldout_gain_pct=None, heldout_bits_base=None,
                     heldout_bits_tuned=None, heldout_tokens=int(sum(len(x) for x in held)), guard_seconds=0.0, **sinfo)
@@ -232,7 +235,7 @@ class ScaleTuner:
         return gd, ks, info
 
 
-def tune_scales(coder, texts, sample_bytes=16_000_000, lr=4e-3, gains_lr=None, seed=0, sample_texts=None, epochs=1):
+def tune_scales(coder, texts, sample_bytes=16_000_000, lr=4e-3, gains_lr=None, seed=0, sample_texts=None, epochs=1, gains=False):
     """gb_archive zip side (as gb_archive.tune_gains: the sample spread over the chunk by strided passes; one ScaleTuner per
     coder). -> (gain deltas, ks, info)."""
     assert epochs == 1, "one epoch (as measured)"
@@ -243,4 +246,4 @@ def tune_scales(coder, texts, sample_bytes=16_000_000, lr=4e-3, gains_lr=None, s
     if sample_bytes and sum(nb) > sample_bytes:
         k = max(1, int(sum(nb) // sample_bytes))
         src = [src[i] for o in range(k) for i in range(o, len(src), k)]
-    return coder._stuner.tune(src, sample_bytes=sample_bytes, lr=lr, gains_lr=gains_lr, seed=seed)
+    return coder._stuner.tune(src, sample_bytes=sample_bytes, lr=lr, gains_lr=gains_lr, seed=seed, train_gains=gains)
