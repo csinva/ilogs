@@ -34,21 +34,25 @@ ap.add_argument("--kv-tokens", type=int, default=131072, help="tokens of KV cach
 ap.add_argument("--groups", type=int, default=1, help="groups measured per part (0: all)")
 ap.add_argument("--dtype", default="bfloat16")
 ap.add_argument("--check-forward", type=int, default=1)
+ap.add_argument("--fwd-tokens", type=int, default=16384, help="tokens per forward sub-batch of the zip")
+ap.add_argument("--device", default="mps")
+ap.add_argument("--limit-inputs", type=int, default=0, help="first N inputs per part (tests)")
 ap.add_argument("--out", required=True)
 a = ap.parse_args()
 sys.path.insert(0, a.snap)
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
-from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
+from transformers import AutoModelForCausalLM, AutoTokenizer, StaticCache  # noqa: E402
 from ilogs.minify import minify_exact, unminify  # noqa: E402
 
-DEV = "mps"
+DEV = a.device
 T = 1 << 24
 TOP = 1 << 24
 
 
 def sync():
-    torch.mps.synchronize()
+    if DEV == "mps":
+        torch.mps.synchronize()
 
 
 class Enc:
@@ -132,7 +136,8 @@ def zip_forward(model, segs, start):
     for i, s in enumerate(segs):
         x[i, 1:len(s)] = torch.tensor(s[:-1], dtype=torch.long)
     x = x.to(DEV)
-    h = model.model(input_ids=x).last_hidden_state                       # [G, S, d]
+    sb = max(1, a.fwd_tokens // S)                                        # segments per forward sub-batch
+    h = torch.cat([model.model(input_ids=x[i:i + sb]).last_hidden_state for i in range(0, G, sb)])   # [G, S, d]
     los, sizes = [], []
     tgt = torch.zeros((G, S), dtype=torch.long)
     for i, s in enumerate(segs):
@@ -161,14 +166,13 @@ def step_path(model, n, start, pad, segs=None, blobs=None):
     """The token-by-token path for a group of segments of lengths n: with segs (the tokens), encode (decode-path zip) ->
     bytes; with blobs, decode -> token lists. Same model calls, shapes and order either way."""
     G, S = len(n), max(n)
-    cache = None
+    cache = StaticCache(config=model.config, max_cache_len=S, max_batch_size=G, device=DEV, dtype=model.dtype)
     cur = torch.full((G, 1), start, dtype=torch.long, device=DEV)
     encs = [Enc() for _ in range(G)] if segs is not None else None
     decs = [Dec(b) for b in blobs] if blobs is not None else None
     out = [[] for _ in range(G)]
     for t in range(S):
-        o = model(input_ids=cur, past_key_values=cache, use_cache=True)
-        cache = o.past_key_values
+        o = model(input_ids=cur, past_key_values=cache, use_cache=True, cache_position=torch.tensor([t], device=DEV))
         cdf = freqs(o.logits[:, -1])                                     # [G, V]
         if segs is not None:
             tok = torch.tensor([segs[g][t] if t < n[g] else pad for g in range(G)], dtype=torch.long, device=DEV)
@@ -208,7 +212,7 @@ def main():
     Path(a.out).mkdir(parents=True, exist_ok=True)
     for part in a.parts.split(","):
         d = Path(a.inputs, part)
-        names = json.load(open(d / "_order.json"))
+        names = json.load(open(d / "_order.json"))[:a.limit_inputs or None]
         raw = {k: (d / k).read_bytes() for k in names}
         coded = {k: (minify_exact(v) if part == "pairlogs" else (v, False)) for k, v in raw.items()}
         segs, owner = [], []
@@ -239,7 +243,7 @@ def main():
         # bytes of the original input per coded byte (minified PairLogs is shorter): ratios on original bytes
         orig, cod = sum(len(v) for v in raw.values()), sum(len(c[0]) for c in coded.values())
         cb = sum(r["coded_bytes"] for r in rows); ob = cb * orig / cod
-        res = dict(version="ilogs-v0.5 (ilogs-gpu-v1 recipe) on MPS", model=a.model, dtype=a.dtype, device="mps", part=part, segment=a.segment,
+        res = dict(version="ilogs-v0.5 (ilogs-gpu-v1 recipe) in PyTorch", model=a.model, dtype=a.dtype, device=DEV, part=part, segment=a.segment,
                    inputs=len(names), segments_total=len(segs), group_segments=G, kv_tokens=a.kv_tokens, groups_total=len(groups),
                    groups_measured=len(rows), load_s=load_s, minified=part == "pairlogs", orig_bytes=orig, coded_bytes=cod,
                    ratio_forward=ob / sum(r["archive_forward_bytes"] for r in rows),
