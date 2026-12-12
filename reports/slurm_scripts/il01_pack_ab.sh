@@ -5,7 +5,7 @@
 set -e
 cd /data/chandan.singh/misc/ilogs
 SNAP=$(.venv/bin/python -c "import sys;sys.path.insert(0,'data/benchmarks');import ab;print(ab.snapshot('pack_'+__import__('os').environ.get('SLURM_JOB_ID','x')))" | tail -1)
-[ -d "$SNAP" ] || exit 1; rm -rf $SNAP/ilogs; git archive HEAD ilogs $(git ls-files 'data/benchmarks/*.py') | tar -x -C $SNAP
+[ -d "$SNAP" ] || exit 1; rm -rf $SNAP/ilogs; git archive HEAD ilogs $(git ls-files ':(glob)data/benchmarks/*.py') | tar -x -C $SNAP
 cat $SNAP/SNAPSHOT; cd $SNAP
 if [ "$MODE" = prof ]; then
   ILOGS_ENGINE_PROF=1 ILOGS_ENGINE_PROF_EVERY=8 /data/chandan.singh/misc/ilogs/.venv/bin/python data/benchmarks/fk_step_prof.py ilogs-gpu-v19 "$1" 64 v19s16k

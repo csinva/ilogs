@@ -20,6 +20,8 @@ for s in SETS:
                l2_pct={n: round(pct(v["events"], b), 2) for n, v in d["level2"].items()}, arch_pct=round(pct(d["archive_top4096"]["events"], b), 2),
                greedy_is_max=d["runs_4096"]["max_pairs"] == d["runs_4096"]["greedy_pairs"],
                even_pair_share=round(100 * d["runs_4096"]["pairs_in_even_runs"] / d["runs_4096"]["greedy_pairs"], 1), zip=d["zip"])
+    if "zip_ring" in d:
+        row["zip_calls_sim"] = {k: v["calls"] for k, v in d["zip_ring"].items()}
     out["counts"][s] = row
     print(f"{s:15s} {d['bytes'] / 2**20:5.1f} {row['packed_pct']:7.2f} {row['ev_per_res']:7.4f} {row['ev_per_kb']:6.1f} | "
           + " ".join(f"{row['dict_pct'][n]:+6.1f}" for n in ("8192", "16384", "32768", "65536")) + " | "
@@ -43,6 +45,21 @@ for s in SETS:
     b = d["bits"]
     print(f"{'':15s} pass-1 bits/event {b['bits_per_event']:.3f}: pair events {b['bits_per_pair_event']:.3f} ({100 * b['pair_events'] / b['events']:.1f}% of events, "
           f"{100 * b['pair_bits_share']:.1f}% of bits), single {b['bits_per_single_event']:.3f}")
+print("\nB2. ILOGS_ZIP_SORT A/B (same job; mean of 2 alternated zips each; diff vs the reference zips)")
+print(f"{'set':15s} {'calls':>11s} {'zip_s':>14s} {'zip GPU s':>15s} {'pass-1 GPU s':>15s} same sha")
+m = lambda v: sum(v) / len(v)  # noqa: E731
+out["zipsort"] = {}
+for s in SETS:
+    f = R / f"ab_{s}_zipsort.json"
+    if not f.exists():
+        continue
+    d = json.loads(f.read_text()); A = d["arms"]
+    ref = [a for a in A if a["arm"] in ("greedy2", "greedy3")]; srt = [a for a in A if a["arm"].startswith("zipsort")]
+    r = {k: (m([a[k] for a in ref]), m([a[k] for a in srt])) for k in ("zip_s", "zip_gpu_s", "dp_pass1_gpu_s")}
+    cn = out["counts"].get(s, {}).get("zip_calls_sim", {})
+    r["same_sha"] = all(a["sha"] == A[0]["sha"] for a in A); r["job"] = d.get("job")
+    out["zipsort"][s] = r
+    print(f"{s:15s} {str(cn.get('grouped', '-')) + '->' + str(cn.get('sorted', '-')):>11s} " + " ".join(f"{r[k][0]:6.2f}>{r[k][1]:6.2f} ({pct(r[k][1], r[k][0]):+5.1f}%)" for k in ("zip_s", "zip_gpu_s", "dp_pass1_gpu_s")) + f" {r['same_sha']}")
 p = R.parent / "fk" / "step_rate_pairlogs_v19s16k.json"
 if p.exists():
     d = json.loads(p.read_text()); z = d["zip"]

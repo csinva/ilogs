@@ -7,7 +7,7 @@
  "tokens": 1585785,
  "residual": 1238186,
  "markers": 1948,
- "prep_s": 1.7,
+ "prep_s": 1.8,
  "dict": {
   "4096": {
    "events": 1035907,
@@ -99,5 +99,17 @@
   "last_call_rows": 5663,
   "call_fill_pct": 98.978
  },
- "seconds": 4.0
+ "zip_ring": {
+  "grouped": {
+   "calls": 128,
+   "fill_pct": 49.49,
+   "calls_lt_8k": 64
+  },
+  "sorted": {
+   "calls": 73,
+   "fill_pct": 86.77,
+   "calls_lt_8k": 9
+  }
+ },
+ "seconds": 4.2
 }

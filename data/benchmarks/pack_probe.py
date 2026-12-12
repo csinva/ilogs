@@ -9,7 +9,8 @@ splice markers; the zip-time copy hints of copy_dp are not applied: they remove 
      prefixes of the same corpus ranking (8K .. 65K pairs) and with a second merge level (top event pairs of the 4,096-packed
      corpus sample: 3- and 4-token units), events per input byte for each;
   B. zip call packing at segment SEG: segments (_mk_cuts, <= SEG positions incl. markers), forward calls (_zip_calls, ZIP_ROWS
-     rows), pieces, rows padded to the engine's zip tile (qzip 64 queries), marker-target rows (computed, bounds dropped) and
+     rows; "zip" without a ring cache, "zip_ring" as v19 runs: ring_rows 256, groups of 64 segments in order or, with
+     ILOGS_ZIP_SORT, by length), pieces, rows padded to the engine's zip tile (qzip 64 queries), marker-target rows (computed, bounds dropped) and
      the last call's fill.
 Writes data/benchmarks/results/pack/<SET>.json and the stream to /data20/chandan.singh/runs/pack/streams/<SET>.npz.
 Run: .venv/bin/python data/benchmarks/pack_probe.py SET [MB=64] [SEG=16384]"""
@@ -133,6 +134,14 @@ def zip_calls(c, evs, emk):
         for a, b in zip(cu[:-1], cu[1:]):
             k = int(np.count_nonzero((m >= a) & (m < b)))
             lens.append(b - a + k); nmk += k
+    ring = {}
+    from ilogs import engine_coder as EC
+    for name, srt in (("grouped", False), ("sorted", True)):  # v19: windowed layers, ring_rows 256 (64 segments per call group)
+        c.ring_rows, EC.ZIP_SORT = 256, srt
+        cl = EngineCoder._zip_calls(c, lens, 2449)
+        rw = np.array([sum(t for _, _, t in x) for x in cl])
+        ring[name] = dict(calls=len(cl), fill_pct=round(100 * rw.sum() / (len(cl) * c.zip_rows), 2), calls_lt_8k=int((rw < 8192).sum()))
+    c.ring_rows, EC.ZIP_SORT = 0, False
     calls = EngineCoder._zip_calls(c, lens, 1 << 30)
     rows = int(sum(lens))
     pieces = [t for cl in calls for _, _, t in cl]
@@ -142,7 +151,7 @@ def zip_calls(c, evs, emk):
     return dict(segments=len(lens), seg_len_mean=round(float(ln.mean()), 1), seg_len_p10=int(np.percentile(ln, 10)), segs_lt_1k=int((ln < 1024).sum()),
                 segs_full=int((ln >= SEG - 1).sum()), calls=len(calls), pieces=len(pieces), rows=rows, marker_rows=nmk,
                 tile_rows_padded=padded, tile_pad_pct=round(100 * (padded - rows) / rows, 3), marker_row_pct=round(100 * nmk / rows, 3),
-                last_call_rows=int(sum(t for _, _, t in calls[-1])), call_fill_pct=round(100 * rows / full, 3))
+                last_call_rows=int(sum(t for _, _, t in calls[-1])), call_fill_pct=round(100 * rows / full, 3)), ring
 
 
 def main():
@@ -179,7 +188,7 @@ def main():
     eoffs = offs - cp[offs]
     evs = [ev4[eoffs[k]:eoffs[k + 1]] for k in range(len(res))]
     emk = [np.asarray(m, np.int64) + offs[k] - cp[np.asarray(m, np.int64) + offs[k]] - eoffs[k] for k, m in enumerate(mk)]
-    r["zip"] = zip_calls(c, evs, emk)
+    r["zip"], r["zip_ring"] = zip_calls(c, evs, emk)
     r["seconds"] = round(time.time() - t0, 1)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(r, indent=1) + "\n")
