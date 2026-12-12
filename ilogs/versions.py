@@ -735,6 +735,39 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.9 (2026-12-12) = v19.8 (same archives) on engine defaults flipped on today (all exact, byte-identical):
+    # zip: ZIP_FCDF, ZIP_PREP_CHUNK=64, IATT_LOC_ZIP (QS 8, 4 warps), IATT_ZIP_HSPLIT (zip agent, jobs 2678903, 2678984: zip -9.7%);
+    # unzip: IATT_LOC_T8 decode kernel, CPU_FAST=1 pinned draft staging (jobs 2678879, 2678986), BUCKET_STEP=256 (job 2678878).
+    "ilogs-gpu-v19.9": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    "ilogs-gpu-v19.9-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=48.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(m_far=64, m_near=192, fields=("auto", "lnum2", "ncol", "dec10"), vmask=True, marker=151669, vmask_min_tokens=1_750_000,
+                                       vmask_max_frac=0.75, vpack=True, copy_dp_on=False),
+                          minify=True, bench_tag="merged@eng", bench_segment=32768),
+    # v19.8 (2026-12-12) = v19.7 + compact archive layout (version byte 5) for archives under 32 MiB after hoist/fields
+    # (raw LZMA2 side streams, one combined block, derived per-segment counts; small-archive agent, commits 4888402, c59d58d,
+    # job 2678856): weighted ratio +1.0% at 1 MB, +0.30% at 10 MB, decode unchanged; at and above the gate bytes equal v19.7
+    # (pl64 d3208ab1, e864 43c25ed1), so the per-GB curve is v19.7's. Also the native tokenizer prewarm at coder init
+    # (engine default, 1 MB zip -19 to -25%). Mac decode of version 5 needs the gb_compact port.
+    "ilogs-gpu-v19.8": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.6 (2026-12-12) = v19.5 (same model, settings and bytes) on engine defaults flipped on today: native C zip tokenizer
     # (ILOGS_TOK_NATIVE, job 2678515: zip -5 to -6%), multi-program gate build + threshold select + int32 norms
     # (ILOGS_GATE_BUILDP / GATE_SEL / NORM32, jobs 2678555-56: steady unzip +1.1%). Archives identical to v19.5.

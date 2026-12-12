@@ -351,9 +351,9 @@ def iattn(qh, ql, kc, vc, tiles, tab, sh, osh, G, qt, W=0, nsink=4, ring=0, BN=6
 LOC = int(os.environ.get("ILOGS_IATT_LOC", "1"))  # default on since 2026-12-11 (v18.2): one-pass kernel for windows with W + 7 <= 256 (same integers); 0: _iattn
 # ILOGS_IATT_LOC_ZIP=1 (off): zip tiles (recomp, 64 queries) of windows with W + 63 <= 256 also run _iattn_loc (one pass over
 # next_power_of_2(W + 63) keys + the sink tile) instead of the two-pass _iattn; ILOGS_IATT_LOC_ZIP_WARPS its warps
-LOC_ZIP = int(os.environ.get("ILOGS_IATT_LOC_ZIP", "0"))
-LOC_ZIP_WARPS = int(os.environ.get("ILOGS_IATT_LOC_ZIP_WARPS", "8"))
-LOC_ZIP_QS = int(os.environ.get("ILOGS_IATT_LOC_ZIP_QS", "0"))  # with LOC_ZIP: queries per program within a zip tile (0 = the tile's qt; same integers)
+LOC_ZIP = int(os.environ.get("ILOGS_IATT_LOC_ZIP", "1"))
+LOC_ZIP_WARPS = int(os.environ.get("ILOGS_IATT_LOC_ZIP_WARPS", "4"))
+LOC_ZIP_QS = int(os.environ.get("ILOGS_IATT_LOC_ZIP_QS", "8"))  # with LOC_ZIP: queries per program within a zip tile (0 = the tile's qt; same integers)
 LOC_MERGE = int(os.environ.get("ILOGS_IATT_LOC_MERGE", "1"))  # _iattn_loc: one tile when W + QT - 1 + NSINK fits it (no current power-of-two window does)
 LOC_WARPS = int(os.environ.get("ILOGS_IATT_LOC_WARPS", "4"))
 LOC_HPP = int(os.environ.get("ILOGS_IATT_LOC_HPP", "1"))  # _iattn_loc KV heads per program
@@ -512,7 +512,7 @@ def _iattn_loc(QH, KC, VC, O, QE, T_SLOT, T_ROW, T_N, T_POS, W, SH, OSH, C1, C2,
 # ILOGS_IATT_LOC_T8=1 (off): decode tiles of at most LOC_TN rows (the gate gives most slots one row a step) run _iattn_loc_t, the merged
 # window tile with the keys as the left MMA operand and RT = next_power_of_2(LOC_TN G) >= 8 query-head columns (16 in _iattn_loc), so
 # half the score / P / rounding work and registers; _iattn_loc (NMIN) takes the larger tiles. Same visible keys, same integers.
-LOC_T8 = int(os.environ.get("ILOGS_IATT_LOC_T8", "0"))
+LOC_T8 = int(os.environ.get("ILOGS_IATT_LOC_T8", "1"))
 LOC_TN = int(os.environ.get("ILOGS_IATT_LOC_TN", "4"))
 LOC_TW = int(os.environ.get("ILOGS_IATT_LOC_TW", "2"))
 LOC_TVT = int(os.environ.get("ILOGS_IATT_LOC_TVT", "0"))  # _iattn_loc_t loads V as [KB, D] and transposes it (probe)

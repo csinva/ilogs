@@ -31,9 +31,9 @@ CDF_FOLD = os.environ.get("ILOGS_CDF_FOLD", "1") == "1"  # cdf_tile zip: head_bo
 ZIP_GRAPH = int(os.environ.get("ILOGS_ZIP_GRAPH", "0"))
 # ILOGS_ZIP_FCDF=1 (default off, same bytes): zip's (lo, hi) from ilogs/zip_cdf.py (_iblk block sums + gate_fused._bnd, no torch
 # ops) in place of bounds_fused; ILOGS_ZIP_HCHUNK: head rows per chunk (default 2048, as before)
-ZIP_FCDF = os.environ.get("ILOGS_ZIP_FCDF", "0") == "1"
+ZIP_FCDF = os.environ.get("ILOGS_ZIP_FCDF", "1") == "1"
 ZIP_HCHUNK = int(os.environ.get("ILOGS_ZIP_HCHUNK", "2048"))
-ZIP_PREP_CHUNK = int(os.environ.get("ILOGS_ZIP_PREP_CHUNK", "0"))  # with ZIP_PREP: build the call arrays per N calls, overlapped with the GPU (0 = all at once; same rows)
+ZIP_PREP_CHUNK = int(os.environ.get("ILOGS_ZIP_PREP_CHUNK", "64"))  # with ZIP_PREP: build the call arrays per N calls, overlapped with the GPU (0 = all at once; same rows)
 # ILOGS_UNZIP_PIPE = T (0 = off): unzip reads the done flags after chunk - T replays (async copy + event) and enqueues the last T
 # replays before waiting, so the host's per-chunk work (done flags, admissions, row table) runs while the GPU still has T
 # steps queued; every host->device copy in the loop goes through pinned memory without a sync. Slots done in the last T
@@ -49,7 +49,7 @@ UNZIP_IDLE = os.environ.get("ILOGS_UNZIP_IDLE", "0") == "1"
 # ILOGS_CPU_FAST (0 off): CPU-draft rows to the GPU table through two reused pinned staging buffers (np.take straight into pinned
 # memory, an event per buffer) instead of a fresh pin_memory() per array and chunk; 2: also no np.unique of the rewritten rows
 # (a repeated row carries the same table entry; a torn one only gives a draft that fails). Drafts never change the bytes.
-CPU_FAST = int(os.environ.get("ILOGS_CPU_FAST", "0"))
+CPU_FAST = int(os.environ.get("ILOGS_CPU_FAST", "1"))
 
 
 def _h2d(x, dev):
@@ -101,7 +101,7 @@ ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 # order, so a group's calls stay full; slots are the segments' places in their group (packing probe 2026-12-12)
 ZIP_SORT = os.environ.get("ILOGS_ZIP_SORT", "0") == "1"
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
-BUCKET_STEP = int(os.environ.get("ILOGS_BUCKET_STEP", "0"))  # unzip row buckets above N: multiples of N, not powers of 2 (0 = off; fewer idle rows when slots empty)
+BUCKET_STEP = int(os.environ.get("ILOGS_BUCKET_STEP", "256"))  # unzip row buckets above N: multiples of N, not powers of 2 (0 = off; fewer idle rows when slots empty)
 STEP_LOG = os.environ.get("ILOGS_STEP_LOG")  # set (a dir): per-chunk unzip trace (live slots, rows, accepted, time; one sync per chunk)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
 PROF_EVERY = int(os.environ.get("ILOGS_ENGINE_PROF_EVERY", "0"))  # with PROF, spec unzip: profile every N-th chunk (sync % N == 4) instead of 4-6
