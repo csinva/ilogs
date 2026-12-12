@@ -112,7 +112,7 @@ for mf, mn, thr, mask, kl, mk, g in arms:
     st = dict(c.archive_stats)
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
     ust = {k: c.stats.get(k) for k in ("drain_s", "drain_steps", "unzip_steps", "unzip_gpu_s", "accepted_per_step", "steady_s",
-                                       "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs", "ngram_index", "slot_steps")}  # unzip side
+                                       "steady_tokens", "tokens_total", "capture_s", "cap_slots", "n_jobs", "ngram_index", "slot_steps", "gate_agr")}  # unzip side
     if st.get("events"):  # token pairs: the coder's counts are events; steady rate in original residual tokens (archive-wide tokens per event)
         ust["tokens_per_event"] = round(st["residual"] / st["events"], 5)
     emit(dict(arm=f"gb{mf}/{mn}" + (f"/bits{thr}" if thr is not None else "") + (f"/keep{kl}" if kl else "") + ("/marker" if mk is not None else "") + ("" if mask else "/nomask") + ("/sc" if GA.get("scales") else "") + (f"/gains{g}" + ("/oos" if XTUNE else "") if g else "/nogains" if g == 0 else "/gains" if GA else ""), ratio=nb / len(a), zip_s=z, unzip_s=u, roundtrip=y == x, out_bytes=len(a),

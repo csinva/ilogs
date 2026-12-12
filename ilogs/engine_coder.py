@@ -86,6 +86,8 @@ ZIP_GROUP = int(os.environ.get("ILOGS_ZIP_GROUP", str(32 << 20)))
 # order, so a group's calls stay full; slots are the segments' places in their group (packing probe 2026-12-12)
 ZIP_SORT = os.environ.get("ILOGS_ZIP_SORT", "0") == "1"
 SEL_LOG = os.environ.get("ILOGS_SEL_LOG")  # set (a dir): selector probe, ilogs/sel_log.py (off by default)
+BUCKET_STEP = int(os.environ.get("ILOGS_BUCKET_STEP", "0"))  # unzip row buckets above N: multiples of N, not powers of 2 (0 = off; fewer idle rows when slots empty)
+STEP_LOG = os.environ.get("ILOGS_STEP_LOG")  # set (a dir): per-chunk unzip trace (live slots, rows, accepted, time; one sync per chunk)
 PROF = os.environ.get("ILOGS_ENGINE_PROF")  # set: per-kernel GPU time of unzip chunks 4-6 into self.stats["prof"]
 PROF_EVERY = int(os.environ.get("ILOGS_ENGINE_PROF_EVERY", "0"))  # with PROF, spec unzip: profile every N-th chunk (sync % N == 4) instead of 4-6
 
@@ -684,6 +686,8 @@ class EngineCoder(vc.VllmCoder):
             act = sorted(active)
             if t_drain is None and q >= len(order) and len(act) < cap:  # the queue is empty and slots start to idle: the drain
                 torch.cuda.synchronize(); t_drain = time.time(); drain_step = replays
+                if "drain_on" in st:  # ILOGS_DRAIN_CRIT (gate_fused): favour the slowest slots' drafts from here on
+                    st["drain_on"].fill_(1)
                 drain_tok0 = int(g.n.sum()); cap0 = cap_s  # tokens decoded and capture time before the drain: the steady phase
             R = self._bucket(len(act), cap)
             rows = act + [S] * (R - len(act))
@@ -783,6 +787,9 @@ class EngineCoder(vc.VllmCoder):
                     st["stream"][s] = -1
             if sm is not None:
                 sm.on_done(fin, g, bool(pipe))
+            if STEP_LOG:  # ILOGS_STEP_LOG: live slots at the chunk start, row bucket, finished, accepted / slot-steps so far, time
+                torch.cuda.synchronize()
+                self.__dict__.setdefault("_slog", []).append((replays, len(act), R, len(fin), *st["cnt"].tolist(), time.time() - t0))
         torch.cuda.synchronize()
         if sm is not None and pipe:
             sm.on_done([], g, True)  # the last async gather
@@ -793,6 +800,11 @@ class EngineCoder(vc.VllmCoder):
             self.stats["ngram_index"] = self._ix.summary()
             self._ix = None
         cn = st["cnt"].tolist(); st["cnt"].zero_()
+        if "drain_on" in st:
+            st["drain_on"].zero_()
+        if "gate_agr" in st:  # ILOGS_GATE_AGREE: accepted / expected per (chain used, chains agree, depth), cumulative
+            ga = st["gate_agr"].cpu().numpy()
+            self.stats["gate_agr"] = dict(expected=ga[0].round(1).tolist(), accepted=ga[1].tolist())
         t_end = time.time()
         tot = int(g.count.sum())
         # timing model for a 1 GB estimate: steady = full occupancy (all `cap` slots busy), drain = after the queue empties
@@ -806,6 +818,12 @@ class EngineCoder(vc.VllmCoder):
                           spec_adapt=ad.summary() if ad else None, unzip_pipe=pipe)
         if SEL_LOG and self.gate_k:  # ILOGS_SEL_LOG: add the decoded events and write the sampled steps (ilogs/sel_log.py)
             from . import sel_log; sel_log.finish(self, g)
+        if STEP_LOG and getattr(self, "_slog", None):
+            import sys as _sys
+            os.makedirs(STEP_LOG, exist_ok=True)
+            np.save(os.path.join(STEP_LOG, f"{os.environ.get('GB_TAG', 'x')}_{_sys.argv[1] if len(_sys.argv) > 1 else 'set'}_{os.getpid()}.npy"),
+                    np.array(self._slog, dtype=np.float64))
+            self._slog = []
         g.check()
         if getattr(self, "_np_log", False):  # GB archive, ILOGS_UNZIP_NP: int64 array views, no per-token Python ints
             tk, o_, c_ = g.tok.cpu().numpy(), g.off.cpu().numpy(), g.count.cpu().numpy()
@@ -1094,6 +1112,8 @@ class EngineCoder(vc.VllmCoder):
         b = 8
         while b < n:
             b *= 2
+        if BUCKET_STEP and b > BUCKET_STEP:  # ILOGS_BUCKET_STEP: finer buckets (one more CUDA graph per step size used)
+            b = -(-n // BUCKET_STEP) * BUCKET_STEP
         return min(b, cap) if n <= cap else n
 
     def _state(self, S, dev):
