@@ -64,6 +64,8 @@ classical compressors and with two language model compressors, [gptzip] and [tuf
 language model with an arithmetic coder, one model pass per token. tufazip v2 was built for the 1 GB Wikipedia file of
 the Large Text Compression Benchmark and trains its model as it compresses. Times are estimates
 per GB on one H100 GPU, or on 4 CPU cores for the classical compressors.
+[Fig. 2](#fig-2) is interactive: the buttons above it switch between eight views of the results, and hovering over a
+line, point or label highlights that compressor.
 
 ::: figure fig-2 toggle
 **Fig. 2.** Compression ratio against estimated time for every compressor. The buttons switch between views: zip + unzip,

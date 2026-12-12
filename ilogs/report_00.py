@@ -111,6 +111,8 @@ def duration(seconds):
     return f"{seconds / 3600:.1f} h"
 
 
+POINTER = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 1.5v8.2l2-1.9 1.6 3.7 1.6-.7-1.6-3.6 2.8-.2z" '
+           'fill="currentColor"/></svg>')  # a mouse pointer, for Fig. 2's hint
 DATASET = {"enwik8": "Wikipedia", "pairlogs": "agent logs"}
 
 
@@ -198,7 +200,7 @@ def benchmark_charts(overview, ablations):
     rules = "".join(f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
                     f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
                     f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n" for k, *_ in views)
-    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
+    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<p class="toggle-hint">{POINTER}Interactive: choose a view, or hover over a line to highlight it</p><div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
               f'<div class="views">{panels}</div></div>')
     return hero, ablation, toggle
 
@@ -319,6 +321,8 @@ article figcaption .sub {font-weight:normal}
 .view-toggle .segmented label {padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none}
 .view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
 .view-toggle .view {display:none}
+.view-toggle p.toggle-hint svg {vertical-align:-2px; margin-right:.3rem}
+.view-toggle p.toggle-hint {display:block; text-align:center; margin:0 auto .35rem; max-width:none; font-size:.82rem; font-weight:700; color:#315a72}
 .chart-mobile {display:none}
 .benchmark-legend {display:flex; flex-wrap:wrap; justify-content:center; gap:.25rem 1rem; margin:.7rem 0 .1rem; font-size:.8rem}
 .benchmark-legend span {display:inline-flex; align-items:center; gap:.32rem}
