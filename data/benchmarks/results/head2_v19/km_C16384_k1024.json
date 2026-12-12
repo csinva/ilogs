@@ -1,0 +1,191 @@
+{
+ "map": "km",
+ "C": 16384,
+ "k": 1024,
+ "NH": 156032,
+ "epochs": 4,
+ "train_positions": 2197552,
+ "train_present": 70821,
+ "train": [
+  {
+   "epoch": 0,
+   "kl_bits": 0.008459052868911974
+  },
+  {
+   "epoch": 1,
+   "kl_bits": 0.004097936799611449
+  },
+  {
+   "epoch": 2,
+   "kl_bits": 0.003252720701520882
+  },
+  {
+   "epoch": 3,
+   "kl_bits": 0.002739472574864434
+  }
+ ],
+ "kmeans_seconds": 0,
+ "eval_corr": {
+  "agent": {
+   "positions": 1094274,
+   "present_cols": 30854,
+   "clusters_nonempty": 9890,
+   "bits_full_masked": 3079745.7424887135,
+   "extra_bits": 184085.5557110763,
+   "pct": 5.9773,
+   "rows_per_token": 15027.4,
+   "member_rows": 5137.4,
+   "reduction": 2.053,
+   "target_in_S": 0.9837
+  },
+  "syslog": {
+   "positions": 1265567,
+   "present_cols": 11311,
+   "clusters_nonempty": 5083,
+   "bits_full_masked": 2461825.9380589994,
+   "extra_bits": 213614.88188643398,
+   "pct": 8.6771,
+   "rows_per_token": 8614.2,
+   "member_rows": 3531.2,
+   "reduction": 1.313,
+   "target_in_S": 0.9904
+  },
+  "pairlogs": {
+   "positions": 1037453,
+   "present_cols": 55869,
+   "clusters_nonempty": 12668,
+   "bits_full_masked": 2692220.253450604,
+   "extra_bits": 164235.58644394221,
+   "pct": 6.1004,
+   "rows_per_token": 19962.9,
+   "member_rows": 7294.9,
+   "reduction": 2.799,
+   "target_in_S": 0.98
+  },
+  "enwik8": {
+   "positions": 1048302,
+   "present_cols": 68914,
+   "clusters_nonempty": 13542,
+   "bits_full_masked": 4316606.333477823,
+   "extra_bits": 228313.19299666226,
+   "pct": 5.2892,
+   "rows_per_token": 20608.3,
+   "member_rows": 7066.3,
+   "reduction": 3.344,
+   "target_in_S": 0.9707
+  },
+  "fig2a": {
+   "pct": 5.897,
+   "reduction": 2.926
+  }
+ },
+ "eval_nocorr": {
+  "agent": {
+   "positions": 1094274,
+   "present_cols": 30854,
+   "clusters_nonempty": 9890,
+   "bits_full_masked": 3079745.7424887135,
+   "extra_bits": 144614.28101385586,
+   "pct": 4.6957,
+   "rows_per_token": 14757.8,
+   "member_rows": 4867.8,
+   "reduction": 2.091,
+   "target_in_S": 0.9849
+  },
+  "syslog": {
+   "positions": 1265567,
+   "present_cols": 11311,
+   "clusters_nonempty": 5083,
+   "bits_full_masked": 2461825.9380589994,
+   "extra_bits": 128985.3988283245,
+   "pct": 5.2394,
+   "rows_per_token": 8311.2,
+   "member_rows": 3228.2,
+   "reduction": 1.361,
+   "target_in_S": 0.9927
+  },
+  "pairlogs": {
+   "positions": 1037453,
+   "present_cols": 55869,
+   "clusters_nonempty": 12668,
+   "bits_full_masked": 2692220.253450604,
+   "extra_bits": 142163.18588749156,
+   "pct": 5.2805,
+   "rows_per_token": 19750.1,
+   "member_rows": 7082.1,
+   "reduction": 2.829,
+   "target_in_S": 0.9805
+  },
+  "enwik8": {
+   "positions": 1048302,
+   "present_cols": 68914,
+   "clusters_nonempty": 13542,
+   "bits_full_masked": 4316606.333477823,
+   "extra_bits": 199675.3978527886,
+   "pct": 4.6257,
+   "rows_per_token": 20423.4,
+   "member_rows": 6881.4,
+   "reduction": 3.374,
+   "target_in_S": 0.972
+  },
+  "fig2a": {
+   "pct": 5.1164,
+   "reduction": 2.956
+  }
+ },
+ "eval_wide": {
+  "agent": {
+   "positions": 1094274,
+   "present_cols": 75879,
+   "clusters_nonempty": 14860,
+   "bits_full_masked": 3107567.9689920186,
+   "extra_bits": 155108.34392436166,
+   "pct": 4.9913,
+   "rows_per_token": 22261.7,
+   "member_rows": 7401.7,
+   "reduction": 3.408,
+   "target_in_S": 0.9842
+  },
+  "syslog": {
+   "positions": 1265567,
+   "present_cols": 72129,
+   "clusters_nonempty": 14769,
+   "bits_full_masked": 2490045.5292133945,
+   "extra_bits": 147482.7963432849,
+   "pct": 5.9229,
+   "rows_per_token": 21970.5,
+   "member_rows": 7201.5,
+   "reduction": 3.283,
+   "target_in_S": 0.9914
+  },
+  "pairlogs": {
+   "positions": 1037453,
+   "present_cols": 86891,
+   "clusters_nonempty": 15134,
+   "bits_full_masked": 2698830.710304219,
+   "extra_bits": 147641.04448997747,
+   "pct": 5.4706,
+   "rows_per_token": 23369.7,
+   "member_rows": 8235.7,
+   "reduction": 3.718,
+   "target_in_S": 0.9803
+  },
+  "enwik8": {
+   "positions": 1048302,
+   "present_cols": 92050,
+   "clusters_nonempty": 15210,
+   "bits_full_masked": 4324940.859417479,
+   "extra_bits": 206110.82178705724,
+   "pct": 4.7656,
+   "rows_per_token": 23318.8,
+   "member_rows": 8108.8,
+   "reduction": 3.947,
+   "target_in_S": 0.9718
+  },
+  "fig2a": {
+   "pct": 5.2939,
+   "reduction": 3.774
+  }
+ },
+ "seconds": 187
+}
