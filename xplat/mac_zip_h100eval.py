@@ -47,7 +47,9 @@ for run, arc, ver, gains in RUNS:
         zip_s_h100=h["zip_s"], zip_gpu_s_h100=round(hs.get("zip_gpu_s", 0), 1), gains_s_h100=round(hs["gains_s"], 1) if hs.get("gains_s") else None,
         zip_h_per_gb_with_h100_gains=round((r["zip_s_mac"] + (hs.get("gains_s") or 0)) / gb / 3600, 3) if gains == "h100" else None,
         mac_vs_h100_zip=round(r["zip_s_mac"] / h["zip_s"], 1),
-        heldout_gain_pct_mac=gi.get("heldout_gain_pct"), heldout_gain_pct_h100=(hs.get("gains_info") or {}).get("heldout_gain_pct") if isinstance(hs.get("gains_info"), dict) else None,
+        heldout_gain_pct_mac=gi.get("heldout_gain_pct") if gi.get("heldout_bits_base") == gi.get("heldout_bits_base") else None,  # nan before 8ff36ff
+        tune_s_mac=gi.get("tune_seconds"), guard_s_mac=gi.get("guard_seconds"), gains_sample_bytes=gi.get("sample_bytes"),
+        gains_header_bytes_mac=gi.get("header_bytes"), gains_bytes_h100=hs.get("gains_bytes"), gains_net_pct_h100=hs.get("gains_net_pct"),
         mac_decode_exact=all(f["ok"] for f in d["files"]) if d else None, mac_decode_s=d.get("s") if d else None,
         hardware="Apple M5 Max (48 GB), Metal rows engine, slots %d x %d rows" % (r.get("slots", 384), r.get("rows_per_step", 4))))
 json.dump(dict(rows=rows), open(os.path.join(HERE, "results", "mac_zip_h100eval.json"), "w"), indent=1)

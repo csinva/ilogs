@@ -519,6 +519,16 @@ def maczip_html():
         f"<td>{r['zip_h_per_gb_mac']:.2f}</td><td>{'yes' if r['mac_decode_exact'] else '&ndash;' if r['mac_decode_exact'] is None else 'NO'}</td></tr>"
         for r in rows)
     same = [r for r in rows if r["gains"] in ("none", "h100")]
+    tf = [r for r in rows if r["gains"] == "mac"]
+    tune_txt = "is in progress."
+    if tf:
+        t = tf[0]
+        tune_txt = (f"tunes the gains on the Mac: on the version's 16 MB sample (8K PairLogs) training takes {t['tune_s_mac']:.0f} s "
+                    f"and the held-out guard {t['guard_s_mac']:.0f} s ({t['gains_s_mac']:.0f} s in all, against {t['gains_s_h100']:.0f} s on "
+                    f"the H100, {t['gains_s_mac'] / t['gains_s_h100']:.1f} times), the held-out segments cost {-t['heldout_gain_pct_mac']:.2f}% "
+                    f"fewer bits with the tuned gains, and the archive (ratio {t['ratio_mac']:.4f} against the H100's {t['ratio_h100']:.4f}) "
+                    f"decodes exactly on the Mac. Its bytes differ from the H100's, as expected of float training on other hardware: "
+                    f"the gains are data in the archive header, so any decoder reads them as written.")
     return f"""<h3 id=sec-7-7>7.7 Zipping on the Mac</h3>
 <p><code>xplat/mac_zip.py</code> runs main's own zip (<code>ilogs/gb_archive.py compress_archive</code>, from the same code snapshot
 as the H100 run) on the M5 Max. Every CPU stage is main's code unchanged: hoist, typed fields, the Rust tokenizer, the global copy
@@ -532,7 +542,7 @@ archive (<code>iv2_make_gb.py --gains-from</code>) are byte-identical to each ot
 stable; the Mac's v18.11 zips take the same deltas, and v19 has no gains at all. {sum(r['zip_identical'] for r in same)} of
 {len(same)} Mac zips are byte-identical to the H100 archive (<a href=#tab-27>Table 27</a>). A port of the gain tuner to MPS
 (<code>xplat/mac_gains.py</code>: SDPA in place of FlashAttention 4, with the same window rule and per-KV-head windows, plain-torch
-cross entropy, the held-out guard on the Metal integer model) is in progress.</p>
+cross entropy, the held-out guard on the Metal integer model) {tune_txt}</p>
 <div class=wide><table id=tab-27><caption><b>Table 27.</b> Zip on the Mac (Apple M5 Max, 48 GB; Metal rows engine, 384 slots
 &times; 4 rows) against the H100 zip of the same version, set and segment (one H100, <code>xplat/scripts/iv3_h100eval.sbatch</code>).
 gains: <i>none</i> = the version has no per-archive gains; <i>h100</i> = the H100 archive's gain deltas (the tuner skipped on the Mac;
@@ -549,7 +559,9 @@ node's (9.7 s): one M5 Max core against one shared node core. The coding pass ru
 Mac decoder's 15K tokens per second (no rejected drafts when every token is known). With copy hints (v19) passes 2 and 3 code only
 0.3M to 0.4M rows each, which leaves the Mac GPU half empty (20 to 27 s per round); no speed tuning was done (measurement only).
 H100 references: v18.11 jobs 2677861-64, the fixed-gains pair 2677894-95, v19 jobs 2678014-17; Mac runs t141, t143, t144
-(<code>~/ilogs-xplat/intv3</code>).</p></details>"""
+(<code>~/ilogs-xplat/intv3</code>). Mac-tuned rows: <i>mac (1 MB sample)</i> is a smoke run whose held-out guard was
+scored before a fix (a marker's empty interval made the sum NaN; commit 8ff36ff), so its guard kept the gains unchecked; the
+<i>mac</i> row is the version's full 16 MB sample with the fixed guard (t147, t148).</p></details>"""
 
 
 def h100eval_summary():
