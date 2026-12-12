@@ -433,6 +433,39 @@ def analysis(overview, ratio, zip_s, unzip_s, small_times):
         payback_raw=zip_cost / save_raw, payback_zstd=zip_cost / save_zstd, save_zstd=save_zstd)
 
 
+def number_blocks(text):
+    """Number figures and tables in order of appearance: Fig. 1, 2, ... in the main text; Fig. A1, A2, ... (appendix style) inside
+    collapsed ::: details blocks; tables likewise. Rewrites each caption's leading **Fig. N.** / **Table N.** (adding it when
+    missing) and the text of every link to the block's id, e.g. [Fig. 7](#fig-2) -> [Fig. 2](#fig-2)."""
+    depth, count, label, word = 0, {}, {}, {"figure": "Fig.", "table": "Table"}
+    for line in text.splitlines():
+        if m := re.match(r"^:::\s*(figure|table)\s+(\S+)", line):
+            key = (m[1], depth > 0)
+            count[key] = count.get(key, 0) + 1
+            label[m[2]] = (word[m[1]], ("A" if depth else "") + str(count[key]))
+            depth += 1  # its closing ::: comes next
+        elif re.match(r"^:::\s*details", line):
+            depth += 1
+        elif line.strip() == ":::":
+            depth -= 1
+    out, lines, i = [], text.splitlines(), 0
+    while i < len(lines):
+        out.append(lines[i])
+        if m := re.match(r"^:::\s*(figure|table)\s+(\S+)", lines[i]):  # the caption's first line
+            w, n = label[m[2]]
+            i += 1
+            while i < len(lines) and not lines[i].strip():
+                out.append(lines[i])
+                i += 1
+            cap = re.sub(r"^\*\*(Fig\.|Table)\s*[A-Z]?\d+\.\*\*\s*", "", lines[i])
+            out.append(f"**{w} {n}.** {cap}")
+        i += 1
+    text = "\n".join(out)
+    for ident, (w, n) in label.items():
+        text = re.sub(r"\[(?:Figs?\.|Tables?)\s*[A-Z]?\d+\]\(#" + re.escape(ident) + r"\)", f"[{w} {n}](#{ident})", text)
+    return text
+
+
 def render_markdown(text, nums, graphics, tables):
     """The post's markdown (SRC) to HTML: {{expr[:spec]}} numbers, ::: details / figure / table blocks, {#id} headings.
     Returns the title, the abstract (text before the first ##) and the body."""
@@ -445,6 +478,7 @@ def render_markdown(text, nums, graphics, tables):
         v = eval(expr, {"__builtins__": {}}, nums)  # the markdown is our own file
         return E(format(v, spec)) if isinstance(v, (int, float)) or spec else E(str(v))
     text = re.sub(r"\{\{(.+?)(?::([^{}:]*))?\}\}", number, text)
+    text = number_blocks(text)
     refs = "\n\n" + "\n".join(l for l in text.splitlines() if re.match(r"^\[[^\]]+\]:\s", l))  # link definitions, for inline renders
 
     env = {}

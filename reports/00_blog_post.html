@@ -194,12 +194,12 @@ per token without batching. For tufazip v2 we used its published implementation 
 <p>Like <a href="https://github.com/jxmorris12/gptzip">gptzip</a>, ilogs pairs a language model with an arithmetic coder.
 Zip knows the whole input and can score many tokens at once. Unzip uses the same probabilities to recover each
 token, but it needs the beginning of a line before it can predict the end.</p>
-<details class="more"><summary>How arithmetic coding recovers each token (Fig. 3)</summary>
+<details class="more"><summary>How arithmetic coding recovers each token (<a href="#fig-a1">Fig. A1</a>)</summary>
 <p>After <code>Running tests in</code>, the model may expect a familiar path. A token with a 50% chance costs about
 one bit to store. A token with a 1-in-256 chance costs about eight.</p>
 <p>The coder assigns each possible token an interval proportional to its probability. The archive bits select the
 interval for the token that occurred. Once the decoder recovers it, both sides have the same context for the next token.</p>
-<figure id="fig-3">
+<figure id="fig-a1">
 <div class="coding-flow">
   <section class="flow-lane" aria-labelledby="flow-zip">
     <h3 id="flow-zip">Zip</h3>
@@ -226,7 +226,7 @@ interval for the token that occurred. Once the decoder recovers it, both sides h
     </div>
   </section>
 </div>
-<figcaption><strong>Fig. 3.</strong> How next-token prediction turns text into bits &amp; back.<div class="sub">Both paths use the same fixed language model. The diagram shows the basic loop before speculative decoding.</div></figcaption>
+<figcaption><strong>Fig. A1.</strong> How next-token prediction turns text into bits &amp; back.<div class="sub">Both paths use the same fixed language model. The diagram shows the basic loop before speculative decoding.</div></figcaption>
 </figure>
 </details>
 <p>Our first version, ilogs v1, ran stock Qwen3-0.6B-Base in vLLM with this loop. We reached ilogs v19.7 one measured

@@ -12,7 +12,9 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
   ::: figure fig-2 toggle        a figure: the graphic named after the id, then the caption; the first
                                  paragraph is the bold caption line, later paragraphs the grey sub line
   ::: table tab-1 steps          a table: same, the paragraph becomes its caption
-Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (Fig. 3 diagram), ablation (unzip ablations, unused). Tables: steps (Table 1).
+  Numbering is automatic: figures and tables are numbered in order of appearance (Fig. A1, A2, ... and Table A1, ... inside
+  ::: details blocks); captions and links like [Fig. 2](#fig-2) get the right number on every build.
+Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (the coding diagram, Fig. A1), ablation (unzip ablations, unused). Tables: steps (Table 1).
 Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
   zstd_space_pct, segment_k, n_steps.
@@ -129,15 +131,15 @@ Like [gptzip], ilogs pairs a language model with an arithmetic coder.
 Zip knows the whole input and can score many tokens at once. Unzip uses the same probabilities to recover each
 token, but it needs the beginning of a line before it can predict the end.
 
-::: details How arithmetic coding recovers each token (Fig. 3)
+::: details How arithmetic coding recovers each token ([Fig. A1](#fig-a1))
 After `Running tests in`, the model may expect a familiar path. A token with a 50% chance costs about
 one bit to store. A token with a 1-in-256 chance costs about eight.
 
 The coder assigns each possible token an interval proportional to its probability. The archive bits select the
 interval for the token that occurred. Once the decoder recovers it, both sides have the same context for the next token.
 
-::: figure fig-3 flow
-**Fig. 3.** How next-token prediction turns text into bits & back.
+::: figure fig-a1 flow
+**Fig. A1.** How next-token prediction turns text into bits & back.
 
 Both paths use the same fixed language model. The diagram shows the basic loop before speculative decoding.
 :::
