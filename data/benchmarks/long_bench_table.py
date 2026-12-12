@@ -1485,7 +1485,8 @@ def fig_mac_gb():
                f"(enwik8 {e['hours_per_gb']:.2f}, PairLogs {p_['hours_per_gb']:.2f}; {d['pairlogs'].get('slots')} slots; "
                + ("exact except 0232.txt, decoded with the old tokenizer; rerun pending)" if any(not x.get("exact") for x in d.values()) else "exact)")
                + ("; zipped without gains tuning, rezip pending" if any(x.get("gains") is False for x in d.values()) else ""))
-        zkey = v.split(" (")[0].split(" @")[0].replace("ilogs-gpu-", "") + f" {(sgm or 4096) // 1024}K"
+        zv = d["pairlogs"].get("version_key") or v.split(" (")[0].split(" @")[0]  # version_key: the H100 bench name (e.g. v19.5a)
+        zkey = zv.replace("ilogs-gpu-", "") + f" {(sgm or 4096) // 1024}K"
         pts.append(dict(label=f"{nm}, {h:.1f} h", x=h * 3600, y=ratio, color="#5f3dc4", tip=tip, marker="star", zkey=zkey))
     if not pts:
         return ""
