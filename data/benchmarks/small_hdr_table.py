@@ -106,6 +106,17 @@ def main():
             print("   %-20s %-10s n=%d zip %6.2f +- %4.2f  unzip %6.2f +- %4.2f  steps %5.0f  capture %4.2f  bytes %d  roundtrip %s" % (
                 n, arm, t["n"], t["zip"], t["zip_sd"], t["unzip"], t["unzip_sd"], t["unzip_steps"], t["capture"], t["out_bytes"], t["roundtrip"]))
     out["times"] = tm
+    print("\nTable D. native tokenizer prewarm at coder construction (ILOGS_TOK_PREWARM): zip s, fresh process each, v2 archives")
+    pw = {}
+    for n in ("pl1m_0", "e81m_0", "pl10", "e810"):
+        for arm, tag in (("off", n + "_np"), ("on", n)):
+            r = [x for (f, t), rr in runs.items() if f == 0 and t == tag for x in rr if x["hello_s"] < 10 and x["job"] == "2678856"]
+            if not r:
+                continue
+            z = [x["zip_s"] for x in r]; pr = [x["zstats"].get("prep_s") or 0 for x in r]
+            pw[tag] = dict(zip=S.mean(z), zip_sd=S.stdev(z) if len(z) > 1 else 0.0, prep=S.mean(pr), n=len(r), shas=sorted({x["sha"] for x in r}))
+            print("   %-8s prewarm %-3s n=%d zip %6.2f +- %4.2f  prep %5.2f  shas %s" % (n, arm, len(r), pw[tag]["zip"], pw[tag]["zip_sd"], pw[tag]["prep"], pw[tag]["shas"]))
+    out["prewarm"] = pw
     fixed = [dict(import_s=x["import_s"], init_s=x["init_s"], hello_s=x["hello_s"]) for (f, t), r in runs.items() for x in r]
     out["fixed"] = {k: dict(median=S.median(d[k] for d in fixed), max=max(d[k] for d in fixed)) for k in ("import_s", "init_s", "hello_s")}
     print("\nfixed per process:", out["fixed"])

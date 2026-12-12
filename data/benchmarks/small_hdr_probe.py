@@ -44,9 +44,11 @@ def gpu(sets):
     from ilogs import versions, gb_archive
     from ilogs.engine_coder import EngineCoder
     V = versions.VERSIONS[VER]
-    AR = {k: v for k, v in V["archive"].items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "m_far", "m_near", "marker", "vmask", "vfull_max_tokens")}
+    AR = {k: v for k, v in V["archive"].items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "m_far", "m_near", "marker", "vmask", "vfull_max_tokens", "compact_max_bytes")}
     if os.environ.get("SMALL_VFULL"):  # the archive option vfull_max_tokens (full vocabulary below this many tokens)
         AR["vfull_max_tokens"] = int(os.environ["SMALL_VFULL"])
+    if os.environ.get("SMALL_GATE"):  # the archive option compact_max_bytes (compact layout only below this size)
+        AR["compact_max_bytes"] = int(os.environ["SMALL_GATE"])
     t_imp = time.time() - t0; t = time.time()
     c = EngineCoder(V["model"], **V["coder"])
     torch.cuda.synchronize(); t_init = time.time() - t; t = time.time()
@@ -69,7 +71,7 @@ def gpu(sets):
             runs.append(dict(zip_s=round(z, 3), unzip_s=round(u, 3), out_bytes=len(a), ratio=nb / len(a), roundtrip=y == x,
                              sha=hashlib.sha256(a).hexdigest()[:16], zstats=dict(st, **zs), ustats=ust))
             print(name, rep, json.dumps(runs[-1])[:400], flush=True)
-        tag = name + (f"_vs{gb_archive.VSUPER}" if gb_archive.VSUPER else "") + ("p" if gb_archive.VSUPER and gb_archive.VSUPER_PAIRS else "") + ("_vf" if AR.get("vfull_max_tokens") else "")  # ILOGS_VSUPER arms (zip-side head superset)
+        tag = name + (f"_vs{gb_archive.VSUPER}" if gb_archive.VSUPER else "") + ("p" if gb_archive.VSUPER and gb_archive.VSUPER_PAIRS else "") + ("_vf" if AR.get("vfull_max_tokens") else "") + ("_g" if AR.get("compact_max_bytes") else "") + ("_np" if os.environ.get("ILOGS_TOK_PREWARM") == "0" else "")  # ILOGS_VSUPER arms (zip-side head superset)
         (d / f"{tag}.ilgb").write_bytes(a)
         res["sets"][tag] = dict(bytes=nb, inputs=len(x), vsuper=gb_archive.VSUPER, runs=runs)
         OUT.mkdir(parents=True, exist_ok=True)

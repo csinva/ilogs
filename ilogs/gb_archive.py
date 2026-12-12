@@ -270,7 +270,7 @@ if os.environ.get("ILOGS_FIELDS_SCAN", "nb") == "nb":  # [prep speed] load the n
 
 def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=True, keep_len=None, marker=None,
                      vmask_min_tokens=None, vmask_max_frac=None, gains=None, vpack=False, pairs=None, fields=None, copy_dp_on=None,
-                     scales=None, prep_only=False, prepped=None, fmt=0, vfull_max_tokens=0):
+                     scales=None, prep_only=False, prepped=None, fmt=0, vfull_max_tokens=0, compact_max_bytes=0):
     """prep_only / prepped (ilogs/gb_multi.py pipelining; plain archives only: no gains, scales, select_thr or copy hints):
     prep_only returns the CPU state up to the GPU (a dict, picklable); prepped=that dict codes it, giving the same bytes.
     scales (ilogs/archive_scales.py; archive version byte VERSION + 2): per-archive channel scales, dict(lr=4e-3,
@@ -283,6 +283,9 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     streams before tokenization.
     fmt (archive version byte 5, ilogs/gb_compact.py): 1 = the compact layout (one LZMA2 block for the side streams, derived
     segment counts; same decode, fewer bytes); archives it does not cover (gains, scales) stay version 2.
+    compact_max_bytes (size gate, 0 = none): archives of at least this many bytes (texts after hoist and fields) stay version 2,
+    byte-identical to fmt=0: there re-coding the side streams costs more zip time than the bytes it saves (+0.16% ratio for
+    +0.4-0.6 s at 64 MB; small-archive probe, gate 32 MiB checked on pl64 / e864, job 2678856).
     vfull_max_tokens (zip side only; decoders unchanged): chunks of fewer tokens code over the full vocabulary (every regular id
     and every pair) instead of the packed set of ids that occur."""
     fside = [b""]
@@ -457,7 +460,7 @@ def compress_archive(coder, texts, m_far=64, m_near=192, select_thr=None, vmask=
     st.update(tokens=int(offs[-1]), residual=int(keep.sum()) if keep is not None else R["residual"], copies=int(len(copies)), copy_bytes=len(cb), inputs=len(texts),
               present_ids=int(present.sum()) if present is not None else None, mask_bytes=len(mb), vpack=pack,
               markers=int(sum(map(len, mk))) if mk is not None else None)
-    if fmt == 1 and gd is None and sd is None:  # compact layout (gb_compact): a transcoding of the version-2 bytes
+    if fmt == 1 and gd is None and sd is None and not (compact_max_bytes and sum(st["in_bytes"]) >= compact_max_bytes):  # compact layout (gb_compact): a transcoding of the version-2 bytes
         from . import gb_compact
         tc = time.time()
         v2 = bytes(out)

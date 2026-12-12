@@ -161,6 +161,9 @@ class EngineCoder(vc.VllmCoder):
             # v17: no NFC normalizer: byte-level BPE then round-trips any text (NFD text such as "Ko\u0308nig" used to fail
             # with "text does not survive tokenization"); text already in NFC tokenizes to the same ids, so old files keep their bytes
             fast.normalizer = None
+        if fast is not None and os.environ.get("ILOGS_TOK_PREWARM", "1") == "1" and os.environ.get("ILOGS_TOK_NATIVE", "1") == "1":
+            from . import tok_native  # native zip tokenizer tables load in a thread while the model loads (same ids)
+            tok_native.prewarm(self.tok)
         if os.environ.get("ILOGS_HEAD_WINDOWS"):  # probe: "layer,kv_head,window,sinks;..." over the version's head_windows
             head_windows = [[int(v) for v in e.split(",")] for e in os.environ["ILOGS_HEAD_WINDOWS"].split(";") if e]
         self.max_len = segment + 2 + self.spec  # draft rows past a segment's end write scratch positions

@@ -16,7 +16,7 @@
    "fields": true
   },
   "to_s": 0.135,
-  "read_s": 0.041
+  "read_s": 0.047
  },
  "e810_vs151643": {
   "old": 1434156,
@@ -34,7 +34,7 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.051,
+  "to_s": 0.049,
   "read_s": 0.038
  },
  "e81m_0": {
@@ -53,7 +53,7 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.042,
+  "to_s": 0.041,
   "read_s": 0.004
  },
  "e81m_0_vs151643": {
@@ -92,7 +92,7 @@
    "fields": true
   },
   "to_s": 0.06,
-  "read_s": 0.003
+  "read_s": 0.004
  },
  "e81m_1": {
   "old": 132188,
@@ -110,7 +110,7 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.044,
+  "to_s": 0.045,
   "read_s": 0.004
  },
  "e81m_1_vs151643": {
@@ -129,8 +129,8 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.014,
-  "read_s": 0.004
+  "to_s": 0.009,
+  "read_s": 0.003
  },
  "e81m_2": {
   "old": 134062,
@@ -148,7 +148,7 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.063,
+  "to_s": 0.045,
   "read_s": 0.004
  },
  "e864": {
@@ -167,8 +167,8 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.405,
-  "read_s": 0.227
+  "to_s": 0.404,
+  "read_s": 0.23
  },
  "pl10": {
   "old": 625502,
@@ -186,8 +186,8 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.258,
-  "read_s": 0.04
+  "to_s": 0.237,
+  "read_s": 0.038
  },
  "pl1m_0": {
   "old": 59452,
@@ -243,8 +243,8 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.065,
-  "read_s": 0.01
+  "to_s": 0.061,
+  "read_s": 0.004
  },
  "pl1m_1": {
   "old": 63167,
@@ -319,7 +319,7 @@
    "flags": true,
    "fields": true
   },
-  "to_s": 0.57,
-  "read_s": 0.292
+  "to_s": 0.528,
+  "read_s": 0.262
  }
 }

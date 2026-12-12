@@ -17,7 +17,7 @@ VER = os.environ.get("GB_VERSION", "ilogs-gpu-v19.4")
 V = versions.VERSIONS[VER]
 coder_kw = dict(V["coder"], **({"segment": int(os.environ["GB_SEGMENT"])} if os.environ.get("GB_SEGMENT") else {}))
 c = EngineCoder(V["model"], **coder_kw)
-KW = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "m_far", "m_near", "marker", "fmt", "vfull_max_tokens")}
+KW = {k: v for k, v in V.get("archive", {}).items() if k in ("vmask_min_tokens", "vmask_max_frac", "vpack", "pairs", "fields", "copy_dp_on", "m_far", "m_near", "marker", "fmt", "vfull_max_tokens", "compact_max_bytes")}
 x = [d.decode("utf-8", "replace") for d in G.docs(gset, int(mb * (1 << 20)))]
 nb = sum(len(t.encode()) for t in x)
 c.decompress_many(c.compress_many(["hello\n" * 50]))

@@ -24,9 +24,64 @@ import lzma
 import numpy as np
 
 from . import dedup as dedup_mod
-from .vllm_coder import MAGIC, _read_varint, _varint
 
+# no torch / triton imports (the Mac decoder imports this module): the coder object read() needs is anything with .fp,
+# .segment, .hoist and .frame2 (EngineCoder, or a stub)
+MAGIC = b"LPV1"  # vllm_coder.MAGIC: the coder's single-input container
 VERSION = 5
+
+
+def _varint(v):
+    out = bytearray()
+    while True:
+        b, v = v & 0x7F, v >> 7
+        out.append(b | (0x80 if v else 0))
+        if not v:
+            return bytes(out)
+
+
+def _read_varint(data, pos):
+    v = shift = 0
+    while True:
+        b = data[pos]; pos += 1
+        v |= (b & 0x7F) << shift; shift += 7
+        if not b & 0x80:
+            return v, pos
+
+
+def mk_cuts(n, m, segment):
+    """EngineCoder._mk_cuts: segment bounds [0, .., n] of an input of n events with markers before events m; each segment holds
+    at most `segment` positions (events plus markers)."""
+    cuts, a = [0], 0
+    while a < n:
+        b = min(n, a + segment)
+        while True:
+            ex = (b - a) + int(np.count_nonzero((m >= a) & (m < b))) - segment
+            if ex <= 0:
+                break
+            b -= ex
+        cuts.append(b); a = b
+    return cuts
+
+
+def _keep_from(copies, total):
+    """gb_archive._keep_from"""
+    d = np.zeros(total + 1, dtype=np.int64)
+    if len(copies):
+        np.add.at(d, copies[:, 0], 1); np.add.at(d, copies[:, 0] + copies[:, 2], -1)
+    return np.cumsum(d[:-1]) == 0
+
+
+def _markers(keep, offs):
+    """gb_archive.markers"""
+    out = []
+    for k in range(len(offs) - 1):
+        kp = keep[offs[k]:offs[k + 1]]
+        if not len(kp):
+            out.append(np.zeros(0, dtype=np.int64)); continue
+        after = np.zeros(len(kp), dtype=bool); after[1:] = kp[1:] & ~kp[:-1]
+        out.append((np.cumsum(kp) - 1)[after].astype(np.int64))
+    return out
 _DICT_MAX = 1 << 26  # the decoder's LZMA2 dictionary (dedup._FILTERS, preset 9): 64 MiB
 PROPS = ((1, 0, 0), (0, 0, 0), (1, 0, 2))  # (lc, lp, pb) tried on the block (LZMA's default 3, 0, 2 never won on the probe sets)
 TRY_MAX = 256 << 10  # raw blocks above this size: one try (lc 1, pb 2: best or near-best on every 1-64 MB probe set), the vocabulary
@@ -74,12 +129,11 @@ def vocab_from_raw(raw, fl, V):
 
 def _event_markers(copies, counts, marker, mkp):
     """per input: the splice markers in event coordinates, as decompress_archive derives them (None without a marker)."""
-    from . import gb_archive as GA
     if marker is None:
         return None
     total = int(sum(counts))
     offs = np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
-    mk = GA.markers(GA._keep_from(copies, total), offs)
+    mk = _markers(_keep_from(copies, total), offs)
     if mkp is not None:
         from . import pairs as P
         mk = P.unzip_mk(mk, mkp)
@@ -89,14 +143,13 @@ def _event_markers(copies, counts, marker, mkp):
 def _cuts(coder, n, m):
     """the coder's segment bounds for an input of n events with markers m (EngineCoder.compress_tokens_many, no pair token cuts)"""
     if m is not None:
-        return coder._mk_cuts(n, np.asarray(m, dtype=np.int64))
+        return mk_cuts(n, np.asarray(m, dtype=np.int64), coder.segment)
     return list(range(0, n, coder.segment)) + [n]
 
 
 def _parse_v2(blob):
     """version-2 archive (no gains / scales) -> its parts (side streams still LZ-coded as written)."""
-    from . import gb_archive as GA
-    if blob[:4] != GA.AMAGIC or blob[4] != GA.VERSION:
+    if blob[:4] != b"ILGB" or blob[4] != 2:
         raise ValueError("compact: only version-2 archives (no gains or scales)")
     H = dict(fp=bytes(blob[5:13]), fl=blob[13])
     pos, fl = 14, blob[13]
