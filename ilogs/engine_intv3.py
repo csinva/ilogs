@@ -56,7 +56,7 @@ QKR32 = _os.environ.get("ILOGS_QKR32", "1") == "1"  # default on since 2026-12-1
 from .engine_int_attn import OREQ as IATT_OREQ  # noqa: E402
 # ILOGS_QKFUSE=N (off): _igemm_qkr, the static qkv GEMM with q/k norm + RoPE + KV store as its epilogue, on calls of >= N rows
 # (tiles ILOGS_QKFUSE_CFG "BM,warps,stages"); same integers, no int32 qkv buffer
-QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "0"))
+QKFUSE = int(_os.environ.get("ILOGS_QKFUSE", "1"))  # default on since v19.2 (2026-12-12; A/B 2678086, 2678109: zip GPU -5%, unzip -3%, same bytes)
 QKFUSE_CFG = tuple(int(v) for v in _os.environ.get("ILOGS_QKFUSE_CFG", "64,4,3").split(","))
 RES64 = _os.environ.get("ILOGS_RES64", "1") == "1"  # o / down outputs in int64 (the spec); 0: the old int32 store (wraps)
 

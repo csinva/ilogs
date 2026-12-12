@@ -680,6 +680,19 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=True),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.2 (2026-12-12) = v19.1 with the fused qkv GEMM + q/k norm + RoPE + KV-store kernel on by default (ILOGS_QKFUSE=1,
+    # engine_intv3._igemm_qkr; kernel agent 9339f03). Same archives (sha equal); 64 MB 16K: zip GPU -7.4% / -4.8% (PairLogs / enwik8),
+    # unzip -2.0% / -1.2% (job 2678086); 256 MB enwik9: steady +3.1%, zip GPU -5.1%, unzip -3.1% (2678109). Like the EPI3 default,
+    # the flag is engine-wide: runs of older versions after this commit also use it.
+    "ilogs-gpu-v19.2": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v19.1 (2026-12-12) = v19 + two general number transforms (default-off before; preprocessing agent, jobs 2678025/27, 64 MB, 16K):
     # ncol (numeric-column side stream for high-precision floats, gb_numcol.py, triggers on >=256 such numbers) and dec10 (digit-only
     # literals in the hex field stream stored base 10). Held-out syslog: ratio +0.6%, unzip -9.0%, events -14%; agent, PairLogs and
