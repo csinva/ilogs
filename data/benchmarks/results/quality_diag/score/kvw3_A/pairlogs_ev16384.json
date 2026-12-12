@@ -1,0 +1,63 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/kvw3_A/merged",
+ "name": "kvw3_A",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 16384,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  117,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 417,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816516,
+ "bits": 18212181.0,
+ "bpb": 0.540666,
+ "by_position": {
+  "0-64": {
+   "events": 26659,
+   "bits_per_event": 5.10169
+  },
+  "64-256": {
+   "events": 80010,
+   "bits_per_event": 3.10204
+  },
+  "256-1024": {
+   "events": 319966,
+   "bits_per_event": 2.73903
+  },
+  "1024-2048": {
+   "events": 426705,
+   "bits_per_event": 2.61431
+  },
+  "2048-4096": {
+   "events": 853339,
+   "bits_per_event": 2.6473
+  },
+  "4096-8192": {
+   "events": 1704687,
+   "bits_per_event": 2.65098
+  },
+  "8192-16384": {
+   "events": 3405150,
+   "bits_per_event": 2.66006
+  }
+ },
+ "seconds": 69
+}

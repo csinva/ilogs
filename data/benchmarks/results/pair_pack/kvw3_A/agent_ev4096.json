@@ -1,0 +1,29 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/kvw3_A/merged",
+ "name": "kvw3_A",
+ "set": "agent",
+ "mode": "ev",
+ "S": 4096,
+ "segments": 268,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "pair_events": 275065,
+ "events_per_token": 0.79913,
+ "bits": 3210527.4,
+ "bpb": 0.487764,
+ "bits_per_orig_token": 2.34458,
+ "dict": {
+  "path": "/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg",
+  "sha256": "93a4d9cbc8bc3b96845f4a2e94b4210806894f6e89a71db269cbca85d9ffbcb9",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": "untied",
+ "seconds": 15,
+ "perset": 0,
+ "rows": null,
+ "c1_matches_training_forward": null
+}

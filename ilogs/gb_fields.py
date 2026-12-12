@@ -342,7 +342,7 @@ AUTO_MIN_FRAC = {"ts": 0.01, "hex": 0.0, "id": 0.0}
 
 
 PROCS = int(os.environ.get("ILOGS_FIELDS_PROCS", "8"))  # regex scans in forked workers (Python re runs at about 40 MB/s)
-SCAN = os.environ.get("ILOGS_FIELDS_SCAN", "re")  # [prep speed] "nb": numba candidate scan instead of finditer in forked workers (same starts)
+SCAN = os.environ.get("ILOGS_FIELDS_SCAN", "nb")  # default nb since v19.4  # [prep speed] "nb": numba candidate scan instead of finditer in forked workers (same starts)
 _JOB = None  # (kind, texts) inherited by the forked workers
 
 
