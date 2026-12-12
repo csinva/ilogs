@@ -51,6 +51,13 @@ HOVER = ('<script>if(!window.__lgh){window.__lgh=1;(function(){const st=document
          'document.addEventListener("DOMContentLoaded",init):init()})()}</script>')
 
 
+def darken(color, f=0.72):
+    """A #rrggbb colour scaled toward black (for label text in a series' colour, readable on the light theme)."""
+    if not (isinstance(color, str) and color.startswith("#") and len(color) == 7):
+        return color
+    return "#" + "".join(f"{int(int(color[i:i + 2], 16) * f):02x}" for i in (1, 3, 5))
+
+
 def legend_icon(color, marker=None, key=None):
     """A 13 px inline SVG of the marker, for legends; data-lk ties the entry to its series in the panels (HOVER): the points' `key`
     when given, else colour plus marker."""
@@ -208,6 +215,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         crowded = any(math.hypot(x - u, y - v) < 14 for k, (u, v) in enumerate(xy) if k != i)  # say which dot a label belongs to
         if math.hypot(ax - x, ay - y) > 14 or (crowded and math.hypot(ax - x, ay - y) > 6):
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
-        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="var(--text-2)">{E(text[i])}</text>')
+        lab = E(text[i]) if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{E(text[i])}</tspan>'  # hl: the label acts as a legend entry (HOVER)
+        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}">{lab}</text>')
     o.append("</svg>")
     return "".join(o) + HOVER
