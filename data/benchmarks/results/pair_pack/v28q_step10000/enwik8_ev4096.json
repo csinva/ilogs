@@ -1,0 +1,29 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v28q_heal/merged_step10000",
+ "name": "v28q_step10000",
+ "set": "enwik8",
+ "mode": "ev",
+ "S": 4096,
+ "segments": 2012,
+ "bytes": 34593884,
+ "orig_tokens": 9265386,
+ "events": 8240105,
+ "pair_events": 1025281,
+ "events_per_token": 0.88934,
+ "bits": 34178869.2,
+ "bpb": 0.988003,
+ "bits_per_orig_token": 3.68888,
+ "dict": {
+  "path": "/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg",
+  "sha256": "93a4d9cbc8bc3b96845f4a2e94b4210806894f6e89a71db269cbca85d9ffbcb9",
+  "n": 4096,
+  "base": 151936,
+  "rule": "greedy left to right within a segment; ids >= 151643 never packed"
+ },
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "init": "untied",
+ "seconds": 127,
+ "perset": 0,
+ "rows": null,
+ "c1_matches_training_forward": null
+}

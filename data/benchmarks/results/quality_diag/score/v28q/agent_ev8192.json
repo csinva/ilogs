@@ -1,0 +1,59 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v28q_heal/merged",
+ "name": "v28q",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  64,
+  128,
+  64,
+  512,
+  64,
+  128,
+  64,
+  64,
+  64,
+  64,
+  1024,
+  64,
+  128,
+  64
+ ],
+ "segments": 134,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 3134153.5,
+ "bpb": 0.476161,
+ "by_position": {
+  "0-64": {
+   "events": 8564,
+   "bits_per_event": 5.49921
+  },
+  "64-256": {
+   "events": 25669,
+   "bits_per_event": 3.49922
+  },
+  "256-1024": {
+   "events": 102740,
+   "bits_per_event": 2.9528
+  },
+  "1024-2048": {
+   "events": 137016,
+   "bits_per_event": 2.80492
+  },
+  "2048-4096": {
+   "events": 274000,
+   "bits_per_event": 2.74688
+  },
+  "4096-8192": {
+   "events": 546285,
+   "bits_per_event": 2.84998
+  }
+ },
+ "seconds": 46
+}
