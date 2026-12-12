@@ -50,6 +50,8 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     ("ilogs-gpu-v19.1 (kvw16_B)", "ilogs-gpu-v19.1", 16384, "v191_s16k", 384),
     # v19.5 = v19's model at 8K, copy hints off (H100 zips from ilogs-main's snapshot ab_snap/v195a_20261212_144326; same bytes as its bench)
     ("ilogs-gpu-v19.5 @8K (kvw16_B)", "ilogs-gpu-v19.5a", 8192, "v195_s8k", 384),
+    # the same archives after the Mac unzip levers (IV_HSKIP, NORMI, QKVI, ATTI, MPP8; xplat 1760796): results/mac_unzip_levers.json
+    ("ilogs-gpu-v19.5 @8K (kvw16_B), mac-int32+MPP", "ilogs-gpu-v19.5a", 8192, "v195_s8k", 384, "_i32mpp"),
 ]
 
 
@@ -65,17 +67,18 @@ def bench_ratio(ver, bset, seg):
 def main():
     M.RUNS = RUNS
     rows = []
-    for label, ver, seg, stem, B in ARMS:
+    for label, ver, seg, stem, B, *suf in ARMS:
+        suf = suf[0] if suf else ""
         for s, (bset, desc) in SETS.items():
             arc = f"{stem}_{s}"
-            log = os.path.join("..", "h100eval", f"{arc}_b{B}.json")             # results/iv3/h100eval/<arc>_b<B>.json
+            log = os.path.join("..", "h100eval", f"{arc}_b{B}{suf}.json")             # results/iv3/h100eval/<arc>_b<B>.json
             M.SET = f"{s}: {desc} (/data20/chandan.singh/data/h100eval/{s})"
             r = M.arm(f"{label} B={B}", "gb+marker+gains", log, arc)
             if r is None:
                 continue
             idx = json.load(open(os.path.join(RUNS, arc, "index.json")))
             br, job = bench_ratio(ver, bset, seg)
-            lf = json.load(open(os.path.join(HERE, "results", "iv3", "h100eval", f"{arc}_b{B}.json")))
+            lf = json.load(open(os.path.join(HERE, "results", "iv3", "h100eval", f"{arc}_b{B}{suf}.json")))
             failed = [f["name"] for f in lf["files"] if not f["ok"]]
             r.update(failed_files=failed, exact_but_old_tokenizer=failed == ["0232.txt"] and s == "rate_pairlogs_64")
             r.update(set_id=s, version_key=ver, segment=seg, batch=B, gains=idx.get("gains"), vmask=idx.get("vmask"),

@@ -970,7 +970,49 @@ tokens.</p>
 {v153_html()}
 {pergb_html()}
 {maczip_html()}
+{macunzip_html()}
 """
+
+
+def macunzip_html():
+    f = os.path.join(HERE, "results", "mac_unzip_levers.json")
+    if not os.path.exists(f):
+        return ""
+    d = json.load(open(f))
+    lv = d["levers"]
+    tr = "".join(f"<tr><td><code>{x['flag']}</code></td><td>{x['what']}</td><td>{x['commit']}</td><td>{x['exact']}</td>"
+                 f"<td>{x['pairlogs_s']:.1f}</td><td>{x['pairlogs_tok_s']:,}</td>"
+                 f"<td>{ch}</td></tr>"
+                 for x, ch in zip(lv, [""] + [f"{100 * (b['pairlogs_s'] / a['pairlogs_s'] - 1):+.1f}%" for a, b in zip(lv, lv[1:])]))
+    st, rp = d["sets"], d["replay_ms"]
+    keys = [("full", "whole step"), ("layer_gemm", "layer GEMMs"), ("head_matmul", "head GEMM"), ("attn", "attention"),
+            ("res_norm", "residual + norm"), ("qkv_post", "qkv post"), ("gu_silu", "gate/up SiLU"), ("head_cdf", "head CDF + search"),
+            ("other", "other (host, torch ops, launches)")]
+    br = "".join(f"<tr><td>{n}</td><td>{rp['before'][k]:.1f}</td><td>{rp['after'][k]:.1f}</td></tr>" for k, n in keys)
+    sr = "".join(f"<tr><td>{k}</td><td>{v['files']}</td><td>{v['before_s']:.0f}</td><td>{v['after_s']:.0f}</td>"
+                 f"<td>{v['before_h_gb']:.2f}</td><td>{v['after_h_gb']:.2f}</td></tr>" for k, v in st.items())
+    w = d["weighted_h_gb"]
+    return f"""<h3 id=sec-7-8>7.8 Faster unzip on the Mac</h3>
+<p>Unzip on the Mac is a chain of speculative decode steps (384 slots, up to 3 drafts each, about 21 ms and 450 tokens per step),
+where zip scores whole segments in one teacher-forced pass, so unzip pays the per-step costs that zip amortizes. A step replay
+(<code>xplat/probes/step_replay.py</code>: one recorded step re-run 20 times with one kernel group skipped at a time) showed that
+the elementwise kernels spend much of their time in 64-bit integer math, which Metal emulates. A range audit of the model's
+bounds identified the quantities that fit 32 bits. Five levers, each behind an <code>IV_</code> flag (default on) and each checked before
+the next (int-v3 test vector on MPS, rows mode under three kernel settings, a full PairLogs decode with every stream exact), cut
+the v19.5 8K unzip from {w['before']:.2f} to {w['after']:.2f} h/GB (enwik8 1/4, PairLogs 3/4). The integers each kernel
+computes are unchanged, so archives stay bit-exact with the H100 (<a href=#tab-28>Table 28</a>).</p>
+<div class=wide><table id=tab-28><caption><b>Table 28.</b> Mac unzip levers, applied in order (v19.5 at 8K, Apple M5 Max, B=384,
+spec 3; the H100's v19.5 archives of the 64 MB rate sets). PairLogs s: full decode of the 266 sessions (one run); change: against the
+previous row.</caption>
+<tr><th>lever</th><th>what</th><th>commit</th><th>exact</th><th>PairLogs s</th><th>tokens/s</th><th>change</th></tr>{tr}</table></div>
+<div class=wide><table><caption>Both sets before and after all five levers (h/GB = Mac unzip per GB of input).</caption>
+<tr><th>set</th><th>files</th><th>before s</th><th>after s</th><th>before h/GB</th><th>after h/GB</th></tr>{sr}</table></div>
+<details class=more><summary>Step breakdown (ms)</summary><p>Step {rp['step']} of the PairLogs decode ({rp['rows']} rows,
+{rp['tokens']} tokens), each group's time = full step minus the step with that group skipped; noise about &plusmn;1 to 2 ms.</p>
+<table><tr><th>part</th><th>before</th><th>after</th></tr>{br}</table>
+<p>The batch does not help: 384 / 512 / 768 / 1,024 slots give 17.1 / 16.5 / 16.8 / 17.0 K tokens/s (5.1 MB of cache per slot).
+The MPP lever uses Metal 4's MetalPerformancePrimitives <code>matmul2d</code> (int8 &times; int8 &rarr; int32, exact) and falls
+back to the fp16 tile GEMMs where it does not compile. Gates t153 to t160 and t164 (<code>~/ilogs-xplat/intv3</code>).</p></details>"""
 
 
 def at64_html():
