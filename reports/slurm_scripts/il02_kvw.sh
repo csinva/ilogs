@@ -51,6 +51,17 @@ case $ARM in K3A|K3B) V19=$R/kvw16_B/merged; TCH=$V19 ST=2500 TM=01:00:00; [ $AR
 # Result (job 2678574, 35 min on 8 GPUs): healed Fig. 2a +5.63% (8K) / +5.70% (16K) vs v19 (unhealed +37.1 / +38.2%): STOP.
 case $ARM in STR|STRL) V19=$R/kvw16_B/merged; TCH=$V19 SD=49 ST=2500 TM=01:00:00; [ $ARM = STR ] && LAG=0 SN=S || LAG=1 SN=L
     export STRIDE_HEADS="3:3,5,6,7:2:$LAG;10:4,5,6,7:2:$LAG" TEACHER_PACKED=1 NAME=${NAME:-strd_$SN} JOB=${JOB:-il02-strd-$ARM} SEGS=${SEGS:-8192 16384} ;; esac
+# il02-sink (2026-12-12, ilogs-main): cold-start cuts at 4K-event segments from v19 (kvw16_B/merged), v19 packed as teacher, KD 0.5,
+# seed 50, the kvw2 4K knobs (B2: PAIR_SEG_EVENTS 4096, CUTS logu:5120:5120, SPLICE_CTX 8192) with B's windows and head windows,
+# STEPS (default 1,000; the arms share the seed-50 cache and data order). Arms: SC = control (no change); SP16 / SP8 = learned KV
+# prefix of 16 / 8 entries per layer (qwen3.KVPrefix; start dir $R/kvp_P<n>_start from data/benchmarks/kv_prefix_init.py init);
+# SP16W = SP16 + cold-start loss weights (train.py --cold-weights 64:2,256:1.5, mean 1 per micro-batch). Post eval: quality_diag
+# at 4K and 8K events with per-event bits (no pair_eval); table data/benchmarks/kvp_table.py.
+#   ARM=SC CACHE_ONLY=1 bash reports/slurm_scripts/il02_kvw.sh   (seed-50 cache, once)
+#   1-GPU smoke: ARM=SP16W SMOKE=1 NAME=sink_smoke JOB=il02-sink-smoke STEPS=30 MERGE_EVERY=30 NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G" TIME=00:30:00 POST= bash reports/slurm_scripts/il02_kvw.sh
+#   ARM=SP16 nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-sink-P16-driver.out 2>&1 &
+case $ARM in SC|SP16|SP16W|SP8) V19=$R/kvw16_B/merged; TCH=$V19 SD=50 ST=1000 TM=00:40:00
+    export TEACHER_PACKED=1 NAME=${NAME:-sink_${ARM#S}} JOB=${JOB:-il02-sink-${ARM#S}} SEGS=${SEGS:-4096 8192} ILOGS_WARMUP_QAT_ONLY=1 NO_PAIR_EVAL=1 QD_EXTRA=--save-bits SBATCH_JOB_NAME=il02-sink-eval-${ARM#S} ;; esac
 export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \
        CUTS=logu:5120:5120 SEED=$SD PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg PAIR_INIT=untied PAIR_LR_MULT=3 \
        PAIR_SEG_EVENTS=4096 SAVE_EVERY=250 LR=3e-5 WARMUP=100 START=$R/v28q_heal/merged PAIR_INIT_FROM=$R/v28q_heal/merged \
@@ -63,7 +74,9 @@ case $ARM in S1|S2|N16) F16=$V19; [ $ARM = N16 ] || F16=$R/scan_${ARM}_start
     export START=$F16 PAIR_INIT_FROM=$V19 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
 case $ARM in STR|STRL) export START=$V19 PAIR_INIT_FROM=$V19 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
 case $ARM in K3A|K3B) export START=$V19 PAIR_INIT_FROM=$V19 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
-WK=${ARM%%[0-9]*}; case $ARM in K3A|K3B) WK=$ARM ;; STR|STRL) WK=B ;; esac
+case $ARM in SC|SP16|SP16W|SP8) F16=$V19; case $ARM in SP16|SP16W) F16=$R/kvp_P16_start ;; SP8) F16=$R/kvp_P8_start ;; esac
+    export START=$F16 PAIR_INIT_FROM=$V19 SAVE_EVERY=${SAVE_EVERY_SINK:-500} MERGE_EVERY=${MERGE_EVERY:-$STEPS}; [ $ARM = SP16W ] && export COLD_WEIGHTS=${COLD_WEIGHTS:-64:2,256:1.5} ;; esac
+WK=${ARM%%[0-9]*}; case $ARM in K3A|K3B) WK=$ARM ;; STR|STRL) WK=B ;; SC|SP16|SP16W|SP8) WK=B ;; esac
 case $WK in
     C) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:64;1,5,12:128;3:512;10:1024' ;;
     A) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):117;10:$(short $KEEP10):181" ;;
