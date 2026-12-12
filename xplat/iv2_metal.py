@@ -112,6 +112,28 @@ template <int NT> inline long tg_max(long v, threadgroup long* red, uint sg, uin
     return r;
 }
 
+// native int threadgroup reductions over 256 threads (8 simdgroups): the same values as tg_max / tg_sum of int inputs
+// whose sum fits int (callers bound it)
+inline int fshr_i(int x, int k) { return x >= 0 ? (x >> k) : -(int)(((uint)(-x) + ((1u << k) - 1u)) >> k); }
+inline long tgi_max(int v, threadgroup long* red, uint sg, uint ln) {
+    v = simd_max(v);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = v;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long r = red[0];
+    for (uint i = 1; i < 8; i++) r = lmax(r, red[i]);
+    return r;
+}
+inline long tgi_sum(int v, threadgroup long* red, uint sg, uint ln) {
+    v = simd_sum(v);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (ln == 0) red[sg] = v;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    long r = 0;
+    for (uint i = 0; i < 8; i++) r += red[i];
+    return r;
+}
+
 // GEMM output element: the kc fp32 chunk partials (integers < 2^24) summed exactly, requant(p rs m, sh - rs0)
 inline long gemm_out(device const float* acc, long kc, long RN, long idx, long rs, long rs0, long m, long sh) {
     long p = 0;
@@ -282,16 +304,6 @@ inline void l2n_reg(thread const long* xv, long t, device float* X, device half*
 // sum v^2 (< 2^46) as three uint limb sums (v = 512 h + l: v^2 = 2^18 h^2 + 2^10 h l + l^2, each sum < 2^28); n = isqrt + 1
 // and R = (mN << 30) // n once per row (thread 0, shared through bc); y = fshr(v R + 2^15, 16), X8 = clamp(fshr(y G + 2^(shN-1), shN)).
 #define RI (HID / 256)
-inline int fshr_i(int x, int k) { return x >= 0 ? (x >> k) : -(int)(((uint)(-x) + ((1u << k) - 1u)) >> k); }
-inline long tgi_max(int v, threadgroup long* red, uint sg, uint ln) {
-    v = simd_max(v);
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (ln == 0) red[sg] = v;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    long r = red[0];
-    for (uint i = 1; i < 8; i++) r = lmax(r, red[i]);
-    return r;
-}
 inline void norm8s_int(thread const int* xv, device const long* G, long mN, long shN, device float* X, device half* X16,
                        device long* rs_o, device long* rs0_o, uint row, uint tid, uint sg, uint ln, threadgroup long* red,
                        threadgroup uint* r3, threadgroup long* bc) {
@@ -1006,8 +1018,13 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     long sh0 = SH, sh1 = SH;
     if (prm[6]) {
         const long aq = qv < 0 ? -qv : qv;
+#if defined(ATTI)
+        const long e0 = lmax(bitlen(tgi_max((tid >> 7) ? 0 : (int)aq, red, sg, ln)) - 7, 0L);     // |Q| <= 16383
+        const long e1 = lmax(bitlen(tgi_max((tid >> 7) ? (int)aq : 0, red, sg, ln)) - 7, 0L);
+#else
         const long e0 = lmax(bitlen(tg_max<256>((tid >> 7) ? 0L : aq, red, sg, ln)) - 7, 0L);
         const long e1 = lmax(bitlen(tg_max<256>((tid >> 7) ? aq : 0L, red, sg, ln)) - 7, 0L);
+#endif
         q[tid >> 7][tid & 127] = (int)lclamp(requant(qv, (tid >> 7) ? e1 : e0), -127L, 127L);
         sh0 = SH - e0; sh1 = SH - e1;
     } else {
@@ -1062,9 +1079,16 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
         }
         if (TGS) { St[k] = s0; St[n + k] = s1; } else { Sr[k] = s0; Sr[nslot + k] = s1; }
     }
+#if defined(ATTI)
+    const long M0 = tgi_max(m0, red, sg, ln);
+    const long M1 = tgi_max(m1, red, sg, ln);
+    const int M0i = (int)M0, M1i = (int)M1, sh0i = (int)sh0, sh1i = (int)sh1;
+    int lsum0 = 0, lsum1 = 0;                                // <= 4095 n < 2^31 for n < 2^19 keys
+#else
     const long M0 = tg_max<256>((long)m0, red, sg, ln);
     const long M1 = tg_max<256>((long)m1, red, sg, ln);
     long lsum0 = 0, lsum1 = 0;
+#endif
     long4 h0 = long4(0), h1 = long4(0);
     const int kph = (int)ln >> 3, cg = (int)ln & 7;
     const int g = tid >> 7, dcol = tid & 127;
@@ -1080,6 +1104,15 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
             for (int gg = 0; gg < 2; gg++) {
                 const int sv = (TGS ? St[gg * n + k0 + k] : Sr[gg * nslot + k0 + k]);
                 int p_ = 0;
+#if defined(ATTI)
+                // |score| < 2^21: df = M - s in [0, 2^22) is an int; shift >= 0 (SH >= 7 >= e) in int, else the long path
+                if (sv != NEG && (gg ? sh1i : sh0i) >= 0) {
+                    const int dd = ((gg ? M1i : M0i) - sv) >> (gg ? sh1i : sh0i);
+                    const int e = min(dd >> 6, 1 << 20), f = dd & 63;
+                    const int y = 32768 - ((f * (C1 - ((f * (C2 - ((f * C3) >> 6))) >> 6))) >> 6);
+                    p_ = min(y >> 3, 4095) >> min(e, 31);
+                } else
+#endif
                 if (sv != NEG) {
                     const long shg = gg ? sh1 : sh0, df = (gg ? M1 : M0) - (long)sv;
                     const long dd = shg >= 0 ? (df >> shg) : (df << (-shg));
@@ -1145,8 +1178,13 @@ device const long* Q [[buffer(0)]], device const char* Kc [[buffer(1)]], device 
     threadgroup_barrier(mem_flags::mem_threadgroup);
     long acc = 0;                                            // thread: head g, column dcol: the 8 simdgroups summed
     for (int q = 0; q < 8; q++) acc += part[q][tid];
+#if defined(ATTI)
+    const long l0 = lmax(tgi_sum(lsum0, red, sg, ln), 1L);         // sum over the row's keys < 2^31 (callers: n < 2^19)
+    const long l1 = lmax(tgi_sum(lsum1, red, sg, ln), 1L);
+#else
     const long l0 = lmax(tg_sum<256>(lsum0, red, sg, ln), 1L);
     const long l1 = lmax(tg_sum<256>(lsum1, red, sg, ln), 1L);
+#endif
     const long l = g ? l1 : l0;
     const long o = acc << 16, ao = o < 0 ? -o : o, rr = divp(ao + (l >> 1), l);
     put_o(o < 0 ? -rr : rr, r, (2 * j + g) * 128 + dcol, O, prm, ev, X, X16, rs, rs0, j == 0 && tid == 0);
@@ -2670,6 +2708,8 @@ def lib(hk=8, shape=SHAPE0, dblk=0):
             pre += "#define HSKIP 1\n"
         if QKVI:
             pre += "#define QKVI 1\n"
+        if ATTI:
+            pre += "#define ATTI 1\n"
         if NORMI:
             assert hid % 256 == 0 and (not dblk or (ffw // dblk) <= 24 * 1), (hid, ffw, dblk)   # buckets: NB <= 24 blocks
             pre += "#define NORMI 1\n"
@@ -2724,6 +2764,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
 HSKIP = int(os.environ.get("IV_HSKIP", "1"))          # head_cdf: count / found loops only where the monotone test can change (same integers)
