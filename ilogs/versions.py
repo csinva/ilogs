@@ -1167,6 +1167,16 @@ VERSIONS["ilogs-gpu-v19.7-base-model-no-engine"] = dict(
     archive=dict(VERSIONS["ilogs-gpu-v19.7-base-model"]["archive"], fields=(), m_far=10**9, m_near=10**9))
 
 
+# v20 pruned-model candidates (2026-12-12): ilogs-gpu-v19.10 with the depth-cut kvw16_B heals of ilogs-finetune (commit d1b5ab7;
+# 15K steps on mix v5, LR 3e-5). P13 = 13 layers (stored layer 5 dropped; int 02fc3c6d), P12 = 12 layers (stored 4 and 5 dropped;
+# int 20b6dbb2). Same pair dictionary (p4096_a1bg, sha 93a4d9cb) and per-layer windows / head windows re-indexed in the int meta
+# and the merged config.json (the engine asserts they agree). Everything else, kv_gb included, equal to v19.10.
+for _n, _d in (("p13", "prn13"), ("p12", "prn12")):
+    VERSIONS[f"ilogs-gpu-v20-{_n}-cand"] = dict(
+        VERSIONS["ilogs-gpu-v19.10"], model=f"/data20/chandan.singh/runs/lp03_ft/{_d}_heal/merged",
+        coder=dict(VERSIONS["ilogs-gpu-v19.10"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors"))
+
+
 def build(name, model_path=None):
     """The coder of a version (without the minify step: apply ilogs.minify.minify_exact to the input first when
     VERSIONS[name]["minify"]). model_path: a local copy of the model (default: the Hugging Face id)."""
