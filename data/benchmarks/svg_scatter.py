@@ -97,7 +97,7 @@ def axis_range(pts, ystep, xfmt=None, xextra=0):
     return lo, hi, ylo, yhi
 
 
-def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None):
+def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, left=46, notes=(), xextra=0, bold_first=False, xlim=None, ylim=None, xlinear=False):
     """pts: [dict(label, x, y, color, tip[, hollow])] (hollow: a ring instead of a filled dot; marker: a MARKERS shape; star: marker='star'); xtick(e) -> label of the 10^e gridline; ystep: spacing of the y gridlines.
     Lines: points with the same `group` are joined in order of `gord` (then x) by a thin line (`gcolor`, dashed when
     `gdash`; points sharing a `link` id also get a dotted `lcolor` line where one group ends and the next begins), and only the group's first point is labelled, with `glabel`; when any point has a group, ungrouped points keep their labels and
@@ -112,6 +112,9 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     if ylim:
         ylo, yhi = ylim
     X = lambda s: L + (math.log10(s) - lo) / (hi - lo) * (W - L - R)  # noqa: E731
+    if xlinear:  # xlinear: a linear time axis from 0 (gridlines at a round step, labelled by xfmt)
+        lo, hi = 0.0, max(p["x"] for p in pts) * 1.18
+        X = lambda s: L + s / hi * (W - L - R)  # noqa: E731
     Y = lambda v: Tp + (1 - (v - ylo) / (yhi - ylo)) * (H - Tp - B)  # noqa: E731
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{E(title)}" style="max-width:{W}px;font:11px system-ui,sans-serif">',
          ('' if bold_first else f'<text x="{L}" y="14" font-weight="600" fill="var(--text-1)" font-size="12">{E(title)}</text>')]
@@ -121,7 +124,11 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     else:
         w0, _, rest = xlabel.partition(" ")
     xl = f'<tspan font-weight="700" fill="var(--text-1)">{E(w0)}</tspan> {E(rest)}' if bold_first else E(xlabel)  # bold_first: no title, bold first word
-    grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
+    if xlinear:
+        step = next(st for st in (60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400) if hi / st <= 9)
+        grid = [(k * step, xfmt(k * step) if k else "0") for k in range(int(hi // step) + 1)]
+    else:
+        grid = _time_grid(lo, hi) if xfmt else [(10 ** e, xtick(e)) for e in range(lo, hi + 1)]
     kept = []  # drop gridlines closer than 40 px to the last one kept, so tick labels never overlap
     for v_, lab in grid:
         if not kept or X(v_) - X(kept[-1][0]) >= 40:

@@ -178,6 +178,34 @@ agent logs, system logs and general text, using the full model as a teacher. Twe
 In two of the layers, half of the attention heads look at a shorter window still. A dictionary of 4,096 common token pairs,
 each with its own embedding, lets one model step code two tokens.
 
+We collected 5.9 billion tokens of public training text from 65 sources ([Table A1](#tab-data)). Half of it is agent
+logs from 40 datasets: coding sessions, terminal and research agents, and runs of many agents working together. A fifth
+is system logs from 17 sources, such as server, database, cloud and security logs. The rest is general text, code,
+structured files and other languages, so the model keeps what the base model knew about ordinary text. Our benchmark
+stays out of training: we leave out PairLogs and Wikipedia entirely and drop any training document that shares a rare
+32-token window with an evaluation file.
+
+::: details Training data
+::: table tab-data md
+**Table A1.** Training data of the ilogs-v1 model, by group: number of sources, tokens (Qwen3 tokenizer) and share of
+the mix. Each agent log source is capped at about 95M tokens and each system log source at about 78M.
+
+| Group | Examples | Sources | Tokens | Share |
+|---|:--|--:|--:|--:|
+| Agent logs | [SWE-chat](https://huggingface.co/datasets/SALT-NLP/SWE-chat), [agentlogs](https://huggingface.co/datasets/risenlab/agentlogs), [Nemotron agentic](https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v2) | 40 | 2.94B | 49.9% |
+| System logs | server, database, cloud & security logs (not Loghub) | 17 | 1.18B | 20.0% |
+| Web text | [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu), Wikipedia removed | 1 | 0.64B | 10.9% |
+| Code | [Stack v2](https://huggingface.co/datasets/common-pile/stackv2), openly licensed files, about 40 languages | 2 | 0.48B | 8.2% |
+| Structured files | JSON, YAML, XML & CSV from Stack v2 | 4 | 0.32B | 5.5% |
+| Other languages | [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2), 15 languages | 1 | 0.32B | 5.5% |
+| **All** | | **65** | **5.89B** | **100%** |
+:::
+
+Before training we removed 12.7M duplicate documents, 194,092 documents that contained secrets, and 1,404 documents
+that overlapped an evaluation file. The final fine-tuning run took 2,500 steps of about 400,000 tokens each, about a
+billion tokens; earlier runs in the model's history used similar mixes.
+:::
+
 We fine-tune once and use the same weights for every archive. In [tufazip v2][tufazip], the model learns during
 compression and the decoder repeats those updates, which costs time at both ends.
 

@@ -506,6 +506,11 @@ def render_markdown(text, nums, graphics, tables):
             sub = "".join(f'<div class="sub">{inline(p)}</div>' for p in paras[1:])
             if kind == "figure":
                 html_ = f'<figure id="{ident}">\n{graphics[name]}\n<figcaption>{head}{sub}</figcaption>\n</figure>'
+            elif name == "md":  # a markdown table: the first paragraph is the caption, the rest the table
+                block = re.split(r"\n\s*\n", "\n".join(lines[i + 1:j]).strip(), maxsplit=1)
+                tbl = md.render(block[1] if len(block) > 1 else "")
+                assert "<table>" in tbl, f"no markdown table in {ident}"
+                html_ = '<div class="wide">' + tbl.replace("<table>", f'<table id="{ident}"><caption>{head}</caption>', 1) + "</div>"
             else:
                 html_ = tables[name](head + sub)
                 assert f'id="{ident}"' in html_, (ident, name)
