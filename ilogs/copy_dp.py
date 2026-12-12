@@ -50,6 +50,7 @@ MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
 DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
 RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
+SCORE_PIPE = int(os.environ.get("ILOGS_DP_SCORE_PIPE", "0"))  # pass scoring in K segment groups, coding overlapped with the GPU
 SPEC_SEL = os.environ.get("ILOGS_DP_SPEC_SEL", "0") == "1"  # pass 2: build the next chunk's parse in a thread while the GPU scores this one
 SPLIT = os.environ.get("ILOGS_DP_SPLIT", "0") == "1"  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
 GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
@@ -258,13 +259,33 @@ def _score(coder, segs, segm):
     """coded pieces of the segments (the engine's zip bounds with markers), and per-event bits."""
     if not segs:
         return [], [], 0.0
+    def enc(lohi, ss):
+        pc, bt = [], []
+        for (lo, hi), s in zip(lohi, ss):
+            pc.append(_seg_piece(lo, hi, len(s)))
+            bt.append(30.0 - np.log2(np.maximum(np.asarray(hi, np.float64) - np.asarray(lo, np.float64), 1.0)))
+        return pc, bt
+    if SCORE_PIPE > 1 and len(segs) >= 4 * SCORE_PIPE:  # ILOGS_DP_SCORE_PIPE = K: K groups of segments; a thread codes group g
+        # while the GPU scores group g + 1 (a segment's bounds depend only on its own events: same pieces)
+        from concurrent.futures import ThreadPoolExecutor
+        ln = np.cumsum([len(x) for x in segs])
+        cuts = [0] + [int(np.searchsorted(ln, ln[-1] * q / SCORE_PIPE)) + 1 for q in range(1, SCORE_PIPE)] + [len(segs)]
+        cuts = sorted(set(min(c, len(segs)) for c in cuts))
+        gpu, futs = 0.0, []
+        with ThreadPoolExecutor(1) as ex:
+            for a, b in zip(cuts[:-1], cuts[1:]):
+                t = time.time()
+                lohi = coder._zip_bounds_mk(segs[a:b], segm[a:b])
+                gpu += time.time() - t
+                futs.append(ex.submit(enc, lohi, segs[a:b]))
+            pieces, bits = [], []
+            for f in futs:
+                pc, bt = f.result(); pieces += pc; bits += bt
+        return pieces, bits, gpu
     t = time.time()
     lohi = coder._zip_bounds_mk(segs, segm)
     gpu = time.time() - t
-    pieces, bits = [], []
-    for (lo, hi), s in zip(lohi, segs):
-        pieces.append(_seg_piece(lo, hi, len(s)))
-        bits.append(30.0 - np.log2(np.maximum(np.asarray(hi, np.float64) - np.asarray(lo, np.float64), 1.0)))
+    pieces, bits = enc(lohi, segs)
     return pieces, bits, gpu
 
 
