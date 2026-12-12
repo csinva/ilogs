@@ -42,7 +42,11 @@ NMIX_VERSION = 7  # gb_archive version byte: varint table id, then the archive f
 TOTAL = 1 << 30
 
 # L (weight x 2^16) per bucket, fit on training / held-out text only (data/benchmarks/ngram_mix_fit.py): id -> (tb rule, L[NB])
-TABLES = {}
+TABLES = {
+    # 1 (2026-12-12): heldout_agent + heldout_syslog + train_fineweb_edu, 16 MB each, v19.9's GB zip at 8K and 4K pooled
+    # (data/benchmarks/results/ngram_mix/table_P1.json); buckets (32, 16, 8, 4, 2, 1) x (<= 256, <= 2048, > 2048)
+    1: [5333, 19843, 18517, 18517, 24418, 32199, 4334, 24418, 34505, 157, 12228, 24418, 1337, 6124, 12228, 292, 883, 3286],
+}
 
 
 def table(tid):

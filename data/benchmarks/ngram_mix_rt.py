@@ -49,7 +49,7 @@ def _zb(self, segs):
 EC.EngineCoder._zip_bounds = _zb
 res = dict(set=gset, mb=mb, version=VER, segment=c.segment, nmix=NMIX, bytes=nb, slots=c.slots, job=os.environ.get("SLURM_JOB_ID"),
            lam16=NM.table(NMIX).tolist(), arms={})
-for arm, nm in (("plain", None), ("mix", NMIX), ("mix2", NMIX)):
+for arm, nm in (("plain", None), ("mix", NMIX), ("mix2", NMIX), ("plain2", None)):
     CAP["on"] = arm
     torch.cuda.synchronize(); t = time.time()
     a = gb_archive.compress_archive(c, x, m_far, m_near, None, marker=marker, nmix=nm, **A)
@@ -57,13 +57,20 @@ for arm, nm in (("plain", None), ("mix", NMIX), ("mix2", NMIX)):
     CAP["on"] = None
     zst = dict(c.stats.get("nmix") or {})
     t = time.time(); y = gb_archive.decompress_archive(c, a); torch.cuda.synchronize(); u = time.time() - t
-    ust = {k: c.stats.get(k) for k in ("unzip_steps", "unzip_gpu_s", "steady_s", "steady_tokens", "drain_s", "accepted_per_step", "slot_steps")}
+    ust = {k: c.stats.get(k) for k in ("unzip_steps", "drain_steps", "unzip_gpu_s", "steady_s", "steady_tokens", "drain_s", "accepted_per_step", "slot_steps")}
     res["arms"][arm] = dict(ratio=nb / len(a), out_bytes=len(a), sha=hashlib.sha256(a).hexdigest()[:16], zip_s=round(z, 2), unzip_s=round(u, 2),
                             roundtrip=y == x, zip_nmix=zst, unzip=ust)
     print(arm, json.dumps(res["arms"][arm]), flush=True)
 r = res["arms"]
 res["deterministic"] = r["mix"]["sha"] == r["mix2"]["sha"]
 res["ratio_gain_pct"] = round(100 * (r["mix"]["ratio"] / r["plain"]["ratio"] - 1), 3)
+res["plain_deterministic"] = r["plain"]["sha"] == r["plain2"]["sha"]
+for k in ("zip_s", "unzip_s"):  # warm arms (second of each): the mixture's time overhead
+    res[k + "_overhead_pct"] = round(100 * (r["mix2"][k] / r["plain2"][k] - 1), 2)
+u0, u1 = r["plain2"]["unzip"], r["mix2"]["unzip"]
+if u0.get("steady_s") and u1.get("steady_s"):
+    res["steady_step_ms"] = [round(1e3 * u0["steady_s"] / max(u0["unzip_steps"] - u0["drain_steps"], 1), 3), round(1e3 * u1["steady_s"] / max(u1["unzip_steps"] - u1["drain_steps"], 1), 3)]
+    res["steady_tok_s"] = [round(u0["steady_tokens"] / u0["steady_s"]), round(u1["steady_tokens"] / u1["steady_s"])]
 # reference check of the zip kernels
 s0, s1 = CAP["segs"]["plain"], CAP["segs"]["mix"]
 same = len(s0) == len(s1) and all(np.array_equal(a_, b_) for a_, b_ in zip(s0, s1))

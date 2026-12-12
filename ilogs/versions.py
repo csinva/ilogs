@@ -781,6 +781,19 @@ VERSIONS = {
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
                                        size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))] ),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v20.0 candidate (2026-12-12, ngram-mix agent) = v19.10 + the exact n-gram draft mixture (ilogs/ngram_mix.py, table 1 fit on
+    # training / held-out text only): archive version byte 7 wrapper; zip and the gated unzip mix each row's own-segment draft
+    # into the integer CDF. Being benchmarked per GB at 8K and 4K (bench_segment); not a shipped version until it wins on J.
+    "ilogs-gpu-v20.0-cand": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
+                                       size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))], nmix=1),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     "ilogs-gpu-v19.9-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
                           coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
                                      int_model="/data20/chandan.singh/models/ilogs-int-v3-v18wc_long/model.safetensors",
