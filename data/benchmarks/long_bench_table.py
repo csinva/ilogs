@@ -1,4 +1,4 @@
-"""Render the long-context results: Figs. 1, 2a and 2b of report 01 and Tables 1, 1b and 1c (and Sec. 1.7) of report 01b
+"""Render the long-context results: Figs. 1, 2a, 2b and 2d (Loghub) of report 01 and Tables 1, 1b and 1c (and Sec. 1.7) of report 01b
 (reports/01b_plan.html): every Sec. 1 ablation on enwik8 and PairLogsLong, from
 data/benchmarks/results/long_bench/<part>__<config>.json (data/benchmarks/long_bench.py). Whatever result files exist are shown.
 Shows the SIZE inputs (1 MB: results/long_bench_1m/ and results/vllm_long_1m/); the 100 KB results feed Sec. 1.2-1.3 and the notes.
@@ -230,6 +230,9 @@ BOLD.add("v195asgb")
 NEWGB += [("v197lgb", "ilogs-gpu-v19.7-long-window-model", "v19.7 long-window model (v18wc_long with v19.7's settings and engine), 8K-32K", "#1864ab", ["ilogs-gpu-v19.7-long-window-model"])]
 NEWGB += [("v197sgb", "ilogs-gpu-v19.7", "v19.7: v19.5 bytes on the faster engine and prep (native tokenizer, gate kernels, int32 norms, parallel fields, fast copy parse, numba pairs), 2K-16K; bold", "#1864ab", ["ilogs-gpu-v19.7"])]
 BOLD.add("v197sgb")
+NEWGB += [("v199lgb", "ilogs-gpu-v19.9-long-window-model", "v19.9 long-window model (v18wc_long with v19.9's engine), 8K-32K", "#0b2e5e", ["ilogs-gpu-v19.9-long-window-model"])]
+NEWGB += [("v199sgb", "ilogs-gpu-v19.9", "v19.9: v19.7 bytes on today's faster zip and unzip kernels (one-pass zip attention, GPU CDF bounds, decode tile kernel, pinned draft staging, finer row buckets), 2K-16K; bold", "#0b2e5e", ["ilogs-gpu-v19.9"])]
+BOLD.add("v199sgb")
 NEWGB += [("v195lgb", "ilogs-gpu-v19.5-long-window-model", "v19.5 long-window model (v18wc_long with v19.5's settings), 8K-32K", "#0c8599", ["ilogs-gpu-v19.5-long-window-model"])]
 NEWGB += [("v196sgb", "ilogs-gpu-v19.6", "v19.6: v19.5 bytes on a faster engine (native zip tokenizer, gate build / select, int32 norms), 2K-16K; bold", "#1c7ed6", ["ilogs-gpu-v19.6"])]
 BOLD.add("v196sgb")
@@ -247,8 +250,8 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v197sgb": ("v19.7", 0, (2048, 16384)), "v197lgb": ("v19.7", -10**6, (8192, 32768)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v19.7": "#1864ab", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v197sgb": ("v19.7", 0, (2048, 16384)), "v197lgb": ("v19.7", -10**6, (8192, 32768)), "v199sgb": ("v19.9", 0, (2048, 16384)), "v199lgb": ("v19.9", -10**6, (8192, 32768)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v19.7": "#1864ab", "v19.9": "#0b2e5e", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
@@ -263,7 +266,7 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v185sgb", "v185lgb",  # v18.5 (user, 2026-12-12)
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v197sgb", "v197lgb", "v196sgb", "v195asgb", "smol"}  # v19: the newest few (v19.7 with its long-window model, v19.6, v19.5; user, 2026-12-12)
+              "v199sgb", "v199lgb", "v197sgb", "v197lgb", "v196sgb", "smol"}  # v19: the newest few (v19.9 and v19.7 with their long-window models, v19.6; user, 2026-12-12)
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
@@ -1495,7 +1498,7 @@ def _tuned(ver):
 # per-archive tuning included), read at 10^7 bytes, plus the model load once. No 1 GB calibration (it is a short interpolation from
 # the measured small archive). Ratio: the per-GB ratio with the bitmap and gains header charged once per 10 MB instead of per GB.
 MB10 = {}
-MB10_KINDS = {"v197sgb", "v197lgb", "v196sgb", "v195asgb", "v195lgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
+MB10_KINDS = {"v199sgb", "v199lgb", "v197sgb", "v197lgb", "v196sgb", "v195asgb", "v195lgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
 
 
 def mb10_estimate(a, rate, ra_gb, hdr):
@@ -1763,6 +1766,138 @@ def fig_mac():
             'data/benchmarks/results/mac/mac_per_gb.json (from xplat/results). Hover for tokens/s and settings.</div>'
             f'<div style="margin:.2rem 0">{leg}</div><div style="max-width:520px">{panel}</div></figure>\n')
 
+
+# Fig. 2d: Loghub (data/loghub/make_sets.py; never fine-tuned on: data/loghub/overlap_check.py). Same per-GB estimate as Fig. 2a
+# (gb_estimate with ZIP_CAL / UNZIP_CAL) from t1_loghub (ratio, CPU per byte) and rate_loghub (steady rates, capture, drain);
+# ratio = the archive's own (pooled: all bytes / all compressed bytes), bitmap and header charged once per GB, no Table 1 scaling.
+LOGHUB_SER = (("v197sgb", "ilogs-gpu-v19.7", "short-window model", "star"), ("v197lgb", "ilogs-gpu-v19.7-long-window-model", "long-window model", "diamond"))
+LOGHUB_CLASSICAL = Path("data/benchmarks/results/long_bench_loghub")
+LOGHUB_OVERLAP = Path("data/loghub/results/overlap.json")
+LOGHUB_MANIFEST = Path("/data20/chandan.singh/data/loghub/manifest.json")
+
+
+def loghub_points():
+    """{kind: {seg: dict(ratio, zip, unzip, ok, jobs, shas, parts)}} for v19.7's two models on the Loghub sets."""
+    if not GBRES.exists():
+        return {}
+    R = [json.loads(l) for l in open(GBRES)]
+    out = {}
+    for kind, ver, _, _ in LOGHUB_SER:
+        for sg in sorted({r.get("segment") for r in R if r["set"] == "t1_loghub" and r.get("version") == ver}):
+            a = next((r for r in reversed(R) if r["set"] == "t1_loghub" and r.get("version") == ver and r.get("segment") == sg and " [" not in r["arm"]), None)
+            rate = a and next((x for x in R if x["set"] == "rate_loghub" and x["job"] == a["job"] and x["arm"] == a["arm"]), None)
+            if not rate:
+                continue
+            e = gb_estimate(a, rate)
+            if not e:  # long segments: the 64 MB run never fills every slot; the steady rate of the same model at a shorter segment
+                # length that did (as gb_points does with 4K), the drain from this segment length's own run
+                c4 = [x for x in R if x["set"] == "rate_loghub" and x.get("version") == ver and (x.get("segment") or 0) < sg
+                      and x["arm"] == rate["arm"] and gb_steady(x)]
+                r4 = max(c4, key=lambda x: x.get("segment") or 0) if c4 else None  # the nearest shorter steady one
+                if r4:
+                    u = rate["unzip_stats"]
+                    e = gb_estimate(a, dict(r4, stats=rate["stats"], unzip_stats=dict(r4["unzip_stats"], drain_s=u.get("drain_s") or u["unzip_gpu_s"])))
+                    e = e and (e[0], e[1], dict(e[2], rate_seg=r4.get("segment")))
+            if not e:
+                continue
+            mb = ((a.get("stats") or {}).get("mask_bytes") or 0) + ((a.get("stats") or {}).get("gains_bytes") or 0)
+            ra = a["bytes"] / (a["bytes"] / a["ratio"] - mb * (1 - a["bytes"] / 1e9))
+            out.setdefault(kind, {})[sg] = dict(ratio=ra, zip=e[0], unzip=e[1], ok=a["roundtrip"] and rate["roundtrip"], jobs=sorted({a["job"], rate["job"]}),
+                                                shas=(a.get("sha"), rate.get("sha")), parts=e[2], rate_ratio=rate["ratio"], bytes=(a["bytes"], rate["bytes"]))
+    return out
+
+
+def loghub_classical():
+    """{method: dict(ratio, zip, unzip, ok, job)}: Fig. 1's classical settings on t1_loghub, pooled ratio, per GB / 8 workers."""
+    f = LOGHUB_CLASSICAL / "t1_loghub__classical.json"
+    if not f.exists() or not json.loads(f.read_text()).get("done"):
+        return {}
+    r = json.loads(f.read_text())
+    fs = list(r["files"].values()); nb = sum(x["bytes"] for x in fs); w = r.get("workers", 1)
+    out = {}
+    for m in CLASSICAL:
+        v = [x["methods"][m] for x in fs if m in x["methods"]]
+        if len(v) != len(fs):
+            continue
+        out[m] = dict(ratio=nb / sum(x["bytes"] for x in v), zip=sum(x["zip_s"] for x in v) / nb * 1e9 / w, unzip=sum(x["unzip_s"] for x in v) / nb * 1e9 / w,
+                      ok=all(x["roundtrip"] for x in v), job=r["slurm_jobs"][0], cpu=r["cpu"], workers=w)
+    return out
+
+
+def fig_loghub():
+    """Fig. 2d: per-GB ratio against zip / unzip time on Loghub (never fine-tuned on), v19.7's two models and the classical baselines."""
+    P, C = loghub_points(), loghub_classical()
+    if not P.get("v197sgb"):
+        return ""
+    allp = gb_points(load_v15())  # the Table 1 mix (Fig. 2a) for the summary line
+    mix = {}
+    for (kind, label), d in allp.items():
+        if kind in ("v197sgb", "v197lgb") and len(d) == len(PARTS):
+            mix.setdefault(kind, {})[int(re.findall(r"(\d+)K$", label)[0]) * 1024] = wmean(d)
+    pts = []
+    for kind, ver, model, mk in LOGHUB_SER:
+        for sg, v in sorted(P.get(kind, {}).items()):
+            m = mix.get(kind, {}).get(sg)
+            tip = (f"{ver} ({model}), {sg // 1024}K segments, Loghub: ratio {v['ratio']:.2f}, zip about {fmt(v['zip'])} and unzip about {fmt(v['unzip'])} per GB"
+                   f" (J {(1.2 * v['zip'] + v['unzip']) / 60:.1f} min); 64 MB rate run ratio {v['rate_ratio']:.2f}"
+                   + (f"; Table 1 mix: ratio {m[0]:.2f}, zip {fmt(m[1])}, unzip {fmt(m[2])}" if m else "")
+                   + ("" if v["ok"] else "; ROUND TRIP FAILED") + f"; jobs {', '.join(v['jobs'])}")
+            pt = dict(label=None, zip=v["zip"], unzip=v["unzip"], y=v["ratio"], color=ILOGS_BLUE[kind], marker=mk, key=kind, tip=tip,
+                      gord=JOIN[kind][1] - sg, group=(kind, False), glabel=None, gcolor=ILOGS_BLUE[kind], gdash=False,
+                      link=JOIN[kind][0], lcolor=ILOGS_BLUE[kind])
+            if kind == "v197sgb":
+                pt["gwidth"] = 2.6
+            pts.append(pt)
+    for m, v in C.items():
+        pts.append(dict(label=m, zip=v["zip"], unzip=v["unzip"], y=v["ratio"], color=CLASSIC_GRAY, tcolor=darken(CLASSIC_GRAY), marker="square", key="classical",
+                        tip=f"{m}, Loghub t1 files (one input per system, 8 workers): ratio {v['ratio']:.2f}, zip about {fmt(v['zip'])} and unzip about {fmt(v['unzip'])} per GB"
+                            + ("" if v["ok"] else "; ROUND TRIP FAILED")))
+    lo_y = min(p["y"] for p in pts)
+    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (estimated)", "compression ratio (higher is better)",
+                      tick, 5 if max(p["y"] for p in pts) - lo_y > 20 else 2, xfmt=fmt, bold_first=True) for k in ("zip", "unzip")]
+    leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">{legend_icon(c, mk, key)}{t}</span>'
+                  for c, mk, key, t in ((ILOGS_BLUE["v197sgb"], "star", "v197sgb", "ilogs-gpu-v19.7, short-window model: one star per segment length (2K to 16K)"),
+                                        (ILOGS_BLUE["v197lgb"], "diamond", "v197lgb", "long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model"),
+                                        (CLASSIC_GRAY, "square", "classical", "classical compressors, 8 logical CPUs (4 physical cores)")))
+    # summary: v19.7 per segment on Loghub against the Table 1 mix
+    s = P["v197sgb"]; best = 8192 if 8192 in s else max(s)
+    lm, ll = s[best], mix.get("v197sgb", {}).get(best)
+    J = lambda z, u: (1.2 * z + u) / 60  # noqa: E731
+    summ = (f"At {best // 1024}K segments v19.7 reaches ratio {lm['ratio']:.1f} on Loghub at {fmt(lm['zip'])} zip / {fmt(lm['unzip'])} unzip per GB (J {J(lm['zip'], lm['unzip']):.1f} min)"
+            + (f", against {ll[0]:.2f} at {fmt(ll[1])} / {fmt(ll[2])} (J {J(ll[1], ll[2]):.1f} min) on the Table 1 mix: {lm['ratio'] / ll[0]:.1f}x the ratio, "
+               f"{100 * (lm['zip'] / ll[1] - 1):+.0f}% zip and {100 * (lm['unzip'] / ll[2] - 1):+.0f}% unzip time" if ll else ""))
+    L = P.get("v197lgb", {})
+    if L:
+        lb = max(L, key=lambda g: L[g]["ratio"])
+        summ += f". The long-window model reaches {L[lb]['ratio']:.1f} at {lb // 1024}K ({fmt(L[lb]['zip'])} / {fmt(L[lb]['unzip'])})"
+    if C:
+        cb = max(C, key=lambda m: C[m]["ratio"])
+        summ += f"; the best classical compressor, {cb}, {C[cb]['ratio']:.1f}"
+    ov = json.loads(LOGHUB_OVERLAP.read_text()) if LOGHUB_OVERLAP.exists() else None
+    man = json.loads(LOGHUB_MANIFEST.read_text()) if LOGHUB_MANIFEST.exists() else None
+    systems = ", ".join(man["systems"]) if man else "14 systems"
+    dropped = [k for k, v in (ov or {}).get("systems", {}).items() if v.get("drop")]
+    ovs = (f"Never fine-tuned on: Loghub and its re-uploads are excluded from every training mix (data/agent_logs/catalog.py, ilogs/finetune/heldout_eval.py), and "
+           f"of the sets&rsquo; {ov['all']['fingerprints']:,} sampled 32-token window hashes {100 * ov['all']['any_share']:.2f}% occur in the system-log training sources "
+           f"of mix v4 and v5 (17 sources, a random 0.3B training tokens of each, more than the v5 caps; smaller sources whole; per system the largest share is "
+           f"{max(ov['systems'], key=lambda k: ov['systems'][k]['any_share'])} {100 * max(v['any_share'] for v in ov['systems'].values()):.2f}%: sshd template lines such as <code>pam_unix(sshd:auth): authentication failure; logname= uid=0</code> in two documents of another host&rsquo;s logs, webserver_logs_id; inspected by hand), so this is shared log templates, not copied text; "
+           + (f"dropped: {', '.join(dropped)}. " if dropped else "no system is dropped. ")) if ov else ""
+    ok = all(v['ok'] for d in P.values() for v in d.values()) and all(v['ok'] for v in C.values())
+    jobs = sorted({j for d in P.values() for v in d.values() for j in v["jobs"]}) + sorted({v["job"] for v in C.values()})
+    return ('<figure id=fig-2d><figcaption>Fig. 2d. Loghub, never fine-tuned on: compression ratio against estimated zip time (left) and unzip time (right) per GB on one H100, '
+            f'for ilogs-gpu-v19.7 (dark blue: short-window model, stars, joined over 2K-16K segments; long-window model, diamonds, 8K-32K, dotted line to the short-window model) '
+            f'and the classical compressors of <a href="#fig-1">Fig. 1</a> (gray). {summ}.</figcaption>'
+            '<div class=sub><b>Data:</b> the 14 systems of <a href="https://github.com/logpai/loghub">Loghub</a> 2.0 (' + systems + '), raw logs from the unofficial upload '
+            '<a href="https://huggingface.co/datasets/bolu61/loghub_2">bolu61/loghub_2</a> (the first 8 MB of each, data/loghub/make_sets.py): t1_loghub, 384 KiB per system '
+            f'(5.5 MB, one input each; the analogue of Table 1&rsquo;s files) and rate_loghub, 64 MiB of other text of the same systems (1 MiB inputs; Linux, Proxifier and Apache give all they have, 1.7-4.6 MB, the other 11 5.3 MB each). '
+            "Loghub&rsquo;s licence has research-only wording; we only evaluate on it, as report 01 does with its 2k samples. " + ovs +
+            '<b>Encoding:</b> y: the archive&rsquo;s own ratio on t1_loghub (all bytes / all compressed bytes; vocabulary bitmap charged once per GB; no Table 1 scaling, so the '
+            'Table 1 mix numbers of <a href="#fig-2a">Fig. 2a</a> are weighted geometric means on Table 1&rsquo;s scale); x, log scale: Fig. 2a&rsquo;s per-GB estimate (load, capture and drain once, '
+            f'CPU work per byte from the 64 MB run, GPU at the 64 MB run&rsquo;s steady rate; a segment length whose run never filled every slot takes the steady rate of the same model&rsquo;s nearest shorter one) '
+            f'with the same calibration to real 1 GB archives (zip &times;{ZIP_CAL}, unzip &times;{UNZIP_CAL}, fitted on enwik9). v19.7 at copy thresholds 48/128, its long-window model at 64/192, as in Fig. 2a, '
+            'from the same code snapshot as Fig. 2a&rsquo;s v19.7 jobs, one GPU per job. Classical: one input per system, as Fig. 1 (gzip, xz, brotli in process, median of 5; zstd and paq8px command line, one run), '
+            'the summed time over the inputs divided by the 8 workers, pooled ratio. ' + ('Every round trip passes' if ok else 'A ROUND TRIP FAILED') + '. Jobs ' + ", ".join(jobs) + '. Hover a point for its values and the Table 1 mix point of the same segment length.</div>'
+            f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
 
 GBRES = Path("data/benchmarks/results/v15_gb/bench.jsonl")  # every GB-archive run (gb_archive_bench.py), one JSON line per arm
 GB_SET = {"t1_enwik8": "enwik8 (Table 1&rsquo;s 1 MB files)", "t1_pairlogs": "PairLogsLong (Table 1&rsquo;s 1 MB files)",
@@ -2538,7 +2673,7 @@ def table():
     css = f"<style>#{TAB} tbody.shut{{display:none}} #{TAB} tr.tog td{{cursor:pointer}}</style>"
     tabs = (css + f"<div class=wide><table id={TAB} class=cmp style=\"width:100%\"><caption>{cap}</caption>\n{head}<tbody>" + "".join(body) +
             "</tbody></table></div>" + v1_notes() + v2_notes() + v3_notes() + v4_notes() + v5_notes() + v6_notes() + v8_notes() + v9_notes() + v10_notes() + v11_notes() + v12_notes() + v13_notes() + sink_notes() + smol_notes() + profile_notes() + gb_table() + levers_table())
-    return figure(S) + figure(S, gpu_only=True) + fig_mac(), tabs, S
+    return figure(S) + figure(S, gpu_only=True) + fig_mac() + fig_loghub(), tabs, S
 
 
 H3 = '<h3 id={id} style="display:inline;font-size:1rem;margin:0;border:0;padding:0">'
