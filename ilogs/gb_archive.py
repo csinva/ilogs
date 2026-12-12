@@ -175,7 +175,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
     """v16 zip side: tune the int model's norm gains on the first sample_bytes of the archive's texts (one Tuner per coder)."""
     from .finetune import archive_gains as AG
     if getattr(coder, "_gtuner", None) is None:
-        coder._gtuner = AG.Tuner(coder.int_model)
+        coder._gtuner = AG.Tuner(coder.int_model, head_windows=getattr(getattr(coder, "eng", None), "head_windows", None) or None)  # tune under the windows the archive codes with
     src = list(sample_texts or texts)
     nb = [len(t.encode()) for t in src]
     if sample_bytes and sum(nb) > sample_bytes:  # spread the sample over the whole chunk (every source), not its first MBs
