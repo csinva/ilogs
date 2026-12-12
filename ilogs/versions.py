@@ -669,6 +669,17 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2)),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v18.12 = v18.11 + zip-time copy hints on (ilogs/copy_dp.py, archive option copy_dp_on; gate ILOGS_COPY_DP_GATE 0.05 skips the
+    # DP when few events could gain). A/B 2677671 (v18.8, 4K): PairLogs ratio +2.02%, unzip -2.6%, zip +10.8%; enwik8 skipped (zip +2%);
+    # agent +0.84%, syslog +0.10%; 1 GB enwik9 2677766: skipped, zip +2.4%. Same decoder.
+    "ilogs-gpu-v18.12-short-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_B/merged",
+                          coder=dict(segment=4096, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw2_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128, fields=("auto", "lnum2"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       gains=dict(sample_bytes=16_000_000, epochs=1, lr=1.2e-2), copy_dp_on=True),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
     # v18.11-no-gains (ablation, not a release): v18.11 without the per-archive norm-gain tuning (no gains header, no
     # tuning in zip), to show what the tuning buys in Fig. 2a.
     "ilogs-gpu-v18.11-no-gains": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw2_B/merged",
