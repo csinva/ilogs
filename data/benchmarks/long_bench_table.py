@@ -516,6 +516,23 @@ def figure(S, gpu_only=False):
     segs_lo, segs_hi = min(nseg), max(nseg)
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None) for k in ("zip", "unzip")]
+    if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
+        p10 = []
+        for (kind, label), d in MB10.items():
+            if len(d) < len(PARTS):
+                continue
+            r, z, u = wmean(d)
+            sg = int(re.findall(r"(\d+)K$", label)[0])
+            pt = dict(label=None, zip=z, unzip=u, y=r, color=COL[kind], marker="star", key=kind,
+                      tip=f"{what[kind].split(' (')[0]}, {label}, one 10 MB archive: ratio {r:.2f}, zip {z:.1f} s, unzip {u:.1f} s; "
+                          + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}, zip {d[p][1]:.1f} s, unzip {d[p][2]:.1f} s" for p in PARTS),
+                      gord=-sg, group=(kind, False), glabel=None, gcolor=COL[kind], gdash=False)
+            if kind in BOLD:
+                pt["gwidth"] = 3.5
+            p10.append(pt)
+        if p10:
+            panels10 = [scatter([dict(p, x=p[k]) for p in p10], f"{k.capitalize()}, one 10 MB archive", f"{k.capitalize()} time per 10 MB (1 GPU, estimated)",
+                                "compression ratio (higher is better)", tick, 0.2, xfmt=fmt, left=54) for k in ("zip", "unzip")]
     MARK_OF = {COL[v]: m for v, m in SHAPE.items()}  # legend icon per colour
     gbleg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                     f'{legend_icon(COL[k], "diamond" if k in LONGJ else "star", k)}{t}</span>' for k, t in (("v154gb", "ilogs-gpu-v15.4: v15.3 in its GB archive (per-GB estimate)"),
@@ -561,7 +578,15 @@ def figure(S, gpu_only=False):
         leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                       f'{legend_icon(c, m, k[0] if k else None)}{t}</span>' for t, c, m, *k in f1 if any(p["color"] == c and (m == "star") == (p.get("marker") == "star") for p in pts))
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
-            "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
+            "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div>")
+    if gpu_only and MB10 and p10:
+        body += ('<div class=sub style="margin-top:.6rem"><b>Lower panels: one 10 MB archive</b> (a tiebreaker; the per-GB panels above are the main '
+                 'measure). Versions from v18.9 on, same colours and lines. Times: a straight line through the two measured archives of each version, segment '
+                 'length and part (Table 1&rsquo;s file, 5.9 MB PairLogs / 8 MB enwik8, and the 64 MB rate run, each in a fresh process so start-up, graph '
+                 'capture, compilation, any per-archive tuning and the end-of-queue drain are all included), read at 10 MB, plus the model load; not calibrated. '
+                 'Ratio: the per-GB ratio with the vocabulary bitmap and any gains header paid once per 10 MB. Weighted as above. What they show: per-archive tuning (v18.9 to v18.13, the right-hand group in zip) costs 65-85 s per 10 MB; and longer segments lose at 10 MB (v19.4 unzip 16.8 / 22.3 / 29.0 s at 2K / 8K / 16K, v19 32K 41 s), so 8K wins the 8K-16K near-tie of the per-GB panels.</div>'
+                 '<div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels10) + "</div>")
+    body += "</figure>\n"
     if gpu_only:
         return ('<figure id=fig-2a><figcaption>Fig. 2a. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex), for the '
@@ -1227,6 +1252,25 @@ def _tuned(ver):
         return False
 
 
+# Fig. 2a lower panels: zip / unzip time and ratio for ONE 10 MB archive (a tiebreaker to the per-GB panels; user, 2026-12-12).
+# Times: a straight line through the two measured archives of the same version, segment length and part in one job, the Table 1
+# file (5.9 MB PairLogs, 8 MB enwik8) and the 64 MB rate run (each a fresh process: start-up, graph capture, JIT, drain and any
+# per-archive tuning included), read at 10^7 bytes, plus the model load once. No 1 GB calibration (it is a short interpolation from
+# the measured small archive). Ratio: the per-GB ratio with the bitmap and gains header charged once per 10 MB instead of per GB.
+MB10 = {}
+MB10_KINDS = {"v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
+
+
+def mb10_estimate(a, rate, ra_gb, hdr):
+    """(ratio, zip s, unzip s) for one 10 MB archive from the small run a and the 64 MB run rate (same version, segment, part)."""
+    b1, b2 = a["bytes"], rate["bytes"]
+    if b2 <= b1 or a.get("unzip_s") is None or rate.get("unzip_s") is None:
+        return None
+    load = rate.get("load_s") or a.get("load_s") or 0.0
+    at = lambda k: a[k] + (1e7 - b1) * (rate[k] - a[k]) / (b2 - b1)  # noqa: E731
+    return 1 / (1 / ra_gb + hdr * (1e-7 - 1e-9)), load + at("zip_s"), load + at("unzip_s")
+
+
 def gb_points(V15):
     """Fig. 2a stars: {(kind, label): {part: (ratio, zip s/GB, unzip s/GB, exact)}}, one star per version and segment length on
     Table 1's files: v15.4 (v15.3's model), v15.4-l14 / -l14a (14 layers) and v16.1 (v15.4 + per-archive gains)."""
@@ -1315,6 +1359,10 @@ def gb_points(V15):
             if _tuned(ver):  # honest per-GB ratio: swap the in-sample tuning credit for the out-of-sample one (GAINS_OOS)
                 ra *= GAINS_OOS[part]
             out.setdefault((kind, f"{name[10:]} {seg // 1024}K"), {})[part] = (ra, e[0], e[1], a["roundtrip"] and rate["roundtrip"])
+            if kind in MB10_KINDS:  # 10 MB estimate (tiebreaker panels of Fig. 2a): see MB10
+                m10 = mb10_estimate(a, rate, ra, mb)
+                if m10:
+                    MB10.setdefault((kind, f"{name[10:]} {seg // 1024}K"), {})[part] = m10 + (a["roundtrip"] and rate["roundtrip"],)
     return out
 
 
