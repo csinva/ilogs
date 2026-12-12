@@ -2810,6 +2810,7 @@ SPLIT_MIN = int(os.environ.get("IV_SPLIT_MIN", 4096))   # split-K attention abov
 FUSE_A = int(os.environ.get("IV_FUSE_A", "1"))     # 0: static attention outputs through req8_rows (A/B timing)
 HEAD16 = int(os.environ.get("IV_HEAD16", "1"))     # int-v3 head GEMM on fp16 tiles (0: fp32 torch.matmul over head_wt)
 GF32 = int(os.environ.get("IV_GF32", "0"))             # grouped attention on fp32 FMAs (exact: sums < 2^24 per flush)
+FLUSH = int(os.environ.get("IV_FLUSH", "0"))           # timing experiment: record an MPS event every FLUSH layers in step_rows
 GRING = int(os.environ.get("IV_GRING", "0"))           # ring layers with draft rows: grouped kernels over >= GRING key chunks (0: per row)
 HGATHER = int(os.environ.get("IV_HGATHER", "1"))       # vocab mask: the head GEMM over the present ids only (exact)
 TGS = int(os.environ.get("IV_TGS", "1"))               # single-block attention: scores in threadgroup memory when n <= 2048
@@ -3233,6 +3234,26 @@ class IV2Metal:
             torch.mps.synchronize(); t = time.perf_counter()
             self.prof[key] = self.prof.get(key, 0.0) + t - self._pt; self._pt = t
 
+    def _grp(self):
+        """Runs of rows on one slot (at most 4, consecutive positions), bucketed by run length: only the split-K attention
+        layers read them, so they are built on first use in a step (none in the single-chunk steady state)."""
+        if self._gsrc is not None:
+            rslot, rpos = self._gsrc
+            self._gsrc = None
+            R = rslot.shape[0]
+            sl, ps = rslot.tolist(), rpos.tolist()
+            g0, gn = [], []
+            for i in range(R):
+                if gn and sl[i] == sl[g0[-1]] and gn[-1] < 4 and ps[i] == ps[i - 1] + 1:
+                    gn[-1] += 1
+                else:
+                    g0.append(i); gn.append(1)
+            if len(g0) < R:                              # buckets by group size: one kernel instance (fixed row count) each
+                self._groups = [(nr, torch.tensor([x for x, y in zip(g0, gn) if y == nr], dtype=torch.int64).to(self.dev),
+                                 torch.tensor([y for y in gn if y == nr], dtype=torch.int64).to(self.dev), gn.count(nr))
+                                for nr in (1, 2, 3, 4) if gn.count(nr)]
+        return self._groups
+
     def step_rows(self, tok, rslot, rpos, cache):
         """Rows mode: tok, rslot, rpos int64 [R] (token, cache slot, position of each row) -> head input Xh fp32 [R, dm].
         A slot's rows of one step must have distinct positions; positions below them must be in the cache already."""
@@ -3246,19 +3267,7 @@ class IV2Metal:
             torch.mps.synchronize(); self._pt = time.perf_counter()
             self.prof["steps"] = self.prof.get("steps", 0) + 1; self.prof["rows"] = self.prof.get("rows", 0) + R
         self._pmax = int(rpos.max())                    # host tensor: no sync
-        self._groups = None
-        if GROUP and R > 1:                              # runs of rows on one slot (at most 4, consecutive positions)
-            sl, ps = rslot.tolist(), rpos.tolist()
-            g0, gn = [], []
-            for i in range(R):
-                if gn and sl[i] == sl[g0[-1]] and gn[-1] < 4 and ps[i] == ps[i - 1] + 1:
-                    gn[-1] += 1
-                else:
-                    g0.append(i); gn.append(1)
-            if len(g0) < R:                              # buckets by group size: one kernel instance (fixed row count) each
-                self._groups = [(nr, torch.tensor([x for x, y in zip(g0, gn) if y == nr], dtype=torch.int64).to(self.dev),
-                                 torch.tensor([y for y in gn if y == nr], dtype=torch.int64).to(self.dev), gn.count(nr))
-                                for nr in (1, 2, 3, 4) if gn.count(nr)]
+        self._groups, self._gsrc = None, ((rslot, rpos) if (GROUP and R > 1) else None)   # built on first use (_grp)
         rslot, rpos = rslot.to(dev).contiguous(), rpos.to(dev).contiguous()
         v3 = getattr(m, "q8", None) is not None
         if v3 and EMB8 and m.emb_m.dtype == torch.int64 and m.emb_w8.dtype == torch.int8:
@@ -3278,6 +3287,8 @@ class IV2Metal:
                 threads=R * 256, group_size=256)
         q8 = int(bool(v3 and m.q8))
         for l, p in enumerate(m.layers):
+            if FLUSH and l and l % FLUSH == 0:             # experiment: an event record (commit?) so the GPU starts while later layers encode
+                torch.mps.Event().record()
             hk = cache.hk[l]
             L = self.libs[l]                               # the layer's key / value heads and MLP width (SRC NKV, FFW)
             self._pm("embed_norm" if l == 0 else "res_norm")
@@ -3297,7 +3308,7 @@ class IV2Metal:
                 C = min(SPLIT_MAX, -(-nk // SPLIT_CHUNK))
             else:                     # short or ring: split only to fill the GPU (about SPLIT_TG threadgroups), >= 256 keys a block
                 C = max(1, min(-(-nk // 256), -(-SPLIT_TG // (R * nj)), SPLIT_MAX))
-            if GRING and ring and GROUP and self._groups is not None:
+            if GRING and ring and GROUP and self._grp() is not None:
                 C = max(C, GRING)     # ring layers with draft rows: the grouped kernels (the window read once per slot)
             k4l = int(cache.k4[l]) * (2 if K4P else 1) or (3 if F32 else 0)   # 1 K4, 2 packed K4 scores, 3 K8 with fp32 FMAs
             A, A16 = self._x("A8", (R, self.ow))
@@ -3310,7 +3321,7 @@ class IV2Metal:
                          cache.M[l], cache.Ek[l], p["ev"], A, A16, rs, rs0, cache.Mv[l], threads=R * nj * 256, group_size=256)
             else:
                 chunk = -(-nk // C)
-                grp = self._groups if (GROUP and self._groups is not None and not cache.v4[l] and k4l in (0, 1) and chunk <= 8192) else None
+                grp = self._grp() if (GROUP and not cache.v4[l] and k4l in (0, 1) and chunk <= 8192) else None
                 pr = prm(ap + (C, chunk, k4l) + fa + (int(cache.v4[l]), GORD, R) + self._hwt(l), dev)
                 Mp = self._buf("Mp", (R, nj, C, 2), torch.int64)
                 Ap = self._buf("Ap", (R, nj, C, 256), torch.int64)

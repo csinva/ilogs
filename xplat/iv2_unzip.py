@@ -283,6 +283,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     t0 = time.time(); steps = 0; rows_total = 0; tok_total = 0
     q = 0
     tg = 0.0                                      # seconds in GPU calls (enqueue + waits in the .cpu() reads)
+    tsplit = dict(rows_enq=0.0, head1=0.0, head2=0.0)   # step_rows enqueue (no sync), head call 1 / 2 (enqueue + wait)
     trace = []                                    # every 512 steps: [step, s, streams alive, tokens so far, segments queued, mean position]
     mark = {}
     qe = None                                     # (s, tokens, steps) when the queue first empties: steady phase before, drain after
@@ -340,7 +341,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         rows_total += len(rt)
         g0 = time.perf_counter()
         Xh = e.step_rows(torch.tensor(rt), torch.tensor(rsl), torch.tensor(rp), c)
-        tg += time.perf_counter() - g0
+        tg += time.perf_counter() - g0; tsplit["rows_enq"] += time.perf_counter() - g0
         ld = [act[i]["dec"] for i in ids]
         cnt = np.array([n - 1 for n in nrow], dtype=np.int32)
         hx = Xh                                       # the head matmul runs once, in the first head_cdf call
@@ -350,14 +351,14 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             g0 = time.perf_counter()
             r1 = e.head_cdf(hx, key, 1, rows=rsel).cpu().numpy()
             hx = None
-            tg += time.perf_counter() - g0
+            tg += time.perf_counter() - g0; tsplit["head1"] += time.perf_counter() - g0
             N.decoders_accept(ld, cnt, np.ascontiguousarray(r1[:, 1]), np.ascontiguousarray(r1[:, 2]))
         N.decoders_window(ld, win[:len(ids)])
         bs = torch.from_numpy(bstar(win[:len(ids)]))
         rsel2 = torch.tensor([b + int(a_) for b, a_ in zip(base, cnt)])
         g1 = time.perf_counter()
         r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
-        tg += time.perf_counter() - g1
+        tg += time.perf_counter() - g1; tsplit["head2"] += time.perf_counter() - g1
         if REPLAY and steps == REPLAY and cnt.any():   # probes/step_replay.py: this step's rows and head calls, timed by kernel group
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probes"))
             import step_replay
@@ -402,6 +403,7 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
                                                        mean_pos=round(sum(len(act[i]["toks"]) for i in ids) / max(len(ids), 1)),
                                                        rows_per_step=round(rows_total / steps, 1), tokens_per_step=round(tok_total / steps, 1),
                                                        host_s=round(time.time() - t0 - tg, 2), gpu_calls_s=round(tg, 2),
+                                                       split_ms_per_step={k: round(1000 * v / steps, 3) for k, v in tsplit.items()},
                                                        prof={k: (round(v, 3) if isinstance(v, float) else v) for k, v in getattr(e, "prof", {}).items()} or None,
                                                        launches=dict(_LAUNCH) or None)), flush=True)
                 if os.environ.get("IV_DUMP"):
