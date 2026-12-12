@@ -33,7 +33,7 @@ K4V_DEC, K4V_ZIP = (int(v) for v in os.environ.get("ILOGS_K4V", "2,1").split(","
 VKEY = int(os.environ.get("ILOGS_IATT_VKEY", "0"))
 # ILOGS_IATT_OREQ=1 (off; used by engine_intv3 at static a sites): _iattn / _iattn_loc write A8 = clamp(requant(o << ev, sa))
 # int8 themselves (engine_intv3._oreq3's STATIC body on the same int32 o), so no int32 o buffer, no zero fill, no _oreq3 launch
-OREQ = int(os.environ.get("ILOGS_IATT_OREQ", "0"))
+OREQ = int(os.environ.get("ILOGS_IATT_OREQ", "1"))  # default on since 2026-12-11 (v18.7; A/B 2676820 zip GPU -2 to -2.7%, same bytes)
 
 
 @triton.jit
