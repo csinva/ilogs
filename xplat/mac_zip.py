@@ -49,6 +49,8 @@ for mod in ("ilogs.fused_cdf", "ilogs.gpu_draft", "ilogs.gpu_range", "numba", "p
     if mod.startswith("ilogs.") or mod.split(".")[0] in _MISSING:
         sys.modules.setdefault(mod, MagicMock())
 sys.path.insert(0, a.snap)
+if not hasattr(os, "sched_getaffinity"):                      # macOS: main's thread counts (tok_native, v19.7) read the
+    os.sched_getaffinity = lambda pid: set(range(os.cpu_count() or 1))   # affinity mask; every core here
 os.environ.setdefault("ILOGS_GAINS_DROP_PCT", "100")         # as the H100 bench (iv3_h100eval.sbatch): keep the gains
 import numpy as np
 import torch
