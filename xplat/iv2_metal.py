@@ -142,7 +142,13 @@ inline long gemm_out(device const float* acc, long kc, long RN, long idx, long r
 }
 
 // GEMM inputs are written twice: fp32 X (the fp32 GEMMs, the head) and fp16 X16 (the fp16 GEMM tiles: no copy kernel)
+#if defined(MPP8)
+// IV_MPP8: the GEMM input as int8 in the first R K bytes of the fp32 buffer X (read by the int8 x int8 -> int32 neural-accelerator
+// GEMM, mpp_i8), the fp16 twin as before; every WX value of the int-v3 rows path is an int8 (|.| <= 127: clamped / q <= 127)
+#define WX(idx, val) { const int xi_ = (int)(val); ((device char*)X)[idx] = (char)xi_; X16[idx] = (half)xi_; }
+#else
 #define WX(idx, val) { const float xv_ = (float)(val); X[idx] = xv_; X16[idx] = (half)xv_; }
+#endif
 
 // norm8 of row xr [d]: X8 (fp32), rowscale((M << 16) // n). NT threads.
 template <int NT>
@@ -2683,17 +2689,67 @@ kernel void res_norm8b(device const float* acc [[buffer(0)]], device const long*
 #endif
 """
 
+MPP_SRC = r"""
+#include <metal_stdlib>
+#include <metal_tensor>
+#include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
+using namespace metal;
+using namespace mpp::tensor_ops;
+// C[c, m, n] = sum_{k in chunk c} A[m, k] W[n, k] (int8 x int8 -> int32 on the GPU neural accelerators, exact), stored as fp32
+// (exact: |chunk sum| <= KC 127^2 < 2^24 for KC <= 1024): the engine's partial layout of the fp16 tile GEMMs.
+// A int8 [M, K] row-major, W int8 [N, K]; prm {M, N, K, KC}; grid (ceil(N / 32) * 128, ceil(M / 64), ceil(K / KC)), 128 threads
+kernel void mpp_i8(device const int8_t* A [[buffer(0)]], device const int8_t* W [[buffer(1)]], device float* C [[buffer(2)]],
+                   device const long* p [[buffer(3)]], uint3 tg [[threadgroup_position_in_grid]]) {
+    const int M = (int)p[0], N = (int)p[1], K = (int)p[2], KC = (int)p[3];
+    const int m0 = tg.y * 64, n0 = tg.x * 32, c = tg.z, k0 = c * KC, kc = min(KC, K - k0);
+    tensor<device int8_t, dextents<int32_t, 2>, tensor_inline> tA((device int8_t*)A + (long)m0 * K + k0,
+        dextents<int32_t, 2>(kc, min(64, M - m0)), array<int32_t, 2>{1, K});
+    tensor<device int8_t, dextents<int32_t, 2>, tensor_inline> tW((device int8_t*)W + (long)n0 * K + k0,
+        dextents<int32_t, 2>(kc, min(32, N - n0)), array<int32_t, 2>{1, K});
+    constexpr auto d = matmul2d_descriptor(64, 32, static_cast<int>(dynamic_extent), false, true, false);
+    matmul2d<d, execution_simdgroups<4>> op;
+    auto cT = op.template get_destination_cooperative_tensor<decltype(tA), decltype(tW), int>();
+    #pragma unroll
+    for (uint16_t i = 0; i < cT.get_capacity(); ++i) if (cT.is_valid_element(i)) cT[i] = 0;
+    op.run(tA, tW, cT);
+    device float* Cc = C + (long)c * M * N;
+    #pragma unroll
+    for (uint16_t i = 0; i < cT.get_capacity(); ++i) {
+        if (cT.is_valid_element(i)) {
+            auto ix = cT.get_multidimensional_index(i);
+            const int n = n0 + ix[0], m = m0 + ix[1];
+            if (m < M && n < N) Cc[(long)m * N + n] = float(cT[i]);
+        }
+    }
+}
+"""
+_MPP = []
+
+
+def mpp_lib():
+    """The neural-accelerator GEMM library (Metal 4 MetalPerformancePrimitives), or None where it does not compile."""
+    if not _MPP:
+        try:
+            _MPP.append(torch.mps.compile_shader(MPP_SRC))
+        except Exception as ex:                         # older macOS / Metal: the fp16 tile GEMMs
+            print("IV_MPP8: MetalPerformancePrimitives unavailable, fp16 tiles:", str(ex).splitlines()[0][:200], flush=True)
+            _MPP.append(None)
+    return _MPP[0]
+
+
 _LIB = {}
 SHAPE0 = (16, 1024, 3072)      # (query heads, hidden, MLP width) of Qwen3-0.6B: SRC's default NQH, HID, FFW
 
 
-def lib(hk=8, shape=SHAPE0, dblk=0):
+def lib(hk=8, shape=SHAPE0, dblk=0, mpp8=False):
     """The kernels compiled for layers with hk key / value heads (SRC's NKV) of a model of shape (query heads, hidden,
     MLP width) (SRC's NQH, HID, FFW); hk 8 and SHAPE0: SRC as is, every uniform Qwen3-0.6B model. dblk: int-v3 meta
     d_block (128; SRC's DBLK: adds gu_silub / res_norm8b), 0 for every other model (the source as before)."""
     shape = tuple(int(v) for v in shape)
     nqh, hid, ffw = shape
     key = (hk, shape) if not dblk else (hk, shape, dblk)
+    if mpp8:
+        key = key + ("mpp8",)
     if key not in _LIB:
         # a threadgroup serves query heads 2 j, 2 j + 1: both must read one key / value head (hk divides nqh / 2)
         assert nqh % 2 == 0 and 0 < hk <= nqh // 2 and (nqh // 2) % hk == 0, (hk, shape)
@@ -2710,6 +2766,9 @@ def lib(hk=8, shape=SHAPE0, dblk=0):
             pre += "#define QKVI 1\n"
         if ATTI:
             pre += "#define ATTI 1\n"
+        if mpp8:                                                             # the engine's choice (IV2Metal._mpp8)
+            assert mpp_lib() is not None
+            pre += "#define MPP8 1\n"
         if NORMI:
             assert hid % 256 == 0 and (not dblk or (ffw // dblk) <= 24 * 1), (hid, ffw, dblk)   # buckets: NB <= 24 blocks
             pre += "#define NORMI 1\n"
@@ -2764,6 +2823,7 @@ K4P = int(os.environ.get("IV_K4P", "0"))               # K4 scores with both q h
 WIDE_S = int(os.environ.get("IV_WS", "0"))           # scores with 8 lanes per key (scores_wide): exact, not faster (s1 is ALU-bound): off
 EMB8 = int(os.environ.get("IV_EMB8", "1"))            # one embed8 kernel for the int-v3 embedding rows (0: the torch ops of iv3.embed)
 HCDF2 = int(os.environ.get("IV_HCDF2", "0"))          # int-v3 head CDF with coalesced 1,024-key tiles (head_cdf2); 0: head_cdf
+MPP8 = int(os.environ.get("IV_MPP8", "1"))            # layer / head GEMMs as int8 x int8 -> int32 on the neural accelerators (exact)
 ATTI = int(os.environ.get("IV_ATTI", "1"))            # attn_rv: native int reductions and int P math (same integers; n < 2^19 keys)
 QKVI = int(os.environ.get("IV_QKVI", "1"))            # qkv_post_r: native int reductions, s / R once per (row, head) (same integers)
 NORMI = int(os.environ.get("IV_NORMI", "1"))          # res_norm8 / res_norm8b static norm (mode 2) in int arithmetic (same integers)
@@ -2831,13 +2891,17 @@ class IV2Metal:
         self.dblk = int(getattr(m, "dblock", 0) or 0)          # int-v3 block-scaled D8 (meta d_block): gu_silub, res_norm8b
         self.decap = int(getattr(m, "decap", 20))
         assert not (NORMI and self.dblk) or self.decap <= 23, self.decap      # NORMI block buckets: e <= decap <= 23
-        self.libs = [lib(hk, (self.nqh, self.dm, ff), self.dblk) for hk, ff in zip(hks, self.ffs)]   # per layer (SRC as is: lib())
-        self.lib0 = self.libs[0]                     # shape-free kernels (gemv8, head_cdf): any of the model's libraries
         # half: the int8 GEMMs as fp16 x fp16 -> fp32 tile kernels (Metal 4, xplat/mps_kernels.py SRC_T) with every inner
         # chunk <= 1024 terms (exact); int8 values are exact in fp16. Else fp32 torch matmuls.
         import mps_kernels as MK
         self.MK = MK
         self.half = (MK.lib_t() is not None) if half is None else bool(half and MK.lib_t() is not None)
+        # IV_MPP8: int-v3 GEMMs (fp16 tile path) as int8 x int8 -> int32 on the neural accelerators; the kernels then write the
+        # GEMM inputs as int8 into the fp32 buffers (lib(mpp8=True)), so this engine never reads those as fp32
+        self._mppk = mpp_lib() if (MPP8 and self.half and getattr(m, "q8", None) is not None) else None
+        self._mpp8 = self._mppk is not None
+        self.libs = [lib(hk, (self.nqh, self.dm, ff), self.dblk, self._mpp8) for hk, ff in zip(hks, self.ffs)]   # per layer (SRC as is: lib())
+        self.lib0 = self.libs[0]                     # shape-free kernels (gemv8, head_cdf): any of the model's libraries
         self.w16 = {}
         if self.half:
             for p in m.layers:
@@ -2915,6 +2979,13 @@ class IV2Metal:
         MK, L = self.MK, self.MK.lib_t()
         N, K = lin.N, lin.K
         A = getattr(self, "_twin", {}).get((X.data_ptr(), tuple(X.shape)))
+        if self._mpp8 and A is not None and X.is_contiguous() and B > GEMV_MAX:   # X holds the int8 input (WX under MPP8)
+            KC = kchunk or 1024
+            ks = -(-K // KC)
+            C = self._buf(key + ".C", (ks, B, N), torch.float32)
+            self._mppk.mpp_i8(X.view(-1).view(torch.int8)[:B * K], self._w8(lin), C, prm((B, N, K, KC), self.dev),
+                              threads=[-(-N // 32) * 128, -(-B // 64), ks], group_size=[128, 1, 1])
+            return C, ks
         if A is None or not X.is_contiguous():
             A = self._buf(key + ".A", (B, K), torch.float16)
             A.copy_(X)
@@ -3046,13 +3117,17 @@ class IV2Metal:
             self._hn = self._hw16.shape[0]
             assert self._hn % 32 == 0 and self._hn >= m.V
         A = getattr(self, "_twin", {}).get((Xh.data_ptr(), tuple(Xh.shape)))
+        tw = A is not None                           # Xh written by WX (int8 copy present under MPP8)
         if A is None:
             A = self._buf("hA", (B, self.dm), torch.float16)
             A.copy_(Xh)
         if self._pk is not None:                     # packed vocabulary: the GEMM over the present ids, no scatter
             pk = self._pk; Np = pk["Np"]
             C = self._buf("hacc16p", (1, B, Np), torch.float32)
-            if B <= GEMV_MAX:
+            if self._mpp8 and tw and B > GEMV_MAX and Xh.is_contiguous():
+                self._mppk.mpp_i8(Xh.view(-1).view(torch.int8)[:B * self.dm], pk["w8"], C, prm((B, Np, self.dm, 1024), self.dev),
+                                  threads=[-(-Np // 32) * 128, -(-B // 64), 1], group_size=[128, 1, 1])
+            elif B <= GEMV_MAX:
                 self.lib0.gemv8(A, pk["w8"], C, prm((B, Np, self.dm), self.dev), threads=Np // 16 * 128, group_size=128)
             else:
                 tm, tn, sg, f = (16, 16, 1, L.gemm_hs_16x16) if B <= 16 else (32, 16, 1, L.gemm_hs_32x16) if B <= 64 else \
