@@ -3,7 +3,7 @@
 The inputs of SET (first MB MiB, data/benchmarks/gb_header_probe.docs) are zipped with gb_multi.compress_multi at chunk sizes
 CHUNK_MB (1000 = one archive for MB <= 954), serially (s) or with the next chunk's CPU prep in a forked worker while the GPU codes
 this one (p). ARMS is a comma list of CHUNK_MB:mode, run in the given order (ABAB for timing); every distinct archive is unzipped
-once (gb_multi.decompress_multi) and compared with the inputs. Times are wall seconds around the call (model loaded and warmed,
+once (gb_multi.decompress_multi; every arm with UNZIP_ALL=1) and compared with the inputs. Times are wall seconds around the call (model loaded and warmed,
 CUDA synchronized), on one H100. One JSON line per arm appended to data/benchmarks/results/band_multi/<SET>_<MB>.jsonl.
 Run: GB_VERSION=ilogs-gpu-v19.5 .venv/bin/python data/benchmarks/band_multi_bench.py SET MB ARMS"""
 import hashlib, json, os, sys, time
@@ -39,7 +39,7 @@ for cm, mode in arms:
              out_bytes=len(blob), ratio=nb / len(blob), zip_s=round(z, 2), sha=sha, load_s=round(load_s, 1),
              chunk_stats=[{k: (round(v, 2) if isinstance(v, float) else v) for k, v in s.items() if k in KEEP} for s in c.multi_stats],
              job=os.environ.get("SLURM_JOB_ID"), node=os.uname().nodename)
-    if sha not in seen:
+    if sha not in seen or os.environ.get("UNZIP_ALL") == "1":  # UNZIP_ALL=1: unzip every arm (ABAB unzip timing)
         torch.cuda.synchronize(); t = time.time()
         y = gb_multi.decompress_multi(c, blob)
         torch.cuda.synchronize(); r["unzip_s"] = round(time.time() - t, 2)
