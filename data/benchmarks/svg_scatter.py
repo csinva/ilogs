@@ -282,7 +282,7 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         hit = f'<g data-k="{pkey(p)}"><title>{E(p["tip"])}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="transparent"/>'
         if p.get("star") or p.get("marker"):  # a shape instead of a dot (star: the old flag for a 5-point star)
-            dot = hit + mark(x, y, p["color"], p.get("marker") or "star") + "</g>"
+            dot = hit + mark(x, y, p["color"], p.get("marker") or "star", p.get("mr", 5)) + "</g>"  # mr: marker radius (default 5)
         elif p.get("hollow"):
             dot = hit + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="none" stroke="{p["color"]}" stroke-opacity="0.75" stroke-width="2.5"/></g>'
         else:
@@ -298,7 +298,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             o.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="var(--text-3)" stroke-width="1"/>')
         lab = "".join(f'<tspan x="{lx:.1f}" dy="{0 if k == 0 else 13}">{E(r)}</tspan>' for k, r in enumerate(rows)) if len(rows) > 1 else E(text[i])
         lab = lab if not p.get("hl") else f'<tspan data-lk="{pkey(p)}" style="cursor:default">{lab}</tspan>'  # hl: the label acts as a legend entry (HOVER)
-        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}">{lab}</text>')
+        bold = ' font-weight="700"' if p.get("tbold") else ""  # tbold: a bold label
+        o.append(dot + f'<text x="{lx:.1f}" y="{ly:.1f}" fill="{p.get("tcolor", "var(--text-2)")}"{bold}>{lab}</text>')
     o += note_svg
     o.append("</svg>")
     return "".join(o) + HOVER

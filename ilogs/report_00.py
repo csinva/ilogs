@@ -391,9 +391,42 @@ def values(series=None, segment_k=8):
         small_zip_s=small_times[0], small_unzip_s=small_times[1],
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting()[2], duration=duration)
+    nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2)
     tables = dict(steps=lambda cap: f'<div class="wide">{steps_table(cap)}</div>')
     return nums, graphics, tables
+
+
+GPU_HOUR = 3.0         # $ per H100-hour: typical on-demand rate at specialist clouds, late 2026 (about $2 to $4)
+STORAGE_GB_MONTH = 0.023  # $ per GB-month: Amazon S3 Standard
+
+
+def analysis(overview, ratio, zip_s, unzip_s, small_times):
+    """Numbers for Sec. 2's discussion of Fig. 2's views and of cost: per-dataset ratios, Mac times, 10 MB overhead, storage
+    against GPU cost (GPU_HOUR, STORAGE_GB_MONTH)."""
+    import long_bench_table as bench
+    pt = {p["src"]: p for p in overview}
+    find = lambda kind, end: next(p for (k, l), p in pt.items() if k == kind and l.endswith(end))  # noqa: E731
+    ilogs, long_, v05 = find("v197sgb", " 8K"), find("v197lgb", " 8K"), find("gpu", "8,192 seg.")
+    zstd, gz = pt["classical", "zstd -19 --long"], pt["gptzip", "gptzip, Qwen3-0.6B-Base"]
+    mac = {p["src"]: p for p in bench.fig1_mac(overview)[0]}
+    mi, mp = mac.get(ilogs["src"], {}), mac.get(("classical", "paq8px -8LT"), {})
+    year = 12 * STORAGE_GB_MONTH
+    zip_cost, unzip_cost = zip_s / 3600 * GPU_HOUR, unzip_s / 3600 * GPU_HOUR
+    save_raw, save_zstd = year * (1 - 1 / ratio), year * (1 / zstd["y"] - 1 / ratio)
+    w = lambda p, part: p["parts"][part][0]  # noqa: E731
+    return dict(
+        gpu_hour=GPU_HOUR, storage_gb_month=STORAGE_GB_MONTH,
+        ilogs_logs=w(ilogs, "pairlogs"), ilogs_wiki=w(ilogs, "enwik8"), zstd_logs=w(zstd, "pairlogs"), zstd_wiki=w(zstd, "enwik8"),
+        gptzip_logs=w(gz, "pairlogs"), gptzip_wiki=w(gz, "enwik8"), v05_wiki=w(v05, "enwik8"),
+        long_logs=w(long_, "pairlogs"), long_wiki=w(long_, "enwik8"), long_total=duration(long_["zip"] + long_["unzip"]),
+        zstd_zip=duration(zstd["zip"]), zstd_ratio=zstd["y"], zstd_mb=1000 / zstd["y"], ilogs_mb=1000 / ratio,
+        mac_zip=duration(mi["zip"]) if mi.get("zip") else "pending", mac_unzip=duration(mi["unzip"]) if mi.get("unzip") else "pending",
+        mac_slower=(mi["unzip"] / unzip_s) if mi.get("unzip") else float("nan"),
+        mac_paq_zip=duration(mp["zip"]) if mp.get("zip") else "pending",
+        mb10_total=sum(small_times), mb10_fixed=sum(small_times) - (zip_s + unzip_s) / 100,
+        zip_cost=zip_cost, unzip_cost=unzip_cost, raw_year=year, ilogs_year=year / ratio, zstd_year=year / zstd["y"],
+        payback_raw=zip_cost / save_raw, payback_zstd=zip_cost / save_zstd, save_zstd=save_zstd)
 
 
 def render_markdown(text, nums, graphics, tables):
