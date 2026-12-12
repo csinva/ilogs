@@ -342,6 +342,7 @@ AUTO_MIN_FRAC = {"ts": 0.01, "hex": 0.0, "id": 0.0}
 
 
 PROCS = int(os.environ.get("ILOGS_FIELDS_PROCS", "8"))  # regex scans in forked workers (Python re runs at about 40 MB/s)
+SCAN = os.environ.get("ILOGS_FIELDS_SCAN", "nb")  # default nb since v19.4  # [prep speed] "nb": numba candidate scan instead of finditer in forked workers (same starts)
 _JOB = None  # (kind, texts) inherited by the forked workers
 
 
@@ -353,6 +354,9 @@ def _scan(g):
 def _spans(kind, texts):
     """per text: the start of every finditer match of kind's regex. Workers are forked (they inherit the texts and run only
     the regex; they never touch CUDA or torch), so nothing is imported or pickled on the way in."""
+    if SCAN == "nb":  # [prep speed] numba candidate scan + rx.match confirm: the same starts (ilogs/fields_scan.py)
+        from . import fields_scan
+        return fields_scan.spans(kind, RES[kind], texts)
     global _JOB
     n = sum(len(t) for t in texts)
     groups, cur, sz = [], [], 0  # about 4 groups per worker, consecutive texts

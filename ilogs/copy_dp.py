@@ -51,8 +51,8 @@ DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
 RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
 SCORE_PIPE = int(os.environ.get("ILOGS_DP_SCORE_PIPE", "0"))  # pass scoring in K segment groups, coding overlapped with the GPU
-SPEC_SEL = os.environ.get("ILOGS_DP_SPEC_SEL", "0") == "1"  # pass 2: build the next chunk's parse in a thread while the GPU scores this one
-SPLIT = os.environ.get("ILOGS_DP_SPLIT", "0") == "1"  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
+SPEC_SEL = os.environ.get("ILOGS_DP_SPEC_SEL", "1") == "1"  # default on since v19.3 (A/B 2678069: same bytes, PairLogs zip -7.1% with SPLIT)  # pass 2: build the next chunk's parse in a thread while the GPU scores this one
+SPLIT = os.environ.get("ILOGS_DP_SPLIT", "1") == "1"  # default on since v19.3  # plan's source search in a background thread during pass 1 (ilogs/copy_dp_split.py)
 GATE = float(os.environ.get("ILOGS_COPY_DP_GATE", 0.05))  # least share of sampled events in segments of estimated gain >= GATE_DENS
 GATE_DENS = 0.2  # bits per event
 # parsed share of the tokens (at least GATE_MIN tokens) in runs of GATE_RUN blocks, each after GATE_WARM remembered blocks (3M

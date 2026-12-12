@@ -32,6 +32,15 @@ case $ARM in A2|B2) TCH=$R/v28q_heal/merged SD=43 ST=5000 TM=02:45:00; export TE
 #   ARM=S1 nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-scan-S1-driver.out 2>&1 &
 case $ARM in S1|S2|N16) V19=$R/kvw16_B/merged; TCH=$V19 SD=46 ST=2500 TM=01:00:00
     export TEACHER_PACKED=1 NAME=${NAME:-scan16_${ARM%16}} JOB=${JOB:-il02-scan-$ARM} SEGS=${SEGS:-8192 16384} ;; esac
+# kvw3 (2026-12-12, ilogs-main): ARM=K3A / K3B heal v19 (kvw16_B/merged) with the next head-window cut, v19 packed as teacher, KD 0.5,
+# 2,500 16K-event steps (N16's knobs), seeds 47 / 48; unhealed costs and the A head choice in data/benchmarks/kvw3_probe.py
+# (kvw3_probe.json). K3A: layers 3 and 10 with 6 of 8 KV heads at 245 (KEEP3 / KEEP10 = the 2 full heads each, from the probe).
+# K3B: layer 10's window 1024 -> 512, its short heads 0-3 kept at 245, layer 3 as v19.
+#   ARM=K3A KEEP3=a,b KEEP10=c,d CACHE_ONLY=1 bash reports/slurm_scripts/il02_kvw.sh   (seed cache, once per arm)
+#   1-GPU smoke: ARM=K3A ... NAME=kvw3_A_smoke JOB=il02-kvw3A-smoke STEPS=32 NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G" TIME=00:30:00 POST= bash reports/slurm_scripts/il02_v15_heal.sh
+#   ARM=K3A KEEP3=a,b KEEP10=c,d nohup bash reports/slurm_scripts/il02_kvw.sh > reports/slurm_scripts/slurm_logs/il02-kvw3-A-driver.out 2>&1 &
+case $ARM in K3A|K3B) V19=$R/kvw16_B/merged; TCH=$V19 ST=2500 TM=01:00:00; [ $ARM = K3A ] && SD=47 || SD=48
+    export TEACHER_PACKED=1 NAME=${NAME:-kvw3_${ARM#K3}} JOB=${JOB:-il02-kvw3-${ARM#K3}} SEGS=${SEGS:-8192 16384} ;; esac
 export MIX_VERSION=v4 MIX_TOKENS=5.9e9 TEACHER_MODEL=$TCH K4=0 QAT_EXTRA=n=s8,d=b128 SPLICE_RATE=1.0 SPLICE_CTX=8192 \
        CUTS=logu:5120:5120 SEED=$SD PAIRS=/data20/chandan.singh/models/ilogs-pairs/p4096_a1bg PAIR_INIT=untied PAIR_LR_MULT=3 \
        PAIR_SEG_EVENTS=4096 SAVE_EVERY=250 LR=3e-5 WARMUP=100 START=$R/v28q_heal/merged PAIR_INIT_FROM=$R/v28q_heal/merged \
@@ -42,10 +51,14 @@ case $ARM in A16|B16) F16=${FROM16:-$R/kvw2_${ARM%16}/merged}
     export START=$F16 PAIR_INIT_FROM=$F16 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
 case $ARM in S1|S2|N16) F16=$V19; [ $ARM = N16 ] || F16=$R/scan_${ARM}_start
     export START=$F16 PAIR_INIT_FROM=$V19 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
-case ${ARM%%[0-9]*} in
+case $ARM in K3A|K3B) export START=$V19 PAIR_INIT_FROM=$V19 CUTS=logu:20480:20480 PAIR_SEG_EVENTS=16384 SPLICE_CTX=16384 ROW_T=24704 ROWS_B=2 ;; esac
+WK=${ARM%%[0-9]*}; case $ARM in K3A|K3B) WK=$ARM ;; esac
+case $WK in
     C) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:64;1,5,12:128;3:512;10:1024' ;;
     A) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):117;10:$(short $KEEP10):181" ;;
     B|S|N) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
+    K3A) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3:512;10:1024' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
+    K3B) export LAYER_WINDOWS='0,2,4,6,7,8,9,11,13:53;1,5,12:117;3,10:512' HEAD_WINDOWS="3:$(short $KEEP3):245;10:$(short $KEEP10):245" ;;
     *) echo "unknown ARM $ARM"; exit 1 ;;
 esac
 export NAME=${NAME:-kvw_$ARM} JOB=${JOB:-il02-kvw-$ARM} POST=${POST-reports/slurm_scripts/il02_kvw_eval.sbatch}

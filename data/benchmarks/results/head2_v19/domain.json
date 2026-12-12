@@ -1,0 +1,71 @@
+{
+ "split": [
+  {
+   "epochs": 4,
+   "lr": 0.003,
+   "in_sample": 0.374,
+   "train_B": 1.553,
+   "heldout": {
+    "agent": 6.339,
+    "syslog": 4.296,
+    "pairlogs": 6.704,
+    "enwik8": 5.717
+   }
+  },
+  {
+   "epochs": 1,
+   "lr": 0.003,
+   "in_sample": 0.658,
+   "train_B": 1.84,
+   "heldout": {
+    "agent": 6.699,
+    "syslog": 4.502,
+    "pairlogs": 6.873,
+    "enwik8": 6.149
+   }
+  },
+  {
+   "epochs": 4,
+   "lr": 0.0003,
+   "in_sample": 0.651,
+   "train_B": 1.974,
+   "heldout": {
+    "agent": 6.875,
+    "syslog": 4.806,
+    "pairlogs": 7.143,
+    "enwik8": 6.387
+   }
+  }
+ ],
+ "pair_targets": {
+  "agent": {
+   "pct": 5.733,
+   "pair_share_of_extra": 0.055
+  },
+  "syslog": {
+   "pct": 4.036,
+   "pair_share_of_extra": 0.013
+  },
+  "pairlogs": {
+   "pct": 6.296,
+   "pair_share_of_extra": 0.078
+  },
+  "enwik8": {
+   "pct": 5.453,
+   "pair_share_of_extra": 0.004
+  }
+ },
+ "domain_positions": 2096376,
+ "mixed_1to1": {
+  "agent": 3.351,
+  "syslog": 2.016,
+  "pairlogs": 1.628,
+  "enwik8": 1.486
+ },
+ "domain_only": {
+  "agent": 7.276,
+  "syslog": 7.285,
+  "pairlogs": 2.474,
+  "enwik8": 1.934
+ }
+}
