@@ -15,6 +15,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 QD = ROOT / "data/benchmarks/results/quality_diag/score"
+BITS = Path("/data20/chandan.singh/results/quality_diag_bits")  # quality_diag score --save-bits
 OUT = ROOT / "data/benchmarks/results/kv_prefix"
 SETS = ["agent", "syslog", "pairlogs", "enwik8"]
 BANDS, BN = [0, 64, 256, 1024, 4096], ["0-64", "64-256", "256-1K", "1K-4K"]
@@ -36,7 +37,7 @@ def arm(tag):
         j4, j8 = (json.loads((d / f"{s}_ev{n}.json").read_text()) for n in (4096, 8192))
         r["bpb4"][s], r["bpb8"][s] = j4["bpb"], j8["bpb"]
         r["excess_set"][s] = pct(j4["bpb"], j8["bpb"])
-        b4, b8 = (np.load(d / f"{s}_ev{n}_bits.npz") for n in (4096, 8192))
+        b4, b8 = (dict(np.load(BITS / tag / f"{s}_ev{n}_bits.npz")) for n in (4096, 8192))  # dict: decompress once
         o4 = np.concatenate([[0], np.cumsum(b4["lens"])]); o8 = np.concatenate([[0], np.cumsum(b8["lens"])])
         ex = np.zeros(len(BN))
         for j, n8 in enumerate(b8["lens"]):
@@ -56,7 +57,7 @@ def arm(tag):
 
 def main():
     tags = sys.argv[1:] or ["kvw16_B", "sink_C", "sink_P16", "sink_P16W", "sink_P8"]
-    rows = {t: arm(t) for t in tags if all((QD / t / f"{s}_ev{n}_bits.npz").exists() for s in SETS for n in (4096, 8192))}
+    rows = {t: arm(t) for t in tags if all((BITS / t / f"{s}_ev{n}_bits.npz").exists() for s in SETS for n in (4096, 8192))}
     for t, r in rows.items():
         for ref in ("kvw16_B", "sink_C"):
             if ref in rows and ref != t:

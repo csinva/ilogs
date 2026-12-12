@@ -1,0 +1,48 @@
+{
+ "model": "openai-community/gpt2",
+ "chunk_tokens": 1024,
+ "device": "mps",
+ "load_s": 16.706827878952026,
+ "parts": {
+  "enwik8": {
+   "rows": [
+    {
+     "file": "enwik8_0.xml",
+     "start_token": 0,
+     "bytes": 2027,
+     "tokens": 1016,
+     "size": 227,
+     "zip_s": 2.8834598064422607,
+     "unzip_s": 3.026089906692505,
+     "roundtrip": true
+    }
+   ],
+   "bytes": 2027,
+   "ratio": 8.929515418502202,
+   "zip_s_per_GB": 1422542.511683459,
+   "unzip_s_per_GB": 1492907.6326751928,
+   "tok_per_s": 352.35448669339536,
+   "roundtrip": true
+  },
+  "pairlogs": {
+   "rows": [
+    {
+     "file": "entire-5e823f0d2fde4dff.jsonl",
+     "start_token": 0,
+     "bytes": 3494,
+     "tokens": 1016,
+     "size": 624,
+     "zip_s": 2.9580678939819336,
+     "unzip_s": 2.890012741088867,
+     "roundtrip": true
+    }
+   ],
+   "bytes": 3494,
+   "ratio": 5.5993589743589745,
+   "zip_s_per_GB": 846630.2998393081,
+   "unzip_s_per_GB": 827152.5800645323,
+   "tok_per_s": 343.46743767004466,
+   "roundtrip": true
+  }
+ }
+}

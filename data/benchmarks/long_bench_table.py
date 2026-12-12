@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from long_bench import CONFIGS, OUTS, PARTS, SKIP, WINDOW  # noqa: E402
-from svg_scatter import darken, legend_icon, scatter  # noqa: E402
+from svg_scatter import axis_range, darken, legend_icon, scatter  # noqa: E402
 from fig_tradeoff import caps_below, fmt, tick  # noqa: E402  (Fig. 3's time formats and per-GB axis ticks)
 
 from report_blocks import R01 as REPORT, PLAN, put  # figures: report 01; tables: report 01b (reports/01b_plan.html)
@@ -120,11 +120,12 @@ def stats(r):
 CLASSICAL = ["gzip -9", "zstd -19 --long", "xz -9e", "brotli -q11", "PPMd o32", "paq8px -8L", "paq8px -8LT"]
 
 
-def load_classical():
+def load_classical(files=None):
     """{(part, method): stats} from results/long_bench/<part>__classical.json (long_bench.py --config classical): every input
-    zipped and unzipped; per-GB estimates from the summed times (no model to load; the CLIs pay process start per input)."""
+    zipped and unzipped; per-GB estimates from the summed times (no model to load; the CLIs pay process start per input).
+    files: other result files of the same schema (Fig. 1's Mac row: MAC_CLASSICAL)."""
     out = {}
-    for p in RES.glob("*__classical.json"):
+    for p in (RES.glob("*__classical.json") if files is None else files):
         r = json.loads(p.read_text())
         if not r.get("done"):
             continue
@@ -226,6 +227,9 @@ NEWGB += [("v192sgb", "ilogs-gpu-v19.2", "v19.2: v19 + number transforms + fused
 NEWGB += [("v193sgb", "ilogs-gpu-v19.3", "v19.3: v19.2 + copy-hint CPU work overlapped with the GPU (same bytes), 2K-16K", "#5f3dc4", ["ilogs-gpu-v19.3"])]
 NEWGB += [("v194sgb", "ilogs-gpu-v19.4", "v19.4: v19.3 + faster zip prep (same bytes), 2K-16K", "#2f9e44", ["ilogs-gpu-v19.4"])]
 BOLD.add("v195asgb")
+NEWGB += [("v197lgb", "ilogs-gpu-v19.7-long-window-model", "v19.7 long-window model (v18wc_long with v19.7's settings and engine), 8K-32K", "#1864ab", ["ilogs-gpu-v19.7-long-window-model"])]
+NEWGB += [("v197sgb", "ilogs-gpu-v19.7", "v19.7: v19.5 bytes on the faster engine and prep (native tokenizer, gate kernels, int32 norms, parallel fields, fast copy parse, numba pairs), 2K-16K; bold", "#1864ab", ["ilogs-gpu-v19.7"])]
+BOLD.add("v197sgb")
 NEWGB += [("v195lgb", "ilogs-gpu-v19.5-long-window-model", "v19.5 long-window model (v18wc_long with v19.5's settings), 8K-32K", "#0c8599", ["ilogs-gpu-v19.5-long-window-model"])]
 NEWGB += [("v196sgb", "ilogs-gpu-v19.6", "v19.6: v19.5 bytes on a faster engine (native zip tokenizer, gate build / select, int32 norms), 2K-16K; bold", "#1c7ed6", ["ilogs-gpu-v19.6"])]
 BOLD.add("v196sgb")
@@ -243,8 +247,8 @@ JOIN = {"v18sgb": ("v18", 0, (2048, 8192)), "v18lgb": ("v18", -10**6, (8192, 327
         "v188sgb": ("v18.8", 0, (2048, 8192)), "v188lgb": ("v18.8", -10**6, (8192, 32768)),
         "v189bsgb": ("v18.9b", 0, (2048, 8192)),
         "v189sgb": ("v18.9", 0, (2048, 8192)), "v189lgb": ("v18.9", -10**6, (8192, 32768)),
-        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
-JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v18.9b": "#d9480f"}
+        "v1810sgb": ("v18.10", 0, (2048, 8192)), "v1811asgb": ("v18.11a", 0, (2048, 8192)), "v1811sgb": ("v18.11", 0, (2048, 8192)), "v1812sgb": ("v18.12", 0, (2048, 8192)), "v1813sgb": ("v18.13", 0, (2048, 16384)), "v19sgb": ("v19", 0, (2048, 32768)), "v192sgb": ("v19.2", 0, (2048, 16384)), "v193sgb": ("v19.3", 0, (2048, 16384)), "v194sgb": ("v19.4", 0, (2048, 16384)), "v194asgb": ("v19.4a", 0, (2048, 16384)), "v195asgb": ("v19.5a", 0, (2048, 16384)), "v196sgb": ("v19.6", 0, (2048, 16384)), "v197sgb": ("v19.7", 0, (2048, 16384)), "v197lgb": ("v19.7", -10**6, (8192, 32768)), "v195lgb": ("v19.5a", -10**6, (8192, 32768)), "v1812lgb": ("v18.12", -10**6, (8192, 32768)), "v1811lgb": ("v18.11", -10**6, (8192, 32768)), "v1810lgb": ("v18.10", -10**6, (8192, 32768))}
+JOINCOL = {"v18": "#d6336c", "v18.1": "#e03131", "v18.2": "#c2255c", "v18.3": "#a61e4d", "v18.4": "#862e9c", "v18.5": "#5c940d", "v18.6": "#2f9e44", "v18.7": "#1971c2", "v18.8": "#0c8599", "v18.9": "#e8590c", "v18.10": "#c2255c", "v18.11a": "#5f3dc4", "v18.11": "#7048e8", "v18.12": "#1971c2", "v18.13": "#0b7285", "v19": "#e03131", "v19.2": "#a61e4d", "v19.3": "#5f3dc4", "v19.4": "#2f9e44", "v19.4a": "#e8590c", "v19.5a": "#0c8599", "v19.6": "#1c7ed6", "v19.7": "#1864ab", "v18.9b": "#d9480f"}
 COL.update({k: c for k, _, _, c, _ in NEWGB})  # l14a: plum (SmolLM2 is pink in Fig. 2a), v16.1: orange
 COL.update({k: JOINCOL[v] for k, (v, _, _) in JOIN.items()})  # v18+: a version's short- and long-window models share its colour
 LONGJ = {k for k, (_, o, _) in JOIN.items() if o}  # long-window models: diamonds (short-window models keep the GB star)
@@ -259,14 +263,14 @@ FIG2A_KEEP = {"gpu", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11
               "v176gb",       # v17.6 13.11 > v17.1 13.02 > v17.4p 12.57
               "v185sgb", "v185lgb",  # v18.5 (user, 2026-12-12)
               "v1811ngsgb",   # v18: the no-gains ablation
-              "v195asgb", "v195lgb", "v196sgb", "smol"}  # v19: only v19.5 (user, 2026-12-12)
+              "v197sgb", "v197lgb", "v196sgb", "v195asgb", "smol"}  # v19: the newest few (v19.7 with its long-window model, v19.6, v19.5; user, 2026-12-12)
 HIDDEN_TITLES = []  # hover titles of the GPU points Fig. 2a no longer draws, written to FIG2A_HIDDEN
 FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
-ILOGS_BLUE = {"gpu": "#74b3ef", "v195asgb": "#1864ab", "v195lgb": "#1864ab"}  # Fig. 1's ilogs lines: v1 light blue, v19.5 dark blue
+ILOGS_BLUE = {"gpu": "#74b3ef", "v197sgb": "#1864ab", "v197lgb": "#1864ab"}  # Fig. 1's ilogs lines: v1 light blue, v19.7 dark blue
 NEURAL_GRAY = "#495057"  # Fig. 1's other neural-network compressors (gptzip, tufazip): dark gray
-FIG1_GLABEL = {"gpu": "ilogs-v0.5\n(our early vLLM implementation)", "v195asgb": "ilogs-v1 (ours)", "gptzip": "gptzip"}  # Fig. 1 line labels
-FIG1_KINDS = {"classical", "v195asgb", "v195lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
+FIG1_GLABEL = {"gpu": "ilogs-v0.5\n(our early vLLM implementation)", "v197sgb": "ilogs-v1 (ours)", "gptzip": "gptzip"}  # Fig. 1 line labels
+FIG1_KINDS = {"classical", "v197sgb", "v197lgb", "gptzip", "gpu", "tufazip"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
 COL["tufazip"] = "#9c6b30"  # tufazip baseline: brown, labelled
@@ -486,7 +490,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "tufazip": "tufazip v2, official code on one H100 (163M Transformer from its Cycle2 prior, trained online while coding; 64 streams, bf16)",
             "gptzip": "the original gptzip loop on one H100 (one forward per token, no batching; inputs cut into chunks of the model context or 8,192 tokens; estimated from a sample)",
-            "classical": "classical, 8 CPU cores", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
+            "classical": "classical, 8 logical CPUs (4 physical cores)", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     what.update({k: f"{v}: {d} (GB archive on Table 1&rsquo;s files, one star per segment length; ratio on Table 1&rsquo;s scale)" for k, v, d, _, _ in NEWGB})
     pts = []
@@ -506,7 +510,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if gpu_only and kind not in FIG2A_KEEP:  # Fig. 2a: v19 and the best of each earlier version; the hidden titles are kept
             HIDDEN_TITLES.append(tip)  # for report 04, which reads v1 to v14.1 from Fig. 2a's hover titles (FIG2A_HIDDEN)
             continue
-        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind))
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind), src=(kind, label))  # src: Fig. 1's Mac row clones the H100 points of the same series
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
             pt["key"] = kind  # legend hover: GB versions share colours (e.g. v16.9 and v18.5), so key them by kind
@@ -544,7 +548,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             pt.update(tcolor=darken(pt["color"]), hl=True)
             if kind == "gptzip":  # one label on the gptzip line; the caption names its models
                 pt.update(label=None, gkeep=False)
-            if kind in ("v195asgb", "v195lgb"):  # one "ilogs" label for both window models; hovering it highlights both
+            if kind in ("v197sgb", "v197lgb"):  # one "ilogs" label for both window models; hovering it highlights both
                 pt["key"] = "ilogs"
             if kind in ILOGS_BLUE:  # Fig. 1: the two ilogs lines in two blues
                 pt.update(color=ILOGS_BLUE[kind], tcolor=darken(ILOGS_BLUE[kind], 0.85))
@@ -564,10 +568,19 @@ def figure(S, gpu_only=False):
     pts, what, (segs_lo, segs_hi) = figure_points(S, gpu_only)
     if not pts:
         return ""
+    XE = {"zip": 1, "unzip": 2}  # Fig. 1: extra x decades for labels
+    f1notes = ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
+               {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True})
+    mpts, mac_cap, lims = [], "", {}
+    if not gpu_only:  # Fig. 1: the H100 row and the Mac row share each column's axes (their ranges joined)
+        mpts, mac_cap = fig1_mac(pts)
+        for k in ("zip", "unzip"):
+            rs = [axis_range([dict(p, x=p[k]) for p in q if p[k] is not None], 1, xextra=XE[k]) for q in (pts, mpts) if any(p[k] is not None for p in q)]
+            lims[k] = (min(r[0] for r in rs), max(r[1] for r in rs), min(r[2] for r in rs), max(r[3] for r in rs))
     panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
-                      notes=() if gpu_only else ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
-                                                {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True}), xextra=0 if gpu_only else {"zip": 1, "unzip": 2}[k], bold_first=True) for k in ("zip", "unzip")]
+                      notes=() if gpu_only else f1notes, xextra=0 if gpu_only else XE[k], bold_first=True,
+                      xlim=lims[k][:2] if lims else None, ylim=lims[k][2:] if lims else None) for k in ("zip", "unzip")]
     if gpu_only and MB10:  # tiebreaker panels: one 10 MB archive (MB10), the same versions' lines as above
         p10 = []
         for (kind, label), d in MB10.items():
@@ -595,7 +608,7 @@ def figure(S, gpu_only=False):
                     if gpu_only and any(p.get("key") == k for p in pts))
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">'
                   f'{legend_icon(c, MARK_OF.get(c))}{k}</span>'
-                  for k, c in (() if gpu_only else (("classical, 8 CPU cores", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
+                  for k, c in (() if gpu_only else (("classical, 8 logical CPUs (4 physical cores)", COL["classical"]), ("SmolLM2-135M on CPU, one input at a time", COL["cpu"]))) + (
                                (f"ilogs-gpu-v1 ({GPU_NAME} on one H100, segments in one batch)", COL["gpu"]),
                                ("ilogs-gpu-v2 (same model and bytes)", COL["v2"])) +
                                ((("ilogs-gpu-v3 (same model and bytes)", COL["v3"]),) if any(p["color"] == COL["v3"] for p in pts) else ()) +
@@ -621,12 +634,12 @@ def figure(S, gpu_only=False):
                 'expected best: speculative unzip (n-gram drafts of up to 8 tokens) on the parts where it is faster</span>')
     leg += gbleg
     if not gpu_only:  # Fig. 1: its own short legend
-        f1 = (("classical compressors, 8 CPU cores", COL["classical"], None),
+        f1 = (("classical compressors, 8 logical CPUs (4 physical cores)", COL["classical"], None),
               ("naive: the original gptzip loop on one H100 (estimated)", COL["gptzip"], None),
               ("tufazip v2 (online-trained 163M Transformer, official code) on one H100", COL["tufazip"], None),
               ("baseline: ilogs-gpu-v1, stock Qwen3-0.6B-Base (FP8) in vLLM, no fine-tuning, one dot per segment length", COL["gpu"], SHAPE.get("gpu")),
-              ("ilogs-gpu-v19.5, short-window model: one star per segment length (2K to 16K; per-GB estimate)", COL["v195asgb"], "star", "v195asgb"),
-              ("ilogs-gpu-v19.5, long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model", COL["v195lgb"], "diamond", "v195lgb"))
+              ("ilogs-gpu-v19.7, short-window model: one star per segment length (2K to 16K; per-GB estimate)", COL["v197sgb"], "star", "v197sgb"),
+              ("ilogs-gpu-v19.7, long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model", COL["v197lgb"], "diamond", "v197lgb"))
         leg = ""  # Fig. 1 has no legend row: its series are labelled in the panels (f1 kept as the caption's reference list)
     body = (f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' +
             "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div>")
@@ -637,12 +650,18 @@ def figure(S, gpu_only=False):
                  'capture, compilation, any per-archive tuning and the end-of-queue drain are all included), read at 10 MB, plus the model load; not calibrated. '
                  'Ratio: the per-GB ratio with the vocabulary bitmap and any gains header paid once per 10 MB. Weighted as above. What they show: per-archive tuning (v18.9 to v18.13, the right-hand group in zip) costs 65-85 s per 10 MB; and longer segments lose at 10 MB (v19.4 unzip 16.8 / 22.3 / 29.0 s at 2K / 8K / 16K, v19 32K 41 s), so 8K wins the 8K-16K near-tie of the per-GB panels.</div>'
                  '<div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels10) + "</div>")
+    if mpts:  # Fig. 1's lower row: the Mac, on the same axes as the H100 panel above it
+        body += ('<div style="display:flex;gap:12px;margin-top:.4rem">' + "".join(
+            '<div style="flex:1 1 0;min-width:0">' + scatter([dict(p, x=p[k]) for p in mpts if p[k] is not None], f"{k.capitalize()} on the Mac",
+                                                             f"{k.capitalize()} time per GB on the Mac (estimated)", "compression ratio (higher is better)", tick, 1,
+                                                             notes=f1notes, xextra=XE[k], bold_first=True, xlim=lims[k][:2], ylim=lims[k][2:]) + "</div>"
+            for k in ("zip", "unzip")) + "</div>")
     body += "</figure>\n"
     if gpu_only:
         return ('<figure id=fig-2a><figcaption>Fig. 2a. <a href="#fig-1">Fig. 1</a> zoomed to the LLM coders on GPU: compression '
                 'ratio against estimated zip time (left) and unzip time (right) per GB, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex), for the '
                 f'GPU rows of <a href="#{TAB}">Table 1</a> ({GPU_NAME} as ilogs-gpu-v1, with speculative unzip where faster, and as '
-                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 and v14 on faster integer engines with healed integer models, the 14-layer fast line ilogs-gpu-v15-l14, then one GB-archive star line each for v16.8-l18, v17.6, v18.5 (short-window stars and long-window diamonds, joined by a dotted line), the v18.11 no-gains ablation, v19.5 (short-window stars and long-window diamonds) and v19.6 (bold: v19.5&rsquo;s archives byte for byte, on a faster engine with a native C zip tokenizer, a faster gate build and select, and int32 norms; short-window model only); SmolLM2-135M in bf16 and FP8). Shown: v19.6, v19.5, v18.5, and of each earlier version only its best series, the one whose points dominate the largest area of these panels (ratio from 6x up against log time per GB, zip and unzip panels added; v14 over v14.1, v15-l14 over v15.3 and v15.4, v16.8-l18 over v16.8, v17.6 over v17.1); for v18, besides v18.5, the v18.11 no-gains ablation. The other versions are in <a href="01b_plan.html#tab-1">report 01b, Table 1</a>. Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
+                'ilogs-gpu-v2 to ilogs-gpu-v5, then ilogs-gpu-v6 and v7 with fine-tuned pruned models, ilogs-gpu-v8, v7 without vLLM, ilogs-gpu-v9 with the 18-layer ilogs-lm-0.03 and ilogs-gpu-v10 with 14 of its layers windowed, ilogs-gpu-v11 with a 20-layer hybrid, ilogs-gpu-v12 in integer arithmetic, ilogs-gpu-v13 and v14 on faster integer engines with healed integer models, the 14-layer fast line ilogs-gpu-v15-l14, then one GB-archive star line each for v16.8-l18, v17.6, v18.5 (short-window stars and long-window diamonds, joined by a dotted line), the v18.11 no-gains ablation, v19.5 (v19.4 without the zip-time copy hints), v19.6 (v19.5&rsquo;s archives byte for byte with a native C zip tokenizer, gate build and select on the GPU and int32 norms) and v19.7 (bold, with its long-window model as diamonds: v19.6 plus faster zip prep); the three v19 versions write the same archives, so at each segment length their stars share a ratio and differ only in time; SmolLM2-135M in bf16 and FP8). Shown: v19.7, v19.6, v19.5, v18.5, and of each earlier version only its best series, the one whose points dominate the largest area of these panels (ratio from 6x up against log time per GB, zip and unzip panels added; v14 over v14.1, v15-l14 over v15.3 and v15.4, v16.8-l18 over v16.8, v17.6 over v17.1); for v18, besides v18.5, the v18.11 no-gains ablation. The other versions are in <a href="01b_plan.html#tab-1">report 01b, Table 1</a>. Classical compressors and SmolLM2-135M on CPU are left out.</figcaption>'
                 '<div class=sub><b>Hardware:</b> each GPU point is timed in one slurm job; the jobs behind ilogs-gpu-v1, SmolLM2-135M and the GB-archive versions (stars) '
                 'each had one NVIDIA H100 80GB HBM3, 16 logical CPUs (8 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, and 96 GB of memory '
                 '(v1, SmolLM2) or 240 GB (stars) requested; the nodes (176 logical CPUs, 8 H100s, about 945 GB of memory each) were shared with other jobs. '
@@ -653,18 +672,18 @@ def figure(S, gpu_only=False):
                 'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: per-GB archives (from v15.4 on, the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids), one archive per part over Table 1&rsquo;s files; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from the 64 MB run of the same text (checked on a real 1 GB archive); the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Each star version: its own GB archive of Table 1&rsquo;s files and its 64 MB rate run in one 1-GPU job, the bitmap and any per-archive gains header charged once per GB, the ratio put on Table 1&rsquo;s scale with v15.4&rsquo;s factor between the two (above 8K, v15.4&rsquo;s 8K factor). <b>Honest per-GB corrections (2026-12-12):</b> versions with per-archive gain tuning (v16 to v18.13) tuned on the very files they compress (Table 1&rsquo;s files are smaller than the 16 MB tuning sample), so their ratios are multiplied by the out-of-sample over in-sample tuning gain measured on v18.11 / v18.13 (PairLogs &times;0.980, enwik8 &times;0.995; tuned on alternate files and measured on the others, job 2677983); v19 has no tuning. Times at 8K and longer use the version&rsquo;s 4K steady unzip rate (64 MB never fills every slot at those lengths); see the 1 GB check in the summary. All per-GB times are calibrated to real 1 GB enwik9 archives of v18.11 and v19 (zip &times;1.09, unzip &times;0.93: measured over estimated, jobs 2677975, 2677995-96; no 1 GB log archive exists, so PairLogs takes the same factors). Settings such as the copy-hint gate and the per-KV-head choice were picked on these same sets, a small optimistic bias that is not corrected. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
-            'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 CPU cores; '
+            'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 logical CPUs (4 physical cores); '
             'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated) and tufazip v2 (an online-trained 163M Transformer), each on one H100; '
             'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one dot per segment length (512 to 8,192 tokens); '
-            'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.5 on one H100 (per-GB estimate). '
-            'Classical: one CPU job with 8 cores of an Intel Xeon Platinum 8468V, up to 8 inputs at once. ilogs-gpu-v19.5, the newest version, one GB archive per part: '
+            'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.7 on one H100 (per-GB estimate). '
+            'Classical: one CPU job with 8 logical CPUs (4 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, up to 8 single-threaded inputs at once (jobs 2653597, 2653900; the GPU jobs had 16 logical CPUs). ilogs-gpu-v19.7, the newest version, one GB archive per part: '
             'its short-window model (stars, 2K-16K segments) and long-window model (diamonds, 8K-32K) share its colour, and a dotted line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models (bottom to top: GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); estimated from two '
             'chunks per file (GPT-2) or one chunk of four files per part (SmolLM2, Qwen), since its time per token does not depend on how much is coded '
             '(data/benchmarks/gptzip_estimate.py). ilogs-v0.5 (ilogs-gpu-v1), light blue: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>. tufazip (dark gray): <a href="https://tufalabs.ai/research/tufazip/">tufazip</a> v2, an NNCP-style coder that trains its model while coding.'
-            '<details class=more><summary>tufazip notes</summary>Official code (<a href="https://github.com/Tufalabs/tufazip">Tufalabs/tufazip</a> @ 51e3f68, '
+            + mac_cap + '<details class=more><summary>tufazip notes</summary>Official code (<a href="https://github.com/Tufalabs/tufazip">Tufalabs/tufazip</a> @ 51e3f68, '
             '<code>nn.py</code> and its arithmetic coder unchanged; data/benchmarks/tufazip_bench.py): NNCP word preprocessing with its 4,097-word '
             'enwik9 vocabulary, a 12-layer 163M-parameter Transformer (context 192 tokens) started from the shipped Cycle2 prior (4.33 MB), each input '
             'split into 64 interleaved streams; every step runs the 64 contexts in bf16 on the GPU, codes their 64 next tokens and takes one Adam step on '
@@ -678,11 +697,90 @@ def figure(S, gpu_only=False):
             'per byte scaled to 10<sup>9</sup> bytes; every round trip is exact (jobs 2672126, 2672127, 2672399, 2672400).</details></figcaption>'
             '<div class=sub>Every round trip passes. y: compression ratio (original bytes / compressed bytes), weighted geometric mean of '
             'the parts&rsquo; geometric means over their inputs (enwik8 1/4, PairLogsLong 3/4: its 6 sessions are 2 per agent, so each agent counts 1/4). x: the parts&rsquo; estimated wall time for 1 GB, weighted the same way, log scale; times of versions before v17.1 come from batches and archives that mix the three agents. Classical: '
-            'the summed time over all inputs divided by the 8 cores. ilogs-gpu-v1: model load once plus the measured time per byte scaled to '
+            'the summed time over all inputs divided by the 8 workers. ilogs-gpu-v1: model load once plus the measured time per byte scaled to '
             f'10<sup>9</sup> bytes, an upper bound for unzip ({segs_lo:,} to {segs_hi:,} segments per run, fewer than a GB keeps busy); its line '
-            'joins its segment lengths. v19.5: each part of the time counted as often '
+            'joins its segment lengths. v19.7: each part of the time counted as often '
             'as it is paid in one GB (load, graph capture and the end-of-queue drain once; the GPU at its steady rate; <a href="#tab-1-gb">Table 1b</a>). '
             'Hover a point for its values and per-part ratios.</div>' + body)
+
+
+MAC = Path("data/benchmarks/results/mac")  # Fig. 1's Mac row: copies of the xplat session's results (xplat/results/...)
+MAC_CLASSICAL = [MAC / f"classical_{p}.json" for p in PARTS]  # mac_classical_full/<part>.json: long_bench.py's schema, 8 workers
+MAC_GPTZIP = {"gptzip, GPT-2": "gpt2_1024", "gptzip, SmolLM2-135M": "SmolLM2-135M_8192", "gptzip, Qwen3-0.6B-Base": "Qwen3-0.6B-Base_8192"}  # mac_gptzip/<model>.json (MPS)
+MACZ = MAC / "mac_zip_h100eval.json"  # Mac zips of the H100 rate sets (copy of xplat/results/mac_zip_h100eval.json)
+MAC_HW = "Apple M5 Max, 48 GB; 18 cores = 6P+12E"
+MAC_SET = {"rate_enwik8_64": "enwik8", "rate_pairlogs_64": "pairlogs"}  # the 64 MB rate sets of each part
+MAC_UNZIP_V = re.compile(r"ilogs-gpu-v19\.[567]\b")  # v19.5, v19.6 and v19.7 write the same archives, so any of their Mac decodes is v19.7's unzip
+MAC_ZIP_V = re.compile(r"ilogs-gpu-v19\.7\b")  # zip: v19.7's own engine and prep only
+
+
+def mac_ilogs_rates():
+    """({segment: {part: (h/GB, version)}} for unzip, same for zip): the fastest exact Mac row per segment and part of the 64 MB rate sets."""
+    def best(rows, vre, hkey, ok):
+        out = {}
+        for r in rows:
+            p = MAC_SET.get(r.get("set_id") or r.get("set"))
+            if p and vre.match(r["version"]) and r.get(ok) and r.get(hkey):
+                d = out.setdefault(r["segment"], {})
+                if p not in d or r[hkey] < d[p][0]:
+                    d[p] = (r[hkey], r["version"])
+        return out
+    return (best(json.load(open(MACH))["runs"] if MACH.exists() else [], MAC_UNZIP_V, "hours_per_gb", "exact"),
+            best(json.load(open(MACZ))["rows"] if MACZ.exists() else [], MAC_ZIP_V, "zip_h_per_gb_mac", "zip_identical"))
+
+
+def fig1_mac(pts):
+    """Fig. 1's lower row: the H100 row's series that run on the Mac (classical, gptzip, ilogs-v1), cloned from pts (figure_points'
+    Fig. 1 points) with the Mac's times. Returns (Mac points, caption sentence); figure() draws them on the H100 row's axes."""
+    lin = load_classical()
+    mac = {}  # (kind, label) -> {part: (ratio, zip s/GB, unzip s/GB, ok)}
+    for (part, m), x in load_classical([f for f in MAC_CLASSICAL if f.exists()]).items():
+        mac.setdefault(("classical", m), {})[part] = (x["ratio"], x["zip_gb"], x["unzip_gb"], x["ok"])
+    rdiff = max((abs(mac[("classical", m)][p][0] / x["ratio"] - 1), m) for (p, m), x in lin.items() if p in mac.get(("classical", m), {}))
+    for lab, f in MAC_GPTZIP.items():
+        fm, fh = MAC / f"gptzip_{f}.json", GZRES / f"{f}.json"
+        if fm.exists() and fh.exists():  # Mac times, H100 ratios (the Mac sampled one chunk per part)
+            g, h = json.load(open(fm)), json.load(open(fh))
+            for part, v in g["parts"].items():
+                mac.setdefault(("gptzip", lab), {})[part] = (h["parts"][part]["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"])
+    unz, zp = mac_ilogs_rates()
+    mpts = []
+    for pt in pts:
+        kind, lab = pt.get("src", (None, None))
+        if (kind, lab) in mac and len(mac[(kind, lab)]) == len(PARTS):
+            d = mac[(kind, lab)]
+            r, z, u = wmean(d)
+            src = ", from the H100 runs (the Mac sampled one chunk per part)" if kind == "gptzip" else ", of the Mac archives"
+            tip = (f"Mac ({MAC_HW}), {lab}: ratio {r:.2f}{src}, zip about {fmt(z)} and unzip about {fmt(u)} per GB "
+                   f"(H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])}); " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS))
+            mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip))
+        elif kind == "v197sgb":
+            sg = int(re.findall(r"(\d+)K$", lab)[0]) * 1024
+            tm = {}
+            for k, D in (("zip", zp), ("unzip", unz)):
+                d = D.get(sg, {})
+                tm[k] = sum(PART_W[p] * d[p][0] for p in PARTS) / sum(PART_W.values()) * 3600 if len(d) == len(PARTS) else None
+            if tm["zip"] is None and tm["unzip"] is None:
+                continue
+            rows = "; ".join(f"{k} {PART_NAME[p]}: {D[sg][p][0]:.2f} h/GB ({D[sg][p][1]})" for k, D in (("zip", zp), ("unzip", unz)) if len(D.get(sg, {})) == len(PARTS) for p in PARTS)
+            tip = (f"Mac ({MAC_HW}), ilogs-gpu-v19.7, {sg // 1024}K segments: ratio {pt['y']:.2f}, the H100 point's (Mac and H100 archives are byte-identical); "
+                   + ", ".join(f"{k} about {fmt(tm[k])} per GB (H100: {fmt(pt[k])})" for k in ("zip", "unzip") if tm[k] is not None)
+                   + f"; 64 MB rate sets, {rows}")
+            q = dict(pt, tip=tip, **tm)
+            for k in ("link", "lcolor"):  # no long-window model on the Mac
+                q.pop(k, None)
+            mpts.append(q)
+    pend = [k for k, D in (("zip", zp), ("unzip", unz)) if not any(len(d) == len(PARTS) for d in D.values())]
+    segs = sorted({sg for D in (zp, unz) for sg, d in D.items() if len(d) == len(PARTS)})
+    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, only the methods that run on the Mac (tufazip and ilogs-v0.5 need CUDA and vLLM), on the same axes as the panel above. '
+           f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
+           f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
+           '(the Mac sampled one chunk per part). ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets at '
+           + f'{", ".join(f"{s // 1024}K" for s in segs)} segments; unzip '
+           + ("pending" if "unzip" in pend else "decodes the H100&rsquo;s v19.5 archives (byte-identical to v19.7&rsquo;s)")
+           + "; zip " + ("pending" if "zip" in pend else "is v19.7&rsquo;s own")
+           + '; ratio: the H100 v19.7 point&rsquo;s at the same segment length (same bytes).')
+    return mpts, cap
 
 
 V2RES = Path("data/benchmarks/results/v2_full")  # ilogs-gpu-v2 against v1 in the same job (data/benchmarks/vllm_long_bench.py)
@@ -1314,7 +1412,7 @@ def _tuned(ver):
 # per-archive tuning included), read at 10^7 bytes, plus the model load once. No 1 GB calibration (it is a short interpolation from
 # the measured small archive). Ratio: the per-GB ratio with the bitmap and gains header charged once per 10 MB instead of per GB.
 MB10 = {}
-MB10_KINDS = {"v196sgb", "v195asgb", "v195lgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
+MB10_KINDS = {"v197sgb", "v197lgb", "v196sgb", "v195asgb", "v195lgb", "v189sgb", "v1810sgb", "v1811sgb", "v1811ngsgb", "v1812sgb", "v1813sgb", "v19sgb", "v192sgb", "v193sgb", "v194sgb", "v194asgb"}
 
 
 def mb10_estimate(a, rate, ra_gb, hdr):
@@ -2307,7 +2405,7 @@ def table():
             else:
                 cur[1].append(r)
         return [fold(t, rs) if t is not None else "".join(rs) for t, rs in out]
-    body = groups(grows) + ([fold("Classical compressors, one CPU job with 8 cores, up to 8 inputs at once", crows)] if crows else []) + \
+    body = groups(grows) + ([fold("Classical compressors, one CPU job with 8 logical CPUs (4 physical cores), up to 8 inputs at once", crows)] if crows else []) + \
         [fold("SmolLM2-135M on CPU, one input at a time", body)]
     jobs = sorted({j for r in R.values() for j in r["slurm_jobs"]})
     r0 = next(iter(R.values()), None)
@@ -2326,8 +2424,8 @@ def table():
         "3/4 when full), one input at a time; unzip times the first input of each part (enwik8 slice 0, the first OpenCode session). Baseline: zip scores each context window in one forward (<code>parallel_zip</code>), "
         "unzip decodes token by token; every row keeps both. Induction lookup and chunked zip, both slower than the baseline at 100 KB "
         "(<a href=\"#sec-1-2\">Sec. 1.2</a>-<a href=\"#sec-1-3\">1.3</a>), are not run here. " +
-        (f"{r0['threads']} torch threads on {r0['cpu']}; one slurm job per part and row, {len(jobs)} jobs." if r0 else
-         "8 torch threads, one CPU job with 8 cores per part and row (running)."),
+        (f"{r0['threads']} torch threads on {r0['cpu']} (8 logical CPUs, 4 physical cores, 32 GB); one slurm job per part and row, {len(jobs)} jobs." if r0 else
+         "8 torch threads, one CPU job with 8 logical CPUs (4 physical cores) and 32 GB per part and row (running)."),
     ]
     if C:
         cj = sorted({j for x in C.values() for j in x["job"]})
