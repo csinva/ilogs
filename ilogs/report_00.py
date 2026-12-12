@@ -468,6 +468,9 @@ def page(series=None, segment_k=8):
 def watch(args):
     """Rebuild whenever the markdown (or this script's inputs) change."""
     import time
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = lambda: datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M:%S ET")
     last = None
     while True:
         m = SRC.stat().st_mtime
@@ -475,9 +478,9 @@ def watch(args):
             last = m
             try:
                 OUT.write_text(page(args.series, args.segment_k), encoding="utf-8")
-                print(time.strftime("%H:%M:%S"), "rebuilt", OUT.name, flush=True)
+                print(now(), "rebuilt", OUT.name, flush=True)
             except Exception as e:  # keep watching after a typo
-                print(time.strftime("%H:%M:%S"), "error:", repr(e), flush=True)
+                print(now(), "error:", repr(e), flush=True)
         time.sleep(1)
 
 
