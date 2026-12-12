@@ -45,7 +45,7 @@ SPEED = float(os.environ.get("ILOGS_COPY_DP_SPEED", 0.0))
 MIN_GAIN = float(os.environ.get("ILOGS_COPY_DP_MIN", 16.0))
 DENS = float(os.environ.get("ILOGS_COPY_DP_DENS", 0.0))
 CHUNK = float(os.environ.get("ILOGS_COPY_DP_CHUNK", 0.04))  # pass 2 scores the selection in chunks of this share of the events
-RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events  # least estimated gain in bits per event of a selected segment
+RATE = float(os.environ.get("ILOGS_COPY_DP_RATE", 15.0))  # and stops after a chunk that saved fewer bytes per 1000 scored events
 BINS = (0.0, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)  # density bins of the dp_hist stat
 
 # ------------------------------------------------------------------ the DP (01c passdp_parse.plan, plus each copy's cost)
