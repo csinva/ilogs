@@ -188,6 +188,7 @@ def tune_gains(coder, texts, sample_bytes=16_000_000, epochs=1, lr=1e-3, seed=0,
 
 ZIP_NP = os.environ.get("ILOGS_ZIP_NP", "1") == "1"  # zip: residual events stay numpy arrays into the coder (engine_coder.ZIP_NP)
 UNZIP_NP = os.environ.get("ILOGS_UNZIP_NP", "1") == "1"  # unzip: decoded tokens stay numpy arrays (no tolist and list concatenation)
+TOK_PROC = int(os.environ.get("ILOGS_TOK_PROC", "0"))  # zip: tokenize pieces in this many forked workers (same ids; 0 = one encode_batch)
 PREP_PROC = os.environ.get("ILOGS_PREP_PROC", "1") == "1"  # zip: PREP_OVERLAP with hoist and field extraction in forked processes (no GIL contention with the gains tuner)
 PREP_OVERLAP = os.environ.get("ILOGS_PREP_OVERLAP", "0") == "1" or PREP_PROC  # zip: hoist + tokenize + parse concurrent with gains tuning (same bytes); off: no gain (gains tuning slowed by as much as the overlap hid, job 2669806)
 GAINS_DROP_PCT = float(os.environ.get("ILOGS_GAINS_DROP_PCT", "-0.1"))  # keep tuned gains only if they cut the archive's bytes (header included, est.) by more than 0.1%
@@ -461,9 +462,19 @@ def encode_np(coder, texts):
         return [np.asarray(x, dtype=np.int32) for x in coder.encode_texts(texts)]
     parts = [coder._text_chunks(t, max(1, len(t) // (1 << 16))) for t in texts]
     flat = [c for p in parts for c in p]
-    enc = [np.array(e.ids, dtype=np.int32) for e in fast.encode_batch(flat, add_special_tokens=False)]
-    if fast_detok.decode_many(coder.tok, enc) != flat:
-        raise ValueError("text does not survive tokenization")
+    if TOK_PROC and sum(len(c) for c in flat) >= 4 << 20:  # ILOGS_TOK_PROC: encode, id arrays and the decode check in forked workers
+        fd = fast_detok.get(coder.tok)
+
+        def one(c):
+            e = np.array(fast.encode(c, add_special_tokens=False).ids, dtype=np.int32)
+            return e if fast_detok.decode_many(coder.tok, [e])[0] == c else None
+        enc = cpu_par.pmap(one, flat, procs=TOK_PROC, min_chars=0)
+        if fd is None or any(e is None for e in enc):
+            raise ValueError("text does not survive tokenization")
+    else:
+        enc = [np.array(e.ids, dtype=np.int32) for e in fast.encode_batch(flat, add_special_tokens=False)]
+        if fast_detok.decode_many(coder.tok, enc) != flat:
+            raise ValueError("text does not survive tokenization")
     out, k = [], 0
     for p in parts:
         out.append(np.concatenate(enc[k:k + len(p)]) if len(p) else np.zeros(0, dtype=np.int32)); k += len(p)
