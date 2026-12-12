@@ -36,6 +36,9 @@ ARMS = [  # (label, version key, segment, archive name stem, Mac batch)
     # v18.8 zipped from a HEAD snapshot of main (git archive 896d466: ilogs + data/{agent_logs,benchmarks}/*.py), $SNAP in the sbatch
     ("ilogs-gpu-v18.8-short-window-model (v28q)", "ilogs-gpu-v18.8-short-window-model", 4096, "v28q_s4k", 384),
     ("ilogs-gpu-v18.8-short-window-model @8K (v28q)", "ilogs-gpu-v18.8-short-window-model", 8192, "v28q_s8k", 384),
+    # v18.9: per-KV-head windows (intv3_ref item 8), zipped from snapshot snap_5326aae
+    ("ilogs-gpu-v18.9-short-window-model (kvw_A)", "ilogs-gpu-v18.9-short-window-model", 4096, "kvwA_s4k", 384),
+    ("ilogs-gpu-v18.9-short-window-model @8K (kvw_A)", "ilogs-gpu-v18.9-short-window-model", 8192, "kvwA_s8k", 384),
 ]
 
 

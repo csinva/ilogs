@@ -1182,7 +1182,10 @@ started works on macOS, and both sets decode exactly (ratios 14.218 / 8.296). Th
 time, so h/GB does not change measurably (2.6 / 4.3 h/GB; the GPU decode varies by about 3% between runs). Archives of v18.5 zipped at 8K segments (the
 best-ratio point of report 01 Fig. 2a: 14.381 / 8.341) decode exactly as well (2.8 / 4.4 h/GB). ilogs-gpu-v18.8-short-window-model (the v28q model, same windows and archive format) has an
 exact vector on the Linux CPU and on Metal and decodes exactly on both sets at 4K (ratios 14.512 / 8.332; Mac 2.5 / 4.3 h/GB) and
-at 8K (14.683 / 8.378; 2.9 / 4.5 h/GB); its archives were zipped from a snapshot of main's committed code. ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
+at 8K (14.683 / 8.378; 2.9 / 4.5 h/GB); its archives were zipped from a snapshot of main's committed code. ilogs-gpu-v18.9-short-window-model (kvw_A) adds per-KV-head windows: in layers 3 and 10 four of the eight key / value heads
+see only the last 117 or 181 keys plus the sinks. The CPU / MPS model and the nine Metal attention kernels take a window per
+key / value head (an attention parameter); its vector is exact on the Linux CPU, MPS and Metal rows, and it decodes exactly on
+both sets at 4K (14.450 / 8.303; 2.6 / 4.4 h/GB) and at 8K (14.617 / 8.350; 2.8 / 4.4 h/GB). ilogs-gpu-v17.6-s4k combines both (pairs, fields, gains, packed vocabulary, splice marker: header flags 207) on the
 v26s10 pair model with 64- and 1,024-token rings: its vector is exact on the Linux CPU and on Metal, and both sets decode exactly
 (ratios 14.178 / 8.313; Mac 3.1 / 4.7 h/GB).</p>
 """
