@@ -1,0 +1,66 @@
+{
+ "method": "StateSMix (online Mamba SSM + sparse n-gram bias + arithmetic coding; authors' C code, CPU, one thread)",
+ "paper": "arXiv 2605.02904",
+ "code": "github.com/robtacconelli/StateSMix@1661773 (Apache-2.0)",
+ "commit": "e3fb253",
+ "model": "none pretrained: Mamba-style SSM (DM 32, DS 16, DI 64, 2 layers, ~120K params) trained online with Adam; GPT-NeoX BPE",
+ "config": "ssm_best_version2 c|d (default --pp), OMP_NUM_THREADS=1 (multi-threaded runs are not deterministic); 8 inputs at once, one process each",
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V (one thread per input)",
+ "load_zip_s": 3.463763348001521,
+ "load_unzip_s": 3.4795322050340474,
+ "workers": 8,
+ "set": "t1_loghub",
+ "files": {
+  "Apache.log": {
+   "mode": "exact",
+   "bytes": 29935,
+   "size": 1418,
+   "ratio": 21.11071932299013,
+   "zip_s": 1.1571205249638297,
+   "unzip_s": 1.0459484939347021,
+   "zip_wall_s": 4.620883872965351,
+   "unzip_wall_s": 4.5254806989687495,
+   "roundtrip": true,
+   "slurm_job": "2680005",
+   "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+   "host": "voyage-gpu-7.eu-iceland1-a.compute.internal"
+  },
+  "BGL.log": {
+   "mode": "exact",
+   "bytes": 29952,
+   "size": 2464,
+   "ratio": 12.155844155844155,
+   "zip_s": 1.5715058960486203,
+   "unzip_s": 1.4016872919746675,
+   "zip_wall_s": 5.035269244050141,
+   "unzip_wall_s": 4.881219497008715,
+   "roundtrip": true,
+   "slurm_job": "2680005",
+   "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+   "host": "voyage-gpu-7.eu-iceland1-a.compute.internal"
+  }
+ },
+ "load_s_jobs": {
+  "2680005": 3.463763348001521
+ },
+ "load_s": 3.463763348001521,
+ "slurm_job": [
+  "2680005"
+ ],
+ "ratio_gm": 16.019320026394254,
+ "ratio_pooled": 15.426841834106131,
+ "n_files": 2,
+ "n_files_set": 14,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 14 files (Apache.log, BGL.log); the other files were not run",
+ "ratio_gm_exact": 16.019320026394254,
+ "zip_s_per_MB": 45.56291717755857,
+ "unzip_s_per_MB": 40.87090329970394,
+ "zip_s_per_GB": 45566.38094090657,
+ "unzip_s_per_GB": 40874.38283190897,
+ "roundtrip": true,
+ "times_from": "subset: 2 of 14 files zipped and unzipped exactly (Apache.log, BGL.log); per-MB / per-GB times extrapolated from them",
+ "done": false,
+ "zip_s_per_GB_workers": 5698.828410542823,
+ "unzip_s_per_GB_workers": 5112.3424446680265
+}

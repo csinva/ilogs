@@ -1,0 +1,26 @@
+{
+ "tool": "nncp",
+ "set": "enwik8",
+ "runs": [
+  {
+   "slurm_job": "2679850",
+   "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+   "hardware": "NVIDIA H100 80GB HBM3 (host CPU Intel(R) Xeon(R) Platinum 8468V, 16 cores)",
+   "files": {
+    "enwik8_0.xml": {
+     "unzip_s": 379.1147927499842,
+     "roundtrip": true,
+     "zip_host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+     "zip_job": "2679561"
+    },
+    "enwik8_1.xml": {
+     "unzip_s": 374.65093759295996,
+     "roundtrip": true,
+     "zip_host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+     "zip_job": "2679561"
+    }
+   },
+   "roundtrip": true
+  }
+ ]
+}

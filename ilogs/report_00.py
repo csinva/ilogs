@@ -1,6 +1,7 @@
 """Build the blog post (reports/00_blog_post.html) from its text, reports/00_blog_post.md, and the benchmark data."""
 import argparse
 import html
+import json
 import re
 from pathlib import Path
 import subprocess
@@ -21,7 +22,12 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
                '2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 '
                '3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
-LOGO = re.sub(r"<!--.*?-->\s*", "", (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text(), flags=re.S).strip()  # Voyage AI wordmark (leaf path: class=leaf)
+_LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
+MORE_LOGHUB = (("cmix", "loghub"), ("nncp", "loghub"), ("trace", "loghub"), ("ts_zip", "loghub_cpu100k"))  # Fig. 2 Loghub view
+LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
+LOG_TOOLS = (("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite"))
+LOGO = (f'<svg class="leafmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -0.5 17 39" aria-hidden="true">{_LEAF}</svg>'
+        '<span class="affil-name">Voyage AI</span>')  # the leaf, then the name set in the page's Lato (the wordmark's own lettering looked off)
 
 
 def byline():
@@ -32,7 +38,7 @@ def byline():
     name, url = AFFILIATION
     return (f'<p class="byline"><span class="authors">{" &amp; ".join(E(a) for a in AUTHORS)}</span>'
             f'<a class="affil" href="{url}" aria-label="{name}">{LOGO}</a>'
-            f'<time datetime="{day:%Y-%m-%d}">{day:%B} {day.day}, {day.year}</time></p>')
+            f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time></p>')
 
 
 def data(series=None, segment_k=8):
@@ -147,10 +153,12 @@ def benchmark_charts(overview, ablations):
     from long_bench_table import CLASSIC_GRAY, NEURAL_GRAY, fmt, tick
 
     notes = (dict(id="classical", text="Classical baselines", color=darken(CLASSIC_GRAY)),
-             dict(id="neural", text="Language model baselines", color=darken(NEURAL_GRAY), below=True))
+             dict(id="neural", text="Language model baselines", color=darken(NEURAL_GRAY), below=True),
+             dict(id="logtools", text="Log compressors", color=darken(LOGTOOL_COLOR)))
     # The shared plots supply ratio values in their tooltip text at higher precision.
     overview = [dict(p, tip=re.sub(r"(ratio )([0-9]+[.][0-9]+)",
                                    lambda m: f"{m[1]}{float(m[2]):.1f}", p["tip"])) for p in overview]
+    overview = [dict(p, lpos="above") if p["src"][0] == "ts_zip" else p for p in overview]  # its label by its own square, not FineZip's line end
     total = [dict(p, x=p["zip"] + p["unzip"],
                   tip=f'{p["tip"]} · zip + unzip {duration(p["zip"] + p["unzip"])} per GB') for p in overview]
     unzip = [dict(p, x=p["unzip"]) for p in overview]
@@ -182,6 +190,47 @@ def benchmark_charts(overview, ablations):
         return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
                      tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
+    def loghub():  # Loghub (never fine-tuned on): ilogs-v1 and the classical compressors, the only ones run there
+        P, C = bench.loghub_points(), bench.loghub_classical()
+        out = []
+        for p in overview:
+            k = p["src"][0]
+            if k in P:
+                v = P[k].get(int(p["src"][1].split()[-1][:-1]) * 1024)
+                name = "ilogs-v1 (ours)" + (", long-window model" if k == "v197lgb" else "")
+            elif k == "classical":
+                v = C.get(p["src"][1]); name = p["src"][1]
+            else:
+                continue
+            if v:
+                out.append(dict(p, y=v["ratio"], zip=v["zip"], unzip=v["unzip"], x=v["zip"] + v["unzip"], parts=None,
+                                tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}× · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
+                                    f'zip + unzip {duration(v["zip"] + v["unzip"])} per GB'))
+        for kind, fn in MORE_LOGHUB:  # cmix, NNCP, ts_zip, TRACE: their Fig. 1 point's style, Loghub's pooled ratio and per-GB times
+            f = ROOT / "data/benchmarks/results" / kind / f"{fn}.json"
+            tmpl = next((p for p in overview if p["src"][0] == kind), None)
+            if not f.exists() or tmpl is None:
+                continue
+            r = json.loads(f.read_text())
+            y, z, u = r["ratio_pooled"], r["zip_s_per_GB"], r["unzip_s_per_GB"]
+            name = tmpl.get("label") or tmpl["src"][1]
+            out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None if kind != "cmix" else tmpl.get("note"),  # own labels (the
+                            **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
+                            tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
+        for tool, name in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
+            f = ROOT / "data/benchmarks/results" / tool / "loghub.json"  # per-GB times over 8 workers as for the classical ones
+            r = json.loads(f.read_text()) if f.exists() else {}
+            fs = list(r.get("files", {}).values())
+            if not fs or r.get("zip_s_per_GB") is None or r.get("unzip_s_per_GB") is None:  # Logzip: no decompressor
+                continue
+            y = sum(x["bytes"] for x in fs) / sum(x["size"] for x in fs)
+            z, u = r["zip_s_per_GB"] / 8, r["unzip_s_per_GB"] / 8
+            ok = sum(bool(x["roundtrip"]) for x in fs)
+            out.append(dict(label=name, y=y, zip=z, unzip=u, x=z + u, color=LOGTOOL_COLOR, tcolor=darken(LOGTOOL_COLOR), marker="square",
+                            note="logtools", hl=True, src=("logtools", name),
+                            tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB · '
+                                f'{"every file restored exactly" if ok == len(fs) else f"{ok} of {len(fs)} files restored exactly"}'))
+        return out
     views = (("total", "Zip + unzip", total, "Zip + unzip time per GB"),
              ("zip", "Zip", zip_, "Zip time per GB"),
              ("unzip", "Unzip", unzip, "Unzip time per GB"),
@@ -189,19 +238,21 @@ def benchmark_charts(overview, ablations):
              ("macunzip", "Mac unzip", [dict(p, x=p["unzip"]) for p in mac if p.get("unzip")], "Unzip time per GB on a Mac"),
              ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
              ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
-             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"))
+             ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"),
+             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (never trained on)"))
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
     panels = "".join(f'<div class="view view-{k}">{panel(pts, f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
                      for k, name, pts, xl in views)
-    rules = "".join(f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
+    rules = "".join(f"figure:has(#fig3-{k}:checked) .vsub-{k} {{display:block}} "
+                    f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
                     f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
                     f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n"
                     f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}]::after {{content:''; position:absolute; inset:-4px; border-radius:9px; "
                     f"border:1.5px solid #4f8fb8; pointer-events:none; animation:seg-pulse 2.4s ease-in-out infinite}}\n" for k, *_ in views)
-    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
-              f'<div class="views">{panels}</div></div>')
+    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="views">{panels}</div>'
+              f'<div class="segmented" role="radiogroup" aria-label="View">{labels}</div></div>')  # buttons below the chart
     return hero, ablation, toggle
 
 
@@ -284,11 +335,15 @@ def ablation_chart(overview):
     blue = bench.ILOGS_BLUE
     pts, factors = [], {}
     for p in ours:
-        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6, noleader=True,
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel="ilogs-v1 (ours)", marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,
                         tip=f'ilogs-v1 (ours), {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for key, name, what, kinds, color, _ in GROUPS:
         lr, lz, lu = (sum(acc[k][i] for k in kinds) for i in range(3))
         meas = measured_factors(MEASURED[key]) if key in MEASURED else {}
+        if key == "engine" and meas:  # ratio per length (exact), time as the geometric mean over lengths: the per-length time
+            gz, gu = (math.exp(sum(math.log(f[i]) for f in meas.values()) / len(meas)) for i in (1, 2))  # factors differ by a few
+            meas = {k: (f[0], gz, gu) for k, f in meas.items()}  # percent, within run-to-run noise of 64 MB runs (which do not fill
+            # every slot at 8K and longer), and would put the points out of order in time
         if key == "kernels":  # vLLM over our kernels, both on the base model with ilogs-v0.5's archive: v0.5's measured per-GB times
             ab = measured_factors(KERNELS_VIA)  # over (ours x the base-model-no-engine factors) at the same nominal segment length;
             v05k = {int(q["src"][1].split()[0].replace(",", "")) // 1024: q for q in v05}  # the ratio is kept (a float model would
@@ -298,10 +353,10 @@ def ablation_chart(overview):
                 if k in ab and k in v05k:
                     v = v05k[k]
                     meas[k] = (1.0, v["zip"] / (q["zip"] * ab[k][1]), v["unzip"] / (q["unzip"] * ab[k][2]))
-            for q in ours:  # no ilogs-v0.5 run at this length (16K): the 8K factor
-                k = int(q["src"][1].split()[-1][:-1])
-                if k not in meas and 8 in meas:
-                    meas[k] = meas[8]
+            # One factor for every length, the one at 8K: on the base model both engines' costs grow with segment length, at
+            # different rates (vLLM's zip barely changes), so per-length factors (unzip 2.2x at 2K to 1.8x at 8K) do not carry
+            # over to our windowed model, whose time hardly depends on length, and would bend the curve backwards.
+            meas = {int(q["src"][1].split()[-1][:-1]): meas[8] for q in ours} if 8 in meas else {}
         fac = {int(p["src"][1].split()[-1][:-1]): ((1 / meas[k][0], meas[k][1], meas[k][2]) if (k := int(p["src"][1].split()[-1][:-1])) in meas
                                                    else (math.exp(lr), math.exp(-lz), math.exp(-lu))) for p in ours}
         f8 = fac[8]  # the text's numbers: 8K
@@ -315,9 +370,13 @@ def ablation_chart(overview):
                             tbold=False, key=key, group=(key,), glabel=name, parts=None, lpos="right", gany=True,
                             tip=f'{"Measured" if m else "Estimate"}, {what}, {seg} segments · ratio {r:.1f}× · zip {duration(z)} · unzip {duration(u)} · '
                                 f'zip + unzip {duration(z + u)} per GB'))
+    for p in (p for p in overview if p["src"][0] == "v197lgb"):  # the curve's upper part: the long-window model (8K-32K),
+        pts.append(dict(p, x=p["zip"] + p["unzip"], key="ours", glabel=None, label=None, marker="circle", mr=6, noleader=True, lsolid=True, gwidth=2.6,  # one label (the lower part's); not ablated
+                        tip=f'ilogs-v1 (ours), long-window model, {p["src"][1].split()[-1]} segments · ratio {p["y"]:.1f}× · '
+                            f'zip + unzip {duration(p["zip"] + p["unzip"])} per GB'))
     for p in v05:
         pts.append(dict(p, x=p["zip"] + p["unzip"], key="v05", glabel="ilogs-v0.5 (all three reverted, measured)", marker="circle", mr=5, gany=True, lpos="right"))
-    pts = [{k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # no dotted joins between curves (Fig. 1's)
+    pts = [p if p.get("key") == "ours" else {k: v for k, v in p.items() if k not in ("link", "lcolor")} for p in pts]  # Fig. 1's dotted join only within ilogs-v1
     chart = scatter(pts, "Ablations", "Zip + unzip time per GB", "Compression ratio", tick, 2, W=780, H=290, xfmt=fmt, left=46,
                     bold_first="Zip + unzip")
     return f'<div class="benchmark-hero">{chart}</div>', factors
@@ -334,8 +393,9 @@ article details.more {margin-block:.7rem}
   border-radius:10px; background:#f6f9fa; }
 .byline {display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; margin:.5rem 0 .2rem; font-size:.92rem; color:var(--text-2)}
 .byline .authors {color:#182e3b; font-weight:600}
-.byline .affil {display:inline-flex; color:#182e3b; line-height:0}
+.byline .affil {display:inline-flex; align-items:center; gap:4px; color:#182e3b; text-decoration:none; line-height:1}
 .byline .affil svg {height:17px; width:auto}
+.byline .affil .affil-name {font-family:Lato, sans-serif; font-weight:700; font-size:15px; letter-spacing:-0.01em}
 .byline .affil .leaf {color:#00a35c}
 .byline > * + * {padding-left:.9rem; border-left:1px solid #cbd8de}
 .abstract .cta-row {display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.6rem; margin:.6rem 0 0; padding:.65rem 0 .75rem; border-top:1px solid #cbd8de}
@@ -366,7 +426,7 @@ article figure > figcaption {margin-top:.5rem}
 article figcaption .sub {font-weight:normal}
 .view-toggle {text-align:center}
 .view-toggle input {position:absolute; opacity:0; pointer-events:none}
-.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; margin:.1rem 0 .6rem; font-size:.82rem}
+.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; margin:.5rem 0 .2rem; font-size:.82rem}
 .view-toggle .segmented label {position:relative; padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none; transition:background .15s, color .15s}
 .view-toggle .segmented label:first-child {border-radius:5px 0 0 5px}
 .view-toggle .segmented label:last-child {border-radius:0 5px 5px 0}
@@ -375,6 +435,7 @@ article figcaption .sub {font-weight:normal}
 @media (prefers-reduced-motion:reduce) {.view-toggle .segmented label::after {animation:none !important; opacity:.55}}
 .view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
 .view-toggle .view {display:none}
+figcaption .vsub {display:none}
 .chart-mobile {display:none}
 .benchmark-legend {display:flex; flex-wrap:wrap; justify-content:center; gap:.25rem 1rem; margin:.7rem 0 .1rem; font-size:.8rem}
 .benchmark-legend span {display:inline-flex; align-items:center; gap:.32rem}
@@ -447,6 +508,8 @@ def values(series=None, segment_k=8):
         pairlogs_ratio=parts["pairlogs"][0], enwik8_ratio=parts["enwik8"][0],
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
+    nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
+                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith")}  # baselines named in the text
     ablate, factors = ablation_chart(overview)
     graphics = dict(hero=f'<div class="benchmark-hero">{hero}</div>', ablation=ablation, toggle=toggle, flow=FIG2, ablate=ablate)
     nums.update({f'{k}_{m}': v for k, f in factors.items() for m, v in zip(('ratio', 'zip', 'unzip'), f)})
@@ -551,7 +614,12 @@ def render_markdown(text, nums, graphics, tables):
                 j += 1
             paras = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(lines[i + 1:j])) if p.strip()]
             head = inline(paras[0])
-            sub = "".join(f'<div class="sub">{inline(p)}</div>' for p in paras[1:])
+            def subp(p):  # "{view k1 k2} text": shown only while one of those Fig. 2 views is selected
+                m = re.match(r"^\{view ([\w ]+)\}\s*", p)
+                if not m:
+                    return f'<div class="sub">{inline(p)}</div>'
+                return f'<div class="sub vsub {" ".join("vsub-" + k for k in m[1].split())}">{inline(p[m.end():])}</div>'
+            sub = "".join(subp(p) for p in paras[1:])
             if kind == "figure":
                 html_ = f'<figure id="{ident}">\n{graphics[name]}\n<figcaption>{head}{sub}</figcaption>\n</figure>'
             elif name == "md":  # a markdown table: the first paragraph is the caption, the rest the table

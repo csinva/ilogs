@@ -1,0 +1,54 @@
+{
+ "method": "NNCP v3.3 (2024-06-05), default profile",
+ "code": "bellard.org/nncp (nncp-2024-06-05.tar.gz)",
+ "licence": "MIT (nncp.c); LibNC binary, freely redistributable",
+ "config": "nncp --cuda c (default profile, no --preprocess)",
+ "commit": "ad8aa5a",
+ "set": "enwik8",
+ "workers": 1,
+ "hardware": "NVIDIA H100 80GB HBM3 (host CPU Intel(R) Xeon(R) Platinum 8468V, 16 cores)",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679699"
+ ],
+ "timing": "wall clock of each zip / unzip process (process start and model / dictionary load included); load_s: the same on a one-line input",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "size": 337970,
+   "ratio": 2.9579607657484392,
+   "zip_s": 86.3551802119764,
+   "unzip_s": 85.75464150198968,
+   "roundtrip": true,
+   "sha": "6c442edfe4f01d72",
+   "slurm_job": "2679699",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_jobs": {
+  "2679699": {
+   "zip_s": 0.77100656501716,
+   "unzip_s": 0.602822354005184,
+   "bytes": 9,
+   "roundtrip": true
+  }
+ },
+ "load_zip_s": 0.77100656501716,
+ "load_unzip_s": 0.602822354005184,
+ "load_s": 0.77100656501716,
+ "n_files": 1,
+ "bytes": 999702,
+ "size": 337970,
+ "ratio_gm": 2.9579607657484392,
+ "ratio_pooled": 2.9579607657484392,
+ "zip_s_per_MB": 85.60968533318852,
+ "unzip_s_per_MB": 85.17720195416683,
+ "zip_s_per_GB": 85610.45633975354,
+ "unzip_s_per_GB": 85177.80477652085,
+ "zip_s_per_GB_1stream": 85610.45633975354,
+ "unzip_s_per_GB_1stream": 85177.80477652085,
+ "per_GB_formula": "load + (sum of times - inputs x load) / bytes x 1e9 / workers (1)",
+ "roundtrip": true,
+ "done": false,
+ "gpu_s": 172.10982171396608
+}

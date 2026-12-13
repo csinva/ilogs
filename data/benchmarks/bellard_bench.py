@@ -30,6 +30,7 @@ LOGHUB_T1 = Path("/data20/chandan.singh/data/loghub/t1")
 CMIX = T / "cmix/src"
 NNCP = T / "nncp/dl/nncp-2024-06-05"
 TSZ = T / "ts_zip/dl/ts_zip-2024-03-02"
+PRECHECK_S = 300  # NNCP word preprocessor time limit (normal 1 MB inputs: see results/nncp/README.md)
 
 TOOLS = {
     "cmix": dict(method="cmix v21 (English dictionary)", code="github.com/byronknoll/cmix", licence="GPL-3.0", device="cpu",
@@ -41,7 +42,13 @@ TOOLS = {
                  device="cuda",
                  zip=lambda i, o: [str(NNCP / "nncp"), "-q", "--cuda", "--profile", "enwik8", "--preprocess", "4096,512", "c", i, o],
                  unzip=lambda o, b: [str(NNCP / "nncp"), "-q", "--cuda", "d", o, b],
-                 config="readme 'current best model for enwik8': --cuda --profile enwik8 --preprocess 4096,512 (Transformer, online training)"),
+                 config="readme 'current best model for enwik8': --cuda --profile enwik8 --preprocess 4096,512 (Transformer, online training)",
+                 # the word preprocessor never ends on some inputs: its merge loop stops only when the word count reaches
+                 # n_words or repeats the previous iteration's, and on e.g. Loghub OpenSSH it cycles with period 6
+                 # (282, 280, 283, 279, 283, 280, ...). Such inputs are found with a 'pc' run under PRECHECK_S (not timed)
+                 # and coded with the same profile without --preprocess (marked preprocess=false in the file record)
+                 precheck=lambda i, d: [str(NNCP / "nncp"), "--preprocess", "4096,512", "--dict", d, "pc", i, i + ".pp"],
+                 fallback=lambda i, o: [str(NNCP / "nncp"), "-q", "--cuda", "--profile", "enwik8", "c", i, o]),
     # NNCP's default profile without the text preprocessor (smaller Transformer, faster learning rate schedule): the enwik8
     # profile is tuned for 100 MB and learns little in 1 MB
     "nncp_default": dict(method="NNCP v3.3 (2024-06-05), default profile", code="bellard.org/nncp (nncp-2024-06-05.tar.gz)",
@@ -95,12 +102,21 @@ def one(tool, name, data, arcdir, scratch):
     with tempfile.TemporaryDirectory(dir=scratch) as d:
         i, o, b = Path(d) / name, arcdir / (name + ".bin"), Path(d) / (name + ".back")
         i.write_bytes(data)
-        zs = run(tl["zip"](str(i), str(o)), d)
+        extra = {}
+        if "precheck" in tl:
+            try:
+                subprocess.run(tl["precheck"](str(i), str(Path(d) / "dict")), cwd=d, capture_output=True, timeout=PRECHECK_S, check=True)
+                zcmd = tl["zip"]
+            except subprocess.TimeoutExpired:
+                zcmd, extra = tl["fallback"], dict(preprocess=False, note=f"word preprocessor did not finish in {PRECHECK_S} s (cycles); coded without --preprocess")
+        else:
+            zcmd = tl["zip"]
+        zs = run(zcmd(str(i), str(o)), d)
         us = run(tl["unzip"](str(o), str(b)), d)
         back = b.read_bytes()
         arc = o.read_bytes()
     return dict(bytes=len(data), size=len(arc), ratio=len(data) / len(arc), zip_s=zs, unzip_s=us, roundtrip=back == data,
-                sha=hashlib.sha256(arc).hexdigest()[:16])
+                sha=hashlib.sha256(arc).hexdigest()[:16], **extra)
 
 
 def main():
