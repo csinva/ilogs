@@ -1,0 +1,57 @@
+{
+ "method": "Denum (ASE '24)",
+ "code": "github.com/gaiusyu/Denum@a3a6975",
+ "licence": "Apache-2.0",
+ "commit": "ad8aa5a",
+ "set": "enwik8",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679579"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included)",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 499655,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_1.xml": {
+   "bytes": 499340,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_2.xml": {
+   "bytes": 499855,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_3.xml": {
+   "bytes": 499630,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_4.xml": {
+   "bytes": 499835,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_5.xml": {
+   "bytes": 498993,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_6.xml": {
+   "bytes": 499736,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "enwik8_7.xml": {
+   "bytes": 499967,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  }
+ },
+ "done": false
+}

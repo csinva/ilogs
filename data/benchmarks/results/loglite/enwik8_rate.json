@@ -1,0 +1,122 @@
+{
+ "method": "LogLite-BL (VLDB '25): LogLite-B + LZMA 6",
+ "code": "github.com/benzhaotang/LogLite@68f851e",
+ "licence": "none stated in the repository",
+ "commit": "ad8aa5a",
+ "set": "enwik8",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679610"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included)",
+ "files": {
+  "enwik8_0.xml": {
+   "zip_s": 0.20488861901685596,
+   "unzip_s": 0.04940480901859701,
+   "size": 166323,
+   "size_archive": 166323,
+   "build": "default constants",
+   "bytes": 499655,
+   "ratio": 3.004124504728751,
+   "ratio_archive": 3.004124504728751,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_1.xml": {
+   "zip_s": 0.17862310697091743,
+   "unzip_s": 0.04495933704311028,
+   "size": 181426,
+   "size_archive": 181426,
+   "build": "default constants",
+   "bytes": 499340,
+   "ratio": 2.7523067256071347,
+   "ratio_archive": 2.7523067256071347,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_2.xml": {
+   "zip_s": 0.19041790103074163,
+   "unzip_s": 0.043728871969506145,
+   "size": 175643,
+   "size_archive": 175643,
+   "build": "default constants",
+   "bytes": 499855,
+   "ratio": 2.845857791087604,
+   "ratio_archive": 2.845857791087604,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_3.xml": {
+   "zip_s": 0.21429162606364116,
+   "unzip_s": 0.044805407989770174,
+   "size": 174831,
+   "size_archive": 174831,
+   "build": "default constants",
+   "bytes": 499630,
+   "ratio": 2.857788378491229,
+   "ratio_archive": 2.857788378491229,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_4.xml": {
+   "zip_s": 0.173299782036338,
+   "unzip_s": 0.04734778602141887,
+   "size": 177230,
+   "size_archive": 177230,
+   "build": "default constants",
+   "bytes": 499835,
+   "ratio": 2.820261806691869,
+   "ratio_archive": 2.820261806691869,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_5.xml": {
+   "zip_s": 0.20594749500742182,
+   "unzip_s": 0.046347080962732434,
+   "size": 175566,
+   "size_archive": 175566,
+   "build": "default constants",
+   "bytes": 498993,
+   "ratio": 2.8421960971942175,
+   "ratio_archive": 2.8421960971942175,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_6.xml": {
+   "zip_s": 0.1718948879861273,
+   "unzip_s": 0.041822086030151695,
+   "size": 170885,
+   "size_archive": 170885,
+   "build": "default constants",
+   "bytes": 499736,
+   "ratio": 2.9243994499224626,
+   "ratio_archive": 2.9243994499224626,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "enwik8_7.xml": {
+   "zip_s": 0.20978660497348756,
+   "unzip_s": 0.04422113497275859,
+   "size": 172588,
+   "size_archive": 172588,
+   "build": "default constants",
+   "bytes": 499967,
+   "ratio": 2.8968815908406147,
+   "ratio_archive": 2.8968815908406147,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  }
+ },
+ "cpu_s": 1.911786537093576,
+ "done": true
+}

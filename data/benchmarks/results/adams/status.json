@@ -1,0 +1,10 @@
+{
+ "adams": {
+  "runs": "Transformers engine + O2 + O3 on all files of enwik8, pairlogs, t1_loghub (exact)",
+  "not_run": {
+   "vLLM engine (O1 teacher-forced windows, shared-memory logit capture)": "not run: in the paper's own Table 2 vLLM's best (0.0118 MB/s) is 2.9x slower than Transformers + O3 (0.0347 MB/s); it needs a vLLM build matching their custom logits processor",
+   "TensorRT-LLM engine": "not run: 0.0044 MB/s best in the paper's Table 2 (7.9x slower than Transformers + O3); needs an engine build per batch size and context"
+  },
+  "failed_config": "torch default SDPA backend (cuDNN) on H100, torch 2.15: round trip failed on all files (decoder diverges ~step 130 per row); results kept in <set>_cudnnsdp.json; reported results use cuDNN SDPA disabled"
+ }
+}

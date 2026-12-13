@@ -1,0 +1,6 @@
+{
+ "tool": "DeepZip (Goyal et al., DCC 2019, arXiv 1811.08162), github.com/mohit1997/DeepZip@8c35502 (MIT)",
+ "status": "not run",
+ "reason": "The code targets Keras 2.2.2 on TensorFlow 1.8 (Python 3.6, run through nvidia-docker). TensorFlow 1.x GPU builds need CUDA 9-10, which have no Hopper (sm_90) kernels, so they cannot run on the H100s. A CPU run would need a Python 3.6/3.7 TF 1.x environment and trains a biLSTM on each file for several epochs before coding, far slower than the other CPU baselines. Porting it to TF 2 or PyTorch would change the method's code. The authors' own successor DZip (github.com/mohit1997/Dzip-torch) is a PyTorch rewrite.",
+ "date": "2026-12-13"
+}

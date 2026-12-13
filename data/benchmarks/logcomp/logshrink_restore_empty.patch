@@ -1,0 +1,13 @@
+diff --git a/python_compression/decompression/restore.py b/python_compression/decompression/restore.py
+index ed3a79d..953ca48 100644
+--- a/python_compression/decompression/restore.py
++++ b/python_compression/decompression/restore.py
+@@ -182,6 +182,8 @@ def load_log(path, head_msg):
+     if (head_msg[0] == 1): #Is multiline
+         headregex = re.compile(head_msg[1])
+     lines = load_str_array_raw(path)
++    if not lines:  # bench patch: an empty failed-log file holds no lines
++        return Logs
+     
+     now_line = ""
+     start = True 

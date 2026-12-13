@@ -1,0 +1,41 @@
+{
+ "loghub": {
+  "status": "done",
+  "ratio_pooled": 13.67119123136877,
+  "roundtrip": null,
+  "roundtrip_nows": null,
+  "files_ok": "14/14",
+  "roundtrip_note": "official code has no decompressor: ratio and zip time only"
+ },
+ "pairlogs": {
+  "status": "partial",
+  "ratio_pooled": 0.8256884117120111,
+  "roundtrip": null,
+  "roundtrip_nows": null,
+  "files_ok": "2/6",
+  "roundtrip_note": "official code has no decompressor: ratio and zip time only",
+  "errors": {
+   "entire-97a8457ea218b225.jsonl": "cancelled: still running after over 20 minutes (Drain / template matching on long lines); job stopped",
+   "entire-9eb064acd0634165.jsonl": "not run: job stopped after the previous input exceeded 20 minutes",
+   "entire-e389a4297c937e50.jsonl": "not run: job stopped after the previous input exceeded 20 minutes",
+   "entire-f509303d3b318fe5.jsonl": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "note": "partial: 2 of 6 sessions (ratio 0.81 and 0.84, the archive is larger than the input; 64 to 72 s each); the third ran over 20 minutes and the job was stopped"
+ },
+ "enwik8": {
+  "status": "partial",
+  "ratio_pooled": 2.0157436651962364,
+  "roundtrip": null,
+  "roundtrip_nows": null,
+  "files_ok": "3/8",
+  "roundtrip_note": "official code has no decompressor: ratio and zip time only",
+  "errors": {
+   "enwik8_3.xml": "cancelled: still running after over 20 minutes (Drain / template matching on long lines); job stopped",
+   "enwik8_4.xml": "not run: job stopped after the previous input exceeded 20 minutes",
+   "enwik8_5.xml": "not run: job stopped after the previous input exceeded 20 minutes",
+   "enwik8_6.xml": "not run: job stopped after the previous input exceeded 20 minutes",
+   "enwik8_7.xml": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "note": "partial: 3 of 8 slices (43 to 325 s each); the fourth ran over 20 minutes and the job was stopped"
+ }
+}

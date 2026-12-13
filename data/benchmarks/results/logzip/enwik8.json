@@ -1,0 +1,91 @@
+{
+ "method": "Logzip (ASE '19), level 3, bz2",
+ "code": "github.com/logpai/logzip@e366352",
+ "licence": "MIT",
+ "commit": "ad8aa5a",
+ "set": "enwik8",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679673"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included); zip includes Drain template extraction",
+ "files": {
+  "enwik8_0.xml": {
+   "zip_s": 43.409602667961735,
+   "size": 531874,
+   "size_archive": 531874,
+   "unzip_s": null,
+   "unzip_note": "the official code has no decompressor",
+   "bytes": 999702,
+   "ratio": 1.8795842624380963,
+   "ratio_archive": 1.8795842624380963,
+   "roundtrip": null,
+   "roundtrip_nows": null,
+   "slurm_job": "2679673"
+  },
+  "enwik8_1.xml": {
+   "zip_s": 52.62739659601357,
+   "size": 491216,
+   "size_archive": 491216,
+   "unzip_s": null,
+   "unzip_note": "the official code has no decompressor",
+   "bytes": 999534,
+   "ratio": 2.034815641184326,
+   "ratio_archive": 2.034815641184326,
+   "roundtrip": null,
+   "roundtrip_nows": null,
+   "slurm_job": "2679673"
+  },
+  "enwik8_2.xml": {
+   "zip_s": 325.0455845739925,
+   "size": 464683,
+   "size_archive": 464683,
+   "unzip_s": null,
+   "unzip_note": "the official code has no decompressor",
+   "bytes": 999733,
+   "ratio": 2.1514301147233708,
+   "ratio_archive": 2.1514301147233708,
+   "roundtrip": null,
+   "roundtrip_nows": null,
+   "slurm_job": "2679673"
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "error": "cancelled: still running after over 20 minutes (Drain / template matching on long lines); job stopped"
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "error": "not run: job stopped after the previous input exceeded 20 minutes"
+  }
+ },
+ "n_files": 3,
+ "n_errors": 5,
+ "bytes": 2998969,
+ "size": 1487773,
+ "ratio_gm": 2.018853028087832,
+ "ratio_pooled": 2.0157436651962364,
+ "ratio_archive_pooled": 2.0157436651962364,
+ "roundtrip": null,
+ "roundtrip_nows": null,
+ "zip_s_per_MB": 140.4091152119171,
+ "unzip_s_per_MB": null,
+ "zip_s_per_GB": 140409.11521191712,
+ "unzip_s_per_GB": null,
+ "per_GB_formula": "partial set, no rate run: total zip time / bytes x 1e9 (start-up included, an upper bound)",
+ "cpu_s": 421.08258383796783,
+ "done": false
+}
