@@ -1,0 +1,133 @@
+{
+ "label": "dry run for mix v7 (nothing reads these lists yet)",
+ "window": "all 32-token windows (eval_overlap hash, no sampling)",
+ "boiler": 20,
+ "margin": 64,
+ "residual": "1/16-sampled DEV panel windows (loghub domain for hcompany_cu, ra_blind for the ra sources)",
+ "sources": {
+  "hcompany_cu": {
+   "target": "loghub",
+   "docs": 7366,
+   "tokens": 194515811,
+   "panel_windows_before": 27977,
+   "options": {
+    "drop_any": {
+     "docs_removed": 158,
+     "docs_share": 0.02145,
+     "tokens_removed": 6838911,
+     "tokens_share": 0.03516,
+     "panel_left": 0
+    },
+    "cut_any": {
+     "docs_touched": 158,
+     "tokens_removed": 2663509,
+     "tokens_share": 0.01369,
+     "panel_left": 0
+    }
+   }
+  },
+  "posttrainbench": {
+   "target": "ra",
+   "docs": 2409,
+   "tokens": 3737355642,
+   "panel_windows_before": 1216999,
+   "options": {
+    "drop_any": {
+     "docs_removed": 2355,
+     "docs_share": 0.97758,
+     "tokens_removed": 3737236381,
+     "tokens_share": 0.99997,
+     "panel_left": 0
+    },
+    "drop_rare": {
+     "docs_removed": 2350,
+     "docs_share": 0.97551,
+     "tokens_removed": 3737232946,
+     "tokens_share": 0.99997,
+     "panel_left": 0
+    },
+    "cut_any": {
+     "docs_touched": 2355,
+     "tokens_removed": 331087141,
+     "tokens_share": 0.08859,
+     "panel_left": 0
+    },
+    "cut_rare": {
+     "docs_touched": 2350,
+     "tokens_removed": 275142424,
+     "tokens_share": 0.07362,
+     "panel_left": 324001
+    }
+   }
+  },
+  "swe_chat": {
+   "target": "ra",
+   "docs": 14794,
+   "tokens": 10375338708,
+   "panel_windows_before": 694509,
+   "options": {
+    "drop_any": {
+     "docs_removed": 12520,
+     "docs_share": 0.84629,
+     "tokens_removed": 10148050286,
+     "tokens_share": 0.97809,
+     "panel_left": 0
+    },
+    "drop_rare": {
+     "docs_removed": 11178,
+     "docs_share": 0.75558,
+     "tokens_removed": 9608331229,
+     "tokens_share": 0.92607,
+     "panel_left": 146
+    },
+    "cut_any": {
+     "docs_touched": 12520,
+     "tokens_removed": 567437471,
+     "tokens_share": 0.05469,
+     "panel_left": 0
+    },
+    "cut_rare": {
+     "docs_touched": 11178,
+     "tokens_removed": 552078796,
+     "tokens_share": 0.05321,
+     "panel_left": 46444
+    }
+   }
+  },
+  "naturebench": {
+   "target": "ra",
+   "docs": 8188,
+   "tokens": 860028669,
+   "panel_windows_before": 47725,
+   "options": {
+    "drop_any": {
+     "docs_removed": 1441,
+     "docs_share": 0.17599,
+     "tokens_removed": 791203657,
+     "tokens_share": 0.91997,
+     "panel_left": 0
+    },
+    "drop_rare": {
+     "docs_removed": 1345,
+     "docs_share": 0.16426,
+     "tokens_removed": 764497116,
+     "tokens_share": 0.88892,
+     "panel_left": 193
+    },
+    "cut_any": {
+     "docs_touched": 1441,
+     "tokens_removed": 51934789,
+     "tokens_share": 0.06039,
+     "panel_left": 0
+    },
+    "cut_rare": {
+     "docs_touched": 1345,
+     "tokens_removed": 46512419,
+     "tokens_share": 0.05408,
+     "panel_left": 3352
+    }
+   }
+  }
+ },
+ "seconds": 385
+}

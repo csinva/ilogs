@@ -275,28 +275,54 @@ FIG2A_HIDDEN = Path("data/benchmarks/results/fig2a_hidden_titles.json")
 CLASSIC_GRAY = "#b4b9be"  # Fig. 1's classical compressors: light gray
 ILOGS_BLUE = {"gpu": "#74b3ef", "v197sgb": "#1864ab", "v197lgb": "#1864ab"}  # Fig. 1's ilogs lines: v1 light blue, v19.7 dark blue
 NEURAL_GRAY = "#495057"  # Fig. 1's other neural-network compressors (gptzip, tufazip): dark gray
-FIG1_GLABEL = {"gpu": "ilogs-v0.5\n(our early vLLM implementation)", "v197sgb": "ilogs-v1 (ours)", "gptzip": "gptzip", "finezip": "FineZip"}  # Fig. 1 line labels
+FIG1_GLABEL = {"gpu": "ilogs-v0.5\n(our early vLLM implementation)", "v197sgb": "ilogs-v1 (ours)", "gptzip": "gptzip", "gptzipb": "gptzip,\nbatched", "finezip": "FineZip", "yan": "Yan et al."}  # Fig. 1 line labels
 FIG1_GLABEL_MAC = {"gpu": "ilogs-v0.5\n(same recipe in PyTorch on Metal)"}  # Fig. 1's Mac row: v0.5 runs without vLLM there
-FIG1_KINDS = {"classical", "v197sgb", "v197lgb", "gptzip", "gpu", "tufazip", "nacrith", "finezip", "cmix", "nncp", "ts_zip", "trace", "statesmix", "lstmcompress"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
+FIG1_KINDS = {"classical", "v197sgb", "v197lgb", "gptzip", "gptzipb", "gpu", "tufazip", "nacrith", "finezip", "cmix", "nncp", "ts_zip", "trace", "statesmix", "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan"}  # FIG1_LATEST (v15.3) dropped from Fig. 1 (user, 2026-12-11)  # gpu = ilogs-gpu-v1: stock Qwen3-0.6B-Base in vLLM, the plain LLM baseline
 GZRES = Path("data/benchmarks/results/gptzip_estimate")
 TZRES = Path("data/benchmarks/results/tufazip")  # tufazip v2 baseline, official code on one H100 (data/benchmarks/tufazip_bench.py)
 COL["tufazip"] = "#9c6b30"  # tufazip baseline: brown, labelled
-# More baselines (2026-12-13), official code, exact round trips; one file per part (ts_zip: exact 100 KB slices on CPU, its GPU build stores raw on H100)
-MOREBASE = [("cmix", "cmix v21", "cmix", "", "cmix v21 (official code, g++ -Ofast, English dictionary), 1 MB files, 8 single-thread processes on a Xeon 8468V"),
-            ("nncp", "NNCP", "nncp", "", "NNCP v3.3 (Bellard), one H100, its enwik8 profile with the word preprocessor (2 inputs where it never ends coded without it)"),
-            ("ts_zip", "ts_zip", "ts_zip", "_cpu100k", "ts_zip 2024-03-02 (Bellard, RWKV 169M) on CPU, exact 100 KB slices (its CUDA build stores raw on our H100s), 16 threads x 4 processes"),
-            ("trace", "TRACE", "trace", "", "TRACE (official code, one H100; decoder fixed to keep newlines)"),
+# More baselines (2026-12-13), official code, exact round trips; one file per part, <part><suffix>.json; the suffix may be a list of candidates (first found)
+# Suffixes: the authors' best settings we found for 1 MB inputs (data/benchmarks/results/baseline_audit.md)
+MOREBASE = [("cmix", "cmix v21", "cmix", ["_24proc", "_28proc"], "cmix v21 (official code, g++ -Ofast, English dictionary), 1 MB files, 24-28 single-thread processes on a Xeon 8468V"),
+            ("nncp", "NNCP", "nncp", "_lstm", "NNCP v3.3 (Bellard), one H100, its own lstm profile"),
+            ("ts_zip", "ts_zip", "ts_zip", "_cpu1m_64p", "ts_zip 2024-03-02 (Bellard, RWKV 169M) on CPU, full 1 MB inputs with 64 single-thread processes (its CUDA build stores raw on our H100s)"),
+            ("trace", "TRACE", "trace", "_b128mp", "TRACE (official code, one H100; batch 128 as in the paper&rsquo;s efficiency table, 3-7 processes; decoder fixed to keep newlines)"),
             ("statesmix", "StateSMix", "statesmix", "", "StateSMix (online Mamba + n-gram mixing, official C code), 1 thread per input (multi-threaded archives are not deterministic), 8 inputs at once on a Xeon 8468V"),
-            ("lstmcompress", "lstm-compress", "lstmcompress", "", "lstm-compress v3 (cmix&rsquo;s LSTM with its English dictionary, official code), 8 single-thread inputs at once on a Xeon 8468V")]
+            ("lstmcompress", "lstm-compress", "lstmcompress", "", "lstm-compress v3 (cmix&rsquo;s LSTM with its English dictionary, official code), 8 single-thread inputs at once on a Xeon 8468V"),
+            # LLM baselines (2026-12-13; data/benchmarks/results/baseline_survey.json final_settings): prefixes or file subsets, times extrapolated per GB (each JSON's subset / extrapolation)
+            ("hybridllm", "Hybrid-LLM", "hybridllm", "", "Hybrid-LLM (author&rsquo;s code, Llama-3.1-8B-Instruct fp16, 8 KB blocks routed by zstd-1 ratio to zstd-19 or the LLM), one H100, the first 128 KB of every file"),
+            ("llamazip", "llama-zip", "llamazip", "", "llama-zip (author&rsquo;s code, Qwen3.5-35B-A3B-Base Q8_0 in llama.cpp, 32K context), one H100, 2 files per part, the first 256 KB of each"),
+            ("alphazip", "AlphaZip", "alphazip", "", "AlphaZip (authors&rsquo; encoder and our decoder, gpt2-xl ranks with a 100-character context + Brotli-11), one H100, 2 files per part, 64 KB prefixes"),
+            ("lmic", "LMIC", "lmic", "", "LMIC (Deletang et al. 2023, official code, 6.4M byte Transformer trained on enwik9, 2,048-byte chunks), one H100, all files; unzip estimated, not measured"),
+            ("llmzip", "LLMZip", "llmzip", "", "LLMZip (authors&rsquo; code, Llama-2-7b fp16 in place of LLaMA-7B, 511-token window, arithmetic coding), one H100, whole files: 2 of 8 enwik8, 1 of 6 PairLogs, 2 of 14 Loghub"),
+            ("adams", "Adams et al.", "adams", "_c512", "Adams et al. 2026 (authors&rsquo; code, Qwen2.5-0.5B bf16, Transformers engine + O2 + O3, batch 256, context 512 retain 256: the paper&rsquo;s best ratio; cuDNN SDPA disabled for exactness), one H100, all files")]
+YAN = [("_b1024", "batch 1,024"), ("", "batch 256"), ("_7b", "Qwen2.5-7B, batch 256")]  # Yan et al. 2026 (MSMC + AC, authors' code, one H100): one line, fast to slow (data/benchmarks/results/yan/<part><suf>.json)
+YAN_WHAT = "Yan et al. 2026 (MSMC + AC, authors&rsquo; code, Qwen2.5-0.5B-Instruct FP16 unless labelled, batch-invariant kernels), one H100, all files"
 LOGC_COL = "#9a6b3f"  # Fig. 2d: log compressors
 MB_KINDS = tuple(k for k, *_ in MOREBASE)
-COL.update({"cmix": "#8a8a8a", "nncp": "#5c6b7a", "ts_zip": "#7a5c6b", "trace": "#6b5c7a", "statesmix": "#5c7a6b", "lstmcompress": "#6b6b5c"})
-NEURAL_KINDS = ("gptzip", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace", "statesmix", "lstmcompress")  # Fig. 1: dark gray under "Language model baselines"
+
+
+def mb_file(d, part, suf):
+    """data/benchmarks/results/<d>/<part><suffix>.json for the first suffix in suf (a string or a list) whose file exists, else None."""
+    return next((f for x in ([suf] if isinstance(suf, str) else suf) if (f := Path(f"data/benchmarks/results/{d}/{part}{x}.json")).exists()), None)
+COL.update({"cmix": "#8a8a8a", "nncp": "#5c6b7a", "ts_zip": "#7a5c6b", "trace": "#6b5c7a", "statesmix": "#5c7a6b", "lstmcompress": "#6b6b5c",
+            "hybridllm": "#5c5c7a", "llamazip": "#7a6b5c", "alphazip": "#5c7a7a", "lmic": "#7a5c5c",
+            "llmzip": "#6b5c5c", "adams": "#5c6b5c", "yan": "#5c5c6b"})
+UNZIP_EST = set()  # MOREBASE kinds whose unzip time is an estimate (unzip_measured false): drawn hollow in the unzip panels
+
+
+def est_unzip(p, k):
+    """Extra keys for point p in panel k: an estimated unzip time (p["uest"]) is drawn as a hollow marker (the captions say so; a longer label
+    finds no room at the panels' right edge)."""
+    return dict(hollow=True, lpos="right") if k == "unzip" and p.get("uest") else {}
+NEURAL_KINDS = ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace", "statesmix", "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan")  # Fig. 1: dark gray under "Language model baselines"
 NCRES = Path("data/benchmarks/results/nacrith")  # Nacrith baseline (arXiv 2602.19626), official code on one H100 (data/benchmarks/nacrith_bench.py)
+NC_SUF = ["_procs4", "_procs3"]  # Fig. 1 plots Nacrith with several processes on the H100 (enwik8 4, PairLogs 3; baseline_audit.md)
 COL["nacrith"] = "#6b7d3a"  # Nacrith baseline: olive (drawn in Fig. 1's dark gray)
 FZRES = Path("data/benchmarks/results/finezip")  # FineZip baseline (arXiv 2409.17141) reimplemented on Qwen3-0.6B-Base, one H100 (data/benchmarks/finezip_bench.py)
 FZ_CTX = (128, 512, 2048)  # FineZip chunk lengths drawn as one line (512: the paper's)
 COL["finezip"] = "#7a5c8e"  # FineZip baseline (drawn in Fig. 1's dark gray)
+COL["gptzipb"] = "#8a8a8a"  # gptzip with its own batch API (Fig. 1: dark gray, dashed line)
 COL["gptzip"] = "#8a8a8a"  # the naive gptzip baseline: neutral gray, labelled  # GB archive points: the version's colour, star marker  # Fig. 3's classical / CPU colours; GPU versions: viridis, light (v1) to dark (newest); smol: palette magenta
 
 
@@ -465,22 +491,35 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             g = json.load(open(f))
             for part, v in g["parts"].items():
                 per.setdefault(("gptzip", lab), {})[part] = (v["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"])
+            fb = next(iter(sorted(GZRES.glob(f.stem + "_batch*.json"))), None)  # gptzip's own batch API: its times with the naive run's all-input ratios (it timed input 0 only)
+            if fb:
+                for part, v in json.load(open(fb))["parts"].items():
+                    if part in g["parts"]:
+                        per.setdefault(("gptzipb", lab.replace("gptzip", "gptzip, batched")), {})[part] = (g["parts"][part]["ratio"], v["zip_s_per_GB"], v["unzip_s_per_GB"], v["roundtrip"] and g["parts"][part]["roundtrip"])
     for part in PARTS:  # Fig. 1's tufazip baseline: one file per part, written once all its inputs are done
         f = TZRES / f"{part}.json"
         if f.exists() and (g := json.load(open(f))).get("done"):
             per.setdefault(("tufazip", "tufazip v2"), {})[part] = (g["ratio_gm"], g["zip_s_per_GB"], g["unzip_s_per_GB"], g["roundtrip"])
     for part in PARTS:  # Fig. 1's Nacrith baseline: one file per part, written once all its inputs are done
-        f = NCRES / f"{part}.json"
-        if f.exists() and (g := json.load(open(f))).get("done"):
+        f = mb_file("nacrith", part, NC_SUF)
+        if f and (g := json.load(open(f))).get("done"):
             per.setdefault(("nacrith", "Nacrith"), {})[part] = (g["ratio_gm"], g["zip_s_per_GB"], g["unzip_s_per_GB"], g["roundtrip"])
     for kind, lab, d, suf, _ in MOREBASE:  # Fig. 1's other baselines (cmix, NNCP, ts_zip, TRACE): data/benchmarks/results/<tool>/<part><suf>.json
         for part in PARTS:
-            f = Path(f"data/benchmarks/results/{d}/{part}{suf}.json")
-            if f.exists() and ((g := json.load(open(f))).get("done") or suf):
-                per.setdefault((kind, lab), {})[part] = (g["ratio_gm"], g.get("zip_s_per_GB_workers", g["zip_s_per_GB"]), g.get("unzip_s_per_GB_workers", g["unzip_s_per_GB"]), g["roundtrip"])  # CPU tools: per GB with all their workers
-    for part in PARTS:  # Fig. 1's FineZip baseline: one line over chunk lengths (no memorization), one file per part and setting once done
+            f = mb_file(d, part, suf)
+            if f and ((g := json.load(open(f))).get("done") or suf or g.get("subset_complete") or (g.get("n_files") and g.get("n_exact") == g["n_files"])):  # subset_complete / n_exact: the LLM baselines' planned prefixes / file subsets are all in
+                if g.get("unzip_measured") is False:
+                    UNZIP_EST.add(kind)
+                rt = g["roundtrip"] is not False or bool(g.get("roundtrip_no_cleanup_decode"))  # None: not checked (LMIC, unzip estimated); AlphaZip enwik8: fixed decode verified on CPU
+                per.setdefault((kind, lab), {})[part] = (g["ratio_gm"], g.get("zip_s_per_GB_workers", g["zip_s_per_GB"]), g.get("unzip_s_per_GB_workers", g["unzip_s_per_GB"]), rt)  # CPU tools: per GB with all their workers
+    for suf, cfg in YAN:  # Fig. 1's Yan et al. baseline: one line over its configurations
+        for part in PARTS:
+            f = mb_file("yan", part, suf)
+            if f and (g := json.load(open(f))).get("done"):
+                per.setdefault(("yan", f"Yan et al., {cfg}"), {})[part] = (g["ratio_gm"], g["zip_s_per_GB"], g["unzip_s_per_GB"], g["roundtrip"])
+    for part in PARTS:  # Fig. 1's FineZip baseline: one line over chunk lengths (one LoRA shared per GB, the paper's online memorization), one file per part and setting once done
         for ctx in FZ_CTX:
-            f = FZRES / f"{part}_c{ctx}_none.json"
+            f = FZRES / f"{part}_c{ctx}_shared.json"
             if f.exists() and (g := json.load(open(f))).get("done"):
                 per.setdefault(("finezip", f"FineZip, {ctx:,}-token chunks"), {})[part] = (g["ratio_gm"], g["zip_s_per_GB"], g["unzip_s_per_GB"], g["roundtrip"])
     latest = next((v for v in ("v7", "v6", "v5", "v4", "v3") if any(k[0] == v and len(d) == len(PARTS) for k, d in per.items())), "v2")
@@ -526,10 +565,11 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
             "v9": "ilogs-gpu-v9 (ilogs-lm-0.03, 18 layers trained for long segments, on v8's engine; drafts chosen at run time where faster)",
             "sink": f"v5 + sliding window W and 4 attention sinks ({GPU_NAME}, one H100, Triton attention, no speculation; segments and W as labelled)",
             "tufazip": "tufazip v2, official code on one H100 (163M Transformer from its Cycle2 prior, trained online while coding; 64 streams, bf16)",
-            "nacrith": "Nacrith (arXiv 2602.19626), official code on one H100 (SmolLM2-135M F32 in llama.cpp mixed with an online token 4-gram, adaptive bias, LLM skipped when the 4-gram is confident; 8 worker threads)",
-            "finezip": "FineZip (arXiv 2409.17141) reimplemented on Qwen3-0.6B-Base, bf16, one H100 (rank coding + bzip2, chunks coded token by token with a KV cache, all chunks of an input batched; no memorization)",
-            **{k: w for k, _, _, _, w in MOREBASE},
+            "nacrith": "Nacrith (arXiv 2602.19626), official code on one H100 (SmolLM2-135M F32 in llama.cpp mixed with an online token 4-gram, adaptive bias, LLM skipped when the 4-gram is confident; 8 worker threads; 4 processes on one H100, 3 on PairLogs)",
+            "finezip": "FineZip (arXiv 2409.17141) reimplemented on Qwen3-0.6B-Base, bf16, one H100 (rank coding + bzip2, chunks coded token by token with a KV cache, all chunks of an input batched; one LoRA shared per GB, the paper&rsquo;s online memorization)",
+            **{k: w for k, _, _, _, w in MOREBASE}, "yan": YAN_WHAT,
             "gptzip": "the original gptzip loop on one H100 (one forward per token, no batching; inputs cut into chunks of the model context or 8,192 tokens; estimated from a sample)",
+            "gptzipb": "gptzip with its own batch API on one H100 (encode_batch / decode_batch, 128 / 32 / 16 chunks per batch for GPT-2 / SmolLM2 / Qwen3; times from the first input of each part, ratios from the naive loop over all inputs)",
             "classical": "classical, 8 logical CPUs (4 physical cores)", "cpu": "SmolLM2-135M on CPU", "gpu": f"{GPU_NAME} on one H100",
             "spec": f"{GPU_NAME} on one H100, speculative unzip (n-gram drafts of up to 8 tokens) where it is faster, stored JSON"}
     what.update({k: f"{v}: {d} (GB archive on Table 1&rsquo;s files, one star per segment length; ratio on Table 1&rsquo;s scale)" for k, v, d, _, _ in NEWGB})
@@ -550,7 +590,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if gpu_only and kind not in FIG2A_KEEP:  # Fig. 2a: v19 and the best of each earlier version; the hidden titles are kept
             HIDDEN_TITLES.append(tip)  # for report 04, which reads v1 to v14.1 from Fig. 2a's hover titles (FIG2A_HIDDEN)
             continue
-        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind), src=(kind, label), parts=d)  # src: Fig. 1's Mac row clones the H100 points of the same series; parts: per-part values (report 00's per-dataset views)
+        pt = dict(label=label + ("" if ok else " (round trip failed)"), zip=z, unzip=u, y=r, color=SINK_COL if kind == "sink" else COL["gpu" if kind == "spec" else kind], tip=tip, hollow=kind == "spec", marker=SHAPE.get(kind), src=(kind, label), parts=d, uest=kind in UNZIP_EST)  # src: Fig. 1's Mac row clones the H100 points of the same series; parts: per-part values (report 00's per-dataset views)
         if kind.endswith("gb"):  # GB archive: a star in its version's colour (v18+ long-window model: a diamond)
             pt["marker"] = "diamond" if kind in LONGJ else "star"
             pt["key"] = kind  # legend hover: GB versions share colours (e.g. v16.9 and v18.5), so key them by kind
@@ -565,9 +605,9 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if not gpu_only and kind in (FIG1_LATEST, "gpu"):  # Fig. 1: the latest version and the v1 baseline, one line each over segment lengths
             sg = int(re.findall(r"\d[\d,]*", label)[-1].replace(",", ""))
             pt.update(gord=-sg, group=(kind, False), glabel=None, gcolor=pt["color"], gdash=False)
-        if kind == "gptzip":  # Fig. 1: the naive gptzip loop as one gray line over its models, each point labelled
+        if kind in ("gptzip", "gptzipb"):  # Fig. 1: the naive gptzip loop as one gray line over its models, each point labelled; batched: a dashed line
             pt.update(gord=["GPT-2", "SmolLM2", "Qwen"].index(next(m for m in ("GPT-2", "SmolLM2", "Qwen") if m in label)),
-                      group=("gptzip",), glabel=None, gcolor=COL["gptzip"], gdash=False, gkeep=True)  # line in model order
+                      group=(kind,), glabel=None, gcolor=COL[kind], gdash=kind == "gptzipb", gkeep=True)  # line in model order
         if kind == "sink":  # one dashed line through the best windowed configurations, labelled once
             pt.update(gord=u, group=("sink",), glabel=None, gcolor=SINK_COL, gdash=True)
         elif gpu_only and kind == "spec":  # speculative unzip rings: v1's colour, no line, no label (legend)
@@ -589,8 +629,14 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
                 if "gcolor" in pt:
                     pt["gcolor"] = NEURAL_GRAY
             pt.update(tcolor=darken(pt["color"]), hl=True)
-            if kind == "gptzip":  # one label on the gptzip line, above its top point (Qwen); the caption names its models
+            if kind in ("gptzip", "gptzipb"):  # one label on each gptzip line, above its top point (Qwen); the caption names its models
                 pt.update(label=None, gkeep=False, gord=-pt["gord"], lpos="above")
+                if kind == "gptzipb":  # batched: its label at a free point of its own line right of it
+                    pt["lpos"] = "right"
+            if kind == "adams":  # in the middle of the cluster: a short two-row label below its square
+                pt.update(lpos="below", label="Adams\net al.")  # two short rows fit between its neighbours
+            if kind == "yan":  # one gray line over its configurations, fast to slow, labelled once (FIG1_GLABEL)
+                pt.update(label=None, gord=[c for _, c in YAN].index(label.split(", ", 1)[1]), group=("yan",), glabel=None, gcolor=NEURAL_GRAY, gdash=False)
             if kind == "finezip":  # one gray line over its chunk lengths, labelled once (FIG1_GLABEL)
                 ctx = int(re.findall(r"\d[\d,]*", label)[0].replace(",", ""))
                 pt.update(label=None, gord=ctx, group=("finezip",), glabel=None, gcolor=NEURAL_GRAY, gdash=False)
@@ -606,7 +652,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
                 pt.update({k: ILOGS_BLUE[kind] for k in ("gcolor", "lcolor") if k in pt})
             if kind in FIG1_GLABEL and "group" in pt:
                 pt["glabel"] = FIG1_GLABEL[kind]
-                pt["gany"] = kind == "gpu"  # the long v0.5 label goes wherever its line has room
+                pt["gany"] = kind in ("gpu", "gptzipb")  # the long v0.5 label (and gptzip, batched) goes wherever its line has room
             elif kind == overview_series and "group" in pt:
                 pt["glabel"] = "ilogs " + label.rsplit(" ", 1)[0]
         pts.append(pt)
@@ -619,7 +665,7 @@ def figure(S, gpu_only=False):
     pts, what, (segs_lo, segs_hi) = figure_points(S, gpu_only)
     if not pts:
         return ""
-    XE = {"zip": 1, "unzip": 2}  # Fig. 1: extra x decades for labels
+    XE = {"zip": 1, "unzip": 0}  # Fig. 1: extra x decades for labels (unzip: LMIC's estimate already reaches 10^8 s)
     f1notes = ({"id": "classical", "text": "Classical baselines", "color": darken(CLASSIC_GRAY)},
                {"id": "neural", "text": "Language model baselines", "color": darken(NEURAL_GRAY), "below": True})
     mpts, mac_cap, lims = [], "", {}
@@ -627,8 +673,8 @@ def figure(S, gpu_only=False):
         mpts, mac_cap = fig1_mac(pts)
         for k in ("zip", "unzip"):
             rs = [axis_range([dict(p, x=p[k]) for p in q if p[k] is not None], 1, xextra=XE[k]) for q in (pts, mpts) if any(p[k] is not None for p in q)]
-            lims[k] = (min(r[0] for r in rs), max(r[1] for r in rs), min(r[2] for r in rs), max(r[3] for r in rs))
-    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
+            lims[k] = (min(r[0] for r in rs), max(r[1] for r in rs), min(r[2] for r in rs) - 1, max(r[3] for r in rs))  # y: one more step below, for the Language model baselines note
+    panels = [scatter([dict(p, x=p[k], **est_unzip(p, k)) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB ({'1 GPU, ' if gpu_only else ''}estimated)",
                       "compression ratio (higher is better)", tick, 1, xfmt=fmt if gpu_only else None,
                       notes=() if gpu_only else f1notes, xextra=0 if gpu_only else XE[k], bold_first=True,
                       xlim=lims[k][:2] if lims else None, ylim=lims[k][2:] if lims else None) for k in ("zip", "unzip")]
@@ -687,6 +733,7 @@ def figure(S, gpu_only=False):
     if not gpu_only:  # Fig. 1: its own short legend
         f1 = (("classical compressors, 8 logical CPUs (4 physical cores)", COL["classical"], None),
               ("naive: the original gptzip loop on one H100 (estimated)", COL["gptzip"], None),
+              ("gptzip, batched: its own batch API on one H100", COL["gptzipb"], None),
               ("tufazip v2 (online-trained 163M Transformer, official code) on one H100", COL["tufazip"], None),
               ("Nacrith (SmolLM2-135M + online 4-gram mixing, official code) on one H100", COL["nacrith"], None),
               ("FineZip (rank coding + bzip2, reimplemented on Qwen3-0.6B-Base) on one H100", COL["finezip"], None),
@@ -727,7 +774,7 @@ def figure(S, gpu_only=False):
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
             'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 logical CPUs (4 physical cores); '
-            'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated), tufazip v2 (an online-trained 163M Transformer), Nacrith (SmolLM2-135M mixed with an online token 4-gram), FineZip (ranks of Qwen3-0.6B-Base compressed with bzip2), NNCP and TRACE (Transformers trained online while coding), ts_zip (RWKV 169M), StateSMix (online Mamba + n-grams) and lstm-compress (an LSTM; the last three on CPU), each on one H100; '
+            'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated) and gptzip with its own batch API (dashed), tufazip v2 (an online-trained 163M Transformer), Nacrith (SmolLM2-135M mixed with an online token 4-gram), FineZip (ranks of Qwen3-0.6B-Base compressed with bzip2), NNCP and TRACE (Transformers trained online while coding), Hybrid-LLM, llama-zip, AlphaZip, LMIC, LLMZip, Adams et al. and Yan et al. (pretrained models with fixed weights; see below), ts_zip (RWKV 169M), StateSMix (online Mamba + n-grams) and lstm-compress (an LSTM; the last three on CPU), each on one H100. Every plotted baseline uses its authors&rsquo; best settings that we could find for 1 MB inputs (data/benchmarks/results/baseline_audit.md); '
             'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one star per segment length (512 to 8,192 tokens); '
             'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.7 on one H100 (per-GB estimate). '
             'Classical: one CPU job with 8 logical CPUs (4 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, up to 8 single-threaded inputs at once (jobs 2653597, 2653900; the GPU jobs had 16 logical CPUs). ilogs-gpu-v19.7, the newest version, one GB archive per part: '
@@ -736,7 +783,15 @@ def figure(S, gpu_only=False):
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
             '1,024-token chunks, its context limit), with SmolLM2-135M (the small model of the early ilogs versions) and with ilogs&rsquo; base model Qwen3-0.6B-Base (8,192-token chunks), one gray line through the three models (bottom to top: GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); estimated from two '
             'chunks per file (GPT-2) or one chunk of four files per part (SmolLM2, Qwen), since its time per token does not depend on how much is coded '
-            '(data/benchmarks/gptzip_estimate.py). ilogs-v0.5 (ilogs-gpu-v1), light blue: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>. tufazip (dark gray): <a href="https://tufalabs.ai/research/tufazip/">tufazip</a> v2, an NNCP-style coder that trains its model while coding. Nacrith (dark gray): <a href="https://arxiv.org/abs/2602.19626">Nacrith</a> (Tacconelli 2026), SmolLM2-135M in llama.cpp mixed with online context models, official code. FineZip (dark gray line, chunks of 128, 512 and 2,048 tokens from bottom to top): <a href="https://arxiv.org/abs/2409.17141">FineZip</a> (Mittu et al. 2024) reimplemented on Qwen3-0.6B-Base. cmix (light gray with the classical compressors, since it mixes context models rather than run a language model): <a href="https://github.com/byronknoll/cmix">cmix</a> v21, official code built with its makefile&rsquo;s -Ofast flags, 1 MB inputs, 8 single-thread processes. NNCP (dark gray): <a href="https://bellard.org/nncp/">NNCP</a> v3.3 on one H100 with its enwik8 profile, which is tuned for 100 MB and does worse than xz at 1 MB; on 2 inputs its word preprocessor never ends, and they are coded without it. ts_zip (dark gray): <a href="https://bellard.org/ts_zip/">ts_zip</a> (RWKV 169M) on CPU, exact 100 KB slices extrapolated to 1 GB, since its CUDA build stores every block raw on our H100s. TRACE (dark gray): official code on one H100, its decoder changed to keep newlines (it wrote them as spaces). StateSMix (dark gray): official C code (online Mamba mixed with n-grams), one thread per input because its multi-threaded archives differ from run to run, 8 inputs at once. lstm-compress (dark gray): cmix&rsquo;s LSTM alone with its English dictionary, 8 single-thread inputs at once. All six round-trip exactly. '
+            '(data/benchmarks/gptzip_estimate.py). gptzip, batched (dark gray, dashed line, same three models): its own batch API (encode_batch / decode_batch; 128, 32 and 16 chunks per batch), timed on the first input of each part, with the naive line&rsquo;s ratios over all inputs (data/benchmarks/gptzip_batch.py). ilogs-v0.5 (ilogs-gpu-v1), light blue: a reasonable LLM baseline without ilogs&rsquo; model work, ilogs-gpu-v1: stock <a href="https://huggingface.co/Qwen/Qwen3-0.6B-Base">Qwen3-0.6B-Base</a> with FP8 weights in batch-invariant vLLM 0.31, every segment of every input batched together, no fine-tuning, pruning, healing or integer model. Other versions and SmolLM2: <a href="#fig-2a">Fig. 2a</a>. tufazip (dark gray): <a href="https://tufalabs.ai/research/tufazip/">tufazip</a> v2, an NNCP-style coder that trains its model while coding. Nacrith (dark gray): <a href="https://arxiv.org/abs/2602.19626">Nacrith</a> (Tacconelli 2026), SmolLM2-135M in llama.cpp mixed with online context models, official code, 4 processes on one H100 (3 on PairLogs). FineZip (dark gray line, chunks of 128, 512 and 2,048 tokens from bottom to top): <a href="https://arxiv.org/abs/2409.17141">FineZip</a> (Mittu et al. 2024) reimplemented on Qwen3-0.6B-Base, one LoRA shared per GB, the paper&rsquo;s online memorization (adapter and its training charged once per GB). cmix (light gray with the classical compressors, since it mixes context models rather than run a language model): <a href="https://github.com/byronknoll/cmix">cmix</a> v21, official code built with its makefile&rsquo;s -Ofast flags, 1 MB inputs, 24-28 single-thread processes. NNCP (dark gray): <a href="https://bellard.org/nncp/">NNCP</a> v3.3 on one H100 with its own lstm profile (its enwik8 profile is tuned for 100 MB). ts_zip (dark gray): <a href="https://bellard.org/ts_zip/">ts_zip</a> (RWKV 169M) on CPU, full 1 MB inputs with 64 single-thread processes, since its CUDA build stores every block raw on our H100s. TRACE (dark gray): official code on one H100, batch 128 as in the paper&rsquo;s efficiency table, 3-7 processes, its decoder changed to keep newlines (it wrote them as spaces). StateSMix (dark gray): official C code (online Mamba mixed with n-grams), one thread per input because its multi-threaded archives differ from run to run, 8 inputs at once. lstm-compress (dark gray): cmix&rsquo;s LSTM alone with its English dictionary, 8 single-thread inputs at once. '
+            'Hybrid-LLM (dark gray): <a href="https://arxiv.org/abs/2603.25526">Hybrid-LLM</a>, the author&rsquo;s code with <a href="https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct">Llama-3.1-8B-Instruct</a> (fp16): each 8 KB block whose zstd-1 ratio is above 3 goes to zstd-19, the others are range coded with the LLM; all files, the first 128 KB of each (blocks are coded independently, so a prefix samples the per-block ratio and speed), times extrapolated per GB. Its enwik8 ratio may be inflated: enwik8 is Wikipedia, which Llama-3.1 was trained on and may have memorized. On Loghub (<a href="#fig-2d">Fig. 2d</a>) every block went to zstd-19, so it never runs the LLM there. '
+            'llama-zip (dark gray): <a href="https://github.com/AlexBuz/llama-zip">llama-zip</a>, the author&rsquo;s code with Qwen3.5-35B-A3B-Base (Q8_0 GGUF) in llama.cpp, 32K-token context; a subset only: 2 files per part (enwik8 slices 2 and 7; 2 of the 6 PairLogsLong sessions), the first 256 KB of each, ratio over those prefixes and times extrapolated per GB. '
+            'AlphaZip (dark gray): <a href="https://arxiv.org/abs/2409.15046">AlphaZip</a>, the authors&rsquo; encoder (the rank of each token under <a href="https://huggingface.co/openai-community/gpt2-xl">gpt2-xl</a> with a 100-character context, ranks compressed with Brotli-11) and our decoder (their code has none); the same 2 files per part, 64 KB prefixes (22-30 KB on PairLogs, cut at a newline), times extrapolated per GB. '
+            'LMIC (dark gray): <a href="https://arxiv.org/abs/2309.10668">Language Modeling Is Compression</a> (Deletang et al. 2023), official code, a 6.4M-parameter byte Transformer trained on enwik9 bytes 100M-200M (not enwik8), 2,048-byte chunks coded independently, all files. Its zip time is measured; its unzip time is an estimate, not measured (its decoder runs one forward per byte, so a full decode would take years of GPU time), drawn as a hollow square in the unzip panel: steady-state forward times integrated over each chunk, leaving out per-length compiles, so a real decode would be slower. '
+            'LLMZip (dark gray): <a href="https://arxiv.org/abs/2306.04050">LLMZip</a>, the authors&rsquo; code with Llama-2-7b (fp16) standing in for the paper&rsquo;s LLaMA-7B (no longer downloadable from Meta), a 511-token sliding window and arithmetic coding; a subset only, whole files: 2 of 8 enwik8 slices, 1 of 6 PairLogsLong sessions (2 of 14 Loghub files in <a href="#fig-2d">Fig. 2d</a>), times extrapolated per GB. '
+            'Adams et al. (dark gray): <a href="https://arxiv.org/abs/2610.17586">Adams et al.</a> 2026, the authors&rsquo; code with Qwen2.5-0.5B (bf16) on their fastest engine (Transformers + O2 + O3, batch 256), all files, plotted at context 512 retaining 256 tokens, the paper&rsquo;s best ratio (its default, context 256 retaining 100, gives ratios 2-9% lower at about the same speed); exact round trips required disabling torch&rsquo;s cuDNN attention backend (with it every file failed), their code is unchanged. '
+            'Yan et al. (dark gray line, bottom to top: batch 1,024, batch 256, Qwen2.5-7B at batch 256): <a href="https://arxiv.org/abs/2611.05871">Yan et al.</a> 2026, the authors&rsquo; code (MSMC + arithmetic coding on the GPU with batch-invariant kernels), Qwen2.5-0.5B-Instruct (FP16; the paper&rsquo;s model) at batch 1,024 (fast) and 256 (the paper&rsquo;s setting), and Qwen2.5-7B, the paper&rsquo;s best model, all files. '
+            'cmix, NNCP, ts_zip, TRACE, StateSMix, lstm-compress, Hybrid-LLM, llama-zip, LLMZip, Adams et al. and Yan et al. round-trip exactly on every input they coded; AlphaZip does on PairLogs, and its enwik8 decode, fixed after the GPU run (a tokenizer setting dropped spaces), was verified exactly only on CPU; LMIC&rsquo;s round trip was not checked. '
             + mac_cap + nacrith_notes() + finezip_notes() + '<details class=more><summary>tufazip notes</summary>Official code (<a href="https://github.com/Tufalabs/tufazip">Tufalabs/tufazip</a> @ 51e3f68, '
             '<code>nn.py</code> and its arithmetic coder unchanged; data/benchmarks/tufazip_bench.py): NNCP word preprocessing with its 4,097-word '
             'enwik9 vocabulary, a 12-layer 163M-parameter Transformer (context 192 tokens) started from the shipped Cycle2 prior (4.33 MB), each input '
@@ -749,7 +804,7 @@ def figure(S, gpu_only=False):
             '(the paper reports about 175 h per GB on 2 B200s). Vocabulary and prior are not charged. 64 streams is the paper&rsquo;s setting; 256 streams ran '
             '2.9x faster on a 100 KB smoke test but cut the ratio from 5.58 to 4.93. Per GB: model build and prior load (3 s) once plus the measured time '
             'per byte scaled to 10<sup>9</sup> bytes; every round trip is exact (jobs 2672126, 2672127, 2672399, 2672400).</details></figcaption>'
-            '<div class=sub>Every round trip passes. y: compression ratio (original bytes / compressed bytes), weighted geometric mean of '
+            '<div class=sub>Every round trip checked passes (AlphaZip&rsquo;s enwik8 decode on CPU; LMIC&rsquo;s not checked). y: compression ratio (original bytes / compressed bytes), weighted geometric mean of '
             'the parts&rsquo; geometric means over their inputs (enwik8 1/4, PairLogsLong 3/4: its 6 sessions are 2 per agent, so each agent counts 1/4). x: the parts&rsquo; estimated wall time for 1 GB, weighted the same way, log scale; times of versions before v17.1 come from batches and archives that mix the three agents. Classical: '
             'the summed time over all inputs divided by the 8 workers. ilogs-gpu-v1: model load once plus the measured time per byte scaled to '
             f'10<sup>9</sup> bytes, an upper bound for unzip ({segs_lo:,} to {segs_hi:,} segments per run, fewer than a GB keeps busy); its line '
@@ -766,6 +821,9 @@ def nacrith_notes():
     g0 = next(iter(gs.values()))
     jobs = ", ".join(sorted({j for g in gs.values() for j in g["slurm_job"]}))
     per = "; ".join(f"{PART_NAME[p]}: ratio {g['ratio_gm']:.2f}, zip {g['zip_s_per_MB']:.0f} s and unzip {g['unzip_s_per_MB']:.0f} s per MB" for p, g in gs.items())
+    mp = {p: g for p in PARTS if (f := mb_file("nacrith", p, NC_SUF)) and (g := json.load(open(f))).get("done")}
+    per += (". Plotted: several processes at once on the H100, since one process is held back by Python&rsquo;s GIL (" + "; ".join(
+        f"{PART_NAME[p]}: {g['tweak'].replace('procs', '')} processes, zip {g['zip_s_per_MB']:.0f} s and unzip {g['unzip_s_per_MB']:.0f} s per MB, the same archives" for p, g in mp.items()) + ")") if mp else ""
     return ('<details class=more><summary>Nacrith notes</summary>Official code (<a href="https://github.com/robtacconelli/Nacrith-GPU">robtacconelli/Nacrith-GPU</a> @ '
             f'{g0["code"].split("@")[1]}, Apache-2.0, unchanged; data/benchmarks/nacrith_bench.py) with the CLI defaults, which are the paper&rsquo;s method: '
             '<a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M">SmolLM2-135M</a> in F32 (GGUF converted from the Hugging Face weights with llama.cpp&rsquo;s '
@@ -780,7 +838,7 @@ def nacrith_notes():
 
 def finezip_notes():
     """Fig. 1's collapsed FineZip notes, read from FZRES/<part>_c<ctx>_<mem>.json (empty until the 512-token runs are done)."""
-    G = {(p, c, m): g for p in PARTS for c in FZ_CTX for m in ("none", "heldout", "online")
+    G = {(p, c, m): g for p in PARTS for c in FZ_CTX for m in ("none", "heldout", "online", "shared")
          if (f := FZRES / f"{p}_c{c}_{m}.json").exists() and (g := json.load(open(f))).get("done")}
     if not any(k[1] == 512 and k[2] == "none" for k in G):
         return ""
@@ -799,8 +857,9 @@ def finezip_notes():
             '(r 8, alpha 32, q/v projections, 256 steps of 128 blocks of 128 tokens, lr 1e-4 with 500 warmup steps) trained on the data being compressed, '
             'and reports 7.8x on 10 MB of enwik8 with Llama-3-8B (6.9x in 4-bit). Adjustments: Qwen3-0.6B-Base in bf16 instead of Llama-3-8B; eager attention '
             '(SDPA&rsquo;s kernels are not deterministic from run to run past 128 cached keys on the H100, which broke decoding); a stable sort on both sides; '
-            'up to 524,288 tokens of chunks per batch instead of 64-70 chunks. The line shows FineZip without memorization at 128, 512 and 2,048 tokens: ratio '
-            f'{pm(128, "none")} / {pm(512, "none")} / {pm(2048, "none")}; at 512, {t512}. With the paper&rsquo;s LoRA recipe trained on held-out text of the same dataset '
+            'up to 524,288 tokens of chunks per batch instead of 64-70 chunks. The line shows FineZip with one LoRA shared per GB, the paper&rsquo;s online memorization '
+            '(one adapter with the paper&rsquo;s recipe trained on all inputs of the part, its 2.29 MB and its training charged once per GB), at 128, 512 and 2,048 tokens: ratio '
+            f'{pm(128, "shared")} / {pm(512, "shared")} / {pm(2048, "shared")}. Without memorization: {pm(128, "none")} / {pm(512, "none")} / {pm(2048, "none")}; at 512, {t512}. With the paper&rsquo;s LoRA recipe trained on held-out text of the same dataset '
             f'(enwik8 outside the eval slices; the other 585 PairLogs sessions): {pm(512, "heldout")}. With the paper&rsquo;s own online memorization on each 1 MB input: '
             f'{pm(512, "online", "ratio_noadapter_gm")} counting only the ranks, as the paper does, but {pm(512, "online")} once the 2.29 MB adapter is stored, '
             + (f'and zip pays {sum(ft) / len(ft):.0f} s of training per input. ' if ft else '. ')
@@ -854,33 +913,17 @@ def mac_tufazip():
 
 def mac_v05():
     """{segment: {part: (ratio or None, zip s/GB, unzip s/GB, round trip, forward-only zip s/GB)}}: ilogs-v0.5's recipe (stock
-    Qwen3-0.6B-Base, all segments batched) in PyTorch on MPS (xplat/mac_v05.py: <part>_<seg>.json, plus <part>_<seg>_ratio.json with
-    the whole set's forward ratio). Zip time is the decode-path zip: a one-shot forward on MPS is not batch-invariant, so only archives
-    zipped on the decode path round-trip. Ratio: summary.json's mac_ratio_v1layout (the Mac's code lengths in ilogs-gpu-v1's
-    container) when present, else None and fig1_mac takes the H100 point's; the Mac's own container (4-byte counts and a 5-byte
-    flush per segment) costs about 4%, so its ratio_forward_all is not used."""
-    acc, v1l = {}, {}
-    if (MAC_V05 / "summary.json").exists():
-        for row in json.load(open(MAC_V05 / "summary.json")).get("rows", []):
-            for p, v in row.get("parts", {}).items():
-                if v.get("mac_ratio_v1layout"):
-                    v1l[(row["segment"], p)] = v["mac_ratio_v1layout"]
-    for f in sorted(MAC_V05.glob("*.json")) if MAC_V05.exists() else []:
-        try:
-            g = json.load(open(f))
-        except ValueError:  # a file still being written
-            continue
-        m = re.match(r"(\w+?)_(\d+)(_ratio)?$", f.stem)
-        p, sg = g.get("part") or (m and m[1]), g.get("segment") or (m and int(m[2]))
-        if p in PARTS and sg:
-            d = acc.setdefault((int(sg), p), {})
-            d.update({k: v for k, v in g.items() if v is not None and (k not in d or not (m and m[3]))})  # the main file's times win
+    Qwen3-0.6B-Base, all segments batched) in PyTorch on MPS, from xplat's mac_v05/summary.json (xplat/mac_v05_summary.py). Zip is the
+    decode-path zip: a one-shot forward on MPS is not batch-invariant, so only archives zipped on the decode path round-trip. Ratio: the
+    Mac's code lengths in ilogs-gpu-v1's container (mac_ratio_v1layout) when present, else None and fig1_mac takes the H100 point's."""
     out = {}
-    for (sg, p), g in acc.items():
-        z, u = g.get("zip_decodepath_s_per_GB"), g.get("unzip_s_per_GB")
-        if z and u and g.get("groups_measured"):
-            out.setdefault(sg, {})[p] = (v1l.get((sg, p)), z, u, bool(g.get("roundtrip")),
-                                         g.get("zip_forward_all_s_per_GB") or g.get("zip_s_per_GB"))
+    f = MAC_V05 / "summary.json"
+    for row in (json.load(open(f)).get("rows", []) if f.exists() else []):
+        for p, v in row.get("parts", {}).items():
+            z, u = v.get("mac_zip_decodepath_h_per_GB"), v.get("mac_unzip_h_per_GB")
+            if p in PARTS and z and u:
+                out.setdefault(int(row["segment"]), {})[p] = (v.get("mac_ratio_v1layout"), z * 3600, u * 3600, bool(v.get("mac_roundtrip_decodepath")),
+                                                             (v.get("mac_zip_forward_h_per_GB") or 0) * 3600)
     return out
 
 
@@ -930,7 +973,7 @@ def fig1_mac(pts):
             fw = sum(PART_W[p] * d[p][4] for p in PARTS) / sum(PART_W.values())
             v05_fw.append(fw)
             tip = (f"Mac ({MAC_HW}), ilogs-v0.5's recipe in PyTorch on Metal (stock Qwen3-0.6B-Base, bf16, all segments batched; not vLLM; zip on the decode path, a one-shot forward alone: {fmt(fw)} per GB), {lab}: "
-                   f"ratio {r:.2f}" + (", the Mac's own" if own else ", the H100 point's (the Mac's ratio in v1's container is still to come)")
+                   f"ratio {r:.2f}" + (", the Mac's own (its code lengths in v1's container)" if own else ", the H100 point's (the Mac's ratio in v1's container is still to come)")
                    + f", zip about {fmt(z)} and unzip about {fmt(u)} per GB (H100 / Linux row: zip {fmt(pt['zip'])}, unzip {fmt(pt['unzip'])})"
                    + ("; " + "; ".join(f"{PART_NAME[p]}: ratio {d[p][0]:.2f}" for p in PARTS) if own else ""))
             mpts.append(dict(pt, zip=z, unzip=u, y=r, tip=tip, glabel=FIG1_GLABEL_MAC["gpu"], gany=True, lpos="below", noleader=True))  # label at a free point of the curve, below it; no leader line
@@ -969,14 +1012,12 @@ def fig1_mac(pts):
             " ilogs-v0.5: the same recipe (stock Qwen3-0.6B-Base, every segment batched) in PyTorch on MPS, not vLLM, in bf16 instead of FP8; "
             "float arithmetic, so its archives are not byte-identical to the H100&rsquo;s; zip on the decode path, since a one-shot forward on MPS is not batch-invariant "
             f"(its archives do not decode; the forward alone would take {fmt(min(v05_fw))} to {fmt(max(v05_fw))} per GB); ratios: "
-            + ("the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container." if all(v05_own) else "the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container where measured, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else
+            + ("the Mac&rsquo;s own, its code lengths in ilogs-gpu-v1&rsquo;s container (within 1% of the H100&rsquo;s)." if all(v05_own) else "the Mac&rsquo;s code lengths in ilogs-gpu-v1&rsquo;s container where measured, else the H100 point&rsquo;s at the same segment length." if any(v05_own) else
                "the H100 point&rsquo;s at the same segment length (the Mac&rsquo;s own test container costs about 4%, with 4-byte counts and a 5-byte flush per segment; its ratios in ilogs-gpu-v1&rsquo;s layout are still to come)."))
-    NAME = {"tufazip": "tufazip", "nacrith": "Nacrith", "finezip": "FineZip", "cmix": "cmix", "nncp": "NNCP", "ts_zip": "ts_zip", "trace": "TRACE", "statesmix": "StateSMix", "lstmcompress": "lstm-compress"}  # H100-only series named in the caption
+    NAME = {"gptzipb": "batched gptzip", "tufazip": "tufazip", "nacrith": "Nacrith", "finezip": "FineZip", "cmix": "cmix", "nncp": "NNCP", "ts_zip": "ts_zip", "trace": "TRACE", "statesmix": "StateSMix", "lstmcompress": "lstm-compress", **{k: lab for k, lab, *_ in MOREBASE}, "yan": "Yan et al."}  # H100-only series named in the caption
     absent = [NAME.get(k, k) for k in dict.fromkeys(p["src"][0] for p in pts if p.get("src"))
               if k not in {q["src"][0] for q in mpts if q.get("src")} and k not in ("v197lgb", "v197sgb", "gpu")]
-    if absent and tz_stop and "tufazip" in absent:
-        absent[absent.index("tufazip")] = "tufazip, which MPS cannot run"
-    absent = [a for a in absent if not (a == "tufazip" and "tufazip" in pend)]
+    absent = [a for a in absent if a != "tufazip"]  # tufazip has its own sentence (not runnable on MPS) or a pending entry
     tzs = (" tufazip: not runnable on the Mac (MPS lacks a deterministic embedding backward, which its online training needs because the decoder "
            "replays the same weight updates; xplat/results/mac_tufazip/status.json)." if tz_stop else "" if len(tz) < len(PARTS) else
            " tufazip: the official code on MPS (bf16, 64 streams), times estimated from a small slice per part, with "
@@ -984,7 +1025,7 @@ def fig1_mac(pts):
     meas = "; ".join(f"{nm} {', '.join(f'{k} at {K(ss)}' for k, D in (('zipped', zp), ('unzipped', unz)) if (ss := segs(m, D)))}"
                      for m, nm in (("s", "short-window model"), ("l", "long-window model (solid line to the short-window model at 8K)"))
                      if segs(m, zp) or segs(m, unz)) or "none measured yet"
-    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "every method of the panel above" + (f" but {' and '.join(absent)}" if absent else "") + (" (those not yet measured are listed at the end)" if pend else "") + ', on the same axes. '
+    cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "the methods of the panel above that have a Mac run" + (f" (not run on the Mac: {', '.join(absent)}" + ("; tufazip cannot run on MPS" if tz_stop else "") + ")" if absent or tz_stop else "") + (", plus the pending ones listed at the end" if pend else "") + ', on the same axes. '
            f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
            f'(the Mac sampled one chunk per part).{tzs}{v05s} ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets: {meas}; '
@@ -1771,7 +1812,7 @@ def fig_gains_ablation():
                             group=(kind,), glabel=name, gcolor=col, gdash=False, **({"gwidth": w} if w else {})))
     if len(pts) < 4:
         return ""
-    panels = [scatter([dict(p, x=p[k]) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (1 GPU, estimated)",
+    panels = [scatter([dict(p, x=p[k], **est_unzip(p, k)) for p in pts], k.capitalize(), f"{k.capitalize()} time per GB (1 GPU, estimated)",
                       "ratio", tick, 0.2, W=330, H=230, xfmt=fmt, left=50) for k in ("zip", "unzip")]
     gain = {sg: v["v1811sgb"][0] / v["v1811ngsgb"][0] - 1 for sg, v in rows.items() if len(v) == 2}
     per = {sg: {p: v["v1811sgb"][3][p][0] / v["v1811ngsgb"][3][p][0] - 1 for p in ("enwik8", "pairlogs")} for sg, v in rows.items() if len(v) == 2}
@@ -1989,27 +2030,37 @@ def fig_loghub():
                             + ("" if v["ok"] else "; ROUND TRIP FAILED")))
     # other baselines on the same t1_loghub files (pooled ratio, as the classical points): cmix with the classical gray; NNCP, ts_zip, TRACE in dark
     # gray; the log compressors in a third shade, hollow where their decoder does not restore every byte (Logzip has no decompressor: zip panel only)
-    LOGC = [("logzip", "Logzip"), ("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite-BL")]
-    for d, m, col, key in ([(d, lab, CLASSIC_GRAY if k == "cmix" else NEURAL_GRAY, "classical" if k == "cmix" else "neural") for k, lab, d, _, _ in MOREBASE]
-                           + [(d, m, LOGC_COL, "logc") for d, m in LOGC]):
-        f = next((g for g in (Path(f"data/benchmarks/results/{d}/{n}.json") for n in ("loghub", "loghub_cpu100k", "t1_loghub")) if g.exists()), None)
+    LOGC = [("logzip", "Logzip", "_lzma"), ("logreducer", "LogReducer", "_fix"), ("logshrink", "LogShrink", "_fix"), ("denum", "Denum", ""), ("loglite", "LogLite-BL", "")]  # _fix: decoder bugs fixed; _lzma: the paper's best kernel
+    for d, m, col, key, suf in ([(d, lab, CLASSIC_GRAY if k == "cmix" else NEURAL_GRAY, "classical" if k == "cmix" else "neural", suf) for k, lab, d, suf, _ in MOREBASE]
+                                + [(d, m, LOGC_COL, "logc", suf) for d, m, suf in LOGC]):
+        f = mb_file(d, "loghub", suf) or mb_file(d, "t1_loghub", suf)  # older tools write loghub<suf>.json, the LLM baselines t1_loghub<suf>.json
         if not f:
             continue
         g = json.load(open(f))
         r, ok = g.get("ratio_pooled") or g["ratio_gm"], bool(g.get("roundtrip"))
-        pts.append(dict(label=m, zip=g.get("zip_s_per_GB_workers", g["zip_s_per_GB"]), unzip=g.get("unzip_s_per_GB_workers", g.get("unzip_s_per_GB")), y=r, color=col, tcolor=darken(col), marker="square", key=key,
+        uest = g.get("unzip_measured") is False  # LMIC: unzip estimated, round trip not checked (hollow in the unzip panel)
+        pts.append(dict(label=m, uest=uest, zip=g.get("zip_s_per_GB_workers", g["zip_s_per_GB"]), unzip=g.get("unzip_s_per_GB_workers", g.get("unzip_s_per_GB")), y=r, color=col, tcolor=darken(col), marker="square", key=key,
                         tip=f"{m}, t1_loghub (pooled ratio {r:.2f}): zip about {fmt(g.get('zip_s_per_GB_workers', g['zip_s_per_GB']))}"
                             + (f", unzip about {fmt(g.get('unzip_s_per_GB_workers', g['unzip_s_per_GB']))}" if g.get("unzip_s_per_GB") else ", no decompressor") + " per GB"
-                            + ("" if ok else ("; decoder does not restore every byte" if g.get("unzip_s_per_GB") else "")) + f"; {g.get('hardware', '')[:80]}"))
+                            + ("; unzip estimated, not measured, round trip not checked" if uest else "" if ok else ("; decoder does not restore every byte" if g.get("unzip_s_per_GB") else ""))
+                            + (f"; {g['subset']}" if g.get("subset") else "") + f"; {g.get('hardware', '')[:80]}"))
+    for o, (suf, cfg) in enumerate(YAN):  # Yan et al.: one dark gray line over its configurations, fast to slow, labelled once
+        f = mb_file("yan", "t1_loghub", suf)
+        if f and (g := json.load(open(f))).get("done"):
+            r = g.get("ratio_pooled") or g["ratio_gm"]
+            pts.append(dict(label=None, zip=g["zip_s_per_GB"], unzip=g["unzip_s_per_GB"], y=r, color=NEURAL_GRAY, tcolor=darken(NEURAL_GRAY), marker="square", key="yan",
+                            gord=o, group=("yan",), glabel="Yan et al.", gcolor=NEURAL_GRAY, gdash=False, lpos="right",
+                            tip=f"Yan et al., {cfg}, t1_loghub (pooled ratio {r:.2f}): zip about {fmt(g['zip_s_per_GB'])}, unzip about {fmt(g['unzip_s_per_GB'])} per GB"
+                                + ("" if g.get("roundtrip") else "; ROUND TRIP FAILED") + f"; {g.get('hardware', '')[:80]}"))
     lo_y = min(p["y"] for p in pts)
-    panels = [scatter([dict(p, x=p[k]) for p in pts if p.get(k)], k.capitalize(), f"{k.capitalize()} time per GB (estimated)", "compression ratio (higher is better)",
+    panels = [scatter([dict(p, x=p[k], **est_unzip(p, k)) for p in pts if p.get(k)], k.capitalize(), f"{k.capitalize()} time per GB (estimated)", "compression ratio (higher is better)",
                       tick, 5 if max(p["y"] for p in pts) - lo_y > 20 else 2, xfmt=fmt, bold_first=True) for k in ("zip", "unzip")]
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">{legend_icon(c, mk, key)}{t}</span>'
                   for c, mk, key, t in ((ILOGS_BLUE["v197sgb"], "star", "v197sgb", "ilogs-gpu-v19.7, short-window model: one star per segment length (2K to 16K)"),
                                         (ILOGS_BLUE["v197lgb"], "diamond", "v197lgb", "long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model"),
                                         (CLASSIC_GRAY, "square", "classical", "classical compressors, 8 logical CPUs (4 physical cores), and cmix v21"),
-                                        (NEURAL_GRAY, "square", "neural", "neural baselines: NNCP, TRACE (one H100), ts_zip, StateSMix, lstm-compress (CPU)"),
-                                        (LOGC_COL, "square", "logc", "log compressors (official code; only LogLite-BL restores every byte, Logzip has no decompressor)")))
+                                        (NEURAL_GRAY, "square", "neural", "neural baselines: NNCP, TRACE, Hybrid-LLM, llama-zip, AlphaZip, LMIC, LLMZip, Adams et al., Yan et al. (line) (one H100; LMIC&rsquo;s unzip hollow: estimated), ts_zip, StateSMix, lstm-compress (CPU)"),
+                                        (LOGC_COL, "square", "logc", "log compressors (official code; Denum does not restore every byte, Logzip has no decompressor)")))
     # summary: v19.7 per segment on Loghub against the Table 1 mix
     s = P["v197sgb"]; best = 8192 if 8192 in s else max(s)
     lm, ll = s[best], mix.get("v197sgb", {}).get(best)
@@ -2037,12 +2088,15 @@ def fig_loghub():
            + (f"dropped: {', '.join(dropped)}. " if dropped else "no system is dropped. ")
            + "A full check of every window of webserver_logs_id (2026-12-13, data/benchmarks/gen_panel_leak.py) finds 1.91% of OpenSSH&rsquo;s windows there; "
              "that source holds about 44M tokens of real sshd lines and has been in training since mix v2, so SSH logs are partly seen by every model since v2 "
-             "(the other 13 systems share no windows with the newer system-log sources). ") if ov else ""
+             "(the other 13 systems share no windows with the newer system-log sources). "
+             "An uncapped audit of all 131 training sources of mixes v2-v6 (2026-12-13, results/gen_panel/leak_audit_full.json) found more: an agent-trace source in "
+             "training since before v20 (hcompany_cu) contains copies of Loghub files, matching 12.3% of HDFS&rsquo;s windows, 8.4% of OpenSSH&rsquo;s, 7.9% of Linux&rsquo;s, "
+             "4.0% of Apache&rsquo;s and 0.7% of Hadoop&rsquo;s; so HDFS, OpenSSH, Linux and Apache are partly seen, and Loghub ratios for those systems are optimistic. ") if ov else ""
     ok = all(v['ok'] for d in P.values() for v in d.values()) and all(v['ok'] for v in C.values())
     jobs = sorted({j for d in P.values() for v in d.values() for j in v["jobs"]}) + sorted({v["job"] for v in C.values()})
     return ('<figure id=fig-2d><figcaption>Fig. 2d. Loghub, never fine-tuned on: compression ratio against estimated zip time (left) and unzip time (right) per GB on one H100, '
             f'for ilogs-gpu-v19.7 (dark blue: short-window model, stars, joined over 2K-16K segments; long-window model, diamonds, 8K-32K, dotted line to the short-window model) '
-            f'and the classical compressors of <a href="#fig-1">Fig. 1</a> with cmix (light gray), the neural baselines NNCP, TRACE, ts_zip, StateSMix and lstm-compress (dark gray) and five log compressors on their official code (brown: Logzip, LogReducer, LogShrink, Denum, LogLite-BL; only LogLite-BL&rsquo;s decoder restores every byte, LogReducer, LogShrink and Denum do not, and Logzip, which has no decompressor, is only in the zip panel); all ratios pooled over the 14 files. {summ}.</figcaption>'
+            f'and the classical compressors of <a href="#fig-1">Fig. 1</a> with cmix (light gray), the neural baselines NNCP, TRACE, ts_zip, StateSMix, lstm-compress, Hybrid-LLM, llama-zip, AlphaZip, LMIC, LLMZip, Adams et al. and Yan et al. (a line over its three settings) (dark gray; set up as in <a href="#fig-1">Fig. 1</a>) and five log compressors on their official code (brown: Logzip with its lzma kernel, LogReducer, LogShrink, Denum, LogLite-BL; LogLite-BL, LogReducer and LogShrink (their decoder bugs fixed) restore every byte, Denum does not, since its decoder handles Apache only, and Logzip, which has no decompressor, is only in the zip panel); all ratios pooled over the 14 files, except llama-zip, AlphaZip and LLMZip, run on 2 files (Mac and HPC; llama-zip the first 256 KB and AlphaZip 64 KB of each, LLMZip whole files), and Hybrid-LLM, run on the first 128 KB of each file. Hybrid-LLM: every 8 KB block of these logs has a zstd-1 ratio above 3, so every block goes to zstd-19 and the LLM never runs (its time is zstd plus the model load). AlphaZip, llama-zip, LLMZip, Adams et al. and Yan et al. round-trip exactly; LMIC&rsquo;s unzip time is an estimate (hollow square) and its round trip was not checked. Every baseline uses its authors&rsquo; best settings that we could find for 1 MB inputs (data/benchmarks/results/baseline_audit.md): cmix with 28 processes, NNCP with its own lstm profile, ts_zip on full inputs with 64 single-thread processes, TRACE at batch 128 with 7 processes. {summ}.</figcaption>'
             '<div class=sub><b>Data:</b> the 14 systems of <a href="https://github.com/logpai/loghub">Loghub</a> 2.0 (' + systems + '), raw logs from the unofficial upload '
             '<a href="https://huggingface.co/datasets/bolu61/loghub_2">bolu61/loghub_2</a> (the first 8 MB of each, data/loghub/make_sets.py): t1_loghub, 384 KiB per system '
             f'(5.5 MB, one input each; the analogue of Table 1&rsquo;s files) and rate_loghub, 64 MiB of other text of the same systems (1 MiB inputs; Linux, Proxifier and Apache give all they have, 1.7-4.6 MB, the other 11 5.3 MB each). '

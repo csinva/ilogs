@@ -27,6 +27,8 @@ of those chunks. Unzip per byte is extrapolated from those chunks (decode is O(n
 Archive = per chunk the coded bytes + 1 byte (padding-bit count); the chunk length is implied (2,048 except the last).
 Run: /data20/chandan.singh/baselines/lmic/venv/bin/python data/benchmarks/lmic_bench.py --train-steps N
      /data20/chandan.singh/baselines/lmic/venv/bin/python data/benchmarks/lmic_bench.py --part enwik8 [--exact-chunks 2]
+     --exact-files 0: no exact chunks (job 2680476 timed out on them: the eager slow path and decoder compile once per prefix
+     length); unzip is then estimated by unzip_estimate() and labelled unzip_measured false.
 Writes data/benchmarks/results/lmic/<part>.json (records in /data20/chandan.singh/runs/llm_baselines/lmic/)."""
 import argparse, json, os, sys, time, types
 from pathlib import Path
@@ -50,6 +52,8 @@ def setup(size):
     module attribute to the class with other defaults (no source change). Each size has its own work dir."""
     global WORK
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
+    os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", "/data20/chandan.singh/cache/jax_lmic")  # persistent compile cache across parts
+    os.environ.setdefault("JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS", "0")
     sys.modules.setdefault("tensorflow_datasets", types.ModuleType("tensorflow_datasets"))
     sys.path.insert(0, str(LMIC))
     import functools
@@ -93,6 +97,43 @@ def train(steps, batch):
     print("trained", steps, "loss", loss, "s", s, "params", nparams)
 
 
+def unzip_estimate(LM, sample):
+    """Their decompress() runs one eager forward per decoded byte on the prefix so far (lengths 1..2,048 per chunk) plus the
+    arithmetic decoder. With no exact chunks (--exact-files 0) we estimate the steady-state decode time of one 2,048-byte chunk:
+    forward time at a few lengths (each compiled first, then the median of 3 timed calls), integrated over lengths 1..2,048 by
+    linear interpolation, plus one parameter reload (their decompress() loads params.npz once per call) and the arithmetic
+    coding time of the chunk (their encoder on the fast-path pdfs, as a proxy for the decoder's). Excludes the per-length
+    compiles their eager code pays in each new process (about 1 s per new length): not a measured unzip."""
+    import numpy as np
+    from language_modeling_is_compression import arithmetic_coder, constants, utils
+    t = time.perf_counter()
+    params = LM._retrieve_model_params()
+    reload_s = time.perf_counter() - t
+    predict = LM._retrieve_predict_fn(params)
+    seq = np.frombuffer(sample[:2048].ljust(2048, b" "), dtype=np.uint8)
+    lens, fwd = [1, 64, 256, 512, 1024, 1536, 2048], []
+    for n in lens:
+        np.asarray(predict(seq[None, :n]))
+        ts = []
+        for _ in range(3):
+            t = time.perf_counter()
+            np.asarray(predict(seq[None, :n]))
+            ts.append(time.perf_counter() - t)
+        fwd.append(float(np.median(ts)))
+    fwd_sum = float(np.interp(np.arange(1, 2049), lens, fwd).sum())
+    probs = np.exp(np.asarray(predict(seq[None]))[0])
+    out = []
+    t = time.perf_counter()
+    enc = arithmetic_coder.Encoder(base=constants.ARITHMETIC_CODER_BASE, precision=constants.ARITHMETIC_CODER_PRECISION, output_fn=out.append)
+    for pdf, sym in zip(probs, seq):
+        enc.encode(utils.normalize_pdf_for_arithmetic_coding(pdf), sym)
+    enc.terminate()
+    ac_s = time.perf_counter() - t
+    chunk_s = fwd_sum + reload_s + ac_s
+    return dict(forward_s_at_length=dict(zip(map(str, lens), fwd)), forward_sum_s=fwd_sum, param_reload_s=reload_s,
+                arithmetic_coding_s=ac_s, chunk_s=chunk_s, s_per_byte=chunk_s / 2048)
+
+
 def bench(part, exact_chunks, exact_files, max_bytes, size):
     import jax
     from language_modeling_is_compression.compressors import language_model as LM
@@ -112,12 +153,12 @@ def bench(part, exact_chunks, exact_files, max_bytes, size):
         if max_bytes:
             data = data[:max_bytes]
         chunks = [data[i:i + 2048] for i in range(0, len(data), 2048)]
-        size, zs = 0, 0.0
+        asize, zs = 0, 0.0
         for c in chunks:
             t = time.perf_counter()
             comp, pad = LM.compress(c, return_num_padded_bits=True)
             zs += time.perf_counter() - t
-            size += len(comp) + 1
+            asize += len(comp) + 1
         ex = []
         for c in (chunks[:exact_chunks] if fi < exact_files else []):
             t = time.perf_counter()
@@ -133,7 +174,7 @@ def bench(part, exact_chunks, exact_files, max_bytes, size):
                            fast_archive_decodes=fast_ok, same_archive=comp == fcomp))
         nb = sum(e["bytes"] for e in ex)
         LB.record(METHOD, part, name, dict(
-            mode="ratio_only", bytes=len(data), size=size, ratio=len(data) / size, chunks=len(chunks), zip_s=zs,
+            mode="ratio_only", bytes=len(data), size=asize, ratio=len(data) / asize, chunks=len(chunks), zip_s=zs,
             exact_chunks=ex, unzip_s_per_byte_exact=sum(e["unzip_s"] for e in ex) / nb if nb else None,
             zip_slow_s_per_byte_exact=sum(e["zip_slow_s"] for e in ex) / nb if nb else None,
             roundtrip_exact_chunks=all(e["roundtrip"] for e in ex), slurm_job=LB.job_id(), gpu=gpu), tag)
@@ -141,9 +182,13 @@ def bench(part, exact_chunks, exact_files, max_bytes, size):
                 paper="arXiv 2309.10668", code=f"github.com/google-deepmind/language_modeling_is_compression@{LB.git_head(LMIC / 'src')} (Apache-2.0)",
                 commit=LB.git_head(LB.ROOT),
                 model=f"Transformer {size} (d {SIZES[size][0]}, {SIZES[size][1]} layers, 8 heads, widening 4; {tr['params']:,} params), trained {tr['steps']:,} steps "
-                      f"(batch {tr['batch']} x 2,048 bytes, Adam 1e-4) on enwik9 bytes 100M-200M (not enwik8); final loss {tr['final_loss_nats']:.3f} nats/byte",
+                      f"(batch {tr['batch']} x 2,048 bytes, Adam 1e-4) on enwik9 bytes 100M-200M (not enwik8); final loss {tr['final_loss_nats'] / tr['seq']:.3f} nats/byte "
+                      "(their loss is summed over the 2,048-byte sequence)",
                 config="2,048-byte chunks coded independently, 32-bit binary arithmetic coder (pure Python), raw bytes (no ASCII masking)",
                 hardware=gpu, jax=jax.__version__, train=tr)
+    est = unzip_estimate(LM, next(iter(files.values()))) if exact_files == 0 else None
+    if est:
+        print("unzip estimate", json.dumps(est), flush=True)
     if max_bytes:
         return
     res = LB.merge(METHOD, part, meta)  # (smoke runs, --max-bytes, stay in the _smoke record dir)
@@ -164,6 +209,20 @@ def bench(part, exact_chunks, exact_files, max_bytes, size):
                              f"chunks of each file ({len(ex)} chunks, {enb:,} bytes), extrapolated per byte; those chunks were zipped with "
                              "the slow path and decoded exactly (roundtrip); fast_archives_decode says whether the fast-path archives of "
                              "the same chunks also decode")
+    elif est:
+        res["unzip_estimate"] = est
+        res["unzip_s_per_MB"] = est["s_per_byte"] * 1e6
+        res["unzip_s_per_GB"] = res["load_s"] + est["s_per_byte"] * 1e9
+        res["unzip_measured"] = False
+        res["roundtrip"] = None
+        res["times_from"] = ("zip: measured, fast path (their paper mode) on every chunk of every file; unzip: NOT measured (no exact "
+                             "chunks, --exact-files 0), estimated per byte by unzip_estimate (steady-state forward times at 7 lengths "
+                             "integrated over the 2,048 decode steps of a chunk + parameter reload + arithmetic coding; excludes the "
+                             "per-length compiles of their eager code); roundtrip not checked in this run")
+    res["subset"] = "all files of the set, whole files, every 2,048-byte chunk"
+    res["exact_files"], res["exact_chunks_per_file"] = exact_files, (exact_chunks if exact_files else 0)
+    res["extrapolation"] = ("per GB = load_s + (seconds / bytes) x 1e9; zip over every chunk; unzip " +
+                            ("from the exact chunks" if enb else "estimated (unzip_estimate)" if est else "not available"))
     out = LB.RESULTS / METHOD / f"{part}.json"
     out.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "files"}, indent=1))

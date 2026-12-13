@@ -12,6 +12,15 @@
   - Loghub Mac / HPC
 
   Each prefix is zipped and really unzipped (byte-compare). The ratio covers these prefixes only; per GB = load_s + per byte x 1e9 over them.
+- **Results** (one H100 80GB, each prefix zipped and unzipped exactly; ratio = geometric mean over the 2 prefixes; per GB = load_s + per byte x 1e9):
+
+  | Set (file) | Ratio | Zip / unzip per GB | Exact | Jobs |
+  |---|---|---|---|---|
+  | enwik8 (`enwik8.json`) | 14.77 | 652 / 651 GPU-h | y | 2680246, 2680491 |
+  | PairLogs (`pairlogs.json`) | 19.02 | 622 / 625 GPU-h | y | 2680374 |
+  | Loghub (`t1_loghub.json`) | 51.36 | 1,126 / 1,095 GPU-h | y | 2680375 |
+
+  About 113-132 tokens/s on both sides. Loghub is slower per byte because Qwen3.5 tokens are shorter there (2.1-2.3 bytes per token on HPC and Mac, vs 3.8 on enwik8). enwik8_2 failed its round trip in job 2680246 before the detokenize fix (the record is kept in `old_detok_bug/`) and was rerun exactly in job 2680491 (same ratio). Each JSON states the subset (`subset`, `prefix_bytes`, `files_per_part`) and how the times were extrapolated (`extrapolation`); `done` is false because only 2 files per set were run, `subset_complete` is true.
 - **Hardware / timing**: one H100 80GB per job (Xeon 8468V host). Wall clock per file. load_s = model load + one 2 KB warm-up round trip, once per job. Single run.
 - **Smoke tests** (first 20 KB, job 2680050): enwik8_2 ratio 13.5 at 8K and at 32K context (same speed, 131 tok/s), Loghub Mac ratio 41.3; exact round trips (`*_smoke8k`, `*_smoke32k` record dirs).
 - **Command**: `sbatch -J il01-llmb-llamazip ... --export=ALL,METHOD=llamazip,ARGS="--part enwik8 --names enwik8_2.xml+enwik8_7.xml --ctx 32768 --prefix-bytes 262144" reports/slurm_scripts/il01_llmbase.sh`. Use "+" between names, because sbatch --export splits on commas.

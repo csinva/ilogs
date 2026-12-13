@@ -1,0 +1,50 @@
+{
+ "method": "LLMZip (LLaMA + arithmetic coding, sliding window 511; authors' code, one GPU)",
+ "paper": "arXiv 2306.04050",
+ "code": "github.com/vcskaushik/LLMzip@39b4b7a (GPL-3.0)",
+ "commit": "fec71f3",
+ "model": "meta-llama/Llama-2-7b (original consolidated fp16 checkpoint) in place of LLaMA-7B v1",
+ "config": "win_len 511, max_seq_len 512, ArithmeticCoding (32-bit, counts p*1e7+1), fp16, no KV reuse; exact files batched_encode=False, ratio-only files batched_encode=True (bsz 32)",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "torch": "2.5.1+cu121",
+ "set": "pairlogs",
+ "files": {
+  "entire-9eb064acd0634165.jsonl": {
+   "mode": "exact",
+   "bytes": 984919,
+   "tokens": 320596,
+   "size": 84851,
+   "ratio": 11.607629845258158,
+   "zip_s": 7969.721196150989,
+   "slurm_job": "2679592",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 22.56535552,
+   "unzip_s": 7952.836199652986,
+   "roundtrip": true
+  }
+ },
+ "load_s_jobs": {
+  "2679592": 41.94367486296687,
+  "2679593": 52.94451012299396
+ },
+ "load_s": 47.44409249298042,
+ "slurm_job": [
+  "2679592"
+ ],
+ "ratio_gm": 11.607629845258158,
+ "ratio_pooled": 11.607629845258158,
+ "n_files": 1,
+ "n_files_set": 6,
+ "n_exact": 1,
+ "ratio_from": "subset: 1 of 6 files (entire-9eb064acd0634165.jsonl); the other files were not run",
+ "ratio_gm_exact": 11.607629845258158,
+ "zip_s_per_MB": 8091.752921967177,
+ "unzip_s_per_MB": 8074.609383769615,
+ "zip_s_per_GB": 8091800.366059669,
+ "unzip_s_per_GB": 8074656.827862107,
+ "roundtrip": true,
+ "tok_per_s_zip": 40.22675224257948,
+ "tok_per_s_unzip": 40.312159329270344,
+ "times_from": "subset: 1 of 6 files zipped and unzipped exactly (entire-9eb064acd0634165.jsonl); per-MB / per-GB times extrapolated from them",
+ "done": false
+}

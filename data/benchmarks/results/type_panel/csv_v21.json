@@ -1,0 +1,103 @@
+{
+ "type": "csv",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2682566",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 09:38:20 UTC",
+ "arms": [
+  "ilogs-gpu-v21-cand-s30000",
+  "ilogs-gpu-v20.2"
+ ],
+ "load_s": {
+  "ilogs-gpu-v21-cand-s30000": 1.80232572555542,
+  "ilogs-gpu-v20.2": 1.7764062881469727
+ },
+ "files": {
+  "csv/ghcn_2026_6m.csv": {
+   "bytes": 6291428,
+   "sha256": "f0f2f512c4c3a018e86e7f5c03ddc629feb0f7c586fbe167ae3793fbfb821f8b",
+   "source": "ghcn_2026",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 265924,
+     "zip_s": 6.352462530136108,
+     "unzip_s": 23.41930842399597,
+     "exact": true,
+     "archive_sha": "3e11bae1b151a5c9"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 269677,
+     "zip_s": 6.039531707763672,
+     "unzip_s": 21.84797167778015,
+     "exact": true,
+     "archive_sha": "4cd0d9889373929b"
+    }
+   }
+  },
+  "csv/pageviews_4m.txt": {
+   "bytes": 4194298,
+   "sha256": "929104ab594a8e17b9fced0ac6408e8b71f3e76d5dae11bdaf876a891251412d",
+   "source": "pageviews",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 543481,
+     "zip_s": 4.432088851928711,
+     "unzip_s": 14.460551738739014,
+     "exact": true,
+     "archive_sha": "4d4515082f0c5c75"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 546461,
+     "zip_s": 4.384633541107178,
+     "unzip_s": 14.34735369682312,
+     "exact": true,
+     "archive_sha": "ed3d6578d6cf0e2b"
+    }
+   }
+  },
+  "csv/tatoeba_deu_2m.tsv": {
+   "bytes": 2097099,
+   "sha256": "e6700a4ef5750f577b049e569e7449d0c40d3014c72e059d1fdd3f40f631b3aa",
+   "source": "tatoeba",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 295316,
+     "zip_s": 1.972064733505249,
+     "unzip_s": 10.375121355056763,
+     "exact": true,
+     "archive_sha": "dcfecfe824f88ea9"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 296372,
+     "zip_s": 1.9785475730895996,
+     "unzip_s": 10.183788537979126,
+     "exact": true,
+     "archive_sha": "1b3307c33636662e"
+    }
+   }
+  },
+  "csv/usgs_all_month.csv": {
+   "bytes": 2112181,
+   "sha256": "027767d3f1f3beca503d5da9f2c5ac05ad0668f087d759ccb76653c941f9418c",
+   "source": "usgs_quakes",
+   "arms": {
+    "ilogs-gpu-v21-cand-s30000": {
+     "archive_bytes": 388148,
+     "zip_s": 2.592066764831543,
+     "unzip_s": 9.678180456161499,
+     "exact": true,
+     "archive_sha": "ec58ddf981d06d10"
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 389496,
+     "zip_s": 2.570916175842285,
+     "unzip_s": 9.648611307144165,
+     "exact": true,
+     "archive_sha": "04f9015a6fe423be"
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 09:40:47 UTC"
+}

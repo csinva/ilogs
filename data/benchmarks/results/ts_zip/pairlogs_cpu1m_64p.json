@@ -1,0 +1,628 @@
+{
+ "method": "ts_zip 2024-03-02 (RWKV 169M v4, 8-bit weights, bf16), CPU path",
+ "code": "bellard.org/ts_zip (ts_zip-2024-03-02.tar.gz)",
+ "licence": "binary (ts_zip / LibNC), freely downloadable; readme: MIT-style permission notice",
+ "config": "ts_zip -T 16 c / d on the CPU (defaults otherwise)",
+ "commit": "1682f73",
+ "set": "pairlogs",
+ "workers": 60,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 1 thread(s) per process, 64 cores in the job",
+ "host": "voyage-gpu-42",
+ "slurm_job": [
+  "2680352"
+ ],
+ "timing": "wall clock of each zip / unzip process (process start and model / dictionary load included); load_s: the same on a one-line input",
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "size": 186058,
+   "ratio": 5.360962710552624,
+   "zip_s": 4198.4351161456025,
+   "unzip_s": 3779.9379972706083,
+   "roundtrip": true,
+   "sha": "7486150face01b53",
+   "zip_rss_MB": 529.18359375,
+   "unzip_rss_MB": 510.3671875,
+   "zip_cpu_s": 3940.162374,
+   "unzip_cpu_s": 4182.800663,
+   "slurm_job": "2680352",
+   "same_archive": true,
+   "copies": [
+    {
+     "zip_s": 3940.6805295529775,
+     "unzip_s": 4182.772033343033,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 3940.162374
+    },
+    {
+     "zip_s": 4059.73532715498,
+     "unzip_s": 3454.716351382027,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.1875,
+     "zip_cpu_s": 4059.03375
+    },
+    {
+     "zip_s": 3994.033228080021,
+     "unzip_s": 3825.144043344015,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.1484375,
+     "zip_cpu_s": 3993.532502
+    },
+    {
+     "zip_s": 4232.758589801029,
+     "unzip_s": 3326.8798583809985,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4232.396957
+    },
+    {
+     "zip_s": 4287.345653466007,
+     "unzip_s": 3886.9243178039906,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4286.724955
+    },
+    {
+     "zip_s": 4333.050573243992,
+     "unzip_s": 3870.041716266016,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.03125,
+     "zip_cpu_s": 4333.124158
+    },
+    {
+     "zip_s": 4397.973451706988,
+     "unzip_s": 3877.058575199975,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4398.040037
+    },
+    {
+     "zip_s": 4321.351465957996,
+     "unzip_s": 3828.0975396220456,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.08984375,
+     "zip_cpu_s": 4321.079557
+    },
+    {
+     "zip_s": 4457.2754313630285,
+     "unzip_s": 3854.8058603919926,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.1796875,
+     "zip_cpu_s": 4457.349631
+    },
+    {
+     "zip_s": 3960.146911129006,
+     "unzip_s": 3692.9396769719897,
+     "roundtrip": true,
+     "sha": "7486150face01b53",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 3959.7497670000002
+    }
+   ]
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "size": 190624,
+   "ratio": 5.2213309971462145,
+   "zip_s": 4405.407445756218,
+   "unzip_s": 3778.4546132505116,
+   "roundtrip": true,
+   "sha": "26e71eec86cce85e",
+   "zip_rss_MB": 529.125,
+   "unzip_rss_MB": 510.27734375,
+   "zip_cpu_s": 4565.2454960000005,
+   "unzip_cpu_s": 3893.50597,
+   "slurm_job": "2680352",
+   "same_archive": true,
+   "copies": [
+    {
+     "zip_s": 4565.167541283008,
+     "unzip_s": 3893.4456670720247,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.125,
+     "zip_cpu_s": 4565.2454960000005
+    },
+    {
+     "zip_s": 4490.852894275042,
+     "unzip_s": 3637.665617667022,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 528.97265625,
+     "zip_cpu_s": 4490.611479
+    },
+    {
+     "zip_s": 4674.8627117560245,
+     "unzip_s": 3788.0733068840345,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.15234375,
+     "zip_cpu_s": 4674.90016
+    },
+    {
+     "zip_s": 4686.776095788053,
+     "unzip_s": 3709.9272410010453,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.12109375,
+     "zip_cpu_s": 4686.74767
+    },
+    {
+     "zip_s": 4461.448919554008,
+     "unzip_s": 4029.3228021620307,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4461.517729
+    },
+    {
+     "zip_s": 4602.159712580033,
+     "unzip_s": 3525.4518685509684,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.09375,
+     "zip_cpu_s": 4602.2106140000005
+    },
+    {
+     "zip_s": 4208.2439841600135,
+     "unzip_s": 3894.0220762690296,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.1875,
+     "zip_cpu_s": 4207.937712
+    },
+    {
+     "zip_s": 4031.7412637629895,
+     "unzip_s": 3894.8149130269885,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.03125,
+     "zip_cpu_s": 4031.199346
+    },
+    {
+     "zip_s": 3792.806579156022,
+     "unzip_s": 3487.822640798986,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.12109375,
+     "zip_cpu_s": 3792.496212
+    },
+    {
+     "zip_s": 4540.014755246986,
+     "unzip_s": 3923.999999072985,
+     "roundtrip": true,
+     "sha": "26e71eec86cce85e",
+     "zip_rss_MB": 529.03125,
+     "zip_cpu_s": 4540.073257
+    }
+   ]
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "size": 161466,
+   "ratio": 6.152168258333024,
+   "zip_s": 4180.943705528596,
+   "unzip_s": 3845.4245954211974,
+   "roundtrip": true,
+   "sha": "e27b676c567fc789",
+   "zip_rss_MB": 529.18359375,
+   "unzip_rss_MB": 510.2734375,
+   "zip_cpu_s": 4039.8911700000003,
+   "unzip_cpu_s": 3691.541677,
+   "slurm_job": "2680352",
+   "same_archive": true,
+   "copies": [
+    {
+     "zip_s": 4039.819345984957,
+     "unzip_s": 3691.855519471981,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4039.8911700000003
+    },
+    {
+     "zip_s": 4384.809293382976,
+     "unzip_s": 3928.79933596903,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4384.886788
+    },
+    {
+     "zip_s": 4416.462179202994,
+     "unzip_s": 3904.2550594320055,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4416.319414
+    },
+    {
+     "zip_s": 4150.916370922991,
+     "unzip_s": 3720.0698457749677,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4150.941538
+    },
+    {
+     "zip_s": 3495.6063568450045,
+     "unzip_s": 4203.335367057007,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 3495.550025
+    },
+    {
+     "zip_s": 4606.106190368999,
+     "unzip_s": 3396.9273100479622,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.12109375,
+     "zip_cpu_s": 4606.165382
+    },
+    {
+     "zip_s": 4114.497219420038,
+     "unzip_s": 3861.2482760419953,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.125,
+     "zip_cpu_s": 4114.165838
+    },
+    {
+     "zip_s": 4274.949971246009,
+     "unzip_s": 3870.8599798349896,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.1875,
+     "zip_cpu_s": 4275.018562
+    },
+    {
+     "zip_s": 4419.183390105027,
+     "unzip_s": 3874.2673940310488,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4419.260466
+    },
+    {
+     "zip_s": 3907.086737806967,
+     "unzip_s": 4002.627866550989,
+     "roundtrip": true,
+     "sha": "e27b676c567fc789",
+     "zip_rss_MB": 528.98046875,
+     "zip_cpu_s": 3906.8247650000003
+    }
+   ]
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "size": 160642,
+   "ratio": 6.131142540556019,
+   "zip_s": 3600.4652791108065,
+   "unzip_s": 3311.6919073062136,
+   "roundtrip": true,
+   "sha": "44a44b1a31b875a4",
+   "zip_rss_MB": 528.27734375,
+   "unzip_rss_MB": 510.3046875,
+   "zip_cpu_s": 3489.0875960000003,
+   "unzip_cpu_s": 3357.292133,
+   "slurm_job": "2680352",
+   "same_archive": true,
+   "copies": [
+    {
+     "zip_s": 3489.2003198040184,
+     "unzip_s": 3357.5235583560425,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.27734375,
+     "zip_cpu_s": 3489.0875960000003
+    },
+    {
+     "zip_s": 3766.4300551250344,
+     "unzip_s": 3596.844443396025,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.27734375,
+     "zip_cpu_s": 3766.48917
+    },
+    {
+     "zip_s": 3280.9388569379807,
+     "unzip_s": 2945.690291632025,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.41015625,
+     "zip_cpu_s": 3280.339379
+    },
+    {
+     "zip_s": 3738.755450863042,
+     "unzip_s": 3087.1650131580536,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.37109375,
+     "zip_cpu_s": 3738.783672
+    },
+    {
+     "zip_s": 3736.0799799399683,
+     "unzip_s": 3480.4332717299694,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.28125,
+     "zip_cpu_s": 3736.142336
+    },
+    {
+     "zip_s": 3750.5885654310114,
+     "unzip_s": 3399.8167369349976,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.40625,
+     "zip_cpu_s": 3750.654173
+    },
+    {
+     "zip_s": 3578.763259753003,
+     "unzip_s": 3407.4518187579815,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.43359375,
+     "zip_cpu_s": 3578.784709
+    },
+    {
+     "zip_s": 3690.6395780959865,
+     "unzip_s": 3423.377958778001,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.43359375,
+     "zip_cpu_s": 3690.704561
+    },
+    {
+     "zip_s": 3679.545072710025,
+     "unzip_s": 3013.3242923910148,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.42578125,
+     "zip_cpu_s": 3679.264938
+    },
+    {
+     "zip_s": 3293.7116524479934,
+     "unzip_s": 3405.2916879280237,
+     "roundtrip": true,
+     "sha": "44a44b1a31b875a4",
+     "zip_rss_MB": 528.25390625,
+     "zip_cpu_s": 3293.4242900000004
+    }
+   ]
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "size": 151728,
+   "ratio": 6.551565960139197,
+   "zip_s": 4123.575437115598,
+   "unzip_s": 3664.049174481997,
+   "roundtrip": true,
+   "sha": "f10edf8032c4f84e",
+   "zip_rss_MB": 529.02734375,
+   "unzip_rss_MB": 510.27734375,
+   "zip_cpu_s": 4144.124547,
+   "unzip_cpu_s": 3528.5441939999996,
+   "slurm_job": "2680352",
+   "same_archive": true,
+   "copies": [
+    {
+     "zip_s": 4144.276806114009,
+     "unzip_s": 3528.4997175249737,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4144.124547
+    },
+    {
+     "zip_s": 4277.416030022025,
+     "unzip_s": 3883.754137262993,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.00390625,
+     "zip_cpu_s": 4277.401605
+    },
+    {
+     "zip_s": 4305.827377028996,
+     "unzip_s": 3447.099819052033,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.0,
+     "zip_cpu_s": 4305.8634010000005
+    },
+    {
+     "zip_s": 4091.9214828799595,
+     "unzip_s": 3675.8628345369943,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.00390625,
+     "zip_cpu_s": 4091.988848
+    },
+    {
+     "zip_s": 4218.4821482879925,
+     "unzip_s": 3409.4643104249844,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.03125,
+     "zip_cpu_s": 4218.240671
+    },
+    {
+     "zip_s": 4204.663058041013,
+     "unzip_s": 3788.7137878600042,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.03125,
+     "zip_cpu_s": 4204.702709
+    },
+    {
+     "zip_s": 4135.492964542005,
+     "unzip_s": 3673.2312346629915,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4135.563392
+    },
+    {
+     "zip_s": 4257.623197709967,
+     "unzip_s": 3785.308852738992,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4257.6941449999995
+    },
+    {
+     "zip_s": 3912.8443338510115,
+     "unzip_s": 3403.7317114549805,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.10546875,
+     "zip_cpu_s": 3912.6836630000003
+    },
+    {
+     "zip_s": 3687.206972679007,
+     "unzip_s": 4044.8253393010236,
+     "roundtrip": true,
+     "sha": "f10edf8032c4f84e",
+     "zip_rss_MB": 529.0390625,
+     "zip_cpu_s": 3686.81734
+    }
+   ]
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "size": 197181,
+   "ratio": 5.050892327354055,
+   "zip_s": 4362.6452507506065,
+   "unzip_s": 3920.005445418402,
+   "roundtrip": true,
+   "sha": "b982cec31a4201b9",
+   "zip_rss_MB": 529.17578125,
+   "unzip_rss_MB": 510.27734375,
+   "zip_cpu_s": 4501.729614,
+   "unzip_cpu_s": 3846.407828,
+   "slurm_job": "2680352",
+   "same_archive": true,
+   "copies": [
+    {
+     "zip_s": 4502.412937738001,
+     "unzip_s": 3846.9670396969886,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.17578125,
+     "zip_cpu_s": 4501.729614
+    },
+    {
+     "zip_s": 3969.087236015999,
+     "unzip_s": 3808.214100125013,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.01953125,
+     "zip_cpu_s": 3969.04384
+    },
+    {
+     "zip_s": 4439.133228836989,
+     "unzip_s": 3951.7866130560287,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.171875,
+     "zip_cpu_s": 4439.001371
+    },
+    {
+     "zip_s": 4525.6580028040335,
+     "unzip_s": 3837.3710509699886,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4525.740658000001
+    },
+    {
+     "zip_s": 4523.847306347976,
+     "unzip_s": 3875.040712588001,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.1640625,
+     "zip_cpu_s": 4523.478363
+    },
+    {
+     "zip_s": 4554.417002812959,
+     "unzip_s": 3930.7818670989946,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.125,
+     "zip_cpu_s": 4554.492693
+    },
+    {
+     "zip_s": 4096.852759966045,
+     "unzip_s": 4120.801586469985,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.02734375,
+     "zip_cpu_s": 4096.883216
+    },
+    {
+     "zip_s": 4544.796685851994,
+     "unzip_s": 3631.6078460430144,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.1875,
+     "zip_cpu_s": 4544.866690000001
+    },
+    {
+     "zip_s": 3824.10403941205,
+     "unzip_s": 4368.607794143027,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.16015625,
+     "zip_cpu_s": 3824.083498
+    },
+    {
+     "zip_s": 4646.14330772002,
+     "unzip_s": 3828.8758439929807,
+     "roundtrip": true,
+     "sha": "b982cec31a4201b9",
+     "zip_rss_MB": 529.18359375,
+     "zip_cpu_s": 4646.176721
+    }
+   ]
+  }
+ },
+ "tweak": "full Table 1 inputs (1 MB / 384 KiB, not 100 KB slices), 1 thread per process, inputs x copies processes at once on 64 cores",
+ "note": "CPU layout probe (il01_tszcpu_probe.sh): wall time per process hardly changes with -T (4 to 16 threads), so many single-thread processes give the most throughput on 64 cores (64 x 1: 11.6 KB/s zip vs 1.6 KB/s for 4 x 16). Each input runs K times at once (enwik8 8 x 8 = 64, pairlogs 6 x 10 = 60, loghub 14 x 4 = 56 processes; archives identical, ratio from copy 0, times averaged), per GB = load + per-byte x 1e9 / processes. ts_zip picks batch size from the input length (batch 32 at 100 KB, 128 at 400 KB), context 1024 tokens. GPU path still stores raw (status_gpu_probe2.json).",
+ "copies": 10,
+ "load_jobs": {
+  "2680352": {
+   "zip_s": 2.2191443599876948,
+   "unzip_s": 2.7400922650122084,
+   "bytes": 265,
+   "roundtrip": true
+  }
+ },
+ "load_zip_s": 2.2191443599876948,
+ "load_unzip_s": 2.7400922650122084,
+ "load_s": 2.2191443599876948,
+ "n_files": 6,
+ "bytes": 5961042,
+ "size": 1047699,
+ "ratio_gm": 5.717653194964823,
+ "ratio_pooled": 5.6896513216105005,
+ "zip_s_per_MB": 4170.102704904193,
+ "unzip_s_per_MB": 3738.125512210593,
+ "zip_s_per_GB": 69503.93089276321,
+ "unzip_s_per_GB": 62304.83196244157,
+ "zip_s_per_GB_1stream": 4170104.9240485537,
+ "unzip_s_per_GB_1stream": 3738128.252302858,
+ "per_GB_formula": "load + (sum of times - inputs x load) / bytes x 1e9 / workers (60)",
+ "roundtrip": true,
+ "done": true,
+ "cpu_s": 47171.03596755636
+}

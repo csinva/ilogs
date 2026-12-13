@@ -15,7 +15,8 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
   Numbering is automatic: figures and tables are numbered in order of appearance (Fig. A1, A2, ... and Table A1, ... inside
   ::: details blocks); captions and links like [Fig. 2](#fig-2) get the right number on every build.
 Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (the coding diagram, Fig. A1), ablation (unzip ablations, unused). ablate (Fig. 3, ablations).
-Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
+Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, best_lm_ratio, best_lm_h, fast_lm_ratio,
+  fast_lm_h, fast_lm_name, finezip[chunk], gptzipb[model], round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
   zstd_space_pct, segment_k, n_steps; base[kind] = (ratio, zip h, unzip h, agent-log ratio) for cmix, nncp, ts_zip, trace, nacrith, statesmix, lstmcompress.
   Fig. 2 caption paragraphs starting "{view k1 k2}" show only while one of those views is selected.
@@ -37,10 +38,10 @@ When a phrase repeats, the engine predicts what follows and our integer GPU kern
 Higher points mean smaller archives. Farther left means faster on the log time scale.
 Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and
 8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment
-length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and
-2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, cmix, Nacrith, tufazip v2, NNCP, ts_zip, TRACE, StateSMix and lstm-compress are single settings.
+length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base), once with its one-token loop and once with its batched mode
+(dashed); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, cmix, Nacrith, tufazip v2, NNCP, ts_zip, TRACE, StateSMix and lstm-compress are single settings.
 Times are estimates for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the classical compressors;
-cmix, StateSMix and lstm-compress ran on 8 CPU cores and ts_zip on 64.
+cmix, ts_zip, StateSMix and lstm-compress ran on CPUs, as 8 to 64 single-thread processes at once.
 :::
 
 ## 1. Introduction {#sec-1}
@@ -60,8 +61,8 @@ we can install a pretrained model once and share it across archives. Our ratios 
 Paths, commands, and error messages repeat. A language model can predict them well enough to store them in very
 few bits. Reading them back is harder. Our decoder uses repeated phrases to recover several tokens per GPU pass.
 On our benchmark, ilogs reaches {{ratio:.1f}}× compression in an estimated {{round_trip_min:.0f}} minutes per GB for zip + unzip.
-Among the language model baselines in [Fig. 1](#fig-1), the best ratio is {{best_neural_ratio:.1f}}× and the fastest
-round trip takes about {{fastest_neural_days:.0f}} days.
+Among the language model baselines in [Fig. 1](#fig-1), the best ratio is {{best_lm_ratio:.1f}}×, at about
+{{best_lm_h/24:.0f}} days per GB for zip + unzip, and the fastest round trip takes about {{fast_lm_h:.0f}} hours, at {{fast_lm_ratio:.1f}}× ({{fast_lm_name}}).
 
 ## 2. Results {#sec-2}
 
@@ -86,13 +87,13 @@ line, point or label highlights that compressor.
 **Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views.
 
 {view total} Zip + unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU
-cores for the classical compressors (cmix, StateSMix and lstm-compress: 8 cores; ts_zip: 64). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+cores for the classical compressors (cmix, ts_zip, StateSMix and lstm-compress: 8 to 64 single-thread processes). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view zip} Zip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores for
-the classical compressors (cmix, StateSMix and lstm-compress: 8 cores; ts_zip: 64). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+the classical compressors (cmix, ts_zip, StateSMix and lstm-compress: 8 to 64 single-thread processes). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view unzip} Unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores
-for the classical compressors (cmix, StateSMix and lstm-compress: 8 cores; ts_zip: 64). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+for the classical compressors (cmix, ts_zip, StateSMix and lstm-compress: 8 to 64 single-thread processes). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads and writes the same
 archives as on the H100; ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU; tufazip cannot run there, and FineZip,
@@ -110,13 +111,15 @@ sessions.
 from 14 systems. 13 of them are absent from our training data; OpenSSH shares 1.9% of its 32-token windows
 with an sshd log source in training. We use 384 KB from each system for the ratio and 64 MB in all for the time. ilogs-v0.5,
 gptzip, FineZip, Nacrith and tufazip v2 were not run on it; ratios are pooled over the 14 systems. The log compressors (brown) are their
-published code, timed on one CPU stream and divided over 8 logical CPUs as for the classical compressors; only LogLite
-restored every file exactly. Logzip is left out because its code has no decompressor.
+published code, timed on one CPU stream and divided over 8 logical CPUs as for the classical compressors; LogReducer,
+LogShrink (after lossless fixes to bugs in their code) and LogLite restore every file exactly; Denum does not. Logzip is
+left out because its code has no decompressor.
 
 Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for
 ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks
 further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the
-model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments
+model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base), with its one-token loop and its batched mode (dashed); for FineZip, the
+chunk length (128, 512 and 2,048 tokens). Longer segments
 give the model more context and cost time. Classical compressors, cmix, Nacrith, tufazip v2, NNCP, ts_zip, TRACE, StateSMix, lstm-compress and the
 log compressors are single settings.
 :::
@@ -158,14 +161,16 @@ Every ilogs {{version}} archive restored its input byte for byte.
 
 **Times per GB.** We estimate times per billion bytes from smaller runs and include one model load. For ilogs we put all
 inputs of up to a GB in one archive and calibrate the estimates against full-GB Wikipedia runs. When an 8K run has too few
-segments to fill the GPU, we take its steady decoding rate from the 4K run. The original gptzip loop runs one model pass
-per token without batching. For FineZip we reimplemented the published method on Qwen3-0.6B-Base, since its code has no licence, with the
-paper's 512-token chunks; its optional fine-tuning on the input is left out, because the adapter it trains would have
-to be stored in each archive. For Nacrith we ran its published code with its default settings on one H100, and likewise for NNCP (v3.3, its enwik8
-settings) and TRACE. TRACE's decoder turns newlines into spaces, so we fixed that one step to restore files exactly; NNCP's
-word preprocessor never finished on two inputs, which we coded without it. ts_zip's GPU build stored our files
-uncompressed on the H100, so we ran its CPU build (64 cores) on exact 100 KB slices. cmix v21, StateSMix and lstm-compress ran on the 1 MB files
-as 8 single-thread processes; StateSMix must run on one thread, since with more its archives differ between runs. For tufazip v2 we used its published implementation with online training.
+segments to fill the GPU, we take its steady decoding rate from the 4K run. Every baseline uses the best settings its authors give that we could find for 1 MB inputs, and every
+compressor in [Fig. 1](#fig-1) restored its inputs exactly. The original gptzip loop runs one model pass per token without batching; we also time its
+batched mode, which codes many inputs in one pass. For FineZip we reimplemented the published method on
+Qwen3-0.6B-Base, since its code has no licence, and train one adapter per GB of input, shared by every chunk, as its
+paper does for its online memorization step. For Nacrith (4 processes on one H100), NNCP (v3.3, its LSTM settings) and
+TRACE (batch 128 as in its paper, several processes on one H100) we ran the published code. TRACE's decoder turns
+newlines into spaces, so we fixed that one step to restore files exactly. ts_zip's GPU build stored our files
+uncompressed on the H100, so we ran its CPU build as 64 single-thread processes. cmix v21 ran as 24 single-thread
+processes, and StateSMix and lstm-compress as 8; StateSMix must run on one thread per process, since with more its
+archives differ between runs. For tufazip v2 we used its published implementation with online training.
 
 **10 MB.** For ilogs we interpolate between small-archive runs and runs of about 64 MB, counting the model load once.
 :::
@@ -326,8 +331,8 @@ Integer arithmetic keeps the boundaries fixed.
 
 ## 4. Conclusion {#sec-4}
 
-Language models compress agent logs far better than classical tools, but until now a round trip through one took days
-per GB. By co-designing the model and the engine (a small fixed model, copies for long repeats, drafts for short ones
+Language models compress agent logs far better than classical tools, but until now a round trip through one took hours to
+days per GB. By co-designing the model and the engine (a small fixed model, copies for long repeats, drafts for short ones
 and our own integer GPU kernels), ilogs {{version}} zips a GB in about {{zip_time}} and unzips it in about
 {{unzip_time}} on one H100, at a {{ratio:.1f}}× compression ratio. Because the arithmetic is exact, an archive
 written on a GPU server can be read back on a laptop. Each archive also carries a small checksum, the length and a CRC32
@@ -364,17 +369,18 @@ Wikipedia data we also test on.
 [NNCP](https://bellard.org/nncp/) mix or train models as they read and reach some of the best enwik9 results, at days
 per GB. [ts_zip](https://bellard.org/ts_zip/) runs a small RWKV model on a GPU and, like ilogs, keeps its arithmetic
 exact so that a file decodes on another machine. In our runs cmix reaches {{base['cmix'][0]:.1f}}× ({{base['cmix'][3]:.1f}}× on the agent logs) at
-about {{base['cmix'][1]:.0f}} h to zip and {{base['cmix'][2]:.0f}} h to unzip per GB on 8 CPU cores, the highest ratio of any baseline; NNCP reaches
-{{base['nncp'][0]:.1f}}× at about {{base['nncp'][1]/24:.0f}} days per GB each way, since its settings are tuned for 100 MB inputs; ts_zip reaches
-{{base['ts_zip'][0]:.1f}}× at about {{base['ts_zip'][1]/24:.0f}} days on the CPU; TRACE {{base['trace'][0]:.1f}}× at {{base['trace'][1]:.1f}} h to zip and {{base['trace'][2]:.0f}} h to unzip; and two CPU compressors that train as they
+about {{base['cmix'][1]:.0f}} h to zip and {{base['cmix'][2]:.0f}} h to unzip per GB with 24 processes on the CPU, the highest ratio of any baseline;
+NNCP with its LSTM settings reaches {{base['nncp'][0]:.1f}}× at about {{base['nncp'][1]:.0f}} h per GB each way; ts_zip reaches
+{{base['ts_zip'][0]:.1f}}× at about {{base['ts_zip'][1]:.0f}} h on the CPU; TRACE {{base['trace'][0]:.1f}}× at {{base['trace'][1]:.1f}} h to zip and {{base['trace'][2]:.0f}} h to unzip; and two CPU compressors that train as they
 read, [StateSMix (Tacconelli, 2026)](https://arxiv.org/abs/2605.02904) and lstm-compress, {{base['statesmix'][0]:.1f}}× and {{base['lstmcompress'][0]:.1f}}× at about
 {{base['statesmix'][1]+base['statesmix'][2]:.0f}} h and {{base['lstmcompress'][1]+base['lstmcompress'][2]:.0f}} h per GB for zip + unzip. [LLMZip](https://arxiv.org/abs/2306.04050),
 [FineZip](https://arxiv.org/abs/2409.17141), [AlphaZip](https://arxiv.org/abs/2409.15046) and
 [LMCompress](https://arxiv.org/abs/2407.07723) apply pretrained LLMs, with fine-tuning in FineZip and LMCompress, and
-reach high ratios. In our runs FineZip on Qwen3-0.6B-Base reaches 5.7× at about 12 h per GB each way, below gptzip with
-the same model (9.3×): coding token ranks with bzip2 keeps much less than arithmetic coding does.
+reach high ratios. In our runs FineZip on Qwen3-0.6B-Base, with one adapter trained per GB as in its paper, reaches
+{{finezip[512][0]:.1f}}× at about {{finezip[512][1]:.0f}} h per GB each way ({{finezip[2048][0]:.1f}}× with 2,048-token chunks, at {{finezip[2048][1]:.0f}} h), below gptzip with
+the same model ({{gptzipb['Qwen3-0.6B-Base'][0]:.1f}}×): coding token ranks with bzip2 keeps much less than arithmetic coding does.
 [Nacrith (Tacconelli, 2026)](https://arxiv.org/abs/2602.19626) mixes SmolLM2-135M with online n-gram predictors and
-reaches 8.9× in our runs, at about a week per GB each way on one H100. Speed is what holds
+reaches {{base['nacrith'][0]:.1f}}× in our runs, at about {{base['nacrith'][1]/24:.0f}} days per GB each way with 4 processes on one H100. Speed is what holds
 these methods back, as FineZip reports 9.5 days to compress 10 MB with LLMZip and about
 4 h with its own method. Two 2026 studies target speed directly: [Adams et al.](https://arxiv.org/abs/2610.17586)
 compare inference engines and reach 181 KB/s on one A100, about 1.5 h per GB, and
@@ -385,9 +391,9 @@ directions to minutes per GB. [Adler & Tang](https://arxiv.org/abs/2601.10678) a
 probabilities seen at zip and at unzip; we remove the differences instead, with integer kernels that give the same
 result on every machine. [Mao et al. (2025)](https://arxiv.org/abs/2505.06297) find that text written by LLMs
 compresses especially well with an LLM (over 20×, against about 3× for gzip), in line with what we see on agent logs.
-Our two language model baselines are [gptzip](https://github.com/jxmorris12/gptzip), a minimal LLM coding loop, and
-[tufazip](https://github.com/Tufalabs/tufazip), a transformer trained online and tuned to enwik9, which takes about a
-week per GB on two B200 GPUs. [Heurtel-Depeiges et al. (2024)](https://arxiv.org/abs/2410.05078) carry the idea to
+Among our baselines, [gptzip](https://github.com/jxmorris12/gptzip) is a minimal LLM coding loop, and
+[tufazip](https://github.com/Tufalabs/tufazip) a transformer trained online and tuned to enwik9, which its authors report
+takes about a week per GB on two B200 GPUs. [Heurtel-Depeiges et al. (2024)](https://arxiv.org/abs/2410.05078) carry the idea to
 images and audio.
 
 **Classical compressors.** [PPM](https://doi.org/10.1109/TCOM.1984.1096090) predicts each symbol from the longest
@@ -403,9 +409,11 @@ of MB per second, which is why it remains the default for logs.
 [LogLite](https://arxiv.org/abs/2507.10337) split log lines into templates and variables, store timestamps and numbers
 apart (for example as deltas), and pass the pieces to classical coders. Our side streams for timestamps, hex values
 and IDs follow the same idea, but find the structure automatically rather than with rules for each log format, and the
-remaining text goes to a learned model. We ran all five with their published code on Loghub: they reach ratios of 14×
-to 27× (ilogs 28×, paq8px 46×, xz 21×), but only LogLite restored every file exactly, and on agent sessions, which are
-not built from fixed templates, LogReducer and LogLite fall below xz. We found no LLM-based compressor built for logs.
+remaining text goes to a learned model. We ran all five with their published code and their papers' best settings, fixing bugs in LogReducer's and
+LogShrink's own code that lost bytes. On Loghub they reach ratios of 15× to 27× (ilogs 28×, paq8px 47×, xz 21×);
+LogReducer, LogShrink and LogLite restore every file exactly, Denum does not, and Logzip has no decompressor. On agent
+sessions, which are not built from fixed templates, LogReducer (3.0×), LogShrink (3.1×) and LogLite (6.1×) all fall
+below xz (6.3×). We found no LLM-based compressor built for logs.
 
 **Inference techniques we build on.** [Speculative decoding](https://arxiv.org/abs/2211.17192) lets a cheap draft
 propose tokens that the model checks in one step ([Chen et al., 2023](https://arxiv.org/abs/2302.01318)); unzip uses it

@@ -93,6 +93,10 @@ def main():
                 commit=LB.git_head(LB.ROOT), model="Qwen3.5-35B-A3B-Base Q8_0 GGUF (mradermacher), the README's best model",
                 config=f"llama-cpp-python detokenize buffer fix (see detokenize()); n_ctx {a.ctx}, window overlap {a.overlap:g}% ({ov} tokens), n_gpu_layers -1, llama-cpp-python {llama_cpp.__version__}"
                        + (f"; each file's first {a.prefix_bytes:,} bytes only (cut at a newline)" if a.prefix_bytes else ""),
+                prefix_bytes=a.prefix_bytes or None, files_per_part=len(names),
+                subset=(f"each file's first {a.prefix_bytes:,} bytes (cut at a newline)" if a.prefix_bytes else "whole files")
+                       + (f", {len(names)} of {len(files)} files ({', '.join(names)})" if a.names else ", all files of the set"),
+                extrapolation="per GB = load_s + (seconds / bytes coded) x 1e9 over the exact records",
                 hardware=gpu)
     if not a.max_bytes:
         LB.merge(METHOD, a.part, meta, a.tag)

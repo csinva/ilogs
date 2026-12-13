@@ -1227,6 +1227,22 @@ VERSIONS["ilogs-gpu-v20.1"] = dict(VERSIONS["ilogs-gpu-v20"], archive=dict(VERSI
 # on one H100 (job 2680414, warm replicate, Fig. 2a weights): 16K zip 8.21 -> 7.95 min per GB (-3.2%), unzip 12.08 (same), J 21.94 ->
 # 21.62 (-1.5%); 4K J 21.13 -> 20.81. All 11 (set, segment) archives byte-identical to flag-off, every round trip exact.
 VERSIONS["ilogs-gpu-v20.2"] = dict(VERSIONS["ilogs-gpu-v20.1"], coder=dict(VERSIONS["ilogs-gpu-v20.1"]["coder"], zip_stream=True, zip_up32=True))
+# v21 candidates (2026-12-14): ilogs-gpu-v20.2 with ilogs-finetune's v6-13L heal (13 layers; kept original layers
+# 0,1,2,6,10,11,16,19,20,21,22,26,27, i.e. v19's stored layer 7 (orig. 18) dropped, not P13_lr4's stored 5; windows from config /
+# int meta) at steps 22,500 and 30,000 (final). Everything else equal to v20.2.
+for _n, _m, _i in (("s22500", "merged_step22500", "v6_13l_step22500"), ("s30000", "merged", "v6_13l")):
+    VERSIONS[f"ilogs-gpu-v21-cand-{_n}"] = dict(
+        VERSIONS["ilogs-gpu-v20.2"], model=f"/data20/chandan.singh/runs/lp03_ft/v6_13l/{_m}",
+        coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_i}/model.safetensors"))
+# w53: v6-13L 30K with its stored layer 5 (orig. 11) cut from window 117 to 53 (P13_lr4's window set
+# [53,117,53,512,53,53,53,53,53,1024,53,117,53], from the merged config / int meta) and healed 3K steps.
+VERSIONS["ilogs-gpu-v21-cand-w53"] = dict(
+    VERSIONS["ilogs-gpu-v20.2"], model="/data20/chandan.singh/runs/lp03_ft/v6_13l_w53/merged",
+    coder=dict(VERSIONS["ilogs-gpu-v20.2"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v6_13l_w53/model.safetensors"))
+# v20.2-nomix (2026-12-13, type panel agent; research arm, not a release): ilogs-gpu-v20.2 with the n-gram draft mixture off
+# (archive nmix None: no version-7 wrapper), everything else equal, for the mixture on / off check of
+# data/benchmarks/results/fable_overfit_critique.md Sec. 2 (data/benchmarks/type_panel/bench.py).
+VERSIONS["ilogs-gpu-v20.2-nomix"] = dict(VERSIONS["ilogs-gpu-v20.2"], archive=dict(VERSIONS["ilogs-gpu-v20.2"]["archive"], nmix=None))
 
 
 def build(name, model_path=None):

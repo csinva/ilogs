@@ -8,10 +8,10 @@
    "parts": {
     "enwik8": {
      "mac_ratio_container": 8.063853172894543,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 8.553382035210817,
+     "mac_ratio_ideal": 8.656275483168473,
      "mac_ratio_first_group": 8.558278697054844,
-     "mac_zip_forward_h_per_GB": 5.7370450632898455,
+     "mac_zip_forward_h_per_GB": 5.2807202728910125,
      "mac_zip_decodepath_h_per_GB": 16.621940417789997,
      "mac_unzip_h_per_GB": 16.333945880476715,
      "mac_roundtrip_decodepath": true,
@@ -28,10 +28,10 @@
     },
     "pairlogs": {
      "mac_ratio_container": 7.448602381636657,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 7.922576992392466,
+     "mac_ratio_ideal": 8.026304040347444,
      "mac_ratio_first_group": 8.126340884003243,
-     "mac_zip_forward_h_per_GB": 6.816353364216317,
+     "mac_zip_forward_h_per_GB": 6.674271202206061,
      "mac_zip_decodepath_h_per_GB": 20.24255778362983,
      "mac_unzip_h_per_GB": 20.764450893594972,
      "mac_roundtrip_decodepath": true,
@@ -47,7 +47,7 @@
      }
     }
    },
-   "weighted_mac_zip_forward_h_per_GB": 6.5465262889846985,
+   "weighted_mac_zip_forward_h_per_GB": 6.325883469877299,
    "weighted_mac_zip_decodepath_h_per_GB": 19.337403442169872,
    "weighted_mac_unzip_h_per_GB": 19.65682464031541,
    "weighted_h100_zip_h_per_GB": 1.162239304330492,
@@ -58,10 +58,10 @@
    "parts": {
     "enwik8": {
      "mac_ratio_container": 8.625992643489704,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 9.057916120621206,
+     "mac_ratio_ideal": 9.115634053625234,
      "mac_ratio_first_group": 9.203346203346204,
-     "mac_zip_forward_h_per_GB": 5.599581553257433,
+     "mac_zip_forward_h_per_GB": 5.772262074748113,
      "mac_zip_decodepath_h_per_GB": 31.290589270191987,
      "mac_unzip_h_per_GB": 30.880032217233865,
      "mac_roundtrip_decodepath": true,
@@ -78,10 +78,10 @@
     },
     "pairlogs": {
      "mac_ratio_container": 8.679014143155406,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 9.158251817118943,
+     "mac_ratio_ideal": 9.228100653525503,
      "mac_ratio_first_group": 9.770808733684015,
-     "mac_zip_forward_h_per_GB": 6.512037437629309,
+     "mac_zip_forward_h_per_GB": 6.8500355891600995,
      "mac_zip_decodepath_h_per_GB": 38.24538285250249,
      "mac_unzip_h_per_GB": 38.15898297532285,
      "mac_roundtrip_decodepath": true,
@@ -97,7 +97,7 @@
      }
     }
    },
-   "weighted_mac_zip_forward_h_per_GB": 6.28392346653634,
+   "weighted_mac_zip_forward_h_per_GB": 6.580592210557103,
    "weighted_mac_zip_decodepath_h_per_GB": 36.50668445692486,
    "weighted_mac_unzip_h_per_GB": 36.3392452858006,
    "weighted_h100_zip_h_per_GB": 1.155788168946513,
@@ -108,10 +108,10 @@
    "parts": {
     "enwik8": {
      "mac_ratio_container": 9.011230092953078,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 9.412977996871325,
+     "mac_ratio_ideal": 9.444643153112482,
      "mac_ratio_first_group": 9.624307560271514,
-     "mac_zip_forward_h_per_GB": 6.10706492178395,
+     "mac_zip_forward_h_per_GB": 6.024607619001915,
      "mac_zip_decodepath_h_per_GB": 54.14844559397941,
      "mac_unzip_h_per_GB": 54.331643561237954,
      "mac_roundtrip_decodepath": true,
@@ -128,10 +128,10 @@
     },
     "pairlogs": {
      "mac_ratio_container": 9.939708530647636,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 10.454960327204102,
+     "mac_ratio_ideal": 10.50114905439173,
      "mac_ratio_first_group": 11.659573735299347,
-     "mac_zip_forward_h_per_GB": 7.223930420714838,
+     "mac_zip_forward_h_per_GB": 7.136801847997888,
      "mac_zip_decodepath_h_per_GB": 66.63343881599856,
      "mac_unzip_h_per_GB": 67.12747842734433,
      "mac_roundtrip_decodepath": true,
@@ -147,7 +147,7 @@
      }
     }
    },
-   "weighted_mac_zip_forward_h_per_GB": 6.944714045982117,
+   "weighted_mac_zip_forward_h_per_GB": 6.858753290748895,
    "weighted_mac_zip_decodepath_h_per_GB": 63.512190510493774,
    "weighted_mac_unzip_h_per_GB": 63.92851971081774,
    "weighted_h100_zip_h_per_GB": 1.1643638193264074,
@@ -158,10 +158,10 @@
    "parts": {
     "enwik8": {
      "mac_ratio_container": 9.284792578573999,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 9.673313196975434,
+     "mac_ratio_ideal": 9.69091274554845,
      "mac_ratio_first_group": 9.888552647400697,
-     "mac_zip_forward_h_per_GB": 6.646707283562286,
+     "mac_zip_forward_h_per_GB": 6.531675798003853,
      "mac_zip_decodepath_h_per_GB": 96.0645370519838,
      "mac_unzip_h_per_GB": 97.56561536768632,
      "mac_roundtrip_decodepath": true,
@@ -178,10 +178,10 @@
     },
     "pairlogs": {
      "mac_ratio_container": 11.159865206402696,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_v1layout": 11.72920888902881,
+     "mac_ratio_ideal": 11.759485552732786,
      "mac_ratio_first_group": 13.56280677015069,
-     "mac_zip_forward_h_per_GB": 7.813459872114804,
+     "mac_zip_forward_h_per_GB": 7.701889079836811,
      "mac_zip_decodepath_h_per_GB": 122.85114242451485,
      "mac_unzip_h_per_GB": 122.81733884790168,
      "mac_roundtrip_decodepath": true,
@@ -197,7 +197,7 @@
      }
     }
    },
-   "weighted_mac_zip_forward_h_per_GB": 7.5217717249766745,
+   "weighted_mac_zip_forward_h_per_GB": 7.409335759378572,
    "weighted_mac_zip_decodepath_h_per_GB": 116.15449108138209,
    "weighted_mac_unzip_h_per_GB": 116.50440797784785,
    "weighted_h100_zip_h_per_GB": 1.1918736139469608,
@@ -207,11 +207,11 @@
    "segment": 8192,
    "parts": {
     "enwik8": {
-     "mac_ratio_container": null,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_container": 9.480289355789782,
+     "mac_ratio_v1layout": 9.862742486300888,
+     "mac_ratio_ideal": 9.875583050982186,
      "mac_ratio_first_group": 10.094290215011968,
-     "mac_zip_forward_h_per_GB": 6.68816508708766,
+     "mac_zip_forward_h_per_GB": 7.470060357917348,
      "mac_zip_decodepath_h_per_GB": 187.34807072600216,
      "mac_unzip_h_per_GB": 187.46261284260245,
      "mac_roundtrip_decodepath": true,
@@ -227,11 +227,11 @@
      }
     },
     "pairlogs": {
-     "mac_ratio_container": null,
-     "mac_ratio_v1layout": null,
-     "mac_ratio_ideal": null,
+     "mac_ratio_container": 12.308979854795947,
+     "mac_ratio_v1layout": 12.94761260390489,
+     "mac_ratio_ideal": 12.969514490503009,
      "mac_ratio_first_group": 15.184334874365337,
-     "mac_zip_forward_h_per_GB": 8.889320557326887,
+     "mac_zip_forward_h_per_GB": 8.787977045597628,
      "mac_zip_decodepath_h_per_GB": 230.66445209539862,
      "mac_unzip_h_per_GB": 232.7253575449913,
      "mac_roundtrip_decodepath": true,
@@ -247,7 +247,7 @@
      }
     }
    },
-   "weighted_mac_zip_forward_h_per_GB": 8.33903168976708,
+   "weighted_mac_zip_forward_h_per_GB": 8.458497873677558,
    "weighted_mac_zip_decodepath_h_per_GB": 219.8353567530495,
    "weighted_mac_unzip_h_per_GB": 221.4096713693941,
    "weighted_h100_zip_h_per_GB": 1.247492356714986,

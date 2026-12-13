@@ -1,0 +1,92 @@
+{
+ "method": "Nacrith GPU (official code, one GPU)",
+ "paper": "arXiv 2602.19626",
+ "code": "github.com/robtacconelli/Nacrith-GPU@ff29c42",
+ "commit": "0e90b54",
+ "model": "SmolLM2-135M, F32 GGUF in llama.cpp (llama-cpp-python 0.3.38)",
+ "config": "CLI defaults: 4-gram + mixer (lr 0.5) + adaptive head (lr 1e-3) + LLM skip at 1.5 bits, warmup 100, CDF 2^24, ctx 2048 slide 512",
+ "workers": 8,
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "slurm_job": [
+  "2680291"
+ ],
+ "load_s_jobs": {
+  "2680291": 8.732999053958338
+ },
+ "shard": "0/3",
+ "load_s": 8.732999053958338,
+ "ratio_gm": 9.245762553470428,
+ "zip_s_per_MB": 338.06053582037157,
+ "unzip_s_per_MB": 335.1447028636755,
+ "zip_s_per_GB": 338069.2688194255,
+ "unzip_s_per_GB": 335153.43586272944,
+ "roundtrip": true,
+ "tok_per_s_zip": 358.6044843263668,
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "tokens": 383925,
+   "size": 126344,
+   "ratio": 7.894716013423669,
+   "zip_s": 1032.1164418820408,
+   "unzip_s": 1020.3343052669661,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680291",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.4259953,
+   "t1": 1797141304.6264873
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "tokens": 316612,
+   "size": 103150,
+   "ratio": 9.548414929714008,
+   "zip_s": 921.3923139160033,
+   "unzip_s": 902.1996362080099,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680291",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797141304.6314523,
+   "t1": 1797143128.8936026
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "tokens": 393175,
+   "size": 123898,
+   "ratio": 8.033309657944438,
+   "zip_s": 1069.6010692809941,
+   "unzip_s": 1078.0062613179907,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680291",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.2688496,
+   "t1": 1797141399.9616704
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "tokens": 377138,
+   "size": 87104,
+   "ratio": 11.404367193240265,
+   "zip_s": 1004.2519905029912,
+   "unzip_s": 992.0848923909944,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680291",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797139251.4261048,
+   "t1": 1797141248.54169
+  }
+ },
+ "procs": 3,
+ "ratio_pooled": 9.145816520348953,
+ "zip_s_per_GB_1proc_equiv": 1014190.3404601687,
+ "n_files": 6,
+ "n_files_timed": 4,
+ "ratio_from": "data/benchmarks/results/nacrith/pairlogs.json",
+ "tweak": "procs3",
+ "note": "3 Nacrith processes at once on one H100 (8 llama.cpp worker threads each, the CLI maximum), each on its own inputs. The job was preempted after 68 min: times are from the inputs finished by then, all coded while 3 processes ran (4 of 6 inputs); their archives are byte-identical to the single-process run, so ratio_gm and the round trip cover all inputs of pairlogs.json. per GB = load + per-file times / bytes x 1e9 / 3",
+ "done": true
+}

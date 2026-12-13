@@ -1,5 +1,5 @@
 {
- "method": "Hybrid-LLM (zstd scout routing + Llama-3.1-8B-Instruct range coding of 2 KB blocks; author's code, one GPU)",
+ "method": "Hybrid-LLM (zstd scout routing + Llama-3.1-8B-Instruct range coding of 8 KB blocks; author's code, one GPU)",
  "paper": "arXiv 2603.25526",
  "code": "github.com/marcarmstrong1/llm-hybrid-compressor@a372a5b (no licence; research use)",
  "commit": "93353da",
@@ -8,6 +8,32 @@
  "hardware": "NVIDIA H100 80GB HBM3",
  "torch": "2.5.1+cu121",
  "set": "t1_loghub",
+ "load_s_jobs": {
+  "2680181": 67.7214420849923
+ },
+ "load_s": 67.7214420849923,
+ "slurm_job": [
+  "2680181"
+ ],
+ "ratio_gm": 9.949070734082108,
+ "ratio_pooled": 9.119286083704647,
+ "n_files": 14,
+ "n_files_set": 14,
+ "n_exact": 14,
+ "ratio_from": "all files",
+ "ratio_gm_exact": 9.949070734082108,
+ "zip_s_per_MB": 0.4510562864687753,
+ "unzip_s_per_MB": 0.0035716223294902116,
+ "zip_s_per_GB": 518.7777285537677,
+ "unzip_s_per_GB": 71.29306441448252,
+ "roundtrip": true,
+ "times_from": "all files, each zipped and unzipped",
+ "done": true,
+ "subset": "all 14 Loghub files, each file's first 131,072 bytes (cut at a newline); with 8,192-byte blocks every block has zstd-1 ratio > 3, so all blocks went to zstd-19 and no LLM ran",
+ "prefix_bytes": 131072,
+ "files_per_part": 14,
+ "extrapolation": "per GB = load_s + per byte x 1e9 over the 14 prefixes; zip / unzip are zstd only, so per GB is dominated by load_s",
+ "subset_complete": true,
  "files": {
   "Apache.log": {
    "mode": "exact",
@@ -261,26 +287,5 @@
    "gpu": "NVIDIA H100 80GB HBM3",
    "peak_gpu_gb": 16.510877696
   }
- },
- "load_s_jobs": {
-  "2680181": 67.7214420849923
- },
- "load_s": 67.7214420849923,
- "slurm_job": [
-  "2680181"
- ],
- "ratio_gm": 9.949070734082108,
- "ratio_pooled": 9.119286083704647,
- "n_files": 14,
- "n_files_set": 14,
- "n_exact": 14,
- "ratio_from": "all files",
- "ratio_gm_exact": 9.949070734082108,
- "zip_s_per_MB": 0.4510562864687753,
- "unzip_s_per_MB": 0.0035716223294902116,
- "zip_s_per_GB": 518.7777285537677,
- "unzip_s_per_GB": 71.29306441448252,
- "roundtrip": true,
- "times_from": "all files, each zipped and unzipped",
- "done": true
+ }
 }

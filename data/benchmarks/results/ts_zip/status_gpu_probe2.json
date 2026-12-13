@@ -1,0 +1,23 @@
+{
+ "tool": "ts_zip 2024-03-02",
+ "slurm_job": 2680156,
+ "host": "voyage-gpu-22",
+ "hardware": "NVIDIA H100 80GB HBM3, driver 580.126.09",
+ "script": "reports/slurm_scripts/il01_tszgpu_probe.sh",
+ "input": "first 20,000 bytes of Loghub Apache.log",
+ "tweak": "second GPU attempt: documented options (-b, -l, -T) and CUDA loader / cuBLAS settings",
+ "result": "still broken: every --cuda variant writes the block stored raw (20,000 -> 20,013 bytes, ratio 0.999); the CPU path on the same node gives 627 bytes (ratio 31.9)",
+ "variants": {
+  "cpu -T 8": "627 bytes, 75.8 s",
+  "--cuda (default, ctx_len 1024, batch 8)": "20,013",
+  "CUDA_FORCE_PTX_JIT=1": "fails: 'Could not load cuda module data' (LibNC ships SASS only, no PTX, so the driver JIT is not involved)",
+  "CUDA_CACHE_DISABLE=1": "20,013",
+  "CUDA_MODULE_LOADING=EAGER / LAZY": "20,013",
+  "-b 1 -l 64": "20,013",
+  "-b 64 -l 512": "20,013",
+  "-T 1": "20,013",
+  "cuBLAS(Lt) 12.9 from pip via LD_LIBRARY_PATH": "20,013",
+  "CUDA_LAUNCH_BLOCKING=1 + FORCE_PTX_JIT + CACHE_DISABLE": "fails to load module"
+ },
+ "conclusion": "ts_zip's libnc_cuda.so loads precompiled kernels with cuModuleLoadData and calls cuBLASLt; the fault is in LibNC's own kernel (cu_reduce_sum_i32, status.json), and no cuBLAS version or loader option changes it. NNCP's newer LibNC runs on the same GPUs, but ts_zip with NNCP's libnc_cuda.so was already tried (status.json). The readme asks only for CUDA >= 12 and an Ampere/Ada/Hopper GPU, both met. An older driver cannot be installed on the shared cluster. The CPU path stays the measured one."
+}

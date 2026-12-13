@@ -1,0 +1,85 @@
+{
+ "note": "v6_13l 30K and v19 vs v20 (prn13_lr4); clean = sources with <= 1% of sampled windows in training (leak_audit_full.json); bpb pooled over the domain's sources",
+ "rows": {
+  "agent": {
+   "clean_sources": 10,
+   "overlap_sources": 2,
+   "clean_v6_13l": -1.328,
+   "clean_kvw16_B": 0.459,
+   "overlap_v6_13l": -2.463,
+   "overlap_kvw16_B": 10.491
+  },
+  "ra_blind": {
+   "clean_sources": 0,
+   "overlap_sources": 3,
+   "clean_v6_13l": null,
+   "clean_kvw16_B": null,
+   "overlap_v6_13l": -0.469,
+   "overlap_kvw16_B": 1.903
+  },
+  "syslog": {
+   "clean_sources": 7,
+   "overlap_sources": 1,
+   "clean_v6_13l": -1.368,
+   "clean_kvw16_B": 1.3,
+   "overlap_v6_13l": -0.676,
+   "overlap_kvw16_B": 0.905
+  },
+  "loghub": {
+   "clean_sources": 11,
+   "overlap_sources": 4,
+   "clean_v6_13l": -1.277,
+   "clean_kvw16_B": 1.065,
+   "overlap_v6_13l": -2.206,
+   "overlap_kvw16_B": 1.129
+  },
+  "enwik8": {
+   "clean_sources": 0,
+   "overlap_sources": 1,
+   "clean_v6_13l": null,
+   "clean_kvw16_B": null,
+   "overlap_v6_13l": -0.532,
+   "overlap_kvw16_B": -0.994
+  },
+  "multiling": {
+   "clean_sources": 0,
+   "overlap_sources": 1,
+   "clean_v6_13l": null,
+   "clean_kvw16_B": null,
+   "overlap_v6_13l": -0.797,
+   "overlap_kvw16_B": -0.488
+  },
+  "fineweb_val": {
+   "clean_sources": 0,
+   "overlap_sources": 1,
+   "clean_v6_13l": null,
+   "clean_kvw16_B": null,
+   "overlap_v6_13l": -0.627,
+   "overlap_kvw16_B": -0.814
+  },
+  "code_py": {
+   "clean_sources": 3,
+   "overlap_sources": 1,
+   "clean_v6_13l": -1.759,
+   "clean_kvw16_B": 3.442,
+   "overlap_v6_13l": -2.907,
+   "overlap_kvw16_B": 0.223
+  },
+  "code_other": {
+   "clean_sources": 6,
+   "overlap_sources": 0,
+   "clean_v6_13l": -1.071,
+   "clean_kvw16_B": -0.284,
+   "overlap_v6_13l": null,
+   "overlap_kvw16_B": null
+  },
+  "json": {
+   "clean_sources": 19,
+   "overlap_sources": 1,
+   "clean_v6_13l": -0.664,
+   "clean_kvw16_B": 0.051,
+   "overlap_v6_13l": -1.916,
+   "overlap_kvw16_B": -2.457
+  }
+ }
+}

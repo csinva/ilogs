@@ -1,0 +1,1181 @@
+{
+ "rule": "uncapped 32-token window hashes (1/16 sample) of raw + minified text vs every document of the training sources of mixes v2-v6 (all 131 lp03_ft sources of gen_panel_leak_full.py plus 12 v6 agent sources, all splits); rare = found in <= 20 training documents; drop if any_share > 0.5% or rare_share > 0.1% (FINAL also: > 0.1% of windows shared with DEV or the report 01 eval files, or a DEV sha)",
+ "training_tokens": {
+  "qwen3_min_tokonly/redline_codex": 9675840064,
+  "qwen3_min_tokonly/codetoolsmith": 667738531,
+  "qwen3_min_tokonly/aos_bench": 11077648700,
+  "qwen3_min_tokonly/freellms_honeypot": 23223084471,
+  "qwen3_min_tokonly/sweagent_rl": 27908487066,
+  "qwen3_min_tokonly/mas_sys": 13319695432,
+  "qwen3_min_tokonly/open_swe": 89897852134,
+  "qwen3_min_tokonly/agentlogs_rest": 46986515767,
+  "qwen3_min_tokonly/nemotron_swe": 12031755711,
+  "qwen3_min/wildclaw_roller": 941427476,
+  "qwen3_min/oneshot3d": 482870789,
+  "qwen3_min/struct_csv": 748336977,
+  "qwen3_min/agentlogs": 19439412328,
+  "qwen3_min_tokonly/rcaeval": 24775426286,
+  "qwen3_min/code_permissive": 3040005300,
+  "qwen3_min/swe_rebench_lb": 2777310589,
+  "qwen3_min_tokonly/secrepo_logs": 1876006325,
+  "qwen3_min_tokonly/tracetrial": 7172166986,
+  "qwen3_min_tokonly/logitraj": 5935112555,
+  "qwen3_min_tokonly/pngwn_pi": 2314152309,
+  "qwen3_min/dataclaw_zw": 350980524,
+  "qwen3_min/terminal_trials": 1547250179,
+  "qwen3_min_tokonly/multi_swe_trajs": 9260915558,
+  "qwen3_min/termgrade": 1060879130,
+  "qwen3_min_tokonly/agentcap": 3744393519,
+  "qwen3_min/agent_collusion": 5044112975,
+  "qwen3_min_tokonly/muse_glimmer": 3739108771,
+  "qwen3_min_tokonly/pkgforge_logs": 1011023371,
+  "qwen3_min_tokonly/complexity_trap": 29631530705,
+  "qwen3_min/struct_json": 692002848,
+  "qwen3_min/openresearcher": 6521097997,
+  "qwen3_min_tokonly/netpreme_cc": 2357303731,
+  "qwen3_min_tokonly/si2ca": 3684231728,
+  "qwen3_min_tokonly/cooperbench_qwen9b": 4922151251,
+  "qwen3_min/posttrainbench": 3737355642,
+  "qwen3_min_tokonly/o1_swe": 1308607938,
+  "qwen3_min_tokonly/mini_coder_400k": 8095408719,
+  "qwen3_min_tokonly/anomod": 1358646744,
+  "qwen3_min/struct_xml": 393451307,
+  "qwen3_min/moltbook": 562557197,
+  "qwen3_min/forum_swarm": 60959176824,
+  "qwen3_min_tokonly/lego_review": 16709125189,
+  "qwen3_min/code_python2": 575669784,
+  "qwen3_min/longtail_swe": 1448607463,
+  "qwen3_min/swe_chat": 10375338708,
+  "qwen3_min_tokonly/ciabench": 49353947563,
+  "qwen3_min/struct_yaml": 383176572,
+  "qwen3_min/pi_glm_rebench": 261107659,
+  "qwen3_min_tokonly/trainticket_anomalies": 700879116,
+  "qwen3_min/bcp_search": 590313115,
+  "qwen3_min_tokonly/discovery_eval": 2500394130,
+  "qwen3_min/hermes_traces": 440762089,
+  "qwen3_min_tokonly/pankaj_swe": 582916750,
+  "qwen3_min_tokonly/pupno_rebench": 423477599,
+  "qwen3_min_tokonly/clp_openstack": 992576441,
+  "qwen3_min_tokonly/omp_sessions": 573379641,
+  "qwen3_min_tokonly/clp_cockroachdb": 3912233632,
+  "qwen3_min_tokonly/mustier_pi": 331208340,
+  "qwen3_min_tokonly/nanoswe": 35065564013,
+  "qwen3_min/subagent_study": 1681111995,
+  "qwen3_min_tokonly/dtap": 1071001436,
+  "qwen3_min_tokonly/lo2v2_logs": 3717790715,
+  "qwen3_min_tokonly/nemotron_agentic": 1355489773,
+  "qwen3_min_tokonly/azure_sentinel_samples": 222824214,
+  "qwen3_min_tokonly/jackrong_cc": 2348421048,
+  "qwen3_min_tokonly/naturebench": 860028669,
+  "qwen3_min_tokonly/share_codex": 217995925,
+  "qwen3_min_tokonly/agent_risk": 1069460110,
+  "qwen3_min_tokonly/coderforge": 21603921924,
+  "qwen3_min/pi_sessions": 206617587,
+  "qwen3_min_tokonly/clp_elasticsearch": 2863148399,
+  "qwen3_min/pybot_swarm": 11309338804,
+  "qwen3_min_tokonly/dataclaw_march": 262323935,
+  "qwen3_min_tokonly/clp_mongodb": 398069551,
+  "qwen3_min_tokonly/mcpmark": 960296710,
+  "qwen3_min/swebl_traces": 679387799,
+  "qwen3_min_tokonly/soc_agent": 406022000,
+  "qwen3_min_tokonly/liveclaw": 259141249,
+  "qwen3_min_tokonly/otel_demo": 508437134,
+  "qwen3_min_tokonly/sera_lite": 2530007054,
+  "qwen3_min_tokonly/kwai_minisweplus": 1354470009,
+  "qwen3_min_tokonly/almogtavor": 467232761,
+  "qwen3_min/multiling_fw2": 1305824002,
+  "qwen3_min_tokonly/mindforge": 222437356,
+  "qwen3_min/multiling_fw2b": 1305677751,
+  "qwen3_min/charter_societies": 426868553,
+  "qwen3_min/dataclaw_pom": 688619902,
+  "qwen3_min_tokonly/kimi_k2p6_swe": 171635065,
+  "qwen3_min/rh_swarm": 216728887,
+  "qwen3_min_tokonly/c2a": 407165806,
+  "qwen3_min_tokonly/denovoswe": 2402271806,
+  "qwen3_min_tokonly/clp_spark_events": 665589770,
+  "qwen3_min_tokonly/pause_swe": 453512881,
+  "qwen3_min/code_python": 332519421,
+  "qwen3_min_tokonly/mcphunt": 185826813,
+  "qwen3_min_tokonly/moonshiner": 329907019,
+  "qwen3_min_tokonly/opencode_rollouts": 3790540207,
+  "qwen3_min/nemotron_search": 163789827,
+  "qwen3_min_tokonly/codex_personal_pom": 348493848,
+  "qwen3_min_tokonly/menvdata": 294882207,
+  "qwen3_min_tokonly/deepswe11": 175705592,
+  "qwen3_min/hcompany_cu": 194515811,
+  "qwen3_min_tokonly/cooperbench_trajs": 6839350521,
+  "qwen3_min_tokonly/splunk_attack_data": 147031471,
+  "qwen3_min/fineweb_edu": 9478907673,
+  "qwen3_min_tokonly/swe_lite_trace": 218700051,
+  "qwen3_min/dataclaw_woc": 141143241,
+  "qwen3_min_tokonly/witfoo_syslog": 130848535,
+  "qwen3_min/wildclaw": 120826555,
+  "qwen3_min_tokonly/launchpad": 90849720,
+  "qwen3_min_tokonly/dataclaw_more": 82607882,
+  "qwen3_min/kernelbench_hard": 88813995,
+  "qwen3_min_tokonly/codex_swebenchpro": 62988253,
+  "qwen3_min/agent_waste": 76930529,
+  "qwen3_min/tidyup_tango": 88314244,
+  "qwen3_min_tokonly/swe_next": 66091238,
+  "qwen3_min_tokonly/logchunks": 74426326,
+  "qwen3_min_tokonly/webserver_logs_id": 80567545,
+  "qwen3_min/worldcup_claude": 306164,
+  "qwen3_min_tokonly/beats_fixtures": 1441922,
+  "qwen3_min_tokonly/entity_native": 3621455,
+  "qwen3_min_tokonly/memgpt_calls": 4619424,
+  "qwen3_min/societysim": 4562770,
+  "qwen3_min_tokonly/snmp_agent": 6041725,
+  "qwen3_min_tokonly/eto_expert": 9447944,
+  "qwen3_min_tokonly/d3gym": 61210122,
+  "qwen3_min_tokonly/mimo_cc": 13924328,
+  "qwen3_min_tokonly/mcp_universe": 14099427,
+  "qwen3_min/kernelbench_mega": 15779621,
+  "qwen3_min/codex_desktop": 17197159,
+  "qwen3_min_tokonly/gptoss_sweagent": 28983639,
+  "qwen3_min/sealed_swarm": 29736301,
+  "qwen3_min/mast": 46164954,
+  "qwen3_min_tokonly/livesweagent": 21223310,
+  "qwen3_min_tokonly/libredb_runs": 26486487,
+  "qwen3_min/trace_commons": 24988748,
+  "qwen3_min_tokonly/edr_telemetry": 28535047,
+  "qwen3_min/ccbench": 52648153,
+  "qwen3_min_tokonly/opentraces": 55731953,
+  "qwen3_min/widesearch_swarm": 36103729,
+  "qwen3_min_tokonly/afm_webagent": 55795674,
+  "qwen3_min_tokonly/fable5_cc": 39250620,
+  "qwen3_min_tokonly/weave_agent": 54614181
+ },
+ "training_files": 3246,
+ "missing_roots": [],
+ "smoke": false,
+ "dev": {
+  "code/code2_c.txt": {
+   "fingerprints": 9202,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "code/code2_cpp.txt": {
+   "fingerprints": 8964,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "code/code2_go.txt": {
+   "fingerprints": 9163,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "code/code2_java.txt": {
+   "fingerprints": 6989,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "code/code2_javascript.txt": {
+   "fingerprints": 7179,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "code/code2_typescript.txt": {
+   "fingerprints": 7583,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "code/code_numpy.py.txt": {
+   "fingerprints": 56016,
+   "any_share": 0.008908,
+   "rare_share": 0.005463,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/complexity_trap": 300,
+    "qwen3_min_tokonly/nemotron_swe": 56,
+    "qwen3_min_tokonly/coderforge": 40,
+    "qwen3_min_tokonly/lego_review": 16,
+    "qwen3_min_tokonly/open_swe": 13
+   }
+  },
+  "code/cpython_c.txt": {
+   "fingerprints": 65127,
+   "any_share": 0.002073,
+   "rare_share": 0.001643,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_permissive": 54,
+    "qwen3_min/agentlogs": 43,
+    "qwen3_min_tokonly/lego_review": 6,
+    "qwen3_min_tokonly/open_swe": 3,
+    "qwen3_min/code_python2": 2
+   }
+  },
+  "code/cpython_misc.txt": {
+   "fingerprints": 6255,
+   "any_share": 0.006075,
+   "rare_share": 0.005915,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python2": 18,
+    "qwen3_min/code_permissive": 14,
+    "qwen3_min_tokonly/tracetrial": 4,
+    "qwen3_min_tokonly/complexity_trap": 1
+   }
+  },
+  "code/cpython_py.txt": {
+   "fingerprints": 57615,
+   "any_share": 0.024872,
+   "rare_share": 0.024525,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python2": 844,
+    "qwen3_min/code_python": 274,
+    "qwen3_min/code_permissive": 217,
+    "qwen3_min_tokonly/nanoswe": 70,
+    "qwen3_min_tokonly/cooperbench_trajs": 46
+   }
+  },
+  "code/rust_book_rs.txt": {
+   "fingerprints": 5022,
+   "any_share": 0.021306,
+   "rare_share": 0.021306,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_permissive": 107
+   }
+  },
+  "json/gharchive_8m.jsonl": {
+   "fingerprints": 118868,
+   "any_share": 0.005687,
+   "rare_share": 0.00376,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 168,
+    "qwen3_min_tokonly/omp_sessions": 139,
+    "qwen3_min/agentlogs": 100,
+    "qwen3_min/swe_chat": 72,
+    "qwen3_min/struct_json": 48
+   }
+  },
+  "json/gharchive_compact_2m.jsonl": {
+   "fingerprints": 32502,
+   "any_share": 0.012645,
+   "rare_share": 0.008769,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/omp_sessions": 114,
+    "qwen3_min_tokonly/agentlogs_rest": 84,
+    "qwen3_min/swe_chat": 42,
+    "qwen3_min/agentlogs": 37,
+    "qwen3_min/struct_json": 32
+   }
+  },
+  "json/gharchive_pretty.json": {
+   "fingerprints": 36904,
+   "any_share": 0.008996,
+   "rare_share": 0.005636,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 84,
+    "qwen3_min_tokonly/omp_sessions": 82,
+    "qwen3_min/swe_chat": 42,
+    "qwen3_min/agentlogs": 37,
+    "qwen3_min_tokonly/lego_review": 25
+   }
+  },
+  "json/sample_guides.planets.jsonl": {
+   "fingerprints": 27,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "json/sample_mflix.sessions.jsonl": {
+   "fingerprints": 16,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "json/sample_mflix.users.jsonl": {
+   "fingerprints": 1118,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "csv/ghcn_2026_6m.csv": {
+   "fingerprints": 320547,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "csv/pageviews_4m.txt": {
+   "fingerprints": 114620,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "csv/tatoeba_deu_2m.tsv": {
+   "fingerprints": 50054,
+   "any_share": 0.00016,
+   "rare_share": 0.00016,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min/multiling_fw2": 4,
+    "qwen3_min/multiling_fw2b": 3,
+    "qwen3_min/fineweb_edu": 1
+   }
+  },
+  "csv/usgs_all_month.csv": {
+   "fingerprints": 103697,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "multiling/tatoeba_jpn_1m.tsv": {
+   "fingerprints": 20211,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "multiling/wikinews_ar.txt": {
+   "fingerprints": 31170,
+   "any_share": 0.001508,
+   "rare_share": 0.001508,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/fineweb_edu": 22,
+    "qwen3_min/multiling_fw2b": 11,
+    "qwen3_min/code_permissive": 9,
+    "qwen3_min/multiling_fw2": 3,
+    "qwen3_min/widesearch_swarm": 2
+   }
+  },
+  "multiling/wikinews_de.txt": {
+   "fingerprints": 42528,
+   "any_share": 0.001552,
+   "rare_share": 0.001528,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/multiling_fw2b": 63,
+    "qwen3_min/multiling_fw2": 2
+   }
+  },
+  "multiling/wikinews_ja.txt": {
+   "fingerprints": 42108,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "multiling/wikinews_ko.txt": {
+   "fingerprints": 21698,
+   "any_share": 9.2e-05,
+   "rare_share": 9.2e-05,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min/multiling_fw2": 1,
+    "qwen3_min/fineweb_edu": 1
+   }
+  },
+  "multiling/wikinews_zh.txt": {
+   "fingerprints": 49284,
+   "any_share": 2e-05,
+   "rare_share": 2e-05,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/mcpmark": 1
+   }
+  },
+  "logs/clp_hadoop_part1.log": {
+   "fingerprints": 51691,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "logs/deepresearchgym_logs.log": {
+   "fingerprints": 112706,
+   "any_share": 9e-06,
+   "rare_share": 9e-06,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min/fineweb_edu": 1
+   }
+  },
+  "logs/zeek_iscx2017.log": {
+   "fingerprints": 110804,
+   "any_share": 0.000289,
+   "rare_share": 0.000289,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 32
+   }
+  },
+  "docs/cpython_doc.rst": {
+   "fingerprints": 63157,
+   "any_share": 0.001631,
+   "rare_share": 0.001393,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/open_swe": 40,
+    "qwen3_min_tokonly/tracetrial": 12,
+    "qwen3_min/fineweb_edu": 11,
+    "qwen3_min/code_permissive": 8,
+    "qwen3_min_tokonly/nanoswe": 8
+   }
+  },
+  "docs/peps.rst": {
+   "fingerprints": 60931,
+   "any_share": 0.002084,
+   "rare_share": 0.00128,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 51,
+    "qwen3_min_tokonly/lego_review": 8,
+    "qwen3_min_tokonly/open_swe": 8,
+    "qwen3_min/agentlogs": 5,
+    "qwen3_min/code_python": 3
+   }
+  },
+  "docs/rust_book.md": {
+   "fingerprints": 30399,
+   "any_share": 0.003158,
+   "rare_share": 0.002928,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_permissive": 79,
+    "qwen3_min/fineweb_edu": 5,
+    "qwen3_min_tokonly/lego_review": 5
+   }
+  },
+  "chat/amongus_x.txt": {
+   "fingerprints": 97543,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "chat/nebius_openhands.txt": {
+   "fingerprints": 29163,
+   "any_share": 0.184823,
+   "rare_share": 0.094915,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/coderforge": 1731,
+    "qwen3_min_tokonly/nemotron_swe": 1464,
+    "qwen3_min_tokonly/lego_review": 338,
+    "qwen3_min_tokonly/si2ca": 231,
+    "qwen3_min_tokonly/pupno_rebench": 77
+   }
+  },
+  "chat/oasst2_4m.jsonl": {
+   "fingerprints": 141927,
+   "any_share": 0.011203,
+   "rare_share": 0.010477,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 758,
+    "qwen3_min_tokonly/complexity_trap": 693,
+    "qwen3_min/struct_json": 380,
+    "qwen3_min_tokonly/sweagent_rl": 315,
+    "qwen3_min_tokonly/multi_swe_trajs": 237
+   }
+  },
+  "chat/openhands_evals.txt": {
+   "fingerprints": 21898,
+   "any_share": 0.255274,
+   "rare_share": 0.165084,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/o1_swe": 2919,
+    "qwen3_min_tokonly/multi_swe_trajs": 596,
+    "qwen3_min_tokonly/complexity_trap": 401,
+    "qwen3_min_tokonly/coderforge": 364,
+    "qwen3_min_tokonly/mas_sys": 179
+   }
+  },
+  "chat/swarmworld_repl.txt": {
+   "fingerprints": 78285,
+   "any_share": 0.004739,
+   "rare_share": 0.004484,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/struct_csv": 280,
+    "qwen3_min/struct_json": 66,
+    "qwen3_min/code_python2": 25,
+    "qwen3_min/code_permissive": 23,
+    "qwen3_min_tokonly/opencode_rollouts": 18
+   }
+  },
+  "chat/ubuntu_irc.txt": {
+   "fingerprints": 7005,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "binary/agent_with_b64.txt": {
+   "fingerprints": 9436,
+   "any_share": 0.007418,
+   "rare_share": 0.004027,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/swe_chat": 26,
+    "qwen3_min_tokonly/agentlogs_rest": 15,
+    "qwen3_min/code_permissive": 7,
+    "qwen3_min/code_python": 6,
+    "qwen3_min_tokonly/o1_swe": 5
+   }
+  },
+  "binary/agent_with_b64_blobs_only.txt": {
+   "fingerprints": 4573,
+   "any_share": 0.012027,
+   "rare_share": 0.005686,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/swe_chat": 26,
+    "qwen3_min_tokonly/agentlogs_rest": 15,
+    "qwen3_min/code_permissive": 7,
+    "qwen3_min/forum_swarm": 3,
+    "qwen3_min/pi_sessions": 1
+   }
+  },
+  "binary/agent_with_b64_text_only.txt": {
+   "fingerprints": 4838,
+   "any_share": 0.0031,
+   "rare_share": 0.00248,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python": 6,
+    "qwen3_min_tokonly/o1_swe": 5,
+    "qwen3_min_tokonly/share_codex": 1
+   }
+  },
+  "binary/b64_png.txt": {
+   "fingerprints": 15908,
+   "any_share": 0.003206,
+   "rare_share": 0.002263,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/swe_chat": 34,
+    "qwen3_min_tokonly/agentlogs_rest": 22,
+    "qwen3_min/code_permissive": 8,
+    "qwen3_min/pi_sessions": 1,
+    "qwen3_min/forum_swarm": 1
+   }
+  },
+  "binary/b64_random.txt": {
+   "fingerprints": 197844,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "binary/b64_zip.txt": {
+   "fingerprints": 8304,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "binary/ca_bundle.pem": {
+   "fingerprints": 8879,
+   "any_share": 0.35049,
+   "rare_share": 0.030634,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_permissive": 268,
+    "qwen3_min_tokonly/agentlogs_rest": 2,
+    "qwen3_min_tokonly/lego_review": 2,
+    "qwen3_min_tokonly/nanoswe": 1,
+    "qwen3_min/swe_chat": 1
+   }
+  },
+  "binary/hexdump_random.txt": {
+   "fingerprints": 107841,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "repetitive/block100k_x80.log": {
+   "fingerprints": 1871,
+   "any_share": 0.001069,
+   "rare_share": 0.001069,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 2
+   }
+  },
+  "repetitive/one_line.txt": {
+   "fingerprints": 3,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "repetitive/template_counter.log": {
+   "fingerprints": 265847,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "minified/bundle_misc.min.js": {
+   "fingerprints": 65951,
+   "any_share": 0.317888,
+   "rare_share": 0.284363,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 14162,
+    "qwen3_min/agentlogs": 8050,
+    "qwen3_min_tokonly/open_swe": 6062,
+    "qwen3_min/ccbench": 1641,
+    "qwen3_min_tokonly/multi_swe_trajs": 1279
+   }
+  },
+  "minified/echarts.min.js": {
+   "fingerprints": 22557,
+   "any_share": 0.182914,
+   "rare_share": 0.182604,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 4047,
+    "qwen3_min_tokonly/open_swe": 221,
+    "qwen3_min/code_permissive": 83,
+    "qwen3_min/swe_chat": 58,
+    "qwen3_min_tokonly/lego_review": 14
+   }
+  },
+  "minified/one_line.json": {
+   "fingerprints": 103060,
+   "any_share": 0.005754,
+   "rare_share": 0.003745,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 139,
+    "qwen3_min_tokonly/omp_sessions": 138,
+    "qwen3_min/agentlogs": 83,
+    "qwen3_min/swe_chat": 63,
+    "qwen3_min/struct_json": 38
+   }
+  },
+  "minified/plotly.min.js": {
+   "fingerprints": 97636,
+   "any_share": 0.246825,
+   "rare_share": 0.238191,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 20754,
+    "qwen3_min/agentlogs": 6777,
+    "qwen3_min_tokonly/open_swe": 4736,
+    "qwen3_min/swe_rebench_lb": 1416,
+    "qwen3_min_tokonly/nemotron_swe": 1297
+   }
+  },
+  "minified/tex-mml-chtml.min.js": {
+   "fingerprints": 22593,
+   "any_share": 0.158146,
+   "rare_share": 0.157792,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/agentlogs_rest": 3548,
+    "qwen3_min_tokonly/open_swe": 38,
+    "qwen3_min_tokonly/nemotron_swe": 34,
+    "qwen3_min_tokonly/coderforge": 30,
+    "qwen3_min_tokonly/jackrong_cc": 22
+   }
+  },
+  "minified/tf.min.js": {
+   "fingerprints": 30132,
+   "any_share": 0.009757,
+   "rare_share": 0.006472,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_permissive": 108,
+    "qwen3_min_tokonly/open_swe": 44,
+    "qwen3_min_tokonly/agentlogs_rest": 40,
+    "qwen3_min_tokonly/lego_review": 26,
+    "qwen3_min/agentlogs": 23
+   }
+  },
+  "short/chat_0.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/chat_1.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/chat_10.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/chat_100.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/chat_1000.txt": {
+   "fingerprints": 17,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/chat_10000.txt": {
+   "fingerprints": 461,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/chat_1048575.txt": {
+   "fingerprints": 37694,
+   "any_share": 0.014724,
+   "rare_share": 0.013344,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 251,
+    "qwen3_min_tokonly/complexity_trap": 243,
+    "qwen3_min/struct_json": 154,
+    "qwen3_min_tokonly/sweagent_rl": 127,
+    "qwen3_min_tokonly/multi_swe_trajs": 80
+   }
+  },
+  "short/chat_1048577.txt": {
+   "fingerprints": 37694,
+   "any_share": 0.014724,
+   "rare_share": 0.013344,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 251,
+    "qwen3_min_tokonly/complexity_trap": 243,
+    "qwen3_min/struct_json": 154,
+    "qwen3_min_tokonly/sweagent_rl": 127,
+    "qwen3_min_tokonly/multi_swe_trajs": 80
+   }
+  },
+  "short/chat_4194303.txt": {
+   "fingerprints": 141956,
+   "any_share": 0.011201,
+   "rare_share": 0.010475,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 758,
+    "qwen3_min_tokonly/complexity_trap": 693,
+    "qwen3_min/struct_json": 380,
+    "qwen3_min_tokonly/sweagent_rl": 315,
+    "qwen3_min_tokonly/multi_swe_trajs": 237
+   }
+  },
+  "short/chat_4194305.txt": {
+   "fingerprints": 141956,
+   "any_share": 0.011201,
+   "rare_share": 0.010475,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 758,
+    "qwen3_min_tokonly/complexity_trap": 693,
+    "qwen3_min/struct_json": 380,
+    "qwen3_min_tokonly/sweagent_rl": 315,
+    "qwen3_min_tokonly/multi_swe_trajs": 237
+   }
+  },
+  "short/chat_65535.txt": {
+   "fingerprints": 2967,
+   "any_share": 0.035052,
+   "rare_share": 0.031008,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 42,
+    "qwen3_min_tokonly/complexity_trap": 38,
+    "qwen3_min/struct_json": 36,
+    "qwen3_min_tokonly/sweagent_rl": 26,
+    "qwen3_min_tokonly/multi_swe_trajs": 14
+   }
+  },
+  "short/chat_65536.txt": {
+   "fingerprints": 2967,
+   "any_share": 0.035052,
+   "rare_share": 0.031008,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 42,
+    "qwen3_min_tokonly/complexity_trap": 38,
+    "qwen3_min/struct_json": 36,
+    "qwen3_min_tokonly/sweagent_rl": 26,
+    "qwen3_min_tokonly/multi_swe_trajs": 14
+   }
+  },
+  "short/chat_65537.txt": {
+   "fingerprints": 2967,
+   "any_share": 0.035052,
+   "rare_share": 0.031008,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 42,
+    "qwen3_min_tokonly/complexity_trap": 38,
+    "qwen3_min/struct_json": 36,
+    "qwen3_min_tokonly/sweagent_rl": 26,
+    "qwen3_min_tokonly/multi_swe_trajs": 14
+   }
+  },
+  "short/code_0.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_1.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_10.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_100.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_1000.txt": {
+   "fingerprints": 14,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_10000.txt": {
+   "fingerprints": 261,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_1048575.txt": {
+   "fingerprints": 15335,
+   "any_share": 0.011021,
+   "rare_share": 0.011021,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python2": 110,
+    "qwen3_min/code_permissive": 61,
+    "qwen3_min/code_python": 8,
+    "qwen3_min/agentlogs": 4,
+    "qwen3_min_tokonly/nanoswe": 3
+   }
+  },
+  "short/code_1048577.txt": {
+   "fingerprints": 15335,
+   "any_share": 0.011021,
+   "rare_share": 0.011021,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python2": 110,
+    "qwen3_min/code_permissive": 61,
+    "qwen3_min/code_python": 8,
+    "qwen3_min/agentlogs": 4,
+    "qwen3_min_tokonly/nanoswe": 3
+   }
+  },
+  "short/code_4194303.txt": {
+   "fingerprints": 57615,
+   "any_share": 0.024872,
+   "rare_share": 0.024525,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python2": 844,
+    "qwen3_min/code_python": 274,
+    "qwen3_min/code_permissive": 217,
+    "qwen3_min_tokonly/nanoswe": 70,
+    "qwen3_min_tokonly/cooperbench_trajs": 46
+   }
+  },
+  "short/code_4194305.txt": {
+   "fingerprints": 57615,
+   "any_share": 0.024872,
+   "rare_share": 0.024525,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/code_python2": 844,
+    "qwen3_min/code_python": 274,
+    "qwen3_min/code_permissive": 217,
+    "qwen3_min_tokonly/nanoswe": 70,
+    "qwen3_min_tokonly/cooperbench_trajs": 46
+   }
+  },
+  "short/code_65535.txt": {
+   "fingerprints": 1173,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_65536.txt": {
+   "fingerprints": 1173,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/code_65537.txt": {
+   "fingerprints": 1173,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/crlf_1m.txt": {
+   "fingerprints": 37661,
+   "any_share": 0.014737,
+   "rare_share": 0.013356,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 251,
+    "qwen3_min_tokonly/complexity_trap": 243,
+    "qwen3_min/struct_json": 154,
+    "qwen3_min_tokonly/sweagent_rl": 127,
+    "qwen3_min_tokonly/multi_swe_trajs": 80
+   }
+  },
+  "short/invalid_utf8_1pct.txt": {
+   "fingerprints": 29292,
+   "any_share": 0.013792,
+   "rare_share": 0.012631,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 180,
+    "qwen3_min_tokonly/complexity_trap": 170,
+    "qwen3_min/struct_json": 115,
+    "qwen3_min_tokonly/sweagent_rl": 95,
+    "qwen3_min_tokonly/multi_swe_trajs": 55
+   }
+  },
+  "short/log_0.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/log_1.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/log_10.txt": {
+   "fingerprints": 0,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/log_100.txt": {
+   "fingerprints": 4,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/log_1000.txt": {
+   "fingerprints": 42,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/log_10000.txt": {
+   "fingerprints": 292,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false,
+   "top_sources": {}
+  },
+  "short/log_1048575.txt": {
+   "fingerprints": 19142,
+   "any_share": 0.000993,
+   "rare_share": 0.000993,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 19
+   }
+  },
+  "short/log_1048577.txt": {
+   "fingerprints": 19142,
+   "any_share": 0.000993,
+   "rare_share": 0.000993,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 19
+   }
+  },
+  "short/log_33554431.txt": {
+   "fingerprints": 563650,
+   "any_share": 0.000105,
+   "rare_share": 0.000105,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 59
+   }
+  },
+  "short/log_33554433.txt": {
+   "fingerprints": 563650,
+   "any_share": 0.000105,
+   "rare_share": 0.000105,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 59
+   }
+  },
+  "short/log_4194303.txt": {
+   "fingerprints": 77007,
+   "any_share": 0.000571,
+   "rare_share": 0.000571,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 44
+   }
+  },
+  "short/log_4194305.txt": {
+   "fingerprints": 77006,
+   "any_share": 0.000571,
+   "rare_share": 0.000571,
+   "drop": false,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 44
+   }
+  },
+  "short/log_65535.txt": {
+   "fingerprints": 1572,
+   "any_share": 0.003817,
+   "rare_share": 0.003817,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 6
+   }
+  },
+  "short/log_65536.txt": {
+   "fingerprints": 1572,
+   "any_share": 0.003817,
+   "rare_share": 0.003817,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 6
+   }
+  },
+  "short/log_65537.txt": {
+   "fingerprints": 1572,
+   "any_share": 0.003817,
+   "rare_share": 0.003817,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/splunk_attack_data": 6
+   }
+  },
+  "short/no_trailing_newline.txt": {
+   "fingerprints": 19512,
+   "any_share": 0.01681,
+   "rare_share": 0.015119,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min_tokonly/sera_lite": 154,
+    "qwen3_min_tokonly/complexity_trap": 152,
+    "qwen3_min/struct_json": 92,
+    "qwen3_min_tokonly/sweagent_rl": 83,
+    "qwen3_min_tokonly/multi_swe_trajs": 46
+   }
+  },
+  "ref/enwik8_8m.txt": {
+   "fingerprints": 133497,
+   "any_share": 0.011955,
+   "rare_share": 0.011895,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/fineweb_edu": 1576,
+    "qwen3_min_tokonly/agentlogs_rest": 7,
+    "qwen3_min/nemotron_search": 4,
+    "qwen3_min/widesearch_swarm": 3,
+    "qwen3_min_tokonly/share_codex": 2
+   }
+  },
+  "ref/pairlogs.txt": {
+   "fingerprints": 121252,
+   "any_share": 0.192269,
+   "rare_share": 0.179337,
+   "drop": true,
+   "top_sources": {
+    "qwen3_min/swe_chat": 21655,
+    "qwen3_min_tokonly/agentlogs_rest": 233,
+    "qwen3_min_tokonly/share_codex": 113,
+    "qwen3_min_tokonly/open_swe": 60,
+    "qwen3_min_tokonly/dataclaw_march": 42
+   }
+  }
+ },
+ "final": {
+  "by_type": {
+   "agent": {
+    "files": 11,
+    "dropped": 0,
+    "dev_overlap_files": 0
+   },
+   "syslog": {
+    "files": 2,
+    "dropped": 0,
+    "dev_overlap_files": 0
+   },
+   "synthetic": {
+    "files": 54,
+    "dropped": 2,
+    "dev_overlap_files": 2
+   },
+   "gb_agent": {
+    "files": 1,
+    "dropped": 0,
+    "dev_overlap_files": 0
+   }
+  },
+  "dropped_files": [
+   "synthetic/one_line.txt",
+   "synthetic/template_counter.log"
+  ]
+ },
+ "seconds": 1578
+}
