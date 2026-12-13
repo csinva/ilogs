@@ -8,3 +8,8 @@
 - **Archive** = their .bin file: JSON header, row seeds, AC streams and bitmap.
 - **Hardware**: one NVIDIA H100 80GB HBM3 (Xeon Platinum 8468V host), torch 2.15.0+cu132, transformers 5.27.1, numba >= 0.65, Python 3.12.
 - **Command**: `sbatch -J il01-llmb-adams -p P4 --qos=p4_qos --gres=gpu:1 ... --export=ALL,METHOD=adams,ARGS="--part enwik8;--part pairlogs;--part t1_loghub" reports/slurm_scripts/il01_llmbase.sh`
+
+## Configuration choices (best recommended setting, checked 2026-12-13)
+- **Faithful row** (`<set>.json`): the paper's default operating point (batch 256, context 256, retain 100, Transformers + O2 + O3), which it calls "the more memory-efficient default".
+- **Extra row, author-implied tweak** (`<set>_c512.json`, `--context 512 --retain 256`): the paper's Table 3 shows its best ratio at context 512 / retain 256 (7.10 vs 7.06 at 256/100 on text8) with throughput flat across contexts. It recommends raising the context "to improve the compression ratio of cold data ... at essentially no throughput penalty".
+- **Engine**: Transformers, the fastest in the paper (Table 2: 0.0347 MB/s vs 0.0118 vLLM, 0.0044 TensorRT-LLM). **Batch** 256, the paper's default for every main table. **Precision** bf16 (their dtype "auto"). **Model**: Qwen2.5-0.5B, the only model in the paper.

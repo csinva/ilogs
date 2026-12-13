@@ -26,3 +26,13 @@ from a line through two sizes of each input, `fit_doc`: the main inputs and `<se
 Loghub system's rate text, or the first half of each enwik8 / PairLogs input), `roundtrip`, `cpu_s`. Inputs run one at a time
 in the same job as their rate inputs; times are wall clock of the tool's own commands (process start included).
 Status of each set: `status.json`.
+
+## Audit (2026-12-13): no new result
+
+Not a harness bug. The README says decompression was designed for Apache's tags only and that users must write a recovery
+function per numeric tag (the separators inside a numeric tag such as `01:04:56` or an IP are not stored). Check: the Python
+pair (`compress.py` + `decompress.py`) has the authors' machine path hard-coded (`/home/cyy-test/C++project/Logs/...`);
+with that one line fixed it compresses Apache (ratio 55) but restores 1/4059 lines (`01:04:56` -> `10456`), so no exact
+decoder exists in the repository, even for its own example. Writing tag recovery functions would be new decoder code, so
+the C++ ratio / zip time stay marked "not exact". Timing note: denum_compress runs every 100,000-line block with
+std::async (all blocks at once), so at 1 GB it would use all cores; each input here is one block.

@@ -88,6 +88,18 @@ def docs(name, LIMIT):
             if n >= LIMIT:
                 return
         return
+    if name == "xcode":  # held-out source code, never in a bench table (generalization timing, overlap levers 2026-12-13):
+        # /data20/.../h100eval/x1_code (4 x 256 KB GitHub files) + /data20/.../heldout code files (C/C++/Go/Java/JS/TS 0.5 MB each,
+        # networkx / numpy / pandas / sympy sources 3.6-7.7 MB each), about 28 MB in 14 inputs
+        from pathlib import Path as _P
+        fs = sorted(_P("/data20/chandan.singh/data/h100eval/x1_code").glob("*.txt")) + sorted(_P("/data20/chandan.singh/data/heldout").glob("code*.txt"))
+        for f in fs:
+            x = minify_exact(f.read_bytes())[0]
+            yield x
+            n += len(x)
+            if n >= LIMIT:
+                return
+        return
     if name in ("t1_loghub", "rate_loghub"):  # Loghub 2.0, 14 systems, never fine-tuned on (data/loghub/make_sets.py): t1 = 384 KiB
         # per system (one input each), rate = 64 MiB of other text from the same systems in 1 MiB inputs
         from pathlib import Path as _P

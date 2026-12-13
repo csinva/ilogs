@@ -1,0 +1,106 @@
+{
+ "method": "TRACE (official code, one GPU)",
+ "paper": "arXiv 2203.16114",
+ "code": "github.com/mynotwo/A-Fast-Transformer-based-General-Purpose-LosslessCompressor@328cd7e",
+ "licence": "none stated (run unmodified from its clone; not redistributed)",
+ "commit": "1ad0c64",
+ "set": "pairlogs",
+ "config": "README example: batch_size 512, hidden_dim 256, ffn_dim 4096, seq_len 8, learning_rate 0.001, vocab_dim 64; 1 layer, 8 heads, sqr features; torch 2.5.1+cu124",
+ "adjustments": [
+  "decoder output written as chr(byte) instead of chr(max(32, byte)) (lossless newlines)"
+ ],
+ "hardware": "NVIDIA H100 80GB HBM3 (host CPU Intel(R) Xeon(R) Platinum 8468V)",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2680201"
+ ],
+ "shard": "0/3",
+ "load_s_jobs": {
+  "2680201": 19.653400261013303
+ },
+ "load_s": 19.82679893099703,
+ "n_files": 6,
+ "bytes": 1982369,
+ "size": 492321,
+ "ratio_gm": 4.112596990028204,
+ "ratio_pooled": 4.098800966487845,
+ "zip_s_per_MB": 12.19554812475667,
+ "unzip_s_per_MB": 14.592816109336205,
+ "zip_s_per_GB": 12215.374923687668,
+ "unzip_s_per_GB": 14612.642908267202,
+ "roundtrip": true,
+ "gpu_s": 159.42549361806596,
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "size": 264460,
+   "ratio": 3.7716478862587914,
+   "zip_s": 36.55363970104372,
+   "unzip_s": 45.87252520804759,
+   "roundtrip": true,
+   "sha": "68233b86574528a7",
+   "slurm_job": "2680201",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "size": 227861,
+   "ratio": 4.322455356555093,
+   "zip_s": 36.09815107396571,
+   "unzip_s": 40.901177635008935,
+   "roundtrip": true,
+   "sha": "cb6611e7d8adbbb3",
+   "slurm_job": "2680201",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "size": 260853,
+   "ratio": 3.8156011240047074,
+   "zip_s": 36.39834431698546,
+   "unzip_s": 45.82584406598471,
+   "roundtrip": true,
+   "sha": "042175b1875df645",
+   "slurm_job": "2680201",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "size": 236824,
+   "ratio": 4.197446204776543,
+   "zip_s": 36.36579753702972,
+   "unzip_s": 41.238117719010916,
+   "roundtrip": true,
+   "sha": "844453503151b948",
+   "slurm_job": "2680201",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "size": 209510,
+   "ratio": 4.741377499880674,
+   "zip_s": 36.42548654403072,
+   "unzip_s": 45.81589187303325,
+   "roundtrip": true,
+   "sha": "4e4e3ed48b6fe26c",
+   "slurm_job": "2680201",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "size": 254830,
+   "ratio": 3.9082525605305496,
+   "zip_s": 36.25310458103195,
+   "unzip_s": 41.31161267700372,
+   "roundtrip": true,
+   "sha": "37caf430c70bd368",
+   "slurm_job": "2680201",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "procs": 3,
+ "zip_s_per_GB_1proc_equiv": 36606.47117320101,
+ "tweak": "procs3",
+ "note": "3 TRACE processes at once on one H100, each on its own inputs; README settings (batch_size 512). Same archives as the single-process run; per GB = per-file times under contention / bytes x 1e9 / 3",
+ "done": true
+}

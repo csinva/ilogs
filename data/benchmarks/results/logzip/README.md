@@ -26,3 +26,12 @@ from a line through two sizes of each input, `fit_doc`: the main inputs and `<se
 Loghub system's rate text, or the first half of each enwik8 / PairLogs input), `roundtrip`, `cpu_s`. Inputs run one at a time
 in the same job as their rate inputs; times are wall clock of the tool's own commands (process start included).
 Status of each set: `status.json`.
+
+## Kernel tweak (2026-12-13): `loghub_lzma.json`
+
+The paper's Table II has logzip (lzma) ahead of logzip (bzip2) on all five datasets, but the code's lzma branch writes the
+streams and never packs them (`files_to_tar` is never called). `logzip_run.py --kernel lzma` packs the same files the bz2
+branch tars into a tar.xz (Python tarfile, xz preset 6), as the code does for gz / bz2. Loghub ratio (pooled) 13.67 -> 15.05
+(gm 15.33 -> 17.12); zip time is dominated by Drain and template matching. Not run on enwik8 / PairLogs: the kernel does not
+change the matching step that runs over 20 minutes there. Still no decompressor (ratio and zip time only). Paper also runs
+logzip with many workers (Fig. 7); the released code has no worker option.

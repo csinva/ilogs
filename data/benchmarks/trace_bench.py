@@ -30,7 +30,12 @@ def main():
     ap.add_argument("--files", type=int, default=0)
     ap.add_argument("--max-bytes", type=int, default=0)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--batch", type=int, default=512, help="--batch_size (README example: 512; the paper's efficiency tables also use 128)")
+    ap.add_argument("--shard", default="", help="K/N: this process codes every N-th input from the K-th (N processes on one GPU)")
+    ap.add_argument("--tweak", default="", help="audit tweak id written to the result (data/benchmarks/results/baseline_audit.md)")
+    ap.add_argument("--note", default="")
     a = ap.parse_args()
+    FLAGSET["batch_size"] = a.batch
     sys.path.insert(0, str(SRC))
     import numpy as np, torch
     import compressor as C, utils
@@ -43,6 +48,8 @@ def main():
     from bellard_bench import inputs
     files = inputs(a.set)
     names = sorted(files)[:a.files or None]
+    if a.shard:
+        k, n = map(int, a.shard.split("/")); names = names[k::n]
     if a.max_bytes:
         files = {k: v[:v.rindex(b"\n", 0, a.max_bytes) + 1] for k, v in files.items()}
     out = ROOT / "data/benchmarks/results/trace" / (f"{a.set}_{a.tag}.json" if a.tag else f"{a.set}.json")
@@ -55,7 +62,8 @@ def main():
                config="README example: " + ", ".join(f"{k} {v}" for k, v in FLAGSET.items()) + "; 1 layer, 8 heads, sqr features; torch "
                + torch.__version__, adjustments=["decoder output written as chr(byte) instead of chr(max(32, byte)) (lossless newlines)"],
                hardware=f"{gpu} (host CPU {next(l.split(':', 1)[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name'))})",
-               host=platform.node(), slurm_job=[job], files={})
+               host=platform.node(), slurm_job=[job], files={},
+               **(dict(tweak=a.tweak, note=a.note) if a.tweak else {}), **(dict(shard=a.shard) if a.shard else {}))
     if out.exists():
         old = json.loads(out.read_text()); res["files"], res["load_s_jobs"] = old["files"], old.get("load_s_jobs", {})
         res["slurm_job"] = sorted(set(old["slurm_job"]) | {job})
@@ -122,7 +130,7 @@ def main():
                ratio_gm=math.exp(sum(math.log(x["ratio"]) for x in f) / len(f)), ratio_pooled=nb / sum(x["size"] for x in f),
                zip_s_per_MB=pz * 1e6, unzip_s_per_MB=pu * 1e6, zip_s_per_GB=ld + pz * 1e9, unzip_s_per_GB=ld + pu * 1e9,
                roundtrip=all(x["roundtrip"] for x in f), gpu_s=sum(x["zip_s"] + x["unzip_s"] for x in f),
-               done=len(f) == len(files) and not a.files and not a.max_bytes)
+               done=len(f) == len(files) and not a.files and not a.max_bytes and not a.shard)
     out.write_text(json.dumps(res, indent=1))
     print("wrote", out, {k: res[k] for k in ("ratio_gm", "zip_s_per_GB", "unzip_s_per_GB", "roundtrip", "done")}, flush=True)
 

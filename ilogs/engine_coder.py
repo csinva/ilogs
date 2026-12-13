@@ -50,11 +50,69 @@ UNZIP_IDLE = os.environ.get("ILOGS_UNZIP_IDLE", "0") == "1"
 # memory, an event per buffer) instead of a fresh pin_memory() per array and chunk; 2: also no np.unique of the rewritten rows
 # (a repeated row carries the same table entry; a torn one only gives a draft that fails). Drafts never change the bytes.
 CPU_FAST = int(os.environ.get("ILOGS_CPU_FAST", "1"))
+# ILOGS_ZIP_STREAM=1 (off; same bytes; coder option zip_stream): zip streams the bounds of each finished batch of segments (every ZIP_STREAM_EVERY calls) to pinned
+# host memory (device gather, async copy, event) and range-codes them in a worker thread while the GPU scores the next calls, instead
+# of one blocking copy of all (lo, hi) and a serial encode loop after the pass. ILOGS_ZIP_UP32=1 (off; same rows; coder option zip_up32): the pass's input /
+# target tokens go to the GPU as one int32 array (half the bytes of two int64 copies); the input row (start token, then the
+# previous target) is built on the GPU.
+# ILOGS_CPU_THREAD=1 (off; with CPU_FAST >= 1; coder option cpu_thread): a helper thread does the CPU drafter's pull and the np.take into the pinned staging
+# buffer (numpy releases the GIL); the main loop only launches the copies of the buffer the thread filled during the last chunk
+# (the rows reach the GPU table one chunk later). Drafts never change the bytes.
+CPU_THREAD = os.environ.get("ILOGS_CPU_THREAD", "0") == "1"
+ZIP_STREAM = os.environ.get("ILOGS_ZIP_STREAM", "0") == "1"
+ZIP_STREAM_EVERY = int(os.environ.get("ILOGS_ZIP_STREAM_EVERY", "32"))
+ZIP_UP32 = os.environ.get("ILOGS_ZIP_UP32", "0") == "1"
 
 
 def _h2d(x, dev):
     """A small host list / array to the GPU through pinned memory, without a host sync."""
     return torch.from_numpy(np.asarray(x, dtype=np.int64)).pin_memory().to(dev, non_blocking=True)
+
+
+class _ZipStream:
+    """ILOGS_ZIP_STREAM: finished segments' (lo, hi) rows gathered on the GPU into one buffer, copied to pinned host memory without a
+    sync (event behind the copy), and handed to one worker thread that waits on the event and calls sink(k, lo, hi) per segment.
+    The zip pass keeps launching calls meanwhile; the bounds and the per-segment encoder calls are exactly the serial path's."""
+
+    def __init__(self, sink, offs, lo_all, hi_all, dev):
+        from concurrent.futures import ThreadPoolExecutor
+        self.sink, self.offs, self.lo, self.hi, self.dev = sink, offs, lo_all, hi_all, dev
+        self.done, self.futs = [], []
+        self.ex = ThreadPoolExecutor(1)
+
+    def ship(self):
+        if not self.done:
+            return
+        ks = np.asarray(self.done, dtype=np.int64); self.done = []
+        a, b = self.offs[ks], self.offs[ks + 1]
+        n = b - a
+        tot = int(n.sum())
+        if tot == 0:
+            self.futs.append(self.ex.submit(self._run, ks, n, None, None))
+            return
+        idx = np.repeat(a - (np.cumsum(n) - n), n) + np.arange(tot)
+        ix = _h2d(idx, self.dev)
+        hb = torch.empty(2, tot, dtype=torch.int64, pin_memory=True)
+        hb[0].copy_(self.lo[ix], non_blocking=True)
+        hb[1].copy_(self.hi[ix], non_blocking=True)
+        ev = torch.cuda.Event(); ev.record()
+        self.futs.append(self.ex.submit(self._run, ks, n, hb, ev))
+
+    def _run(self, ks, n, hb, ev):
+        if ev is not None:
+            ev.synchronize()
+        h = hb.numpy() if hb is not None else np.zeros((2, 0), np.int64)
+        p = 0
+        for k, m in zip(ks.tolist(), n.tolist()):
+            self.sink(k, h[0, p:p + m], h[1, p:p + m]); p += m
+
+    def finish(self):
+        self.ship()
+        try:
+            for f in self.futs:
+                f.result()
+        finally:
+            self.ex.shutdown(wait=True)
 
 
 ZIP_PREP = os.environ.get("ILOGS_ZIP_PREP", "1") == "1"  # zip: all forward calls' rows / tiles / gather indices in one vectorized build + upload
@@ -176,6 +234,12 @@ class EngineCoder(vc.VllmCoder):
         self.budget = None
         self.small_rows = int(os.environ.get("ILOGS_SMALL_ROWS", small_rows) or 0)
         self.small_max_tokens = int(os.environ.get("ILOGS_SMALL_MAX_TOK", small_max_tokens) or 0)
+        # overlap options (same bytes; versions.py coder keys, an ILOGS_* env var overrides): CPU-draft handoff and zip edges
+        _ov = lambda k, e, d: type(d)(int(os.environ[e])) if e in os.environ else type(d)(unused.get(k, d))  # noqa: E731
+        self._cpu_fast = _ov("cpu_fast", "ILOGS_CPU_FAST", CPU_FAST)
+        self._cpu_thread = _ov("cpu_thread", "ILOGS_CPU_THREAD", CPU_THREAD)
+        self._zip_stream = _ov("zip_stream", "ILOGS_ZIP_STREAM", ZIP_STREAM)
+        self._zip_up32 = _ov("zip_up32", "ILOGS_ZIP_UP32", ZIP_UP32)
         vc._OPT.clear(); vc._OPT.update(zn2_zip=True, zn2_unzip=True, fused_cdf=True, gpu_range=True, sparse_mask=True)
         # INIT_PAR (exact: the same tokenizer and fingerprint): the tokenizer (with the transformers import, ~1.8 s cold) and the
         # weights' sha (portable fingerprint, ~0.4 s) load in threads while this thread builds the engine (CUDA context, weights)
@@ -427,6 +491,21 @@ class EngineCoder(vc.VllmCoder):
                     m = np.asarray(self._mk[i], dtype=np.int64)
                     segm.append(m[(m >= a) & (m < b)] - a)
         t0 = time.time()
+        if self._zip_stream:  # ILOGS_ZIP_STREAM: each segment range-coded in a worker thread as soon as its bounds are on the host
+            encs = [None] * len(segs)
+
+            def _enc(k, lo, hi):
+                enc = vc.Encoder()
+                vc._native.encode_bounds(enc._state, np.ascontiguousarray(lo), np.ascontiguousarray(hi))
+                encs[k] = enc.finish()
+            self._zip_bounds(segs, sink=_enc) if self._mk is None else self._zip_bounds_mk(segs, segm, sink=_enc)
+            self.stats["zip_gpu_s"] = time.time() - t0
+            out = [bytearray(h) for h in heads]
+            for k, (i, seg) in enumerate(zip(owner, segs)):
+                data, padding = encs[k]
+                out[i] += (b"" if uniform else _varint(len(seg))) + _varint(8 * len(data) + padding) + data
+            self.stats["zip_tail_s"] = time.time() - t0 - self.stats["zip_gpu_s"]
+            return [bytes(b) for b in out]
         lohi = self._zip_bounds(segs) if self._mk is None else self._zip_bounds_mk(segs, segm)
         self.stats["zip_gpu_s"] = time.time() - t0
         out = [bytearray(h) for h in heads]
@@ -452,12 +531,22 @@ class EngineCoder(vc.VllmCoder):
             cuts.append(b); a = b
         return cuts
 
-    def _zip_bounds_mk(self, segs, segm):
-        """_zip_bounds over the segments with MARKER inserted before tokens segm[k]; the markers' own bounds are dropped."""
-        if ZIP_NP:  # numpy segments end to end (same tokens, same rows)
+    def _zip_bounds_mk(self, segs, segm, sink=None):
+        """_zip_bounds over the segments with MARKER inserted before tokens segm[k]; the markers' own bounds are dropped.
+        sink (ILOGS_ZIP_STREAM): called as sink(k, lo, hi) per segment from a worker thread instead of returning the list."""
+        if ZIP_NP and self._zip_up32 and sink is not None:  # int32 segments (the pass uploads int32 under ZIP_UP32)
+            seqs = [np.insert(np.asarray(t, dtype=np.int32), m, self.marker) if len(m) else np.asarray(t, dtype=np.int32) for t, m in zip(segs, segm)]
+        elif ZIP_NP:  # numpy segments end to end (same tokens, same rows)
             seqs = [np.insert(np.asarray(t, dtype=np.int64), m, self.marker) if len(m) else np.asarray(t, dtype=np.int64) for t, m in zip(segs, segm)]
         else:
             seqs = [np.insert(np.asarray(t, dtype=np.int64), m, self.marker).tolist() if len(m) else t for t, m in zip(segs, segm)]
+        if sink is not None:
+            mk_ = self.marker
+
+            def _sk(k, lo, hi):
+                keep = seqs[k] != mk_
+                sink(k, lo[keep], hi[keep])
+            return self._zip_bounds(seqs, sink=_sk)
         out = []
         for (lo, hi), q in zip(self._zip_bounds(seqs), seqs):
             keep = np.asarray(q, dtype=np.int64) != self.marker
@@ -465,12 +554,24 @@ class EngineCoder(vc.VllmCoder):
         return out
 
     @torch.no_grad()
-    def _zip_bounds(self, segs):
-        """[(lo, hi) int64 arrays per segment]: row p of segment [start] + seg predicts seg[p]."""
+    def _zip_bounds(self, segs, sink=None):
+        """[(lo, hi) int64 arrays per segment]: row p of segment [start] + seg predicts seg[p].
+        sink (ILOGS_ZIP_STREAM): instead, sink(k, lo, hi) for every segment k from one worker thread (in completion order; the arrays
+        are views of a reused pinned buffer, valid only during the call); returns None after the last call."""
         dev = "cuda"
         S = self.slots
         flat_in, flat_tg, pieces = [], [], []  # pieces: (segment index, first position, rows)
-        if ZIP_NP:  # one concatenation; the input row of each segment's first token is the start token
+        tin = None
+        if self._zip_up32 and ZIP_NP:  # ILOGS_ZIP_UP32: one int32 upload; the input rows built on the GPU (same values)
+            ln = np.array([len(x) for x in segs], dtype=np.int64)
+            tg32 = np.concatenate([np.asarray(x, dtype=np.int32) for x in segs]) if ln.sum() else np.zeros(0, np.int32)
+            ttg = torch.from_numpy(tg32).to(dev).long()
+            tin = torch.empty_like(ttg)
+            if len(tin):
+                tin[1:] = ttg[:-1]
+                st0 = (np.cumsum(ln) - ln)[ln > 0]
+                tin[torch.from_numpy(st0).to(dev)] = self.start
+        elif ZIP_NP:  # one concatenation; the input row of each segment's first token is the start token
             ln = np.array([len(x) for x in segs], dtype=np.int64)
             if ln.sum():
                 tg = np.concatenate([np.asarray(x, dtype=np.int64) for x in segs])
@@ -481,8 +582,9 @@ class EngineCoder(vc.VllmCoder):
             for k, seg in enumerate(segs):
                 if seg:
                     flat_in.append(np.asarray([self.start] + seg[:-1], dtype=np.int64)); flat_tg.append(np.asarray(seg, dtype=np.int64))
-        tin = torch.from_numpy(np.concatenate(flat_in)).to(dev) if flat_in else torch.zeros(0, dtype=torch.int64, device=dev)
-        ttg = torch.from_numpy(np.concatenate(flat_tg)).to(dev) if flat_tg else torch.zeros(0, dtype=torch.int64, device=dev)
+        if tin is None:
+            tin = torch.from_numpy(np.concatenate(flat_in)).to(dev) if flat_in else torch.zeros(0, dtype=torch.int64, device=dev)
+            ttg = torch.from_numpy(np.concatenate(flat_tg)).to(dev) if flat_tg else torch.zeros(0, dtype=torch.int64, device=dev)
         lens = [len(s) for s in segs]
         calls = self._zip_calls(lens, S)
         lo_all = torch.empty(len(tin), dtype=torch.int64, device=dev)
@@ -510,8 +612,14 @@ class EngineCoder(vc.VllmCoder):
         if getattr(self, "_nmix", None) is not None:
             from . import ngram_mix as _NM
             nmr = _NM.ZipLazy(self, segs, calls, dev) if _NM.LAZY else _NM.zip_prepare(self, segs, fz, ZIP_GRAPH, dev)
+        zp = _ZipStream(sink, offs, lo_all, hi_all, dev) if sink is not None else None
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
+            if zp is not None:  # ILOGS_ZIP_STREAM: every ZIP_STREAM_EVERY calls ship the segments finished by the calls already queued,
+                # then note the segments whose last rows are in this call
+                if ci % ZIP_STREAM_EVERY == 0 and ci:
+                    zp.ship()
+                zp.done.extend(k for k, a, t in call if a + t == lens[k])
             if ZIP_PREP and ZIP_PREP_CHUNK > 1 and ci % ZIP_PREP_CHUNK == 1:  # call ci - 1 is queued: build the next batch now
                 _pb(ci // ZIP_PREP_CHUNK + 1)
             if pre is not None:  # ILOGS_ZIP_PREP: every call's rows and tiles built at once and uploaded once (no host sync per call)
@@ -547,6 +655,14 @@ class EngineCoder(vc.VllmCoder):
             r0 += M
         if nmr is not None and _NM.LAZY:
             nmr.close()
+        if zp is not None:
+            zp.done.extend(k for k in range(len(segs)) if lens[k] == 0)
+            zp.finish()
+            if zg["g"]:
+                self.stats["zip_graph"] = dict(graphs=len(zg["g"]), replays=sum(e["n"] for e in zg["g"].values()), calls=len(calls))
+                zg.clear()
+                self.eng.last = self.eng.last_tmax = self.eng.pref = None
+            return None
         lo_h, hi_h = lo_all.cpu().numpy(), hi_all.cpu().numpy()
         if zg["g"]:
             self.stats["zip_graph"] = dict(graphs=len(zg["g"]), replays=sum(e["n"] for e in zg["g"].values()), calls=len(calls))
@@ -732,6 +848,7 @@ class EngineCoder(vc.VllmCoder):
         # (more padding rows, which cost little at small R) instead of capturing a smaller bucket (~0.1-0.3 s each)
         reuse = SMALL_REUSE and bool(self.gate_k) and sum(counts) <= self.small_max_tokens
         cpu, off_np, n_host, pend, pulled, host_s = None, None, None, None, 0, 0.0
+        cth = cfut = None  # ILOGS_CPU_THREAD
         self._ct = None
         if self.gate_k and self.cpu_draft and sum(counts) >= int(os.environ.get("ILOGS_CPU_DRAFT_MIN", CPU_DRAFT_MIN)):
             # CPU drafter (ilogs-finetune specx): workers build context-hash -> chain tables
@@ -743,6 +860,9 @@ class EngineCoder(vc.VllmCoder):
             self._ct = dict(key=torch.zeros(O * T, dtype=torch.int64, device=dev), dtok=torch.full((O * T, CD.DM), -1, dtype=torch.int32, device=dev),
                             dsc=torch.zeros(O * T, CD.DM, dtype=torch.float32, device=dev), ord=torch.tensor(CD.ORDERS, dtype=torch.int64, device=dev), T=T, CD=CD)
             n_host = np.zeros(len(counts), np.int64)
+            if self._cpu_thread and self._cpu_fast:
+                from concurrent.futures import ThreadPoolExecutor
+                cth = ThreadPoolExecutor(1)
         self._ix = None
         if self.gate_k and self.ngram_index:  # corpus index drafts, mixed per token with the in-archive chain
             from .specx import ngram_gpu as NG
@@ -812,6 +932,8 @@ class EngineCoder(vc.VllmCoder):
             D = ad.pick(R) if ad else self.spec
             fresh = (("gate", R, self._small) if self.gate_k and FRESH_KEY else ("spec", R, D)) not in self._graphs
             if fresh:
+                if cfut is not None:  # ILOGS_CPU_THREAD: the helper's CUDA calls (event wait, pinned alloc) must not run during the capture
+                    cfut.result()
                 torch.cuda.synchronize(); tc = time.time()
             gr = self._graph_gate(R, g, st, dr) if self.gate_k else self._graph_spec(R, g, st, dr, D)
             if fresh:
@@ -846,12 +968,21 @@ class EngineCoder(vc.VllmCoder):
                         pend[3].synchronize(); pend = (pend[0], pend[1], pend[2].numpy())
                     cpu.publish(*pend); pend = None
                 t1_ = time.time()
-                rws = cpu.pull() if CPU_FAST < 2 else cpu.pull(uniq=False)
-                t2_ = time.time()
+                if cth is not None:  # ILOGS_CPU_THREAD: launch the buffer the helper filled during the last chunk, start the next fill
+                    fr = cfut.result() if cfut is not None else None
+                    t2_ = time.time()
+                    if fr is not None:
+                        pulled += fr[0]
+                        self._cpu_rows_launch(fr[1], fr[0], self._ct, dev)
+                    cfut = cth.submit(self._cpu_rows_fill, cpu, self._cpu_fast >= 2, self._ct["CD"].DM)
+                    rws = ()
+                else:
+                    rws = cpu.pull() if self._cpu_fast < 2 else cpu.pull(uniq=False)
+                    t2_ = time.time()
                 if len(rws):
                     pulled += len(rws)
                     ca, ct, DMc = cpu.a, self._ct, self._ct["CD"].DM
-                    if CPU_FAST:
+                    if self._cpu_fast:
                         self._cpu_rows_h2d(rws, ca, ct, DMc, dev)
                     else:
                         ri = torch.from_numpy(rws).pin_memory().to(dev, non_blocking=True)
@@ -922,6 +1053,10 @@ class EngineCoder(vc.VllmCoder):
             if STEP_LOG:  # ILOGS_STEP_LOG: live slots at the chunk start, row bucket, finished, accepted / slot-steps so far, time
                 torch.cuda.synchronize()
                 self.__dict__.setdefault("_slog", []).append((replays, len(act), R, len(fin), *st["cnt"].tolist(), time.time() - t0))
+        if cth is not None:  # ILOGS_CPU_THREAD: the last fill is dropped (no step left to draft for)
+            if cfut is not None:
+                cfut.result()
+            cth.shutdown(wait=True)
         torch.cuda.synchronize()
         if sm is not None and pipe:
             sm.on_done([], g, True)  # the last async gather
@@ -992,6 +1127,38 @@ class EngineCoder(vc.VllmCoder):
         self._cpud = d
         self.stats["cpu_draft_reused"] = False
         return d
+
+    def _cpu_rows_fill(self, cpu, nouniq, DM):
+        """ILOGS_CPU_THREAD (helper thread): pull the rewritten rows and gather them into the next pinned staging buffer (after the
+        event behind that buffer's last copies) -> (rows, buffer) or None."""
+        rws = cpu.pull(uniq=False) if nouniq else cpu.pull()
+        k = len(rws)
+        if not k:
+            return None
+        self._hbi = bi = (getattr(self, "_hbi", 0) + 1) % 2
+        hb = self.__dict__.setdefault("_hb", [None, None])
+        b = hb[bi]
+        if b is not None:
+            b["ev"].synchronize()
+        if b is None or b["cap"] < k:
+            cap = int(k * 1.5) + 4096
+            b = hb[bi] = dict(cap=cap, ev=torch.cuda.Event(), r=torch.empty(cap, dtype=torch.int64, pin_memory=True),
+                              dt=torch.empty(cap, DM, dtype=torch.int32, pin_memory=True), ds=torch.empty(cap, DM, dtype=torch.float32, pin_memory=True),
+                              ky=torch.empty(cap, dtype=torch.int64, pin_memory=True))
+        ca = cpu.a
+        b["r"].numpy()[:k] = rws
+        np.take(ca["dtok"].reshape(-1, DM), rws, axis=0, out=b["dt"].numpy()[:k])
+        np.take(ca["dsc"].reshape(-1, DM), rws, axis=0, out=b["ds"].numpy()[:k])
+        np.take(ca["key"].reshape(-1), rws, out=b["ky"].numpy()[:k])
+        return k, b
+
+    def _cpu_rows_launch(self, b, k, ct, dev):
+        """ILOGS_CPU_THREAD (main thread): the filled buffer's first k rows into the GPU table, then the buffer's event."""
+        rd = b["r"][:k].to(dev, non_blocking=True)
+        ct["dtok"].index_copy_(0, rd, b["dt"][:k].to(dev, non_blocking=True))
+        ct["dsc"].index_copy_(0, rd, b["ds"][:k].to(dev, non_blocking=True))
+        ct["key"].index_copy_(0, rd, b["ky"][:k].to(dev, non_blocking=True))
+        b["ev"].record()
 
     def _cpu_rows_h2d(self, rws, ca, ct, DM, dev):
         """ILOGS_CPU_FAST: the rewritten CPU-draft rows into the GPU table through two reused pinned buffers (alternating; a buffer

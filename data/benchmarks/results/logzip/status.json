@@ -37,5 +37,21 @@
    "enwik8_7.xml": "not run: job stopped after the previous input exceeded 20 minutes"
   },
   "note": "partial: 3 of 8 slices (43 to 325 s each); the fourth ran over 20 minutes and the job was stopped"
+ },
+ "loghub_lzma": {
+  "status": "done",
+  "ratio_pooled": 15.046345197091465,
+  "roundtrip": null,
+  "roundtrip_nows": null,
+  "files_ok": "14/14",
+  "roundtrip_note": "official code has no decompressor: ratio and zip time only"
+ },
+ "pairlogs_lzma": {
+  "status": "not run",
+  "reason": "not run: the kernel does not change Drain / template matching, which runs over 20 minutes on these long-line inputs (see the bz2 run)"
+ },
+ "enwik8_lzma": {
+  "status": "not run",
+  "reason": "not run: the kernel does not change Drain / template matching, which runs over 20 minutes on these long-line inputs (see the bz2 run)"
  }
 }

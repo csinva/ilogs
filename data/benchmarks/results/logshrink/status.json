@@ -26,5 +26,26 @@
   "roundtrip_nows": false,
   "files_ok": "8/8",
   "roundtrip_note": "decoder output differs from the input: enwik8_0.xml 7879/11622 lines equal, enwik8_1.xml 8067/11104 lines equal, enwik8_2.xml 7210/9740 lines equal, enwik8_3.xml 7297/10540 lines equal, enwik8_4.xml 9244/12305 lines equal, enwik8_5.xml 7687/10390 lines equal, enwik8_6.xml 8254/11418 lines equal, enwik8_7.xml 6853/9325 lines equal"
+ },
+ "loghub_fix": {
+  "status": "done",
+  "ratio_pooled": 23.08918541387888,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "14/14"
+ },
+ "pairlogs_fix": {
+  "status": "done",
+  "ratio_pooled": 3.0606079276426246,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "6/6"
+ },
+ "enwik8_fix": {
+  "status": "done",
+  "ratio_pooled": 2.956025014711927,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "8/8"
  }
 }

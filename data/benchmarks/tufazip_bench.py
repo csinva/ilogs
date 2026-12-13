@@ -146,6 +146,7 @@ def main():
     ap.add_argument("--files", type=int, default=0, help="first N files only (smoke test)")
     ap.add_argument("--max-bytes", type=int, default=0, help="cut each input to its first N bytes (smoke test)")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--shard", default="", help="K/N: code every N-th input from the K-th (N processes on one GPU; merge with concurrent_merge.py)")
     a = ap.parse_args()
     import torch
     nn = import_nn()
@@ -160,6 +161,8 @@ def main():
     tok = Tokenizer(load_vocab(vocab))
     files = inputs(a.part, "1m")
     names = sorted(files)[:a.files or None]
+    if a.shard:  # audit tweak: several processes on one GPU, each on its own inputs (data/benchmarks/results/baseline_audit.md)
+        k, n = map(int, a.shard.split("/")); names = names[k::n]
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     tz_commit = subprocess.run(["git", "-C", str(TZ), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     res = dict(method="tufazip v2 (official nn.py, one GPU)", code=f"github.com/Tufalabs/tufazip@{tz_commit}", commit=commit,
@@ -175,7 +178,7 @@ def main():
         assert not any(c in data for c in b"\x01\x02\x03"), "bytes 1-3 are preprocess.c's case/space codes"
         d = work / name
         d.mkdir(exist_ok=True)
-        t = time.perf_counter()
+        t0 = time.time(); t = time.perf_counter()
         ids = tok.encode(data)
         (d / "in.pp").write_bytes(ids.tobytes())
         tok_s = time.perf_counter() - t
@@ -189,7 +192,7 @@ def main():
         ok = (d / "dec").read_bytes() == data
         size = (d / "out.bin").stat().st_size
         res["files"][name] = dict(bytes=len(data), tokens=len(ids), size=size, ratio=len(data) / size, zip_s=zip_s, unzip_s=unzip_s,
-                                  tokenize_s=tok_s, load_s_zip=zload, load_s_unzip=uload, roundtrip=ok, slurm_job=job,
+                                  tokenize_s=tok_s, load_s_zip=zload, load_s_unzip=uload, roundtrip=ok, slurm_job=job, t0=t0, t1=time.time(),
                                   gpu=torch.cuda.get_device_name(0))
         OUT.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(dict(res, done=False), indent=1))
@@ -197,6 +200,8 @@ def main():
         for f in ("in.pp", "dec.pp", "dec"):
             (d / f).unlink()
     fs = res["files"].values()
+    if a.shard:
+        res["shard"] = a.shard
     nb = sum(f["bytes"] for f in fs)
     res["load_s"] = float(np.median([f[k] for f in fs for k in ("load_s_zip", "load_s_unzip")]))
     res["slurm_job"] = sorted({f["slurm_job"] for f in fs})

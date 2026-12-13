@@ -10,7 +10,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parent / "results/small_tier"
 W = {"pl": 0.75, "e8": 0.25}
 TIERS = {"1MB": lambda s: "1m_" in s, "10MB": lambda s: s in ("pl10", "e810"),
-         "1e6": lambda s: s.endswith("1e6"), "1e7": lambda s: s.endswith("1e7")}  # exact 1,000,000 / 10,000,000-byte cuts
+         **{k: (lambda k: lambda s: s[2:] == k)(k) for k in ("1e6", "2e6", "4e6", "1e7", "32e6")}}  # exact-size cuts (bytes)
 
 
 def load(kind, jobs):
@@ -106,11 +106,12 @@ def fresh_tiers(jobs, ref="base_old", cold=False):
                     r, zz, uu = wsum(per)
                     res.setdefault(c, {})[key] = dict(ratio=r, zip_s=zz, unzip_s=uu, J=1.2 * zz + uu,
                                                       n=min(len(rows[(s, c, "unzip")]) for s in {s for s, c2, _ in rows if f(s) and c2 == c}))
-        if ref not in res:
+        r0 = ref if ref in res else "base" if "base" in res else None  # v20 runs have no base_old arm
+        if r0 is None:
             continue
         out[tier] = res
-        b = res[ref]["end_to_end_s"]
-        print(f"\nfresh A/B {tier} ({'cold' if cold else 'warm'} caches): end-to-end (call) seconds, weighted; diff vs {ref}")
+        b = res[r0]["end_to_end_s"]
+        print(f"\nfresh A/B {tier} ({'cold' if cold else 'warm'} caches): end-to-end (call) seconds, weighted; diff vs {r0}")
         for c, v in sorted(res.items(), key=lambda kv: kv[1]["end_to_end_s"]["J"]):
             e, cl = v["end_to_end_s"], v["call_s"]
             print(f"  {c:10s} ratio {e['ratio']:7.3f} ({100 * (e['ratio'] / b['ratio'] - 1):+5.1f}%)  zip {e['zip_s']:6.2f} ({e['zip_s'] - b['zip_s']:+6.2f}) [{cl['zip_s']:5.2f}]"

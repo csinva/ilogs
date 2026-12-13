@@ -31,3 +31,12 @@ from a line through two sizes of each input, `fit_doc`: the main inputs and `<se
 Loghub system's rate text, or the first half of each enwik8 / PairLogs input), `roundtrip`, `cpu_s`. Inputs run one at a time
 in the same job as their rate inputs; times are wall clock of the tool's own commands (process start included).
 Status of each set: `status.json`.
+
+## Audit (2026-12-13): no change
+
+Harness matches the README (LogLite-B, then LZMA level 6 as the paper's lzbench `lzma,6`; round trip exact on every input
+that runs). Author-implied knobs tried: (1) the commented "large dataset" constants are already the crash fallback; adding
++16 instead of +8 (multiples of 8, as the comment requires) still crashes LogLite-b on enwik8 / the 70 KB PairLogs session;
+an ASan -O1 build runs enwik8_0 without error (ratio 1.01, so LogLite-b gives nothing there): the crash is undefined
+behaviour in the -Ofast build. (2) MAX_LEN 10000 -> 100000 ("can influence the compression rate"): PairLogs sizes unchanged
+(one session 16 bytes smaller). Nothing to add.
