@@ -139,7 +139,32 @@ def main():
                                 same_sha_twice=all(f["arms"][W].get("same_sha_twice", False) for f in fs),
                                 mix_kept=sum(1 for f in fs if (f["arms"][W].get("nmix_probe") or {}).get("keep")), files=len(fs),
                                 v203_bytes_match=all(f["arms"][V3]["archive_bytes"] == S["files"][k]["v203"] for k, f in d["files"].items() if k in S["files"]))
+            pr = RES / f"v203w53br_{t}.json"  # opposite order: v20.3 first in every type
+            if pr.exists():
+                dr = json.loads(pr.read_text())
+                fr = list(dr["files"].values())
+                bw2, b32 = (sum(f["arms"][a]["archive_bytes"] for f in fr) for a in (W, V3))
+                r = S["w53b"][t]
+                r["rev"] = dict(job=dr.get("job"), ratio_vs_v203=b32 / bw2 - 1, J_vs_v203=J(fr, W) / J(fr, V3) - 1,
+                                exact=all(f["arms"][a]["exact"] for f in fr for a in (W, V3)),
+                                same_bytes=all(dr["files"][k]["arms"][a]["archive_bytes"] == d["files"][k]["arms"][a]["archive_bytes"] for k in d["files"] for a in (W, V3)))
+                r["ratio_two_orders"] = (r["ratio_vs_v203"] + r["rev"]["ratio_vs_v203"]) / 2
+                r["J_two_orders"] = (r["J_vs_v203"] + r["rev"]["J_vs_v203"]) / 2
+                jobs.add(dr.get("job"))
             jobs.add(d.get("job"))
+    w = S["w53b"]
+    nat = [t for t in w if t != "ref" and "J_two_orders" in w[t]]
+    if nat and len(nat) == len([t for t in w if t != "ref"]):
+        m_r = statistics.mean(w[t]["ratio_two_orders"] for t in nat)
+        m_j = statistics.mean(w[t]["J_two_orders"] for t in nat)
+        ex = all(w[t]["exact"] and w[t]["rev"]["exact"] for t in w)
+        S["w53b_bar"] = dict(types=len(nat), mean_ratio=m_r, mean_J=m_j, worst_ratio=min(w[t]["ratio_two_orders"] for t in nat),
+                             worst_J=max(w[t]["J_two_orders"] for t in nat), exact=ex,
+                             checks={"type-mean ratio >= +0.5%": m_r >= 0.005,
+                                     "no type ratio < -0.2%": all(w[t]["ratio_two_orders"] >= -0.002 for t in nat),
+                                     "type-mean J <= +3%": m_j <= 0.03, "no type J > +10%": all(w[t]["J_two_orders"] <= 0.10 for t in nat),
+                                     "all exact": ex})
+        S["w53b_bar"]["pass"] = all(S["w53b_bar"]["checks"].values())
     S["segment_rule"] = segment_rule()
     S["readme"] = readme(S)
     (RES / "v203_summary.json").write_text(json.dumps(S, indent=1, default=float) + "\n")
@@ -223,11 +248,24 @@ def readme(S):
         for r in w.values():
             L.append(f"| {r['label']} | {r['ratio']:.3f} | {r['ratio_vs_v203']:+.2%} | {r['ratio_vs_v19']:+.2%} | {r['J']:.1f} | {r['J_vs_v203']:+.1%} | "
                      f"{r['mix_kept']}/{r['files']} | {'yes' if r['exact'] else 'NO'} | {'yes' if r['same_sha_twice'] else 'NO'} |")
+        if all("rev" in r for r in w.values()):
+            L += ["", "Both arm orders (run A: w53b-v203 first; run B: v20.3 first, jobs " + ", ".join(sorted({str(r["rev"]["job"]) for r in w.values()}))
+                  + "), change vs v20.3, mean of both orders:", "",
+                  "| Type | ratio A / B / mean | J A / B / mean | exact |", "|---|---|---|---|"]
+            for r in w.values():
+                v = r["rev"]
+                L.append(f"| {r['label']} | {r['ratio_vs_v203']:+.2%} / {v['ratio_vs_v203']:+.2%} / {r['ratio_two_orders']:+.2%} | "
+                         f"{r['J_vs_v203']:+.1%} / {v['J_vs_v203']:+.1%} / {r['J_two_orders']:+.1%} | {'yes' if r['exact'] and v['exact'] else 'NO'} |")
+            b = S.get("w53b_bar")
+            if b:
+                L += ["", f"FINAL bar ({b['types']} types, order-averaged): type-mean ratio {b['mean_ratio']:+.2%}, worst type {b['worst_ratio']:+.2%}; "
+                      f"type-mean J {b['mean_J']:+.1%}, worst type {b['worst_J']:+.1%}; " + "; ".join(f"{k}: {'pass' if v else 'FAIL'}" for k, v in b["checks"].items())
+                      + f". Overall: {'PASS' if b['pass'] else 'FAIL'}."]
         nat = [r for k, r in w.items() if k != "ref"]
         if nat:
             L += ["", f"Type-equal mean ({len(nat)} types): ratio {statistics.mean(r['ratio_vs_v203'] for r in nat):+.2%} and J "
                   f"{statistics.mean(r['J_vs_v203'] for r in nat):+.1%} vs v20.3; ratio {statistics.mean(r['ratio_vs_v19'] for r in nat):+.2%} vs v19.10. "
-                  "v20.3 control bytes equal the v20.3 run above: " + ("yes" if all(r["v203_bytes_match"] for r in w.values()) else "NO") + ". "
+                  "v20.3 control bytes equal the v20.3 run above: " + ("yes" if all(r["v203_bytes_match"] for r in w.values()) else "NO") + ". " + ("Run A alone: " if all("rev" in r for r in w.values()) else "") +
                   "w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the "
                   "repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 "
                   "and need an opposite-order run before they count.", ""]

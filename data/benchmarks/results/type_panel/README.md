@@ -128,7 +128,26 @@ ilogs-gpu-v21-cand-w53b-v203 (v20.3's rules on the w53b model) against a same-jo
 | Very short / tier edges | 19.274 | +0.88% | +2.52% | 40.0 | +7.0% | 20/44 | yes | yes |
 | Reference (Fig. 2a sets) | 9.904 | +0.72% | +2.06% | 59.9 | +0.3% | 2/2 | yes | yes |
 
-Type-equal mean (11 types): ratio +0.69% and J +6.5% vs v20.3; ratio +2.76% vs v19.10. v20.3 control bytes equal the v20.3 run above: yes. w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 and need an opposite-order run before they count.
+Both arm orders (run A: w53b-v203 first; run B: v20.3 first, jobs 2684062), change vs v20.3, mean of both orders:
+
+| Type | ratio A / B / mean | J A / B / mean | exact |
+|---|---|---|---|
+| Code | +1.24% / +1.24% / +1.24% | -0.1% / +0.0% / -0.0% | yes |
+| JSON | +0.69% / +0.69% / +0.69% | +3.4% / -2.8% / +0.3% | yes |
+| CSV / TSV | +0.44% / +0.44% / +0.44% | +1.2% / -1.3% / -0.1% | yes |
+| Non-English | +0.64% / +0.64% / +0.64% | -0.6% / -0.0% / -0.3% | yes |
+| Unseen-system logs | +0.43% / +0.43% / +0.43% | +3.3% / -1.9% / +0.7% | yes |
+| Markdown / docs | +0.89% / +0.89% / +0.89% | +0.1% / -0.0% / +0.0% | yes |
+| Chat transcripts | +0.65% / +0.65% / +0.65% | -0.6% / -0.1% / -0.4% | yes |
+| Base64 / binary-ish | +0.10% / +0.10% / +0.10% | +6.6% / -5.9% / +0.4% | yes |
+| Very repetitive | +0.41% / +0.41% / +0.41% | +49.9% / -33.3% / +8.3% | yes |
+| Minified | +1.21% / +1.21% / +1.21% | +1.4% / -1.2% / +0.1% | yes |
+| Very short / tier edges | +0.88% / +0.88% / +0.88% | +7.0% / -7.9% / -0.4% | yes |
+| Reference (Fig. 2a sets) | +0.72% / +0.72% / +0.72% | +0.3% / +0.2% / +0.2% | yes |
+
+FINAL bar (11 types, order-averaged): type-mean ratio +0.69%, worst type +0.10%; type-mean J +0.8%, worst type +8.3%; type-mean ratio >= +0.5%: pass; no type ratio < -0.2%: pass; type-mean J <= +3%: pass; no type J > +10%: pass; all exact: pass. Overall: PASS.
+
+Type-equal mean (11 types): ratio +0.69% and J +6.5% vs v20.3; ratio +2.76% vs v19.10. v20.3 control bytes equal the v20.3 run above: yes. Run A alone: w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 and need an opposite-order run before they count.
 
 Not adopted:
 

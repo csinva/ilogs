@@ -2906,7 +2906,16 @@
    "same_sha_twice": true,
    "mix_kept": 6,
    "files": 11,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.012373897052425198,
+    "J_vs_v203": 0.0003808049909237443,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.012373897052425198,
+   "J_two_orders": -0.0002797527261477195
   },
   "json": {
    "label": "JSON",
@@ -2920,7 +2929,16 @@
    "same_sha_twice": true,
    "mix_kept": 3,
    "files": 6,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.006910432445853543,
+    "J_vs_v203": -0.027541157613197975,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.006910432445853543,
+   "J_two_orders": 0.0034540201021673878
   },
   "csv": {
    "label": "CSV / TSV",
@@ -2934,7 +2952,16 @@
    "same_sha_twice": true,
    "mix_kept": 2,
    "files": 4,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.004398971193138479,
+    "J_vs_v203": -0.013474938478186926,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.004398971193138479,
+   "J_two_orders": -0.0009044577682488786
   },
   "multiling": {
    "label": "Non-English",
@@ -2948,7 +2975,16 @@
    "same_sha_twice": true,
    "mix_kept": 5,
    "files": 6,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.0063796450482676015,
+    "J_vs_v203": -8.576820677563823e-05,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.0063796450482676015,
+   "J_two_orders": -0.0028525678612396077
   },
   "logs": {
    "label": "Unseen-system logs",
@@ -2962,7 +2998,16 @@
    "same_sha_twice": true,
    "mix_kept": 2,
    "files": 3,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.004343596713326736,
+    "J_vs_v203": -0.018987695091500223,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.004343596713326736,
+   "J_two_orders": 0.007091940908967254
   },
   "docs": {
    "label": "Markdown / docs",
@@ -2976,7 +3021,16 @@
    "same_sha_twice": true,
    "mix_kept": 3,
    "files": 3,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.00891589895801892,
+    "J_vs_v203": -0.0003138694543294296,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.00891589895801892,
+   "J_two_orders": 0.0004521348334738384
   },
   "chat": {
    "label": "Chat transcripts",
@@ -2990,7 +3044,16 @@
    "same_sha_twice": true,
    "mix_kept": 6,
    "files": 6,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.006482391172914159,
+    "J_vs_v203": -0.0012956348297853415,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.006482391172914159,
+   "J_two_orders": -0.003510312996712839
   },
   "binary": {
    "label": "Base64 / binary-ish",
@@ -3004,7 +3067,16 @@
    "same_sha_twice": true,
    "mix_kept": 2,
    "files": 8,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.0009856157956078526,
+    "J_vs_v203": -0.05870290976470127,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.0009856157956078526,
+   "J_two_orders": 0.003548889900901464
   },
   "repetitive": {
    "label": "Very repetitive",
@@ -3018,7 +3090,16 @@
    "same_sha_twice": true,
    "mix_kept": 1,
    "files": 3,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.004142954513726371,
+    "J_vs_v203": -0.3331195274264853,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.004142954513726371,
+   "J_two_orders": 0.08280880503137089
   },
   "minified": {
    "label": "Minified",
@@ -3032,7 +3113,16 @@
    "same_sha_twice": true,
    "mix_kept": 6,
    "files": 6,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.012052267657578941,
+    "J_vs_v203": -0.0124008745369385,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.012052267657578941,
+   "J_two_orders": 0.0009196835068649434
   },
   "short": {
    "label": "Very short / tier edges",
@@ -3046,7 +3136,16 @@
    "same_sha_twice": true,
    "mix_kept": 20,
    "files": 44,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.008843258343052884,
+    "J_vs_v203": -0.0786298834096697,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.008843258343052884,
+   "J_two_orders": -0.004072474968209505
   },
   "ref": {
    "label": "Reference (Fig. 2a sets)",
@@ -3060,8 +3159,33 @@
    "same_sha_twice": true,
    "mix_kept": 2,
    "files": 2,
-   "v203_bytes_match": true
+   "v203_bytes_match": true,
+   "rev": {
+    "job": "2684062",
+    "ratio_vs_v203": 0.007164811960936213,
+    "J_vs_v203": 0.0017945114523663097,
+    "exact": true,
+    "same_bytes": true
+   },
+   "ratio_two_orders": 0.007164811960936213,
+   "J_two_orders": 0.002480517277825278
   }
+ },
+ "w53b_bar": {
+  "types": 11,
+  "mean_ratio": 0.006893538990355517,
+  "mean_J": 0.007877809814835202,
+  "worst_ratio": 0.0009856157956078526,
+  "worst_J": 0.08280880503137089,
+  "exact": true,
+  "checks": {
+   "type-mean ratio >= +0.5%": true,
+   "no type ratio < -0.2%": true,
+   "type-mean J <= +3%": true,
+   "no type J > +10%": true,
+   "all exact": true
+  },
+  "pass": true
  },
  "segment_rule": {
   "slots": 3141,
@@ -3252,7 +3376,26 @@
   "| Very short / tier edges | 19.274 | +0.88% | +2.52% | 40.0 | +7.0% | 20/44 | yes | yes |",
   "| Reference (Fig. 2a sets) | 9.904 | +0.72% | +2.06% | 59.9 | +0.3% | 2/2 | yes | yes |",
   "",
-  "Type-equal mean (11 types): ratio +0.69% and J +6.5% vs v20.3; ratio +2.76% vs v19.10. v20.3 control bytes equal the v20.3 run above: yes. w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 and need an opposite-order run before they count.",
+  "Both arm orders (run A: w53b-v203 first; run B: v20.3 first, jobs 2684062), change vs v20.3, mean of both orders:",
+  "",
+  "| Type | ratio A / B / mean | J A / B / mean | exact |",
+  "|---|---|---|---|",
+  "| Code | +1.24% / +1.24% / +1.24% | -0.1% / +0.0% / -0.0% | yes |",
+  "| JSON | +0.69% / +0.69% / +0.69% | +3.4% / -2.8% / +0.3% | yes |",
+  "| CSV / TSV | +0.44% / +0.44% / +0.44% | +1.2% / -1.3% / -0.1% | yes |",
+  "| Non-English | +0.64% / +0.64% / +0.64% | -0.6% / -0.0% / -0.3% | yes |",
+  "| Unseen-system logs | +0.43% / +0.43% / +0.43% | +3.3% / -1.9% / +0.7% | yes |",
+  "| Markdown / docs | +0.89% / +0.89% / +0.89% | +0.1% / -0.0% / +0.0% | yes |",
+  "| Chat transcripts | +0.65% / +0.65% / +0.65% | -0.6% / -0.1% / -0.4% | yes |",
+  "| Base64 / binary-ish | +0.10% / +0.10% / +0.10% | +6.6% / -5.9% / +0.4% | yes |",
+  "| Very repetitive | +0.41% / +0.41% / +0.41% | +49.9% / -33.3% / +8.3% | yes |",
+  "| Minified | +1.21% / +1.21% / +1.21% | +1.4% / -1.2% / +0.1% | yes |",
+  "| Very short / tier edges | +0.88% / +0.88% / +0.88% | +7.0% / -7.9% / -0.4% | yes |",
+  "| Reference (Fig. 2a sets) | +0.72% / +0.72% / +0.72% | +0.3% / +0.2% / +0.2% | yes |",
+  "",
+  "FINAL bar (11 types, order-averaged): type-mean ratio +0.69%, worst type +0.10%; type-mean J +0.8%, worst type +8.3%; type-mean ratio >= +0.5%: pass; no type ratio < -0.2%: pass; type-mean J <= +3%: pass; no type J > +10%: pass; all exact: pass. Overall: PASS.",
+  "",
+  "Type-equal mean (11 types): ratio +0.69% and J +6.5% vs v20.3; ratio +2.76% vs v19.10. v20.3 control bytes equal the v20.3 run above: yes. Run A alone: w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 and need an opposite-order run before they count.",
   "",
   "Not adopted:",
   "",

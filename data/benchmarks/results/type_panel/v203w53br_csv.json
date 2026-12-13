@@ -1,0 +1,167 @@
+{
+ "type": "csv",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2684062",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 13:09:47 UTC",
+ "arms": [
+  "ilogs-gpu-v20.3",
+  "ilogs-gpu-v21-cand-w53b-v203"
+ ],
+ "load_s": {
+  "ilogs-gpu-v20.3": 1.8987412452697754,
+  "ilogs-gpu-v21-cand-w53b-v203": 1.9507431983947754
+ },
+ "files": {
+  "csv/ghcn_2026_6m.csv": {
+   "bytes": 6291428,
+   "sha256": "f0f2f512c4c3a018e86e7f5c03ddc629feb0f7c586fbe167ae3793fbfb821f8b",
+   "source": "ghcn_2026",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 259351,
+     "zip_s": 7.02306342124939,
+     "unzip_s": 22.1745765209198,
+     "exact": true,
+     "archive_sha": "a937e2cab25577b8",
+     "nmix_probe": {
+      "segs": 199,
+      "bytes_plain": 257695,
+      "bytes_mixed": 268009,
+      "keep": false,
+      "cpu_s": 1.947,
+      "s": 6.11
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 256108,
+     "zip_s": 6.552742958068848,
+     "unzip_s": 21.741316080093384,
+     "exact": true,
+     "archive_sha": "961c64033b59c659",
+     "nmix_probe": {
+      "segs": 199,
+      "bytes_plain": 254423,
+      "bytes_mixed": 265335,
+      "keep": false,
+      "cpu_s": 2.019,
+      "s": 5.656
+     }
+    }
+   }
+  },
+  "csv/pageviews_4m.txt": {
+   "bytes": 4194298,
+   "sha256": "929104ab594a8e17b9fced0ac6408e8b71f3e76d5dae11bdaf876a891251412d",
+   "source": "pageviews",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 546446,
+     "zip_s": 4.672663688659668,
+     "unzip_s": 14.378292083740234,
+     "exact": true,
+     "archive_sha": "b6dc10c457f2da84",
+     "nmix_probe": {
+      "segs": 190,
+      "bytes_plain": 549535,
+      "bytes_mixed": 545566,
+      "keep": true,
+      "cpu_s": 1.61,
+      "s": 4.222
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 544866,
+     "zip_s": 4.675637483596802,
+     "unzip_s": 14.407311201095581,
+     "exact": true,
+     "archive_sha": "9ed0023eb6cbe9c0",
+     "nmix_probe": {
+      "segs": 190,
+      "bytes_plain": 547923,
+      "bytes_mixed": 543955,
+      "keep": true,
+      "cpu_s": 1.544,
+      "s": 4.242
+     }
+    }
+   }
+  },
+  "csv/tatoeba_deu_2m.tsv": {
+   "bytes": 2097099,
+   "sha256": "e6700a4ef5750f577b049e569e7449d0c40d3014c72e059d1fdd3f40f631b3aa",
+   "source": "tatoeba",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 295690,
+     "zip_s": 2.1573805809020996,
+     "unzip_s": 10.109426975250244,
+     "exact": true,
+     "archive_sha": "327228ce6f2c2d2c",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 288962,
+      "bytes_mixed": 289626,
+      "keep": false,
+      "cpu_s": 0.824,
+      "s": 1.817
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 294844,
+     "zip_s": 2.137885570526123,
+     "unzip_s": 10.194984912872314,
+     "exact": true,
+     "archive_sha": "0069c4e9d190c0d1",
+     "nmix_probe": {
+      "segs": 77,
+      "bytes_plain": 288085,
+      "bytes_mixed": 288738,
+      "keep": false,
+      "cpu_s": 0.759,
+      "s": 1.797
+     }
+    }
+   }
+  },
+  "csv/usgs_all_month.csv": {
+   "bytes": 2112181,
+   "sha256": "027767d3f1f3beca503d5da9f2c5ac05ad0668f087d759ccb76653c941f9418c",
+   "source": "usgs_quakes",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 389481,
+     "zip_s": 2.9464573860168457,
+     "unzip_s": 9.713430881500244,
+     "exact": true,
+     "archive_sha": "7043d88456eb1876",
+     "nmix_probe": {
+      "segs": 84,
+      "bytes_plain": 259863,
+      "bytes_mixed": 255251,
+      "keep": true,
+      "cpu_s": 0.751,
+      "s": 1.961
+     }
+    },
+    "ilogs-gpu-v21-cand-w53b-v203": {
+     "archive_bytes": 388620,
+     "zip_s": 2.8563966751098633,
+     "unzip_s": 9.693089962005615,
+     "exact": true,
+     "archive_sha": "186d22848280b6c6",
+     "nmix_probe": {
+      "segs": 84,
+      "bytes_plain": 258720,
+      "bytes_mixed": 254361,
+      "keep": true,
+      "cpu_s": 0.762,
+      "s": 1.927
+     }
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 13:12:16 UTC"
+}
