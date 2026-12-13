@@ -1,0 +1,12 @@
+{
+ "int": "/data20/chandan.singh/models/ilogs-int-v3-prn12_lr4/model.safetensors",
+ "rows": 4,
+ "T": 321,
+ "pair_events": 405,
+ "n": 4096,
+ "embedding": true,
+ "residual": true,
+ "logits": true,
+ "bounds": true,
+ "ok": true
+}

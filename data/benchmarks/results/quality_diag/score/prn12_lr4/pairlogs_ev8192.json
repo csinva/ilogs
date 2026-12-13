@@ -1,0 +1,57 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/prn12_lr4/merged",
+ "name": "prn12_lr4",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 833,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816516,
+ "bits": 18402074.3,
+ "bpb": 0.546303,
+ "by_position": {
+  "0-64": {
+   "events": 53267,
+   "bits_per_event": 5.05073
+  },
+  "64-256": {
+   "events": 159832,
+   "bits_per_event": 3.2043
+  },
+  "256-1024": {
+   "events": 639239,
+   "bits_per_event": 2.78643
+  },
+  "1024-2048": {
+   "events": 852350,
+   "bits_per_event": 2.64599
+  },
+  "2048-4096": {
+   "events": 1704573,
+   "bits_per_event": 2.65759
+  },
+  "4096-8192": {
+   "events": 3407255,
+   "bits_per_event": 2.65737
+  }
+ },
+ "seconds": 67
+}
