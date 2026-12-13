@@ -7,11 +7,19 @@
 set -u
 cd /data/chandan.singh/misc/ilogs
 export PYTHONPATH=$PWD HF_HOME=/data20/chandan.singh/.cache/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false \
-       TRITON_CACHE_DIR=/data20/chandan.singh/cache/triton/job_$SLURM_JOB_ID TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor/job_$SLURM_JOB_ID \
+       TRITON_CACHE_DIR=${TRITON_DIR:-/data20/chandan.singh/cache/triton/job_$SLURM_JOB_ID} TORCHINDUCTOR_CACHE_DIR=/data20/chandan.singh/cache/inductor/job_$SLURM_JOB_ID \
        GB_FMT0=1 GB_SEGMENT=$SEG
 PY=.venv/bin/python; B=data/benchmarks/gb_archive_bench.py
 run() { GB_VERSION=$1 $PY $B $2 64 48/128/mk --no-base 2>&1 | grep -E '^\{' | cut -c1-400; }
 echo "start $(TZ=America/New_York date) on $(hostname) SEG=$SEG"
-for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run ilogs-gpu-v19.10 $s; run ilogs-gpu-v20.0-cand $s; done
-for s in rate_pairlogs rate_enwik8; do run ilogs-gpu-v20.0-cand $s; run ilogs-gpu-v19.10 $s; done
+# round 2 (ROUND=2): a warm-up of both versions on t1_pairlogs first (kernels compiled into TRITON_DIR, rows tagged by GB_TAG),
+# then the arms in alternating order, rate sets three times
+if [ "${ROUND:-1}" = 2 ]; then
+  GB_TAG=warm run ilogs-gpu-v19.10 t1_pairlogs; GB_TAG=warm run ilogs-gpu-v20.0-cand t1_pairlogs
+  for s in t1_enwik8 t1_pairlogs; do run ilogs-gpu-v20.0-cand $s; run ilogs-gpu-v19.10 $s; done
+  for s in rate_pairlogs rate_enwik8; do run ilogs-gpu-v19.10 $s; run ilogs-gpu-v20.0-cand $s; run ilogs-gpu-v20.0-cand $s; run ilogs-gpu-v19.10 $s; run ilogs-gpu-v19.10 $s; run ilogs-gpu-v20.0-cand $s; done
+else
+  for s in t1_enwik8 t1_pairlogs rate_pairlogs rate_enwik8; do run ilogs-gpu-v19.10 $s; run ilogs-gpu-v20.0-cand $s; done
+  for s in rate_pairlogs rate_enwik8; do run ilogs-gpu-v20.0-cand $s; run ilogs-gpu-v19.10 $s; done
+fi
 echo "end $(TZ=America/New_York date)"

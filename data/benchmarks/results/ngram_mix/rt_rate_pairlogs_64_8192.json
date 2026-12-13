@@ -6,7 +6,7 @@
  "nmix": 0,
  "bytes": 67403803,
  "slots": 2449,
- "job": "2679253",
+ "job": "2679294",
  "lam16": [
   5715,
   19843,
@@ -32,96 +32,99 @@
    "ratio": 14.79549737394739,
    "out_bytes": 4555697,
    "sha": "d3208ab1740b9ebc",
-   "zip_s": 30.74,
-   "unzip_s": 64.61,
+   "zip_s": 64.35,
+   "unzip_s": 70.42,
    "roundtrip": true,
    "zip_nmix": {},
    "unzip": {
     "unzip_steps": 8000,
     "drain_steps": 8000,
-    "unzip_gpu_s": 61.257681369781494,
+    "unzip_gpu_s": 67.11784958839417,
     "steady_s": 0.0,
     "steady_tokens": 0,
-    "drain_s": 61.26,
+    "drain_s": 67.12,
     "accepted_per_step": 0.2031,
-    "slot_steps": 8687140
+    "slot_steps": 8686989
    }
   },
   "mix": {
    "ratio": 15.180917042320612,
    "out_bytes": 4440035,
    "sha": "3b12f7c6767b77ff",
-   "zip_s": 30.29,
-   "unzip_s": 59.94,
+   "zip_s": 29.05,
+   "unzip_s": 66.05,
    "roundtrip": true,
    "zip_nmix": {
-    "zip_draft_s": 2.996,
+    "zip_draft_s": 0.0,
     "rows": 10477738,
-    "drafts": 8088866
+    "drafts": 0,
+    "zip_wait_s": 1.853
    },
    "unzip": {
     "unzip_steps": 8000,
     "drain_steps": 8000,
-    "unzip_gpu_s": 56.97813391685486,
+    "unzip_gpu_s": 62.9745728969574,
     "steady_s": 0.0,
     "steady_tokens": 0,
-    "drain_s": 56.98,
-    "accepted_per_step": 0.2031,
-    "slot_steps": 8686678
+    "drain_s": 62.97,
+    "accepted_per_step": 0.2032,
+    "slot_steps": 8686315
    }
   },
   "mix2": {
    "ratio": 15.180917042320612,
    "out_bytes": 4440035,
    "sha": "3b12f7c6767b77ff",
-   "zip_s": 28.45,
-   "unzip_s": 47.82,
+   "zip_s": 27.21,
+   "unzip_s": 48.83,
    "roundtrip": true,
    "zip_nmix": {
-    "zip_draft_s": 1.005,
+    "zip_draft_s": 0.0,
     "rows": 10477738,
-    "drafts": 8088866
+    "drafts": 0,
+    "zip_wait_s": 0.0
    },
    "unzip": {
     "unzip_steps": 8000,
     "drain_steps": 8000,
-    "unzip_gpu_s": 44.92287063598633,
+    "unzip_gpu_s": 45.894423484802246,
     "steady_s": 0.0,
     "steady_tokens": 0,
-    "drain_s": 44.92,
-    "accepted_per_step": 0.2033,
-    "slot_steps": 8685815
+    "drain_s": 45.89,
+    "accepted_per_step": 0.2032,
+    "slot_steps": 8685871
    }
   },
   "plain2": {
    "ratio": 14.79549737394739,
    "out_bytes": 4555697,
    "sha": "d3208ab1740b9ebc",
-   "zip_s": 27.02,
-   "unzip_s": 47.7,
+   "zip_s": 26.87,
+   "unzip_s": 48.18,
    "roundtrip": true,
    "zip_nmix": {
-    "zip_draft_s": 1.005,
+    "zip_draft_s": 0.0,
     "rows": 10477738,
-    "drafts": 8088866
+    "drafts": 0,
+    "zip_wait_s": 0.0
    },
    "unzip": {
     "unzip_steps": 8000,
     "drain_steps": 8000,
-    "unzip_gpu_s": 44.72295951843262,
+    "unzip_gpu_s": 45.26037573814392,
     "steady_s": 0.0,
     "steady_tokens": 0,
-    "drain_s": 44.72,
+    "drain_s": 45.26,
     "accepted_per_step": 0.2032,
-    "slot_steps": 8686406
+    "slot_steps": 8685906
    }
   }
  },
  "deterministic": true,
  "ratio_gain_pct": 2.605,
  "plain_deterministic": true,
- "zip_s_overhead_pct": 5.29,
- "unzip_s_overhead_pct": 0.25,
+ "zip_s_overhead_pct": 1.27,
+ "unzip_s_overhead_pct": 1.35,
  "ref": {
   "same_rows": true,
   "rows": 10450963,

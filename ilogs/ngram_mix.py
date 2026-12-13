@@ -40,6 +40,7 @@ NDC = len(DCUT) + 1
 NB = NO * NDC  # buckets: order index * NDC + distance class
 NMIX_VERSION = 7  # gb_archive version byte: varint table id, then the archive from its own version byte
 TOTAL = 1 << 30
+LAZY = __import__("os").environ.get("ILOGS_NMIX_LAZY", "1") == "1"  # zip drafts per segment batch in a worker, overlapped with the GPU (same values)
 FAST_ZIP = __import__("os").environ.get("ILOGS_NMIX_FASTZIP", "1") == "1"  # zip_rows in one numba pass (0: the reference path; same values)
 
 # L (weight x 2^16) per bucket, fit on training / held-out text only (data/benchmarks/ngram_mix_fit.py): id -> (tb rule, L[NB])
@@ -134,7 +135,7 @@ if nb is not None:
 
 
 if nb is not None:
-    @nb.njit(cache=True, parallel=True)
+    @nb.njit(cache=True, parallel=True, nogil=True)
     def _zip_rows(y, starts, marker, tb, PW, ORD, lam, maxlen):
         """zip_rows in one pass: per segment (rows starts[k] .. starts[k + 1], markers skipped) the drafts of its coded events,
         bucketed and weighted; marker rows and rows without a draft get (-1, 0)"""
@@ -545,3 +546,62 @@ if HAVE_GPU:
         st = c.stats.setdefault("nmix", dict(zip_draft_s=0.0, rows=0, drafts=0))
         st["zip_draft_s"] = round(st["zip_draft_s"] + _t.time() - t0, 3); st["rows"] += len(DR); st["drafts"] += int((LL > 0).sum())
         return out
+
+
+    class ZipLazy:
+        """zip_prepare overlapped with the GPU (ILOGS_NMIX_LAZY, same values): the segments in the order the zip calls first
+        touch them, in batches of B, drafted by a worker thread (numba, GIL released) into pinned memory; ready(ci) waits for
+        the batches call ci needs and scatters them into the flat GPU arrays (dr ids, L) before the call's bounds."""
+
+        def __init__(self, c, segs, calls, dev, B=64):
+            from concurrent.futures import ThreadPoolExecutor
+            import time as _t
+            self.c, self.dev, self.t0 = c, dev, _t.time()
+            ln = np.array([len(x) for x in segs], np.int64)
+            self.offs = np.concatenate([[0], np.cumsum(ln)]).astype(np.int64)
+            N = int(self.offs[-1])
+            self.dr = torch.full((N,), -1, dtype=torch.int64, device=dev)
+            self.ll = torch.zeros(N, dtype=torch.int64, device=dev)
+            first = {}
+            for ci, call in enumerate(calls):
+                for k, _a, _t2 in call:
+                    first.setdefault(k, ci)
+            order = sorted((k for k in range(len(segs)) if ln[k]), key=lambda k: first.get(k, 1 << 60))
+            self.batches = [order[i:i + B] for i in range(0, len(order), B)]
+            self.need = {}  # call -> batches first needed there
+            for b, ks in enumerate(self.batches):
+                self.need.setdefault(min(first.get(k, 0) for k in ks), []).append(b)
+            self.done = set()
+            lam = np.asarray(c._nmix, np.int64)
+            seg_len, marker = c.segment, c.marker
+            self.ex = ThreadPoolExecutor(1)
+
+            def run(ks):
+                DR, LL = zip_rows([segs[k] for k in ks], marker, seg_len, lam)
+                ix = np.concatenate([np.arange(self.offs[k], self.offs[k + 1]) for k in ks])
+                return (torch.from_numpy(np.stack([ix, DR, LL])).pin_memory(),)
+            self.fut = [self.ex.submit(run, ks) for ks in self.batches]
+            self.wait_s, self.keep = 0.0, []
+
+        def ready(self, ci):
+            import time as _t
+            for b in self.need.get(ci, ()):
+                t = _t.time()
+                (h,) = self.fut[b].result()
+                self.wait_s += _t.time() - t
+                g = h.to(self.dev, non_blocking=True)
+                self.keep.append(h)
+                dp, L = packed(self.c.eng, g[1], g[2])
+                self.dr.index_copy_(0, g[0], dp); self.ll.index_copy_(0, g[0], L)
+                self.fut[b] = None
+
+        def rows(self, ix):
+            return self.dr[ix], self.ll[ix]
+
+        def close(self):
+            import time as _t
+            self.ex.shutdown(wait=True)
+            self.keep = []
+            st = self.c.stats.setdefault("nmix", dict(zip_draft_s=0.0, rows=0, drafts=0))
+            st["zip_wait_s"] = round(st.get("zip_wait_s", 0.0) + self.wait_s, 3)
+            st["rows"] += int(self.offs[-1])

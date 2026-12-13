@@ -509,7 +509,7 @@ class EngineCoder(vc.VllmCoder):
         nmr = None  # ngram-mix (ilogs/ngram_mix.py): per row the packed draft column and weight, from the segment's own events
         if getattr(self, "_nmix", None) is not None:
             from . import ngram_mix as _NM
-            nmr = _NM.zip_prepare(self, segs, fz, ZIP_GRAPH, dev)
+            nmr = _NM.ZipLazy(self, segs, calls, dev) if _NM.LAZY else _NM.zip_prepare(self, segs, fz, ZIP_GRAPH, dev)
         for ci, call in enumerate(calls):
             M = sum(t for _, _, t in call)
             if ZIP_PREP and ZIP_PREP_CHUNK > 1 and ci % ZIP_PREP_CHUNK == 1:  # call ci - 1 is queued: build the next batch now
@@ -519,6 +519,8 @@ class EngineCoder(vc.VllmCoder):
             else:
                 rs, rp, tl_ = tiles_for([k % S for k, _, _ in call], [a for _, a, _ in call], [t for _, _, t in call], dev, qt=self.eng.qzip)
                 idx = torch.from_numpy(np.concatenate([np.arange(offs[k] + a, offs[k] + a + t) for k, a, t in call])).to(dev)
+            if nmr is not None and _NM.LAZY:
+                nmr.ready(ci)
             if ZIP_GRAPH and M >= 2048 and nmr is None:
                 zr = self._zip_graph_call(zg, tin[idx], rs, rp, tl_, ttg[idx])
                 if zr is not None:
@@ -534,7 +536,7 @@ class EngineCoder(vc.VllmCoder):
             if fz is not None:
                 for c in range(0, M, ZIP_HCHUNK):
                     ix = idx[c:c + ZIP_HCHUNK]
-                    lo, hi = fz.bounds(h[c:c + ZIP_HCHUNK], ttg[ix]) if nmr is None else _NM.zip_bounds(fz, h[c:c + ZIP_HCHUNK], ttg[ix], nmr[0][ix], nmr[1][ix])
+                    lo, hi = fz.bounds(h[c:c + ZIP_HCHUNK], ttg[ix]) if nmr is None else _NM.zip_bounds(fz, h[c:c + ZIP_HCHUNK], ttg[ix], *(nmr.rows(ix) if _NM.LAZY else (nmr[0][ix], nmr[1][ix])))
                     lo_all[ix] = lo; hi_all[ix] = hi
                 r0 += M
                 continue
@@ -543,6 +545,8 @@ class EngineCoder(vc.VllmCoder):
                 lo, hi = vc.bounds_rows_block(lg, ttg[idx[c:c + 2048]])
                 lo_all[idx[c:c + 2048]] = lo; hi_all[idx[c:c + 2048]] = hi
             r0 += M
+        if nmr is not None and _NM.LAZY:
+            nmr.close()
         lo_h, hi_h = lo_all.cpu().numpy(), hi_all.cpu().numpy()
         if zg["g"]:
             self.stats["zip_graph"] = dict(graphs=len(zg["g"]), replays=sum(e["n"] for e in zg["g"].values()), calls=len(calls))
