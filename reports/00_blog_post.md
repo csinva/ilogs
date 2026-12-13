@@ -298,7 +298,9 @@ counted in any compressed size. They are a fixed cost, needed once on each machi
 each archive, so they matter less the more data they serve. ilogs is also built for text only: we trained the model on
 logs and prose and tested it only on text, so images, audio or files that are already compressed are better left to
 other tools. The same approach, a small model and engine trained and built for one kind of data, could be extended to
-other domains, such as biological images. Check out the code today on
+other domains, such as biological images; small pretrained transformers already compress images and audio better than
+standard codecs, even with their own size counted ([Heurtel-Depeiges et al., 2024](https://arxiv.org/abs/2410.05078)).
+Check out the code today on
 [GitHub](https://github.com/csinva/ilogs).
 
 ::: details.fail What we tried & left out
