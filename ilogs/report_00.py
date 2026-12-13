@@ -192,7 +192,7 @@ def benchmark_charts(overview, ablations):
         return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
                      tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
-    def loghub():  # Loghub (never fine-tuned on): ilogs-v1 and the classical compressors, the only ones run there
+    def loghub():  # Loghub (13 of 14 systems unseen; OpenSSH shares 1.9% of 32-token windows with webserver_logs_id): ilogs-v1 and the classical compressors, the only ones run there
         P, C = bench.loghub_points(), bench.loghub_classical()
         out = []
         for p in overview:
@@ -242,7 +242,7 @@ def benchmark_charts(overview, ablations):
              ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
              ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
              ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"),
-             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (never trained on)"))
+             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (13 of 14 systems unseen in training)"))
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)

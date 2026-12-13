@@ -107,7 +107,8 @@ ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors
 sessions.
 
 {view loghub} Compression ratio and zip + unzip time per GB on [Loghub](https://arxiv.org/abs/2008.06448), system logs
-from 14 systems that no model here was trained on: 384 KB from each system for the ratio and 64 MB for the time. ilogs-v0.5,
+from 14 systems. 13 of them are absent from our training data; OpenSSH shares 1.9% of its 32-token windows
+with an sshd log source in training. We use 384 KB from each system for the ratio and 64 MB in all for the time. ilogs-v0.5,
 gptzip, FineZip, Nacrith and tufazip v2 were not run on it; ratios are pooled over the 14 systems. The log compressors (brown) are their
 published code, timed on one CPU stream and divided over 8 logical CPUs as for the classical compressors; only LogLite
 restored every file exactly. Logzip is left out because its code has no decompressor.
