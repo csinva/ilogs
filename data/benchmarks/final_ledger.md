@@ -30,6 +30,7 @@ Rules (Sec. 3):
 |---|---|---|---|---|---|---|
 | 1 | 2026-12-13 08:41-09:31 EST | pre-registration 80bae6ac (tag pre-squash-2026-12-13; squashed into 5a85517a) | ilogs-gpu-v21-cand-w53b-v203 vs ilogs-gpu-v20.3 (v20.2, xz -9e context) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/summary.json | **FAIL** (type-mean ratio +0.16% < +0.3%; all other criteria pass) |
 | 2 | 2026-12-13 (pre-registered 14:55 EST) | pre-registration: this commit | ilogs-gpu-v21-cand-v7s vs ilogs-gpu-v20.2 (current API default) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look2_A.json, look2_B.json | pending |
+| 3 | 2026-12-13 (pre-registered 16:25 EST) | pre-registration: this commit | ilogs-gpu-v21-cand-v7l vs ilogs-gpu-v21-cand-long-window (long-window line; gb_agent skipped for budget) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look3_A.json, look3_B.json | pending |
 
 ## Look #1 pre-registration (written 2026-12-13 08:41 EST, before any job of this look was submitted)
 
@@ -119,3 +120,43 @@ Rules (Sec. 3):
   digests match between the looks; gb_agent through v20.3 (equal to v20.2's bytes there).
 - **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
   after seeing FINAL numbers. This is the last planned look on v1 with a short-window candidate in this round.
+
+## Look #3 pre-registration (written 2026-12-13 16:25 EST, before any job of this look was submitted)
+
+- **Candidate:** `ilogs-gpu-v21-cand-v7l` (ilogs/versions.py): `ilogs-gpu-v21-cand-long-window` (the 20-layer long-window model's
+  line on v20.3's rules: v18wc_long's architecture and windows, no token pairs, copies 64/192, kv_gb 48, per-archive mixture choice,
+  small-archive layout) with the integer model swapped to v7l_lr6 (int sha256 c4fe32c5; v18wc_long healed on the decontaminated
+  mix v7, picked by the fixed selection rule; DEV long panel 16K clean macro -1.02% bpb vs v18wc_long), plus the final-eng-xz
+  archive options that apply to a model without pairs: base64 side stream, no mixture probe at <= 1K segments, API xz pick. Its
+  DEV type panel against the control runs in this same round (job 2687495, already submitted); this look is run once whatever the
+  DEV outcome, and both are reported.
+- **Asked by:** coordinator (ilogs main session), for the long-window line of the release. Run by a session that has seen no FINAL
+  output beyond the summary rows of looks #1 and #2 above (per-type totals); no FINAL file is read except by the runner.
+- **Arms:** the candidate and `ilogs-gpu-v21-cand-long-window` (the current long-window version; the reference for every
+  criterion). Both arms full (zip and unzip) in both jobs. No v20.2 arm and no new xz run.
+- **Files:** the scored files of data/benchmarks/final_manifest.json, hashed first (abort on any sha256 or size difference), as in
+  looks #1 and #2, **minus the gb_agent type** (one 594 MB archive), skipped for both arms in both jobs with the runner's SKIP
+  option. Reason (budget, fixed now): the long-window model codes at about 130 min of zip + unzip per GB at 16K, so gb_agent alone
+  would take about 77 min per arm per job, about 5 H100-hours for the look, over this round's 10 H100-hour budget. Scored: 3 types,
+  65 files (agent 11, syslog 2, synthetic 52).
+- **One look = two GPU jobs with opposite arm order**, code = git HEAD's `ilogs/` at submission (this commit), one H100 each:
+  - job A: `sbatch -J il01b-rel-long-final-look3-A -p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=200G --time=02:00:00
+    --exclude=voyage-gpu-[1-2],voyage-gpu-5,voyage-gpu-6,voyage-gpu-8,voyage-gpu-11,voyage-gpu-34,voyage-gpu-41
+    -o reports/slurm_scripts/slurm_logs/%x_%j.out --export=ALL,LABEL=look3_A,ARMS="ilogs-gpu-v21-cand-v7l ilogs-gpu-v21-cand-long-window",SKIP="ilogs-gpu-v21-cand-v7l:gb_agent ilogs-gpu-v21-cand-long-window:gb_agent"
+    reports/slurm_scripts/il01b_final_look.sh`
+  - job B: the same with `-J il01b-rel-long-final-look3-B`, `LABEL=look3_B` and `ARMS="ilogs-gpu-v21-cand-long-window ilogs-gpu-v21-cand-v7l"`
+  - runner: data/benchmarks/type_panel/final_look.py, unchanged from look #2 (per-type totals only, to final_v1/look3_A.json,
+    look3_B.json).
+- **Pass criteria (as looks #1 and #2, with `ilogs-gpu-v21-cand-long-window` as the reference, over the 3 scored types):**
+  1. Ratio: per type, the geometric mean over the type's files (input > 0 bytes) of the per-file ratio change, candidate vs the
+     control, averaged over jobs A and B. Mean over the 3 types >= +0.3%, and no type below -0.5%.
+  2. Exactness and determinism: every candidate and control round trip in both jobs exact, and every candidate and control archive
+     has the same sha in job A and job B (per-type digest of the ordered archive shas).
+  3. Order-averaged J (1.2 x zip + unzip seconds, per type summed over its files, min/GB): the candidate's change vs the control in
+     job A and in job B, averaged. Mean over the 3 types <= +5%, and no type over +15%.
+  4. Leak-clean: met by construction (build-time audit).
+- **Known, fixed before the run:** both arms are unregistered coders, so each archive with a model frame carries the coder's name;
+  the candidate's name (22 bytes) is 8 bytes shorter than the control's (30), a small credit to the candidate on small files. A
+  name-neutral check (candidate charged 8 bytes per file) is reported as information, not a criterion.
+- **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
+  after seeing FINAL numbers. This is the only planned look on v1 with the long-window candidate.

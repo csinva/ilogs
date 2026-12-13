@@ -1325,3 +1325,15 @@ VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"] = dict(VERSIONS["ilogs-gpu-v21-cand-
 VERSIONS["ilogs-gpu-v21-cand-v7s"] = dict(
     VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"], model="/data20/chandan.singh/runs/lp03_ft/v7s_lr12/merged",
     coder=dict(VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v7s_lr12/model.safetensors"))
+# v21-cand-v7l (2026-12-13, long-window release agent) = ilogs-gpu-v21-cand-long-window (v18wc_long architecture and windows, 20
+# layers, no token pairs, copies 64/192, kv_gb 48, v20.3's per-archive mixture choice and small-archive layout) with the model
+# swapped to v7l_lr6 (v18wc_long healed on the decontaminated mix v7, picked by the fixed selection rule; int sha256 c4fe32c5;
+# DEV long panel 16K clean macro -1.02% bpb vs v18wc_long, 32K -0.99%), plus the final-eng-xz archive options that apply to a
+# model without pairs: base64 side stream (field "b64"), no mixture probe at <= 1K segments (nmix_skip_seg; no API path of this
+# model uses such segments) and the API's xz pick (xz_pick). Mixture: nmix 1 + nmix_probe as the control (the probe decides).
+VERSIONS["ilogs-gpu-v21-cand-v7l"] = dict(
+    VERSIONS["ilogs-gpu-v21-cand-long-window"], model="/data20/chandan.singh/runs/lp03_ft/v7l_lr6/merged",
+    coder=dict(VERSIONS["ilogs-gpu-v21-cand-long-window"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v7l_lr6/model.safetensors"),
+    archive=dict(VERSIONS["ilogs-gpu-v21-cand-long-window"]["archive"],
+                 fields=tuple(VERSIONS["ilogs-gpu-v21-cand-long-window"]["archive"]["fields"]) + ("b64",),
+                 **{k: VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"]["archive"][k] for k in ("nmix_skip_seg", "xz_pick")}))
