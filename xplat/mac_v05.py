@@ -170,7 +170,7 @@ def zip_forward(model, segs, start):
         los.append(torch.cat(lo_g)); sizes.append(torch.cat(sz_g))
     sync()
     BITS.clear()
-    BITS.extend(float((24.0 - torch.log2(sz.double())).sum()) for sz in sizes)   # ideal code length per segment (bits)
+    BITS.extend(float((24.0 - torch.log2(sz.cpu().double())).sum()) for sz in sizes)   # ideal code length per segment (bits)
     out = []
     for lo, sz in zip(los, sizes):
         e = Enc()

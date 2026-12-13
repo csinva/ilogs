@@ -537,6 +537,8 @@ def main():
             PR.find_shared = _find0
         os.environ.setdefault("GB5_SEGMENT", str(seg))
         gb = gb_expand.parse_gb(open(os.path.join(a.blobs, idx["gb"]), "rb").read(), D, getattr(m, "Vid", m.V))   # ids: base + n with pairs
+        if gb.get("segment"):                            # size-tier archive (version 6): its own segment length
+            seg = gb["segment"]
         if gb["gains"]:                                  # v16: per-archive norm gains, added to the loaded model's G tensors
             gb_expand.apply_gains(m, gb["gains"])
             print(f"archive gains: {len(gb['gains'])} tensors", flush=True)

@@ -110,8 +110,13 @@ def parse_gb(blob, D, V):
         return g
     if blob[:4] == AMAGIC and blob[4] == 5:
         return parse_gb5(blob, D, V)
+    if blob[:4] == AMAGIC and len(blob) > 14 and blob[4] == 6:   # size tier (main gb_archive TIER_VERSION): version 5 at its own
+        seg, p = _varint(blob, 14)                                # segment length, varint after the flags byte; "segment" tells
+        g = parse_gb5(bytes(blob[:4]) + bytes([5]) + bytes(blob[5:14]) + bytes(blob[p:]), D, V, segment=int(seg))   # the decoder
+        g["segment"] = int(seg)
+        return g
     if blob[:4] != AMAGIC or blob[4] not in (2, 3):
-        raise ValueError("not a version-2 / 3 / 5 GB archive")
+        raise ValueError("not a version-2 / 3 / 5 / 6 / 7 GB archive")
     fp = bytes(blob[5:13])
     pos = 13
     fl = blob[pos]; pos += 1
