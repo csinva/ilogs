@@ -10,10 +10,10 @@
   <a href="#research-side-projects">🧪 research</a>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">
-  <img src="https://img.shields.io/badge/python-%E2%89%A53.11-blue">
-  <img src="https://img.shields.io/badge/torch-%E2%89%A52.5-blue">
-  <img src="https://img.shields.io/badge/status-Early%20research-orange">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-00a35c">
+  <img src="https://img.shields.io/badge/python-%E2%89%A53.11-00a35c">
+  <img src="https://img.shields.io/badge/torch-%E2%89%A52.5-00a35c">
+  <img src="https://img.shields.io/badge/status-Early%20research-00a35c">
 </p>
 
 <!-- user-written:start (the user's own text: agents must not edit, reword, move or delete anything up to user-written:end) -->
