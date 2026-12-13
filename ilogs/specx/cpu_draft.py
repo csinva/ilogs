@@ -219,8 +219,12 @@ def worker(w, W, ar, tbits, NOCC, DEPTH):
         ep = e; idle = time.perf_counter()
 
 
-def _shutdown(ctl, procs, shm):
-    """Stop the workers and free the segments (CpuDrafter.close, also run by weakref.finalize at GC or interpreter exit)."""
+def _shutdown(ctl, procs, shm, owner_pid=None):
+    """Stop the workers and free the segments (CpuDrafter.close, also run by weakref.finalize at GC or interpreter exit).
+    Fork-safe: only the process that created the drafter stops its workers and unlinks its segments; a forked child that
+    inherits the drafter and drops it (or exits) leaves the parent's workers and shared memory alone."""
+    if owner_pid is not None and os.getpid() != owner_pid:
+        return
     try:
         ctl[1] = 1
     except Exception:  # noqa: BLE001
@@ -238,6 +242,17 @@ def _shutdown(ctl, procs, shm):
             h.unlink()
         except FileNotFoundError:
             pass
+
+
+def _forget_in_child(ref):
+    """os.register_at_fork hook: a child forked after the drafter started must not own its workers. multiprocessing's exit
+    handler terminates every daemonic process in multiprocessing.process._children, which a plain os.fork() copies, so
+    without this a forked child's sys.exit would kill the parent's draft workers."""
+    import multiprocessing.process as mpp
+    d = ref()
+    if d is not None:
+        for p in d.procs:
+            mpp._children.discard(p)
 
 
 class CpuDrafter:
@@ -266,7 +281,9 @@ class CpuDrafter:
         self.procs = [ctx.Process(target=worker, args=(w, W, self.a, tbits, NOCC, DEPTH), daemon=True) for w in range(W)]
         for p in self.procs:
             p.start()
-        self._fin = weakref.finalize(self, _shutdown, self.a["ctl"], self.procs, self.shm)
+        self._fin = weakref.finalize(self, _shutdown, self.a["ctl"], self.procs, self.shm, os.getpid())
+        import functools
+        os.register_at_fork(after_in_child=functools.partial(_forget_in_child, weakref.ref(self)))
 
     def _set_off(self, off):
         o = self.a["off"]
