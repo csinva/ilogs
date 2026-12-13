@@ -8,7 +8,7 @@ Syntax, on top of ordinary markdown (raw HTML is allowed too):
   ## Heading {#id}               section with a link target, e.g. "## 4. Conclusion {#sec-4}"
   {{name}}  {{name:.1f}}         a number from the benchmark data (Python format spec after ":"), e.g.
                                  {{ratio:.1f}}; any Python expression over these names also works
-  ::: details Summary            a collapsed section, closed by ":::"  (::: details.fail for "tried & left out")
+  ::: details Summary            a collapsed section, closed by ":::"  (::: details.fail for a failed experiment)
   ::: figure fig-2 toggle        a figure: the graphic named after the id, then the caption; the first
                                  paragraph is the bold caption line, later paragraphs the grey sub line
   ::: table tab-1 name           a table: same, the paragraph becomes its caption (no tables at the moment)
@@ -18,6 +18,7 @@ Graphics: hero (Fig. 1), toggle (Fig. 2, the tabbed chart), flow (the coding dia
 Numbers: version, ratio, ratio_gain, speedup, best_neural_ratio, fastest_neural_days, round_trip_min,
   zip_time, unzip_time, zip_vs_v1, unzip_vs_v1, small_zip_s, small_unzip_s, pairlogs_ratio, enwik8_ratio,
   zstd_space_pct, segment_k, n_steps.
+  Fig. 2 caption paragraphs starting "{view k1 k2}" show only while one of those views is selected.
 -->
 
 # Way faster lossless text compression with LLMs
@@ -74,21 +75,45 @@ compresses the ranks with bzip2. Nacrith mixes a small language model (SmolLM2-1
 before arithmetic coding. tufazip v2 was built for the 1 GB Wikipedia file of
 the Large Text Compression Benchmark and trains its model as it compresses. Times are estimates
 per GB on one H100 GPU, or on 4 CPU cores for the classical compressors.
-[Fig. 2](#fig-2) is interactive: the buttons above it switch between nine views of the results, and hovering over a
+[Fig. 2](#fig-2) is interactive: the buttons below it switch between nine views of the results, and hovering over a
 line, point or label highlights that compressor.
 
 ::: figure fig-2 toggle
-**Fig. 2.** Compression ratio against estimated time for every compressor. The buttons switch between views: zip + unzip,
-zip and unzip time per GB on one H100; zip and unzip time per GB on a Mac; zip + unzip time for one 10 MB archive; and
-and zip + unzip time per GB on Wikipedia, on the agent logs alone, or on
-[Loghub](https://arxiv.org/abs/2008.06448), system logs from 14 systems that no model here was trained on.
+**Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views.
 
-Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments give the model more context and cost time. Classical compressors, Nacrith and tufazip v2 are single settings. Times are for one H100 GPU for the language models (ilogs also had 8 CPU cores) or 4 CPU cores for the
-classical compressors. Mac: an Apple M5 Max laptop with 48 GB; ilogs reads and writes the same archives as on the H100,
-ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU, tufazip cannot run there, and FineZip and Nacrith have no Mac runs. 10 MB: ilogs v1 from small runs and 64 MB runs, counting one model load;
-ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB over 100.
-The agent logs are the OpenCode, Claude Code and Codex sessions. Loghub: 384 KB from each of its 14 systems for the
-ratio and 64 MB for the time; only ilogs-v1 and the classical compressors were run on it.
+{view total} Zip + unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU
+cores for the classical compressors. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+
+{view zip} Zip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores for
+the classical compressors. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+
+{view unzip} Unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores
+for the classical compressors. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+
+{view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads and writes the same
+archives as on the H100; ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU; tufazip cannot run there, and FineZip
+and Nacrith have no Mac runs.
+
+{view mb10} Zip + unzip time for one 10 MB archive. ilogs-v1 from small runs and 64 MB runs, counting one model load;
+ilogs-v0.5 as its model load plus its batch time at 10 MB; the other compressors as their time per GB divided by 100.
+
+{view wiki} Compression ratio and zip + unzip time per GB on Wikipedia alone (enwik8).
+
+{view logs} Compression ratio and zip + unzip time per GB on the agent logs alone: OpenCode, Claude Code and Codex
+sessions.
+
+{view loghub} Compression ratio and zip + unzip time per GB on [Loghub](https://arxiv.org/abs/2008.06448), system logs
+from 14 systems that no model here was trained on: 384 KB from each system for the ratio and 64 MB for the time. Only
+ilogs-v1, the classical compressors and four log compressors were run on it. The log compressors (brown) are their
+published code, timed on one CPU stream and divided over 8 logical CPUs as for the classical compressors; only LogLite
+restored every file exactly. Logzip is left out because its code has no decompressor.
+
+Higher points mean smaller archives; farther left means faster, on a log scale. Each line varies one setting: for
+ilogs-v1, the segment length (2K to 16K events for our main model, lower, and 8K to 32K for a model whose attention looks
+further back, upper, joined into one line); for ilogs-v0.5, the segment length (512 to 8,192 tokens); for gptzip, the
+model (GPT-2, SmolLM2-135M, Qwen3-0.6B-Base); for FineZip, the chunk length (128, 512 and 2,048 tokens). Longer segments
+give the model more context and cost time. Classical compressors, Nacrith, tufazip v2 and the log compressors are single
+settings.
 :::
 
 **Speed & ratio.** Per GB on one H100, ilogs sits about three orders of magnitude to the left of the other language
@@ -313,7 +338,7 @@ standard codecs, even with their own size counted ([Heurtel-Depeiges et al., 202
 Check out the code today on
 [GitHub](https://github.com/csinva/ilogs).
 
-## 5. Related work {#sec-5}
+::: details Related work
 
 **Language modeling as compression.** [Shannon (1948)](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x) showed that
 a source's entropy bounds how short a lossless code can be, and [later estimated](https://doi.org/10.1002/j.1538-7305.1951.tb01366.x)
@@ -376,24 +401,6 @@ with drafts that cost almost nothing to make. Sliding-window attention ([Longfor
 size ([He, 2025](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/)) led to our integer
 kernels. ilogs-v0.5 ran on [vLLM](https://arxiv.org/abs/2309.06180), and we shrank Qwen3 by pruning and distillation,
 as in [Sheared LLaMA](https://arxiv.org/abs/2310.06694) and [Minitron](https://arxiv.org/abs/2407.14679).
-
-::: details.fail What we tried & left out
-- **Tuning on each archive.** Tuning normalization gains at zip time saved 0.3% of bits out of sample, made zip 6×
-  slower on a 10 MB archive and not repeatable.
-- **Model-priced copies at zip time.** Choosing copies with the model’s own costs gained 0.8% ratio but made zip
-  1.2× slower.
-- **A scan layer.** Replacing one attention layer with integer sliding sums cost 0.4% of bits for at most 6% faster unzip.
-- **A two-level output head.** It cost 2.1% of bits and did not transfer across kinds of text.
-:::
-
-::: details Computational cost
-This comparison reuses existing benchmark runs.
-:::
-
-::: details Reproducibility
-[Fig. 2](#fig-2) uses {{segment_k}}K segments for ilogs {{version}} where a single point is quoted, and every compressor
-gets the same input bytes. The text of this post is `reports/00_blog_post.md`; `ilogs/report_00.py` fills in the numbers,
-figures and tables from the benchmark results and writes this page.
 :::
 
 [gptzip]: https://github.com/jxmorris12/gptzip

@@ -1,6 +1,7 @@
 """Build the blog post (reports/00_blog_post.html) from its text, reports/00_blog_post.md, and the benchmark data."""
 import argparse
 import html
+import json
 import re
 from pathlib import Path
 import subprocess
@@ -22,6 +23,8 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
                '3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
 _LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
+LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
+LOG_TOOLS = (("logreducer", "LogReducer"), ("logshrink", "LogShrink"), ("denum", "Denum"), ("loglite", "LogLite"))
 LOGO = (f'<svg class="leafmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -0.5 17 39" aria-hidden="true">{_LEAF}</svg>'
         '<span class="affil-name">Voyage AI</span>')  # the leaf, then the name set in the page's Lato (the wordmark's own lettering looked off)
 
@@ -149,7 +152,8 @@ def benchmark_charts(overview, ablations):
     from long_bench_table import CLASSIC_GRAY, NEURAL_GRAY, fmt, tick
 
     notes = (dict(id="classical", text="Classical baselines", color=darken(CLASSIC_GRAY)),
-             dict(id="neural", text="Language model baselines", color=darken(NEURAL_GRAY), below=True))
+             dict(id="neural", text="Language model baselines", color=darken(NEURAL_GRAY), below=True),
+             dict(id="logtools", text="Log compressors", color=darken(LOGTOOL_COLOR)))
     # The shared plots supply ratio values in their tooltip text at higher precision.
     overview = [dict(p, tip=re.sub(r"(ratio )([0-9]+[.][0-9]+)",
                                    lambda m: f"{m[1]}{float(m[2]):.1f}", p["tip"])) for p in overview]
@@ -200,6 +204,19 @@ def benchmark_charts(overview, ablations):
                 out.append(dict(p, y=v["ratio"], zip=v["zip"], unzip=v["unzip"], x=v["zip"] + v["unzip"], parts=None,
                                 tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}× · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
                                     f'zip + unzip {duration(v["zip"] + v["unzip"])} per GB'))
+        for tool, name in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
+            f = ROOT / "data/benchmarks/results" / tool / "loghub.json"  # per-GB times over 8 workers as for the classical ones
+            r = json.loads(f.read_text()) if f.exists() else {}
+            fs = list(r.get("files", {}).values())
+            if not fs or r.get("zip_s_per_GB") is None or r.get("unzip_s_per_GB") is None:  # Logzip: no decompressor
+                continue
+            y = sum(x["bytes"] for x in fs) / sum(x["size"] for x in fs)
+            z, u = r["zip_s_per_GB"] / 8, r["unzip_s_per_GB"] / 8
+            ok = sum(bool(x["roundtrip"]) for x in fs)
+            out.append(dict(label=name, y=y, zip=z, unzip=u, x=z + u, color=LOGTOOL_COLOR, tcolor=darken(LOGTOOL_COLOR), marker="square",
+                            note="logtools", hl=True, src=("logtools", name),
+                            tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB · '
+                                f'{"every file restored exactly" if ok == len(fs) else f"{ok} of {len(fs)} files restored exactly"}'))
         return out
     views = (("total", "Zip + unzip", total, "Zip + unzip time per GB"),
              ("zip", "Zip", zip_, "Zip time per GB"),
@@ -215,13 +232,14 @@ def benchmark_charts(overview, ablations):
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
     panels = "".join(f'<div class="view view-{k}">{panel(pts, f"Compression ratio against {xl[0].lower() + xl[1:]}", xl, 780, 290)}</div>'
                      for k, name, pts, xl in views)
-    rules = "".join(f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
+    rules = "".join(f"figure:has(#fig3-{k}:checked) .vsub-{k} {{display:block}} "
+                    f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}] {{background:#315a72; color:#fff}} "
                     f"#fig3-{k}:focus-visible ~ .segmented label[for=fig3-{k}] {{outline:2px solid #315a72; outline-offset:2px}} "
                     f"#fig3-{k}:checked ~ .views .view-{k} {{display:block}}\n"
                     f"#fig3-{k}:checked ~ .segmented label[for=fig3-{k}]::after {{content:''; position:absolute; inset:-4px; border-radius:9px; "
                     f"border:1.5px solid #4f8fb8; pointer-events:none; animation:seg-pulse 2.4s ease-in-out infinite}}\n" for k, *_ in views)
-    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="segmented" role="radiogroup" aria-label="View">{labels}</div>'
-              f'<div class="views">{panels}</div></div>')
+    toggle = (f'<style>{rules}</style><div class="view-toggle">{radios}<div class="views">{panels}</div>'
+              f'<div class="segmented" role="radiogroup" aria-label="View">{labels}</div></div>')  # buttons below the chart
     return hero, ablation, toggle
 
 
@@ -395,7 +413,7 @@ article figure > figcaption {margin-top:.5rem}
 article figcaption .sub {font-weight:normal}
 .view-toggle {text-align:center}
 .view-toggle input {position:absolute; opacity:0; pointer-events:none}
-.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; margin:.1rem 0 .6rem; font-size:.82rem}
+.view-toggle .segmented {display:inline-flex; flex-wrap:wrap; justify-content:center; border:1px solid #b8c7cf; border-radius:6px; margin:.5rem 0 .2rem; font-size:.82rem}
 .view-toggle .segmented label {position:relative; padding:.28rem .85rem; cursor:pointer; color:#315a72; user-select:none; transition:background .15s, color .15s}
 .view-toggle .segmented label:first-child {border-radius:5px 0 0 5px}
 .view-toggle .segmented label:last-child {border-radius:0 5px 5px 0}
@@ -404,6 +422,7 @@ article figcaption .sub {font-weight:normal}
 @media (prefers-reduced-motion:reduce) {.view-toggle .segmented label::after {animation:none !important; opacity:.55}}
 .view-toggle .segmented label + label {border-left:1px solid #b8c7cf}
 .view-toggle .view {display:none}
+figcaption .vsub {display:none}
 .chart-mobile {display:none}
 .benchmark-legend {display:flex; flex-wrap:wrap; justify-content:center; gap:.25rem 1rem; margin:.7rem 0 .1rem; font-size:.8rem}
 .benchmark-legend span {display:inline-flex; align-items:center; gap:.32rem}
@@ -580,7 +599,12 @@ def render_markdown(text, nums, graphics, tables):
                 j += 1
             paras = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(lines[i + 1:j])) if p.strip()]
             head = inline(paras[0])
-            sub = "".join(f'<div class="sub">{inline(p)}</div>' for p in paras[1:])
+            def subp(p):  # "{view k1 k2} text": shown only while one of those Fig. 2 views is selected
+                m = re.match(r"^\{view ([\w ]+)\}\s*", p)
+                if not m:
+                    return f'<div class="sub">{inline(p)}</div>'
+                return f'<div class="sub vsub {" ".join("vsub-" + k for k in m[1].split())}">{inline(p[m.end():])}</div>'
+            sub = "".join(subp(p) for p in paras[1:])
             if kind == "figure":
                 html_ = f'<figure id="{ident}">\n{graphics[name]}\n<figcaption>{head}{sub}</figcaption>\n</figure>'
             elif name == "md":  # a markdown table: the first paragraph is the caption, the rest the table
