@@ -1,0 +1,118 @@
+{
+ "method": "NNCP v3.3 (2024-06-05), enwik8 profile",
+ "code": "bellard.org/nncp (nncp-2024-06-05.tar.gz)",
+ "licence": "MIT (nncp.c); LibNC binary, freely redistributable",
+ "config": "readme 'current best model for enwik8': --cuda --profile enwik8 --preprocess 4096,512 (Transformer, online training)",
+ "commit": "880e3df",
+ "set": "pairlogs",
+ "workers": 1,
+ "hardware": "NVIDIA H100 80GB HBM3 (host CPU Intel(R) Xeon(R) Platinum 8468V, 16 cores)",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679562",
+  "2679817"
+ ],
+ "timing": "wall clock of each zip / unzip process (process start and model / dictionary load included); load_s: the same on a one-line input",
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "size": 272870,
+   "ratio": 3.655403672078279,
+   "zip_s": 479.0290225360077,
+   "unzip_s": 477.5655352640024,
+   "roundtrip": true,
+   "sha": "d483d77dd563dc25",
+   "slurm_job": "2679562",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "size": 272723,
+   "ratio": 3.649530842649868,
+   "zip_s": 486.84471767698415,
+   "unzip_s": 488.24340972400387,
+   "roundtrip": true,
+   "sha": "065c00c712468f9f",
+   "slurm_job": "2679562",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "size": 234285,
+   "ratio": 4.239989756066329,
+   "zip_s": 553.8840022189834,
+   "unzip_s": 538.1318674890208,
+   "roundtrip": true,
+   "sha": "0a68de800c997cb2",
+   "preprocess": false,
+   "note": "word preprocessor did not finish in 300 s (cycles); coded without --preprocess",
+   "slurm_job": "2679817",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "size": 236556,
+   "ratio": 4.163576489287949,
+   "zip_s": 366.4863095509936,
+   "unzip_s": 365.4799002179934,
+   "roundtrip": true,
+   "sha": "bcc7dc7c860519a3",
+   "slurm_job": "2679817",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "size": 237695,
+   "ratio": 4.182065251688088,
+   "zip_s": 405.4470738370146,
+   "unzip_s": 408.9201179330121,
+   "roundtrip": true,
+   "sha": "51791506095e6405",
+   "slurm_job": "2679817",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "size": 262087,
+   "ratio": 3.8000358659529088,
+   "zip_s": 475.4008500209893,
+   "unzip_s": 467.28893377500935,
+   "roundtrip": true,
+   "sha": "1c5e8b8e57e56d1b",
+   "slurm_job": "2679817",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_jobs": {
+  "2679562": {
+   "zip_s": 1.2575464349938557,
+   "unzip_s": 0.9496637579868548,
+   "bytes": 265,
+   "roundtrip": true
+  },
+  "2679817": {
+   "zip_s": 1.4283735310018528,
+   "unzip_s": 1.088980027998332,
+   "bytes": 265,
+   "roundtrip": true
+  }
+ },
+ "load_zip_s": 1.4283735310018528,
+ "load_unzip_s": 1.088980027998332,
+ "load_s": 1.4283735310018528,
+ "n_files": 6,
+ "bytes": 5961042,
+ "size": 1516216,
+ "ratio_gm": 3.9403098368507408,
+ "ratio_pooled": 3.931525587383328,
+ "zip_s_per_MB": 462.75831216337036,
+ "unzip_s_per_MB": 459.49951103096606,
+ "zip_s_per_GB": 462759.7405369014,
+ "unzip_s_per_GB": 459500.60001099407,
+ "zip_s_per_GB_1stream": 462759.7405369014,
+ "unzip_s_per_GB_1stream": 459500.60001099407,
+ "per_GB_formula": "load + (sum of times - inputs x load) / bytes x 1e9 / workers (1)",
+ "roundtrip": true,
+ "done": true,
+ "gpu_s": 5512.721740244015
+}
