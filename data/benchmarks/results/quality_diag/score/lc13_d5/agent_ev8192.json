@@ -1,0 +1,58 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/lc13_d5/merged",
+ "name": "lc13_d5",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 134,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 3149406.4,
+ "bpb": 0.478478,
+ "by_position": {
+  "0-64": {
+   "events": 8564,
+   "bits_per_event": 5.49548
+  },
+  "64-256": {
+   "events": 25669,
+   "bits_per_event": 3.5131
+  },
+  "256-1024": {
+   "events": 102740,
+   "bits_per_event": 2.96121
+  },
+  "1024-2048": {
+   "events": 137016,
+   "bits_per_event": 2.82607
+  },
+  "2048-4096": {
+   "events": 274000,
+   "bits_per_event": 2.76377
+  },
+  "4096-8192": {
+   "events": 546285,
+   "bits_per_event": 2.86195
+  }
+ },
+ "seconds": 39
+}
