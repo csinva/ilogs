@@ -20,7 +20,7 @@ def _one(a, f):
     t = time.time()
     if a.list:
         i = api.info(sys.stdin.buffer.read() if f == "-" else f)
-        print(f"{f}\t{i['coder']}\t{i['raw_bytes']:,} -> {i['archive_bytes']:,} bytes\tratio {i['ratio']}"
+        print(f"{f}\t{i['coder'] or '-'}\t{i['raw_bytes']:,} -> {i['archive_bytes']:,} bytes\tratio {i['ratio']}"
               + (f"\t{'; '.join(i['written_by'])}" if a.verbose and i["written_by"] else ""))
         return
     if a.test:

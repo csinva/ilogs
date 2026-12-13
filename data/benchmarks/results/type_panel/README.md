@@ -67,6 +67,103 @@ Ratio from archive bytes; J against a v20.2 control run in the same (separate) j
 | Very short / tier edges | 19.271 | +0.90% | +2.53% | +1.00% | +2.40% | 1.43x | 38.7 | +5.6% | yes |
 | Reference (Fig. 2a sets) | 9.906 | +0.74% | +2.09% | - | - | 2.23x | 60.9 | +5.8% | yes |
 
+## v20.3 (type panel fixes)
+
+ilogs-gpu-v20.3 = v20.2 + a per-archive switch for the n-gram mixture: zip runs the GPU pass plain, derives every segment's mixed bounds from the plain ones on the CPU (the kernel's integer formula), range-codes both and keeps the mixture only if the whole archive is shorter with it (2-byte wrapper included); no extra GPU pass, no sampling. API format 3 (all coders): 1-byte coder id instead of the name, no coder at all when the one frame is not a model frame, stored and raw LZMA2 frames instead of xz containers; format 2 archives still decode. Same-job v20.2 control (jobs 2683534, 2683585); `v203_<type>.json`, `v203_summary.json` (`summarize_v203.py`).
+
+Type-equal mean over 11 types: mixture switch ratio +0.21%, J +5.8% vs v20.2 (run 1; run 2 -0.9%); v20.3 vs v19.10 ratio +2.05%. J of v20.3 / v20.2 by size (median per file): 100K-1MiB 1.010x, 1-4MiB 1.007x, 4MiB+ 1.045x.
+
+J of v20.3 vs v20.2 in two same-job panels with opposite arm order (run 1: v20.3 first; run 2: v20.2 first and the mixed derivation in 4 CPU threads). Run 2 archives equal run 1's byte for byte: yes.
+
+| Type | run 1: zip / unzip / J | run 2: zip / unzip / J | J, mean of both |
+|---|---|---|---|
+| Code | +5.5% / -0.1% / +1.0% | +5.0% / +1.2% / +2.0% | +1.5% |
+| JSON | +9.9% / +1.7% / +3.0% | +0.9% / -1.2% / -0.9% | +1.1% |
+| CSV / TSV | +2.7% / +0.6% / +1.2% | +3.4% / +0.8% / +1.4% | +1.3% |
+| Non-English | +3.6% / +0.1% / +0.7% | +4.9% / +0.3% / +1.2% | +1.0% |
+| Unseen-system logs | +10.3% / +1.7% / +3.2% | +1.7% / -2.7% / -1.8% | +0.7% |
+| Markdown / docs | +4.8% / +2.0% / +2.5% | +3.3% / +0.5% / +1.0% | +1.8% |
+| Chat transcripts | +0.8% / +0.2% / +0.3% | +1.0% / +0.0% / +0.2% | +0.2% |
+| Base64 / binary-ish | +4.9% / +1.6% / +2.2% | +2.8% / -6.7% / -5.0% | -1.4% |
+| Very repetitive | +11.5% / +47.2% / +39.8% | +1.8% / -4.1% / -2.7% | +18.5% |
+| Minified | +10.9% / +0.4% / +2.2% | +2.9% / -1.2% / -0.5% | +0.9% |
+| Very short / tier edges | +31.4% / +2.2% / +7.3% | -16.6% / -1.2% / -4.8% | +1.3% |
+| Reference (Fig. 2a sets) | +5.9% / -0.3% / +0.8% | +2.0% / -0.4% / +0.0% | +0.4% |
+
+| Type | v20.3 ratio | switch: ratio vs v20.2 | switch: J vs v20.2 | mixture kept | format 3: ratio | v20.3 vs v19.10 | mix on vs off | vs xz | exact | same sha twice |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Code | 15.251 | +0.01% | +1.0% | 6/11 | +0.016% | +3.72% | +1.19% | 2.68x | yes | yes |
+| JSON | 14.156 | +0.00% | +3.0% | 3/6 | +0.010% | +4.18% | +1.62% | 1.93x | yes | yes |
+| CSV / TSV | 9.856 | +0.74% | +1.2% | 2/4 | +0.004% | +1.56% | +0.58% | 1.55x | yes | yes |
+| Non-English | 7.650 | +0.00% | +0.7% | 5/6 | +0.007% | +1.37% | +1.23% | 1.78x | yes | yes |
+| Unseen-system logs | 20.167 | +0.32% | +3.2% | 2/3 | +0.006% | +1.25% | +0.22% | 1.60x | yes | yes |
+| Markdown / docs | 11.544 | +0.00% | +2.5% | 3/3 | +0.005% | +2.90% | +0.68% | 2.36x | yes | yes |
+| Chat transcripts | 13.726 | +0.00% | +0.3% | 6/6 | +0.008% | +2.82% | +1.41% | 1.60x | yes | yes |
+| Base64 / binary-ish | 2.197 | +0.34% | +2.2% | 3/8 | +0.003% | +0.30% | +0.02% | 1.07x | yes | yes |
+| Very repetitive | 85.681 | +0.88% | +39.8% | 1/3 | +0.018% | +0.36% | +0.01% | 1.47x | yes | yes |
+| Minified | 10.152 | +0.00% | +2.2% | 6/6 | +0.005% | +2.48% | +1.56% | 1.85x | yes | yes |
+| Very short / tier edges | 19.105 | +0.00% | +7.3% | 20/44 | +0.024% | +1.62% | +0.63% | 1.42x | yes | yes |
+| Reference (Fig. 2a sets) | 9.833 | +0.00% | +0.8% | 2/2 | +0.002% | +1.34% | +1.62% | 2.22x | yes | yes |
+
+Where the mixture is kept, the v20.3 archive has the v20.2 archive's size on every file: yes. (Its bytes differ only in the 1-byte coder id; the Table 1 rows below compare archive shas.)
+
+Inputs of 0-100 bytes, archive minus xz -9e: format 2 +28, +29 B; format 3 -19, -39, -42, -43, -45, -46 B (limit +16 B).
+
+Switch columns: v20.3 vs the v20.2 control in the same job (both format 3). Format 3 column: the v20.2 archive in this job vs the main panel job (format 2). v20.3 vs v19.10 and mix on vs off use the main job's v19.10 / v20.2-nomix archives moved to format 3 by each file's v20.2 byte change. J = 1.2 x zip + unzip, warm, minutes per GB at the files' sizes.
+
+ilogs-gpu-v21-cand-w53b-v203 (v20.3's rules on the w53b model) against a same-job v20.3 control; v19.10 from the main job (moved to format 3 by each file's v20.2 byte change, as above):
+
+| Type | ratio | vs v20.3 | vs v19.10 | J (min/GB) | J vs v20.3 | mixture kept | exact | same sha twice |
+|---|---|---|---|---|---|---|---|---|
+| Code | 15.440 | +1.24% | +5.00% | 75.5 | -0.1% | 6/11 | yes | yes |
+| JSON | 14.254 | +0.69% | +4.90% | 69.9 | +3.4% | 3/6 | yes | yes |
+| CSV / TSV | 9.899 | +0.44% | +2.01% | 86.6 | +1.2% | 2/4 | yes | yes |
+| Non-English | 7.698 | +0.64% | +2.02% | 96.5 | -0.6% | 5/6 | yes | yes |
+| Unseen-system logs | 20.255 | +0.43% | +1.69% | 47.6 | +3.3% | 2/3 | yes | yes |
+| Markdown / docs | 11.647 | +0.89% | +3.82% | 66.3 | +0.1% | 3/3 | yes | yes |
+| Chat transcripts | 13.815 | +0.65% | +3.49% | 65.9 | -0.6% | 6/6 | yes | yes |
+| Base64 / binary-ish | 2.199 | +0.10% | +0.40% | 141.8 | +6.6% | 2/8 | yes | yes |
+| Very repetitive | 86.036 | +0.41% | +0.78% | 30.9 | +49.9% | 1/3 | yes | yes |
+| Minified | 10.275 | +1.21% | +3.71% | 84.2 | +1.4% | 6/6 | yes | yes |
+| Very short / tier edges | 19.274 | +0.88% | +2.52% | 40.0 | +7.0% | 20/44 | yes | yes |
+| Reference (Fig. 2a sets) | 9.904 | +0.72% | +2.06% | 59.9 | +0.3% | 2/2 | yes | yes |
+
+Both arm orders (run A: w53b-v203 first; run B: v20.3 first, jobs 2684062), change vs v20.3, mean of both orders:
+
+| Type | ratio A / B / mean | J A / B / mean | exact |
+|---|---|---|---|
+| Code | +1.24% / +1.24% / +1.24% | -0.1% / +0.0% / -0.0% | yes |
+| JSON | +0.69% / +0.69% / +0.69% | +3.4% / -2.8% / +0.3% | yes |
+| CSV / TSV | +0.44% / +0.44% / +0.44% | +1.2% / -1.3% / -0.1% | yes |
+| Non-English | +0.64% / +0.64% / +0.64% | -0.6% / -0.0% / -0.3% | yes |
+| Unseen-system logs | +0.43% / +0.43% / +0.43% | +3.3% / -1.9% / +0.7% | yes |
+| Markdown / docs | +0.89% / +0.89% / +0.89% | +0.1% / -0.0% / +0.0% | yes |
+| Chat transcripts | +0.65% / +0.65% / +0.65% | -0.6% / -0.1% / -0.4% | yes |
+| Base64 / binary-ish | +0.10% / +0.10% / +0.10% | +6.6% / -5.9% / +0.4% | yes |
+| Very repetitive | +0.41% / +0.41% / +0.41% | +49.9% / -33.3% / +8.3% | yes |
+| Minified | +1.21% / +1.21% / +1.21% | +1.4% / -1.2% / +0.1% | yes |
+| Very short / tier edges | +0.88% / +0.88% / +0.88% | +7.0% / -7.9% / -0.4% | yes |
+| Reference (Fig. 2a sets) | +0.72% / +0.72% / +0.72% | +0.3% / +0.2% / +0.2% | yes |
+
+FINAL bar (11 types, order-averaged): type-mean ratio +0.69%, worst type +0.10%; type-mean J +0.8%, worst type +8.3%; type-mean ratio >= +0.5%: pass; no type ratio < -0.2%: pass; type-mean J <= +3%: pass; no type J > +10%: pass; all exact: pass. Overall: PASS.
+
+Type-equal mean (11 types): ratio +0.69% and J +6.5% vs v20.3; ratio +2.76% vs v19.10. v20.3 control bytes equal the v20.3 run above: yes. Run A alone: w53b-v203 ran first in each type; the two-order comparison above shows the first arm can pay up to +40% J on the repetitive type and a few % elsewhere (first decode after the warm-up), so these J numbers lean against w53b-v203 and need an opposite-order run before they count.
+
+Not adopted:
+
+- **Size-continuous segment rule** (largest power-of-two segment, 2K-16K, that still gives at least as many segments as decode slots). With 3141 slots no segment length gives enough segments below about 25 MB (2K x 3141 tokens), so the rule picks 2K there and 4K-8K up to about 200 MB, where v20.2 codes 8K / 16K. Existing measurements, no new GPU time: at the 1 MiB edge 2K vs 8K is code -4.0% ratio / -59% J, chat -1.8% ratio / -50% J, log -4.1% ratio / -67% J; the v20 segment sweep above 4 MiB gives 8K vs 16K pl4e6 -2.3% / -36%, e84e6 -0.5% / -33%, pl1e7 -2.2% / -25%, e81e7 -0.5% / +17%, pl32e6 -2.2% / -18%, e832e6 -0.4% / -11% (ratio / J). Every shorter segment costs 0.4-9% ratio, past the 0.2% limit, so the tiers stay. One exception in the data: at the 4 MiB edge 8K beats 16K on both ratio and J for code (+1.8%, -24%) and chat, which suggests the 8K tier could reach above 4 MiB; that needs a sweep on held-out 4-32 MB files before it is a rule.
+- **Whitespace-separated tables**: there is no column transform for comma / tab tables in ilogs to route them to (gb_fields: ts / hex / id; gb_xforms: lnum / dline / lnum2 / jkeys / wdict / wline / ncol). Pageviews (space-separated, sorted by title) needs a new transform (a column or front-coding side stream with its own decoder and Mac port); not built in this round.
+- **Base64 / hex side stream** (optional): not built.
+
+Table 1 sets (gb_archive_bench.py, GB_FMT0=1, archive level: no API header), v20.3 vs v20.2 in the same job (jobs 2683535, 2683536):
+
+| Set @ segment | v20.2 ratio | v20.3 ratio | change | J v20.2 / v20.3 (s) | same bytes as v20.2 | mixture kept | deterministic | exact |
+|---|---|---|---|---|---|---|---|---|
+| t1_enwik8@16384 | 8.079 | 8.079 | +0.000% | 28.5 / 28.7 | yes | True | yes (1 zips) | yes |
+| t1_enwik8@8192 | 8.048 | 8.048 | +0.000% | 21.5 / 21.2 | yes | True | yes (1 zips) | yes |
+| t1_pairlogs@16384 | 13.805 | 13.805 | +0.000% | 22.7 / 22.3 | yes | True | yes (3 zips) | yes |
+| t1_pairlogs@8192 | 13.555 | 13.555 | +0.000% | 16.3 / 16.2 | yes | True | yes (3 zips) | yes |
+
 ## Absolute ratios and times per arm
 
 | Type | ilogs-gpu-v20.2 | ilogs-gpu-v20.2-nomix | ilogs-gpu-v19.10 | xz -9e | zstd -19 --long |

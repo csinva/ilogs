@@ -1,0 +1,199 @@
+{
+ "type": "json",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "gpu": "NVIDIA H100 80GB HBM3",
+ "job": "2683534",
+ "cpu": "\t: Intel(R) Xeon(R) Platinum 8468V",
+ "start": "2026-12-13 11:53:10 UTC",
+ "arms": [
+  "ilogs-gpu-v20.3",
+  "ilogs-gpu-v20.2"
+ ],
+ "load_s": {
+  "ilogs-gpu-v20.3": 1.8217732906341553,
+  "ilogs-gpu-v20.2": 1.8815956115722656
+ },
+ "files": {
+  "json/gharchive_8m.jsonl": {
+   "bytes": 8373150,
+   "sha256": "9f68879d2858839bbd58ee8af437c5ed0426cf66fd9c6499b9e0e8eb6f375581",
+   "source": "gharchive",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 586329,
+     "zip_s": 4.167296409606934,
+     "unzip_s": 21.061927318572998,
+     "exact": true,
+     "archive_sha": "4335b7113327ef9b",
+     "nmix_probe": {
+      "segs": 79,
+      "bytes_plain": 469778,
+      "bytes_mixed": 460145,
+      "keep": true,
+      "cpu_s": 0.394,
+      "s": 3.015
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 586329,
+     "zip_s": 3.5478909015655518,
+     "unzip_s": 20.265281200408936,
+     "exact": true,
+     "archive_sha": "d5ecc7c8e4ede4a9"
+    }
+   }
+  },
+  "json/gharchive_compact_2m.jsonl": {
+   "bytes": 2089671,
+   "sha256": "3e2e3b43f048572d600449b96a3a0604f8d1c26eadc26c404caa32274cac4cb8",
+   "source": "gharchive",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 161305,
+     "zip_s": 1.3960533142089844,
+     "unzip_s": 10.015733003616333,
+     "exact": true,
+     "archive_sha": "4c6698e97a2cd119",
+     "nmix_probe": {
+      "segs": 46,
+      "bytes_plain": 140614,
+      "bytes_mixed": 138304,
+      "keep": true,
+      "cpu_s": 0.075,
+      "s": 1.046
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 161305,
+     "zip_s": 1.3540980815887451,
+     "unzip_s": 10.030856609344482,
+     "exact": true,
+     "archive_sha": "675f03fe9ad477d8"
+    }
+   }
+  },
+  "json/gharchive_pretty.json": {
+   "bytes": 2475879,
+   "sha256": "d1fb6b1c78fb7dc0c3b5c07f76ac43e311063401d3ed84ed904520631d5f6931",
+   "source": "gharchive",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 158694,
+     "zip_s": 1.5076768398284912,
+     "unzip_s": 9.79379653930664,
+     "exact": true,
+     "archive_sha": "10a61695577b6778",
+     "nmix_probe": {
+      "segs": 52,
+      "bytes_plain": 137245,
+      "bytes_mixed": 134392,
+      "keep": true,
+      "cpu_s": 0.081,
+      "s": 1.193
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 158694,
+     "zip_s": 1.4582371711730957,
+     "unzip_s": 9.782575368881226,
+     "exact": true,
+     "archive_sha": "3b86eaa1f12be311"
+    }
+   }
+  },
+  "json/sample_guides.planets.jsonl": {
+   "bytes": 1467,
+   "sha256": "7b9ab08f76bb77027c9555325a00e55135db9f6a290748b1119c6f978e492fa5",
+   "source": "mongodb_sample",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 302,
+     "zip_s": 0.14834356307983398,
+     "unzip_s": 0.373093843460083,
+     "exact": true,
+     "archive_sha": "a892871d08c0c54a",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 86,
+      "bytes_mixed": 86,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.01
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 304,
+     "zip_s": 0.15416741371154785,
+     "unzip_s": 0.38635993003845215,
+     "exact": true,
+     "archive_sha": "f236f8e5e2f2e978"
+    }
+   }
+  },
+  "json/sample_mflix.sessions.jsonl": {
+   "bytes": 560,
+   "sha256": "8f6d458e3942bea573e443e5560009b162128d6c0560dd0b5cdfc4d398f34da6",
+   "source": "mongodb_sample",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 428,
+     "zip_s": 0.13738775253295898,
+     "unzip_s": 0.45470356941223145,
+     "exact": true,
+     "archive_sha": "7f026433c5327183",
+     "nmix_probe": {
+      "segs": 1,
+      "bytes_plain": 201,
+      "bytes_mixed": 201,
+      "keep": false,
+      "cpu_s": 0.001,
+      "s": 0.011
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 430,
+     "zip_s": 0.16208815574645996,
+     "unzip_s": 0.45809030532836914,
+     "exact": true,
+     "archive_sha": "515a50b476b4b454"
+    }
+   }
+  },
+  "json/sample_mflix.users.jsonl": {
+   "bytes": 33082,
+   "sha256": "9a207ab50339261d53f10a4420e2b55c8b23173e2d9ef01acf2654ffc69315c6",
+   "source": "mongodb_sample",
+   "arms": {
+    "ilogs-gpu-v20.3": {
+     "archive_bytes": 9450,
+     "zip_s": 0.20139861106872559,
+     "unzip_s": 1.982132911682129,
+     "exact": true,
+     "archive_sha": "9a9c0fbdd23cf5ec",
+     "nmix_probe": {
+      "segs": 7,
+      "bytes_plain": 8926,
+      "bytes_mixed": 8935,
+      "keep": false,
+      "cpu_s": 0.006,
+      "s": 0.047
+     },
+     "same_sha_twice": true
+    },
+    "ilogs-gpu-v20.2": {
+     "archive_bytes": 9461,
+     "zip_s": 0.19813752174377441,
+     "unzip_s": 2.023030996322632,
+     "exact": true,
+     "archive_sha": "1bbc6d29652cfeaf"
+    }
+   }
+  }
+ },
+ "end": "2026-12-13 11:55:02 UTC"
+}

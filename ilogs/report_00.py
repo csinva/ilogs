@@ -24,7 +24,9 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
 _LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
 MORE_LOGHUB = (("cmix", "loghub_28proc"), ("nncp", "loghub_lstm"), ("trace", "loghub_b128mp"), ("ts_zip", "loghub_cpu1m_64p"),
-               ("statesmix", "t1_loghub"), ("lstmcompress", "t1_loghub"))  # the audited runs (authors' best settings for 1 MB inputs)  # Fig. 2 Loghub view
+               ("statesmix", "t1_loghub"), ("lstmcompress", "t1_loghub"), ("hybridllm", "t1_loghub"), ("llamazip", "t1_loghub"),
+               ("alphazip", "t1_loghub"), ("lmic", "t1_loghub"), ("llmzip", "t1_loghub"), ("adams", "t1_loghub_c512"),
+               ("yan", "t1_loghub_b1024", "batch 1,024"), ("yan", "t1_loghub", "Yan et al., batch 256"), ("yan", "t1_loghub_7b", "7B"))  # the audited runs (authors' best settings for 1 MB inputs)  # Fig. 2 Loghub view
 LOGTOOL_COLOR = "#a08a5c"  # the log compressors (Fig. 2's Loghub view)
 LOG_TOOLS = (("logreducer", "LogReducer", "loghub_fix"), ("logshrink", "LogShrink", "loghub_fix"), ("denum", "Denum", "loghub"),
              ("loglite", "LogLite", "loghub"))  # _fix: lossless patches to bugs in the tools' own code (data/benchmarks/results/baseline_audit.md)
@@ -193,7 +195,7 @@ def benchmark_charts(overview, ablations):
         return [dict(p, x=p["parts"][part][1] + p["parts"][part][2], y=p["parts"][part][0],
                      tip=f'{p["tip"].split(":")[0]}, {DATASET[part]} only · ratio {p["parts"][part][0]:.1f}× · zip + unzip '
                          f'{duration(p["parts"][part][1] + p["parts"][part][2])} per GB') for p in overview if "parts" in p]
-    def loghub():  # Loghub (13 of 14 systems unseen; OpenSSH shares 1.9% of 32-token windows with webserver_logs_id): ilogs-v1 and the classical compressors, the only ones run there
+    def loghub():  # Loghub (about 10 of 14 systems unseen; HDFS, OpenSSH, Linux, Apache partly in hcompany_cu, finetune leak_audit_full.json): ilogs-v1 and the classical compressors, the only ones run there
         P, C = bench.loghub_points(), bench.loghub_classical()
         out = []
         for p in overview:
@@ -203,22 +205,23 @@ def benchmark_charts(overview, ablations):
                 name = "ilogs-v1 (ours)" + (", long-window model" if k == "v197lgb" else "")
             elif k == "classical":
                 v = C.get(p["src"][1]); name = p["src"][1]
+                p = dict(p, note=None) if name.startswith("paq8px") else p  # paq8px: own label here, no group heading
             else:
                 continue
             if v:
                 out.append(dict(p, y=v["ratio"], zip=v["zip"], unzip=v["unzip"], x=v["zip"] + v["unzip"], parts=None,
                                 tip=f'{name}, Loghub · ratio {v["ratio"]:.1f}× · zip {duration(v["zip"])} · unzip {duration(v["unzip"])} · '
                                     f'zip + unzip {duration(v["zip"] + v["unzip"])} per GB'))
-        for kind, fn in MORE_LOGHUB:  # cmix, NNCP, ts_zip, TRACE: their Fig. 1 point's style, Loghub's pooled ratio and per-GB times
-            f = ROOT / "data/benchmarks/results" / kind / f"{fn}.json"
-            tmpl = next((p for p in overview if p["src"][0] == kind), None)
+        for kind, fn, *sub in MORE_LOGHUB:  # other baselines: their Fig. 1 point's style, Loghub's pooled ratio and per-GB times
+            f = ROOT / "data/benchmarks/results" / kind / f"{fn}.json"  # (sub: which of the kind's Fig. 1 points, by its name)
+            tmpl = next((p for p in overview if p["src"][0] == kind and (not sub or sub[0] in p["src"][1])), None)
             if not f.exists() or tmpl is None:
                 continue
             r = json.loads(f.read_text())
             y = r["ratio_pooled"]  # per GB over the job's parallel inputs where the file has it (8 workers, as cmix)
             z, u = r.get("zip_s_per_GB_workers", r["zip_s_per_GB"]), r.get("unzip_s_per_GB_workers", r["unzip_s_per_GB"])
             name = tmpl.get("label") or tmpl["src"][1]
-            out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None if kind != "cmix" else tmpl.get("note"),  # own labels (the
+            out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None,  # own labels (the
                             **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
                             tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
         for tool, name, fn in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
@@ -243,7 +246,7 @@ def benchmark_charts(overview, ablations):
              ("mb10", "10 MB", ten_mb(overview), "Zip + unzip time per 10 MB archive"),
              ("wiki", "Wikipedia", per_part("enwik8"), "Zip + unzip time per GB, Wikipedia only"),
              ("logs", "Agent logs", per_part("pairlogs"), "Zip + unzip time per GB, agent logs only"),
-             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (13 of 14 systems unseen in training)"))
+             ("loghub", "Loghub", loghub(), "Zip + unzip time per GB, Loghub system logs (about 10 of 14 systems unseen in training)"))
     radios = "".join(f'<input type="radio" name="fig3-view" id="fig3-{k}" value="{k}"{" checked" if n == 0 else ""}>'
                      for n, (k, *_) in enumerate(views))
     labels = "".join(f'<label for="fig3-{k}">{name}</label>' for k, name, *_ in views)
@@ -513,9 +516,11 @@ def values(series=None, segment_k=8):
         zstd_space_pct=100 * rows["zstd -19 --long"][0] / ratio, n_steps=S3.accounting(skip=("v19.9",))[2] - 1, duration=duration)
     nums.update(analysis(overview, ratio, zip_s, unzip_s, small_times))
     nums["base"] = {p["src"][0]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600, (p.get("parts") or {}).get("pairlogs", (None,))[0])
-                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress")}
-    lm = [p for p in overview if p["src"][0] in ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace", "statesmix",
-                                                   "lstmcompress")]  # every language model baseline in Fig. 1
+                    for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
+                                                         "llamazip", "alphazip", "lmic", "llmzip", "adams")}
+    nums["yan"] = {p["src"][1].split(", ", 1)[1]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600) for p in overview if p["src"][0] == "yan"}
+    lm = [p for p in overview if p["src"][0] in ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "cmix", "nncp", "ts_zip", "trace", "statesmix",
+                                                   "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan")]  # every language model baseline in Fig. 1
     best_lm, fast_lm = max(lm, key=lambda p: (round(p["y"], 2), -(p["zip"] + p["unzip"]))), min(lm, key=lambda p: p["zip"] + p["unzip"])
     nums.update(best_lm_ratio=best_lm["y"], best_lm_h=(best_lm["zip"] + best_lm["unzip"]) / 3600, fast_lm_ratio=fast_lm["y"],
                 fast_lm_h=(fast_lm["zip"] + fast_lm["unzip"]) / 3600, fast_lm_name=fast_lm["src"][1].split(",")[0])

@@ -1,0 +1,12 @@
+{
+ "label": "DEV data",
+ "seg_events": 16384,
+ "ref": "v18wc_long",
+ "base": {
+  "v20": "prn13_lr4",
+  "v18wc_long": "v18wc_long"
+ },
+ "flag_pct": 0.3,
+ "checkpoint_rule": {},
+ "rows": {}
+}

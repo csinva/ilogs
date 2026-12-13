@@ -283,20 +283,29 @@ def _tier_pick(texts, size_tiers):
 _POS = ("m_far", "m_near", "select_thr", "vmask", "keep_len", "marker")  # _compress_archive's positional options, in order
 
 
-def compress_archive(coder, texts, *args, nmix=None, **kw):
+def compress_archive(coder, texts, *args, nmix=None, nmix_probe=False, **kw):
     """nmix (archive option, None = off): id of an n-gram draft mixture table (ilogs/ngram_mix.py TABLES). The archive is then
     wrapped as version byte ngram_mix.NMIX_VERSION + varint id + the archive from its own version byte; without it the bytes
-    are exactly as before."""
+    are exactly as before.
+    nmix_probe (v20.3): decide per archive at zip time; the coder zips plain, derives the mixed bounds from the plain ones on the
+    CPU and keeps the mixture only if the whole archive is shorter with it (EngineCoder._zip_nmix_choice). Off: the plain
+    archive, no wrapper (decodes with any coder of the same weights). Nothing new in the format."""
     if nmix is None or kw.get("prep_only"):
         return _compress_archive_t(coder, texts, *args, **kw)
     from . import ngram_mix
     saved = getattr(coder, "_nmix", None)
     coder._nmix = ngram_mix.table(nmix)
+    coder._nmix_probe = bool(nmix_probe)
     coder.stats.pop("nmix", None)
+    coder.stats.pop("nmix_probe", None)
     try:
         b = _compress_archive_t(coder, texts, *args, **kw)
+        off = coder._nmix is None  # the zip-time choice switched it off
     finally:
         coder._nmix = saved
+        coder._nmix_probe = False
+    if off:
+        return b
     return b[:4] + bytes([ngram_mix.NMIX_VERSION]) + _varint(int(nmix)) + b[4:]
 
 

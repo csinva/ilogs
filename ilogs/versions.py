@@ -1248,6 +1248,25 @@ VERSIONS["ilogs-gpu-v21-cand-w53b"] = dict(
 # data/benchmarks/results/fable_overfit_critique.md Sec. 2 (data/benchmarks/type_panel/bench.py).
 VERSIONS["ilogs-gpu-v20.2-nomix"] = dict(VERSIONS["ilogs-gpu-v20.2"], archive=dict(VERSIONS["ilogs-gpu-v20.2"]["archive"], nmix=None))
 
+# v20.3 (2026-12-13, type panel fixes agent) = v20.2 + a per-archive switch for the n-gram mixture (archive nmix_probe): zip runs the
+# GPU pass plain, derives each segment's mixed bounds from the plain ones on the CPU (ngram_mix.mixed_bounds_np, the GPU kernel's
+# integer formula), range-codes both and keeps the mixture only if it is shorter over the whole input including the 2-byte
+# wrapper (EngineCoder._zip_nmix_choice). Kept: the archive equals v20.2's; dropped: v20.2-nomix's (no version-7 wrapper). No
+# archive format change. Results: data/benchmarks/results/type_panel/v203_*.json and that README's v20.3 section.
+VERSIONS["ilogs-gpu-v20.3"] = dict(VERSIONS["ilogs-gpu-v20.2"], archive=dict(VERSIONS["ilogs-gpu-v20.2"]["archive"], nmix_probe=True))
+# v21-cand-w53b-v203 (2026-12-13, main's request): v20.3's rules (per-archive mixture choice) with the w53b model and coder.
+VERSIONS["ilogs-gpu-v21-cand-w53b-v203"] = dict(VERSIONS["ilogs-gpu-v21-cand-w53b"], archive=dict(VERSIONS["ilogs-gpu-v20.3"]["archive"]))
+# v21-cand-long-window (2026-12-13): the high-ratio line on v20.3's rules. ilogs-gpu-v19.9-long-window-model (v18wc_long, 20 layers,
+# no token pairs, kv_gb 48, copies 64/192) plus what of v20.x applies to it: pipelined zip edges (zip_stream, zip_up32), the n-gram
+# mixture with v20.3's per-archive choice (nmix 1 + nmix_probe; the table is fixed per version, so exact on any model), and
+# v20.3's small-archive layout (fmt 1, compact, size tiers). Not applicable: token pairs (the model has no pair rows) and with them
+# the pair-model copy thresholds 48/128; kv_gb 42 (sized for 13 layers).
+VERSIONS["ilogs-gpu-v21-cand-long-window"] = dict(
+    VERSIONS["ilogs-gpu-v19.9-long-window-model"],
+    coder=dict(VERSIONS["ilogs-gpu-v19.9-long-window-model"]["coder"], zip_stream=True, zip_up32=True),
+    archive=dict(VERSIONS["ilogs-gpu-v19.9-long-window-model"]["archive"],
+                 **{k: VERSIONS["ilogs-gpu-v20.3"]["archive"][k] for k in ("nmix", "nmix_probe", "fmt", "compact_max_bytes", "size_tiers")}))
+
 
 def build(name, model_path=None):
     """The coder of a version (without the minify step: apply ilogs.minify.minify_exact to the input first when
@@ -1265,3 +1284,15 @@ def build(name, model_path=None):
         return EngineCoder(model_path or v["model"], **v["coder"])
     from .vllm_coder import VllmCoder
     return VllmCoder(model_path or v["model"], quantization=v["quantization"], **v["coder"])
+
+# Last-round lever arms (2026-12-13, final engineering agent; research arms, not releases; data/benchmarks/type_panel/fin_bench.py,
+# results data/benchmarks/results/type_panel/fin_*.json). Each is ilogs-gpu-v21-cand-w53b-v203 with one archive rule changed (same
+# coder, so the bench switches arms without reloading); names have the candidate's length, so the format-3 header (coder named in
+# full: no registry id) costs the same bytes. tier8m / tier32: the 8K full-vocabulary tier reaches up to 8 / 32 MiB instead of 4 MiB
+# (16K above). wcol-a / wcol-c: table integer columns to a side stream (ilogs/gb_wcol.py), tab / space tables, or also comma.
+_C21 = VERSIONS["ilogs-gpu-v21-cand-w53b-v203"]
+for _n, _mx in (("tier8m", 8 << 20), ("tier32", 32 << 20)):
+    VERSIONS[f"ilogs-gpu-v21-fin-arm-{_n}"] = dict(_C21, archive=dict(_C21["archive"], size_tiers=[
+        (1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)), (_mx, dict(segment=8192, vfull_max_tokens=1 << 40))]))
+for _n, _f in (("wcol-a", "wcol"), ("wcol-c", "wcolc")):
+    VERSIONS[f"ilogs-gpu-v21-fin-arm-{_n}"] = dict(_C21, archive=dict(_C21["archive"], fields=tuple(_C21["archive"]["fields"]) + (_f,)))
