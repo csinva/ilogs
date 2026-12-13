@@ -1,9 +1,11 @@
+"""ngram-mix small-archive check: 1 MB (size tier, 2K) and 10 MB (compact layout) inputs zipped and unzipped with each version given
+(its archive options as shipped). Run (1 GPU, one version per process): .venv/bin/python data/benchmarks/ngram_mix_small.py VERSION"""
 import sys, time, hashlib, json
 sys.path.insert(0, "data/benchmarks")
 import gb_header_probe as G
 from ilogs import versions, gb_archive
 from ilogs.engine_coder import EngineCoder
-for VER in ("ilogs-gpu-v19.10", "ilogs-gpu-v20.0"):
+for VER in sys.argv[1:]:
     V = versions.VERSIONS[VER]; A = dict(V["archive"])
     mf, mn, mk = A.pop("m_far"), A.pop("m_near"), A.pop("marker")
     c = EngineCoder(V["model"], **V["coder"])
