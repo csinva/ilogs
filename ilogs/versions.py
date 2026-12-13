@@ -1317,3 +1317,11 @@ VERSIONS["ilogs-gpu-v21-cand-final-eng"] = dict(_C21, archive=dict(_C21["archive
 # Loghub Mac 4 MiB 18.23 -> 26.87, UTF-16 logs 8.60 -> 9.47 (misses: Thunderbird 23.33 vs xz 25.15, UTF-16 docs 12.29 vs 14.95).
 VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"] = dict(VERSIONS["ilogs-gpu-v21-cand-final-eng"],
                                                    archive=dict(VERSIONS["ilogs-gpu-v21-cand-final-eng"]["archive"], xz_pick=True))
+# v21-cand-v7s (2026-12-13, release agent) = ilogs-gpu-v21-cand-final-eng-xz with the model swapped to v7s_lr12 (the short-window
+# model picked by the fixed selection rule: the 13-layer w53b architecture continued on the decontaminated mix v7; DEV 4K clean
+# macro -0.13% bits vs w53b). int sha256 eed7f465. Nothing else is model-specific: the int file's meta has w53b's windows, head
+# windows, kept layers and pair dictionary (p4096_a1bg, sha 93a4d9cb; archive pairs dict "model" reads it from there); only the
+# calibration stats differ (re-derived by the int build); the n-gram mixture table is fixed per version; no norm gains.
+VERSIONS["ilogs-gpu-v21-cand-v7s"] = dict(
+    VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"], model="/data20/chandan.singh/runs/lp03_ft/v7s_lr12/merged",
+    coder=dict(VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v7s_lr12/model.safetensors"))

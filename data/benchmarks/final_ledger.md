@@ -29,6 +29,7 @@ Rules (Sec. 3):
 | # | Date (ET) | Commit | Versions (candidate vs default) | Asked by | Result file | Outcome |
 |---|---|---|---|---|---|---|
 | 1 | 2026-12-13 08:41-09:31 EST | pre-registration 80bae6ac (tag pre-squash-2026-12-13; squashed into 5a85517a) | ilogs-gpu-v21-cand-w53b-v203 vs ilogs-gpu-v20.3 (v20.2, xz -9e context) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/summary.json | **FAIL** (type-mean ratio +0.16% < +0.3%; all other criteria pass) |
+| 2 | 2026-12-13 (pre-registered 14:55 EST) | pre-registration: this commit | ilogs-gpu-v21-cand-v7s vs ilogs-gpu-v20.2 (current API default) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look2_A.json, look2_B.json | pending |
 
 ## Look #1 pre-registration (written 2026-12-13 08:41 EST, before any job of this look was submitted)
 
@@ -81,3 +82,40 @@ Rules (Sec. 3):
   A + B with snapshot, build and loads), above the 1.5 h estimate. No crash, no rerun. Results:
   data/benchmarks/results/final_v1/ (A.json, B.json, xz.json, summary.json, README.md; final_summarize.py).
 - Per the protocol nothing is tuned, rerun or looked at again on FINAL v1 because of this result.
+
+## Look #2 pre-registration (written 2026-12-13 14:55 EST, before any job of this look was submitted)
+
+- **Candidate:** `ilogs-gpu-v21-cand-v7s` (ilogs/versions.py): `ilogs-gpu-v21-cand-final-eng-xz` (w53b + v20.3 rules, base64 side
+  stream, no mixture probe at <= 1K segments, API xz pick) with the integer model swapped to v7s_lr12 (int sha256 eed7f465; the
+  13-layer short-window model continued from w53b on the decontaminated mix v7, picked by the fixed selection rule). Its DEV type
+  panel against `-final-eng-xz` runs in this same round; this look is run once whatever the DEV outcome, and both are reported.
+- **Asked by:** coordinator (ilogs main session). Run by a session that has not seen any FINAL output of look #1 beyond the summary
+  rows above (per-type totals); no FINAL file is read except by the runner.
+- **Arms:** the candidate and `ilogs-gpu-v20.2` (current API default; the reference for every criterion). Both arms full (zip and
+  unzip) in both jobs and on every type, gb_agent included. No v20.3 arm and no new xz run (look #1's xz.json stays the context).
+- **Files:** the 66 scored files of data/benchmarks/final_manifest.json, 4 types (agent 11, syslog 2, synthetic 52, gb_agent 1),
+  hashed first (abort on any sha256 or size difference), no further filtering. Same as look #1.
+- **One look = two GPU jobs with opposite arm order**, code = git HEAD's `ilogs/` at submission (this commit), one H100 each:
+  - job A: `sbatch -J il01b-rel-final-v1-look2-A -p P4 --qos=p4_qos --gres=gpu:1 -N1 -n1 -c16 --mem=200G --time=01:30:00
+    --exclude=voyage-gpu-[1-2],voyage-gpu-5,voyage-gpu-6,voyage-gpu-8,voyage-gpu-11,voyage-gpu-34,voyage-gpu-41
+    -o reports/slurm_scripts/slurm_logs/%x_%j.out --export=ALL,LABEL=look2_A,ARMS="ilogs-gpu-v21-cand-v7s ilogs-gpu-v20.2"
+    reports/slurm_scripts/il01b_final_look.sh`
+  - job B: the same with `-J il01b-rel-final-v1-look2-B` and `--export=ALL,LABEL=look2_B,ARMS="ilogs-gpu-v20.2 ilogs-gpu-v21-cand-v7s"`
+  - runner: data/benchmarks/type_panel/final_look.py, unchanged from look #1 (per-type totals only, to final_v1/look2_A.json,
+    look2_B.json).
+- **Pass criteria (identical to look #1, with v20.2 as the reference):**
+  1. Ratio: per type, the geometric mean over the type's files (input > 0 bytes) of the per-file ratio change, candidate vs
+     v20.2, averaged over jobs A and B. Mean over the 4 types >= +0.3%, and no type below -0.5%.
+  2. Exactness and determinism: every candidate and v20.2 round trip in both jobs exact, and every candidate and v20.2 archive
+     has the same sha in job A and job B (per-type digest of the ordered archive shas).
+  3. Order-averaged J (1.2 x zip + unzip seconds, per type summed over its files, min/GB): the candidate's change vs v20.2 in
+     job A and in job B, averaged. Mean over the 4 types <= +5%, and no type over +15%.
+  4. Leak-clean: met by construction (build-time audit).
+- **Known, fixed before the run:** the candidate is an unregistered coder, so each archive with a model frame carries its 22-byte
+  name (24 header bytes) where v20.2 has a 1-byte id; this counts against the candidate on small files, as it did in look #1.
+- **Information only (not criteria):** the candidate vs look #1's candidate `ilogs-gpu-v21-cand-w53b-v203`, through v20.2:
+  look #1 job A has v20.2 archives (zip only) on agent, syslog and synthetic, so the per-type geometric ratio change cand vs
+  w53b-v203 = (1 + geo cand vs v20.2, this look) / (1 + geo w53b-v203 vs v20.2, look #1) - 1, valid when v20.2's per-type sha
+  digests match between the looks; gb_agent through v20.3 (equal to v20.2's bytes there).
+- **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
+  after seeing FINAL numbers. This is the last planned look on v1 with a short-window candidate in this round.
