@@ -1221,6 +1221,12 @@ VERSIONS["ilogs-gpu-v20-12-layer"] = dict(VERSIONS["ilogs-gpu-v20-p12lr4-cand"],
 VERSIONS["ilogs-gpu-v20.1"] = dict(VERSIONS["ilogs-gpu-v20"], archive=dict(VERSIONS["ilogs-gpu-v20"]["archive"],
                                    size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)),
                                                (4 << 20, dict(segment=8192, vfull_max_tokens=1 << 40))]))
+# v20.2 (2026-12-13, overlap agent; Fable's Linux overlap plan, lever 2) = v20.1 + pipelined zip edges, same archive bytes: the bounds
+# of each finished batch of segments go to pinned host memory without a sync and are range-coded in a worker thread during the
+# pass (zip_stream), and the pass's tokens go up as one int32 array with the input rows built on the GPU (zip_up32). Same-job A/B
+# on one H100 (job 2680414, warm replicate, Fig. 2a weights): 16K zip 8.21 -> 7.95 min per GB (-3.2%), unzip 12.08 (same), J 21.94 ->
+# 21.62 (-1.5%); 4K J 21.13 -> 20.81. All 11 (set, segment) archives byte-identical to flag-off, every round trip exact.
+VERSIONS["ilogs-gpu-v20.2"] = dict(VERSIONS["ilogs-gpu-v20.1"], coder=dict(VERSIONS["ilogs-gpu-v20.1"]["coder"], zip_stream=True, zip_up32=True))
 
 
 def build(name, model_path=None):
