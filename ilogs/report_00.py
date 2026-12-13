@@ -21,7 +21,9 @@ GITHUB_MARK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0
                '2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 '
                '3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
 AFFILIATION = ("Voyage AI", "https://www.voyageai.com/")
-LOGO = re.sub(r"<!--.*?-->\s*", "", (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text(), flags=re.S).strip()  # Voyage AI wordmark (leaf path: class=leaf)
+_LEAF = re.search(r'<path class="leaf"[^>]*>', (ROOT / "ilogs" / "assets" / "voyage_ai_logo.svg").read_text()).group(0)  # the leaf of the wordmark
+LOGO = (f'<svg class="leafmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 -0.5 17 39" aria-hidden="true">{_LEAF}</svg>'
+        '<span class="affil-name">Voyage AI</span>')  # the leaf, then the name set in the page's Lato (the wordmark's own lettering looked off)
 
 
 def byline():
@@ -32,7 +34,7 @@ def byline():
     name, url = AFFILIATION
     return (f'<p class="byline"><span class="authors">{" &amp; ".join(E(a) for a in AUTHORS)}</span>'
             f'<a class="affil" href="{url}" aria-label="{name}">{LOGO}</a>'
-            f'<time datetime="{day:%Y-%m-%d}">{day:%B} {day.day}, {day.year}</time></p>')
+            f'<time datetime="{day:%Y-%m-%d}">{day:%b} {day.day}, {day.year}</time></p>')
 
 
 def data(series=None, segment_k=8):
@@ -342,8 +344,9 @@ article details.more {margin-block:.7rem}
   border-radius:10px; background:#f6f9fa; }
 .byline {display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; margin:.5rem 0 .2rem; font-size:.92rem; color:var(--text-2)}
 .byline .authors {color:#182e3b; font-weight:600}
-.byline .affil {display:inline-flex; color:#182e3b; line-height:0}
+.byline .affil {display:inline-flex; align-items:center; gap:4px; color:#182e3b; text-decoration:none; line-height:1}
 .byline .affil svg {height:17px; width:auto}
+.byline .affil .affil-name {font-family:Lato, sans-serif; font-weight:700; font-size:15px; letter-spacing:-0.01em}
 .byline .affil .leaf {color:#00a35c}
 .byline > * + * {padding-left:.9rem; border-left:1px solid #cbd8de}
 .abstract .cta-row {display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.6rem; margin:.6rem 0 0; padding:.65rem 0 .75rem; border-top:1px solid #cbd8de}
