@@ -1,0 +1,107 @@
+{
+ "part": "enwik8",
+ "set": "t1_enwik8",
+ "size": "1m",
+ "config": "paq8px8",
+ "method": "paq8px -8",
+ "paq8px": "/data20/chandan.singh/tools/paq8px/build/paq8px",
+ "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "workers": 8,
+ "cores": 8,
+ "slurm_jobs": [
+  "2684741"
+ ],
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 999702,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 194533,
+     "zip_s": 266.254144808976,
+     "unzip_s": 222.85597191896522,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_1.xml": {
+   "bytes": 999534,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 208703,
+     "zip_s": 269.2473231019685,
+     "unzip_s": 224.49723708198871,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_2.xml": {
+   "bytes": 999733,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 208600,
+     "zip_s": 270.2228418319719,
+     "unzip_s": 223.78856739302864,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_3.xml": {
+   "bytes": 999881,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 203334,
+     "zip_s": 266.4113021970261,
+     "unzip_s": 224.50456424301956,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_4.xml": {
+   "bytes": 999776,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 204479,
+     "zip_s": 268.1754650240182,
+     "unzip_s": 224.4766444970155,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_5.xml": {
+   "bytes": 998767,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 206852,
+     "zip_s": 267.365508422954,
+     "unzip_s": 224.82423384999856,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_6.xml": {
+   "bytes": 999506,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 200786,
+     "zip_s": 269.18882675195346,
+     "unzip_s": 223.38166449102573,
+     "roundtrip": true
+    }
+   }
+  },
+  "enwik8_7.xml": {
+   "bytes": 1000000,
+   "methods": {
+    "paq8px -8": {
+     "bytes": 207448,
+     "zip_s": 268.3190634349594,
+     "unzip_s": 222.87662405497395,
+     "roundtrip": true
+    }
+   }
+  }
+ },
+ "wall_s": 494.04275711398805,
+ "done": true
+}

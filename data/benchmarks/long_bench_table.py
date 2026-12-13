@@ -97,7 +97,7 @@ def load(res=None):
     out = {}
     for p in (res or RES).glob("*.json"):
         r = json.loads(p.read_text())
-        if r.get("done") and r["config"] != "classical":
+        if r.get("done") and r["config"] not in ("classical", "paq8px8"):  # paq8px8: paq8px -8, read by load_classical
             out[(r["part"], r["config"])] = r
     for p in NO_MINIFY:  # minify_exact leaves these inputs unchanged, so ilogs-cpu-v1 is the shift_sink run
         if (p, "cpu_v1") not in out and (p, "shift_sink") in out:
@@ -117,7 +117,27 @@ def stats(r):
             "unzip_gb": r["load_s"] + sum(x["unzip_s"] for x in u) / sum(x["bytes"] for x in u) * 1e9 if u else None}
 
 
-CLASSICAL = ["gzip -9", "zstd -19 --long", "xz -9e", "brotli -q11", "PPMd o32", "paq8px -8L", "paq8px -8LT"]
+CLASSICAL = ["gzip -9", "zstd -19 --long", "xz -9e", "brotli -q11", "PPMd o32", "paq8px -8", "paq8px -8L", "paq8px -8LT"]
+PAQ_LSTM = ("paq8px -8L", "paq8px -8LT")  # include paq8px's online LSTM (L): drawn with the language model baselines; "paq8px -8" stays classical
+
+
+def paq8px8(d, part):
+    """paq8px -8 (data/benchmarks/paq8px8.py; no LSTM): {method: stats} from d/<part>__paq8px8.json (ratio, mean times; Table 1 / Fig. 2d's
+    inputs) with per-GB times from d/rate_<part>__paq8px8.json (64 MiB of the same text, per-byte cost / workers) when it is done."""
+    t, g = d / f"{part}__paq8px8.json", d / f"rate_{part}__paq8px8.json"
+    if not t.exists() or not json.loads(t.read_text()).get("done"):
+        return None
+    r = json.loads(t.read_text()); m = r["method"]
+    v = [(f["bytes"], f["methods"][m]) for f in r["files"].values()]; nb = sum(b for b, _ in v); w = r.get("workers", 1)
+    out = dict(ratio=gm([b / x["bytes"] for b, x in v]), pooled=nb / sum(x["bytes"] for _, x in v), zip=sum(x["zip_s"] for _, x in v) / len(v),
+               unzip=sum(x["unzip_s"] for _, x in v) / len(v), ok=all(x["roundtrip"] for _, x in v),
+               zip_gb=sum(x["zip_s"] for _, x in v) / nb * 1e9 / w, unzip_gb=sum(x["unzip_s"] for _, x in v) / nb * 1e9 / w,
+               job=r["slurm_jobs"], cpu=r["cpu"], workers=w, gb_from=t.name)
+    if g.exists() and json.loads(g.read_text()).get("done"):
+        q = json.loads(g.read_text()); u = [(f["bytes"], f["methods"][m]) for f in q["files"].values()]; ng = sum(b for b, _ in u); wq = q.get("workers", 1)
+        out.update(zip_gb=sum(x["zip_s"] for _, x in u) / ng * 1e9 / wq, unzip_gb=sum(x["unzip_s"] for _, x in u) / ng * 1e9 / wq,
+                   ok=out["ok"] and all(x["roundtrip"] for _, x in u), job=out["job"] + q["slurm_jobs"], gb_from=g.name, rate_ratio=ng / sum(x["bytes"] for _, x in u))
+    return {m: out}
 
 
 def load_classical(files=None):
@@ -141,6 +161,8 @@ def load_classical(files=None):
                                    "unzip": sum(x["unzip_s"] for _, x in v) / len(v), "ok": all(x["roundtrip"] for _, x in v),
                                    "zip_gb": sum(x["zip_s"] for _, x in v) / nb * 1e9 / w, "unzip_gb": sum(x["unzip_s"] for _, x in v) / nb * 1e9 / w,
                                    "job": r["slurm_jobs"], "cpu": r["cpu"], "workers": w}
+        for m, x in (paq8px8(p.parent, r["part"]) or {}).items():  # paq8px -8: its own job (Mac: none)
+            out[(r["part"], m)] = x
     return out
 
 
@@ -649,7 +671,7 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if gpu_only and kind in CAND_GB and "group" in pt:  # candidates (not released versions): dashed
             pt["gdash"] = True
         if not gpu_only:  # Fig. 1: no legend; each series is labelled in the panel, in its colour, and the label highlights it on hover
-            if kind == "classical" and label.startswith("paq8px"):  # paq8px -8L / -8LT include its LSTM model (L), trained online: with the
+            if kind == "classical" and label in PAQ_LSTM:  # paq8px -8L / -8LT include its LSTM model (L), trained online: with the
                 pt.update(color=NEURAL_GRAY, note="neural", key="paq8px")  # language model baselines, as cmix (user, 2026-12-13); data keys stay "classical"
             elif kind == "classical":  # Fig. 1: classical compressors in light gray, under one bold "Classical compressors" note (cmix, whose
                 # mixed models include an LSTM trained online like lstm-compress / NNCP, is with the language model baselines: user, 2026-12-13)
@@ -821,11 +843,11 @@ def figure(S, gpu_only=False):
                 'unzip) to the shortest (512 tokens); the numbered versions follow the viridis colormap from light green (ilogs-gpu-v1) to dark purple (the newest), and the last three also have their own marker (square, diamond, triangle). SmolLM2-135M has a pink line for bf16 and a dashed one for FP8. Stars: per-GB archives (from v15.4 on, the vocabulary bitmap written for any part of at least 1.75M tokens using at most 75% of the ids), one archive per part over Table 1&rsquo;s files; times: each part counted as often as it is paid at 1 GB (model load, graph capture and the end-of-queue drain once; tokenizing, parsing and the per-byte CPU work from the 64 MB run of the same text (checked on a real 1 GB archive); the GPU at its steady rate with every slot busy, measured on 64 MB of the same text in the same job, over the residual tokens per GB) (<a href="#tab-1-gb">Table 1b</a>). Each star version: its own GB archive of Table 1&rsquo;s files and its 64 MB rate run in one 1-GPU job, the bitmap and any per-archive gains header charged once per GB, the ratio put on Table 1&rsquo;s scale with v15.4&rsquo;s factor between the two (above 8K, v15.4&rsquo;s 8K factor). <b>Honest per-GB corrections (2026-12-12):</b> versions with per-archive gain tuning (v16 to v18.13) tuned on the very files they compress (Table 1&rsquo;s files are smaller than the 16 MB tuning sample), so their ratios are multiplied by the out-of-sample over in-sample tuning gain measured on v18.11 / v18.13 (PairLogs &times;0.980, enwik8 &times;0.995; tuned on alternate files and measured on the others, job 2677983); v19 has no tuning. Times at 8K and longer use the version&rsquo;s 4K steady unzip rate (64 MB never fills every slot at those lengths); see the 1 GB check in the summary. All per-GB times are calibrated to real 1 GB enwik9 archives of v18.11 and v19 (zip &times;1.09, unzip &times;0.93: measured over estimated, jobs 2677975, 2677995-96; PairLogs takes the same factors, which is conservative: a real 1 GB Loghub archive (never trained on) measured zip 0.95 and unzip 0.87 of its uncalibrated estimate, job 2679161). Settings such as the copy-hint gate and the per-KV-head choice were picked on these same sets, a small optimistic bias that is not corrected. Hover a dot for its segment length and values.</div>' + body)
     return ('<figure id=fig-1><figcaption>Fig. 1. Compression ratio against estimated zip time (left) and unzip time (right) per GB: the '
             f'classical compressors of <a href="#{TAB}">Table 1</a> against the latest ilogs version, weighted 1/4 enwik8 and 1/4 each PairLogsLong agent (OpenCode, Claude Code, Codex) ({KB} inputs). '
-            'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 logical CPUs (4 physical cores; paq8px -8L and -8LT, which include an LSTM trained online, are with the language model baselines); '
+            'Labels in the panels take their series&rsquo; colour (hover one to bring its series to the front): light gray under the bold label Classical baselines, the classical compressors on 8 logical CPUs (4 physical cores), among them paq8px -8 (level 8 context mixing without its LSTM); paq8px -8L and -8LT add paq8px&rsquo;s LSTM model, trained online while coding as in cmix and lstm-compress, so they are with the language model baselines; '
             'dark gray under the bold label Language model baselines, the naive gptzip loop (estimated) and gptzip with its own batch API (labelled batched), tufazip v2 (an online-trained 163M Transformer), Nacrith (SmolLM2-135M mixed with an online token 4-gram), FineZip (ranks of Qwen3-0.6B-Base compressed with bzip2), NNCP and TRACE (Transformers trained online while coding), Hybrid-LLM, llama-zip, AlphaZip, LMIC, LLMZip, Adams et al. and Yan et al. (pretrained models with fixed weights; see below), ts_zip (RWKV 169M), StateSMix (online Mamba + n-grams) and lstm-compress (an LSTM; the last three on CPU), each on one H100. Every plotted baseline uses its authors&rsquo; best settings that we could find for 1 MB inputs (data/benchmarks/results/baseline_audit.md); '
             'light blue, labelled ilogs-v0.5 (our early vLLM implementation), ilogs-gpu-v1 on one H100, one star per segment length (512 to 8,192 tokens); '
             'dark blue, labelled ilogs-v1 (ours), ilogs-gpu-v19.7 on one H100 (per-GB estimate). '
-            'Classical: one CPU job with 8 logical CPUs (4 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, up to 8 single-threaded inputs at once (jobs 2653597, 2653900; the GPU jobs had 16 logical CPUs). ilogs-gpu-v19.7, the newest version, one GB archive per part: '
+            'Classical: one CPU job with 8 logical CPUs (4 physical cores, 2 threads each) of an Intel Xeon Platinum 8468V, up to 8 single-threaded inputs at once (jobs 2653597, 2653900; the GPU jobs had 16 logical CPUs); paq8px -8 in its own jobs with the same setup, its ratio on Table 1&rsquo;s files (jobs 2684741-42) and its per-GB times from 64 MiB of the same text (the first 64 MiB of enwik9 in 1 MB inputs; PairLogs sessions, not minified; jobs 2684744-45). ilogs-gpu-v19.7, the newest version, one GB archive per part: '
             'its short-window model (stars, 2K-16K segments) and long-window model (stars, 8K-32K) share its colour, and a solid line joins them at 8K. gptzip (dark gray): the naive starting point, the original gptzip loop '
             '(<a href="https://github.com/jxmorris12/gptzip">jxmorris12/gptzip</a> @ 1c3a8e7: one model forward per token with KV cache, no '
             'batching, probabilities copied to the CPU for its range coder) with the model on one H100, as published with GPT-2 (inputs cut into '
@@ -1074,7 +1096,7 @@ def fig1_mac(pts):
                      for m, nm in (("s", "short-window model"), ("l", "long-window model (solid line to the short-window model at 8K)"))
                      if segs(m, zp) or segs(m, unz)) or "none measured yet"
     cap = (f' <b>Lower row: the same on an {MAC_HW.replace("; ", ", ")}</b>, ' + "the methods of the panel above that have a Mac run" + (f" (not run on the Mac: {', '.join(absent)}" + ("; tufazip cannot run on MPS" if tz_stop else "") + ")" if absent or tz_stop else "") + (", plus the pending ones listed at the end" if pend else "") + ', on the same axes. '
-           f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores), the Mac&rsquo;s own ratios '
+           f'Classical: measured on the Mac with 8 workers on its 18 cores (the H100 row&rsquo;s: 8 logical CPUs = 4 physical cores; paq8px -8 has no Mac run), the Mac&rsquo;s own ratios '
            f'(equal to Linux except {rdiff[1].split()[0]}, at most {100 * rdiff[0]:.2f}% apart, since its archives are not byte-identical). gptzip: Mac times on MPS with the H100 row&rsquo;s ratios '
            f'(the Mac sampled one chunk per part).{tzs}{v05s} ilogs-v1: the Mac engine (Metal, int32 + MPP) on the 64 MB rate sets: {meas}; '
            f'unzip decodes the H100&rsquo;s v19.5 to v19.7 archives (byte-identical), zip is v19.7&rsquo;s own (fastest byte-identical run), unzip the newest exact run (the current Mac engine); ratio: the H100 v19.7 point&rsquo;s at the '
@@ -2057,6 +2079,11 @@ def loghub_classical():
             continue
         out[m] = dict(ratio=nb / sum(x["bytes"] for x in v), zip=sum(x["zip_s"] for x in v) / nb * 1e9 / w, unzip=sum(x["unzip_s"] for x in v) / nb * 1e9 / w,
                       ok=all(x["roundtrip"] for x in v), job=r["slurm_jobs"][0], cpu=r["cpu"], workers=w)
+    for m, x in (paq8px8(LOGHUB_CLASSICAL, "t1_loghub") or {}).items():  # paq8px -8: pooled ratio on t1, per GB from rate_loghub
+        g = paq8px8(LOGHUB_CLASSICAL, "rate_loghub")
+        y = g[m] if g else x  # the rate set's per-GB times (its own file read as a set), else t1's
+        out[m] = dict(ratio=x["pooled"], zip=y["zip_gb"], unzip=y["unzip_gb"], ok=x["ok"] and y["ok"], job=x["job"][0], cpu=x["cpu"], workers=x["workers"],
+                      gb="rate_loghub, 64 MiB in 76 inputs" if g else "the t1 files")
     return out
 
 
@@ -2085,10 +2112,10 @@ def fig_loghub():
                 pt["gwidth"] = 2.6
             pts.append(pt)
     for m, v in C.items():
-        cg = NEURAL_GRAY if m.startswith("paq8px") else CLASSIC_GRAY  # paq8px -8L/-8LT: LSTM included, with the language model baselines
-        pts.append(dict(label=m, zip=v["zip"], unzip=v["unzip"], y=v["ratio"], color=cg, tcolor=darken(cg), marker="square", key="paq8px" if m.startswith("paq8px") else "classical",
+        cg = NEURAL_GRAY if m in PAQ_LSTM else CLASSIC_GRAY  # paq8px -8L/-8LT: LSTM included, with the language model baselines
+        pts.append(dict(label=m, zip=v["zip"], unzip=v["unzip"], y=v["ratio"], color=cg, tcolor=darken(cg), marker="square", key="paq8px" if m in PAQ_LSTM else "classical",
                         tip=f"{m}, Loghub t1 files (one input per system, 8 workers): ratio {v['ratio']:.2f}, zip about {fmt(v['zip'])} and unzip about {fmt(v['unzip'])} per GB"
-                            + ("" if v["ok"] else "; ROUND TRIP FAILED")))
+                            + (f" (times from {v['gb']})" if "gb" in v else "") + ("" if v["ok"] else "; ROUND TRIP FAILED")))
     # other baselines on the same t1_loghub files (pooled ratio, as the classical points): cmix with the classical gray; NNCP, ts_zip, TRACE in dark
     # gray; the log compressors in a third shade, hollow where their decoder does not restore every byte (Logzip has no decompressor: zip panel only)
     LOGC = [("logzip", "Logzip", "_lzma"), ("logreducer", "LogReducer", "_fix"), ("logshrink", "LogShrink", "_fix"), ("denum", "Denum", ""), ("loglite", "LogLite-BL", "")]  # _fix: decoder bugs fixed; _lzma: the paper's best kernel
@@ -2119,7 +2146,7 @@ def fig_loghub():
     leg = "".join(f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:13px;color:var(--text-2)">{legend_icon(c, mk, key)}{t}</span>'
                   for c, mk, key, t in ((ILOGS_BLUE["v197sgb"], "star", "v197sgb", "ilogs-gpu-v19.7, short-window model: one star per segment length (2K to 16K)"),
                                         (ILOGS_BLUE["v197lgb"], "diamond", "v197lgb", "long-window model: one diamond per segment length (8K to 32K), dotted line to the short-window model"),
-                                        (CLASSIC_GRAY, "square", "classical", "classical compressors, 8 logical CPUs (4 physical cores)"),
+                                        (CLASSIC_GRAY, "square", "classical", "classical compressors incl. paq8px -8 (no LSTM), 8 logical CPUs (4 physical cores)"),
                                         (NEURAL_GRAY, "square", "neural", "neural baselines: cmix v21 and paq8px -8L / -8LT (CPU, with their online LSTM), NNCP, TRACE, Hybrid-LLM, llama-zip, AlphaZip, LMIC, LLMZip, Adams et al., Yan et al. (line) (one H100; LMIC&rsquo;s unzip hollow: estimated), ts_zip, StateSMix, lstm-compress (CPU)"),
                                         (LOGC_COL, "square", "logc", "log compressors (official code; Denum does not restore every byte, Logzip has no decompressor)")))
     # summary: v19.7 per segment on Loghub against the Table 1 mix
@@ -2167,7 +2194,7 @@ def fig_loghub():
             f'CPU work per byte from the 64 MB run, GPU at the 64 MB run&rsquo;s steady rate; a segment length whose run never filled every slot takes the steady rate of the same model&rsquo;s nearest shorter one) '
             f'with the same calibration to real 1 GB archives (zip &times;{ZIP_CAL}, unzip &times;{UNZIP_CAL}, fitted on enwik9). v19.7 at copy thresholds 48/128, its long-window model at 64/192, as in Fig. 2a, '
             'from the same code snapshot as Fig. 2a&rsquo;s v19.7 jobs, one GPU per job. Classical: one input per system, as Fig. 1 (gzip, xz, brotli in process, median of 5; zstd and paq8px command line, one run), '
-            'the summed time over the inputs divided by the 8 workers, pooled ratio. ' + ('Every round trip passes' if ok else 'A ROUND TRIP FAILED') + '. Jobs ' + ", ".join(jobs) + '. Hover a point for its values and the Table 1 mix point of the same segment length.</div>'
+            'the summed time over the inputs divided by the 8 workers, pooled ratio; paq8px -8 (level 8 without the LSTM that puts -8L / -8LT with the neural baselines) takes its per-GB times from rate_loghub (64 MiB, 76 inputs, 8 workers, its own job). ' + ('Every round trip passes' if ok else 'A ROUND TRIP FAILED') + '. Jobs ' + ", ".join(jobs) + '. Hover a point for its values and the Table 1 mix point of the same segment length.</div>'
             f'<div style="margin:.2rem 0">{leg}</div><div style="display:flex;gap:12px">' + "".join(f'<div style="flex:1 1 0;min-width:0">{p}</div>' for p in panels) + "</div></figure>\n")
 
 GBRES = Path("data/benchmarks/results/v15_gb/bench.jsonl")  # every GB-archive run (gb_archive_bench.py), one JSON line per arm
