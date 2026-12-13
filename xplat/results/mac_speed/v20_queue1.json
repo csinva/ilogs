@@ -1,0 +1,11 @@
+{"what": "ilogs-gpu-v20 (13-layer, 16K, nmix) Mac M5 Max speed experiments; every arm: Mac zip of t1_pairlogs byte-identical to H100, Mac unzips of the H100 rate-set archives exact (B=384, spec 3)",
+ "date": "2026-12-13",
+ "unzip_s": {"b0": [567.56, 894.86], "hthr": [565.5, 877.2], "gring": [591.46, 900.7], "fd": [545.49, 850.03]},
+ "unzip_sets": ["rate_pairlogs_64 (67,403,803 B)", "rate_enwik8_64 (68,142,634 B)"],
+ "weighted_unzip_h_per_gb": {"b0": 2.666, "hthr": 2.64, "gring": 2.75, "fd": 2.552},
+ "mac_zip": {"rate_pairlogs_64": {"sha16": "8496432fb598e286", "identical": true, "ratio": 15.5598, "zip_s": 376.46, "h_per_gb": 1.551},
+             "rate_enwik8_64": {"sha16": "442f079866796661", "identical": true, "ratio": 8.1626, "zip_s": 580.24, "h_per_gb": 2.365},
+             "weighted_h_per_gb": 1.755},
+ "profile_step_3000": {"plain": {"ms_per_step": 22.562, "tok_s": 20195.2, "rows_per_step": 528.2, "tokens_per_step": 452.8, "mean_pos": 3538, "split_ms_per_step": {"rows_enq": 2.724, "head1": 16.818, "head2": 2.051}},
+   "IV_PROF=25 (120 profiled steps; seconds summed; each mark syncs)": {"embed_norm": 0.096, "gemm_qkv": 0.384, "qkv_post": 0.531, "attn_ring_1": 0.849, "req8": 0.006, "gemm_o": 0.358, "res_norm": 0.845, "gemm_gu": 0.431, "gu_silu": 0.456, "gemm_down": 0.467, "host_between": 0.062, "head_cdf": 0.493}},
+ "notes": "rows per step 528 (1.4 per slot), not ~1,500 as assumed in the Fable plan: head/CDF ~10%, slot-grouped attention has little to share (gring slower). Elementwise kernels (res_norm, qkv_post, gu_silu) ~37% of the profiled step."}
