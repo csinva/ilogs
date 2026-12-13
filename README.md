@@ -61,10 +61,10 @@ ilogs.decompress_file("large_text.txt.ilog")
   `verify=True` / `--verify` decodes each archive before writing it (it costs a decode; always on with `--rm`). Archives
   record the weight and tokenizer hashes and the writer's environment (`ilogs -l -v`), so a mismatched install fails at once. `ILOGS_*` research flags, which can change archive bytes, are refused unless
   `ILOGS_RESEARCH=1`.
-- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v19.10`, `ilogs/versions.py`), and
+- **Self-describing.** An archive names the coder version that wrote it (default `ilogs-gpu-v20`, `ilogs/versions.py`), and
   decompress loads that coder.
 - **Weights.** The coder needs about 400 MB of integer weights. They are found at the paths in `ilogs/versions.py` or in a
-  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v19.10 DIR` writes one, and archives
+  bundle under `$ILOGS_HOME` (default `~/.cache/ilogs`); `python -m ilogs.bundle ilogs-gpu-v20 DIR` writes one, and archives
   are byte-identical with either. The weights are not published yet.
 - **Speed.** About 9 min to zip and 13 min to unzip per GB on one H100, after a few seconds of model load
   ([report 01](https://csinva.io/ilogs/reports/01_runs.html)).

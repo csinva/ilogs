@@ -51,7 +51,7 @@ MAGIC = b"ILGZ"
 FORMAT = 2
 SUFFIX = ".ilog"  # archive extension; ".ilg" (before 2026-12-12) still decompresses to the name without it
 OLD_SUFFIXES = (".ilg",)
-DEFAULT_CODER = "ilogs-gpu-v19.10"
+DEFAULT_CODER = "ilogs-gpu-v20"
 FRAME = 1 << 30  # max raw bytes per frame
 SMALL = 64 << 10  # below this, keep the smaller of the model archive and xz
 MAX_PATCH = 0.01  # a frame with more non-UTF-8 bytes than this fraction goes to xz
@@ -60,7 +60,7 @@ ALLOWED_ENV = {"ILOGS_HOME", "ILOGS_RESEARCH"}
 TESTED = dict(python="3.12", torch="2.15", triton="3.9", transformers="5.27", numba="0.68", gpu="NVIDIA H100 (sm90)")
 # known-answer self-test: sha256 prefixes of the archives of _selftest_text() per coder (H100), one per archive path
 # (each size tier, then the default path), measured on H100 2026-12-12; None: round trip only
-SELFTEST = {"ilogs-gpu-v19.10": ("360f0fb2067fa48d", "0b78c4e1c2b4eb60"), "ilogs-gpu-v19.9": ("0b78c4e1c2b4eb60",)}
+SELFTEST = {"ilogs-gpu-v20": ("593148a7eb05b6c7", "37a8350244a26748"), "ilogs-gpu-v19.10": ("360f0fb2067fa48d", "0b78c4e1c2b4eb60"), "ilogs-gpu-v19.9": ("0b78c4e1c2b4eb60",)}
 MODEL, XZ = 0, 1
 
 
