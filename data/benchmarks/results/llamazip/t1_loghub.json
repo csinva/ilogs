@@ -1,0 +1,69 @@
+{
+ "method": "llama-zip (llama.cpp next-token distribution + 64-bit arithmetic coder, sliding window; author's code, one GPU)",
+ "paper": "none (github.com/AlexBuz/llama-zip README)",
+ "code": "github.com/AlexBuz/llama-zip@d682e5e (MIT)",
+ "commit": "0843386",
+ "model": "Qwen3.5-35B-A3B-Base Q8_0 GGUF (mradermacher), the README's best model",
+ "config": "llama-cpp-python detokenize buffer fix (see detokenize()); n_ctx 32768, window overlap 25% (8191 tokens), n_gpu_layers -1, llama-cpp-python 0.3.29; each file's first 262,144 bytes only (cut at a newline)",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "set": "t1_loghub",
+ "load_s_jobs": {
+  "2680248": 170.7721459530294,
+  "2680375": 28.570265083981212
+ },
+ "load_s": 99.6712055185053,
+ "slurm_job": [
+  "2680375"
+ ],
+ "ratio_gm": 51.36289265581343,
+ "ratio_pooled": 50.08283967131664,
+ "n_files": 2,
+ "n_files_set": 14,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 14 files (HPC.log, Mac.log); the other files were not run",
+ "ratio_gm_exact": 51.36289265581343,
+ "zip_s_per_MB": 4054.9589146321105,
+ "unzip_s_per_MB": 3942.979350315786,
+ "zip_s_per_GB": 4055058.5858376287,
+ "unzip_s_per_GB": 3943079.0215213043,
+ "roundtrip": true,
+ "tok_per_s_zip": 112.85191626026744,
+ "tok_per_s_unzip": 116.05688065199699,
+ "times_from": "subset: 2 of 14 files zipped and unzipped exactly (HPC.log, Mac.log); per-MB / per-GB times extrapolated from them",
+ "done": false,
+ "prefix_bytes": 262144,
+ "files_per_part": 2,
+ "subset": "2 of 14 Loghub files (Mac, HPC; the LLMZip baseline's pair), each file's first 262,144 bytes (cut at a newline)",
+ "subset_complete": true,
+ "extrapolation": "ratio over the 2 prefixes only; per GB = load_s + (seconds / bytes) x 1e9 over the 2 prefixes (524,167 bytes), both zipped and unzipped exactly; load_s is the median of this job (28.6 s) and an earlier cold-cache start (job 2680248, 170.8 s, no records kept), negligible next to the per-byte time",
+ "files": {
+  "HPC.log": {
+   "mode": "exact",
+   "bytes": 262123,
+   "tokens": 124143,
+   "size": 6394,
+   "ratio": 40.99515170472318,
+   "zip_s": 1075.4077672439744,
+   "file_bytes": 393214,
+   "slurm_job": "2680375",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 1073.4347520319861,
+   "roundtrip": true,
+   "first_diff_byte": null
+  },
+  "Mac.log": {
+   "mode": "exact",
+   "bytes": 262044,
+   "tokens": 115721,
+   "size": 4072,
+   "ratio": 64.35265225933202,
+   "zip_s": 1050.067882161995,
+   "file_bytes": 393107,
+   "slurm_job": "2680375",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "unzip_s": 993.3449050849886,
+   "roundtrip": true,
+   "first_diff_byte": null
+  }
+ }
+}

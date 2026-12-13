@@ -124,7 +124,8 @@ class Timer:
         self.s = time.perf_counter() - self.t
 
 
-META_KEYS = ("method", "paper", "code", "commit", "model", "config", "hardware", "torch")
+META_KEYS = ("method", "paper", "code", "commit", "model", "config", "hardware", "torch", "tensorflow", "transformers", "jax", "train",
+             "subset", "prefix_bytes", "files_per_part", "extrapolation", "note")
 
 if __name__ == "__main__":
     # re-merge an existing set from its records, keeping the stored metadata: python llm_baselines.py <method> <set> [tag]

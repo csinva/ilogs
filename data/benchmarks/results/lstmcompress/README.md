@@ -10,4 +10,4 @@
 - **Round trip**: decoded bytes compared with the input. All 28 files are exact.
 - **Sets**: Table 1's enwik8 (8 x 1 MB) and PairLogsLong (6 x ~1 MB) inputs, plus t1_loghub (14 x 384 KiB). All files were run in full.
 - **Job**: 2680015 (22.6 min on 8 cores, about 3 CPU-h).
-- Smoke: `t1_loghub_smoke.json`, the first 30 KB of 2 files.
+- Smoke: the first 30 KB of 2 files (records in /data20/chandan.singh/runs/llm_baselines/lstmcompress/t1_loghub_smoke).

@@ -11,4 +11,4 @@
   - `*_per_GB_workers` = per-byte part divided by 8 workers, the cmix convention.
 - **Round trip**: byte-compare. All 28 files are exact.
 - **Sets**: all files of enwik8 (8 x 1 MB), PairLogsLong (6) and t1_loghub (14 x 384 KiB).
-- **Job**: 2680014 (25.3 min on 8 cores, about 3.4 CPU-h). Smoke: `t1_loghub_smoke.json`, the first 30 KB of 2 files.
+- **Job**: 2680014 (25.3 min on 8 cores, about 3.4 CPU-h). Smoke: the first 30 KB of 2 files (records in /data20/chandan.singh/runs/llm_baselines/statesmix/t1_loghub_smoke).

@@ -141,7 +141,8 @@ def bench(part, exact_chunks, exact_files, max_bytes, size):
                 paper="arXiv 2309.10668", code=f"github.com/google-deepmind/language_modeling_is_compression@{LB.git_head(LMIC / 'src')} (Apache-2.0)",
                 commit=LB.git_head(LB.ROOT),
                 model=f"Transformer {size} (d {SIZES[size][0]}, {SIZES[size][1]} layers, 8 heads, widening 4; {tr['params']:,} params), trained {tr['steps']:,} steps "
-                      f"(batch {tr['batch']} x 2,048 bytes, Adam 1e-4) on enwik9 bytes 100M-200M (not enwik8); final loss {tr['final_loss_nats']:.3f} nats/byte",
+                      f"(batch {tr['batch']} x 2,048 bytes, Adam 1e-4) on enwik9 bytes 100M-200M (not enwik8); final loss {tr['final_loss_nats'] / tr['seq']:.3f} nats/byte "
+                      "(their loss is summed over the 2,048-byte sequence)",
                 config="2,048-byte chunks coded independently, 32-bit binary arithmetic coder (pure Python), raw bytes (no ASCII masking)",
                 hardware=gpu, jax=jax.__version__, train=tr)
     if max_bytes:

@@ -1,0 +1,58 @@
+{
+ "method": "AlphaZip (GPT-2 rank of the true token, 100-character context, ranks + Brotli-11; authors' encoder, OUR mirror decoder; one GPU)",
+ "paper": "arXiv 2409.15046",
+ "code": "github.com/BaristaBandits/AlphaZip@303cd6e (MIT); decoder written by us (their repo has none)",
+ "commit": "f848e4a",
+ "model": "openai-community/gpt2-xl (1.5B), TensorFlow + XLA",
+ "config": "context_size 100 characters (the paper's setting), rank string compressed with Brotli quality 11 (the paper's best compressor; it beat gzip by about 20%); each file's first 65,536 bytes (cut at a newline)",
+ "prefix_bytes": 65536,
+ "files_per_part": 1,
+ "subset": "each file's first 65,536 bytes (cut at a newline), 1 of 14 files (Mac.log)",
+ "extrapolation": "per GB = load_s + (seconds / bytes coded) x 1e9 over the exact records",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "tensorflow": "2.17.1",
+ "transformers": "4.44.2",
+ "set": "t1_loghub",
+ "files": {
+  "Mac.log": {
+   "mode": "exact",
+   "bytes": 65112,
+   "tokens": 24012,
+   "size": 14659,
+   "ratio": 4.441776383109352,
+   "zip_s": 681.1500504469732,
+   "unzip_s": 655.3301298780134,
+   "roundtrip": true,
+   "file_bytes": 393107,
+   "first_diff_byte": null,
+   "decoded_bytes": 65112,
+   "rank_string_bytes": 65819,
+   "gzip_size": 17976,
+   "slurm_job": "2681463",
+   "gpu": "NVIDIA H100 80GB HBM3"
+  }
+ },
+ "load_s_jobs": {
+  "2681463": 126.73769633000484
+ },
+ "load_s": 126.73769633000484,
+ "slurm_job": [
+  "2681463"
+ ],
+ "ratio_gm": 4.441776383109352,
+ "ratio_pooled": 4.441776383109352,
+ "n_files": 1,
+ "n_files_set": 14,
+ "n_exact": 1,
+ "ratio_from": "subset: 1 of 14 files (Mac.log); the other files were not run",
+ "ratio_gm_exact": 4.441776383109352,
+ "zip_s_per_MB": 10461.206082549656,
+ "unzip_s_per_MB": 10064.659815057337,
+ "zip_s_per_GB": 10461332.820245985,
+ "unzip_s_per_GB": 10064786.552753666,
+ "roundtrip": true,
+ "tok_per_s_zip": 35.25214449333629,
+ "tok_per_s_unzip": 36.64107433068844,
+ "times_from": "subset: 1 of 14 files zipped and unzipped exactly (Mac.log); per-MB / per-GB times extrapolated from them",
+ "done": false
+}
