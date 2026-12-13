@@ -103,6 +103,11 @@ def parse_gb(blob, D, V):
     single-input container without its 12-byte magic and fingerprint, per-input dedup off).
     D: ilogs.dedup (decoder side: _unlz, decode_copies_cols, check_copies). -> dict(fp, present bool [V] or None, marker,
     counts, bodies, copies)."""
+    if blob[:4] == AMAGIC and blob[4] == 7:             # v20 n-gram mixture wrapper (main gb_archive / ngram_mix.NMIX_VERSION)
+        tid, pos = _varint(blob, 5)
+        g = parse_gb(bytes(blob[:4]) + bytes(blob[pos:]), D, V)
+        g["nmix"] = int(tid)
+        return g
     if blob[:4] == AMAGIC and blob[4] == 5:
         return parse_gb5(blob, D, V)
     if blob[:4] != AMAGIC or blob[4] not in (2, 3):

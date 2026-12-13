@@ -255,7 +255,7 @@ class MacStream:
         return self.texts
 
 
-def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None, D2=None, on_done=None):
+def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, marker=None, D2=None, on_done=None, nm=None):
     """Rows mode (iv2_metal.IV2Metal.step_rows): `slots` cache slots refilled from the queue as segments end; with D > 0,
     speculative decoding as ilogs v13: each stream verifies its token and D n-gram drafts (ilogs/native/draft.c) per step.
     Per step: one GPU pass (rows' head inputs, each row's interval of the next row's token: the draft), range.c's
@@ -264,7 +264,9 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
     The bytes do not depend on the drafts.
     mks (v15 GB splice markers, engine_coder _decode_spec): per segment, the token indices h before which `marker` is fed as
     an uncoded input position. A step whose next token is such an h feeds [tok, marker, drafts..] and decodes from row 1; no
-    draft is verified whose token would lie at or past the next marker; cache positions count the markers."""
+    draft is verified whose token would lie at or past the next marker; cache positions count the markers.
+    nm (v20 n-gram mixture): dict(lam, segment): per predicting row the draft column and weight (xplat/nmix_mac.Tracker) go into
+    both head_cdf calls."""
     D0 = D                                        # drafts per stream while most slots are busy
     D = max(D, D2 or 0)                           # D2: the cap once fewer than half the slots are alive (the drain)
     E = D + 1
@@ -272,6 +274,15 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         assert D >= 1 and marker is not None, "splice markers need spec >= 1 (a marker step has two rows)"
     T = max(n + (len(mks[i]) if mks is not None else 0) for i, (n, _, _) in enumerate(segs))
     c = e.new_rcache(slots, T + E + 1, E)
+    trk = None
+    if nm is not None:
+        import nmix_mac
+        if e._pk is not None:
+            inv_, ok_ = e._pk["inv"].cpu().numpy(), e._pk["ok"].cpu().numpy().astype(np.int8)
+        else:
+            inv_, ok_ = np.arange(e.m.V, dtype=np.int64), np.ones(e.m.V, np.int8)
+        trk = nmix_mac.Tracker(slots, T, nm["segment"], nm["lam"], inv_, ok_)
+        nmpush = {}
     dr = N.drafter_new(max(D, 1), np.array(ORDERS, dtype=np.int32)) if D else None
     order = sorted(range(len(segs)), key=lambda i: -segs[i][0])
     out = [None] * len(segs)
@@ -339,6 +350,15 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             for j in range(1, ne):
                 rt.append(int(drafts[k, j - 1])); rsl.append(a["slot"]); rp.append(pos + mk + j)
         rows_total += len(rt)
+        if trk is not None:                           # per predicting row: (packed draft, L) of the event it predicts
+            newset = set(new)
+            cm_, sp_ = [], []
+            for k, i in enumerate(ids):
+                a = act[i]; p = len(a["toks"])
+                cm_.append(a["toks"][nmpush.get(i, 0):p]); nmpush[i] = p
+                sp_.append(rt[base[k] + 1:base[k] + nrow[k]])
+            NDR, NLM, nroff = trk.step([act[i]["slot"] for i in ids], [int(act[i]["slot"] in newset and nmpush.get(i, 0) == 0) for i in ids],
+                                       [len(act[i]["toks"]) for i in ids], cm_, sp_, nrow)
         g0 = time.perf_counter()
         Xh = e.step_rows(torch.tensor(rt), torch.tensor(rsl), torch.tensor(rp), c)
         tg += time.perf_counter() - g0; tsplit["rows_enq"] += time.perf_counter() - g0
@@ -349,7 +369,11 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
             key = torch.tensor([rt[b + j + 1] for b, n in zip(base, nrow) for j in range(n - 1)])
             rsel = torch.tensor([b + j for b, n in zip(base, nrow) for j in range(n - 1)])
             g0 = time.perf_counter()
-            r1 = e.head_cdf(hx, key, 1, rows=rsel).cpu().numpy()
+            dl1 = None
+            if trk is not None:
+                ix = np.array([nroff[k] + j for k, n in enumerate(nrow) for j in range(n - 1)], np.int64)
+                dl1 = torch.from_numpy(np.stack([NDR[ix], NLM[ix]], 1))
+            r1 = e.head_cdf(hx, key, 1, rows=rsel, dl=dl1).cpu().numpy()
             hx = None
             tg += time.perf_counter() - g0; tsplit["head1"] += time.perf_counter() - g0
             N.decoders_accept(ld, cnt, np.ascontiguousarray(r1[:, 1]), np.ascontiguousarray(r1[:, 2]))
@@ -357,7 +381,11 @@ def decode_spec(e, N, segs, start, slots, D, log=None, adapt=True, mks=None, mar
         bs = torch.from_numpy(bstar(win[:len(ids)]))
         rsel2 = torch.tensor([b + int(a_) for b, a_ in zip(base, cnt)])
         g1 = time.perf_counter()
-        r2 = e.head_cdf(hx, bs, 0, rows=rsel2).cpu().numpy()
+        dl2 = None
+        if trk is not None:
+            ix2 = np.array([nroff[k] + int(cnt[k]) for k in range(len(ids))], np.int64)
+            dl2 = torch.from_numpy(np.stack([NDR[ix2], NLM[ix2]], 1))
+        r2 = e.head_cdf(hx, bs, 0, rows=rsel2, dl=dl2).cpu().numpy()
         tg += time.perf_counter() - g1; tsplit["head2"] += time.perf_counter() - g1
         if REPLAY and steps == REPLAY and cnt.any():   # probes/step_replay.py: this step's rows and head calls, timed by kernel group
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probes"))
@@ -560,9 +588,16 @@ def main():
     if STREAM and gb is not None and fd is not None and metal is not None and a.spec >= 0 and all(c["copies"] is None for c in cs):
         sm = MacStream(gb, jobs, [bool(c["hflag"]) for c in cs] if any(c["hflag"] for c in cs) else None, fd, tok)
         phases["stream_fork_s"] = sm.stats["fork_s"]
+    nm = None
+    if gb is not None and gb.get("nmix"):              # v20: n-gram draft mixture table (main ilogs/ngram_mix.py TABLES)
+        from ilogs import ngram_mix as NMX
+        nm = dict(lam=NMX.table(gb["nmix"]), segment=seg)
+        if metal is None or a.spec < 0:
+            sys.exit("n-gram mixture archives: the Metal rows decoder (--spec >= 0) only")
+        print(f"n-gram mixture: table {gb['nmix']}", flush=True)
     if metal is not None and a.spec >= 0:
         parts = decode_spec(metal, N, [s for _, s in jobs], start, a.batch, a.spec, log, not a.no_adapt, mks, gb["marker"] if mks is not None else None, a.spec_drain,
-                            on_done=sm.on_done if sm is not None else None)
+                            on_done=sm.on_done if sm is not None else None, nm=nm)
     else:
         parts = decode_segments(m, N, [s for _, s in jobs], start, a.batch, log, metal)
     t_model = time.time() - t0

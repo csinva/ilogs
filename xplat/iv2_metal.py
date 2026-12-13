@@ -531,6 +531,14 @@ kernel void attn(device const long* Q [[buffer(0)]], device const char* Kc [[buf
     O[b * 2048 + (2 * j + g) * 128 + dcol] = o < 0 ? -r : r;
 }
 
+// v20 n-gram mixture CDF value of the first jq columns (main ngram_mix._qm): A = ((P_{jq-1} >> k) Bq) // Cs,
+// Q' = A - ((A Lm) >> 16) + 2 jq + [jq > dd] Rm, Q'(0) = 0; Lm = 0 is the plain int-v2 cdf
+inline long qmix_v20(long Pm1, long jq, long k, long Bq, long Cs, long Lm, long dd, long Rm) {
+    if (jq <= 0) return 0;
+    const long A = divp((Pm1 >> k) * Bq, Cs);
+    return A - ((A * Lm) >> 16) + 2 * jq + (jq > dd ? Rm : 0L);
+}
+
 // Head epilogue + int-v2 CDF + symbol search of one row (1024 threads): logits l_j = (acc_j m_j + half_j) >> sh_j,
 // w_j = tab[min(max l - l_j, 17407)], P = prefix sums, k = max(0, bitlen(P_V) - 32), Cs = P_V >> k, Bq = 2^30 - 2V,
 // cdf(0) = 0, cdf(j) = ((P_{j-1} >> k) Bq) // Cs + 2j. mode 0: s = #{j in 1..V : cdf(j) <= b*} (b* = key[row]; no division:
@@ -540,7 +548,7 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
                      device const long* hsh [[buffer(3)]], device const long* tab [[buffer(4)]], device const long* key [[buffer(5)]],
                      device long* out [[buffer(6)]], device const long* prm [[buffer(7)]], device const long* rsel [[buffer(8)]],
                      device const long* hrs [[buffer(9)]], device const long* hrs0 [[buffer(10)]],
-                     device const char* vm [[buffer(11)]],
+                     device const char* vm [[buffer(11)]], device const long* dl [[buffer(12)]],
                      uint row [[threadgroup_position_in_grid]], uint tid [[thread_position_in_threadgroup]],
                      uint sg [[simdgroup_index_in_threadgroup]], uint ln [[thread_index_in_simdgroup]]) {
     threadgroup long red[32];
@@ -573,6 +581,14 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     }
     const long C = scan[1023];
     const long k = lmax(bitlen(C) - 32, 0L), Cs = C >> k, Bq = (1L << 30) - 2 * V;
+    // prm[8]: v20 n-gram draft mixture (main ilogs/ngram_mix.py): per row the draft column dd and weight Lm (dl[2 row], dl[2 row + 1];
+    // dd < 0 or Lm = 0: the plain CDF). Q'(j) = A - ((A Lm) >> 16) + 2j + [j > dd] ((Bq Lm) >> 16), A = ((P_{j-1} >> k) Bq) // Cs;
+    // non-decreasing in j, so the boundary search below holds; rows with Lm = 0 keep the division-free test.
+    long dd = -1, Lm = 0;
+    if (prm[8]) { dd = dl[2 * row]; Lm = dd >= 0 ? dl[2 * row + 1] : 0; }
+    const long Rm = (Bq * Lm) >> 16;
+#define QMIX(Pm1, jq) qmix_v20((Pm1), (jq), k, Bq, Cs, Lm, dd, Rm)
+#define QLE(Pm1, jq, bb) (Lm ? (QMIX(Pm1, jq) <= (bb)) : ((((Pm1) >> k) * Bq) < ((bb) - 2 * (jq) + 1) * Cs))
     long P = tid ? scan[tid - 1] : 0;                       // P_{j0 - 1}
     if (tid == 0) { found[0] = 0; found[1] = 0; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -585,14 +601,14 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
         // false after it. The thread's last index (P_{j1-1} = scan[tid]) true: all j1 - j0 true; the previous thread's last
         // index (P_{j0-1} = scan[tid - 1]) false: none true. Only the thread holding the boundary loops (same count).
         bool run = j0 < j1;
-        if (run && ((scan[tid] >> k) * Bq < (b - 2 * j1 + 1) * Cs)) { cnt = j1 - j0; run = false; }
-        if (run && tid > 0 && !((scan[tid - 1] >> k) * Bq < (b - 2 * j0 + 1) * Cs)) run = false;
+        if (run && QLE(scan[tid], j1, b)) { cnt = j1 - j0; run = false; }
+        if (run && tid > 0 && !QLE(scan[tid - 1], j0, b)) run = false;
         if (run)
 #endif
         for (long j = j0; j < j1; j++) {                    // index j holds w_j; cdf(j + 1) uses P_j
             P += tab[lmin(M - LOGIT(j), 17407L)];
             const long jj = j + 1;
-            cnt += ((P >> k) * Bq < (b - 2 * jj + 1) * Cs) ? 1 : 0;
+            cnt += QLE(P, jj, b) ? 1 : 0;
         }
         s = tg_sum<1024>(cnt, red, sg, ln);
         P = tid ? scan[tid - 1] : 0;
@@ -610,11 +626,13 @@ kernel void head_cdf(device const float* acc [[buffer(0)]], device const long* h
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (tid == 0) {
-        const long lo = s <= 0 ? 0 : divp((found[0] >> k) * Bq, Cs) + 2 * s;
-        const long hi = divp((found[1] >> k) * Bq, Cs) + 2 * (s + 1);
+        const long lo = QMIX(found[0], s);                  // Lm = 0: s <= 0 ? 0 : divp(...) + 2 s, as before
+        const long hi = QMIX(found[1], s + 1);
         out[row * 3] = s; out[row * 3 + 1] = lo; out[row * 3 + 2] = hi;
     }
 }
+#undef QLE
+#undef QMIX
 #undef LOGIT
 
 // head_cdf with coalesced tiles (same integer results): element j = 1024 t + tid of tile t. Pass 1 row max M; pass 2 the
@@ -3118,10 +3136,11 @@ class IV2Metal:
         return Xh, x
 
     @torch.no_grad()
-    def head_cdf(self, Xh, key, mode=0, rows=None):
+    def head_cdf(self, Xh, key, mode=0, rows=None, dl=None):
         """Xh fp32 [B, dm] (head input), key int64 [B] (b* for mode 0, the token for mode 1) -> int64 [B, 3]
         (symbol, cdf(s), cdf(s + 1)) by one fused kernel per row after the fp32 head matmul. Xh None and rows int64 [n]:
-        rows of the previous call's head output (no new matmul); key then has n entries."""
+        rows of the previous call's head output (no new matmul); key then has n entries. dl int64 [n, 2] (v20 n-gram mixture,
+        xplat/nmix_mac.py): per output row the packed draft column (-1 none) and weight L; head_cdf kernel only (not HCDF2)."""
         self._pm("host_between")
         m = self.m
         if Xh is not None:
@@ -3138,9 +3157,15 @@ class IV2Metal:
         n = key.shape[0]
         out = self._buf(f"hout{int(rows is not None)}", (n, 3), torch.int64)
         sel = rows.to(self.dev).contiguous() if rows is not None else out
+        if dl is not None:
+            assert not HCDF2, "n-gram mixture: head_cdf (IV_HCDF2=0) only"
+            dlb = dl.to(self.dev).contiguous()
+        else:
+            dlb = out
+        nmf = int(dl is not None)
         if getattr(m, "q8", None) is None:          # int-v2: per-column requant
             self.lib0.head_cdf(acc, m.head_m, m.head_half, m.head_sh, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                           prm((m.V, mode, int(rows is not None), 0, 0, 0, 0, 0), self.dev), sel, out, out, self._vmask_buf(),
+                           prm((m.V, mode, int(rows is not None), 0, 0, 0, 0, 0, nmf), self.dev), sel, out, out, self._vmask_buf(), dlb,
                            threads=n * 1024, group_size=1024)
         elif ABL == "cdf":                           # timing only: no CDF / search
             pass
@@ -3148,20 +3173,26 @@ class IV2Metal:
             pk = self._pk
             kd = key.to(self.dev).long()
             kp = pk["inv"][kd.clamp(0, pk["Vid"])].contiguous() if mode == 1 else kd.contiguous()
-            (self.lib0.head_cdf2 if HCDF2 else self.lib0.head_cdf)(acc, pk["mv"], pk["mv"], pk["mv"], m.exp_cdf, kp, out,
-                           prm((pk["P"], mode, int(rows is not None), 1, m.mh, m.shh, self._hld, 0), self.dev),
-                           sel, self._hrs, self._hrs0, self._vmask_buf(),
-                           threads=n * 1024, group_size=1024)
+            pa = (acc, pk["mv"], pk["mv"], pk["mv"], m.exp_cdf, kp, out,
+                  prm((pk["P"], mode, int(rows is not None), 1, m.mh, m.shh, self._hld, 0, nmf), self.dev),
+                  sel, self._hrs, self._hrs0, self._vmask_buf())
+            if HCDF2:
+                self.lib0.head_cdf2(*pa, threads=n * 1024, group_size=1024)
+            else:
+                self.lib0.head_cdf(*pa, dlb, threads=n * 1024, group_size=1024)
             if mode == 1:
                 out[:, 0] = kd
                 out[:, 2] = torch.where(pk["ok"][kd.clamp(0, pk["Vid"])], out[:, 2], out[:, 1])
             else:
                 out[:, 0] = pk["cols"][out[:, 0]]
         else:                                        # int-v3: int8 head, per-row multiplier from the head norm8's rowscale
-            (self.lib0.head_cdf2 if HCDF2 else self.lib0.head_cdf)(acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
-                           prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None)), self.dev),
-                           sel, self._hrs, self._hrs0, self._vmask_buf(),
-                           threads=n * 1024, group_size=1024)
+            pa = (acc, m.head_mv, m.head_mv, m.head_mv, m.exp_cdf, key.to(self.dev).contiguous(), out,
+                  prm((m.V, mode, int(rows is not None), 1, m.mh, m.shh, self._hld, int(self._vmask is not None), nmf), self.dev),
+                  sel, self._hrs, self._hrs0, self._vmask_buf())
+            if HCDF2:
+                self.lib0.head_cdf2(*pa, threads=n * 1024, group_size=1024)
+            else:
+                self.lib0.head_cdf(*pa, dlb, threads=n * 1024, group_size=1024)
         self._pm("head_cdf")
         return out
 

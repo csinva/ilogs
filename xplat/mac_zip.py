@@ -130,7 +130,18 @@ class MacCoder:
         teacher-forced on the Metal rows engine (mac_gains.teacher_bounds), after the gains are added to m (as iv2_unzip)."""
         if self.eng.present is None:
             raise RuntimeError("expected a packed vocabulary (vpack)")
-        return mac_gains.teacher_bounds(self.m, segs, self.start, self.eng.present, a.slots, a.rows, self.gpu_log)
+        lohi = mac_gains.teacher_bounds(self.m, segs, self.start, self.eng.present, a.slots, a.rows, self.gpu_log)
+        if getattr(self, "_nmix", None) is not None:   # v20 n-gram draft mixture (main ngram_mix): exact int64 from the plain bounds
+            import time as _t
+            import nmix_mac
+            from ilogs import ngram_mix as NMX
+            t0 = _t.time()
+            pres = np.asarray(self.eng.present, bool)
+            inv = np.cumsum(pres) - 1
+            lohi, st = nmix_mac.zip_mixed(NMX, segs, self.marker, self.segment, self._nmix, lohi, inv, pres, int(pres.sum()))
+            ns = self.stats.setdefault("nmix", dict(zip_draft_s=0.0, rows=0, drafts=0))
+            ns["zip_draft_s"] = round(ns["zip_draft_s"] + _t.time() - t0, 3); ns["rows"] += st["rows"]; ns["drafts"] += st["drafts"]
+        return lohi
 
 for name, f in _engine_coder_methods(["compress_tokens_many", "_mk_cuts", "_zip_bounds_mk"]).items():
     setattr(MacCoder, name, f)
