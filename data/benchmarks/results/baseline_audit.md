@@ -133,6 +133,17 @@ exact = every input decodes byte for byte.
   identical bytes, unzip at most 3% faster. Files: `results/vllm_long_1m_tweak/` (kept out of `vllm_long_1m/` so the table
   generator does not pick them up). No change needed.
 
+### llama-zip (AlexBuz/llama-zip @ d682e5e)
+- Checked: the author's code, unmodified (a detokenize buffer fix in llama-cpp-python only; zip unchanged), all layers on the GPU,
+  window overlap 25% of the context as the README's benchmark and the CLI compute it.
+- Issue: the README benchmarks three models (Qwen3.5-35B-A3B-Base Q8_0, Phi-3.1-mini-128k-instruct Q4_K_M, Meta-Llama-3.1-8B
+  Q4_K_M), each at 8K and 32K context. We had run only its best, Qwen at 32K.
+- Added: the other two models, each at the context with the better average ratio in the README's table: Phi at 32K (better on every
+  file), Llama-3.1-8B at 8K (average 15.20 vs 15.19; the README says so too). Same subset (2 files per part, first 256 KB), exact.
+  Files: `results/llamazip/<set>__phi.json`, `<set>__llama8b.json`; Figs. 1 and 2d draw llama-zip as one line through the three models.
+  Ratio enwik8 / PairLogs / Loghub: Phi 11.52 / 14.07 / 42.49, Llama-3.1-8B 13.91 / 15.32 / 36.87, Qwen 14.77 / 19.02 / 51.36;
+  per GB each way about 535-890 h (Phi), 430-580 h (Llama-3.1-8B) and 620-1,130 h (Qwen) on one H100.
+
 ## cmix, NNCP, ts_zip
 
 Numbers from `data/benchmarks/bellard_compare.py`; tweak notes per file from `data/benchmarks/bellard_tweak_notes.py`.

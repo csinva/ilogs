@@ -2181,8 +2181,8 @@ def fig_loghub():
         f = mb_file("llamazip", "t1_loghub", suf)
         if f and (g := json.load(open(f))).get("subset_complete"):
             r = g.get("ratio_pooled") or g["ratio_gm"]
-            pts.append(dict(label=plab, zip=g["zip_s_per_GB"], unzip=g["unzip_s_per_GB"], y=r, color=NEURAL_GRAY, tcolor=darken(NEURAL_GRAY), marker="square", key="llamazip",
-                            gord=o, group=("llamazip",), glabel=None, gkeep=True, gcolor=NEURAL_GRAY, gdash=False,
+            pts.append(dict(label="Phi-3.1" if suf == "__phi" else plab, zip=g["zip_s_per_GB"], unzip=g["unzip_s_per_GB"], y=r, color=NEURAL_GRAY, tcolor=darken(NEURAL_GRAY), marker="square", key="llamazip",
+                            gord=o, group=("llamazip",), glabel=None, gkeep=True, gcolor=NEURAL_GRAY, gdash=False, **(dict(lpos="right", lfirst=True) if suf == "__phi" else {}),  # Phi: a short label right of its dot (else it lands by the ilogs diamonds)
                             tip=f"llama-zip, {mdl}, t1_loghub (pooled ratio {r:.2f}): zip about {fmt(g['zip_s_per_GB'])}, unzip about {fmt(g['unzip_s_per_GB'])} per GB"
                                 + ("" if g.get("roundtrip") else "; ROUND TRIP FAILED") + f"; {g.get('config', '')[:160]}; {g.get('subset', '')}"))
     for o, (suf, cfg) in enumerate(YAN):  # Yan et al.: one dark gray line over its configurations, fast to slow, labelled once

@@ -8,13 +8,14 @@ turns the next-token distribution into integer frequencies (round(p * 2^32), flo
 Python) and then forces the true token. When the context (n_ctx) fills, a new window starts from BOS + the last
 window_overlap tokens. Unzip mirrors this, decoding each token from the same frequencies.
 
-Configuration: the README's best model, Qwen3.5-35B-A3B-Base in Q8_0 (mradermacher GGUF), all layers on the GPU
+Configuration: --model qwen (default): the README's best model, Qwen3.5-35B-A3B-Base in Q8_0 (mradermacher GGUF); --model phi /
+llama8b: the README's other two, Phi-3.1-mini-128k-instruct and Meta-Llama-3.1-8B in Q4_K_M; all layers on the GPU
 (n_gpu_layers -1), n_ctx --ctx (README: 8192 or 32768) and window overlap 25% of the context (the README's benchmark setting;
 overlap = int(0.25 * (n_ctx - 1)) as the CLI computes it). Nothing in their code is changed; we call LlamaZip.compress /
 decompress in-process (the CLI does the same on stdin bytes).
 Per file: zip = compress(), unzip = decompress(), byte-compared; model load + one 2 KB warm-up round trip = load_s, once per job.
 Run: /data20/chandan.singh/baselines/llamazip/venv/bin/python data/benchmarks/llamazip_bench.py --part enwik8 --names a,b --ctx 8192
-Writes data/benchmarks/results/llamazip/<part>[_<tag>].json (records in /data20/chandan.singh/runs/llm_baselines/llamazip/)."""
+Writes data/benchmarks/results/llamazip/<part>[_<tag>].json (non-Qwen models: <part>__<model>[_<tag>].json) (records in /data20/chandan.singh/runs/llm_baselines/llamazip/)."""
 import argparse
 import ctypes, sys, time
 from pathlib import Path
@@ -23,7 +24,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import llm_baselines as LB  # noqa: E402
 
 SRC = Path("/data20/chandan.singh/baselines/llamazip/src")
-GGUF = Path("/data20/chandan.singh/models/Qwen3.5-35B-A3B-Base-GGUF/Qwen3.5-35B-A3B-Base.Q8_0.gguf")
+M = Path("/data20/chandan.singh/models")
+# the README's three benchmarked models: GGUF path, description; results of a non-Qwen model go to <part>__<model>.json
+MODELS = {
+    "qwen": (M / "Qwen3.5-35B-A3B-Base-GGUF/Qwen3.5-35B-A3B-Base.Q8_0.gguf",
+             "Qwen3.5-35B-A3B-Base Q8_0 GGUF (mradermacher), the README's best model"),
+    "phi": (M / "Phi-3.1-mini-128k-instruct-GGUF/Phi-3.1-mini-128k-instruct-Q4_K_M.gguf",
+            "Phi-3.1-mini-128k-instruct Q4_K_M GGUF (bartowski), one of the README's three models"),
+    "llama8b": (M / "Meta-Llama-3.1-8B-GGUF/Meta-Llama-3.1-8B.Q4_K_M.gguf",
+                "Meta-Llama-3.1-8B Q4_K_M GGUF (QuantFactory), one of the README's three models"),
+}
 METHOD = "llamazip"
 
 
@@ -37,7 +47,11 @@ def main():
     ap.add_argument("--max-bytes", type=int, default=0, help="smoke test: cut inputs, no merge")
     ap.add_argument("--prefix-bytes", type=int, default=0, help="code only each file's first N bytes (cut at a newline), merged")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--model", choices=list(MODELS), default="qwen")
     a = ap.parse_args()
+    gguf, model_desc = MODELS[a.model]
+    if a.model != "qwen":
+        a.tag = f"_{a.model}" + (f"_{a.tag}" if a.tag else "")  # -> <part>__<model>[_<tag>].json
     files = LB.load_set(a.part)
     gpu = LB.gpu_name()
     sys.path.insert(0, str(SRC))
@@ -62,7 +76,7 @@ def main():
         return out
     LCI.LlamaModel.detokenize = detokenize
     t = time.perf_counter()
-    lz = LlamaZip(model_path=str(GGUF), n_ctx=a.ctx, n_gpu_layers=-1)
+    lz = LlamaZip(model_path=str(gguf), n_ctx=a.ctx, n_gpu_layers=-1)
     ov = int(a.overlap / 100 * (lz.model.n_ctx() - 1))
     w = next(iter(files.values()))[:2048]
     assert lz.decompress(lz.compress(w, ov), ov) == w
@@ -90,7 +104,7 @@ def main():
         LB.record(METHOD, a.part, name, rec, a.tag)
     meta = dict(method="llama-zip (llama.cpp next-token distribution + 64-bit arithmetic coder, sliding window; author's code, one GPU)",
                 paper="none (github.com/AlexBuz/llama-zip README)", code=f"github.com/AlexBuz/llama-zip@{LB.git_head(SRC)} (MIT)",
-                commit=LB.git_head(LB.ROOT), model="Qwen3.5-35B-A3B-Base Q8_0 GGUF (mradermacher), the README's best model",
+                commit=LB.git_head(LB.ROOT), model=model_desc, model_key=a.model,
                 config=f"llama-cpp-python detokenize buffer fix (see detokenize()); n_ctx {a.ctx}, window overlap {a.overlap:g}% ({ov} tokens), n_gpu_layers -1, llama-cpp-python {llama_cpp.__version__}"
                        + (f"; each file's first {a.prefix_bytes:,} bytes only (cut at a newline)" if a.prefix_bytes else ""),
                 prefix_bytes=a.prefix_bytes or None, files_per_part=len(names),
