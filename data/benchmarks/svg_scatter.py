@@ -180,8 +180,9 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
                 if pts[a].get("group") != pts[b].get("group"):
                     trace(xy[a], xy[b])
                     o.append(f'<line data-k="{pkey(pts[a])} {pkey(pts[b])}" x1="{xy[a][0]:.1f}" y1="{xy[a][1]:.1f}" x2="{xy[b][0]:.1f}" y2="{xy[b][1]:.1f}" '
-                             f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" stroke-width="1.6" stroke-dasharray="1.5 3" '
-                             'stroke-linecap="round"/>')
+                             f'stroke="{pts[a].get("lcolor", "var(--text-3)")}" '
+                             + (f'stroke-width="{pts[a].get("gwidth", 1.6)}" stroke-opacity="0.95"' if pts[a].get("lsolid") else 'stroke-width="1.6" stroke-dasharray="1.5 3"')
+                             + ' stroke-linecap="round"/>')  # lsolid: a solid join at the line's width (one model's two parts)
         named = {G[g][0] for g in G}
         galts = {G[g][0]: list(G[g]) for g in G if pts[G[g][0]].get("gany")}  # gany: the line's label may sit at any of its points
         pts = [p if p.get("gkeep") or "group" not in p else dict(p, label=p["glabel"]) if i in named else dict(p, label=None)
@@ -270,10 +271,10 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
         x, y = xy[i]
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
-        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first
-            cands.insert(0, (x - w / 2, y - 11))
-        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first
-            cands.insert(0, (x - w / 2, y + 19))
+        if pts[i].get("lpos") == "above":  # lpos="above": try centred above the dot first, then a little higher (with a leader)
+            cands[:0] = [(x - w / 2, y - 11), (x - w / 2, y - 23), (x + 2, y - 23), (x - w - 2, y - 23), (x - w / 2, y - 35)]
+        if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first, then a little lower (with a leader)
+            cands[:0] = [(x - w / 2, y + 19), (x - w / 2, y + 31), (x + 2, y + 31), (x - w - 2, y + 31), (x - w / 2, y + 43)]
         if pts[i].get("lpos") == "left":  # lpos="left": try left of the dot first (level, then lower, then higher)
             cands[:0] = [(x - 9 - w, y + 4), (x - 9 - w, y + 16), (x - 9 - w, y - 9)]
         if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)

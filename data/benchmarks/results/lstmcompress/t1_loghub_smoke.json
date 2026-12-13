@@ -1,0 +1,66 @@
+{
+ "method": "lstm-compress v3 (cmix's LSTM, online, byte-level, English dictionary preprocessing; CPU, one thread)",
+ "paper": "none (Knoll 2017; NNCP and NNLCB baseline)",
+ "code": "github.com/byronknoll/lstm-compress@bbbbff0 (GPL-3.0)",
+ "commit": "e3fb253",
+ "model": "none pretrained: cmix LSTM trained online",
+ "config": "lstm-compress -c|-d dictionary/english.dic in out; g++ -Ofast -march=native; 8 inputs at once, one process each",
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V (one thread per input)",
+ "load_zip_s": 0.04812651401152834,
+ "load_unzip_s": 0.03490973496809602,
+ "workers": 8,
+ "set": "t1_loghub",
+ "files": {
+  "Apache.log": {
+   "mode": "exact",
+   "bytes": 29935,
+   "size": 4215,
+   "ratio": 7.1020166073546855,
+   "zip_s": 3.024912837019656,
+   "unzip_s": 2.8937317230156623,
+   "zip_wall_s": 3.073039351031184,
+   "unzip_wall_s": 2.9286414579837583,
+   "roundtrip": true,
+   "slurm_job": "2680006",
+   "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+   "host": "voyage-gpu-7.eu-iceland1-a.compute.internal"
+  },
+  "BGL.log": {
+   "mode": "exact",
+   "bytes": 29952,
+   "size": 3952,
+   "ratio": 7.578947368421052,
+   "zip_s": 2.5024672010331415,
+   "unzip_s": 2.4651773430523463,
+   "zip_wall_s": 2.55059371504467,
+   "unzip_wall_s": 2.5000870780204423,
+   "roundtrip": true,
+   "slurm_job": "2680006",
+   "cpu": "Intel(R) Xeon(R) Platinum 8468V",
+   "host": "voyage-gpu-7.eu-iceland1-a.compute.internal"
+  }
+ },
+ "load_s_jobs": {
+  "2680006": 0.04812651401152834
+ },
+ "load_s": 0.04812651401152834,
+ "slurm_job": [
+  "2680006"
+ ],
+ "ratio_gm": 7.336607531876937,
+ "ratio_pooled": 7.332802742745194,
+ "n_files": 2,
+ "n_files_set": 14,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 14 files (Apache.log, BGL.log); the other files were not run",
+ "ratio_gm_exact": 7.336607531876937,
+ "zip_s_per_MB": 92.29682632378976,
+ "unzip_s_per_MB": 89.48367869601097,
+ "zip_s_per_GB": 92296.87445030377,
+ "unzip_s_per_GB": 89483.71360574594,
+ "roundtrip": true,
+ "times_from": "subset: 2 of 14 files zipped and unzipped exactly (Apache.log, BGL.log); per-MB / per-GB times extrapolated from them",
+ "done": false,
+ "zip_s_per_GB_workers": 11537.151416987732,
+ "unzip_s_per_GB_workers": 11185.49474673634
+}
