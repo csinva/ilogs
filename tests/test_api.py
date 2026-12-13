@@ -183,9 +183,9 @@ def test_malformed_format3(fake):
 
 
 def test_coder_ids_registry():
-    """CODER_IDS is append-only: ids 1..7 keep their names (archives store only the id)"""
+    """CODER_IDS is append-only: ids 1..8 keep their names (archives store only the id)"""
     first = {1: "ilogs-gpu-v20.3", 2: "ilogs-gpu-v20.2", 3: "ilogs-gpu-v20.1", 4: "ilogs-gpu-v20", 5: "ilogs-gpu-v20-12-layer",
-             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9"}
+             6: "ilogs-gpu-v19.10", 7: "ilogs-gpu-v19.9", 8: "ilogs-gpu-v21"}
     assert all(api.CODER_IDS[k] == v for k, v in first.items())
     assert len(set(api.CODER_IDS.values())) == len(api.CODER_IDS) and api.NO_CODER not in api.CODER_IDS
     assert api.NAMED not in api.CODER_IDS
@@ -305,7 +305,10 @@ def test_pua_fuzz():
 def test_selftest_entries():
     """each stored self-test entry still matches its version (else a redefined version silently loses its check)"""
     for name, (ident, shas) in api.SELFTEST.items():
-        assert len(ident) == 16 and all(len(h) == 16 for h in shas), name
+        assert len(ident) == 16 and all(len(h.removesuffix("+xz")) == 16 for h in shas), name
+        xz = [h for h in shas if h.endswith("+xz")]  # the xz pick's entry: exactly one, last, for coders with the xz pick
+        from ilogs.versions import VERSIONS
+        assert xz == ([shas[-1]] if VERSIONS[name].get("archive", {}).get("xz_pick") else []), name
         try:
             api._paths(name)
         except FileNotFoundError:
