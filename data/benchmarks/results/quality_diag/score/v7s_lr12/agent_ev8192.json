@@ -1,0 +1,58 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/v7s_lr12/merged",
+ "name": "v7s_lr12",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 8192,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 134,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 3041332.5,
+ "bpb": 0.462059,
+ "by_position": {
+  "0-64": {
+   "events": 8564,
+   "bits_per_event": 5.36792
+  },
+  "64-256": {
+   "events": 25669,
+   "bits_per_event": 3.3979
+  },
+  "256-1024": {
+   "events": 102740,
+   "bits_per_event": 2.86003
+  },
+  "1024-2048": {
+   "events": 137016,
+   "bits_per_event": 2.72703
+  },
+  "2048-4096": {
+   "events": 274000,
+   "bits_per_event": 2.66771
+  },
+  "4096-8192": {
+   "events": 546285,
+   "bits_per_event": 2.76358
+  }
+ },
+ "seconds": 38
+}
