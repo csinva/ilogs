@@ -1,0 +1,64 @@
+{
+ "method": "LLMZip (LLaMA + arithmetic coding, sliding window 511; authors' code, one GPU)",
+ "paper": "arXiv 2306.04050",
+ "code": "github.com/vcskaushik/LLMzip@39b4b7a (GPL-3.0)",
+ "commit": "fec71f3",
+ "model": "meta-llama/Llama-2-7b (original consolidated fp16 checkpoint) in place of LLaMA-7B v1",
+ "config": "win_len 511, max_seq_len 512, ArithmeticCoding (32-bit, counts p*1e7+1), fp16, no KV reuse; exact files batched_encode=False, ratio-only files batched_encode=True (bsz 32)",
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "torch": "2.5.1+cu121",
+ "set": "enwik8",
+ "files": {
+  "enwik8_2.xml": {
+   "mode": "exact",
+   "bytes": 999733,
+   "tokens": 305980,
+   "size": 81662,
+   "ratio": 12.242328133036173,
+   "zip_s": 7661.610298126005,
+   "slurm_job": "2679590",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 22.56535552,
+   "unzip_s": 7577.972115793033,
+   "roundtrip": true
+  },
+  "enwik8_7.xml": {
+   "mode": "exact",
+   "bytes": 1000000,
+   "tokens": 306661,
+   "size": 79063,
+   "ratio": 12.648141355627791,
+   "zip_s": 7702.584072003985,
+   "slurm_job": "2679591",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "peak_gpu_gb": 22.56535552,
+   "unzip_s": 7669.173753226991,
+   "roundtrip": true
+  }
+ },
+ "load_s_jobs": {
+  "2679591": 15.087653907976346,
+  "2679590": 15.98919782100711
+ },
+ "load_s": 15.538425864491728,
+ "slurm_job": [
+  "2679590",
+  "2679591"
+ ],
+ "ratio_gm": 12.443580543743039,
+ "ratio_pooled": 12.441953647534609,
+ "n_files": 2,
+ "n_files_set": 8,
+ "n_exact": 2,
+ "ratio_from": "subset: 2 of 8 files (enwik8_2.xml, enwik8_7.xml); the other files were not run",
+ "ratio_gm_exact": 12.443580543743039,
+ "zip_s_per_MB": 7683.122881969737,
+ "unzip_s_per_MB": 7624.590817384133,
+ "zip_s_per_GB": 7683138.4203956025,
+ "unzip_s_per_GB": 7624606.355809997,
+ "roundtrip": true,
+ "tok_per_s_zip": 39.87459317691623,
+ "tok_per_s_unzip": 40.180700392248305,
+ "times_from": "subset: 2 of 8 files zipped and unzipped exactly (enwik8_2.xml, enwik8_7.xml); per-MB / per-GB times extrapolated from them",
+ "done": false
+}
