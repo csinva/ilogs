@@ -73,15 +73,15 @@ We evaluate on agent logs and Wikipedia: six long coding sessions from
 slices of the [enwik8 Wikipedia corpus](https://mattmahoney.net/dc/textdata.html), about 1 MB each. We report the
 compression ratio, the size of the input divided by the size of the archive: higher is better, and at 10× the archive
 takes a tenth of the space. We compare ilogs with
-classical compressors, with [cmix], and with 16 neural compressors: [gptzip], [FineZip], [Nacrith], [tufazip v2][tufazip],
+classical compressors and with 17 neural compressors: [cmix], [gptzip], [FineZip], [Nacrith], [tufazip v2][tufazip],
 [NNCP], [ts_zip], [TRACE], [StateSMix], [lstm-compress], [LLMZip], [llama-zip], [AlphaZip], [Hybrid-LLM], [LMIC] and the
 methods of [Adams et al.][Adams] and [Yan et al.][Yan]. gptzip is a minimal implementation that pairs a pretrained
 language model with an arithmetic coder, one model pass per token. FineZip codes each token's rank under the model and
 compresses the ranks with bzip2. Nacrith mixes a small language model (SmolLM2-135M) with simple online predictors
 before arithmetic coding. tufazip v2 was built for the 1 GB Wikipedia file of
 the Large Text Compression Benchmark and trains its model as it compresses, as do NNCP (a transformer), TRACE (a
-single transformer layer), StateSMix (a small Mamba model mixed with n-gram counts) and lstm-compress (cmix's LSTM). ts_zip runs a small pretrained RWKV model. cmix mixes thousands of models bit by bit on the CPU;
-we draw it with the classical compressors. LLMZip, llama-zip, AlphaZip and Hybrid-LLM code text with pretrained models of
+single transformer layer), StateSMix (a small Mamba model mixed with n-gram counts) and lstm-compress (cmix's LSTM). ts_zip runs a small pretrained RWKV model. cmix mixes thousands of models, including an LSTM
+trained as it reads, bit by bit on the CPU. LLMZip, llama-zip, AlphaZip and Hybrid-LLM code text with pretrained models of
 1.5B to 35B parameters, LMIC with a small byte model, and Adams et al. and Yan et al. speed up such coding with batching.
 Only llama-zip, which runs a 35B model, reaches a higher ratio than ilogs ({{base['llamazip'][0]:.1f}}×), at about
 {{base['llamazip'][1]/24:.0f}} days per GB each way. Times are estimates
@@ -93,13 +93,13 @@ line, point or label highlights that compressor.
 **Fig. 2.** Compression ratio against estimated time for every compressor; the buttons below the plot switch between views.
 
 {view total} Zip + unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU
-cores for the classical compressors (cmix, ts_zip, StateSMix and lstm-compress: 8 to 64 single-thread processes). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+cores for the classical compressors; cmix, ts_zip, StateSMix and lstm-compress ran on CPUs, as 8 to 64 single-thread processes. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view zip} Zip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores for
-the classical compressors (cmix, ts_zip, StateSMix and lstm-compress: 8 to 64 single-thread processes). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+the classical compressors; cmix, ts_zip, StateSMix and lstm-compress ran on CPUs, as 8 to 64 single-thread processes. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view unzip} Unzip time per GB, on one H100 GPU for the language models (ilogs also had 8 CPU cores) and on 4 CPU cores
-for the classical compressors (cmix, ts_zip, StateSMix and lstm-compress: 8 to 64 single-thread processes). Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
+for the classical compressors; cmix, ts_zip, StateSMix and lstm-compress ran on CPUs, as 8 to 64 single-thread processes. Compression ratio on the Wikipedia and agent log mix (1/4 and 3/4).
 
 {view maczip macunzip} Zip or unzip time per GB on an Apple M5 Max laptop with 48 GB. ilogs reads and writes the same
 archives as on the H100; ilogs-v0.5 runs its recipe in PyTorch on the Mac's GPU; tufazip cannot run there, and FineZip,
@@ -379,7 +379,7 @@ Wikipedia data we also test on.
 [NNCP](https://bellard.org/nncp/) mix or train models as they read and reach some of the best enwik9 results, at days
 per GB. [ts_zip](https://bellard.org/ts_zip/) runs a small RWKV model on a GPU and, like ilogs, keeps its arithmetic
 exact so that a file decodes on another machine. In our runs cmix reaches {{base['cmix'][0]:.1f}}× ({{base['cmix'][3]:.1f}}× on the agent logs) at
-about {{base['cmix'][1]:.0f}} h to zip and {{base['cmix'][2]:.0f}} h to unzip per GB with 24 processes on the CPU, the highest ratio of any baseline;
+about {{base['cmix'][1]:.0f}} h to zip and {{base['cmix'][2]:.0f}} h to unzip per GB with 24 processes on the CPU, the highest ratio of the CPU baselines;
 NNCP with its LSTM settings reaches {{base['nncp'][0]:.1f}}× at about {{base['nncp'][1]:.0f}} h per GB each way; ts_zip reaches
 {{base['ts_zip'][0]:.1f}}× at about {{base['ts_zip'][1]:.0f}} h on the CPU; TRACE {{base['trace'][0]:.1f}}× at {{base['trace'][1]:.1f}} h to zip and {{base['trace'][2]:.0f}} h to unzip; and two CPU compressors that train as they
 read, [StateSMix (Tacconelli, 2026)](https://arxiv.org/abs/2605.02904) and lstm-compress, {{base['statesmix'][0]:.1f}}× and {{base['lstmcompress'][0]:.1f}}× at about

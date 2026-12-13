@@ -220,7 +220,7 @@ def benchmark_charts(overview, ablations):
             y = r["ratio_pooled"]  # per GB over the job's parallel inputs where the file has it (8 workers, as cmix)
             z, u = r.get("zip_s_per_GB_workers", r["zip_s_per_GB"]), r.get("unzip_s_per_GB_workers", r["unzip_s_per_GB"])
             name = tmpl.get("label") or tmpl["src"][1]
-            out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None if kind != "cmix" else tmpl.get("note"),  # own labels (the
+            out.append(dict(tmpl, y=y, zip=z, unzip=u, x=z + u, parts=None, note=None,  # own labels (the
                             **({"lpos": "left"} if kind == "nncp" else {}),  # bold note sat on NNCP's square here)
                             tip=f'{name}, Loghub · ratio {y:.1f}× · zip {duration(z)} · unzip {duration(u)} · zip + unzip {duration(z + u)} per GB'))
         for tool, name, fn in LOG_TOOLS:  # log compressors (official code, data/benchmarks/logcomp_bench.py): pooled ratio, one-stream
@@ -518,7 +518,7 @@ def values(series=None, segment_k=8):
                     for p in overview if p["src"][0] in ("cmix", "nncp", "ts_zip", "trace", "nacrith", "statesmix", "lstmcompress", "hybridllm",
                                                          "llamazip", "alphazip", "lmic", "llmzip", "adams")}
     nums["yan"] = {p["src"][1].split(", ", 1)[1]: (p["y"], p["zip"] / 3600, p["unzip"] / 3600) for p in overview if p["src"][0] == "yan"}
-    lm = [p for p in overview if p["src"][0] in ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace", "statesmix",
+    lm = [p for p in overview if p["src"][0] in ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "cmix", "nncp", "ts_zip", "trace", "statesmix",
                                                    "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan")]  # every language model baseline in Fig. 1
     best_lm, fast_lm = max(lm, key=lambda p: (round(p["y"], 2), -(p["zip"] + p["unzip"]))), min(lm, key=lambda p: p["zip"] + p["unzip"])
     nums.update(best_lm_ratio=best_lm["y"], best_lm_h=(best_lm["zip"] + best_lm["unzip"]) / 3600, fast_lm_ratio=fast_lm["y"],

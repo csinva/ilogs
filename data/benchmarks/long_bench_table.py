@@ -339,7 +339,7 @@ def est_unzip(p, k):
     """Extra keys for point p in panel k: an estimated unzip time (p["uest"]) is drawn as a hollow marker (the captions say so; a longer label
     finds no room at the panels' right edge)."""
     return dict(hollow=True, lpos="right") if k == "unzip" and p.get("uest") else {}
-NEURAL_KINDS = ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "nncp", "ts_zip", "trace", "statesmix", "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan")  # Fig. 1: dark gray under "Language model baselines"
+NEURAL_KINDS = ("gptzip", "gptzipb", "tufazip", "nacrith", "finezip", "cmix", "nncp", "ts_zip", "trace", "statesmix", "lstmcompress", "hybridllm", "llamazip", "alphazip", "lmic", "llmzip", "adams", "yan")  # Fig. 1: dark gray under "Language model baselines"
 NCRES = Path("data/benchmarks/results/nacrith")  # Nacrith baseline (arXiv 2602.19626), official code on one H100 (data/benchmarks/nacrith_bench.py)
 NC_SUF = ["_procs4", "_procs3"]  # Fig. 1 plots Nacrith with several processes on the H100 (enwik8 4, PairLogs 3; baseline_audit.md)
 COL["nacrith"] = "#6b7d3a"  # Nacrith baseline: olive (drawn in Fig. 1's dark gray)
@@ -647,7 +647,8 @@ def figure_points(S, gpu_only=False, *, gb=None, overview_series=None):
         if gpu_only and kind in CAND_GB and "group" in pt:  # candidates (not released versions): dashed
             pt["gdash"] = True
         if not gpu_only:  # Fig. 1: no legend; each series is labelled in the panel, in its colour, and the label highlights it on hover
-            if kind in ("classical", "cmix"):  # Fig. 1: classical compressors (and cmix, a context-mixing compressor) in light gray, under one bold "Classical compressors" note
+            if kind == "classical":  # Fig. 1: classical compressors in light gray, under one bold "Classical compressors" note (cmix, whose
+                # mixed models include an LSTM trained online like lstm-compress / NNCP, is with the language model baselines: user, 2026-12-13)
                 pt.update(color=CLASSIC_GRAY, note="classical")
                 if label == "brotli -q11":  # below its dot: the note's dotted line leaves it up and to the right
                     pt["lpos"] = "below"
@@ -2081,7 +2082,7 @@ def fig_loghub():
     # other baselines on the same t1_loghub files (pooled ratio, as the classical points): cmix with the classical gray; NNCP, ts_zip, TRACE in dark
     # gray; the log compressors in a third shade, hollow where their decoder does not restore every byte (Logzip has no decompressor: zip panel only)
     LOGC = [("logzip", "Logzip", "_lzma"), ("logreducer", "LogReducer", "_fix"), ("logshrink", "LogShrink", "_fix"), ("denum", "Denum", ""), ("loglite", "LogLite-BL", "")]  # _fix: decoder bugs fixed; _lzma: the paper's best kernel
-    for d, m, col, key, suf in ([(d, lab, CLASSIC_GRAY if k == "cmix" else NEURAL_GRAY, "classical" if k == "cmix" else "neural", suf) for k, lab, d, suf, _ in MOREBASE]
+    for d, m, col, key, suf in ([(d, lab, NEURAL_GRAY, "neural", suf) for k, lab, d, suf, _ in MOREBASE]
                                 + [(d, m, LOGC_COL, "logc", suf) for d, m, suf in LOGC]):
         f = mb_file(d, "loghub", suf) or mb_file(d, "t1_loghub", suf)  # older tools write loghub<suf>.json, the LLM baselines t1_loghub<suf>.json
         if not f:
