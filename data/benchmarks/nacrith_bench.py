@@ -43,6 +43,7 @@ def main():
     ap.add_argument("--max-bytes", type=int, default=0, help="cut each input to its first N bytes, at a newline (smoke test)")
     ap.add_argument("--workers", type=int, default=0, help="0 = the official auto count from free VRAM (8 on an H100)")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--shard", default="", help="K/N: code every N-th input from the K-th (N processes on one GPU; merge with concurrent_merge.py)")
     a = ap.parse_args()
     from parallel import ParallelNeuralCompressor
     import numpy as np
@@ -53,6 +54,8 @@ def main():
     load_s = time.perf_counter() - t
     files = inputs(a.part, "1m")
     names = sorted(files)[:a.files or None]
+    if a.shard:  # audit tweak: several processes on one GPU, each on its own inputs (data/benchmarks/results/baseline_audit.md)
+        k, n = map(int, a.shard.split("/")); names = names[k::n]
     git = lambda d: subprocess.run(["git", "-C", str(d), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     import llama_cpp
     res = dict(method="Nacrith GPU (official code, one GPU)", paper="arXiv 2602.19626", code=f"github.com/robtacconelli/Nacrith-GPU@{git(NAC / 'src')}",
@@ -73,7 +76,7 @@ def main():
             text, binary = data.decode("utf-8"), False
         except UnicodeDecodeError:
             text, binary = None, True
-        t = time.perf_counter()
+        t0 = time.time(); t = time.perf_counter()
         arc = pc.compress_bytes(data) if binary else pc.compress(text)
         zip_s = time.perf_counter() - t
         t = time.perf_counter()
@@ -82,11 +85,13 @@ def main():
         dec = dec.encode("utf-8") if isinstance(dec, str) else dec
         ntok = sum(len(pc._tokenizer.encode(c)) for c in [text]) if not binary else None
         res["files"][name] = dict(bytes=len(data), tokens=ntok, size=len(arc), ratio=len(data) / len(arc), zip_s=zip_s, unzip_s=unzip_s,
-                                  binary=binary, roundtrip=dec == data, slurm_job=job, gpu=res["hardware"])
+                                  binary=binary, roundtrip=dec == data, slurm_job=job, gpu=res["hardware"], t0=t0, t1=time.time())
         OUT.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(dict(res, done=False), indent=1))
         print(name, res["files"][name], flush=True)
     fs = [res["files"][n] for n in names]
+    if a.shard:
+        res["shard"] = a.shard
     nb = sum(f["bytes"] for f in fs)
     res["load_s"] = float(np.median(list(res["load_s_jobs"].values())))
     res["slurm_job"] = sorted({f["slurm_job"] for f in fs})

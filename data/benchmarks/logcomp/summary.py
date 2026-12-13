@@ -8,20 +8,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 R = ROOT / "data/benchmarks/results"
-RUNS = [("logzip", ""), ("logreducer", ""), ("logshrink", ""), ("denum", ""), ("loglite", ""), ("loglite", "_b")]
+RUNS = [("logzip", ""), ("logzip", "_lzma"), ("logreducer", ""), ("logreducer", "_fix"), ("logshrink", ""), ("logshrink", "_fix"),
+        ("denum", ""), ("loglite", ""), ("loglite", "_b")]  # _<tweak>: logcomp_bench.py TWEAKS
 SETS = ["loghub", "pairlogs", "enwik8"]
 CLASSICAL = {"loghub": R / "long_bench_loghub/t1_loghub__classical.json", "pairlogs": R / "long_bench_1m/pairlogs__classical.json",
              "enwik8": R / "long_bench_1m/enwik8__classical.json"}
 # reasons that need reading the code; status.json gets them when a set has no usable result or no round trip
 REASON = {
     ("logzip", "*", "unzip"): "official code has no decompressor: ratio and zip time only",
+    ("logzip_lzma", "*", "unzip"): "official code has no decompressor: ratio and zip time only",
+    ("logzip_lzma", "*", "notrun"): "not run: the kernel does not change Drain / template matching, which runs over 20 minutes "
+                                    "on these long-line inputs (see the bz2 run)",
     ("logzip", "pairlogs", "note"): "partial: 2 of 6 sessions (ratio 0.81 and 0.84, the archive is larger than the input; 64 to 72 s "
                                      "each); the third ran over 20 minutes and the job was stopped",
     ("logzip", "enwik8", "note"): "partial: 3 of 8 slices (43 to 325 s each); the fourth ran over 20 minutes and the job was stopped",
     ("denum", "pairlogs", "run"): "denum_compress accepts only the 16 Loghub log names ('Unknown logname'): not applicable to generic text",
     ("denum", "enwik8", "run"): "denum_compress accepts only the 16 Loghub log names ('Unknown logname'): not applicable to generic text",
     ("denum", "loghub", "unzip"): "the only decoder (Denum_python_package/decompress.py, written for Apache per the README) does not restore "
-                                  "the C++ archives: numbers come back with separators dropped; times reported, not exact",
+                                  "the C++ archives: numbers come back with separators dropped; times reported, not exact. Audit (2026-12-13): the "
+                                  "decoder has no recovery for the separators inside numeric tags (README: users must write one per tag); "
+                                  "even the Python compress.py + decompress.py pair (after fixing its hard-coded input path "
+                                  "/home/cyy-test/...) restores 1/4059 Apache lines, so no faithful exact decoder exists",
     ("logshrink", "pairlogs", "run"): "training.py's sampler needs >= 1,000 lines (PairLogs sessions have 54 to 980) and run.py cannot skip it",
     ("loglite", "pairlogs", "note"): "default build crashes on every session (JSON lines of 25 to 70 KB); run with the "
                                       "'large dataset' constants of constants.h",
@@ -57,7 +64,8 @@ def main():
             f = R / tool / f"{s}{tag}.json"
             key = s + tag
             if not f.exists():
-                st[key] = dict(status="not run"); continue
+                st[key] = dict(status="not run", **({"reason": REASON[(name, "*", "notrun")]} if (name, "*", "notrun") in REASON else {}))
+                continue
             d = json.loads(f.read_text())
             cpu += d.get("cpu_s", 0) or 0
             errs = {k: v["error"][-300:] for k, v in d["files"].items() if "error" in v}

@@ -1,0 +1,49 @@
+{
+ "method": "Nacrith GPU (official code, one GPU)",
+ "paper": "arXiv 2602.19626",
+ "code": "github.com/robtacconelli/Nacrith-GPU@ff29c42",
+ "commit": "16ff347",
+ "model": "SmolLM2-135M, F32 GGUF in llama.cpp (llama-cpp-python 0.3.38)",
+ "config": "CLI defaults: 4-gram + mixer (lr 0.5) + adaptive head (lr 1e-3) + LLM skip at 1.5 bits, warmup 100, CDF 2^24, ctx 2048 slide 512",
+ "workers": 8,
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "slurm_job": [
+  "2680252"
+ ],
+ "load_s_jobs": {
+  "2680252": 6.554724617977627
+ },
+ "shard": "0/1",
+ "load_s": 6.554724617977627,
+ "ratio_gm": 8.167710318540703,
+ "zip_s_per_MB": 392.1195594931487,
+ "unzip_s_per_MB": 384.37955286664265,
+ "zip_s_per_GB": 392126.1142177667,
+ "unzip_s_per_GB": 384386.10759126063,
+ "roundtrip": true,
+ "tok_per_s_zip": 704.1559816353862,
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 150000,
+   "tokens": 41417,
+   "size": 18365,
+   "ratio": 8.167710318540703,
+   "zip_s": 58.817933923972305,
+   "unzip_s": 57.6569329299964,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680252",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797138894.7965946,
+   "t1": 1797139011.3327355
+  }
+ },
+ "procs": 1,
+ "ratio_pooled": 8.167710318540703,
+ "zip_s_per_GB_1proc_equiv": 392126.1142177667,
+ "wall_per_GB_both": 776907.6061248779,
+ "n_files": 1,
+ "tweak": "procs1_smoke",
+ "note": "smoke reference: 1 Nacrith process, first 150 KB of enwik8_0",
+ "done": true
+}

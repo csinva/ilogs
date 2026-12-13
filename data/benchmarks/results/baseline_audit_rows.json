@@ -1,0 +1,51 @@
+[
+ [
+  "LogReducer",
+  "loghub",
+  "decoder bugs fixed (lossless patch)",
+  "logreducer/loghub.json",
+  "logreducer/loghub_fix.json"
+ ],
+ [
+  "LogReducer",
+  "pairlogs",
+  "decoder bugs fixed (lossless patch)",
+  "logreducer/pairlogs.json",
+  "logreducer/pairlogs_fix.json"
+ ],
+ [
+  "LogReducer",
+  "enwik8",
+  "decoder bugs fixed (lossless patch)",
+  "logreducer/enwik8.json",
+  "logreducer/enwik8_fix.json"
+ ],
+ [
+  "LogShrink",
+  "loghub",
+  "decoder bugs fixed (lossless patch)",
+  "logshrink/loghub.json",
+  "logshrink/loghub_fix.json"
+ ],
+ [
+  "LogShrink",
+  "pairlogs",
+  "decoder bugs fixed (lossless patch)",
+  "logshrink/pairlogs.json",
+  "logshrink/pairlogs_fix.json"
+ ],
+ [
+  "LogShrink",
+  "enwik8",
+  "decoder bugs fixed (lossless patch)",
+  "logshrink/enwik8.json",
+  "logshrink/enwik8_fix.json"
+ ],
+ [
+  "Logzip",
+  "loghub",
+  "lzma kernel (paper's best)",
+  "logzip/loghub.json",
+  "logzip/loghub_lzma.json"
+ ]
+]

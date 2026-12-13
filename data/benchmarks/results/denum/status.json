@@ -5,7 +5,7 @@
   "roundtrip": false,
   "roundtrip_nows": false,
   "files_ok": "14/14",
-  "roundtrip_note": "the only decoder (Denum_python_package/decompress.py, written for Apache per the README) does not restore the C++ archives: numbers come back with separators dropped; times reported, not exact"
+  "roundtrip_note": "the only decoder (Denum_python_package/decompress.py, written for Apache per the README) does not restore the C++ archives: numbers come back with separators dropped; times reported, not exact. Audit (2026-12-13): the decoder has no recovery for the separators inside numeric tags (README: users must write one per tag); even the Python compress.py + decompress.py pair (after fixing its hard-coded input path /home/cyy-test/...) restores 1/4059 Apache lines, so no faithful exact decoder exists"
  },
  "pairlogs": {
   "status": "cannot run",

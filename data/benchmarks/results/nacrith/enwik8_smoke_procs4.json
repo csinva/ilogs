@@ -1,0 +1,91 @@
+{
+ "method": "Nacrith GPU (official code, one GPU)",
+ "paper": "arXiv 2602.19626",
+ "code": "github.com/robtacconelli/Nacrith-GPU@ff29c42",
+ "commit": "16ff347",
+ "model": "SmolLM2-135M, F32 GGUF in llama.cpp (llama-cpp-python 0.3.38)",
+ "config": "CLI defaults: 4-gram + mixer (lr 0.5) + adaptive head (lr 1e-3) + LLM skip at 1.5 bits, warmup 100, CDF 2^24, ctx 2048 slide 512",
+ "workers": 8,
+ "hardware": "NVIDIA H100 80GB HBM3",
+ "slurm_job": [
+  "2680253"
+ ],
+ "load_s_jobs": {
+  "2680253": 6.814039329008665
+ },
+ "shard": "0/4",
+ "load_s": 6.721569731016643,
+ "ratio_gm": 7.32860596186369,
+ "zip_s_per_MB": 235.6973324195332,
+ "unzip_s_per_MB": 217.34496198786255,
+ "zip_s_per_GB": 235704.05398926424,
+ "unzip_s_per_GB": 217351.68355759355,
+ "roundtrip": true,
+ "tok_per_s_zip": 320.29341305165093,
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 150000,
+   "tokens": 41417,
+   "size": 18365,
+   "ratio": 8.167710318540703,
+   "zip_s": 129.30955902399728,
+   "unzip_s": 124.86220088397386,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680253",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797138895.0537057,
+   "t1": 1797139149.3006911
+  },
+  "enwik8_1.xml": {
+   "bytes": 149223,
+   "tokens": 46167,
+   "size": 21689,
+   "ratio": 6.880123564940753,
+   "zip_s": 150.00229890894843,
+   "unzip_s": 132.18710283900145,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680253",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797138894.857095,
+   "t1": 1797139177.113141
+  },
+  "enwik8_2.xml": {
+   "bytes": 149927,
+   "tokens": 42652,
+   "size": 21507,
+   "ratio": 6.971079183521644,
+   "zip_s": 141.27249600499636,
+   "unzip_s": 132.85814235400176,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680253",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797138894.9582305,
+   "t1": 1797139169.2207878
+  },
+  "enwik8_3.xml": {
+   "bytes": 149731,
+   "tokens": 41961,
+   "size": 20334,
+   "ratio": 7.363578243336284,
+   "zip_s": 144.0342626090278,
+   "unzip_s": 130.74762664403534,
+   "binary": false,
+   "roundtrip": true,
+   "slurm_job": "2680253",
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "t0": 1797138894.8683782,
+   "t1": 1797139169.7277987
+  }
+ },
+ "procs": 4,
+ "ratio_pooled": 7.312790768667196,
+ "zip_s_per_GB_1proc_equiv": 942796.0512478639,
+ "wall_per_GB_both": 471305.72861177335,
+ "n_files": 4,
+ "tweak": "procs4_smoke",
+ "note": "smoke: 4 Nacrith processes at once on one H100 (8 worker threads each), first 150 KB of 4 enwik8 inputs; compare enwik8_smoke_procs1.json (1 process, first 150 KB of enwik8_0) by wall_per_GB_both",
+ "done": true
+}
