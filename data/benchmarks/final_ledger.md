@@ -29,7 +29,7 @@ Rules (Sec. 3):
 | # | Date (ET) | Commit | Versions (candidate vs default) | Asked by | Result file | Outcome |
 |---|---|---|---|---|---|---|
 | 1 | 2026-12-13 08:41-09:31 EST | pre-registration 80bae6ac (tag pre-squash-2026-12-13; squashed into 5a85517a) | ilogs-gpu-v21-cand-w53b-v203 vs ilogs-gpu-v20.3 (v20.2, xz -9e context) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/summary.json | **FAIL** (type-mean ratio +0.16% < +0.3%; all other criteria pass) |
-| 2 | 2026-12-13 (pre-registered 14:55 EST) | pre-registration: this commit | ilogs-gpu-v21-cand-v7s vs ilogs-gpu-v20.2 (current API default) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look2_A.json, look2_B.json | pending |
+| 2 | 2026-12-13 14:55-15:42 EST (pre-registered 14:50 EST) | pre-registration 76dcf114 | ilogs-gpu-v21-cand-v7s vs ilogs-gpu-v20.2 (current API default) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look2_summary.json | **PASS** (type-mean ratio +0.67% vs v20.2, worst type +0.23%; J +0.8%, worst type +5.3%) |
 | 3 | 2026-12-13 (pre-registered 16:25 EST) | pre-registration: this commit | ilogs-gpu-v21-cand-v7l vs ilogs-gpu-v21-cand-long-window (long-window line; gb_agent skipped for budget) | coordinator (ilogs main session) | data/benchmarks/results/final_v1/look3_A.json, look3_B.json | pending |
 
 ## Look #1 pre-registration (written 2026-12-13 08:41 EST, before any job of this look was submitted)
@@ -84,7 +84,7 @@ Rules (Sec. 3):
   data/benchmarks/results/final_v1/ (A.json, B.json, xz.json, summary.json, README.md; final_summarize.py).
 - Per the protocol nothing is tuned, rerun or looked at again on FINAL v1 because of this result.
 
-## Look #2 pre-registration (written 2026-12-13 14:55 EST, before any job of this look was submitted)
+## Look #2 pre-registration (written 2026-12-13 14:50 EST, before any job of this look was submitted)
 
 - **Candidate:** `ilogs-gpu-v21-cand-v7s` (ilogs/versions.py): `ilogs-gpu-v21-cand-final-eng-xz` (w53b + v20.3 rules, base64 side
   stream, no mixture probe at <= 1K segments, API xz pick) with the integer model swapped to v7s_lr12 (int sha256 eed7f465; the
@@ -120,6 +120,32 @@ Rules (Sec. 3):
   digests match between the looks; gb_agent through v20.3 (equal to v20.2's bytes there).
 - **Rerun rule:** a crash (not a bad number) allows one rerun of the identical command, noted here. No tuning, rerun or re-look
   after seeing FINAL numbers. This is the last planned look on v1 with a short-window candidate in this round.
+
+## Look #2 run log
+
+- 2026-12-13 14:51 EST: jobs 2687223 (A) and 2687224 (B) submitted as pre-registered. A crashed after 2 min in the runner's
+  JIT warm-up of its first arm, before any FINAL file was coded: the warm-up passed the API-only archive option `xz_pick` (new in
+  final-eng-xz, so absent in look #1's arms) to gb_archive (`TypeError: unexpected keyword argument 'xz_pick'`). B was cancelled
+  at 2 min (it would hit the same warm-up at its second arm); it had written no output. No FINAL number was produced or seen.
+- Fix (warm-up only, untimed, no effect on any measured archive or time): final_look.py's warm-up drops `api.API_OPTS` from the
+  options it passes to gb_archive, as ilogs.api itself does. Checked on one GPU on synthetic warm-up text only.
+- The crash rerun allowed by the rules: the identical commands, resubmitted 2026-12-13 14:54 EST.
+
+## Look #2 outcome (recorded 2026-12-13, after jobs 2687235 / 2687236 finished; no further rerun)
+
+- **PASS** on every pre-registered criterion (data/benchmarks/results/final_v1/look2_summary.json, look2_README.md;
+  final_summarize_look2.py).
+- Criterion 1: type-mean ratio change vs v20.2 +0.67% (bar +0.3%). Per type (geometric mean over files, same in A and B): agent
+  +0.23%, syslog +0.92%, synthetic +0.50%, gb_agent +1.04%; no type below -0.5%.
+- Criterion 2: every candidate and v20.2 round trip exact in both jobs; all archive shas equal between jobs A and B.
+- Criterion 3: order-averaged J vs v20.2 agent +2.4%, syslog +3.2%, synthetic -7.6%, gb_agent +5.3%; type mean +0.8% (bar
+  <= +5%, no type over +15%).
+- Criterion 4: met by construction.
+- Information (not criteria): vs look #1's candidate w53b-v203, through v20.2's archives of look #1 job A: agent +0.39%, syslog
+  +0.24%, synthetic +0.49% (approximate: v20.2's synthetic archives differ between the looks, the API code changed in between),
+  gb_agent +0.27% (through v20.3); total bytes +0.17%, +0.37%, +0.84%, +0.27%.
+- Ran as pre-registered after the one crash rerun logged above: jobs A (candidate first) and B (v20.2 first) on voyage-gpu-4;
+  1.54 H100-hours (plus 0.07 for the crashed first submission).
 
 ## Look #3 pre-registration (written 2026-12-13 16:25 EST, before any job of this look was submitted)
 

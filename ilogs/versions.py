@@ -1322,6 +1322,10 @@ VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"] = dict(VERSIONS["ilogs-gpu-v21-cand-
 # macro -0.13% bits vs w53b). int sha256 eed7f465. Nothing else is model-specific: the int file's meta has w53b's windows, head
 # windows, kept layers and pair dictionary (p4096_a1bg, sha 93a4d9cb; archive pairs dict "model" reads it from there); only the
 # calibration stats differ (re-derived by the int build); the n-gram mixture table is fixed per version; no norm gains.
+# Results (2026-12-13): per GB vs a same-job final-eng-xz (prn_gb_table_v21_final.json, jobs 2687225-31) ratio +0.15% to +0.30%
+# at 512-32K, J -0.16 to -0.35 at 4K-32K (16K: 12.745, J 22.78); Loghub -0.27% to -0.33% ratio, J -0.1 to -0.2. DEV panel vs
+# final-eng-xz (fin_v7s.json): type-mean ratio +0.20%, worst type -0.04%, type-mean J -1.4%, exact. FINAL v1 look #2 vs v20.2:
+# PASS (type-mean ratio +0.67%, worst type +0.23%, J +0.8%; final_v1/look2_summary.json).
 VERSIONS["ilogs-gpu-v21-cand-v7s"] = dict(
     VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"], model="/data20/chandan.singh/runs/lp03_ft/v7s_lr12/merged",
     coder=dict(VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"]["coder"], int_model="/data20/chandan.singh/models/ilogs-int-v3-v7s_lr12/model.safetensors"))
@@ -1337,3 +1341,9 @@ VERSIONS["ilogs-gpu-v21-cand-v7l"] = dict(
     archive=dict(VERSIONS["ilogs-gpu-v21-cand-long-window"]["archive"],
                  fields=tuple(VERSIONS["ilogs-gpu-v21-cand-long-window"]["archive"]["fields"]) + ("b64",),
                  **{k: VERSIONS["ilogs-gpu-v21-cand-final-eng-xz"]["archive"][k] for k in ("nmix_skip_seg", "xz_pick")}))
+
+# ilogs-gpu-v21 (2026-12-13, final release, short-window line) = ilogs-gpu-v21-cand-v7s: the v7s_lr12 int model (13 layers,
+# w53b's windows, continued on the decontaminated mix v7) with the final engine rules (v20.3 + base64 side stream + no mixture
+# probe at <=1K segments + sampled xz pick). FINAL v1 look #2 (pre-registered 76dcf114) passed every criterion vs v20.2:
+# type-mean ratio +0.67%, order-averaged J +0.8%, exact and deterministic. Full curve: data/benchmarks/results/v15_gb/prn_gb_table_v21_final.json.
+VERSIONS["ilogs-gpu-v21"] = dict(VERSIONS["ilogs-gpu-v21-cand-v7s"])

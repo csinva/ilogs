@@ -85,18 +85,22 @@ def lever(fn):
     return S
 
 
-def panel(fn="fin_panel.json"):
-    """the full DEV panel: final-eng vs the control in one job, every file, both orders per file"""
+def panel(fn="fin_panel.json", pad=0):
+    """the full DEV panel: final-eng vs the control in one job, every file, both orders per file (fin_v7s.json: the release
+    candidate ilogs-gpu-v21-cand-v7s vs ilogs-gpu-v21-cand-final-eng-xz). pad: bytes added to every arm archive (name-neutral
+    check: v7s's coder name is 9 bytes shorter than final-eng-xz's, so pad=9 charges it on every file, model frame or not)"""
+    global C
     d = json.loads((RES / fn).read_text())
+    C = d["arms"][0]
     a = d["arms"][1]
-    S = dict(file=fn, arm=a, jobs=sorted({r["job"] for r in d["files"].values()}), types={}, files_changed=[], gate={})
+    S = dict(file=fn, arm=a, control=C, jobs=sorted({r["job"] for r in d["files"].values()}), types={}, files_changed=[], gate={})
     for typ in TYPES + ["ref"]:
         fs = {f: r for f, r in d["files"].items() if r["type"] == typ}
         if not fs:
             continue
         T = {}
         for arm in (C, a):
-            nb = sum(r["bytes"] for r in fs.values()); ab = sum(r["arms"][arm]["archive_bytes"] for r in fs.values())
+            nb = sum(r["bytes"] for r in fs.values()); ab = sum(r["arms"][arm]["archive_bytes"] + (pad if arm == a else 0) for r in fs.values())
             zs = sum(mean(r["arms"][arm]["zip_s"]) for r in fs.values()); us = sum(mean(r["arms"][arm]["unzip_s"]) for r in fs.values())
             T[arm] = dict(ratio=nb / ab, J=jmin(zs, us, nb), zip=zs, unzip=us)
         same = sum(r["arms"][a]["frames_sha"] == r["arms"][C]["frames_sha"] for r in fs.values())
@@ -111,12 +115,20 @@ def panel(fn="fin_panel.json"):
     S["gate"] = dict(type_mean_ratio_d=mean(list(rd.values())), type_mean_J_d=mean(list(jd.values())), worst_type_ratio_d=min(rd.values()),
                      worst_type_J_d=max(jd.values()), all_exact=all(S["types"][t]["exact"] for t in S["types"]),
                      all_deterministic=all(S["types"][t]["deterministic"] for t in S["types"]))
+    g = S["gate"]  # the DEV bar used for w53b-v203 (type_panel/README.md, FINAL bar line), applied to a model swap (not to lever panels)
+    g["bar"] = {} if fn == "fin_panel.json" else {"type-mean ratio >= +0.5%": g["type_mean_ratio_d"] >= 0.005, "no type ratio < -0.2%": g["worst_type_ratio_d"] >= -0.002,
+                "type-mean J <= +3%": g["type_mean_J_d"] <= 0.03, "no type J > +10%": g["worst_type_J_d"] <= 0.10,
+                "all exact": g["all_exact"], "deterministic": g["all_deterministic"]}
+    g["bar_pass"] = all(g["bar"].values()) if g["bar"] else None
+    if not g["bar"]:
+        del g["bar"], g["bar_pass"]
+    C = "ilogs-gpu-v21-cand-w53b-v203"
     return S
 
 
 def md_panel(S):
     g = S["gate"]
-    L = [f"Full DEV panel, **{S['arm']}** vs ilogs-gpu-v21-cand-w53b-v203 in one job (jobs {', '.join(S['jobs'])}; {S['file']}; per file "
+    L = [f"Full DEV panel, **{S['arm']}** vs {S.get('control', 'ilogs-gpu-v21-cand-w53b-v203')} in one job (jobs {', '.join(S['jobs'])}; {S['file']}; per file "
          f"the order control, arm, arm, control; each arm's times the mean of its two reps): type-mean ratio {pct(g['type_mean_ratio_d'])}, "
          f"type-mean J {pct(g['type_mean_J_d'], 1)}, worst type ratio {pct(g['worst_type_ratio_d'])}, worst type J {pct(g['worst_type_J_d'], 1)}; "
          f"all exact: {'yes' if g['all_exact'] else 'NO'}; both zips of every arm the same archive: {'yes' if g['all_deterministic'] else 'NO'}. "
@@ -125,6 +137,13 @@ def md_panel(S):
     for t, v in S["types"].items():
         L.append(f"| {NAMES[t]} | {v['files']} | {v['same_frames']}/{v['files']} | {v['control']['ratio']:.3f} | {pct(v['ratio_d'])} | "
                  f"{v['control']['J']:.1f} | {pct(v['zip_d'], 1)} | {pct(v['unzip_d'], 1)} | {pct(v['J_d'], 1)} |")
+    if "bar" in g:
+        L += ["", "DEV bar (as for w53b-v203): " + "; ".join(f"{k}: {'pass' if v else 'FAIL'}" for k, v in g["bar"].items())
+              + f". Overall: {'PASS' if g['bar_pass'] else 'FAIL'}."]
+        if S.get("pad_check"):
+            p = S["pad_check"]
+            L.append(f"Name-neutral check (candidate charged {p['pad']} bytes per file): type-mean ratio {pct(p['type_mean_ratio_d'])}, "
+                     f"worst type {pct(p['worst_type_ratio_d'])}.")
     return "\n".join(L) + "\n"
 
 
@@ -160,12 +179,17 @@ def md(S):
 def main():
     out = {}
     for fn in [x for x in sys.argv[1:] if not x.startswith("--")] or sorted(p.name for p in RES.glob("fin_*.json") if p.name != "fin_summary.json"):
-        if not fn.startswith(("fin_panel", "fin_t1")):
+        if not fn.startswith(("fin_panel", "fin_t1", "fin_v7")) and json.loads((RES / fn).read_text()).get("arms", [None])[0] == C:  # lever sweeps vs w53b-v203 only
             out[fn] = lever(fn)
     if (RES / "fin_panel.json").exists():
         out["fin_panel.json"] = panel()
+    if (RES / "fin_v7s.json").exists():  # the release candidate's DEV panel (multi-model fin_bench run)
+        S = panel("fin_v7s.json")
+        P = panel("fin_v7s.json", pad=9)["gate"]
+        S["pad_check"] = dict(pad=9, type_mean_ratio_d=P["type_mean_ratio_d"], worst_type_ratio_d=P["worst_type_ratio_d"])
+        out["fin_v7s.json"] = S
     (RES / "fin_summary.json").write_text(json.dumps(out, indent=1) + "\n")
-    txt = "\n".join(md_panel(S) if k == "fin_panel.json" else md(S) for k, S in out.items())
+    txt = "\n".join(md_panel(S) if k in ("fin_panel.json", "fin_v7s.json") else md(S) for k, S in out.items())
     if (RES / "fin_t1.json").exists():  # data/benchmarks/type_panel/fin_t1.py
         rows = json.loads((RES / "fin_t1.json").read_text())["rows"]
         txt += ("\nTable 1 sets (gb_archive_bench.py, GB_FMT0=1, archive level), both arms in one job per segment (512 / 1K: also the "
