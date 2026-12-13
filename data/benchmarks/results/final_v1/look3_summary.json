@@ -1,0 +1,119 @@
+{
+ "what": "FINAL v1 look #3: ilogs-gpu-v21-cand-v7l vs ilogs-gpu-v21-cand-long-window (gb_agent skipped)",
+ "jobs": {
+  "A": "2687498",
+  "B": "2687499"
+ },
+ "hosts": {
+  "A": "voyage-gpu-48",
+  "B": "voyage-gpu-48"
+ },
+ "start_end": {
+  "A": [
+   "2026-12-13 21:13:01 UTC",
+   "2026-12-13 22:10:34 UTC"
+  ],
+  "B": [
+   "2026-12-13 21:13:00 UTC",
+   "2026-12-13 22:10:43 UTC"
+  ]
+ },
+ "skipped_types": [
+  "gb_agent"
+ ],
+ "types": {
+  "agent": {
+   "label": "Agent sessions",
+   "files": 11,
+   "bytes": 19870014,
+   "ratio_cand": 18.10873985314342,
+   "ratio_ref": 17.900397466018998,
+   "geo_A": 0.016229035596292185,
+   "geo_B": 0.016229035596292185,
+   "total_vs_ref": 0.011638981062846554,
+   "total_vs_ref_name_neutral": 0.011557854429174341,
+   "geo": 0.016229035596292185,
+   "J_cand_A": 177.39967574785618,
+   "J_ref_A": 183.07082238324247,
+   "J_cand_B": 183.41697927859605,
+   "J_ref_B": 176.29339572195843,
+   "J_A": -0.03097788364939036,
+   "J_B": 0.04040754633754173,
+   "J": 0.004714831344075687,
+   "exact": true,
+   "same_sha_A_B": true,
+   "mix_kept": {
+    "cand": "0/11",
+    "ref": "0/11"
+   }
+  },
+  "syslog": {
+   "label": "Syslog",
+   "files": 2,
+   "bytes": 6291435,
+   "ratio_cand": 10.911018308640283,
+   "ratio_ref": 10.85224136503512,
+   "geo_A": 0.004181425557525431,
+   "geo_B": 0.004181425557525431,
+   "total_vs_ref": 0.005416110979114208,
+   "total_vs_ref_name_neutral": 0.005388213218551208,
+   "geo": 0.004181425557525431,
+   "J_cand_A": 197.57549741544008,
+   "J_ref_A": 188.37580438634026,
+   "J_cand_B": 189.1119305071795,
+   "J_ref_B": 196.09892114361512,
+   "J_A": 0.0488369143748002,
+   "J_B": -0.035629928995471793,
+   "J": 0.006603492689664203,
+   "exact": true,
+   "same_sha_A_B": true,
+   "mix_kept": {
+    "cand": "0/2",
+    "ref": "0/2"
+   }
+  },
+  "synthetic": {
+   "label": "Synthetic / edge cases",
+   "files": 52,
+   "bytes": 122762558,
+   "ratio_cand": 12.776392806986614,
+   "ratio_ref": 12.654558772685936,
+   "geo_A": 0.017091807050184205,
+   "geo_B": 0.017091807050184205,
+   "total_vs_ref": 0.009627679359603514,
+   "total_vs_ref_name_neutral": 0.009583969631683509,
+   "geo": 0.017091807050184205,
+   "J_cand_A": 143.830665511666,
+   "J_ref_A": 173.02483614421595,
+   "J_cand_B": 147.04533781761373,
+   "J_ref_B": 171.36050643999747,
+   "J_A": -0.16872820852271542,
+   "J_B": -0.14189482236910744,
+   "J": -0.15531151544591143,
+   "exact": true,
+   "same_sha_A_B": true,
+   "mix_kept": {
+    "cand": "0/52",
+    "ref": "0/52"
+   }
+  }
+ },
+ "type_mean": {
+  "ratio_vs_ref": 0.012500756068000607,
+  "J_vs_ref": -0.047997730470723844,
+  "worst_ratio": 0.004181425557525431,
+  "worst_J": 0.006603492689664203,
+  "total_vs_ref_name_neutral_info": 0.00884334575980302
+ },
+ "checks": {
+  "1. type-mean ratio vs the control >= +0.3%": true,
+  "1. no type ratio below -0.5%": true,
+  "2. every round trip exact": true,
+  "2. deterministic (same archive shas in jobs A and B)": true,
+  "3. type-mean order-averaged J <= +5%": true,
+  "3. no type J over +15%": true,
+  "4. leak-clean (build-time audit)": true
+ },
+ "verdict": "PASS",
+ "gpu_hours": 1.9280555555555556
+}
