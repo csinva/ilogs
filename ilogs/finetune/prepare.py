@@ -89,6 +89,8 @@ def main():
     ap.add_argument("--model", default=None)
     ap.add_argument("--force", action="store_true", help="re-tokenize shards that are up to date (e.g. after a change to the trace markers)")
     ap.add_argument("--no-minify", action="store_true", help="tokenize the stored text as is (tokens/qwen3)")
+    ap.add_argument("--keep-workers", action="store_true", help="do not replace a worker after each shard (2026-12-13: replacing one "
+                    "failed with a SemLock FileNotFoundError on some nodes; same tokens)")
     a = ap.parse_args()
     model = a.model or sorted(glob.glob(MODEL + "/*/"))[0]
     name = "qwen3" if a.no_minify else "qwen3_min"  # Qwen3 family shares one tokenizer; _min = minified text
@@ -100,7 +102,7 @@ def main():
             jobs.append((str(f), str(ROOT / "tokens" / sub / s / f.stem), model, not a.no_minify, a.force))
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     # ProcessPoolExecutor raises BrokenProcessPool if a worker dies (multiprocessing.Pool would hang forever)
-    with ProcessPoolExecutor(min(a.procs, len(jobs)), max_tasks_per_child=1) as ex:
+    with ProcessPoolExecutor(min(a.procs, len(jobs)), **({} if a.keep_workers else dict(max_tasks_per_child=1))) as ex:
         futs = [ex.submit(work, j) for j in sorted(jobs, key=lambda j: -os.path.getsize(j[0]))]  # largest first
         for fu in as_completed(futs):
             base, n = fu.result()

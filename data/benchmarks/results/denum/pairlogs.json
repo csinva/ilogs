@@ -1,0 +1,47 @@
+{
+ "method": "Denum (ASE '24)",
+ "code": "github.com/gaiusyu/Denum@a3a6975",
+ "licence": "Apache-2.0",
+ "commit": "ad8aa5a",
+ "set": "pairlogs",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679579"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included)",
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "bytes": 997450,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "bytes": 995311,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "bytes": 993366,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "bytes": 984919,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "bytes": 994056,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "bytes": 995940,
+   "error": "['/data20/chandan.singh/tools/denum/build/denum_compress', 'Generic', '100000', '1'] failed (-6): terminate called after throwing an instance of 'std::runtime_error'\n  what():  Unknown logname\n Block Size: 100000\n",
+   "slurm_job": "2679579"
+  }
+ },
+ "done": false
+}

@@ -117,6 +117,14 @@ GENERAL2 = {
                       "kat_Geor deu_Latn fra_Latn spa_Latn tur_Latn vie_Latn",
                       "seeded row groups of the train files, about 300 MB of text per language (download.fetch_fw2)",
                       "Wikipedia hosts and copies dropped (build.WIKI_URL / WIKI_TEXT + localized wordings); any eval fingerprint drops a page"),
+    # mix v6 (2026-12-13, corpus 2x v5): new directories, so the sources above (and mixes v2-v5) are unchanged
+    "code_python2": ("code", HF + "common-pile/stackv2", _CPL, "Python (.py files only)",
+                     "common-pile/stackv2: the Python files of general2.PY_SHARDS that code_python's sampling left out, plus every Python "
+                     "file of 14 more whole shards (general2.PY2_NEW, 22.4 GB gz; none of STACK_SHARDS / PY_SHARDS / shard 763)",
+                     "same filters as code_python; also exact copies (blob id) of code_python files dropped. Shard 763 stays held out"),
+    "multiling_fw2b": ("multilingual text", HF + "HuggingFaceFW/fineweb-2", "ODC-By-1.0 (and CommonCrawl terms of use)",
+                       "the 15 languages of multiling_fw2", "another seed (general2.FW2B_SEED), about 300 MB of text per language, no row "
+                       "group of multiling_fw2 (download.fetch_fw2 exclude)", "same filters as multiling_fw2"),
 }
 
 # tokenizer-only sources (user, 2026-12-06): openly licensed logs downloaded and tokenized for tokenizer / vocabulary pruning
@@ -438,3 +446,53 @@ TRAIN_V5 = {s: (TOKENIZER_ONLY[s][2], TOKENIZER_ONLY[s][1], TOKENIZER_ONLY[s][0]
     "mas_sys", "aos_bench", "redline_codex"]}
 _PERMISSIVE = ("Apache-2.0", "MIT", "CC-BY-4.0", "CC0-1.0", "per-row")
 assert all(any(p in v[0] for p in _PERMISSIVE) and "SA" not in v[0] and "NC" not in v[0] for v in TRAIN_V5.values())
+
+# ---------------------------------------------------------------- mix v6 (2026-12-13; user: "scale up the data by doubling it again then
+# train on that"): 49 more tokenizer-only agent sources proposed for training, before the licence re-check
+# (agent_train_v6_licences.py -> results/agent_train_v6_licences.json). Taken from TOKENIZER_ONLY rounds 5 / 6 (already downloaded,
+# licence read at download time). Not proposed: the held-out heldout_eval.AGENT sources and their near-copies (swarmworld_repl;
+# swesmith_rs, Rust SWE-smith tasks like held-out swe_smith; tau2_monte / tau2_uq / wmo_tau / tau_bench_hist, tau(2)-bench
+# transcripts like held-out tau2_results), inferencebench and openrsi_logs (inferencebench is by aisa-group, the authors of the
+# blind test cohort researcharena; openrsi_logs runs the same serving-tuning task), mix v5's exclusions (heldout_eval.AGENT_TRAIN_V5
+# comment), trajector (ODC-By, not on the agent-source list), small_real_sessions (one repo BSD-3 / mixed tags), and sources with
+# under 20% of tokens in sessions with tool calls (data.Corpus drops the rest): yunjue, clasharness, openrsi_logs,
+# cooperbench_team, linuxarena, jetbrains_trajs, scientist_world, whistleblower, rrma_lean, chatdev, mimir_traces,
+# swegym_openhands, atbench_codex, cybertron2.
+TRAIN_V6_CANDIDATES = [
+    "pause_swe", "deepswe11", "swe_next", "codex_swebenchpro", "liveclaw", "pupno_rebench", "deepswe_kimi", "share_codex", "mcphunt",
+    "mustier_pi", "mindforge", "swe_lite_trace", "dtap", "menvdata", "codetoolsmith", "pankaj_swe", "c2a", "almogtavor", "o1_swe",
+    "logitraj", "naturebench", "mcpmark", "agent_risk", "discovery_eval", "sera_lite", "denovoswe", "codex_personal_pom",
+    "dataclaw_march", "launchpad", "opentraces", "d3gym", "entity_native", "snmp_agent", "memgpt_calls", "weave_agent",
+    "mcp_universe", "mimo_cc", "eto_expert", "fable5_cc", "libredb_runs", "livesweagent", "gptoss_sweagent", "kimi_k2p6_swe",
+    "dataclaw_more", "afm_webagent", "soc_agent", "omp_sessions", "moonshiner", "nemotron_agentic"]
+# Promoted after the re-check of 2026-12-13 (all 49 repos public, ungated, licence tag MIT / Apache-2.0 / CC-BY-4.0 / CC0-1.0, no
+# canary, non-commercial, ShareAlike, research-only or no-training wording on the card, no mention of ResearchArena / aisa-group).
+# Dropped at the check: deepswe_kimi (MIT tag but an empty card, as mix v5 dropped tags without a card). Filters before training as
+# mix v5 (agent_train_xfilter.py --version v6, with all of researcharena as an extra fingerprint target; prepare_zip.DROP_TEXT).
+TRAIN_V6 = {s: (TOKENIZER_ONLY[s][2], TOKENIZER_ONLY[s][1], TOKENIZER_ONLY[s][0]) for s in TRAIN_V6_CANDIDATES if s != "deepswe_kimi"}
+assert all(any(p in v[0] for p in _PERMISSIVE) and "SA" not in v[0] and "NC" not in v[0] for v in TRAIN_V6.values())
+assert not set(TRAIN_V6) & set(TRAIN_V5) and "researcharena" not in TRAIN_V6 and "inferencebench" not in TRAIN_V6
+
+# ---------------------------------------------------------------- mix v6 syslog (2026-12-13; user: "focus on logs, but try to add diverse log
+# data however you can"; approved by the coordinator within the ~31 GB download total). Three more system-log sources for
+# heldout_eval.SYSLOG_TRAIN_V6, built with build.py's per-source caps (SOURCE_CAP) and strict eval filter (XF_SOURCES). Per-file
+# provenance (URL, bytes, sha1) in raw/<source>/_download_log.json. clp_mongodb is already in R6 (Zenodo record CC-BY-4.0, raw on disk).
+# Searched and not added (licence or held-out reasons, data/agent_logs/results/syslog_candidates.md and the v6 report): ghalogs
+# (CC-BY-SA), zeek_iscx2017 (upstream CIC-IDS2017 has no licence), ctu_hornet65 / cyberlab_honeynet (SSH-honeypot type, held out),
+# lo2_full (same Light-OAuth2 system as lo2v2_logs), clp_hadoop_part1 (report 01 HDFS_2k), Loghub and re-uploads (research only),
+# NASA / ClarkNet (user, 2026-12-09), LANL / Zanbil (download forms), AIT-LDS (NC), cam_lds / multisource_openstack (approved in
+# round 7; Zenodo answers 403 to every host here), HF search of 50 log / telemetry queries (only small synthetic sets).
+R8 = {
+    "secrepo_logs": ({"url": ["https://www.secrepo.com/"]}, "CC-BY-4.0 (secrepo.com page footer: 'Creative Commons Attribution 4.0 "
+                     "International License'; only the site's own samples, no third-party links)",
+                     "MACCDC 2012 Zeek logs (conn, dns, http, files, ssl, smtp, ftp, notice, weird, ...), Snort alerts, squid proxy "
+                     "access logs, SCADA Bro logs, the site's own Apache access logs (self.logs)",
+                     "~0.7 GB; download.fetch_secrepo; auth.log (SSH brute force), honeypot data and ssh.log not taken"),
+    "splunk_attack_data": ({"git": "https://github.com/splunk/attack_data"}, "Apache-2.0 (GitHub LICENSE and README)",
+                           "Cisco endpoint / firewall / Duo / SD-WAN, AWS CloudTrail and Security Lake, Azure / Entra, GitHub audit, "
+                           "Google Workspace, CrowdStrike, Carbon Black, osquery, Zeek, Suricata, splunkd, kernel and server logs",
+                           "<= 5 GB of LFS files (download.fetch_splunk); Windows event / Sysmon / PowerShell, Linux auditd / Sysmon, "
+                           "honeypots not taken"),
+}
+for _k, (_src, _lic, _kind, _note) in R8.items():
+    TOKENIZER_ONLY[_k] = (_kind, _src.get("git") or _src["url"][0], _lic, "", "mix v6 syslog", _note)

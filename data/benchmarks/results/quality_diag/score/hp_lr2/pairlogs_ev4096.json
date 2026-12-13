@@ -1,0 +1,53 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/hp_lr2/merged",
+ "name": "hp_lr2",
+ "set": "pairlogs",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 1666,
+ "bytes": 33684747,
+ "orig_tokens": 8679877,
+ "events": 6816516,
+ "bits": 19339612.0,
+ "bpb": 0.574136,
+ "by_position": {
+  "0-64": {
+   "events": 106546,
+   "bits_per_event": 5.21835
+  },
+  "64-256": {
+   "events": 319622,
+   "bits_per_event": 3.32498
+  },
+  "256-1024": {
+   "events": 1278524,
+   "bits_per_event": 2.88103
+  },
+  "1024-2048": {
+   "events": 1704620,
+   "bits_per_event": 2.72645
+  },
+  "2048-4096": {
+   "events": 3407204,
+   "bits_per_event": 2.75588
+  }
+ },
+ "seconds": 78
+}

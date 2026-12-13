@@ -90,8 +90,9 @@ COMMON="MODEL=${START:-$R/v141_heal/merged} WINDOW_GLOBAL=${WINDOW_GLOBAL-1,6,11
 # WINDOW_GLOBAL (2026-12-12, il02-prn): base-layer globals for train.py --window-global (default 1,6,11,21); a layer-dropped start
 # that lacks one of them passes the kept subset (empty: none, the start config's windows stand)
 # KD_ALPHA / GEN_KD_ALPHA (2026-12-12, il02-hp): KD weight of the agent / general rows (default 0.5 both, as before)
+# CACHE_MEM / CACHE_TIME (2026-12-13, mix v6): memory / time limit of the cache job (default 200G / 00:30:00)
 # SKIP_CACHE=1: no cache job (resubmits of a run whose data cache exists; il02_resubmit.sh)
-[ "${SKIP_CACHE:-0}" = 1 ] && C=none || C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=200G --time=00:30:00 reports/slurm_scripts/il02_heal.sbatch)
+[ "${SKIP_CACHE:-0}" = 1 ] && C=none || C=$($RUN env $COMMON DATA_CACHE_ONLY=1 sbatch --parsable $X --job-name=${JOB:-il02-$NAME}-cache --partition=P4 --gres=gpu:0 --cpus-per-task=32 --mem=${CACHE_MEM:-200G} --time=${CACHE_TIME:-00:30:00} reports/slurm_scripts/il02_heal.sbatch)
 echo "cache $C"
 [ "${CACHE_ONLY:-0}" = 1 ] && exit 0   # CACHE_ONLY=1: submit the data cache job only (prepare a run's cache ahead of its launch)
 $RUN env $COMMON sbatch --parsable $X $([ "$C" = none ] || echo --dependency=afterok:${C%% *}) --job-name=${JOB:-il02-$NAME} --partition=${PART:-P4} --time=${TIME:-02:00:00} ${SB_EXTRA:-} reports/slurm_scripts/il02_heal.sbatch

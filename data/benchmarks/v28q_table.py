@@ -25,7 +25,7 @@ def pct(x, y):
 
 
 def main():
-    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*")) + sorted(p.name for p in QD.glob("kvw3_*")) + sorted(p.name for p in QD.glob("strd_*")) + sorted(p.name for p in QD.glob("prn*")) + sorted(p.name for p in QD.glob("hp_*"))
+    tags = sys.argv[1:] or sorted(p.name for p in QD.glob("v28q*")) + sorted(p.name for p in QD.glob("kvw_*")) + sorted(p.name for p in QD.glob("kvw2_*")) + sorted(p.name for p in QD.glob("kvw16*")) + sorted(p.name for p in QD.glob("scan16_*")) + sorted(p.name for p in QD.glob("kvw3_*")) + sorted(p.name for p in QD.glob("strd_*")) + sorted(p.name for p in QD.glob("prn*")) + sorted(p.name for p in QD.glob("hp_*")) + sorted(p.name for p in QD.glob("lc13_*")) + sorted(p.name for p in QD.glob("lc12_*"))
     out = {}
     for t in tags:
         row = {}
@@ -49,6 +49,10 @@ def main():
             refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), "v28q": ("v28q", "v28q")}
         if t.startswith("hp_"):  # il02-hp (5K-step 1-node LR / KD arms from prn12_start, seed 52): vs v19 and the control hp_c
             refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), **({"hp_c": ("hp_c", "hp_c")} if t != "hp_c" else {})}
+        if t.startswith("lc13_"):  # il02-lc (13L layer choice, 5K-step 1-node heals, seed 53, LR 1.2e-4: lc13_d5 = drop stored 5, lc13_d7 = drop 7): vs v19 and lc13_d5
+            refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), **({"lc13_d5": ("lc13_d5", "lc13_d5")} if t != "lc13_d5" else {})}
+        if t.startswith("lc12_"):  # il02-lc 12L pair choice (5K-step 1-node heals, seed 52, LR 1.2e-4: lc12_p57 = drop stored 5+7, lc12_p47 = 4+7): vs v19 and hp_lr4 (= drop 4+5, same recipe)
+            refs = {"kvw16_B": ("kvw16_B", "kvw16_B"), "hp_lr4": ("hp_lr4", "hp_lr4")}
         for seg in (4096, 8192, 16384):  # 16384: kvw16 evals (il02_kvw_eval.sbatch SEGS="8192 16384")
             b = load(QD / t, f"ev{seg}")
             if not b:

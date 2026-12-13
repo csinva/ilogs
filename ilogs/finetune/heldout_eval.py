@@ -99,6 +99,15 @@ AGENT_TRAIN_V5 = ["agentlogs_rest", "netpreme_cc", "jackrong_cc", "pngwn_pi", "o
 assert not set(AGENT_TRAIN_V5) & set(AGENT + SYSLOG + SYSLOG_TRAIN_V3) and "agenttrove" not in AGENT_TRAIN_V5
 import catalog as _catalog  # noqa: E402  (data/agent_logs is on sys.path since the prepare import)
 assert list(_catalog.TRAIN_V5) == AGENT_TRAIN_V5, "catalog.TRAIN_V5 (read by prepare_zip) and AGENT_TRAIN_V5 differ"
+# Mix v6 (2026-12-13, corpus 2x v5): 48 more tokenizer-only agent sources (catalog.TRAIN_V6: licence re-check in
+# data/agent_logs/results/agent_train_v6_licences.json; why others were left out in the catalog.TRAIN_V6_CANDIDATES comment).
+# None is a held-out source or a near-copy of one; researcharena (blind test cohort) is also an xfilter target for these.
+AGENT_TRAIN_V6 = list(_catalog.TRAIN_V6)
+# Mix v6 syslog (2026-12-13): three more system-log sources (catalog.R6 clp_mongodb, catalog.R8 secrepo_logs / splunk_attack_data),
+# none of them a held-out type (no auditd, no SSH-honeypot sessions, no Windows event logs)
+SYSLOG_TRAIN_V6 = SYSLOG_TRAIN_V3 + ["clp_mongodb", "secrepo_logs", "splunk_attack_data"]
+assert not set(SYSLOG) & set(SYSLOG_TRAIN_V6) and "clp_hadoop_part1" not in SYSLOG_TRAIN_V6
+assert not set(AGENT_TRAIN_V6) & set(AGENT + SYSLOG + SYSLOG_TRAIN_V3 + AGENT_TRAIN_V5) and not {"agenttrove", "researcharena"} & set(AGENT_TRAIN_V6)
 BUDGET = {"heldout_agent": 1_800_000, "heldout_syslog": 1_600_000, "fineweb_val": 1_000_000}  # minified tokens per set
 FILES = {"heldout_code": "/data20/chandan.singh/data/heldout/code_*.py.txt",
          "heldout_json": "/data20/chandan.singh/data/mongodb_sample/collections/*.jsonl",

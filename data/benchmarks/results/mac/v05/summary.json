@@ -1,0 +1,257 @@
+{
+ "note": "Summary of the ilogs-v0.5 MPS runs (results/mac_v05/<part>_<seg>[_ratio].json, xplat/mac_v05.py) next to main's H100 v1 rows\n(data/benchmarks/results/vllm_long_1m/<part>__seg<seg>[_min]__Qwen3-0.6B-Base@fp8.json): per segment, per part and weighted\n(enwik8 1/4, PairLogs 3/4) hours per GB = model load once + time per byte x 1e9 (as Fig. 1's v1 row), ratios (Mac: own range-coder\ncontainer; v1-layout estimate; ideal code length; H100 v1). -> results/mac_v05/summary.json",
+ "dtype": "bfloat16",
+ "device": "mps (Apple M5 Max)",
+ "rows": [
+  {
+   "segment": 512,
+   "parts": {
+    "enwik8": {
+     "mac_ratio_container": 8.063853172894543,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 8.558278697054844,
+     "mac_zip_forward_h_per_GB": 5.7370450632898455,
+     "mac_zip_decodepath_h_per_GB": 16.621940417789997,
+     "mac_unzip_h_per_GB": 16.333945880476715,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/256",
+     "group_segments": 256,
+     "load_s": 2.213857650756836,
+     "h100_v1": {
+      "ratio": 8.463974996189734,
+      "zip_h_per_GB": 1.0575278557034342,
+      "unzip_h_per_GB": 2.8723432665733246,
+      "roundtrip": true,
+      "job": "2656078"
+     }
+    },
+    "pairlogs": {
+     "mac_ratio_container": 7.448602381636657,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 8.126340884003243,
+     "mac_zip_forward_h_per_GB": 6.816353364216317,
+     "mac_zip_decodepath_h_per_GB": 20.24255778362983,
+     "mac_unzip_h_per_GB": 20.764450893594972,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/256",
+     "group_segments": 256,
+     "load_s": 2.213857650756836,
+     "h100_v1": {
+      "ratio": 7.843218315187,
+      "zip_h_per_GB": 1.1971431205395113,
+      "unzip_h_per_GB": 3.317893036434191,
+      "roundtrip": true,
+      "job": "2656095"
+     }
+    }
+   },
+   "weighted_mac_zip_forward_h_per_GB": 6.5465262889846985,
+   "weighted_mac_zip_decodepath_h_per_GB": 19.337403442169872,
+   "weighted_mac_unzip_h_per_GB": 19.65682464031541,
+   "weighted_h100_zip_h_per_GB": 1.162239304330492,
+   "weighted_h100_unzip_h_per_GB": 3.2065055939689744
+  },
+  {
+   "segment": 1024,
+   "parts": {
+    "enwik8": {
+     "mac_ratio_container": 8.625992643489704,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 9.203346203346204,
+     "mac_zip_forward_h_per_GB": 5.599581553257433,
+     "mac_zip_decodepath_h_per_GB": 31.290589270191987,
+     "mac_unzip_h_per_GB": 30.880032217233865,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/128",
+     "group_segments": 128,
+     "load_s": 1.253890037536621,
+     "h100_v1": {
+      "ratio": 8.999314661517063,
+      "zip_h_per_GB": 1.0440245207388208,
+      "unzip_h_per_GB": 3.683286357226305,
+      "roundtrip": true,
+      "job": "2656077"
+     }
+    },
+    "pairlogs": {
+     "mac_ratio_container": 8.679014143155406,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 9.770808733684015,
+     "mac_zip_forward_h_per_GB": 6.512037437629309,
+     "mac_zip_decodepath_h_per_GB": 38.24538285250249,
+     "mac_unzip_h_per_GB": 38.15898297532285,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/128",
+     "group_segments": 128,
+     "load_s": 1.253890037536621,
+     "h100_v1": {
+      "ratio": 9.105178505148261,
+      "zip_h_per_GB": 1.1930427183490773,
+      "unzip_h_per_GB": 4.372278008610323,
+      "roundtrip": true,
+      "job": "2656095"
+     }
+    }
+   },
+   "weighted_mac_zip_forward_h_per_GB": 6.28392346653634,
+   "weighted_mac_zip_decodepath_h_per_GB": 36.50668445692486,
+   "weighted_mac_unzip_h_per_GB": 36.3392452858006,
+   "weighted_h100_zip_h_per_GB": 1.155788168946513,
+   "weighted_h100_unzip_h_per_GB": 4.200030095764318
+  },
+  {
+   "segment": 2048,
+   "parts": {
+    "enwik8": {
+     "mac_ratio_container": 9.011230092953078,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 9.624307560271514,
+     "mac_zip_forward_h_per_GB": 6.10706492178395,
+     "mac_zip_decodepath_h_per_GB": 54.14844559397941,
+     "mac_unzip_h_per_GB": 54.331643561237954,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/64",
+     "group_segments": 64,
+     "load_s": 1.3108069896697998,
+     "h100_v1": {
+      "ratio": 9.37372043056127,
+      "zip_h_per_GB": 1.0614650391938742,
+      "unzip_h_per_GB": 5.493459336859035,
+      "roundtrip": true,
+      "job": "2656076"
+     }
+    },
+    "pairlogs": {
+     "mac_ratio_container": 9.939708530647636,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 11.659573735299347,
+     "mac_zip_forward_h_per_GB": 7.223930420714838,
+     "mac_zip_decodepath_h_per_GB": 66.63343881599856,
+     "mac_unzip_h_per_GB": 67.12747842734433,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/64",
+     "group_segments": 64,
+     "load_s": 1.3108069896697998,
+     "h100_v1": {
+      "ratio": 10.422367806807275,
+      "zip_h_per_GB": 1.1986634127039184,
+      "unzip_h_per_GB": 6.319892727798622,
+      "roundtrip": true,
+      "job": "2656095"
+     }
+    }
+   },
+   "weighted_mac_zip_forward_h_per_GB": 6.944714045982117,
+   "weighted_mac_zip_decodepath_h_per_GB": 63.512190510493774,
+   "weighted_mac_unzip_h_per_GB": 63.92851971081774,
+   "weighted_h100_zip_h_per_GB": 1.1643638193264074,
+   "weighted_h100_unzip_h_per_GB": 6.1132843800637255
+  },
+  {
+   "segment": 4096,
+   "parts": {
+    "enwik8": {
+     "mac_ratio_container": 9.284792578573999,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 9.888552647400697,
+     "mac_zip_forward_h_per_GB": 6.646707283562286,
+     "mac_zip_decodepath_h_per_GB": 96.0645370519838,
+     "mac_unzip_h_per_GB": 97.56561536768632,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/32",
+     "group_segments": 32,
+     "load_s": 1.3116002082824707,
+     "h100_v1": {
+      "ratio": 9.644997611937418,
+      "zip_h_per_GB": 1.065036775164839,
+      "unzip_h_per_GB": 8.869473295603942,
+      "roundtrip": true,
+      "job": "2656098"
+     }
+    },
+    "pairlogs": {
+     "mac_ratio_container": 11.159865206402696,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 13.56280677015069,
+     "mac_zip_forward_h_per_GB": 7.813459872114804,
+     "mac_zip_decodepath_h_per_GB": 122.85114242451485,
+     "mac_unzip_h_per_GB": 122.81733884790168,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/32",
+     "group_segments": 32,
+     "load_s": 1.3116002082824707,
+     "h100_v1": {
+      "ratio": 11.713697324595447,
+      "zip_h_per_GB": 1.234152560207668,
+      "unzip_h_per_GB": 10.350773719700449,
+      "roundtrip": true,
+      "job": "2656095"
+     }
+    }
+   },
+   "weighted_mac_zip_forward_h_per_GB": 7.5217717249766745,
+   "weighted_mac_zip_decodepath_h_per_GB": 116.15449108138209,
+   "weighted_mac_unzip_h_per_GB": 116.50440797784785,
+   "weighted_h100_zip_h_per_GB": 1.1918736139469608,
+   "weighted_h100_unzip_h_per_GB": 9.980448613676323
+  },
+  {
+   "segment": 8192,
+   "parts": {
+    "enwik8": {
+     "mac_ratio_container": null,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 10.094290215011968,
+     "mac_zip_forward_h_per_GB": 6.68816508708766,
+     "mac_zip_decodepath_h_per_GB": 187.34807072600216,
+     "mac_unzip_h_per_GB": 187.46261284260245,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/16",
+     "group_segments": 16,
+     "load_s": 1.2965118885040283,
+     "h100_v1": {
+      "ratio": 9.838547119694198,
+      "zip_h_per_GB": 1.124548124019632,
+      "unzip_h_per_GB": 15.79963428425887,
+      "roundtrip": true,
+      "job": "2656074"
+     }
+    },
+    "pairlogs": {
+     "mac_ratio_container": null,
+     "mac_ratio_v1layout": null,
+     "mac_ratio_ideal": null,
+     "mac_ratio_first_group": 15.184334874365337,
+     "mac_zip_forward_h_per_GB": 8.889320557326887,
+     "mac_zip_decodepath_h_per_GB": 230.66445209539862,
+     "mac_unzip_h_per_GB": 232.7253575449913,
+     "mac_roundtrip_decodepath": true,
+     "mac_forward_archive_exact_segments": "0/16",
+     "group_segments": 16,
+     "load_s": 1.2965118885040283,
+     "h100_v1": {
+      "ratio": 12.94716265613699,
+      "zip_h_per_GB": 1.2884737676134375,
+      "unzip_h_per_GB": 18.426657278134808,
+      "roundtrip": true,
+      "job": "2656094"
+     }
+    }
+   },
+   "weighted_mac_zip_forward_h_per_GB": 8.33903168976708,
+   "weighted_mac_zip_decodepath_h_per_GB": 219.8353567530495,
+   "weighted_mac_unzip_h_per_GB": 221.4096713693941,
+   "weighted_h100_zip_h_per_GB": 1.247492356714986,
+   "weighted_h100_unzip_h_per_GB": 17.769901529665823
+  }
+ ]
+}

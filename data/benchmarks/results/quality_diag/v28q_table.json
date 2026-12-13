@@ -2114,5 +2114,990 @@
     }
    }
   }
+ },
+ "hp_lr2": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.497566,
+    "syslog": 0.487566,
+    "pairlogs": 0.574136,
+    "enwik8": 1.02904
+   },
+   "fig2a_bpb": 0.6643074892350239,
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.541,
+     "syslog": 1.217,
+     "pairlogs": 4.049,
+     "enwik8": 4.077,
+     "fig2a": 4.056
+    },
+    "hp_c": {
+     "agent": -0.643,
+     "syslog": -0.565,
+     "pairlogs": -0.685,
+     "enwik8": -0.334,
+     "fig2a": -0.598
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.489503,
+    "syslog": 0.471276,
+    "pairlogs": 0.565222,
+    "enwik8": 1.023764
+   },
+   "fig2a_bpb": 0.6557136984031717,
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.567,
+     "syslog": 1.184,
+     "pairlogs": 4.07,
+     "enwik8": 4.083,
+     "fig2a": 4.073
+    },
+    "hp_c": {
+     "agent": -0.656,
+     "syslog": -0.576,
+     "pairlogs": -0.696,
+     "enwik8": -0.343,
+     "fig2a": -0.608
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.497566,
+    "syslog": 0.487566,
+    "pairlogs": 0.574136,
+    "enwik8": 1.02904
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.541,
+     "syslog": 1.217,
+     "pairlogs": 4.049,
+     "enwik8": 4.077,
+     "fig2a": 4.056
+    },
+    "hp_c": {
+     "agent": -0.643,
+     "syslog": -0.565,
+     "pairlogs": -0.685,
+     "enwik8": -0.334,
+     "fig2a": -0.598
+    }
+   }
+  }
+ },
+ "hp_lr4": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.495035,
+    "syslog": 0.484795,
+    "pairlogs": 0.570518,
+    "enwik8": 1.027818
+   },
+   "fig2a_bpb": 0.6609689648548471,
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.019,
+     "syslog": 0.642,
+     "pairlogs": 3.393,
+     "enwik8": 3.954,
+     "fig2a": 3.533
+    },
+    "hp_c": {
+     "agent": -1.149,
+     "syslog": -1.13,
+     "pairlogs": -1.311,
+     "enwik8": -0.452,
+     "fig2a": -1.097
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.487047,
+    "syslog": 0.468666,
+    "pairlogs": 0.561649,
+    "enwik8": 1.022583
+   },
+   "fig2a_bpb": 0.6524141693167146,
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.052,
+     "syslog": 0.624,
+     "pairlogs": 3.412,
+     "enwik8": 3.963,
+     "fig2a": 3.549
+    },
+    "hp_c": {
+     "agent": -1.155,
+     "syslog": -1.126,
+     "pairlogs": -1.324,
+     "enwik8": -0.458,
+     "fig2a": -1.108
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.495035,
+    "syslog": 0.484795,
+    "pairlogs": 0.570518,
+    "enwik8": 1.027818
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.019,
+     "syslog": 0.642,
+     "pairlogs": 3.393,
+     "enwik8": 3.954,
+     "fig2a": 3.533
+    },
+    "hp_c": {
+     "agent": -1.149,
+     "syslog": -1.13,
+     "pairlogs": -1.311,
+     "enwik8": -0.452,
+     "fig2a": -1.097
+    }
+   }
+  }
+ },
+ "hp_c": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.500787,
+    "syslog": 0.490335,
+    "pairlogs": 0.578097,
+    "enwik8": 1.03249
+   },
+   "fig2a_bpb": 0.6683008296071287,
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.205,
+     "syslog": 1.792,
+     "pairlogs": 4.766,
+     "enwik8": 4.426,
+     "fig2a": 4.681
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.492737,
+    "syslog": 0.474005,
+    "pairlogs": 0.569185,
+    "enwik8": 1.027283
+   },
+   "fig2a_bpb": 0.6597244961407389,
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.244,
+     "syslog": 1.77,
+     "pairlogs": 4.8,
+     "enwik8": 4.44,
+     "fig2a": 4.71
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.500787,
+    "syslog": 0.490335,
+    "pairlogs": 0.578097,
+    "enwik8": 1.03249
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.205,
+     "syslog": 1.792,
+     "pairlogs": 4.766,
+     "enwik8": 4.426,
+     "fig2a": 4.681
+    }
+   }
+  }
+ },
+ "hp_kd2": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.50186,
+    "syslog": 0.493043,
+    "pairlogs": 0.58028,
+    "enwik8": 1.034832
+   },
+   "fig2a_bpb": 0.6705723843498456,
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.426,
+     "syslog": 2.354,
+     "pairlogs": 5.162,
+     "enwik8": 4.663,
+     "fig2a": 5.037
+    },
+    "hp_c": {
+     "agent": 0.214,
+     "syslog": 0.552,
+     "pairlogs": 0.378,
+     "enwik8": 0.227,
+     "fig2a": 0.34
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.493991,
+    "syslog": 0.476564,
+    "pairlogs": 0.571335,
+    "enwik8": 1.029704
+   },
+   "fig2a_bpb": 0.661982063427202,
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.507,
+     "syslog": 2.319,
+     "pairlogs": 5.195,
+     "enwik8": 4.687,
+     "fig2a": 5.068
+    },
+    "hp_c": {
+     "agent": 0.254,
+     "syslog": 0.54,
+     "pairlogs": 0.378,
+     "enwik8": 0.236,
+     "fig2a": 0.342
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.50186,
+    "syslog": 0.493043,
+    "pairlogs": 0.58028,
+    "enwik8": 1.034832
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.426,
+     "syslog": 2.354,
+     "pairlogs": 5.162,
+     "enwik8": 4.663,
+     "fig2a": 5.037
+    },
+    "hp_c": {
+     "agent": 0.214,
+     "syslog": 0.552,
+     "pairlogs": 0.378,
+     "enwik8": 0.227,
+     "fig2a": 0.34
+    }
+   }
+  }
+ },
+ "hp_kd8": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.501852,
+    "syslog": 0.489838,
+    "pairlogs": 0.57775,
+    "enwik8": 1.0328
+   },
+   "fig2a_bpb": 0.6680500839832916,
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.424,
+     "syslog": 1.689,
+     "pairlogs": 4.704,
+     "enwik8": 4.458,
+     "fig2a": 4.642
+    },
+    "hp_c": {
+     "agent": 0.213,
+     "syslog": -0.101,
+     "pairlogs": -0.06,
+     "enwik8": 0.03,
+     "fig2a": -0.038
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.493734,
+    "syslog": 0.47362,
+    "pairlogs": 0.568881,
+    "enwik8": 1.027527
+   },
+   "fig2a_bpb": 0.6594993660574107,
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.453,
+     "syslog": 1.687,
+     "pairlogs": 4.744,
+     "enwik8": 4.465,
+     "fig2a": 4.674
+    },
+    "hp_c": {
+     "agent": 0.202,
+     "syslog": -0.081,
+     "pairlogs": -0.053,
+     "enwik8": 0.024,
+     "fig2a": -0.034
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.501852,
+    "syslog": 0.489838,
+    "pairlogs": 0.57775,
+    "enwik8": 1.0328
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 3.424,
+     "syslog": 1.689,
+     "pairlogs": 4.704,
+     "enwik8": 4.458,
+     "fig2a": 4.642
+    },
+    "hp_c": {
+     "agent": 0.213,
+     "syslog": -0.101,
+     "pairlogs": -0.06,
+     "enwik8": 0.03,
+     "fig2a": -0.038
+    }
+   }
+  }
+ },
+ "prn12_heal": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.490772,
+    "syslog": 0.483997,
+    "pairlogs": 0.565262,
+    "enwik8": 1.020152
+   },
+   "fig2a_bpb": 0.6551693383500861,
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.141,
+     "syslog": 0.476,
+     "pairlogs": 2.44,
+     "enwik8": 3.178,
+     "fig2a": 2.624
+    },
+    "v28q": {
+     "agent": 1.39,
+     "syslog": 0.927,
+     "pairlogs": 2.332,
+     "enwik8": 3.463,
+     "fig2a": 2.613
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.482787,
+    "syslog": 0.467862,
+    "pairlogs": 0.556447,
+    "enwik8": 1.014893
+   },
+   "fig2a_bpb": 0.6466554144246528,
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.16,
+     "syslog": 0.451,
+     "pairlogs": 2.454,
+     "enwik8": 3.181,
+     "fig2a": 2.635
+    },
+    "v28q": {
+     "agent": 1.392,
+     "syslog": 0.855,
+     "pairlogs": 2.348,
+     "enwik8": 3.444,
+     "fig2a": 2.621
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.490772,
+    "syslog": 0.483997,
+    "pairlogs": 0.565262,
+    "enwik8": 1.020152
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.141,
+     "syslog": 0.476,
+     "pairlogs": 2.44,
+     "enwik8": 3.178,
+     "fig2a": 2.624
+    },
+    "v28q": {
+     "agent": 1.39,
+     "syslog": 0.927,
+     "pairlogs": 2.332,
+     "enwik8": 3.463,
+     "fig2a": 2.613
+    }
+   }
+  }
+ },
+ "prn13_heal": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.482527,
+    "syslog": 0.481737,
+    "pairlogs": 0.555893,
+    "enwik8": 1.00331
+   },
+   "fig2a_bpb": 0.6443208559216617,
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.558,
+     "syslog": 0.007,
+     "pairlogs": 0.742,
+     "enwik8": 1.475,
+     "fig2a": 0.925
+    },
+    "v28q": {
+     "agent": -0.313,
+     "syslog": 0.456,
+     "pairlogs": 0.635,
+     "enwik8": 1.755,
+     "fig2a": 0.914
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.474378,
+    "syslog": 0.465651,
+    "pairlogs": 0.547082,
+    "enwik8": 0.998162
+   },
+   "fig2a_bpb": 0.635827895258946,
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.602,
+     "syslog": -0.024,
+     "pairlogs": 0.73,
+     "enwik8": 1.48,
+     "fig2a": 0.917
+    },
+    "v28q": {
+     "agent": -0.374,
+     "syslog": 0.379,
+     "pairlogs": 0.625,
+     "enwik8": 1.738,
+     "fig2a": 0.902
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.482527,
+    "syslog": 0.481737,
+    "pairlogs": 0.555893,
+    "enwik8": 1.00331
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.558,
+     "syslog": 0.007,
+     "pairlogs": 0.742,
+     "enwik8": 1.475,
+     "fig2a": 0.925
+    },
+    "v28q": {
+     "agent": -0.313,
+     "syslog": 0.456,
+     "pairlogs": 0.635,
+     "enwik8": 1.755,
+     "fig2a": 0.914
+    }
+   }
+  }
+ },
+ "hp_lr8": {
+  "qd4096": {
+   "bpb": {
+    "pairlogs": 0.570374,
+    "enwik8": 1.033402
+   },
+   "fig2a_bpb": 0.6617395849346835,
+   "vs": {
+    "kvw16_B": {
+     "pairlogs": 3.367,
+     "enwik8": 4.519,
+     "fig2a": 3.654
+    },
+    "hp_c": {
+     "pairlogs": -1.336,
+     "enwik8": 0.088,
+     "fig2a": -0.982
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "pairlogs": 0.561397,
+    "enwik8": 1.027987
+   },
+   "fig2a_bpb": 0.6530545674994186,
+   "vs": {
+    "kvw16_B": {
+     "pairlogs": 3.366,
+     "enwik8": 4.512,
+     "fig2a": 3.651
+    },
+    "hp_c": {
+     "pairlogs": -1.368,
+     "enwik8": 0.069,
+     "fig2a": -1.011
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.495234,
+    "syslog": 0.482962,
+    "pairlogs": 0.570374,
+    "enwik8": 1.033402
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.06,
+     "syslog": 0.262,
+     "pairlogs": 3.367,
+     "enwik8": 4.519,
+     "fig2a": 3.654
+    },
+    "hp_c": {
+     "agent": -1.109,
+     "syslog": -1.504,
+     "pairlogs": -1.336,
+     "enwik8": 0.088,
+     "fig2a": -0.982
+    }
+   }
+  }
+ },
+ "hp_lr16": {
+  "qd4096": {
+   "bpb": {
+    "pairlogs": 0.575271,
+    "enwik8": 1.053139
+   },
+   "fig2a_bpb": 0.6691535479430578,
+   "vs": {
+    "kvw16_B": {
+     "pairlogs": 4.254,
+     "enwik8": 6.515,
+     "fig2a": 4.815
+    },
+    "hp_c": {
+     "pairlogs": -0.489,
+     "enwik8": 2.0,
+     "fig2a": 0.128
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "pairlogs": 0.566336,
+    "enwik8": 1.047377
+   },
+   "fig2a_bpb": 0.6604369833064333,
+   "vs": {
+    "kvw16_B": {
+     "pairlogs": 4.275,
+     "enwik8": 6.483,
+     "fig2a": 4.823
+    },
+    "hp_c": {
+     "pairlogs": -0.501,
+     "enwik8": 1.956,
+     "fig2a": 0.108
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.499662,
+    "syslog": 0.483846,
+    "pairlogs": 0.575271,
+    "enwik8": 1.053139
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": 2.973,
+     "syslog": 0.445,
+     "pairlogs": 4.254,
+     "enwik8": 6.515,
+     "fig2a": 4.815
+    },
+    "hp_c": {
+     "agent": -0.225,
+     "syslog": -1.323,
+     "pairlogs": -0.489,
+     "enwik8": 2.0,
+     "fig2a": 0.128
+    }
+   }
+  }
+ },
+ "lc13_d7": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.485091,
+    "syslog": 0.480268,
+    "pairlogs": 0.558368,
+    "enwik8": 1.011996
+   },
+   "fig2a_bpb": 0.6478658522118568,
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.03,
+     "syslog": -0.298,
+     "pairlogs": 1.191,
+     "enwik8": 2.354,
+     "fig2a": 1.48
+    },
+    "lc13_d5": {
+     "agent": -0.28,
+     "syslog": -0.323,
+     "pairlogs": -0.412,
+     "enwik8": -0.088,
+     "fig2a": -0.331
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.47706,
+    "syslog": 0.464207,
+    "pairlogs": 0.549607,
+    "enwik8": 1.006698
+   },
+   "fig2a_bpb": 0.6393872812822992,
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.04,
+     "syslog": -0.334,
+     "pairlogs": 1.195,
+     "enwik8": 2.348,
+     "fig2a": 1.482
+    },
+    "lc13_d5": {
+     "agent": -0.296,
+     "syslog": -0.351,
+     "pairlogs": -0.413,
+     "enwik8": -0.095,
+     "fig2a": -0.333
+    }
+   }
+  }
+ },
+ "lc13_d5": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.486452,
+    "syslog": 0.481823,
+    "pairlogs": 0.560679,
+    "enwik8": 1.012891
+   },
+   "fig2a_bpb": 0.6500195154785973,
+   "vs": {
+    "kvw16_B": {
+     "agent": 0.25,
+     "syslog": 0.025,
+     "pairlogs": 1.61,
+     "enwik8": 2.444,
+     "fig2a": 1.818
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.478478,
+    "syslog": 0.46584,
+    "pairlogs": 0.551884,
+    "enwik8": 1.007653
+   },
+   "fig2a_bpb": 0.6415250261903641,
+   "vs": {
+    "kvw16_B": {
+     "agent": 0.257,
+     "syslog": 0.017,
+     "pairlogs": 1.614,
+     "enwik8": 2.445,
+     "fig2a": 1.821
+    }
+   }
+  }
+ },
+ "lc12_p47": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.493267,
+    "syslog": 0.483002,
+    "pairlogs": 0.569296,
+    "enwik8": 1.029079
+   },
+   "fig2a_bpb": 0.6601091888134483,
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.655,
+     "syslog": 0.27,
+     "pairlogs": 3.171,
+     "enwik8": 4.081,
+     "fig2a": 3.398
+    },
+    "hp_lr4": {
+     "agent": -0.357,
+     "syslog": -0.37,
+     "pairlogs": -0.214,
+     "enwik8": 0.123,
+     "fig2a": -0.13
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.485289,
+    "syslog": 0.467068,
+    "pairlogs": 0.560387,
+    "enwik8": 1.023888
+   },
+   "fig2a_bpb": 0.6515221005238951,
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.684,
+     "syslog": 0.281,
+     "pairlogs": 3.18,
+     "enwik8": 4.095,
+     "fig2a": 3.408
+    },
+    "hp_lr4": {
+     "agent": -0.361,
+     "syslog": -0.341,
+     "pairlogs": -0.225,
+     "enwik8": 0.128,
+     "fig2a": -0.137
+    }
+   }
+  }
+ },
+ "lc12_p57": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.493496,
+    "syslog": 0.484948,
+    "pairlogs": 0.570332,
+    "enwik8": 1.027868
+   },
+   "fig2a_bpb": 0.6608153780680439,
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.702,
+     "syslog": 0.674,
+     "pairlogs": 3.359,
+     "enwik8": 3.959,
+     "fig2a": 3.509
+    },
+    "hp_lr4": {
+     "agent": -0.311,
+     "syslog": 0.032,
+     "pairlogs": -0.033,
+     "enwik8": 0.005,
+     "fig2a": -0.023
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.485489,
+    "syslog": 0.468811,
+    "pairlogs": 0.561432,
+    "enwik8": 1.022663
+   },
+   "fig2a_bpb": 0.6522378650548478,
+   "vs": {
+    "kvw16_B": {
+     "agent": 1.726,
+     "syslog": 0.655,
+     "pairlogs": 3.372,
+     "enwik8": 3.971,
+     "fig2a": 3.521
+    },
+    "hp_lr4": {
+     "agent": -0.32,
+     "syslog": 0.031,
+     "pairlogs": -0.039,
+     "enwik8": 0.008,
+     "fig2a": -0.027
+    }
+   }
+  }
+ },
+ "prn12_lr4": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.483532,
+    "syslog": 0.477855,
+    "pairlogs": 0.555077,
+    "enwik8": 1.012004
+   },
+   "fig2a_bpb": 0.6450011390405639,
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.351,
+     "syslog": -0.799,
+     "pairlogs": 0.595,
+     "enwik8": 2.354,
+     "fig2a": 1.032
+    },
+    "v28q": {
+     "agent": -0.106,
+     "syslog": -0.354,
+     "pairlogs": 0.488,
+     "enwik8": 2.637,
+     "fig2a": 1.021
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.475517,
+    "syslog": 0.461799,
+    "pairlogs": 0.546303,
+    "enwik8": 1.006699
+   },
+   "fig2a_bpb": 0.6365024774258942,
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.364,
+     "syslog": -0.851,
+     "pairlogs": 0.586,
+     "enwik8": 2.348,
+     "fig2a": 1.024
+    },
+    "v28q": {
+     "agent": -0.135,
+     "syslog": -0.452,
+     "pairlogs": 0.482,
+     "enwik8": 2.608,
+     "fig2a": 1.009
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.483532,
+    "syslog": 0.477855,
+    "pairlogs": 0.555077,
+    "enwik8": 1.012004
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": -0.351,
+     "syslog": -0.799,
+     "pairlogs": 0.595,
+     "enwik8": 2.354,
+     "fig2a": 1.032
+    },
+    "v28q": {
+     "agent": -0.106,
+     "syslog": -0.354,
+     "pairlogs": 0.488,
+     "enwik8": 2.637,
+     "fig2a": 1.021
+    }
+   }
+  }
+ },
+ "prn13_lr4": {
+  "qd4096": {
+   "bpb": {
+    "agent": 0.477401,
+    "syslog": 0.475879,
+    "pairlogs": 0.548219,
+    "enwik8": 0.99835
+   },
+   "fig2a_bpb": 0.6368487018693577,
+   "vs": {
+    "kvw16_B": {
+     "agent": -1.615,
+     "syslog": -1.209,
+     "pairlogs": -0.648,
+     "enwik8": 0.973,
+     "fig2a": -0.245
+    },
+    "v28q": {
+     "agent": -1.372,
+     "syslog": -0.766,
+     "pairlogs": -0.754,
+     "enwik8": 1.252,
+     "fig2a": -0.256
+    }
+   }
+  },
+  "qd8192": {
+   "bpb": {
+    "agent": 0.469486,
+    "syslog": 0.459875,
+    "pairlogs": 0.539557,
+    "enwik8": 0.99313
+   },
+   "fig2a_bpb": 0.6284627243415039,
+   "vs": {
+    "kvw16_B": {
+     "agent": -1.627,
+     "syslog": -1.264,
+     "pairlogs": -0.656,
+     "enwik8": 0.968,
+     "fig2a": -0.252
+    },
+    "v28q": {
+     "agent": -1.402,
+     "syslog": -0.866,
+     "pairlogs": -0.759,
+     "enwik8": 1.225,
+     "fig2a": -0.266
+    }
+   }
+  },
+  "pair_eval_ev4096": {
+   "bpb": {
+    "agent": 0.477401,
+    "syslog": 0.475879,
+    "pairlogs": 0.548219,
+    "enwik8": 0.99835
+   },
+   "vs": {
+    "kvw16_B": {
+     "agent": -1.615,
+     "syslog": -1.209,
+     "pairlogs": -0.648,
+     "enwik8": 0.973,
+     "fig2a": -0.245
+    },
+    "v28q": {
+     "agent": -1.372,
+     "syslog": -0.766,
+     "pairlogs": -0.754,
+     "enwik8": 1.252,
+     "fig2a": -0.256
+    }
+   }
+  }
  }
 }

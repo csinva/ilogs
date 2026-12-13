@@ -1,0 +1,179 @@
+{
+ "method": "LogLite-b (VLDB '25)",
+ "code": "github.com/benzhaotang/LogLite@68f851e",
+ "licence": "none stated in the repository",
+ "commit": "ad8aa5a",
+ "set": "loghub",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679579"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included)",
+ "files": {
+  "Apache.log": {
+   "zip_s": 0.045297244971152395,
+   "unzip_s": 0.058426069968845695,
+   "size": 466536,
+   "size_archive": 466536,
+   "bytes": 4194245,
+   "ratio": 8.99018510897337,
+   "ratio_archive": 8.99018510897337,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "BGL.log": {
+   "zip_s": 0.049234653008170426,
+   "unzip_s": 0.05163020303007215,
+   "size": 588376,
+   "size_archive": 588376,
+   "bytes": 4194233,
+   "ratio": 7.128490964961181,
+   "ratio_archive": 7.128490964961181,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "HDFS.log": {
+   "zip_s": 0.05621421500109136,
+   "unzip_s": 0.0712658769916743,
+   "size": 890832,
+   "size_archive": 890832,
+   "bytes": 4194257,
+   "ratio": 4.708246897282541,
+   "ratio_archive": 4.708246897282541,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "HPC.log": {
+   "zip_s": 0.048142044979613274,
+   "unzip_s": 0.05782868398819119,
+   "size": 652608,
+   "size_archive": 652608,
+   "bytes": 4194284,
+   "ratio": 6.426957683632441,
+   "ratio_archive": 6.426957683632441,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Hadoop.log": {
+   "zip_s": 0.04675404797308147,
+   "unzip_s": 0.060368439997546375,
+   "size": 604408,
+   "size_archive": 604408,
+   "bytes": 4194298,
+   "ratio": 6.939514367778057,
+   "ratio_archive": 6.939514367778057,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "HealthApp.log": {
+   "zip_s": 0.052019466005731374,
+   "unzip_s": 0.062485923001077026,
+   "size": 737896,
+   "size_archive": 737896,
+   "bytes": 4194233,
+   "ratio": 5.684043550852695,
+   "ratio_archive": 5.684043550852695,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Linux.log": {
+   "zip_s": 0.029203337035141885,
+   "unzip_s": 0.037623410986270756,
+   "size": 288880,
+   "size_archive": 288880,
+   "bytes": 1742118,
+   "ratio": 6.030594018277485,
+   "ratio_archive": 6.030594018277485,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Mac.log": {
+   "bytes": 4194140,
+   "error": "['/data20/chandan.singh/tools/loglite/build/xorc-cli-b', '--decompress', '--file-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpm0b07wzd/a.lite', '--decom-output-path', '/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpm0b07wzd/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpm0b07wzd/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpm0b07wzd/back.log\n",
+   "slurm_job": "2679579"
+  },
+  "OpenSSH.log": {
+   "zip_s": 0.04417034599464387,
+   "unzip_s": 0.049522080982569605,
+   "size": 404608,
+   "size_archive": 404608,
+   "bytes": 4194279,
+   "ratio": 10.366277977696932,
+   "ratio_archive": 10.366277977696932,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "OpenStack.log": {
+   "zip_s": 0.045912338013295084,
+   "unzip_s": 0.05493536498397589,
+   "size": 774232,
+   "size_archive": 774232,
+   "bytes": 4193970,
+   "ratio": 5.416942208536976,
+   "ratio_archive": 5.416942208536976,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Proxifier.log": {
+   "zip_s": 0.0364166860235855,
+   "unzip_s": 0.04244472103891894,
+   "size": 336024,
+   "size_archive": 336024,
+   "bytes": 2126113,
+   "ratio": 6.327265314382306,
+   "ratio_archive": 6.327265314382306,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Spark.log": {
+   "zip_s": 0.03861129196593538,
+   "unzip_s": 0.04640637099510059,
+   "size": 380904,
+   "size_archive": 380904,
+   "bytes": 4194276,
+   "ratio": 11.011372944363934,
+   "ratio_archive": 11.011372944363934,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Thunderbird.log": {
+   "zip_s": 0.0500193850020878,
+   "unzip_s": 0.05800098896725103,
+   "size": 754408,
+   "size_archive": 754408,
+   "bytes": 4194254,
+   "ratio": 5.559662675899514,
+   "ratio_archive": 5.559662675899514,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  },
+  "Zookeeper.log": {
+   "zip_s": 0.03738304402213544,
+   "unzip_s": 0.0436224719742313,
+   "size": 296000,
+   "size_archive": 296000,
+   "bytes": 4194194,
+   "ratio": 14.169574324324325,
+   "ratio_archive": 14.169574324324325,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679579"
+  }
+ },
+ "cpu_s": 1.27393870690139,
+ "done": false
+}

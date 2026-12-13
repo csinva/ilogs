@@ -1,0 +1,107 @@
+{
+ "set": "t1_pairlogs",
+ "mb": 8.0,
+ "version": "ilogs-gpu-v19.10",
+ "segment": 8192,
+ "nmix": 0,
+ "bytes": 5910625,
+ "slots": 2449,
+ "job": "2679249",
+ "lam16": [
+  5715,
+  19843,
+  19843,
+  18517,
+  26166,
+  32199,
+  4044,
+  24418,
+  34505,
+  146,
+  12228,
+  24418,
+  1248,
+  6124,
+  12228,
+  273,
+  883,
+  3286
+ ],
+ "arms": {
+  "plain": {
+   "ratio": 13.181972269490418,
+   "out_bytes": 448387,
+   "sha": "1de942e011ef27a2",
+   "zip_s": 39.41,
+   "unzip_s": 17.31,
+   "roundtrip": true,
+   "zip_nmix": {},
+   "unzip": {
+    "unzip_steps": 7488,
+    "unzip_gpu_s": 16.836552381515503,
+    "steady_s": 0.0,
+    "steady_tokens": 0,
+    "drain_s": 16.84,
+    "accepted_per_step": 0.3525,
+    "slot_steps": 759368
+   }
+  },
+  "mix": {
+   "ratio": 13.510061760282333,
+   "out_bytes": 437498,
+   "sha": "36825e43b1963a2d",
+   "zip_s": 3.45,
+   "unzip_s": 25.48,
+   "roundtrip": true,
+   "zip_nmix": {
+    "zip_draft_s": 0.117,
+    "rows": 1029081,
+    "drafts": 798621
+   },
+   "unzip": {
+    "unzip_steps": 7488,
+    "unzip_gpu_s": 25.311298608779907,
+    "steady_s": 0.0,
+    "steady_tokens": 0,
+    "drain_s": 25.31,
+    "accepted_per_step": 0.3514,
+    "slot_steps": 759969
+   }
+  },
+  "mix2": {
+   "ratio": 13.510061760282333,
+   "out_bytes": 437498,
+   "sha": "36825e43b1963a2d",
+   "zip_s": 3.0,
+   "unzip_s": 12.99,
+   "roundtrip": true,
+   "zip_nmix": {
+    "zip_draft_s": 0.066,
+    "rows": 1029081,
+    "drafts": 798621
+   },
+   "unzip": {
+    "unzip_steps": 7488,
+    "unzip_gpu_s": 12.823485136032104,
+    "steady_s": 0.0,
+    "steady_tokens": 0,
+    "drain_s": 12.82,
+    "accepted_per_step": 0.3516,
+    "slot_steps": 759857
+   }
+  }
+ },
+ "deterministic": true,
+ "ratio_gain_pct": 2.489,
+ "ref": {
+  "same_rows": true,
+  "rows": 1026961,
+  "lo_eq": true,
+  "hi_eq": true,
+  "drafts": 798621,
+  "hits": 408731,
+  "model_bits_plain": 3231481.152240931,
+  "model_bits_mix": 3144322.6154604247,
+  "saved_pct_model_bits": 2.697
+ }
+}

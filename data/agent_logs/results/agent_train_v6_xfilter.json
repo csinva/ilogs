@@ -1,0 +1,708 @@
+{
+ "rule": "drop a document sharing any matched hash found in <= 20 scanned documents of the source",
+ "budget": 300000000,
+ "val_budget": 20000000,
+ "targets": {
+  "agenttrove64": 818481,
+  "eval_files": 12181850,
+  "fineweb_val": 60420,
+  "gb_enwik9": 16673123,
+  "heldout_agent": 3902753,
+  "heldout_syslog": 3025573,
+  "rate_pairlogs": 1505465,
+  "researcharena": 37485734
+ },
+ "exclude_file": "/data20/chandan.singh/data/agent_logs/agent_train_v6_exclude.json",
+ "seconds": 266,
+ "sources": {
+  "pause_swe": {
+   "docs_scanned": 9861,
+   "docs_with_any_hit": 1145,
+   "docs_dropped": 407,
+   "matched_hashes": 855,
+   "rare_hashes": 795,
+   "dropped_by_target": {
+    "rate_pairlogs": 229,
+    "researcharena": 113,
+    "eval_files": 110,
+    "gb_enwik9": 26,
+    "heldout_agent": 19,
+    "fineweb_val": 16,
+    "agenttrove64": 5,
+    "heldout_syslog": 4
+   }
+  },
+  "deepswe11": {
+   "docs_scanned": 2016,
+   "docs_with_any_hit": 563,
+   "docs_dropped": 388,
+   "matched_hashes": 946,
+   "rare_hashes": 889,
+   "dropped_by_target": {
+    "rate_pairlogs": 299,
+    "researcharena": 131,
+    "eval_files": 45,
+    "heldout_agent": 43,
+    "gb_enwik9": 21,
+    "heldout_syslog": 6,
+    "agenttrove64": 5
+   }
+  },
+  "swe_next": {
+   "docs_scanned": 1,
+   "docs_with_any_hit": 1,
+   "docs_dropped": 1,
+   "matched_hashes": 41,
+   "rare_hashes": 41,
+   "dropped_by_target": {
+    "eval_files": 1,
+    "researcharena": 1,
+    "gb_enwik9": 1,
+    "fineweb_val": 1,
+    "rate_pairlogs": 1,
+    "heldout_syslog": 1
+   }
+  },
+  "codex_swebenchpro": {
+   "docs_scanned": 2,
+   "docs_with_any_hit": 2,
+   "docs_dropped": 2,
+   "matched_hashes": 137,
+   "rare_hashes": 137,
+   "dropped_by_target": {
+    "rate_pairlogs": 2,
+    "researcharena": 2,
+    "eval_files": 2,
+    "heldout_agent": 1,
+    "heldout_syslog": 1
+   }
+  },
+  "liveclaw": {
+   "docs_scanned": 6723,
+   "docs_with_any_hit": 962,
+   "docs_dropped": 268,
+   "matched_hashes": 386,
+   "rare_hashes": 335,
+   "dropped_by_target": {
+    "researcharena": 119,
+    "rate_pairlogs": 72,
+    "agenttrove64": 50,
+    "eval_files": 29,
+    "gb_enwik9": 24,
+    "heldout_syslog": 24,
+    "heldout_agent": 21,
+    "fineweb_val": 2
+   }
+  },
+  "pupno_rebench": {
+   "docs_scanned": 4571,
+   "docs_with_any_hit": 754,
+   "docs_dropped": 316,
+   "matched_hashes": 519,
+   "rare_hashes": 498,
+   "dropped_by_target": {
+    "rate_pairlogs": 158,
+    "researcharena": 91,
+    "eval_files": 76,
+    "gb_enwik9": 16,
+    "heldout_syslog": 14,
+    "heldout_agent": 12,
+    "fineweb_val": 8,
+    "agenttrove64": 3
+   }
+  },
+  "share_codex": {
+   "docs_scanned": 11,
+   "docs_with_any_hit": 10,
+   "docs_dropped": 10,
+   "matched_hashes": 1509,
+   "rare_hashes": 1509,
+   "dropped_by_target": {
+    "eval_files": 10,
+    "rate_pairlogs": 10,
+    "heldout_agent": 10,
+    "researcharena": 9,
+    "gb_enwik9": 7,
+    "heldout_syslog": 7,
+    "agenttrove64": 2,
+    "fineweb_val": 1
+   }
+  },
+  "mcphunt": {
+   "docs_scanned": 14,
+   "docs_with_any_hit": 5,
+   "docs_dropped": 5,
+   "matched_hashes": 51,
+   "rare_hashes": 51,
+   "dropped_by_target": {
+    "rate_pairlogs": 5,
+    "heldout_agent": 3,
+    "heldout_syslog": 3,
+    "eval_files": 2,
+    "researcharena": 2,
+    "agenttrove64": 1
+   }
+  },
+  "mustier_pi": {
+   "docs_scanned": 704,
+   "docs_with_any_hit": 388,
+   "docs_dropped": 319,
+   "matched_hashes": 2225,
+   "rare_hashes": 1386,
+   "dropped_by_target": {
+    "rate_pairlogs": 279,
+    "eval_files": 128,
+    "researcharena": 40,
+    "heldout_syslog": 27,
+    "heldout_agent": 14,
+    "agenttrove64": 4,
+    "gb_enwik9": 3
+   }
+  },
+  "mindforge": {
+   "docs_scanned": 5,
+   "docs_with_any_hit": 3,
+   "docs_dropped": 3,
+   "matched_hashes": 321,
+   "rare_hashes": 321,
+   "dropped_by_target": {
+    "rate_pairlogs": 3,
+    "researcharena": 3,
+    "gb_enwik9": 3,
+    "agenttrove64": 3,
+    "eval_files": 2,
+    "heldout_agent": 2,
+    "heldout_syslog": 2,
+    "fineweb_val": 1
+   }
+  },
+  "swe_lite_trace": {
+   "docs_scanned": 101,
+   "docs_with_any_hit": 41,
+   "docs_dropped": 41,
+   "matched_hashes": 308,
+   "rare_hashes": 308,
+   "dropped_by_target": {
+    "rate_pairlogs": 31,
+    "researcharena": 20,
+    "eval_files": 12,
+    "heldout_agent": 3,
+    "gb_enwik9": 1
+   }
+  },
+  "dtap": {
+   "docs_scanned": 45284,
+   "docs_with_any_hit": 242,
+   "docs_dropped": 76,
+   "matched_hashes": 60,
+   "rare_hashes": 51,
+   "dropped_by_target": {
+    "heldout_agent": 46,
+    "researcharena": 29,
+    "fineweb_val": 19,
+    "rate_pairlogs": 14,
+    "agenttrove64": 8,
+    "gb_enwik9": 2,
+    "eval_files": 2,
+    "heldout_syslog": 1
+   }
+  },
+  "menvdata": {
+   "docs_scanned": 5,
+   "docs_with_any_hit": 5,
+   "docs_dropped": 5,
+   "matched_hashes": 294,
+   "rare_hashes": 294,
+   "dropped_by_target": {
+    "eval_files": 5,
+    "rate_pairlogs": 5,
+    "heldout_agent": 5,
+    "researcharena": 5,
+    "gb_enwik9": 3,
+    "agenttrove64": 3,
+    "heldout_syslog": 2
+   }
+  },
+  "codetoolsmith": {
+   "docs_scanned": 13,
+   "docs_with_any_hit": 4,
+   "docs_dropped": 4,
+   "matched_hashes": 2,
+   "rare_hashes": 2,
+   "dropped_by_target": {
+    "rate_pairlogs": 4,
+    "gb_enwik9": 4,
+    "eval_files": 4
+   }
+  },
+  "pankaj_swe": {
+   "docs_scanned": 41522,
+   "docs_with_any_hit": 1259,
+   "docs_dropped": 155,
+   "matched_hashes": 238,
+   "rare_hashes": 191,
+   "dropped_by_target": {
+    "rate_pairlogs": 97,
+    "eval_files": 83,
+    "researcharena": 65,
+    "gb_enwik9": 15,
+    "heldout_agent": 13,
+    "fineweb_val": 6,
+    "agenttrove64": 2
+   }
+  },
+  "c2a": {
+   "docs_scanned": 4292,
+   "docs_with_any_hit": 186,
+   "docs_dropped": 78,
+   "matched_hashes": 194,
+   "rare_hashes": 178,
+   "dropped_by_target": {
+    "researcharena": 65,
+    "rate_pairlogs": 52,
+    "heldout_agent": 21,
+    "agenttrove64": 5,
+    "gb_enwik9": 1,
+    "eval_files": 1
+   }
+  },
+  "almogtavor": {
+   "docs_scanned": 781,
+   "docs_with_any_hit": 83,
+   "docs_dropped": 60,
+   "matched_hashes": 344,
+   "rare_hashes": 343,
+   "dropped_by_target": {
+    "researcharena": 38,
+    "rate_pairlogs": 30,
+    "eval_files": 26,
+    "gb_enwik9": 18,
+    "heldout_agent": 11
+   }
+  },
+  "o1_swe": {
+   "docs_scanned": 3321,
+   "docs_with_any_hit": 872,
+   "docs_dropped": 133,
+   "matched_hashes": 944,
+   "rare_hashes": 916,
+   "dropped_by_target": {
+    "rate_pairlogs": 63,
+    "researcharena": 47,
+    "heldout_agent": 29,
+    "eval_files": 14,
+    "heldout_syslog": 8,
+    "fineweb_val": 4,
+    "gb_enwik9": 4,
+    "agenttrove64": 1
+   }
+  },
+  "logitraj": {
+   "docs_scanned": 13,
+   "docs_with_any_hit": 13,
+   "docs_dropped": 13,
+   "matched_hashes": 876,
+   "rare_hashes": 876,
+   "dropped_by_target": {
+    "rate_pairlogs": 12,
+    "eval_files": 12,
+    "agenttrove64": 12,
+    "heldout_agent": 10,
+    "researcharena": 8,
+    "gb_enwik9": 2
+   }
+  },
+  "naturebench": {
+   "docs_scanned": 2515,
+   "docs_with_any_hit": 521,
+   "docs_dropped": 413,
+   "matched_hashes": 6012,
+   "rare_hashes": 5241,
+   "dropped_by_target": {
+    "researcharena": 381,
+    "rate_pairlogs": 113,
+    "eval_files": 62,
+    "heldout_agent": 36,
+    "agenttrove64": 13,
+    "gb_enwik9": 13,
+    "heldout_syslog": 1
+   }
+  },
+  "mcpmark": {
+   "docs_scanned": 12707,
+   "docs_with_any_hit": 79,
+   "docs_dropped": 59,
+   "matched_hashes": 38,
+   "rare_hashes": 33,
+   "dropped_by_target": {
+    "rate_pairlogs": 35,
+    "gb_enwik9": 20,
+    "researcharena": 4,
+    "heldout_agent": 2,
+    "eval_files": 1,
+    "agenttrove64": 1
+   }
+  },
+  "agent_risk": {
+   "docs_scanned": 509,
+   "docs_with_any_hit": 266,
+   "docs_dropped": 71,
+   "matched_hashes": 144,
+   "rare_hashes": 89,
+   "dropped_by_target": {
+    "researcharena": 41,
+    "rate_pairlogs": 37,
+    "agenttrove64": 13,
+    "heldout_agent": 8,
+    "gb_enwik9": 7,
+    "heldout_syslog": 3,
+    "eval_files": 1
+   }
+  },
+  "discovery_eval": {
+   "docs_scanned": 158,
+   "docs_with_any_hit": 15,
+   "docs_dropped": 15,
+   "matched_hashes": 23,
+   "rare_hashes": 23,
+   "dropped_by_target": {
+    "researcharena": 10,
+    "agenttrove64": 4,
+    "gb_enwik9": 3,
+    "eval_files": 2,
+    "heldout_agent": 2,
+    "rate_pairlogs": 1
+   }
+  },
+  "sera_lite": {
+   "docs_scanned": 18,
+   "docs_with_any_hit": 18,
+   "docs_dropped": 18,
+   "matched_hashes": 107,
+   "rare_hashes": 107,
+   "dropped_by_target": {
+    "rate_pairlogs": 18,
+    "heldout_agent": 18,
+    "researcharena": 17,
+    "eval_files": 14,
+    "gb_enwik9": 8,
+    "agenttrove64": 5,
+    "heldout_syslog": 2
+   }
+  },
+  "denovoswe": {
+   "docs_scanned": 17,
+   "docs_with_any_hit": 17,
+   "docs_dropped": 17,
+   "matched_hashes": 1313,
+   "rare_hashes": 1313,
+   "dropped_by_target": {
+    "eval_files": 17,
+    "researcharena": 17,
+    "rate_pairlogs": 17,
+    "heldout_agent": 16,
+    "heldout_syslog": 12,
+    "gb_enwik9": 11,
+    "agenttrove64": 11
+   }
+  },
+  "codex_personal_pom": {
+   "docs_scanned": 55,
+   "docs_with_any_hit": 51,
+   "docs_dropped": 51,
+   "matched_hashes": 6623,
+   "rare_hashes": 6598,
+   "dropped_by_target": {
+    "rate_pairlogs": 50,
+    "researcharena": 43,
+    "eval_files": 30,
+    "heldout_agent": 10,
+    "gb_enwik9": 4,
+    "agenttrove64": 3,
+    "heldout_syslog": 2
+   }
+  },
+  "dataclaw_march": {
+   "docs_scanned": 12,
+   "docs_with_any_hit": 12,
+   "docs_dropped": 12,
+   "matched_hashes": 313,
+   "rare_hashes": 313,
+   "dropped_by_target": {
+    "rate_pairlogs": 12,
+    "researcharena": 12,
+    "eval_files": 12,
+    "heldout_agent": 3
+   }
+  },
+  "launchpad": {
+   "docs_scanned": 4031,
+   "docs_with_any_hit": 971,
+   "docs_dropped": 103,
+   "matched_hashes": 506,
+   "rare_hashes": 447,
+   "dropped_by_target": {
+    "researcharena": 136,
+    "rate_pairlogs": 111,
+    "heldout_agent": 79,
+    "agenttrove64": 32,
+    "eval_files": 18,
+    "fineweb_val": 18,
+    "gb_enwik9": 8,
+    "heldout_syslog": 3
+   }
+  },
+  "opentraces": {
+   "docs_scanned": 9,
+   "docs_with_any_hit": 3,
+   "docs_dropped": 3,
+   "matched_hashes": 59,
+   "rare_hashes": 59,
+   "dropped_by_target": {
+    "rate_pairlogs": 3,
+    "researcharena": 3,
+    "eval_files": 2,
+    "heldout_agent": 1,
+    "gb_enwik9": 1,
+    "agenttrove64": 1
+   }
+  },
+  "d3gym": {
+   "docs_scanned": 5,
+   "docs_with_any_hit": 5,
+   "docs_dropped": 5,
+   "matched_hashes": 11,
+   "rare_hashes": 11,
+   "dropped_by_target": {
+    "rate_pairlogs": 5,
+    "eval_files": 4,
+    "researcharena": 4,
+    "heldout_agent": 4,
+    "heldout_syslog": 3
+   }
+  },
+  "entity_native": {
+   "docs_scanned": 66,
+   "docs_with_any_hit": 56,
+   "docs_dropped": 36,
+   "matched_hashes": 706,
+   "rare_hashes": 703,
+   "dropped_by_target": {
+    "researcharena": 56,
+    "rate_pairlogs": 9,
+    "eval_files": 4
+   }
+  },
+  "snmp_agent": {
+   "docs_scanned": 8,
+   "docs_with_any_hit": 0,
+   "docs_dropped": 0,
+   "matched_hashes": 0,
+   "rare_hashes": 0,
+   "dropped_by_target": {}
+  },
+  "memgpt_calls": {
+   "docs_scanned": 6,
+   "docs_with_any_hit": 0,
+   "docs_dropped": 0,
+   "matched_hashes": 0,
+   "rare_hashes": 0,
+   "dropped_by_target": {}
+  },
+  "weave_agent": {
+   "docs_scanned": 4,
+   "docs_with_any_hit": 3,
+   "docs_dropped": 3,
+   "matched_hashes": 29,
+   "rare_hashes": 29,
+   "dropped_by_target": {
+    "heldout_agent": 3,
+    "rate_pairlogs": 1,
+    "researcharena": 1
+   }
+  },
+  "mcp_universe": {
+   "docs_scanned": 204,
+   "docs_with_any_hit": 2,
+   "docs_dropped": 2,
+   "matched_hashes": 9,
+   "rare_hashes": 9,
+   "dropped_by_target": {
+    "researcharena": 2
+   }
+  },
+  "mimo_cc": {
+   "docs_scanned": 1017,
+   "docs_with_any_hit": 1017,
+   "docs_dropped": 315,
+   "matched_hashes": 244,
+   "rare_hashes": 235,
+   "dropped_by_target": {
+    "researcharena": 283,
+    "rate_pairlogs": 37,
+    "eval_files": 11,
+    "agenttrove64": 4,
+    "heldout_syslog": 1
+   }
+  },
+  "eto_expert": {
+   "docs_scanned": 3,
+   "docs_with_any_hit": 2,
+   "docs_dropped": 2,
+   "matched_hashes": 33,
+   "rare_hashes": 33,
+   "dropped_by_target": {
+    "heldout_agent": 2
+   }
+  },
+  "fable5_cc": {
+   "docs_scanned": 63,
+   "docs_with_any_hit": 63,
+   "docs_dropped": 62,
+   "matched_hashes": 3171,
+   "rare_hashes": 3131,
+   "dropped_by_target": {
+    "researcharena": 61,
+    "rate_pairlogs": 36,
+    "eval_files": 29,
+    "heldout_agent": 17
+   }
+  },
+  "libredb_runs": {
+   "docs_scanned": 9,
+   "docs_with_any_hit": 0,
+   "docs_dropped": 0,
+   "matched_hashes": 0,
+   "rare_hashes": 0,
+   "dropped_by_target": {}
+  },
+  "livesweagent": {
+   "docs_scanned": 502,
+   "docs_with_any_hit": 69,
+   "docs_dropped": 69,
+   "matched_hashes": 114,
+   "rare_hashes": 114,
+   "dropped_by_target": {
+    "rate_pairlogs": 46,
+    "eval_files": 33,
+    "researcharena": 10,
+    "fineweb_val": 5,
+    "gb_enwik9": 3,
+    "heldout_agent": 2,
+    "agenttrove64": 1
+   }
+  },
+  "gptoss_sweagent": {
+   "docs_scanned": 78,
+   "docs_with_any_hit": 78,
+   "docs_dropped": 15,
+   "matched_hashes": 35,
+   "rare_hashes": 17,
+   "dropped_by_target": {
+    "researcharena": 9,
+    "rate_pairlogs": 7,
+    "agenttrove64": 3,
+    "eval_files": 2,
+    "gb_enwik9": 1
+   }
+  },
+  "kimi_k2p6_swe": {
+   "docs_scanned": 52916,
+   "docs_with_any_hit": 507,
+   "docs_dropped": 175,
+   "matched_hashes": 541,
+   "rare_hashes": 535,
+   "dropped_by_target": {
+    "rate_pairlogs": 109,
+    "eval_files": 47,
+    "heldout_agent": 38,
+    "researcharena": 36,
+    "gb_enwik9": 10,
+    "agenttrove64": 2
+   }
+  },
+  "dataclaw_more": {
+   "docs_scanned": 34,
+   "docs_with_any_hit": 16,
+   "docs_dropped": 16,
+   "matched_hashes": 4862,
+   "rare_hashes": 4862,
+   "dropped_by_target": {
+    "rate_pairlogs": 16,
+    "eval_files": 15,
+    "researcharena": 12,
+    "gb_enwik9": 5,
+    "heldout_agent": 4,
+    "agenttrove64": 3,
+    "heldout_syslog": 2
+   }
+  },
+  "afm_webagent": {
+   "docs_scanned": 3,
+   "docs_with_any_hit": 2,
+   "docs_dropped": 2,
+   "matched_hashes": 31,
+   "rare_hashes": 31,
+   "dropped_by_target": {
+    "researcharena": 1,
+    "eval_files": 1,
+    "rate_pairlogs": 1,
+    "gb_enwik9": 1,
+    "heldout_agent": 1
+   }
+  },
+  "soc_agent": {
+   "docs_scanned": 74391,
+   "docs_with_any_hit": 0,
+   "docs_dropped": 0,
+   "matched_hashes": 0,
+   "rare_hashes": 0,
+   "dropped_by_target": {}
+  },
+  "omp_sessions": {
+   "docs_scanned": 1593,
+   "docs_with_any_hit": 367,
+   "docs_dropped": 92,
+   "matched_hashes": 325,
+   "rare_hashes": 299,
+   "dropped_by_target": {
+    "rate_pairlogs": 61,
+    "researcharena": 39,
+    "gb_enwik9": 30,
+    "eval_files": 29,
+    "heldout_agent": 7,
+    "agenttrove64": 4,
+    "heldout_syslog": 3
+   }
+  },
+  "moonshiner": {
+   "docs_scanned": 5794,
+   "docs_with_any_hit": 123,
+   "docs_dropped": 115,
+   "matched_hashes": 122,
+   "rare_hashes": 121,
+   "dropped_by_target": {
+    "rate_pairlogs": 115,
+    "researcharena": 18,
+    "eval_files": 16,
+    "gb_enwik9": 5,
+    "heldout_syslog": 2
+   }
+  },
+  "nemotron_agentic": {
+   "docs_scanned": 7,
+   "docs_with_any_hit": 5,
+   "docs_dropped": 5,
+   "matched_hashes": 9,
+   "rare_hashes": 9,
+   "dropped_by_target": {
+    "rate_pairlogs": 5,
+    "heldout_syslog": 5,
+    "heldout_agent": 1,
+    "agenttrove64": 1,
+    "researcharena": 1,
+    "eval_files": 1
+   }
+  }
+ }
+}

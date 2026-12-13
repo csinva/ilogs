@@ -55,7 +55,7 @@ def last(R, **kw):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gb-job"); ap.add_argument("--blind-job")
+    ap.add_argument("--gb-job"); ap.add_argument("--blind-job", nargs="*", help="the blind job and its overlap-sensitivity follow-up")
     a = ap.parse_args()
     R = [json.loads(l) for l in open(BENCH)]
     out = {}
@@ -75,10 +75,11 @@ def main():
         if t and r8:
             out["loghub_gb_v199_8k"] = calib(g, t, r8, r4)
     # blind transfer test
-    jb = a.blind_job or (last(R, set="fresh_codex") or {}).get("job")
+    jb = a.blind_job or [(last(R, set="fresh_codex") or {}).get("job"), (last(R, set="fresh_lowov") or {}).get("job")]
+    known = {f"{c}_{x}" for c in ("fresh", "rate", "t1", "fresh_clean") for x in AGENTS} | {"fresh_lowov"}
     rows = {}
     for r in R:
-        if r.get("job") == jb and r["set"].split("_")[0] in ("fresh", "rate", "t1") and r["set"].split("_", 1)[1] in AGENTS:
+        if r.get("job") in jb and r["set"] in known and "[01c]" in r["arm"]:
             rows[(r["set"], r["version"])] = r
     bl = {}
     for (s, v), r in rows.items():
@@ -87,7 +88,8 @@ def main():
                                        exact=r["roundtrip"] and (r.get("in_sha256") == r.get("restored_sha256")),
                                        J_per_GB=(1.2 * r["zip_s"] + r["unzip_s"]) / 60 / mb, inputs=r["inputs"])
     coh = {}
-    for c, sets in (("fresh", [f"fresh_{x}" for x in AGENTS]), ("familiar_rate", [f"rate_{x}" for x in AGENTS]), ("familiar_long", [f"t1_{x}" for x in AGENTS])):
+    for c, sets in (("fresh", [f"fresh_{x}" for x in AGENTS]), ("fresh_clean", ["fresh_claudecode", "fresh_clean_codex", "fresh_opencode"]),
+                    ("fresh_lowov", ["fresh_lowov"]), ("familiar_rate", [f"rate_{x}" for x in AGENTS]), ("familiar_long", [f"t1_{x}" for x in AGENTS])):
         for v in VERS:
             rs = [bl[s][v] for s in sets if s in bl and v in bl[s]]
             if len(rs) != len(sets):

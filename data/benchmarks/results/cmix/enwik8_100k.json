@@ -1,0 +1,123 @@
+{
+ "method": "cmix v21 (English dictionary)",
+ "code": "github.com/byronknoll/cmix@e290217",
+ "licence": "GPL-3.0",
+ "config": "cmix -c dictionary/english.dic (default mode: WRT dictionary preprocessing when the input is text), built with g++ 11 -Ofast -march=native -DP1_MODE=2 -DP3_BATCH -DP2_FASTMATH -DLSTM_QUANT=8 (the makefile's flags)",
+ "commit": "10785de",
+ "set": "enwik8",
+ "workers": 8,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 1 thread(s) per process, 8 cores in the job",
+ "host": "voyage-gpu-4.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679778"
+ ],
+ "timing": "wall clock of each zip / unzip process (process start and model / dictionary load included); load_s: the same on a one-line input",
+ "files": {
+  "enwik8_0.xml": {
+   "bytes": 99578,
+   "size": 19726,
+   "ratio": 5.0480584000811115,
+   "zip_s": 446.05507226401824,
+   "unzip_s": 436.7202149829827,
+   "roundtrip": true,
+   "sha": "5851c558aa1a1104",
+   "slurm_job": "2679778"
+  },
+  "enwik8_1.xml": {
+   "bytes": 99728,
+   "size": 21294,
+   "ratio": 4.683384991077299,
+   "zip_s": 464.05872755500604,
+   "unzip_s": 443.54698880799697,
+   "roundtrip": true,
+   "sha": "7c0add94c33e7bf4",
+   "slurm_job": "2679778"
+  },
+  "enwik8_2.xml": {
+   "bytes": 99989,
+   "size": 21455,
+   "ratio": 4.660405499883477,
+   "zip_s": 450.84865529299714,
+   "unzip_s": 446.856572115008,
+   "roundtrip": true,
+   "sha": "47e8d25d1070e112",
+   "slurm_job": "2679778"
+  },
+  "enwik8_3.xml": {
+   "bytes": 99965,
+   "size": 21246,
+   "ratio": 4.705120963946155,
+   "zip_s": 448.5505117519933,
+   "unzip_s": 441.5381382330088,
+   "roundtrip": true,
+   "sha": "724605be1642b174",
+   "slurm_job": "2679778"
+  },
+  "enwik8_4.xml": {
+   "bytes": 99998,
+   "size": 19991,
+   "ratio": 5.002150967935571,
+   "zip_s": 448.86056471499614,
+   "unzip_s": 447.1972872549959,
+   "roundtrip": true,
+   "sha": "e4dd7a02e86b6ae9",
+   "slurm_job": "2679778"
+  },
+  "enwik8_5.xml": {
+   "bytes": 99840,
+   "size": 18885,
+   "ratio": 5.286735504368546,
+   "zip_s": 464.5729589149996,
+   "unzip_s": 437.0338643179857,
+   "roundtrip": true,
+   "sha": "09231c6941645fe4",
+   "slurm_job": "2679778"
+  },
+  "enwik8_6.xml": {
+   "bytes": 99989,
+   "size": 19377,
+   "ratio": 5.160189915879651,
+   "zip_s": 464.0583994540211,
+   "unzip_s": 445.04744192099315,
+   "roundtrip": true,
+   "sha": "f665431906655621",
+   "slurm_job": "2679778"
+  },
+  "enwik8_7.xml": {
+   "bytes": 99279,
+   "size": 21527,
+   "ratio": 4.611836298601756,
+   "zip_s": 446.1763212789956,
+   "unzip_s": 433.42844945701654,
+   "roundtrip": true,
+   "sha": "d11dc645762bc458",
+   "slurm_job": "2679778"
+  }
+ },
+ "load_jobs": {
+  "2679778": {
+   "zip_s": 150.18658128901734,
+   "unzip_s": 152.25720735898358,
+   "bytes": 9,
+   "roundtrip": true
+  }
+ },
+ "load_zip_s": 150.18658128901734,
+ "load_unzip_s": 152.25720735898358,
+ "load_s": 150.18658128901734,
+ "n_files": 8,
+ "bytes": 798366,
+ "size": 163501,
+ "ratio_gm": 4.888721921399148,
+ "ratio_pooled": 4.882942611971792,
+ "zip_s_per_MB": 3045.8318126208887,
+ "unzip_s_per_MB": 2897.5573837289153,
+ "zip_s_per_GB": 380879.1631589001,
+ "unzip_s_per_GB": 362346.93017347343,
+ "zip_s_per_GB_1stream": 3045981.9992021774,
+ "unzip_s_per_GB_1stream": 2897709.6409362745,
+ "per_GB_formula": "load + (sum of times - inputs x load) / bytes x 1e9 / workers (8)",
+ "roundtrip": true,
+ "done": false,
+ "cpu_s": 7164.550168317015
+}

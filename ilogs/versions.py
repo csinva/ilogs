@@ -751,7 +751,9 @@ VERSIONS = {
     # version 6 records a tier's segment length): <= 1 MiB: 2K segments + full vocabulary (ratio +0.3%, the ratio-neutral pick);
     # <= 16 MiB: 4K segments (ratio -0.9%, the J pick; drop this tier for exact v19.9 ratio at 10 MB). Fresh-process A/B (job 2679126,
     # warm Triton cache, n=3/2, Fig. 2a weights): 1 MB end-to-end zip 9.6 -> 6.0 s, unzip 16.7 -> 8.8 s; 10 MB zip 14.9 -> 11.1 s,
-    # unzip 25.0 -> 17.7 s (data/benchmarks/small_tier_probe.py, small_tier_table.py). Inputs above 16 MiB code exactly as v19.9 (same bytes and
+    # unzip 25.0 -> 17.7 s (data/benchmarks/small_tier_probe.py, small_tier_table.py). Cold caches, exact 10^6 / 10^7-byte inputs
+    # (job 2679152, n=2, alternating arms): 1 MB J 85.7 -> 65.3 s; 10 MB J 98.4 -> 89.5 s, but the trims alone give 86.7 (the 4K
+    # tier's extra zip JIT, +3.2 s cold): recommended v19.10 keeps only the 1 MiB tier. Inputs above 16 MiB code exactly as v19.9 (same bytes and
     # code path), so the per-GB curve is v19.9's. Engine start-up trims on by default with it (same bytes): tokenizer + weights
     # sha in threads during the engine load (ILOGS_INIT_PAR), the transformers tokenizer rebuilt from its cached serialization
     # without importing transformers (ilogs/tok_light.py), captured row buckets reused in small archives (ILOGS_SMALL_REUSE).
@@ -764,6 +766,50 @@ VERSIONS = {
                                        marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
                                        copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
                                        size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40)), (16 << 20, dict(segment=4096))]),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.10 (2026-12-12) = v19.9 + exact start-up trims (threaded init, transformers-free tokenizer, small-archive graph reuse,
+    # fresh graph pool per decode; engine defaults, same bytes) + the <=1 MiB size tier only (2K segments + full vocabulary,
+    # archive version 6). 1 MB: ratio +0.3%, warm e2e J 28.2 -> 16.0 s, cold 85.7 -> 65.3 s; 10 MB: same bytes, J -6.6 s warm
+    # (trims). Above 1 MiB bytes equal v19.9 (64 MB shas d3208ab1 / 43c25ed1), so the per-GB curve is v19.9's.
+    "ilogs-gpu-v19.10": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
+                                       size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))] ),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v20.0 candidate (2026-12-12, ngram-mix agent) = v19.10 + the exact n-gram draft mixture (ilogs/ngram_mix.py, table 1 fit on
+    # training / held-out text only): archive version byte 7 wrapper; zip and the gated unzip mix each row's own-segment draft
+    # into the integer CDF. Being benchmarked per GB at 8K and 4K (bench_segment); not a shipped version until it wins on J.
+    "ilogs-gpu-v20.0-cand": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
+                                       size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))], nmix=1),
+                          minify=True, bench_tag="merged@eng", bench_segment=4096),
+    # v19.11 (2026-12-13, ngram-mix agent; first named v20.0, renamed: v20 is reserved for the pruned-model round) = v19.10 + the exact n-gram draft mixture (ilogs/ngram_mix.py; = v20.0-cand). Each segment
+    # keeps a deterministic draft table over its own coded events (orders 32..1, last occurrence, hash-verified), and zip and the
+    # gated unzip mix the draft into the integer CDF, Q' = A - (A L >> 16) + 2j + [j > d] (Bq L >> 16), L from table 1 (fit on
+    # held-out / training text only). Archive version byte 7 wraps the archive; without it the bytes equal v19.10 (64 MB shas
+    # d3208ab1 / 43c25ed1). Per GB, same jobs (2679299/2679300, Fig. 2a weights, raw Table 1 archive ratio): 4K ratio 11.770 -> 11.880
+    # (+0.9%), 8K 11.915 -> 12.156 (+2.0%); zip +0.0..0.5%, unzip +0.2..0.5% (steady step +0.2..0.5%, measured in jobs 2679253/54).
+    # Mac / CPU decode needs ngram_mix's drafts, buckets, table 1 and the mixed quantization (not ported yet).
+    "ilogs-gpu-v19.11": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/kvw16_B/merged",
+                          coder=dict(segment=8192, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
+                                     int_model="/data20/chandan.singh/models/ilogs-int-v3-kvw16_B/model.safetensors",
+                                     zip_rows=16384, portable=True, kv_gb=35.0, dedup=48, dedup_near=192, hoist=64, dedup_cols=True, frame2=True),
+                          archive=dict(pairs=dict(dict="model", n=4096, seg="events", rule="file"), m_far=48, m_near=128,
+                                       fields=("auto", "lnum2", "ncol", "dec10"), vmask=True,
+                                       marker=151669, vmask_min_tokens=1_750_000, vmask_max_frac=0.75, vpack=True,
+                                       copy_dp_on=False, fmt=1, compact_max_bytes=33_554_432,
+                                       size_tiers=[(1 << 20, dict(segment=2048, vfull_max_tokens=1 << 40))], nmix=1),
                           minify=True, bench_tag="merged@eng", bench_segment=4096),
     "ilogs-gpu-v19.9-long-window-model": dict(kind="engine", model="/data20/chandan.singh/runs/lp03_ft/v18wc_long/merged",
                           coder=dict(segment=16384, spec=7, gate_k=0.25, cpu_draft=8, spec_adapt=True, n3=0.0,
@@ -1136,6 +1182,25 @@ VERSIONS["ilogs-gpu-v19.7-base-model-no-engine"] = dict(
     VERSIONS["ilogs-gpu-v19.7-base-model"],
     coder=dict(VERSIONS["ilogs-gpu-v19.7-base-model"]["coder"], spec=0, cpu_draft=0, spec_adapt=False, dedup=0, dedup_near=0, hoist=0, dedup_cols=False),
     archive=dict(VERSIONS["ilogs-gpu-v19.7-base-model"]["archive"], fields=(), m_far=10**9, m_near=10**9))
+
+
+# v20 pruned-model candidates (2026-12-12): ilogs-gpu-v19.10 with the depth-cut kvw16_B heals of ilogs-finetune (commit d1b5ab7;
+# 15K steps on mix v5, LR 3e-5). P13 = 13 layers (stored layer 5 dropped; int 02fc3c6d), P12 = 12 layers (stored 4 and 5 dropped;
+# int 20b6dbb2). Same pair dictionary (p4096_a1bg, sha 93a4d9cb) and per-layer windows / head windows re-indexed in the int meta
+# and the merged config.json (the engine asserts they agree). Everything else, kv_gb included, equal to v19.10.
+for _n, _d in (("p13", "prn13"), ("p12", "prn12")):
+    VERSIONS[f"ilogs-gpu-v20-{_n}-cand"] = dict(
+        VERSIONS["ilogs-gpu-v19.10"], model=f"/data20/chandan.singh/runs/lp03_ft/{_d}_heal/merged",
+        coder=dict(VERSIONS["ilogs-gpu-v19.10"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors"))
+    # -nmix: the same on ilogs-gpu-v19.11's archive (+ the exact n-gram draft mixture, nmix table 1, fit with the v19 model)
+    VERSIONS[f"ilogs-gpu-v20-{_n}-nmix-cand"] = dict(VERSIONS[f"ilogs-gpu-v20-{_n}-cand"],
+                                                     archive=dict(VERSIONS["ilogs-gpu-v19.10"]["archive"], nmix=1))
+# Round 2 (2026-12-13): the same depth cuts re-healed at LR 1.2e-4 (ilogs-finetune; bits vs v19 +1.03% (P12) at 4K), on
+# ilogs-gpu-v19.11 (nmix=1) with kv_gb 42 (P13 knob sweep, jobs 2679304/05/17: more slots, same bytes, J -0.1 to -0.17).
+for _n, _d in (("p12lr4", "prn12_lr4"), ("p13lr4", "prn13_lr4")):
+    VERSIONS[f"ilogs-gpu-v20-{_n}-cand"] = dict(
+        VERSIONS["ilogs-gpu-v19.11"], model=f"/data20/chandan.singh/runs/lp03_ft/{_d}/merged",
+        coder=dict(VERSIONS["ilogs-gpu-v19.11"]["coder"], int_model=f"/data20/chandan.singh/models/ilogs-int-v3-{_d}/model.safetensors", kv_gb=42.0))
 
 
 def build(name, model_path=None):

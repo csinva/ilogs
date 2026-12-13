@@ -30,7 +30,7 @@ if [ "${CHECK:-1}" = 1 ]; then
 fi
 $PY data/agent_logs/build.py $SRC --procs 96
 echo "built $(TZ=America/New_York date)"
-$PY -m ilogs.finetune.prepare --sources $SRC --procs 96
+$PY -m ilogs.finetune.prepare --sources $SRC --procs 96 --keep-workers
 echo "tokenized $(TZ=America/New_York date)"
 $PY -m ilogs.finetune.mix --tokens 4e9 --version v3
 echo "done $(TZ=America/New_York date)"

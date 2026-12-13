@@ -1,0 +1,26 @@
+{
+ "loghub": {
+  "status": "done",
+  "ratio_pooled": 21.945823747762258,
+  "roundtrip": false,
+  "roundtrip_nows": false,
+  "files_ok": "14/14",
+  "roundtrip_note": "decoder output differs from the input: HPC.log 3841/4638 lines equal, Hadoop.log 2477/2502 lines equal, HealthApp.log 3607/4166 lines equal, Linux.log 2182/3465 lines equal, Mac.log 2260/2381 lines equal, Proxifier.log 2256/3270 lines equal, Thunderbird.log 2717/2909 lines equal, Zookeeper.log 2399/2998 lines equal"
+ },
+ "pairlogs": {
+  "status": "done",
+  "ratio_pooled": 2.9883010417622278,
+  "roundtrip": false,
+  "roundtrip_nows": false,
+  "files_ok": "6/6",
+  "roundtrip_note": "decoder output differs from the input: entire-5e823f0d2fde4dff.jsonl 217/330 lines equal, entire-962c011007c81d7c.jsonl 672/981 lines equal, entire-97a8457ea218b225.jsonl 796/937 lines equal, entire-9eb064acd0634165.jsonl 36/55 lines equal, entire-e389a4297c937e50.jsonl 551/644 lines equal, entire-f509303d3b318fe5.jsonl 607/820 lines equal"
+ },
+ "enwik8": {
+  "status": "done",
+  "ratio_pooled": 2.7031216937297735,
+  "roundtrip": false,
+  "roundtrip_nows": false,
+  "files_ok": "8/8",
+  "roundtrip_note": "decoder output differs from the input: enwik8_0.xml 7875/11622 lines equal, enwik8_1.xml 8076/11104 lines equal, enwik8_2.xml 7206/9740 lines equal, enwik8_3.xml 7297/10540 lines equal, enwik8_4.xml 9237/12305 lines equal, enwik8_5.xml 7687/10390 lines equal, enwik8_6.xml 8270/11418 lines equal, enwik8_7.xml 6844/9325 lines equal"
+ }
+}

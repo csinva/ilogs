@@ -1,0 +1,10 @@
+{
+ "yan": {
+  "runs": "MSMC + AC (n=1) on all files of enwik8, pairlogs, t1_loghub (exact)",
+  "not_run": {
+   "MSMC n>1 (AC or Rank-Tier)": "cannot run as released: needs domain prediction heads that are not published (the README says to train them; the paper reports 3.5-17 H100-h per domain on in-domain text). These rows also trade ratio for speed (Wiki bpb 0.88 -> 1.20-1.78 for n=2-6)",
+   "MSMC + RC (n=1)": "not run: same pipeline with a lossier coder (paper: bpb 1.31 vs 0.88 for AC on Wiki); its script name is not given in the README",
+   "SDMC (Qwen2.5-0.5B draft + Qwen2.5-7B target)": "not run: the paper reports 0.24-0.29 KB/s decode (about 1 h per MB), below the n=1 AC point in both speed and simplicity"
+  }
+ }
+}

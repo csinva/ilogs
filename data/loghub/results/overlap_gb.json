@@ -1,0 +1,270 @@
+{
+ "rule": "window hashes of 32 Qwen3 tokens sampled 1/16; rare = found in <= 20 scanned documents of a source; drop a system above 1% rare",
+ "scan_cap_tokens": 300000000,
+ "sources": {
+  "clp_elasticsearch": {
+   "train_docs": 126,
+   "train_tokens": 2817645440,
+   "scanned_docs": 14,
+   "scanned_tokens": 315886790
+  },
+  "clp_cockroachdb": {
+   "train_docs": 129,
+   "train_tokens": 3912233632,
+   "scanned_docs": 10,
+   "scanned_tokens": 303607470
+  },
+  "clp_spark_events": {
+   "train_docs": 6465,
+   "train_tokens": 661609251,
+   "scanned_docs": 2921,
+   "scanned_tokens": 300019818
+  },
+  "anomod": {
+   "train_docs": 24253,
+   "train_tokens": 1177620688,
+   "scanned_docs": 6079,
+   "scanned_tokens": 304109587
+  },
+  "rcaeval": {
+   "train_docs": 160367220,
+   "train_tokens": 24606141819,
+   "scanned_docs": 1952755,
+   "scanned_tokens": 300000000
+  },
+  "trainticket_anomalies": {
+   "train_docs": 526,
+   "train_tokens": 418824061,
+   "scanned_docs": 361,
+   "scanned_tokens": 300213323
+  },
+  "lo2v2_logs": {
+   "train_docs": 24301,
+   "train_tokens": 3703653436,
+   "scanned_docs": 1980,
+   "scanned_tokens": 300287957
+  },
+  "otel_demo": {
+   "train_docs": 872501,
+   "train_tokens": 505898157,
+   "scanned_docs": 517808,
+   "scanned_tokens": 300000413
+  },
+  "logchunks": {
+   "train_docs": 851,
+   "train_tokens": 68892333,
+   "scanned_docs": 851,
+   "scanned_tokens": 68892333
+  },
+  "edr_telemetry": {
+   "train_docs": 11,
+   "train_tokens": 28535047,
+   "scanned_docs": 11,
+   "scanned_tokens": 28535047
+  },
+  "webserver_logs_id": {
+   "train_docs": 17,
+   "train_tokens": 61189873,
+   "scanned_docs": 17,
+   "scanned_tokens": 61189873
+  },
+  "azure_sentinel_samples": {
+   "train_docs": 1983,
+   "train_tokens": 197628011,
+   "scanned_docs": 1983,
+   "scanned_tokens": 197628011
+  },
+  "freellms_honeypot": {
+   "train_docs": 837,
+   "train_tokens": 22864470859,
+   "scanned_docs": 12,
+   "scanned_tokens": 316738810
+  },
+  "clp_openstack": {
+   "train_docs": 700,
+   "train_tokens": 983336650,
+   "scanned_docs": 209,
+   "scanned_tokens": 301442297
+  },
+  "pkgforge_logs": {
+   "train_docs": 2855,
+   "train_tokens": 1007371812,
+   "scanned_docs": 898,
+   "scanned_tokens": 300047655
+  },
+  "witfoo_syslog": {
+   "train_docs": 151470,
+   "train_tokens": 127242778,
+   "scanned_docs": 151470,
+   "scanned_tokens": 127242778
+  },
+  "beats_fixtures": {
+   "train_docs": 147,
+   "train_tokens": 1441922,
+   "scanned_docs": 147,
+   "scanned_tokens": 1441922
+  }
+ },
+ "systems": {
+  "BGL": {
+   "fingerprints": 5748658,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "HDFS": {
+   "fingerprints": 5014358,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "HPC": {
+   "fingerprints": 649489,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "Hadoop": {
+   "fingerprints": 331604,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "HealthApp": {
+   "fingerprints": 367003,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "Mac": {
+   "fingerprints": 107781,
+   "any_share": 0.00014844917007635853,
+   "rare_share": 0.00014844917007635853,
+   "drop": false
+  },
+  "OpenSSH": {
+   "fingerprints": 1476856,
+   "any_share": 0.0016677319928280075,
+   "rare_share": 0.0016677319928280075,
+   "drop": false
+  },
+  "OpenStack": {
+   "fingerprints": 844263,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "Spark": {
+   "fingerprints": 3985897,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "Thunderbird": {
+   "fingerprints": 4038939,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  },
+  "Zookeeper": {
+   "fingerprints": 30530,
+   "any_share": 0.0,
+   "rare_share": 0.0,
+   "drop": false
+  }
+ },
+ "by_source": {
+  "anomod": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "rcaeval": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_elasticsearch": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_spark_events": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "clp_cockroachdb": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "otel_demo": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "lo2v2_logs": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "freellms_honeypot": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "witfoo_syslog": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "beats_fixtures": {
+   "docs_with_hit": 1,
+   "hashes": 16,
+   "rare_hashes": 16
+  },
+  "clp_openstack": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "pkgforge_logs": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "edr_telemetry": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "logchunks": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "trainticket_anomalies": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  },
+  "webserver_logs_id": {
+   "docs_with_hit": 2,
+   "hashes": 2463,
+   "rare_hashes": 2463
+  },
+  "azure_sentinel_samples": {
+   "docs_with_hit": 0,
+   "hashes": 0,
+   "rare_hashes": 0
+  }
+ },
+ "all": {
+  "fingerprints": 22595378,
+  "any_share": 0.00010971270319089151,
+  "rare_share": 0.00010971270319089151
+ },
+ "seconds": 258,
+ "sets": "gb/gb"
+}

@@ -15,6 +15,9 @@ documents of the source; more is shared boilerplate such as tool schemas or lice
 Output: results/agent_train_v5_xfilter.json (per source counts, drops by target; no text) and the excluded sha1s in
 /data20/chandan.singh/data/agent_logs/agent_train_v5_exclude.json, which prepare_zip --exclude reads.
 Run: .venv/bin/python data/agent_logs/agent_train_xfilter.py [--procs 64] [--sources a b]
+Mix v6 (--version v6, 2026-12-13): the sources heldout_eval.AGENT_TRAIN_V6, budget 300M minified training tokens per source
+(prepare_zip --train-set v6 --budget 300000000), the v5 targets plus "researcharena": every document of the tokenizer-only
+source researcharena (the blind test cohort), so no promoted document shares a rare window with it. Files *_v6_* instead of *_v5_*.
 """
 import argparse, collections, glob, json, sys, time
 from multiprocessing import Pool
@@ -90,7 +93,7 @@ def scan(args):
     src, sess, old = args
     global _U
     if _U is None:
-        _U = np.load(str(CACHE) + ".union.npy")
+        _U = np.load(str(CACHE) + ".union.npy", mmap_mode="r")  # shared pages across workers
     base = TOKONLY / src / Path(sess).stem
     t = np.memmap(str(base) + ".bin", dtype=np.uint32, mode="r")
     res = []
@@ -104,17 +107,49 @@ def scan(args):
     return src, res, len(old)
 
 
+def _shard_fps(base):
+    """Sampled window hashes of every document of one token shard (all splits)."""
+    d = np.load(base + ".docs.npy")
+    t = np.memmap(base + ".bin", dtype=np.uint32, mode="r")
+    fps = [E.fingerprints(np.asarray(t[r["offset"]:r["offset"] + r["ntok"]]))[1] for r in d if r["ntok"] > 0]
+    return np.unique(np.concatenate(fps)) if fps else np.zeros(0, np.uint64)
+
+
+def targets_v6(procs):
+    """The v5 targets plus researcharena (all its tokenizer-only documents), cached in CACHE6."""
+    if CACHE6.exists():
+        z = np.load(CACHE6)
+        return {str(n): z[f"t{i}"] for i, n in enumerate(z["names"])}
+    out = targets(procs)
+    bases = [f[: -len(".docs.npy")] for f in sorted(glob.glob(str(TOKONLY / "researcharena" / "part-*.docs.npy")))]
+    assert bases, "researcharena tokens missing"
+    with Pool(procs) as p:
+        out["researcharena"] = np.unique(np.concatenate(p.map(_shard_fps, bases, chunksize=1)))
+    names = sorted(out)
+    np.savez(CACHE6, names=np.array(names), **{f"t{i}": out[n] for i, n in enumerate(names)})
+    return out
+
+
+CACHE6, EXCL6, OUT6 = ROOT / "agent_train_v6_eval_fp.npz", ROOT / "agent_train_v6_exclude.json", HERE / "results" / "agent_train_v6_xfilter.json"
+
+
 def main():
+    global CACHE, EXCL, OUT, BUDGET
     ap = argparse.ArgumentParser()
     ap.add_argument("--procs", type=int, default=64)
     ap.add_argument("--sources", nargs="*", default=None)
+    ap.add_argument("--version", default="v5", choices=["v5", "v6"])
     a = ap.parse_args()
     t0 = time.time()
-    tg = targets(a.procs)
+    if a.version == "v6":
+        tg = targets_v6(a.procs)
+        CACHE, EXCL, OUT, BUDGET = CACHE6, EXCL6, OUT6, 300_000_000
+    else:
+        tg = targets(a.procs)
     union = np.unique(np.concatenate(list(tg.values())))
     np.save(str(CACHE) + ".union.npy", union)
     print(f"targets: {', '.join(f'{k} {len(v):,}' for k, v in tg.items())}; union {len(union):,} hashes ({time.time() - t0:.0f} s)", flush=True)
-    sources = a.sources or H.AGENT_TRAIN_V5
+    sources = a.sources or (H.AGENT_TRAIN_V6 if a.version == "v6" else H.AGENT_TRAIN_V5)
     jobs = [(s, sess, old) for s in sources for sess, _, old in PZ.choose(s, BUDGET, VAL_BUDGET, min_root=TOKONLY)]
     hits = collections.defaultdict(list); scanned = collections.Counter()
     with Pool(a.procs) as p:

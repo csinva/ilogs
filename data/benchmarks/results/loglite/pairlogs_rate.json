@@ -1,0 +1,102 @@
+{
+ "method": "LogLite-BL (VLDB '25): LogLite-B + LZMA 6",
+ "code": "github.com/benzhaotang/LogLite@68f851e",
+ "licence": "none stated in the repository",
+ "commit": "ad8aa5a",
+ "set": "pairlogs",
+ "workers": 1,
+ "hardware": "Intel(R) Xeon(R) Platinum 8468V, 8 cores allotted, one input at a time",
+ "host": "voyage-gpu-7.eu-iceland1-a.compute.internal",
+ "slurm_job": [
+  "2679610"
+ ],
+ "timing": "wall clock of the tool's zip / unzip commands per input (process start included)",
+ "files": {
+  "entire-5e823f0d2fde4dff.jsonl": {
+   "zip_s": 0.14370475197210908,
+   "unzip_s": 0.04648312198696658,
+   "size": 114110,
+   "size_archive": 114110,
+   "build": "large-dataset constants (default build crashed)",
+   "default_error": "home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp98cyb5zp/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp98cyb5zp/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp98cyb5zp/back.log\n",
+   "bytes": 495357,
+   "ratio": 4.3410481114713875,
+   "ratio_archive": 4.3410481114713875,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "entire-962c011007c81d7c.jsonl": {
+   "zip_s": 0.12569328595418483,
+   "unzip_s": 0.034838491992559284,
+   "size": 83048,
+   "size_archive": 83048,
+   "build": "large-dataset constants (default build crashed)",
+   "default_error": "home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpiqv6nl7b/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpiqv6nl7b/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpiqv6nl7b/back.log\n",
+   "bytes": 497499,
+   "ratio": 5.990499470185917,
+   "ratio_archive": 5.990499470185917,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "entire-97a8457ea218b225.jsonl": {
+   "zip_s": 0.126494508003816,
+   "unzip_s": 0.04235840297769755,
+   "size": 81394,
+   "size_archive": 81394,
+   "build": "large-dataset constants (default build crashed)",
+   "default_error": "home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp9oppt6ot/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp9oppt6ot/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp9oppt6ot/back.log\n",
+   "bytes": 496473,
+   "ratio": 6.09962650809642,
+   "ratio_archive": 6.09962650809642,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "entire-9eb064acd0634165.jsonl": {
+   "zip_s": 0.1327000799938105,
+   "unzip_s": 0.036270032986067235,
+   "size": 96376,
+   "size_archive": 96376,
+   "build": "large-dataset constants (default build crashed)",
+   "default_error": "home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp4pp4im0z/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp4pp4im0z/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp4pp4im0z/back.log\n",
+   "bytes": 456068,
+   "ratio": 4.732173985224537,
+   "ratio_archive": 4.732173985224537,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "entire-e389a4297c937e50.jsonl": {
+   "zip_s": 0.1270907709840685,
+   "unzip_s": 0.03421633201651275,
+   "size": 81996,
+   "size_archive": 81996,
+   "build": "large-dataset constants (default build crashed)",
+   "default_error": "home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpqouf2ho8/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpqouf2ho8/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpqouf2ho8/back.log\n",
+   "bytes": 496305,
+   "ratio": 6.0527952583052835,
+   "ratio_archive": 6.0527952583052835,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  },
+  "entire-f509303d3b318fe5.jsonl": {
+   "zip_s": 0.13446715095778927,
+   "unzip_s": 0.03685206297086552,
+   "size": 95322,
+   "size_archive": 95322,
+   "build": "large-dataset constants (default build crashed)",
+   "default_error": "home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpmavd9bh9/back.log'] failed (-11):  -----using stream decompress-----\ncompressed file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpmavd9bh9/a.lite\ndecompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpmavd9bh9/back.log\n",
+   "bytes": 497922,
+   "ratio": 5.223579026877321,
+   "ratio_archive": 5.223579026877321,
+   "roundtrip": true,
+   "roundtrip_nows": true,
+   "slurm_job": "2679610"
+  }
+ },
+ "cpu_s": 1.0211689927964471,
+ "done": true
+}

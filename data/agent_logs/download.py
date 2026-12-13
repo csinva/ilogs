@@ -113,6 +113,12 @@ SOURCES = {
     "stackv2_py": dict(repo="common-pile/stackv2", dir="stackv2_cp",
                        allow=[f"documents/{i:05d}_stackv2.jsonl.gz" for i in G2.PY_SHARDS + G2.HELDOUT_SHARDS]),
     "multiling_fw2": dict(fetch=lambda n, s: fetch_fw2(n, s)),
+    # mix v6 (2026-12-13): code_python2's 14 new whole shards (general2.PY2_NEW) and multiling_fw2b (another seed, no row group of
+    # multiling_fw2)
+    "stackv2_py2": dict(repo="common-pile/stackv2", dir="stackv2_cp", allow=[f"documents/{i:05d}_stackv2.jsonl.gz" for i in G2.PY2_NEW]),
+    "secrepo_logs": dict(fetch=lambda n, s: fetch_secrepo(n, s)),
+    "splunk_attack_data": dict(fetch=lambda n, s: fetch_splunk(n, s)),
+    "multiling_fw2b": dict(fetch=lambda n, s: fetch_fw2(n, s), seed=G2.FW2B_SEED, exclude="multiling_fw2"),
     "agentlogs_rest": dict(repo="risenlab/agentlogs", revision="1.0-20261008",                    # CC-BY-4.0, shards 160-504 (44 GB)
                            allow=["agent_session_logs/part_001[6-9][0-9]_*", "agent_session_logs/part_00[2-4][0-9][0-9]_*",
                                   "agent_session_logs/part_005[0-9][0-9]_*", "README.md", "DATA_LICENSE"]),
@@ -190,7 +196,11 @@ def fetch_fw2(name, spec):
         out.mkdir(parents=True, exist_ok=True)
         files = sorted(f.path for f in api.list_repo_tree("HuggingFaceFW/fineweb-2", path_in_repo=f"data/{lang}/train", repo_type="dataset")
                        if f.path.endswith(".parquet"))
-        rng, seen, got, picks = np.random.default_rng(G2.FW2_SEED + li), set(), 0, []
+        rng, seen, got, picks = np.random.default_rng(spec.get("seed", G2.FW2_SEED) + li), set(), 0, []
+        if spec.get("exclude"):  # row groups another source already holds (multiling_fw2b: those of multiling_fw2)
+            for p in (RAW / spec["exclude"] / lang).glob("*_rg*.parquet"):
+                stem, k = p.stem.rsplit("_rg", 1)
+                seen |= {(f, int(k)) for f in files if Path(f).stem == stem}
         handles = {}
         while got < G2.FW2_BYTES:
             f = files[rng.integers(len(files))]
@@ -223,6 +233,84 @@ def fetch_git(name, spec):
         subprocess.run(cmd, check=True)
         if spec.get("paths"):
             subprocess.run(["git", "-C", str(out), "sparse-checkout", "set"] + spec["paths"], check=True)
+    return out
+
+
+# ---------------------------------------------------------------- mix v6 syslog (2026-12-13): secrepo.com's own samples
+SECREPO = "https://www.secrepo.com/"
+SECREPO_FILES = ["maccdc2012/" + f for f in ("conn.log.gz", "dhcp.log.gz", "dns.log.gz", "files.log.gz", "ftp.log.gz", "http.log.gz",
+                                              "notice.log.gz", "signatures.log.gz", "smtp.log.gz", "ssl.log.gz", "tunnel.log.gz",
+                                              "weird.log.gz", "maccdc2012_fast_alert.7z", "maccdc2012_full_alert.7z")] + \
+    ["tg/tg_snort_fast.7z", "tg/tg_snort_full.7z", "squid/access.log.gz", "scada/scada_logs.zip"]
+# not taken: auth.log (SSH brute force, close to the held-out SSH-honeypot type), honeypot/ (honeypot data), maccdc2012/ssh.log.gz
+# (SSH sessions), tg/a-c.zip (undocumented), pe_static / domain / DGA files (not logs), and every third-party link on the page
+
+
+def fetch_secrepo(name, spec):
+    """secrepo.com's self-hosted samples (site licence CC-BY-4.0, page footer): SECREPO_FILES plus every self.logs/ web access log
+    (the site's own Apache logs, crawled from the directory listings). One file each into raw/<name>/<path>; provenance in
+    raw/<name>/_download_log.json (URL, bytes, sha1)."""
+    import hashlib, urllib.request
+    out = RAW / name
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        return urllib.request.urlopen(req, timeout=120).read()
+    files, todo = list(SECREPO_FILES), ["self.logs/"]
+    while todo:  # self.logs/ and its year subdirectories
+        d = todo.pop()
+        for h in re.findall(r'href="([^"?/][^"]*)"', get(SECREPO + d).decode("utf-8", "replace")):
+            if h.startswith("http") or h.startswith("/"):
+                continue
+            (todo if h.endswith("/") else files).append(d + h)
+    log = []
+    for f in files:
+        dst = out / f
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            b = get(SECREPO + f)
+            Path(str(dst) + ".part").write_bytes(b); os.replace(str(dst) + ".part", dst)
+        b = dst.read_bytes()
+        log.append(dict(url=SECREPO + f, bytes=len(b), sha1=hashlib.sha1(b).hexdigest()))
+    (out / "_download_log.json").write_text(json.dumps(dict(licence="CC-BY-4.0 (secrepo.com footer)", files=log), indent=1))
+    print(f"{name}: {len(log)} files, {sum(x['bytes'] for x in log) / 1e9:.2f} GB", flush=True)
+    return out
+
+
+# splunk/attack_data (Apache-2.0, GitHub LICENSE / README), mix v6 syslog: a subset of the Git LFS files fetched from GitHub's media
+# host (git-lfs is not installed): network, cloud, SaaS, EDR and server logs. Not taken: Windows event / Sysmon / PowerShell logs
+# (held-out otrf_security's type), Linux auditd and Sysmon for Linux, honeypots/, archives, and tool dumps of attack frameworks.
+SPLUNK_REPO, SPLUNK_REF = "splunk/attack_data", "master"
+SPLUNK_TAKE = re.compile(r"(cisco_|cloudtrail|aws_|amazon_security_lake|asl_ocsf|azure-audit|azure-activity|azuread|github\.json|gws_|"
+                         r"o365|okta|crowdstrike|carbon_black|osquery|zeek|suricata|splunkd|kern\.log|syslog\.log|server\.log|"
+                         r"teamcity|stream_http|http\.log|nginx|apache|gcp_|kube|k8s|duo_|m365|bedrock|ollama|mcp)", re.I)
+SPLUNK_SKIP = re.compile(r"(^|/)honeypots/|windows|sysmon|powershell|snapattack|(^|/)audit\.log$|mimikatz|powersploit|dsinternals|"
+                         r"\.(tar\.gz|zip|gz|7z|yml|md|evtx|pcap)$", re.I)
+SPLUNK_CAP = 5 << 30  # bytes in all; files in sorted path order until the cap (a file over 512 MB is skipped)
+
+
+def fetch_splunk(name, spec):
+    import hashlib, urllib.request
+    out = RAW / name
+    def req(url, method="GET"):
+        return urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "Mozilla/5.0"}), timeout=300)
+    tree = json.loads(req(f"https://api.github.com/repos/{SPLUNK_REPO}/git/trees/{SPLUNK_REF}?recursive=1").read())
+    assert not tree.get("truncated"), "tree listing truncated"
+    paths = sorted(t["path"] for t in tree["tree"] if t["type"] == "blob" and t["path"].startswith("datasets/")
+                   and SPLUNK_TAKE.search(Path(t["path"]).name) and not SPLUNK_SKIP.search(t["path"]))
+    got, log = 0, []
+    for p in paths:
+        url = f"https://media.githubusercontent.com/media/{SPLUNK_REPO}/{SPLUNK_REF}/{p}"
+        dst = out / p
+        if not dst.exists():
+            n = int(req(url, "HEAD").headers.get("Content-Length") or 0)
+            if n > 512 << 20 or got + n > SPLUNK_CAP:
+                log.append(dict(path=p, skipped=n)); continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            Path(str(dst) + ".part").write_bytes(req(url).read()); os.replace(str(dst) + ".part", dst)
+        b = dst.read_bytes(); got += len(b)
+        log.append(dict(url=url, bytes=len(b), sha1=hashlib.sha1(b).hexdigest()))
+    (out / "_download_log.json").write_text(json.dumps(dict(licence="Apache-2.0 (GitHub LICENSE)", ref=SPLUNK_REF, files=log), indent=1))
+    print(f"{name}: {sum('url' in x for x in log)} files, {got / 1e9:.2f} GB ({sum('skipped' in x for x in log)} skipped at the cap)", flush=True)
     return out
 
 

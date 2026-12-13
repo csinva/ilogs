@@ -1,0 +1,20 @@
+{
+ "method": "tufazip v2 (official nn.py @51e3f68, MPS device patch: xplat/scripts/tufazip_mps.patch.py)",
+ "device": "mps (Apple M5 Max)",
+ "torch": "2.15.0",
+ "status": "stopped: MPS lacks an op",
+ "parts_tried": [
+  "enwik8",
+  "pairlogs"
+ ],
+ "slice": "first input, first 20,000 bytes",
+ "error": "RuntimeError: embedding_dense_backward_mps does not have a deterministic implementation, but you set 'torch.use_deterministic_algorithms(True)'",
+ "where": "nn.py main(), first online Adam step while coding (loss.backward through the token embedding); nn.py sets torch.use_deterministic_algorithms(True) (line 911) because the decoder must replay the same weight updates",
+ "why_stop": "tufazip's decoder needs bit-identical online training on zip and unzip; the only workarounds (warn_only=True, or running the embedding backward on the CPU) change the algorithm or its determinism contract, outside the device-only patch scope",
+ "logs": [
+  "enwik8_slice20k.log",
+  "pairlogs_slice20k.log"
+ ],
+ "per_GB": null,
+ "roundtrip": null
+}

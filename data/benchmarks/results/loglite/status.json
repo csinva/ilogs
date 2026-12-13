@@ -1,0 +1,56 @@
+{
+ "loghub": {
+  "status": "done",
+  "ratio_pooled": 17.40750790638836,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "14/14"
+ },
+ "pairlogs": {
+  "status": "done",
+  "ratio_pooled": 6.060544011582156,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "6/6",
+  "note": "default build crashes on every session (JSON lines of 25 to 70 KB); run with the 'large dataset' constants of constants.h"
+ },
+ "enwik8": {
+  "status": "done",
+  "ratio_pooled": 2.921720859421326,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "8/8"
+ },
+ "loghub_b": {
+  "status": "done",
+  "ratio_pooled": 5.841371215594383,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "14/14"
+ },
+ "pairlogs_b": {
+  "status": "partial",
+  "ratio_pooled": 1.0512432503232239,
+  "roundtrip": true,
+  "roundtrip_nows": true,
+  "files_ok": "5/6",
+  "errors": {
+   "entire-9eb064acd0634165.jsonl": "aude/jobs/2bfe386c/tmp/tmpwbvtade6/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpwbvtade6/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpwbvtade6/a.lite\n"
+  },
+  "note": "default build crashes on every session; 'large dataset' build runs 5 of 6 (entire-9eb064acd0634165, lines up to 70 KB, crashes in both builds)"
+ },
+ "enwik8_b": {
+  "status": "cannot run",
+  "reason": "LogLite-b crashes on every enwik8 input (heap corruption / segfault) in both the default and the 'large dataset' build",
+  "errors": {
+   "enwik8_0.xml": "aude/jobs/2bfe386c/tmp/tmp6d36sm2b/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp6d36sm2b/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp6d36sm2b/a.lite\n",
+   "enwik8_1.xml": "laude/jobs/2bfe386c/tmp/tmpbozqhb13/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpbozqhb13/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpbozqhb13/a.lite\n",
+   "enwik8_2.xml": "laude/jobs/2bfe386c/tmp/tmpxgpzao7n/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpxgpzao7n/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpxgpzao7n/a.lite\n",
+   "enwik8_3.xml": "aude/jobs/2bfe386c/tmp/tmpc4lgarnp/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpc4lgarnp/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpc4lgarnp/a.lite\n",
+   "enwik8_4.xml": "laude/jobs/2bfe386c/tmp/tmphcpy0_6u/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmphcpy0_6u/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmphcpy0_6u/a.lite\n",
+   "enwik8_5.xml": "aude/jobs/2bfe386c/tmp/tmpakkm8m1o/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpakkm8m1o/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpakkm8m1o/a.lite\n",
+   "enwik8_6.xml": "laude/jobs/2bfe386c/tmp/tmp1_t1w76f/a.lite'] failed (-6): double free or corruption (!prev)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp1_t1w76f/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmp1_t1w76f/a.lite\n",
+   "enwik8_7.xml": "aude/jobs/2bfe386c/tmp/tmpniz4y0zf/a.lite'] failed (-6): free(): invalid next size (normal)\n -----using stream compress-----\nraw file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniz4y0zf/input.log\ncompressed output file path:/home/chandan.singh/.claude/jobs/2bfe386c/tmp/tmpniz4y0zf/a.lite\n"
+  }
+ }
+}

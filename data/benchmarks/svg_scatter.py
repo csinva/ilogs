@@ -254,16 +254,19 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
     for i in sorted(text, key=lambda i: -pts[i]["y"]):
         rows = text[i].split("\n")  # a label may break into lines at "\n"
         w, h = 6.1 * max(len(r) for r in rows) + 6, 13 * (len(rows) - 1)
-        for j in (galts.get(i, []) if grouped else []):  # gany: move the label to the first point of its line with a free spot next to it
-            x, y = xy[j]
-            near = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16)]
-            if any(lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2 and free(j, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))
-                   for lx, ly in near):
-                if j != i:
-                    text[j] = text.pop(i)
-                    pts[j] = dict(pts[j], label=pts[i]["label"])
-                    i = j
-                break
+        def nears(x, y):
+            asked = {"below": [(x - w / 2, y + 19)], "above": [(x - w / 2, y - 11 - h)], "right": [(x + 9, y + 4)]}.get(pts[i].get("lpos"), [])
+            return asked, asked + [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16)]
+        def fits(j, spots):
+            return any(lx >= L + 2 and lx + w <= W - 2 and ly - 10 >= Tp and ly + h <= H - B - 2 and free(j, (lx - 1, ly - 11, lx + w + 1, ly + 3 + h))
+                       for lx, ly in spots)
+        js = galts.get(i, []) if grouped else []  # gany: move the label to a point of its line with a free spot next to it,
+        pick = next((j for j in js if fits(j, nears(*xy[j])[0])), None)  # first where the asked side (lpos) is free,
+        pick = pick if pick is not None else next((j for j in js if fits(j, nears(*xy[j])[1])), None)  # else any side
+        if pick is not None and pick != i:
+            text[pick] = text.pop(i)
+            pts[pick] = dict(pts[pick], label=pts[i]["label"])
+            i = pick
         x, y = xy[i]
         cands = [(x + 9, y + 4), (x - 9 - w, y + 4), (x + 9, y - 9), (x - 9 - w, y - 9), (x + 9, y + 16), (x - 9 - w, y + 16),
                  (x - 0.15 * w, y - 11), (x - w / 2, y - 11), (x - w / 2, y + 19)]  # above and mostly right of the dot, then centred
@@ -271,6 +274,8 @@ def scatter(pts, title, xlabel, ylabel, xtick, ystep, W=470, H=380, xfmt=None, l
             cands.insert(0, (x - w / 2, y - 11))
         if pts[i].get("lpos") == "below":  # lpos="below": try centred below the dot first
             cands.insert(0, (x - w / 2, y + 19))
+        if pts[i].get("lpos") == "left":  # lpos="left": try left of the dot first (level, then lower, then higher)
+            cands[:0] = [(x - 9 - w, y + 4), (x - 9 - w, y + 16), (x - 9 - w, y - 9)]
         if pts[i].get("lpos") == "right":  # lpos="right": try right of the dot first (level, then lower, then higher)
             cands[:0] = [(x + 9, y + 4), (x + 9, y + 16), (x + 9, y - 9)]
         if pts[i].get("lnear"):  # lnear=(key, text): first try right of the point with that key whose tip contains text (e.g. a neighbour's old label spot)

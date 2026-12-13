@@ -1,0 +1,53 @@
+{
+ "model": "/data20/chandan.singh/runs/lp03_ft/hp_kd2/merged",
+ "name": "hp_kd2",
+ "set": "agent",
+ "cut": "ev",
+ "seg": 4096,
+ "packed": true,
+ "qat": "k=c8,q=r8,v=s8,x=int8,w=int8,h=int8,e=m63,a=s8,n=s8,d=b128",
+ "master": null,
+ "windows": [
+  53,
+  117,
+  53,
+  512,
+  53,
+  53,
+  53,
+  53,
+  1024,
+  53,
+  117,
+  53
+ ],
+ "segments": 268,
+ "bytes": 6582136,
+ "orig_tokens": 1369339,
+ "events": 1094274,
+ "bits": 3303313.5,
+ "bpb": 0.50186,
+ "by_position": {
+  "0-64": {
+   "events": 17126,
+   "bits_per_event": 5.6649
+  },
+  "64-256": {
+   "events": 51376,
+   "bits_per_event": 3.60385
+  },
+  "256-1024": {
+   "events": 205500,
+   "bits_per_event": 3.08038
+  },
+  "1024-2048": {
+   "events": 274009,
+   "bits_per_event": 2.88867
+  },
+  "2048-4096": {
+   "events": 546263,
+   "bits_per_event": 2.92278
+  }
+ },
+ "seconds": 40
+}

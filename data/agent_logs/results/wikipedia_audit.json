@@ -2,19 +2,19 @@
  "pages": 9511733,
  "flagged_pages": 106893,
  "counts": {
-  "host": 92427,
-  "wiki_link": 14938
+  "wiki_link": 14938,
+  "host": 92427
  },
  "status_by_kind": {
-  "host": {
-   "train": 91970,
-   "validation": 428,
-   "dropped_eval_overlap": 29
-  },
   "wiki_link": {
    "train": 14839,
    "validation": 91,
    "dropped_eval_overlap": 8
+  },
+  "host": {
+   "train": 91970,
+   "validation": 428,
+   "dropped_eval_overlap": 29
   }
  },
  "wiki_hosts_top": [
@@ -47,11 +47,11 @@
    1187
   ],
   [
-   "uncyclopedia.wikia.com",
+   "wikitravel.org",
    1017
   ],
   [
-   "wikitravel.org",
+   "uncyclopedia.wikia.com",
    1017
   ],
   [
@@ -111,11 +111,11 @@
    477
   ],
   [
-   "www.safeopedia.com",
+   "www.encyclopediaofukraine.com",
    469
   ],
   [
-   "www.encyclopediaofukraine.com",
+   "www.safeopedia.com",
    469
   ],
   [
@@ -203,11 +203,11 @@
    259
   ],
   [
-   "nativeamericanencyclopedia.com",
+   "creationwiki.org",
    253
   ],
   [
-   "creationwiki.org",
+   "nativeamericanencyclopedia.com",
    253
   ],
   [
@@ -223,11 +223,11 @@
    232
   ],
   [
-   "www.thecanadianencyclopedia.com",
+   "www.fortwiki.com",
    230
   ],
   [
-   "www.fortwiki.com",
+   "www.thecanadianencyclopedia.com",
    230
   ],
   [
@@ -303,11 +303,11 @@
    166
   ],
   [
-   "ballotpedia.org",
+   "www.trenchlesspedia.com",
    165
   ],
   [
-   "www.trenchlesspedia.com",
+   "ballotpedia.org",
    165
   ],
   [
@@ -355,7 +355,7 @@
    145
   ],
   [
-   "lotr.wikia.com",
+   "encyclopediavirginia.org",
    139
   ],
   [
@@ -363,7 +363,7 @@
    139
   ],
   [
-   "encyclopediavirginia.org",
+   "lotr.wikia.com",
    139
   ],
   [
@@ -371,15 +371,15 @@
    137
   ],
   [
+   "images.techopedia.com",
+   136
+  ],
+  [
    "russiapedia.rt.com",
    136
   ],
   [
    "oregonencyclopedia.org",
-   136
-  ],
-  [
-   "images.techopedia.com",
    136
   ],
   [
@@ -395,11 +395,11 @@
    133
   ],
   [
-   "wiki.p2pfoundation.net",
+   "vaxopedia.org",
    132
   ],
   [
-   "vaxopedia.org",
+   "wiki.p2pfoundation.net",
    132
   ],
   [
@@ -451,16 +451,12 @@
    118
   ],
   [
-   "future.wikia.com",
-   116
-  ],
-  [
    "wiki.haskell.org",
    116
   ],
   [
-   "www.scholarpedia.org",
-   114
+   "future.wikia.com",
+   116
   ],
   [
    "muppet.wikia.com",
@@ -471,15 +467,19 @@
    114
   ],
   [
+   "www.scholarpedia.org",
+   114
+  ],
+  [
    "wiki.fool.com",
    113
   ],
   [
-   "www.wikinvest.com",
+   "wikiedu.org",
    111
   ],
   [
-   "wikiedu.org",
+   "www.wikinvest.com",
    111
   ],
   [
@@ -507,16 +507,20 @@
    100
   ],
   [
-   "wiki.alquds.edu",
+   "www.oregonencyclopedia.org",
    100
   ],
   [
-   "www.oregonencyclopedia.org",
+   "wiki.alquds.edu",
    100
   ],
   [
    "wiki.archlinux.org",
    99
+  ],
+  [
+   "en.memory-alpha.wikia.com",
+   98
   ],
   [
    "nutrawiki.org",
@@ -531,15 +535,11 @@
    98
   ],
   [
-   "en.memory-alpha.wikia.com",
-   98
-  ],
-  [
-   "wikidiff.com",
+   "wiki.pestinfo.org",
    97
   ],
   [
-   "wiki.pestinfo.org",
+   "wikidiff.com",
    97
   ],
   [
@@ -567,11 +567,7 @@
    94
   ],
   [
-   "wiki.eclipse.org",
-   91
-  ],
-  [
-   "fertilitypedia.org",
+   "www.mnopedia.org",
    91
   ],
   [
@@ -579,19 +575,23 @@
    91
   ],
   [
+   "fertilitypedia.org",
+   91
+  ],
+  [
+   "wiki.eclipse.org",
+   91
+  ],
+  [
    "en.wikifur.com",
    91
   ],
   [
-   "www.mnopedia.org",
-   91
-  ],
-  [
-   "www.wikitree.com",
+   "pallipedia.org",
    89
   ],
   [
-   "pallipedia.org",
+   "www.wikitree.com",
    89
   ],
   [
@@ -599,15 +599,7 @@
    88
   ],
   [
-   "www.forensicswiki.org",
-   87
-  ],
-  [
    "www.theopedia.com",
-   87
-  ],
-  [
-   "www.wvencyclopedia.org",
    87
   ],
   [
@@ -615,19 +607,27 @@
    87
   ],
   [
-   "www.thermopedia.com",
-   86
+   "www.forensicswiki.org",
+   87
+  ],
+  [
+   "www.wvencyclopedia.org",
+   87
   ],
   [
    "aliens.wikia.com",
    86
   ],
   [
-   "www.wikidifference.com",
-   85
+   "www.thermopedia.com",
+   86
   ],
   [
    "wiki.engageeducation.org.au",
+   85
+  ],
+  [
+   "www.wikidifference.com",
    85
   ],
   [
@@ -651,16 +651,12 @@
    83
   ],
   [
-   "parasitipedia.net",
-   82
-  ],
-  [
    "www.tanks-encyclopedia.com",
    82
   ],
   [
-   "wiki.opensourceecology.org",
-   81
+   "parasitipedia.net",
+   82
   ],
   [
    "www.pediagenosis.com",
@@ -671,7 +667,11 @@
    81
   ],
   [
-   "tanks-encyclopedia.com",
+   "wiki.opensourceecology.org",
+   81
+  ],
+  [
+   "eyewiki.aao.org",
    80
   ],
   [
@@ -679,11 +679,11 @@
    80
   ],
   [
-   "englopedia.com",
+   "tanks-encyclopedia.com",
    80
   ],
   [
-   "eyewiki.aao.org",
+   "englopedia.com",
    80
   ],
   [
@@ -707,6 +707,10 @@
    76
   ],
   [
+   "thecanadianencyclopedia.com",
+   75
+  ],
+  [
    "www.wikitechy.com",
    75
   ],
@@ -723,15 +727,11 @@
    75
   ],
   [
-   "thecanadianencyclopedia.com",
-   75
-  ],
-  [
-   "en.metapedia.org",
+   "www.kdevelopedia.org",
    74
   ],
   [
-   "www.kdevelopedia.org",
+   "en.metapedia.org",
    74
   ],
   [
@@ -743,11 +743,11 @@
    73
   ],
   [
-   "en.wikivet.net",
+   "familypedia.fandom.com",
    72
   ],
   [
-   "familypedia.fandom.com",
+   "en.wikivet.net",
    72
   ],
   [
@@ -763,6 +763,10 @@
    70
   ],
   [
+   "halo.wikia.com",
+   70
+  ],
+  [
    "chemwiki.ucdavis.edu",
    70
   ],
@@ -771,8 +775,12 @@
    70
   ],
   [
-   "halo.wikia.com",
-   70
+   "mississippiencyclopedia.org",
+   69
+  ],
+  [
+   "www.coastalwiki.org",
+   69
   ],
   [
    "www.theaquariumwiki.com",
@@ -783,32 +791,20 @@
    69
   ],
   [
-   "www.coastalwiki.org",
-   69
-  ],
-  [
-   "mississippiencyclopedia.org",
-   69
-  ],
-  [
    "www.cookipedia.co.uk",
    68
-  ],
-  [
-   "www.pediastaff.com",
-   67
   ],
   [
    "issuepedia.org",
    67
   ],
   [
-   "www.copperwiki.org",
-   65
+   "www.pediastaff.com",
+   67
   ],
   [
-   "wikishire.co.uk",
-   64
+   "www.copperwiki.org",
+   65
   ],
   [
    "vim.wikia.com",
@@ -819,24 +815,24 @@
    64
   ],
   [
-   "naturalpedia.com",
-   63
+   "wikishire.co.uk",
+   64
   ],
   [
    "psychonautwiki.org",
    63
   ],
   [
-   "www.mormonwiki.com",
-   62
+   "naturalpedia.com",
+   63
   ],
   [
    "www.idesign.wiki",
    62
   ],
   [
-   "sf-encyclopedia.com",
-   61
+   "www.mormonwiki.com",
+   62
   ],
   [
    "hindupedia.com",
@@ -847,11 +843,15 @@
    61
   ],
   [
-   "encyclopediaofmath.org",
-   60
+   "sf-encyclopedia.com",
+   61
   ],
   [
    "www.wiki-pet.com",
+   60
+  ],
+  [
+   "encyclopediaofmath.org",
    60
   ],
   [
@@ -863,11 +863,11 @@
    59
   ],
   [
-   "bakerpedia.com",
+   "www.theresearchpedia.com",
    58
   ],
   [
-   "www.theresearchpedia.com",
+   "bakerpedia.com",
    58
   ],
   [
@@ -879,14 +879,6 @@
    58
   ],
   [
-   "semiwiki.com",
-   57
-  ],
-  [
-   "www.sahapedia.org",
-   57
-  ],
-  [
    "www.dandwiki.com",
    57
   ],
@@ -895,16 +887,16 @@
    57
   ],
   [
-   "en.wikishia.net",
+   "www.sahapedia.org",
    57
   ],
   [
-   "wiki.genexus.com",
-   56
+   "semiwiki.com",
+   57
   ],
   [
-   "wikiislam.net",
-   56
+   "en.wikishia.net",
+   57
   ],
   [
    "www.naturalpedia.com",
@@ -915,6 +907,22 @@
    56
   ],
   [
+   "wikiislam.net",
+   56
+  ],
+  [
+   "wiki.genexus.com",
+   56
+  ],
+  [
+   "polarpedia.eu",
+   55
+  ],
+  [
+   "whatispedia.com",
+   55
+  ],
+  [
    "gharpedia.com",
    55
   ],
@@ -923,7 +931,7 @@
    55
   ],
   [
-   "polarpedia.eu",
+   "www.wikiaccounting.com",
    55
   ],
   [
@@ -931,19 +939,11 @@
    55
   ],
   [
-   "www.wikiaccounting.com",
-   55
-  ],
-  [
-   "whatispedia.com",
-   55
-  ],
-  [
-   "www.conservation-wiki.com",
+   "thcscience.wiki",
    54
   ],
   [
-   "thcscience.wiki",
+   "www.conservation-wiki.com",
    54
   ],
   [
@@ -951,7 +951,7 @@
    54
   ],
   [
-   "pirates.wikia.com",
+   "wiki.erepublik.com",
    53
   ],
   [
@@ -959,19 +959,11 @@
    53
   ],
   [
-   "wiki.erepublik.com",
+   "pirates.wikia.com",
    53
   ],
   [
-   "www.inspectapedia.com",
-   52
-  ],
-  [
-   "www.bhamwiki.com",
-   52
-  ],
-  [
-   "tibetanbuddhistencyclopedia.com",
+   "teflpedia.com",
    52
   ],
   [
@@ -979,7 +971,7 @@
    52
   ],
   [
-   "teflpedia.com",
+   "tibetanbuddhistencyclopedia.com",
    52
   ],
   [
@@ -987,12 +979,12 @@
    52
   ],
   [
-   "encyclopediaofalabama.org",
-   51
+   "www.bhamwiki.com",
+   52
   ],
   [
-   "www.thesikhencyclopedia.com",
-   51
+   "www.inspectapedia.com",
+   52
   ],
   [
    "www.yivoencyclopedia.org",
@@ -1003,11 +995,23 @@
    51
   ],
   [
+   "encyclopediaofalabama.org",
+   51
+  ],
+  [
+   "www.thesikhencyclopedia.com",
+   51
+  ],
+  [
+   "www.pediatricneurologybriefs.com",
+   50
+  ],
+  [
    "encyclopediaofbuddhism.org",
    50
   ],
   [
-   "www.divestopedia.com",
+   "www.occultopedia.com",
    50
   ],
   [
@@ -1015,12 +1019,20 @@
    50
   ],
   [
-   "www.pediatricneurologybriefs.com",
+   "www.divestopedia.com",
    50
   ],
   [
-   "www.occultopedia.com",
-   50
+   "wiki.fibis.org",
+   49
+  ],
+  [
+   "dinopedia.wikia.com",
+   49
+  ],
+  [
+   "www.employeepedia.com",
+   49
   ],
   [
    "wiki.openoffice.org",
@@ -1031,28 +1043,8 @@
    49
   ],
   [
-   "www.employeepedia.com",
-   49
-  ],
-  [
-   "dinopedia.wikia.com",
-   49
-  ],
-  [
    "www.tibetanbuddhistencyclopedia.com",
    49
-  ],
-  [
-   "wiki.fibis.org",
-   49
-  ],
-  [
-   "csiropedia.csiro.au",
-   48
-  ],
-  [
-   "www.enggcyclopedia.com",
-   48
   ],
   [
    "forgottenrealms.wikia.com",
@@ -1063,15 +1055,19 @@
    48
   ],
   [
-   "theaquariumwiki.com",
+   "csiropedia.csiro.au",
+   48
+  ],
+  [
+   "www.enggcyclopedia.com",
+   48
+  ],
+  [
+   "www.rnpedia.com",
    47
   ],
   [
    "www.climatetechwiki.org",
-   47
-  ],
-  [
-   "www.rnpedia.com",
    47
   ],
   [
@@ -1080,6 +1076,10 @@
   ],
   [
    "wiki.travellerrpg.com",
+   47
+  ],
+  [
+   "theaquariumwiki.com",
    47
   ],
   [
@@ -1099,6 +1099,14 @@
    46
   ],
   [
+   "www.chemgapedia.de",
+   46
+  ],
+  [
+   "encyclopedia.nm.org",
+   46
+  ],
+  [
    "minecraft.gamepedia.com",
    46
   ],
@@ -1107,19 +1115,7 @@
    46
   ],
   [
-   "encyclopedia.nm.org",
-   46
-  ],
-  [
-   "www.chemgapedia.de",
-   46
-  ],
-  [
    "wiki.panotools.org",
-   45
-  ],
-  [
-   "blog.encyclopediavirginia.org",
    45
   ],
   [
@@ -1131,11 +1127,11 @@
    45
   ],
   [
-   "www.wikimotors.org",
-   44
+   "blog.encyclopediavirginia.org",
+   45
   ],
   [
-   "wiki.squeak.org",
+   "graphicspedia.net",
    44
   ],
   [
@@ -1143,11 +1139,19 @@
    44
   ],
   [
-   "www.wikigender.org",
+   "wiki.squeak.org",
    44
   ],
   [
-   "www.tellspecopedia.com",
+   "www.encyclopedia-titanica.org",
+   44
+  ],
+  [
+   "wikispooks.com",
+   44
+  ],
+  [
+   "txnaturalpediatrics.com",
    44
   ],
   [
@@ -1155,7 +1159,15 @@
    44
   ],
   [
-   "txnaturalpediatrics.com",
+   "www.wikigender.org",
+   44
+  ],
+  [
+   "www.wikimotors.org",
+   44
+  ],
+  [
+   "www.tellspecopedia.com",
    44
   ],
   [
@@ -1167,30 +1179,6 @@
    44
   ],
   [
-   "www.encyclopedia-titanica.org",
-   44
-  ],
-  [
-   "graphicspedia.net",
-   44
-  ],
-  [
-   "wikispooks.com",
-   44
-  ],
-  [
-   "ilstratwiki.web.illinois.edu",
-   43
-  ],
-  [
-   "marvel.wikia.com",
-   43
-  ],
-  [
-   "wiki.gentoo.org",
-   43
-  ],
-  [
    "wiki.monticello.org",
    43
   ],
@@ -1199,7 +1187,27 @@
    43
   ],
   [
+   "marvel.wikia.com",
+   43
+  ],
+  [
+   "ilstratwiki.web.illinois.edu",
+   43
+  ],
+  [
+   "wiki.gentoo.org",
+   43
+  ],
+  [
+   "www.monstropedia.org",
+   42
+  ],
+  [
    "participedia.net",
+   42
+  ],
+  [
+   "www.cleanipedia.com",
    42
   ],
   [
@@ -1209,60 +1217,433 @@
   [
    "iiwiki.us",
    42
-  ],
-  [
-   "www.monstropedia.org",
-   42
-  ],
-  [
-   "www.cleanipedia.com",
-   42
   ]
  ],
  "examples_in_training": {
-  "host": [
-   "https://www.theaquariumwiki.com/wiki/Temperature_Diseases",
-   "https://wikishire.co.uk/wiki/Harris",
-   "https://myhealthopedia.com/gallstones-symptoms-causes-prevention-home-remedies-side-effect/",
-   "https://en.micronations.wiki/wiki/Administration_of_Talossa",
-   "https://forestrypedia.com/acer-negundo-l/",
-   "https://wiki.ezvid.com/m/5-cultural-centers-supporting-communities-across-america-tXZac9HeS_q0q",
-   "https://www.wikidates.org/holiday/paste-up-day_1546.html",
-   "https://orthodoxwiki.org/index.php?title=Nine_Martyrs_of_Cyzicus&mobileaction=toggle_view_mobile",
-   "https://rationalwiki.org/wiki/Alcoholism",
-   "https://naval-encyclopedia.com/cold-war/bundesmarine/gneisenau-class-frigates.php",
-   "https://feeds.rxwiki.com/news-article/cognitive-impairment-was-more-severe-former-nfl-players-who-had-started-playing",
-   "https://encyclopediaofmath.org/index.php?title=Degenerate_partial_differential_equation&oldid=18264",
-   "https://indyencyclopedia.org/indianapolis-clowns/",
-   "https://www.japanesewiki.com/building/Izuka-kofun%20Tumulus%20(an%20escallop-shaped%20keyhole-shaped%20mound%20in%20the%20latter%20half%20of%20the%20early%20Kofun%20p.html",
-   "https://www.difference.wiki/sculpted-vs-sculptured/",
-   "http://wiki.gis.com/wiki/index.php/Field_(geography)",
-   "http://www2.egiklopedia.gr/asiaminor/forms/fLemma.aspx?lemmaId=10326",
-   "http://lotr.wikia.com/wiki/Rammas_Echor",
-   "http://harrypotter.wikia.com/wiki/Wizardkind?diff=prev&oldid=763690",
-   "http://www.wikihow.com/Make-a-Money-Box"
-  ],
   "wiki_link": [
-   "http://www.envirolink.org/forum/viewtopic.php?p=189880",
-   "http://www.weatheronline.co.uk/cgi-bin/expertcharts?LANG=en&MENU=0000000000&CONT=grgr&MODELL=ukmo&MODELLTYP=1&BASE=-&VAR=t850&HH=30&INFO=1&ARCHIV=0&ZOOM=0",
-   "http://www.encyclo.co.uk/define/Caribou",
-   "http://text100india.wordpress.com/2012/02/08/leadership-blogathon-the-endurance-of-sir-ernest-shackleton/",
-   "http://aquariumlore.blogspot.com/2006/03/gourami.html",
-   "http://ianlilleycis565.blogspot.fi/2012/03/project-description-proposal.html",
-   "https://robertwhiston.wordpress.com/2009/11/01/20/",
-   "http://www.lifeextension.com/Magazine/2008/1/report_lignans/Page-01",
-   "http://wiki.lib.sun.ac.za/index.php?title=OpenCampus",
-   "http://www.jahsonic.com/MilesDavis.html",
-   "https://velipohjonen.com/2017/01/22/rise-of-sustainable-smallholder-forestry-in-ethiopia/",
-   "http://www.theobservationpost.com/blog/?cat=3",
-   "https://jamesshinevar.com/2017/06/10/greatest-common-denominatordivisorfactor-geek-style-euclidean-algorithm/",
-   "https://alg.manifoldapp.org/read/open-technical-communication/section/3d02566c-2427-4eb1-98c1-05a4a487c371",
-   "https://search.yahoo.com/mobile/s?p=bonanza+farming&ei=UTF-8&norw=1&_tsrc=apple&age=1w&fr2=rs-bottom%2Cp%3As%2Cv%3Aw%2Cm%3Aat-s",
-   "https://aimlexchange.com/search/wiki/page/Energy_conservation",
-   "https://www.learningtogive.org/resources/boy-scouts-america",
-   "https://www.ukessays.com/essays/spanish/spanish-gastronomy.php",
-   "https://gistbok.ucgis.org/bok-topics/system-management",
-   "https://uiuc-cse.github.io/2014-01-30-cse/lessons/thw-scipy/tutorial.html"
+   "https://www.catsbest.eu/cat-tick-treatments/",
+   "https://modules.raku.org/dist/Math::FractionalPart:cpan:TBROWDER/README.md",
+   "http://gameo.org/index.php?title=Uganda&oldid=93781",
+   "https://search.mail.com/web?q=same-sex+marriage&origin=onsite&rq=1&fq=Hot-Topics&nocookie",
+   "http://rebelliousreader.blogspot.com/2009/04/writing-wikipedia-pages-in.html",
+   "http://liberapedia.wikia.com/wiki/Technocracy",
+   "http://www.lunarscience.nasa.gov/?question=near-earth-objects",
+   "http://www.smugmug.com/keyword/lifesustaining%20planets",
+   "https://discuss.howtogeek.com/t/how-exactly-is-one-linux-os-based-on-another-linux-os/10079",
+   "http://www.kktv.com/blogs/talkweather/Recalling_the_Holly_Tornado_and_Extreme_Fire_Danger_Now_144736495.html?site=mobile",
+   "http://www.readinghorizons.com/blog/post/2010/10/04/what-causes-dyslexia-an-overview-of-5-theories",
+   "http://conductingresearch.blogspot.com/",
+   "http://boards.fool.com/i-forgot-to-mention-hebrew-is-easier-to-read-30498082.aspx",
+   "http://www.science20.com/news_articles/what_sinkhole_and_why_do_sinkholes_form",
+   "http://www.backupsecrets.com/articles/displayarticle/id/354",
+   "https://impressionstravl.com/2014/08/07/code-of-hammurabi/",
+   "https://stairhaus.com/blog/2015/5/14/what-is-a-kiln",
+   "https://blogs.ubc.ca/etec540sept10/2010/11/03/shorthand-%E2%80%93-can-you-write-as-fast-as-you-speak/",
+   "http://peter.mackenzie.org/history/hist106.htm",
+   "https://melsatar.blog/2017/06/13/what-do-you-need-to-know-about-the-eight-software-development-phases/"
+  ],
+  "host": [
+   "http://www.wiki.ncac.org/Three_Peoples_(Mural)",
+   "https://feeds.rxwiki.com/news-article/lifestyle-and-diet-choices-can-reduce-your-risk-prostate-cancer/",
+   "https://images.techopedia.com/definition/13576/bitlocker",
+   "https://www.funypedia.com/2020/wisepowder-anandamide-aea-can-enhance-certain-capabilities-of-the-body-system/",
+   "https://thecanadianencyclopedia.ca/en/article/bear-animal",
+   "https://thermopedia.com/content/1058/",
+   "https://sah-archipedia.org/buildings/TX-01-NB64",
+   "https://reformedwiki.com/who-wrote-the-gospel-of-matthew",
+   "https://familypedia.fandom.com/wiki/History_of_California",
+   "https://www.pediatricsplus.com/therapy-services/speech-language-therapy",
+   "https://www.conservapedia.com/Saint_Petersburg",
+   "https://www.akinpedia.com/causes-of-loss-of-appetite-during-weight-loss/",
+   "https://www.conservapedia.com/Singularity",
+   "https://www.altwiki.net/karuta",
+   "https://en.orthodoxwiki.org/Tithe",
+   "https://halachipedia.com/index.php?title=Daily_Halacha&oldid=12249&printable=yes&mobileaction=toggle_view_mobile",
+   "https://thecanadianencyclopedia.ca/en/article/char",
+   "https://familypedia.fandom.com/wiki/Mongols",
+   "https://www.englishpedia.net/sentences/a/anticommutative-in-a-sentence.html",
+   "http://encyclopedia.uia.org/en/problem/137001"
   ]
+ },
+ "v6_sources": {
+  "rule": "markers as for FineWeb-Edu; train = document with tokens in the mix v6 build; wiki_link counts pages with any wikipedia.org/wiki/ link (prepare_zip.DROP_TEXT drops agent documents with more than 3)",
+  "train_by_marker": {
+   "from_wikipedia": 0,
+   "uses_material": 0,
+   "retrieved_from": 0,
+   "wiki_link": 2313,
+   "other_attribution": 0,
+   "licence_note": 0
+  },
+  "strong_marker_train_docs": 0,
+  "sources": {
+   "pause_swe": {
+    "docs": {
+     "train": 9304,
+     "validation": 71,
+     "dropped": 79
+    },
+    "wiki_link": {
+     "dropped": 79,
+     "train": 161,
+     "validation": 1
+    }
+   },
+   "deepswe11": {
+    "docs": {
+     "train": 1620,
+     "validation": 5,
+     "dropped": 3
+    },
+    "wiki_link": {
+     "train": 37,
+     "dropped": 3
+    }
+   },
+   "swe_next": {},
+   "codex_swebenchpro": {},
+   "liveclaw": {
+    "docs": {
+     "train": 6267,
+     "dropped": 150,
+     "validation": 38
+    },
+    "wiki_link": {
+     "train": 150,
+     "dropped": 150,
+     "validation": 1
+    },
+    "from_wikipedia": {
+     "dropped": 73
+    },
+    "other_attribution": {
+     "dropped": 14
+    }
+   },
+   "pupno_rebench": {
+    "docs": {
+     "train": 4199,
+     "validation": 20,
+     "dropped": 36
+    },
+    "wiki_link": {
+     "validation": 1,
+     "train": 134,
+     "dropped": 36
+    }
+   },
+   "share_codex": {
+    "docs": {
+     "train": 1
+    }
+   },
+   "mcphunt": {
+    "docs": {
+     "train": 9
+    }
+   },
+   "mustier_pi": {
+    "docs": {
+     "train": 382,
+     "dropped": 1,
+     "validation": 2
+    },
+    "from_wikipedia": {
+     "dropped": 1
+    },
+    "wiki_link": {
+     "dropped": 1,
+     "train": 3
+    }
+   },
+   "mindforge": {
+    "docs": {
+     "train": 2
+    }
+   },
+   "swe_lite_trace": {
+    "docs": {
+     "train": 58,
+     "dropped": 2
+    },
+    "wiki_link": {
+     "dropped": 2
+    }
+   },
+   "dtap": {
+    "docs": {
+     "validation": 538,
+     "train": 44668,
+     "dropped": 2
+    },
+    "wiki_link": {
+     "validation": 1,
+     "dropped": 2
+    }
+   },
+   "menvdata": {},
+   "codetoolsmith": {
+    "docs": {
+     "train": 9
+    }
+   },
+   "pankaj_swe": {
+    "docs": {
+     "validation": 292,
+     "train": 41010,
+     "dropped": 25
+    },
+    "wiki_link": {
+     "train": 83,
+     "dropped": 25
+    }
+   },
+   "c2a": {
+    "docs": {
+     "validation": 24,
+     "train": 4190
+    }
+   },
+   "almogtavor": {
+    "docs": {
+     "validation": 8,
+     "train": 700,
+     "dropped": 13
+    },
+    "wiki_link": {
+     "dropped": 13,
+     "train": 3
+    }
+   },
+   "o1_swe": {
+    "wiki_link": {
+     "dropped": 29,
+     "validation": 2,
+     "train": 15
+    },
+    "docs": {
+     "dropped": 29,
+     "validation": 29,
+     "train": 3130
+    }
+   },
+   "logitraj": {},
+   "naturebench": {
+    "docs": {
+     "train": 2070,
+     "validation": 32
+    }
+   },
+   "mcpmark": {
+    "docs": {
+     "validation": 167,
+     "train": 12467,
+     "dropped": 13
+    },
+    "wiki_link": {
+     "dropped": 13,
+     "train": 101
+    },
+    "from_wikipedia": {
+     "dropped": 1
+    }
+   },
+   "agent_risk": {
+    "docs": {
+     "validation": 9,
+     "train": 429
+    }
+   },
+   "discovery_eval": {
+    "docs": {
+     "validation": 12,
+     "train": 131
+    }
+   },
+   "sera_lite": {},
+   "denovoswe": {},
+   "codex_personal_pom": {
+    "docs": {
+     "train": 4
+    }
+   },
+   "dataclaw_march": {},
+   "launchpad": {
+    "docs": {
+     "train": 3742,
+     "validation": 14
+    },
+    "wiki_link": {
+     "train": 22
+    }
+   },
+   "opentraces": {
+    "docs": {
+     "train": 5,
+     "validation": 1
+    }
+   },
+   "d3gym": {},
+   "entity_native": {
+    "docs": {
+     "train": 10
+    }
+   },
+   "snmp_agent": {
+    "docs": {
+     "train": 8
+    }
+   },
+   "memgpt_calls": {
+    "docs": {
+     "train": 6
+    }
+   },
+   "weave_agent": {
+    "wiki_link": {
+     "dropped": 1
+    },
+    "other_attribution": {
+     "dropped": 1
+    },
+    "docs": {
+     "dropped": 1
+    }
+   },
+   "mcp_universe": {
+    "docs": {
+     "train": 195,
+     "dropped": 7
+    },
+    "wiki_link": {
+     "train": 2,
+     "dropped": 7
+    },
+    "from_wikipedia": {
+     "dropped": 6
+    }
+   },
+   "mimo_cc": {
+    "docs": {
+     "train": 701,
+     "validation": 1
+    }
+   },
+   "eto_expert": {
+    "docs": {
+     "train": 1
+    }
+   },
+   "fable5_cc": {
+    "docs": {
+     "train": 1
+    }
+   },
+   "libredb_runs": {
+    "docs": {
+     "train": 9
+    }
+   },
+   "livesweagent": {
+    "docs": {
+     "train": 424,
+     "validation": 2,
+     "dropped": 7
+    },
+    "wiki_link": {
+     "train": 16,
+     "dropped": 7
+    }
+   },
+   "gptoss_sweagent": {
+    "docs": {
+     "train": 61,
+     "dropped": 2
+    },
+    "wiki_link": {
+     "dropped": 2
+    }
+   },
+   "kimi_k2p6_swe": {
+    "docs": {
+     "train": 52433,
+     "validation": 271,
+     "dropped": 37
+    },
+    "wiki_link": {
+     "dropped": 37,
+     "train": 45,
+     "validation": 1
+    }
+   },
+   "dataclaw_more": {
+    "docs": {
+     "train": 18
+    }
+   },
+   "afm_webagent": {
+    "from_wikipedia": {
+     "dropped": 1
+    },
+    "wiki_link": {
+     "dropped": 1
+    },
+    "other_attribution": {
+     "dropped": 1
+    },
+    "docs": {
+     "dropped": 1
+    }
+   },
+   "soc_agent": {
+    "docs": {
+     "train": 73878,
+     "validation": 513
+    }
+   },
+   "omp_sessions": {
+    "docs": {
+     "validation": 22,
+     "train": 1478,
+     "dropped": 1
+    },
+    "wiki_link": {
+     "dropped": 1,
+     "train": 1
+    }
+   },
+   "moonshiner": {
+    "docs": {
+     "train": 5648,
+     "validation": 31
+    }
+   },
+   "nemotron_agentic": {
+    "docs": {
+     "train": 2
+    }
+   },
+   "code_python2": {
+    "docs": {
+     "train": 379480,
+     "validation": 1976,
+     "dropped": 1
+    },
+    "wiki_link": {
+     "train": 1154,
+     "validation": 12
+    }
+   },
+   "multiling_fw2b": {
+    "docs": {
+     "train": 1019283,
+     "validation": 5183
+    },
+    "wiki_link": {
+     "train": 386,
+     "validation": 3
+    }
+   }
+  }
  }
 }

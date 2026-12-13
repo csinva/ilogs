@@ -1,0 +1,21 @@
+{
+ "source": "splunk_attack_data",
+ "docs_before": 718,
+ "docs_after": 694,
+ "dropped": 24,
+ "docs_with_any_hit": 109,
+ "matched_hashes": 25,
+ "rare_hashes": 23,
+ "boilerplate_hashes": 2,
+ "dropped_by_target": {
+  "heldout_syslog:cowrie_honeypot": 16,
+  "heldout_syslog:elastic_examples_logs": 4,
+  "heldout_syslog:otrf_security": 2,
+  "eval:code_networkx.py.txt": 2,
+  "heldout_syslog:attackmate_robotdog": 1
+ },
+ "kept_boilerplate_docs_by_target": {
+  "heldout_syslog:cowrie_honeypot": 85
+ },
+ "rule": "drop a document with a matched hash found in <= 20 documents of the source"
+}

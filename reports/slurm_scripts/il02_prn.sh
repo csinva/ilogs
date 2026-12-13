@@ -23,13 +23,17 @@
 #   1-GPU: add NODES=1 NPROC=1 SB_EXTRA="--gres=gpu:1 --cpus-per-task=12 --mem=160G"
 # il02-hp (2026-12-12): LR (default 3e-5) and KD_ALPHA / GEN_KD_ALPHA (default 0.5, il02_v15_heal.sh) are env overrides; 5K-step 1-node
 # hyperparameter arms from prn12_start, seed 52: SMOKE=1 ARM=12 NODES=1 SEED=52 STEPS=5000 MERGE_EVERY=5000 TIME=02:00:00 NAME=hp_<arm> JOB=il02-hp-<arm> [LR=..] [KD_ALPHA=.. GEN_KD_ALPHA=..]
+# il02-lc (2026-12-13): which layer to drop for 13L, 5K-step 1-node heals, seed 53, LR 1.2e-4 (POST = eval only):
+#   ARM=13 NAME=lc13_d5 JOB=il02-lc-d5 NODES=1 SEED=53 STEPS=5000 MERGE_EVERY=5000 TIME=02:00:00 LR=1.2e-4 POST=reports/slurm_scripts/il02_kvw_eval.sbatch NO_PAIR_EVAL=1
+#   ARM=13 START=$R/prn13d7_start NAME=lc13_d7 JOB=il02-lc-d7 (same flags); seed-53 cache once with CACHE_ONLY=1 JOB=il02-lc
+#   12L pairs (control hp_lr4 = prn12_start, seed 52): ARM=12 SEED=52 START=$R/prn12d57_start NAME=lc12_p57 JOB=il02-lc-p57 (and prn12d47_start / lc12_p47), other flags as above
 set -euo pipefail
 cd /data/chandan.singh/misc/ilogs
 R=/data20/chandan.singh/runs/lp03_ft
 V19=$R/kvw16_B/merged
 ARM=${ARM:?ARM=12 or ARM=13}
 case $ARM in 12|13) ;; *) echo "unknown ARM $ARM"; exit 1 ;; esac
-S=$R/prn${ARM}_start
+S=${START:-$R/prn${ARM}_start}   # START: another start dir (il02-lc, 2026-12-13: $R/prn13d7_start = v19 without stored 7, prn_probe.py write1)
 [ -f $S/config.json ] || { echo "missing $S (data/benchmarks/prn_probe.py write)"; exit 1; }
 # windows from the start dir: LAYER_WINDOWS 'i,j:W;...', HEAD_WINDOWS 'L:h,h:W;...', WINDOW_GLOBAL = kept base layers of v19's 1,6,11,21
 eval "$(.venv/bin/python - $S <<'EOF'
